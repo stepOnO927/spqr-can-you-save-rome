@@ -48,7 +48,9 @@ const grandShapes=grandTerritories.features.map(f=>({...f,path:geoPath(f.geometr
 const grandSharedEdges=(()=>{
  const edges=new Map();
  for(const feature of grandTerritories.features)for(const ring of rings(feature.geometry))for(let i=0;i<ring.length-1;i++){
-  const a=ring[i],b=ring[i+1],key=[a,b].map(point=>point.map(value=>value.toFixed(5)).join(',')).sort().join('|');
+  // Source partitions can differ by a few metres after independent clipping.
+  // Snap only the lookup key; retain the original endpoints for drawing.
+  const a=ring[i],b=ring[i+1],key=[a,b].map(point=>point.map(value=>value.toFixed(4)).join(',')).sort().join('|');
   if(!edges.has(key))edges.set(key,{a,b,regions:[]});
   const edge=edges.get(key);if(!edge.regions.includes(feature.properties.id))edge.regions.push(feature.properties.id);
  }

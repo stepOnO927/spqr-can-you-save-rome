@@ -15,7 +15,7 @@ try{
  await page.waitForURL(new URL('/',base).href,{timeout:45000});
  const political=await page.locator('.grand-frontier.outer').count();
  assert.equal(await page.locator('.grand-area').count(),121);
- assert.equal(political,49,'the opening grand map should expose only opposing faction frontiers');
+ assert.equal(political,52,'the opening grand map should expose only opposing faction frontiers');
  await page.locator('#terrain-map').click();
  assert.equal(await page.locator('.grand-frontier.outer').count(),political);
  await page.locator('#lang').click();
