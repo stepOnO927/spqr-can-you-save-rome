@@ -7,7 +7,7 @@ import lakes from './mediterranean-lakes.js';
 import historical from './historical-territories.js?v=7';
 import {FACTIONS,REGIONS} from './data.js?v=9';
 import {reportedArmies} from './character-system.js?v=82';
-import grandTerritories from './grand-territory-polygons.js';
+import grandTerritories from './grand-territory-polygons.js?v=2';
 import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=4';
 
 // Anchors identify playable theaters within a historical polygon; they do not create borders.
@@ -45,16 +45,28 @@ export function drawMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable=
 }
 
 const grandShapes=grandTerritories.features.map(f=>({...f,path:geoPath(f.geometry)}));
-const grandSharedEdges=(()=>{
- const edges=new Map();
+export const grandSharedEdges=(()=>{
+ const segments=[],buckets=new Map(),size=.5;
  for(const feature of grandTerritories.features)for(const ring of rings(feature.geometry))for(let i=0;i<ring.length-1;i++){
-  // Source partitions can differ by a few metres after independent clipping.
-  // Snap only the lookup key; retain the original endpoints for drawing.
-  const a=ring[i],b=ring[i+1],key=[a,b].map(point=>point.map(value=>value.toFixed(4)).join(',')).sort().join('|');
-  if(!edges.has(key))edges.set(key,{a,b,regions:[]});
-  const edge=edges.get(key);if(!edge.regions.includes(feature.properties.id))edge.regions.push(feature.properties.id);
+  const a=ring[i],b=ring[i+1],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<1e-6)continue;
+  const segment={a,b,id:feature.properties.id,length},index=segments.push(segment)-1;
+  const minX=Math.floor(Math.min(a[0],b[0])/size),maxX=Math.floor(Math.max(a[0],b[0])/size),minY=Math.floor(Math.min(a[1],b[1])/size),maxY=Math.floor(Math.max(a[1],b[1])/size);
+  for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){const key=`${x},${y}`;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(index)}
  }
- return [...edges.values()].filter(edge=>edge.regions.length===2).map(edge=>({regions:edge.regions,path:`M${project(edge.a).map(value=>value.toFixed(1)).join(' ')}L${project(edge.b).map(value=>value.toFixed(1)).join(' ')}`}));
+ const seen=new Set(),drawn=new Set(),shared=[];
+ for(const bucket of buckets.values())for(let i=0;i<bucket.length;i++)for(let j=i+1;j<bucket.length;j++){
+  const one=bucket[i],two=bucket[j],pairKey=one<two?`${one}|${two}`:`${two}|${one}`;if(seen.has(pairKey))continue;seen.add(pairKey);
+  const first=segments[one],second=segments[two];if(first.id===second.id)continue;
+  const ux=(first.b[0]-first.a[0])/first.length,uy=(first.b[1]-first.a[1])/first.length;
+  const offA=Math.abs((second.a[0]-first.a[0])*uy-(second.a[1]-first.a[1])*ux),offB=Math.abs((second.b[0]-first.a[0])*uy-(second.b[1]-first.a[1])*ux);
+  if(offA>7e-5||offB>7e-5)continue;
+  const tA=(second.a[0]-first.a[0])*ux+(second.a[1]-first.a[1])*uy,tB=(second.b[0]-first.a[0])*ux+(second.b[1]-first.a[1])*uy;
+  const from=Math.max(0,Math.min(tA,tB)),to=Math.min(first.length,Math.max(tA,tB));if(to-from<1e-4)continue;
+  const a=[first.a[0]+ux*from,first.a[1]+uy*from],b=[first.a[0]+ux*to,first.a[1]+uy*to],regions=[first.id,second.id].sort();
+  const key=regions.join('|')+'|'+[a,b].map(point=>point.map(value=>value.toFixed(4)).join(',')).sort().join('|');if(drawn.has(key))continue;drawn.add(key);
+  shared.push({regions,path:`M${project(a).map(value=>value.toFixed(1)).join(' ')}L${project(b).map(value=>value.toFixed(1)).join(' ')}`});
+ }
+ return shared;
 })();
 const graticule=[...[-10,0,10,20,30,40,50].map(lon=>{const [x]=project([lon,30]);return `M${x.toFixed(1)} 0V650`}),...[30,35,40,45,50].map(lat=>{const [,y]=project([0,lat]);return `M0 ${y.toFixed(1)}H1200`})].join('');
 function grandPlaceLayout(sites,view,lang,selectedRegion,armyRegions){

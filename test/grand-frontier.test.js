@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame} from '../engine.js';
-import {drawMap} from '../map.js';
+import {drawMap,grandSharedEdges} from '../map.js';
 
 const render=(state,mode)=>drawMap(state,{selectedRegion:null,selectedArmy:null,mode,lang:'en',view:[0,0,1200,650]});
 const frontierCount=svg=>(svg.match(/class="grand-frontier outer"/g)||[]).length;
@@ -9,7 +9,9 @@ const frontierCount=svg=>(svg.match(/class="grand-frontier outer"/g)||[]).length
 test('grand map shows only changing faction frontiers in political and terrain modes',()=>{
  const state=newGrandGame('senate');
  const political=render(state,'political'),terrain=render(state,'terrain');
- assert.equal(frontierCount(political),52,'clipped neighboring cells retain their opening opposing-owner frontiers');
+ assert.equal(frontierCount(political),60,'clipped neighboring cells retain their opening opposing-owner frontiers, including partial shared edges');
+ assert.equal(grandSharedEdges.filter(edge=>edge.regions.join('|')==='armenia|t118').length,2,'partly overlapping Armenia–Parthia edges remain visible');
+ assert.equal(new Set(grandSharedEdges.map(edge=>edge.regions.join('|')+edge.path)).size,grandSharedEdges.length,'no identical shared edge is drawn twice');
  assert.equal(frontierCount(terrain),frontierCount(political),'terrain mode keeps the same political frontiers');
  assert.match(terrain,/class="grand-frontier outer"[^>]+stroke="#[0-9a-f]{6}"/i);
  for(const region of state.regions)region.owner='senate';
