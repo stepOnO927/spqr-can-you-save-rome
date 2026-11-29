@@ -41,7 +41,12 @@ function battleFleetHtml(report,ownIds,zh){
  const classes={};for(const f of fleets)for(const [type,count] of Object.entries(f.ships||{}))classes[type]=(classes[type]||0)+count;
  const ships=Object.entries(classes).filter(([,count])=>count>0).map(([type,count])=>`${esc(n(SHIPS[type]?.name,zh))} ×${count}`).join(' · ')||'—';
  const commanders=fleets.map(f=>f.commanderId?esc(n(CHARACTER_CATALOG[f.commanderId]?.name,zh)):(zh?'未任命':'Unassigned')).join(' · ');
- return `<p>${names} · ${ships}</p><p>${zh?'舰长':'Commander'}: ${commanders||'—'}</p>`;
+ const readiness=fleets.map(f=>{
+  const required=Object.entries(f.ships||{}).reduce((count,[type,ships])=>count+(SHIPS[type]?.crew||0)*ships,0);
+  const label=fleets.length>1?`${esc(n(f.name,zh))}: `:'';
+  return `${label}${zh?'补给':'Supply'} ${quantity(f.supply)}% · ${zh?'士气':'Morale'} ${quantity(f.morale)} · ${zh?'水手':'Crew'} ${quantity(f.sailors)}/${quantity(required)} · ${zh?'船况':'Hull'} ${quantity(f.hull)}%`;
+ }).join('<br>');
+ return `<p>${names} · ${ships}</p><p>${zh?'舰长':'Commander'}: ${commanders||'—'}</p>${readiness?`<p>${zh?'战前己方状态':'Friendly condition before battle'}: ${readiness}. ${zh?'补给、士气、水手配备及船况都会影响战力；这些数值不能单独保证胜负。':'Supply, morale, crew and hull condition affect fighting strength; no single factor guarantees the result.'}</p>`:''}`;
 }
 function transportDisruptionHtml(s,report,ownIds,zh){
  return ownIds.map(id=>report.transportDisruptions?.[id]).filter(Boolean).map(outcome=>{

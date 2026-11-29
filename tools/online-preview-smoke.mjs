@@ -1,6 +1,7 @@
 // Check the separately deployed branch against actual hosted static assets.
 import {chromium} from 'playwright';
 import {newGrandGame} from '../engine.js';
+import {resolveBattle} from '../naval.js';
 
 const base=process.env.SPQR_PREVIEW_URL||'http://localhost:5173';
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -51,6 +52,14 @@ try{
  if(!(await page.locator('.naval-content').innerText()).includes('海上舰队补给低于25%'))throw Error('Hosted Chinese depleted fleet warning is missing');
  await page.locator('#language').click();
  if(!(await page.locator('.naval-content').innerText()).includes('Offshore fleet supplies are below 25%'))throw Error('Hosted English depleted fleet warning is missing');
+ const battleCampaign=newGrandGame('senate'),own=battleCampaign.naval.fleets.find(f=>f.id==='senate-adriatic'),enemy=battleCampaign.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ own.port=null;own.supply=0;own.morale=10;enemy.port=null;enemy.zone=own.zone;
+ resolveBattle(battleCampaign,own,enemy,own.zone,()=>{});
+ await page.locator('#upload-save-file').setInputFiles({name:'battle-report-hosted.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(battleCampaign))});
+ await page.locator('#naval').click();await page.locator('[data-naval-tab="reports"]').click();
+ if(!(await page.locator('.naval-content').innerText()).includes('Friendly condition before battle: Supply 0% · Morale 10'))throw Error('Hosted English battle-readiness report is missing');
+ await page.locator('#language').click();
+ if(!(await page.locator('.naval-content').innerText()).includes('战前己方状态: 补给 0% · 士气 10'))throw Error('Hosted Chinese battle-readiness report is missing');
  if(errors.length||missing.length)throw Error(`Hosted atlas errors: ${JSON.stringify({errors,missing})}`);
- console.log(JSON.stringify({base,local,catalogChecked:true,idleFleetWarningChecked:true,depletedFleetWarningChecked:true,terrain,poDrainage,errors,missing},null,2));
+ console.log(JSON.stringify({base,local,catalogChecked:true,idleFleetWarningChecked:true,depletedFleetWarningChecked:true,battleReadinessChecked:true,terrain,poDrainage,errors,missing},null,2));
 }finally{await browser.close()}
