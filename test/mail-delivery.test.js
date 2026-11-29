@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame} from '../engine.js?v=faces-name-disagreement-1';
 import {sendLetter,advanceMail,replyToLetter,receivedMail} from '../epistulae.js?v=faces-name-disagreement-1';
+import {knownAgreement} from '../treaty-observation.js?v=treaty-observation-1';
 import {mailboxHtml} from '../mail-ui.js?v=faces-name-disagreement-1';
 
 const send=(s,from,to,context,options=[])=>sendLetter(s,{senderInstitution:from,senderFaction:from,recipient:to,category:'diplomatic',subject:['Letter','信'],body:['A message','消息'],context,options}).letter;
@@ -24,12 +25,13 @@ test('a lost reply never applies a treaty and its outcome stays hidden',()=>{
  const outcomes=new Set();
  for(let seed=0;seed<100;seed++){
   const s=newGame('caesar');s.seed=seed;const incoming=send(s,'egypt','caesar',{kind:'treaty',treatyType:'non_aggression'},['accept']);incoming.delivery='received';
-  let calls=0;const actions={proposeAgreement:()=>{calls++;return {ok:true}}};
+  const actions={};
   assert.equal(replyToLetter(s,incoming.id,'accept',actions).ok,true);
   const reply=incoming.responses[0],outgoing=s.mail.messages.find(m=>m.id===reply.replyMailId);
-  assert.equal(calls,0);assert.equal(outgoing.delivery,'traveling');
+  assert.equal(knownAgreement(s,'egypt','caesar','non_aggression'),undefined);assert.equal(outgoing.delivery,'traveling');
   advanceTo(s,reply.arrival,actions);outcomes.add(reply.outcome);
-  assert.equal(calls,reply.outcome==='accept'?1:0);
+  assert.equal(Boolean(knownAgreement(s,'egypt','caesar','non_aggression')),reply.outcome==='accept');
+  assert.equal(knownAgreement(s,'caesar','egypt','non_aggression'),undefined,'the reply cannot deliver a later signed copy');
   assert.equal(outgoing.delivery,reply.outcome==='lost'?'lost':'received');
   if(reply.outcome==='lost')assert.doesNotMatch(mailboxHtml(s,{filter:'sent',selected:outgoing.id}),/Letter was lost|信件已丢失/);
  }
