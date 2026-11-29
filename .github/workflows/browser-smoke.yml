@@ -45,6 +45,7 @@ jobs:
               node tools/roman-hundred-days-smoke.mjs
               node tools/history-wheels-smoke.mjs
               node tools/training-combat-smoke.mjs
+              node tools/field-recovery-smoke.mjs
               node tools/save-transfer-controls-smoke.mjs
               node tools/storage-denied-smoke.mjs
               node tools/travel-smoke.mjs
