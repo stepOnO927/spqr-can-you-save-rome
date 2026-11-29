@@ -1,4 +1,4 @@
-import {claimReward} from './legacy-core.js?v=42';
+import {claimReward} from './legacy-core.js?v=43';
 import {FACTIONS,REGIONS} from '../data.js?v=9';
 import {GRAND_SITES} from '../grand-map-data.js?v=4';
 

@@ -19,7 +19,7 @@ import {beginTempleFestival,counselTempleFestival,settleTempleFestival} from './
 import {newGrandGame,tick,upgradeSave,moveArmy} from '../engine.js';
 import {sendScouts} from '../reconnaissance.js';
 import {objectiveDefinitions} from '../campaign-reports.js';
-import {evaluateAchievements,endCampaign} from '../achievement-system.js';
+import {achievementDefinition,evaluateAchievements,endCampaign} from '../achievement-system.js';
 
 const memory=()=>{let value=null;return {getItem:()=>value,setItem:(key,v)=>{value=v}}};
 test('museum collection rewards reflect earned objects and galleries and cannot be claimed twice',()=>{
@@ -321,6 +321,22 @@ test('Court boundary case keeps uncertain evidence, branches, save dates and one
 });
 test('Laurel rewards are distinct from campaign treasury and cannot be claimed twice through save reload',()=>{
  const storage=memory(),p=loadProfile(storage),s=newGrandGame('caesar');const initialTreasury=s.factions.caesar.treasury;s.month=1;s.year=-48;evaluateAchievements(s);assert.deepEqual(recordCampaign(p,s),[]);assert.equal(p.coins,150);endCampaign(s,'retired');assert.deepEqual(recordCampaign(p,s),['survive:12']);assert.equal(p.coins,210);assert.deepEqual(recordCampaign(p,s),[]);saveProfile(p,storage);const reloaded=loadProfile(storage);assert.deepEqual(recordCampaign(reloaded,structuredClone(s)),[]);assert.equal(reloaded.coins,210);assert.equal(s.factions.caesar.treasury,initialTreasury);
+});
+test('campaign difficulty rewards are exact and cannot be claimed again after reload',()=>{
+ for(const [difficulty,victoryCoins] of [['beginner',350],['standard',500],['veteran',625],[undefined,500]]){
+  const profile=loadProfile(memory()),campaign=newGrandGame('caesar');
+  if(difficulty)campaign.difficulty=difficulty;
+  campaign.victory=true;
+  assert.equal(endCampaign(campaign,'victory').ok,true);
+  assert.ok(recordCampaign(profile,campaign).includes('victory'));
+  const earned=profile.achievements.find(award=>award.id==='victory');
+  assert.equal(earned.coins,victoryCoins);
+  if(difficulty==='veteran')assert.ok(profile.achievements.every(award=>award.coins===Math.round(achievementDefinition(award.id).coins*1.25)));
+  const balance=profile.coins,restored=importProfile(exportProfile(profile));
+  assert.deepEqual(recordCampaign(restored,upgradeSave(structuredClone(campaign))),[]);
+  assert.equal(restored.coins,balance);
+  assert.equal(restored.achievements.filter(award=>award.id==='victory').length,1);
+ }
 });
 test('foreign campaign archive counts only battles fought by its own command',()=>{
  const profile=loadProfile(memory()),campaign=newGrandGame('egypt');

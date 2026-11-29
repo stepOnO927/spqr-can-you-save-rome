@@ -91,7 +91,7 @@ export function recordCampaign(profile,state){
   const definition=achievementDefinition(achievementId);if(!definition)continue;
   const key=`campaign:${id}:${achievementId}`,already=profile.achievements.some(a=>a.key===key);
   if(already)continue;
-  const coins=achievementId==='victory'&&state.difficulty!=='standard'?350:definition.coins;
+  const coins=state.difficulty==='veteran'?Math.round(definition.coins*1.25):achievementId==='victory'&&state.difficulty==='beginner'?350:definition.coins;
   const awarded=claimReward(profile,key,coins);
   profile.achievements.push({key,id:achievementId,runId:id,category:definition.category,year:record.year,month:record.month,turn:record.turn,evidence:record.evidence,coins:awarded?coins:0,claimed:profile.rewards.includes(key)});
   if(awarded)done.push(achievementId);

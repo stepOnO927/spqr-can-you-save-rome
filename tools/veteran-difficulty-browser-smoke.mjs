@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {chromium} from 'playwright';
+import {newGrandGame} from '../engine.js';
+
+const root=resolve(import.meta.dirname,'..');
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const page=await browser.newPage({viewport:{width:1440,height:900}});
+const errors=[],missing=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
+try{
+ const mapMock=`window.maplibregl={Map:class{constructor(){this.sources={};this.layers=new Set(['control','relief']);this.canvas=document.createElement('canvas')}on(name,layer,callback){if(name==='load')setTimeout(typeof layer==='function'?layer:callback,0);return this}addSource(id,data){this.sources[id]={...data,setData(x){this.data=x}}}getSource(id){return this.sources[id]}addLayer(layer){this.layers.add(layer.id)}addImage(){}getLayer(id){return this.layers.has(id)}setPaintProperty(){}setLayoutProperty(){}getCanvas(){return this.canvas}getContainer(){return document.querySelector('#map')}getZoom(){return 5.45}flyTo(){}zoomIn(){}zoomOut(){}queryRenderedFeatures(){return []}},Marker:class{constructor({element}){this.element=element}setLngLat(){return this}addTo(){document.querySelector('#map').append(this.element);return this}remove(){this.element.remove()}}}`;
+ await page.route('http://spqr.test/**',async route=>{const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));if(!file.startsWith(root+sep))return route.abort();const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'}[extname(file)]||'application/octet-stream';try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}});
+ await page.route('http://spqr.test/map-lab/vendor/maplibre-gl.js?v=5.9.0',route=>route.fulfill({status:200,contentType:'text/javascript',body:mapMock}));
+ await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.locator('#start-overlay').waitFor({state:'visible'});
+ assert.match(await page.locator('#difficulty option[value="veteran"]').innerText(),/Veteran: fewer starting resources, 25% more/);
+ await page.evaluate(()=>localStorage.setItem('spqr-lang','zh'));
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#start-overlay').waitFor({state:'visible'});
+ assert.match(await page.locator('#difficulty option[value="veteran"]').innerText(),/老兵.*25%/);
+ await page.locator('#roman-faction').selectOption('senate');
+ await page.locator('#difficulty').selectOption('veteran');
+ await page.locator('#start-free').click();
+ await page.locator('#save').click();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const standard=newGrandGame('senate').factions.senate,veteran=saved.factions.senate;
+ assert.equal(saved.difficulty,'veteran');
+ assert.equal(veteran.treasury,Math.max(0,standard.treasury-25));
+ assert.equal(veteran.food,Math.max(0,standard.food-20));
+ assert.equal(veteran.manpower,Math.max(0,standard.manpower-1500));
+ assert.equal(veteran.stability,Math.max(0,standard.stability-5));
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#load').click();
+ await page.locator('#save').click();
+ const reloaded=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(reloaded.difficulty,'veteran');
+ assert.deepEqual([reloaded.factions.senate.treasury,reloaded.factions.senate.food,reloaded.factions.senate.manpower,reloaded.factions.senate.stability],[veteran.treasury,veteran.food,veteran.manpower,veteran.stability]);
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({difficulty:saved.difficulty,treasury:veteran.treasury,food:veteran.food,manpower:veteran.manpower,stability:veteran.stability,language:'zh',reloaded:true,errors,missing}));
+}finally{await browser.close()}
