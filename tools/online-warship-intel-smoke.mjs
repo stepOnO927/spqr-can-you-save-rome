@@ -18,7 +18,7 @@ try{
   ['zh',/港口瞭望.*估计船数 13–17.*估计战船 0–2.*可信度 低/]
  ]){
   const content=await page.evaluate(async({state,lang})=>{
-   const {renderNavalPanel}=await import('/map-lab/naval-ui.js?v=124');
+   const {renderNavalPanel}=await import('/map-lab/naval-ui.js?v=125');
    const root=document.createElement('main');document.body.append(root);
    renderNavalPanel({state,lang,root,section:'intelligence',onAction:()=>{},onZone:()=>{},onPort:()=>{}});
    const result=root.innerText;root.remove();return result;

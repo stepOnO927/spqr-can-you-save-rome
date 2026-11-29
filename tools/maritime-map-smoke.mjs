@@ -28,6 +28,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',null,{timeout:60000});
  await page.locator('#naval').click();
  try{await page.locator('.maritime-alert.blockade').first().waitFor({state:'attached'})}catch(error){const status=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return {style:map.isStyleLoaded(),loaded:map.loaded(),tiles:map.areTilesLoaded(),unloaded:Object.keys(map.getStyle().sources).filter(id=>!map.isSourceLoaded(id))}});throw Error(`Maritime markers missing: ${JSON.stringify(status)}; ${error.message}`)}
+ assert.equal(await page.locator('.sea-zone').count(),15);
+ assert.equal(await page.locator('.sea-zone').filter({hasText:'Bay of Biscay'}).count(),1);
+ assert.equal(await page.locator('.sea-zone').filter({hasText:'Iberian Atlantic and Gibraltar'}).count(),1);
  assert.match(await page.locator('.legend').innerText(),/Blockade|封锁/);
  assert.ok(await page.locator('.maritime-alert.convoy').count());
  assert.ok(await page.locator('.maritime-alert.hazard').count());
@@ -36,6 +39,8 @@ try{
  assert.match(await page.locator('.maritime-alert.convoy').first().getAttribute('title'),/12 food/);
  if(process.env.SPQR_MARITIME_SCREENSHOT)await page.screenshot({path:process.env.SPQR_MARITIME_SCREENSHOT});
  await page.locator('#language').click();
+ assert.equal(await page.locator('.sea-zone').filter({hasText:'比斯开湾'}).count(),1);
+ assert.equal(await page.locator('.sea-zone').filter({hasText:'伊比利亚大西洋与直布罗陀海峡'}).count(),1);
  assert.match(await page.locator('.legend').innerText(),/有日期的危险报告/);
  assert.match(await page.locator('.maritime-alert.blockade').first().getAttribute('title'),/港口正受封锁/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'maritime map must not overflow a narrow viewport');

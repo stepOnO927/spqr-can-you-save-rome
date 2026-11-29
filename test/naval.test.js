@@ -560,7 +560,33 @@ test('a fleet mobilizing in harbor stays sheltered until it sorties',()=>{
 });
 
 test('fleets are separate from armies and move only through connected sea zones',()=>{
- const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='senate');assert.ok(f);assert.equal(s.armies.some(a=>a.id===f.id),false);assert.equal(SEA_ZONES.length,13);assert.deepEqual(seaRoute('adriatic','aegean'),['ionian','aegean']);assert.equal(seaRoute('adriatic','nonesuch'),null);assert.equal(portZone('italiaS'),'adriatic');assert.equal(orderFleet(s,'senate',f.id,'intercept','aegean').ok,true);advanceNaval(s);assert.equal(f.zone,'ionian');advanceNaval(s);assert.equal(f.zone,'aegean')
+ const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='senate');assert.ok(f);assert.equal(s.armies.some(a=>a.id===f.id),false);assert.equal(SEA_ZONES.length,15);assert.deepEqual(seaRoute('adriatic','aegean'),['ionian','aegean']);assert.equal(seaRoute('adriatic','nonesuch'),null);assert.equal(portZone('italiaS'),'adriatic');assert.equal(orderFleet(s,'senate',f.id,'intercept','aegean').ok,true);advanceNaval(s);assert.equal(f.zone,'ionian');advanceNaval(s);assert.equal(f.zone,'aegean')
+});
+test('Atlantic ports require the Gibraltar passage and older docked fleets migrate',()=>{
+ for(const id of ['t062','t063','t070','t109'])assert.equal(portZone(id),'atlantic-iberian');
+ assert.equal(portZone('t040'),'biscay');
+ assert.equal(portZone('t066'),'western');
+ assert.equal(portZone('narbo'),'western');
+ assert.equal(portZone('t024'),'ionian');
+ assert.equal(portZone('t082'),'ionian');
+ assert.deepEqual(seaRoute('biscay','western'),['atlantic-iberian','western']);
+ assert.deepEqual(seaRoute('atlantic-iberian','western'),['western']);
+ const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='senate');
+ f.port='t040';f.zone='biscay';
+ assert.equal(orderFleet(s,'senate',f.id,'intercept','western').ok,true);
+ assert.deepEqual(f.order.path,['atlantic-iberian','western']);
+ advanceNaval(s);assert.equal(f.zone,'atlantic-iberian');
+ advanceNaval(s);assert.equal(f.zone,'western');
+ const old=newGrandGame('senate'),docked=old.naval.fleets.find(x=>x.owner==='senate');
+ docked.port='t063';docked.zone='western';docked.order={kind:'return',targetPort:'t040',path:[]};old.naval.version=6;
+ const saved=upgradeSave(JSON.parse(JSON.stringify(old)));
+ const converted=saved.naval.fleets.find(x=>x.id===docked.id);
+ assert.equal(saved.naval.version,7);
+ assert.equal(converted.zone,'atlantic-iberian');
+ assert.deepEqual(converted.order.path,['biscay']);
+ const underway=newGrandGame('senate'),ship=underway.naval.fleets.find(x=>x.owner==='senate');
+ ship.port=null;ship.zone='western';underway.naval.version=6;
+ assert.equal(upgradeSave(JSON.parse(JSON.stringify(underway))).naval.fleets.find(x=>x.id===ship.id).zone,'western');
 });
 test('Pontic harbors use the Black Sea through the Marmara passage, including older docked fleets',()=>{
  const s=newGrandGame('senate');
@@ -570,7 +596,7 @@ test('Pontic harbors use the Black Sea through the Marmara passage, including ol
  assert.equal(fleet.zone,'euxine');
  s.naval.version=5;fleet.zone='aegean';
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
- assert.equal(restored.naval.version,6);
+ assert.equal(restored.naval.version,7);
  assert.equal(restored.naval.fleets.find(f=>f.id===fleet.id).zone,'euxine');
  assert.equal(upgradeSave(JSON.parse(JSON.stringify(restored))).naval.fleets.find(f=>f.id===fleet.id).zone,'euxine');
  const underway=newGrandGame('senate'),returning=underway.naval.fleets.find(f=>f.id==='bosporan-strait');
@@ -978,13 +1004,13 @@ test('a delivery remains in the monthly trade report when the city reaches its d
 test('older saves receive missing market vessels once without duplicating existing hulls',()=>{
  let s=newGrandGame('senate');s.naval.version=2;s.naval.fleets=s.naval.fleets.filter(f=>!f.id.startsWith('market-'));
  s=upgradeSave(structuredClone(s));const ids=s.naval.fleets.filter(f=>f.id.startsWith('market-')).map(f=>f.id);
- assert.equal(s.naval.version,6);assert.deepEqual(ids.sort(),['market-africa','market-mauretania','market-narbo','market-t114']);
+ assert.equal(s.naval.version,7);assert.deepEqual(ids.sort(),['market-africa','market-mauretania','market-narbo','market-t114']);
  s=upgradeSave(structuredClone(s));assert.deepEqual(s.naval.fleets.filter(f=>f.id.startsWith('market-')).map(f=>f.id).sort(),ids);
 });
 test('a saved Egyptian reserve separates civilian hulls once and delivers real grain',()=>{
  let s=newGrandGame('senate');s.naval.version=3;s.naval.routes=s.naval.routes.filter(r=>r.id==='egypt-italy');s.naval.pirates=[];
  const warship=s.naval.fleets.find(f=>f.id==='egypt-grain');warship.reserve=true;s.factions.senate.food=0;s.factions.egypt.food=60;
- s=upgradeSave(structuredClone(s));assert.equal(s.naval.version,6);
+ s=upgradeSave(structuredClone(s));assert.equal(s.naval.version,7);
  const civilian=s.naval.fleets.find(f=>f.owner==='egypt'&&f.id!=='egypt-grain'&&(f.ships.merchant||0)>0);
  assert.ok(civilian);assert.equal(civilian.ships.merchant,3);assert.equal(s.naval.fleets.find(f=>f.id==='egypt-grain').ships.merchant,0);
  s=upgradeSave(structuredClone(s));assert.equal(s.naval.fleets.filter(f=>f.owner==='egypt'&&(f.ships.merchant||0)>0).length,1);
@@ -1002,7 +1028,7 @@ test('merchant cargo and its hull survive reload, arrive by sea, and return with
  const route=s.naval.routes[0],fleet=s.naval.fleets.find(f=>f.id==='egypt-grain');fleet.ships.merchant=1;
  advanceNaval(s);assert.equal(route.last.reason,'enroute');assert.equal(fleet.ships.merchant,0);assert.equal(s.factions.egypt.food,56);assert.equal(s.factions.senate.food,0);
  assert.match(tradeCard(s,route,false),/Cargo at sea 4/);assert.match(tradeCard(s,route,true),/在途货物 4/);
- s=upgradeSave(structuredClone(s));assert.equal(s.naval.version,6);assert.equal(s.naval.voyages[0].cargo,4);assert.equal(s.naval.voyages[0].zone,'alexandrian');
+ s=upgradeSave(structuredClone(s));assert.equal(s.naval.version,7);assert.equal(s.naval.voyages[0].cargo,4);assert.equal(s.naval.voyages[0].zone,'alexandrian');
  const delivered=tradeArrival(s,route.id);assert.equal(delivered.amount,4);assert.equal(delivered.paid,4*delivered.unitPrice);assert.equal(s.factions.senate.food,4);assert.equal(s.factions.egypt.food,56);
  assert.equal(toggleTradeRoute(s,'senate',route.id).paused,true);
  for(let i=0;i<3;i++){s.month++;advanceNaval(s)}
@@ -2285,7 +2311,7 @@ test('older naval saves acquire an empty maritime supply inventory',()=>{
  assert.deepEqual(upgradeSave(old).naval.provisions,{});
  assert.deepEqual(upgradeSave(old).naval.inlandProvisions,{});
  assert.deepEqual(upgradeSave(old).naval.wagons,[]);
- assert.equal(upgradeSave(old).naval.version,6);assert.deepEqual(upgradeSave(old).naval.voyages,[]);assert.equal(upgradeSave(old).naval.nextVoyage,1);
+ assert.equal(upgradeSave(old).naval.version,7);assert.deepEqual(upgradeSave(old).naval.voyages,[]);assert.equal(upgradeSave(old).naval.nextVoyage,1);
 });
 
 test('naval report IDs stay unique after the 80-report cap and across save reloads',()=>{
