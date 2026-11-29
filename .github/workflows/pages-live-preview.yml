@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/pages-live-preview.yml'
       - 'tools/pages-live-browser.mjs'
+      - 'tools/integrated-panel-smoke.mjs'
   workflow_dispatch:
     inputs:
       source_url:
@@ -32,3 +33,6 @@ jobs:
       - run: npm install --no-save playwright@1.64.1
       - run: npx playwright install chromium
       - run: node tools/pages-live-browser.mjs
+      - run: node tools/integrated-panel-smoke.mjs
+        env:
+          SPQR_URL: ${{ env.SPQR_TARGET_URL }}

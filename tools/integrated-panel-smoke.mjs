@@ -6,7 +6,7 @@ const page=await browser.newPage({viewport:{width:1600,height:1000}});
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 try{
-  await page.goto(`${process.env.SPQR_URL||'http://127.0.0.1:5173'}/map-lab/`,{waitUntil:'domcontentloaded'});
+  await page.goto(`${(process.env.SPQR_URL||'http://127.0.0.1:5173').replace(/\/$/,'')}/map-lab/`,{waitUntil:'domcontentloaded'});
   await page.locator('#start-free').click();
   await page.locator('#map-mode').selectOption('satisfaction');
   const before=await page.locator('#turn-date').textContent();
