@@ -7,7 +7,7 @@ import {initializeMailReports,advanceMailReports} from '../mail-reports.js?v=fac
 import {mailboxHtml} from '../mail-ui.js?v=faces-name-disagreement-1';
 
 import {advanceAgreementProposals} from '../agreement-negotiations.js?v=focus-agreement-consent-1';
-import {knownAgreement,knownAlliance} from '../treaty-observation.js?v=treaty-observation-1';
+import {knownAgreement,knownAlliance,rememberTreatyCopy,treatyDocument} from '../treaty-observation.js?v=treaty-observation-1';
 // Native messages model in-flight letters retained by old saves.
 const legacyTreatyLetter=(s,senderFaction,recipient)=>sendLetter(s,{senderInstitution:senderFaction,senderFaction,recipient,category:'diplomatic',subject:['Treaty','条约'],body:['Dated proposal','有日期的提议'],options:['accept','reject','negotiate'],context:{kind:'treaty',treatyType:'non_aggression'}});
 const state = () => {
@@ -289,4 +289,20 @@ test('an allied support request expires if its receiving court disappears in tra
  delete s.factions.egypt;advance(s,1);
  assert.equal(sent.letter.delivery,'expired');
  assert.equal(s.mail.messages.filter(m=>m.context?.kind==='support_result').length,0);
+});
+
+function openingAlly(s){const pact=['caesar','egypt',{type:'full',reference:'alliance:test-ally'}];s.alliances.push(pact);rememberTreatyCopy(s,treatyDocument(pact,'alliance'));s.relations['caesar:egypt']=40;s.factions.egypt.treasury=100}
+test('a delivered support request is judged from the ally own records, not an unreported remote peace',()=>{
+ const base=newGame('caesar');openingAlly(base);
+ const m=sendLetter(base,{senderInstitution:'caesar',senderFaction:'caesar',recipient:'egypt',category:'diplomatic',subject:['Support','援助'],body:['Our war needs support','请求援助'],context:{kind:'allied_support',enemy:'senate'}}).letter;
+ m.courierRisk=0;m.arrival=base.year*12+base.month+1;
+ const altered=structuredClone(base);altered.wars=[];altered.factions.caesar.treasury=0;
+ for(const state of [base,altered])advance(state,1);
+ for(const state of [base,altered]){assert.equal(state.factions.egypt.treasury,95);const answer=state.mail.messages.find(x=>x.context?.kind==='support_result'&&x.threadId===m.threadId);assert.equal(answer.context.transfer,5);assert.equal(answer.delivery,'traveling')}
+});
+test('a player can post to a recorded ally without learning its hidden collapse at dispatch',()=>{
+ const base=newGame('caesar');openingAlly(base);
+ const war=sendLetter(base,{senderInstitution:'senate',senderFaction:'senate',recipient:'caesar',category:'diplomatic',subject:['War','战争'],body:['War declaration','宣战'],options:['seek_allies'],context:{kind:'war'}}).letter;war.delivery='received';
+ const altered=structuredClone(base);delete altered.factions.egypt;altered.alliances=[];for(const r of altered.regions)if(r.owner==='egypt')r.owner='parthia';
+ for(const state of [base,altered]){assert.ok(replyToLetter(state,war.id,'seek_allies',{}).ok);const request=state.mail.messages.find(x=>x.context?.kind==='allied_support');assert.equal(request.recipient,'egypt');assert.equal(request.delivery,'traveling')}
 });

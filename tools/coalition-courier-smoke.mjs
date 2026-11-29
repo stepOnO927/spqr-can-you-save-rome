@@ -8,8 +8,8 @@ async function contactChainFixture(){
   const s=e.newGame('caesar');s.difficulty='beginner';s.seed=n*1000003;
   for(const id of ['caesar','egypt','numidia'])Object.assign(s.factions[id],{treasury:300,food:300,stability:80});
   s.relations['caesar:egypt']=60;s.relations['caesar:numidia']=60;s.relations['egypt:senate']=-30;s.relations['numidia:senate']=-30;
-  const copy=structuredClone(s);if(!a.sendAgreementProposal(copy,'caesar','egypt','non_aggression').ok||!a.sendAgreementProposal(copy,'caesar','numidia','non_aggression').ok)continue;
-  for(let i=0;i<4;i++)e.tick(copy);if(!copy.world.agreementLetters.every(x=>x.status==='accepted'))continue;
+  const copy=structuredClone(s),offers=['egypt','numidia'].map(target=>a.sendAgreementProposal(copy,'caesar',target,'non_aggression'));if(offers.some(x=>!x.ok))continue;
+  for(let i=0;i<4;i++)e.tick(copy);if(!offers.every(o=>copy.world.agreementLetters.find(x=>x.id===o.id)?.status==='accepted'))continue;
   if(!c.sendCoalitionInvitation(copy,'caesar',['egypt','numidia'],'senate').ok)continue;for(let i=0;i<4;i++)e.tick(copy);
   if(copy.world.coalitionInvitations[0].status!=='accepted')continue;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));return {seed:s.seed};

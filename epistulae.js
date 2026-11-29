@@ -1,13 +1,14 @@
 import {sendAgreementProposal,adoptReturnedAgreement} from './agreement-negotiations.js?v=focus-agreement-consent-1';
-import {knownRelation,knownAlliance,recordedAgreement} from './treaty-observation.js?v=treaty-observation-1';
+import {knownRelation,knownAlliance,knownTreatyDocuments,recordedAgreement} from './treaty-observation.js?v=treaty-observation-1';
 import {earnedEpithets,legendName} from './legend.js?v=names-of-legend-1';
 import {REGIONS, ROUTES, FACTIONS} from './data.js?v=phase-x-1';
 import {CHARACTER_CATALOG,ageRange} from './characters.js?v=faces-name-disagreement-1';
-import {AGREEMENT_TYPES,checkAgreement,neutralityConflicts} from './agreements.js?v=focus-agreement-consent-1';
+import {AGREEMENT_TYPES,checkAgreement,neutralityConflicts,neutralityBlocksAid} from './agreements.js?v=focus-agreement-consent-1';
 import {formatChronicleEntry} from './chronicle.js?v=faces-name-disagreement-1';
 import {initializePersonnel,applyWarPersonnel} from './epistulae-personnel.js?v=faces-name-disagreement-1';
 import {fictionalPortraitKey,observedFictionalPortrait} from './portrait-registry.js?v=missing-fate-privacy-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=grand-chessboard-2';
+import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
 import {knownDiplomaticTargets,requestMediation} from './civil-war.js?v=faces-name-disagreement-1';
 import {storedCorrespondentName} from './person-knowledge.js?v=faces-name-disagreement-1';
 import {peaceTermsText,peaceWarIsCurrent} from './peace-terms.js?v=territorial-peace-1';
@@ -94,7 +95,7 @@ export function sendLetter(s, spec) {
   // A dispatched institutional letter can outlive its sending court; arrival
   // must not disclose a later, undiscovered disappearance.
   const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','agreement_offer','agreement_confirmation','agreement_result','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
-  if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender) || !s.factions?.[recipient] || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
+  if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
   if (senderId && (!s.world?.characters?.[senderId]||!s.world.characters[senderId].alive||s.world.characters[senderId].faction!==senderFaction)) return {ok:false, reason:'sender'};
   if (!senderId && senderInstitution !== senderFaction) return {ok:false, reason:'sender'};
   const source = spec.source || (senderId ? s.world.characters[senderId].location : null) || home(s, senderFaction);
@@ -209,10 +210,11 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     rememberPoliticalEvent(s,m.senderFaction,s.player,'formal_condemnation',-3);
     s.log.unshift({year:s.year,month:s.month,en:`Our court formally condemned ${factionName(m.senderFaction)[0]}'s declaration of war.`,zh:`本朝正式谴责${factionName(m.senderFaction)[1]}的宣战。`,other:m.senderFaction});
   } else if (m.context?.kind === 'war' && choice === 'seek_allies') {
-    const allies=(s.alliances||[]).filter(a=>a.includes(s.player)).map(a=>a.find(id=>id!==s.player)).filter(id=>s.factions[id]&&!atWar(s,id,m.senderFaction));
+    const allies=knownTreatyDocuments(s,s.player,'alliance').map(a=>a.parties.find(id=>id!==s.player));
     if(!allies.length)return {ok:false,reason:'no_allies'};
     const ally=allies[0],leader=senderFor(s,s.player);
     sendLetter(s,{senderId:leader,senderInstitution:leader?null:s.player,senderFaction:s.player,recipient:ally,
+      recipientKnown:true,destination:s.regions.find(r=>reportedControl(s,s.player,r.id)?.owner===ally)?.id||null,destinationKnown:s.regions.some(r=>reportedControl(s,s.player,r.id)?.owner===ally),
       category:'diplomatic',priority:'important',subject:['Request for allied support','请求盟友支持'],
       body:[`Our court requests support against ${factionName(m.senderFaction)[0]}.`,`本朝请求援助，对抗${factionName(m.senderFaction)[1]}。`],
       context:{kind:'allied_support',enemy:m.senderFaction,original:m.id},threadId:m.threadId});
@@ -746,9 +748,11 @@ export function advanceMail(s, actions = {}) {
     if(m.context?.kind==='treaty_notice')actions.receiveTreatyNotice?.(s,m);
     if(m.recipient===s.player&&m.context?.kind==='support_result'&&m.context.transfer>0){s.factions[s.player].treasury+=m.context.transfer;m.context.transfer=0}
     if(m.recipient!==s.player&&m.context?.kind==='allied_support'){
-      const enemy=m.context.enemy,ally=m.recipient,relation=s.relations[pair(ally,s.player)]||0;
+      const enemy=m.context.enemy,ally=m.recipient,relation=knownRelation(s,ally,m.senderFaction);
       if(!s.factions[ally]){m.delivery='expired';continue}
-      const help=relation>=20&&s.factions[ally].treasury>=12&&atWar(s,s.player,enemy);
+      // The request is a dated claim of war. Its recipient judges its own
+      // alliance, reserves and obligations, without inspecting a remote war.
+      const help=!!FACTIONS[enemy]&&knownAlliance(s,ally,m.senderFaction)&&relation>=20&&s.factions[ally].treasury>=12&&!neutralityBlocksAid(s,ally,m.senderFaction);
       if(help)s.factions[ally].treasury-=5;
       const senderId=senderFor(s,ally);
       sendLetter(s,{senderId,senderInstitution:senderId?null:ally,senderFaction:ally,recipient:s.player,
