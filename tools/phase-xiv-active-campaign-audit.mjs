@@ -3,7 +3,12 @@ import {newGrandGame,upgradeSave,tick,nationalBudget,researchInnovation,adoptIde
 import {IDEAS,MATERIALS,BUILDINGS,researchTerms,activeEffects} from '../development.js';
 
 // Follow paid, player-issued development decisions for three different courts.
-// This is a 36-month integration audit, not an automatic winning strategy.
+// The optional 120-month run exposes longer fiscal and supply consequences;
+// neither horizon is an automatic winning strategy.
+const duration=Number(process.env.SPQR_AUDIT_MONTHS||36);
+assert.ok([36,120].includes(duration),'supported development audit horizons are 36 and 120 months');
+const seed=process.env.SPQR_AUDIT_SEED===undefined?null:Number(process.env.SPQR_AUDIT_SEED);
+assert.ok(seed===null||Number.isInteger(seed),'development audit seed must be an integer');
 const plans={
  egypt:{ideas:['egyptian-multiscript-decrees','central-administration','diplomatic-accommodation','public-works','cultural-accommodation'],materials:['grain-processing','water-control'],buildings:['grain-mill','irrigation']},
  parthia:{ideas:['parthian-arrow-trains','central-administration','hardline-diplomacy','estate-organization','rhetorical-education'],materials:['craft-workshops','roadmaking'],buildings:['workshop','road']},
@@ -12,9 +17,10 @@ const plans={
 };
 for(const [route,plan] of Object.entries(plans)){
  const owner=plan.owner||route;
- let state=newGrandGame(owner),actions=[];
- for(let month=0;month<36;month++){
-  if(month===18)state=upgradeSave(JSON.parse(JSON.stringify(state)));
+ let state=newGrandGame(owner),actions=[],checkpoints=[];
+ if(seed!==null)state.seed=seed;
+ for(let month=0;month<duration;month++){
+  if(month===18||month===60)state=upgradeSave(JSON.parse(JSON.stringify(state)));
   const d=state.development[owner],f=state.factions[owner];
   const waitingForConstruction=plan.materialsFirst&&plan.buildings.some(id=>{const building=BUILDINGS.find(item=>item.id===id);return building&&d.knownMaterial.includes(building.tech)&&!state.regions.some(r=>r.owner===owner&&(r.buildings.includes(id)||r.construction?.buildingId===id))});
   if(!d.research&&!waitingForConstruction){
@@ -37,13 +43,16 @@ for(const [route,plan] of Object.entries(plans)){
   tick(state);
   assert.ok(Number.isFinite(state.factions[owner].treasury));
   assert.ok(Number.isFinite(state.factions[owner].food));
+  if((month+1)%12===0){const current=state.factions[owner],budget=nationalBudget(state,owner);checkpoints.push({month:month+1,treasury:current.treasury,food:current.food,stability:current.stability,treasuryNet:budget.projectedNet,foodNet:budget.foodNet})}
  }
  const d=state.development[owner],f=state.factions[owner],budget=nationalBudget(state,owner);
  const active=Object.values(d.slots).flat().filter(Boolean),buildings=state.regions.filter(r=>r.owner===owner).flatMap(r=>r.buildings);
  if(route==='parthia'||route==='parthiaWorkshopFirst'){
   assert.ok(active.includes('parthian-arrow-trains'),'both Parthian paths must actually adopt the same doctrine');
-  if(route==='parthia')assert.ok(f.treasury<0&&budget.projectedNet<0,'the military-first path should expose its sustained cost');
-  else assert.ok(buildings.includes('workshop')&&f.treasury>=0&&budget.projectedNet>=0,'the workshop-first path should fund its doctrine');
+  if(duration===36){
+   if(route==='parthia')assert.ok(f.treasury<0&&budget.projectedNet<0,'the military-first path should expose its sustained cost');
+   else assert.ok(buildings.includes('workshop')&&f.treasury>=0&&budget.projectedNet>=0,'the workshop-first path should fund its doctrine');
+  }
  }
- console.log(JSON.stringify({route,owner,actions,knownMaterial:d.knownMaterial,knownIdeas:d.knownIdeas,active,buildings:buildings.filter(id=>plan.buildings.includes(id)),treasury:f.treasury,food:f.food,monthlyTreasury:budget.projectedNet,monthlyFood:budget.foodNet,effects:activeEffects(state,owner)}));
+ console.log(JSON.stringify({route,owner,duration,seed,actions,knownMaterial:d.knownMaterial,knownIdeas:d.knownIdeas,active,buildings:buildings.filter(id=>plan.buildings.includes(id)),treasury:f.treasury,food:f.food,monthlyTreasury:budget.projectedNet,monthlyFood:budget.foodNet,checkpoints,effects:activeEffects(state,owner)}));
 }
