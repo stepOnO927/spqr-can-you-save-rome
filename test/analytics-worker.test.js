@@ -157,3 +157,36 @@ test('private reports separate production from staging across sessions and event
  const page=await worker.fetch(new Request('https://worker.example/admin?channel=staging',{headers:auth}),env);
  assert.match(await page.text(),/aria-current="page">Staging \/ 公测站/);
 });
+
+test('rapid sequential checkpoints retain the first game start but ignore replay',async testContext=>{
+ const {sqlite,env}=memoryDatabase();
+ testContext.after(()=>sqlite.close());
+ const sessionId=randomUUID();
+ const first={sessionId,sequence:1,channel:'production',releaseVersion:'0.1.0',context:{},totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:0},gameStarted:false,tutorialCompleted:false,turns:0,events:[]};
+ assert.equal((await worker.fetch(sessionRequest(first),env)).status,200);
+ const second={...first,sequence:2,gameStarted:true,totals:{...first.totals,actions:1},events:[{name:'game_start',params:{campaign:'roman'}}]};
+ const accepted=await worker.fetch(sessionRequest(second),env);
+ assert.deepEqual(await accepted.json(),{ok:true});
+ assert.equal(sqlite.prepare('SELECT game_started FROM sessions WHERE id=?').get(sessionId).game_started,1);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM events WHERE session_id=?').get(sessionId).count,1);
+ const replay=await worker.fetch(sessionRequest(second),env);
+ assert.deepEqual(await replay.json(),{ok:true,ignored:true});
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM events WHERE session_id=?').get(sessionId).count,1);
+});
+
+test('scheduled retention removes only sessions and events older than 90 days',async testContext=>{
+ const {sqlite,env}=memoryDatabase();
+ testContext.after(()=>sqlite.close());
+ const oldId=randomUUID(),recentId=randomUUID(),now=Date.now(),day=86400000;
+ const add=(id,seen)=>{
+  sqlite.prepare('INSERT INTO sessions(id,channel,version,first_seen,last_seen,last_sequence) VALUES(?,?,?,?,?,?)').run(id,'production','0.1.0',seen,seen,1);
+  sqlite.prepare('INSERT INTO events(session_id,received_at,name) VALUES(?,?,?)').run(id,seen,'game_start');
+ };
+ add(oldId,now-91*day);
+ add(recentId,now-10*day);
+ await worker.scheduled({},env);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,1);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM events').get().count,1);
+ assert.equal(sqlite.prepare('SELECT id FROM sessions').get().id,recentId);
+ assert.equal(sqlite.prepare('SELECT session_id FROM events').get().session_id,recentId);
+});
