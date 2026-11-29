@@ -234,7 +234,8 @@ test('alliance and aid requests resolve only after the reply courier returns',()
   assert.equal(replyToLetter(s,aid.id,'send_aid',{}).ok,true);
   assert.equal(s.factions.caesar.treasury,caesarBefore-5);
   assert.equal(s.factions.egypt.treasury,egyptBefore);
-  advance(s,10);assert.equal(s.factions.egypt.treasury,egyptBefore+5);
+  const arrival=aid.responses[0].arrival;s.year=Math.floor((arrival-1)/12);s.month=arrival-s.year*12;advanceMail(s,{checkAlliance:canFormAlliance});
+  assert.equal(s.factions.egypt.treasury,egyptBefore+5);
 });
 
 test('five-year campaign keeps message identities, categories and delivery state bounded',()=>{
