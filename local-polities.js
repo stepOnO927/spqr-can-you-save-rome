@@ -155,13 +155,19 @@ export function strongmanNetwork(state, entity) {
   const region = host(state, entity);
   const dependent = region?.localEntities?.find(site => site.sponsor === entity.id && site.controller === entity.id);
   const village = dependent?.village;
+  const person = state.world?.characters?.[entity.careerPersonId];
+  const serving = person?.alive && !person.missing && !person.travel && !['seriously_ill','dying','deceased'].includes(person.health) && person.faction === entity.careerActor && person.loyalty >= 40;
+  const nationalOffice = serving && Object.values(state.world?.offices?.[person.faction] || {}).includes(entity.careerPersonId);
+  const localOffice = serving && Object.entries(state.world?.localGovernors || {}).some(([theater,post]) =>
+    post.person === entity.careerPersonId && post.faction === person.faction && person.location === theater && host(state,{theater})?.owner === person.faction);
   const factors = {
     landholding: !!village && village.population >= 600 && (village.agriculture > 0 || village.irrigation > 0),
     wealth: entity.treasury >= 12,
     security: !!village && village.security >= 60 && village.satisfaction >= 50,
     trade: !!village && village.market > 0 && village.road > 0 && village.marketAccess >= 70,
     military: entity.militia >= Math.max(200, entity.population * .1),
-    patronage: !!entity.localCharter?.active || !!entity.allegiance
+    patronage: !!entity.localCharter?.active || !!entity.allegiance,
+    appointment: !!(nationalOffice || localOffice)
   };
   const strength = Object.values(factors).filter(Boolean).length;
   return {factors, strength, influence: Math.max(0, Math.min(100, Number.isInteger(entity.influence) ? entity.influence : 15 + entity.strategy * 5 + strength * 4))};
