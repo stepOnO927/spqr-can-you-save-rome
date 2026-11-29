@@ -1,0 +1,35 @@
+name: Analytics Worker preflight
+
+on:
+  pull_request:
+    paths:
+      - 'analytics-worker/**'
+      - 'test/analytics-worker.test.js'
+      - '.github/workflows/analytics-worker-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'analytics-worker/**'
+      - 'test/analytics-worker.test.js'
+      - '.github/workflows/analytics-worker-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify analytics storage and limits
+        run: node --test test/analytics-worker.test.js
+      - name: Bundle Worker and validate Wrangler configuration without deployment
+        working-directory: analytics-worker
+        env:
+          CI: 'true'
+        run: npx --yes wrangler@4.157.0 deploy --dry-run --outdir ../worker-preflight
