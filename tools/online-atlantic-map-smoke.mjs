@@ -16,6 +16,10 @@ try{
  if(width<=600)await page.locator('#mobile-menu').click();
  await page.locator('#naval').click();
  assert.equal(await page.locator('.sea-zone').count(),15);
+ await page.waitForFunction(()=>document.querySelector('#map-charting')?.hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99,null,{timeout:30000});
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.isStyleLoaded()&&map.getSource('naval-lanes')?._data?.features?.length>0},null,{timeout:10000});
+ const lanes=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src),layers=map.getStyle().layers;return {aboveSea:layers.findIndex(layer=>layer.id==='naval-lanes')>layers.findIndex(layer=>layer.id==='sea-final'),routes:map.getSource('naval-lanes')._data.features.map(feature=>feature.properties.routeId),routed:map.getSource('naval-lanes')._data.features.every(feature=>feature.geometry.type==='MultiLineString'||feature.geometry.coordinates.length>2)}});
+ assert.ok(lanes.aboveSea&&lanes.routes.length>0&&lanes.routed,`hosted merchant lanes must follow a water route above the sea fill: ${JSON.stringify(lanes)}`);
  for(const name of ['Bay of Biscay','Iberian Atlantic and Gibraltar'])assert.equal(await page.locator('.sea-zone').filter({hasText:name}).count(),1);
  assert.equal(await page.locator('.physical-label-sea:not([hidden])').count(),0);
  await page.locator('#language').click();
