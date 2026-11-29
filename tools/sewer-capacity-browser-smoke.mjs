@@ -8,11 +8,12 @@ import {development,advanceDevelopment} from '../development.js';
 import {urbanCapacity} from '../local-society.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const baseUrl=process.env.SPQR_SEWER_URL||'http://spqr.test/';
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const page=await browser.newPage({viewport:{width:Number(process.env.SPQR_SEWER_WIDTH||1365),height:850}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 page.on('dialog',dialog=>dialog.accept('1'));
-await page.route('http://spqr.test/**',async route=>{
+if(baseUrl.startsWith('http://spqr.test/'))await page.route('http://spqr.test/**',async route=>{
  const url=new URL(route.request().url()),file=path.resolve(root,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
  if(!file.startsWith(root+path.sep))return route.abort();
  try{await route.fulfill({status:200,contentType:{'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}[path.extname(file)]||'application/octet-stream',body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
@@ -28,7 +29,7 @@ try{
  const rural=region(built,'t111');rural.population=100000;rural.civicSatisfaction=20;
  for(const lang of ['en','zh']){
   const state=upgradeSave(structuredClone(built));
-  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+  await page.goto(baseUrl,{waitUntil:'domcontentloaded',timeout:60000});
   await page.evaluate(language=>localStorage.setItem('spqr-lang',language),lang);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('#entry-file').setInputFiles({name:`sewer-${lang}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});
