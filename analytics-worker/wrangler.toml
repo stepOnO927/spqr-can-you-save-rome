@@ -12,3 +12,18 @@ crons = ["0 4 * * *"]
 binding = "DB"
 database_name = "spqr-analytics"
 database_id = "336df485-98c0-41bd-abf4-b4cd3294492e"
+
+# Approximate per-location limits; keys contain no IP address or fingerprint.
+[[ratelimits]]
+name = "SESSION_GLOBAL_LIMIT"
+namespace_id = "23947001"
+  [ratelimits.simple]
+  limit = 600
+  period = 60
+
+[[ratelimits]]
+name = "SESSION_ID_LIMIT"
+namespace_id = "23947002"
+  [ratelimits.simple]
+  limit = 90
+  period = 60

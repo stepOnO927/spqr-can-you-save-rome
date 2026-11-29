@@ -5,7 +5,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 
-const env={ADMIN_TOKEN:'private-test-token'};
+const allow=()=>({limit:async()=>({success:true})});
+const env={ADMIN_TOKEN:'private-test-token',SESSION_GLOBAL_LIMIT:allow(),SESSION_ID_LIMIT:allow()};
 test('private dashboard refuses unauthenticated reads',async()=>{
  const response=await worker.fetch(new Request('https://worker.example/admin'),env);
  assert.equal(response.status,401);
@@ -42,7 +43,7 @@ function memoryDatabase(){
   },
   batch:async statements=>Promise.all(statements.map(statement=>statement.run()))
  };
- return {sqlite,env:{DB,ADMIN_TOKEN:'private-test-token'}};
+ return {sqlite,env:{DB,ADMIN_TOKEN:'private-test-token',SESSION_GLOBAL_LIMIT:allow(),SESSION_ID_LIMIT:allow()}};
 }
 
 function sessionRequest(data){
@@ -89,11 +90,14 @@ test('later checkpoints update version and campaign context in the real SQL sche
  assert.equal(dashboard.status,200);
  const report=await dashboard.json();
  assert.equal(report.versions[0].version,'0.1.0-beta.200');
- assert.equal(report.countries[0].civilization,'caesar');
+ assert.equal(report.civilizations[0].civilization,'caesar');
  assert.equal(report.difficulties[0].difficulty,'standard');
  assert.equal(report.recent[0].campaign,'roman');
  const html=await worker.fetch(new Request('https://worker.example/admin',{headers:{Authorization:'Bearer private-test-token'}}),env);
- assert.match(await html.text(),/Recent anonymous sessions/);
+ const page=await html.text();
+ assert.match(page,/Recent anonymous sessions/);
+ assert.match(page,/Selected civilizations/);
+ assert.doesNotMatch(page,/<h2>Countries<\/h2>/);
  assert.equal((await worker.fetch(sessionRequest({...later,sequence:3,channel:'staging'}),env)).status,409);
  assert.equal(sqlite.prepare('SELECT channel FROM sessions WHERE id=?').get(sessionId).channel,'production');
 });
@@ -105,4 +109,20 @@ test('receiver rejects oversized JSON even without a trusted content length',asy
   assert.equal(response.status,413);
   assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0);
  }finally{sqlite.close()}
+});
+
+test('rate limits reject collection before any D1 write',async t=>{
+ const {sqlite,env}=memoryDatabase();
+ t.after(()=>sqlite.close());
+ const payload={sessionId:randomUUID(),sequence:1,channel:'production',releaseVersion:'0.1.0',context:{},totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:0},turns:0,events:[]};
+ env.SESSION_GLOBAL_LIMIT={limit:async()=>({success:false})};
+ const shared=await worker.fetch(sessionRequest(payload),env);
+ assert.equal(shared.status,429);
+ assert.equal(shared.headers.get('Retry-After'),'60');
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0);
+ env.SESSION_GLOBAL_LIMIT=allow();
+ env.SESSION_ID_LIMIT={limit:async({key})=>({success:key!==payload.sessionId})};
+ const perSession=await worker.fetch(sessionRequest(payload),env);
+ assert.equal(perSession.status,429);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0);
 });
