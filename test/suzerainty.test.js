@@ -150,13 +150,21 @@ test('a closed receiving border blocks aid and three blocked months lose the shi
   assert.equal(state.factions.senate.manpower, 34000);
 });
 
-test('suzerainty map colors only reported controllers and concluded own treaties', () => {
+test('suzerainty map colors reported controllers, own treaties and dated foreign reports', () => {
   const {state, treaty} = client();
   assert.equal(suzeraintyColor(state, 'senate', ['senate']), '#a74737');
   assert.equal(suzeraintyColor(state, 'senate', ['egypt']), '#c0a35b');
   assert.equal(suzeraintyColor(state, 'egypt', ['senate']), '#6d91ac');
   assert.equal(suzeraintyColor(state, 'senate', ['shared']), '#65756d');
   assert.equal(suzeraintyColor(state, 'senate', ['egypt', 'parthia']), '#b39757');
+  assert.equal(suzeraintyColor(state, 'parthia', ['egypt']), '#65756d');
+  state.world.diplomaticKnowledge ||= {};
+  state.world.diplomaticKnowledge.parthia = {
+    [treaty.id]: {id: treaty.id, kind: 'agreement', type: 'client_kingdom', parties: ['senate', 'egypt'], status: 'active', year: state.year, month: state.month}
+  };
+  assert.equal(suzeraintyColor(state, 'parthia', ['egypt']), '#9673b6');
+  assert.equal(suzeraintyColor(state, 'parthia', ['senate']), '#65756d');
+  state.world.diplomaticKnowledge.parthia[treaty.id].status = 'ended';
   assert.equal(suzeraintyColor(state, 'parthia', ['egypt']), '#65756d');
   terminateAgreement(state, treaty.id, 'senate');
   assert.equal(suzeraintyColor(state, 'senate', ['egypt']), '#65756d');

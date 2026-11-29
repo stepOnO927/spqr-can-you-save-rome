@@ -127,10 +127,11 @@ Cloudflare Pages 文档：[Git 集成](https://developers.cloudflare.com/pages/c
 - 正式部署设置已核对：GitHub 仓库 `stepOnO927/spqr-can-you-save-rome`、生产分支 `main`、构建命令 `npm run build:pages`、输出 `dist`，非生产分支自动产生预览。私人 GitHub 源码也不会让已发给浏览器的 JavaScript 不可访问。
 - 公开 `main` 随后推进至 `cc7bf96e8`，加入补员上限、战场估计和王朝性能改进；审查分支提交 `22e24b46d` 已合并这些改动，定向 97 项规则测试通过。[新整合包验收](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46250612501) 通过：567 个公开文件、7.22 MiB 总量、最大 1.09 MiB；三个入口、存档、跨来源导入、站内资源和页面错误均已由托管浏览器检查。完整规则套件与深入浏览器分区仍在复测。旧浏览器第二分区的语言切换后市场面板测试步骤，以及主线新增浏览器脚本的共享模块版本，均已更正。
 - 共享模块版本更正后，公开 `main` 至 `cc7bf96e8` 的本地完整规则测试为 1,832 项：1,831 通过、0 失败、1 项因本机回环连接限制跳过。主线继续推进至 `35094a2c5`，其地图内战役事务面板与存档交接已纳入审查分支；合并后的定向 34 项规则测试通过，托管全量复测仍待完成。
+- [最新审查包](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46252967052) 通过：`dist/` 为 569 个公开文件、7.23 MiB，最大文件 1.09 MiB，公开文件审计及三个入口、跨来源导入、脚本错误和站内资源检查均通过。[托管规则套件](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46252967132) **1,832/1,832** 通过；同一提交的 36 个月战役及 Poki 发布检查也通过。[真实 Cloudflare 预览验收](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46253054507) 已通过旧 GitHub Pages → Cloudflare 的罗马及汉朝存档转移、重复导入保护、未知键拒绝、单份 beacon、地图内战役事务的状态往返，以及两种界面的有限军粮装载与本地兵器征兵条件。深入浏览器分区仍在执行。仓库可见性仍为 public，旧 GitHub Pages 的 `/`、`/map-lab/` 均返回 HTTP 200。
 
 ## 切换验收清单
 
-- [x] 审查分支已纳入公开 `main` 至 `3c9abd544`，最新整合包的 1,822 项本地规则测试、Pages 打包、三个入口和跨来源存档测试通过；旧站到 Cloudflare 预览的真实浏览器存档迁移也已通过。深入浏览器分区尚有新流程回归待复测；继续跟进 `main` 后续变化。
+- [x] 审查分支已纳入公开 `main` 至 `35094a2c5`。最新整合包的 Pages 打包、公开目录、三个入口和跨来源存档测试通过；旧站到 Cloudflare 预览的真实浏览器存档迁移及地图内事务、军粮、征兵流程也已通过。最新托管规则套件 1,832/1,832 通过；深入浏览器分区仍待最终结果。
 - [ ] 完成草稿 PR 人工审查并获得明确上线批准后，才合并到 `main`，并核对旧 GitHub Pages 更新后的状态。
 - [x] 2026-11-24 只读核对：GitHub 仓库仍为 public，原 GitHub Pages 主入口可访问；未触碰旧部署。
 - [x] Cloudflare Pages `main` / `dist` 部署成功；生产站和审查分支预览的 `/`、`/map-lab/`、`/han/` 均通过真实地址浏览器检查。审查分支仍未合入 `main`，因此生产站目前不是最终玩法版本。
