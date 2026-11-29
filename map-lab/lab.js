@@ -34,6 +34,7 @@ import {activeAgreement,neutralityBlocksWar} from '../agreements.js?v=focus-agre
 import {configureStartingDifficulty} from '../difficulty.js?v=faces-name-disagreement-1';
 import {featherAdvice} from '../feather.js?v=travel-2';
 import {waitForMapIdle} from './capture-wait.js?v=phase-x-1';
+import {createCampaignPanel} from './campaign-panel.js?v=integrated-panel-2';
 import {stageHandoff,receiveHandoff} from '../view-handoff.js?v=faces-name-disagreement-1';
 import {battleSideForPlayer,visibleLogText,visibleSummaryEvidence} from '../visibility.js?v=faces-name-disagreement-1';
 import historical from '../historical-territories.js?v=phase-x-1';
@@ -372,8 +373,10 @@ document.querySelector('#markets').onclick=showMarkets;
 function setPlaying(on){if(timer)clearInterval(timer);timer=null;playing=on&&!state.defeat;if(playing)timer=setInterval(advanceTurn,speed===1?2000:speed===2?1000:500);renderHud()}
 document.querySelector('#play-time').onclick=()=>setPlaying(!playing);document.querySelector('#time-speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;if(playing)setPlaying(true);else renderHud()};
 
-function openCampaign(section=''){if(!sessionStorage.persistent){status.textContent=lang==='zh'?'无法切换地图：浏览器禁止跨页面暂存；请继续使用当前地图。':'Could not transfer: browser session storage is unavailable; continue on this map.';status.style.display='block';return}try{stageHandoff(sessionStorage,state,'campaign');setPlaying(false);location.assign('../'+(section?'#'+section:''))}catch{status.textContent=lang==='zh'?'无法切换：浏览器未能暂存战役，请检查存储设置。':'Could not transfer the campaign. Check browser storage settings.';status.style.display='block'}}
-document.querySelector('#return-campaign').onclick=e=>{e.preventDefault();openCampaign()};
+const campaignPanel=createCampaignPanel({getState:()=>state,pause:()=>setPlaying(false),getLanguage:()=>lang,onReturn:section=>{const saved=receiveHandoff(sessionStorage,'atlas',upgradeSave);if(!saved)throw Error('Invalid campaign return');tutorial.stop();state=saved;activeInfo=null;activeFaction=null;activeBattle=null;activeArmy=null;previewDestination='';clearReach();battleMarkers.forEach(m=>m.remove());battleMarkers=[];renderArmies();renderHud();inventionUI.refresh();tutorial.restore(saved.tutorial);if(section==='factions')factionDirectory();else if(section.startsWith('person=')){const id=new URLSearchParams(section).get('person');if(id&&CHARACTER_CATALOG[id]&&state.world.characters[id])characterUI.show(id)}},onError:message=>{status.textContent=message;status.style.display='block'}});
+function openCampaign(section=''){if(!sessionStorage.persistent){status.textContent=lang==='zh'?'无法打开战役事务：浏览器禁止跨页面暂存。':'Could not open campaign affairs: browser session storage is unavailable.';status.style.display='block';return}campaignPanel.open(section)}
+function openClassicCampaign(){if(!sessionStorage.persistent){status.textContent=lang==='zh'?'无法切换地图：浏览器禁止跨页面暂存；请继续使用当前地图。':'Could not transfer: browser session storage is unavailable; continue on this map.';status.style.display='block';return}try{stageHandoff(sessionStorage,state,'campaign');setPlaying(false);location.assign('../')}catch{status.textContent=lang==='zh'?'无法切换：浏览器未能暂存战役，请检查存储设置。':'Could not transfer the campaign. Check browser storage settings.';status.style.display='block'}}
+document.querySelector('#return-campaign').onclick=e=>{e.preventDefault();openClassicCampaign()};
 const mailButton=document.createElement('button');mailButton.id='atlas-mail';mailButton.className='hud-button';mailButton.textContent=lang==='zh'?'书信':'MAIL';mailButton.title=lang==='zh'?'切换到战役视图查看书信':'Open correspondence in the campaign view';document.querySelector('#return-campaign').before(mailButton);mailButton.onclick=()=>openCampaign('mail');
 function updateMailButton(){const button=document.querySelector('#atlas-mail');if(!button)return;const count=unreadCount(state);button.textContent=(lang==='zh'?'书信':'MAIL')+(count?' · '+count:'');button.setAttribute('aria-label',lang==='zh'?`书信，${count}封未读；切换到战役视图`:`Mail, ${count} unread; open campaign view`);button.title=lang==='zh'?`书信：${count}封未读；切换到战役视图查看`:`Mail: ${count} unread; open campaign view`;const menu=document.querySelector('#compact-menu-toggle');if(menu){menu.textContent='☰'+(count?' · '+count:'');menu.setAttribute('aria-label',lang==='zh'?`更多操作，${count}封未读来信`:`More actions, ${count} unread letters`)}}
 function announceMail(previous){
@@ -402,6 +405,7 @@ function saveSlot(action){const choice=document.querySelector('#save-slot').valu
 document.querySelector('#save').onclick=()=>saveSlot('save');document.querySelector('#load').onclick=()=>saveSlot('load');
 
 document.querySelector('#language').addEventListener('click',()=>{updateTerrainMarkers();marchPlanner.refresh()});
+document.querySelector('#language').addEventListener('click',()=>campaignPanel.refreshLanguage());
 document.querySelector('#map-mode').onchange=e=>{currentMapMode=e.target.value;updateControl();updateTerrainMarkers();renderHud()};
 document.querySelector('#objective-toggle').onclick=()=>{objectivesOpen=!objectivesOpen;renderHud()};
 
