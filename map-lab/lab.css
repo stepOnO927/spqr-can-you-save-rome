@@ -200,3 +200,11 @@ body.grand-campaign.atlas-focus .grand-site:is(:hover,:focus-visible):before{con
  .selection.idle h2{font-size:18px}
 }
 .army.legacy-eagle .standard-field{position:relative}.army.legacy-eagle .legacy-eagle-mark{position:absolute;right:-6px;top:-9px;filter:drop-shadow(0 1px 2px #1b1813)}
+/* A narrow atlas keeps route timing visible without stacking long place names
+   over the coast and army standards. The full destination stays in the order
+   menu and the button's accessible name; focus or selection expands it. */
+@media(max-width:600px){
+ .reachable-destination{margin-top:12px;min-width:29px;padding:4px 5px;text-align:center}
+ .reachable-destination .reach-name{display:none}
+ .reachable-destination:is(.chosen,:hover,:focus-visible) .reach-name{display:inline}
+}
