@@ -180,6 +180,12 @@ function insertOverviewLayer(before,id,source){
 for(let row=0;row<2;row++)for(let col=0;col<4;col++){
  const west=-20+col*20,east=west+20,north=coastLat(coastTop+(coastBottom-coastTop)*row/2),south=coastLat(coastTop+(coastBottom-coastTop)*(row+1)/2);
  const coordinates=[[west,north],[east,north],[east,south],[west,south]];
+ // Public-domain Natural Earth relief supplies crisp, low-cost landform
+ // shading at regional scale. The separately sourced final sea fill still
+ // determines the coastline; this modern relief does not redraw it.
+ const shadeId=`overview-shade-${row}-${col}`;
+ physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.png?v=1`,coordinates};
+ physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.4,5.45,.55,7.2,0],'raster-fade-duration':0}});
  for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=4`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);
