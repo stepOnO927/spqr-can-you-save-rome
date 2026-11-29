@@ -30,7 +30,7 @@ const catoWaterSource='https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Cato/D
 const catoCraftSource='https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Cato/De_Agricultura/I%2A.html';
 const ciceroTrainingSource='https://www.attalus.org/cicero/caelius.html';
 const pompeiiForumSource='https://pompeiisites.org/wp-content/uploads/A-Guide-to-the-Pompeii-Excavations-2.pdf';
-const auximumCisternSource='https://sabapancona.cultura.gov.it/auximum-romana-il-sistema-di-raccolta-delle-acque/';
+const apteraCisternSource='https://ancientaptera.gr/en/cisterns/';
 const alyziaDamSource='https://www.issmge.org/uploads/publications/145/146/tc301-2026-107.pdf';
 const scipioInscriptionSource='https://www.museivaticani.va/content/museivaticani/en/collezioni/musei/museo-pio-clementino/sarcofago-scipione-barbato.html';
 const militaryGranarySource='https://journals.ub.uni-heidelberg.de/index.php/germania/article/download/33997/27684';
@@ -115,7 +115,7 @@ export const BUILDINGS = [
 // encyclopedia summary; dates denote adaptation rather than first invention.
 const additionalMaterials=[
  ['dam-engineering',['Dam Engineering','堤坝工程'],'dam',alyziaDamSource,['The stone dam near Alyzia in western Greece dates to roughly the mid-fourth to third century BCE; this card adapts a known ancient practice, not a Roman invention in 49 BCE.','希腊西部阿利齐亚附近的石堤坝约建于前4世纪中叶至前3世纪；此卡代表对古代已有工程的改造，并非前49年的罗马新发明。'],31,5,['water-control']],
- ['reservoir-design',['Reservoir Design','蓄水池设计'],'reservoir',auximumCisternSource,['Italian heritage officials tentatively date Auximum’s forum cistern to the second century BCE; this card represents local water storage.','意大利文保机构初步把奥克西穆姆广场蓄水池定于前2世纪；此卡代表地方储水。'],22,3,['water-control']],
+ ['reservoir-design',['Reservoir Design','蓄水池设计'],'reservoir',apteraCisternSource,['Greek heritage authorities describe public cisterns at Aptera with Hellenistic origins and later alterations. This card adapts site-dependent water storage; it does not assert that the preserved structures had the same form or output in 49 BCE.','希腊文保机构记述阿普特拉公共蓄水池起源于希腊化时期，后来又有改建。本卡改编依地点条件设置的储水设施；不声称留存建筑在前49年具有同样形态或产量。'],22,3,['water-control']],
  ['aqueduct-refinement',['Aqueduct Refinement','渡槽改进'],'aqueduct',marciaSource,['Rome’s Aqua Marcia was built in 144 BCE; this node refines water distribution rather than inventing aqueducts.','罗马的马尔基亚水道建于前144年；此项改进配水，而非发明渡槽。'],27,4,['water-control']],
  ['sewer-improvement',['Sewer Improvement','下水道改进'],'sewer',cloacaSource,['The Cloaca Maxima combined drainage with later sewer functions; this is an improvement of existing works, not a claim of modern hygiene.','罗马大下水道兼有排涝和后来的排污功能；此项改进旧有工程，不宣称现代卫生效果。'],29,5,['urban-drainage']],
  ['training-ground',['Training Ground','训练场'],'training-camp',ciceroTrainingSource,['Cicero recalls exercises on the Campus Martius and in camp before 49 BCE; the building represents a designated practice area.','西塞罗回忆前49年已在战神广场和军营操练；建筑代表划定的训练场地。'],20,3,['barracks-design']],
@@ -138,7 +138,7 @@ const additionalMaterials=[
 ];
 const checkedMaterialSourceTitles={
  'dam-engineering':'Alyzia Dam archaeological and engineering study (ISSMGE, 2026)',
- 'reservoir-design':'Italian Ministry of Culture, Auximum water collection system',
+ 'reservoir-design':'Greek Ministry of Culture, Aptera Cisterns',
  'supply-organization':'Javier Salido Dominguez, Architecture in the Service of the Roman Army (2015)',
  'armory-craft':'Caesar, Civil Wars 1.34',
  'siege-machinery':'Caesar, Civil Wars 2.1–2',
