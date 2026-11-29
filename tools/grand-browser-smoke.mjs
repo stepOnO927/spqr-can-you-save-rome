@@ -323,4 +323,9 @@ await page.locator('#new').click();await page.locator('#import-input').setInputF
 await page.waitForFunction(()=>document.querySelector('.campaign-name b')?.textContent.includes('48 BCE'));
 assert.match(await page.locator('.campaign-name b').innerText(),/48 BCE · Caesar’s Civil War/);
 await page.locator('#lang').click();assert.match(await page.locator('.campaign-name b').innerText(),/公元前48年 · 凯撒内战/);
+const lostFleetCampaign=newGrandGame('senate'),lostFleet=lostFleetCampaign.naval.fleets.find(f=>f.id==='senate-adriatic');lostFleet.ships={};lostFleet.hull=0;lostFleet.port=null;
+await page.evaluate(()=>localStorage.setItem('spqr-lang','en'));
+await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});await page.locator('.grand-site').first().waitFor();
+await page.locator('#upload-save-file').setInputFiles({name:'lost-fleet.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(lostFleetCampaign))});
+await page.locator('#naval').click();assert.equal(await page.locator('[data-order="senate-adriatic"]').count(),0,'a sunk fleet must not appear as a commandable empty card');
 assert.deepEqual(errors,[]);console.log('Grand browser smoke passed');await browser.close();

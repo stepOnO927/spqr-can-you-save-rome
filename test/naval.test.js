@@ -432,6 +432,19 @@ test('an old save releases a commander stranded on a fleet with no ships',()=>{
  assert.equal(s.naval.fleets.find(f=>f.id===fleet.id).commanderId,null);
  assert.equal(s.world.characters.antony.missing.remaining,3);
 });
+test('a destroyed fleet cannot take commands or charge the player for a new commander',()=>{
+ const s=newGrandGame('senate'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ fleet.ships={};fleet.hull=0;
+ const treasury=s.factions.senate.treasury,food=s.factions.senate.food;
+ assert.equal(setFleetTactic(s,'senate',fleet.id,'boarding').ok,false);
+ assert.equal(appointFleet(s,'senate',fleet.id,'cicero').ok,false);
+ assert.equal(reserveFleet(s,'senate',fleet.id).ok,false);
+ fleet.reserve=true;
+ assert.equal(mobilizeFleet(s,'senate',fleet.id).ok,false);
+ assert.equal(s.factions.senate.treasury,treasury);
+ assert.equal(s.factions.senate.food,food);
+ assert.equal(fleet.pendingCommanderId,undefined);
+});
 test('AI reserves an unaffordable docked fleet and recommissions it after a dated hostile sighting',()=>{
  let s=newGrandGame('senate');s.factions.caesar.treasury=90;const id='caesar-adriatic',full=fleetUpkeepDue(s.naval.fleets.find(f=>f.id===id));advanceNaval(s);let f=s.naval.fleets.find(x=>x.id===id);assert.equal(f.reserve,true);assert.equal(f.order,null);assert.ok(fleetUpkeepDue(f)<full);
  s=upgradeSave(JSON.parse(JSON.stringify(s)));f=s.naval.fleets.find(x=>x.id===id);s.factions.caesar.treasury=45;s.naval.intel.caesar={'senate-adriatic':{owner:'senate',zone:f.zone,year:s.year,month:s.month,source:'sighting',range:[1,5],confidence:'low'}};advanceNaval(s);assert.equal(f.reserve,true);assert.ok(!f.mobilizing);
