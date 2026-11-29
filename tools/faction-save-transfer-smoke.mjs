@@ -30,7 +30,9 @@ try{
     sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:newGame('caesar')}));
   });
   await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#load').click()]);
+  await page.locator('#load').click();
+  assert.equal(new URL(page.url()).pathname,'/map-lab/');
+  assert.match(await page.locator('#selection-title').innerText(),/Campaign loaded|存档已读取/);
   await page.locator('#advance').click();
   await page.locator('#save').click();
   const afterAtlas=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
