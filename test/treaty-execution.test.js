@@ -47,3 +47,11 @@ test('civic commitments spend only the acting court budget rather than inspectin
  s.month=6;s.factions.armenia.treasury=0;const cash=s.factions.egypt.treasury,stability=s.factions.egypt.stability;
  advanceAgreements(s);assert.equal(s.factions.egypt.treasury,cash-1);assert.equal(s.factions.egypt.stability,Math.min(100,stability+1));assert.equal(s.factions.armenia.treasury,0);
 });
+
+test('an unreported recipient collapse cannot stop the provider own promised aid expenditure',()=>{
+ const normal=newGame('egypt');normal.relations['armenia:egypt']=60;assert.ok(proposeAgreement(normal,'egypt','armenia','military_support').ok);normal.month=3;
+ normal.world.diplomaticKnowledge.egypt['reported-war']={id:'reported-war',kind:'war',status:'active',parties:['armenia','parthia'],year:normal.year,month:normal.month};
+ const altered=structuredClone(normal);delete altered.factions.armenia;const cash=normal.factions.egypt.treasury,food=normal.factions.egypt.food;
+ for(const state of [normal,altered]){advanceAgreements(state);assert.equal(state.factions.egypt.treasury,cash-2);assert.equal(state.factions.egypt.food,food-2)}
+ assert.deepEqual(knownAgreement(altered,'egypt','armenia','military_support'),knownAgreement(normal,'egypt','armenia','military_support'));
+});

@@ -117,7 +117,7 @@ export function advanceAgreements(s){
   if(t.type==='military_support'&&s.month%3===0&&(t.terms?.provider||t.parties[0])===actor){
    const destination=t.terms?.recipient||t.parties[1],recipient=s.factions[destination];
    const knownWar=reportedDiplomacy(s,actor).some(r=>r.kind==='war'&&r.status==='active'&&r.parties.includes(destination)&&Number.isFinite(r.year*12+r.month)&&r.year*12+r.month<=date(s));
-   if(recipient&&knownWar&&!neutralityBlocksAid(s,actor,destination)&&f.treasury>=12&&f.food>=12){f.treasury-=2;f.food-=2;recipient.treasury+=2;recipient.food+=2;rememberPoliticalEvent(s,destination,actor,'military_aid',1)}
+   if(knownWar&&!neutralityBlocksAid(s,actor,destination)&&f.treasury>=12&&f.food>=12){f.treasury-=2;f.food-=2;if(recipient){recipient.treasury+=2;recipient.food+=2;rememberPoliticalEvent(s,destination,actor,'military_aid',1)}}
   }
   if(t.type==='political'&&s.month%6===0&&f.treasury>=10){f.treasury--;f.stability=Math.min(100,f.stability+1)}
  }

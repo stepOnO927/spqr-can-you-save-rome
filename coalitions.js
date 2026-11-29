@@ -1,6 +1,6 @@
 import {knownTreatyDocuments,knownAgreement,knownAlliance,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange} from './treaty-observation.js?v=treaty-observation-1';
 import {isDeliveredReport} from './person-knowledge.js?v=faces-name-disagreement-1';
-import {ROUTES} from './data.js?v=phase-x-1';
+import {ROUTES,FACTIONS} from './data.js?v=phase-x-1';
 import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
 import {activeAgreement,neutralityBlocksWar} from './agreements.js?v=focus-agreement-consent-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=grand-chessboard-2';
@@ -37,7 +37,7 @@ export function perceivedBalance(s,actor,target,estimateStrength){
 // Each court assesses the danger using its own strength and its own reports.
 // The calling simulation supplies the same estimate function used by AI orders.
 export function coalitionInterest(s,actor,target,estimateStrength){
- if(!s.factions[actor]||!s.factions[target]||actor===target)return {interested:false,reason:'unavailable'};
+ if(!s.factions[actor]||!FACTIONS[target]||actor===target)return {interested:false,reason:'unavailable'};
  const balance=perceivedBalance(s,actor,target,estimateStrength),enemy=war(s,actor,target);
  const perceivedThreat=enemy||balance.border&&(rel(s,actor,target)<-15||balance.estimate>balance.own*1.35||balance.ratio>1&&balance.pressure>=6.5);
  return {interested:perceivedThreat&&!knownAgreement(s,actor,target,'non_aggression'),border:balance.border,enemy,estimate:balance.estimate,balance};
@@ -99,13 +99,15 @@ export function advanceCoalitions(s){
 
  }
  // Contribution orders follow the paying court's received charter, even if
- // another signatory has withdrawn without its notice arriving yet.
+ // another signatory has withdrawn without its notice arriving yet. Resources
+ // dispatched toward a disappeared court are lost, never silently refunded
+ // through an otherwise hidden change to the payer's budget.
  if(s.month%3===0)for(const actor of Object.keys(s.factions))for(const known of knownTreatyDocuments(s,actor,'coalition')){
   if(actor===known.leader)continue;
-  const c=(s.coalitions||[]).find(t=>t.id===known.id&&(!known.reference||t.reference===known.reference)),f=s.factions[actor],leader=s.factions[known.leader],p=c?.contributions?.[actor];
-  if(!f||!leader||!p)continue;
-  if(p.policy==='funding'&&f.treasury>35){f.treasury--;leader.treasury++;p.paid++}
-  else if(p.policy==='supplies'&&f.food>25){f.food-=2;leader.food+=2;p.supplies=(p.supplies||0)+2}
+  const c=(s.coalitions||[]).find(t=>t.id===known.id&&(!known.reference||t.reference===known.reference)),f=s.factions[actor],leader=s.factions[known.leader],p=s.world.diplomaticKnowledge?.[actor]?.[known.id]?.contributions?.[actor];
+  if(!f||!p)continue;
+  if(p.policy==='funding'&&f.treasury>35){f.treasury--;p.paid++;if(leader)leader.treasury++;if(c?.contributions?.[actor])c.contributions[actor].paid=p.paid}
+  else if(p.policy==='supplies'&&f.food>25){f.food-=2;p.supplies=(p.supplies||0)+2;if(leader)leader.food+=2;if(c?.contributions?.[actor])c.contributions[actor].supplies=p.supplies}
   else if(p.policy==='diplomacy'){const k=pair(actor,known.leader);s.relations[k]=Math.min(100,rel(s,actor,known.leader)+1)}
  }
 
@@ -115,7 +117,7 @@ export function advanceCoalitions(s){
 // information. The shared threat only affects which known enemy they weigh
 // first; it does not give the coalition control over their orders.
 export function coalitionMilitaryObjective(s,actor){
- const c=knownTreatyDocuments(s,actor,'coalition').find(c=>((s.coalitions||[]).find(t=>t.id===c.id)?.contributions?.[actor]?.policy||c.contributions?.[actor]?.policy)==='military'&&war(s,actor,c.target));
+ const c=knownTreatyDocuments(s,actor,'coalition').find(c=>c.contributions?.[actor]?.policy==='military'&&war(s,actor,c.target));
  return c?.target||null;
 }
 

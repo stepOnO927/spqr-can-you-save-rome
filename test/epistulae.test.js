@@ -294,7 +294,7 @@ test('an allied support request expires if its receiving court disappears in tra
 
 function openingAlly(s){const pact=['caesar','egypt',{type:'full',reference:'alliance:test-ally'}];s.alliances.push(pact);rememberTreatyCopy(s,treatyDocument(pact,'alliance'));s.relations['caesar:egypt']=40;s.factions.egypt.treasury=100}
 test('a delivered support request is judged from the ally own records, not an unreported remote peace',()=>{
- const base=newGame('caesar');openingAlly(base);
+ const base=newGame('caesar');base.month=2;openingAlly(base);
  const m=sendLetter(base,{senderInstitution:'caesar',senderFaction:'caesar',recipient:'egypt',category:'diplomatic',subject:['Support','援助'],body:['Our war needs support','请求援助'],context:{kind:'allied_support',enemy:'senate'}}).letter;
  m.courierRisk=0;m.arrival=base.year*12+base.month+1;
  const altered=structuredClone(base);altered.wars=[];altered.factions.caesar.treasury=0;
