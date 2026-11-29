@@ -1,6 +1,7 @@
 import {rememberPoliticalEvent,politicalMemoryAdjustment} from './political-memory.js?v=world-main-merge-1';
 import {hasNationalIdea} from './national-ideas.js?v=world-main-merge-1';
-import {ROUTES} from './data.js?v=world-main-merge-1';
+import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {knownRelation,knownNeutralityBlocksWar,knownNeutralityBlocksAid,knownNeutralityConflict,knownAlliance,recordedAgreement,knownAgreementToRenounce,announceTreatyChange} from './treaty-observation.js?v=treaty-observation-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {SUBJECT_TYPES,subjectRelation,mayBecomeSubject,subjectTerms,advanceSubjectTreaty,advanceSubjectAidShipments} from './suzerainty.js?v=world-main-merge-1';
 // Agreements supplement the existing full-alliance pairs; they do not copy them.
