@@ -31,13 +31,16 @@ function leagueCargoRoute(s,c,from,to){
  while(queue.length){
   queue.sort((a,b)=>a.months-b.months||a.path.join('|').localeCompare(b.path.join('|')));
   const current=queue.shift();
-  if(best.has(current.id)&&best.get(current.id)<=current.months)continue;
-  best.set(current.id,current.months);
+  const key=`${current.id}:${(s.month-1+current.months)%12}`;
+  if(best.has(key)&&best.get(key)<=current.months)continue;
+  best.set(key,current.months);
   if(destinations.has(current.id))return current;
   for(const edge of routeGraph.get(current.id)||[]){
    const next=regions.get(edge.to);
    if(!leaguePassage(s,c,from,to,next)||current.path.includes(edge.to))continue;
-   const months=edge.sea?3:next.terrain==='desert'?2:1;
+   const departureMonth=(s.month-1+current.months)%12+1;
+   const winter=[12,1,2].includes(departureMonth);
+   const months=(edge.sea?3:['desert','hills'].includes(next.terrain)?2:1)+(winter&&(edge.sea||next.terrain==='hills')?1:0);
    queue.push({id:edge.to,months:current.months+months,seaLegs:current.seaLegs+Number(edge.sea),path:[...current.path,edge.to]});
   }
  }

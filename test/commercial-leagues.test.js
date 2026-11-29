@@ -93,6 +93,22 @@ test('a war-blocked league route cannot dispatch and an interrupted cargo loses 
  assert.equal(s.factions.egypt.treasury,buyer);assert.equal(c.reserve,reserve-cargo.transport);
 });
 
+test('a winter sea crossing takes longer without changing the prepaid cargo',()=>{
+ const summer=arrange().s,winter=arrange().s;
+ for(const s of [summer,winter]){
+  assert.ok(proposeCommercialLeague(s,'caesar',['egypt','numidia']).ok);advance(s,4);
+  s.wars=[];s.factions.numidia.food=40;s.factions.egypt.food=20;s.factions.caesar.food=28;
+ }
+ summer.month=6;winter.month=12;
+ advanceCommercialLeagues(summer);advanceCommercialLeagues(winter);
+ const warm=summer.world.commercialLeagues[0].transfers[0],cold=winter.world.commercialLeagues[0].transfers[0];
+ assert.ok(warm.route.length>2);assert.deepEqual(cold.route,warm.route);
+ assert.ok(cold.route.some((id,i)=>i>0&&['sicilia','africa'].includes(id)));
+ assert.ok(cold.remaining>warm.remaining,`winter ${cold.remaining} vs summer ${warm.remaining}`);
+ assert.equal(winter.factions.numidia.food,37);assert.equal(winter.factions.egypt.food,20);
+ assert.equal(validPlayableCampaign(winter),true);
+});
+
 test('foreign league remains invisible until a dated report and withdrawal dissolves it',()=>{
  const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
  const c=s.world.commercialLeagues[0];
