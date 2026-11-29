@@ -470,7 +470,7 @@ export function sendInquiry(s,actor,target,subject='leaders',{offerRegion=null,t
  if(subject==='peace'&&!isWar(s,actor,target))return {ok:false,reason:'unavailable'};
  const peaceTerms=offerRegion&&subject==='peace'?makePeaceTerms(s,actor,target,offerRegion):null;
  if(offerRegion&&!peaceTerms)return {ok:false,reason:'terms'};
- if(target.endsWith('_claimant')&&!s.regions.some(r=>reportedControl(s,actor,r.id)?.owner===target)&&!Object.values(s.knowledge[actor]?.[target]?.sightings||{}).some(x=>isDeliveredReport(s,x))&&!s.knowledge[actor]?.[target]?.reportedLeaders?.length)return {ok:false,reason:'unavailable'};
+ if(subject!=='treaty_status'&&target.endsWith('_claimant')&&!s.regions.some(r=>reportedControl(s,actor,r.id)?.owner===target)&&!Object.values(s.knowledge[actor]?.[target]?.sightings||{}).some(x=>isDeliveredReport(s,x))&&!s.knowledge[actor]?.[target]?.reportedLeaders?.length)return {ok:false,reason:'unavailable'};
  const cost=inquiryCost(s,actor);
  if(s.factions[actor].treasury<cost)return {ok:false,reason:'treasury'};
  if(hasPendingInquiry(s,actor,target))return {ok:false,reason:'pending'};
@@ -1082,9 +1082,9 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceStrategicWarnings(s,{autoplayPlayer,letterMonths,issueOrder:issueMilitaryOrder,log});
   advanceStrategicOffers(s,{autoplayPlayer});
   advanceCoalitionInvitations(s,estimatedStrength,strategicRoll,{autoplayPlayer});
-  advanceAgreementProposals(s,{autoplayPlayer,checkAlliance:canFormAlliance,concludeAlliance:(state,actor,target)=>diplomacy(state,actor,target,'alliance',{priorConsent:true})});syncAgreementLetters(s);
+  advanceAgreementProposals(s,{autoplayPlayer,checkAlliance:canFormAlliance});syncAgreementLetters(s);
   if(!autoplayPlayer)syncCoalitionLetters(s);
-  advanceMail(s,{proposeAgreement,diplomacy,receiveTreatyNotice});
+  advanceMail(s,{proposeAgreement,diplomacy,checkAlliance:canFormAlliance,receiveTreatyNotice});
   // Only mail received before the agreed launch month can release a reserved plan.
   advanceJointOperations(s,{sendLetter,estimatedStrength,autoplayPlayer});
   for(const owner of Object.keys(s.factions).filter(id=>autoplayPlayer||id!==s.player)){

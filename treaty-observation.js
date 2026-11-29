@@ -31,11 +31,13 @@ export function initializeTreatyObservations(s){
  for(const c of s.coalitions||[])if(c.status==='active')rememberTreatyCopy(s,treatyDocument(c,'coalition'),c.parties,{source:'legacy_copy'});
  s.world.treatyObservationVersion=1;return s;
 }
-export function knownTreatyDocuments(s,viewer,kind=null){
- return Object.values(s.world?.diplomaticKnowledge?.[viewer]||{}).filter(d=>d.participantCopy&&(!Number.isFinite(d.receivedYear*12+d.receivedMonth)||d.receivedYear*12+d.receivedMonth<=now(s))&&(!Number.isFinite(d.year*12+d.month)||d.year*12+d.month<=now(s))&&kinds.has(d.kind)&&(!kind||d.kind===kind)&&d.parties?.includes(viewer)&&d.status==='active'&&(!Number.isFinite(d.expiresAt)||now(s)<d.expiresAt)&&!(d.parties.length===2&&(s.wars||[]).some(w=>w.includes(viewer)&&d.parties.every(p=>w.includes(p))))).map(copy);
+function holdsActivePaper(s,viewer,d,kind){
+ const date=now(s);return d.participantCopy&&(!Number.isFinite(d.receivedYear*12+d.receivedMonth)||d.receivedYear*12+d.receivedMonth<=date)&&(!Number.isFinite(d.year*12+d.month)||d.year*12+d.month<=date)&&kinds.has(d.kind)&&(!kind||d.kind===kind)&&d.parties?.includes(viewer)&&d.status==='active'&&(!Number.isFinite(d.expiresAt)||date<d.expiresAt)&&!(d.parties.length===2&&(s.wars||[]).some(w=>w.includes(viewer)&&d.parties.every(p=>w.includes(p))));
 }
-export function knownAgreement(s,viewer,partner,type){return knownTreatyDocuments(s,viewer,'agreement').find(t=>t.type===type&&t.parties.includes(partner)&&(type!=='military_access'||!t.passageRefusal))}
-export function knownAlliance(s,viewer,partner){return knownTreatyDocuments(s,viewer,'alliance').some(t=>t.parties.includes(partner))}
+export function knownTreatyDocuments(s,viewer,kind=null){return Object.values(s.world?.diplomaticKnowledge?.[viewer]||{}).filter(d=>holdsActivePaper(s,viewer,d,kind)).map(copy)}
+export function recordedAgreement(s,viewer,partner,type){const d=Object.values(s.world?.diplomaticKnowledge?.[viewer]||{}).find(t=>t.type===type&&t.parties?.includes(partner)&&holdsActivePaper(s,viewer,t,'agreement'));return d?copy(d):undefined}
+export function knownAgreement(s,viewer,partner,type){const paper=recordedAgreement(s,viewer,partner,type);return type==='military_access'&&paper?.passageRefusal?undefined:paper}
+export function knownAlliance(s,viewer,partner){return Object.values(s.world?.diplomaticKnowledge?.[viewer]||{}).some(t=>t.parties?.includes(partner)&&holdsActivePaper(s,viewer,t,'alliance'))}
 export function knownRelation(s,viewer,other){
  const held=s.world?.diplomaticKnowledge?.[viewer]?.['standing:'+other]?.held||{};
  return Math.max(-100,Math.min(100,(s.relations[pair(viewer,other)]??0)+Object.values(held).reduce((n,x)=>n+(Number.isFinite(x)?x:0),0)));

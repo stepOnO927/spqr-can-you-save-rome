@@ -1,3 +1,4 @@
+import {sendAgreementProposal} from '../agreement-negotiations.js?v=focus-agreement-consent-1';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,sendInquiry,inquiryCost,answerOfficialInquiry} from '../engine.js?v=faces-name-disagreement-1';
@@ -11,6 +12,13 @@ test('status inquiries validate only a locally held reference and cost an ordina
  assert.equal(sendInquiry(s,'caesar','egypt','treaty_status',{treatyReference:'not-our-paper'}).ok,false);assert.equal(s.factions.caesar.treasury,cash);
  const cost=inquiryCost(s,'caesar'),result=sendInquiry(s,'caesar','egypt','treaty_status',{treatyReference:id});assert.ok(result.ok);assert.equal(s.factions.caesar.treasury,cash-cost);assert.ok(knownAgreement(s,'caesar','egypt','non_aggression'));
  assert.equal(sendInquiry(s,'caesar','egypt','treaty_status',{treatyReference:id}).reason,'pending');
+});
+
+test('a held claimant-government paper remains addressable without consulting that court’s hidden survival',()=>{
+ const {s,id}=setup(1000003,false),paper=structuredClone(s.world.diplomaticKnowledge.caesar[id]);
+ paper.parties=['caesar','egypt_claimant'];s.world.diplomaticKnowledge.caesar[id]=paper;
+ assert.equal(s.factions.egypt_claimant,undefined);assert.ok(sendInquiry(s,'caesar','egypt_claimant','treaty_status',{treatyReference:id}).ok);
+ assert.equal(s.inquiries[0].status,'pending');assert.equal(s.inquiries[0].claim,undefined);
 });
 
 test('a court reports its own dated paper rather than looking up the current world contract',()=>{
@@ -68,7 +76,7 @@ test('a frontier refusal preserves the paper commitment; only a later dated conf
  const s=newGame('caesar');s.wars=[];s.relations['caesar:egypt']=60;
  const t=proposeAgreement(s,'egypt','caesar','military_access').agreement,oldReply=composeTreatyStatusReply(s,'egypt','caesar',t.id).report;
  s.month=2;const paper=knownAgreement(s,'caesar','egypt','military_access');rememberTreatyCopy(s,{...paper,passageRefusal:{year:s.year,month:s.month,region:'egypt',controller:'egypt'}},['caesar'],{source:'frontier_encounter'});
- assert.equal(knownAgreement(s,'caesar','egypt','military_access'),undefined);assert.ok(knownTreatyDocuments(s,'caesar','agreement').some(d=>d.id===t.id));
+ assert.equal(knownAgreement(s,'caesar','egypt','military_access'),undefined);assert.ok(knownTreatyDocuments(s,'caesar','agreement').some(d=>d.id===t.id));assert.equal(sendAgreementProposal(s,'caesar','egypt','military_access').reason,'existing','a physical refusal does not remove the held formal commitment');
  assert.ok(receiveTreatyStatusReply(s,'caesar','egypt',oldReply));assert.equal(knownAgreement(s,'caesar','egypt','military_access'),undefined,'old paper cannot erase a later physical refusal');
  s.month=3;const fresh=composeTreatyStatusReply(s,'egypt','caesar',t.id).report;
  assert.ok(receiveTreatyStatusReply(s,'caesar','egypt',fresh));assert.ok(knownAgreement(s,'caesar','egypt','military_access'));
