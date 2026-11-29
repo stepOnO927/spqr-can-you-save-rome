@@ -15,6 +15,16 @@ import {publicSettlementTerms} from '../campaign-outcome.js';
 // SPQR_SENATE_RETREAT=1 uses adjacent friendly retreats for weak or undersupplied
 // field armies. SPQR_SENATE_DIPLOMACY=1 offers settlement on public-map terms.
 let s=newGrandGame('senate');
+const difficulty=process.env.SPQR_SENATE_DIFFICULTY||'standard';
+assert.ok(['standard','veteran'].includes(difficulty));
+s.difficulty=difficulty;
+if(difficulty==='veteran'){
+ const command=s.factions.senate;
+ command.treasury=Math.max(0,command.treasury-25);
+ command.food=Math.max(0,command.food-20);
+ command.manpower=Math.max(0,command.manpower-1500);
+ command.stability=Math.max(0,command.stability-5);
+}
 const seed=Number(process.env.SPQR_SENATE_SEED||s.seed),months=Math.max(36,Math.min(120,Number(process.env.SPQR_SENATE_MONTHS)||120));
 const posture=process.env.SPQR_SENATE_POSTURE||'cautious';
 const investEconomy=process.env.SPQR_SENATE_INVEST==='1';
@@ -165,5 +175,5 @@ for(let elapsed=0;elapsed<months&&!s.achievementState.finalized;elapsed++){
  }
 }
 const navalReports=s.naval.reports.filter(r=>r.owner==='senate'||r.participants?.includes('senate-adriatic'));
-const result={seed,months,posture,front,retreat,seekSettlement,rearRecruitment,investEconomy,commandNavy,date:`${s.year}/${s.month}`,outcome:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||'ongoing',firstCivilResult,territories:s.regions.filter(r=>r.owner==='senate').length,rome:region(s,'roma').owner,treasury:s.factions.senate.treasury,food:s.factions.senate.food,field:active().reduce((men,a)=>men+a.men,0),spainField:active().filter(a=>a.id==='spain'||iberianColumns.has(a.id)).reduce((men,a)=>men+a.men,0),battles:seenBattles.size,navalReports:navalReports.length,navalReportKinds:Object.fromEntries([...new Set(navalReports.map(r=>r.kind))].map(kind=>[kind,navalReports.filter(r=>r.kind===kind).length])),finalSquadron:(()=>{const f=s.naval.fleets.find(f=>f.id==='senate-adriatic');return f&&{port:f.port,zone:f.zone,hull:f.hull,supply:f.supply,ships:f.ships}})(),actions:{scouts:log.filter(x=>x.includes(' scouts ')).length,reinforcements:log.filter(x=>x.includes(' reinforces ')).length,attacks:log.filter(x=>x.includes(' attacks ')||x.includes(' accepts reported risk ')).length,construction:log.filter(x=>x.includes(' build ')).length,retreats:log.filter(x=>x.includes(' retreats to ')).length,settlementOffers:log.filter(x=>x.includes(' settlement offered:')).length,rearLevies:log.filter(x=>x.includes('Tarraco rear reserve')).length,navalOrders:log.filter(x=>x.includes('Adriatic squadron')).length,shipbuilding:log.filter(x=>x.includes('patrol trireme')).length,reloads:log.filter(x=>x.endsWith(' reload')).length}};
+const result={seed,months,difficulty,posture,front,retreat,seekSettlement,rearRecruitment,investEconomy,commandNavy,date:`${s.year}/${s.month}`,outcome:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||'ongoing',firstCivilResult,territories:s.regions.filter(r=>r.owner==='senate').length,rome:region(s,'roma').owner,treasury:s.factions.senate.treasury,food:s.factions.senate.food,field:active().reduce((men,a)=>men+a.men,0),spainField:active().filter(a=>a.id==='spain'||iberianColumns.has(a.id)).reduce((men,a)=>men+a.men,0),battles:seenBattles.size,navalReports:navalReports.length,navalReportKinds:Object.fromEntries([...new Set(navalReports.map(r=>r.kind))].map(kind=>[kind,navalReports.filter(r=>r.kind===kind).length])),finalSquadron:(()=>{const f=s.naval.fleets.find(f=>f.id==='senate-adriatic');return f&&{port:f.port,zone:f.zone,hull:f.hull,supply:f.supply,ships:f.ships}})(),actions:{scouts:log.filter(x=>x.includes(' scouts ')).length,reinforcements:log.filter(x=>x.includes(' reinforces ')).length,attacks:log.filter(x=>x.includes(' attacks ')||x.includes(' accepts reported risk ')).length,construction:log.filter(x=>x.includes(' build ')).length,retreats:log.filter(x=>x.includes(' retreats to ')).length,settlementOffers:log.filter(x=>x.includes(' settlement offered:')).length,rearLevies:log.filter(x=>x.includes('Tarraco rear reserve')).length,navalOrders:log.filter(x=>x.includes('Adriatic squadron')).length,shipbuilding:log.filter(x=>x.includes('patrol trireme')).length,reloads:log.filter(x=>x.endsWith(' reload')).length}};
 console.log(JSON.stringify(process.env.SPQR_SENATE_SUMMARY==='1'?result:{...result,snapshots,log:process.env.SPQR_SENATE_VERBOSE==='1'?log:log.slice(-20)},null,2));

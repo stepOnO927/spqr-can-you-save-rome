@@ -18,6 +18,20 @@ import {publicSettlementTerms} from '../campaign-outcome.js';
 // SPQR_ADAPTIVE_RETREAT=1 lets weak armies fall back using only their own
 // strength, morale, supply, and publicly visible political control.
 let s=newGrandGame('caesar');
+const difficulty=process.env.SPQR_ADAPTIVE_DIFFICULTY||'standard';
+assert.ok(['standard','veteran'].includes(difficulty));
+s.difficulty=difficulty;
+let veteranPenalty=null;
+if(difficulty==='veteran'){
+ const command=s.factions.caesar;
+ const penalty={treasury:Number(process.env.SPQR_ADAPTIVE_VETERAN_CASH??25),food:Number(process.env.SPQR_ADAPTIVE_VETERAN_FOOD??20),manpower:Number(process.env.SPQR_ADAPTIVE_VETERAN_MANPOWER??1500),stability:Number(process.env.SPQR_ADAPTIVE_VETERAN_STABILITY??5)};
+ assert.ok(Object.values(penalty).every(value=>Number.isFinite(value)&&value>=0));
+ veteranPenalty=penalty;
+ command.treasury=Math.max(0,command.treasury-penalty.treasury);
+ command.food=Math.max(0,command.food-penalty.food);
+ command.manpower=Math.max(0,command.manpower-penalty.manpower);
+ command.stability=Math.max(0,command.stability-penalty.stability);
+}
 const selectedSeed=Number(process.env.SPQR_ADAPTIVE_SEED||s.seed);
 assert.ok(Number.isSafeInteger(selectedSeed)&&selectedSeed>0);
 s.seed=selectedSeed;
@@ -175,7 +189,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  }
  if(!s.achievementState.finalized)assert.deepEqual(revealedAchievements(s),[]);
 }
-const result={seed:selectedSeed,front,invest,priority,fiscal,retreat,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.campaignOutcome?.winner||s.achievementState.result||'ongoing',civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,log};
+const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,priority,fiscal,retreat,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.campaignOutcome?.winner||s.achievementState.result||'ongoing',civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,log};
 if(process.env.SPQR_ADAPTIVE_FINALIZE==='1'&&s.victory&&!s.achievementState.finalized){
  assert.deepEqual(revealedAchievements(s),[],'continuing after victory must keep achievements private');
  const finished=endCampaign(s,'retired');assert.equal(finished.ok,true);
