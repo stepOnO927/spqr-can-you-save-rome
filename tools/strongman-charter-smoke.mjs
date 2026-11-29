@@ -42,6 +42,8 @@ try {
   const marker=page.locator(`.city-marker[data-city="${setup.name}"]`);
   await marker.waitFor({state:'visible'});await marker.click();
   assert.match(await page.locator('#command-detail').innerText(),/Household charter active/);
+  assert.match(await page.locator('#command-detail').innerText(),/Personal influence \d+\/100/);
+  assert.match(await page.locator('#command-detail').innerText(),/active supports:.*patronage/);
   assert.deepEqual(errors,[]);
   console.log('A strongman petition can receive a funded local charter without changing sovereignty or passage; Map Lab displays the saved result.');
 } finally {await browser.close()}

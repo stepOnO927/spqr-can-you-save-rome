@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
-import {localOfferChance,advanceLocalEntities,advanceLocalTrade,localEntity,localTradeOpen,offerLocalContact,localSiegeQuote,besiegeLocalEntity} from '../local-polities.js';
+import {localOfferChance,advanceLocalEntities,advanceLocalTrade,localEntity,localTradeOpen,offerLocalContact,localSiegeQuote,besiegeLocalEntity,strongmanNetwork} from '../local-polities.js';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from '../local-discovery.js';
 import {advanceVillages} from '../local-villages.js';
 import {advanceLocalResistance} from '../local-resistance.js';
@@ -248,6 +248,21 @@ test('hard nonplayer court initiates a paid title negotiation with a local chief
  assert.equal(chief.pending?.actor,'caesar');
  assert.equal(s.factions.caesar.treasury<=92,true);
  assert.equal(chief.controller,chief.id);
+});
+
+test('a strongman gains bounded influence from actual village, retinue and patronage conditions',()=>{
+ const s=start('hard',9),chief=generated(s).find(entity=>entity.type==='strongman');
+ assert.ok(chief);const village=localEntity(s,`generated-village:${chief.theater}`).village;
+ const before=strongmanNetwork(s,chief),initialChance=localOfferChance(s,chief,s.regions.find(region=>region.id===chief.theater).owner,'service');
+ village.population=Math.max(700,village.population);village.agriculture=1;village.security=70;village.satisfaction=65;village.market=1;village.road=1;village.marketAccess=75;
+ chief.treasury=20;chief.militia=Math.max(chief.militia,Math.ceil(chief.population*.1));
+ const developed=strongmanNetwork(s,chief);assert.equal(developed.strength,5);assert.ok(developed.influence>before.influence);
+ s.month=12;advanceLocalEntities(s);const influence=chief.influence;assert.equal(influence,developed.influence+5);
+ advanceLocalEntities(s);assert.equal(chief.influence,influence);
+ assert.ok(localOfferChance(s,chief,s.regions.find(region=>region.id===chief.theater).owner,'service')<initialChance);
+ const restored=upgradeSave(structuredClone(s));assert.equal(localEntity(restored,chief.id).influence,influence);
+ assert.equal(inspectState(restored).filter(item=>item.code==='invalid-strongman-network').length,0);
+ chief.controller=s.regions.find(region=>region.id===chief.theater).owner;s.year++;s.month=12;advanceLocalEntities(s);assert.equal(chief.influence,influence-8);
 });
 
 test('a strongman requests a local charter without gaining sovereignty or army passage',()=>{
