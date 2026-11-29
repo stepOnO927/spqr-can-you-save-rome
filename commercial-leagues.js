@@ -2,15 +2,13 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
-import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {nonMilitaryAccessStatus,commercialLeagueTradeAccess} from './border-access.js?v=world-main-merge-1';
+export {commercialLeagueTradeAccess};
 
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
 const atWar=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
 const alive=(s,id)=>id!=='rebels'&&!!s.factions[id]&&s.regions.some(r=>r.owner===id);
-export function commercialLeagueTradeAccess(s,a,b){
- return a!==b&&(s.world?.commercialLeagues||[]).some(c=>c.status==='active'&&now(s)<c.expiresAt&&c.parties.includes(a)&&c.parties.includes(b)&&!atWar(s,a,b));
-}
 const routeGraph=new Map();
 for(const [from,to,kind] of ROUTES)for(const [a,b] of [[from,to],[to,from]]){
  if(!routeGraph.has(a))routeGraph.set(a,[]);

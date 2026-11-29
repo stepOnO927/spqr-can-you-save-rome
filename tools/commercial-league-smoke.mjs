@@ -90,6 +90,7 @@ try{
   if(!league.proposeCommercialLeague(s,'armenia',['parthia','galatia']).ok)throw Error('Cannot set up commodity charter');
   for(let i=0;i<4;i++){s.month++;league.advanceCommercialLeagueOffers(s,()=>.5)}
   if(!s.world.commercialLeagues.length)throw Error('Commodity charter did not form');
+  s.borderPolicies.parthia.commercial='closed';
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
  });
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});

@@ -47,8 +47,15 @@ export function nonMilitaryAccessStatus(state, actor, theaterId, reportedOwner, 
   const policy = state.borderPolicies?.[owner]?.[kind] || 'open';
   if (policy === 'open') return {allowed: true, basis: 'open_policy', owner};
   if (kind === 'commercial' && activeAgreement(state, actor, owner, 'trade')) return {allowed: true, basis: 'trade_treaty', owner};
+  if (kind === 'commercial' && commercialLeagueTradeAccess(state, actor, owner)) return {allowed: true, basis: 'commercial_league', owner};
   if (kind === 'commercial' && subjectRelation(state, owner)?.terms.subject.suzerain === actor && subjectRelation(state, owner).terms.subject.commercialPrivileges === 'suzerain_into_subject') return {allowed: true, basis: 'suzerainty', owner};
   return {allowed: false, reason: 'closed', owner};
+}
+
+export function commercialLeagueTradeAccess(state, actor, owner) {
+  if (actor === owner || !state.factions?.[actor] || !state.factions?.[owner] || atWar(state, actor, owner)) return false;
+  const current = state.year * 12 + state.month;
+  return (state.world?.commercialLeagues || []).some(league => league.status === 'active' && current < league.expiresAt && league.parties.includes(actor) && league.parties.includes(owner));
 }
 
 export function recordUnauthorizedCrossing(state, army, target) {

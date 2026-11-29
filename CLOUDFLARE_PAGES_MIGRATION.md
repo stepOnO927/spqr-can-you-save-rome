@@ -2,6 +2,8 @@
 
 ## 当前审查状态（2026-11-29）
 
+后续改动使商盟市场权利在成员平时关闭商贸边境时仍能形成合法商路，并继续阻止军队通行；旧存档的商盟章程说明也随加载升级。独立云端浏览器脚本现以关闭商贸边境的情形下达马匹订单。商盟、边境、市场、AI 市场与模块专项检查 **53/53**，精确后续提交的云端验收待运行。
+
 审查游戏提交 [`5a8ff97af`](https://github.com/stepOnO927/spqr-can-you-save-rome/commit/5a8ff97af) 让有效商盟成员在现有市场中互相采购马匹、铁等按批计量的实物货物，继续使用真实库存、预付款、路线与到货记录；解散或到期后不能再依此下新订单，商盟仍不授予军队通行。地图市场列表与主战役说明已接入此权利。商盟、市场、AI 市场与模块专项检查 **38/38**。[精确 Cloudflare 预览](https://5e8b0267.spqr-can-you-save-rome.pages.dev/)已部署；[Pages 打包、公开目录审计和三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46324306496)通过：**571 个运行文件、7.36 MiB、最大单文件 1.09 MiB**。[独立商盟浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46324306492/job/141539421177)在地图中下达马匹订单并核对保存的在途商队。[旧 GitHub Pages 到新预览的罗马／汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46324306487)通过。完整规则与较长浏览器仍在运行。后续改动将新增市场权利写入商盟章程，并升级旧存档的章程说明；货物记录不变，专项检查仍为 **38/38**，此后续改动还需云端复验。
 
 当前审查提交 [`34566bb2a`](https://github.com/stepOnO927/spqr-can-you-save-rome/commit/34566bb2a) 让商盟货物预估计入冬季海路及丘陵延迟，夏冬对照专项检查确认路线、粮食和预付货款不变，运输时间按季节增加；相关检查 **20/20**。该提交的[精确 Cloudflare 预览](https://874ceb55.spqr-can-you-save-rome.pages.dev/)已部署。[Pages 打包、公开文件审计与三入口真实浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46323346657)通过：**571 个运行文件、7.36 MiB、最大单文件 1.09 MiB**，没有内部文件。[旧站到新预览的罗马／汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46323346678)及[独立商盟浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46323346624/job/141536339241)通过。完整云端规则 **1,931/1,931** 与地图综合已通过；三组较长浏览器仍在运行。草稿分支未合并；公开 `main`、原 GitHub Pages、仓库公开状态与正式域名均未改动。

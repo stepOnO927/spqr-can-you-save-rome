@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague} from '../commercial-leagues.js?v=world-main-merge-1';
 import {quoteTrade,placeTradeOrder,advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
-import {militaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
+import {militaryAccessStatus,nonMilitaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {syncCommercialLeagueLetters,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {knownOrganizations,organizationMapColor} from '../map-lab/organization-map.js';
 import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
@@ -124,6 +124,8 @@ test('a league opens real commodity markets among members but never army transit
  assert.equal(proposeCommercialLeague(s,'armenia',['parthia','galatia']).ok,true);
  advance(s,4);const league=s.world.commercialLeagues[0];assert.ok(league);
  assert.equal(commercialLeagueTradeAccess(s,'armenia','parthia'),true);
+ s.borderPolicies.parthia.commercial='closed';
+ assert.equal(nonMilitaryAccessStatus(s,'armenia','parthia','parthia','commercial').basis,'commercial_league');
  assert.equal(militaryAccessStatus(s,'armenia','parthia','parthia').allowed,false);
  const quote=quoteTrade(s,request);assert.equal(quote.ok,true,quote.reason);
  const source=s.markets.regions.parthia.goods.horses.stock;
@@ -141,6 +143,7 @@ test('a league opens real commodity markets among members but never army transit
  assert.equal(loaded.factions.parthia.treasury,sellerMoney+quote.price);
  assert.equal(dissolveCommercialLeague(loaded,league.id).ok,true);
  assert.equal(commercialLeagueTradeAccess(loaded,'armenia','parthia'),false);
+ assert.equal(nonMilitaryAccessStatus(loaded,'armenia','parthia','parthia','commercial').allowed,false);
  assert.equal(quoteTrade(loaded,request).reason,'access');
 });
 
