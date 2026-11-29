@@ -14,11 +14,24 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.SP
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 page.setDefaultTimeout(30000);
 const errors=[],missing=[],actions=[],snapshots=[],scouted=new Set(),reinforced=new Set();
+const foodInvestment=process.env.SPQR_CAESAR_FOOD_INVEST==='1';
+const allowReinforcement=process.env.SPQR_CAESAR_NO_REINFORCE!=='1';
+const foodBuildingLimit=Number(process.env.SPQR_CAESAR_FOOD_BUILDINGS||3);
+assert.ok(Number.isInteger(foodBuildingLimit)&&foodBuildingLimit>=1&&foodBuildingLimit<=3);
+const foodSites=['t002','t003','t007','t008','t034','t035','t037','t040','t041','t044','t045','t046','narbo','cisalpine'];
+const builtFoodSites=new Set();
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const routes={
  xiii:[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t011','Arretium'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']],
  viii:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
+};
+const selectSurvivingArmy=async()=>{
+ for(const id of ['xiii','viii']){
+  const marker=page.locator(`[data-army="${id}"]`).first();
+  if(await marker.count()){await marker.evaluate(element=>element.click());return true}
+ }
+ return false;
 };
 const choose=async(id,month)=>{
  const marker=page.locator(`[data-army="${id}"]`).first();
@@ -28,6 +41,10 @@ const choose=async(id,month)=>{
  const select=page.locator('#lab-orders select');
  if(!await select.count())return;
  const location=await page.locator('#command-detail .detail-grid b').nth(1).innerText();
+ if(id==='xiii'&&process.env.SPQR_CAESAR_GARRISON_ROME==='1'&&location==='Roma'){
+  if(!actions.some(item=>item.action==='garrison-rome'))actions.push({month,id,action:'garrison-rome'});
+  return;
+ }
  const path=routes[id],index=path.findIndex(([,name])=>name===location),next=path[index+1];
  if(!next)return;
  const [target,name]=next,option=select.locator(`option[value="${target}"]`);
@@ -43,7 +60,7 @@ const choose=async(id,month)=>{
  const assessment=await screen.innerText(),threat=assessment.match(/first crosses enemy-held ([^.]+)\./)?.[1]||name,key=`${id}:${threat}`;
  const detail=await page.locator('#selection-detail').innerText(),men=Number((detail.match(/[\d,]+(?= soldiers)/)||[])[0]?.replaceAll(',',''));
  const morale=Number(await page.locator('#command-detail .detail-grid b').nth(2).innerText());
- if((men<3000||morale<40)&&(!reinforced.has(key)&&men<7000)){
+ if(allowReinforcement&&(men<3000||morale<40)&&(!reinforced.has(key)&&men<7000)){
   await page.locator('#screen-reinforce').click();
   if(!await screen.count()){reinforced.add(key);actions.push({month,id,from:location,target,threat,action:'reinforce'});return}
  }
@@ -51,7 +68,7 @@ const choose=async(id,month)=>{
  if(!scouted.has(key)&&await page.locator('#screen-scouts').isEnabled()){
   await page.locator('#screen-scouts').click();scouted.add(key);actions.push({month,id,from:location,target,threat,action:'scouts'});return;
  }
- if(!reinforced.has(key)&&men<7000){
+ if(allowReinforcement&&!reinforced.has(key)&&men<7000){
   await page.locator('#screen-reinforce').click();
   if(!await screen.count()){reinforced.add(key);actions.push({month,id,from:location,target,threat,action:'reinforce'});return}
  }
@@ -77,6 +94,35 @@ const resources=async(month)=>{
   await page.locator('#seize-aerarium').click();actions.push({month,action:'aerarium'});
  }
 };
+const developFood=async month=>{
+ if(!foodInvestment)return;
+ if(month===0){
+  await page.locator('#development').click();
+  const button=page.locator('[data-research="water-control"]');
+  assert.equal(await button.isEnabled(),true,'the opening water-management research must be available');
+  await button.click();actions.push({month,action:'research-water-management'});
+ }
+ if(builtFoodSites.size>=foodBuildingLimit)return;
+ for(const site of foodSites){
+  const marker=page.locator(`.grand-site[data-site="${site}"]`);
+  if(!await marker.count()||builtFoodSites.has(site))continue;
+  await marker.evaluate(element=>element.click());
+  const button=page.locator('#command-detail [data-build="irrigation"]');
+  if(await button.count()&&await button.isEnabled()){
+   await button.click();builtFoodSites.add(site);actions.push({month,site,action:'build-irrigation'});
+   if(builtFoodSites.size>=foodBuildingLimit)break;
+  }
+ }
+};
+const resolveContinuations=async month=>{
+ if(await page.locator('#settlement-decline').count()){
+  const offer=await page.locator('.settlement-choice').innerText();
+  await page.locator('#settlement-decline').click();actions.push({month,action:'decline-settlement',offer:offer.slice(0,260)});
+ }
+ if(await page.locator('#victory-continue').count()){
+  await page.locator('#victory-continue').click();actions.push({month,action:'continue-after-victory'});
+ }
+};
 try{
  if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
   const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
@@ -98,12 +144,17 @@ try{
   const fleets=await page.locator('[data-reserve]:enabled').evaluateAll(buttons=>buttons.map(button=>button.dataset.reserve));
   for(const id of fleets){await page.locator(`[data-reserve="${id}"]`).click();actions.push({month:0,action:'reserve-fleet',id})}
  }
+ let actualMonths=0;
  for(let month=0;month<months;month++){
+  if(await page.locator('.ending-achievements').count())break;
+  await resolveContinuations(month);
   await resources(month);
+  await developFood(month);
   for(const id of ['xiii','viii'])await choose(id,month);
   if(month===0)await page.screenshot({path:resolve(output,'opening-orders.png')});
   if(await page.locator('#advance').isDisabled())break;
   await advance();
+  actualMonths=month+1;
   if(month%6===5){
    await page.locator('#save').click();
    const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:state.regions.filter(region=>region.owner==='caesar').length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
@@ -112,33 +163,36 @@ try{
   }
   if(month===11){
    await page.locator('#language').click();assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
-   await page.locator('[data-army="xiii"]').first().evaluate(element=>element.click());
-   assert.equal(await page.locator('#status').isHidden(),true);
-   assert.match(await page.locator('#command-detail').innerText(),/军事侦察|军队所属/);
+   if(await selectSurvivingArmy()){
+    assert.equal(await page.locator('#status').isHidden(),true);
+    assert.match(await page.locator('#command-detail').innerText(),/军事侦察|军队所属/);
+   }
    await page.locator('#language').click();assert.equal(await page.locator('html').getAttribute('lang'),'en');
   }
  }
+ if(!await page.locator('.ending-achievements').count())await resolveContinuations(actualMonths);
  await page.screenshot({path:resolve(output,'after-active-play.png')});
- assert.equal(await page.locator('.ending-achievements').count(),0);
+ const terminal=await page.locator('.ending-achievements').count()>0;
  await page.setViewportSize({width:390,height:844});
- await page.locator('[data-army="xiii"]').first().evaluate(element=>element.click());
- assert.equal(await page.locator('#status').isHidden(),true);
+ if(!terminal){await selectSurvivingArmy();assert.equal(await page.locator('#status').isHidden(),true)}
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:resolve(output,'active-play-mobile.png')});
- await page.locator('#language').click();
+ await page.locator(terminal?'#ending-language':'#language').click();
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:resolve(output,'active-play-mobile-zh.png')});
- await page.locator('#language').click();
+ await page.locator(terminal?'#ending-language':'#language').click();
  await page.setViewportSize({width:1440,height:900});
- await page.locator('#language').click();
+ await page.locator(terminal?'#ending-language':'#language').click();
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
- await page.locator('#end-campaign').click();
+ if(!terminal)await page.locator('#end-campaign').click();
  await page.locator('.ending-achievements').waitFor({state:'visible'});
  const profileBefore=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
  assert.equal(profileBefore.archive.length,1);
  const download=page.waitForEvent('download');await page.locator('#ending-download').click();
  const finalSave=await readFile(await (await download).path());
+ const finalState=JSON.parse(finalSave.toString()).campaign;
+ const finalSummary={date:`${finalState.year}/${finalState.month}`,result:finalState.achievementState?.result||null,winner:finalState.campaignOutcome?.winner||null,rome:finalState.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:finalState.regions.filter(region=>region.owner==='caesar').length,treasury:finalState.factions.caesar.treasury,food:finalState.factions.caesar.food,battles:finalState.battles.length};
  await page.locator('#upload-save-file').setInputFiles({name:'caesar-active-final.json',mimeType:'application/json',buffer:finalSave});
  const profileReloaded=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
  assert.equal(profileReloaded.coins,profileBefore.coins);
@@ -162,6 +216,7 @@ try{
  assert.ok(actions.some(action=>action.action==='attack'));
  assert.ok(snapshots.some(snapshot=>snapshot.battles>0),'the route must reach real combat');
  if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1')assert.ok(actions.some(action=>action.action==='reserve-fleet'));
+ if(foodInvestment)assert.ok(actions.some(action=>action.action==='build-irrigation'),'food-investment path must build a working channel');
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- console.log(JSON.stringify({months,snapshots,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
+ console.log(JSON.stringify({requestedMonths:months,actualMonths,terminal,foodInvestment,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
 }finally{await browser.close()}
