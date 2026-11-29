@@ -7,7 +7,7 @@ import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocal
 import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-merge-1';
 import {createFictionalPerson,proposeMarriage} from '../dynasties.js?v=world-main-merge-1';
 import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
-import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from '../local-discovery.js';
+import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from '../local-discovery.js';
 import {advanceVillages} from '../local-villages.js';
 import {advanceLocalResistance} from '../local-resistance.js';
 import {receivedMail,replyToLetter,advanceMail} from '../epistulae.js?v=world-main-merge-1';
@@ -235,6 +235,7 @@ test('a loyal local chief reaches the court after a paid escort and becomes an e
  const appointed=upgradeSave(JSON.parse(JSON.stringify(saved))),appointedChief=localEntity(appointed,chief.id),beforeOffice=strongmanNetwork(appointed,appointedChief);
  assert.equal(beforeOffice.factors.appointment,false);assert.equal(appointOffice(appointed,'administration',id,actor).ok,true);
  const inOffice=strongmanNetwork(appointed,appointedChief);assert.equal(inOffice.factors.appointment,true);assert.equal(inOffice.strength,beforeOffice.strength+1);assert.equal(inOffice.influence,beforeOffice.influence);
+ const appointmentHost=appointed.regions.find(region=>region.id===appointedChief.theater);appointmentHost.owner='senate';assert.equal(strongmanNetwork(appointed,appointedChief).factors.appointment,false,'a court office cannot support a chief after that court loses the host theater');appointmentHost.owner=actor;
  const spouse=createFictionalPerson(appointed,{name:['Local court partner','地方宫廷伴侣'],faction:actor,birthYear:appointed.year-34,location:chief.theater});
  appointed.world.dynasties.seed=0;assert.equal(proposeMarriage(appointed,id,spouse).ok,true);
  const family=strongmanNetwork(appointed,appointedChief);assert.equal(family.factors.family,true);assert.equal(family.strength,inOffice.strength+1);
@@ -257,6 +258,29 @@ test('a loyal local chief reaches the court after a paid escort and becomes an e
  const old=upgradeSave(JSON.parse(JSON.stringify(saved)));assert.equal(localEntity(old,chief.id).influence,localEntity(saved,chief.id).influence,'old-save repair is idempotent');
  saved.year++;saved.month=12;advanceLocalEntities(saved);assert.equal(localEntity(saved,chief.id).influence,Math.max(0,influence-20),'a deceased chief cannot accumulate influence at year end');
  assert.equal(localEntity(upgradeSave(JSON.parse(JSON.stringify(saved))),chief.id).influence,Math.max(0,influence-20),'archived personal influence survives save upgrade');
+});
+
+test('an adult local child can inherit a chief household without inheriting legal title or personal allegiance',()=>{
+ const s=start('hard',9),chief=generated(s).find(entity=>entity.type==='strongman'&&s.regions.find(region=>region.id===entity.theater).owner==='caesar'),village=localEntity(s,`generated-village:${chief.theater}`);
+ chief.seed=0;offerLocalContact(s,chief.id,'caesar','service');advanceLocalEntities(s);advanceLocalEntities(s);
+ inviteLocalCareer(s,chief.id,'caesar');s.month++;advanceLocalEntities(s);s.month++;advanceLocalEntities(s);
+ const formerId=chief.careerPersonId,formerRuler=chief.ruler.id,legal=chief.legalSovereign,control=chief.controller;
+ recordLocalDiscovery(s,'senate',chief.id,3,'dated_foreign_report');assert.equal(localRulerKnown(s,'senate',chief),true);
+ const minor=createFictionalPerson(s,{name:['Minor household child','未成年家族子女'],faction:'caesar',birthYear:s.year-12,parents:[formerId],location:chief.theater});
+ const foreign=createFictionalPerson(s,{name:['Absent household child','外地家族子女'],faction:'senate',birthYear:s.year-25,parents:[formerId],location:chief.theater});
+ const adult=createFictionalPerson(s,{name:['Household successor','家族继承人'],faction:'caesar',birthYear:s.year-22,parents:[formerId],location:chief.theater});
+ chief.recognizedBy='caesar';chief.titleRecognizedAt={year:s.year,month:s.month};
+ const formerInfluence=chief.influence,person=s.world.characters[formerId];person.alive=false;person.health='deceased';person.deathYear=s.year;person.deathMonth=s.month;
+ reconcileLocalCareers(s);
+ assert.equal(s.world.localRulers[formerRuler].alive,false);assert.equal(chief.careerPersonId,adult);assert.notEqual(chief.careerPersonId,minor);assert.notEqual(chief.careerPersonId,foreign);
+ assert.equal(chief.ruler.name[0],'Household successor');assert.equal(s.world.localRulers[chief.ruler.id].alive,true);assert.equal(s.world.characters[adult].localOrigin,chief.id);
+ assert.equal(chief.allegiance,null);assert.equal(chief.recognizedBy,null);assert.equal(chief.controller,control);assert.equal(chief.legalSovereign,legal);assert.equal(village.controller,chief.id);assert.deepEqual(village.village.leader,chief.ruler.name);
+ assert.equal(localRulerKnown(s,'senate',chief),false,'old foreign report cannot identify a new heir');
+ assert.equal(recordLocalDiscovery(s,'senate',chief.id,3,'new_dated_report'),true);assert.equal(localRulerKnown(s,'senate',chief),true);
+ assert.ok(chief.influence>=0&&chief.influence<formerInfluence);assert.equal(chief.lastSuccession.predecessor.id,formerRuler);
+ assert.equal(inspectState(s).filter(item=>['invalid-local-ruler-registry','invalid-strongman-career'].includes(item.code)).length,0);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s))),inherited=localEntity(saved,chief.id);assert.equal(inherited.careerPersonId,adult);assert.deepEqual(inherited.lastSuccession,chief.lastSuccession);
+ reconcileLocalCareers(saved);assert.equal(localEntity(saved,chief.id).careerPersonId,adult,'save repair must not repeat succession');
 });
 
 test('a chief cannot enter court after host control changes during the escort',()=>{

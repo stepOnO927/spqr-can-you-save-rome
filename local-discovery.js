@@ -6,6 +6,13 @@ export function localDiscoveryLevel(state,viewer,id){
  return state.localDiscovery?.[viewer]?.[id]?.level??LOCAL_DISCOVERY_LEVELS.unknown;
 }
 
+export function localRulerKnown(state,viewer,entity){
+ if(localDiscoveryLevel(state,viewer,entity.id)<LOCAL_DISCOVERY_LEVELS.identified)return false;
+ if(!entity.lastSuccession)return true;
+ return state.regions.some(region=>region.id===entity.theater&&region.owner===viewer)||
+  state.localDiscovery?.[viewer]?.[entity.id]?.seenRulerId===entity.ruler?.id;
+}
+
 export function recordLocalDiscovery(state,viewer,id,level,source){
  if(!state.factions?.[viewer]||!Number.isInteger(level)||level<1||level>5)return false;
  const entity=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id===id);
@@ -17,8 +24,10 @@ export function recordLocalDiscovery(state,viewer,id,level,source){
   state.localDiscovery[viewer][id]={level:Math.max(level,prior?.level||0),year:state.year,month:state.month,source,seenTheater:entity.theater};
   return true;
  }
- if(localDiscoveryLevel(state,viewer,id)>=level)return false;
- state.localDiscovery[viewer][id]={level,year:state.year,month:state.month,source};
+ const prior=state.localDiscovery[viewer][id];
+ const rulerId=entity.type==='strongman'&&level>=LOCAL_DISCOVERY_LEVELS.identified?entity.ruler?.id:null;
+ if((prior?.level||0)>=level&&(!rulerId||prior.seenRulerId===rulerId))return false;
+ state.localDiscovery[viewer][id]={...prior,level:Math.max(level,prior?.level||0),year:state.year,month:state.month,source,...(rulerId?{seenRulerId:rulerId}:{})};
  return true;
 }
 

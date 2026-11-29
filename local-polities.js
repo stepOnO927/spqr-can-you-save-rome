@@ -2,7 +2,7 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 import {generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
-import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
+import {localDiscoveryLevel,localRulerKnown,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
 
@@ -129,6 +129,29 @@ export function reconcileLocalCareers(state){
    ruler.alive=false;entity.lastRulerDeathAt={year:person.deathYear??state.year,month:person.deathMonth??state.month};
    if(entity.allegiance===entity.careerActor)entity.allegiance=null;
    entity.influence=Math.max(0,(entity.influence||0)-20);
+   const heir=(person.children||[]).map(id=>state.world.characters[id]).filter(child=>
+    child?.alive&&!child.missing&&!child.travel&&!['seriously_ill','dying','deceased'].includes(child.health)&&
+    child.parents?.includes(person.id)&&Number.isInteger(child.birthYear)&&state.year-child.birthYear>=18&&
+    child.faction===region.owner&&child.location===region.id&&(!child.localOrigin||child.localOrigin===entity.id)&&
+    Array.isArray(state.world.dynasties?.catalog?.[child.id]?.name)&&state.world.dynasties.catalog[child.id].name.length===2).sort((a,b)=>a.birthYear-b.birthYear||a.id.localeCompare(b.id))[0];
+   if(heir&&entity.controller===entity.id&&!entity.siege){
+    const predecessor={id:entity.ruler.id,name:[...entity.ruler.name],...entity.lastRulerDeathAt};
+    const successorId=`${entity.ruler.id}:heir:${heir.id}`;
+    entity.ruler={id:successorId,name:[...state.world.dynasties.catalog[heir.id].name],birthYear:heir.birthYear,personality:'pragmatic',fictional:true};
+    state.world.localRulers[successorId]={...entity.ruler,polityId:entity.id,alive:true,source:null};
+    entity.lastSuccession={predecessor,successorId,successorPersonId:heir.id,year:state.year,month:state.month};
+    delete entity.lastRulerDeathAt;
+    entity.careerPersonId=heir.id;entity.careerActor=heir.faction;heir.localOrigin=entity.id;
+    delete entity.lastCareerDepartureAt;
+    entity.recognizedBy=null;delete entity.titleRecognizedAt;
+    const talent={id:heir.id,actor:heir.faction,regionId:region.id,field:'provincial',found:{year:state.year,month:state.month},source:'local strongman succession'};
+    state.world.localCareerTalents||=[];
+    if(!state.world.localCareerTalents.some(entry=>entry.id===heir.id))state.world.localCareerTalents.push(talent);
+    if(state.world.cursus){state.world.cursus.talents||=[];if(!state.world.cursus.talents.some(entry=>entry.id===heir.id))state.world.cursus.talents.push({...talent})}
+    const village=region.localEntities?.find(site=>site.sponsor===entity.id&&site.controller===entity.id);
+    if(village?.village)village.village.leader=[...entity.ruler.name];
+    entity.influence=Math.max(0,Math.min(100,Math.floor(entity.influence/2)+strongmanNetwork(state,entity).strength*2));
+   }
   }else if(person.alive!==false&&person.faction!==entity.careerActor&&!entity.lastCareerDepartureAt){
    entity.lastCareerDepartureAt={year:state.year,month:state.month};
    if(entity.allegiance===entity.careerActor)entity.allegiance=null;
@@ -156,7 +179,7 @@ export function strongmanNetwork(state, entity) {
   const dependent = region?.localEntities?.find(site => site.sponsor === entity.id && site.controller === entity.id);
   const village = dependent?.village;
   const person = state.world?.characters?.[entity.careerPersonId];
-  const serving = person?.alive && !person.missing && !person.travel && !['seriously_ill','dying','deceased'].includes(person.health) && person.faction === entity.careerActor && person.loyalty >= 40;
+  const serving = person?.alive && !person.missing && !person.travel && !['seriously_ill','dying','deceased'].includes(person.health) && person.faction === entity.careerActor && region?.owner === person.faction && person.loyalty >= 40;
   const nationalOffice = serving && Object.values(state.world?.offices?.[person.faction] || {}).includes(entity.careerPersonId);
   const localOffice = serving && Object.entries(state.world?.localGovernors || {}).some(([theater,post]) =>
     post.person === entity.careerPersonId && post.faction === person.faction && person.location === theater && host(state,{theater})?.owner === person.faction);
@@ -333,6 +356,7 @@ export function localContactQuote(state, id, actor = state.player, proposal = 'a
   if(proposal==='supplies'&&entity.food-SUPPLY_FOOD<Math.max(4,Math.ceil((entity.population||3000)/3000)))return {ok:false,reason:'no_surplus'};
   if(proposal==='supplies'&&faction.food>=20)return {ok:false,reason:'no_need'};
   if (proposal === 'recognition' && (theater.owner !== actor || entity.allegiance && entity.allegiance !== actor)) return {ok: false, reason: 'no_authority'};
+  if(['service','recognition'].includes(proposal)&&!localRulerKnown(state,actor,entity))return {ok:false,reason:'unknown'};
   if(['service','recognition'].includes(proposal)&&state.world?.localRulers?.[entity.ruler?.id]?.alive===false)return {ok:false,reason:'unavailable'};
   if (entity.lastOfferAt[actor] != null && now(state) - entity.lastOfferAt[actor] < 6) return {ok: false, reason: 'cooldown'};
   if (proposal === 'access' && entity.overlord === actor) return {ok: false, reason: 'already_subject'};
