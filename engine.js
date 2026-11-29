@@ -1,4 +1,4 @@
-import {initializeTreatyObservations,knownAgreement as activeAgreement,observeOwnBilateralWar,knownAlliance,knownTreatyDocuments,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange,receiveTreatyNotice} from './treaty-observation.js?v=treaty-observation-1';
+import {initializeTreatyObservations,canInquireTreaty,composeTreatyStatusReply,receiveTreatyStatusReply,knownAgreement as activeAgreement,observeOwnBilateralWar,knownAlliance,knownTreatyDocuments,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange,receiveTreatyNotice} from './treaty-observation.js?v=treaty-observation-1';
 import {advanceAgreementProposals,sendAgreementProposal} from './agreement-negotiations.js?v=focus-agreement-consent-1';
 import {isDeliveredReport} from './person-knowledge.js?v=faces-name-disagreement-1';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=faces-name-disagreement-1';
@@ -463,9 +463,10 @@ export function inquiryCost(s,actor){return Math.max(1,3-(activeModifiers(s,acto
 export function inquiryDuration(target){return letterMonths[target]||4}
 export function supportsCourtInquiry(target){return !!courtReports[target]}
 export function hasPendingInquiry(s,actor,target){return (s.inquiries||[]).some(x=>x.actor===actor&&x.target===target&&['pending','awaiting_decision'].includes(x.status)&&(x.subject!=='peace'||peaceWarIsCurrent(s,x)))}
-export function sendInquiry(s,actor,target,subject='leaders',{offerRegion=null}={}){
- if(!['leaders','successor','availability','representative','clashes','peace'].includes(subject)||subject==='clashes'&&!['egypt','parthia'].includes(target))return {ok:false,reason:'subject'};
- if(actor===target||!s.factions[actor]||!courtReports[target]||!s.regions.some(r=>r.owner===actor))return {ok:false,reason:'unavailable'};
+export function sendInquiry(s,actor,target,subject='leaders',{offerRegion=null,treatyReference=null}={}){
+ if(!['leaders','successor','availability','representative','clashes','peace','treaty_status'].includes(subject)||subject==='clashes'&&!['egypt','parthia'].includes(target))return {ok:false,reason:'subject'};
+ if(actor===target||!s.factions[actor]||(!courtReports[target]&&!(subject==='treaty_status'&&FACTIONS[target]))||!s.regions.some(r=>r.owner===actor))return {ok:false,reason:'unavailable'};
+ if(subject==='treaty_status'&&!canInquireTreaty(s,actor,target,treatyReference))return {ok:false,reason:'terms'};
  if(subject==='peace'&&!isWar(s,actor,target))return {ok:false,reason:'unavailable'};
  const peaceTerms=offerRegion&&subject==='peace'?makePeaceTerms(s,actor,target,offerRegion):null;
  if(offerRegion&&!peaceTerms)return {ok:false,reason:'terms'};
@@ -474,7 +475,7 @@ export function sendInquiry(s,actor,target,subject='leaders',{offerRegion=null}=
  if(s.factions[actor].treasury<cost)return {ok:false,reason:'treasury'};
  if(hasPendingInquiry(s,actor,target))return {ok:false,reason:'pending'};
  const duration=inquiryDuration(target);s.factions[actor].treasury-=cost;
- (s.inquiries||=[]).unshift({actor,target,sentYear:s.year,sentMonth:s.month,remaining:duration,duration,subject,status:'pending',source:'official court',confidence:'unverified',...(peaceTerms?{peaceTerms}:subject==='peace'?{peaceWarGeneration:s.world.warGenerations?.[pair(actor,target)]||0}:{}),...(target.endsWith('_claimant')?{targetGeneration:s.world.dynasticGenerations?.[target]||0}:{})});
+ (s.inquiries||=[]).unshift({actor,target,sentYear:s.year,sentMonth:s.month,remaining:duration,duration,subject,...(subject==='treaty_status'?{treatyReference}:{}),status:'pending',source:'official court',confidence:'unverified',...(peaceTerms?{peaceTerms}:subject==='peace'?{peaceWarGeneration:s.world.warGenerations?.[pair(actor,target)]||0}:{}),...(target.endsWith('_claimant')?{targetGeneration:s.world.dynasticGenerations?.[target]||0}:{})});
  if(actor===s.player)log(s,`A letter was sent to ${FACTIONS[target].short[0]}; a reply may take ${duration} months.`,`已向${FACTIONS[target].short[1]}寄信；等待回信约需${duration}个月。`);
  return {ok:true,duration};
 }
@@ -497,6 +498,7 @@ export function answerOfficialInquiry(s,actor,subject,choice){
  if(!letter||!s.regions.some(r=>r.owner===s.player)||choice==='disclose_leaders'&&subject!=='leaders')return {ok:false,reason:'unavailable'};
  const sealed={status:choice==='refuse'?'refused':'answered',year:s.year,month:s.month};
  if(choice==='answer_limited'){sealed.claim=['The court offers no clear information on this question.','本方没有就此问题提供明确消息。'];sealed.report=subject==='leaders'?{kind:'leaders',leaders:[],exhaustive:false}:subject==='successor'?{kind:'succession',value:'unknown'}:subject==='representative'?{kind:'authority',value:'unknown'}:{kind:subject,value:'unknown'}}
+ if(choice==='answer_limited'&&subject==='treaty_status')Object.assign(sealed,composeTreatyStatusReply(s,s.player,actor,letter.treatyReference));
  if(choice==='disclose_leaders'){const leaders=(s.world.leadership[s.player]||[]).filter(id=>CHARACTER_CATALOG[id]);sealed.report={kind:'leaders',leaders:[...leaders],exhaustive:false};sealed.claim=leaders.length?[leaders.map(id=>CHARACTER_CATALOG[id].name[0]).join(', '),leaders.map(id=>CHARACTER_CATALOG[id].name[1]).join('、')]:['No leaders were named.','没有指明领导人。']}
  if(sealed.report)sealed.report.peopleNames=snapshotReportedPeople(sealed.report);letter.status='pending';letter.phase='return';letter.remaining=Math.max(1,Math.floor((letter.duration||2)/2));letter.sealed=sealed;
  log(s,'Your reply has been sent; it may be lost before reaching the sender.','答复已寄出；送达前可能遗失。');return {ok:true};
@@ -515,7 +517,7 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
   // contents are simulation state and do not enter the sender's knowledge until
   // delivery; old pending saves already past this point are prepared on the next tick.
   if(!letter.sealed&&letter.remaining<=Math.floor((letter.duration||2)/2)){
-   const roll=rnd(s),hostile=isWar(s,letter.actor,letter.target),rel=relation(s,letter.actor,letter.target);
+   const roll=rnd(s),hostile=isWar(s,letter.actor,letter.target),rel=relation(s,letter.target,letter.actor);
    if(letter.subject==='peace'&&!autoplayPlayer&&letter.target===s.player&&letter.actor!==s.player){
     if(roll<.18||!hostile||!peaceWarIsCurrent(s,letter)||!s.regions.some(r=>r.owner===letter.target)){letter.status='no_reply';continue}
     letter.status='awaiting_decision';letter.phase='at_court';letter.remaining=6;
@@ -535,7 +537,8 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
    const stated=hostile&&opening.some(id=>!current.includes(id))?opening:current;
    const plan=subject==='successor'?validSuccessionPlan(s,letter.target):null;
    const disclose=subject==='successor'&&!hostile&&rel>=30&&roll>=.75&&!claimants.length&&plan&&CHARACTER_CATALOG[plan];
-   if(subject==='peace'){
+   if(subject==='treaty_status'){Object.assign(sealed,composeTreatyStatusReply(s,letter.target,letter.actor,letter.treatyReference));
+   }else if(subject==='peace'){
     sealed.claim=['The peace offer is accepted.','接受议和提议。'];
    }else if(subject==='successor'){
     sealed.claim=disclose?[`The court names ${CHARACTER_CATALOG[plan].name[0]} as a possible successor.`,`宫廷称${CHARACTER_CATALOG[plan].name[1]}为可能的继任人选。`]:['The reply did not name a successor.','回信没有指明继任人选。'];
@@ -596,7 +599,8 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
   if(reply.status==='no_reply'){if(letter.actor===s.player)log(s,`No reply has arrived from ${FACTIONS[letter.target].short[0]}; the letter or answer may have been lost.`,`来自${FACTIONS[letter.target].short[1]}的回信尚未到达；书信或回信可能遗失。`)}
   else if(reply.status==='refused'){if(letter.actor===s.player)log(s,letter.subject==='peace'?`A reply from ${FACTIONS[letter.target].short[0]} rejected the peace offer.`:`A reply from ${FACTIONS[letter.target].short[0]} declined to answer.`,letter.subject==='peace'?`${FACTIONS[letter.target].short[1]}回信拒绝议和。`:`${FACTIONS[letter.target].short[1]}回信表示不愿回答。`)}
   else{letter.claim=reply.claim;letter.responseYear=reply.year;letter.responseMonth=reply.month;letter.reportYear=s.year;letter.reportMonth=s.month;
-   if(reply.report)addReport(s,letter.actor,letter.target,{...reply.report,source:'official',confidence:'unverified',reliability:'unknown',observationYear:reply.year,observationMonth:reply.month});
+   if(reply.report?.kind==='treaty_status'){letter.treatyReport=structuredClone(reply.report);receiveTreatyStatusReply(s,letter.actor,letter.target,reply.report)}
+   else if(reply.report)addReport(s,letter.actor,letter.target,{...reply.report,source:'official',confidence:'unverified',reliability:'unknown',observationYear:reply.year,observationMonth:reply.month});
    if(letter.actor===s.player)log(s,`An unverified official response arrived from ${FACTIONS[letter.target].short[0]}.`,`收到${FACTIONS[letter.target].short[1]}的官方答复，内容尚未经独立核实。`);
   }
  }
@@ -922,8 +926,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   // Infrequent inquiries use reported frontiers and a per-court cooldown;
   // every recipient, including another AI, decides independently.
   if(owner!=='rebels'&&s.month%6===5&&f.treasury>60&&strategicRoll(s,owner,819)<.18){
-    const now=s.year*12+s.month,targets=[...new Set(reportedNeighbors().map(x=>x.owner))].filter(id=>id!==owner&&id!=='rebels'&&courtReports[id]&&s.factions[id]&&!isWar(s,owner,id)&&!(s.inquiries||[]).some(x=>x.actor===owner&&x.target===id&&now-(x.sentYear*12+x.sentMonth)<24)).sort();
-    if(targets.length){const target=targets[Math.floor(strategicRoll(s,owner,820)*targets.length)],subjects=['leaders','availability','representative'];sendInquiry(s,owner,target,subjects[Math.floor(strategicRoll(s,owner,821)*subjects.length)])}
+    const now=s.year*12+s.month,recent=target=>(s.inquiries||[]).some(x=>x.actor===owner&&x.target===target&&now-(x.sentYear*12+x.sentMonth)<24);
+    const stale=knownTreatyDocuments(s,owner).map(d=>({d,target:d.kind==='coalition'&&d.leader!==owner?d.leader:d.parties.find(p=>p!==owner),received:(d.receivedYear??d.year)*12+(d.receivedMonth??d.month)})).filter(x=>x.target&&now-x.received>=12&&!recent(x.target)).sort((a,b)=>a.received-b.received||a.target.localeCompare(b.target))[0];
+    if(stale)sendInquiry(s,owner,stale.target,'treaty_status',{treatyReference:stale.d.reference||stale.d.id});
+    else{
+     const targets=[...new Set(reportedNeighbors().map(x=>x.owner))].filter(id=>id!==owner&&id!=='rebels'&&courtReports[id]&&!isWar(s,owner,id)&&!recent(id)).sort();
+     if(targets.length){const target=targets[Math.floor(strategicRoll(s,owner,820)*targets.length)],subjects=['leaders','availability','representative'];sendInquiry(s,owner,target,subjects[Math.floor(strategicRoll(s,owner,821)*subjects.length)])}
+    }
   }
   // A faction may write about its own captured personnel, without exposing a
   // letter to the player until its outward journey reaches the holder.

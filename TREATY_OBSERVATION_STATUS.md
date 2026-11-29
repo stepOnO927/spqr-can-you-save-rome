@@ -51,7 +51,25 @@ follow the paying court's records; aid requires a dated known war, rather than
 an unreported foreign war. Legacy agreements receive stable identifiers before
 copies migrate. These changes still require their new cloud validation.
 
-Still required before release: complete the execution audit; dated
-status inquiries; full browser gates and actual beta verification. This is not
+Status follow-up: Government exposes paid record inquiries for held agreements,
+full alliances and coalitions. These reuse the existing inquiry courier, with
+months of travel, refusal, silence and loss. The responding court shares its
+own dated paper; it does not query today's real contract. Only a delivered
+answer updates the receiver's record. Repeated reports of the same withdrawal
+and its original notice share an observation token, preventing duplicate
+political memory. A later positive answer cannot reverse our own withdrawal.
+AI courts can also inquire about old copies through the existing bounded
+inquiry cycle. A dedicated cloud browser flow covers payment, save/load,
+both-map handoff, awaiting-reply restrictions, dated inbox and help.
+
+The long-campaign gate now checks a supplied standard-mode opening for each
+of six seeds using the existing player orders and all recorded alternatives.
+It retains every failed unchanged-order trace. It no longer assumes one fixed
+standing order guarantees survival against all autonomous foreign decisions;
+the travel-mode six-seed supply requirement is unchanged. No simulated funds,
+troops or foreign decisions are altered to satisfy this diagnostic.
+
+Still required before release: complete the execution audit and review the new
+inquiry flow; full browser gates and actual beta verification. This is not
 a claim that the entire privacy audit or the user's overall goal is complete.
 

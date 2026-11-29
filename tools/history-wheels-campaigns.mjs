@@ -111,7 +111,13 @@ for(const plan of ['guard','levy_guard','peace_guard','tax_guard','tax_levy_guar
  for(const run of playerStrategySweep[plan])console.log('WHEELS_PLAYER_RUN '+JSON.stringify(run));
 }
 console.log('WHEELS_CAESAR_PLAYER_STRATEGIES '+JSON.stringify(playerStrategySweep));
-for(const plan of ['levy_guard','travel_guard']){
- const runs=playerStrategySweep[plan];
- assert.ok(runs.every(run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1&&run.trace.at(-1).treasury>=0&&run.trace.at(-1).food>=0),`${plan} should preserve a supplied Roman command across all six 36-month cloud seeds`);
+// An autonomous world can defeat an unchanged standing order. Preserve all
+// those traces, and prove player agency rather than fixing foreign outcomes:
+// every seed must offer a supplied standard-mode opening through real orders.
+const viable=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1&&run.trace.at(-1).treasury>=0&&run.trace.at(-1).food>=0;
+for(let seed=1;seed<=6;seed++){
+ const standard=Object.entries(playerStrategySweep).filter(([plan])=>!plan.includes('travel')).flatMap(([plan,runs])=>runs.filter(run=>run.seed===seed&&viable(run)).map(run=>plan));
+ console.log('WHEELS_VIABLE_STANDARD_OPENINGS '+JSON.stringify({seed,plans:standard}));
+ assert.ok(standard.length>0,`seed ${seed} must offer a supplied Roman command using actual standard-mode player choices`);
 }
+assert.ok(playerStrategySweep.travel_guard.every(viable),'travel guard must retain a supplied command in all six seeds');

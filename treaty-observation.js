@@ -72,7 +72,8 @@ export function receiveTreatyNotice(s,m){
   rememberTreatyCopy(s,next,[m.recipient],{source:'received_notice'});
  }
  const standing=r['standing:'+m.senderFaction];if(standing?.held)delete standing.held[x.noticeId];
- if(!m.treatyNoticeApplied){rememberPoliticalEvent(s,m.recipient,m.senderFaction,x.memoryKind||'broken_treaty',x.memoryWeight??-12);m.treatyNoticeApplied=true;
+ const receipts=r['standing:'+m.senderFaction]||={kind:'private_standing',held:{}};receipts.notices||={};
+ if(!m.treatyNoticeApplied&&!receipts.notices[x.noticeId]){rememberPoliticalEvent(s,m.recipient,m.senderFaction,x.memoryKind||'broken_treaty',x.memoryWeight??-12);m.treatyNoticeApplied=true;receipts.notices[x.noticeId]=true;
   if(m.recipient===s.player){const names=FACTIONS[m.senderFaction]?.short||[m.senderFaction,m.senderFaction];s.log.unshift({year:s.year,month:s.month,en:'A dated notice from '+names[0]+' reports a change to our diplomatic commitment; its recorded terms may be outdated.',zh:'收到'+names[1]+'发来的外交承诺变更通知；这是有日期的记录，条款可能过时。'});s.log=s.log.slice(0,80)}
  }
  return true;
@@ -81,19 +82,42 @@ export function knownAgreementToRenounce(s,id,actor){return knownTreatyDocuments
 
 // This is the frozen paper that actually arrived, not today's foreign court.
 // Its legal effect may differ from the receiver's resulting understanding.
-export function receiveSignedTreatyCopy(s,document,viewer,{sender,warGeneration=0}={}){
+export function receiveSignedTreatyCopy(s,document,viewer,{sender,warGeneration=0,source='received_signed_copy',rememberAcceptance=true}={}){
  const d=copy(document);if(!d?.id||!d.parties?.includes(viewer)||!d.parties.includes(sender)||viewer===sender)return false;
  const stamp=(d.start||d.terms?.start),signed=stamp?.year*12+stamp?.month;
  if(Number.isFinite(signed)&&signed>now(s))return false;
  const old=records(s,viewer)[d.id],oldStamp=old?.start||old?.terms?.start,previous=oldStamp?.year*12+oldStamp?.month;
  if(old?.participantCopy&&(previous>signed||previous===signed&&(old.paperSequence||0)>(d.paperSequence||0)))return false;
- if(old?.participantCopy&&old.reference===d.reference&&(old.source==='received_signed_copy'||old.status!=='active'))return false;
+ if(old?.participantCopy&&old.reference===d.reference&&(source==='received_signed_copy'&&old.source==='received_signed_copy'||old.status!=='active'))return false;
  const ownEnd=old?.ended?.year*12+old?.ended?.month;
  if(old?.participantCopy&&['own_decision','own_hostilities'].includes(old.source)&&(old.reference===d.reference||ownEnd>=signed))return false;
  if((s.wars||[]).some(w=>w.includes(viewer)&&w.includes(sender))||(s.world.warGenerations?.[pair(viewer,sender)]||0)!==warGeneration){d.status='ended_by_war';d.ended={year:s.year,month:s.month,actor:viewer}}
- rememberTreatyCopy(s,d,[viewer],{source:d.status==='ended_by_war'?'own_hostilities':'received_signed_copy'});
- rememberPoliticalEvent(s,viewer,sender,'negotiated_agreement',2);
+ rememberTreatyCopy(s,d,[viewer],{source:d.status==='ended_by_war'?'own_hostilities':source});
+ if(rememberAcceptance)rememberPoliticalEvent(s,viewer,sender,'negotiated_agreement',2);
  return true;
+}
+
+function heldPaper(s,viewer,reference){
+ return Object.values(s.world?.diplomaticKnowledge?.[viewer]||{}).find(d=>d.participantCopy&&kinds.has(d.kind)&&(d.reference||d.id)===reference&&(!Number.isFinite(d.receivedYear*12+d.receivedMonth)||d.receivedYear*12+d.receivedMonth<=now(s))&&(!Number.isFinite(d.year*12+d.month)||d.year*12+d.month<=now(s)));
+}
+export function canInquireTreaty(s,actor,target,reference){
+ const d=heldPaper(s,actor,reference);return !!(d?.parties?.includes(actor)&&d.parties.includes(target)&&actor!==target);
+}
+export function composeTreatyStatusReply(s,responder,requester,reference){
+ const held=heldPaper(s,responder,reference);
+ if(!held||!held.parties?.includes(requester))return {claim:['Our records provide no clear confirmation of this reference.','本方记录未能对该编号提供明确确认。'],report:{kind:'treaty_status',reference,value:'unknown'}};
+ // Share a paper claim, never internal receipt bookkeeping or world truth.
+ const keys=['id','kind','type','parties','terms','reference','status','start','duration','expiresAt','obligations','benefits','termination','diplomaticCost','breachPenalty','secret','ended','leader','target','objective','cohesion','trust','contributions','departures','jointPlan','disagreements','paperSequence'];
+ const d=Object.fromEntries(keys.filter(k=>held[k]!==undefined).map(k=>[k,copy(held[k])]));
+ if(Number.isFinite(d.expiresAt)&&now(s)>=d.expiresAt&&d.status==='active')d.status='expired';
+ const active=d.status==='active'&&d.parties.includes(responder);
+ const notice=!active&&(s.mail?.events||[]).findLast(e=>e.type==='treaty_notice'&&e.spec?.senderFaction===responder&&e.spec.recipient===requester&&(e.spec.context.document.reference||e.spec.context.document.id)===reference);
+ return {claim:active?['Our court still records this commitment. This is a dated statement, not independent proof of the other parties’ position.','本方仍记录这项承诺。此为有日期的本方说法，并非对其他签约方立场的独立证明。']:['Our court no longer records this commitment as active. This dated answer may arrive after later developments.','本方已不再将此承诺记录为有效。这份有日期的答复送达时，局势可能再次变化。'],report:{kind:'treaty_status',reference,value:active?'recorded':'ended',document:d,...(notice?{noticeContext:copy(notice.spec.context)}:{})}};
+}
+export function receiveTreatyStatusReply(s,viewer,sender,report){
+ if(report?.kind!=='treaty_status'||!report.document||!canInquireTreaty(s,viewer,sender,report.reference))return false;
+ if(report.noticeContext){const c=report.noticeContext;if(c.kind!=='treaty_notice'||(c.document?.reference||c.document?.id)!==report.reference)return false;return receiveTreatyNotice(s,{recipient:viewer,senderFaction:sender,delivery:'received',arrival:now(s),context:c})}
+ return receiveSignedTreatyCopy(s,report.document,viewer,{sender,warGeneration:s.world.warGenerations?.[pair(viewer,sender)]||0,source:'received_status_reply',rememberAcceptance:false});
 }
 
 export function knownNeutralityBlocksWar(s,actor,target){return knownTreatyDocuments(s,actor,'agreement').filter(t=>t.type==='neutrality').some(t=>t.parties.includes(target)||t.terms?.neutral===actor&&t.terms?.warParties?.includes(target))}

@@ -439,7 +439,7 @@ export function syncStrategicOfferLetters(s){
 // Only a courier that reached the player's court creates an inquiry letter.
 // A reply shares the authoritative inquiry's return trip and loss roll.
 export function syncOfficialInquiryLetters(s){
- initializeMail(s);const subjects={leaders:['Who leads your government?','谁领导贵方政府？'],successor:['Who is the recognized successor?','谁是认可的继任人选？'],availability:['Is your government available for an audience?','贵方是否愿意安排会面？'],representative:['Who may represent your government?','谁可以代表贵方政府？'],clashes:['Are there reports of local fighting?','是否有地方武装冲突报告？']};
+ initializeMail(s);const subjects={leaders:['Who leads your government?','谁领导贵方政府？'],successor:['Who is the recognized successor?','谁是认可的继任人选？'],availability:['Is your government available for an audience?','贵方是否愿意安排会面？'],representative:['Who may represent your government?','谁可以代表贵方政府？'],clashes:['Are there reports of local fighting?','是否有地方武装冲突报告？'],treaty_status:['What does your court record about our dated commitment? A limited reply shares only your own record of this commitment.','贵方如何记录双方的有日期承诺？有限答复仅分享本方对这项承诺的记录。']};
  for(const request of s.inquiries||[]){
   if(request.target!==s.player||request.actor===s.player||request.subject==='peace'||request.status!=='awaiting_decision'||request.mailId)continue;
   const subject=subjects[request.subject];if(!subject)continue;const sender=FACTIONS[request.actor]?.name||['Another faction','另一势力'];
