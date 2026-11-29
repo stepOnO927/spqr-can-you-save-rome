@@ -34,3 +34,5 @@
 .selection .dev-tree .dev-card-body>p,.selection .dev-status{color:#483a29}
 .dev-budget-preview{display:block;margin:5px 0 2px;padding:6px 8px;border-left:3px solid #8b633b;background:#e9dcc1;color:#483525!important;font-size:11px!important;line-height:1.45!important}
 @media(max-width:700px){.inspector.research{width:min(340px,calc(100vw - 58px))}.dev-lane-nav button{flex:1 1 40%;font-size:10px}}
+
+@media (min-width:701px){.dev-tree-steps-short{width:100%}.dev-tree-steps-short>.dev-tree-tier{flex:1 1 230px;width:auto}}

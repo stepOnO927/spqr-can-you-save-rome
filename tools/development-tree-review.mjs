@@ -44,6 +44,10 @@ try{
  const ideaCards=await page.locator('.dev-tree [data-tech-node]').evaluateAll(cards=>cards.map(card=>card.id));
  if(ideaCards.length!==50||new Set(ideaCards).size!==50)throw Error('An idea was omitted or duplicated in the five categories');
  if(await page.locator('.dev-lane-nav button').count()!==5||!await page.locator('[data-dev-lane="military"] > h3').innerText().then(text=>/Military & Training/.test(text)))throw Error('The five idea categories are not navigable');
+ if(width>700){
+  const columns=await page.locator('[data-dev-lane="military"] .dev-tree-tier').evaluateAll(tiers=>tiers.map(tier=>({width:tier.getBoundingClientRect().width,right:tier.getBoundingClientRect().right,viewportRight:tier.closest('.dev-tree').getBoundingClientRect().right})));
+  if(columns.length!==2||columns[0].width<320||columns[1].right>columns[1].viewportRight+1)throw Error(`Short research branches should use the available desktop width: ${JSON.stringify(columns)}`);
+ }
  if(!/Bosporan Grain Stewardship[\s\S]*productive Bosporan-culture ports/.test(await page.locator('#tech-bosporan-grain-stewardship').textContent()))throw Error('English Bosporan policy is absent from the idea tree');
  if(await page.locator('.dev-tree').evaluate(tree=>tree.scrollWidth>tree.clientWidth+1)){
   await page.locator('[data-tree-pan="right"]').click();
