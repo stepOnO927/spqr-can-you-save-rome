@@ -56,7 +56,7 @@ import {battleSideForPlayer,visibleLogText,visibleSummaryEvidence} from '../visi
 import historical from '../historical-territories.js?v=world-main-merge-1';
 import republicanRoads from '../republican-roads.js?v=world-main-merge-1';
 import rivers from '../rivers.js?v=world-main-merge-1';
-import {forecastEconomy,projectTaxPath,newGame, moveArmy, issueMilitaryOrder, reinforcementQuote, startExpedition, cancelExpedition, resumeExpedition, previewMarch, previewRoute, issueRouteOrder, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, diplomacy, sendInquiry, inquiryCost, answerPeaceOffer, answerBorderIncident, queueMission, setTax, personalDiplomaticCredit, administrationQuote, startAdministration} from '../engine.js?v=world-main-merge-1';
+import {forecastEconomy,projectTaxPath,newGame, moveArmy, issueMilitaryOrder, reinforcementQuote, provisionRomanArmy, startExpedition, cancelExpedition, resumeExpedition, previewMarch, previewRoute, issueRouteOrder, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, diplomacy, sendInquiry, inquiryCost, answerPeaceOffer, answerBorderIncident, queueMission, setTax, personalDiplomaticCredit, administrationQuote, startAdministration} from '../engine.js?v=world-main-merge-1';
 import {renderRoutePlanner} from './route-ui.js?v=world-main-merge-1';
 import {setBorderPolicy} from '../border-access.js?v=world-main-merge-1';
 import {renderFootholdPanel} from './foothold-ui.js';
@@ -86,7 +86,7 @@ import {availableCommanders,appointCommander,releaseCommander} from '../command-
 import {renderMarketPanel} from './market-ui.js?v=world-main-merge-1';
 import {armyCompositionText} from './army-composition.js?v=world-main-merge-1';
 import {buildTradeMapView} from '../trade-map-view.js?v=world-main-merge-1';
-import {COMMODITIES} from '../market-goods.js?v=world-main-merge-1';
+import {COMMODITIES,RATION_SOLDIER_MONTHS} from '../market-goods.js?v=world-main-merge-1';
 import {receivedMail,unreadCount} from '../epistulae.js?v=world-main-merge-1';
 
 const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);
@@ -374,6 +374,17 @@ function renderArmies(){
 }
 function clearReach(){reachMarkers.forEach(m=>m.remove());reachMarkers=[];if(map.getSource('preview'))map.getSource('preview').setData({type:'FeatureCollection',features:[]})}
 function renderReach(unit){clearReach();if(!unit||unit.owner!==state.player||unit.move||unit.siege)return;for(const link of adjacent(unit.region)){const plan=previewMarch(state,unit.id,link.to),point=namedPoints[link.to];if(!plan.ok||!point)continue;const dest=region(state,link.to),el=document.createElement('button');el.className=`reachable-destination ${plan.hostile?'hostile':''} ${previewDestination===link.to?'chosen':''}`;el.setAttribute('aria-label',`${t('destination')}: ${n(dest.name)}`);el.textContent=`${n(dest.name)} · ${plan.months}${lang==='zh'?'月':'m'}`;el.onclick=e=>{e.stopPropagation();previewDestination=link.to;showArmy(unit);emit('preview',link.to)};reachMarkers.push(marker(el,point,'top'));}if(previewDestination&&namedPoints[unit.region]&&namedPoints[previewDestination]&&map.getSource('preview')){const from=namedPoints[unit.region],to=namedPoints[previewDestination];map.getSource('preview').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[from,to]}}]});const arrow=document.createElement('div');arrow.className='arrow-wrap';arrow.innerHTML=`<span class="destination-arrow" style="transform:rotate(${Math.atan2(to[0]-from[0],to[1]-from[1])*180/Math.PI}deg)"></span>`;reachMarkers.push(marker(arrow,to))}}
+function armyRationControl(unit){
+ const stock=Number(state.markets?.regions?.[unit.region]?.goods?.provisions?.stock||0);
+ const carried=Number(unit.fieldRations||0);
+ const canLoad=stock>0&&!unit.move&&!state.defeat&&region(state,unit.region)?.owner===state.player&&carried+RATION_SOLDIER_MONTHS<=unit.men*6+RATION_SOLDIER_MONTHS;
+ const box=document.createElement('div');box.className='mission-box';
+ const heading=document.createElement('strong');heading.textContent=lang==='zh'?'随军口粮':'FIELD RATIONS';box.append(heading);
+ const detail=document.createElement('p');detail.textContent=lang==='zh'?`已携带：${Math.floor(carried).toLocaleString()}人月 · 当地库存：${stock}批。每批可供6000名士兵一月。`:`Carried: ${Math.floor(carried).toLocaleString()} soldier-months · Local stock: ${stock} batches. Each batch feeds 6,000 soldiers for one month.`;box.append(detail);
+ const button=document.createElement('button');button.id='load-roman-rations';button.type='button';button.textContent=lang==='zh'?'装载一批行军口粮':'LOAD ONE RATION BATCH';button.disabled=!canLoad;
+ button.onclick=()=>{const result=provisionRomanArmy(state,state.player,unit.id);if(result.ok){showArmy(unit);renderHud()}else{button.disabled=true;button.title=lang==='zh'?'此处无法装载口粮。':'Rations cannot be loaded here.'}};
+ box.append(button);return box;
+}
 function reinforcementText(quote){
  const reason=lang==='zh'?{monthly_limit:'本月已补员，下月才能再次补员',not_owned:'只能在己方战区补员',full_strength:'已达到15000人上限',treasury:'国库不足',food:'粮食不足',manpower:'兵源不足',unavailable:'军队目前无法补员'}:{monthly_limit:'Already reinforced this month; wait until next month',not_owned:'Reinforcement requires your own theater',full_strength:'The 15,000 strength cap is reached',treasury:'Insufficient treasury',food:'Insufficient food',manpower:'Insufficient manpower',unavailable:'This army cannot reinforce now'};
  const cost=lang==='zh'?`每军每月最多补1000人；本次需国库${quote.treasury??10}、粮食${quote.food??3}、兵源${quote.manpower??1000}。`:`Up to 1,000 per army each month; this order costs ${quote.treasury??10} treasury, ${quote.food??3} food and ${quote.manpower??1000} manpower.`;
@@ -409,6 +420,7 @@ function showArmy(unit,initialDestination=null,localObjectiveId=null){
  const controls=document.querySelector('#lab-orders');controls.replaceChildren();
  if(unit.owner===state.player){const plannerButton=document.createElement('button');plannerButton.id='open-march-planner';plannerButton.type='button';plannerButton.disabled=!!unit.siege;plannerButton.textContent=lang==='zh'?'行军规划 · 绘制路线':'MARCH PLANNER · DRAW ROUTE';plannerButton.title=unit.siege?(lang==='zh'?'军团正在围攻，不能规划新行军。':'The army is engaged in a siege.'):lang==='zh'?'在地图上绘制途经点，查看时间、地形和粮食后下令。':'Draw waypoints on the map, review time, terrain and provisions, then confirm.';plannerButton.onclick=()=>{clearReach();marchPlanner.start(unit.id);emit('preview',unit.region)};document.querySelector('#command-detail').append(plannerButton)}
  if(unit.owner!==state.player){controls.textContent=lang==='zh'?'这支军队由另一势力控制，无法下令。':'This army belongs to another faction and cannot receive your orders.';return}
+ document.querySelector('#command-detail').append(armyRationControl(unit));
  const extra=document.createElement('div');extra.className='field-commands';extra.innerHTML=`<strong>${lang==='zh'?'野战命令':'FIELD ORDERS'}</strong>`;document.querySelector('#command-detail').append(extra);
  const action=(kind,label,target=null)=>{const b=document.createElement('button');b.dataset.order=kind;b.textContent=label;if(kind==='reinforce'){const quote=reinforcementQuote(state,unit.id);b.disabled=!quote.ok;b.title=reinforcementText(quote);b.setAttribute('aria-label',`${label} · ${b.title}`)}b.onclick=()=>{const result=issueMilitaryOrder(state,unit.id,kind,target);if(!result.ok){b.title=kind==='reinforce'?reinforcementText(result):marchReason(result.reason)||(lang==='zh'?'资源或目标条件不足':'Resources or target unavailable');b.setAttribute('aria-label',b.title);return}previewDestination='';analytics.track('army_order_issued');renderArmies();showArmy(unit);renderReach(unit);renderHud();if(kind==='cancel')emit('cancel',unit.id);else emit('order',unit.id,{kind,target:target||unit.region})};(unit.move||unit.siege?controls:extra).append(b)};
  if(unit.move||unit.siege){if(unit.move)action(unit.move.paused?'resume':'halt',lang==='zh'?(unit.move.paused?'恢复行军':'暂停行军'):(unit.move.paused?'RESUME MARCH':'HALT MARCH'));action('cancel',lang==='zh'?'取消命令':'CANCEL ORDER');if(unit.siege)controls.append(lang==='zh'?' 围攻进行中':' Siege in progress');return}
