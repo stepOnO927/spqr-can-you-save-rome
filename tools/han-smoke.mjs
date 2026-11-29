@@ -11,7 +11,21 @@ async function selectCapitalGuard(){
  await page.locator('#reset').click();
  const guard=page.locator('[data-army="hanCapitalGuard"]');
  await guard.waitFor({state:'visible'});
+ // A visible MapLibre marker may still be moving during the reset flight.
+ // Wait for its screen position to settle before sending a physical click.
+ await page.evaluate(()=>delete window.__spqrGuardStability);
+ await page.waitForFunction(()=>{
+  // Initial map loading replaces marker elements; sample the current one.
+  const el=document.querySelector('[data-army="hanCapitalGuard"]');
+  if(!el)return false;
+  const now=performance.now(),r=el.getBoundingClientRect(),previous=window.__spqrGuardStability;
+  if(!previous||previous.el!==el||Math.abs(r.x-previous.x)>.25||Math.abs(r.y-previous.y)>.25){
+   window.__spqrGuardStability={el,x:r.x,y:r.y,since:now};return false;
+  }
+  return now-previous.since>=300;
+ },null,{timeout:30000});
  await guard.click();
+ await page.waitForFunction(()=>document.querySelector('[data-army="hanCapitalGuard"]')?.classList.contains('selected'));
 }
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
