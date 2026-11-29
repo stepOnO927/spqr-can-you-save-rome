@@ -48,18 +48,30 @@ try{
    const p=rows[y][x],data=tiles.get(`${p.tx}/${p.ty}`),offset=(p.py*256+p.px)*4;
    values[y*width+x]=data[offset]*256+data[offset+1]+data[offset+2]/256-32768;
   }
+  // The campaign image covers roughly three kilometres per pixel. Low-pass
+  // the DEM at that display scale, while leaving the vector coast untouched.
+  // This suppresses tile noise and tiny ridges that look like crumpled foil.
+  const kernel=[1,4,6,4,1],horizontal=new Float32Array(values.length),smooth=new Float32Array(values.length);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   let sum=0;for(let k=-2;k<=2;k++)sum+=values[y*width+Math.max(0,Math.min(width-1,x+k))]*kernel[k+2];
+   horizontal[y*width+x]=sum/16;
+  }
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   let sum=0;for(let k=-2;k<=2;k++)sum+=horizontal[Math.max(0,Math.min(height-1,y+k))*width+x]*kernel[k+2];
+   smooth[y*width+x]=sum/16;
+  }
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const context=canvas.getContext('2d'),image=context.createImageData(width,height),pixels=image.data;
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-   const index=y*width+x,elevation=Math.max(0,values[index]);
+   const index=y*width+x,elevation=Math.max(0,smooth[index]);
    let upper=palette.findIndex(stop=>stop[0]>=elevation);if(upper<1)upper=elevation<=0?1:palette.length-1;
    const lower=palette[upper-1],high=palette[upper],mix=Math.max(0,Math.min(1,(elevation-lower[0])/(high[0]-lower[0])));
    // Sample a wider slope so individual DEM pixels do not read as crumpled foil
    // at the campaign-map scale. Keep the underlying elevation and coastline.
    const slopeRadius=4;
-   const west=Math.max(0,values[y*width+Math.max(0,x-slopeRadius)]),east=Math.max(0,values[y*width+Math.min(width-1,x+slopeRadius)]);
-   const north=Math.max(0,values[Math.max(0,y-slopeRadius)*width+x]),south=Math.max(0,values[Math.min(height-1,y+slopeRadius)*width+x]);
-   const light=Math.max(.84,Math.min(1.10,.97+(west-east)*.00028/slopeRadius+(south-north)*.00022/slopeRadius));
+   const west=Math.max(0,smooth[y*width+Math.max(0,x-slopeRadius)]),east=Math.max(0,smooth[y*width+Math.min(width-1,x+slopeRadius)]);
+   const north=Math.max(0,smooth[Math.max(0,y-slopeRadius)*width+x]),south=Math.max(0,smooth[Math.min(height-1,y+slopeRadius)*width+x]);
+   const light=Math.max(.88,Math.min(1.07,.98+(west-east)*.00023/slopeRadius+(south-north)*.00018/slopeRadius));
    for(let c=0;c<3;c++)pixels[index*4+c]=Math.round((lower[1][c]+(high[1][c]-lower[1][c])*mix)*light);
    pixels[index*4+3]=255;
   }
