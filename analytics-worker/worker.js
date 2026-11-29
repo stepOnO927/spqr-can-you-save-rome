@@ -42,7 +42,20 @@ async function collect(request,env){
   const classification=classify(record,body.clientSignals);
   const context=body.context;
   const binds=[body.sessionId,body.channel,clean(body.releaseVersion),first,now,body.sequence,page,foreground,active,record.actions,record.turns,body.gameStarted?1:0,body.tutorialCompleted?1:0,body.ended?1:0,clean(context.campaign),clean(context.civilization),clean(context.difficulty),classification.category,classification.confidence,JSON.stringify(classification.reasons)];
-  await env.DB.prepare('INSERT INTO sessions(id,channel,version,first_seen,last_seen,last_sequence,page_ms,foreground_ms,active_ms,actions,turns,game_started,tutorial_completed,ended,campaign,civilization,difficulty,classification,confidence,reasons) VALUES('+Array(20).fill('?').join(',')+') ON CONFLICT(id) DO UPDATE SET version=CASE WHEN excluded.version<>'unversioned' THEN excluded.version ELSE sessions.version END,campaign=CASE WHEN excluded.campaign<>'' THEN excluded.campaign ELSE sessions.campaign END,civilization=CASE WHEN excluded.civilization<>'' THEN excluded.civilization ELSE sessions.civilization END,difficulty=CASE WHEN excluded.difficulty<>'' THEN excluded.difficulty ELSE sessions.difficulty END,last_seen=excluded.last_seen,last_sequence=excluded.last_sequence,page_ms=excluded.page_ms,foreground_ms=excluded.foreground_ms,active_ms=excluded.active_ms,actions=excluded.actions,turns=excluded.turns,game_started=MAX(sessions.game_started,excluded.game_started),tutorial_completed=MAX(sessions.tutorial_completed,excluded.tutorial_completed),ended=MAX(sessions.ended,excluded.ended),classification=excluded.classification,confidence=excluded.confidence,reasons=excluded.reasons').bind(...binds).run();
+  const insertSql="INSERT INTO sessions(id,channel,version,first_seen,last_seen,last_sequence,page_ms,foreground_ms,active_ms,actions,turns,game_started,tutorial_completed,ended,campaign,civilization,difficulty,classification,confidence,reasons) VALUES("
+    +Array(20).fill("?").join(",")
+    +") ON CONFLICT(id) DO UPDATE SET "
+    +"version=CASE WHEN excluded.version<>'unversioned' THEN excluded.version ELSE sessions.version END,"
+    +"campaign=CASE WHEN excluded.campaign<>'' THEN excluded.campaign ELSE sessions.campaign END,"
+    +"civilization=CASE WHEN excluded.civilization<>'' THEN excluded.civilization ELSE sessions.civilization END,"
+    +"difficulty=CASE WHEN excluded.difficulty<>'' THEN excluded.difficulty ELSE sessions.difficulty END,"
+    +"last_seen=excluded.last_seen,last_sequence=excluded.last_sequence,page_ms=excluded.page_ms,"
+    +"foreground_ms=excluded.foreground_ms,active_ms=excluded.active_ms,actions=excluded.actions,turns=excluded.turns,"
+    +"game_started=MAX(sessions.game_started,excluded.game_started),"
+    +"tutorial_completed=MAX(sessions.tutorial_completed,excluded.tutorial_completed),"
+    +"ended=MAX(sessions.ended,excluded.ended),classification=excluded.classification,"
+    +"confidence=excluded.confidence,reasons=excluded.reasons";
+  await env.DB.prepare(insertSql).bind(...binds).run();
   if(sanitized.length)await env.DB.batch(sanitized.map(e=>env.DB.prepare('INSERT INTO events(session_id,received_at,name,campaign,civilization,difficulty) VALUES(?,?,?,?,?,?)').bind(body.sessionId,now,e.name,e.campaign,e.civilization,e.difficulty)));
   return json({ok:true},200,headers);
 }
