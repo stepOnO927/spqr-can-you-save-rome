@@ -1,0 +1,54 @@
+// Click ancient city anchors whose approximate source catchments miss them.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {newGrandGame} from '../engine.js';
+
+const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
+const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
+page.setDefaultNavigationTimeout(90000);
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
+try{
+ if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
+  const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+  if(!file.startsWith(root+sep))return route.abort();
+  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}[extname(file)]||'application/octet-stream';
+  try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+ });
+ await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),newGrandGame('senate'));
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('[data-tab="map"]').click();
+ const targets=['t003','t069','t116','t106','epirus','t041'];
+ for(const id of targets){
+  await page.locator('#region-choice').selectOption(id);
+  assert.equal(await page.locator('#region-choice').inputValue(),id);
+  await page.locator('#zoom-in').click();
+  const marker=page.locator(`.grand-place[data-site="${id}"]`);
+  assert.equal(await marker.count(),1,`${id}: selected city keeps its marker`);
+  assert.match(await marker.getAttribute('aria-label'),/Inspect/);
+  const visible=await marker.evaluate(el=>{const a=el.getBoundingClientRect(),b=document.querySelector('.map-wrap').getBoundingClientRect();return a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.bottom});
+  assert.ok(visible,`${id}: territory picker must bring the city marker into view`);
+  await page.locator('.grand-area[data-map-group="cisalpine"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+  assert.equal(await page.locator('#region-choice').inputValue(),'cisalpine');
+  await marker.locator('circle').click({force:true});
+  assert.equal(await page.locator('#region-choice').inputValue(),id,`${id}: clicking its dot must select the city, even beyond the source polygon`);
+  if(id==='t041'){
+   await page.locator('.grand-area[data-map-group="cisalpine"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+   await marker.focus();await page.keyboard.press('Enter');
+   assert.equal(await page.locator('#region-choice').inputValue(),id,'the city marker must also work by keyboard');
+  }
+ }
+ await page.locator('#lang').click();
+ assert.match(await page.locator('.grand-place[data-site="t041"]').getAttribute('aria-label'),/选择/);
+ await page.setViewportSize({width:390,height:844});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.locator('[data-tab="map"]').click();
+ await page.locator('#region-choice').selectOption('t003');
+ assert.equal(await page.locator('.grand-place[data-site="t003"]').count(),1);
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({base,inspected:targets,mobile:true,chinese:true,errors,missing}));
+}finally{await browser.close()}

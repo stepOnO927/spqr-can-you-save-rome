@@ -11,7 +11,7 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './a
 import {budgetHtml} from './budget-ui.js?v=62';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=71';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=101';
-import {drawMap,mapPoint} from './map.js?v=92';
+import {drawMap,mapPoint} from './map.js?v=93';
 import {avoidGrandLabelCollisions} from './map-label-layout.js?v=3';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=41';
 import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=30';
@@ -258,7 +258,8 @@ function bind(){
   const chooseRegion=id=>{if(ordering&&selectedArmy){requestMarch(id);return}selectedRegion=id;tab='map';panelOpen=true;render()};
   document.querySelectorAll('[data-map-group]').forEach(el=>el.onclick=e=>{const svg=document.querySelector('#map-svg'),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const p=point.matrixTransform(svg.getScreenCTM().inverse());let ids=el.dataset.mapGroup.split(',');if(ordering&&selectedArmy){const a=army(state,selectedArmy),links=adjacent(a.region,state).map(x=>x.to),valid=ids.filter(id=>links.includes(id));if(valid.length)ids=valid}const id=ids.sort((x,y)=>{const a=mapPoint(x),b=mapPoint(y);return Math.hypot(p.x-a[0],p.y-a[1])-Math.hypot(p.x-b[0],p.y-b[1])})[0];chooseRegion(id)});
   document.querySelectorAll('.evidence-command').forEach(el=>el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
-  const regionChoice=document.querySelector('#region-choice');if(regionChoice)regionChoice.onchange=e=>chooseRegion(e.target.value);
+  document.querySelectorAll('.grand-place[data-map-group]').forEach(el=>el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();const box=el.getBoundingClientRect();el.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:box.left+box.width/2,clientY:box.top+box.height/2}))}});
+  const regionChoice=document.querySelector('#region-choice');if(regionChoice)regionChoice.onchange=e=>focusRegion(e.target.value);
   const marchDestination=document.querySelector('#march-destination');if(marchDestination)marchDestination.onchange=e=>{if(e.target.value)chooseRegion(e.target.value)};
   document.querySelectorAll('[data-army]').forEach(el=>el.onclick=e=>{e.stopPropagation();const reportedRegion=el.dataset.region;if(ordering&&selectedArmy){requestMarch(reportedRegion);return}selectedArmy=el.dataset.army;selectedRegion=reportedRegion;tab='map';panelOpen=true;ordering=false;render()});
   document.querySelectorAll('[data-select-army]').forEach(el=>el.onclick=()=>{selectedArmy=el.dataset.selectArmy;selectedRegion=army(state,selectedArmy).region;tab='map';render()});

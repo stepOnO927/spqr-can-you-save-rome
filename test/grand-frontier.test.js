@@ -20,3 +20,11 @@ test('grand map shows only changing faction frontiers in political and terrain m
  state.regions.find(region=>region.id==='cisalpine').owner='caesar';
  assert.ok(frontierCount(render(state,'terrain'))>0,'a changed territory redraws its new frontier');
 });
+
+test('the selected ancient place keeps an inspectable map marker even when its source cell misses the anchor',()=>{
+ const state=newGrandGame('senate');
+ for(const id of ['t003','t069','t106','t116']){
+  const html=drawMap(state,{selectedRegion:id,selectedArmy:null,mode:'political',lang:'en',view:[0,0,1200,650]});
+  assert.match(html,new RegExp(`class="grand-place" data-site="${id}" data-map-group="${id}" role="button" tabindex="0"`));
+ }
+});

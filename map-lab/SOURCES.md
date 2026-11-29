@@ -76,6 +76,8 @@ Five additional army embarkation edges connect Alexandria with Laodicea and Hali
 
 The close Egyptian palette separates the low 0–50 m intervals of the bundled modern DEM with warmer, higher-contrast earth tones; the 100–700 m steps and the derived contour lines are also clearer. It does not encode vegetation, irrigated fields, or reconstructed ancient land use. It makes the faint terrain near Alexandria more legible while the naturally flat Nile Delta remains sparse at close zoom.
 
+The main campaign makes ancient-place markers independently selectable, so an approximate operational cell cannot redirect a click on its city's dot to a neighboring territory. This interaction rule does not change the historical coordinates or make the cells historically attested.
+
 ## Named road reconstructions
 
 The displayed linework is a subset of [Ancient World Mapping Center road data](https://github.com/AWMC/geodata/tree/master/Cultural-Data/roads), derived from the Barrington Atlas and AWMC modifications to OpenStreetMap, © AWMC and OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The derived database is `../republican-roads.js`, generated from AWMC `roads.geojson` blob `e5b53dfb7aab621eb25d31d66457562240524ff2` by `../tools/build-republican-roads.mjs`. It selects named features 637 (Via Appia, Rome–Capua), 1467 (Via Aemilia), and 1480 and 1550 (Via Flaminia), preserves the source feature IDs and source-map attributes, and rounds coordinates to five decimal places. Decimal precision is not a claim of survey accuracy.
