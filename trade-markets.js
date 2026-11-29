@@ -1,5 +1,6 @@
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
-import {activeAgreement,proposeAgreement} from './agreements.js?v=world-main-merge-1';
+import {knownAgreement as activeAgreement,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
+import {sendAgreementProposal} from './agreement-negotiations.js?v=world-main-merge-1';
 import {ROUTES as EURASIAN_ROUTES,REGIONS as EURASIAN_REGIONS} from './han/data.js?v=world-main-merge-1';
 import {createFictionalPerson,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
 import {generateFictionalName} from './fictional-names.js?v=world-main-merge-1';

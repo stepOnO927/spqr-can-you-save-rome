@@ -1,3 +1,4 @@
+import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {FOCUS_TREES,TREE_ALIASES,BRANCHES,ICONS} from './imperium-focus-data.js?v=world-main-merge-1';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';

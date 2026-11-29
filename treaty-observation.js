@@ -1,7 +1,7 @@
-import {campaignDate} from './campaign-date.js?v=calendar-1';
-import {FACTIONS} from './data.js?v=phase-x-1';
-import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
-import {rememberPoliticalEvent} from './political-memory.js?v=grand-chessboard-2';
+import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
 
 const now=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');

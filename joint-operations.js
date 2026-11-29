@@ -1,3 +1,4 @@
+import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {REGIONS} from './data.js?v=world-main-merge-1';
 import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 import {courierMonths as mailTravelMonths} from './epistulae.js?v=world-main-merge-1';

@@ -1,3 +1,4 @@
+import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {observeArrival} from './control-intelligence.js?v=world-main-merge-1';
 import {initializeWorld, CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 import {personTravelRoute} from './person-travel-route.js';

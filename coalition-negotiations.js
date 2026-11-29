@@ -1,11 +1,12 @@
-import {coalitionInterest,formCoalition,normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
+import {knownAgreement as activeAgreement,knownAlliance,knownRelation,receiveSignedTreatyCopy,announceTreatyChange} from './treaty-observation.js?v=treaty-observation-1';
+import {coalitionInterest,ratifyCoalitionCharter,normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
-import {agreementCredentials,activeAgreement,neutralityBlocksWar} from './agreements.js?v=world-main-merge-1';
+import {agreementCredentials,neutralityBlocksWar} from './agreements.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
 
-const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
+const relation=(s,a,b)=>knownRelation(s,a,b);
 const AI_NAMES=['Concord of the Three Courts','Frontier Concord','League of the Crossroads','Council of the Rivers','Eastern Courts League','Western Courts League','Alliance of the Three Courts','Compact of the Frontier','League of the Sea Roads','Concord of the Hills','Council of the Border Courts','Pact of the Open Roads'];
 function invitationName(s,leader,target,id){let value=((s.seed??0)^Math.imul(id,2654435761))>>>0;for(const char of `${leader}:${target}`)value=Math.imul(value^char.charCodeAt(0),16777619)>>>0;return AI_NAMES[value%AI_NAMES.length]}
 export function canAddressCoalitionPartner(s,actor,target){
@@ -65,7 +66,7 @@ function pledge(s,actor,parties,human=false){
 function concludeAtLeader(s,x,estimateStrength,pledges,{autoplayPlayer=false}={}){
  const parties=[x.leader,...x.members],f=s.factions[x.leader];
  if(!f||f.treasury<5||!s.regions.some(r=>r.owner===x.leader)||coalitionOwnConflict(s,x.leader,parties,x.target)||(!(x.leader===s.player&&!autoplayPlayer)&&!coalitionInterest(s,x.leader,x.target,estimateStrength).interested))return false;
- const result=ratifyCoalitionCharter(s,x.leader,x.members,x.target,pledges,'coalition-letter:'+x.id);if(!result.ok)return false;
+ const result=ratifyCoalitionCharter(s,x.leader,x.members,x.target,pledges,'coalition-letter:'+x.id,x.name??null);if(!result.ok)return false;
  x.coalition=result.coalition.id;x.ratified={year:s.year,month:s.month};
  x.signedCopies=Object.fromEntries(x.members.map(member=>[member,{document:structuredClone(result.coalition),remaining:2,status:'traveling',warGeneration:s.world.warGenerations?.[[x.leader,member].sort().join(':')]||0}]));
  for(const member of x.members)rememberPoliticalEvent(s,x.leader,member,'cooperation_accepted',2);
@@ -114,27 +115,11 @@ export function advanceCoalitionInvitations(s,estimateStrength,roll,{autoplayPla
     if(roll(s,member,x.id*10+i+50)>=.8)return 'refused';
     pledges[member]=pledge(s,member,[x.leader,...x.members]);return 'accepted';
    });
-   x.sealed={replies,observed:{year:s.year,month:s.month}};x.phase=replies.includes('awaiting_player')?'awaiting_player':'return';x.remaining=x.phase==='awaiting_player'?6:2;continue;
-  }
-  if(x.phase==='confirmation'){
-   if(roll(s,x.leader,x.id+120)<.1){x.status='no_reply';x.phase='lost';delete x.provisional;continue}
-   x.status=x.provisional==='accepted'?'accepted':'lapsed';delete x.provisional;
-   if(x.status==='accepted'){
-    const result=formCoalition(s,x.leader,x.members,x.target,estimateStrength,{allowPlayer:true,consentingPlayer:true,priorConsent:true,name:x.name??null});
-    if(result.ok){x.coalition=result.coalition.id;for(const member of x.members){rememberPoliticalEvent(s,x.leader,member,'cooperation_accepted',2);rememberPoliticalEvent(s,member,x.leader,'cooperation_accepted',2)}}else x.status='lapsed';
-   }
-   x.delivered={year:s.year,month:s.month};x.phase='delivered';continue;
+   x.sealed={replies,pledges,observed:{year:s.year,month:s.month}};x.phase=replies.includes('awaiting_player')?'awaiting_player':'return';x.remaining=x.phase==='awaiting_player'?6:2;continue;
   }
   const lost=roll(s,x.leader,x.id+90)<.1,replies=x.sealed?.replies||[];
   const outcome=lost||replies.includes('no_reply')?'no_reply':replies.includes('refused')?'refused':'accepted';
-  // The player learns the final agreement only if a separate confirmation
-  // reaches them; no membership cost is collected before that delivery.
-  if(x.humanRecipient&&x.playerDecision==='accepted'){x.provisional=outcome;x.phase='confirmation';x.remaining=2;delete x.sealed;continue}
-  x.status=outcome;
-  if(x.status==='accepted'){
-   const result=formCoalition(s,x.leader,x.members,x.target,estimateStrength,{allowPlayer:autoplayPlayer||x.leader===s.player,consentingLeader:x.leader===s.player&&!autoplayPlayer,priorConsent:true,name:x.name??null});
-   if(result.ok){x.coalition=result.coalition.id;for(const member of x.members){rememberPoliticalEvent(s,x.leader,member,'cooperation_accepted',2);rememberPoliticalEvent(s,member,x.leader,'cooperation_accepted',2)}}else x.status='lapsed';
-  }
+  x.status=outcome==='accepted'?(concludeAtLeader(s,x,estimateStrength,x.sealed?.pledges||Object.fromEntries(x.members.map(member=>[member,{policy:'diplomacy',trust:{}}])),{autoplayPlayer})?'accepted':'lapsed'):outcome;
   x.delivered={year:s.year,month:s.month};delete x.sealed;x.phase='delivered';
   if(x.leader===s.player){s.log.unshift({year:s.year,month:s.month,en:x.status==='accepted'?'Our court signed the coalition charter and posted copies; foreign receipt is unconfirmed.':x.status==='refused'?'A court declined the coalition invitation.':x.status==='lapsed'?'Our court could not ratify the proposed coalition.':'No coalition reply arrived; a letter may have been lost.',zh:x.status==='accepted'?'本方已签署联盟章程并寄出副本，尚未独立确认各国收件。':x.status==='refused'?'一国拒绝了联盟邀请。':x.status==='lapsed'?'本方未能签署拟议联盟。':'未收到联盟回信；书信可能遗失。'});s.log=s.log.slice(0,80)}
  }

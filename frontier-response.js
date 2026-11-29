@@ -1,3 +1,4 @@
+import {knownAlliance,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {isDeliveredReport,sightingAge} from './person-knowledge.js?v=world-main-merge-1';
 

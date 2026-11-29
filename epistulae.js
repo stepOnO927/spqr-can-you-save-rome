@@ -1,11 +1,14 @@
-import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {REGIONS,ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {sendAgreementProposal,adoptReturnedAgreement} from './agreement-negotiations.js?v=world-main-merge-1';
+import {knownRelation,knownAlliance,knownTreatyDocuments,recordedAgreement} from './treaty-observation.js?v=treaty-observation-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG,ageRange} from './characters.js?v=world-main-merge-1';
-import {AGREEMENT_TYPES} from './agreements.js?v=world-main-merge-1';
+import {AGREEMENT_TYPES,checkAgreement,neutralityConflicts,neutralityBlocksAid} from './agreements.js?v=world-main-merge-1';
 import {formatChronicleEntry} from './chronicle.js?v=world-main-merge-1';
 import {initializePersonnel,applyWarPersonnel} from './epistulae-personnel.js?v=world-main-merge-1';
 import {fictionalPortraitKey,observedFictionalPortrait} from './portrait-registry.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
-import {canMediate,requestMediation} from './civil-war.js?v=world-main-merge-1';
+import {canMediate,knownDiplomaticTargets,requestMediation} from './civil-war.js?v=world-main-merge-1';
 import {voteCoalitionMotion} from './coalition-motions.js?v=world-main-merge-1';
 import {voteCommercialLeagueMotion,answerCommercialLeagueAdmission} from './commercial-league-politics.js?v=world-main-merge-1';
 import {storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
@@ -95,8 +98,8 @@ export function sendLetter(s, spec) {
   // must not disclose that court's subsequent hidden disappearance.
   // A dispatched institutional letter can outlive its sending court; arrival
   // must not disclose a later, undiscovered disappearance.
-  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
-  if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender) || !s.factions?.[recipient] || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
+  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
+  if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
   if (senderId && (!s.world?.characters?.[senderId]||!s.world.characters[senderId].alive||s.world.characters[senderId].faction!==senderFaction)) return {ok:false, reason:'sender'};
   if (!senderId && senderInstitution !== senderFaction) return {ok:false, reason:'sender'};
   const source = spec.source || (senderId ? s.world.characters[senderId].location : null) || home(s, senderFaction);
@@ -398,11 +401,11 @@ export function syncCoalitionLetters(s){
    const leader=factionName(x.leader),target=factionName(x.target),other=factionName(x.members.find(id=>id!==s.player)),organization=x.name||'a defensive coalition';
    const result=sendLetter(s,{senderId:null,senderInstitution:x.leader,senderFaction:x.leader,recipient:s.player,category:'diplomatic',priority:'important',
     subject:['Defensive coalition invitation','防御联盟邀请'],
-    body:[`${leader[0]} invites us and ${other[0]} to form ${organization} against ${target[0]}. Accepting sends a reply; formation requires all parties and a later confirmation. Membership costs 5 treasury only if concluded. Members are obliged to defend each other if the named threat attacks; accepting does not declare war now. Letters may be lost.`,`${leader[1]}邀请本方与${other[1]}成立“${organization}”，共同防范${target[1]}。接受仅寄出回信；须各方同意并收到后续确认方能成立，成立时支付5国库。若该威胁攻击成员，各方负有防御义务；接受本身不会立即宣战。信件可能遗失。`],
+    body:[`${leader[0]} invites us and ${other[0]} to form ${organization} against ${target[0]}. Accepting sends a reply; our court pays 5 treasury and joins only if a signed charter reaches us. Members are obliged to defend each other if the named threat attacks; accepting does not declare war now. Letters may be lost.`,`${leader[1]}邀请本方与${other[1]}成立“${organization}”，共同防范${target[1]}。接受仅寄出回信；签署的章程送达本方后，才支付5国库并加入。若该威胁攻击成员，各方负有防御义务；接受本身不会立即宣战。信件可能遗失。`],
     options:['accept_coalition','refuse','ignore'],expires:monthIndex(s.year,s.month)+Math.max(0,x.remaining-1),context:{kind:'coalition_offer',invitationId:x.id}});
    if(result.ok){x.mailId=result.letter.id;result.letter.created={...x.sent};result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['coalition-offer:'+x.id]=true}
   }
-  if(x.phase==='delivered'&&x.playerDecision==='accepted'&&['accepted','lapsed'].includes(x.status)&&!x.resultMailId&&!mail.generated['coalition-result:'+x.id]){
+  if(x.phase==='delivered'&&x.playerDecision==='accepted'&&['accepted','lapsed'].includes(x.status)&&(x.status==='lapsed'||x.signedCopies?.[s.player]?.status==='received'&&x.signedCopies[s.player].outcome==='signed')&&!x.resultMailId&&!mail.generated['coalition-result:'+x.id]){
    const target=factionName(x.target),accepted=x.status==='accepted',organization=x.name||'defensive coalition';
    const result=sendLetter(s,{senderId:null,senderInstitution:x.leader,senderFaction:x.leader,recipient:s.player,category:'diplomatic',priority:'important',
     subject:accepted?['Defensive coalition concluded','防御联盟已成立']:['Coalition not concluded','联盟未能成立'],
@@ -747,17 +750,9 @@ function foreignCourtNotes(s){
   }
 }
 
-export function treatyLetter(s, senderFaction, recipient, treatyType = 'non_aggression') {
-  const senderId = senderFor(s, senderFaction);
-  if (!AGREEMENT_TYPES[treatyType]||!s.factions[senderFaction]||!s.factions[recipient]||senderFaction===recipient||atWar(s, senderFaction, recipient) || (s.mail?.accessRestrictions?.[senderFaction]??-Infinity)>monthIndex(s.year,s.month) || (s.agreements || []).some(a => a.status === 'active' && a.type === treatyType && a.parties.includes(senderFaction) && a.parties.includes(recipient))) return {ok:false, reason:'unavailable'};
-  const label={non_aggression:['non-aggression','互不侵犯'],trade:['trade','贸易'],military_access:['military access','军事通行'],intelligence:['intelligence sharing','情报共享'],defensive:['defensive','防御'],offensive:['offensive','共同进攻'],military_support:['military support','军事援助'],political:['political cooperation','政治合作'],guarantee:['guarantee','保障'],protectorate:['protectorate','保护关系'],client_kingdom:['client kingdom','附属王国']}[treatyType];
-  return sendLetter(s, {
-    senderId, senderInstitution:senderId?null:senderFaction,senderFaction, recipient, category:'diplomatic', priority:'important',
-    subject:[`Proposed accord with ${factionName(senderFaction)[0]}`,`与${factionName(senderFaction)[1]}的协定提议`],
-    body:[`Our court proposes a ${label[0]} accord. Your answer will be carried back by courier.`,`本朝提议缔结${label[1]}协定。答复将由信使带回。`],
-    options:['accept','reject','negotiate'], context:{kind:'treaty', treatyType},
-    expires:monthIndex(s.year, s.month) + 18,politicalState:{agreementType:treatyType}
-  });
+export function treatyLetter(s,senderFaction,recipient,treatyType='non_aggression',options={}){
+  if((s.mail?.accessRestrictions?.[senderFaction]??-Infinity)>monthIndex(s.year,s.month))return {ok:false,reason:'unavailable'};
+  return sendAgreementProposal(s,senderFaction,recipient,treatyType,options);
 }
 
 export function warLetters(s, before) {
@@ -920,16 +915,15 @@ export function advanceMail(s, actions = {}) {
   }
   for (const m of mail.messages) {
     if (m.delivery !== 'traveling' || m.arrival > now || ['strategic_reply','peace_reply'].includes(m.context?.kind)) continue;
-    if(m.context?.kind==='treaty'&&(!s.factions[m.senderFaction]||!s.factions[m.recipient]||!AGREEMENT_TYPES[m.context.treatyType])){m.delivery='expired';continue}
     if(m.context?.kind==='allied_support'&&!s.factions[m.recipient]){m.delivery='expired';continue}
-    if(!s.factions[m.recipient]){m.delivery='lost';continue}
     if(courierLost(s,m)){m.delivery='lost';continue}
     m.delivery = 'received';
     if(m.context?.kind==='treaty_notice')actions.receiveTreatyNotice?.(s,m);
     if(m.recipient===s.player&&m.context?.kind==='support_result'&&m.context.transfer>0){s.factions[s.player].treasury+=m.context.transfer;m.context.transfer=0}
     if(m.recipient!==s.player&&m.context?.kind==='allied_support'){
-      const enemy=m.context.enemy,ally=m.recipient,relation=s.relations[pair(ally,s.player)]||0;
-      const help=relation>=20&&s.factions[ally].treasury>=12&&atWar(s,s.player,enemy);
+      const enemy=m.context.enemy,ally=m.recipient,relation=knownRelation(s,ally,m.senderFaction);
+      if(!s.factions[ally]){m.delivery='expired';continue}
+      const help=!!FACTIONS[enemy]&&knownAlliance(s,ally,m.senderFaction)&&relation>=20&&s.factions[ally].treasury>=12&&!neutralityBlocksAid(s,ally,m.senderFaction);
       if(help)s.factions[ally].treasury-=5;
       const senderId=senderFor(s,ally);
       sendLetter(s,{senderId,senderInstitution:senderId?null:ally,senderFaction:ally,recipient:s.player,
@@ -937,11 +931,11 @@ export function advanceMail(s, actions = {}) {
         subject:help?['Support dispatched','援助已送出']:['Support declined','援助请求遭拒'],
         body:help?['The allied court has sent 5 treasury units in support.','盟邦已送出 5 单位国库援助。']:['The allied court cannot offer support at present.','盟邦目前无法提供援助。'],options:['acknowledge'],context:{kind:'support_result',transfer:help?5:0}});
     }
-    if (m.recipient !== s.player && m.context?.kind === 'treaty' && actions.proposeAgreement) {
-      const key = pair(m.senderFaction, m.recipient),def=AGREEMENT_TYPES[m.context.treatyType],sender=s.factions[m.senderFaction];
-      const willingness=sender&&def&&(s.relations[key] || 0)>=def.threshold&&sender.treasury>=def.cost;
-      m.responses.push({choice:!sender||!def?'failed':willingness?'accept':'reject', year:s.year, month:s.month, ai:true,
-        arrival:now + courierMonths(s,m.destination,m.source), resolved:false});
+    if(m.recipient!==s.player&&['treaty','full_alliance'].includes(m.context?.kind)){
+      const type=m.context.kind==='full_alliance'?'full_alliance':m.context.treatyType;
+      if(!s.factions[m.recipient]||!s.regions.some(r=>r.owner===m.recipient)||type!=='full_alliance'&&!AGREEMENT_TYPES[type]){m.delivery='expired';continue}
+      const willing=type==='full_alliance'?actions.checkAlliance?.(s,m.senderFaction,m.recipient,{recipientReview:true}):checkAgreement(s,m.senderFaction,m.recipient,type,{recipientReview:true,credentials:m.context.credentials||{}}).ok;
+      m.responses.push({choice:willing?'accept':'reject',year:s.year,month:s.month,ai:true,arrival:now+courierMonths(s,m.destination,m.source),resolved:false});
     }
     if (m.recipient === s.player && m.priority === 'routine' && mail.preferences.autoArchiveRoutine) {
       m.archived = true; m.read = true;

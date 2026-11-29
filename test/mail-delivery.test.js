@@ -1,3 +1,4 @@
+import {knownAgreement} from '../treaty-observation.js?v=treaty-observation-1';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame} from '../engine.js?v=world-main-merge-1';
@@ -45,15 +46,16 @@ test('ignoring a diplomatic letter sends no answer and has no foreign effect',()
  advanceTo(s,s.year*12+s.month+12);assert.equal(JSON.stringify(s.relations),before);
 });
 
-test('an old treaty letter cannot bind a court that vanished during delivery',()=>{
+test('an old treaty letter may arrive after its sender vanishes but cannot bind that court',()=>{
  const s=newGame('caesar'),m=send(s,'egypt','senate',{kind:'treaty',treatyType:'non_aggression'},['accept']);
  m.courierRisk=0;m.arrival=s.year*12+s.month;
  delete s.factions.egypt;
  let calls=0;
  advanceMail(s,{proposeAgreement:()=>{calls++;return {ok:true}}});
- assert.equal(m.delivery,'expired');
- assert.equal(m.responses.length,0);
+ assert.equal(m.delivery,'received');
+ assert.equal(m.responses.length,1);
  advanceMail(s,{proposeAgreement:()=>{calls++;return {ok:true}}});
- assert.equal(m.delivery,'expired');
+ assert.equal(m.delivery,'received');
  assert.equal(calls,0);
+ assert.equal(s.agreements.length,0);
 });

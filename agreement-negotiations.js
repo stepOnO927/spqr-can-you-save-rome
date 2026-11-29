@@ -1,4 +1,7 @@
-import {AGREEMENT_TYPES,neutralityOfferProblem,neutralityConflicts,agreementCredentials,activeAgreement,checkAgreement,proposeAgreement} from './agreements.js?v=world-main-merge-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {recordedAgreement,knownAlliance,rememberTreatyCopy,treatyDocument,receiveSignedTreatyCopy} from './treaty-observation.js?v=treaty-observation-1';
+import {AGREEMENT_TYPES,fullAllianceTerms,neutralityOfferProblem,neutralityConflicts,agreementCredentials,checkAgreement,proposeAgreement} from './agreements.js?v=world-main-merge-1';
+import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
 
 const COURIER_COST=2;
 const proposalDefinition=type=>type==='full_alliance'?{cost:0}:AGREEMENT_TYPES[type];
@@ -22,7 +25,7 @@ export function sendAgreementProposal(s,actor,target,type,{secret=false,access=n
  if(f.treasury<COURIER_COST+def.cost)return {ok:false,reason:'treasury'};
  if(type==='neutrality'){const reason=neutralityOfferProblem(s,actor,target,enemy);if(reason)return {ok:false,reason}}
  if(neutralityConflicts(s,actor,target,type))return {ok:false,reason:'neutrality'};
- const id=s.world.nextAgreementLetter||1;s.world.nextAgreementLetter=id+1;f.treasury-=COURIER_COST;
+ const id=nextProposalId(s);f.treasury-=COURIER_COST;
  const letter={id,actor,target,type,secret:!!secret,access:access?structuredClone(access):null,...(type==='neutrality'?{enemy,warGeneration:s.world.warGenerations?.[[actor,enemy].sort().join(':')]||0}:{}),credentials:agreementCredentials(s,actor),status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},seed:(s.seed??0)>>>0};s.world.agreementLetters.push(letter);
  if(s.world.agreementLetters.length>100){const i=s.world.agreementLetters.findIndex(x=>x.status!=='pending');if(i>=0)s.world.agreementLetters.splice(i,1)}
  return {ok:true,id,cost:COURIER_COST,months:4};
@@ -56,7 +59,7 @@ function ratify(s,letter,checkAlliance){
   rememberTreatyCopy(s,document,[actor],{source:'own_ratification'});
   rememberPoliticalEvent(s,actor,target,'negotiated_agreement',2);
  }else{
-  const result=proposeAgreement(s,actor,target,type,{secret:letter.secret,priorConsent:true,enemy:letter.enemy,ratification:{reference,sequence:letter.id}});
+  const result=proposeAgreement(s,actor,target,type,{secret:letter.secret,priorConsent:true,access:letter.access,enemy:letter.enemy,ratification:{reference,sequence:letter.id}});
   if(!result.ok)return false;document=result.agreement;
  }
  letter.agreement=document.id;letter.ratified={year:s.year,month:s.month};
@@ -110,14 +113,8 @@ export function advanceAgreementProposals(s,{checkAlliance=()=>false,autoplayPla
    const outcome=!result.ok?(result.reason==='declined'?'refused':'unavailable'):roll(letter,0x92f03d41)<.15?'refused':'accepted';
    letter.sealed={outcome,year:s.year,month:s.month};letter.phase='return';letter.remaining=2;continue;
   }
-  if(letter.phase==='confirmation'){
-   if(roll(letter,0x2195b3c7)<.1){letter.status='no_reply';letter.phase='lost';continue}
-   const result=letter.type==='neutrality'&&(s.world.warGenerations?.[[letter.actor,letter.enemy].sort().join(':')]||0)!==(letter.warGeneration||0)?{ok:false}:letter.type==='full_alliance'?{ok:concludeAlliance(s,letter.actor,letter.target)}:proposeAgreement(s,letter.actor,letter.target,letter.type,{secret:letter.secret,priorConsent:true,access:letter.access,enemy:letter.enemy});
-   letter.status=result.ok?'accepted':'lapsed';if(result.agreement)letter.agreement=result.agreement.id;letter.delivered={year:s.year,month:s.month};letter.phase='delivered';continue;
-  }
   const outcome=roll(letter,0x8de729b5)<.1?'no_reply':letter.sealed?.outcome||'no_reply';
-  if(letter.playerDecision==='accepted'&&outcome==='accepted'){letter.phase='confirmation';letter.remaining=2;letter.answered={year:letter.sealed.year,month:letter.sealed.month};delete letter.sealed;continue}
-  if(outcome==='accepted'){const result=letter.type==='neutrality'&&(s.world.warGenerations?.[[letter.actor,letter.enemy].sort().join(':')]||0)!==(letter.warGeneration||0)?{ok:false}:letter.type==='full_alliance'?{ok:concludeAlliance(s,letter.actor,letter.target)}:proposeAgreement(s,letter.actor,letter.target,letter.type,{secret:letter.secret,priorConsent:true,access:letter.access,enemy:letter.enemy});letter.status=result.ok?'accepted':'lapsed';if(result.agreement)letter.agreement=result.agreement.id}
+  if(outcome==='accepted')letter.status=ratify(s,letter,checkAlliance)?'accepted':'lapsed';
   else letter.status=outcome==='refused'?'refused':'no_reply';
   letter.answered=letter.sealed?{year:letter.sealed.year,month:letter.sealed.month}:null;delete letter.sealed;letter.phase='delivered';letter.delivered={year:s.year,month:s.month};
   if(letter.actor===s.player){const texts={accepted:['A diplomatic agreement was concluded.','外交条约已达成。'],refused:['The other court declined the proposed agreement.','对方拒绝了条约提议。'],lapsed:['The proposed agreement could not be concluded under current conditions.','当前条件下无法最终达成条约。'],no_reply:['No agreement reply arrived; a letter may have been lost.','未收到条约回信；书信可能遗失。']};const [en,zh]=texts[letter.status];s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.log.slice(0,80)}

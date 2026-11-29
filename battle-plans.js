@@ -1,6 +1,6 @@
 import {ROUTES,REGIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl,reportedFortification,observeFortification} from './control-intelligence.js?v=world-main-merge-1';
-import {activeAgreement} from './agreements.js?v=world-main-merge-1';
+import {knownAgreement as activeAgreement,knownAlliance} from './treaty-observation.js?v=treaty-observation-1';
 import {politicalAmbition} from './conspiracies.js?v=world-main-merge-1';
 import {focusModifiers} from './national-focus.js?v=world-main-merge-1';
 import {armyStats,commanderSpecialty,commandConcentration} from './legion-designer.js?v=world-main-merge-1';

@@ -1,3 +1,4 @@
+import {knownTreatyDocuments,knownAlliance,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {isDeliveredReport,reportedPersonalContact} from './person-knowledge.js?v=world-main-merge-1';
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';

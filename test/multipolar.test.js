@@ -1,4 +1,5 @@
 import {rememberPoliticalEvent} from '../political-memory.js?v=world-main-merge-1';
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

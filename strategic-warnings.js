@@ -1,7 +1,7 @@
 import {ROUTES,FACTIONS,REGIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
-import {activeAgreement} from './agreements.js?v=world-main-merge-1';
+import {knownAgreement as activeAgreement,knownAlliance,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {rememberPoliticalEvent,politicalMemoryAdjustment} from './political-memory.js?v=world-main-merge-1';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 
