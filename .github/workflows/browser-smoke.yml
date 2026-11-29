@@ -212,6 +212,7 @@ jobs:
               node tools/nomadic-camp-smoke.mjs
               node tools/wilderness-smoke.mjs
               node tools/expedition-brief-smoke.mjs
+              node tools/integrated-panel-smoke.mjs
               node tools/scenario-systems-smoke.mjs
               node tools/faction-save-transfer-smoke.mjs
               node tools/breakaway-identity-smoke.mjs

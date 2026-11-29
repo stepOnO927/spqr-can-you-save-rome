@@ -17,7 +17,7 @@ try{
  for(const view of ['campaign','atlas']){
   const page=await browser.newPage({viewport:{width:1920,height:1080}});page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
   async function open(){await page.goto(`http://127.0.0.1:5173/${view==='atlas'?'map-lab/':''}`,{waitUntil:'domcontentloaded'});await plans()}
-  async function plans(){if(await page.locator('#campaign-plans').count()){await page.locator('#campaign-plans').click();await page.locator('[data-tab="plans"]').waitFor()}await page.locator('[data-tab="plans"]').click();await page.locator('[data-imp-plan]').first().click()}
+  async function plans(){if(await page.locator('#campaign-plans').count()){await page.locator('#return-campaign').click();await page.locator('[data-tab="plans"]').waitFor()}await page.locator('[data-tab="plans"]').click();await page.locator('[data-imp-plan]').first().click()}
   async function save(){await page.locator('#new').click();await page.locator('[data-slot="save"]').click();return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))}
   await page.evaluate(installFixture,{view,incoming:false});await open();const send=page.locator('[data-joint-send]');await send.click();assert.match(await send.innerText(),/确认寄出邀请/);await send.click();let s=await save();assert.equal(s.factions.senate.treasury,295);assert.equal(s.factions.numidia.treasury,300);assert.equal(s.world.battlePlans.find(p=>p.owner==='senate').coordination.state,'waiting_reply');assert.equal(s.armies.find(a=>a.id==='pompey').move,null);
   await page.locator('#new').click();await page.locator('[data-slot="load"]').click();await plans();assert.match(await page.locator('[data-joint-state]').innerText(),/等待接受答复/);
