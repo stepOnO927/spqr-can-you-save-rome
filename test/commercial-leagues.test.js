@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI} from '../commercial-leagues.js?v=world-main-merge-1';
+import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague} from '../commercial-leagues.js?v=world-main-merge-1';
+import {quoteTrade,placeTradeOrder,advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
+import {militaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {syncCommercialLeagueLetters,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {knownOrganizations,organizationMapColor} from '../map-lab/organization-map.js';
 import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
@@ -107,6 +109,36 @@ test('a winter sea crossing takes longer without changing the prepaid cargo',()=
  assert.ok(cold.remaining>warm.remaining,`winter ${cold.remaining} vs summer ${warm.remaining}`);
  assert.equal(winter.factions.numidia.food,37);assert.equal(winter.factions.egypt.food,20);
  assert.equal(validPlayableCampaign(winter),true);
+});
+
+test('a league opens real commodity markets among members but never army transit',()=>{
+ const s=newGame('armenia');s.wars=[];
+ for(const [a,b] of [['armenia','parthia'],['armenia','galatia'],['galatia','parthia']])s.relations[[a,b].sort().join(':')]=40;
+ s.world.diplomaticKnowledge.armenia||={};
+ for(const id of ['parthia','galatia'])s.world.diplomaticKnowledge.armenia[`contact:${id}`]={id:`contact:${id}`,kind:'agreement',status:'active',parties:['armenia',id],year:s.year,month:s.month};
+ const request={seller:'parthia',buyer:'armenia',origin:'parthia',destination:'armenia',commodity:'horses',quantity:1};
+ assert.equal(quoteTrade(s,request).reason,'access');
+ assert.equal(proposeCommercialLeague(s,'armenia',['parthia','galatia']).ok,true);
+ advance(s,4);const league=s.world.commercialLeagues[0];assert.ok(league);
+ assert.equal(commercialLeagueTradeAccess(s,'armenia','parthia'),true);
+ assert.equal(militaryAccessStatus(s,'armenia','parthia','parthia').allowed,false);
+ const quote=quoteTrade(s,request);assert.equal(quote.ok,true,quote.reason);
+ const source=s.markets.regions.parthia.goods.horses.stock;
+ const buyerMoney=s.factions.armenia.treasury,sellerMoney=s.factions.parthia.treasury;
+ const baseline=upgradeSave(structuredClone(s));
+ const placed=placeTradeOrder(s,request);assert.equal(placed.ok,true,placed.reason);
+ assert.equal(s.markets.regions.parthia.goods.horses.stock,source-1);
+ assert.equal(s.factions.armenia.treasury,buyerMoney-quote.total);
+ assert.equal(s.factions.parthia.treasury,sellerMoney);
+ assert.equal(validPlayableCampaign(s),true);
+ const loaded=upgradeSave(structuredClone(s));assert.equal(commercialLeagueTradeAccess(loaded,'armenia','parthia'),true);
+ for(let i=0;i<quote.months;i++){for(const game of [loaded,baseline]){game.month++;if(game.month>12){game.month=1;game.year++}advanceMarkets(game)}}
+ assert.equal(loaded.markets.shipments[0].status,'delivered');
+ assert.equal(loaded.markets.regions.armenia.goods.horses.stock,baseline.markets.regions.armenia.goods.horses.stock+1);
+ assert.equal(loaded.factions.parthia.treasury,sellerMoney+quote.price);
+ assert.equal(dissolveCommercialLeague(loaded,league.id).ok,true);
+ assert.equal(commercialLeagueTradeAccess(loaded,'armenia','parthia'),false);
+ assert.equal(quoteTrade(loaded,request).reason,'access');
 });
 
 test('foreign league remains invisible until a dated report and withdrawal dissolves it',()=>{

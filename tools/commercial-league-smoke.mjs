@@ -80,6 +80,32 @@ try{
  const answered=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(answered.world.commercialLeagueOffers[0].playerDecision,'accepted');
  assert.equal(answered.world.commercialLeagues.length,0);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const league=await import('/commercial-leagues.js?v=world-main-merge-1');
+  const s=newGame('armenia');s.wars=[];
+  for(const [a,b] of [['armenia','parthia'],['armenia','galatia'],['galatia','parthia']])s.relations[[a,b].sort().join(':')]=40;
+  s.world.diplomaticKnowledge.armenia={};
+  for(const id of ['parthia','galatia'])s.world.diplomaticKnowledge.armenia[`contact:${id}`]={id:`contact:${id}`,kind:'agreement',status:'active',parties:['armenia',id],year:s.year,month:s.month};
+  if(!league.proposeCommercialLeague(s,'armenia',['parthia','galatia']).ok)throw Error('Cannot set up commodity charter');
+  for(let i=0;i<4;i++){s.month++;league.advanceCommercialLeagueOffers(s,()=>.5)}
+  if(!s.world.commercialLeagues.length)throw Error('Commodity charter did not form');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+ });
+ await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#markets')?.onclick==='function');
+ await page.locator('#markets').click();
+ assert.ok(await page.locator('#market-origin option[value="parthia"]').count());
+ await page.locator('#market-origin').selectOption('parthia');
+ await page.locator('#market-commodity').selectOption('horses');
+ assert.equal(await page.locator('#market-order').isEnabled(),true);
+ await page.locator('#market-order').click();
+ await page.locator('#save').click();
+ const commoditySave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(commoditySave.markets.shipments.at(-1).commodity,'horses');
+ assert.equal(commoditySave.markets.shipments.at(-1).status,'traveling');
+ assert.equal(commoditySave.markets.shipments.at(-1).seller,'parthia');
+ assert.equal(commoditySave.markets.shipments.at(-1).buyer,'armenia');
  assert.deepEqual(errors,[]);
- console.log('Commercial league proposal, save/load, organization map and incoming reply work in the browser.');
+ console.log('Commercial league proposal, finite cargo, organization map, incoming reply and real horse order work in the browser.');
 }finally{await browser.close()}
