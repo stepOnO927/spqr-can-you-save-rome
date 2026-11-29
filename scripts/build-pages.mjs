@@ -52,7 +52,7 @@ for(const name of fs.readdirSync(path.join(root,'assets/portraits'))){
 for(const name of vendor.keys())selected.add(name);
 if(selected.size>20000)throw Error('Cloudflare Pages Free plan file count exceeded');
 for(const relative of selected){
-  if(/(^|\/)(?:test|tests|tools|scripts|\.github|node_modules)\//.test(relative)||/(?:^|\/)\./.test(relative)||/\.(?:test|spec)\.[cm]?js$/.test(relative))throw Error(`Internal file selected: ${relative}`);
+  if(/(^|\/)(?:test|tests|tools|scripts|analytics-worker|\.github|node_modules)\//.test(relative)||/(?:^|\/)\./.test(relative)||/\.(?:test|spec)\.[cm]?js$/.test(relative))throw Error(`Internal file selected: ${relative}`);
   if(relative.endsWith('.md')&&!publicDocs.includes(relative))throw Error(`Internal document selected: ${relative}`);
 }
 

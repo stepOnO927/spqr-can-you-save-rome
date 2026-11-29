@@ -11,7 +11,7 @@ const required=new Set([
  'fonts.css','assets/fonts/LICENSE.html',
  'assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2'
 ]);
-const forbiddenDirectories=new Set(['.git','.github','node_modules','test','tests','tools','scripts']);
+const forbiddenDirectories=new Set(['.git','.github','node_modules','test','tests','tools','scripts','analytics-worker']);
 const files=[];
 
 function walk(directory){
@@ -34,7 +34,7 @@ for(const relative of files){
  if(parts.some(part=>part.startsWith('.')||forbiddenDirectories.has(part)))throw Error(`Internal path in public output: ${relative}`);
  if(/(?:^|\/)(?:AGENTS|README|NEXT_STEPS|WORLD_EXPANSION|CLOUDFLARE_PAGES_MIGRATION|ANALYTICS_SETUP)/i.test(relative))throw Error(`Internal document in public output: ${relative}`);
  if(relative.endsWith('.md')&&!publicDocs.has(relative))throw Error(`Unexpected public document: ${relative}`);
- if(/(?:\.(?:test|spec)\.[cm]?js|\.(?:env|pem|p12|key|map)|(?:^|\/)package(?:-lock)?\.json)$/i.test(relative))throw Error(`Development or sensitive file in public output: ${relative}`);
+ if(/(?:\.(?:test|spec)\.[cm]?js|\.(?:env|pem|p12|key|map|toml)|(?:^|\/)package(?:-lock)?\.json)$/i.test(relative))throw Error(`Development or sensitive file in public output: ${relative}`);
  const size=fs.statSync(path.join(dist,relative)).size;
  if(size>25*1024*1024)throw Error(`Cloudflare Pages static asset too large: ${relative}`);
  total+=size;largest=Math.max(largest,size);
