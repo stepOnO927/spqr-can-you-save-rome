@@ -33,7 +33,7 @@ function supplyNetwork(state, owner) {
 export function armyExpeditionSupply(state, army, connected = supplyNetwork(state, army?.owner)) {
   const region = state.regions.find(place => place.id === army?.region), faction = state.factions[army?.owner];
   if (!region || !faction || !army?.men || state.dlc) return {status: 'unavailable'};
-  const localLoad = state.armies.filter(unit => unit.owner === army.owner && unit.region === region.id && unit.men > 0).reduce((sum, unit) => sum + unit.men, 0);
+  const localLoad = army.men + state.armies.filter(unit => unit.id !== army.id && unit.owner === army.owner && unit.region === region.id && unit.men > 0).reduce((sum, unit) => sum + unit.men, 0);
   const home=state.localCampaign?.id===army.owner&&region.localEntities?.find(entity=>entity.id===army.owner&&entity.controller===army.owner);
   if(home&&localLoad<=Math.max(100,Math.floor(home.population*.15))&&home.food>=2)return {status:'full',basis:'local_home'};
   const capacity = Math.max(0, region.supply || 0) * 1000;
@@ -51,13 +51,21 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
   // stocked local depot can instead feed the army from its finite reserve.
   if (depot) return {status: 'depot', entityId: depot.id, food: Math.max(1, Math.ceil(army.men / 5000))};
   const seaSource = (seaNeighbors.get(region.id) || []).some(id => connected.has(id));
+  // A second sea leg needs an actual secured staging coast. Merely owning a
+  // string of islands cannot project unlimited supply across the map.
+  const staging = seaSource ? null : (seaNeighbors.get(region.id) || []).find(id => {
+    const coast = state.regions.find(place => place.id === id);
+    if (!coast || coast.owner !== army.owner || coast.administrativeStatus !== 'occupied' || !(seaNeighbors.get(id) || []).some(source => connected.has(source))) return false;
+    const load = state.armies.filter(unit => unit.owner === army.owner && unit.region === id && unit.men > 0).reduce((sum, unit) => sum + unit.men, 0);
+    return load <= Math.max(0, coast.supply || 0) * 1000 && state.armies.some(unit => unit.owner === army.owner && unit.region === id && unit.men >= 1000 && !unit.move);
+  });
   const landing = militaryAccessStatus(state, army.owner, region.id, region.owner);
-  if (seaSource && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad <= capacity) {
+  if ((seaSource || staging) && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad <= capacity) {
     const food = Math.max(1, Math.ceil(army.men / 5000));
-    const treasury = 6 + food * 2;
-    if (faction.food >= food && faction.treasury >= treasury) return {status: 'maritime_supply', food, treasury};
+    const treasury = 6 + food * 2 + (staging ? 6 : 0);
+    if (faction.food >= food && faction.treasury >= treasury) return {status: 'maritime_supply', food, treasury, ...(staging ? {staging} : {})};
   }
-  if (seaSource && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad > capacity) return {status: 'partial'};
+  if ((seaSource || staging) && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad > capacity) return {status: 'partial'};
   if ((neighbors.get(region.id) || []).some(id => connected.has(id)) && localLoad <= capacity && faction.treasury >= 3) return {status: 'local_purchase', treasury: 3};
   return {status: 'cut_off'};
 }

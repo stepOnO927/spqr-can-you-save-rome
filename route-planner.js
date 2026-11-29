@@ -1,6 +1,7 @@
 import {ROUTES,REGIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {armyExpeditionSupply} from './expedition-supply.js';
 
 const graph = new Map();
 for (const [from, to, type] of ROUTES) {
@@ -63,10 +64,12 @@ export function expeditionBrief(state,armyId,route){
   if(leg.sea)risk.push({theater:leg.to,kind:'sea'});
  }
  if(route.seaCost>state.factions[actor].treasury)risk.push({theater:null,kind:'transport'});
+ const objective=route.nodes.at(-1);
+ const destinationSupply=own(objective)?armyExpeditionSupply(state,{...army,region:objective}):null;
  return {objective:route.nodes.at(-1),homeBase:home,staging,outposts,administration,
   stops:(route.legs||[]).map(leg=>({theater:leg.to,months:leg.months,sea:leg.sea,reportedOwner:reported(leg.to),baselineSupply:(openingSupply.get(leg.to)||0)*1000})),
   monthlyDepotFood:Math.max(1,Math.ceil(army.men/5000)),armyMen:army.men,
-  factionFood:state.factions[actor].food,seaCost:route.seaCost,
+  factionFood:state.factions[actor].food,seaCost:route.seaCost,destinationSupply,
   politicalAccess:(route.legs||[]).map(leg=>({theater:leg.to,reportedOwner:reported(leg.to),status:leg.status})),
   risk};
 }

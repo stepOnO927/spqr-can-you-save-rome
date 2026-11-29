@@ -60,6 +60,23 @@ test('foreign current supply changes do not leak into distant route briefs',()=>
  assert.deepEqual(after,before);
  assert.equal(after.recommended.brief.homeBase,'numidia');
  assert.ok(after.recommended.brief.risk.some(item=>item.kind==='support_unconfirmed'));
+ assert.equal(after.recommended.brief.destinationSupply,null);
+});
+
+test('an owned destination brief prices a guarded two-leg sea supply route',()=>{
+ const state=newGame('senate'),army=state.armies.find(unit=>unit.id==='pompey');
+ army.region='italiaS';
+ state.regions.find(region=>region.id==='sicilia').administrativeStatus='occupied';
+ state.regions.find(region=>region.id==='africa').administrativeStatus='occupied';
+ state.regions.find(region=>region.id==='hispaniaS').owner='caesar';
+ const without=planRoutes(state,army.id,'africa').recommended.brief;
+ assert.equal(without.destinationSupply.status,'cut_off');
+ state.armies.push({...army,id:'route-stage-guard',name:['Port guard','港口守军'],region:'sicilia',men:1500,move:null,siege:null});
+ const withGuard=planRoutes(state,army.id,'africa').recommended.brief;
+ assert.equal(withGuard.destinationSupply.status,'maritime_supply');
+ assert.equal(withGuard.destinationSupply.staging,'sicilia');
+ assert.equal(withGuard.destinationSupply.treasury,16);
+ assert.equal(withGuard.destinationSupply.food,2);
 });
 
 test('expedition brief lists only own outposts and known administrative work',()=>{
