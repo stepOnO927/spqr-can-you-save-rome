@@ -5,18 +5,21 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
- await context.route('https://**/*',route=>route.abort());
- await context.route('http://spqr.test/**',async route=>{
+ if(!process.env.SPQR_PREVIEW_URL){
+  await context.route('https://**/*',route=>route.abort());
+  await context.route('http://spqr.test/**',async route=>{
   const url=new URL(route.request().url()),relative=url.pathname==='/legacy/'?'legacy/index.html':url.pathname.slice(1),target=path.resolve(root,relative);
   if(!target.startsWith(root+path.sep)){await route.abort();return}
   try{const body=await readFile(target),ext=path.extname(target),type={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'}[ext]||'application/octet-stream';await route.fulfill({status:200,contentType:type,body})}catch{await route.fulfill({status:404,body:'Not found'})}
- });
+  });
+ }
  const page=await context.newPage(),errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- await page.goto('http://spqr.test/legacy/',{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/legacy/',base).href,{waitUntil:'domcontentloaded'});
  await page.locator('.city-building').first().waitFor();
  await page.evaluate(()=>{const key='spqr-legacy-profile-v1',p=JSON.parse(localStorage.getItem(key)||'null')||{coins:3000};p.coins=3000;localStorage.setItem(key,JSON.stringify(p));localStorage.setItem('spqr-lang','zh')});
  await page.reload();
