@@ -26,11 +26,13 @@ try{
  await page.addInitScript(value=>{localStorage.setItem('spqr-lang','en');sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:value}))},state);
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',null,{timeout:60000});
+ if(page.viewportSize().width<=600)await page.locator('#mobile-menu').click();
  await page.locator('#naval').click();
  try{await page.locator('.maritime-alert.blockade').first().waitFor({state:'attached'})}catch(error){const status=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return {style:map.isStyleLoaded(),loaded:map.loaded(),tiles:map.areTilesLoaded(),unloaded:Object.keys(map.getStyle().sources).filter(id=>!map.isSourceLoaded(id))}});throw Error(`Maritime markers missing: ${JSON.stringify(status)}; ${error.message}`)}
  assert.equal(await page.locator('.sea-zone').count(),15);
  assert.equal(await page.locator('.sea-zone').filter({hasText:'Bay of Biscay'}).count(),1);
  assert.equal(await page.locator('.sea-zone').filter({hasText:'Iberian Atlantic and Gibraltar'}).count(),1);
+ assert.equal(await page.locator('.physical-label-sea:not([hidden])').count(),0,'physical sea names should not repeat operational sea-zone labels');
  assert.match(await page.locator('.legend').innerText(),/Blockade|封锁/);
  assert.ok(await page.locator('.maritime-alert.convoy').count());
  assert.ok(await page.locator('.maritime-alert.hazard').count());
@@ -47,6 +49,7 @@ try{
  if(page.viewportSize().width<=600&&!await page.locator('#map-mode').isVisible())await page.locator('#brief-toggle').click();
  await page.locator('#map-mode').selectOption('political');
  assert.equal(await page.locator('.maritime-alert').count(),0);
+ assert.ok(await page.locator('.physical-label-sea:not([hidden])').count()>0,'geographic sea names return outside maritime mode');
  assert.equal(await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getPaintProperty('naval-lanes','line-opacity')}),0);
  assert.deepEqual(errors,[]);
  console.log('Maritime map shows observed hazards, own convoy and real port blockade in both languages; political mode clears the symbols.');

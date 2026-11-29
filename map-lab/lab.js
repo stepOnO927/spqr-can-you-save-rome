@@ -211,9 +211,10 @@ const ancientPlaceMarkers=ancientPlaceLabels.map(label=>{
 });
 function refreshPhysicalLabels(){
  const zoom=map.getZoom?.()||0;
- for(const {label,element} of physicalLabelMarkers){element.textContent=lang==='en'&&zoom<7.4&&label.overviewEn?label.overviewEn:label[lang];element.hidden=zoom<(label.minZoom??7.4)||zoom>=(label.maxZoom??Infinity)}
+ for(const {label,element} of physicalLabelMarkers){element.textContent=lang==='en'&&zoom<7.4&&label.overviewEn?label.overviewEn:label[lang];element.hidden=currentMapMode==='maritime'&&label.kind==='sea'||zoom<(label.minZoom??7.4)||zoom>=(label.maxZoom??Infinity)}
  const rubicon=document.querySelector('.rubicon-label');if(rubicon){rubicon.textContent=lang==='zh'?'卢比孔河 · 约':'RVBICO · ~';rubicon.title=lang==='zh'?'古河道位置有争议；此处为约略区域。':'Approximate area; ancient course disputed'}
  for(const {label,element} of ancientPlaceMarkers){element.textContent=label[lang];element.hidden=zoom<label.minZoom}
+ clipPhysicalLabels();
 }
 function clipPhysicalLabels(){
  const view=map.getContainer().getBoundingClientRect();
