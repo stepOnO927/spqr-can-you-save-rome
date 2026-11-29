@@ -34,12 +34,15 @@ test('commercial league requires contact, separate consent and real dues',()=>{
  assert.equal(c.name,'League of Three Ports');
  assert.deepEqual(c.foundingMembers,['caesar','egypt','numidia']);
  assert.equal(c.charter.militaryObligations,'none');
+ assert.equal(c.charter.trade,'mutual_market_access_and_quarterly_surplus_transfer');
  assert.equal(c.reserve,9);
  assert.equal(s.factions.caesar.treasury,before.caesar-6);
  assert.equal(s.factions.egypt.treasury,before.egypt-3);
  assert.equal(s.factions.numidia.treasury,before.numidia-3);
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
  assert.equal(knownOrganizations(restored,'caesar').find(x=>x.id===c.id)?.name,c.name);
+ const legacy=structuredClone(s);legacy.world.commercialLeagues[0].charter.trade='quarterly_surplus_transfer';legacy.world.commercialLeagues[0].charter.purpose='mutual_food_trade';
+ assert.equal(upgradeSave(legacy).world.commercialLeagues[0].charter.trade,c.charter.trade);
  assert.equal(organizationMapColor(['egypt'],knownOrganizations(restored,'caesar').find(x=>x.id===c.id)),'#9673b6');
 });
 

@@ -87,7 +87,11 @@ export function initializeCommercialLeagues(s){
   c.admissions||=[];c.departures||=[];c.motions||=[];c.disagreements||=[];if(!Array.isArray(c.transfers))c.transfers=[];
   c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]));
   if(c.charter?.admission==='founders_unanimous')c.charter.admission='unanimous_member_vote_and_invitee_consent';
-  if(c.charter){c.charter.expulsion||='two_thirds_member_vote';c.charter.leadership||='member_majority';c.charter.dissolution||='two_thirds_member_vote_or_term'}
+  if(c.charter){
+   if(c.charter.purpose==='mutual_food_trade')c.charter.purpose='mutual_food_and_goods_trade';
+   if(c.charter.trade==='quarterly_surplus_transfer')c.charter.trade='mutual_market_access_and_quarterly_surplus_transfer';
+   c.charter.expulsion||='two_thirds_member_vote';c.charter.leadership||='member_majority';c.charter.dissolution||='two_thirds_member_vote_or_term';
+  }
  }
  return s;
 }
@@ -133,7 +137,7 @@ function formLeague(s,o){
  for(const id of parties)s.factions[id].treasury-=3;
  const id=`commercial:${s.world.nextCommercialLeagueId++}`;
  const league={id,kind:'organization',type:'commercial',name:o.name,leader:o.leader,parties,foundingMembers:[...parties],start:{year:s.year,month:s.month},expiresAt:now(s)+36,status:'active',cohesion:70,reserve:9,
-  charter:{purpose:'mutual_food_trade',admission:'unanimous_member_vote_and_invitee_consent',decision:'sovereign_members',militaryObligations:'none',diplomaticObligations:'none',dues:3,trade:'quarterly_surplus_transfer',withdrawal:'any_member',expulsion:'two_thirds_member_vote',leadership:'member_majority',dissolution:'two_thirds_member_vote_or_term'},
+  charter:{purpose:'mutual_food_and_goods_trade',admission:'unanimous_member_vote_and_invitee_consent',decision:'sovereign_members',militaryObligations:'none',diplomaticObligations:'none',dues:3,trade:'mutual_market_access_and_quarterly_surplus_transfer',withdrawal:'any_member',expulsion:'two_thirds_member_vote',leadership:'member_majority',dissolution:'two_thirds_member_vote_or_term'},
   requirements:{contact:true,peace:true,treasury:3},goals:['balance_member_food_supply'],financialCommitments:Object.fromEntries(parties.map(id=>[id,3])),admissions:[],departures:[],motions:[],disagreements:[],transfers:[]};
  s.world.commercialLeagues.push(league);return league;
 }
