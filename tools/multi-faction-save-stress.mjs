@@ -10,7 +10,7 @@ const results=[];
 const fingerprint=state=>({date:`${state.month}/${Math.abs(state.year)} BCE`,finalized:state.achievementState?.finalized||false,result:state.achievementState?.result||null,territories:state.regions.filter(region=>region.owner===state.player).length,battles:state.battles.length,treasury:state.factions[state.player].treasury,food:state.factions[state.player].food});
 for(const player of factions)for(const seed of seeds){
  let state=newGrandGame(player);state.seed=seed;state.difficulty='standard';
- const startId=state.legacyRunId;
+ const startId=state.legacyRunId;let maxSaveBytes=0;
  for(let month=1;month<=120;month++){
   if(!state.achievementState?.finalized)tick(state);
   for(const faction of Object.values(state.factions))for(const key of ['treasury','food','manpower','stability','legitimacy']){
@@ -18,7 +18,9 @@ for(const player of factions)for(const seed of seeds){
   }
   if([18,60,120].includes(month)){
    const prior={year:state.year,month:state.month,regions:state.regions.length,armies:state.armies.length,awards:JSON.stringify(state.achievementState?.completed)};
-   state=importCampaign(exportCampaign(state));
+   const save=exportCampaign(state),bytes=Buffer.byteLength(save);maxSaveBytes=Math.max(maxSaveBytes,bytes);
+   assert.ok(bytes<=5_000_000,`${player}/${seed}/${month}: exported save must fit the UI upload limit`);
+   state=importCampaign(save);
    assert.deepEqual({year:state.year,month:state.month,regions:state.regions.length,armies:state.armies.length,awards:JSON.stringify(state.achievementState?.completed)},prior);
    assert.equal(state.legacyRunId,startId,'reload must keep the same permanent reward identity');
   }
@@ -28,6 +30,6 @@ for(const player of factions)for(const seed of seeds){
   for(let month=1;month<=120;month++)if(!continuous.achievementState?.finalized)tick(continuous);
   assert.deepEqual(fingerprint(state),fingerprint(continuous),`${player}: reloading must not change the outcome or economy`);
  }
- results.push({player,seed,...fingerprint(state)});
+ results.push({player,seed,maxSaveBytes,...fingerprint(state)});
 }
 console.log(JSON.stringify(results,null,2));
