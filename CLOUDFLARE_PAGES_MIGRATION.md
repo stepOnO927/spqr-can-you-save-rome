@@ -131,6 +131,8 @@ Cloudflare Pages 文档：[Git 集成](https://developers.cloudflare.com/pages/c
 
 ## 切换验收清单
 
+深入浏览器回归 [46252967046](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46252967046) 已在两个分区找到市场面板语言切换和联盟冲突提示持续时间的问题。两处代码已修正，须等待新提交的托管回归通过；该旧运行不能作为切换通过证据。
+
 - [x] 审查分支已纳入公开 `main` 至 `35094a2c5`。最新整合包的 Pages 打包、公开目录、三个入口和跨来源存档测试通过；旧站到 Cloudflare 预览的真实浏览器存档迁移及地图内事务、军粮、征兵流程也已通过。最新托管规则套件 1,832/1,832 通过；深入浏览器分区仍待最终结果。
 - [ ] 完成草稿 PR 人工审查并获得明确上线批准后，才合并到 `main`，并核对旧 GitHub Pages 更新后的状态。
 - [x] 2026-11-24 只读核对：GitHub 仓库仍为 public，原 GitHub Pages 主入口可访问；未触碰旧部署。
