@@ -2,7 +2,7 @@ import {localEntity, localContactQuote, offerLocalContact, localCareerQuote, inv
 import {localSecurity} from '../local-resistance.js';
 import {renderFootholdPanel} from './foothold-ui.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
-import {localDiscoveryLevel} from '../local-discovery.js?v=world-main-merge-1';
+import {LOCAL_DISCOVERY_LEVELS,localDiscoveryLevel} from '../local-discovery.js?v=world-main-merge-1';
 import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
 
 const historySourceLabel=(url,zh)=>url.includes('iranicaonline.org')
