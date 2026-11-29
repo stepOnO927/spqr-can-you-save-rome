@@ -13,6 +13,8 @@ try {
     const {createFictionalPerson} = await import('/dynasties.js?v=world-main-merge-1');
     const state = newGame('caesar');
     const official = createFictionalPerson(state, {name: ['Test steward', '测试村官'], faction: 'caesar', birthYear: -85, location: 'cisalpine', origin: 'court_nominee'});
+    const village=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms').village;
+    Object.assign(village,{population:1000,granary:1,market:1,road:1,marketAccess:90,security:80,satisfaction:80,storedFood:16});
     sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
     return {treasury: state.factions.caesar.treasury, food: state.factions.caesar.food, official};
   });
@@ -21,6 +23,8 @@ try {
   await marker.waitFor({state: 'visible'});
   await marker.evaluate(node => node.click());
   assert.match(await page.locator('#command-detail').innerText(), /FORWARD FOOTHOLD/);
+  assert.match(await page.locator('#command-detail').innerText(), /trading post/);
+  assert.doesNotMatch(await page.locator('#command-detail').innerText(), /regional administrative center/);
   assert.equal(await page.locator('#settlement-administrator-appoint').isDisabled(), true);
   assert.match(await page.locator('#foothold-build').innerText(), /Build level 1 · 8 treasury \/ 3 food/);
   await page.locator('#foothold-build').click();
@@ -35,6 +39,7 @@ try {
   await page.locator('#settlement-administrator-choice').selectOption(resources.official);
   await page.locator('#settlement-administrator-appoint').click();
   assert.match(await page.locator('.local-administrator-panel').innerText(), /Current: Test steward/);
+  assert.match(await page.locator('#command-detail').innerText(), /regional administrative center/);
   await page.locator('#save').click();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')).world.localAdministrators['ravenna-farms'].person), resources.official);
   await page.reload({waitUntil: 'domcontentloaded'});
@@ -43,6 +48,7 @@ try {
   await marker.waitFor({state: 'visible'});
   await marker.evaluate(node => node.click());
   assert.match(await page.locator('.local-administrator-panel').innerText(), /Current: Test steward/);
+  assert.match(await page.locator('#command-detail').innerText(), /regional administrative center/);
   const localFood = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'ravenna-farms').village.storedFood);
   await page.locator('#foothold-stock').click();
   await page.locator('#save').click();
@@ -60,6 +66,7 @@ try {
   assert.equal(village.lastFootholdLoss.reason, 'abandoned');
   assert.equal(village.lastFootholdLoss.shipmentFood, 4);
   assert.equal(saved.world.localAdministrators['ravenna-farms'], undefined);
+  assert.doesNotMatch(await page.locator('#command-detail').innerText(), /regional administrative center/);
   assert.deepEqual(errors, []);
   console.log('A controlled village funds a bounded outpost, dispatches real food and can abandon the camp with its cargo.');
 } finally { await browser.close(); }

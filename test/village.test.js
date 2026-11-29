@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {newGame, tick, upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {localEntity, localEntityRevenue, villageDevelopment} from '../local-polities.js';
 import {villageProjectQuote, startVillageProject, chooseAIVillageProject, villageFoodQuote, takeVillageFood, advanceVillages} from '../local-villages.js';
+import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
+import {appointLocalAdministrator} from '../office-system.js?v=world-main-merge-1';
 
 test('AI village planner responds to local needs and spends through the player project rules', () => {
   const state = newGame('senate'), site = localEntity(state, 'ravenna-farms'), v = site.village;
@@ -281,7 +283,7 @@ test('fields, shrine and population-backed town development change the real econ
   village.security = 70;
   assert.equal(villageDevelopment(village).fortified, true);
   village.population = 650;
-  assert.deepEqual(villageDevelopment(village), {marketTown: false, fortified: false});
+  assert.deepEqual(villageDevelopment(village), {marketTown: false, fortified: false, tradingPost: false, administrativeCenter: false});
   assert.equal(localEntityRevenue(state, 'caesar'), townRevenue - 1);
   village.population = 700;
   const previousSecurity = village.security;
@@ -291,4 +293,28 @@ test('fields, shrine and population-backed town development change the real econ
   assert.equal(entity.controller, 'senate');
   assert.equal(entity.legalSovereign, 'caesar');
   assert.equal(inspectState(state).filter(item => item.code === 'invalid-village').length, 0);
+});
+
+test('a village becomes a trading post and administrative center only with real capacity and an appointed official',()=>{
+  const state=newGame('caesar'),entity=localEntity(state,'ravenna-farms'),v=entity.village;
+  const control=entity.controller,title=entity.legalSovereign;
+  state.factions.caesar.treasury=100;state.factions.caesar.food=100;
+  Object.assign(v,{population:900,granary:1,market:1,road:1,marketAccess:90,security:80,satisfaction:80,storedFood:16});
+  assert.equal(villageDevelopment(v).tradingPost,true);
+  assert.equal(villageDevelopment(v).administrativeCenter,false);
+  assert.equal(villageFoodQuote(state,entity.id).food,5);
+  const tradeRevenue=localEntityRevenue(state,'caesar');
+  v.marketAccess=70;
+  assert.equal(villageDevelopment(v).tradingPost,false);
+  assert.equal(villageFoodQuote(state,entity.id).food,4);
+  assert.equal(localEntityRevenue(state,'caesar'),tradeRevenue-1);
+  v.marketAccess=90;v.population=1000;
+  const person=createFictionalPerson(state,{name:['Test steward','测试村官'],faction:'caesar',birthYear:-85,location:'cisalpine',origin:'court_nominee'});
+  assert.equal(startFoothold(state,entity.id).ok,true);advanceFootholds(state);
+  assert.equal(appointLocalAdministrator(state,entity.id,person).ok,true);
+  assert.equal(villageDevelopment(v,{administrator:true}).administrativeCenter,true);
+  assert.equal(localEntityRevenue(state,'caesar'),tradeRevenue+1);
+  delete state.world.localAdministrators[entity.id];
+  assert.equal(localEntityRevenue(state,'caesar'),tradeRevenue);
+  assert.equal(entity.controller,control);assert.equal(entity.legalSovereign,title);
 });

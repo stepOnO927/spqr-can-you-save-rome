@@ -113,7 +113,8 @@ export function villageFoodQuote(state, id, actor = state.player, {emergency = f
   if (entity?.type !== 'village' || !village) return {ok: false, reason: 'unavailable'};
   if (entity.controller !== actor || state.regions.find(r => r.id === entity.theater)?.owner !== actor) return {ok: false, reason: 'control'};
   const reserve = Math.max(village.foodNeed, Math.ceil(village.population / 350)) * 2;
-  const food = emergency ? 2 : Math.min(villageDevelopment(village).marketTown ? 4 : village.marketAccess >= 70 ? 3 : 2, Math.max(0, village.storedFood - reserve));
+  const development=villageDevelopment(village);
+  const food = emergency ? 2 : Math.min(development.tradingPost ? 5 : development.marketTown ? 4 : village.marketAccess >= 70 ? 3 : 2, Math.max(0, village.storedFood - reserve));
   if (food < 1 || village.storedFood < food) return {ok: false, reason: 'local_need'};
   const treasury = emergency ? 0 : food * (village.market > 0 ? 1 : 2);
   if (!emergency && state.factions[actor]?.treasury < treasury) return {ok: false, reason: 'resources'};

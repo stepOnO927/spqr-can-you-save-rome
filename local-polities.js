@@ -3,6 +3,7 @@ import {generatedLocalPolities,generatedIndependentVillages,generatedNomadicComm
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
+import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 
 // Settlement control is stored inside its host theater. An autonomous city
 // does not transfer the whole theater, and its point is not a border polygon.
@@ -119,12 +120,15 @@ export function initializeLocalRulers(state){
 }
 // A settlement's status follows current population, production and infrastructure.
 // It is a local classification, never an independent country or legal title.
-export function villageDevelopment(village) {
-  if (!village) return {marketTown: false, fortified: false};
+export function villageDevelopment(village, {administrator = false} = {}) {
+  if (!village) return {marketTown: false, fortified: false, tradingPost: false, administrativeCenter: false};
   const viable = village.population >= 700 && village.granary > 0 && village.foodProduction + village.irrigation + (village.agriculture || 0) >= village.foodNeed;
+  const marketTown = viable && village.market > 0 && village.road > 0 && village.marketAccess >= 70 && village.satisfaction >= 55;
   return {
-    marketTown: viable && village.market > 0 && village.road > 0 && village.marketAccess >= 70 && village.satisfaction >= 55,
-    fortified: viable && village.wall > 0 && village.road > 0 && village.security >= 65
+    marketTown,
+    fortified: viable && village.wall > 0 && village.road > 0 && village.security >= 65,
+    tradingPost: marketTown && village.population >= 850 && village.marketAccess >= 85 && village.security >= 60 && Array.isArray(village.specialty),
+    administrativeCenter: marketTown && village.population >= 1000 && administrator && village.security >= 70 && village.satisfaction >= 65
   };
 }
 export function localEntityRevenue(state, actor) {
@@ -135,7 +139,10 @@ export function localEntityRevenue(state, actor) {
       if (entity.controller === actor && entity.resistance < 60) revenue += entity.administrativeStatus === 'administered' ? entity.type === 'city_state' ? 3 : 2 : entity.type === 'city_state' ? 2 : 1;
       else if (entity.controller === entity.id && (entity.access[actor] > now(state) || entity.overlord === actor)) revenue++;
     }
-    if (entity.type === 'village' && entity.controller === actor && entity.village?.market > 0 && entity.village.satisfaction >= 40) revenue += 1 + (villageDevelopment(entity.village).marketTown ? 1 : 0);
+    if (entity.type === 'village' && entity.controller === actor && entity.village?.market > 0 && entity.village.satisfaction >= 40) {
+      const development=villageDevelopment(entity.village,{administrator:!!localAdministrator(state,entity.id)});
+      revenue += 1 + Number(development.marketTown) + Number(development.tradingPost) + Number(development.administrativeCenter);
+    }
   }
   return revenue;
 }
