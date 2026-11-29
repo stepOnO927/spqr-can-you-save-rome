@@ -51,6 +51,8 @@ test('preview server serves campaign pages but cannot read repository files',asy
   assert.equal((await fetch(`${base}/%E0%A4%A`)).status,400);
   const home=await fetch(`${base}/`);
   assert.equal(home.status,200);
-  assert.match(await home.text(),/SPQR/);
+  const homeHtml=await home.text();
+  assert.match(homeHtml,/SPQR/);
+  assert.doesNotMatch(homeHtml,/data-spqr-analytics-beacon|static\.cloudflareinsights\.com\/beacon\.min\.js/);
  }finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 });
