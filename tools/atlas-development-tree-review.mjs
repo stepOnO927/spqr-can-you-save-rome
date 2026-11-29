@@ -5,20 +5,21 @@ import {fileURLToPath} from 'node:url';
 import {newGrandGame,proposeKnowledgeSale} from '../engine.js';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const width=Number(process.env.SPQR_TREE_WIDTH)||1440;
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width,height:900}});
 try{
- await page.route('http://spqr.test/**',async route=>{
+ if(!process.env.SPQR_PREVIEW_URL)await page.route('http://spqr.test/**',async route=>{
   const url=new URL(route.request().url()),file=resolve(root,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
   if(!file.startsWith(root+sep)){await route.abort();return}
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
- await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
  const state=newGrandGame('senate');state.relations['egypt:senate']=20;proposeKnowledgeSale(state,'egypt','senate','material','water-control');
  await page.evaluate(value=>{localStorage.setItem('spqr-lang','zh');sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:value}))},state);
- await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
  if(width<=700)await page.locator('#mobile-menu').click();
  await page.locator('#development').click();
  await page.locator('[data-dev-jump="trade"]').click();
