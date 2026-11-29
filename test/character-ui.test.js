@@ -6,6 +6,8 @@ import {createCharacterUI,historicalPortraitKey} from '../map-lab/character-ui.j
 import {addReport,queueMission} from '../character-system.js?v=world-main-merge-1';
 import {requestPersonalMeeting,advancePersonalDiplomacy} from '../personal-diplomacy.js?v=world-main-merge-1';
 import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
 
 // A small DOM stub exercises the real handler without requiring a network listener.
 // It does not replace a browser or layout test.
@@ -19,6 +21,15 @@ class Element {
  prepend(...elements){this.children.unshift(...elements)}
  replaceChildren(...elements){this.children=elements}
 }
+test('the recruited local chief has the same portrait in the character dossier',()=>{
+ const prior=globalThis.document,s=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:9}),panel=new Element();
+ const chief=s.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.type==='strongman'&&entity.procedural&&entity.ruler?.fictional);
+ assert.ok(chief);const id=createFictionalPerson(s,{name:[...chief.ruler.name],faction:'caesar',birthYear:chief.ruler.birthYear,role:['Local chief','地方首领']});
+ s.world.characters[id].localOrigin=chief.id;chief.careerPersonId=id;
+ globalThis.document={createElement:tag=>new Element(tag),querySelector:()=>panel};
+ try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}});ui.show(id);assert.ok(panel.innerHTML.includes(localRulerPortraitUrl(chief.ruler.id)));s.world.characters[id].faction='senate';panel.children=[];ui.show(id);assert.ok(!panel.innerHTML.includes(localRulerPortraitUrl(chief.ruler.id)))}
+ finally{globalThis.document=prior}
+});
 test('the integrated Han ruler and heir reuse their existing individual portraits',()=>{
  assert.equal(historicalPortraitKey('han_xuan'),'han-liu-xun');
  assert.equal(historicalPortraitKey('han_yuan'),'han-liu-shi');

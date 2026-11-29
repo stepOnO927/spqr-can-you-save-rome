@@ -4,7 +4,7 @@ import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {appointOffice,officeCandidates,OFFICE_TYPES} from '../office-system.js?v=world-main-merge-1';
 import {fictionalPortraitKey,observedFictionalPortrait} from '../portrait-registry.js?v=world-main-merge-1';
 import {campaignDate} from '../campaign-date.js?v=world-main-merge-1';
-import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
+import {localCareerPortraitUrl} from '../local-ruler-portrait.js';
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const knownArt=new Set(['caesar','pompey','cleopatra','arsinoe','orodes','artavasdes','ptolemy','juba','bocchus','bogud','pacorus','antony','cato','scipio','labienus','cicero','lepidus','deiotarus','pharnaces']);
@@ -13,7 +13,7 @@ export function cursusPersonLabel(s,id,zh=false){
  return fictional?(zh?'模拟人物 · 查看档案':'Simulated person · open dossier'):CHARACTER_CATALOG[id]?(zh?'历史人物 · 查看档案':'Historical person · open dossier'):(zh?'人物 · 查看档案':'Person · open dossier');
 }
 export function cursusPortraitHtml(s,id,foreign=false){
- if(!foreign&&s.world?.characters?.[id]?.localOrigin){const origin=s.world.characters[id].localOrigin,chief=s.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===origin&&entity.careerPersonId===id);if(chief?.ruler?.fictional)return '<img class="cursus-portrait" src="'+esc(localRulerPortraitUrl(chief.ruler.id))+'" alt="">'}
+ const localArt=!foreign&&localCareerPortraitUrl(s,id);if(localArt)return '<img class="cursus-portrait" src="'+esc(localArt)+'" alt="">';
  const key=knownArt.has(id)?id:foreign?observedFictionalPortrait(s,id):fictionalPortraitKey(s,id);
  if(key)return '<img src="../assets/portraits/'+esc(key)+'-128.jpg" alt="">';
  if(foreign)return '<svg class="cursus-portrait" viewBox="0 0 36 42" role="img" aria-label="Unverified portrait / 画像未经证实"><rect width="36" height="42" fill="#30271e"/><circle cx="18" cy="15" r="7" fill="#8e806b"/><path d="M4 41 Q5 25 18 25 Q31 25 32 41" fill="#8e806b"/></svg>';

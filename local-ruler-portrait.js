@@ -17,3 +17,13 @@ export function localRulerPortraitSvg(id) {
 }
 
 export const localRulerPortraitUrl = id => `data:image/svg+xml,${encodeURIComponent(localRulerPortraitSvg(id))}`;
+
+// Only a member of the inspecting court can use the live local registry for
+// character artwork. Foreign portraits require a separately recorded report.
+export function localCareerPortraitUrl(state, personId, viewer = state.player) {
+  const person = state.world?.characters?.[personId];
+  if (!person || person.faction !== viewer || viewer !== state.player || !person.localOrigin) return null;
+  const chief = state.regions?.flatMap(region => region.localEntities || [])
+    .find(entity => entity.id === person.localOrigin && entity.careerPersonId === personId);
+  return chief?.ruler?.fictional && chief.ruler.id ? localRulerPortraitUrl(chief.ruler.id) : null;
+}

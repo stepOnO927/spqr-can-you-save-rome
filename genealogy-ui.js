@@ -10,6 +10,7 @@ import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {legendDossier,legendName,grantLegendHonor,EPITHETS} from './legend.js?v=world-main-merge-1';
 import {renderMissingSearch,bindMissingSearch} from './missing-search-ui.js?v=world-main-merge-1';
 import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
+import {localCareerPortraitUrl} from './local-ruler-portrait.js';
 
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const name=(id,zh)=>CHARACTER_CATALOG[id]?.name?.[zh?1:0]||(String(id).startsWith('fictional:')?(zh?'身份未记录的人物':'Unidentified person'):id);
@@ -28,6 +29,7 @@ const officeLabel=(s,c,zh)=>{
 };
 const portrait=(id,state)=>{
  if(!id.startsWith('fictional:'))return `./assets/portraits/${id}-128.jpg`;
+ const localArt=localCareerPortraitUrl(state,id);if(localArt)return localArt;
  const key=fictionalPortraitKey(state,id);
  if(key)return `./assets/portraits/${key}-128.jpg`;
  const svg=proceduralPortraitSvg(state,id);
