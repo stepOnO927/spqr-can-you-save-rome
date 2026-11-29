@@ -13,11 +13,44 @@ import {developmentPanel,ideasPanel,constructionPanel} from '../development-ui.j
 import {edgeMonths,grandRoute,armySupply} from '../grand-operations.js';
 import {grandSeaDestinations} from '../grand-map-data.js';
 import {techIllustration,buildingIllustration} from '../tech-art.js';
-import {faithSatisfaction,advanceDemography,advanceReligion} from '../local-society.js';
+import {faithSatisfaction,advanceDemography,advanceReligion,urbanCapacity} from '../local-society.js';
 import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('a paid urban sewer increases real growth and migration room without removing old-save residents',()=>{
+ const active=newGrandGame('egypt'),d=development(active,'egypt'),city=region(active,'egypt');
+ d.knownMaterial.push('sewer-improvement');d.materials.stone=20;d.materials.metal=20;
+ active.factions.egypt.treasury=200;
+ const quoted=constructionCheck(active,'egypt',city.id,'sewer');assert.equal(quoted.ok,true);
+ const paid=startConstruction(active,'egypt',city.id,'sewer');
+ assert.equal(paid.ok,true);assert.equal(active.factions.egypt.treasury,200-quoted.cost);
+ for(let month=0;month<6;month++)advanceDevelopment(active);
+ assert.ok(city.buildings.includes('sewer'));
+ assert.equal(localBuildingEffects(city).urbanCapacity,.2);
+ const control=upgradeSave(structuredClone(active));
+ region(control,'egypt').buildings=region(control,'egypt').buildings.filter(id=>id!=='sewer');
+ const oldLimit=urbanCapacity(region(control,'egypt'));
+ assert.equal(urbanCapacity(city)-oldLimit,17000);
+ for(const state of [active,control]){
+  const urban=region(state,'egypt'),rural=region(state,'t111');
+  urban.population=oldLimit-60;urban.civicSatisfaction=80;
+  rural.population=100000;rural.civicSatisfaction=20;
+ }
+ advanceDemography(control);advanceDemography(active);
+ assert.equal(region(control,'egypt').population,oldLimit);
+ assert.ok(region(active,'egypt').population>oldLimit);
+ assert.ok(region(active,'t111').population<region(control,'t111').population);
+ const restored=upgradeSave(structuredClone(active));
+ assert.equal(urbanCapacity(region(restored,'egypt')),urbanCapacity(city));
+ region(restored,'egypt').population=urbanCapacity(city)+100;
+ advanceDemography(restored);
+ assert.ok(region(restored,'egypt').population>=urbanCapacity(city)+100,'older over-capacity cities do not lose residents just because they were reloaded');
+ assert.match(constructionPanel(active,'en',city),/Urban resident capacity: \+20% of starting population/);
+ assert.match(constructionPanel(active,'zh',city),/城市居民容量：在初始人口基础上 \+20%/);
+ assert.match(constructionPanel(active,'en',city),/Urban residents \/ capacity/);
+ assert.match(constructionPanel(active,'zh',city),/城市居民／容量/);
+});
 test('completed construction and idea removal report the actual names in both languages',()=>{
  const s=newGame('senate'),messages=[];
  assert.equal(startConstruction(s,'senate','roma','road').ok,true);

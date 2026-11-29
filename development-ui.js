@@ -2,7 +2,7 @@ import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,development,activeEffects,cons
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
-import {religionPanel} from './local-society.js?v=9';
+import {religionPanel,urbanCapacity} from './local-society.js?v=9';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=23';
 import {nationalBudget} from './national-budget.js?v=58';
 import {grandSeaDestinations} from './grand-map-data.js?v=5';
@@ -29,6 +29,7 @@ const effectNames={treasury:['Treasury / month','国库 / 月'],food:['Food / mo
 const enzh=(zh,en,cn)=>zh?cn:en;
 function effectsText(e,zh){return Object.entries(e||{}).map(([key,value])=>{
  if(key==='localFoodCapacity')return `<span class="dev-effect positive">${zh?'地方储粮容量':'Provincial grain-store capacity'} +${value}</span>`;
+ if(key==='urbanCapacity')return `<span class="dev-effect positive">${zh?'城市居民容量：在初始人口基础上 +20%':'Urban resident capacity: +20% of starting population'}</span>`;
  if(key==='ideaResearchDiscount')return `<span class="dev-effect positive">${zh?'理念研究折扣':'National-idea research discount'} +${value}</span>`;
  if(key==='grainCommutation')return `<span class="dev-effect positive">${zh?'存粮≥35且有稳定产粮地时：每月最多+3国库':'Stores ≥35 and supportive grain districts: up to +3 treasury / month'}</span><span class="dev-effect negative">${zh?'等量减少当月国家粮食收入；无粮食盈余时暂停':'Equal reduction in state food income; pauses without a food surplus'}</span>`;
  if(key==='egyptianDecrees')return `<span class="dev-effect positive">${zh?'埃及文化领土行政融合度 / 月 +1':'Integration in Egyptian-culture territories / month +1'}</span>`;
@@ -292,7 +293,8 @@ export function constructionPanel(s,lang,r){
   const purchases=`<div class="dev-material-buy"><p>${enzh(zh,'Acquire construction materials from merchants','向商人采购建筑材料')}</p>${[['stone','石材',10],['timber','木材',10],['metal','金属',20]].map(([kind,label,cost])=>`<button data-buy-material="${kind}" ${s.factions[s.player].treasury<cost||d.materials[kind]>=100?'disabled':''}>${enzh(zh,kind,label)} +5 · ${cost}¤</button>`).join('')}</div>`;
   const mineKnown=d.knownMaterial.includes('metal-extraction'),mineSite=r.terrain==='hills'&&(s.grandMap?r.resource==='metal':r.buildings.includes('mine'));
   const mineNote=(r.buildings.includes('mine')||mineKnown&&mineSite)?`<p class="dev-status">${enzh(zh,'Mine labor','矿场劳力')}: ${Number.isFinite(r.population)?r.population.toLocaleString():enzh(zh,'unrecorded','未记录')} · ${r.buildings.includes('mine')?`${enzh(zh,'current metal output','当前金属产量')} ${mineMetalOutput(r)}/${enzh(zh,'month','月')} · `:''}${enzh(zh,'6,000 people for full output; 3,000–5,999 for half output. Maintenance continues even if production stops.','人口达到6,000时满产；3,000–5,999时产量减半。停产时仍需维护。')}</p>`:'';
+  const capacityNote=s.grandMap&&r.terrain==='urban'?`<p class="dev-status">${enzh(zh,'Urban residents / capacity','城市居民／容量')}: ${Math.round(r.population||0).toLocaleString()}/${urbanCapacity(r).toLocaleString()} · ${enzh(zh,'Growth and arrivals stop at capacity; existing residents are never removed by this limit.','达到容量后停止增长和迁入；此上限不会驱逐已有居民。')}</p>`:'';
   const seaCount=s.grandMap&&r.port?grandSeaDestinations(r.id).length:0;
   const crossingNote=s.grandMap&&r.port?`<p class="dev-status">${seaCount?enzh(zh,`Army sea crossings from this port: ${seaCount} mapped destination${seaCount===1?'':'s'}. A ready transport fleet and a legal destination are still required.`,`本港可供军队渡海的目的港：${seaCount}处。仍需可用运输舰队及合法目的地。`):enzh(zh,'No army sea crossing departs from this harbor. Fleet and merchant orders remain available.','本港无法让军队渡海；舰队和商船命令仍可使用。')}</p>`:'';
-  return constructionPanelBase(s,lang,r,mineNote+crossingNote)+purchases+(inscriptions?`<section class="dev-inscriptions"><h3>${zh?'石刻铭文':'Stone inscriptions'}</h3>${inscriptions}</section>`:'');
+  return constructionPanelBase(s,lang,r,capacityNote+mineNote+crossingNote)+purchases+(inscriptions?`<section class="dev-inscriptions"><h3>${zh?'石刻铭文':'Stone inscriptions'}</h3>${inscriptions}</section>`:'');
 }

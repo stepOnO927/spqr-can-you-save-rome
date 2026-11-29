@@ -1,4 +1,5 @@
 import {grandAdjacent} from './grand-operations.js';
+import {localBuildingEffects} from './development.js?v=81';
 
 const traditionFor=owner=>({caesar:'roman-cults',senate:'roman-cults',egypt:'egyptian-cults',galatia:'local-cults',bosporus:'hellenic-cults',parthia:'local-cults',armenia:'local-cults',numidia:'local-cults',mauretania:'local-cults'})[owner]||'local-cults';
 export const productiveEstateRegion=region=>['plain','hills'].includes(region.terrain)&&region.food>=2;
@@ -61,13 +62,21 @@ export function religionPanel(state,lang){
  return '<section class="dev-category religion-panel"><h3>'+(zh?'地方宗教与祭司团':'PROVINCIAL RITES & PRIESTHOODS')+'</h3><p>'+(zh?'这是公元前49年的地方祭仪政策，不是后世的国教制度。政策与各省主要信仰、祭司团影响、人口迁移及有共同边境祭仪的王廷结盟互动。':'These are local rites in 49 BCE, not a later state religion. Policy interacts with provincial traditions, priesthood influence, migration and alliances with neighboring courts that share an influential border cult.')+'</p><p>'+(zh?'当前政策':'Current policy')+': '+label[record.policy]+' · '+(zh?'主要信仰与本国习俗不同的领土':'territories with a different dominant tradition')+' '+mismatched+'</p>'+(record.transition?'<p class="dev-status">'+(zh?'政策过渡中':'Transition underway')+' · '+record.transition.remaining+(zh?'月':'m')+'</p>':'')+policy+'</section>';
 }
 export function foodShortageTier(food){return food<=-20?3:food<=-8?2:food<0?1:0}
+// A city can absorb only bounded growth and distressed arrivals. The opening
+// capacity is a game abstraction; a completed sewer adds room for 20% of the
+// city's starting population without displacing existing residents on old saves.
+export function urbanCapacity(region){
+ if(region.terrain!=='urban')return Infinity;
+ const starting=Math.max(1000,Number(region.initialPopulation)||Number(region.population)||1000);
+ return Math.round(starting*(1.1+(localBuildingEffects(region).urbanCapacity||0)));
+}
 export function advanceDemography(state){
  if(!state.grandMap)return;
  const changes=[];
- for(const r of state.regions){const faction=state.factions[r.owner];if(!faction||r.owner==='rebels')continue;const population=r.population||0;const shortage=foodShortageTier(faction.food);if(shortage){r.population=Math.max(1000,Math.round(population*([1,.9995,.999,.998][shortage])));if(shortage===3)r.civicSatisfaction=Math.max(0,r.civicSatisfaction-1)}else if(r.civicSatisfaction>65)r.population=Math.round(population*1.0003);
+ for(const r of state.regions){const faction=state.factions[r.owner];if(!faction||r.owner==='rebels')continue;const population=r.population||0;const shortage=foodShortageTier(faction.food);if(shortage){r.population=Math.max(1000,Math.round(population*([1,.9995,.999,.998][shortage])));if(shortage===3)r.civicSatisfaction=Math.max(0,r.civicSatisfaction-1)}else if(r.civicSatisfaction>65)r.population=Math.max(population,Math.min(urbanCapacity(r),Math.round(population*1.0003)));
   if(r.civicSatisfaction>=35)continue;
-  const destination=grandAdjacent(r.id).map(e=>state.regions.find(x=>x.id===e.to)).filter(x=>x?.owner===r.owner&&x.civicSatisfaction>r.civicSatisfaction+20).sort((a,b)=>b.civicSatisfaction-a.civicSatisfaction)[0];
+  const destination=grandAdjacent(r.id).map(e=>state.regions.find(x=>x.id===e.to)).filter(x=>x?.owner===r.owner&&x.civicSatisfaction>r.civicSatisfaction+20&&x.population<urbanCapacity(x)).sort((a,b)=>b.civicSatisfaction-a.civicSatisfaction)[0];
   if(destination){const rural=productiveEstateRegion(r),seasonal=rural&&seasonalLaborActive(state,r.owner),limit=rural&&estateLaborActive(state,r.owner)?75:seasonal?300:rural&&tenantSharesActive(state,r.owner)?225:150;changes.push({from:r,to:destination,people:Math.min(limit,Math.floor(population*(seasonal?.003:.002)))})}
  }
- for(const {from,to,people} of changes){if(from.population-people<1000)continue;const previous=to.population,total=previous+people,faiths=new Map();for(const item of to.faiths||[])faiths.set(item.id,(faiths.get(item.id)||0)+previous*item.share/100);for(const item of from.faiths||[])faiths.set(item.id,(faiths.get(item.id)||0)+people*item.share/100);to.faiths=[...faiths].map(([id,count])=>({id,share:Math.round(count/total*100)})).filter(x=>x.share>0).sort((a,b)=>b.share-a.share);from.population-=people;to.population=total}
+ for(const {from,to,people:planned} of changes){const previous=to.population,people=Math.min(planned,Math.max(0,urbanCapacity(to)-previous));if(!people||from.population-people<1000)continue;const total=previous+people,faiths=new Map();for(const item of to.faiths||[])faiths.set(item.id,(faiths.get(item.id)||0)+previous*item.share/100);for(const item of from.faiths||[])faiths.set(item.id,(faiths.get(item.id)||0)+people*item.share/100);to.faiths=[...faiths].map(([id,count])=>({id,share:Math.round(count/total*100)})).filter(x=>x.share>0).sort((a,b)=>b.share-a.share);from.population-=people;to.population=total}
 }
