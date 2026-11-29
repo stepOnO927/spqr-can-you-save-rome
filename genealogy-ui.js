@@ -9,6 +9,7 @@ import {bindGenealogyPersonalActions} from './genealogy-personal-actions.js?v=wo
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {legendDossier,legendName,grantLegendHonor,EPITHETS} from './legend.js?v=world-main-merge-1';
 import {renderMissingSearch,bindMissingSearch} from './missing-search-ui.js?v=world-main-merge-1';
+import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const name=(id,zh)=>CHARACTER_CATALOG[id]?.name?.[zh?1:0]||(String(id).startsWith('fictional:')?(zh?'身份未记录的人物':'Unidentified person'):id);
