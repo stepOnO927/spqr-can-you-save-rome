@@ -64,4 +64,23 @@ try{
   console.log(`${side}: commander, march, battle, AI, second order verified`);
   await page.close();
  }
+ const page=await browser.newPage({viewport:{width:1600,height:1000}});
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {templatesFor}=await import('/legion-designer.js?v=world-main-merge-1');
+  const s=newGame('caesar'),template=templatesFor(s,'caesar')[0],unit=s.armies.find(a=>a.id==='xiii');
+  unit.formation={templateId:template.id,version:template.version,main:{...template.main},support:{...template.support},comp:{...template.main,...template.support}};
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+ });
+ await page.reload();
+ await selectMarker(page.locator('[data-army="xiii"]'),page);
+ const dossier=page.locator('#command-detail');
+ assert.match(await dossier.innerText(),/军团大队 ×10/);
+ assert.doesNotMatch(await dossier.innerText(),/cohort|roman_cavalry/);
+ await page.locator('#language').click();
+ assert.match(await dossier.innerText(),/Legionary cohort ×10/);
+ assert.doesNotMatch(await dossier.innerText(),/cohort:|roman_cavalry/);
+ await page.close();
+ console.log('Organized army composition is readable in both languages.');
 }finally{await browser.close()}
