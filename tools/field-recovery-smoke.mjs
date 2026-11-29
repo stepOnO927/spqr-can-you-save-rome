@@ -9,7 +9,7 @@ try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=faces-name-disagreement-1'),state=newGame('caesar');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),state=newGame('caesar');
   state.armies.find(army=>army.id==='xiii').men=346;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
