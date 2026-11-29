@@ -2,6 +2,8 @@
 
 This tracker records the state of the **independent development branch**. A working mechanic is not a claim that every phase directive has been fulfilled. The 49 BCE Roman campaign remains the main playable scenario.
 
+For a short requirement-by-requirement view of the supplied Phase X, XI, XII, XIV, XV, XVI and XVIII specifications and the achievement request, see [the completion audit](docs/completion-audit.md). This file keeps the detailed experiment history.
+
 ## Current unfinished checklist
 
 - **Grand-map clipped seam repair, 29 November 2026:** A follow-up geometry audit found independently clipped neighboring territory edges whose coordinates differed beyond the previous five-decimal equality check. Rounding the lookup key to four decimal places while keeping the original path endpoints raises matching shared segments from 155 to 238 and opening opposing-owner segments from 49 to 52. The same-owner cell boundaries remain hidden, and political and terrain modes keep the same current-owner frontier. All 719 rules and the complete local grand browser route passed; the public smoke now expects the repaired segment count and awaits the next production build. This repairs a narrow source-data seam, not the larger task of researching or redrawing the approximate operational polygons.
