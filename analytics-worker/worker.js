@@ -21,10 +21,13 @@ async function collect(request,env){
   const headers=cors(request),origin=request.headers.get('Origin');
   if(!allowedOrigin.has(origin))return json({error:'origin'},403,headers);
   if(Number(request.headers.get('Content-Length')||0)>8192)return json({error:'size'},413,headers);
+  // Fixed shared quota protects D1 without reading or storing visitor IP addresses.
+  if(!(await env.SESSION_GLOBAL_LIMIT.limit({key:'collect'})).success)return json({error:'rate_limit'},429,{...headers,'Retry-After':'60'});
   const raw=await request.text();
   if(new TextEncoder().encode(raw).byteLength>8192)return json({error:'size'},413,headers);
   let body;try{body=JSON.parse(raw)}catch{return json({error:'json'},400,headers)}
   if(!body||typeof body!=='object'||!body.sessionId||!/^[-a-f0-9]{36}$/i.test(body.sessionId)||!channels.has(body.channel)||!integer(body.sequence,1000000)||body.sequence<1||!clean(body.releaseVersion)||typeof body.context!=='object'||!body.context||typeof body.totals!=='object'||!body.totals||!Array.isArray(body.events)||body.events.length>16)return json({error:'payload'},400,headers);
+  if(!(await env.SESSION_ID_LIMIT.limit({key:body.sessionId})).success)return json({error:'rate_limit'},429,{...headers,'Retry-After':'60'});
   const t=body.totals;
   if(!integer(t.pageMs,86400000)||!integer(t.foregroundMs,86400000)||!integer(t.activeMs,86400000)||!integer(t.actions,100000)||t.activeMs>t.foregroundMs||t.foregroundMs>t.pageMs||!integer(body.turns,100000))return json({error:'totals'},400,headers);
   const sanitized=[];
@@ -64,7 +67,7 @@ async function dashboard(request,env,html=false){
   let basic='';try{if(auth.startsWith('Basic '))basic=atob(auth.slice(6))}catch{}
   if(!env.ADMIN_TOKEN||!(auth==='Bearer '+env.ADMIN_TOKEN||basic==='admin:'+env.ADMIN_TOKEN))return new Response('Authentication required',{status:401,headers:{'WWW-Authenticate':'Basic realm="SPQR private analytics"','Cache-Control':'no-store'}});
   const url=new URL(request.url),days=Math.min(90,Math.max(1,Number(url.searchParams.get('days'))||7)),since=Date.now()-days*86400000;
-  const [totals,channels,classes,eventsByName,recent,countries,difficulties,versions,medianRow,longest]=await Promise.all([
+  const [totals,channels,classes,eventsByName,recent,civilizations,difficulties,versions,medianRow,longest]=await Promise.all([
     env.DB.prepare('SELECT COUNT(*) sessions, SUM(game_started) starts, SUM(tutorial_completed) tutorial_completed, SUM(CASE WHEN actions=0 THEN 1 ELSE 0 END) no_gameplay, SUM(CASE WHEN active_ms>=120000 AND actions>=3 THEN 1 ELSE 0 END) engaged, AVG(page_ms) avg_page_ms, AVG(foreground_ms) avg_foreground_ms, AVG(active_ms) avg_active_ms FROM sessions WHERE last_seen>=?').bind(since).first(),
     env.DB.prepare('SELECT channel,COUNT(*) sessions FROM sessions WHERE last_seen>=? GROUP BY channel').bind(since).all(),
     env.DB.prepare('SELECT classification,COUNT(*) sessions FROM sessions WHERE last_seen>=? GROUP BY classification').bind(since).all(),
@@ -77,7 +80,7 @@ async function dashboard(request,env,html=false){
     env.DB.prepare('SELECT id,channel,classification,active_ms,actions,turns FROM sessions WHERE last_seen>=? ORDER BY active_ms DESC LIMIT 20').bind(since).all()
   ]);
   const median=medianRow?.median_active_ms||0;
-  const report={days,totals:{...totals,median_active_ms:median},channels:channels.results,classification:classes.results,events:eventsByName.results,countries:countries.results,difficulties:difficulties.results,versions:versions.results,longest:longest.results,recent:recent.results};
+  const report={days,totals:{...totals,median_active_ms:median},channels:channels.results,classification:classes.results,events:eventsByName.results,civilizations:civilizations.results,difficulties:difficulties.results,versions:versions.results,longest:longest.results,recent:recent.results};
   if(!html)return json(report);
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const table=(title,rows)=>`<section><h2>${title}</h2><table><tbody>${rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('')}</tbody></table></section>`;
@@ -85,7 +88,7 @@ async function dashboard(request,env,html=false){
   const summary=table('Sessions / 会话',[
     ['Recorded visits',totals.sessions],['Game starts',totals.starts||0],['Mean active time',mins(totals.avg_active_ms)],['Median active time',mins(median)],['No gameplay',totals.no_gameplay||0],['Tutorial completion rate',totals.starts?Math.round(100*(totals.tutorial_completed||0)/totals.starts)+'%':'—'],['Engaged sessions',totals.engaged||0]
   ]);
-  const page='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SPQR private analytics</title><style>body{font:16px/1.5 Georgia,serif;background:#192322;color:#efe2c6;max-width:1100px;margin:auto;padding:20px}h1,h2{color:#f0cf86}section{margin:24px 0}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #59615b;padding:6px 10px;overflow-wrap:anywhere}td:first-child{font-weight:bold}small{color:#c0b69e}</style><h1>SPQR private analytics</h1><small>Anonymous, opt-in sessions only · Last '+days+' days · Not a human identity count</small>'+summary+table('Classification',classes.results.map(x=>[x.classification,x.sessions]))+table('Build channels',channels.results.map(x=>[x.channel,x.sessions]))+table('Versions',versions.results.map(x=>[x.channel,x.version,x.count]))+table('Countries',countries.results.map(x=>[x.civilization,x.count]))+table('Difficulties',difficulties.results.map(x=>[x.difficulty,x.count]))+table('Gameplay events',eventsByName.results.map(x=>[x.name,x.count]))+table('Longest observed sessions',longest.results.map(x=>[x.id.slice(0,8),x.channel,x.classification,mins(x.active_ms),x.actions+' actions',x.turns+' turns']))+table('Recent anonymous sessions',recent.results.map(x=>[x.id.slice(0,8),x.channel,x.version,x.campaign||'—',x.civilization||'—',x.difficulty||'—',x.classification,mins(x.active_ms),x.turns+' turns']))+'</html>';
+  const page='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SPQR private analytics</title><style>body{font:16px/1.5 Georgia,serif;background:#192322;color:#efe2c6;max-width:1100px;margin:auto;padding:20px}h1,h2{color:#f0cf86}section{margin:24px 0}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #59615b;padding:6px 10px;overflow-wrap:anywhere}td:first-child{font-weight:bold}small{color:#c0b69e}</style><h1>SPQR private analytics</h1><small>Anonymous, opt-in sessions only · Last '+days+' days · Not a human identity count</small>'+summary+table('Classification',classes.results.map(x=>[x.classification,x.sessions]))+table('Build channels',channels.results.map(x=>[x.channel,x.sessions]))+table('Versions',versions.results.map(x=>[x.channel,x.version,x.count]))+table('Selected civilizations',civilizations.results.map(x=>[x.civilization,x.count]))+table('Difficulties',difficulties.results.map(x=>[x.difficulty,x.count]))+table('Gameplay events',eventsByName.results.map(x=>[x.name,x.count]))+table('Longest observed sessions',longest.results.map(x=>[x.id.slice(0,8),x.channel,x.classification,mins(x.active_ms),x.actions+' actions',x.turns+' turns']))+table('Recent anonymous sessions',recent.results.map(x=>[x.id.slice(0,8),x.channel,x.version,x.campaign||'—',x.civilization||'—',x.difficulty||'—',x.classification,mins(x.active_ms),x.turns+' turns']))+'</html>';
   return new Response(page,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
 }
 export default {
