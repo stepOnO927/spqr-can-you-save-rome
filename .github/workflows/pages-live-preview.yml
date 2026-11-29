@@ -5,6 +5,7 @@ on:
       - '.github/workflows/pages-live-preview.yml'
       - 'tools/pages-live-browser.mjs'
       - 'tools/integrated-panel-smoke.mjs'
+      - 'tools/roman-rations-smoke.mjs'
   workflow_dispatch:
     inputs:
       source_url:
@@ -36,3 +37,6 @@ jobs:
       - run: node tools/integrated-panel-smoke.mjs
         env:
           SPQR_URL: ${{ env.SPQR_TARGET_URL }}
+      - run: node tools/roman-rations-smoke.mjs
+        env:
+          SPQR_TEST_URL: ${{ env.SPQR_TARGET_URL }}

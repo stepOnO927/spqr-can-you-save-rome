@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 
-const base=process.env.SPQR_TEST_URL||'http://127.0.0.1:5173';
+const base=(process.env.SPQR_TEST_URL||'http://127.0.0.1:5173').replace(/\/$/,'');
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
@@ -14,6 +14,7 @@ try{
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
  await page.reload();await page.locator('[data-army="xiii"]').first().click();
+ assert.equal(await page.locator('#load-roman-rations').count(),1,JSON.stringify(await page.evaluate(()=>({url:location.href,setup:!!document.querySelector('.setup-panel'),activeTab:document.querySelector('[data-tab].active')?.getAttribute('data-tab'),panel:document.querySelector('.inspector')?.innerText.slice(0,500),selectedArmy:document.querySelector('.inspector .selected-army')?.innerText,markerCount:document.querySelectorAll('[data-army="xiii"]').length}))));
  assert.match(await page.locator('#load-roman-rations').innerText(),/装载一批行军口粮/);
  await page.locator('#load-roman-rations').click();await page.locator('#load-roman-rations').click();
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
