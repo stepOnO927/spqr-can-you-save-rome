@@ -7,13 +7,14 @@ import {resolve,extname,sep} from 'node:path';
 
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_ACTIVE_MONTHS||36);
+const commandNavy=process.env.SPQR_ACTIVE_NAVY==='1';
 assert.ok(Number.isInteger(months)&&months>=12&&months<=120);
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/senate-active-browser');
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 page.setDefaultTimeout(30000);
-const errors=[],missing=[],actions=[],snapshots=[],scouted=new Set(),reinforced=new Set();
+const errors=[],missing=[],actions=[],snapshots=[],navalActions=[],victories=[],scouted=new Set(),reinforced=new Set();
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const routes={
@@ -60,9 +61,30 @@ const choose=async(id,month)=>{
  actions.push({month,id,from:location,target,threat,action:'attack',assessment:assessment.slice(0,220)});
 };
 const advance=async()=>{
+ if(await page.locator('#victory-continue').isVisible()){
+  victories.push(await page.locator('.victory-choice').innerText());
+  await page.locator('#victory-continue').click();
+ }
  const before=await page.locator('#turn-date').innerText();
  await page.locator('#advance').click();
  await page.waitForFunction(previous=>document.querySelector('#turn-date')?.innerText!==previous,before,{timeout:30000});
+ if(await page.locator('#victory-continue').isVisible()){
+  victories.push(await page.locator('.victory-choice').innerText());
+  await page.locator('#victory-continue').click();
+ }
+};
+const orderNavy=async(month,kind,target)=>{
+ await page.locator('#naval').click();
+ const fleet='senate-adriatic',kindField=page.locator(`[data-order-kind="${fleet}"]`);
+ if(!await kindField.count())return false;
+ await kindField.selectOption(kind);
+ const targetField=page.locator(`[data-order-target="${fleet}"]`);
+ if(!await targetField.locator(`option[value="${target}"]`).count())return false;
+ await targetField.selectOption(target);
+ await page.locator(`[data-order="${fleet}"]`).click();
+ const feedback=await page.locator('#naval-feedback').innerText();
+ navalActions.push({month,kind,target,feedback});
+ return !feedback;
 };
 try{
  if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
@@ -81,13 +103,16 @@ try{
  await page.locator('#status').waitFor({state:'hidden',timeout:120000});
  assert.ok(await page.locator('.grand-site').count()>=80);
  for(let month=0;month<months;month++){
+  if(commandNavy&&month===0)assert.equal(await orderNavy(month,'recon','adriatic'),true,'a Senate player must be able to scout the Adriatic from the opening fleet');
+  if(commandNavy&&month===2)assert.equal(await orderNavy(month,'return','italiaS'),true,'the scouting fleet must be able to return to Brundisium');
+  if(commandNavy&&month===6)await orderNavy(month,'supply','t016');
   for(const id of ['pompey','spain','italy'])await choose(id,month);
   if(month===0)await page.screenshot({path:resolve(output,'opening-orders.png')});
   if(await page.locator('#advance').isDisabled())break;
   await advance();
   if(month%6===5){
    await page.locator('#save').click();
-   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,senateTerritories:state.regions.filter(region=>region.owner==='senate').length,treasury:state.factions.senate.treasury,food:state.factions.senate.food,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
+   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,senateTerritories:state.regions.filter(region=>region.owner==='senate').length,treasury:state.factions.senate.treasury,food:state.factions.senate.food,battles:state.battles.length,navalReportKinds:state.naval.reports.filter(report=>report.owner==='senate').map(report=>report.kind),navalOrder:state.naval.fleets.find(fleet=>fleet.id==='senate-adriatic')?.order?.kind||null,outcome:state.campaignOutcome?.winner||null}});
    snapshots.push(snapshot);console.log(JSON.stringify(snapshot));
    if(month===11||month===23){const savedDate=await page.locator('#turn-date').innerText();await page.locator('#load').click();assert.equal(await page.locator('#turn-date').innerText(),savedDate)}
   }
@@ -141,6 +166,11 @@ try{
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  assert.ok(actions.some(action=>action.action==='scouts'));
  assert.ok(actions.some(action=>action.action==='attack'));
+ if(commandNavy){
+  assert.ok(navalActions.some(action=>action.kind==='recon'&&!action.feedback)&&navalActions.some(action=>action.kind==='return'&&!action.feedback));
+  assert.ok(navalActions.some(action=>action.kind==='supply'&&!action.feedback),'the player must be able to send a supply convoy');
+  assert.ok(snapshots.some(snapshot=>snapshot.navalReportKinds.includes('supply-delivery')),'the convoy must deliver supplies in the simulation');
+ }
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- console.log(JSON.stringify({months,snapshots,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
+ console.log(JSON.stringify({months,snapshots,actionCounts,navalActions,victoryContinuations:victories.length,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
 }finally{await browser.close()}
