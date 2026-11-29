@@ -72,3 +72,11 @@ test('future-dated copies and an unarrived notice never become current knowledge
  terminateAgreement(s,id,'egypt');advanceMail(s,{receiveTreatyNotice});const letter=notice(s,'egypt');assert.ok(letter);assert.equal(letter.delivery,'traveling');
  const forged=structuredClone(letter);forged.delivery='received';forged.arrival=s.year*12+s.month+1;assert.equal(receiveTreatyNotice(s,forged),false);assert.ok(knownAgreement(s,'caesar','egypt','non_aggression'));assert.equal(knownRelation(s,'caesar','egypt'),old);
 });
+
+test('an unreceived notice cannot wake a planner by creating a formerly absent zero-standing relation key',()=>{
+ const s=newGame('caesar');assert.equal(Object.hasOwn(s.relations,'caesar:egypt'),false);
+ const result=proposeAgreement(s,'egypt','caesar','non_aggression');assert.ok(result.ok);observeDiplomacy(s);
+ const before=opportunityEvidenceSignature(s,'caesar'),standing=knownRelation(s,'caesar','egypt');assert.equal(standing,0);
+ assert.ok(terminateAgreement(s,result.agreement.id,'egypt').ok);assert.ok(Object.hasOwn(s.relations,'caesar:egypt'));
+ assert.equal(knownRelation(s,'caesar','egypt'),standing);assert.equal(opportunityEvidenceSignature(s,'caesar'),before);
+});

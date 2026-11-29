@@ -18,7 +18,7 @@ export function opportunityEvidenceSignature(s,actor){
  });
  const diplomacy=reportedDiplomacy(s,actor).filter(x=>x.status==='active'&&now(s)-(x.year*12+x.month)>=0&&now(s)-(x.year*12+x.month)<=24).map(x=>[x.id,x.kind,x.type??null]).sort();
  const agreements=knownTreatyDocuments(s,actor,'agreement').map(x=>[x.id,x.type]).sort();
- const relations=Object.entries(s.relations||{}).filter(([key])=>key.split(':').includes(actor)).map(([key])=>[key,knownRelation(s,actor,key.split(':').find(p=>p!==actor))]).sort(([a],[b])=>a.localeCompare(b));
+ const relations=Object.entries(s.relations||{}).filter(([key])=>key.split(':').includes(actor)).map(([key])=>[key,knownRelation(s,actor,key.split(':').find(p=>p!==actor))]).filter(([,standing])=>standing!==0).sort(([a],[b])=>a.localeCompare(b));
  const alliances=knownTreatyDocuments(s,actor,'alliance').map(x=>[...x.parties].sort()).sort();
  const ownArmies=s.armies.filter(a=>a.owner===actor&&a.men>0).map(a=>[a.id,a.region,Math.floor(a.men/5000)]).sort();
  // A changed report at an actual frontier can alter the set of opportunities.
