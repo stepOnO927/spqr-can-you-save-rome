@@ -195,6 +195,7 @@ jobs:
               node tools/reported-identity-snapshot-smoke.mjs
               node tools/office-age-uncertainty-smoke.mjs
               node tools/merge-map-switch-smoke.mjs
+              node tools/integrated-panel-smoke.mjs
               node tools/scenario-systems-smoke.mjs
               node tools/faction-save-transfer-smoke.mjs
               node tools/breakaway-identity-smoke.mjs

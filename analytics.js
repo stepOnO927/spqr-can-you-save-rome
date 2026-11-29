@@ -110,4 +110,6 @@ function createBrowserAnalytics(){
  return {track,setContext,setGameRunning,openPrivacy,snapshot:()=>({channel,version:releaseVersion,consent,totals:outbound(),gameStarted,tutorialCompleted,turns,classification:classifySession({knownTest:!!window.__SPQR_TEST_MODE,activeMs:meter.snapshot().activeMs,actions:meter.actions,signals:navigator.webdriver?['webdriver']:[]})})};
 }
 
-export const analytics=browser?createBrowserAnalytics():noop;
+const embedded=browser&&window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1';
+export const analytics=browser?(embedded?(window.parent.__SPQR_ANALYTICS||noop):createBrowserAnalytics()):noop;
+if(browser&&!embedded)window.__SPQR_ANALYTICS=analytics;
