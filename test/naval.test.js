@@ -486,6 +486,18 @@ test('a captured harbor cannot resupply, repair or train its former active fleet
  assert.equal(s.factions.senate.manpower,manpower,'lost harbor must not recruit sailors');
  assert.ok(messages.some(m=>m.en.includes('lost its harbor')&&m.zh.includes('失去港口')));
 });
+test('a naval training facility improves only a crewed active fleet and keeps experience after reload',()=>{
+ let s=newGrandGame('senate');const fleetId='senate-adriatic',f=s.naval.fleets.find(x=>x.id===fleetId),port=s.regions.find(r=>r.id===f.port);
+ port.buildings.push('naval-training');s.factions.senate.manpower=0;s.factions.senate.treasury=500;
+ for(const other of s.naval.fleets.filter(x=>x!==f))other.zone='western';
+ for(const pirate of s.naval.pirates)pirate.ships=0;
+ f.sailors=0;const initial=f.experience;
+ advanceNaval(s);assert.equal(f.experience,initial,'an empty fleet cannot train');
+ f.sailors=250;advanceNaval(s);assert.equal(f.experience,initial+2);
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));const loaded=s.naval.fleets.find(x=>x.id===fleetId);
+ advanceNaval(s);assert.equal(loaded.experience,initial+4);
+ loaded.reserve=true;advanceNaval(s);assert.equal(loaded.experience,initial+4,'a reserve fleet cannot train');
+});
 test('AI withdraws an unaffordable patrol to port before laying it up',()=>{
  const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='caesar');s.naval.fleets.find(x=>x.owner==='senate').zone='tyrrhenian';f.port=null;f.order={kind:'patrol',target:f.zone,path:[]};s.factions.caesar.treasury=20;advanceNaval(s);assert.equal(f.order?.kind,'return');advanceNaval(s);assert.equal(f.port,'cisalpine');assert.equal(f.reserve,true);
 });
