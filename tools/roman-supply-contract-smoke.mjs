@@ -36,7 +36,7 @@ try{
  assert.equal(saved.markets.supplyContracts[0].dispatched,2);
  assert.equal(saved.markets.shipments.filter(x=>x.contractId===contract.id).length,2);
  assert.equal(saved.markets.shipments[0].status,'delivered');
- await page.locator('#markets').click();await page.locator('#language').click();
+ await page.locator('#language').click();await page.locator('#markets').click();
  assert.match(await page.locator('#command-detail').innerText(),/定期供货约定/);
  await page.locator('[data-market-cancel-contract]').click();
  await page.locator('#market-contract-feedback button').click();

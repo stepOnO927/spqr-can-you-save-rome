@@ -125,6 +125,7 @@ Cloudflare Pages 文档：[Git 集成](https://developers.cloudflare.com/pages/c
 - 本地完整规则测试 1,823 项：1,822 通过、0 失败、1 项因本环境回环连接不可用而跳过。最新整合的 [托管 Pages 打包和真实浏览器检查](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46248625656) 通过：`dist/` 为 566 个公开文件、7.21 MiB，最大文件 1.09 MiB；审计排除内部文件和敏感配置，三个入口、存档保存与跨来源导入均通过。[Cloudflare 官方限制](https://developers.cloudflare.com/pages/platform/limits/)仍为单个静态文件最多 25 MiB，免费方案最多 20,000 个文件。
 - 审查预览的 `/`、`/map-lab/`、`/han/` 均返回 HTTP 200，每页一个 Web Analytics beacon。使用原 GitHub Pages 存档来源的[托管跨域浏览器验收](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46249554065)已通过：在仍公开的旧域名创建罗马与汉朝存档，分别导出到 Cloudflare 审查预览，导入并载入。前两次尝试分别遇到旧站资源短暂 503 和旧测试对旧站开局流程的假设，修正验收脚本后第三次完整通过。深入浏览器分区一条百日引导测试仍假设开局自动跳转 Map Lab，现已改成验证主战役同页启动，托管复测待完成。
 - 正式部署设置已核对：GitHub 仓库 `stepOnO927/spqr-can-you-save-rome`、生产分支 `main`、构建命令 `npm run build:pages`、输出 `dist`，非生产分支自动产生预览。私人 GitHub 源码也不会让已发给浏览器的 JavaScript 不可访问。
+- 公开 `main` 随后推进至 `cc7bf96e8`，加入补员上限、战场估计和王朝性能改进；审查分支已把这些改动纳入当前合并工作，定向 97 项规则测试通过。完整规则套件与托管浏览器复测仍在进行。旧浏览器第二分区的语言切换后市场面板测试步骤已更正。
 
 ## 切换验收清单
 
