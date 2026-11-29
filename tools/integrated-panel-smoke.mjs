@@ -13,6 +13,8 @@ try{
   await page.locator('#campaign-government').click();
   const campaign=page.frameLocator('#campaign-panel-frame');
   await campaign.locator('#step').waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+  assert.equal(await campaign.locator('html').getAttribute('lang'),'zh-CN');
   assert.equal(new URL(page.url()).pathname,'/map-lab/');
   await campaign.locator('#step').click();
   await page.locator('#campaign-panel-close').click();
@@ -26,6 +28,13 @@ try{
   await page.locator('#campaign-panel-close').click();
   await page.waitForFunction(()=>document.querySelector('#campaign-panel')?.hidden);
   assert.equal(await page.locator('#turn-date').textContent(),after);
+  await page.locator('#campaign-government').click();
+  await campaign.locator('#lang').click();
+  assert.equal(await campaign.locator('html').getAttribute('lang'),'en');
+  await page.locator('#campaign-panel-close').click();
+  await page.waitForFunction(()=>document.querySelector('#campaign-panel')?.hidden);
+  assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  assert.equal(await page.locator('#map-mode').inputValue(),'satisfaction');
   for(const [button,tab] of [['#campaign-focus','focus'],['#campaign-legions','legions'],['#campaign-plans','plans']]){
     await page.locator(button).click();
     await campaign.locator('[data-tab="'+tab+'"].active').waitFor();

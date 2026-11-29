@@ -1,3 +1,4 @@
+import {campaignYear} from '../campaign-date.js?v=calendar-1';
 // MANDATE OF HEAVEN inside the Roman campaign.
 //
 // The Han world is a complete NPC simulation (court, Liu succession, Xiongnu,
@@ -193,7 +194,7 @@ export function advanceHanWorld(s){
   const d={received:{year:s.year,month:s.month},origin:item.origin,en:item.en,zh:item.zh,kind:item.kind};w.known.dispatches.unshift(d);w.known.dispatches=w.known.dispatches.slice(0,60);
   if(!w.known.firstLive)w.known.firstLive={year:s.year,month:s.month};
   if(item.kind==='embassy_return'){w.embassy.status='returned';w.embassy.returned={year:s.year,month:s.month}}
-  romanLog(s,`Merchant report from the Seres (events of ${Math.abs(item.origin.year)} BCE): ${item.en}`,`赛里斯传闻（公元前${Math.abs(item.origin.year)}年之事）：${item.zh}`);
+  romanLog(s,`Merchant report from the Seres (events of ${campaignYear(item.origin.year)}): ${item.en}`,`赛里斯传闻（${campaignYear(item.origin.year,'zh')}之事）：${item.zh}`);
  }
  w.queue=w.queue.filter(x=>x.arrive>now);
 }

@@ -1,3 +1,4 @@
+import {campaignDate,campaignYear} from '../campaign-date.js?v=calendar-1';
 import '../version-ui.js';
 import {analytics} from '../analytics.js';
 import {localStore as localStorage} from '../safe-storage.js';
@@ -17,7 +18,7 @@ import {ownRulerHtml} from './ruler-ui.js';
 import {factionMark,identityStory} from '../identity.js?v=identity-encyclopedia-1';
 import {appoint,startAudit,knownAttributes,respondToDisaster,answerPolicyAdvice} from './court.js?v=han-1';
 import {init as initExperience,act as experienceAction,lesson as experienceLesson} from './experience.js?v=faces-name-disagreement-1';
-import {renderExperience} from './experience-ui.js?v=faces-name-disagreement-1';
+import {renderExperience} from './experience-ui.js?v=calendar-ui-1';
 const $=id=>document.getElementById(id),D=(en,zh)=>lang?zh:en,L=a=>Array.isArray(a)?a[lang]||a[0]:a;
 let lang=localStorage.getItem('spqr-han-lang')==='zh'?1:0,s=null,selected=null,army=null,pendingMarch=null,camera='all',mode='political',marketOpen=false,courtOpen=false,selectedCourt='shi-gao',hanTutorialStarted=false,hanTutorialCompleted=false;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,8 +35,8 @@ function navigateExperience(kind,id){
  else if(kind==='region'){const site=s.regions.find(r=>r.id===id)||s.regions.find(r=>r.owner===s.player&&r.frontier)||s.regions.find(r=>r.owner===s.player);if(site){selected=site.id}}
  render();
 }
-function date(){return lang?`公元前${Math.abs(s.year)}年${s.month}月`:`${Math.abs(s.year)} BCE · month ${s.month}`}
-function renderChronicle(){$('chronicle').innerHTML=`<h3>${D('Recent events','近期事件')}</h3>${s.log.slice(-6).reverse().map(e=>`<p>${esc(e.year||s.year)} · ${esc(L(e.text||e.message||e))}</p>`).join('')||`<p class="muted">${D('The campaign has just begun.','战役刚刚开始。')}</p>`}`}
+function date(){return lang?campaignDate(s.month,s.year,'zh'):`${campaignYear(s.year)} · month ${s.month}`}
+function renderChronicle(){$('chronicle').innerHTML=`<h3>${D('Recent events','近期事件')}</h3>${s.log.slice(-6).reverse().map(e=>`<p>${campaignDate(e.month??s.month,e.year??s.year,lang?'zh':'en')} · ${esc(L(e.text||e.message||e))}</p>`).join('')||`<p class="muted">${D('The campaign has just begun.','战役刚刚开始。')}</p>`}`}
 function merchantProtectionFeedback(result){message(result.ok?(result.request.status==='funded'?'Merchant escort funded.':'Protection request declined.'):`Request unavailable: ${marketReasonName(result.reason,0)}.`,result.ok?(result.request.status==='funded'?'已为商人支付一次护送费用。':'已拒绝商人的护路请求。'):`请求无法处理：${marketReasonName(result.reason,1)}。`);render()}
 function render(){
  document.documentElement.lang=lang?'zh-CN':'en';$('title').textContent=D('MANDATE OF HEAVEN · SILK ROAD','天命 · 丝路诸国');$('lang').textContent=lang?'English':'中文';$('save').textContent=D('Save','保存');$('load').textContent=D('Load','读取');$('campaignTitle').textContent=s?`${esc(L(FACTIONS[s.player]?.name))} · ${date()}`:D('Choose a polity','选择政体');
@@ -90,7 +91,7 @@ function render(){
   const assessment=knownAttributes(s,administrator.id),pending=s.court?.regionalRecommendations?.findLast(request=>request.region===r.id&&request.status==='pending');
   const competence=assessment?.competence==null?D('Not yet assessed','尚未评估'):String(assessment.competence),finding=assessment?.corruption==='proven'?D('Misconduct proven','已证实贪渎'):assessment?.corruption==='no_evidence'?D('No evidence found','未发现证据'):D('No finding','尚无结论');
   const relatives=[administrator.father,administrator.mother,...(administrator.spouse||[])].filter(id=>s.persons[id]).map(id=>L(s.persons[id].name));
-  detail+=`<section class="han-regional-administrator" data-administrator="${esc(administrator.id)}"><h4>${D('Commandery administrator','郡守')} · ${esc(L(administrator.name))}</h4>${portrait?`<img src="${esc(portrait)}" width="64" height="64" alt="">`:''}<p>${D('Appointed','任职于')} ${appointment?`${appointment.month}/${Math.abs(appointment.year)} ${appointment.year>0?'CE':'BCE'}`:D('an unrecorded date','未记载的日期')} · ${D('Original game character','游戏原创人物')}</p><p>${D('Family','家族')}: ${esc(relatives.length?relatives.join(D(', ','、')):D('No named relatives recorded','未记载具名亲属'))}</p><p>${D('Skill assessment','能力评估')}: ${esc(competence)} · ${D('Audit finding','稽查结论')}: ${esc(finding)}</p><p>${D('Responsible for local tax collection; actual revenue depends on this officeholder.','负责本郡征税；实际收入取决于任职者。')}</p>${pending?`<p data-regional-recommendation>${D(`Successor search: ${pending.remaining} months remaining.`,`继任察举：剩余${pending.remaining}个月。`)}</p>`:''}${s.player==='han'?`<button type="button" id="han-audit-administrator" ${auditing||s.factions.han.treasury<15?'disabled':''}>${D('Open audit · 15 treasury','启动稽查 · 国库15')}</button><button type="button" id="han-replace-administrator" ${pending||s.factions.han.treasury<15?'disabled':''}>${D('Seek a successor · 15 treasury · 3 months','察举继任郡守 · 15国库 · 3个月')}</button>`:''}</section>`;
+  detail+=`<section class="han-regional-administrator" data-administrator="${esc(administrator.id)}"><h4>${D('Commandery administrator','郡守')} · ${esc(L(administrator.name))}</h4>${portrait?`<img src="${esc(portrait)}" width="64" height="64" alt="">`:''}<p>${D('Appointed','任职于')} ${appointment?campaignDate(appointment.month,appointment.year,lang?'zh':'en'):D('an unrecorded date','未记载的日期')} · ${D('Original game character','游戏原创人物')}</p><p>${D('Family','家族')}: ${esc(relatives.length?relatives.join(D(', ','、')):D('No named relatives recorded','未记载具名亲属'))}</p><p>${D('Skill assessment','能力评估')}: ${esc(competence)} · ${D('Audit finding','稽查结论')}: ${esc(finding)}</p><p>${D('Responsible for local tax collection; actual revenue depends on this officeholder.','负责本郡征税；实际收入取决于任职者。')}</p>${pending?`<p data-regional-recommendation>${D(`Successor search: ${pending.remaining} months remaining.`,`继任察举：剩余${pending.remaining}个月。`)}</p>`:''}${s.player==='han'?`<button type="button" id="han-audit-administrator" ${auditing||s.factions.han.treasury<15?'disabled':''}>${D('Open audit · 15 treasury','启动稽查 · 国库15')}</button><button type="button" id="han-replace-administrator" ${pending||s.factions.han.treasury<15?'disabled':''}>${D('Seek a successor · 15 treasury · 3 months','察举继任郡守 · 15国库 · 3个月')}</button>`:''}</section>`;
  }
  if(r.owner===s.player){const t=templatesFor(s,s.player)[0],q=t?recruitQuote(s,s.player,r.id,t.id,500):null;detail+=`<button class="action" id="recruit" ${q?.ok?'':'disabled'}>${D('Recruit 500','征募500人')}</button><small>${q?.ok?recruitmentCost(q.quote):D('Unavailable: ','不可用：')+recruitmentShortage(q?.problems)}</small>`;
  }
