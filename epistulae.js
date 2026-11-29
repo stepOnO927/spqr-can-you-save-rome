@@ -340,6 +340,11 @@ export function syncAgentReleaseLetters(s){
  }
 }
 
+function recordSignedDispatch(message,stamp){
+ if(Number.isFinite(stamp?.year)&&Number.isInteger(stamp.month)&&stamp.month>=1&&stamp.month<=12)message.created={year:stamp.year,month:stamp.month};
+ else message.sentDateKnown=false;
+}
+
 export function syncCoalitionLetters(s){
  const mail=initializeMail(s);
  for(const x of s.world?.coalitionInvitations||[]){
@@ -358,7 +363,7 @@ export function syncCoalitionLetters(s){
     subject:accepted?['Defensive coalition concluded','防御联盟已成立']:['Coalition not concluded','联盟未能成立'],
     body:accepted?[`A dated charter against ${target[0]} arrived. Our court signed and paid 5 treasury locally; other courts’ later circumstances are unconfirmed.`, `收到针对${target[1]}的有日期联盟章程。本方已签署并在本地支付5国库；其他国家后续情况尚未确认。`]:['The charter arrived, but our own resources or commitments prevented signature. No membership cost was paid; notices are being posted.','章程已送达，但本方资源或义务阻止签署；未支付会费，已安排寄出通知。'],
     options:[],context:{kind:'coalition_result',invitationId:x.id}});
-   if(result.ok){x.resultMailId=result.letter.id;result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['coalition-result:'+x.id]=true}
+   if(result.ok){x.resultMailId=result.letter.id;recordSignedDispatch(result.letter,x.ratified||x.signedCopies[s.player].document.start);result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['coalition-result:'+x.id]=true}
   }
  }
 }
@@ -408,7 +413,7 @@ export function syncAgreementLetters(s){
   }
   if(x.signedCopy?.status==='received'&&!x.confirmationMailId){
    const accepted=x.status==='accepted',result=sendLetter(s,{threadId:x.threadId||x.incomingMailId,senderId:null,senderInstitution:x.actor,senderFaction:x.actor,recipient:s.player,category:'diplomatic',priority:'important',subject:accepted?['Agreement confirmed','条约已确认']:['Agreement not concluded','条约未能成立'],body:accepted?[`A signed copy of the proposed ${label[0]} has arrived. It records the sender’s dated commitment, not a fresh guarantee of the remote situation.`,`收到${label[1]}的正式副本。这是来信方在签署时作出的承诺，并非对远方现状的最新保证。`]:[`The proposed ${label[0]} could not be concluded under current conditions.`,`${label[1]}未能在当前条件下成立。`],options:[],confidentiality:x.secret?'secret':'ordinary',context:{kind:'agreement_confirmation',proposalId:x.id}});
-   if(result.ok){x.confirmationMailId=result.letter.id;result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received'}
+   if(result.ok){x.confirmationMailId=result.letter.id;recordSignedDispatch(result.letter,x.ratified||x.signedCopy.document.start||x.signedCopy.document.terms?.start);result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received'}
   }
  }
  for(const x of s.world?.agreementLetters||[]){if(x.actor!==s.player||x.phase!=='delivered'||!['accepted','refused'].includes(x.status)||x.mailId||mail.generated['agreement-result:'+x.id])continue;

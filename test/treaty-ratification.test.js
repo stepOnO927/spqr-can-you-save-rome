@@ -17,7 +17,7 @@ test('all courts ratify a returned acceptance locally; only the signed-copy reci
   s=upgradeSave(structuredClone(s));step(s);assert.equal(knownAgreement(s,'egypt','caesar','trade'),undefined);step(s);x=s.world.agreementLetters[0];
   assert.equal(x.status,'accepted','sender cannot know whether its signed copy arrived');
   assert.equal(!!knownAgreement(s,'egypt','caesar','trade'),x.signedCopy.status==='received');
-  if(human)assert.equal(receivedMail(s).filter(m=>m.context?.kind==='agreement_confirmation').length,x.signedCopy.status==='received'?1:0);
+  if(human){const copies=receivedMail(s).filter(m=>m.context?.kind==='agreement_confirmation');assert.equal(copies.length,x.signedCopy.status==='received'?1:0);if(copies.length){assert.deepEqual(copies[0].created,x.ratified);assert.ok(copies[0].arrival>copies[0].created.year*12+copies[0].created.month)}}
  }
 });
 

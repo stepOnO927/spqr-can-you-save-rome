@@ -18,7 +18,7 @@ test('invitation and confirmation travel before a consenting player pays or join
  assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_offer').length,1);assert.ok(reply(s,'accept_coalition').ok);assert.equal(s.factions.caesar.treasury,treasury);assert.deepEqual(s.wars,wars);
  s=upgradeSave(structuredClone(s));step(s);step(s);assert.equal(s.factions.caesar.treasury,treasury);assert.equal(knownTreatyDocuments(s,'caesar','coalition').length,0);step(s);step(s);
  assert.equal(s.world.coalitionInvitations[0].status,'accepted');assert.equal(s.factions.caesar.treasury,treasury-5);assert.equal(s.coalitions[0].contributions.caesar.policy,'diplomacy');assert.deepEqual(s.wars,wars);
- assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_result').length,1);syncCoalitionLetters(s);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_result').length,1);
+ const result=receivedMail(s).find(m=>m.context?.kind==='coalition_result');assert.ok(result);assert.deepEqual(result.created,s.world.coalitionInvitations[0].ratified);assert.ok(result.arrival>result.created.year*12+result.created.month);syncCoalitionLetters(s);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_result').length,1);
 });
 test('lost invitations, refusals and insufficient resources never enroll the player',()=>{
  let s=setup();step(s,()=>0);step(s,()=>0);step(s);step(s);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_offer').length,0);assert.equal(s.coalitions?.length||0,0);
