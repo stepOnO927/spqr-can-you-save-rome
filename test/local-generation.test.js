@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
-import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork,strongmanIndependenceAssessment,attemptStrongmanIndependence,strongmanFactionEconomy} from '../local-polities.js';
+import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork,strongmanIndependenceAssessment,attemptStrongmanIndependence,strongmanFactionEconomy,strongmanReconciliationQuote,offerStrongmanReconciliation} from '../local-polities.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-merge-1';
 import {createFictionalPerson,proposeMarriage} from '../dynasties.js?v=world-main-merge-1';
@@ -362,6 +362,50 @@ test('a founded household passes local rule only to an existing adult child pres
  assert.deepEqual(village.village.leader,chief.ruler.name);assert.equal(FACTIONS[chief.id].ruler[0],'Local household heir');
  assert.equal(s.regions.find(region=>region.id===chief.theater).owner,legal);
  assert.equal(inspectState(s).filter(item=>item.severity==='fatal').length,0);
+});
+
+test('a funded armistice can reconcile an independent household without annexing its court or village',()=>{
+ const {s,chief,village}=independenceFixture(2000),legal=chief.legalSovereign;
+ assert.equal(attemptStrongmanIndependence(s,chief).succeeded,true);
+ s.armies.push({id:'test-host-garrison',name:['Host garrison','宗主驻军'],owner:legal,region:chief.theater,men:6000,morale:70,skill:2,experience:0,commander:['Test','测试'],move:null,siege:null});
+ const originalHost=s.factions[legal].treasury,originalCourt=s.factions[chief.id].treasury;
+ assert.equal(strongmanReconciliationQuote(s,chief.id,legal).ok,true);
+ assert.equal(offerStrongmanReconciliation(s,chief.id,legal).ok,true);
+ assert.equal(s.factions[legal].treasury,originalHost-8);
+ assert.equal(inspectState(s).filter(item=>item.code==='invalid-strongman-reconciliation').length,0);
+ const forged=JSON.parse(JSON.stringify(s));localEntity(forged,chief.id).reconciliationOffer.escrow=500;
+ assert.equal(inspectState(forged).filter(item=>item.code==='invalid-strongman-reconciliation').length,1);
+ advanceLocalEntities(s);assert.equal(chief.reconciliationOffer.remaining,2,'the same month cannot advance the envoy');
+ s.month++;advanceLocalEntities(s);assert.equal(chief.reconciliationOffer.remaining,1);
+ s.month++;advanceLocalEntities(s);
+ assert.equal(chief.lastReconciliation.accepted,true);assert.equal(chief.reconciledWith,legal);
+ assert.equal(s.wars.some(war=>war.includes(chief.id)&&war.includes(legal)),false);
+ assert.equal(s.factions[chief.id].treasury,originalCourt+5);
+ assert.equal(s.world.localPolityObjectives[chief.id].kind,'hold_autonomous_court');
+ assert.equal(s.regions.find(region=>region.id===chief.theater).owner,legal);assert.equal(chief.controller,chief.id);assert.equal(village.controller,chief.id);
+ assert.equal(chief.allegiance,null);assert.equal(chief.legalSovereign,legal);
+ assert.equal(localSiegeQuote(s,chief.id,'test-host-garrison',legal).reason,'not_at_war');
+ assert.ok(s.mail.messages.some(letter=>letter.context?.kind==='strongman_reconciliation'&&letter.context.accepted));
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(saved.world.localPolityObjectives[chief.id].kind,'hold_autonomous_court');
+ tick(saved);assert.equal(localEntity(saved,chief.id).reconciledWith,legal);
+ assert.equal(inspectState(saved).filter(item=>item.severity==='fatal').length,0);
+});
+
+test('a refused or stale armistice returns its escrow and keeps the household polity distinct',()=>{
+ for(const changedHost of [false,true]){
+  const {s,chief}=independenceFixture(2000),legal=chief.legalSovereign;
+  assert.equal(attemptStrongmanIndependence(s,chief).succeeded,true);
+  for(const army of s.armies.filter(unit=>unit.owner===legal&&unit.region===chief.theater))army.region='roma';
+  const before=s.factions[legal].treasury;
+  assert.equal(offerStrongmanReconciliation(s,chief.id,legal).ok,true);
+  if(changedHost)s.regions.find(region=>region.id===chief.theater).owner='senate';
+  s.month++;advanceLocalEntities(s);s.month++;advanceLocalEntities(s);
+  assert.equal(chief.lastReconciliation.accepted,false);
+  assert.equal(s.factions[legal].treasury,before-3);
+  assert.equal(s.wars.some(war=>war.includes(chief.id)&&war.includes(legal)),true);
+  assert.ok(s.factions[chief.id]);assert.equal(chief.independentFactionId,chief.id);
+  assert.equal(strongmanReconciliationQuote(s,chief.id,legal).ok,false);
+ }
 });
 
 test('a chief cannot enter court after host control changes during the escort',()=>{

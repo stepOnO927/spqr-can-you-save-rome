@@ -5,6 +5,7 @@ import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
+import {observeOwnBilateralWar} from './treaty-observation.js?v=treaty-observation-1';
 
 // Settlement control is stored inside its host theater. An autonomous city
 // does not transfer the whole theater, and its point is not a border polygon.
@@ -303,7 +304,10 @@ export function attemptStrongmanIndependence(state,entity){
   state.world.localPolityObjectives||={};state.world.localPolityObjectives[id]={kind:'defend_local_domain',theater:region.id,host:assessment.host,startedAt:{year:state.year,month:state.month}};
   state.armies.push({id:`local-field:${id}`,name:['Household retinue','地方家族部曲'],owner:id,region:region.id,men:field,morale:Math.min(85,55+entity.strategy*4),skill:Math.max(1,Math.floor(entity.strategy/2)),experience:0,commander:[...entity.ruler.name],move:null,siege:null});
   state.relations[[id,assessment.host].sort().join(':')]=-50;
-  if(!state.wars.some(war=>war.includes(id)&&war.includes(assessment.host)))state.wars.push([id,assessment.host]);
+  if(!state.wars.some(war=>war.includes(id)&&war.includes(assessment.host))){
+   state.wars.push([id,assessment.host]);observeOwnBilateralWar(state,id,assessment.host);
+   state.world.warGenerations||={};const key=[id,assessment.host].sort().join(':');state.world.warGenerations[key]=(state.world.warGenerations[key]||0)+1;
+  }
   state.knowledge||={};
   for(const actor of Object.keys(state.factions)){
    state.knowledge[actor]||={};state.knowledge[actor][id]||={reportedLeaders:[],reports:[],sightings:{}};
@@ -324,6 +328,52 @@ export function attemptStrongmanIndependence(state,entity){
   if(sent.ok){sent.letter.arrival=now(state);sent.letter.delivery='received'}
  }
  return {ok:true,succeeded,factionId:succeeded?entity.id:null,chance:assessment.chance};
+}
+
+export function strongmanReconciliationQuote(state,id,actor=state.player){
+ const entity=localEntity(state,id),region=entity&&host(state,entity),court=state.factions?.[id],hostCourt=state.factions?.[actor];
+ if(!entity?.independentFactionId||entity.independentFactionId!==id||!court||!hostCourt||region?.owner!==actor||actor===id)return {ok:false,reason:'authority'};
+ if(entity.controller!==id||entity.siege||entity.pending||entity.reconciliationOffer)return {ok:false,reason:'busy'};
+ if(!state.wars.some(war=>war.includes(actor)&&war.includes(id)))return {ok:false,reason:'not_at_war'};
+ if(localDiscoveryLevel(state,actor,id)<LOCAL_DISCOVERY_LEVELS.identified)return {ok:false,reason:'unknown'};
+ if(entity.lastReconciliationAt&&now(state)-(entity.lastReconciliationAt.year*12+entity.lastReconciliationAt.month)<12)return {ok:false,reason:'cooldown'};
+ if(hostCourt.treasury<8)return {ok:false,reason:'resources'};
+ return {ok:true,treasury:8,months:2};
+}
+
+export function offerStrongmanReconciliation(state,id,actor=state.player){
+ const quote=strongmanReconciliationQuote(state,id,actor);if(!quote.ok)return quote;
+ const entity=localEntity(state,id);state.factions[actor].treasury-=quote.treasury;
+ entity.reconciliationOffer={actor,remaining:quote.months,lastAdvancedAt:now(state),sentYear:state.year,sentMonth:state.month,escrow:5};
+ entity.lastReconciliationAt={year:state.year,month:state.month};
+ return {ok:true,months:quote.months,cost:quote.treasury};
+}
+
+function settleStrongmanReconciliation(state,entity,region){
+ const offer=entity.reconciliationOffer;if(!offer||offer.lastAdvancedAt===now(state))return;
+ offer.lastAdvancedAt=now(state);if(--offer.remaining>0)return;
+ const actor=offer.actor,court=state.factions[entity.id],hostCourt=state.factions[actor];
+ const valid=!!(court&&hostCourt&&region.owner===actor&&entity.controller===entity.id&&!entity.siege&&
+  state.wars.some(war=>war.includes(actor)&&war.includes(entity.id)));
+ const field=state.armies.filter(army=>army.owner===entity.id&&army.men>0).reduce((sum,army)=>sum+army.men,0);
+ const hostForce=state.armies.filter(army=>army.owner===actor&&army.region===region.id&&army.men>0).reduce((sum,army)=>sum+army.men,0);
+ const chance=Math.max(.15,Math.min(.85,.38+(hostForce-field)/5000+(55-court.stability)*.003+(40-court.food)*.002-(entity.influence-50)*.002));
+ const accepted=valid&&roll(entity)<chance;
+ if(accepted){
+  court.treasury+=offer.escrow;
+  state.wars=state.wars.filter(war=>!(war.includes(actor)&&war.includes(entity.id)));
+  state.relations[[actor,entity.id].sort().join(':')]=15;
+  entity.reconciledWith=actor;entity.lastReconciliation={actor,accepted:true,year:state.year,month:state.month};
+  state.world.localPolityObjectives[entity.id]={...state.world.localPolityObjectives[entity.id],kind:'hold_autonomous_court',reconciledAt:{year:state.year,month:state.month}};
+ }else{
+  if(hostCourt)hostCourt.treasury+=offer.escrow;
+  entity.lastReconciliation={actor,accepted:false,year:state.year,month:state.month,reason:valid?'refused':'conditions_changed'};
+ }
+ entity.reconciliationOffer=null;
+ if(actor===state.player){const sent=sendLetter(state,{senderFaction:actor,senderInstitution:actor,recipient:actor,category:'government',priority:'important',source:region.id,
+  subject:accepted?[`Armistice with ${entity.name[0]}`,`与${entity.name[1]}达成停战`]:[`No armistice with ${entity.name[0]}`,`与${entity.name[1]}未达成停战`],
+  body:accepted?[`The household court accepted five treasury and ended its war with us. It keeps its own court, village and retinue; the theater's legal owner did not change.`,`地方宫廷收取五国库并结束与本方的战争。其宫廷、村落和部曲仍由自己掌管，战区法理归属未变。`]:[`The household court did not accept the armistice, or control changed before the envoy returned. Five treasury was refunded; three treasury was spent on the envoy.`,`地方宫廷未接受停战，或使者返回前控制局势已变化。五国库已退还，三国库信使费已支出。`],
+  options:['acknowledge'],eventId:`strongman-reconciliation:${entity.id}:${offer.sentYear}:${offer.sentMonth}`,context:{kind:'strongman_reconciliation',polityId:entity.id,accepted}});if(sent.ok){sent.letter.arrival=now(state);sent.letter.delivery='received'}}
 }
 export function localEntityRevenue(state, actor) {
   let revenue = 0;
@@ -565,6 +615,7 @@ export function offerLocalSubmission(state, id, actor = state.player) {
 export function localSiegeQuote(state, id, armyId, actor = state.player) {
   const entity = localEntity(state, id), army = state.armies.find(unit => unit.id === armyId);
   if(entity?.type==='nomadic')return {ok:false,reason:'mobile_camp'};
+  if(entity?.independentFactionId&&!state.wars.some(war=>war.includes(actor)&&war.includes(entity.id)))return {ok:false,reason:'not_at_war'};
   if (entity?.overlord === actor) return {ok: false, reason: 'own_subject'};
   const eligible = entity?.controller === entity?.id || entity?.type === 'roman_town' && state.wars.some(pair => pair.includes(actor) && pair.includes(entity.controller));
   if (!entity || !eligible || entity.controller === actor || entity.siege || !army || army.owner !== actor || army.region !== entity.theater || army.move || army.siege || army.men < entity.militia * 1.5) return {ok: false, reason: 'army_or_resistance'};
@@ -675,6 +726,7 @@ export function advanceLocalEntities(state) {
     }
     if(entity.type==='strongman'&&entity.procedural){
       settleLocalCareer(state,entity,region);
+      settleStrongmanReconciliation(state,entity,region);
       const rulerAlive=state.world?.localRulers?.[entity.ruler?.id]?.alive!==false;
       const network=strongmanNetwork(state,entity);
       if(rulerAlive&&state.month===12&&entity.lastNetworkAt!==now(state)){
