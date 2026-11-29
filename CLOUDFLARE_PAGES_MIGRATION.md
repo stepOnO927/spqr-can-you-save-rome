@@ -2,7 +2,7 @@
 
 ## 当前审查状态（2026-11-29）
 
-Cloudflare 控制台于 11 月 29 日直接确认：Pages 项目已连接 `stepOnO927/spqr-can-you-save-rome`，生产分支为 `main`，自动部署已启用，构建命令为 `npm run build:pages`、输出为 `dist`。审查提交 `107308470` 的[独立预览部署](https://b704f123.spqr-can-you-save-rome.pages.dev/)状态为成功，日志显示 570 个文件已发布、总量 7.26 MiB、最大文件 1.09 MiB；控制台的上传文件清单也显示 570 项。随后草稿分支修复了附属国援军按钮可能显示外国实时资源的隐私问题，并合入公开 `main` 的地图标记恢复检查；这些后续提交仍须分别完成托管回归。Cloudflare 生产站仍运行公开 `main`，本草稿未切换旧站域名或仓库可见性。
+Cloudflare 控制台于 11 月 29 日直接确认：Pages 项目已连接 `stepOnO927/spqr-can-you-save-rome`，生产分支为 `main`，自动部署已启用，构建命令为 `npm run build:pages`、输出为 `dist`。最新审查提交 `4a66207c3` 的[独立预览部署](https://7e92ae0d.spqr-can-you-save-rome.pages.dev/)状态为成功；实际构建日志显示 570 个文件已发布、总量 7.27 MiB、最大文件 1.09 MiB。[托管 Pages 包与公开文件审计](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46267710142)以及[旧 GitHub Pages 到 Cloudflare 的真实浏览器迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46267710166)通过。后者覆盖罗马与汉朝存档、三个入口、地图内战役面板及每页一份分析 beacon。[完整规则套件](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46267710058)通过 1,877/1,877；36 个月、汉朝地图选择、Poki 和独立浏览器专题通过。三组[深入浏览器回归](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46267710066)全部通过，覆盖教程、联盟、城邦、意大利城镇、远征、主战役与地图切换及存读档。Cloudflare 生产站仍运行公开 `main`，本草稿未切换旧站域名或仓库可见性。
 
 此前审查提交 `891fce520`，已纳入公开 `main` 至 `32350f26c`，但**尚未合并**。[Pages 打包、公开文件审计及三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017832)通过：`dist/` 为 **570 个公开文件、7.26 MiB、最大单文件 1.09 MiB**。[Cloudflare 真实预览](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017849)通过旧 GitHub Pages → 新域名的罗马和汉朝存档转移、重复导入保护、未知键拒绝、`/`、`/map-lab/`、`/han/`、单份分析 beacon，以及地图内战役面板往返。[汉朝地图选择](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017934)和[36 个月浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017939)也通过；[完整规则套件](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017949)通过 **1,877/1,877**。部分深入浏览器仍在修复和复测。完整玩法通过并获得明确切换批准前，不得切换域名或把仓库设为私有。当前公开 `main`、GitHub Pages 发布源及旧站部署未改动。
 
@@ -139,14 +139,14 @@ Cloudflare Pages 文档：[Git 集成](https://developers.cloudflare.com/pages/c
 
 ## 切换验收清单
 
-深入浏览器回归 [46252967046](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46252967046) 在两个分区找到市场面板语言切换和联盟冲突提示持续时间的问题，第三分区还沿用“地图读档会跳转页面”的旧测试假设。两处界面代码及读档测试已修正，须等待新提交的托管回归通过；该旧运行不能作为切换通过证据。
+较早的深入浏览器回归 [46252967046](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46252967046) 找到市场面板语言切换、联盟冲突提示持续时间及地图原地读档的旧测试假设。相关界面和测试已修正；当前提交的[三组完整浏览器回归](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46267710066)全部通过。
 
-- [x] 审查分支已纳入公开 `main` 至 `35094a2c5`。最新整合包的 Pages 打包、公开目录、三个入口和跨来源存档测试通过；旧站到 Cloudflare 预览的真实浏览器存档迁移及地图内事务、军粮、征兵流程也已通过。最新托管规则套件 1,832/1,832 通过；深入浏览器分区仍待最终结果。
+- [x] 审查分支已纳入公开 `main` 至 `7346aba6a`。最新 Pages 包、公开目录、三个入口和旧站到 Cloudflare 预览的罗马及汉朝存档迁移通过；地图内事务与军粮、征兵流程也已在预览验证。最新托管规则套件 1,877/1,877、三组深入浏览器回归均通过。
 - [ ] 完成草稿 PR 人工审查并获得明确上线批准后，才合并到 `main`，并核对旧 GitHub Pages 更新后的状态。
-- [x] 2026-11-24 只读核对：GitHub 仓库仍为 public，原 GitHub Pages 主入口可访问；未触碰旧部署。
+- [x] 2026-11-29 只读核对：GitHub API 显示仓库仍为 public、默认分支 `main` 且启用 Pages；原 GitHub Pages 主入口由迁移浏览器验收读取，未触碰旧部署。
 - [x] Cloudflare Pages `main` / `dist` 部署成功；生产站和审查分支预览的 `/`、`/map-lab/`、`/han/` 均通过真实地址浏览器检查。审查分支仍未合入 `main`，因此生产站目前不是最终玩法版本。
 - [x] 审查分支 `dist/` 的公开文件清单、单文件大小、站内资源、三个入口的控制台及每页恰好一个 Web Analytics beacon 已复核；正式域名切换后须重做线上核对。
-- [x] 旧 GitHub Pages 到 Cloudflare 预览的临时罗马与汉朝存档成功导入和载入；重复导入保留已有栏位，未知键被拒绝。[线上证据](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/45411656511)。切换正式域名后再做一次玩家迁移复核。
+- [x] 旧 GitHub Pages 到 Cloudflare 预览的临时罗马与汉朝存档成功导入和载入；重复导入保留已有栏位，未知键被拒绝。[最新线上证据](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46267710166)。切换正式域名后再做一次玩家迁移复核。
 - [ ] 正式域名与分析数据核对通过，且得到明确切换批准。
 - [ ] 切换后再次确认全部入口和旧站点状态；只有再次明确批准才把 GitHub 仓库改为 private。改为 private 后核对 Cloudflare GitHub App 仍有该仓库访问权，并用新的无害提交验证自动构建；浏览器端脚本仍为公开可读。
 
