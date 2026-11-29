@@ -1,11 +1,13 @@
 // A player-command route from the untouched 49 BCE Senate opening. Decisions
 // use own resources, public ownership and dated scouting; no enemy army truth.
 import assert from 'node:assert/strict';
-import {newGrandGame,tick,moveArmy,previewMarch,queueShip,startConstruction,constructionCheck,purchaseMaterials,upgradeSave,region,respondCivilSettlement} from '../engine.js';
+import {newGrandGame,tick,moveArmy,previewMarch,queueShip,orderFleet,reportedHostileFleets,startConstruction,constructionCheck,purchaseMaterials,upgradeSave,region,respondCivilSettlement} from '../engine.js';
 import {sendScouts,probePositions,requestReinforcements,assessment} from '../reconnaissance.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {revealedAchievements} from '../achievement-system.js';
 
+const months=Math.max(72,Math.min(120,Number(process.env.SPQR_DIRECTED_MONTHS)||72));
+const commandNavy=process.env.SPQR_DIRECTED_NAVAL==='1';
 let state=newGrandGame('senate');state.seed=2654435761;
 const events=[],seenBattles=new Set();
 const act=(name,result)=>{events.push({date:`${state.year}/${state.month}`,name,ok:!!result?.ok,reason:result?.reason||null});return !!result?.ok};
@@ -13,8 +15,9 @@ assert.ok(act('Scout Cisalpine before choosing an offensive',sendScouts(state,'i
 assert.ok(act('Commission a third transport at Brundisium',queueShip(state,'senate','italiaS','transport')));
 assert.ok(act('Withdraw Pompey along the Appian route',moveArmy(state,'pompey','italiaS')));
 let firstCrossing=false,reinforced=false,returnCrossing=false,capacityBlocked=false,shipyardStarted=false,secondShipQueued=false,romeScout=false,romeAttack=false;
+let navalRecon=false,navalPursuit=false,navalReturn=false,navalSupply=false,pursuitAt=null;
 const frontScouts=new Map(),frontProbes=new Set();
-for(let turn=0;turn<72&&!state.achievementState.finalized;turn++){
+for(let turn=0;turn<months&&!state.achievementState.finalized;turn++){
  if(state.pendingCivilSettlement)act('Decline settlement and continue',respondCivilSettlement(state,false));
  const pompey=state.armies.find(a=>a.id==='pompey'),fleet=state.naval.fleets.find(f=>f.id==='senate-adriatic');
  if(!firstCrossing&&pompey?.region==='italiaS'&&!pompey.move){firstCrossing=act('Embark 8,800 for Dyrrhachium',moveArmy(state,'pompey','epirus'))}
@@ -65,6 +68,17 @@ for(let turn=0;turn<72&&!state.achievementState.finalized;turn++){
   events.push({date:`${state.year}/${state.month}`,name:'Pre-battle assessment',risk:intel?.risk,confidence:intel?.report?.confidence||null,reportedRange:intel?.report?[intel.report.min,intel.report.max]:null});
   if(intel?.report&&intel.report.age<=3)romeAttack=act('Attack Rome after dated reconnaissance',moveArmy(state,'pompey','roma'));
  }
+ if(commandNavy&&returnCrossing){
+  const merchant=state.naval.fleets.find(f=>f.id==='market-africa');
+  if(!navalSupply&&merchant?.port==='africa'&&!merchant.order&&region(state,'italiaS').owner==='senate'&&state.factions.senate.food>=30)navalSupply=act('Ship army provisions from Africa to Brundisium',orderFleet(state,'senate',merchant.id,'supply','italiaS'));
+  if(!navalRecon&&fleet?.port==='italiaS'&&!fleet.order&&fleet.hull>=40)navalRecon=act('Reconnoiter the Adriatic after the army lands',orderFleet(state,'senate',fleet.id,'recon','adriatic'));
+  if(navalRecon&&!navalPursuit&&!navalReturn&&fleet&&!fleet.port&&!fleet.order){
+   const sighting=reportedHostileFleets(state,'senate').find(r=>r.zone==='adriatic'&&state.year*12+state.month-(r.year*12+r.month)<=2);
+   if(sighting){navalPursuit=act('Pursue a dated Adriatic fleet report',orderFleet(state,'senate',fleet.id,'pursue',sighting.id));if(navalPursuit)pursuitAt=turn}
+   else if(turn>=30)navalReturn=act('Return after inconclusive Adriatic reconnaissance',orderFleet(state,'senate',fleet.id,'return','italiaS'));
+  }
+  if(navalPursuit&&!navalReturn&&pursuitAt!=null&&turn-pursuitAt>=4&&fleet?.hull>0&&!fleet.order?.armyId)navalReturn=act('Return the squadron after its reported-fleet pursuit',orderFleet(state,'senate',fleet.id,'return','italiaS'));
+ }
  tick(state);
  for(const battle of state.battles||[])if(!seenBattles.has(battle.id)){
   seenBattles.add(battle.id);
@@ -84,4 +98,8 @@ for(let turn=0;turn<72&&!state.achievementState.finalized;turn++){
  }
 }
 assert.ok(firstCrossing&&reinforced&&capacityBlocked&&shipyardStarted&&secondShipQueued&&returnCrossing,'the chosen campaign must solve the real lift shortage, not alter army numbers');
-console.log(JSON.stringify({date:`${state.year}/${state.month}`,phase:{firstCrossing,reinforced,capacityBlocked,shipyardStarted,secondShipQueued,returnCrossing,romeScout,romeAttack},pompey:state.armies.find(a=>a.id==='pompey')&&{region:state.armies.find(a=>a.id==='pompey').region,men:state.armies.find(a=>a.id==='pompey').men},fleet:state.naval.fleets.find(f=>f.id==='senate-adriatic')&&{port:state.naval.fleets.find(f=>f.id==='senate-adriatic').port,ships:state.naval.fleets.find(f=>f.id==='senate-adriatic').ships},rome:region(state,'roma').owner,battles:state.battles.length,navalBattles:state.naval.reports.filter(r=>r.kind==='battle').length,outcome:state.achievementState.result||state.campaignOutcome?.winner||'ongoing',events},null,2));
+if(commandNavy){
+ assert.ok(navalRecon&&navalPursuit&&navalReturn&&navalSupply,'the directed naval route must complete reconnaissance, dated pursuit, safe return and army provisioning');
+ assert.ok(state.naval.reports.some(report=>report.kind==='supply-delivery'&&report.owner==='senate'),'the supply order must deliver real food');
+}
+console.log(JSON.stringify({date:`${state.year}/${state.month}`,phase:{firstCrossing,reinforced,capacityBlocked,shipyardStarted,secondShipQueued,returnCrossing,romeScout,romeAttack,navalRecon,navalPursuit,navalReturn,navalSupply},pompey:state.armies.find(a=>a.id==='pompey')&&{region:state.armies.find(a=>a.id==='pompey').region,men:state.armies.find(a=>a.id==='pompey').men},fleet:state.naval.fleets.find(f=>f.id==='senate-adriatic')&&{port:state.naval.fleets.find(f=>f.id==='senate-adriatic').port,ships:state.naval.fleets.find(f=>f.id==='senate-adriatic').ships},rome:region(state,'roma').owner,battles:state.battles.length,navalBattles:state.naval.reports.filter(r=>r.kind==='battle').length,navalReports:state.naval.reports.length,navalHistory:state.naval.reports.map(r=>({date:String(r.year)+"/"+String(r.month),kind:r.kind,owner:r.owner,zone:r.zone,winner:r.winner,port:r.port})),treasury:state.factions.senate.treasury,food:state.factions.senate.food,outcome:state.achievementState.result||state.campaignOutcome?.winner||'ongoing',events},null,2));
