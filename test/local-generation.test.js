@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
-import {localOfferChance,advanceLocalEntities,advanceLocalTrade,localEntity,localTradeOpen,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork} from '../local-polities.js';
+import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork} from '../local-polities.js';
 import {officeCandidates} from '../office-system.js?v=world-main-merge-1';
 import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from '../local-discovery.js';
@@ -231,6 +231,16 @@ test('a loyal local chief reaches the court after a paid escort and becomes an e
  assert.equal(inspectState(s).filter(item=>item.code==='invalid-strongman-career').length,0);
  const saved=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(localEntity(saved,chief.id).careerPersonId,id);assert.ok(initializeCursus(saved).talents.some(talent=>talent.id===id));assert.equal(inspectState(saved).filter(item=>item.code==='invalid-strongman-career').length,0);
  assert.equal(localCareerQuote(saved,chief.id,actor).reason,'already_recruited');
+ const departed=upgradeSave(JSON.parse(JSON.stringify(saved))),defector=localEntity(departed,chief.id),departedInfluence=defector.influence;
+ departed.world.characters[id].faction='senate';reconcileLocalCareers(departed);
+ assert.equal(defector.allegiance,null);assert.deepEqual(defector.lastCareerDepartureAt,{year:departed.year,month:departed.month});assert.equal(defector.influence,Math.max(0,departedInfluence-10));
+ assert.equal(inspectState(departed).filter(item=>item.code==='invalid-strongman-career').length,0);
+ const departedSave=upgradeSave(JSON.parse(JSON.stringify(departed)));assert.equal(localEntity(departedSave,chief.id).influence,defector.influence,'departure repair is idempotent');
+ const influence=localEntity(saved,chief.id).influence;
+ saved.world.characters[id].alive=false;saved.world.characters[id].health='deceased';saved.world.characters[id].deathYear=saved.year;saved.world.characters[id].deathMonth=saved.month;
+ reconcileLocalCareers(saved);assert.equal(saved.world.localRulers[chief.ruler.id].alive,false);assert.equal(localEntity(saved,chief.id).allegiance,null);assert.equal(localEntity(saved,chief.id).influence,Math.max(0,influence-20));
+ assert.equal(localContactQuote(saved,chief.id,actor,'service').reason,'unavailable');assert.equal(inspectState(saved).filter(item=>item.code==='invalid-local-ruler-registry'||item.code==='invalid-strongman-career').length,0);
+ const old=upgradeSave(JSON.parse(JSON.stringify(saved)));assert.equal(localEntity(old,chief.id).influence,localEntity(saved,chief.id).influence,'old-save repair is idempotent');
 });
 
 test('a chief cannot enter court after host control changes during the escort',()=>{

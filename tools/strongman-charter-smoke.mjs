@@ -53,6 +53,9 @@ try {
   await marker.click();assert.match(await page.locator('#command-detail').innerText(),/named chief is in our court talent roster/);
   await page.locator('#save').click();const career=await page.evaluate(id=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id)},setup.id);
   assert.ok(career.careerPersonId?.startsWith('fictional:'));assert.equal(career.controller,setup.id);assert.equal(career.legalSovereign,setup.legal);
+  await page.evaluate(async(personId)=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),person=state.world.characters[personId],{reconcileLocalCareers}=await import('/local-polities.js');person.alive=false;person.health='deceased';person.deathYear=state.year;person.deathMonth=state.month;reconcileLocalCareers(state);sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}))},career.careerPersonId);
+  await page.reload();await marker.waitFor({state:'visible'});await marker.click();
+  assert.match(await page.locator('#command-detail').innerText(),/Household council/);assert.match(await page.locator('#command-detail').innerText(),/personal allegiance ended/);assert.equal(await page.locator('#command-detail .local-ruler-portrait').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('A strongman charter and later court invitation remain separate from village control and legal title; the named career survives the saved Map Lab state.');
+  console.log('A strongman charter, court career and subsequent death preserve local control and legal title while ending personal allegiance in the Map Lab.');
 } finally {await browser.close()}
