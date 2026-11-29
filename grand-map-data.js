@@ -175,6 +175,11 @@ export function grandRoutes(){
  return [...links.values()];
 }
 export const GRAND_ROUTES=grandRoutes();
+// These are the army-scale sea crossings on the campaign map. River and
+// lagoon harbors can still serve smaller fleets through the naval sea zones.
+export function grandSeaDestinations(portId){
+ return GRAND_ROUTES.filter(([a,b,kind])=>kind==='sea'&&(a===portId||b===portId)).map(([a,b])=>a===portId?b:a);
+}
 export function grandRouteCoordinates(from,to){
  const a=GRAND_SITES.find(site=>site.id===from),b=GRAND_SITES.find(site=>site.id===to),edge=GRAND_ROUTES.find(route=>route[0]===from&&route[1]===to||route[0]===to&&route[1]===from);
  if(!a||!b)return [];

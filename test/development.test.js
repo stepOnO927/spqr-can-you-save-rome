@@ -11,11 +11,24 @@ test('road milestone encyclopedia attributes its ancient account to Plutarch',()
 });
 import {developmentPanel,ideasPanel,constructionPanel} from '../development-ui.js';
 import {edgeMonths,grandRoute,armySupply} from '../grand-operations.js';
+import {grandSeaDestinations} from '../grand-map-data.js';
 import {techIllustration,buildingIllustration} from '../tech-art.js';
 import {faithSatisfaction,advanceDemography,advanceReligion} from '../local-society.js';
 import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
+
+test('port construction explains army embarkation separately from river-harbor fleets in both languages',()=>{
+ const caesar=newGrandGame('caesar'),senate=newGrandGame('senate');
+ const narbo=region(caesar,'narbo'),brundisium=region(senate,'italiaS');
+ assert.equal(grandSeaDestinations(narbo.id).length,0);
+ assert.ok(caesar.naval.fleets.some(f=>f.port===narbo.id),'Narbo still hosts a merchant vessel');
+ assert.ok(grandSeaDestinations(brundisium.id).length>0);
+ assert.match(constructionPanel(caesar,'en',narbo),/No army sea crossing departs from this harbor/);
+ assert.match(constructionPanel(caesar,'zh',narbo),/本港无法让军队渡海/);
+ assert.match(constructionPanel(senate,'en',brundisium),/Army sea crossings from this port: 4 mapped destinations/);
+ assert.match(constructionPanel(senate,'zh',brundisium),/仍需可用运输舰队及合法目的地/);
+});
 
 test('the full development catalog has distinct local diagrams and bilingual historical notes',()=>{
  const nodes=[...MATERIALS,...IDEAS];
