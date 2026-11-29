@@ -38,9 +38,9 @@ test('AI states exchange invitations and independently form or decline a coaliti
 });
 test('member trust follows relationships and military contributors prioritize the shared enemy only in war',()=>{
  const s=setup(),c=formCoalition(s,'caesar',['egypt','numidia'],'senate',estimatedStrength).coalition;
- assert.equal(c.trust['caesar:egypt'],70);c.contributions.egypt.policy='military';assert.equal(coalitionMilitaryObjective(s,'egypt'),null);
+ assert.equal(c.trust['caesar:egypt'],70);c.contributions.egypt.policy='military';s.world.diplomaticKnowledge.egypt[c.id].contributions.egypt.policy='military';assert.equal(coalitionMilitaryObjective(s,'egypt'),null);
  assert.ok(diplomacy(s,'senate','egypt','war'));assert.equal(coalitionMilitaryObjective(s,'egypt'),'senate');
- c.contributions.egypt.policy='funding';assert.equal(coalitionMilitaryObjective(s,'egypt'),null);
+ c.contributions.egypt.policy='funding';s.world.diplomaticKnowledge.egypt[c.id].contributions.egypt.policy='funding';assert.equal(coalitionMilitaryObjective(s,'egypt'),null);
  s.relations['caesar:egypt']=-40;advanceCoalitions(s);assert.equal(c.trust['caesar:egypt'],30);
 });
 test('balance assessment uses dated observations and reports, not hidden foreign economic or military truth',()=>{
@@ -51,4 +51,16 @@ test('balance assessment uses dated observations and reports, not hidden foreign
  s.factions.senate.treasury=999999;s.factions.senate.stability=0;s.alliances.push(['senate','armenia']);for(const unit of s.armies.filter(a=>a.owner==='senate'))unit.men=999999;
  assert.deepEqual(perceivedBalance(s,'egypt','senate',estimatedStrength),before);
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(restored.world.balanceOfPower.egypt.senate.reportedGrowth,2);
+});
+
+test('an unreported coalition loss cannot alter a member own contribution order or military objective',()=>{
+ const normal=setup(),c=formCoalition(normal,'caesar',['egypt','numidia'],'senate',estimatedStrength).coalition;
+ normal.month=3;normal.wars.push(['egypt','senate']);
+ const altered=structuredClone(normal);altered.coalitions=[];delete altered.factions.caesar;
+ for(const state of [normal,altered])advanceCoalitions(state);
+ for(const id of ['egypt','numidia']){assert.equal(altered.factions[id].treasury,normal.factions[id].treasury);assert.equal(altered.factions[id].food,normal.factions[id].food);assert.deepEqual(altered.world.diplomaticKnowledge[id][c.id],normal.world.diplomaticKnowledge[id][c.id]);assert.equal(coalitionMilitaryObjective(altered,id),coalitionMilitaryObjective(normal,id))}
+});
+test('a coalition recipient cannot learn the distant shared target disappeared before any report',()=>{
+ const normal=setup(),altered=structuredClone(normal);delete altered.factions.senate;
+ assert.deepEqual(coalitionInterest(altered,'egypt','senate',estimatedStrength),coalitionInterest(normal,'egypt','senate',estimatedStrength));
 });

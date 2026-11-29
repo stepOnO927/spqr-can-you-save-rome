@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -57,7 +58,7 @@ test('relations and alliances trigger only the participating court’s review',(
  copy.relations['armenia:parthia']=(copy.relations['armenia:parthia']||0)+10;
  assert.notEqual(opportunityEvidenceSignature(copy,'parthia'),parthia);
  assert.equal(opportunityEvidenceSignature(copy,'caesar'),caesar);
- const after=opportunityEvidenceSignature(copy,'parthia');copy.alliances.push(['armenia','parthia']);
+ const after=opportunityEvidenceSignature(copy,'parthia');copy.alliances.push(['armenia','parthia']);startingTreaties(copy);
  assert.notEqual(opportunityEvidenceSignature(copy,'parthia'),after);
  assert.equal(opportunityEvidenceSignature(copy,'caesar'),caesar);
 });
@@ -341,4 +342,24 @@ test('old saves without a warning queue keep working and do not duplicate existi
  // the existing war, breach, aid or claimant-support decision paths.
  const source=fs.readFileSync(new URL('../strategic-warnings.js?v=faces-name-disagreement-1',import.meta.url),'utf8');
  assert.doesNotMatch(source,/diplomacy\(|proposeAgreement|terminateAgreement|supportClaimant|wars\.push|alliances\.push|opportunistic_war|treaty_breach/);
+});
+
+
+
+test('warning candidates retain remembered allies and sightings after an unreported foreign collapse',()=>{
+ const normal=warningSetup(),altered=structuredClone(normal);delete altered.factions.caesar;delete altered.factions.numidia;
+ for(const r of altered.regions)if(['caesar','numidia'].includes(r.owner))r.owner='parthia';
+ assert.deepEqual(warningCandidates(altered,'senate'),warningCandidates(normal,'senate'));
+});
+test('a written scout warning can survive its sending court and is evaluated from its frozen credentials',()=>{
+ let delivered=false;
+ for(let seed=1;seed<=80&&!delivered;seed++){
+  const normal=warningSetup(seed);advanceStrategicWarnings(normal,warnOptions());const letter=normal.warningLetters.find(l=>l.from==='senate'&&l.to==='numidia');if(!letter)continue;
+  const altered=structuredClone(normal);delete altered.factions.senate;
+  for(let i=0;i<4;i++){for(const s of [normal,altered]){s.month++;advanceStrategicWarnings(s,warnOptions())}}
+  const original=normal.warningLetters.find(l=>l.id===letter.id),copy=altered.warningLetters.find(l=>l.id===letter.id);
+  assert.equal(copy.status,original.status);assert.deepEqual(copy.decision,original.decision);
+  if(original.deliveredYear!=null){delivered=true;assert.equal(copy.deliveredYear,original.deliveredYear);assert.equal(copy.deliveredMonth,original.deliveredMonth)}
+ }
+ assert.ok(delivered,'exercise an actual surviving courier');
 });

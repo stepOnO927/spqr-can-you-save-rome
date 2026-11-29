@@ -1,22 +1,31 @@
-import {AGREEMENT_TYPES,neutralityOfferProblem,neutralityConflicts,agreementCredentials,activeAgreement,checkAgreement,proposeAgreement} from './agreements.js?v=focus-agreement-consent-1';
+import {FACTIONS} from './data.js?v=phase-x-1';
+import {recordedAgreement,knownAlliance,rememberTreatyCopy,treatyDocument,receiveSignedTreatyCopy} from './treaty-observation.js?v=treaty-observation-1';
+import {AGREEMENT_TYPES,fullAllianceTerms,neutralityOfferProblem,neutralityConflicts,agreementCredentials,checkAgreement,proposeAgreement} from './agreements.js?v=focus-agreement-consent-1';
+import {rememberPoliticalEvent} from './political-memory.js?v=grand-chessboard-2';
 
 const COURIER_COST=2;
 const proposalDefinition=type=>type==='full_alliance'?{cost:0}:AGREEMENT_TYPES[type];
 function roll(letter,salt){let h=((letter.seed??0)^salt)>>>0;for(const c of `${letter.id}:${letter.sent.year}:${letter.sent.month}:${letter.actor}:${letter.target}`)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h^=h>>>16;h=Math.imul(h,0x7feb352d)>>>0;h^=h>>>15;h=Math.imul(h,0x846ca68b)>>>0;h^=h>>>16;return (h>>>0)/4294967296}
 
+function nextProposalId(s){
+ let id=Math.max(1,s.world.nextAgreementLetter||1,...(s.world.agreementLetters||[]).map(x=>(Number.isSafeInteger(x.id)?x.id:0)+1));
+ for(const r of Object.values(s.world.diplomaticKnowledge||{}))for(const d of Object.values(r||{})){const m=/^agreement-letter:(\d+)$/.exec(d.reference||'');if(m)id=Math.max(id,Number(m[1])+1)}
+ s.world.nextAgreementLetter=id+1;return id;
+}
+
 // Sending a proposal cannot inspect the recipient's hidden decision. The
 // courier fee is paid now; the treaty's own cost is paid only if concluded.
 export function sendAgreementProposal(s,actor,target,type,{secret=false,enemy=null}={}){
- const def=proposalDefinition(type),f=s.factions?.[actor];if(!def||!f||!s.factions?.[target]||actor===target||actor==='rebels'||target==='rebels')return {ok:false,reason:'invalid'};
+ const def=proposalDefinition(type),f=s.factions?.[actor];if(!def||!f||!FACTIONS[target]||actor===target||actor==='rebels'||target==='rebels')return {ok:false,reason:'invalid'};
  if(!s.regions.some(r=>r.owner===actor)||s.wars.some(w=>w.includes(actor)&&w.includes(target)))return {ok:false,reason:'unavailable'};
- if(type==='full_alliance'?s.alliances.some(a=>a.includes(actor)&&a.includes(target)):activeAgreement(s,actor,target,type))return {ok:false,reason:'existing'};
+ if(type==='full_alliance'?knownAlliance(s,actor,target):recordedAgreement(s,actor,target,type))return {ok:false,reason:'existing'};
  s.world.agreementLetters||=[];if(s.world.agreementLetters.some(x=>x.actor===actor&&x.target===target&&x.status==='pending'))return {ok:false,reason:'pending'};
  if(f.treasury<COURIER_COST+def.cost)return {ok:false,reason:'treasury'};
  if(type==='neutrality'){const reason=neutralityOfferProblem(s,actor,target,enemy);if(reason)return {ok:false,reason}}
  if(neutralityConflicts(s,actor,target,type))return {ok:false,reason:'neutrality'};
- const id=s.world.nextAgreementLetter||1;s.world.nextAgreementLetter=id+1;f.treasury-=COURIER_COST;
+ const id=nextProposalId(s);f.treasury-=COURIER_COST;
  const letter={id,actor,target,type,secret:!!secret,...(type==='neutrality'?{enemy,warGeneration:s.world.warGenerations?.[[actor,enemy].sort().join(':')]||0}:{}),credentials:agreementCredentials(s,actor),status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},seed:(s.seed??0)>>>0};s.world.agreementLetters.push(letter);
- if(s.world.agreementLetters.length>100){const i=s.world.agreementLetters.findIndex(x=>x.status!=='pending');if(i>=0)s.world.agreementLetters.splice(i,1)}
+ if(s.world.agreementLetters.length>100){const i=s.world.agreementLetters.findIndex(x=>x.status!=='pending'&&x.signedCopy?.status!=='traveling');if(i>=0)s.world.agreementLetters.splice(i,1)}
  return {ok:true,id,cost:COURIER_COST,months:4};
 }
 
@@ -31,8 +40,66 @@ export function answerAgreementProposal(s,id,decision){
  letter.playerDecision=outcome;letter.sealed={outcome,year:s.year,month:s.month};letter.phase='return';letter.remaining=2;return {ok:true};
 }
 
-export function advanceAgreementProposals(s,{checkAlliance=()=>false,concludeAlliance=()=>false,autoplayPlayer=false}={}){
+// Ratification is an action at the sender's own court, on receiving the
+// dated acceptance. It cannot return a refusal derived from a foreign event.
+function ratify(s,letter,checkAlliance){
+ const {actor,target,type}=letter,def=proposalDefinition(type),f=s.factions[actor];
+ if(!def)return false;
+ if(!f||!s.regions.some(r=>r.owner===actor)||s.wars.some(w=>w.includes(actor)&&w.includes(target))||f.treasury<def.cost)return false;
+ if(type==='full_alliance'?knownAlliance(s,actor,target):recordedAgreement(s,actor,target,type))return false;
+ if(neutralityConflicts(s,actor,target,type,{provider:actor}))return false;
+ if(type==='neutrality'&&(neutralityOfferProblem(s,actor,target,letter.enemy)||(s.world.warGenerations?.[[actor,letter.enemy].sort().join(':')]||0)!==(letter.warGeneration||0)))return false;
+ const reference='agreement-letter:'+letter.id;let document;
+ if(type==='full_alliance'){
+  const pact=[actor,target,{...fullAllianceTerms(s),reference}],legal=checkAlliance(s,actor,target,{priorConsent:true});
+  document={...treatyDocument(pact,'alliance'),paperSequence:letter.id};
+  if(legal)s.alliances.push(pact);
+  rememberTreatyCopy(s,document,[actor],{source:'own_ratification'});
+  rememberPoliticalEvent(s,actor,target,'negotiated_agreement',2);
+ }else{
+  const result=proposeAgreement(s,actor,target,type,{secret:letter.secret,priorConsent:true,enemy:letter.enemy,ratification:{reference,sequence:letter.id}});
+  if(!result.ok)return false;document=result.agreement;
+ }
+ letter.agreement=document.id;letter.ratified={year:s.year,month:s.month};
+ letter.signedCopy={document:structuredClone(document),remaining:2,status:'traveling',warGeneration:s.world.warGenerations?.[[actor,target].sort().join(':')]||0};
+ return true;
+}
+
+function advanceSignedCopy(s,letter){
+ const c=letter.signedCopy;if(c?.status!=='traveling'||--c.remaining>0)return;
+ if(roll(letter,0x2195b3c7)<.1){c.status='lost';return}
+ if(!s.factions[letter.target]||!s.regions.some(r=>r.owner===letter.target)){c.status='undeliverable';return}
+ c.status='received';c.received={year:s.year,month:s.month};
+ receiveSignedTreatyCopy(s,c.document,letter.target,{sender:letter.actor,warGeneration:c.warGeneration});
+}
+
+// Migration bridge for native treaty mail already dispatched by older saves.
+// Its offer and response use their existing physical couriers. Only after
+// that response really arrives do we enter the ordinary local ratification
+// and signed-copy protocol; no fee is invented for the old dispatch.
+export function adoptReturnedAgreement(s,message,response,{checkAlliance=()=>false}={}){
+ if(!['treaty','full_alliance'].includes(message.context?.kind)||response.choice!=='accept'||message.delivery!=='received'||response.lost||!Number.isFinite(response.arrival)||response.arrival>s.year*12+s.month)return {ok:false,reason:'unavailable'};
+ s.world.agreementLetters||=[];
+ const existing=s.world.agreementLetters.find(x=>x.legacyMailId===message.id);if(existing)return {ok:existing.status==='accepted',id:existing.id};
+ const type=message.context.kind==='full_alliance'?'full_alliance':message.context.treatyType;if(!proposalDefinition(type))return {ok:false,reason:'invalid'};
+ const id=nextProposalId(s);
+ const letter={id,actor:message.senderFaction,target:message.recipient,type,secret:message.confidentiality==='secret',credentials:structuredClone(message.context.credentials||{}),sent:structuredClone(message.created),seed:message.courierSeed??s.seed??0,legacyMailId:message.id,threadId:message.threadId,status:'pending',phase:'return',answered:{year:response.year,month:response.month},...(message.recipient===s.player?{playerDecision:'accepted'}:{})};
+ letter.status=ratify(s,letter,checkAlliance)?'accepted':'lapsed';letter.phase='delivered';letter.delivered={year:s.year,month:s.month};s.world.agreementLetters.push(letter);message.context.agreementProposalId=id;
+ return {ok:letter.status==='accepted',id};
+}
+
+export function advanceAgreementProposals(s,{checkAlliance=()=>false,autoplayPlayer=false}={}){
  for(const letter of s.world?.agreementLetters||[]){
+  // Old saves may have an acceptance already back at the sender but still
+  // waiting for confirmation. Preserve that consent and the remaining leg;
+  // do not invent an earlier payment or an already delivered signed copy.
+  if(letter.status==='pending'&&letter.phase==='confirmation'){
+   const remaining=Math.max(1,letter.remaining||1);
+   letter.status=ratify(s,letter,checkAlliance)?'accepted':'lapsed';letter.phase='delivered';letter.delivered={year:s.year,month:s.month};
+   if(letter.signedCopy)letter.signedCopy.remaining=remaining;
+   continue;
+  }
+  if(letter.status!=='pending'){advanceSignedCopy(s,letter);continue}
   if(letter.status==='pending'&&letter.phase==='awaiting_player'){
    if(--letter.remaining<=0){letter.playerDecision='no_reply';letter.sealed={outcome:'no_reply',year:s.year,month:s.month};letter.phase='return';letter.remaining=2}continue;
   }
@@ -44,16 +111,12 @@ export function advanceAgreementProposals(s,{checkAlliance=()=>false,concludeAll
    const outcome=!result.ok?(result.reason==='declined'?'refused':'unavailable'):roll(letter,0x92f03d41)<.15?'refused':'accepted';
    letter.sealed={outcome,year:s.year,month:s.month};letter.phase='return';letter.remaining=2;continue;
   }
-  if(letter.phase==='confirmation'){
-   if(roll(letter,0x2195b3c7)<.1){letter.status='no_reply';letter.phase='lost';continue}
-   const result=letter.type==='neutrality'&&(s.world.warGenerations?.[[letter.actor,letter.enemy].sort().join(':')]||0)!==(letter.warGeneration||0)?{ok:false}:letter.type==='full_alliance'?{ok:concludeAlliance(s,letter.actor,letter.target)}:proposeAgreement(s,letter.actor,letter.target,letter.type,{secret:letter.secret,priorConsent:true,enemy:letter.enemy});
-   letter.status=result.ok?'accepted':'lapsed';if(result.agreement)letter.agreement=result.agreement.id;letter.delivered={year:s.year,month:s.month};letter.phase='delivered';continue;
-  }
   const outcome=roll(letter,0x8de729b5)<.1?'no_reply':letter.sealed?.outcome||'no_reply';
-  if(letter.playerDecision==='accepted'&&outcome==='accepted'){letter.phase='confirmation';letter.remaining=2;letter.answered={year:letter.sealed.year,month:letter.sealed.month};delete letter.sealed;continue}
-  if(outcome==='accepted'){const result=letter.type==='neutrality'&&(s.world.warGenerations?.[[letter.actor,letter.enemy].sort().join(':')]||0)!==(letter.warGeneration||0)?{ok:false}:letter.type==='full_alliance'?{ok:concludeAlliance(s,letter.actor,letter.target)}:proposeAgreement(s,letter.actor,letter.target,letter.type,{secret:letter.secret,priorConsent:true,enemy:letter.enemy});letter.status=result.ok?'accepted':'lapsed';if(result.agreement)letter.agreement=result.agreement.id}
+  if(outcome==='accepted')letter.status=ratify(s,letter,checkAlliance)?'accepted':'lapsed';
   else letter.status=outcome==='refused'?'refused':'no_reply';
   letter.answered=letter.sealed?{year:letter.sealed.year,month:letter.sealed.month}:null;delete letter.sealed;letter.phase='delivered';letter.delivered={year:s.year,month:s.month};
   if(letter.actor===s.player){const texts={accepted:['A diplomatic agreement was concluded.','外交条约已达成。'],refused:['The other court declined the proposed agreement.','对方拒绝了条约提议。'],lapsed:['The proposed agreement could not be concluded under current conditions.','当前条件下无法最终达成条约。'],no_reply:['No agreement reply arrived; a letter may have been lost.','未收到条约回信；书信可能遗失。']};const [en,zh]=texts[letter.status];s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.log.slice(0,80)}
  }
 }
+
+

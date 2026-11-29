@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=dossier-archive-1';
@@ -18,7 +19,7 @@ test('archived observed identities remain usable leads without exposing hidden c
 });
 
 test('an ally can forward its archived report without exposing future records or refreshing its observation date',()=>{
- let s=newGame('caesar');s.alliances.push(['caesar','parthia']);
+ let s=newGame('caesar');s.alliances.push(['caesar','parthia']);startingTreaties(s);
  addReport(s,'parthia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy',observationYear:s.year-2,observationMonth:s.month,peopleNames:{cleopatra:['Cleopatra VII','克娄巴特拉七世']}});
  for(let i=0;i<35;i++)addReport(s,'parthia','egypt',{kind:'stability',value:'stable',source:'spy'});
  const k=s.knowledge.parthia.egypt;assert.ok(k.reportArchive.some(r=>r.kind==='health'));k.reportArchive.push({kind:'health',character:'cleopatra',value:'dying',source:'spy',year:s.year+1,month:s.month});
@@ -29,7 +30,7 @@ test('an ally can forward its archived report without exposing future records or
 });
 
 test('a newer active report takes priority over archived evidence of the same kind',()=>{
- const s=newGame('caesar');s.alliances.push(['caesar','parthia']);addReport(s,'parthia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy',observationYear:s.year-2,observationMonth:s.month});for(let i=0;i<35;i++)addReport(s,'parthia','egypt',{kind:'stability',value:'stable',source:'spy'});
+ const s=newGame('caesar');s.alliances.push(['caesar','parthia']);startingTreaties(s);addReport(s,'parthia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy',observationYear:s.year-2,observationMonth:s.month});for(let i=0;i<35;i++)addReport(s,'parthia','egypt',{kind:'stability',value:'stable',source:'spy'});
  addReport(s,'parthia','egypt',{kind:'health',character:'cleopatra',value:'healthy',source:'envoy',observationYear:s.year,observationMonth:s.month});assert.ok(queueMission(s,'caesar','egypt','exchange','health','parthia','cleopatra').ok);s.world.intelSeed=successfulSeed;for(let i=0;i<3;i++)advanceOperations(s);
  const report=s.knowledge.caesar.egypt.reports.find(r=>r.kind==='health');assert.equal(report.value,'healthy');assert.equal(report.originSource,'court');assert.equal(report.observationYear,s.year);
 });

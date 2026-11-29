@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
 import {FOCUS_TREES,BRANCHES} from '../imperium-focus-data.js?v=imperium-1';
-import {validateFocusTrees,focusStatus,startFocus,cancelFocus,focusState,canStartFocus,treeFor,focusModifiers,scoreFocus,focusReportsFor,legitimateFocusView,unlockedComponents} from '../national-focus.js?v=faces-name-disagreement-1';
+import {advanceFocuses,validateFocusTrees,focusStatus,startFocus,cancelFocus,focusState,canStartFocus,treeFor,focusModifiers,scoreFocus,focusReportsFor,legitimateFocusView,unlockedComponents} from '../national-focus.js?v=faces-name-disagreement-1';
 import {COMPONENTS} from '../legion-designer.js?v=faces-name-disagreement-1';
 import {REGIONS} from '../data.js?v=phase-x-1';
 
@@ -76,8 +76,11 @@ test('Senate and Egypt trees progress, save and apply their own effects',()=>{
 });
 
 test('AI courts choose and complete focuses from their own situation and may change course',()=>{
- const s=newGame('caesar');s.difficulty='expert';for(let i=0;i<18;i++)tick(s);
- for(const id of ['senate','egypt','parthia','armenia'])assert.ok(focusState(s,id).completed.length>=2,`${id} progressed`);
+ // Exercise focus choices and completion for 18 actual monthly updates.
+ // A full-world tick may stop earlier after the passive Roman player's defeat;
+ // the separate multi-seed campaign gate exercises that complete simulation.
+ const s=newGame('caesar');s.difficulty='expert';for(let i=0;i<18;i++){if(++s.month>12){s.month=1;s.year++}advanceFocuses(s)}
+ for(const id of ['senate','egypt','parthia','armenia'])assert.ok(focusState(s,id).completed.length>=2,`${id} progressed: ${JSON.stringify({focus:focusState(s,id),court:s.factions[id],leaders:s.world.leadership[id],territories:s.regions.filter(r=>r.owner===id).map(r=>r.id)})}`);
  assert.equal(focusState(s,'caesar').completed.length,0,'the human player’s tree is never advanced by the AI');
  // Scores ignore hidden foreign state.
  const other=JSON.parse(JSON.stringify(s));for(const a of other.armies.filter(x=>x.owner==='parthia'))a.men=999999;other.factions.parthia.treasury=-999;other.world.nationalFocus.parthia.active=null;

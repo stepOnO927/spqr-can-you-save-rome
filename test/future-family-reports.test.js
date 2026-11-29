@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
 import {createFictionalPerson,reportedDynasticContacts,requestClaimantAsylum} from '../dynasties.js?v=faces-name-disagreement-1';
@@ -42,5 +43,5 @@ test('future sightings cannot expose identities or open a political contact',asy
 });
 
 test('a partner cannot forward an intelligence report before receiving it',async()=>{
- const {queueMission,advanceOperations}=await import('../character-system.js?v=faces-name-disagreement-1');const s=newGame('caesar');s.alliances.push(['caesar','egypt']);s.knowledge.egypt.parthia.reports.unshift({kind:'strength',value:99999,source:'spy',year:s.year+1,month:s.month,observationYear:s.year,observationMonth:s.month});const result=queueMission(s,'caesar','parthia','exchange','strength','egypt');assert.equal(result.ok,true);const op=s.operations[0];while(!op.exchangeSealed){s.month++;advanceOperations(s)}assert.equal(op.exchangeSealed.available,false);
+ const {queueMission,advanceOperations}=await import('../character-system.js?v=faces-name-disagreement-1');const s=newGame('caesar');s.alliances.push(['caesar','egypt']);startingTreaties(s);s.knowledge.egypt.parthia.reports.unshift({kind:'strength',value:99999,source:'spy',year:s.year+1,month:s.month,observationYear:s.year,observationMonth:s.month});const result=queueMission(s,'caesar','parthia','exchange','strength','egypt');assert.equal(result.ok,true);const op=s.operations[0];while(!op.exchangeSealed){s.month++;advanceOperations(s)}assert.equal(op.exchangeSealed.available,false);
 });

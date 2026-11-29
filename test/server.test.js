@@ -53,6 +53,12 @@ test('preview server serves campaign pages but cannot read repository files',asy
   assert.equal(home.status,200);
   const homeHtml=await home.text();
   assert.match(homeHtml,/SPQR/);
-  assert.doesNotMatch(homeHtml,/data-spqr-analytics-beacon|static\.cloudflareinsights\.com\/beacon\.min\.js/);
+  assert.doesNotMatch(homeHtml,/cloudflareinsights\.com|data-spqr-analytics-beacon/,'local previews must not create the public analytics script');
+  for(const pathname of ['/?embedded=1','/map-lab/']){
+   const response=await fetch(`${base}${pathname}`),html=await response.text();
+   assert.equal(response.status,200);
+   assert.match(html,/window\.__SPQR_TEST_MODE/);
+   assert.doesNotMatch(html,/cloudflareinsights\.com|data-spqr-analytics-beacon/,'embedded and terrain previews must also suppress the beacon');
+  }
  }finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 });
