@@ -282,7 +282,7 @@ export function issueMilitaryOrder(s,armyId,kind,targetId=null,owner=s.player,{e
   if(kind==='cancel'){
     if(!a.move&&!a.siege&&!a.order)return {ok:false,reason:'unavailable'};
     if(a.move?.elapsed>0){a.move.cancelAfterLeg=true;a.move.pendingRoute=null}
-    else {a.move=null;a.siege=null;a.order=null}
+    else {if(a.siege?.localEntityId){const site=localEntity(s,a.siege.localEntityId);if(site?.siege?.armyId===a.id)site.siege=null}a.move=null;a.siege=null;a.order=null}
     if(!expedition&&['active','paused'].includes(a.expedition?.status))cancelExpedition(s,armyId,owner);
     if(owner===s.player)log(s,`${a.name[0]} cancelled its field order.`,`${a.name[1]}取消了野战命令。`);
     return {ok:true};
@@ -1303,7 +1303,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   for(const a of [...s.armies]){
     if(!s.armies.includes(a))continue;
     if(a.move){advanceMarchConditions(s,a);if(a.move?.remaining<=0&&!a.move.paused)arrive(s,a)}
-    else if(a.siege){a.siege.remaining--;if(a.siege.remaining<=0){const r=region(s,a.siege.region),witnessed=a.owner===s.player||r.owner===s.player;transferTerritory(s,r.id,a.owner);r.loyalty=36;a.siege=null;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}}
+    else if(a.siege&&!a.siege.localEntityId){a.siege.remaining--;if(a.siege.remaining<=0){const r=region(s,a.siege.region),witnessed=a.owner===s.player||r.owner===s.player;transferTerritory(s,r.id,a.owner);r.loyalty=36;a.siege=null;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}}
   }
   advanceTerritories(s);
   advanceLocalCivicEconomy(s);

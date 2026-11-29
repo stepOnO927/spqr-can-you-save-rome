@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave} from '../engine.js';
+import {newGame,tick,upgradeSave,issueMilitaryOrder} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {assignSuccession} from '../characters.js';
 import {localCareerPortraitUrl,localRulerPortraitUrl} from '../local-ruler-portrait.js';
@@ -13,7 +13,8 @@ import {armyExpeditionSupply} from '../expedition-supply.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {importSaves} from '../save-transfer.js';
 import {localCouncilHtml} from '../local-campaign-ui.js';
-import {localEntity,advanceLocalEntities,advanceLocalTrade,advanceLocalCivicEconomy} from '../local-polities.js';
+import {captureOwnOrders,ownOrderUpdates,formatOwnOrder} from '../map-lab/turn-report.js';
+import {localEntity,advanceLocalEntities,advanceLocalTrade,advanceLocalCivicEconomy,besiegeLocalEntity} from '../local-polities.js';
 
 const opening=(difficulty='standard')=>{const state=configureStartingDifficulty(newGame('caesar'),difficulty,false,{localSeed:2});const city=playableLocalCities(state).find(entity=>entity.procedural);assert.ok(city);const host=state.regions.find(region=>region.id===city.theater);const owner=host.owner;startLocalCampaign(state,city.id);return {state,city,host,owner}};
 
@@ -364,6 +365,106 @@ test('a lost city gift returns escrow without exposing an occupied neighbor',()=
  const reply=receivedMail(state).find(letter=>letter.context?.kind==='local_peer_gift_result');
  assert.equal(reply?.context.accepted,false);assert.equal(reply.context.amount,0);
  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('a negotiated city defense compact sends finite food and militia into a real siege',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='massilia'),key=[city.id,peer.id].sort().join(':'),hostOwner=state.regions.find(region=>region.id===city.theater).owner;
+ state.relations[key]=35;state.factions[city.id].treasury=30;city.treasury=30;
+ assert.match(localCouncilHtml(state),/NEGOTIATE DEFENSE COMPACT/);
+ assert.equal(localPeerDefenseOffer(state,peer.id),true);
+ assert.equal(localPeerGiftOffer(state,peer.id),false,'only one envoy may travel');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ tick(state);assert.equal(city.peerDefenseRights?.[peer.id],undefined);
+ tick(state);assert.ok(city.peerDefenseRights?.[peer.id]>state.year*12+state.month);
+ assert.equal(city.peerDefenseRights[peer.id],peer.peerDefenseRights[city.id]);
+ assert.equal(state.factions[city.id].treasury,city.treasury);
+ assert.ok(receivedMail(state).some(letter=>letter.context?.kind==='local_peer_defense_result'&&letter.context.accepted));
+ assert.match(localCouncilHtml(state),/Local defense compacts/);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const broken=structuredClone(state);delete localEntity(broken,peer.id).peerDefenseRights[city.id];
+ assert.ok(inspectState(broken).some(item=>item.code==='broken-local-defense-compact'));
+ broken.factions.caesar.food=50;
+ broken.armies.push({id:'test-unilateral-sieger',name:['Siege army','围城军'],owner:'caesar',region:city.theater,men:10000,morale:70,skill:3,experience:0,commander:['Siege captain','围城军官'],move:null,siege:null});
+ assert.equal(besiegeLocalEntity(broken,city.id,'test-unilateral-sieger','caesar').ok,true);
+ tick(broken);assert.equal(localEntity(broken,city.id).lastDefenseAid,undefined,'a forged one-sided pact sends no aid');
+ const occupiedPeer=structuredClone(state);localEntity(occupiedPeer,peer.id).controller=hostOwner;advanceLocalEntities(occupiedPeer);
+ assert.equal(localEntity(occupiedPeer,city.id).peerDefenseRights[peer.id],undefined);
+ state.factions.caesar.food=50;
+ state.armies.push({id:'test-city-sieger',name:['Siege army','围城军'],owner:'caesar',region:city.theater,men:10000,morale:70,skill:3,experience:0,commander:['Siege captain','围城军官'],move:null,siege:null});
+ assert.equal(besiegeLocalEntity(state,city.id,'test-city-sieger','caesar').ok,true);
+ const withoutAid=structuredClone(state);localEntity(withoutAid,city.id).peerDefenseRights={};
+ tick(state);tick(withoutAid);
+ const aid=city.lastDefenseAid,otherPeer=localEntity(withoutAid,peer.id),otherCity=localEntity(withoutAid,city.id);
+ assert.equal(aid.peerId,peer.id);assert.equal(aid.food,2);assert.ok(aid.soldiers>0);
+ assert.equal(peer.food,otherPeer.food-2);assert.equal(peer.militia,otherPeer.militia-aid.soldiers);
+ assert.equal(city.food,otherCity.food+2);assert.ok(city.militia>otherCity.militia);
+ assert.deepEqual(city.siege.defenseAidFrom,[peer.id]);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ city.siege.remaining=1;tick(state);
+ assert.equal(city.controller,'caesar');assert.equal(peer.peerDefenseRights[city.id],undefined);
+ assert.equal(state.regions.find(region=>region.id===city.theater).owner,hostOwner);
+});
+
+test('a dissolved neighbor cannot conclude a city defense compact or reveal its speaker',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='massilia'),host=state.regions.find(region=>region.id===city.theater).owner;
+ state.relations[[city.id,peer.id].sort().join(':')]=35;
+ assert.equal(localPeerDefenseOffer(state,peer.id),true);
+ const corrupt=structuredClone(state);corrupt.localCampaign.peerDefenseOffer.host='__proto__';assert.equal(validPlayableCampaign(corrupt),false);
+ peer.controller=host;tick(state);tick(state);
+ assert.equal(city.peerDefenseRights?.[peer.id],undefined);assert.equal(state.localCampaign.peerContacts[peer.id],undefined);
+ assert.equal(receivedMail(state).find(letter=>letter.context?.kind==='local_peer_defense_result')?.context.accepted,false);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('a cross-theater defense compact respects commercial and military border rights',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:5});
+ startLocalCampaign(state,'generated:sicilia');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='generated:africa');
+ assert.ok(peer);state.relations[[city.id,peer.id].sort().join(':')]=40;
+ assert.equal(localPeerDefenseOffer(state,peer.id),true);tick(state);tick(state);
+ assert.ok(city.peerDefenseRights?.[peer.id]);peer.food=30;state.factions.caesar.food=50;
+ state.armies.push({id:'test-strait-sieger',name:['Siege army','围城军'],owner:'caesar',region:city.theater,men:10000,morale:70,skill:3,experience:0,commander:['Siege captain','围城军官'],move:null,siege:null});
+ assert.equal(besiegeLocalEntity(state,city.id,'test-strait-sieger','caesar').ok,true);
+ state.borderPolicies.senate.commercial='closed';tick(state);
+ assert.equal(city.lastDefenseAid,undefined,'a closed commercial border blocks even food');
+ assert.equal(state.armies.find(army=>army.id==='test-strait-sieger').move,null,'the besieging army remains at the city');
+ state.borderPolicies.senate.commercial='open';tick(state);
+ assert.equal(city.lastDefenseAid.peerId,peer.id);assert.equal(city.lastDefenseAid.food,2);
+ assert.equal(city.lastDefenseAid.soldiers,0,'a trade route grants no military passage');
+ assert.deepEqual(city.siege.defenseAidFrom,[peer.id]);
+ assert.equal(state.regions.find(region=>region.id===city.theater).owner,'senate');
+});
+
+test('a local siege holds its army and a deliberate cancellation releases the city',()=>{
+ const state=newGame('caesar'),city=localEntity(state,'massilia'),owner=state.regions.find(region=>region.id===city.theater).owner;
+ state.factions.caesar.food=50;
+ state.armies.push({id:'test-local-siege-cancel',name:['Siege army','围城军'],owner:'caesar',region:city.theater,men:10000,morale:70,skill:3,experience:0,commander:['Siege captain','围城军官'],move:null,siege:null});
+ assert.equal(besiegeLocalEntity(state,city.id,'test-local-siege-cancel','caesar').ok,true);
+ const army=state.armies.find(unit=>unit.id==='test-local-siege-cancel');
+ assert.equal(army.siege.localEntityId,city.id);
+ const broken=structuredClone(state);localEntity(broken,city.id).siege=null;
+ assert.ok(inspectState(broken).some(item=>item.code==='orphan-local-siege-army'));
+ const prior=captureOwnOrders(state);tick(state);
+ const update=ownOrderUpdates(prior,state).find(item=>item.name[0]==='Siege army');
+ assert.match(formatOwnOrder(update,'en'),/Massilia/);
+ assert.equal(issueMilitaryOrder(state,army.id,'cancel',null,'caesar').ok,true);
+ assert.equal(army.siege,null);assert.equal(city.siege,null);
+ assert.equal(city.controller,city.id);assert.equal(state.regions.find(region=>region.id===city.theater).owner,owner);
+});
+
+test('an older saved local siege gains an army lock before AI can move it',()=>{
+ const state=newGame('caesar'),city=localEntity(state,'massilia');
+ state.armies.push({id:'legacy-local-sieger',name:['Legacy siege army','旧档围城军'],owner:'senate',region:city.theater,men:10000,morale:70,skill:3,experience:0,commander:['Siege captain','围城军官'],move:null,siege:null});
+ city.siege={actor:'senate',armyId:'legacy-local-sieger',remaining:3};
+ const loaded=upgradeSave(structuredClone(state)),army=loaded.armies.find(unit=>unit.id==='legacy-local-sieger');
+ tick(loaded);
+ assert.equal(localEntity(loaded,'massilia').siege.armyMarked,true);
+ assert.equal(army.siege.localEntityId,'massilia');assert.equal(army.move,null);
+ assert.equal(loaded.regions.find(region=>region.id===city.theater).owner,state.regions.find(region=>region.id===city.theater).owner);
 });
 
 test('a generated peer ruler personality changes a real trade decision at the same trust',()=>{

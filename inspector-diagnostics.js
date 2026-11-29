@@ -93,7 +93,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(!factionIds.has(incident?.attacker)||!factionIds.has(incident?.defender)||!regionIds.has(incident?.territory)||incident?.origin&&!regionIds.has(incident.origin))add('warning','invalid-border-incident',base,String(incident?.territory));
    if(!Number.isFinite(incident?.attackerLoss)||incident.attackerLoss<0||!Number.isFinite(incident?.defenderLoss)||incident.defenderLoss<0)add('warning','invalid-border-loss',base,String(incident?.attackerLoss));
   }
-  const localIds=new Set(),localRulerIds=new Set();let generatedCount=0,generatedVillageCount=0,generatedIndependentVillageCount=0,generatedStrongmanCount=0,generatedNomadCount=0,generatedWildernessCount=0;
+  const localIds=new Set(),localRulerIds=new Set(),localById=new Map(s.regions.flatMap(region=>region.localEntities||[]).map(entity=>[entity.id,entity]));let generatedCount=0,generatedVillageCount=0,generatedIndependentVillageCount=0,generatedStrongmanCount=0,generatedNomadCount=0,generatedWildernessCount=0;
   for(const [i,r] of s.regions.entries())for(const [j,entity] of (r.localEntities||[]).entries()){
    const base=`regions[${i}].localEntities[${j}]`;
    if(!entity?.id||localIds.has(entity.id))add('fatal','duplicate-local-entity',base,String(entity?.id));else localIds.add(entity.id);
@@ -109,6 +109,11 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(entity?.controller!==entity?.id&&!factionIds.has(entity?.controller)&&!(entity?.proceduralVillage&&entity.controller===entity.sponsor&&r.localEntities?.some(site=>site.id===entity.sponsor&&site.type==='strongman'))&&!(entity?.proceduralWilderness&&entity.controller===null))add('fatal','invalid-local-controller',`${base}.controller`,String(entity?.controller));
    if(s.localCampaign?.id===entity?.id&&entity?.ruler?.fictional&&(!entity.rulerPersonId||!s.world?.characters?.[entity.rulerPersonId]||s.world.characters[entity.rulerPersonId].faction!==entity.id))add('warning','invalid-local-city-ruler-character',`${base}.rulerPersonId`,String(entity.id));
    if(s.localCampaign?.id===entity?.id)for(const role of ['steward','captain']){const office=entity.civicOfficers?.[role];if(office?.active===true&&(!office.personId||!s.world?.characters?.[office.personId]||s.world.characters[office.personId].faction!==entity.id))add('warning','invalid-local-city-officer-character',`${base}.civicOfficers.${role}.personId`,String(entity.id))}
+   for(const [peerId,until] of Object.entries(entity.peerDefenseRights||{})){
+    const peer=localById.get(peerId),active=Number.isInteger(until)&&until>s.year*12+s.month;
+    if(entity.type!=='city_state'||!peer||peer.type!=='city_state'||peerId===entity.id||!Number.isInteger(until)||until>s.year*12+s.month+24)add('warning','invalid-local-defense-compact',`${base}.peerDefenseRights.${peerId}`,String(entity.id));
+    else if(active&&(entity.controller!==entity.id||peer.controller!==peer.id||peer.peerDefenseRights?.[entity.id]!==until))add('warning','broken-local-defense-compact',`${base}.peerDefenseRights.${peerId}`,String(entity.id));
+   }
    if(!Number.isFinite(entity?.militia)||entity.militia<0)add('fatal','invalid-local-militia',`${base}.militia`,String(entity?.militia));
    const strongmanForm=entity?.type!=='strongman'||factionIds.has(entity.legalSovereign)&&(
     !entity.independentFactionId&&entity.claimedSovereignty===false&&entity.government==='personal_following'||
@@ -158,9 +163,11 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
     if(v?.eventSeed!=null&&(!Number.isInteger(v.eventSeed)||v.eventSeed<0||v.eventSeed>0xffffffff))add('warning','invalid-village-event-seed',`${base}.village.eventSeed`,String(v.eventSeed));
    }
    if(entity?.siege&&(!armyIds.has(entity.siege.armyId)||!factionIds.has(entity.siege.actor)))add('warning','invalid-local-siege',`${base}.siege`,String(entity.siege.armyId));
+   if(entity?.siege?.armyMarked&&s.armies.find(army=>army.id===entity.siege.armyId)?.siege?.localEntityId!==entity.id)add('warning','invalid-local-siege-army-link',`${base}.siege`,String(entity.id));
    if(entity?.foothold){const foothold=entity.foothold;if(!factionIds.has(foothold.owner)||!Number.isInteger(foothold.level)||foothold.level<0||foothold.level>4||!Number.isFinite(foothold.stockFood)||foothold.stockFood<0||foothold.stockFood>footholdStorageCapacity(entity))add('warning','invalid-foothold',`${base}.foothold`,String(foothold.level));if(foothold.project&&(foothold.project.actor!==foothold.owner||!Number.isInteger(foothold.project.targetLevel)||foothold.project.targetLevel<=foothold.level||!Number.isFinite(foothold.project.remaining)||foothold.project.remaining<1))add('warning','invalid-foothold-project',`${base}.foothold.project`,String(foothold.project.targetLevel))}
    if(entity?.foothold?.shipments){const shipments=entity.foothold.shipments;if(!Array.isArray(shipments))add('warning','invalid-foothold-shipments',`${base}.foothold.shipments`,'Not a shipment list');else{let committed=0;for(const [k,shipment] of shipments.entries()){const path=`${base}.foothold.shipments[${k}]`;if(shipment?.owner!==entity.foothold.owner||!Number.isInteger(shipment.food)||shipment.food<1||!Number.isInteger(shipment.remaining)||shipment.remaining<1||!Array.isArray(shipment.route)||!shipment.route.length||shipment.route.at(-1)!==entity.theater||shipment.route.some(id=>!regionIds.has(id))||!Number.isInteger(shipment.blockedMonths)||shipment.blockedMonths<0||shipment.blockedMonths>2)add('warning','invalid-foothold-shipment',path,String(shipment?.id));committed+=Number.isFinite(shipment?.food)?shipment.food:0}if(entity.foothold.stockFood+committed>footholdStorageCapacity(entity))add('warning','foothold-overcommitted',`${base}.foothold.shipments`,String(committed))}}
   }
+  for(const [i,army] of s.armies.entries())if(army.siege?.localEntityId){const site=localById.get(army.siege.localEntityId);if(!site||site.siege?.armyId!==army.id||site.theater!==army.siege.region)add('warning','orphan-local-siege-army',`armies[${i}].siege`,String(army.siege.localEntityId))}
   const assignedSettlementOfficials=new Set();
   for(const [entityId,post] of Object.entries(s.world?.localAdministrators||{})){
    const entity=s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===entityId),person=s.world?.characters?.[post?.person],key=`${post?.faction}:${post?.person}`;

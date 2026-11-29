@@ -15,6 +15,8 @@ export function validPlayableCampaign(data){
  const validAid=aidOffer==null||!Array.isArray(aidOffer)&&typeof aidOffer==='object'&&typeof aidOffer.host==='string'&&aidOffer.host!==data.player&&data.regions.some(region=>region.localEntities?.some(entity=>entity.id===aidOffer.host&&entity.type==='city_state'))&&Number.isInteger(aidOffer.remaining)&&aidOffer.remaining>=1&&aidOffer.remaining<=2;
  const giftOffer=data.localCampaign.peerGiftOffer;
  const validGift=giftOffer==null||!Array.isArray(giftOffer)&&typeof giftOffer==='object'&&typeof giftOffer.host==='string'&&giftOffer.host!==data.player&&data.regions.some(region=>region.localEntities?.some(entity=>entity.id===giftOffer.host&&entity.type==='city_state'))&&Number.isInteger(giftOffer.remaining)&&giftOffer.remaining>=1&&giftOffer.remaining<=2&&giftOffer.escrow===4;
+ const defenseOffer=data.localCampaign.peerDefenseOffer;
+ const validDefense=defenseOffer==null||!Array.isArray(defenseOffer)&&typeof defenseOffer==='object'&&typeof defenseOffer.host==='string'&&defenseOffer.host!==data.player&&data.regions.some(region=>region.localEntities?.some(entity=>entity.id===defenseOffer.host&&entity.type==='city_state'))&&Number.isInteger(defenseOffer.remaining)&&defenseOffer.remaining>=1&&defenseOffer.remaining<=2;
  const cooldown=data.localCampaign.peerAidCooldown;
  const validCooldown=cooldown==null||!Array.isArray(cooldown)&&typeof cooldown==='object'&&Object.entries(cooldown).length<=30&&Object.entries(cooldown).every(([id,until])=>data.regions.some(region=>region.localEntities?.some(entity=>entity.id===id&&entity.type==='city_state'))&&Number.isInteger(until)&&until>=data.localCampaign.startedAt&&until<=data.year*12+data.month+12);
  const giftCooldown=data.localCampaign.peerGiftCooldown;
@@ -22,8 +24,17 @@ export function validPlayableCampaign(data){
  const contacts=data.localCampaign.peerContacts;
  const validContacts=contacts==null||!Array.isArray(contacts)&&typeof contacts==='object'&&Object.entries(contacts).length<=30&&Object.entries(contacts).every(([id,record])=>{
   const peer=data.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id&&entity.type==='city_state');
-  return peer&&record&&!Array.isArray(record)&&typeof record.rulerId==='string'&&data.world?.localRulers?.[record.rulerId]?.polityId===id&&Array.isArray(record.name)&&record.name.length===2&&record.name.every(value=>typeof value==='string'&&value.length>0&&value.length<=80)&&Number.isInteger(record.year)&&Number.isInteger(record.month)&&record.month>=1&&record.month<=12&&record.year*12+record.month<=data.year*12+data.month&&typeof record.accepted==='boolean'&&(record.purpose===undefined||['aid','gift'].includes(record.purpose));
+  return peer&&record&&!Array.isArray(record)&&typeof record.rulerId==='string'&&data.world?.localRulers?.[record.rulerId]?.polityId===id&&Array.isArray(record.name)&&record.name.length===2&&record.name.every(value=>typeof value==='string'&&value.length>0&&value.length<=80)&&Number.isInteger(record.year)&&Number.isInteger(record.month)&&record.month>=1&&record.month<=12&&record.year*12+record.month<=data.year*12+data.month&&typeof record.accepted==='boolean'&&(record.purpose===undefined||['aid','gift','defense'].includes(record.purpose));
  });
- const offers=[data.localCampaign.tradeOffer,peerOffer,aidOffer,giftOffer,data.localCampaign.protectionOffer,data.localCampaign.independenceOffer];
- return validOffer(offers[0],2)&&validPeer&&validAid&&validGift&&validCooldown&&validGiftCooldown&&validContacts&&validOffer(offers[4],3)&&validOffer(offers[5],2)&&offers.filter(Boolean).length<=1;
+ const sites=data.regions.flatMap(region=>region.localEntities||[]),siteIds=new Set(sites.filter(site=>site.type==='city_state').map(site=>site.id));
+ const validRights=sites.every(site=>{
+  const rights=site.peerDefenseRights;
+  if(rights!=null&&(Array.isArray(rights)||typeof rights!=='object'||Object.entries(rights).length>30||Object.entries(rights).some(([id,until])=>id===site.id||!siteIds.has(id)||!Number.isInteger(until)||until<data.localCampaign.startedAt||until>data.year*12+data.month+24)))return false;
+  const aid=site.siege?.defenseAidFrom;
+  if(aid!=null&&(!Array.isArray(aid)||aid.length>30||new Set(aid).size!==aid.length||aid.some(id=>typeof id!=='string'||!siteIds.has(id))))return false;
+  const recent=site.lastDefenseAid;
+  return recent==null||!Array.isArray(recent)&&typeof recent==='object'&&siteIds.has(recent.peerId)&&recent.peerId!==site.id&&recent.food===2&&Number.isInteger(recent.soldiers)&&recent.soldiers>=0&&recent.soldiers<=200&&Number.isInteger(recent.year)&&Number.isInteger(recent.month)&&recent.month>=1&&recent.month<=12&&recent.year*12+recent.month<=data.year*12+data.month;
+ });
+ const offers=[data.localCampaign.tradeOffer,peerOffer,aidOffer,giftOffer,defenseOffer,data.localCampaign.protectionOffer,data.localCampaign.independenceOffer];
+ return validOffer(offers[0],2)&&validPeer&&validAid&&validGift&&validDefense&&validCooldown&&validGiftCooldown&&validContacts&&validRights&&validOffer(offers[5],3)&&validOffer(offers[6],2)&&offers.filter(Boolean).length<=1;
 }

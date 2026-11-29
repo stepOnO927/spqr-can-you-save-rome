@@ -31,7 +31,7 @@ const peerRouteOpen=(state,city,peer)=>{
  // A land or sea route needs commercial access through both actual theaters.
  return [city.theater,peer.theater].every(theaterId=>nonMilitaryAccessStatus(state,city.id,theaterId,undefined,'commercial').allowed);
 };
-const localEnvoyBusy=campaign=>!!(campaign.tradeOffer||campaign.peerTradeOffer||campaign.peerAidOffer||campaign.peerGiftOffer||campaign.protectionOffer||campaign.independenceOffer);
+const localEnvoyBusy=campaign=>!!(campaign.tradeOffer||campaign.peerTradeOffer||campaign.peerAidOffer||campaign.peerGiftOffer||campaign.peerDefenseOffer||campaign.protectionOffer||campaign.independenceOffer);
 
 export function registerLocalCampaign(state){
  const city=localCampaignCity(state);
@@ -143,7 +143,7 @@ export function startLocalCampaign(state,id){
  city.militia-=field;
  state.player=id;
  state.scenario='local_city';
- state.localCampaign={id,startedAt:date(state),survived:0,tradeOffer:null,peerTradeOffer:null,peerAidOffer:null,peerGiftOffer:null,peerAidCooldown:{},peerGiftCooldown:{},peerContacts:{},protectionOffer:null,independenceOffer:null,tradeCompleted:0};
+ state.localCampaign={id,startedAt:date(state),survived:0,tradeOffer:null,peerTradeOffer:null,peerAidOffer:null,peerGiftOffer:null,peerDefenseOffer:null,peerAidCooldown:{},peerGiftCooldown:{},peerContacts:{},protectionOffer:null,independenceOffer:null,tradeCompleted:0};
  state.factions[id]={treasury:city.treasury,food:city.food,manpower:Math.floor(city.population*.05),stability:65,legitimacy:60,tax:'normal',research:0};
  state.armies.push({id:`local-field:${id}`,name:['City militia','城邦民兵'],owner:id,region:city.theater,men:field,morale:62,skill:Math.max(1,Math.floor(city.strategy/2)),experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
  state.world.leadership[id]=[];
@@ -201,6 +201,15 @@ export function localPeerGiftOffer(state,peerId){
  f.treasury-=5;city.treasury=f.treasury;
  campaign.peerGiftOffer={host:peerId,remaining:2,escrow:4};
  campaign.peerGiftCooldown||={};campaign.peerGiftCooldown[peerId]=date(state)+12;
+ return true;
+}
+
+export function localPeerDefenseOffer(state,peerId){
+ const city=localCampaignCity(state),f=state.factions?.[state.player],campaign=state.localCampaign,peer=localPeerCities(state,city).find(item=>item.id===peerId);
+ const activePact=city?.peerDefenseRights?.[peerId]>date(state)&&peer?.peerDefenseRights?.[city.id]>date(state)&&peer?.controller===peer?.id;
+ if(!city||city.controller!==city.id||!f||!peer||f.treasury<5||localEnvoyBusy(campaign)||activePact||state.wars.some(war=>war.includes(city.id)&&war.includes(peerId)))return false;
+ f.treasury-=5;city.treasury=f.treasury;
+ campaign.peerDefenseOffer={host:peerId,remaining:2};
  return true;
 }
 
@@ -294,6 +303,18 @@ export function advanceLocalCampaign(state){
   const sent=sendLetter(state,{senderInstitution:city.id,senderFaction:city.id,recipient:city.id,category:'government',priority:'important',source:peer?.theater||city.theater,destination:city.theater,subject:['City gift envoy returned','城邦赠礼使者回报'],body:[accepted?`${name[0]} accepted four treasury. Relations improved; trade and aid still require their own agreements and open routes.`:'The four-treasury gift was not accepted and has returned. The one-treasury courier fee was spent.',accepted?`${name[1]}接受了四国库赠礼，关系改善；贸易和粮援仍须分别达成协议且路线畅通。`:'四国库赠礼未获接受并已退回，一国库使者费用仍已支出。'],options:['acknowledge'],context:{kind:'local_peer_gift_result',polityId:city.id,host:offer.host,accepted,amount:accepted?offer.escrow:0,...(speaker?{rulerId:speaker.id,rulerName:[...speaker.name]}:{})}});
   if(sent.ok){sent.letter.arrival=date(state);sent.letter.delivery='received';sent.letter.senderName=speaker?[...speaker.name]:['City envoys','城邦使者']}
   campaign.peerGiftOffer=null;
+ }
+ if(campaign.peerDefenseOffer&&--campaign.peerDefenseOffer.remaining<=0){
+  const peer=localEntity(state,campaign.peerDefenseOffer.host),routeOpen=!!peer&&peerRouteOpen(state,city,peer);
+  const needed=peer?peerTradeTrustNeeded(peer)+20:0;
+  const accepted=!!(peer&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&city.militia>=200&&peer.militia>=300&&peer.food>=6&&routeOpen&&relation(state,city.id,peer.id)>=needed&&!state.wars.some(war=>war.includes(city.id)&&war.includes(peer.id)));
+  if(accepted){const expiry=date(state)+24;city.peerDefenseRights||={};peer.peerDefenseRights||={};city.peerDefenseRights[peer.id]=expiry;peer.peerDefenseRights[city.id]=expiry}
+  const speaker=peer?.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&routeOpen&&peer.ruler?.name&&state.world?.localRulers?.[peer.ruler.id]?.alive!==false?peer.ruler:null;
+  if(speaker){campaign.peerContacts||={};campaign.peerContacts[peer.id]={rulerId:speaker.id,name:[...speaker.name],year:state.year,month:state.month,accepted,purpose:'defense'}}
+  state.log.unshift({year:state.year,month:state.month,en:accepted?`${city.name[0]} and ${peer.name[0]} agreed to a two-year local defense compact.`:'The neighboring city did not conclude a local defense compact.',zh:accepted?`${city.name[1]}与${peer.name[1]}订立两年地方防卫协约。`:'邻近城邦未订立地方防卫协约。'});
+  const sent=sendLetter(state,{senderInstitution:city.id,senderFaction:city.id,recipient:city.id,category:'government',priority:'important',source:peer?.theater||city.theater,destination:city.theater,subject:['City defense envoy returned','城邦防卫使者回报'],body:[accepted?`${speaker?.name?.[0]||peer.name[0]} accepted a two-year local defense compact. A free allied city may send finite food and, where military passage is lawful, militia to a city under siege. The pact grants no theater title or general military access.`:'The neighboring city did not accept the defense compact. The five-treasury envoy cost was spent; no protection right was created.',accepted?`${speaker?.name?.[1]||peer.name[1]}接受两年地方防卫协约。自由的盟友城邦可向被围城邦提供有限粮食，并在军事通行合法时派遣民兵。协约不授予战区法理权或一般军事通行权。`:'邻近城邦未接受防卫协约。五国库使者费用已支出，未产生庇护权。'],options:['acknowledge'],context:{kind:'local_peer_defense_result',polityId:city.id,host:campaign.peerDefenseOffer.host,accepted,...(speaker?{rulerId:speaker.id,rulerName:[...speaker.name]}:{})}});
+  if(sent.ok){sent.letter.arrival=date(state);sent.letter.delivery='received';sent.letter.senderName=speaker?[...speaker.name]:['City envoys','城邦使者']}
+  campaign.peerDefenseOffer=null;
  }
  if(campaign.protectionOffer&&--campaign.protectionOffer.remaining<=0){
   const host=campaign.protectionOffer.host,capacity=state.armies.filter(army=>army.owner===host&&army.men>0).reduce((sum,army)=>sum+army.men,0);

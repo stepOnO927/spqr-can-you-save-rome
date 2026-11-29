@@ -1,7 +1,7 @@
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
-import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {nonMilitaryAccessStatus,militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
@@ -626,10 +626,11 @@ export function localSiegeQuote(state, id, armyId, actor = state.player) {
 export function besiegeLocalEntity(state, id, armyId, actor = state.player) {
   const quote = localSiegeQuote(state, id, armyId, actor);
   if (!quote.ok) return quote;
-  const entity = localEntity(state, id);
+  const entity = localEntity(state, id),army=state.armies.find(unit=>unit.id===armyId);
   state.factions[actor].food -= quote.food;
   entity.pending = null;
-  entity.siege = {actor, armyId, remaining: quote.months};
+  entity.siege = {actor, armyId, remaining: quote.months,armyMarked:true};
+  army.siege={region:entity.theater,localEntityId:id,remaining:quote.months};
   const protectedBy = entity.overlord || (state.factions[entity.controller] ? entity.controller : 'senate');
   if (actor !== protectedBy && state.factions[protectedBy]) {
     const key = [actor, protectedBy].sort().join(':');
@@ -728,6 +729,10 @@ export function advanceLocalCivicEconomy(state){
 
 export function advanceLocalEntities(state) {
   for (const region of state.regions) for (const entity of region.localEntities || []) {
+    if(entity.type==='city_state'&&entity.controller!==entity.id&&Object.keys(entity.peerDefenseRights||{}).length){
+      for(const peerId of Object.keys(entity.peerDefenseRights)){const peer=localEntity(state,peerId);if(peer?.peerDefenseRights)delete peer.peerDefenseRights[entity.id]}
+      entity.peerDefenseRights={};
+    }
     if(entity.overlord&&!state.factions[entity.overlord]){
       const former=entity.overlord;entity.overlord=null;
       entity.lastProtectorateEnd={year:state.year,month:state.month,former,reason:'protector_dissolved'};
@@ -881,18 +886,35 @@ export function advanceLocalEntities(state) {
     }
     if (entity.siege) {
       const {actor, armyId} = entity.siege, army = state.armies.find(unit => unit.id === armyId && unit.owner === actor && unit.region === entity.theater && !unit.move && unit.men > 0);
-      if (!army) { entity.siege = null; continue; }
+      if (!army) {const former=state.armies.find(unit=>unit.id===armyId);if(former?.siege?.localEntityId===entity.id)former.siege=null;entity.siege = null; continue; }
+      if(entity.siege.armyMarked&&army.siege?.localEntityId!==entity.id){entity.siege=null;continue}
+      if(!entity.siege.armyMarked){if(army.siege&&army.siege.localEntityId!==entity.id){entity.siege=null;continue}army.siege||={region:entity.theater,localEntityId:entity.id,remaining:entity.siege.remaining};entity.siege.armyMarked=true}
+      for(const [peerId,until] of Object.entries(entity.peerDefenseRights||{}).sort(([a],[b])=>a.localeCompare(b))){
+        if(until<=now(state)||entity.siege.defenseAidFrom?.includes(peerId))continue;
+        const peer=localEntity(state,peerId),adjacent=peer&&(peer.theater===entity.theater||ROUTES.some(([a,b])=>a===peer.theater&&b===entity.theater||b===peer.theater&&a===entity.theater));
+        if(!adjacent||peer.type!=='city_state'||peer.controller!==peer.id||peer.siege||peer.food<6||peer.militia<300||!(peer.peerDefenseRights?.[entity.id]>now(state))||peer.id===actor||state.wars.some(war=>war.includes(peer.id)&&war.includes(entity.id)))continue;
+        if(peer.theater!==entity.theater&&![peer.theater,entity.theater].every(theater=>nonMilitaryAccessStatus(state,peer.id,theater,undefined,'commercial').allowed))continue;
+        const soldiers=peer.theater===entity.theater||militaryAccessStatus(state,peer.id,entity.theater).allowed?Math.min(200,Math.floor(peer.militia*.1)):0;
+        peer.food-=2;entity.food+=2;peer.militia-=soldiers;entity.militia+=soldiers;
+        entity.siege.defenseAidFrom||=[];entity.siege.defenseAidFrom.push(peer.id);
+        entity.lastDefenseAid={peerId:peer.id,food:2,soldiers,year:state.year,month:state.month};
+        state.log.unshift({year:state.year,month:state.month,en:`${peer.name[0]} sent 2 food${soldiers?` and ${soldiers} militia`:''} to besieged ${entity.name[0]}.`,zh:`${peer.name[1]}向被围困的${entity.name[1]}送来2粮食${soldiers?`及${soldiers}名民兵`:''}。`});
+      }
       army.men = Math.max(1, army.men - Math.max(20, Math.round(entity.militia * 0.012 * (1+(entity.strategy||0)*.08))));
       entity.militia = Math.max(0, Math.round(entity.militia * 0.9));
-      if (--entity.siege.remaining > 0 || army.men <= entity.militia) continue;
+      entity.siege.remaining--;army.siege.remaining=entity.siege.remaining;
+      if (entity.siege.remaining > 0 || army.men <= entity.militia) continue;
       entity.controller = actor;
       entity.militaryOccupier = actor;
       entity.administrativeStatus = 'occupied';
       entity.resistance = 30;
       entity.tradeRights = {};
+      for(const peerId of Object.keys(entity.peerDefenseRights||{})){const peer=localEntity(state,peerId);if(peer?.peerDefenseRights)delete peer.peerDefenseRights[entity.id]}
+      entity.peerDefenseRights = {};
       entity.overlord = null;
       entity.allegiance = null;
       entity.siege = null;
+      army.siege=null;
       entity.lastOutcome = {actor, proposal: 'siege', accepted: true, year: state.year, month: state.month};
       if(entity.type==='strongman')for(const village of region.localEntities||[])if(village.sponsor===entity.id&&village.controller===entity.id){village.controller=actor;village.lastPatronController=actor;village.militaryOccupier=actor;village.administrativeStatus='occupied';village.village.project=null;village.village.satisfaction=Math.max(0,village.village.satisfaction-10)}
     }
