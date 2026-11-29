@@ -142,15 +142,15 @@ export const physicalStyle={
   {id:'control',type:'fill',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'fill-color':['match',['get','id'],'gaul','#ad4d3d','narbo','#ad4d3d','italy','#b0a480','greece','#778994','sicilia','#778994','hispania','#778994','asia','#778994','syria','#778994','africa','#778994','#aa9c75'],'fill-opacity':['interpolate',['linear'],['zoom'],6,.30,7,.18,8.5,0]}},
   {id:'province-outline',type:'line',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'line-color':'#f1deb0','line-opacity':['interpolate',['linear'],['zoom'],6,.72,7,.4,8.5,0],'line-width':1.25}},
   {id:'sea-final',type:'fill',source:'ocean',paint:{'fill-color':'#2b626d','fill-opacity':1}},
-  // Natural Earth bathymetry is an overview dataset. Its angular boundaries
-  // should disappear before close zoom, where they read as false sea cliffs.
-  {id:'depth-200',type:'fill',source:'bathymetry',filter:['==',['get','depth'],200],paint:{'fill-color':'#285d6d','fill-opacity':['interpolate',['linear'],['zoom'],5,.46,7,.32,8.5,0]}},
-  {id:'depth-1000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],1000],paint:{'fill-color':'#225565','fill-opacity':['interpolate',['linear'],['zoom'],5,.42,7,.25,8.5,0]}},
-  {id:'depth-2000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],2000],paint:{'fill-color':'#1b475a','fill-opacity':['interpolate',['linear'],['zoom'],5,.3,7,.14,8.5,0]}},
-  {id:'depth-3000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],3000],paint:{'fill-color':'#123d52','fill-opacity':['interpolate',['linear'],['zoom'],5,.22,7,.1,8.5,0]}},
-  {id:'isobath-200',type:'line',source:'bathymetry',filter:['==',['get','depth'],200],paint:{'line-color':'#a5c5bd','line-width':['interpolate',['linear'],['zoom'],4,1,8,1.5],'line-blur':1.2,'line-opacity':['interpolate',['linear'],['zoom'],5,.12,7,.08,8.5,0]}},
-  {id:'isobath-1000',type:'line',source:'bathymetry',filter:['==',['get','depth'],1000],paint:{'line-color':'#a5b8ad','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],5,.12,7,.08,8.5,0]}},
-  {id:'isobath-2000',type:'line',source:'bathymetry',filter:['==',['get','depth'],2000],paint:{'line-color':'#a5b8ad','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],5,.09,7,.05,8.5,0]}},
+  // Natural Earth bathymetry is a coarse overview dataset. Keep a faint
+  // basin-scale hint, then remove its angular polygons before regional zoom.
+  {id:'depth-200',type:'fill',source:'bathymetry',filter:['==',['get','depth'],200],paint:{'fill-color':'#285d6d','fill-opacity':['interpolate',['linear'],['zoom'],5,.18,6.65,0]}},
+  {id:'depth-1000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],1000],paint:{'fill-color':'#225565','fill-opacity':['interpolate',['linear'],['zoom'],5,.16,6.65,0]}},
+  {id:'depth-2000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],2000],paint:{'fill-color':'#1b475a','fill-opacity':['interpolate',['linear'],['zoom'],5,.1,6.65,0]}},
+  {id:'depth-3000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],3000],paint:{'fill-color':'#123d52','fill-opacity':['interpolate',['linear'],['zoom'],5,.08,6.65,0]}},
+  {id:'isobath-200',type:'line',source:'bathymetry',filter:['==',['get','depth'],200],paint:{'line-color':'#a5c5bd','line-width':['interpolate',['linear'],['zoom'],4,1,8,1.5],'line-blur':1.2,'line-opacity':['interpolate',['linear'],['zoom'],5,.06,6.65,0]}},
+  {id:'isobath-1000',type:'line',source:'bathymetry',filter:['==',['get','depth'],1000],paint:{'line-color':'#a5b8ad','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],5,.05,6.65,0]}},
+  {id:'isobath-2000',type:'line',source:'bathymetry',filter:['==',['get','depth'],2000],paint:{'line-color':'#a5b8ad','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],5,.04,6.65,0]}},
   // Draw the coastal glow above the final ocean fill; otherwise the sea mask
   // erases its seaward half. It follows shoreline geometry, not a depth claim.
   {id:'coastal-halo',type:'line',source:'land',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#a6c9c0','line-width':['interpolate',['linear'],['zoom'],4,3,8,9,9,12],'line-blur':['interpolate',['linear'],['zoom'],4,1.8,9,3],'line-opacity':['interpolate',['linear'],['zoom'],4,.13,7,.23,9,.24]}},

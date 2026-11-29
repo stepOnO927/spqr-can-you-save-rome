@@ -184,10 +184,11 @@ try{
  await page.locator('#language').click();
  assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/现代海岸线/:/Modern shoreline/);
  await page.locator('#language').click();
- await page.locator('#zoom-out').click();await page.locator('#zoom-out').click();
+ for(let i=0;i<4;i++){await page.locator('#zoom-out').click();await page.waitForTimeout(450)}
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getZoom()<6.65&&!map.isMoving()});
  await page.waitForFunction(()=>/Coastal shelf|近岸浅海/.test(document.querySelector('.legend')?.textContent||''));
  assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Coastal shelf/:/近岸浅海/,'Overview depth key must return after zooming out');
- await page.locator('#zoom-in').click();await page.locator('#zoom-in').click();
+ for(let i=0;i<4;i++){await page.locator('#zoom-in').click();await page.waitForTimeout(450)}
  await selectMapMode('political');
  if(page.viewportSize().width<=600)await page.locator('#brief-toggle').click();
  if(process.env.SPQR_ATLAS_SCREENSHOT)await page.screenshot({path:process.env.SPQR_ATLAS_SCREENSHOT});
