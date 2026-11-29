@@ -44,7 +44,7 @@ try{
  assert.match(await page.locator('#command-detail').innerText(),/8,500/);
  await page.locator('#lab-orders select').selectOption('hanHexi');
  assert.match(await page.locator('.preview-detail').innerText(),/河西走廊/);
- await page.locator('#lab-orders button').click();
+ await page.locator('#lab-orders button').first().click();
  await page.locator('#advance').click();
  await page.locator('#advance').click();
  await selectCapitalGuard();

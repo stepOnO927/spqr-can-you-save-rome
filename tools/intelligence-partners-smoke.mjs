@@ -7,7 +7,7 @@ try{
  await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
   const e=await import('/engine.js?v=world-main-merge-1'),c=await import('/character-system.js?v=world-main-merge-1');
-  const s=e.newGame('caesar');s.alliances.push(['caesar','numidia']);s.agreements.push({id:'test-intelligence',type:'intelligence',status:'active',parties:['caesar','parthia'],expiresAt:s.year*12+s.month+12});
+  const s=e.newGame('caesar');const treaty=await import('/treaty-observation.js?v=treaty-observation-1');s.alliances.push(['caesar','numidia']);treaty.rememberTreatyCopy(s,treaty.treatyDocument(s.alliances.at(-1),'alliance'));s.agreements.push({id:'test-intelligence',type:'intelligence',status:'active',parties:['caesar','parthia'],expiresAt:s.year*12+s.month+12});treaty.rememberTreatyCopy(s,treaty.treatyDocument(s.agreements.at(-1)));
   c.addReport(s,'parthia','egypt',{kind:'health',character:'ptolemy',value:'ill',source:'spy',confidence:'unverified'});
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
  });
