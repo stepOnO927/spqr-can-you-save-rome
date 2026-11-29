@@ -69,11 +69,16 @@ test('an owned destination brief prices a guarded two-leg sea supply route',()=>
  state.regions.find(region=>region.id==='sicilia').administrativeStatus='occupied';
  state.regions.find(region=>region.id==='africa').administrativeStatus='occupied';
  state.regions.find(region=>region.id==='hispaniaS').owner='caesar';
- const without=planRoutes(state,army.id,'africa').recommended.brief;
+ const withoutRoute=planRoutes(state,army.id,'africa').recommended;
+ const without=withoutRoute.brief;
  assert.equal(without.destinationSupply.status,'cut_off');
+ assert.equal(withoutRoute.status,'supply_risk');
+ assert.ok(without.risk.some(item=>item.kind==='destination_supply'&&item.theater==='africa'));
  state.armies.push({...army,id:'route-stage-guard',name:['Port guard','港口守军'],region:'sicilia',men:1500,move:null,siege:null});
- const withGuard=planRoutes(state,army.id,'africa').recommended.brief;
+ const guardedRoute=planRoutes(state,army.id,'africa').recommended;
+ const withGuard=guardedRoute.brief;
  assert.equal(withGuard.destinationSupply.status,'maritime_supply');
+ assert.ok(!withGuard.risk.some(item=>item.kind==='destination_supply'));
  assert.equal(withGuard.destinationSupply.staging,'sicilia');
  assert.equal(withGuard.destinationSupply.treasury,16);
  assert.equal(withGuard.destinationSupply.food,2);

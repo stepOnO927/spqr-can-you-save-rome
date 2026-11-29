@@ -66,6 +66,7 @@ export function expeditionBrief(state,armyId,route){
  if(route.seaCost>state.factions[actor].treasury)risk.push({theater:null,kind:'transport'});
  const objective=route.nodes.at(-1);
  const destinationSupply=own(objective)?armyExpeditionSupply(state,{...army,region:objective}):null;
+ if(['partial','cut_off'].includes(destinationSupply?.status))risk.push({theater:objective,kind:'destination_supply'});
  return {objective:route.nodes.at(-1),homeBase:home,staging,outposts,administration,
   stops:(route.legs||[]).map(leg=>({theater:leg.to,months:leg.months,sea:leg.sea,reportedOwner:reported(leg.to),baselineSupply:(openingSupply.get(leg.to)||0)*1000})),
   monthlyDepotFood:Math.max(1,Math.ceil(army.men/5000)),armyMen:army.men,
@@ -111,7 +112,9 @@ export function planRoutes(state, armyId, destination, {maxSteps = 24, limit = 3
   const ordered = found.map(path => {
     const status = classify(path.legs, state.factions[army.owner].treasury);
     const route={nodes: path.nodes, legs: path.legs, status, months: path.legs.reduce((sum, leg) => sum + leg.months, 0), seaCost: path.legs.filter(leg => leg.sea).length * 8, firstStep: path.nodes[1], score: path.score};
-    route.brief=expeditionBrief(state,armyId,route);return route;
+    route.brief=expeditionBrief(state,armyId,route);
+    if (['legal','treaty'].includes(route.status) && route.brief?.risk.some(item => item.kind === 'destination_supply')) route.status='supply_risk';
+    return route;
   }).sort((a, b) => rank[a.status] - rank[b.status] || a.score - b.score || a.nodes.join('|').localeCompare(b.nodes.join('|')));
   const alternatives = [];
   for (const path of ordered) if (!alternatives.some(other => other.firstStep === path.firstStep)) alternatives.push(path);
