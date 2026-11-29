@@ -47,7 +47,7 @@ try{
  await page.getByRole('button',{name:'RECHECK AND RESUME'}).click();
  assert.match(await page.locator('#command-detail').innerText(),/In progress/);
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=dossier-archive-1');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='pompey');
   army.region='sicilia';
   const island=state.regions.find(place=>place.id==='sicilia');

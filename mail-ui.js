@@ -1,8 +1,8 @@
-import {receivedMail,unreadCount,gatheringPlan} from './epistulae.js?v=dossier-archive-1';
-import {wartimePolicy} from './epistulae-personnel.js?v=dossier-archive-1';
-import {CHARACTER_CATALOG} from './characters.js?v=dossier-archive-1';
-import {campaignDate} from './campaign-date.js?v=dossier-archive-1';
-import {peaceWarIsCurrent} from './peace-terms.js?v=territorial-peace-1';
+import {receivedMail,unreadCount,gatheringPlan} from './epistulae.js?v=world-main-merge-1';
+import {wartimePolicy} from './epistulae-personnel.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
+import {peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
 
 const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const local=(value,zh)=>Array.isArray(value)?value[zh?1:0]:value;

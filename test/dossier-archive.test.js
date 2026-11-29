@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=dossier-archive-1';
-import {addReport} from '../character-system.js?v=dossier-archive-1';
-import {dossierReports} from '../map-lab/character-ui.js?v=dossier-archive-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {addReport} from '../character-system.js?v=world-main-merge-1';
+import {dossierReports} from '../map-lab/character-ui.js?v=world-main-merge-1';
 
 test('dossiers retain delivered archived person reports without revealing future or other factions records',()=>{
  let s=newGame('caesar');for(const [kind,value] of [['health','ill'],['age',[19,25]],['location','parthia'],['stance','guarded']])addReport(s,'caesar','egypt',{kind,character:'ptolemy',value,source:'spy',observationYear:s.year-3,observationMonth:s.month});

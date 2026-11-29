@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave,issueMilitaryOrder,estimatedStrength} from '../engine.js?v=dossier-archive-1';
-import {createPlan,assignRole,approvePlan,pausePlan,cancelPlan,editPlan,planById,plansFor,validatePath,findRoute,assessPlan,adviserCounsel,planControlled,approveRecommendation,aiBattlePlans} from '../battle-plans.js?v=dossier-archive-1';
-import {templatesFor,recruitFormation} from '../legion-designer.js?v=dossier-archive-1';
-import {ROUTES} from '../data.js?v=dossier-archive-1';
+import {newGame,tick,upgradeSave,issueMilitaryOrder,estimatedStrength} from '../engine.js?v=world-main-merge-1';
+import {createPlan,assignRole,approvePlan,pausePlan,cancelPlan,editPlan,planById,plansFor,validatePath,findRoute,assessPlan,adviserCounsel,planControlled,approveRecommendation,aiBattlePlans} from '../battle-plans.js?v=world-main-merge-1';
+import {templatesFor,recruitFormation} from '../legion-designer.js?v=world-main-merge-1';
+import {ROUTES} from '../data.js?v=world-main-merge-1';
 
 const roundTrip=s=>upgradeSave(JSON.parse(JSON.stringify(s)));
 const adjacent=(a,b)=>ROUTES.some(r=>(r[0]===a&&r[1]===b)||(r[0]===b&&r[1]===a));
@@ -120,8 +120,8 @@ test('with spare forces and stale intelligence, expert AI adds reconnaissance an
 });
 
 test('an AI ally considers a delivered operational notice rather than a hidden allied plan',async()=>{
- const {observeControl}=await import('../control-intelligence.js?v=dossier-archive-1');
- const {shareOperation}=await import('../operation-intelligence.js?v=operation-notices-1'),{sendLetter}=await import('../epistulae.js?v=dossier-archive-1');
+ const {observeControl}=await import('../control-intelligence.js?v=world-main-merge-1');
+ const {shareOperation}=await import('../operation-intelligence.js?v=world-main-merge-1'),{sendLetter}=await import('../epistulae.js?v=world-main-merge-1');
  const s=newGame('senate');s.difficulty='expert';
  s.regions.find(r=>r.id==='africa').owner='caesar';s.wars.push(['caesar','numidia']);s.alliances.push(['numidia','senate']);observeControl(s);
  for(const a of s.armies.filter(a=>a.owner==='numidia'))a.men=15000;

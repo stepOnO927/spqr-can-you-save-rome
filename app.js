@@ -1,68 +1,69 @@
-import {setLegendMode} from './legend.js?v=dossier-archive-1';
+import {setLegendMode} from './legend.js?v=world-main-merge-1';
 import './version-ui.js';
-import {uiIcon,statIcon,hasUiIcon} from './ui-icons.js?v=imperium-visual-1';
-import {playEntrances} from './ui-motion.js?v=imperium-visual-1';
+import {uiIcon,statIcon,hasUiIcon} from './ui-icons.js?v=world-main-merge-1';
+import {playEntrances} from './ui-motion.js?v=world-main-merge-1';
 import {analytics} from './analytics.js';
-import {sendAgreementProposal,answerAgreementProposal} from './agreement-negotiations.js?v=dossier-archive-1';
-import {SUBJECT_TYPES,subjectAidQuote,requestSubjectAid} from './suzerainty.js?v=dossier-archive-1';
+import {sendAgreementProposal,answerAgreementProposal} from './agreement-negotiations.js?v=world-main-merge-1';
+import {SUBJECT_TYPES,subjectAidQuote,requestSubjectAid} from './suzerainty.js?v=world-main-merge-1';
 import {localStore as localStorage,sessionStore as sessionStorage} from './safe-storage.js';
 import {startupDiagnostics} from './inspector-diagnostics.js';
-import {campaignYear,campaignDate} from './campaign-date.js?v=dossier-archive-1';
-import {storedCorrespondentName} from './person-knowledge.js?v=dossier-archive-1';
-import {stageHandoff,receiveHandoff} from './view-handoff.js?v=dossier-archive-1';
-import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=dossier-archive-1';
-import {identity,factionMark} from './identity.js?v=dossier-archive-1';
-import {reportedControl,reportedFortification} from './control-intelligence.js?v=dossier-archive-1';
-import {CHARACTER_CATALOG} from './characters.js?v=dossier-archive-1';
-import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=dossier-archive-1';
-import {forecastEconomy,projectTaxPath,newGame,upgradeSave,tick,moveArmy,recruit,setTax,diplomacy,sendInquiry, inquiryCost, answerPeaceOffer,answerOfficialInquiry,answerStrategicOffer,replyToLetter,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,estimatedStrength,administrationQuote,startAdministration} from './engine.js?v=dossier-archive-1';
+import {campaignYear,campaignDate} from './campaign-date.js?v=world-main-merge-1';
+import {stageHandoff,receiveHandoff} from './view-handoff.js?v=world-main-merge-1';
+import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=world-main-merge-1';
+import {identity,factionMark as renderFactionMark} from './identity.js?v=world-main-merge-1';
+import {reportedControl,reportedFortification} from './control-intelligence.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=world-main-merge-1';
+import {forecastEconomy,projectTaxPath,newGame,upgradeSave,tick,moveArmy,recruit,recruitEquipmentStock,provisionRomanArmy,setTax,diplomacy,sendInquiry, inquiryCost, answerPeaceOffer,answerOfficialInquiry,answerStrategicOffer,replyToLetter,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,estimatedStrength,administrationQuote,startAdministration} from './engine.js?v=world-main-merge-1';
+import {RATION_SOLDIER_MONTHS} from './market-goods.js?v=world-main-merge-1';
 import {startVillageProject} from './local-villages.js';
-import {receivedMail,unreadCount,markRead,archiveLetter,markAllRead} from './epistulae.js?v=dossier-archive-1';
-import {mailboxHtml} from './mail-ui.js?v=dossier-archive-1';
-import {setWartimePolicy} from './epistulae-personnel.js?v=dossier-archive-1';
-import {decideDisputedHeir,personAge} from './dynasties.js?v=dossier-archive-1';
-import {renderGenealogy,bindGenealogy} from './genealogy-ui.js?v=dossier-archive-1';
-import {canFinalizeCampaign,finalizeCampaign} from './legacy.js?v=dossier-archive-1';
-import {marchReason} from './movement-help.js?v=dossier-archive-1';
-import {syncChronicleDispatches} from './chronicle.js?v=dossier-archive-1';
-import {renderChronicle} from './map-lab/chronicle-ui.js?v=dossier-archive-1';
-import {formatChronicleEntry,chronicleDate} from './chronicle.js?v=dossier-archive-1';
-import {drawMap,mapPoint} from './map.js?v=dossier-archive-1';
-import {AGREEMENT_TYPES,neutralityBlocksWar,activeAgreement,proposeAgreement,terminateAgreement} from './agreements.js?v=dossier-archive-1';
-import {leaveCoalition,answerCoalitionDefenseCall} from './coalitions.js?v=dossier-archive-1';
-import {renderAidRequest} from './strategic-aid-ui.js?v=dossier-archive-1';
-import {renderPeaceProposal} from './peace-proposal-ui.js?v=territorial-peace-1';
-import {peaceTermsText,peaceTitleTermsText,peaceWarIsCurrent} from './peace-terms.js?v=territorial-peace-1';
-import {sendCoalitionInvitation,answerCoalitionInvitation,canAddressCoalitionPartner,coalitionDispatchProblem} from './coalition-negotiations.js?v=dossier-archive-1';
-import {commercialContact,proposeCommercialLeague,answerCommercialLeagueOffer,leaveCommercialLeague} from './commercial-leagues.js?v=dossier-archive-1';
-import {proposeCommercialLeagueMotion} from './commercial-league-politics.js?v=dossier-archive-1';
-import {commercialLeagueCouncilHtml} from './commercial-league-council-ui.js?v=dossier-archive-1';
-import {answerCoalitionAdmission,eligibleCoalitionAdmissionTargets,sendCoalitionAdmission} from './coalition-admissions.js?v=dossier-archive-1';
-import {proposeCoalitionMotion} from './coalition-motions.js?v=dossier-archive-1';
-import {coalitionCouncilHtml} from './coalition-council-ui.js?v=dossier-archive-1';
-import {sendCoalitionAidRequest} from './coalition-assistance.js?v=dossier-archive-1';
-import {offerPoliticalContact} from './political-contacts.js?v=dossier-archive-1';
-import {knownDiplomaticTargets} from './civil-war.js?v=dossier-archive-1';
-import {reportedHealthSubjects,claimantRepresentatives,visiblePersonName,answerAgentRelease} from './character-system.js?v=dossier-archive-1';
-import {religiousPolicy} from './religion.js?v=dossier-archive-1';
-import {respondToMovement,reportedMovements,movementReportLeaderName,offerMovementSupport,recognizeMovement} from './movements.js?v=dossier-archive-1';
-import {newScenario} from './scenarios.js?v=dossier-archive-1';
-import {reportedDiplomacy} from './diplomatic-knowledge.js?v=dossier-archive-1';
-import {renderChessboard} from './chessboard-ui.js?v=dossier-archive-1';
-import {configureStartingDifficulty} from './difficulty.js?v=dossier-archive-1';
-import {generatedLocalPolities} from './local-generation.js?v=dossier-archive-1';
+import {receivedMail,unreadCount,markRead,archiveLetter,markAllRead} from './epistulae.js?v=world-main-merge-1';
+import {mailboxHtml} from './mail-ui.js?v=world-main-merge-1';
+import {setWartimePolicy} from './epistulae-personnel.js?v=world-main-merge-1';
+import {decideDisputedHeir,personAge} from './dynasties.js?v=world-main-merge-1';
+import {renderGenealogy,bindGenealogy} from './genealogy-ui.js?v=world-main-merge-1';
+import {canFinalizeCampaign,finalizeCampaign} from './legacy.js?v=world-main-merge-1';
+import {marchReason} from './movement-help.js?v=world-main-merge-1';
+import {syncChronicleDispatches} from './chronicle.js?v=world-main-merge-1';
+import {renderChronicle} from './map-lab/chronicle-ui.js?v=world-main-merge-1';
+import {formatChronicleEntry,chronicleDate} from './chronicle.js?v=world-main-merge-1';
+import {recentPlayerTerritoryLosses} from './territory-alert.js?v=world-main-merge-1';
+import {drawMap,mapPoint} from './map.js?v=world-main-merge-1';
+import {AGREEMENT_TYPES,neutralityBlocksWar,activeAgreement,proposeAgreement,terminateAgreement} from './agreements.js?v=world-main-merge-1';
+import {leaveCoalition,answerCoalitionDefenseCall} from './coalitions.js?v=world-main-merge-1';
+import {renderAidRequest} from './strategic-aid-ui.js?v=world-main-merge-1';
+import {renderPeaceProposal} from './peace-proposal-ui.js?v=world-main-merge-1';
+import {peaceTermsText,peaceTitleTermsText,peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
+import {sendCoalitionInvitation,answerCoalitionInvitation,canAddressCoalitionPartner,coalitionDispatchProblem} from './coalition-negotiations.js?v=world-main-merge-1';
+import {commercialContact,proposeCommercialLeague,answerCommercialLeagueOffer,leaveCommercialLeague} from './commercial-leagues.js?v=world-main-merge-1';
+import {proposeCommercialLeagueMotion} from './commercial-league-politics.js?v=world-main-merge-1';
+import {commercialLeagueCouncilHtml} from './commercial-league-council-ui.js?v=world-main-merge-1';
+import {answerCoalitionAdmission,eligibleCoalitionAdmissionTargets,sendCoalitionAdmission} from './coalition-admissions.js?v=world-main-merge-1';
+import {proposeCoalitionMotion} from './coalition-motions.js?v=world-main-merge-1';
+import {coalitionCouncilHtml} from './coalition-council-ui.js?v=world-main-merge-1';
+import {sendCoalitionAidRequest} from './coalition-assistance.js?v=world-main-merge-1';
+import {offerPoliticalContact} from './political-contacts.js?v=world-main-merge-1';
+import {knownDiplomaticTargets} from './civil-war.js?v=world-main-merge-1';
+import {reportedHealthSubjects,claimantRepresentatives,visiblePersonName,answerAgentRelease} from './character-system.js?v=world-main-merge-1';
+import {religiousPolicy} from './religion.js?v=world-main-merge-1';
+import {respondToMovement,reportedMovements,movementReportLeaderName,offerMovementSupport,recognizeMovement} from './movements.js?v=world-main-merge-1';
+import {newScenario} from './scenarios.js?v=world-main-merge-1';
+import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
+import {renderChessboard} from './chessboard-ui.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from './difficulty.js?v=world-main-merge-1';
+import {generatedLocalPolities} from './local-generation.js?v=world-main-merge-1';
 import {LOCAL_ENTITY_TEMPLATES} from './local-polities.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer} from './local-campaign.js?v=dossier-archive-1';
-import {localCouncilHtml,bindLocalCouncil} from './local-campaign-ui.js?v=dossier-archive-1';
-import {validPlayableCampaign} from './local-campaign-save.js?v=dossier-archive-1';
-import {financeDecision,commanderDecision,AMBITIONS} from './history-wheels.js?v=dossier-archive-1';
-import {featherAdvice} from './feather.js?v=dossier-archive-1';
-import {IDEAS,startResearch,equipIdea} from './inventions.js?v=dossier-archive-1';
-import {IMPERIUM_TABS,IMPERIUM_LABELS,focusPanel,focusScreen,designerScreen,plannerPanel,planOverlay,bindImperium,openFocusProject} from './imperium-ui.js?v=dossier-archive-1';
-import {attachHanWorld,hanWorld,sendEmbassyToSeres} from './han/world.js?v=dossier-archive-1';
-import {eastMap,eastPanel,eastToolbar} from './han/east-ui.js?v=dossier-archive-1';
-import {initializeExperience,recordExperience,refreshExperience} from './experience.js?v=dossier-archive-1';
-import {renderExperienceUi,closeExperience} from './experience-ui.js?v=dossier-archive-1';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer} from './local-campaign.js?v=world-main-merge-1';
+import {localCouncilHtml,bindLocalCouncil} from './local-campaign-ui.js?v=world-main-merge-1';
+import {validPlayableCampaign} from './local-campaign-save.js?v=world-main-merge-1';
+import {financeDecision,commanderDecision,AMBITIONS} from './history-wheels.js?v=world-main-merge-1';
+import {featherAdvice} from './feather.js?v=world-main-merge-1';
+import {IDEAS,startResearch,equipIdea} from './inventions.js?v=world-main-merge-1';
+import {attachHanWorld,hanWorld,sendEmbassyToSeres,buyEasternImport} from './han/world.js?v=world-main-merge-1';
+import {eastMap,eastPanel,eastToolbar} from './han/east-ui.js?v=world-main-merge-1';
+import {IMPERIUM_TABS,IMPERIUM_LABELS,focusPanel,focusScreen,designerScreen,plannerPanel,planOverlay,bindImperium,openFocusProject} from './imperium-ui.js?v=world-main-merge-1';
+import {initializeExperience,recordExperience,refreshExperience} from './experience.js?v=world-main-merge-1';
+import {renderExperienceUi,closeExperience} from './experience-ui.js?v=world-main-merge-1';
 
 const ui={
   en:{subtitle:'A republic at war with itself',campaign:'49 BCE · Caesar’s Civil War',historical:'Historical campaign',schematic:'Schematic operational map · theaters and routes are gameplay abstractions',new:'New campaign',save:'Save',load:'Load',pause:'Pause',play:'Play',speed:'Speed',month:'MONTH',treasury:'TREASURY',food:'FOOD',manpower:'MANPOWER',stability:'STABILITY',legitimacy:'LEGITIMACY',strength:'FIELD STRENGTH',map:'Campaign',military:'Military',government:'Government',chronicle:'Chronicle',sources:'Sources',select:'Select a theater or army',selected:'SELECTED THEATER',owner:'Command',terrain:'Terrain',city:'Principal city',supply:'Supply limit',loyalty:'Local loyalty',fort:'Fortification',recruit:'Raise legion · 24¤ / 3,000 men / 6 grain',recruitFail:'Insufficient resources or this theater is not yours.',army:'SELECTED ARMY',men:'Soldiers',morale:'Morale',commander:'Commander',order:'Order march',cancel:'Cancel order',target:'Select an adjacent theater on the map.',invalid:'No legal march route. War is required to enter another command’s theater.',marching:'Marching',siege:'Besieging',available:'Ready',armies:'Field armies',tax:'Tax policy',low:'Low',normal:'Normal',high:'High',taxText:'Higher taxes raise revenue but erode local loyalty. Low taxes recover loyalty.',revolt:'Rebellion',revoltText:'A disloyal, undefended theater can secede when stability is low. The rebels gain land and an army.',war:'Civil war',warText:'Caesar and Pompey command opposing Roman factions. Their colors show military control during the conflict, not separate sovereign states.',log:'Campaign dispatches',sourceNote:'Historical framework: Caesar crossed the Rubicon in January 49 BCE. Theater ownership, troop totals, income, travel times, and battle ratings are simplified gameplay estimates. The coast is hand-drawn and schematic; it does not encode ancient administrative borders.',instructions:'Choose an army, select Order march, then click a connected theater. Advance time to resolve travel and combat.',savePrompt:'Choose save slot 1–3',saved:'Campaign saved in slot',loaded:'Campaign loaded from slot',empty:'That slot is empty.',victory:'Opposing Roman command defeated · the campaign continues',noArmy:'No field army selected',atWar:'At war',neutral:'Independent',terrainNames:{plain:'Plain',hills:'Hills',forest:'Forest',urban:'Urban',desert:'Desert'},sourceTitle:'Research and accuracy notes',open:'Open source ↗',legend:'CAMPAIGN CONTROL',sea:'Sea crossing · 8¤',land:'Land route',clear:'Clear selection'},
@@ -90,6 +91,7 @@ ui.en.east='The East';ui.zh.east='东方';
 let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
 const initialView=()=>window.innerWidth<=800?[310,0,580,650]:[0,0,1200,650];
 let state=newGame(),selectedRegion='cisalpine',selectedArmy='xiii',tab='map',ordering=false,speed=1,playing=false,timer=null,toast='',chosenFaction='caesar',chosenScenario='historical',chosenDifficulty='standard',chosenHandicap=false,chosenGuide=true,chosenSlot='1',setupOpen=false,setupRequired=false,panelOpen=false,mapMode='political',view=initialView(),boardSelected=null,boardView='all',chosenMandate=true,eastSelected=null,eastCamera='all',eastMode='political';
+const factionMark=(id,variant='insignia')=>renderFactionMark(id,variant,state);
 let chosenLocalSeed=globalThis.crypto?.getRandomValues?.(new Uint32Array(1))?.[0]??Math.floor(Math.random()*0x100000000);
 let chosenLegendMode='historical';
 const legendSetup=()=>`<fieldset class="civ-expansions" style="margin:12px 0;padding:8px 10px;border:1px solid currentColor"><legend class="eyebrow">${lang==='zh'?'传奇之名':'NAMES OF LEGEND'}</legend><label><input type="checkbox" id="campaign-legend-homage" ${chosenLegendMode==='homage'?'checked':''}> ${lang==='zh'?'虚构致敬模式（极少出现跨时代姓名彩蛋）':'Fictional homage mode (rare cross-era name references)'}</label><small style="display:block">${lang==='zh'?'默认历史模式。致敬角色仍是本局虚构人物。':'Historical mode is the default. Homage characters remain fictional people of this campaign.'}</small></fieldset>`;
@@ -100,6 +102,7 @@ const received=receiveHandoff(sessionStorage,'campaign',upgradeSave);
 setupRequired=!received;setupOpen=setupRequired;
 if(received){state=received;selectedRegion=localCampaignCity(state)?.theater||state.regions.find(r=>r.owner===state.player)?.id||state.regions[0]?.id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;chosenFaction=state.player;chosenDifficulty=state.difficulty||'standard';chosenHandicap=!!state.economicHandicap;panelOpen=!!localCampaignCity(state)}
 initializeExperience(state,{guided:!!state.tutorial?.running,presentation:state.tutorial?.running?'beginner':'veteran'});
+if(received&&state.experience?.guide?.running&&innerWidth>1100)panelOpen=true;
 let lastTutorialState=state.experience?.guide?.running?'running':state.experience?.guide?.skipped?'skipped':'completed';
 if(received&&['#government','#focus','#legions','#plans'].includes(location.hash)){tab=location.hash.slice(1);panelOpen=true;history.replaceState(null,'',location.pathname+location.search)}
 if(received&&location.hash==='#mail'){mailOpen=true;selectedMail=receivedMail(state).find(m=>!m.archived)?.id||null;if(selectedMail)markRead(state,selectedMail);history.replaceState(null,'',location.pathname+location.search)}
@@ -113,11 +116,15 @@ let toastTimer;
 function flash(message,sticky=false){clearTimeout(toastTimer);toast=message;render();if(!sticky)toastTimer=setTimeout(()=>{toast='';document.querySelector('.toast')?.remove()},3200)}
 function date(){const era=state.year<0?(lang==='zh'?`${campaignYear(state.year,'zh')}`:`${campaignYear(state.year)}`):(lang==='zh'?`公元${state.year+1}年`:`${state.year+1} CE`);return lang==='zh'?`${era} ${state.month}月`:`${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][state.month-1]} ${era}`}
 function recordDate(e){return lang==='zh'?`${e.year<0?'公元前'+Math.abs(e.year):'公元'+(e.year+1)}年${e.month}月`:`${e.month}/${e.year<0?campaignYear(e.year):(e.year+1)+' CE'}`}
-function recruitProblem(r){if(!r||r.owner!==state.player)return lang==='zh'?'无法征召：该战区不属于你。':'Cannot recruit: this theater is not yours.';const f=state.factions[state.player];const missing=[];if(f.treasury<24)missing.push(lang==='zh'?'国库至少需要24':'24 treasury required');if(f.manpower<3000)missing.push(lang==='zh'?'人力至少需要3,000':'3,000 manpower required');if(f.food<6)missing.push(lang==='zh'?'粮食至少需要6':'6 food required');return missing.length?(lang==='zh'?'无法征召：':'Cannot recruit: ')+missing.join(lang==='zh'?'；':'; '):''}
+function recruitProblem(r){if(!r||r.owner!==state.player)return lang==='zh'?'无法征召：该战区不属于你。':'Cannot recruit: this theater is not yours.';const f=state.factions[state.player],equipment=recruitEquipmentStock(state,r.id,state.player),missing=[];if(f.treasury<24)missing.push(lang==='zh'?'国库至少需要24':'24 treasury required');if(f.manpower<3000)missing.push(lang==='zh'?'人力至少需要3,000':'3,000 manpower required');if(f.food<6)missing.push(lang==='zh'?'粮食至少需要6':'6 food required');if(equipment!==null&&equipment<1)missing.push(lang==='zh'?'本地至少需要1批兵器':'1 local weapons batch required');return missing.length?(lang==='zh'?'无法征召：':'Cannot recruit: ')+missing.join(lang==='zh'?'；':'; '):''}
+function recruitLabel(r){const equipment=recruitEquipmentStock(state,r.id,state.player);return t('recruit')+(equipment===null?'':lang==='zh'?` · 本地兵器1批（库存${equipment}）`:` · 1 local weapons batch (${equipment} stocked)`)}
 function ownArmies(){return state.armies.filter(a=>a.owner===state.player)}
 function status(a){return a.move?`${t('marching')} → ${n(region(state,a.move.to).name)} (${a.move.remaining})`:a.siege?`${t('siege')} (${a.siege.remaining})`:t('available')}
 
-function mapSvg(){const a=army(state,selectedArmy);return drawMap(state,{selectedRegion,selectedArmy,mode:mapMode,lang,view,reachable:ordering&&a?adjacent(a.region).map(x=>x.to):[]})}
+function mapSvg(){
+ if(state.player==='han')return `<svg id="map-svg" viewBox="0 0 1200 650" role="img" aria-label="${lang==='zh'?'汉朝地理请在地形地图查看':'Open the terrain atlas for Han geography'}"><rect width="1200" height="650" fill="#354e52"/><text x="600" y="300" text-anchor="middle" fill="#f1deb0" font-size="26">${lang==='zh'?'西汉战役 · 地形地图':'WESTERN HAN · TERRAIN ATLAS'}</text><text x="600" y="342" text-anchor="middle" fill="#e3d6b7" font-size="17">${lang==='zh'?'点击上方“地形地图”查看战区、军队和真实地理位置':'Open the terrain atlas above for theaters, armies and geography'}</text></svg>`;
+ const a=army(state,selectedArmy);return drawMap(state,{selectedRegion,selectedArmy,mode:mapMode,lang,view,reachable:ordering&&a?adjacent(a.region).map(x=>x.to):[]});
+}
 
 function stat(k,value){return `<div class="stat" data-stat="${k}">${statIcon(k)}<small>${t(k)}</small><strong>${value}</strong></div>`}
 function incomingPeacePanel(){
@@ -203,6 +210,12 @@ function foreignMovementsPanel(){
  const recognitionButton=r=>{const recognized=!!state.world.movementRecognitions?.[state.player]?.[r.id],closed=['settled','collapsed','defeated','victorious'].includes(r.stage);return `<button class="action" data-recognize-movement="${esc(r.id)}" data-recognition="${recognized?'no':'yes'}" ${closed&&!recognized?'disabled':''}>${recognized?(zh?'撤回承认':'Withdraw recognition'):(zh?'承认运动 · 5国库':'Recognize · 5 treasury')}</button>`};
  return `<div class="rule-block"><h3>${zh?'外国运动报告':'Foreign movement reports'}</h3><p>${zh?'以下是当地或边境取得的旧报告，可能过时。通过有已记录会面的代表提议资助花费10国库；联系可能过时，接受时8进入运动资金，拒绝时退回8，书信未回可能损失全部款项。资助不授予控制权。':'These local or frontier reports may be outdated. A representative with a recorded meeting may offer support for 10 treasury; the contact may be outdated: 8 reaches the movement if accepted or is returned if declined; an unanswered offer may be lost. Funding grants no control.'}</p>${reports.length?reports.map(r=>`<p>${esc(n(region(state,r.region)?.name)||r.region)} · ${esc(labelFaction(r.parent))} · ${esc(recordDate(r))} · ${esc(n(stages[r.stage]))} · ${zh?'约':'about '}${r.supportApprox.toLocaleString()} · ${esc(n(movementReportLeaderName(r))||(zh?'领导人未知':'leader unknown'))} ${recognitionButton(r)}</p>`).join(''):`<p>${zh?'尚无报告。':'No reports yet.'}</p>`}<label>${zh?'已知联系人':'Reported contact'} <select id="movement-contact">${options.length?options.map(x=>`<option value="${esc(x.report.id+'|'+x.rep)}">${esc(n(region(state,x.report.region)?.name)||x.report.region)} · ${esc(n(movementReportLeaderName(x.report))||(zh?'姓名未记录':'Unrecorded name'))} · ${zh?'经由':'via'} ${esc(n(CHARACTER_CATALOG[x.rep]?.name))}</option>`).join(''):`<option value="">${zh?'没有符合条件的联系':'No eligible contacts'}</option>`}</select></label> <button class="action" id="movement-contact-send" ${options.length?'':'disabled'}>${zh?'提议资助':'Offer support'}</button>${(state.world.movementContacts||[]).filter(x=>x.actor===state.player).slice(-5).reverse().map(x=>`<p>${esc(statuses[x.status]||x.status)}${x.status==='pending'?' · '+x.remaining+(zh?'个月':' months'):''}</p>`).join('')}</div>`;
 }
+function armyRationPanel(a){
+ if(!a||a.owner!==state.player)return '';
+ const stock=state.markets?.regions?.[a.region]?.goods?.provisions?.stock??0;
+ const canLoad=stock>0&&!a.move&&region(state,a.region)?.owner===state.player&&!state.defeat&&(a.fieldRations||0)+RATION_SOLDIER_MONTHS<=a.men*6+RATION_SOLDIER_MONTHS;
+ return `<div class="rule-block"><h3>${lang==='zh'?'随军口粮':'Field rations'}</h3><p>${lang==='zh'?'已携带':'Carried'}: ${Math.floor(a.fieldRations||0).toLocaleString()} ${lang==='zh'?'人月':'soldier-months'} · ${lang==='zh'?'当地库存':'Local stock'}: ${stock} ${lang==='zh'?'批':'batches'}</p><p>${lang==='zh'?'每批可供6000名士兵一月；军粮短缺时自动消耗并减少减员。':'Each batch feeds 6,000 soldiers for one month and reduces losses during food shortages.'}</p><button class="action" id="load-roman-rations" ${canLoad?'':'disabled'}>${lang==='zh'?'装载一批行军口粮':'LOAD ONE RATION BATCH'}</button></div>`;
+}
 function panel(){
   const r=region(state,selectedRegion),a=visibleArmyForPlayer(state,state.player,selectedArmy),control=r&&reportedControl(state,state.player,r.id),owner=control?.owner||'shared',fort=r&&reportedFortification(state,state.player,r.id),unknown=lang==='zh'?'未知':'Unknown',fortText=fort?(fort.band[0]===fort.band[1]?String(fort.band[0]):fort.band.join('–'))+(fort.source==='own'?'':` · ${lang==='zh'?'报告于':'reported'} ${campaignDate(fort.month,fort.year,lang)}${fort.stale?(lang==='zh'?' · 已过期':' · outdated'):''}`):unknown;
   if(localCampaignCity(state)&&['map','government'].includes(tab))return localCouncilHtml(state,lang);
@@ -215,7 +228,7 @@ function panel(){
   if(tab==='chronicle')return `<div class="panel-heading"><span class="eyebrow">ANNALES</span><h2>${t('log')}</h2></div><div id="chronicle-root"></div>`;
   if(tab==='legacy'){const saved=archives();return `<div class="panel-heading"><span class="eyebrow">MEMORIA ROMAE</span><h2>${t('legacy')}</h2></div><p class="hint">${lang==='zh'?'战役结束前不展示隐藏功绩。胜利或失败结算后、解决继承危机，或连续12个月无战争并保持至少55稳定度、40合法性、非负国库和粮食后，可以封存本次历程。':'Hidden achievements remain concealed until campaign finalization. You may archive after victory or defeat, resolution of the succession crisis, or 12 consecutive months without war while maintaining 55 stability, 40 legitimacy, and nonnegative treasury and food.'}</p>${!state.victory&&!state.defeat&&!state.peacefulVictory?`<p>${lang==='zh'?'持续和平与稳定':'Consecutive stable peace'}: ${state.world.peacefulSettlementMonths||0}/12 ${lang==='zh'?'个月':'months'}</p>`:''}${canFinalizeCampaign(state)&&!state.world.dynasties?.finalized?`<button id="finalize-campaign" class="action primary">${lang==='zh'?'封存本次战役':'FINALIZE THIS CAMPAIGN'}</button>`:''}${state.world.dynasties?.finalized?`<p>${lang==='zh'?'本次战役已封存。':'This campaign has been archived.'}</p>`:''}<div class="legacy-entries">${saved.map(a=>`<article class="legacy-entry"><h3>${esc(a.faction)} · ${campaignYear(a.year)}</h3><p>${a.defeat?(lang==='zh'?'战败':'Defeat'):(a.victory?(lang==='zh'?'胜利':'Victory'):(lang==='zh'?'和解／继承':'Settlement / succession'))} · ${lang==='zh'?'家族':'Families'} ${a.families.length} · ${lang==='zh'?'婚姻':'Marriages'} ${a.marriages.length} · ${lang==='zh'?'继承事件':'Successions'} ${a.crises.length}</p><details><summary>${lang==='zh'?'查看世代记录':'View generational record'}</summary>${a.rulers.map(r=>`<p>${r.month}/${campaignYear(r.year)} · ${esc(r.names.map(n=>n?.[lang==='zh'?1:0]).join('、')|| (lang==='zh'?'职位空缺':'Vacant'))}</p>`).join('')}${a.families.map(f=>`<p>${esc(f.name?.[lang==='zh'?1:0])}: ${esc(f.members.map(m=>m.name?.[lang==='zh'?1:0]).join('、'))}</p>`).join('')}</details></article>`).join('')}</div>`}
   if(tab==='sources')return `<div class="panel-heading"><span class="eyebrow">FONTES</span><h2>${t('sourceTitle')}</h2></div><p class="source-note">${t('sourceNote')}</p><div class="source-list">${SOURCES.map(s=>`<a href="${s.url}" target="_blank" rel="noopener noreferrer"><span>${esc(s.title)}</span><small>${t('open')}</small></a>`).join('')}</div>`;
-  return `<div class="panel-heading"><span class="eyebrow">PROVINCIA</span><h2>${r?t('selected'):t('select')}</h2></div>${r?`<div class="region-title"><div class="campaign-identity">${factionMark(owner,'banner')}</div><div><h3>${esc(n(r.name))}</h3><small>${esc(r.city)}</small></div></div><dl class="detail-list"><div><dt>${t('owner')}</dt><dd>${esc(FACTIONS[owner]?labelFaction(owner):(lang==='zh'?'未知':'Unknown'))}${control&&!control.own?' · '+(lang==='zh'?'报告于 ':'reported ')+control.month+'/'+campaignYear(control.year):''}</dd></div><div><dt>${t('terrain')}</dt><dd>${t('terrainNames')[r.terrain]}</dd></div><div><dt>${t('supply')}</dt><dd>${r.owner===state.player?r.supply+',000':unknown}</dd></div><div><dt>${t('loyalty')}</dt><dd>${r.owner===state.player?r.loyalty+'%':(lang==='zh'?'未知':'Unknown')}</dd></div><div><dt>${t('fort')}</dt><dd>${esc(fortText)}</dd></div></dl><button class="action" id="recruit" ${recruitProblem(r)?'disabled':''} title="${esc(recruitProblem(r)||t('recruit'))}">${t('recruit')}</button>${recruitProblem(r)?`<p class="hint recruit-reason">${esc(recruitProblem(r))}</p>`:''}`:''}<div class="separator"></div><span class="eyebrow">EXERCITVS</span><h3 class="section-title">${t('army')}</h3>${a?`<div class="selected-army"><span class="identity-inline">${factionMark(a.owner,'insignia')}<b>${esc(n(a.name))}</b></span>${a.owner===state.player?`<small>${esc(n(a.commander))}</small><small>${fmt(a.men)} ${t('men')} · ${a.morale} ${t('morale')}</small><small>${esc(status(a))}</small>`:`<small>${lang==='zh'?`上次报告：${campaignYear(a.year,'zh')}${a.month}月；当前位置、兵力和状态未知。`:`Last reported ${a.month}/${campaignYear(a.year)}; current location, strength and status unknown.`}</small>${CHARACTER_CATALOG[a.commanderId]?`<small>${lang==='zh'?'上次报告的指挥官':'Reported commander'}: ${esc(n(storedCorrespondentName(a.commanderId,a.commanderName)))} · ${lang==='zh'?'可能过时':'may be outdated'}</small>`:''}`}</div><button class="action primary" id="order" ${a.owner!==state.player||!!a.move||!!a.siege?'disabled':''}>${ordering?t('cancel'):t('order')}</button>${ordering?`<p class="order-note">${t('target')}</p>`:''}`:`<p class="hint">${t('noArmy')}</p>`}`;
+  return `<div class="panel-heading"><span class="eyebrow">PROVINCIA</span><h2>${r?t('selected'):t('select')}</h2></div>${r?`<div class="region-title"><div class="campaign-identity">${factionMark(owner,'banner',state)}</div><div><h3>${esc(n(r.name))}</h3><small>${esc(r.city)}</small></div></div><dl class="detail-list"><div><dt>${t('owner')}</dt><dd>${esc(FACTIONS[owner]?labelFaction(owner):(lang==='zh'?'未知':'Unknown'))}${control&&!control.own?' · '+(lang==='zh'?'报告于 ':'reported ')+control.month+'/'+campaignYear(control.year):''}</dd></div><div><dt>${t('terrain')}</dt><dd>${t('terrainNames')[r.terrain]}</dd></div><div><dt>${t('supply')}</dt><dd>${r.owner===state.player?r.supply+',000':unknown}</dd></div><div><dt>${t('loyalty')}</dt><dd>${r.owner===state.player?r.loyalty+'%':(lang==='zh'?'未知':'Unknown')}</dd></div><div><dt>${t('fort')}</dt><dd>${esc(fortText)}</dd></div></dl><button class="action" id="recruit" ${recruitProblem(r)?'disabled':''} title="${esc(recruitProblem(r)||t('recruit'))}">${esc(recruitLabel(r))}</button>${recruitProblem(r)?`<p class="hint recruit-reason">${esc(recruitProblem(r))}</p>`:''}`:''}<div class="separator"></div><span class="eyebrow">EXERCITVS</span><h3 class="section-title">${t('army')}</h3>${a?`<div class="selected-army"><span class="identity-inline">${factionMark(a.owner,'insignia',state)}<b>${esc(n(a.name))}</b></span>${a.owner===state.player?`<small>${esc(n(a.commander))}</small><small>${fmt(a.men)} ${t('men')} · ${a.morale} ${t('morale')}</small><small>${esc(status(a))}</small>`:`<small>${lang==='zh'?`上次报告：${campaignYear(a.year,'zh')}${a.month}月；当前位置、兵力和状态未知。`:`Last reported ${a.month}/${campaignYear(a.year)}; current location, strength and status unknown.`}</small>${CHARACTER_CATALOG[a.commanderId]?`<small>${lang==='zh'?'上次报告的指挥官':'Reported commander'}: ${esc(n(visiblePersonName(state,state.player,a.commanderId)))} · ${lang==='zh'?'可能过时':'may be outdated'}</small>`:''}`}</div>${armyRationPanel(a)}<button class="action primary" id="order" ${a.owner!==state.player||!!a.move||!!a.siege?'disabled':''}>${ordering?t('cancel'):t('order')}</button>${ordering?`<p class="order-note">${t('target')}</p>`:''}`:`<p class="hint">${t('noArmy')}</p>`}`;
 }
 
 function resourceForecast(){const p=forecastEconomy(state),signed=n=>(n>=0?'+':'')+fmt(n);return `<details class="resource-forecast"><summary>${lang==='zh'?'预计下月收支':'NEXT MONTH BASELINE'} · ${lang==='zh'?'国库':'Treasury'} ${signed(p.treasury)} · ${lang==='zh'?'粮食':'Food'} ${signed(p.food)} · ${lang==='zh'?'兵源':'Manpower'} ${signed(p.manpower)}</summary><p>${lang==='zh'?'按当前战区、驻军、税率及政策计算；战斗、叛乱、建设和外交可能改变结果。':'Based on current theaters, troops, tax and policies. Battles, unrest, construction and diplomacy can change the result.'}</p></details>`}
@@ -424,6 +437,7 @@ function bind(){
   document.querySelector('#step').onclick=advanceMonth;
   document.querySelector('#speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;if(playing)setPlaying(true);else render()};
   document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;panelOpen=true;if(tab==='chronicle')recordExperience(state,'chronicle');if(tab==='government')recordExperience(state,'leadership');render()});
+  document.querySelectorAll('[data-loss-region]').forEach(el=>el.onclick=()=>{selectedRegion=el.dataset.lossRegion;tab='map';panelOpen=true;render()});
   const chooseRegion=id=>{if(ordering&&selectedArmy){const result=moveArmy(state,selectedArmy,id);if(!result.ok){flash(marchReason(result.reason,lang));return}recordExperience(state,'order',id);analytics.track('army_order_issued');ordering=false}else{const known=reportedControl(state,state.player,id);if(known?.owner&&known.owner!==state.player)recordExperience(state,'threat',id);if(state.regions.some(r=>r.id===id&&r.owner===state.player))recordExperience(state,'territory',id)}selectedRegion=id;tab='map';panelOpen=true;render()};
   document.querySelectorAll('[data-map-group]').forEach(el=>el.onclick=e=>{const svg=document.querySelector('#map-svg'),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const p=point.matrixTransform(svg.getScreenCTM().inverse());let ids=el.dataset.mapGroup.split(',');if(ordering&&selectedArmy){const a=army(state,selectedArmy),links=adjacent(a.region).map(x=>x.to),valid=ids.filter(id=>links.includes(id));if(valid.length)ids=valid}const id=ids.sort((x,y)=>{const a=mapPoint(x),b=mapPoint(y);return Math.hypot(p.x-a[0],p.y-a[1])-Math.hypot(p.x-b[0],p.y-b[1])})[0];chooseRegion(id)});
   document.querySelectorAll('[data-map-category]').forEach(el=>el.onclick=()=>flash(el.dataset.mapCategory==='historical-reference'?(lang==='zh'?'罗马历史范围仅供参考，不代表独立可占领战区。':'The Roman historical extent is a reference, not a separate conquerable theater.'):(lang==='zh'?'此地不在当前战役建模范围；地图空白不代表无主。':'This land is outside the modeled campaign theaters; blank map space does not mean unowned land.')));
@@ -438,6 +452,7 @@ function bind(){
   document.querySelectorAll('[data-answer-peace]').forEach(el=>el.onclick=()=>{if(answerPeaceOffer(state,el.dataset.answerPeace,el.dataset.decision).ok){render();flash(lang==='zh'?'答复已寄出；是否送达未知。':'Reply sent; delivery is unknown.')}else flash(lang==='zh'?'此来信已不可答复。':'This offer can no longer be answered.')});
   const rec=document.querySelector('#recruit');if(rec)rec.onclick=()=>{const f=state.factions[state.player],before={treasury:f.treasury,food:f.food,manpower:f.manpower};if(!recruit(state,selectedRegion))flash(t('recruitFail'));else{recordExperience(state,'recruit',selectedRegion);flash(lang==='zh'?`征募已启动：国库 ${before.treasury} → ${f.treasury}，粮食 ${before.food} → ${f.food}，兵源 ${before.manpower} → ${f.manpower}。`:`Recruitment begun: treasury ${before.treasury} → ${f.treasury}, food ${before.food} → ${f.food}, manpower ${before.manpower} → ${f.manpower}.`)}};
   const order=document.querySelector('#order');if(order)order.onclick=()=>{ordering=!ordering;if(ordering)panelOpen=false;render()};
+  const rations=document.querySelector('#load-roman-rations');if(rations)rations.onclick=()=>{const result=provisionRomanArmy(state,state.player,selectedArmy);if(result.ok){render();flash(lang==='zh'?'一批行军口粮已装载。':'One field-ration batch loaded.')}else flash(lang==='zh'?'此处无法装载口粮。':'Rations cannot be loaded here.')};
   const cancelMarch=document.querySelector('#cancel-march');if(cancelMarch)cancelMarch.onclick=()=>{ordering=false;panelOpen=true;render()};
   document.querySelector('#close-panel').onclick=()=>{panelOpen=false;render()};
   document.querySelector('#political').onclick=()=>{mapMode='political';render()};document.querySelector('#terrain-map').onclick=()=>{mapMode='terrain';render()};

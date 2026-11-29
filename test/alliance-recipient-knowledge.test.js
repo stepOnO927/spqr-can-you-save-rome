@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,canFormAlliance} from '../engine.js?v=dossier-archive-1';
-import {sendAgreementProposal,advanceAgreementProposals} from '../agreement-negotiations.js?v=dossier-archive-1';
+import {newGame,canFormAlliance} from '../engine.js?v=world-main-merge-1';
+import {sendAgreementProposal,advanceAgreementProposals} from '../agreement-negotiations.js?v=world-main-merge-1';
 
 function start(seed=1000003){
  const s=newGame('caesar');s.seed=seed;s.factions.caesar.treasury=100;s.relations['caesar:egypt']=60;

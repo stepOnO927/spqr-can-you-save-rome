@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,tick,diplomacy,isWar,moveArmy,sendStrategicOffer,advanceStrategicOffers,answerStrategicOffer} from '../engine.js?v=dossier-archive-1';
-import {proposeAgreement,terminateAgreement,advanceAgreements,activeAgreement,neutralityBlocksWar,neutralityBlocksAid} from '../agreements.js?v=dossier-archive-1';
-import {sendAgreementProposal,advanceAgreementProposals,answerAgreementProposal} from '../agreement-negotiations.js?v=dossier-archive-1';
-import {syncAgreementLetters,receivedMail,replyToLetter} from '../epistulae.js?v=dossier-archive-1';
-import {observeDiplomacy} from '../diplomatic-knowledge.js?v=dossier-archive-1';
+import {newGame,upgradeSave,tick,diplomacy,isWar,moveArmy,sendStrategicOffer,advanceStrategicOffers,answerStrategicOffer} from '../engine.js?v=world-main-merge-1';
+import {proposeAgreement,terminateAgreement,advanceAgreements,activeAgreement,neutralityBlocksWar,neutralityBlocksAid} from '../agreements.js?v=world-main-merge-1';
+import {sendAgreementProposal,advanceAgreementProposals,answerAgreementProposal} from '../agreement-negotiations.js?v=world-main-merge-1';
+import {syncAgreementLetters,receivedMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
+import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
 function fixture(seed=1000003){const s=newGame('caesar');s.seed=seed;s.alliances=[];s.relations['caesar:egypt']=60;for(const id of ['caesar','egypt'])Object.assign(s.factions[id],{treasury:300,food:300});return s}
@@ -29,6 +29,7 @@ test('the neutral party cannot open either named front, signatories cannot attac
 
 test('trade survives neutrality and the fixed term does not secretly expire when the original war ends',()=>{
  const s=fixture(),t=pact(s),trade=proposeAgreement(s,'egypt','caesar','trade');assert.ok(trade.ok);
+ assert.equal(trade.agreement.terms.marketAccess,true);
  const a=s.factions.caesar.treasury,b=s.factions.egypt.treasury;advanceAgreements(s);assert.equal(s.factions.caesar.treasury,a);assert.equal(s.factions.egypt.treasury,b);assert.ok(s.tradeCargo.some(cargo=>cargo.status==='transit'));
  assert.equal(trade.agreement.status,'active');
  s.wars=s.wars.filter(w=>!(w.includes('caesar')&&w.includes('senate')));assert.equal(neutralityBlocksWar(s,'egypt','senate'),true);

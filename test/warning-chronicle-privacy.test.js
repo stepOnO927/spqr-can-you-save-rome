@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=dossier-archive-1';
-import {advanceStrategicWarnings} from '../strategic-warnings.js?v=dossier-archive-1';
-import {warningLedger} from '../warning-ledger.js?v=warning-privacy-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {advanceStrategicWarnings} from '../strategic-warnings.js?v=world-main-merge-1';
+import {warningLedger} from '../warning-ledger.js?v=world-main-merge-1';
 
 function setup(seed,player='caesar'){
  const s=newGame('caesar');s.player=player;s.seed=seed;s.month=2;

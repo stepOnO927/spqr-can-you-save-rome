@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,estimatedStrength} from '../engine.js?v=dossier-archive-1';
-import {createPlan,assignRole,approvePlan,aiBattlePlans,planById} from '../battle-plans.js?v=dossier-archive-1';
-import {shareOperation,shareAiOperation,reportedOperationObjectives,operationNoticeRoute} from '../operation-intelligence.js?v=operation-notices-1';
-import {sendLetter,advanceMail,receivedMail} from '../epistulae.js?v=dossier-archive-1';
-import {observeControl} from '../control-intelligence.js?v=dossier-archive-1';
+import {newGame,upgradeSave,estimatedStrength} from '../engine.js?v=world-main-merge-1';
+import {createPlan,assignRole,approvePlan,aiBattlePlans,planById} from '../battle-plans.js?v=world-main-merge-1';
+import {shareOperation,shareAiOperation,reportedOperationObjectives,operationNoticeRoute} from '../operation-intelligence.js?v=world-main-merge-1';
+import {sendLetter,advanceMail,receivedMail} from '../epistulae.js?v=world-main-merge-1';
+import {observeControl} from '../control-intelligence.js?v=world-main-merge-1';
 
 function setup(seed=49049){
  const s=newGame('senate');s.seed=seed;s.difficulty='expert';

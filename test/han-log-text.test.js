@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newHanGame} from '../han/engine.js?v=dossier-archive-1';
+import {newHanGame} from '../han/engine.js?v=world-main-merge-1';
 import {formatHanLog} from '../han/log-text.js';
 
 test('Han accession chronicle shows the ruler name in both languages', () => {

@@ -33,6 +33,8 @@ try{
   assert.match(await license.text(),/SIL OPEN FONT LICENSE Version 1.1/);
   assert.match(await license.text(),/Copyright 2014-2021 Adobe/);
   assert.equal(await main.locator('#save-transfer-open').evaluate(button=>button.parentElement.classList.contains('setup-saves')),true);
+  await main.locator('.setup-advanced').evaluate(el=>el.open=true);
+  await main.locator('#campaign-guide').uncheck();
   await main.locator('#start-campaign').click();
   assert.equal(await main.locator('#save-transfer-open').evaluate(button=>button.parentElement.classList.contains('controls')),true);
   await main.locator('#step').click();

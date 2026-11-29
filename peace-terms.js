@@ -1,5 +1,5 @@
-import {REGIONS,ROUTES} from './data.js?v=dossier-archive-1';
-import {reportedControl} from './control-intelligence.js?v=dossier-archive-1';
+import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {initializeTerritories,transferTerritory} from './territory.js';
 
 const pair=(a,b)=>[a,b].sort().join(':');

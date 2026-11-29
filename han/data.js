@@ -1,4 +1,4 @@
-import {POLITIES,EURASIAN_FACTIONS,EURASIAN_REGIONS,ADMINISTRATIVE_REGIONS,EURASIAN_ROUTES,DEPENDENCIES,EURASIAN_RULERS,SOURCES as EURASIAN_SOURCES} from './eurasia-data.js?v=dossier-archive-1';
+import {POLITIES,EURASIAN_FACTIONS,EURASIAN_REGIONS,ADMINISTRATIVE_REGIONS,EURASIAN_ROUTES,DEPENDENCIES,EURASIAN_RULERS,SOURCES as EURASIAN_SOURCES} from './eurasia-data.js?v=world-main-merge-1';
 // MANDATE OF HEAVEN — static data for the Western Han vertical slice.
 // Coordinates are modern longitude/latitude of the commandery or oasis seat.
 // Population, grain, tax and supply are gameplay abstractions in the same
@@ -9,7 +9,7 @@ import {POLITIES,EURASIAN_FACTIONS,EURASIAN_REGIONS,ADMINISTRATIVE_REGIONS,EURAS
 // "49 BCE"); Liu Shi took the throne on 29 January 48 BCE. The campaign opens
 // in February 48 BCE, after the accession.
 
-import {REGION_GEO,ZHOU,THEATERS} from './geography.js?v=dossier-archive-1';
+import {REGION_GEO,ZHOU,THEATERS} from './geography.js?v=world-main-merge-1';
 
 export const START={year:-48,month:2,label:['Huanglong 1, final month · February 48 BCE (Emperor Xuan d. 10 Jan 48 BCE; Liu Shi enthroned 29 Jan 48 BCE)','黄龙元年岁末 · 公元前48年2月（宣帝崩于公元前48年1月10日；刘奭于1月29日即位）']};
 
@@ -108,15 +108,15 @@ export const FACTIONS={
  zhizhi:F('zhizhi','Zhizhi Chanyu’s Xiongnu','郅支单于部','#4f3f2a','xiongnu','zhizhi',{state:'confederation'}),
  wusun:F('wusun','Wusun — Greater Kunmi','乌孙大昆弥','#3f6f6a','wusun','xingmi',{state:'kunmi'}),
  wusun_lesser:F('wusun_lesser','Wusun — Lesser Kunmi','乌孙小昆弥','#5d8a74','wusun','wujiutu',{state:'kunmi'}),
- kangju:F('kangju','Kangju','康居','#6b4f7a','steppe','kangju-king',{state:'kingdom'}),
- dayuan:F('dayuan','Dayuan','大宛','#8a6b2f','oasis','dayuan-king',{state:'kingdom'}),
- shanshan:F('shanshan','Shanshan','鄯善','#b08a4a','oasis','shanshan-king',{state:'oasis'}),
- jushi:F('jushi','Jushi','车师','#9a5a3c','oasis','jushi-king',{state:'oasis'}),
- yanqi:F('yanqi','Yanqi','焉耆','#8f7f56','oasis','yanqi-king',{state:'oasis'}),
- qiuci:F('qiuci','Qiuci','龟兹','#c0763a','oasis','qiuci-king',{state:'oasis'}),
- yutian:F('yutian','Yutian','于阗','#5f8f4a','oasis','yutian-king',{state:'oasis'}),
- shache:F('shache','Shache','莎车','#7f9a5a','oasis','shache-king',{state:'oasis'}),
- shule:F('shule','Shule','疏勒','#a0825a','oasis','shule-king',{state:'oasis'}),
+ kangju:F('kangju','Kangju','康居','#6b4f7a','steppe',null,{state:'kingdom'}),
+ dayuan:F('dayuan','Dayuan','大宛','#8a6b2f','oasis',null,{state:'kingdom'}),
+ shanshan:F('shanshan','Shanshan','鄯善','#b08a4a','oasis',null,{state:'oasis'}),
+ jushi:F('jushi','Jushi','车师','#9a5a3c','oasis',null,{state:'oasis'}),
+ yanqi:F('yanqi','Yanqi','焉耆','#8f7f56','oasis',null,{state:'oasis'}),
+ qiuci:F('qiuci','Qiuci','龟兹','#c0763a','oasis',null,{state:'oasis'}),
+ yutian:F('yutian','Yutian','于阗','#5f8f4a','oasis',null,{state:'oasis'}),
+ shache:F('shache','Shache','莎车','#7f9a5a','oasis',null,{state:'oasis'}),
+ shule:F('shule','Shule','疏勒','#a0825a','oasis',null,{state:'oasis'}),
  wujie:F('wujie','Wujie','乌揭','#6f6f5a','steppe',null,{state:'tribes',minor:true}),
  jiankun:F('jiankun','Jiankun','坚昆','#5a6f7f','steppe',null,{state:'tribes',minor:true}),
  qiang:F('qiang','Qiang peoples','羌人诸部','#7f5a4a','qiang',null,{state:'tribes',minor:true}),

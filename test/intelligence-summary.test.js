@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=dossier-archive-1';
-import {addReport} from '../character-system.js?v=dossier-archive-1';
-import {leadershipIntelligence} from '../map-lab/intelligence-summary.js';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {addReport} from '../character-system.js?v=world-main-merge-1';
+import {leadershipIntelligence} from '../map-lab/intelligence-summary.js?v=world-main-merge-1';
 
 test('leadership summary uses only the viewer’s reports, including their observation dates',()=>{
  const s=newGame('caesar');
@@ -22,7 +22,6 @@ test('a forwarded old report does not masquerade as the date of a newer belief',
  assert.deepEqual(leadershipIntelligence(s,'caesar','egypt').observed,{year:-49,month:6});
  assert.equal(leadershipIntelligence(s,'caesar','egypt').confidence,'unverified');
 });
-
 test('archival preserves the historical verification date without retaining current corroboration',()=>{
  let s=newGame('caesar');for(const source of ['spy','envoy','travelers'])addReport(s,'caesar','egypt',{kind:'leaders',leaders:['ptolemy'],source});
  for(let i=0;i<35;i++)addReport(s,'caesar','egypt',{kind:'stability',value:'stable',source:'spy'});

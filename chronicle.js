@@ -1,7 +1,7 @@
-import {campaignYear,campaignDate} from './campaign-date.js?v=dossier-archive-1';
-import {ROUTES,FACTIONS} from './data.js?v=dossier-archive-1';
-import {CHARACTER_CATALOG} from './characters.js?v=dossier-archive-1';
-import {reportedControl} from './control-intelligence.js?v=dossier-archive-1';
+import {campaignYear,campaignDate} from './campaign-date.js?v=world-main-merge-1';
+import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 
 const copy=x=>JSON.parse(JSON.stringify(x));
 const name=(id,lang)=>FACTIONS[id]?.short?.[lang==='zh'?1:0]||id;

@@ -1,5 +1,5 @@
-import {localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localProtectionOffer,localIndependenceOffer} from './local-campaign.js?v=dossier-archive-1';
-import {FACTIONS} from './data.js?v=dossier-archive-1';
+import {localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localProtectionOffer,localIndependenceOffer} from './local-campaign.js?v=world-main-merge-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 

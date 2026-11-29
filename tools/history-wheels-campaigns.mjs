@@ -1,10 +1,10 @@
 // Cloud-only diagnostic playthroughs. Report observed state, not invented stories.
 import assert from 'node:assert/strict';
-import {newGame,tick,forecastEconomy,issueMilitaryOrder,recruit,sendInquiry,setTax} from '../engine.js';
-import {configureStartingDifficulty} from '../difficulty.js';
-import {chooseAmbition,ambitionStatus} from '../history-wheels.js';
-import {newHanGame,tick as tickHan} from '../han/engine.js';
-import {choose as chooseHanAmbition,status as hanAmbitionStatus} from '../han/ambitions.js';
+import {newGame,tick,forecastEconomy,issueMilitaryOrder,recruit,sendInquiry,setTax} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {chooseAmbition,ambitionStatus} from '../history-wheels.js?v=world-main-merge-1';
+import {newHanGame,tick as tickHan} from '../han/engine.js?v=world-main-merge-1';
+import {choose as chooseHanAmbition,status as hanAmbitionStatus} from '../han/ambitions.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
 function roman(side,months,seed,{autoplay=false,difficulty='standard',aiLevel=null}={}){

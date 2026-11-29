@@ -1,8 +1,10 @@
-import {FACTIONS} from './data.js?v=dossier-archive-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
 
 export function validPlayableCampaign(data){
- if(!data||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions?.[data.player])return false;
- if(['caesar','senate'].includes(data.player))return true;
+ if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
+ // Main now allows several established court starts. Keep those saves valid;
+ // only a generated local-city campaign needs the extra site and envoy checks.
+ if(data.scenario!=='local_city')return true;
  if(data.localCampaign?.id!==data.player||data.scenario!=='local_city'||!data.regions.some(region=>region.localEntities?.some(entity=>entity.id===data.player&&entity.type==='city_state'&&(entity.procedural||entity.id==='massilia'&&entity.historical&&entity.ruler?.fictional))))return false;
  // A court can dissolve while an already-paid envoy is travelling. Its
  // historical recipient remains valid in the save even without a live court.

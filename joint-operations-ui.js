@@ -1,6 +1,6 @@
-import {FACTIONS} from './data.js?v=dossier-archive-1';
-import {operationNoticeRoute} from './operation-intelligence.js?v=operation-notices-1';
-import {jointPartners,jointInvitations,jointAcceptancePlans,jointCampaignDate,proposeJointOperation,answerJointOperation,releaseJointOperation} from './joint-operations.js?v=joint-operations-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {operationNoticeRoute} from './operation-intelligence.js?v=world-main-merge-1';
+import {jointPartners,jointInvitations,jointAcceptancePlans,jointCampaignDate,proposeJointOperation,answerJointOperation,releaseJointOperation} from './joint-operations.js?v=world-main-merge-1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const name=(id,zh)=>(FACTIONS[id]?.short||['Unnamed court','未署名政权'])[zh?1:0];
 const states={waiting_reply:['Awaiting acceptance','等待接受答复'],waiting_confirmation:['Acceptance posted; awaiting final confirmation','已寄出接受答复，等待最终确认'],agreed:['Confirmed at this court; partner execution remains uncertain','本方已确认；仍不保证对方按时执行'],launched:['Departure wait released; actual orders remain authoritative','出兵等待已解除；以实际军令为准'],missed:['Deadline missed; review or resume independently','已错过约定期限；请复核或独立执行'],declined:['Decline received','已收到拒绝答复'],changed:['Our circumstances changed','本方条件已经改变'],partner_withdrew:['Partner withdrawal received','已收到对方撤回通知'],independent:['Independent execution selected','已选择独立执行']};

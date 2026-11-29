@@ -1,4 +1,4 @@
-import {newGame} from '../engine.js';
+import {newGame} from '../engine.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js';
 import assert from 'node:assert/strict';
 

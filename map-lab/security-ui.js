@@ -1,9 +1,9 @@
-import {isDeliveredReport,storedCorrespondentName} from '../person-knowledge.js?v=dossier-archive-1';
-import {campaignDate} from '../campaign-date.js?v=dossier-archive-1';
-import {queueMission,missionCost,availableAgents,counterWatchRemaining,answerAgentRelease,offerAgentHandover} from '../character-system.js?v=dossier-archive-1';
-import {reassurePerson} from '../conspiracies.js?v=dossier-archive-1';
-import {CHARACTER_CATALOG} from '../characters.js?v=dossier-archive-1';
-import {FACTIONS} from '../data.js?v=dossier-archive-1';
+import {isDeliveredReport,storedCorrespondentName} from '../person-knowledge.js?v=world-main-merge-1';
+import {campaignDate} from '../campaign-date.js?v=world-main-merge-1';
+import {queueMission,missionCost,availableAgents,counterWatchRemaining,answerAgentRelease,offerAgentHandover} from '../character-system.js?v=world-main-merge-1';
+import {reassurePerson} from '../conspiracies.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from '../characters.js?v=world-main-merge-1';
+import {FACTIONS} from '../data.js?v=world-main-merge-1';
 
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function renderSecurity({panel,state,language,refresh}){

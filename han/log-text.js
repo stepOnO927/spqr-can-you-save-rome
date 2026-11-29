@@ -1,4 +1,4 @@
-import {FACTIONS, REGIONS} from './data.js?v=dossier-archive-1';
+import {FACTIONS, REGIONS} from './data.js?v=world-main-merge-1';
 
 export function formatHanLog(state, entry, lang = 0) {
  const text = entry?.text ?? entry?.message ?? entry;

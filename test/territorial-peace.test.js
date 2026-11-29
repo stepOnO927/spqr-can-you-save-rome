@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,sendInquiry,inquiryCost,upgradeSave,diplomacy,isWar,answerPeaceOffer,previewMarch,forecastEconomy} from '../engine.js?v=dossier-archive-1';
-import {peaceOfferRegions,makePeaceTerms,peaceConcessionCredit,canSettlePeaceTerms,peaceTermsText,applyPeaceTransfer} from '../peace-terms.js?v=territorial-peace-1';
-import {syncPeaceLetters,receivedMail} from '../epistulae.js?v=dossier-archive-1';
-import {addReport} from '../character-system.js?v=dossier-archive-1';
+import {newGame,tick,sendInquiry,inquiryCost,upgradeSave,diplomacy,isWar,answerPeaceOffer,previewMarch,forecastEconomy} from '../engine.js?v=world-main-merge-1';
+import {peaceOfferRegions,makePeaceTerms,peaceConcessionCredit,canSettlePeaceTerms,peaceTermsText,applyPeaceTransfer} from '../peace-terms.js?v=world-main-merge-1';
+import {syncPeaceLetters,receivedMail} from '../epistulae.js?v=world-main-merge-1';
+import {addReport} from '../character-system.js?v=world-main-merge-1';
 
 function setup(seed=1000003){
  const s=newGame('caesar');s.seed=seed;s.difficulty='beginner';

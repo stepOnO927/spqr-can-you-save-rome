@@ -1,16 +1,16 @@
-import {initializeWorld,CHARACTER_CATALOG,ageRange} from './characters.js?v=dossier-archive-1';
-import {recordLifeEvent,isKnownAdult} from './dynasties.js?v=dossier-archive-1';
-import {rememberPersonalEvent} from './political-memory.js?v=dossier-archive-1';
+import {initializeWorld,CHARACTER_CATALOG,ageRange} from './characters.js?v=world-main-merge-1';
+import {recordLifeEvent,isKnownAdult} from './dynasties.js?v=world-main-merge-1';
+import {rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
 
 // These are simulated administrative assignments, not historical magistracies.
 export const OFFICE_TYPES=['finance','supply','administration'];
 const officeZh={finance:'财务',supply:'粮秣',administration:'行政'};
-const roman=faction=>faction==='caesar'||faction==='senate';
-export function initializeOffices(s){initializeWorld(s);s.world.offices||={};s.world.localGovernors||={};s.world.localAdministrators||={};for(const faction of ['caesar','senate'])s.world.offices[faction]||={};return s.world.offices}
+const administrated=faction=>['caesar','senate','han'].includes(faction);
+export function initializeOffices(s){initializeWorld(s);s.world.offices||={};s.world.localGovernors||={};s.world.localAdministrators||={};for(const faction of ['caesar','senate',...(s.factions.han?['han']:[])])s.world.offices[faction]||={};return s.world.offices}
 export function officeOf(s,faction,id){const national=Object.entries(initializeOffices(s)[faction]||{}).find(([,person])=>person===id)?.[0];if(national)return national;const local=Object.entries(s.world.localGovernors).find(([,post])=>post.faction===faction&&post.person===id);if(local)return 'theater:'+local[0];const settlement=Object.entries(s.world.localAdministrators).find(([,post])=>post.faction===faction&&post.person===id);return settlement?'settlement:'+settlement[0]:null}
 export function canHoldOffice(s,faction,id){
- initializeOffices(s);const c=s.world.characters[id],catalog=CHARACTER_CATALOG[id],age=catalog?.fictional?(Number.isInteger(c?.birthYear)?s.year-c.birthYear:null):ageRange(id,s.year)?.[0];
- return !!(Number.isFinite(age)&&age>=25&&roman(faction)&&catalog&&s.regions.some(r=>r.owner===faction)&&c?.faction===faction&&c.alive&&!c.missing&&!c.travel&&c.loyalty>=40&&!['seriously_ill','dying','deceased'].includes(c.health)&&!(s.world.leadership[faction]||[]).includes(id)&&!s.armies.some(a=>a.characterId===id));
+ initializeOffices(s);const c=s.world.characters[id],catalog=s.world.dynasties?.catalog?.[id]||CHARACTER_CATALOG[id],age=catalog?.fictional?(Number.isInteger(c?.birthYear)?s.year-c.birthYear:null):ageRange(id,s.year)?.[0];
+ return !!(Number.isFinite(age)&&age>=25&&administrated(faction)&&catalog&&s.regions.some(r=>r.owner===faction)&&c?.faction===faction&&c.alive&&!c.missing&&!c.travel&&c.loyalty>=40&&!['seriously_ill','dying','deceased'].includes(c.health)&&!(s.world.leadership[faction]||[]).includes(id)&&!s.armies.some(a=>a.characterId===id));
 }
 export function officeCandidates(s,faction,office){
  initializeOffices(s);if(!OFFICE_TYPES.includes(office))return [];
@@ -18,7 +18,7 @@ export function officeCandidates(s,faction,office){
 }
 function record(s,en,zh){s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.log.slice(0,80)}
 export function appointOffice(s,office,id,actor=s.player){
- const offices=initializeOffices(s);if(!roman(actor)||!OFFICE_TYPES.includes(office)||!s.regions.some(r=>r.owner===actor)||!officeCandidates(s,actor,office).includes(id))return {ok:false,reason:'unavailable'};
+ const offices=initializeOffices(s);if(!administrated(actor)||!OFFICE_TYPES.includes(office)||!s.regions.some(r=>r.owner===actor)||!officeCandidates(s,actor,office).includes(id))return {ok:false,reason:'unavailable'};
  if(offices[actor][office]===id)return {ok:false,reason:'already'};
  const decision=s.world.cursus?.applicationDecisions?.[actor+':'+id];
  if(decision?.status==='rejected'&&decision.year===s.year)return {ok:false,reason:'rejected'};
@@ -40,7 +40,7 @@ export function localGovernor(s,theater){
  return post&&r?.owner===post.faction&&c?.location===theater&&canHoldOffice(s,post.faction,post.person)?post.person:null;
 }
 export function governorCandidates(s,theater,actor=s.player){
- initializeOffices(s);if(!roman(actor)||!s.regions.some(r=>r.id===theater&&r.owner===actor))return [];
+ initializeOffices(s);if(!administrated(actor)||!s.regions.some(r=>r.id===theater&&r.owner===actor))return [];
  return Object.keys(s.world.characters).filter(id=>s.world.characters[id].location===theater&&canHoldOffice(s,actor,id)&&(!officeOf(s,actor,id)||officeOf(s,actor,id)==='theater:'+theater));
 }
 function appointGovernorFor(s,theater,id,faction){
@@ -90,14 +90,14 @@ export function dismissLocalAdministrator(s,entityId){
  recordLifeEvent(s,post.person,`Left a simulated local administrative post.`,`卸下模拟的地方行政职务。`);
  return {ok:true};
 }
-export function advanceOffices(s){
+export function advanceOffices(s,{autoplayPlayer=false}={}){
  const offices=initializeOffices(s);
  for(const [theater,post] of Object.entries(s.world.localGovernors)){if(!localGovernor(s,theater)){delete s.world.localGovernors[theater];if(post.faction===s.player)record(s,'A simulated theater assignment ended because its conditions changed.','因条件变化，一项游戏中的战区行政任命结束。')}}
  for(const [entityId,post] of Object.entries(s.world.localAdministrators)){if(!localAdministrator(s,entityId)){delete s.world.localAdministrators[entityId];if(post.faction===s.player)record(s,'A local administrative post ended because its conditions changed.','因条件变化，一项地方行政任命结束。')}}
- for(const faction of ['caesar','senate']){
+ for(const faction of ['caesar','senate',...(s.factions.han?['han']:[])]){
   for(const office of OFFICE_TYPES){const id=offices[faction][office];if(id&&!canHoldOffice(s,faction,id)){delete offices[faction][office];if(faction===s.player)record(s,`${CHARACTER_CATALOG[id]?.name[0]||'An official'} can no longer hold the assignment.`,`${CHARACTER_CATALOG[id]?.name[1]||'一名官员'}无法继续履行行政职务。`)}}
   // AI uses only its own personnel, and fills at most one vacancy per half-year.
-  if(faction!==s.player&&(s.month===1||s.month===7)&&s.factions[faction]?.treasury>=5&&s.regions.some(r=>r.owner===faction)){
+  if((faction!==s.player||autoplayPlayer)&&(s.month===1||s.month===7)&&s.factions[faction]?.treasury>=(faction==='han'?120:5)&&s.regions.some(r=>r.owner===faction)){
    const vacancy=OFFICE_TYPES.find(office=>!offices[faction][office]&&officeCandidates(s,faction,office).length);
    const site=s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.controller===faction&&['occupied','administered'].includes(entity.administrativeStatus)&&(entity.resistance||0)>=45&&!localAdministrator(s,entity.id)&&localAdministratorCandidates(s,entity.id,faction).length).sort((a,b)=>(b.resistance||0)-(a.resistance||0)||a.id.localeCompare(b.id))[0];
    const village=s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.type==='village'&&entity.controller===faction&&entity.foothold?.owner===faction&&entity.foothold.level>=1&&(entity.village?.localIssue==='occupation'||Math.min(entity.village?.security??100,entity.village?.satisfaction??100)<60)&&!localAdministrator(s,entity.id)&&localAdministratorCandidates(s,entity.id,faction).length).sort((a,b)=>Math.min(a.village?.security??100,a.village?.satisfaction??100)-Math.min(b.village?.security??100,b.village?.satisfaction??100)||a.id.localeCompare(b.id))[0];
@@ -106,7 +106,8 @@ export function advanceOffices(s){
    // office. Both branches spend the same five treasury and fill at most one.
    const theater=s.regions.filter(r=>r.owner===faction&&!localGovernor(s,r.id)&&governorCandidates(s,r.id,faction).length).sort((a,b)=>a.loyalty-b.loyalty||a.id.localeCompare(b.id))[0];
    const centralCount=OFFICE_TYPES.filter(office=>offices[faction][office]).length,existingLocal=Object.values(s.world.localGovernors).some(post=>post.faction===faction);
-   if(site){const id=localAdministratorCandidates(s,site.id,faction).sort((a,b)=>s.world.characters[b].loyalty-s.world.characters[a].loyalty||a.localeCompare(b))[0];appointLocalAdministrator(s,site.id,id,faction)}
+   if(faction==='han'&&vacancy){const id=officeCandidates(s,faction,vacancy).sort((a,b)=>s.world.characters[b].loyalty-s.world.characters[a].loyalty||a.localeCompare(b))[0];appointOffice(s,vacancy,id,faction)}
+   else if(site){const id=localAdministratorCandidates(s,site.id,faction).sort((a,b)=>s.world.characters[b].loyalty-s.world.characters[a].loyalty||a.localeCompare(b))[0];appointLocalAdministrator(s,site.id,id,faction)}
    else if(village){const id=localAdministratorCandidates(s,village.id,faction).sort((a,b)=>s.world.characters[b].loyalty-s.world.characters[a].loyalty||a.localeCompare(b))[0];appointLocalAdministrator(s,village.id,id,faction)}
    else if(theater&&(!vacancy||theater.loyalty<=60||centralCount>0&&!existingLocal)){
     const id=governorCandidates(s,theater.id,faction).sort((a,b)=>s.world.characters[b].loyalty-s.world.characters[a].loyalty||a.localeCompare(b))[0];appointGovernorFor(s,theater.id,id,faction);

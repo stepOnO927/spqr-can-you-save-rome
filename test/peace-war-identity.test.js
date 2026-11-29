@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,sendInquiry,diplomacy,hasPendingInquiry,upgradeSave,tick,isWar,answerPeaceOffer,replyToLetter} from '../engine.js?v=dossier-archive-1';
-import {peaceWarIsCurrent,canSettlePeaceTerms} from '../peace-terms.js?v=territorial-peace-1';
-import {syncPeaceLetters,receivedMail} from '../epistulae.js?v=dossier-archive-1';
-import {mailboxHtml} from '../mail-ui.js?v=dossier-archive-1';
+import {newGame,sendInquiry,diplomacy,hasPendingInquiry,upgradeSave,tick,isWar,answerPeaceOffer,replyToLetter} from '../engine.js?v=world-main-merge-1';
+import {peaceWarIsCurrent,canSettlePeaceTerms} from '../peace-terms.js?v=world-main-merge-1';
+import {syncPeaceLetters,receivedMail} from '../epistulae.js?v=world-main-merge-1';
+import {mailboxHtml} from '../mail-ui.js?v=world-main-merge-1';
 function setup(seed=1000003){const s=newGame('caesar');s.seed=seed;s.difficulty='beginner';for(const a of s.armies.filter(a=>a.owner!=='caesar')){a.men=500;a.move=null;a.siege=null}s.factions.senate.treasury=30;s.factions.senate.manpower=0;return s}
 function reopen(s){assert.ok(diplomacy(s,'caesar','senate','peace',{acceptedByPlayer:true}));assert.ok(diplomacy(s,'caesar','senate','war'))}
 test('ordinary peace offers bind to the current war and a stale offer does not block a fresh letter',()=>{

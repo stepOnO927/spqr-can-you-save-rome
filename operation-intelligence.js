@@ -1,5 +1,5 @@
-import {activeAgreement} from './agreements.js?v=dossier-archive-1';
-import {reportedControl} from './control-intelligence.js?v=dossier-archive-1';
+import {activeAgreement} from './agreements.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 
 const now=s=>s.year*12+s.month;
 const live=['preparing','active'];

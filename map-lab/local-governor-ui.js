@@ -1,9 +1,9 @@
-import {isDeliveredReport} from '../person-knowledge.js?v=dossier-archive-1';
-import {campaignYear,campaignDate} from '../campaign-date.js?v=dossier-archive-1';
-import {reportedControl} from '../control-intelligence.js?v=dossier-archive-1';
-import {FACTIONS} from '../data.js?v=dossier-archive-1';
-import {CHARACTER_CATALOG} from '../characters.js?v=dossier-archive-1';
-import {localGovernor,governorCandidates,appointGovernor,dismissGovernor} from '../office-system.js?v=dossier-archive-1';
+import {isDeliveredReport} from '../person-knowledge.js?v=world-main-merge-1';
+import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
+import {reportedControl} from '../control-intelligence.js?v=world-main-merge-1';
+import {FACTIONS} from '../data.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from '../characters.js?v=world-main-merge-1';
+import {localGovernor,governorCandidates,appointGovernor,dismissGovernor} from '../office-system.js?v=world-main-merge-1';
 
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 

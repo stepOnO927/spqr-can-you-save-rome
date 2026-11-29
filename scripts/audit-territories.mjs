@@ -1,9 +1,9 @@
-import {REGIONS, ROUTES} from '../data.js';
-import historical from '../historical-territories.js';
-import {REGIONS as HAN_REGIONS, ROUTES as HAN_ROUTES} from '../han/data.js';
-import {REGION_GEO} from '../han/geography.js';
+import {REGIONS, ROUTES} from '../data.js?v=world-main-merge-1';
+import historical from '../historical-territories.js?v=world-main-merge-1';
+import {REGIONS as HAN_REGIONS, ROUTES as HAN_ROUTES} from '../han/data.js?v=world-main-merge-1';
+import {REGION_GEO} from '../han/geography.js?v=world-main-merge-1';
 import {LOCAL_ENTITY_TEMPLATES} from '../local-polities.js';
-import {LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES} from '../local-generation.js';
+import {LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES} from '../local-generation.js?v=world-main-merge-1';
 
 const mainIds = new Set(REGIONS.map(region => region.id));
 const mapped = new Set(historical.features.flatMap(feature => feature.properties.regions || []));
