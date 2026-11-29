@@ -1,5 +1,6 @@
 // Check the separately deployed branch against actual hosted static assets.
 import {chromium} from 'playwright';
+import {newGrandGame} from '../engine.js';
 
 const base=process.env.SPQR_PREVIEW_URL||'http://localhost:5173';
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -36,6 +37,13 @@ try{
  if(await page.locator('html').getAttribute('lang')!=='zh-CN')throw Error('Chinese language switch failed');
  await page.locator('#language').click();
  if(await page.locator('html').getAttribute('lang')!=='en')throw Error('English language switch failed');
+ const idleCampaign=newGrandGame('senate'),idleSquadron=idleCampaign.naval.fleets.find(f=>f.id==='senate-adriatic');
+ idleSquadron.port=null;idleSquadron.order=null;
+ await page.locator('#upload-save-file').setInputFiles({name:'idle-fleet-hosted.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(idleCampaign))});
+ await page.locator('#naval').click();
+ if(!(await page.locator('.naval-content').innerText()).includes('Idle offshore fleets consume supplies each month'))throw Error('Hosted English offshore fleet warning is missing');
+ await page.locator('#language').click();
+ if(!(await page.locator('.naval-content').innerText()).includes('舰队在海上待命，补给会逐月消耗'))throw Error('Hosted Chinese offshore fleet warning is missing');
  if(errors.length||missing.length)throw Error(`Hosted atlas errors: ${JSON.stringify({errors,missing})}`);
- console.log(JSON.stringify({base,local,catalogChecked:true,terrain,poDrainage,errors,missing},null,2));
+ console.log(JSON.stringify({base,local,catalogChecked:true,idleFleetWarningChecked:true,terrain,poDrainage,errors,missing},null,2));
 }finally{await browser.close()}
