@@ -53,9 +53,25 @@ try {
   await marker.click();assert.match(await page.locator('#command-detail').innerText(),/named chief is in our court talent roster/);
   await page.locator('#save').click();const career=await page.evaluate(id=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id)},setup.id);
   assert.ok(career.careerPersonId?.startsWith('fictional:'));assert.equal(career.controller,setup.id);assert.equal(career.legalSovereign,setup.legal);
+  await marker.click();
+  const portrait=page.locator('#command-detail .local-ruler-portrait img');
+  const portraitSrc=await portrait.getAttribute('src');assert.match(portraitSrc,/^data:image\/svg\+xml,/);
+  await portrait.evaluate(async image=>{await image.decode();if(image.naturalWidth<72)throw Error('Local chief portrait did not render')});
+  await page.locator('#factions').click();await page.locator('[data-faction="caesar"]').click();
+  const card=page.locator(`[data-character="${career.careerPersonId}"]`).first();await card.waitFor({state:'visible'});await card.click();
+  const dossierPortrait=page.locator('#command-detail .character-card img').first();assert.equal(await dossierPortrait.getAttribute('src'),portraitSrc);
+  await dossierPortrait.evaluate(async image=>{await image.decode();if(image.naturalWidth<72)throw Error('Chief dossier portrait did not render')});
+  const savedCareer=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),savedCareer);
+  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});await page.locator('[data-tab="government"]').click();
+  const genealogyPortrait=page.locator(`.gene-person[data-gene-person="${career.careerPersonId}"] img`);await genealogyPortrait.waitFor({state:'attached'});
+  assert.equal(await genealogyPortrait.getAttribute('src'),portraitSrc);
+  await genealogyPortrait.evaluate(async image=>{await image.decode();if(image.naturalWidth<72)throw Error('Chief genealogy portrait did not render')});
+  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),savedCareer);
+  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
   await page.evaluate(async(personId)=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),person=state.world.characters[personId],{reconcileLocalCareers}=await import('/local-polities.js');person.alive=false;person.health='deceased';person.deathYear=state.year;person.deathMonth=state.month;reconcileLocalCareers(state);sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}))},career.careerPersonId);
   await page.reload();await marker.waitFor({state:'visible'});await marker.click();
   assert.match(await page.locator('#command-detail').innerText(),/Household council/);assert.match(await page.locator('#command-detail').innerText(),/personal allegiance ended/);assert.equal(await page.locator('#command-detail .local-ruler-portrait').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('A strongman charter, court career and subsequent death preserve local control and legal title while ending personal allegiance in the Map Lab.');
+  console.log('A strongman charter, court career, matching portraits across local, dossier and genealogy views, and subsequent death preserve local control and legal title while ending personal allegiance.');
 } finally {await browser.close()}
