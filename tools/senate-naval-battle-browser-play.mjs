@@ -14,6 +14,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.SP
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 page.setDefaultTimeout(30000);
 const errors=[],missing=[],timeline=[];
+const extended=process.env.SPQR_NAVAL_EXTENDED==='1';
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const fleet='senate-adriatic';
@@ -89,6 +90,155 @@ try{
  const restored=await snapshot();
  assert.equal(restored.port,'italiaS');
  assert.equal(restored.battle.id,timeline.find(item=>item.event==='battle report').battle.id);
+ if(extended){
+  // Continue the same battle-damaged campaign through actual harbor, trade,
+  // supply and troop-transport controls; inspect the save only after turns.
+  const saved=async()=>{await page.locator('#save').click();return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))};
+  const merchantBefore=(await saved()).naval.fleets.filter(f=>f.owner==='senate').reduce((total,f)=>total+(f.ships.merchant||0),0);
+  await page.locator('#naval').click();
+  await page.locator('[data-naval-tab="yards"]').click();
+  await page.locator('[data-ship-type="italiaS"]').selectOption('merchant');
+  await page.locator('[data-build-ship="italiaS"]').click();
+  assert.equal(await page.locator('[data-cancel-build="italiaS"]').count(),1,'the paid merchant hull must enter the Brundisium yard');
+  timeline.push({event:'merchant keel laid',treasury:(await saved()).factions.senate.treasury});
+  await page.locator('[data-naval-tab="fleets"]').click();
+  const commander=await page.locator(`[data-commander="${fleet}"] option[value]:not([value=""])`).first().getAttribute('value');
+  assert.ok(commander,'a free Senate naval commander must be available');
+  await page.locator(`[data-commander="${fleet}"]`).selectOption(commander);
+  await page.locator(`[data-appoint="${fleet}"]`).click();
+  assert.equal(await page.locator(`[data-appoint="${fleet}"]`).isDisabled(),true);
+  timeline.push({event:'commander appointed',commander});
+  const easternPort=page.locator('.grand-site[data-site="t075"]');
+  await easternPort.evaluate(element=>element.click());
+  assert.equal(await page.locator('#recruit-region').isEnabled(),true);
+  await page.locator('#recruit-region').click();
+  assert.match(await page.locator('#recruit-feedback').innerText(),/Recruited/);
+  const afterRecruit=await saved(),newArmy=afterRecruit.armies.find(a=>a.owner==='senate'&&a.region==='t075'&&!['italy','pompey','spain'].includes(a.id));
+  assert.ok(newArmy&&newArmy.men>=3000,'the actual port recruitment must form a transportable army');
+  timeline.push({event:'eastern garrison recruited',army:newArmy.id,treasury:afterRecruit.factions.senate.treasury});
+  await page.locator('#naval').click();
+  await page.locator(`[data-order-kind="${fleet}"]`).selectOption('supply');
+  await page.locator(`[data-order-target="${fleet}"]`).selectOption('t075');
+  assert.match(await page.locator(`[data-sea-risk="${fleet}"]`).innerText(),/3\/49 BCE.*estimated ships.*low confidence/);
+  const hiddenCountCheck=await page.evaluate(async()=>{
+   const {renderNavalPanel}=await import('./naval-ui.js?v=126');
+   const campaign=JSON.parse(localStorage.getItem('spqr-save-1')),root=document.createElement('div');
+   const warning=()=>{
+    renderNavalPanel({state:campaign,lang:'en',root,section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}});
+    const kind=root.querySelector('[data-order-kind="senate-adriatic"]');kind.value='supply';kind.dispatchEvent(new Event('change'));
+    const target=root.querySelector('[data-order-target="senate-adriatic"]');target.value='t075';target.dispatchEvent(new Event('change'));
+    return root.querySelector('[data-sea-risk="senate-adriatic"]').textContent;
+   };
+   const before=warning(),enemy=campaign.naval.fleets.find(f=>f.id==='caesar-adriatic');
+   enemy.ships={quinquereme:99};enemy.sailors=30000;
+   return {before,after:warning()};
+  });
+  assert.equal(hiddenCountCheck.before,hiddenCountCheck.after,'changing hidden actual enemy ships must not change the player warning');
+  await page.locator('#language').click();
+  await page.locator(`[data-order-kind="${fleet}"]`).selectOption('supply');
+  await page.locator(`[data-order-target="${fleet}"]`).selectOption('t075');
+  assert.match(await page.locator(`[data-sea-risk="${fleet}"]`).innerText(),/前49年3月.*估计.*可信度低/);
+  await page.locator('#language').click();
+  // After the defeat, keep the squadron in harbor until the visible hull and
+  // crew have recovered. Sailing immediately is a real, costly second defeat.
+  let shipBuilt=false,refitted=false,elapsed=0;
+  for(;elapsed<12;elapsed++){
+   const before=await page.locator('#turn-date').innerText();await page.locator('#advance').click();
+   await page.waitForFunction(value=>document.querySelector('#turn-date')?.innerText!==value,before);
+   if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
+   const state=await saved();
+   shipBuilt||=!state.naval.queues.some(q=>q.owner==='senate'&&q.port==='italiaS')&&state.naval.fleets.filter(f=>f.owner==='senate').reduce((total,f)=>total+(f.ships.merchant||0),0)>merchantBefore;
+   const squadron=state.naval.fleets.find(f=>f.id===fleet),required=Object.entries(squadron.ships).reduce((total,[type,count])=>total+({trireme:180,transport:70,merchant:45,light:65,quadrireme:250,quinquereme:310}[type]||0)*count,0);
+   refitted=squadron.port==='italiaS'&&squadron.hull===100&&squadron.sailors>=required*.9;
+   if(refitted&&shipBuilt)break;
+  }
+  assert.ok(refitted,'the battered squadron must recover in harbor before another sortie');
+  assert.ok(shipBuilt,'the yard must finish a real merchant vessel');
+  let state=await saved();
+  timeline.push({event:'refitted and merchant completed',date:`${state.year}/${state.month}`,hull:state.naval.fleets.find(f=>f.id===fleet)?.hull,crew:state.naval.fleets.find(f=>f.id===fleet)?.sailors});
+  await order('supply','t075');
+  let supplied=false;
+  for(let turn=0;turn<6;turn++){
+   const before=await page.locator('#turn-date').innerText();await page.locator('#advance').click();
+   await page.waitForFunction(value=>document.querySelector('#turn-date')?.innerText!==value,before);
+   if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
+   state=await saved();
+   supplied=(state.naval.reports||[]).some(r=>r.kind==='supply-delivery'&&r.port==='t075'&&r.fleetId===fleet);
+   if(supplied)break;
+  }
+  assert.ok(supplied,'the refitted fleet must deliver real food to the eastern port');
+  timeline.push({event:'supply delivered',date:`${state.year}/${state.month}`,portFood:state.naval.provisions.t075?.food||0,fleetPort:state.naval.fleets.find(f=>f.id===fleet)?.port});
+  await page.locator('#naval').click();
+  await page.locator('[data-naval-tab="fleets"]').click();
+  const embark=page.locator(`[data-transport-target="${newArmy.id}"]`);
+  assert.ok(await embark.count(),'the eastern garrison must have a transport control');
+  assert.ok(await embark.locator('option[value="italiaS"]').count(),'Brundisium must be a legal sea destination');
+  await embark.selectOption('italiaS');
+  assert.match(await page.locator(`[data-transport-risk="${newArmy.id}"]`).innerText(),/9\/49 BCE.*estimated ships.*low confidence/);
+  assert.equal(await page.locator(`[data-transport="${newArmy.id}"]`).isEnabled(),true);
+  await page.locator(`[data-transport="${newArmy.id}"]`).click();
+  assert.equal(await page.locator('#naval-feedback').innerText(),'');
+  state=await saved();
+  assert.equal(state.armies.find(a=>a.id===newArmy.id)?.move?.sea,true);
+  timeline.push({event:'army embarked',army:newArmy.id,fleet:state.armies.find(a=>a.id===newArmy.id)?.move?.transportFleetId});
+  let landed=false;
+  for(let turn=0;turn<8;turn++){
+   const before=await page.locator('#turn-date').innerText();await page.locator('#advance').click();
+   await page.waitForFunction(value=>document.querySelector('#turn-date')?.innerText!==value,before);
+   if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
+   state=await saved();
+   if(state.armies.find(a=>a.id===newArmy.id)?.region==='italiaS'){landed=true;break}
+  }
+  assert.ok(landed,'the recruited army must actually cross and disembark');
+  timeline.push({event:'army landed at Brundisium',date:`${state.year}/${state.month}`,army:newArmy.id,treasury:state.factions.senate.treasury});
+  await page.locator('#naval').click();await page.locator('[data-naval-tab="trade"]').click();
+  const englishTrade=await page.locator('.naval-content').innerText();
+  assert.match(englishTrade,/Grain|Merchant|Cargo/);
+  await page.locator('#language').click();
+  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+  assert.match(await page.locator('.naval-content').innerText(),/谷物|商船|货物/);
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.setViewportSize({width:1440,height:900});
+  await page.locator('#language').click();
+  const snapshots=[];
+  const startMonth=-49*12+1;
+  let patrols=0,returns=0;
+  while(state.year*12+state.month-startMonth<36){
+   if(await page.locator('.ending-achievements').count())break;
+   if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
+   const squadron=state.naval.fleets.find(f=>f.id===fleet);
+   if(squadron?.hull>0&&Object.values(squadron.ships).some(count=>count>0)){
+    if(!squadron.port&&(squadron.supply<35||squadron.hull<45)&&squadron.order?.kind!=='return'){
+     const safePort=state.regions.find(r=>r.id==='italiaS'&&r.owner==='senate')?'italiaS':'t075';
+     await order('return',safePort);returns++;
+    }else if(squadron.port&&!squadron.order&&squadron.supply>=75&&squadron.hull>=70&&state.factions.senate.treasury>=50){
+     await order('patrol','adriatic');patrols++;
+    }
+   }
+   if(await page.locator('#advance').isDisabled())break;
+   const before=await page.locator('#turn-date').innerText();await page.locator('#advance').click();
+   await page.waitForFunction(value=>document.querySelector('#turn-date')?.innerText!==value,before);
+   state=await saved();
+   const elapsedMonths=state.year*12+state.month-startMonth;
+   if(elapsedMonths%6===0){
+    const ownFleet=state.naval.fleets.find(f=>f.id===fleet),route=state.naval.routes.find(r=>r.id==='egypt-italy');
+    snapshots.push({elapsedMonths,date:`${state.year}/${state.month}`,treasury:state.factions.senate.treasury,food:state.factions.senate.food,territories:state.regions.filter(r=>r.owner==='senate').length,fleet:{port:ownFleet?.port,zone:ownFleet?.zone,hull:ownFleet?.hull,supply:ownFleet?.supply,sailors:ownFleet?.sailors,order:ownFleet?.order?.kind},grainTrade:route?.last?.reason,navalBattles:state.naval.reports.filter(r=>r.kind==='battle').length,pirateClashes:state.naval.reports.filter(r=>r.kind==='pirate-clash').length});
+    if(elapsedMonths===24){
+     const date=await page.locator('#turn-date').innerText(),reports=state.naval.reports.map(r=>r.id);
+     await page.locator('#load').click();
+     assert.equal(await page.locator('#turn-date').innerText(),date);
+     const restored=await saved();assert.deepEqual(restored.naval.reports.map(r=>r.id),reports);
+     timeline.push({event:'two-year naval save reloaded',date});
+    }
+   }
+  }
+  assert.equal(state.year*12+state.month-startMonth,36,'the continued naval campaign must reach 36 real months');
+  assert.ok(patrols>0&&returns>0,'the player must rotate a fleet between station and port');
+  assert.ok(snapshots.some(row=>row.navalBattles>0),'the long campaign must retain the naval battle');
+  timeline.push({event:'36-month campaign complete',patrols,returns,snapshots});
+  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({timeline,restored,errors,missing},null,2));
+ console.log(JSON.stringify({extended,timeline,restored,errors,missing},null,2));
 }finally{await browser.close()}

@@ -1,4 +1,4 @@
-import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,reportedHostileFleets,reportedNonHostileFleets,portZone,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity} from '../naval.js?v=97';
+import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity} from '../naval.js?v=97';
 import {grandSeaDestinations} from '../grand-map-data.js?v=5';
 import {adjacent,previewMarch} from '../engine.js?v=277';
 import {CHARACTER_CATALOG} from '../characters.js';
@@ -13,6 +13,35 @@ const labels={fleets:['Fleets','舰队'],yards:['Shipyards','造船厂'],trade:[
 const orders={patrol:['Patrol','巡逻'],escort:['Escort','护航'],intercept:['Intercept','截击'],pursue:['Pursue reported fleet','追击已目击舰队'],blockade:['Blockade','封锁'],raid:['Raid trade','袭扰商路'],supply:['Deliver army supplies','运送陆军补给'],return:['Return to port','返回港口'],recon:['Reconnaissance','海上侦察']};
 const goods={grain:['Grain','谷物'],timber:['Timber','木材'],wine:['Wine','葡萄酒'],oil:['Olive oil','橄榄油'],metal:['Metals','金属'],stone:['Stone','石材'],textiles:['Textiles','纺织品'],papyrus:['Papyrus','纸草'],luxury:['Luxury goods','奢侈品'],horses:['Horses','马匹']};
 const siteName=(s,id,zh)=>n(s.regions.find(r=>r.id===id)?.name||[id,id],zh);
+function seaRiskText(s,owner,from,to,zh,cargo=false){
+ const path=seaRoute(from,to);if(!path)return '';
+ const zones=new Set([from,...path]),reports=reportedHostileFleets(s,owner).filter(report=>zones.has(report.zone));
+ const report=reports.sort((a,b)=>(b.year*12+b.month)-(a.year*12+a.month))[0];
+ if(!report)return cargo?(zh?'这条航线没有近期敌舰目击报告，但敌舰位置仍不确定；运兵船或粮船可能遭截击。':'No recent hostile sighting on this route. Enemy positions remain uncertain; transports or food cargo can be intercepted.'):'';
+ const where=n(zone(report.zone)?.name||[report.zone,report.zone],zh),confidence=zh?({high:'高',medium:'中',low:'低'}[report.confidence]||'低'):({high:'high',medium:'medium',low:'low'}[report.confidence]||'low');
+ const estimate=estimatedShips(report,zh),date=zh?`前${Math.abs(report.year)}年${report.month}月`:`${report.month}/${Math.abs(report.year)} BCE`;
+ return zh?`敌舰上次目击：${where} · ${date} · ${estimate} · 可信度${confidence}。舰队可能已转移；${cargo?'粮船或运兵船可能遭截击，货物也可能损失。':'此次出航仍可能遭遇敌舰。'}`:`Last hostile sighting: ${where} · ${date} · ${estimate} · ${confidence} confidence. The fleet may have moved; ${cargo?'transports or food cargo may be intercepted and lost.':'this order may still encounter hostile ships.'}`;
+}
+function bindSeaRisk(s,owner,zh,root,own){
+ for(const kind of root.querySelectorAll('[data-order-kind]')){
+  const id=kind.dataset.orderKind,target=root.querySelector(`[data-order-target="${id}"]`),row=root.querySelector(`[data-order="${id}"]`)?.closest('.naval-action');
+  if(!target||!row)continue;
+  const note=document.createElement('p');note.className='naval-note';note.dataset.seaRisk=id;note.hidden=true;row.after(note);
+  const refresh=()=>{
+   const fleet=own.find(f=>f.id===id),value=target.value,order=kind.value,route=s.naval.routes.find(r=>r.id===value),sighting=reportedHostileFleets(s,owner).find(r=>r.id===value);
+   const destination=['return','blockade','supply'].includes(order)?portZone(value):['escort','raid'].includes(order)?portZone(route?.from):order==='pursue'?sighting?.zone:value;
+   note.textContent=fleet&&destination?seaRiskText(s,owner,fleet.zone,destination,zh,order==='supply'):'';
+   note.hidden=!note.textContent;
+  };
+  const previous=kind.onchange;kind.onchange=event=>{previous?.call(kind,event);refresh()};target.addEventListener('change',refresh);
+ }
+ for(const target of root.querySelectorAll('[data-transport-target]')){
+  const unit=s.armies.find(a=>a.id===target.dataset.transportTarget),row=target.closest('.naval-action');if(!unit||!row)continue;
+  const note=document.createElement('p');note.className='naval-note';note.dataset.transportRisk=unit.id;row.after(note);
+  const refresh=()=>{note.textContent=seaRiskText(s,owner,portZone(unit.region),portZone(target.value),zh,true);note.hidden=!note.textContent};
+  target.addEventListener('change',refresh);refresh();
+ }
+}
 function mergeControl(s,f,own,zh){
  if(!f.port||s.regions.find(region=>region.id===f.port)?.owner!==s.player||f.order||f.reserve||f.mobilizing||f.hull<=0)return '';
  const donors=own.filter(other=>other!==f&&other.port===f.port&&!other.order&&!other.reserve&&!other.mobilizing&&!other.commanderId&&!other.pendingCommanderId&&!s.naval.voyages?.some(v=>v.fleetId===other.id)&&other.hull>0&&Object.values(other.ships).some(count=>count>0));
@@ -186,4 +215,6 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
  root.querySelectorAll('[data-set-tactic]').forEach(b=>b.onclick=()=>act(()=>onAction('tactic',b.dataset.setTactic,root.querySelector(`[data-fleet-tactic="${b.dataset.setTactic}"]`).value)));root.querySelectorAll('[data-ransom]').forEach(b=>b.onclick=()=>act(()=>onAction('ransom',b.dataset.ransom)));root.querySelectorAll('[data-reserve]').forEach(b=>b.onclick=()=>act(()=>onAction('reserve',b.dataset.reserve)));root.querySelectorAll('[data-mobilize]').forEach(b=>b.onclick=()=>act(()=>onAction('mobilize',b.dataset.mobilize)));root.querySelectorAll('[data-toggle-trade]').forEach(b=>b.onclick=()=>act(()=>onAction('toggle-trade',b.dataset.toggleTrade)));root.querySelectorAll('[data-naval-tab]').forEach(b=>b.onclick=()=>onAction(b.dataset.navalTab));root.querySelectorAll('[data-order-kind]').forEach(sel=>sel.onchange=()=>{const target=root.querySelector(`[data-order-target="${sel.dataset.orderKind}"]`);target.innerHTML=options(targetOptions(s,s.player,sel.value,zh,own.find(f=>f.id===sel.dataset.orderKind)?.port),zh);const note=root.querySelector('[data-recon-risk="'+sel.dataset.orderKind+'"]');if(note)note.hidden=sel.value!=='recon';const vessel=own.find(f=>f.id===sel.dataset.orderKind),button=root.querySelector(`[data-order="${sel.dataset.orderKind}"]`);button.disabled=!target.options.length||vessel?.reserve||vessel?.mobilizing;root.querySelector('#naval-feedback').textContent=target.options.length?'':sel.value==='raid'?(zh?'没有涉及交战敌方的商路。':'No wartime enemy trade route is available.'):(zh?'这项命令目前没有合法目标。':'No legal target is available for this order.');});root.querySelectorAll('[data-order]').forEach(b=>b.onclick=()=>act(()=>onAction('order',b.dataset.order,root.querySelector(`[data-order-kind="${b.dataset.order}"]`).value,root.querySelector(`[data-order-target="${b.dataset.order}"]`).value)));root.querySelectorAll('[data-appoint]').forEach(b=>b.onclick=()=>act(()=>onAction('appoint',b.dataset.appoint,root.querySelector(`[data-commander="${b.dataset.appoint}"]`).value)));root.querySelectorAll('[data-build-ship]').forEach(b=>b.onclick=()=>act(()=>onAction('build',b.dataset.buildShip,root.querySelector(`[data-ship-type="${b.dataset.buildShip}"]`).value)));root.querySelectorAll('[data-transport]').forEach(b=>b.onclick=()=>act(()=>onAction('transport',b.dataset.transport,root.querySelector(`[data-transport-target="${b.dataset.transport}"]`).value)));root.querySelectorAll('[data-support-pirates]').forEach(b=>b.onclick=()=>act(()=>onAction('support',b.dataset.supportPirates)));root.querySelectorAll('[data-port]').forEach(b=>b.onclick=()=>onPort(b.dataset.port));
  root.querySelectorAll('[data-wagon-port]').forEach(b=>b.onclick=()=>act(()=>onAction('wagon',b.dataset.wagonPort,root.querySelector(`[data-wagon-target="${b.dataset.wagonPort}"]`).value)));
  root.querySelectorAll('[data-settle-dispute]').forEach(b=>b.onclick=()=>act(()=>onAction('settle-dispute',b.dataset.settleDispute)));
- root.querySelectorAll('[data-appoint-job]').forEach(b=>b.onclick=()=>act(()=>onAction('appoint-job',b.dataset.appointJob,root.querySelector(`[data-job-port-select="${b.dataset.appointJob}"]`)?.value||'',root.querySelector(`[data-job-person="${b.dataset.appointJob}"]`).value)));root.querySelectorAll('[data-dismiss-job]').forEach(b=>b.onclick=()=>act(()=>onAction('dismiss-job',b.dataset.dismissJob,b.dataset.jobPort)));}
+ root.querySelectorAll('[data-appoint-job]').forEach(b=>b.onclick=()=>act(()=>onAction('appoint-job',b.dataset.appointJob,root.querySelector(`[data-job-port-select="${b.dataset.appointJob}"]`)?.value||'',root.querySelector(`[data-job-person="${b.dataset.appointJob}"]`).value)));root.querySelectorAll('[data-dismiss-job]').forEach(b=>b.onclick=()=>act(()=>onAction('dismiss-job',b.dataset.dismissJob,b.dataset.jobPort)));
+ if(selected==='fleets')bindSeaRisk(s,s.player,zh,root,own);
+}
