@@ -19,3 +19,10 @@ test('legacy or malformed unit keys are never shown as internal names',()=>{
  assert.equal(armyCompositionText({composition:{levy3:3}},'en'),'');
  assert.equal(armyCompositionText({formation:{main:{cohort:-1},support:{scouts:1.5}}},'en'),'');
 });
+
+test('a Han levy displays its physically equipped mounted scouts in both languages',()=>{
+ assert.equal(armyCompositionText({men:3000,mounted:100},'en'),'Mounted scouts 100');
+ assert.equal(armyCompositionText({men:3000,mounted:100},'zh'),'骑乘侦察兵 100');
+ assert.equal(armyCompositionText({men:50,mounted:100},'en'),'Mounted scouts 50');
+ assert.equal(armyCompositionText({men:3000,mounted:-1},'en'),'');
+});

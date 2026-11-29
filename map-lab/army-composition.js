@@ -13,5 +13,10 @@ export function armyCompositionText(unit,lang='en'){
   counts.set(id,(counts.get(id)||0)+count);
  }
  const index=lang==='zh'?1:0;
- return [...counts].map(([id,count])=>`${COMPONENTS[id].name[index]} ×${count}`).join(' · ');
+ const listed=[...counts].map(([id,count])=>`${COMPONENTS[id].name[index]} ×${count}`);
+ if(Number.isInteger(unit?.mounted)&&unit.mounted>0){
+  const men=Number.isInteger(unit.men)?Math.max(0,Math.min(unit.mounted,unit.men)):unit.mounted;
+  if(men)listed.push(`${lang==='zh'?'骑乘侦察兵':'Mounted scouts'} ${men.toLocaleString()}`);
+ }
+ return listed.join(' · ');
 }
