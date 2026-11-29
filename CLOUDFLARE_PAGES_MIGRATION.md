@@ -1,5 +1,11 @@
 # SPQR → Cloudflare Pages 迁移准备
 
+## 当前审查状态（2026-11-29）
+
+草稿 PR #307 的候选提交为 `3c840eddb`，已纳入公开 `main` 至 `32350f26c`，但**尚未合并**。上一个提交 `9927947b5` 的 [Pages 打包与三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46259452556)通过；[Cloudflare 真实预览](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46259452621)验证了从旧 GitHub Pages 转入罗马和汉朝存档、重复导入保护、未知键拒绝、`/`、`/map-lab/`、`/han/` 及单份分析 beacon，但战役内嵌面板检查失败。新提交恢复可玩汉朝入口、宗教图层，并加入面板诊断；[托管复测](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46260130884)尚在运行。完整玩法和面板通过前不得切换域名或把仓库设为私有。当前公开 `main`、GitHub Pages 发布源及旧站部署未改动。
+
+以下较早检查点记录的是对应提交当时的结果，不代表当前候选已通过全部验收。
+
 状态：**Cloudflare Pages 独立域名和功能分支预览已建立，尚未切换旧站域名或更改 GitHub 仓库可见性。** 在新站完整测试并获得明确切换批准前，仓库必须保持公开，现有 GitHub Pages 保持运行。Pages 项目由 GitHub 的 `main` 自动构建，命令为 `npm run build:pages`，输出目录为 `dist`。Cloudflare 首次部署从 `main` 的 `7e8c3087b2` 成功发布 310 个文件，地址为 https://spqr-can-you-save-rome.pages.dev/。真实浏览器已打开生产和预览的 `/`、`/map-lab/`、`/han/`；生产站的汉朝编年史曾显示 `%NAME%`，审查分支预览中英姓名均已修复。11 月 24 日只读打开原 GitHub Pages 主入口成功；GitHub API 仍显示仓库公开、默认 `main` 且启用 Pages。
 
 当前草稿候选 `4c8d039ed` 已合并公开 `main` 至 `4d4c23267`，保留自定义联盟名称，同时接入各国独立同意及寄信前的本方条件提示。[Pages 候选包与三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/45432074959)通过：`dist/` 为 **351 个公开文件、6.37 MiB、最大单文件 1.09 MiB**，逐文件审计清单保存在发布目录外。[Cloudflare 真实预览](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/45432074582)再次通过旧 GitHub Pages → 分支预览的罗马和汉朝存档迁移、重复导入保护、未知键拒绝、三个入口及单份分析 beacon。[Cloudflare 官方限制](https://developers.cloudflare.com/pages/platform/limits/)仍规定每个静态文件最多 **25 MiB**；候选最大文件低于此值。[质量检查](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/45432074514)通过 **1,490/1,490**，[Poki](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/45432074572)和[36 个月战役](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/45432074704)通过；[三组深入浏览器与联盟准备专测](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/45432074557)全部通过，涵盖城邦、奥克西穆姆目标、联盟议事、外交、战役地图切换和存读档。Cloudflare 预览直接读取的脚本也包含当前联盟提示、自定义名称与奥克西穆姆。草稿未合并，原站和仓库公开状态未变。
