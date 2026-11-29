@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
@@ -84,7 +85,7 @@ test('a partial matching list cannot independently verify an asserted complete r
  const again=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(again.knowledge.caesar.egypt.reports.find(r=>r.exhaustive).confidence,'unverified');
 });
 test('allied forwarding retains a source claim of completeness without treating it as truth',()=>{
- const s=newGame('caesar');s.alliances.push(['caesar','numidia']);addReport(s,'numidia','egypt',{kind:'leaders',leaders:['ptolemy'],exhaustive:true,source:'envoy',confidence:'unverified'});assert.equal(queueMission(s,'caesar','egypt','exchange','leaders','numidia').ok,true);s.world.intelSeed=1972+5000;for(let i=0;i<3;i++)advanceOperations(s);const copied=s.knowledge.caesar.egypt.reports[0];assert.equal(copied.exhaustive,true);assert.equal(copied.originSource,'court');assert.equal(copied.verified,false);
+ const s=newGame('caesar');s.alliances.push(['caesar','numidia']);startingTreaties(s);addReport(s,'numidia','egypt',{kind:'leaders',leaders:['ptolemy'],exhaustive:true,source:'envoy',confidence:'unverified'});assert.equal(queueMission(s,'caesar','egypt','exchange','leaders','numidia').ok,true);s.world.intelSeed=1972+5000;for(let i=0;i<3;i++)advanceOperations(s);const copied=s.knowledge.caesar.egypt.reports[0];assert.equal(copied.exhaustive,true);assert.equal(copied.originSource,'court');assert.equal(copied.verified,false);
 });
 
 test('names in older partial reports remain investigable leads, without becoming current leaders',()=>{

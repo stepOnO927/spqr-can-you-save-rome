@@ -202,16 +202,16 @@ export function reportedOfficeTheaters(s,actor,target){
 }
 // These are the actor's own alliances and agreements, not foreign secrets.
 export function intelligencePartnerAccess(s,actor,partner){
- if((s.alliances||[]).some(p=>p.includes(actor)&&p.includes(partner)))return 'alliance';
- if(activeAgreement(s,actor,partner,'intelligence'))return 'intelligence';
- if(activeAgreement(s,actor,partner,'trade'))return 'trade';
+ if(knownAlliance(s,actor,partner))return 'alliance';
+ if(knownAgreement(s,actor,partner,'intelligence'))return 'intelligence';
+ if(knownAgreement(s,actor,partner,'trade'))return 'trade';
  return null;
 }
 // The exchange screen and mission validation must offer the same partners.
 export function intelligencePartners(s,actor,target){
- const alliances=(s.alliances||[]).filter(p=>p.includes(actor)).map(p=>p.find(id=>id!==actor));
- const partners=type=>(s.agreements||[]).filter(t=>t.type===type&&t.parties.includes(actor)).map(t=>t.parties.find(id=>id!==actor));
- return [...new Set([...alliances,...partners('intelligence'),...partners('trade')])].filter(id=>id&&id!==actor&&id!==target&&s.factions[id]&&FACTIONS[id]&&intelligencePartnerAccess(s,actor,id));
+ const documents=knownTreatyDocuments(s,actor),alliances=documents.filter(p=>p.kind==='alliance').map(p=>p.parties.find(id=>id!==actor));
+ const partners=type=>documents.filter(t=>t.kind==='agreement'&&t.type===type).map(t=>t.parties.find(id=>id!==actor));
+ return [...new Set([...alliances,...partners('intelligence'),...partners('trade')])].filter(id=>id&&id!==actor&&id!==target&&FACTIONS[id]&&intelligencePartnerAccess(s,actor,id));
 }
 export function previewMission(s,actor,target,type,subject='health',partnerId=null,characterId=null){
  initializeWorld(s);const cfg=configs[type];if(!cfg||!s.factions[actor]||!FACTIONS[target]||(actor===target)!==(type==='counter')||target==='rebels'||!s.regions.some(r=>r.owner===actor))return {ok:false,reason:'unavailable'};
@@ -253,7 +253,8 @@ export function queueMission(s,actor,target,type,subject='health',partnerId=null
 // The ally selects its own record when the request reaches it. The sealed
 // response stays out of the recipient's knowledge until the return journey.
 function prepareExchange(s,op){
- const partner=op.partner,access=intelligencePartnerAccess(s,op.actor,partner);
+ if(!s.factions[op.partner]||!s.regions.some(r=>r.owner===op.partner))return {available:false};
+ const partner=op.partner,access=intelligencePartnerAccess(s,partner,op.actor);
  // Arrival order is not observation order: an older forwarded message must
  // not displace a fresher observation already held by the partner.
  const observedAt=r=>{const year=r.observationYear??r.year,month=r.observationMonth??r.month;return Number.isFinite(year)&&Number.isInteger(month)?year*12+month:-Infinity};
@@ -269,7 +270,7 @@ function prepareExchange(s,op){
  // relations influence its independent response; the sender learns only the
  // reply if it survives the return journey, never the reason or hidden report.
  if(access==='trade'){
-  const relation=s.relations[[partner,op.actor].sort().join(':')]||0;
+  const relation=knownRelation(s,partner,op.actor);
   const refusal=Math.max(.2,Math.min(.65,.5-relation*.003));
   if(rand(s)<refusal)return {available:false,declined:true};
  }
@@ -295,12 +296,13 @@ export function advanceOperations(s){initializeWorld(s);for(const op of s.operat
  if(op.type==='counter'&&op.subject==='counter_spies'){const now=s.year*12+s.month;(s.world.securityWatches||={})[op.actor]={start:now+1,end:now+6};op.status='complete';if(op.actor===s.player)notify(s,'A counterintelligence watch will operate for the next six months.','反间谍警戒将在接下来的六个月运行。');continue}
  const watch=op.type==='spy'&&counterWatchActive(s,op.target),captureLimit=watch?.36:.24,discoveryLimit=watch?.52:.33;
  if(op.type==='spy'&&q<discoveryLimit){op.status=q<captureLimit?'captured':'detected';if(op.status==='captured'){op.captiveId='captive'+s.world.nextCaptive++;s.world.captives.push({id:op.captiveId,owner:op.actor,holder:op.target,personId:op.agentId,state:'held',year:s.year,month:s.month});const agent=s.world.characters[op.agentId];if(agent){agent.detainedBy=op.target;agent.location=s.regions.find(r=>r.owner===op.target)?.id||null}}const k=[op.actor,op.target].sort().join(':');s.relations[k]=(s.relations[k]||0)-10;if(op.actor===s.player||op.target===s.player)notify(s,op.status==='captured'?`A spy from ${FACTIONS[op.actor].short[0]} was captured by ${FACTIONS[op.target].short[0]}; ${CHARACTER_CATALOG[op.agentId]?.name?.[0]||'an unidentified person'} is held.`:`A spy from ${FACTIONS[op.actor].short[0]} was detected by ${FACTIONS[op.target].short[0]}; ${CHARACTER_CATALOG[op.agentId]?.name?.[0]||'an unidentified person'} returned.`,op.status==='captured'?`${FACTIONS[op.actor].short[1]}的间谍被${FACTIONS[op.target].short[1]}抓获：${CHARACTER_CATALOG[op.agentId]?.name?.[1]||'身份不明者'}。双方关系恶化。`:`${FACTIONS[op.actor].short[1]}的间谍被${FACTIONS[op.target].short[1]}发现：${CHARACTER_CATALOG[op.agentId]?.name?.[1]||'身份不明者'}。双方关系恶化。`);continue}
- const relation=s.relations[[op.actor,op.target].sort().join(':')]||0,atWar=s.wars.some(w=>w.includes(op.actor)&&w.includes(op.target));
+ const relation=knownRelation(s,op.target,op.actor),atWar=s.wars.some(w=>w.includes(op.actor)&&w.includes(op.target));
+
  const refusal=Math.max(.23,Math.min(.70,.38-relation*.0015+(atWar?.18:0)+(s.factions[op.target]?.stability<35?.08:0)));
  if((op.type==='audience'||op.type==='envoy')&&q<refusal){op.status='declined';if(op.actor===s.player)notify(s,'The court declined the envoy or audience request.','宫廷拒绝了使者或会面请求。');continue}
  if(op.type==='envoy'&&op.subject==='relations'){
   // A diplomatic reception changes relations at arrival; it produces no secret intelligence.
-  const key=[op.actor,op.target].sort().join(':');s.relations[key]=Math.min(100,relation+8);op.status='complete';
+  const key=[op.actor,op.target].sort().join(':');s.relations[key]=Math.min(100,(s.relations[key]||0)+8);op.status='complete';
   if(op.actor===s.player)notify(s,'The envoy was received and relations improved by up to 8.','使者获接待，双方关系最多提高8。');continue
  }
  if(op.type==='exchange'){
@@ -594,3 +596,5 @@ export function observeArmies(s){
  }
 }
 export function reportedArmies(s,viewer){initializeWorld(s);const result=[];for(const [owner,k] of Object.entries(s.knowledge[viewer]||{})){if(owner===viewer)continue;for(const x of Object.values(k.sightings||{}))if(isDeliveredReport(s,x))result.push({...x,reported:true})}return result}
+
+

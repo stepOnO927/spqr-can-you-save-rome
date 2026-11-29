@@ -58,7 +58,7 @@ test('relations and alliances trigger only the participating court’s review',(
  copy.relations['armenia:parthia']=(copy.relations['armenia:parthia']||0)+10;
  assert.notEqual(opportunityEvidenceSignature(copy,'parthia'),parthia);
  assert.equal(opportunityEvidenceSignature(copy,'caesar'),caesar);
- const after=opportunityEvidenceSignature(copy,'parthia');copy.alliances.push(['armenia','parthia']);
+ const after=opportunityEvidenceSignature(copy,'parthia');copy.alliances.push(['armenia','parthia']);startingTreaties(copy);
  assert.notEqual(opportunityEvidenceSignature(copy,'parthia'),after);
  assert.equal(opportunityEvidenceSignature(copy,'caesar'),caesar);
 });

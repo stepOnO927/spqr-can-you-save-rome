@@ -34,9 +34,10 @@ for(const link of tradeLinks){
 }
 const node=(s,id)=>region(s,id)||silkNodes.get(id);
 export const tradeRouteName=(s,id)=>node(s,id)?.name||[id,id];
-const relationValue=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
-function permitted(s,owner,buyer,seller,network){
+const relationValue=(s,a,b)=>knownRelation(s,a,b);
+function permitted(s,owner,buyer,seller,network,viewer=null){
  if(!owner||owner===buyer||owner===seller)return true;
+ if(viewer)return network==='silk'?relationValue(s,viewer,owner)>=-35:!!activeAgreement(s,viewer,owner,'trade');
  if(network==='silk')return relationValue(s,owner,buyer)>=-35&&relationValue(s,owner,seller)>=-35;
  return !!(activeAgreement(s,owner,buyer,'trade')&&activeAgreement(s,owner,seller,'trade'));
 }
@@ -178,7 +179,7 @@ function routeFor(s,origin,destination,buyer,seller,{planFor=null}={}){
   for(const {link,to:next} of tradeNeighbors.get(current.id)||[]){
    const r=campaignNodes.get(next)||silkNodes.get(next);
    const owner=planFor&&link.network!=='eurasia'?reportedControl(s,planFor,next)?.owner??openingOwner.get(next):r?.owner;
-   if(!r||!permitted(s,owner,buyer,seller,link.network)||atWar(s,owner,buyer)||atWar(s,owner,seller)||current.path.includes(next))continue;
+   if(!r||!permitted(s,owner,buyer,seller,link.network,planFor)||atWar(s,owner,buyer)||atWar(s,owner,seller)||current.path.includes(next))continue;
    const duration=link.months??(r.terrain==='desert'?2:1);
    queue.push({id:next,cost:current.cost+duration,path:[...current.path,next],legs:[...current.legs,{from:current.id,to:next,kind:link.kind,network:link.network,months:duration}]});
   }
@@ -191,7 +192,7 @@ function routeFor(s,origin,destination,buyer,seller,{planFor=null}={}){
 // buying court, so that court supplies both sides of the access check.
 export function marketCarrierRoute(s,origin,destination,buyer,{planFor=null}={}){
  const from=node(s,origin),owner=planFor&&region(s,origin)?reportedControl(s,planFor,origin)?.owner??openingOwner.get(origin):from?.owner;
- if(!from||!permitted(s,owner,buyer,buyer,'campaign')||atWar(s,owner,buyer))return null;
+ if(!from||!permitted(s,owner,buyer,buyer,'campaign',planFor)||atWar(s,owner,buyer))return null;
  return routeFor(s,origin,destination,buyer,buyer,{planFor});
 }
 export function marketCarrierRouteOpen(s,route,buyer){
@@ -205,7 +206,7 @@ export function marketCarrierLegOpen(s,leg,buyer){
  return [leg.from,leg.to].every(id=>{const place=node(s,id),owner=place?.owner;return place&&permitted(s,owner,buyer,buyer,leg.network)&&!atWar(s,owner,buyer)});
 }
 
-export function quoteTrade(s,{seller,buyer,origin,destination,commodity,quantity,saleOrderId,contractId,bidPremium=0}){
+export function quoteTrade(s,{seller,buyer,origin,destination,commodity,quantity,saleOrderId,contractId,bidPremium=0},{encounter=false}={}){
  const markets=initializeMarkets(s),from=region(s,origin),to=region(s,destination),stock=markets.regions[origin]?.goods?.[commodity];
  if(!COMMODITIES[commodity]||!Number.isSafeInteger(quantity)||quantity<1||quantity>20||!Number.isSafeInteger(bidPremium)||bidPremium<0||bidPremium>Math.ceil(COMMODITIES[commodity].basePrice*.5)||!from||!to||!s.factions[seller]||!s.factions[buyer]||from.owner!==seller||to.owner!==buyer||origin===destination)return {ok:false,reason:'invalid'};
  const sale=saleOrderId?markets.saleOrders.find(x=>x.id===saleOrderId):null;
@@ -213,9 +214,9 @@ export function quoteTrade(s,{seller,buyer,origin,destination,commodity,quantity
  if(contractId&&(!contract||contract.status!=='active'||month(s)<contract.nextDueAt||month(s)>=contract.expiresAt||saleOrderId||bidPremium||['seller','buyer','origin','destination','commodity','quantity'].some(key=>contract[key]!==({seller,buyer,origin,destination,commodity,quantity})[key])))return {ok:false,reason:'contract'};
  if(saleOrderId&&(!sale||sale.status!=='open'||sale.seller!==seller||sale.origin!==origin||sale.commodity!==commodity||sale.available<quantity||buyer===seller))return {ok:false,reason:'unavailable'};
  if(buyer!==seller&&markets.exportRestrictions[seller]?.includes(commodity))return {ok:false,reason:'export_restricted'};
- if(atWar(s,seller,buyer)||seller!==buyer&&!activeAgreement(s,seller,buyer,'trade'))return {ok:false,reason:'access'};
+ if(atWar(s,seller,buyer)||seller!==buyer&&(!activeAgreement(s,buyer,seller,'trade')||encounter&&!activeAgreement(s,seller,buyer,'trade')))return {ok:false,reason:'access'};
  if(!sale&&stock.stock<quantity)return {ok:false,reason:'unavailable'};
- const route=routeFor(s,origin,destination,buyer,seller);if(!route)return {ok:false,reason:'route'};
+ const route=routeFor(s,origin,destination,buyer,seller,{planFor:encounter?null:buyer});if(!route)return {ok:false,reason:'route'};
  const unitPrice=(contract?.unitPrice??sale?.unitPrice??marketPrice(markets.regions[origin],commodity))+bidPremium,price=unitPrice*quantity;
  const carrier=availableMerchant(s,buyer,origin,destination),experience=carrier?merchantRouteExperience(s.world.characters[carrier],origin,destination):0;
  const privilegeDiscount=carrier&&activeMerchantPrivilege(s,carrier,buyer)?markets.merchantPrivileges[carrier].transportDiscount:0;
@@ -229,7 +230,7 @@ export function quoteTrade(s,{seller,buyer,origin,destination,commodity,quantity
 }
 
 export function placeTradeOrder(s,request){
- const quote=quoteTrade(s,request);if(!quote.ok)return quote;
+ const quote=quoteTrade(s,request,{encounter:true});if(!quote.ok)return quote;
  if(request.maxTotal!=null&&(!Number.isFinite(request.maxTotal)||quote.total>request.maxTotal))return {ok:false,reason:'price'};
  const markets=s.markets,source=markets.regions[request.origin].goods[request.commodity];
  const sale=request.saleOrderId?markets.saleOrders.find(x=>x.id===request.saleOrderId):null;
@@ -412,12 +413,12 @@ export function advanceMarketDiplomacy(s,{autoplayPlayer=false}={}){
    const target=Math.max(4,item.consumption*3+item.production),deficit=target-item.stock;
    if(deficit<=0)continue;
    for(const origin of s.regions){
-    const seller=origin.owner,key=[buyer,seller].sort().join(':');
+    const seller=reportedControl(s,buyer,origin.id)?.owner||openingOwner.get(origin.id),key=[buyer,seller].sort().join(':');
     if(!seller||seller==='rebels'||seller===buyer||seller===s.player&&!autoplayPlayer||!s.factions[seller]||activeAgreement(s,buyer,seller,'trade')||atWar(s,buyer,seller)||now<(diplomacy.nextAt[key]||-Infinity))continue;
     // Production potential is a public export reputation, not a reading of
     // the seller's current warehouse or concealed military resources.
-    if(markets.exportRestrictions[seller]?.includes(commodity))continue;
-    const reputation=profile(origin,commodity).production;
+
+    const reputation=profile(REGIONS.find(r=>r.id===origin.id)||origin,commodity).production;
     if(reputation<2)continue;
     const standing=relationValue(s,buyer,seller),distance=Math.hypot((origin.x||0)-(destination.x||0),(origin.y||0)-(destination.y||0))/100;
     candidates.push({seller,commodity,origin:origin.id,destination:destination.id,rough:deficit*3+reputation*2+standing/8-distance,key});
@@ -431,9 +432,9 @@ export function advanceMarketDiplomacy(s,{autoplayPlayer=false}={}){
    const score=option.rough-route.cost;if(score>0&&(!candidate||score>candidate.score))candidate={...option,score};
   }
   if(!candidate)continue;
-  const result=proposeAgreement(s,buyer,candidate.seller,'trade');
-  diplomacy.nextAt[candidate.key]=now+(result.ok?36:12);
-  const attempt={year:s.year,month:s.month,buyer,seller:candidate.seller,commodity:candidate.commodity,origin:candidate.origin,destination:candidate.destination,status:result.ok?'accepted':result.reason};
+  const result=sendAgreementProposal(s,buyer,candidate.seller,'trade');
+  diplomacy.nextAt[candidate.key]=now+12;
+  const attempt={year:s.year,month:s.month,buyer,seller:candidate.seller,commodity:candidate.commodity,origin:candidate.origin,destination:candidate.destination,status:result.ok?'pending':result.reason,...(result.ok?{proposalId:result.id}:{})};
   diplomacy.attempts.push(attempt);attempts.push(attempt);
   if(diplomacy.attempts.length>100)diplomacy.attempts.shift();
  }

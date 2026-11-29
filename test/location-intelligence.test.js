@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
@@ -14,7 +15,7 @@ test('a delayed location report is a dated lead, not a live view of foreign move
 test('an old report can be repeated as misinformation and allies retain its observation date',()=>{
  const s=newGame('senate');s.wars.push(['senate','egypt']);s.world.characters.cleopatra.location='egypt';addReport(s,'senate','egypt',{kind:'location',character:'cleopatra',value:'parthia',source:'spy',observationYear:-50,observationMonth:2});
  const falseReport=finish(s,'senate','egypt','spy','cleopatra',.4);assert.equal(falseReport.value,'parthia');assert.equal(s.world.characters.cleopatra.location,'egypt');
- s.alliances.push(['caesar','senate']);const task=queueMission(s,'caesar','egypt','exchange','location','senate','cleopatra');assert.equal(task.ok,true);s.world.intelSeed=seedFor(.7,.71);for(let i=0;i<task.duration;i++)advanceOperations(s);const forwarded=s.knowledge.caesar.egypt.reports[0];assert.equal(forwarded.value,'parthia');assert.equal(forwarded.originSource,'spy');assert.equal(forwarded.observationYear,falseReport.year);assert.equal(forwarded.verified,false);
+ s.wars=s.wars.filter(w=>!(w.includes('caesar')&&w.includes('senate')));s.alliances.push(['caesar','senate']);startingTreaties(s);const task=queueMission(s,'caesar','egypt','exchange','location','senate','cleopatra');assert.equal(task.ok,true);s.world.intelSeed=seedFor(.7,.71);for(let i=0;i<task.duration;i++)advanceOperations(s);const forwarded=s.knowledge.caesar.egypt.reports[0];assert.equal(forwarded.value,'parthia');assert.equal(forwarded.originSource,'spy');assert.equal(forwarded.observationYear,falseReport.year);assert.equal(forwarded.verified,false);
 });
 test('personal meetings and frontier commander sightings preserve theater at the time',()=>{
  let s=newGame('senate');s.world.characters.cicero.location='egypt';assert.equal(requestPersonalMeeting(s,'cicero','cleopatra','egypt').ok,true);s.world.intelSeed=1000;advancePersonalDiplomacy(s);advancePersonalDiplomacy(s);assert.equal(s.meetings[0].status,'met');assert.equal(s.knowledge.senate.egypt.reports.find(r=>r.kind==='location').value,'egypt');

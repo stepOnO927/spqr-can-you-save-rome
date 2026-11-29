@@ -1,3 +1,4 @@
+import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,estimatedStrength,upgradeSave} from '../engine.js?v=world-main-merge-1';
@@ -25,5 +26,5 @@ test('lost invitations, refusals and insufficient resources never enroll the pla
 });
 test('a lost final confirmation never collects membership funds',()=>{
  const s=setup(),treasury=s.factions.caesar.treasury;step(s);step(s);assert.ok(reply(s,'accept_coalition').ok);step(s);step(s);step(s);step(s,()=>0);
- assert.equal(s.world.coalitionInvitations[0].status,'no_reply');assert.equal(s.factions.caesar.treasury,treasury);assert.equal(s.coalitions?.length||0,0);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_result').length,0);
+ assert.equal(s.world.coalitionInvitations[0].status,'accepted');assert.equal(s.world.coalitionInvitations[0].signedCopies.caesar.status,'lost');assert.equal(s.factions.caesar.treasury,treasury);assert.equal(knownTreatyDocuments(s,'caesar','coalition').length,0);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_result').length,0);
 });

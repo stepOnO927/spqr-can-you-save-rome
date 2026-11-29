@@ -1,3 +1,4 @@
+import {advanceAgreementProposals} from '../agreement-negotiations.js?v=focus-agreement-consent-1';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
@@ -81,26 +82,35 @@ test('autoplay merchants can price a real Han to Parthia silk route',()=>{
  assert.ok(order.legs.length>8);assert.ok(s.factions.parthia.treasury>=20);
 });
 
-test('an AI buyer proposes market access for its own shortage and then orders real goods',()=>{
- const s=newGame('caesar');s.month=6;s.relations['egypt:senate']=45;
+function shortage(seed,standing=45){
+ const s=newGame('caesar');s.seed=seed;s.month=6;s.relations['egypt:senate']=standing;
  for(const market of Object.values(s.markets.regions))for(const item of Object.values(market.goods))item.stock=100;
- s.markets.regions.syria.goods.papyrus.stock=0;
- const attempts=advanceMarketDiplomacy(s),proposal=attempts.find(x=>x.buyer==='senate');
- assert.equal(proposal?.seller,'egypt');assert.equal(proposal.status,'accepted');
- assert.ok(s.agreements.some(x=>x.type==='trade'&&x.parties.includes('senate')&&x.parties.includes('egypt')));
- assert.ok(advanceMarketAI(s).some(x=>x.buyer==='senate'&&x.commodity==='papyrus'));
- assert.deepEqual(advanceMarketDiplomacy(s),[],'the same monthly tick cannot propose twice');
- assert.ok(!attempts.some(x=>x.buyer==='caesar'||x.seller==='caesar'),'normal AI cannot bind the player to a treaty');
+ s.markets.regions.syria.goods.papyrus.stock=0;return s;
+}
+const mailStep=s=>{if(++s.month>12){s.month=1;s.year++}advanceAgreementProposals(s)};
+test('an AI buyer posts an ordinary fallible treaty proposal for its shortage before trading real goods',()=>{
+ let traded=false;
+ for(let n=1;n<=80&&!traded;n++){
+  const s=shortage(n*1000003),cash=s.factions.senate.treasury,attempts=advanceMarketDiplomacy(s),proposal=attempts.find(x=>x.buyer==='senate');
+  assert.equal(proposal?.seller,'egypt');assert.equal(proposal.status,'pending');assert.ok(proposal.proposalId);assert.equal(s.factions.senate.treasury,cash-2);
+  assert.equal(s.agreements.some(x=>x.parties.includes('senate')&&x.parties.includes('egypt')),false);
+  assert.deepEqual(advanceMarketDiplomacy(s),[]);assert.ok(!attempts.some(x=>x.buyer==='caesar'||x.seller==='caesar'));
+  mailStep(s);mailStep(s);mailStep(s);assert.equal(s.agreements.some(x=>x.parties.includes('senate')&&x.parties.includes('egypt')),false);
+  for(let i=0;i<3;i++)mailStep(s);
+  const letter=s.world.agreementLetters.find(x=>x.id===proposal.proposalId);if(letter.signedCopy?.status!=='received')continue;
+  assert.ok(s.agreements.some(x=>x.type==='trade'&&x.parties.includes('senate')&&x.parties.includes('egypt')));
+  traded=advanceMarketAI(s).some(x=>x.buyer==='senate'&&x.commodity==='papyrus');
+ }
+ assert.ok(traded,'a delivered ordinary acceptance and charter enable actual commodity orders');
 });
-
-test('a rejected AI proposal has a saved cooldown and cannot spend the player treasury',()=>{
- const s=newGame('caesar');s.month=6;s.relations['egypt:senate']=-30;
- for(const market of Object.values(s.markets.regions))for(const item of Object.values(market.goods))item.stock=100;
- s.markets.regions.syria.goods.papyrus.stock=0;
- const cash=s.factions.caesar.treasury,attempt=advanceMarketDiplomacy(s).find(x=>x.buyer==='senate');
- assert.equal(attempt?.seller,'egypt');assert.equal(attempt.status,'declined');
- assert.equal(s.factions.caesar.treasury,cash);
- assert.ok(!s.agreements.some(x=>x.type==='trade'&&x.parties.includes('senate')&&x.parties.includes('egypt')));
- const restored=upgradeSave(structuredClone(s));restored.month=12;
- assert.ok(!advanceMarketDiplomacy(restored).some(x=>x.buyer==='senate'&&x.seller==='egypt'));
+test('a refusal is learned only on return and saved market cooldowns do not spend the player treasury',()=>{
+ let refused=false;
+ for(let n=1;n<=50&&!refused;n++){
+  const s=shortage(n*1000003,-30),cash=s.factions.caesar.treasury,attempt=advanceMarketDiplomacy(s).find(x=>x.buyer==='senate');
+  assert.equal(attempt?.seller,'egypt');assert.equal(attempt.status,'pending');assert.equal(s.factions.caesar.treasury,cash);
+  for(let i=0;i<4;i++)mailStep(s);const letter=s.world.agreementLetters.find(x=>x.id===attempt.proposalId);if(letter.status!=='refused')continue;refused=true;
+  assert.equal(s.agreements.some(x=>x.type==='trade'&&x.parties.includes('senate')&&x.parties.includes('egypt')),false);
+  const restored=upgradeSave(structuredClone(s));restored.month=12;assert.ok(!advanceMarketDiplomacy(restored).some(x=>x.buyer==='senate'&&x.seller==='egypt'));
+ }
+ assert.ok(refused);
 });

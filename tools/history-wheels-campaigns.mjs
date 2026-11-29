@@ -110,6 +110,7 @@ function caesarPlayerStrategy(seed,plan){
 const playerStrategySweep={};
 for(const plan of ['guard','levy_guard','peace_guard','tax_guard','tax_levy_guard','replenish_guard','replenish_levy_guard','push','push_levy','muster','muster_levy','push_guard','feint_guard','feint_replenish_guard','feint_levy_guard','travel_guard','travel_push_guard','travel_feint_guard']){
  playerStrategySweep[plan]=Array.from({length:6},(_,i)=>caesarPlayerStrategy(i+1,plan));
+ for(const run of playerStrategySweep[plan])console.log('WHEELS_PLAYER_RUN '+JSON.stringify(run));
 }
 console.log('WHEELS_SEED4_LEVY_GUARD '+JSON.stringify(playerStrategySweep.levy_guard[3]));
 console.log('WHEELS_CAESAR_PLAYER_STRATEGIES '+JSON.stringify(Object.fromEntries(Object.entries(playerStrategySweep).map(([plan,runs])=>[plan,runs.map(run=>({seed:run.seed,months:run.months,defeat:run.defeat,regions:run.trace.at(-1)?.regions,armies:run.trace.at(-1)?.armies,treasury:run.trace.at(-1)?.treasury,food:run.trace.at(-1)?.food}))]))));

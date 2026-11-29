@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
@@ -327,7 +328,7 @@ test('a rival Roman port purchase does not expose its import to the player',()=>
 test('a rival court can buy an observed cargo after the player priority window, including after save/load',()=>{
  let s=newGame('caesar');attachHanWorld(s,{seed:18});
  s.regions.find(r=>r.id==='syria').owner='caesar';s.regions.find(r=>r.id==='egypt').owner='senate';
- s.wars=[];s.agreements.push({id:'test:gate-passage',type:'trade',parties:['caesar','senate'],status:'active',expiresAt:s.year*12+s.month+24});
+ s.wars=[];s.agreements.push({id:'test:gate-passage',type:'trade',parties:['caesar','senate'],status:'active',expiresAt:s.year*12+s.month+24});startingTreaties(s);
  let h=hanWorld(s).state;h.tradeMarkets.autonomousEnabled=false;
  const id='eastern-shipment:contested-horses',gate=h.tradeMarkets.regions.mediterranean_gate.goods.horses;
  gate.stock++;gate.consumption=0;

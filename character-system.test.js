@@ -1,3 +1,4 @@
+import {startingTreaties} from './test/helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave,tick,queueMission,diplomacy,sendInquiry,moveArmy} from './engine.js?v=world-main-merge-1';
@@ -205,7 +206,7 @@ test('new campaigns seed each faction only with its own frontier observations',(
 });
 
 test('allied exchanges forward only the ally’s knowledge and preserve its original provenance',()=>{
- const s=newGame();s.alliances.push(['caesar','numidia']);s.world.characters.cleopatra.health='seriously_ill';
+ const s=newGame();s.alliances.push(['caesar','numidia']);startingTreaties(s);s.world.characters.cleopatra.health='seriously_ill';
  addReport(s,'numidia','egypt',{kind:'health',character:'cleopatra',value:'healthy',source:'spy',confidence:'unverified'});
  addReport(s,'caesar','egypt',{kind:'health',character:'cleopatra',value:'healthy',source:'spy',confidence:'unverified'});
  assert.equal(queueMission(s,'caesar','egypt','exchange','health').ok,true);s.world.intelSeed=1000;
@@ -213,21 +214,21 @@ test('allied exchanges forward only the ally’s knowledge and preserve its orig
  const r=s.knowledge.caesar.egypt.reports[0];assert.equal(r.value,'healthy');assert.equal(r.source,'exchange');assert.equal(r.originSource,'spy');assert.equal(r.fromFaction,'numidia');assert.equal(r.confidence,'unverified');assert.equal(r.verified,false);
 });
 test('allied exchange cannot invent knowledge or refresh an old observation',()=>{
- const s=newGame();s.alliances.push(['caesar','numidia']);addReport(s,'numidia','egypt',{kind:'leaders',leaders:['ptolemy'],source:'envoy',confidence:'unverified'});s.year+=3;s.world.intelSeed=1000;
+ const s=newGame();s.alliances.push(['caesar','numidia']);startingTreaties(s);addReport(s,'numidia','egypt',{kind:'leaders',leaders:['ptolemy'],source:'envoy',confidence:'unverified'});s.year+=3;s.world.intelSeed=1000;
  assert.equal(queueMission(s,'caesar','egypt','exchange','leaders').ok,true);for(let i=0;i<3;i++)advanceOperations(s);
  assert.equal(s.knowledge.caesar.egypt.reports[0].observationYear,-49);assert.deepEqual(knownLeaders(s,'caesar','egypt'),['cleopatra','ptolemy']);
  assert.equal(queueMission(s,'caesar','egypt','exchange','strength').ok,true);s.world.intelSeed=1000;for(let i=0;i<3;i++)advanceOperations(s);assert.equal(s.operations[0].status,'failed');assert.equal(s.knowledge.caesar.egypt.reports.some(r=>r.kind==='strength'),false);
 });
 test('an ally can forward existing intelligence even when the target secretly loses all territory',()=>{
- const baseline=newGame('senate');baseline.alliances.push(['senate','parthia']);addReport(baseline,'parthia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy',confidence:'unverified',observationYear:-50,observationMonth:4});
+ const baseline=newGame('senate');baseline.alliances.push(['senate','parthia']);startingTreaties(baseline);addReport(baseline,'parthia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy',confidence:'unverified',observationYear:-50,observationMonth:4});
  const hidden=upgradeSave(JSON.parse(JSON.stringify(baseline)));for(const r of hidden.regions)if(r.owner==='egypt')r.owner='numidia';
  for(const s of [baseline,hidden]){s.world.intelSeed=1000;assert.equal(queueMission(s,'senate','egypt','exchange','health','parthia','cleopatra').ok,true);for(let i=0;i<3;i++)advanceOperations(s);assert.equal(s.operations[0].status,'complete')}
  assert.deepEqual(hidden.knowledge.senate.egypt.reports[0],baseline.knowledge.senate.egypt.reports[0]);
  assert.equal(hidden.knowledge.senate.egypt.reports[0].observationYear,-50);assert.equal(hidden.knowledge.senate.egypt.reports[0].originSource,'spy');
- const stale=newGame('senate');stale.alliances.push(['senate','parthia']);stale.knowledge.senate.egypt_claimant={reportedLeaders:['ptolemy'],reports:[],sightings:{}};stale.knowledge.parthia.egypt_claimant={reportedLeaders:[],reports:[],sightings:{}};addReport(stale,'parthia','egypt_claimant',{kind:'leaders',leaders:['ptolemy'],source:'spy'});assert.equal(stale.factions.egypt_claimant,undefined);assert.equal(queueMission(stale,'senate','egypt_claimant','exchange','leaders','parthia').ok,true);stale.world.intelSeed=1000;for(let i=0;i<3;i++)advanceOperations(stale);assert.equal(stale.operations[0].status,'complete');assert.deepEqual(stale.knowledge.senate.egypt_claimant.reports[0].leaders,['ptolemy']);
+ const stale=newGame('senate');stale.alliances.push(['senate','parthia']);startingTreaties(stale);stale.knowledge.senate.egypt_claimant={reportedLeaders:['ptolemy'],reports:[],sightings:{}};stale.knowledge.parthia.egypt_claimant={reportedLeaders:[],reports:[],sightings:{}};addReport(stale,'parthia','egypt_claimant',{kind:'leaders',leaders:['ptolemy'],source:'spy'});assert.equal(stale.factions.egypt_claimant,undefined);assert.equal(queueMission(stale,'senate','egypt_claimant','exchange','leaders','parthia').ok,true);stale.world.intelSeed=1000;for(let i=0;i<3;i++)advanceOperations(stale);assert.equal(stale.operations[0].status,'complete');assert.deepEqual(stale.knowledge.senate.egypt_claimant.reports[0].leaders,['ptolemy']);
 });
 test('allied exchanges seal the ally’s record in transit and reveal it only on delivery',()=>{
- let s=newGame('senate');s.alliances.push(['senate','parthia']);addReport(s,'parthia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy'});
+ let s=newGame('senate');s.alliances.push(['senate','parthia']);startingTreaties(s);addReport(s,'parthia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy'});
  assert.equal(queueMission(s,'senate','egypt','exchange','health','parthia','cleopatra').ok,true);s.world.intelSeed=1000;
  s.month=2;advanceOperations(s);assert.equal(s.operations[0].remaining,2);assert.equal(s.operations[0].exchangeSealed,undefined);assert.equal(s.knowledge.senate.egypt.reports.length,0);
  s.month=3;advanceOperations(s);assert.equal(s.operations[0].remaining,1);assert.equal(s.knowledge.senate.egypt.reports.length,0);
@@ -235,7 +236,7 @@ test('allied exchanges seal the ally’s record in transit and reveal it only on
  s.month=4;advanceOperations(s);assert.equal(s.operations[0].status,'complete');assert.equal(s.operations[0].exchangeSealed,undefined);const received=s.knowledge.senate.egypt.reports[0];assert.equal(received.value,'ill');assert.equal(received.originSource,'spy');assert.equal(received.observationMonth,1);assert.equal(received.month,4);
 });
 test('a later allied report cannot travel back in time to answer an earlier request',()=>{
- const s=newGame('senate');s.alliances.push(['senate','parthia']);assert.equal(queueMission(s,'senate','egypt','exchange','health','parthia','cleopatra').ok,true);s.world.intelSeed=1000;advanceOperations(s);advanceOperations(s);
+ const s=newGame('senate');s.alliances.push(['senate','parthia']);startingTreaties(s);assert.equal(queueMission(s,'senate','egypt','exchange','health','parthia','cleopatra').ok,true);s.world.intelSeed=1000;advanceOperations(s);advanceOperations(s);
  addReport(s,'parthia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy'});advanceOperations(s);assert.equal(s.operations[0].status,'failed');assert.equal(s.knowledge.senate.egypt.reports.length,0);assert.match(s.log[0].zh,/未收到报告；原因不明/);
 });
 test('official court responses and an envoy do not independently corroborate one another',()=>{
@@ -248,10 +249,10 @@ test('peace decisions use the responder’s knowledge rather than hidden enemy t
  assert.equal(diplomacy(s,'egypt','senate','peace'),true);
 });
 test('the chosen ally must be valid and can cease cooperating before an exchange completes',()=>{
- const s=newGame();s.alliances.push(['caesar','numidia'],['caesar','armenia']);
+ const s=newGame();s.alliances.push(['caesar','numidia'],['caesar','armenia']);startingTreaties(s);
  assert.equal(queueMission(s,'caesar','egypt','exchange','health','parthia').reason,'alliance');
  addReport(s,'armenia','egypt',{kind:'health',character:'cleopatra',value:'ill',source:'spy',confidence:'unverified'});
- assert.equal(queueMission(s,'caesar','egypt','exchange','health','armenia').ok,true);s.alliances=s.alliances.filter(x=>!x.includes('armenia'));s.world.intelSeed=1000;
+ assert.equal(queueMission(s,'caesar','egypt','exchange','health','armenia').ok,true);assert.ok(diplomacy(s,'armenia','caesar','break'));s.world.intelSeed=1000;
  for(let i=0;i<3;i++)advanceOperations(s);assert.equal(s.operations[0].status,'failed');assert.equal(s.knowledge.caesar.egypt.reports.length,0);
 });
 test('an unknown observation neither contradicts a claim nor independently verifies another unknown',()=>{

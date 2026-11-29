@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
@@ -257,14 +258,14 @@ test('foreign health dossiers show the investigated court, forwarded origin, and
 });
 
 test('allied exchanges confirm and remember the selected reported person',()=>{
- const prior=globalThis.document,s=newGame('senate'),content=new Element();s.alliances.push(['senate','parthia']);globalThis.document={createElement:tag=>new Element(tag)};
+ const prior=globalThis.document,s=newGame('senate'),content=new Element();s.alliances.push(['senate','parthia']);startingTreaties(s);globalThis.document={createElement:tag=>new Element(tag)};
  try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[0];box.querySelector('#mission-subject').value='age';box.querySelector('#mission-person').value='ptolemy';box.querySelector('#mission-ally').value='parthia';box.missions.find(x=>x.dataset.mission==='exchange').onclick();assert.match(box.querySelector('#mission-feedback').textContent,/托勒密十三世/);box.querySelector('#mission-feedback').children[0].onclick();assert.equal(s.operations[0].subjectCharacter,'ptolemy');assert.equal(s.operations[0].partner,'parthia')}finally{globalThis.document=prior}
 });
 
 test('intelligence agreement partners are selectable, deduplicated and named before dispatch',()=>{
- const prior=globalThis.document,s=newGame('senate'),content=new Element();s.alliances.push(['senate','numidia']);
+ const prior=globalThis.document,s=newGame('senate'),content=new Element();s.alliances.push(['senate','numidia']);startingTreaties(s);
  const expiresAt=s.year*12+s.month+12;
- s.agreements.push({type:'intelligence',status:'active',parties:['senate','parthia'],expiresAt},{type:'intelligence',status:'active',parties:['senate','numidia'],expiresAt},{type:'intelligence',status:'active',parties:['senate','egypt'],expiresAt},{type:'intelligence',status:'active',parties:['senate','galatia'],expiresAt:s.year*12+s.month});
+ s.agreements.push({type:'intelligence',status:'active',parties:['senate','parthia'],expiresAt},{type:'intelligence',status:'active',parties:['senate','numidia'],expiresAt},{type:'intelligence',status:'active',parties:['senate','egypt'],expiresAt},{type:'intelligence',status:'active',parties:['senate','galatia'],expiresAt:s.year*12+s.month});startingTreaties(s);
  globalThis.document={createElement:tag=>new Element(tag)};
  try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[0];
   const menu=box.innerHTML.match(/<select id="mission-ally">([\s\S]*?)<\/select>/)[1];assert.match(menu,/value="parthia"/);assert.equal((menu.match(/value="numidia"/g)||[]).length,1);assert.doesNotMatch(menu,/value="egypt"|value="galatia"/);

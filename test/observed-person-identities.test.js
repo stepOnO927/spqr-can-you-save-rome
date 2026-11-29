@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave,queueMission} from '../engine.js?v=world-main-merge-1';
@@ -32,7 +33,7 @@ test('only delivered observations can establish a new name; targeted and legacy 
 
 test('an ally forwards its observed identity only after the reply arrives',()=>{
  let base=newGame('caesar');const id=createFictionalPerson(base,{name:['Observed abroad','盟友所见'],faction:'egypt',birthYear:-73});
- base.alliances.push(['caesar','parthia']);base.knowledge.caesar.egypt.reportedLeaders=[];base.knowledge.caesar.egypt.reports=[];
+ base.alliances.push(['caesar','parthia']);startingTreaties(base);base.knowledge.caesar.egypt.reportedLeaders=[];base.knowledge.caesar.egypt.reports=[];
  addReport(base,'parthia','egypt',{kind:'health',character:id,value:'healthy',source:'spy',identityObserved:true,peopleNames:{[id]:['Observed abroad','盟友所见']}});
  assert.equal(queueMission(base,'caesar','egypt','exchange','health','parthia','').ok,true);let found=false;
  for(let seed=1;seed<=100&&!found;seed++){

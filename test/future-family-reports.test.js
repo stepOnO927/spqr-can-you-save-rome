@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {createFictionalPerson,reportedDynasticContacts,requestClaimantAsylum} from '../dynasties.js?v=world-main-merge-1';

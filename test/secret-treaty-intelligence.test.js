@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave,tick,estimatedStrength} from '../engine.js?v=world-main-merge-1';
@@ -25,7 +26,7 @@ test('reports of different secret partners can coexist without false contradicti
  const reports=s.knowledge.caesar.egypt.reports.filter(x=>x.kind==='secret_treaty');assert.ok(reports.every(r=>r.confidence!=='disputed'));assert.equal(reportEvidence(s,'caesar','egypt',reports[0]).compatible.length,1);
 });
 test('a partner forwards only its own existing report after the return journey',()=>{
- const s=setup();s.alliances.push(['caesar','numidia']);addReport(s,'numidia','egypt',{kind:'secret_treaty',value:'parthia',source:'spy'});
+ const s=setup();s.alliances.push(['caesar','numidia']);startingTreaties(s);addReport(s,'numidia','egypt',{kind:'secret_treaty',value:'parthia',source:'spy'});
  assert.ok(queueMission(s,'caesar','egypt','exchange','secret_treaty','numidia').ok);s.world.intelSeed=seedFor(.7,.8);advance(s,2);
  assert.ok(!buildChessboard(s).links.some(x=>x.kind==='secret_treaty'));advance(s,1);
  const r=s.knowledge.caesar.egypt.reports.find(x=>x.kind==='secret_treaty');assert.equal(r.value,'parthia');assert.equal(r.originSource,'spy');assert.equal(r.fromFaction,'numidia');assert.ok(buildChessboard(s).links.some(x=>x.kind==='secret_treaty'));

@@ -22,7 +22,7 @@ try{
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1'),{createPlan,assignRole,approvePlan}=await import('/battle-plans.js?v=world-main-merge-1'),{shareOperation}=await import('/operation-intelligence.js?v=world-main-merge-1'),{sendLetter,advanceMail}=await import('/epistulae.js?v=world-main-merge-1'),{observeControl}=await import('/control-intelligence.js?v=world-main-merge-1');
   for(let seed=1;seed<100;seed++){
-   const s=newGame('senate');s.seed=seed*100003;s.regions.find(r=>r.id==='africa').owner='caesar';s.wars.push(['numidia','caesar']);s.alliances.push(['numidia','senate']);observeControl(s);
+   const s=newGame('senate');s.seed=seed*100003;s.regions.find(r=>r.id==='africa').owner='caesar';s.wars.push(['numidia','caesar']);s.alliances.push(['numidia','senate']);startingTreaties(s);observeControl(s);
    const a=s.armies.find(a=>a.owner==='numidia'),p=createPlan(s,'numidia',{mode:'automatic',objective:'africa',ai:true}).plan;
    if(!assignRole(s,'numidia',p.id,{armyId:a.id,role:'offensive',path:['africa']}).ok)throw Error('No Numidian route');approvePlan(s,'numidia',p.id);
    const result=shareOperation(s,'numidia',p.id,'senate',{sendLetter});if(!result.ok)throw Error(result.reason);
