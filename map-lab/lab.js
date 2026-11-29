@@ -21,7 +21,7 @@ import {nationalBudget} from '../national-budget.js?v=55';
 import {budgetHtml} from '../budget-ui.js?v=59';
 import republicanRoads from '../republican-roads.js?v=1';
 import {physicalStyle} from './physical-style.js?v=57';
-import {physicalLabels} from './physical-labels.js?v=7';
+import {physicalLabels} from './physical-labels.js?v=8';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
 import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, trainArmy, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan, collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=276';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=97';
@@ -721,7 +721,9 @@ map.on('load',()=>{
    element.classList.toggle('near-army',nearArmy&&!besideArmy);
    element.classList.toggle('beside-army',besideArmy);
    element.classList.remove('near-site');
-   if(typeof marker.setOffset==='function')marker.setOffset(besideArmy?[-element.offsetWidth-14,30]:[0,0]);
+   // The Alexandria name and Egypt's overview banner share one anchor.
+   const besideOverviewBanner=site.id==='egypt'&&zoom<4.8&&document.body.classList.contains('atlas-focus');
+   if(typeof marker.setOffset==='function')marker.setOffset(besideArmy?[-element.offsetWidth-14,30]:besideOverviewBanner?[12,18]:[0,0]);
   }
   if(!state.grandMap||zoom<6.2)return;
   const viewport=map.getContainer().getBoundingClientRect(),placed=[];

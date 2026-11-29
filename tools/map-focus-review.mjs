@@ -7,9 +7,11 @@ import {fileURLToPath} from 'node:url';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const output=resolve(root,'outputs','cartography-review');
 await mkdir(output,{recursive:true});
-const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',suffix=(close?'-local':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'');
 const customCenter=process.env.SPQR_MAP_CENTER?.split(',').map(Number);
 if(customCenter&&(customCenter.length!==2||!customCenter.every(Number.isFinite)))throw new Error('SPQR_MAP_CENTER must be longitude,latitude');
+const preferredLanguage=process.env.SPQR_MAP_LANG||'en';
+if(!['en','zh'].includes(preferredLanguage))throw new Error('SPQR_MAP_LANG must be en or zh');
+const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',suffix=(close?'-local':'')+(customCenter?'-custom':'')+(preferredLanguage==='zh'?'-zh':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'');
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width,height}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
@@ -32,6 +34,7 @@ try{
  });
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('#start-free').click();
+ if(preferredLanguage==='zh')await page.locator('#language').click();
  if(width>600&&width<=1350&&height<=720){
   const brief=page.locator('.brief'),toggle=page.locator('#brief-toggle');
   assert.equal(await brief.isVisible(),true,'the campaign briefing remains available at entry');
@@ -61,14 +64,14 @@ try{
   assert.match(await ariminum.getAttribute('aria-label'),/Ariminum|阿里米努姆/,'keyboard focus should retain the city name');
   await ariminum.blur();
   await page.locator('#language').click();
-  assert.match(await ariminum.getAttribute('aria-label'),/阿里米努姆/);
+  assert.match(await ariminum.getAttribute('aria-label'),preferredLanguage==='en'?/阿里米努姆/:/Ariminum/);
   await checkCityFlag('the close-map city and standard should stay separate after a language switch');
   await page.locator('#language').click();
   if(width<=600&&await page.locator('.brief').evaluate(element=>element.classList.contains('collapsed')))await page.locator('#brief-toggle').click();
   await page.locator('#map-mode').selectOption('terrain');
-  assert.match(await page.locator('.legend').innerText(),/Modern elevation bands/);
+  assert.match(await page.locator('.legend').innerText(),preferredLanguage==='en'?/Modern elevation bands/:/现代高程色带/);
   await page.locator('#language').click();
-  assert.match(await page.locator('.legend').innerText(),/现代高程色带/);
+  assert.match(await page.locator('.legend').innerText(),preferredLanguage==='en'?/现代高程色带/:/Modern elevation bands/);
   await page.locator('#language').click();
   if(width>600)for(const mode of ['political','military']){
    await page.locator('#map-mode').selectOption(mode);await ready();
@@ -80,8 +83,8 @@ try{
  if(close&&customCenter){
   await page.locator('#map-mode').selectOption('terrain');
   if(process.env.SPQR_MAP_EXPECT_BANDS==='1'){
-   assert.match(await page.locator('.legend').innerText(),/Modern elevation bands/);
-   await page.locator('#language').click();assert.match(await page.locator('.legend').innerText(),/现代高程色带/);
+   assert.match(await page.locator('.legend').innerText(),preferredLanguage==='en'?/Modern elevation bands/:/现代高程色带/);
+   await page.locator('#language').click();assert.match(await page.locator('.legend').innerText(),preferredLanguage==='en'?/现代高程色带/:/Modern elevation bands/);
    await page.locator('#language').click();
   }
  }
@@ -94,6 +97,13 @@ try{
  const caption=await page.locator('#atlas-caption').boundingBox(),controls=await page.locator('.map-controls').boundingBox();
  assert.ok(caption.x+caption.width+5<=controls.x,`Focus caption overlaps map controls: ${JSON.stringify({caption,controls})}`);
  await ready();await page.waitForTimeout(750);
+ if(customCenter&&trialZoom<=4.8&&width>=1000){
+  const visibleLabels=await page.locator('.physical-label:not([hidden])').allTextContents();
+  assert.ok(visibleLabels.some(label=>/MARE INTERNVM|地中海/.test(label)),`the whole-basin atlas needs a Mediterranean label: ${visibleLabels}`);
+  assert.ok(visibleLabels.some(label=>/Black Sea|黑海/.test(label)),`the Black Sea should stay identifiable: ${visibleLabels}`);
+  const egypt=await page.evaluate(()=>{const a=document.querySelector('.leader-map-label[data-faction="egypt"]')?.getBoundingClientRect(),b=document.querySelector('.grand-site[data-site="egypt"]')?.getBoundingClientRect();return a&&b?{leader:{x:a.x,y:a.y,right:a.right,bottom:a.bottom},site:{x:b.x,y:b.y,right:b.right,bottom:b.bottom},overlap:a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom}:null});
+  assert.ok(egypt&&!egypt.overlap,`Alexandria must not overlap the Egypt banner: ${JSON.stringify(egypt)}`);
+ }
  await page.screenshot({path:resolve(output,`atlas-focus-after${suffix}.png`)});
  await page.keyboard.press('Escape');
  assert.equal(await page.locator('body.atlas-focus').count(),0);
