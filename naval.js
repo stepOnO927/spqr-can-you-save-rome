@@ -1,7 +1,7 @@
 import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=4';
 import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=81';
 import {officeOf} from './office-system.js';
-import {nationalBudget} from './national-budget.js?v=56';
+import {nationalBudget} from './national-budget.js?v=57';
 
 // Sea areas and costs are game-scale approximations of the 49 BCE Mediterranean.
 export const SEA_ZONES=[
@@ -75,7 +75,16 @@ const additionalRoutes=[
  ['narbo-wine','narbo','t016','wine',2],['african-oil','africa','t016','oil',2],['eastern-stone','t091','t016','stone',1],['aegean-textiles','egypt','anatolia','textiles',2],['egypt-papyrus','egypt','t016','papyrus',2],['levant-luxury','t114','t016','luxury',1],['western-horses','mauretania','t016','horses',1],['pontic-timber','t092','t016','timber',2],['hispanic-metal','hispaniaN','t016','metal',1]
 ];
 const marketGoods=new Set(['wine','oil','textiles','papyrus','luxury','horses']);
-function ensureTrade(s){s.naval.stock||={};s.naval.voyages||=[];s.naval.nextVoyage||=1;if(!Array.isArray(s.naval.disputes))s.naval.disputes=[];s.naval.nextDispute||=1;for(const owner of Object.keys(s.factions)){s.naval.stock[owner]||={wine:0,oil:0,textiles:0,papyrus:0,luxury:0,horses:0}}for(const [id,from,to,good,volume] of additionalRoutes)if(!s.naval.routes.some(r=>r.id===id))s.naval.routes.push({id,from,to,good,volume,last:null});for(const route of s.naval.routes)route.pausedBy=Array.isArray(route.pausedBy)?[...new Set(route.pausedBy.filter(id=>typeof id==='string'&&s.factions[id]))]:[]}
+function ensureTrade(s){
+ s.naval.stock||={};s.naval.voyages||=[];s.naval.nextVoyage||=1;
+ if(!Array.isArray(s.naval.disputes))s.naval.disputes=[];s.naval.nextDispute||=1;
+ for(const owner of Object.keys(s.factions))s.naval.stock[owner]||={wine:0,oil:0,textiles:0,papyrus:0,luxury:0,horses:0};
+ for(const [id,from,to,good,volume] of additionalRoutes)if(!s.naval.routes.some(r=>r.id===id))s.naval.routes.push({id,from,to,good,volume,last:null});
+ for(const route of s.naval.routes){
+  route.pausedBy=Array.isArray(route.pausedBy)?[...new Set(route.pausedBy.filter(id=>typeof id==='string'&&s.factions[id]))]:[];
+  if(!route.lastDelivered&&route.last?.reason==='delivered'&&route.last.amount>0)route.lastDelivered={year:route.last.year,month:route.last.month,amount:route.last.amount};
+ }
+}
 function seedMarketMerchants(s){
  const ports=[...new Set(s.naval.routes.filter(route=>{const from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to);return from&&to&&(from.owner!==to.owner||marketGoods.has(route.good))}).map(route=>route.from))];
  for(const id of ports){
@@ -110,6 +119,10 @@ function tradeAccountMove(s,owner,good,amount,into){
 }
 function tradeRecord(s,route,buyer,seller,reason,security,price,extra={}){
  if(route.last?.year===s.year&&route.last?.month===s.month&&route.last.reason==='delivered'&&reason!=='delivered')return;
+ if(reason==='delivered'&&extra.amount>0){
+  const previous=route.lastDelivered,sameMonth=previous?.year===s.year&&previous.month===s.month;
+  route.lastDelivered={year:s.year,month:s.month,amount:(sameMonth?previous.amount:0)+extra.amount};
+ }
  if(route.last?.year===s.year&&route.last?.month===s.month&&route.last.reason==='delivered'&&reason==='delivered'){
   route.last.amount+=extra.amount||0;route.last.paid+=extra.paid||0;
   route.last.marketBenefit=(route.last.marketBenefit||0)+(extra.marketBenefit||0);return;
@@ -947,6 +960,23 @@ function aiEscortTarget(s,owner,f){
   return {route,score:(last.reason==='raid'?18:0)+(atRisk?8:0)+route.volume*3+(100-(Number.isFinite(last.security)?last.security:50))/10-path.length*6};
  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.route.id.localeCompare(b.route.id))[0]?.route||null;
 }
+function aiRaidTarget(s,owner,f){
+ const month=s.year*12+s.month,assigned=new Set(s.naval.fleets.filter(other=>other.id!==f.id&&other.owner===owner&&other.order?.kind==='raid').map(other=>other.order.target));
+ const sightings=reportedHostileFleets(s,owner),strength=warshipCount(f);
+ return s.naval.routes.map(route=>{
+  const from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to),last=route.lastDelivered||(route.last?.reason==='delivered'?route.last:null);
+  if(!from||!to||!atWar(s,owner,from.owner)||!atWar(s,owner,to.owner)||route.pausedBy?.length||assigned.has(route.id)||!last)return null;
+  // A completed arrival is a dated commercial signal; an in-flight voyage
+  // would disclose a private convoy that this court has not observed.
+  const age=month-(last.year*12+last.month);
+  if(age<0||age>1||!(last.amount>0))return null;
+  const origin=portZone(route.from),path=seaRoute(f.zone,origin);
+  if(!path||path.length>fleetSpeed(f)*2)return null;
+  const zones=new Set([f.zone,...path]);
+  if(sightings.some(report=>zones.has(report.zone)&&Number.isFinite(reportedWarshipUpper(report))&&reportedWarshipUpper(report)>strength*1.5))return null;
+  return {route,score:(route.good==='grain'?6:0)+route.volume*3-path.length*4-age*2};
+ }).filter(Boolean).sort((a,b)=>b.score-a.score||a.route.id.localeCompare(b.route.id))[0]?.route||null;
+}
 function aiPursuitTarget(s,owner,f){
  const warships=warshipCount(f);
  if(!warships||f.hull<45||f.supply<30)return null;
@@ -1091,6 +1121,7 @@ function aiNavalOrders(s,owner,f){
  if(treasury>=wartimeReserve){const group=aiCoordinatedPursuitTarget(s,owner,f);if(group){const sent=issueCoordinatedPursuit(s,owner,group);if(sent.ok)return sent}}
  const pirate=s.naval.pirates.find(p=>p.zone===f.zone&&p.pressure>18);if(pirate&&(f.ships.trireme||f.ships.light||f.ships.quadrireme||f.ships.quinquereme))return orderFleet(s,owner,f.id,'patrol',f.zone);
  const pursuit=aiPursuitTarget(s,owner,f);if(pursuit){const order=orderFleet(s,owner,f.id,'intercept',pursuit.zone);if(order.ok)f.order.reportId=pursuit.id;return order}
+ if(treasury>=wartimeReserve&&!landReserveAtRisk&&blockadePower(f)>0){const commerce=aiRaidTarget(s,owner,f);if(commerce)return orderFleet(s,owner,f.id,'raid',commerce.id)}
  const known=reportedHostileFleets(s,owner),enemyPort=s.regions.find(r=>r.port&&atWar(s,owner,r.owner)&&seaRoute(f.zone,portZone(r.id))?.length<=1&&!known.some(x=>x.zone===portZone(r.id)&&reportedWarshipUpper(x)>warshipCount(f)*1.5));if(enemyPort&&blockadePower(f)>0&&combatPower(s,f)>4)return orderFleet(s,owner,f.id,'blockade',enemyPort.id);
 }
 function updatePursuitOrders(s,log){

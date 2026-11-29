@@ -791,6 +791,30 @@ test('shipyard repairs and sailor replacement consume treasury, timber and manpo
 test('later-campaign storms damage real fleets and AI can order a blockade without hidden sightings',()=>{
  const s=newGrandGame('senate'),own=s.naval.fleets.find(x=>x.owner==='senate'),enemy=s.naval.fleets.find(x=>x.owner==='caesar');s.year=-48;s.seed=1972;s.factions.caesar.treasury=200;own.port=null;own.zone='tyrrhenian';s.naval.pirates.find(p=>p.zone==='adriatic').pressure=0;advanceNaval(s);assert.ok(s.naval.reports.some(r=>r.kind==='storm'&&r.owner==='senate'));assert.ok(own.hull<100);assert.equal(enemy.order?.kind,'blockade')
 });
+test('AI raids a recently active enemy merchant route but avoids an observed stronger fleet',()=>{
+ const setup=()=>{
+  const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.id==='caesar-adriatic'),route=s.naval.routes.find(x=>x.id==='african-oil');
+  s.armies=s.armies.filter(a=>a.owner!=='caesar');s.factions.caesar.treasury=250;
+  f.port=null;f.zone='african';f.supply=100;
+  for(const pirate of s.naval.pirates){pirate.pressure=0;pirate.ships=0}
+  route.last={year:s.year,month:s.month,reason:'delivered',amount:2,security:75};
+  return {s,f,route};
+ };
+ const active=setup();advanceNaval(active.s);
+ assert.equal(active.f.order?.kind,'raid');assert.equal(active.f.order?.target,'african-oil');
+ const legacy=setup(),migrated=upgradeSave(structuredClone(legacy.s));
+ assert.deepEqual(migrated.naval.routes.find(r=>r.id==='african-oil').lastDelivered,{year:legacy.s.year,month:legacy.s.month,amount:2});
+ const resumed=upgradeSave(structuredClone(active.s));
+ assert.equal(resumed.naval.fleets.find(f=>f.id===active.f.id).order?.target,'african-oil');
+ for(let month=0;month<5;month++){resumed.month++;advanceNaval(resumed)}
+ assert.ok(resumed.naval.reports.some(r=>r.kind==='trade-raid'&&r.raider==='caesar'&&r.good==='oil'&&r.captured>0));
+ assert.ok(resumed.naval.stock.caesar.oil>0,'a real shipment loses cargo to the raider after reload');
+ const cautious=setup();cautious.s.naval.intel.caesar={'senate-adriatic':{owner:'senate',zone:'african',year:cautious.s.year,month:cautious.s.month,source:'recon',confidence:'medium',warshipRange:[8,12],range:[9,13]}};
+ advanceNaval(cautious.s);
+ assert.notEqual(cautious.f.order?.kind,'raid');
+ const stale=setup();stale.route.last={...stale.route.last,month:stale.s.month-3};stale.s.regions.find(r=>r.id===stale.route.to).civicSatisfaction=80;advanceNaval(stale.s);
+ assert.notEqual(stale.f.order?.kind,'raid');
+});
 test('blockaded AI fleet uses dated hostile range before a sortie and reinforces through the real shipyard',()=>{
  const prepare=(strong=false)=>{
   const s=newGrandGame('senate');
@@ -966,11 +990,13 @@ test('a staffed market ship carries finite civic goods by sea and the destinatio
  for(let i=0;i<4&&s.naval.routes.find(r=>r.id===route.id).last.reason!=='delivered';i++){s.month++;advanceNaval(s)}
  const delivered=s.naval.routes.find(r=>r.id===route.id).last;
  assert.equal(delivered.amount,2);assert.equal(delivered.marketBenefit,2);assert.equal(delivered.paid,0);
+ assert.deepEqual(s.naval.routes.find(r=>r.id===route.id).lastDelivered,{year:s.year,month:s.month,amount:2});
  assert.equal(s.regions.find(r=>r.id===city.id).civicSatisfaction,starting+2);
  assert.match(tradeCard(s,s.naval.routes.find(r=>r.id===route.id),false),/Destination civic satisfaction \+2/);
  assert.match(tradeCard(s,s.naval.routes.find(r=>r.id===route.id),true),/目的港满意度 \+2/);
  s.regions.find(r=>r.id===city.id).civicSatisfaction=80;s.month++;advanceNaval(s);
  assert.equal(s.naval.routes.find(r=>r.id===route.id).last.reason,'stocked');
+ assert.deepEqual(upgradeSave(structuredClone(s)).naval.routes.find(r=>r.id===route.id).lastDelivered,{year:s.year,month:s.month-1,amount:2});
  assert.equal(s.naval.voyages.some(v=>v.routeId===route.id&&v.phase==='outbound'),false);
 });
 test('foreign market cargo transfers only paid treasury and raises the receiving city',()=>{
