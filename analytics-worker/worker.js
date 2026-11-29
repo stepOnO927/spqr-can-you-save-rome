@@ -34,7 +34,8 @@ async function collect(request,env){
   for(const e of body.events){if(!e||!events.has(e.name)||typeof e.params!=='object'||!e.params)return json({error:'event'},400,headers);sanitized.push({name:e.name,campaign:clean(e.params.campaign),civilization:clean(e.params.civilization),difficulty:clean(e.params.difficulty)})}
   const now=Date.now(),current=await env.DB.prepare('SELECT * FROM sessions WHERE id=?').bind(body.sessionId).first();
   if(current&&current.channel!==body.channel)return json({error:'channel_mismatch'},409,headers);
-  if(current&&(body.sequence<=current.last_sequence||now-current.last_seen<1000))return json({ok:true,ignored:true},200,headers);
+  // Sequence numbers prevent replay; a time-based drop can discard a real game start.
+  if(current&&body.sequence<=current.last_sequence)return json({ok:true,ignored:true},200,headers);
   const first=current?.first_seen||now;
   // Client clocks are untrusted. Limit claimed durations to the server-observed span.
   const ceiling=now-first+5000;
