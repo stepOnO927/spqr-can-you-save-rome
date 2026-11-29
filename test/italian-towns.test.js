@@ -6,9 +6,9 @@ import {localEntity, localEntityRevenue, localSubmissionQuote, offerLocalSubmiss
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 
-test('six sourced Italian towns are local settlements, not extra sovereign theaters', () => {
+test('seven sourced Italian towns are local settlements, not extra sovereign theaters', () => {
   const state = newGame('caesar');
-  for (const id of ['ariminum', 'iguvium', 'auximum', 'corfinium', 'capua', 'brundisium']) {
+  for (const id of ['ariminum', 'iguvium', 'auximum', 'firmum', 'corfinium', 'capua', 'brundisium']) {
     const town = localEntity(state, id);
     assert.equal(town.type, 'roman_town');
     assert.equal(town.controller, 'senate');
@@ -18,9 +18,11 @@ test('six sourced Italian towns are local settlements, not extra sovereign theat
   }
   assert.equal(localEntity(state,'iguvium').coordinateSource,'https://pleiades.stoa.org/places/413174');
   assert.equal(localEntity(state,'auximum').coordinateSource,'https://pleiades.stoa.org/places/413045');
+  assert.equal(localEntity(state,'firmum').coordinateSource,'https://imperium.ahlfeldt.se/places/15297.html');
   assert.equal(localEntity(state,'corfinium').coordinateSource,'https://pleiades.stoa.org/places/413105');
   assert.equal(localEntity(state,'iguvium').theater,'italiaN');
   assert.equal(localEntity(state,'auximum').theater,'italiaN');
+  assert.equal(localEntity(state,'firmum').theater,'italiaN');
   assert.equal(localEntity(state,'corfinium').theater,'italiaS');
   assert.equal(state.regions.length, 24);
   assert.equal(startupDiagnostics(state).fatal.length, 0);
@@ -66,10 +68,10 @@ test('Roman town decisions receive a campaign seed and retain it through save lo
   assert.equal(localEntity(upgradeSave(JSON.parse(JSON.stringify(first))), 'auximum').seed, seed);
 });
 
-test('Auximum adds a local objective without counting its theater tax twice', () => {
+test('Picene local objectives do not count their theater tax twice', () => {
   const state = newGame('caesar'), withTown = localEntityRevenue(state, 'senate');
   const north = region(state, 'italiaN');
-  north.localEntities = north.localEntities.filter(entity => entity.id !== 'auximum');
+  north.localEntities = north.localEntities.filter(entity => !['auximum','firmum'].includes(entity.id));
   assert.equal(localEntityRevenue(state, 'senate'), withTown);
 });
 

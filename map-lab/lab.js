@@ -113,6 +113,8 @@ const cities=[{name:'ROMA',p:[12.4964,41.9028],kind:'major',desc:'The political 
 const cityZh={ROMA:'罗马',RAVENNA:'拉文纳','RAVENNA FARMS':'拉文纳乡村',ARIMINUM:'阿里米努姆',IGUVIUM:'伊古维乌姆',AUXIMUM:'奥克西穆姆',CORFINIUM:'科尔菲尼乌姆',NARBO:'纳博',MASSILIA:'马西利亚',MEDIOLANUM:'梅迪奥拉努姆',AQUILEIA:'阿奎莱亚',BRUNDISIUM:'布伦迪西姆',SALONA:'萨洛纳',DYRRHACHIUM:'狄拉希乌姆',CAPUA:'卡普亚',BIBRACTE:'比布拉克特',SAMOSATA:'萨莫萨塔',THEBAI:'底比斯',ECBATANA:'埃克巴坦那'};
 const cityTheater={ROMA:'roma',RAVENNA:'cisalpine','RAVENNA FARMS':'cisalpine',ARIMINUM:'italiaN',IGUVIUM:'italiaN',AUXIMUM:'italiaN',CORFINIUM:'italiaS',NARBO:'narbo',MASSILIA:'narbo',MEDIOLANUM:'cisalpine',AQUILEIA:'cisalpine',BRUNDISIUM:'italiaS',SALONA:'illyricum',DYRRHACHIUM:'epirus',CAPUA:'italiaS',BIBRACTE:'gaul',SAMOSATA:'syria',THEBAI:'egyptUpper',ECBATANA:'media'};
 const localCityId={'RAVENNA FARMS':'ravenna-farms',ARIMINUM:'ariminum',IGUVIUM:'iguvium',AUXIMUM:'auximum',CORFINIUM:'corfinium',CAPUA:'capua',BRUNDISIUM:'brundisium',MASSILIA:'massilia',BIBRACTE:'bibracte',SAMOSATA:'commagene'};
+cities.push({name:'FIRMUM',p:[13.71682,43.1611],kind:'minor',desc:'Firmum Picenum, recovered by Caesar in 49 BCE; approximate site point.'});
+cityZh.FIRMUM='菲尔穆姆';cityTheater.FIRMUM='italiaN';localCityId.FIRMUM='firmum';
 const namedPoints=MARCH_POINTS;
 const terrainName=id=>lang==='zh'?({plain:'平原',farmland:'农田',hills:'丘陵',forest:'森林',dense_forest:'密林',mountains:'山地',high_mountains:'高山',desert:'沙漠',marsh:'沼泽',river:'河流',coast:'海岸',urban:'城市',sea:'海路'}[id]||id):id.replaceAll('_',' ');
 const marchReason=reason=>sharedMarchReason(reason,lang);
@@ -544,7 +546,7 @@ function renderLocalHud(){
 function italianTownObjectiveHtml(state,language){
  if(!['caesar','senate'].includes(state.player))return '';
  const zh=language==='zh',verb=state.player==='caesar'?(zh?'争取':'Secure'):(zh?'守住':'Hold');
- return ['ariminum','iguvium','auximum','corfinium','capua','brundisium'].map(id=>{
+ return ['ariminum','iguvium','auximum','firmum','corfinium','capua','brundisium'].map(id=>{
   const town=localEntity(state,id);if(!town)return '';
   const done=town.controller===state.player;
   return `<button data-town-objective="${id}" class="objective ${done?'complete':''}"><span>${done?'✓':'○'}</span>${verb} ${esc(town.name[zh?1:0])}</button>`;
@@ -758,7 +760,7 @@ function renderLocalEntity(city){
  if(city.name==='RAVENNA FARMS'){renderVillage({state,id:'ravenna-farms',actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)}});return}
  const regionalPolity={BIBRACTE:'bibracte',SAMOSATA:'commagene'}[city.name];
  if(regionalPolity){renderTribalEntity({state,id:regionalPolity,actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)}});return}
- const romanTown={ARIMINUM:'ariminum',IGUVIUM:'iguvium',AUXIMUM:'auximum',CORFINIUM:'corfinium',CAPUA:'capua',BRUNDISIUM:'brundisium'}[city.name];
+ const romanTown={ARIMINUM:'ariminum',IGUVIUM:'iguvium',AUXIMUM:'auximum',FIRMUM:'firmum',CORFINIUM:'corfinium',CAPUA:'capua',BRUNDISIUM:'brundisium'}[city.name];
  if(romanTown){renderRomanTown(city,romanTown);return}
  if(city.name!=='MASSILIA')return;
  const entity=localEntity(state,'massilia');

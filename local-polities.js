@@ -44,6 +44,13 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     submissionAffinity: {caesar: 0.2}
   },
   {
+    id: 'firmum', type: 'roman_town', name: ['Firmum Picenum', '皮凯努姆的菲尔穆姆'], theater: 'italiaN',
+    coordinates: [13.71682, 43.1611], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
+    coordinateSource: 'https://imperium.ahlfeldt.se/places/15297.html', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Caesar reports recovering Firmum and expelling Lentulus after the Picene communities received him in 49 BCE. This point is not a theater border; local forces and stores are gameplay estimates.', '凯撒记载公元前49年皮凯努姆各城迎接他后，他收复菲尔穆姆并逐走伦图卢斯。地点标记并非战区边界；当地兵力与存粮为游戏估算。'],
+    initialController: 'senate', maxFootholdLevel: 3, militia: 550, fort: 0, treasury: 7, food: 9, fiscalWeight: 0
+  },
+  {
     id: 'corfinium', type: 'roman_town', name: ['Corfinium', '科尔菲尼乌姆'], theater: 'italiaS',
     coordinates: [13.842185, 42.123814], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://pleiades.stoa.org/places/413105', historical: true, spatialAccuracy: 'approximate_site_point',
