@@ -42,6 +42,7 @@ import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reco
 import {renderNavalPanel} from './naval-ui.js?v=125';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=97';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=1';
+import tradeCorridors from '../trade-corridors.js?v=1';
 import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=277';
 
 const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);
@@ -438,13 +439,13 @@ function renderMaritime(){
  }
  if(!map.getSource('naval-lanes')){
   map.addSource('naval-lanes',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-  map.addLayer({id:'naval-lanes',type:'line',source:'naval-lanes',paint:{'line-color':['match',['get','status'],'blockade','#bd6553','raid','#bd6553','piracy','#bd9c63','#afd5d5'],'line-width':2,'line-opacity':0,'line-dasharray':[3,2]}},'control');
+  map.addLayer({id:'naval-lanes',type:'line',source:'naval-lanes',paint:{'line-color':['match',['get','status'],'blockade','#bd6553','raid','#bd6553','piracy','#bd9c63','#afd5d5'],'line-width':2,'line-opacity':0,'line-dasharray':[3,2]}},'po-historic-band');
   maritimeRouteKey=null;
  }
  const intel=maritimeMapIntel(state,state.player);
  const routeKey=JSON.stringify(intel.routes);
  if(routeKey!==maritimeRouteKey){
-  const features=intel.routes.map(route=>{const a=namedPoints[route.from],b=namedPoints[route.to];return a&&b?{type:'Feature',properties:{status:route.status},geometry:{type:'LineString',coordinates:[a,b]}}:null}).filter(Boolean);
+  const features=intel.routes.map(route=>{const points=tradeCorridors[route.id];return points?{type:'Feature',properties:{routeId:route.id,status:route.status},geometry:Array.isArray(points[0][0])?{type:'MultiLineString',coordinates:points}:{type:'LineString',coordinates:points}}:null}).filter(Boolean);
   map.getSource('naval-lanes').setData({type:'FeatureCollection',features});
   maritimeRouteKey=routeKey;
  }

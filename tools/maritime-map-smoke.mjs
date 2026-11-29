@@ -33,12 +33,18 @@ try{
  assert.equal(await page.locator('.sea-zone').filter({hasText:'Bay of Biscay'}).count(),1);
  assert.equal(await page.locator('.sea-zone').filter({hasText:'Iberian Atlantic and Gibraltar'}).count(),1);
  assert.equal(await page.locator('.physical-label-sea:not([hidden])').count(),0,'physical sea names should not repeat operational sea-zone labels');
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getSource('naval-lanes')?._data?.features?.length>0},null,{timeout:10000});
+ const lanes=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src),layers=map.getStyle().layers;return {aboveSea:layers.findIndex(layer=>layer.id==='naval-lanes')>layers.findIndex(layer=>layer.id==='sea-final'),features:map.getSource('naval-lanes')._data.features}});
+ assert.equal(lanes.aboveSea,true,'trade lanes must be painted above the sea fill');
+ assert.ok(lanes.features.length>0);
+ assert.ok(lanes.features.every(feature=>feature.geometry.coordinates.length>2||feature.geometry.type==='MultiLineString'),'trade lanes follow a routed water polyline');
  assert.match(await page.locator('.legend').innerText(),/Blockade|封锁/);
  assert.ok(await page.locator('.maritime-alert.convoy').count());
  assert.ok(await page.locator('.maritime-alert.hazard').count());
  assert.equal(await page.locator('.maritime-alert.hazard').count(),1,'foreign pirate reports must stay hidden');
  assert.match(await page.locator('.maritime-alert.blockade').first().getAttribute('title'),/Port is blockaded/);
  assert.match(await page.locator('.maritime-alert.convoy').first().getAttribute('title'),/12 food/);
+ if(process.env.SPQR_MARITIME_ROUTE_FOCUS){await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[12.4,39],zoom:6.2})});await page.waitForFunction(()=>document.querySelector('#map-charting')?.hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99,null,{timeout:20000})}
  if(process.env.SPQR_MARITIME_SCREENSHOT)await page.screenshot({path:process.env.SPQR_MARITIME_SCREENSHOT});
  await page.locator('#language').click();
  assert.equal(await page.locator('.sea-zone').filter({hasText:'比斯开湾'}).count(),1);
