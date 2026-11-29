@@ -36,11 +36,11 @@ try {
  const founded=await makeState(2000);
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),founded.state);
  await page.reload();await marker.waitFor({state:'visible'});await marker.click();
- const detail=await page.locator('#command-detail').innerText();assert.match(detail,/declared independence/);assert.match(detail,/whole theater was not transferred/);
+ const detail=await page.locator('#command-detail').innerText();assert.match(detail,/HOUSEHOLD COURT/);assert.match(detail,/declared independence/);assert.match(detail,/whole theater was not transferred/);assert.match(detail,/Household court accounts: treasury/);
  assert.equal(founded.state.regions.find(region=>region.id===founded.state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===founded.id).theater).owner,founded.legal);
  await page.locator('#save').click();const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.ok(saved.factions[founded.id]);assert.ok(saved.armies.some(army=>army.owner===founded.id&&army.men>0));
- await page.reload();await page.locator('#load').click();await marker.waitFor({state:'visible'});await marker.click();
+ await page.reload();await page.locator('#start-overlay:not([hidden])').waitFor();await page.locator('#start-load').click();await marker.waitFor({state:'visible'});await marker.click();
  assert.match(await page.locator('#command-detail').innerText(),/declared independence/);
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),saved);
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
