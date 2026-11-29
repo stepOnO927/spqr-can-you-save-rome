@@ -2,7 +2,7 @@
 
 ## 当前审查状态（2026-11-29）
 
-草稿 PR #307 的候选提交为 `3c840eddb`，已纳入公开 `main` 至 `32350f26c`，但**尚未合并**。上一个提交 `9927947b5` 的 [Pages 打包与三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46259452556)通过；[Cloudflare 真实预览](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46259452621)验证了从旧 GitHub Pages 转入罗马和汉朝存档、重复导入保护、未知键拒绝、`/`、`/map-lab/`、`/han/` 及单份分析 beacon，但战役内嵌面板检查失败。新提交恢复可玩汉朝入口、宗教图层，并加入面板诊断；[托管复测](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46260130884)尚在运行。完整玩法和面板通过前不得切换域名或把仓库设为私有。当前公开 `main`、GitHub Pages 发布源及旧站部署未改动。
+草稿 PR #307 的候选提交为 `891fce520`，已纳入公开 `main` 至 `32350f26c`，但**尚未合并**。[Pages 打包、公开文件审计及三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017832)通过：`dist/` 为 **570 个公开文件、7.26 MiB、最大单文件 1.09 MiB**。[Cloudflare 真实预览](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017849)通过旧 GitHub Pages → 新域名的罗马和汉朝存档转移、重复导入保护、未知键拒绝、`/`、`/map-lab/`、`/han/`、单份分析 beacon，以及地图内战役面板往返。[汉朝地图选择](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017934)和[36 个月浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017939)也通过；[完整规则套件](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017949)通过 **1,877/1,877**。部分深入浏览器仍在修复和复测。完整玩法通过并获得明确切换批准前，不得切换域名或把仓库设为私有。当前公开 `main`、GitHub Pages 发布源及旧站部署未改动。
 
 以下较早检查点记录的是对应提交当时的结果，不代表当前候选已通过全部验收。
 
