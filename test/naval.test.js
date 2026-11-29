@@ -344,6 +344,24 @@ test('fleet pursuit follows only fresh reported positions and survives a save',(
  assert.equal(orderFleet(s,'senate',pursuing.id,'pursue',enemy.id).reason,'intelligence');
 });
 
+test('defeated surviving fleet breaks off its patrol, follows a return route, and reports withdrawal in both languages',()=>{
+ const s=newGrandGame('senate'),own=s.naval.fleets.find(f=>f.id==='senate-adriatic'),enemy=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ own.port=null;own.ships={trireme:3};own.sailors=500;own.order={kind:'patrol',target:own.zone,path:[]};
+ enemy.port=null;enemy.zone=own.zone;enemy.ships={quinquereme:4,trireme:2};enemy.sailors=1500;enemy.morale=80;enemy.supply=100;s.seed=83;
+ resolveBattle(s,own,enemy,own.zone,()=>{});
+ const battle=s.naval.reports.find(r=>r.kind==='battle');
+ assert.equal(battle.winner,'caesar');assert.ok(own.hull>0);assert.equal(own.order.kind,'return');
+ assert.equal(battle.withdrawals[own.id],'returning');assert.equal(enemy.order,null);
+ for(const [lang,phrase] of [['en','sailing back to a friendly harbor'],['zh','返往友方港口']]){
+  const content={innerHTML:'',insertAdjacentHTML(_position,html){this.innerHTML+=html}},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};
+  renderNavalPanel({state:s,lang,root,section:'reports',onAction:()=>{},onZone:()=>{},onPort:()=>{}});
+  assert.ok(content.innerHTML.includes(phrase));
+ }
+ const loaded=upgradeSave(structuredClone(s)),returned=loaded.naval.fleets.find(f=>f.id===own.id);
+ assert.equal(loaded.naval.reports.find(r=>r.id===battle.id).withdrawals[own.id],'returning');
+ advanceNaval(loaded);assert.equal(returned.port,'italiaN');assert.equal(returned.order,null);
+});
+
 test('battle sinking follows ship roles rather than save-object key order',()=>{
  const run=composition=>{const s=newGrandGame('senate'),attacker=s.naval.fleets.find(f=>f.id==='senate-adriatic'),defender=s.naval.fleets.find(f=>f.id==='caesar-adriatic');s.factions.caesar.treasury=500;attacker.port=null;attacker.ships={trireme:4};attacker.sailors=720;defender.port=null;defender.zone=attacker.zone;defender.ships=composition;defender.sailors=430;defender.hull=50;defender.order={kind:'patrol',target:defender.zone,path:[]};s.seed=83;advanceNaval(s);return s.naval.reports.find(r=>r.kind==='battle')?.losses[defender.id]};
  const first=run({transport:3,light:1,trireme:1}),reordered=run({trireme:1,light:1,transport:3});
@@ -1743,18 +1761,17 @@ test('a fleet moves finite food from a home port to an isolated land front throu
  for(let i=0;i<3;i++)advanceNaval(loaded);
  assert.equal(loaded.naval.provisions.t016,undefined);assert.equal(armySupply(loaded,army),baseline);
 });
-test('a blockade holds loaded supply ships outside port, and returning cargo refunds food once',()=>{
+test('a blockaded supply convoy loses a real battle, withdraws with cargo, and refunds food once',()=>{
  const s=newGrandGame('senate'),own=s.naval.fleets.find(f=>f.owner==='senate'),enemy=s.naval.fleets.find(f=>f.owner==='caesar');
  s.naval.fleets=s.naval.fleets.filter(f=>f.owner!=='egypt');enemy.zone=portZone('t016');enemy.port=null;
  assert.equal(orderFleet(s,'caesar',enemy.id,'blockade','t016').ok,true);
  const supply=orderFleet(s,'senate',own.id,'supply','t016');assert.equal(supply.ok,true);
  for(let i=0;i<3;i++)advanceNaval(s);
- assert.equal(own.order?.kind,'supply');assert.equal(own.order.blocked,true);assert.equal(s.naval.provisions.t016,undefined);
- assert.ok(s.naval.reports.some(r=>r.kind==='supply-blocked'));
+ assert.equal(own.order?.kind,'return');assert.notEqual(own.order.targetPort,'t016');assert.equal(s.naval.provisions.t016,undefined);
+ assert.ok(s.naval.reports.some(r=>r.kind==='battle'&&r.withdrawals?.[own.id]==='returning'));
  const before=s.factions.senate.food;
- assert.equal(orderFleet(s,'senate',own.id,'return','italiaS').ok,true);
  for(let i=0;i<5&&own.order;i++)advanceNaval(s);
- assert.equal(own.port,'italiaS');assert.equal(s.factions.senate.food,before+supply.cargo);
+ assert.ok(own.port&&s.regions.find(r=>r.id===own.port)?.owner==='senate');assert.equal(s.factions.senate.food,before+supply.cargo);
  assert.equal(s.naval.reports.filter(r=>r.kind==='supply-return').length,1);
 });
 test('merchant hulls assigned to army supplies cannot also carry trade cargo',()=>{
@@ -2077,6 +2094,7 @@ test('AI divides escorts between two raided trade routes and uses current route 
  const restored=upgradeSave(structuredClone(s));
  assert.deepEqual(new Set(restored.naval.fleets.filter(f=>f.owner==='senate'&&f.order?.kind==='escort').map(f=>f.order.target)),new Set(['african-oil','levant-luxury']));
  const previousSecurity=new Map(restored.naval.routes.filter(r=>['african-oil','levant-luxury'].includes(r.id)).map(r=>[r.id,r.last.security]));
+ for(const fleet of restored.naval.fleets.filter(f=>f.owner==='caesar')){fleet.port='cisalpine';fleet.zone=portZone('cisalpine');fleet.order=null}
  restored.month++;advanceNaval(restored);
  for(const id of previousSecurity.keys()){const now=restored.naval.routes.find(r=>r.id===id).last;assert.ok(now.security>previousSecurity.get(id),`${id}: ${previousSecurity.get(id)} → ${now.security} (${now.reason})`)}
 });

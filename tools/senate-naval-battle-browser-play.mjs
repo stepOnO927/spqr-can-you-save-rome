@@ -31,7 +31,7 @@ const snapshot=async()=>page.evaluate(()=>{
  const s=JSON.parse(localStorage.getItem('spqr-save-1'));
  const f=s.naval.fleets.find(item=>item.id==='senate-adriatic');
  const battle=s.naval.reports.find(item=>item.kind==='battle'&&item.participants?.includes('senate-adriatic'));
- return {date:`${s.month}/${Math.abs(s.year)} BCE`,port:f?.port,zone:f?.zone,hull:f?.hull,supply:f?.supply,order:f?.order?.kind||null,battle:battle?{id:battle.id,zone:battle.zone,winner:battle.winner,ownLoss:battle.losses?.['senate-adriatic']}:null};
+ return {date:`${s.month}/${Math.abs(s.year)} BCE`,port:f?.port,zone:f?.zone,hull:f?.hull,supply:f?.supply,order:f?.order?.kind||null,battle:battle?{id:battle.id,zone:battle.zone,winner:battle.winner,ownLoss:battle.losses?.['senate-adriatic'],withdrawal:battle.withdrawals?.['senate-adriatic']}:null};
 });
 try{
  if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
@@ -64,10 +64,12 @@ try{
    const report=await page.locator('.naval-content').innerText();
    assert.match(report,/NAVAL BATTLE|COORDINATED NAVAL BATTLE/);
    assert.match(report,/Friendly sailor casualties/);
+   assert.match(report,/sailing back to a friendly harbor/);
    await page.screenshot({path:resolve(output,'naval-battle-en.png')});
    await page.locator('#language').click();
    assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
    assert.match(await page.locator('.naval-content').innerText(),/海战|协同海战/);
+   assert.match(await page.locator('.naval-content').innerText(),/返往友方港口/);
    await page.screenshot({path:resolve(output,'naval-battle-zh.png')});
    await page.setViewportSize({width:390,height:844});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'the mobile battle report must fit the screen width');
@@ -77,10 +79,11 @@ try{
    timeline.push({turn,event:'battle report',...audit});
   }
   if(battleSeen&&!returnOrdered&&audit.hull>0){
-   await order('return','italiaS');
-   returnOrdered=true;timeline.push({turn,event:'return ordered'});
+   assert.equal(audit.order,'return','the defeated surviving fleet must leave its intercept automatically');
+   assert.equal(audit.battle.withdrawal,'returning');
+   returnOrdered=true;timeline.push({turn,event:'automatic retreat'});
   }
-  if(returnOrdered&&audit.port==='italiaS'){
+  if(returnOrdered&&audit.port){
    returned=true;timeline.push({turn,event:'docked',...audit});break;
   }
   if(turn%12===0)timeline.push({turn,event:'annual snapshot',...audit});
@@ -88,9 +91,22 @@ try{
  assert.ok(battleSeen&&returnOrdered&&returned,'intercept, actual battle, report, retreat and docking must complete');
  await page.locator('#load').click();
  const restored=await snapshot();
- assert.equal(restored.port,'italiaS');
- assert.equal(restored.battle.id,timeline.find(item=>item.event==='battle report').battle.id);
+ assert.equal(restored.port,timeline.find(item=>item.event==='docked').port);
+ const battleIds=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).naval.reports.filter(r=>r.kind==='battle'&&r.participants?.includes('senate-adriatic')).map(r=>r.id));
+ assert.equal(battleIds.filter(id=>id===timeline.find(item=>item.event==='battle report').battle.id).length,1,'the original battle evidence must survive reload exactly once');
  if(extended){
+  if(restored.port!=='italiaS'){
+   await order('return','italiaS');
+   for(let turn=0;turn<6;turn++){
+    const before=await page.locator('#turn-date').innerText();
+    await page.locator('#advance').click();
+    await page.waitForFunction(value=>document.querySelector('#turn-date')?.innerText!==value,before,{timeout:30000});
+    await page.locator('#save').click();
+    if((await snapshot()).port==='italiaS')break;
+   }
+   assert.equal((await snapshot()).port,'italiaS','the player can choose a safer harbor after automatic withdrawal');
+   timeline.push({event:'player moved to Brundisium after automatic withdrawal'});
+  }
   // Continue the same battle-damaged campaign through actual harbor, trade,
   // supply and troop-transport controls; inspect the save only after turns.
   const saved=async()=>{await page.locator('#save').click();return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))};
@@ -121,7 +137,7 @@ try{
   await page.locator(`[data-order-target="${fleet}"]`).selectOption('t075');
   assert.match(await page.locator(`[data-sea-risk="${fleet}"]`).innerText(),/3\/49 BCE.*estimated ships.*low confidence/);
   const hiddenCountCheck=await page.evaluate(async()=>{
-   const {renderNavalPanel}=await import('./naval-ui.js?v=126');
+   const {renderNavalPanel}=await import('./naval-ui.js?v=130');
    const campaign=JSON.parse(localStorage.getItem('spqr-save-1')),root=document.createElement('div');
    const warning=()=>{
     renderNavalPanel({state:campaign,lang:'en',root,section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}});
@@ -240,5 +256,5 @@ try{
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  }
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({extended,timeline,restored,errors,missing},null,2));
+ console.log(JSON.stringify({extended,timeline,restored,battleIds,errors,missing},null,2));
 }finally{await browser.close()}

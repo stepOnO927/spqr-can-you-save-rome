@@ -678,7 +678,15 @@ function completeTransportReturn(s,f,order,log){
  if(army.owner===s.player)log(s,`${army.name[0]} returned to port after its troop voyage was disrupted.`,`${army.name[1]}的运兵航程受阻后已返港。`);
 }
 function nearestFriendlyPort(s,f,preferred=null){
- return s.regions.filter(r=>r.owner===f.owner&&r.port).map(r=>({port:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>Number(b.port===preferred)-Number(a.port===preferred)||a.path.length-b.path.length)[0]||null;
+ return s.regions.filter(r=>r.owner===f.owner&&r.port&&!isPortBlockaded(s,r.id)).map(r=>({port:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>Number(b.port===preferred)-Number(a.port===preferred)||a.path.length-b.path.length)[0]||null;
+}
+function withdrawDefeatedFleet(s,f){
+ if(!ships(f)||f.hull<=0)return null;
+ // A disrupted troop convoy already has a return order tied to its embarked army.
+ if(f.order?.kind==='return')return f.order.targetPort?'returning':'offshore';
+ const cargo=f.order?.cargo||0,home=nearestFriendlyPort(s,f);
+ f.order={kind:'return',target:home?.port||null,targetPort:home?.port||null,path:home?.path||[],...(cargo?{cargo}:{})};
+ return home?'returning':'offshore';
 }
 function rerouteCargoReturn(s,f){
  const order=f.order;
@@ -766,7 +774,8 @@ export function resolveBattle(s,a,b,zone,log){
  a.experience=Math.min(100,a.experience+3);b.experience=Math.min(100,b.experience+3);
  const transportDisruptions={};
  for(const f of [a,b]){if(f.hull<12&&f.commanderId){const person=s.world?.characters?.[f.commanderId];if(person?.health==='healthy')person.health='wounded'}if(f.commanderId){const person=s.world?.characters?.[f.commanderId];if(person?.alive){const skill=navalSkill(person,'commander');person.navalSkills.commander=Math.min(100,skill+2)}}const loss=f===a?aLoss:bLoss,before=f===a?beforeA:beforeB;const disruption=disruptTransport(s,f,transported[f.id],{defeated:f===defeated,hullDamage:before.hull-f.hull,sailorLoss:loss.sailors,originalSailors:before.sailors});if(disruption)transportDisruptions[f.id]=disruption}
- report(s,{kind:'battle',zone,participants:[a.id,b.id],snapshots:{[a.id]:beforeA,[b.id]:beforeB},winner:victor.owner,losses:{[a.id]:aLoss,[b.id]:bLoss},observedLosses:{[a.owner]:observedBattleLosses(bLoss),[b.owner]:observedBattleLosses(aLoss)},captured,capturedCommander,tactics,maneuver:{[a.id]:Math.round(maneuver[a.id]*100),[b.id]:Math.round(maneuver[b.id]*100)},weather:Math.round(weather*100),damage:{[a.id]:beforeA.hull-a.hull,[b.id]:beforeB.hull-b.hull},transportDisruptions});
+ const withdrawal=withdrawDefeatedFleet(s,defeated),withdrawals=withdrawal?{[defeated.id]:withdrawal}:{};
+ report(s,{kind:'battle',zone,participants:[a.id,b.id],snapshots:{[a.id]:beforeA,[b.id]:beforeB},winner:victor.owner,losses:{[a.id]:aLoss,[b.id]:bLoss},observedLosses:{[a.owner]:observedBattleLosses(bLoss),[b.owner]:observedBattleLosses(aLoss)},captured,capturedCommander,tactics,maneuver:{[a.id]:Math.round(maneuver[a.id]*100),[b.id]:Math.round(maneuver[b.id]*100)},weather:Math.round(weather*100),damage:{[a.id]:beforeA.hull-a.hull,[b.id]:beforeB.hull-b.hull},transportDisruptions,withdrawals});
  for(const owner of [a.owner,b.owner])observe(s,owner,owner===a.owner?b:a,'battle');
  finalizeDestroyedFleet(s,a,log);finalizeDestroyedFleet(s,b,log);
 }
@@ -810,7 +819,8 @@ function resolveCoordinatedBattle(s,sideA,sideB,zone,log){
   if(disruption)transportDisruptions[f.id]=disruption;
  }
  const sumLoss=side=>side.reduce((sum,f)=>({sunk:sum.sunk+(losses[f.id].sunk||0),sailors:sum.sailors+(losses[f.id].sailors||0)}),{sunk:0,sailors:0});
- report(s,{kind:'battle',zone,participants:all.map(f=>f.id),snapshots,winner:winners[0].owner,losses,observedLosses:{[sideA[0].owner]:observedBattleLosses(sumLoss(sideB)),[sideB[0].owner]:observedBattleLosses(sumLoss(sideA))},captured,capturedCommander,tactics,maneuver:Object.fromEntries(all.map(f=>[f.id,Math.round(maneuvers[f.id]*100)])),weather:Math.round(weather*100),damage:Object.fromEntries(all.map(f=>[f.id,snapshots[f.id].hull-f.hull])),transportDisruptions,coordinated:true});
+ const withdrawals=Object.fromEntries(defeated.map(f=>[f.id,withdrawDefeatedFleet(s,f)]).filter(([,status])=>status));
+ report(s,{kind:'battle',zone,participants:all.map(f=>f.id),snapshots,winner:winners[0].owner,losses,observedLosses:{[sideA[0].owner]:observedBattleLosses(sumLoss(sideB)),[sideB[0].owner]:observedBattleLosses(sumLoss(sideA))},captured,capturedCommander,tactics,maneuver:Object.fromEntries(all.map(f=>[f.id,Math.round(maneuvers[f.id]*100)])),weather:Math.round(weather*100),damage:Object.fromEntries(all.map(f=>[f.id,snapshots[f.id].hull-f.hull])),transportDisruptions,withdrawals,coordinated:true});
  for(const observer of sideA)for(const seen of sideB)observe(s,observer.owner,seen,'battle');
  for(const observer of sideB)for(const seen of sideA)observe(s,observer.owner,seen,'battle');
  for(const f of all)finalizeDestroyedFleet(s,f,log);
