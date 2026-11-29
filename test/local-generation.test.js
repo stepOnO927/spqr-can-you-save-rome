@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
-import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork} from '../local-polities.js';
+import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork,strongmanIndependenceAssessment,attemptStrongmanIndependence,strongmanFactionEconomy} from '../local-polities.js';
+import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-merge-1';
 import {createFictionalPerson,proposeMarriage} from '../dynasties.js?v=world-main-merge-1';
 import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
@@ -281,6 +282,86 @@ test('an adult local child can inherit a chief household without inheriting lega
  assert.equal(inspectState(s).filter(item=>['invalid-local-ruler-registry','invalid-strongman-career'].includes(item.code)).length,0);
  const saved=upgradeSave(JSON.parse(JSON.stringify(s))),inherited=localEntity(saved,chief.id);assert.equal(inherited.careerPersonId,adult);assert.deepEqual(inherited.lastSuccession,chief.lastSuccession);
  reconcileLocalCareers(saved);assert.equal(localEntity(saved,chief.id).careerPersonId,adult,'save repair must not repeat succession');
+});
+
+function independenceFixture(seed){
+ const s=start('hard',9),chief=generated(s).find(entity=>entity.type==='strongman'&&s.regions.find(region=>region.id===entity.theater).owner==='caesar');
+ const village=localEntity(s,`generated-village:${chief.theater}`);
+ chief.ruler.personality='ambitious';chief.strategy=5;chief.influence=90;chief.population=Math.max(chief.population,2400);
+ chief.militia=400;chief.treasury=30;chief.food=20;chief.seed=seed;
+ village.village.agriculture=1;village.village.market=1;village.village.road=1;village.village.marketAccess=80;
+ village.village.satisfaction=70;village.village.security=70;village.village.storedFood=20;
+ s.factions.caesar.stability=30;
+ return {s,chief,village};
+}
+
+test('an ambitious chief may fail a costly independence bid without creating a faction',()=>{
+ const {s,chief,village}=independenceFixture(4000),legal=chief.legalSovereign;
+ const assessment=strongmanIndependenceAssessment(s,chief);assert.equal(assessment.ready,true);assert.ok(assessment.chance<.7);
+ const result=attemptStrongmanIndependence(s,chief);assert.equal(result.ok,true);assert.equal(result.succeeded,false);
+ assert.equal(s.factions[chief.id],undefined);assert.equal(chief.independentFactionId,undefined);assert.equal(chief.legalSovereign,legal);
+ assert.equal(chief.treasury,24);assert.equal(chief.food,18);assert.equal(village.village.satisfaction,65);assert.equal(chief.influence,82);
+ assert.equal(attemptStrongmanIndependence(s,chief).ok,false,'a failed bid cannot be retried in the same turn');
+ assert.ok(s.mail.messages.some(letter=>letter.context?.kind==='strongman_independence'&&letter.context.succeeded===false));
+});
+
+test('a successful local independence bid founds a bounded faction without annexing its host theater',()=>{
+ const {s,chief,village}=independenceFixture(2000),host=s.regions.find(region=>region.id===chief.theater),legal=chief.legalSovereign;
+ const militia=chief.militia,treasury=chief.treasury,food=chief.food;
+ const result=attemptStrongmanIndependence(s,chief);assert.equal(result.ok,true);assert.equal(result.succeeded,true);assert.equal(result.factionId,chief.id);
+ const faction=s.factions[chief.id],field=s.armies.find(army=>army.owner===chief.id);
+ assert.ok(faction&&field&&field.men>0);assert.equal(field.men+chief.militia,militia);
+ assert.equal(chief.treasury+faction.treasury,treasury-6);assert.equal(chief.food+faction.food,food-2);
+ assert.equal(chief.independentFactionId,chief.id);assert.equal(chief.claimedSovereignty,true);assert.equal(chief.legalSovereign,legal);assert.equal(host.owner,legal);assert.equal(village.controller,chief.id);assert.equal(village.legalSovereign,legal);
+ assert.equal(FACTIONS[chief.id].ruler[0],chief.ruler.name[0]);assert.ok(s.world.characters[chief.founderPersonId]);assert.ok(s.world.leadership[chief.id].includes(chief.founderPersonId));
+ assert.equal(s.world.localPolityObjectives[chief.id].kind,'defend_local_domain');assert.ok(s.wars.some(war=>war.includes(chief.id)&&war.includes(legal)));
+ assert.equal(localContactQuote(s,chief.id,'caesar','service').reason,'independent_court');assert.equal(strongmanIndependenceAssessment(s,chief).ready,false);
+ assert.ok(s.mail.messages.some(letter=>letter.context?.kind==='strongman_independence'&&letter.context.succeeded===true));
+ assert.equal(inspectState(s).filter(item=>['invalid-generated-polity','invalid-emergent-strongman'].includes(item.code)).length,0);
+ delete FACTIONS[chief.id];const saved=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(FACTIONS[chief.id].name[0],chief.name[0]);
+ assert.equal(localEntity(saved,chief.id).independentFactionId,chief.id);assert.equal(inspectState(saved).filter(item=>['invalid-generated-polity','invalid-emergent-strongman'].includes(item.code)).length,0);
+ const budget=strongmanFactionEconomy(saved,chief.id);assert.ok(budget&&budget.foodTransfer<=2);assert.ok(budget.village.storedFood-budget.foodTransfer>=budget.village.foodNeed*2);
+ tick(saved);assert.ok(saved.factions[chief.id]);assert.equal(saved.regions.find(region=>region.id===chief.theater).owner,legal);
+});
+
+test('a seeded independence attempt enters the normal yearly turn and remains saveable for ten years',()=>{
+ const {s,chief}=independenceFixture(2000),id=chief.id;
+ s.month=8;tick(s);assert.equal(s.month,9);assert.equal(chief.lastIndependenceAttempt?.succeeded,true);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s)));
+ for(let month=0;month<120;month++)tick(saved);
+ assert.ok(saved.factions[id]);assert.equal(localEntity(saved,id).independentFactionId,id);
+ assert.ok(saved.factions[id].treasury>=-100&&saved.factions[id].food>=-100);
+ assert.equal(inspectState(saved).filter(item=>item.severity==='fatal').length,0);
+});
+
+test('a founded household enters council rule when its chief dies without an eligible local heir',()=>{
+ const {s,chief}=independenceFixture(2000),legal=chief.legalSovereign;
+ assert.equal(attemptStrongmanIndependence(s,chief).succeeded,true);
+ const founder=s.world.characters[chief.founderPersonId],oldRuler=chief.ruler.id;
+ founder.alive=false;founder.health='deceased';founder.deathYear=s.year;founder.deathMonth=s.month;
+ reconcileLocalCareers(s);
+ assert.equal(s.world.localRulers[oldRuler].alive,false);
+ assert.deepEqual(s.world.leadership[chief.id],[]);assert.equal(chief.independentLeaderPersonId,null);
+ assert.deepEqual(FACTIONS[chief.id].ruler,['Household council','家族议事会']);
+ assert.equal(s.regions.find(region=>region.id===chief.theater).owner,legal);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(saved.world.leadership[chief.id],[]);assert.deepEqual(FACTIONS[chief.id].ruler,['Household council','家族议事会']);
+});
+
+test('a founded household passes local rule only to an existing adult child present in the domain',()=>{
+ const {s,chief,village}=independenceFixture(2000),legal=chief.legalSovereign;
+ assert.equal(attemptStrongmanIndependence(s,chief).succeeded,true);
+ const founderId=chief.founderPersonId,oldRuler=chief.ruler.id;
+ createFictionalPerson(s,{name:['Absent child','外地子女'],faction:chief.id,birthYear:s.year-27,parents:[founderId],location:'roma'});
+ createFictionalPerson(s,{name:['Minor child','未成年子女'],faction:chief.id,birthYear:s.year-12,parents:[founderId],location:chief.theater});
+ const adult=createFictionalPerson(s,{name:['Local household heir','地方家族继承人'],faction:chief.id,birthYear:s.year-24,parents:[founderId],location:chief.theater});
+ const founder=s.world.characters[founderId];founder.alive=false;founder.health='deceased';founder.deathYear=s.year;founder.deathMonth=s.month;
+ reconcileLocalCareers(s);
+ assert.equal(s.world.localRulers[oldRuler].alive,false);assert.equal(chief.independentLeaderPersonId,adult);
+ assert.deepEqual(s.world.leadership[chief.id],[adult]);assert.equal(chief.ruler.name[0],'Local household heir');
+ assert.deepEqual(village.village.leader,chief.ruler.name);assert.equal(FACTIONS[chief.id].ruler[0],'Local household heir');
+ assert.equal(s.regions.find(region=>region.id===chief.theater).owner,legal);
+ assert.equal(inspectState(s).filter(item=>item.severity==='fatal').length,0);
 });
 
 test('a chief cannot enter court after host control changes during the escort',()=>{

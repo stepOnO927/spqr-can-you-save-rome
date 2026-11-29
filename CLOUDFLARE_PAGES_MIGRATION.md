@@ -2,6 +2,8 @@
 
 ## 当前审查状态（2026-11-29）
 
+本轮审查增加按局势触发的地方家族自立：势力、部曲、村落民生、存粮、野心和宗主政权困境共同决定资格与有上限的成功率。失败耗费资源且不生成政权；成功建立有具名人物、独立账目、部曲、战争和防守目标的地方政权，同时保留原战区法理归属。创立者去世后，仅实际存在且在当地的成年子女可继承，否则由家族议事会暂管。39 项地方专项规则检查通过；本轮线上打包与浏览器仍待审查分支提交后验证。四份玩法说明仍有未完成部分，旧站与仓库公开状态保持不变。
+
 当前审查代码 `7e6aa7e3c` 允许已有真实亲子记录中的合格成年子女继承地方家族，并限制旧外国情报不得直接揭示新继承人的身份。无合格继承人时继续由家族议事会暂管；前任个人效忠及称号承认均不自动继承。本地地方、发现、人物和存档检查通过 128/128。[Cloudflare 独立预览](https://86e1cdd2.spqr-can-you-save-rome.pages.dev/)已发布；[Pages 包及公开目录审计](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46291534570)通过，571 个运行文件、7.29 MiB、最大单文件 1.09 MiB。[旧 GitHub Pages 到新预览的罗马及汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46291534511)和[独立豪强继承浏览器流程](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46291534498)通过，后者实际检查无继承人暂管、成年子女继承后的画像、地方控制、法理及效忠。[完整规则与长期模拟](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46291534501)通过 1,884/1,884；三组综合长流程仍在执行。
 
 审查代码 `6107f1b2d` 冻结已故首领的个人势力记录，地图明确标示为历史值，保留家族实际村落管理。[Cloudflare 独立预览](https://df376a5c.spqr-can-you-save-rome.pages.dev/)已部署；[Pages 包与公开目录审计](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46290691931)通过，571 个运行文件、7.29 MiB、最大单文件 1.09 MiB。[旧站到新预览的真实浏览器存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46290691909)、[1,883 项完整规则与长期模拟](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46290691966)及[死亡后地图专项浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46290692026)通过；三组综合长流程仍在执行。

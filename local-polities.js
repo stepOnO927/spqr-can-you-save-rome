@@ -1,8 +1,8 @@
-import {ROUTES} from './data.js?v=world-main-merge-1';
+import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
-import {localDiscoveryLevel,localRulerKnown,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
+import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
 
@@ -104,6 +104,15 @@ const roll = entity => {
 };
 const host = (state, entity) => state.regions.find(region => region.id === entity.theater);
 export const localEntity = (state, id) => state.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === id) || null;
+export function registerEmergentStrongmanFactions(state){
+ for(const region of state.regions)for(const entity of region.localEntities||[]){
+  const id=entity.independentFactionId;
+  if(entity.type!=='strongman'||!id||!state.factions?.[id])continue;
+  const alive=state.world?.localRulers?.[entity.ruler.id]?.alive!==false;
+  FACTIONS[id]={name:[...entity.name],short:[...entity.name],color:'#b88963',ruler:alive?[...entity.ruler.name]:['Household council','家族议事会']};
+ }
+ return state;
+}
 export function localTradeOpen(state,entity,actor){
  const theater=host(state,entity),neighbors=ROUTES.filter(([a,b])=>a===entity.theater||b===entity.theater).map(([a,b])=>a===entity.theater?b:a);
  return !!(theater&&state.factions[actor]&&(theater.owner===actor||state.regions.some(region=>neighbors.includes(region.id)&&region.owner===actor))&&nonMilitaryAccessStatus(state,actor,entity.theater,theater.owner,'commercial').allowed);
@@ -118,10 +127,45 @@ export function initializeLocalRulers(state){
   state.world.localRulers[id]={id,polityId:entity.id,name:structuredClone(name),birthYear:birthYear??null,
    personality:personality??null,fictional:!!fictional,source:source??null,alive:true};
  }
+ registerEmergentStrongmanFactions(state);
  return reconcileLocalCareers(state);
 }
 export function reconcileLocalCareers(state){
  for(const region of state.regions)for(const entity of region.localEntities||[]){
+  if(entity.type==='strongman'&&entity.independentFactionId){
+   const person=state.world?.characters?.[entity.independentLeaderPersonId||entity.founderPersonId];
+   const ruler=state.world?.localRulers?.[entity.ruler?.id];
+   if(person?.alive===false&&ruler?.alive!==false){
+    ruler.alive=false;
+    entity.lastRulerDeathAt={year:person.deathYear??state.year,month:person.deathMonth??state.month};
+    entity.influence=Math.max(0,(entity.influence||0)-20);
+    const heir=(person.children||[]).map(id=>state.world.characters[id]).filter(child=>
+     child?.alive&&!child.missing&&!child.travel&&!['seriously_ill','dying','deceased'].includes(child.health)&&
+     child.parents?.includes(person.id)&&Number.isInteger(child.birthYear)&&state.year-child.birthYear>=18&&
+     child.faction===entity.id&&child.location===region.id&&(!child.localOrigin||child.localOrigin===entity.id)&&
+     Array.isArray(state.world.dynasties?.catalog?.[child.id]?.name)&&state.world.dynasties.catalog[child.id].name.length===2
+    ).sort((a,b)=>a.birthYear-b.birthYear||a.id.localeCompare(b.id))[0];
+    if(heir&&entity.controller===entity.id&&!entity.siege){
+     const predecessor={id:entity.ruler.id,name:[...entity.ruler.name],...entity.lastRulerDeathAt};
+     const successorId=`${entity.ruler.id}:heir:${heir.id}`;
+     entity.ruler={id:successorId,name:[...state.world.dynasties.catalog[heir.id].name],birthYear:heir.birthYear,personality:'pragmatic',fictional:true};
+     state.world.localRulers[successorId]={...entity.ruler,polityId:entity.id,alive:true,source:null};
+     entity.lastSuccession={predecessor,successorId,successorPersonId:heir.id,year:state.year,month:state.month};
+     entity.independentLeaderPersonId=heir.id;heir.localOrigin=entity.id;
+     state.world.leadership[entity.id]=[heir.id];
+     const village=region.localEntities?.find(site=>site.sponsor===entity.id&&site.controller===entity.id);
+     if(village?.village)village.village.leader=[...entity.ruler.name];
+     entity.influence=Math.max(0,Math.min(100,Math.floor(entity.influence/2)+strongmanNetwork(state,entity).strength*2));
+     delete entity.lastRulerDeathAt;
+     registerEmergentStrongmanFactions(state);
+    }else{
+     entity.independentLeaderPersonId=null;
+     state.world.leadership[entity.id]=[];
+     registerEmergentStrongmanFactions(state);
+    }
+   }
+   continue;
+  }
   if(entity.type!=='strongman'||!entity.careerPersonId)continue;
   const person=state.world?.characters?.[entity.careerPersonId],ruler=state.world?.localRulers?.[entity.ruler?.id];
   if(!person||!ruler)continue;
@@ -205,6 +249,81 @@ export function strongmanNetwork(state, entity) {
   };
   const strength = Object.values(factors).filter(Boolean).length;
   return {factors, strength, influence: Math.max(0, Math.min(100, Number.isInteger(entity.influence) ? entity.influence : 15 + entity.strategy * 5 + strength * 4))};
+}
+
+export function strongmanIndependenceAssessment(state,entity){
+ const region=entity&&host(state,entity),hostCourt=state.factions?.[region?.owner];
+ const village=region?.localEntities?.find(site=>site.sponsor===entity?.id&&site.controller===entity.id)?.village;
+ const network=strongmanNetwork(state,entity),ruler=state.world?.localRulers?.[entity?.ruler?.id];
+ const hostAtWar=!!state.wars?.some(war=>war.includes(region?.owner));
+ const date=now(state),last=entity?.lastIndependenceAttempt;
+ const ready=entity?.type==='strongman'&&entity.procedural&&!entity.independentFactionId&&
+  entity.controller===entity.id&&region?.owner===entity.legalSovereign&&hostCourt&&ruler?.alive!==false&&
+  !entity.careerPersonId&&!entity.careerMission&&!entity.npcCharterOffer&&!entity.allegiance&&!entity.localCharter?.active&&!entity.pending&&!entity.siege&&
+  (!last||date-(last.year*12+last.month)>=24)&&
+  ['ambitious','bold'].includes(entity.ruler?.personality)&&entity.strategy>=4&&
+  network?.strength>=4&&network.influence>=60&&entity.militia>=Math.max(260,entity.population*.1)&&
+  entity.treasury>=18&&entity.food>=8&&village?.satisfaction>=55&&village.security>=50&&
+  (hostCourt.stability<=45||hostAtWar);
+ const chance=ready?Math.max(.15,Math.min(.7,.18+(network.influence-60)*.006+(45-hostCourt.stability)*.004+
+  Math.max(0,entity.militia/entity.population-.1)*.5+(hostAtWar?.09:0))):0;
+ return {ready:!!ready,chance,host:region?.owner||null,hostAtWar,network:network?.strength||0};
+}
+
+export function strongmanFactionEconomy(state,id){
+ const region=state.regions.find(item=>item.localEntities?.some(entity=>entity.independentFactionId===id));
+ const chief=region?.localEntities?.find(entity=>entity.independentFactionId===id&&entity.controller===entity.id);
+ if(!chief||!state.factions[id])return null;
+ const village=region.localEntities.find(entity=>entity.sponsor===chief.id&&entity.controller===chief.id)?.village;
+ const troops=state.armies.filter(army=>army.owner===id&&army.men>0).reduce((sum,army)=>sum+army.men,0);
+ const protectedFood=village?Math.max(village.foodNeed*2,Math.ceil(village.population/350)*2):0;
+ const foodTransfer=village?Math.min(2,Math.max(0,village.storedFood-protectedFood)):0;
+ return {chief,village,treasuryIncome:village?.satisfaction>=40?1:0,foodTransfer,troops,manpower:Math.min(3,Math.floor(chief.population/1500))};
+}
+
+export function attemptStrongmanIndependence(state,entity){
+ const assessment=strongmanIndependenceAssessment(state,entity);
+ if(!assessment.ready)return {ok:false,reason:'conditions'};
+ const region=host(state,entity),village=region.localEntities.find(site=>site.sponsor===entity.id&&site.controller===entity.id);
+ entity.treasury-=6;entity.food-=2;
+ const succeeded=roll(entity)<assessment.chance;
+ entity.lastIndependenceAttempt={year:state.year,month:state.month,host:assessment.host,succeeded,chance:assessment.chance};
+ if(succeeded){
+  const id=entity.id,field=Math.min(800,Math.max(150,Math.floor(entity.militia*.35)));
+  entity.militia-=field;
+  const treasury=Math.floor(entity.treasury/2),food=Math.floor(entity.food/2);
+  entity.treasury-=treasury;entity.food-=food;
+  state.factions[id]={treasury,food,manpower:Math.floor(entity.population*.05),stability:52,legitimacy:30,tax:'normal',research:0};
+  entity.independentFactionId=id;entity.claimedSovereignty=true;entity.government='emergent_household';entity.administrativeStatus='self_declared_domain';
+  entity.access={};entity.tradeRights={};entity.recognizedBy=null;delete entity.titleRecognizedAt;
+  const founder=createFictionalPerson(state,{name:[...entity.ruler.name],faction:id,birthYear:entity.ruler.birthYear,
+   location:region.id,homeland:region.id,role:['Self-declared household ruler (fictional)','本局虚构的自称家族领袖'],origin:'institution_recruit',personalitySeed:entity.seed});
+  entity.founderPersonId=founder;entity.independentLeaderPersonId=founder;state.world.characters[founder].localOrigin=entity.id;
+  state.world.leadership[id]=[founder];
+  state.world.localPolityObjectives||={};state.world.localPolityObjectives[id]={kind:'defend_local_domain',theater:region.id,host:assessment.host,startedAt:{year:state.year,month:state.month}};
+  state.armies.push({id:`local-field:${id}`,name:['Household retinue','地方家族部曲'],owner:id,region:region.id,men:field,morale:Math.min(85,55+entity.strategy*4),skill:Math.max(1,Math.floor(entity.strategy/2)),experience:0,commander:[...entity.ruler.name],move:null,siege:null});
+  state.relations[[id,assessment.host].sort().join(':')]=-50;
+  if(!state.wars.some(war=>war.includes(id)&&war.includes(assessment.host)))state.wars.push([id,assessment.host]);
+  state.knowledge||={};
+  for(const actor of Object.keys(state.factions)){
+   state.knowledge[actor]||={};state.knowledge[actor][id]||={reportedLeaders:[],reports:[],sightings:{}};
+  }
+  for(const actor of Object.keys(state.factions))state.knowledge[id][actor]||={reportedLeaders:[],reports:[],sightings:{}};
+  state.controlKnowledge||={};state.controlKnowledge[id]={[region.id]:{owner:region.owner,year:state.year,month:state.month}};
+  recordLocalDiscovery(state,id,entity.id,LOCAL_DISCOVERY_LEVELS.documented,'own_household');
+  registerEmergentStrongmanFactions(state);
+ }else{
+  entity.influence=Math.max(0,entity.influence-8);
+  if(village?.village)village.village.satisfaction=Math.max(0,village.village.satisfaction-5);
+ }
+ if(assessment.host===state.player&&state.mail?.messages){
+  const sent=sendLetter(state,{senderFaction:state.player,senderInstitution:state.player,recipient:state.player,category:'government',priority:'important',source:region.id,
+   subject:succeeded?[`Household independence declared at ${entity.name[0]}`,`${entity.name[1]}地方家族宣布独立`]:[`Household independence attempt failed at ${entity.name[0]}`,`${entity.name[1]}地方家族独立图谋失败`],
+   body:succeeded?[`${entity.ruler.name[0]} raised a separate fictional local court and field retinue. The household and its village remain locally controlled; the host theater's legal title did not transfer. A war now contests this claim.`,`本局虚构的${entity.ruler.name[1]}建立了独立地方宫廷和部曲。家族仍掌管自身及村落，战区法理归属未转移；新的战争将决定其主张。`]:[`${entity.ruler.name[0]} failed to establish an independent court. The household spent resources and lost local support; no new faction or legal title was created.`,`本局虚构的${entity.ruler.name[1]}未能建立独立宫廷。家族耗费资源并失去地方支持；没有出现新政权或新法理归属。`],
+   options:['acknowledge'],eventId:`strongman-independence:${entity.id}:${state.year}:${state.month}`,context:{kind:'strongman_independence',polityId:entity.id,succeeded}});
+  if(sent.ok){sent.letter.arrival=now(state);sent.letter.delivery='received'}
+ }
+ return {ok:true,succeeded,factionId:succeeded?entity.id:null,chance:assessment.chance};
 }
 export function localEntityRevenue(state, actor) {
   let revenue = 0;
@@ -345,6 +464,7 @@ function reportLocalOffer(state,entity,pending,accepted){
 export function localContactQuote(state, id, actor = state.player, proposal = 'access') {
   const entity = localEntity(state, id), faction = state.factions[actor];
   if (!entity || !faction || !['access', 'trade','supplies','protectorate','service','recognition','pasture'].includes(proposal)) return {ok: false, reason: 'unavailable'};
+  if(entity.independentFactionId)return {ok:false,reason:'independent_court'};
   if(['trade','supplies'].includes(proposal)&&!['city_state','microstate','tribe'].includes(entity.type))return {ok:false,reason:'unavailable'};
   if((['service','recognition'].includes(proposal)&&entity.type!=='strongman')||(proposal==='pasture'&&entity.type!=='nomadic')||(entity.type==='nomadic'&&proposal!=='pasture')||(proposal==='protectorate'&&entity.type==='strongman'))return {ok:false,reason:'unavailable'};
   if (entity.controller !== entity.id) return {ok: false, reason: 'controlled'};
@@ -386,6 +506,7 @@ export function offerLocalContact(state, id, actor = state.player, proposal = 'a
 export function localCareerQuote(state,id,actor=state.player){
  const entity=localEntity(state,id),region=entity&&host(state,entity);
  if(entity?.type!=='strongman'||!entity.procedural||!entity.ruler?.fictional||!state.factions[actor])return {ok:false,reason:'unavailable'};
+ if(entity.independentFactionId)return {ok:false,reason:'independent_court'};
  if(entity.allegiance!==actor||region?.owner!==actor||entity.controller!==entity.id)return {ok:false,reason:'authority'};
  if(localDiscoveryLevel(state,actor,id)<LOCAL_DISCOVERY_LEVELS.identified)return {ok:false,reason:'unknown'};
  if(entity.pending||entity.siege||entity.careerMission)return {ok:false,reason:'busy'};
@@ -572,7 +693,7 @@ export function advanceLocalEntities(state) {
         else if(++charter.arrears>=2){charter.active=false;charter.ended={year:state.year,month:state.month,reason:'arrears'};entity.administrativeStatus='personal_rule'}
       }
       const last=entity.lastCharterPetitionAt;
-      if(state.month===4&&rulerAlive&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.localCharter?.active&&(!entity.allegiance||entity.allegiance===region.owner)&&region.owner===state.player&&entity.strategy>=4&&network.influence>=25&&entity.treasury>=6&&entity.militia>=Math.max(200,entity.population*.08)&&(!last||now(state)-(last.year*12+last.month)>=12)){
+      if(state.month===4&&rulerAlive&&!entity.independentFactionId&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.localCharter?.active&&(!entity.allegiance||entity.allegiance===region.owner)&&region.owner===state.player&&entity.strategy>=4&&network.influence>=25&&entity.treasury>=6&&entity.militia>=Math.max(200,entity.population*.08)&&(!last||now(state)-(last.year*12+last.month)>=12)){
         const sent=sendLetter(state,{senderFaction:state.player,senderInstitution:state.player,recipient:state.player,category:'government',priority:'important',source:region.id,
           subject:[`Autonomy petition from ${entity.name[0]}`,`${entity.name[1]}自治请愿`],
           body:[`${entity.ruler.name[0]} asks for a local household charter. Granting it costs 5 treasury; the chief keeps personal control and legal title stays with the host court. The household owes 2 treasury each half-year while the charter is active.`,` ${entity.ruler.name[1]}请求地方家族自治特许。批准需5国库；首领继续掌管当地，法理归属仍属本方。特许有效时，地方家族每半年缴纳2国库。`],
@@ -580,7 +701,7 @@ export function advanceLocalEntities(state) {
         if(sent.ok){sent.letter.senderName=[...entity.ruler.name];entity.lastCharterPetitionAt={year:state.year,month:state.month};entity.charterPetitionMailId=sent.letter.id}
       }
       const npcHost=region.owner,npcLast=entity.lastNpcCharterAt;
-      if(state.month===4&&rulerAlive&&npcHost!==state.player&&state.factions[npcHost]?.treasury>=10&&state.factions[npcHost].stability>=45&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.localCharter?.active&&!entity.npcCharterOffer&&(!entity.allegiance||entity.allegiance===npcHost)&&entity.strategy>=4&&network.influence>=25&&entity.treasury>=6&&entity.militia>=Math.max(200,entity.population*.08)&&localDiscoveryLevel(state,npcHost,entity.id)>=LOCAL_DISCOVERY_LEVELS.identified&&(!npcLast||now(state)-(npcLast.year*12+npcLast.month)>=12)){
+      if(state.month===4&&rulerAlive&&!entity.independentFactionId&&npcHost!==state.player&&state.factions[npcHost]?.treasury>=10&&state.factions[npcHost].stability>=45&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.localCharter?.active&&!entity.npcCharterOffer&&(!entity.allegiance||entity.allegiance===npcHost)&&entity.strategy>=4&&network.influence>=25&&entity.treasury>=6&&entity.militia>=Math.max(200,entity.population*.08)&&localDiscoveryLevel(state,npcHost,entity.id)>=LOCAL_DISCOVERY_LEVELS.identified&&(!npcLast||now(state)-(npcLast.year*12+npcLast.month)>=12)){
         entity.npcCharterOffer={host:npcHost,remaining:2,sentYear:state.year,sentMonth:state.month,lastAdvancedAt:now(state)};
         entity.lastNpcCharterAt={year:state.year,month:state.month};
       }
@@ -594,6 +715,7 @@ export function advanceLocalEntities(state) {
           entity.npcCharterOffer=null;
         }
       }
+      if(state.month===9)attemptStrongmanIndependence(state,entity);
     }
     if(entity.procedural&&['city_state','microstate','tribe'].includes(entity.type)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.tradePetitionReply&&state.factions[state.player]&&!(entity.tradeRights?.[state.player]>now(state))){
       const buyer=state.factions[state.player],reserve=Math.max(4,Math.ceil(entity.population/3000));
