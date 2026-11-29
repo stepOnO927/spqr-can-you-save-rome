@@ -33,7 +33,7 @@ export function chronicleHtml(s,lang,filters={}){
 }
 export function notificationsHtml(s,lang){
   const d=dict[lang],events=(s.notifications||[]).map(n=>s.campaignEvents.find(e=>e.id===n.eventId)).filter(Boolean);
-  return `<div class="report-preferences"><label><input id="pause-critical" type="checkbox" ${s.reportPreferences?.pauseCritical?'checked':''}> ${d.pause}</label><span>${unreadCount(s)} ${lang==='zh'?'未读':'unread'}</span></div><div class="report-list">${events.map(e=>eventCard(s,e,lang,true)).join('')||`<p>${d.noEvents}</p>`}</div>`;
+  return `<div class="report-preferences"><label><input id="pause-critical" type="checkbox" ${s.reportPreferences?.pauseCritical?'checked':''}> ${d.pause}</label><span>${unreadCount(s)} ${lang==='zh'?'未读':'unread'}</span><button id="mark-all-reports-read" type="button" ${unreadCount(s)?'':'disabled'}>${lang==='zh'?'全部标为已读':'Mark all read'}</button></div><div class="report-list">${events.map(e=>eventCard(s,e,lang,true)).join('')||`<p>${d.noEvents}</p>`}</div>`;
 }
 function battleReportBaseHtml(s,b,lang){
   if(!b)return `<p>${lang==='zh'?'战斗记录不存在。':'Battle record unavailable.'}</p>`;

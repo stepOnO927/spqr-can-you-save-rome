@@ -13,8 +13,8 @@ import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operat
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=101';
 import {drawMap,mapPoint} from './map.js?v=91';
 import {avoidGrandLabelCollisions} from './map-label-layout.js?v=3';
-import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=40';
-import {unreadCount,markRead,latestCritical,eventText} from './campaign-reports.js?v=29';
+import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=41';
+import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=30';
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,requestReinforcements} from './reconnaissance.js?v=44';
 import {intelligenceHtml,fortificationText} from './recon-ui.js?v=41';
 import {cultureLabel} from './culture-labels.js?v=1';
@@ -192,6 +192,7 @@ function bind(){
   document.querySelector('#open-notifications').onclick=()=>{tab='notifications';panelOpen=true;render()};
   document.querySelectorAll('[data-report-filter]').forEach(el=>el.onchange=()=>{reportFilters[el.dataset.reportFilter]=el.value;render()});
   document.querySelectorAll('[data-report-read]').forEach(el=>el.onclick=()=>{markRead(state,el.dataset.reportRead);render()});
+  document.querySelector('#mark-all-reports-read')?.addEventListener('click',()=>{markAllRead(state);render()});
   const preference=document.querySelector('#pause-critical');if(preference)preference.onchange=()=>{state.reportPreferences.pauseCritical=preference.checked};
   const focusRegion=id=>{if(!region(state,id))return;selectedRegion=id;const [x,y]=mapPoint(id),w=Math.min(500,view[2]),h=Math.min(330,view[3]);view=[Math.max(0,Math.min(1200-w,x-w/2)),Math.max(0,Math.min(650-h,y-h/2)),w,h];tab='map';panelOpen=true;render()};
   document.querySelectorAll('[data-report-region]').forEach(el=>el.onclick=()=>focusRegion(el.dataset.reportRegion));

@@ -109,6 +109,7 @@ export function finishBriefing(s,before){
 }
 export function unreadCount(s){return (s.notifications||[]).filter(n=>!n.read).length}
 export function markRead(s,eventId){const n=s.notifications?.find(n=>n.eventId===eventId);if(n)n.read=true}
+export function markAllRead(s){for(const notification of s.notifications||[])notification.read=true}
 export function latestCritical(s,beforeId){return (s.campaignEvents||[]).find(e=>Number(e.id.slice(3))>=beforeId&&e.severity==='critical')}
 
 const label=(id,lang)=>FACTIONS[id]?.short?.[lang==='zh'?1:0]||id||'';

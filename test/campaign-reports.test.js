@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,newGrandGame,moveArmy,tick,upgradeSave,diplomacy,resolveBattle,region} from '../engine.js';
-import {eventText,markRead,unreadCount,recordEvent,latestCritical,updateObjectives} from '../campaign-reports.js';
+import {eventText,markRead,markAllRead,unreadCount,recordEvent,latestCritical,updateObjectives} from '../campaign-reports.js';
 import {chronicleHtml,notificationsHtml,battleReportHtml} from '../reports-ui.js';
 
 test('conquest, counterattack, objective loss, and siege completion retain a dated chronicle',()=>{
@@ -85,6 +85,12 @@ test('notification expiry does not erase chronicle and read state survives save/
  assert.equal((chronicleHtml(restored,'zh',{query:'改善关系'}).match(/class="report-card/g)||[]).length,70);
  assert.equal((chronicleHtml(restored,'en',{date:'-49:1'}).match(/class="report-card/g)||[]).length,70);
  assert.match(chronicleHtml(restored,'en'),/1\/49 BCE/);
+ assert.match(notificationsHtml(restored,'en'),/Mark all read/);
+ markAllRead(restored);assert.equal(unreadCount(restored),0);
+ const cleared=upgradeSave(JSON.parse(JSON.stringify(restored)));assert.equal(unreadCount(cleared),0);
+ assert.equal(cleared.campaignEvents.length,70);
+ assert.match(notificationsHtml(cleared,'zh'),/全部标为已读/);
+ assert.match(notificationsHtml(cleared,'zh'),/id="mark-all-reports-read" type="button" disabled/);
 });
 
 test('critical event detection supports the saved optional pause preference',()=>{

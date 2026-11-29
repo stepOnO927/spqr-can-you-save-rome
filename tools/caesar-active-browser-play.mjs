@@ -197,7 +197,34 @@ try{
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1'))),budget=nationalBudget(saved,'caesar');
    snapshot.budget={tax:Math.round(budget.tax*10)/10,armyUpkeep:Math.round(budget.armyUpkeep*10)/10,navyUpkeep:budget.navyUpkeep,buildingIncome:budget.buildingIncome,buildingUpkeep:budget.buildingUpkeep,projectedNet:budget.projectedNet,foodNet:budget.foodNet};
    snapshot.fleets=saved.naval.fleets.filter(fleet=>fleet.owner==='caesar').map(fleet=>({id:fleet.id,port:fleet.port,reserve:!!fleet.reserve,order:fleet.order?.kind||null,hull:fleet.hull}));
+   const eventIds=new Set(saved.campaignEvents.map(event=>event.id));
+   assert.equal(eventIds.size,saved.campaignEvents.length,'campaign events must have unique identifiers');
+   assert.ok(saved.notifications.every(notification=>eventIds.has(notification.eventId)),'notifications must link to surviving reports');
+   snapshot.reports={events:saved.campaignEvents.length,notifications:saved.notifications.length,unread:saved.notifications.filter(item=>!item.read).length,latest:saved.campaignEvents[0]?.type||null};
    snapshots.push(snapshot);console.log(JSON.stringify(snapshot));
+   if(month===35||month===71){
+    await page.locator('#notifications').click();
+    const notificationCards=page.locator('.report-list .report-card');
+    assert.equal(await notificationCards.count(),saved.notifications.length,'the notification panel must show every retained dispatch');
+    await page.screenshot({path:resolve(output,`notifications-month-${month+1}.png`)});
+    if(month===71){
+     await page.locator('#mark-all-reports-read').click();
+     assert.match(await page.locator('#notifications').innerText(),/\(0\)/);
+     await page.locator('#save').click();await page.locator('#load').click();
+     await page.locator('#notifications').click();
+     assert.match(await page.locator('#command-detail').innerText(),/0 unread/);
+     actions.push({month,action:'clear-and-reload-notifications'});
+    }
+    const location=page.locator('.report-card [data-report-region]').first();
+    if(await location.count()){
+     const regionId=await location.getAttribute('data-report-region');
+     await location.click();
+     assert.ok(await page.locator('#selection-title').innerText(),'a notification location link must open a place');
+     actions.push({month,action:'inspect-report-location',regionId});
+    }
+    await page.locator('#chronicle').click();
+    assert.equal(await page.locator('.report-list .report-card').count(),saved.campaignEvents.length,'the Chronicle must show retained reports');
+   }
    if(month===11||month===23){const savedDate=await page.locator('#turn-date').innerText();await page.locator('#load').click();assert.equal(await page.locator('#turn-date').innerText(),savedDate)}
   }
   if(month===11){
