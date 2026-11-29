@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGrandGame} from '../engine.js';
+import {drawMap} from '../map.js';
+
+const render=(state,mode)=>drawMap(state,{selectedRegion:null,selectedArmy:null,mode,lang:'en',view:[0,0,1200,650]});
+const frontierCount=svg=>(svg.match(/class="grand-frontier outer"/g)||[]).length;
+
+test('grand map shows only changing faction frontiers in political and terrain modes',()=>{
+ const state=newGrandGame('senate');
+ const political=render(state,'political'),terrain=render(state,'terrain');
+ assert.ok(frontierCount(political)>0,'the opening campaign has opposing land borders');
+ assert.equal(frontierCount(terrain),frontierCount(political),'terrain mode keeps the same political frontiers');
+ assert.match(terrain,/class="grand-frontier outer"[^>]+stroke="#[0-9a-f]{6}"/i);
+ for(const region of state.regions)region.owner='senate';
+ assert.equal(frontierCount(render(state,'political')),0,'internal operational cells are not drawn as faction borders');
+ assert.equal(frontierCount(render(state,'terrain')),0,'terrain mode does not draw internal faction borders');
+ state.regions.find(region=>region.id==='cisalpine').owner='caesar';
+ assert.ok(frontierCount(render(state,'terrain'))>0,'a changed territory redraws its new frontier');
+});
