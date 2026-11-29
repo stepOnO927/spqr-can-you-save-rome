@@ -765,6 +765,60 @@ test('shipyard repairs and sailor replacement consume treasury, timber and manpo
 test('later-campaign storms damage real fleets and AI can order a blockade without hidden sightings',()=>{
  const s=newGrandGame('senate'),own=s.naval.fleets.find(x=>x.owner==='senate'),enemy=s.naval.fleets.find(x=>x.owner==='caesar');s.year=-48;s.seed=1972;s.factions.caesar.treasury=200;own.port=null;own.zone='tyrrhenian';s.naval.pirates.find(p=>p.zone==='adriatic').pressure=0;advanceNaval(s);assert.ok(s.naval.reports.some(r=>r.kind==='storm'&&r.owner==='senate'));assert.ok(own.hull<100);assert.equal(enemy.order?.kind,'blockade')
 });
+test('blockaded AI fleet uses dated hostile range before a sortie and reinforces through the real shipyard',()=>{
+ const prepare=(strong=false)=>{
+  const s=newGrandGame('senate');
+  s.factions.caesar.treasury=250;
+  if(strong){const blockader=s.naval.fleets.find(f=>f.id==='senate-adriatic');blockader.ships.trireme=8;blockader.sailors=8*180+2*70}
+  assert.equal(orderFleet(s,'senate','senate-adriatic','blockade','cisalpine').ok,true);
+  assert.equal(isPortBlockaded(s,'cisalpine'),true);
+  return s;
+ };
+ const reported=prepare(true);
+ advanceNaval(reported);
+ const cautious=reported.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ assert.equal(cautious.port,'cisalpine');assert.equal(cautious.order,null);
+ const harborReport=reported.naval.intel.caesar['senate-adriatic'];
+ assert.deepEqual([harborReport.source,harborReport.year,harborReport.month,harborReport.confidence,harborReport.range],['harbor',reported.year,reported.month,'low',[8,12]]);
+ assert.deepEqual(reported.naval.queues.filter(q=>q.owner==='caesar').map(q=>[q.port,q.type]),[['cisalpine','trireme']]);
+ const screen=lang=>{reported.player='caesar';const content={innerHTML:'',insertAdjacentHTML(_position,html){this.innerHTML+=html}},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};renderNavalPanel({state:reported,lang,root,section:'intelligence',onAction:()=>{},onZone:()=>{},onPort:()=>{}});return content.innerHTML};
+ assert.match(screen('en'),/Harbor watch.*Estimated ships 8–12.*Confidence Low/);
+ assert.match(screen('zh'),/港口瞭望.*估计船数 8–12.*可信度 低/);
+ reported.player='senate';
+ const restored=upgradeSave(structuredClone(reported));
+ advanceNaval(restored);
+ assert.equal(restored.naval.queues.filter(q=>q.owner==='caesar'&&q.port==='cisalpine').length,1,'a save reload must not duplicate the reinforcement order');
+ const unknown=prepare();advanceNaval(unknown);
+ assert.equal(unknown.naval.fleets.find(f=>f.id==='caesar-adriatic').order?.kind,'intercept','a weaker observed blockade permits a sortie');
+ const stale=prepare();stale.month=6;
+ stale.naval.intel.caesar={'senate-adriatic':{owner:'senate',zone:'adriatic',year:stale.year,month:1,source:'recon',range:[8,12]}};
+ advanceNaval(stale);
+ assert.equal(stale.naval.fleets.find(f=>f.id==='caesar-adriatic').order?.kind,'intercept','a five-month-old estimate is replaced by the current harbor sighting');
+ const scouted=prepare(true);
+ scouted.naval.intel.caesar={'senate-adriatic':{owner:'senate',zone:'adriatic',year:scouted.year,month:scouted.month,source:'recon',confidence:'high',range:[9,11]}};
+ advanceNaval(scouted);
+ assert.equal(scouted.naval.intel.caesar['senate-adriatic'].source,'recon','a same-month scout report keeps its higher confidence');
+ scouted.month+=1;advanceNaval(scouted);
+ assert.equal(scouted.naval.intel.caesar['senate-adriatic'].source,'recon','harbor observation does not immediately erase a fresh scout report');
+ scouted.month+=1;advanceNaval(scouted);
+ assert.equal(scouted.naval.intel.caesar['senate-adriatic'].source,'harbor','the harbor refreshes a scout report once it ages');
+});
+test('a stronger blockade produces current harbor estimates across eight campaign months and reload',()=>{
+ let s=newGrandGame('senate');s.factions.caesar.treasury=250;
+ const blockader=s.naval.fleets.find(f=>f.id==='senate-adriatic');blockader.ships.trireme=8;blockader.sailors=8*180+2*70;
+ assert.equal(orderFleet(s,'senate',blockader.id,'blockade','cisalpine').ok,true);
+ for(let turn=0;turn<8;turn++){
+  tick(s);
+  assert.equal(isPortBlockaded(s,'cisalpine'),true);
+  const intel=s.naval.intel.caesar[blockader.id];
+  assert.deepEqual([intel.year,intel.month,intel.source,intel.confidence,intel.range],[s.year,s.month,'harbor','low',[8,12]]);
+  const defender=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+  assert.equal(defender.port,'cisalpine','an outmatched AI fleet should not make a blind sortie while the blockade is observed');
+  assert.equal(defender.order,null);
+  if(turn===3)s=upgradeSave(structuredClone(s));
+ }
+ assert.equal(s.naval.fleets.find(f=>f.id==='caesar-adriatic').ships.trireme,3,'the shipyard reinforcement joins the fleet after construction time');
+});
 test('sea transport needs an idle fleet and arrives with its vessels',()=>{
  const s=newGrandGame('senate'),army=s.armies.find(a=>a.id==='italy');army.region='italiaS';const target='t075',fleet=s.naval.fleets.find(f=>f.owner==='senate');s.naval.fleets.find(f=>f.owner==='caesar').zone='ligurian';assert.equal(previewMarch(s,army.id,target).ok,true);assert.equal(moveArmy(s,army.id,target).ok,true);assert.equal(fleet.order.kind,'transport');assert.equal(accessibleFleet(s,'senate','italiaS',army.men),undefined);for(let i=0;i<4&&army.region!==target;i++)tick(s);assert.equal(army.region,target);assert.equal(fleet.port,target)
 });
@@ -1533,7 +1587,8 @@ test('an AI war fleet sorties from its own blockaded harbor without secret enemy
  assert.equal(orderFleet(s,'senate','senate-adriatic','blockade','cisalpine').ok,true);
  tick(s);
  assert.equal(isPortBlockaded(s,'cisalpine'),true);
- assert.deepEqual(reportedHostileFleets(s,'caesar'),[],'the response uses the visible blockade, not hidden fleet intelligence');
+ const harbor=reportedHostileFleets(s,'caesar');
+ assert.equal(harbor.length,1);assert.equal(harbor[0].source,'harbor');assert.deepEqual(harbor[0].range,[2,6]);
  assert.equal(s.naval.fleets.find(f=>f.id==='caesar-adriatic').order?.kind,'intercept');
  tick(s);
  assert.ok(s.naval.reports.some(report=>report.kind==='battle'&&report.participants.includes('senate-adriatic')&&report.participants.includes('caesar-adriatic')));

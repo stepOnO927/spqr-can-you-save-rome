@@ -1062,7 +1062,15 @@ function aiNavalOrders(s,owner,f){
  if(f.supply<25||f.hull<35){if(f.port){if(retireOptionalFleet)reserveFleet(s,owner,f.id);return}const home=s.regions.filter(r=>r.owner===owner&&r.port).sort((a,b)=>(seaRoute(f.zone,portZone(a.id))?.length??99)-(seaRoute(f.zone,portZone(b.id))?.length??99))[0];if(home)orderFleet(s,owner,f.id,'return',home.id);return}
  // A squadron in its own blockaded harbor can see the blockade itself. It
  // sorties on that evidence, without consulting hidden enemy fleet strength.
- if(ownPortUnderBlockade&&blockadePower(f)>0&&combatPower(s,f)>4)return orderFleet(s,owner,f.id,'intercept',portZone(f.port));
+ if(ownPortUnderBlockade&&blockadePower(f)>0&&combatPower(s,f)>4){
+  const strongRecentReport=reportedHostileFleets(s,owner).some(report=>report.zone===f.zone&&Number.isFinite(report.range?.[1])&&report.range[1]>warshipCount(f)*1.5);
+  if(!strongRecentReport)return orderFleet(s,owner,f.id,'intercept',portZone(f.port));
+  // A dated estimate can justify staying under harbor protection, but it is
+  // not perfect sight of the blockading squadron. Reinforce through the same
+  // shipyard order and year-of-deficit reserve used by ordinary AI spending.
+  if(!s.naval.queues.some(q=>q.owner===owner&&q.port===f.port)&&treasury>=Math.max(100,SHIPS.trireme.cost+12*Math.max(0,-cashflow)))queueShip(s,owner,f.port,'trireme');
+  return;
+ }
  if(!f.port&&retireOptionalFleet){const home=s.regions.filter(r=>r.owner===owner&&r.port).map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>a.path.length-b.path.length)[0];if(home)return orderFleet(s,owner,f.id,'return',home.id)}
  const transportBudget=treasury>=Math.max(35,26+3*Math.max(0,-cashflow));
  if(transportBudget&&f.port&&s.armies.some(a=>a.owner===owner&&a.region===f.port&&!a.move&&!a.siege&&a.men>=1200&&a.men<=fleetCapacity(f,s)&&hostileSeaLanding(s,owner,f.port)))return;
@@ -1216,6 +1224,17 @@ for(const q of [...n.queues]){
  advanceTradeVoyages(s,log);for(const route of [...n.routes].sort((a,b)=>(a.lastDispatch?a.lastDispatch.year*12+a.lastDispatch.month:-Infinity)-(b.lastDispatch?b.lastDispatch.year*12+b.lastDispatch.month:-Infinity)))dispatchTradeVoyage(s,route,log);
  settleAIMerchantDisputes(s);
  for(const f of n.fleets)if(f.order?.kind==='blockade'&&!blockadePower(f)){f.order=null;if(f.owner===s.player)log(s,'The blockade ended: the fleet lacks fit, crewed warships.','封锁已结束：舰队缺少可用且有足够水手的战船。')}
+ // Harbor observers can see a squadron actively blocking their own port.
+ // Refresh only an approximate low-confidence range, so the player and AI
+ // share the same dated evidence without learning other offshore fleets.
+ for(const f of n.fleets){
+  const target=f.order?.kind==='blockade'&&f.order.targetPort;
+  const harbor=target&&s.regions.find(r=>r.id===target);
+  if(!harbor||harbor.owner===f.owner||!isPortBlockaded(s,target))continue;
+  const earlier=s.naval.intel[harbor.owner]?.[f.id],age=earlier?s.year*12+s.month-(earlier.year*12+earlier.month):Infinity;
+  if(earlier?.source==='recon'&&age>=0&&age<=1)continue;
+  observe(s,harbor.owner,f,'harbor');
+ }
  for(const f of n.fleets){if(f.mobilizing){f.mobilizing--;if(f.mobilizing<=0){f.mobilizing=0;f.reserve=false;f.morale=Math.min(100,f.morale+2);if(f.owner===s.player)log(s,'The fleet has completed mobilization and can receive orders.','舰队完成整备，可以接受命令。')}}}
  for(const owner of Object.keys(s.factions).filter(x=>x!==s.player&&x!=='rebels')){const transportQueued=aiTransportShipbuilding(s,owner);for(const f of n.fleets.filter(x=>x.owner===owner&&ships(x)))aiNavalOrders(s,owner,f);if(!transportQueued&&s.month===1&&s.factions[owner].treasury>90&&aiNavalCashflow(s,owner)>0){const dock=s.regions.find(r=>r.owner===owner&&r.buildings?.includes('shipyard'));if(dock)queueShip(s,owner,dock.id,'light')}}
  for(const owner of Object.keys(s.factions).filter(x=>x!==s.player&&x!=='rebels'))aiWagonOrders(s,owner);

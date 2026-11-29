@@ -1,6 +1,6 @@
-import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,reportedHostileFleets,reportedNonHostileFleets,portZone,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity} from '../naval.js?v=94';
+import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,reportedHostileFleets,reportedNonHostileFleets,portZone,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity} from '../naval.js?v=95';
 import {grandSeaDestinations} from '../grand-map-data.js?v=5';
-import {adjacent,previewMarch} from '../engine.js?v=273';
+import {adjacent,previewMarch} from '../engine.js?v=275';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {FACTIONS} from '../data.js?v=9';
 
@@ -176,7 +176,8 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
  }
  if(selected==='intelligence'){
   const confidence={high:['High','高'],medium:['Medium','中'],low:['Low','低']};
-  const sightingCard=r=>`<article class="naval-card"><p>${esc(n(FACTIONS[r.owner]?.short||[r.owner,r.owner],zh))} · ${esc(n(zone(r.zone)?.name,zh))} · ${r.month}/${Math.abs(r.year)} BCE</p><p>${zh?'估计船数':'Estimated ships'} ${r.range[0]}–${r.range[1]} · ${zh?'可信度':'Confidence'} ${esc(n(confidence[r.confidence]||[r.confidence,r.confidence],zh))}</p></article>`;
+  const source={harbor:['Harbor watch','港口瞭望'],recon:['Naval scouts','海军斥候'],sighting:['Sea sighting','海上目击'],battle:['Battle contact','海战接触']};
+  const sightingCard=r=>`<article class="naval-card"><p>${esc(n(FACTIONS[r.owner]?.short||[r.owner,r.owner],zh))} · ${esc(n(zone(r.zone)?.name,zh))} · ${r.month}/${Math.abs(r.year)} BCE</p><p>${zh?'来源':'Source'} ${esc(n(source[r.source]||['Unspecified','未注明'],zh))} · ${zh?'估计船数':'Estimated ships'} ${r.range[0]}–${r.range[1]} · ${zh?'可信度':'Confidence'} ${esc(n(confidence[r.confidence]||[r.confidence,r.confidence],zh))}</p></article>`;
   const hostile=reportedHostileFleets(s,s.player),other=reportedNonHostileFleets(s,s.player);
   content.innerHTML=`<h3>${zh?'敌方舰队目击':'HOSTILE FLEET SIGHTINGS'}</h3>${hostile.map(sightingCard).join('')||`<p>${zh?'暂无可靠的敌舰目击。':'No current hostile fleet sightings.'}</p>`}<h3>${zh?'非交战舰队目击':'NON-HOSTILE FLEET SIGHTINGS'}</h3>${other.map(sightingCard).join('')||`<p>${zh?'暂无近期非交战舰队目击。':'No recent non-hostile fleet sightings.'}</p>`}<h3>${zh?'海盗风险':'PIRATE RISK'}</h3><p>${zh?'商路安全度反映近期海盗与护航影响。巡逻舰可能遇到更强的海盗，交战前无法得知其确切船数。':'Route security reflects recent piracy and escort coverage. Patrols can meet stronger pirate groups; their exact ship count is unknown before combat.'}</p><p>${zh?'秘密资助海盗可能伤及自己的商路。外国巡逻、商船或海岸情报官可能发现资助关系；一旦曝光，合法性与对外关系会下降。':'Secretly funded pirates may still raid your own trade. Foreign patrols, merchants or coastal intelligence officers may expose the link; exposure harms legitimacy and foreign relations.'}</p>`+s.naval.pirates.map(p=>`<div class="naval-action"><span>${esc(p.id.replaceAll('-',' '))}</span><button data-support-pirates="${p.id}" ${p.backer===s.player||s.factions[s.player].treasury<12?'disabled':''}>${p.backer===s.player?(zh?'已经资助':'ALREADY FUNDED'):(zh?'秘密资助 · 12¤':'SECRET SUPPORT · 12¤')}</button></div>`).join('');
  }
