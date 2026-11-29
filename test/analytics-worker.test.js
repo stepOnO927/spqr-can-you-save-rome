@@ -126,3 +126,34 @@ test('rate limits reject collection before any D1 write',async t=>{
  assert.equal(perSession.status,429);
  assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0);
 });
+
+test('private reports separate production from staging across sessions and events',async testContext=>{
+ const {sqlite,env}=memoryDatabase();
+ testContext.after(()=>sqlite.close());
+ const base={sequence:1,releaseVersion:'0.1.0',context:{campaign:'roman',civilization:'caesar',difficulty:'standard'},totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:1},gameStarted:true,tutorialCompleted:false,turns:1};
+ for(const channel of ['production','staging']){
+  const sessionId=randomUUID();
+  const events=channel==='production'?[{name:'game_start',params:{campaign:'roman'}}]:[{name:'turn_advanced',params:{campaign:'roman'}}];
+  assert.equal((await worker.fetch(sessionRequest({...base,sessionId,channel,events}),env)).status,200);
+ }
+ const auth={Authorization:'Bearer private-test-token'};
+ const report=async query=>(await worker.fetch(new Request('https://worker.example/admin/summary'+query,{headers:auth}),env)).json();
+ const production=await report('');
+ assert.equal(production.channel,'production');
+ assert.equal(production.totals.sessions,1);
+ assert.deepEqual(production.events.map(x=>x.name),['game_start']);
+ assert.equal(production.recent.length,1);
+ assert.equal(production.recent[0].channel,'production');
+ const staging=await report('?channel=staging');
+ assert.equal(staging.totals.sessions,1);
+ assert.deepEqual(staging.events.map(x=>x.name),['turn_advanced']);
+ assert.equal(staging.recent[0].channel,'staging');
+ const all=await report('?channel=all');
+ assert.equal(all.totals.sessions,2);
+ assert.equal(all.events.length,2);
+ assert.equal(all.channels.length,2);
+ const bad=await worker.fetch(new Request('https://worker.example/admin/summary?channel=unknown',{headers:auth}),env);
+ assert.equal(bad.status,400);
+ const page=await worker.fetch(new Request('https://worker.example/admin?channel=staging',{headers:auth}),env);
+ assert.match(await page.text(),/aria-current="page">Staging \/ 公测站/);
+});
