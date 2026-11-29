@@ -2,7 +2,9 @@
 
 ## 当前审查状态（2026-11-29）
 
-草稿 PR #307 的候选提交为 `891fce520`，已纳入公开 `main` 至 `32350f26c`，但**尚未合并**。[Pages 打包、公开文件审计及三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017832)通过：`dist/` 为 **570 个公开文件、7.26 MiB、最大单文件 1.09 MiB**。[Cloudflare 真实预览](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017849)通过旧 GitHub Pages → 新域名的罗马和汉朝存档转移、重复导入保护、未知键拒绝、`/`、`/map-lab/`、`/han/`、单份分析 beacon，以及地图内战役面板往返。[汉朝地图选择](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017934)和[36 个月浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017939)也通过；[完整规则套件](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017949)通过 **1,877/1,877**。部分深入浏览器仍在修复和复测。完整玩法通过并获得明确切换批准前，不得切换域名或把仓库设为私有。当前公开 `main`、GitHub Pages 发布源及旧站部署未改动。
+Cloudflare 控制台于 11 月 29 日直接确认：Pages 项目已连接 `stepOnO927/spqr-can-you-save-rome`，生产分支为 `main`，自动部署已启用，构建命令为 `npm run build:pages`、输出为 `dist`。审查提交 `107308470` 的[独立预览部署](https://b704f123.spqr-can-you-save-rome.pages.dev/)状态为成功，日志显示 570 个文件已发布、总量 7.26 MiB、最大文件 1.09 MiB；控制台的上传文件清单也显示 570 项。随后草稿分支修复了附属国援军按钮可能显示外国实时资源的隐私问题，并合入公开 `main` 的地图标记恢复检查；这些后续提交仍须分别完成托管回归。Cloudflare 生产站仍运行公开 `main`，本草稿未切换旧站域名或仓库可见性。
+
+此前审查提交 `891fce520`，已纳入公开 `main` 至 `32350f26c`，但**尚未合并**。[Pages 打包、公开文件审计及三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017832)通过：`dist/` 为 **570 个公开文件、7.26 MiB、最大单文件 1.09 MiB**。[Cloudflare 真实预览](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017849)通过旧 GitHub Pages → 新域名的罗马和汉朝存档转移、重复导入保护、未知键拒绝、`/`、`/map-lab/`、`/han/`、单份分析 beacon，以及地图内战役面板往返。[汉朝地图选择](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017934)和[36 个月浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017939)也通过；[完整规则套件](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46261017949)通过 **1,877/1,877**。部分深入浏览器仍在修复和复测。完整玩法通过并获得明确切换批准前，不得切换域名或把仓库设为私有。当前公开 `main`、GitHub Pages 发布源及旧站部署未改动。
 
 以下较早检查点记录的是对应提交当时的结果，不代表当前候选已通过全部验收。
 
