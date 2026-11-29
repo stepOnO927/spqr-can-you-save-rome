@@ -47,7 +47,7 @@ import {sendCoalitionAidRequest} from '../coalition-assistance.js?v=world-main-m
 import {neutralityBlocksWar} from '../agreements.js?v=world-main-merge-1';
 import {knownAgreement} from '../treaty-observation.js?v=treaty-observation-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
-import {localCampaignCity} from '../local-campaign.js?v=world-main-merge-1';
+import {localCampaignCity,localOfficerActive} from '../local-campaign.js?v=world-main-merge-1';
 import {localCouncilHtml,bindLocalCouncil} from '../local-campaign-ui.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js?v=world-main-merge-1';
 import {featherAdvice} from '../feather.js?v=world-main-merge-1';
@@ -755,6 +755,7 @@ function renderLocalEntity(city){
   const panel=document.querySelector('#command-detail');panel.innerHTML=localCouncilHtml(state,lang);
   const local=localCampaignCity(state),ruler=state.world?.characters?.[local.rulerPersonId];
   if(ruler?.alive){const dossier=document.createElement('button');dossier.id='local-ruler-dossier';dossier.textContent=lang==='zh'?'查看领袖人物档案':'VIEW LEADER DOSSIER';dossier.onclick=()=>characterUI.show(ruler.id);panel.querySelector('.local-council')?.append(dossier)}
+  for(const role of ['steward','captain']){const office=local.civicOfficers?.[role];if(!office?.personId||!localOfficerActive(state,office,local))continue;const dossier=document.createElement('button');dossier.dataset.localOfficerDossier=role;dossier.textContent=lang==='zh'?`查看${role==='steward'?'财务官':'守备官'}人物档案`:`VIEW ${role==='steward'?'STEWARD':'CAPTAIN'} DOSSIER`;dossier.onclick=()=>characterUI.show(office.personId);panel.querySelector('.local-council')?.append(dossier)}
   bindLocalCouncil(panel,state,()=>{renderHud();renderArmies();showCity(city)});
   return;
  }

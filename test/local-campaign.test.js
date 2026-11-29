@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler} from '../local-campaign.js';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {assignSuccession} from '../characters.js';
 import {localCareerPortraitUrl,localRulerPortraitUrl} from '../local-ruler-portrait.js';
@@ -13,9 +13,81 @@ import {armyExpeditionSupply} from '../expedition-supply.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {importSaves} from '../save-transfer.js';
 import {localCouncilHtml} from '../local-campaign-ui.js';
-import {localEntity,advanceLocalEntities,advanceLocalTrade} from '../local-polities.js';
+import {localEntity,advanceLocalEntities,advanceLocalTrade,advanceLocalCivicEconomy} from '../local-polities.js';
 
 const opening=(difficulty='standard')=>{const state=configureStartingDifficulty(newGame('caesar'),difficulty,false,{localSeed:2});const city=playableLocalCities(state).find(entity=>entity.procedural);assert.ok(city);const host=state.regions.find(region=>region.id===city.theater);const owner=host.owner;startLocalCampaign(state,city.id);return {state,city,host,owner}};
+
+test('a playable city has two saved, local council officers in the character system',()=>{
+ const {state,city,host,owner}=opening(),ids=[];
+ for(const role of ['steward','captain']){
+  const office=city.civicOfficers[role],person=state.world.characters[office.personId],profile=state.world.dynasties.catalog[office.personId];
+  ids.push(office.personId);assert.ok(person?.alive&&office.active);assert.equal(person.faction,city.id);
+  assert.equal(person.location,city.theater);assert.equal(person.localOffice,role);
+  assert.deepEqual(profile.name,office.name);assert.match(profile.culture[0],/game reconstruction/);
+  assert.match(localCouncilHtml(state),new RegExp(office.name[0]));
+ }
+ assert.notEqual(ids[0],ids[1]);assert.equal(host.owner,owner);
+ const field=state.armies.find(army=>army.owner===city.id&&army.men>0);
+ assert.ok(field.characterId&&state.world.characters[field.characterId]);
+ assert.notEqual(field.characterId,city.civicOfficers.captain.personId);
+ assert.deepEqual(field.commander,state.world.dynasties.catalog[field.characterId].name);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(state))),restored=localCampaignCity(saved);
+ assert.deepEqual(['steward','captain'].map(role=>restored.civicOfficers[role].personId),ids);
+ assert.equal(inspectState(saved).filter(item=>item.code==='invalid-local-city-officer-character').length,0);
+});
+
+test('death vacates a real city office, removes its economic benefit and permits a funded replacement',()=>{
+ const {state,city,host,owner}=opening(),office=city.civicOfficers.steward,formerId=office.personId;
+ office.skill=5;advanceLocalCivicEconomy(state);assert.equal(city.lastCivicBudget.stewardBenefit,2);
+ state.world.characters[formerId].health='deceased';tick(state);
+ assert.equal(office.active,false);assert.equal(state.world.characters[formerId].alive,false);
+ assert.match(localCouncilHtml(state),/Steward vacant/);assert.match(localCouncilHtml(state),/RECRUIT AND APPOINT/);
+ tick(state);assert.equal(city.lastCivicBudget.stewardBenefit,0);
+ const before=state.factions[state.player].treasury;assert.equal(hireLocalOfficer(state,'steward'),true);
+ const replacement=city.civicOfficers.steward;assert.notEqual(replacement.personId,formerId);
+ assert.equal(state.factions[state.player].treasury,before-8);assert.equal(city.treasury,before-8);
+ assert.equal(localOfficerActive(state,replacement),true);assert.equal(city.civicOfficeHistory[0].personId,formerId);
+ assert.equal(hireLocalOfficer(state,'steward'),false);assert.equal(host.owner,owner);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(localCampaignCity(saved).civicOfficers.steward.personId,replacement.personId);
+ assert.equal(inspectState(saved).filter(item=>item.severity==='fatal').length,0);
+});
+
+test('an absent or foreign city officer cannot supply an office bonus or be restored on save upgrade',()=>{
+ const {state,city}=opening(),captain=city.civicOfficers.captain,id=captain.personId;
+ const field=state.armies.find(army=>army.owner===city.id&&army.men>0),fieldCommander=field.characterId;
+ captain.skill=5;state.world.characters[id].location='roma';
+ advanceLocalCivicEconomy(state);assert.equal(city.lastCivicBudget.captainBenefit,0);
+ reconcileLocalCampaignOfficers(state);assert.equal(captain.active,false);
+ assert.equal(hireLocalOfficer(state,'captain'),true);const replacement=city.civicOfficers.captain.personId;
+ state.world.characters[replacement].faction='caesar';reconcileLocalCampaignOfficers(state);
+ assert.equal(city.civicOfficers.captain.active,false);
+ assert.equal(field.characterId,fieldCommander);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(localCampaignCity(saved).civicOfficers.captain.active,false);
+ assert.equal(localCampaignCity(saved).civicOfficers.captain.personId,replacement);
+});
+
+test('an older city save gains officer identities once and does not revive a vacant seat',()=>{
+ const {state,city}=opening(),old=city.civicOfficers.steward.personId;
+ delete city.civicOfficers.steward.personId;delete city.civicOfficers.steward.active;
+ delete state.world.characters[old];delete state.world.dynasties.catalog[old];
+ city.civicOfficers.captain.active=false;
+ const upgraded=upgradeSave(JSON.parse(JSON.stringify(state))),restored=localCampaignCity(upgraded),newId=restored.civicOfficers.steward.personId;
+ assert.ok(newId&&newId!==old);assert.equal(restored.civicOfficers.captain.active,false);
+ const again=upgradeSave(JSON.parse(JSON.stringify(upgraded)));
+ assert.equal(localCampaignCity(again).civicOfficers.steward.personId,newId);
+ assert.equal(localCampaignCity(again).civicOfficers.captain.active,false);
+});
+
+test('an occupied or underfunded city cannot hire a replacement official',()=>{
+ const {state,city,host,owner}=opening(),office=city.civicOfficers.steward,person=state.world.characters[office.personId];
+ person.alive=false;person.health='deceased';reconcileLocalCampaignOfficers(state);
+ state.factions[state.player].treasury=7;assert.equal(hireLocalOfficer(state,'steward'),false);
+ state.factions[state.player].treasury=20;city.controller='caesar';assert.equal(hireLocalOfficer(state,'steward'),false);
+ city.controller=city.id;assert.equal(hireLocalOfficer(state,'invalid'),false);
+ assert.equal(state.factions[state.player].treasury,20);assert.equal(host.owner,owner);
+});
 
 test('a playable fictional city leader has one saved character, culture, family and matching portrait',()=>{
  const {state,city,host,owner}=opening(),id=city.rulerPersonId,person=state.world.characters[id];

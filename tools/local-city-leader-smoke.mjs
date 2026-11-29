@@ -53,6 +53,22 @@ try{
  await page.locator('#local-ruler-dossier').click();assert.equal(await page.locator('#command-detail .character-card img').first().getAttribute('src'),heirSrc);
  await page.locator('#save').click();const finalState=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(finalState.regions.flatMap(region=>region.localEntities||[]).find(city=>city.id===setup.id).rulerPersonId,heir.id);
+ const vacancy=await page.evaluate(async({id,state})=>{
+  const {tick}=await import('/engine.js?v=world-main-merge-1'),city=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id===id);
+  const previous=city.civicOfficers.steward.personId;
+  state.world.characters[previous].health='deceased';tick(state);
+  if(city.civicOfficers.steward.active!==false)throw Error('Deceased city steward retained office');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {previous,treasury:state.factions[id].treasury};
+ },{id:setup.id,state:finalState});
+ await page.reload();await marker.waitFor({state:'visible'});await marker.click();
+ assert.match(await page.locator('#command-detail').innerText(),/Steward vacant/);
+ await page.locator('[data-local-hire-officer="steward"]').click();await page.locator('#save').click();
+ const officer=await page.evaluate(id=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),city=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id===id);return {treasury:state.factions[id].treasury,office:city.civicOfficers.steward,person:state.world.characters[city.civicOfficers.steward.personId]}},setup.id);
+ assert.equal(officer.treasury,vacancy.treasury-8);assert.notEqual(officer.office.personId,vacancy.previous);
+ assert.equal(officer.person.localOffice,'steward');assert.equal(officer.office.active,true);
+ await page.locator('[data-local-officer-dossier="steward"]').click();
+ assert.match(await page.locator('#command-detail').innerText(),/Fictional city steward/);
  assert.deepEqual(errors,[]);
- console.log('Generated city leaders have a saved court character, matching portrait and dossier; an existing adult local child succeeds through an ordinary turn without taking the host theater.');
+ console.log('Generated city rulers and council officers have saved characters and dossiers; real adult-child succession and funded steward replacement preserve the host theater.');
 }finally{await browser.close()}

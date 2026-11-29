@@ -1,4 +1,4 @@
-import {localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localProtectionOffer,localIndependenceOffer} from './local-campaign.js?v=world-main-merge-1';
+import {localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localProtectionOffer,localIndependenceOffer,localOfficerActive,hireLocalOfficer} from './local-campaign.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {localRulerPortraitUrl} from './local-ruler-portrait.js';
 
@@ -16,8 +16,12 @@ export function localCouncilHtml(state,language='en'){
  const rulerAlive=state.world?.localRulers?.[city.ruler?.id]?.alive!==false,leaderName=rulerAlive?city.ruler?.name?.[zh?1:0]:(zh?'城邦议会':'City council');
  if(!rulerAlive)base=base.replace(`<dt>${zh?'领袖':'Ruler'}</dt><dd>${escape(city.ruler.name[zh?1:0])}</dd>`,`<dt>${zh?'领袖':'Ruler'}</dt><dd>${leaderName}</dd>`);
  const personality={cautious:['Cautious','谨慎'],pragmatic:['Pragmatic','务实'],bold:['Bold','果断'],ambitious:['Ambitious','进取']}[city.ruler?.personality];
- const officers=city.civicOfficers,steward=officers?.steward,captain=officers?.captain;
- const council=`<div class="help-list"><strong>${zh?'本局议事会人物':'CAMPAIGN COUNCIL'}</strong><p>${escape(leaderName||'')} · ${rulerAlive?escape(personality?.[zh?1:0]||(zh?'性格未记录':'Disposition unrecorded')):(zh?'暂行领导':'acting authority')}</p>${steward?`<p>${zh?'财务官':'Steward'} ${escape(steward.name?.[zh?1:0])} · ${zh?'能力':'Skill'} ${escape(steward.skill)}/5</p>`:''}${captain?`<p>${zh?'守备官':'Guard captain'} ${escape(captain.name?.[zh?1:0])} · ${zh?'能力':'Skill'} ${escape(captain.skill)}/5</p>`:''}<p class="hint">${zh?'人物和性格由本局模拟；官员能力影响地方账目，其他城邦领袖的性格影响其外交答复。':'These people and dispositions are simulated. Officers affect the local budget; peer rulers’ dispositions affect diplomatic replies.'}</p></div>`;
+ const officers=city.civicOfficers;
+ const officeLine=(role,label)=>{const office=officers?.[role];if(!office)return '';
+  const active=localOfficerActive(state,office,city);
+  return `<p>${label} ${active?escape(office.name?.[zh?1:0]):(zh?'空缺':'vacant')}${active?` · ${zh?'能力':'Skill'} ${escape(office.skill)}/5`:''}</p>${active?'':`<button type="button" class="action" data-local-hire-officer="${role}" ${city.controller!==city.id||f.treasury<8?'disabled':''}>${zh?'招募并任命 · 8国库':'RECRUIT AND APPOINT · 8 TREASURY'}</button>`}`;
+ };
+ const council=`<div class="help-list"><strong>${zh?'本局议事会人物':'CAMPAIGN COUNCIL'}</strong><p>${escape(leaderName||'')} · ${rulerAlive?escape(personality?.[zh?1:0]||(zh?'性格未记录':'Disposition unrecorded')):(zh?'暂行领导':'acting authority')}</p>${officeLine('steward',zh?'财务官':'Steward')}${officeLine('captain',zh?'守备官':'Guard captain')}<p class="hint">${zh?'人物和性格由本局模拟；官员能力影响地方账目，其他城邦领袖的性格影响其外交答复。':'These people and dispositions are simulated. Officers affect the local budget; peer rulers’ dispositions affect diplomatic replies.'}</p></div>`;
  const portrait=rulerAlive&&city.ruler?.fictional&&city.rulerPersonId?`<figure class="local-ruler-portrait"><img src="${escape(localRulerPortraitUrl(city.ruler.id))}" alt="${zh?'本局虚构领袖的游戏画像':'Game portrait of a fictional city leader'}" width="72" height="84"><figcaption>${escape(city.ruler.name[zh?1:0])} · ${zh?'本局虚构画像':'fictional campaign artwork'}</figcaption></figure>`:'';
  const succession=city.lastSuccession&&rulerAlive?`<p class="hint">${city.lastSuccession.kind==='adult_child'?(zh?'已成年且身在当地的家族子女已接任领袖。':'A recorded adult child present locally succeeded as city leader.'):(zh?'新领袖已接任城邦。':'A new city leader took office.')} ${zh?'战区法理归属未变。':'The theater title is unchanged.'}</p>`:'';
  base=base.replace('</dl>',`</dl>${portrait}${council}${succession}`);
@@ -41,6 +45,7 @@ export function localCouncilHtml(state,language='en'){
 }
 
 export function bindLocalCouncil(root,state,refresh){
+ root.querySelectorAll('[data-local-hire-officer]').forEach(button=>button.addEventListener('click',()=>{if(hireLocalOfficer(state,button.dataset.localHireOfficer))refresh()}));
  root.querySelector('[data-local-recruit]')?.addEventListener('click',()=>{if(localRecruit(state))refresh()});
  root.querySelector('[data-local-trade]')?.addEventListener('click',()=>{if(localTradeOffer(state))refresh()});
  root.querySelector('[data-local-trade-neighbor]')?.addEventListener('click',()=>{if(localTradeOffer(state,root.querySelector('[data-local-trade-partner]')?.value))refresh()});

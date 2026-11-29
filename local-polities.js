@@ -701,8 +701,17 @@ export function advanceLocalCivicEconomy(state){
   const population=Math.max(1000,entity.population||6000),militia=Math.max(0,entity.militia||0),strategy=Math.max(0,entity.strategy||0);
   const production=Math.ceil(population/4000)+(strategy>0?Math.max(1,strategy-1):0),civilianNeed=Math.ceil(population/6500),guardNeed=Math.ceil(militia/2400);
   const harvest=state.month===9?Math.ceil(population/4000):0;
-  const stewardBenefit=Math.floor(Math.max(0,(entity.civicOfficers?.steward?.skill||1)-1)/2);
-  const captainBenefit=Math.floor(Math.max(0,(entity.civicOfficers?.captain?.skill||1)-1)/2);
+  const officeSkill=role=>{
+   const office=entity.civicOfficers?.[role];if(!office||office.active===false)return 1;
+   if(state.localCampaign?.id===entity.id){
+    if(!office.personId)return 1;
+    const person=state.world?.characters?.[office.personId];
+    if(!person?.alive||person.missing||person.travel||['seriously_ill','dying','deceased'].includes(person.health)||person.faction!==entity.id||person.location!==entity.theater)return 1;
+   }
+   return office.skill||1;
+  };
+  const stewardBenefit=Math.floor(Math.max(0,officeSkill('steward')-1)/2);
+  const captainBenefit=Math.floor(Math.max(0,officeSkill('captain')-1)/2);
   const tax=Math.ceil(population/6000)+Math.max(0,strategy-1)+stewardBenefit,upkeep=Math.max(0,Math.ceil(militia/1800)-captainBenefit);
   const storageCap=Math.max(8,entity.food,Math.ceil(population/300)),grossFood=Math.max(0,entity.food+production+harvest-civilianNeed-guardNeed);
   const availableFood=Math.min(storageCap,grossFood),spoilage=grossFood-availableFood;

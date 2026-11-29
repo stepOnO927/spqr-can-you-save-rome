@@ -4,8 +4,9 @@ import {initializeControlKnowledge,reportedControl} from './control-intelligence
 import {initializeLocalDiscovery,localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
-import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
+import {createFictionalPerson,assignFictionalFieldCommander} from './dynasties.js?v=world-main-merge-1';
 import {localRulerCulture} from './local-generation.js?v=world-main-merge-1';
+import {generateFictionalName} from './fictional-names.js?v=world-main-merge-1';
 
 const date=state=>state.year*12+state.month;
 const relation=(state,a,b)=>state.relations[[a,b].sort().join(':')]??0;
@@ -84,6 +85,56 @@ export function reconcileLocalCampaignRuler(state){
  registerLocalCampaign(state);return state;
 }
 
+const civicRole={steward:['Fictional city steward','本局虚构的城邦财务官'],captain:['Fictional city guard captain','本局虚构的城邦守备官']};
+export function localOfficerActive(state,office,city=localCampaignCity(state)){
+ if(!city||!office||office.active===false)return false;
+ if(!office.personId)return false;
+ const person=state.world?.characters?.[office.personId];
+ return !!person?.alive&&!person.missing&&!person.travel&&!['seriously_ill','dying','deceased'].includes(person.health)&&person.faction===city.id&&person.location===city.theater;
+}
+export function ensureLocalCampaignOfficers(state){
+ const city=localCampaignCity(state);if(!city?.civicOfficers)return state;
+ for(const role of ['steward','captain']){
+  const office=city.civicOfficers[role];if(!office?.fictional||office.active===false||office.personId&&state.world?.characters?.[office.personId])continue;
+  const salt=role==='steward'?11:23,seed=(city.seed??0)>>>0;
+  const id=createFictionalPerson(state,{name:[...office.name],faction:city.id,birthYear:state.year-28-((seed+salt)%31),
+   location:city.theater,homeland:city.theater,culture:localRulerCulture(city.theater),role:civicRole[role],
+   origin:'institution_recruit',personalitySeed:(seed^salt)>>>0});
+  const person=state.world.characters[id];person.localOrigin=city.id;person.localOffice=role;person.loyalty=55+Math.min(35,office.skill*6);
+  office.personId=id;office.active=true;
+ }
+ return state;
+}
+export function reconcileLocalCampaignOfficers(state){
+ const city=localCampaignCity(state);if(!city?.civicOfficers)return state;
+ for(const role of ['steward','captain']){
+  const office=city.civicOfficers[role];if(!office?.personId||office.active===false||localOfficerActive(state,office,city))continue;
+  office.active=false;office.endedAt={year:state.year,month:state.month};
+  const person=state.world.characters[office.personId];if(person)person.localOffice=null;
+  city.civicOfficeHistory||=[];city.civicOfficeHistory.push({role,personId:office.personId,name:[...office.name],appointedAt:office.appointedAt||null,endedAt:office.endedAt});
+  state.log.unshift({year:state.year,month:state.month,en:`${office.name[0]} no longer holds the city ${role} office.`,zh:`${office.name[1]}已不再担任城邦${role==='steward'?'财务官':'守备官'}。`});
+ }
+ state.log=state.log.slice(0,80);
+ return state;
+}
+export function hireLocalOfficer(state,role){
+ if(!['steward','captain'].includes(role))return false;
+ const city=localCampaignCity(state),f=state.factions?.[state.player],office=city?.civicOfficers?.[role];
+ reconcileLocalCampaignOfficers(state);
+ if(!office||office.active!==false||city.controller!==city.id||!f||f.treasury<8)return false;
+ const identity=generateFictionalName(state,{originFaction:city.id,location:city.theater});
+ const seed=((city.seed??0)^(date(state)*2654435761)^(role==='steward'?0x13f4:0x71c2))>>>0;
+ const skill=Math.min(5,1+seed%Math.max(2,Math.min(5,city.strategy+1)));
+ const id=createFictionalPerson(state,{name:identity.name,faction:city.id,birthYear:state.year-28-seed%29,
+  location:city.theater,homeland:city.theater,culture:localRulerCulture(city.theater),role:civicRole[role],
+  origin:'institution_recruit',personalitySeed:seed});
+ const person=state.world.characters[id];person.localOrigin=city.id;person.localOffice=role;person.loyalty=55+Math.min(35,skill*6);
+ city.civicOfficers[role]={id:`local-officer:${city.id}:${role}:${id}`,name:[...identity.name],skill,fictional:true,personId:id,active:true,appointedAt:{year:state.year,month:state.month}};
+ f.treasury-=8;city.treasury=f.treasury;
+ state.log.unshift({year:state.year,month:state.month,en:`${identity.name[0]} joined the city council as ${role} for eight treasury.`,zh:`${identity.name[1]}出任城邦${role==='steward'?'财务官':'守备官'}，支出八国库。`});state.log=state.log.slice(0,80);
+ return true;
+}
+
 export function startLocalCampaign(state,id){
  const city=playableLocalCities(state).find(entity=>entity.id===id);
  if(!city||state.localCampaign)throw Error('Invalid city-state start');
@@ -96,6 +147,9 @@ export function startLocalCampaign(state,id){
  state.armies.push({id:`local-field:${id}`,name:['City militia','城邦民兵'],owner:id,region:city.theater,men:field,morale:62,skill:Math.max(1,Math.floor(city.strategy/2)),experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
  state.world.leadership[id]=[];
  ensureLocalCampaignRulerCharacter(state);
+ ensureLocalCampaignOfficers(state);
+ const fieldArmy=state.armies.at(-1),commanderId=assignFictionalFieldCommander(state,fieldArmy);
+ if(commanderId)fieldArmy.commander=[...state.world.dynasties.catalog[commanderId].name];
  state.knowledge[id]=Object.fromEntries(Object.keys(state.factions).map(target=>[target,{reportedLeaders:[],reports:[],sightings:{}}]));
  for(const targets of Object.values(state.knowledge))targets[id]||={reportedLeaders:[],reports:[],sightings:{}};
  initializeControlKnowledge(state);initializeLocalDiscovery(state);
@@ -110,7 +164,7 @@ export function localRecruit(state){
  f.treasury-=8;f.food-=3;f.manpower-=100;city.population-=100;
  const field=state.armies.find(army=>army.owner===state.player&&army.region===city.theater&&!army.move&&!army.siege&&army.men>0);
  if(field)field.men+=100;
- else state.armies.push({id:`local-field:${state.nextArmy++}`,name:['City militia','城邦民兵'],owner:state.player,region:city.theater,men:100,morale:55,skill:1,experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
+ else {const army={id:`local-field:${state.nextArmy++}`,name:['City militia','城邦民兵'],owner:state.player,region:city.theater,men:100,morale:55,skill:1,experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};state.armies.push(army);const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name]}
  city.treasury=f.treasury;city.food=f.food;
  return true;
 }

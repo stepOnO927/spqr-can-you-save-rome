@@ -2,6 +2,8 @@
 
 ## 当前审查状态（2026-11-29）
 
+下一项审查将玩家城邦的具名财务官与守备官接入持久人物系统，分别保存身份、年龄、文化、性格、效忠及人物档案；城邦野战军使用另一位具名指挥官。官员去世、离城或改换阵营后职位空缺，真实税收／守军支出收益停止；玩家可支付八国库补任新人物。旧档补齐人物身份但不复活已空缺职位。城邦专项检查通过 34/34，托管浏览器与完整回归待验收。
+
 审查提交 `40e957d41` 为玩家生成城邦增加持久人物身份、地方文化、家族记录和主战役／地图／人物档案一致的虚构画像，并提供地图档案入口。领袖去世后，只有家谱中真实存在、已成年且身在当地的子女能够继承；否则由议会暂管。城邦自治与原战区法理归属继续分离。相关人物、城邦与画像本地检查通过 132/132；[Cloudflare 独立预览](https://71a25e2f.spqr-can-you-save-rome.pages.dev/)已成功部署。[Pages 构建、公开目录审计及三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46298629848)通过，571 个运行文件、总计 7.32 MiB、最大单文件 1.09 MiB，低于 [Cloudflare 官方 25 MiB 单文件限制](https://developers.cloudflare.com/pages/platform/limits/)。[旧 GitHub Pages 到新预览的真实罗马／汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46298629840)通过；[城邦人物、豪强、联合行动及地图专项浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46298629909)通过画像、档案、继承与不转移战区法理。[完整规则及长期模拟](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46298629853)通过 1,896/1,896，三组更长浏览器检查仍在运行。29 日在已登录的 Cloudflare 控制台核对：项目连接指定 GitHub 仓库，以 `npm run build:pages` 构建至 `dist`，正式分支为 `main`，审查分支有独立预览。没有更改正式部署配置、旧 GitHub Pages 或仓库公开状态。预览主机名的 Web Analytics 归因仍缺乏可靠数据。
 
 已发布的审查提交 `f1e4fa6fc` 的[独立 Cloudflare 预览](https://53c2ef5d.spqr-can-you-save-rome.pages.dev/)成功部署。[Pages 公开目录审计](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46295643745)通过，571 个运行文件、7.31 MiB、最大单文件 1.09 MiB；[旧站到新预览的真实存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46295643704)通过罗马／汉朝存档与三个入口；[自治停战专项浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46295643889)和[完整规则与长期模拟](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46295643754)通过，后者为 1,891/1,891。三组综合长流程当时仍在运行。
