@@ -1,0 +1,66 @@
+// End a simulated campaign through the actual UI, then grow the Legacy city
+// with only earned currency and civic decisions. No profile purse is imported.
+import assert from 'node:assert/strict';
+import {readFile,mkdir} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {chromium} from 'playwright';
+import {newGrandGame,tick} from '../engine.js';
+import {exportCampaign} from '../save-files.js';
+
+const root=resolve(import.meta.dirname,'..');
+const output=resolve(root,'outputs/legacy-earned-progression');await mkdir(output,{recursive:true});
+const campaign=newGrandGame('senate');campaign.seed=14;campaign.difficulty='standard';
+for(let month=0;month<36;month++)tick(campaign);
+assert.equal(campaign.achievementState?.finalized,false);
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
+const profile=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
+try{
+ const mapMock=`window.maplibregl={Map:class{constructor(){this.sources={};this.layers=new Set(['control','relief']);this.canvas=document.createElement('canvas')}on(name,layer,callback){if(name==='load')setTimeout(typeof layer==='function'?layer:callback,0);return this}addSource(id,data){this.sources[id]={...data,setData(x){this.data=x}}}getSource(id){return this.sources[id]}addLayer(layer){this.layers.add(layer.id)}addImage(){}getLayer(id){return this.layers.has(id)}setPaintProperty(){}setLayoutProperty(){}getCanvas(){return this.canvas}getContainer(){return document.querySelector('#map')}getZoom(){return 5.45}flyTo(){}zoomIn(){}zoomOut(){}queryRenderedFeatures(){return []}},Marker:class{constructor({element}){this.element=element}setLngLat(){return this}addTo(){document.querySelector('#map').append(this.element);return this}remove(){this.element.remove()}}}`;
+ await page.route('http://spqr.test/**',async route=>{const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));if(!file.startsWith(root+sep))return route.abort();const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'}[extname(file)]||'application/octet-stream';try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}});
+ await page.route('http://spqr.test/map-lab/vendor/maplibre-gl.js?v=5.9.0',route=>route.fulfill({status:200,contentType:'text/javascript',body:mapMock}));
+ await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.locator('#upload-save-file').setInputFiles({name:'senate-36-months.json',mimeType:'application/json',buffer:Buffer.from(exportCampaign(campaign))});
+ await page.locator('#end-campaign').click();
+ const ended=await profile();
+ assert.equal(ended.coins,570);
+ assert.equal(ended.archive.length,1);
+ assert.deepEqual(ended.achievements.map(award=>award.id).sort(),['control:40','survive:12','survive:24','survive:36']);
+ await page.locator('#upload-save-file').setInputFiles({name:'same-senate-run.json',mimeType:'application/json',buffer:Buffer.from(exportCampaign(campaign))});
+ await page.locator('#end-campaign').click();
+ assert.equal((await profile()).coins,570,'reimporting and finalizing the same run must not pay again');
+ await page.reload({waitUntil:'domcontentloaded'});
+ assert.equal((await profile()).coins,570);
+ await page.goto('http://spqr.test/legacy/',{waitUntil:'domcontentloaded'});
+ assert.equal(await page.locator('.city-building.built').count(),3);
+ await page.screenshot({path:resolve(output,'before.png')});
+ await page.locator('#nav-shop').click();
+ await page.locator('[data-buy="camp"]').click();
+ assert.equal((await profile()).coins,270);
+ await page.locator('#nav-city').click();
+ await page.locator('[data-building="curia"]').click();
+ await page.locator('[data-petition="doorway"][data-choice="0"]').click();
+ await page.locator('[data-petition="grain"][data-choice="0"]').click();
+ assert.equal((await profile()).coins,410);
+ await page.locator('#nav-shop').click();
+ await page.locator('[data-buy="museum"]').click();
+ const grown=await profile();
+ assert.equal(grown.coins,285);
+ assert.deepEqual(grown.rewards.filter(key=>key.startsWith('museum:')).sort(),['museum:halls-3','museum:objects-3','museum:objects-6']);
+ assert.ok(grown.buildings.includes('camp')&&grown.buildings.includes('museum'));
+ assert.equal(grown.rewards.filter(key=>key.startsWith('petition:')).length,2);
+ await page.locator('#nav-city').click();
+ assert.equal(await page.locator('.city-building.built').count(),5);
+ await page.screenshot({path:resolve(output,'after.png')});
+ await page.locator('#nav-lang').click();
+ assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+ await page.reload({waitUntil:'domcontentloaded'});
+ const restored=await profile();
+ assert.equal(restored.coins,285);
+ assert.equal(restored.buildings.length,5);
+ assert.equal(restored.achievements.length,4);
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({months:36,earned:420,buildings:restored.buildings,remaining:restored.coins,achievements:restored.achievements.length,language:'zh',errors,missing}));
+}finally{await browser.close()}
