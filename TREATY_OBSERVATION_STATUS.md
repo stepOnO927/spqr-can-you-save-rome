@@ -1,75 +1,30 @@
-# Observer-specific treaty records — development status
+# Dated treaty records and correspondence
 
-This change is in development and must not replace the verified public beta until its cloud gates and player flows pass.
+This branch is not release certified until its GitHub cloud checks and player flows pass. It preserves the existing campaign and terrain-map handoff.
 
-The existing diplomatic knowledge records now retain each participant's signed copy. Automatic frontier observation does not overwrite participant copies from world truth. Actual agreements, alliances and coalitions remain the simulation's real effect records. The existing mailbox's scheduled events and couriers carry dated renunciation or departure notices; loss leaves stale beliefs. No independent diplomacy database or delivery queue is introduced.
+## Player behavior
 
-A local renunciation closes that court's copy immediately and arranges a fallible institutional notice. The other court's recorded promise and standing remain unchanged until receipt. The true relation penalty is held back from that observer's relation projection, and its private political memory changes only when the notice arrives. Explicitly renouncing a stale copy is still a local public decision and carries the stated cost, so the action does not reveal whether a remote renunciation already occurred. Own hostilities and a recorded term's expiry are local grounds to end a copy without a remote oracle.
+- Government lists the player's held agreement, alliance and coalition papers, with dates and stale-record warnings. The same actions remain reachable from the terrain map.
+- A proposal costs the stated courier fee. Acceptance travels back before the initiating court signs and pays its own treaty cost. Each recipient receives a separately fallible signed copy; human and AI courts follow the same sequence.
+- Renunciation closes the acting court's paper immediately and posts a real mailbox notice. A distant participant retains its old paper until that notice, a later dated inquiry answer, its own withdrawal, its own hostilities, or the known term's expiry changes its record.
+- Paid record inquiries use the existing inquiry system. Replies can be refused, absent, lost or outdated. The answering court shares its own dated claim, not the world's hidden contract. Repeated reports of one notice do not duplicate political memory.
+- A refused military frontier is retained as an actual encounter. The formal paper remains visible, but movement planning stops relying on its passage promise until a strictly later dated confirmation arrives.
+- Old native treaty letters already in transit retain their physical couriers. On actual return of acceptance they enter the same local-signature and signed-copy protocol. They cannot invoke an instant treaty callback, invent a dispatch fee, or charge twice after loading.
 
-Government, the atlas's estimates and war controls, the power network, opportunity signatures, operational partners, frontier reactions and major diplomatic/character decision paths are being moved to these records. Legacy active documents are captured once on migration; pending proposals are not invented as signed copies. Unknown foreign survival is no longer a reason to remove an opportunity from an observer's reported candidate list. Scout warnings carry dispatch-time credibility rather than looking up a remote sender's later state.
+## Simulation and information
 
-Remaining work before completion: verify every creation/mutation path and fixture expresses actual local knowledge; isolate confirmation/ratification observations in the existing proposal protocols; complete actual execution versus belief checks for war, access and aid; finish player-facing dated status and inquiry flows, old-save behavior and cloud browser evidence. Broad tests may reveal remaining direct-world reads and will be fixed without weakening the information invariant. This document is not a claim that all treaty privacy or Phase IX is complete.
-# Signing protocol follow-up (not yet release certified)
+The existing diplomaticKnowledge records hold participant papers; the existing actual agreements, alliances and coalitions still govern real effects. Frontier observation does not refresh participant papers from world truth. No parallel diplomacy database or courier queue is introduced.
 
-The returned acceptance is now ratified at the initiating court. The initiating
-court pays its own cost at that known local decision and keeps its signed paper.
-The recipient gains a copy only after a separate, fallible two-month journey,
-for AI recipients and human recipients alike. A lost copy does not become a
-sender-side failure or a refund. Paper records are dated claims; an unseen
-foreign legal impossibility can prevent actual privileges without rewriting the
-sender's received acceptance. Legacy pending confirmations preserve consent and
-remaining travel, without inventing an earlier payment or receipt.
+Government, war controls, the power network, opportunity signatures, operational partners, frontier reactions, character choices and market preparation use received evidence and the acting court's own records. Actual encounters independently check the responding controller's permission. A hidden foreign impossibility cannot rewrite the initiator's already received acceptance into an inexplicable refusal.
 
-This changes the timing of incoming human proposals: the sender ratifies and
-pays when the acceptance returns (normally month four), rather than being
-charged remotely when the human receives confirmation (normally month six).
-Human commitments remain absent from their records until the signed copy
-arrives. The government ledger and correspondence explain unconfirmed receipt.
-Formal renunciations now use the existing urgent courier policy, preserving
-route-dependent travel and real loss instead of forcing delivery.
+Coalition signatories independently sign and pay their own dues on receipt. A missing charter cannot command a foreign budget or army. Contribution policies and amounts dispatched follow each paying court's held charter; hidden dissolution or a distant court's disappearance cannot silently cancel its spending. Actual missing recipients receive no resources; dispatches toward them are lost without an automatic refund or a magical report to the source. Periodic military aid similarly follows a dated known war and the provider's own promise and reserves. These resource transfers retain the existing campaign's periodic accounting abstraction.
 
-Coalition follow-up: the leader signs its dated charter after all acceptances
-return. Members receive independent fallible copies, then sign and pay their
-own five-treasury dues locally. Unreceived charters cannot command another
-court's wallet or army. A court unable to sign posts a fallible departure notice;
-the leader's already received result is not rewritten. Contribution policies
-travel in dated acceptances and are not rebuilt from later foreign resources.
-These changes are undergoing cloud verification.
+Active legacy documents gain stable identifiers and migrate once as previously known papers. Pending offers do not become signed documents. New proposal identifiers reserve surviving references even when an old queue counter was lost. Existing Main portrait, dynasty, army-composition, market and campaign changes are preserved.
 
-Passage follow-up: march planning uses the army's received permission. The
-controller actually encountered at arrival decides whether entry is allowed.
-Refusal produces a frontier observation; travel ticks do not consult hidden
-changes to a remote controller's permission.
+## Verification
 
-Execution follow-up: market-access diplomacy now dispatches the existing
-fallible agreement proposal instead of creating instant AI treaties. Planning
-uses received control, treaty and standing records; actual market encounters
-still check the responding controller's permission. Intelligence exchanges use
-the requesting court's copies for dispatch and the responding court's own
-copies when preparing its sealed answer. Periodic aid and civic expenditure
-follow the paying court's records; aid requires a dated known war, rather than
-an unreported foreign war. Legacy agreements receive stable identifiers before
-copies migrate. These changes still require their new cloud validation.
+All simulation, build and browser checks run on GitHub-hosted runners. Coverage includes hidden-world invariance, dated notices, real seeded courier loss, bilateral and coalition signatures, old saves, inquiries, refusal at a frontier, both campaign views and 1920x1080 screenshots. The extended cloud gate also runs six multi-country scenarios across six seeds plus deterministic replay, and eight 36-month development campaigns with recorded timings and save sizes.
 
-Status follow-up: Government exposes paid record inquiries for held agreements,
-full alliances and coalitions. These reuse the existing inquiry courier, with
-months of travel, refusal, silence and loss. The responding court shares its
-own dated paper; it does not query today's real contract. Only a delivered
-answer updates the receiver's record. Repeated reports of the same withdrawal
-and its original notice share an observation token, preventing duplicate
-political memory. A later positive answer cannot reverse our own withdrawal.
-AI courts can also inquire about old copies through the existing bounded
-inquiry cycle. A dedicated cloud browser flow covers payment, save/load,
-both-map handoff, awaiting-reply restrictions, dated inbox and help.
+The standard-mode supply gate requires an actually playable supplied opening for each of six seeds, recording all tested standing-order alternatives and failures. It does not promise one fixed order survives every autonomous enemy reaction. The separate travel-mode six-seed supply requirement is retained. No simulated funds, troops or foreign decisions are changed to satisfy these diagnostics.
 
-The long-campaign gate now checks a supplied standard-mode opening for each
-of six seeds using the existing player orders and all recorded alternatives.
-It retains every failed unchanged-order trace. It no longer assumes one fixed
-standing order guarantees survival against all autonomous foreign decisions;
-the travel-mode six-seed supply requirement is unchanged. No simulated funds,
-troops or foreign decisions are altered to satisfy this diagnostic.
-
-Still required before release: complete the execution audit and review the new
-inquiry flow; full browser gates and actual beta verification. This is not
-a claim that the entire privacy audit or the user's overall goal is complete.
-
+Release requires final-head cloud checks, review and verification of the actual public beta. Passing this branch's checks alone is not a declaration that every historical development directive is complete.
