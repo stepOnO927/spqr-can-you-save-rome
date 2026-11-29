@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, upgradeSave, tick, forecastEconomy, region} from '../engine.js';
+import {configureStartingDifficulty} from '../difficulty.js';
 import {localEntity, localEntityRevenue, localContactQuote, offerLocalContact, advanceLocalEntities, localSiegeQuote, besiegeLocalEntity, localAdministrationQuote, startLocalAdministration} from '../local-polities.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
+import {startLocalCampaign} from '../local-campaign.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
 
 test('Massilia is an independent city inside, not the owner of, Narbonensis', () => {
   const state = newGame('caesar'), city = localEntity(state, 'massilia');
@@ -12,6 +15,51 @@ test('Massilia is an independent city inside, not the owner of, Narbonensis', ()
   assert.equal(city.legalSovereign, 'massilia');
   assert.equal(city.theater, 'narbo');
   assert.equal(localEntityRevenue(state, 'caesar'), 0);
+});
+
+test('a threatened nonplayer city pays for its own defense envoy and gains finite siege aid',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),owner=region(state,city.theater).owner;
+ state.relations[[city.id,peer.id].sort().join(':')]=30;
+ state.armies.push({id:'foreign-threat',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});
+ state.month=4;const treasury=city.treasury;
+ advanceLocalEntities(state);
+ assert.equal(city.treasury,treasury-5);assert.deepEqual([city.npcPeerDefenseOffer.host,city.npcPeerDefenseOffer.remaining],[peer.id,2]);
+ startLocalCampaign(state,'generated:africa');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true,'an AI envoy can coexist with another playable city');
+ state.month=5;advanceLocalEntities(state);assert.equal(city.npcPeerDefenseOffer.remaining,1);
+ state.month=6;advanceLocalEntities(state);
+ assert.equal(city.npcPeerDefenseOffer,null);assert.equal(city.lastNpcDefenseOutcome.accepted,true);
+ assert.equal(city.peerDefenseRights[peer.id],peer.peerDefenseRights[city.id]);
+ assert.equal(region(state,city.theater).owner,owner);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ state.factions.caesar.food=50;
+ state.armies.push({id:'city-sieger',name:['Siege army','围城军'],owner:'caesar',region:city.theater,men:10000,morale:70,skill:3,experience:0,commander:['Captain','军官'],move:null,siege:null});
+ assert.equal(besiegeLocalEntity(state,city.id,'city-sieger','caesar').ok,true);
+ const peerFood=peer.food,peerMilitia=peer.militia;
+ state.month=7;advanceLocalEntities(state);
+ assert.equal(city.lastDefenseAid.peerId,peer.id);assert.equal(peer.food,peerFood-2);
+ assert.equal(peer.militia,peerMilitia-city.lastDefenseAid.soldiers);
+ assert.equal(state.armies.find(unit=>unit.id==='city-sieger').siege.localEntityId,city.id);
+ assert.equal(region(state,city.theater).owner,owner);
+});
+
+test('an AI city defense envoy can be refused after a neighbor loses autonomy',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+ state.relations[[city.id,peer.id].sort().join(':')]=30;
+ state.armies.push({id:'foreign-threat',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});
+ state.month=4;const treasury=city.treasury;advanceLocalEntities(state);
+ assert.equal(city.npcPeerDefenseOffer.host,peer.id);
+ const broken=structuredClone(state);localEntity(broken,city.id).npcPeerDefenseOffer.host='__proto__';
+ assert.ok(startupDiagnostics(broken).warnings.some(item=>item.code==='invalid-local-defense-envoy'));
+ startLocalCampaign(state,'generated:africa');
+ const invalid=structuredClone(state);localEntity(invalid,city.id).npcPeerDefenseOffer.host='__proto__';
+ assert.equal(validPlayableCampaign(invalid),false);
+ const noReply=structuredClone(state);localEntity(noReply,city.id).npcPeerDefenseOffer=null;
+ peer.controller='caesar';localEntity(noReply,peer.id).controller='caesar';
+ for(const month of [5,6]){state.month=month;noReply.month=month;advanceLocalEntities(state);advanceLocalEntities(noReply)}
+ assert.equal(city.lastNpcDefenseOutcome.accepted,false);assert.equal(city.peerDefenseRights?.[peer.id],undefined);
+ assert.equal(city.treasury,localEntity(noReply,city.id).treasury,'the rejected reply does not refund the dispatched courier');
+ assert.ok(city.treasury<=treasury-5);
 });
 
 test('port access is negotiated with cost, travel time, refusal and no sovereignty transfer', () => {

@@ -114,6 +114,9 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
     if(entity.type!=='city_state'||!peer||peer.type!=='city_state'||peerId===entity.id||!Number.isInteger(until)||until>s.year*12+s.month+24)add('warning','invalid-local-defense-compact',`${base}.peerDefenseRights.${peerId}`,String(entity.id));
     else if(active&&(entity.controller!==entity.id||peer.controller!==peer.id||peer.peerDefenseRights?.[entity.id]!==until))add('warning','broken-local-defense-compact',`${base}.peerDefenseRights.${peerId}`,String(entity.id));
    }
+   const defenseOffer=entity.npcPeerDefenseOffer;
+   if(defenseOffer&&(entity.type!=='city_state'||localById.get(defenseOffer.host)?.type!=='city_state'||defenseOffer.host===entity.id||!Number.isInteger(defenseOffer.remaining)||defenseOffer.remaining<1||defenseOffer.remaining>2||!Number.isInteger(defenseOffer.lastAdvancedAt)||defenseOffer.lastAdvancedAt<s.year*12+s.month-2||defenseOffer.lastAdvancedAt>s.year*12+s.month))add('warning','invalid-local-defense-envoy',`${base}.npcPeerDefenseOffer`,String(entity.id));
+   if(entity.lastNpcDefenseAt!=null&&(!Number.isInteger(entity.lastNpcDefenseAt)||entity.lastNpcDefenseAt>s.year*12+s.month))add('warning','invalid-local-defense-envoy-date',`${base}.lastNpcDefenseAt`,String(entity.id));
    if(!Number.isFinite(entity?.militia)||entity.militia<0)add('fatal','invalid-local-militia',`${base}.militia`,String(entity?.militia));
    const strongmanForm=entity?.type!=='strongman'||factionIds.has(entity.legalSovereign)&&(
     !entity.independentFactionId&&entity.claimedSovereignty===false&&entity.government==='personal_following'||

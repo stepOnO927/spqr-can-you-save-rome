@@ -32,6 +32,8 @@ export function validPlayableCampaign(data){
   if(rights!=null&&(Array.isArray(rights)||typeof rights!=='object'||Object.entries(rights).length>30||Object.entries(rights).some(([id,until])=>id===site.id||!siteIds.has(id)||!Number.isInteger(until)||until<data.localCampaign.startedAt||until>data.year*12+data.month+24)))return false;
   const aid=site.siege?.defenseAidFrom;
   if(aid!=null&&(!Array.isArray(aid)||aid.length>30||new Set(aid).size!==aid.length||aid.some(id=>typeof id!=='string'||!siteIds.has(id))))return false;
+  const npc=site.npcPeerDefenseOffer;
+  if(npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||npc.lastAdvancedAt<data.year*12+data.month-2||npc.lastAdvancedAt>data.year*12+data.month))return false;
   const recent=site.lastDefenseAid;
   return recent==null||!Array.isArray(recent)&&typeof recent==='object'&&siteIds.has(recent.peerId)&&recent.peerId!==site.id&&recent.food===2&&Number.isInteger(recent.soldiers)&&recent.soldiers>=0&&recent.soldiers<=200&&Number.isInteger(recent.year)&&Number.isInteger(recent.month)&&recent.month>=1&&recent.month<=12&&recent.year*12+recent.month<=data.year*12+data.month;
  });

@@ -98,6 +98,10 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
 
 const now = state => state.year * 12 + state.month;
 const threatenedByHostEnemy=(state,entity,host)=>state.armies.some(army=>army.region===entity.theater&&army.owner!==host&&army.men>entity.militia&&army.men>0&&state.wars.some(war=>war.includes(host)&&war.includes(army.owner)));
+const localCityRelation=(state,a,b)=>state.relations?.[[a,b].sort().join(':')]??0;
+const localCityRouteOpen=(state,city,peer)=>city.theater===peer.theater||ROUTES.some(([a,b])=>a===city.theater&&b===peer.theater||b===city.theater&&a===peer.theater)&&[city.theater,peer.theater].every(id=>nonMilitaryAccessStatus(state,city.id,id,undefined,'commercial').allowed);
+const localCityThreat=(state,city)=>!!city.siege||state.armies.some(army=>army.region===city.theater&&army.owner!==city.id&&army.owner!==state.regions.find(region=>region.id===city.theater)?.owner&&army.men>city.militia&&army.men>0);
+const localDefenseTrust=peer=>5+Math.min(10,Math.max(0,peer.strategy||0))+({cautious:12,pragmatic:-6,bold:-4,ambitious:6}[peer.ruler?.personality]||0);
 const SUPPLY_FOOD = 6, SUPPLY_PRICE = 10, SUPPLY_COURIER = 2;
 const roll = entity => {
   entity.seed = (Math.imul(entity.seed, 1664525) + 1013904223) >>> 0;
@@ -848,6 +852,19 @@ export function advanceLocalEntities(state) {
         if(accepted){court.treasury-=6;entity.treasury+=6;entity.overlord=offer.host}
         entity.lastNpcProtectorateOutcome={host:offer.host,accepted:!!accepted,year:state.year,month:state.month};
         entity.npcProtectorateOffer=null;
+      }
+    }
+    if(entity.procedural&&entity.type==='city_state'&&state.localCampaign?.id!==entity.id&&entity.controller===entity.id&&!entity.overlord&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&entity.strategy>=4&&entity.treasury>=5&&entity.food>=6&&entity.militia>=200&&state.month%3===1&&!entity.npcPeerDefenseOffer&&now(state)-(entity.lastNpcDefenseAt??-Infinity)>=12&&localCityThreat(state,entity)){
+      const neighbors=state.regions.flatMap(place=>place.localEntities||[]).filter(peer=>peer.type==='city_state'&&peer.id!==entity.id&&peer.id!==state.localCampaign?.id&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&!(entity.peerDefenseRights?.[peer.id]>now(state))&&localCityRouteOpen(state,entity,peer)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
+      neighbors.sort((a,b)=>localCityRelation(state,entity.id,b.id)-localCityRelation(state,entity.id,a.id)||b.militia-a.militia||a.id.localeCompare(b.id));
+      if(neighbors.length){entity.treasury-=5;entity.npcPeerDefenseOffer={host:neighbors[0].id,remaining:2,lastAdvancedAt:now(state)};entity.lastNpcDefenseAt=now(state)}
+    }
+    if(entity.npcPeerDefenseOffer&&entity.npcPeerDefenseOffer.lastAdvancedAt!==now(state)){
+      const offer=entity.npcPeerDefenseOffer;offer.lastAdvancedAt=now(state);
+      if(--offer.remaining<=0){
+        const peer=localEntity(state,offer.host),accepted=!!(peer&&entity.controller===entity.id&&entity.militia>=200&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&localCityRouteOpen(state,entity,peer)&&localCityRelation(state,entity.id,peer.id)>=localDefenseTrust(peer)-(localCityThreat(state,entity)?10:0)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
+        if(accepted){const until=now(state)+24;entity.peerDefenseRights||={};peer.peerDefenseRights||={};entity.peerDefenseRights[peer.id]=until;peer.peerDefenseRights[entity.id]=until}
+        entity.lastNpcDefenseOutcome={host:offer.host,accepted,year:state.year,month:state.month};entity.npcPeerDefenseOffer=null;
       }
     }
     if(entity.procedural&&!entity.proceduralVillage&&entity.controller===entity.id&&!entity.siege){
