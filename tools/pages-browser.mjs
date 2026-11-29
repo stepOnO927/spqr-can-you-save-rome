@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{
 async function open(url){
   const page=await browser.newPage({acceptDownloads:true,viewport:{width:1920,height:1080}});
   await page.route(/cloudflareinsights\.com|googletagmanager\.com/,route=>route.abort());
-  page.on('pageerror',error=>failures.push(`${url}: ${error.message}`));
+  page.on('pageerror',error=>{const message=`${url}: ${error.stack||error.message}`;failures.push(message);console.error(`BROWSER_PAGE_ERROR ${message}`)});
   page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).origin===new URL(url).origin&&!response.url().endsWith('/favicon.ico'))failures.push(`${response.status()} ${response.url()}`)});
   const response=await page.goto(url,{waitUntil:'domcontentloaded'});
   assert.equal(response.status(),200,url);
@@ -50,6 +50,7 @@ try{
   await main.close();
 
   const atlas=await open(base+'/map-lab/');
+  await atlas.locator('#start-overlay:not([hidden])').waitFor({timeout:15000}).catch(async error=>{throw Error(`Map Lab startup failed: ${error.message}; page errors: ${failures.join(' | ')}; status: ${await atlas.locator('#status').textContent().catch(()=>'<unavailable>')}`)});
   await atlas.locator('#start-free').click();
   await atlas.locator('#status').waitFor({state:'hidden',timeout:30000});
   await atlas.locator('#save').click();

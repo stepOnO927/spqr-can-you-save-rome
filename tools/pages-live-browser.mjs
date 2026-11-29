@@ -81,11 +81,15 @@ try {
  await atlas.locator('#start-load').click();
  await atlas.locator('#start-overlay').waitFor({state:'hidden',timeout:30000});
  assert.equal(await atlas.evaluate(() => localStorage.getItem('spqr-save-1')), romanSave);
+ assert.equal(await atlas.locator('script[src*="cloudflareinsights.com/beacon.min.js"]').count(), 1, 'Map Lab has one beacon');
+ await atlas.locator('#map-mode').selectOption('access');
+ await atlas.locator('#map-mode').selectOption('trade');
  await atlas.close();
 
  const eastern = await open(route(target, 'han/'));
  await eastern.locator('#load').click();
  await eastern.locator('#campaignTitle').filter({hasText:/Western Han Empire|西汉/}).waitFor();
+ assert.equal(await eastern.locator('script[src*="cloudflareinsights.com/beacon.min.js"]').count(), 1, 'Han campaign has one beacon');
  assert.doesNotMatch(await eastern.locator('#chronicle').innerText(), /%NAME%/);
  await eastern.close();
 
