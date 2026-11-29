@@ -16,8 +16,15 @@ try{
  const political=await page.locator('.grand-frontier.outer').count();
  assert.equal(await page.locator('.grand-area').count(),121);
  assert.equal(political,52,'the opening grand map should expose only opposing faction frontiers');
+ for(let i=0;i<4;i++)await page.locator('#zoom-in').click();
+ assert.equal(await page.locator('.grand-map.overview').count(),0,'local zoom should leave overview styling');
+ const resting=await page.locator('.grand-area:not(.selected):not(.reachable)').first().evaluate(element=>getComputedStyle(element).strokeOpacity);
+ const selected=await page.locator('.grand-area.selected').first().evaluate(element=>getComputedStyle(element).strokeOpacity);
+ assert.equal(resting,'0','internal operational lines should rest invisibly over terrain');
+ assert.equal(selected,'1','the selected operational territory must keep an outline');
  await page.locator('#terrain-map').click();
  assert.equal(await page.locator('.grand-frontier.outer').count(),political);
+ assert.equal(await page.locator('.grand-area:not(.selected):not(.reachable)').first().evaluate(element=>getComputedStyle(element).strokeOpacity),'0');
  await page.locator('#lang').click();
  assert.equal(await page.locator('.grand-frontier.outer').count(),political);
  await page.setViewportSize({width:390,height:844});
@@ -32,5 +39,5 @@ try{
  assert.match(await page.locator('[data-building-reference="reservoir"]').innerText(),/Aptera[\s\S]*Hellenistic origins[\s\S]*later alterations/);
  assert.deepEqual(errors,[]);
  assert.deepEqual(missing,[]);
- console.log(JSON.stringify({base,frontiers:political,terrain:true,chinese:true,mobile:true,reservoir:true,errors,missing}));
+ console.log(JSON.stringify({base,frontiers:political,terrain:true,localBoundaries:{resting,selected},chinese:true,mobile:true,reservoir:true,errors,missing}));
 }finally{await browser.close()}
