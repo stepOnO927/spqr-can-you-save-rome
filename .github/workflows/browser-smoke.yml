@@ -206,7 +206,6 @@ jobs:
               node tools/generated-local-polities-smoke.mjs
               node tools/local-campaign-smoke.mjs
               node tools/village-petition-smoke.mjs
-              node tools/village-foothold-smoke.mjs
               node tools/italian-towns-smoke.mjs
               node tools/strongman-charter-smoke.mjs
               node tools/nomadic-camp-smoke.mjs
@@ -305,6 +304,26 @@ jobs:
         with:
           name: roman-defeat-mobile-evidence
           path: roman-defeat-mobile-server.log
+
+  village-development:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > village-development-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/village-foothold-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: village-development-evidence
+          path: village-development-server.log
 
   neutrality:
     runs-on: ubuntu-latest
