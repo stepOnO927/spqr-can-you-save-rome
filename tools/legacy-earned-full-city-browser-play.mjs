@@ -31,7 +31,15 @@ try{
   const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
   if(!file.startsWith(root+sep))return route.abort();
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
-  try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+  try{
+   let body=await readFile(file);
+   if(pathname==='/legacy/race.js'){
+    const source=body.toString(),needle='raf=requestAnimationFrame(frame);return {stop:cleanup,control:';
+    assert.ok(source.includes(needle),'race control must be observable during the earned-profile browser test');
+    body=Buffer.from(source.replace(needle,'raf=requestAnimationFrame(frame);return globalThis.__spqrRace={stop:cleanup,control:'));
+   }
+   await route.fulfill({status:200,contentType:mime,body});
+  }catch{await route.fulfill({status:404,body:'Not found'})}
  });
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(new URL('/legacy/',base).href,{waitUntil:'domcontentloaded',timeout:60000});
@@ -106,6 +114,36 @@ try{
  await page.locator('[data-building="museum"]').click();
  await page.locator('[data-feature="captured-standard"]').click();
  assert.deepEqual((await profile()).featuredArtifacts,['captured-standard']);
+ await page.locator('#back-city').click();
+ await page.locator('[data-building="circus"]').click();
+ const beforeRace=(await profile()).coins;
+ await page.locator('#race-start').click();
+ const race=await page.evaluate(async()=>{
+  const racer=globalThis.__spqrRace;
+  if(!racer)throw Error('The earned-profile Circus did not start a real race');
+  racer.control('ArrowUp',true);
+  let right=false,left=false;
+  const started=performance.now();
+  while(!racer.ended&&performance.now()-started<55000){
+   const s=racer.snapshot(),theta=Math.atan2((s.y-215)/145,(s.x-380)/260),next=theta+.22;
+   const desired=Math.atan2(215+145*Math.sin(next)-s.y,380+260*Math.cos(next)-s.x);
+   let difference=desired-s.heading;
+   while(difference>Math.PI)difference-=Math.PI*2;
+   while(difference<-Math.PI)difference+=Math.PI*2;
+   const turnRight=difference>.045,turnLeft=difference<-.045;
+   if(turnRight!==right){racer.control('ArrowRight',turnRight);right=turnRight}
+   if(turnLeft!==left){racer.control('ArrowLeft',turnLeft);left=turnLeft}
+   await new Promise(requestAnimationFrame);
+  }
+  racer.control('ArrowUp',false);
+  return {ended:racer.ended,...racer.snapshot()};
+ });
+ assert.ok(race.ended,`earned-profile Circus race did not finish: ${JSON.stringify(race)}`);
+ assert.match(await page.locator('#race-result').innerText(),/Finished [1-4]\/5/);
+ const raceProfile=await profile();
+ assert.equal(raceProfile.race.runs,1);
+ assert.ok(raceProfile.coins>beforeRace,'the finished race must award earned Laurels');
+ assert.equal(raceProfile.rewards.filter(key=>key.startsWith('race:')).length,1);
  const activityBalance=(await profile()).coins;
  assert.ok(activityBalance>15,'earned activities should fund later city visits');
  await page.reload({waitUntil:'domcontentloaded'});
@@ -124,6 +162,7 @@ try{
  assert.deepEqual(restored.rewards.filter(key=>key.startsWith('museum:')).sort(),['museum:halls-3','museum:halls-5','museum:objects-3','museum:objects-6']);
  assert.equal(restored.rewards.filter(key=>key==='dossier:harbor-seal').length,1);
  assert.equal(restored.rewards.filter(key=>key==='legal:tiber-boundary').length,1);
+ assert.equal(restored.race.runs,1);assert.equal(restored.rewards.filter(key=>key.startsWith('race:')).length,1);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({campaigns:10,months,earnedLaurels:4350,buildings:restored.buildings.length,afterPurchases:15,afterActivities:restored.coins,language:'zh',errors,missing}));
+ console.log(JSON.stringify({campaigns:10,months,earnedLaurels:4350,buildings:restored.buildings.length,afterPurchases:15,afterActivities:restored.coins,raceRuns:restored.race.runs,raceFavor:race.favor,language:'zh',errors,missing}));
 }finally{await browser.close()}
