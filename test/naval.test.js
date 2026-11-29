@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,tick,moveArmy,cancelMarch,previewMarch,upgradeSave,aiTurn,startConstruction,resolveBattle as resolveLandBattle} from '../engine.js';
-import {SEA_ZONES,seaRoute,portZone,isPortBlockaded,queueShip,cancelShipConstruction,mergeFleets,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,navalJobEffect,advanceNaval,resolveBattle,reportedHostileFleets,reportedNonHostileFleets,accessibleFleet,supportPirates,toggleTradeRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeep,fleetUpkeepDue,wagonSupplyPlan,dispatchWagonSupply,harborTradeCapacity,settleMerchantDispute} from '../naval.js';
+import {SEA_ZONES,seaRoute,portZone,isPortBlockaded,queueShip,cancelShipConstruction,mergeFleets,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,navalJobEffect,advanceNaval,resolveBattle,reportedHostileFleets,reportedNonHostileFleets,reportedTransportDanger,accessibleFleet,supportPirates,toggleTradeRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeep,fleetUpkeepDue,wagonSupplyPlan,dispatchWagonSupply,harborTradeCapacity,settleMerchantDispute} from '../naval.js';
 import {tradeCard,renderNavalPanel} from '../map-lab/naval-ui.js';
 import {developmentPanel,constructionPanel} from '../development-ui.js';
 import {advanceDevelopment} from '../development.js';
@@ -779,17 +779,24 @@ test('blockaded AI fleet uses dated hostile range before a sortie and reinforces
  const cautious=reported.naval.fleets.find(f=>f.id==='caesar-adriatic');
  assert.equal(cautious.port,'cisalpine');assert.equal(cautious.order,null);
  const harborReport=reported.naval.intel.caesar['senate-adriatic'];
- assert.deepEqual([harborReport.source,harborReport.year,harborReport.month,harborReport.confidence,harborReport.range],['harbor',reported.year,reported.month,'low',[8,12]]);
+ assert.deepEqual([harborReport.source,harborReport.year,harborReport.month,harborReport.confidence,harborReport.range,harborReport.warshipRange],['harbor',reported.year,reported.month,'low',[8,12],[7,9]]);
  assert.deepEqual(reported.naval.queues.filter(q=>q.owner==='caesar').map(q=>[q.port,q.type]),[['cisalpine','trireme']]);
  const screen=lang=>{reported.player='caesar';const content={innerHTML:'',insertAdjacentHTML(_position,html){this.innerHTML+=html}},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};renderNavalPanel({state:reported,lang,root,section:'intelligence',onAction:()=>{},onZone:()=>{},onPort:()=>{}});return content.innerHTML};
- assert.match(screen('en'),/Harbor watch.*Estimated ships 8–12.*Confidence Low/);
- assert.match(screen('zh'),/港口瞭望.*估计船数 8–12.*可信度 低/);
+ assert.match(screen('en'),/Harbor watch.*Estimated ships 8–12.*Estimated warships 7–9.*Confidence Low/);
+ assert.match(screen('zh'),/港口瞭望.*估计船数 8–12.*估计战船 7–9.*可信度 低/);
  reported.player='senate';
  const restored=upgradeSave(structuredClone(reported));
  advanceNaval(restored);
  assert.equal(restored.naval.queues.filter(q=>q.owner==='caesar'&&q.port==='cisalpine').length,1,'a save reload must not duplicate the reinforcement order');
  const unknown=prepare();advanceNaval(unknown);
  assert.equal(unknown.naval.fleets.find(f=>f.id==='caesar-adriatic').order?.kind,'intercept','a weaker observed blockade permits a sortie');
+ const merchantHeavy=prepare();const merchantBlockader=merchantHeavy.naval.fleets.find(f=>f.id==='senate-adriatic');
+ merchantBlockader.ships.trireme=1;merchantBlockader.ships.merchant=12;merchantBlockader.sailors=1000;
+ assert.equal(isPortBlockaded(merchantHeavy,'cisalpine'),true);
+ advanceNaval(merchantHeavy);
+ assert.deepEqual(merchantHeavy.naval.intel.caesar[merchantBlockader.id].warshipRange,[0,2]);
+ assert.equal(merchantHeavy.naval.fleets.find(f=>f.id==='caesar-adriatic').order?.kind,'intercept','merchant hulls must not be mistaken for warships');
+ assert.deepEqual(upgradeSave(structuredClone(merchantHeavy)).naval.intel.caesar[merchantBlockader.id].warshipRange,[0,2],'the estimated warship range survives a save reload');
  const stale=prepare();stale.month=6;
  stale.naval.intel.caesar={'senate-adriatic':{owner:'senate',zone:'adriatic',year:stale.year,month:1,source:'recon',range:[8,12]}};
  advanceNaval(stale);
@@ -811,13 +818,23 @@ test('a stronger blockade produces current harbor estimates across eight campaig
   tick(s);
   assert.equal(isPortBlockaded(s,'cisalpine'),true);
   const intel=s.naval.intel.caesar[blockader.id];
-  assert.deepEqual([intel.year,intel.month,intel.source,intel.confidence,intel.range],[s.year,s.month,'harbor','low',[8,12]]);
+  assert.deepEqual([intel.year,intel.month,intel.source,intel.confidence,intel.range,intel.warshipRange],[s.year,s.month,'harbor','low',[8,12],[7,9]]);
   const defender=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
   assert.equal(defender.port,'cisalpine','an outmatched AI fleet should not make a blind sortie while the blockade is observed');
   assert.equal(defender.order,null);
   if(turn===3)s=upgradeSave(structuredClone(s));
  }
  assert.equal(s.naval.fleets.find(f=>f.id==='caesar-adriatic').ships.trireme,3,'the shipyard reinforcement joins the fleet after construction time');
+});
+test('transport danger uses an approximate warship estimate when a sighted fleet carries many merchants',()=>{
+ const s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy');unit.region='italiaS';unit.men=1200;
+ const destination=s.regions.find(r=>r.id==='epirus');
+ assert.ok(accessibleFleet(s,'senate',unit.region,unit.men));
+ const report={owner:'caesar',zone:'adriatic',year:s.year,month:s.month,source:'recon',range:[13,17],warshipRange:[0,2],confidence:'medium'};
+ s.naval.intel.senate={'caesar-adriatic':report};
+ assert.equal(reportedTransportDanger(s,unit,destination),false,'civilian hulls do not make the sea crossing appear warship-heavy');
+ delete report.warshipRange;
+ assert.equal(reportedTransportDanger(s,unit,destination),true,'an older save without composition retains the conservative total-hull estimate');
 });
 test('sea transport needs an idle fleet and arrives with its vessels',()=>{
  const s=newGrandGame('senate'),army=s.armies.find(a=>a.id==='italy');army.region='italiaS';const target='t075',fleet=s.naval.fleets.find(f=>f.owner==='senate');s.naval.fleets.find(f=>f.owner==='caesar').zone='ligurian';assert.equal(previewMarch(s,army.id,target).ok,true);assert.equal(moveArmy(s,army.id,target).ok,true);assert.equal(fleet.order.kind,'transport');assert.equal(accessibleFleet(s,'senate','italiaS',army.men),undefined);for(let i=0;i<4&&army.region!==target;i++)tick(s);assert.equal(army.region,target);assert.equal(fleet.port,target)
@@ -886,7 +903,7 @@ test('naval reconnaissance can miss, observe approximately or evade a real encou
   return {s,scout,messages,sighting:reportedHostileFleets(s,'senate').find(r=>r.owner==='caesar'),battle:s.naval.reports.some(r=>r.kind==='battle'&&r.participants.includes(scout.id))}};
  const missed=run(1400);assert.equal(missed.sighting,undefined);assert.equal(missed.battle,false);assert.equal(missed.scout.order,null);assert.ok(missed.scout.supply<100);
  assert.ok(missed.messages.some(m=>/enemies may still be present/.test(m.en)&&/敌人仍可能在附近/.test(m.zh)));
- const observed=run(1);assert.ok(observed.sighting);assert.equal(observed.battle,false);assert.equal(observed.sighting.source,'recon');assert.equal(observed.sighting.month,observed.s.month);assert.ok(observed.sighting.range[0]<observed.sighting.range[1]);
+ const observed=run(1);assert.ok(observed.sighting);assert.equal(observed.battle,false);assert.equal(observed.sighting.source,'recon');assert.equal(observed.sighting.month,observed.s.month);assert.ok(observed.sighting.range[0]<observed.sighting.range[1]);assert.ok(observed.sighting.warshipRange[0]<observed.sighting.warshipRange[1]);
  assert.ok(observed.messages.some(m=>/fleet remains at sea/i.test(m.en)&&/舰队仍在海上/.test(m.zh)));
  assert.deepEqual(upgradeSave(JSON.parse(JSON.stringify(observed.s))).naval.intel.senate['caesar-adriatic'],observed.s.naval.intel.senate['caesar-adriatic']);
  const engaged=run(3);assert.equal(engaged.battle,true);

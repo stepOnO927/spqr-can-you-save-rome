@@ -29,6 +29,7 @@ const fiscal=process.env.SPQR_ADAPTIVE_FISCAL==='1';
 const retreat=process.env.SPQR_ADAPTIVE_RETREAT==='1';
 const priority=process.env.SPQR_ADAPTIVE_PRIORITY||'food';
 assert.ok(['food','cash'].includes(priority));
+const detailedAudit=process.env.SPQR_ADAPTIVE_AUDIT==='1';
 const log=[],snapshots=[],seenBattles=new Set(),orders=new Map(),goals=new Map(),retreatOrigins=new Map();
 let lastRecruitTurn=-Infinity,lastTaxBurstTurn=-Infinity,highTaxUntil=-Infinity,groupedAssaultBattles=0;
 const act=(label,result)=>{if(result?.ok){log.push(`${s.year}/${s.month} ${label}`);return true}return false};
@@ -152,6 +153,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
   log.push(`${s.year}/${s.month} settlement offered: ${accepted?'accepted':'refused'}`);
  }
  for(const unit of ours().sort((a,b)=>Number(b.id==='xiii')-Number(a.id==='xiii')||Number(b.id==='viii')-Number(a.id==='viii')||b.men-a.men))command(unit);
+ const turnBudget=detailedAudit?nationalBudget(s,'caesar'):null;
  tick(s);
  for(const battle of s.battles||[])if(!seenBattles.has(battle.id)){
   seenBattles.add(battle.id);
@@ -164,7 +166,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  assert.equal(s.regions.length,121);
  assert.ok(s.armies.every(unit=>Number.isFinite(unit.men)&&unit.men>=0));
  assert.ok(Object.values(s.factions).every(faction=>[faction.treasury,faction.food,faction.manpower].every(Number.isFinite)));
- if(elapsed%6===5||s.achievementState.finalized)snapshots.push({date:`${s.year}/${s.month}`,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:f.treasury,food:f.food,tax:f.tax,stability:f.stability,averageLoyalty:Math.round(s.regions.filter(site=>site.owner==='caesar').reduce((sum,site)=>sum+site.loyalty,0)/Math.max(1,s.regions.filter(site=>site.owner==='caesar').length)),net:nationalBudget(s,'caesar').projectedNet,foodNet:nationalBudget(s,'caesar').foodNet,field:fieldMen(),battles:seenBattles.size,armies:['xiii','viii'].map(id=>{const unit=army(s,id);return unit?{id,region:unit.region,siteOwner:owner(unit.region),men:unit.men,move:unit.move?.to||null,siege:unit.siege?.regionId||null,recon:!!unit.reconPending,training:unit.trainingRemaining||0}:null})});
+ if(detailedAudit||elapsed%6===5||s.achievementState.finalized)snapshots.push({date:`${s.year}/${s.month}`,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:f.treasury,food:f.food,tax:f.tax,stability:f.stability,averageLoyalty:Math.round(s.regions.filter(site=>site.owner==='caesar').reduce((sum,site)=>sum+site.loyalty,0)/Math.max(1,s.regions.filter(site=>site.owner==='caesar').length)),net:nationalBudget(s,'caesar').projectedNet,foodNet:nationalBudget(s,'caesar').foodNet,field:fieldMen(),battles:seenBattles.size,armies:['xiii','viii'].map(id=>{const unit=army(s,id);return unit?{id,region:unit.region,siteOwner:owner(unit.region),men:unit.men,move:unit.move?.to||null,siege:unit.siege?.regionId||null,recon:!!unit.reconPending,training:unit.trainingRemaining||0}:null}),...(detailedAudit?{turnBudget:{tax:turnBudget.tax,armyUpkeep:turnBudget.armyUpkeep,navyUpkeep:turnBudget.navyUpkeep,buildingIncome:turnBudget.buildingIncome,buildingUpkeep:turnBudget.buildingUpkeep,ideaUpkeep:turnBudget.ideaUpkeep,projectedNet:turnBudget.projectedNet,foodProduction:turnBudget.foodProduction,foodConsumption:turnBudget.foodConsumption,foodNet:turnBudget.foodNet}}:{})});
  if([11,35,71].includes(elapsed)&&!s.achievementState.finalized){
   const before=savedEvidence(s);
   s=upgradeSave(JSON.parse(JSON.stringify(s)));

@@ -574,13 +574,14 @@ export function cancelArmyTransport(s,unit){
 function recentFleetReports(s,owner){initializeNaval(s);return Object.entries(s.naval.intel[owner]||{}).filter(([,report])=>{const age=s.year*12+s.month-(report.year*12+report.month);return age>=0&&age<=4}).map(([id,report])=>({id,...report}))}
 export function reportedHostileFleets(s,owner){return recentFleetReports(s,owner).filter(report=>atWar(s,owner,report.owner))}
 export function reportedNonHostileFleets(s,owner){return recentFleetReports(s,owner).filter(report=>report.owner!==owner&&!atWar(s,owner,report.owner))}
+const reportedWarshipUpper=report=>Number.isFinite(report.warshipRange?.[1])?report.warshipRange[1]:report.range?.[1];
 export function reportedTransportDanger(s,unit,destination){
  const convoy=accessibleFleet(s,unit.owner,unit.region,unit.men),path=convoy&&seaRoute(convoy.zone,portZone(destination.id));
  if(!path)return false;
  const zones=new Set([convoy.zone,...path]),escortStrength=warshipCount(convoy);
- return reportedHostileFleets(s,unit.owner).some(report=>zones.has(report.zone)&&Number.isFinite(report.range?.[1])&&report.range[1]>escortStrength*1.5);
+ return reportedHostileFleets(s,unit.owner).some(report=>zones.has(report.zone)&&Number.isFinite(reportedWarshipUpper(report))&&reportedWarshipUpper(report)>escortStrength*1.5);
 }
-const observe=(s,observer,seen,source)=>{if(observer===seen.owner)return;s.naval.intel[observer]||={};const count=ships(seen),trained=source==='recon'&&(activeEffects(s,observer).navalIntel||navalJobEffect(s,observer,'intelligence')),error=trained?1:2;s.naval.intel[observer][seen.id]={owner:seen.owner,zone:seen.zone,year:s.year,month:s.month,source,range:[Math.max(1,count-error),count+error],confidence:source==='recon'?(trained?'high':'medium'):'low'}};
+const observe=(s,observer,seen,source)=>{if(observer===seen.owner)return;s.naval.intel[observer]||={};const count=ships(seen),warships=warshipCount(seen),trained=source==='recon'&&(activeEffects(s,observer).navalIntel||navalJobEffect(s,observer,'intelligence')),error=trained?1:2,warshipError=source==='harbor'?1:error;s.naval.intel[observer][seen.id]={owner:seen.owner,zone:seen.zone,year:s.year,month:s.month,source,range:[Math.max(1,count-error),count+error],warshipRange:[Math.max(0,warships-warshipError),warships+warshipError],confidence:source==='recon'?(trained?'high':'medium'):'low'}};
 function normalizeNavalReportIds(naval){
  const reports=naval.reports;
  const greatest=reports.reduce((max,entry)=>{const match=/^naval-r(\d+)$/.exec(entry?.id||'');return match?Math.max(max,Number(match[1])||0):max},0);
@@ -860,7 +861,7 @@ function aiSupplyDestination(s,owner,f){
    if(!zones.has(report.zone))return risk;
    const age=Math.max(0,s.year*12+s.month-(report.year*12+report.month));
    const confidence={high:24,medium:18,low:12}[report.confidence]||12;
-   return risk+(confidence+Math.min(12,(report.range?.[1]||0)*2))*(1-age/5);
+   return risk+(confidence+Math.min(12,(reportedWarshipUpper(report)||0)*2))*(1-age/5);
   },0);
   return {region:r,score:shortage*80+(0.6-r.food)*20-path.length*6-reportedRisk};
  }).filter(Boolean).sort((a,b)=>b.score-a.score)[0]?.region||null;
@@ -918,7 +919,7 @@ function aiTransportStagingPort(s,owner,f){
   if(!hostileSeaLanding(s,owner,origin.id))return null;
   const path=seaRoute(f.zone,portZone(origin.id));if(!path)return null;
   const zones=new Set([f.zone,...path]);
-  if(knownThreats.some(report=>zones.has(report.zone)&&(report.range?.[1]||0)>escortStrength*1.5))return null;
+  if(knownThreats.some(report=>zones.has(report.zone)&&(reportedWarshipUpper(report)||0)>escortStrength*1.5))return null;
   return {origin,score:a.men/1000-path.length*2};
  }).filter(Boolean).sort((a,b)=>b.score-a.score)[0]?.origin||null;
 }
@@ -944,7 +945,7 @@ function aiPursuitTarget(s,owner,f){
  const assigned=new Set(s.naval.fleets.filter(other=>other.id!==f.id&&other.owner===owner&&other.order?.kind==='intercept'&&other.order.reportId).map(other=>other.order.reportId));
  return reportedHostileFleets(s,owner).map(report=>{
   const age=month-(report.year*12+report.month),path=seaRoute(f.zone,report.zone);
-  if(age>2||!path||assigned.has(report.id)||!Number.isFinite(report.range?.[1])||report.range[1]>warships*1.5)return null;
+  if(age>2||!path||assigned.has(report.id)||!Number.isFinite(reportedWarshipUpper(report))||reportedWarshipUpper(report)>warships*1.5)return null;
   return {report,age,distance:path.length};
  }).filter(Boolean).sort((a,b)=>a.age-b.age||a.distance-b.distance||a.report.id.localeCompare(b.report.id))[0]?.report||null;
 }
@@ -955,7 +956,7 @@ function aiCoordinatedPursuitTarget(s,owner,lead){
  const month=s.year*12+s.month;
  const assigned=new Set(s.naval.fleets.filter(f=>f.owner===owner&&f.order?.kind==='intercept'&&f.order.reportId).map(f=>f.order.reportId));
  const candidates=reportedHostileFleets(s,owner).map(report=>{
-  const age=month-(report.year*12+report.month),upper=report.range?.[1],path=seaRoute(lead.zone,report.zone);
+  const age=month-(report.year*12+report.month),upper=reportedWarshipUpper(report),path=seaRoute(lead.zone,report.zone);
   if(age<0||age>1||!Number.isFinite(upper)||!path||path.length>(2-age)*fleetSpeed(lead)||assigned.has(report.id)||upper<=warships(lead)*1.5)return null;
   const others=s.naval.fleets.filter(f=>f.id!==lead.id&&ready(f)&&!aiEscortTarget(s,owner,f))
    .map(f=>({fleet:f,path:seaRoute(f.zone,report.zone)}))
@@ -1063,7 +1064,7 @@ function aiNavalOrders(s,owner,f){
  // A squadron in its own blockaded harbor can see the blockade itself. It
  // sorties on that evidence, without consulting hidden enemy fleet strength.
  if(ownPortUnderBlockade&&blockadePower(f)>0&&combatPower(s,f)>4){
-  const strongRecentReport=reportedHostileFleets(s,owner).some(report=>report.zone===f.zone&&Number.isFinite(report.range?.[1])&&report.range[1]>warshipCount(f)*1.5);
+  const strongRecentReport=reportedHostileFleets(s,owner).some(report=>report.zone===f.zone&&Number.isFinite(reportedWarshipUpper(report))&&reportedWarshipUpper(report)>warshipCount(f)*1.5);
   if(!strongRecentReport)return orderFleet(s,owner,f.id,'intercept',portZone(f.port));
   // A dated estimate can justify staying under harbor protection, but it is
   // not perfect sight of the blockading squadron. Reinforce through the same
@@ -1081,7 +1082,7 @@ function aiNavalOrders(s,owner,f){
  if(treasury>=wartimeReserve){const group=aiCoordinatedPursuitTarget(s,owner,f);if(group){const sent=issueCoordinatedPursuit(s,owner,group);if(sent.ok)return sent}}
  const pirate=s.naval.pirates.find(p=>p.zone===f.zone&&p.pressure>18);if(pirate&&(f.ships.trireme||f.ships.light||f.ships.quadrireme||f.ships.quinquereme))return orderFleet(s,owner,f.id,'patrol',f.zone);
  const pursuit=aiPursuitTarget(s,owner,f);if(pursuit){const order=orderFleet(s,owner,f.id,'intercept',pursuit.zone);if(order.ok)f.order.reportId=pursuit.id;return order}
- const known=reportedHostileFleets(s,owner),enemyPort=s.regions.find(r=>r.port&&atWar(s,owner,r.owner)&&seaRoute(f.zone,portZone(r.id))?.length<=1&&!known.some(x=>x.zone===portZone(r.id)&&x.range[1]>warshipCount(f)*1.5));if(enemyPort&&blockadePower(f)>0&&combatPower(s,f)>4)return orderFleet(s,owner,f.id,'blockade',enemyPort.id);
+ const known=reportedHostileFleets(s,owner),enemyPort=s.regions.find(r=>r.port&&atWar(s,owner,r.owner)&&seaRoute(f.zone,portZone(r.id))?.length<=1&&!known.some(x=>x.zone===portZone(r.id)&&reportedWarshipUpper(x)>warshipCount(f)*1.5));if(enemyPort&&blockadePower(f)>0&&combatPower(s,f)>4)return orderFleet(s,owner,f.id,'blockade',enemyPort.id);
 }
 function updatePursuitOrders(s,log){
  for(const f of s.naval.fleets){
