@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {newGrandGame,upgradeSave,tick,nationalBudget,researchInnovation,adoptIdea,startConstruction,constructionCheck} from '../engine.js';
-import {IDEAS,MATERIALS,BUILDINGS,researchTerms,activeEffects} from '../development.js';
+import {IDEAS,MATERIALS,BUILDINGS,researchTerms,activeEffects,removeIdea} from '../development.js';
 
 // Follow paid, player-issued development decisions for three different courts.
 // The optional 120-month run exposes longer fiscal and supply consequences;
@@ -12,9 +12,11 @@ assert.ok(seed===null||Number.isInteger(seed),'development audit seed must be an
 const plans={
  egypt:{ideas:['egyptian-multiscript-decrees','central-administration','diplomatic-accommodation','public-works','cultural-accommodation'],materials:['grain-processing','water-control'],buildings:['grain-mill','irrigation']},
  parthia:{ideas:['parthian-arrow-trains','central-administration','hardline-diplomacy','estate-organization','rhetorical-education'],materials:['craft-workshops','roadmaking'],buildings:['workshop','road']},
+ parthiaWithdraw:{owner:'parthia',retireAt:12,maxProjects:1,ideas:['parthian-arrow-trains'],materials:['roadmaking'],buildings:['road']},
  parthiaWorkshopFirst:{owner:'parthia',materialsFirst:true,maxProjects:1,ideas:['parthian-arrow-trains'],materials:['craft-workshops'],buildings:['workshop']},
  bosporus:{ideas:['bosporan-grain-stewardship','central-administration','diplomatic-accommodation','public-works','rhetorical-education'],materials:['craft-workshops','roadmaking'],buildings:['workshop','road']}
 };
+let parthiaBeforeWithdrawal=null;
 for(const [route,plan] of Object.entries(plans)){
  const owner=plan.owner||route;
  let state=newGrandGame(owner),actions=[],checkpoints=[];
@@ -22,6 +24,7 @@ for(const [route,plan] of Object.entries(plans)){
  for(let month=0;month<duration;month++){
   if(month===18||month===60)state=upgradeSave(JSON.parse(JSON.stringify(state)));
   const d=state.development[owner],f=state.factions[owner];
+  if(month===plan.retireAt){const result=removeIdea(state,owner,'military',0);assert.equal(result.ok,true,'the player must be able to withdraw an unaffordable policy before the treasury runs out');actions.push('withdraw parthian-arrow-trains')}
   const waitingForConstruction=plan.materialsFirst&&plan.buildings.some(id=>{const building=BUILDINGS.find(item=>item.id===id);return building&&d.knownMaterial.includes(building.tech)&&!state.regions.some(r=>r.owner===owner&&(r.buildings.includes(id)||r.construction?.buildingId===id))});
   if(!d.research&&!waitingForConstruction){
    const ideaChoices=plan.ideas.map(id=>['idea',id]),materialChoices=plan.materials.map(id=>['material',id]);
@@ -33,7 +36,7 @@ for(const [route,plan] of Object.entries(plans)){
    if(choice&&researchInnovation(state,owner,...choice).ok)actions.push(`research ${choice[1]}`);
   }
   if(!d.adoption){
-   const idea=plan.ideas.map(id=>IDEAS.find(x=>x.id===id)).find(item=>item&&d.knownIdeas.includes(item.id)&&!d.slots[item.category].includes(item.id)&&d.slots[item.category].includes(null)&&f.treasury>=item.adopt+12);
+   const idea=(month>=plan.retireAt?[]:plan.ideas).map(id=>IDEAS.find(x=>x.id===id)).find(item=>item&&d.knownIdeas.includes(item.id)&&!d.slots[item.category].includes(item.id)&&d.slots[item.category].includes(null)&&f.treasury>=item.adopt+12);
    if(idea&&adoptIdea(state,owner,idea.id,d.slots[idea.category].indexOf(null)).ok)actions.push(`adopt ${idea.id}`);
   }
   if(f.treasury>=35&&state.regions.filter(r=>r.owner===owner).reduce((count,r)=>count+r.buildings.filter(id=>plan.buildings.includes(id)).length+Number(!!r.construction&&plan.buildings.includes(r.construction.buildingId)),0)<(plan.maxProjects??2)){
@@ -54,5 +57,13 @@ for(const [route,plan] of Object.entries(plans)){
    else assert.ok(buildings.includes('workshop')&&f.treasury>=0&&budget.projectedNet>=0,'the workshop-first path should fund its doctrine');
   }
  }
+ if(route==='parthiaWithdraw'){
+  assert.deepEqual({actions:actions.slice(0,3),checkpoint:checkpoints[0]},parthiaBeforeWithdrawal,'both Parthian routes must follow the same opening decisions and reach the same month-12 state');
+  assert.equal(actions.filter(action=>action==='withdraw parthian-arrow-trains').length,1,'withdrawal must be issued exactly once');
+  assert.ok(d.knownIdeas.includes('parthian-arrow-trains'),'withdrawing a policy must preserve the learned idea');
+  assert.ok(!active.includes('parthian-arrow-trains')&&!d.adoption,'withdrawn doctrine must stay inactive after save reloads');
+  assert.ok(f.treasury>=0&&f.stability>=40&&budget.projectedNet>=0,'the withdrawal route should recover without an unpaid monthly deficit');
+ }
+ if(route==='parthia')parthiaBeforeWithdrawal={actions:actions.slice(0,3),checkpoint:checkpoints[0]};
  console.log(JSON.stringify({route,owner,duration,seed,actions,knownMaterial:d.knownMaterial,knownIdeas:d.knownIdeas,active,buildings:buildings.filter(id=>plan.buildings.includes(id)),treasury:f.treasury,food:f.food,monthlyTreasury:budget.projectedNet,monthlyFood:budget.foodNet,checkpoints,effects:activeEffects(state,owner)}));
 }
