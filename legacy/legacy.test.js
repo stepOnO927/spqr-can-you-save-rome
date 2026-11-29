@@ -4,6 +4,7 @@ import {loadProfile,saveProfile,exportProfile,importProfile,normalizeProfile,pur
 import {archivePanelHtml} from './archive-ui.js';
 import {triumphalArchHtml} from './arch-ui.js';
 import {veteranService,veteranHallHtml} from './veteran-hall.js';
+import {availableDebriefs,completeDebrief,veteranDebriefHtml} from './veteran-debrief.js';
 import {decidePetition,availablePetitions} from './civic.js';
 import {DRIVERS,selectableDrivers,raceRivals,isOnRaceTrack,advanceTrackProgress,settleRace} from './race.js';
 import {ACTIVITIES,availableActivities,resolveActivity} from './activities.js';
@@ -436,6 +437,30 @@ test('long campaign keeps the latest 80 battles and the camp reads only finalize
  assert.deepEqual(veteranService(restored),veteranService(profile));
  restored.archive[0].battleHistory[0].commander=['<script>','伪装'];
  assert.doesNotMatch(veteranHallHtml(restored,'en'),/<script>/);
+});
+test('veteran review requires a finalized battle, persists its choice, and awards laurels once',()=>{
+ const storage=memory(),profile=loadProfile(storage),campaign=newGrandGame('senate');
+ profile.buildings.push('camp');
+ campaign.battles=[{year:-49,month:2,region:'roma',attacker:{owner:'caesar'},defender:{owner:'senate',commander:['Pompey','庞培']},attackerWins:true,lossA:20,lossD:2554}];
+ assert.equal(availableDebriefs(profile).length,0);
+ assert.deepEqual(recordCampaign(profile,campaign),[]);
+ assert.equal(completeDebrief(profile,campaign.legacyRunId,0).ok,false);
+ endCampaign(campaign,'retired');recordCampaign(profile,campaign);
+ assert.equal(availableDebriefs(profile).length,1);
+ assert.match(veteranDebriefHtml(profile,'en'),/2,554/);
+ assert.match(veteranDebriefHtml(profile,'zh'),/老兵战斗复盘/);
+ const before=profile.coins,people=profile.politics.people;
+ assert.deepEqual(completeDebrief(profile,profile.archive[0].id,0),{ok:true,coins:50});
+ assert.equal(profile.coins,before+50);assert.equal(profile.politics.people,people+3);
+ assert.equal(completeDebrief(profile,profile.archive[0].id,1).ok,false);
+ saveProfile(profile,storage);const restored=loadProfile(storage);
+ assert.equal(restored.veteranDebriefs.length,1);
+ assert.equal(restored.veteranDebriefs[0].battle.casualties,2554);
+ assert.equal(restored.coins,before+50);
+ assert.equal(availableDebriefs(restored).length,0);
+ const older=normalizeProfile({archive:[{id:'older',result:'defeat',faction:'caesar',battleHistory:[{casualties:23,region:'roma',winner:'senate'}]}],buildings:['camp']});
+ assert.equal(completeDebrief(older,'older',1).coins,50);
+ assert.equal(normalizeProfile({}).veteranDebriefs.length,0);
 });
 test('reimport fills capture and heaviest-loss records from an older finalized save',()=>{
  const profile=loadProfile(memory()),campaign=newGrandGame('caesar');

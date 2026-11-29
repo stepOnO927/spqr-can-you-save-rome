@@ -1,4 +1,4 @@
-import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward} from './legacy-core.js?v=40';
+import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward} from './legacy-core.js?v=41';
 import {eagleMark} from './banner-art.js';
 import {PETITIONS,decidePetition,availablePetitions} from './civic.js?v=27';
 import {ARTIFACTS} from './museum.js?v=15';
@@ -13,6 +13,7 @@ import {achievementDefinition} from '../achievement-system.js?v=5';
 import {archivePanelHtml} from './archive-ui.js?v=7';
 import {triumphalArchHtml} from './arch-ui.js?v=1';
 import {veteranHallHtml} from './veteran-hall.js?v=2';
+import {veteranDebriefHtml,completeDebrief} from './veteran-debrief.js?v=1';
 import {libraryCodexHtml,bindLibraryCodex} from './library-codex.js?v=27';
 import {harborOfficeHtml} from './harbor-ui.js?v=19';
 import {commissionMerchantReport,acquireTyrianCloth,settleHarborExchange,settleGrainContractReview} from './harbor-trade.js?v=19';
@@ -60,7 +61,7 @@ function campDrillHtml(){
  `<p>${t('Three decisions test how the camp handles dated reports, provisions and fatigue. The exercise is fictional and gives no campaign combat bonus.','三项决策考验军营如何处理有日期的报告、粮秣与疲劳。演练为虚构内容，不提供战役战斗加成。')}</p><button data-drill-start="1">${t('Begin logistics exercise','开始后勤演练')}</button>${profile.rewards.includes('camp:drill')?`<small>${t('An earlier drill reward is already recorded.','此前的演练奖励已记录。')}</small>`:''}`;
  return `<div class="feature-card camp-drill"><h3>${t('Camp readiness exercise','军营准备演练')}</h3>${body}${record}<small>${t('One Laurel reward per Legacy profile; replays keep the best score.','每份遗产档案仅可领取一次桂冠奖励；重玩会保留最高得分。')}</small></div>`;
 }
-function campHtml(){return `<div class="panel-head"><span>CASTRA</span><h2>${t('Military Camp','军营')}</h2><p>${t('Inspect veterans, standards and camp exercises.','检阅老兵、军旗与军营演练。')}</p></div>${veteranHallHtml(profile,lang)}<div class="feature-card"><h3>${t('Legion standard','军团旗帜')}</h3><div class="camp-standard-preview"><span class="camp-standard-pole">${profile.banner==='eagle'?eagleMark({size:36}):'✦'}</span><div><strong>${profile.banner==='eagle'?t('Eagle standard equipped','已装备鹰旗'):t('Classic standard equipped','已装备经典军旗')}</strong><small>${t('Roman army flags keep their faction insignia. Change the decoration in the shop wardrobe.','罗马军旗保留阵营徽记。可在商店衣橱切换装饰。')}</small></div></div></div>${campDrillHtml()}`}
+function campHtml(){return `<div class="panel-head"><span>CASTRA</span><h2>${t('Military Camp','军营')}</h2><p>${t('Inspect veterans, standards and camp exercises.','检阅老兵、军旗与军营演练。')}</p></div>${veteranHallHtml(profile,lang)}${veteranDebriefHtml(profile,lang)}<div class="feature-card"><h3>${t('Legion standard','军团旗帜')}</h3><div class="camp-standard-preview"><span class="camp-standard-pole">${profile.banner==='eagle'?eagleMark({size:36}):'✦'}</span><div><strong>${profile.banner==='eagle'?t('Eagle standard equipped','已装备鹰旗'):t('Classic standard equipped','已装备经典军旗')}</strong><small>${t('Roman army flags keep their faction insignia. Change the decoration in the shop wardrobe.','罗马军旗保留阵营徽记。可在商店衣橱切换装饰。')}</small></div></div></div>${campDrillHtml()}`}
 function templeHtml(){
  const record=profile.templeFestival,date=value=>typeof value==='string'?esc(value.slice(0,10)):'—';
  const content=!record?`<p>${t('Plan a fictional civic festival. The treasury choice, local consultation and final priority will shape the permanent city record.','筹办一场虚构的城邦节庆。经费选择、地方协商与最终优先事项会改变永久城邦记录。')}</p><div class="petition-choices">${Object.entries(FESTIVAL_PLANS).map(([id,item])=>`<button data-festival-step="begin" data-festival-plan="${id}" ${profile.coins<item.cost?'disabled':''}>${esc(n(item.name))} · ${item.cost} ◉</button>`).join('')}</div>`:
@@ -140,6 +141,7 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  document.querySelectorAll('[data-scenario]').forEach(el=>el.onclick=()=>beginScenario(el.dataset.scenario));
  document.querySelector('[data-drill-start]')?.addEventListener('click',()=>{if(beginCampDrill(profile).ok){persist();notify(t('Exercise opened.','演练已开始。'))}});
  document.querySelectorAll('[data-drill-choice]').forEach(el=>el.onclick=()=>{const result=answerCampDrill(profile,Number(el.dataset.drillChoice));if(!result.ok)return;persist();notify(result.complete?t(`Exercise recorded · ${result.score}/6 · +${result.coins} Laurels`,`演练已记录 · ${result.score}/6 · +${result.coins}桂冠金币`):t('Decision recorded.','决策已记录。'))});
+ document.querySelectorAll('[data-veteran-debrief]').forEach(el=>el.onclick=()=>{const result=completeDebrief(profile,el.dataset.runId,Number(el.dataset.veteranDebrief));if(result.ok){persist();notify(t(`Review recorded · +${result.coins} Laurels`,`复盘已记录 · +${result.coins}桂冠金币`))}});
  document.querySelectorAll('[data-festival-step]').forEach(el=>el.onclick=()=>{const step=el.dataset.festivalStep,result=step==='begin'?beginTempleFestival(profile,el.dataset.festivalPlan):step==='counsel'?counselTempleFestival(profile,el.dataset.festivalCounsel):step==='settle'?settleTempleFestival(profile,el.dataset.festivalPriority):{ok:false};if(result.ok){persist();notify(step==='settle'?t(`Festival recorded · +${result.coins} Laurels`,`节庆已归档 · +${result.coins}桂冠金币`):t('Festival decision recorded.','节庆决定已记录。'))}else notify(t('That festival step is unavailable.','该节庆步骤暂不可用。'))});
  document.querySelectorAll('[data-merchant-report]').forEach(el=>el.onclick=()=>{const result=commissionMerchantReport(profile,el.dataset.merchantReport);if(result.ok){persist();notify(t('Dated merchant report filed.','商人快报已归档并标注日期。'))}});
  document.querySelector('[data-trade]')?.addEventListener('click',()=>{if(acquireTyrianCloth(profile).ok){persist();notify(t('Tyrian cloth acquired.','已购入推罗紫布。'))}});
