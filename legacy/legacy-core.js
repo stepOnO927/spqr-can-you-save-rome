@@ -3,6 +3,7 @@ import {beginBriefing,updateObjectives} from '../campaign-reports.js?v=28';
 import {achievementDefinition,campaignSummary} from '../achievement-system.js?v=5';
 import {FACTIONS} from '../data.js?v=9';
 import {ARTIFACTS} from './museum.js?v=15';
+import {museumPrestige} from './museum-curation.js?v=3';
 export const PROFILE_KEY='spqr-legacy-profile-v1';
 export const BUILDINGS={curia:{name:['Curia','元老院'],price:0,position:[48,35],icon:'♜'},archive:{name:['Archive','档案馆'],price:0,position:[33,53],icon:'▤'},arch:{name:['Triumphal Arch','凯旋门'],price:0,position:[64,52],icon:'⌒'},camp:{name:['Military Camp','军营'],price:300,position:[16,31],icon:'⚑'},museum:{name:['Museum','博物馆'],price:350,position:[75,28],icon:'◈'},temple:{name:['Temple District','神庙区'],price:450,position:[31,16],icon:'♙'},circus:{name:['Circus of Mars','战车赛马场'],price:550,position:[78,71],icon:'◎',requires:'temple'},library:{name:['Library & Academy','图书馆与学院'],price:500,position:[48,68],icon:'▦'},harbor:{name:['Harbor Office','港务局'],price:450,position:[88,43],icon:'⚓'},court:{name:['Court','法庭'],price:400,position:[56,16],icon:'⚖'},intelligence:{name:['Intelligence Office','情报局'],price:500,position:[17,67],icon:'◉'},palace:{name:['State Residence','国政官邸'],price:1200,position:[50,7],icon:'♛'}};
 export const GOODS={
@@ -49,6 +50,20 @@ export function saveProfile(profile,storage=globalThis.localStorage){storage.set
 export function exportProfile(profile){return JSON.stringify({kind:'spqr-legacy-profile',version:2,profile:normalizeProfile(profile)},null,2)}
 export function importProfile(text){if(typeof text!=='string'||text.length>2_000_000)throw Error('invalid profile file');const file=JSON.parse(text);if(file?.kind!=='spqr-legacy-profile'||!file.profile||typeof file.profile!=='object'||Array.isArray(file.profile))throw Error('invalid profile file');return normalizeProfile(file.profile)}
 export function claimReward(profile,key,amount){if(profile.rewards.includes(key))return false;profile.rewards.push(key);profile.coins+=amount;return true}
+export const MUSEUM_MILESTONES=[
+ {id:'objects-3',kind:'artifacts',threshold:3,coins:50},
+ {id:'halls-3',kind:'halls',threshold:3,coins:75},
+ {id:'objects-6',kind:'artifacts',threshold:6,coins:100},
+ {id:'halls-5',kind:'halls',threshold:5,coins:125}
+];
+export function settleMuseumMilestones(profile){
+ if(!profile.buildings?.includes('museum'))return [];
+ const standing=museumPrestige(profile),earned=[];
+ for(const milestone of MUSEUM_MILESTONES){
+  if(standing[milestone.kind]>=milestone.threshold&&claimReward(profile,`museum:${milestone.id}`,milestone.coins))earned.push(milestone);
+ }
+ return earned;
+}
 export function applyCosmetic(profile,id){if(id==='banner-classic'){profile.banner='classic';return true}if(id==='race-gold'){profile.raceColor='gold';return true}if(!profile.purchases.includes(id)||GOODS[id]?.category!=='cosmetic')return false;if(id==='theme-senate')profile.theme='senate';if(id==='theme-harbor')profile.theme='harbor';if(id==='banner-eagle')profile.banner='eagle';if(id==='race-blue')profile.raceColor='blue';return true}
 export function purchase(profile,id){const item=BUILDINGS[id]||GOODS[id];if(!item)return {ok:false,reason:'unknown'};const collection=BUILDINGS[id]?'buildings':'purchases';if(profile[collection].includes(id))return {ok:false,reason:'owned'};if(item.requires&&!profile.buildings.includes(item.requires))return {ok:false,reason:'requires'};if(profile.coins<item.price)return {ok:false,reason:'coins'};profile.coins-=item.price;profile[collection].push(id);if(id==='museum')profile.collectibles.push('senate-tablet');if(id==='camp')profile.collectibles.push('legion-sword');if(id==='museum-figures')profile.collectibles.push('cato-bust');if(id==='museum-ritual')profile.collectibles.push('votive-lamp');if(id==='museum-siege')profile.collectibles.push('massilia-tower');applyCosmetic(profile,id);return {ok:true}}
 export function recordCampaign(profile,state){

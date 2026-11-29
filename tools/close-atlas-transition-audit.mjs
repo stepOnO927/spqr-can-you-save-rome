@@ -30,8 +30,9 @@ try{
  await page.locator('.maplibregl-canvas').waitFor();
  await page.locator('#map-mode').selectOption('terrain');
  let priorCenter=[12.4,43.2],priorZoom=5.45;
- for(const [theater,center] of [['iberia',[-0.62,41.67]],['egypt',[29.91,31.2]],['africa',[13.18,32.67]]]){
-  for(const zoom of [7.95,8.05,8.6,8.99,9.01]){
+ const seamOnly=process.env.SPQR_SEAM_ONLY==='1';
+ for(const [theater,center] of seamOnly?[['iberia',[-0.62,41.67]]]:[['iberia',[-0.62,41.67]],['egypt',[29.91,31.2]],['africa',[13.18,32.67]]]){
+  for(const zoom of seamOnly?[9.01]:[7.95,8.05,8.6,8.99,9.01]){
    await page.evaluate(async({center,zoom})=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom})},{center,zoom});
    if(Math.abs(center[0]-priorCenter[0])+Math.abs(center[1]-priorCenter[1])>=2||Math.abs(zoom-priorZoom)>=1.5)
     await page.locator('#map-charting').waitFor({state:'visible',timeout:5000});
@@ -45,6 +46,8 @@ try{
    if(theater==='iberia'&&zoom===9.01){
     for(const [label,layers] of [
      ['without-iberia-higher',['land-elevation-iberia-higher','relief-iberia-higher']],
+     ['without-iberia-higher-color',['land-elevation-iberia-higher']],
+     ['without-iberia-higher-shade',['relief-iberia-higher']],
      ['without-iberia-close',['land-elevation-iberia-higher','relief-iberia-higher','land-elevation-iberia-ultra','relief-iberia-ultra']],
      ['without-fine',['land-elevation-fine','relief-fine']]
     ]){
@@ -59,10 +62,13 @@ try{
      await page.screenshot({path:resolve(output,`iberia-higher-opacity-${opacity}.png`)});
     }
     await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.setPaintProperty('land-elevation-iberia-higher','color-relief-opacity',1)});
+    const mapOnlyStyle=await page.addStyleTag({content:'body > :not(#map) { visibility: hidden !important; }'});
+    await page.screenshot({path:resolve(output,'iberia-map-only.png')});
+    await mapOnlyStyle.evaluate(element=>element.remove());
    }
   }
  }
  assert.deepEqual(errors,[]);
  assert.deepEqual(missing,[]);
- console.log(JSON.stringify({output,referenceFrames:15,iberiaComparisonFrames:5,errors,missing}));
+ console.log(JSON.stringify({output,referenceFrames:seamOnly?1:15,iberiaComparisonFrames:7,mapOnlyFrames:1,errors,missing}));
 }finally{await browser.close()}

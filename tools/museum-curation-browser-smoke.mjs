@@ -37,6 +37,8 @@ try{
  await page.locator('#nav-museum').click();
  assert.equal(await page.locator('.museum-halls button').count(),8);
  assert.equal(await page.locator('.museum-standing strong').innerText(),'13');
+ assert.match(await page.locator('.museum-progress').innerText(),/6\s*件藏品/);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')).rewards.filter(key=>key.startsWith('museum:')).length),2);
  const decree=page.locator('.artifact').filter({has:page.locator('h3', {hasText:'元老院决议铜铭板'})});
  assert.equal(await decree.count(),1);
  assert.match(await decree.innerText(),/早于本战役/);
@@ -87,6 +89,11 @@ try{
  await page.evaluate(()=>{const key='spqr-legacy-profile-v1',p=JSON.parse(localStorage.getItem(key));p.collectibles.push('caesar-bust','pompey-coin','purple-cloth');localStorage.setItem(key,JSON.stringify(p))});
  await page.reload();await page.locator('#nav-museum').click();
  const coin=page.locator('.artifact').filter({hasText:'Pompeian denarius model'});
+ const rewarded=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
+ assert.equal(rewarded.rewards.filter(key=>key.startsWith('museum:')).length,4);
+ assert.match(await page.locator('.museum-progress').innerText(),/All curator rewards earned/);
+ await page.reload();await page.locator('#nav-museum').click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')).coins),rewarded.coins,'reloading cannot duplicate curator rewards');
  assert.match(await coin.innerText(),/legendary King Numa, not Pompey/);
  assert.equal(await coin.locator('.artifact-source').getAttribute('href'),'https://collections.museumsvictoria.com.au/items/54758');
  const portrait=page.locator('.artifact').filter({hasText:'Bust of Julius Caesar'});

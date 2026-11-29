@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadProfile,saveProfile,exportProfile,importProfile,normalizeProfile,purchase,applyCosmetic,recordCampaign,createScenario} from './legacy-core.js';
+import {loadProfile,saveProfile,exportProfile,importProfile,normalizeProfile,purchase,applyCosmetic,recordCampaign,createScenario,settleMuseumMilestones} from './legacy-core.js';
 import {archivePanelHtml} from './archive-ui.js';
 import {triumphalArchHtml} from './arch-ui.js';
 import {veteranService,veteranHallHtml} from './veteran-hall.js';
@@ -21,6 +21,22 @@ import {objectiveDefinitions} from '../campaign-reports.js';
 import {evaluateAchievements,endCampaign} from '../achievement-system.js';
 
 const memory=()=>{let value=null;return {getItem:()=>value,setItem:(key,v)=>{value=v}}};
+test('museum collection rewards reflect earned objects and galleries and cannot be claimed twice',()=>{
+ const profile=loadProfile(memory());
+ profile.collectibles=['senate-tablet','legion-sword','cato-bust'];
+ assert.deepEqual(settleMuseumMilestones(profile),[],'the collection needs an open museum');
+ profile.buildings.push('museum');
+ const first=settleMuseumMilestones(profile);
+ assert.deepEqual(first.map(item=>item.id),['objects-3','halls-3']);
+ assert.equal(profile.coins,275);
+ assert.deepEqual(settleMuseumMilestones(profile),[]);
+ profile.collectibles.push('votive-lamp','purple-cloth','race-cup');
+ const restored=importProfile(exportProfile(profile));
+ assert.deepEqual(settleMuseumMilestones(restored).map(item=>item.id),['objects-6','halls-5']);
+ assert.equal(restored.coins,500);
+ assert.deepEqual(settleMuseumMilestones(importProfile(exportProfile(restored))),[]);
+ assert.equal(restored.rewards.filter(key=>key.startsWith('museum:')).length,4);
+});
 test('owned army and chariot appearances can be changed freely and survive export',()=>{
  const profile=loadProfile(memory());profile.coins=1000;
  assert.equal(applyCosmetic(profile,'banner-eagle'),false);
