@@ -114,6 +114,43 @@ export function chooseAiFoothold(state, actor) {
   return candidates.sort((a, b) => rank(b) - rank(a) || a.entity.id.localeCompare(b.entity.id))[0].entity;
 }
 
+export function chooseAiFootholdShipment(state, actor) {
+  const faction = state.factions[actor];
+  if (!faction || faction.food < 12 || faction.treasury < 20) return null;
+  const strategic = ['hard', 'expert'].includes(state.difficulty);
+  const candidates = [];
+  for (const entity of state.regions.flatMap(region => region.localEntities || [])) {
+    const base = entity.foothold;
+    if (base?.owner !== actor || base.level < 1) continue;
+    const capacity = footholdStorageCapacity(entity);
+    const committed = (base.shipments || []).reduce((sum, shipment) => sum + shipment.food, 0);
+    const available = base.stockFood + committed;
+    const armies = state.armies.filter(army => army.owner === actor && army.region === entity.theater && army.men > 0 && !army.move);
+    const demand = Math.min(capacity, Math.max(4, armies.reduce((sum, army) => sum + Math.max(2, Math.ceil(army.men / 2000) * 2), 0)));
+    const food = Math.min(4, demand - available, capacity - available, faction.food - 8);
+    if (food < 1) continue;
+    const quote = footholdShipmentQuote(state, entity.id, actor, food);
+    if (!quote.ok) continue;
+    const strain = armies.reduce((sum, army) => sum + Math.max(0, 85 - (army.morale ?? 75)) * Math.min(2, army.men / 1000), 0);
+    const score = strain + (demand - available) * 5 + armies.reduce((sum, army) => sum + army.men, 0) / 1000 - quote.route.months * 2 - quote.route.treasury / 3;
+    candidates.push({id: entity.id, food, score});
+  }
+  if (!candidates.length) return null;
+  if (strategic) candidates.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  return candidates[0];
+}
+
+export function resupplyAiAtFoothold(state, actor) {
+  const choices = state.regions.flatMap(region => region.localEntities || []).flatMap(entity => {
+    if (entity.foothold?.owner !== actor || entity.foothold.level < 1 || entity.foothold.stockFood < 2 || !hasLocalRight(state, entity, actor)) return [];
+    return state.armies.filter(army => army.owner === actor && army.region === entity.theater && !army.move && army.men > 0 && army.morale < 85)
+      .map(army => ({entity, army}));
+  });
+  choices.sort((a, b) => a.army.morale - b.army.morale || b.army.men - a.army.men || a.army.id.localeCompare(b.army.id));
+  const chosen = choices[0];
+  return chosen ? resupplyAtFoothold(state, chosen.entity.id, chosen.army.id, actor) : {ok: false, reason: 'unavailable'};
+}
+
 export function startFoothold(state, entityId, actor = state.player) {
   const quote = footholdQuote(state, entityId, actor);
   if (!quote.ok) return quote;

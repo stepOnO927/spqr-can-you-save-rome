@@ -2,6 +2,8 @@
 
 ## 当前审查状态（2026-11-29）
 
+下一项审查改动加强 AI 远征据点：困难与专家难度按驻军兵力、士气、已承诺库存、仓容量、路程及实际运费选择有限粮食运输；大型驻军可在首批在途时再派第二批。每回合至多一支驻军可从合法据点真实消耗两粮恢复士气，发货时不会提前入库。AI 据点、运输、存档和模块专项检查 **11/11**。新增独立云端浏览器将推进回合并保存运输与实际消耗；当前尚待云端验收。
+
 最新审查合并提交 [`b226fd492`](https://github.com/stepOnO927/spqr-can-you-save-rome/commit/b226fd492) 纳入公开 `main` 至 [`babd03c90`](https://github.com/stepOnO927/spqr-can-you-save-rome/commit/babd03c90)，上游仅修改独立分析 Worker 的检查点保留与测试，不影响 Pages 游戏运行包。Worker、商盟、边境、商路、市场、AI 市场与模块专项检查 **62/62**。[精确 Cloudflare 预览](https://e0679191.spqr-can-you-save-rome.pages.dev/)已部署；[Pages 打包、公开目录审计与三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46325368925)通过：**571 个运行文件、7.36 MiB、最大单文件 1.09 MiB**，没有内部文件。[旧 GitHub Pages 到预览的罗马／汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46325368969)与[商盟闭关马匹订单专项浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46325368914/job/141542801423)通过。完整规则、地图综合和三组较长浏览器仍在运行。此草稿未合并；原站、公开仓库状态与正式域名未改动。
 
 当前审查游戏提交 [`6b1bd9f4c`](https://github.com/stepOnO927/spqr-can-you-save-rome/commit/6b1bd9f4c) 使商盟市场权利在成员平时关闭商贸边境时仍能形成合法商路，并继续阻止军队通行；旧存档的商盟章程说明也随加载升级。商盟、边境、市场、AI 市场与模块专项检查 **53/53**。[精确 Cloudflare 预览](https://f17942aa.spqr-can-you-save-rome.pages.dev/)已部署；[Pages 打包、公开目录审计与三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46324908492)通过：**571 个运行文件、7.36 MiB、最大单文件 1.09 MiB**。[旧站到预览的罗马／汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46324908532)和[关闭商贸边境的马匹订单专项浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46324908495/job/141541342576)通过。完整规则、地图综合与三组较长浏览器仍在运行。
