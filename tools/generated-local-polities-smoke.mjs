@@ -35,6 +35,8 @@ try{
  assert.match(panel,/Fictional autonomous polity generated for this campaign/);
  assert.ok(panel.includes(generated.population.toLocaleString('en-US')));
  assert.ok(panel.includes(generated.ruler));
+ const cityPortrait=await page.locator('#command-detail .local-ruler-portrait img').getAttribute('src');
+ assert.ok(cityPortrait?.startsWith('data:image/svg+xml,')&&decodeURIComponent(cityPortrait).includes('Fictional campaign portrait'));
  assert.match(panel,/NEGOTIATE LOCAL ACCESS/);
  assert.match(panel,/NEGOTIATE LOCAL TRADE/);
  const chiefMarker=page.locator(`.city-marker[data-city="${generated.chief}"]`);
@@ -43,6 +45,7 @@ try{
  assert.match(chiefPanel,/LOCAL STRONGMAN/);assert.match(chiefPanel,/INVITE CHIEF INTO SERVICE/);assert.match(chiefPanel,/RECOGNIZE LOCAL TITLE/);
  assert.equal(await page.locator('#tribal-recognition').isDisabled(),false);
  assert.ok(chiefPanel.includes(generated.chiefPopulation.toLocaleString('en-US')));
+ assert.ok((await page.locator('#command-detail .local-ruler-portrait img').getAttribute('src'))?.startsWith('data:image/svg+xml,'));
  assert.match(chiefPanel,/legal title:/);assert.match(chiefPanel,/personal control is not a recognized sovereign border/);
  await page.locator('#tribal-service').click();
  assert.match(await page.locator('#command-detail').innerText(),/Offer takes 2 more months/);
@@ -59,6 +62,7 @@ try{
  await page.locator('#load').click();await marker.waitFor({state:'visible'});
  await marker.click();assert.ok((await page.locator('#command-detail').innerText()).includes(generated.population.toLocaleString('en-US')));
  assert.ok((await page.locator('#command-detail').innerText()).includes(generated.ruler));
+ assert.equal(await page.locator('#command-detail .local-ruler-portrait img').getAttribute('src'),cityPortrait);
  await chiefMarker.click();assert.match(await page.locator('#command-detail').innerText(),/Offer takes 2 more months/);
  await villageMarker.click();assert.match(await page.locator('#command-detail').innerText(),/Personal service does not transfer the village/);assert.match(await page.locator('#command-detail').innerText(),/Harvest gathering used one local food/);
  const independent=await page.evaluate(async(seed)=>{
