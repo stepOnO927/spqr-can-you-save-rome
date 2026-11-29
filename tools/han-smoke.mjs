@@ -11,7 +11,23 @@ async function selectCapitalGuard(){
  await page.locator('#reset').click();
  const guard=page.locator('[data-army="hanCapitalGuard"]');
  await guard.waitFor({state:'visible'});
+ // A visible MapLibre marker may still be moving during the reset flight.
+ // Wait for its screen position to settle before sending a physical click.
+ await guard.evaluate(el=>new Promise((resolve,reject)=>{
+  let previous=null,stableSince=performance.now();
+  const deadline=performance.now()+15000;
+  const check=()=>{
+   const now=performance.now(),r=el.getBoundingClientRect();
+   if(!el.isConnected||now>deadline){reject(new Error('Capital guard did not settle on the map'));return}
+   if(!previous||Math.abs(r.x-previous.x)>.25||Math.abs(r.y-previous.y)>.25)stableSince=now;
+   previous={x:r.x,y:r.y};
+   if(now-stableSince>=300){resolve();return}
+   requestAnimationFrame(check);
+  };
+  check();
+ }));
  await guard.click();
+ await page.waitForFunction(()=>document.querySelector('[data-army="hanCapitalGuard"]')?.classList.contains('selected'));
 }
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
