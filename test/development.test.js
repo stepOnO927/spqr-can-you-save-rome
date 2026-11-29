@@ -51,6 +51,45 @@ test('a paid urban sewer increases real growth and migration room without removi
  assert.match(constructionPanel(active,'en',city),/Urban residents \/ capacity/);
  assert.match(constructionPanel(active,'zh',city),/城市居民／容量/);
 });
+
+test('a captured rival inscription stops granting legitimacy and keeps its original patron after reload',()=>{
+ const state=newGrandGame('senate'),site=region(state,'roma'),d=development(state,'senate');
+ d.knownMaterial.push('stone-inscription');d.materials.stone=20;state.factions.senate.treasury=200;
+ const quote=constructionCheck(state,'senate','roma','monument');assert.equal(quote.ok,true);
+ assert.equal(startConstruction(state,'senate','roma','monument','SENATVS POPVLVSQVE ROMANVS').ok,true);
+ assert.equal(state.factions.senate.treasury,200-quote.cost);
+ for(let month=0;month<4;month++)advanceDevelopment(state);
+ assert.equal(site.monumentPatron,'senate');
+ assert.equal(localBuildingEffects(site).legitimacy,1);
+ assert.equal(localBuildingEffects(site).loyalty,-1);
+ const ownBudget=nationalBudget(state,'senate');
+ const noMonument=upgradeSave(structuredClone(state));
+ region(noMonument,'roma').buildings=region(noMonument,'roma').buildings.filter(id=>id!=='monument');
+ assert.equal(ownBudget.legitimacy,nationalBudget(noMonument,'senate').legitimacy+1);
+ site.owner='caesar';state.player='caesar';
+ assert.equal(localBuildingEffects(site).legitimacy,undefined);
+ assert.equal(localBuildingEffects(site).loyalty,-1);
+ assert.equal(localBuildingEffects(site).upkeep,1);
+ const capturedBudget=nationalBudget(state,'caesar');
+ const bareCaptured=upgradeSave(structuredClone(state));
+ region(bareCaptured,'roma').buildings=region(bareCaptured,'roma').buildings.filter(id=>id!=='monument');
+ assert.equal(capturedBudget.legitimacy,nationalBudget(bareCaptured,'caesar').legitimacy);
+ assert.match(constructionPanel(state,'en',site),/Rival dedication by.*This monument gives the current ruler no legitimacy/);
+ assert.match(constructionPanel(state,'zh',site),/敌对铭文原属.*这座石碑不再赋予现任统治者合法性/);
+ const restored=upgradeSave(structuredClone(state));
+ assert.equal(region(restored,'roma').monumentPatron,'senate');
+ assert.equal(localBuildingEffects(region(restored,'roma')).legitimacy,undefined);
+ const older=structuredClone(state);delete region(older,'roma').monumentPatron;
+ const migrated=upgradeSave(older);
+ assert.equal(region(migrated,'roma').monumentPatron,'senate','dated inscription establishes the old monument patron');
+ region(migrated,'roma').owner='senate';
+ assert.equal(localBuildingEffects(region(migrated,'roma')).legitimacy,1);
+ const unsigned=structuredClone(state);delete region(unsigned,'roma').monumentPatron;region(unsigned,'roma').inscriptions=[];
+ const fallback=upgradeSave(unsigned);
+ assert.equal(region(fallback,'roma').monumentPatron,'caesar','old unsigned monuments keep their owner at migration as their patron');
+ region(fallback,'roma').owner='senate';
+ assert.equal(localBuildingEffects(region(fallback,'roma')).legitimacy,undefined);
+});
 test('completed construction and idea removal report the actual names in both languages',()=>{
  const s=newGame('senate'),messages=[];
  assert.equal(startConstruction(s,'senate','roma','road').ok,true);

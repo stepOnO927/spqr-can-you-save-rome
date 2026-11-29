@@ -222,7 +222,7 @@ const buildingEntries={
  metalworks:['Cato names markets for iron tools and metal vessels. A local metalworking facility reduces later construction costs in the game, without treating his list of markets as proof of one standardized factory.','加图列出铁器与金属容器的市场。地方金属加工场在游戏中降低日后建造费用，但他的市场清单不能证明存在统一标准的工厂。'],
  workshop:['Cato lists tools, pottery, rope and milling equipment sold in different places. A paid local workshop adds treasury income with upkeep; this is a model of organized craft activity, not a measured ancient profit.','加图列出各地出售的工具、陶器、绳索与磨具。付费建成的地方作坊增加国库收入并产生维护费；这是手工业组织的模型，不是古代实测利润。'],
  'grain-mill':['Cato includes hand and donkey mills in estate equipment. A mill requires a local grain harvest; its game food output is capped by that harvest and can fall if production declines. It continues to cost upkeep.','加图把手磨和驴力磨列入庄园器具。磨坊须有当地谷物收成；游戏粮食收益受该收成限制，产量下降时也会减少。维护费仍需支付。'],
- monument:['The Scipio Barbatus tomb preserves a Republican inscription, not a template for every province. A player-written dedication adds political prestige but can lower local loyalty; the wording and effects are campaign choices.','西庇阿·巴尔巴图斯墓留有共和国铭文，却不是各行省通用范本。玩家撰写的铭文增加政治声望，也可能降低地方忠诚；文字及效果都取决于战役选择。'],
+ monument:['The Scipio Barbatus tomb preserves a Republican inscription, not a template for every province. A player-written dedication adds political prestige but can lower local loyalty; a captured rival dedication no longer legitimizes its new ruler. The wording and effects are campaign choices.','西庇阿·巴尔巴图斯墓留有共和国铭文，却不是各行省通用范本。玩家撰写的铭文增加政治声望，也可能降低地方忠诚；敌对派系占领后，该铭文不再赋予新统治者合法性。文字及效果都取决于战役选择。'],
  milestone:['Plutarch describes stone distance markers along roads in Gaius Gracchus’s time. Build a local road first; the small treasury benefit models trade administration, not income produced by the stone itself.','普鲁塔克记述盖乌斯·格拉古时期沿道路设置石制里程标记。须先修建当地道路；少量国库收益模拟沿路商贸管理，并非石柱本身生财。'],
  square:['Pompeii’s Republican public spaces included a Forum and Comitium. A local square needs an urban site, materials and upkeep, then helps loyalty; the political gain is a game estimate.','庞贝共和国时期的公共空间包括广场和民会场。地方广场须位于城市，投入材料并持续维护，随后改善忠诚；政治增益属于游戏估算。'],
  library:['Private book collections existed before Roman public libraries. This urban private collection costs money and upkeep and helps future research; it is not a public institution or an automatic invention unlock.','罗马公共图书馆出现之前已有私人藏书。此处城市私人藏书室花费国库并需维护，可帮助未来研究；它不是公共机构，也不会自动解锁发明。'],
@@ -283,7 +283,10 @@ export function initializeDevelopment(s){
     d.exchangeRequests=Array.isArray(d.exchangeRequests)?d.exchangeRequests.filter(o=>o&&o.partner!==id&&o.partner!=='rebels'&&s.factions[o.partner]&&['material','idea'].includes(o.offerBranch)&&['material','idea'].includes(o.wantBranch)&&typeof o.offerId==='string'&&typeof o.wantId==='string'&&Number.isFinite(o.remaining)&&o.remaining>0&&o.remaining<=12):[];
     d.agreementRequests=Array.isArray(d.agreementRequests)?d.agreementRequests.filter(o=>o&&o.partner!==id&&o.partner!=='rebels'&&s.factions[o.partner]&&Number.isInteger(o.remaining)&&o.remaining>0&&o.remaining<=4&&Number.isInteger(o.sentYear)&&Number.isInteger(o.sentMonth)&&o.sentMonth>=1&&o.sentMonth<=12):[];
   }
-  for(const r of s.regions){r.buildings ||= [];r.construction ||= null}
+  for(const r of s.regions){
+    r.buildings ||= [];r.construction ||= null;
+    if(r.buildings.includes('monument')&&!s.factions[r.monumentPatron])r.monumentPatron=r.inscriptions?.findLast(record=>s.factions[record?.owner])?.owner||r.owner;
+  }
   return s;
 }
 export const development = (s,id) => (initializeDevelopment(s),s.development[id]);
@@ -803,7 +806,7 @@ export function advanceDevelopment(s,log=()=>{}){
       const key=[owner,other].sort().join(':');s.relations[key]=Math.max(-100,Math.min(100,(s.relations[key]||0)+relationEffect));
     }
   }
-  for(const r of s.regions){const c=r.construction;if(!c)continue;if(r.owner!==c.owner){r.construction=null;continue}if(--c.remaining<=0){r.buildings.push(c.buildingId);if(c.buildingId==='fort')r.fort++;if(c.buildingId==='monument'&&c.inscription)(r.inscriptions||=[]).push({text:c.inscription,owner:c.owner,year:s.year,month:s.month});if(c.owner===s.player){const name=BUILDINGS.find(item=>item.id===c.buildingId)?.name||[c.buildingId,c.buildingId];log(`${name[0]} completed in ${r.name[0]}.`,`${r.name[1]}的${name[1]}建成。`)}r.construction=null}}
+  for(const r of s.regions){const c=r.construction;if(!c)continue;if(r.owner!==c.owner){r.construction=null;continue}if(--c.remaining<=0){r.buildings.push(c.buildingId);if(c.buildingId==='fort')r.fort++;if(c.buildingId==='monument'){r.monumentPatron=c.owner;if(c.inscription)(r.inscriptions||=[]).push({text:c.inscription,owner:c.owner,year:s.year,month:s.month})}if(c.owner===s.player){const name=BUILDINGS.find(item=>item.id===c.buildingId)?.name||[c.buildingId,c.buildingId];log(`${name[0]} completed in ${r.name[0]}.`,`${r.name[1]}的${name[1]}建成。`)}r.construction=null}}
   for(const agreement of [...s.knowledgeAgreements]){
     const {a,b}=agreement;
     if(s.wars.some(w=>w.includes(a)&&w.includes(b))||(s.relations[[a,b].sort().join(':')]??0)<20||!s.regions.some(r=>r.owner===a)||!s.regions.some(r=>r.owner===b)){
@@ -823,7 +826,18 @@ export function advanceDevelopment(s,log=()=>{}){
   }
 }
 export function mineMetalOutput(r){const population=r.population;return !Number.isFinite(population)?2:population>=6000?2:population>=3000?1:0}
-export function localBuildingEffects(r){const out={};for(const id of r.buildings||[]){const b=BUILDINGS.find(x=>x.id===id);if(!b)continue;for(const [k,v] of Object.entries(b.effects))out[k]=(out[k]||0)+(id==='mine'&&k==='metal'?mineMetalOutput(r):id==='grain-mill'&&k==='food'?Math.min(v,Math.max(0,Number(r.food)||0)):v);out.upkeep=(out.upkeep||0)+b.upkeep}return out}
+export function localBuildingEffects(r){
+ const out={};
+ for(const id of r.buildings||[]){
+  const b=BUILDINGS.find(x=>x.id===id);if(!b)continue;
+  for(const [k,v] of Object.entries(b.effects)){
+   if(id==='monument'&&k==='legitimacy'&&(r.monumentPatron||r.inscriptions?.at(-1)?.owner||r.owner)!==r.owner)continue;
+   out[k]=(out[k]||0)+(id==='mine'&&k==='metal'?mineMetalOutput(r):id==='grain-mill'&&k==='food'?Math.min(v,Math.max(0,Number(r.food)||0)):v);
+  }
+  out.upkeep=(out.upkeep||0)+b.upkeep;
+ }
+ return out;
+}
 
 export const GRANARY_RESERVE_CAPACITY=24;
 export const grainStorageCapacity=site=>Math.max(0,localBuildingEffects(site).localFoodCapacity||0);
