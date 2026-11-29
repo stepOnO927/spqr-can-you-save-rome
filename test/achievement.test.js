@@ -66,6 +66,16 @@ test('military defeat explains observed shortages without presenting them as a c
  assert.match(en,/lost all territory/);assert.match(en,/Final food -100/);assert.match(en,/Final treasury -100/);assert.match(en,/None of these choices guarantees victory/);
  assert.match(zh,/失去全部领土/);assert.match(zh,/终局存粮 -100/);assert.match(zh,/终局国库 -100/);assert.match(zh,/不能保证胜利/);
 });
+test('defeat review explains a positive battle record without claiming the rival won the war of battles',()=>{
+ const s=newGrandGame('caesar');
+ s.battles=[true,true,true,false].map((won,i)=>({region:'roma',attacker:{owner:'caesar'},defender:{owner:'senate'},attackerWins:won,lossA:100+i,lossD:80+i}));
+ s.campaignOutcome={kind:'military',winner:'senate',loser:'caesar',basis:'territorial-rout',enemyFieldStrength:3130,enemyTerritories:6};
+ assert.equal(endCampaign(s,'defeat').ok,true);
+ for(const [lang,expected,misleading] of [['en','You won 3 battles and lost 1','rival held its decisive objective and won battles'],['zh','你赢得了 3 场战斗，输掉 1 场','对方控制决定性目标并赢得战斗']]){
+  const html=campaignEndingHtml(upgradeSave(structuredClone(s)),lang);
+  assert.ok(html.includes(expected));assert.ok(!html.includes(misleading));
+ }
+});
 test('older defeat saves without an outcome basis still receive a factual final review',()=>{
  const s=newGrandGame('senate');s.factions.senate.food=-8;s.factions.senate.treasury=-3;
  assert.equal(endCampaign(s,'defeat').ok,true);

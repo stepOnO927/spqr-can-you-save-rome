@@ -7,7 +7,7 @@ import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,preview
 import {importCampaign,downloadCampaign} from './save-files.js?v=66';
 import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=42';
 import {endCampaign} from './achievement-system.js?v=6';
-import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './achievement-ui.js?v=31';
+import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './achievement-ui.js?v=32';
 import {budgetHtml} from './budget-ui.js?v=62';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=71';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=101';

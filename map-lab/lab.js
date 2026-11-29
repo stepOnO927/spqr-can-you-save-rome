@@ -13,7 +13,7 @@ import {importCampaign,downloadCampaign} from '../save-files.js?v=66';
 import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=42';
 import {eagleMark} from '../legacy/banner-art.js';
 import {endCampaign} from '../achievement-system.js?v=6';
-import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../achievement-ui.js?v=31';
+import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../achievement-ui.js?v=32';
 import {settlementAdvice} from '../settlement-ui.js?v=3';
 import {courtMediationHtml} from '../court-mediation-ui.js?v=17';
 import {mediateCourtDispute} from '../character-system.js?v=82';
