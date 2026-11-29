@@ -29,7 +29,9 @@ const localElevationPalette=closeElevationPalette;
 // Around the Nile Delta the local DEM changes mostly within 0–50 m. Use
 // narrower earth-tone intervals there so real low relief remains legible.
 const egyptElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8ddb9',0,'#e3d9b6',10,'#dfd0aa',25,'#d7c399',50,'#cbb288',100,'#bea178',300,'#aa8d6c',700,'#887866',1200,'#69796f',1800,'#8b9384',2600,'#b9b8a5',3500,'#e4dfcc'];
-const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#ded6b8',0,'#d8d2b0',100,'#c3c9a1',300,'#a3b68d',700,'#849f80',1200,'#6d8979',1800,'#838e83',2600,'#b0b2a4',3500,'#ded9c7'];
+// Broad transitions keep lowlands calm, while the two muted upland bands
+// make ridges readable at the campaign camera without implying vegetation.
+const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e5d8b6',80,'#e5d8b6',220,'#d6cba9',360,'#d6cba9',510,'#b8b696',700,'#b8b696',880,'#9ca087',1110,'#9ca087',1300,'#897f6d',1700,'#897f6d',1980,'#ad9e86',2600,'#ad9e86',3500,'#e6dcca'];
 const terrainAttribution='Elevation: Mapzen Terrain Tiles; Copernicus EU-DEM, NOAA ETOPO1 and USGS SRTM/GMTED2010 contributors';
 const euHydroAttribution="Modern Po, Tiber, Arno and Garda: European Union's Copernicus Land Monitoring Service information, EU-Hydro v1.3, DOI 10.2909/393359a7-7ebd-4a52-80ac-1a18d5f3db9c; adapted crops";
 
@@ -78,7 +80,7 @@ export const physicalStyle={
   {id:'relief',type:'hillshade',source:'elevation',paint:{'hillshade-exaggeration':.22,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   // Begin the native z6 relief near the opening camera so peninsulas and
   // mountain chains need not rely on an enlarged z5 DEM at campaign scale.
-  {id:'land-elevation-detail',type:'color-relief',source:'elevation-detail',minzoom:5.3,maxzoom:7.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.3,0,5.45,.55,6,.78,7.5,0],'color-relief-color':regionalElevationPalette}},
+  {id:'land-elevation-detail',type:'color-relief',source:'elevation-detail',minzoom:5.3,maxzoom:7.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.3,0,5.45,.74,6,.82,7.5,0],'color-relief-color':regionalElevationPalette}},
   {id:'relief-detail',type:'hillshade',source:'elevation-detail',minzoom:6,paint:{'hillshade-exaggeration':.14,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:7,paint:{'color-relief-opacity':.82,'color-relief-color':regionalElevationPalette}},
   {id:'relief-fine',type:'hillshade',source:'elevation-fine',minzoom:7,paint:{'hillshade-exaggeration':.1,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
@@ -104,7 +106,7 @@ export const physicalStyle={
   {id:'relief-egypt-ultra',type:'hillshade',source:'elevation-egypt-ultra',minzoom:8,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-egypt-higher',type:'color-relief',source:'elevation-egypt-higher',minzoom:9,paint:{'color-relief-opacity':.94,'color-relief-color':egyptElevationPalette}},
   {id:'relief-egypt-higher',type:'hillshade',source:'elevation-egypt-higher',minzoom:9,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
-  {id:'idealized-landcover',type:'raster',source:'landcover',paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.56,5.4,.36,6.1,0],'raster-fade-duration':0}},
+  {id:'idealized-landcover',type:'raster',source:'landcover',paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.32,5.4,.16,6.1,0],'raster-fade-duration':0}},
   {id:'nile-delta-alluvium',type:'fill',source:'nile-delta',paint:{'fill-color':'#829a72','fill-opacity':['interpolate',['linear'],['zoom'],4,.16,7,.26,8.2,.25,8.7,.08,9,0]}},
   {id:'nile-delta-close-wash',type:'raster',source:'nile-delta-wash',minzoom:8.2,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],8.2,0,8.7,.45,9,.65],'raster-fade-duration':0}},
   {id:'egypt-contours-minor',type:'line',source:'egypt-contours',minzoom:8.25,filter:['<',['get','height'],50],paint:{'line-color':'#8a7255','line-width':['interpolate',['linear'],['zoom'],8.25,.5,9.2,.8],'line-opacity':.16}},
