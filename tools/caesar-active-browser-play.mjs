@@ -1,0 +1,167 @@
+// Drive the real hosted command UI using only what an English-language player
+// can read there. Save contents are opened only for post-turn audit snapshots.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {mkdir,readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const months=Number(process.env.SPQR_ACTIVE_MONTHS||36);
+assert.ok(Number.isInteger(months)&&months>=12&&months<=120);
+const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/caesar-active-browser');
+await mkdir(output,{recursive:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1440,height:900}});
+page.setDefaultTimeout(30000);
+const errors=[],missing=[],actions=[],snapshots=[],scouted=new Set(),reinforced=new Set();
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
+const routes={
+ xiii:[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t011','Arretium'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']],
+ viii:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
+};
+const choose=async(id,month)=>{
+ const marker=page.locator(`[data-army="${id}"]`).first();
+ if(!await marker.count())return;
+ await marker.evaluate(element=>element.click());
+ assert.equal(await page.locator('#status').isHidden(),true,'opening a command must dismiss the prior month headline');
+ const select=page.locator('#lab-orders select');
+ if(!await select.count())return;
+ const location=await page.locator('#command-detail .detail-grid b').nth(1).innerText();
+ const path=routes[id],index=path.findIndex(([,name])=>name===location),next=path[index+1];
+ if(!next)return;
+ const [target,name]=next,option=select.locator(`option[value="${target}"]`);
+ if(!await option.count()||await option.isDisabled())return;
+ await select.selectOption(target);
+ try{await page.locator('#lab-orders button').click({timeout:5000})}catch(error){
+  await page.screenshot({path:resolve(output,'blocked-order.png'),fullPage:true});
+  const layout=await page.evaluate(()=>{const rect=selector=>document.querySelector(selector)?.getBoundingClientRect().toJSON();return {status:document.querySelector('#status')?.innerText,statusRect:rect('#status'),orderRect:rect('#lab-orders button'),selectionRect:rect('.selection'),viewport:[innerWidth,innerHeight]}});
+  throw Error(`Order blocked: ${JSON.stringify(layout)}; ${error.message}`);
+ }
+ const screen=page.locator('.prebattle-screen');
+ if(!await screen.count()){actions.push({month,id,from:location,target,action:'march'});return}
+ const assessment=await screen.innerText(),threat=assessment.match(/first crosses enemy-held ([^.]+)\./)?.[1]||name,key=`${id}:${threat}`;
+ const detail=await page.locator('#selection-detail').innerText(),men=Number((detail.match(/[\d,]+(?= soldiers)/)||[])[0]?.replaceAll(',',''));
+ const morale=Number(await page.locator('#command-detail .detail-grid b').nth(2).innerText());
+ if((men<3000||morale<40)&&(!reinforced.has(key)&&men<7000)){
+  await page.locator('#screen-reinforce').click();
+  if(!await screen.count()){reinforced.add(key);actions.push({month,id,from:location,target,threat,action:'reinforce'});return}
+ }
+ if(men<3000||morale<40){await page.locator('#screen-cancel').click();actions.push({month,id,from:location,target,threat,action:'hold-for-recovery'});return}
+ if(!scouted.has(key)&&await page.locator('#screen-scouts').isEnabled()){
+  await page.locator('#screen-scouts').click();scouted.add(key);actions.push({month,id,from:location,target,threat,action:'scouts'});return;
+ }
+ if(!reinforced.has(key)&&men<7000){
+  await page.locator('#screen-reinforce').click();
+  if(!await screen.count()){reinforced.add(key);actions.push({month,id,from:location,target,threat,action:'reinforce'});return}
+ }
+ await page.locator('#attack-anyway').click();
+ actions.push({month,id,from:location,target,threat,action:'attack',assessment:assessment.slice(0,220)});
+};
+const advance=async()=>{
+ const before=await page.locator('#turn-date').innerText();
+ await page.locator('#advance').click();
+ await page.waitForFunction(previous=>document.querySelector('#turn-date')?.innerText!==previous,before,{timeout:30000});
+};
+const resources=async(month)=>{
+ const read=async kind=>Number((await page.locator(`#hud-resources [data-help="${kind}"] b`).innerText()).replace(/[^\d.-]/g,''));
+ let treasury=await read('treasury'),food=await read('food');
+ await page.locator('#resources-help').click();
+ if(treasury<50&&await page.locator('#war-contribution').isEnabled()){
+  await page.locator('#war-contribution').click();actions.push({month,action:'war-contribution'});treasury=await read('treasury');
+ }
+ if(food<20&&await page.locator('#emergency-provisions').isEnabled()){
+  await page.locator('#emergency-provisions').click();actions.push({month,action:'emergency-provisions'});food=await read('food');
+ }
+ if(treasury<65&&await page.locator('#seize-aerarium').isEnabled()){
+  await page.locator('#seize-aerarium').click();actions.push({month,action:'aerarium'});
+ }
+};
+try{
+ if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
+  const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+  if(!file.startsWith(root+sep)){await route.abort();return}
+  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
+  try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+ });
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+ await page.locator('#start-overlay').waitFor({state:'visible'});
+ await page.locator('#roman-faction').selectOption('caesar');
+ await page.locator('#difficulty').selectOption('standard');
+ await page.locator('#start-guide').evaluate(element=>{element.checked=false;element.dispatchEvent(new Event('change',{bubbles:true}))});
+ await page.locator('#start-free').click();
+ await page.locator('.grand-site').first().waitFor({state:'attached'});
+ await page.locator('#status').waitFor({state:'hidden',timeout:120000});
+ assert.ok(await page.locator('.grand-site').count()>=80);
+ if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1'){
+  await page.locator('#naval').click();
+  const fleets=await page.locator('[data-reserve]:enabled').evaluateAll(buttons=>buttons.map(button=>button.dataset.reserve));
+  for(const id of fleets){await page.locator(`[data-reserve="${id}"]`).click();actions.push({month:0,action:'reserve-fleet',id})}
+ }
+ for(let month=0;month<months;month++){
+  await resources(month);
+  for(const id of ['xiii','viii'])await choose(id,month);
+  if(month===0)await page.screenshot({path:resolve(output,'opening-orders.png')});
+  if(await page.locator('#advance').isDisabled())break;
+  await advance();
+  if(month%6===5){
+   await page.locator('#save').click();
+   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:state.regions.filter(region=>region.owner==='caesar').length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
+   snapshots.push(snapshot);console.log(JSON.stringify(snapshot));
+   if(month===11||month===23){const savedDate=await page.locator('#turn-date').innerText();await page.locator('#load').click();assert.equal(await page.locator('#turn-date').innerText(),savedDate)}
+  }
+  if(month===11){
+   await page.locator('#language').click();assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+   await page.locator('[data-army="xiii"]').first().evaluate(element=>element.click());
+   assert.equal(await page.locator('#status').isHidden(),true);
+   assert.match(await page.locator('#command-detail').innerText(),/军事侦察|军队所属/);
+   await page.locator('#language').click();assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  }
+ }
+ await page.screenshot({path:resolve(output,'after-active-play.png')});
+ assert.equal(await page.locator('.ending-achievements').count(),0);
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('[data-army="xiii"]').first().evaluate(element=>element.click());
+ assert.equal(await page.locator('#status').isHidden(),true);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.screenshot({path:resolve(output,'active-play-mobile.png')});
+ await page.locator('#language').click();
+ assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.screenshot({path:resolve(output,'active-play-mobile-zh.png')});
+ await page.locator('#language').click();
+ await page.setViewportSize({width:1440,height:900});
+ await page.locator('#language').click();
+ assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+ await page.locator('#end-campaign').click();
+ await page.locator('.ending-achievements').waitFor({state:'visible'});
+ const profileBefore=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
+ assert.equal(profileBefore.archive.length,1);
+ const download=page.waitForEvent('download');await page.locator('#ending-download').click();
+ const finalSave=await readFile(await (await download).path());
+ await page.locator('#upload-save-file').setInputFiles({name:'caesar-active-final.json',mimeType:'application/json',buffer:finalSave});
+ const profileReloaded=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
+ assert.equal(profileReloaded.coins,profileBefore.coins);
+ await page.locator('#ending-overlay a[href="../legacy/"]').click({noWaitAfter:true});
+ await page.waitForURL('**/legacy/',{waitUntil:'commit'});
+ let debrief=null;
+ if(profileReloaded.coins>=300){
+  await page.locator('#nav-shop').click();await page.locator('[data-buy="camp"]').click();
+  await page.locator('#nav-city').click();await page.locator('[data-building="camp"]').click();
+  assert.ok(await page.locator('[data-veteran-debrief]').count()>0);
+  await page.locator('[data-veteran-debrief="0"]').click();
+  const reviewed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
+  assert.equal(reviewed.veteranDebriefs.length,1);
+  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-building="camp"]').click();
+  const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
+  assert.equal(restored.coins,reviewed.coins);assert.equal(await page.locator('[data-veteran-debrief]').count(),0);
+  debrief={coins:reviewed.coins,reviews:reviewed.veteranDebriefs.length};
+ }
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ assert.ok(actions.some(action=>action.action==='scouts'));
+ assert.ok(actions.some(action=>action.action==='attack'));
+ assert.ok(snapshots.some(snapshot=>snapshot.battles>0),'the route must reach real combat');
+ if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1')assert.ok(actions.some(action=>action.action==='reserve-fleet'));
+ const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
+ console.log(JSON.stringify({months,snapshots,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
+}finally{await browser.close()}
