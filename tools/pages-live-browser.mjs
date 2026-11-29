@@ -36,7 +36,10 @@ async function open(address) {
 try {
  const roman = await open(route(source));
  await roman.locator('#start-campaign').click();
- await roman.locator('#step').click();
+ await roman.locator('#step:visible, #advance:visible').first().waitFor();
+ console.log(`Roman source entry: ${new URL(roman.url()).pathname}`);
+ if(await roman.locator('#advance').isVisible())await roman.locator('#advance').click();
+ else await roman.locator('#step').click();
  await roman.locator('#save').evaluate(button => button.click());
  const romanSave = await roman.evaluate(() => localStorage.getItem('spqr-save-1'));
  assert.ok(romanSave?.includes('"regions"'), 'Roman save was created on the current Pages domain');

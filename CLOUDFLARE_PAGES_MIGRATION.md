@@ -119,6 +119,13 @@ Cloudflare Pages 文档：[Git 集成](https://developers.cloudflare.com/pages/c
 - Cloudflare 审查分支预览的 `/`、`/map-lab/`、`/han/` 及旧 GitHub Pages 的 `/`、`/map-lab/` 均返回 HTTP 200，页面各有一个 Web Analytics beacon。预览站已经提供新的城邦粮援规则、界面与存档脚本；本轮只读检查没有操作旧部署。此前跨域存档的真实 Cloudflare 浏览器验收仍见上方证据；正式域名切换后还须复核。
 - 公开 `main` 同期推进到 `ba2f270ef`。合并试验产生 177 个冲突文件，已安全撤销；草稿 PR #307 仍未合并且当前不可直接合并。必须先整合并复测主线新增玩法，之后才能将其视为最终上线候选。仓库仍是 public，默认分支仍是 `main`；没有更改可见性、域名或旧 GitHub Pages 发布。
 
+### 11 月 29 日：公开主线与扩展分支整合
+
+- 草稿 [PR #307](https://github.com/stepOnO927/spqr-can-you-save-rome/pull/307) 已在审查分支纳入公开 `main` 的 `3c9abd544`，保留地图、城邦、汉朝、战争经济、最新军队编制和存档迁移。`main` 与原 GitHub Pages 部署均未更改；仓库仍为 public。正式域名切换和仓库改为 private 仍须单独批准。
+- 本地完整规则测试 1,823 项：1,822 通过、0 失败、1 项因本环境回环连接不可用而跳过。最新整合的 [托管 Pages 打包和真实浏览器检查](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46248625656) 通过：`dist/` 为 566 个公开文件、7.21 MiB，最大文件 1.09 MiB；审计排除内部文件和敏感配置，三个入口、存档保存与跨来源导入均通过。[Cloudflare 官方限制](https://developers.cloudflare.com/pages/platform/limits/)仍为单个静态文件最多 25 MiB，免费方案最多 20,000 个文件。
+- 审查预览的 `/`、`/map-lab/`、`/han/` 均返回 HTTP 200，每页一个 Web Analytics beacon。使用原 GitHub Pages 存档来源的[托管跨域浏览器验收](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46248845483)已发起；其结果及深入浏览器分区须在切换前记录并通过。
+- 正式部署设置已核对：GitHub 仓库 `stepOnO927/spqr-can-you-save-rome`、生产分支 `main`、构建命令 `npm run build:pages`、输出 `dist`，非生产分支自动产生预览。私人 GitHub 源码也不会让已发给浏览器的 JavaScript 不可访问。
+
 ## 切换验收清单
 
 - [x] 审查分支提交 `a3fc02e67` 的 CI、三组深入浏览器和 `dist/` 公开文件审计通过；Cloudflare 分支预览的入口及新增脚本已作线上 HTTP 核对。最新功能尚未单独运行跨域线上浏览器回归；与公开 `main` 的整合及复测仍未完成。
