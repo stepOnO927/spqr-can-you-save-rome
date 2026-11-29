@@ -148,6 +148,14 @@ test('Senate can assess, scout, then attack without a scripted outcome or exact 
  const battle=s.battles[0];assert.equal(typeof battle.attackerWins,'boolean');
  const battleContact=latestRecon(s,'senate','cisalpine');assert.equal(battleContact.source,'battle');assert.equal(battleContact.confidence,'confirmed');assert.ok(battleContact.max>battleContact.min);
  for(const language of ['en','zh'])assert.match(afterActionHtml(battle,'senate',language),language==='zh'?/战后复盘/:/AFTER-ACTION REVIEW/);
+ const rumorBattle={...battle,attacker:{...battle.attacker,owner:'senate'},defender:{...battle.defender,owner:'caesar'},preBattleIntel:{travelMonths:1,report:{source:'scouts',year:-49,month:1,observationYear:-49,observationMonth:1,min:null,max:null,confidence:'rumor'}}};
+ assert.match(afterActionHtml(rumorBattle,'senate','en'),/The attack was ordered with incomplete intelligence/);
+ assert.match(afterActionHtml(rumorBattle,'senate','zh'),/本次选择在情报不足时进攻/);
+ const meetingBattle={...rumorBattle,meeting:true,attacker:{...rumorBattle.attacker,owner:'caesar'},defender:{...rumorBattle.defender,owner:'senate'},defenderPreBattleIntel:rumorBattle.preBattleIntel};
+ assert.match(afterActionHtml(meetingBattle,'senate','en'),/The attack was ordered with incomplete intelligence/,'a player who ordered a meeting engagement may appear as the defender');
+ assert.doesNotMatch(afterActionHtml({...meetingBattle,meeting:false},'senate','en'),/The attack was ordered with incomplete intelligence/,'an army defending at home made no offensive choice');
+ const credibleBattle={...rumorBattle,preBattleIntel:{...rumorBattle.preBattleIntel,report:{...rumorBattle.preBattleIntel.report,min:3000,max:6000,confidence:'highly credible'}}};
+ assert.doesNotMatch(afterActionHtml(credibleBattle,'senate','en'),/The attack was ordered with incomplete intelligence/);
 });
 test('AI scouts in later campaigns but sometimes attacks on incomplete intelligence',()=>{
  const scout=newGame('senate');scout.year=-48;scout.month=3;scout.seed=1;scout.factions.caesar.treasury=200;scout.factions.caesar.food=100;
