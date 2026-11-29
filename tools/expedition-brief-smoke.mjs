@@ -65,6 +65,24 @@ try{
  const seaMove=seaSaved.armies.find(army=>army.id==='pompey').move;
  assert.equal(seaMove?.sea,true);
  assert.ok(['africa','italiaS'].includes(seaMove.to));
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('senate'),army=state.armies.find(unit=>unit.id==='pompey');
+  army.region='sicilia';
+  state.regions.find(place=>place.id==='sicilia').administrativeStatus='occupied';
+  state.wars=[];
+  state.factions.senate.food=50;
+  state.factions.senate.treasury=100;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="pompey"]').first().dispatchEvent('click');
+ assert.match(await page.locator('#command-detail').innerText(),/Sea supply: \d+ food and \d+ treasury this month/);
+ await page.locator('#advance').click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();
+ const supplied=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ assert.equal(supplied.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'maritime_supply');
  assert.deepEqual(errors,[]);
- console.log('War Council route order survives save/load; a strained AI army pays for a sea relief voyage after two map turns.');
+ console.log('War Council route order survives save/load; an AI pays for sea relief, and an occupied island army shows and saves paid monthly sea supply.');
 }finally{await browser.close()}

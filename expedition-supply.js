@@ -3,12 +3,13 @@ import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {footholdConnected} from './foothold.js';
 import {villageFoodQuote, takeVillageFood} from './local-villages.js';
 
-const neighbors = new Map();
-for (const [from, to] of ROUTES) {
-  if (!neighbors.has(from)) neighbors.set(from, []);
-  if (!neighbors.has(to)) neighbors.set(to, []);
-  neighbors.get(from).push(to);
-  neighbors.get(to).push(from);
+const neighbors = new Map(), seaNeighbors = new Map();
+for (const [from, to, kind] of ROUTES) {
+  const graph = kind === 'sea' ? seaNeighbors : neighbors;
+  if (!graph.has(from)) graph.set(from, []);
+  if (!graph.has(to)) graph.set(to, []);
+  graph.get(from).push(to);
+  graph.get(to).push(from);
 }
 
 function supplyNetwork(state, owner) {
@@ -45,6 +46,18 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
     if (village) return {status: 'village_support', entityId: village.id};
     return {status: 'partial'};
   }
+  // A sea edge is not a free continuation of the land supply network. A
+  // coastal expedition must fund a fresh shipment each month; an already
+  // stocked local depot can instead feed the army from its finite reserve.
+  if (depot) return {status: 'depot', entityId: depot.id, food: Math.max(1, Math.ceil(army.men / 5000))};
+  const seaSource = (seaNeighbors.get(region.id) || []).some(id => connected.has(id));
+  const landing = militaryAccessStatus(state, army.owner, region.id, region.owner);
+  if (seaSource && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad <= capacity) {
+    const food = Math.max(1, Math.ceil(army.men / 5000));
+    const treasury = 6 + food * 2;
+    if (faction.food >= food && faction.treasury >= treasury) return {status: 'maritime_supply', food, treasury};
+  }
+  if (seaSource && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad > capacity) return {status: 'partial'};
   if ((neighbors.get(region.id) || []).some(id => connected.has(id)) && localLoad <= capacity && faction.treasury >= 3) return {status: 'local_purchase', treasury: 3};
   return {status: 'cut_off'};
 }
@@ -68,6 +81,9 @@ export function advanceExpeditionSupply(state) {
       const result = takeVillageFood(state, assessment.entityId, army.owner);
       if (result.ok) state.factions[army.owner].food -= result.food;
     } else if (assessment.status === 'local_purchase') {
+      state.factions[army.owner].treasury -= assessment.treasury;
+    } else if (assessment.status === 'maritime_supply') {
+      state.factions[army.owner].food -= assessment.food;
       state.factions[army.owner].treasury -= assessment.treasury;
     } else if (assessment.status === 'partial' || assessment.status === 'cut_off') {
       army.morale = Math.max(20, army.morale - (assessment.status === 'cut_off' ? 4 : 2));

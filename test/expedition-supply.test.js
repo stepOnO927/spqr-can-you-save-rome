@@ -43,6 +43,49 @@ test('a connected forward depot spends finite food on an oversized field army', 
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
 });
 
+test('a coastal expedition pays food and treasury for each month of sea supply', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'pompey');
+  const island = state.regions.find(place => place.id === 'sicilia');
+  island.administrativeStatus = 'occupied';
+  army.region = island.id;
+  const quote = armyExpeditionSupply(state, army);
+  assert.equal(quote.status, 'maritime_supply');
+  assert.ok(quote.food > 0 && quote.treasury > 0);
+  const faction = state.factions.senate, before = {food: faction.food, treasury: faction.treasury};
+  advanceExpeditionSupply(state);
+  assert.equal(faction.food, before.food - quote.food);
+  assert.equal(faction.treasury, before.treasury - quote.treasury);
+  assert.equal(army.expeditionSupply.status, 'maritime_supply');
+  assert.equal(startupDiagnostics(state).warnings.length, 0);
+  assert.equal(upgradeSave(JSON.parse(JSON.stringify(state))).armies.find(unit => unit.id === army.id).expeditionSupply.status, 'maritime_supply');
+  advanceExpeditionSupply(state);
+  assert.equal(faction.food, before.food - quote.food * 2);
+  assert.equal(faction.treasury, before.treasury - quote.treasury * 2);
+});
+
+test('an unfunded island expedition loses supply and cannot buy it across the sea', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'pompey');
+  state.regions.find(place => place.id === 'sicilia').administrativeStatus = 'occupied';
+  army.region = 'sicilia';
+  state.factions.senate.food = 0;
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+  const morale = army.morale;
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'cut_off');
+  assert.equal(army.morale, morale - 4);
+});
+
+test('sea supply requires an open landing and a connected departure coast', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'pompey');
+  state.regions.find(place => place.id === 'sicilia').administrativeStatus = 'occupied';
+  army.region = 'sicilia';
+  assert.equal(armyExpeditionSupply(state, army).status, 'maritime_supply');
+  for (const id of ['italiaS', 'africa']) state.regions.find(place => place.id === id).owner = 'caesar';
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+  state.regions.find(place => place.id === 'africa').owner = 'senate';
+  assert.equal(armyExpeditionSupply(state, army).status, 'maritime_supply');
+});
+
 test('a strained field army takes longer to march and the preview matches its order', () => {
   const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
   assert.equal(previewMarch(state, army.id, 'italiaN').months, 1);
