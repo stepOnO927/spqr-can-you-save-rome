@@ -1,0 +1,12 @@
+name = "spqr-analytics"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[triggers]
+crons = ["0 4 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "spqr-analytics"
+database_id = "336df485-98c0-41bd-abf4-b4cd3294492e"
