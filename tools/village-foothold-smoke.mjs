@@ -35,7 +35,7 @@ try {
   assert.equal(saved.factions.caesar.treasury, resources.treasury - 8);
   assert.equal(saved.factions.caesar.food, resources.food - 3);
   await page.locator('#advance').click();
-  assert.match(await page.locator('#command-detail').innerText(), /stored food 0\/8/);
+  assert.match(await page.locator('#command-detail').innerText(), /stored food 0\/12/);
   await page.locator('#settlement-administrator-choice').selectOption(resources.official);
   await page.locator('#settlement-administrator-appoint').click();
   assert.match(await page.locator('.local-administrator-panel').innerText(), /Current: Test steward/);
