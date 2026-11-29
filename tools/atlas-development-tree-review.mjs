@@ -25,10 +25,20 @@ try{
  const tradeScroll=await page.locator('.selection').evaluate(panel=>panel.scrollTop);
  if(tradeScroll<=0)throw Error('Atlas family navigation did not scroll the panel');
  await page.locator('[data-dev-lane="military"] .dev-prereq-link[href="#tech-metal-extraction"]').click();
- const position=await page.locator('#tech-metal-extraction').evaluate(card=>{const panel=card.closest('.selection'),nav=document.querySelector('.dev-lane-nav').getBoundingClientRect(),rect=card.getBoundingClientRect();return {cardTop:rect.top,cardBottom:rect.bottom,navBottom:nav.bottom,panelTop:panel.getBoundingClientRect().top,panelBottom:panel.getBoundingClientRect().bottom,scrollTop:panel.scrollTop,scrollHeight:panel.scrollHeight,clientHeight:panel.clientHeight}});
+ const position=await page.locator('#tech-metal-extraction').evaluate(card=>{const panel=card.closest('.selection'),nav=document.querySelector('.dev-lane-nav').getBoundingClientRect(),rect=card.getBoundingClientRect(),tree=card.closest('.dev-tree'),steps=card.closest('.dev-tree-steps');return {cardTop:rect.top,cardBottom:rect.bottom,cardLeft:rect.left,cardRight:rect.right,navBottom:nav.bottom,panelTop:panel.getBoundingClientRect().top,panelBottom:panel.getBoundingClientRect().bottom,treeLeft:tree.getBoundingClientRect().left,treeRight:tree.getBoundingClientRect().right,treeScrollLeft:tree.scrollLeft,laneWidth:steps.scrollWidth,scrollTop:panel.scrollTop,scrollHeight:panel.scrollHeight,clientHeight:panel.clientHeight}});
+ const contrast=async()=>page.evaluate(()=>{
+  const rgb=value=>value.match(/\d+/g).slice(0,3).map(Number),luminance=value=>rgb(value).map(channel=>{const x=channel/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((sum,part,index)=>sum+part*[.2126,.7152,.0722][index],0);
+  const ratio=(front,back)=>{const a=luminance(getComputedStyle(front).color),b=luminance(getComputedStyle(back).backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+  const card=document.querySelector('#tech-metal-extraction'),paragraph=card.querySelector('.dev-card-body>p:not(.dev-prerequisite)'),status=document.querySelector('.selection .dev-status'),tree=document.querySelector('.dev-tree'),panel=document.querySelector('.selection');
+  return {card:ratio(paragraph,card),status:ratio(status,status),paragraph:getComputedStyle(paragraph).color,treeWidth:Math.round(tree.getBoundingClientRect().width),panelWidth:Math.round(panel.getBoundingClientRect().width)};
+ });
+ const chineseContrast=await contrast();
+ if(chineseContrast.card<4.5||chineseContrast.status<4.5)throw Error(`Chinese atlas research text lacks contrast: ${JSON.stringify(chineseContrast)}`);
  await page.screenshot({path:`outputs/atlas-development-tree-${width}.png`});
  console.log(JSON.stringify(position));
  if(position.cardTop<position.navBottom-1||position.cardTop>=position.panelBottom)throw Error('Atlas prerequisite is obscured after navigation');
+ if(position.cardLeft<position.treeLeft-1||position.cardRight>position.treeRight+1)throw Error('Atlas prerequisite is horizontally obscured after navigation');
+ if(width>700&&position.treeScrollLeft>1)throw Error('Shorter destination lane kept unrelated horizontal scroll and left blank space');
  await page.locator('.dev-reference summary').click();
  if(await page.locator('.dev-reference-art svg').count()!==33)throw Error('Atlas building illustrations are missing');
  if(!await page.locator('[data-building-reference="milestone"]').textContent().then(text=>text.includes('史料来源: Plutarch, Life of Caius Gracchus 7.2')))throw Error('Atlas building source title is missing in Chinese');
@@ -36,4 +46,8 @@ try{
  if(referenceColors.title!=='rgb(59, 46, 33)'||referenceColors.description!=='rgb(75, 58, 41)')throw Error(`Atlas building text lacks dark contrast: ${JSON.stringify(referenceColors)}`);
  await page.locator('[data-building-reference="milestone"]').scrollIntoViewIfNeeded();
  await page.screenshot({path:`outputs/atlas-building-reference-${width}.png`});
+ await page.locator('#language').click();
+ const englishContrast=await contrast();
+ if(englishContrast.card<4.5||englishContrast.status<4.5)throw Error(`English atlas research text lacks contrast: ${JSON.stringify(englishContrast)}`);
+ console.log(JSON.stringify({chineseContrast,englishContrast}));
 }finally{await browser.close()}

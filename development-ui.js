@@ -251,7 +251,12 @@ export function bindDevelopmentTreeNavigation(root,lang='en'){
   const target=tree.querySelector(link.getAttribute('href'));if(!target)return;
   event.preventDefault();
   inspector.scrollTop+=target.getBoundingClientRect().top-nav.getBoundingClientRect().bottom-10;
-  tree.scrollLeft+=target.getBoundingClientRect().left-tree.getBoundingClientRect().left-12;
+  const steps=target.closest('.dev-tree-steps'),maxLaneScroll=Math.max(0,steps.scrollWidth-tree.clientWidth);
+  const left=target.getBoundingClientRect().left-tree.getBoundingClientRect().left,right=target.getBoundingClientRect().right-tree.getBoundingClientRect().left;
+  let desired=tree.scrollLeft;
+  if(left<12)desired+=left-12;
+  else if(right>tree.clientWidth-12)desired+=right-tree.clientWidth+12;
+  tree.scrollLeft=Math.max(0,Math.min(maxLaneScroll,desired));
   target.tabIndex=-1;target.focus({preventScroll:true});update();
  });
  const previous=root.querySelector('[data-tree-pan="left"]'),next=root.querySelector('[data-tree-pan="right"]');
