@@ -44,6 +44,15 @@ try {
   assert.match(await page.locator('#command-detail').innerText(),/Household charter active/);
   assert.match(await page.locator('#command-detail').innerText(),/Personal influence \d+\/100/);
   assert.match(await page.locator('#command-detail').innerText(),/active supports:.*patronage/);
+  const served=await page.evaluate(async({state,id})=>{const {offerLocalContact,advanceLocalEntities}=await import('/local-polities.js');const chief=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id);chief.seed=0;const offer=offerLocalContact(state,chief.id,'caesar','service');if(!offer.ok)throw Error(`service unavailable: ${offer.reason}`);advanceLocalEntities(state);advanceLocalEntities(state);if(chief.allegiance!=='caesar')throw Error('service declined in fixture');sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));return chief.id},{state:saved,id:setup.id});
+  assert.equal(served,setup.id);
+  await page.reload();await marker.waitFor({state:'visible'});await marker.click();
+  assert.equal(await page.locator('#tribal-court-career').isDisabled(),false);
+  await page.locator('#tribal-court-career').click();assert.match(await page.locator('#command-detail').innerText(),/escort needs 2 more months/);
+  await page.locator('#advance').click();await page.locator('#advance').click();
+  await marker.click();assert.match(await page.locator('#command-detail').innerText(),/named chief is in our court talent roster/);
+  await page.locator('#save').click();const career=await page.evaluate(id=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id)},setup.id);
+  assert.ok(career.careerPersonId?.startsWith('fictional:'));assert.equal(career.controller,setup.id);assert.equal(career.legalSovereign,setup.legal);
   assert.deepEqual(errors,[]);
-  console.log('A strongman petition can receive a funded local charter without changing sovereignty or passage; Map Lab displays the saved result.');
+  console.log('A strongman charter and later court invitation remain separate from village control and legal title; the named career survives the saved Map Lab state.');
 } finally {await browser.close()}

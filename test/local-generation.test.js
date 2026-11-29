@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
-import {localOfferChance,advanceLocalEntities,advanceLocalTrade,localEntity,localTradeOpen,offerLocalContact,localSiegeQuote,besiegeLocalEntity,strongmanNetwork} from '../local-polities.js';
+import {localOfferChance,advanceLocalEntities,advanceLocalTrade,localEntity,localTradeOpen,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork} from '../local-polities.js';
+import {officeCandidates} from '../office-system.js?v=world-main-merge-1';
+import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from '../local-discovery.js';
 import {advanceVillages} from '../local-villages.js';
 import {advanceLocalResistance} from '../local-resistance.js';
@@ -212,6 +214,31 @@ test('service is delayed, costs treasury, and never annexes the chief or village
  assert.equal(chief.allegiance,chief.lastOutcome.accepted?actor:null);
  const saved=upgradeSave(JSON.parse(JSON.stringify(s)));
  assert.deepEqual(localEntity(saved,chief.id),chief);assert.deepEqual(localEntity(saved,village.id),village);
+});
+
+test('a loyal local chief reaches the court after a paid escort and becomes an eligible named candidate',()=>{
+ const s=start('hard',9),chief=generated(s).find(entity=>entity.type==='strongman'&&s.regions.find(region=>region.id===entity.theater).owner==='caesar'),actor='caesar',village=localEntity(s,`generated-village:${chief.theater}`);
+ assert.equal(localCareerQuote(s,chief.id,actor).reason,'authority');
+ chief.seed=0;assert.equal(offerLocalContact(s,chief.id,actor,'service').ok,true);advanceLocalEntities(s);advanceLocalEntities(s);
+ assert.equal(chief.allegiance,actor);assert.equal(localCareerQuote(s,chief.id,actor).ok,true);
+ const treasury=s.factions[actor].treasury;assert.equal(inviteLocalCareer(s,chief.id,actor).ok,true);assert.equal(s.factions[actor].treasury,treasury-6);
+ advanceLocalEntities(s);assert.equal(chief.careerMission.remaining,2,'a second settlement in the dispatch month cannot shorten the escort');
+ s.month++;advanceLocalEntities(s);assert.equal(chief.careerMission.remaining,1);
+ s.month++;advanceLocalEntities(s);const id=chief.careerPersonId;
+ assert.ok(id?.startsWith('fictional:'));assert.equal(s.world.characters[id].localOrigin,chief.id);assert.deepEqual(s.world.dynasties.catalog[id].name,chief.ruler.name);
+ assert.ok(officeCandidates(s,actor,'administration').includes(id));assert.equal(chief.controller,chief.id);assert.equal(village.controller,chief.id);assert.equal(chief.legalSovereign,actor);
+ assert.ok(initializeCursus(s).talents.some(talent=>talent.id===id&&talent.source==='local strongman invitation'));
+ assert.equal(inspectState(s).filter(item=>item.code==='invalid-strongman-career').length,0);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(localEntity(saved,chief.id).careerPersonId,id);assert.ok(initializeCursus(saved).talents.some(talent=>talent.id===id));assert.equal(inspectState(saved).filter(item=>item.code==='invalid-strongman-career').length,0);
+ assert.equal(localCareerQuote(saved,chief.id,actor).reason,'already_recruited');
+});
+
+test('a chief cannot enter court after host control changes during the escort',()=>{
+ const s=start('hard',9),chief=generated(s).find(entity=>entity.type==='strongman'&&s.regions.find(region=>region.id===entity.theater).owner==='caesar'),region=s.regions.find(item=>item.id===chief.theater);
+ chief.seed=0;offerLocalContact(s,chief.id,'caesar','service');advanceLocalEntities(s);advanceLocalEntities(s);assert.equal(chief.allegiance,'caesar');
+ inviteLocalCareer(s,chief.id,'caesar');s.month++;advanceLocalEntities(s);region.owner='senate';s.month++;advanceLocalEntities(s);
+ assert.equal(chief.careerMission,null);assert.equal(chief.careerPersonId,undefined);assert.equal(chief.lastCareerOutcome.accepted,false);
+ assert.ok(s.mail.messages.some(letter=>letter.context?.kind==='local_career_result'&&letter.context.polityId===chief.id&&letter.context.accepted===false));
 });
 
 test('a host court can recognize a chief title without gaining passage or village control',()=>{

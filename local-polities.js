@@ -4,6 +4,7 @@ import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
+import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
 
 // Settlement control is stored inside its host theater. An autonomous city
 // does not transfer the whole theater, and its point is not a border polygon.
@@ -321,6 +322,44 @@ export function offerLocalContact(state, id, actor = state.player, proposal = 'a
   return {ok: true, months: quote.months};
 }
 
+// Personal allegiance does not automatically turn a chief into a court
+// officer. The host must invite the known person and wait for the escort.
+export function localCareerQuote(state,id,actor=state.player){
+ const entity=localEntity(state,id),region=entity&&host(state,entity);
+ if(entity?.type!=='strongman'||!entity.procedural||!entity.ruler?.fictional||!state.factions[actor])return {ok:false,reason:'unavailable'};
+ if(entity.allegiance!==actor||region?.owner!==actor||entity.controller!==entity.id)return {ok:false,reason:'authority'};
+ if(localDiscoveryLevel(state,actor,id)<LOCAL_DISCOVERY_LEVELS.identified)return {ok:false,reason:'unknown'};
+ if(entity.pending||entity.siege||entity.careerMission)return {ok:false,reason:'busy'};
+ if(entity.careerPersonId)return {ok:false,reason:'already_recruited'};
+ if(state.world?.localRulers?.[entity.ruler.id]?.alive===false)return {ok:false,reason:'unavailable'};
+ if(state.factions[actor].treasury<6)return {ok:false,reason:'resources'};
+ return {ok:true,treasury:6,months:2};
+}
+
+export function inviteLocalCareer(state,id,actor=state.player){
+ const quote=localCareerQuote(state,id,actor);if(!quote.ok)return quote;
+ const entity=localEntity(state,id);state.factions[actor].treasury-=quote.treasury;
+ entity.careerMission={actor,remaining:quote.months,lastAdvancedAt:now(state),sentYear:state.year,sentMonth:state.month};
+ return {ok:true,months:quote.months,cost:quote.treasury};
+}
+
+function settleLocalCareer(state,entity,region){
+ const mission=entity.careerMission;if(!mission||mission.lastAdvancedAt===now(state))return;
+ mission.lastAdvancedAt=now(state);if(--mission.remaining>0)return;
+ const actor=mission.actor,accepted=!!(state.factions[actor]&&region.owner===actor&&entity.allegiance===actor&&entity.controller===entity.id&&!entity.siege&&!entity.careerPersonId&&state.world?.localRulers?.[entity.ruler.id]?.alive!==false);
+ entity.careerMission=null;
+ if(accepted){
+  const id=createFictionalPerson(state,{name:[...entity.ruler.name],faction:actor,birthYear:entity.ruler.birthYear,location:region.id,homeland:region.id,sex:'unknown',culture:['Fictional local campaign culture','本局虚构地方文化'],role:['Local chief in court service (fictional)','入朝效力的虚构地方首领'],origin:'institution_recruit',personalitySeed:entity.seed,ambition:entity.ruler.personality==='ambitious'?70:entity.ruler.personality==='bold'?60:40,wealth:Math.min(20,Math.floor(entity.treasury/4))});
+  const person=state.world.characters[id];person.education=Math.min(95,35+entity.strategy*9);person.influence=strongmanNetwork(state,entity).influence;person.loyalty=60;person.localOrigin=entity.id;
+  entity.careerPersonId=id;entity.careerActor=actor;
+  const talent={id,actor,regionId:region.id,field:'provincial',found:{year:state.year,month:state.month},source:'local strongman invitation'};
+  state.world.localCareerTalents||=[];state.world.localCareerTalents.push(talent);
+  if(state.world.cursus){state.world.cursus.talents||=[];state.world.cursus.talents.push({...talent})}
+ }
+ entity.lastCareerOutcome={actor,accepted,year:state.year,month:state.month,personId:accepted?entity.careerPersonId:null};
+ if(actor===state.player){const letter=sendLetter(state,{senderFaction:actor,senderInstitution:actor,recipient:actor,category:'government',source:region.id,priority:'routine',subject:accepted?[`Chief ${entity.ruler.name[0]} reached our court`,`${entity.ruler.name[1]}抵达本方宫廷`]:[`Chief ${entity.ruler.name[0]} could not enter service`,`${entity.ruler.name[1]}未能入朝`],body:accepted?[`The fictional local chief can now be considered for an eligible administrative post. The household still controls its village and the legal title of the theater is unchanged.`,`这位本局虚构地方首领现可按任职资格接受行政任命。其家族仍控制村落，战区法理归属没有变化。`]:[`The invitation failed because local allegiance or control changed before the escort arrived. The 6-treasury escort cost was spent; no person entered the court.`,`护送抵达前地方效忠或控制权发生变化，邀请失败。6国库护送费用已支出，无人进入宫廷。`],options:['acknowledge'],eventId:`local-career:${entity.id}:${mission.sentYear}:${mission.sentMonth}`,context:{kind:'local_career_result',polityId:entity.id,accepted,personId:accepted?entity.careerPersonId:null}});if(letter.ok){letter.letter.arrival=now(state);letter.letter.delivery='received'}}
+}
+
 export function localSubmissionQuote(state, id, actor = state.player) {
   const entity = localEntity(state, id), faction = state.factions[actor];
   if (!entity || entity.type !== 'roman_town' || !faction || entity.controller === actor || !state.factions[entity.controller]) return {ok: false, reason: 'unavailable'};
@@ -455,6 +494,7 @@ export function advanceLocalEntities(state) {
       if(state.localCampaign?.id===entity.id){state.localCampaign.independenceOffer=null;state.log.unshift({year:state.year,month:state.month,en:`${entity.name[0]} no longer owes tribute after its protector's court dissolved.`,zh:`${entity.name[1]}的庇护国政权消亡，年度贡金义务终止。`})}
     }
     if(entity.type==='strongman'&&entity.procedural){
+      settleLocalCareer(state,entity,region);
       const network=strongmanNetwork(state,entity);
       if(state.month===12&&entity.lastNetworkAt!==now(state)){
         const change=entity.controller===entity.id&&!entity.siege?Math.max(-8,Math.min(8,network.strength*2-5)):-8;
