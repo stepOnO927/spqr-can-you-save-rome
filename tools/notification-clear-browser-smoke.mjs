@@ -7,13 +7,15 @@ import {newGrandGame} from '../engine.js';
 import {recordEvent} from '../campaign-reports.js';
 
 const root=resolve(import.meta.dirname,'..');
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[],missing=[];
+page.setDefaultNavigationTimeout(90000);
 page.on('pageerror',error=>errors.push(error.message));
-page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 page.on('dialog',dialog=>dialog.accept('1'));
 try{
- await page.route('http://spqr.test/**',async route=>{
+ if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
   const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
   if(!file.startsWith(root+sep))return route.abort();
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}[extname(file)]||'application/octet-stream';
@@ -21,7 +23,7 @@ try{
  });
  const state=newGrandGame('senate');
  for(let i=0;i<60;i++)recordEvent(state,{type:'control',category:'military',severity:'major',factionId:'senate',regionId:'cisalpine',previousOwner:'caesar',newOwner:'senate'});
- await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
  await page.evaluate(campaign=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:campaign})),state);
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#open-notifications').click();

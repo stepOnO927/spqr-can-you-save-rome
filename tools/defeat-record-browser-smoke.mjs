@@ -8,19 +8,21 @@ import {endCampaign} from '../achievement-system.js';
 import {militaryResult} from '../campaign-outcome.js';
 
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/defeat-record');
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
+page.setDefaultNavigationTimeout(90000);
 page.on('pageerror',error=>errors.push(error.message));
-page.on('response',response=>{if(response.status()>=400)missing.push(`${response.status()} ${response.url()}`)});
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 try{
- await page.route('http://spqr.test/**',async route=>{
+ if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
   const url=new URL(route.request().url()),path=url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname,file=resolve(root,'.'+path);
   if(!file.startsWith(root+sep))return route.abort();
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
- await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
  await page.locator('#start-overlay').waitFor({state:'visible'});
  const state=newGrandGame('caesar');
  state.battles=Array.from({length:18},(_,i)=>({region:'roma',attacker:{owner:'caesar'},defender:{owner:'senate'},attackerWins:i<17,lossA:120+i,lossD:80+i}));

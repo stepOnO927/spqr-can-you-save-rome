@@ -15,7 +15,7 @@ try{
  await page.waitForURL(new URL('/',base).href,{timeout:45000});
  const political=await page.locator('.grand-frontier.outer').count();
  assert.equal(await page.locator('.grand-area').count(),121);
- assert.equal(political,52,'the opening grand map should expose only opposing faction frontiers');
+ assert.equal(political,60,'the opening grand map should retain partially shared opposing faction frontiers');
  for(let i=0;i<4;i++)await page.locator('#zoom-in').click();
  assert.equal(await page.locator('.grand-map.overview').count(),0,'local zoom should leave overview styling');
  const resting=await page.locator('.grand-area:not(.selected):not(.reachable)').first().evaluate(element=>getComputedStyle(element).strokeOpacity);
