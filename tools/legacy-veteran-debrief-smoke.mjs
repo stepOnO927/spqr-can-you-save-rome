@@ -4,6 +4,7 @@ import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 
 const root=resolve(import.meta.dirname,'..');
+const origin=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const output=resolve(root,'outputs','legacy-veteran-debrief');
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -11,7 +12,7 @@ const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[],mi
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400)missing.push(`${response.status()} ${response.url()}`)});
 try{
- await page.route('http://spqr.test/**',async route=>{
+ if(origin==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
   const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
   if(!file.startsWith(root+sep)){await route.abort();return}
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'}[extname(file)]||'application/octet-stream';
@@ -24,7 +25,7 @@ try{
    {id:'second',result:'victory',faction:'caesar',battleHistory:[{year:-48,month:6,region:'roma',winner:'caesar',casualties:200,commander:['Caesar','凯撒']}]}
   ]}));
  });
- await page.goto('http://spqr.test/legacy/',{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/legacy/',origin).href,{waitUntil:'domcontentloaded'});
  await page.locator('[data-building="camp"]').click();
  assert.match(await page.locator('.veteran-debrief').innerText(),/2,554/);
  assert.equal(await page.locator('.camp-standard-preview strong').evaluate(element=>getComputedStyle(element).color),'rgb(244, 223, 184)');
