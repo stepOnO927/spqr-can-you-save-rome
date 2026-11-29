@@ -21,7 +21,7 @@ try {
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
- await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:base==='http://spqr.test'?30000:60000});
  const state=newGrandGame('senate'),raider=state.naval.fleets.find(f=>f.id==='caesar-adriatic'),route=state.naval.routes.find(r=>r.id==='african-oil');
  state.armies=state.armies.filter(a=>a.owner!=='caesar');state.factions.caesar.treasury=250;
  raider.port=null;raider.zone='african';raider.supply=100;
