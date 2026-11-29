@@ -38,6 +38,12 @@ try{
  const reloaded=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(reloaded.difficulty,'veteran');
  assert.deepEqual([reloaded.factions.senate.treasury,reloaded.factions.senate.food,reloaded.factions.senate.manpower,reloaded.factions.senate.stability],[veteran.treasury,veteran.food,veteran.manpower,veteran.stability]);
+ for(let month=0;month<12;month++)await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const advanced=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(advanced.year*12+advanced.month,reloaded.year*12+reloaded.month+12);
+ assert.equal(advanced.difficulty,'veteran');
+ for(const field of ['treasury','food','manpower','stability'])assert.ok(Number.isFinite(advanced.factions.senate[field]),`${field} must remain finite after a year`);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({difficulty:saved.difficulty,treasury:veteran.treasury,food:veteran.food,manpower:veteran.manpower,stability:veteran.stability,language:'zh',reloaded:true,errors,missing}));
+ console.log(JSON.stringify({difficulty:saved.difficulty,treasury:veteran.treasury,food:veteran.food,manpower:veteran.manpower,stability:veteran.stability,language:'zh',reloaded:true,months:12,errors,missing}));
 }finally{await browser.close()}
