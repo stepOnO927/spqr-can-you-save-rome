@@ -160,6 +160,16 @@ export function strongmanNetwork(state, entity) {
   const nationalOffice = serving && Object.values(state.world?.offices?.[person.faction] || {}).includes(entity.careerPersonId);
   const localOffice = serving && Object.entries(state.world?.localGovernors || {}).some(([theater,post]) =>
     post.person === entity.careerPersonId && post.faction === person.faction && person.location === theater && host(state,{theater})?.owner === person.faction);
+  const relatives = serving ? [person.spouse,...(person.children || [])].filter(Boolean) : [];
+  const familySupport = relatives.some(id => {
+    const kin = state.world?.characters?.[id];
+    const married = id === person.spouse && kin?.spouse === person.id;
+    const adultChild = person.children?.includes(id) &&
+      (kin?.parents?.includes(person.id) || kin?.adoptiveParents?.includes(person.id)) &&
+      Number.isInteger(kin?.birthYear) && state.year - kin.birthYear >= 18;
+    return kin?.alive && !kin.missing && kin.faction === person.faction &&
+      (married || adultChild);
+  });
   const factors = {
     landholding: !!village && village.population >= 600 && (village.agriculture > 0 || village.irrigation > 0),
     wealth: entity.treasury >= 12,
@@ -167,7 +177,8 @@ export function strongmanNetwork(state, entity) {
     trade: !!village && village.market > 0 && village.road > 0 && village.marketAccess >= 70,
     military: entity.militia >= Math.max(200, entity.population * .1),
     patronage: !!entity.localCharter?.active || !!entity.allegiance,
-    appointment: !!(nationalOffice || localOffice)
+    appointment: !!(nationalOffice || localOffice),
+    family: familySupport
   };
   const strength = Object.values(factors).filter(Boolean).length;
   return {factors, strength, influence: Math.max(0, Math.min(100, Number.isInteger(entity.influence) ? entity.influence : 15 + entity.strategy * 5 + strength * 4))};

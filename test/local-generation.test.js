@@ -5,6 +5,7 @@ import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
 import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork} from '../local-polities.js';
 import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-merge-1';
+import {createFictionalPerson,proposeMarriage} from '../dynasties.js?v=world-main-merge-1';
 import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from '../local-discovery.js';
 import {advanceVillages} from '../local-villages.js';
@@ -234,7 +235,15 @@ test('a loyal local chief reaches the court after a paid escort and becomes an e
  const appointed=upgradeSave(JSON.parse(JSON.stringify(saved))),appointedChief=localEntity(appointed,chief.id),beforeOffice=strongmanNetwork(appointed,appointedChief);
  assert.equal(beforeOffice.factors.appointment,false);assert.equal(appointOffice(appointed,'administration',id,actor).ok,true);
  const inOffice=strongmanNetwork(appointed,appointedChief);assert.equal(inOffice.factors.appointment,true);assert.equal(inOffice.strength,beforeOffice.strength+1);assert.equal(inOffice.influence,beforeOffice.influence);
- appointed.month=12;advanceLocalEntities(appointed);assert.equal(appointedChief.influence,Math.min(100,beforeOffice.influence+Math.max(-8,Math.min(8,inOffice.strength*2-5))));
+ const spouse=createFictionalPerson(appointed,{name:['Local court partner','地方宫廷伴侣'],faction:actor,birthYear:appointed.year-34,location:chief.theater});
+ appointed.world.dynasties.seed=0;assert.equal(proposeMarriage(appointed,id,spouse).ok,true);
+ const family=strongmanNetwork(appointed,appointedChief);assert.equal(family.factors.family,true);assert.equal(family.strength,inOffice.strength+1);
+ const familySaved=upgradeSave(JSON.parse(JSON.stringify(appointed)));assert.equal(strongmanNetwork(familySaved,localEntity(familySaved,chief.id)).factors.family,true);
+ appointed.month=12;advanceLocalEntities(appointed);assert.equal(appointedChief.influence,Math.min(100,beforeOffice.influence+Math.max(-8,Math.min(8,family.strength*2-5))));
+ appointed.world.characters[spouse].alive=false;assert.equal(strongmanNetwork(appointed,appointedChief).factors.family,false);
+ const child=createFictionalPerson(appointed,{name:['Local household child','地方家族子女'],faction:actor,birthYear:appointed.year,parents:[id,spouse],location:chief.theater});
+ assert.ok(appointed.world.characters[id].children.includes(child));assert.equal(strongmanNetwork(appointed,appointedChief).factors.family,false);
+ appointed.year+=18;assert.equal(strongmanNetwork(appointed,appointedChief).factors.family,true);
  appointed.world.characters[id].faction='senate';reconcileLocalCareers(appointed);assert.equal(strongmanNetwork(appointed,appointedChief).factors.appointment,false);
  const departed=upgradeSave(JSON.parse(JSON.stringify(saved))),defector=localEntity(departed,chief.id),departedInfluence=defector.influence;
  departed.world.characters[id].faction='senate';reconcileLocalCareers(departed);
