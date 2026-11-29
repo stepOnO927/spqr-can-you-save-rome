@@ -2,6 +2,12 @@ import {FACTIONS} from './data.js?v=world-main-merge-1';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
+ const sites=data.regions.flatMap(region=>Array.isArray(region.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
+ const current=data.year*12+data.month;
+ if(sites.some(site=>{
+  const npc=site?.npcPeerDefenseOffer;
+  return npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current);
+ }))return false;
  // Main now allows several established court starts. Keep those saves valid;
  // only a generated local-city campaign needs the extra site and envoy checks.
  if(data.scenario!=='local_city')return true;
@@ -26,14 +32,11 @@ export function validPlayableCampaign(data){
   const peer=data.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id&&entity.type==='city_state');
   return peer&&record&&!Array.isArray(record)&&typeof record.rulerId==='string'&&data.world?.localRulers?.[record.rulerId]?.polityId===id&&Array.isArray(record.name)&&record.name.length===2&&record.name.every(value=>typeof value==='string'&&value.length>0&&value.length<=80)&&Number.isInteger(record.year)&&Number.isInteger(record.month)&&record.month>=1&&record.month<=12&&record.year*12+record.month<=data.year*12+data.month&&typeof record.accepted==='boolean'&&(record.purpose===undefined||['aid','gift','defense'].includes(record.purpose));
  });
- const sites=data.regions.flatMap(region=>region.localEntities||[]),siteIds=new Set(sites.filter(site=>site.type==='city_state').map(site=>site.id));
  const validRights=sites.every(site=>{
   const rights=site.peerDefenseRights;
   if(rights!=null&&(Array.isArray(rights)||typeof rights!=='object'||Object.entries(rights).length>30||Object.entries(rights).some(([id,until])=>id===site.id||!siteIds.has(id)||!Number.isInteger(until)||until<data.localCampaign.startedAt||until>data.year*12+data.month+24)))return false;
   const aid=site.siege?.defenseAidFrom;
   if(aid!=null&&(!Array.isArray(aid)||aid.length>30||new Set(aid).size!==aid.length||aid.some(id=>typeof id!=='string'||!siteIds.has(id))))return false;
-  const npc=site.npcPeerDefenseOffer;
-  if(npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||npc.lastAdvancedAt<data.year*12+data.month-2||npc.lastAdvancedAt>data.year*12+data.month))return false;
   const recent=site.lastDefenseAid;
   return recent==null||!Array.isArray(recent)&&typeof recent==='object'&&siteIds.has(recent.peerId)&&recent.peerId!==site.id&&recent.food===2&&Number.isInteger(recent.soldiers)&&recent.soldiers>=0&&recent.soldiers<=200&&Number.isInteger(recent.year)&&Number.isInteger(recent.month)&&recent.month>=1&&recent.month<=12&&recent.year*12+recent.month<=data.year*12+data.month;
  });
