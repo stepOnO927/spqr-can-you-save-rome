@@ -2027,6 +2027,38 @@ test('merchant-only patrol cannot suppress pirates',()=>{
  advanceNaval(s);
  assert.equal(pirate.pressure,16);
 });
+test('AI ends a quiet peacetime patrol and returns to port when no mission remains',()=>{
+ const s=newGrandGame('egypt'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ s.wars=[];s.armies=s.armies.filter(a=>a.owner!=='senate');s.factions.senate.treasury=500;
+ for(const pirate of s.naval.pirates){pirate.pressure=0;pirate.ships=0}
+ assert.equal(orderFleet(s,'senate',fleet.id,'patrol','adriatic').ok,true);
+ advanceNaval(s);
+ assert.equal(fleet.order?.kind,'return','an offshore squadron should not keep patrolling a quiet sea');
+ const restored=upgradeSave(structuredClone(s));
+ assert.equal(restored.naval.fleets.find(f=>f.id===fleet.id).order?.kind,'return');
+});
+test('AI keeps a quiet wartime patrol on station without a higher-priority mission',()=>{
+ const s=newGrandGame('egypt'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ s.armies=s.armies.filter(a=>a.owner!=='senate');s.factions.senate.treasury=500;
+ for(const pirate of s.naval.pirates){pirate.pressure=0;pirate.ships=0}
+ assert.equal(orderFleet(s,'senate',fleet.id,'patrol','adriatic').ok,true);
+ advanceNaval(s);
+ assert.equal(fleet.order?.kind,'patrol');
+});
+test('AI leaves a quiet patrol to escort its own newly raided merchant route',()=>{
+ const s=newGrandGame('caesar'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic'),merchant=structuredClone(fleet),raider=s.naval.fleets.find(f=>f.owner==='caesar');
+ s.armies=s.armies.filter(a=>a.owner!=='senate');s.factions.senate.treasury=500;s.factions.senate.food=100;
+ s.naval.routes=s.naval.routes.filter(r=>r.id==='levant-luxury');
+ for(const pirate of s.naval.pirates){pirate.pressure=0;pirate.ships=0}
+ merchant.id='quiet-patrol-merchants';merchant.ships={merchant:2};merchant.zone='eastern';merchant.port='t114';s.naval.fleets.push(merchant);
+ raider.zone='eastern';raider.port=null;
+ assert.equal(orderFleet(s,'senate',fleet.id,'patrol','adriatic').ok,true);
+ assert.equal(orderFleet(s,'caesar',raider.id,'raid','levant-luxury').ok,true);
+ advanceNaval(s);
+ assert.equal(s.naval.routes.find(r=>r.id==='levant-luxury').last.reason,'raid');
+ assert.equal(fleet.order?.kind,'escort');
+ assert.equal(fleet.order?.target,'levant-luxury');
+});
 test('AI patrols return before stores run out and release a quiet route for troop staging',()=>{
  const tired=newGrandGame('egypt'),watch=tired.naval.fleets.find(f=>f.id==='senate-adriatic');
  watch.port=null;watch.zone='adriatic';watch.order={kind:'patrol',target:'adriatic',path:[]};watch.supply=42;
