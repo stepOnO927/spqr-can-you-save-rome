@@ -2,7 +2,7 @@
 
 ## 当前审查状态（2026-11-29）
 
-下一地方势力增量从真实婚姻或亲子关系推导第八项家族支柱，并在独立托管浏览器流程中检查其显示与去世后的消失。此增量本地地方规则检查通过 33/33，云端构建、预览和浏览器待执行；下方 `d3fbcad10` 的证据不属于这一未部署增量。
+当前审查代码 `148276e71` 从真实婚姻或成年亲子关系推导第八项家族支柱；未成年子女、首领去世或改换阵营不提供该支柱。本地地方规则检查通过 33/33。[Cloudflare 官方预览](https://a4d4cddd.spqr-can-you-save-rome.pages.dev/)已部署；[Pages 包与公开目录审计](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46289606609)通过，571 个运行文件、7.29 MiB、最大单文件 1.09 MiB。[旧 GitHub Pages 到 Cloudflare 的真实浏览器迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46289606603)通过罗马与汉朝存档、三个入口和单份分析脚本。[完整规则与长期模拟](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46289606593)通过 1,883/1,883；[独立豪强浏览器流程](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46289606596)通过画像、任职、婚姻支柱与去世后的地方控制及法理延续。三组综合长流程仍在执行，四份玩法说明仍有未完成部分。
 
 审查代码 `d3fbcad10` 把地方首领的有效行政任命计入年度势力支柱，并把特许、入朝、画像、任职与去世流程拆成独立的托管浏览器检查。地方势力规则检查通过 33/33；[Cloudflare 官方预览](https://23788e95.spqr-can-you-save-rome.pages.dev/)成功发布。[Pages 打包与公开目录审计](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46288755623)通过，571 个运行文件、7.28 MiB、最大单文件 1.09 MiB；[原 GitHub Pages 到 Cloudflare 的存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46288755499)通过三个入口、罗马及汉朝存档和单份分析脚本。[完整规则与长期模拟](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46288755518)通过 1,883/1,883；[独立豪强浏览器流程](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46288755605)实际通过特许、付费入朝、三处画像加载、正式任职、去世及地方控制和法理延续。三组综合长流程仍在执行。
 
@@ -151,12 +151,12 @@ Cloudflare Pages 文档：[Git 集成](https://developers.cloudflare.com/pages/c
 
 较早的深入浏览器回归 [46252967046](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46252967046) 找到市场面板语言切换、联盟冲突提示持续时间及地图原地读档的旧测试假设。相关界面和测试已修正；当前提交的[三组完整浏览器回归](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46267710066)全部通过。
 
-- [x] 审查分支已纳入公开 `main` 至 `7346aba6a`。最新 Pages 包、公开目录、三个入口和旧站到 Cloudflare 预览的罗马及汉朝存档迁移通过；地图内事务与军粮流程已在预览验证。最新托管规则套件 1,879/1,879 通过；三组深入浏览器回归仍在执行，较早玩法提交的三组已通过。
+- [x] 审查分支已纳入公开 `main` 至 `7346aba6a`。[当前 `148276e71` Pages 包与公开目录](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46289606609)、三个入口和[旧站到 Cloudflare 预览的罗马及汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46289606603)通过；地图内事务、军粮以及地方豪强的画像、任职和家族支柱已在托管浏览器验证。[当前托管规则套件](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46289606593)通过 1,883/1,883，三组综合长流程仍在执行；较早 `f9b5f9a9a` 的三组完整浏览器回归已通过。
 - [ ] 完成草稿 PR 人工审查并获得明确上线批准后，才合并到 `main`，并核对旧 GitHub Pages 更新后的状态。
 - [x] 2026-11-29 只读核对：GitHub API 显示仓库仍为 public、默认分支 `main` 且启用 Pages；原 GitHub Pages 主入口由迁移浏览器验收读取，未触碰旧部署。
 - [x] Cloudflare Pages `main` / `dist` 部署成功；生产站和审查分支预览的 `/`、`/map-lab/`、`/han/` 均通过真实地址浏览器检查。审查分支仍未合入 `main`，因此生产站目前不是最终玩法版本。
 - [x] 审查分支 `dist/` 的公开文件清单、单文件大小、站内资源、三个入口的控制台及每页恰好一个 Web Analytics beacon 已复核；正式域名切换后须重做线上核对。
-- [x] 旧 GitHub Pages 到 Cloudflare 预览的临时罗马与汉朝存档成功导入和载入；重复导入保留已有栏位，未知键被拒绝。[最新线上证据](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46275123378)。切换正式域名后再做一次玩家迁移复核。
+- [x] 旧 GitHub Pages 到 Cloudflare 预览的临时罗马与汉朝存档成功导入和载入；重复导入保留已有栏位，未知键被拒绝。[当前线上证据](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46289606603)。切换正式域名后再做一次玩家迁移复核。
 - [ ] 正式域名与分析数据核对通过，且得到明确切换批准。
 - [ ] 切换后再次确认全部入口和旧站点状态；只有再次明确批准才把 GitHub 仓库改为 private。改为 private 后核对 Cloudflare GitHub App 仍有该仓库访问权，并用新的无害提交验证自动构建；浏览器端脚本仍为公开可读。
 
