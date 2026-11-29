@@ -1,4 +1,4 @@
-import {claimReward} from './legacy-core.js?v=38';
+import {claimReward} from './legacy-core.js?v=39';
 
 // An educational reading exercise. The exhibit and its dossier are modern
 // interpretations, not surviving objects from Caesar's siege.

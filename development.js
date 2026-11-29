@@ -730,14 +730,17 @@ export function advanceDevelopment(s,log=()=>{}){
     const f=s.factions[owner];if(!f)continue;
     if(d.research&&--d.research.remaining<=0){const {branch,id,scholarPartner}=d.research,key=branch==='material'?'knownMaterial':'knownIdeas',newKnowledge=!d[key].includes(id);if(newKnowledge)d[key].push(id);if(newKnowledge&&branch==='idea'&&scholarPartner)d.foreignOrigins[id]=scholarPartner;d.research=null;if(newKnowledge&&owner===s.player){const name=(branch==='material'?MATERIALS:IDEAS).find(item=>item.id===id)?.name||[id,id];log(`Research completed: ${name[0]}.`,`研究完成：${name[1]}。`)}}
     if(d.adoption&&--d.adoption.remaining<=0){
-      const {category,slot,ideaId}=d.adoption,idea=IDEAS.find(item=>item.id===ideaId),gate=idea?ideaLocalAdoptionGate(s,owner,idea):null;
+      const {category,slot,ideaId,old}=d.adoption,idea=IDEAS.find(item=>item.id===ideaId),gate=idea?ideaLocalAdoptionGate(s,owner,idea):null;
       if(gate){
         d.adoption.remaining=1;
         if(d.adoption.pausedReason!==gate&&owner===s.player)log('National idea transition paused: local adoption requirements are no longer met.','国家理念过渡暂停：当地装配条件已不再满足。');
         d.adoption.pausedReason=gate;
       }else{
         d.slots[category][slot]=ideaId;d.adoption=null;
-        if(owner===s.player){const name=idea?.name||[ideaId||'removed',ideaId||'已移除'];log(`National idea ${name[0]} is now in effect.`,`国家理念${name[1]}现已生效。`)}
+        if(owner===s.player){
+          if(idea)log(`National idea ${idea.name[0]} is now in effect.`,`国家理念${idea.name[1]}现已生效。`);
+          else{const name=IDEAS.find(item=>item.id===old)?.name||[category,category];log(`National idea ${name[0]} has been removed.`,`国家理念${name[1]}已移除。`)}
+        }
       }
     }
     if(d.expansion&&--d.expansion.remaining<=0){d.slots[d.expansion.category].push(null);d.expansion=null}
@@ -800,7 +803,7 @@ export function advanceDevelopment(s,log=()=>{}){
       const key=[owner,other].sort().join(':');s.relations[key]=Math.max(-100,Math.min(100,(s.relations[key]||0)+relationEffect));
     }
   }
-  for(const r of s.regions){const c=r.construction;if(!c)continue;if(r.owner!==c.owner){r.construction=null;continue}if(--c.remaining<=0){r.buildings.push(c.buildingId);if(c.buildingId==='fort')r.fort++;if(c.buildingId==='monument'&&c.inscription)(r.inscriptions||=[]).push({text:c.inscription,owner:c.owner,year:s.year,month:s.month});if(c.owner===s.player)log(`${c.buildingId} completed in ${r.name[0]}.`,`${r.name[1]}的${c.buildingId}建成。`);r.construction=null}}
+  for(const r of s.regions){const c=r.construction;if(!c)continue;if(r.owner!==c.owner){r.construction=null;continue}if(--c.remaining<=0){r.buildings.push(c.buildingId);if(c.buildingId==='fort')r.fort++;if(c.buildingId==='monument'&&c.inscription)(r.inscriptions||=[]).push({text:c.inscription,owner:c.owner,year:s.year,month:s.month});if(c.owner===s.player){const name=BUILDINGS.find(item=>item.id===c.buildingId)?.name||[c.buildingId,c.buildingId];log(`${name[0]} completed in ${r.name[0]}.`,`${r.name[1]}的${name[1]}建成。`)}r.construction=null}}
   for(const agreement of [...s.knowledgeAgreements]){
     const {a,b}=agreement;
     if(s.wars.some(w=>w.includes(a)&&w.includes(b))||(s.relations[[a,b].sort().join(':')]??0)<20||!s.regions.some(r=>r.owner===a)||!s.regions.some(r=>r.owner===b)){

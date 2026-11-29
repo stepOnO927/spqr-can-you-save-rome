@@ -18,6 +18,18 @@ import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('completed construction and idea removal report the actual names in both languages',()=>{
+ const s=newGame('senate'),messages=[];
+ assert.equal(startConstruction(s,'senate','roma','road').ok,true);
+ for(let i=0;i<3;i++)advanceDevelopment(s,(en,zh)=>messages.push([en,zh]));
+ assert.deepEqual(messages.at(-1),['Road completed in Latium.','拉丁姆的道路建成。']);
+ s.development.senate.slots.government[0]='senatorial-consultation';
+ assert.equal(removeIdea(s,'senate','government').ok,true);
+ for(let i=0;i<2;i++)advanceDevelopment(s,(en,zh)=>messages.push([en,zh]));
+ assert.deepEqual(messages.at(-1),['National idea Senatorial Consultation has been removed.','国家理念元老院协商已移除。']);
+ assert.equal(s.development.senate.slots.government[0],null);
+});
+
 test('port construction explains army embarkation separately from river-harbor fleets in both languages',()=>{
  const caesar=newGrandGame('caesar'),senate=newGrandGame('senate');
  const narbo=region(caesar,'narbo'),brundisium=region(senate,'italiaS');

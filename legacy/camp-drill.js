@@ -1,4 +1,4 @@
-import {claimReward} from './legacy-core.js?v=35';
+import {claimReward} from './legacy-core.js?v=36';
 
 // A fictional civic exercise about evidence, provisions and duty of care.
 // It grants no advantage in the war campaign.
