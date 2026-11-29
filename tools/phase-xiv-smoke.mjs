@@ -39,6 +39,7 @@ try{
   await page.locator('.dev-reference summary').click();
   assert.match(await page.locator('#tech-bridge-engineering').innerText(),/Sicoris[\s\S]*floods broke them/);
   assert.match(await page.locator('#tech-reservoir-design').innerText(),/Aptera[\s\S]*Hellenistic origins[\s\S]*later alterations/);
+  assert.match(await page.locator('[data-building-reference="reservoir"]').innerText(),/Aptera[\s\S]*Hellenistic origins[\s\S]*later alterations/);
   assert.match(await page.locator('#tech-reservoir-design a[target="_blank"]').getAttribute('href'),/ancientaptera\.gr\/en\/cisterns/);
   assert.match(await page.locator('[data-building-reference="bridge"]').innerText(),/Caesar records bridges over the Sicoris/);
   assert.match(await page.locator('.dev-reference').innerText(),/Provincial grain-store capacity \+24/);
@@ -134,6 +135,7 @@ try{
   await page.locator('.dev-reference summary').click();
   assert.match(await page.locator('#tech-bridge-engineering').innerText(),/西科里斯河[\s\S]*洪水冲毁桥梁/);
   assert.match(await page.locator('#tech-reservoir-design').innerText(),/阿普特拉公共蓄水池[\s\S]*希腊化时期[\s\S]*改建/);
+  assert.match(await page.locator('[data-building-reference="reservoir"]').innerText(),/阿普特拉[\s\S]*希腊化时期[\s\S]*改建/);
   assert.match(await page.locator('[data-building-reference="bridge"]').innerText(),/凯撒记载前49年西科里斯河上的桥梁/);
   assert.match(await page.locator('.dev-reference').innerText(),/地方储粮容量 \+24/);
   assert.match(await page.locator('.dev-reference').innerText(),/地方储粮容量 \+12/);
