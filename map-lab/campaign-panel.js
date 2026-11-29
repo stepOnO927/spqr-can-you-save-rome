@@ -23,7 +23,7 @@ export function createCampaignPanel({getState,pause,getLanguage,onReturn,onError
       stageHandoff(sessionStorage,getState(),'campaign');
       ready=false;
       refreshLanguage();
-      close.disabled=true;
+      close.disabled=false;
       dialog.hidden=false;
       frame.src='../?embedded=1#'+encodeURIComponent(section);
     } catch {
@@ -35,6 +35,7 @@ export function createCampaignPanel({getState,pause,getLanguage,onReturn,onError
     if(!ready) {
       frame.src='about:blank';
       dialog.hidden=true;
+      ready=false;
       return;
     }
     close.disabled=true;
