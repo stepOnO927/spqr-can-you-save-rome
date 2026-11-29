@@ -21,6 +21,7 @@ test('a threatened nonplayer city pays for its own defense envoy and gains finit
  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),owner=region(state,city.theater).owner;
  state.relations[[city.id,peer.id].sort().join(':')]=30;
  state.armies.push({id:'foreign-threat',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});
+ state.wars.push([owner,'egypt']);
  state.month=4;const treasury=city.treasury;
  advanceLocalEntities(state);
  assert.equal(city.treasury,treasury-5);assert.deepEqual([city.npcPeerDefenseOffer.host,city.npcPeerDefenseOffer.remaining],[peer.id,2]);
@@ -44,9 +45,10 @@ test('a threatened nonplayer city pays for its own defense envoy and gains finit
 });
 
 test('an AI city defense envoy can be refused after a neighbor loses autonomy',()=>{
- const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),owner=region(state,city.theater).owner;
  state.relations[[city.id,peer.id].sort().join(':')]=30;
  state.armies.push({id:'foreign-threat',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});
+ state.wars.push([owner,'egypt']);
  state.month=4;const treasury=city.treasury;advanceLocalEntities(state);
  assert.equal(city.npcPeerDefenseOffer.host,peer.id);
  const broken=structuredClone(state);localEntity(broken,city.id).npcPeerDefenseOffer.host='__proto__';
@@ -60,6 +62,15 @@ test('an AI city defense envoy can be refused after a neighbor loses autonomy',(
  assert.equal(city.lastNpcDefenseOutcome.accepted,false);assert.equal(city.peerDefenseRights?.[peer.id],undefined);
  assert.equal(city.treasury,localEntity(noReply,city.id).treasury,'the rejected reply does not refund the dispatched courier');
  assert.ok(city.treasury<=treasury-5);
+});
+
+test('a neutral visiting army does not create a false city defense emergency',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),owner=region(state,city.theater).owner;
+ state.armies.push({id:'neutral-visitor',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});
+ state.month=4;advanceLocalEntities(state);
+ assert.equal(city.npcPeerDefenseOffer,undefined);
+ state.wars.push([owner,'egypt']);advanceLocalEntities(state);
+ assert.equal(city.npcPeerDefenseOffer?.remaining,2);
 });
 
 test('port access is negotiated with cost, travel time, refusal and no sovereignty transfer', () => {

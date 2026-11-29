@@ -100,7 +100,11 @@ const now = state => state.year * 12 + state.month;
 const threatenedByHostEnemy=(state,entity,host)=>state.armies.some(army=>army.region===entity.theater&&army.owner!==host&&army.men>entity.militia&&army.men>0&&state.wars.some(war=>war.includes(host)&&war.includes(army.owner)));
 const localCityRelation=(state,a,b)=>state.relations?.[[a,b].sort().join(':')]??0;
 const localCityRouteOpen=(state,city,peer)=>city.theater===peer.theater||ROUTES.some(([a,b])=>a===city.theater&&b===peer.theater||b===city.theater&&a===peer.theater)&&[city.theater,peer.theater].every(id=>nonMilitaryAccessStatus(state,city.id,id,undefined,'commercial').allowed);
-const localCityThreat=(state,city)=>!!city.siege||state.armies.some(army=>army.region===city.theater&&army.owner!==city.id&&army.owner!==state.regions.find(region=>region.id===city.theater)?.owner&&army.men>city.militia&&army.men>0);
+const localCityThreat=(state,city)=>{
+  if(city.siege)return true;
+  const host=state.regions.find(region=>region.id===city.theater)?.owner;
+  return state.armies.some(army=>army.region===city.theater&&army.owner!==city.id&&army.owner!==host&&army.men>city.militia&&army.men>0&&state.wars.some(war=>war.includes(army.owner)&&war.includes(host)));
+};
 const localDefenseTrust=peer=>5+Math.min(10,Math.max(0,peer.strategy||0))+({cautious:12,pragmatic:-6,bold:-4,ambitious:6}[peer.ruler?.personality]||0);
 const SUPPLY_FOOD = 6, SUPPLY_PRICE = 10, SUPPLY_COURIER = 2;
 const roll = entity => {
