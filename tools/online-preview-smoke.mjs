@@ -44,6 +44,13 @@ try{
  if(!(await page.locator('.naval-content').innerText()).includes('Idle offshore fleets consume supplies each month'))throw Error('Hosted English offshore fleet warning is missing');
  await page.locator('#language').click();
  if(!(await page.locator('.naval-content').innerText()).includes('舰队在海上待命，补给会逐月消耗'))throw Error('Hosted Chinese offshore fleet warning is missing');
+ const depletedCampaign=newGrandGame('senate'),depletedSquadron=depletedCampaign.naval.fleets.find(f=>f.id==='senate-adriatic');
+ depletedSquadron.port=null;depletedSquadron.supply=0;depletedSquadron.order={kind:'intercept',target:'adriatic',path:[]};
+ await page.locator('#upload-save-file').setInputFiles({name:'depleted-fleet-hosted.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(depletedCampaign))});
+ await page.locator('#naval').click();
+ if(!(await page.locator('.naval-content').innerText()).includes('海上舰队补给低于25%'))throw Error('Hosted Chinese depleted fleet warning is missing');
+ await page.locator('#language').click();
+ if(!(await page.locator('.naval-content').innerText()).includes('Offshore fleet supplies are below 25%'))throw Error('Hosted English depleted fleet warning is missing');
  if(errors.length||missing.length)throw Error(`Hosted atlas errors: ${JSON.stringify({errors,missing})}`);
- console.log(JSON.stringify({base,local,catalogChecked:true,idleFleetWarningChecked:true,terrain,poDrainage,errors,missing},null,2));
+ console.log(JSON.stringify({base,local,catalogChecked:true,idleFleetWarningChecked:true,depletedFleetWarningChecked:true,terrain,poDrainage,errors,missing},null,2));
 }finally{await browser.close()}
