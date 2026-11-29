@@ -8,7 +8,9 @@ import {resolve,extname,sep} from 'node:path';
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_ACTIVE_MONTHS||36);
 const commandNavy=process.env.SPQR_ACTIVE_NAVY==='1';
+const difficulty=process.env.SPQR_ACTIVE_DIFFICULTY||'standard';
 assert.ok(Number.isInteger(months)&&months>=12&&months<=120);
+assert.ok(['beginner','standard','veteran'].includes(difficulty));
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/senate-active-browser');
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -96,7 +98,7 @@ try{
  await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
  await page.locator('#start-overlay').waitFor({state:'visible'});
  await page.locator('#roman-faction').selectOption('senate');
- await page.locator('#difficulty').selectOption('standard');
+ await page.locator('#difficulty').selectOption(difficulty);
  await page.locator('#start-guide').evaluate(element=>{element.checked=false;element.dispatchEvent(new Event('change',{bubbles:true}))});
  await page.locator('#start-free').click();
  await page.locator('.grand-site').first().waitFor({state:'attached'});
@@ -172,5 +174,5 @@ try{
   assert.ok(snapshots.some(snapshot=>snapshot.navalReportKinds.includes('supply-delivery')),'the convoy must deliver supplies in the simulation');
  }
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- console.log(JSON.stringify({months,snapshots,actionCounts,navalActions,victoryContinuations:victories.length,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
+ console.log(JSON.stringify({months,difficulty,snapshots,actionCounts,navalActions,victoryContinuations:victories.length,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
 }finally{await browser.close()}

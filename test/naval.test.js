@@ -2315,6 +2315,13 @@ test('two AI fleets coordinate against one larger reported fleet and fight toget
  assert.equal(battles[0].coordinated,true);
  assert.deepEqual(new Set(battles[0].participants),new Set([first.id,second.id,enemy.id]));
  for(const id of [first.id,second.id,enemy.id])assert.ok(battles[0].losses[id]&&battles[0].snapshots[id]);
+ for(const id of battles[0].participants.filter(id=>battles[0].snapshots[id].owner!==battles[0].winner)){
+  const survivor=restored.naval.fleets.find(f=>f.id===id);
+  if(survivor?.hull>0&&Object.values(survivor.ships).some(count=>count>0)){
+   assert.equal(survivor.order?.kind,'return','each surviving loser of a coordinated battle must withdraw');
+   assert.equal(battles[0].withdrawals[id],survivor.order.targetPort?'returning':'offshore');
+  }
+ }
  assert.ok(battles[0].observedLosses.senate.ships[1]>battles[0].observedLosses.senate.ships[0]);
  const reloaded=upgradeSave(structuredClone(restored));
  assert.deepEqual(reloaded.naval.reports.find(r=>r.id===battles[0].id),battles[0]);
