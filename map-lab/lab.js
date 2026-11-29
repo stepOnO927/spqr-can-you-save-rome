@@ -502,3 +502,6 @@ if(map.loaded())installTradeMapLayers();else map.on('load',installTradeMapLayers
 analytics.track('game_loaded',{}, {humanAction:false});
 
 
+
+// Keep the static help control unavailable until its handler and startup state are ready.
+document.querySelector('#help').disabled=false;

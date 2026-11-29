@@ -34,7 +34,7 @@ export function initializeTreatyObservations(s){
 export function knownTreatyDocuments(s,viewer,kind=null){
  return Object.values(s.world?.diplomaticKnowledge?.[viewer]||{}).filter(d=>d.participantCopy&&(!Number.isFinite(d.receivedYear*12+d.receivedMonth)||d.receivedYear*12+d.receivedMonth<=now(s))&&(!Number.isFinite(d.year*12+d.month)||d.year*12+d.month<=now(s))&&kinds.has(d.kind)&&(!kind||d.kind===kind)&&d.parties?.includes(viewer)&&d.status==='active'&&(!Number.isFinite(d.expiresAt)||now(s)<d.expiresAt)&&!(d.parties.length===2&&(s.wars||[]).some(w=>w.includes(viewer)&&d.parties.every(p=>w.includes(p))))).map(copy);
 }
-export function knownAgreement(s,viewer,partner,type){return knownTreatyDocuments(s,viewer,'agreement').find(t=>t.type===type&&t.parties.includes(partner))}
+export function knownAgreement(s,viewer,partner,type){return knownTreatyDocuments(s,viewer,'agreement').find(t=>t.type===type&&t.parties.includes(partner)&&(type!=='military_access'||!t.passageRefusal))}
 export function knownAlliance(s,viewer,partner){return knownTreatyDocuments(s,viewer,'alliance').some(t=>t.parties.includes(partner))}
 export function knownRelation(s,viewer,other){
  const held=s.world?.diplomaticKnowledge?.[viewer]?.['standing:'+other]?.held||{};
@@ -82,7 +82,7 @@ export function knownAgreementToRenounce(s,id,actor){return knownTreatyDocuments
 
 // This is the frozen paper that actually arrived, not today's foreign court.
 // Its legal effect may differ from the receiver's resulting understanding.
-export function receiveSignedTreatyCopy(s,document,viewer,{sender,warGeneration=0,source='received_signed_copy',rememberAcceptance=true}={}){
+export function receiveSignedTreatyCopy(s,document,viewer,{sender,warGeneration=0,source='received_signed_copy',rememberAcceptance=true,observation=null}={}){
  const d=copy(document);if(!d?.id||!d.parties?.includes(viewer)||!d.parties.includes(sender)||viewer===sender)return false;
  const stamp=(d.start||d.terms?.start),signed=stamp?.year*12+stamp?.month;
  if(Number.isFinite(signed)&&signed>now(s))return false;
@@ -92,6 +92,8 @@ export function receiveSignedTreatyCopy(s,document,viewer,{sender,warGeneration=
  const ownEnd=old?.ended?.year*12+old?.ended?.month;
  if(old?.participantCopy&&['own_decision','own_hostilities'].includes(old.source)&&(old.reference===d.reference||ownEnd>=signed))return false;
  if((s.wars||[]).some(w=>w.includes(viewer)&&w.includes(sender))||(s.world.warGenerations?.[pair(viewer,sender)]||0)!==warGeneration){d.status='ended_by_war';d.ended={year:s.year,month:s.month,actor:viewer}}
+ const refused=old?.passageRefusal,refusalDate=refused?.year*12+refused?.month,observedDate=observation?.year*12+observation?.month;
+ if(refused&&(!Number.isFinite(observedDate)||observedDate<=refusalDate))d.passageRefusal=copy(refused);
  rememberTreatyCopy(s,d,[viewer],{source:d.status==='ended_by_war'?'own_hostilities':source});
  if(rememberAcceptance)rememberPoliticalEvent(s,viewer,sender,'negotiated_agreement',2);
  return true;
@@ -105,19 +107,22 @@ export function canInquireTreaty(s,actor,target,reference){
 }
 export function composeTreatyStatusReply(s,responder,requester,reference){
  const held=heldPaper(s,responder,reference);
- if(!held||!held.parties?.includes(requester))return {claim:['Our records provide no clear confirmation of this reference.','本方记录未能对该编号提供明确确认。'],report:{kind:'treaty_status',reference,value:'unknown'}};
+ if(!held||!held.parties?.includes(requester))return {claim:['Our records provide no clear confirmation of this reference.','本方记录未能对该编号提供明确确认。'],report:{kind:'treaty_status',reference,value:'unknown',observationYear:s.year,observationMonth:s.month}};
  // Share a paper claim, never internal receipt bookkeeping or world truth.
  const keys=['id','kind','type','parties','terms','reference','status','start','duration','expiresAt','obligations','benefits','termination','diplomaticCost','breachPenalty','secret','ended','leader','target','objective','cohesion','trust','contributions','departures','jointPlan','disagreements','paperSequence'];
  const d=Object.fromEntries(keys.filter(k=>held[k]!==undefined).map(k=>[k,copy(held[k])]));
  if(Number.isFinite(d.expiresAt)&&now(s)>=d.expiresAt&&d.status==='active')d.status='expired';
  const active=d.status==='active'&&d.parties.includes(responder);
+ const label=d.kind==='alliance'?['full alliance','全面同盟']:d.kind==='coalition'?['defensive coalition','防御联盟']:(treatyNames[d.type]||['commitment','承诺']),parties=(d.parties||[]).map(p=>FACTIONS[p]?.short||[p,p]);
+ const subject=[label[0]+' involving '+parties.map(p=>p[0]).join(', '),'涉及'+parties.map(p=>p[1]).join('、')+'的'+label[1]];
  const notice=!active&&(s.mail?.events||[]).findLast(e=>e.type==='treaty_notice'&&e.spec?.senderFaction===responder&&e.spec.recipient===requester&&(e.spec.context.document.reference||e.spec.context.document.id)===reference);
- return {claim:active?['Our court still records this commitment. This is a dated statement, not independent proof of the other parties’ position.','本方仍记录这项承诺。此为有日期的本方说法，并非对其他签约方立场的独立证明。']:['Our court no longer records this commitment as active. This dated answer may arrive after later developments.','本方已不再将此承诺记录为有效。这份有日期的答复送达时，局势可能再次变化。'],report:{kind:'treaty_status',reference,value:active?'recorded':'ended',document:d,...(notice?{noticeContext:copy(notice.spec.context)}:{})}};
+ return {claim:active?['Our court still records the '+subject[0]+'. This is a dated statement, not independent proof of the other parties’ position.','本方仍记录'+subject[1]+'。此为有日期的本方说法，并非对其他签约方立场的独立证明。']:['Our court no longer records the '+subject[0]+' as active. This dated answer may arrive after later developments.','本方已不再将'+subject[1]+'记录为有效。这份有日期的答复送达时，局势可能再次变化。'],report:{kind:'treaty_status',reference,value:active?'recorded':'ended',observationYear:s.year,observationMonth:s.month,document:d,...(notice?{noticeContext:copy(notice.spec.context)}:{})}};
 }
 export function receiveTreatyStatusReply(s,viewer,sender,report){
+ const observed=report?.observationYear*12+report?.observationMonth;if(Number.isFinite(observed)&&observed>now(s))return false;
  if(report?.kind!=='treaty_status'||!report.document||!canInquireTreaty(s,viewer,sender,report.reference))return false;
  if(report.noticeContext){const c=report.noticeContext;if(c.kind!=='treaty_notice'||(c.document?.reference||c.document?.id)!==report.reference)return false;return receiveTreatyNotice(s,{recipient:viewer,senderFaction:sender,delivery:'received',arrival:now(s),context:c})}
- return receiveSignedTreatyCopy(s,report.document,viewer,{sender,warGeneration:s.world.warGenerations?.[pair(viewer,sender)]||0,source:'received_status_reply',rememberAcceptance:false});
+ return receiveSignedTreatyCopy(s,report.document,viewer,{sender,warGeneration:s.world.warGenerations?.[pair(viewer,sender)]||0,source:'received_status_reply',rememberAcceptance:false,observation:{year:report.observationYear,month:report.observationMonth}});
 }
 
 export function knownNeutralityBlocksWar(s,actor,target){return knownTreatyDocuments(s,actor,'agreement').filter(t=>t.type==='neutrality').some(t=>t.parties.includes(target)||t.terms?.neutral===actor&&t.terms?.warParties?.includes(target))}

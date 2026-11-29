@@ -34,7 +34,7 @@ export function sendCoalitionInvitation(s,leader,members,target,{autoplayPlayer=
  s.world.coalitionInvitations||=[];
  const id=s.world.nextCoalitionInvitation||1;s.world.nextCoalitionInvitation=id+1;s.factions[leader].treasury-=3;
  s.world.coalitionInvitations.push({id,leader,members:[...members],target,credentials:agreementCredentials(s,leader),status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},...(!autoplayPlayer&&leader!==s.player&&members.includes(s.player)?{humanRecipient:s.player}:{})});
- if(s.world.coalitionInvitations.length>100){const oldest=s.world.coalitionInvitations.findIndex(x=>x.status!=='pending');if(oldest>=0)s.world.coalitionInvitations.splice(oldest,1)}
+ if(s.world.coalitionInvitations.length>100){const oldest=s.world.coalitionInvitations.findIndex(x=>x.status!=='pending'&&!Object.values(x.signedCopies||{}).some(c=>c.status==='traveling'));if(oldest>=0)s.world.coalitionInvitations.splice(oldest,1)}
  return {ok:true,id,cost:3,months:4};
 }
 

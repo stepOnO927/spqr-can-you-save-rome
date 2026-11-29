@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,sendInquiry,inquiryCost,answerOfficialInquiry} from '../engine.js?v=faces-name-disagreement-1';
 import {proposeAgreement,terminateAgreement} from '../agreements.js?v=focus-agreement-consent-1';
-import {knownAgreement,knownRelation,composeTreatyStatusReply,receiveTreatyStatusReply,receiveTreatyNotice} from '../treaty-observation.js?v=treaty-observation-1';
+import {knownAgreement,knownRelation,knownTreatyDocuments,rememberTreatyCopy,composeTreatyStatusReply,receiveTreatyStatusReply,receiveTreatyNotice} from '../treaty-observation.js?v=treaty-observation-1';
 import {advanceMail} from '../epistulae.js?v=faces-name-disagreement-1';
 function setup(seed=1000003,ended=true){const s=newGame('caesar');s.difficulty='beginner';s.seed=seed;s.relations['caesar:egypt']=60;s.factions.caesar.treasury=300;const t=proposeAgreement(s,'egypt','caesar','non_aggression').agreement;if(ended)assert.ok(terminateAgreement(s,t.id,'egypt').ok);return {s,id:t.id}}
 
@@ -62,4 +62,14 @@ test('a future-dated participant copy is not available for either an inquiry or 
  const {s,id}=setup(1000003,false);s.world.diplomaticKnowledge.egypt[id].receivedYear=s.year+1;
  assert.equal(composeTreatyStatusReply(s,'egypt','caesar',id).report.value,'unknown');
  const cash=s.factions.egypt.treasury;assert.equal(sendInquiry(s,'egypt','caesar','treaty_status',{treatyReference:id}).ok,false);assert.equal(s.factions.egypt.treasury,cash);
+});
+
+test('a frontier refusal preserves the paper commitment; only a later dated confirmation restores a planned passage',()=>{
+ const s=newGame('caesar');s.wars=[];s.relations['caesar:egypt']=60;
+ const t=proposeAgreement(s,'egypt','caesar','military_access').agreement,oldReply=composeTreatyStatusReply(s,'egypt','caesar',t.id).report;
+ s.month=2;const paper=knownAgreement(s,'caesar','egypt','military_access');rememberTreatyCopy(s,{...paper,passageRefusal:{year:s.year,month:s.month,region:'egypt',controller:'egypt'}},['caesar'],{source:'frontier_encounter'});
+ assert.equal(knownAgreement(s,'caesar','egypt','military_access'),undefined);assert.ok(knownTreatyDocuments(s,'caesar','agreement').some(d=>d.id===t.id));
+ assert.ok(receiveTreatyStatusReply(s,'caesar','egypt',oldReply));assert.equal(knownAgreement(s,'caesar','egypt','military_access'),undefined,'old paper cannot erase a later physical refusal');
+ s.month=3;const fresh=composeTreatyStatusReply(s,'egypt','caesar',t.id).report;
+ assert.ok(receiveTreatyStatusReply(s,'caesar','egypt',fresh));assert.ok(knownAgreement(s,'caesar','egypt','military_access'));
 });

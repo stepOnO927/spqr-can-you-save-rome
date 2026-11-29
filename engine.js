@@ -658,7 +658,7 @@ function arrive(s,a){
   if(target.owner!==a.owner&&!isWar(s,a.owner,target.owner)&&!activeAgreement(s,target.owner,a.owner,'military_access')){
    // Permission is decided by the controller encountered at the frontier,
    // not by an old paper held by the marching army's distant government.
-   const old=activeAgreement(s,a.owner,target.owner,'military_access');if(old)rememberTreatyCopy(s,{...old,status:'passage_denied',ended:{year:s.year,month:s.month} },[a.owner],{source:'frontier_encounter'});
+   const old=activeAgreement(s,a.owner,target.owner,'military_access');if(old)rememberTreatyCopy(s,{...old,passageRefusal:{year:s.year,month:s.month,region:target.id,controller:target.owner}},[a.owner],{source:'frontier_encounter'});
    a.move=null;a.order=null;if(a.owner===s.player)log(s,`${a.name[0]} stopped: entry into ${target.name[0]} is no longer permitted; passage was refused at the frontier.`,`${a.name[1]}停止行军：遭边境拒绝，当前不能进入${target.name[1]}。`);return;
   }
   const enemy=s.armies.find(other=>other.id!==a.id&&other.region===target.id&&other.owner!==a.owner&&isWar(s,a.owner,other.owner)&&!other.move);
