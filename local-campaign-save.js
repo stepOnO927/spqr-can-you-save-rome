@@ -1,12 +1,26 @@
-import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
- const sites=data.regions.flatMap(region=>Array.isArray(region.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
+ const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const current=data.year*12+data.month;
  if(sites.some(site=>{
   return [site?.npcPeerDefenseOffer,site?.npcPeerTradeOffer].some(npc=>npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current));
  }))return false;
+ const regionIds=new Set(data.regions.map(region=>region?.id));
+ if(data.world?.commercialLeagues!==undefined){
+  if(!Array.isArray(data.world.commercialLeagues))return false;
+  for(const league of data.world.commercialLeagues){
+   if(league?.transfers==null)continue;
+   if(!Array.isArray(league.transfers)||league.transfers.length>80)return false;
+   for(const cargo of league.transfers){
+    if(!cargo||typeof cargo!=='object'||Array.isArray(cargo)||!Object.hasOwn(data.factions,cargo.from)||!Object.hasOwn(data.factions,cargo.to)||cargo.from===cargo.to||cargo.food!==3||cargo.price!==2||!Number.isInteger(cargo.year)||!Number.isInteger(cargo.month)||cargo.month<1||cargo.month>12)return false;
+    if(cargo.status===undefined){if(cargo.transport!==1)return false;continue} // Earlier releases stored completed transfers without a status.
+    const path=cargo.route;
+    if(!['transit','delivered','lost'].includes(cargo.status)||!Object.hasOwn(data.factions,cargo.from)||!Object.hasOwn(data.factions,cargo.to)||cargo.from===cargo.to||cargo.food!==3||cargo.price!==2||!Number.isInteger(cargo.transport)||cargo.transport<1||cargo.transport>30||!Number.isInteger(cargo.remaining)||cargo.remaining<0||cargo.remaining>72||cargo.status==='transit'&&cargo.remaining<1||!Number.isInteger(cargo.blockedMonths)||cargo.blockedMonths<0||cargo.blockedMonths>3||!Number.isInteger(cargo.lastAdvancedAt)||cargo.lastAdvancedAt>current||!Array.isArray(path)||path.length<2||path.length>data.regions.length||new Set(path).size!==path.length||path.some(id=>!regionIds.has(id))||path.some((id,i)=>i>0&&!ROUTES.some(([a,b])=>a===id&&b===path[i-1]||b===id&&a===path[i-1])))return false;
+   }
+  }
+ }
  // Main now allows several established court starts. Keep those saves valid;
  // only a generated local-city campaign needs the extra site and envoy checks.
  if(data.scenario!=='local_city')return true;

@@ -23,10 +23,13 @@ try{
  await page.locator('#new').click();await page.locator('[data-slot="load"]').click();await page.locator('[data-tab="government"]').click();
  assert.match(await page.locator('#commercial-propose').locator('..').innerText(),/等待回信/);
  await page.evaluate(async()=>{
-  const {advanceCommercialLeagueOffers}=await import('/commercial-leagues.js?v=world-main-merge-1');
+  const {advanceCommercialLeagueOffers,advanceCommercialLeagues}=await import('/commercial-leagues.js?v=world-main-merge-1');
   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
   for(let i=0;i<4;i++){s.month++;advanceCommercialLeagueOffers(s,()=>.5)}
   if(!s.world.commercialLeagues.length)throw Error('League failed to form in browser setup');
+  s.wars=[];s.month=6;s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
+  advanceCommercialLeagues(s);
+  if(s.world.commercialLeagues[0].transfers[0]?.status!=='transit')throw Error('No physical league cargo dispatched');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
  });
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
@@ -34,6 +37,11 @@ try{
  await page.locator('#map-mode').selectOption('organization');
  assert.match(await page.locator('#map-mode-details').innerText(),/League of Three Ports/);
  assert.match(await page.locator('#map-mode-details').innerText(),/公库/);
+ assert.match(await page.locator('#map-mode-details').innerText(),/运输中/);
+ await page.locator('#save').click();
+ const cargoSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(cargoSave.world.commercialLeagues[0].transfers[0].status,'transit');
+ assert.equal(cargoSave.factions.egypt.food,20);
  const dissolution=page.locator('#map-mode-details [data-commercial-motion][data-motion-kind="dissolution"]');
  await dissolution.click();assert.match(await dissolution.innerText(),/确认提出解散表决/);await dissolution.click();
  assert.match(await page.locator('#map-mode-details').innerText(),/待表决/);

@@ -86,6 +86,16 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(!factionIds.has(cargo?.from)||!factionIds.has(cargo?.to)||!s.agreements?.some(t=>t.id===cargo.agreementId&&t.type==='trade'&&t.parties.includes(cargo.from)&&t.parties.includes(cargo.to))||!['transit','delivered','lost'].includes(cargo?.status)||!Number.isInteger(cargo?.value)||cargo.value<1||!Number.isInteger(cargo?.leg)||cargo.leg<0||!Number.isInteger(cargo?.remaining)||cargo.remaining<0||!Number.isInteger(cargo?.blockedMonths)||cargo.blockedMonths<0||!Number.isInteger(cargo?.legStarted?.year)||!Number.isInteger(cargo?.legStarted?.month)||cargo.legStarted.month<1||cargo.legStarted.month>12)add('warning','invalid-trade-cargo',base,String(cargo?.id));
    if(!Array.isArray(route)||route.length<2||route.some(id=>!regionIds.has(id))||route.some((id,j)=>j>0&&!ROUTES.some(edge=>edge[0]===id&&edge[1]===route[j-1]||edge[1]===id&&edge[0]===route[j-1]))||cargo.leg>=route.length)add('warning','invalid-trade-route',`${base}.path`,String(cargo?.id));
   }
+  for(const [i,league] of (s.world?.commercialLeagues||[]).entries()){
+   if(league?.transfers==null)continue;
+   if(!Array.isArray(league.transfers)||league.transfers.length>80){add('warning','invalid-commercial-league-cargo',`world.commercialLeagues[${i}].transfers`,'Cargo list is invalid');continue}
+   for(const [j,cargo] of league.transfers.entries()){
+    const path=cargo?.route,base=`world.commercialLeagues[${i}].transfers[${j}]`;
+    if(!cargo||typeof cargo!=='object'||Array.isArray(cargo)||!factionIds.has(cargo.from)||!factionIds.has(cargo.to)||cargo.from===cargo.to||cargo.food!==3||cargo.price!==2||!Number.isInteger(cargo.year)||!Number.isInteger(cargo.month)||cargo.month<1||cargo.month>12){add('warning','invalid-commercial-league-cargo',base,String(cargo?.status));continue}
+    if(cargo.status===undefined){if(cargo.transport!==1)add('warning','invalid-commercial-league-cargo',base,'Invalid legacy transfer');continue}
+    if(!['transit','delivered','lost'].includes(cargo.status)||!factionIds.has(cargo.from)||!factionIds.has(cargo.to)||cargo.from===cargo.to||cargo.food!==3||cargo.price!==2||!Number.isInteger(cargo.transport)||cargo.transport<1||cargo.transport>30||!Number.isInteger(cargo.remaining)||cargo.remaining<0||cargo.remaining>72||cargo.status==='transit'&&cargo.remaining<1||!Number.isInteger(cargo.blockedMonths)||cargo.blockedMonths<0||cargo.blockedMonths>3||!Number.isInteger(cargo.lastAdvancedAt)||cargo.lastAdvancedAt>s.year*12+s.month||!Array.isArray(path)||path.length<2||path.length>s.regions.length||new Set(path).size!==path.length||path.some(id=>!regionIds.has(id))||path.some((id,k)=>k>0&&!ROUTES.some(([a,b])=>a===id&&b===path[k-1]||b===id&&a===path[k-1])))add('warning','invalid-commercial-league-cargo',base,String(cargo?.status));
+   }
+  }
   const borderIds=new Set();
   for(const [i,incident] of (s.borderIncidents||[]).entries()){
    const base=`borderIncidents[${i}]`;

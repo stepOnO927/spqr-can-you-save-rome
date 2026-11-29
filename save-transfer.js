@@ -15,7 +15,7 @@ function valid(key,raw){
   if(typeof raw!=='string')return false;
   let data;
   try{data=JSON.parse(raw)}catch{return false}
-  if(ROMAN_KEYS.includes(key))return validPlayableCampaign(data);
+  if(ROMAN_KEYS.includes(key)){try{return validPlayableCampaign(data)}catch{return false}}
   if(key===HAN_KEY)return !!data&&data.dlc==='mandate-of-heaven'&&Array.isArray(data.regions)&&Array.isArray(data.armies)&&!!data.factions&&!!data.persons&&!!data.genealogy&&!!data.throne&&!!data.court;
   return key===ARCHIVE_KEY&&Array.isArray(data);
 }

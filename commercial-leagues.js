@@ -2,17 +2,83 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
+import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
 const atWar=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
 const alive=(s,id)=>id!=='rebels'&&!!s.factions[id]&&s.regions.some(r=>r.owner===id);
+const routeGraph=new Map();
+for(const [from,to,kind] of ROUTES)for(const [a,b] of [[from,to],[to,from]]){
+ if(!routeGraph.has(a))routeGraph.set(a,[]);
+ routeGraph.get(a).push({to:b,sea:kind==='sea'});
+}
+
+function leaguePassage(s,c,from,to,region){
+ const owner=region?.owner;
+ if(!owner||atWar(s,from,owner)||atWar(s,to,owner))return false;
+ if(owner===from||owner===to||c.status==='active'&&c.parties.includes(owner))return true;
+ return nonMilitaryAccessStatus(s,from,region.id,owner,'commercial').allowed&&nonMilitaryAccessStatus(s,to,region.id,owner,'commercial').allowed;
+}
+
+// A league charter gives commercial access among its members. Other courts
+// must actually permit both the seller and buyer to move goods through them.
+function leagueCargoRoute(s,c,from,to){
+ const regions=new Map(s.regions.map(region=>[region.id,region]));
+ const destinations=new Set(s.regions.filter(region=>region.owner===to).map(region=>region.id));
+ const queue=s.regions.filter(region=>region.owner===from).map(region=>({id:region.id,months:0,seaLegs:0,path:[region.id]}));
+ const best=new Map();
+ while(queue.length){
+  queue.sort((a,b)=>a.months-b.months||a.path.join('|').localeCompare(b.path.join('|')));
+  const current=queue.shift();
+  if(best.has(current.id)&&best.get(current.id)<=current.months)continue;
+  best.set(current.id,current.months);
+  if(destinations.has(current.id))return current;
+  for(const edge of routeGraph.get(current.id)||[]){
+   const next=regions.get(edge.to);
+   if(!leaguePassage(s,c,from,to,next)||current.path.includes(edge.to))continue;
+   const months=edge.sea?3:next.terrain==='desert'?2:1;
+   queue.push({id:edge.to,months:current.months+months,seaLegs:current.seaLegs+Number(edge.sea),path:[...current.path,edge.to]});
+  }
+ }
+ return null;
+}
+
+function leagueCargoRouteOpen(s,c,shipment){
+ if(!Array.isArray(shipment.route)||shipment.route.length<2)return false;
+ const regions=new Map(s.regions.map(region=>[region.id,region]));
+ if(regions.get(shipment.route[0])?.owner!==shipment.from||regions.get(shipment.route.at(-1))?.owner!==shipment.to)return false;
+ return shipment.route.every((id,i)=>leaguePassage(s,c,shipment.from,shipment.to,regions.get(id))&&(!i||(routeGraph.get(shipment.route[i-1])||[]).some(edge=>edge.to===id)));
+}
+
+function advanceLeagueCargo(s,c){
+ for(const shipment of c.transfers||[]){
+  if(!shipment||shipment.status!=='transit'||shipment.lastAdvancedAt===now(s))continue;
+  shipment.lastAdvancedAt=now(s);
+  if(!s.factions[shipment.from]||!s.factions[shipment.to]){shipment.status='lost';shipment.ended={year:s.year,month:s.month};continue}
+  if(!leagueCargoRouteOpen(s,c,shipment)){
+   shipment.blockedMonths=(shipment.blockedMonths||0)+1;
+   if(shipment.blockedMonths>=3){
+    if(s.factions[shipment.to])s.factions[shipment.to].treasury+=shipment.price;
+    shipment.status='lost';shipment.ended={year:s.year,month:s.month};
+    if(c.status==='active')c.cohesion=Math.max(0,c.cohesion-2);
+   }
+   continue;
+  }
+  shipment.blockedMonths=0;shipment.remaining--;
+  if(shipment.remaining>0)continue;
+  s.factions[shipment.to].food+=shipment.food;
+  s.factions[shipment.from].treasury+=shipment.price;
+  shipment.status='delivered';shipment.delivered={year:s.year,month:s.month};
+  if(c.status==='active')c.cohesion=Math.min(100,c.cohesion+1);
+ }
+}
 
 export function initializeCommercialLeagues(s){
  s.world||={};s.world.commercialLeagues||=[];s.world.commercialLeagueOffers||=[];
  s.world.nextCommercialLeagueId||=1;s.world.nextCommercialLeagueOfferId||=1;
  for(const c of s.world.commercialLeagues){
-  c.admissions||=[];c.departures||=[];c.motions||=[];c.disagreements||=[];c.transfers||=[];
+  c.admissions||=[];c.departures||=[];c.motions||=[];c.disagreements||=[];if(!Array.isArray(c.transfers))c.transfers=[];
   c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]));
   if(c.charter?.admission==='founders_unanimous')c.charter.admission='unanimous_member_vote_and_invitee_consent';
   if(c.charter){c.charter.expulsion||='two_thirds_member_vote';c.charter.leadership||='member_majority';c.charter.dissolution||='two_thirds_member_vote_or_term'}
@@ -157,19 +223,29 @@ export function leaveCommercialLeague(s,id,member){
 export function advanceCommercialLeagues(s){
  initializeCommercialLeagues(s);
  for(const c of s.world.commercialLeagues){
-  if(c.status!=='active')continue;
-  if(now(s)>=c.expiresAt||c.parties.some(id=>!alive(s,id))||c.parties.some((a,i)=>c.parties.slice(i+1).some(b=>atWar(s,a,b)))){dissolve(s,c);continue}
+  if(c.status==='active'&&(now(s)>=c.expiresAt||c.parties.some(id=>!alive(s,id))||c.parties.some((a,i)=>c.parties.slice(i+1).some(b=>atWar(s,a,b)))))dissolve(s,c);
+  const hadCargo=c.transfers.some(x=>x.status==='transit');
+  advanceLeagueCargo(s,c);
+  if(c.status!=='active'||hadCargo)continue;
   if(now(s)%3!==0||c.lastTradeAt===now(s))continue;
   const suppliers=c.parties.filter(id=>s.factions[id].food>=35).sort((a,b)=>s.factions[b].food-s.factions[a].food||a.localeCompare(b));
   const buyers=c.parties.filter(id=>s.factions[id].food<=24&&s.factions[id].treasury>=2).sort((a,b)=>s.factions[a].food-s.factions[b].food||a.localeCompare(b));
-  const from=suppliers[0],to=buyers.find(id=>id!==from);
-  if(!from||!to||c.reserve<1)return;
-  s.factions[from].food-=3;s.factions[to].food+=3;
-  s.factions[to].treasury-=2;s.factions[from].treasury+=2;c.reserve--;
-  c.transfers.push({year:s.year,month:s.month,from,to,food:3,price:2,transport:1});
+  let choice=null;
+  for(const from of suppliers){
+   for(const to of buyers){
+    if(from===to)continue;
+    const route=leagueCargoRoute(s,c,from,to);
+    const transport=route&&Math.max(1,Math.ceil(route.months/8)+route.seaLegs);
+    if(route&&c.reserve>=transport){choice={from,to,route,transport};break}
+   }
+   if(choice)break;
+  }
+  if(!choice)continue;
+  const {from,to,route,transport}=choice;
+  s.factions[from].food-=3;s.factions[to].treasury-=2;c.reserve-=transport;
+  c.transfers.push({year:s.year,month:s.month,from,to,food:3,price:2,transport,route:[...route.path],remaining:route.months,blockedMonths:0,lastAdvancedAt:now(s),status:'transit'});
   c.lastTradeAt=now(s);
-  if(c.transfers.length>24)c.transfers.shift();
-  c.cohesion=Math.min(100,c.cohesion+1);
+  if(c.transfers.length>24){const index=c.transfers.findIndex(x=>x.status!=='transit');if(index>=0)c.transfers.splice(index,1)}
  }
 }
 

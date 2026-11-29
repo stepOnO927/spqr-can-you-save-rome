@@ -60,3 +60,12 @@ test('ordinary Roman saves validate a travelling nonplayer city defense envoy',(
   trading.regions[0].localEntities[0].npcPeerTradeOffer.host='__proto__';
   assert.deepEqual(importSaves({format:'spqr-save-transfer',version:1,saves:{'spqr-save-3':JSON.stringify(trading)}},destination).skipped,['spqr-save-3: invalid save']);
 });
+
+test('import skips malformed league cargo and malformed nested Roman saves without writing a slot',()=>{
+  const destination=storage(),state={player:'caesar',year:-49,month:4,regions:[{id:'gaul'},{id:'narbo'}],armies:[],factions:{caesar:{},egypt:{}},world:{commercialLeagues:[{transfers:[{year:-49,month:4,from:'caesar',to:'egypt',food:3,price:2,transport:1,status:'transit',route:['gaul','missing'],remaining:2,blockedMonths:0,lastAdvancedAt:-584}]}]}};
+  const malformed={...state,scenario:'local_city',regions:[null],world:{commercialLeagues:[]},localCampaign:{id:'caesar'}};
+  const bundle={format:'spqr-save-transfer',version:1,saves:{'spqr-save-1':JSON.stringify(state),'spqr-save-2':JSON.stringify(malformed)}};
+  assert.deepEqual(importSaves(bundle,destination).skipped,['spqr-save-1: invalid save','spqr-save-2: invalid save']);
+  assert.equal(destination.getItem('spqr-save-1'),null);
+  assert.equal(destination.getItem('spqr-save-2'),null);
+});

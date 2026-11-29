@@ -5,6 +5,8 @@ import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLea
 import {syncCommercialLeagueLetters,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {knownOrganizations,organizationMapColor} from '../map-lab/organization-map.js';
 import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
+import {validPlayableCampaign} from '../local-campaign-save.js';
+import {inspectState} from '../inspector-diagnostics.js';
 
 const roll=()=>.5;
 function arrange(leader='caesar'){
@@ -15,6 +17,7 @@ function arrange(leader='caesar'){
  return {s,members};
 }
 function advance(s,n=1){for(let i=0;i<n;i++){s.month++;if(s.month>12){s.month=1;s.year++}advanceCommercialLeagueOffers(s,roll)}}
+function advanceTrade(s,n=1){for(let i=0;i<n;i++){s.month++;if(s.month>12){s.month=1;s.year++}advanceCommercialLeagues(s)}}
 
 test('commercial league requires contact, separate consent and real dues',()=>{
  const {s,members}=arrange(),before=Object.fromEntries(['caesar',...members].map(id=>[id,s.factions[id].treasury]));
@@ -54,18 +57,40 @@ test('player invitation arrives as a letter and requires explicit reply and conf
  assert.ok(s.mail.messages.some(m=>m.context?.kind==='commercial_league_result'));
 });
 
-test('quarterly food trade conserves food and uses only member stocks and reserve',()=>{
+test('quarterly league cargo uses a lawful real route and pays only on arrival',()=>{
  const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
- const c=s.world.commercialLeagues[0];s.month=6;
+ const c=s.world.commercialLeagues[0];s.month=6;s.wars=[];
  s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
  const before={supplier:s.factions.caesar.treasury,buyer:s.factions.egypt.treasury,reserve:c.reserve};
  advanceCommercialLeagues(s);
- assert.equal(s.factions.caesar.food,37);assert.equal(s.factions.egypt.food,23);
- assert.equal(s.factions.caesar.treasury,before.supplier+2);
- assert.equal(s.factions.egypt.treasury,before.buyer-2);
- assert.equal(c.reserve,before.reserve-1);
  assert.equal(c.transfers.length,1);
- advanceCommercialLeagues({...s,month:7});assert.equal(c.transfers.length,1);
+ const cargo=c.transfers[0];assert.equal(cargo.status,'transit');assert.ok(cargo.route.length>2);assert.ok(cargo.remaining>1);
+ assert.equal(s.factions.caesar.food,37);assert.equal(s.factions.egypt.food,20);
+ assert.equal(s.factions.caesar.treasury,before.supplier);
+ assert.equal(s.factions.egypt.treasury,before.buyer-2);
+ assert.equal(c.reserve,before.reserve-cargo.transport);
+ assert.equal(validPlayableCampaign(s),true);
+ assert.equal(inspectState(s).some(item=>item.code==='invalid-commercial-league-cargo'),false);
+ assert.equal(upgradeSave(structuredClone(s)).world.commercialLeagues[0].transfers[0].remaining,cargo.remaining);
+ const broken=structuredClone(s);broken.world.commercialLeagues[0].transfers[0].route[1]='missing-theater';
+ assert.equal(validPlayableCampaign(broken),false);
+ assert.ok(inspectState(broken).some(item=>item.code==='invalid-commercial-league-cargo'));
+ const travelMonths=cargo.remaining;
+ advanceCommercialLeagues(s);assert.equal(cargo.remaining,travelMonths,'same month cannot advance cargo twice');
+ advanceTrade(s,travelMonths-1);assert.equal(cargo.status,'transit');assert.equal(s.factions.egypt.food,20);
+ advanceTrade(s);assert.equal(cargo.status,'delivered');assert.equal(s.factions.egypt.food,23);assert.equal(s.factions.caesar.treasury,before.supplier+2);
+ assert.equal(c.transfers.length,1);
+});
+
+test('a war-blocked league route cannot dispatch and an interrupted cargo loses finite food',()=>{
+ const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
+ const c=s.world.commercialLeagues[0];s.month=6;s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
+ const reserve=c.reserve,buyer=s.factions.egypt.treasury;
+ advanceCommercialLeagues(s);assert.equal(c.transfers.length,0);assert.equal(s.factions.caesar.food,40);assert.equal(c.reserve,reserve);
+ s.wars=[];advanceCommercialLeagues(s);const cargo=c.transfers[0];assert.equal(cargo.status,'transit');
+ s.wars.push(['caesar','senate']);advanceTrade(s,3);
+ assert.equal(cargo.status,'lost');assert.equal(s.factions.caesar.food,37);assert.equal(s.factions.egypt.food,20);
+ assert.equal(s.factions.egypt.treasury,buyer);assert.equal(c.reserve,reserve-cargo.transport);
 });
 
 test('foreign league remains invisible until a dated report and withdrawal dissolves it',()=>{
