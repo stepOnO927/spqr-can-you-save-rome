@@ -1,5 +1,6 @@
 import {localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localProtectionOffer,localIndependenceOffer} from './local-campaign.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {localRulerPortraitUrl} from './local-ruler-portrait.js';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
@@ -12,10 +13,14 @@ function localCouncilBaseHtml(state,language='en'){
 export function localCouncilHtml(state,language='en'){
  let base=localCouncilBaseHtml(state,language);const city=localCampaignCity(state);if(!city)return base;
  const zh=language==='zh',f=state.factions[state.player],campaign=state.localCampaign,host=state.regions.find(region=>region.id===city.theater)?.owner;
+ const rulerAlive=state.world?.localRulers?.[city.ruler?.id]?.alive!==false,leaderName=rulerAlive?city.ruler?.name?.[zh?1:0]:(zh?'城邦议会':'City council');
+ if(!rulerAlive)base=base.replace(`<dt>${zh?'领袖':'Ruler'}</dt><dd>${escape(city.ruler.name[zh?1:0])}</dd>`,`<dt>${zh?'领袖':'Ruler'}</dt><dd>${leaderName}</dd>`);
  const personality={cautious:['Cautious','谨慎'],pragmatic:['Pragmatic','务实'],bold:['Bold','果断'],ambitious:['Ambitious','进取']}[city.ruler?.personality];
  const officers=city.civicOfficers,steward=officers?.steward,captain=officers?.captain;
- const council=`<div class="help-list"><strong>${zh?'本局议事会人物':'CAMPAIGN COUNCIL'}</strong><p>${escape(city.ruler?.name?.[zh?1:0]||'')} · ${escape(personality?.[zh?1:0]||(zh?'性格未记录':'Disposition unrecorded'))}</p>${steward?`<p>${zh?'财务官':'Steward'} ${escape(steward.name?.[zh?1:0])} · ${zh?'能力':'Skill'} ${escape(steward.skill)}/5</p>`:''}${captain?`<p>${zh?'守备官':'Guard captain'} ${escape(captain.name?.[zh?1:0])} · ${zh?'能力':'Skill'} ${escape(captain.skill)}/5</p>`:''}<p class="hint">${zh?'人物和性格由本局模拟；官员能力影响地方账目，其他城邦领袖的性格影响其外交答复。':'These people and dispositions are simulated. Officers affect the local budget; peer rulers’ dispositions affect diplomatic replies.'}</p></div>`;
- base=base.replace('</dl>',`</dl>${council}`);
+ const council=`<div class="help-list"><strong>${zh?'本局议事会人物':'CAMPAIGN COUNCIL'}</strong><p>${escape(leaderName||'')} · ${rulerAlive?escape(personality?.[zh?1:0]||(zh?'性格未记录':'Disposition unrecorded')):(zh?'暂行领导':'acting authority')}</p>${steward?`<p>${zh?'财务官':'Steward'} ${escape(steward.name?.[zh?1:0])} · ${zh?'能力':'Skill'} ${escape(steward.skill)}/5</p>`:''}${captain?`<p>${zh?'守备官':'Guard captain'} ${escape(captain.name?.[zh?1:0])} · ${zh?'能力':'Skill'} ${escape(captain.skill)}/5</p>`:''}<p class="hint">${zh?'人物和性格由本局模拟；官员能力影响地方账目，其他城邦领袖的性格影响其外交答复。':'These people and dispositions are simulated. Officers affect the local budget; peer rulers’ dispositions affect diplomatic replies.'}</p></div>`;
+ const portrait=rulerAlive&&city.ruler?.fictional&&city.rulerPersonId?`<figure class="local-ruler-portrait"><img src="${escape(localRulerPortraitUrl(city.ruler.id))}" alt="${zh?'本局虚构领袖的游戏画像':'Game portrait of a fictional city leader'}" width="72" height="84"><figcaption>${escape(city.ruler.name[zh?1:0])} · ${zh?'本局虚构画像':'fictional campaign artwork'}</figcaption></figure>`:'';
+ const succession=city.lastSuccession&&rulerAlive?`<p class="hint">${city.lastSuccession.kind==='adult_child'?(zh?'已成年且身在当地的家族子女已接任领袖。':'A recorded adult child present locally succeeded as city leader.'):(zh?'新领袖已接任城邦。':'A new city leader took office.')} ${zh?'战区法理归属未变。':'The theater title is unchanged.'}</p>`:'';
+ base=base.replace('</dl>',`</dl>${portrait}${council}${succession}`);
  const status=campaign.independenceOffer?(zh?`独立请愿正在送达；剩余${campaign.independenceOffer.remaining}个月。`:`Independence petition in transit: ${campaign.independenceOffer.remaining} months remaining.`):city.overlord?(zh?`受${escape(FACTIONS[city.overlord]?.short[1]||city.overlord)}庇护；每年缴纳1国库，城邦保持自治。`:`Protected by ${escape(FACTIONS[city.overlord]?.short[0]||city.overlord)}; one treasury is paid yearly and the city remains self-governing.`):campaign.protectionOffer?(zh?`庇护请求正在送达；剩余${campaign.protectionOffer.remaining}个月。`:`Protection request in transit: ${campaign.protectionOffer.remaining} months remaining.`):(zh?'仍为独立城邦，可以向战区控制者请求庇护。':'The city remains independent and may request protection from the theater ruler.');
  const busy=!!campaign.tradeOffer||!!campaign.peerTradeOffer||!!campaign.peerAidOffer||!!campaign.protectionOffer||!!campaign.independenceOffer,atWar=state.wars.some(war=>war.includes(city.id)&&war.includes(city.overlord||host));
  const unavailable=city.controller!==city.id||!!city.overlord||f.treasury<6||busy||!host||atWar;

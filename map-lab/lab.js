@@ -753,6 +753,8 @@ function renderLocalEntity(city){
  const generatedId=localCityId[city.name];
  if(generatedId===state.player&&localCampaignCity(state)){
   const panel=document.querySelector('#command-detail');panel.innerHTML=localCouncilHtml(state,lang);
+  const local=localCampaignCity(state),ruler=state.world?.characters?.[local.rulerPersonId];
+  if(ruler?.alive){const dossier=document.createElement('button');dossier.id='local-ruler-dossier';dossier.textContent=lang==='zh'?'查看领袖人物档案':'VIEW LEADER DOSSIER';dossier.onclick=()=>characterUI.show(ruler.id);panel.querySelector('.local-council')?.append(dossier)}
   bindLocalCouncil(panel,state,()=>{renderHud();renderArmies();showCity(city)});
   return;
  }

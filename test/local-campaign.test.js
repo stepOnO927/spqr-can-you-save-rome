@@ -23,6 +23,8 @@ test('a playable fictional city leader has one saved character, culture, family 
  assert.deepEqual(state.world.leadership[city.id],[id]);assert.equal(state.world.dynasties.catalog[id].name[0],city.ruler.name[0]);
  assert.match(state.world.dynasties.catalog[id].culture[0],/game reconstruction/);
  assert.equal(localCareerPortraitUrl(state,id),localRulerPortraitUrl(city.ruler.id));
+ assert.match(localCouncilHtml(state),/class="local-ruler-portrait"/);
+ assert.match(localCouncilHtml(state),/fictional campaign artwork/);
  const saved=upgradeSave(JSON.parse(JSON.stringify(state)));
  assert.equal(localCampaignCity(saved).rulerPersonId,id);assert.deepEqual(saved.world.leadership[city.id],[id]);
  assert.equal(localCareerPortraitUrl(saved,id),localRulerPortraitUrl(city.ruler.id));
@@ -37,6 +39,8 @@ test('a deceased city leader leaves a council until an existing adult child is p
  assignSuccession(state,city.id);reconcileLocalCampaignRuler(state);
  assert.deepEqual(state.world.leadership[city.id],[]);assert.equal(state.world.localRulers[oldRuler].alive,false);
  assert.deepEqual(FACTIONS[city.id].ruler,['City council','城邦议会']);assert.equal(host.owner,owner);
+ assert.match(localCouncilHtml(state),/<dt>Ruler<\/dt><dd>City council<\/dd>/);
+ assert.doesNotMatch(localCouncilHtml(state),/class="local-ruler-portrait"/);
  const adult=createFictionalPerson(state,{name:['Local city heir','当地城邦继承人'],faction:city.id,birthYear:state.year-22,parents:[founder.id],location:city.theater});
  reconcileLocalCampaignRuler(state);
  assert.deepEqual(state.world.leadership[city.id],[adult]);assert.equal(city.rulerPersonId,adult);
