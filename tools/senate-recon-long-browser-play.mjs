@@ -96,10 +96,15 @@ try{
  const stale=await page.locator('.recon-actions').innerText();
  assert.match(stale,/军事侦察.*恩波里埃/);
  assert.match(stale,/已过时/);
+ await page.locator('#language').click();
+ const staleAssessment=await order('spain','t060');
+ assert.match(staleAssessment,/Outdated/);
+ assert.match(staleAssessment,/Risk: High uncertainty/);
+ await page.locator('#screen-cancel').click();
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.locator('#language').click();
- assert.match(await page.locator('.recon-actions').innerText(),/Outdated/);
+ assert.match(await page.locator('.recon-actions').innerText(),/已过时/);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log(JSON.stringify({base,decisions,snapshot,languages:['en','zh'],mobile:true,errors,missing},null,2));
