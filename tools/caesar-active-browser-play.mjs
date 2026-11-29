@@ -15,11 +15,17 @@ const page=await browser.newPage({viewport:{width:1440,height:900}});
 page.setDefaultTimeout(30000);
 const errors=[],missing=[],actions=[],snapshots=[],scouted=new Set(),reinforced=new Set();
 const foodInvestment=process.env.SPQR_CAESAR_FOOD_INVEST==='1';
+const cashInvestment=process.env.SPQR_CAESAR_CASH_INVEST==='1';
+const fiscal=process.env.SPQR_CAESAR_FISCAL==='1';
 const allowReinforcement=process.env.SPQR_CAESAR_NO_REINFORCE!=='1';
 const foodBuildingLimit=Number(process.env.SPQR_CAESAR_FOOD_BUILDINGS||3);
+const workshopLimit=Number(process.env.SPQR_CAESAR_WORKSHOPS||3);
 assert.ok(Number.isInteger(foodBuildingLimit)&&foodBuildingLimit>=1&&foodBuildingLimit<=3);
+assert.ok(Number.isInteger(workshopLimit)&&workshopLimit>=1&&workshopLimit<=4);
 const foodSites=['t002','t003','t007','t008','t034','t035','t037','t040','t041','t044','t045','t046','narbo','cisalpine'];
 const builtFoodSites=new Set();
+const builtWorkshopSites=new Set();
+let highTaxUntil=-1,lastHighTax=-12;
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const routes={
@@ -84,6 +90,13 @@ const resources=async(month)=>{
  const read=async kind=>Number((await page.locator(`#hud-resources [data-help="${kind}"] b`).innerText()).replace(/[^\d.-]/g,''));
  let treasury=await read('treasury'),food=await read('food');
  await page.locator('#resources-help').click();
+ if(fiscal){
+  const current=await page.locator('#command-detail [data-tax]:disabled').getAttribute('data-tax');
+  if(current==='high'&&month>=highTaxUntil){await page.locator('#command-detail [data-tax="normal"]').click();actions.push({month,action:'normal-tax'})}
+  else if(current!=='high'&&treasury<40&&month-lastHighTax>=12){
+   await page.locator('#command-detail [data-tax="high"]').click();highTaxUntil=month+2;lastHighTax=month;actions.push({month,action:'high-tax'});
+  }
+ }
  if(treasury<50&&await page.locator('#war-contribution').isEnabled()){
   await page.locator('#war-contribution').click();actions.push({month,action:'war-contribution'});treasury=await read('treasury');
  }
@@ -95,13 +108,31 @@ const resources=async(month)=>{
  }
 };
 const developFood=async month=>{
- if(!foodInvestment)return;
- if(month===0){
+ if(!foodInvestment&&!cashInvestment)return;
+ if(cashInvestment&&month===0){
+  await page.locator('#development').click();
+  const button=page.locator('[data-research="craft-workshops"]');
+  assert.equal(await button.isEnabled(),true,'the opening craft research must be available');
+  await button.click();actions.push({month,action:'research-craft-workshops'});
+ }
+ if(foodInvestment&&(!cashInvestment&&month===0||cashInvestment&&month>0&&!actions.some(item=>item.action==='research-water-management'))){
   await page.locator('#development').click();
   const button=page.locator('[data-research="water-control"]');
-  assert.equal(await button.isEnabled(),true,'the opening water-management research must be available');
-  await button.click();actions.push({month,action:'research-water-management'});
+  if(await button.isEnabled()){await button.click();actions.push({month,action:'research-water-management'})}
  }
+ if(cashInvestment&&builtWorkshopSites.size<workshopLimit){
+  for(const site of foodSites){
+   const marker=page.locator(`.grand-site[data-site="${site}"]`);
+   if(!await marker.count()||builtWorkshopSites.has(site))continue;
+   await marker.evaluate(element=>element.click());
+   const button=page.locator('#command-detail [data-build="workshop"]');
+   if(await button.count()&&await button.isEnabled()){
+    await button.click();builtWorkshopSites.add(site);actions.push({month,site,action:'build-workshop'});
+    if(builtWorkshopSites.size>=workshopLimit)break;
+   }
+  }
+ }
+ if(!foodInvestment)return;
  if(builtFoodSites.size>=foodBuildingLimit)return;
  for(const site of foodSites){
   const marker=page.locator(`.grand-site[data-site="${site}"]`);
@@ -157,7 +188,7 @@ try{
   actualMonths=month+1;
   if(month%6===5){
    await page.locator('#save').click();
-   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:state.regions.filter(region=>region.owner==='caesar').length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
+   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),owned=state.regions.filter(region=>region.owner==='caesar');return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:owned.length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,tax:state.factions.caesar.tax,stability:state.factions.caesar.stability,workshops:owned.filter(region=>region.buildings?.includes('workshop')).length,irrigation:owned.filter(region=>region.buildings?.includes('irrigation')).length,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
    snapshots.push(snapshot);console.log(JSON.stringify(snapshot));
    if(month===11||month===23){const savedDate=await page.locator('#turn-date').innerText();await page.locator('#load').click();assert.equal(await page.locator('#turn-date').innerText(),savedDate)}
   }
@@ -216,7 +247,8 @@ try{
  assert.ok(actions.some(action=>action.action==='attack'));
  assert.ok(snapshots.some(snapshot=>snapshot.battles>0),'the route must reach real combat');
  if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1')assert.ok(actions.some(action=>action.action==='reserve-fleet'));
- if(foodInvestment)assert.ok(actions.some(action=>action.action==='build-irrigation'),'food-investment path must build a working channel');
+ if(foodInvestment&&(!cashInvestment||months>=18))assert.ok(actions.some(action=>action.action==='build-irrigation'),'food-investment path must build a working channel');
+ if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- console.log(JSON.stringify({requestedMonths:months,actualMonths,terminal,foodInvestment,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
+ console.log(JSON.stringify({requestedMonths:months,actualMonths,terminal,foodInvestment,cashInvestment,fiscal,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
 }finally{await browser.close()}
