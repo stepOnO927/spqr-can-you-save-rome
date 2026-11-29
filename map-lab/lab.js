@@ -3,7 +3,7 @@ import {sendAgreementProposal} from '../agreement-negotiations.js?v=world-main-m
 import {localStore as localStorage,sessionStore as sessionStorage} from '../safe-storage.js';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {estimateAttackLosses} from '../attack-forecast.js';
-import {createCampaignPanel} from './campaign-panel.js?v=integrated-panel-2';
+import {createCampaignPanel} from './campaign-panel.js?v=world-main-merge-2';
 import {enemyBattleLossEstimate} from '../battle-estimate.js';
 import {placeLeaderLabels} from './leader-layout.js';
 import {marchReason as sharedMarchReason} from '../movement-help.js?v=world-main-merge-1';
@@ -25,7 +25,7 @@ import {reportedControl,reportedFortification,requestControlReport} from '../con
 import {renderLocalGovernor} from './local-governor-ui.js?v=world-main-merge-1';
 import {renderSecurity} from './security-ui.js?v=world-main-merge-1';
 import {renderOffices} from './offices-ui.js?v=world-main-merge-1';
-import {renderCursus} from './cursus-ui.js?v=world-main-merge-1';
+import {renderCursus} from './cursus-ui.js?v=world-main-merge-2';
 import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
 import {officeEffects} from '../office-system.js?v=world-main-merge-1';
 import {populationFactor,religiousTaxCost} from '../religion.js?v=world-main-merge-1';
@@ -619,7 +619,34 @@ document.querySelector('#markets').onclick=showMarkets;
 function setPlaying(on){if(timer)clearInterval(timer);timer=null;playing=on&&!state.defeat;if(playing)timer=setInterval(advanceTurn,speed===1?2000:speed===2?1000:500);renderHud()}
 document.querySelector('#play-time').onclick=()=>setPlaying(!playing);document.querySelector('#time-speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;if(playing)setPlaying(true);else renderHud()};
 
-const campaignPanel=createCampaignPanel({getState:()=>state,pause:()=>setPlaying(false),getLanguage:()=>lang,onReturn:section=>{const saved=receiveHandoff(sessionStorage,'atlas',upgradeSave);if(!saved)throw Error('Invalid campaign return');tutorial.stop();state=saved;activeInfo=null;activeFaction=null;activeBattle=null;activeArmy=null;previewDestination='';clearReach();battleMarkers.forEach(m=>m.remove());battleMarkers=[];renderArmies();renderHud();inventionUI.refresh();tutorial.restore(saved.tutorial);if(section==='factions')factionDirectory();else if(section.startsWith('person=')){const id=new URLSearchParams(section).get('person');if(id&&CHARACTER_CATALOG[id]&&state.world.characters[id])characterUI.show(id)}},onError:message=>{status.textContent=message;status.style.display='block'}});
+const campaignPanel=createCampaignPanel({
+  getState:()=>state,
+  pause:()=>setPlaying(false),
+  getLanguage:()=>lang,
+  onReturn:(section,language)=>{
+    const saved=receiveHandoff(sessionStorage,'atlas',upgradeSave);
+    if(!saved)throw Error('Invalid campaign return');
+    tutorial.stop();
+    state=saved;
+    if(language==='en'||language==='zh')lang=language;
+    activeInfo=null;activeFaction=null;activeBattle=null;activeArmy=null;previewDestination='';
+    clearReach();
+    battleMarkers.forEach(marker=>marker.remove());
+    battleMarkers=[];
+    renderArmies();
+    renderHud();
+    renderLeaders();
+    updateTerrainMarkers();
+    inventionUI.refresh();
+    tutorial.restore(saved.tutorial);
+    if(section==='factions')factionDirectory();
+    else if(section.startsWith('person=')){
+      const id=new URLSearchParams(section).get('person');
+      if(id&&CHARACTER_CATALOG[id]&&state.world.characters[id])characterUI.show(id);
+    }
+  },
+  onError:message=>{status.textContent=message;status.style.display='block'}
+});
 function openCampaign(section=''){if(!sessionStorage.persistent){status.textContent=lang==='zh'?'无法打开战役事务：浏览器禁止跨页面暂存。':'Could not open campaign affairs: browser session storage is unavailable.';status.style.display='block';return}campaignPanel.open(section)}
 function openClassicCampaign(){if(!sessionStorage.persistent){status.textContent=lang==='zh'?'无法切换地图：浏览器禁止跨页面暂存；请继续使用当前地图。':'Could not transfer: browser session storage is unavailable; continue on this map.';status.style.display='block';return}try{stageHandoff(sessionStorage,state,'campaign');setPlaying(false);location.assign('../')}catch{status.textContent=lang==='zh'?'无法切换：浏览器未能暂存战役，请检查存储设置。':'Could not transfer the campaign. Check browser storage settings.';status.style.display='block'}}
 document.querySelector('#return-campaign').onclick=e=>{e.preventDefault();openClassicCampaign()};

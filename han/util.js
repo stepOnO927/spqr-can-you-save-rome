@@ -1,4 +1,5 @@
 // Shared helpers for the Han DLC: deterministic randomness, dates, logging.
+import {campaignDate,campaignYear} from '../campaign-date.js?v=world-main-merge-1';
 export const monthIndex=s=>s.year*12+s.month;
 export function roll(s,key,salt=0){let h=(s.seed^(monthIndex(s)*977)^salt)>>>0;for(const c of String(key))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h^=h>>>16;h=Math.imul(h,0x45d9f3b)>>>0;h^=h>>>16;return (h>>>0)/4294967296}
 export const clamp=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));
@@ -11,6 +12,16 @@ export function log(s,text,meta={}){
  }
  return entry;
 }
-export function dateLabel(y,m,lang=0){const ce=y>0;return lang?`${ce?'公元':'公元前'}${Math.abs(y)}年${m}月`:`${m}/${Math.abs(y)} ${ce?'CE':'BCE'}`}
-export function advanceDate(s){s.month++;if(s.month>12){s.month=1;s.year++;if(s.year===0)s.year=1}}
+// Standalone Han saves count CE years from 1. The embedded world uses
+// Rome’s continuous years, where stored 0 represents 1 CE.
+const displayYear=(year,embedded=false)=>!embedded&&year>0?year-1:year;
+export const yearLabel=(year,lang=0,embedded=false)=>campaignYear(displayYear(year,embedded),lang?'zh':'en');
+export const dateLabel=(year,month,lang=0,embedded=false)=>campaignDate(month,displayYear(year,embedded),lang?'zh':'en');
+export function advanceDate(s){
+ s.month++;
+ if(s.month<=12)return;
+ s.month=1;
+ s.year++;
+ if(s.year===0&&s.dlc&&!s.tradeMarkets?.embeddedRoman)s.year=1;
+}
 export const isLiuName=p=>p?.surname==='Liu';

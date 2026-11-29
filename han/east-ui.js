@@ -1,3 +1,4 @@
+import {campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 // The East as Rome knows it: a map coloured from the latest merchant report
 // and a panel of dispatches. Nothing here reads the live Han simulation.
 import {REGIONS,FACTIONS,ZHOU,THEATERS} from './data.js?v=world-main-merge-1';
@@ -8,7 +9,7 @@ import {COMMODITIES} from '../market-goods.js?v=world-main-merge-1';
 const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const colors=Object.fromEntries(Object.entries(FACTIONS).map(([k,v])=>[k,v.color]));colors.rebels='#3c3c3c';colors.rival_court='#d07a3a';
 const L=(v,lang)=>Array.isArray(v)?v[lang]:v;
-const date=(d,lang)=>d?(lang?`公元前${Math.abs(d.year)}年${d.month}月`:`${d.month}/${Math.abs(d.year)} BCE`):'—';
+const date=(d,lang)=>d?campaignDate(d.month,d.year,lang?'zh':'en'):'—';
 const facName=(id,lang)=>FACTIONS[id]?L(FACTIONS[id].name,lang):id==='rebels'?(lang?'起事民众':'rebels'):id==='rival_court'?(lang?'宗室敌朝':'rival princely court'):(lang?'未知':'unknown');
 
 export function eastMap(s,{lang=0,selected=null,camera='all',mode='political'}={}){

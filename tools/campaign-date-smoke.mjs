@@ -13,5 +13,21 @@ try{
  await page.locator('#factions').click();await page.locator('[data-faction="egypt"]').click();await page.locator('[data-character="cleopatra"]').first().click();assert.match(await page.locator('#command-detail').innerText(),/1\/1 CE/);
  await page.locator('#save').click();let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));assert.equal(saved.year,0);assert.equal(saved.inquiries[0].remaining,3);
  await page.locator('#load').click();assert.match(await page.locator('#turn-date').innerText(),/公元1年1月/);await page.locator('#advance').click();await page.locator('#save').click();saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));assert.equal(saved.inquiries[0].remaining,2);
- assert.deepEqual(errors,[]);console.log('Campaign date and delayed letters remain correct across BCE/CE and save/load.');
+ await page.goto('http://127.0.0.1:5173/han/',{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{
+  const {newHanGame,serialize,SAVE_KEY}=await import('/han/engine.js?v=world-main-merge-1');
+  const s=newHanGame('han');s.year=-1;s.month=12;
+  s.log.push({year:-1,month:12,text:['Calendar test entry','历法测试记录']});
+  localStorage.setItem(SAVE_KEY('browser'),serialize(s));
+ });
+ await page.locator('#load').click();
+ assert.match(await page.locator('#campaignTitle').textContent(),/1 BCE · month 12/);
+ assert.match(await page.locator('#chronicle').textContent(),/12\/1 BCE · Calendar test entry/);
+ await page.locator('#advance').click();
+ assert.match(await page.locator('#campaignTitle').textContent(),/1 CE · month 1/);
+ await page.locator('#save').click();
+ await page.locator('#load').click();
+ await page.locator('#lang').click();
+ assert.match(await page.locator('#campaignTitle').textContent(),/公元1年1月/);
+ assert.deepEqual(errors,[]);console.log('Roman and Han dates remain correct across BCE/CE and save/load.');
 }finally{await browser.close()}

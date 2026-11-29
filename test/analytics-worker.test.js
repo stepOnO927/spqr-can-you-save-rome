@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../analytics-worker/worker.js';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
 
 const env={ADMIN_TOKEN:'private-test-token'};
 test('private dashboard refuses unauthenticated reads',async()=>{
@@ -21,4 +24,85 @@ test('preflight allows only the game origin',async()=>{
  const bad=await worker.fetch(new Request('https://worker.example/api/session',{method:'OPTIONS',headers:{Origin:'https://foreign.example'}}),env);
  assert.equal(good.headers.get('Access-Control-Allow-Origin'),'https://stepono927.github.io');
  assert.equal(bad.headers.get('Access-Control-Allow-Origin'),null);
+});
+
+function memoryDatabase(){
+ const sqlite=new DatabaseSync(':memory:');
+ sqlite.exec(readFileSync(new URL('../analytics-worker/schema.sql',import.meta.url),'utf8'));
+ const DB={
+  prepare(sql){
+   const statement=sqlite.prepare(sql);
+   return {bind(...values){
+    return {
+     first:async()=>statement.get(...values)??null,
+     all:async()=>({results:statement.all(...values)}),
+     run:async()=>statement.run(...values)
+    };
+   }};
+  },
+  batch:async statements=>Promise.all(statements.map(statement=>statement.run()))
+ };
+ return {sqlite,env:{DB,ADMIN_TOKEN:'private-test-token'}};
+}
+
+function sessionRequest(data){
+ return new Request('https://worker.example/api/session',{
+  method:'POST',
+  headers:{Origin:'https://stepono927.github.io','Content-Type':'application/json'},
+  body:JSON.stringify(data)
+ });
+}
+
+test('later checkpoints update version and campaign context in the real SQL schema',async t=>{
+ const {sqlite,env}=memoryDatabase();
+ t.after(()=>sqlite.close());
+ const sessionId=randomUUID();
+ const first={
+  sessionId,sequence:1,channel:'production',releaseVersion:'unversioned',
+  context:{campaign:'',civilization:'',difficulty:''},
+  totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:0},
+  gameStarted:false,tutorialCompleted:false,turns:0,events:[]
+ };
+ assert.equal((await worker.fetch(sessionRequest(first),env)).status,200);
+ sqlite.prepare('UPDATE sessions SET first_seen=?,last_seen=? WHERE id=?').run(Date.now()-150000,Date.now()-2000,sessionId);
+ const later={
+  ...first,sequence:2,releaseVersion:'0.1.0-beta.200',
+  context:{campaign:'roman',civilization:'caesar',difficulty:'standard'},
+  totals:{pageMs:140000,foregroundMs:130000,activeMs:125000,actions:12},
+  gameStarted:true,tutorialCompleted:true,turns:4,
+  events:[{name:'game_start',params:{campaign:'roman',civilization:'caesar',difficulty:'standard'}}]
+ };
+ assert.equal((await worker.fetch(sessionRequest(later),env)).status,200);
+ const row=sqlite.prepare('SELECT * FROM sessions WHERE id=?').get(sessionId);
+ assert.equal(row.channel,'production');
+ assert.equal(row.version,'0.1.0-beta.200');
+ assert.equal(row.campaign,'roman');
+ assert.equal(row.civilization,'caesar');
+ assert.equal(row.difficulty,'standard');
+ assert.equal(row.active_ms,125000);
+ assert.equal(row.game_started,1);
+ assert.equal(row.tutorial_completed,1);
+ assert.equal(row.turns,4);
+ assert.equal(row.classification,'engaged_gameplay_session');
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM events WHERE session_id=?').get(sessionId).count,1);
+ const dashboard=await worker.fetch(new Request('https://worker.example/admin/summary',{headers:{Authorization:'Bearer private-test-token'}}),env);
+ assert.equal(dashboard.status,200);
+ const report=await dashboard.json();
+ assert.equal(report.versions[0].version,'0.1.0-beta.200');
+ assert.equal(report.countries[0].civilization,'caesar');
+ assert.equal(report.difficulties[0].difficulty,'standard');
+ assert.equal(report.recent[0].campaign,'roman');
+ const html=await worker.fetch(new Request('https://worker.example/admin',{headers:{Authorization:'Bearer private-test-token'}}),env);
+ assert.match(await html.text(),/Recent anonymous sessions/);
+ assert.equal((await worker.fetch(sessionRequest({...later,sequence:3,channel:'staging'}),env)).status,409);
+ assert.equal(sqlite.prepare('SELECT channel FROM sessions WHERE id=?').get(sessionId).channel,'production');
+});
+
+test('receiver rejects oversized JSON even without a trusted content length',async()=>{
+ const {sqlite,env}=memoryDatabase();
+ try{
+  const response=await worker.fetch(sessionRequest({padding:'x'.repeat(9000)}),env);
+  assert.equal(response.status,413);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0);
+ }finally{sqlite.close()}
 });

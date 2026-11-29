@@ -61,10 +61,10 @@ import {financeDecision,commanderDecision,AMBITIONS} from './history-wheels.js?v
 import {featherAdvice} from './feather.js?v=world-main-merge-1';
 import {IDEAS,startResearch,equipIdea} from './inventions.js?v=world-main-merge-1';
 import {attachHanWorld,hanWorld,sendEmbassyToSeres,buyEasternImport} from './han/world.js?v=world-main-merge-1';
-import {eastMap,eastPanel,eastToolbar} from './han/east-ui.js?v=world-main-merge-1';
+import {eastMap,eastPanel,eastToolbar} from './han/east-ui.js?v=world-main-merge-2';
 import {IMPERIUM_TABS,IMPERIUM_LABELS,focusPanel,focusScreen,designerScreen,plannerPanel,planOverlay,bindImperium,openFocusProject} from './imperium-ui.js?v=world-main-merge-1';
 import {initializeExperience,recordExperience,refreshExperience} from './experience.js?v=world-main-merge-1';
-import {renderExperienceUi,closeExperience} from './experience-ui.js?v=world-main-merge-1';
+import {renderExperienceUi,closeExperience} from './experience-ui.js?v=world-main-merge-2';
 
 const ui={
   en:{subtitle:'A republic at war with itself',campaign:'49 BCE · Caesar’s Civil War',historical:'Historical campaign',schematic:'Schematic operational map · theaters and routes are gameplay abstractions',new:'New campaign',save:'Save',load:'Load',pause:'Pause',play:'Play',speed:'Speed',month:'MONTH',treasury:'TREASURY',food:'FOOD',manpower:'MANPOWER',stability:'STABILITY',legitimacy:'LEGITIMACY',strength:'FIELD STRENGTH',map:'Campaign',military:'Military',government:'Government',chronicle:'Chronicle',sources:'Sources',select:'Select a theater or army',selected:'SELECTED THEATER',owner:'Command',terrain:'Terrain',city:'Principal city',supply:'Supply limit',loyalty:'Local loyalty',fort:'Fortification',recruit:'Raise legion · 24¤ / 3,000 men / 6 grain',recruitFail:'Insufficient resources or this theater is not yours.',army:'SELECTED ARMY',men:'Soldiers',morale:'Morale',commander:'Commander',order:'Order march',cancel:'Cancel order',target:'Select an adjacent theater on the map.',invalid:'No legal march route. War is required to enter another command’s theater.',marching:'Marching',siege:'Besieging',available:'Ready',armies:'Field armies',tax:'Tax policy',low:'Low',normal:'Normal',high:'High',taxText:'Higher taxes raise revenue but erode local loyalty. Low taxes recover loyalty.',revolt:'Rebellion',revoltText:'A disloyal, undefended theater can secede when stability is low. The rebels gain land and an army.',war:'Civil war',warText:'Caesar and Pompey command opposing Roman factions. Their colors show military control during the conflict, not separate sovereign states.',log:'Campaign dispatches',sourceNote:'Historical framework: Caesar crossed the Rubicon in January 49 BCE. Theater ownership, troop totals, income, travel times, and battle ratings are simplified gameplay estimates. The coast is hand-drawn and schematic; it does not encode ancient administrative borders.',instructions:'Choose an army, select Order march, then click a connected theater. Advance time to resolve travel and combat.',savePrompt:'Choose save slot 1–3',saved:'Campaign saved in slot',loaded:'Campaign loaded from slot',empty:'That slot is empty.',victory:'Opposing Roman command defeated · the campaign continues',noArmy:'No field army selected',atWar:'At war',neutral:'Independent',terrainNames:{plain:'Plain',hills:'Hills',forest:'Forest',urban:'Urban',desert:'Desert'},sourceTitle:'Research and accuracy notes',open:'Open source ↗',legend:'CAMPAIGN CONTROL',sea:'Sea crossing · 8¤',land:'Land route',clear:'Clear selection'},
@@ -89,7 +89,10 @@ Object.assign(ui.en,{selectTheater:'Choose theater',chooseDestination:'Destinati
 Object.assign(ui.zh,{selectTheater:'选择战区',chooseDestination:'目的地',groupNote:'部分战区共用历史轮廓；条纹表示混合控制。伊利里库姆的萨洛纳虚线标记可点击选择；其历史管辖边界无法确定。菱形标示卢比孔河和卡斯图洛附近的参考地点，并非边界线。'});
 
 ui.en.east='The East';ui.zh.east='东方';
-let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
+const campaignParams=new URLSearchParams(location.search);
+const embeddedCampaign=campaignParams.get('embedded')==='1'&&window.parent!==window;
+const inheritedLanguage=embeddedCampaign?campaignParams.get('lang'):null;
+let lang=inheritedLanguage==='en'||inheritedLanguage==='zh'?inheritedLanguage:localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
 const initialView=()=>window.innerWidth<=800?[310,0,580,650]:[0,0,1200,650];
 let state=newGame(),selectedRegion='cisalpine',selectedArmy='xiii',tab='map',ordering=false,speed=1,playing=false,timer=null,toast='',chosenFaction='caesar',chosenScenario='historical',chosenDifficulty='standard',chosenHandicap=false,chosenGuide=true,chosenSlot='1',setupOpen=false,setupRequired=false,panelOpen=false,mapMode='political',view=initialView(),boardSelected=null,boardView='all',chosenMandate=true,eastSelected=null,eastCamera='all',eastMode='political';
 const factionMark=(id,variant='insignia')=>renderFactionMark(id,variant,state);
@@ -99,7 +102,6 @@ const legendSetup=()=>`<fieldset class="civ-expansions" style="margin:12px 0;pad
 const localChoices=()=>[LOCAL_ENTITY_TEMPLATES.find(entity=>entity.id==='massilia'),...generatedLocalPolities(chosenLocalSeed,chosenDifficulty,new Set(REGIONS.map(region=>region.id))).filter(entity=>entity.type==='city_state')];
 const validCampaignPlayer=validPlayableCampaign;
 let mailOpen=false,mailFilter='inbox',mailQuery='',mailSort='newest',mailSender='',selectedMail=null;
-const embeddedCampaign=new URLSearchParams(location.search).get('embedded')==='1'&&window.parent!==window;
 const received=receiveHandoff(sessionStorage,'campaign',upgradeSave);
 setupRequired=!received;setupOpen=setupRequired;
 if(received){state=received;selectedRegion=localCampaignCity(state)?.theater||state.regions.find(r=>r.owner===state.player)?.id||state.regions[0]?.id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;chosenFaction=state.player;chosenDifficulty=state.difficulty||'standard';chosenHandicap=!!state.economicHandicap;panelOpen=!!localCampaignCity(state)}
@@ -335,7 +337,7 @@ function render(){syncChronicleDispatches(state);
 
 function stop(){playing=false;if(timer){clearInterval(timer);timer=null}}
 function closeEmbeddedPanel(section=''){
- try{stop();stageHandoff(sessionStorage,state,'atlas');window.parent.postMessage({type:'spqr:panel-return',section},location.origin)}
+ try{stop();stageHandoff(sessionStorage,state,'atlas');window.parent.postMessage({type:'spqr:panel-return',section,language:lang},location.origin)}
  catch{window.parent.postMessage({type:'spqr:panel-error'},location.origin)}
 }
 if(embeddedCampaign)window.addEventListener('message',event=>{

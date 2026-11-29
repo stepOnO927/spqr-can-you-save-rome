@@ -236,7 +236,7 @@ function aiCourtCandidate(s,office){
 }
 function lives(s){
  for(const p of Object.values(s.persons).filter(p=>p.alive&&(p.birth!=null||p.simulatedAge!=null)&&!p.scheduledDeath)){
-  const age=p.birth!=null?yearsBetween(p.birth,s.year):p.simulatedAge+s.year-p.ageBaseYear;
+  const age=p.birth!=null?yearsBetween(p.birth,s.year,s.tradeMarkets?.embeddedRoman):p.simulatedAge+s.year-p.ageBaseYear;
   if(roll(s,'death'+p.id)<mortality(age,p.health??60)){
    p.alive=false;p.death=s.year;p.deathMonth=s.month;
    if(p.office&&s.court){s.court.offices[p.office]=null;p.office=null}
@@ -246,8 +246,8 @@ function lives(s){
   }
  }
  // births to the reigning emperor and his consorts (simulated, not historical)
- const e=s.throne.orthodox;if(e){const ep=s.persons[e],age=yearsBetween(ep.birth,s.year);
-  const consort=Object.values(s.persons).find(p=>p.alive&&p.sex==='f'&&(p.spouse||[]).includes(e)&&yearsBetween(p.birth,s.year)<42);
+ const e=s.throne.orthodox;if(e){const ep=s.persons[e],age=yearsBetween(ep.birth,s.year,s.tradeMarkets?.embeddedRoman);
+  const consort=Object.values(s.persons).find(p=>p.alive&&p.sex==='f'&&(p.spouse||[]).includes(e)&&yearsBetween(p.birth,s.year,s.tradeMarkets?.embeddedRoman)<42);
   if(consort&&age>=16&&age<=55&&roll(s,'birth'+e)<0.012){
    const sex=roll(s,'sex'+e)<0.5?'m':'f',given=GIVEN[Math.floor(roll(s,'gn'+e)*GIVEN.length)];
    const id=`sim-liu-${monthIndex(s)}-${Math.floor(roll(s,'id'+e)*1e6)}`;

@@ -39,7 +39,7 @@ export function ensureCourtCareers(s,{opening=false}={}){
   if(!existing)for(const entry of s.log||[])if(entry.who===id||entry.who2===id)person.career.push({...entry});
  }
 }
-export const age=(s,id)=>yearsBetween(s.persons[id]?.birth??s.year,s.year);
+export const age=(s,id)=>yearsBetween(s.persons[id]?.birth??s.year,s.year,s.tradeMarkets?.embeddedRoman);
 const officials=s=>Object.values(s.persons).filter(p=>p.alive&&p.faction===govFaction(s)&&['official','general','consort','dowager','envoy'].includes(p.role));
 export const govFaction=s=>'han';
 
