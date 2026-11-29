@@ -4,6 +4,19 @@ import {renderFootholdPanel} from './foothold-ui.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {localDiscoveryLevel} from '../local-discovery.js?v=world-main-merge-1';
 
+const historySourceLabel=(url,zh)=>url.includes('iranicaonline.org')
+  ?(zh?'史料：伊朗百科全书':'Source: Encyclopaedia Iranica')
+  :url.includes('Gallic_War')
+    ?(zh?'史料：凯撒《高卢战记》':'Source: Caesar, Gallic War')
+    :url.includes('Civil_Wars')
+      ?(zh?'史料：凯撒《内战记》':'Source: Caesar, Civil War')
+      :(zh?'史料':'Historical source');
+const siteSourceLabel=(url,zh)=>url.includes('imperium.ahlfeldt.se')
+  ?(zh?' · 地点依据：罗马帝国数字地图':' · Site: Digital Atlas of the Roman Empire')
+  :url.includes('pleiades.stoa.org')
+    ?(zh?' · 地点依据：Pleiades':' · Site: Pleiades')
+    :(zh?' · 地点依据':' · Site source');
+
 export function renderTribalEntity({state, id, actor, language, panel, refresh}) {
   const entity = localEntity(state, id), zh = language === 'zh';
   if (!entity || !['tribe', 'microstate', 'city_state','strongman','nomadic'].includes(entity.type)) return;
@@ -15,8 +28,8 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh})
   const history = document.createElement('p');
   history.textContent = `${entity.description[zh ? 1 : 0]} ${zh ? '地点为近似点；守军、资源和谈判概率为游戏模拟。' : 'The point is approximate; militia, resources and negotiation chances are gameplay estimates.'}`;
   section.append(history);
-  if(entity.source){const source = document.createElement('a'); source.href = entity.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = entity.type === 'microstate' ? (zh ? '史料：伊朗百科全书 · 科马吉尼' : 'Source: Encyclopaedia Iranica · Commagene') : (zh ? '史料：凯撒《高卢战记》第七卷' : 'Source: Caesar, Gallic War VII'); section.append(source)}
-  if(entity.coordinateSource){const point=document.createElement('a');point.href=entity.coordinateSource;point.target='_blank';point.rel='noopener noreferrer';point.textContent=zh?' · 地点依据：Pleiades':' · Site: Pleiades';section.append(point)}
+  if(entity.source){const source = document.createElement('a'); source.href = entity.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = historySourceLabel(entity.source,zh); section.append(source)}
+  if(entity.coordinateSource){const point=document.createElement('a');point.href=entity.coordinateSource;point.target='_blank';point.rel='noopener noreferrer';point.textContent=siteSourceLabel(entity.coordinateSource,zh);section.append(point)}
   if (!visible) { const unknown = document.createElement('p'); unknown.textContent = zh ? '目前没有可靠的地方控制报告。' : 'No reliable local control report yet.'; section.append(unknown); panel.append(section); return; }
   const status = document.createElement('p');
   const factionName = id => FACTIONS[id]?.short?.[zh ? 1 : 0] || id;
