@@ -43,10 +43,14 @@ test('preview server serves campaign pages but cannot read repository files',asy
   const portrait=await fetch(`${base}/assets/portraits/arsinoe-128.jpg`);
   assert.equal(portrait.status,200);
   assert.equal(portrait.headers.get('content-type'),'image/jpeg');
-  for(const pathname of ['/.git/config','/package.json','/assets/portraits/arsinoe-master.png']){
+  for(const pathname of ['/.git/config','/.env','/server.mjs','/package.json','/test/server.test.js','/tools/browser-smoke.mjs','/assets/portraits/arsinoe-master.png']){
    const response=await fetch(`${base}${pathname}`);
    assert.equal(response.status,404,pathname);
   }
+  assert.equal((await fetch(`${base}/%`)).status,400);
   assert.equal((await fetch(`${base}/%E0%A4%A`)).status,400);
+  const home=await fetch(`${base}/`);
+  assert.equal(home.status,200);
+  assert.match(await home.text(),/SPQR/);
  }finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 });
