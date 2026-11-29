@@ -250,6 +250,7 @@ jobs:
           timeout 240s node tools/strongman-charter-smoke.mjs
           timeout 240s node tools/strongman-independence-smoke.mjs
           timeout 240s node tools/local-city-leader-smoke.mjs
+          timeout 240s node tools/local-city-gift-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

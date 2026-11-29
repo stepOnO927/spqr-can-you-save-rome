@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {assignSuccession} from '../characters.js';
 import {localCareerPortraitUrl,localRulerPortraitUrl} from '../local-ruler-portrait.js';
@@ -320,6 +320,50 @@ test('emergency grain envoy cannot reveal or spend an occupied neighbor reserve'
  assert.equal(peer.food,localEntity(withoutAid,peer.id).food,'occupied city must send no grain');
  assert.equal(receivedMail(state).find(letter=>letter.context?.kind==='local_peer_aid_result')?.context.accepted,false);
  assert.equal(state.localCampaign.peerContacts[peer.id],undefined,'occupied speaker identity is not reported');
+});
+
+test('a funded city gift reaches a known autonomous peer and changes real diplomatic trust',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='massilia'),key=[city.id,peer.id].sort().join(':');
+ state.relations[key]=10;state.factions[city.id].treasury=30;city.treasury=30;
+ const withoutGift=structuredClone(state);
+ assert.match(localCouncilHtml(state),/SEND GIFT ENVOY/);
+ assert.equal(localPeerGiftOffer(state,'generated:africa'),false,'distant city is not a known peer');
+ assert.equal(localPeerGiftOffer(state,peer.id),true);
+ assert.equal(state.factions[city.id].treasury,25);
+ assert.equal(localPeerTradeOffer(state,peer.id),false,'a second envoy must wait');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ tick(state);tick(state);tick(withoutGift);tick(withoutGift);
+ assert.equal(state.localCampaign.peerGiftOffer,null);
+ assert.equal(state.factions[city.id].treasury,withoutGift.factions[city.id].treasury-5);
+ assert.equal(peer.treasury,localEntity(withoutGift,peer.id).treasury+4);
+ assert.equal(state.relations[key],18);assert.equal(localPeerGiftOffer(state,peer.id),false,'cooldown prevents repeated gifts');
+ const reply=receivedMail(state).find(letter=>letter.context?.kind==='local_peer_gift_result');
+ assert.equal(reply?.context.accepted,true);assert.equal(reply.context.amount,4);assert.deepEqual(reply.senderName,peer.ruler.name);
+ assert.equal(state.localCampaign.peerContacts[peer.id].purpose,'gift');
+ assert.match(localCouncilHtml(state),/Accepted gift/);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('a lost city gift returns escrow without exposing an occupied neighbor',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='massilia'),key=[city.id,peer.id].sort().join(':');
+ state.factions[city.id].treasury=30;city.treasury=30;state.relations[key]=10;
+ assert.equal(localPeerGiftOffer(state,peer.id),true);
+ const malformed=structuredClone(state);malformed.localCampaign.peerGiftOffer.escrow=400;
+ assert.equal(validPlayableCampaign(malformed),false);
+ peer.controller=state.regions.find(region=>region.id===peer.theater).owner;
+ const withoutGift=structuredClone(state);withoutGift.localCampaign.peerGiftOffer=null;
+ tick(state);tick(state);tick(withoutGift);tick(withoutGift);
+ assert.equal(state.factions[city.id].treasury,withoutGift.factions[city.id].treasury+4);
+ assert.equal(peer.treasury,localEntity(withoutGift,peer.id).treasury);
+ assert.equal(state.relations[key],10);
+ assert.equal(state.localCampaign.peerContacts[peer.id],undefined);
+ const reply=receivedMail(state).find(letter=>letter.context?.kind==='local_peer_gift_result');
+ assert.equal(reply?.context.accepted,false);assert.equal(reply.context.amount,0);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 
 test('a generated peer ruler personality changes a real trade decision at the same trust',()=>{
