@@ -312,8 +312,8 @@ export function setTax(s,owner,level){
 
 export function canFormAlliance(s,actor,target,{priorConsent=false,recipientReview=false}={}){
  const viewer=recipientReview?target:actor,other=recipientReview?actor:target;
- if(actor===target||!s.factions[actor]||!s.factions[target]||actor==='rebels'||target==='rebels'||(!recipientReview&&!s.regions.some(r=>r.owner===actor))||!s.regions.some(r=>r.owner===target)||isWar(s,actor,target)||isAllied(s,actor,target)||neutralityConflicts(s,target,actor,'full_alliance')||!recipientReview&&neutralityConflicts(s,actor,target,'full_alliance'))return false;
- if(!priorConsent&&relation(s,actor,target)+personalDiplomaticCredit(s,viewer,other)<30)return false;
+ if(actor===target||(!recipientReview&&!s.factions[actor])||!s.factions[target]||actor==='rebels'||target==='rebels'||(!recipientReview&&!s.regions.some(r=>r.owner===actor))||!s.regions.some(r=>r.owner===target)||isWar(s,actor,target)||isAllied(s,viewer,other)||neutralityConflicts(s,target,actor,'full_alliance')||!recipientReview&&neutralityConflicts(s,actor,target,'full_alliance'))return false;
+ if(!priorConsent&&relation(s,viewer,other)+personalDiplomaticCredit(s,viewer,other)<30)return false;
  if(recipientReview){
   // A recipient knows its own obligations and dated foreign reports, not
   // a remote court's live wars, alliances or surviving personal contacts.
@@ -655,7 +655,7 @@ function arrive(s,a){
    // Permission is decided by the controller encountered at the frontier,
    // not by an old paper held by the marching army's distant government.
    const old=activeAgreement(s,a.owner,target.owner,'military_access');if(old)rememberTreatyCopy(s,{...old,status:'passage_denied',ended:{year:s.year,month:s.month} },[a.owner],{source:'frontier_encounter'});
-   a.move=null;a.order=null;if(a.owner===s.player)log(s,`${a.name[0]} stopped: passage was refused at ${target.name[0]}.`,`${a.name[1]}停止行军：在${target.name[1]}遭拒绝通行。`);return;
+   a.move=null;a.order=null;if(a.owner===s.player)log(s,`${a.name[0]} stopped: entry into ${target.name[0]} is no longer permitted; passage was refused at the frontier.`,`${a.name[1]}停止行军：遭边境拒绝，当前不能进入${target.name[1]}。`);return;
   }
   const enemy=s.armies.find(other=>other.id!==a.id&&other.region===target.id&&other.owner!==a.owner&&isWar(s,a.owner,other.owner)&&!other.move);
   if(enemy){resolveBattle(s,a,enemy,target);return}

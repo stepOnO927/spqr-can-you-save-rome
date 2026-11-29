@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave,queueMission} from '../engine.js?v=faces-name-disagreement-1';
@@ -19,7 +20,7 @@ test('a hostile court can conceal a regency, and independent contradictory evide
 });
 
 test('allied authority reports preserve provenance and unknown observations reveal nothing',()=>{
- const s=newGame('caesar');s.alliances.push(['caesar','egypt']);const original=addReport(s,'egypt','parthia',{kind:'authority',value:{kind:'regency',actors:['pacorus']},source:'spy',confidence:'unverified',observationYear:-50,observationMonth:5});
+ const s=newGame('caesar');s.alliances.push(['caesar','egypt']);startingTreaties(s);const original=addReport(s,'egypt','parthia',{kind:'authority',value:{kind:'regency',actors:['pacorus']},source:'spy',confidence:'unverified',observationYear:-50,observationMonth:5});
  const m=queueMission(s,'caesar','parthia','exchange','authority','egypt');complete(s,m,[.7,.8]);const r=s.knowledge.caesar.parthia.reports[0];assert.deepEqual(r.value,original.value);assert.notEqual(r.value,original.value);assert.notEqual(r.value.actors,original.value.actors);assert.equal(r.originSource,'spy');assert.equal(r.observationYear,-50);assert.equal(r.verified,false);
  const t=newGame('caesar');t.world.characters.orodes.health='seriously_ill';const rumor=queueMission(t,'caesar','parthia','travelers','authority');complete(t,rumor,[.5,.55]);assert.equal(t.knowledge.caesar.parthia.reports[0].value,'unknown');assert.equal(reportedHealthSubjects(t,'caesar','parthia').includes('pacorus'),false);
 });

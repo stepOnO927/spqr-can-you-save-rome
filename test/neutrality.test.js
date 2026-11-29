@@ -46,7 +46,7 @@ test('new direct aid to either belligerent is blocked without preventing an unre
  assert.equal(proposeAgreement(s,'egypt','caesar','military_support').reason,'neutrality');
  assert.equal(proposeAgreement(s,'egypt','caesar','offensive').reason,'neutrality');assert.equal(proposeAgreement(s,'caesar','egypt','military_access').reason,'neutrality');
  s.relations['armenia:egypt']=60;assert.ok(proposeAgreement(s,'egypt','armenia','military_support').ok);
- s.wars.push(['armenia','parthia']);s.month=3;const cash=s.factions.armenia.treasury;advanceAgreements(s);assert.equal(s.factions.armenia.treasury,cash+2);
+ s.wars.push(['armenia','parthia']);s.world.diplomaticKnowledge.egypt['support-war']={id:'support-war',kind:'war',parties:['parthia','armenia'],status:'active',year:s.year,month:s.month};s.month=3;const cash=s.factions.armenia.treasury;advanceAgreements(s);assert.equal(s.factions.armenia.treasury,cash+2);
  // Imported/inconsistent ledgers still cannot make new direct aid payments.
  const source=fixture(),savedAid=proposeAgreement(source,'egypt','caesar','military_support').agreement;
  const raced=fixture();pact(raced);raced.agreements.push({...structuredClone(savedAid),id:'imported-aid'});

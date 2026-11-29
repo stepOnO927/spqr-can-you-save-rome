@@ -1,3 +1,4 @@
+import {FACTIONS} from './data.js?v=phase-x-1';
 import {knownAgreement,knownAlliance,rememberTreatyCopy,treatyDocument,receiveSignedTreatyCopy} from './treaty-observation.js?v=treaty-observation-1';
 import {AGREEMENT_TYPES,fullAllianceTerms,neutralityOfferProblem,neutralityConflicts,agreementCredentials,checkAgreement,proposeAgreement} from './agreements.js?v=focus-agreement-consent-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=grand-chessboard-2';
@@ -9,7 +10,7 @@ function roll(letter,salt){let h=((letter.seed??0)^salt)>>>0;for(const c of `${l
 // Sending a proposal cannot inspect the recipient's hidden decision. The
 // courier fee is paid now; the treaty's own cost is paid only if concluded.
 export function sendAgreementProposal(s,actor,target,type,{secret=false,enemy=null}={}){
- const def=proposalDefinition(type),f=s.factions?.[actor];if(!def||!f||!s.factions?.[target]||actor===target||actor==='rebels'||target==='rebels')return {ok:false,reason:'invalid'};
+ const def=proposalDefinition(type),f=s.factions?.[actor];if(!def||!f||!FACTIONS[target]||actor===target||actor==='rebels'||target==='rebels')return {ok:false,reason:'invalid'};
  if(!s.regions.some(r=>r.owner===actor)||s.wars.some(w=>w.includes(actor)&&w.includes(target)))return {ok:false,reason:'unavailable'};
  if(type==='full_alliance'?knownAlliance(s,actor,target):knownAgreement(s,actor,target,type))return {ok:false,reason:'existing'};
  s.world.agreementLetters||=[];if(s.world.agreementLetters.some(x=>x.actor===actor&&x.target===target&&x.status==='pending'))return {ok:false,reason:'pending'};
@@ -61,6 +62,7 @@ function ratify(s,letter,checkAlliance){
 function advanceSignedCopy(s,letter){
  const c=letter.signedCopy;if(c?.status!=='traveling'||--c.remaining>0)return;
  if(roll(letter,0x2195b3c7)<.1){c.status='lost';return}
+ if(!s.factions[letter.target]||!s.regions.some(r=>r.owner===letter.target)){c.status='undeliverable';return}
  c.status='received';c.received={year:s.year,month:s.month};
  receiveSignedTreatyCopy(s,c.document,letter.target,{sender:letter.actor,warGeneration:c.warGeneration});
 }

@@ -87,7 +87,7 @@ test('an independence guarantee binds its provider only when its recipient is at
 
 test('military aid transfers actual reserves and civic cooperation has a shared cost',()=>{
  let s=newGame('egypt');friendly(s,'egypt','armenia');const t=proposeAgreement(s,'egypt','armenia','military_support').agreement;s=upgradeSave(JSON.parse(JSON.stringify(s)));assert.deepEqual(s.agreements.find(x=>x.id===t.id).terms,{provider:'egypt',recipient:'armenia'});
- diplomacy(s,'parthia','armenia','war');s.month=3;const a={cash:s.factions.egypt.treasury,food:s.factions.egypt.food},b={cash:s.factions.armenia.treasury,food:s.factions.armenia.food};advanceAgreements(s);
+ diplomacy(s,'parthia','armenia','war');s.world.diplomaticKnowledge.egypt['support-war']={id:'support-war',kind:'war',parties:['parthia','armenia'],status:'active',year:s.year,month:s.month};s.month=3;const a={cash:s.factions.egypt.treasury,food:s.factions.egypt.food},b={cash:s.factions.armenia.treasury,food:s.factions.armenia.food};advanceAgreements(s);
  assert.equal(s.factions.egypt.treasury,a.cash-2);assert.equal(s.factions.egypt.food,a.food-2);assert.equal(s.factions.armenia.treasury,b.cash+2);assert.equal(s.factions.armenia.food,b.food+2);
  const q=newGame('egypt');friendly(q,'egypt','armenia');assert.ok(proposeAgreement(q,'egypt','armenia','political').ok);q.month=6;const before=q.factions.egypt.stability,cash=q.factions.egypt.treasury;advanceAgreements(q);assert.equal(q.factions.egypt.stability,before+1);assert.equal(q.factions.egypt.treasury,cash-1);
 });

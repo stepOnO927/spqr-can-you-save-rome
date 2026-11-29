@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
@@ -11,5 +12,5 @@ test('failed missions inform only their sender without explaining hidden causes'
 });
 test('refused audiences and unsuccessful allied exchanges notify sender without leaking private holdings',()=>{
  const s=newGame('senate');queueMission(s,'senate','egypt','envoy','leaders');resolve(s,s.operations[0],seedFor(.34,.36));assert.equal(s.operations[0].status,'declined');assert.match(s.log[0].zh,/拒绝/);assert.equal(s.knowledge.senate.egypt.reports.length,0);
- for(const loseAlliance of [false,true]){const t=newGame('senate');t.alliances.push(['senate','parthia']);queueMission(t,'senate','egypt','exchange','leaders','parthia');if(loseAlliance)t.alliances=[];resolve(t,t.operations[0],seedFor(.7,.8));assert.equal(t.operations[0].status,'failed');assert.match(t.log[0].zh,/未收到报告；原因不明/);assert.equal(t.knowledge.senate.egypt.reports.length,0)}
+ for(const loseAlliance of [false,true]){const t=newGame('senate');t.alliances.push(['senate','parthia']);startingTreaties(t);queueMission(t,'senate','egypt','exchange','leaders','parthia');if(loseAlliance)t.alliances=[];resolve(t,t.operations[0],seedFor(.7,.8));assert.equal(t.operations[0].status,'failed');assert.match(t.log[0].zh,/未收到报告；原因不明/);assert.equal(t.knowledge.senate.egypt.reports.length,0)}
 });

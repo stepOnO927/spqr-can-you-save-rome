@@ -41,7 +41,17 @@ controller actually encountered at arrival decides whether entry is allowed.
 Refusal produces a frontier observation; travel ticks do not consult hidden
 changes to a remote controller's permission.
 
-Still required before release: remaining execution audit for aid and market diplomacy; dated
+Execution follow-up: market-access diplomacy now dispatches the existing
+fallible agreement proposal instead of creating instant AI treaties. Planning
+uses received control, treaty and standing records; actual market encounters
+still check the responding controller's permission. Intelligence exchanges use
+the requesting court's copies for dispatch and the responding court's own
+copies when preparing its sealed answer. Periodic aid and civic expenditure
+follow the paying court's records; aid requires a dated known war, rather than
+an unreported foreign war. Legacy agreements receive stable identifiers before
+copies migrate. These changes still require their new cloud validation.
+
+Still required before release: complete the execution audit; dated
 status inquiries; full browser gates and actual beta verification. This is not
 a claim that the entire privacy audit or the user's overall goal is complete.
 

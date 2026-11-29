@@ -1,4 +1,4 @@
-import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
+import {knownRelation,knownAgreement,knownAlliance,knownTreatyDocuments} from './treaty-observation.js?v=treaty-observation-1';
 import {namedReportSubjects,reportedPersonalContacts,reportedPeople,isDeliveredReport,visiblePersonName} from './person-knowledge.js?v=faces-name-disagreement-1';
 import {recordLegendEvidence} from './legend.js?v=names-of-legend-1';
 import {CHARACTER_CATALOG,OPENING_LEADERS,initializeWorld,assignSuccession,ageRange,characterAgeRange} from './characters.js?v=faces-name-disagreement-1';
@@ -10,7 +10,7 @@ import {potentialConspirators} from './conspiracies.js?v=faces-name-disagreement
 import {knownDynasticFactions,startDynasticWar} from './civil-war.js?v=faces-name-disagreement-1';
 import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
 import {canHoldOffice,localGovernor} from './office-system.js?v=faces-name-disagreement-1';
-import {activeAgreement} from './agreements.js?v=focus-agreement-consent-1';
+
 import {activeModifiers} from './inventions.js?v=mission-discount-1';
 import {registerMissionPersonnel} from './epistulae-personnel.js?v=faces-name-disagreement-1';
 export {reportedPersonName,visiblePersonName} from './person-knowledge.js?v=faces-name-disagreement-1';
@@ -203,16 +203,16 @@ export function reportedOfficeTheaters(s,actor,target){
 }
 // These are the actor's own alliances and agreements, not foreign secrets.
 export function intelligencePartnerAccess(s,actor,partner){
- if((s.alliances||[]).some(p=>p.includes(actor)&&p.includes(partner)))return 'alliance';
- if(activeAgreement(s,actor,partner,'intelligence'))return 'intelligence';
- if(activeAgreement(s,actor,partner,'trade'))return 'trade';
+ if(knownAlliance(s,actor,partner))return 'alliance';
+ if(knownAgreement(s,actor,partner,'intelligence'))return 'intelligence';
+ if(knownAgreement(s,actor,partner,'trade'))return 'trade';
  return null;
 }
 // The exchange screen and mission validation must offer the same partners.
 export function intelligencePartners(s,actor,target){
- const alliances=(s.alliances||[]).filter(p=>p.includes(actor)).map(p=>p.find(id=>id!==actor));
- const partners=type=>(s.agreements||[]).filter(t=>t.type===type&&t.parties.includes(actor)).map(t=>t.parties.find(id=>id!==actor));
- return [...new Set([...alliances,...partners('intelligence'),...partners('trade')])].filter(id=>id&&id!==actor&&id!==target&&s.factions[id]&&FACTIONS[id]&&intelligencePartnerAccess(s,actor,id));
+ const documents=knownTreatyDocuments(s,actor),alliances=documents.filter(p=>p.kind==='alliance').map(p=>p.parties.find(id=>id!==actor));
+ const partners=type=>documents.filter(t=>t.kind==='agreement'&&t.type===type).map(t=>t.parties.find(id=>id!==actor));
+ return [...new Set([...alliances,...partners('intelligence'),...partners('trade')])].filter(id=>id&&id!==actor&&id!==target&&FACTIONS[id]&&intelligencePartnerAccess(s,actor,id));
 }
 export function previewMission(s,actor,target,type,subject='health',partnerId=null,characterId=null){
  initializeWorld(s);const cfg=configs[type];if(!cfg||!s.factions[actor]||!FACTIONS[target]||(actor===target)!==(type==='counter')||target==='rebels'||!s.regions.some(r=>r.owner===actor))return {ok:false,reason:'unavailable'};
@@ -254,7 +254,8 @@ export function queueMission(s,actor,target,type,subject='health',partnerId=null
 // The ally selects its own record when the request reaches it. The sealed
 // response stays out of the recipient's knowledge until the return journey.
 function prepareExchange(s,op){
- const partner=op.partner,access=intelligencePartnerAccess(s,op.actor,partner);
+ if(!s.factions[op.partner]||!s.regions.some(r=>r.owner===op.partner))return {available:false};
+ const partner=op.partner,access=intelligencePartnerAccess(s,partner,op.actor);
  // Arrival order is not observation order: an older forwarded message must
  // not displace a fresher observation already held by the partner.
  const observedAt=r=>{const year=r.observationYear??r.year,month=r.observationMonth??r.month;return Number.isFinite(year)&&Number.isInteger(month)?year*12+month:-Infinity};

@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
@@ -33,7 +34,7 @@ test('a trading court cannot forward information it never possessed',()=>{
 test('a partner forwards its freshest delivered observation, sealed when the request arrives',()=>{
  let completed=0;
  for(let i=0;i<40;i++){
-  let s=setup(i*99991+31);s.alliances.push(['caesar','parthia']);s.month=4;
+  let s=setup(i*99991+31);s.alliances.push(['caesar','parthia']);startingTreaties(s);s.month=4;
   addReport(s,'parthia','egypt',{kind:'health',character:'ptolemy',value:'recovering',source:'spy',confidence:'unverified'});
   s.month=5;
   addReport(s,'parthia','egypt',{kind:'health',character:'ptolemy',value:'healthy',source:'exchange',originSource:'court',observationYear:-49,observationMonth:2,confidence:'unverified'});
@@ -55,7 +56,7 @@ test('a partner forwards its freshest delivered observation, sealed when the req
 test('forwarding an undated legacy record never fabricates its observation date',()=>{
  let completed=0;
  for(let i=0;i<40;i++){
-  let s=setup(i*99991+53);s.alliances.push(['caesar','parthia']);
+  let s=setup(i*99991+53);s.alliances.push(['caesar','parthia']);startingTreaties(s);
   s.knowledge.parthia.egypt.reports=[{kind:'health',character:'ptolemy',value:'ill',source:'spy',confidence:'confirmed',verified:true}];
   assert.ok(queueMission(s,'caesar','egypt','exchange','health','parthia','ptolemy').ok);advance(s,2);
   s=upgradeSave(JSON.parse(JSON.stringify(s)));advance(s,1);
