@@ -42,6 +42,12 @@ try{
    assert.equal(await page.locator('#region-choice').inputValue(),id,'the city marker must also work by keyboard');
   }
  }
+ await page.locator('#order').click();
+ await page.locator('[data-tab="map"]').click();
+ await page.locator('#region-choice').selectOption('cisalpine');
+ assert.equal(await page.locator('.march-review-overlay').count(),1,'the territory picker still opens pre-battle review while ordering a march');
+ await page.locator('[data-review="cancel"]').click();
+ await page.locator('#cancel-march').click();
  await page.locator('#lang').click();
  assert.match(await page.locator('.grand-place[data-site="t041"]').getAttribute('aria-label'),/选择/);
  await page.setViewportSize({width:390,height:844});
