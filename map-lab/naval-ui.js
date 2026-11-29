@@ -100,6 +100,8 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
  if(selected==='fleets'){
   const idleOffshore=activeOwn.filter(f=>!f.port&&!f.order);
   if(idleOffshore.length)content.insertAdjacentHTML('afterbegin',`<p class="naval-note" role="status">${zh?'舰队在海上待命，补给会逐月消耗，仍可能遇到风暴或敌舰。可命令返航或执行其他任务：':'Idle offshore fleets consume supplies each month and remain exposed to storms and enemy ships. Order a return or another mission: '}${idleOffshore.map(f=>esc(n(f.name,zh))).join(' · ')}</p>`);
+  const shortSupplied=activeOwn.filter(f=>!f.port&&f.supply<25&&!f.order?.armyId&&f.order?.kind!=='return');
+  if(shortSupplied.length)content.insertAdjacentHTML('afterbegin',`<p class="naval-note" role="status">${zh?'海上舰队补给低于25%，持续驻留会削弱士气及战力；即使补给耗尽，仍可命令返航：':'Offshore fleet supplies are below 25%. Remaining at sea weakens morale and fighting power; a return order remains possible even with no supplies: '}${shortSupplied.map(f=>esc(n(f.name,zh))).join(' · ')}</p>`);
   const riverFleetPorts=ports.filter(r=>activeOwn.some(f=>f.port===r.id)&&!grandSeaDestinations(r.id).length);
   if(s.grandMap&&riverFleetPorts.length)content.insertAdjacentHTML('afterbegin',`<p class="naval-note">${zh?'这些港口可派舰队和商船，但不能让军队渡海：':'Fleets and merchants can sail from these harbors, but armies cannot embark there: '}${riverFleetPorts.map(r=>esc(n(r.name,zh))).join(' · ')}</p>`);
   const stock=ports.filter(r=>s.naval.provisions?.[r.id]?.owner===s.player&&s.naval.provisions[r.id].food>0);

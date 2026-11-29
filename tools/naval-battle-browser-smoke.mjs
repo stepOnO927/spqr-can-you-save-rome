@@ -21,6 +21,13 @@ for(const [lang,expected] of [['en',/Friendly warship maneuver/],['zh',/己方�
 const old=structuredClone(s);delete old.naval.reports.find(r=>r.kind==='battle').maneuver;
 await page.evaluate(async state=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:'en',root:document.querySelector('#root'),section:'reports',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},old);
 assert.doesNotMatch(await page.locator('.naval-content').innerText(),/Friendly warship maneuver/);
+const exhausted=newGrandGame('senate'),exhaustedFleet=exhausted.naval.fleets.find(f=>f.id==='senate-adriatic');
+exhaustedFleet.port=null;exhaustedFleet.supply=0;exhaustedFleet.order={kind:'intercept',target:'adriatic',path:[]};
+for(const [lang,label] of [['en',/Offshore fleet supplies are below 25%/],['zh',/海上舰队补给低于25%/]]){
+ await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},{state:exhausted,language:lang});
+ assert.match(await page.locator('.naval-content').innerText(),label);
+}
+assert.equal(orderFleet(exhausted,'senate','senate-adriatic','return','italiaS').ok,true);
 for(const [lang,label] of [['en',/Pursue reported fleet/],['zh',/追击已目击舰队/]]){
  const sighted=newGrandGame('senate');sighted.naval.intel.senate={'caesar-adriatic':{owner:'caesar',zone:'ionian',year:sighted.year,month:sighted.month,source:'recon',range:[2,6],confidence:'medium'}};
  await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js'),{orderFleet}=await import('/naval.js');window.pursuitState=state;renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'fleets',onAction:(action,id,kind,target)=>action==='order'?orderFleet(state,state.player,id,kind,target):{ok:true},onZone:()=>{},onPort:()=>{}})},{state:sighted,language:lang});
