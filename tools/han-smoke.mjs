@@ -13,19 +13,17 @@ async function selectCapitalGuard(){
  await guard.waitFor({state:'visible'});
  // A visible MapLibre marker may still be moving during the reset flight.
  // Wait for its screen position to settle before sending a physical click.
- await guard.evaluate(el=>new Promise((resolve,reject)=>{
-  let previous=null,stableSince=performance.now();
-  const deadline=performance.now()+15000;
-  const check=()=>{
-   const now=performance.now(),r=el.getBoundingClientRect();
-   if(!el.isConnected||now>deadline){reject(new Error('Capital guard did not settle on the map'));return}
-   if(!previous||Math.abs(r.x-previous.x)>.25||Math.abs(r.y-previous.y)>.25)stableSince=now;
-   previous={x:r.x,y:r.y};
-   if(now-stableSince>=300){resolve();return}
-   requestAnimationFrame(check);
-  };
-  check();
- }));
+ await page.evaluate(()=>delete window.__spqrGuardStability);
+ await page.waitForFunction(()=>{
+  // Initial map loading replaces marker elements; sample the current one.
+  const el=document.querySelector('[data-army="hanCapitalGuard"]');
+  if(!el)return false;
+  const now=performance.now(),r=el.getBoundingClientRect(),previous=window.__spqrGuardStability;
+  if(!previous||previous.el!==el||Math.abs(r.x-previous.x)>.25||Math.abs(r.y-previous.y)>.25){
+   window.__spqrGuardStability={el,x:r.x,y:r.y,since:now};return false;
+  }
+  return now-previous.since>=300;
+ },null,{timeout:30000});
  await guard.click();
  await page.waitForFunction(()=>document.querySelector('[data-army="hanCapitalGuard"]')?.classList.contains('selected'));
 }
