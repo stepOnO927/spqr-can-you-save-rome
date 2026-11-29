@@ -1,0 +1,51 @@
+// Check delayed objective names in the real atlas and permanent Museum UI.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+
+const root=resolve(import.meta.dirname,'..');
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1440,height:900}});
+const errors=[],missing=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).hostname==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
+try{
+ await page.route('http://spqr.test/**',async route=>{
+  const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+  if(!file.startsWith(root+sep)){await route.abort();return}
+  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
+  try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+ });
+ await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.locator('#start-overlay').waitFor({state:'visible'});
+ await page.locator('#start-free').click();
+ await page.evaluate(async()=>{
+  const {newGrandGame}=await import('/engine.js');
+  const {evaluateAchievements}=await import('/achievement-system.js');
+  const s=newGrandGame('caesar');s.year=-48;s.month=1;
+  for(const goal of ['frontier','rome','field'])s.objectiveProgress[goal]={status:'completed',changedTurn:1};
+  evaluateAchievements(s);
+  localStorage.setItem('spqr-save-1',JSON.stringify(s));
+ });
+ await page.locator('#load').click();
+ assert.equal(await page.locator('.ending-achievements').count(),0,'unfinished campaign must keep achievements private');
+ await page.locator('#end-campaign').click();
+ const ending=page.locator('.ending-achievements');await ending.waitFor({state:'visible'});
+ for(const name of ['The Northern Frontier','Rome and Latium','An Army in the Field'])assert.match(await ending.innerText(),new RegExp(name));
+ assert.doesNotMatch(await ending.innerText(),/A Campaign Objective/);
+ await page.locator('#ending-language').click();
+ for(const name of ['北方战线','罗马与拉丁姆','野战军仍存'])assert.ok((await ending.innerText()).includes(name));
+ const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')).coins);
+ await page.locator('#ending-overlay a[href="../legacy/"]').click({noWaitAfter:true});
+ await page.waitForURL('**/legacy/',{waitUntil:'domcontentloaded'});
+ await page.locator('#nav-museum').click();
+ const museum=page.locator('.museum-achievements');
+ for(const name of ['北方战线','罗马与拉丁姆','野战军仍存'])assert.ok((await museum.innerText()).includes(name));
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#nav-museum').click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')).coins),before);
+ for(const name of ['北方战线','罗马与拉丁姆','野战军仍存'])assert.ok((await museum.innerText()).includes(name));
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log('Objective names stay private until ending and remain distinct in both languages and the Museum after reload.');
+}finally{await browser.close()}

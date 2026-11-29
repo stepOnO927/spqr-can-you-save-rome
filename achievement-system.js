@@ -10,7 +10,19 @@ export const ACHIEVEMENTS=[
  {id:'victory',category:'legendary',name:['History in Your Hands','执掌历史'],description:['Your command prevailed in the civil war.','你的阵营在内战中获胜。'],coins:500,collectible:'victory-map'},
  {id:'challenge',category:'legendary',name:['Against the Chronicle','改写编年史'],description:['An alternate-history scenario ended in victory.','你赢得了一场架空历史情景战役。'],coins:200}
 ];
-export const achievementDefinition=id=>ACHIEVEMENTS.find(a=>a.id===(id.startsWith('objective:')?'objective':id));
+// Objective IDs are saved privately while a campaign is active. These names
+// are used only by the finalized result and the permanent Museum record.
+const OBJECTIVE_TITLES={
+ frontier:{name:['The Northern Frontier','北方战线'],description:['Your command completed its northern frontier objective.','你的阵营完成了北方战线目标。']},
+ rome:{name:['Rome and Latium','罗马与拉丁姆'],description:['Your command completed its objective for Rome and Latium.','你的阵营完成了罗马与拉丁姆目标。']},
+ field:{name:['An Army in the Field','野战军仍存'],description:['Your command completed its field-army objective.','你的阵营完成了保有野战军的目标。']},
+ home:{name:['The Home Theater','本土战区'],description:['Your command completed its home-theater objective.','你的阵营完成了本土战区目标。']}
+};
+export const achievementDefinition=id=>{
+ const base=ACHIEVEMENTS.find(a=>a.id===(id.startsWith('objective:')?'objective':id));
+ const title=id.startsWith('objective:')?OBJECTIVE_TITLES[id.slice('objective:'.length)]:null;
+ return base&&title?{...base,...title}:base;
+};
 const turn=s=>Math.max(0,(s.year-(s.startYear??-49))*12+s.month-(s.startMonth??1));
 const stamp=s=>({year:s.year,month:s.month,turn:turn(s)});
 export function initializeAchievements(s){s.achievementState||={version:1,completed:{},finalized:false,result:null,endedAt:null};s.achievementState.completed||={};return s.achievementState}

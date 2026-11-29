@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {newGame,newGrandGame,orderFleet} from '../engine.js';
+import {newGame,newGrandGame,orderFleet,SEA_ZONES} from '../engine.js';
 import {advanceNaval} from '../naval.js';
 import {evaluateAchievements} from '../achievement-system.js';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -30,7 +30,7 @@ await page.locator('#language').click();assert.equal(await page.locator('#langua
 await page.locator('.grand-site[data-site="cisalpine"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail .detail-grid').innerText(),/人口估计\s+未调查/,'Enemy population must also stay hidden in Chinese.');
 await page.locator('.grand-site[data-site="roma"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail .detail-grid').innerText(),/人口估计\s+[\d,]+/,'Own population remains visible in Chinese.');
 await page.locator('#settings').click();assert.match(await page.locator('#command-detail').innerText(),/stephen chu/i);assert.equal(await page.locator('.settings-card a').getAttribute('href'),'https://github.com/stepOnO927');
-await page.locator('#naval').click();assert.equal(await page.locator('#map-mode').inputValue(),'maritime');assert.equal(await page.locator('.sea-zone').count(),13);assert.ok(await page.locator('.naval-card').count());
+await page.locator('#naval').click();assert.equal(await page.locator('#map-mode').inputValue(),'maritime');assert.equal(await page.locator('.sea-zone').count(),SEA_ZONES.length);assert.ok(await page.locator('.naval-card').count());
 await page.locator('[data-order-kind="senate-adriatic"]').selectOption('recon');const firstReconNote=await page.locator('[data-recon-risk="senate-adriatic"]').innerText();assert.equal(await page.locator('[data-recon-risk="senate-adriatic"]').isVisible(),true);
 await page.locator('#language').click();await page.locator('[data-order-kind="senate-adriatic"]').selectOption('recon');const secondReconNote=await page.locator('[data-recon-risk="senate-adriatic"]').innerText();assert.match(firstReconNote+secondReconNote,/侦察/);assert.match(firstReconNote+secondReconNote,/scouts/i);await page.locator('#language').click();
 await page.locator('[data-fleet-tactic="senate-adriatic"]').selectOption('boarding');await page.locator('[data-set-tactic="senate-adriatic"]').click();assert.equal(await page.locator('[data-fleet-tactic="senate-adriatic"]').inputValue(),'boarding');assert.match(await page.locator('.naval-content').innerText(),/Chance to seize ships|接舷/);

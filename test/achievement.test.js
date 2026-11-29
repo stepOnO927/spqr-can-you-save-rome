@@ -1,12 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,tick,upgradeSave} from '../engine.js';
-import {ACHIEVEMENTS,evaluateAchievements,endCampaign,revealedAchievements} from '../achievement-system.js';
+import {ACHIEVEMENTS,achievementDefinition,evaluateAchievements,endCampaign,revealedAchievements} from '../achievement-system.js';
 import {normalizeProfile,recordCampaign} from '../legacy/legacy-core.js';
 import {campaignEndingHtml} from '../achievement-ui.js';
 import {objectiveDefinitions} from '../campaign-reports.js';
 
 const profile=()=>normalizeProfile(null);
+test('different completed objectives reveal distinct bilingual stories only after ending',()=>{
+ const s=newGrandGame('caesar'),p=profile();s.year=-48;s.month=1;
+ for(const goal of ['frontier','rome','field'])s.objectiveProgress[goal]={status:'completed',changedTurn:1};
+ evaluateAchievements(s);
+ assert.deepEqual(revealedAchievements(s),[]);
+ assert.equal(campaignEndingHtml(s,'en'),'');
+ endCampaign(s,'retired');
+ const en=campaignEndingHtml(s,'en'),zh=campaignEndingHtml(s,'zh');
+ for(const goal of ['frontier','rome','field']){
+  const definition=achievementDefinition(`objective:${goal}`);
+  assert.ok(en.includes(definition.name[0]));
+  assert.ok(zh.includes(definition.name[1]));
+ }
+ assert.doesNotMatch(en,/A Campaign Objective/);
+ assert.deepEqual(recordCampaign(p,s).filter(id=>id.startsWith('objective:')).sort(),['objective:field','objective:frontier','objective:rome']);
+ const coins=p.coins;assert.deepEqual(recordCampaign(p,upgradeSave(structuredClone(s))),[]);assert.equal(p.coins,coins);
+});
 test('unfinished campaigns keep all achievement details and Laurel Coins private',()=>{
  const s=newGrandGame('senate'),p=profile();s.year=-48;s.month=1;evaluateAchievements(s);
  assert.ok(s.achievementState.completed['survive:12']);assert.deepEqual(revealedAchievements(s),[]);assert.equal(campaignEndingHtml(s,'en'),'');assert.equal(campaignEndingHtml(s,'zh'),'');assert.deepEqual(recordCampaign(p,s),[]);assert.equal(p.coins,150);assert.deepEqual(p.achievements,[]);

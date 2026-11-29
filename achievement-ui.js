@@ -1,4 +1,4 @@
-import {revealedAchievements,campaignSummary} from './achievement-system.js?v=5';
+import {revealedAchievements,campaignSummary} from './achievement-system.js?v=6';
 import {FACTIONS} from './data.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {eventText} from './campaign-reports.js?v=28';

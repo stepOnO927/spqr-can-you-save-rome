@@ -12,8 +12,8 @@ import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,sup
 import {importCampaign,downloadCampaign} from '../save-files.js?v=63';
 import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=40';
 import {eagleMark} from '../legacy/banner-art.js';
-import {endCampaign} from '../achievement-system.js?v=5';
-import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../achievement-ui.js?v=29';
+import {endCampaign} from '../achievement-system.js?v=6';
+import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../achievement-ui.js?v=30';
 import {settlementAdvice} from '../settlement-ui.js?v=3';
 import {courtMediationHtml} from '../court-mediation-ui.js?v=16';
 import {mediateCourtDispute} from '../character-system.js?v=81';

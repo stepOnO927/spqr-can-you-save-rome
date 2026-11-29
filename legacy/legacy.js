@@ -9,8 +9,8 @@ import {boundaryCase,beginBoundaryCase,corroborateBoundaryCase,closeBoundaryCase
 import {palaceCouncil,conveneCouncil,draftCharter,settleCouncil,COUNCIL_COST,COUNCIL_AUDIENCES,COUNCIL_CHARTERS,COUNCIL_RESPONSES} from './palace-council.js?v=21';
 import {newGrandGame} from '../engine.js?v=277';
 import {stageHandoff} from '../view-handoff.js';
-import {achievementDefinition} from '../achievement-system.js?v=5';
-import {archivePanelHtml} from './archive-ui.js?v=7';
+import {achievementDefinition} from '../achievement-system.js?v=6';
+import {archivePanelHtml} from './archive-ui.js?v=8';
 import {triumphalArchHtml} from './arch-ui.js?v=1';
 import {veteranHallHtml} from './veteran-hall.js?v=2';
 import {veteranDebriefHtml,completeDebrief} from './veteran-debrief.js?v=1';
