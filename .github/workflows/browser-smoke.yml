@@ -253,6 +253,7 @@ jobs:
           timeout 240s node tools/local-city-gift-smoke.mjs
           timeout 240s node tools/local-city-defense-smoke.mjs
           timeout 240s node tools/local-city-ai-defense-smoke.mjs
+          timeout 240s node tools/local-city-ai-trade-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

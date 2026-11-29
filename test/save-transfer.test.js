@@ -54,4 +54,9 @@ test('ordinary Roman saves validate a travelling nonplayer city defense envoy',(
   const rejected=importSaves({format:'spqr-save-transfer',version:1,saves:{'spqr-save-2':JSON.stringify(hostile)}},destination);
   assert.deepEqual(rejected.skipped,['spqr-save-2: invalid save']);
   assert.equal(destination.getItem('spqr-save-2'),null);
+  const trading=structuredClone(state);delete trading.regions[0].localEntities[0].npcPeerDefenseOffer;
+  trading.regions[0].localEntities[0].npcPeerTradeOffer={host:'city-b',remaining:2,lastAdvancedAt:-584};
+  assert.deepEqual(importSaves({format:'spqr-save-transfer',version:1,saves:{'spqr-save-2':JSON.stringify(trading)}},destination).imported,['spqr-save-2']);
+  trading.regions[0].localEntities[0].npcPeerTradeOffer.host='__proto__';
+  assert.deepEqual(importSaves({format:'spqr-save-transfer',version:1,saves:{'spqr-save-3':JSON.stringify(trading)}},destination).skipped,['spqr-save-3: invalid save']);
 });

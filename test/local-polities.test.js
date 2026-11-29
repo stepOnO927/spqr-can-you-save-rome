@@ -73,6 +73,55 @@ test('a neutral visiting army does not create a false city defense emergency',()
  assert.equal(city.npcPeerDefenseOffer?.remaining,2);
 });
 
+test('two nonplayer cities negotiate food trade and settle a finite quarterly shipment',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+ city.food=3;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;
+ state.month=5;advanceLocalEntities(state);
+ assert.deepEqual([city.npcPeerTradeOffer?.host,city.npcPeerTradeOffer?.remaining,city.treasury],[peer.id,2,18]);
+ state.month=6;advanceLocalEntities(state);assert.equal(city.npcPeerTradeOffer.remaining,1);
+ state.month=7;advanceLocalEntities(state);
+ assert.equal(city.lastNpcPeerTradeOutcome.accepted,true);assert.equal(city.peerTradeRights[peer.id],state.year*12+state.month+24);
+ state.month=8;advanceLocalEntities(state);
+ city.strategy=2;
+ const noTrade=structuredClone(state);localEntity(noTrade,city.id).peerTradeRights={};
+ state.month=9;noTrade.month=9;advanceLocalEntities(state);advanceLocalEntities(noTrade);
+ const baselineCity=localEntity(noTrade,city.id),baselinePeer=localEntity(noTrade,peer.id);
+ assert.deepEqual([city.food,city.treasury,peer.food,peer.treasury],[baselineCity.food+2,baselineCity.treasury-3,baselinePeer.food-2,baselinePeer.treasury+3]);
+ assert.deepEqual([city.lastNpcPeerTradeShipment.host,city.lastNpcPeerTradeShipment.food,city.lastNpcPeerTradeShipment.price],[peer.id,2,3]);
+});
+
+test('an occupied city cannot deliver food to a nonplayer buyer after the envoy travels',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+ city.food=3;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;
+ state.month=5;advanceLocalEntities(state);assert.equal(city.npcPeerTradeOffer?.host,peer.id);
+ const broken=structuredClone(state);localEntity(broken,city.id).npcPeerTradeOffer.host='__proto__';
+ assert.ok(startupDiagnostics(broken).warnings.some(item=>item.code==='invalid-local-peer-trade-envoy'));
+ peer.controller='caesar';state.month=6;advanceLocalEntities(state);state.month=7;advanceLocalEntities(state);
+ assert.equal(city.lastNpcPeerTradeOutcome.accepted,false);assert.equal(city.peerTradeRights?.[peer.id],undefined);
+ assert.ok(city.treasury<=18,'the courier fee stays spent');
+});
+
+test('a city that refills its stores before the answer arrives declines unnecessary trade',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+ city.food=3;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;
+ state.month=5;advanceLocalEntities(state);assert.equal(city.npcPeerTradeOffer?.host,peer.id);
+ state.month=6;advanceLocalEntities(state);city.food=30;
+ state.month=7;advanceLocalEntities(state);
+ assert.equal(city.lastNpcPeerTradeOutcome?.accepted,false);assert.equal(city.peerTradeRights?.[peer.id],undefined);
+ assert.ok(city.treasury<=18);
+});
+
+test('a travelling nonplayer food envoy blocks a second city defense envoy',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),owner=region(state,city.theater).owner;
+ city.food=3;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;
+ state.month=5;advanceLocalEntities(state);assert.equal(city.npcPeerTradeOffer?.remaining,2);
+ state.armies.push({id:'hostile-arrival',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});state.wars.push([owner,'egypt']);
+ state.month=6;advanceLocalEntities(state);assert.equal(city.npcPeerTradeOffer?.remaining,1);
+ city.food=6;state.month=7;advanceLocalEntities(state);
+ assert.equal(city.npcPeerDefenseOffer,undefined);
+ assert.equal(city.lastNpcPeerTradeOutcome?.accepted,true);
+});
+
 test('port access is negotiated with cost, travel time, refusal and no sovereignty transfer', () => {
   const state = newGame('caesar'), city = localEntity(state, 'massilia');
   const before = state.factions.caesar.treasury;
