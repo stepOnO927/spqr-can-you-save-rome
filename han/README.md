@@ -4,7 +4,7 @@
 
 Open `/han/` to start an independent campaign in January 49 BCE. Select Han, an oasis kingdom, a Central Asian confederation, Parthia, Armenia, Commagene, or another listed polity. Each campaign has its own browser save under `spqr-han-save-browser`.
 
-In the Roman campaign, enable **Mandate of Heaven** at setup. Rome's **East** panel continues to show delayed and uncertain merchant reports. Its save remains separate from the playable eastern campaign. The two campaigns do not share player commands or save state.
+In the Roman campaign, enable **Mandate of Heaven** in the setup options to attach an AI controlled eastern world. Rome's **East** panel shows delayed merchant reports, and qualifying trade can travel through intermediary markets. The attached world is stored in the Roman save. The standalone `/han/` campaign uses its own save.
 
 ## World model
 

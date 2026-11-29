@@ -1,3 +1,4 @@
+import {campaignYear,campaignDate} from './campaign-date.js?v=calendar-1';
 import {knownAgreement as activeAgreement,knownAlliance,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {ROUTES,FACTIONS,REGIONS} from './data.js?v=phase-x-1';
 import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
@@ -93,7 +94,7 @@ function deliver(s,letter,{autoplayPlayer,issueOrder,log}){
   // kept as dated, second-hand evidence only.
   if(!old||old.year*12+old.month<letter.sighting.year*12+letter.sighting.month)(k.sightings||={})[letter.sighting.armyId]={id:letter.sighting.armyId,name:letter.sighting.name,owner:letter.threat,region:letter.sighting.region,year:letter.sighting.year,month:letter.sighting.month,strengthBand:[...letter.sighting.strengthBand],commanderId:null,source:'ally_warning',via:letter.from,receivedYear:s.year,receivedMonth:s.month}}
  letter.deliveredYear=s.year;letter.deliveredMonth=s.month;
- const band=`${letter.sighting.strengthBand[0]}–${letter.sighting.strengthBand[1]}`,y=letter.sighting.year,m=letter.sighting.month,whenEn=y<0?`month ${m}, ${-y} BCE`:`month ${m}, ${y} CE`,whenZh=y<0?`公元前${-y}年${m}月`:`公元${y}年${m}月`;
+ const band=`${letter.sighting.strengthBand[0]}–${letter.sighting.strengthBand[1]}`,y=letter.sighting.year,m=letter.sighting.month,whenEn=`month ${m}, ${campaignYear(y)}`,whenZh=campaignDate(m,y,'zh');
  if(letter.to===s.player&&!autoplayPlayer){
   record(letter,'unresponded',s,{reason:'player_discretion'});letter.decision={kind:'player_discretion'};
   log(s,`Warning from ${short(letter.from)[0]}: scouts sighted a force of ${short(letter.threat)[0]} near ${regionName(letter.near)[0]} (about ${band} men, observed ${whenEn}). This is a forwarded report; it says nothing about other frontiers.`,`${short(letter.from)[1]}来信预警：其斥候在${regionName(letter.near)[1]}附近发现${short(letter.threat)[1]}军队（约${band}人，观察于${whenZh}）。这是转交的侦察报告，不说明其他边境的情况。`,{kind:'ally_warning',warning:letter.id});

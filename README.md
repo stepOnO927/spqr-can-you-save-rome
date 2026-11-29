@@ -1,14 +1,14 @@
 # SPQR — Can You Save Rome?
 
-Playable local 49 BCE civil war slice. Requires Node.js 20 or later and a current browser.
+Historical strategy campaigns beginning in 49 BCE. The repository uses Node.js 22. A current browser is required.
 
 ```powershell
 npm start
 ```
 
-Open `http://localhost:5173` for the original campaign or `/map-lab/` for the terrain-map prototype. The original campaign works without network access; the prototype loads MapLibre and geographic tiles over the network. No account is needed. Run `npm test` for the simulation tests.
+Open `http://localhost:5173` for the Roman campaign, `/map-lab/` for the terrain map, or `/han/` for the independent [Silk Road campaign](han/README.md). The terrain map loads MapLibre and geographic tiles over the network. No account is needed. Run `npm test` for the simulation tests.
 
-The **Terrain Map Lab** and **Return to Campaign** controls transfer the current game between the two views in the same browser tab. The transfer uses temporary session storage and does not overwrite the three save slots. Both views remain available; the prototype is not yet a complete replacement for the original campaign screen. Save separately for longer-term persistence.
+The **Return to Campaign** control switches from the terrain map to the original campaign view. Government, mail, national strategy, legion design and operations can also open in a panel within the terrain map. Both flows carry campaign progress through session storage. Use a save slot to keep your progress for a later session.
 
 ## How to play
 
@@ -24,7 +24,7 @@ This is a game slice, not the complete game described in the master directive. C
 
 Some simulation theaters share a source polygon. Stripes indicate mixed military control, not a historical frontier; the theater picker identifies individual game areas. Gray Roman territory has no assigned gameplay theater. Starting troop numbers, faction control, income, and ratings are gameplay estimates. The opening puts Pompey in Rome; events are conditional on play.
 
-The map prototype includes historical characters, interpretive portraits, health, succession, espionage, and dated faction-specific intelligence. Letters and audiences can take time, be lost, or receive no useful reply. These are evolving gameplay models, not complete historical reconstructions. Precise province geography, broader AI and diplomacy, and a fully integrated campaign interface remain incomplete. Other era bookmarks and long-term systems such as research and religion are outside the current slice. Older supported saves are upgraded when loaded.
+The map prototype includes historical characters, interpretive portraits, health, succession, espionage, and dated faction-specific intelligence. Letters and audiences can take time, be lost, or receive no useful reply. These are evolving gameplay models, not complete historical reconstructions. Precise province geography, broader AI and diplomacy, and a fully integrated campaign interface remain incomplete. The campaign includes research, construction, religious policy and population satisfaction. Older supported saves are upgraded when loaded.
 
 New campaigns begin with foreign army sightings only in a faction's own theaters or adjacent theaters, including linked sea routes. Later observations update these dated reports; a disappeared or moved army can leave an outdated sighting. This is a coarse gameplay model, not literal visibility or a historical claim. Existing saves retain their accumulated reports.
 

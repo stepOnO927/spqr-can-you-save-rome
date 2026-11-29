@@ -14,6 +14,7 @@ export function createCampaignPanel({getState,pause,getLanguage,onReturn,onError
     title.textContent=zh?'战役事务':'CAMPAIGN AFFAIRS';
     close.textContent=zh?'返回地图':'RETURN TO MAP';
     close.setAttribute('aria-label',close.textContent);
+    frame.title=zh?'战役事务':'Campaign affairs';
   };
 
   function open(section='') {
@@ -25,7 +26,8 @@ export function createCampaignPanel({getState,pause,getLanguage,onReturn,onError
       refreshLanguage();
       close.disabled=false;
       dialog.hidden=false;
-      frame.src='../?embedded=1#'+encodeURIComponent(section);
+      const params=new URLSearchParams({embedded:'1',lang:getLanguage()});
+      frame.src='../?'+params+'#'+encodeURIComponent(section);
     } catch {
       report(getLanguage()==='zh'?'无法打开战役事务；请检查浏览器存储权限。':'Could not open campaign affairs; check browser storage permissions.');
     }
@@ -53,7 +55,8 @@ export function createCampaignPanel({getState,pause,getLanguage,onReturn,onError
       try {
         const transfer=JSON.parse(sessionStorage.getItem(HANDOFF_KEY)||'null');
         if(transfer?.target!=='atlas')throw Error('Missing campaign transfer');
-        onReturn(event.data.section||'');
+        onReturn(event.data.section||'',event.data.language);
+        refreshLanguage();
         ready=false;
         dialog.hidden=true;
         frame.src='about:blank';

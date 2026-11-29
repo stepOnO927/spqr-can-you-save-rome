@@ -13,6 +13,9 @@ try{
  await page.locator('#start-free').click();
  await page.locator('#factions').click();
  await page.locator('[data-faction="senate"]').click();
+ assert.match(await page.locator('[data-talent-field] option[value="provincial"]').textContent(),/地方调查/);
+ assert.match(await page.locator('[data-talent-field] option[value="military"]').textContent(),/军务履历/);
+ assert.match(await page.locator('.cursus-senate').textContent(),/军方庇护/);
  await page.locator('[data-cursus-foreign]').selectOption('parthia');
  for(let stage=1;stage<=3;stage++){
   for(let attempt=0;attempt<12;attempt++){

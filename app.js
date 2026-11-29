@@ -44,10 +44,10 @@ import {configureStartingDifficulty} from './difficulty.js?v=faces-name-disagree
 import {featherAdvice} from './feather.js?v=travel-2';
 import {IDEAS,startResearch,equipIdea} from './inventions.js?v=mission-discount-1';
 import {attachHanWorld,hanWorld,sendEmbassyToSeres,buyEasternImport} from './han/world.js?v=faces-import-legs-1';
-import {eastMap,eastPanel,eastToolbar} from './han/east-ui.js?v=faces-import-legs-1';
+import {eastMap,eastPanel,eastToolbar} from './han/east-ui.js?v=calendar-ui-1';
 import {IMPERIUM_TABS,IMPERIUM_LABELS,focusPanel,focusScreen,designerScreen,plannerPanel,planOverlay,bindImperium,openFocusProject} from './imperium-ui.js?v=faces-name-disagreement-1';
 import {initializeExperience,recordExperience,refreshExperience} from './experience.js?v=saved-age-merge-1';
-import {renderExperienceUi,closeExperience} from './experience-ui.js?v=saved-age-merge-1';
+import {renderExperienceUi,closeExperience} from './experience-ui.js?v=calendar-ui-1';
 import {financeDecision,commanderDecision,AMBITIONS} from './history-wheels.js?v=faces-name-disagreement-1';
 
 const ui={
@@ -73,12 +73,14 @@ Object.assign(ui.en,{selectTheater:'Choose theater',chooseDestination:'Destinati
 Object.assign(ui.zh,{selectTheater:'选择战区',chooseDestination:'目的地',groupNote:'部分战区共用历史轮廓；条纹表示混合控制。伊利里库姆的萨洛纳虚线标记可点击选择；其历史管辖边界无法确定。菱形标示卢比孔河和卡斯图洛附近的参考地点，并非边界线。'});
 
 ui.en.east='The East';ui.zh.east='东方';
-let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
+const campaignParams=new URLSearchParams(location.search);
+const embeddedCampaign=campaignParams.get('embedded')==='1'&&window.parent!==window;
+const inheritedLanguage=embeddedCampaign?campaignParams.get('lang'):null;
+let lang=inheritedLanguage==='en'||inheritedLanguage==='zh'?inheritedLanguage:localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
 const initialView=()=>window.innerWidth<=800?[310,0,580,650]:[0,0,1200,650];
 let state=newGame(),selectedRegion='cisalpine',selectedArmy='xiii',tab='map',ordering=false,speed=1,playing=false,timer=null,toast='',chosenFaction='caesar',chosenScenario='historical',chosenDifficulty='standard',chosenHandicap=false,chosenGuide=true,chosenSlot='1',setupOpen=false,setupRequired=false,panelOpen=false,mapMode='political',view=initialView(),boardSelected=null,boardView='all',chosenMandate=true,chosenLegendMode='historical',eastSelected=null,eastCamera='all',eastMode='political';
 const factionMark=(id,variant='insignia')=>renderFactionMark(id,variant,state);
 let mailOpen=false,mailFilter='inbox',mailQuery='',mailSort='newest',mailSender='',selectedMail=null;
-const embeddedCampaign=new URLSearchParams(location.search).get('embedded')==='1'&&window.parent!==window;
 const received=receiveHandoff(sessionStorage,'campaign',upgradeSave);
 setupRequired=!received;setupOpen=setupRequired;
 if(received){state=received;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0]?.id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;chosenFaction=state.player;chosenDifficulty=state.difficulty||'standard';chosenHandicap=!!state.economicHandicap}
@@ -264,7 +266,7 @@ function render(){syncChronicleDispatches(state);
 
 function stop(){playing=false;if(timer){clearInterval(timer);timer=null}}
 function closeEmbeddedPanel(section=''){
- try{stop();stageHandoff(sessionStorage,state,'atlas');window.parent.postMessage({type:'spqr:panel-return',section},location.origin)}
+ try{stop();stageHandoff(sessionStorage,state,'atlas');window.parent.postMessage({type:'spqr:panel-return',section,language:lang},location.origin)}
  catch{window.parent.postMessage({type:'spqr:panel-error'},location.origin)}
 }
 if(embeddedCampaign)window.addEventListener('message',event=>{
