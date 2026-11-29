@@ -392,6 +392,33 @@ test('archive preserves a dated battle chronicle and faction victory record afte
  assert.deepEqual(restored.archive[0].battleHistory,record.battleHistory);
  assert.deepEqual(recordCampaign(restored,upgradeSave(structuredClone(campaign))),[]);assert.equal(restored.coins,coins);
 });
+test('completed campaign chronicle keeps only witnessed events and restores older archive records',()=>{
+ const profile=loadProfile(memory()),campaign=newGrandGame('senate');
+ campaign.campaignEvents=[
+  {type:'control',year:-48,month:3,regionId:'roma',previousOwner:'caesar',newOwner:'senate'},
+  {type:'battle',year:-48,month:2,regionId:'italiaN',affectedFactionIds:['caesar','senate'],outcome:'lost',ownCasualties:2554},
+  {type:'diplomacy',year:-49,month:4,factionId:'senate',targetFactionId:'egypt',action:'peace'},
+  {type:'control',year:-49,month:3,regionId:'t116',previousOwner:'egypt',newOwner:'caesar'},
+  {type:'research',year:-49,month:2,innovationId:'secret'},
+  {type:'control',year:-49,month:1,regionId:'<script>',previousOwner:'senate',newOwner:'caesar'}
+ ];
+ assert.doesNotMatch(archivePanelHtml(profile,'en'),/Campaign chronicle/);
+ campaign.year=-48;campaign.month=4;
+ endCampaign(campaign,'retired');recordCampaign(profile,campaign);
+ const chronicle=profile.archive[0].chronicle;
+ assert.deepEqual(chronicle.map(event=>event.type),['control','diplomacy','battle','control']);
+ const en=archivePanelHtml(profile,'en'),zh=archivePanelHtml(profile,'zh');
+ assert.match(en,/Campaign chronicle/);assert.match(en,/Captured Roma/);
+ assert.match(en,/own losses 2,554/);assert.match(zh,/战役编年史/);assert.match(zh,/己方伤亡 2,554/);
+ assert.doesNotMatch(en,/Damascus|secret|<script>/);assert.match(en,/&lt;script&gt;/);
+ assert.ok(en.indexOf('49 BCE · month 1')<en.indexOf('48 BCE · month 3'));
+ const coins=profile.coins,restored=importProfile(exportProfile(profile));
+ assert.deepEqual(restored.archive[0].chronicle,chronicle);
+ delete restored.archive[0].chronicle;
+ assert.deepEqual(recordCampaign(restored,campaign),[]);
+ assert.deepEqual(restored.archive[0].chronicle,chronicle);
+ assert.equal(restored.coins,coins);
+});
 test('long campaign keeps the latest 80 battles and the camp reads only finalized service',()=>{
  const storage=memory(),profile=loadProfile(storage),campaign=newGrandGame('caesar');
  campaign.battles=Array.from({length:81},(_,index)=>({year:-49,month:1,region:'roma',attacker:{owner:'caesar',commander:index%2?['Labienus','拉比埃努斯']:['Caesar','凯撒']},defender:{owner:'senate'},attackerWins:index%2===0,lossA:index+1,lossD:8}));

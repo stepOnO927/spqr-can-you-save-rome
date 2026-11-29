@@ -1,4 +1,4 @@
-import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward} from './legacy-core.js?v=39';
+import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward} from './legacy-core.js?v=40';
 import {eagleMark} from './banner-art.js';
 import {PETITIONS,decidePetition,availablePetitions} from './civic.js?v=27';
 import {ARTIFACTS} from './museum.js?v=15';
@@ -10,7 +10,7 @@ import {palaceCouncil,conveneCouncil,draftCharter,settleCouncil,COUNCIL_COST,COU
 import {newGrandGame} from '../engine.js?v=273';
 import {stageHandoff} from '../view-handoff.js';
 import {achievementDefinition} from '../achievement-system.js?v=5';
-import {archivePanelHtml} from './archive-ui.js?v=6';
+import {archivePanelHtml} from './archive-ui.js?v=7';
 import {triumphalArchHtml} from './arch-ui.js?v=1';
 import {veteranHallHtml} from './veteran-hall.js?v=2';
 import {libraryCodexHtml,bindLibraryCodex} from './library-codex.js?v=26';

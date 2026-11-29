@@ -10,7 +10,7 @@ import grandTerritories from '../grand-territory-polygons.js';
 import {GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js?v=4';
 import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=68';
 import {importCampaign,downloadCampaign} from '../save-files.js?v=60';
-import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=38';
+import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=40';
 import {eagleMark} from '../legacy/banner-art.js';
 import {endCampaign} from '../achievement-system.js?v=5';
 import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../achievement-ui.js?v=29';

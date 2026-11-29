@@ -66,6 +66,24 @@ export function settleMuseumMilestones(profile){
 }
 export function applyCosmetic(profile,id){if(id==='banner-classic'){profile.banner='classic';return true}if(id==='race-gold'){profile.raceColor='gold';return true}if(!profile.purchases.includes(id)||GOODS[id]?.category!=='cosmetic')return false;if(id==='theme-senate')profile.theme='senate';if(id==='theme-harbor')profile.theme='harbor';if(id==='banner-eagle')profile.banner='eagle';if(id==='race-blue')profile.raceColor='blue';return true}
 export function purchase(profile,id){const item=BUILDINGS[id]||GOODS[id];if(!item)return {ok:false,reason:'unknown'};const collection=BUILDINGS[id]?'buildings':'purchases';if(profile[collection].includes(id))return {ok:false,reason:'owned'};if(item.requires&&!profile.buildings.includes(item.requires))return {ok:false,reason:'requires'};if(profile.coins<item.price)return {ok:false,reason:'coins'};profile.coins-=item.price;profile[collection].push(id);if(id==='museum')profile.collectibles.push('senate-tablet');if(id==='camp')profile.collectibles.push('legion-sword');if(id==='museum-figures')profile.collectibles.push('cato-bust');if(id==='museum-ritual')profile.collectibles.push('votive-lamp');if(id==='museum-siege')profile.collectibles.push('massilia-tower');applyCosmetic(profile,id);return {ok:true}}
+function campaignChronicle(state){
+ const own=state.player;
+ const visible=(state.campaignEvents||[]).filter(event=>event&&Number.isInteger(event.year)&&Number.isInteger(event.month)&&event.month>=1&&event.month<=12&&(
+  event.type==='control'&&[event.previousOwner,event.newOwner].includes(own)||
+  event.type==='battle'&&Array.isArray(event.affectedFactionIds)&&event.affectedFactionIds.includes(own)||
+  event.type==='objective'&&event.factionId===own||
+  event.type==='diplomacy'&&[event.factionId,event.targetFactionId].includes(own)||
+  event.type==='rebellion'&&event.previousOwner===own
+ ));
+ // The live event log is newest first. Keep the latest 120, then display them in historical order.
+ return visible.slice(0,120).map(event=>({
+  type:event.type,year:event.year,month:event.month,
+  region:event.regionId??null,previousOwner:event.previousOwner??null,newOwner:event.newOwner??null,
+  outcome:event.outcome??null,casualties:Number.isFinite(event.ownCasualties)?Math.max(0,event.ownCasualties):null,
+  actor:event.factionId??null,target:event.targetFactionId??null,action:event.action??null,
+  objective:event.objectiveId??null,status:event.objectiveStatus??null
+ })).reverse();
+}
 export function recordCampaign(profile,state){
  if(!state?.achievementState?.finalized||!state.factions?.[state.player])return [];
  const id=state.legacyRunId||`legacy-${state.player}-${state.startYear??-49}-${state.startMonth??1}`;profile.achievements||=[];const done=[];
@@ -86,17 +104,19 @@ export function recordCampaign(profile,state){
   const attacking=b.attacker?.owner===state.player;
   return {year:Number.isFinite(b.year)?b.year:null,month:Number.isFinite(b.month)?b.month:null,region:b.region??null,attacker:b.attacker?.owner??null,defender:b.defender?.owner??null,winner:(b.attackerWins?b.attacker?.owner:b.defender?.owner)??null,casualties:Math.max(0,Number(attacking?b.lossA:b.lossD)||0),commander:(attacking?b.attacker?.commander:b.defender?.commander)??null};
  });
+ const chronicle=campaignChronicle(state);
  const savedSummary=state.achievementState.summary;
  const highlights=savedSummary&&(savedSummary.conquests===undefined||savedSummary.worstBattle===undefined)?campaignSummary(state):null;
  const summary=savedSummary?JSON.parse(JSON.stringify({...savedSummary,conquests:savedSummary.conquests??highlights?.conquests,worstBattle:savedSummary.worstBattle===undefined?highlights?.worstBattle:savedSummary.worstBattle})):null;
  const existing=profile.archive.find(a=>a.id===id);
- if(!existing){profile.archive.unshift({id,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,summary,notable:ownBattles.slice(-4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}))});profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
+ if(!existing){profile.archive.unshift({id,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable:ownBattles.slice(-4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}))});profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
  else if(summary&&(!['caesar','senate'].includes(state.player)||existing.summary?.conquests===undefined)){
   existing.summary=summary;
   existing.battles=ownBattles.length;
   existing.notable=ownBattles.slice(-4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}));
  }
  if(existing&&(!Array.isArray(existing.battleHistory)||ownBattles.length>80&&existing.battleHistory.length===80&&JSON.stringify(existing.battleHistory)!==JSON.stringify(battleHistory)))existing.battleHistory=battleHistory;
+ if(existing&&chronicle.length&&(!Array.isArray(existing.chronicle)||JSON.stringify(existing.chronicle)!==JSON.stringify(chronicle)))existing.chronicle=chronicle;
  if(state.achievementState.result==='victory'){
   profile.triumphs ||= [];
   const record={id,faction:state.player,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,territories:state.regions.filter(r=>r.owner===state.player).length,method:summary?.method==='settlement'?'settlement':'military',scenario:state.legacyScenario||null};
