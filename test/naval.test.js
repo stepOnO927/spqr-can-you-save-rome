@@ -488,7 +488,12 @@ test('a captured harbor cannot resupply, repair or train its former active fleet
 });
 test('a naval training facility improves only a crewed active fleet and keeps experience after reload',()=>{
  let s=newGrandGame('senate');const fleetId='senate-adriatic',f=s.naval.fleets.find(x=>x.id===fleetId),port=s.regions.find(r=>r.id===f.port);
- port.buildings.push('naval-training');s.factions.senate.manpower=0;s.factions.senate.treasury=500;
+ const treasury=s.factions.senate.treasury;
+ assert.equal(startConstruction(s,'senate',port.id,'naval-training').ok,true);
+ assert.equal(s.factions.senate.treasury,treasury-22);
+ for(let month=0;month<4;month++)advanceDevelopment(s);
+ assert.ok(port.buildings.includes('naval-training'));
+ s.factions.senate.manpower=0;s.factions.senate.treasury=500;
  for(const other of s.naval.fleets.filter(x=>x!==f))other.zone='western';
  for(const pirate of s.naval.pirates)pirate.ships=0;
  f.sailors=0;const initial=f.experience;
