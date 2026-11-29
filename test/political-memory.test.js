@@ -28,7 +28,7 @@ test('an appointment and dismissal leave fading personal memories that modestly 
  s=upgradeSave(JSON.parse(JSON.stringify(s)));assert.ok(personalMemoryAdjustment(s,'cicero','senate')<0);s.year+=10;assert.equal(personalMemoryAdjustment(s,'cicero','senate'),0);
 });
 test('the recipient remembers genuine aid and a successor does not inherit a private memory',()=>{
- const s=newGame('egypt');s.relations['armenia:egypt']=60;proposeAgreement(s,'egypt','armenia','military_support');diplomacy(s,'parthia','armenia','war');s.month=3;advanceAgreements(s);
+ const s=newGame('egypt');s.relations['armenia:egypt']=60;proposeAgreement(s,'egypt','armenia','military_support');diplomacy(s,'parthia','armenia','war');s.world.diplomaticKnowledge.egypt['support-war']={id:'support-war',kind:'war',parties:['parthia','armenia'],status:'active',year:s.year,month:s.month};s.month=3;advanceAgreements(s);
  assert.ok(s.world.politicalMemories.some(m=>m.observer==='armenia'&&m.subject==='egypt'&&m.kind==='military_aid'));
  const before=politicalMemoryAdjustment(s,'armenia','egypt');assert.ok(before>0);s.world.leadership.armenia=[];assert.equal(politicalMemoryAdjustment(s,'armenia','egypt'),0);
 });

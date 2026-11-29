@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame} from '../engine.js?v=faces-name-disagreement-1';
-import {proposeAgreement,terminateAgreement} from '../agreements.js?v=focus-agreement-consent-1';
+import {proposeAgreement,terminateAgreement,advanceAgreements} from '../agreements.js?v=focus-agreement-consent-1';
 import {knownAgreement} from '../treaty-observation.js?v=treaty-observation-1';
 import {queueMission,advanceOperations,intelligencePartners} from '../character-system.js?v=faces-name-disagreement-1';
 import {quoteTrade,placeTradeOrder} from '../trade-markets.js?v=faces-import-legs-1';
@@ -29,4 +29,21 @@ test('legacy agreements without identifiers gain stable collision-free IDs befor
  const s=newGame('caesar');s.agreements=[{id:'agreement:1',type:'trade',parties:['caesar','egypt'],status:'active',expiresAt:0},{type:'trade',parties:['caesar','parthia'],status:'active',expiresAt:0}];s.nextAgreementId=1;s.relations['caesar:egypt']=60;
  const result=proposeAgreement(s,'caesar','egypt','non_aggression');assert.ok(result.ok);
  assert.equal(new Set(s.agreements.map(t=>t.id)).size,3);assert.ok(s.agreements.every(t=>t.id));
+});
+
+test('aid orders require a dated known war and do not stop because of an unseen recipient withdrawal',()=>{
+ const s=newGame('egypt');s.relations['armenia:egypt']=60;
+ const t=proposeAgreement(s,'egypt','armenia','military_support').agreement;
+ s.wars.push(['armenia','parthia']);s.month=3;let cash=s.factions.egypt.treasury;
+ advanceAgreements(s);assert.equal(s.factions.egypt.treasury,cash,'an unreported foreign war cannot trigger our payment');
+ s.world.diplomaticKnowledge.egypt['support-war']={id:'support-war',kind:'war',parties:['armenia','parthia'],status:'active',year:s.year,month:s.month};
+ assert.ok(terminateAgreement(s,t.id,'armenia').ok);assert.ok(knownAgreement(s,'egypt','armenia','military_support'));
+ cash=s.factions.egypt.treasury;const received=s.factions.armenia.treasury;
+ advanceAgreements(s);assert.equal(s.factions.egypt.treasury,cash-2);assert.equal(s.factions.armenia.treasury,received+2);
+});
+
+test('civic commitments spend only the acting court budget rather than inspecting its partner funds',()=>{
+ const s=newGame('egypt');s.relations['armenia:egypt']=60;assert.ok(proposeAgreement(s,'egypt','armenia','political').ok);
+ s.month=6;s.factions.armenia.treasury=0;const cash=s.factions.egypt.treasury,stability=s.factions.egypt.stability;
+ advanceAgreements(s);assert.equal(s.factions.egypt.treasury,cash-1);assert.equal(s.factions.egypt.stability,Math.min(100,stability+1));assert.equal(s.factions.armenia.treasury,0);
 });

@@ -1,3 +1,4 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave,queueMission,sendInquiry,tick} from '../engine.js?v=faces-name-disagreement-1';
@@ -35,7 +36,7 @@ test('forwarded or unrelated records cannot acquire names from secret current st
 });
 test('an actual allied exchange delivers its sealed old name and preserves its origin',()=>{
  let s=newGame('caesar');const id=createFictionalPerson(s,{name:['Original','原来的名字'],faction:'egypt',birthYear:-75});
- s.alliances.push(['caesar','parthia']);addReport(s,'parthia','egypt',{kind:'leaders',leaders:[id],source:'spy'});
+ s.alliances.push(['caesar','parthia']);startingTreaties(s);addReport(s,'parthia','egypt',{kind:'leaders',leaders:[id],source:'spy'});
  assert.ok(queueMission(s,'caesar','egypt','exchange','leaders','parthia').ok);s.world.intelSeed=1000;
  advanceOperations(s);advanceOperations(s);assert.equal(reportedPersonName(s,'caesar','egypt',id),null);
  s.world.dynasties.catalog[id].name=['Secret change','秘密变化'];s=upgradeSave(structuredClone(s));s.world.intelSeed=1000;advanceOperations(s);
@@ -45,7 +46,7 @@ test('an undated exchanged name stays usable as an explicitly undated lead after
  let delivered,id;
  for(let seed=1;seed<50&&!delivered;seed++){
   let s=newGame('caesar');id=createFictionalPerson(s,{name:['Private name','秘密姓名'],faction:'egypt',birthYear:-75,location:'egypt'});
-  s.alliances.push(['caesar','parthia']);s.world.intelSeed=seed*99991+53;
+  s.alliances.push(['caesar','parthia']);startingTreaties(s);s.world.intelSeed=seed*99991+53;
   s.knowledge.parthia.egypt.reports=[{kind:'leaders',leaders:[id],peopleNames:{[id]:['Recorded name','报告姓名']},source:'spy',confidence:'unverified'}];
   assert.ok(queueMission(s,'caesar','egypt','exchange','leaders','parthia').ok);
   for(let month=0;month<3;month++){s.month++;advanceOperations(s)}
