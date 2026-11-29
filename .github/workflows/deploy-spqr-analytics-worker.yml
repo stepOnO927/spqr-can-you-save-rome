@@ -1,0 +1,32 @@
+name: Deploy SPQR analytics Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spqr-analytics-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check scoped Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.SPQR_ANALYTICS_WORKER_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::SPQR_ANALYTICS_WORKER_TOKEN is not configured"
+            exit 1
+          fi
+      - name: Deploy isolated Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.SPQR_ANALYTICS_WORKER_TOKEN }}
+          workingDirectory: analytics-worker
+          command: deploy
