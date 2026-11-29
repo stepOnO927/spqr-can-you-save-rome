@@ -75,7 +75,8 @@ try {
   await page.reload();await marker.waitFor({state:'visible'});await marker.click();assert.match(await page.locator('#command-detail').innerText(),/active supports:.*family ties/);
   await page.evaluate(async({state,personId})=>{const person=state.world.characters[personId],{reconcileLocalCareers}=await import('/local-polities.js');person.alive=false;person.health='deceased';person.deathYear=state.year;person.deathMonth=state.month;reconcileLocalCareers(state);sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}))},{state:married,personId:career.careerPersonId});
   await page.reload();await marker.waitFor({state:'visible'});await marker.click();
-  assert.match(await page.locator('#command-detail').innerText(),/Household council/);assert.match(await page.locator('#command-detail').innerText(),/personal allegiance ended/);assert.equal(await page.locator('#command-detail .local-ruler-portrait').count(),0);
+  const afterDeath=await page.locator('#command-detail').innerText();
+  assert.match(afterDeath,/Household council/);assert.match(afterDeath,/personal allegiance ended/);assert.match(afterDeath,/deceased chief no longer gains personal influence/);assert.doesNotMatch(afterDeath,/active supports:/);assert.equal(await page.locator('#command-detail .local-ruler-portrait').count(),0);
   assert.deepEqual(errors,[]);
   console.log('A strongman charter, court career, matching portraits, appointment and marriage supports, and subsequent death preserve local control and legal title while ending personal allegiance.');
 } finally {await browser.close()}

@@ -255,6 +255,8 @@ test('a loyal local chief reaches the court after a paid escort and becomes an e
  reconcileLocalCareers(saved);assert.equal(saved.world.localRulers[chief.ruler.id].alive,false);assert.equal(localEntity(saved,chief.id).allegiance,null);assert.equal(localEntity(saved,chief.id).influence,Math.max(0,influence-20));
  assert.equal(localContactQuote(saved,chief.id,actor,'service').reason,'unavailable');assert.equal(inspectState(saved).filter(item=>item.code==='invalid-local-ruler-registry'||item.code==='invalid-strongman-career').length,0);
  const old=upgradeSave(JSON.parse(JSON.stringify(saved)));assert.equal(localEntity(old,chief.id).influence,localEntity(saved,chief.id).influence,'old-save repair is idempotent');
+ saved.year++;saved.month=12;advanceLocalEntities(saved);assert.equal(localEntity(saved,chief.id).influence,Math.max(0,influence-20),'a deceased chief cannot accumulate influence at year end');
+ assert.equal(localEntity(upgradeSave(JSON.parse(JSON.stringify(saved))),chief.id).influence,Math.max(0,influence-20),'archived personal influence survives save upgrade');
 });
 
 test('a chief cannot enter court after host control changes during the escort',()=>{

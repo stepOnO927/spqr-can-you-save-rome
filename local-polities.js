@@ -532,7 +532,7 @@ export function advanceLocalEntities(state) {
       settleLocalCareer(state,entity,region);
       const rulerAlive=state.world?.localRulers?.[entity.ruler?.id]?.alive!==false;
       const network=strongmanNetwork(state,entity);
-      if(state.month===12&&entity.lastNetworkAt!==now(state)){
+      if(rulerAlive&&state.month===12&&entity.lastNetworkAt!==now(state)){
         const change=entity.controller===entity.id&&!entity.siege?Math.max(-8,Math.min(8,network.strength*2-5)):-8;
         entity.influence=Math.max(0,Math.min(100,network.influence+change));
         entity.lastNetworkAt=now(state);
