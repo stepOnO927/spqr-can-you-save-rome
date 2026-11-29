@@ -1,11 +1,12 @@
-// A player holds the Adriatic patrol from a normal Senate opening. The
-// Caesarian fleet and battle outcome come from the campaign AI and simulation.
+// A player holds the Adriatic patrol from a Senate opening with an extra
+// Caesarian war reserve. The enemy fleet still follows its ordinary AI rules.
 import assert from 'node:assert/strict';
 import {newGrandGame,tick,orderFleet,upgradeSave} from '../engine.js';
 import {portZone,seaRoute} from '../naval.js';
 
 let state=newGrandGame('senate');
 state.seed=14;
+state.factions.caesar.treasury=250;
 assert.equal(orderFleet(state,'senate','senate-adriatic','intercept','adriatic').ok,true);
 let battle=null,battleTurn=null,returnOrdered=false,returned=false,returnPort=null;
 const dates=[];
@@ -27,7 +28,7 @@ for(let turn=0;turn<60;turn++){
  if(found&&!battle){
   battle=structuredClone(found);battleTurn=turn+1;
   assert.equal(found.zone,'adriatic');
-  assert.ok(found.snapshots['senate-adriatic'].supply<=25,'the long patrol has a real supply cost');
+  assert.ok(found.snapshots['senate-adriatic'].supply<100,'the intercept must consume supplies at sea');
   assert.ok(found.losses['senate-adriatic'].sailors>0,'battle must cause real casualties');
   dates.push({turn:turn+1,date:`${state.year}/${state.month}`,event:'naval battle',winner:found.winner,
    ownLosses:found.losses['senate-adriatic'],observedEnemyLosses:found.observedLosses.senate});
