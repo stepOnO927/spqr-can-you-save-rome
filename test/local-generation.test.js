@@ -253,15 +253,22 @@ test('hard nonplayer court initiates a paid title negotiation with a local chief
 test('a strongman gains bounded influence from actual village, retinue and patronage conditions',()=>{
  const s=start('hard',9),chief=generated(s).find(entity=>entity.type==='strongman');
  assert.ok(chief);const village=localEntity(s,`generated-village:${chief.theater}`).village;
- const before=strongmanNetwork(s,chief),initialChance=localOfferChance(s,chief,s.regions.find(region=>region.id===chief.theater).owner,'service');
+ const before=strongmanNetwork(s,chief);
+ assert.equal(chief.influence,before.influence);
  village.population=Math.max(700,village.population);village.agriculture=1;village.security=70;village.satisfaction=65;village.market=1;village.road=1;village.marketAccess=75;
  chief.treasury=20;chief.militia=Math.max(chief.militia,Math.ceil(chief.population*.1));
- const developed=strongmanNetwork(s,chief);assert.equal(developed.strength,5);assert.ok(developed.influence>before.influence);
+ const developed=strongmanNetwork(s,chief);assert.equal(developed.strength,5);assert.equal(developed.influence,before.influence);
+ const chanceBeforeAnnual=localOfferChance(s,chief,s.regions.find(region=>region.id===chief.theater).owner,'service');
  s.month=12;advanceLocalEntities(s);const influence=chief.influence;assert.equal(influence,developed.influence+5);
  advanceLocalEntities(s);assert.equal(chief.influence,influence);
- assert.ok(localOfferChance(s,chief,s.regions.find(region=>region.id===chief.theater).owner,'service')<initialChance);
+ chief.treasury=20; // Hold wealth constant; the same annual turn may separately fund a fort.
+ assert.ok(localOfferChance(s,chief,s.regions.find(region=>region.id===chief.theater).owner,'service')<chanceBeforeAnnual);
  const restored=upgradeSave(structuredClone(s));assert.equal(localEntity(restored,chief.id).influence,influence);
  assert.equal(inspectState(restored).filter(item=>item.code==='invalid-strongman-network').length,0);
+ const legacy=structuredClone(s);delete localEntity(legacy,chief.id).influence;delete localEntity(legacy,chief.id).lastNetworkAt;
+ const expected=strongmanNetwork(legacy,localEntity(legacy,chief.id)).influence;
+ const upgraded=upgradeSave(legacy);assert.equal(localEntity(upgraded,chief.id).influence,expected);
+ assert.equal(inspectState(upgraded).filter(item=>item.code==='invalid-strongman-network').length,0);
  chief.controller=s.regions.find(region=>region.id===chief.theater).owner;s.year++;s.month=12;advanceLocalEntities(s);assert.equal(chief.influence,influence-8);
 });
 
