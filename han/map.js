@@ -12,7 +12,7 @@ import {REGIONS,ROUTES,ZHOU,THEATERS} from './data.js?v=han-1';
 import {REGION_GEO,OUTSIDE,TERRAIN,LAKES,RIVERS,FRONTIER} from './geography.js?v=han-1';
 import {COMMODITIES} from '../market-goods.js?v=faces-wheels-1';
 import {ownMarketIntelligence} from '../trade-intelligence.js?v=faces-wheels-1';
-import {campaignDate} from '../campaign-date.js?v=calendar-1';
+import {dateLabel} from './util.js?v=han-1';
 import {factionMark,identity} from '../identity.js?v=identity-encyclopedia-1';
 
 export const VIEW={lon0:27,lon1:127,lat0:55,lat1:23,W:1400,H:760};
@@ -130,7 +130,7 @@ export function drawMap(s,{lang=0,selected=null,selectedArmy=null,visibleArmy=()
  const tradeMarkets=mode==='trade'?s.regions.filter(r=>r.owner===s.player||r.id===r.owner||observations.some(o=>o.origin===r.id)||['capital','protectorate','oasis','external_market','arsacid_monarchy'].includes(r.kind)).map(r=>{
   const [x,y]=regionPoint(r.id),own=r.owner===s.player,item=markets[r.id]?.goods,known=observations.filter(o=>o.origin===r.id).slice(0,2);
   const ownedGoods=own&&item?['grain','horses','silk'].map(good=>{const market=item[good]||{},details=`${L(['output','产出'])} ${market.production??0}, ${L(['use','消耗'])} ${market.consumption??0}`;return `${L(COMMODITIES[good].name)} ${market.stock??0} @${market.price??COMMODITIES[good].basePrice} (${details}${market.shortage>0?`, ${L(['shortage','短缺'])} ${market.shortage}`:''})`}).join(' · '):'';
-  const reports=known.map(o=>`${L(COMMODITIES[o.commodity]?.name||[o.commodity,o.commodity])} ${o.unitPrice} · ${L(supplyLabel[o.supply]||['unknown','未知'])} (${campaignDate(o.month,o.year,lang?'zh':'en')})`).join(' · ');
+  const reports=known.map(o=>`${L(COMMODITIES[o.commodity]?.name||[o.commodity,o.commodity])} ${o.unitPrice} · ${L(supplyLabel[o.supply]||['unknown','未知'])} (${dateLabel(o.year,o.month,lang,s.tradeMarkets?.embeddedRoman)})`).join(' · ');
   const detail=own?ownedGoods:(reports||L(['Foreign stock unknown','外国库存未知']));
   const restrictions=own?(s.tradeMarkets?.exportRestrictions?.[s.player]||[]):[];
   const title=`${L(r.name)} · ${detail}${restrictions.length?` · ${L(['Export restricted','限制出口'])}: ${restrictions.map(good=>L(COMMODITIES[good]?.name||[good,good])).join(', ')}`:''}`;

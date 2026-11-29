@@ -17,14 +17,16 @@ try{
  await page.evaluate(async()=>{
   const {newHanGame,serialize,SAVE_KEY}=await import('/han/engine.js?v=faces-name-disagreement-1');
   const s=newHanGame('han');s.year=-1;s.month=12;
-  s.log.push({year:0,month:1,text:['Calendar test entry','历法测试记录']});
+  s.log.push({year:-1,month:12,text:['Calendar test entry','历法测试记录']});
   localStorage.setItem(SAVE_KEY('browser'),serialize(s));
  });
  await page.locator('#load').click();
  assert.match(await page.locator('#campaignTitle').textContent(),/1 BCE · month 12/);
- assert.match(await page.locator('#chronicle').textContent(),/1\/1 CE · Calendar test entry/);
+ assert.match(await page.locator('#chronicle').textContent(),/12\/1 BCE · Calendar test entry/);
  await page.locator('#advance').click();
  assert.match(await page.locator('#campaignTitle').textContent(),/1 CE · month 1/);
+ await page.locator('#save').click();
+ await page.locator('#load').click();
  await page.locator('#lang').click();
  assert.match(await page.locator('#campaignTitle').textContent(),/公元1年1月/);
  assert.deepEqual(errors,[]);console.log('Roman and Han dates remain correct across BCE/CE and save/load.');

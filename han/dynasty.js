@@ -59,8 +59,8 @@ export function isLiuClan(s,id){
 }
 export function isGaozuLine(s,id){return isLiuClan(s,id)&&agnaticChain(s,id).chain.includes(GAOZU)}
 const alive=(s,id)=>!!s.persons[id]&&s.persons[id].alive;
-const ageOf=(s,id)=>{const b=s.genealogy[id]?.birth??s.persons[id]?.birth;return b==null?0:yearsBetween(b,s.year)};
-export function yearsBetween(a,b){let d=b-a;if(a<0&&b>0)d-=1;return d} // no year zero
+const ageOf=(s,id)=>{const b=s.genealogy[id]?.birth??s.persons[id]?.birth;return b==null?0:yearsBetween(b,s.year,s.tradeMarkets?.embeddedRoman)};
+export function yearsBetween(a,b,embedded=false){return b-a-(!embedded&&a<0&&b>0?1:0)}
 
 // ---------- claims ----------
 // Strength of a Liu claim relative to the reigning (or last) orthodox line.
