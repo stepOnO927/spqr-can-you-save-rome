@@ -32,7 +32,7 @@ const egyptElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8ddb
 // Broad transitions keep lowlands calm, while the two muted upland bands
 // make ridges readable at the campaign camera without implying vegetation.
 const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e5d8b6',80,'#e5d8b6',220,'#d6cba9',360,'#d6cba9',510,'#b8b696',700,'#b8b696',880,'#9ca087',1110,'#9ca087',1300,'#897f6d',1700,'#897f6d',1980,'#ad9e86',2600,'#ad9e86',3500,'#e6dcca'];
-const terrainAttribution='Elevation: Mapzen Terrain Tiles; Copernicus EU-DEM, NOAA ETOPO1 and USGS SRTM/GMTED2010 contributors';
+const terrainAttribution='Elevation: Mapzen Terrain Tiles; EU-funded Copernicus EU-DEM; NOAA NCEI ETOPO1; USGS SRTM and GMTED2010';
 const euHydroAttribution="Modern Po, Tiber, Arno and Garda: European Union's Copernicus Land Monitoring Service information, EU-Hydro v1.3, DOI 10.2909/393359a7-7ebd-4a52-80ac-1a18d5f3db9c; adapted crops";
 
 // GSHHG land and ocean derive from the same L1 shoreline. The ocean mask is deliberately
