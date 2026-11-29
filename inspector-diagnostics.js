@@ -107,6 +107,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
     localRulerIds.add(entity.ruler.id);
    }
    if(entity?.controller!==entity?.id&&!factionIds.has(entity?.controller)&&!(entity?.proceduralVillage&&entity.controller===entity.sponsor&&r.localEntities?.some(site=>site.id===entity.sponsor&&site.type==='strongman'))&&!(entity?.proceduralWilderness&&entity.controller===null))add('fatal','invalid-local-controller',`${base}.controller`,String(entity?.controller));
+   if(s.localCampaign?.id===entity?.id&&entity?.ruler?.fictional&&(!entity.rulerPersonId||!s.world?.characters?.[entity.rulerPersonId]||s.world.characters[entity.rulerPersonId].faction!==entity.id))add('warning','invalid-local-city-ruler-character',`${base}.rulerPersonId`,String(entity.id));
    if(!Number.isFinite(entity?.militia)||entity.militia<0)add('fatal','invalid-local-militia',`${base}.militia`,String(entity?.militia));
    const strongmanForm=entity?.type!=='strongman'||factionIds.has(entity.legalSovereign)&&(
     !entity.independentFactionId&&entity.claimedSovereignty===false&&entity.government==='personal_following'||

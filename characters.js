@@ -94,6 +94,11 @@ export function successorFor(s,faction){
 // Separate offices survive ruler changes and remain stable across old saves.
 export function mauretanianSeatHolders(s){const seats=s.world?.constituentSeats?.mauretania||{};return {bocchus:seats.bocchus??'bocchus',bogud:seats.bogud??'bogud'}}
 export function assignSuccession(s,faction){
+ if(s.localCampaign?.id===faction){
+  const living=(s.world.leadership[faction]||[]).filter(id=>s.world.characters[id]?.alive&&s.world.characters[id]?.faction===faction);
+  s.world.leadership[faction]=living;
+  return living;
+ }
  const previous=s.world.leadership[faction]||[],current=previous.filter(id=>(s.world.characters[id]?.alive||s.world.characters[id]?.missing)&&s.world.characters[id].faction===faction&&(faction!=='han'||eligibleLiuImperial(s,id)));
  const model=successionModel(faction,s),imperial=['roman_principate','later_empire'].includes(model);
  if(model==='separate_kingdoms'){

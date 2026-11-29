@@ -2,7 +2,11 @@
 
 ## 当前审查状态（2026-11-29）
 
-下一轮审查增加两个月的自治停战谈判：宗主政权支付八国库，其中五国库为可退还的谈判款；拒绝或战局变化只耗三国库信使费。接受后仅结束双方战争，地方政权、村落、部曲、资源和战区法理归属都各自保留；停战期间不得直接围攻该独立宫廷。46 项相关地方与存档诊断检查通过，本轮托管浏览器及完整回归待提交后验收。
+本轮待提交的城邦人物更新，为玩家生成城邦增加持久人物身份、地方文化、家族记录和地图／人物档案一致的虚构画像，并提供地图档案入口。领袖去世后，只有家谱中真实存在、已成年且身在当地的子女能够继承；否则由议会暂管。城邦自治与原战区法理归属继续分离。地方战役专项检查通过 29/29；专门浏览器及完整回归待 GitHub 托管验收。29 日在已登录的 Cloudflare 控制台核对：项目连接指定 GitHub 仓库，以 `npm run build:pages` 构建至 `dist`，正式分支为 `main`，审查分支有独立预览。没有更改正式部署配置、旧 GitHub Pages 或仓库公开状态。预览主机名的 Web Analytics 归因仍缺乏可靠数据。
+
+已发布的审查提交 `f1e4fa6fc` 的[独立 Cloudflare 预览](https://53c2ef5d.spqr-can-you-save-rome.pages.dev/)成功部署。[Pages 公开目录审计](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46295643745)通过，571 个运行文件、7.31 MiB、最大单文件 1.09 MiB；[旧站到新预览的真实存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46295643704)通过罗马／汉朝存档与三个入口；[自治停战专项浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46295643889)和[完整规则与长期模拟](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46295643754)通过，后者为 1,891/1,891。三组综合长流程当时仍在运行。
+
+审查代码 `f1e4fa6fc` 增加两个月的自治停战谈判：宗主政权支付八国库，其中五国库为可退还的谈判款；拒绝或战局变化只耗三国库信使费。接受后仅结束双方战争，地方政权、村落、部曲、资源和战区法理归属都各自保留；停战期间不得直接围攻该独立宫廷。上述独立预览、公开目录、存档迁移、专项浏览器及完整回归已通过；三组综合长流程当时仍在运行。
 
 审查代码 `ba66c85a8` 增加按局势触发的地方家族自立：势力、部曲、村落民生、存粮、野心和宗主政权困境共同决定资格与有上限的成功率。失败耗费资源且不生成政权；成功建立有具名人物、独立账目、部曲、战争和防守目标的地方政权，同时保留原战区法理归属。创立者去世后，仅实际存在且在当地的成年子女可继承，否则由家族议事会暂管。[Cloudflare 独立预览](https://2dde8faf.spqr-can-you-save-rome.pages.dev/)已部署；[Pages 公开目录审计及三入口浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46294456047)通过，包含 571 个运行文件、7.30 MiB、最大单文件 1.09 MiB。[旧站至新站存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46294456057)通过罗马和汉朝存档、重复导入保护、未知键拒绝及每页单份分析脚本。[独立豪强浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46294456021)通过自立成败、存档、宫廷、部曲和法理归属。[完整规则及长期模拟](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46294456069)通过 1,889/1,889；三组综合长流程仍在执行。四份玩法说明仍有未完成部分，旧站与仓库公开状态保持不变。
 

@@ -103,6 +103,15 @@ const REGION_GROUP=Object.freeze({
  africa:'african',numidia:'african',mauretania:'african',
  egypt:'nile',egyptUpper:'nile'
 });
+const LOCAL_RULER_CULTURES=Object.freeze({
+ western:['Western Mediterranean local (game reconstruction)','西地中海地方文化（游戏复原）'],
+ iberian:['Iberian local (game reconstruction)','伊比利亚地方文化（游戏复原）'],
+ hellenic:['Greek-speaking local (game reconstruction)','希腊语地方文化（游戏复原）'],
+ eastern:['Eastern Mediterranean local (game reconstruction)','东地中海地方文化（游戏复原）'],
+ african:['North African local (game reconstruction)','北非地方文化（游戏复原）'],
+ nile:['Nile local (game reconstruction)','尼罗河流域地方文化（游戏复原）']
+});
+export const localRulerCulture=theater=>LOCAL_RULER_CULTURES[REGION_GROUP[theater]]||['Regional local (game reconstruction)','地方文化（游戏复原）'];
 // Gameplay weights for broad geography, not claims about attested population
 // or borders. Sparse theaters can still be drawn, but have fewer candidates.
 const DEFAULT_GENERATION_PROFILE=Object.freeze({political:1,village:1,nomad:1,wilderness:1,population:1,food:1,trade:1,city_state:1,microstate:1,tribe:1,strongman:1});

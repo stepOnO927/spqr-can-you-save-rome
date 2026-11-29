@@ -756,10 +756,10 @@ function renderLocalEntity(city){
   bindLocalCouncil(panel,state,()=>{renderHud();renderArmies();showCity(city)});
   return;
  }
- if(localEntity(state,generatedId)?.procedural){const entity=localEntity(state,generatedId),render=entity.type==='village'?renderVillage:entity.type==='wilderness'?renderWildernessEntity:renderTribalEntity;render({state,id:generatedId,actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)}});return}
+ if(localEntity(state,generatedId)?.procedural){const entity=localEntity(state,generatedId),render=entity.type==='village'?renderVillage:entity.type==='wilderness'?renderWildernessEntity:renderTribalEntity;render({state,id:generatedId,actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)},onShowCharacter:id=>characterUI.show(id)});return}
  if(city.name==='RAVENNA FARMS'){renderVillage({state,id:'ravenna-farms',actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)}});return}
  const regionalPolity={BIBRACTE:'bibracte',SAMOSATA:'commagene'}[city.name];
- if(regionalPolity){renderTribalEntity({state,id:regionalPolity,actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)}});return}
+ if(regionalPolity){renderTribalEntity({state,id:regionalPolity,actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)},onShowCharacter:id=>characterUI.show(id)});return}
  const romanTown={ARIMINUM:'ariminum',IGUVIUM:'iguvium',AUXIMUM:'auximum',FIRMUM:'firmum',CORFINIUM:'corfinium',CAPUA:'capua',BRUNDISIUM:'brundisium'}[city.name];
  if(romanTown){renderRomanTown(city,romanTown);return}
  if(city.name!=='MASSILIA')return;

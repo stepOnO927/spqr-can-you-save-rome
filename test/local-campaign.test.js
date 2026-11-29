@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign} from '../local-campaign.js';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler} from '../local-campaign.js';
+import {createFictionalPerson} from '../dynasties.js';
+import {assignSuccession} from '../characters.js';
+import {localCareerPortraitUrl,localRulerPortraitUrl} from '../local-ruler-portrait.js';
+import {FACTIONS} from '../data.js?v=world-main-merge-1';
+import {inspectState} from '../inspector-diagnostics.js';
 import {receivedMail} from '../epistulae.js';
 import {armyExpeditionSupply} from '../expedition-supply.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
@@ -11,6 +16,73 @@ import {localCouncilHtml} from '../local-campaign-ui.js';
 import {localEntity,advanceLocalEntities,advanceLocalTrade} from '../local-polities.js';
 
 const opening=(difficulty='standard')=>{const state=configureStartingDifficulty(newGame('caesar'),difficulty,false,{localSeed:2});const city=playableLocalCities(state).find(entity=>entity.procedural);assert.ok(city);const host=state.regions.find(region=>region.id===city.theater);const owner=host.owner;startLocalCampaign(state,city.id);return {state,city,host,owner}};
+
+test('a playable fictional city leader has one saved character, culture, family and matching portrait',()=>{
+ const {state,city,host,owner}=opening(),id=city.rulerPersonId,person=state.world.characters[id];
+ assert.ok(id&&person&&person.alive);assert.equal(person.faction,city.id);assert.equal(person.location,city.theater);
+ assert.deepEqual(state.world.leadership[city.id],[id]);assert.equal(state.world.dynasties.catalog[id].name[0],city.ruler.name[0]);
+ assert.match(state.world.dynasties.catalog[id].culture[0],/game reconstruction/);
+ assert.equal(localCareerPortraitUrl(state,id),localRulerPortraitUrl(city.ruler.id));
+ const saved=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(localCampaignCity(saved).rulerPersonId,id);assert.deepEqual(saved.world.leadership[city.id],[id]);
+ assert.equal(localCareerPortraitUrl(saved,id),localRulerPortraitUrl(city.ruler.id));
+ assert.equal(host.owner,owner);assert.equal(inspectState(saved).filter(item=>item.severity==='fatal').length,0);
+});
+
+test('a deceased city leader leaves a council until an existing adult child is present locally',()=>{
+ const {state,city,host,owner}=opening(),founder=state.world.characters[city.rulerPersonId],oldRuler=city.ruler.id;
+ createFictionalPerson(state,{name:['Absent city child','外地城邦子女'],faction:city.id,birthYear:state.year-26,parents:[founder.id],location:'roma'});
+ createFictionalPerson(state,{name:['Minor city child','未成年城邦子女'],faction:city.id,birthYear:state.year-13,parents:[founder.id],location:city.theater});
+ founder.alive=false;founder.health='deceased';founder.deathYear=state.year;founder.deathMonth=state.month;
+ assignSuccession(state,city.id);reconcileLocalCampaignRuler(state);
+ assert.deepEqual(state.world.leadership[city.id],[]);assert.equal(state.world.localRulers[oldRuler].alive,false);
+ assert.deepEqual(FACTIONS[city.id].ruler,['City council','城邦议会']);assert.equal(host.owner,owner);
+ const adult=createFictionalPerson(state,{name:['Local city heir','当地城邦继承人'],faction:city.id,birthYear:state.year-22,parents:[founder.id],location:city.theater});
+ reconcileLocalCampaignRuler(state);
+ assert.deepEqual(state.world.leadership[city.id],[adult]);assert.equal(city.rulerPersonId,adult);
+ assert.equal(city.ruler.name[0],'Local city heir');assert.equal(city.lastSuccession.successorPersonId,adult);
+ assert.equal(localCareerPortraitUrl(state,adult),localRulerPortraitUrl(city.ruler.id));
+ assert.equal(host.owner,owner);assert.equal(city.controller,city.id);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(localCampaignCity(saved).rulerPersonId,adult);assert.deepEqual(saved.world.leadership[city.id],[adult]);
+ assert.equal(inspectState(saved).filter(item=>item.severity==='fatal').length,0);
+});
+
+test('a normal city turn records leader death without appointing a minor or remote child',()=>{
+ const {state,city,host,owner}=opening(),founder=state.world.characters[city.rulerPersonId];
+ createFictionalPerson(state,{name:['Remote adult','外地成年子女'],faction:city.id,birthYear:state.year-26,parents:[founder.id],location:'roma'});
+ createFictionalPerson(state,{name:['Local minor','当地未成年子女'],faction:city.id,birthYear:state.year-15,parents:[founder.id],location:city.theater});
+ founder.health='deceased';tick(state);
+ assert.equal(founder.alive,false);assert.deepEqual(state.world.leadership[city.id],[]);
+ assert.equal(state.world.localRulers[city.ruler.id].alive,false);
+ assert.deepEqual(FACTIONS[city.id].ruler,['City council','城邦议会']);
+ assert.equal(host.owner,owner);assert.equal(city.controller,city.id);
+ assert.equal(inspectState(state).filter(item=>item.code==='invalid-local-city-ruler-character').length,0);
+});
+
+test('an older city save without a ruler character gains one stable identity on upgrade',()=>{
+ const {state,city}=opening(),former=city.rulerPersonId;
+ delete city.rulerPersonId;delete state.world.characters[former];delete state.world.dynasties.catalog[former];
+ state.world.leadership[city.id]=[];delete state.world.dynasties.rulingHouses[city.id];
+ const upgraded=upgradeSave(JSON.parse(JSON.stringify(state))),restored=localCampaignCity(upgraded),id=restored.rulerPersonId;
+ assert.ok(id&&id!==former);assert.equal(upgraded.world.characters[id].faction,city.id);
+ assert.deepEqual(upgraded.world.leadership[city.id],[id]);
+ const again=upgradeSave(JSON.parse(JSON.stringify(upgraded)));
+ assert.equal(localCampaignCity(again).rulerPersonId,id);
+ assert.equal(Object.values(again.world.characters).filter(person=>person.localOrigin===city.id&&person.localRulerId===city.ruler.id).length,1);
+});
+
+test('an ordinary city turn elevates only a recorded adult child present in the local court',()=>{
+ const {state,city,host,owner}=opening(),founder=state.world.characters[city.rulerPersonId];
+ createFictionalPerson(state,{name:['Remote city adult','外地城邦成年子女'],faction:city.id,birthYear:state.year-27,parents:[founder.id],location:'roma'});
+ createFictionalPerson(state,{name:['Young city child','年幼城邦子女'],faction:city.id,birthYear:state.year-14,parents:[founder.id],location:city.theater});
+ const adult=createFictionalPerson(state,{name:['Present city adult','在场城邦成年子女'],faction:city.id,birthYear:state.year-22,parents:[founder.id],location:city.theater});
+ founder.health='deceased';tick(state);
+ assert.equal(city.rulerPersonId,adult);assert.deepEqual(state.world.leadership[city.id],[adult]);
+ assert.equal(city.ruler.name[0],'Present city adult');assert.equal(city.lastSuccession.kind,'adult_child');
+ assert.equal(host.owner,owner);assert.equal(city.controller,city.id);
+ assert.equal(inspectState(state).filter(item=>item.severity==='fatal').length,0);
+});
 
 test('generated city is a playable site without transferring its host theater',()=>{
  const {state,city,host,owner}=opening(),f=state.factions[state.player];

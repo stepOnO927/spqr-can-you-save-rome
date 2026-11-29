@@ -236,7 +236,7 @@ jobs:
 
   strongman-career:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -249,6 +249,7 @@ jobs:
           for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
           timeout 240s node tools/strongman-charter-smoke.mjs
           timeout 240s node tools/strongman-independence-smoke.mjs
+          timeout 240s node tools/local-city-leader-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -4,6 +4,8 @@ import {initializeControlKnowledge,reportedControl} from './control-intelligence
 import {initializeLocalDiscovery,localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
+import {localRulerCulture} from './local-generation.js?v=world-main-merge-1';
 
 const date=state=>state.year*12+state.month;
 const relation=(state,a,b)=>state.relations[[a,b].sort().join(':')]??0;
@@ -32,8 +34,54 @@ const peerRouteOpen=(state,city,peer)=>{
 export function registerLocalCampaign(state){
  const city=localCampaignCity(state);
  if(!city||!state.factions?.[city.id])return false;
- FACTIONS[city.id]={name:[...city.name],short:[...city.name],color:'#d3ad67',ruler:[...city.ruler.name]};
+ const alive=state.world?.localRulers?.[city.ruler?.id]?.alive!==false;
+ FACTIONS[city.id]={name:[...city.name],short:[...city.name],color:'#d3ad67',ruler:alive?[...city.ruler.name]:['City council','城邦议会']};
  return true;
+}
+
+export function ensureLocalCampaignRulerCharacter(state){
+ const city=localCampaignCity(state);if(!city||!city.ruler?.fictional)return null;
+ if(city.rulerPersonId&&state.world?.characters?.[city.rulerPersonId])return city.rulerPersonId;
+ const id=createFictionalPerson(state,{name:[...city.ruler.name],faction:city.id,birthYear:city.ruler.birthYear,
+  location:city.theater,homeland:city.theater,culture:localRulerCulture(city.theater),
+  role:['Fictional local council leader','本局虚构的地方议会领袖'],origin:'institution_recruit',personalitySeed:city.seed});
+ const person=state.world.characters[id];person.localOrigin=city.id;person.localRulerId=city.ruler.id;
+ person.influence=Math.min(90,40+city.strategy*8);person.loyalty=70;
+ city.rulerPersonId=id;state.world.leadership[city.id]=[id];
+ state.world.dynasties.rulingHouses||={};state.world.dynasties.rulingHouses[city.id]=person.familyId;
+ registerLocalCampaign(state);
+ return id;
+}
+
+export function reconcileLocalCampaignRuler(state){
+ const city=localCampaignCity(state);if(!city?.rulerPersonId)return state;
+ const prior=state.world.characters[city.rulerPersonId],registry=state.world.localRulers?.[city.ruler.id];
+ state.world.leadership[city.id]=(state.world.leadership[city.id]||[]).filter(id=>state.world.characters[id]?.alive&&state.world.characters[id]?.faction===city.id);
+ if(prior?.alive===false&&registry?.alive!==false){
+  registry.alive=false;city.lastRulerDeathAt={year:prior.deathYear??state.year,month:prior.deathMonth??state.month};
+ }
+ let nextId=(state.world.leadership[city.id]||[]).find(id=>state.world.characters[id]?.alive&&state.world.characters[id]?.faction===city.id);
+ if(!nextId&&prior?.alive===false){
+  const heir=(prior.children||[]).map(id=>state.world.characters[id]).filter(child=>
+   child?.alive&&!child.missing&&!child.travel&&!['seriously_ill','dying','deceased'].includes(child.health)&&
+   child.parents?.includes(prior.id)&&Number.isInteger(child.birthYear)&&state.year-child.birthYear>=18&&
+   child.faction===city.id&&child.location===city.theater&&
+   Array.isArray(state.world.dynasties?.catalog?.[child.id]?.name)&&state.world.dynasties.catalog[child.id].name.length===2
+  ).sort((a,b)=>a.birthYear-b.birthYear||a.id.localeCompare(b.id))[0];
+  if(heir){nextId=heir.id;state.world.leadership[city.id]=[nextId]}
+ }
+ if(nextId&&nextId!==city.rulerPersonId){
+  const next=state.world.characters[nextId],profile=state.world.dynasties?.catalog?.[nextId];
+  if(!profile?.fictional||!Array.isArray(profile.name)||profile.name.length!==2)return state;
+  const predecessor={id:city.ruler.id,name:[...city.ruler.name],...(prior?.alive===false?city.lastRulerDeathAt||{}:{})};
+  city.ruler={id:`${city.ruler.id}:heir:${nextId}`,name:[...profile.name],birthYear:next.birthYear,personality:'pragmatic',fictional:true};
+  city.rulerPersonId=nextId;next.localOrigin=city.id;next.localRulerId=city.ruler.id;
+  state.world.localRulers[city.ruler.id]={...city.ruler,polityId:city.id,alive:true,source:null};
+  city.lastSuccession={kind:prior?.alive===false?'adult_child':'council_choice',predecessor,successorId:city.ruler.id,successorPersonId:nextId,year:state.year,month:state.month};
+  state.world.dynasties.rulingHouses||={};state.world.dynasties.rulingHouses[city.id]=next.familyId;
+  delete city.lastRulerDeathAt;
+ }
+ registerLocalCampaign(state);return state;
 }
 
 export function startLocalCampaign(state,id){
@@ -47,6 +95,7 @@ export function startLocalCampaign(state,id){
  state.factions[id]={treasury:city.treasury,food:city.food,manpower:Math.floor(city.population*.05),stability:65,legitimacy:60,tax:'normal',research:0};
  state.armies.push({id:`local-field:${id}`,name:['City militia','城邦民兵'],owner:id,region:city.theater,men:field,morale:62,skill:Math.max(1,Math.floor(city.strategy/2)),experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
  state.world.leadership[id]=[];
+ ensureLocalCampaignRulerCharacter(state);
  state.knowledge[id]=Object.fromEntries(Object.keys(state.factions).map(target=>[target,{reportedLeaders:[],reports:[],sightings:{}}]));
  for(const targets of Object.values(state.knowledge))targets[id]||={reportedLeaders:[],reports:[],sightings:{}};
  initializeControlKnowledge(state);initializeLocalDiscovery(state);
