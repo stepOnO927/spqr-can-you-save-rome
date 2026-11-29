@@ -7,7 +7,8 @@ import {fileURLToPath} from 'node:url';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 
-const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const softwareArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'];
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox',...(process.env.SPQR_BENCH_NATIVE_GPU==='1'?[]:softwareArgs)]});
 const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const errors=[],tiles={ok:0,httpError:0,failed:0,cancelled:0};
@@ -71,7 +72,7 @@ try{
  await page.locator('#relief-toggle').click();assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),'true');
  assert.ok(idle.frames>0,'idle sample must contain observations');
  assert.deepEqual(errors,[],'uncaught browser errors');
- const report={note:'Browser requestAnimationFrame callback cadence, not presented-frame timing; results depend on runner load, software renderer and local file cache.',viewport:{width:1920,height:1080,deviceScaleFactor:1},environment:{platform:os.platform(),architecture:os.arch(),cpu:os.cpus()[0]?.model,browser:browser.version(),renderer},tileRequests:tiles,scenarios:{idle,fullRelief,reducedRelief},pageErrors:errors};
+ const report={note:'Browser requestAnimationFrame callback cadence, not presented-frame timing; results depend on runner load, graphics renderer and local file cache.',viewport:{width:1920,height:1080,deviceScaleFactor:1},environment:{platform:os.platform(),architecture:os.arch(),cpu:os.cpus()[0]?.model,browser:browser.version(),renderer},tileRequests:tiles,scenarios:{idle,fullRelief,reducedRelief},pageErrors:errors};
  await writeFile(process.env.SPQR_BENCH_OUTPUT||'map-benchmark.json',JSON.stringify(report,null,2)+'\n');
  console.log(JSON.stringify(report,null,2));
 }finally{await browser.close()}
