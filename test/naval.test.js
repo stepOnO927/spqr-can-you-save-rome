@@ -2045,6 +2045,18 @@ test('AI keeps a quiet wartime patrol on station without a higher-priority missi
  advanceNaval(s);
  assert.equal(fleet.order?.kind,'patrol');
 });
+test('AI escorts a dated pirate-hit merchant route before returning a quiet peacetime patrol',()=>{
+ const s=newGrandGame('egypt'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ s.wars=[];s.armies=s.armies.filter(a=>a.owner!=='senate');s.factions.senate.treasury=500;
+ const route=s.naval.routes.find(r=>r.id==='levant-luxury');
+ s.naval.routes=[route];s.naval.voyages=[];
+ for(const pirate of s.naval.pirates){pirate.pressure=0;pirate.ships=0}
+ route.last={year:s.year,month:s.month,reason:'piracy',security:30};
+ assert.equal(orderFleet(s,'senate',fleet.id,'patrol','adriatic').ok,true);
+ advanceNaval(s);
+ assert.equal(fleet.order?.kind,'escort');
+ assert.equal(fleet.order?.target,route.id);
+});
 test('AI leaves a quiet patrol to escort its own newly raided merchant route',()=>{
  const s=newGrandGame('caesar'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic'),merchant=structuredClone(fleet),raider=s.naval.fleets.find(f=>f.owner==='caesar');
  s.armies=s.armies.filter(a=>a.owner!=='senate');s.factions.senate.treasury=500;s.factions.senate.food=100;
