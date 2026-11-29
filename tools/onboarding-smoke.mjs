@@ -9,7 +9,7 @@ try{
  await page.locator('#setup-language').click();
  await page.locator('[data-slot="load"]').click();assert.match(await page.locator('.setup-feedback').innerText(),/空/);
  await page.locator('.setup-advanced').evaluate(el=>el.open=true);await page.locator('#faction-choice').selectOption('senate');await page.locator('.setup-advanced').evaluate(el=>el.open=true);await page.locator('#campaign-difficulty').selectOption('hard');await page.locator('.setup-advanced').evaluate(el=>el.open=true);await page.locator('#campaign-handicap').check();await page.locator('#start-campaign').click();
- await page.waitForURL('**/map-lab/');await page.locator('#return-campaign').click();await page.waitForURL(base+'/');
+ assert.equal(new URL(page.url()).pathname,'/','starting a campaign stays in the integrated campaign view');
  await page.locator('.experience-strip').waitFor();assert.match(await page.locator('.experience-lesson').innerText(),/战区/);
  await page.locator('#region-choice').selectOption('roma');
  await page.locator('[data-army="italy"]').first().click();

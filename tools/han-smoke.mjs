@@ -20,6 +20,8 @@ try{
  await page.locator('#faction-choice').selectOption('han');
  assert.equal(await page.locator('#faction-choice').inputValue(),'han');
  await page.locator('#start-campaign').click();
+ assert.equal(new URL(page.url()).pathname,'/','Han starts in the integrated campaign view');
+ await page.locator('#open-atlas').click();
  await page.waitForURL('**/map-lab/');
  await page.locator('[data-theater="hanGuanzhong"]').waitFor();
  await page.locator('[data-theater="shanshanOasis"]').waitFor();
