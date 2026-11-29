@@ -35,6 +35,8 @@ async function open(address) {
 
 try {
  const roman = await open(route(source));
+ await roman.locator('.setup-advanced').evaluate(element=>element.open=true);
+ await roman.locator('#campaign-guide').uncheck();
  await roman.locator('#start-campaign').click();
  await roman.locator('#step:visible, #advance:visible').first().waitFor();
  console.log(`Roman source entry: ${new URL(roman.url()).pathname}`);
@@ -42,7 +44,7 @@ try {
  else await roman.locator('#step').click();
  await roman.locator('#save').evaluate(button => button.click());
  const romanSave = await roman.evaluate(() => localStorage.getItem('spqr-save-1'));
- assert.ok(romanSave?.includes('"regions"'), 'Roman save was created on the current Pages domain');
+ assert.ok(romanSave?.includes('"regions"'), `Roman save was created on the current Pages domain; keys: ${await roman.evaluate(() => Object.keys(localStorage).filter(key=>key.startsWith('spqr-')).join(', '))}`);
 
  const han = await open(route(source, 'han/'));
  await han.locator('#begin').click();
