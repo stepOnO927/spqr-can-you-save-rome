@@ -22,6 +22,17 @@ const waterLabels=async()=>page.evaluate(()=>{
  const coast=document.querySelector('#landclip path');
  return [...document.querySelectorAll('.grand-region-label')].filter(el=>!coast.isPointInFill(new DOMPoint(Number(el.getAttribute('x')),Number(el.getAttribute('y'))-4))).map(el=>el.textContent);
 });
+const placeCollisions=async()=>page.evaluate(()=>{
+ const map=document.querySelector('#map-svg').getBoundingClientRect();
+ const labels=[...document.querySelectorAll('.grand-place text')].map(el=>({name:el.textContent,box:el.getBoundingClientRect()}))
+  .filter(({box})=>box.width>0&&box.height>0&&box.left>=map.left&&box.right<=map.right&&box.top>=map.top&&box.bottom<=map.bottom);
+ const overlaps=[];
+ for(let i=0;i<labels.length;i++)for(let j=i+1;j<labels.length;j++){
+  const a=labels[i],b=labels[j];
+  if(a.box.left<b.box.right-1&&b.box.left<a.box.right-1&&a.box.top<b.box.bottom-1&&b.box.top<a.box.bottom-1)overlaps.push([a.name,b.name]);
+ }
+ return overlaps;
+});
 try{
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
@@ -30,7 +41,7 @@ try{
   const pathname=url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname;
   const file=resolve(root,'.'+pathname);
   if(!file.startsWith(root+sep))return route.abort();
-  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
+  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}
   catch{await route.fulfill({status:404,body:'Not found'})}
  });
@@ -41,7 +52,7 @@ try{
  await page.waitForURL('http://spqr.test/');
  await page.locator('.grand-region-label').first().waitFor();
  const label=page.locator('.grand-region-label').first();
- assert.equal(await label.evaluate(el=>getComputedStyle(el).strokeWidth),'1.5px');
+ assert.equal(await label.evaluate(el=>getComputedStyle(el).strokeWidth),'2px');
  const englishCollisions=await collisions();
  const englishWater=await waterLabels();
  assert.deepEqual(englishCollisions,[]);
@@ -62,9 +73,14 @@ try{
  const place=page.locator('.grand-place text').first();
  await place.waitFor();
  assert.equal(await place.evaluate(el=>getComputedStyle(el).strokeWidth),'1.2px');
+ assert.deepEqual(await placeCollisions(),[],'Chinese close-map place labels must not overlap');
  await page.screenshot({path:resolve(output,'chinese-local.png')});
+ await page.locator('#lang').click();
+ assert.deepEqual(await placeCollisions(),[],'English close-map place labels must not overlap');
+ await page.locator('#lang').click();
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.deepEqual(await placeCollisions(),[],'mobile close-map place labels must not overlap');
  await page.screenshot({path:resolve(output,'mobile.png')});
  await page.setViewportSize({width:1440,height:900});
  for(let i=0;i<4;i++)await page.locator('#zoom-out').click();
