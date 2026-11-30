@@ -84,6 +84,30 @@ test('one seeded microstate never weakens when difficulty rises',()=>{
  }
 });
 
+test('seeded independent villages gain bounded people, food and wealth with difficulty',()=>{
+ const sites=new Set(INDEPENDENT_VILLAGE_SITES.map(site=>site.theater));
+ for(const seed of [1,42,87,305419896]){
+  const previous=new Map();let count=0;
+  for(const mode of ['travel','beginner','standard','hard','expert']){
+   const villages=generatedIndependentVillages(seed,mode,sites);
+   assert.ok(villages.length>=count);
+   count=villages.length;
+   for(const village of villages){
+    const prior=previous.get(village.id);
+    if(prior){
+     assert.deepEqual(village.name,prior.name);
+     assert.ok(village.village.population>=prior.village.population);
+     assert.ok(village.village.storedFood>=prior.village.storedFood);
+     assert.ok(village.treasury>=prior.treasury);
+    }
+    assert.ok(village.treasury>=2);
+    assert.ok(village.village.storedFood<=12,'local storage remains finite');
+    previous.set(village.id,village);
+   }
+  }
+ }
+});
+
 test('difficulty raises generated polity counts and coherent population, militia and resource bands',()=>{
  const modes=['travel','beginner','standard','hard','expert'];
  for(const seed of [1,42,305419896,4000000000]){

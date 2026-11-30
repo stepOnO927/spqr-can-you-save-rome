@@ -263,7 +263,7 @@ export function generatedIndependentVillages(seed,difficulty,availableTheaters){
   return {id:`generated-independent-village:${site.theater}`,type:'village',theater:site.theater,coordinates:[...site.coordinates],
    name,historical:false,procedural:true,proceduralVillage:true,proceduralIndependentVillage:true,spatialAccuracy:'fictional_approximate_point',
    description:['Fictional village generated for this campaign. Its approximate point, people and production do not assert a historical settlement or independent territory.','本局生成的架空村落。地点、人口与生产均为模拟，不表示真实历史聚落或独立领土。'],
-   militia:0,fort:0,treasury:integer(rng,2,6),food:storedFood,seed:integer(rng,0,0xffffffff),
+   militia:0,fort:0,treasury:Math.max(2,Math.round(integer(rng,2,6)*band.wealth*regional.trade)),food:storedFood,seed:integer(rng,0,0xffffffff),
    village:{population,leader:[`Elder ${head[0]}`,`${head[1]}村长`],specialty:site.theater==='numidia'||site.theater==='media'?['pastoral food','畜牧食物']:['grain','谷物'],storedFood,
     foodProduction:foodNeed+1,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,
     satisfaction:integer(rng,55,75),security:integer(rng,50,70),marketAccess:integer(rng,35,65),project:null,localIssue:null}};
