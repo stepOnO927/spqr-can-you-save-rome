@@ -48,3 +48,51 @@ jobs:
           apiToken: ${{ steps.cf_token.outputs.value }}
           workingDirectory: analytics-worker
           command: deploy
+      - name: Verify live Worker, D1 storage, CORS, and admin lock
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { randomUUID } from 'node:crypto';
+          import { setTimeout as delay } from 'node:timers/promises';
+
+          const base = 'https://spqr-analytics.stephenchu927.workers.dev';
+          const origin = 'https://stepono927.github.io';
+          const payload = {
+            sessionId: randomUUID(),
+            channel: 'staging',
+            sequence: 1,
+            releaseVersion: 'deploy-smoke',
+            context: {},
+            totals: { pageMs: 0, foregroundMs: 0, activeMs: 0, actions: 0 },
+            turns: 0,
+            events: []
+          };
+          const send = () => fetch(base + '/api/session', {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          let response;
+          for (let attempt = 0; attempt < 20; attempt++) {
+            try {
+              response = await send();
+              if (response.status === 200) break;
+            } catch {}
+            await delay(1000);
+          }
+          assert.equal(response?.status, 200, 'Live staging session could not be stored in D1');
+          assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
+          assert.deepEqual(await response.json(), { ok: true });
+          response = await send();
+          assert.equal(response.status, 200);
+          assert.deepEqual(await response.json(), { ok: true, ignored: true });
+          response = await fetch(base + '/api/session', {
+            method: 'OPTIONS',
+            headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' }
+          });
+          assert.equal(response.status, 204);
+          assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
+          response = await fetch(base + '/admin/summary');
+          assert.equal(response.status, 401);
+          console.log('Live Worker and D1 smoke passed; staging test session:', payload.sessionId);
+          NODE
