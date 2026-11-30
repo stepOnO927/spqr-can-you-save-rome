@@ -10,7 +10,7 @@ try{
  await page.goto(base+'/han/',{waitUntil:'domcontentloaded'});
  await page.locator('#factionSelect').selectOption('han');await page.locator('#begin').click();
  await page.locator('#camera').selectOption('han');
- await page.locator('#map g.seat-g[data-region="chu"]').click();
+ await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
  const house=page.locator('.han-princely-kingdom'),official=page.locator('.han-regional-administrator');
  assert.match(await house.innerText(),/Han princely kingdom.*Liu Xiao.*imperial court/s);
  assert.match(await official.innerText(),/Kingdom chancellor/);
@@ -26,7 +26,7 @@ try{
  assert.ok(saved.regions.find(r=>r.id==='chu').loyalty>62);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();
  await page.locator('#camera').selectOption('han');
- await page.locator('#map g.seat-g[data-region="chu"]').click();
+ await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
  assert.match(await house.innerText(),/Liu Xiao.*Household treasury.*3/s);
  assert.equal(await page.locator('#han-royal-relief').isDisabled(),true);
  assert.deepEqual(errors,[]);
