@@ -301,12 +301,15 @@ try{
    if(elapsedMonths%6===0){
     const ownFleet=state.naval.fleets.find(f=>f.id===fleet),route=state.naval.routes.find(r=>r.id==='egypt-italy');
     snapshots.push({elapsedMonths,date:`${state.year}/${state.month}`,treasury:state.factions.senate.treasury,food:state.factions.senate.food,territories:state.regions.filter(r=>r.owner==='senate').length,fleet:{port:ownFleet?.port,zone:ownFleet?.zone,hull:ownFleet?.hull,supply:ownFleet?.supply,sailors:ownFleet?.sailors,order:ownFleet?.order?.kind},grainTrade:route?.last?.reason,tradeRoutes:state.naval.routes.map(route=>({id:route.id,reason:route.last?.reason,amount:route.last?.amount,origin:route.from,destination:route.to})),deliveredCargo,tradeMonths,navalBattles:state.naval.reports.filter(r=>r.kind==='battle').length,pirateClashes:state.naval.reports.filter(r=>r.kind==='pirate-clash').length});
-    if(elapsedMonths===24){
+    if([24,60].includes(elapsedMonths)){
      const date=await page.locator('#turn-date').innerText(),reports=state.naval.reports.map(r=>r.id);
+     const beforeReload={treasury:state.factions.senate.treasury,harbor:[...state.regions.find(r=>r.id==='t075').buildings],hull:ownFleet.hull};
      await page.locator('#load').click();
      assert.equal(await page.locator('#turn-date').innerText(),date);
      const restored=await saved();assert.deepEqual(restored.naval.reports.map(r=>r.id),reports);
-     timeline.push({event:'two-year naval save reloaded',date});
+     assert.deepEqual({treasury:restored.factions.senate.treasury,harbor:restored.regions.find(r=>r.id==='t075').buildings,hull:restored.naval.fleets.find(f=>f.id===fleet).hull},beforeReload);
+     if(elapsedMonths===60)assert.ok(beforeReload.harbor.includes('shipyard')&&repairProof,'the rebuilt shipyard and actual repairs must survive the five-year reload');
+     timeline.push({event:elapsedMonths===24?'two-year naval save reloaded':'rebuilt shipyard and repaired fleet reloaded',date});
     }
    }
   }
