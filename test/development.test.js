@@ -290,8 +290,11 @@ test('period engineering references name the checked source instead of only its 
  assert.match(bridge.context[1],/西科里斯河.*模拟数值/);
  assert.match(developmentPanel(newGrandGame('senate'),'en','material'),/Caesar records bridges over the Sicoris/);
  assert.match(developmentPanel(newGrandGame('senate'),'zh','material'),/凯撒记载前49年西科里斯河上的桥梁/);
- assert.match(dam.context[0],/Alyzia.*mid-fourth to third century BCE/);
- assert.match(dam.context[1],/阿利齐亚.*前4世纪中叶至前3世纪/);
+ assert.match(dam.context[0],/published estimate.*Alyzia.*mid-fourth and third centuries BCE.*date and original purpose remain debated/);
+ assert.match(dam.context[1],/研究估计.*阿利齐亚.*前4世纪中叶至前3世纪.*年代和原用途仍有争议/);
+ const damBuilding=BUILDINGS.find(x=>x.id==='dam');
+ assert.match(damBuilding.context[0],/date and original purpose remain debated/);
+ assert.match(damBuilding.context[1],/年代与原用途仍有争议/);
  assert.doesNotMatch(dam.context.join(' '),/Alcantarilla|阿尔坎塔里利亚/);
 });
 
