@@ -422,9 +422,12 @@ function renderLeaders(){
    return distance(a)-distance(b)||a.id.localeCompare(b.id);
   })[0];
   const ids=id===state.player?state.world.leadership[id]:knownLeaders(state,state.player,id),el=document.createElement('button');
+  const ruler=ids.map(cid=>n(CHARACTER_CATALOG[cid]?.name)).filter(Boolean).join(' · ')||(lang==='zh'?'领袖未知':'Leader unknown');
+  const caption=n(leadershipTitle(id,ids))+' · '+ruler;
   el.className='leader-map-label';el.dataset.faction=id;el.dataset.anchor=anchor.id;
-  el.innerHTML=`${factionMark(id,'insignia')}<span><strong>${esc(n(FACTIONS[id].short))}</strong><small>${esc(n(leadershipTitle(id,ids))+' · '+(ids.map(cid=>n(CHARACTER_CATALOG[cid]?.name)).filter(Boolean).join(' · ')||(lang==='zh'?'领袖未知':'Leader unknown')))}</small></span>`;
-  el.title=lang==='zh'?'标在当前控制区；领袖传闻可能过时。点击查看。':'Placed in currently controlled territory; ruler reports may be outdated. Click to inspect.';
+  el.innerHTML=`${factionMark(id,'insignia')}<span><strong>${esc(n(FACTIONS[id].short))}</strong><small>${esc(caption)}</small></span>`;
+  el.setAttribute('aria-label',n(FACTIONS[id].short)+' · '+caption);
+  el.title=n(FACTIONS[id].short)+' · '+(lang==='zh'?'标在当前控制区；领袖传闻可能过时。点击查看。':'Placed in currently controlled territory; ruler reports may be outdated. Click to inspect.');
   el.onclick=e=>{e.stopPropagation();showFaction(id)};
   leaderMarkers.push(marker(el,namedPoints[anchor.id],'bottom'));
  }
@@ -432,9 +435,20 @@ function renderLeaders(){
 }
 function clipLeaderLabels(){
  const view=map.getContainer().getBoundingClientRect();
+ const placed=[];
+ const overlap=(a,b)=>a.left<b.right+3&&a.right+3>b.left&&a.top<b.bottom+3&&a.bottom+3>b.top;
  for(const element of document.querySelectorAll('.leader-map-label')){
-  const box=element.getBoundingClientRect();
-  element.style.visibility=box.left>=view.left+4&&box.right<=view.right-4&&box.top>=view.top+4&&box.bottom<=view.bottom-4?'visible':'hidden';
+  element.classList.remove('near-leader');
+  element.style.visibility='visible';
+  if(getComputedStyle(element).display==='none')continue;
+  let box=element.getBoundingClientRect();
+  if(placed.some(other=>overlap(box,other))&&document.body.classList.contains('leader-overview')){
+   element.classList.add('near-leader');
+   box=element.getBoundingClientRect();
+  }
+  const onMap=box.left>=view.left+4&&box.right<=view.right-4&&box.top>=view.top+4&&box.bottom<=view.bottom-4;
+  element.style.visibility=onMap&&!placed.some(other=>overlap(box,other))?'visible':'hidden';
+  if(element.style.visibility==='visible')placed.push(box);
  }
 }
 map.on('moveend',clipLeaderLabels);
@@ -745,9 +759,10 @@ map.on('load',()=>{
    element.classList.toggle('near-army',nearArmy&&!besideArmy);
    element.classList.toggle('beside-army',besideArmy);
    element.classList.remove('near-site');
-   // The Alexandria name and Egypt's overview banner share one anchor.
+   // Overview banners and major city names share a geographical anchor.
    const besideOverviewBanner=site.id==='egypt'&&zoom<4.8&&document.body.classList.contains('atlas-focus');
-   if(typeof marker.setOffset==='function')marker.setOffset(besideArmy?[-element.offsetWidth-14,30]:besideOverviewBanner?[12,18]:[0,0]);
+   const besideRomanBanner=['roma','cisalpine'].includes(site.id)&&zoom<4.8&&document.body.classList.contains('atlas-focus');
+   if(typeof marker.setOffset==='function')marker.setOffset(besideArmy?[-element.offsetWidth-14,30]:besideOverviewBanner?[12,18]:besideRomanBanner?[22,0]:[0,0]);
   }
   if(!state.grandMap||zoom<6.2)return;
   const viewport=map.getContainer().getBoundingClientRect(),placed=[];

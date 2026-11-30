@@ -103,6 +103,16 @@ try{
  const caption=await page.locator('#atlas-caption').boundingBox(),controls=await page.locator('.map-controls').boundingBox();
  assert.ok(caption.x+caption.width+5<=controls.x,`Focus caption overlaps map controls: ${JSON.stringify({caption,controls})}`);
  await ready();await page.waitForTimeout(750);
+ if(customCenter&&trialZoom<=4.8){
+  const labels=await page.evaluate(()=>{
+   const visible=el=>{const style=getComputedStyle(el),box=el.getBoundingClientRect();return style.display!=='none'&&style.visibility==='visible'&&box.width>0&&box.height>0};
+   const candidates=[...document.querySelectorAll('.grand-site.major,.leader-map-label')].filter(visible).map(el=>({name:el.dataset.site||el.dataset.faction,kind:el.classList.contains('grand-site')?'site':'leader',box:el.getBoundingClientRect().toJSON()}));
+   const overlaps=[];for(let i=0;i<candidates.length;i++)for(let j=i+1;j<candidates.length;j++){const a=candidates[i],b=candidates[j];if(a.box.left<b.box.right&&a.box.right>b.box.left&&a.box.top<b.box.bottom&&a.box.bottom>b.box.top)overlaps.push([a.name,b.name])}
+   return {candidates:candidates.map(({name,kind,box})=>({name,kind,x:Math.round(box.x),y:Math.round(box.y),w:Math.round(box.width),h:Math.round(box.height)})),overlaps};
+  });
+  assert.deepEqual(labels.overlaps,[],`overview faction standards and major city names must not overlap: ${JSON.stringify(labels.overlaps)}`);
+  if(process.env.SPQR_MAP_LABEL_DIAGNOSTIC==='1')console.log(JSON.stringify({labelDiagnostic:labels}));
+ }
  if(width<=700&&trialZoom<=4.8){
   const leaders=await page.evaluate(()=>{
    const view=document.querySelector('#map').getBoundingClientRect();
