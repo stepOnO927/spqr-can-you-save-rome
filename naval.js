@@ -1,5 +1,5 @@
-import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=13';
-import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=84';
+import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=14';
+import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=87';
 import {officeOf} from './office-system.js';
 import {nationalBudget} from './national-budget.js?v=59';
 

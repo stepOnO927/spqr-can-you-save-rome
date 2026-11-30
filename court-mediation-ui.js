@@ -1,4 +1,4 @@
-import {courtMediationPlan} from './character-system.js?v=82';
+import {courtMediationPlan} from './character-system.js?v=83';
 
 export function courtMediationHtml(s,language='en'){
  const actor=s.player;

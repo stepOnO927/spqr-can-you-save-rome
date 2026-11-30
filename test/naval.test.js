@@ -10,7 +10,29 @@ import {nationalBudget} from '../national-budget.js';
 import {budgetHtml} from '../budget-ui.js';
 import {advanceMissingCommanders} from '../character-system.js';
 import {appointOffice} from '../office-system.js';
-import {GRAND_ROUTES} from '../grand-map-data.js';
+import {GRAND_ROUTES,grandSeaDestinations} from '../grand-map-data.js';
+
+test('Olisipo can send a real troop convoy along the Atlantic coast when inland passage is closed',()=>{
+ let s=newGrandGame('senate');
+ const unit=s.armies.find(a=>a.id==='spain'),ships=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ unit.region='t070';unit.men=2400;
+ ships.port='t070';ships.zone=portZone('t070');ships.ships={transport:2};ships.sailors=200;ships.supply=100;
+ s.naval.pirates=[];
+ for(const id of ['t064','t069','hispaniaS','t065'])s.regions.find(r=>r.id===id).owner='egypt';
+ assert.ok(grandSeaDestinations('t070').includes('t063'));
+ const plan=previewMarch(s,unit.id,'t063');
+ assert.equal(plan.ok,true);assert.equal(plan.sea,true);assert.equal(plan.months,3);
+ const treasury=s.factions.senate.treasury;
+ assert.equal(moveArmy(s,unit.id,'t063').ok,true);
+ assert.equal(s.factions.senate.treasury,treasury-8);
+ tick(s);assert.equal(unit.region,'t070');assert.equal(unit.move?.sea,true);
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(s.armies.find(a=>a.id==='spain').move?.transportFleetId,'senate-adriatic');
+ tick(s);tick(s);
+ assert.equal(s.armies.find(a=>a.id==='spain').region,'t063');
+ assert.equal(s.armies.find(a=>a.id==='spain').move,null);
+ assert.equal(s.naval.fleets.find(f=>f.id==='senate-adriatic').port,'t063');
+});
 
 function tradeArrival(s,id,maxMonths=8){
  const route=s.naval.routes.find(r=>r.id===id);
@@ -1729,7 +1751,7 @@ test('AI takes an available land route instead of stalling at a sea link without
 
 test('new Adriatic harbor crossing requires transports and carries an army through a saved campaign',()=>{
  let s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
- assert.equal(GRAND_ROUTES.filter(route=>route[2]==='sea').length,40);
+ assert.equal(GRAND_ROUTES.filter(route=>route[2]==='sea').length,41);
  const crossing=GRAND_ROUTES.find(route=>route.slice(0,2).includes('t013')&&route.slice(0,2).includes('t072'));
  assert.equal(crossing?.[2],'sea');assert.ok(crossing[3].distance>=150);
  assert.equal(crossing[3].mountain,false,'hilly ports do not make the water corridor a mountain pass');

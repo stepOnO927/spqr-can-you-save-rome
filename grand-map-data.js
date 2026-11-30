@@ -1,6 +1,6 @@
 import {REGIONS as LEGACY_REGIONS,ROUTES as LEGACY_ROUTES} from './data.js';
 import LAND_CORRIDORS from './land-corridors.js';
-import SEA_CORRIDORS from './sea-corridors.js?v=6';
+import SEA_CORRIDORS from './sea-corridors.js?v=7';
 
 // Settlement anchors define operational territories, not asserted ancient
 // administrative boundaries. Coordinates were manually curated as approximate
@@ -172,7 +172,7 @@ export function grandRoutes(){
  }
  // Connect additional coastal embarkation points without treating every
  // historical river harbor as directly open on the modern shoreline.
- for(const [from,to] of [['italiaN','t072'],['t049','t060'],['hispaniaN','t044'],['t056','mauretania'],['anatolia','t082'],['t089','t087'],['t104','sicilia']]){
+ for(const [from,to] of [['italiaN','t072'],['t049','t060'],['hispaniaN','t044'],['t056','mauretania'],['anatolia','t082'],['t089','t087'],['t104','sicilia'],['t070','t063']]){
   const a=GRAND_SITES.find(site=>site.id===from),b=GRAND_SITES.find(site=>site.id===to);
   if(a?.tags.includes('port')&&b?.tags.includes('port'))add(a,b,'sea');
  }

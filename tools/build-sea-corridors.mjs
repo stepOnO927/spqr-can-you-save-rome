@@ -58,12 +58,15 @@ class Heap{
 }
 const key=(x,y)=>y*(XMAX+1)+x;
 function pathFind(a,b,margin,startLimit=8,endLimit=8){
- const start=nearSea(a,startLimit)[0],endOptions=nearSea(b,endLimit);if(!start||!endOptions.length)return null;
+ // An estuary may contain a water pocket disconnected from the open sea at
+ // this grid resolution. Search from every short, land-safe port approach.
+ const starts=nearSea(a,startLimit),endOptions=nearSea(b,endLimit);if(!starts.length||!endOptions.length)return null;
  const targetX=Math.round((b[0]-WEST)/STEP),targetY=Math.round((b[1]-SOUTH)/STEP);
- const minX=Math.max(0,Math.min(start.x,targetX)-margin),maxX=Math.min(XMAX,Math.max(start.x,targetX)+margin),minY=Math.max(0,Math.min(start.y,targetY)-margin),maxY=Math.min(YMAX,Math.max(start.y,targetY)+margin);
+ const minX=Math.max(0,Math.min(targetX,...starts.map(item=>item.x))-margin),maxX=Math.min(XMAX,Math.max(targetX,...starts.map(item=>item.x))+margin),minY=Math.max(0,Math.min(targetY,...starts.map(item=>item.y))-margin),maxY=Math.min(YMAX,Math.max(targetY,...starts.map(item=>item.y))+margin);
  const scale=Math.cos((a[1]+b[1])/2*Math.PI/180),distance=(x,y)=>Math.hypot((targetX-x)*scale,targetY-y);
  const goals=new Set(endOptions.map(option=>key(option.x,option.y)));
- const open=new Heap(),scores=new Map([[key(start.x,start.y),0]]),previous=new Map();open.push({x:start.x,y:start.y,cost:0,score:distance(start.x,start.y)});
+ const open=new Heap(),scores=new Map(),previous=new Map();
+ for(const start of starts){const id=key(start.x,start.y),cost=start.score/(STEP*111.2);if(cost>=((scores.get(id))??Infinity))continue;scores.set(id,cost);open.push({x:start.x,y:start.y,cost,score:cost+distance(start.x,start.y)})}
  const directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
  while(open.length){
   const node=open.pop(),id=key(node.x,node.y);if(node.cost!==scores.get(id))continue;
