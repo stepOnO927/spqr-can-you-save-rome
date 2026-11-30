@@ -67,7 +67,7 @@ try {
   await marker.waitFor({state: 'visible'});
   await marker.evaluate(node => node.click());
   await page.locator('#foothold-stock').click();
-  assert.match(await page.locator('#command-detail').innerText(), /current leg/i);
+  assert.match(await page.locator('#command-detail').innerText(), /current leg|当前路段/i);
   await page.locator('#save').click();
   saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
   bibracte = saved.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'bibracte');
@@ -79,7 +79,7 @@ try {
   bibracte = saved.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'bibracte');
   assert.equal(bibracte.foothold.shipments[0].leg, 1);
   assert.equal(bibracte.foothold.stockFood, 0);
-  assert.match(await page.locator('#command-detail').innerText(), /current leg/i);
+  assert.match(await page.locator('#command-detail').innerText(), /current leg|当前路段/i);
   assert.deepEqual(errors, []);
   console.log('Map Lab saves AI priority cargo, finite depot food consumption and a two-leg player convoy.');
 } finally { await browser.close(); }
