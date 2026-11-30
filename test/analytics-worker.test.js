@@ -102,6 +102,30 @@ test('later checkpoints update version and campaign context in the real SQL sche
  assert.equal(sqlite.prepare('SELECT channel FROM sessions WHERE id=?').get(sessionId).channel,'production');
 });
 
+test('menu activity is not counted as engaged gameplay until a campaign starts',async t=>{
+ const {sqlite,env}=memoryDatabase();
+ t.after(()=>sqlite.close());
+ const sessionId=randomUUID();
+ const base={
+  sessionId,sequence:1,channel:'production',releaseVersion:'0.1.0',
+  context:{campaign:'',civilization:'',difficulty:''},
+  totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:0},
+  gameStarted:false,tutorialCompleted:false,turns:0,events:[]
+ };
+ assert.equal((await worker.fetch(sessionRequest(base),env)).status,200);
+ sqlite.prepare('UPDATE sessions SET first_seen=? WHERE id=?').run(Date.now()-150000,sessionId);
+ const menu={...base,sequence:2,totals:{pageMs:140000,foregroundMs:135000,activeMs:125000,actions:5}};
+ assert.equal((await worker.fetch(sessionRequest(menu),env)).status,200);
+ assert.equal(sqlite.prepare('SELECT classification FROM sessions WHERE id=?').get(sessionId).classification,'unknown');
+ const auth={Authorization:'Bearer private-test-token'};
+ const summary=async()=> (await worker.fetch(new Request('https://worker.example/admin/summary',{headers:auth}),env)).json();
+ assert.equal((await summary()).totals.engaged,0);
+ const started={...menu,sequence:3,gameStarted:true,events:[{name:'game_start',params:{campaign:'roman'}}]};
+ assert.equal((await worker.fetch(sessionRequest(started),env)).status,200);
+ assert.equal(sqlite.prepare('SELECT classification FROM sessions WHERE id=?').get(sessionId).classification,'engaged_gameplay_session');
+ assert.equal((await summary()).totals.engaged,1);
+});
+
 test('receiver rejects oversized JSON even without a trusted content length',async()=>{
  const {sqlite,env}=memoryDatabase();
  try{
