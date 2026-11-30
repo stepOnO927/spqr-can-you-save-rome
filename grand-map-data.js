@@ -23,7 +23,7 @@ roma|Roma|罗马|12.4964|41.9028|urban|road,river,stone
 roma|Ostia|奥斯提亚|12.2916|41.7500|plain|port,road,grain
 roma|Tibur|提布尔|12.7989|41.9630|hills|road,stone
 roma|Praeneste|普拉埃内斯特|12.8853|41.8394|hills|road,stone
-roma|Tarracina|塔拉基纳|13.2434|41.2910|plain|port,road,grain
+roma|Tarracina|塔拉基纳|13.2488651|41.2912168|plain|port,road,grain
 italiaS|Brundisium|布伦迪西姆|17.946867|40.641136|plain|port,road,grain
 italiaS|Capua|卡普亚|14.2128|41.1050|plain|road,grain
 italiaS|Neapolis|那不勒斯|14.2681|40.8518|urban|port,road,stone
@@ -106,7 +106,7 @@ armenia|Artaxata|阿尔塔克萨塔|44.5800|39.8850|hills|road,stone
 armenia|Tigranocerta|提格拉诺刻尔塔|41.0000|37.9200|hills|road,metal
 armenia|Armavir|阿尔马维尔|44.0400|40.1500|plain|road,grain
 africa|Utica|乌提卡|10.0630|37.0560|plain|port,road,grain
-africa|Hadrumetum|哈德鲁梅图姆|10.6390|35.8260|plain|port,road,grain
+africa|Hadrumetum|哈德鲁梅图姆|10.637786|35.824966|plain|port,road,grain
 africa|Thapsus|塔普苏斯|11.0400|35.6300|plain|port,road,grain
 africa|Leptis Magna|大莱普提斯|14.2930|32.6380|plain|port,road,grain
 numidia|Cirta|基尔塔|6.6140|36.3650|hills|road,grain

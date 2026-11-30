@@ -25,5 +25,5 @@ for(const feature of selected){
 }
 const offshoreKm2=report.reduce((sum,item)=>sum+item.offshoreKm2,0);
 console.log(JSON.stringify({catchments:report.length,offshoreKm2,report},null,2));
-for(const id of ['t003','italiaN','t013','italiaS','t024','t028','epirus','t069','t116'])assert.ok(report.some(item=>item.id===id),`documented catchment ${id} must be audited`);
+for(const id of ['t003','italiaN','t013','italiaS','t019','t024','t028','epirus','t069','t102','t116'])assert.ok(report.some(item=>item.id===id),`documented catchment ${id} must be audited`);
 assert.equal(offshoreKm2,0,'schematic catchments must follow the displayed modern coastline');

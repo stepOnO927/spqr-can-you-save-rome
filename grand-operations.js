@@ -1,4 +1,4 @@
-import {GRAND_ROUTES} from './grand-map-data.js?v=8';
+import {GRAND_ROUTES} from './grand-map-data.js?v=9';
 import {accessibleFleet,fleetCapacity,transportCrewReady,isPortBlockaded} from './naval.js?v=96';
 import {activeEffects,localBuildingEffects} from './development.js?v=81';
 
