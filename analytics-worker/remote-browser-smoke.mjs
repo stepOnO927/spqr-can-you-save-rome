@@ -15,7 +15,14 @@ async function newPage() {
   const posts = [];
   page.on('request', request => {
     if (request.url() === endpoint && request.method() === 'POST') posts.push(request);
+    if (request.url().includes('spqr-analytics.stephenchu927.workers.dev')) console.log('Worker request:', request.method(), request.url());
   });
+  page.on('response', response => {
+    if (response.url().includes('spqr-analytics.stephenchu927.workers.dev')) console.log('Worker response:', response.status(), response.url());
+  });
+  page.on('requestfailed', request => console.log('Request failed:', request.url(), request.failure()?.errorText));
+  page.on('pageerror', error => console.log('Page error:', error.message));
+  page.on('console', message => { if (message.type() === 'error') console.log('Browser console error:', message.text()); });
   await page.route(url => ['cloudflareinsights.com', 'googletagmanager.com', 'google-analytics.com'].some(domain => url.hostname.endsWith(domain)), route => route.abort());
   await page.route('**/analytics-settings.js*', route => route.fulfill({
     status: 200,
@@ -64,7 +71,10 @@ try {
     response => response.url() === endpoint && response.request().method() === 'POST',
     { timeout: 30000 }
   );
-  await allowed.page.locator('.spqr-analytics-privacy button').first().click();
+  const allow = allowed.page.locator('.spqr-analytics-privacy button').first();
+  console.log('Allow disabled:', await allow.isDisabled());
+  await allow.click();
+  console.log('After allow:', JSON.stringify(await allowed.page.evaluate(() => window.__SPQR_ANALYTICS?.snapshot())));
   const response = await delivered;
   assert.equal(response.status(), 200, 'Consented session was not accepted by the live Worker');
   assert.equal((await response.json()).ok, true);
