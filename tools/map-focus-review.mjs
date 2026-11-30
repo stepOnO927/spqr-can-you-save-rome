@@ -103,6 +103,14 @@ try{
  const caption=await page.locator('#atlas-caption').boundingBox(),controls=await page.locator('.map-controls').boundingBox();
  assert.ok(caption.x+caption.width+5<=controls.x,`Focus caption overlaps map controls: ${JSON.stringify({caption,controls})}`);
  await ready();await page.waitForTimeout(750);
+ if(width<=700&&trialZoom<=4.8){
+  const leaders=await page.evaluate(()=>{
+   const view=document.querySelector('#map').getBoundingClientRect();
+   return [...document.querySelectorAll('.leader-map-label')].filter(el=>getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility==='visible').map(el=>{const box=el.getBoundingClientRect();return {faction:el.dataset.faction,left:box.left-view.left,right:view.right-box.right,top:box.top-view.top,bottom:view.bottom-box.bottom}});
+  });
+  assert.ok(leaders.length>0,'the mobile atlas retains visible faction standards');
+  assert.ok(leaders.every(label=>Math.min(label.left,label.right,label.top,label.bottom)>=4),`mobile faction standards must not be clipped: ${JSON.stringify(leaders)}`);
+ }
  if(customCenter&&trialZoom<=4.8&&width>=1000){
   const visibleLabels=await page.locator('.physical-label:not([hidden])').allTextContents();
   assert.ok(visibleLabels.some(label=>/MARE INTERNVM|地中海/.test(label)),`the whole-basin atlas needs a Mediterranean label: ${visibleLabels}`);

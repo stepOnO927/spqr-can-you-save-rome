@@ -428,7 +428,17 @@ function renderLeaders(){
   el.onclick=e=>{e.stopPropagation();showFaction(id)};
   leaderMarkers.push(marker(el,namedPoints[anchor.id],'bottom'));
  }
+ requestAnimationFrame(clipLeaderLabels);
 }
+function clipLeaderLabels(){
+ const view=map.getContainer().getBoundingClientRect();
+ for(const element of document.querySelectorAll('.leader-map-label')){
+  const box=element.getBoundingClientRect();
+  element.style.visibility=box.left>=view.left+4&&box.right<=view.right-4&&box.top>=view.top+4&&box.bottom<=view.bottom-4?'visible':'hidden';
+ }
+}
+map.on('moveend',clipLeaderLabels);
+map.on('resize',clipLeaderLabels);
 let maritimeRetryPending=false,maritimeRouteKey=null;
 function renderMaritime(){
  maritimeMarkers.forEach(m=>m.remove());maritimeMarkers=[];
