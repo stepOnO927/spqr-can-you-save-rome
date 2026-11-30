@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newHanGame,loadHanSave,tick} from '../han/engine.js?v=world-main-merge-1';
-import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,provisionPrincelyCommunity,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
+import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,advancePrincelyKingdoms,provisionPrincelyCommunity,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
 import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
 
 test('Han kingdoms have princes and appointed chancellors without becoming foreign states',()=>{
@@ -197,4 +197,22 @@ test('community grain comes from real Han reserves, consumes food monthly and su
  const before=s.factions.han.grain;s.regions.find(r=>r.id==='chu').owner='wusun';
  assert.equal(provisionPrincelyCommunity(s,'chu').reason,'vacant');
  assert.equal(s.factions.han.grain,before);
+});
+
+test('AI Han provisions a hungry dependent community with the same finite resources without leaking its village',()=>{
+ const s=newHanGame('wusun',{seed:49}),baseline=loadHanSave(JSON.parse(JSON.stringify(s)));
+ const entry=princelyKingdom(s,'chu'),control=princelyKingdom(baseline,'chu');
+ entry.householdTreasury=4;control.householdTreasury=4;
+ entry.dependentCommunity.foodStock=0;control.dependentCommunity.foodStock=5;
+ const messages=s.log.length;
+ assert.equal(provisionPrincelyCommunity(s,'chu').reason,'authority');
+ advancePrincelyKingdoms(s);advancePrincelyKingdoms(baseline);
+ assert.equal(s.factions.han.grain,baseline.factions.han.grain-2);
+ assert.equal(entry.householdTreasury,control.householdTreasury-3);
+ assert.equal(entry.lastCommunityProvision.month,s.month);
+ assert.equal(s.log.length,messages,'the foreign player does not receive a private Han village notice');
+ const poor=newHanGame('wusun',{seed:49});
+ princelyKingdom(poor,'chu').householdTreasury=4;princelyKingdom(poor,'chu').dependentCommunity.foodStock=0;
+ poor.factions.han.grain=1;advancePrincelyKingdoms(poor);
+ assert.equal(princelyKingdom(poor,'chu').lastCommunityProvision,undefined);
 });

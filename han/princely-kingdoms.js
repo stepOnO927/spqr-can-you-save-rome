@@ -99,6 +99,7 @@ export function advancePrincelyKingdoms(s){
   if(!entry.princeId)continue;
   const grant=Math.min(2,Math.max(0,Math.round(site.tax*(0.4+site.loyalty/150)*0.12)));
   if(grant>0&&s.factions.han.treasury>=grant){s.factions.han.treasury-=grant;entry.householdTreasury+=grant}
+  if(s.player!=='han'&&community.foodStock<need)applyCommunityProvision(s,site.id);
   // Royal loyalty responds to the health of its own fief, independently of
   // the centrally appointed chancellor's competence.
   const factions=entry.householdFactions;
@@ -127,8 +128,8 @@ export function supportPrincelyHousehold(s,regionId,faction){
  return {ok:true,cost,faction};
 }
 
-export function provisionPrincelyCommunity(s,regionId){
- if(s.finalized||s.player!=='han')return {ok:false,reason:'authority'};
+function applyCommunityProvision(s,regionId){
+ if(s.finalized)return {ok:false,reason:'authority'};
  const entry=princelyKingdom(s,regionId),site=s.regions.find(region=>region.id===regionId);
  if(!entry?.princeId||!s.persons[entry.princeId]?.alive)return {ok:false,reason:'vacant'};
  const community=ensureDependentCommunity(s,entry,site);
@@ -137,8 +138,13 @@ export function provisionPrincelyCommunity(s,regionId){
  if(entry.householdTreasury<3||s.factions.han.grain<2)return {ok:false,reason:'resources'};
  entry.householdTreasury-=3;s.factions.han.grain-=2;community.foodStock+=2;community.satisfaction=clamp(community.satisfaction+4);site.loyalty=clamp(site.loyalty+2);
  entry.lastCommunityProvision={year:s.year,month:s.month};
- log(s,['The royal household sends two real grain batches to a dependent community in %REGION%.','王室向%REGION%的附属村社送达两批实粮。'],{region:regionId,kind:'court'});
+ if(s.player==='han')log(s,['The royal household sends two real grain batches to a dependent community in %REGION%.','王室向%REGION%的附属村社送达两批实粮。'],{region:regionId,kind:'court'});
  return {ok:true,householdCost:3,grainCost:2};
+}
+
+export function provisionPrincelyCommunity(s,regionId){
+ if(s.player!=='han')return {ok:false,reason:'authority'};
+ return applyCommunityProvision(s,regionId);
 }
 
 export function petitionPrincelySuccession(s,regionId,candidateId){
