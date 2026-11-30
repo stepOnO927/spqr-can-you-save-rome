@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newHanGame,loadHanSave,tick} from '../han/engine.js?v=world-main-merge-1';
-import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
+import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,provisionPrincelyCommunity,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
 import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
 
 test('Han kingdoms have princes and appointed chancellors without becoming foreign states',()=>{
@@ -153,4 +153,48 @@ test('household balance affects monthly royal loyalty without transferring comma
   assert.equal(princelyKingdom(s,'huaiyang').militaryCommand,'imperial');
   assert.equal(princelyKingdom(s,'huaiyang').foreignRelations,'imperial');
  }
+});
+
+test('seeded dependent communities remain local Han settlements and old saves gain bounded records',()=>{
+ const first=newHanGame('han',{seed:49}),repeat=newHanGame('han',{seed:49}),other=newHanGame('han',{seed:50});
+ const community=princelyKingdom(first,'chu').dependentCommunity;
+ assert.deepEqual(community,princelyKingdom(repeat,'chu').dependentCommunity);
+ assert.notDeepEqual(community,princelyKingdom(other,'chu').dependentCommunity);
+ assert.equal(community.parentRegion,'chu');assert.equal(community.affiliation,'han');assert.equal(community.record,'fictional');
+ assert.ok(community.population>=350&&community.population<=1200);
+ assert.ok(community.foodStock>=0&&community.foodStock<=12);
+ assert.equal(first.factions[community.id],undefined,'a dependent village is not another country');
+ const name=[...community.name];tick(first);assert.deepEqual(community.name,name,'the village name does not change with the month');
+ const old=JSON.parse(JSON.stringify(first));delete old.princelyKingdoms.chu.dependentCommunity;
+ old.princelyKingdoms.huaiyang.dependentCommunity={id:'foreign-state',parentRegion:'wrong',population:999999,foodStock:99,satisfaction:900,security:-10};
+ const loaded=loadHanSave(old);
+ assert.equal(princelyKingdom(loaded,'chu').dependentCommunity.parentRegion,'chu');
+ assert.equal(loaded.regions.find(r=>r.id==='chu').owner,'han');
+ const bounded=princelyKingdom(loaded,'huaiyang').dependentCommunity;
+ assert.equal(bounded.id,'royal-community:huaiyang');assert.equal(bounded.parentRegion,'huaiyang');
+ assert.equal(bounded.population,1200);assert.equal(bounded.foodStock,12);
+ assert.equal(bounded.satisfaction,100);assert.equal(bounded.security,0);
+});
+
+test('community grain comes from real Han reserves, consumes food monthly and survives saves',()=>{
+ let s=newHanGame('han',{seed:49}),entry=princelyKingdom(s,'chu');
+ assert.equal(provisionPrincelyCommunity(s,'chu').reason,'resources');
+ assert.equal(grantPrincelyPatronage(s,'chu').ok,true);
+ const grain=s.factions.han.grain,funds=entry.householdTreasury,food=entry.dependentCommunity.foodStock;
+ assert.equal(provisionPrincelyCommunity(s,'chu').ok,true);
+ assert.equal(s.factions.han.grain,grain-2);assert.equal(entry.householdTreasury,funds-3);
+ assert.equal(entry.dependentCommunity.foodStock,food+2);
+ assert.equal(provisionPrincelyCommunity(s,'chu').reason,'recent');
+ s=loadHanSave(JSON.parse(JSON.stringify(s)));entry=princelyKingdom(s,'chu');
+ assert.equal(entry.dependentCommunity.foodStock,food+2);
+ tick(s);
+ assert.equal(entry.dependentCommunity.lastBalance.eaten,entry.dependentCommunity.population>=800?2:1);
+ assert.ok(entry.dependentCommunity.foodStock>=0&&entry.dependentCommunity.foodStock<=12);
+ const low=newHanGame('han',{seed:49}),lowSite=low.regions.find(r=>r.id==='chu'),lowCommunity=princelyKingdom(low,'chu').dependentCommunity;
+ lowCommunity.security=1;lowSite.unrest=40;tick(low);
+ assert.equal(lowCommunity.security,0);
+ assert.ok(lowCommunity.lastBalance.harvest<=2,'unsafe settlement harvest is reduced');
+ const before=s.factions.han.grain;s.regions.find(r=>r.id==='chu').owner='wusun';
+ assert.equal(provisionPrincelyCommunity(s,'chu').reason,'vacant');
+ assert.equal(s.factions.han.grain,before);
 });
