@@ -16,7 +16,7 @@ async function newPage() {
   page.on('request', request => {
     if (request.url() === endpoint && request.method() === 'POST') posts.push(request);
   });
-  await page.route(/cloudflareinsights\\.com|googletagmanager\\.com|google-analytics\\.com/, route => route.abort());
+  await page.route(url => ['cloudflareinsights.com', 'googletagmanager.com', 'google-analytics.com'].some(domain => url.hostname.endsWith(domain)), route => route.abort());
   await page.route('**/analytics-settings.js*', route => route.fulfill({
     status: 200,
     contentType: 'text/javascript',
