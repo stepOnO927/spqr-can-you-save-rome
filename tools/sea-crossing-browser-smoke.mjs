@@ -18,7 +18,7 @@ try{
  });
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const {newGrandGame,portZone}=await import('/engine.js?v=259');
+  const {newGrandGame,portZone}=await import('/engine.js?v=302');
   const {stageHandoff}=await import('/view-handoff.js');
   const state=newGrandGame('senate'),unit=state.armies.find(a=>a.id==='italy'),fleet=state.naval.fleets.find(f=>f.id==='senate-adriatic');
   unit.region='t016';unit.men=5200;
@@ -47,6 +47,40 @@ try{
  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(after.armies.find(a=>a.id==='italy').move?.to,'africa');
  assert.equal(after.naval.fleets.find(f=>f.id==='senate-adriatic').order?.kind,'transport');
+ await page.evaluate(async()=>{
+  const {newGrandGame,portZone}=await import('/engine.js?v=302');
+  const {stageHandoff}=await import('/view-handoff.js');
+  const state=newGrandGame('senate'),unit=state.armies.find(a=>a.id==='spain'),fleet=state.naval.fleets.find(f=>f.id==='senate-adriatic');
+  unit.region='t070';unit.men=2400;
+  fleet.port='t070';fleet.zone=portZone('t070');fleet.ships={transport:2};fleet.sailors=200;fleet.supply=100;
+  state.naval.pirates=[];
+  for(const id of ['t064','t069','hispaniaS','t065'])state.regions.find(r=>r.id===id).owner='egypt';
+  localStorage.setItem('spqr-lang','en');
+  stageHandoff(sessionStorage,state,'campaign');
+ });
+ await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+ assert.equal(await page.locator('.entry-screen').count(),0);
+ await page.locator('[data-tab="military"]').click();
+ await page.locator('[data-select-army="spain"]').click();
+ await page.locator('#order').click();
+ await page.evaluate(()=>{const select=document.querySelector('#region-choice');select.value='t063';select.dispatchEvent(new Event('change',{bubbles:true}))});
+ await page.locator('#open-atlas').click();
+ await page.locator('.maplibregl-canvas').waitFor();
+ await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',null,{timeout:60000});
+ await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const atlantic=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(atlantic.armies.find(a=>a.id==='spain').move?.to,'t063');
+ assert.equal(atlantic.naval.fleets.find(f=>f.id==='senate-adriatic').order?.kind,'transport');
+ await page.locator('#language').click();
+ assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+ await page.locator('#load').click();
+ await page.locator('#advance').click();
+ await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const landed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(landed.armies.find(a=>a.id==='spain').region,'t063');
+ assert.equal(landed.naval.fleets.find(f=>f.id==='senate-adriatic').port,'t063');
  assert.deepEqual(errors,[]);
- console.log('Sea crossing browser smoke passed: Ostia–Utica transport, Chinese switch, save and load');
+ console.log('Sea crossing browser smoke passed: Ostia–Utica and Olisipo–Gades transport, Chinese switch, save and load');
 }finally{await browser.close()}
