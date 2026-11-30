@@ -18,6 +18,7 @@ import {agriculturalProduction,grainProvisionFactor} from '../war-economy.js?v=w
 import {CULTURAL_NAME_POOLS,ensureFieldCommanders,ensureRegionalAdministrators,fieldCulture,regionalAdministrationFactor,requestRegionalReplacement,advanceRegionalReplacements} from './field-identities.js';
 import {ensureHanPortraitSeed,ensureHanPortraitSeeds} from './court-portrait.js';
 import {ensureForeignRulers,advanceForeignRulers,rulerGovernanceFactor} from './rulers.js';
+import {ensurePrincelyKingdoms,advancePrincelyKingdoms} from './princely-kingdoms.js';
 
 export const DLC_ID='mandate-of-heaven',SAVE_VERSION='han-1';
 export const SCENARIOS={
@@ -99,7 +100,7 @@ export function newHanGame(player='han',{scenario='historical',difficulty='stand
  if(scenario==='usurper')applyUsurperScenario(s);
  if(scenario==='disputed')applyDisputedScenario(s);
  if(difficulty==='beginner'&&player)s.factions[player].treasury+=100;
- ensureFieldCommanders(s);ensureRegionalAdministrators(s);ensureHanPortraitSeeds(s);computeMandate(s);recomputeInfluence(s);observe(s);
+ ensureFieldCommanders(s);ensureRegionalAdministrators(s);ensurePrincelyKingdoms(s);ensureHanPortraitSeeds(s);computeMandate(s);recomputeInfluence(s);observe(s);
  if(start!=='roman')log(s,['Liu Shi has taken the throne. The court looks to the regents named by Emperor Xuan.','刘奭已即位，朝廷仰赖宣帝遗诏所命辅政大臣。'],{kind:'throne'});
  if(player)initializeAmbition(s);
  return s;
@@ -326,7 +327,7 @@ function settleCampaign(s){
 export function tick(s){
  if(s.finalized)return s;
  advanceDate(s);
- scheduledEvents(s);movement(s);battles(s);sieges(s);supply(s);ensureRegionalAdministrators(s);economy(s);lives(s);advanceForeignRulers(s);
+ scheduledEvents(s);movement(s);battles(s);sieges(s);supply(s);ensureRegionalAdministrators(s);economy(s);lives(s);advancePrincelyKingdoms(s);advanceForeignRulers(s);
  hanAI(s);advanceCourt(s);advanceRecommendations(s);advanceRegionalReplacements(s);
  advanceFrontier(s,{issueMove:(a,to)=>moveArmy(s,a.id,to,{owner:a.owner})});
  advanceEasternMarkets(s);advanceSilk(s);advanceDependencies(s);advanceFocus(s);ensureFieldCommanders(s);
@@ -376,7 +377,7 @@ export function loadHanSave(raw){
  ensureCourtCareers(s);
  s.version=SAVE_VERSION;s.throne.claimants||=[];s.throne.support||={};s.throne.history||=[];
  const fixes=enforceDynasticInvariants(s,{log:(t,m)=>{if(s.player==='han')log(s,t,{...m,kind:'throne'})}});
- s.loadFixes=fixes;initializeEasternMarkets(s);ensureFieldCommanders(s);ensureRegionalAdministrators(s);ensureHanPortraitSeeds(s);computeMandate(s);
+ s.loadFixes=fixes;initializeEasternMarkets(s);ensureFieldCommanders(s);ensureRegionalAdministrators(s);ensurePrincelyKingdoms(s);ensureHanPortraitSeeds(s);computeMandate(s);
  if(s.player)initializeAmbition(s);
  if(s.player&&!s.finalized&&!s.regions.some(r=>r.owner===s.player)&&!s.armies.some(a=>a.owner===s.player&&a.men>0))settleCampaign(s);
  return s;

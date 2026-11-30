@@ -33,9 +33,11 @@ test('regional competence changes real Han tax income and an audit spends treasu
 
 test('a converted kingdom gets a named administrator and conquest ends that appointment',()=>{
  const s=newHanGame('han',{seed:49}),site=s.regions.find(r=>r.id==='zhao');
- assert.equal(site.kind,'kingdom');assert.equal(site.administratorId,undefined);
+ assert.equal(site.kind,'kingdom');assert.equal(s.persons[site.administratorId].title[0],'Kingdom chancellor');
+ const chancellor=site.administratorId;
  applyEffects(s,'han',focusById('han','han_f3'));
  assert.equal(site.kind,'commandery');const first=site.administratorId;assert.ok(s.persons[first]?.alive);
+ assert.notEqual(first,chancellor);assert.equal(s.persons[chancellor].title[0],'Former kingdom chancellor');
  assert.equal(s.log.at(-1).who,first);assert.equal(s.persons[first].career[0].region,site.id);
  site.owner='wusun';ensureRegionalAdministrators(s);
  assert.equal(site.administratorId,null);assert.equal(s.persons[first].regionalOffice,null);assert.ok(s.persons[first].career.some(event=>event.kind==='regional_service_ended'));

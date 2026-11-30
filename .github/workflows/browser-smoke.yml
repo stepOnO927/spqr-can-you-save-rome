@@ -94,6 +94,7 @@ jobs:
               node tools/office-misdirection-privacy-smoke.mjs
               node tools/peace-changed-circumstances-smoke.mjs
               node tools/han-regional-administrator-smoke.mjs
+              node tools/han-princely-smoke.mjs
               node tools/commander-age-uncertainty-smoke.mjs
               node tools/cursus-applicant-smoke.mjs
               node tools/han-court-smoke.mjs
