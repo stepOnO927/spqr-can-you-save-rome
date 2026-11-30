@@ -188,7 +188,7 @@ test('reports preserve observation and arrival, age without leaking fortificatio
  const reports=reconReports(s,'senate','cisalpine');assert.equal(reports.length,2);
  assert.ok(['highly credible','disputed','unverified','rumor'].includes(reports[0].confidence));
  const html=intelligenceHtml(assessment(s,'italy','cisalpine'),target,'en');
- assert.match(html,/Observed \/ arrived/);assert.match(html,/Compare intelligence reports/);
+ assert.match(html,/Latest report observed \/ arrived/);assert.match(html,/Compare intelligence reports/);
  assert.doesNotMatch(html,/1 months/);
  assert.match(intelligenceHtml(assessment(s,'italy','cisalpine'),target,'zh'),/比较情报报告/);
 });
@@ -212,6 +212,27 @@ test('military reports from different observation months do not invent a dispute
  s.militaryRecon.push({...base,source:'battle',month:3,observationYear:-49,observationMonth:3,arrivalMonth:4,min:16000,max:18000});
  reports=reconReports(s,'senate','cisalpine');
  assert.equal(reports.find(r=>r.source==='scouts').confidence,'disputed','a contradictory third source must not be hidden by a corroborating source');
+});
+test('an empty scout route does not masquerade as enemy presence in either language',()=>{
+ const s=newGame('senate'),target=region(s,'cisalpine');s.month=5;
+ s.militaryRecon=[
+  {owner:'senate',armyId:'italy',regionId:target.id,source:'scouts',year:-49,month:5,observationYear:-49,observationMonth:4,min:0,max:500,positions:'no formation found on observed route'},
+  {owner:'senate',armyId:'italy',regionId:target.id,source:'probe',year:-49,month:2,observationYear:-49,observationMonth:2,min:3000,max:5000,positions:'enemy formations suspected in theater'}
+ ];
+ const en=intelligenceHtml(assessment(s,'italy',target.id),target,'en');
+ const zh=intelligenceHtml(assessment(s,'italy',target.id),target,'zh');
+ assert.match(en,/<dt>Last reported presence<\/dt><dd>Cisalpine Gaul · 2\/49 BCE<\/dd>/);
+ assert.match(zh,/<dt>最后目击地点<\/dt><dd>山南高卢 · 公元前49年2月<\/dd>/);
+ const newerSighting=assessment(s,'italy',target.id);newerSighting.sighting={region:target.id,year:-49,month:3};
+ assert.match(intelligenceHtml(newerSighting,target,'en'),/<dt>Last reported presence<\/dt><dd>Cisalpine Gaul · 3\/49 BCE<\/dd>/,'a later border sighting outranks an older positive probe');
+ s.militaryRecon.pop();
+ const noPresenceAssessment=assessment(s,'italy',target.id);
+ assert.equal(noPresenceAssessment.risk,'high uncertainty','an unverified low estimate cannot make a missed army look safe');
+ assert.match(intelligenceHtml(noPresenceAssessment,target,'en'),/<dt>Last reported presence<\/dt><dd>Cisalpine Gaul · 1\/49 BCE<\/dd>/,'the earlier border sighting remains dated');
+ noPresenceAssessment.sighting=null;
+ const noPresence=intelligenceHtml(noPresenceAssessment,target,'en');
+ assert.match(noPresence,/<dt>Last reported presence<\/dt><dd>Unknown<\/dd>/);
+ assert.match(noPresence,/<dt>Positions \/ misinformation<\/dt><dd>No formation found on observed route/);
 });
 test('probe has a real resource and readiness cost; delay lets AI advance',()=>{
  const s=newGame('senate'),food=s.factions.senate.food;

@@ -1,4 +1,4 @@
-import {reconReports} from './reconnaissance.js?v=44';
+import {reconReports} from './reconnaissance.js?v=45';
 
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=(y,m,z)=>y==null?'—':z?`${y<0?'公元前':'公元'}${Math.abs(y)}年${m}月`:`${m}/${Math.abs(y)} ${y<0?'BCE':'CE'}`;
@@ -40,15 +40,20 @@ export function fortificationText(s,observer,regionId,lang){
 export function intelligenceHtml(a,r,lang){
  if(!a)return '';
  const z=lang==='zh',report=a.report;
+ const presence=(a.reports||[]).find(item=>item.source==='battle'||item.positions==='enemy formations suspected in theater');
+ const reportTurn=presence?(presence.observationYear??presence.year)*12+(presence.observationMonth??presence.month):-Infinity;
+ const sightingTurn=a.sighting?a.sighting.year*12+a.sighting.month:-Infinity;
+ const lastSeen=reportTurn>=sightingTurn&&presence?date(presence.observationYear??presence.year,presence.observationMonth??presence.month,z):a.sighting?date(a.sighting.year,a.sighting.month,z):null;
+ const lastPresence=lastSeen?`${safe(r.name?.[z?1:0]??a.regionId)} · ${safe(lastSeen)}`:(z?'未知':'Unknown');
  const rows=[
   [z?'己方兵力／士气':'Friendly strength / morale',a.friendly.toLocaleString()+' / '+a.morale],
   [z?'指挥官／补给':'Commander / supply',safe(a.commander[z?1:0])+' / '+a.supply+'%'],
   ...(a.supplyExposure?[[z?'单线补给风险':'Single supply corridor',z?`只有经过${safe(a.supplyExposure.approachName[1])}的一条己方陆路；邻近敌占区可能切断它。可先确保后路或开辟第二条通道。`:`The only friendly land approach runs through ${safe(a.supplyExposure.approachName[0])}. Neighboring enemy-held land could cut it; secure the rear or another approach first.`,'corridor']]:[]),
   [z?'已知地形／敌方工事':'Known terrain / enemy works',safe(local(a.terrain,z))+' / '+(a.fort==null?(z?'未知':'Unknown'):`≈${safe(a.fort)} (${safe(date(a.fortReport?.observationYear,a.fortReport?.observationMonth,z))})`)],
   [z?'敌军估计':'Enemy estimate',range(report,z)],
-  [z?'最后目击地点':'Last reported presence',report||a.sighting?safe(r.name?.[z?1:0]??a.regionId):(z?'未知':'Unknown')],
-  [z?'情报来源':'Source',report?safe(local(report.source,z)):a.sighting?(z?'边境目击':'Frontier sighting'):(z?'无':'None')],
-  [z?'观察日期／送达日期':'Observed / arrived',report?date(report.observationYear??report.year,report.observationMonth??report.month,z)+' / '+date(report.arrivalYear??report.year,report.arrivalMonth??report.month,z):a.sighting?date(a.sighting.year,a.sighting.month,z):(z?'无':'None')],
+  [z?'最后目击地点':'Last reported presence',lastPresence],
+  [z?'最新报告来源':'Latest report source',report?safe(local(report.source,z)):a.sighting?(z?'边境目击':'Frontier sighting'):(z?'无':'None')],
+  [z?'最新报告观察／送达日期':'Latest report observed / arrived',report?date(report.observationYear??report.year,report.observationMonth??report.month,z)+' / '+date(report.arrivalYear??report.year,report.arrivalMonth??report.month,z):a.sighting?date(a.sighting.year,a.sighting.month,z):(z?'无':'None')],
   [z?'可信度／时效':'Confidence / age',safe(local(report?.confidence??(a.sighting?'rumor':'unknown'),z))+' / '+(report?duration(report.age,z):(z?'未知':'unknown'))],
   [z?'来源可靠度／互证':'Reliability / corroboration',report?safe(local(report.reliability,z))+' / '+(report.corroborated?(z?'有':'Yes'):report.disputed?(z?'互相矛盾':'Conflicting'):(z?'无':'No')):(z?'未知':'Unknown')],
   [z?'部署／误报风险':'Positions / misinformation',safe(local(report?.positions??'positions unconfirmed',z))+' / '+safe(local(report?.misinformationRisk??'high',z))],

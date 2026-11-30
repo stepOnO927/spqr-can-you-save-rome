@@ -83,7 +83,7 @@ try{
  decisions.push({front:'Iberia',month:4,action:'scout'});
  await advance();
  const afterScout=await order('spain','t060');
- assert.match(afterScout,/Observed/);
+ assert.match(afterScout,/Latest report observed/);
  await page.locator('#screen-delay').click();
  decisions.push({front:'Iberia',month:5,action:'delay'});
  for(let i=0;i<7;i++)await advance();
@@ -107,5 +107,31 @@ try{
  assert.match(await page.locator('.recon-actions').innerText(),/已过时/);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({base,decisions,snapshot,languages:['en','zh'],mobile:true,errors,missing},null,2));
+ const extended=[];
+ if(process.env.SPQR_RECON_MONTHS){
+  const extra=Math.max(0,Number(process.env.SPQR_RECON_MONTHS)-12);
+  await page.setViewportSize({width:1440,height:900});
+  await page.locator('#language').click();
+  for(let i=0;i<extra;i++){
+   if(i%6===0&&await page.locator('[data-army="spain"]').count()){
+    await page.locator('[data-army="spain"]').first().evaluate(element=>element.click());
+    const summary=await page.locator('.recon-actions').innerText();
+    const canApproach=await page.locator('#lab-orders select option[value="t060"]').count()===1;
+    if(canApproach){
+     const review=await order('spain','t060');
+     if(/Confidence (?:Unverified|Outdated|Rumor)/.test(summary))assert.match(review,/Risk: High uncertainty/,'a weak report must not lower the pre-battle uncertainty warning');
+     if(summary.includes('No formation found'))assert.match(review,/Last reported presence\n(?:Unknown|[^\n]*BCE)/,'a failed scout observation must not become an undated enemy sighting');
+     const scouts=page.locator('#screen-scouts');
+     if(await scouts.isEnabled()){await scouts.click();extended.push({month:12+i,action:'scout',summary:summary.slice(0,240),review:review.slice(0,360)})}
+     else{await page.locator('#screen-cancel').click();extended.push({month:12+i,action:'no resources',summary:summary.slice(0,240)})}
+    }else extended.push({month:12+i,action:'front changed',summary:summary.slice(0,240)});
+   }
+   await advance();
+   if(i%12===11){await page.locator('#save').click();await page.locator('#load').click()}
+  }
+  await page.locator('#save').click();
+ }
+ const extendedSnapshot=process.env.SPQR_RECON_MONTHS?await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('spqr-save-1'));return {year:s.year,month:s.month,player:s.player,terminalResult:s.terminalResult,civilWarOutcome:s.civilWarOutcome,reports:s.militaryRecon.filter(r=>r.owner==='senate'&&r.regionId==='t060').map(r=>({source:r.source,observationYear:r.observationYear,observationMonth:r.observationMonth,arrivalYear:r.arrivalYear,arrivalMonth:r.arrivalMonth,min:r.min,max:r.max})),spanishArmy:s.armies.find(a=>a.id==='spain')&&{region:s.armies.find(a=>a.id==='spain').region,men:s.armies.find(a=>a.id==='spain').men},front:s.regions.find(r=>r.id==='t060')?.owner}}):null;
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({base,decisions,snapshot,extended,extendedSnapshot,languages:['en','zh'],mobile:true,errors,missing},null,2));
 }finally{await browser.close()}
