@@ -2,6 +2,12 @@ name: Deploy SPQR analytics Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - analytics-worker/**
+      - .github/workflows/deploy-spqr-analytics-worker.yml
 
 permissions:
   contents: read
