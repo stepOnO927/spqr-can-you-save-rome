@@ -14,10 +14,11 @@ try{
  await page.locator('#start-free').click();await page.locator('.maplibregl-canvas').waitFor();
  const state=newGrandGame('senate'),route=state.naval.routes.find(r=>r.id==='eastern-stone');
  route.last={year:state.year,month:state.month,buyer:'caesar',seller:'senate',reason:'destination-full',security:100,unitPrice:3,amount:0,paid:0};
+ state.naval.marketSupport={t016:[{good:'oil',amount:2,until:state.year*12+state.month+24}]};
  await page.locator('#upload-save-file').setInputFiles({name:'trade-diagnostic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});
  await page.locator('#naval').click();await page.locator('[data-naval-tab="trade"]').click();
- const english=await page.locator('.naval-content').innerText();assert.match(english,/Destination storage is full/);
- await page.locator('#language').click();const chinese=await page.locator('.naval-content').innerText();assert.match(chinese,/目的港仓容已满/);
+ const english=await page.locator('.naval-content').innerText();assert.match(english,/Destination storage is full/);assert.match(english,/Recorded temporary civic lift from this imported good \+2/);assert.match(english,/Earliest lot expires in 24 month/);
+ await page.locator('#language').click();const chinese=await page.locator('.naval-content').innerText();assert.match(chinese,/目的港仓容已满/);assert.match(chinese,/临时满意度收益 \+2/);assert.match(chinese,/24 个月后到期/);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log(JSON.stringify({base,english:true,chinese:true,errors,missing}));
 }finally{await browser.close()}
