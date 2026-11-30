@@ -22,17 +22,29 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Check scoped Cloudflare token
+      - name: Normalize and verify scoped Cloudflare token
+        id: cf_token
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.SPQR_ANALYTICS_WORKER_TOKEN }}
+          RAW_TOKEN: ${{ secrets.SPQR_ANALYTICS_WORKER_TOKEN }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+          set -euo pipefail
+          token="$(printf '%s' "$RAW_TOKEN" | tr -d '[:space:]')"
+          if [ -z "$token" ]; then
             echo "::error::SPQR_ANALYTICS_WORKER_TOKEN is not configured"
             exit 1
           fi
+          echo "::add-mask::$token"
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $token" \
+            https://api.cloudflare.com/client/v4/user/tokens/verify)"
+          if [ "$status" != "200" ]; then
+            echo "::error::Cloudflare rejected the deployment token (HTTP $status). Check the saved secret."
+            exit 1
+          fi
+          echo "value=$token" >> "$GITHUB_OUTPUT"
       - name: Deploy isolated Worker
         uses: cloudflare/wrangler-action@v4
         with:
-          apiToken: ${{ secrets.SPQR_ANALYTICS_WORKER_TOKEN }}
+          apiToken: ${{ steps.cf_token.outputs.value }}
           workingDirectory: analytics-worker
           command: deploy
