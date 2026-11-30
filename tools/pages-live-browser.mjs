@@ -19,22 +19,38 @@ const route = (base, path = '') => new URL(path.replace(/^\//, ''), base).href;
 const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
 const context = await browser.newContext({acceptDownloads:true});
 const failures = [];
-async function open(address) {
- const page = await context.newPage();
- page.on('pageerror', error => failures.push(`${address}: ${error.message}`));
- page.on('response', response => {
-  if (response.status() >= 400 && new URL(response.url()).origin === new URL(address).origin && !response.url().endsWith('/favicon.ico')) failures.push(`${response.status()} ${response.url()}`);
- });
- const response = await page.goto(address, {waitUntil:'domcontentloaded'});
- assert.equal(response.status(), 200, address);
- try { await page.locator('#save-transfer-open').waitFor(); }
- catch(error){const boot=await page.locator('#boot-status').textContent().catch(()=>null);throw Error(`${error.message}; boot=${boot}; browser errors=${failures.slice(-6).join(' | ')}`)}
- assert.ok(await page.locator('script[src*="cloudflareinsights.com/beacon.min.js"]').count() <= 1, 'at most one Cloudflare beacon');
- return page;
+async function open(address, ready = '#save-transfer-open') {
+ const isSource = new URL(address).origin === sourceUrl.origin;
+ for (let attempt = 0; attempt < (isSource ? 3 : 1); attempt++) {
+  const page = await context.newPage(), pageFailures = [];
+  page.on('pageerror', error => pageFailures.push(`${address}: ${error.message}`));
+  page.on('response', response => {
+   if (response.status() >= 400 && new URL(response.url()).origin === new URL(address).origin && !response.url().endsWith('/favicon.ico')) pageFailures.push(`${response.status()} ${response.url()}`);
+  });
+  const response = await page.goto(address, {waitUntil:'domcontentloaded'});
+  const transient = () => isSource && pageFailures.some(item => /^5\d\d /.test(item));
+  if (response.status() !== 200) {
+   await page.close();
+   if ((response.status() >= 500 || transient()) && attempt < 2) continue;
+   throw Error(`${address}: HTTP ${response.status()}; browser errors=${pageFailures.slice(-6).join(' | ')}`);
+  }
+  try {
+   await page.locator('#save-transfer-open').waitFor({timeout:15000});
+   if (ready !== '#save-transfer-open') await page.locator(ready).waitFor({timeout:15000});
+  } catch(error) {
+   const boot = await page.locator('#boot-status').textContent().catch(()=>null);
+   await page.close();
+   if (transient() && attempt < 2) continue;
+   throw Error(`${error.message}; boot=${boot}; browser errors=${pageFailures.slice(-6).join(' | ')}`);
+  }
+  failures.push(...pageFailures);
+  assert.ok(await page.locator('script[src*="cloudflareinsights.com/beacon.min.js"]').count() <= 1, 'at most one Cloudflare beacon');
+  return page;
+ }
 }
 
 try {
- const roman = await open(route(source));
+ const roman = await open(route(source), '#start-campaign');
  await roman.locator('.setup-advanced').evaluate(element=>element.open=true);
  await roman.locator('#campaign-guide').uncheck();
  await roman.locator('#start-campaign').click();
@@ -46,7 +62,7 @@ try {
  const romanSave = await roman.evaluate(() => localStorage.getItem('spqr-save-1'));
  assert.ok(romanSave?.includes('"regions"'), `Roman save was created on the current Pages domain; keys: ${await roman.evaluate(() => Object.keys(localStorage).filter(key=>key.startsWith('spqr-')).join(', '))}`);
 
- const han = await open(route(source, 'han/'));
+ const han = await open(route(source, 'han/'), '#begin');
  await han.locator('#begin').click();
  await han.locator('#save').click();
  const hanSave = await han.evaluate(() => localStorage.getItem('spqr-han-save-browser'));
