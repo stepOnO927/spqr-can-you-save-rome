@@ -27,7 +27,7 @@ async function send(payload, requestOrigin = origin) {
 
 async function summary(channel = 'production') {
   const response = await fetch(base + '/admin/summary?channel=' + channel, { headers: admin });
-  assert.equal(response.status, 200, await response.text());
+  assert.equal(response.status, 200);
   return response.json();
 }
 
@@ -45,7 +45,7 @@ const initial = {
   events: [{ name: 'page_view', params: { campaign: 'roman' } }]
 };
 let response = await send(initial);
-assert.equal(response.status, 200, await response.text());
+assert.equal(response.status, 200);
 assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
 assert.deepEqual(await response.json(), { ok: true });
 
@@ -57,7 +57,7 @@ const started = {
   events: [{ name: 'game_start', params: { campaign: 'roman' } }]
 };
 response = await send(started);
-assert.equal(response.status, 200, await response.text());
+assert.equal(response.status, 200);
 assert.deepEqual(await response.json(), { ok: true });
 
 let report = await summary();
@@ -68,7 +68,7 @@ assert.equal(report.events.find(event => event.name === 'page_view')?.count, 1);
 assert.equal(report.recent[0].version, 'cloud-smoke');
 
 response = await send(started);
-assert.equal(response.status, 200, await response.text());
+assert.equal(response.status, 200);
 assert.deepEqual(await response.json(), { ok: true, ignored: true });
 report = await summary();
 assert.equal(report.events.find(event => event.name === 'game_start')?.count, 1);
@@ -80,7 +80,7 @@ response = await send({
   channel: 'staging',
   events: [{ name: 'turn_advanced', params: { campaign: 'roman' } }]
 });
-assert.equal(response.status, 200, await response.text());
+assert.equal(response.status, 200);
 report = await summary('staging');
 assert.equal(report.totals.sessions, 1);
 assert.deepEqual(report.events.map(event => event.name), ['turn_advanced']);
