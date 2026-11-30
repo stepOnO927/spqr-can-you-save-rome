@@ -33,8 +33,15 @@ async function newPage() {
     null,
     { timeout: 60000 }
   );
+  const diagnostics = await page.evaluate(async () => ({
+    snapshot: window.__SPQR_ANALYTICS?.snapshot(),
+    doNotTrack: navigator.doNotTrack,
+    globalPrivacyControl: navigator.globalPrivacyControl,
+    settings: (await import('./analytics-settings.js')).analyticsSettings
+  }));
+  console.log('Staging analytics diagnostics:', JSON.stringify(diagnostics));
   const prompt = page.locator('.spqr-analytics-prompt');
-  await prompt.waitFor({ timeout: 60000 });
+  await prompt.waitFor({ timeout: 10000 });
   return { context, page, posts, prompt };
 }
 
