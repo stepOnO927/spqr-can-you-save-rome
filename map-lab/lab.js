@@ -56,6 +56,8 @@ let treeZoom=1;
 function showRegion(r){
   showRegionBase(r);
   if(r?.id==='t106')document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${lang==='zh'?'扎马的确切位置有争议。本地图采用今 Jama 附近的地点方案；此处的领土轮廓只是游戏划分。':'Zama’s exact location is debated. This map follows the Jama identification; the territory outline is a gameplay partition.'}</p>`);
+  if(r?.id==='t049')document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${lang==='zh'?'Forum Iulii 的建城年代有争议，前49年开局设置此城属于战役简化。':'Forum Iulii’s founding date is debated; its presence at the 49 BCE opening is a campaign abstraction.'}</p>`);
+  if(r?.id==='t099')document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${lang==='zh'?'提格拉诺刻尔塔的确切位置有争议；Arzan 与 Silvan 都是候选地。':'Tigranocerta’s exact location is debated; Arzan and Silvan are both proposed.'}</p>`);
   if(r&&state.grandMap){const grid=document.querySelector('#command-detail .detail-grid');if(grid)grid.insertAdjacentHTML('beforeend',`<span>${lang==='zh'?'人口估计':'Population estimate'}</span><b>${r.owner===state.player?(r.population?.toLocaleString()||'—'):(lang==='zh'?'未调查':'Unsurveyed')}</b><span>${lang==='zh'?'地方文化':'Local culture'}</span><b>${esc(cultureLabel(r.culture,lang))}</b><span>${lang==='zh'?'民众满意度':'Civic satisfaction'}</span><b>${r.owner===state.player?r.civicSatisfaction+'%':lang==='zh'?'未知':'Unknown'}</b>`)}
   if(!r||r.owner!==state.player)return;
   const panel=document.querySelector('#command-detail');

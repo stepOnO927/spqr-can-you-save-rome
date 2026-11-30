@@ -24,11 +24,13 @@ try{
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),newGrandGame('senate'));
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="map"]').click();
- const targets=['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','t044','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t102','t103','t114','t116','t106','epirus','t041'];
+ const targets=['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','t044','t049','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t099','t102','t103','t114','t116','t106','epirus','t041'];
  for(const id of targets){
   await page.locator('#region-choice').selectOption(id);
   assert.equal(await page.locator('#region-choice').inputValue(),id);
   if(id==='t106')assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'Zama’s exact location is debated'}).count(),1);
+  if(id==='t049')assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'the founding of Forum Iulii is debated'}).count(),1);
+  if(id==='t099')assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'Tigranocerta’s precise site is debated'}).count(),1);
   await page.locator('#zoom-in').click();
   const marker=page.locator(`.grand-place[data-site="${id}"]`);
   assert.equal(await marker.count(),1,`${id}: selected city keeps its marker`);
@@ -56,6 +58,10 @@ try{
  assert.match(await page.locator('.grand-place[data-site="t041"]').getAttribute('aria-label'),/选择/);
  await page.locator('#region-choice').selectOption('t106');
  assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'扎马的确切位置有争议'}).count(),1);
+ await page.locator('#region-choice').selectOption('t049');
+ assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'建城年代有争议'}).count(),1);
+ await page.locator('#region-choice').selectOption('t099');
+ assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'准确位置有争议'}).count(),1);
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.locator('[data-tab="map"]').click();
