@@ -18,6 +18,26 @@ import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('national idea loyalty settles quarterly in every owned territory, including after a save reload',()=>{
+ for(const [ideaId,expected] of [['public-legal-reference',2],['merchant-patronage',-1]]){
+  const policy=newGame('senate');policy.wars=[];policy.factions.senate.treasury=500;
+  const control=upgradeSave(JSON.parse(JSON.stringify(policy)));
+  const idea=IDEAS.find(item=>item.id===ideaId);
+  development(policy,'senate').slots[idea.category][0]=ideaId;
+  const owned=policy.regions.filter(r=>r.owner==='senate');
+  for(const site of owned){site.loyalty=50;control.regions.find(r=>r.id===site.id).loyalty=50}
+  tick(policy);tick(control);
+  for(const site of owned)assert.equal(site.loyalty,control.regions.find(r=>r.id===site.id).loyalty,`${ideaId} must not change loyalty in February`);
+  const restored=upgradeSave(JSON.parse(JSON.stringify(policy)));
+  tick(restored);tick(control);
+  for(const site of owned)assert.equal(restored.regions.find(r=>r.id===site.id).loyalty-control.regions.find(r=>r.id===site.id).loyalty,expected,`${ideaId} must change loyalty in March`);
+ }
+ const s=newGame('senate');
+ assert.match(developmentPanel(s,'en','idea'),/Loyalty in each owned territory \/ quarter −1/);
+ assert.match(developmentPanel(s,'zh','idea'),/各辖区忠诚 \/ 季 −1/);
+ assert.match(developmentPanel(s,'en','material'),/Local loyalty \/ month/);
+});
+
 test('tax farming pays from an actual tax base and strains participating provinces on the stated schedule',()=>{
  const prepare=tax=>{
   const control=newGrandGame('caesar'),policy=structuredClone(control);
@@ -2152,7 +2172,7 @@ test('AI adopts a compatible known policy when an earlier one conflicts',()=>{
 test('AI studies a usable replacement when its only learned idea needs a lost institution',()=>{
  const prepare=known=>{
   const s=newGame('senate'),d=development(s,'egypt');
-  s.month=4;s.factions.egypt.treasury=500;d.knownMaterial=MATERIALS.map(item=>item.id);
+  s.month=4;s.factions.egypt.treasury=800;d.knownMaterial=MATERIALS.map(item=>item.id);
   for(const [category,id] of Object.entries({military:'frontier-defense',government:'public-legal-reference',diplomacy:'diplomatic-accommodation',economy:'tax-farming'})){
    d.knownIdeas.push(id);d.slots[category][0]=id;
   }

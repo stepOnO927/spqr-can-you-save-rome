@@ -46,7 +46,7 @@ const front=process.env.SPQR_ADAPTIVE_FRONT||'west';
 assert.ok(['west','italy'].includes(front));
 const invest=process.env.SPQR_ADAPTIVE_INVEST==='1';
 const policyIdea=process.env.SPQR_ADAPTIVE_POLICY_IDEA||'';
-assert.ok(['','legion-training','tax-farming'].includes(policyIdea));
+assert.ok(['','legion-training','tax-farming','central-administration','merchant-patronage','public-legal-reference'].includes(policyIdea));
 const fiscal=process.env.SPQR_ADAPTIVE_FISCAL==='1';
 const retreat=process.env.SPQR_ADAPTIVE_RETREAT==='1';
 const priority=process.env.SPQR_ADAPTIVE_PRIORITY||'food';
@@ -160,7 +160,7 @@ function manageTax(){
 function maintainPolicy(){
  if(!policyIdea)return;
  const d=s.development.caesar,f=s.factions.caesar;
- if(d.slots.military.includes(policyIdea)||d.slots.economy.includes(policyIdea)||d.adoption)return;
+ if(Object.values(d.slots).some(slots=>slots.includes(policyIdea))||d.adoption)return;
  if(!d.knownIdeas.includes(policyIdea)){
   if(!d.research&&f.treasury>=35)act(`research idea ${policyIdea}`,researchInnovation(s,'caesar','idea',policyIdea));
   return;
