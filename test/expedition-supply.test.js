@@ -4,6 +4,7 @@ import {newGame, upgradeSave, previewMarch, moveArmy, tick} from '../engine.js';
 import {armyExpeditionSupply, advanceExpeditionSupply} from '../expedition-supply.js';
 import {localEntity} from '../local-polities.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
 
 test('a hostile border army buys limited local supply, while deeper isolation causes losses', () => {
   const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
@@ -16,8 +17,10 @@ test('a hostile border army buys limited local supply, while deeper isolation ca
   assert.equal(army.men, 7200);
   army.region = 'roma';
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+  state.month++;
   advanceExpeditionSupply(state);
   const men = army.men, morale = army.morale;
+  state.month++;
   advanceExpeditionSupply(state);
   assert.ok(army.men < men);
   assert.ok(army.morale < morale);
@@ -58,6 +61,10 @@ test('a coastal expedition pays food and treasury for each month of sea supply',
   assert.equal(army.expeditionSupply.status, 'maritime_supply');
   assert.equal(startupDiagnostics(state).warnings.length, 0);
   assert.equal(upgradeSave(JSON.parse(JSON.stringify(state))).armies.find(unit => unit.id === army.id).expeditionSupply.status, 'maritime_supply');
+  const afterFirst = {food: faction.food, treasury: faction.treasury};
+  advanceExpeditionSupply(state);
+  assert.deepEqual({food: faction.food, treasury: faction.treasury}, afterFirst, 'same-month supply processing is idempotent');
+  state.month++;
   advanceExpeditionSupply(state);
   assert.equal(faction.food, before.food - quote.food * 2);
   assert.equal(faction.treasury, before.treasury - quote.treasury * 2);
@@ -101,9 +108,14 @@ test('a second sea leg needs an occupied and guarded staging coast', () => {
   assert.equal(quote.treasury, 16);
   const faction = state.factions.senate, before = {food: faction.food, treasury: faction.treasury};
   advanceExpeditionSupply(state);
-  assert.equal(army.expeditionSupply.status, 'maritime_supply');
+  assert.equal(army.expeditionSupply.status, 'partial');
+  assert.deepEqual(army.seaSupplyCargo.shipments.map(cargo => cargo.leg), [1]);
   assert.equal(faction.treasury, before.treasury - quote.treasury - armyExpeditionSupply(state, guard).treasury);
   assert.equal(faction.food, before.food - quote.food - armyExpeditionSupply(state, guard).food);
+  assert.equal(upgradeSave(structuredClone(state)).armies.find(unit => unit.id === army.id).seaSupplyCargo.shipments[0].leg, 1);
+  state.month++;
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'maritime_supply');
   guard.move = {to: 'italiaS', remaining: 1};
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
   guard.move = null;
@@ -138,13 +150,61 @@ test('three sea legs require both guarded ports and charge each leg every month'
   advanceExpeditionSupply(state);
   assert.equal(state.factions.senate.food, before.food - allQuotes.reduce((sum, item) => sum + (item.status === 'maritime_supply' ? item.food : 0), 0));
   assert.equal(state.factions.senate.treasury, before.treasury - allQuotes.reduce((sum, item) => sum + (item.status === 'maritime_supply' ? item.treasury : item.status === 'local_purchase' ? item.treasury : 0), 0));
-  assert.equal(upgradeSave(structuredClone(state)).armies.find(unit => unit.id === army.id).expeditionSupply.status, 'maritime_supply');
+  assert.equal(army.expeditionSupply.status, 'partial');
+  assert.equal(upgradeSave(structuredClone(state)).armies.find(unit => unit.id === army.id).seaSupplyCargo.shipments[0].leg, 1);
+  state.month++;
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'partial');
+  assert.equal(army.seaSupplyCargo.shipments[0].leg, 2);
+  state.month++;
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'maritime_supply');
   const africaGuard = state.armies.find(unit => unit.id === 'africa-guard');
   africaGuard.move = {to: 'sicilia', remaining: 1};
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
   africaGuard.move = null;
   state.regions.find(place => place.id === 'sicilia').owner = 'caesar';
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+});
+
+test('a lost staging guard blocks paid cargo and the shipment is lost after three months', () => {
+  const state = newGame('senate'), army = state.armies.find(unit => unit.id === 'pompey');
+  army.region = 'africa';
+  state.regions.find(place => place.id === 'africa').administrativeStatus = 'occupied';
+  state.regions.find(place => place.id === 'sicilia').administrativeStatus = 'occupied';
+  state.regions.find(place => place.id === 'hispaniaS').owner = 'caesar';
+  const guard = {...army, id: 'cargo-guard', name: ['Port guard', '港口守军'], region: 'sicilia', men: 1500, move: null, siege: null};
+  state.armies.push(guard);
+  advanceExpeditionSupply(state);
+  const foodAfterDispatch = state.factions.senate.food;
+  assert.equal(army.seaSupplyCargo.shipments[0].leg, 1);
+  assert.equal(validPlayableCampaign(state), true);
+  guard.move = {to: 'italiaS', remaining: 1};
+  guard.men = 0;
+  for (let blocked = 1; blocked <= 2; blocked++) {
+    state.month++;
+    advanceExpeditionSupply(state);
+    assert.equal(army.seaSupplyCargo.shipments[0].blockedMonths, blocked);
+    assert.equal(army.expeditionSupply.status, 'cut_off');
+  }
+  const recovered = upgradeSave(structuredClone(state));
+  const restoredGuard = recovered.armies.find(unit => unit.id === guard.id);
+  restoredGuard.move = null; restoredGuard.men = 1500;
+  recovered.month++;
+  advanceExpeditionSupply(recovered);
+  assert.equal(recovered.armies.find(unit => unit.id === army.id).expeditionSupply.status, 'maritime_supply');
+  assert.equal(recovered.armies.find(unit => unit.id === army.id).seaSupplyCargo.lastLoss, undefined);
+  state.month++;
+  advanceExpeditionSupply(state);
+  assert.equal(army.seaSupplyCargo.shipments.length, 0);
+  assert.deepEqual(army.seaSupplyCargo.lastLoss, {food: 2, reason: 'route_cut', year: state.year, month: state.month});
+  assert.equal(state.factions.senate.food, foodAfterDispatch, 'lost cargo is not refunded');
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))), true);
+  const corrupted = structuredClone(state);
+  corrupted.armies.find(unit => unit.id === army.id).seaSupplyCargo.stockFood = 101;
+  assert.equal(validPlayableCampaign(corrupted), false);
+  assert.throws(() => upgradeSave(structuredClone(corrupted)), /Invalid sea supply cargo/);
+  assert.ok(startupDiagnostics(corrupted).warnings.some(item => item.code === 'invalid-sea-supply-cargo'));
 });
 
 test('a strained field army takes longer to march and the preview matches its order', () => {

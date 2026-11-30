@@ -5,6 +5,7 @@ import {localEntity} from '../local-polities.js';
 import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
 import {expeditionSupportMap} from '../map-lab/expedition-support-map.js';
 import {planRoutes} from '../route-planner.js';
+import {advanceExpeditionSupply} from '../expedition-supply.js';
 
 const coordinates={cisalpine:[11.6,44.75],narbo:[3.3,43.4],gaul:[4.5,47.54],egypt:[29.92,31.2],egyptUpper:[32.632,25.665],parthia:[44.5,33.1]};
 
@@ -19,8 +20,14 @@ test('guarded multi-port supply appears as a full own route on the expedition ma
  assert.equal(JSON.stringify(state),before);
  assert.ok(view.entries.some(item=>item.kind==='sea_supply'&&item.id==='pompey'&&item.route.length===4));
  assert.ok(view.lines.features.some(item=>item.properties.kind==='sea_supply'&&item.properties.id==='pompey'&&item.geometry.coordinates.length===4));
+ advanceExpeditionSupply(state);
+ const cargo=expeditionSupportMap(state,points);
+ assert.ok(cargo.entries.some(item=>item.kind==='sea_cargo'&&item.id==='pompey'&&item.current==='sicilia'&&item.food===2));
+ assert.ok(cargo.lines.features.some(item=>item.properties.kind==='sea_cargo'&&item.properties.id==='pompey'&&item.geometry.coordinates.length===3));
+ assert.deepEqual(expeditionSupportMap(upgradeSave(structuredClone(state)),points).entries,cargo.entries);
  state.armies.find(unit=>unit.id==='africa-map-guard').move={to:'sicilia',remaining:1};
  assert.equal(expeditionSupportMap(state,points).entries.some(item=>item.kind==='sea_supply'&&item.id==='pompey'),false);
+ assert.ok(expeditionSupportMap(state,points).entries.some(item=>item.kind==='sea_cargo'&&item.id==='pompey'));
 });
 
 test('own depot, in-transit food and expedition order appear without changing the save',()=>{

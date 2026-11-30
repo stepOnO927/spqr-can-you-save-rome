@@ -1,9 +1,11 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {validFootholdProjectMaterials} from './foothold.js';
 import {validVillageProjectMaterials} from './local-villages.js';
+import {validSeaSupplyCargo} from './expedition-supply.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
+ if(data.armies.some(army=>!validSeaSupplyCargo(data,army)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const current=data.year*12+data.month;
  if(sites.some(site=>{

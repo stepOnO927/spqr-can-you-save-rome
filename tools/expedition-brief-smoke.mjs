@@ -77,12 +77,13 @@ try{
  });
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.locator('[data-army="pompey"]').first().dispatchEvent('click');
- assert.match(await page.locator('#command-detail').innerText(),/Sea supply .*: 1 leg at 6 treasury each, food handling \d+; \d+ food and \d+ treasury this month/);
+ assert.match(await page.locator('#command-detail').innerText(),/Sea supply .*: 1 leg at 6 treasury each, food handling \d+; \d+ food and \d+ treasury per dispatch; cargo feeds the army after arrival/);
  await page.locator('#advance').click();
  await page.locator('#save-slot').selectOption('2');
  await page.locator('#save').click();
  const supplied=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
  assert.equal(supplied.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'maritime_supply');
+ assert.deepEqual(supplied.armies.find(unit=>unit.id==='pompey').seaSupplyCargo.shipments,[]);
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('senate'),army=state.armies.find(unit=>unit.id==='pompey');
@@ -90,6 +91,7 @@ try{
   state.regions.find(place=>place.id==='africa').administrativeStatus='occupied';
   state.regions.find(place=>place.id==='sicilia').administrativeStatus='occupied';
   state.regions.find(place=>place.id==='hispaniaS').owner='caesar';
+  state.wars=[];state.world.imperium={enabled:false};
   state.factions.senate.food=50;state.factions.senate.treasury=100;
   state.armies.push({...army,id:'staging-guard',name:['Port guard','港口守军'],region:'sicilia',men:1500,move:null,siege:null});
   state.armies.push({...army,id:'planner-army',name:['Advance scouts','先遣斥候'],region:'italiaS',men:1000,move:null,siege:null});
@@ -100,14 +102,24 @@ try{
  await page.locator('.route-planner select').selectOption('africa');
  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
  await page.locator('.route-brief').first().locator('summary').click();
- assert.match(await page.locator('.route-brief').first().innerText(),/Current own destination supply: .*Sicilia.*Africa; 2 sea legs at 6 treasury each, food handling 2; 1 food and 14 treasury per month/);
+ assert.match(await page.locator('.route-brief').first().innerText(),/Current own destination supply: .*Sicilia.*Africa; each dispatch carries 1 food and pays 2 sea legs at 6 treasury plus 2 handling, 14 total/);
  await page.locator('[data-army="pompey"]').first().dispatchEvent('click');
- assert.match(await page.locator('#command-detail').innerText(),/Sea supply .*Sicilia.*Africa: 2 legs at 6 treasury each, food handling 4; 2 food and 16 treasury this month/);
+ assert.match(await page.locator('#command-detail').innerText(),/Sea supply .*Sicilia.*Africa: 2 legs at 6 treasury each, food handling 4; 2 food and 16 treasury per dispatch/);
  await page.locator('#advance').click();
  await page.locator('#save-slot').selectOption('2');
  await page.locator('#save').click();
  const staged=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
- assert.equal(staged.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'maritime_supply');
+ assert.equal(staged.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'partial');
+ assert.equal(staged.armies.find(unit=>unit.id==='pompey').seaSupplyCargo.shipments[0].leg,1);
+ await page.locator('#map-mode').selectOption('expedition');
+ assert.match(await page.locator('#map-mode-details').innerText(),/Sea cargo in transit/);
+ await page.locator('[data-army="pompey"]').first().dispatchEvent('click');
+ assert.match(await page.locator('#command-detail').innerText(),/Sea cargo: 0 food with the army; 2 in transit/);
+ assert.match(await page.locator('#command-detail').innerText(),/Actual supply this month: strained while cargo travels/);
+ await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const arrived=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ assert.equal(arrived.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'maritime_supply');
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('senate'),army=state.armies.find(unit=>unit.id==='pompey');
@@ -125,7 +137,7 @@ try{
  await page.locator('.route-planner select').selectOption('hispaniaS');
  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
  await page.locator('.route-brief').first().locator('summary').click();
- assert.match(await page.locator('.route-brief').first().innerText(),/Current own destination supply: .*Sicilia.*Africa.*Hispania.*3 sea legs at 6 treasury each/);
+ assert.match(await page.locator('.route-brief').first().innerText(),/Current own destination supply: .*Sicilia.*Africa.*Hispania.*3 sea legs at 6 treasury/);
  await page.locator('#map-mode').selectOption('expedition');
  assert.match(await page.locator('#map-mode-details').innerText(),/Sea supply route.*Sicilia.*Africa.*Hispania/);
  await page.locator('[data-army="pompey"]').first().dispatchEvent('click');
@@ -134,7 +146,14 @@ try{
  await page.locator('#save-slot').selectOption('2');
  await page.locator('#save').click();
  const longSea=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
- assert.equal(longSea.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'maritime_supply');
+ assert.equal(longSea.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'partial');
+ assert.equal(longSea.armies.find(unit=>unit.id==='pompey').seaSupplyCargo.shipments[0].leg,1);
+ assert.match(await page.locator('#map-mode-details').innerText(),/Sea cargo in transit/);
+ await page.locator('#advance').click();
+ await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const deliveredSea=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ assert.equal(deliveredSea.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'maritime_supply');
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='pompey');
@@ -155,5 +174,5 @@ try{
  const easternRetreat=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
  assert.equal(easternRetreat.armies.find(unit=>unit.id==='pompey').move?.to,'armenia');
  assert.deepEqual(errors,[]);
- console.log('War Council route order survives save/load; AI sea relief and a five-leg eastern retreat, direct sea supply and guarded two and three-leg supply show and save paid state.');
+ console.log('War Council route order survives save/load; AI relief and a five-leg eastern retreat, direct sea cargo and guarded two and three-leg shipments advance by leg, arrive and save paid state.');
 }finally{await browser.close()}

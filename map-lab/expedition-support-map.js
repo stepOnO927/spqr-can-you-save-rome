@@ -62,11 +62,17 @@ export function expeditionSupportMap(state, coordinatesByTheater) {
 
   for (const army of state.armies || []) {
     if (army.owner === viewer && army.men > 0) {
+      const name = army.name?.en || army.name || army.id;
       const supply = armyExpeditionSupply(state, army);
       if (supply.status === 'maritime_supply' && supply.seaRoute?.length > 1) {
-        const name = army.name?.en || army.name || army.id;
         addPath('sea_supply', supply.seaRoute, name, {id: army.id, treasury: supply.treasury});
         entries.push({kind: 'sea_supply', id: army.id, theaterId: army.region, name, route: supply.seaRoute, food: supply.food, treasury: supply.treasury, seaLegTreasury: supply.seaLegTreasury, foodHandlingTreasury: supply.foodHandlingTreasury});
+      }
+      for (const shipment of army.seaSupplyCargo?.shipments || []) {
+        if (shipment.owner !== viewer || !Array.isArray(shipment.route)) continue;
+        const remaining = shipment.route.slice(shipment.leg);
+        addPath('sea_cargo', remaining, name, {id: army.id, shipmentId: shipment.id, food: shipment.food});
+        entries.push({kind: 'sea_cargo', id: army.id, theaterId: army.region, name, shipmentId: shipment.id, food: shipment.food, current: shipment.route[shipment.leg], destination: army.region, blockedMonths: shipment.blockedMonths});
       }
     }
     const order = army.expedition;

@@ -200,6 +200,7 @@ test('overloaded army can buy finite village support then loses it when reserve 
   assert.equal(army.expeditionSupply.status, 'village_support');
   assert.equal(entity.village.storedFood, 5);
   assert.equal(state.factions.caesar.treasury, beforeTreasury - 4);
+  state.month++;
   advanceExpeditionSupply(state);
   assert.equal(entity.village.storedFood, 4);
   assert.equal(armyExpeditionSupply(state, army).status, 'partial');
