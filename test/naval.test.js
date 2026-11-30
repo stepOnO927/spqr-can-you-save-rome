@@ -1045,6 +1045,27 @@ test('Egyptian grain requires merchant shipping and transfers bounded food and p
  s.month++;advanceNaval(s);assert.equal(route.last.reason,'delivered');assert.equal(route.last.amount,4);assert.equal(s.factions.senate.food,4);assert.ok(s.factions.senate.treasury<=before);
  const shipless=newGrandGame('senate');shipless.naval.fleets.find(f=>f.owner==='egypt').ships.merchant=0;shipless.factions.senate.food=0;advanceNaval(shipless);assert.equal(shipless.naval.routes.find(r=>r.id==='egypt-italy').last.reason,'merchant');
 });
+test('a missing merchant is reported only after checking payment, cargo and destination capacity',()=>{
+ const tradeScreen=(state,lang)=>{const content={innerHTML:'',insertAdjacentHTML(_position,html){this.innerHTML+=html},querySelectorAll:()=>[]},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};renderNavalPanel({state,lang,root,section:'trade',onAction:()=>{},onZone:()=>{},onPort:()=>{}});return content.innerHTML};
+ const setup=()=>{
+  const s=newGrandGame('senate'),route=s.naval.routes.find(r=>r.id==='eastern-stone');
+  s.wars=[];s.naval.routes=[route];s.naval.pirates=[];
+  const from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to);
+  from.owner='senate';to.owner='caesar';
+  s.relations[[from.owner,to.owner].sort().join(':')]=0;
+  s.factions[to.owner].treasury=500;
+  s.development[from.owner].materials.stone=10;s.development[to.owner].materials.stone=0;
+  for(const fleet of s.naval.fleets)if(fleet.zone===portZone(route.from))fleet.ships.merchant=0;
+  return {s,route,from,to};
+ };
+ let {s,route,from,to}=setup();s.development[to.owner].materials.stone=100;advanceNaval(s);
+ assert.equal(route.last.reason,'destination-full');assert.match(tradeScreen(s,'en'),/Destination storage is full/);assert.match(tradeScreen(s,'zh'),/目的港仓容已满/);
+ const restored=upgradeSave(structuredClone(s));assert.equal(restored.naval.routes.find(r=>r.id===route.id).last.reason,'destination-full');assert.match(tradeScreen(restored,'zh'),/目的港仓容已满/);
+ ({s,route,from,to}=setup());s.development[from.owner].materials.stone=0;advanceNaval(s);assert.equal(route.last.reason,'origin-stock');assert.match(tradeScreen(s,'en'),/No export stock at departure port/);assert.match(tradeScreen(s,'zh'),/出发港没有可出口库存/);
+ ({s,route,from,to}=setup());s.factions[to.owner].treasury=0;advanceNaval(s);assert.equal(route.last.reason,'payment');
+ ({s,route}=setup());advanceNaval(s);assert.equal(route.last.reason,'merchant');
+ assert.equal(s.naval.voyages.some(v=>v.routeId===route.id),false,'no case should create cargo or spend a missing vessel on this route');
+});
 test('a staffed market ship carries finite civic goods by sea and the destination consumes them once',()=>{
  let s=newGrandGame('senate');s.naval.pirates=[];
  for(const route of s.naval.routes)if(route.id!=='african-oil')route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
