@@ -67,8 +67,8 @@ function leagueCargoRouteOpen(s,c,shipment){
 
 function leagueCargoLegOpen(s,c,shipment){
  const route=shipment.route,index=shipment.leg,regions=new Map(s.regions.map(region=>[region.id,region]));
- if(regions.get(route[0])?.owner!==shipment.from||regions.get(route.at(-1))?.owner!==shipment.to)return false;
  const from=regions.get(route[index]),to=regions.get(route[index+1]);
+ if(index===0&&from?.owner!==shipment.from||index===route.length-2&&to?.owner!==shipment.to)return false;
  return !!from&&!!to&&leaguePassage(s,c,shipment.from,shipment.to,from)&&leaguePassage(s,c,shipment.from,shipment.to,to)&&(routeGraph.get(from.id)||[]).some(edge=>edge.to===to.id);
 }
 

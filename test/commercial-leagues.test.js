@@ -109,6 +109,9 @@ test('a convoy reaches a distant blocked leg before waiting, then resumes with i
  s.wars.push(['caesar','parthia']);
  advanceTrade(s);
  assert.equal(cargo.leg,1,'a future closed border does not freeze the departure leg');
+ s.regions.find(region=>region.id==='cisalpine').owner='senate';
+ advanceTrade(s);
+ assert.equal(cargo.blockedMonths,0,'losing the coast after departure cannot recall cargo already inland');
  for(let i=0;i<30&&cargo.leg<cargo.route.indexOf('syria')-1;i++)advanceTrade(s);
  assert.equal(cargo.status,'transit');
  const before={leg:cargo.leg,remaining:cargo.remaining};
