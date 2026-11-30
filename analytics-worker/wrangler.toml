@@ -2,7 +2,9 @@ name = "spqr-analytics"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 account_id = "134e2340796a41a08236d7f6a3b1883b"
-workers_dev = false
+# The game lives on github.io, which cannot be a Cloudflare zone route here.
+# Publish an account workers.dev endpoint for the opt-in session API.
+workers_dev = true
 preview_urls = false
 
 [triggers]
