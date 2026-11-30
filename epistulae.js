@@ -289,6 +289,12 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       if(m.context.issue!=='protection_request')return {ok:false,reason:'unavailable'};
       const project=actions.startVillageProject?.(s,entity.id,'wall',s.player);
       if(!project?.ok)return {ok:false,reason:project?.reason||'conditions'};
+    } else if(choice==='appoint_village_official') {
+      if(m.context.issue!=='appointment_request'||!m.context.candidateId)return {ok:false,reason:'unavailable'};
+      if(village.population<900||!village.market||!village.road||s.world.localAdministrators?.[entity.id])return {ok:false,reason:'changed_state'};
+      const appointment=actions.appointLocalAdministrator?.(s,entity.id,m.context.candidateId,s.player);
+      if(!appointment?.ok)return {ok:false,reason:appointment?.reason||'conditions'};
+      village.localIssue=null;
     } else if(choice==='relieve_village_tax') {
       if(m.context.issue!=='tax_complaint')return {ok:false,reason:'unavailable'};
       if(s.factions[s.player].treasury<5)return {ok:false,reason:'treasury'};

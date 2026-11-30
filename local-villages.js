@@ -1,6 +1,6 @@
 import {localEntity, villageDevelopment} from './local-polities.js';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
-import {localAdministrator} from './office-system.js?v=world-main-merge-1';
+import {localAdministrator, localAdministratorCandidates} from './office-system.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 
 const clamp = value => Math.max(0, Math.min(100, value));
@@ -16,6 +16,9 @@ function villageEvent(state, region, entity) {
   if (village.road < 1 && village.security >= 40 && !village.localIssue) options.push('road_request');
   if (village.population >= 350 && village.satisfaction <= 55 && village.security <= 60 && !village.localIssue) options.push('family_dispute');
   if (village.population >= 300 && village.satisfaction >= 32 && village.security >= 30 && village.security <= 39 && !village.wall && !village.project && !village.localIssue) options.push('protection_request');
+  const appointmentCandidates = entity.controller === state.player && region.owner === state.player && village.population >= 900 && village.market && village.road && village.security >= 45 && village.satisfaction >= 45 && !village.localIssue && !localAdministrator(state, entity.id)
+    ? localAdministratorCandidates(state, entity.id, state.player).sort((a, b) => state.world.characters[b].loyalty - state.world.characters[a].loyalty || a.localeCompare(b)) : [];
+  if (appointmentCandidates.length) options.push('appointment_request');
   const choices = options.filter(kind => kind !== village.lastEvent?.kind);
   if (!choices.length) return;
   village.eventSeed = (Math.imul((village.eventSeed ?? ((entity.seed ?? 0) ^ 0x85ebca6b)) >>> 0, 1664525) + 1013904223) >>> 0;
@@ -26,18 +29,21 @@ function villageEvent(state, region, entity) {
   if (kind === 'road_request') village.localIssue = 'road_request';
   if (kind === 'family_dispute') {village.satisfaction = clamp(village.satisfaction - 3); village.security = clamp(village.security - 4); village.localIssue = 'family_dispute';}
   if (kind === 'protection_request') {village.satisfaction = clamp(village.satisfaction - 2); village.localIssue = 'protection_request';}
+  if (kind === 'appointment_request') village.localIssue = 'appointment_request';
   village.lastEvent = {kind, year: state.year, month: state.month};
-  if (['road_request', 'tax_complaint', 'family_dispute', 'protection_request'].includes(kind) && entity.controller === state.player && region.owner === state.player) {
+  if (['road_request', 'tax_complaint', 'family_dispute', 'protection_request', 'appointment_request'].includes(kind) && entity.controller === state.player && region.owner === state.player) {
     const previous = village.lastPetitionAt;
     const now = state.year * 12 + state.month;
     if (!previous || now - (previous.year * 12 + previous.month) >= 12) {
-      const road = kind === 'road_request', dispute = kind === 'family_dispute', protection = kind === 'protection_request';
+      const road = kind === 'road_request', dispute = kind === 'family_dispute', protection = kind === 'protection_request', appointment = kind === 'appointment_request';
+      const candidateId = appointment ? appointmentCandidates[0] : null;
+      const candidateName = CHARACTER_CATALOG[candidateId]?.name;
       const sent = sendLetter(state, {senderInstitution:state.player,senderFaction:state.player,recipient:state.player,
         source:region.id,category:'government',priority:'important',
-        subject:road?[`Road petition from ${entity.name[0]}`,`${entity.name[1]}修路请愿`]:dispute?[`Family dispute in ${entity.name[0]}`,`${entity.name[1]}家族纠纷`]:protection?[`Protection petition from ${entity.name[0]}`,`${entity.name[1]}请求保护`]:[`Tax petition from ${entity.name[0]}`,`${entity.name[1]}税负请愿`],
-        body:road?[`The residents ask for a road. Funding a three-month project costs 14 treasury and 2 food; it improves market access and regional supply.`,`村民请求修路。三个月工程需14国库、2粮食；完工后改善市场通达与战区补给。`]:dispute?[`Two households dispute local rights while satisfaction and security are low. Four treasury funds mediation by the village council; this improves satisfaction and security without changing legal title.`,`村中两户因地方权益发生纠纷，满意度和治安均偏低。支付四国库可由村社议事会调解，改善满意度与治安，不改变法理归属。`]:protection?[`Local security is weak and the settlement has no wall. Funding a four-month wall project costs 16 treasury, 2 food, 2 local timber and 1 local stone; completion raises security and organizes 30 local militia without changing legal title.`,`地方治安薄弱，村庄没有围墙。四个月筑墙工程需16国库、2粮食、当地2批木材和1批石材；完工提高治安并组织30名地方民兵，不改变法理归属。`]:[`The village asks for relief from high taxes. A local grant costs 5 treasury and improves satisfaction; it does not change the realm-wide tax policy.`,`村民请求缓解高税负。地方补助需5国库并提高满意度；不会改变全国税率。`],
-        options:road?['fund_village_road','decline']:dispute?['mediate_village_dispute','decline']:protection?['fund_village_wall','decline']:['relieve_village_tax','decline'],
-        context:{kind:'village_petition',villageId:entity.id,issue:kind,region:region.id}});
+        subject:road?[`Road petition from ${entity.name[0]}`,`${entity.name[1]}修路请愿`]:dispute?[`Family dispute in ${entity.name[0]}`,`${entity.name[1]}家族纠纷`]:protection?[`Protection petition from ${entity.name[0]}`,`${entity.name[1]}请求保护`]:appointment?[`Administrator petition from ${entity.name[0]}`,`${entity.name[1]}地方官任命请愿`]:[`Tax petition from ${entity.name[0]}`,`${entity.name[1]}税负请愿`],
+        body:road?[`The residents ask for a road. Funding a three-month project costs 14 treasury and 2 food; it improves market access and regional supply.`,`村民请求修路。三个月工程需14国库、2粮食；完工后改善市场通达与战区补给。`]:dispute?[`Two households dispute local rights while satisfaction and security are low. Four treasury funds mediation by the village council; this improves satisfaction and security without changing legal title.`,`村中两户因地方权益发生纠纷，满意度和治安均偏低。支付四国库可由村社议事会调解，改善满意度与治安，不改变法理归属。`]:protection?[`Local security is weak and the settlement has no wall. Funding a four-month wall project costs 16 treasury, 2 food, 2 local timber and 1 local stone; completion raises security and organizes 30 local militia without changing legal title.`,`地方治安薄弱，村庄没有围墙。四个月筑墙工程需16国库、2粮食、当地2批木材和1批石材；完工提高治安并组织30名地方民兵，不改变法理归属。`]:appointment?[`The market village requests a resident administrator. ${candidateName[0]} is currently eligible in this region. Appointment costs 5 treasury and improves village security and satisfaction over time; eligibility will be checked again when you reply.`,`这个集市村庄请求派驻地方官。${candidateName[1]}目前符合本地任职条件。任命需5国库，之后逐步改善治安和满意度；回信时会重新核对资格。`]:[`The village asks for relief from high taxes. A local grant costs 5 treasury and improves satisfaction; it does not change the realm-wide tax policy.`,`村民请求缓解高税负。地方补助需5国库并提高满意度；不会改变全国税率。`],
+        options:road?['fund_village_road','decline']:dispute?['mediate_village_dispute','decline']:protection?['fund_village_wall','decline']:appointment?['appoint_village_official','decline']:['relieve_village_tax','decline'],
+        context:{kind:'village_petition',villageId:entity.id,issue:kind,region:region.id,...(candidateId?{candidateId}:{})}});
       if (sent.ok) {const official=localAdministrator(state,entity.id);sent.letter.senderName=[...(CHARACTER_CATALOG[official]?.name||village.leader)]; village.lastPetitionAt={year:state.year,month:state.month};}
     }
   }
@@ -228,8 +234,9 @@ export function advanceVillages(state) {
     }
     if (state.month % 3 === 0 && village.localIssue === 'family_dispute' && village.security >= 60 && village.satisfaction >= 60) village.localIssue = null;
     if (state.month % 3 === 0 && village.localIssue === 'protection_request' && (village.wall || village.security >= 55)) village.localIssue = null;
+    if (village.localIssue === 'appointment_request' && (localAdministrator(state, entity.id) || entity.foothold?.owner !== entity.controller || (entity.foothold?.level || 0) < 1)) village.localIssue = null;
     const event=villageEvent(state, region, entity);
-    if (event && !['tax_complaint','road_request','family_dispute','protection_request'].includes(event) && entity.controller===state.player && region.owner===state.player) reports.push({name:entity.name,kind:event,officialName:CHARACTER_CATALOG[localAdministrator(state,entity.id)]?.name||null});
+    if (event && !['tax_complaint','road_request','family_dispute','protection_request','appointment_request'].includes(event) && entity.controller===state.player && region.owner===state.player) reports.push({name:entity.name,kind:event,officialName:CHARACTER_CATALOG[localAdministrator(state,entity.id)]?.name||null});
   }
   if(reports.length){
     const en={harvest:'harvest gathering',merchants:'merchant arrival',festival:'community festival'};

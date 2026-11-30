@@ -5,6 +5,9 @@ import {localEntity} from '../local-polities.js';
 import {advanceVillages,startVillageProject} from '../local-villages.js';
 import {inspectState} from '../inspector-diagnostics.js';
 import {receivedMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
+import {startFoothold,advanceFootholds} from '../foothold.js';
+import {appointLocalAdministrator,localAdministrator} from '../office-system.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from '../characters.js?v=world-main-merge-1';
 
 test('a surplus supports one dated village gathering without repeated notifications', () => {
   const state = newGame('caesar'), site = localEntity(state, 'ravenna-farms'), village = site.village;
@@ -199,4 +202,62 @@ test('a poorly guarded village can petition for a paid wall and the request expi
   assert.equal(ready.village.lastEvent?.kind,'protection_request');
   assert.equal(ready.village.satisfaction,30);
   assert.equal(startVillageProject(actionable,ready.id,'wall').ok,true);
+});
+
+function appointmentVillage() {
+  const state=newGame('caesar'),site=localEntity(state,'ravenna-farms'),v=site.village;
+  assert.equal(startFoothold(state,site.id).ok,true);
+  advanceFootholds(state);
+  Object.assign(v,{population:950,market:1,road:1,marketAccess:40,storedFood:0,satisfaction:70,security:70,shrine:0});
+  state.month=6;
+  advanceVillages(state);
+  return {state,site,v,letter:state.mail.messages.find(mail=>mail.context?.issue==='appointment_request')};
+}
+
+test('a developed village petitions for an eligible local administrator and a paid appointment survives save transfer',()=>{
+  const {state,site,v,letter}=appointmentVillage();
+  assert.equal(v.lastEvent.kind,'appointment_request');
+  assert.equal(v.localIssue,'appointment_request');
+  assert.ok(letter);
+  const nominated=letter.context.candidateId;
+  assert.ok(CHARACTER_CATALOG[nominated]);
+  assert.ok(letter.body[0].includes(CHARACTER_CATALOG[nominated].name[0]));
+  assert.deepEqual(letter.options,['appoint_village_official','decline']);
+  assert.equal(state.mail.messages.some(mail=>mail.context?.kind==='village_digest'),false);
+  letter.delivery='received';
+  const cash=state.factions.caesar.treasury;
+  state.factions.caesar.treasury=4;
+  assert.equal(replyToLetter(state,letter.id,'appoint_village_official',{appointLocalAdministrator}).reason,'treasury');
+  assert.equal(letter.responses.length,0);
+  state.factions.caesar.treasury=cash;
+  assert.equal(replyToLetter(state,letter.id,'appoint_village_official',{appointLocalAdministrator}).ok,true);
+  assert.equal(state.factions.caesar.treasury,cash-5);
+  assert.equal(localAdministrator(state,site.id),nominated);
+  assert.equal(v.localIssue,null);
+  assert.equal(inspectState(state).filter(item=>item.code==='invalid-village-event').length,0);
+  const loaded=upgradeSave(structuredClone(state));
+  assert.equal(localAdministrator(loaded,site.id),nominated);
+  assert.equal(localEntity(loaded,site.id).village.lastEvent.kind,'appointment_request');
+  advanceVillages(state);
+  assert.equal(state.mail.messages.filter(mail=>mail.context?.issue==='appointment_request').length,1);
+});
+
+test('an appointment petition cannot appoint a departed candidate or overrule lost control',()=>{
+  const moved=appointmentVillage();
+  assert.ok(moved.letter);
+  moved.letter.delivery='received';
+  moved.state.world.characters[moved.letter.context.candidateId].location='latium';
+  assert.equal(replyToLetter(moved.state,moved.letter.id,'appoint_village_official',{appointLocalAdministrator}).reason,'unavailable');
+  assert.equal(moved.letter.responses.length,0);
+  assert.equal(localAdministrator(moved.state,moved.site.id),null);
+  const conquered=appointmentVillage();
+  conquered.letter.delivery='received';
+  conquered.state.regions.find(region=>region.id===conquered.site.theater).owner='senate';
+  assert.equal(replyToLetter(conquered.state,conquered.letter.id,'appoint_village_official',{appointLocalAdministrator}).reason,'changed_state');
+  assert.equal(conquered.letter.responses.length,0);
+  const appointed=appointmentVillage();
+  appointed.letter.delivery='received';
+  assert.equal(appointLocalAdministrator(appointed.state,appointed.site.id,appointed.letter.context.candidateId).ok,true);
+  assert.equal(replyToLetter(appointed.state,appointed.letter.id,'appoint_village_official',{appointLocalAdministrator}).reason,'changed_state');
+  assert.equal(appointed.letter.responses.length,0);
 });

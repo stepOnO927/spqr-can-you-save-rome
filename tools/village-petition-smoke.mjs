@@ -101,6 +101,32 @@ try {
   const protectedGoods=fortified.markets.regions.cisalpine.goods;
   assert.equal(protectedGoods.timber.stock,protection.timber-2);
   assert.equal(protectedGoods.stone.stock,protection.stone-1);
+  const appointment=await page.evaluate(async()=>{
+    const {newGame}=await import('/engine.js?v=world-main-merge-1');
+    const {advanceVillages}=await import('/local-villages.js');
+    const {startFoothold,advanceFootholds}=await import('/foothold.js');
+    const state=newGame('caesar'),site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms');
+    if(!startFoothold(state,site.id).ok)throw Error('village foothold unavailable');
+    advanceFootholds(state);
+    Object.assign(site.village,{population:950,market:1,road:1,marketAccess:40,storedFood:0,satisfaction:70,security:70,shrine:0});
+    state.month=6;advanceVillages(state);
+    const letter=state.mail.messages.find(mail=>mail.context?.issue==='appointment_request');
+    if(!letter)throw Error('appointment petition missing');
+    letter.delivery='received';
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+    return {treasury:state.factions.caesar.treasury,candidateId:letter.context.candidateId};
+  });
+  await page.reload();await page.locator('#mail-open').click();
+  assert.match(await page.locator('.mail-letter').innerText(),/Administrator petition from/);
+  const appoint=page.locator('[data-mail-reply="appoint_village_official"]');
+  await appoint.click();
+  if(await appoint.count())await appoint.click();
+  await page.locator('#mail-close').click();
+  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+  const staffed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(staffed.factions.caesar.treasury,appointment.treasury-5);
+  assert.equal(staffed.world.localAdministrators['ravenna-farms'].person,appointment.candidateId);
+  assert.equal(staffed.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms').village.localIssue,null);
   assert.deepEqual(errors,[]);
-  console.log('Village mail funds a road, council mediation and a protection wall, while minor developments appear in the half-year digest.');
+  console.log('Village mail funds a road, council mediation, a protection wall and an eligible local administrator; minor developments appear in the half-year digest.');
 } finally {await browser.close()}
