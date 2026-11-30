@@ -13,6 +13,7 @@ async function newPage() {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   const posts = [];
+  let patchedChunks = 0;
   page.on('request', request => {
     if (request.url() === endpoint && request.method() === 'POST') posts.push(request);
     if (request.url().includes('spqr-analytics.stephenchu927.workers.dev')) console.log('Worker request:', request.method(), request.url());
@@ -24,11 +25,16 @@ async function newPage() {
   page.on('pageerror', error => console.log('Page error:', error.message));
   page.on('console', message => { if (message.type() === 'error') console.log('Browser console error:', message.text()); });
   await page.route(url => ['cloudflareinsights.com', 'googletagmanager.com', 'google-analytics.com'].some(domain => url.hostname.endsWith(domain)), route => route.abort());
-  await page.route('**/analytics-settings.js*', route => route.fulfill({
-    status: 200,
-    contentType: 'text/javascript',
-    body: `export const analyticsSettings={ga4:{production:'',staging:''},sessionEndpoint:'${endpoint}',consentStorageKey:'spqr-analytics-consent-v1'};`
-  }));
+  await page.route('**/bundles/chunks/*.js', async route => {
+    const response = await route.fetch();
+    let body = await response.text();
+    if (body.includes('consentStorageKey:"spqr-analytics-consent-v1"')) {
+      assert.equal(body.includes('sessionEndpoint:""'), true, 'Unexpected compiled analytics settings');
+      body = body.replace('sessionEndpoint:""', 'sessionEndpoint:"' + endpoint + '"');
+      patchedChunks++;
+    }
+    await route.fulfill({ response, body });
+  });
   await page.route('**/release.json*', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -44,14 +50,14 @@ async function newPage() {
     snapshot: window.__SPQR_ANALYTICS?.snapshot(),
     doNotTrack: navigator.doNotTrack,
     globalPrivacyControl: navigator.globalPrivacyControl,
-    settings: (await import('./analytics-settings.js')).analyticsSettings,
     readyState: document.readyState,
     testMode: window.__SPQR_TEST_MODE,
     versionCount: document.querySelectorAll('.spqr-version').length,
     promptCount: document.querySelectorAll('.spqr-analytics-prompt').length,
     promptDisplay: document.querySelector('.spqr-analytics-prompt') && getComputedStyle(document.querySelector('.spqr-analytics-prompt')).display
   }));
-  console.log('Staging analytics diagnostics:', JSON.stringify(diagnostics));
+  console.log('Staging analytics diagnostics:', JSON.stringify({ ...diagnostics, patchedChunks }));
+  assert.equal(patchedChunks, 1, 'Compiled analytics configuration was not patched');
   const prompt = page.locator('.spqr-analytics-prompt');
   const openPrivacy = async () => {
     if (await prompt.isVisible()) await prompt.click();
