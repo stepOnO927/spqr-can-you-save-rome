@@ -31,7 +31,7 @@ try{
  await page.locator('#entry-continue').click();
  await mkdir(resolve(root,'outputs'),{recursive:true});
  const boxes=[];
- for(const [language,label] of [['en','MARE INTERNVM'],['zh','地中海']]){
+ for(const [language,labels] of [['en',['MARE INTERNVM','BLACK SEA']],['zh',['地中海','黑海']]]){
   if(language==='zh')await page.locator('#lang').click();
   if(language==='zh'){
    const bosporus=page.locator('#map-svg .grand-region-label', {hasText:'博斯普鲁斯王国'});
@@ -39,14 +39,16 @@ try{
    assert.match(await bosporus.locator('title').textContent(),/辛梅里安博斯普鲁斯/);
   }
   const sea=page.locator('#map-svg .sea-name');
-  assert.equal(await sea.textContent(),label);
-  const box=await sea.evaluate(el=>{const {x,y,width,height}=el.getBBox();return {x,y,width,height}});
-  assert.ok(box.width>0&&box.height>0);
-  // Sample rendered glyph bounds, including both ends and the baseline region.
-  for(let x=box.x+2;x<box.x+box.width-1;x+=5)
-   for(let y=box.y+2;y<box.y+box.height-1;y+=3)
-    assert.equal(onLand(x,y),false,`${language} sea name crosses land at ${x},${y}`);
-  boxes.push({language,label,box});
+  assert.deepEqual(await sea.allTextContents(),labels);
+  for(const [index,label] of labels.entries()){
+   const box=await sea.nth(index).evaluate(el=>{const {x,y,width,height}=el.getBBox();return {x,y,width,height}});
+   assert.ok(box.width>0&&box.height>0);
+   // Sample rendered glyph bounds, including both ends and the baseline region.
+   for(let x=box.x+2;x<box.x+box.width-1;x+=5)
+    for(let y=box.y+2;y<box.y+box.height-1;y+=3)
+     assert.equal(onLand(x,y),false,`${language} ${label} crosses land at ${x},${y}`);
+   boxes.push({language,label,box});
+  }
   await page.screenshot({path:resolve(root,`outputs/main-map-sea-${language}.png`)});
  }
  assert.deepEqual(errors,[]);

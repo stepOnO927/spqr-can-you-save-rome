@@ -9,8 +9,9 @@ const frontierCount=svg=>(svg.match(/class="grand-frontier outer"/g)||[]).length
 test('grand sea title identifies the basin without growing into a clipped local label',()=>{
  const state=newGrandGame('caesar');
  assert.match(render(state,'terrain'),/class="sea-name">MARE INTERNVM<\/text>/);
+ assert.match(render(state,'terrain'),/class="sea-name secondary" text-anchor="middle">BLACK SEA<\/text>/);
  const close=drawMap(state,{selectedRegion:null,selectedArmy:null,mode:'terrain',lang:'en',view:[350,180,400,217]});
- assert.doesNotMatch(close,/class="sea-name"/);
+ assert.doesNotMatch(close,/class="sea-name/);
 });
 
 test('grand map shows only changing faction frontiers in political and terrain modes',()=>{
