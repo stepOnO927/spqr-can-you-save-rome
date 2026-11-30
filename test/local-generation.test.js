@@ -20,6 +20,33 @@ const generated=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(en
 const villages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralVillage&&!entity.proceduralIndependentVillage);
 const independentVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralIndependentVillage);
 
+test('Edessa vicinity is a seeded fictional candidate with distinct authority and sourced regional context',()=>{
+ const id='generated:syria:edessa-vicinity',theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ let selectedSeed=null,absentSeed=null,bothSeed=null;
+ for(let seed=1;seed<=1024;seed++){
+  const powers=generatedLocalPolities(seed,'expert',theaters);
+  if(powers.some(power=>power.id===id))selectedSeed??=seed;else absentSeed??=seed;
+  if(powers.some(power=>power.id===id)&&powers.some(power=>power.id==='generated:syria'))bothSeed??=seed;
+  if(selectedSeed&&absentSeed&&bothSeed)break;
+ }
+ assert.ok(selectedSeed&&absentSeed&&bothSeed,'the candidate varies by seed and can coexist with the other Syrian candidate');
+ const inGame=start('expert',bothSeed),powers=generated(inGame),nearby=powers.find(power=>power.id===id),other=powers.find(power=>power.id==='generated:syria');
+ assert.ok(nearby&&other);assert.equal(nearby.historical,false);assert.equal(nearby.procedural,true);
+ assert.equal(nearby.spatialAccuracy,'fictional_approximate_point');assert.match(nearby.description[0],/fictional/);
+ assert.equal(nearby.contextSource,'https://www.iranicaonline.org/articles/edessa/');
+ assert.notEqual(nearby.ruler.id,other.ruler.id);assert.notEqual(nearby.civicOfficers.steward.id,other.civicOfficers.steward.id);
+ assert.equal(inGame.regions.find(region=>region.id==='syria').owner,'senate');
+ assert.deepEqual(generated(upgradeSave(structuredClone(inGame))).find(power=>power.id===id),nearby);
+ const modes=['travel','beginner','standard','hard','expert'];let previous=null;
+ for(const mode of modes){
+  const power=generatedLocalPolities(bothSeed,mode,new Set(['syria'])).find(item=>item.id===id);
+  if(mode!=='expert'){assert.equal(power,undefined);continue}
+  if(previous)for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(power[key]>=previous[key],`${mode} ${key}`);
+  previous=power;
+ }
+ assert.ok(previous);
+});
+
 test('regional weights vary seeded polity, village, and wilderness density without fixing any one opening',()=>{
  const polities=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater)),villages=new Set(INDEPENDENT_VILLAGE_SITES.map(site=>site.theater)),wilderness=new Set(WILDERNESS_SITES.map(site=>site.theater)),nomads=new Set(NOMADIC_RANGES.flatMap(range=>range.camps.map(camp=>camp.theater)));
  const hits={political:{},village:{},wilderness:{}},counts={political:new Set(),village:new Set(),nomad:new Set(),wilderness:new Set()};
@@ -76,7 +103,7 @@ test('one seeded microstate never weakens when difficulty rises',()=>{
  for(let seed=1;seed<=64;seed++){
   let previous=null;
   for(const mode of modes){
-   const polity=generatedLocalPolities(seed,mode,new Set(['syria']))[0];
+   const polity=generatedLocalPolities(seed,mode,new Set(['syria'])).find(entity=>entity.id==='generated:syria');
    assert.equal(polity.type,'microstate');
    if(previous)for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(polity[key]>=previous[key],`${seed}: ${mode} ${key}`);
    previous=polity;

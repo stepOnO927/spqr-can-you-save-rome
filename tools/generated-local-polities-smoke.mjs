@@ -83,6 +83,26 @@ try{
  assert.equal(await page.locator('#village-granary').isDisabled(),false);
  await page.locator('#village-granary').click();
  assert.match(await page.locator('#command-detail').innerText(),/granary project: 2 months remaining/i);
+ const edessa=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {generatedLocalPolities,LOCAL_GENERATION_SITES}=await import('/local-generation.js?v=world-main-merge-1');
+  const sites=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+  let seed=0;for(let candidate=1;candidate<=512;candidate++)if(generatedLocalPolities(candidate,'expert',sites).some(entity=>entity.id==='generated:syria:edessa-vicinity')){seed=candidate;break}
+  if(!seed)throw Error('Edessa vicinity was never selected');
+  const state=configureStartingDifficulty(newGame('senate'),'expert',false,{localSeed:seed});
+  const entity=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id==='generated:syria:edessa-vicinity');
+  if(!entity||entity.historical)throw Error('Edessa vicinity must remain a generated fictional polity');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return entity.name[0].toUpperCase();
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ const edessaMarker=page.locator(`.city-marker[data-city="${edessa}"]`);
+ await edessaMarker.waitFor({state:'visible'});await edessaMarker.evaluate(marker=>marker.click());
+ const edessaPanel=page.locator('#command-detail');
+ assert.match(await edessaPanel.innerText(),/Near historical Edessa.*fictional/);
+ assert.match(await edessaPanel.innerText(),/Regional history \(not evidence for this generated polity\)/);
+ assert.equal(await edessaPanel.locator('a[href="https://www.iranicaonline.org/articles/edessa/"]').count(),1);
  assert.deepEqual(errors,[]);
- console.log('Built Map Lab displays a generated city, strongman, dependent and independent villages; service persists and a village can start a funded project.');
+ console.log('Built Map Lab displays generated city, chief and villages, plus a seeded fictional polity near historical Edessa with a distinct regional-history source.');
 }finally{await browser.close()}

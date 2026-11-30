@@ -31,6 +31,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   history.textContent = `${entity.description[zh ? 1 : 0]} ${zh ? '地点为近似点；守军、资源和谈判概率为游戏模拟。' : 'The point is approximate; militia, resources and negotiation chances are gameplay estimates.'}`;
   section.append(history);
   if(entity.source){const source = document.createElement('a'); source.href = entity.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = historySourceLabel(entity.source,zh); section.append(source)}
+  if(entity.contextSource){const context = document.createElement('a'); context.href = entity.contextSource; context.target = '_blank'; context.rel = 'noopener noreferrer'; context.textContent = zh ? '地区史料（不证明本局政权）' : 'Regional history (not evidence for this generated polity)'; section.append(context)}
   if(entity.coordinateSource){const point=document.createElement('a');point.href=entity.coordinateSource;point.target='_blank';point.rel='noopener noreferrer';point.textContent=siteSourceLabel(entity.coordinateSource,zh);section.append(point)}
   if (!visible) { const unknown = document.createElement('p'); unknown.textContent = zh ? '目前没有可靠的地方控制报告。' : 'No reliable local control report yet.'; section.append(unknown); panel.append(section); return; }
   const status = document.createElement('p');

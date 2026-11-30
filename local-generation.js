@@ -48,6 +48,11 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {theater:'galatia',type:'tribe',coordinates:[32.6,39.2],scale:1},
  {theater:'numidia',type:'tribe',coordinates:[6.1,35.4],scale:.75},
  {theater:'syria',type:'microstate',coordinates:[38.8,36.4],scale:1},
+ // Edessa itself is an attested Osrhoene capital (Syriaca place 78). This
+ // nearby candidate is fictional and seed-selected, not an Abgarid claim.
+ {id:'syria:edessa-vicinity',theater:'syria',type:'microstate',coordinates:[39.02,37.04],scale:.85,weight:.3,minDifficulty:'expert',
+  geographicContext:['Near historical Edessa, capital of Osrhoene; this campaign polity, its ruler and its forces are fictional and do not depict the Abgar dynasty or a historical border.','邻近史实中的奥斯若恩都城埃德萨；本局政权、统治者与军力均为架空模拟，不代表阿布加尔王朝或史实边界。'],
+  contextSource:'https://www.iranicaonline.org/articles/edessa/'},
  {theater:'armenia',type:'microstate',coordinates:[43.3,40.1],scale:.85},
  {theater:'media',type:'microstate',eligibleTypes:['microstate','tribe'],coordinates:[47.5,34.8],scale:.9},
  {theater:'mauretania',type:'microstate',coordinates:[.5,35.6],scale:.8},
@@ -179,7 +184,7 @@ function generatedType(site,seed){
  const types=site.eligibleTypes||[site.type];
  if(types.length===1)return site.type;
  const regional=regionProfile(site.theater),weights=types.map(type=>regional[type]),total=weights.reduce((sum,value)=>sum+value,0);
- let draw=(mixedSeed(seed,`${site.theater}:type`)+.5)/4294967296*total;
+ let draw=(mixedSeed(seed,`${site.id||site.theater}:type`)+.5)/4294967296*total;
  for(let index=0;index<types.length-1;index++){draw-=weights[index];if(draw<0)return types[index]}
  return types.at(-1);
 }
@@ -194,13 +199,13 @@ function profile(rng,type,scale,band,regional=DEFAULT_GENERATION_PROFILE){
  return {population,militia,treasury,food,fort,strategy:integer(rng,...band.skill)};
 }
 
-function civicOfficers(seed,theater,band,rulerName,names=rulersFor(theater)){
- const rng={value:siteSeed(seed,`${theater}:council`)},chosen=new Set();
+function civicOfficers(seed,theater,band,rulerName,names=rulersFor(theater),key=theater){
+ const rng={value:siteSeed(seed,`${key}:council`)},chosen=new Set();
  const appoint=role=>{
   let index=integer(rng,0,names.length-1);
   while(chosen.has(index)||rulerName[0].endsWith(` ${names[index][0]}`))index=(index+1)%names.length;
   chosen.add(index);
-  return {id:`local-officer:${theater}:${role}`,name:[...names[index]],skill:integer(rng,...band.skill),fictional:true};
+  return {id:`local-officer:${key}:${role}`,name:[...names[index]],skill:integer(rng,...band.skill),fictional:true};
  };
  return {steward:appoint('steward'),captain:appoint('captain')};
 }
@@ -220,7 +225,7 @@ export function historicalCivicLeadership(seed,difficulty,startYear=-49){
 
 export function generatedLocalPolities(seed,difficulty,availableTheaters,startYear=-49){
  const band=LOCAL_GENERATION_BANDS[difficulty]||LOCAL_GENERATION_BANDS.standard;
- const rng={value:seed>>>0},sites=weightedOrder(seed,LOCAL_GENERATION_SITES.filter(site=>availableTheaters.has(site.theater)).map(site=>({...site,type:generatedType(site,seed)})),site=>regionProfile(site.theater).political);
+ const rng={value:seed>>>0},sites=weightedOrder(seed,LOCAL_GENERATION_SITES.filter(site=>availableTheaters.has(site.theater)&&(!site.minDifficulty||Object.keys(LOCAL_GENERATION_BANDS).indexOf(difficulty)>=Object.keys(LOCAL_GENERATION_BANDS).indexOf(site.minDifficulty))).map(site=>({...site,type:generatedType(site,seed)})),site=>regionProfile(site.theater).political*(site.weight??1));
  const count=Math.min(sites.length,integer({value:mixedSeed(seed,'polity-count')},...band.count)),used=new Set(),usedRulers=new Set();
  const result=[];
  // Keep one playable civic start available; every remaining slot is drawn
@@ -229,7 +234,8 @@ export function generatedLocalPolities(seed,difficulty,availableTheaters,startYe
  if(firstCity>0)sites.unshift(...sites.splice(firstCity,1));
  const selected=sites.slice(0,count);
  for(const site of selected){
-  const localRng={value:siteSeed(seed,`${site.theater}:identity`)};
+  const key=site.id||site.theater;
+  const localRng={value:siteSeed(seed,`${key}:identity`)};
   let name,english;
   do{const stems=stemsFor(site.theater),stem=stems[integer(localRng,0,stems.length-1)],title=TITLES[site.type][integer(localRng,0,TITLES[site.type].length-1)];name=[`${stem[0]} ${title[0]}`,`${stem[1]}${title[1]}`];english=name[0]}while(used.has(english));
   used.add(english);
@@ -237,13 +243,14 @@ export function generatedLocalPolities(seed,difficulty,availableTheaters,startYe
   do{const names=rulersFor(site.theater),person=names[integer(localRng,0,names.length-1)],title=RULER_TITLES[site.type];rulerName=[`${title[0]} ${person[0]}`,`${person[1]}${title[1]}`];rulerKey=rulerName[0]}while(usedRulers.has(rulerKey));
   usedRulers.add(rulerKey);
   const age=integer(localRng,28,64);
-  result.push({id:`generated:${site.theater}`,type:site.type,theater:site.theater,coordinates:site.coordinates,name,
+  result.push({id:`generated:${key}`,type:site.type,theater:site.theater,coordinates:site.coordinates,name,
    historical:false,procedural:true,spatialAccuracy:'fictional_approximate_point',
-   description:site.type==='strongman'?['Fictional local strongman and armed household generated for this campaign; personal control is not a recognized sovereign border.','本局生成的架空地方豪强及其部曲；个人控制不等于获得承认的主权边界。']:['Fictional autonomous polity generated for this campaign; the point is approximate and does not define a border.','本局生成的架空自治政权；地点为近似点，不代表真实历史边界。'],
-   ruler:{id:`local-ruler:${site.theater}`,name:rulerName,birthYear:startYear-age,personality:PERSONALITIES[integer(localRng,0,PERSONALITIES.length-1)],fictional:true},
+   description:site.geographicContext|| (site.type==='strongman'?['Fictional local strongman and armed household generated for this campaign; personal control is not a recognized sovereign border.','本局生成的架空地方豪强及其部曲；个人控制不等于获得承认的主权边界。']:['Fictional autonomous polity generated for this campaign; the point is approximate and does not define a border.','本局生成的架空自治政权；地点为近似点，不代表真实历史边界。']),
+   ...(site.contextSource?{contextSource:site.contextSource}:{}),
+   ruler:{id:`local-ruler:${key}`,name:rulerName,birthYear:startYear-age,personality:PERSONALITIES[integer(localRng,0,PERSONALITIES.length-1)],fictional:true},
    government:site.type==='strongman'?'personal_following':site.type==='city_state'?'civic_council':site.type==='tribe'?'tribal_assembly':'local_dynasty',
-   maxFootholdLevel:site.type==='strongman'?2:site.type==='tribe'?2:3,...profile({value:siteSeed(seed,site.theater)},site.type,site.scale,band,regionProfile(site.theater)),
-   ...(site.type==='strongman'?{}:{civicOfficers:civicOfficers(seed,site.theater,band,rulerName)}),seed:integer(localRng,0,0xffffffff)});
+   maxFootholdLevel:site.type==='strongman'?2:site.type==='tribe'?2:3,...profile({value:siteSeed(seed,key)},site.type,site.scale,band,regionProfile(site.theater)),
+   ...(site.type==='strongman'?{}:{civicOfficers:civicOfficers(seed,site.theater,band,rulerName,rulersFor(site.theater),key)}),seed:integer(localRng,0,0xffffffff)});
  }
  return result;
 }
