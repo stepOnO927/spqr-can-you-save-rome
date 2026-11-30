@@ -1,0 +1,23 @@
+// Hosted UI check: import a saved trade status fixture, then verify both translations.
+// The actual reason calculation is covered by test/naval.test.js.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {newGrandGame} from '../engine.js';
+
+const base=process.env.SPQR_PREVIEW_URL||'https://spqr-independent-preview.vercel.app';
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
+try{
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded',timeout:30000});
+ await page.locator('#start-free').click();await page.locator('.maplibregl-canvas').waitFor();
+ const state=newGrandGame('senate'),route=state.naval.routes.find(r=>r.id==='eastern-stone');
+ route.last={year:state.year,month:state.month,buyer:'caesar',seller:'senate',reason:'destination-full',security:100,unitPrice:3,amount:0,paid:0};
+ await page.locator('#upload-save-file').setInputFiles({name:'trade-diagnostic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});
+ await page.locator('#naval').click();await page.locator('[data-naval-tab="trade"]').click();
+ const english=await page.locator('.naval-content').innerText();assert.match(english,/Destination storage is full/);
+ await page.locator('#language').click();const chinese=await page.locator('.naval-content').innerText();assert.match(chinese,/目的港仓容已满/);
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({base,english:true,chinese:true,errors,missing}));
+}finally{await browser.close()}
