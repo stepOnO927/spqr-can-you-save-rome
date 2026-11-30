@@ -84,6 +84,7 @@ const documentedCatchments=new Map([
  ['sicilia',.115], // Syracuse: DARE 16570; the coarse outline omits its southeastern city.
  ['epirus',.10], // Dyrrhachium: DARE / Pleiades 481818; the coarse outline gives its site to Scodra.
  ['t044',.135], // Massilia: DARE 176; the historical outline misses the harbor city.
+ ['t049',.075], // Forum Iulii: documented Frejus point; the 49 BCE founding date remains disputed.
  ['hispaniaN',.09], // Tarraco: DARE 6535; the source cell stops short of Tarragona.
  ['t055',.06], // Saguntum: DARE 18310; the inland city is separate from its Grau Vell port.
  ['t056',.025], // Valentia: DARE 16823; a small inland source gap.

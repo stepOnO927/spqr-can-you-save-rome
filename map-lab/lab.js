@@ -6,7 +6,7 @@ import {waitForMapIdle} from './capture-wait.js?v=1';
 import {stageHandoff,receiveHandoff} from '../view-handoff.js?v=2';
 import {battleSideForPlayer,visibleLogText} from '../visibility.js?v=45';
 import historical from '../historical-territories.js';
-import grandTerritories from '../grand-territory-polygons.js?v=10';
+import grandTerritories from '../grand-territory-polygons.js?v=11';
 import {GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js?v=13';
 import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=71';
 import {importCampaign,downloadCampaign} from '../save-files.js?v=66';

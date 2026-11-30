@@ -7,7 +7,7 @@ import lakes from './mediterranean-lakes.js';
 import historical from './historical-territories.js?v=7';
 import {FACTIONS,REGIONS} from './data.js?v=9';
 import {reportedArmies} from './character-system.js?v=82';
-import grandTerritories from './grand-territory-polygons.js?v=10';
+import grandTerritories from './grand-territory-polygons.js?v=11';
 import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=13';
 
 // Anchors identify playable theaters within a historical polygon; they do not create borders.
