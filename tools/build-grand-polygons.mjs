@@ -74,6 +74,10 @@ for(const site of GRAND_SITES.filter(site=>!features.some(feature=>feature.prope
 const documentedCatchments=new Map([
  ['t003',.68], // Aquileia: Pleiades 187290 / Digital Atlas of the Roman Empire.
  ['italiaN',.08], // Ariminum: DARE 10562; the coastal city lies beyond the coarse source outline.
+ ['t013',.08], // Ancona: DARE 1454; the coastal source outline stops inland.
+ ['italiaS',.035], // Brundisium: DARE 10962; retain its documented harbor-side city anchor.
+ ['t024',.10], // Tarentum: DARE 16562; its historical city lies beyond the coarse cell.
+ ['t028',.025], // Messana: DARE 16875; the strait-side city needs a narrow land catchment.
  ['epirus',.10], // Dyrrhachium: DARE / Pleiades 481818; the coarse outline gives its site to Scodra.
  ['t069',.50], // Metellinum: the coarse Hispania outline misses the city.
  ['t116',.72], // Damascus: Pleiades 678106 / Digital Atlas of the Roman Empire.
