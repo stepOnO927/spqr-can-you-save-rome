@@ -6,9 +6,9 @@ import {localEntity, localEntityRevenue, localSubmissionQuote, offerLocalSubmiss
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 
-test('seven sourced Italian towns are local settlements, not extra sovereign theaters', () => {
+test('eight sourced Italian towns are local settlements, not extra sovereign theaters', () => {
   const state = newGame('caesar');
-  for (const id of ['ariminum', 'iguvium', 'auximum', 'firmum', 'corfinium', 'capua', 'brundisium']) {
+  for (const id of ['ariminum', 'iguvium', 'auximum', 'cingulum', 'firmum', 'corfinium', 'capua', 'brundisium']) {
     const town = localEntity(state, id);
     assert.equal(town.type, 'roman_town');
     assert.equal(town.controller, 'senate');
@@ -18,10 +18,12 @@ test('seven sourced Italian towns are local settlements, not extra sovereign the
   }
   assert.equal(localEntity(state,'iguvium').coordinateSource,'https://pleiades.stoa.org/places/413174');
   assert.equal(localEntity(state,'auximum').coordinateSource,'https://pleiades.stoa.org/places/413045');
+  assert.equal(localEntity(state,'cingulum').coordinateSource,'https://pleiades.stoa.org/places/413082');
   assert.equal(localEntity(state,'firmum').coordinateSource,'https://imperium.ahlfeldt.se/places/15297.html');
   assert.equal(localEntity(state,'corfinium').coordinateSource,'https://pleiades.stoa.org/places/413105');
   assert.equal(localEntity(state,'iguvium').theater,'italiaN');
   assert.equal(localEntity(state,'auximum').theater,'italiaN');
+  assert.equal(localEntity(state,'cingulum').theater,'italiaN');
   assert.equal(localEntity(state,'firmum').theater,'italiaN');
   assert.equal(localEntity(state,'corfinium').theater,'italiaS');
   assert.equal(state.regions.length, 24);
@@ -45,7 +47,7 @@ test('a Roman town can submit after host conquest without surrendering legal tit
   assert.equal(startLocalAdministration(state, town.id).ok, true);
 });
 
-test('Auximum civic sympathy improves, but does not guarantee, a delayed Caesarian submission', () => {
+test('Picene civic sympathy improves, but does not guarantee, a delayed Caesarian submission', () => {
   const decide = (id, seed) => {
     const state = newGame('caesar'), town = localEntity(state, id);
     transferTerritory(state, 'italiaN', 'caesar');
@@ -58,6 +60,8 @@ test('Auximum civic sympathy improves, but does not guarantee, a delayed Caesari
   assert.equal(decide('ariminum', 1100).controller, 'senate');
   assert.deepEqual(decide('auximum', 1100), {controller: 'caesar', legalSovereign: 'senate'});
   assert.equal(decide('auximum', 1700).controller, 'senate');
+  assert.deepEqual(decide('cingulum', 1100), {controller: 'caesar', legalSovereign: 'senate'});
+  assert.equal(decide('cingulum', 1700).controller, 'senate');
 });
 
 test('Roman town decisions receive a campaign seed and retain it through save loading', () => {
@@ -71,7 +75,7 @@ test('Roman town decisions receive a campaign seed and retain it through save lo
 test('Picene local objectives do not count their theater tax twice', () => {
   const state = newGame('caesar'), withTown = localEntityRevenue(state, 'senate');
   const north = region(state, 'italiaN');
-  north.localEntities = north.localEntities.filter(entity => !['auximum','firmum'].includes(entity.id));
+  north.localEntities = north.localEntities.filter(entity => !['auximum','cingulum','firmum'].includes(entity.id));
   assert.equal(localEntityRevenue(state, 'senate'), withTown);
 });
 

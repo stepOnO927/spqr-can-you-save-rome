@@ -47,6 +47,14 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     submissionAffinity: {caesar: 0.2}
   },
   {
+    id: 'cingulum', type: 'roman_town', name: ['Cingulum', '钦古卢姆'], theater: 'italiaN',
+    coordinates: [13.21629, 43.37413], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
+    coordinateSource: 'https://pleiades.stoa.org/places/413082', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Caesar reports that envoys from this Picene town offered aid and recruits after his march from Auximum in 49 BCE. The point is not a theater border; local forces and stores are gameplay estimates.', '凯撒记载公元前49年他离开奥克西穆姆后，此皮凯努姆城镇派使者表示支持并提供兵员。地点标记不是战区边界；地方兵力与储备为游戏估算。'],
+    initialController: 'senate', maxFootholdLevel: 3, militia: 350, fort: 0, treasury: 5, food: 7,
+    fiscalWeight: 0, submissionAffinity: {caesar: 0.2}
+  },
+  {
     id: 'firmum', type: 'roman_town', name: ['Firmum Picenum', '皮凯努姆的菲尔穆姆'], theater: 'italiaN',
     coordinates: [13.71682, 43.1611], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://imperium.ahlfeldt.se/places/15297.html', historical: true, spatialAccuracy: 'approximate_site_point',
