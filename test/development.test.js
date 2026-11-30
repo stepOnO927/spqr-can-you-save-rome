@@ -2284,6 +2284,25 @@ test('states can exchange, sell and host scholars through priced delayed knowled
  const oldBefore=old.factions.caesar.treasury;assert.equal(researchInnovation(old,'caesar','material','quarrying').ok,true);
  assert.equal(oldBefore-old.factions.caesar.treasury,17,'legacy visiting scholars retain their old broad bonus until expiry');
 });
+test('foreign advanced ideas stay unavailable until their adoption prerequisites are known',()=>{
+ const s=newGame('egypt');s.relations['caesar:egypt']=30;s.factions.egypt.treasury=500;
+ s.development.caesar.knownIdeas.push('legion-training','reserve-mobilization');
+ assert.equal(sellKnowledge(s,'caesar','egypt','idea','reserve-mobilization').ok,true);
+ months(s,2);
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ const before=loaded.factions.egypt.treasury;
+ const plan=ideaAdoptionPlan(loaded,'egypt','reserve-mobilization');
+ assert.equal(plan.ok,false);assert.equal(plan.reason,'prerequisite');assert.equal(plan.with,'legion-training');
+ assert.equal(adoptIdea(loaded,'egypt','reserve-mobilization').reason,'prerequisite');
+ assert.equal(loaded.factions.egypt.treasury,before);
+ for(const [lang,name] of [['en','Legion Field Training'],['zh','军团战场训练']]){
+  const card=ideasPanel(loaded,lang);
+  assert.match(card,new RegExp(lang==='en'?'Requires knowledge of '+name:'须先掌握 '+name));
+ }
+ assert.equal(sellKnowledge(loaded,'caesar','egypt','idea','legion-training').ok,true);
+ months(loaded,2);
+ assert.equal(adoptIdea(loaded,'egypt','reserve-mobilization').ok,true);
+});
 test('commissioned instruction follows the selected subject instead of the first available one',()=>{
  const s=newGame('caesar');s.wars=[];s.relations['caesar:egypt']=25;s.factions.caesar.treasury=300;
  s.development.egypt.knownMaterial.push('quarrying');

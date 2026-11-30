@@ -375,6 +375,8 @@ export function ideaAdoptionPlan(s,owner,ideaId,slot=0){
   const old=d.slots[idea.category][slot],specialist=adoptionSpecialist(idea),adviserActive=!!(specialist&&figureActive(s,owner,specialist));
   const plan={cost:idea.adopt,months:Math.max(1,(old?3:2)+(activeEffects(s,owner).decisionDelay||0)+(d.foreignOrigins[ideaId]||idea.origin&&owner!==idea.origin?2:0)-(adviserActive?1:0)),stabilityLoss:old&&old!==ideaId?2:0,old,specialist,adviserActive};
   if(!d.knownIdeas.includes(ideaId)||d.adoption)return {...plan,ok:false,reason:'unavailable'};
+  const missingPrerequisite=idea.prerequisites.find(id=>!d.knownIdeas.includes(id));
+  if(missingPrerequisite)return {...plan,ok:false,reason:'prerequisite',with:missingPrerequisite};
   const compatible=ideaCompatibility(s,owner,ideaId,slot);if(!compatible.ok)return {...plan,...compatible};
   if(old===ideaId)return {...plan,ok:false,reason:'active'};
   const localGate=ideaLocalAdoptionGate(s,owner,idea);
