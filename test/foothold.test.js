@@ -177,6 +177,22 @@ test('outpost upgrades reserve finite local timber and stone before work starts'
   advanceFootholds(state); advanceFootholds(state);
   assert.equal(city.foothold.level, 2);
   assert.equal(goods.timber.stock, 0, 'materials are not charged again on completion');
+  state.factions.caesar.treasury = 100; state.factions.caesar.food = 100;
+  for (const [good, amount] of Object.entries({timber: 3, stone: 2, iron: 1})) goods[good].stock = amount;
+  assert.deepEqual(footholdQuote(state, city.id).materials, {timber: 3, stone: 2, iron: 1});
+  assert.equal(startFoothold(state, city.id).ok, true);
+  const oldProject = structuredClone(state);
+  delete localEntity(oldProject, city.id).foothold.project.materials;
+  assert.equal(validPlayableCampaign(oldProject), true, 'an older prepaid project still loads');
+  for (let month = 0; month < 3; month++) advanceFootholds(state);
+  assert.equal(city.foothold.level, 3);
+  city.administrativeStatus = 'administered';
+  for (const [good, amount] of Object.entries({timber: 4, stone: 4, iron: 2, weapons: 1})) goods[good].stock = amount;
+  assert.deepEqual(footholdQuote(state, city.id).materials, {timber: 4, stone: 4, iron: 2, weapons: 1});
+  assert.equal(startFoothold(state, city.id).ok, true);
+  assert.equal(goods.weapons.stock, 0);
+  for (let month = 0; month < 4; month++) advanceFootholds(state);
+  assert.equal(city.foothold.level, 4);
 });
 
 test('loss of local rights removes an outpost and records its previous level', () => {

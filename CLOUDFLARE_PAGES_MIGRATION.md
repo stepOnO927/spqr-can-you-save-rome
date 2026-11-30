@@ -1,6 +1,8 @@
 # SPQR → Cloudflare Pages 迁移准备
 
-## 当前审查状态（2026-11-29）
+## 当前审查状态（2026-11-30）
+
+审查游戏提交 [`4425c58c8`](https://github.com/stepOnO927/spqr-can-you-save-rome/commit/4425c58c8) 让前进据点等级 2–4 从所在战区的真实市场库存扣除木材、石材、铁与高级基地的武器；已有工程的旧存档不补扣。地图界面显示建材需求与缺口，跨域导入及检查器识别损坏的新工程建材记录。本地据点、村落、市场、存档与模块专项检查 **110/110** 通过。[Cloudflare 审查分支预览](https://codex-world-kings-clean-revi.spqr-can-you-save-rome.pages.dev/)已部署；[Pages 构建、公开目录审计和三入口真实浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46331992988)通过：**571 个运行文件、总计 7.37 MiB、最大单文件 1.09 MiB**，没有内部文件进入 `dist/`。[旧 GitHub Pages 到预览的罗马／汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46331992991)通过，含重复导入、未知键保护及每入口单份分析信标。[据点专项浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46331992977/job/141563716586)实际验证缺料无法建设、补足后扣除建材和保存工程。完整规则、地图综合及三组长流程仍在运行；草稿 PR 未合并，公开主分支、旧 GitHub Pages 和仓库公开状态未改动。
 
 最新审查游戏提交 [`5aacf9400`](https://github.com/stepOnO927/spqr-can-you-save-rome/commit/5aacf9400) 让本局随机独立村落的国库范围随难度和地区贸易条件提高，同一随机种子中的村落不会因提高难度而减少人口、存粮或国库；相关本地检查 **42/42** 通过。[Cloudflare 审查分支预览](https://codex-world-kings-clean-revi.spqr-can-you-save-rome.pages.dev/)已成功部署。[Pages 构建、公开目录审计和三入口真实浏览器](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46330509059)通过：**571 个运行文件、总计 7.37 MiB、最大单文件 1.09 MiB**，内部文件没有进入 `dist/`。[原 GitHub Pages 到预览的罗马／汉朝存档迁移](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46330509113)通过三个入口、重复导入及未知键防护，并确认各入口仅一个分析信标。[云端快速规则检查](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46330509150)通过 **1,939/1,939**；远征据点和村落开发专项浏览器通过，地图综合及三组较长浏览器仍在运行。PR #307 保持草稿且未合并；公开主分支、旧 GitHub Pages、仓库可见性及正式域名未改动。
 
