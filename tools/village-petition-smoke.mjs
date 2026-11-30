@@ -49,6 +49,30 @@ try {
   await page.reload();await page.locator('#mail-open').click();
   assert.match(await page.locator('.mail-letter').innerText(),/Village developments/);
   assert.match(await page.locator('.mail-letter').innerText(),/harvest gathering/);
+  const dispute=await page.evaluate(async()=>{
+    const {newGame}=await import('/engine.js?v=world-main-merge-1');
+    const {advanceVillages}=await import('/local-villages.js');
+    const state=newGame('caesar'),site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms');
+    Object.assign(site.village,{road:1,storedFood:0,satisfaction:50,security:50});
+    state.month=6;advanceVillages(state);
+    const letter=state.mail.messages.find(mail=>mail.context?.issue==='family_dispute');
+    if(!letter)throw Error('family dispute petition missing');
+    letter.delivery='received';
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+    return {treasury:state.factions.caesar.treasury};
+  });
+  await page.reload();await page.locator('#mail-open').click();
+  assert.match(await page.locator('.mail-letter').innerText(),/Family dispute in/);
+  const mediate=page.locator('[data-mail-reply="mediate_village_dispute"]');
+  await mediate.click();
+  if(await mediate.count())await mediate.click();
+  await page.locator('#mail-close').click();
+  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+  const resolved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  const resolvedVillage=resolved.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms').village;
+  assert.equal(resolved.factions.caesar.treasury,dispute.treasury-4);
+  assert.equal(resolvedVillage.localIssue,null);
+  assert.deepEqual([resolvedVillage.satisfaction,resolvedVillage.security],[55,52]);
   assert.deepEqual(errors,[]);
-  console.log('A village petition funds a saved road project, and the half-year digest appears in campaign mail.');
+  console.log('Village mail funds a road and council mediation, while minor developments appear in the half-year digest.');
 } finally {await browser.close()}

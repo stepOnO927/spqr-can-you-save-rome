@@ -291,6 +291,13 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       s.factions[s.player].treasury-=5;
       village.satisfaction=Math.min(100,village.satisfaction+8);
       village.localIssue=null;
+    } else if(choice==='mediate_village_dispute') {
+      if(m.context.issue!=='family_dispute')return {ok:false,reason:'unavailable'};
+      if(s.factions[s.player].treasury<4)return {ok:false,reason:'treasury'};
+      s.factions[s.player].treasury-=4;
+      village.satisfaction=Math.min(100,village.satisfaction+8);
+      village.security=Math.min(100,village.security+6);
+      village.localIssue=null;
     } else if(choice==='decline') village.satisfaction=Math.max(0,village.satisfaction-2);
   } else if (m.context?.kind === 'strongman_charter_request') {
     const place=s.regions.find(r=>r.id===m.source&&r.owner===s.player&&r.owner===m.context.host);
