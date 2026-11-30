@@ -12,6 +12,7 @@ try {
     const {newGame} = await import('/engine.js?v=world-main-merge-1');
     const {createFictionalPerson} = await import('/dynasties.js?v=world-main-merge-1');
     const state = newGame('caesar');
+    state.wars = []; // Keep the construction flow stable; a wartime conquest cancels the project by design.
     const official = createFictionalPerson(state, {name: ['Test steward', '测试村官'], faction: 'caesar', birthYear: -85, location: 'cisalpine', origin: 'court_nominee'});
     const village=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms').village;
     Object.assign(village,{population:1000,granary:1,market:1,road:1,marketAccess:90,security:80,satisfaction:80,storedFood:16});
