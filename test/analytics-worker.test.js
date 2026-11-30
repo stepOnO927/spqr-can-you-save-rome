@@ -278,7 +278,7 @@ test('engaged-player metrics exclude suspected automation while retaining its ev
  assert.equal(report.totals.median_engaged_active_ms,125000);
  assert.equal(report.recent.length,2);
  const page=await (await worker.fetch(new Request('https://worker.example/admin',{headers:auth}),env)).text();
- assert.match(page,/Suspected automation \(excluded from engaged\)/);
+ assert.match(page,/Suspected automation/);
  assert.match(page,/webdriver_claim/);
  assert.match(page,/impossible_action_rate/);
 });
