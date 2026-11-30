@@ -13,6 +13,7 @@ Object.assign(choices,{yes:['Vote yes','赞成'],no:['Vote no','反对'],abstain
 Object.assign(choices,{disclose_leaders:['Share nominal leaders','告知名义领袖'],answer_limited:['Reply without details','只作含糊答复']});
 Object.assign(choices,{fund_village_road:['Fund road · 14 treasury / 2 food','拨款修路 · 14国库 / 2粮食'],fund_village_wall:['Fund wall · 16 treasury / 2 food / 2 local timber + 1 stone','拨款筑墙 · 16国库 / 2粮食 / 当地木材2批、石材1批'],relieve_village_tax:['Grant local relief · 5 treasury','地方减负 · 5国库'],mediate_village_dispute:['Fund council mediation · 4 treasury','拨款村社调解 · 4国库'],appoint_village_official:['Appoint proposed administrator · 5 treasury','任命请愿人选 · 5国库'],fund_village_assembly:['Fund witnessed council assembly · 6 treasury','资助见证议事会 · 6国库']});
 Object.assign(choices,{grant_local_charter:['Grant household charter · 5 treasury','批准地方家族特许 · 5国库']});
+Object.assign(choices,{border_withdraw:['Withdraw the army','撤回军队'],border_compensate:['Pay 10 treasury and withdraw','支付10国库并撤军'],border_request_access:['Request local military access','请求当地军事通行权'],border_protest:['Issue a formal protest','正式抗议'],border_tolerate:['Tolerate this incident','容忍此次事件'],border_escalate:['Declare war over this incident','因此事件宣战']});
 Object.assign(choices,{accept_local_trade:['Send acceptance · compact starts when reply arrives','寄出同意书 · 回信送达后协定生效']});
 Object.assign(choices,{release_agent:['Approve agent handover','同意交接']});
 const priority={critical:0,important:1,routine:2};

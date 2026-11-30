@@ -189,6 +189,14 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     const request=(s.releaseRequests||[]).find(r=>r.mailId===m.id&&r.holder===s.player&&r.status==='awaiting_decision');
     if(!request)return {ok:false,reason:'unavailable'};
     if(choice!=='ignore')ok=actions.answerAgentRelease?.(s,request.captiveId,choice==='release_agent'?'release':choice).ok===true;
+  } else if (m.context?.kind === 'border_incident') {
+    const incident=(s.borderIncidents||[]).find(item=>item.id===m.context.incidentId);
+    if(choice!=='acknowledge'){
+      if(!incident||!['open','protested'].includes(incident.status)||![incident.attacker,incident.defender].includes(s.player))return {ok:false,reason:'changed_state'};
+      const action={border_withdraw:'withdraw',border_compensate:'compensate',border_request_access:'request_access',border_protest:'protest',border_tolerate:'tolerate',border_escalate:'escalate'}[choice];
+      const answer=actions.answerBorderIncident?.(s,incident.id,s.player,action);
+      if(!answer?.ok)return {ok:false,reason:answer?.reason||'conditions'};
+    }
   } else if (m.context?.kind === 'agreement_offer') {
     const answer=actions.answerAgreementProposal?.(s,m.context.proposalId,choice);if(['neutrality','neutrality_offer'].includes(answer?.reason))return answer;ok=answer?.ok===true;
   } else if (m.context?.kind === 'coalition_offer') {

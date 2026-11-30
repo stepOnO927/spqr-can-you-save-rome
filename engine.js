@@ -801,7 +801,15 @@ function arrive(s,a){
   if(!militaryAccessStatus(s,a.owner,target.id,target.owner).allowed){
     const incident=a.move.intent==='unauthorized_entry'?recordUnauthorizedCrossing(s,a,target):null;
     a.move=null;a.order=null;
-    if(incident){if(a.owner===s.player||target.owner===s.player){const ownLoss=a.owner===s.player?incident.attackerLoss:incident.defenderLoss;log(s,`${FACTIONS[a.owner]?.short?.[0]||a.owner} ${incident.outcome==='crossed'?'crossed into':'was repelled at'} ${target.name[0]} without military access.${incident.defenderArmyId?` A local border skirmish caused ${ownLoss.toLocaleString()} casualties on our side; foreign losses are unconfirmed.`:' No defending army was present.'}`,`${FACTIONS[a.owner]?.short?.[1]||a.owner}未经许可${incident.outcome==='crossed'?'进入':'试图进入'}${target.name[1]}${incident.outcome==='repelled'?'，被击退':''}。${incident.defenderArmyId?`边境冲突使我方损失${ownLoss.toLocaleString()}人；对方损失尚未核实。`:'当地没有守军。'}`)}return}
+    if(incident){if(a.owner===s.player||target.owner===s.player){
+      const attacker=a.owner===s.player,ownLoss=attacker?incident.attackerLoss:incident.defenderLoss;
+      log(s,`${FACTIONS[a.owner]?.short?.[0]||a.owner} ${incident.outcome==='crossed'?'crossed into':'was repelled at'} ${target.name[0]} without military access.${incident.defenderArmyId?` A local border skirmish caused ${ownLoss.toLocaleString()} casualties on our side; foreign losses are unconfirmed.`:' No defending army was present.'}`,`${FACTIONS[a.owner]?.short?.[1]||a.owner}未经许可${incident.outcome==='crossed'?'进入':'试图进入'}${target.name[1]}${incident.outcome==='repelled'?'，被击退':''}。${incident.defenderArmyId?`边境冲突使我方损失${ownLoss.toLocaleString()}人；对方损失尚未核实。`:'当地没有守军。'}`);
+      sendLetter(s,{senderInstitution:s.player,senderFaction:s.player,recipient:s.player,category:'military',priority:'critical',
+        subject:[`Border incident at ${target.name[0]}`,`${target.name[1]}边境事件`],
+        body:[`${FACTIONS[a.owner]?.short?.[0]||a.owner} ${incident.outcome==='crossed'?'entered':'was repelled at'} ${target.name[0]} without military access. ${incident.defenderArmyId?`Our side lost ${ownLoss.toLocaleString()} soldiers in a local skirmish; foreign losses are unconfirmed.`:'No defending army was present.'} The incident remains local unless a government deliberately escalates it.`,`${FACTIONS[a.owner]?.short?.[1]||a.owner}未经许可${incident.outcome==='crossed'?'进入':'试图进入'}${target.name[1]}${incident.outcome==='repelled'?'，被击退':''}。${incident.defenderArmyId?`局部冲突使我方损失${ownLoss.toLocaleString()}人；对方损失尚未核实。`:'当地没有守军。'}除非政府主动升级，事件仍属于局部冲突。`],
+        source:target.id,options:attacker?['border_withdraw','border_compensate','border_request_access','view_location','acknowledge']:['border_protest','border_tolerate','border_escalate','view_location','acknowledge'],
+        context:{kind:'border_incident',incidentId:incident.id,region:target.id,role:attacker?'attacker':'defender'}});
+    }return}
     if(a.owner===s.player)log(s,`${a.name[0]} stopped: entry into ${target.name[0]} is no longer permitted.`,`${a.name[1]}停止行军：当前不能进入${target.name[1]}。`);return
   }
   const enemy=s.armies.find(other=>other.id!==a.id&&other.region===target.id&&other.owner!==a.owner&&isWar(s,a.owner,other.owner)&&!other.move);
