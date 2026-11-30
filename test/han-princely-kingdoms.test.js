@@ -15,6 +15,15 @@ test('Han kingdoms have princes and appointed chancellors without becoming forei
  }
  assert.equal(princelyKingdom(s,'zhao').princeId,null,'an unattested prince is not invented');
  assert.equal(s.factions.huaiyang,undefined);
+ assert.deepEqual(princelyKingdom(s,'chu').recorded,{year:-49,month:1});
+});
+
+test('a forged non-Liu prince cannot replace the recorded royal household',()=>{
+ const s=newHanGame('han',{seed:49});
+ s.persons['shi-gao'].role='prince';s.persons['shi-gao'].fief='chu';
+ s.princelyKingdoms.chu.princeId='shi-gao';
+ const loaded=loadHanSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(princelyKingdom(loaded,'chu').princeId,'liu-xiao');
 });
 
 test('court patronage and royal relief spend separate treasuries, change loyalty and survive saves',()=>{

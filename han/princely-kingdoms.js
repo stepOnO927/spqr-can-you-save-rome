@@ -2,15 +2,17 @@
 // princes hold a royal household; appointed chancellors govern public affairs.
 // Money and loyalty below are game abstractions, not historical accounts.
 import {clamp,log} from './util.js?v=world-main-merge-1';
+import {isLiuClan} from './dynasty.js?v=world-main-merge-1';
 
-const courtPrince=(s,region)=>Object.values(s.persons).find(person=>person.alive&&person.faction==='han'&&person.fief===region&&person.role==='prince')?.id||null;
+const eligiblePrince=(s,id,region)=>{const person=s.persons[id];return !!(person?.alive&&person.faction==='han'&&person.fief===region&&person.role==='prince'&&isLiuClan(s,id))};
+const courtPrince=(s,region)=>Object.values(s.persons).find(person=>eligiblePrince(s,person.id,region))?.id||null;
 
 export function ensurePrincelyKingdoms(s){
  s.princelyKingdoms||={};
  for(const site of s.regions.filter(region=>region.kind==='kingdom'&&region.owner==='han')){
   const known=courtPrince(s,site.id),entry=s.princelyKingdoms[site.id];
-  if(!entry){s.princelyKingdoms[site.id]={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,established:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};continue}
-  entry.princeId=s.persons[entry.princeId]?.alive&&s.persons[entry.princeId]?.fief===site.id?entry.princeId:known;
+  if(!entry){s.princelyKingdoms[site.id]={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,recorded:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};continue}
+  entry.princeId=eligiblePrince(s,entry.princeId,site.id)?entry.princeId:known;
   entry.imperialCourt='han';entry.militaryCommand='imperial';entry.foreignRelations='imperial';
   entry.householdTreasury=Math.max(0,Number(entry.householdTreasury)||0);
   entry.loyalty=entry.princeId?clamp(Number.isFinite(entry.loyalty)?entry.loyalty:s.persons[entry.princeId].loyalty??site.loyalty):null;
