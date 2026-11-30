@@ -20,6 +20,7 @@ try {
   await page.reload();
   await page.locator('#mail-open').click();
   await page.locator('[data-mail-filter="military"]').click();
+  await page.locator('.mail-row',{hasText:'毛里塔尼亚边境事件'}).click();
   assert.match(await page.locator('.mail-letter').innerText(),/毛里塔尼亚边境事件/);
   assert.equal(await page.locator('[data-mail-reply="border_compensate"]').count(),1);
   await page.locator('[data-mail-reply="border_compensate"]').click();
