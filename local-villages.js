@@ -2,6 +2,7 @@ import {localEntity, villageDevelopment} from './local-polities.js';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {localAdministrator, localAdministratorCandidates} from './office-system.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {nextVillageLeader} from './local-generation.js?v=world-main-merge-1';
 
 const clamp = value => Math.max(0, Math.min(100, value));
 function villageEvent(state, region, entity) {
@@ -17,10 +18,11 @@ function villageEvent(state, region, entity) {
   if (village.population >= 350 && village.satisfaction <= 55 && village.security <= 60 && !village.localIssue) options.push('family_dispute');
   if (village.population >= 300 && village.satisfaction >= 32 && village.security >= 30 && village.security <= 39 && !village.wall && !village.project && !village.localIssue) options.push('protection_request');
   if (village.population >= 500 && village.satisfaction >= 45 && village.satisfaction <= 75 && village.security >= 50 && (entity.resistance || 0) >= 40 && entity.legalSovereign !== entity.controller && ['occupied', 'administered'].includes(entity.administrativeStatus) && !village.localIssue) options.push('political_dispute');
+  if (entity.proceduralIndependentVillage && Number.isInteger(village.leaderBornYear) && state.year - village.leaderBornYear >= 68 && !village.localIssue) options.push('leader_retirement');
   const appointmentCandidates = entity.controller === state.player && region.owner === state.player && village.population >= 900 && village.market && village.road && village.security >= 45 && village.satisfaction >= 45 && !village.localIssue && !localAdministrator(state, entity.id)
     ? localAdministratorCandidates(state, entity.id, state.player).sort((a, b) => state.world.characters[b].loyalty - state.world.characters[a].loyalty || a.localeCompare(b)) : [];
   if (appointmentCandidates.length) options.push('appointment_request');
-  const choices = options.filter(kind => kind !== village.lastEvent?.kind);
+  const choices = options.filter(kind => kind !== village.lastEvent?.kind || kind === 'leader_retirement' && village.lastEvent.year !== state.year);
   if (!choices.length) return;
   village.eventSeed = (Math.imul((village.eventSeed ?? ((entity.seed ?? 0) ^ 0x85ebca6b)) >>> 0, 1664525) + 1013904223) >>> 0;
   const kind = choices[village.eventSeed % choices.length];
@@ -31,6 +33,13 @@ function villageEvent(state, region, entity) {
   if (kind === 'family_dispute') {village.satisfaction = clamp(village.satisfaction - 3); village.security = clamp(village.security - 4); village.localIssue = 'family_dispute';}
   if (kind === 'protection_request') {village.satisfaction = clamp(village.satisfaction - 2); village.localIssue = 'protection_request';}
   if (kind === 'political_dispute') {village.satisfaction = clamp(village.satisfaction - 2); village.localIssue = 'political_dispute';}
+  if (kind === 'leader_retirement') {
+    village.formerLeader = [...village.leader];
+    village.leader = nextVillageLeader(entity.theater, village.formerLeader, village.eventSeed);
+    village.leaderBornYear = state.year - (42 + village.eventSeed % 12);
+    village.leaderRetiredAt = {year: state.year, month: state.month};
+    village.satisfaction = clamp(village.satisfaction - 1);
+  }
   if (kind === 'appointment_request') village.localIssue = 'appointment_request';
   village.lastEvent = {kind, year: state.year, month: state.month};
   if (['road_request', 'tax_complaint', 'family_dispute', 'protection_request', 'appointment_request', 'political_dispute'].includes(kind) && entity.controller === state.player && region.owner === state.player) {
@@ -76,6 +85,7 @@ export function migrateVillageRecords(state) {
     if (entity.type !== 'village' || !entity.village) continue;
     for (const kind of ['market', 'well', 'road', 'wall', 'shrine', 'agriculture', 'workshop']) entity.village[kind] ??= 0;
     entity.village.marketAccess ??= 50;
+    if (entity.proceduralIndependentVillage) entity.village.leaderBornYear ??= -49 - (50 + ((entity.seed >>> 0) % 18));
   }
   return state;
 }
@@ -239,14 +249,14 @@ export function advanceVillages(state) {
     if (village.localIssue === 'appointment_request' && (localAdministrator(state, entity.id) || entity.foothold?.owner !== entity.controller || (entity.foothold?.level || 0) < 1)) village.localIssue = null;
     if (village.localIssue === 'political_dispute' && ((entity.resistance || 0) <= 25 || entity.legalSovereign === entity.controller || !['occupied', 'administered'].includes(entity.administrativeStatus))) village.localIssue = null;
     const event=villageEvent(state, region, entity);
-    if (event && !['tax_complaint','road_request','family_dispute','protection_request','appointment_request','political_dispute'].includes(event) && entity.controller===state.player && region.owner===state.player) reports.push({name:entity.name,kind:event,officialName:CHARACTER_CATALOG[localAdministrator(state,entity.id)]?.name||null});
+    if (event && !['tax_complaint','road_request','family_dispute','protection_request','appointment_request','political_dispute'].includes(event) && entity.controller===state.player && region.owner===state.player) reports.push({name:entity.name,kind:event,officialName:CHARACTER_CATALOG[localAdministrator(state,entity.id)]?.name||null,leaderName:event==='leader_retirement'?village.leader:null});
   }
   if(reports.length){
-    const en={harvest:'harvest gathering',merchants:'merchant arrival',festival:'community festival'};
-    const zh={harvest:'丰收聚会',merchants:'商人抵达',festival:'社区节庆'};
+    const en={harvest:'harvest gathering',merchants:'merchant arrival',festival:'community festival',leader_retirement:'elder retirement'};
+    const zh={harvest:'丰收聚会',merchants:'商人抵达',festival:'社区节庆',leader_retirement:'村长退休'};
     const sent=sendLetter(state,{senderInstitution:state.player,senderFaction:state.player,recipient:state.player,category:'government',priority:'routine',
       subject:['Village developments','村落近况'],
-      body:[`Local reports for this half-year: ${reports.map(item=>`${item.name[0]} — ${en[item.kind]}${item.officialName?` (reported by ${item.officialName[0]})`:''}`).join('; ')}.`,`本半年村落近况：${reports.map(item=>`${item.name[1]}——${zh[item.kind]}${item.officialName?`（${item.officialName[1]}呈报）`:''}`).join('；')}。`],
+      body:[`Local reports for this half-year: ${reports.map(item=>`${item.name[0]} — ${en[item.kind]}${item.leaderName?`; ${item.leaderName[0]} now chairs the village`:''}${item.officialName?` (reported by ${item.officialName[0]})`:''}`).join('; ')}.`,`本半年村落近况：${reports.map(item=>`${item.name[1]}——${zh[item.kind]}${item.leaderName?`；${item.leaderName[1]}接任`:''}${item.officialName?`（${item.officialName[1]}呈报）`:''}`).join('；')}。`],
       options:['acknowledge'],context:{kind:'village_digest',year:state.year,month:state.month,sites:reports.map(item=>item.name[0])}});
     if(sent.ok&&reports.length===1&&reports[0].officialName)sent.letter.senderName=[...reports[0].officialName];
   }

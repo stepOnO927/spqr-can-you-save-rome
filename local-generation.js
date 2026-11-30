@@ -158,6 +158,10 @@ const REGIONAL_RULERS=Object.freeze({
  nile:Object.freeze([['Abar','阿巴尔'],['Demera','德梅拉'],['Eshamet','埃沙梅特'],['Faret','法雷特'],['Hekara','赫卡拉'],['Imeret','伊梅雷特'],['Kamer','卡梅尔'],['Menera','梅涅拉'],['Pamer','帕梅尔'],['Tameret','塔梅雷特']])
 });
 const rulersFor=theater=>REGIONAL_RULERS[REGION_GROUP[theater]]||RULER_NAMES;
+export function nextVillageLeader(theater, previous, seed) {
+ const choices=rulersFor(theater).map(name=>[`Elder ${name[0]}`,`${name[1]}村长`]).filter(name=>name[0]!==previous?.[0]);
+ return choices[(seed>>>0)%choices.length];
+}
 const NOMAD_TITLES=Object.freeze([['Pastoral Camp','牧营'],['Seasonal Encampment','季节营地'],['Herding Band','游牧群体'],['Range Council','牧地议事群']]);
 const VILLAGE_TITLES=Object.freeze([['Village','村'],['Hamlet','小村'],['Farmstead','农庄']]);
 const WILDERNESS_NAMES=Object.freeze([['Remote Tract','偏远地带'],['Interior Reach','内陆荒地'],['Outer Range','边缘地带'],['Sparse Corridor','稀疏走廊'],['Wild Margin','荒野边缘'],['High Frontier','高地边疆']]);
@@ -244,7 +248,7 @@ export function generatedLocalPolities(seed,difficulty,availableTheaters,startYe
  return result;
 }
 
-export function generatedIndependentVillages(seed,difficulty,availableTheaters){
+export function generatedIndependentVillages(seed,difficulty,availableTheaters,year=-49){
  const band=LOCAL_GENERATION_BANDS[difficulty]||LOCAL_GENERATION_BANDS.standard;
  const countBand=VILLAGE_GENERATION_BANDS[difficulty]||VILLAGE_GENERATION_BANDS.standard;
  const rng={value:(seed^0x27d4eb2d)>>>0};
@@ -260,11 +264,13 @@ export function generatedIndependentVillages(seed,difficulty,availableTheaters){
   const regional=regionProfile(site.theater),population=Math.round(integer(rng,350,850)*band.population*regional.population/50)*50;
   const foodNeed=Math.max(2,Math.ceil(population/350));
   const storedFood=Math.min(12,foodNeed*3);
+  const treasury=Math.max(2,Math.round(integer(rng,2,6)*band.wealth*regional.trade));
+  const localSeed=integer(rng,0,0xffffffff);
   return {id:`generated-independent-village:${site.theater}`,type:'village',theater:site.theater,coordinates:[...site.coordinates],
    name,historical:false,procedural:true,proceduralVillage:true,proceduralIndependentVillage:true,spatialAccuracy:'fictional_approximate_point',
    description:['Fictional village generated for this campaign. Its approximate point, people and production do not assert a historical settlement or independent territory.','本局生成的架空村落。地点、人口与生产均为模拟，不表示真实历史聚落或独立领土。'],
-   militia:0,fort:0,treasury:Math.max(2,Math.round(integer(rng,2,6)*band.wealth*regional.trade)),food:storedFood,seed:integer(rng,0,0xffffffff),
-   village:{population,leader:[`Elder ${head[0]}`,`${head[1]}村长`],specialty:site.theater==='numidia'||site.theater==='media'?['pastoral food','畜牧食物']:['grain','谷物'],storedFood,
+   militia:0,fort:0,treasury,food:storedFood,seed:localSeed,
+   village:{population,leader:[`Elder ${head[0]}`,`${head[1]}村长`],leaderBornYear:year-(50+(localSeed%18)),specialty:site.theater==='numidia'||site.theater==='media'?['pastoral food','畜牧食物']:['grain','谷物'],storedFood,
     foodProduction:foodNeed+1,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
     satisfaction:integer(rng,55,75),security:integer(rng,50,70),marketAccess:integer(rng,35,65),project:null,localIssue:null}};
  });

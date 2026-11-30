@@ -470,7 +470,7 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
    if(!region.localEntities.some(entity=>entity.id===`generated-village:${template.theater}`))region.localEntities.push(dependentStrongmanVillage(template,region));
   }
  }
- const independentVillages=generatedIndependentVillages(number,difficulty,new Set(state.regions.map(region=>region.id)));
+ const independentVillages=generatedIndependentVillages(number,difficulty,new Set(state.regions.map(region=>region.id)),state.year);
  for(const template of independentVillages){
   const region=host(state,template);if(!region)continue;
   region.localEntities||=[];

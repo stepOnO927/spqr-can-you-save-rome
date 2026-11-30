@@ -49,6 +49,28 @@ try {
   await page.reload();await page.locator('#mail-open').click();
   assert.match(await page.locator('.mail-letter').innerText(),/Village developments/);
   assert.match(await page.locator('.mail-letter').innerText(),/harvest gathering/);
+  const retirement=await page.evaluate(async()=>{
+    const {newGame}=await import('/engine.js?v=world-main-merge-1');
+    const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+    const {advanceVillages}=await import('/local-villages.js');
+    const state=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:2});
+    const site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-independent-village:gaul');
+    if(!site)throw Error('generated village missing');
+    Object.assign(site.village,{leaderBornYear:state.year-68,road:1,storedFood:0,satisfaction:80,security:80,market:0,shrine:0});
+    state.month=6;advanceVillages(state);
+    const report=state.mail.messages.find(mail=>mail.context?.kind==='village_digest'&&mail.context.sites.includes(site.name[0]));
+    if(!report)throw Error('elder handover digest missing');
+    report.delivery='received';
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+    return {siteId:site.id,leader:site.village.leader};
+  });
+  await page.reload();await page.locator('#mail-open').click();
+  assert.match(await page.locator('.mail-letter').innerText(),/elder retirement/);
+  assert.ok((await page.locator('.mail-letter').innerText()).includes(retirement.leader[0]));
+  await page.locator('#mail-close').click();
+  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+  const handedOver=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.deepEqual(handedOver.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===retirement.siteId).village.leader,retirement.leader);
   const dispute=await page.evaluate(async()=>{
     const {newGame}=await import('/engine.js?v=world-main-merge-1');
     const {advanceVillages}=await import('/local-villages.js');
@@ -154,5 +176,5 @@ try {
   assert.equal(reconciledVillage.legalSovereign,'senate');
   assert.equal(reconciledVillage.village.localIssue,null);
   assert.deepEqual(errors,[]);
-  console.log('Village mail funds a road, family mediation, a protection wall, an eligible administrator and a political assembly without changing legal title; minor developments appear in the half-year digest.');
+  console.log('Village mail funds a road, family mediation, a protection wall, an eligible administrator and a political assembly without changing legal title; minor events and a saved elder handover appear in the half-year digest.');
 } finally {await browser.close()}

@@ -8,6 +8,7 @@ import {receivedMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {startFoothold,advanceFootholds} from '../foothold.js';
 import {appointLocalAdministrator,localAdministrator} from '../office-system.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG} from '../characters.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 
 test('a surplus supports one dated village gathering without repeated notifications', () => {
   const state = newGame('caesar'), site = localEntity(state, 'ravenna-farms'), village = site.village;
@@ -309,4 +310,38 @@ test('an old political petition cannot execute after the village is integrated o
   const foreign=disputedVillage('senate');
   assert.equal(foreign.letter,undefined);
   assert.equal(foreign.state.mail.messages.some(mail=>mail.context?.kind==='village_digest'),false);
+});
+
+test('a generated village elder retires once, with a regional successor and a summarized handover',()=>{
+  const state=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:2});
+  const site=localEntity(state,'generated-independent-village:gaul'),v=site.village;
+  assert.ok(site.proceduralIndependentVillage);
+  assert.ok(state.year-v.leaderBornYear>=50&&state.year-v.leaderBornYear<=67);
+  const oldLeader=[...v.leader];
+  Object.assign(v,{leaderBornYear:state.year-68,road:1,storedFood:0,satisfaction:80,security:80,market:0,shrine:0});
+  state.month=6;advanceVillages(state);
+  assert.equal(v.lastEvent.kind,'leader_retirement');
+  assert.deepEqual(v.formerLeader,oldLeader);
+  assert.notDeepEqual(v.leader,oldLeader);
+  assert.deepEqual(v.leaderRetiredAt,{year:state.year,month:6});
+  assert.ok(state.year-v.leaderBornYear>=42&&state.year-v.leaderBornYear<=53);
+  const report=state.mail.messages.find(mail=>mail.context?.kind==='village_digest'&&mail.context.sites.includes(site.name[0]));
+  assert.ok(report);
+  assert.ok(report.body[0].includes(`${site.name[0]} — elder retirement`));
+  assert.ok(report.body[0].includes(v.leader[0]));
+  assert.equal(state.mail.messages.some(mail=>mail.context?.issue==='leader_retirement'),false);
+  const successor=[...v.leader];
+  advanceVillages(state);
+  state.month=12;advanceVillages(state);
+  assert.deepEqual(v.leader,successor);
+  state.year+=26;state.month=6;
+  Object.assign(v,{storedFood:0,satisfaction:80,security:80});
+  advanceVillages(state);
+  assert.equal(v.lastEvent.kind,'leader_retirement');
+  assert.notDeepEqual(v.leader,successor);
+  assert.equal(inspectState(upgradeSave(structuredClone(state))).filter(item=>item.code==='invalid-village-leader').length,0);
+  const legacy=structuredClone(state),legacyVillage=localEntity(legacy,site.id).village;
+  delete legacyVillage.leaderBornYear;
+  const restored=upgradeSave(legacy);
+  assert.equal(localEntity(restored,site.id).village.leaderBornYear,-49-(50+(site.seed%18)));
 });
