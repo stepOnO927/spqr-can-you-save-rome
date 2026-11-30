@@ -41,7 +41,7 @@ try{
   assert.equal(await page.locator('.dev-idea-detail:visible').count(),5);
   assert.match(await page.locator('.dev-category').first().locator('.dev-expansion').innerText(),lang==='zh'?/完工后：每月增加 1¤ 行政维护费[\s\S]*已知理念 1\/2[\s\S]*行政或教育制度/:/After completion: \+ 1¤ administrative upkeep \/ month[\s\S]*Known ideas 1\/2[\s\S]*Administration or education/);
   if(lang==='en')await page.screenshot({path:`outputs/phase-xiv-slot-requirements-main-${width}.png`});
-  const expected=lang==='zh'?/过渡完成后预计国库 \/ 月.*\+2 → -1¤.*每月赤字/:/Projected treasury \/ month after transition.*\+2 → -1¤.*Monthly deficit/;
+  const expected=lang==='zh'?/过渡完成后预计国库 \/ 月.*\+2 → -1¤.*每月赤字.*约可维持 \d+ 个月.*过渡期收入可能改变结果/:/Projected treasury \/ month after transition.*\+2 → -1¤.*Monthly deficit.*About \d+ months of treasury.*transition income may change this/;
   assert.match(await page.locator('#tech-parthian-arrow-trains .dev-budget-preview').innerText(),expected);
   await page.locator('[data-select-idea="legion-training"]').click();
   assert.equal(await page.locator('#tech-parthian-arrow-trains').isVisible(),false);

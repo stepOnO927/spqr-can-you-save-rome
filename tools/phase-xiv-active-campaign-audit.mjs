@@ -14,7 +14,9 @@ const plans={
  parthia:{ideas:['parthian-arrow-trains','central-administration','hardline-diplomacy','estate-organization','rhetorical-education'],materials:['craft-workshops','roadmaking'],buildings:['workshop','road']},
  parthiaWithdraw:{owner:'parthia',retireAt:12,maxProjects:1,ideas:['parthian-arrow-trains'],materials:['roadmaking'],buildings:['road']},
  parthiaWorkshopFirst:{owner:'parthia',materialsFirst:true,maxProjects:1,ideas:['parthian-arrow-trains'],materials:['craft-workshops'],buildings:['workshop']},
- bosporus:{ideas:['bosporan-grain-stewardship','central-administration','diplomatic-accommodation','public-works','rhetorical-education'],materials:['craft-workshops','roadmaking'],buildings:['workshop','road']}
+ bosporus:{ideas:['bosporan-grain-stewardship','central-administration','diplomatic-accommodation','public-works','rhetorical-education'],materials:['craft-workshops','roadmaking'],buildings:['workshop','road']},
+ egyptWorkshopFirst:{owner:'egypt',materialsFirst:true,maxProjects:1,ideas:['egyptian-multiscript-decrees','diplomatic-accommodation'],materials:['craft-workshops'],buildings:['workshop']},
+ bosporusWorkshopFirst:{owner:'bosporus',materialsFirst:true,maxProjects:1,ideas:['bosporan-grain-stewardship'],materials:['craft-workshops'],buildings:['workshop']}
 };
 let parthiaBeforeWithdrawal=null;
 for(const [route,plan] of Object.entries(plans)){
@@ -63,6 +65,14 @@ for(const [route,plan] of Object.entries(plans)){
   assert.ok(d.knownIdeas.includes('parthian-arrow-trains'),'withdrawing a policy must preserve the learned idea');
   assert.ok(!active.includes('parthian-arrow-trains')&&!d.adoption,'withdrawn doctrine must stay inactive after save reloads');
   assert.ok(f.treasury>=0&&f.stability>=40&&budget.projectedNet>=0,'the withdrawal route should recover without an unpaid monthly deficit');
+ }
+ if(duration===120&&route==='egyptWorkshopFirst'){
+  assert.ok(buildings.includes('workshop')&&active.includes('egyptian-multiscript-decrees')&&active.includes('diplomatic-accommodation'),'Egyptian investment must fund the same two active ideas as its policy-first comparison');
+  assert.ok(f.treasury>=0&&budget.projectedNet>=0,'Egyptian investment-first policy should remain solvent after ten years');
+ }
+ if(duration===120&&route==='bosporusWorkshopFirst'){
+  assert.ok(buildings.includes('workshop')&&active.includes('bosporan-grain-stewardship'),'Bosporan investment must fund the same active grain policy as its policy-first comparison');
+  assert.ok(f.treasury>=0&&budget.projectedNet>=0,'Bosporan investment-first policy should remain solvent after ten years');
  }
  if(route==='parthia')parthiaBeforeWithdrawal={actions:actions.slice(0,3),checkpoint:checkpoints[0]};
  console.log(JSON.stringify({route,owner,duration,seed,actions,knownMaterial:d.knownMaterial,knownIdeas:d.knownIdeas,active,buildings:buildings.filter(id=>plan.buildings.includes(id)),treasury:f.treasury,food:f.food,monthlyTreasury:budget.projectedNet,monthlyFood:budget.foodNet,checkpoints,effects:activeEffects(state,owner)}));
