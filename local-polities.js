@@ -442,8 +442,17 @@ export function initializeLocalEntities(state, {opening = false} = {}) {
 }
 
 function dependentStrongmanVillage(template,region){
+ const draw=salt=>{
+  let value=(template.seed^salt)>>>0;
+  value=Math.imul(value^(value>>>16),0x7feb352d);
+  value=Math.imul(value^(value>>>15),0x846ca68b);
+  return ((value^(value>>>16))>>>0)/4294967296;
+ };
  const population=Math.max(350,Math.min(1200,Math.round(template.population*.35/50)*50));
  const foodNeed=Math.max(2,Math.ceil(population/350));
+ const storedFood=Math.min(12,foodNeed*2+Math.floor(draw(0x51f15e)*5));
+ const foodProduction=foodNeed+1+Math.floor(draw(0x134c70)*2);
+ const treasury=Math.max(1,Math.min(4,Math.round(population/450*(.8+draw(0x71ea50)*.4))));
  return {id:`generated-village:${template.theater}`,type:'village',theater:template.theater,
   coordinates:[template.coordinates[0]+.09,template.coordinates[1]-.07],
   name:[`${template.name[0]} Hamlet`,`${template.name[1]}附属村落`],
@@ -451,9 +460,9 @@ function dependentStrongmanVillage(template,region){
   description:['Fictional village under a local strongman. Its position, people and production are simulated; the chief has no recognized sovereign title here.','架空地方豪强控制的村落。地点、人口和产粮均为模拟；首领并未在此获得承认的主权。'],
   controller:template.id,legalSovereign:region.owner,militaryOccupier:null,administrativeStatus:'local_dependency',
   sponsor:template.id,lastHostOwner:region.owner,lastPatronController:template.id,overlord:null,access:{},pending:null,siege:null,administrationProject:null,
-  resistance:0,lastOfferAt:{},militia:0,fort:0,treasury:1,food:foodNeed*3,seed:template.seed,
-  village:{population,leader:[...template.ruler.name],specialty:template.theater==='parthia'?['pastoral food','畜牧食物']:['grain','谷物'],storedFood:foodNeed*3,
-   foodProduction:foodNeed+1,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
+  resistance:0,lastOfferAt:{},militia:0,fort:0,treasury,food:storedFood,seed:template.seed,
+  village:{population,leader:[...template.ruler.name],specialty:template.theater==='parthia'?['pastoral food','畜牧食物']:['grain','谷物'],storedFood,
+   foodProduction,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
    satisfaction:62,security:55,marketAccess:45,project:null,localIssue:null}};
 }
 

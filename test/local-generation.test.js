@@ -153,6 +153,37 @@ test('independent village food varies by seed within a bounded local surplus',()
  assert.ok(surpluses.size>=2,'different campaigns draw different annual food yields');
 });
 
+test('strongman dependent villages draw bounded local resources without weakening at higher difficulty',()=>{
+ const reserves=new Set(),surpluses=new Set(),treasuries=new Set();
+ for(let seed=1;seed<=48;seed++){
+  const previous=new Map();
+  for(const mode of ['travel','beginner','standard','hard','expert']){
+   for(const village of villages(start(mode,seed))){
+    const v=village.village,prior=previous.get(village.id);
+    assert.ok(v.population>=350&&v.population<=1200);
+    assert.ok(v.storedFood>=v.foodNeed*2&&v.storedFood<=12);
+    assert.ok(v.foodProduction>=v.foodNeed+1&&v.foodProduction<=v.foodNeed+2);
+    assert.ok(village.treasury>=1&&village.treasury<=4);
+    assert.equal(village.food,v.storedFood);
+    assert.ok(v.satisfaction>=55&&v.satisfaction<=75);
+    assert.ok(v.security>=50&&v.security<=70);
+    assert.ok(v.marketAccess>=35&&v.marketAccess<=65);
+    if(prior)for(const key of ['population','storedFood','foodProduction','treasury']){
+     const current=key==='treasury'?village[key]:v[key],before=key==='treasury'?prior[key]:prior.village[key];
+     assert.ok(current>=before,`${village.id} ${key} fell at ${mode}`);
+    }
+    previous.set(village.id,village);
+    if(mode==='expert'){
+     reserves.add(v.storedFood-v.foodNeed*2);
+     surpluses.add(v.foodProduction-v.foodNeed);
+     treasuries.add(village.treasury);
+    }
+   }
+  }
+ }
+ assert.ok(reserves.size>=3&&surpluses.size===2&&treasuries.size>=2);
+});
+
 test('difficulty raises generated polity counts and coherent population, militia and resource bands',()=>{
  const modes=['travel','beginner','standard','hard','expert'];
  for(const seed of [1,42,305419896,4000000000]){
