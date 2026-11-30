@@ -92,6 +92,7 @@ const documentedCatchments=new Map([
  ['t066',.03], // Malaca: DARE 16832; the city lies just beyond the source cell.
  ['t102',.018], // Hadrumetum: DARE 21633; the coastal point falls just beyond the source cell.
  ['t091',.185], // Halicarnassus: DARE 21187; the source outline stops short of Bodrum.
+ ['t092',.045], // Sinope: Pleiades 857321 / KBR SILVER; land-aligned approximate point on the isthmus.
  ['t103',.04], // Thapsus: Ras Dimass site; the coarse source outline stops inland.
  ['t114',.095], // Laodicea ad Mare: DARE 21505; the coast-side point is outside the source cell.
  ['t069',.50], // Metellinum: the coarse Hispania outline misses the city.

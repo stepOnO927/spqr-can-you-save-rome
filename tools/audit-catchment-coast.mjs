@@ -25,5 +25,5 @@ for(const feature of selected){
 }
 const offshoreKm2=report.reduce((sum,item)=>sum+item.offshoreKm2,0);
 console.log(JSON.stringify({catchments:report.length,offshoreKm2,report},null,2));
-for(const id of ['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','epirus','t044','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t102','t103','t114','t116'])assert.ok(report.some(item=>item.id===id),`documented catchment ${id} must be audited`);
+for(const id of ['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','epirus','t044','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t102','t103','t114','t116'])assert.ok(report.some(item=>item.id===id),`documented catchment ${id} must be audited`);
 assert.equal(offshoreKm2,0,'schematic catchments must follow the displayed modern coastline');

@@ -96,7 +96,7 @@ anatolia|Pergamum|帕加马|27.1840|39.1200|hills|road,stone
 anatolia|Miletus|米利都|27.2780|37.5310|plain|port,road,grain
 anatolia|Sardis|萨尔迪斯|28.0400|38.4880|plain|river,road,metal
 anatolia|Halicarnassus|哈利卡纳苏斯|27.423881|37.037892|hills|port,road,stone
-anatolia|Sinope|锡诺普|35.14885|42.0206|hills|port,road,timber
+anatolia|Sinope|锡诺普|35.143|42.025|hills|port,road,timber
 galatia|Gordion|戈尔迪翁|31.9900|39.6540|plain|road,grain
 galatia|Ancyra|安基拉|32.8600|39.9330|hills|road,stone
 galatia|Pessinus|佩西努斯|31.5010|39.3660|hills|road,stone

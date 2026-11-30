@@ -1,5 +1,7 @@
 // Compare modern coastline geometry with the game's approximate site anchors.
 // An offshore result is a review lead, not proof an ancient port was misplaced.
+// Every currently displayed settlement anchor is land-aligned; a future
+// exception needs a sourced shoreline note and a separate map treatment.
 import land from '../mediterranean-land.js';
 import {GRAND_SITES} from '../grand-map-data.js';
 
@@ -27,4 +29,4 @@ for(const site of GRAND_SITES){
 }
 results.sort((a,b)=>b.modernCoastKm-a.modernCoastKm);
 console.log(JSON.stringify({sites:GRAND_SITES.length,offModernLand:results.length,results},null,2));
-if(results.some(site=>site.modernCoastKm>2))throw new Error('A settlement anchor is more than 2 km offshore from the modern coastline; review its source coordinates.');
+if(results.length)throw new Error('A settlement marker is drawn over the displayed modern sea; review its source point and coastline before release.');
