@@ -28,6 +28,7 @@ try{
  for(const id of targets){
   await page.locator('#region-choice').selectOption(id);
   assert.equal(await page.locator('#region-choice').inputValue(),id);
+  if(id==='t106')assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'Zama’s exact location is debated'}).count(),1);
   await page.locator('#zoom-in').click();
   const marker=page.locator(`.grand-place[data-site="${id}"]`);
   assert.equal(await marker.count(),1,`${id}: selected city keeps its marker`);
@@ -53,6 +54,8 @@ try{
  await page.locator('#cancel-march').click();
  await page.locator('#lang').click();
  assert.match(await page.locator('.grand-place[data-site="t041"]').getAttribute('aria-label'),/选择/);
+ await page.locator('#region-choice').selectOption('t106');
+ assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'扎马的确切位置有争议'}).count(),1);
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.locator('[data-tab="map"]').click();

@@ -6,8 +6,8 @@ import {waitForMapIdle} from './capture-wait.js?v=1';
 import {stageHandoff,receiveHandoff} from '../view-handoff.js?v=2';
 import {battleSideForPlayer,visibleLogText} from '../visibility.js?v=45';
 import historical from '../historical-territories.js';
-import grandTerritories from '../grand-territory-polygons.js?v=4';
-import {GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js?v=7';
+import grandTerritories from '../grand-territory-polygons.js?v=5';
+import {GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js?v=8';
 import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=71';
 import {importCampaign,downloadCampaign} from '../save-files.js?v=66';
 import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=44';
@@ -24,7 +24,7 @@ import {physicalStyle} from './physical-style.js?v=59';
 import {addSeaPaper} from './sea-paper.js?v=1';
 import {physicalLabels} from './physical-labels.js?v=8';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
-import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, trainArmy, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan, collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=285';
+import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, trainArmy, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan, collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=286';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=101';
 import {FACTIONS} from '../data.js?v=9';
 import {cultureLabel} from '../culture-labels.js?v=1';
@@ -44,7 +44,7 @@ import {renderNavalPanel} from './naval-ui.js?v=130';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=101';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=1';
 import tradeCorridors from '../trade-corridors.js?v=1';
-import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=285';
+import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=286';
 
 const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);
 let state = received || newGrandGame();
@@ -55,6 +55,7 @@ let treeZoom=1;
 
 function showRegion(r){
   showRegionBase(r);
+  if(r?.id==='t106')document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${lang==='zh'?'扎马的确切位置有争议。本地图采用今 Jama 附近的地点方案；此处的领土轮廓只是游戏划分。':'Zama’s exact location is debated. This map follows the Jama identification; the territory outline is a gameplay partition.'}</p>`);
   if(r&&state.grandMap){const grid=document.querySelector('#command-detail .detail-grid');if(grid)grid.insertAdjacentHTML('beforeend',`<span>${lang==='zh'?'人口估计':'Population estimate'}</span><b>${r.owner===state.player?(r.population?.toLocaleString()||'—'):(lang==='zh'?'未调查':'Unsurveyed')}</b><span>${lang==='zh'?'地方文化':'Local culture'}</span><b>${esc(cultureLabel(r.culture,lang))}</b><span>${lang==='zh'?'民众满意度':'Civic satisfaction'}</span><b>${r.owner===state.player?r.civicSatisfaction+'%':lang==='zh'?'未知':'Unknown'}</b>`)}
   if(!r||r.owner!==state.player)return;
   const panel=document.querySelector('#command-detail');

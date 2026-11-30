@@ -110,7 +110,7 @@ africa|Hadrumetum|哈德鲁梅图姆|10.6390|35.8260|plain|port,road,grain
 africa|Thapsus|塔普苏斯|11.0400|35.6300|plain|port,road,grain
 africa|Leptis Magna|大莱普提斯|14.2930|32.6380|plain|port,road,grain
 numidia|Cirta|基尔塔|6.6140|36.3650|hills|road,grain
-numidia|Zama|扎马|9.3240|36.0160|plain|road,grain
+numidia|Zama|扎马|9.285786|36.111664|plain|road,grain
 numidia|Theveste|特韦斯特|8.1230|35.4040|hills|road,stone
 mauretania|Iol|伊奥尔|2.1900|36.6070|plain|port,road,grain
 mauretania|Tingis|廷吉斯| -5.8040|35.7670|hills|port,road,grain

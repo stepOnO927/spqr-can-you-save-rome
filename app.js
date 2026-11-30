@@ -3,7 +3,7 @@ import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=45';
 import {identity,factionMark} from './identity.js?v=2';
 import {CHARACTER_CATALOG} from './characters.js?v=15';
 import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=9';
-import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,trainArmy,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=285';
+import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,trainArmy,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=286';
 import {importCampaign,downloadCampaign} from './save-files.js?v=66';
 import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=44';
 import {endCampaign} from './achievement-system.js?v=7';
@@ -11,7 +11,7 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './a
 import {budgetHtml} from './budget-ui.js?v=62';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=71';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=101';
-import {drawMap,mapPoint} from './map.js?v=95';
+import {drawMap,mapPoint} from './map.js?v=96';
 import {avoidGrandLabelCollisions} from './map-label-layout.js?v=3';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=42';
 import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=30';
@@ -159,6 +159,7 @@ function render(){
   if(document.querySelector('.dev-cards'))document.querySelector('.dev-cards').style.zoom=treeZoom;
   document.querySelector('.inspector').insertAdjacentHTML('afterbegin',`<button id="close-panel" class="panel-close" aria-label="${t('close')}">×</button>`);
   if(tab==='map' && selectedRegion==='illyricum')document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',`<p class="map-group-note">${lang==='zh'?'史料说明：凯撒时代的伊利里库姆是东亚得里亚海的指挥范围，确切边界不明；游戏控制方仅为战役简化。':'Historical note: Caesar’s Illyricum was an eastern Adriatic command with no securely defined boundary; the game owner is a campaign abstraction.'}</p>`);
+  if(tab==='map' && selectedRegion==='t106')document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',`<p class="map-group-note">${lang==='zh'?'史料说明：扎马的确切位置有争议。地图地点采用今 Jama 附近的一种考证方案；领土轮廓仅是游戏划分，不表示已证实的古代边界。':'Historical note: Zama’s exact location is debated. The map point follows the Jama identification; its territory outline is a gameplay partition, not a proven ancient border.'}</p>`);
   if(tab==='map')document.querySelector('.inspector .panel-heading').insertAdjacentHTML('afterend',`<label class="theater-picker">${state.grandMap?(lang==='zh'?'领土':'Territory'):t('selectTheater')} <select id="region-choice">${state.regions.map(r=>`<option value="${r.id}" ${r.id===selectedRegion?'selected':''}>${esc(n(r.name))}</option>`).join('')}</select></label><p class="map-group-note">${state.grandMap?(lang==='zh'?'121个可控领土；点选后显示的轮廓是依据古代地点划分的游戏战区，并非确证的行政边界。':'121 controllable territories; the outline shown on selection is a gameplay boundary based on ancient places, not an attested administrative border.'):t('groupNote')}</p>`);
   if(tab==='map'&&state.grandMap)document.querySelector('.inspector .panel-heading h2').textContent=lang==='zh'?'所选领土':'SELECTED TERRITORY';
   if(tab==='map'&&state.grandMap){const r=region(state,selectedRegion),list=document.querySelector('.inspector .detail-list');if(r&&list)list.insertAdjacentHTML('beforeend',`<div><dt>${lang==='zh'?'地方文化':'Local culture'}</dt><dd>${esc(cultureLabel(r.culture,lang))}</dd></div>`)}
