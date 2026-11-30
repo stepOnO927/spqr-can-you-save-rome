@@ -4,10 +4,19 @@ import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 
 const costs = Object.freeze({
   1: {treasury: 8, food: 3, months: 1, garrison: 1000},
-  2: {treasury: 16, food: 6, months: 2, garrison: 1000},
-  3: {treasury: 26, food: 10, months: 3, garrison: 1500},
-  4: {treasury: 40, food: 16, months: 4, garrison: 2000}
+  2: {treasury: 16, food: 6, months: 2, garrison: 1000, materials: {timber: 2, stone: 1}},
+  3: {treasury: 26, food: 10, months: 3, garrison: 1500, materials: {timber: 3, stone: 2, iron: 1}},
+  4: {treasury: 40, food: 16, months: 4, garrison: 2000, materials: {timber: 4, stone: 4, iron: 2, weapons: 1}}
 });
+export const footholdMaterialCost = level => ({...(costs[level]?.materials || {})});
+export function validFootholdProjectMaterials(project) {
+  if (project?.materials === undefined) return true; // Projects from older saves did not record their inputs.
+  const expected = footholdMaterialCost(project.targetLevel), actual = project.materials;
+  return Number.isInteger(project.targetLevel) && project.targetLevel >= 1 && project.targetLevel <= 4
+    && actual && typeof actual === 'object' && !Array.isArray(actual)
+    && Object.keys(actual).length === Object.keys(expected).length
+    && Object.entries(expected).every(([good, amount]) => actual[good] === amount);
+}
 const now = state => state.year * 12 + state.month;
 const maxLevel = entity => entity.maxFootholdLevel ?? (({city_state: 4, microstate: 3, strongman: 2, village: 2, tribe: 1, wilderness: 1, nomadic: 1})[entity.type] || 0);
 const host = (state, entity) => state.regions.find(region => region.id === entity.theater);
@@ -107,6 +116,9 @@ export function footholdQuote(state, entityId, actor = state.player) {
   const cost = costs[next];
   if (!garrison(state, entity, actor, cost.garrison)) return {ok: false, reason: 'garrison'};
   if (faction.treasury < cost.treasury || faction.food < cost.food) return {ok: false, reason: 'resources'};
+  const stock = state.markets?.regions?.[entity.theater]?.goods;
+  const missingMaterials = Object.entries(footholdMaterialCost(next)).filter(([good,amount]) => !Number.isFinite(stock?.[good]?.stock) || stock[good].stock < amount);
+  if (missingMaterials.length) return {ok: false, reason: 'materials', level: next, materials: footholdMaterialCost(next), missingMaterials: missingMaterials.map(([good]) => good)};
   return {ok: true, level: next, ...cost};
 }
 
@@ -170,9 +182,10 @@ export function startFoothold(state, entityId, actor = state.player) {
   const quote = footholdQuote(state, entityId, actor);
   if (!quote.ok) return quote;
   const entity = localEntity(state, entityId), faction = state.factions[actor];
+  for (const [good, amount] of Object.entries(footholdMaterialCost(quote.level))) state.markets.regions[entity.theater].goods[good].stock -= amount;
   faction.treasury -= quote.treasury; faction.food -= quote.food;
   entity.foothold ||= {owner: actor, level: 0, stockFood: 0, project: null};
-  entity.foothold.project = {actor, targetLevel: quote.level, remaining: quote.months, started: {year: state.year, month: state.month}};
+  entity.foothold.project = {actor, targetLevel: quote.level, remaining: quote.months, materials: footholdMaterialCost(quote.level), started: {year: state.year, month: state.month}};
   return {ok: true, ...quote};
 }
 

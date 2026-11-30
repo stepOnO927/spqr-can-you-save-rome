@@ -147,6 +147,38 @@ test('a city outpost requires real control; a severed hostile host pauses constr
   assert.equal(city.foothold.level, 2);
 });
 
+test('outpost upgrades reserve finite local timber and stone before work starts', () => {
+  const {state, city} = negotiatedPort();
+  startFoothold(state, city.id); advanceFootholds(state);
+  assert.equal(besiegeLocalEntity(state, city.id, 'viii').ok, true);
+  for (let month = 0; month < 3; month++) advanceLocalEntities(state);
+  const goods = state.markets.regions.narbo.goods;
+  const before = {treasury: state.factions.caesar.treasury, food: state.factions.caesar.food};
+  goods.timber.stock = 1; goods.stone.stock = 1;
+  assert.equal(footholdQuote(state, city.id).reason, 'materials');
+  assert.deepEqual(footholdQuote(state, city.id).missingMaterials, ['timber']);
+  assert.equal(startFoothold(state, city.id).ok, false);
+  assert.equal(state.factions.caesar.treasury, before.treasury);
+  goods.timber.stock = 2;
+  const quote = footholdQuote(state, city.id);
+  assert.equal(quote.ok, true);
+  assert.deepEqual(quote.materials, {timber: 2, stone: 1});
+  assert.equal(startFoothold(state, city.id).ok, true);
+  assert.equal(goods.timber.stock, 0);
+  assert.equal(goods.stone.stock, 0);
+  assert.equal(state.factions.caesar.treasury, before.treasury - quote.treasury);
+  assert.equal(state.factions.caesar.food, before.food - quote.food);
+  assert.deepEqual(city.foothold.project.materials, quote.materials);
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))), true);
+  const malformed = structuredClone(state);
+  localEntity(malformed, city.id).foothold.project.materials.stone = 900;
+  assert.equal(validPlayableCampaign(malformed), false);
+  assert.ok(startupDiagnostics(malformed).warnings.some(item => item.code === 'invalid-foothold-materials'));
+  advanceFootholds(state); advanceFootholds(state);
+  assert.equal(city.foothold.level, 2);
+  assert.equal(goods.timber.stock, 0, 'materials are not charged again on completion');
+});
+
 test('loss of local rights removes an outpost and records its previous level', () => {
   const {state, city} = negotiatedPort();
   startFoothold(state, city.id); advanceFootholds(state);

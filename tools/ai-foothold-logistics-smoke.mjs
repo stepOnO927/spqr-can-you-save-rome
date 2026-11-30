@@ -80,6 +80,38 @@ try {
   assert.equal(bibracte.foothold.shipments[0].leg, 1);
   assert.equal(bibracte.foothold.stockFood, 0);
   assert.match(await page.locator('#command-detail').innerText(), /current leg|当前路段/i);
+
+  const stageConstruction = async timber => {
+    await page.evaluate(async amount => {
+      const {newGame} = await import('/engine.js?v=world-main-merge-1');
+      const {localEntity} = await import('/local-polities.js');
+      const state = newGame('caesar'), site = localEntity(state, 'massilia');
+      site.controller = 'caesar';
+      site.foothold = {owner: 'caesar', level: 1, stockFood: 0, project: null, shipments: []};
+      const army = state.armies.find(unit => unit.id === 'viii');
+      army.region = 'narbo'; army.move = null;
+      state.factions.caesar.food = 100; state.factions.caesar.treasury = 100;
+      state.markets.regions.narbo.goods.timber.stock = amount;
+      state.markets.regions.narbo.goods.stone.stock = 1;
+      sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+    }, timber);
+    await page.reload({waitUntil: 'domcontentloaded'});
+    const massilia = page.locator('.city-marker[data-city="MASSILIA"]');
+    await massilia.waitFor({state: 'visible'});
+    await massilia.evaluate(node => node.click());
+  };
+  await stageConstruction(1);
+  assert.equal(await page.locator('#foothold-build').isDisabled(), true);
+  assert.match(await page.locator('#command-detail').innerText(), /construction stock is short|当地市场建材不足/i);
+  await stageConstruction(2);
+  assert.match(await page.locator('#foothold-build').innerText(), /timber|木材/i);
+  await page.locator('#foothold-build').click();
+  await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  massilia = saved.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'massilia');
+  assert.deepEqual(massilia.foothold.project.materials, {timber: 2, stone: 1});
+  assert.equal(saved.markets.regions.narbo.goods.timber.stock, 0);
+  assert.equal(saved.markets.regions.narbo.goods.stone.stock, 0);
   assert.deepEqual(errors, []);
-  console.log('Map Lab saves AI priority cargo, finite depot food consumption and a two-leg player convoy.');
+  console.log('Map Lab saves AI priority cargo, finite depot food consumption, a two-leg player convoy and a stock-funded outpost upgrade.');
 } finally { await browser.close(); }
