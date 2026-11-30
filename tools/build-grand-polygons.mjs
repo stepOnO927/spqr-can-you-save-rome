@@ -94,7 +94,9 @@ const documentedCatchments=new Map([
  ['t102',.018], // Hadrumetum: DARE 21633; the coastal point falls just beyond the source cell.
  ['t091',.185], // Halicarnassus: DARE 21187; the source outline stops short of Bodrum.
  ['t092',.045], // Sinope: Pleiades 857321 / KBR SILVER; land-aligned approximate point on the isthmus.
+ ['t099',.055], // Tigranocerta: Arzan/Silvan siting is disputed; keep the approximate marker selectable.
  ['t103',.04], // Thapsus: Ras Dimass site; the coarse source outline stops inland.
+ ['t106',.055], // Zama: the Jama identification is contested; its operational cell must contain the marker.
  ['t114',.095], // Laodicea ad Mare: DARE 21505; the coast-side point is outside the source cell.
  ['t069',.50], // Metellinum: the coarse Hispania outline misses the city.
  ['t116',.72], // Damascus: Pleiades 678106 / Digital Atlas of the Roman Empire.

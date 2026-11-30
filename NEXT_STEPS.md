@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Disputed city-marker selection, 29 November 2026:** The approximate Tigranocerta marker and the Jama-hypothesis Zama marker were the last two ancient-place points outside their own generated operational cells. The polygon generator now adds narrow modern-land-clipped gameplay selection patches around these two points and removes conflicting coverage from neighboring cells without changing the published coordinates, ownership or movement routes. Their sites and any 49 BCE borders remain uncertain; the patches do not assert a historical enclave and may be visually detached from the larger cells. The 121-cell geometry audit reports zero off-cell markers or malformed rings, the overlap audit reports no material overlaps, and all 40 documented/supplemental catchments show zero measured modern-sea coverage. The English/Chinese mobile browser route selects both markers correctly and all 731 rule tests pass. Whole-map art, visual fit, device performance and human acceptance remain open.
+
 This tracker records the state of the **independent development branch**. A working mechanic is not a claim that every phase directive has been fulfilled. The 49 BCE Roman campaign remains the main playable scenario.
 
 For a short requirement-by-requirement view of the supplied Phase X, XI, XII, XIV, XV, XVI and XVIII specifications and the achievement request, see [the completion audit](docs/completion-audit.md). This file keeps the detailed experiment history.
