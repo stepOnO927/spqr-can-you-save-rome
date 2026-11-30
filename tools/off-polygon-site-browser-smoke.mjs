@@ -24,7 +24,7 @@ try{
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),newGrandGame('senate'));
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="map"]').click();
- const targets=['t003','italiaN','t013','italiaS','t019','t024','t028','sicilia','t044','t069','t091','t102','t114','t116','t106','epirus','t041'];
+ const targets=['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','t044','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t102','t103','t114','t116','t106','epirus','t041'];
  for(const id of targets){
   await page.locator('#region-choice').selectOption(id);
   assert.equal(await page.locator('#region-choice').inputValue(),id);

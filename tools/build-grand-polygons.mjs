@@ -75,6 +75,8 @@ const documentedCatchments=new Map([
  ['t003',.68], // Aquileia: Pleiades 187290 / Digital Atlas of the Roman Empire.
  ['italiaN',.08], // Ariminum: DARE 10562; the coastal city lies beyond the coarse source outline.
  ['t019',.025], // Tarracina: DARE 16712; a narrow coastal gap in its source cell.
+ ['t016',.05], // Ostia: DARE 15960; modern silted city site beyond the coarse source cell.
+ ['t022',.045], // Neapolis: Oxford CHRE / Pleiades 433014; coastal city beyond the source cell.
  ['t013',.08], // Ancona: DARE 1454; the coastal source outline stops inland.
  ['italiaS',.035], // Brundisium: DARE 10962; retain its documented harbor-side city anchor.
  ['t024',.10], // Tarentum: DARE 16562; its historical city lies beyond the coarse cell.
@@ -82,8 +84,15 @@ const documentedCatchments=new Map([
  ['sicilia',.115], // Syracuse: DARE 16570; the coarse outline omits its southeastern city.
  ['epirus',.10], // Dyrrhachium: DARE / Pleiades 481818; the coarse outline gives its site to Scodra.
  ['t044',.135], // Massilia: DARE 176; the historical outline misses the harbor city.
+ ['hispaniaN',.09], // Tarraco: DARE 6535; the source cell stops short of Tarragona.
+ ['t055',.06], // Saguntum: DARE 18310; the inland city is separate from its Grau Vell port.
+ ['t056',.025], // Valentia: DARE 16823; a small inland source gap.
+ ['t060',.035], // Emporiae: DARE 18301; the coastal settlement misses its source outline.
+ ['t063',.06], // Gades: DARE 22428; the island city needs a land-clipped catchment.
+ ['t066',.03], // Malaca: DARE 16832; the city lies just beyond the source cell.
  ['t102',.018], // Hadrumetum: DARE 21633; the coastal point falls just beyond the source cell.
  ['t091',.185], // Halicarnassus: DARE 21187; the source outline stops short of Bodrum.
+ ['t103',.04], // Thapsus: Ras Dimass site; the coarse source outline stops inland.
  ['t114',.095], // Laodicea ad Mare: DARE 21505; the coast-side point is outside the source cell.
  ['t069',.50], // Metellinum: the coarse Hispania outline misses the city.
  ['t116',.72], // Damascus: Pleiades 678106 / Digital Atlas of the Roman Empire.
@@ -155,7 +164,16 @@ for(const [i,j] of overlaps){
  if(forA.length)b.geometry.coordinates=polygonClipping.difference(b.geometry.coordinates,forA);
  reconciled++;
 }
-const output={type:'FeatureCollection',features:rounded};
+// Keep the exact shared clipping points on both sides of a reconciled border.
+// Only drop adjacent near-duplicates; a second independent rounding pass can
+// shift one side of a border and create crossing edges or sliver overlaps.
+function cleanRing(ring){
+ const points=[];
+ for(const point of ring)if(!points.length||Math.abs(points.at(-1)[0]-point[0])>=1e-7||Math.abs(points.at(-1)[1]-point[1])>=1e-7)points.push(point);
+ if(points.length>1){if(Math.abs(points.at(-1)[0]-points[0][0])<1e-7&&Math.abs(points.at(-1)[1]-points[0][1])<1e-7)points[points.length-1]=[...points[0]];else points.push([...points[0]])}
+ return points;
+}
+const output={type:'FeatureCollection',features:rounded.map(feature=>({...feature,geometry:{...feature.geometry,coordinates:feature.geometry.coordinates.map(polygon=>polygon.map(cleanRing))}}))};
 const destination=resolve(root,process.env.SPQR_GRAND_POLYGON_OUTPUT||'grand-territory-polygons.js');
 await writeFile(destination,`// Derived from the existing AWMC / Cliopatria historical outlines.\n// Internal lines are approximate gameplay partitions from settlement anchors.\nexport default ${JSON.stringify(output)};\n`);
 console.log('territory polygons',rounded.length,'bytes',JSON.stringify(output).length,destination);

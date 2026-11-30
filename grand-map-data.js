@@ -20,13 +20,13 @@ italiaN|Perusia|佩鲁西亚|12.3888|43.1107|hills|road,stone
 italiaN|Ancona|安科纳|13.510256|43.625323|hills|port,road,timber
 italiaN|Spoletium|斯波莱提乌姆|12.7385|42.7405|hills|road,stone
 roma|Roma|罗马|12.4964|41.9028|urban|road,river,stone
-roma|Ostia|奥斯提亚|12.2916|41.7500|plain|port,road,grain
+roma|Ostia|奥斯提亚|12.287656|41.7548549|plain|port,road,grain
 roma|Tibur|提布尔|12.7989|41.9630|hills|road,stone
 roma|Praeneste|普拉埃内斯特|12.8853|41.8394|hills|road,stone
 roma|Tarracina|塔拉基纳|13.2488651|41.2912168|plain|port,road,grain
 italiaS|Brundisium|布伦迪西姆|17.946867|40.641136|plain|port,road,grain
 italiaS|Capua|卡普亚|14.2128|41.1050|plain|road,grain
-italiaS|Neapolis|那不勒斯|14.2681|40.8518|urban|port,road,stone
+italiaS|Neapolis|那不勒斯|14.25287|40.839995|urban|port,road,stone
 italiaS|Beneventum|贝内文图姆|14.7826|41.1298|hills|road,grain
 italiaS|Tarentum|塔兰托|17.228553|40.476034|plain|port,road,grain
 italiaS|Canusium|卡努西乌姆|16.0667|41.2181|plain|road,grain
@@ -55,22 +55,22 @@ narbo|Vienna|维恩纳|4.8750|45.5250|hills|road,river,grain
 narbo|Carcaso|卡尔卡索|2.3500|43.2130|hills|road,stone
 narbo|Forum Iulii|尤利乌斯广场|6.7360|43.4330|plain|port,road,grain
 narbo|Glanum|格拉努姆|4.8320|43.7740|hills|road,stone
-hispaniaN|Tarraco|塔拉科|1.2450|41.1180|hills|port,road,grain
+hispaniaN|Tarraco|塔拉科|1.258058|41.119196|hills|port,road,grain
 hispaniaN|Ilerda|伊莱尔达|.6200|41.6170|plain|river,road,grain
 hispaniaN|Osca|奥斯卡|-.4080|42.1400|hills|road,grain
 hispaniaN|Salduie|萨尔杜伊|-.8810|41.6500|plain|river,road,grain
-hispaniaN|Saguntum|萨贡图姆|-.2730|39.6810|hills|port,road,stone
-hispaniaN|Valentia|瓦伦提亚|-.3760|39.4700|plain|port,road,grain
+hispaniaN|Saguntum|萨贡图姆|-.275887|39.676219|hills|port,road,stone
+hispaniaN|Valentia|瓦伦提亚|-.37564|39.47533|plain|port,road,grain
 hispaniaN|Carthago Nova|新迦太基|-.9860|37.6050|hills|port,road,metal
 hispaniaN|Numantia|努曼提亚| -2.4480|41.8080|hills|road,stone
 hispaniaN|Bilbilis|比尔比利斯| -1.6500|41.3530|hills|road,metal
-hispaniaN|Emporiae|恩波里埃|3.1200|42.1340|plain|port,road,grain
+hispaniaN|Emporiae|恩波里埃|3.11709|42.13289|plain|port,road,grain
 hispaniaS|Corduba|科尔杜巴| -4.7800|37.8880|plain|river,road,grain
 hispaniaS|Hispalis|希斯帕利斯| -5.9940|37.3890|plain|port,river,grain
-hispaniaS|Gades|加德斯| -6.2900|36.5290|plain|port,road,grain
+hispaniaS|Gades|加德斯| -6.294444|36.528381|plain|port,road,grain
 hispaniaS|Italica|伊塔利卡| -6.0440|37.4380|plain|road,grain
 hispaniaS|Astigi|阿斯提吉| -5.0800|37.5410|plain|road,grain
-hispaniaS|Malaca|马拉卡| -4.4210|36.7210|hills|port,road,grain
+hispaniaS|Malaca|马拉卡| -4.4200163|36.7196484|hills|port,road,grain
 hispaniaS|Castulo|卡斯图洛| -3.6280|38.0470|hills|road,metal
 hispaniaS|Munda|蒙达| -4.7600|37.2750|hills|road,stone
 hispaniaS|Metellinum|梅特利努姆| -5.9630|38.9610|plain|road,grain
@@ -96,7 +96,7 @@ anatolia|Pergamum|帕加马|27.1840|39.1200|hills|road,stone
 anatolia|Miletus|米利都|27.2780|37.5310|plain|port,road,grain
 anatolia|Sardis|萨尔迪斯|28.0400|38.4880|plain|river,road,metal
 anatolia|Halicarnassus|哈利卡纳苏斯|27.423881|37.037892|hills|port,road,stone
-anatolia|Sinope|锡诺普|35.1540|42.0260|hills|port,road,timber
+anatolia|Sinope|锡诺普|35.14885|42.0206|hills|port,road,timber
 galatia|Gordion|戈尔迪翁|31.9900|39.6540|plain|road,grain
 galatia|Ancyra|安基拉|32.8600|39.9330|hills|road,stone
 galatia|Pessinus|佩西努斯|31.5010|39.3660|hills|road,stone
@@ -107,7 +107,7 @@ armenia|Tigranocerta|提格拉诺刻尔塔|41.0000|37.9200|hills|road,metal
 armenia|Armavir|阿尔马维尔|44.0400|40.1500|plain|road,grain
 africa|Utica|乌提卡|10.0630|37.0560|plain|port,road,grain
 africa|Hadrumetum|哈德鲁梅图姆|10.637786|35.824966|plain|port,road,grain
-africa|Thapsus|塔普苏斯|11.0400|35.6300|plain|port,road,grain
+africa|Thapsus|塔普苏斯|11.0428|35.622788|plain|port,road,grain
 africa|Leptis Magna|大莱普提斯|14.2930|32.6380|plain|port,road,grain
 numidia|Cirta|基尔塔|6.6140|36.3650|hills|road,grain
 numidia|Zama|扎马|9.285786|36.111664|plain|road,grain
