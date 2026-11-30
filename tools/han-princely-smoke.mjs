@@ -62,6 +62,19 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#camera').selectOption('han');
  await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
  assert.match(await page.locator('.han-royal-community').first().innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentCommunity.foodStock}/12`));
+ assert.match(await page.locator('.han-royal-community').last().innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentOutpost.foodStock}/12`));
+ assert.equal(await page.locator('#han-provision-outpost').isDisabled(),true,'the household cooldown covers both villages');
+ for(let month=0;month<3;month++)await page.locator('#advance').click();
+ await page.locator('#camera').selectOption('han');
+ await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
+ await page.locator('#han-patronize-prince').click();await page.locator('#save').click();
+ const beforeOutpost=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ await page.locator('#han-provision-outpost').click();await page.locator('#save').click();
+ const afterOutpost=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ assert.equal(afterOutpost.factions.han.grain,beforeOutpost.factions.han.grain-2);
+ assert.equal(afterOutpost.princelyKingdoms.chu.householdTreasury,beforeOutpost.princelyKingdoms.chu.householdTreasury-3);
+ assert.equal(afterOutpost.princelyKingdoms.chu.dependentOutpost.foodStock,beforeOutpost.princelyKingdoms.chu.dependentOutpost.foodStock+2);
+ assert.equal(afterOutpost.princelyKingdoms.chu.dependentCommunity.foodStock,beforeOutpost.princelyKingdoms.chu.dependentCommunity.foodStock);
  assert.deepEqual(errors,[]);
- console.log('Han princely kingdom: named prince, separate chancellor, saved loyalty, vacant-kingdom investiture and real-grain dependent community.');
+ console.log('Han princely kingdom: named prince, separate chancellor, saved loyalty, vacant-kingdom investiture and two finite dependent communities.');
 }finally{await browser.close()}
