@@ -98,4 +98,10 @@ response = await fetch(base + '/admin', { headers: admin });
 assert.equal(response.status, 200);
 assert.match(await response.text(), /Recent anonymous sessions/);
 
-console.log('Cloud VM Worker HTTP + D1 smoke passed');
+response = await fetch(base + '/cdn-cgi/local/scheduled');
+assert.equal(response.ok, true, 'Scheduled retention trigger failed');
+await delay(250);
+report = await summary('all');
+assert.equal(report.totals.sessions, 2, 'Retention removed a current session');
+
+console.log('Cloud VM Worker HTTP + D1 + scheduled retention smoke passed');
