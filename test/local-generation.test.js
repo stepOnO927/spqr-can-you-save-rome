@@ -36,6 +36,7 @@ test('Edessa vicinity is a seeded fictional candidate with distinct authority an
  assert.equal(nearby.contextSource,'https://www.iranicaonline.org/articles/edessa/');
  assert.notEqual(nearby.ruler.id,other.ruler.id);assert.notEqual(nearby.civicOfficers.steward.id,other.civicOfficers.steward.id);
  assert.equal(inGame.regions.find(region=>region.id==='syria').owner,'senate');
+ assert.equal(inspectState(inGame).some(finding=>finding.code==='invalid-local-civic-officers'),false);
  assert.deepEqual(generated(upgradeSave(structuredClone(inGame))).find(power=>power.id===id),nearby);
  const modes=['travel','beginner','standard','hard','expert'];let previous=null;
  for(const mode of modes){
