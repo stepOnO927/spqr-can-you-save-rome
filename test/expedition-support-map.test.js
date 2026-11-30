@@ -8,6 +8,21 @@ import {planRoutes} from '../route-planner.js';
 
 const coordinates={cisalpine:[11.6,44.75],narbo:[3.3,43.4],gaul:[4.5,47.54],egypt:[29.92,31.2],egyptUpper:[32.632,25.665],parthia:[44.5,33.1]};
 
+test('guarded multi-port supply appears as a full own route on the expedition map',()=>{
+ const state=newGame('senate'),army=state.armies.find(unit=>unit.id==='pompey');
+ army.region='hispaniaS';
+ state.regions.find(region=>region.id==='hispaniaN').owner='caesar';
+ for(const id of ['sicilia','africa','hispaniaS'])state.regions.find(region=>region.id===id).administrativeStatus='occupied';
+ for(const id of ['sicilia','africa'])state.armies.push({...army,id:`${id}-map-guard`,name:['Port guard','港口守军'],region:id,men:1500,move:null,siege:null});
+ const points={italiaS:[14,41],sicilia:[14,38],africa:[11,33],hispaniaS:[-4,37]};
+ const before=JSON.stringify(state),view=expeditionSupportMap(state,points);
+ assert.equal(JSON.stringify(state),before);
+ assert.ok(view.entries.some(item=>item.kind==='sea_supply'&&item.id==='pompey'&&item.route.length===4));
+ assert.ok(view.lines.features.some(item=>item.properties.kind==='sea_supply'&&item.properties.id==='pompey'&&item.geometry.coordinates.length===4));
+ state.armies.find(unit=>unit.id==='africa-map-guard').move={to:'sicilia',remaining:1};
+ assert.equal(expeditionSupportMap(state,points).entries.some(item=>item.kind==='sea_supply'&&item.id==='pompey'),false);
+});
+
 test('own depot, in-transit food and expedition order appear without changing the save',()=>{
  const state=newGame('caesar'),farm=localEntity(state,'ravenna-farms');
  farm.foothold={owner:'caesar',level:1,stockFood:4,shipments:[{id:'shipment-1',owner:'caesar',food:2,route:['cisalpine'],remaining:1}]};

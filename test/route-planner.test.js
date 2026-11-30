@@ -84,6 +84,22 @@ test('an owned destination brief prices a guarded two-leg sea supply route',()=>
  assert.equal(withGuard.destinationSupply.food,2);
 });
 
+test('an owned destination brief names every guarded sea port and its costs',()=>{
+ const state=newGame('senate'),army=state.armies.find(unit=>unit.id==='pompey');
+ army.region='italiaS';
+ state.regions.find(region=>region.id==='hispaniaN').owner='caesar';
+ for(const id of ['sicilia','africa','hispaniaS'])state.regions.find(region=>region.id===id).administrativeStatus='occupied';
+ for(const id of ['sicilia','africa'])state.armies.push({...army,id:`${id}-route-guard`,name:['Port guard','港口守军'],region:id,men:1500,move:null,siege:null});
+ state.factions.senate.food=100;state.factions.senate.treasury=200;
+ const routes=planRoutes(state,army.id,'hispaniaS');
+ assert.equal(routes.ok,true);
+ const destinationSupply=routes.recommended.brief.destinationSupply;
+ assert.equal(destinationSupply.status,'maritime_supply');
+ assert.deepEqual(destinationSupply.seaRoute,['italiaS','sicilia','africa','hispaniaS']);
+ assert.equal(destinationSupply.treasury,3*destinationSupply.seaLegTreasury+destinationSupply.foodHandlingTreasury);
+ assert.ok(!routes.recommended.brief.risk.some(item=>item.kind==='destination_supply'));
+});
+
 test('expedition brief lists only own outposts and known administrative work',()=>{
  const state=newGame('caesar'),narbo=state.regions.find(region=>region.id==='narbo');
  narbo.owner='caesar';narbo.administrativeStatus='occupied';

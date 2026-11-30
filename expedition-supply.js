@@ -30,6 +30,30 @@ function supplyNetwork(state, owner) {
   return connected;
 }
 
+// Trace each sea leg back to a connected departure coast. Every intermediate
+// port must be held, able to carry its own garrison and guarded by a stationary
+// force. A shortest valid chain is chosen; missing guards cannot be bypassed
+// by treating a distant sea edge as a land connection.
+function maritimeSupplyRoute(state, army, connected) {
+  const places = new Map(state.regions.map(region => [region.id, region]));
+  const queue = [[army.region]], seen = new Set([army.region]);
+  for (let index = 0; index < queue.length; index++) {
+    const path = queue[index], here = path[0];
+    for (const id of seaNeighbors.get(here) || []) {
+      if (connected.has(id)) return [id, ...path];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const coast = places.get(id);
+      if (!coast || coast.owner !== army.owner || !['occupied', 'integrated'].includes(coast.administrativeStatus)) continue;
+      const forces = state.armies.filter(unit => unit.owner === army.owner && unit.region === id && unit.men > 0);
+      if (forces.reduce((sum, unit) => sum + unit.men, 0) > Math.max(0, coast.supply || 0) * 1000) continue;
+      if (!forces.some(unit => unit.men >= 1000 && !unit.move)) continue;
+      queue.push([id, ...path]);
+    }
+  }
+  return null;
+}
+
 export function armyExpeditionSupply(state, army, connected = supplyNetwork(state, army?.owner)) {
   const region = state.regions.find(place => place.id === army?.region), faction = state.factions[army?.owner];
   if (!region || !faction || !army?.men || state.dlc) return {status: 'unavailable'};
@@ -50,22 +74,15 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
   // coastal expedition must fund a fresh shipment each month; an already
   // stocked local depot can instead feed the army from its finite reserve.
   if (depot) return {status: 'depot', entityId: depot.id, food: Math.max(1, Math.ceil(army.men / 5000))};
-  const seaSource = (seaNeighbors.get(region.id) || []).some(id => connected.has(id));
-  // A second sea leg needs an actual secured staging coast. Merely owning a
-  // string of islands cannot project unlimited supply across the map.
-  const staging = seaSource ? null : (seaNeighbors.get(region.id) || []).find(id => {
-    const coast = state.regions.find(place => place.id === id);
-    if (!coast || coast.owner !== army.owner || coast.administrativeStatus !== 'occupied' || !(seaNeighbors.get(id) || []).some(source => connected.has(source))) return false;
-    const load = state.armies.filter(unit => unit.owner === army.owner && unit.region === id && unit.men > 0).reduce((sum, unit) => sum + unit.men, 0);
-    return load <= Math.max(0, coast.supply || 0) * 1000 && state.armies.some(unit => unit.owner === army.owner && unit.region === id && unit.men >= 1000 && !unit.move);
-  });
+  const seaRoute = maritimeSupplyRoute(state, army, connected);
   const landing = militaryAccessStatus(state, army.owner, region.id, region.owner);
-  if ((seaSource || staging) && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad <= capacity) {
+  if (seaRoute && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad <= capacity) {
     const food = Math.max(1, Math.ceil(army.men / 5000));
-    const treasury = 6 + food * 2 + (staging ? 6 : 0);
-    if (faction.food >= food && faction.treasury >= treasury) return {status: 'maritime_supply', food, treasury, ...(staging ? {staging} : {})};
+    const seaLegTreasury = 6, foodHandlingTreasury = food * 2;
+    const treasury = (seaRoute.length - 1) * seaLegTreasury + foodHandlingTreasury;
+    if (faction.food >= food && faction.treasury >= treasury) return {status: 'maritime_supply', food, treasury, seaRoute, seaLegTreasury, foodHandlingTreasury, ...(seaRoute.length > 2 ? {staging: seaRoute.at(-2)} : {})};
   }
-  if ((seaSource || staging) && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad > capacity) return {status: 'partial'};
+  if (seaRoute && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad > capacity) return {status: 'partial'};
   if ((neighbors.get(region.id) || []).some(id => connected.has(id)) && localLoad <= capacity && faction.treasury >= 3) return {status: 'local_purchase', treasury: 3};
   return {status: 'cut_off'};
 }

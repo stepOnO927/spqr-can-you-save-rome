@@ -1,5 +1,6 @@
 import {footholdSupplyRoute} from '../foothold.js';
 import {accessMapEntries} from './access-map.js?v=world-main-merge-1';
+import {armyExpeditionSupply} from '../expedition-supply.js';
 
 const point = coordinates => Array.isArray(coordinates) && coordinates.length === 2 && coordinates.every(Number.isFinite) ? coordinates : null;
 const feature = (kind, coordinates, name, extra = {}) => ({
@@ -60,6 +61,14 @@ export function expeditionSupportMap(state, coordinatesByTheater) {
   }
 
   for (const army of state.armies || []) {
+    if (army.owner === viewer && army.men > 0) {
+      const supply = armyExpeditionSupply(state, army);
+      if (supply.status === 'maritime_supply' && supply.seaRoute?.length > 1) {
+        const name = army.name?.en || army.name || army.id;
+        addPath('sea_supply', supply.seaRoute, name, {id: army.id, treasury: supply.treasury});
+        entries.push({kind: 'sea_supply', id: army.id, theaterId: army.region, name, route: supply.seaRoute, food: supply.food, treasury: supply.treasury, seaLegTreasury: supply.seaLegTreasury, foodHandlingTreasury: supply.foodHandlingTreasury});
+      }
+    }
     const order = army.expedition;
     if (army.owner !== viewer || !['active', 'paused', 'completed'].includes(order?.status)) continue;
     if (order.status !== 'completed' && Array.isArray(order.nodes) && Array.isArray(order.stagingStops)) {

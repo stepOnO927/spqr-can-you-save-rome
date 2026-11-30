@@ -117,6 +117,36 @@ test('a second sea leg needs an occupied and guarded staging coast', () => {
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
 });
 
+test('three sea legs require both guarded ports and charge each leg every month', () => {
+  const state = newGame('senate'), army = state.armies.find(unit => unit.id === 'pompey');
+  army.region = 'hispaniaS';
+  state.regions.find(place => place.id === 'hispaniaS').administrativeStatus = 'occupied';
+  state.regions.find(place => place.id === 'hispaniaN').owner = 'caesar';
+  for (const id of ['sicilia', 'africa']) {
+    state.regions.find(place => place.id === id).administrativeStatus = 'occupied';
+    state.armies.push({...army, id: `${id}-guard`, name: ['Port guard', '港口守军'], region: id, men: 1500, move: null, siege: null});
+  }
+  state.factions.senate.food = 100;
+  state.factions.senate.treasury = 200;
+  const quote = armyExpeditionSupply(state, army);
+  assert.equal(quote.status, 'maritime_supply');
+  assert.deepEqual(quote.seaRoute, ['italiaS', 'sicilia', 'africa', 'hispaniaS']);
+  assert.equal(quote.staging, 'africa');
+  assert.equal(quote.treasury, 3 * quote.seaLegTreasury + quote.foodHandlingTreasury);
+  const before = structuredClone(state.factions.senate);
+  const allQuotes = state.armies.filter(unit => unit.owner === 'senate').map(unit => armyExpeditionSupply(state, unit));
+  advanceExpeditionSupply(state);
+  assert.equal(state.factions.senate.food, before.food - allQuotes.reduce((sum, item) => sum + (item.status === 'maritime_supply' ? item.food : 0), 0));
+  assert.equal(state.factions.senate.treasury, before.treasury - allQuotes.reduce((sum, item) => sum + (item.status === 'maritime_supply' ? item.treasury : item.status === 'local_purchase' ? item.treasury : 0), 0));
+  assert.equal(upgradeSave(structuredClone(state)).armies.find(unit => unit.id === army.id).expeditionSupply.status, 'maritime_supply');
+  const africaGuard = state.armies.find(unit => unit.id === 'africa-guard');
+  africaGuard.move = {to: 'sicilia', remaining: 1};
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+  africaGuard.move = null;
+  state.regions.find(place => place.id === 'sicilia').owner = 'caesar';
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+});
+
 test('a strained field army takes longer to march and the preview matches its order', () => {
   const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
   assert.equal(previewMarch(state, army.id, 'italiaN').months, 1);
