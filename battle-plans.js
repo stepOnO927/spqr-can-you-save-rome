@@ -1,5 +1,6 @@
 import {ROUTES,REGIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl,reportedFortification,observeFortification} from './control-intelligence.js?v=world-main-merge-1';
+import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {knownAgreement as activeAgreement,knownAlliance} from './treaty-observation.js?v=treaty-observation-1';
 import {politicalAmbition} from './conspiracies.js?v=world-main-merge-1';
 import {focusModifiers} from './national-focus.js?v=world-main-merge-1';
@@ -28,17 +29,21 @@ export function planById(s,id){return plansState(s).find(p=>p.id===id)||null}
 // Entry legality from the owner's own knowledge: own ground, a reported enemy
 // at war, or military access. Unknown ground is attempted and may be refused
 // by the engine on arrival.
-export function legalStep(s,owner,from,to){
+export function legalStep(s,owner,from,to,{allowUnauthorized=false}={}){
  if(!link(from,to))return {ok:false,reason:'adjacent'};
  const rep=reportedControl(s,owner,to)?.owner;
- if(rep&&rep!==owner&&!isWar(s,owner,rep)&&!activeAgreement(s,owner,rep,'military_access'))return {ok:false,reason:'peace'};
+ const access=militaryAccessStatus(s,owner,to,rep||null);
+ if(!access.allowed){
+  if(!allowUnauthorized||!rep||rep===owner||isWar(s,owner,rep))return {ok:false,reason:'peace'};
+  return {ok:true,unauthorized:true,reportedOwner:rep,sea:link(from,to)[2]==='sea'};
+ }
  return {ok:true,hostile:!!rep&&isWar(s,owner,rep),sea:link(from,to)[2]==='sea'};
 }
-export function validatePath(s,owner,start,path){
+export function validatePath(s,owner,start,path,{allowUnauthorized=false}={}){
  if(!Array.isArray(path)||!path.length)return {ok:false,reason:'empty'};
  if(path.some(id=>!REGIONS.some(r=>r.id===id)))return {ok:false,reason:'unknown_region'};
- let prev=start;for(const id of path){if(id===prev)continue;const step=legalStep(s,owner,prev,id);if(!step.ok)return {ok:false,reason:step.reason,at:id};prev=id}
- return {ok:true};
+ const breaches=[];let prev=start;for(const id of path){if(id===prev)continue;const step=legalStep(s,owner,prev,id,{allowUnauthorized});if(!step.ok)return {ok:false,reason:step.reason,at:id};if(step.unauthorized)breaches.push(id);prev=id}
+ return {ok:true,breaches};
 }
 // Shortest legal route on the real territory graph (sea links cost more).
 export function findRoute(s,owner,from,to,{avoid=new Set()}={}){
@@ -48,13 +53,13 @@ export function findRoute(s,owner,from,to,{avoid=new Set()}={}){
  if(!prev.has(to))return null;const out=[];let cur=to;while(cur!==from){out.unshift(cur);cur=prev.get(cur)}return out;
 }
 
-export function createPlan(s,owner,{name='',mode='assisted',objective=null,commanderId=null,condition={kind:'immediate'},fallback=null,supplyPriority=false,ai=false}={}){
+export function createPlan(s,owner,{name='',mode='assisted',objective=null,commanderId=null,condition={kind:'immediate'},fallback=null,supplyPriority=false,allowUnauthorized=false,ai=false}={}){
  if(!s.factions[owner]||!MODES.includes(mode))return {ok:false,reason:'invalid'};
  if(objective&&!region(s,objective))return {ok:false,reason:'unknown_region'};
  if(fallback&&!region(s,fallback))return {ok:false,reason:'unknown_region'};
  if(commanderId&&s.world.characters[commanderId]?.faction!==owner)return {ok:false,reason:'commander'};
  const id=`plan:${s.world.nextBattlePlan=(s.world.nextBattlePlan||1)}`;s.world.nextBattlePlan++;
- const plan={id,owner,name:String(name||'').slice(0,48)||`Operation ${s.world.nextBattlePlan-1}`,mode,status:'draft',objective,commanderId,condition:{...condition},fallback,supplyPriority:!!supplyPriority,roles:[],preparation:{progress:0,target:0,spent:{treasury:0,food:0}},events:[],recommendations:[],created:[s.year,s.month],ai:!!ai,supplyBoost:[]};
+ const plan={id,owner,name:String(name||'').slice(0,48)||`Operation ${s.world.nextBattlePlan-1}`,mode,status:'draft',objective,commanderId,condition:{...condition},fallback,supplyPriority:!!supplyPriority,allowUnauthorized:owner===s.player&&!ai&&allowUnauthorized===true,roles:[],preparation:{progress:0,target:0,spent:{treasury:0,food:0}},events:[],recommendations:[],created:[s.year,s.month],ai:!!ai,supplyBoost:[]};
  plansState(s).push(plan);return {ok:true,plan};
 }
 export function assignRole(s,owner,planId,{armyId,role,path=[],target=null}){
@@ -65,7 +70,7 @@ export function assignRole(s,owner,planId,{armyId,role,path=[],target=null}){
  if(plansState(s).some(p=>p.id!==planId&&LIVE.concat('draft').includes(p.status)&&p.roles.some(r=>r.armyId===armyId)))return {ok:false,reason:'assigned'};
  const route=role==='offensive'?path:[target].filter(Boolean);
  if(!route.length)return {ok:false,reason:'target'};
- if(role==='offensive'){const v=validatePath(s,owner,a.region,path);if(!v.ok)return v}
+ if(role==='offensive'){const v=validatePath(s,owner,a.region,path,{allowUnauthorized:plan.allowUnauthorized&&owner===s.player&&!plan.ai});if(!v.ok)return v;if(v.breaches.includes(path.at(-1)))return {ok:false,reason:'breach_endpoint'}}
  else{const t=route[0];if(!region(s,t))return {ok:false,reason:'unknown_region'};
   if(['frontline','defensive','fallback','reserve','supply_guard'].includes(role)&&region(s,t).owner!==owner)return {ok:false,reason:'own_territory'};
   if(role==='siege'&&reportedControl(s,owner,t)?.owner===owner)return {ok:false,reason:'own_territory'};
@@ -76,6 +81,11 @@ export function assignRole(s,owner,planId,{armyId,role,path=[],target=null}){
 }
 export function removeRole(s,owner,planId,armyId){const plan=planById(s,planId);if(!plan||plan.owner!==owner)return {ok:false};plan.roles=plan.roles.filter(r=>r.armyId!==armyId);return {ok:true}}
 export function editPlan(s,owner,planId,changes){const plan=planById(s,planId);if(!plan||plan.owner!==owner||['completed','cancelled','failed'].includes(plan.status))return {ok:false,reason:'plan'};
+ if('allowUnauthorized' in changes){
+  if(plan.status!=='draft'||owner!==s.player||plan.ai||typeof changes.allowUnauthorized!=='boolean')return {ok:false,reason:'breach_consent'};
+  if(!changes.allowUnauthorized&&plan.roles.some(r=>r.role==='offensive'&&!validatePath(s,owner,army(s,r.armyId)?.region,r.path).ok))return {ok:false,reason:'existing_breach'};
+  plan.allowUnauthorized=changes.allowUnauthorized;
+ }
  for(const k of ['name','mode','fallback','supplyPriority','commanderId','condition','objective'])if(k in changes){if(k==='mode'&&!MODES.includes(changes.mode))return {ok:false,reason:'mode'};if(['fallback','objective'].includes(k)&&changes[k]&&!region(s,changes[k]))return {ok:false,reason:'unknown_region'};plan[k]=changes[k]}
  return {ok:true}}
 const event=(s,plan,kind,detail={},log=null)=>{plan.events.unshift({kind,year:s.year,month:s.month,...detail});plan.events=plan.events.slice(0,30);if(log&&plan.owner===s.player){const m=EVENT_TEXT[kind];if(m)log(s,m[0](plan,detail),m[1](plan,detail),{kind:'plan',plan:plan.id})}};
@@ -91,6 +101,7 @@ const EVENT_TEXT={
  supply:[(p)=>`“${p.name}”: supply is failing; the operation is paused.`,(p)=>`“${p.name}”：补给不足；作战暂停。`],
  siege_delay:[(p,d)=>`“${p.name}”: the siege of ${rn(d.region,0)} is taking longer than expected.`,(p,d)=>`“${p.name}”：对${rn(d.region,1)}的围攻比预期更久。`],
  inaccessible:[(p,d)=>`“${p.name}”: ${rn(d.region,0)} can no longer be entered.`,(p,d)=>`“${p.name}”：已无法进入${rn(d.region,1)}。`],
+ border_incident:[(p,d)=>`“${p.name}”: a border incident occurred at ${rn(d.region,0)}. The operation is paused for a political decision.`,(p,d)=>`“${p.name}”：在${rn(d.region,1)}发生边境事件。作战计划已暂停，等待政治决定。`],
  new_war:[(p)=>`“${p.name}”: a new war changes the situation. Review the plan.`,(p)=>`“${p.name}”：新的战争改变了形势。请复核计划。`],
  stuck:[(p,d)=>`“${p.name}”: an army made no progress and stopped to await orders.`,(p)=>`“${p.name}”：一支军队毫无进展，已停下待命。`],
  recon:[(p,d)=>`“${p.name}”: reconnaissance around ${rn(d.region,0)} reports ${d.count} enemy force(s).`,(p,d)=>`“${p.name}”：在${rn(d.region,1)}周边侦察到 ${d.count} 支敌军。`],
@@ -170,12 +181,18 @@ function nextOrder(s,plan,r,a,{estimatedStrength}){
  if(r.role==='offensive'||r.role==='siege'){
   const remaining=(r.role==='siege'?[r.target]:r.path).filter(id=>region(s,id)?.owner!==owner);
   if(!remaining.length){r.state.done=true;return null}
-  const goal=remaining[0];if(a.region===goal)return null;
+  const position=r.path.indexOf(a.region);
+  const goal=r.role==='offensive'&&position>=0
+   ?r.path.slice(position+1).find(id=>region(s,id)?.owner!==owner)||(region(s,a.region)?.owner!==owner?a.region:remaining[0])
+   :remaining[0];
+  if(a.region===goal)return null;
   // Follow the drawn path; leave it only when a step is illegal or occupied territory was recaptured.
-  const idx=r.path.indexOf(a.region);let step=idx>=0&&r.path[idx+1]&&link(a.region,r.path[idx+1])?r.path[idx+1]:null;
-  if(!step||!legalStep(s,owner,a.region,step).ok){const route=findRoute(s,owner,a.region,goal);if(!route)return {blocked:goal};step=route[0]}
-  const leg=legalStep(s,owner,a.region,step);if(!leg.ok)return {blocked:step};
-  return {kind:leg.hostile?'attack':'move',target:step};
+  const drawn=position>=0?r.path[position+1]:r.path[0];
+  let step=drawn&&link(a.region,drawn)?drawn:null;
+  const consent=plan.allowUnauthorized&&owner===s.player&&!plan.ai;
+  if(!step||!legalStep(s,owner,a.region,step,{allowUnauthorized:consent}).ok){const route=findRoute(s,owner,a.region,goal);if(!route)return {blocked:goal};step=route[0]}
+  const leg=legalStep(s,owner,a.region,step,{allowUnauthorized:consent});if(!leg.ok)return {blocked:step};
+  return {kind:leg.unauthorized?'unauthorized_entry':leg.hostile?'attack':'move',target:step};
  }
  const hold=r.role==='recon'?nearestApproach(s,owner,a.region,r.target):r.target;
  if(a.region!==hold){const route=findRoute(s,owner,a.region,hold);if(!route)return {blocked:hold};return {kind:'move',target:route[0]}}
@@ -250,6 +267,12 @@ export function advanceBattlePlans(s,{autoplayPlayer=false,issueOrder,estimatedS
    // Recaptured objective.
    for(const id of r.state.captured)if(region(s,id)?.owner!==plan.owner){event(s,plan,'recaptured',{region:id},log);r.state.captured=r.state.captured.filter(x=>x!==id)}
    for(const id of r.path)if(region(s,id)?.owner===plan.owner&&!r.state.captured.includes(id)&&['offensive','siege'].includes(r.role))r.state.captured.push(id);
+   if(r.state.pendingBreach&&!a.move){
+    const pending=r.state.pendingBreach;
+    r.state.pendingBreach=null;
+    const incident=(s.borderIncidents||[]).find(item=>item.armyId===a.id&&item.territory===pending.territory&&date(item.start)>=pending.issuedAt&&['open','protested'].includes(item.status));
+    if(incident){event(s,plan,'border_incident',{region:incident.territory,incidentId:incident.id},log);plan.status='needs_attention';plan.attention='border_incident';break}
+   }
    if(a.move||a.reorg){r.state.lastRegion=a.region;continue}
    if(a.siege){r.state.siegeSince??=date(s);r.state.siegeExpected??=Math.max(1,a.siege.remaining||1);if(date(s)-r.state.siegeSince>r.state.siegeExpected+2&&!r.state.siegeWarned){r.state.siegeWarned=true;event(s,plan,'siege_delay',{region:a.siege.region},log);if(!automatedOwner){plan.status='needs_attention';plan.attention='siege_delay'}}continue}
    r.state.siegeSince=null;r.state.siegeExpected=null;
@@ -267,7 +290,7 @@ export function advanceBattlePlans(s,{autoplayPlayer=false,issueOrder,estimatedS
    r.state.visits[order.target]=(r.state.visits[order.target]||0)+1;
    // Loop guard: repeated moves into the same place without progress stop the army.
    if(r.state.visits[order.target]>3||r.state.stuck>=4){r.state.suspended=true;event(s,plan,'stuck',{army:a.id},log);if(!automatedOwner){plan.status='needs_attention';plan.attention='stuck'}continue}
-   if(plan.mode==='automatic'){const res=issueOrder(s,a.id,order.kind,order.target,plan.owner);if(res.ok){r.state.stuck=0;if(order.reserve)event(s,plan,'reserve',{region:order.target},log)}else{r.state.stuck++}}
+   if(plan.mode==='automatic'){const res=issueOrder(s,a.id,order.kind,order.target,plan.owner);if(res.ok){r.state.stuck=0;if(order.kind==='unauthorized_entry')r.state.pendingBreach={territory:order.target,issuedAt:date(s)};if(order.reserve)event(s,plan,'reserve',{region:order.target},log)}else{r.state.stuck++}}
    else if(plan.mode==='assisted')plan.recommendations.push({armyId:a.id,kind:order.kind,target:order.target,why:r.role});
    r.state.lastRegion=a.region;
   }
@@ -279,7 +302,7 @@ export function advanceBattlePlans(s,{autoplayPlayer=false,issueOrder,estimatedS
  const finished=plans.filter(p=>p.ai&&['completed','cancelled','failed'].includes(p.status));if(finished.length>20)s.world.battlePlans=plans.filter(p=>!finished.slice(0,finished.length-20).includes(p));
 }
 function endSupply(s,plan){for(const b of plan.supplyBoost){const r=region(s,b.region);if(r)r.supply=Math.max(1,r.supply-b.n)}plan.supplyBoost=[];plan.supplyPriority=false}
-export function approveRecommendation(s,owner,planId,index,{issueOrder}){const plan=planById(s,planId);const rec=plan?.recommendations?.[index];if(!plan||plan.owner!==owner||!rec)return {ok:false};const r=issueOrder(s,rec.armyId,rec.kind,rec.target,owner);if(r.ok)plan.recommendations.splice(index,1);return r}
+export function approveRecommendation(s,owner,planId,index,{issueOrder}){const plan=planById(s,planId);const rec=plan?.recommendations?.[index];if(!plan||plan.owner!==owner||!rec)return {ok:false};const r=issueOrder(s,rec.armyId,rec.kind,rec.target,owner);if(r.ok){if(rec.kind==='unauthorized_entry'){const role=plan.roles.find(item=>item.armyId===rec.armyId);if(role)role.state.pendingBreach={territory:rec.target,issuedAt:date(s)}}plan.recommendations.splice(index,1)}return r}
 
 // ---------- AI ----------
 // Hard and expert courts build multi-army operations from their own reports;
