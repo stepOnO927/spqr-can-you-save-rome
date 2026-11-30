@@ -41,7 +41,16 @@ try{
  await page.locator('#save').click();
  const cargoSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(cargoSave.world.commercialLeagues[0].transfers[0].status,'transit');
+ assert.equal(cargoSave.world.commercialLeagues[0].transfers[0].leg,0);
  assert.equal(cargoSave.factions.egypt.food,20);
+ const progressed=await page.evaluate(async()=>{
+  const {advanceCommercialLeagues}=await import('/commercial-leagues.js?v=world-main-merge-1');
+  const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+  s.month++;advanceCommercialLeagues(s);
+  return s.world.commercialLeagues[0].transfers[0];
+ });
+ assert.equal(progressed.leg,1);
+ assert.equal(progressed.status,'transit');
  const dissolution=page.locator('#map-mode-details [data-commercial-motion][data-motion-kind="dissolution"]');
  await dissolution.click();assert.match(await dissolution.innerText(),/确认提出解散表决/);await dissolution.click();
  assert.match(await page.locator('#map-mode-details').innerText(),/待表决/);

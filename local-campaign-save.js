@@ -18,6 +18,9 @@ export function validPlayableCampaign(data){
     if(cargo.status===undefined){if(cargo.transport!==1)return false;continue} // Earlier releases stored completed transfers without a status.
     const path=cargo.route;
     if(!['transit','delivered','lost'].includes(cargo.status)||!Object.hasOwn(data.factions,cargo.from)||!Object.hasOwn(data.factions,cargo.to)||cargo.from===cargo.to||cargo.food!==3||cargo.price!==2||!Number.isInteger(cargo.transport)||cargo.transport<1||cargo.transport>30||!Number.isInteger(cargo.remaining)||cargo.remaining<0||cargo.remaining>72||cargo.status==='transit'&&cargo.remaining<1||!Number.isInteger(cargo.blockedMonths)||cargo.blockedMonths<0||cargo.blockedMonths>3||!Number.isInteger(cargo.lastAdvancedAt)||cargo.lastAdvancedAt>current||!Array.isArray(path)||path.length<2||path.length>data.regions.length||new Set(path).size!==path.length||path.some(id=>!regionIds.has(id))||path.some((id,i)=>i>0&&!ROUTES.some(([a,b])=>a===id&&b===path[i-1]||b===id&&a===path[i-1])))return false;
+    if(cargo.leg!==undefined||cargo.legRemaining!==undefined){
+     if(!Number.isInteger(cargo.leg)||cargo.leg<0||cargo.leg>=path.length||!Number.isInteger(cargo.legRemaining)||cargo.legRemaining<0||cargo.legRemaining>4||cargo.status==='transit'&&(cargo.leg>=path.length-1||cargo.legRemaining<1)||cargo.status==='delivered'&&(cargo.leg!==path.length-1||cargo.legRemaining!==0))return false;
+    }
    }
   }
  }

@@ -7,12 +7,24 @@ export {commercialLeagueTradeAccess};
 
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
-const atWar=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
+const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 const alive=(s,id)=>id!=='rebels'&&!!s.factions[id]&&s.regions.some(r=>r.owner===id);
 const routeGraph=new Map();
 for(const [from,to,kind] of ROUTES)for(const [a,b] of [[from,to],[to,from]]){
  if(!routeGraph.has(a))routeGraph.set(a,[]);
  routeGraph.get(a).push({to:b,sea:kind==='sea'});
+}
+function cargoLegMonths(s,route,index,elapsed=0){
+ const edge=(routeGraph.get(route[index])||[]).find(link=>link.to===route[index+1]);
+ const landing=s.regions.find(region=>region.id===route[index+1]);
+ if(!edge||!landing)return 0;
+ const month=(s.month-1+elapsed)%12+1;
+ return (edge.sea?3:['desert','hills'].includes(landing.terrain)?2:1)+([12,1,2].includes(month)&&(edge.sea||landing.terrain==='hills')?1:0);
+}
+function cargoRemainingMonths(s,route,index){
+ let months=0;
+ for(let leg=index;leg<route.length-1;leg++)months+=cargoLegMonths(s,route,leg,months);
+ return months;
 }
 
 function leaguePassage(s,c,from,to,region){
@@ -39,9 +51,7 @@ function leagueCargoRoute(s,c,from,to){
   for(const edge of routeGraph.get(current.id)||[]){
    const next=regions.get(edge.to);
    if(!leaguePassage(s,c,from,to,next)||current.path.includes(edge.to))continue;
-   const departureMonth=(s.month-1+current.months)%12+1;
-   const winter=[12,1,2].includes(departureMonth);
-   const months=(edge.sea?3:['desert','hills'].includes(next.terrain)?2:1)+(winter&&(edge.sea||next.terrain==='hills')?1:0);
+   const months=cargoLegMonths(s,[current.id,edge.to],0,current.months);
    queue.push({id:edge.to,months:current.months+months,seaLegs:current.seaLegs+Number(edge.sea),path:[...current.path,edge.to]});
   }
  }
@@ -55,12 +65,19 @@ function leagueCargoRouteOpen(s,c,shipment){
  return shipment.route.every((id,i)=>leaguePassage(s,c,shipment.from,shipment.to,regions.get(id))&&(!i||(routeGraph.get(shipment.route[i-1])||[]).some(edge=>edge.to===id)));
 }
 
+function leagueCargoLegOpen(s,c,shipment){
+ const route=shipment.route,index=shipment.leg,regions=new Map(s.regions.map(region=>[region.id,region]));
+ if(regions.get(route[0])?.owner!==shipment.from||regions.get(route.at(-1))?.owner!==shipment.to)return false;
+ const from=regions.get(route[index]),to=regions.get(route[index+1]);
+ return !!from&&!!to&&leaguePassage(s,c,shipment.from,shipment.to,from)&&leaguePassage(s,c,shipment.from,shipment.to,to)&&(routeGraph.get(from.id)||[]).some(edge=>edge.to===to.id);
+}
+
 function advanceLeagueCargo(s,c){
  for(const shipment of c.transfers||[]){
   if(!shipment||shipment.status!=='transit'||shipment.lastAdvancedAt===now(s))continue;
   shipment.lastAdvancedAt=now(s);
   if(!s.factions[shipment.from]||!s.factions[shipment.to]){shipment.status='lost';shipment.ended={year:s.year,month:s.month};continue}
-  if(!leagueCargoRouteOpen(s,c,shipment)){
+  if(!(Number.isInteger(shipment.leg)?leagueCargoLegOpen(s,c,shipment):leagueCargoRouteOpen(s,c,shipment))){
    shipment.blockedMonths=(shipment.blockedMonths||0)+1;
    if(shipment.blockedMonths>=3){
     if(s.factions[shipment.to])s.factions[shipment.to].treasury+=shipment.price;
@@ -70,6 +87,16 @@ function advanceLeagueCargo(s,c){
    continue;
   }
   shipment.blockedMonths=0;shipment.remaining--;
+  if(Number.isInteger(shipment.leg)){
+   shipment.legRemaining--;
+   if(shipment.legRemaining===0){
+    shipment.leg++;
+    if(shipment.leg<shipment.route.length-1){
+     shipment.legRemaining=cargoLegMonths(s,shipment.route,shipment.leg);
+     shipment.remaining=cargoRemainingMonths(s,shipment.route,shipment.leg);
+    }
+   }
+  }
   if(shipment.remaining>0)continue;
   s.factions[shipment.to].food+=shipment.food;
   s.factions[shipment.from].treasury+=shipment.price;
@@ -251,7 +278,7 @@ export function advanceCommercialLeagues(s){
   if(!choice)continue;
   const {from,to,route,transport}=choice;
   s.factions[from].food-=3;s.factions[to].treasury-=2;c.reserve-=transport;
-  c.transfers.push({year:s.year,month:s.month,from,to,food:3,price:2,transport,route:[...route.path],remaining:route.months,blockedMonths:0,lastAdvancedAt:now(s),status:'transit'});
+  c.transfers.push({year:s.year,month:s.month,from,to,food:3,price:2,transport,route:[...route.path],leg:0,legRemaining:cargoLegMonths(s,route.path,0),remaining:route.months,blockedMonths:0,lastAdvancedAt:now(s),status:'transit'});
   c.lastTradeAt=now(s);
   if(c.transfers.length>24){const index=c.transfers.findIndex(x=>x.status!=='transit');if(index>=0)c.transfers.splice(index,1)}
  }

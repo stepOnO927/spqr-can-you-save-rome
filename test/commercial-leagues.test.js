@@ -98,6 +98,51 @@ test('a war-blocked league route cannot dispatch and an interrupted cargo loses 
  assert.equal(s.factions.egypt.treasury,buyer);assert.equal(c.reserve,reserve-cargo.transport);
 });
 
+test('a convoy reaches a distant blocked leg before waiting, then resumes with its saved cargo',()=>{
+ const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
+ const c=s.world.commercialLeagues[0];s.month=6;s.wars=[];
+ s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
+ advanceCommercialLeagues(s);
+ const cargo=c.transfers[0],buyer=s.factions.egypt.treasury;
+ assert.ok(cargo.route.indexOf('syria')>=3);
+ s.regions.find(region=>region.id==='syria').owner='parthia';
+ s.wars.push(['caesar','parthia']);
+ advanceTrade(s);
+ assert.equal(cargo.leg,1,'a future closed border does not freeze the departure leg');
+ for(let i=0;i<30&&cargo.leg<cargo.route.indexOf('syria')-1;i++)advanceTrade(s);
+ assert.equal(cargo.status,'transit');
+ const before={leg:cargo.leg,remaining:cargo.remaining};
+ advanceTrade(s);
+ assert.equal(cargo.leg,before.leg);
+ assert.equal(cargo.remaining,before.remaining);
+ assert.equal(cargo.blockedMonths,1);
+ assert.equal(s.factions.egypt.food,20);
+ const loaded=upgradeSave(structuredClone(s));
+ assert.equal(validPlayableCampaign(loaded),true);
+ assert.equal(loaded.world.commercialLeagues[0].transfers[0].leg,cargo.leg);
+ const malformed=structuredClone(loaded);malformed.world.commercialLeagues[0].transfers[0].leg=999;
+ assert.equal(validPlayableCampaign(malformed),false);
+ assert.ok(inspectState(malformed).some(item=>item.code==='invalid-commercial-league-cargo'));
+ s.wars=[];
+ for(let i=0;i<30&&cargo.status==='transit';i++)advanceTrade(s);
+ assert.equal(cargo.status,'delivered');
+ assert.equal(s.factions.egypt.food,23);
+ assert.equal(s.factions.egypt.treasury,buyer);
+});
+
+test('cargo from older saves keeps its whole-route transit rule',()=>{
+ const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
+ s.month=6;s.wars=[];s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
+ advanceCommercialLeagues(s);
+ const cargo=s.world.commercialLeagues[0].transfers[0];delete cargo.leg;delete cargo.legRemaining;
+ assert.equal(validPlayableCampaign(s),true);
+ assert.equal(inspectState(s).some(item=>item.code==='invalid-commercial-league-cargo'),false);
+ const loaded=upgradeSave(structuredClone(s)),legacy=loaded.world.commercialLeagues[0].transfers[0];
+ advanceTrade(loaded,legacy.remaining);
+ assert.equal(legacy.status,'delivered');
+ assert.equal(loaded.factions.egypt.food,23);
+});
+
 test('a winter sea crossing takes longer without changing the prepaid cargo',()=>{
  const summer=arrange().s,winter=arrange().s;
  for(const s of [summer,winter]){
