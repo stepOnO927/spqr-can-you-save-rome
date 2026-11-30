@@ -4,6 +4,7 @@ import {newGame, tick, upgradeSave, region} from '../engine.js';
 import {localEntity, offerLocalContact, advanceLocalEntities, besiegeLocalEntity} from '../local-polities.js';
 import {footholdConnected, footholdQuote, footholdShipmentQuote, startFoothold, stockFoothold, resupplyAtFoothold, advanceFootholds} from '../foothold.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
 
 function negotiatedPort() {
   const state = newGame('caesar'), city = localEntity(state, 'massilia');
@@ -53,6 +54,54 @@ test('a blocked convoy delays and eventually loses its finite cargo', () => {
   assert.equal(city.foothold.shipments.length, 0);
   assert.equal(city.lastShipmentLoss.food, 4);
   assert.equal(city.foothold.stockFood, 0);
+});
+
+test('a long-distance depot convoy progresses one leg at a time and survives an old home changing hands', () => {
+  const state = newGame('caesar'), city = localEntity(state, 'commagene');
+  for (const place of state.regions) { place.owner = 'caesar'; place.administrativeStatus = 'occupied'; }
+  region(state, 'cisalpine').administrativeStatus = 'integrated';
+  city.controller = 'caesar';
+  city.foothold = {owner: 'caesar', level: 1, stockFood: 0, project: null};
+  state.factions.caesar.food = 100; state.factions.caesar.treasury = 200;
+  const quote = footholdShipmentQuote(state, city.id, 'caesar', 4);
+  assert.equal(quote.ok, true);
+  assert.ok(quote.route.nodes.length >= 4);
+  assert.ok(quote.route.seaLegs > 0, 'the long supply line includes a real sea crossing');
+  const sent = stockFoothold(state, city.id, 'caesar', 4);
+  assert.equal(sent.ok, true);
+  const shipment = sent.shipment, closure = shipment.route.at(-2);
+  const step = campaign => { campaign.month++; if (campaign.month > 12) { campaign.month = 1; campaign.year++; } advanceFootholds(campaign); };
+  const uninterrupted = structuredClone(state), direct = localEntity(uninterrupted, city.id);
+  for (let i = 1; i < quote.route.months; i++) step(uninterrupted);
+  assert.equal(direct.foothold.stockFood, 0, 'the quote cannot credit long-distance food early');
+  step(uninterrupted);
+  assert.equal(direct.foothold.stockFood, 4, 'the quoted journey ends with the real delivery');
+  const advanceMonth = () => step(state);
+  assert.equal(shipment.leg, 0);
+  assert.equal(validPlayableCampaign(state), true);
+  const legacy = structuredClone(state), old = localEntity(legacy, city.id).foothold.shipments[0];
+  delete old.leg; delete old.legRemaining;
+  region(legacy, closure).owner = 'egypt'; legacy.wars.push(['caesar', 'egypt']);
+  advanceFootholds(legacy);
+  assert.equal(old.blockedMonths, 1, 'old in-transit saves keep their original whole-route rule');
+  assert.equal(validPlayableCampaign(upgradeSave(legacy)), true);
+  region(state, closure).owner = 'egypt'; state.wars.push(['caesar', 'egypt']);
+  for (let i = 0; i < 8 && shipment.leg === 0; i++) advanceMonth();
+  assert.equal(shipment.leg, 1, 'a distant border does not halt the origin leg');
+  region(state, 'cisalpine').owner = 'egypt';
+  for (let i = 0; i < 40 && shipment.leg < shipment.route.length - 3; i++) advanceMonth();
+  assert.equal(shipment.leg, shipment.route.length - 3);
+  assert.equal(city.foothold.stockFood, 0);
+  advanceMonth();
+  assert.equal(shipment.blockedMonths, 1);
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))), true);
+  const corrupted = structuredClone(state); localEntity(corrupted, city.id).foothold.shipments[0].leg = 999;
+  assert.equal(validPlayableCampaign(corrupted), false);
+  assert.ok(startupDiagnostics(corrupted).warnings.some(item => item.code === 'invalid-foothold-shipment'));
+  region(state, closure).owner = 'caesar'; state.wars = [];
+  for (let i = 0; i < 8 && city.foothold.shipments.length; i++) advanceMonth();
+  assert.equal(city.foothold.shipments.length, 0);
+  assert.equal(city.foothold.stockFood, 4);
 });
 
 test('in-transit food occupies capacity and invalid saved cargo is diagnosed', () => {

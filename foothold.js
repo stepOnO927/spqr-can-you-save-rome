@@ -28,6 +28,12 @@ const supplyPassable = (state, actor, region) => {
   const access = militaryAccessStatus(state, actor, region.id, region.owner);
   return access.allowed && !['war', 'unconfirmed'].includes(access.basis);
 };
+function shipmentLegMonths(state, route, leg) {
+  if (route.length === 1) return 1;
+  const from = state.regions.find(region => region.id === route[leg]);
+  const edge = ROUTES.find(([a, b]) => a === route[leg] && b === route[leg + 1] || b === route[leg] && a === route[leg + 1]);
+  return edge && from ? (edge[2] === 'sea' ? 3 : 1) + Number(['hills', 'desert'].includes(from.terrain)) : 0;
+}
 
 export function footholdSupplyRoute(state, entityId, actor) {
   const entity = localEntity(state, entityId), start = entity && host(state, entity);
@@ -67,6 +73,15 @@ export function footholdShipmentQuote(state, entityId, actor = state.player, foo
 export function footholdShipmentRouteOpen(state, entityId, shipment) {
   const entity = localEntity(state, entityId), route = shipment?.route;
   if (!entity || !Array.isArray(route) || !route.length || route.at(-1) !== entity.theater || !hasLocalRight(state, entity, shipment.owner)) return false;
+  if (Number.isInteger(shipment.leg)) {
+    const leg = shipment.leg;
+    if (leg < 0 || leg >= route.length || route.length > 1 && leg >= route.length - 1) return false;
+    const from = state.regions.find(region => region.id === route[leg]);
+    const to = route.length === 1 ? from : state.regions.find(region => region.id === route[leg + 1]);
+    if (leg === 0 && (from?.owner !== shipment.owner || from.administrativeStatus !== 'integrated')) return false;
+    return !!from && !!to && supplyPassable(state, shipment.owner, from) && supplyPassable(state, shipment.owner, to)
+      && (route.length === 1 || shipmentLegMonths(state, route, leg) > 0);
+  }
   const first = state.regions.find(region => region.id === route[0]);
   if (!first || first.owner !== shipment.owner || first.administrativeStatus !== 'integrated') return false;
   for (let i = 0; i < route.length; i++) {
@@ -177,7 +192,7 @@ export function stockFoothold(state, entityId, actor = state.player, food = 1) {
   state.factions[actor].food -= food;
   state.factions[actor].treasury -= quote.route.treasury;
   if (!Array.isArray(foothold.shipments)) foothold.shipments = [];
-  const shipment = {id: `foothold-shipment:${state.nextFootholdShipmentId || 1}`, owner: actor, food, route: [...quote.route.nodes], remaining: quote.route.months, transportCost: quote.route.treasury, blockedMonths: 0, sent: {year: state.year, month: state.month}};
+  const shipment = {id: `foothold-shipment:${state.nextFootholdShipmentId || 1}`, owner: actor, food, route: [...quote.route.nodes], leg: 0, legRemaining: shipmentLegMonths(state, quote.route.nodes, 0), remaining: quote.route.months, transportCost: quote.route.treasury, blockedMonths: 0, sent: {year: state.year, month: state.month}};
   state.nextFootholdShipmentId = (state.nextFootholdShipmentId || 1) + 1;
   foothold.shipments.push(shipment);
   return {ok: true, shipment};
@@ -207,7 +222,12 @@ export function advanceFootholds(state) {
         entity.lastShipmentLoss = {id: shipment.id, owner: actor, food: shipment.food, year: state.year, month: state.month, reason: 'route_cut'};
       } else {
         shipment.blockedMonths = 0;
-        if (--shipment.remaining > 0) continue;
+        shipment.remaining--;
+        if (Number.isInteger(shipment.leg) && --shipment.legRemaining === 0 && shipment.route.length > 1) {
+          shipment.leg++;
+          if (shipment.leg < shipment.route.length - 1) shipment.legRemaining = shipmentLegMonths(state, shipment.route, shipment.leg);
+        }
+        if (shipment.remaining > 0) continue;
         const delivered = Math.min(shipment.food, Math.max(0, footholdStorageCapacity(entity) - foothold.stockFood));
         foothold.stockFood += delivered;
         if (delivered < shipment.food) entity.lastShipmentLoss = {id: shipment.id, owner: actor, food: shipment.food - delivered, year: state.year, month: state.month, reason: 'capacity'};

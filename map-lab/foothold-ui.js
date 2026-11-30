@@ -9,7 +9,14 @@ export function renderFootholdPanel({state, entity, actor, language, panel, refr
     (zh ? `等级 ${own.level} · 储粮 ${own.stockFood}/${footholdStorageCapacity(entity)} · ${footholdConnected(state, entity.id, actor) ? '补给线路畅通' : '补给线路中断'}` : `Level ${own.level} · stored food ${own.stockFood}/${footholdStorageCapacity(entity)} · ${footholdConnected(state, entity.id, actor) ? 'supply line connected' : 'supply line cut'}`) :
     (zh ? '尚未建立据点；地方通行或控制权不等于驻军基地。' : 'No foothold yet; local passage or control is not a military base.'); section.append(status);
   if (own?.project) { const progress = document.createElement('p'); progress.textContent = zh ? `建设中：等级 ${own.project.targetLevel}，还需 ${own.project.remaining} 个月。驻军或线路中断会暂停建设。` : `Building level ${own.project.targetLevel}: ${own.project.remaining} months remain. Missing garrison or connection pauses progress.`; section.append(progress); }
-  for (const shipment of Array.isArray(own?.shipments) ? own.shipments : []) { const progress = document.createElement('p'), route = (Array.isArray(shipment.route) ? shipment.route : []).map(id => state.regions.find(region => region.id === id)?.name?.[zh ? 1 : 0] || id).join(' → '), open = footholdShipmentRouteOpen(state, entity.id, shipment); progress.textContent = zh ? `运输中：${shipment.food}粮食，路线 ${route}，剩余 ${shipment.remaining} 个月${open ? '' : '；线路中断，货物滞留'}。` : `Shipment: ${shipment.food} food via ${route}, ${shipment.remaining} months remaining${open ? '' : '; route cut and cargo delayed'}.`; section.append(progress); }
+  for (const shipment of Array.isArray(own?.shipments) ? own.shipments : []) {
+    const progress = document.createElement('p'), nodes = Array.isArray(shipment.route) ? shipment.route : [];
+    const place = id => state.regions.find(region => region.id === id)?.name?.[zh ? 1 : 0] || id;
+    const route = nodes.map(place).join(' → '), open = footholdShipmentRouteOpen(state, entity.id, shipment);
+    const current = Number.isInteger(shipment.leg) && nodes.length > 1 ? `${place(nodes[shipment.leg])} → ${place(nodes[shipment.leg + 1])}` : '';
+    progress.textContent = zh ? `运输中：${shipment.food}粮食，路线 ${route}${current ? `，当前路段 ${current}` : ''}，剩余 ${shipment.remaining} 个月${open ? '' : '；当前路段中断，货物滞留'}。` : `Shipment: ${shipment.food} food via ${route}${current ? `, current leg ${current}` : ''}, ${shipment.remaining} months remaining${open ? '' : '; current leg cut and cargo delayed'}.`;
+    section.append(progress);
+  }
   const quote = footholdQuote(state, entity.id, actor);
   if (!own?.project) {
     const build = document.createElement('button'); build.id = 'foothold-build'; build.disabled = !quote.ok;

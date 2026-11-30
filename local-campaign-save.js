@@ -8,6 +8,16 @@ export function validPlayableCampaign(data){
   return [site?.npcPeerDefenseOffer,site?.npcPeerTradeOffer].some(npc=>npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current));
  }))return false;
  const regionIds=new Set(data.regions.map(region=>region?.id));
+ for(const site of sites){
+  const shipments=site?.foothold?.shipments;
+  if(shipments===undefined)continue;
+  if(!Array.isArray(shipments))return false;
+  for(const shipment of shipments){
+   if(shipment?.leg===undefined&&shipment?.legRemaining===undefined)continue;
+   const route=shipment?.route;
+   if(!Array.isArray(route)||!route.length||route.length>data.regions.length||route.at(-1)!==site.theater||route.some(id=>!regionIds.has(id))||route.some((id,i)=>i>0&&!ROUTES.some(([a,b])=>a===id&&b===route[i-1]||b===id&&a===route[i-1]))||shipment.owner!==site.foothold.owner||!Number.isInteger(shipment.food)||shipment.food<1||shipment.food>48||!Number.isInteger(shipment.remaining)||shipment.remaining<1||!Number.isInteger(shipment.blockedMonths)||shipment.blockedMonths<0||shipment.blockedMonths>2||!Number.isInteger(shipment.leg)||shipment.leg<0||shipment.leg>=route.length||route.length>1&&shipment.leg>=route.length-1||!Number.isInteger(shipment.legRemaining)||shipment.legRemaining<1||shipment.legRemaining>5)return false;
+  }
+ }
  if(data.world?.commercialLeagues!==undefined){
   if(!Array.isArray(data.world.commercialLeagues))return false;
   for(const league of data.world.commercialLeagues){
