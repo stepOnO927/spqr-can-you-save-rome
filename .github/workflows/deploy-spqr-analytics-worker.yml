@@ -36,9 +36,9 @@ jobs:
           echo "::add-mask::$token"
           status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --header "Authorization: Bearer $token" \
-            https://api.cloudflare.com/client/v4/user/tokens/verify)"
+            https://api.cloudflare.com/client/v4/accounts/134e2340796a41a08236d7f6a3b1883b/tokens/verify)"
           if [ "$status" != "200" ]; then
-            echo "::error::Cloudflare rejected the deployment token (HTTP $status). Check the saved secret."
+            echo "::error::Cloudflare account-token verification failed (HTTP $status). Check the saved secret and account scope."
             exit 1
           fi
           echo "value=$token" >> "$GITHUB_OUTPUT"
