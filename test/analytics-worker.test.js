@@ -37,7 +37,7 @@ function memoryDatabase(){
     return {
      first:async()=>statement.get(...values)??null,
      all:async()=>({results:statement.all(...values)}),
-     run:async()=>statement.run(...values)
+     run:async()=>({success:true,meta:{changes:statement.run(...values).changes},results:[]})
     };
    }};
   },
@@ -189,4 +189,28 @@ test('scheduled retention removes only sessions and events older than 90 days',a
  assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM events').get().count,1);
  assert.equal(sqlite.prepare('SELECT id FROM sessions').get().id,recentId);
  assert.equal(sqlite.prepare('SELECT session_id FROM events').get().session_id,recentId);
+});
+
+test('stale reads cannot overwrite a newer checkpoint or append old events',async testContext=>{
+ const {sqlite,env}=memoryDatabase();
+ testContext.after(()=>sqlite.close());
+ const sessionId=randomUUID();
+ const base={sessionId,channel:'production',releaseVersion:'0.1.0',context:{campaign:'roman'},totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:1},gameStarted:true,tutorialCompleted:false,turns:0};
+ const newest={...base,sequence:2,events:[{name:'game_start',params:{campaign:'roman'}}]};
+ assert.equal((await worker.fetch(sessionRequest(newest),env)).status,200);
+ const DB=env.DB;
+ env.DB={...DB,prepare(sql){
+  if(sql.startsWith('SELECT * FROM sessions WHERE id=?'))return {bind(){return {first:async()=>null}}};
+  return DB.prepare(sql);
+ }};
+ const older={...base,sequence:1,events:[{name:'turn_advanced',params:{campaign:'roman'}}]};
+ const stale=await worker.fetch(sessionRequest(older),env);
+ assert.deepEqual(await stale.json(),{ok:true,ignored:true});
+ const crossed=await worker.fetch(sessionRequest({...base,channel:'staging',sequence:3,events:[{name:'turn_advanced',params:{}}]}),env);
+ assert.deepEqual(await crossed.json(),{ok:true,ignored:true});
+ const row=sqlite.prepare('SELECT channel,last_sequence,game_started FROM sessions WHERE id=?').get(sessionId);
+ assert.equal(row.channel,'production');
+ assert.equal(row.last_sequence,2);
+ assert.equal(row.game_started,1);
+ assert.deepEqual(sqlite.prepare('SELECT name FROM events WHERE session_id=?').all(sessionId).map(x=>x.name),['game_start']);
 });

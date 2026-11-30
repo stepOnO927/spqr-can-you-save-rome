@@ -58,8 +58,10 @@ async function collect(request,env){
     +"game_started=MAX(sessions.game_started,excluded.game_started),"
     +"tutorial_completed=MAX(sessions.tutorial_completed,excluded.tutorial_completed),"
     +"ended=MAX(sessions.ended,excluded.ended),classification=excluded.classification,"
-    +"confidence=excluded.confidence,reasons=excluded.reasons";
-  await env.DB.prepare(insertSql).bind(...binds).run();
+    +"confidence=excluded.confidence,reasons=excluded.reasons"
+    +" WHERE excluded.last_sequence>sessions.last_sequence AND excluded.channel=sessions.channel";
+  const write=await env.DB.prepare(insertSql).bind(...binds).run();
+  if(write.meta.changes===0)return json({ok:true,ignored:true},200,headers);
   if(sanitized.length)await env.DB.batch(sanitized.map(e=>env.DB.prepare('INSERT INTO events(session_id,received_at,name,campaign,civilization,difficulty) VALUES(?,?,?,?,?,?)').bind(body.sessionId,now,e.name,e.campaign,e.civilization,e.difficulty)));
   return json({ok:true},200,headers);
 }
