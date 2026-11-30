@@ -282,3 +282,31 @@ test('engaged-player metrics exclude suspected automation while retaining its ev
  assert.match(page,/webdriver_claim/);
  assert.match(page,/impossible_action_rate/);
 });
+
+test('dashboard distinguishes opening a campaign from meaningful play and completed early exits',async t=>{
+ const {sqlite,env}=memoryDatabase();
+ t.after(()=>sqlite.close());
+ const ids={menu:randomUUID(),ended:randomUUID(),stale:randomUUID(),ongoing:randomUUID()};
+ const base={sequence:1,channel:'production',releaseVersion:'0.1.0',context:{campaign:'roman'},totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:0},gameStarted:false,tutorialCompleted:false,turns:0,events:[]};
+ const submit=data=>worker.fetch(sessionRequest(data),env);
+ assert.equal((await submit({...base,sessionId:ids.menu})).status,200);
+ for(const key of ['ended','stale','ongoing']){
+  const sessionId=ids[key];
+  assert.equal((await submit({...base,sessionId,gameStarted:true,ended:key==='ended',totals:{...base.totals,actions:1},events:[{name:'game_start',params:{campaign:'roman'}}]})).status,200);
+ }
+ sqlite.prepare('UPDATE sessions SET first_seen=?,last_seen=? WHERE id=?').run(Date.now()-380000,Date.now()-360000,ids.stale);
+ const auth={Authorization:'Bearer private-test-token'};
+ const report=async()=> (await worker.fetch(new Request('https://worker.example/admin/summary',{headers:auth}),env)).json();
+ let data=await report();
+ assert.equal(data.totals.sessions,4);
+ assert.equal(data.totals.starts,3);
+ assert.equal(data.totals.no_gameplay,4);
+ assert.equal(data.totals.early_exits,2);
+ sqlite.prepare('UPDATE sessions SET first_seen=? WHERE id=?').run(Date.now()-20000,ids.ongoing);
+ assert.equal((await submit({...base,sessionId:ids.ongoing,sequence:2,gameStarted:true,totals:{pageMs:15000,foregroundMs:15000,activeMs:15000,actions:2},events:[{name:'turn_advanced',params:{campaign:'roman'}}]})).status,200);
+ data=await report();
+ assert.equal(data.totals.no_gameplay,3);
+ assert.equal(data.totals.early_exits,2);
+ const page=await (await worker.fetch(new Request('https://worker.example/admin',{headers:auth}),env)).text();
+ assert.match(page,/Ended or inactive after opening campaign/);
+});
