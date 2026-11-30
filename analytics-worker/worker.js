@@ -14,7 +14,7 @@ function classify(record,clientSignals){
   if(Array.isArray(clientSignals)&&clientSignals.includes('webdriver'))signals.push('webdriver_claim');
   if(elapsed>=3000&&record.actions>=20&&record.actions/elapsed>0.003)signals.push('impossible_action_rate');
   if(signals.length>=2)return {category:'likely_automation',confidence:.7,reasons:signals};
-  if(record.active_ms>=120000&&record.actions>=3)return {category:'engaged_gameplay_session',confidence:.7,reasons:['active_time_and_game_actions']};
+  if(record.game_started&&record.active_ms>=120000&&record.actions>=3)return {category:'engaged_gameplay_session',confidence:.7,reasons:['active_time_and_game_actions']};
   return {category:'unknown',confidence:0,reasons:signals};
 }
 async function collect(request,env){
@@ -42,10 +42,10 @@ async function collect(request,env){
   const page=Math.max(current?.page_ms||0,Math.min(t.pageMs,ceiling));
   const foreground=Math.max(current?.foreground_ms||0,Math.min(t.foregroundMs,page));
   const active=Math.max(current?.active_ms||0,Math.min(t.activeMs,foreground));
-  const record={first_seen:first,last_seen:now,page_ms:page,foreground_ms:foreground,active_ms:active,actions:Math.max(current?.actions||0,t.actions),turns:Math.max(current?.turns||0,body.turns)};
+  const record={first_seen:first,last_seen:now,page_ms:page,foreground_ms:foreground,active_ms:active,actions:Math.max(current?.actions||0,t.actions),turns:Math.max(current?.turns||0,body.turns),game_started:!!(current?.game_started||body.gameStarted)};
   const classification=classify(record,body.clientSignals);
   const context=body.context;
-  const binds=[body.sessionId,body.channel,clean(body.releaseVersion),first,now,body.sequence,page,foreground,active,record.actions,record.turns,body.gameStarted?1:0,body.tutorialCompleted?1:0,body.ended?1:0,clean(context.campaign),clean(context.civilization),clean(context.difficulty),classification.category,classification.confidence,JSON.stringify(classification.reasons)];
+  const binds=[body.sessionId,body.channel,clean(body.releaseVersion),first,now,body.sequence,page,foreground,active,record.actions,record.turns,record.game_started?1:0,body.tutorialCompleted?1:0,body.ended?1:0,clean(context.campaign),clean(context.civilization),clean(context.difficulty),classification.category,classification.confidence,JSON.stringify(classification.reasons)];
   const insertSql="INSERT INTO sessions(id,channel,version,first_seen,last_seen,last_sequence,page_ms,foreground_ms,active_ms,actions,turns,game_started,tutorial_completed,ended,campaign,civilization,difficulty,classification,confidence,reasons) VALUES("
     +Array(20).fill("?").join(",")
     +") ON CONFLICT(id) DO UPDATE SET "
@@ -75,7 +75,7 @@ async function dashboard(request,env,html=false){
   const channelArgs=channel==='all'?[]:[channel],channelClause=channel==='all'?'':' AND channel=?';
   const scoped=(sql,...params)=>env.DB.prepare(sql.replace('WHERE last_seen>=?','WHERE last_seen>=?'+channelClause)).bind(since,...channelArgs,...params);
   const [totals,channels,classes,eventsByName,recent,civilizations,difficulties,versions,medianRow,longest]=await Promise.all([
-    scoped('SELECT COUNT(*) sessions, SUM(game_started) starts, SUM(tutorial_completed) tutorial_completed, SUM(CASE WHEN actions=0 THEN 1 ELSE 0 END) no_gameplay, SUM(CASE WHEN active_ms>=120000 AND actions>=3 THEN 1 ELSE 0 END) engaged, AVG(page_ms) avg_page_ms, AVG(foreground_ms) avg_foreground_ms, AVG(active_ms) avg_active_ms FROM sessions WHERE last_seen>=?').first(),
+    scoped('SELECT COUNT(*) sessions, SUM(game_started) starts, SUM(tutorial_completed) tutorial_completed, SUM(CASE WHEN actions=0 THEN 1 ELSE 0 END) no_gameplay, SUM(CASE WHEN game_started=1 AND active_ms>=120000 AND actions>=3 THEN 1 ELSE 0 END) engaged, AVG(page_ms) avg_page_ms, AVG(foreground_ms) avg_foreground_ms, AVG(active_ms) avg_active_ms FROM sessions WHERE last_seen>=?').first(),
     env.DB.prepare('SELECT channel,COUNT(*) sessions FROM sessions WHERE last_seen>=? GROUP BY channel').bind(since).all(),
     scoped('SELECT classification,COUNT(*) sessions FROM sessions WHERE last_seen>=? GROUP BY classification').all(),
     env.DB.prepare('SELECT e.name,COUNT(*) count FROM events e JOIN sessions s ON s.id=e.session_id WHERE e.received_at>=?'+(channel==='all'?'':' AND s.channel=?')+' GROUP BY e.name').bind(since,...channelArgs).all(),
