@@ -19,7 +19,7 @@ function hullRepairNote(s,f,zh){
  const port=s.regions.find(r=>r.id===f.port);
  if(!port?.buildings?.includes('shipyard')){
   const friendlyYard=s.regions.some(r=>r.owner===f.owner&&r.port&&r.buildings?.includes('shipyard'));
-  if(!friendlyYard)return zh?'此港没有造船厂，船体不会在这里修复。己方已无造船厂；须在友方沿海港口建造一座。':'This port has no shipyard, so the hull will not repair here. No friendly shipyard remains; build one at a friendly coastal port.';
+  if(!friendlyYard)return zh?'此港没有造船厂，船体不会在这里修复。己方已无造船厂；请在友方沿海领土先建港口设施（若尚未建成），再建造船厂。':'This port has no shipyard, so the hull will not repair here. No friendly shipyard remains; build port facilities first if needed, then a shipyard in a friendly coastal territory.';
   return zh?'此港没有造船厂，船体不会在这里修复。请命舰队返回己方有造船厂的港口。':'This port has no shipyard, so the hull will not repair here. Order the fleet to a friendly port with a shipyard.';
  }
  if(f.reserve)return zh?'封存中的舰队不会修复船体；请先重新整备。':'A fleet in reserve cannot repair its hull. Mobilize it first.';
