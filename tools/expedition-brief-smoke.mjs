@@ -129,7 +129,7 @@ try{
  await page.locator('#map-mode').selectOption('expedition');
  assert.match(await page.locator('#map-mode-details').innerText(),/Sea supply route.*Sicilia.*Africa.*Hispania/);
  await page.locator('[data-army="pompey"]').first().dispatchEvent('click');
- assert.match(await page.locator('#command-detail').innerText(),/Sea supply .*Sicilia.*Africa.*Hispania: 3 legs at 6 treasury each/);
+ assert.match(await page.locator('#command-detail').innerText(),/Sea supply .*Sicilia.*Africa.*Hispania Ulterior: 3 legs at 6 treasury each/);
  await page.locator('#advance').click();
  await page.locator('#save-slot').selectOption('2');
  await page.locator('#save').click();
