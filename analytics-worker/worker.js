@@ -27,6 +27,7 @@ async function collect(request,env){
   if(new TextEncoder().encode(raw).byteLength>8192)return json({error:'size'},413,headers);
   let body;try{body=JSON.parse(raw)}catch{return json({error:'json'},400,headers)}
   if(!body||typeof body!=='object'||!body.sessionId||!/^[-a-f0-9]{36}$/i.test(body.sessionId)||!channels.has(body.channel)||!integer(body.sequence,1000000)||body.sequence<1||!clean(body.releaseVersion)||typeof body.context!=='object'||!body.context||typeof body.totals!=='object'||!body.totals||!Array.isArray(body.events)||body.events.length>16)return json({error:'payload'},400,headers);
+  for(const key of ['gameStarted','tutorialCompleted','ended'])if(body[key]!==undefined&&typeof body[key]!=='boolean')return json({error:'payload'},400,headers);
   if(!(await env.SESSION_ID_LIMIT.limit({key:body.sessionId})).success)return json({error:'rate_limit'},429,{...headers,'Retry-After':'60'});
   const t=body.totals;
   if(!integer(t.pageMs,86400000)||!integer(t.foregroundMs,86400000)||!integer(t.activeMs,86400000)||!integer(t.actions,100000)||t.activeMs>t.foregroundMs||t.foregroundMs>t.pageMs||!integer(body.turns,100000))return json({error:'totals'},400,headers);
@@ -75,7 +76,7 @@ async function dashboard(request,env,html=false){
   const channelArgs=channel==='all'?[]:[channel],channelClause=channel==='all'?'':' AND channel=?';
   const scoped=(sql,...params)=>env.DB.prepare(sql.replace('WHERE last_seen>=?','WHERE last_seen>=?'+channelClause)).bind(since,...channelArgs,...params);
   const [totals,channels,classes,eventsByName,recent,civilizations,difficulties,versions,medianRow,longest]=await Promise.all([
-    scoped('SELECT COUNT(*) sessions, SUM(game_started) starts, SUM(tutorial_completed) tutorial_completed, SUM(CASE WHEN actions=0 THEN 1 ELSE 0 END) no_gameplay, SUM(CASE WHEN game_started=1 AND active_ms>=120000 AND actions>=3 THEN 1 ELSE 0 END) engaged, AVG(page_ms) avg_page_ms, AVG(foreground_ms) avg_foreground_ms, AVG(active_ms) avg_active_ms FROM sessions WHERE last_seen>=?').first(),
+    scoped('SELECT COUNT(*) sessions, SUM(game_started) starts, SUM(tutorial_completed) tutorial_completed, SUM(CASE WHEN game_started=0 OR actions=0 THEN 1 ELSE 0 END) no_gameplay, SUM(CASE WHEN game_started=1 AND active_ms>=120000 AND actions>=3 THEN 1 ELSE 0 END) engaged, AVG(page_ms) avg_page_ms, AVG(foreground_ms) avg_foreground_ms, AVG(active_ms) avg_active_ms FROM sessions WHERE last_seen>=?').first(),
     env.DB.prepare('SELECT channel,COUNT(*) sessions FROM sessions WHERE last_seen>=? GROUP BY channel').bind(since).all(),
     scoped('SELECT classification,COUNT(*) sessions FROM sessions WHERE last_seen>=? GROUP BY classification').all(),
     env.DB.prepare('SELECT e.name,COUNT(*) count FROM events e JOIN sessions s ON s.id=e.session_id WHERE e.received_at>=?'+(channel==='all'?'':' AND s.channel=?')+' GROUP BY e.name').bind(since,...channelArgs).all(),
