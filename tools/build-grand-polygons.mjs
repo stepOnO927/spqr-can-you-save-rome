@@ -73,6 +73,7 @@ for(const site of GRAND_SITES.filter(site=>!features.some(feature=>feature.prope
 // about the exact extent of an ancient province.
 const documentedCatchments=new Map([
  ['t003',.68], // Aquileia: Pleiades 187290 / Digital Atlas of the Roman Empire.
+ ['italiaN',.08], // Ariminum: DARE 10562; the coastal city lies beyond the coarse source outline.
  ['epirus',.10], // Dyrrhachium: DARE / Pleiades 481818; the coarse outline gives its site to Scodra.
  ['t069',.50], // Metellinum: the coarse Hispania outline misses the city.
  ['t116',.72], // Damascus: Pleiades 678106 / Digital Atlas of the Roman Empire.
@@ -93,6 +94,17 @@ for(const [id,radius] of documentedCatchments){
  }
  if(!patches.some(polygon=>insideRing(point,polygon[0])&&!polygon.slice(1).some(hole=>insideRing(point,hole))))throw new Error(`Land catchment misses ${id}`);
  target.geometry.coordinates=polygonClipping.union(target.geometry.coordinates,patches);
+ // Historical source shorelines sometimes extend beyond the modern sea mask
+ // used by the playable atlas. Keep the entire corrected cell on that mask.
+ const cellPoints=target.geometry.coordinates.flat(2);
+ const cellExtent=[Math.min(...cellPoints.map(p=>p[0])),Math.min(...cellPoints.map(p=>p[1])),Math.max(...cellPoints.map(p=>p[0])),Math.max(...cellPoints.map(p=>p[1]))];
+ const landPieces=[];
+ for(const land of landFeatures){
+  const b=land.bounds;if(b[2]<cellExtent[0]||b[0]>cellExtent[2]||b[3]<cellExtent[1]||b[1]>cellExtent[3])continue;
+  landPieces.push(...polygonClipping.intersection(target.geometry.coordinates,land.polygons));
+ }
+ if(!landPieces.length)throw new Error(`Modern coast excludes ${id}`);
+ target.geometry.coordinates=landPieces;
  target.properties.source+='; GSHHG land-clipped settlement catchment';
  for(const feature of features.filter(feature=>feature!==target))feature.geometry.coordinates=polygonClipping.difference(feature.geometry.coordinates,patches);
 }

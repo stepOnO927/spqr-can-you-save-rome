@@ -13,7 +13,7 @@ cisalpine|Bononia|博诺尼亚|11.3430|44.4940|plain|road,grain
 cisalpine|Mutina|穆提纳|10.9250|44.6450|plain|road,grain
 cisalpine|Verona|维罗纳|10.9930|45.4380|plain|road,river,grain
 cisalpine|Patavium|帕塔维乌姆|11.8768|45.4064|plain|road,river,grain
-italiaN|Ariminum|阿里米努姆|12.5681|44.0678|plain|port,road,grain
+italiaN|Ariminum|阿里米努姆|12.57028|44.05963|plain|port,road,grain
 italiaN|Pisae|皮萨|10.4000|43.7167|plain|port,road,grain
 italiaN|Arretium|阿雷提乌姆|11.8828|43.4633|hills|road,stone
 italiaN|Perusia|佩鲁西亚|12.3888|43.1107|hills|road,stone

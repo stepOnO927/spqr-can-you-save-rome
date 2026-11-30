@@ -1,4 +1,4 @@
-import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=4';
+import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=6';
 import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=81';
 import {officeOf} from './office-system.js';
 import {nationalBudget} from './national-budget.js?v=58';
