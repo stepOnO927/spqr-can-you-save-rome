@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle} from '../engine.js';
-import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,templeGuaranteeExpense} from '../development.js';
+import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
 import {advanceNaval} from '../naval.js';
 import {renderNavalPanel} from '../map-lab/naval-ui.js';
 test('road milestone encyclopedia attributes its ancient account to Plutarch',()=>{
@@ -22,6 +22,28 @@ test('construction costs use the selected language for material names',()=>{
  const state=newGrandGame('caesar'),site=region(state,'t049');
  assert.match(constructionPanel(state,'en',site),/3 months · stone 2, timber 1/);
  assert.match(constructionPanel(state,'zh',site),/3个月 · 石材 2 · 木材 1/);
+});
+
+test('unworked hills have a bounded collection rate while a paid quarry adds full output',()=>{
+ const state=newGrandGame('senate'),d=development(state,'senate');
+ const site=state.regions.find(r=>r.owner==='senate'&&r.terrain==='hills'&&!r.buildings.includes('quarry'));
+ assert.ok(site);
+ const baseline=materialProduction(state,'senate');
+ assert.equal(baseline.natural.stone,4);
+ assert.equal(baseline.structures.stone,0);
+ assert.match(constructionPanel(state,'zh',site),/每月材料采集（库存上限100）: \+4 石材/);
+ d.knownMaterial.push('quarrying');
+ assert.equal(constructionCheck(state,'senate',site.id,'quarry').ok,true);
+ assert.equal(startConstruction(state,'senate',site.id,'quarry').ok,true);
+ for(let month=0;month<3;month++)advanceDevelopment(state);
+ assert.equal(d.materials.stone,18,'three months of natural collection should not fill the national stockpile');
+ assert.ok(site.buildings.includes('quarry'));
+ assert.equal(materialProduction(state,'senate').total.stone,6);
+ assert.match(constructionPanel(state,'en',site),/Monthly material collection \(storage limit 100\): \+6 stone/);
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(materialProduction(loaded,'senate').total.stone,6);
+ advanceDevelopment(loaded);
+ assert.equal(development(loaded,'senate').materials.stone,24);
 });
 
 test('a paid urban sewer increases real growth and migration room without removing old-save residents',()=>{

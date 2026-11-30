@@ -727,6 +727,20 @@ export function cancelKnowledgeAgreement(s,a,b){
  if(!agreement)return {ok:false,reason:'agreement'};
  s.knowledgeAgreements.splice(s.knowledgeAgreements.indexOf(agreement),1);return {ok:true};
 }
+export function materialProduction(s,owner){
+ const natural={stone:0,timber:0,metal:0},structures={stone:0,timber:0,metal:0};
+ for(const r of s.regions.filter(site=>site.owner===owner)){
+  if(r.terrain==='forest')natural.timber+=2;
+  if(r.terrain==='hills')natural.stone++;
+  const effects=localBuildingEffects(r);
+  for(const key of Object.keys(structures))structures[key]+=effects[key]||0;
+ }
+ // A faction can collect only a limited amount of unworked local material
+ // each month. Paid quarries and mines add their full output above that limit.
+ natural.stone=Math.min(4,natural.stone);
+ natural.timber=Math.min(4,natural.timber);
+ return {natural,structures,total:Object.fromEntries(Object.keys(natural).map(key=>[key,natural[key]+structures[key]]))};
+}
 export function advanceDevelopment(s,log=()=>{}){
   initializeDevelopment(s);
   for(const [owner,d] of Object.entries(s.development)){
@@ -793,12 +807,7 @@ export function advanceDevelopment(s,log=()=>{}){
       }
       if(--visit.remaining<=0)d.visitingScholars.splice(d.visitingScholars.indexOf(visit),1);
     }
-    const added={stone:0,timber:0,metal:0};
-    for(const r of s.regions.filter(x=>x.owner===owner)){
-      if(r.terrain==='forest')added.timber+=2;
-      if(r.terrain==='hills')added.stone++;
-      const local=localBuildingEffects(r);for(const k of ['stone','timber','metal'])added[k]+=local[k]||0;
-    }
+    const added=materialProduction(s,owner).total;
     for(const k of Object.keys(added))d.materials[k]=Math.min(100,d.materials[k]+added[k]);
     f.treasury-=Object.values(d.slots).reduce((n,slots)=>n+Math.max(0,slots.length-1)*IDEA_SLOT_ADMIN_UPKEEP,0)+taxReviewExpense(s,owner)+templeGuaranteeExpense(s,owner);
     const relationEffect=activeEffects(s,owner).relations||0;
