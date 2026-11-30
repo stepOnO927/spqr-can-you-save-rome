@@ -80,7 +80,7 @@ illyricum|Iader|伊阿德尔|15.2310|44.1190|hills|port,road,timber
 illyricum|Narona|纳罗纳|17.6200|43.0400|hills|port,road,stone
 illyricum|Scodra|斯科德拉|19.5100|42.0670|hills|river,road,timber
 illyricum|Epidaurum|埃皮达鲁姆|18.2670|42.5810|hills|port,road,stone
-epirus|Dyrrhachium|狄拉希乌姆|19.4520|41.3230|hills|port,road,stone
+epirus|Dyrrhachium|狄拉希乌姆|19.44594|41.31497|hills|port,road,stone
 epirus|Apollonia|阿波罗尼亚|19.4700|40.7300|hills|port,road,grain
 epirus|Buthrotum|布特林图姆|20.0200|39.7450|hills|port,road,timber
 epirus|Ambracia|安布拉基亚|20.9870|39.1600|hills|river,road,grain

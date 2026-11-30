@@ -73,6 +73,7 @@ for(const site of GRAND_SITES.filter(site=>!features.some(feature=>feature.prope
 // about the exact extent of an ancient province.
 const documentedCatchments=new Map([
  ['t003',.68], // Aquileia: Pleiades 187290 / Digital Atlas of the Roman Empire.
+ ['epirus',.10], // Dyrrhachium: DARE / Pleiades 481818; the coarse outline gives its site to Scodra.
  ['t069',.50], // Metellinum: the coarse Hispania outline misses the city.
  ['t116',.72], // Damascus: Pleiades 678106 / Digital Atlas of the Roman Empire.
 ]);
