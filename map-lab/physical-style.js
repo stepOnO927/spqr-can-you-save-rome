@@ -76,13 +76,14 @@ export const physicalStyle={
  layers:[
   {id:'sea',type:'background',paint:{'background-color':'#2b626d'}},
   {id:'land-base',type:'fill',source:'land',paint:{'fill-color':'#d4d0ae','fill-opacity':1}},
-  {id:'land-elevation',type:'color-relief',source:'elevation',maxzoom:6.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.5,.80,6.5,0],'color-relief-color':regionalElevationPalette}},
+  // The Natural Earth overview shade already conveys relief at campaign scale.
+  // A second low-resolution DEM color wash made the land look wrinkled and blurred.
+  {id:'land-elevation',type:'color-relief',source:'elevation',maxzoom:6.5,paint:{'color-relief-opacity':0,'color-relief-color':regionalElevationPalette}},
   {id:'relief',type:'hillshade',source:'elevation',paint:{'hillshade-exaggeration':.12,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
-  // Begin the native z6 relief near the opening camera so peninsulas and
-  // mountain chains need not rely on an enlarged z5 DEM at campaign scale.
-  {id:'land-elevation-detail',type:'color-relief',source:'elevation-detail',minzoom:5.3,maxzoom:7.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.3,0,5.45,.74,6,.82,7.5,0],'color-relief-color':regionalElevationPalette}},
+  // Introduce the higher-resolution DEM only when zoomed in enough to read it.
+  {id:'land-elevation-detail',type:'color-relief',source:'elevation-detail',minzoom:5.3,maxzoom:7.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.3,0,6.2,0,6.6,.3,7.1,.35,7.5,0],'color-relief-color':regionalElevationPalette}},
   {id:'relief-detail',type:'hillshade',source:'elevation-detail',minzoom:6,paint:{'hillshade-exaggeration':.09,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
-  {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:7,paint:{'color-relief-opacity':.82,'color-relief-color':regionalElevationPalette}},
+  {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:7,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],7,0,7.3,.72,7.5,.82],'color-relief-color':regionalElevationPalette}},
   {id:'relief-fine',type:'hillshade',source:'elevation-fine',minzoom:7,paint:{'hillshade-exaggeration':.1,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-aegean-ultra',type:'color-relief',source:'elevation-aegean-ultra',minzoom:8,paint:{'color-relief-opacity':1,'color-relief-color':localElevationPalette}},
   {id:'relief-aegean-ultra',type:'hillshade',source:'elevation-aegean-ultra',minzoom:8,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
@@ -185,7 +186,7 @@ for(let row=0;row<2;row++)for(let col=0;col<4;col++){
  // determines the coastline; this modern relief does not redraw it.
  const shadeId=`overview-shade-${row}-${col}`;
  physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.png?v=1`,coordinates};
- physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.22,5.45,.26,7.2,0],'raster-fade-duration':0}});
+ physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.25,5.45,.3,6.5,.18,7.2,0],'raster-fade-duration':0}});
  for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=4`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);
