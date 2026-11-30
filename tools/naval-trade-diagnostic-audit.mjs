@@ -27,6 +27,6 @@ for(const seed of [101,503,2027]){
   if(escorts.length)escortMonths.push({month,fleets:escorts.map(f=>({id:f.id,owner:f.owner,target:f.order.target}))});
   if(month%24===0)s=upgradeSave(structuredClone(s));
  }
- results.push({observer,seed,reasons,merchantMonths,underway,underwayBelow75:underway.filter(v=>v.security<75).length,escortMonths:escortMonths.slice(0,20),escortCount:escortMonths.length,topRoutes:Object.entries(perRoute).sort((a,b)=>(b[1].merchant||0)-(a[1].merchant||0)).slice(0,6)});
+ results.push({observer,seed,reasons,perRoute,merchantMonths,underway,underwayBelow75:underway.filter(v=>v.security<75).length,escortMonths:escortMonths.slice(0,20),escortCount:escortMonths.length,topRoutes:Object.entries(perRoute).sort((a,b)=>(b[1].merchant||0)-(a[1].merchant||0)).slice(0,6)});
 }
 console.log(JSON.stringify(results,null,2));

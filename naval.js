@@ -79,7 +79,7 @@ const additionalRoutes=[
 ];
 const marketGoods=new Set(['wine','oil','textiles','papyrus','luxury','horses']);
 function ensureTrade(s){
- s.naval.stock||={};s.naval.voyages||=[];s.naval.nextVoyage||=1;
+ s.naval.stock||={};s.naval.voyages||=[];s.naval.nextVoyage||=1;s.naval.marketSupport||={};
  if(!Array.isArray(s.naval.disputes))s.naval.disputes=[];s.naval.nextDispute||=1;
  for(const owner of Object.keys(s.factions))s.naval.stock[owner]||={wine:0,oil:0,textiles:0,papyrus:0,luxury:0,horses:0};
  for(const [id,from,to,good,volume] of additionalRoutes)if(!s.naval.routes.some(r=>r.id===id))s.naval.routes.push({id,from,to,good,volume,last:null});
@@ -103,6 +103,18 @@ function seedMarketMerchants(s){
 }
 export function toggleTradeRoute(s,actor,id){initializeNaval(s);const route=s.naval?.routes.find(r=>r.id===id),from=route&&s.regions.find(r=>r.id===route.from),to=route&&s.regions.find(r=>r.id===route.to);if(actor!==s.player||!route||!from||!to||from.owner!==actor&&to.owner!==actor)return {ok:false,reason:'route'};const at=route.pausedBy.indexOf(actor);if(at<0)route.pausedBy.push(actor);else route.pausedBy.splice(at,1);return {ok:true,paused:at<0}}
 function produceGoods(s){ensureTrade(s);for(const r of s.regions.filter(x=>x.port)){const stock=s.naval.stock[r.owner];if(!stock)continue;const kinds=({narbo:['wine'],africa:['oil'],egypt:['papyrus','textiles'],syria:['luxury'],mauretania:['horses'],achaia:['wine'],anatolia:['textiles']})[r.macro]||[];for(const kind of kinds)stock[kind]=Math.min(30,(stock[kind]||0)+1)}}
+const calendarMonth=s=>(s.year>0?s.year-1:s.year)*12+s.month;
+function expireMarketSupport(s){
+ const now=calendarMonth(s);
+ for(const [port,entries] of Object.entries(s.naval.marketSupport)){
+  const city=s.regions.find(r=>r.id===port),active=[];
+  for(const entry of entries){
+   if(entry.until>now){active.push(entry);continue}
+   if(city){const current=city.civicSatisfaction??city.loyalty??70;city.civicSatisfaction=Math.max(0,current-entry.amount)}
+  }
+  if(active.length)s.naval.marketSupport[port]=active;else delete s.naval.marketSupport[port];
+ }
+}
 function transferGood(s,from,to,good,planned){const origin=s.factions[from],destination=s.factions[to];if(!origin||!destination)return 0;const material=['timber','metal','stone'].includes(good),grain=good==='grain',left=grain?origin.food:material?s.development?.[from]?.materials?.[good]:s.naval.stock[from]?.[good],right=grain?destination.food:material?s.development?.[to]?.materials?.[good]:s.naval.stock[to]?.[good],cap=grain?(destination.foodCapacity??100):material?100:20;if(left==null||right==null)return 0;const amount=Math.max(0,Math.min(planned,left,cap-right));if(amount<=0)return 0;if(grain){origin.food-=amount;destination.food+=amount}else if(material){s.development[from].materials[good]-=amount;s.development[to].materials[good]+=amount}else{s.naval.stock[from][good]-=amount;s.naval.stock[to][good]+=amount}return amount}
 function cargoAccount(s,owner,good){if(good==='grain')return {stock:s.factions[owner],key:'food',cap:s.factions[owner].foodCapacity??100};if(['timber','metal','stone'].includes(good))return {stock:s.development?.[owner]?.materials,key:good,cap:100};return {stock:s.naval.stock?.[owner],key:good,cap:20}}
 function pirateSeize(s,p,owner,good,planned){const account=cargoAccount(s,owner,good);if(!account.stock)return 0;const amount=Math.max(0,Math.min(planned,account.stock[account.key]||0));account.stock[account.key]-=amount;p.cargo||={};p.cargo[good]=(p.cargo[good]||0)+amount;return amount}
@@ -317,8 +329,14 @@ function advanceTradeVoyages(s,log){
   const floor=tradeCashFloor(s,v.buyer,v.good),affordable=v.buyer===v.seller?v.cargo:Math.floor(Math.max(0,s.factions[v.buyer].treasury-floor)/v.price);
   const need=tradeNeed(s,route,v.buyer,v.seller),wanted=open?Math.min(v.cargo,affordable,need):0;
   const amount=marketGoods.has(v.good)?wanted:tradeAccountMove(s,v.buyer,v.good,wanted,true),paid=v.buyer===v.seller?0:amount*v.price;v.cargo-=amount;s.factions[v.buyer].treasury-=paid;s.factions[v.seller].treasury+=paid;
-  if(amount&&marketGoods.has(v.good))to.civicSatisfaction=Math.min(80,(to.civicSatisfaction??to.loyalty??70)+amount);
-  const reason=amount?'delivered':!open?'closed':!need?'stocked':affordable<1?(floor?'war-reserve':'payment'):'capacity';tradeRecord(s,route,v.buyer,v.seller,reason,security,v.price,{amount,paid,marketBenefit:marketGoods.has(v.good)?amount:0,zone:v.zone});
+  let marketBenefit=0;
+  if(amount&&marketGoods.has(v.good)){
+   const baseline=to.civicSatisfaction??to.loyalty??70,lift=Math.max(0,Math.min(amount,80-baseline));
+   to.civicSatisfaction=baseline+lift;
+   if(lift)(s.naval.marketSupport[to.id]||=[]).push({amount:lift,until:calendarMonth(s)+24,good:v.good});
+   marketBenefit=lift;
+  }
+  const reason=amount?'delivered':!open?'closed':!need?'stocked':affordable<1?(floor?'war-reserve':'payment'):'capacity';tradeRecord(s,route,v.buyer,v.seller,reason,security,v.price,{amount,paid,marketBenefit,zone:v.zone});
   if(['payment','war-reserve'].includes(reason)&&v.buyer!==v.seller){openMerchantDispute(s,v,reason);if([v.buyer,v.seller].includes(s.player))log(s,'A merchant shipment reached port but the buyer did not pay; the cargo is returning and a freight claim is open.','商船抵港后买方未付款；货物正在返航，运费索赔已登记。')}
   if(amount){const lead=recordMerchantContact(s,route);if(lead){report(s,{kind:'merchant-expedition',owner:lead.buyer,seller:lead.seller,from:v.from,to:v.to,good:v.good,amount,paid,leadId:lead.id,leadBranch:lead.branch,leadName:lead.name,expiresTurn:lead.expiresTurn});if(lead.buyer===s.player)log(s,`Merchant contact brought a research lead on ${lead.name[0]}. It expires in six months; research is still required.`,`商贸往来带来了${lead.name[1]}的研究线索。线索六个月后失效，仍须投入研究。`)}}
   sendTradeHome(s,v);
@@ -1209,7 +1227,7 @@ function reviewPirateSponsorship(s,p,patrol,log){
  if(sponsor===s.player)log(s,'Secret pirate support was exposed; legitimacy and foreign relations fell.','秘密资助海盗曝光，合法性及对外关系下降。');
  else if(victims.includes(s.player))log(s,'Evidence linked a foreign court to pirates in your waters; relations fell.','证据显示外国宫廷资助了本国海域的海盗；双方关系下降。');
 }
-export function advanceNaval(s,log=()=>{}){initializeNaval(s);if(!s.naval)return;const n=s.naval,avoidedNavalBattles=new Set();reportInterruptedGrainShortages(s,log);advanceWagons(s,log);consumeMaritimeProvisions(s);produceGoods(s);for(const j of [...n.jobs]){const p=s.world?.characters?.[j.characterId],budget=s.factions[j.owner];if(!p?.alive||p.faction!==j.owner||j.port&&s.regions.find(r=>r.id===j.port)?.owner!==j.owner){n.jobs.splice(n.jobs.indexOf(j),1);continue}if(j.remaining>0){j.remaining--;continue}budget.treasury=Math.max(-100,budget.treasury-1);if(budget.treasury<0)p.loyalty=Math.max(0,p.loyalty-1);j.experience=(j.experience||0)+1;if(j.experience%12===0){const skill=navalSkill(p,j.kind);p.navalSkills[j.kind]=Math.min(100,skill+2)}}
+export function advanceNaval(s,log=()=>{}){initializeNaval(s);if(!s.naval)return;const n=s.naval,avoidedNavalBattles=new Set();reportInterruptedGrainShortages(s,log);advanceWagons(s,log);consumeMaritimeProvisions(s);expireMarketSupport(s);produceGoods(s);for(const j of [...n.jobs]){const p=s.world?.characters?.[j.characterId],budget=s.factions[j.owner];if(!p?.alive||p.faction!==j.owner||j.port&&s.regions.find(r=>r.id===j.port)?.owner!==j.owner){n.jobs.splice(n.jobs.indexOf(j),1);continue}if(j.remaining>0){j.remaining--;continue}budget.treasury=Math.max(-100,budget.treasury-1);if(budget.treasury<0)p.loyalty=Math.max(0,p.loyalty-1);j.experience=(j.experience||0)+1;if(j.experience%12===0){const skill=navalSkill(p,j.kind);p.navalSkills[j.kind]=Math.min(100,skill+2)}}
  for(const f of n.fleets)finalizeDestroyedFleet(s,f,log);
 for(const q of [...n.queues]){
  const yard=s.regions.find(r=>r.id===q.port);

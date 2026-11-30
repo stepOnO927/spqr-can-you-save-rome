@@ -1085,6 +1085,33 @@ test('a staffed market ship carries finite civic goods by sea and the destinatio
  assert.deepEqual(upgradeSave(structuredClone(s)).naval.routes.find(r=>r.id===route.id).lastDelivered,{year:s.year,month:s.month-1,amount:2});
  assert.equal(s.naval.voyages.some(v=>v.routeId===route.id&&v.phase==='outbound'),false);
 });
+test('paid city goods give a finite civic benefit that expires once and survives save reload',()=>{
+ let s=newGrandGame('senate');s.naval.pirates=[];s.wars=[];
+ for(const route of s.naval.routes)if(route.id!=='african-oil')route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
+ const route=s.naval.routes.find(r=>r.id==='african-oil'),city=s.regions.find(r=>r.id===route.to),baseline=city.civicSatisfaction;
+ const delivery=tradeArrival(s,route.id);assert.ok(delivery.marketBenefit>0);
+ assert.equal(city.civicSatisfaction,baseline+delivery.marketBenefit);
+ const support=s.naval.marketSupport[city.id];assert.equal(support.length,1);assert.equal(support[0].good,'oil');
+ assert.equal(support[0].amount,delivery.marketBenefit);assert.equal(support[0].until,s.year*12+s.month+24);
+ assert.match(tradeCard(s,route,false),/Recorded temporary civic lift.*\+2.*Earliest lot expires in 24 month/);
+ assert.match(tradeCard(s,route,true),/临时满意度收益.*\+2.*24 个月后到期/);
+ route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
+ const old=structuredClone(s);delete old.naval.marketSupport;assert.deepEqual(upgradeSave(old).naval.marketSupport,{});
+ s=upgradeSave(structuredClone(s));const restoredCity=s.regions.find(r=>r.id===city.id);
+ for(let i=1;i<24;i++){s.month++;if(s.month>12){s.month=1;s.year++}advanceNaval(s);assert.equal(restoredCity.civicSatisfaction,baseline+delivery.marketBenefit)}
+ s.month++;if(s.month>12){s.month=1;s.year++}advanceNaval(s);
+ assert.equal(restoredCity.civicSatisfaction,baseline);assert.equal(s.naval.marketSupport[city.id],undefined);
+ advanceNaval(s);assert.equal(restoredCity.civicSatisfaction,baseline,'revisiting the same month does not expire goods twice');
+});
+test('market benefit expires even after an unrelated civic decline',()=>{
+ const s=newGrandGame('senate');s.naval.pirates=[];s.wars=[];
+ for(const route of s.naval.routes)if(route.id!=='african-oil')route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
+ const route=s.naval.routes.find(r=>r.id==='african-oil'),city=s.regions.find(r=>r.id===route.to),baseline=city.civicSatisfaction;
+ const delivery=tradeArrival(s,route.id);route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
+ city.civicSatisfaction-=5;s.year+=2;advanceNaval(s);
+ assert.equal(city.civicSatisfaction,baseline-5,'expiry removes the old import lift without erasing the other change');
+ assert.equal(s.naval.marketSupport[city.id],undefined);
+});
 test('foreign market cargo transfers only paid treasury and raises the receiving city',()=>{
  const s=newGrandGame('senate');s.naval.pirates=[];
  s.naval.fleets=s.naval.fleets.filter(f=>f.id==='market-mauretania');
@@ -1112,6 +1139,14 @@ test('a delivery remains in the monthly trade report when the city reaches its d
  city.civicSatisfaction=78;fleet.ships.merchant=3;fleet.sailors=135;
  for(let i=0;i<3;i++){if(i)s.month++;advanceNaval(s)}
  assert.equal(city.civicSatisfaction,80);assert.equal(route.last.reason,'delivered');assert.equal(route.last.marketBenefit,2);
+});
+test('market reports credit only the civic lift actually received at the cap',()=>{
+ const s=newGrandGame('senate');s.naval.pirates=[];
+ for(const route of s.naval.routes)if(route.id!=='african-oil')route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
+ const city=s.regions.find(r=>r.id==='t016'),route=s.naval.routes.find(r=>r.id==='african-oil');city.civicSatisfaction=79;
+ const delivery=tradeArrival(s,route.id);
+ assert.equal(delivery.amount,1);assert.equal(delivery.marketBenefit,1);assert.equal(city.civicSatisfaction,80);
+ assert.equal(s.naval.marketSupport[city.id][0].amount,1);
 });
 test('older saves receive missing market vessels once without duplicating existing hulls',()=>{
  let s=newGrandGame('senate');s.naval.version=2;s.naval.fleets=s.naval.fleets.filter(f=>!f.id.startsWith('market-'));
