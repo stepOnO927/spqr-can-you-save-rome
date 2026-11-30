@@ -120,6 +120,7 @@ test('menu activity is not counted as engaged gameplay until a campaign starts',
  const auth={Authorization:'Bearer private-test-token'};
  const summary=async()=> (await worker.fetch(new Request('https://worker.example/admin/summary',{headers:auth}),env)).json();
  assert.equal((await summary()).totals.engaged,0);
+ assert.equal((await summary()).totals.no_gameplay,1);
  const started={...menu,sequence:3,gameStarted:true,events:[{name:'game_start',params:{campaign:'roman'}}]};
  assert.equal((await worker.fetch(sessionRequest(started),env)).status,200);
  assert.equal(sqlite.prepare('SELECT classification FROM sessions WHERE id=?').get(sessionId).classification,'engaged_gameplay_session');
@@ -133,6 +134,18 @@ test('receiver rejects oversized JSON even without a trusted content length',asy
   assert.equal(response.status,413);
   assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0);
  }finally{sqlite.close()}
+});
+
+test('receiver rejects non-boolean session status flags',async t=>{
+ const {sqlite,env}=memoryDatabase();
+ t.after(()=>sqlite.close());
+ const base={sessionId:randomUUID(),sequence:1,channel:'production',releaseVersion:'0.1.0',context:{},totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:0},turns:0,events:[]};
+ for(const key of ['gameStarted','tutorialCompleted','ended']){
+  const response=await worker.fetch(sessionRequest({...base,[key]:'false'}),env);
+  assert.equal(response.status,400,key);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0,key);
+ }
+ assert.equal((await worker.fetch(sessionRequest({...base,gameStarted:false,tutorialCompleted:false,ended:false}),env)).status,200);
 });
 
 test('rate limits reject collection before any D1 write',async t=>{
