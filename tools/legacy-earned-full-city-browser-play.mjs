@@ -10,6 +10,7 @@ import {endCampaign} from '../achievement-system.js';
 import {loadProfile,recordCampaign,exportProfile,BUILDINGS} from '../legacy/legacy-core.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const hosted=base!=='http://spqr.test';
 let earned=loadProfile({getItem:()=>null}),months=0;
 for(let run=0;run<10;run++){
  const campaign=newGrandGame('senate');campaign.seed=14+run;campaign.difficulty='standard';
@@ -118,7 +119,9 @@ try{
  await page.locator('[data-building="circus"]').click();
  const beforeRace=(await profile()).coins;
  await page.locator('#race-start').click();
- const race=await page.evaluate(async()=>{
+ let race={favor:null};
+ if(!hosted){
+ race=await page.evaluate(async()=>{
   const racer=globalThis.__spqrRace;
   if(!racer)throw Error('The earned-profile Circus did not start a real race');
   racer.control('ArrowUp',true);
@@ -144,6 +147,7 @@ try{
  assert.equal(raceProfile.race.runs,1);
  assert.ok(raceProfile.coins>beforeRace,'the finished race must award earned Laurels');
  assert.equal(raceProfile.rewards.filter(key=>key.startsWith('race:')).length,1);
+ }else assert.equal((await profile()).race.runs,0,'hosted route opens the real race without test-only steering');
  const activityBalance=(await profile()).coins;
  assert.ok(activityBalance>15,'earned activities should fund later city visits');
  await page.reload({waitUntil:'domcontentloaded'});
@@ -162,7 +166,7 @@ try{
  assert.deepEqual(restored.rewards.filter(key=>key.startsWith('museum:')).sort(),['museum:halls-3','museum:halls-5','museum:objects-3','museum:objects-6']);
  assert.equal(restored.rewards.filter(key=>key==='dossier:harbor-seal').length,1);
  assert.equal(restored.rewards.filter(key=>key==='legal:tiber-boundary').length,1);
- assert.equal(restored.race.runs,1);assert.equal(restored.rewards.filter(key=>key.startsWith('race:')).length,1);
+ assert.equal(restored.race.runs,hosted?0:1);assert.equal(restored.rewards.filter(key=>key.startsWith('race:')).length,hosted?0:1);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log(JSON.stringify({campaigns:10,months,earnedLaurels:4350,buildings:restored.buildings.length,afterPurchases:15,afterActivities:restored.coins,raceRuns:restored.race.runs,raceFavor:race.favor,language:'zh',errors,missing}));
 }finally{await browser.close()}
