@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newHanGame,loadHanSave,tick} from '../han/engine.js?v=world-main-merge-1';
-import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
+import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
 import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
 
 test('Han kingdoms have princes and appointed chancellors without becoming foreign states',()=>{
@@ -100,4 +100,57 @@ test('a succession petition lapses if its candidate dies or the kingdom is lost'
  tick(second);
  assert.equal(princelyKingdom(second,'zhao').pendingSuccession,null,'a lost kingdom does not revive an old petition');
  assert.equal(princelyKingdom(second,'zhao').princeId,null);
+});
+
+test('royal household faction strengths vary with the seed and survive old-save migration',()=>{
+ const first=newHanGame('han',{seed:49}),repeat=newHanGame('han',{seed:49}),other=newHanGame('han',{seed:50});
+ const groups=princelyKingdom(first,'huaiyang').householdFactions;
+ assert.deepEqual(groups,princelyKingdom(repeat,'huaiyang').householdFactions);
+ assert.notDeepEqual(groups,princelyKingdom(other,'huaiyang').householdFactions);
+ for(const value of Object.values(groups))assert.ok(Number.isInteger(value)&&value>=30&&value<=70);
+ const old=JSON.parse(JSON.stringify(first)),treasury=old.factions.han.treasury;
+ delete old.princelyKingdoms.huaiyang.householdFactions;
+ old.princelyKingdoms.chu.householdFactions=7;
+ const migrated=loadHanSave(old);
+ assert.equal(migrated.factions.han.treasury,treasury);
+ assert.equal(migrated.regions.find(r=>r.id==='huaiyang').owner,'han');
+ assert.ok(princelyKingdom(migrated,'huaiyang').householdFactions.courtStewards>=30);
+ assert.ok(princelyKingdom(migrated,'chu').householdFactions.localRetainers>=30);
+});
+
+test('supporting court stewards and local retainers spends the correct treasury and changes loyalty',()=>{
+ let s=newHanGame('han',{seed:49}),entry=princelyKingdom(s,'chu'),court=s.factions.han.treasury,loyalty=entry.loyalty;
+ const courtStrength=entry.householdFactions.courtStewards;
+ assert.equal(supportPrincelyHousehold(s,'chu','outsider').reason,'faction');
+ assert.equal(supportPrincelyHousehold(s,'chu','courtStewards').ok,true);
+ assert.equal(s.factions.han.treasury,court-8);
+ assert.equal(entry.householdFactions.courtStewards,Math.min(100,courtStrength+12));
+ assert.equal(entry.loyalty,loyalty+2);
+ assert.equal(supportPrincelyHousehold(s,'chu','localRetainers').reason,'recent');
+ s=loadHanSave(JSON.parse(JSON.stringify(s)));entry=princelyKingdom(s,'chu');
+ assert.equal(entry.lastHouseholdSupport.faction,'courtStewards');
+ assert.equal(supportPrincelyHousehold(s,'chu','courtStewards').reason,'recent');
+ const huaiyang=princelyKingdom(s,'huaiyang'),site=s.regions.find(r=>r.id==='huaiyang');
+ assert.equal(grantPrincelyPatronage(s,'huaiyang').ok,true);
+ const beforeFunds=huaiyang.householdTreasury,beforeLocal=site.loyalty,beforeRoyal=huaiyang.loyalty;
+ assert.equal(supportPrincelyHousehold(s,'huaiyang','localRetainers').ok,true);
+ assert.equal(huaiyang.householdTreasury,beforeFunds-3);
+ assert.equal(site.loyalty,Math.min(100,beforeLocal+5));
+ assert.equal(huaiyang.loyalty,beforeRoyal-2);
+ assert.equal(princelyKingdom(s,'zhao').householdFactions,undefined);
+ assert.equal(supportPrincelyHousehold(s,'zhao','courtStewards').reason,'vacant');
+});
+
+test('household balance affects monthly royal loyalty without transferring command or title',()=>{
+ const base=newHanGame('han',{seed:49}),court=loadHanSave(JSON.parse(JSON.stringify(base))),local=loadHanSave(JSON.parse(JSON.stringify(base)));
+ for(const s of [court,local])s.regions.find(r=>r.id==='huaiyang').loyalty=60;
+ Object.assign(princelyKingdom(court,'huaiyang').householdFactions,{courtStewards:80,localRetainers:20});
+ Object.assign(princelyKingdom(local,'huaiyang').householdFactions,{courtStewards:20,localRetainers:80});
+ tick(court);tick(local);
+ assert.equal(princelyKingdom(court,'huaiyang').loyalty-princelyKingdom(local,'huaiyang').loyalty,2);
+ for(const s of [court,local]){
+  assert.equal(s.regions.find(r=>r.id==='huaiyang').owner,'han');
+  assert.equal(princelyKingdom(s,'huaiyang').militaryCommand,'imperial');
+  assert.equal(princelyKingdom(s,'huaiyang').foreignRelations,'imperial');
+ }
 });
