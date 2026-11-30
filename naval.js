@@ -185,7 +185,7 @@ function tradeExposure(s,route,zone,buyer,seller){
  // Only operational warships at sea can protect or seize a merchant vessel.
  // A saved order must not give a bonus after its crew or hull is lost.
  const operational=f=>f.zone===zone&&!f.port&&!f.reserve&&!f.mobilizing&&blockadePower(f)>0;
- const escorts=s.naval.fleets.filter(f=>operational(f)&&['patrol','escort'].includes(f.order?.kind)&&!atWar(s,f.owner,buyer)&&!atWar(s,f.owner,seller));
+ const escorts=s.naval.fleets.filter(f=>operational(f)&&(f.order?.kind==='patrol'||f.order?.kind==='escort'&&f.order.target===route.id)&&!atWar(s,f.owner,buyer)&&!atWar(s,f.owner,seller));
  const raiders=s.naval.fleets.filter(f=>operational(f)&&f.order?.kind==='raid'&&f.order.target===route.id&&f.owner!==buyer&&f.owner!==seller&&hostileTradeRoute(s,f.owner,route));
  const security=Math.max(0,Math.min(100,100-piracy+escorts.length*16-raiders.length*28+(activeEffects(s,buyer).navalSecurity||0)+navalJobEffect(s,buyer,'harbor',route.to)*4-(atWar(s,buyer,seller)?35:0)));
  return {security,piracy,pirates,raiders};

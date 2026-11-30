@@ -2200,6 +2200,25 @@ test('an uncrewed patrol cannot improve merchant security',()=>{
  assert.equal(route(s).last.security,route(baseline).last.security,'an empty warship cannot give a convoy a security bonus');
 });
 
+test('a route escort protects its contracted shipment without granting a blanket sea-zone bonus',()=>{
+ const s=newGrandGame('senate'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ s.naval.routes=s.naval.routes.filter(route=>['egypt-italy','egypt-papyrus'].includes(route.id));
+ s.factions.senate.food=0;s.factions.senate.treasury=500;
+ Object.assign(s.naval.pirates[0],{zone:'alexandrian',ships:1,pressure:20});
+ s.naval.pirates[1].ships=0;s.naval.pirates[1].pressure=0;
+ fleet.port=null;fleet.zone='alexandrian';
+ assert.equal(orderFleet(s,'senate',fleet.id,'escort','egypt-italy').ok,true);
+ advanceNaval(s);
+ const grain=s.naval.routes.find(route=>route.id==='egypt-italy').last;
+ const papyrus=s.naval.routes.find(route=>route.id==='egypt-papyrus').last;
+ const localPressure=s.naval.pirates.find(p=>p.zone==='alexandrian').pressure;
+ assert.equal(grain.reason,'enroute');assert.equal(papyrus.reason,'enroute');
+ assert.equal(grain.security,Math.min(100,100-localPressure+16),'the chosen grain route receives escort protection');
+ assert.equal(papyrus.security,100-localPressure,'another route in the same water gains only genuine zone-wide pirate suppression');
+ const loaded=upgradeSave(structuredClone(s));
+ assert.equal(loaded.naval.fleets.find(f=>f.id===fleet.id).order.target,'egypt-italy');
+});
+
 test('an uncrewed raiding fleet cannot seize merchant cargo',()=>{
  const s=newGrandGame('caesar'),raider=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
  s.factions.senate.food=0;s.factions.senate.treasury=500;
