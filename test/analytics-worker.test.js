@@ -294,7 +294,7 @@ test('dashboard distinguishes opening a campaign from meaningful play and comple
   const sessionId=ids[key];
   assert.equal((await submit({...base,sessionId,gameStarted:true,ended:key==='ended',totals:{...base.totals,actions:1},events:[{name:'game_start',params:{campaign:'roman'}}]})).status,200);
  }
- sqlite.prepare('UPDATE sessions SET last_seen=? WHERE id=?').run(Date.now()-360000,ids.stale);
+ sqlite.prepare('UPDATE sessions SET first_seen=?,last_seen=? WHERE id=?').run(Date.now()-380000,Date.now()-360000,ids.stale);
  const auth={Authorization:'Bearer private-test-token'};
  const report=async()=> (await worker.fetch(new Request('https://worker.example/admin/summary',{headers:auth}),env)).json();
  let data=await report();
