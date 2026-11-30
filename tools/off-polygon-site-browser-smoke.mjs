@@ -1,11 +1,13 @@
 // Click ancient city anchors whose approximate source catchments miss them.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {newGrandGame} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const capture=process.env.SPQR_ANCHOR_SCREENSHOT==='1',captureDir=resolve(root,'outputs/off-polygon-site-review');
+if(capture)await mkdir(captureDir,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
 page.setDefaultNavigationTimeout(90000);
@@ -32,6 +34,7 @@ try{
   assert.match(await marker.getAttribute('aria-label'),/Inspect/);
   const visible=await marker.evaluate(el=>{const a=el.getBoundingClientRect(),b=document.querySelector('.map-wrap').getBoundingClientRect();return a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.bottom});
   assert.ok(visible,`${id}: territory picker must bring the city marker into view`);
+  if(capture)await page.screenshot({path:resolve(captureDir,`${id}.png`)});
   await page.locator('.grand-area[data-map-group="cisalpine"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
   assert.equal(await page.locator('#region-choice').inputValue(),'cisalpine');
   await marker.locator('circle').click({force:true});

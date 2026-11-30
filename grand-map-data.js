@@ -45,7 +45,7 @@ gaul|Lutetia|卢泰提亚|2.3520|48.8560|plain|river,road,grain
 gaul|Durocortorum|杜罗科尔托鲁姆|4.0310|49.2580|plain|road,grain
 gaul|Vesontio|维松提奥|6.0250|47.2380|hills|river,road,metal
 gaul|Burdigala|布尔迪加拉|-.5790|44.8378|plain|port,river,grain
-gaul|Tolosa|托洛萨|1.4440|43.6040|plain|road,river,grain
+narbo|Tolosa|托洛萨|1.4440|43.6040|plain|road,river,grain
 gaul|Samarobriva|萨马罗布里瓦|2.3000|49.8900|plain|river,road,grain
 narbo|Narbo|纳博|3.0030|43.1840|plain|port,road,grain
 narbo|Massilia|马西利亚|5.3698|43.2965|plain|port,road,grain
@@ -130,7 +130,11 @@ africa|Cyrene|昔兰尼|21.8583|32.8250|hills|road,grain,hellenic`;
 const parsed=rows.split('\n').map((line,index)=>{const [macro,en,zh,lon,lat,terrain,tags]=line.split('|');return {id:index===0?macro:`t${String(index+1).padStart(3,'0')}`,macro,site:[en,zh],lon:Number(lon),lat:Number(lat),terrain,tags:tags.split(',')}});
 // The first item in each group keeps the legacy identifier so characters,
 // reports and objectives can be mapped without altering their meaning.
-for(const macro of new Set(parsed.map(x=>x.macro))){const first=parsed.find(x=>x.macro===macro);first.id=macro}
+for(const macro of new Set(parsed.map(x=>x.macro))){
+ const legacyAnchor=macro==='narbo'?'Narbo':null;
+ const first=parsed.find(x=>x.macro===macro&&(!legacyAnchor||x.site[0]===legacyAnchor));
+ first.id=macro;
+}
 export const GRAND_SITES=parsed;
 export const GRAND_GROUPS=Object.fromEntries([...new Set(parsed.map(x=>x.macro))].map(id=>[id,parsed.filter(x=>x.macro===id)]));
 const point=(lon,lat)=>({x:(lon+12)/62*1200,y:(55-lat)/31*650});

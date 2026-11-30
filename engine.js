@@ -99,6 +99,11 @@ function migrateCyrene(s){
  cyrene.integration=leptis.integration;
  s.regions.push(cyrene);
 }
+function migrateTolosa(s){
+ if(!s.grandMap)return;
+ const tolosa=s.regions.find(r=>r.id==='t041'&&r.city==='Tolosa');
+ if(tolosa?.macro==='gaul')tolosa.macro='narbo';
+}
 export function upgradeSave(s){
  if(!s.legacyRunId)s.legacyRunId=importedRunId(s);
  if(s.year===0)s.year=1;
@@ -111,7 +116,7 @@ export function upgradeSave(s){
  }
  if(s.victory&&!s.campaignOutcome)s.campaignOutcome={kind:'military',winner:s.player,loser:s.player==='caesar'?'senate':'caesar',year:s.year,month:s.month,legacy:true};
  if(romanCivilResult(s)&&isWar(s,'caesar','senate'))concludePeace(s,'caesar','senate');
- migrateRegionalPowers(s);migrateCyrene(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
+ migrateRegionalPowers(s);migrateCyrene(s);migrateTolosa(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
 }
 
 export function previewMarch(s,armyId,destination){

@@ -67,7 +67,44 @@ for(const site of GRAND_SITES.filter(site=>!features.some(feature=>feature.prope
  }
  if(parts.length)features.push({type:'Feature',properties:{id:site.id,macro:site.macro,site:site.site[0],source:'GSHHG modern land + approximate settlement catchment',boundary:'uncertain gameplay catchment, not an ancient administrative border'},geometry:{type:'MultiPolygon',coordinates:parts}});
 }
-const rounded=features.map(feature=>({...feature,geometry:{...feature.geometry,coordinates:feature.geometry.coordinates.map(polygon=>polygon.map(ring=>ring.map(point=>point.map(value=>Number(value.toFixed(5))))))}}));
+// Some coarse source outlines stop short of independently documented Roman
+// settlements. Retain the attested site coordinates and add a small, land-only
+// operational catchment. These are explicitly gameplay boundaries, not claims
+// about the exact extent of an ancient province.
+const documentedCatchments=new Map([
+ ['t003',.68], // Aquileia: Pleiades 187290 / Digital Atlas of the Roman Empire.
+ ['t069',.50], // Metellinum: the coarse Hispania outline misses the city.
+ ['t116',.72], // Damascus: Pleiades 678106 / Digital Atlas of the Roman Empire.
+]);
+for(const [id,radius] of documentedCatchments){
+ const site=GRAND_SITES.find(candidate=>candidate.id===id),target=features.find(feature=>feature.properties.id===id);
+ if(!target)throw new Error(`Missing historical cell for ${id}`);
+ const point=[site.lon,site.lat];
+ if(target.geometry.coordinates.some(polygon=>insideRing(point,polygon[0])&&!polygon.slice(1).some(hole=>insideRing(point,hole))))continue;
+ const circle=Array.from({length:24},(_,i)=>{const angle=i*2*Math.PI/24;return [site.lon+Math.cos(angle)*radius/xScale,site.lat+Math.sin(angle)*radius]});
+ const extent=[Math.min(...circle.map(p=>p[0])),Math.min(...circle.map(p=>p[1])),Math.max(...circle.map(p=>p[0])),Math.max(...circle.map(p=>p[1]))];
+ const nearby=GRAND_SITES.filter(other=>Math.hypot((other.lon-site.lon)*xScale,other.lat-site.lat)<radius*2.5);
+ const patches=[];
+ for(const land of landFeatures){
+  const b=land.bounds;if(b[2]<extent[0]||b[0]>extent[2]||b[3]<extent[1]||b[1]>extent[3])continue;
+  const clipped=polygonClipping.intersection(land.polygons,[circle]);
+  if(clipped.length)patches.push(...partition(clipped,site,nearby));
+ }
+ if(!patches.some(polygon=>insideRing(point,polygon[0])&&!polygon.slice(1).some(hole=>insideRing(point,hole))))throw new Error(`Land catchment misses ${id}`);
+ target.geometry.coordinates=polygonClipping.union(target.geometry.coordinates,patches);
+ target.properties.source+='; GSHHG land-clipped settlement catchment';
+ for(const feature of features.filter(feature=>feature!==target))feature.geometry.coordinates=polygonClipping.difference(feature.geometry.coordinates,patches);
+}
+function roundRing(ring){
+ const points=[];
+ for(const point of ring){
+  const rounded=point.map(value=>Number(value.toFixed(5)));
+  if(!points.length||points.at(-1)[0]!==rounded[0]||points.at(-1)[1]!==rounded[1])points.push(rounded);
+ }
+ if(points.length>1&&(points.at(-1)[0]!==points[0][0]||points.at(-1)[1]!==points[0][1]))points.push([...points[0]]);
+ return points;
+}
+const rounded=features.map(feature=>({...feature,geometry:{...feature.geometry,coordinates:feature.geometry.coordinates.map(polygon=>polygon.map(roundRing))}}));
 const output={type:'FeatureCollection',features:rounded};
 const destination=resolve(root,process.env.SPQR_GRAND_POLYGON_OUTPUT||'grand-territory-polygons.js');
 await writeFile(destination,`// Derived from the existing AWMC / Cliopatria historical outlines.\n// Internal lines are approximate gameplay partitions from settlement anchors.\nexport default ${JSON.stringify(output)};\n`);

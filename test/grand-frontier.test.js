@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame} from '../engine.js';
+import {newGrandGame,upgradeSave} from '../engine.js';
 import {drawMap,grandSharedEdges} from '../map.js';
 
 const render=(state,mode)=>drawMap(state,{selectedRegion:null,selectedArmy:null,mode,lang:'en',view:[0,0,1200,650]});
@@ -21,10 +21,24 @@ test('grand map shows only changing faction frontiers in political and terrain m
  assert.ok(frontierCount(render(state,'terrain'))>0,'a changed territory redraws its new frontier');
 });
 
-test('the selected ancient place keeps an inspectable map marker even when its source cell misses the anchor',()=>{
+test('the selected ancient place keeps an inspectable highlighted map marker',()=>{
  const state=newGrandGame('senate');
  for(const id of ['t003','t069','t106','t116']){
   const html=drawMap(state,{selectedRegion:id,selectedArmy:null,mode:'political',lang:'en',view:[0,0,1200,650]});
-  assert.match(html,new RegExp(`class="grand-place" data-site="${id}" data-map-group="${id}" role="button" tabindex="0"`));
+  assert.match(html,new RegExp(`class="grand-place selected" data-site="${id}" data-map-group="${id}" role="button" tabindex="0"`));
  }
+});
+
+test('Tolosa is Transalpine while an older save keeps its territory and command',()=>{
+ const state=newGrandGame('senate'),tolosa=state.regions.find(region=>region.id==='t041');
+ assert.equal(tolosa.city,'Tolosa');
+ assert.equal(tolosa.macro,'narbo');
+ assert.equal(state.regions.find(region=>region.id==='narbo').city,'Narbo');
+ const old=JSON.parse(JSON.stringify(state));
+ const olderTolosa=old.regions.find(region=>region.id==='t041');
+ olderTolosa.macro='gaul';olderTolosa.owner='senate';olderTolosa.population=12345;
+ const loaded=upgradeSave(old),restored=loaded.regions.find(region=>region.id==='t041');
+ assert.equal(restored.macro,'narbo');
+ assert.equal(restored.owner,'senate');
+ assert.equal(restored.population,12345);
 });

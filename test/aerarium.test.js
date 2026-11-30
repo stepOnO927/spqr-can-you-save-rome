@@ -11,13 +11,14 @@ test('Rome public reserve requires actual control and one wartime decision',()=>
  const rome=region(s,'roma');rome.owner='caesar';
  const plan=aerariumPlan(s,'caesar'),f=s.factions.caesar;
  assert.equal(plan.income,85);
- const before={cash:f.treasury,legitimacy:f.legitimacy,loyalty:rome.loyalty,satisfaction:rome.civicSatisfaction,monthly:nationalBudget(s,'caesar').projectedNet};
+ const before={cash:f.treasury,legitimacy:f.legitimacy,loyalty:rome.loyalty,satisfaction:rome.civicSatisfaction,monthly:nationalBudget(s,'caesar').projectedNet,tax:nationalBudget(s,'caesar').tax};
  assert.deepEqual(seizeAerarium(s,'caesar'),{ok:true,income:85});
  assert.equal(f.treasury,before.cash+85);
  assert.equal(f.legitimacy,before.legitimacy-8);
  assert.equal(rome.loyalty,before.loyalty-6);
  assert.equal(rome.civicSatisfaction,before.satisfaction-6);
- assert.equal(nationalBudget(s,'caesar').projectedNet,before.monthly-1,'lower Roman loyalty changes actual monthly tax');
+ assert.ok(nationalBudget(s,'caesar').tax<before.tax,'lower Roman loyalty reduces actual tax before monthly rounding');
+ assert.ok(nationalBudget(s,'caesar').projectedNet<=before.monthly,'seizing the reserve cannot increase recurring income');
  assert.deepEqual(s.aerariumSeizure,{owner:'caesar',year:-49,month:1,income:85,legitimacyLoss:8,loyaltyLoss:6,satisfactionLoss:6});
  assert.equal(seizeAerarium(s,'caesar').reason,'claimed');
  assert.match(eventText(s,s.campaignEvents.find(e=>e.type==='aerariumSeizure'),'en').description,/85 treasury/);
