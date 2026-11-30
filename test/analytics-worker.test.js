@@ -262,8 +262,8 @@ test('engaged-player metrics exclude suspected automation while retaining its ev
   assert.equal((await submit({...base,sessionId})).status,200);
   sqlite.prepare('UPDATE sessions SET first_seen=? WHERE id=?').run(Date.now()-150000,sessionId);
  }
- const player={...base,sessionId:playerId,sequence:2,gameStarted:true,totals:{pageMs:140000,foregroundMs:130000,activeMs:125000,actions:5},events:[{name:'game_start',params:{campaign:'roman'}}]};
- const suspect={...base,sessionId:suspectId,sequence:2,gameStarted:true,totals:{pageMs:140000,foregroundMs:100000,activeMs:80000,actions:500},clientSignals:['webdriver'],events:[{name:'game_start',params:{campaign:'roman'}}]};
+ const player={...base,sessionId:playerId,sequence:2,gameStarted:true,tutorialCompleted:true,turns:3,context:{campaign:'roman',civilization:'caesar',difficulty:'standard'},totals:{pageMs:140000,foregroundMs:130000,activeMs:125000,actions:5},events:[{name:'game_start',params:{campaign:'roman'}},{name:'turn_advanced',params:{}},{name:'battle_completed',params:{}},{name:'campaign_victory',params:{}}]};
+ const suspect={...base,sessionId:suspectId,sequence:2,gameStarted:true,turns:10,context:{campaign:'roman',civilization:'senate',difficulty:'expert'},totals:{pageMs:140000,foregroundMs:100000,activeMs:80000,actions:500},clientSignals:['webdriver'],events:[{name:'game_start',params:{campaign:'roman'}},{name:'battle_completed',params:{}}]};
  assert.equal((await submit(player)).status,200);
  assert.equal((await submit(suspect)).status,200);
  assert.equal(sqlite.prepare('SELECT classification FROM sessions WHERE id=?').get(playerId).classification,'engaged_gameplay_session');
@@ -276,9 +276,22 @@ test('engaged-player metrics exclude suspected automation while retaining its ev
  assert.equal(report.totals.avg_active_ms,102500);
  assert.equal(report.totals.avg_engaged_active_ms,125000);
  assert.equal(report.totals.median_engaged_active_ms,125000);
+ assert.equal(report.playerJourney.recorded_sessions,1);
+ assert.equal(report.playerJourney.campaign_started,1);
+ assert.equal(report.playerJourney.first_turn,1);
+ assert.equal(report.playerJourney.third_turn,1);
+ assert.equal(report.playerJourney.battle_sessions,1);
+ assert.equal(report.playerJourney.concluded_campaigns,1);
+ assert.equal(report.playerJourney.tutorial_completed,1);
+ assert.deepEqual(report.playerCivilizations.map(x=>x.civilization),['caesar']);
+ assert.deepEqual(report.playerDifficulties.map(x=>x.difficulty),['standard']);
+ assert.equal(report.playerEvents.find(x=>x.name==='battle_completed').count,1);
+ assert.equal(report.events.find(x=>x.name==='battle_completed').count,2);
  assert.equal(report.recent.length,2);
  const page=await (await worker.fetch(new Request('https://worker.example/admin',{headers:auth}),env)).text();
  assert.match(page,/Suspected automation/);
+ assert.match(page,/Journey milestones/);
+ assert.match(page,/Selected civilizations \(non-flagged starts\)/);
  assert.match(page,/webdriver_claim/);
  assert.match(page,/impossible_action_rate/);
 });
