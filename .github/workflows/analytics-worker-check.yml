@@ -33,3 +33,17 @@ jobs:
         env:
           CI: 'true'
         run: npx --yes wrangler@4.157.0 deploy --dry-run --outdir ../worker-preflight
+      - name: Exercise live Worker requests against a local D1 database
+        working-directory: analytics-worker
+        env:
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.157.0 d1 execute DB --local --file=schema.sql --persist-to ../worker-smoke-state --yes
+          npx --yes wrangler@4.157.0 dev --local --ip 127.0.0.1 --port 8787 --persist-to ../worker-smoke-state --var ADMIN_TOKEN:cloud-smoke-only > ../worker-smoke.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          if ! node live-smoke.mjs; then
+            cat ../worker-smoke.log
+            exit 1
+          fi
