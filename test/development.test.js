@@ -24,6 +24,20 @@ test('construction costs use the selected language for material names',()=>{
  assert.match(constructionPanel(state,'zh',site),/3个月 · 石材 2 · 木材 1/);
 });
 
+test('national effect totals omit nonexistent discounts and show completed building discounts',()=>{
+ const state=newGrandGame('senate');
+ assert.equal(activeEffects(state,'senate').researchDiscount,undefined);
+ assert.equal(activeEffects(state,'senate').constructionDiscount,undefined);
+ assert.doesNotMatch(ideasPanel(state,'en'),/Research discount 0\.0%|Construction discount 0\.0%/);
+ assert.match(ideasPanel(state,'en'),/No active national effects yet/);
+ assert.match(ideasPanel(state,'zh'),/尚无生效的国家加成/);
+ const city=region(state,'roma');city.buildings.push('library');
+ assert.equal(activeEffects(state,'senate').researchDiscount,3);
+ assert.match(ideasPanel(state,'en'),/Research discount \+3/);
+ assert.match(ideasPanel(state,'zh'),/研究折扣 \+3/);
+ assert.doesNotMatch(ideasPanel(state,'en'),/No active national effects yet/);
+});
+
 test('unworked hills have a bounded collection rate while a paid quarry adds full output',()=>{
  const state=newGrandGame('senate'),d=development(state,'senate');
  const site=state.regions.find(r=>r.owner==='senate'&&r.terrain==='hills'&&!r.buildings.includes('quarry'));

@@ -329,7 +329,7 @@ export function researchTerms(s,owner,branch,id){
 export function activeEffects(s,id){
   const d=development(s,id),result={};if(!d)return result;
   for(const ideaId of Object.values(d.slots).flat().filter(Boolean))for(const [key,value] of Object.entries(IDEAS.find(i=>i.id===ideaId)?.effects||{}))result[key]=(result[key]||0)+value;
-  for(const r of s.regions.filter(x=>x.owner===id))for(const buildingId of r.buildings){const e=BUILDINGS.find(x=>x.id===buildingId)?.effects||{};for(const key of ['researchDiscount','constructionDiscount'])result[key]=(result[key]||0)+(e[key]||0)}
+  for(const r of s.regions.filter(x=>x.owner===id))for(const buildingId of r.buildings){const e=BUILDINGS.find(x=>x.id===buildingId)?.effects||{};for(const key of ['researchDiscount','constructionDiscount'])if(e[key])result[key]=(result[key]||0)+e[key]}
   return result;
 }
 export function taxReviewExpense(s,owner){
