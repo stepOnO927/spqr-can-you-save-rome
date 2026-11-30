@@ -127,6 +127,32 @@ try {
   assert.equal(staffed.factions.caesar.treasury,appointment.treasury-5);
   assert.equal(staffed.world.localAdministrators['ravenna-farms'].person,appointment.candidateId);
   assert.equal(staffed.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms').village.localIssue,null);
+  const political=await page.evaluate(async()=>{
+    const {newGame}=await import('/engine.js?v=world-main-merge-1');
+    const {advanceVillages}=await import('/local-villages.js');
+    const state=newGame('caesar'),site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms');
+    site.legalSovereign='senate';site.administrativeStatus='occupied';site.resistance=50;
+    Object.assign(site.village,{road:1,storedFood:0,satisfaction:65,security:65});
+    state.month=6;advanceVillages(state);
+    const letter=state.mail.messages.find(mail=>mail.context?.issue==='political_dispute');
+    if(!letter)throw Error('political dispute petition missing');
+    letter.delivery='received';
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+    return {treasury:state.factions.caesar.treasury};
+  });
+  await page.reload();await page.locator('#mail-open').click();
+  assert.match(await page.locator('.mail-letter').innerText(),/Local council dispute in/);
+  const assembly=page.locator('[data-mail-reply="fund_village_assembly"]');
+  await assembly.click();
+  if(await assembly.count())await assembly.click();
+  await page.locator('#mail-close').click();
+  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+  const reconciled=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  const reconciledVillage=reconciled.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms');
+  assert.equal(reconciled.factions.caesar.treasury,political.treasury-6);
+  assert.equal(reconciledVillage.resistance,40);
+  assert.equal(reconciledVillage.legalSovereign,'senate');
+  assert.equal(reconciledVillage.village.localIssue,null);
   assert.deepEqual(errors,[]);
-  console.log('Village mail funds a road, council mediation, a protection wall and an eligible local administrator; minor developments appear in the half-year digest.');
+  console.log('Village mail funds a road, family mediation, a protection wall, an eligible administrator and a political assembly without changing legal title; minor developments appear in the half-year digest.');
 } finally {await browser.close()}

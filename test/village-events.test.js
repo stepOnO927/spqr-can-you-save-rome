@@ -261,3 +261,52 @@ test('an appointment petition cannot appoint a departed candidate or overrule lo
   assert.equal(replyToLetter(appointed.state,appointed.letter.id,'appoint_village_official',{appointLocalAdministrator}).reason,'changed_state');
   assert.equal(appointed.letter.responses.length,0);
 });
+
+function disputedVillage(player='caesar') {
+  const state=newGame(player),site=localEntity(state,'ravenna-farms'),v=site.village;
+  site.legalSovereign='senate';site.administrativeStatus='occupied';site.resistance=50;
+  Object.assign(v,{road:1,storedFood:0,satisfaction:65,security:65});
+  state.month=6;advanceVillages(state);
+  return {state,site,v,letter:state.mail.messages.find(mail=>mail.context?.issue==='political_dispute')};
+}
+
+test('an occupied village can fund a local political assembly without acquiring legal title',()=>{
+  const {state,site,v,letter}=disputedVillage();
+  assert.equal(v.lastEvent.kind,'political_dispute');
+  assert.equal(v.localIssue,'political_dispute');
+  assert.equal(v.satisfaction,63);
+  assert.ok(letter);
+  assert.deepEqual(letter.options,['fund_village_assembly','decline']);
+  assert.match(letter.body[0],/does not transfer legal title/);
+  assert.equal(state.mail.messages.some(mail=>mail.context?.kind==='village_digest'),false);
+  letter.delivery='received';
+  const treasury=state.factions.caesar.treasury;
+  state.factions.caesar.treasury=5;
+  assert.equal(replyToLetter(state,letter.id,'fund_village_assembly',{}).reason,'treasury');
+  assert.equal(letter.responses.length,0);
+  state.factions.caesar.treasury=treasury;
+  assert.equal(replyToLetter(state,letter.id,'fund_village_assembly',{}).ok,true);
+  assert.equal(state.factions.caesar.treasury,treasury-6);
+  assert.equal(site.resistance,40);
+  assert.deepEqual([v.satisfaction,v.security,v.localIssue],[67,67,null]);
+  assert.equal(site.legalSovereign,'senate');
+  assert.equal(site.controller,'caesar');
+  const loaded=upgradeSave(structuredClone(state));
+  assert.equal(localEntity(loaded,site.id).resistance,40);
+  assert.equal(inspectState(loaded).filter(item=>item.code==='invalid-village-event').length,0);
+});
+
+test('an old political petition cannot execute after the village is integrated or changes hands',()=>{
+  const integrated=disputedVillage();
+  integrated.letter.delivery='received';
+  integrated.site.legalSovereign='caesar';integrated.site.administrativeStatus='integrated';
+  assert.equal(replyToLetter(integrated.state,integrated.letter.id,'fund_village_assembly',{}).reason,'changed_state');
+  assert.equal(integrated.letter.responses.length,0);
+  const conquered=disputedVillage();
+  conquered.letter.delivery='received';
+  conquered.state.regions.find(region=>region.id===conquered.site.theater).owner='senate';
+  assert.equal(replyToLetter(conquered.state,conquered.letter.id,'fund_village_assembly',{}).reason,'changed_state');
+  const foreign=disputedVillage('senate');
+  assert.equal(foreign.letter,undefined);
+  assert.equal(foreign.state.mail.messages.some(mail=>mail.context?.kind==='village_digest'),false);
+});

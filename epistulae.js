@@ -308,6 +308,15 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       village.satisfaction=Math.min(100,village.satisfaction+8);
       village.security=Math.min(100,village.security+6);
       village.localIssue=null;
+    } else if(choice==='fund_village_assembly') {
+      if(m.context.issue!=='political_dispute')return {ok:false,reason:'unavailable'};
+      if(entity.legalSovereign===s.player||!['occupied','administered'].includes(entity.administrativeStatus)||(entity.resistance||0)<=25)return {ok:false,reason:'changed_state'};
+      if(s.factions[s.player].treasury<6)return {ok:false,reason:'treasury'};
+      s.factions[s.player].treasury-=6;
+      entity.resistance=Math.max(0,(entity.resistance||0)-10);
+      village.satisfaction=Math.min(100,village.satisfaction+4);
+      village.security=Math.min(100,village.security+2);
+      village.localIssue=null;
     } else if(choice==='decline') village.satisfaction=Math.max(0,village.satisfaction-2);
   } else if (m.context?.kind === 'strongman_charter_request') {
     const place=s.regions.find(r=>r.id===m.source&&r.owner===s.player&&r.owner===m.context.host);
