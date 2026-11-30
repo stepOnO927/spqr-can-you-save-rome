@@ -37,17 +37,29 @@ async function newPage() {
     snapshot: window.__SPQR_ANALYTICS?.snapshot(),
     doNotTrack: navigator.doNotTrack,
     globalPrivacyControl: navigator.globalPrivacyControl,
-    settings: (await import('./analytics-settings.js')).analyticsSettings
+    settings: (await import('./analytics-settings.js')).analyticsSettings,
+    readyState: document.readyState,
+    testMode: window.__SPQR_TEST_MODE,
+    versionCount: document.querySelectorAll('.spqr-version').length,
+    promptCount: document.querySelectorAll('.spqr-analytics-prompt').length,
+    promptDisplay: document.querySelector('.spqr-analytics-prompt') && getComputedStyle(document.querySelector('.spqr-analytics-prompt')).display
   }));
   console.log('Staging analytics diagnostics:', JSON.stringify(diagnostics));
   const prompt = page.locator('.spqr-analytics-prompt');
-  await prompt.waitFor({ timeout: 10000 });
-  return { context, page, posts, prompt };
+  const openPrivacy = async () => {
+    if (await prompt.isVisible()) await prompt.click();
+    else {
+      await page.locator('.spqr-version').click();
+      await page.locator('.spqr-release-privacy').click();
+    }
+    await page.locator('.spqr-analytics-privacy').waitFor({ timeout: 10000 });
+  };
+  return { context, page, posts, openPrivacy };
 }
 
 try {
   const allowed = await newPage();
-  await allowed.prompt.click();
+  await allowed.openPrivacy();
   const delivered = allowed.page.waitForResponse(
     response => response.url() === endpoint && response.request().method() === 'POST',
     { timeout: 30000 }
@@ -63,7 +75,7 @@ try {
   await allowed.context.close();
 
   const denied = await newPage();
-  await denied.prompt.click();
+  await denied.openPrivacy();
   await denied.page.locator('.spqr-analytics-privacy button').nth(1).click();
   await denied.page.waitForTimeout(6000);
   assert.equal(denied.posts.length, 0, 'Declined session sent analytics data');
