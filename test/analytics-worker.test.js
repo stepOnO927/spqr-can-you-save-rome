@@ -323,3 +323,43 @@ test('dashboard distinguishes opening a campaign from meaningful play and comple
  const page=await (await worker.fetch(new Request('https://worker.example/admin',{headers:auth}),env)).text();
  assert.match(page,/Ended or inactive after opening campaign/);
 });
+
+test('suspected automation stays excluded when a later checkpoint omits its original signal',async t=>{
+ const {sqlite,env}=memoryDatabase();
+ t.after(()=>sqlite.close());
+ const sessionId=randomUUID();
+ const base={
+  sessionId,sequence:1,channel:'production',releaseVersion:'0.1.0',
+  context:{campaign:'roman',civilization:'caesar',difficulty:'standard'},
+  totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:0},
+  gameStarted:false,tutorialCompleted:false,turns:0,events:[]
+ };
+ const submit=data=>worker.fetch(sessionRequest(data),env);
+ assert.equal((await submit(base)).status,200);
+ sqlite.prepare('UPDATE sessions SET first_seen=? WHERE id=?').run(Date.now()-150000,sessionId);
+ const suspected={
+  ...base,sequence:2,gameStarted:true,turns:3,
+  totals:{pageMs:140000,foregroundMs:120000,activeMs:80000,actions:500},
+  clientSignals:['webdriver'],
+  events:[{name:'game_start',params:{campaign:'roman'}}]
+ };
+ assert.equal((await submit(suspected)).status,200);
+ const before=sqlite.prepare('SELECT classification,confidence,reasons FROM sessions WHERE id=?').get(sessionId);
+ assert.equal(before.classification,'likely_automation');
+ assert.deepEqual(JSON.parse(before.reasons),['webdriver_claim','impossible_action_rate']);
+ const later={
+  ...suspected,sequence:3,clientSignals:[],
+  totals:{pageMs:145000,foregroundMs:135000,activeMs:125000,actions:500},
+  events:[{name:'turn_advanced',params:{campaign:'roman'}}]
+ };
+ assert.equal((await submit(later)).status,200);
+ const after=sqlite.prepare('SELECT classification,confidence,reasons FROM sessions WHERE id=?').get(sessionId);
+ assert.deepEqual(after,before);
+ const report=await (await worker.fetch(new Request('https://worker.example/admin/summary',{
+  headers:{Authorization:'Bearer private-test-token'}
+ }),env)).json();
+ assert.equal(report.totals.suspected_automation,1);
+ assert.equal(report.totals.engaged,0);
+ assert.equal(report.playerJourney.recorded_sessions,0);
+ assert.equal(report.playerEvents.length,0);
+});

@@ -44,7 +44,12 @@ async function collect(request,env){
   const foreground=Math.max(current?.foreground_ms||0,Math.min(t.foregroundMs,page));
   const active=Math.max(current?.active_ms||0,Math.min(t.activeMs,foreground));
   const record={first_seen:first,last_seen:now,page_ms:page,foreground_ms:foreground,active_ms:active,actions:Math.max(current?.actions||0,t.actions),turns:Math.max(current?.turns||0,body.turns),game_started:!!(current?.game_started||body.gameStarted)};
-  const classification=classify(record,body.clientSignals);
+  const observedClassification=classify(record,body.clientSignals);
+  // A later checkpoint may omit the original browser signal. Keep the server-observed
+  // automation verdict and its evidence instead of counting that session as a player.
+  const classification=current?.classification==='likely_automation'&&observedClassification.category!=='likely_automation'
+    ? {category:'likely_automation',confidence:current.confidence,reasons:JSON.parse(current.reasons||'[]')}
+    : observedClassification;
   const context=body.context;
   const binds=[body.sessionId,body.channel,clean(body.releaseVersion),first,now,body.sequence,page,foreground,active,record.actions,record.turns,record.game_started?1:0,body.tutorialCompleted?1:0,body.ended?1:0,clean(context.campaign),clean(context.civilization),clean(context.difficulty),classification.category,classification.confidence,JSON.stringify(classification.reasons)];
   const insertSql="INSERT INTO sessions(id,channel,version,first_seen,last_seen,last_sequence,page_ms,foreground_ms,active_ms,actions,turns,game_started,tutorial_completed,ended,campaign,civilization,difficulty,classification,confidence,reasons) VALUES("
