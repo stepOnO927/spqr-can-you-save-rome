@@ -973,12 +973,13 @@ function aiSupplyReliefStep(s,army,owner){
   const places=new Map(s.regions.map(place=>[place.id,place]));
   const fare=Math.max(2,8+(activeModifiers(s,owner).seaCost||0));
   const budget=Math.max(0,s.factions[owner]?.treasury||0);
+  const maxSteps=['hard','expert'].includes(s.difficulty)?8:4;
   const queue=[{id:army.region,first:null,steps:0,months:0,seaCost:0,nodes:[army.region]}];
   let best=null;
   for(let expanded=0;queue.length&&expanded<1000;expanded++){
     queue.sort((a,b)=>a.months-b.months||a.seaCost-b.seaCost||a.steps-b.steps||a.id.localeCompare(b.id));
     const current=queue.shift();
-    if(current.steps>=4)continue;
+    if(current.steps>=maxSteps)continue;
     for(const link of adjacent(current.id)){
       if(current.nodes.includes(link.to))continue;
       const place=places.get(link.to);
@@ -992,7 +993,7 @@ function aiSupplyReliefStep(s,army,owner){
       if(place.administrativeStatus==='integrated'&&localLoad<=place.supply*1000&&armyExpeditionSupply(s,{...army,region:place.id}).status==='full'){
         if(!best||months<best.months||months===best.months&&seaCost<best.seaCost||months===best.months&&seaCost===best.seaCost&&place.supply>best.supply)best={first,months,seaCost,supply:place.supply};
       }
-      if(steps<4&&(!best||months<best.months))queue.push({id:place.id,first,steps,months,seaCost,nodes:[...current.nodes,place.id]});
+      if(steps<maxSteps&&(!best||months<best.months))queue.push({id:place.id,first,steps,months,seaCost,nodes:[...current.nodes,place.id]});
     }
   }
   return best?.first||null;

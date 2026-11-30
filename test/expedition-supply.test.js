@@ -198,6 +198,36 @@ test('AI follows a controlled two-leg relief route and reevaluates the destinati
   assert.equal(army.move?.to, 'cisalpine');
 });
 
+test('hard AI can find a funded five-leg retreat from an isolated eastern army', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'pompey');
+  state.difficulty = 'hard';
+  state.month = 6;
+  state.wars = [];
+  state.world.imperium = {enabled: false};
+  state.factions.senate.treasury = 500;
+  state.regions.find(region => region.id === 'syria').owner = 'parthia';
+  for (const id of ['parthia', 'armenia', 'anatolia', 'achaia', 'epirus', 'illyricum']) {
+    const place = state.regions.find(region => region.id === id);
+    place.owner = 'senate';
+    place.administrativeStatus = 'occupied';
+  }
+  army.region = 'parthia';
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+  const standard = structuredClone(state);
+  standard.difficulty = 'standard';
+  tick(standard);
+  assert.equal(standard.world.lastSupplyRecovery?.[army.id], undefined);
+  tick(state);
+  assert.equal(army.expeditionSupply.status, 'cut_off');
+  assert.equal(army.move?.to, 'armenia');
+  assert.equal(state.regions.find(place => place.id === army.move.to).owner, 'senate');
+  assert.equal(upgradeSave(structuredClone(state)).armies.find(unit => unit.id === army.id).move.to, 'armenia');
+  army.move.remaining = 1;
+  tick(state);
+  assert.equal(army.region, 'armenia');
+  assert.equal(army.move?.to, 'anatolia');
+});
+
 test('AI relief route does not cross an uncontrolled theater', () => {
   const state = newGame('senate'), army = state.armies.find(unit => unit.id === 'xiii');
   army.region = 'gaul';

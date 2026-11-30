@@ -135,6 +135,25 @@ try{
  await page.locator('#save').click();
  const longSea=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
  assert.equal(longSea.armies.find(unit=>unit.id==='pompey').expeditionSupply.status,'maritime_supply');
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='pompey');
+  state.difficulty='hard';state.month=6;state.wars=[];state.world.imperium={enabled:false};
+  state.factions.senate.treasury=500;
+  state.regions.find(place=>place.id==='syria').owner='parthia';
+  for(const id of ['parthia','armenia','anatolia','achaia','epirus','illyricum']){
+   const place=state.regions.find(region=>region.id===id);
+   place.owner='senate';place.administrativeStatus='occupied';
+  }
+  army.region='parthia';
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#advance').click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();
+ const easternRetreat=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ assert.equal(easternRetreat.armies.find(unit=>unit.id==='pompey').move?.to,'armenia');
  assert.deepEqual(errors,[]);
- console.log('War Council route order survives save/load; AI sea relief, direct sea supply and guarded two and three-leg supply show and save paid state.');
+ console.log('War Council route order survives save/load; AI sea relief and a five-leg eastern retreat, direct sea supply and guarded two and three-leg supply show and save paid state.');
 }finally{await browser.close()}
