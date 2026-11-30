@@ -11,7 +11,7 @@ const choices={accept:['Accept accord','接受协定'],accept_agreement:['Accept
 const date=(m,lang)=>m.sentDateKnown===false?(lang==='zh'?'日期未记录':'date not recorded'):campaignDate(m.created?.month,m.created?.year,lang);
 Object.assign(choices,{yes:['Vote yes','赞成'],no:['Vote no','反对'],abstain:['Abstain','弃权'],send_coalition_aid:['Send 8 treasury and 6 food','派出8国库和6粮食']});
 Object.assign(choices,{disclose_leaders:['Share nominal leaders','告知名义领袖'],answer_limited:['Reply without details','只作含糊答复']});
-Object.assign(choices,{fund_village_road:['Fund road · 14 treasury / 2 food','拨款修路 · 14国库 / 2粮食'],fund_village_wall:['Fund wall · 16 treasury / 2 food','拨款筑墙 · 16国库 / 2粮食'],relieve_village_tax:['Grant local relief · 5 treasury','地方减负 · 5国库'],mediate_village_dispute:['Fund council mediation · 4 treasury','拨款村社调解 · 4国库']});
+Object.assign(choices,{fund_village_road:['Fund road · 14 treasury / 2 food','拨款修路 · 14国库 / 2粮食'],fund_village_wall:['Fund wall · 16 treasury / 2 food / 2 local timber + 1 stone','拨款筑墙 · 16国库 / 2粮食 / 当地木材2批、石材1批'],relieve_village_tax:['Grant local relief · 5 treasury','地方减负 · 5国库'],mediate_village_dispute:['Fund council mediation · 4 treasury','拨款村社调解 · 4国库']});
 Object.assign(choices,{grant_local_charter:['Grant household charter · 5 treasury','批准地方家族特许 · 5国库']});
 Object.assign(choices,{accept_local_trade:['Send acceptance · compact starts when reply arrives','寄出同意书 · 回信送达后协定生效']});
 Object.assign(choices,{release_agent:['Approve agent handover','同意交接']});

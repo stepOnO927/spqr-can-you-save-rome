@@ -83,7 +83,8 @@ try {
     if(!letter)throw Error('protection petition missing');
     letter.delivery='received';
     sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
-    return {treasury:state.factions.caesar.treasury,food:state.factions.caesar.food};
+    const goods=state.markets.regions[site.theater].goods;
+    return {treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,timber:goods.timber.stock,stone:goods.stone.stock};
   });
   await page.reload();await page.locator('#mail-open').click();
   assert.match(await page.locator('.mail-letter').innerText(),/Protection petition from/);
@@ -96,7 +97,10 @@ try {
   const protectedVillage=fortified.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms').village;
   assert.equal(fortified.factions.caesar.treasury,protection.treasury-16);
   assert.equal(fortified.factions.caesar.food,protection.food-2);
-  assert.deepEqual(protectedVillage.project,{kind:'wall',actor:'caesar',remaining:4});
+  assert.deepEqual(protectedVillage.project,{kind:'wall',actor:'caesar',remaining:4,materials:{timber:2,stone:1}});
+  const protectedGoods=fortified.markets.regions.cisalpine.goods;
+  assert.equal(protectedGoods.timber.stock,protection.timber-2);
+  assert.equal(protectedGoods.stone.stock,protection.stone-1);
   assert.deepEqual(errors,[]);
   console.log('Village mail funds a road, council mediation and a protection wall, while minor developments appear in the half-year digest.');
 } finally {await browser.close()}

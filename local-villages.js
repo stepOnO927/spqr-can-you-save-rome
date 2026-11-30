@@ -35,7 +35,7 @@ function villageEvent(state, region, entity) {
       const sent = sendLetter(state, {senderInstitution:state.player,senderFaction:state.player,recipient:state.player,
         source:region.id,category:'government',priority:'important',
         subject:road?[`Road petition from ${entity.name[0]}`,`${entity.name[1]}修路请愿`]:dispute?[`Family dispute in ${entity.name[0]}`,`${entity.name[1]}家族纠纷`]:protection?[`Protection petition from ${entity.name[0]}`,`${entity.name[1]}请求保护`]:[`Tax petition from ${entity.name[0]}`,`${entity.name[1]}税负请愿`],
-        body:road?[`The residents ask for a road. Funding a three-month project costs 14 treasury and 2 food; it improves market access and regional supply.`,`村民请求修路。三个月工程需14国库、2粮食；完工后改善市场通达与战区补给。`]:dispute?[`Two households dispute local rights while satisfaction and security are low. Four treasury funds mediation by the village council; this improves satisfaction and security without changing legal title.`,`村中两户因地方权益发生纠纷，满意度和治安均偏低。支付四国库可由村社议事会调解，改善满意度与治安，不改变法理归属。`]:protection?[`Local security is weak and the settlement has no wall. Funding a four-month wall project costs 16 treasury and 2 food; completion raises security and equips 30 local militia without changing legal title.`,`地方治安薄弱，村庄没有围墙。四个月筑墙工程需16国库、2粮食；完工提高治安并装备30名地方民兵，不改变法理归属。`]:[`The village asks for relief from high taxes. A local grant costs 5 treasury and improves satisfaction; it does not change the realm-wide tax policy.`,`村民请求缓解高税负。地方补助需5国库并提高满意度；不会改变全国税率。`],
+        body:road?[`The residents ask for a road. Funding a three-month project costs 14 treasury and 2 food; it improves market access and regional supply.`,`村民请求修路。三个月工程需14国库、2粮食；完工后改善市场通达与战区补给。`]:dispute?[`Two households dispute local rights while satisfaction and security are low. Four treasury funds mediation by the village council; this improves satisfaction and security without changing legal title.`,`村中两户因地方权益发生纠纷，满意度和治安均偏低。支付四国库可由村社议事会调解，改善满意度与治安，不改变法理归属。`]:protection?[`Local security is weak and the settlement has no wall. Funding a four-month wall project costs 16 treasury, 2 food, 2 local timber and 1 local stone; completion raises security and organizes 30 local militia without changing legal title.`,`地方治安薄弱，村庄没有围墙。四个月筑墙工程需16国库、2粮食、当地2批木材和1批石材；完工提高治安并组织30名地方民兵，不改变法理归属。`]:[`The village asks for relief from high taxes. A local grant costs 5 treasury and improves satisfaction; it does not change the realm-wide tax policy.`,`村民请求缓解高税负。地方补助需5国库并提高满意度；不会改变全国税率。`],
         options:road?['fund_village_road','decline']:dispute?['mediate_village_dispute','decline']:protection?['fund_village_wall','decline']:['relieve_village_tax','decline'],
         context:{kind:'village_petition',villageId:entity.id,issue:kind,region:region.id}});
       if (sent.ok) {const official=localAdministrator(state,entity.id);sent.letter.senderName=[...(CHARACTER_CATALOG[official]?.name||village.leader)]; village.lastPetitionAt={year:state.year,month:state.month};}
@@ -49,14 +49,14 @@ const projects = Object.freeze({
   market: {treasury: 12, food: 2, months: 3},
   well: {treasury: 7, food: 1, months: 2},
   road: {treasury: 14, food: 2, months: 3},
-  wall: {treasury: 16, food: 2, months: 4},
+  wall: {treasury: 16, food: 2, months: 4, materials: {timber: 2, stone: 1}},
   shrine: {treasury: 9, food: 1, months: 2},
   agriculture: {treasury: 12, food: 2, months: 3},
   workshop: {treasury: 18, food: 2, months: 4, materials: {timber: 2, iron: 1}}
 });
 
 export function validVillageProjectMaterials(project) {
-  if (project?.materials === undefined) return project?.kind !== 'workshop'; // Older projects predate workshops.
+  if (project?.materials === undefined) return project?.kind !== 'workshop'; // Older wall projects predate material-backed construction.
   const expected = projects[project.kind]?.materials || {}, actual = project.materials;
   return !!projects[project.kind] && actual && typeof actual === 'object' && !Array.isArray(actual)
     && Object.keys(actual).length === Object.keys(expected).length
