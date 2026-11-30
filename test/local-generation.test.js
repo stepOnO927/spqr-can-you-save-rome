@@ -126,14 +126,31 @@ test('seeded independent villages gain bounded people, food and wealth with diff
      assert.deepEqual(village.name,prior.name);
      assert.ok(village.village.population>=prior.village.population);
      assert.ok(village.village.storedFood>=prior.village.storedFood);
+     assert.ok(village.village.foodProduction>=prior.village.foodProduction);
      assert.ok(village.treasury>=prior.treasury);
     }
     assert.ok(village.treasury>=2);
     assert.ok(village.village.storedFood<=12,'local storage remains finite');
+    assert.ok(village.village.storedFood>=village.village.foodNeed*2,'civilian food reserve is protected');
+    assert.ok(village.village.foodProduction>village.village.foodNeed,'opening production feeds residents');
+    assert.equal(village.food,village.village.storedFood);
     previous.set(village.id,village);
    }
   }
  }
+});
+
+test('independent village food varies by seed within a bounded local surplus',()=>{
+ const available=new Set(['achaia']),reserves=new Set(),surpluses=new Set();
+ for(let seed=1;seed<=128;seed++){
+  const village=generatedIndependentVillages(seed,'standard',available)[0];
+  const {foodNeed,foodProduction,storedFood}=village.village;
+  reserves.add(storedFood-foodNeed*2);surpluses.add(foodProduction-foodNeed);
+  assert.ok(storedFood>=foodNeed*2&&storedFood<=12);
+  assert.ok(foodProduction>foodNeed&&foodProduction<=foodNeed+3);
+ }
+ assert.ok(reserves.size>=3,'different campaigns draw different safe starting reserves');
+ assert.ok(surpluses.size>=2,'different campaigns draw different annual food yields');
 });
 
 test('difficulty raises generated polity counts and coherent population, militia and resource bands',()=>{

@@ -270,7 +270,9 @@ export function generatedIndependentVillages(seed,difficulty,availableTheaters,y
   const names=rulersFor(site.theater),head=names[integer(rng,0,names.length-1)];
   const regional=regionProfile(site.theater),population=Math.round(integer(rng,350,850)*band.population*regional.population/50)*50;
   const foodNeed=Math.max(2,Math.ceil(population/350));
-  const storedFood=Math.min(12,foodNeed*3);
+  const foodRng={value:siteSeed(seed,`${site.theater}:village-food`)};
+  const storedFood=Math.min(12,foodNeed*2+integer(foodRng,0,Math.min(4,foodNeed+2)));
+  const foodProduction=foodNeed+Math.max(1,Math.round(range(foodRng,.8,1.8)*regional.food));
   const treasury=Math.max(2,Math.round(integer(rng,2,6)*band.wealth*regional.trade));
   const localSeed=integer(rng,0,0xffffffff);
   return {id:`generated-independent-village:${site.theater}`,type:'village',theater:site.theater,coordinates:[...site.coordinates],
@@ -278,7 +280,7 @@ export function generatedIndependentVillages(seed,difficulty,availableTheaters,y
    description:['Fictional village generated for this campaign. Its approximate point, people and production do not assert a historical settlement or independent territory.','本局生成的架空村落。地点、人口与生产均为模拟，不表示真实历史聚落或独立领土。'],
    militia:0,fort:0,treasury,food:storedFood,seed:localSeed,
    village:{population,leader:[`Elder ${head[0]}`,`${head[1]}村长`],leaderBornYear:year-(50+(localSeed%18)),specialty:site.theater==='numidia'||site.theater==='media'?['pastoral food','畜牧食物']:['grain','谷物'],storedFood,
-    foodProduction:foodNeed+1,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
+    foodProduction,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
     satisfaction:integer(rng,55,75),security:integer(rng,50,70),marketAccess:integer(rng,35,65),project:null,localIssue:null}};
  });
 }
