@@ -15,7 +15,7 @@ function villageEvent(state, region, entity) {
   if (village.shrine > 0 && village.storedFood >= village.foodNeed * 2) options.push('festival');
   if (village.road < 1 && village.security >= 40 && !village.localIssue) options.push('road_request');
   if (village.population >= 350 && village.satisfaction <= 55 && village.security <= 60 && !village.localIssue) options.push('family_dispute');
-  if (village.population >= 300 && village.satisfaction >= 30 && village.security >= 30 && village.security <= 39 && !village.wall && !village.localIssue) options.push('protection_request');
+  if (village.population >= 300 && village.satisfaction >= 32 && village.security >= 30 && village.security <= 39 && !village.wall && !village.project && !village.localIssue) options.push('protection_request');
   const choices = options.filter(kind => kind !== village.lastEvent?.kind);
   if (!choices.length) return;
   village.eventSeed = (Math.imul((village.eventSeed ?? ((entity.seed ?? 0) ^ 0x85ebca6b)) >>> 0, 1664525) + 1013904223) >>> 0;

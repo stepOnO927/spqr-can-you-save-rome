@@ -189,4 +189,14 @@ test('a poorly guarded village can petition for a paid wall and the request expi
   stale.regions.find(region=>region.id===other.theater).owner='senate';
   assert.equal(replyToLetter(stale,pending.id,'fund_village_wall',{startVillageProject}).reason,'changed_state');
   assert.equal(pending.responses.length,0);
+  const borderline=newGame('caesar'),small=localEntity(borderline,'ravenna-farms');
+  Object.assign(small.village,{population:320,storedFood:0,satisfaction:31,security:35});
+  borderline.month=6;advanceVillages(borderline);
+  assert.notEqual(small.village.lastEvent?.kind,'protection_request');
+  const actionable=newGame('caesar'),ready=localEntity(actionable,'ravenna-farms');
+  Object.assign(ready.village,{population:320,storedFood:0,satisfaction:32,security:35});
+  actionable.month=6;advanceVillages(actionable);
+  assert.equal(ready.village.lastEvent?.kind,'protection_request');
+  assert.equal(ready.village.satisfaction,30);
+  assert.equal(startVillageProject(actionable,ready.id,'wall').ok,true);
 });
