@@ -18,6 +18,12 @@ import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('construction costs use the selected language for material names',()=>{
+ const state=newGrandGame('caesar'),site=region(state,'t049');
+ assert.match(constructionPanel(state,'en',site),/3 months · stone 2, timber 1/);
+ assert.match(constructionPanel(state,'zh',site),/3个月 · 石材 2 · 木材 1/);
+});
+
 test('a paid urban sewer increases real growth and migration room without removing old-save residents',()=>{
  const active=newGrandGame('egypt'),d=development(active,'egypt'),city=region(active,'egypt');
  d.knownMaterial.push('sewer-improvement');d.materials.stone=20;d.materials.metal=20;

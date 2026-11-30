@@ -112,6 +112,7 @@ body.atlas-focus .mast,body.atlas-focus .brief,body.atlas-focus .selection,body.
 #locator .locator-map{position:relative;width:190px;height:130px;overflow:hidden;border:1px solid #a9bdad99}
 #locator .locator-map img{display:block;width:190px;height:130px}
 #locator-position{position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);border:2px solid #fff0c2;border-radius:50%;background:#9d4939;box-shadow:0 0 0 3px #9d4939b8,0 1px 6px #001b22}
+body:has(.selection:not(.idle)) #locator{display:none}
 @media(max-width:900px){#locator{display:none}}
 @media(min-width:901px) and (max-width:1450px){.mast .identity small,.mast .identity strong{display:none}.mast .identity{margin-right:0}.mast{gap:6px}.mast .hud-button{padding:5px 6px}}
 
