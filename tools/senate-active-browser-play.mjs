@@ -116,10 +116,12 @@ try{
    await page.locator('#save').click();
    const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,senateTerritories:state.regions.filter(region=>region.owner==='senate').length,treasury:state.factions.senate.treasury,food:state.factions.senate.food,battles:state.battles.length,navalReportKinds:state.naval.reports.filter(report=>report.owner==='senate').map(report=>report.kind),navalOrder:state.naval.fleets.find(fleet=>fleet.id==='senate-adriatic')?.order?.kind||null,outcome:state.campaignOutcome?.winner||null}});
    snapshots.push(snapshot);console.log(JSON.stringify(snapshot));
+   if(snapshot.outcome){assert.equal(await page.locator('#situation .situation-title').innerText(),'POSTWAR SITUATION');assert.equal(await page.locator('.identity small').innerText(),'POSTWAR CAMPAIGN');assert.match(await page.locator('.brief h1 + p').innerText(),/The civil war has ended/)}
    if(month===11||month===23){const savedDate=await page.locator('#turn-date').innerText();await page.locator('#load').click();assert.equal(await page.locator('#turn-date').innerText(),savedDate)}
   }
   if(month===11){
    await page.locator('#language').click();assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+   if(snapshots.at(-1)?.outcome){assert.equal(await page.locator('#situation .situation-title').innerText(),'战后态势');assert.equal(await page.locator('.identity small').innerText(),'战后战役')}
    await page.locator('[data-army="pompey"]').first().evaluate(element=>element.click());
    assert.equal(await page.locator('#status').isHidden(),true);
    assert.match(await page.locator('#command-detail').innerText(),/军事侦察|军队所属/);

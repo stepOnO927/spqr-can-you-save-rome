@@ -650,6 +650,12 @@ function renderHud(){
    ?lang==='zh'?'架空开局：凯撒已控制北意大利，意大利征召军退守阿雷提乌姆。罗马与庞培仍在元老院手中；侦察、固守或反攻由你决定。':'Alternate opening: Caesar holds northern Italy and the Italian levies have withdrawn to Arretium. Rome and Pompey remain with the Senate; scout, hold or counterattack.'
    :lang==='zh'?'历史背景启发的希腊战区架空部署；结果不预设。':'A Greek theater deployment inspired by history; the outcome is unscripted.';
  }
+ if(['caesar','senate'].includes(state.player)&&(state.civilWarOutcome||state.campaignOutcome)&&!isWar(state,'caesar','senate')){
+  document.querySelector('.identity small').textContent=lang==='zh'?'战后战役':'POSTWAR CAMPAIGN';
+  document.querySelector('.era').textContent=lang==='zh'?'内战之后':'AFTER THE CIVIL WAR';
+  document.querySelector('#situation .situation-title').textContent=lang==='zh'?'战后态势':'POSTWAR SITUATION';
+  document.querySelector('.brief > p').textContent=lang==='zh'?'内战已经结束。你可以继续治理现有领土，或正式结束这场战役。':'The civil war has ended. Continue governing your holdings, or formally end this campaign.';
+ }
  document.querySelector('.brief .kicker span').textContent=`${String(state.month).padStart(2,'0')} / ${Math.abs(state.year)} ${state.year<0?'BC':'AD'}`;
  refreshPhysicalLabels();
  if(['caesar','senate'].includes(state.player))document.querySelector('.identity strong').innerHTML=`ITALIA <i>·</i> ${state.year===-49?'XLIX':state.year===-48?'XLVIII':Math.abs(state.year)} ${state.year<0?'BC':'AD'}`;
