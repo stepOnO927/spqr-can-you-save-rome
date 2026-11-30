@@ -21,3 +21,5 @@ The latest matched Italy map comparison found that overlapping low-resolution el
 The 30 November Phase XIV ten-year comparison adds workshop-first Egyptian and Bosporan routes to the paid development audit. Under seeds 17 and 29 they sustain the same ideas that leave policy-first treasuries in deficit. The bilingual loadout now estimates the remaining treasury runway after the fee; its number is a current-condition forecast, not a promise. These routes do not complete the wider active-war balance or historical-art review.
 
 Two Phase XIV drawings have now been corrected against their subject sources: Parthian camel-borne arrows and an Egyptian pylon-like temple entrance. The card art remains original schematic interpretation, and the broader 84-card illustration review remains open.
+
+A full contact-sheet scan of the 84 development icons exposed the private-library card's modern-looking upright books; its source-backed drawing now uses book rolls. The scan is a triage check, not a historical certification of all 84 drawings.
