@@ -16,6 +16,12 @@ import historical from '../historical-territories.js';
 import egyptContours from './egypt-contours.js?v=1';
 import italyContours from './italy-contours.js?v=1';
 
+// Natural Earth's seven-vertex, unnamed western delta line reads as a
+// surveyed straight canal at local scale. The separately named Rosetta and
+// Damietta branches remain; no ancient channel course is asserted here.
+const coarseWesternDeltaLine=feature=>feature.properties.name===null&&feature.properties.rank===7&&feature.geometry.type==='LineString'&&feature.geometry.coordinates.length===7&&feature.geometry.coordinates[0][0]===30.75488&&feature.geometry.coordinates.at(-1)[0]===29.95825;
+const displayedRivers={...rivers,features:rivers.features.filter(feature=>!coarseWesternDeltaLine(feature))};
+
 // An approximate alluvial plain between the two mapped Nile branches. The
 // matched sea mask clips its northern edge to the GSHHG shoreline.
 const rosetta=rivers.features.find(feature=>feature.properties.name==='Rosetta Branch').geometry.coordinates;
@@ -57,7 +63,7 @@ export const physicalStyle={
   'elevation-egypt-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[24,28,36,34],attribution:terrainAttribution},
   'elevation-egypt-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[24,28,36,34],attribution:terrainAttribution},
   historical:{type:'geojson',data:historical},
-  rivers:{type:'geojson',data:rivers,attribution:'Hydrography: Natural Earth 1:10m, public domain'},
+  rivers:{type:'geojson',data:displayedRivers,attribution:'Hydrography: Natural Earth 1:10m, public domain'},
   'po-river-detail':{type:'geojson',data:poRiverDetail,attribution:euHydroAttribution},
   'central-italy-rivers':{type:'geojson',data:centralItalyRivers,attribution:euHydroAttribution},
   'ariminum-rivers':{type:'geojson',data:ariminumRivers,attribution:'Modern Marecchia and Savio: OpenStreetMap contributors, ODbL 1.0; adapted river centerlines'},
@@ -154,7 +160,7 @@ export const physicalStyle={
   {id:'isobath-2000',type:'line',source:'bathymetry',filter:['==',['get','depth'],2000],paint:{'line-color':'#a5b8ad','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],5,.04,6.65,0]}},
   // Draw the coastal glow above the final ocean fill; otherwise the sea mask
   // erases its seaward half. It follows shoreline geometry, not a depth claim.
-  {id:'coastal-halo',type:'line',source:'land',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#a6c9c0','line-width':['interpolate',['linear'],['zoom'],4,3,8,9,9,12],'line-blur':['interpolate',['linear'],['zoom'],4,1.8,9,3],'line-opacity':['interpolate',['linear'],['zoom'],4,.13,7,.23,9,.24]}},
+  {id:'coastal-halo',type:'line',source:'land',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#a6c9c0','line-width':['interpolate',['linear'],['zoom'],4,2,8,5,9,6],'line-blur':['interpolate',['linear'],['zoom'],4,1.2,9,1.4],'line-opacity':['interpolate',['linear'],['zoom'],4,.12,7,.17,9,.16]}},
   {id:'coastline-finish',type:'line',source:'land',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,1,8,2,9,1.3],'line-opacity':['interpolate',['linear'],['zoom'],4,.9,8,.82,9,.87]}},
   // This visual band follows an undated reference line, not an ancient land mask.
   {id:'po-historic-band',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none','line-join':'round','line-cap':'round'},paint:{'line-color':'#a5b599','line-width':['interpolate',['linear'],['zoom'],8.2,9,9,22],'line-blur':['interpolate',['linear'],['zoom'],8.2,3,9,6],'line-opacity':.26}},

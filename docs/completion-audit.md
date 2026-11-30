@@ -2,6 +2,8 @@
 
 Reviewed 30 November 2026 against the pasted Phase X, XI, XII, XIV, XV, XVI and XVIII specifications, the hidden-achievement request, [`NEXT_STEPS.md`](../NEXT_STEPS.md), and the current `phase-xiv-independent` worktree. This is an evidence ledger, not a declaration that the full game is finished. The independent branch is published to GitHub as `codex/phase-xv-xvi-grand-campaign`; `main` is outside this work.
 
+The latest map pass sharpened the coastal glow, labeled three Aegean islands in both languages and removed one unhelpfully straight, unnamed Nile Delta source line from the rendered hydrography. Desktop and phone island checks, the local Egypt frame and sea regression passed. This does not close the wider Phase XV art and historical-geography review.
+
 | Requested area | Evidence currently in the worktree | Still needed before calling it complete |
 | --- | --- | --- |
 | Phase X: dated war reports, territorial alerts, objectives, Chronicle, fog of war | [`campaign-reports.js`](../campaign-reports.js), [`test/campaign-reports.test.js`](../test/campaign-reports.test.js), and bilingual browser routes recorded in `NEXT_STEPS.md`. A 77-month Caesar route checked the 98-event Chronicle, 60 retained notifications, real location links and save continuity; a bilingual mark-all-read action handles the accumulated badge without erasing reports. | Further human-paced review of notification volume, old reports and briefings after repeated reversals across varied wars. One deliberate command policy does not establish that the information load is comfortable. |
