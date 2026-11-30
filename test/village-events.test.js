@@ -140,3 +140,39 @@ test('a low-security family dispute sends one dated petition and paid mediation 
   advanceVillages(recovered);
   assert.equal(quiet.localIssue,null);
 });
+
+test('a poorly guarded village can petition for a paid wall and the request expires when control changes', () => {
+  const state=newGame('caesar'),site=localEntity(state,'ravenna-farms'),v=site.village;
+  Object.assign(v,{storedFood:0,satisfaction:70,security:35,wall:0});
+  state.month=6;advanceVillages(state);
+  assert.equal(v.lastEvent.kind,'protection_request');
+  assert.equal(v.localIssue,'protection_request');
+  assert.equal(v.satisfaction,68);
+  const letter=state.mail.messages.find(mail=>mail.context?.issue==='protection_request');
+  assert.ok(letter);
+  assert.deepEqual(letter.options,['fund_village_wall','decline']);
+  assert.equal(state.mail.messages.some(mail=>mail.context?.kind==='village_digest'),false);
+  letter.delivery='received';
+  const treasury=state.factions.caesar.treasury,food=state.factions.caesar.food,militia=site.militia;
+  state.factions.caesar.treasury=0;
+  assert.equal(replyToLetter(state,letter.id,'fund_village_wall',{startVillageProject}).reason,'resources');
+  assert.equal(letter.responses.length,0);
+  state.factions.caesar.treasury=treasury;
+  assert.equal(replyToLetter(state,letter.id,'fund_village_wall',{startVillageProject}).ok,true);
+  assert.equal(state.factions.caesar.treasury,treasury-16);
+  assert.equal(state.factions.caesar.food,food-2);
+  assert.equal(v.project.kind,'wall');
+  for(const month of [7,8,9,10]){state.month=month;advanceVillages(state)}
+  assert.equal(v.wall,1);
+  assert.equal(v.localIssue,null);
+  assert.equal(site.militia,militia+30);
+  assert.ok(v.security>=47);
+  assert.equal(inspectState(upgradeSave(structuredClone(state))).filter(item=>item.code==='invalid-village-event').length,0);
+  const stale=newGame('caesar'),other=localEntity(stale,'ravenna-farms');
+  Object.assign(other.village,{storedFood:0,satisfaction:70,security:35,wall:0});
+  stale.month=6;advanceVillages(stale);
+  const pending=stale.mail.messages.find(mail=>mail.context?.issue==='protection_request');pending.delivery='received';
+  stale.regions.find(region=>region.id===other.theater).owner='senate';
+  assert.equal(replyToLetter(stale,pending.id,'fund_village_wall',{startVillageProject}).reason,'changed_state');
+  assert.equal(pending.responses.length,0);
+});

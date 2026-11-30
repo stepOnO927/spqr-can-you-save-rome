@@ -73,6 +73,30 @@ try {
   assert.equal(resolved.factions.caesar.treasury,dispute.treasury-4);
   assert.equal(resolvedVillage.localIssue,null);
   assert.deepEqual([resolvedVillage.satisfaction,resolvedVillage.security],[55,52]);
+  const protection=await page.evaluate(async()=>{
+    const {newGame}=await import('/engine.js?v=world-main-merge-1');
+    const {advanceVillages}=await import('/local-villages.js');
+    const state=newGame('caesar'),site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms');
+    Object.assign(site.village,{storedFood:0,satisfaction:70,security:35,wall:0});
+    state.month=6;advanceVillages(state);
+    const letter=state.mail.messages.find(mail=>mail.context?.issue==='protection_request');
+    if(!letter)throw Error('protection petition missing');
+    letter.delivery='received';
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+    return {treasury:state.factions.caesar.treasury,food:state.factions.caesar.food};
+  });
+  await page.reload();await page.locator('#mail-open').click();
+  assert.match(await page.locator('.mail-letter').innerText(),/Protection petition from/);
+  const wall=page.locator('[data-mail-reply="fund_village_wall"]');
+  await wall.click();
+  if(await wall.count())await wall.click();
+  await page.locator('#mail-close').click();
+  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+  const fortified=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  const protectedVillage=fortified.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='ravenna-farms').village;
+  assert.equal(fortified.factions.caesar.treasury,protection.treasury-16);
+  assert.equal(fortified.factions.caesar.food,protection.food-2);
+  assert.deepEqual(protectedVillage.project,{kind:'wall',actor:'caesar',remaining:4});
   assert.deepEqual(errors,[]);
-  console.log('Village mail funds a road and council mediation, while minor developments appear in the half-year digest.');
+  console.log('Village mail funds a road, council mediation and a protection wall, while minor developments appear in the half-year digest.');
 } finally {await browser.close()}

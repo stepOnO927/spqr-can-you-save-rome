@@ -285,6 +285,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       if(m.context.issue!=='road_request')return {ok:false,reason:'unavailable'};
       const project=actions.startVillageProject?.(s,entity.id,'road',s.player);
       if(!project?.ok)return {ok:false,reason:project?.reason||'conditions'};
+    } else if(choice==='fund_village_wall') {
+      if(m.context.issue!=='protection_request')return {ok:false,reason:'unavailable'};
+      const project=actions.startVillageProject?.(s,entity.id,'wall',s.player);
+      if(!project?.ok)return {ok:false,reason:project?.reason||'conditions'};
     } else if(choice==='relieve_village_tax') {
       if(m.context.issue!=='tax_complaint')return {ok:false,reason:'unavailable'};
       if(s.factions[s.player].treasury<5)return {ok:false,reason:'treasury'};
