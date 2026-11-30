@@ -7,7 +7,7 @@ export function initializeOffices(s){initializeWorld(s);s.world.offices||={};s.w
 export function officeOf(s,faction,id){const national=Object.entries(initializeOffices(s)[faction]||{}).find(([,person])=>person===id)?.[0];if(national)return national;const local=Object.entries(s.world.localGovernors).find(([,post])=>post.faction===faction&&post.person===id);return local?'theater:'+local[0]:null}
 export function canHoldOffice(s,faction,id){
  initializeOffices(s);const c=s.world.characters[id];
- return !!(roman(faction)&&CHARACTER_CATALOG[id]&&s.regions.some(r=>r.owner===faction)&&c?.faction===faction&&c.alive&&!c.missing&&!c.travel&&c.loyalty>=40&&!['seriously_ill','dying','deceased'].includes(c.health)&&!(s.world.leadership[faction]||[]).includes(id)&&!s.armies.some(a=>a.characterId===id));
+ return !!(roman(faction)&&CHARACTER_CATALOG[id]&&s.regions.some(r=>r.owner===faction)&&c?.faction===faction&&c.alive&&!c.missing&&!c.travel&&c.loyalty>=40&&!['seriously_ill','dying','deceased'].includes(c.health)&&!(s.world.leadership[faction]||[]).includes(id)&&!s.armies.some(a=>a.characterId===id)&&!s.naval?.fleets?.some(f=>f.commanderId===id||f.pendingCommanderId===id)&&!s.naval?.jobs?.some(j=>j.characterId===id));
 }
 export function officeCandidates(s,faction,office){
  initializeOffices(s);if(!OFFICE_TYPES.includes(office))return [];

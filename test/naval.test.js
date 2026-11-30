@@ -9,6 +9,7 @@ import {armySupply,supplyNetwork} from '../grand-operations.js';
 import {nationalBudget} from '../national-budget.js';
 import {budgetHtml} from '../budget-ui.js';
 import {advanceMissingCommanders} from '../character-system.js';
+import {appointOffice} from '../office-system.js';
 import {GRAND_ROUTES} from '../grand-map-data.js';
 
 function tradeArrival(s,id,maxMonths=8){
@@ -827,6 +828,24 @@ test('fleet appointment exposes the candidate game rating without appointing or 
  assert.match(screen('en'),/game rating, not a historical measurement/);
  assert.match(screen('zh'),/游戏数值，并非史料测量/);
  assert.deepEqual(cicero,before);assert.equal(s.factions.senate.treasury,treasury);
+});
+test('fleet commander choices exclude people already serving in government or naval jobs',()=>{
+ const s=newGrandGame('senate');
+ assert.equal(appointOffice(s,'finance','cato').ok,true);
+ assert.equal(appointNavalJob(s,'senate','trade',null,'cicero').ok,true);
+ const content={innerHTML:'',querySelectorAll:()=>[],insertAdjacentHTML(_position,html){this.innerHTML+=html}};
+ const root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};
+ renderNavalPanel({state:s,lang:'en',root,section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}});
+ assert.doesNotMatch(content.innerHTML,/<option value="cato">/);
+ assert.doesNotMatch(content.innerHTML,/<option value="cicero">/);
+ assert.equal(appointFleet(s,'senate','senate-adriatic','cato').ok,false);
+ assert.equal(appointFleet(s,'senate','senate-adriatic','cicero').ok,false);
+ const before=s.factions.senate.treasury;
+ assert.equal(appointOffice(s,'supply','cicero').reason,'unavailable','a naval officer cannot also take a government post');
+ assert.equal(appointNavalJob(s,'senate','harbor','italiaS','cato').reason,'character','a government officer cannot also take a naval post');
+ assert.equal(s.factions.senate.treasury,before,'rejected cross-appointments cost no treasury');
+ assert.equal(appointFleet(s,'senate','senate-adriatic','varro').ok,true);
+ assert.equal(appointOffice(s,'supply','varro').reason,'unavailable','a pending fleet commander cannot be appointed through the government panel');
 });
 test('a fleet commander gains naval skill from real combat',()=>{
   const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='senate'),enemy=s.naval.fleets.find(x=>x.owner==='caesar'),person=Object.entries(s.world.characters).find(([id,p])=>p.faction==='senate'&&p.alive&&p.loyalty>=35&&!s.armies.some(a=>a.characterId===id));enemy.zone='ligurian';const out=appointFleet(s,'senate',f.id,person[0]);assert.equal(out.ok,true);for(let i=0;i<out.months;i++)advanceNaval(s);const skill=person[1].navalSkills.commander;enemy.zone=f.zone;enemy.port=null;enemy.order=null;f.port=null;advanceNaval(s);assert.ok(s.naval.reports.some(r=>r.kind==='battle'));assert.equal(person[1].navalSkills.commander,skill+2)
