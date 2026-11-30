@@ -1,15 +1,19 @@
+// Usage: node tools/naval-trade-diagnostic-audit.mjs [--observer=parthia]
+// The chosen player faction receives no orders; all other courts use their ordinary AI.
 import {newGrandGame,tick,upgradeSave} from '../engine.js';
 
+const observer=process.argv.find(arg=>arg.startsWith('--observer='))?.slice('--observer='.length)||'egypt';
 const results=[];
 for(const seed of [101,503,2027]){
- let s=newGrandGame('egypt');s.seed=seed;
- const reasons={},perRoute={},merchantMonths={},escortMonths=[];
+ let s=newGrandGame(observer);s.seed=seed;
+ const reasons={},perRoute={},merchantMonths={},escortMonths=[],underway=[];
  for(let month=1;month<=120;month++){
   tick(s);
   for(const route of s.naval.routes){
    const reason=route.last?.reason||'none';
    reasons[reason]=(reasons[reason]||0)+1;
    const row=perRoute[route.id]||={};row[reason]=(row[reason]||0)+1;
+   if(reason==='enroute')underway.push({month,route:route.id,security:route.last.security,buyer:route.last.buyer,seller:route.last.seller,origin:route.from,...(route.last.security<75?{fleets:s.naval.fleets.filter(f=>[route.last.buyer,route.last.seller].includes(f.owner)&&['light','trireme','quadrireme','quinquereme'].some(type=>(f.ships[type]||0)>0)).map(f=>({id:f.id,owner:f.owner,zone:f.zone,port:f.port,order:f.order?.kind||null,supply:f.supply,hull:f.hull})),treasury:{[route.last.buyer]:s.factions[route.last.buyer]?.treasury,[route.last.seller]:s.factions[route.last.seller]?.treasury}}:{})});
    if(reason==='merchant'){
     const from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to);
     const item=merchantMonths[route.id]||={count:0,months:[],fromOwner:from?.owner,toOwner:to?.owner,originYard:from?.buildings?.includes('shipyard')||false};
@@ -23,6 +27,6 @@ for(const seed of [101,503,2027]){
   if(escorts.length)escortMonths.push({month,fleets:escorts.map(f=>({id:f.id,owner:f.owner,target:f.order.target}))});
   if(month%24===0)s=upgradeSave(structuredClone(s));
  }
- results.push({seed,reasons,merchantMonths,escortMonths:escortMonths.slice(0,20),escortCount:escortMonths.length,topRoutes:Object.entries(perRoute).sort((a,b)=>(b[1].merchant||0)-(a[1].merchant||0)).slice(0,6)});
+ results.push({observer,seed,reasons,merchantMonths,underway,underwayBelow75:underway.filter(v=>v.security<75).length,escortMonths:escortMonths.slice(0,20),escortCount:escortMonths.length,topRoutes:Object.entries(perRoute).sort((a,b)=>(b[1].merchant||0)-(a[1].merchant||0)).slice(0,6)});
 }
 console.log(JSON.stringify(results,null,2));
