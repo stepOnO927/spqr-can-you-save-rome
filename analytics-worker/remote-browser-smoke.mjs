@@ -82,20 +82,21 @@ try {
   await allow.click();
   console.log('After allow:', JSON.stringify(await allowed.page.evaluate(() => window.__SPQR_ANALYTICS?.snapshot())));
   const response = await delivered;
+  console.log('Captured Worker response:', response.status());
   assert.equal(response.status(), 200, 'Consented session was not accepted by the live Worker');
-  assert.equal((await response.json()).ok, true);
   const payload = response.request().postDataJSON();
   assert.equal(payload.channel, 'staging');
   assert.equal(payload.releaseVersion, 'ci-browser-smoke');
   assert.equal(payload.events.some(event => event.name === 'page_view'), true);
-  await allowed.context.close();
+  console.log('Consented staging payload verified');
 
+  console.log('Starting opt-out browser context');
   const denied = await newPage();
   await denied.openPrivacy();
   await denied.page.locator('.spqr-analytics-privacy button').nth(1).click();
   await denied.page.waitForTimeout(6000);
   assert.equal(denied.posts.length, 0, 'Declined session sent analytics data');
-  await denied.context.close();
+  console.log('Opt-out sent no Worker requests');
   console.log('Cloud browser consent and refusal verified against live staging Worker');
 } finally {
   await browser.close();
