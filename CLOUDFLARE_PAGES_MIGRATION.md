@@ -158,7 +158,7 @@ GitHub Actions 的 Cloudflare Pages 打包作业在构建后另行扫描**实际
    游戏内的公开分析渠道已明确配置 `spqr-can-you-save-rome.pages.dev` 为 production、审查分支别名为 staging；其他 Pages 预览亦由域名规则识别为 staging。确定正式自定义域名后，把它准确填入 `analytics-settings.js` 的 `hostnames.production`，再通过测试与构建；未知域名默认仍属于 development preview。已在主分支配置的生产 GA4 ID `G-3VDCWZRJCL` 保留，仍受玩家同意开关控制；staging ID 与自建会话端点为空。上线后应确认 GA4 的新主机名数据及同意状态符合预期。
 5. 在正式域名上再次测试、确认原 GitHub Pages 可访问，并获得**明确切换批准**后，才切换 DNS/入口。确认公开 Cloudflare 站点稳定，再单独申请更改仓库为 private 的批准。不要重命名仓库或删除旧部署。
 
-Cloudflare Pages 文档：[Git 集成](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)、[构建配置](https://developers.cloudflare.com/pages/configuration/build-configuration/)、[静态 HTML 设置](https://developers.cloudflare.com/pages/framework-guides/deploy-anything/)、[平台限制](https://developers.cloudflare.com/pages/platform/limits/)、[Web Analytics](https://developers.cloudflare.com/pages/how-to/web-analytics/)。当前官方限制包括单个静态文件最多 25 MiB、Free 项目最多 20,000 文件、构建最多 20 分钟；每次部署前应复核。
+Cloudflare Pages 文档：[Git 集成](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)、[构建配置](https://developers.cloudflare.com/pages/configuration/build-configuration/)、[静态 HTML 设置](https://developers.cloudflare.com/pages/framework-guides/deploy-anything/)、[平台限制](https://developers.cloudflare.com/pages/platform/limits/)、[Web Analytics](https://developers.cloudflare.com/pages/how-to/web-analytics/)。2026-11-30 官方限制包括单个静态文件最多 **25 MiB**、Free 项目最多 **20,000 文件**、**每月 500 次构建**、**一次只运行一个构建**，以及构建 **20 分钟**超时。Cloudflare 仪表盘当时列出该项目 444 条部署记录；这不等于本月已使用构建次数，应另核对月度用量并避免为文档反复触发构建。每次部署前应复核官方限制。
 
 ## 较早托管验证记录
 
