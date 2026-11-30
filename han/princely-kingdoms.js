@@ -6,13 +6,30 @@ import {isLiuClan} from './dynasty.js?v=world-main-merge-1';
 
 const eligiblePrince=(s,id,region)=>{const person=s.persons[id];return !!(person?.alive&&person.faction==='han'&&person.fief===region&&person.role==='prince'&&isLiuClan(s,id))};
 const courtPrince=(s,region)=>Object.values(s.persons).find(person=>eligiblePrince(s,person.id,region))?.id||null;
+const monthNumber=s=>s.year*12+s.month;
+const validPetitionCandidate=(s,id,region)=>{const p=s.persons[id];return !!(p?.alive&&p.sex==='m'&&p.faction==='han'&&p.role==='prince'&&isLiuClan(s,id)&&!p.fief&&!p.office&&!p.regionalOffice&&p.id!==s.throne.orthodox&&p.id!==s.throne.occupant&&p.id!==s.throne.heir&&s.year-p.birth>=15&&!Object.values(s.princelyKingdoms||{}).some(entry=>entry.region!==region&&(entry.princeId===id||entry.pendingSuccession?.candidateId===id)))};
+
+export function princelySuccessionCandidates(s,regionId){
+ const entry=princelyKingdom(s,regionId);if(!entry||entry.princeId)return [];
+ const predecessor=entry.previousPrinceId;
+ return Object.values(s.persons).filter(p=>validPetitionCandidate(s,p.id,regionId))
+  .sort((a,b)=>Number(b.father===predecessor)-Number(a.father===predecessor)||Number(b.father===s.persons[predecessor]?.father)-Number(a.father===s.persons[predecessor]?.father)||a.id.localeCompare(b.id));
+}
 
 export function ensurePrincelyKingdoms(s){
  s.princelyKingdoms||={};
+ for(const entry of Object.values(s.princelyKingdoms)){
+  const site=s.regions.find(region=>region.id===entry.region);
+  if(!site||site.kind!=='kingdom'||site.owner!=='han')entry.pendingSuccession=null;
+  else if(entry.pendingSuccession){const date=entry.pendingSuccession.requested;
+   if(!date||!Number.isInteger(date.year)||!Number.isInteger(date.month)||date.month<1||date.month>12||monthNumber(s)<date.year*12+date.month)entry.pendingSuccession=null;
+  }
+ }
  for(const site of s.regions.filter(region=>region.kind==='kingdom'&&region.owner==='han')){
   const known=courtPrince(s,site.id),entry=s.princelyKingdoms[site.id];
   if(!entry){s.princelyKingdoms[site.id]={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,recorded:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};continue}
-  entry.princeId=eligiblePrince(s,entry.princeId,site.id)?entry.princeId:known;
+  if(entry.princeId&&!eligiblePrince(s,entry.princeId,site.id)){entry.previousPrinceId=entry.princeId;entry.princeId=null;entry.vacantSince||={year:s.year,month:s.month}}
+  entry.princeId=entry.princeId||known;
   entry.imperialCourt='han';entry.militaryCommand='imperial';entry.foreignRelations='imperial';
   entry.householdTreasury=Math.max(0,Number(entry.householdTreasury)||0);
   entry.loyalty=entry.princeId?clamp(Number.isFinite(entry.loyalty)?entry.loyalty:s.persons[entry.princeId].loyalty??site.loyalty):null;
@@ -29,6 +46,16 @@ export function advancePrincelyKingdoms(s){
  ensurePrincelyKingdoms(s);
  for(const site of s.regions.filter(region=>region.kind==='kingdom'&&region.owner==='han')){
   const entry=s.princelyKingdoms[site.id];
+  if(entry.pendingSuccession){
+   const petition=entry.pendingSuccession;
+   if(monthNumber(s)-petition.requested.year*12-petition.requested.month>=3){
+    entry.pendingSuccession=null;
+    if(!entry.princeId&&validPetitionCandidate(s,petition.candidateId,site.id)){
+     const p=s.persons[petition.candidateId];p.fief=site.id;entry.princeId=p.id;entry.loyalty=clamp(p.loyalty??site.loyalty);entry.invested={year:s.year,month:s.month};entry.vacantSince=null;
+     log(s,['The Han court invests %NAME% as prince of %REGION%.','汉廷册封%NAME%为%REGION%王。'],{who:p.id,region:site.id,kind:'court'});
+    }else log(s,['The succession petition for %REGION% lapses; the throne remains vacant.','%REGION%的请封未成，王位继续空缺。'],{region:site.id,kind:'court'});
+   }
+  }
   if(!entry.princeId)continue;
   const grant=Math.min(2,Math.max(0,Math.round(site.tax*(0.4+site.loyalty/150)*0.12)));
   if(grant>0&&s.factions.han.treasury>=grant){s.factions.han.treasury-=grant;entry.householdTreasury+=grant}
@@ -37,6 +64,19 @@ export function advancePrincelyKingdoms(s){
   const drift=site.loyalty<45?-1:site.loyalty>75?1:0;
   entry.loyalty=clamp(entry.loyalty+drift);
  }
+}
+
+export function petitionPrincelySuccession(s,regionId,candidateId){
+ if(s.finalized||s.player!=='han')return {ok:false,reason:'authority'};
+ const entry=princelyKingdom(s,regionId);
+ if(!entry)return {ok:false,reason:'kingdom'};
+ if(entry.princeId||entry.pendingSuccession)return {ok:false,reason:'occupied_or_pending'};
+ if(!validPetitionCandidate(s,candidateId,regionId))return {ok:false,reason:'candidate'};
+ if(s.factions.han.treasury<8)return {ok:false,reason:'treasury'};
+ s.factions.han.treasury-=8;
+ entry.pendingSuccession={candidateId,requested:{year:s.year,month:s.month}};
+ log(s,['The court receives a petition to invest %NAME% in %REGION%; deliberation will take three months.','朝廷受理请封%NAME%为%REGION%王的奏请；三个月后议定。'],{who:candidateId,region:regionId,kind:'court'});
+ return {ok:true,cost:8,months:3,candidateId};
 }
 
 export function grantPrincelyPatronage(s,regionId){

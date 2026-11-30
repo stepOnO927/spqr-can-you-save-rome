@@ -29,6 +29,21 @@ try{
  await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
  assert.match(await house.innerText(),/Liu Xiao.*Household treasury.*3/s);
  assert.equal(await page.locator('#han-royal-relief').isDisabled(),true);
+ await page.locator('#map g.seat-g[data-region="zhao"] circle.seat').click();
+ assert.match(await house.innerText(),/Vacant; no named prince recorded/);
+ await page.locator('#han-prince-candidate').selectOption('fictional-liu-shang');
+ await page.locator('#han-petition-prince').click();
+ assert.match(await page.locator('[data-princely-petition]').innerText(),/Liu Shang/);
+ await page.locator('#save').click();
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();
+ for(let month=0;month<3;month++)await page.locator('#advance').click();
+ await page.locator('#camera').selectOption('han');
+ await page.locator('#map g.seat-g[data-region="zhao"] circle.seat').click();
+ assert.match(await house.innerText(),/Liu Shang.*imperial court/s);
+ await page.locator('#save').click();
+ saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ assert.equal(saved.princelyKingdoms.zhao.princeId,'fictional-liu-shang');
+ assert.equal(saved.persons['fictional-liu-shang'].fief,'zhao');
  assert.deepEqual(errors,[]);
- console.log('Han princely kingdom: named prince, separate chancellor, real court and household spending, saved loyalty and reload.');
+ console.log('Han princely kingdom: named prince, separate chancellor, real spending, saved loyalty, vacant-kingdom petition and three-month investiture.');
 }finally{await browser.close()}

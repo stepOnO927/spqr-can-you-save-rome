@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newHanGame,loadHanSave,tick} from '../han/engine.js?v=world-main-merge-1';
-import {princelyKingdom,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
+import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
 import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
 
 test('Han kingdoms have princes and appointed chancellors without becoming foreign states',()=>{
@@ -61,4 +61,43 @@ test('royal households receive bounded monthly grants and low local loyalty erod
  assert.equal(entry.loyalty,before-1);
  assert.ok(entry.householdTreasury>=0&&entry.householdTreasury<=2);
  assert.equal(entry.princeId,'liu-xiao');
+});
+
+test('a vacant Han kingdom can petition a real Liu-lineage character without inventing a historical prince',()=>{
+ let s=newHanGame('han',{seed:49});
+ assert.deepEqual(princelySuccessionCandidates(s,'zhao').map(p=>p.id),['fictional-liu-shang']);
+ const before=s.factions.han.treasury;
+ assert.equal(petitionPrincelySuccession(s,'zhao','shi-gao').reason,'candidate');
+ assert.equal(petitionPrincelySuccession(s,'zhao','fictional-liu-shang').ok,true);
+ assert.equal(s.factions.han.treasury,before-8);
+ assert.equal(petitionPrincelySuccession(s,'zhao','fictional-liu-shang').reason,'occupied_or_pending');
+ s=loadHanSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(princelyKingdom(s,'zhao').princeId,null);
+ tick(s);tick(s);
+ assert.equal(princelyKingdom(s,'zhao').princeId,null);
+ tick(s);
+ assert.equal(princelyKingdom(s,'zhao').princeId,'fictional-liu-shang');
+ assert.equal(s.persons['fictional-liu-shang'].fief,'zhao');
+ assert.equal(s.regions.find(r=>r.id==='zhao').owner,'han');
+ assert.equal(s.persons[s.regions.find(r=>r.id==='zhao').administratorId].title[0],'Kingdom chancellor');
+ assert.equal(princelyKingdom(s,'zhao').militaryCommand,'imperial');
+});
+
+test('a succession petition lapses if its candidate dies or the kingdom is lost',()=>{
+ const s=newHanGame('han',{seed:49});
+ assert.equal(petitionPrincelySuccession(s,'zhao','fictional-liu-shang').ok,true);
+ s.persons['fictional-liu-shang'].alive=false;
+ tick(s);tick(s);tick(s);
+ assert.equal(princelyKingdom(s,'zhao').princeId,null);
+ assert.equal(s.persons['fictional-liu-shang'].fief,undefined);
+ const second=newHanGame('han',{seed:49});
+ assert.equal(petitionPrincelySuccession(second,'zhao','fictional-liu-shang').ok,true);
+ second.regions.find(r=>r.id==='zhao').owner='xiongnu';
+ tick(second);tick(second);tick(second);
+ assert.equal(princelyKingdom(second,'zhao'),null);
+ assert.equal(second.persons['fictional-liu-shang'].fief,undefined);
+ second.regions.find(r=>r.id==='zhao').owner='han';
+ tick(second);
+ assert.equal(princelyKingdom(second,'zhao').pendingSuccession,null,'a lost kingdom does not revive an old petition');
+ assert.equal(princelyKingdom(second,'zhao').princeId,null);
 });
