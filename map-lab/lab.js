@@ -22,7 +22,7 @@ import {budgetHtml} from '../budget-ui.js?v=63';
 import republicanRoads from '../republican-roads.js?v=1';
 import {physicalStyle} from './physical-style.js?v=63';
 import {addSeaPaper} from './sea-paper.js?v=1';
-import {physicalLabels} from './physical-labels.js?v=11';
+import {physicalLabels} from './physical-labels.js?v=12';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
 import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, trainArmy, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan, collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=302';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=113';
@@ -224,15 +224,19 @@ function refreshPhysicalLabels(){
 }
 function clipPhysicalLabels(){
  const view=map.getContainer().getBoundingClientRect();
+ const occluders=[document.querySelector('.map-controls'),document.querySelector('#atlas-caption')].filter(el=>el&&getComputedStyle(el).display!=='none').map(el=>el.getBoundingClientRect());
+ const overlaps=(a,b)=>a.left<b.right+3&&a.right+3>b.left&&a.top<b.bottom+3&&a.bottom+3>b.top;
  for(const {element} of physicalLabelMarkers){
   if(element.hidden)continue;
   const box=element.getBoundingClientRect();
-  element.style.visibility=box.left>=view.left+4&&box.right<=view.right-4&&box.top>=view.top+76&&box.bottom<=view.bottom-20?'visible':'hidden';
+  const inView=box.left>=view.left+4&&box.right<=view.right-4&&box.top>=view.top+76&&box.bottom<=view.bottom-20;
+  element.style.visibility=inView&&!occluders.some(overlay=>overlaps(box,overlay))?'visible':'hidden';
  }
 }
 map.on('zoom',refreshPhysicalLabels);
 map.on('load',refreshPhysicalLabels);
 map.on('moveend',clipPhysicalLabels);
+map.on('resize',clipPhysicalLabels);
 map.on('load',clipPhysicalLabels);
 refreshPhysicalLabels();
 const locator=document.createElement('aside');locator.id='locator';locator.hidden=true;locator.innerHTML='<strong class="locator-title"></strong><div class="locator-map"><img src="./italy-locator.svg?v=3" alt=""><span id="locator-position"></span></div>';document.body.append(locator);
@@ -254,7 +258,7 @@ map.on('move',updateLocator);map.on('load',updateLocator);document.querySelector
 if(maplibregl.ScaleControl&&map.addControl)map.addControl(new maplibregl.ScaleControl({maxWidth:110,unit:'metric'}),'bottom-left');
 const atlasFocus=document.createElement('button');atlasFocus.id='atlas-focus';atlasFocus.type='button';atlasFocus.setAttribute('aria-pressed','false');document.querySelector('.map-controls').append(atlasFocus);
 const atlasCaption=document.createElement('aside');atlasCaption.id='atlas-caption';document.body.append(atlasCaption);
-function toggleAtlasFocus(){const focused=document.body.classList.toggle('atlas-focus');if(focused){focusPreviousMode=currentMapMode;currentMapMode='terrain'}else if(focusPreviousMode){currentMapMode=focusPreviousMode;focusPreviousMode=null}for(const marker of document.querySelectorAll('.grand-site'))marker.tabIndex=focused?-1:0;atlasFocus.setAttribute('aria-pressed',String(focused));renderArmies();renderHud();map.resize?.()}
+function toggleAtlasFocus(){const focused=document.body.classList.toggle('atlas-focus');if(focused){focusPreviousMode=currentMapMode;currentMapMode='terrain'}else if(focusPreviousMode){currentMapMode=focusPreviousMode;focusPreviousMode=null}for(const marker of document.querySelectorAll('.grand-site'))marker.tabIndex=focused?-1:0;atlasFocus.setAttribute('aria-pressed',String(focused));renderArmies();renderHud();map.resize?.();clipPhysicalLabels();clipLeaderLabels()}
 atlasFocus.onclick=toggleAtlasFocus;
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.classList.contains('atlas-focus'))toggleAtlasFocus()});
 const settingsButton=document.createElement('button');settingsButton.id='settings';settingsButton.className='hud-button';document.querySelector('#mobile-actions').insertBefore(settingsButton,document.querySelector('#guide-restart'));
@@ -417,7 +421,9 @@ function renderLeaders(){
  for(const id of Object.keys(homes)){
   const home=homes[id],origin=namedPoints[home],controlled=state.regions.filter(r=>r.owner===id&&namedPoints[r.id]);
   if(!controlled.length)continue;
-  const anchor=controlled.find(r=>r.id===home)||controlled.sort((a,b)=>{
+  // Memphis keeps Egypt's overview banner on the Nile plain, clear of the
+  // Alexandria city name; fall back to an owned seat if it is lost.
+  const anchor=(id==='egypt'?controlled.find(r=>r.id==='t111'):null)||controlled.find(r=>r.id===home)||controlled.sort((a,b)=>{
    const distance=r=>Math.hypot(namedPoints[r.id][0]-origin[0],namedPoints[r.id][1]-origin[1]);
    return distance(a)-distance(b)||a.id.localeCompare(b.id);
   })[0];
@@ -429,7 +435,10 @@ function renderLeaders(){
   el.setAttribute('aria-label',n(FACTIONS[id].short)+' · '+caption);
   el.title=n(FACTIONS[id].short)+' · '+(lang==='zh'?'标在当前控制区；领袖传闻可能过时。点击查看。':'Placed in currently controlled territory; ruler reports may be outdated. Click to inspect.');
   el.onclick=e=>{e.stopPropagation();showFaction(id)};
-  leaderMarkers.push(marker(el,namedPoints[anchor.id],'bottom'));
+  // Use the inland side of these seats; Alexandria falls back to its old
+  // water-facing placement if Memphis is no longer held.
+  const inlandSide=['numidia','mauretania'].includes(id)||(id==='egypt'&&anchor.id==='t111');
+  leaderMarkers.push(marker(el,namedPoints[anchor.id],inlandSide?'top':'bottom'));
  }
  requestAnimationFrame(clipLeaderLabels);
 }
@@ -437,6 +446,7 @@ function clipLeaderLabels(){
  const view=map.getContainer().getBoundingClientRect();
  const placed=[];
  const overlap=(a,b)=>a.left<b.right+3&&a.right+3>b.left&&a.top<b.bottom+3&&a.bottom+3>b.top;
+ const occluders=[document.querySelector('.map-controls'),document.querySelector('#atlas-caption')].filter(el=>el&&getComputedStyle(el).display!=='none').map(el=>el.getBoundingClientRect());
  for(const element of document.querySelectorAll('.leader-map-label')){
   element.classList.remove('near-leader');
   element.style.visibility='visible';
@@ -447,7 +457,7 @@ function clipLeaderLabels(){
    box=element.getBoundingClientRect();
   }
   const onMap=box.left>=view.left+4&&box.right<=view.right-4&&box.top>=view.top+4&&box.bottom<=view.bottom-4;
-  element.style.visibility=onMap&&!placed.some(other=>overlap(box,other))?'visible':'hidden';
+  element.style.visibility=onMap&&!placed.some(other=>overlap(box,other))&&!occluders.some(overlay=>overlap(box,overlay))?'visible':'hidden';
   if(element.style.visibility==='visible')placed.push(box);
  }
 }

@@ -104,6 +104,11 @@ try{
  const caption=await page.locator('#atlas-caption').boundingBox(),controls=await page.locator('.map-controls').boundingBox();
  assert.ok(caption.x+caption.width+5<=controls.x,`Focus caption overlaps map controls: ${JSON.stringify({caption,controls})}`);
  await ready();await page.waitForTimeout(750);
+ const coveredMapLabels=await page.evaluate(()=>{
+  const overlays=[document.querySelector('.map-controls'),document.querySelector('#atlas-caption')].filter(el=>el&&getComputedStyle(el).display!=='none').map(el=>el.getBoundingClientRect());
+  return [...document.querySelectorAll('.physical-label,.leader-map-label')].filter(el=>getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility==='visible'&&!el.hidden).filter(el=>{const a=el.getBoundingClientRect();return overlays.some(b=>a.left<b.right+3&&a.right+3>b.left&&a.top<b.bottom+3&&a.bottom+3>b.top)}).map(el=>el.dataset.physicalLabel||el.dataset.faction);
+ });
+ assert.deepEqual(coveredMapLabels,[],'visible map labels must clear the controls and caption');
  if(customCenter&&trialZoom<=4.8){
   const labels=await page.evaluate(()=>{
    const visible=el=>{const style=getComputedStyle(el),box=el.getBoundingClientRect();return style.display!=='none'&&style.visibility==='visible'&&box.width>0&&box.height>0};
@@ -128,6 +133,7 @@ try{
   assert.ok(visibleLabels.some(label=>/Black Sea|黑海/.test(label)),`the Black Sea should stay identifiable: ${visibleLabels}`);
   const egypt=await page.evaluate(()=>{const a=document.querySelector('.leader-map-label[data-faction="egypt"]')?.getBoundingClientRect(),b=document.querySelector('.grand-site[data-site="egypt"]')?.getBoundingClientRect();return a&&b?{leader:{x:a.x,y:a.y,right:a.right,bottom:a.bottom},site:{x:b.x,y:b.y,right:b.right,bottom:b.bottom},overlap:a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom}:null});
   assert.ok(egypt&&!egypt.overlap,`Alexandria must not overlap the Egypt banner: ${JSON.stringify(egypt)}`);
+  assert.equal(await page.locator('.leader-map-label[data-faction="egypt"]').getAttribute('data-anchor'),'t111','Egypt overview banner should use its held inland Memphis site');
  }
  await page.screenshot({path:resolve(output,`atlas-focus-after${suffix}.png`)});
  await page.keyboard.press('Escape');

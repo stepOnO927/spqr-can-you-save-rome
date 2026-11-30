@@ -14,6 +14,8 @@ The zero AI escort count above used Egypt as an inactive player observer. The sa
 
 The latest map pass sharpened the coastal glow, labeled three Aegean islands in both languages and removed one unhelpfully straight, unnamed Nile Delta source line from the rendered hydrography. Desktop and phone island checks, the local Egypt frame and sea regression passed. This does not close the wider Phase XV art and historical-geography review.
 
+A subsequent whole-basin label check moved the Numidian and Mauretanian standards inland and placed the Egyptian overview standard at held Memphis, clear of the Alexandria city label. English and Chinese mobile Egypt views now avoid cutting the Black Sea label under the controls; visible sea and faction labels clear the map controls and focus caption. The measured desktop and phone layouts pass, but historical coast and border interpretation and wider art acceptance remain open.
+
 On 30 November, a current 1920-pixel atlas pan/zoom benchmark reached 78–93 browser animation callbacks per second on this computer's AMD Radeon 860M, versus roughly 3–5 under SwiftShader software rendering. This is a renderer-sensitive desktop observation, not a phone frame-rate or visual-acceptance result. A separate 390-pixel touch route passed selection, modes, menu and save/reload. A source recheck found that the Alyzia dam's proposed date and original function are disputed; the material card, building encyclopedia and Legacy library now state that uncertainty in both languages. The bilingual Phase XIV and Library browser routes and 739-rule suite pass. This is one corrected historical claim, not a completed 84-card audit.
 
 | Requested area | Evidence currently in the worktree | Still needed before calling it complete |

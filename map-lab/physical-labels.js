@@ -17,7 +17,7 @@ export const physicalLabels=[
  {id:'euboea',kind:'island',point:[23.87,38.53],en:'Euboea',zh:'优卑亚岛',minZoom:8.3},
  {id:'andros',kind:'island',point:[24.86,37.85],en:'Andros',zh:'安德罗斯岛',minZoom:8.3},
  {id:'tenos',kind:'island',point:[25.11,37.59],en:'Tenos',zh:'提诺斯岛',minZoom:8.3},
- {id:'black-sea',kind:'sea',point:[35.2,43.1],en:'Black Sea',zh:'黑海',minZoom:3.6},
+ {id:'black-sea',kind:'sea',point:[33.0,43.1],en:'Black Sea',zh:'黑海',minZoom:3.6},
  {id:'nile-delta',kind:'land',point:[30.45,31.05],en:'Nile Delta',zh:'尼罗河三角洲'},
  {id:'western-desert',kind:'land',point:[29.7,30.95],en:'Western Desert',zh:'西部沙漠'},
  {id:'alps',kind:'land',point:[10.5,46.7],en:'Alps',zh:'阿尔卑斯山',overviewEn:'A L P E S',minZoom:4.3},
