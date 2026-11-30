@@ -1,6 +1,6 @@
 import {MATERIALS,IDEAS,IDEA_CATEGORIES,BUILDINGS} from '../development.js?v=85';
 import {CHARACTER_CATALOG} from '../characters.js';
-import {techIllustration} from '../tech-art.js?v=26';
+import {techIllustration} from '../tech-art.js?v=27';
 
 const all=[...MATERIALS,...IDEAS];
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
