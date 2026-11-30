@@ -1085,6 +1085,17 @@ test('a staffed market ship carries finite civic goods by sea and the destinatio
  assert.deepEqual(upgradeSave(structuredClone(s)).naval.routes.find(r=>r.id===route.id).lastDelivered,{year:s.year,month:s.month-1,amount:2});
  assert.equal(s.naval.voyages.some(v=>v.routeId===route.id&&v.phase==='outbound'),false);
 });
+test('cash-poor AI keeps its upkeep-free merchants trading and reactivates older reserved freight',()=>{
+ let s=newGrandGame('parthia');s.naval.pirates=[];s.wars=[];
+ for(const route of s.naval.routes)route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
+ const fleet=s.naval.fleets.find(f=>f.id==='market-africa');s.factions.senate.treasury=0;
+ advanceNaval(s);assert.equal(!!fleet.reserve,false,'laying up civilian freight saves no upkeep');
+ fleet.reserve=true;s=upgradeSave(structuredClone(s));advanceNaval(s);
+ assert.equal(s.naval.fleets.find(f=>f.id==='market-africa').reserve,false,'AI recovers old reserved civilian freight without a refit charge');
+ const route=s.naval.routes.find(r=>r.id==='african-oil');route.pausedBy=[];
+ s.month++;advanceNaval(s);
+ assert.equal(route.last.reason,'enroute');assert.equal(s.naval.voyages.some(v=>v.routeId===route.id),true);
+});
 test('paid city goods give a finite civic benefit that expires once and survives save reload',()=>{
  let s=newGrandGame('senate');s.naval.pirates=[];s.wars=[];
  for(const route of s.naval.routes)if(route.id!=='african-oil')route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];

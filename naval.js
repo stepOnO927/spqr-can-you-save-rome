@@ -1069,6 +1069,10 @@ function aiTransportShipbuilding(s,owner){
 }
 function aiNavalOrders(s,owner,f){
  if(f.port&&!f.order&&s.naval.queues.some(q=>q.owner===owner&&q.aiFleetId===f.id))return;
+ // Civilian freight has no state upkeep to save. Older AI saves may already
+ // have laid up a merchant-only flotilla; release it without a paid refit.
+ const civilianOnly=fleetUpkeep(f)===0&&(f.ships.merchant||0)>0;
+ if(civilianOnly&&f.reserve){f.reserve=false;f.mobilizing=0}
  // Patrols and other optional station orders must not leave an AI squadron
  // offshore until its stores are empty. A spent patrol can then be staged for
  // transport or assigned another useful mission.
@@ -1133,7 +1137,7 @@ function aiNavalOrders(s,owner,f){
   return;
  }
  if(f.order||f.mobilizing)return;
- if(f.supply<25||f.hull<35){if(f.port){if(retireOptionalFleet)reserveFleet(s,owner,f.id);return}const home=s.regions.filter(r=>r.owner===owner&&r.port).sort((a,b)=>(seaRoute(f.zone,portZone(a.id))?.length??99)-(seaRoute(f.zone,portZone(b.id))?.length??99))[0];if(home)orderFleet(s,owner,f.id,'return',home.id);return}
+ if(f.supply<25||f.hull<35){if(f.port){if(retireOptionalFleet&&!civilianOnly)reserveFleet(s,owner,f.id);return}const home=s.regions.filter(r=>r.owner===owner&&r.port).sort((a,b)=>(seaRoute(f.zone,portZone(a.id))?.length??99)-(seaRoute(f.zone,portZone(b.id))?.length??99))[0];if(home)orderFleet(s,owner,f.id,'return',home.id);return}
  // A squadron in its own blockaded harbor can see the blockade itself. It
  // sorties on that evidence, without consulting hidden enemy fleet strength.
  if(ownPortUnderBlockade&&blockadePower(f)>0&&combatPower(s,f)>4){
@@ -1148,7 +1152,7 @@ function aiNavalOrders(s,owner,f){
  if(!f.port&&retireOptionalFleet){const home=s.regions.filter(r=>r.owner===owner&&r.port).map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>a.path.length-b.path.length)[0];if(home)return orderFleet(s,owner,f.id,'return',home.id)}
  const transportBudget=treasury>=Math.max(35,26+3*Math.max(0,-cashflow));
  if(transportBudget&&f.port&&s.armies.some(a=>a.owner===owner&&a.region===f.port&&!a.move&&!a.siege&&a.men>=1200&&a.men<=fleetCapacity(f,s)&&hostileSeaLanding(s,owner,f.port)))return;
- if(f.port&&retireOptionalFleet){reserveFleet(s,owner,f.id);return}
+ if(f.port&&retireOptionalFleet&&!civilianOnly){reserveFleet(s,owner,f.id);return}
  if(treasury>=40){const destination=aiSupplyDestination(s,owner,f);if(destination)return orderFleet(s,owner,f.id,'supply',destination.id)}
  if(transportBudget){const embarkation=aiTransportStagingPort(s,owner,f);if(embarkation)return orderFleet(s,owner,f.id,'return',embarkation.id)}
  const threatened=(f.ships.trireme||f.ships.light||f.ships.quadrireme||f.ships.quinquereme)&&aiEscortTarget(s,owner,f);if(threatened)return orderFleet(s,owner,f.id,'escort',threatened.id);
