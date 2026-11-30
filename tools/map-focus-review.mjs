@@ -11,14 +11,15 @@ const customCenter=process.env.SPQR_MAP_CENTER?.split(',').map(Number);
 if(customCenter&&(customCenter.length!==2||!customCenter.every(Number.isFinite)))throw new Error('SPQR_MAP_CENTER must be longitude,latitude');
 const preferredLanguage=process.env.SPQR_MAP_LANG||'en';
 if(!['en','zh'].includes(preferredLanguage))throw new Error('SPQR_MAP_LANG must be en or zh');
-const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',auraTrial=process.env.SPQR_MAP_AURA_TRIAL,shadeTrial=process.env.SPQR_MAP_SHADE_TRIAL,suffix=(close?'-local':'')+(customCenter?'-custom':'')+(preferredLanguage==='zh'?'-zh':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'')+(auraTrial?`-aura-${auraTrial}`:'')+(shadeTrial?`-shade-${shadeTrial}`:'');
+const hostedBase=process.env.SPQR_MAP_HOSTED_URL;
+const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',auraTrial=process.env.SPQR_MAP_AURA_TRIAL,shadeTrial=process.env.SPQR_MAP_SHADE_TRIAL,suffix=(hostedBase?'-hosted':'')+(close?'-local':'')+(customCenter?'-custom':'')+(preferredLanguage==='zh'?'-zh':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'')+(auraTrial?`-aura-${auraTrial}`:'')+(shadeTrial?`-shade-${shadeTrial}`:'');
 if(auraTrial!==undefined&&(!Number.isFinite(Number(auraTrial))||Number(auraTrial)<0||Number(auraTrial)>1))throw new Error('SPQR_MAP_AURA_TRIAL must be between 0 and 1');
 if(shadeTrial!==undefined&&(!Number.isFinite(Number(shadeTrial))||Number(shadeTrial)<0||Number(shadeTrial)>1))throw new Error('SPQR_MAP_SHADE_TRIAL must be between 0 and 1');
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width,height}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 try{
- await page.route('**/*',async route=>{
+ if(!hostedBase)await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.protocol==='blob:')return route.continue();
   if(url.hostname!=='spqr.test')return route.abort();
@@ -34,7 +35,7 @@ try{
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
- await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(hostedBase?new URL('/map-lab/',hostedBase).href:'http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('#start-free').click();
  if(preferredLanguage==='zh')await page.locator('#language').click();
  if(width>600&&width<=1350&&height<=720){
