@@ -1,6 +1,6 @@
 import {observeArmies} from '../character-system.js';
 import {beginBriefing,updateObjectives} from '../campaign-reports.js?v=29';
-import {achievementDefinition,campaignSummary} from '../achievement-system.js?v=5';
+import {achievementDefinition,campaignSummary} from '../achievement-system.js?v=7';
 import {FACTIONS} from '../data.js?v=9';
 import {ARTIFACTS} from './museum.js?v=15';
 import {museumPrestige} from './museum-curation.js?v=3';
@@ -30,8 +30,11 @@ function normalizeLibraryInquiry(value){
 }
 function normalizeTriumphs(profile){
  const records=[],seen=new Map();
+ const archivedResult=new Map((Array.isArray(profile.archive)?profile.archive:[]).filter(record=>typeof record?.id==='string').map(record=>[record.id,record.result]));
+ const contradicted=id=>archivedResult.has(id)&&archivedResult.get(id)!=='victory';
  const add=(record,fallback=false)=>{
   if(!record||typeof record.id!=='string'||!record.id)return;
+  if(contradicted(record.id))return;
   if(!fallback&&!FACTIONS[record.faction])return;
   const clean={id:record.id,faction:FACTIONS[record.faction]?record.faction:'unknown',year:Number.isInteger(record.year)?record.year:null,month:Number.isInteger(record.month)&&record.month>=1&&record.month<=12?record.month:null,territories:Number.isInteger(record.territories)&&record.territories>=0?record.territories:null,method:['military','settlement'].includes(record.method)?record.method:null,scenario:typeof record.scenario==='string'?record.scenario:null};
   const index=seen.get(record.id);
@@ -40,7 +43,9 @@ function normalizeTriumphs(profile){
  };
  for(const record of Array.isArray(profile.triumphs)?profile.triumphs:[])add(record);
  for(const record of Array.isArray(profile.archive)?profile.archive:[])if(record?.result==='victory')add({...record,method:record.summary?.method});
- for(const award of Array.isArray(profile.achievements)?profile.achievements:[])if(award?.id==='victory'&&award.claimed&&typeof award.runId==='string')add({id:award.runId},true);
+ // An earlier civil-war milestone can be earned during continued rule that
+ // later ends in defeat. Its award is not a completed-campaign triumph.
+ for(const award of Array.isArray(profile.achievements)?profile.achievements:[])if(award?.id==='victory'&&award.claimed&&typeof award.runId==='string'&&!contradicted(award.runId))add({id:award.runId},true);
  return records;
 }
 const initial=()=>({version:2,coins:150,buildings:['curia','archive','arch'],purchases:[],rewards:['founder-grant'],achievements:[],collectibles:[],featuredArtifacts:[],archive:[],triumphs:[],titles:[],decisions:[],activities:[],veteranDebriefs:[],campDrill:null,campDrillBest:0,campDrillRuns:0,libraryInquiry:null,libraryInquiryBest:0,libraryInquiryRuns:0,templeFestival:null,intelligenceDossiers:[],legalCases:[],palaceCouncils:[],harborTradeReports:[],harborEvents:[],politics:{people:50,senate:50,aristocrats:50,corruption:20,reputation:50},race:{runs:0,wins:0,best:99,eliminated:[],champions:[]},theme:'default',banner:'classic',raceColor:'gold',scenario:null});
@@ -96,7 +101,7 @@ export function recordCampaign(profile,state){
   profile.achievements.push({key,id:achievementId,runId:id,category:definition.category,year:record.year,month:record.month,turn:record.turn,evidence:record.evidence,coins:awarded?coins:0,claimed:profile.rewards.includes(key)});
   if(awarded)done.push(achievementId);
   if(definition.collectible)profile.collectibles.push(definition.collectible);
-  if(achievementId==='victory'){profile.collectibles.push(state.player==='caesar'?'caesar-bust':'pompey-coin');profile.titles.push(state.player==='caesar'?'Caesarian Victor':'Senatorial Defender')}
+  if(achievementId==='victory'&&state.achievementState.result==='victory'){profile.collectibles.push(state.player==='caesar'?'caesar-bust':'pompey-coin');profile.titles.push(state.player==='caesar'?'Caesarian Victor':'Senatorial Defender')}
   if(achievementId==='challenge')profile.titles.push(state.legacyScenario==='scenario-pharsalus'?'Thessaly Victor':'Rubicon Survivor');
  }
  const ownBattles=(state.battles||[]).filter(b=>b.attacker?.owner===state.player||b.defender?.owner===state.player);

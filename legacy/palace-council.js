@@ -1,4 +1,4 @@
-import {claimReward} from './legacy-core.js?v=37';
+import {claimReward} from './legacy-core.js?v=44';
 
 // A fictional constitutional exercise in the permanent city. The opinions
 // come from invited groups, never from hidden campaign characters or events.

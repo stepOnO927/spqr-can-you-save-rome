@@ -13,11 +13,11 @@ import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,advanceO
 import {initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=9';
 import {initializeFigures,advanceFigures} from './great-figures.js';
 import {initializeNaval,advanceNaval,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=101';
-import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=5';
+import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=7';
 import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=9';
 import {nationalBudget} from './national-budget.js?v=58';
 export {nationalBudget} from './national-budget.js?v=58';
-export {endCampaign,revealedAchievements} from './achievement-system.js?v=5';
+export {endCampaign,revealedAchievements} from './achievement-system.js?v=7';
 export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=101';
 export {recruitFigure,figureStatus,figureActive} from './great-figures.js';
 export {holdPosition,strategicRetreat,armySupply,encircled,supplyNetwork,navalCapacity,availableNavalLift,supplyBottlenecks} from './grand-operations.js?v=71';
@@ -115,6 +115,14 @@ export function upgradeSave(s){
   if(completed?.finalized&&completed.result==='retired'&&completed.summary?.winner===s.civilWarOutcome.winner){completed.summary.civilWarOutcome=s.civilWarOutcome;completed.summary.winner=null;completed.summary.method=null}
  }
  if(s.victory&&!s.campaignOutcome)s.campaignOutcome={kind:'military',winner:s.player,loser:s.player==='caesar'?'senate':'caesar',year:s.year,month:s.month,legacy:true};
+ // Older saves could record an earlier civil-war victory as the winner of a
+ // later terminal defeat. Retain that historical result while correcting the
+ // final summary; never rerun achievement evaluation or reward claims here.
+ if(s.achievementState?.finalized&&s.achievementState.result==='defeat'&&s.campaignOutcome?.winner===s.player&&s.achievementState.summary?.winner===s.player){
+  const summary=s.achievementState.summary;
+  summary.civilWarOutcome ||= s.campaignOutcome;
+  summary.winner=null;summary.method='post-victory-collapse';
+ }
  if(romanCivilResult(s)&&isWar(s,'caesar','senate'))concludePeace(s,'caesar','senate');
  migrateRegionalPowers(s);migrateCyrene(s);migrateTolosa(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
 }

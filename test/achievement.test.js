@@ -54,6 +54,46 @@ test('a military victory remains silent while play continues, then reveals once 
  const s=newGrandGame('caesar'),p=profile();s.victory=true;evaluateAchievements(s);assert.deepEqual(recordCampaign(p,s),[]);const month=s.month;tick(s);assert.notEqual(s.month,month);assert.equal(s.achievementState.finalized,false);assert.deepEqual(revealedAchievements(s),[]);
  assert.equal(endCampaign(s,'retired').ok,true);assert.equal(s.achievementState.result,'victory');const done=recordCampaign(p,s);assert.ok(done.includes('victory'));assert.equal(recordCampaign(p,s).length,0);assert.equal(endCampaign(s,'retired').ok,false);assert.match(campaignEndingHtml(s,'zh'),/执掌历史/);assert.match(campaignEndingHtml(s,'en'),/History in Your Hands/);
 });
+test('a victorious command that later collapses receives a truthful defeat ending',()=>{
+ const s=newGrandGame('caesar'),p=profile();
+ s.campaignOutcome={kind:'military',winner:'caesar',loser:'senate',year:-48,month:1,basis:'field-collapse'};
+ s.victory=true;s.wars=[];evaluateAchievements(s);
+ assert.deepEqual(revealedAchievements(s),[]);
+ for(const territory of s.regions)if(territory.owner==='caesar')territory.owner='rebels';
+ s.armies=s.armies.filter(unit=>unit.owner!=='caesar');
+ tick(s);
+ assert.equal(s.achievementState.result,'defeat');
+ assert.equal(s.achievementState.summary.winner,null);
+ assert.equal(s.achievementState.summary.method,'post-victory-collapse');
+ assert.equal(s.achievementState.summary.civilWarOutcome.winner,'caesar');
+ const en=campaignEndingHtml(s,'en'),zh=campaignEndingHtml(s,'zh');
+ assert.match(en,/Defeat/);assert.match(en,/Post-victory collapse/);
+ assert.match(en,/won the Roman civil war earlier/);assert.match(en,/Roman civil war: Caesar prevailed/);
+ assert.doesNotMatch(en,/Outcome: Military victory/);
+ assert.match(zh,/战败/);assert.match(zh,/胜后覆灭/);assert.match(zh,/此前赢得罗马内战/);
+ const awards=recordCampaign(p,s),coins=p.coins;
+ assert.ok(awards.includes('victory'),'the earlier civil-war milestone remains earned');
+ assert.equal(p.archive[0].result,'defeat');assert.equal(p.triumphs.length,0);
+ assert.ok(!p.titles.includes('Caesarian Victor'));
+ assert.equal(normalizeProfile(structuredClone(p)).triumphs.length,0,'a milestone award must not become a final triumph on profile reload');
+ const stale=structuredClone(p);stale.triumphs.push({id:s.legacyRunId,faction:'caesar',year:s.year,month:s.month});
+ assert.equal(normalizeProfile(stale).triumphs.length,0,'an older contradictory triumph is repaired from its archived ending');
+ assert.deepEqual(recordCampaign(p,upgradeSave(structuredClone(s))),[]);assert.equal(p.coins,coins);
+ const old=structuredClone(s);old.achievementState.summary.winner='caesar';old.achievementState.summary.method='military';old.achievementState.summary.civilWarOutcome=null;
+ const migrated=upgradeSave(old);
+ assert.equal(migrated.achievementState.summary.method,'post-victory-collapse');
+ assert.equal(migrated.achievementState.summary.civilWarOutcome.winner,'caesar');
+ assert.deepEqual(recordCampaign(p,migrated),[]);assert.equal(p.coins,coins);
+});
+test('formal ending cannot turn an extinct post-victory command into a victory',()=>{
+ const s=newGrandGame('senate');s.campaignOutcome={kind:'military',winner:'senate',loser:'caesar',year:s.year,month:s.month};s.victory=true;
+ for(const territory of s.regions)if(territory.owner==='senate')territory.owner='rebels';
+ s.armies=s.armies.filter(unit=>unit.owner!=='senate');
+ const ended=endCampaign(s,'retired');
+ assert.equal(ended.state.result,'defeat');
+ assert.equal(ended.state.summary.method,'post-victory-collapse');
+ assert.equal(ended.state.summary.civilWarOutcome.winner,'senate');
+});
 test('a terminal defeat finalizes without a victory award',()=>{
  const s=newGrandGame('senate'),p=profile();s.terminalResult='defeat';tick(s);assert.equal(s.achievementState.finalized,true);assert.equal(s.achievementState.result,'defeat');assert.equal(s.achievementState.completed.victory,undefined);recordCampaign(p,s);assert.equal(p.achievements.some(a=>a.id==='victory'),false);
 });
