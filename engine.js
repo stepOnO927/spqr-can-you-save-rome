@@ -24,7 +24,7 @@ import {evaluateStrategicPlan,assessAttack,strategicPersonality,observeAttackPat
 import {advancePersonalPlans} from './personal-plans.js?v=world-main-merge-1';
 import {initializeInventions,advanceInventions,aiInnovation,activeModifiers as inventionModifiers,buildingModifiers} from './inventions.js?v=world-main-merge-1';
 import {initializeCivilization,advanceCivilization,settleRecruitmentTravel,aiCivilization} from './civilization.js';
-import {initializeMarkets,advanceMarkets,advanceMarketAI,advanceMarketDiplomacy} from './trade-markets.js?v=world-main-merge-1';
+import {initializeMarkets,advanceMarkets,advanceMarketAI,advanceMarketDiplomacy,placeTradeOrder} from './trade-markets.js?v=world-main-merge-1';
 import {RATION_SOLDIER_MONTHS} from './market-goods.js?v=world-main-merge-1';
 import {advanceFocuses,focusModifiers} from './national-focus.js?v=world-main-merge-1';
 import {seedTemplates,formationCombatFactor,formationMarchDelta,formationSiegeReduction,formationUpkeepDelta,observeFormationRecon,advanceReorganizations,aiDesignFormations,aiRecruitFormation,aiReorganize,advanceCommandInfluence} from './legion-designer.js?v=world-main-merge-1';
@@ -61,7 +61,7 @@ import {initializeTerritories,transferTerritory,territoryTaxFactor,administratio
 import {initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,militaryAccessStatus,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
-import {advanceFootholds,chooseAiFoothold,chooseAiFootholdShipment,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
+import {advanceFootholds,chooseAiFoothold,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {advanceExpeditionSupply,armyExpeditionSupply} from './expedition-supply.js';
 import {advanceVillages,migrateVillageRecords,chooseAIVillageProject,startVillageProject} from './local-villages.js';
 import {planRoutes} from './route-planner.js';
@@ -1007,6 +1007,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>entity.type==='roman_town'&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
   if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>entity.type==='roman_town'&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=70){const base=chooseAiFoothold(s,owner);if(base)startFoothold(s,base.id,owner)}
+  if(owner!=='rebels'&&s.month%3===1){const materials=chooseAiFootholdMaterialOrder(s,owner);if(materials)placeTradeOrder(s,materials)}
   if(owner!=='rebels'&&s.month%3===2){const shipment=chooseAiFootholdShipment(s,owner);if(shipment)stockFoothold(s,shipment.id,owner,shipment.food)}
   if(owner!=='rebels')resupplyAiAtFoothold(s,owner);
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);

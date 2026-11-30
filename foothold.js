@@ -1,6 +1,7 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {localEntity} from './local-polities.js';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {quoteTrade} from './trade-markets.js?v=world-main-merge-1';
 
 const costs = Object.freeze({
   1: {treasury: 8, food: 3, months: 1, garrison: 1000},
@@ -141,6 +142,33 @@ export function chooseAiFoothold(state, actor) {
   return candidates.sort((a, b) => rank(b) - rank(a) || a.entity.id.localeCompare(b.entity.id))[0].entity;
 }
 
+// Advanced courts can move a missing construction batch from an owned market.
+// The normal market order still prepays, reserves finite stock and travels the
+// actual route; the base is built only after the batch reaches its destination.
+export function chooseAiFootholdMaterialOrder(state, actor) {
+  if (!['hard', 'expert'].includes(state.difficulty) || state.factions[actor]?.treasury < 70) return null;
+  const candidates = [];
+  for (const entity of state.regions.flatMap(region => region.localEntities || [])) {
+    const need = footholdQuote(state, entity.id, actor);
+    if (need.reason !== 'materials') continue;
+    const destination = state.markets?.regions?.[entity.theater], armyMen = state.armies.filter(army => army.owner === actor && army.region === entity.theater && army.men > 0 && !army.move).reduce((sum, army) => sum + army.men, 0);
+    for (const good of need.missingMaterials) {
+      const local = destination?.goods?.[good], short = need.materials[good] - (local?.stock || 0);
+      if (short < 1 || short <= Math.max(0, (local?.production || 0) - (local?.consumption || 0)) * 3) continue;
+      if (state.markets?.shipments?.some(shipment => shipment.buyer === actor && shipment.destination === entity.theater && shipment.commodity === good && ['traveling', 'blocked'].includes(shipment.status))) continue;
+      for (const source of state.regions.filter(region => region.owner === actor && region.id !== entity.theater)) {
+        if ((state.markets?.regions?.[source.id]?.goods?.[good]?.stock || 0) < short + 1) continue;
+        const request = {seller: actor, buyer: actor, origin: source.id, destination: entity.theater, commodity: good, quantity: short};
+        const quote = quoteTrade(state, request);
+        if (quote.ok && state.factions[actor].treasury - quote.total >= (costs[need.level]?.treasury || 0) + 25)
+          candidates.push({request, score: armyMen / 1000 + (entity.foothold?.level || 0) * 2 - quote.months - quote.total / 5});
+      }
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score || a.request.destination.localeCompare(b.request.destination) || a.request.commodity.localeCompare(b.request.commodity) || a.request.origin.localeCompare(b.request.origin));
+  return candidates[0]?.request || null;
+}
+
 export function chooseAiFootholdShipment(state, actor) {
   const faction = state.factions[actor];
   if (!faction || faction.food < 12 || faction.treasury < 20) return null;
@@ -182,7 +210,11 @@ export function startFoothold(state, entityId, actor = state.player) {
   const quote = footholdQuote(state, entityId, actor);
   if (!quote.ok) return quote;
   const entity = localEntity(state, entityId), faction = state.factions[actor];
-  for (const [good, amount] of Object.entries(footholdMaterialCost(quote.level))) state.markets.regions[entity.theater].goods[good].stock -= amount;
+  for (const [good, amount] of Object.entries(footholdMaterialCost(quote.level))) {
+    const item = state.markets.regions[entity.theater].goods[good];
+    item.stock -= amount;
+    item.usedForConstruction = (item.usedForConstruction || 0) + amount;
+  }
   faction.treasury -= quote.treasury; faction.food -= quote.food;
   entity.foothold ||= {owner: actor, level: 0, stockFood: 0, project: null};
   entity.foothold.project = {actor, targetLevel: quote.level, remaining: quote.months, materials: footholdMaterialCost(quote.level), started: {year: state.year, month: state.month}};

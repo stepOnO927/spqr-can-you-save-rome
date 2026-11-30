@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, tick, upgradeSave, region} from '../engine.js';
 import {localEntity, offerLocalContact, advanceLocalEntities, besiegeLocalEntity} from '../local-polities.js';
-import {footholdConnected, footholdQuote, footholdShipmentQuote, startFoothold, stockFoothold, resupplyAtFoothold, advanceFootholds} from '../foothold.js';
+import {footholdConnected, footholdQuote, footholdShipmentQuote, chooseAiFootholdMaterialOrder, startFoothold, stockFoothold, resupplyAtFoothold, advanceFootholds} from '../foothold.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 
@@ -166,6 +166,8 @@ test('outpost upgrades reserve finite local timber and stone before work starts'
   assert.equal(startFoothold(state, city.id).ok, true);
   assert.equal(goods.timber.stock, 0);
   assert.equal(goods.stone.stock, 0);
+  assert.equal(goods.timber.usedForConstruction, 2);
+  assert.equal(goods.stone.usedForConstruction, 1);
   assert.equal(state.factions.caesar.treasury, before.treasury - quote.treasury);
   assert.equal(state.factions.caesar.food, before.food - quote.food);
   assert.deepEqual(city.foothold.project.materials, quote.materials);
@@ -191,8 +193,44 @@ test('outpost upgrades reserve finite local timber and stone before work starts'
   assert.deepEqual(footholdQuote(state, city.id).materials, {timber: 4, stone: 4, iron: 2, weapons: 1});
   assert.equal(startFoothold(state, city.id).ok, true);
   assert.equal(goods.weapons.stock, 0);
+  assert.equal(goods.weapons.usedForConstruction, 1);
   for (let month = 0; month < 4; month++) advanceFootholds(state);
   assert.equal(city.foothold.level, 4);
+});
+
+test('expert AI prepays a real weapons caravan before upgrading a regional base', () => {
+  const state = newGame('senate'), city = localEntity(state, 'massilia');
+  state.difficulty = 'expert'; state.month = 3;
+  city.controller = 'caesar'; city.administrativeStatus = 'administered';
+  city.foothold = {owner: 'caesar', level: 3, stockFood: 0, project: null, shipments: []};
+  const army = state.armies.find(unit => unit.id === 'viii');
+  army.region = 'narbo'; army.move = null;
+  state.factions.caesar.treasury = 500; state.factions.caesar.food = 200;
+  const destination = state.markets.regions.narbo.goods;
+  for (const [good, amount] of Object.entries({timber: 4, stone: 4, iron: 2})) destination[good].stock = amount;
+  destination.weapons.stock = 0;
+  state.markets.regions.cisalpine.goods.weapons.stock = 3;
+  assert.equal(footholdQuote(state, city.id, 'caesar').reason, 'materials');
+  state.difficulty = 'standard';
+  assert.equal(chooseAiFootholdMaterialOrder(state, 'caesar'), null);
+  state.difficulty = 'expert';
+  state.markets.regions.cisalpine.goods.weapons.stock = 0;
+  assert.equal(chooseAiFootholdMaterialOrder(state, 'caesar'), null, 'the AI cannot invent a missing batch');
+  state.markets.regions.cisalpine.goods.weapons.stock = 3;
+  const request = chooseAiFootholdMaterialOrder(state, 'caesar');
+  assert.deepEqual(request, {seller: 'caesar', buyer: 'caesar', origin: 'cisalpine', destination: 'narbo', commodity: 'weapons', quantity: 1});
+  tick(state);
+  const paid = state.markets.shipments.find(shipment => shipment.buyer === 'caesar' && shipment.destination === 'narbo' && shipment.commodity === 'weapons');
+  assert.ok(paid, 'the normal nonplayer turn orders the missing batch');
+  assert.equal(destination.weapons.stock, 0);
+  assert.equal(chooseAiFootholdMaterialOrder(state, 'caesar'), null, 'an in-flight batch is not ordered again');
+  tick(state);
+  assert.equal(paid.status, 'delivered');
+  assert.equal(destination.weapons.stock, 1);
+  assert.equal(footholdQuote(state, city.id, 'caesar').level, 4);
+  assert.equal(startFoothold(state, city.id, 'caesar').ok, true);
+  assert.equal(destination.weapons.stock, 0);
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))), true);
 });
 
 test('loss of local rights removes an outpost and records its previous level', () => {
