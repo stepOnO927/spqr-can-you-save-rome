@@ -1,5 +1,6 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {validFootholdProjectMaterials} from './foothold.js';
+import {validVillageProjectMaterials} from './local-villages.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
@@ -11,6 +12,7 @@ export function validPlayableCampaign(data){
  const regionIds=new Set(data.regions.map(region=>region?.id));
  for(const site of sites){
   if(site?.foothold?.project && !validFootholdProjectMaterials(site.foothold.project))return false;
+  if(site?.village?.project && !validVillageProjectMaterials(site.village.project))return false;
   const shipments=site?.foothold?.shipments;
   if(shipments===undefined)continue;
   if(!Array.isArray(shipments))return false;

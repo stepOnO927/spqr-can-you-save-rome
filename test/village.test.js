@@ -5,6 +5,47 @@ import {localEntity, localEntityRevenue, villageDevelopment} from '../local-poli
 import {villageProjectQuote, startVillageProject, chooseAIVillageProject, villageFoodQuote, takeVillageFood, advanceVillages} from '../local-villages.js';
 import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
 import {appointLocalAdministrator} from '../office-system.js?v=world-main-merge-1';
+import {validPlayableCampaign} from '../local-campaign-save.js';
+import {advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
+
+test('village workshop consumes finite local inputs and adds real monthly weapon output', () => {
+  const state = newGame('caesar'), site = localEntity(state, 'ravenna-farms'), v = site.village;
+  const goods = state.markets.regions[site.theater].goods;
+  assert.equal(villageProjectQuote(state, site.id, 'workshop').reason, 'development');
+  Object.assign(v, {population: 700, market: 1, road: 1});
+  const starting = {timber: goods.timber.stock, iron: goods.iron.stock, weapons: goods.weapons.production};
+  goods.timber.stock = 1;
+  assert.deepEqual(villageProjectQuote(state, site.id, 'workshop').missingMaterials, ['timber']);
+  goods.timber.stock = starting.timber;
+  assert.equal(startVillageProject(state, site.id, 'workshop').ok, true);
+  assert.deepEqual(v.project.materials, {timber: 2, iron: 1});
+  assert.equal(goods.timber.stock, starting.timber - 2);
+  assert.equal(goods.iron.stock, starting.iron - 1);
+  assert.equal(goods.timber.usedForConstruction, 2);
+  assert.equal(goods.iron.usedForConstruction, 1);
+  const restored = upgradeSave(JSON.parse(JSON.stringify(state)));
+  assert.equal(validPlayableCampaign(restored), true);
+  assert.equal(inspectState(restored).filter(item => item.code === 'invalid-village-project').length, 0);
+  const corrupt = structuredClone(restored);
+  localEntity(corrupt, site.id).village.project.materials.iron = 100;
+  assert.equal(validPlayableCampaign(corrupt), false);
+  assert.ok(inspectState(corrupt).some(item => item.code === 'invalid-village-project'));
+  delete localEntity(corrupt, site.id).village.project.materials;
+  assert.equal(validPlayableCampaign(corrupt), false);
+  for (let i = 0; i < 4; i++) advanceVillages(state);
+  assert.equal(v.workshop, 1);
+  assert.equal(goods.weapons.production, starting.weapons + 1);
+  goods.iron.stock = 0;
+  goods.iron.production = 0;
+  const manufactured = goods.weapons.produced;
+  state.markets.lastTick = null;
+  advanceMarkets(state);
+  assert.equal(goods.weapons.produced, manufactured);
+  assert.equal(villageProjectQuote(state, site.id, 'workshop').reason, 'maximum');
+  const legacy = newGame('caesar');
+  localEntity(legacy, site.id).village.project = {kind: 'granary', actor: 'caesar', remaining: 1};
+  assert.equal(validPlayableCampaign(legacy), true);
+});
 
 test('AI village planner responds to local needs and spends through the player project rules', () => {
   const state = newGame('senate'), site = localEntity(state, 'ravenna-farms'), v = site.village;
@@ -32,6 +73,20 @@ test('AI village planner responds to local needs and spends through the player p
   v.project = null;
   site.controller = 'senate';
   assert.equal(chooseAIVillageProject(state, 'caesar'), null);
+});
+
+test('wartime AI builds a workshop only when its village and material inventory permit it', () => {
+  const state = newGame('senate'), site = localEntity(state, 'ravenna-farms'), v = site.village;
+  Object.assign(v, {population: 750, market: 1, road: 1});
+  state.markets.regions.cisalpine.goods.weapons.stock = 1;
+  state.wars.push(['caesar', 'egypt']);
+  assert.equal(chooseAIVillageProject(state, 'caesar').kind, 'workshop');
+  state.markets.regions.cisalpine.goods.iron.stock = 0;
+  assert.notEqual(chooseAIVillageProject(state, 'caesar')?.kind, 'workshop');
+  state.markets.regions.cisalpine.goods.iron.stock = 2;
+  const quote = villageProjectQuote(state, site.id, 'workshop', 'caesar');
+  assert.equal(startVillageProject(state, site.id, 'workshop', 'caesar').ok, true);
+  assert.equal(state.factions.caesar.treasury, 90 - quote.treasury);
 });
 import {armyExpeditionSupply, advanceExpeditionSupply} from '../expedition-supply.js';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
@@ -235,10 +290,10 @@ test('road, well and wall projects affect transport, growth conditions and civil
 test('save upgrade fills new village project fields without resetting existing village data', () => {
   const state = newGame('caesar'), old = JSON.parse(JSON.stringify(state)), village = localEntity(old, 'ravenna-farms').village;
   village.storedFood = 5;
-  for (const key of ['market', 'well', 'road', 'wall', 'shrine', 'agriculture', 'marketAccess']) delete village[key];
+  for (const key of ['market', 'well', 'road', 'wall', 'shrine', 'agriculture', 'workshop', 'marketAccess']) delete village[key];
   const restored = upgradeSave(old), next = localEntity(restored, 'ravenna-farms').village;
   assert.equal(next.storedFood, 5);
-  assert.deepEqual([next.market, next.well, next.road, next.wall, next.shrine, next.agriculture, next.marketAccess], [0, 0, 0, 0, 0, 0, 50]);
+  assert.deepEqual([next.market, next.well, next.road, next.wall, next.shrine, next.agriculture, next.workshop, next.marketAccess], [0, 0, 0, 0, 0, 0, 0, 50]);
   assert.equal(inspectState(restored).filter(item => item.code === 'invalid-village').length, 0);
 });
 

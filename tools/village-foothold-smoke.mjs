@@ -67,6 +67,21 @@ try {
   assert.equal(village.lastFootholdLoss.shipmentFood, 4);
   assert.equal(saved.world.localAdministrators['ravenna-farms'], undefined);
   assert.doesNotMatch(await page.locator('#command-detail').innerText(), /regional administrative center/);
+  const beforeWorkshop = saved.markets.regions.cisalpine.goods;
+  assert.equal(await page.locator('#village-workshop').isEnabled(), true);
+  await page.locator('#village-workshop').click();
+  await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  village = saved.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'ravenna-farms');
+  assert.deepEqual(village.village.project.materials, {timber: 2, iron: 1});
+  assert.equal(saved.markets.regions.cisalpine.goods.timber.stock, beforeWorkshop.timber.stock - 2);
+  assert.equal(saved.markets.regions.cisalpine.goods.iron.stock, beforeWorkshop.iron.stock - 1);
+  for (let turn = 0; turn < 4; turn++) await page.locator('#advance').click();
+  await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  village = saved.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'ravenna-farms');
+  assert.equal(village.village.workshop, 1);
+  assert.equal(saved.markets.regions.cisalpine.goods.weapons.production, beforeWorkshop.weapons.production + 1);
   assert.deepEqual(errors, []);
-  console.log('A controlled village funds a bounded outpost, dispatches real food and can abandon the camp with its cargo.');
+  console.log('A controlled village funds a bounded outpost and a stock-funded workshop, dispatches real food and can abandon the camp with its cargo.');
 } finally { await browser.close(); }

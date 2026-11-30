@@ -47,13 +47,22 @@ const projects = Object.freeze({
   road: {treasury: 14, food: 2, months: 3},
   wall: {treasury: 16, food: 2, months: 4},
   shrine: {treasury: 9, food: 1, months: 2},
-  agriculture: {treasury: 12, food: 2, months: 3}
+  agriculture: {treasury: 12, food: 2, months: 3},
+  workshop: {treasury: 18, food: 2, months: 4, materials: {timber: 2, iron: 1}}
 });
+
+export function validVillageProjectMaterials(project) {
+  if (project?.materials === undefined) return project?.kind !== 'workshop'; // Older projects predate workshops.
+  const expected = projects[project.kind]?.materials || {}, actual = project.materials;
+  return !!projects[project.kind] && actual && typeof actual === 'object' && !Array.isArray(actual)
+    && Object.keys(actual).length === Object.keys(expected).length
+    && Object.entries(expected).every(([good, amount]) => actual[good] === amount);
+}
 
 export function migrateVillageRecords(state) {
   for (const region of state.regions || []) for (const entity of region.localEntities || []) {
     if (entity.type !== 'village' || !entity.village) continue;
-    for (const kind of ['market', 'well', 'road', 'wall', 'shrine', 'agriculture']) entity.village[kind] ??= 0;
+    for (const kind of ['market', 'well', 'road', 'wall', 'shrine', 'agriculture', 'workshop']) entity.village[kind] ??= 0;
     entity.village.marketAccess ??= 50;
   }
   return state;
@@ -66,8 +75,12 @@ export function villageProjectQuote(state, id, kind, actor = state.player) {
   if (village.project) return {ok: false, reason: 'busy'};
   if (village[kind] >= (['granary', 'irrigation', 'agriculture'].includes(kind) ? 2 : 1)) return {ok: false, reason: 'maximum'};
   if (village.satisfaction < 30 || village.security < 30) return {ok: false, reason: 'unrest'};
+  if (kind === 'workshop' && (village.population < 700 || !village.market || !village.road)) return {ok: false, reason: 'development'};
   const faction = state.factions[actor];
   if (!faction || faction.treasury < plan.treasury || faction.food < plan.food) return {ok: false, reason: 'resources'};
+  const stock = state.markets?.regions?.[entity.theater]?.goods;
+  const missingMaterials = Object.entries(plan.materials || {}).filter(([good, amount]) => !Number.isFinite(stock?.[good]?.stock) || stock[good].stock < amount);
+  if (missingMaterials.length) return {ok: false, reason: 'materials', materials: {...plan.materials}, missingMaterials: missingMaterials.map(([good]) => good)};
   return {ok: true, ...plan, kind};
 }
 
@@ -77,7 +90,12 @@ export function startVillageProject(state, id, kind, actor = state.player) {
   const village = localEntity(state, id).village;
   state.factions[actor].treasury -= quote.treasury;
   state.factions[actor].food -= quote.food;
-  village.project = {kind, actor, remaining: quote.months};
+  for (const [good, amount] of Object.entries(quote.materials || {})) {
+    const item = state.markets.regions[localEntity(state, id).theater].goods[good];
+    item.stock -= amount;
+    item.usedForConstruction = (item.usedForConstruction || 0) + amount;
+  }
+  village.project = {kind, actor, remaining: quote.months, ...(quote.materials ? {materials: {...quote.materials}} : {})};
   return quote;
 }
 
@@ -100,6 +118,7 @@ export function chooseAIVillageProject(state, actor) {
       ['well', v.satisfaction < 50 ? 80 : 0],
       ['granary', !v.granary && v.population >= 600 ? 70 : 0],
       ['market', !v.market && v.road && v.population >= 650 ? 55 : 0],
+      ['workshop', atWar && v.market && v.road && (state.markets?.regions?.[region.id]?.goods?.weapons?.stock ?? Infinity) < 3 ? 75 : 0],
       ['shrine', !v.shrine && v.satisfaction < 65 ? 50 : 0]
     ];
     for (const [kind, priority] of plans) if (priority && villageProjectQuote(state, entity.id, kind, actor).ok) candidates.push({id: entity.id, kind, priority});
@@ -170,6 +189,7 @@ export function advanceVillages(state) {
         if (completed === 'well') village.satisfaction = clamp(village.satisfaction + 6);
         if (completed === 'wall') { village.security = clamp(village.security + 12); entity.militia += 30; }
         if (completed === 'shrine') village.satisfaction = clamp(village.satisfaction + 5);
+        if (completed === 'workshop') state.markets.regions[region.id].goods.weapons.production++;
         village.satisfaction = clamp(village.satisfaction + 4);
         village.project = null;
       }

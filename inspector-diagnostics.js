@@ -2,6 +2,7 @@ import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
+import {validVillageProjectMaterials} from './local-villages.js';
 // Read-only startup and deep state checks. Never migrates or mutates a save.
 export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
  const findings=[],add=(severity,code,path,detail)=>findings.push({severity,code,path,detail});
@@ -175,8 +176,8 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(entity.lastCivicBudget&&['stewardBenefit','captainBenefit'].some(key=>entity.lastCivicBudget[key]!=null&&(!Number.isInteger(entity.lastCivicBudget[key])||entity.lastCivicBudget[key]<0||entity.lastCivicBudget[key]>2)))add('warning','invalid-local-civic-budget',`${base}.lastCivicBudget`,String(entity.id));
    if(entity.type==='village'){
     const v=entity.village,level=(key,max)=>Number.isInteger(v?.[key])&&v[key]>=0&&v[key]<=max;
-    if(!v||!Number.isInteger(v.population)||v.population<0||!Number.isFinite(v.storedFood)||v.storedFood<0||!level('granary',2)||!level('irrigation',2)||!level('agriculture',2)||['market','well','road','wall','shrine'].some(key=>!level(key,1))||!Number.isFinite(v.marketAccess)||v.marketAccess<0||v.marketAccess>100||!Number.isFinite(v.satisfaction)||v.satisfaction<0||v.satisfaction>100||!Number.isFinite(v.security)||v.security<0||v.security>100)add('fatal','invalid-village',`${base}.village`,String(entity.id));
-    if(v?.project&&(!['granary','irrigation','market','well','road','wall','shrine','agriculture'].includes(v.project.kind)||!Number.isInteger(v.project.remaining)||v.project.remaining<1))add('warning','invalid-village-project',`${base}.village.project`,String(v.project.kind));
+    if(!v||!Number.isInteger(v.population)||v.population<0||!Number.isFinite(v.storedFood)||v.storedFood<0||!level('granary',2)||!level('irrigation',2)||!level('agriculture',2)||['market','well','road','wall','shrine','workshop'].some(key=>!level(key,1))||!Number.isFinite(v.marketAccess)||v.marketAccess<0||v.marketAccess>100||!Number.isFinite(v.satisfaction)||v.satisfaction<0||v.satisfaction>100||!Number.isFinite(v.security)||v.security<0||v.security>100)add('fatal','invalid-village',`${base}.village`,String(entity.id));
+    if(v?.project&&(!['granary','irrigation','market','well','road','wall','shrine','agriculture','workshop'].includes(v.project.kind)||!Number.isInteger(v.project.remaining)||v.project.remaining<1||!validVillageProjectMaterials(v.project)))add('warning','invalid-village-project',`${base}.village.project`,String(v.project.kind));
     if(v?.lastEvent&&(!['harvest','tax_complaint','merchants','festival','road_request'].includes(v.lastEvent.kind)||!Number.isInteger(v.lastEvent.year)||!Number.isInteger(v.lastEvent.month)||v.lastEvent.month<1||v.lastEvent.month>12))add('warning','invalid-village-event',`${base}.village.lastEvent`,String(v.lastEvent.kind));
     if(v?.eventSeed!=null&&(!Number.isInteger(v.eventSeed)||v.eventSeed<0||v.eventSeed>0xffffffff))add('warning','invalid-village-event-seed',`${base}.village.eventSeed`,String(v.eventSeed));
    }

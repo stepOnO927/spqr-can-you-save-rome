@@ -92,7 +92,7 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     coordinates: [12.10, 44.46], historical: false, spatialAccuracy: 'fictional_approximate_point',
     description: ['A fictional farming village representing the Ravenna hinterland. Its point and people are gameplay estimates.', '虚构农庄村落，代表拉文纳腹地。地点和人口均为游戏模拟。'],
     initialController: 'caesar', militia: 80, fort: 0, treasury: 2, food: 0,
-    village: {population: 620, leader: ['Village council', '村社议事会'], specialty: ['grain', '谷物'], storedFood: 7, foodProduction: 3, foodNeed: 2, granary: 0, irrigation: 0, market: 0, well: 0, road: 0, wall: 0, shrine: 0, agriculture: 0, satisfaction: 70, security: 70, marketAccess: 50, project: null, localIssue: null}
+    village: {population: 620, leader: ['Village council', '村社议事会'], specialty: ['grain', '谷物'], storedFood: 7, foodProduction: 3, foodNeed: 2, granary: 0, irrigation: 0, market: 0, well: 0, road: 0, wall: 0, shrine: 0, agriculture: 0, workshop: 0, satisfaction: 70, security: 70, marketAccess: 50, project: null, localIssue: null}
   }
 ]);
 
@@ -437,7 +437,7 @@ function dependentStrongmanVillage(template,region){
   sponsor:template.id,lastHostOwner:region.owner,lastPatronController:template.id,overlord:null,access:{},pending:null,siege:null,administrationProject:null,
   resistance:0,lastOfferAt:{},militia:0,fort:0,treasury:1,food:foodNeed*3,seed:template.seed,
   village:{population,leader:[...template.ruler.name],specialty:template.theater==='parthia'?['pastoral food','畜牧食物']:['grain','谷物'],storedFood:foodNeed*3,
-   foodProduction:foodNeed+1,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,
+   foodProduction:foodNeed+1,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
    satisfaction:62,security:55,marketAccess:45,project:null,localIssue:null}};
 }
 
