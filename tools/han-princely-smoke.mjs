@@ -14,6 +14,9 @@ try{
  const house=page.locator('.han-princely-kingdom'),official=page.locator('.han-regional-administrator');
  assert.match(await house.innerText(),/Han princely kingdom.*Liu Xiao.*imperial court/s);
  assert.match(await official.innerText(),/Kingdom chancellor/);
+ assert.equal(await page.locator('.han-household-person').count(),2);
+ assert.equal(await page.locator('.han-household-person img').count(),2);
+ assert.match(await page.locator('.han-royal-household-factions').innerText(),/fictional character.*fictional character/s);
  await page.locator('#han-patronize-prince').click();await page.locator('#save').click();
  let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
  assert.equal(saved.princelyKingdoms.chu.householdTreasury,6);
@@ -29,11 +32,15 @@ try{
  await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
  assert.match(await house.innerText(),/Liu Xiao.*Household treasury.*3/s);
  assert.equal(await page.locator('#han-royal-relief').isDisabled(),true);
- const stewardsBefore=(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')))).princelyKingdoms.chu.householdFactions.courtStewards;
+ const beforeSupport=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ const stewardsBefore=beforeSupport.princelyKingdoms.chu.householdFactions.courtStewards;
+ const stewardId=beforeSupport.princelyKingdoms.chu.householdOfficerIds.courtStewards;
+ assert.equal(beforeSupport.persons[stewardId].record,'fictional');
  await page.locator('#han-support-stewards').click();await page.locator('#save').click();
  saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
  assert.equal(saved.princelyKingdoms.chu.householdFactions.courtStewards,Math.min(100,stewardsBefore+12));
  assert.equal(saved.princelyKingdoms.chu.lastHouseholdSupport.faction,'courtStewards');
+ assert.equal(saved.persons[stewardId].loyalty,beforeSupport.persons[stewardId].loyalty+4);
  await page.locator('#map g.seat-g[data-region="zhao"] circle.seat').click();
  assert.match(await house.innerText(),/Vacant; no named prince recorded/);
  await page.locator('#han-prince-candidate').selectOption('fictional-liu-shang');

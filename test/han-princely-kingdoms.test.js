@@ -267,3 +267,58 @@ test('foreign-controlled campaign Han AI can aid its hungry outer settlement wit
  assert.ok(entry.dependentOutpost.foodStock>=2);
  assert.equal(s.log.length,beforeLog);
 });
+
+test('seeded household factions have persistent fictional people with distinct local offices and portraits',()=>{
+ const s=newHanGame('han',{seed:49}),entry=princelyKingdom(s,'chu');
+ const ids=Object.values(entry.householdOfficerIds);
+ assert.equal(ids.length,2);assert.equal(new Set(ids).size,2);
+ for(const group of ['courtStewards','localRetainers']){
+  const id=entry.householdOfficerIds[group],person=s.persons[id];
+  assert.equal(person.householdGroup,group);assert.equal(person.householdRegion,'chu');
+  assert.equal(person.role,'household_officer');assert.equal(person.faction,'han');assert.equal(person.record,'fictional');
+  assert.equal(person.homeland,'chu');assert.ok(Number.isSafeInteger(person.appearanceSeed));
+  assert.equal(s.genealogy[id].id,id);
+ }
+ const repeat=princelyKingdom(newHanGame('han',{seed:49}),'chu');
+ assert.deepEqual(entry.householdOfficerIds,repeat.householdOfficerIds);
+ assert.deepEqual(s.persons[ids[0]].name,newHanGame('han',{seed:49}).persons[ids[0]].name);
+ const saved=loadHanSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(princelyKingdom(saved,'chu').householdOfficerIds,entry.householdOfficerIds);
+ assert.deepEqual(saved.persons[ids[1]].name,s.persons[ids[1]].name);
+});
+
+test('household support affects its named officer and a deceased leader is replaced without changing Han rule',()=>{
+ const s=newHanGame('han',{seed:49}),entry=princelyKingdom(s,'chu');
+ const court=s.persons[entry.householdOfficerIds.courtStewards],local=s.persons[entry.householdOfficerIds.localRetainers];
+ const courtBefore=court.loyalty,localBefore=local.loyalty;
+ assert.equal(supportPrincelyHousehold(s,'chu','courtStewards').ok,true);
+ assert.equal(court.loyalty,courtBefore+4);assert.equal(local.loyalty,localBefore-2);
+ const previous=entry.householdOfficerIds.localRetainers;local.alive=false;local.death=s.year;
+ const oldSave=JSON.parse(JSON.stringify(s));
+ delete oldSave.princelyKingdoms.chu.householdOfficerIds;
+ delete oldSave.princelyKingdoms.chu.householdOfficerSerials;
+ const restored=loadHanSave(JSON.parse(JSON.stringify(s))),replacement=princelyKingdom(restored,'chu').householdOfficerIds.localRetainers;
+ assert.notEqual(replacement,previous);assert.equal(restored.persons[replacement].alive,true);
+ assert.equal(restored.persons[previous].alive,false);assert.equal(restored.regions.find(r=>r.id==='chu').owner,'han');
+ assert.equal(princelyKingdom(restored,'chu').militaryCommand,'imperial');
+ const legacy=princelyKingdom(loadHanSave(oldSave),'chu');
+ assert.equal(legacy.householdOfficerIds.courtStewards,entry.householdOfficerIds.courtStewards,'old saves relink their existing leader without duplicating the person');
+ const forged=JSON.parse(JSON.stringify(s)),emperor=forged.throne.orthodox,role=forged.persons[emperor].role;
+ forged.princelyKingdoms.chu.householdOfficerIds.courtStewards=emperor;
+ const safe=loadHanSave(forged);
+ assert.notEqual(princelyKingdom(safe,'chu').householdOfficerIds.courtStewards,emperor);
+ assert.equal(safe.persons[emperor].role,role);
+});
+
+test('a capable named household leader influences group strength without moving territory',()=>{
+ const base=newHanGame('han',{seed:49}),skilled=loadHanSave(JSON.parse(JSON.stringify(base))),weak=loadHanSave(JSON.parse(JSON.stringify(base)));
+ const a=princelyKingdom(skilled,'chu'),b=princelyKingdom(weak,'chu');
+ skilled.persons[a.householdOfficerIds.courtStewards].competence=80;
+ weak.persons[b.householdOfficerIds.courtStewards].competence=45;
+ skilled.persons[a.householdOfficerIds.courtStewards].loyalty=60;
+ weak.persons[b.householdOfficerIds.courtStewards].loyalty=60;
+ advancePrincelyKingdoms(skilled);advancePrincelyKingdoms(weak);
+ assert.equal(a.householdFactions.courtStewards,b.householdFactions.courtStewards+1);
+ assert.equal(skilled.regions.find(r=>r.id==='chu').owner,'han');
+ assert.equal(a.foreignRelations,'imperial');
+});

@@ -2,7 +2,9 @@
 // princes hold a royal household; appointed chancellors govern public affairs.
 // Money and loyalty below are game abstractions, not historical accounts.
 import {clamp,log,roll} from './util.js?v=world-main-merge-1';
-import {isLiuClan} from './dynasty.js?v=world-main-merge-1';
+import {isLiuClan,recordBirth} from './dynasty.js?v=world-main-merge-1';
+import {SURNAMES,GIVEN} from './people.js?v=world-main-merge-1';
+import {ensureHanPortraitSeed} from './court-portrait.js';
 
 const eligiblePrince=(s,id,region)=>{const person=s.persons[id];return !!(person?.alive&&person.faction==='han'&&person.fief===region&&person.role==='prince'&&isLiuClan(s,id))};
 const courtPrince=(s,region)=>Object.values(s.persons).find(person=>eligiblePrince(s,person.id,region))?.id||null;
@@ -22,6 +24,42 @@ function ensureHouseholdFactions(s,entry){
  const initial=key=>30+Math.floor(roll(s,`princely-household:${entry.region}:${key}`)*41);
  if(!entry.householdFactions||typeof entry.householdFactions!=='object'||Array.isArray(entry.householdFactions))entry.householdFactions={courtStewards:initial('court'),localRetainers:initial('retainers')};
  for(const key of ['courtStewards','localRetainers'])entry.householdFactions[key]=clamp(Number.isFinite(entry.householdFactions[key])?Math.round(entry.householdFactions[key]):initial(key));
+}
+
+const HOUSEHOLD_GROUPS=['courtStewards','localRetainers'];
+function householdName(s,id){
+ const seeded=key=>roll({seed:s.seed,year:0,month:1},`${id}:${key}`);
+ const surname=SURNAMES[Math.floor(seeded('surname')*SURNAMES.length)%SURNAMES.length];
+ const given=GIVEN[Math.floor(seeded('given')*GIVEN.length)%GIVEN.length];
+ return [surname,given,[`${surname[0]} ${given[0]}`,`${surname[1]}${given[1]}`]];
+}
+function ensureHouseholdOfficers(s,entry,site){
+ if(!entry.princeId)return;
+ if(!entry.householdOfficerIds||typeof entry.householdOfficerIds!=='object'||Array.isArray(entry.householdOfficerIds))entry.householdOfficerIds={};
+ if(!entry.householdOfficerSerials||typeof entry.householdOfficerSerials!=='object'||Array.isArray(entry.householdOfficerSerials))entry.householdOfficerSerials={};
+ for(const group of HOUSEHOLD_GROUPS){
+  let serial=Number.isSafeInteger(entry.householdOfficerSerials[group])?Math.min(10000,Math.max(0,entry.householdOfficerSerials[group])):0;
+  const current=entry.householdOfficerIds[group],expected=`royal-household:${site.id}:${group}:${serial}`;
+  const person=s.persons[expected];
+  if(person?.alive&&person.faction==='han'&&person.role==='household_officer'&&person.householdRegion===site.id&&person.householdGroup===group&&person.record==='fictional'){
+   const [surname,,name]=householdName(s,expected);person.name=name;person.surname=surname[0];person.birthSurname=surname[0];
+   person.competence=clamp(Number.isFinite(person.competence)?Math.round(person.competence):50);
+   person.loyalty=clamp(Number.isFinite(person.loyalty)?Math.round(person.loyalty):60);
+   entry.householdOfficerIds[group]=expected;entry.householdOfficerSerials[group]=serial;
+   ensureHanPortraitSeed(person);continue;
+  }
+  if(person||current||s.persons[expected]||s.genealogy?.[expected])serial++;
+  let id=`royal-household:${site.id}:${group}:${serial}`;
+  while((s.persons[id]||s.genealogy?.[id])&&serial<10000){serial++;id=`royal-household:${site.id}:${group}:${serial}`}
+  if(s.persons[id]||s.genealogy?.[id]){entry.householdOfficerIds[group]=null;continue}
+  const seeded=key=>roll({seed:s.seed,year:0,month:1},`${id}:${key}`);
+  const [surname,,name]=householdName(s,id);
+  const birth=s.year-28-Math.floor(seeded('age')*20);
+  const created={id,name,surname:surname[0],birthSurname:surname[0],sex:'m',birth,death:null,alive:true,record:'fictional',culture:['Han Chinese','汉'],faction:'han',role:'household_officer',profession:group==='courtStewards'?'royal court steward':'local royal retainer',title:group==='courtStewards'?['Royal court steward','王室谒者']:['Local royal retainer','地方门客'],householdRegion:site.id,householdGroup:group,homeland:site.id,location:site.id,competence:45+Math.floor(seeded('competence')*36),loyalty:45+Math.floor(seeded('loyalty')*36),ambition:25+Math.floor(seeded('ambition')*46),spouse:[],career:[{year:s.year,month:s.month,kind:'royal_household_service',region:site.id,group}]};
+  if(!recordBirth(s,{id,birthSurname:created.birthSurname,birth,sex:'m'}).ok)continue;
+  s.persons[id]=created;ensureHanPortraitSeed(created);
+  entry.householdOfficerSerials[group]=serial;entry.householdOfficerIds[group]=id;
+ }
 }
 
 const COMMUNITY_NAMES=[['East-field Hamlet','东田里'],['Riverbank Hamlet','河滨里'],['Market-road Hamlet','市道里'],['South-field Hamlet','南田里'],['Hill-foot Hamlet','山麓里']];
@@ -57,13 +95,14 @@ export function ensurePrincelyKingdoms(s){
  }
  for(const site of s.regions.filter(region=>region.kind==='kingdom'&&region.owner==='han')){
   const known=courtPrince(s,site.id),entry=s.princelyKingdoms[site.id];
-  if(!entry){const created={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,recorded:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};s.princelyKingdoms[site.id]=created;ensureHouseholdFactions(s,created);ensureDependentCommunity(s,created,site);ensureDependentCommunity(s,created,site,true);continue}
+  if(!entry){const created={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,recorded:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};s.princelyKingdoms[site.id]=created;ensureHouseholdFactions(s,created);ensureHouseholdOfficers(s,created,site);ensureDependentCommunity(s,created,site);ensureDependentCommunity(s,created,site,true);continue}
   if(entry.princeId&&!eligiblePrince(s,entry.princeId,site.id)){entry.previousPrinceId=entry.princeId;entry.princeId=null;entry.vacantSince||={year:s.year,month:s.month}}
   entry.princeId=entry.princeId||known;
   entry.imperialCourt='han';entry.militaryCommand='imperial';entry.foreignRelations='imperial';
   entry.householdTreasury=Math.max(0,Number.isFinite(Number(entry.householdTreasury))?Number(entry.householdTreasury):0);
   entry.loyalty=entry.princeId?clamp(Number.isFinite(entry.loyalty)?entry.loyalty:s.persons[entry.princeId].loyalty??site.loyalty):null;
   ensureHouseholdFactions(s,entry);
+  ensureHouseholdOfficers(s,entry,site);
   ensureDependentCommunity(s,entry,site);
   ensureDependentCommunity(s,entry,site,true);
  }
@@ -84,7 +123,7 @@ export function advancePrincelyKingdoms(s){
    if(monthNumber(s)-petition.requested.year*12-petition.requested.month>=3){
     entry.pendingSuccession=null;
     if(!entry.princeId&&validPetitionCandidate(s,petition.candidateId,site.id)){
-     const p=s.persons[petition.candidateId];p.fief=site.id;entry.princeId=p.id;entry.loyalty=clamp(p.loyalty??site.loyalty);entry.invested={year:s.year,month:s.month};entry.vacantSince=null;ensureHouseholdFactions(s,entry);
+     const p=s.persons[petition.candidateId];p.fief=site.id;entry.princeId=p.id;entry.loyalty=clamp(p.loyalty??site.loyalty);entry.invested={year:s.year,month:s.month};entry.vacantSince=null;ensureHouseholdFactions(s,entry);ensureHouseholdOfficers(s,entry,site);
      log(s,['The Han court invests %NAME% as prince of %REGION%.','汉廷册封%NAME%为%REGION%王。'],{who:p.id,region:site.id,kind:'court'});
     }else log(s,['The succession petition for %REGION% lapses; the throne remains vacant.','%REGION%的请封未成，王位继续空缺。'],{region:site.id,kind:'court'});
    }
@@ -117,6 +156,7 @@ export function advancePrincelyKingdoms(s){
   entry.loyalty=clamp(entry.loyalty+drift);
   factions.courtStewards=clamp(factions.courtStewards+(entry.loyalty>75?1:entry.loyalty<35?-1:0));
   factions.localRetainers=clamp(factions.localRetainers+(site.loyalty>75?1:site.loyalty<35?-1:0));
+  for(const group of HOUSEHOLD_GROUPS){const officer=s.persons[entry.householdOfficerIds?.[group]];if(officer?.alive)factions[group]=clamp(factions[group]+(officer.loyalty<35?-1:officer.competence>=70&&officer.loyalty>=50?1:0))}
  }
 }
 
@@ -130,6 +170,9 @@ export function supportPrincelyHousehold(s,regionId,faction){
  if(treasury[key]<cost)return {ok:false,reason:key};
  treasury[key]-=cost;const groups=entry.householdFactions,other=faction==='courtStewards'?'localRetainers':'courtStewards';
  groups[faction]=clamp(groups[faction]+12);groups[other]=clamp(groups[other]-4);
+ const supported=s.persons[entry.householdOfficerIds?.[faction]],opposed=s.persons[entry.householdOfficerIds?.[other]];
+ if(supported?.alive)supported.loyalty=clamp(supported.loyalty+4);
+ if(opposed?.alive)opposed.loyalty=clamp(opposed.loyalty-2);
  if(faction==='courtStewards')entry.loyalty=clamp(entry.loyalty+2);
  else{site.loyalty=clamp(site.loyalty+5);entry.loyalty=clamp(entry.loyalty-2)}
  entry.lastHouseholdSupport={year:s.year,month:s.month,faction};
