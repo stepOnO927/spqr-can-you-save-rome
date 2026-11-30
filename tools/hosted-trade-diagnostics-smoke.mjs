@@ -20,7 +20,7 @@ try{
  const english=await page.locator('.naval-content').innerText();assert.match(english,/Destination storage is full/);assert.match(english,/Recorded temporary civic lift from this imported good \+2/);assert.match(english,/Earliest lot expires in 24 month/);
  await page.locator('#language').click();const chinese=await page.locator('.naval-content').innerText();assert.match(chinese,/目的港仓容已满/);assert.match(chinese,/临时满意度收益 \+2/);assert.match(chinese,/24 个月后到期/);
  const ai=await page.evaluate(async()=>{
-  const {newGrandGame}=await import('../engine.js?v=299'),{advanceNaval}=await import('../naval.js?v=107');
+  const {newGrandGame}=await import('../engine.js?v=300'),{advanceNaval}=await import('../naval.js?v=108');
   const game=newGrandGame('parthia');game.naval.pirates=[];game.wars=[];
   for(const route of game.naval.routes)route.pausedBy=[game.regions.find(region=>region.id===route.from).owner];
   const fleet=game.naval.fleets.find(candidate=>candidate.id==='market-africa');game.factions.senate.treasury=0;

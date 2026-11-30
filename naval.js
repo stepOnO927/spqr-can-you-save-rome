@@ -423,7 +423,7 @@ export function appointFleet(s,owner,id,characterId){const f=fleet(s,id),person=
 export function dismissFleetCommander(s,owner,id){const f=fleet(s,id);if(!f||f.owner!==owner||!(f.commanderId||f.pendingCommanderId))return {ok:false,reason:'commander'};const person=s.world?.characters?.[f.commanderId||f.pendingCommanderId];if(person)person.loyalty=Math.max(0,person.loyalty-2);f.commanderId=null;f.pendingCommanderId=null;f.pendingMonths=0;return {ok:true}}
 export function orderFleet(s,owner,id,kind,target){
  const f=fleet(s,id);
- if(!f||f.owner!==owner||f.order?.armyId||f.reserve||f.mobilizing||!['patrol','escort','intercept','pursue','blockade','raid','return','recon','supply'].includes(kind))return {ok:false,reason:'fleet'};
+ if(!f||f.owner!==owner||f.order?.armyId||f.reserve||f.mobilizing||!['patrol','escort','intercept','pursue','blockade','raid','return','recon','supply','freight'].includes(kind))return {ok:false,reason:'fleet'};
  let targetZone=target,targetPort=null,cargo=0,reportId=null;
  if(kind==='pursue'){
   const sighting=reportedHostileFleets(s,owner).find(report=>report.id===target&&s.year*12+s.month-(report.year*12+report.month)<=2);
@@ -450,9 +450,17 @@ export function orderFleet(s,owner,id,kind,target){
   if(kind==='raid'&&!hostileTradeRoute(s,owner,route))return {ok:false,reason:'war'};
   targetZone=kind==='raid'&&routeZones(route).includes(f.zone)?f.zone:portZone(route.from);
  }
+ if(kind==='freight'){
+  const route=s.naval.routes.find(r=>r.id===target);
+  if(!route||!freightRouteOpen(s,owner,route))return {ok:false,reason:'contract'};
+  if(!(f.ships.merchant||0)||f.sailors<SHIPS.merchant.crew||f.order)return {ok:false,reason:'merchant'};
+  targetPort=route.from;targetZone=portZone(route.from);
+  if(f.zone===targetZone&&(!f.port||f.port===targetPort))return {ok:false,reason:'departure'};
+ }
  const path=seaRoute(f.zone,targetZone);
  if(!path)return {ok:false,reason:'sea'};
  if(!ships(f)||f.hull<=0||kind!=='return'&&(f.supply<15||f.hull<25))return {ok:false,reason:'condition'};
+ if(kind==='freight'&&f.supply<Math.max(25,8*(path.length+1)))return {ok:false,reason:'condition'};
  if(['patrol','escort','raid'].includes(kind)&&!blockadePower(f))return {ok:false,reason:'operational-warships'};
  const returning=kind==='return'?f.order?.cargo||0:0;
  if(f.order?.kind==='supply'&&kind!=='return')report(s,{kind:'supply-loss',owner,port:f.order.targetPort,cargo:f.order.cargo,reason:'cancelled'});
@@ -460,6 +468,12 @@ export function orderFleet(s,owner,id,kind,target){
  const originPort=kind==='supply'?f.port:null;
  f.port=null;f.order={kind:kind==='pursue'?'intercept':kind,target:reportId?targetZone:target,targetPort,path,...(reportId?{reportId}:{}),...(cargo?{cargo,originPort}:{}),...(returning?{cargo:returning}: {})};
  return {ok:true,months:Math.max(1,Math.ceil(path.length/fleetSpeed(f))),...(cargo?{cargo}: {})};
+}
+function freightRouteOpen(s,owner,route){
+ const from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to);
+ if(!from?.port||!to?.port||![from.owner,to.owner].includes(owner))return false;
+ if(route.pausedBy?.includes(from.owner)||route.pausedBy?.includes(to.owner)||atWar(s,from.owner,to.owner))return false;
+ return from.owner===to.owner||(s.relations?.[[from.owner,to.owner].sort().join(':')]??0)>-40;
 }
 // Food landed at a port can be carted a few friendly land links inland. A
 // hostile occupation breaks the chain, and each field army draws from only
@@ -1067,6 +1081,20 @@ function aiTransportShipbuilding(s,owner){
  }
  return false;
 }
+function aiMerchantRelocation(s,owner){
+ const month=s.year*12+s.month;
+ const missing=s.naval.routes.filter(route=>route.last?.year*12+route.last?.month===month&&route.last.reason==='merchant'&&freightRouteOpen(s,owner,route)&&!s.naval.fleets.some(f=>f.order?.kind==='freight'&&f.order.target===route.id));
+ for(const route of missing){
+  const origin=portZone(route.from);
+  const idle=s.naval.fleets.filter(f=>f.owner===owner&&(f.ships.merchant||0)>0&&fleetUpkeep(f)===0&&f.sailors>=SHIPS.merchant.crew&&f.hull>=25&&f.port&&!f.order&&!f.reserve&&!f.mobilizing&&(f.zone!==origin||f.port!==route.from))
+   // Keep one-port market hulls for a still-open home contract even when this
+   // month's buyer is stocked or short of cash. Demand can return later.
+   .filter(f=>!s.naval.routes.some(local=>portZone(local.from)===f.zone&&freightRouteOpen(s,owner,local)))
+   .map(f=>({f,path:seaRoute(f.zone,origin)})).filter(candidate=>candidate.path)
+   .sort((a,b)=>a.path.length-b.path.length||a.f.id.localeCompare(b.f.id));
+  for(const {f} of idle)if(orderFleet(s,owner,f.id,'freight',route.id).ok)break;
+ }
+}
 function aiNavalOrders(s,owner,f){
  if(f.port&&!f.order&&s.naval.queues.some(q=>q.owner===owner&&q.aiFleetId===f.id))return;
  // Civilian freight has no state upkeep to save. Older AI saves may already
@@ -1131,7 +1159,7 @@ function aiNavalOrders(s,owner,f){
   if(canSustain&&(nearbyThreat||cashflow>3&&treasury>=75))mobilizeFleet(s,owner,f.id);
   return;
  }
- if(f.order&&cashflow<0&&treasury<wartimeReserve&&(!nearbyThreat||landReserveAtRisk)&&!f.order.armyId&&!['return','supply'].includes(f.order.kind)){
+ if(f.order&&cashflow<0&&treasury<wartimeReserve&&(!nearbyThreat||landReserveAtRisk)&&!f.order.armyId&&!['return','supply','freight'].includes(f.order.kind)){
   const home=s.regions.filter(r=>r.owner===owner&&r.port).sort((a,b)=>(seaRoute(f.zone,portZone(a.id))?.length??99)-(seaRoute(f.zone,portZone(b.id))?.length??99))[0];
   if(home)orderFleet(s,owner,f.id,'return',home.id);
   return;
@@ -1298,6 +1326,21 @@ for(const q of [...n.queues]){
     for(const own of sideA)for(const enemy of sideB)resolvedEncounters.add(encounterKey(own.id,enemy.id));
    }else resolveBattle(s,a,b,a.zone,log);
   }
+ // Freight staging uses the same sea movement and encounter phase as a fleet.
+ // A merchant docks only after surviving the final open-water passage.
+ for(const f of n.fleets.filter(f=>f.order?.kind==='freight'&&!f.order.path.length&&ships(f)&&f.hull>0)){
+  const order=f.order,route=n.routes.find(r=>r.id===order.target);
+  if(f.zone!==portZone(order.targetPort))continue;
+  f.order=null;
+  if(route?.from===order.targetPort&&freightRouteOpen(s,f.owner,route)&&!isPortBlockaded(s,route.from)){
+   f.port=order.targetPort;
+   if(f.owner===s.player)log(s,'Merchant vessels reached the contracted departure harbor and can carry cargo.','商船抵达合同出发港，可以装载货物。');
+  }else{
+   const home=s.regions.filter(r=>r.owner===f.owner&&r.port).map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(r=>r.path).sort((a,b)=>a.path.length-b.path.length)[0];
+   if(home)orderFleet(s,f.owner,f.id,'return',home.id);
+   if(f.owner===s.player)log(s,'Merchant staging ended because the trade harbor or contract changed; the vessels are returning if a friendly port is reachable.','商船调动因出发港或合同变化而终止；若有可达的己方港口，船队正在返航。');
+  }
+ }
  finishMaritimeSupply(s,log);
  for(const p of n.pirates){const patrol=n.fleets.filter(f=>f.zone===p.zone&&!f.port&&!f.reserve&&!f.mobilizing&&f.hull>0&&f.sailors>0&&warshipCount(f)>0&&['patrol','escort','intercept'].includes(f.order?.kind));if(patrol.length){if(p.ships>0&&p.pressure>=24){for(const owner of new Set(patrol.map(f=>f.owner))){if(p.ships<=0||p.pressure<24)break;resolvePirateClash(s,p,patrol.filter(f=>f.owner===owner),log)}}else p.pressure=Math.max(0,p.pressure-patrol.length*5)}else p.pressure=p.ships>0?Math.min(70,p.pressure+1):Math.max(0,p.pressure-2);reviewPirateSponsorship(s,p,patrol,log)}
  advanceTradeVoyages(s,log);for(const route of [...n.routes].sort((a,b)=>(a.lastDispatch?a.lastDispatch.year*12+a.lastDispatch.month:-Infinity)-(b.lastDispatch?b.lastDispatch.year*12+b.lastDispatch.month:-Infinity)))dispatchTradeVoyage(s,route,log);
@@ -1315,7 +1358,7 @@ for(const q of [...n.queues]){
   observe(s,harbor.owner,f,'harbor');
  }
  for(const f of n.fleets){if(f.mobilizing){f.mobilizing--;if(f.mobilizing<=0){f.mobilizing=0;f.reserve=false;f.morale=Math.min(100,f.morale+2);if(f.owner===s.player)log(s,'The fleet has completed mobilization and can receive orders.','舰队完成整备，可以接受命令。')}}}
- for(const owner of Object.keys(s.factions).filter(x=>x!==s.player&&x!=='rebels')){const transportQueued=aiTransportShipbuilding(s,owner);for(const f of n.fleets.filter(x=>x.owner===owner&&ships(x)))aiNavalOrders(s,owner,f);if(!transportQueued&&s.month===1&&s.factions[owner].treasury>90&&aiNavalCashflow(s,owner)>0){const dock=s.regions.find(r=>r.owner===owner&&r.buildings?.includes('shipyard'));if(dock)queueShip(s,owner,dock.id,'light')}}
+ for(const owner of Object.keys(s.factions).filter(x=>x!==s.player&&x!=='rebels')){const transportQueued=aiTransportShipbuilding(s,owner);aiMerchantRelocation(s,owner);for(const f of n.fleets.filter(x=>x.owner===owner&&ships(x)))aiNavalOrders(s,owner,f);if(!transportQueued&&s.month===1&&s.factions[owner].treasury>90&&aiNavalCashflow(s,owner)>0){const dock=s.regions.find(r=>r.owner===owner&&r.buildings?.includes('shipyard'));if(dock)queueShip(s,owner,dock.id,'light')}}
  for(const owner of Object.keys(s.factions).filter(x=>x!==s.player&&x!=='rebels'))aiWagonOrders(s,owner);
  advanceNavalCaptives(s,log);
 }

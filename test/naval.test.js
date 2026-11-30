@@ -1096,6 +1096,55 @@ test('cash-poor AI keeps its upkeep-free merchants trading and reactivates older
  s.month++;advanceNaval(s);
  assert.equal(route.last.reason,'enroute');assert.equal(s.naval.voyages.some(v=>v.routeId===route.id),true);
 });
+test('AI moves an idle merchant by sea to an unmet contract and dispatches only after arrival',()=>{
+ let s=newGrandGame('parthia');s.naval.pirates=[];s.wars=[];s.factions.senate.treasury=200;
+ s.naval.fleets.find(f=>f.id==='egypt-grain').ships.merchant=0;
+ for(const route of s.naval.routes)if(route.id!=='aegean-textiles')route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
+ const routeId='aegean-textiles';advanceNaval(s);
+ assert.equal(s.naval.routes.find(r=>r.id===routeId).last.reason,'merchant');
+ const staging=s.naval.fleets.find(f=>f.order?.kind==='freight'&&f.order.target===routeId);
+ assert.ok(staging);assert.equal(staging.id,'market-t114');assert.deepEqual(staging.order.path,seaRoute('eastern','alexandrian'));
+ assert.equal(staging.port,null);assert.equal(s.naval.voyages.some(v=>v.routeId===routeId),false);
+ s=upgradeSave(structuredClone(s));assert.equal(s.naval.fleets.find(f=>f.id===staging.id).order.target,routeId);
+ s.month++;advanceNaval(s);
+ assert.equal(s.naval.routes.find(r=>r.id===routeId).last.reason,'enroute');
+ assert.equal(s.naval.voyages.find(v=>v.routeId===routeId)?.vesselOwner,'senate');
+ assert.equal(s.naval.fleets.find(f=>f.id===staging.id).zone,'alexandrian');
+ assert.equal(s.naval.fleets.find(f=>f.id===staging.id).order,null);
+});
+test('AI preserves a merchant for its open home contract even when another route lacks ships',()=>{
+ const s=newGrandGame('parthia');s.naval.pirates=[];s.wars=[];s.factions.senate.treasury=200;
+ s.naval.fleets.find(f=>f.id==='egypt-grain').ships.merchant=0;
+ advanceNaval(s);
+ assert.equal(s.naval.routes.find(r=>r.id==='aegean-textiles').last.reason,'merchant');
+ for(const id of ['market-africa','market-t114'])assert.notEqual(s.naval.fleets.find(f=>f.id===id).order?.kind,'freight');
+});
+test('merchant staging does not expose an unseen blockade before the vessel reaches the foreign harbor',()=>{
+ const s=newGrandGame('senate'),blocker=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ s.wars=[['caesar','egypt']];blocker.port=null;blocker.zone='alexandrian';blocker.order={kind:'blockade',target:'egypt',targetPort:'egypt',path:[]};
+ assert.equal(isPortBlockaded(s,'egypt'),true);
+ assert.equal(orderFleet(s,'senate','market-africa','freight','aegean-textiles').ok,true);
+ assert.equal(s.naval.fleets.find(f=>f.id==='market-africa').port,null);
+});
+test('player merchant staging shows a dated route and turns back if the foreign contract closes',()=>{
+ let s=newGrandGame('senate');s.naval.pirates=[];s.wars=[];
+ const route=s.naval.routes.find(r=>r.id==='aegean-textiles'),fleet=s.naval.fleets.find(f=>f.id==='market-africa');
+ s.naval.fleets.find(f=>f.id==='egypt-grain').ships.merchant=0;
+ for(const other of s.naval.routes)if(other.id!==route.id)other.pausedBy=[s.regions.find(r=>r.id===other.from).owner];
+ assert.equal(orderFleet(s,'senate',fleet.id,'freight',route.id).ok,true);
+ assert.deepEqual(fleet.order.path,seaRoute('african','alexandrian'));
+ assert.match(tradeCard(s,route,false),/Your merchant vessels are sailing to the departure harbor/);
+ assert.match(tradeCard(s,route,true),/己方商船正驶向出发港/);
+ s=upgradeSave(structuredClone(s));s.month++;advanceNaval(s);
+ assert.equal(s.naval.fleets.find(f=>f.id===fleet.id).port,null);
+ const savedRoute=s.naval.routes.find(r=>r.id===route.id);savedRoute.pausedBy=['egypt'];
+ assert.equal(orderFleet(s,'senate',s.naval.fleets.find(f=>f.id==='market-t114').id,'freight',route.id).reason,'contract');
+ for(let i=0;i<3;i++){s.month++;advanceNaval(s)}
+ const returning=s.naval.fleets.find(f=>f.id===fleet.id);
+ assert.equal(returning.port,null);assert.equal(returning.order?.kind,'return');
+ assert.equal(s.naval.voyages.some(v=>v.routeId===route.id),false);
+ assert.equal(returning.ships.merchant,1);
+});
 test('paid city goods give a finite civic benefit that expires once and survives save reload',()=>{
  let s=newGrandGame('senate');s.naval.pirates=[];s.wars=[];
  for(const route of s.naval.routes)if(route.id!=='african-oil')route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
