@@ -120,6 +120,10 @@ try{
   await page.locator('[data-naval-tab="fleets"]').click();
   const commander=await page.locator(`[data-commander="${fleet}"] option[value]:not([value=""])`).first().getAttribute('value');
   assert.ok(commander,'a free Senate naval commander must be available');
+  assert.match(await page.locator(`[data-commander="${fleet}"] option[value="${commander}"]`).innerText(),/Naval skill \d+\/100/,'the appointment shows the game rating before paying');
+  await page.locator('#language').click();
+  assert.match(await page.locator(`[data-commander="${fleet}"] option[value="${commander}"]`).innerText(),/海军能力 \d+\/100/);
+  await page.locator('#language').click();
   await page.locator(`[data-commander="${fleet}"]`).selectOption(commander);
   await page.locator(`[data-appoint="${fleet}"]`).click();
   assert.equal(await page.locator(`[data-appoint="${fleet}"]`).isDisabled(),true);

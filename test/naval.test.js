@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,tick,moveArmy,cancelMarch,previewMarch,upgradeSave,aiTurn,startConstruction,resolveBattle as resolveLandBattle} from '../engine.js';
-import {SEA_ZONES,seaRoute,portZone,isPortBlockaded,queueShip,cancelShipConstruction,mergeFleets,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,navalJobEffect,advanceNaval,resolveBattle,reportedHostileFleets,reportedNonHostileFleets,reportedTransportDanger,accessibleFleet,supportPirates,toggleTradeRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeep,fleetUpkeepDue,wagonSupplyPlan,dispatchWagonSupply,harborTradeCapacity,settleMerchantDispute} from '../naval.js';
+import {SEA_ZONES,seaRoute,portZone,isPortBlockaded,queueShip,cancelShipConstruction,mergeFleets,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,navalJobEffect,navalCommanderAptitude,advanceNaval,resolveBattle,reportedHostileFleets,reportedNonHostileFleets,reportedTransportDanger,accessibleFleet,supportPirates,toggleTradeRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeep,fleetUpkeepDue,wagonSupplyPlan,dispatchWagonSupply,harborTradeCapacity,settleMerchantDispute} from '../naval.js';
 import {tradeCard,renderNavalPanel} from '../map-lab/naval-ui.js';
 import {developmentPanel,constructionPanel} from '../development-ui.js';
 import {advanceDevelopment} from '../development.js';
@@ -816,6 +816,17 @@ test('naval officers travel, draw salary, improve real operations and survive sa
 });
 test('historical naval aptitude and service experience influence officers',()=>{
  const s=newGrandGame('caesar'),mamurra=s.world.characters.mamurra;assert.equal(appointNavalJob(s,'caesar','engineer','cisalpine','mamurra').ok,true);assert.equal(mamurra.navalSkills.engineer,55);const job=s.naval.jobs[0],months=job.remaining;for(let i=0;i<months;i++)advanceNaval(s);job.experience=11;advanceNaval(s);assert.equal(mamurra.navalSkills.engineer,57);assert.ok(navalJobEffect(s,'caesar','engineer','cisalpine')>=3)
+});
+test('fleet appointment exposes the candidate game rating without appointing or mutating the officer',()=>{
+ const s=newGrandGame('senate'),cicero=s.world.characters.cicero,pompey=s.world.characters.pompey;
+ assert.equal(navalCommanderAptitude(cicero),20);assert.equal(navalCommanderAptitude(pompey),60);
+ const before=structuredClone(cicero),treasury=s.factions.senate.treasury;
+ const screen=lang=>{const content={innerHTML:'',querySelectorAll:()=>[],insertAdjacentHTML(_position,html){this.innerHTML+=html}},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};renderNavalPanel({state:s,lang,root,section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}});return content.innerHTML};
+ assert.match(screen('en'),/Marcus Tullius Cicero · Naval skill 20\/100/);
+ assert.match(screen('zh'),/马尔库斯·图利乌斯·西塞罗 · 海军能力 20\/100/);
+ assert.match(screen('en'),/game rating, not a historical measurement/);
+ assert.match(screen('zh'),/游戏数值，并非史料测量/);
+ assert.deepEqual(cicero,before);assert.equal(s.factions.senate.treasury,treasury);
 });
 test('a fleet commander gains naval skill from real combat',()=>{
   const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='senate'),enemy=s.naval.fleets.find(x=>x.owner==='caesar'),person=Object.entries(s.world.characters).find(([id,p])=>p.faction==='senate'&&p.alive&&p.loyalty>=35&&!s.armies.some(a=>a.characterId===id));enemy.zone='ligurian';const out=appointFleet(s,'senate',f.id,person[0]);assert.equal(out.ok,true);for(let i=0;i<out.months;i++)advanceNaval(s);const skill=person[1].navalSkills.commander;enemy.zone=f.zone;enemy.port=null;enemy.order=null;f.port=null;advanceNaval(s);assert.ok(s.naval.reports.some(r=>r.kind==='battle'));assert.equal(person[1].navalSkills.commander,skill+2)
