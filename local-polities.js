@@ -50,8 +50,16 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     id: 'cingulum', type: 'roman_town', name: ['Cingulum', '钦古卢姆'], theater: 'italiaN',
     coordinates: [13.21629, 43.37413], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://pleiades.stoa.org/places/413082', historical: true, spatialAccuracy: 'approximate_site_point',
-    description: ['Caesar reports that envoys from this Picene town offered aid and recruits after his march from Auximum in 49 BCE. The point is not a theater border; local forces and stores are gameplay estimates.', '凯撒记载公元前49年他离开奥克西穆姆后，此皮凯努姆城镇派使者表示支持并提供兵员。地点标记不是战区边界；地方兵力与储备为游戏估算。'],
+    description: ['Caesar reports that envoys from this Picene town offered aid and recruits after his march from Auximum in 49 BCE', '凯撒记载公元前49年他离开奥克西穆姆后，此皮凯努姆城镇派使者表示支持并提供兵员'],
     initialController: 'senate', maxFootholdLevel: 3, militia: 350, fort: 0, treasury: 5, food: 7,
+    fiscalWeight: 0, submissionAffinity: {caesar: 0.2}
+  },
+  {
+    id: 'asculum', type: 'roman_town', name: ['Asculum Picenum', '皮凯努姆的阿斯库卢姆'], theater: 'italiaN',
+    coordinates: [13.57495, 42.8554], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
+    coordinateSource: 'https://pleiades.stoa.org/places/413036', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Caesar reports that Lentulus Spinther held this Picene town with ten cohorts before withdrawing as Caesar approached in 49 BCE', '凯撒记载公元前49年伦图卢斯·斯宾特尔曾率十个大队驻守此皮凯努姆城镇，随后在凯撒逼近时撤离'],
+    initialController: 'senate', maxFootholdLevel: 3, militia: 700, fort: 1, treasury: 7, food: 10,
     fiscalWeight: 0, submissionAffinity: {caesar: 0.2}
   },
   {
