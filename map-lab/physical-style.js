@@ -22,16 +22,16 @@ const rosetta=rivers.features.find(feature=>feature.properties.name==='Rosetta B
 const damietta=rivers.features.find(feature=>feature.properties.name==='Damietta Branch').geometry.coordinates;
 const nileDelta={type:'Feature',properties:{name:'Nile Delta (approximate)'},geometry:{type:'Polygon',coordinates:[[...rosetta,...damietta.slice().reverse(),rosetta[0]]]}};
 
-// Narrow transitions make the close atlas legible across adjacent theaters.
+// Wider transitions preserve local height classes without hard-edged patches.
 // These bands depict modern elevation, not reconstructed ancient land cover.
-const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e9ddbd',80,'#e9ddbd',120,'#c9c49f',280,'#c9c49f',320,'#a7ac84',680,'#a7ac84',720,'#8a9777',1180,'#8a9777',1220,'#877d68',1780,'#877d68',1820,'#aa9c83',2600,'#aa9c83'];
+const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e9ddbd',60,'#e9ddbd',180,'#c9c49f',260,'#c9c49f',420,'#a7ac84',620,'#a7ac84',820,'#8a9777',1120,'#8a9777',1320,'#877d68',1720,'#877d68',1920,'#aa9c83',2600,'#aa9c83'];
 const localElevationPalette=closeElevationPalette;
 // Around the Nile Delta the local DEM changes mostly within 0–50 m. Use
 // narrower earth-tone intervals there so real low relief remains legible.
 const egyptElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8ddb9',0,'#e3d9b6',10,'#dfd0aa',25,'#d7c399',50,'#cbb288',100,'#bea178',300,'#aa8d6c',700,'#887866',1200,'#69796f',1800,'#8b9384',2600,'#b9b8a5',3500,'#e4dfcc'];
-// Broad transitions keep lowlands calm, while the two muted upland bands
-// make ridges readable at the campaign camera without implying vegetation.
-const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e5d8b6',80,'#e5d8b6',220,'#d6cba9',360,'#d6cba9',510,'#b8b696',700,'#b8b696',880,'#9ca087',1110,'#9ca087',1300,'#897f6d',1700,'#897f6d',1980,'#ad9e86',2600,'#ad9e86',3500,'#e6dcca'];
+// A continuous regional ramp lets the hillshade show ridges without the
+// abrupt elevation steps creating a crumpled, patchwork surface.
+const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8dcbb',0,'#e7dbb9',200,'#ded3af',450,'#cbc9a9',800,'#aeb39d',1200,'#999e8c',1800,'#928f7e',2600,'#bfb9a5',3500,'#e4ddc9'];
 const terrainAttribution='Elevation: Mapzen Terrain Tiles; EU-funded Copernicus EU-DEM; NOAA NCEI ETOPO1; USGS SRTM and GMTED2010';
 const euHydroAttribution="Modern Po, Tiber, Arno and Garda: European Union's Copernicus Land Monitoring Service information, EU-Hydro v1.3, DOI 10.2909/393359a7-7ebd-4a52-80ac-1a18d5f3db9c; adapted crops";
 
@@ -77,11 +77,11 @@ export const physicalStyle={
   {id:'sea',type:'background',paint:{'background-color':'#2b626d'}},
   {id:'land-base',type:'fill',source:'land',paint:{'fill-color':'#d4d0ae','fill-opacity':1}},
   {id:'land-elevation',type:'color-relief',source:'elevation',maxzoom:6.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.5,.80,6.5,0],'color-relief-color':regionalElevationPalette}},
-  {id:'relief',type:'hillshade',source:'elevation',paint:{'hillshade-exaggeration':.22,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
+  {id:'relief',type:'hillshade',source:'elevation',paint:{'hillshade-exaggeration':.12,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   // Begin the native z6 relief near the opening camera so peninsulas and
   // mountain chains need not rely on an enlarged z5 DEM at campaign scale.
   {id:'land-elevation-detail',type:'color-relief',source:'elevation-detail',minzoom:5.3,maxzoom:7.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.3,0,5.45,.74,6,.82,7.5,0],'color-relief-color':regionalElevationPalette}},
-  {id:'relief-detail',type:'hillshade',source:'elevation-detail',minzoom:6,paint:{'hillshade-exaggeration':.14,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
+  {id:'relief-detail',type:'hillshade',source:'elevation-detail',minzoom:6,paint:{'hillshade-exaggeration':.09,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:7,paint:{'color-relief-opacity':.82,'color-relief-color':regionalElevationPalette}},
   {id:'relief-fine',type:'hillshade',source:'elevation-fine',minzoom:7,paint:{'hillshade-exaggeration':.1,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-aegean-ultra',type:'color-relief',source:'elevation-aegean-ultra',minzoom:8,paint:{'color-relief-opacity':1,'color-relief-color':localElevationPalette}},
@@ -185,7 +185,7 @@ for(let row=0;row<2;row++)for(let col=0;col<4;col++){
  // determines the coastline; this modern relief does not redraw it.
  const shadeId=`overview-shade-${row}-${col}`;
  physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.png?v=1`,coordinates};
- physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.4,5.45,.55,7.2,0],'raster-fade-duration':0}});
+ physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.22,5.45,.26,7.2,0],'raster-fade-duration':0}});
  for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=4`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);
