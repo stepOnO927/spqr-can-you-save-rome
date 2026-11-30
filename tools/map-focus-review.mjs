@@ -11,7 +11,9 @@ const customCenter=process.env.SPQR_MAP_CENTER?.split(',').map(Number);
 if(customCenter&&(customCenter.length!==2||!customCenter.every(Number.isFinite)))throw new Error('SPQR_MAP_CENTER must be longitude,latitude');
 const preferredLanguage=process.env.SPQR_MAP_LANG||'en';
 if(!['en','zh'].includes(preferredLanguage))throw new Error('SPQR_MAP_LANG must be en or zh');
-const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',suffix=(close?'-local':'')+(customCenter?'-custom':'')+(preferredLanguage==='zh'?'-zh':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'');
+const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',auraTrial=process.env.SPQR_MAP_AURA_TRIAL,shadeTrial=process.env.SPQR_MAP_SHADE_TRIAL,suffix=(close?'-local':'')+(customCenter?'-custom':'')+(preferredLanguage==='zh'?'-zh':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'')+(auraTrial?`-aura-${auraTrial}`:'')+(shadeTrial?`-shade-${shadeTrial}`:'');
+if(auraTrial!==undefined&&(!Number.isFinite(Number(auraTrial))||Number(auraTrial)<0||Number(auraTrial)>1))throw new Error('SPQR_MAP_AURA_TRIAL must be between 0 and 1');
+if(shadeTrial!==undefined&&(!Number.isFinite(Number(shadeTrial))||Number(shadeTrial)<0||Number(shadeTrial)>1))throw new Error('SPQR_MAP_SHADE_TRIAL must be between 0 and 1');
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width,height}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
@@ -53,6 +55,10 @@ try{
  const trialZoom=Number(process.env.SPQR_MAP_FOCUS_ZOOM)||(close?9.05:5.7);
  await page.evaluate(async({close,trialZoom,customCenter})=>{const {map}=await import(document.querySelector('script[type="module"]').src);if(trialZoom>map.getMaxZoom())map.setMaxZoom(trialZoom);map.jumpTo({center:customCenter||(close?[12.6,44.1]:[13.8,42.3]),zoom:trialZoom})},{close,trialZoom,customCenter});
  await page.waitForTimeout(2700);await ready();await page.waitForTimeout(750);
+ if(auraTrial!==undefined||shadeTrial!==undefined){
+  await page.evaluate(async({auraTrial,shadeTrial})=>{const {map}=await import(document.querySelector('script[type="module"]').src);if(auraTrial!==undefined)map.setPaintProperty('grand-political-aura','circle-opacity',Number(auraTrial));if(shadeTrial!==undefined)for(const layer of map.getStyle().layers.filter(layer=>layer.id.startsWith('overview-shade-')))map.setPaintProperty(layer.id,'raster-opacity',Number(shadeTrial))},{auraTrial,shadeTrial});
+  await page.waitForTimeout(350);
+ }
  if(close&&!customCenter){
   const ariminum=page.locator('.grand-site[data-site="italiaN"]');
   await ariminum.waitFor({state:'visible',timeout:5000});

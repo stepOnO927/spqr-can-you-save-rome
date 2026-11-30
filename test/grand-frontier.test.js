@@ -6,6 +6,13 @@ import {drawMap,grandSharedEdges} from '../map.js';
 const render=(state,mode)=>drawMap(state,{selectedRegion:null,selectedArmy:null,mode,lang:'en',view:[0,0,1200,650]});
 const frontierCount=svg=>(svg.match(/class="grand-frontier outer"/g)||[]).length;
 
+test('grand sea title identifies the basin without growing into a clipped local label',()=>{
+ const state=newGrandGame('caesar');
+ assert.match(render(state,'terrain'),/class="sea-name">MARE INTERNVM<\/text>/);
+ const close=drawMap(state,{selectedRegion:null,selectedArmy:null,mode:'terrain',lang:'en',view:[350,180,400,217]});
+ assert.doesNotMatch(close,/class="sea-name"/);
+});
+
 test('grand map shows only changing faction frontiers in political and terrain modes',()=>{
  const state=newGrandGame('senate');
  const political=render(state,'political'),terrain=render(state,'terrain');

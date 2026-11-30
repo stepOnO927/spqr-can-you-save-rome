@@ -25,6 +25,15 @@ function inRing(ring,lon,lat){
 }
 const contains=(polygons,lon,lat)=>polygons.some(p=>lon>=p.west&&lon<=p.east&&lat>=p.south&&lat<=p.north&&inRing(p.rings[0],lon,lat)&&!p.rings.slice(1).some(r=>inRing(r,lon,lat)));
 
+test('whole-basin sea names remain visible at minimum zoom and sit on mapped water',()=>{
+ for(const id of ['mediterranean-overview','black-sea']){
+  const label=physicalLabels.find(item=>item.id===id);
+  assert.ok(label?.en&&label?.zh,`${id} must have both languages`);
+  assert.ok(label.minZoom<=3.6,`${id} must show at the atlas minimum zoom`);
+  assert.equal(contains(oceanPolygons,...label.point),true,`${id} must be placed at sea`);
+ }
+});
+
 test('GSHHG modern land and sea masks agree throughout the campaign and Nile Delta',()=>{
  assert.ok(land.features.length>1300);
  const points=[];

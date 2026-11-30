@@ -89,7 +89,7 @@ await page.locator('#political').click();for(let i=0;i<4;i++)await page.locator(
 await page.locator('#return-campaign').click();
 assert.equal(await page.locator('#map-svg image[href*="mediterranean-relief-main.webp"]').getAttribute('opacity'),'.12');
 await page.locator('#terrain-map').click();
-assert.equal(await page.locator('#map-svg image[href*="mediterranean-relief-main.webp"]').getAttribute('opacity'),'.72');
+assert.equal(await page.locator('#map-svg image[href*="mediterranean-relief-main.webp"]').getAttribute('opacity'),'.55');
 await page.locator('#political').click();
 await page.locator('#open-atlas').click();
 await page.locator('.grand-site').first().waitFor();
