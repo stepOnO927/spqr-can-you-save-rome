@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
-import {newGrandGame,upgradeSave,tick,army,region,adjacent,moveArmy,previewMarch,recruit,holdPosition,strategicRetreat,armySupply,reserveFleet,nationalBudget,setTax,collectWarContributions,collectEmergencyProvisions,seizeAerarium,diplomacy,respondCivilSettlement,researchInnovation,constructionCheck,startConstruction} from '../engine.js';
+import {newGrandGame,upgradeSave,tick,army,region,adjacent,moveArmy,previewMarch,recruit,holdPosition,strategicRetreat,armySupply,reserveFleet,nationalBudget,setTax,collectWarContributions,collectEmergencyProvisions,seizeAerarium,diplomacy,respondCivilSettlement,researchInnovation,adoptIdea,constructionCheck,startConstruction} from '../engine.js';
 import {assessment,sendScouts,probePositions,requestReinforcements} from '../reconnaissance.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {campaignEndingHtml} from '../achievement-ui.js';
@@ -45,6 +45,8 @@ const limit=Math.max(36,Math.min(120,Number(process.env.SPQR_ADAPTIVE_MONTHS)||1
 const front=process.env.SPQR_ADAPTIVE_FRONT||'west';
 assert.ok(['west','italy'].includes(front));
 const invest=process.env.SPQR_ADAPTIVE_INVEST==='1';
+const policyIdea=process.env.SPQR_ADAPTIVE_POLICY_IDEA||'';
+assert.ok(['','legion-training','tax-farming'].includes(policyIdea));
 const fiscal=process.env.SPQR_ADAPTIVE_FISCAL==='1';
 const retreat=process.env.SPQR_ADAPTIVE_RETREAT==='1';
 const priority=process.env.SPQR_ADAPTIVE_PRIORITY||'food';
@@ -155,6 +157,16 @@ function manageTax(){
   assert.equal(setTax(s,'caesar','high'),true);lastTaxBurstTurn=turn;highTaxUntil=turn+2;log.push(`${s.year}/${s.month} begin two-month emergency taxation`);
  }
 }
+function maintainPolicy(){
+ if(!policyIdea)return;
+ const d=s.development.caesar,f=s.factions.caesar;
+ if(d.slots.military.includes(policyIdea)||d.slots.economy.includes(policyIdea)||d.adoption)return;
+ if(!d.knownIdeas.includes(policyIdea)){
+  if(!d.research&&f.treasury>=35)act(`research idea ${policyIdea}`,researchInnovation(s,'caesar','idea',policyIdea));
+  return;
+ }
+ if(f.treasury>=15)act(`adopt idea ${policyIdea}`,adoptIdea(s,'caesar',policyIdea,0));
+}
 
 act('reserve Adriatic fleet',reserveFleet(s,'caesar','caesar-adriatic'));
 for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
@@ -170,6 +182,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  if(owner('roma')==='caesar'&&!s.aerariumSeizure&&f.treasury<55)act('take the Aerarium',seizeAerarium(s,'caesar'));
  manageTax();
  maintainEconomy();
+ maintainPolicy();
  const turn=s.year*12+s.month;
  if(fieldMen()<recruitThreshold&&f.treasury>=24&&f.food>=12&&f.manpower>=3000&&turn-lastRecruitTurn>=6){
   const sites=s.regions.filter(site=>site.owner==='caesar'&&site.loyalty>=45&&site.food>0).sort((a,b)=>{
@@ -197,7 +210,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  assert.equal(s.regions.length,121);
  assert.ok(s.armies.every(unit=>Number.isFinite(unit.men)&&unit.men>=0));
  assert.ok(Object.values(s.factions).every(faction=>[faction.treasury,faction.food,faction.manpower].every(Number.isFinite)));
- if(detailedAudit||elapsed%6===5||s.achievementState.finalized)snapshots.push({date:`${s.year}/${s.month}`,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:f.treasury,food:f.food,tax:f.tax,stability:f.stability,averageLoyalty:Math.round(s.regions.filter(site=>site.owner==='caesar').reduce((sum,site)=>sum+site.loyalty,0)/Math.max(1,s.regions.filter(site=>site.owner==='caesar').length)),net:nationalBudget(s,'caesar').projectedNet,foodNet:nationalBudget(s,'caesar').foodNet,field:fieldMen(),battles:seenBattles.size,armies:['xiii','viii'].map(id=>{const unit=army(s,id);return unit?{id,region:unit.region,siteOwner:owner(unit.region),men:unit.men,move:unit.move?.to||null,siege:unit.siege?.regionId||null,recon:!!unit.reconPending,training:unit.trainingRemaining||0}:null}),...(detailedAudit?{turnBudget:{tax:turnBudget.tax,armyUpkeep:turnBudget.armyUpkeep,navyUpkeep:turnBudget.navyUpkeep,buildingIncome:turnBudget.buildingIncome,buildingUpkeep:turnBudget.buildingUpkeep,ideaUpkeep:turnBudget.ideaUpkeep,projectedNet:turnBudget.projectedNet,foodProduction:turnBudget.foodProduction,foodConsumption:turnBudget.foodConsumption,foodNet:turnBudget.foodNet}}:{})});
+ if(detailedAudit||elapsed%6===5||s.achievementState.finalized)snapshots.push({date:`${s.year}/${s.month}`,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:f.treasury,food:f.food,tax:f.tax,stability:f.stability,activeIdeas:Object.values(s.development.caesar.slots).flat().filter(Boolean),averageLoyalty:Math.round(s.regions.filter(site=>site.owner==='caesar').reduce((sum,site)=>sum+site.loyalty,0)/Math.max(1,s.regions.filter(site=>site.owner==='caesar').length)),net:nationalBudget(s,'caesar').projectedNet,foodNet:nationalBudget(s,'caesar').foodNet,field:fieldMen(),battles:seenBattles.size,armies:['xiii','viii'].map(id=>{const unit=army(s,id);return unit?{id,region:unit.region,siteOwner:owner(unit.region),men:unit.men,move:unit.move?.to||null,siege:unit.siege?.regionId||null,recon:!!unit.reconPending,training:unit.trainingRemaining||0}:null}),...(detailedAudit?{turnBudget:{tax:turnBudget.tax,armyUpkeep:turnBudget.armyUpkeep,navyUpkeep:turnBudget.navyUpkeep,buildingIncome:turnBudget.buildingIncome,buildingUpkeep:turnBudget.buildingUpkeep,ideaUpkeep:turnBudget.ideaUpkeep,projectedNet:turnBudget.projectedNet,foodProduction:turnBudget.foodProduction,foodConsumption:turnBudget.foodConsumption,foodNet:turnBudget.foodNet}}:{})});
  if([11,35,71].includes(elapsed)&&!s.achievementState.finalized){
   const before=savedEvidence(s);
   s=upgradeSave(JSON.parse(JSON.stringify(s)));
@@ -206,7 +219,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  }
  if(!s.achievementState.finalized)assert.deepEqual(revealedAchievements(s),[]);
 }
-const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,priority,fiscal,retreat,defendMonths,openingPush,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,log};
+const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,priority,fiscal,retreat,defendMonths,openingPush,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,log};
 if(process.env.SPQR_ADAPTIVE_FINALIZE==='1'&&s.victory&&!s.achievementState.finalized){
  assert.deepEqual(revealedAchievements(s),[],'continuing after victory must keep achievements private');
  const finished=endCampaign(s,'retired');assert.equal(finished.ok,true);

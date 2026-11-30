@@ -9,6 +9,7 @@ import {advanceNaval} from '../naval.js';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:Number(process.env.SPQR_XIV_WIDTH||1440),height:Number(process.env.SPQR_XIV_HEIGHT||900)}});
+page.setDefaultNavigationTimeout(60000);
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const stepMonth=async()=>{
   const reopen=page.viewportSize().width<=700&&await page.locator('.inspector:not(.closed)').count()>0;
@@ -433,7 +434,7 @@ try{
     await page.locator('[data-tab="development"]').click();
     const invite=page.locator('[data-recruit-figure="varro"]');
     assert.equal(await invite.isEnabled(),true);
-    assert.match(await page.locator('.dev-build-row').filter({has:invite}).locator('a').getAttribute('href'),/oxford|academic\.oup\.com/i);
+    assert.match(await page.locator('.dev-figure-person').filter({has:invite}).locator('a').getAttribute('href'),/oxford|academic\.oup\.com/i);
     assert.match(await invite.innerText(),language==='zh'?/先付5国库；接受后付30国库/:/5¤ now \+ 30¤ on acceptance/);
     await invite.click();
     assert.match(await page.locator('.inspector').innerText(),language==='zh'?/1个月后答复/:/1m until reply/);

@@ -2,14 +2,16 @@
 // can read there. Save contents are opened only for post-turn audit snapshots.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {mkdir,readFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {nationalBudget} from '../engine.js';
 
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_ACTIVE_MONTHS||36);
 assert.ok(Number.isInteger(months)&&months>=12&&months<=120);
-const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/caesar-active-browser');
+const policyIdea=process.env.SPQR_CAESAR_POLICY_IDEA||'';
+assert.ok(['','legion-training','tax-farming'].includes(policyIdea));
+const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs',policyIdea?`caesar-active-${policyIdea}`:'caesar-active-browser');
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
@@ -27,6 +29,7 @@ assert.ok(Number.isInteger(workshopLimit)&&workshopLimit>=1&&workshopLimit<=4);
 const foodSites=rearBuild?['t034','t035','t037','t040','t041','t044','t045','t046','t002','t003','t007','t008','narbo','cisalpine']:['t002','t003','t007','t008','t034','t035','t037','t040','t041','t044','t045','t046','narbo','cisalpine'];
 const builtFoodSites=new Set();
 const builtWorkshopSites=new Set();
+let policyResearchStarted=false,policyAdoptionStarted=false;
 let highTaxUntil=-1,lastHighTax=-12;
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
@@ -147,6 +150,26 @@ const developFood=async month=>{
   }
  }
 };
+const developPolicy=async month=>{
+ if(!policyIdea||policyAdoptionStarted)return;
+ await page.locator('#development').click();
+ if(!policyResearchStarted){
+  await page.locator('[data-dev-page="research"]').click();
+  await page.locator('[data-dev-branch="idea"]').click();
+  const research=page.locator(`[data-research="${policyIdea}"]`);
+  if(await research.isEnabled()){
+   await research.evaluate(button=>button.click());
+   policyResearchStarted=true;actions.push({month,action:'research-idea',idea:policyIdea});
+  }
+  return;
+ }
+ await page.locator('[data-dev-page="ideas"]').click();
+ await page.locator(`[data-select-idea="${policyIdea}"]`).click();
+ const equip=page.locator(`[data-adopt-idea="${policyIdea}"][data-slot="0"]`);
+ if(await equip.isEnabled()){
+  await equip.click();policyAdoptionStarted=true;actions.push({month,action:'adopt-idea',idea:policyIdea});
+ }
+};
 const resolveContinuations=async month=>{
  if(await page.locator('#settlement-decline').count()){
   const offer=await page.locator('.settlement-choice').innerText();
@@ -182,6 +205,7 @@ try{
   if(await page.locator('.ending-achievements').count())break;
   await resolveContinuations(month);
   await resources(month);
+  await developPolicy(month);
   await developFood(month);
   for(const id of ['xiii','viii'])await choose(id,month);
   if(month===0)await page.screenshot({path:resolve(output,'opening-orders.png')});
@@ -193,9 +217,9 @@ try{
   if(await page.locator('.ending-achievements').count())break;
   if(month%6===5){
    await page.locator('#save').click();
-   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),owned=state.regions.filter(region=>region.owner==='caesar');return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:owned.length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,tax:state.factions.caesar.tax,stability:state.factions.caesar.stability,workshops:owned.filter(region=>region.buildings?.includes('workshop')).length,irrigation:owned.filter(region=>region.buildings?.includes('irrigation')).length,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
+   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),owned=state.regions.filter(region=>region.owner==='caesar');return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:owned.length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,tax:state.factions.caesar.tax,stability:state.factions.caesar.stability,activeIdeas:Object.values(state.development.caesar.slots).flat().filter(Boolean),knownIdeas:state.development.caesar.knownIdeas,workshops:owned.filter(region=>region.buildings?.includes('workshop')).length,irrigation:owned.filter(region=>region.buildings?.includes('irrigation')).length,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1'))),budget=nationalBudget(saved,'caesar');
-   snapshot.budget={tax:Math.round(budget.tax*10)/10,armyUpkeep:Math.round(budget.armyUpkeep*10)/10,navyUpkeep:budget.navyUpkeep,buildingIncome:budget.buildingIncome,buildingUpkeep:budget.buildingUpkeep,projectedNet:budget.projectedNet,foodNet:budget.foodNet};
+   snapshot.budget={tax:Math.round(budget.tax*10)/10,taxFarmingIncome:budget.taxFarmingIncome,armyUpkeep:Math.round(budget.armyUpkeep*10)/10,navyUpkeep:budget.navyUpkeep,buildingIncome:budget.buildingIncome,buildingUpkeep:budget.buildingUpkeep,projectedNet:budget.projectedNet,foodNet:budget.foodNet};
    snapshot.fleets=saved.naval.fleets.filter(fleet=>fleet.owner==='caesar').map(fleet=>({id:fleet.id,port:fleet.port,reserve:!!fleet.reserve,order:fleet.order?.kind||null,hull:fleet.hull}));
    const eventIds=new Set(saved.campaignEvents.map(event=>event.id));
    assert.equal(eventIds.size,saved.campaignEvents.length,'campaign events must have unique identifiers');
@@ -284,6 +308,9 @@ try{
  if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1')assert.ok(actions.some(action=>action.action==='reserve-fleet'));
  if(foodInvestment&&(!cashInvestment||months>=18))assert.ok(actions.some(action=>action.action==='build-irrigation'),'food-investment path must build a working channel');
  if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
+ if(policyIdea){assert.ok(actions.some(action=>action.action==='research-idea'),'the policy path must issue a paid research order');assert.ok(actions.some(action=>action.action==='adopt-idea'),'the policy path must issue an adoption order');assert.ok(snapshots.some(snapshot=>snapshot.activeIdeas.includes(policyIdea)),'the researched policy must actually become active in the saved campaign')}
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- console.log(JSON.stringify({requestedMonths:months,actualMonths,terminal,foodInvestment,cashInvestment,fiscal,rearBuild,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
+ const summary={requestedMonths:months,actualMonths,terminal,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
+ await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2));
+ console.log(JSON.stringify(summary,null,2));
 }finally{await browser.close()}

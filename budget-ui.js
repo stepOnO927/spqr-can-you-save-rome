@@ -1,4 +1,4 @@
-import {nationalBudget} from './national-budget.js?v=58';
+import {nationalBudget} from './national-budget.js?v=59';
 import {expensesThisMonth} from './expense-ledger.js?v=3';
 const number=x=>(Object.is(x,-0)?0:Number(x)).toLocaleString(undefined,{maximumFractionDigits:1});
 export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=null){
@@ -7,6 +7,7 @@ export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=nul
   row('Tax revenue','税收',b.tax),row('Army upkeep','陆军军费',-b.armyUpkeep),
   b.homeIncome?row('Home domain dues · game estimate','本土领地收入 · 游戏估算',b.homeIncome):'',
   row('Office income','行政收入',b.officeIncome),row('Ideas: income / upkeep','理念收入／维持费',b.ideaIncome-b.ideaUpkeep),
+  b.taxFarmingIncome?row('  of which tax farming','  其中包税制',b.taxFarmingIncome):'',
   b.grainCommutation?row('Requisition grain commuted to cash','征粮折现收入',b.grainCommutation):'',
   row('Buildings: income / upkeep','建筑收入／维持费',b.buildingIncome-b.buildingUpkeep),row('Fleet upkeep','舰队军费',-b.navyUpkeep),
   row('Naval officers','海军官员',-b.navalJobs),row('Administration','行政维持费',-b.administrationExpense),
@@ -32,8 +33,11 @@ export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=nul
  ].join('');
  const taxRates={low:.65,normal:1,high:1.4},currentRate=taxRates[s.factions[s.player].tax]||1;
  const taxForecast=Object.entries(taxRates).map(([level,rate])=>{
-  const projected=b.projectedNet+Math.round(b.tax*rate/currentRate-b.armyUpkeep)-Math.round(b.tax-b.armyUpkeep);
-  const pressure={low:zh?'忠诚＋1、满意度＋2':'loyalty +1, satisfaction +2',normal:zh?'忠诚与满意度无基础变化':'no base loyalty or satisfaction change',high:zh?'忠诚−2、满意度−2':'loyalty −2, satisfaction −2'}[level];
+  const taxFarmingForecast=level==='low'?0:b.taxFarmingPotential;
+  const projected=b.projectedNet+Math.round(b.tax*rate/currentRate-b.armyUpkeep)-Math.round(b.tax-b.armyUpkeep)+taxFarmingForecast-b.taxFarmingIncome;
+  const basePressure={low:zh?'忠诚＋1、满意度＋2':'loyalty +1, satisfaction +2',normal:zh?'忠诚与满意度无基础变化':'no base loyalty or satisfaction change',high:zh?'忠诚−2、满意度−2':'loyalty −2, satisfaction −2'}[level];
+  const farmingPressure=b.taxFarmingPotential?{low:zh?'包税制暂停':'tax farming paused',normal:zh?'包税地区每季额外−1忠诚及满意度':'tax farming provinces: −1 loyalty and satisfaction quarterly',high:zh?'包税地区每月额外−1忠诚及满意度':'tax farming provinces: −1 loyalty and satisfaction monthly'}[level]:'';
+  const pressure=basePressure+(farmingPressure?`; ${farmingPressure}`:'');
   const name={low:zh?'低税':'Low tax',normal:zh?'标准税':'Normal tax',high:zh?'高税':'High tax'}[level];
   return `${name}${s.factions[s.player].tax===level?zh?'（当前）':' (current)':''}: ${zh?'预计国库':'projected treasury'} ${projected>=0?'+':''}${number(projected)}; ${pressure}`;
  }).join(' · ');

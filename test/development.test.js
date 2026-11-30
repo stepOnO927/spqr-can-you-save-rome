@@ -18,6 +18,45 @@ import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('tax farming pays from an actual tax base and strains participating provinces on the stated schedule',()=>{
+ const prepare=tax=>{
+  const control=newGrandGame('caesar'),policy=structuredClone(control);
+  policy.development.caesar.knownIdeas.push('tax-farming');
+  policy.development.caesar.slots.economy[0]='tax-farming';
+  if(tax!=='normal'){assert.equal(setTax(control,'caesar',tax),true);assert.equal(setTax(policy,'caesar',tax),true)}
+  return {control,policy};
+ };
+ const town='cisalpine',delta=(a,b,key)=>region(a,town)[key]-region(b,town)[key];
+ let {control,policy}=prepare('normal');
+ assert.equal(nationalBudget(policy,'caesar').taxFarmingIncome,3);
+ assert.match(budgetHtml(policy,'en'),/of which tax farming<\/td><td>3/);
+ assert.match(budgetHtml(policy,'zh'),/其中包税制<\/td><td>3/);
+ tick(control);tick(policy);
+ assert.equal(delta(policy,control,'loyalty'),0,'the normal-tax strain is quarterly');
+ tick(control);tick(policy);
+ assert.equal(delta(policy,control,'loyalty'),-1);
+ assert.equal(delta(policy,control,'civicSatisfaction'),-1);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(policy)));
+ assert.equal(nationalBudget(restored,'caesar').taxFarmingIncome,3);
+ assert.deepEqual(restored.development.caesar.slots.economy,['tax-farming']);
+ ({control,policy}=prepare('low'));
+ assert.equal(nationalBudget(policy,'caesar').taxFarmingIncome,0);
+ assert.equal(nationalBudget(policy,'caesar').taxFarmingPotential,3);
+ assert.match(budgetHtml(policy,'en'),/Low tax \(current\): projected treasury[^·]+tax farming paused/);
+ for(let month=0;month<3;month++){tick(control);tick(policy)}
+ assert.equal(delta(policy,control,'loyalty'),0);
+ assert.equal(delta(policy,control,'civicSatisfaction'),0);
+ ({control,policy}=prepare('high'));
+ assert.equal(nationalBudget(policy,'caesar').taxFarmingIncome,3);
+ tick(control);tick(policy);
+ assert.equal(delta(policy,control,'loyalty'),-1,'high tax makes the strain monthly');
+ assert.equal(delta(policy,control,'civicSatisfaction'),-1);
+ for(const site of policy.regions.filter(site=>site.owner==='caesar'))site.tax=0;
+ assert.equal(nationalBudget(policy,'caesar').taxFarmingIncome,0,'a policy cannot collect without taxable land');
+ assert.match(ideasPanel(restored,'en'),/Participating provinces: loyalty and satisfaction −1 each quarter/);
+ assert.match(ideasPanel(restored,'zh'),/参与地区忠诚度与满意度每季 −1/);
+});
+
 test('construction costs use the selected language for material names',()=>{
  const state=newGrandGame('caesar'),site=region(state,'t049');
  assert.match(constructionPanel(state,'en',site),/3 months · stone 2, timber 1/);
@@ -2126,7 +2165,7 @@ test('AI studies a usable replacement when its only learned idea needs a lost in
  assert.equal(d.research?.branch,'idea');assert.equal(IDEAS.find(item=>item.id===d.research.id)?.category,'culture');
  assert.notEqual(d.research.id,'philosophical-patronage');assert.ok(s.factions.egypt.treasury<before,'replacement research is paid');
  s=upgradeSave(JSON.parse(JSON.stringify(s)));d=development(s,'egypt');
- for(let month=0;month<5;month++)tick(s);
+ for(let month=0;month<8;month++)tick(s);
  assert.equal(d.slots.culture[0],'rhetorical-education','the AI researches, adopts and activates a viable culture policy after reload');
  assert.equal(d.knownIdeas.includes('philosophical-patronage'),true,'previous knowledge remains available if the institution returns');
  const ready=prepare('rhetorical-education'),readyDevelopment=development(ready,'egypt');
