@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const base = 'https://stepono927.github.io/spqr-public-release-staging/';
+const endpoint = 'https://spqr-analytics.stephenchu927.workers.dev/api/session';
+const releaseResponse = await fetch(base + 'release.json');
+assert.equal(releaseResponse.status, 200, 'Verified staging release is unavailable');
+const release = { ...(await releaseResponse.json()), version: 'ci-browser-smoke' };
+assert.equal(release.buildStatus, 'published');
+
+const browser = await chromium.launch({ headless: true });
+async function newPage() {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const posts = [];
+  page.on('request', request => {
+    if (request.url() === endpoint && request.method() === 'POST') posts.push(request);
+  });
+  await page.route(/cloudflareinsights\\.com|googletagmanager\\.com|google-analytics\\.com/, route => route.abort());
+  await page.route('**/analytics-settings.js*', route => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: `export const analyticsSettings={ga4:{production:'',staging:''},sessionEndpoint:'${endpoint}',consentStorageKey:'spqr-analytics-consent-v1'};`
+  }));
+  await page.route('**/release.json*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(release)
+  }));
+  await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForFunction(
+    () => window.__SPQR_ANALYTICS?.snapshot()?.version === 'ci-browser-smoke',
+    null,
+    { timeout: 60000 }
+  );
+  const prompt = page.locator('.spqr-analytics-prompt');
+  await prompt.waitFor({ timeout: 60000 });
+  return { context, page, posts, prompt };
+}
+
+try {
+  const allowed = await newPage();
+  await allowed.prompt.click();
+  const delivered = allowed.page.waitForResponse(
+    response => response.url() === endpoint && response.request().method() === 'POST',
+    { timeout: 30000 }
+  );
+  await allowed.page.locator('.spqr-analytics-privacy button').first().click();
+  const response = await delivered;
+  assert.equal(response.status(), 200, 'Consented session was not accepted by the live Worker');
+  assert.equal((await response.json()).ok, true);
+  const payload = response.request().postDataJSON();
+  assert.equal(payload.channel, 'staging');
+  assert.equal(payload.releaseVersion, 'ci-browser-smoke');
+  assert.equal(payload.events.some(event => event.name === 'page_view'), true);
+  await allowed.context.close();
+
+  const denied = await newPage();
+  await denied.prompt.click();
+  await denied.page.locator('.spqr-analytics-privacy button').nth(1).click();
+  await denied.page.waitForTimeout(6000);
+  assert.equal(denied.posts.length, 0, 'Declined session sent analytics data');
+  await denied.context.close();
+  console.log('Cloud browser consent and refusal verified against live staging Worker');
+} finally {
+  await browser.close();
+}
