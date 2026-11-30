@@ -79,8 +79,12 @@ const documentedCatchments=new Map([
  ['italiaS',.035], // Brundisium: DARE 10962; retain its documented harbor-side city anchor.
  ['t024',.10], // Tarentum: DARE 16562; its historical city lies beyond the coarse cell.
  ['t028',.025], // Messana: DARE 16875; the strait-side city needs a narrow land catchment.
+ ['sicilia',.115], // Syracuse: DARE 16570; the coarse outline omits its southeastern city.
  ['epirus',.10], // Dyrrhachium: DARE / Pleiades 481818; the coarse outline gives its site to Scodra.
+ ['t044',.135], // Massilia: DARE 176; the historical outline misses the harbor city.
  ['t102',.018], // Hadrumetum: DARE 21633; the coastal point falls just beyond the source cell.
+ ['t091',.185], // Halicarnassus: DARE 21187; the source outline stops short of Bodrum.
+ ['t114',.095], // Laodicea ad Mare: DARE 21505; the coast-side point is outside the source cell.
  ['t069',.50], // Metellinum: the coarse Hispania outline misses the city.
  ['t116',.72], // Damascus: Pleiades 678106 / Digital Atlas of the Roman Empire.
 ]);
@@ -124,7 +128,35 @@ function roundRing(ring){
  return points;
 }
 const rounded=features.map(feature=>({...feature,geometry:{...feature.geometry,coordinates:feature.geometry.coordinates.map(polygon=>polygon.map(roundRing))}}));
+// Source outlines from different dates and catchment families may overlap.
+// Partition only positive-area intersections; merely touching source rings
+// can be topologically fragile in the clipping library.
+const siteById=new Map(GRAND_SITES.map(site=>[site.id,site]));
+const featureBounds=feature=>{const points=feature.geometry.coordinates.flat(2);return [Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))]};
+const ringArea=ring=>Math.abs(ring.slice(1).reduce((sum,p,i)=>sum+ring[i][0]*p[1]-p[0]*ring[i][1],0))/2;
+const sharedArea=parts=>parts.reduce((sum,polygon)=>sum+ringArea(polygon[0])-polygon.slice(1).reduce((holes,ring)=>holes+ringArea(ring),0),0);
+const overlaps=[];
+for(let i=0;i<rounded.length;i++)for(let j=i+1;j<rounded.length;j++){
+ const a=rounded[i],b=rounded[j],ab=featureBounds(a),bb=featureBounds(b);
+ if(ab[2]<=bb[0]||bb[2]<=ab[0]||ab[3]<=bb[1]||bb[3]<=ab[1])continue;
+ const shared=polygonClipping.intersection(a.geometry.coordinates,b.geometry.coordinates);
+ if(sharedArea(shared)>1e-8)overlaps.push([i,j]);
+}
+let reconciled=0;
+for(const [i,j] of overlaps){
+ const a=rounded[i],b=rounded[j];
+ if(!a.geometry.coordinates.length||!b.geometry.coordinates.length)continue;
+ const shared=polygonClipping.intersection(a.geometry.coordinates,b.geometry.coordinates);
+ if(sharedArea(shared)<=1e-8)continue;
+ const siteA=siteById.get(a.properties.id),siteB=siteById.get(b.properties.id);
+ const forA=partition(shared,siteA,[siteA,siteB]);
+ const forB=forA.length?polygonClipping.difference(shared,forA):shared;
+ if(forB.length)a.geometry.coordinates=polygonClipping.difference(a.geometry.coordinates,forB);
+ if(forA.length)b.geometry.coordinates=polygonClipping.difference(b.geometry.coordinates,forA);
+ reconciled++;
+}
 const output={type:'FeatureCollection',features:rounded};
 const destination=resolve(root,process.env.SPQR_GRAND_POLYGON_OUTPUT||'grand-territory-polygons.js');
 await writeFile(destination,`// Derived from the existing AWMC / Cliopatria historical outlines.\n// Internal lines are approximate gameplay partitions from settlement anchors.\nexport default ${JSON.stringify(output)};\n`);
 console.log('territory polygons',rounded.length,'bytes',JSON.stringify(output).length,destination);
+console.log('cross-source overlaps reconciled',reconciled);

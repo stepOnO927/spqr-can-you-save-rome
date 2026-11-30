@@ -31,7 +31,7 @@ italiaS|Beneventum|贝内文图姆|14.7826|41.1298|hills|road,grain
 italiaS|Tarentum|塔兰托|17.228553|40.476034|plain|port,road,grain
 italiaS|Canusium|卡努西乌姆|16.0667|41.2181|plain|road,grain
 italiaS|Rhegium|雷吉乌姆|15.6500|38.1140|hills|port,road,timber
-sicilia|Syracuse|叙拉古|15.2866|37.0755|plain|port,grain
+sicilia|Syracuse|叙拉古|15.29382|37.05963|plain|port,grain
 sicilia|Messana|墨萨纳|15.5555232|38.1923323|hills|port,road,grain
 sicilia|Panormus|帕诺尔穆斯|13.3614|38.1157|plain|port,grain
 sicilia|Agrigentum|阿格里真图姆|13.5765|37.3111|hills|port,grain
@@ -48,7 +48,7 @@ gaul|Burdigala|布尔迪加拉|-.5790|44.8378|plain|port,river,grain
 narbo|Tolosa|托洛萨|1.4440|43.6040|plain|road,river,grain
 gaul|Samarobriva|萨马罗布里瓦|2.3000|49.8900|plain|river,road,grain
 narbo|Narbo|纳博|3.0030|43.1840|plain|port,road,grain
-narbo|Massilia|马西利亚|5.3698|43.2965|plain|port,road,grain
+narbo|Massilia|马西利亚|5.365307|43.299467|plain|port,road,grain
 narbo|Nemausus|内毛苏斯|4.3600|43.8360|plain|road,grain
 narbo|Arelate|阿雷拉特|4.6280|43.6760|plain|port,river,grain
 narbo|Vienna|维恩纳|4.8750|45.5250|hills|road,river,grain
@@ -95,7 +95,7 @@ anatolia|Smyrna|士麦那|27.1420|38.4230|plain|port,road,grain
 anatolia|Pergamum|帕加马|27.1840|39.1200|hills|road,stone
 anatolia|Miletus|米利都|27.2780|37.5310|plain|port,road,grain
 anatolia|Sardis|萨尔迪斯|28.0400|38.4880|plain|river,road,metal
-anatolia|Halicarnassus|哈利卡纳苏斯|27.4300|37.0380|hills|port,road,stone
+anatolia|Halicarnassus|哈利卡纳苏斯|27.423881|37.037892|hills|port,road,stone
 anatolia|Sinope|锡诺普|35.1540|42.0260|hills|port,road,timber
 galatia|Gordion|戈尔迪翁|31.9900|39.6540|plain|road,grain
 galatia|Ancyra|安基拉|32.8600|39.9330|hills|road,stone
@@ -118,7 +118,7 @@ egypt|Alexandria|亚历山大里亚|29.9187|31.2001|urban|port,road,grain
 egypt|Memphis|孟菲斯|31.2500|29.8500|plain|river,road,grain
 egypt|Pelusium|佩卢西乌姆|32.5500|31.0300|plain|port,road,grain
 syria|Antioch|安条克|36.1600|36.2000|urban|river,road,grain
-syria|Laodicea|劳迪基亚|35.7800|35.5200|plain|port,road,grain
+syria|Laodicea|劳迪基亚|35.782047|35.513994|plain|port,road,grain
 syria|Apamea|阿帕梅亚|36.4000|35.4200|plain|river,road,grain
 syria|Damascus|大马士革|36.2900|33.5100|plain|road,grain
 parthia|Seleucia|塞琉西亚|44.5200|33.1000|plain|river,road,grain
