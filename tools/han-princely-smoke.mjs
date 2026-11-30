@@ -51,7 +51,8 @@ try{
  assert.equal(saved.princelyKingdoms.zhao.princeId,'fictional-liu-shang');
  assert.equal(saved.persons['fictional-liu-shang'].fief,'zhao');
  await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
- assert.match(await page.locator('.han-royal-community').innerText(),/Dependent community.*Fictional settlement/s);
+ assert.equal(await page.locator('.han-royal-community').count(),2);
+ assert.match(await page.locator('.han-royal-community').first().innerText(),/Dependent community.*Fictional settlement/s);
  const beforeProvision=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
  await page.locator('#han-provision-community').click();await page.locator('#save').click();
  saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
@@ -60,7 +61,7 @@ try{
  assert.equal(saved.princelyKingdoms.chu.dependentCommunity.foodStock,beforeProvision.princelyKingdoms.chu.dependentCommunity.foodStock+2);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#camera').selectOption('han');
  await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
- assert.match(await page.locator('.han-royal-community').innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentCommunity.foodStock}/12`));
+ assert.match(await page.locator('.han-royal-community').first().innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentCommunity.foodStock}/12`));
  assert.deepEqual(errors,[]);
  console.log('Han princely kingdom: named prince, separate chancellor, saved loyalty, vacant-kingdom investiture and real-grain dependent community.');
 }finally{await browser.close()}

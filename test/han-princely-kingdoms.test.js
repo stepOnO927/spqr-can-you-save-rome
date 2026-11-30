@@ -216,3 +216,54 @@ test('AI Han provisions a hungry dependent community with the same finite resour
  poor.factions.han.grain=1;advancePrincelyKingdoms(poor);
  assert.equal(princelyKingdom(poor,'chu').lastCommunityProvision,undefined);
 });
+
+test('each kingdom keeps two distinct seeded Han communities across old-save upgrades',()=>{
+ const s=newHanGame('han',{seed:49}),entry=princelyKingdom(s,'chu');
+ const first=JSON.parse(JSON.stringify(entry.dependentCommunity)),outer=JSON.parse(JSON.stringify(entry.dependentOutpost));
+ assert.equal(outer.id,'royal-community:chu:outer');
+ assert.equal(outer.parentRegion,'chu');assert.equal(outer.affiliation,'han');assert.equal(outer.record,'fictional');
+ assert.notDeepEqual(outer.name,first.name);
+ assert.ok(outer.population>=350&&outer.population<=850);
+ assert.equal(s.factions[outer.id],undefined);
+ const repeat=princelyKingdom(newHanGame('han',{seed:49}),'chu');
+ assert.deepEqual(repeat.dependentOutpost,outer);
+ const old=JSON.parse(JSON.stringify(s));delete old.princelyKingdoms.chu.dependentOutpost;
+ const upgraded=princelyKingdom(loadHanSave(old),'chu');
+ assert.deepEqual(upgraded.dependentCommunity,first,'the older village and its resources survive upgrade');
+ assert.deepEqual(upgraded.dependentOutpost,outer,'the second village is deterministic');
+ const forged=JSON.parse(JSON.stringify(s));
+ forged.princelyKingdoms.chu.dependentOutpost={id:'foreign',parentRegion:'wrong',affiliation:'independent',record:'historical',population:9000,foodStock:99,satisfaction:-5,security:999};
+ const bounded=princelyKingdom(loadHanSave(forged),'chu').dependentOutpost;
+ assert.equal(bounded.id,outer.id);assert.equal(bounded.parentRegion,'chu');assert.equal(bounded.affiliation,'han');assert.equal(bounded.record,'fictional');
+ assert.equal(bounded.population,850);assert.equal(bounded.foodStock,12);assert.equal(bounded.satisfaction,0);assert.equal(bounded.security,100);
+});
+
+test('the second community has separate subsistence and spends actual royal and Han reserves',()=>{
+ let s=newHanGame('han',{seed:49}),entry=princelyKingdom(s,'chu');
+ assert.equal(grantPrincelyPatronage(s,'chu').ok,true);
+ const grain=s.factions.han.grain,funds=entry.householdTreasury,firstFood=entry.dependentCommunity.foodStock,outerFood=entry.dependentOutpost.foodStock;
+ assert.equal(provisionPrincelyCommunity(s,'chu','royal-community:chu:outer').ok,true);
+ assert.equal(entry.dependentCommunity.foodStock,firstFood);
+ assert.equal(entry.dependentOutpost.foodStock,outerFood+2);
+ assert.equal(s.factions.han.grain,grain-2);assert.equal(entry.householdTreasury,funds-3);
+ assert.equal(provisionPrincelyCommunity(s,'chu').reason,'recent','one household cannot provision both villages at once');
+ assert.equal(provisionPrincelyCommunity(s,'chu','royal-community:chu:forged').reason,'community');
+ s=loadHanSave(JSON.parse(JSON.stringify(s)));entry=princelyKingdom(s,'chu');
+ assert.equal(entry.dependentOutpost.foodStock,outerFood+2);
+ tick(s);
+ for(const community of [entry.dependentCommunity,entry.dependentOutpost]){
+  assert.equal(community.lastBalance.eaten,community.population>=800?2:1);
+  assert.ok(community.foodStock>=0&&community.foodStock<=12);
+ }
+});
+
+test('foreign-controlled campaign Han AI can aid its hungry outer settlement without an information leak',()=>{
+ const s=newHanGame('wusun',{seed:49}),entry=princelyKingdom(s,'chu');
+ entry.householdTreasury=4;entry.dependentCommunity.foodStock=8;entry.dependentOutpost.foodStock=0;
+ const beforeGrain=s.factions.han.grain,beforeLog=s.log.length;
+ advancePrincelyKingdoms(s);
+ assert.equal(entry.lastCommunityProvision.month,s.month);
+ assert.equal(s.factions.han.grain,beforeGrain-2);
+ assert.ok(entry.dependentOutpost.foodStock>=2);
+ assert.equal(s.log.length,beforeLog);
+});
