@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle} from '../engine.js';
+import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle} from '../engine.js';
 import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
 import {advanceNaval} from '../naval.js';
 import {renderNavalPanel} from '../map-lab/naval-ui.js';
@@ -17,6 +17,34 @@ import {faithSatisfaction,advanceDemography,advanceReligion,urbanCapacity} from 
 import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
+
+test('peacetime levies can retire with a real upkeep saving and survive reload',()=>{
+ const s=newGrandGame('caesar'),unit=s.armies.find(a=>a.owner==='caesar');
+ assert.equal(releaseLevies(s,unit.id).ok,false,'cannot discharge during the civil war');
+ s.wars=[];
+ const before=unit.men,manpower=s.factions.caesar.manpower,upkeep=nationalBudget(s,'caesar').armyUpkeep;
+ const outcome=releaseLevies(s,unit.id);
+ assert.equal(outcome.ok,true);
+ assert.equal(unit.men,before-outcome.released);
+ assert.equal(s.factions.caesar.manpower,manpower+Math.floor(outcome.released*.75));
+ assert.ok(nationalBudget(s,'caesar').armyUpkeep<upkeep);
+ const saved=upgradeSave(structuredClone(s));
+ assert.equal(saved.armies.find(a=>a.id===unit.id).men,unit.men);
+ saved.wars=[['caesar','senate']];
+ assert.equal(releaseLevies(saved,unit.id).ok,false);
+});
+
+test('a solvent AI court with several engineering discoveries starts its first institutional study',()=>{
+ const s=newGrandGame('parthia'),d=s.development.caesar;
+ s.wars=[];s.month=8;s.factions.caesar.treasury=100;s.factions.caesar.food=100;
+ const retained=s.armies.find(a=>a.owner==='caesar');
+ s.armies=s.armies.filter(a=>a.owner!=='caesar'||a===retained);retained.men=1500;
+ for(const fleet of s.naval.fleets.filter(fleet=>fleet.owner==='caesar'))fleet.reserve=true;
+ d.knownMaterial=MATERIALS.slice(0,8).map(item=>item.id);
+ d.knownIdeas=[];d.research=null;
+ aiTurn(s,'caesar');
+ assert.equal(d.research?.branch,'idea');
+});
 
 test('hardline diplomacy strains only unallied neutral courts during a war quarter',()=>{
  const s=newGrandGame('caesar');
@@ -2269,6 +2297,25 @@ test('wealthy AI states research and adopt all five idea categories over a long 
   assert.doesNotThrow(()=>upgradeSave(JSON.parse(JSON.stringify(s))));
  }
 });
+test('foreign knowledge of Roman senatorial consultation needs a supported Roman civic base before adoption',()=>{
+ const s=newGrandGame('numidia'),d=development(s,'numidia');
+ d.knownIdeas.push('senatorial-consultation');
+ assert.equal(ideaAdoptionPlan(s,'numidia','senatorial-consultation').reason,'cultural-base');
+ assert.equal(adoptIdea(s,'numidia','senatorial-consultation').reason,'cultural-base');
+ assert.match(ideasPanel(s,'en'),/Requires an owned territory of the originating culture/);
+ assert.match(ideasPanel(s,'zh'),/需要统治该理念起源文化的领土/);
+ const learned=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.ok(development(learned,'numidia').knownIdeas.includes('senatorial-consultation'));
+ assert.equal(ideaAdoptionPlan(learned,'numidia','senatorial-consultation').reason,'cultural-base');
+ const roman=region(learned,'roma');roman.owner='numidia';roman.civicSatisfaction=44;
+ assert.equal(ideaAdoptionPlan(learned,'numidia','senatorial-consultation').reason,'local-support');
+ roman.civicSatisfaction=45;
+ assert.equal(ideaAdoptionPlan(learned,'numidia','senatorial-consultation').ok,true);
+ assert.equal(adoptIdea(learned,'numidia','senatorial-consultation').ok,true);
+ months(learned,2);
+ assert.ok(development(learned,'numidia').slots.government.includes('senatorial-consultation'));
+ assert.equal(activeEffects(learned,'numidia').decisionDelay,1);
+});
 test('AI skips a blocked material prerequisite and researches a feasible alternative',()=>{
  const s=newGame('senate'),d=development(s,'egypt');
  s.month=8;s.factions.egypt.treasury=500;
@@ -2524,6 +2571,18 @@ test('AI knowledge buyers keep a levy reserve while human buyers may choose to s
  assert.equal(proposeKnowledgePurchase(request,'caesar','egypt','material','water-control').reason,'buyer treasury');
  request.factions.caesar.treasury=46;
  assert.equal(proposeKnowledgePurchase(request,'caesar','egypt','material','water-control').ok,true);
+});
+test('an AI buyer with a broad material catalog preserves its first idea-study budget',()=>{
+ const s=newGrandGame('caesar');s.wars=[];s.relations['caesar:egypt']=50;
+ s.development.egypt.knownMaterial=MATERIALS.slice(0,8).map(item=>item.id);
+ s.development.egypt.knownIdeas=[];
+ const price=Math.max(12,Math.round(MATERIALS.find(item=>item.id==='port-facilities').cost*.9));
+ s.factions.egypt.treasury=price+54;
+ assert.equal(sellKnowledge(s,'caesar','egypt','material','port-facilities').reason,'buyer treasury');
+ assert.match(developmentPanel(s,'en','material'),/data-sell-buyer="egypt"[^>]*data-sell-id="port-facilities"[^>]*disabled/);
+ s.factions.egypt.treasury=price+55;
+ assert.equal(sellKnowledge(s,'caesar','egypt','material','port-facilities').ok,true);
+ assert.equal(s.factions.egypt.treasury,55);
 });
 test('a foreign idea studied with visiting expertise still needs cultural adaptation',()=>{
  const s=newGame('caesar');s.wars=[];s.relations['caesar:egypt']=30;s.factions.caesar.treasury=500;

@@ -5,7 +5,7 @@ import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG} from './characters.js
 import {queueMission,advanceOperations,advanceAgentRequests,advanceCharacters,advanceMissingCommanders,advanceDisputes,battlefieldWound,commandFactor,linkCommanders,relieveIncapacitatedCommanders,publicLeaderClaim,addReport,observeArmies,reportedClaimants,supportClaimant,refreshReportConfidence} from './character-system.js?v=83';
 import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=6';
 import {advanceConspiracies} from './conspiracies.js?v=7';
-import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,settleGranaryReserves,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=88';
+import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,settleGranaryReserves,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=89';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=29';
 import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=45';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=14';
@@ -188,6 +188,18 @@ export function trainArmy(s,armyId){
  f.treasury-=8;f.food-=2;unit.trainingRemaining=1;unit.morale=Math.min(100,unit.morale+2);
  log(s,`${unit.name[0]} began a month of training at a cost of 8 treasury and 2 food.`,`${unit.name[1]}开始一个月训练，消耗8国库与2粮食。`);
  return {ok:true,cost:8,food:2,months:1};
+}
+
+// Retiring levies lowers ongoing pay but leaves a smaller field force. Most
+// men return to the levy pool; remobilizing still costs time, food and cash.
+export function releaseLevies(s,armyId,owner=s.player){
+ const unit=army(s,armyId),home=unit&&region(s,unit.region),f=s.factions[owner];
+ if(!s.grandMap||!unit||unit.owner!==owner||!home||home.owner!==owner||!f||s.wars.some(w=>w.includes(owner))||unit.move||unit.siege||unit.reconPending||unit.trainingRemaining||unit.men<=1500)return {ok:false,reason:'unavailable'};
+ const released=Math.min(3000,unit.men-1500);
+ unit.men-=released;
+ f.manpower+=Math.floor(released*.75);
+ if(owner===s.player)log(s,`${released.toLocaleString('en-US')} men retired from ${unit.name[0]}; remobilization will require a new levy.`,`${released.toLocaleString('en-US')}名士兵从${unit.name[1]}退役；重新动员仍须征召。`);
+ return {ok:true,released,remaining:unit.men};
 }
 
 export function setTax(s,owner,level){
@@ -738,6 +750,16 @@ export function aiTurn(s,owner){
   // garrison and reinforcement decisions for which the player can use it.
   if(owner==='caesar'&&f.treasury<24&&nationalBudget(s,owner).projectedNet<0)seizeAerarium(s,owner);
   if(owner!=='rebels'&&f.treasury<30&&nationalBudget(s,owner).projectedNet<0)collectWarContributions(s,owner);
+  if(s.grandMap&&owner!=='rebels'&&!s.wars.some(w=>w.includes(owner))&&f.treasury<80&&nationalBudget(s,owner).projectedNet<0){
+    const field=s.armies.filter(a=>a.owner===owner&&a.men>0),men=field.reduce((total,a)=>total+a.men,0);
+    const floor=Math.max(6000,Math.min(12000,owned.length*220));
+    const now=s.year*12+s.month;
+    const last=s.aiLevyReleaseDates?.[owner]??-Infinity;
+    if(men>floor+1500&&now-last>=3){
+      const candidate=field.filter(a=>!a.aiGarrisonRegion&&a.men>3000&&!a.move&&!a.siege&&!a.reconPending&&region(s,a.region)?.owner===owner).sort((a,b)=>b.men-a.men)[0];
+      if(candidate){const outcome=releaseLevies(s,candidate.id,owner);if(outcome.ok){s.aiLevyReleaseDates??={};s.aiLevyReleaseDates[owner]=now}}
+    }
+  }
   const emergencyProvisionsUsed=owner!=='rebels'&&f.food<24&&nationalBudget(s,owner).foodNet<0&&collectEmergencyProvisions(s,owner).ok;
   const civilianReserve=outnumbered?24+3*Math.max(0,-nationalBudget(s,owner).projectedNet):0;
   const reconFoodReserve=outnumbered?9+3*Math.max(0,-nationalBudget(s,owner).foodNet):0;
@@ -873,6 +895,9 @@ export function aiTurn(s,owner){
       if(visitor)researchInnovation(s,owner,visitor.branch,visitor.id);
       else if(foodMaterial&&f.treasury>=researchTerms(s,owner,'material',foodMaterial.id).cost+22+civilianReserve)researchInnovation(s,owner,'material',foodMaterial.id);
       else if(!atWar&&budget.projectedNet<=1&&materials.some(item=>item.id==='craft-workshops')&&f.treasury>=researchTerms(s,owner,'material','craft-workshops').cost+20)researchInnovation(s,owner,'material','craft-workshops');
+      // Once engineering has a substantial base, one institution deserves a
+      // funded research turn even when merchant leads keep arriving.
+      else if(s.grandMap&&ideas.length&&!d.knownIdeas.length&&d.knownMaterial.length>=8)researchInnovation(s,owner,'idea',ideas[0].id);
       else if(materials.length&&researchTerms(s,owner,'material',materials[0].id).merchant)researchInnovation(s,owner,'material',materials[0].id);
       else if(ideaTurn&&ideas.length)researchInnovation(s,owner,'idea',ideas[0].id);
       else if(materials.length)researchInnovation(s,owner,'material',materials[0].id);
@@ -965,7 +990,7 @@ export function aiTurn(s,owner){
   // political control and its own current force are enough to judge pressure.
   const stretched=s.grandMap&&outnumbered&&enemies.length>0&&fieldStrength<Math.max(6000,owned.length*350);
   const reportedThreat=Math.max(0,...s.wars.filter(w=>w.includes(owner)).map(w=>estimatedStrength(s,owner,w.find(id=>id!==owner))));
-  const routineForceNeed=!enemies.length||fieldStrength<Math.max(6000,reportedThreat*1.25);
+  const routineForceNeed=enemies.length>0&&fieldStrength<Math.max(6000,reportedThreat*1.25);
   const warBudget=nationalBudget(s,owner);
   const now=s.year*12+s.month;
   const actionableReportedThreat=Math.max(0,...s.wars.filter(w=>w.includes(owner)).map(w=>{

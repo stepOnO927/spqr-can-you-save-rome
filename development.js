@@ -53,7 +53,7 @@ export const IDEAS = [
   {id:'legion-training',category:'military',name:['Legion Field Training','军团战场训练'],cost:24,months:3,adopt:12,effects:{recruitMorale:6,combatAttack:.06,upkeep:2},context:['Caesar credits practiced troops with responding to a sudden attack; a uniform training program and its bonus are game interpretations.','凯撒把突袭中的应变归功于士兵此前的战斗训练；统一训练计划及其加成属于游戏诠释。'],source:source(gallicTrainingSource,'Caesar, Gallic War 2.20')},
   {id:'frontier-defense',category:'military',name:['Prepared Border Defense','边境预备防御'],cost:22,months:3,adopt:10,effects:{combatDefense:.09,upkeep:1,combatAttack:-.02},context:['Caesar describes guarded bridges, ditches and fieldworks at Ilerda; a standing border doctrine is a game abstraction.','凯撒记载伊莱尔达附近的守桥、壕沟和野战工事；常设边境学说属于游戏抽象。'],source:source(massiliaSource,'Caesar, Civil Wars 1.40–42')},
   {id:'reserve-mobilization',category:'military',name:['Reserve Mobilization','预备役动员'],cost:24,months:3,adopt:12,effects:{manpower:120,upkeep:2,stability:-1},context:['Caesar reports calling on soldiers and auxiliaries from several regions for the Spanish campaign; the wider levy pool is a game abstraction.','凯撒记载为西班牙战役从多个地区召集士兵与辅助军；更广的征兵池属于游戏抽象。'],source:source(massiliaSource,'Caesar, Civil Wars 1.39')},
-  {id:'senatorial-consultation',category:'government',name:['Senatorial Consultation','元老院协商'],cost:20,months:2,adopt:12,effects:{stability:1,loyalty:1,decisionDelay:1},conflicts:['central-administration'],context:['Caesar says he convened the Senate in Rome in 49 BCE. It approved envoys to Pompey, but after three days no one agreed to go. This optional consultation policy and its stability benefit are game interpretations, not the outcome of that debate.','凯撒记载，前49年他在罗马召集元老院。元老院同意派使节见庞培，但讨论三日后仍无人愿意出使。本可选协商政策及稳定度收益属于游戏诠释，并非该次辩论的实际成果。'],source:source(massiliaSource,'Caesar, Civil Wars 1.32–33')},
+  {id:'senatorial-consultation',category:'government',adoptionCulture:'roman-local',nativeCommands:['caesar','senate'],name:['Senatorial Consultation','元老院协商'],cost:20,months:2,adopt:12,effects:{stability:1,loyalty:1,decisionDelay:1},conflicts:['central-administration'],context:['Caesar says he convened the Senate in Rome in 49 BCE. It approved envoys to Pompey, but after three days no one agreed to go. This optional consultation policy and its stability benefit are game interpretations, not the outcome of that debate. A foreign court needs a supportive Roman civic community before adopting this Roman institution.','凯撒记载，前49年他在罗马召集元老院。元老院同意派使节见庞培，但讨论三日后仍无人愿意出使。本可选协商政策及稳定度收益属于游戏诠释，并非该次辩论的实际成果。外国朝廷需要统治支持该制度的罗马公民社群，才能采用这项罗马制度。'],source:source(massiliaSource,'Caesar, Civil Wars 1.32–33')},
   {id:'central-administration',category:'government',name:['Centralized Administration','中央集权行政'],cost:26,months:4,adopt:16,effects:{treasury:2,stability:-1,loyalty:-1},conflicts:['senatorial-consultation'],context:['Varro ordered provincial levies, shipbuilding and collection in Spain; the treasury and loyalty effects are game interpretations.','瓦罗在西班牙下令征兵、造船并征集物资；国库与忠诚效果属于游戏诠释。'],source:source(siegeSource,'Caesar, Civil Wars 2.17–18')},
   {id:'provincial-autonomy',category:'government',name:['Provincial Autonomy','行省自治'],cost:25,months:3,adopt:14,effects:{loyalty:2,treasury:-2},conflicts:['central-administration'],context:['Corduba and Carmona took local action against Varro; this does not prove formal provincial autonomy or a fixed loyalty gain.','科尔杜巴与卡尔莫纳自行采取反瓦罗行动；这不证明行省享有正式自治或固定忠诚加成。'],source:source(siegeSource,'Caesar, Civil Wars 2.19')},
   {id:'provincial-tax-review',category:'government',name:['Provincial Tax Review','行省税务复核'],cost:25,months:3,adopt:14,effects:{taxReview:1,upkeep:2},context:['Cicero says Sicilian tithe rules were reviewed by Roman magistrates and alleges that Verres overrode established protections. Regular local review is a game policy: in administratively integrated territories it softens, but does not remove, the discontent caused by high taxes.','西塞罗记述罗马官员审议西西里什一税规则，并指控维勒斯破坏既有保障。定期地方复核是游戏政策：在行政融合度较高的领土，它减轻但不消除高税引起的不满。'],source:source(verrineSource,'Cicero, In Verrem 2.3.17–21')},
@@ -387,6 +387,11 @@ export function ideaAdoptionPlan(s,owner,ideaId,slot=0){
   return {...plan,ok:true};
 }
 function ideaLocalAdoptionGate(s,owner,idea){
+  if(idea.adoptionCulture&&!idea.nativeCommands?.includes(owner)){
+    const civicBase=s.regions.filter(r=>r.owner===owner&&r.culture===idea.adoptionCulture);
+    if(!civicBase.length)return 'cultural-base';
+    if(!civicBase.some(r=>(r.civicSatisfaction??r.loyalty??0)>=45))return 'local-support';
+  }
   if(idea.origin&&owner!==idea.origin){
     const culturalBase=s.regions.filter(r=>r.owner===owner&&(r.culture===(idea.originCulture||idea.origin)||!s.grandMap&&r.id===idea.origin));
     if(!culturalBase.length)return 'cultural-base';
@@ -513,9 +518,11 @@ export function sellKnowledge(s,seller,buyer,branch,id){
  const relation=s.relations[[seller,buyer].sort().join(':')]??0,price=Math.max(12,Math.round(item.cost*.9));
  if(relation<15)return {ok:false,reason:'relations'};
  if(strategicKnowledge.has(id)&&relation<30)return {ok:false,reason:'strategic'};
- // An AI buyer must keep the ordinary 24-treasury levy reserve. Human buyers
- // may deliberately spend their last treasury on a quoted knowledge offer.
- if(s.factions[buyer].treasury<price+(buyer===s.player?0:24))return {ok:false,reason:'buyer treasury'};
+ // An AI buyer keeps its levy reserve. If it already knows many engineering
+ // practices but no institution, a larger reserve preserves a first idea
+ // study from an endless stream of unsolicited knowledge sales.
+ const reserve=buyer===s.player?0:recipient.knownIdeas.length===0&&recipient.knownMaterial.length>=8?55:24;
+ if(s.factions[buyer].treasury<price+reserve)return {ok:false,reason:'buyer treasury'};
  s.factions[buyer].treasury-=price;s.factions[seller].treasury+=price;
  recipient.trade.push({seller,branch,id,remaining:2,method:'sale'});return {ok:true,price};
 }
