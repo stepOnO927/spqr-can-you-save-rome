@@ -16,6 +16,7 @@ const page=await browser.newPage({viewport:{width:1440,height:900}});
 page.setDefaultTimeout(30000);
 const errors=[],missing=[],timeline=[];
 const extended=process.env.SPQR_NAVAL_EXTENDED==='1';
+const pressure=process.env.SPQR_NAVAL_PRESSURE==='1';
 const campaignMonths=Number(process.env.SPQR_NAVAL_MONTHS||36);
 assert.ok(Number.isInteger(campaignMonths)&&campaignMonths>=36&&campaignMonths<=120,'extended campaign months must be between 36 and 120');
 page.on('pageerror',error=>errors.push(error.message));
@@ -244,7 +245,7 @@ try{
   await page.locator('#language').click();
   const snapshots=[];
   const startMonth=-49*12+1;
-  let patrols=0,returns=0,repairDiversion=false,repairProof=false,damagedHull=0,deliveredCargo=0,tradeMonths=0;
+  let patrols=0,blockades=0,returns=0,repairDiversion=false,repairProof=false,damagedHull=0,deliveredCargo=0,tradeMonths=0;
   while(state.year*12+state.month-startMonth<campaignMonths){
    if(await page.locator('.ending-achievements').count())break;
    if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
@@ -252,6 +253,7 @@ try{
    if(squadron?.hull>0&&Object.values(squadron.ships).some(count=>count>0)){
     const elapsedMonths=state.year*12+state.month-startMonth;
     const harbor=state.regions.find(r=>r.id===squadron.port);
+    const repairHarbor=state.regions.find(r=>r.id===repairDiversion);
     if(campaignMonths>=68&&elapsedMonths>=36&&!repairDiversion&&squadron.port&&!harbor?.buildings?.includes('shipyard')&&squadron.hull<90){
      await page.locator('#naval').click();await page.locator('[data-naval-tab="fleets"]').click();
      assert.match(await page.locator(`[data-hull-repair="${fleet}"]`).innerText(),/no shipyard.*will not repair/);
@@ -274,15 +276,24 @@ try{
       repairDiversion='t075';
       timeline.push({event:'player informed that all friendly shipyards were lost',date:`${state.year}/${state.month}`,port:squadron.port,hull:damagedHull});
      }
-    }else if(repairDiversion==='t075'&&!repairProof&&harbor?.buildings?.includes('port')&&!harbor?.buildings?.includes('shipyard')&&!harbor?.construction){
+    }else if(repairDiversion==='t075'&&!repairProof&&repairHarbor?.buildings?.includes('port')&&!repairHarbor?.buildings?.includes('shipyard')&&!repairHarbor?.construction){
      await buildHarborFacility('shipyard',state);
+    }else if(repairDiversion==='t075'&&repairHarbor?.buildings?.includes('shipyard')&&squadron.hull<90&&squadron.port!=='t075'&&squadron.order?.kind!=='return'){
+     await order('return','t075');returns++;
+     timeline.push({event:'player sent damaged fleet to rebuilt shipyard',date:`${state.year}/${state.month}`,from:squadron.port,to:'t075',hull:squadron.hull});
+    }else if(repairDiversion==='t075'&&squadron.port==='t075'&&repairHarbor?.buildings?.includes('shipyard')&&squadron.hull<(pressure?90:100)&&(state.development.senate.materials.timber||0)<1){
+     await page.locator('.grand-site[data-site="t075"]').evaluate(element=>element.click());
+     await page.locator('[data-buy-material="timber"]').click();
+     timeline.push({event:'player bought timber for fleet repairs',date:`${state.year}/${state.month}`,hull:squadron.hull});
     }else if(repairDiversion&&!repairProof&&squadron.port===repairDiversion&&squadron.hull>damagedHull){
      repairProof=true;
     }else if(!squadron.port&&(squadron.supply<35||squadron.hull<45)&&squadron.order?.kind!=='return'){
      const safePort=state.regions.find(r=>r.id==='italiaS'&&r.owner==='senate')?'italiaS':'t075';
      await order('return',safePort);returns++;
-    }else if(squadron.port&&!squadron.order&&squadron.supply>=75&&squadron.hull>=70&&state.factions.senate.treasury>=50&&!(repairDiversion==='t075'&&!repairProof)){
-     await order('patrol','adriatic');patrols++;
+    }else if(squadron.port&&!squadron.order&&squadron.supply>=75&&squadron.hull>=(pressure?90:70)&&state.factions.senate.treasury>=50&&!(repairDiversion==='t075'&&!repairProof)){
+     if(pressure&&elapsedMonths>=36&&state.regions.find(r=>r.id==='cisalpine')?.owner==='caesar'){
+      await order('blockade','cisalpine');blockades++;
+     }else{await order('patrol','adriatic');patrols++}
     }
    }
    if(await page.locator('#advance').isDisabled())break;
@@ -316,9 +327,12 @@ try{
   }
   assert.equal(state.year*12+state.month-startMonth,campaignMonths,`the continued naval campaign must reach ${campaignMonths} real months`);
   assert.ok(patrols>0&&returns>0,'the player must rotate a fleet between station and port');
-  if(campaignMonths>=68)assert.ok(repairDiversion&&repairProof,`the player must rebuild a shipyard and repair through actual controls: ${JSON.stringify({repairDiversion,repairProof,patrols,returns,snapshots:snapshots.slice(-12)})}`);
+  if(pressure)assert.ok(blockades>0,'the player must issue a real blockade against the hostile port');
+  if(campaignMonths>=68)assert.ok(repairDiversion&&repairProof,`the player must rebuild a shipyard and repair through actual controls: ${JSON.stringify({repairDiversion,repairProof,patrols,returns,lastFleet:snapshots.at(-1)?.fleet})}`);
   assert.ok(snapshots.some(row=>row.navalBattles>0),'the long campaign must retain the naval battle');
-  timeline.push({event:`${campaignMonths}-month campaign complete`,patrols,returns,repairDiversion,repairProof,deliveredCargo,tradeMonths,snapshots});
+  timeline.push({event:`${campaignMonths}-month campaign complete`,patrols,blockades,returns,repairDiversion,repairProof,deliveredCargo,tradeMonths,snapshots,
+   fleets:state.naval.fleets.filter(f=>['senate','caesar'].includes(f.owner)).map(f=>({id:f.id,owner:f.owner,port:f.port,zone:f.zone,ships:f.ships,hull:f.hull,supply:f.supply,reserve:f.reserve,order:f.order?.kind||null})),
+   reportKinds:Object.fromEntries([...new Set(state.naval.reports.map(r=>r.kind))].map(kind=>[kind,state.naval.reports.filter(r=>r.kind===kind).length]))});
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  }
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);

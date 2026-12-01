@@ -22,6 +22,11 @@ try{
  await page.locator('.entry-screen').waitFor({state:'visible'});
  const background=await page.locator('.entry-art').evaluate(el=>getComputedStyle(el).backgroundImage);
  assert.match(background,/rome-opening-v3\.png/);
+ await page.evaluate(async()=>{
+  const art=new Image();art.src=new URL('./assets/rome-opening-v3.png',location.href).href;
+  await art.decode();
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ });
  await page.screenshot({path:resolve(output,'desktop-en.png')});
  await page.locator('#entry-lang').click();
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
