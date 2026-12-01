@@ -31,7 +31,7 @@ try{
  await page.locator('#entry-continue').click();
  await mkdir(resolve(root,'outputs'),{recursive:true});
  const boxes=[];
- for(const [language,labels] of [['en',['MARE INTERNVM','BLACK SEA']],['zh',['地中海','黑海']]]){
+ for(const [language,labels] of [['en',['MARE INTERNVM','PONTVS EVXINVS']],['zh',['地中海','黑海']]]){
   if(language==='zh')await page.locator('#lang').click();
   if(language==='zh'){
    const bosporus=page.locator('#map-svg .grand-region-label', {hasText:'博斯普鲁斯王国'});
