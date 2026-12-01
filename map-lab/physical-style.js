@@ -1,5 +1,6 @@
-import land from '../mediterranean-land.js?v=5';
-import ocean from '../mediterranean-ocean.js?v=5';
+import land from '../mediterranean-land.js?v=6';
+import ocean from '../mediterranean-ocean.js?v=6';
+import {realCoastline} from '../coastline.js?v=1';
 import bathymetry from '../mediterranean-bathymetry.js?v=2';
 import rivers from '../mediterranean-rivers.js';
 import poRiverDetail from '../po-river-detail.js';
@@ -21,6 +22,7 @@ import italyContours from './italy-contours.js?v=1';
 // Damietta branches remain; no ancient channel course is asserted here.
 const coarseWesternDeltaLine=feature=>feature.properties.name===null&&feature.properties.rank===7&&feature.geometry.type==='LineString'&&feature.geometry.coordinates.length===7&&feature.geometry.coordinates[0][0]===30.75488&&feature.geometry.coordinates.at(-1)[0]===29.95825;
 const displayedRivers={...rivers,features:rivers.features.filter(feature=>!coarseWesternDeltaLine(feature))};
+const coastline=realCoastline(land);
 
 // An approximate alluvial plain between the two mapped Nile branches. The
 // matched sea mask clips its northern edge to the GSHHG shoreline.
@@ -48,6 +50,7 @@ export const physicalStyle={
  sources:{
   land:{type:'geojson',data:land,attribution:'Shorelines: GSHHG 2.3.7, Wessel and Smith, LGPL'},
   ocean:{type:'geojson',data:ocean},
+  coastline:{type:'geojson',data:coastline},
   bathymetry:{type:'geojson',data:bathymetry},
   elevation:{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:4,maxzoom:5,bounds:[-20,18,60,58],attribution:terrainAttribution},
   'elevation-detail':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:6,maxzoom:6,bounds:[-20,18,60,58],attribution:terrainAttribution},
@@ -160,8 +163,8 @@ export const physicalStyle={
   {id:'isobath-2000',type:'line',source:'bathymetry',filter:['==',['get','depth'],2000],paint:{'line-color':'#a5b8ad','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],5,.04,6.65,0]}},
   // Draw the coastal glow above the final ocean fill; otherwise the sea mask
   // erases its seaward half. It follows shoreline geometry, not a depth claim.
-  {id:'coastal-halo',type:'line',source:'land',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#a6c9c0','line-width':['interpolate',['linear'],['zoom'],4,2,8,5,9,6],'line-blur':['interpolate',['linear'],['zoom'],4,1.2,9,1.4],'line-opacity':['interpolate',['linear'],['zoom'],4,.12,7,.17,9,.16]}},
-  {id:'coastline-finish',type:'line',source:'land',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,1,8,2,9,1.3],'line-opacity':['interpolate',['linear'],['zoom'],4,.9,8,.82,9,.87]}},
+  {id:'coastal-halo',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#a6c9c0','line-width':['interpolate',['linear'],['zoom'],4,2,8,5,9,6],'line-blur':['interpolate',['linear'],['zoom'],4,1.2,9,1.4],'line-opacity':['interpolate',['linear'],['zoom'],4,.12,7,.17,9,.16]}},
+  {id:'coastline-finish',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,1,8,2,9,1.3],'line-opacity':['interpolate',['linear'],['zoom'],4,.9,8,.82,9,.87]}},
   // This visual band follows an undated reference line, not an ancient land mask.
   {id:'po-historic-band',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none','line-join':'round','line-cap':'round'},paint:{'line-color':'#a5b599','line-width':['interpolate',['linear'],['zoom'],8.2,9,9,22],'line-blur':['interpolate',['linear'],['zoom'],8.2,3,9,6],'line-opacity':.26}},
   {id:'po-historic-shore',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none'},paint:{'line-color':'#84694d','line-width':['interpolate',['linear'],['zoom'],8.2,1,9,1.6],'line-opacity':.78,'line-dasharray':[3,2]}}

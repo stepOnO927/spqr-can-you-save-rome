@@ -89,6 +89,7 @@ try{
   await page.locator('#map-mode').selectOption('terrain');
  }
  if(close&&customCenter){
+  if(width<=600&&await page.locator('.brief').evaluate(element=>element.classList.contains('collapsed')))await page.locator('#brief-toggle').click();
   await page.locator('#map-mode').selectOption('terrain');
   if(process.env.SPQR_MAP_EXPECT_BANDS==='1'){
    assert.match(await page.locator('.legend').innerText(),preferredLanguage==='en'?/Modern elevation bands/:/现代高程色带/);

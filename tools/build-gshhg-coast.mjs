@@ -5,6 +5,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import polygonClipping from 'polygon-clipping';
+import {ATTICA_BOUNDS} from '../coastline.js';
 
 const root=path.resolve(import.meta.dirname,'..');
 const bounds=[-20,18,60,58];
@@ -94,11 +95,31 @@ for(let west=bounds[0];west<bounds[2];west+=cellSize)for(let south=bounds[1];sou
   oceanCells.push(...polygonClipping.intersection(ocean[i],cell));
  }
 }
+// The full-resolution GSHHG crop restores small bays and islands around
+// Attica. Keep the original high-resolution coast elsewhere, including the
+// separately generalized Po and Nile mouths. Both masks use the same patch.
+const atticaBounds=ATTICA_BOUNDS;
+const atticaRectangle=[[[atticaBounds[0],atticaBounds[1]],[atticaBounds[2],atticaBounds[1]],[atticaBounds[2],atticaBounds[3]],[atticaBounds[0],atticaBounds[3]],[atticaBounds[0],atticaBounds[1]]]];
+const atticaFile=path.join(root,'map-lab/source/gshhg-attica-full.geojson.gz');
+const atticaSource=JSON.parse(gunzipSync(await readFile(atticaFile)).toString('utf8'));
+if(atticaSource.type!=='FeatureCollection'||atticaSource.features.length!==438)throw new Error('Unexpected full-resolution Attica coast source');
+const atticaLand=atticaSource.features.map(feature=>feature.geometry.coordinates);
+const atticaOcean=polygonClipping.difference(atticaRectangle,...atticaLand);
+function intersectsAttica(polygon){
+ const [west,south,east,north]=polygon[0].reduce((box,[x,y])=>[Math.min(box[0],x),Math.min(box[1],y),Math.max(box[2],x),Math.max(box[3],y)],[Infinity,Infinity,-Infinity,-Infinity]);
+ return east>atticaBounds[0]&&west<atticaBounds[2]&&north>atticaBounds[1]&&south<atticaBounds[3];
+}
+function refineAttica(parts,fullParts){
+ const refined=[];
+ for(const polygon of parts)refined.push(...(intersectsAttica(polygon)?polygonClipping.difference(polygon,atticaRectangle):[polygon]));
+ return [...refined,...fullParts];
+}
 const collection=parts=>({type:'FeatureCollection',features:parts.map((coordinates,id)=>({type:'Feature',properties:{id},geometry:{type:'Polygon',coordinates}}))});
-for(const [name,parts] of [['land',polygons],['ocean',oceanCells]]){
+const refinedLand=refineAttica(polygons,atticaLand),refinedOcean=refineAttica(oceanCells,atticaOcean);
+for(const [name,parts] of [['land',refinedLand],['ocean',refinedOcean]]){
  const output=poSmoothingTrial||nileSmoothingTrial?path.join(root,'outputs',nileSmoothingTrial?'nile-smoothing':'po-smoothing'):root;
  if(poSmoothingTrial||nileSmoothingTrial)await mkdir(output,{recursive:true});
  const target=path.join(output,`mediterranean-${name}.js`);
- await writeFile(target,`// GSHHG 2.3.7 high-resolution L1 shorelines, LGPL; cropped to the campaign region.\nexport default ${JSON.stringify(collection(parts))};\n`);
+ await writeFile(target,`// GSHHG 2.3.7 high-resolution L1 shorelines with full-resolution Attica crop, LGPL.\nexport default ${JSON.stringify(collection(parts))};\n`);
  console.log(name,parts.length,Math.round((await readFile(target)).length/1024)+' KiB');
 }
