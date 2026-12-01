@@ -14,7 +14,7 @@ function knownContact(s,actor,target){
  return ROUTES.some(([a,b])=>owned.has(a)&&reportedControl(s,actor,b)?.owner===target||owned.has(b)&&reportedControl(s,actor,a)?.owner===target);
 }
 function ownConflict(s,actor,c){
- return c.parties.some(id=>s.wars.some(w=>w.includes(actor)&&w.includes(id)))||s.alliances.some(a=>a.includes(actor)&&a.includes(c.target))||c.kind!=='political'&&(!!activeAgreement(s,actor,c.target,'non_aggression')||neutralityBlocksWar(s,actor,c.target));
+ return c.parties.some(id=>s.wars.some(w=>w.includes(actor)&&w.includes(id)))||s.alliances.some(a=>a.includes(actor)&&a.includes(c.target))||!['political','confederal'].includes(c.kind)&&(!!activeAgreement(s,actor,c.target,'non_aggression')||neutralityBlocksWar(s,actor,c.target));
 }
 export function eligibleCoalitionAdmissionTargets(s,coalition,actor){
  if(!coalition||coalition.status!=='active'||!coalition.parties.includes(actor)||coalition.parties.length>=5)return [];
@@ -62,7 +62,7 @@ export function advanceCoalitionAdmissions(s,estimateStrength,roll,{autoplayPlay
    if(roll(s,x.leader,x.id*20)<.1){x.status='no_reply';finish(s,x,estimateStrength,autoplayPlayer);continue}
    if(x.humanRecipient&&!autoplayPlayer){x.phase='awaiting_player';x.remaining=6;continue}
    const c=s.coalitions.find(y=>y.id===x.coalitionId),f=s.factions[x.target],credibility=s.diplomaticCredibility?.[x.leader]??100;
-   const interest=c.kind==='political'?coalitionPoliticalInterest:c.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
+   const interest=['political','confederal'].includes(c.kind)?coalitionPoliticalInterest:c.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
    const possible=f&&f.treasury>=5&&relation(s,x.target,x.leader)-(100-credibility)*.4>=15&&!ownConflict(s,x.target,c)&&interest(s,x.target,c.target,estimateStrength).interested;
    x.sealed=possible&&roll(s,x.target,x.id*20+1)<.8?'accepted':'refused';x.phase='return';x.remaining=2;continue;
   }

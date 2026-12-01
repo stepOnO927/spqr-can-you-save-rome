@@ -17,16 +17,16 @@ export function canAddressCoalitionPartner(s,actor,target){
 // commitments and dispatch history. Foreign willingness is never previewed.
 export function coalitionDispatchProblem(s,leader,members,target,kind='defensive'){
  const parties=[leader,...members];
- if(!['defensive','offensive','political'].includes(kind)||parties.length!==3||new Set([...parties,target]).size!==4||parties.some(x=>!FACTIONS[x]||x==='rebels')||!FACTIONS[target]||target==='rebels')return {reason:'members'};
+ if(!['defensive','offensive','political','confederal'].includes(kind)||parties.length!==3||new Set([...parties,target]).size!==4||parties.some(x=>!FACTIONS[x]||x==='rebels')||!FACTIONS[target]||target==='rebels')return {reason:'members'};
  if(members.some(id=>!canAddressCoalitionPartner(s,leader,id)))return {reason:'contact'};
  if(!s.factions[leader]||s.factions[leader].treasury<8)return {reason:'treasury'};
  if((s.world.coalitionInvitations||[]).some(x=>x.leader===leader&&x.target===target&&x.status==='pending'))return {reason:'pending'};
  if((s.world.coalitionInvitations||[]).some(x=>x.leader===leader&&x.target===target&&s.year*12+s.month-(x.sent.year*12+x.sent.month)<12))return {reason:'cooldown'};
- if(members.some(id=>s.wars.some(w=>w.includes(leader)&&w.includes(id)))||knownAlliance(s,leader,target)||kind!=='political'&&(activeAgreement(s,leader,target,'non_aggression')||neutralityBlocksWar(s,leader,target)))return {reason:'conflict'};
+ if(members.some(id=>s.wars.some(w=>w.includes(leader)&&w.includes(id)))||knownAlliance(s,leader,target)||!['political','confederal'].includes(kind)&&(activeAgreement(s,leader,target,'non_aggression')||neutralityBlocksWar(s,leader,target)))return {reason:'conflict'};
  return null;
 }
 export function coalitionOwnConflict(s,actor,parties,target,kind='defensive'){
- return parties.some(other=>other!==actor&&s.wars.some(w=>w.includes(actor)&&w.includes(other)))||knownAlliance(s,actor,target)||kind!=='political'&&(!!activeAgreement(s,actor,target,'non_aggression')||neutralityBlocksWar(s,actor,target));
+ return parties.some(other=>other!==actor&&s.wars.some(w=>w.includes(actor)&&w.includes(other)))||knownAlliance(s,actor,target)||!['political','confederal'].includes(kind)&&(!!activeAgreement(s,actor,target,'non_aggression')||neutralityBlocksWar(s,actor,target));
 }
 
 // A sender can address known courts without learning their private views.
@@ -38,7 +38,7 @@ export function sendCoalitionInvitation(s,leader,members,target,{autoplayPlayer=
  if(name!==null&&typeof name!=='string')return {ok:false,reason:'name'};
  const chosenName=name?.trim()
   ?normalizeCoalitionName(name)
-  :(leader!==s.player||autoplayPlayer?invitationName(s,leader,target,id):`${kind==='political'?'Political League':kind==='offensive'?'Offensive Coalition':'Defensive Coalition'} ${id}`);
+  :(leader!==s.player||autoplayPlayer?invitationName(s,leader,target,id):`${kind==='confederal'?'Confederation':kind==='political'?'Political League':kind==='offensive'?'Offensive Coalition':'Defensive Coalition'} ${id}`);
  if(!chosenName)return {ok:false,reason:'name'};
  s.world.nextCoalitionInvitation=id+1;s.factions[leader].treasury-=3;
  s.world.coalitionInvitations.push({id,leader,members:[...members],target,name:chosenName,kind,credentials:agreementCredentials(s,leader),status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},...(!autoplayPlayer&&leader!==s.player&&members.includes(s.player)?{humanRecipient:s.player}:{})});
@@ -65,7 +65,7 @@ function pledge(s,actor,parties,human=false){
 }
 function concludeAtLeader(s,x,estimateStrength,pledges,{autoplayPlayer=false}={}){
  const parties=[x.leader,...x.members],f=s.factions[x.leader];
- const interest=x.kind==='political'?coalitionPoliticalInterest:x.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
+ const interest=['political','confederal'].includes(x.kind)?coalitionPoliticalInterest:x.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
  if(!f||f.treasury<5||!s.regions.some(r=>r.owner===x.leader)||coalitionOwnConflict(s,x.leader,parties,x.target,x.kind||'defensive')||(!(x.leader===s.player&&!autoplayPlayer)&&!interest(s,x.leader,x.target,estimateStrength).interested))return false;
  const result=ratifyCoalitionCharter(s,x.leader,x.members,x.target,pledges,'coalition-letter:'+x.id,x.name??null,x.kind||'defensive');if(!result.ok)return false;
  x.coalition=result.coalition.id;x.ratified={year:s.year,month:s.month};
@@ -113,7 +113,7 @@ export function advanceCoalitionInvitations(s,estimateStrength,roll,{autoplayPla
     if(roll(s,x.leader,x.id*10+i)<.1)return 'no_reply';
     if(!autoplayPlayer&&x.humanRecipient===member)return 'awaiting_player';
     const f=s.factions[member],trust=relation(s,member,x.leader),credibility=Number.isFinite(x.credentials?.credibility)?Math.max(0,Math.min(100,x.credentials.credibility)):100;
-    const interest=x.kind==='political'?coalitionPoliticalInterest:x.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
+    const interest=['political','confederal'].includes(x.kind)?coalitionPoliticalInterest:x.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
     if(!f||f.treasury<5||coalitionOwnConflict(s,member,[x.leader,...x.members],x.target,x.kind||'defensive')||trust-(100-credibility)*.4<15||!interest(s,member,x.target,estimateStrength).interested)return 'refused';
     if(roll(s,member,x.id*10+i+50)>=.8)return 'refused';
     pledges[member]=pledge(s,member,[x.leader,...x.members]);return 'accepted';
