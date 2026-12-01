@@ -457,6 +457,24 @@ test('peaceful AI courts do not adopt an unfunded idea and bankrupt themselves o
  }
  assert.ok(peaceful.some(id=>Object.values(state.development[id].slots).flat().some(Boolean)),'the guard must still allow affordable ideas');
 });
+test('a peaceful AI avoids an uncompensated stability drain and can retire one from an older save',()=>{
+ const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
+ court.treasury=200;plans.knownIdeas.push('central-administration');
+ assert.equal(nationalBudget(fresh,'parthia').stability,0);
+ aiTurn(fresh,'parthia');
+ assert.notEqual(plans.adoption?.ideaId,'central-administration','positive cash flow must not excuse an unbounded peacetime stability loss');
+
+ const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'parthia'),oldCourt=old.factions.parthia;
+ oldPlans.adoption=null;oldPlans.slots.government[0]='central-administration';
+ oldCourt.stability=45;oldCourt.treasury=60;
+ assert.equal(nationalBudget(old,'parthia').stability,-1);
+ aiTurn(old,'parthia');
+ assert.equal(oldPlans.adoption?.old,'central-administration');
+ assert.equal(oldPlans.adoption?.ideaId,null);
+ tick(old);tick(old);
+ assert.equal(oldPlans.slots.government[0],null);
+ assert.ok(nationalBudget(old,'parthia').stability>=0);
+});
 
 test('a small peaceful court can invest its thin surplus and sustain a workshop after reload',()=>{
  let state=newGrandGame('senate');state.month=4;

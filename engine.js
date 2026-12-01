@@ -759,10 +759,30 @@ export function aiTurn(s,owner){
     const d=s.development[owner];
     const learningKnowledge=(recipient,branch,id)=>recipient.research?.branch===branch&&recipient.research.id===id||recipient.trade.some(t=>t.branch===branch&&t.id===id);
     const budget=nationalBudget(s,owner),atWar=s.wars.some(w=>w.includes(owner));
+    if(!atWar&&!d.adoption&&f.stability<=55&&budget.stability<0&&f.treasury>=5){
+      const removable=Object.entries(d.slots).flatMap(([category,slots])=>slots.map((id,slot)=>({category,slot,id})).filter(entry=>entry.id)).map(entry=>{
+        d.slots[entry.category][entry.slot]=null;
+        let after;
+        try{after=nationalBudget(s,owner)}finally{d.slots[entry.category][entry.slot]=entry.id}
+        return {...entry,after};
+      }).filter(entry=>entry.after.stability>budget.stability&&entry.after.projectedNet>=0)
+        .sort((a,b)=>b.after.stability-a.after.stability||b.after.projectedNet-a.after.projectedNet);
+      if(removable.length)removeIdea(s,owner,removable[0].category,removable[0].slot);
+    }
     const foodPressure=f.food<60&&budget.foodNet<=4;
     const unsettled=f.stability<60||owned.some(r=>(r.loyalty??70)<55);
     const categoryNeed={military:atWar?9:3,government:unsettled?9:5,diplomacy:atWar?5:7,economy:budget.projectedNet<0?11:6,culture:unsettled?6:5};
-    const categoryScore=category=>categoryNeed[category]+(d.slots[category].some(v=>!v)?8:0)-5*d.knownIdeas.filter(id=>IDEAS.find(i=>i.id===id)?.category===category).length;
+    const categoryScore=category=>{
+      const slots=d.slots[category],empty=slots.indexOf(null);
+      const usableKnown=d.knownIdeas.filter(id=>{
+        const idea=IDEAS.find(item=>item.id===id);
+        if(idea?.category!==category)return false;
+        if(empty<0||slots.includes(id))return true;
+        const plan=ideaAdoptionPlan(s,owner,id,empty);
+        return !plan.ok||canFundIdea(idea,empty,plan);
+      }).length;
+      return categoryNeed[category]+(empty>=0?8:0)-5*usableKnown;
+    };
     const institutions=Object.values(d.slots).flat().filter(Boolean);
     const administration=institutions.some(id=>['senatorial-consultation','central-administration','maritime-administration'].includes(id))||owned.some(r=>r.buildings?.includes('administration'));
     const education=institutions.some(id=>['rhetorical-education','civic-education','naval-engineering-education'].includes(id))||owned.some(r=>r.buildings?.includes('library'));
@@ -779,7 +799,8 @@ export function aiTurn(s,owner){
           if(idea?.category!==category||slots.includes(id)||!locallyUseful(idea))return false;
           // A learned policy whose required building, community or compatible
           // institution is gone cannot fill this slot in the present state.
-          return !unworkable.has(ideaAdoptionPlan(s,owner,id,empty).reason);
+          const plan=ideaAdoptionPlan(s,owner,id,empty);
+          return !unworkable.has(plan.reason)&&(!plan.ok||canFundIdea(idea,empty,plan));
         });
       }
       return slots.length<3&&known===slots.length&&(slots.length===1?administration||education:administration&&education&&f.stability>=55);
@@ -799,13 +820,19 @@ export function aiTurn(s,owner){
       if((i.effects.navalPower||i.effects.navalTrade||i.effects.navalIntel||i.effects.navalRepair)&&!s.naval?.fleets.some(fleet=>fleet.owner===owner))score-=8;
       return score;
     };
-    const canFundIdea=(idea,slot,plan)=>{
-      if(atWar)return true;
+    const budgetWithIdea=(idea,slot)=>{
       const slots=d.slots[idea.category],previous=slots[slot];
       slots[slot]=idea.id;
-      let monthlyNet;
-      try{monthlyNet=nationalBudget(s,owner).projectedNet}
+      let candidateBudget;
+      try{candidateBudget=nationalBudget(s,owner)}
       finally{slots[slot]=previous}
+      return candidateBudget;
+    };
+    const canFundIdea=(idea,slot,plan)=>{
+      if(atWar)return true;
+      const candidateBudget=budgetWithIdea(idea,slot);
+      if(candidateBudget.stability<0&&candidateBudget.stability<budget.stability)return false;
+      const monthlyNet=candidateBudget.projectedNet;
       // A peacetime court needs room for future civil investment. An idea
       // that consumes its last monthly surplus requires a substantial reserve.
       return monthlyNet>=1||f.treasury-plan.cost>=80-120*monthlyNet;
@@ -819,6 +846,7 @@ export function aiTurn(s,owner){
         if(i.origin&&owner!==i.origin&&!s.regions.some(r=>r.owner===owner&&(r.culture===(i.originCulture||i.origin)||!s.grandMap&&r.id===i.origin)&&(r.civicSatisfaction??r.loyalty??0)>=45))return false;
         if(i.requiresBuilding&&!s.regions.some(r=>r.owner===owner&&r.buildings.includes(i.requiresBuilding)))return false;
         if(empty<0&&f.treasury<=100+civilianReserve+i.cost+(slots.length===1?35:60))return false;
+        if(!atWar&&empty>=0){const projected=budgetWithIdea(i,empty);if(projected.stability<0&&projected.stability<budget.stability)return false}
         return f.treasury>=i.cost&&ideaCompatibility(s,owner,i.id,empty>=0?empty:undefined).ok;
       }).sort((a,b)=>ideaScore(b)-ideaScore(a));
       const materials=MATERIALS.filter(i=>!d.knownMaterial.includes(i.id)&&i.prerequisites.every(id=>d.knownMaterial.includes(id))&&f.treasury>=researchTerms(s,owner,'material',i.id).cost).sort((a,b)=>Number(!!researchTerms(s,owner,'material',b.id).merchant)-Number(!!researchTerms(s,owner,'material',a.id).merchant));
