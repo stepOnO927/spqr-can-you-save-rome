@@ -314,6 +314,18 @@ test('construction panel shows a bilingual cash runway before paying for works',
  assert.match(constructionPanel(s,'zh',site),/国库已耗尽/);
 });
 
+test('a solvent Senate sees current stores and each building’s recurring cost before ordering construction',()=>{
+ const s=newGrandGame('senate'),site=s.regions.find(r=>r.owner==='senate'),budget=nationalBudget(s,'senate');
+ assert.ok(budget.projectedNet>0);
+ const en=constructionPanel(s,'en',site),zh=constructionPanel(s,'zh',site);
+ assert.match(en,new RegExp(`Treasury outlook: ${s.factions.senate.treasury}¤ · current monthly balance \\+${budget.projectedNet}¤ · food / capacity ${s.factions.senate.food}/${budget.foodCapacity}`));
+ assert.match(zh,new RegExp(`国库预估： ${s.factions.senate.treasury}¤ · 当前每月收支 \\+${budget.projectedNet}¤ · 粮食／储量上限 ${s.factions.senate.food}/${budget.foodCapacity}`));
+ assert.match(en,/Granary<\/b>[\s\S]*?After completion: upkeep 1¤ \/ month/);
+ assert.match(zh,/粮仓<\/b>[\s\S]*?完工后：每月维护费 1¤/);
+ assert.match(en,/Workshop<\/b>[\s\S]*?After completion: upkeep 1¤ \/ month · gross treasury income \+2¤ \/ month/);
+ assert.match(zh,/作坊<\/b>[\s\S]*?完工后：每月维护费 1¤ · 每月国库毛收入 \+2¤/);
+});
+
 test('research tree shows the current treasury runway before the player spends',()=>{
  const s=newGrandGame('caesar'),net=nationalBudget(s,'caesar').projectedNet;
  assert.ok(net<0);

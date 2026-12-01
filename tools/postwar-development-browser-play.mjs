@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {chromium} from 'playwright';
-import {tick,upgradeSave} from '../engine.js';
+import {tick,upgradeSave,nationalBudget} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..');
 const savePath=process.env.SPQR_POSTWAR_SAVE||resolve(root,'outputs/senate-active-browser/postwar-unfinalized.json');
@@ -48,6 +48,18 @@ try{
  await advanceMonths(4);
  const researched=await snapshot();
  assert.ok(researched.development.senate.knownMaterial.includes('craft-workshops'));
+ const budget=nationalBudget(researched,'senate');
+ await page.locator('.grand-site[data-site="roma"]').evaluate(el=>el.click());
+ const constructionEn=await page.locator('#command-detail').innerText();
+ assert.match(constructionEn,new RegExp(`Treasury outlook: ${researched.factions.senate.treasury}¤ · current monthly balance \\+${budget.projectedNet}¤ · food / capacity ${researched.factions.senate.food}/${budget.foodCapacity}`));
+ assert.match(await page.locator('[data-build="granary"]').locator('xpath=..').innerText(),/After completion: upkeep 1¤ \/ month/);
+ assert.match(await page.locator('[data-build="workshop"]').locator('xpath=..').innerText(),/After completion: upkeep 1¤ \/ month · gross treasury income \+2¤ \/ month/);
+ await page.locator('#language').click();
+ const constructionZh=await page.locator('#command-detail').innerText();
+ assert.match(constructionZh,new RegExp(`国库预估： ${researched.factions.senate.treasury}¤ · 当前每月收支 \\+${budget.projectedNet}¤ · 粮食／储量上限 ${researched.factions.senate.food}/${budget.foodCapacity}`));
+ assert.match(await page.locator('[data-build="granary"]').locator('xpath=..').innerText(),/完工后：每月维护费 1¤/);
+ assert.match(await page.locator('[data-build="workshop"]').locator('xpath=..').innerText(),/完工后：每月维护费 1¤ · 每月国库毛收入 \+2¤/);
+ await page.locator('#language').click();
  const choices=[];
  for(const id of ['roma','t014','italiaS','italiaN','t111']){
   if(researched.regions.find(r=>r.id===id)?.owner!=='senate')continue;
