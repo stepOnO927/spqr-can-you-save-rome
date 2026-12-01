@@ -98,6 +98,54 @@ try {
   assert.equal(denied.posts.length, 0, 'Declined session sent analytics data');
   console.log('Opt-out sent no Worker requests');
   console.log('Cloud browser consent and refusal verified against live staging Worker');
+
+  console.log('Starting production GA4 consent browser checks');
+  async function productionPage() {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await context.newPage();
+    const googleRequests = [];
+    await page.route(url => ['cloudflareinsights.com', 'googletagmanager.com', 'google-analytics.com'].some(domain => url.hostname.endsWith(domain)), route => {
+      if (['googletagmanager.com', 'google-analytics.com'].some(domain => route.request().url().includes(domain))) googleRequests.push(route.request().url());
+      return route.abort();
+    });
+    await page.goto('https://stepono927.github.io/spqr-can-you-save-rome/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForFunction(() => !!window.__SPQR_ANALYTICS?.snapshot(), null, { timeout: 60000 });
+    const openPrivacy = async () => {
+      const prompt = page.locator('.spqr-analytics-prompt');
+      if (await prompt.isVisible()) await prompt.click();
+      else {
+        await page.locator('.spqr-version').click();
+        await page.locator('.spqr-release-privacy').click();
+      }
+      await page.locator('.spqr-analytics-privacy').waitFor({ timeout: 10000 });
+    };
+    return { context, page, googleRequests, openPrivacy };
+  }
+
+  const productionAllowed = await productionPage();
+  assert.equal(productionAllowed.googleRequests.length, 0, 'Production loaded Google analytics before consent');
+  assert.equal(await productionAllowed.page.locator('script[src*="googletagmanager.com/gtag/js"]').count(), 0);
+  await productionAllowed.openPrivacy();
+  await productionAllowed.page.locator('.spqr-analytics-privacy button').first().click();
+  await productionAllowed.page.waitForFunction(
+    () => Array.from(window.dataLayer || []).some(entry => entry[0] === 'config' && entry[1] === 'G-3VDCWZRJCL'),
+    null,
+    { timeout: 10000 }
+  );
+  assert.equal(await productionAllowed.page.locator('script[src*="googletagmanager.com/gtag/js?id=G-3VDCWZRJCL"]').count(), 1);
+  assert.equal(productionAllowed.googleRequests.some(url => url.includes('G-3VDCWZRJCL')), true);
+  const granted = await productionAllowed.page.evaluate(() => Array.from(window.dataLayer || []).some(entry => entry[0] === 'consent' && entry[1] === 'update' && entry[2]?.analytics_storage === 'granted'));
+  assert.equal(granted, true, 'GA4 consent was not granted after opt-in');
+  await productionAllowed.context.close();
+
+  const productionDenied = await productionPage();
+  await productionDenied.openPrivacy();
+  await productionDenied.page.locator('.spqr-analytics-privacy button').nth(1).click();
+  await productionDenied.page.waitForTimeout(1000);
+  assert.equal(productionDenied.googleRequests.length, 0, 'Production loaded Google analytics after refusal');
+  assert.equal(await productionDenied.page.locator('script[src*="googletagmanager.com/gtag/js"]').count(), 0);
+  await productionDenied.context.close();
+  console.log('Production GA4 opt-in and opt-out verified without sending Google analytics traffic');
 } finally {
   await browser.close();
 }
