@@ -136,6 +136,30 @@ test('receiver rejects oversized JSON even without a trusted content length',asy
  }finally{sqlite.close()}
 });
 
+test('receiver stops an oversized streamed body without a content length',async()=>{
+ const {sqlite,env}=memoryDatabase();
+ try{
+  let pulls=0;
+  const stream=new ReadableStream({
+   pull(controller){
+    pulls++;
+    controller.enqueue(new Uint8Array(9000));
+    if(pulls>=100)controller.close();
+   }
+  });
+  const request=new Request('https://worker.example/api/session',{
+   method:'POST',
+   headers:{Origin:'https://stepono927.github.io','Content-Type':'application/json'},
+   body:stream,
+   duplex:'half'
+  });
+  const response=await worker.fetch(request,env);
+  assert.equal(response.status,413);
+  assert.ok(pulls<100,'receiver consumed the entire oversized stream');
+  assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0);
+ }finally{sqlite.close()}
+});
+
 test('receiver rejects non-boolean session status flags',async t=>{
  const {sqlite,env}=memoryDatabase();
  t.after(()=>sqlite.close());
