@@ -13,7 +13,7 @@ try{
    import('/engine.js?v=world-main-merge-1'),import('/difficulty.js?v=world-main-merge-1'),import('/local-polities.js')]);
   const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
   if(!city||!peer)throw Error('Two autonomous cities missing');
-  city.food=3;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;state.month=4;
+  city.food=0;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;state.month=4;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
   return {cityId:city.id,peerId:peer.id};
  });

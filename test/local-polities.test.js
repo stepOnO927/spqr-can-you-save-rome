@@ -93,6 +93,17 @@ test('two nonplayer cities negotiate food trade and settle a finite quarterly sh
  assert.deepEqual([city.lastNpcPeerTradeShipment.host,city.lastNpcPeerTradeShipment.food,city.lastNpcPeerTradeShipment.price],[peer.id,2,3]);
 });
 
+test('a hungry nonplayer city still buys food after a full turn without spending on a friendly host garrison',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+ city.food=0;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;state.month=4;
+ const startingMilitia=city.militia;
+ for(let month=5;month<=7;month++)tick(state);
+ assert.equal(state.month,7);
+ assert.equal(city.militia,startingMilitia,'the host army did not consume a false local defense budget');
+ assert.equal(city.lastNpcPeerTradeOutcome?.accepted,true);
+ assert.ok(city.peerTradeRights?.[peer.id]>state.year*12+state.month);
+});
+
 test('an occupied city cannot deliver food to a nonplayer buyer after the envoy travels',()=>{
  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
  city.food=3;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;
