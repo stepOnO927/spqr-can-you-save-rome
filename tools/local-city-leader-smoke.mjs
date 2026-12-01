@@ -22,6 +22,10 @@ try{
   return {id:city.id,name:city.name[0].toUpperCase(),rulerId:city.ruler.id,personId:person.id,legal};
  });
  await page.reload();await page.locator('.local-council').waitFor();
+ const councilPortraits=page.locator('.local-council .local-officer-portrait img');
+ assert.equal(await councilPortraits.count(),2);
+ for(const image of await councilPortraits.all())await image.evaluate(async element=>{await element.decode();if(element.naturalWidth<48)throw Error('City officer portrait failed to render')});
+ assert.notEqual(await councilPortraits.nth(0).getAttribute('src'),await councilPortraits.nth(1).getAttribute('src'));
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.leadership[setup.id][0],setup.personId);
