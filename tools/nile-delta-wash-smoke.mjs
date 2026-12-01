@@ -9,6 +9,7 @@ await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
+await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
 try{
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
