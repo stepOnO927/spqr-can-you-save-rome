@@ -82,6 +82,22 @@ try{
  assert.equal(afterOutpost.princelyKingdoms.chu.householdTreasury,beforeOutpost.princelyKingdoms.chu.householdTreasury-3);
  assert.equal(afterOutpost.princelyKingdoms.chu.dependentOutpost.foodStock,beforeOutpost.princelyKingdoms.chu.dependentOutpost.foodStock+2);
  assert.equal(afterOutpost.princelyKingdoms.chu.dependentCommunity.foodStock,beforeOutpost.princelyKingdoms.chu.dependentCommunity.foodStock);
+ await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-han-save-browser'));const village=state.princelyKingdoms.chu.dependentCommunity;village.security=40;village.watchPost=false;village.pendingPetition=null;village.lastPetitionDecision=null;const site=state.regions.find(r=>r.id==='chu');site.loyalty=50;site.unrest=0;localStorage.setItem('spqr-han-save-browser',JSON.stringify(state))});
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#advance').click();
+ await page.locator('#court-panel').click();
+ const petition=page.locator('[data-community-petition="royal-community:chu"]');
+ assert.match(await petition.innerText(),/Fund watch post · 8 treasury/);
+ await page.locator('#save').click();
+ const beforeWatch=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ await petition.locator('[data-decision="fund"]').click();await page.locator('#save').click();
+ const afterWatch=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ assert.equal(afterWatch.factions.han.treasury,beforeWatch.factions.han.treasury-8);
+ assert.equal(afterWatch.princelyKingdoms.chu.dependentCommunity.watchPost,true);
+ assert.equal(afterWatch.princelyKingdoms.chu.dependentCommunity.pendingPetition,null);
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#court-panel').click();
+ assert.equal(await page.locator('[data-community-petition="royal-community:chu"]').count(),0);
+ await page.locator('#court-panel').click();await page.locator('#camera').selectOption('han');await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
+ assert.match(await page.locator('.han-royal-community').first().innerText(),/Watch post: active/);
  assert.deepEqual(errors,[]);
- console.log('Han princely kingdom: named prince, separate chancellor, saved loyalty, vacant-kingdom investiture and two finite dependent communities.');
+ console.log('Han princely kingdom: named household, separate chancellor, saved investiture, two finite communities and a funded village petition.');
 }finally{await browser.close()}

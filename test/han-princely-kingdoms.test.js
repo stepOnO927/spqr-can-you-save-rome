@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newHanGame,loadHanSave,tick} from '../han/engine.js?v=world-main-merge-1';
-import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,advancePrincelyKingdoms,provisionPrincelyCommunity,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
+import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,advancePrincelyKingdoms,provisionPrincelyCommunity,respondPrincelyCommunityPetition,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
+import {hanCourtHtml} from '../han/court-ui.js';
 import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
 
 test('Han kingdoms have princes and appointed chancellors without becoming foreign states',()=>{
@@ -321,4 +322,61 @@ test('a capable named household leader influences group strength without moving 
  assert.equal(a.householdFactions.courtStewards,b.householdFactions.courtStewards+1);
  assert.equal(skilled.regions.find(r=>r.id==='chu').owner,'han');
  assert.equal(a.foreignRelations,'imperial');
+});
+
+test('low-security village petitions reach the Han court and a funded watch post uses finite treasury',()=>{
+ const s=newHanGame('han',{seed:49}),site=s.regions.find(r=>r.id==='chu'),entry=princelyKingdom(s,'chu'),village=entry.dependentCommunity;
+ site.loyalty=50;site.unrest=0;village.security=45;
+ advancePrincelyKingdoms(s);
+ assert.equal(village.pendingPetition.kind,'watch');
+ const html=hanCourtHtml(s,0);
+ assert.match(html,/Village petitions/);assert.match(html,/Fund watch post · 8 treasury/);
+ assert.match(html,/royal-community:chu/);
+ assert.equal(respondPrincelyCommunityPetition(s,'chu','royal-community:chu:forged','fund').reason,'petition');
+ site.siege={attacker:'wusun'};assert.equal(respondPrincelyCommunityPetition(s,'chu',village.id,'fund').reason,'siege');site.siege=null;
+ const before={treasury:s.factions.han.treasury,security:village.security,satisfaction:village.satisfaction,loyalty:site.loyalty};
+ assert.equal(respondPrincelyCommunityPetition(s,'chu',village.id,'fund').ok,true);
+ assert.equal(s.factions.han.treasury,before.treasury-8);
+ assert.equal(village.security,before.security+12);assert.equal(village.satisfaction,before.satisfaction+3);
+ assert.equal(site.loyalty,before.loyalty+1);assert.equal(village.watchPost,true);assert.equal(village.pendingPetition,null);
+ const saved=loadHanSave(JSON.parse(JSON.stringify(s))),restored=princelyKingdom(saved,'chu').dependentCommunity;
+ assert.equal(restored.watchPost,true);assert.equal(restored.lastPetitionDecision.decision,'fund');
+ saved.regions.find(r=>r.id==='chu').loyalty=50;saved.regions.find(r=>r.id==='chu').unrest=0;restored.security=50;
+ advancePrincelyKingdoms(saved);assert.equal(restored.security,51,'the built post improves security each month');
+});
+
+test('declining a village petition costs satisfaction and cannot instantly create another request',()=>{
+ const s=newHanGame('han',{seed:49}),entry=princelyKingdom(s,'chu'),village=entry.dependentOutpost;
+ village.security=40;advancePrincelyKingdoms(s);
+ assert.equal(village.pendingPetition.kind,'watch');
+ const before={treasury:s.factions.han.treasury,satisfaction:village.satisfaction};
+ assert.equal(respondPrincelyCommunityPetition(s,'chu',village.id,'decline').ok,true);
+ assert.equal(s.factions.han.treasury,before.treasury);assert.equal(village.satisfaction,before.satisfaction-3);
+ assert.equal(village.watchPost,false);assert.equal(village.pendingPetition,null);
+ advancePrincelyKingdoms(s);assert.equal(village.pendingPetition,null);
+ s.year++;advancePrincelyKingdoms(s);assert.equal(village.pendingPetition.kind,'watch');
+ s.factions.han.treasury=0;assert.equal(respondPrincelyCommunityPetition(s,'chu',village.id,'fund').reason,'treasury');
+ assert.equal(village.pendingPetition.kind,'watch');
+ const forged=JSON.parse(JSON.stringify(s));forged.princelyKingdoms.chu.dependentOutpost.pendingPetition.requested.year=s.year+2;
+ assert.equal(princelyKingdom(loadHanSave(forged),'chu').dependentOutpost.pendingPetition,null);
+ s.regions.find(r=>r.id==='chu').owner='wusun';
+ assert.equal(respondPrincelyCommunityPetition(s,'chu',village.id,'fund').reason,'kingdom');
+ advancePrincelyKingdoms(s);assert.equal(village.pendingPetition,null,'losing the kingdom removes the court request');
+});
+
+test('a foreign-player campaign lets Han AI fund its own low-security village without disclosing it',()=>{
+ const s=newHanGame('wusun',{seed:49}),control=loadHanSave(JSON.parse(JSON.stringify(s)));
+ for(const state of [s,control])for(const entry of Object.values(state.princelyKingdoms))for(const community of [entry.dependentCommunity,entry.dependentOutpost]){community.security=80;community.watchPost=true}
+ const village=princelyKingdom(s,'chu').dependentCommunity,other=princelyKingdom(control,'chu').dependentCommunity;
+ village.watchPost=false;village.security=40;other.watchPost=false;
+ const logs=s.log.length;s.factions.han.treasury=100;control.factions.han.treasury=100;
+ assert.equal(respondPrincelyCommunityPetition(s,'chu',village.id,'fund').reason,'authority');
+ advancePrincelyKingdoms(s);advancePrincelyKingdoms(control);
+ assert.equal(village.watchPost,true);assert.equal(other.watchPost,false);
+ assert.equal(s.factions.han.treasury,control.factions.han.treasury-8);
+ assert.equal(s.log.length,logs,'foreign players do not receive a private Han petition');
+ const poor=newHanGame('wusun',{seed:49}),p=princelyKingdom(poor,'chu').dependentCommunity;
+ for(const entry of Object.values(poor.princelyKingdoms))for(const community of [entry.dependentCommunity,entry.dependentOutpost]){community.security=80;community.watchPost=true}
+ p.security=40;p.watchPost=false;poor.factions.han.treasury=0;advancePrincelyKingdoms(poor);
+ assert.equal(p.watchPost,false);assert.equal(p.pendingPetition.kind,'watch');
 });

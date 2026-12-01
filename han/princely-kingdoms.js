@@ -9,6 +9,7 @@ import {ensureHanPortraitSeed} from './court-portrait.js';
 const eligiblePrince=(s,id,region)=>{const person=s.persons[id];return !!(person?.alive&&person.faction==='han'&&person.fief===region&&person.role==='prince'&&isLiuClan(s,id))};
 const courtPrince=(s,region)=>Object.values(s.persons).find(person=>eligiblePrince(s,person.id,region))?.id||null;
 const monthNumber=s=>s.year*12+s.month;
+const validDate=(s,date)=>!!(date&&Number.isInteger(date.year)&&Number.isInteger(date.month)&&date.month>=1&&date.month<=12&&date.year*12+date.month<=monthNumber(s));
 const validPetitionCandidate=(s,id,region)=>{const p=s.persons[id];return !!(p?.alive&&p.sex==='m'&&p.faction==='han'&&p.role==='prince'&&isLiuClan(s,id)&&!p.fief&&!p.office&&!p.regionalOffice&&p.id!==s.throne.orthodox&&p.id!==s.throne.occupant&&p.id!==s.throne.heir&&s.year-p.birth>=15&&!Object.values(s.princelyKingdoms||{}).some(entry=>entry.region!==region&&(entry.princeId===id||entry.pendingSuccession?.candidateId===id)))};
 
 export function princelySuccessionCandidates(s,regionId){
@@ -77,6 +78,11 @@ function ensureDependentCommunity(s,entry,site,outer=false){
  community.foodStock=Math.min(12,Math.max(0,Number.isFinite(community.foodStock)?Math.round(community.foodStock):fresh.foodStock));
  community.satisfaction=clamp(Number.isFinite(community.satisfaction)?Math.round(community.satisfaction):fresh.satisfaction);
  community.security=clamp(Number.isFinite(community.security)?Math.round(community.security):fresh.security);
+ community.watchPost=community.watchPost===true;
+ const pending=community.pendingPetition;
+ community.pendingPetition=!community.watchPost&&pending?.kind==='watch'&&validDate(s,pending.requested)?{kind:'watch',requested:{year:pending.requested.year,month:pending.requested.month}}:null;
+ const decided=community.lastPetitionDecision;
+ community.lastPetitionDecision=['fund','decline'].includes(decided?.decision)&&validDate(s,decided)?{year:decided.year,month:decided.month,decision:decided.decision}:null;
  entry[field]=community;
  return community;
 }
@@ -85,7 +91,10 @@ export function ensurePrincelyKingdoms(s){
  s.princelyKingdoms||={};
  for(const entry of Object.values(s.princelyKingdoms)){
   const site=s.regions.find(region=>region.id===entry.region);
-  if(!site||site.kind!=='kingdom'||site.owner!=='han')entry.pendingSuccession=null;
+  if(!site||site.kind!=='kingdom'||site.owner!=='han'){
+   entry.pendingSuccession=null;
+   for(const community of [entry.dependentCommunity,entry.dependentOutpost])if(community)community.pendingPetition=null;
+  }
   else if(entry.pendingSuccession){const date=entry.pendingSuccession.requested;
    if(!date||!Number.isInteger(date.year)||!Number.isInteger(date.month)||date.month<1||date.month>12||monthNumber(s)<date.year*12+date.month)entry.pendingSuccession=null;
   }
@@ -130,7 +139,7 @@ export function advancePrincelyKingdoms(s){
   }
   for(const outer of [false,true]){
    const community=ensureDependentCommunity(s,entry,site,outer),need=community.population>=800?2:1;
-   community.security=clamp(community.security+(site.siege?-3:site.unrest>30?-1:site.loyalty>70?1:0));
+   community.security=clamp(community.security+(site.siege?-3:site.unrest>30?-1:site.loyalty>70?1:0)+(community.watchPost?1:0));
    // Each village retains its own subsistence; the imperial taxable share is
    // settled separately by economy() and cannot withdraw this food.
    const harvest=Math.max(0,Math.max(1,Math.min(3,Math.floor(site.grain/(outer?4:3))))-(community.security<30?1:0));
@@ -140,6 +149,14 @@ export function advancePrincelyKingdoms(s){
    if(eaten<need){community.satisfaction=clamp(community.satisfaction-3);site.loyalty=clamp(site.loyalty-1)}
    else if(community.foodStock>=3)community.satisfaction=clamp(community.satisfaction+1);
    if(community.security<30)community.satisfaction=clamp(community.satisfaction-1);
+   if(!community.watchPost&&!community.pendingPetition&&community.security<=50&&(!community.lastPetitionDecision||monthNumber(s)-community.lastPetitionDecision.year*12-community.lastPetitionDecision.month>=12)){
+    community.pendingPetition={kind:'watch',requested:{year:s.year,month:s.month}};
+    if(s.player==='han')log(s,['Village elders in %REGION% petition the Han court for a watch post.','%REGION%村社耆老奏请汉廷设置守望设施。'],{region:site.id,kind:'court'});
+   }
+  }
+  if(s.player!=='han'){
+   const request=[entry.dependentCommunity,entry.dependentOutpost].find(community=>community.pendingPetition?.kind==='watch'&&community.security<=45);
+   if(request)applyCommunityPetition(s,site.id,request.id,'fund');
   }
   if(!entry.princeId)continue;
   const grant=Math.min(2,Math.max(0,Math.round(site.tax*(0.4+site.loyalty/150)*0.12)));
@@ -198,6 +215,28 @@ function applyCommunityProvision(s,regionId,communityId){
 export function provisionPrincelyCommunity(s,regionId,communityId){
  if(s.player!=='han')return {ok:false,reason:'authority'};
  return applyCommunityProvision(s,regionId,communityId);
+}
+
+function applyCommunityPetition(s,regionId,communityId,decision){
+ if(s.finalized)return {ok:false,reason:'authority'};
+ const entry=princelyKingdom(s,regionId),site=s.regions.find(region=>region.id===regionId);
+ if(!entry)return {ok:false,reason:'kingdom'};
+ const community=[entry.dependentCommunity,entry.dependentOutpost].find(item=>item?.id===communityId);
+ if(!community?.pendingPetition||community.pendingPetition.kind!=='watch')return {ok:false,reason:'petition'};
+ if(!['fund','decline'].includes(decision))return {ok:false,reason:'decision'};
+ if(decision==='fund'){
+  if(site.siege)return {ok:false,reason:'siege'};
+  if(s.factions.han.treasury<8)return {ok:false,reason:'treasury'};
+  s.factions.han.treasury-=8;community.watchPost=true;community.security=clamp(community.security+12);community.satisfaction=clamp(community.satisfaction+3);site.loyalty=clamp(site.loyalty+1);
+ }else community.satisfaction=clamp(community.satisfaction-3);
+ community.pendingPetition=null;community.lastPetitionDecision={year:s.year,month:s.month,decision};
+ if(s.player==='han')log(s,decision==='fund'?['The Han court funds a local watch post in %REGION% from its treasury.','汉廷拨国库为%REGION%村社设置守望设施。']:['The Han court declines a village watch-post petition in %REGION%.','汉廷驳回%REGION%村社守望设施奏请。'],{region:regionId,kind:'court'});
+ return {ok:true,decision,cost:decision==='fund'?8:0,communityId};
+}
+
+export function respondPrincelyCommunityPetition(s,regionId,communityId,decision){
+ if(s.player!=='han')return {ok:false,reason:'authority'};
+ return applyCommunityPetition(s,regionId,communityId,decision);
 }
 
 export function petitionPrincelySuccession(s,regionId,candidateId){
