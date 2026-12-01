@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 import {createGameServer,publicPathname} from '../server.mjs';
 
 test('preview routes expose game pages and optimized assets',()=>{
@@ -67,10 +68,12 @@ test('preview server serves campaign pages but cannot read repository files',asy
     assert.doesNotMatch(html,/unpkg\.com\/maplibre-gl/);
    }
   }
-  for(const [asset,type] of [['maplibre-gl.js','text/javascript'],['maplibre-gl-worker.js','text/javascript'],['maplibre-gl.css','text/css']]){
-   const response=await fetch(`${base}/vendor/${asset}`);
-   assert.equal(response.status,200,asset);
-   assert.match(response.headers.get('content-type'),new RegExp(type));
+  if(existsSync(new URL('../node_modules/maplibre-gl/dist/maplibre-gl.mjs',import.meta.url))){
+   for(const [asset,type] of [['maplibre-gl.js','text/javascript'],['maplibre-gl-worker.js','text/javascript'],['maplibre-gl.css','text/css']]){
+    const response=await fetch(`${base}/vendor/${asset}`);
+    assert.equal(response.status,200,asset);
+    assert.match(response.headers.get('content-type'),new RegExp(type));
+   }
   }
  }finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 });
