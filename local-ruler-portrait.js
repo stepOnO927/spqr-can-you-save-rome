@@ -18,6 +18,24 @@ export function localRulerPortraitSvg(id) {
 
 export const localRulerPortraitUrl = id => `data:image/svg+xml,${encodeURIComponent(localRulerPortraitSvg(id))}`;
 
+// A city office is visible only to the player's own court. Keep the current
+// appointment distinct from a saved former appointment in character dossiers.
+export function localCivicOfficePosition(state, personId, viewer = state.player) {
+  const person = state.world?.characters?.[personId];
+  if (!person || person.faction !== viewer || viewer !== state.player || !person.localOrigin) return null;
+  const city = state.regions?.flatMap(region => region.localEntities || [])
+    .find(entity => entity.id === person.localOrigin);
+  if (!city) return null;
+  for (const role of ['steward', 'captain']) {
+    const office = city.civicOfficers?.[role];
+    if (office?.personId === personId && office.active && person.alive && person.health !== 'deceased')
+      return {role, current: true, cityId: city.id};
+  }
+  const former = city.civicOfficeHistory?.find(office => office?.personId === personId);
+  return former && ['steward', 'captain'].includes(former.role)
+    ? {role: former.role, current: false, cityId: city.id} : null;
+}
+
 // Only a member of the inspecting court can use the live local registry for
 // character artwork. Foreign portraits require a separately recorded report.
 export function localCareerPortraitUrl(state, personId, viewer = state.player) {

@@ -5,7 +5,7 @@ import {configureStartingDifficulty} from '../difficulty.js';
 import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {assignSuccession} from '../characters.js';
-import {localCareerPortraitUrl,localRulerPortraitUrl} from '../local-ruler-portrait.js';
+import {localCareerPortraitUrl,localCivicOfficePosition,localRulerPortraitUrl} from '../local-ruler-portrait.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js';
 import {receivedMail} from '../epistulae.js';
@@ -30,6 +30,8 @@ test('a playable city has two saved, local council officers in the character sys
   assert.ok(localCouncilHtml(state).includes(localRulerPortraitUrl(office.personId)));
   assert.equal(localCareerPortraitUrl(state,office.personId),localRulerPortraitUrl(office.personId));
   assert.equal(localCareerPortraitUrl(state,office.personId,'caesar'),null);
+  assert.deepEqual(localCivicOfficePosition(state,office.personId),{role,current:true,cityId:city.id});
+  assert.equal(localCivicOfficePosition(state,office.personId,'caesar'),null);
  }
  assert.notEqual(ids[0],ids[1]);assert.equal(host.owner,owner);
  const field=state.armies.find(army=>army.owner===city.id&&army.men>0);
@@ -47,6 +49,7 @@ test('death vacates a real city office, removes its economic benefit and permits
  state.world.characters[formerId].health='deceased';tick(state);
  assert.equal(office.active,false);assert.equal(state.world.characters[formerId].alive,false);
  assert.equal(localCareerPortraitUrl(state,formerId),localRulerPortraitUrl(formerId));
+ assert.deepEqual(localCivicOfficePosition(state,formerId),{role:'steward',current:false,cityId:city.id});
  assert.match(localCouncilHtml(state),/Steward vacant/);assert.match(localCouncilHtml(state),/RECRUIT AND APPOINT/);
  assert.doesNotMatch(localCouncilHtml(state),/data-local-officer-portrait="steward"/);
  tick(state);assert.equal(city.lastCivicBudget.stewardBenefit,0);
@@ -56,6 +59,7 @@ test('death vacates a real city office, removes its economic benefit and permits
  assert.ok(localCouncilHtml(state).includes(localRulerPortraitUrl(replacement.personId)));
  assert.ok(!localCouncilHtml(state).includes(localRulerPortraitUrl(formerId)));
  assert.equal(localCareerPortraitUrl(state,replacement.personId),localRulerPortraitUrl(replacement.personId));
+ assert.deepEqual(localCivicOfficePosition(state,replacement.personId),{role:'steward',current:true,cityId:city.id});
  assert.equal(state.factions[state.player].treasury,before-8);assert.equal(city.treasury,before-8);
  assert.equal(localOfficerActive(state,replacement),true);assert.equal(city.civicOfficeHistory[0].personId,formerId);
  assert.equal(hireLocalOfficer(state,'steward'),false);assert.equal(host.owner,owner);
