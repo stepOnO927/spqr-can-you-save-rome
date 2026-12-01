@@ -34,6 +34,8 @@ try{
  await page.locator('#coalition-first').selectOption('egypt');assert.deepEqual(await selection(),defaults);
  await page.locator('#coalition-kind').selectOption('offensive');assert.match(await page.locator('#coalition-guide').innerText(),/参战请求/);
  await page.locator('#coalition-propose').click();let offensiveSave=await save();assert.equal(offensiveSave.world.coalitionInvitations[0].kind,'offensive');assert.equal((offensiveSave.coalitions||[]).length,0);
+ await stage('normal');await page.locator('#coalition-kind').selectOption('political');assert.match(await page.locator('#coalition-guide').innerText(),/只有赞成国家执行/);
+ await page.locator('#coalition-propose').click();const politicalSave=await save();assert.equal(politicalSave.world.coalitionInvitations[0].kind,'political');assert.equal((politicalSave.coalitions||[]).length,0);
  await stage('normal');assert.equal(await page.locator('#coalition-kind').inputValue(),'defensive');
  await page.locator('#coalition-name').fill('League of the Eagle');
  await page.locator('#coalition-propose').scrollIntoViewIfNeeded();await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:'coalition-preparation-1920x1080.png'});

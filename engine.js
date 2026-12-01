@@ -45,7 +45,7 @@ import {assessOpportunities,opportunityEvidenceSignature} from './multipolar.js?
 import {respondToFrontierReports} from './frontier-response.js?v=world-main-merge-1';
 import {advanceStrategicWarnings} from './strategic-warnings.js?v=world-main-merge-1';
 import {rememberPoliticalEvent,politicalMemoryAdjustment} from './political-memory.js?v=world-main-merge-1';
-import {advanceCoalitions,coalitionInterest,coalitionOffensiveInterest,coalitionMilitaryObjective,observeBalanceOfPower,initializeCoalitionCharters,recordCoalitionSeparatePeace,queueCoalitionDefenseCalls,queueCoalitionOffenseCalls} from './coalitions.js?v=world-main-merge-1';
+import {advanceCoalitions,coalitionInterest,coalitionOffensiveInterest,coalitionPoliticalInterest,coalitionMilitaryObjective,observeBalanceOfPower,initializeCoalitionCharters,recordCoalitionSeparatePeace,queueCoalitionDefenseCalls,queueCoalitionOffenseCalls} from './coalitions.js?v=world-main-merge-1';
 import {sendCoalitionInvitation,advanceCoalitionInvitations} from './coalition-negotiations.js?v=world-main-merge-1';
 import {initializeCommercialLeagues,advanceCommercialLeagueOffers,advanceCommercialLeagues,proposeCommercialLeaguesAI} from './commercial-leagues.js?v=city-league-2';
 import {initializeCommercialLeaguePolitics,advanceCommercialLeagueAdmissions,advanceCommercialLeagueMotions,proposeCommercialLeagueMotionsAI} from './commercial-league-politics.js?v=city-league-1';
@@ -1240,12 +1240,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       sendAgreementProposal(s,owner,neutral,type,{enemy});
     }
   }
-  if(owner!=='rebels'&&['standard','hard','expert'].includes(level)&&s.month===5&&f.treasury>45&&(level!=='standard'||s.year%2===0&&s.wars.some(w=>w.includes(owner)))){
-    const threats=[...new Set(reportedNeighbors().map(r=>r.owner))].filter(id=>id!==owner&&id!=='rebels'&&s.factions[id]&&coalitionInterest(s,owner,id,estimatedStrength).interested);
+  if(owner!=='rebels'&&['standard','hard','expert'].includes(level)&&s.month===5&&f.treasury>45&&(level!=='standard'||s.year%2===0&&(s.wars.some(w=>w.includes(owner))||s.world.strategicPlans?.[owner]?.goal==='diplomacy'))){
+    const diplomatic=s.world.strategicPlans?.[owner]?.goal==='diplomacy';
+    const threats=[...new Set(reportedNeighbors().map(r=>r.owner))].filter(id=>id!==owner&&id!=='rebels'&&s.factions[id]&&(coalitionInterest(s,owner,id,estimatedStrength).interested||diplomatic&&coalitionPoliticalInterest(s,owner,id).interested));
     for(const threat of threats){
       const known=new Set([...reportedNeighbors().map(x=>x.owner),...reportedDiplomacy(s,owner).filter(x=>x.status==='active'&&x.parties.includes(owner)).flatMap(x=>x.parties)]);
       const partners=PLAYABLE.filter(id=>s.factions[id]&&known.has(id)&&id!==owner&&id!==threat&&(autoplayPlayer||id!==s.player)&&relation(s,owner,id)>=15).sort((a,b)=>relation(s,owner,b)-relation(s,owner,a)||a.localeCompare(b)).slice(0,2);
-      const kind=['hard','expert'].includes(level)&&s.world.strategicPlans?.[owner]?.goal==='campaign'&&coalitionOffensiveInterest(s,owner,threat,estimatedStrength).interested?'offensive':'defensive';
+      const kind=diplomatic&&coalitionPoliticalInterest(s,owner,threat).interested?'political':['hard','expert'].includes(level)&&s.world.strategicPlans?.[owner]?.goal==='campaign'&&coalitionOffensiveInterest(s,owner,threat,estimatedStrength).interested?'offensive':'defensive';
       if(partners.length===2&&sendCoalitionInvitation(s,owner,partners,threat,{autoplayPlayer,kind}).ok)break;
     }
   }

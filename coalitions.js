@@ -15,8 +15,8 @@ const near=(s,actor,target)=>s.regions.filter(r=>r.owner===actor).some(r=>ROUTES
 
 export function initializeCoalitionCharters(s){
  for(const c of s.coalitions||[]){
-  c.name||=`Defensive Coalition ${c.id.split(':').pop()}`;
   c.kind||='defensive';
+  c.name||=`${c.kind==='political'?'Political League':c.kind==='offensive'?'Offensive Coalition':'Defensive Coalition'} ${c.id.split(':').pop()}`;
   c.foundingMembers||=[...c.parties];
   c.charter||={purpose:'defend_against_threat',admission:'invitation_and_consent',decision:'independent_members',dues:'contribution_policy'};
   c.charter.expulsion||='member_majority';c.charter.dissolution||='two_thirds_member_vote';c.charter.contributionChanges||='member_majority';
@@ -24,6 +24,7 @@ export function initializeCoalitionCharters(s){
   c.charter.participation||='request_and_consent';
   c.admissions||=[];
   c.motions||=[];
+  c.resolutions||=[];
   c.separatePeaces||=[];
   // Earlier previews wrote every signed coalition copy as defensive. The
   // charter kind is immutable, so repair only a signatory's held paper.
@@ -69,7 +70,17 @@ export function coalitionOffensiveInterest(s,actor,target,estimateStrength){
  const burden=s.wars.filter(w=>w.includes(actor)).length;
  return {interested:balance.border&&rel(s,actor,target)<-20&&balance.estimate<balance.own*1.7&&burden<2&&s.factions[actor].stability>=35&&!knownAgreement(s,actor,target,'non_aggression'),balance};
 }
-const interestFor=(kind,s,actor,target,estimateStrength)=>kind==='offensive'?coalitionOffensiveInterest(s,actor,target,estimateStrength):coalitionInterest(s,actor,target,estimateStrength);
+// A political league coordinates a stance, not an automatic military duty.
+// Courts judge a shared foreign concern from their own dated reports.
+export function coalitionPoliticalInterest(s,actor,target){
+ if(!s.factions[actor]||!FACTIONS[target]||actor===target)return {interested:false,reason:'unavailable'};
+ const contact=near(s,actor,target)||war(s,actor,target)||reportedDiplomacy(s,actor).some(d=>d.parties?.includes(actor)&&d.parties?.includes(target));
+ return {interested:contact&&rel(s,actor,target)<-10&&s.factions[actor].stability>=30,contact};
+}
+const interestFor=(kind,s,actor,target,estimateStrength)=>kind==='political'?coalitionPoliticalInterest(s,actor,target):kind==='offensive'?coalitionOffensiveInterest(s,actor,target,estimateStrength):coalitionInterest(s,actor,target,estimateStrength);
+const coalitionLabel=kind=>kind==='political'?'Political League':`${kind==='offensive'?'Offensive':'Defensive'} Coalition`;
+const coalitionPurpose=kind=>kind==='political'?'coordinate_diplomacy':kind==='offensive'?'coordinate_campaign':'defend_against_threat';
+const militaryCharter=kind=>kind!=='political';
 export function normalizeCoalitionName(name){
  if(typeof name!=='string')return null;
  const clean=name.trim().replace(/\s+/g,' ');
@@ -77,38 +88,38 @@ export function normalizeCoalitionName(name){
 }
 export function formCoalition(s,leader,members,target,estimateStrength,{allowPlayer=false,consentingPlayer=false,priorConsent=false,consentingLeader=false,name=null,kind='defensive'}={}){
  const parties=[...new Set([leader,...members])];
- if(parties.length<3||parties.length>5||parties.includes(target)||typeof estimateStrength!=='function'||!['defensive','offensive'].includes(kind))return {ok:false,reason:'members'};
- const chosenName=name===null?`${kind==='offensive'?'Offensive':'Defensive'} Coalition ${s.nextCoalitionId||1}`:normalizeCoalitionName(name);
+ if(parties.length<3||parties.length>5||parties.includes(target)||typeof estimateStrength!=='function'||!['defensive','offensive','political'].includes(kind))return {ok:false,reason:'members'};
+ const chosenName=name===null?`${coalitionLabel(kind)} ${s.nextCoalitionId||1}`:normalizeCoalitionName(name);
  if(!chosenName)return {ok:false,reason:'name'};
  if(!allowPlayer&&leader!==s.player&&parties.includes(s.player))return {ok:false,reason:'player_decision'};
  if(parties.some(id=>!s.factions[id]||!s.regions.some(r=>r.owner===id)||s.factions[id].treasury<5))return {ok:false,reason:'resources'};
- if(!s.factions[target]||parties.some(id=>activeAgreement(s,id,target,'non_aggression')||neutralityBlocksWar(s,id,target))||parties.some((id,i)=>parties.slice(i+1).some(other=>war(s,id,other))||s.alliances.some(a=>a.includes(id)&&a.includes(target))))return {ok:false,reason:'conflict'};
+ if(!s.factions[target]||militaryCharter(kind)&&parties.some(id=>activeAgreement(s,id,target,'non_aggression')||neutralityBlocksWar(s,id,target))||parties.some((id,i)=>parties.slice(i+1).some(other=>war(s,id,other))||s.alliances.some(a=>a.includes(id)&&a.includes(target))))return {ok:false,reason:'conflict'};
  if(!priorConsent&&parties.some(id=>id!==leader&&(rel(s,id,leader)<15||rel(s,id,leader)-(100-(s.diplomaticCredibility?.[leader]??100))*.4<15)))return {ok:false,reason:'relations'};
  if(parties.some(id=>!(consentingPlayer&&id===s.player)&&!(priorConsent&&id!==leader)&&!(consentingLeader&&id===leader)&&!interestFor(kind,s,id,target,estimateStrength).interested))return {ok:false,reason:'interest'};
  s.coalitions||=[];
  if(s.coalitions.some(c=>c.status==='active'&&c.target===target&&c.parties.some(id=>parties.includes(id))))return {ok:false,reason:'existing'};
  for(const id of parties)s.factions[id].treasury-=5;
- let fundingAssigned=false;const contributions=Object.fromEntries(parties.map(id=>{const f=s.factions[id];let policy;if(f.food<10)policy='diplomacy';else if(id===leader)policy='military';else if(!fundingAssigned&&f.treasury>50){policy='funding';fundingAssigned=true}else policy=f.food>40?'supplies':f.treasury>50?'funding':'military';return [id,{policy,paid:0,supplies:0}]}));
+ let fundingAssigned=false;const contributions=Object.fromEntries(parties.map(id=>{const f=s.factions[id];let policy;if(kind==='political'||f.food<10)policy='diplomacy';else if(id===leader)policy='military';else if(!fundingAssigned&&f.treasury>50){policy='funding';fundingAssigned=true}else policy=f.food>40?'supplies':f.treasury>50?'funding':'military';return [id,{policy,paid:0,supplies:0}]}));
  if(consentingPlayer&&contributions[s.player])contributions[s.player].policy='diplomacy';
  const trust=Object.fromEntries(parties.flatMap((a,i)=>parties.slice(i+1).map(b=>[pair(a,b),Math.round((rel(s,a,b)+100)/2)])));
  const id=s.nextCoalitionId||1;
- const purpose=kind==='offensive'?'coordinate_campaign':'defend_against_threat';
- const c={id:`coalition:${id}`,name:chosenName,kind,foundingMembers:[...parties],charter:{purpose,admission:'invitation_and_consent',decision:'independent_members',dues:'contribution_policy',expulsion:'member_majority',dissolution:'two_thirds_member_vote',contributionChanges:'member_majority',separatePeace:'permitted_with_notice',participation:'request_and_consent'},leader,parties,target,objective:purpose,start:{year:s.year,month:s.month},expiresAt:now(s)+36,status:'active',cohesion:70,trust,contributions,admissions:[],departures:[],motions:[],separatePeaces:[],obligations:[kind==='offensive'?'consider_campaign_call':'defend_members'],jointPlan:{target,kind:kind==='offensive'?'coordinate_campaign':'coordinate_defense'},disagreements:[]};
+ const purpose=coalitionPurpose(kind);
+ const c={id:`coalition:${id}`,name:chosenName,kind,foundingMembers:[...parties],charter:{purpose,admission:'invitation_and_consent',decision:'independent_members',dues:'contribution_policy',expulsion:'member_majority',dissolution:'two_thirds_member_vote',contributionChanges:'member_majority',separatePeace:militaryCharter(kind)?'permitted_with_notice':'not_applicable',participation:militaryCharter(kind)?'request_and_consent':'member_vote_only'},leader,parties,target,objective:purpose,start:{year:s.year,month:s.month},expiresAt:now(s)+36,status:'active',cohesion:70,trust,contributions,admissions:[],departures:[],motions:[],resolutions:[],separatePeaces:[],obligations:[kind==='political'?'consult_on_target_policy':kind==='offensive'?'consider_campaign_call':'defend_members'],jointPlan:{target,kind:kind==='political'?'coordinate_diplomacy':kind==='offensive'?'coordinate_campaign':'coordinate_defense'},disagreements:[]};
  s.nextCoalitionId=(s.nextCoalitionId||1)+1;s.coalitions.push(c);rememberTreatyCopy(s,treatyDocument(c,'coalition'));return {ok:true,coalition:c};
 }
 export function ratifyCoalitionCharter(s,leader,members,target,pledges,reference,name=null,kind='defensive'){
  const parties=[leader,...members],f=s.factions[leader];
  if(!f||f.treasury<5||!s.regions.some(r=>r.owner===leader))return {ok:false,reason:'resources'};
- if(!['defensive','offensive'].includes(kind))return {ok:false,reason:'kind'};
- const chosenName=name===null?`${kind==='offensive'?'Offensive':'Defensive'} Coalition ${s.nextCoalitionId||1}`:normalizeCoalitionName(name);
+ if(!['defensive','offensive','political'].includes(kind))return {ok:false,reason:'kind'};
+ const chosenName=name===null?`${coalitionLabel(kind)} ${s.nextCoalitionId||1}`:normalizeCoalitionName(name);
  if(!chosenName)return {ok:false,reason:'name'};
  const complete=Object.fromEntries(parties.map(id=>[id,id===leader?{policy:f.food<10?'diplomacy':'military',trust:Object.fromEntries(parties.filter(p=>p!==id).map(p=>[p,rel(s,id,p)]))}:pledges[id]]));
  if(parties.some(id=>!complete[id]||!['military','funding','supplies','diplomacy'].includes(complete[id].policy)))return {ok:false,reason:'consent'};
- const contributions=Object.fromEntries(parties.map(id=>[id,{policy:complete[id].policy,paid:0,supplies:0}]));
+ const contributions=Object.fromEntries(parties.map(id=>[id,{policy:kind==='political'?'diplomacy':complete[id].policy,paid:0,supplies:0}]));
  const trust=Object.fromEntries(parties.flatMap((a,i)=>parties.slice(i+1).map(b=>[pair(a,b),Math.round(((complete[a]?.trust?.[b]??rel(s,a,b))+100)/2)])));
- const purpose=kind==='offensive'?'coordinate_campaign':'defend_against_threat';
- const c={id:`coalition:${s.nextCoalitionId||1}`,name:chosenName,kind,foundingMembers:[...parties],charter:{purpose,admission:'invitation_and_consent',decision:'independent_members',dues:'contribution_policy',expulsion:'member_majority',dissolution:'two_thirds_member_vote',contributionChanges:'member_majority',separatePeace:'permitted_with_notice',participation:'request_and_consent'},leader,parties,target,objective:purpose,start:{year:s.year,month:s.month},expiresAt:now(s)+36,status:'active',cohesion:70,trust,contributions,admissions:[],departures:[],motions:[],separatePeaces:[],obligations:[kind==='offensive'?'consider_campaign_call':'defend_members'],jointPlan:{target,kind:kind==='offensive'?'coordinate_campaign':'coordinate_defense'},disagreements:[],reference};
- const legal=parties.every(id=>s.factions[id]&&s.regions.some(r=>r.owner===id))&&s.factions[target]&&!parties.some((id,i)=>activeAgreement(s,id,target,'non_aggression')||neutralityBlocksWar(s,id,target)||parties.slice(i+1).some(other=>war(s,id,other))||s.alliances.some(a=>a.includes(id)&&a.includes(target)))&&!(s.coalitions||[]).some(t=>t.status==='active'&&t.target===target&&t.parties.some(id=>parties.includes(id)));
+ const purpose=coalitionPurpose(kind);
+ const c={id:`coalition:${s.nextCoalitionId||1}`,name:chosenName,kind,foundingMembers:[...parties],charter:{purpose,admission:'invitation_and_consent',decision:'independent_members',dues:'contribution_policy',expulsion:'member_majority',dissolution:'two_thirds_member_vote',contributionChanges:'member_majority',separatePeace:militaryCharter(kind)?'permitted_with_notice':'not_applicable',participation:militaryCharter(kind)?'request_and_consent':'member_vote_only'},leader,parties,target,objective:purpose,start:{year:s.year,month:s.month},expiresAt:now(s)+36,status:'active',cohesion:70,trust,contributions,admissions:[],departures:[],motions:[],resolutions:[],separatePeaces:[],obligations:[kind==='political'?'consult_on_target_policy':kind==='offensive'?'consider_campaign_call':'defend_members'],jointPlan:{target,kind:kind==='political'?'coordinate_diplomacy':kind==='offensive'?'coordinate_campaign':'coordinate_defense'},disagreements:[],reference};
+ const legal=parties.every(id=>s.factions[id]&&s.regions.some(r=>r.owner===id))&&s.factions[target]&&!parties.some((id,i)=>militaryCharter(kind)&&(activeAgreement(s,id,target,'non_aggression')||neutralityBlocksWar(s,id,target))||parties.slice(i+1).some(other=>war(s,id,other))||s.alliances.some(a=>a.includes(id)&&a.includes(target)))&&!(s.coalitions||[]).some(t=>t.status==='active'&&t.target===target&&t.parties.some(id=>parties.includes(id)));
  f.treasury-=5;s.nextCoalitionId=(s.nextCoalitionId||1)+1;(s.coalitions||=[]).push({...c,status:legal?'active':'not_effective'});
  const paper=treatyDocument(c,'coalition');rememberTreatyCopy(s,paper,[leader],{source:'own_ratification'});return {ok:true,coalition:paper};
 }
@@ -124,11 +135,11 @@ export function admitCoalitionMember(s,id,leader,member,estimateStrength,{consen
  if(!c||c.leader!==leader||c.parties.length>=5||c.parties.includes(member)||member===c.target||!s.factions[member]||!s.regions.some(r=>r.owner===member)||typeof estimateStrength!=='function')return {ok:false,reason:'members'};
  if(member===s.player&&!consentingPlayer&&leader!==s.player)return {ok:false,reason:'player_decision'};
  if(s.factions[member].treasury<5)return {ok:false,reason:'resources'};
- if(c.parties.some(id=>war(s,id,member))||s.alliances.some(a=>a.includes(member)&&a.includes(c.target))||activeAgreement(s,member,c.target,'non_aggression')||neutralityBlocksWar(s,member,c.target))return {ok:false,reason:'conflict'};
+ if(c.parties.some(id=>war(s,id,member))||s.alliances.some(a=>a.includes(member)&&a.includes(c.target))||militaryCharter(c.kind)&&(activeAgreement(s,member,c.target,'non_aggression')||neutralityBlocksWar(s,member,c.target)))return {ok:false,reason:'conflict'};
  if(rel(s,member,leader)<15||rel(s,member,leader)-(100-(s.diplomaticCredibility?.[leader]??100))*.4<15)return {ok:false,reason:'relations'};
  if(!consentingPlayer&&!interestFor(c.kind||'defensive',s,member,c.target,estimateStrength).interested)return {ok:false,reason:'interest'};
  s.factions[member].treasury-=5;c.parties.push(member);c.admissions||=[];c.admissions.push({member,year:s.year,month:s.month,invitedBy:leader});
- const f=s.factions[member];c.contributions[member]={policy:consentingPlayer?'diplomacy':f.food<10?'diplomacy':f.treasury>50?'funding':f.food>40?'supplies':'military',paid:0,supplies:0};
+ const f=s.factions[member];c.contributions[member]={policy:c.kind==='political'||consentingPlayer?'diplomacy':f.food<10?'diplomacy':f.treasury>50?'funding':f.food>40?'supplies':'military',paid:0,supplies:0};
  c.trust||={};for(const other of c.parties)if(other!==member)c.trust[pair(other,member)]=Math.round((rel(s,other,member)+100)/2);
  c.cohesion=Math.max(0,c.cohesion-3);
  // Confirmation reaches the joining court and the leader. Other members must
@@ -259,6 +270,6 @@ export function advanceCoalitions(s){
 // information. The shared threat only affects which known enemy they weigh
 // first; it does not give the coalition control over their orders.
 export function coalitionMilitaryObjective(s,actor){
- const c=knownTreatyDocuments(s,actor,'coalition').find(c=>c.contributions?.[actor]?.policy==='military'&&war(s,actor,c.target));
+ const c=knownTreatyDocuments(s,actor,'coalition').find(c=>c.type!=='political'&&c.contributions?.[actor]?.policy==='military'&&war(s,actor,c.target));
  return c?.target||null;
 }
