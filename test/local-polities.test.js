@@ -69,7 +69,10 @@ test('a neutral visiting army does not create a false city defense emergency',()
  state.armies.push({id:'neutral-visitor',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});
  state.month=4;advanceLocalEntities(state);
  assert.equal(city.npcPeerDefenseOffer,undefined);
- state.wars.push([owner,'egypt']);advanceLocalEntities(state);
+ state.wars.push([owner,'egypt']);city.access.egypt=state.year*12+state.month+2;advanceLocalEntities(state);
+ assert.equal(city.npcPeerDefenseOffer,undefined,'a locally invited army is not a defense emergency');
+ assert.equal(city.npcProtectorateOffer,undefined,'a locally invited army does not justify a protection petition');
+ delete city.access.egypt;advanceLocalEntities(state);
  assert.equal(city.npcPeerDefenseOffer?.remaining,2);
 });
 

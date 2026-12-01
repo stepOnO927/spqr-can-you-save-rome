@@ -252,7 +252,9 @@ test('higher council skill weighs local strength and nearby military pressure in
 
 test('capable local councils spend their own reserves to mobilize under a stronger nearby army',()=>{
  const s=start('expert',9),e=generated(s)[0];e.strategy=5;e.treasury=Math.max(20,e.treasury);e.food=Math.max(10,e.food);
- s.armies.push({owner:'caesar',region:e.theater,men:e.militia*3,move:null});s.month=3;
+ const host=s.regions.find(region=>region.id===e.theater).owner,enemy=s.wars.find(war=>war.includes(host))?.find(actor=>actor!==host);
+ assert.ok(enemy,'the fixture has a real enemy of the host');
+ s.armies.push({owner:enemy,region:e.theater,men:e.militia*3,move:null});s.month=3;
  const before={militia:e.militia,treasury:e.treasury,food:e.food};advanceLocalEntities(s);
  assert.ok(e.militia>before.militia);assert.ok(e.militia<=Math.floor(e.population*.22));
  assert.equal(e.treasury,before.treasury-4);assert.equal(e.food,before.food-2);
@@ -261,6 +263,21 @@ test('capable local councils spend their own reserves to mobilize under a strong
  assert.deepEqual({militia:e.militia,treasury:e.treasury,food:e.food},after);
  e.strategy=1;advanceLocalEntities(s);
  assert.deepEqual({militia:e.militia,treasury:e.treasury,food:e.food},after);
+});
+
+test('local councils distinguish the host, a neutral visitor and an invited garrison from a hostile army',()=>{
+ const s=start('expert',9),e=localEntity(s,'generated:narbo'),host=s.regions.find(region=>region.id===e.theater).owner;
+ assert.ok(e);e.strategy=5;e.treasury=Math.max(20,e.treasury);e.food=Math.max(10,e.food);
+ s.armies=s.armies.filter(army=>army.region!==e.theater);
+ const visitor={id:'local-threat-fixture',owner:host,region:e.theater,men:e.militia*3,move:null};s.armies.push(visitor);
+ const baseline=e.militia;
+ s.month=3;advanceLocalEntities(s);assert.equal(e.militia,baseline,'host troops do not trigger local mobilization');
+ visitor.owner='egypt';s.month=6;advanceLocalEntities(s);assert.equal(e.militia,baseline,'a neutral army in the broad theater is not assumed to besiege the site');
+ visitor.owner='senate';e.access.senate=s.year*12+10;s.month=9;advanceLocalEntities(s);
+ assert.equal(e.militia,baseline,'an invited garrison remains permitted despite the host war');
+ s.month=12;advanceLocalEntities(s);
+ assert.ok(e.militia>baseline,'expired local permission exposes a hostile army');
+ assert.deepEqual(e.lastMobilized,{year:s.year,month:12});
 });
 
 test('a well funded council can improve its fort once in a quiet year',()=>{

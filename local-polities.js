@@ -121,13 +121,26 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
 ]);
 
 const now = state => state.year * 12 + state.month;
-const threatenedByHostEnemy=(state,entity,host)=>state.armies.some(army=>army.region===entity.theater&&army.owner!==host&&army.men>entity.militia&&army.men>0&&state.wars.some(war=>war.includes(host)&&war.includes(army.owner)));
+const threatenedByHostEnemy=(state,entity,host)=>state.armies.some(army=>army.region===entity.theater&&!army.move&&army.owner!==host&&army.owner!==entity.overlord&&!(entity.access?.[army.owner]>now(state))&&army.men>entity.militia&&army.men>0&&state.wars.some(war=>war.includes(host)&&war.includes(army.owner)));
 const localCityRelation=(state,a,b)=>state.relations?.[[a,b].sort().join(':')]??0;
 const localCityRouteOpen=(state,city,peer)=>city.theater===peer.theater||ROUTES.some(([a,b])=>a===city.theater&&b===peer.theater||b===city.theater&&a===peer.theater)&&[city.theater,peer.theater].every(id=>nonMilitaryAccessStatus(state,city.id,id,undefined,'commercial').allowed);
+// A host army in its own theater, an invited garrison and a neutral visiting
+// force are not automatically attacking an autonomous community at one point
+// inside that broad theater. A local war or an enemy of the host is different.
+const localThreatStrength=(state,entity)=>{
+ const theater=host(state,entity),hostOwner=theater?.owner;
+ return state.armies.reduce((strongest,army)=>{
+  if(army.region!==entity.theater||army.move||army.men<=0||army.owner===entity.id)return strongest;
+  const localWar=(state.wars||[]).some(war=>war.includes(army.owner)&&war.includes(entity.id));
+  if(!localWar&&(army.owner===hostOwner||army.owner===entity.overlord||entity.access?.[army.owner]>now(state)))return strongest;
+  const hostWar=(state.wars||[]).some(war=>war.includes(army.owner)&&war.includes(hostOwner));
+  if(!localWar&&!hostWar)return strongest;
+  return Math.max(strongest,army.men);
+ },0);
+};
 const localCityThreat=(state,city)=>{
   if(city.siege)return true;
-  const host=state.regions.find(region=>region.id===city.theater)?.owner;
-  return state.armies.some(army=>army.region===city.theater&&army.owner!==city.id&&army.owner!==host&&army.men>city.militia&&army.men>0&&state.wars.some(war=>war.includes(army.owner)&&war.includes(host)));
+  return localThreatStrength(state,city)>city.militia;
 };
 const localDefenseTrust=peer=>5+Math.min(10,Math.max(0,peer.strategy||0))+({cautious:12,pragmatic:-6,bold:-4,ambitious:6}[peer.ruler?.personality]||0);
 const SUPPLY_FOOD = 6, SUPPLY_PRICE = 10, SUPPLY_COURIER = 2;
@@ -935,7 +948,7 @@ export function advanceLocalEntities(state) {
         const dependent=region.localEntities.find(site=>site.sponsor===entity.id&&site.controller===entity.id),village=dependent?.village;
         if(village&&village.storedFood>village.foodNeed*2&&village.satisfaction>=40){village.storedFood--;village.satisfaction=Math.max(0,village.satisfaction-1);entity.food++}
       }
-      const threat=state.armies.filter(army=>army.region===entity.theater&&army.owner!==entity.overlord&&army.men>0).reduce((total,army)=>Math.max(total,army.men),0);
+      const threat=localThreatStrength(state,entity);
       if(state.month%3===0&&entity.strategy>=3&&threat>entity.militia&&entity.treasury>=4&&entity.food>=2&&(entity.lastMobilized?.year!==state.year||entity.lastMobilized?.month!==state.month)){
         const recruits=Math.min(Math.max(0,Math.floor(entity.population*.22)-entity.militia),entity.strategy*60);
         if(recruits>0){entity.treasury-=4;entity.food-=2;entity.militia+=recruits;entity.lastMobilized={year:state.year,month:state.month}}
