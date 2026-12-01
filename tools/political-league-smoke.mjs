@@ -27,6 +27,9 @@ try{
  const motion=saved.world.coalitionMotions.find(x=>x.kind==='position');
  assert.ok(motion);assert.equal(motion.policy,'oppose');assert.equal(motion.target,'senate');
  assert.equal(saved.coalitions[0].kind,'political');assert.ok(!saved.wars.some(w=>w.includes('caesar')&&w.includes('senate')));
+ await page.locator('#open-atlas').click();await page.locator('#map-mode').selectOption('organization');
+ assert.match(await page.locator('#map-mode-details').innerText(),/Political league/);
+ assert.match(await page.locator('#map-mode-details').innerText(),/No diplomatic position has passed/);
  assert.deepEqual(errors,[]);
- console.log('Built campaign displayed a political league, proposed a real dated position ballot, saved the policy and created no war.');
+ console.log('Built campaign and Map Lab displayed a political league, proposed a real dated position ballot, saved the policy and created no war.');
 }finally{await browser.close()}

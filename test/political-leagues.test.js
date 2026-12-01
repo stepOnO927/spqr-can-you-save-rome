@@ -45,6 +45,7 @@ test('a passed political position changes only approving courts and never declar
  assert.equal(s.relations[key('caesar','senate')],before.caesar);
  assert.deepEqual(s.wars,[]);
  const saved=upgradeSave(structuredClone(s));assert.deepEqual(saved.coalitions[0].resolutions,c.resolutions);
+ assert.deepEqual(knownOrganizations(saved,'caesar')[0].resolutions,c.resolutions);
  assert.equal(inspectState(saved).some(x=>x.code==='invalid-coalition-motion'),false);
 });
 test('an AI court pursuing diplomacy can independently propose a political league',()=>{
