@@ -4,6 +4,7 @@ import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS} from './local-generatio
 import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
 import {validSeaSupplyCargo} from './expedition-supply.js';
 import {validVillageProjectMaterials} from './local-villages.js';
+import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 // Read-only startup and deep state checks. Never migrates or mutates a save.
 export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
  const findings=[],add=(severity,code,path,detail)=>findings.push({severity,code,path,detail});
@@ -91,12 +92,12 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(!Array.isArray(route)||route.length<2||route.some(id=>!regionIds.has(id))||route.some((id,j)=>j>0&&!ROUTES.some(edge=>edge[0]===id&&edge[1]===route[j-1]||edge[1]===id&&edge[0]===route[j-1]))||cargo.leg>=route.length)add('warning','invalid-trade-route',`${base}.path`,String(cargo?.id));
   }
   for(const [i,league] of (s.world?.commercialLeagues||[]).entries()){
-   if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!['auto','food','timber','iron','horses'].includes(focus))))add('warning','invalid-commercial-import-focus',`world.commercialLeagues[${i}].importFocus`,'Import focus is invalid');
+   if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!COMMERCIAL_IMPORT_FOCI.includes(focus))))add('warning','invalid-commercial-import-focus',`world.commercialLeagues[${i}].importFocus`,'Import focus is invalid');
    if(league?.transfers==null)continue;
    if(!Array.isArray(league.transfers)||league.transfers.length>80){add('warning','invalid-commercial-league-cargo',`world.commercialLeagues[${i}].transfers`,'Cargo list is invalid');continue}
    for(const [j,cargo] of league.transfers.entries()){
     const path=cargo?.route,base=`world.commercialLeagues[${i}].transfers[${j}]`;
-    const material=['timber','iron','horses'].includes(cargo?.commodity);
+    const material=COMMERCIAL_CARGO_GOODS.includes(cargo?.commodity);
     if(!cargo||typeof cargo!=='object'||Array.isArray(cargo)||!factionIds.has(cargo.from)||!factionIds.has(cargo.to)||cargo.from===cargo.to||!(material?Array.isArray(cargo.route)&&cargo.quantity===1&&cargo.food===undefined&&cargo.origin===cargo.route[0]&&cargo.destination===cargo.route.at(-1)&&Number.isInteger(cargo.price)&&cargo.price>=1&&cargo.price<=30:cargo.commodity===undefined&&cargo.food===3&&cargo.price===2)||!Number.isInteger(cargo.year)||!Number.isInteger(cargo.month)||cargo.month<1||cargo.month>12){add('warning','invalid-commercial-league-cargo',base,String(cargo?.status));continue}
     if(cargo.status===undefined){if(material||cargo.transport!==1)add('warning','invalid-commercial-league-cargo',base,'Invalid legacy transfer');continue}
     const invalidBase=!['transit','delivered','lost'].includes(cargo.status)||!Number.isInteger(cargo.transport)||cargo.transport<1||cargo.transport>30||!Number.isInteger(cargo.remaining)||cargo.remaining<0||cargo.remaining>72||cargo.status==='transit'&&cargo.remaining<1||!Number.isInteger(cargo.blockedMonths)||cargo.blockedMonths<0||cargo.blockedMonths>3||!Number.isInteger(cargo.lastAdvancedAt)||cargo.lastAdvancedAt>s.year*12+s.month||!Array.isArray(path)||path.length<2||path.length>s.regions.length||new Set(path).size!==path.length||path.some(id=>!regionIds.has(id))||path.some((id,k)=>k>0&&!ROUTES.some(([a,b])=>a===id&&b===path[k-1]||b===id&&a===path[k-1]));

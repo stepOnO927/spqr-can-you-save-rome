@@ -106,7 +106,7 @@ test('player invitation arrives as a letter and requires explicit reply and conf
  assert.ok(proposeCommercialLeague(s,'egypt',members).ok);
  advance(s,2);syncCommercialLeagueLetters(s);
  const letter=s.mail.messages.find(m=>m.context?.kind==='commercial_league_offer');
- assert.match(letter?.body[0]||'',/timber, iron or horses/);
+ assert.match(letter?.body[0]||'',/measured civilian market good/);
  assert.equal(letter?.delivery,'received');
  assert.ok(replyToLetter(s,letter.id,'accept_commercial_league',{answerCommercialLeagueOffer}).ok);
  assert.equal(s.factions.caesar.treasury,before);
@@ -265,6 +265,23 @@ test('a member import focus prioritizes a real scarce good over routine food and
  const forged=structuredClone(s);forged.world.commercialLeagues[0].importFocus.egypt='gold';
  assert.equal(validPlayableCampaign(forged),false);
  assert.ok(inspectState(forged).some(item=>item.code==='invalid-commercial-import-focus'));
+});
+
+test('grain and silk import choices use measured markets and their actual names',()=>{
+ for(const commodity of ['grain','silk']){
+  const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
+  const league=s.world.commercialLeagues[0];s.month=6;s.wars=[];
+  s.factions.caesar.food=40;s.factions.egypt.food=20;
+  for(const region of s.regions.filter(region=>league.parties.includes(region.owner)))s.markets.regions[region.id].goods[commodity].stock=0;
+  const origin=s.regions.find(region=>region.owner==='caesar').id;
+  s.markets.regions[origin].goods[commodity].stock=12;
+  assert.equal(setCommercialImportFocus(s,league.id,'egypt',commodity).ok,true);
+  assert.match(commercialLeagueCouncilHtml({...s,player:'egypt'},'en',id=>id,x=>x),new RegExp(`value="${commodity}" selected`));
+  advanceCommercialLeagues(s);
+  const cargo=league.transfers[0];assert.equal(cargo.commodity,commodity);assert.equal(cargo.to,'egypt');
+  assert.equal(s.markets.regions[origin].goods[commodity].stock,11);
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(s))),true);
+ }
 });
 
 test('a convoy reaches a distant blocked leg before waiting, then resumes with its saved cargo',()=>{

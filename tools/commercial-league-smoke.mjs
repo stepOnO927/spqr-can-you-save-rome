@@ -38,10 +38,10 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/League of Three Ports/);
  assert.match(await page.locator('#map-mode-details').innerText(),/公库/);
  assert.match(await page.locator('#map-mode-details').innerText(),/运输中/);
- await page.locator('#map-mode-details [data-commercial-import-focus]').selectOption('iron');
+ await page.locator('#map-mode-details [data-commercial-import-focus]').selectOption('grain');
  await page.locator('#save').click();
  const cargoSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
- assert.equal(cargoSave.world.commercialLeagues[0].importFocus.caesar,'iron');
+ assert.equal(cargoSave.world.commercialLeagues[0].importFocus.caesar,'grain');
  assert.equal(cargoSave.world.commercialLeagues[0].transfers[0].status,'transit');
  assert.equal(cargoSave.world.commercialLeagues[0].transfers[0].leg,0);
  assert.equal(cargoSave.factions.egypt.food,20);

@@ -2,6 +2,7 @@ import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {validFootholdProjectMaterials} from './foothold.js';
 import {validVillageProjectMaterials} from './local-villages.js';
 import {validSeaSupplyCargo} from './expedition-supply.js';
+import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
@@ -27,11 +28,11 @@ export function validPlayableCampaign(data){
  if(data.world?.commercialLeagues!==undefined){
   if(!Array.isArray(data.world.commercialLeagues))return false;
   for(const league of data.world.commercialLeagues){
-   if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!['auto','food','timber','iron','horses'].includes(focus))))return false;
+   if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!COMMERCIAL_IMPORT_FOCI.includes(focus))))return false;
    if(league?.transfers==null)continue;
    if(!Array.isArray(league.transfers)||league.transfers.length>80)return false;
    for(const cargo of league.transfers){
-    const material=['timber','iron','horses'].includes(cargo?.commodity);
+    const material=COMMERCIAL_CARGO_GOODS.includes(cargo?.commodity);
     if(!cargo||typeof cargo!=='object'||Array.isArray(cargo)||!Object.hasOwn(data.factions,cargo.from)||!Object.hasOwn(data.factions,cargo.to)||cargo.from===cargo.to||!(material?Array.isArray(cargo.route)&&cargo.quantity===1&&cargo.food===undefined&&cargo.origin===cargo.route[0]&&cargo.destination===cargo.route.at(-1)&&Number.isInteger(cargo.price)&&cargo.price>=1&&cargo.price<=30:cargo.commodity===undefined&&cargo.food===3&&cargo.price===2)||!Number.isInteger(cargo.year)||!Number.isInteger(cargo.month)||cargo.month<1||cargo.month>12)return false;
     if(cargo.status===undefined){if(material||cargo.transport!==1)return false;continue} // Earlier releases stored completed transfers without a status.
     const path=cargo.route;

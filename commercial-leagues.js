@@ -5,12 +5,13 @@ import {normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus,commercialLeagueTradeAccess} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {marketPrice} from './market-goods.js?v=world-main-merge-1';
+import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 export {commercialLeagueTradeAccess};
+export {COMMERCIAL_IMPORT_FOCI};
 
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
 const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
-export const COMMERCIAL_IMPORT_FOCI=Object.freeze(['auto','food','timber','iron','horses']);
 export const commercialImportFocus=(league,member)=>COMMERCIAL_IMPORT_FOCI.includes(league?.importFocus?.[member])?league.importFocus[member]:'auto';
 export function setCommercialImportFocus(s,id,member,focus){
  const league=s.world?.commercialLeagues?.find(c=>c.id===id&&c.status==='active'&&c.parties.includes(member));
@@ -296,7 +297,7 @@ export function leaveCommercialLeague(s,id,member){
 function materialCargoChoice(s,c,{focusedOnly=false}={}){
  const markets=s.markets?.regions;
  if(!markets)return null;
- for(const commodity of ['timber','iron','horses'])for(const from of c.parties){
+ for(const commodity of focusedOnly?COMMERCIAL_CARGO_GOODS:['timber','iron','horses'])for(const from of c.parties){
   if(s.markets.exportRestrictions?.[from]?.includes(commodity))continue;
   for(const origin of s.regions.filter(region=>region.owner===from).map(region=>region.id)){
    const source=markets[origin]?.goods?.[commodity];
