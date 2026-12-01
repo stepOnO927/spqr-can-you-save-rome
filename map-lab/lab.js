@@ -17,7 +17,7 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../
 import {settlementAdvice} from '../settlement-ui.js?v=3';
 import {courtMediationHtml} from '../court-mediation-ui.js?v=17';
 import {mediateCourtDispute} from '../character-system.js?v=83';
-import {nationalBudget} from '../national-budget.js?v=59';
+import {nationalBudget} from '../national-budget.js?v=60';
 import {budgetHtml} from '../budget-ui.js?v=63';
 import republicanRoads from '../republican-roads.js?v=1';
 import {physicalStyle} from './physical-style.js?v=66';

@@ -1,6 +1,6 @@
 import {officeEffects} from './office-system.js';
-import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=90';
-import {fleetUpkeepDue} from './naval.js?v=109';
+import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=91';
+import {fleetUpkeepDue,isPortBlockaded} from './naval.js?v=109';
 import {productiveEstateRegion} from './local-society.js?v=9';
 
 // These six small playable kingdoms have a home-domain reserve outside the
@@ -32,7 +32,10 @@ export function nationalBudget(s,id){
  const requisitionLoss=owned.reduce((n,r)=>n+(r.foodRequisitionRemaining>0?Math.min(r.food,r.foodRequisitionLoss||0):0),0);
  const granaryFood=owned.reduce((n,r)=>n+Math.max(0,Math.min(grainStorageCapacity(r),Math.floor(Number(r.grainReserve)||0))),0);
  const foodProduction=owned.reduce((n,r)=>n+r.food,0)+estateFood+seasonalFood,troopFood=troops/1200,regionalFood=units*2,foodConsumption=troopFood+regionalFood;
- const officeFood=offices.food,ideaFood=(effects.food||0)+bosporanFood,buildingFood=buildings.reduce((n,e)=>n+(e.food||0),0);
+ const officeFood=offices.food,ideaFood=(effects.food||0)+bosporanFood;
+ // The port's food represents coastal provisioning. A warship blockade stops
+ // that maritime contribution; inland harvests and other buildings still work.
+ const buildingFood=owned.reduce((n,r,i)=>n+(buildings[i].food||0)-(r.buildings?.includes('port')&&isPortBlockaded(s,r.id)?1:0),0);
  const foodNetBeforeCommutation=Math.round(foodProduction-foodConsumption-tenantFood-requisitionLoss)+homeFood+officeFood+ideaFood+buildingFood;
  // Cash replaces a bounded part of the current grain due. It cannot be
  // collected without supportive producing communities or a food surplus.

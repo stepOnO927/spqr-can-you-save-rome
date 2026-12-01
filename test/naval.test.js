@@ -1844,6 +1844,28 @@ test('a hostile naval blockade cuts port army supply until the blockade ends',()
  const normal=armySupply(s,unit);assert.equal(orderFleet(s,'caesar',enemy.id,'blockade','italiaS').ok,true);assert.ok(armySupply(s,unit)<normal);
  assert.equal(orderFleet(s,'caesar',enemy.id,'intercept','aegean').ok,true);assert.equal(armySupply(s,unit),normal);
 });
+test('a blockade suspends only the built port food bonus, including after reload',()=>{
+ let s=newGrandGame('senate');
+ const port=s.regions.find(r=>r.id==='italiaS'),enemy=s.naval.fleets.find(f=>f.owner==='caesar');
+ const baseline=nationalBudget(s,'senate');
+ assert.ok(port.buildings.includes('port'));
+ assert.equal(baseline.buildingFood,1);
+ enemy.zone=portZone(port.id);enemy.port=null;
+ assert.equal(orderFleet(s,'caesar',enemy.id,'blockade',port.id).ok,true);
+ assert.equal(isPortBlockaded(s,port.id),true);
+ assert.equal(nationalBudget(s,'senate').buildingFood,baseline.buildingFood-1);
+ assert.equal(nationalBudget(s,'senate').foodProduction,baseline.foodProduction,'land harvests continue');
+ assert.equal(nationalBudget(s,'senate').foodNet,baseline.foodNet-1);
+ assert.doesNotMatch(budgetHtml(s,'en'),/Buildings: food/);
+ assert.doesNotMatch(budgetHtml(s,'zh'),/建筑粮食收益/);
+ s=upgradeSave(structuredClone(s));
+ assert.equal(nationalBudget(s,'senate').buildingFood,baseline.buildingFood-1);
+ s.naval.fleets.find(f=>f.id===enemy.id).order=null;
+ assert.equal(isPortBlockaded(s,port.id),false);
+ assert.equal(nationalBudget(s,'senate').buildingFood,baseline.buildingFood);
+ assert.match(budgetHtml(s,'en'),/Buildings: food/);
+ assert.match(budgetHtml(s,'zh'),/建筑粮食收益/);
+});
 test('transports alone cannot impose a blockade and obsolete blockade orders end',()=>{
  const s=newGrandGame('caesar'),fleet=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
  s.naval.fleets=s.naval.fleets.filter(f=>f.owner==='caesar');
