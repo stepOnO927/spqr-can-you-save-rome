@@ -4,6 +4,7 @@ import {newGame, tick, startExpedition, cancelExpedition, resumeExpedition, issu
 import {planRoutes} from '../route-planner.js';
 import {observeControl} from '../control-intelligence.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
+import {expeditionStagingLoadQuote, loadExpeditionAtFoothold} from '../foothold.js';
 
 const routeTo = (state, destination) => planRoutes(state, 'xiii', destination).routes[0].nodes;
 
@@ -80,6 +81,35 @@ test('a selected known staging point pauses the march until the player resumes i
   legion.expedition.stagingStops=['not-on-route'];
   assert.ok(startupDiagnostics(state).warnings.some(item => item.code === 'invalid-expedition-order'));
   legion.expedition.stagingStops=saved;
+});
+
+test('staging loads finite depot food into march provisions and survives a save', () => {
+  const state = newGame('caesar'), legion = state.armies.find(unit => unit.id === 'xiii');
+  const depot = state.regions.find(place => place.id === 'narbo').localEntities.find(entity => entity.id === 'massilia');
+  depot.controller = 'caesar';
+  depot.foothold = {owner: 'caesar', level: 1, stockFood: 12, project: null};
+  assert.equal(expeditionStagingLoadQuote(state, depot.id, legion.id).reason, 'unavailable');
+  const route = routeTo(state, 'gaul');
+  assert.equal(startExpedition(state, legion.id, route, state.player, {stagingStops: ['narbo']}).ok, true);
+  const months = legion.move.remaining;
+  for (let month = 0; month < months; month++) tick(state);
+  assert.equal(legion.expedition.reason, 'staging');
+  depot.foothold.stockFood = 12;
+  legion.provisions = 1;
+  const quote = expeditionStagingLoadQuote(state, depot.id, legion.id);
+  assert.equal(quote.ok, true);
+  assert.equal(quote.max, Math.min(12, quote.capacity - 1));
+  assert.equal(loadExpeditionAtFoothold(state, depot.id, legion.id, quote.max + 1).reason, 'invalid_amount');
+  assert.equal(depot.foothold.stockFood, 12);
+  assert.equal(loadExpeditionAtFoothold(state, depot.id, legion.id, quote.max).ok, true);
+  assert.equal(legion.provisions, 1 + quote.max);
+  assert.equal(depot.foothold.stockFood, 12 - quote.max);
+  const restored = upgradeSave(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.armies.find(unit => unit.id === legion.id).provisions, legion.provisions);
+  assert.equal(restored.regions.find(place => place.id === 'narbo').localEntities.find(entity => entity.id === depot.id).foothold.stockFood, depot.foothold.stockFood);
+  assert.equal(loadExpeditionAtFoothold(state, depot.id, legion.id, 1, 'senate').reason, 'unavailable');
+  assert.equal(resumeExpedition(state, legion.id).ok, true);
+  assert.equal(expeditionStagingLoadQuote(state, depot.id, legion.id).reason, 'unavailable');
 });
 
 test('changed border control pauses the route without an illegal crossing and can be rechecked', () => {

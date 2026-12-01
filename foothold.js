@@ -2,6 +2,7 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 import {localEntity} from './local-polities.js';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {quoteTrade} from './trade-markets.js?v=world-main-merge-1';
+import {MARCH_CONFIG} from './march-geography.js';
 
 const costs = Object.freeze({
   1: {treasury: 8, food: 3, months: 1, garrison: 1000},
@@ -249,6 +250,33 @@ export function resupplyAtFoothold(state, entityId, armyId, actor = state.player
   foothold.stockFood -= 2;
   army.morale = Math.min(100, army.morale + Math.min(8, foothold.level * 2 + 2));
   return {ok: true, morale: army.morale, stockFood: foothold.stockFood};
+}
+
+export function expeditionStagingLoadQuote(state, entityId, armyId, actor = state.player) {
+  const entity = localEntity(state, entityId), foothold = entity?.foothold;
+  const army = state.armies.find(unit => unit.id === armyId);
+  if (!army || army.owner !== actor || army.men <= 0 || army.move || army.siege
+      || army.expedition?.status !== 'paused' || army.expedition.reason !== 'staging'
+      || army.region !== entity?.theater || !army.expedition.stagingStops?.includes(army.region)
+      || !foothold || foothold.owner !== actor || foothold.level < 1 || !hasLocalRight(state, entity, actor)) {
+    return {ok: false, reason: 'unavailable'};
+  }
+  const capacity = Math.ceil(army.men / 1000 * MARCH_CONFIG.provisionCapacityPerThousand);
+  const carried = Math.max(0, Number.isFinite(army.provisions) ? Math.floor(army.provisions) : capacity);
+  const stockFood = Math.max(0, Math.floor(foothold.stockFood || 0));
+  const max = Math.max(0, Math.min(capacity - carried, stockFood));
+  return {ok: max > 0, reason: max > 0 ? null : 'no_space_or_food', max, capacity, carried, stockFood};
+}
+
+export function loadExpeditionAtFoothold(state, entityId, armyId, amount, actor = state.player) {
+  const quote = expeditionStagingLoadQuote(state, entityId, armyId, actor);
+  if (!quote.ok) return quote;
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > quote.max) return {ok: false, reason: 'invalid_amount'};
+  const foothold = localEntity(state, entityId).foothold;
+  const army = state.armies.find(unit => unit.id === armyId);
+  foothold.stockFood -= amount;
+  army.provisions = quote.carried + amount;
+  return {ok: true, loaded: amount, stockFood: foothold.stockFood, provisions: army.provisions};
 }
 
 export function advanceFootholds(state) {

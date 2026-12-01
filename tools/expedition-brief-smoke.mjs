@@ -48,6 +48,28 @@ try{
  assert.match(await page.locator('#command-detail').innerText(),/In progress/);
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+  const depot=state.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia');
+  depot.controller='caesar';depot.foothold={owner:'caesar',level:1,stockFood:8,project:null};
+  army.region='narbo';army.provisions=1;
+  army.expedition={destination:'gaul',nodes:['cisalpine','narbo','gaul'],nextIndex:2,status:'paused',reason:'staging',stagingStops:['narbo'],started:{year:state.year,month:state.month}};
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ assert.match(await page.locator('.expedition-staging-load').innerText(),/Massilia.*depot food 8.*army provisions 1\/20.*can load 8/s);
+ await page.locator('.expedition-staging-load select').selectOption('3');
+ await page.getByRole('button',{name:'LOAD FROM DEPOT'}).click();
+ assert.match(await page.locator('.expedition-staging-load').innerText(),/depot food 5.*army provisions 4\/20/s);
+ await page.locator('#save').click();await page.locator('#load').click();
+ const stagedLoad=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(stagedLoad.armies.find(unit=>unit.id==='xiii').provisions,4);
+ assert.equal(stagedLoad.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia').foothold.stockFood,5);
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ await page.getByRole('button',{name:'RECHECK AND RESUME'}).click();
+ assert.equal(await page.locator('.expedition-staging-load').count(),0);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='pompey');
   army.region='sicilia';
   const island=state.regions.find(place=>place.id==='sicilia');
