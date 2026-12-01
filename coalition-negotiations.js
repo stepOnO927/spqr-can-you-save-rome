@@ -1,5 +1,5 @@
 import {knownAgreement as activeAgreement,knownAlliance,knownRelation,receiveSignedTreatyCopy,announceTreatyChange} from './treaty-observation.js?v=treaty-observation-1';
-import {coalitionInterest,ratifyCoalitionCharter,normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
+import {coalitionInterest,coalitionOffensiveInterest,ratifyCoalitionCharter,normalizeCoalitionName,queueCoalitionOffenseCalls} from './coalitions.js?v=world-main-merge-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
@@ -31,17 +31,18 @@ export function coalitionOwnConflict(s,actor,parties,target){
 
 // A sender can address known courts without learning their private views.
 // The invitation expense is separate from the five-treasury membership cost.
-export function sendCoalitionInvitation(s,leader,members,target,{autoplayPlayer=false,name=null}={}){
+export function sendCoalitionInvitation(s,leader,members,target,{autoplayPlayer=false,name=null,kind='defensive'}={}){
  const problem=coalitionDispatchProblem(s,leader,members,target);if(problem)return {ok:false,...problem};
+ if(!['defensive','offensive'].includes(kind))return {ok:false,reason:'kind'};
  s.world.coalitionInvitations||=[];
  const id=s.world.nextCoalitionInvitation||1;
  if(name!==null&&typeof name!=='string')return {ok:false,reason:'name'};
  const chosenName=name?.trim()
   ?normalizeCoalitionName(name)
-  :(leader!==s.player||autoplayPlayer?invitationName(s,leader,target,id):`Defensive Coalition ${id}`);
+  :(leader!==s.player||autoplayPlayer?invitationName(s,leader,target,id):`${kind==='offensive'?'Offensive':'Defensive'} Coalition ${id}`);
  if(!chosenName)return {ok:false,reason:'name'};
  s.world.nextCoalitionInvitation=id+1;s.factions[leader].treasury-=3;
- s.world.coalitionInvitations.push({id,leader,members:[...members],target,name:chosenName,credentials:agreementCredentials(s,leader),status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},...(!autoplayPlayer&&leader!==s.player&&members.includes(s.player)?{humanRecipient:s.player}:{})});
+ s.world.coalitionInvitations.push({id,leader,members:[...members],target,name:chosenName,kind,credentials:agreementCredentials(s,leader),status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},...(!autoplayPlayer&&leader!==s.player&&members.includes(s.player)?{humanRecipient:s.player}:{})});
  if(s.world.coalitionInvitations.length>100){const oldest=s.world.coalitionInvitations.findIndex(x=>x.status!=='pending');if(oldest>=0)s.world.coalitionInvitations.splice(oldest,1)}
  return {ok:true,id,cost:3,months:4};
 }
@@ -65,8 +66,9 @@ function pledge(s,actor,parties,human=false){
 }
 function concludeAtLeader(s,x,estimateStrength,pledges,{autoplayPlayer=false}={}){
  const parties=[x.leader,...x.members],f=s.factions[x.leader];
- if(!f||f.treasury<5||!s.regions.some(r=>r.owner===x.leader)||coalitionOwnConflict(s,x.leader,parties,x.target)||(!(x.leader===s.player&&!autoplayPlayer)&&!coalitionInterest(s,x.leader,x.target,estimateStrength).interested))return false;
- const result=ratifyCoalitionCharter(s,x.leader,x.members,x.target,pledges,'coalition-letter:'+x.id,x.name??null);if(!result.ok)return false;
+ const interest=x.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
+ if(!f||f.treasury<5||!s.regions.some(r=>r.owner===x.leader)||coalitionOwnConflict(s,x.leader,parties,x.target)||(!(x.leader===s.player&&!autoplayPlayer)&&!interest(s,x.leader,x.target,estimateStrength).interested))return false;
+ const result=ratifyCoalitionCharter(s,x.leader,x.members,x.target,pledges,'coalition-letter:'+x.id,x.name??null,x.kind||'defensive');if(!result.ok)return false;
  x.coalition=result.coalition.id;x.ratified={year:s.year,month:s.month};
  x.signedCopies=Object.fromEntries(x.members.map(member=>[member,{document:structuredClone(result.coalition),remaining:2,status:'traveling',warGeneration:s.world.warGenerations?.[[x.leader,member].sort().join(':')]||0}]));
  for(const member of x.members)rememberPoliticalEvent(s,x.leader,member,'cooperation_accepted',2);
@@ -80,6 +82,7 @@ function advanceCopies(s,x,roll){
   const f=s.factions[member],ownLegal=f&&f.treasury>=5&&s.regions.some(r=>r.owner===member)&&!coalitionOwnConflict(s,member,[x.leader,...x.members],x.target);
   if(ownLegal&&(s.world.warGenerations?.[[x.leader,member].sort().join(':')]||0)===c.warGeneration&&receiveSignedTreatyCopy(s,c.document,member,{sender:x.leader,warGeneration:c.warGeneration})){
    f.treasury-=5;c.duesPaid=5;c.outcome='signed';
+   if(x.kind==='offensive'&&s.wars.some(w=>w.includes(x.leader)&&w.includes(x.target)))queueCoalitionOffenseCalls(s,x.leader,x.target,member);
    rememberPoliticalEvent(s,member,x.leader,'cooperation_accepted',2);
   }else{
    c.outcome='not_signed';
@@ -111,7 +114,8 @@ export function advanceCoalitionInvitations(s,estimateStrength,roll,{autoplayPla
     if(roll(s,x.leader,x.id*10+i)<.1)return 'no_reply';
     if(!autoplayPlayer&&x.humanRecipient===member)return 'awaiting_player';
     const f=s.factions[member],trust=relation(s,member,x.leader),credibility=Number.isFinite(x.credentials?.credibility)?Math.max(0,Math.min(100,x.credentials.credibility)):100;
-    if(!f||f.treasury<5||coalitionOwnConflict(s,member,[x.leader,...x.members],x.target)||trust-(100-credibility)*.4<15||!coalitionInterest(s,member,x.target,estimateStrength).interested)return 'refused';
+    const interest=x.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
+    if(!f||f.treasury<5||coalitionOwnConflict(s,member,[x.leader,...x.members],x.target)||trust-(100-credibility)*.4<15||!interest(s,member,x.target,estimateStrength).interested)return 'refused';
     if(roll(s,member,x.id*10+i+50)>=.8)return 'refused';
     pledges[member]=pledge(s,member,[x.leader,...x.members]);return 'accepted';
    });

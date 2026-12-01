@@ -27,6 +27,14 @@ test('a dated defense request lets the player choose war or refusal without chan
  assert.equal(answerCoalitionDefenseCall(accepted.s,accepted.call.id,'accept').status,'accepted');assert.ok(isWar(accepted.s,'senate','caesar'));
  assert.equal(accepted.s.regions.find(r=>r.id==='egypt').owner,egyptOwner);assert.deepEqual(accepted.s.armies.map(a=>a.owner),armyOwners);
 });
+test('an offensive charter requests consent after the leader starts war and preserves member sovereignty',()=>{
+ const make=()=>{const s=setup();s.wars=[];const result=formCoalition(s,'egypt',['caesar','numidia'],'senate',estimatedStrength,{kind:'offensive',allowPlayer:true,consentingPlayer:true,consentingLeader:true,priorConsent:true});assert.ok(result.ok,JSON.stringify(result));const c=result.coalition;assert.equal(c.kind,'offensive');assert.equal(c.charter.participation,'request_and_consent');assert.ok(!isWar(s,'caesar','senate'));assert.ok(diplomacy(s,'egypt','senate','war'));const call=s.world.coalitionDefenseCalls.find(x=>x.member==='caesar'&&x.kind==='offensive');assert.ok(call);assert.ok(!isWar(s,'caesar','senate'));s.month+=2;advanceCoalitions(s);syncCoalitionDefenseLetters(s);assert.equal(call.status,'awaiting_player');assert.ok(receivedMail(s).some(m=>m.subject?.[0]==='Coalition campaign request'));assert.match(coalitionCouncilHtml(s,'en',id=>id,x=>x,(_,year)=>String(year)),/JOIN CAMPAIGN/);return {s,c,call}};
+ const refused=make();assert.equal(answerCoalitionDefenseCall(refused.s,refused.call.id,'refuse').status,'refused');assert.ok(!isWar(refused.s,'caesar','senate'));
+ const accepted=make(),owners=accepted.s.regions.map(r=>r.owner),armies=accepted.s.armies.map(a=>a.owner);
+ const saved=upgradeSave(structuredClone(accepted.s));assert.equal(saved.world.coalitionDefenseCalls.find(x=>x.id===accepted.call.id).kind,'offensive');
+ assert.equal(answerCoalitionDefenseCall(accepted.s,accepted.call.id,'accept').status,'accepted');assert.ok(isWar(accepted.s,'caesar','senate'));
+ assert.deepEqual(accepted.s.regions.map(r=>r.owner),owners);assert.deepEqual(accepted.s.armies.map(a=>a.owner),armies);
+});
 test('AI defense decisions depend on resources, relations and existing commitments',()=>{
  const make=(relation,treasury)=>{const s=setup();s.relations['egypt:numidia']=relation;s.factions.numidia.treasury=treasury;formCoalition(s,'caesar',['egypt','numidia'],'senate',estimatedStrength);diplomacy(s,'senate','egypt','war');s.month+=2;advanceCoalitions(s);return s};
  const willing=make(40,55);assert.equal(willing.world.coalitionDefenseCalls.find(x=>x.member==='numidia').status,'accepted');assert.ok(isWar(willing,'senate','numidia'));

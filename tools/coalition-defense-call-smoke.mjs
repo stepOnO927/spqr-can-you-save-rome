@@ -35,6 +35,30 @@ try{
  assert.ok(saved.wars.some(w=>w.includes('caesar')&&w.includes('senate')));
  assert.equal(saved.world.coalitionDefenseCalls.find(c=>c.member==='caesar').status,'accepted');
  assert.equal(saved.regions.find(r=>r.id==='egypt').owner,'egypt');
+ await page.evaluate(async()=>{
+  const engine=await import('/engine.js?v=world-main-merge-1');
+  const {formCoalition,advanceCoalitionDefenseCalls}=await import('/coalitions.js?v=world-main-merge-1');
+  const {syncCoalitionDefenseLetters}=await import('/epistulae.js?v=world-main-merge-1');
+  const s=engine.newGame('caesar');s.wars=[];
+  s.relations['caesar:egypt']=40;s.relations['caesar:numidia']=40;
+  const formed=formCoalition(s,'egypt',['caesar','numidia'],'senate',engine.estimatedStrength,{kind:'offensive',allowPlayer:true,consentingPlayer:true,consentingLeader:true,priorConsent:true});
+  if(!formed.ok)throw Error('offensive coalition not formed');
+  if(!engine.diplomacy(s,'egypt','senate','war'))throw Error('leader did not declare war');
+  if(engine.isWar(s,'caesar','senate'))throw Error('offensive charter automatically joined the player to war');
+  s.month+=2;advanceCoalitionDefenseCalls(s);syncCoalitionDefenseLetters(s);
+  if(!s.world.coalitionDefenseCalls.some(c=>c.kind==='offensive'&&c.member==='caesar'&&c.status==='awaiting_player'))throw Error('campaign request did not arrive');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.reload();await page.locator('#mail-open').click();
+ assert.match(await page.locator('body').innerText(),/Coalition campaign request/);
+ await page.locator('#mail-close').click();await page.locator('[data-tab="government"]').click();
+ const campaign=page.locator('[data-coalition-defense][data-decision="accept"]');
+ assert.equal(await campaign.count(),1);assert.match(await page.locator('body').innerText(),/JOIN CAMPAIGN/);
+ await campaign.click();assert.match(await campaign.innerText(),/CONFIRM JOINING WAR/);await campaign.click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const campaignSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.ok(campaignSave.wars.some(w=>w.includes('caesar')&&w.includes('senate')));
+ assert.equal(campaignSave.coalitions.find(c=>c.kind==='offensive').status,'active');
  assert.deepEqual(errors,[]);
- console.log('Built campaign delivered a coalition defense letter, required an explicit player decision, and preserved sovereign ownership in the save.');
+ console.log('Built campaign delivered defensive and offensive coalition requests, required explicit player decisions, and preserved sovereign ownership in saves.');
 }finally{await browser.close()}

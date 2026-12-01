@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,estimatedStrength,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {newGame,estimatedStrength,upgradeSave,diplomacy,isWar} from '../engine.js?v=world-main-merge-1';
 import {sendCoalitionInvitation,advanceCoalitionInvitations} from '../coalition-negotiations.js?v=world-main-merge-1';
 import {initializeChronicle,syncChronicleDispatches} from '../chronicle.js?v=world-main-merge-1';
 
@@ -17,6 +17,17 @@ test('a coalition invitation travels, recipients decide, and membership costs re
  assert.equal(s.factions.caesar.treasury,before-3);assert.equal(s.factions.egypt.treasury,egypt);assert.equal((s.coalitions?.length||0),0);
  step(s);step(s);assert.equal(s.world.coalitionInvitations[0].status,'pending');assert.equal((s.coalitions?.length||0),0);
  s=upgradeSave(structuredClone(s));step(s);step(s);assert.equal(s.world.coalitionInvitations[0].status,'accepted');assert.equal(s.coalitions.length,1);assert.equal(s.factions.egypt.treasury,egypt);syncChronicleDispatches(s);assert.ok(s.chronicle.entries.some(e=>e.topic==='diplomacy'&&e.zh.includes('本方已签署联盟章程')));step(s);step(s);assert.equal(s.factions.egypt.treasury,egypt-5);
+});
+test('offensive invitations preserve their charter and call only members who received signed copies',()=>{
+ let s=setup();s.wars=[];assert.ok(sendCoalitionInvitation(s,'caesar',['egypt','numidia'],'senate',{kind:'offensive'}).ok);
+ assert.equal(s.world.coalitionInvitations[0].kind,'offensive');
+ s=upgradeSave(structuredClone(s));for(let i=0;i<4;i++)step(s);
+ assert.equal(s.world.coalitionInvitations[0].status,'accepted');assert.equal(s.coalitions[0].kind,'offensive');
+ assert.ok(!isWar(s,'egypt','senate'));assert.ok(diplomacy(s,'caesar','senate','war'));
+ assert.equal(s.world.coalitionDefenseCalls.filter(x=>x.kind==='offensive').length,0);
+ step(s);step(s);assert.equal(s.world.coalitionInvitations[0].signedCopies.egypt.outcome,'signed');
+ assert.equal(s.world.coalitionDefenseCalls.filter(x=>x.kind==='offensive').length,2);
+ assert.ok(!isWar(s,'egypt','senate'));
 });
 test('private recipient finances do not prevent sending or produce a premature visible refusal',()=>{
  const a=setup(),b=setup();b.factions.egypt.treasury=0;
