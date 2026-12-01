@@ -40,6 +40,13 @@ try{
  if(position.cardTop<position.navBottom-1||position.cardTop>=position.panelBottom)throw Error('Atlas prerequisite is obscured after navigation');
  if(position.cardLeft<position.treeLeft-1||position.cardRight>position.treeRight+1)throw Error('Atlas prerequisite is horizontally obscured after navigation');
  if(width>700&&position.treeScrollLeft>1)throw Error('Shorter destination lane kept unrelated horizontal scroll and left blank space');
+ const pan=page.locator('[data-tree-pan="right"]'),panBox=await pan.boundingBox();
+ if(!panBox||panBox.y<position.panelTop-1||panBox.y+panBox.height>position.navBottom-1||panBox.x<0||panBox.x+panBox.width>width)throw Error(`Research stage controls disappear after prerequisite navigation: ${JSON.stringify({panBox,position})}`);
+ if(await pan.isDisabled())throw Error('Later research stages cannot be reached from the selected card');
+ await pan.click();
+ await page.waitForFunction(previous=>document.querySelector('.dev-tree').scrollLeft>previous,position.treeScrollLeft);
+ await page.locator('[data-tree-pan="left"]').click();
+ await page.waitForFunction(previous=>Math.abs(document.querySelector('.dev-tree').scrollLeft-previous)<2,position.treeScrollLeft);
  await page.locator('.dev-reference summary').click();
  if(await page.locator('.dev-reference-art svg').count()!==33)throw Error('Atlas building illustrations are missing');
  if(!await page.locator('[data-building-reference="milestone"]').textContent().then(text=>text.includes('史料来源: Plutarch, Life of Caius Gracchus 7.2')))throw Error('Atlas building source title is missing in Chinese');
