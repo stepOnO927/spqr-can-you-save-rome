@@ -15,6 +15,7 @@ function fixture(){
  }
  return s;
 }
+function nextMonth(s){if(++s.month>12){s.month=1;s.year++}}
 test('cultural charter requires contact, shared community and round-trip consent',()=>{
  const s=fixture();
  assert.ok(eligibleCulturalTraditions(s,['egypt','galatia','bosporus']).includes('greek'));
@@ -84,11 +85,11 @@ test('unanimous member ballot sends a paid invitation and an AI court joins only
  assert.ok(eligibleCulturalLeagueTargets(s,c,'egypt').includes('senate'));
  const proposed=proposeCulturalLeagueMotion(s,c.id,'egypt','admission','senate');assert.equal(proposed.ok,true);
  assert.equal(s.factions.egypt.treasury,before-4);assert.equal(c.parties.length,3);
- for(let i=0;i<4;i++){s.month++;advanceCulturalLeagueMotions(s)}
+ for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
  assert.equal(proposed.motion.status,'passed');assert.equal(proposed.motion.courierEscrow,0);
  assert.equal(c.parties.length,3);assert.equal(s.world.culturalLeagueAdmissions[0].status,'pending');
  const senateTreasury=s.factions.senate.treasury;
- for(let i=0;i<4;i++){s.month++;advanceCulturalLeagueAdmissions(s,()=>.5)}
+ for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.5)}
  assert.equal(s.world.culturalLeagueAdmissions[0].status,'accepted');assert.equal(c.parties.length,4);
  assert.equal(s.factions.senate.treasury,senateTreasury-3);assert.equal(c.reserve,12);
  assert.equal(validPlayableCampaign(s),true);
@@ -98,11 +99,11 @@ test('unanimous member ballot sends a paid invitation and an AI court joins only
 test('expulsion requires two thirds and returns the departing member share',()=>{
  const {s,c}=councilFixture();
  assert.equal(proposeCulturalLeagueMotion(s,c.id,'egypt','admission','senate').ok,true);
- for(let i=0;i<4;i++){s.month++;advanceCulturalLeagueMotions(s)}
- for(let i=0;i<4;i++){s.month++;advanceCulturalLeagueAdmissions(s,()=>.5)}
+ for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
+ for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.5)}
  for(const member of ['galatia','bosporus'])s.relations[['senate',member].sort().join(':')]=-80;
  const before=s.factions.senate.treasury,m=proposeCulturalLeagueMotion(s,c.id,'egypt','expulsion','senate').motion;
- for(let i=0;i<4;i++){s.month++;advanceCulturalLeagueMotions(s)}
+ for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
  assert.equal(m.status,'passed');assert.equal(c.parties.includes('senate'),false);
  assert.ok(s.factions.senate.treasury>before);assert.equal(c.departures.at(-1).motionId,m.id);
  assert.equal(validPlayableCampaign(s),true);
@@ -111,13 +112,13 @@ test('expulsion requires two thirds and returns the departing member share',()=>
 test('a human nominee must answer and may refuse without paying joining dues',()=>{
  const {s,c}=councilFixture();s.player='senate';
  const m=proposeCulturalLeagueMotion(s,c.id,'egypt','admission','senate').motion;
- for(let i=0;i<4;i++){s.month++;advanceCulturalLeagueMotions(s)}
+ for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
  assert.equal(m.status,'passed');const x=s.world.culturalLeagueAdmissions[0];
  const before=s.factions.senate.treasury;
- s.month++;advanceCulturalLeagueAdmissions(s,()=>.5);s.month++;advanceCulturalLeagueAdmissions(s,()=>.5);
+ nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.5);nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.5);
  assert.equal(x.phase,'awaiting_player');assert.equal(c.parties.includes('senate'),false);
  assert.equal(answerCulturalLeagueAdmission(s,x.id,'refuse').ok,true);
- s.month++;advanceCulturalLeagueAdmissions(s,()=>.5);s.month++;advanceCulturalLeagueAdmissions(s,()=>.5);
+ nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.5);nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.5);
  assert.equal(x.status,'refused');assert.equal(s.factions.senate.treasury,before);
  assert.equal(c.parties.includes('senate'),false);
 });
@@ -125,14 +126,14 @@ test('a human nominee must answer and may refuse without paying joining dues',()
 test('member leadership and dissolution use separate majority rules',()=>{
  const {s,c}=councilFixture();
  const election=proposeCulturalLeagueMotion(s,c.id,'galatia','leadership','galatia').motion;
- s.month++;advanceCulturalLeagueMotions(s);
+ nextMonth(s);advanceCulturalLeagueMotions(s);
  assert.equal(voteCulturalLeagueMotion(s,election.id,'egypt','yes').ok,true);
- for(let i=0;i<3;i++){s.month++;advanceCulturalLeagueMotions(s)}
+ for(let i=0;i<3;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
  assert.equal(election.status,'passed');assert.equal(c.leader,'galatia');
  c.cohesion=20;const dissolution=proposeCulturalLeagueMotion(s,c.id,'galatia','dissolution','galatia').motion;
- s.month++;advanceCulturalLeagueMotions(s);
+ nextMonth(s);advanceCulturalLeagueMotions(s);
  assert.equal(voteCulturalLeagueMotion(s,dissolution.id,'egypt','yes').ok,true);
- for(let i=0;i<3;i++){s.month++;advanceCulturalLeagueMotions(s)}
+ for(let i=0;i<3;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
  assert.equal(dissolution.status,'passed');assert.equal(c.status,'dissolved');assert.equal(c.reserve,0);
  assert.equal(validPlayableCampaign(s),true);
 });

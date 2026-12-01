@@ -28,7 +28,7 @@ try{
  await page.evaluate(async()=>{
   const {advanceCulturalLeagueOffers,advanceCulturalLeagues}=await import('/cultural-leagues.js');
   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
-  for(let i=0;i<4;i++){s.month++;advanceCulturalLeagueOffers(s,()=>.5)}
+  for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}advanceCulturalLeagueOffers(s,()=>.5)}
   if(s.world.culturalLeagues.length!==1)throw Error('Cultural charter did not form');
   s.world.diplomaticKnowledge.egypt['contact:senate']={id:'contact:senate',kind:'agreement',status:'active',parties:['egypt','senate'],year:s.year,month:s.month};
   for(const member of s.world.culturalLeagues[0].parties)s.relations[[member,'senate'].sort().join(':')]=80;
@@ -52,9 +52,9 @@ try{
  assert.equal(ballot.world.culturalLeagueMotions[0].status,'voting');
  await page.evaluate(async()=>{
   const politics=await import('/cultural-league-politics.js'),s=JSON.parse(localStorage.getItem('spqr-save-1'));
-  for(let i=0;i<4;i++){s.month++;politics.advanceCulturalLeagueMotions(s)}
+  for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueMotions(s)}
   if(s.world.culturalLeagueMotions[0].status!=='passed'||s.world.culturalLeagueAdmissions.length!==1)throw Error('Admission vote did not pass');
-  for(let i=0;i<4;i++){s.month++;politics.advanceCulturalLeagueAdmissions(s,()=>.5)}
+  for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueAdmissions(s,()=>.5)}
   if(!s.world.culturalLeagues[0].parties.includes('senate'))throw Error('Member did not join after courier reply');
   for(const member of ['galatia','bosporus'])s.relations[['senate',member].sort().join(':')]=-80;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
@@ -68,7 +68,7 @@ try{
  await page.locator('#save').click();
  const expulsion=await page.evaluate(async()=>{
   const politics=await import('/cultural-league-politics.js'),s=JSON.parse(localStorage.getItem('spqr-save-1'));
-  for(let i=0;i<4;i++){s.month++;politics.advanceCulturalLeagueMotions(s)}
+  for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueMotions(s)}
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
   return {motion:s.world.culturalLeagueMotions.at(-1).status,parties:s.world.culturalLeagues[0].parties};
  });
@@ -86,10 +86,10 @@ try{
   }
   for(const id of ['galatia','bosporus'])s.relations[['senate',id].sort().join(':')]=80;
   if(!core.proposeCulturalLeague(s,'egypt',['galatia','bosporus'],'greek').ok)throw Error('Cannot prepare human invitation');
-  for(let i=0;i<4;i++){s.month++;core.advanceCulturalLeagueOffers(s,()=>.5)}
+  for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}core.advanceCulturalLeagueOffers(s,()=>.5)}
   const c=s.world.culturalLeagues[0];if(!politics.proposeCulturalLeagueMotion(s,c.id,'egypt','admission','senate').ok)throw Error('Cannot prepare membership ballot');
-  for(let i=0;i<4;i++){s.month++;politics.advanceCulturalLeagueMotions(s)}
-  for(let i=0;i<2;i++){s.month++;politics.advanceCulturalLeagueAdmissions(s,()=>.5)}
+  for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueMotions(s)}
+  for(let i=0;i<2;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueAdmissions(s,()=>.5)}
   if(s.world.culturalLeagueAdmissions[0].phase!=='awaiting_player')throw Error('Human invitation was not delivered');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
