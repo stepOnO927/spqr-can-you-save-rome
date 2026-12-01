@@ -178,6 +178,9 @@ test('a league sends finite timber at the origin price and credits only the dest
  const corrupt=structuredClone(s);corrupt.world.commercialLeagues[0].transfers[0].quantity=200;
  assert.equal(validPlayableCampaign(corrupt),false);
  assert.ok(inspectState(corrupt).some(item=>item.code==='invalid-commercial-league-cargo'));
+ const wrongRoute=structuredClone(s);wrongRoute.world.commercialLeagues[0].transfers[0].route={};
+ assert.equal(validPlayableCampaign(wrongRoute),false);
+ assert.ok(inspectState(wrongRoute).some(item=>item.code==='invalid-commercial-league-cargo'));
  advanceTrade(s,cargo.remaining);
  assert.equal(cargo.status,'delivered');
  assert.equal(s.markets.regions[destination].goods.timber.stock,1);
