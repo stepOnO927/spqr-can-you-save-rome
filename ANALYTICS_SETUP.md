@@ -4,7 +4,7 @@
 
 - Cloudflare Web Analytics remains the existing page traffic counter. Its visits cannot reveal who played, and its historical visits cannot be converted into gameplay sessions.
 - The production GA4 web stream is configured with Measurement ID `G-3VDCWZRJCL`. It loads only after a visitor opts in. The staging stream has no Measurement ID, so staging does not send GA4 events.
-- The optional session receiver is implemented in `analytics-worker/worker.js`, with the D1 schema in `analytics-worker/schema.sql`. The D1 database and schema are live in Cloudflare. The Worker is deployed at `https://spqr-analytics.stephenchu927.workers.dev`; its public `/api/session` endpoint has passed a cloud-runner staging write, idempotent replay, CORS, and unauthenticated-admin checks. The `ADMIN_TOKEN` secret has not been verified, and `analytics-settings.js` still has an empty `sessionEndpoint`, so actual game pages do **not yet send sessions** to this receiver. The dashboard is not ready for owner access until the admin secret is installed and verified.
+- The optional session receiver is implemented in `analytics-worker/worker.js`, with the D1 schema in `analytics-worker/schema.sql`. The D1 database and schema are live in Cloudflare. The Worker is deployed at `https://spqr-analytics.stephenchu927.workers.dev`; its public `/api/session` endpoint has passed a cloud-runner staging write, idempotent replay, CORS, and unauthenticated-admin checks. Cloudflare Worker settings displayed an `ADMIN_TOKEN` secret on 1 December 2026; its value was not inspected. Owner sign-in has not been verified. `analytics-settings.js` still has an empty `sessionEndpoint`, so actual game pages do **not yet send sessions** to this receiver.
 - GitHub Actions tests the receiver in a temporary Cloudflare Worker runtime and D1 database on a cloud VM. The deployment workflow also performs a staging-only write against the real Worker after upload. Its synthetic `deploy-smoke` session is not a player and does not enter the production-channel dashboard.
 
 ## What is measured
@@ -25,7 +25,7 @@ Google's explanations: [Engagement overview](https://support.google.com/analytic
 
 ## Complete the private dashboard and game connection
 
-1. In Cloudflare Worker settings for `spqr-analytics`, create a strong `ADMIN_TOKEN` Worker secret. Keep its value in your password manager; do not put it in GitHub source, a page bundle, a screenshot, or chat.
+1. The `spqr-analytics` Worker now displays an `ADMIN_TOKEN` secret in Cloudflare settings. Its value was not inspected. If a token was ever posted in chat, rotate it in Cloudflare and keep the replacement in a password manager; never put it in GitHub source or a page bundle.
 2. Verify `https://spqr-analytics.stephenchu927.workers.dev/admin` challenges an unauthenticated visitor, then sign in with username `admin` and the Worker secret. `/admin/summary?days=7` provides JSON under the same authentication.
 3. After the admin view works, set `analytics-settings.js` `sessionEndpoint` to `https://spqr-analytics.stephenchu927.workers.dev/api/session` and publish. This file is currently touched by an active world-expansion pull request; coordinate its change with that work to avoid overwriting it.
 4. Verify in a cloud browser that an opt-in session reaches the Worker; confirm a visitor who declines consent or uses Poki sends nothing. Keep production and staging channels distinct.

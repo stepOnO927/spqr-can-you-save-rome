@@ -55,7 +55,18 @@ function memoryDatabase(){
     };
    }};
   },
-  batch:async statements=>Promise.all(statements.map(statement=>statement.run()))
+  batch:async statements=>{
+   sqlite.exec('BEGIN');
+   try{
+    const results=[];
+    for(const statement of statements)results.push(await statement.run());
+    sqlite.exec('COMMIT');
+    return results;
+   }catch(error){
+    sqlite.exec('ROLLBACK');
+    throw error;
+   }
+  }
  };
  return {sqlite,env:{DB,ADMIN_TOKEN:'private-test-token',SESSION_GLOBAL_LIMIT:allow(),SESSION_ID_LIMIT:allow()}};
 }
@@ -249,6 +260,34 @@ test('rapid sequential checkpoints retain the first game start but ignore replay
  assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM events WHERE session_id=?').get(sessionId).count,1);
 });
 
+test('event write failure rolls back the session checkpoint so a retry can recover',async t=>{
+ const {sqlite,env}=memoryDatabase();
+ t.after(()=>sqlite.close());
+ const sessionId=randomUUID();
+ const payload={
+  sessionId,sequence:1,channel:'production',releaseVersion:'0.1.0',
+  context:{campaign:'roman'},
+  totals:{pageMs:0,foregroundMs:0,activeMs:0,actions:1},
+  gameStarted:true,tutorialCompleted:false,turns:1,
+  events:[
+   {name:'game_start',params:{campaign:'roman'}},
+   {name:'turn_advanced',params:{campaign:'roman'}}
+  ]
+ };
+ sqlite.exec("CREATE TRIGGER reject_event BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT,'event write failed'); END");
+ await assert.rejects(worker.fetch(sessionRequest(payload),env),/event write failed/);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM sessions').get().count,0);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM events').get().count,0);
+ sqlite.exec('DROP TRIGGER reject_event');
+ const accepted=await worker.fetch(sessionRequest(payload),env);
+ assert.deepEqual(await accepted.json(),{ok:true});
+ assert.equal(sqlite.prepare('SELECT last_sequence FROM sessions WHERE id=?').get(sessionId).last_sequence,1);
+ assert.deepEqual(sqlite.prepare('SELECT name FROM events WHERE session_id=? ORDER BY id').all(sessionId).map(row=>row.name),['game_start','turn_advanced']);
+ const replay=await worker.fetch(sessionRequest(payload),env);
+ assert.deepEqual(await replay.json(),{ok:true,ignored:true});
+ assert.equal(sqlite.prepare('SELECT COUNT(*) count FROM events WHERE session_id=?').get(sessionId).count,2);
+});
+
 test('scheduled retention removes only sessions and events older than 90 days',async testContext=>{
  const {sqlite,env}=memoryDatabase();
  testContext.after(()=>sqlite.close());
@@ -316,6 +355,7 @@ test('engaged-player metrics exclude suspected automation while retaining its ev
  assert.equal(report.totals.median_engaged_active_ms,125000);
  assert.equal(report.playerJourney.recorded_sessions,1);
  assert.equal(report.playerJourney.campaign_started,1);
+ assert.equal(report.playerJourney.early_exits,0);
  assert.equal(report.playerJourney.first_turn,1);
  assert.equal(report.playerJourney.third_turn,1);
  assert.equal(report.playerJourney.battle_sessions,1);
@@ -329,6 +369,8 @@ test('engaged-player metrics exclude suspected automation while retaining its ev
  const page=await (await worker.fetch(new Request('https://worker.example/admin',{headers:auth}),env)).text();
  assert.match(page,/Suspected automation/);
  assert.match(page,/Journey milestones/);
+ assert.ok(page.includes('<td>Game starts (non-flagged)</td><td>1</td>'));
+ assert.ok(page.includes('<td>Tutorial completion rate (non-flagged)</td><td>100%</td>'));
  assert.match(page,/Selected civilizations \(non-flagged starts\)/);
  assert.match(page,/webdriver_claim/);
  assert.match(page,/impossible_action_rate/);
@@ -358,8 +400,23 @@ test('dashboard distinguishes opening a campaign from meaningful play and comple
  data=await report();
  assert.equal(data.totals.no_gameplay,3);
  assert.equal(data.totals.early_exits,2);
+ const suspectId=randomUUID();
+ assert.equal((await submit({...base,sessionId:suspectId})).status,200);
+ sqlite.prepare('UPDATE sessions SET first_seen=? WHERE id=?').run(Date.now()-150000,suspectId);
+ assert.equal((await submit({
+  ...base,sessionId:suspectId,sequence:2,gameStarted:true,ended:true,
+  totals:{pageMs:140000,foregroundMs:1000,activeMs:500,actions:500},
+  clientSignals:['webdriver'],events:[{name:'game_start',params:{campaign:'roman'}}]
+ })).status,200);
+ assert.equal(sqlite.prepare('SELECT classification FROM sessions WHERE id=?').get(suspectId).classification,'likely_automation');
+ data=await report();
+ assert.equal(data.totals.starts,4);
+ assert.equal(data.totals.early_exits,3);
+ assert.equal(data.playerJourney.campaign_started,3);
+ assert.equal(data.playerJourney.early_exits,2);
  const page=await (await worker.fetch(new Request('https://worker.example/admin',{headers:auth}),env)).text();
- assert.match(page,/Ended or inactive after opening campaign/);
+ assert.ok(page.includes('<td>Game starts (non-flagged)</td><td>3</td>'));
+ assert.ok(page.includes('<td>Ended or inactive after opening campaign (non-flagged)</td><td>2</td>'));
 });
 
 test('suspected automation stays excluded when a later checkpoint omits its original signal',async t=>{
