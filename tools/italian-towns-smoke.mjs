@@ -91,6 +91,12 @@ try{
  assert.match(await panel.innerText(),/ROMAN TOWN · Firmum Picenum/);
  assert.match(await panel.innerText(),/expelling Lentulus/);
  assert.match(await panel.innerText(),/Local control and militia are not yet verified/);
+ const sulmo=page.locator('.city-marker[data-city="SULMO"]');
+ await sulmo.waitFor({state:'attached'});
+ await page.locator('[data-town-objective="sulmo"]').evaluate(node=>node.click());
+ assert.match(await panel.innerText(),/ROMAN TOWN · Sulmo/);
+ assert.match(await panel.innerText(),/welcomed Antonius/);
+ assert.match(await panel.innerText(),/Local control and militia are not yet verified/);
  for(const [id,name] of [['ariminum','Ariminum'],['capua','Capua'],['brundisium','Brundisium']]){
   const target=page.locator(`[data-town-objective="${id}"]`);
   assert.match(await target.innerText(),new RegExp(`Secure ${name}`));
@@ -98,5 +104,5 @@ try{
   assert.match(await panel.innerText(),new RegExp(`ROMAN TOWN · ${name}`));
  }
  assert.deepEqual(errors,[]);
- console.log('Nine Italian town objectives open sourced local panels; a saved Corfinium siege leaves theater control and legal title distinct.');
+ console.log('Ten Italian town objectives open sourced local panels; a saved Corfinium siege leaves theater control and legal title distinct.');
 }finally{await browser.close()}

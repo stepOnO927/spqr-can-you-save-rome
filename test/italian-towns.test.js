@@ -6,9 +6,9 @@ import {localEntity, localEntityRevenue, localSubmissionQuote, offerLocalSubmiss
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 
-test('nine sourced Italian towns are local settlements, not extra sovereign theaters', () => {
+test('ten sourced Italian towns are local settlements, not extra sovereign theaters', () => {
   const state = newGame('caesar');
-  for (const id of ['ariminum', 'iguvium', 'auximum', 'cingulum', 'asculum', 'firmum', 'corfinium', 'capua', 'brundisium']) {
+  for (const id of ['ariminum', 'iguvium', 'auximum', 'cingulum', 'asculum', 'firmum', 'corfinium', 'sulmo', 'capua', 'brundisium']) {
     const town = localEntity(state, id);
     assert.equal(town.type, 'roman_town');
     assert.equal(town.controller, 'senate');
@@ -22,12 +22,15 @@ test('nine sourced Italian towns are local settlements, not extra sovereign thea
   assert.equal(localEntity(state,'asculum').coordinateSource,'https://pleiades.stoa.org/places/413036');
   assert.equal(localEntity(state,'firmum').coordinateSource,'https://imperium.ahlfeldt.se/places/15297.html');
   assert.equal(localEntity(state,'corfinium').coordinateSource,'https://pleiades.stoa.org/places/413105');
+  assert.equal(localEntity(state,'sulmo').coordinateSource,'https://imperium.ahlfeldt.se/places/16755.html');
+  assert.match(localEntity(state,'sulmo').description[0],/Civil Wars I\.18/);
   assert.equal(localEntity(state,'iguvium').theater,'italiaN');
   assert.equal(localEntity(state,'auximum').theater,'italiaN');
   assert.equal(localEntity(state,'cingulum').theater,'italiaN');
   assert.equal(localEntity(state,'asculum').theater,'italiaN');
   assert.equal(localEntity(state,'firmum').theater,'italiaN');
   assert.equal(localEntity(state,'corfinium').theater,'italiaS');
+  assert.equal(localEntity(state,'sulmo').theater,'italiaS');
   assert.equal(state.regions.length, 24);
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
@@ -52,8 +55,8 @@ test('a Roman town can submit after host conquest without surrendering legal tit
 test('Picene civic sympathy improves, but does not guarantee, a delayed Caesarian submission', () => {
   const decide = (id, seed) => {
     const state = newGame('caesar'), town = localEntity(state, id);
-    transferTerritory(state, 'italiaN', 'caesar');
-    state.armies.find(army => army.id === 'xiii').region = 'italiaN';
+    transferTerritory(state, town.theater, 'caesar');
+    state.armies.find(army => army.id === 'xiii').region = town.theater;
     town.seed = seed;
     assert.equal(offerLocalSubmission(state, id).ok, true);
     advanceLocalEntities(state); advanceLocalEntities(state);
@@ -66,6 +69,7 @@ test('Picene civic sympathy improves, but does not guarantee, a delayed Caesaria
   assert.equal(decide('cingulum', 1700).controller, 'senate');
   assert.deepEqual(decide('asculum', 1100), {controller: 'caesar', legalSovereign: 'senate'});
   assert.equal(decide('asculum', 1700).controller, 'senate');
+  assert.deepEqual(decide('sulmo', 1100), {controller: 'caesar', legalSovereign: 'senate'});
 });
 
 test('Roman town decisions receive a campaign seed and retain it through save loading', () => {

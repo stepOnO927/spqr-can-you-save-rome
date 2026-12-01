@@ -119,6 +119,8 @@ cities.push({name:'CINGULUM',p:[13.21629,43.37413],kind:'minor',desc:'Picene tow
 cityZh.CINGULUM='钦古卢姆';cityTheater.CINGULUM='italiaN';localCityId.CINGULUM='cingulum';
 cities.push({name:'ASCULUM',p:[13.57495,42.8554],kind:'minor fort',desc:'Picene town held by Lentulus Spinther before his withdrawal in 49 BCE; approximate site point.'});
 cityZh.ASCULUM='阿斯库卢姆';cityTheater.ASCULUM='italiaN';localCityId.ASCULUM='asculum';
+cities.push({name:'SULMO',p:[13.925648,42.046828],kind:'minor',desc:'Town whose residents welcomed Antonius despite a hostile garrison in 49 BCE; approximate site point.'});
+cityZh.SULMO='苏尔莫';cityTheater.SULMO='italiaS';localCityId.SULMO='sulmo';
 const namedPoints=MARCH_POINTS;
 const terrainName=id=>lang==='zh'?({plain:'平原',farmland:'农田',hills:'丘陵',forest:'森林',dense_forest:'密林',mountains:'山地',high_mountains:'高山',desert:'沙漠',marsh:'沼泽',river:'河流',coast:'海岸',urban:'城市',sea:'海路'}[id]||id):id.replaceAll('_',' ');
 const marchReason=reason=>sharedMarchReason(reason,lang);
@@ -561,7 +563,7 @@ function renderLocalHud(){
 function italianTownObjectiveHtml(state,language){
  if(!['caesar','senate'].includes(state.player))return '';
  const zh=language==='zh',verb=state.player==='caesar'?(zh?'争取':'Secure'):(zh?'守住':'Hold');
- return ['ariminum','iguvium','auximum','cingulum','asculum','firmum','corfinium','capua','brundisium'].map(id=>{
+ return ['ariminum','iguvium','auximum','cingulum','asculum','firmum','corfinium','sulmo','capua','brundisium'].map(id=>{
   const town=localEntity(state,id);if(!town)return '';
   const done=town.controller===state.player;
   return `<button data-town-objective="${id}" class="objective ${done?'complete':''}"><span>${done?'✓':'○'}</span>${verb} ${esc(town.name[zh?1:0])}</button>`;
@@ -805,7 +807,7 @@ function renderLocalEntity(city){
  if(city.name==='RAVENNA FARMS'){renderVillage({state,id:'ravenna-farms',actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)}});return}
  const regionalPolity={BIBRACTE:'bibracte',SAMOSATA:'commagene'}[city.name];
  if(regionalPolity){renderTribalEntity({state,id:regionalPolity,actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)},onShowCharacter:id=>characterUI.show(id)});return}
- const romanTown={ARIMINUM:'ariminum',IGUVIUM:'iguvium',AUXIMUM:'auximum',CINGULUM:'cingulum',ASCULUM:'asculum',FIRMUM:'firmum',CORFINIUM:'corfinium',CAPUA:'capua',BRUNDISIUM:'brundisium'}[city.name];
+ const romanTown={ARIMINUM:'ariminum',IGUVIUM:'iguvium',AUXIMUM:'auximum',CINGULUM:'cingulum',ASCULUM:'asculum',FIRMUM:'firmum',CORFINIUM:'corfinium',SULMO:'sulmo',CAPUA:'capua',BRUNDISIUM:'brundisium'}[city.name];
  if(romanTown){renderRomanTown(city,romanTown);return}
  if(city.name!=='MASSILIA')return;
  const entity=localEntity(state,'massilia');
