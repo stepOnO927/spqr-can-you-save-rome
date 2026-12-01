@@ -31,4 +31,4 @@ results.sort((a,b)=>a.url.localeCompare(b.url));
 const target=fileURLToPath(new URL('../outputs/development-link-audit.json',import.meta.url));
 await mkdir(fileURLToPath(new URL('../outputs/',import.meta.url)),{recursive:true});
 await writeFile(target,JSON.stringify({checkedAt:new Date().toISOString(),results},null,2));
-console.log(JSON.stringify({total:results.length,ok:results.filter(item=>item.status>=200&&item.status<400).length,other:results.filter(item=>!(item.status>=200&&item.status<400)).map(item=>({ids:item.ids,status:item.status,error:item.error,url:item.url})),output:target},null,2));
+console.log(JSON.stringify({total:results.length,ok:results.filter(item=>item.status>=200&&item.status<400).length,redirected:results.filter(item=>item.finalUrl&&item.finalUrl!==item.url).map(item=>({ids:item.ids,url:item.url,finalUrl:item.finalUrl})),other:results.filter(item=>!(item.status>=200&&item.status<400)).map(item=>({ids:item.ids,status:item.status,error:item.error,url:item.url})),output:target},null,2));

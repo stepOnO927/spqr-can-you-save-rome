@@ -320,6 +320,11 @@ test('period engineering references name the checked source instead of only its 
  const bridge=BUILDINGS.find(x=>x.id==='bridge');
  assert.equal(road.source.url,'https://www.parcoarcheologicoappiaantica.it/il-parco/storia/lappia-ieri/regina-viarum/');
  assert.equal(MATERIALS.find(x=>x.id==='stone-fortification').source.url,'https://alesia.com/archeologie/');
+ for(const [id,url] of [
+  ['quarrying','https://oxrep.site.ox.ac.uk/stone-quarries-database'],
+  ['metal-extraction','https://oxrep.site.ox.ac.uk/mines-database'],
+  ['supply-organization','https://prop.ub.uni-heidelberg.de/journals/germania/article/download/33997/27684']
+ ])assert.equal(MATERIALS.find(item=>item.id===id).source.url,url);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[0],/not an excavated barrack/);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[1],/并非原址保存/);
  assert.match(bridge.context[0],/Sicoris.*simulation values/);
