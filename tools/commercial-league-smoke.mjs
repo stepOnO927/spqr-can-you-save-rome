@@ -174,7 +174,8 @@ try{
   advanceCommercialLeagues(s);
   const cargo=s.world.commercialLeagues[0].transfers[0];
   if(cargo?.commodity!=='iron'||cargo.to!==s.player||s.markets.regions[city.theater].goods.iron.stock!==hostStock)throw Error('City iron import used the host theater or failed to depart');
-  for(let i=0;i<cargo.remaining;i++){if(++s.month>12){s.month=1;s.year++}advanceCommercialLeagues(s)}
+  const travelMonths=cargo.remaining;
+  for(let i=0;i<travelMonths;i++){if(++s.month>12){s.month=1;s.year++}advanceCommercialLeagues(s)}
   if(cargo.status!=='delivered'||market.goods.iron.stock<1)throw Error('Measured iron did not reach the city ledger');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
