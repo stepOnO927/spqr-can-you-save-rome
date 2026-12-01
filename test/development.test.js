@@ -492,6 +492,23 @@ test('a peaceful AI also avoids a continuing local loyalty drain even when natio
  assert.equal(oldPlans.slots.government[0],null);
  assert.ok(home.loyalty>=50);
 });
+test('a peaceful AI does not adopt needless tax farming and retires it before old-save local collapse',()=>{
+ const fresh=newGrandGame('egypt'),court=fresh.factions.bosporus,plans=development(fresh,'bosporus');
+ court.treasury=200;plans.knownIdeas.push('tax-farming');
+ assert.ok(nationalBudget(fresh,'bosporus').projectedNet>=0);
+ aiTurn(fresh,'bosporus');
+ assert.notEqual(plans.adoption?.ideaId,'tax-farming','a solvent peacetime court must not buy a needless recurring local strain');
+
+ const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'bosporus'),oldCourt=old.factions.bosporus;
+ oldPlans.adoption=null;oldPlans.slots.economy[0]='tax-farming';oldCourt.treasury=60;
+ const home=old.regions.find(r=>r.id==='bosporus');home.loyalty=50;home.civicSatisfaction=50;
+ assert.ok(nationalBudget(old,'bosporus').taxFarmingIncome>0);
+ aiTurn(old,'bosporus');
+ assert.equal(oldPlans.adoption?.old,'tax-farming');
+ tick(old);tick(old);
+ assert.equal(oldPlans.slots.economy[0],null);
+ assert.ok(home.loyalty>=50&&home.civicSatisfaction>=50);
+});
 
 test('a small peaceful court can invest its thin surplus and sustain a workshop after reload',()=>{
  let state=newGrandGame('senate');state.month=4;
