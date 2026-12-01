@@ -297,7 +297,7 @@ export function layoutDossier(panel,meta={}){
  body.addEventListener('scroll',()=>{let current=keys[0];for(const key of keys){if(sections[key].offsetTop-body.offsetTop-40<=body.scrollTop)current=key}mark(current);readingPosition.set(meta.id,body.scrollTop)},{passive:true});
  mark(keys[0]);
  // A monthly refresh rebuilds the panel; keep the reader where they were in this person's file.
- const kept=readingPosition.get(meta.id);if(kept&&lastDossier===meta.id)requestAnimationFrame(()=>{body.scrollTop=kept});
+ const kept=readingPosition.get(meta.id);if(kept&&lastDossier===meta.id)requestAnimationFrame(()=>{body.scrollTop=kept;body.dispatchEvent(new Event('scroll'))});
  if(lastDossier!==meta.id)readingPosition.delete(meta.id);
  lastDossier=meta.id;
 }

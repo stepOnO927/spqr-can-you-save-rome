@@ -35,10 +35,10 @@ html[lang="zh-CN"] body.atlas-shell .mast .hud-button{font-size:13px}
 /* Rail: the campaign's systems, one press each. Icon above a readable label. */
 body.atlas-shell .atlas-rail{position:absolute;z-index:5;left:0;top:var(--atlas-top);bottom:0;width:var(--atlas-rail);display:flex;flex-direction:column;padding-top:6px;background:var(--iv-basalt-900);border-right:1px solid var(--iv-line);box-shadow:4px 0 16px #0006;overflow-y:auto;scrollbar-width:none}
 body:not(.atlas-shell) .atlas-rail,body:not(.atlas-shell) .atlas-commandbar,body:not(.atlas-shell) .workspace-shade{display:none}
-body.atlas-shell .atlas-rail>button{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%;min-height:66px;margin:0;padding:8px 5px;background:transparent;border:0;border-radius:0;color:var(--iv-text-dim);font:600 11.5px/1.2 var(--iv-ui);letter-spacing:.01em;text-align:center;text-transform:lowercase;white-space:normal;cursor:pointer;transition:background var(--iv-fast) var(--iv-ease),color var(--iv-fast) var(--iv-ease)}
+body.atlas-shell .atlas-rail>button{position:relative;flex:none;display:block;width:100%;min-height:66px;margin:0;padding:40px 5px 9px;background:transparent;border:0;border-radius:0;color:var(--iv-text-dim);font:600 11.5px/1.2 var(--iv-ui);letter-spacing:.01em;text-align:center;text-transform:lowercase;white-space:normal;cursor:pointer;transition:background var(--iv-fast) var(--iv-ease),color var(--iv-fast) var(--iv-ease)}
 body.atlas-shell .atlas-rail>button::first-letter{text-transform:uppercase}
 html[lang="zh-CN"] body.atlas-shell .atlas-rail>button{font-size:13px;letter-spacing:.06em}
-body.atlas-shell .atlas-rail>button::before{content:"";width:26px;height:26px;flex:none;background:var(--iv-bronze-hi);-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat;transition:background var(--iv-fast) var(--iv-ease)}
+body.atlas-shell .atlas-rail>button::before{content:"";position:absolute;left:50%;top:9px;width:26px;height:26px;margin-left:-13px;background:var(--iv-bronze-hi);-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat;transition:background var(--iv-fast) var(--iv-ease)}
 body.atlas-shell .atlas-rail>button::after{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;background:var(--iv-gold);transform:scaleY(0);transition:transform var(--iv-med) var(--iv-ease)}
 body.atlas-shell .atlas-rail>button:hover{background:#ffffff0a;color:var(--iv-text)}
 body.atlas-shell .atlas-rail>button:hover::before{background:var(--iv-gold)}
@@ -306,8 +306,8 @@ body.atlas .selection .kin-source{font:12px/1.4 var(--iv-ui);color:var(--iv-gold
 }
 @media(max-height:620px){
   body.atlas{--atlas-top:56px;--atlas-bar:48px;--atlas-gap:10px}
-  body.atlas-shell .atlas-rail>button{min-height:52px;gap:3px;padding:5px 4px}
-  body.atlas-shell .atlas-rail>button::before{width:20px;height:20px}
+  body.atlas-shell .atlas-rail>button{min-height:52px;padding:30px 4px 6px}
+  body.atlas-shell .atlas-rail>button::before{top:6px;width:20px;height:20px;margin-left:-10px}
   body.atlas-shell .atlas-commandbar button{min-height:40px}
   body.atlas-shell .atlas-commandbar #advance{min-width:190px}
   body.atlas-shell .brief{max-height:calc(100vh - var(--atlas-top) - 90px)}
