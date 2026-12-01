@@ -213,6 +213,40 @@ test('military reports from different observation months do not invent a dispute
  reports=reconReports(s,'senate','cisalpine');
  assert.equal(reports.find(r=>r.source==='scouts').confidence,'disputed','a contradictory third source must not be hidden by a corroborating source');
 });
+test('a real conflicting probe and scout pair survives battle and is explained in both after-action languages',()=>{
+ const s=newGrandGame('senate');
+ army(s,'pompey').region='italiaN';s.reconSeed=7;
+ assert.equal(probePositions(s,'italy','cisalpine').ok,true);
+ assert.equal(sendScouts(s,'pompey','cisalpine').ok,true);
+ s.month=2;advanceRecon(s);
+ const before=reconReports(s,'senate','cisalpine');
+ assert.deepEqual(before.map(report=>[report.source,report.min,report.max,report.confidence]),[
+  ['scouts',1500,6500,'disputed'],['probe',10500,20500,'disputed']
+ ]);
+ assert.equal(assessment(s,'italy','cisalpine').risk,'high uncertainty');
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(reconReports(restored,'senate','cisalpine').map(report=>report.confidence),['disputed','disputed']);
+ for(const language of ['en','zh']){
+  const briefing=intelligenceHtml(assessment(restored,'italy','cisalpine'),region(restored,'cisalpine'),language);
+  assert.match(briefing,language==='zh'?/互相矛盾/:/Conflicting/);
+  assert.match(briefing,/1,500–6,500/);assert.match(briefing,/10,500–20,500/);
+ }
+ assert.equal(moveArmy(restored,'italy','cisalpine').ok,true);
+ const snapshot=army(restored,'italy').attackIntel;
+ assert.equal(snapshot.report.confidence,'disputed');
+ assert.equal(snapshot.reports.length,2);
+ assert.equal(moveArmy(s,'italy','cisalpine').ok,true);
+ tick(s);
+ assert.equal(s.battles?.length,1);
+ const battle=s.battles[0],saved=upgradeSave(JSON.parse(JSON.stringify(s))).battles[0];
+ assert.equal(battle.attackerWins,false);
+ for(const [language,phrase] of [['en','same-month reports conflicted'],['zh','互相矛盾的同月报告']]){
+  const review=afterActionHtml(saved,'senate',language);
+  assert.match(review,new RegExp(phrase));
+  assert.match(review,/1,500–6,500/);assert.match(review,/10,500–20,500/);
+  assert.doesNotMatch(review,/7,200/,'the review must not disclose an exact hidden enemy count');
+ }
+});
 test('an empty scout route does not masquerade as enemy presence in either language',()=>{
  const s=newGame('senate'),target=region(s,'cisalpine');s.month=5;
  s.militaryRecon=[
