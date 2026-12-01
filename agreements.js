@@ -181,7 +181,10 @@ export function advanceAgreements(s){
   if(date(s)>=t.expiresAt||t.parties.some(p=>!s.factions[p])){t.status='expired';t.ended={year:s.year,month:s.month};continue}
   if(atWar(s,t.parties[0],t.parties[1])){t.status='ended_by_war';t.ended={year:s.year,month:s.month};continue}
   if(settleLogistics&&t.type==='trade')for(const [from,to] of [[t.parties[0],t.parties[1]],[t.parties[1],t.parties[0]]])dispatchTradeCargo(s,t,from,to);
-  if(settleLogistics&&SUBJECT_TYPES.includes(t.type))advanceSubjectTreaty(s,t);
+  if(settleLogistics&&SUBJECT_TYPES.includes(t.type)){
+   advanceSubjectTreaty(s,t);
+   if(t.status!=='active'&&['renounced','ended_by_ruler_change'].includes(t.status))announceTreatyChange(s,treatyDocument(t),t.terms.subject.subject,{relationPenalty:0,memoryWeight:0});
+  }
  }
  // A court pays according to its own dated paper and reported wars. A remote
  // withdrawal or collapse cannot silently rewrite the decision before news arrives.

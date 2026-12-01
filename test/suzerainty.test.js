@@ -135,6 +135,9 @@ test('puppet court reviews support and ambition, then ends on ruler replacement'
   assert.equal(treaty.status, 'ended_by_ruler_change');
   assert.equal(subjectRelation(state, 'egypt'), null);
   assert.equal(state.regions.find(r => r.id === 'egypt').owner, 'egypt');
+  assert.equal(state.world.diplomaticKnowledge.egypt[treaty.id].status, 'ended_by_ruler_change');
+  assert.equal(state.world.diplomaticKnowledge.caesar[treaty.id].status, 'active');
+  assert.ok(state.mail.events.some(event => event.type === 'treaty_notice' && event.spec.recipient === 'caesar'));
 });
 
 test('puppet charter loses legitimacy when local support collapses', () => {
@@ -149,6 +152,7 @@ test('puppet charter loses legitimacy when local support collapses', () => {
   assert.equal(subjectRelation(state, 'egypt'), null);
   assert.equal(state.regions.find(r => r.id === 'egypt').owner, 'egypt');
   assert.equal(state.armies.find(a => a.id === 'egyptguard').owner, 'egypt');
+  assert.equal(state.world.diplomaticKnowledge.egypt[treaty.id].status, 'renounced');
 });
 
 test('a court unable to protect the proposed subject cannot conclude a dependency', () => {

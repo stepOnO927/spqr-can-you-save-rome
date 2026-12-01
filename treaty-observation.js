@@ -7,7 +7,7 @@ const now=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
 const copy=x=>structuredClone(x);
 const kinds=new Set(['agreement','alliance','coalition']);
-const treatyNames={non_aggression:['non-aggression agreement','互不侵犯条约'],neutrality:['named-war neutrality','特定战争中立承诺'],military_access:['military access','军事通行协议'],trade:['trade agreement','贸易条约'],intelligence:['intelligence agreement','情报共享协议'],defensive:['defensive agreement','防御条约'],offensive:['offensive agreement','进攻合作条约'],military_support:['military support','军事援助协议'],political:['political cooperation','政治合作协议'],guarantee:['guarantee','保障协议']};
+const treatyNames={non_aggression:['non-aggression agreement','互不侵犯条约'],neutrality:['named-war neutrality','特定战争中立承诺'],military_access:['military access','军事通行协议'],trade:['trade agreement','贸易条约'],intelligence:['intelligence agreement','情报共享协议'],defensive:['defensive agreement','防御条约'],offensive:['offensive agreement','进攻合作条约'],military_support:['military support','军事援助协议'],political:['political cooperation','政治合作协议'],guarantee:['guarantee','保障协议'],protectorate:['protectorate','保护关系'],client_kingdom:['client kingdom treaty','附属王国条约'],puppet_government:['puppet court charter','傀儡宫廷特许状']};
 function records(s,viewer){s.world.diplomaticKnowledge||={};return s.world.diplomaticKnowledge[viewer]||={}}
 export function treatyDocument(t,kind='agreement'){
  if(kind==='alliance')return {id:'alliance:'+t.slice(0,2).sort().join('|'),kind,type:'full',parties:t.slice(0,2),terms:copy(t[2]||{}),reference:t[2]?.reference||null,status:'active'};
