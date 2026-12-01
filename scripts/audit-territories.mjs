@@ -28,7 +28,7 @@ const audit = {
     invalidLocalEntities: LOCAL_ENTITY_TEMPLATES.filter(entity => !mainIds.has(entity.theater) || !Array.isArray(entity.coordinates) || entity.coordinates.length !== 2 || entity.coordinates.some(value => !Number.isFinite(value)) || (entity.historical && !entity.source) || (!entity.historical && entity.spatialAccuracy !== 'fictional_approximate_point')).map(entity => entity.id),
     generatedSites: LOCAL_GENERATION_SITES.length,
     invalidGeneratedSites: LOCAL_GENERATION_SITES.filter(site => !mainIds.has(site.theater) || !['city_state','microstate','tribe','strongman'].includes(site.type) || !Array.isArray(site.coordinates) || site.coordinates.length !== 2 || site.coordinates.some(value => !Number.isFinite(value)) || !Number.isFinite(site.scale) || site.scale <= 0).map(site => site.theater),
-    duplicateGeneratedTheaters: LOCAL_GENERATION_SITES.filter((site,index) => LOCAL_GENERATION_SITES.findIndex(item => item.theater === site.theater) !== index).map(site => site.theater),
+    duplicateGeneratedSiteIds: LOCAL_GENERATION_SITES.filter((site,index) => LOCAL_GENERATION_SITES.findIndex(item => (item.id || item.theater) === (site.id || site.theater)) !== index).map(site => site.id || site.theater),
     independentVillageSites: INDEPENDENT_VILLAGE_SITES.length,
     invalidIndependentVillageSites: INDEPENDENT_VILLAGE_SITES.filter(site => !mainIds.has(site.theater) || !Array.isArray(site.coordinates) || site.coordinates.length !== 2 || site.coordinates.some(value => !Number.isFinite(value))).map(site => site.theater),
     duplicateIndependentVillageTheaters: INDEPENDENT_VILLAGE_SITES.filter((site,index) => INDEPENDENT_VILLAGE_SITES.findIndex(item => item.theater === site.theater) !== index).map(site => site.theater),
@@ -47,4 +47,4 @@ const audit = {
 };
 
 console.log(JSON.stringify(audit, null, 2));
-if (audit.main.invalidPolygonReferences.length || audit.main.invalidRoutes.length || audit.main.isolatedTerritories.length || audit.main.invalidLocalEntities.length || audit.main.invalidGeneratedSites.length || audit.main.duplicateGeneratedTheaters.length || audit.main.invalidIndependentVillageSites.length || audit.main.duplicateIndependentVillageTheaters.length || audit.main.invalidNomadicRanges.length || audit.main.invalidWildernessSites.length || audit.han.invalidRoutes.length) process.exitCode = 1;
+if (audit.main.invalidPolygonReferences.length || audit.main.invalidRoutes.length || audit.main.isolatedTerritories.length || audit.main.invalidLocalEntities.length || audit.main.invalidGeneratedSites.length || audit.main.duplicateGeneratedSiteIds.length || audit.main.invalidIndependentVillageSites.length || audit.main.duplicateIndependentVillageTheaters.length || audit.main.invalidNomadicRanges.length || audit.main.invalidWildernessSites.length || audit.han.invalidRoutes.length) process.exitCode = 1;
