@@ -547,6 +547,36 @@ test('peaceful AI courts do not adopt an unfunded idea and bankrupt themselves o
  }
  assert.ok(peaceful.some(id=>Object.values(state.development[id].slots).flat().some(Boolean)),'the guard must still allow affordable ideas');
 });
+test('an indebted court can repeal an unaffordable idea across a save reload',()=>{
+ const s=newGrandGame('caesar'),d=development(s,'caesar'),f=s.factions.caesar;
+ d.knownIdeas.push('legion-training');d.slots.military[0]='legion-training';
+ f.treasury=-33;f.legitimacy=49;
+ assert.match(ideasPanel(s,'en'),/Emergency repeal · 3m \/ 5 legitimacy/);
+ assert.match(ideasPanel(s,'zh'),/紧急撤销 · 3月 \/ 5合法性/);
+ const before=nationalBudget(s,'caesar').projectedNet;
+ assert.deepEqual(removeIdea(s,'caesar','military'),{ok:true,emergency:true,months:3,cost:0,legitimacyLoss:5});
+ assert.equal(f.treasury,-33);assert.equal(f.legitimacy,44);
+ assert.equal(removeIdea(s,'caesar','military').ok,false,'the pending repeal cannot charge twice');
+ advanceDevelopment(s);
+ let restored=upgradeSave(structuredClone(s));
+ assert.equal(restored.development.caesar.adoption.remaining,2);
+ assert.equal(restored.development.caesar.slots.military[0],'legion-training');
+ advanceDevelopment(restored);advanceDevelopment(restored);
+ assert.equal(restored.development.caesar.slots.military[0],null);
+ assert.equal(restored.development.caesar.adoption,null);
+ assert.equal(nationalBudget(restored,'caesar').projectedNet,before+2);
+ assert.equal(restored.factions.caesar.legitimacy,44);
+});
+test('a peaceful indebted AI retires a policy that fully repairs its budget',()=>{
+ const s=newGrandGame('egypt'),d=development(s,'bosporus'),f=s.factions.bosporus;
+ s.wars=[];d.knownIdeas.push('legion-training');d.slots.military[0]='legion-training';f.treasury=-3;
+ assert.equal(nationalBudget(s,'bosporus').projectedNet,-2);
+ aiTurn(s,'bosporus');
+ assert.equal(d.adoption?.old,'legion-training');
+ assert.equal(d.adoption?.remaining,3);
+ assert.equal(f.treasury,-3);
+ assert.equal(f.legitimacy,55);
+});
 test('a peaceful AI avoids an uncompensated stability drain and can retire one from an older save',()=>{
  const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
  court.treasury=200;plans.knownIdeas.push('central-administration');

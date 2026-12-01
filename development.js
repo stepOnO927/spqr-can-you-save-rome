@@ -410,8 +410,14 @@ export function adoptIdea(s,owner,ideaId,slot=0){
 }
 export function removeIdea(s,owner,category,slot=0){
   const d=development(s,owner),current=d.slots[category]?.[slot],f=s.factions[owner];
-  if(!current||d.adoption||f.treasury<5)return {ok:false,reason:'unavailable'};
-  f.treasury-=5;recordExpense(s,owner,'policy',5);d.adoption={ideaId:null,category,slot,remaining:2,old:current};return {ok:true};
+  if(!current||d.adoption)return {ok:false,reason:'unavailable'};
+  // A court in debt must be able to retire an unaffordable policy. The
+  // emergency route trades a longer transition and legitimacy for the fee.
+  const emergency=f.treasury<5,months=emergency?3:2;
+  if(emergency)f.legitimacy=Math.max(0,f.legitimacy-5);
+  else{f.treasury-=5;recordExpense(s,owner,'policy',5)}
+  d.adoption={ideaId:null,category,slot,remaining:months,old:current};
+  return {ok:true,emergency,months,cost:emergency?0:5,legitimacyLoss:emergency?5:0};
 }
 export function cancelIdeaAdoption(s,owner){
   const d=development(s,owner);

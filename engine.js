@@ -5,7 +5,7 @@ import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG} from './characters.js
 import {queueMission,advanceOperations,advanceAgentRequests,advanceCharacters,advanceMissingCommanders,advanceDisputes,battlefieldWound,commandFactor,linkCommanders,relieveIncapacitatedCommanders,publicLeaderClaim,addReport,observeArmies,reportedClaimants,supportClaimant,refreshReportConfidence} from './character-system.js?v=83';
 import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=6';
 import {advanceConspiracies} from './conspiracies.js?v=7';
-import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,settleGranaryReserves,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=89';
+import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,settleGranaryReserves,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=90';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=29';
 import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=46';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=14';
@@ -786,7 +786,8 @@ export function aiTurn(s,owner){
     const restoreStability=f.stability<=55&&budget.stability<0;
     const restoreLoyalty=owned.some(r=>(r.loyalty??70)<=55)&&loyaltyEffect<0;
     const restoreTaxFarming=taxFarmingSites(budget).some(r=>(r.loyalty??70)<=55||(r.civicSatisfaction??r.loyalty??70)<=55);
-    if(!atWar&&!d.adoption&&(restoreStability||restoreLoyalty||restoreTaxFarming)&&f.treasury>=5){
+    const restoreDebt=f.treasury<5&&budget.projectedNet<0;
+    if(!atWar&&!d.adoption&&(restoreStability||restoreLoyalty||restoreTaxFarming||restoreDebt)){
       const removable=Object.entries(d.slots).flatMap(([category,slots])=>slots.map((id,slot)=>({category,slot,id})).filter(entry=>entry.id)).map(entry=>{
         d.slots[entry.category][entry.slot]=null;
         let after,afterLoyalty;
@@ -794,10 +795,10 @@ export function aiTurn(s,owner){
         finally{d.slots[entry.category][entry.slot]=entry.id}
         return {...entry,after,afterLoyalty};
       }).filter(entry=>{
-        const repairs=restoreStability&&entry.after.stability>budget.stability||restoreLoyalty&&entry.afterLoyalty>loyaltyEffect||restoreTaxFarming&&taxFarmingSites(entry.after).length<taxFarmingSites(budget).length;
+        const repairs=restoreStability&&entry.after.stability>budget.stability||restoreLoyalty&&entry.afterLoyalty>loyaltyEffect||restoreTaxFarming&&taxFarmingSites(entry.after).length<taxFarmingSites(budget).length||restoreDebt&&entry.after.projectedNet>=0&&entry.after.projectedNet>budget.projectedNet;
         // A cash reserve can fund a temporary deficit while a damaging policy
         // is withdrawn; keeping it until local support collapses costs revenue too.
-        const runway=entry.after.projectedNet>=0||f.treasury-5+12*entry.after.projectedNet>=12;
+        const runway=entry.after.projectedNet>=0||f.treasury-(f.treasury>=5?5:0)+12*entry.after.projectedNet>=12;
         return repairs&&runway&&entry.after.stability>=budget.stability&&entry.afterLoyalty>=loyaltyEffect;
       })
         .sort((a,b)=>(b.after.stability-budget.stability)*12+b.afterLoyalty-((a.after.stability-budget.stability)*12+a.afterLoyalty)||taxFarmingSites(a.after).length-taxFarmingSites(b.after).length||b.after.projectedNet-a.after.projectedNet);

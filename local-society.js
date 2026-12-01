@@ -1,5 +1,5 @@
 import {grandAdjacent} from './grand-operations.js';
-import {localBuildingEffects} from './development.js?v=89';
+import {localBuildingEffects} from './development.js?v=90';
 
 const traditionFor=owner=>({caesar:'roman-cults',senate:'roman-cults',egypt:'egyptian-cults',galatia:'local-cults',bosporus:'hellenic-cults',parthia:'local-cults',armenia:'local-cults',numidia:'local-cults',mauretania:'local-cults'})[owner]||'local-cults';
 export const productiveEstateRegion=region=>['plain','hills'].includes(region.terrain)&&region.food>=2;

@@ -1,6 +1,6 @@
 import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity} from '../naval.js?v=109';
 import {grandSeaDestinations} from '../grand-map-data.js?v=14';
-import {adjacent,previewMarch} from '../engine.js?v=306';
+import {adjacent,previewMarch} from '../engine.js?v=307';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
 import {FACTIONS} from '../data.js?v=9';
