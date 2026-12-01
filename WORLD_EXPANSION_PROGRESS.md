@@ -517,6 +517,8 @@ Cloudflare directly confirms that [`c7c27ff16`](https://github.com/stepOnO927/sp
 
 The 1 December territory audit passes its integrity checks: the main campaign has 29 playable theaters and 32 valid routes with no isolated theater, and 17 historical polygon features including one broader Roman extent that is not assigned to an individual theater. Illyricum and five Han connector theaters remain without sourced historical polygons. Galatia and Cimmerian Bosporus now use dated Cliopatria outlines whose internal limits remain uncertain. The Han atlas has 94 playable regions and 124 valid routes; 44 regions have custom geometry anchors and 50 still use coordinate fallback. These are coverage gaps, not proof of historical borders. New shapes require a source with a period and an uncertainty note before they are drawn as historical territory.
 
+The Map Lab theater record now names the public outline source and dates for mapped theaters, while explicitly labeling unmapped theaters as navigation anchors. These provenance notes are public geography, not foreign control intelligence.
+
 The public repository still hosts the current GitHub Pages deployment. Draft PR #242 and draft PR #284 retain the detailed development history; draft PR #307 is the clean review branch for current cloud verification. None has been merged. A separate Cloudflare Pages project now deploys public `main`; the existing GitHub Pages deployment, repository visibility and domain cutover have not been changed.
 
 ## Puppet court treaty increment
