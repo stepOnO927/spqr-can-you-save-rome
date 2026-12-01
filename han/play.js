@@ -83,7 +83,7 @@ function render(){
    onAudit:id=>{const result=startAudit(s,id);message(result.ok?'Audit opened.':`Audit unavailable: ${result.reason}.`,result.ok?'稽查已启动。':'无法启动稽查。');render()},
    onDisaster:(response,faction)=>{const result=respondToDisaster(s,response,{faction});message(result.ok?'Court response enacted.':`Response failed: ${result.reason}.`,result.ok?'朝廷已作出应对。':'应对未获执行。');render()},
    onPolicyAdvice:response=>{const result=answerPolicyAdvice(s,response);message(result.ok?response==='accept'?'Edict issued.':'Advice declined.':`Policy unavailable: ${result.reason}.`,result.ok?response==='accept'?'诏令已颁行。':'建言未获采纳。':'此项建言暂不可执行。');render()},
-   onCommunityPetition:(region,community,decision)=>{const result=respondPrincelyCommunityPetition(s,region,community,decision);message(result.ok?decision==='fund'?'Village watch post funded.':'Village petition declined.':`Petition unavailable: ${result.reason}.`,result.ok?decision==='fund'?'已拨款设置村社守望设施。':'已驳回村社奏请。':'村社奏请暂无法处理。');render()}
+   onCommunityPetition:(region,community,decision)=>{const result=respondPrincelyCommunityPetition(s,region,community,decision);message(result.ok?decision==='fund'?result.kind==='food'?'Village grain relief dispatched.':'Village watch post funded.':'Village petition declined.':`Petition unavailable: ${result.reason}.`,result.ok?decision==='fund'?result.kind==='food'?'已向缺粮村社拨付实粮。':'已拨款设置村社守望设施。':'已驳回村社奏请。':'村社奏请暂无法处理。');render()}
   });renderChronicle();return
  }
  let detail=`<h2>${D('Inspect','检视')}</h2>`;

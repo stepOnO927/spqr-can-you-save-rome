@@ -345,6 +345,50 @@ test('low-security village petitions reach the Han court and a funded watch post
  advancePrincelyKingdoms(saved);assert.equal(restored.security,51,'the built post improves security each month');
 });
 
+test('an underfed dependent village petitions for finite public grain even with a vacant prince',()=>{
+ const s=newHanGame('han',{seed:49}),site=s.regions.find(r=>r.id==='zhao'),entry=princelyKingdom(s,'zhao'),village=entry.dependentCommunity;
+ assert.equal(entry.princeId,null);
+ site.grain=0;village.foodStock=0;village.security=80;village.watchPost=true;
+ advancePrincelyKingdoms(s);
+ assert.equal(village.pendingPetition.kind,'food');
+ assert.match(hanCourtHtml(s,0),/Send grain relief · 4 treasury \+ 2 grain/);
+ s.factions.han.grain=1;
+ assert.equal(respondPrincelyCommunityPetition(s,'zhao',village.id,'fund').reason,'grain','the request cannot mint public grain');
+ s.factions.han.grain=2;
+ const before={treasury:s.factions.han.treasury,grain:s.factions.han.grain,food:village.foodStock,satisfaction:village.satisfaction,loyalty:site.loyalty};
+ const result=respondPrincelyCommunityPetition(s,'zhao',village.id,'fund');
+ assert.equal(result.ok,true);assert.equal(result.kind,'food');
+ assert.equal(s.factions.han.treasury,before.treasury-4);assert.equal(s.factions.han.grain,0);
+ assert.equal(village.foodStock,before.food+2);assert.equal(village.satisfaction,before.satisfaction+5);assert.equal(site.loyalty,before.loyalty+1);
+ assert.equal(village.pendingPetition,null);assert.equal(village.lastPetitionDecision.kind,'food');
+ const loaded=loadHanSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(princelyKingdom(loaded,'zhao').dependentCommunity.foodStock,village.foodStock);
+ assert.equal(princelyKingdom(loaded,'zhao').dependentCommunity.lastPetitionDecision.kind,'food');
+ advancePrincelyKingdoms(loaded);
+ assert.equal(princelyKingdom(loaded,'zhao').dependentCommunity.pendingPetition,null,'one decision cannot be repeated in the same year');
+});
+
+test('declined grain relief reduces local confidence and Han AI can answer its own village',()=>{
+ const s=newHanGame('han',{seed:49}),site=s.regions.find(r=>r.id==='chu'),village=princelyKingdom(s,'chu').dependentOutpost;
+ site.grain=0;village.population=850;village.foodStock=0;village.security=80;village.watchPost=true;
+ advancePrincelyKingdoms(s);
+ assert.equal(village.pendingPetition.kind,'food');
+ const before={grain:s.factions.han.grain,satisfaction:village.satisfaction,loyalty:site.loyalty};
+ assert.equal(respondPrincelyCommunityPetition(s,'chu',village.id,'decline').ok,true);
+ assert.equal(s.factions.han.grain,before.grain);assert.equal(village.satisfaction,before.satisfaction-4);assert.equal(site.loyalty,before.loyalty-1);
+ advancePrincelyKingdoms(s);assert.equal(village.pendingPetition,null);
+
+ const foreign=newHanGame('wusun',{seed:49}),otherSite=foreign.regions.find(r=>r.id==='chu'),other=princelyKingdom(foreign,'chu').dependentCommunity;
+ for(const kingdom of Object.values(foreign.princelyKingdoms))for(const community of [kingdom.dependentCommunity,kingdom.dependentOutpost]){community.foodStock=8;community.security=80;community.watchPost=true}
+ otherSite.grain=0;other.population=1000;other.foodStock=0;
+ const control=loadHanSave(JSON.parse(JSON.stringify(foreign)));princelyKingdom(control,'chu').dependentCommunity.foodStock=8;
+ const logs=foreign.log.length;
+ advancePrincelyKingdoms(foreign);advancePrincelyKingdoms(control);
+ assert.equal(other.pendingPetition,null);assert.equal(other.lastPetitionDecision.kind,'food');
+ assert.equal(other.foodStock,2);assert.equal(foreign.factions.han.grain,control.factions.han.grain-2);assert.equal(foreign.factions.han.treasury,control.factions.han.treasury-4);
+ assert.equal(foreign.log.length,logs,'a foreign player receives no private Han village report');
+});
+
 test('declining a village petition costs satisfaction and cannot instantly create another request',()=>{
  const s=newHanGame('han',{seed:49}),entry=princelyKingdom(s,'chu'),village=entry.dependentOutpost;
  village.security=40;advancePrincelyKingdoms(s);

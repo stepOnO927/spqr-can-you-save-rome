@@ -80,9 +80,9 @@ function ensureDependentCommunity(s,entry,site,outer=false){
  community.security=clamp(Number.isFinite(community.security)?Math.round(community.security):fresh.security);
  community.watchPost=community.watchPost===true;
  const pending=community.pendingPetition;
- community.pendingPetition=!community.watchPost&&pending?.kind==='watch'&&validDate(s,pending.requested)?{kind:'watch',requested:{year:pending.requested.year,month:pending.requested.month}}:null;
+ community.pendingPetition=['watch','food'].includes(pending?.kind)&&(pending.kind!=='watch'||!community.watchPost)&&validDate(s,pending.requested)?{kind:pending.kind,requested:{year:pending.requested.year,month:pending.requested.month}}:null;
  const decided=community.lastPetitionDecision;
- community.lastPetitionDecision=['fund','decline'].includes(decided?.decision)&&validDate(s,decided)?{year:decided.year,month:decided.month,decision:decided.decision}:null;
+ community.lastPetitionDecision=['fund','decline'].includes(decided?.decision)&&validDate(s,decided)?{year:decided.year,month:decided.month,decision:decided.decision,...(['watch','food'].includes(decided.kind)?{kind:decided.kind}:{})}:null;
  entry[field]=community;
  return community;
 }
@@ -149,13 +149,15 @@ export function advancePrincelyKingdoms(s){
    if(eaten<need){community.satisfaction=clamp(community.satisfaction-3);site.loyalty=clamp(site.loyalty-1)}
    else if(community.foodStock>=3)community.satisfaction=clamp(community.satisfaction+1);
    if(community.security<30)community.satisfaction=clamp(community.satisfaction-1);
-   if(!community.watchPost&&!community.pendingPetition&&community.security<=50&&(!community.lastPetitionDecision||monthNumber(s)-community.lastPetitionDecision.year*12-community.lastPetitionDecision.month>=12)){
-    community.pendingPetition={kind:'watch',requested:{year:s.year,month:s.month}};
-    if(s.player==='han')log(s,['Village elders in %REGION% petition the Han court for a watch post.','%REGION%村社耆老奏请汉廷设置守望设施。'],{region:site.id,kind:'court'});
+   const petitionReady=!community.pendingPetition&&(!community.lastPetitionDecision||monthNumber(s)-community.lastPetitionDecision.year*12-community.lastPetitionDecision.month>=12);
+   if(petitionReady&&(eaten<need||!community.watchPost&&community.security<=50)){
+    const kind=eaten<need?'food':'watch';
+    community.pendingPetition={kind,requested:{year:s.year,month:s.month}};
+    if(s.player==='han')log(s,kind==='food'?['Hungry village elders in %REGION% petition the Han court for grain relief.','%REGION%村社缺粮，耆老奏请汉廷赈粮。']:['Village elders in %REGION% petition the Han court for a watch post.','%REGION%村社耆老奏请汉廷设置守望设施。'],{region:site.id,kind:'court'});
    }
   }
   if(s.player!=='han'){
-   const request=[entry.dependentCommunity,entry.dependentOutpost].find(community=>community.pendingPetition?.kind==='watch'&&community.security<=45);
+   const request=[entry.dependentCommunity,entry.dependentOutpost].find(community=>community.pendingPetition?.kind==='food')||[entry.dependentCommunity,entry.dependentOutpost].find(community=>community.pendingPetition?.kind==='watch'&&community.security<=45);
    if(request)applyCommunityPetition(s,site.id,request.id,'fund');
   }
   if(!entry.princeId)continue;
@@ -222,16 +224,24 @@ function applyCommunityPetition(s,regionId,communityId,decision){
  const entry=princelyKingdom(s,regionId),site=s.regions.find(region=>region.id===regionId);
  if(!entry)return {ok:false,reason:'kingdom'};
  const community=[entry.dependentCommunity,entry.dependentOutpost].find(item=>item?.id===communityId);
- if(!community?.pendingPetition||community.pendingPetition.kind!=='watch')return {ok:false,reason:'petition'};
+ if(!community?.pendingPetition||!['watch','food'].includes(community.pendingPetition.kind))return {ok:false,reason:'petition'};
  if(!['fund','decline'].includes(decision))return {ok:false,reason:'decision'};
+ const kind=community.pendingPetition.kind;
  if(decision==='fund'){
   if(site.siege)return {ok:false,reason:'siege'};
-  if(s.factions.han.treasury<8)return {ok:false,reason:'treasury'};
-  s.factions.han.treasury-=8;community.watchPost=true;community.security=clamp(community.security+12);community.satisfaction=clamp(community.satisfaction+3);site.loyalty=clamp(site.loyalty+1);
- }else community.satisfaction=clamp(community.satisfaction-3);
- community.pendingPetition=null;community.lastPetitionDecision={year:s.year,month:s.month,decision};
- if(s.player==='han')log(s,decision==='fund'?['The Han court funds a local watch post in %REGION% from its treasury.','汉廷拨国库为%REGION%村社设置守望设施。']:['The Han court declines a village watch-post petition in %REGION%.','汉廷驳回%REGION%村社守望设施奏请。'],{region:regionId,kind:'court'});
- return {ok:true,decision,cost:decision==='fund'?8:0,communityId};
+  if(kind==='food'){
+   if(community.foodStock>10)return {ok:false,reason:'capacity'};
+   if(s.factions.han.treasury<4)return {ok:false,reason:'treasury'};
+   if(s.factions.han.grain<2)return {ok:false,reason:'grain'};
+   s.factions.han.treasury-=4;s.factions.han.grain-=2;community.foodStock+=2;community.satisfaction=clamp(community.satisfaction+5);site.loyalty=clamp(site.loyalty+1);
+  }else{
+   if(s.factions.han.treasury<8)return {ok:false,reason:'treasury'};
+   s.factions.han.treasury-=8;community.watchPost=true;community.security=clamp(community.security+12);community.satisfaction=clamp(community.satisfaction+3);site.loyalty=clamp(site.loyalty+1);
+  }
+ }else{community.satisfaction=clamp(community.satisfaction-(kind==='food'?4:3));if(kind==='food')site.loyalty=clamp(site.loyalty-1)}
+ community.pendingPetition=null;community.lastPetitionDecision={year:s.year,month:s.month,decision,kind};
+ if(s.player==='han')log(s,kind==='food'?(decision==='fund'?['The Han court sends two grain batches from its own stores to a hungry village in %REGION%.','汉廷从实有粮仓拨两批粮，赈济%REGION%的缺粮村社。']:['The Han court declines a grain-relief petition in %REGION%.','汉廷驳回%REGION%村社的赈粮奏请。']):(decision==='fund'?['The Han court funds a local watch post in %REGION% from its treasury.','汉廷拨国库为%REGION%村社设置守望设施。']:['The Han court declines a village watch-post petition in %REGION%.','汉廷驳回%REGION%村社守望设施奏请。']),{region:regionId,kind:'court'});
+ return {ok:true,decision,kind,cost:decision==='fund'?(kind==='food'?4:8):0,grainCost:decision==='fund'&&kind==='food'?2:0,communityId};
 }
 
 export function respondPrincelyCommunityPetition(s,regionId,communityId,decision){
