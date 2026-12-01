@@ -10,7 +10,7 @@ const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_ACTIVE_MONTHS||36);
 assert.ok(Number.isInteger(months)&&months>=12&&months<=120);
 const policyIdea=process.env.SPQR_CAESAR_POLICY_IDEA||'';
-assert.ok(['','legion-training','tax-farming'].includes(policyIdea));
+assert.ok(['','legion-training','tax-farming','hardline-diplomacy'].includes(policyIdea));
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs',policyIdea?`caesar-active-${policyIdea}`:'caesar-active-browser');
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -217,7 +217,7 @@ try{
   if(await page.locator('.ending-achievements').count())break;
   if(month%6===5){
    await page.locator('#save').click();
-   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),owned=state.regions.filter(region=>region.owner==='caesar');return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:owned.length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,tax:state.factions.caesar.tax,stability:state.factions.caesar.stability,activeIdeas:Object.values(state.development.caesar.slots).flat().filter(Boolean),knownIdeas:state.development.caesar.knownIdeas,workshops:owned.filter(region=>region.buildings?.includes('workshop')).length,irrigation:owned.filter(region=>region.buildings?.includes('irrigation')).length,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
+   const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),owned=state.regions.filter(region=>region.owner==='caesar'),relations=Object.entries(state.relations).filter(([key])=>key.split(':').includes('caesar'));return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:owned.length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,tax:state.factions.caesar.tax,stability:state.factions.caesar.stability,relationAverage:relations.length?Math.round(relations.reduce((sum,[,value])=>sum+value,0)/relations.length):null,relationMin:relations.length?Math.min(...relations.map(([,value])=>value)):null,activeIdeas:Object.values(state.development.caesar.slots).flat().filter(Boolean),knownIdeas:state.development.caesar.knownIdeas,workshops:owned.filter(region=>region.buildings?.includes('workshop')).length,irrigation:owned.filter(region=>region.buildings?.includes('irrigation')).length,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1'))),budget=nationalBudget(saved,'caesar');
    snapshot.budget={tax:Math.round(budget.tax*10)/10,taxFarmingIncome:budget.taxFarmingIncome,armyUpkeep:Math.round(budget.armyUpkeep*10)/10,navyUpkeep:budget.navyUpkeep,buildingIncome:budget.buildingIncome,buildingUpkeep:budget.buildingUpkeep,projectedNet:budget.projectedNet,foodNet:budget.foodNet};
    snapshot.fleets=saved.naval.fleets.filter(fleet=>fleet.owner==='caesar').map(fleet=>({id:fleet.id,port:fleet.port,reserve:!!fleet.reserve,order:fleet.order?.kind||null,hull:fleet.hull}));

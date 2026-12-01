@@ -815,7 +815,7 @@ export function advanceDevelopment(s,log=()=>{}){
     for(const k of Object.keys(added))d.materials[k]=Math.min(100,d.materials[k]+added[k]);
     f.treasury-=Object.values(d.slots).reduce((n,slots)=>n+Math.max(0,slots.length-1)*IDEA_SLOT_ADMIN_UPKEEP,0)+taxReviewExpense(s,owner)+templeGuaranteeExpense(s,owner);
     const relationEffect=activeEffects(s,owner).relations||0;
-    if(relationEffect)for(const other of Object.keys(s.development).filter(id=>id!==owner&&!s.wars.some(w=>w.includes(owner)&&w.includes(id)))){
+    if(relationEffect&&s.month%3===0&&s.wars.some(w=>w.includes(owner)))for(const other of Object.keys(s.development).filter(id=>id!==owner&&!s.wars.some(w=>w.includes(owner)&&w.includes(id))&&!s.alliances.some(pair=>pair.includes(owner)&&pair.includes(id)))){
       const key=[owner,other].sort().join(':');s.relations[key]=Math.max(-100,Math.min(100,(s.relations[key]||0)+relationEffect));
     }
   }

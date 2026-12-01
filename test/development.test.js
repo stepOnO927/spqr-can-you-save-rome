@@ -18,6 +18,24 @@ import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('hardline diplomacy strains only unallied neutral courts during a war quarter',()=>{
+ const s=newGrandGame('caesar');
+ development(s,'caesar').slots.diplomacy[0]='hardline-diplomacy';
+ s.alliances.push(['caesar','mauretania']);
+ const outsider=relation(s,'caesar','parthia'),ally=relation(s,'caesar','mauretania'),enemy=relation(s,'caesar','senate');
+ s.month=2;advanceDevelopment(s);
+ assert.equal(relation(s,'caesar','parthia'),outsider,'a monthly global penalty would drain neutral relations too quickly');
+ s.month=3;advanceDevelopment(s);
+ assert.equal(relation(s,'caesar','parthia'),outsider-2);
+ assert.equal(relation(s,'caesar','mauretania'),ally,'an existing ally remains protected');
+ assert.equal(relation(s,'caesar','senate'),enemy,'the wartime opponent is not a neutral court');
+ const restored=upgradeSave(structuredClone(s)),peacetime=relation(restored,'caesar','parthia');
+ restored.wars=[];restored.month=6;advanceDevelopment(restored);
+ assert.equal(relation(restored,'caesar','parthia'),peacetime,'peace suspends the hardline penalty after reload');
+ assert.match(developmentPanel(s,'en','idea'),/Relations with non-allies \/ war quarter −2/);
+ assert.match(developmentPanel(s,'zh','idea'),/战时每季与非盟国关系 −2/);
+});
+
 test('national idea loyalty settles quarterly in every owned territory, including after a save reload',()=>{
  for(const [ideaId,expected] of [['public-legal-reference',2],['merchant-patronage',-1]]){
   const policy=newGame('senate');policy.wars=[];policy.factions.senate.treasury=500;
