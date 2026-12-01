@@ -499,6 +499,13 @@ test('a peaceful AI does not adopt needless tax farming and retires it before ol
  aiTurn(fresh,'bosporus');
  assert.notEqual(plans.adoption?.ideaId,'tax-farming','a solvent peacetime court must not buy a needless recurring local strain');
 
+ const emergency=upgradeSave(JSON.parse(JSON.stringify(fresh))),emergencyPlans=development(emergency,'bosporus');
+ emergencyPlans.adoption=null;emergencyPlans.knownIdeas.push('frontier-defense');emergencyPlans.slots.military[0]='frontier-defense';
+ emergency.factions.bosporus.treasury=200;
+ assert.ok(nationalBudget(emergency,'bosporus').projectedNet<0);
+ aiTurn(emergency,'bosporus');
+ assert.equal(emergencyPlans.adoption?.ideaId,'tax-farming','a healthy court may use the same policy to cover an actual deficit');
+
  const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'bosporus'),oldCourt=old.factions.bosporus;
  oldPlans.adoption=null;oldPlans.slots.economy[0]='tax-farming';oldCourt.treasury=60;
  const home=old.regions.find(r=>r.id==='bosporus');home.loyalty=50;home.civicSatisfaction=50;
@@ -508,6 +515,22 @@ test('a peaceful AI does not adopt needless tax farming and retires it before ol
  tick(old);tick(old);
  assert.equal(oldPlans.slots.economy[0],null);
  assert.ok(home.loyalty>=50&&home.civicSatisfaction>=50);
+
+ const pressured=upgradeSave(JSON.parse(JSON.stringify(fresh))),pressuredPlans=development(pressured,'bosporus');
+ pressuredPlans.adoption=null;pressuredPlans.knownIdeas.push('frontier-defense');
+ pressuredPlans.slots.military[0]='frontier-defense';pressuredPlans.slots.economy[0]='tax-farming';
+ pressured.factions.bosporus.treasury=200;
+ const threatened=pressured.regions.find(r=>r.id==='bosporus');threatened.loyalty=50;threatened.civicSatisfaction=50;
+ const currentNet=nationalBudget(pressured,'bosporus').projectedNet;
+ pressuredPlans.slots.economy[0]=null;
+ const withdrawalNet=nationalBudget(pressured,'bosporus').projectedNet;
+ pressuredPlans.slots.economy[0]='tax-farming';
+ assert.ok(currentNet>=0&&withdrawalNet<0,'removal creates a small cash deficit in this old campaign');
+ aiTurn(pressured,'bosporus');
+ assert.equal(pressuredPlans.adoption?.old,'tax-farming','a treasury reserve should allow exit before local revolt even with a temporary deficit');
+ tick(pressured);tick(pressured);
+ aiTurn(pressured,'bosporus');
+ assert.notEqual(pressuredPlans.adoption?.ideaId,'tax-farming','a cash deficit must not cause immediate readoption into distressed provinces');
 });
 
 test('a small peaceful court can invest its thin surplus and sustain a workshop after reload',()=>{
