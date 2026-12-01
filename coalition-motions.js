@@ -111,8 +111,14 @@ export function proposeCoalitionMotionsAI(s,{autoplayPlayer=false}={}){
   if(c.status!=='active'||date(s)-(c.start.year*12+c.start.month)<6||s.world?.coalitionMotions?.some(m=>m.coalitionId===c.id&&m.status==='voting'))continue;
   const candidates=c.parties.filter(id=>autoplayPlayer||id!==s.player).filter(id=>id!==c.leader&&(s.factions[id]?.treasury??0)>=2);
   if(c.kind==='political'){
-   const sponsor=c.parties.find(id=>(autoplayPlayer||id!==s.player)&&(s.factions[id]?.treasury??0)>=2&&relation(s,id,c.target)<-25);
-   if(sponsor)proposeCoalitionMotion(s,c.id,sponsor,'position',c.target,{policy:'oppose'});
+   const lastMotion=(Array.isArray(c.motions)?c.motions:[]).filter(m=>m.kind==='position').at(-1);
+   if(lastMotion&&date(s)-(lastMotion.year*12+lastMotion.month)<12)continue;
+   const sponsors=c.parties.filter(id=>(autoplayPlayer||id!==s.player)&&(s.factions[id]?.treasury??0)>=2);
+   const opponent=sponsors.find(id=>relation(s,id,c.target)<-25);
+   const conciliator=sponsors.find(id=>relation(s,id,c.target)>-5);
+   const sponsor=opponent||conciliator,policy=opponent?'oppose':'conciliate';
+   const lastResolution=Array.isArray(c.resolutions)?c.resolutions.at(-1):null;
+   if(sponsor&&lastResolution?.policy!==policy)proposeCoalitionMotion(s,c.id,sponsor,'position',c.target,{policy});
    continue;
   }
   const challenger=candidates.find(id=>relation(s,id,c.leader)<-15&&c.cohesion<55);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,estimatedStrength,upgradeSave,tick,isWar} from '../engine.js?v=world-main-merge-1';
 import {formCoalition,admitCoalitionMember,coalitionPoliticalInterest} from '../coalitions.js?v=world-main-merge-1';
 import {sendCoalitionInvitation,advanceCoalitionInvitations} from '../coalition-negotiations.js?v=world-main-merge-1';
-import {proposeCoalitionMotion,voteCoalitionMotion,advanceCoalitionMotions} from '../coalition-motions.js?v=world-main-merge-1';
+import {proposeCoalitionMotion,voteCoalitionMotion,advanceCoalitionMotions,proposeCoalitionMotionsAI} from '../coalition-motions.js?v=world-main-merge-1';
 import {coalitionCouncilHtml} from '../coalition-council-ui.js?v=world-main-merge-1';
 import {syncCoalitionMotionLetters,receivedMail} from '../epistulae.js?v=world-main-merge-1';
 import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
@@ -62,4 +62,13 @@ test('a political member may retain a non-aggression treaty with the diplomatic 
  const joined=admitCoalitionMember(s,formed.coalition.id,'caesar','mauretania',estimatedStrength);assert.ok(joined.ok,JSON.stringify(joined));
  assert.equal(formed.coalition.contributions.mauretania.policy,'diplomacy');assert.equal(s.agreements.at(-1).status,'active');
  assert.ok(!isWar(s,'mauretania','senate'));
+});
+test('AI political courts can reconcile after relations change without repeating recent positions',()=>{
+ const s=fixture();const formed=formCoalition(s,'egypt',['caesar','numidia'],'senate',estimatedStrength,{kind:'political',allowPlayer:true,consentingPlayer:true,consentingLeader:true,priorConsent:true});assert.ok(formed.ok);
+ s.month=12;proposeCoalitionMotionsAI(s);let motions=s.world.coalitionMotions.filter(m=>m.kind==='position');assert.equal(motions.length,1);assert.equal(motions[0].policy,'oppose');
+ s.year++;s.month=5;advanceCoalitionMotions(s);assert.equal(formed.coalition.resolutions.at(-1).policy,'oppose');
+ s.relations[key('egypt','senate')]=5;s.relations[key('numidia','senate')]=5;
+ s.month=6;proposeCoalitionMotionsAI(s);assert.equal(s.world.coalitionMotions.filter(m=>m.kind==='position').length,1);
+ s.year++;s.month=6;proposeCoalitionMotionsAI(s);motions=s.world.coalitionMotions.filter(m=>m.kind==='position');assert.equal(motions.length,2);assert.equal(motions[1].policy,'conciliate');
+ s.month=10;advanceCoalitionMotions(s);assert.equal(motions[1].status,'passed');assert.equal(formed.coalition.resolutions.at(-1).policy,'conciliate');assert.deepEqual(s.wars,[]);
 });
