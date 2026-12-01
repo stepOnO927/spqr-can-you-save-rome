@@ -43,8 +43,18 @@ export function createGameServer(){
     if(new URL(req.url,'http://localhost').pathname==='/han'){res.writeHead(308,{Location:'/han/'});res.end();return}
     if(new URL(req.url,'http://localhost').pathname==='/map-lab'){res.writeHead(308,{Location:'/map-lab/'});res.end();return}
     if(!pathname){res.writeHead(404);res.end('Not found');return}
-    const target=path.join(root===sourceRoot&&developmentVendor[pathname]?sourceRoot:root,
-      root===sourceRoot&&developmentVendor[pathname]?developmentVendor[pathname]:pathname.slice(1));
+    // These exact package files are a local preview implementation detail.
+    // They are not a general route into node_modules and need not pass the
+    // public-root realpath check used for user-selected paths below.
+    if(!process.env.SPQR_STATIC_ROOT&&developmentVendor[pathname]){
+      fs.readFile(path.join(sourceRoot,developmentVendor[pathname]),(error,data)=>{
+        if(error){res.writeHead(404);res.end('Not found');return}
+        res.writeHead(200,{'Content-Type':mime[path.extname(pathname)]||'application/octet-stream','Cache-Control':'no-cache'});
+        res.end(data);
+      });
+      return;
+    }
+    const target=path.join(root,pathname.slice(1));
     fs.realpath(target,(realError,realTarget)=>{
       const relative=realTarget&&path.relative(publicRoot,realTarget);
       if(realError||!relative||relative==='..'||relative.startsWith(`..${path.sep}`)||path.isAbsolute(relative)){res.writeHead(404);res.end('Not found');return}
