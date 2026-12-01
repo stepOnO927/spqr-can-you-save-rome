@@ -529,6 +529,9 @@ function showRegion(r){if(!r)return;const control=reportedControl(state,state.pl
 function renderLocalHud(){
  const city=localCampaignCity(state),f=state.factions[state.player],zh=lang==='zh',campaign=state.localCampaign;
  refreshLocalCityMarkers();updateMailButton();
+ const modeDetails=document.querySelector('#map-mode-details');
+ modeDetails.replaceChildren();
+ if(currentMapMode==='organization')renderOrganizationMapDetails(modeDetails);
  document.documentElement.lang=zh?'zh-CN':'en';
  const badge=document.querySelector('#training-badge');badge.hidden=true;
  const counsel=document.querySelector('#feather-counsel');counsel.hidden=true;
