@@ -89,6 +89,8 @@ try{
  assert.ok(external.every(host=>host==='s3.amazonaws.com'||host.endsWith('googleapis.com')||host.endsWith('gstatic.com')),`Unexpected external dependency: ${external.join(', ')}`);
  await page.locator('#start-free').click();
  const firstLanguage=await page.locator('html').getAttribute('lang');
+ assert.equal(await page.locator('#download-save').innerText(),firstLanguage==='zh-CN'?'↓ 导出存档':'↓ EXPORT SAVE');
+ assert.equal(await page.locator('#upload-save').innerText(),firstLanguage==='zh-CN'?'↑ 导入存档':'↑ IMPORT SAVE');
  assert.equal(await page.locator('.geo-label').count(),0,'The old Latin overlay must not duplicate physical labels');
  const overviewNames=async()=>Promise.all(['alps','apennines','adriatic','tyrrhenian'].map(id=>page.locator(`[data-physical-label="${id}"]`).textContent()));
  assert.deepEqual(await overviewNames(),firstLanguage==='zh-CN'?['阿尔卑斯山','亚平宁山脉','亚得里亚海','第勒尼安海']:['A L P E S','APENNINVS','MARE ADRIATICVM','MARE TYRRHENVM']);
@@ -181,8 +183,14 @@ try{
  await selectMapMode('terrain');
  assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Modern shoreline/:/现代海岸线/);
  assert.doesNotMatch(await page.locator('.legend').innerText(),/Coastal shelf|近岸浅海/,'Close zoom must not claim hidden bathymetry is visible');
+ assert.equal(await page.locator('#download-save').innerText(),firstLanguage==='zh-CN'?'↓ EXPORT SAVE':'↓ 导出存档');
+ assert.equal(await page.locator('#upload-save').innerText(),firstLanguage==='zh-CN'?'↑ IMPORT SAVE':'↑ 导入存档');
+ assert.equal(await page.locator('#transfer-legacy').innerText(),firstLanguage==='zh-CN'?'LEGACY HUB':'罗马遗产');
  await page.locator('#language').click();
  assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/现代海岸线/:/Modern shoreline/);
+ assert.equal(await page.locator('#download-save').innerText(),firstLanguage==='zh-CN'?'↓ 导出存档':'↓ EXPORT SAVE');
+ assert.equal(await page.locator('#upload-save').innerText(),firstLanguage==='zh-CN'?'↑ 导入存档':'↑ IMPORT SAVE');
+ assert.equal(await page.locator('#transfer-legacy').innerText(),firstLanguage==='zh-CN'?'罗马遗产':'LEGACY HUB');
  await page.locator('#language').click();
  for(let i=0;i<4;i++){await page.locator('#zoom-out').click();await page.waitForTimeout(450)}
  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getZoom()<6.65&&!map.isMoving()});
@@ -349,6 +357,7 @@ try{
  }
  assert.equal(external.includes('s3.amazonaws.com'),false,'Remaining regional terrain unexpectedly needed the network');
  const budgetLanguage=await page.locator('html').getAttribute('lang');
+ if(page.viewportSize().width<=600)await page.locator('#mobile-menu').click();
  await page.locator('#resources-help').click();assert.match(await page.locator('.national-budget').innerText(),budgetLanguage==='zh-CN'?/本土领地收入 · 游戏估算/:/Home domain dues · game estimate/);
  await page.locator('#language').click();assert.match(await page.locator('.national-budget').innerText(),budgetLanguage==='zh-CN'?/Home domain stores · game estimate/:/本土领地储粮 · 游戏估算/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'the translated budget must not overflow the screen');

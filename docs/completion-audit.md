@@ -1,5 +1,7 @@
 # SPQR independent-branch completion audit
 
+The atlas's portable-save controls now identify export and import directly in English and Chinese, with matching accessible labels; the adjacent Legacy link also translates after switching languages. The full 390-pixel offline atlas route passes both language states and save-control visibility. Further entry-screen and mobile art review remains open.
+
 The Public Works idea's generic house symbol has been replaced with a bridge-under-construction drawing, consistent with the cited Ilerda bridge episode. The regenerated 50-idea contact sheet was inspected. This one interpretive icon does not complete the wider historical illustration review.
 
 The latest ten-year postwar Senate browser continuation found and corrected an empirewide Public Works loyalty multiplier. Its quarterly loyalty gain now requires completed local civic infrastructure. From the same genuinely won but unfinalized save, paid research, construction and policy adoption ended with treasury 2,258 and average loyalty 72, versus 2,214 and 71 with no new orders. Before the repair the policy route reached 3,514 and average loyalty 100. Save reload, English/Chinese UI, 115 focused rules and the 120-month real-interface route pass; broader long-campaign pacing remains open.
