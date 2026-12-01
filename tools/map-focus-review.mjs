@@ -129,11 +129,19 @@ try{
  }
  if(customCenter&&trialZoom<=4.8&&width>=1000){
   const visibleLabels=await page.locator('.physical-label:not([hidden])').allTextContents();
-  assert.ok(visibleLabels.some(label=>/MARE INTERNVM|地中海/.test(label)),`the whole-basin atlas needs a Mediterranean label: ${visibleLabels}`);
-  assert.ok(visibleLabels.some(label=>/Black Sea|黑海/.test(label)),`the Black Sea should stay identifiable: ${visibleLabels}`);
+  assert.ok(visibleLabels.some(label=>preferredLanguage==='en'?/MARE INTERNVM.*Mediterranean Sea/i.test(label):/地中海/.test(label)),`the whole-basin atlas needs a recognizable Mediterranean label: ${visibleLabels}`);
+  assert.ok(visibleLabels.some(label=>preferredLanguage==='en'?/PONTVS EVXINVS.*Black Sea/i.test(label):/黑海/.test(label)),`the Black Sea should stay identifiable: ${visibleLabels}`);
+  const seaAnchors=await page.evaluate(async()=>{
+   const {map}=await import(document.querySelector('script[type="module"]').src);
+   return [['mediterranean-overview',[17.5,34.3]],['black-sea',[33,43.1]]].map(([id,position])=>({id,land:map.queryRenderedFeatures(map.project(position),{layers:['land-base']}).length}));
+  });
+  assert.ok(seaAnchors.every(anchor=>anchor.land===0),`the two overview water labels must stay over the GSHHG sea mask: ${JSON.stringify(seaAnchors)}`);
   const egypt=await page.evaluate(()=>{const a=document.querySelector('.leader-map-label[data-faction="egypt"]')?.getBoundingClientRect(),b=document.querySelector('.grand-site[data-site="egypt"]')?.getBoundingClientRect();return a&&b?{leader:{x:a.x,y:a.y,right:a.right,bottom:a.bottom},site:{x:b.x,y:b.y,right:b.right,bottom:b.bottom},overlap:a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom}:null});
   assert.ok(egypt&&!egypt.overlap,`Alexandria must not overlap the Egypt banner: ${JSON.stringify(egypt)}`);
   assert.equal(await page.locator('.leader-map-label[data-faction="egypt"]').getAttribute('data-anchor'),'t111','Egypt overview banner should use its held inland Memphis site');
+ }
+ if(customCenter&&Math.abs(customCenter[0]-33)<.01&&Math.abs(customCenter[1]-43.1)<.01&&trialZoom>=5.25&&trialZoom<7.4){
+  assert.equal((await page.locator('[data-physical-label="black-sea"]').innerText()).trim(),preferredLanguage==='en'?'Black Sea':'黑海');
  }
  await page.screenshot({path:resolve(output,`atlas-focus-after${suffix}.png`)});
  await page.keyboard.press('Escape');

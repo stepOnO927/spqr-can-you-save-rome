@@ -22,7 +22,7 @@ import {budgetHtml} from '../budget-ui.js?v=63';
 import republicanRoads from '../republican-roads.js?v=1';
 import {physicalStyle} from './physical-style.js?v=65';
 import {addSeaPaper} from './sea-paper.js?v=1';
-import {physicalLabels} from './physical-labels.js?v=14';
+import {physicalLabels} from './physical-labels.js?v=15';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
 import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, trainArmy, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=305';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=117';
@@ -217,7 +217,12 @@ const ancientPlaceMarkers=ancientPlaceLabels.map(label=>{
 });
 function refreshPhysicalLabels(){
  const zoom=map.getZoom?.()||0;
- for(const {label,element} of physicalLabelMarkers){element.textContent=lang==='en'&&zoom<7.4&&label.overviewEn?label.overviewEn:label[lang];element.hidden=currentMapMode==='maritime'&&label.kind==='sea'||zoom<(label.minZoom??7.4)||zoom>=(label.maxZoom??Infinity)}
+ for(const {label,element} of physicalLabelMarkers){
+  const overview=lang==='en'&&zoom<7.4&&label.overviewEn&&(!label.overviewSubtitle||zoom<5.25);
+  element.textContent=overview?label.overviewEn:label[lang];
+  if(overview&&label.overviewSubtitle){const subtitle=document.createElement('small');subtitle.textContent=label.en;element.append(subtitle)}
+  element.hidden=currentMapMode==='maritime'&&label.kind==='sea'||zoom<(label.minZoom??7.4)||zoom>=(label.maxZoom??Infinity);
+ }
  const rubicon=document.querySelector('.rubicon-label');if(rubicon){rubicon.textContent=lang==='zh'?'卢比孔河 · 约':'RVBICO · ~';rubicon.title=lang==='zh'?'古河道位置有争议；此处为约略区域。':'Approximate area; ancient course disputed'}
  for(const {label,element} of ancientPlaceMarkers){element.textContent=label[lang];element.hidden=zoom<label.minZoom}
  clipPhysicalLabels();

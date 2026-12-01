@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;600;700&display=swap');
 .physical-label{display:block;max-width:150px;pointer-events:none;text-align:center;white-space:nowrap;font:italic 600 15px Georgia,'Noto Serif SC',serif;letter-spacing:.08em;text-shadow:0 1px 2px #142925,0 0 9px #efe6c9}.physical-label[hidden]{display:none}.physical-label-sea{color:#d6e9df;text-shadow:0 1px 3px #163b45,0 0 10px #143a46}.physical-label-land{color:#725b42;text-shadow:0 1px 2px #e8dfc6,0 0 9px #f2e8c9}
+.physical-label-sea small{display:block;margin-top:2px;color:#e3eee5;font:700 9px/1.1 Manrope,'Microsoft YaHei',sans-serif;letter-spacing:.17em;text-transform:uppercase;text-shadow:0 1px 3px #113a43}
 .physical-label-island{color:#725b42;font-size:12px;letter-spacing:.13em;text-shadow:0 1px 1px #f3e8c7,0 0 5px #f2e5c4}
 .physical-label-lake{color:#e0ece3;font-size:12px;letter-spacing:.04em;text-shadow:0 1px 3px #17434b,0 0 8px #17434b}
 .physical-label-island{color:#604d38;font-size:13px;letter-spacing:.055em;text-shadow:0 1px 2px #f0e7cf,0 0 8px #eee3c8}
