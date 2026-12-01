@@ -67,8 +67,9 @@ test('AI political courts can reconcile after relations change without repeating
  const s=fixture();const formed=formCoalition(s,'egypt',['caesar','numidia'],'senate',estimatedStrength,{kind:'political',allowPlayer:true,consentingPlayer:true,consentingLeader:true,priorConsent:true});assert.ok(formed.ok);
  s.month=12;proposeCoalitionMotionsAI(s);let motions=s.world.coalitionMotions.filter(m=>m.kind==='position');assert.equal(motions.length,1);assert.equal(motions[0].policy,'oppose');
  s.year++;s.month=5;advanceCoalitionMotions(s);assert.equal(formed.coalition.resolutions.at(-1).policy,'oppose');
- s.relations[key('egypt','senate')]=5;s.relations[key('numidia','senate')]=5;
  s.month=6;proposeCoalitionMotionsAI(s);assert.equal(s.world.coalitionMotions.filter(m=>m.kind==='position').length,1);
- s.year++;s.month=6;proposeCoalitionMotionsAI(s);motions=s.world.coalitionMotions.filter(m=>m.kind==='position');assert.equal(motions.length,2);assert.equal(motions[1].policy,'conciliate');
+ s.year++;s.month=6;proposeCoalitionMotionsAI(s);assert.equal(s.world.coalitionMotions.filter(m=>m.kind==='position').length,1,'an adopted stance is not repeated after the cooldown');
+ s.relations[key('egypt','senate')]=5;s.relations[key('numidia','senate')]=5;
+ proposeCoalitionMotionsAI(s);motions=s.world.coalitionMotions.filter(m=>m.kind==='position');assert.equal(motions.length,2);assert.equal(motions[1].policy,'conciliate');
  s.month=10;advanceCoalitionMotions(s);assert.equal(motions[1].status,'passed');assert.equal(formed.coalition.resolutions.at(-1).policy,'conciliate');assert.deepEqual(s.wars,[]);
 });
