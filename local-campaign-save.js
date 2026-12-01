@@ -54,6 +54,14 @@ export function validPlayableCampaign(data){
   if(!Array.isArray(data.world.culturalLeagueOffers)||data.world.culturalLeagueOffers.length>100)return false;
   for(const o of data.world.culturalLeagueOffers)if(!o||!Number.isInteger(o.id)||!Object.hasOwn(data.factions,o.leader)||!Array.isArray(o.members)||o.members.length!==2||o.members.some(id=>!Object.hasOwn(data.factions,id))||!Object.hasOwn(TRADITIONS,o.tradition)||!Number.isInteger(o.remaining)||o.remaining<0||o.remaining>6||!['pending','accepted','refused','no_reply','lapsed'].includes(o.status))return false;
  }
+ if(data.world?.culturalLeagueMotions!==undefined){
+  if(!Array.isArray(data.world.culturalLeagueMotions)||data.world.culturalLeagueMotions.length>80)return false;
+  for(const m of data.world.culturalLeagueMotions)if(!m||!Number.isInteger(m.id)||typeof m.leagueId!=='string'||!['admission','leadership','expulsion','dissolution'].includes(m.kind)||!['voting','passed','rejected','lapsed'].includes(m.status)||!Object.hasOwn(data.factions,m.sponsor)||!Object.hasOwn(data.factions,m.target)||!Array.isArray(m.electorate)||m.electorate.length<3||m.electorate.length>5||new Set(m.electorate).size!==m.electorate.length||m.electorate.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(m.noticeAt)||!Number.isInteger(m.closesAt)||m.closesAt!==m.noticeAt+3)return false;
+ }
+ if(data.world?.culturalLeagueAdmissions!==undefined){
+  if(!Array.isArray(data.world.culturalLeagueAdmissions)||data.world.culturalLeagueAdmissions.length>100)return false;
+  for(const x of data.world.culturalLeagueAdmissions)if(!x||!Number.isInteger(x.id)||typeof x.leagueId!=='string'||!Object.hasOwn(data.factions,x.leader)||!Object.hasOwn(data.factions,x.target)||!['pending','accepted','refused','no_reply','lapsed'].includes(x.status)||!Number.isInteger(x.remaining)||x.remaining<0||x.remaining>6||!Number.isInteger(x.sent?.year)||!Number.isInteger(x.sent?.month)||x.sent.month<1||x.sent.month>12)return false;
+ }
  // Main now allows several established court starts. Keep those saves valid;
  // only a generated local-city campaign needs the extra site and envoy checks.
  if(data.scenario!=='local_city')return true;

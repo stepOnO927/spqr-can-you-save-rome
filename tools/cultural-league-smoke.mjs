@@ -30,6 +30,8 @@ try{
   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
   for(let i=0;i<4;i++){s.month++;advanceCulturalLeagueOffers(s,()=>.5)}
   if(s.world.culturalLeagues.length!==1)throw Error('Cultural charter did not form');
+  s.world.diplomaticKnowledge.egypt['contact:senate']={id:'contact:senate',kind:'agreement',status:'active',parties:['egypt','senate'],year:s.year,month:s.month};
+  for(const member of s.world.culturalLeagues[0].parties)s.relations[[member,'senate'].sort().join(':')]=80;
   s.month=6;advanceCulturalLeagues(s);
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
  });
@@ -43,8 +45,61 @@ try{
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.culturalLeagues[0].exchanges.length,1);
  assert.equal(saved.world.culturalLeagues[0].parties.length,3);
+ await page.locator('#map-mode-details [data-cultural-motion][data-motion-kind="admission"]').click();
+ assert.match(await page.locator('#map-mode-details').innerText(),/待表决/);
+ await page.locator('#save').click();
+ const ballot=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(ballot.world.culturalLeagueMotions[0].status,'voting');
+ await page.evaluate(async()=>{
+  const politics=await import('/cultural-league-politics.js'),s=JSON.parse(localStorage.getItem('spqr-save-1'));
+  for(let i=0;i<4;i++){s.month++;politics.advanceCulturalLeagueMotions(s)}
+  if(s.world.culturalLeagueMotions[0].status!=='passed'||s.world.culturalLeagueAdmissions.length!==1)throw Error('Admission vote did not pass');
+  for(let i=0;i<4;i++){s.month++;politics.advanceCulturalLeagueAdmissions(s,()=>.5)}
+  if(!s.world.culturalLeagues[0].parties.includes('senate'))throw Error('Member did not join after courier reply');
+  for(const member of ['galatia','bosporus'])s.relations[['senate',member].sort().join(':')]=-80;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+ });
+ await page.reload();await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
+ assert.match(await page.locator('#map-mode-details').innerText(),/Aegean Civic League/);
+ assert.match(await page.locator('#map-mode-details').innerText(),/元老院/);
+ await page.locator('#map-mode-details select[id^="cultural-expel-"]').selectOption('senate');
+ await page.locator('#map-mode-details [data-cultural-motion][data-motion-kind="expulsion"]').click();
+ await page.locator('#save').click();
+ const expulsion=await page.evaluate(async()=>{
+  const politics=await import('/cultural-league-politics.js'),s=JSON.parse(localStorage.getItem('spqr-save-1'));
+  for(let i=0;i<4;i++){s.month++;politics.advanceCulturalLeagueMotions(s)}
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+  return {motion:s.world.culturalLeagueMotions.at(-1).status,parties:s.world.culturalLeagues[0].parties};
+ });
+ assert.equal(expulsion.motion,'passed');assert.equal(expulsion.parties.includes('senate'),false);
+ await page.reload();await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
  await page.locator('#map-mode-details button').filter({hasText:'退出文化同盟'}).click();
  assert.doesNotMatch(await page.locator('#map-mode-details').innerText(),/Aegean Civic League/);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),core=await import('/cultural-leagues.js'),politics=await import('/cultural-league-politics.js'),s=newGame('senate');
+  s.world.diplomaticKnowledge.egypt={};
+  for(const id of ['galatia','bosporus','senate']){
+   s.world.diplomaticKnowledge.egypt[`contact:${id}`]={id:`contact:${id}`,kind:'agreement',status:'active',parties:['egypt',id],year:s.year,month:s.month};
+   s.relations[['egypt',id].sort().join(':')]=80;
+  }
+  for(const id of ['galatia','bosporus'])s.relations[['senate',id].sort().join(':')]=80;
+  if(!core.proposeCulturalLeague(s,'egypt',['galatia','bosporus'],'greek').ok)throw Error('Cannot prepare human invitation');
+  for(let i=0;i<4;i++){s.month++;core.advanceCulturalLeagueOffers(s,()=>.5)}
+  const c=s.world.culturalLeagues[0];if(!politics.proposeCulturalLeagueMotion(s,c.id,'egypt','admission','senate').ok)throw Error('Cannot prepare membership ballot');
+  for(let i=0;i<4;i++){s.month++;politics.advanceCulturalLeagueMotions(s)}
+  for(let i=0;i<2;i++){s.month++;politics.advanceCulturalLeagueAdmissions(s,()=>.5)}
+  if(s.world.culturalLeagueAdmissions[0].phase!=='awaiting_player')throw Error('Human invitation was not delivered');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});await page.locator('[data-tab="government"]').click();
+ assert.match(await page.locator('.rule-block').filter({hasText:'文化共同体增员邀请'}).innerText(),/元老院|文化共同体/);
+ await page.locator('[data-cultural-admission-answer][data-decision="accept"]').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const human=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(human.world.culturalLeagueAdmissions[0].playerDecision,'accepted');
+ assert.equal(human.world.culturalLeagues[0].parties.includes('senate'),false);
  assert.equal(errors.length,0,errors.join('\n'));
- console.log('Cultural league: campaign invitation, save, formation, dues, map and withdrawal passed');
+ console.log('Cultural league: campaign invitation, save, formation, dues, council admission and expulsion, map, withdrawal and human consent passed');
 }finally{await browser.close()}

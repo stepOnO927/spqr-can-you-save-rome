@@ -39,6 +39,8 @@ import {explorationEntries,explorationOutlineColor} from './exploration-map.js?v
 import {renameCoalition,leaveCoalition,answerCoalitionDefenseCall} from '../coalitions.js?v=world-main-merge-1';
 import {leaveCommercialLeague,setCommercialImportFocus} from '../commercial-leagues.js?v=city-league-2';
 import {leaveCulturalLeague} from '../cultural-leagues.js';
+import {proposeCulturalLeagueMotion,voteCulturalLeagueMotion} from '../cultural-league-politics.js';
+import {culturalLeagueCouncilHtml} from '../cultural-league-council-ui.js';
 import {proposeCommercialLeagueMotion} from '../commercial-league-politics.js?v=city-league-1';
 import {commercialLeagueCouncilHtml} from '../commercial-league-council-ui.js?v=world-main-merge-1';
 import {eligibleCoalitionAdmissionTargets,sendCoalitionAdmission} from '../coalition-admissions.js?v=world-main-merge-1';
@@ -304,7 +306,13 @@ function renderOrganizationMapDetails(host){
   const info=document.createElement('div'),tradition=TRADITIONS[selected.tradition]?.name[zh?1:0]||selected.tradition||'';
   info.innerHTML=`<strong>${esc(selected.name||selected.id)}</strong><p>${zh?'文化共同体':'Cultural league'} · ${esc(tradition)}</p><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(n(FACTIONS[id]?.short)||id)).join(zh?'、':', ')}</p><p>${zh?'召集者':'Coordinator'}: ${esc(n(FACTIONS[selected.leader]?.short)||selected.leader)} · ${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'} ${selected.cohesion}/100 · ${zh?'公库':'Reserve'} ${selected.reserve}¤ · ${zh?'每季每国会费':'Quarterly dues'} 1¤</p>`:''}<p>${zh?'成员保留各自的领土、军队与外交权。':'Members retain separate territories, armies and diplomacy.'}</p>`;
   box.append(info);
-  if(selected.own){const leave=document.createElement('button');leave.textContent=zh?'退出文化同盟':'LEAVE CULTURAL LEAGUE';leave.onclick=()=>{if(leaveCulturalLeague(state,selected.id,state.player).ok){renderHud();updateControl()}};box.append(leave)}
+  if(selected.own){
+   const council=document.createElement('div');council.innerHTML=culturalLeagueCouncilHtml(state,lang,id=>n(FACTIONS[id]?.short)||id,esc,selected.id);
+   council.querySelectorAll('[data-cultural-motion]').forEach(button=>button.onclick=()=>{const kind=button.dataset.motionKind,id=button.dataset.culturalMotion;if(kind==='dissolution'&&!button.dataset.confirmed){button.dataset.confirmed='true';button.textContent=zh?'确认提出解散表决':'CONFIRM DISSOLUTION PROPOSAL';return}const target=kind==='admission'?council.querySelector('#cultural-nominee-'+CSS.escape(id))?.value:kind==='expulsion'?council.querySelector('#cultural-expel-'+CSS.escape(id))?.value:state.player;const result=proposeCulturalLeagueMotion(state,id,state.player,kind,target);if(result.ok){renderHud();updateControl()}else{const p=document.createElement('p');p.textContent=zh?'无法提出议案。':'Could not propose motion.';council.append(p)}});
+   council.querySelectorAll('[data-cultural-vote]').forEach(button=>button.onclick=()=>{if(voteCulturalLeagueMotion(state,button.dataset.culturalVote,state.player,button.dataset.choice).ok){renderHud();updateControl()}});
+   box.append(council);
+   const leave=document.createElement('button');leave.textContent=zh?'退出文化同盟':'LEAVE CULTURAL LEAGUE';leave.onclick=()=>{if(leaveCulturalLeague(state,selected.id,state.player).ok){renderHud();updateControl()}};box.append(leave);
+  }
   host.append(box);return;
  }
  if(selected.type==='commercial'){
