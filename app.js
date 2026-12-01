@@ -235,7 +235,7 @@ function armyRationPanel(a){
 }
 function panel(){
   const r=region(state,selectedRegion),a=visibleArmyForPlayer(state,state.player,selectedArmy),control=r&&reportedControl(state,state.player,r.id),owner=control?.owner||'shared',fort=r&&reportedFortification(state,state.player,r.id),unknown=lang==='zh'?'未知':'Unknown',fortText=fort?(fort.band[0]===fort.band[1]?String(fort.band[0]):fort.band.join('–'))+(fort.source==='own'?'':` · ${lang==='zh'?'报告于':'reported'} ${campaignDate(fort.month,fort.year,lang)}${fort.stale?(lang==='zh'?' · 已过期':' · outdated'):''}`):unknown;
-  if(localCampaignCity(state)&&['map','government'].includes(tab))return localCouncilHtml(state,lang);
+  if(localCampaignCity(state)&&['map','government'].includes(tab))return localCouncilHtml(state,lang)+(tab==='government'?commercialLeaguesPanel()+commercialLeagueCouncilHtml(state,lang,labelFaction,esc):'');
   if(tab==='east'&&hanWorld(state))return eastPanel(state,{lang:lang==='zh'?1:0,selected:eastSelected});
   if(tab==='focus')return focusPanel(state,lang);
   if(tab==='plans')return plannerPanel(state,lang,selectedArmy);
