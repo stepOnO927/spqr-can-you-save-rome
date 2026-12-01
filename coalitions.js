@@ -25,6 +25,9 @@ export function initializeCoalitionCharters(s){
   c.admissions||=[];
   c.motions||=[];
   c.separatePeaces||=[];
+  // Earlier previews wrote every signed coalition copy as defensive. The
+  // charter kind is immutable, so repair only a signatory's held paper.
+  if(c.kind==='offensive')for(const records of Object.values(s.world?.diplomaticKnowledge||{})){const paper=records?.[c.id];if(paper?.participantCopy&&paper.kind==='coalition'&&paper.type==='defensive')paper.type='offensive'}
  }
  return s;
 }

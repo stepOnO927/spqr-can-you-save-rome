@@ -11,7 +11,7 @@ const treatyNames={non_aggression:['non-aggression agreement','互不侵犯条�
 function records(s,viewer){s.world.diplomaticKnowledge||={};return s.world.diplomaticKnowledge[viewer]||={}}
 export function treatyDocument(t,kind='agreement'){
  if(kind==='alliance')return {id:'alliance:'+t.slice(0,2).sort().join('|'),kind,type:'full',parties:t.slice(0,2),terms:copy(t[2]||{}),reference:t[2]?.reference||null,status:'active'};
- return {...copy(t),kind,type:kind==='coalition'?'defensive':t.type};
+ return {...copy(t),kind,type:kind==='coalition'?(t.kind||'defensive'):t.type};
 }
 export function rememberTreatyCopy(s,document,viewers=document.parties,{source='signed_copy'}={}){
  const d=copy(document);

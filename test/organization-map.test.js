@@ -4,6 +4,7 @@ import {newGame,estimatedStrength,upgradeSave} from '../engine.js?v=world-main-m
 import {formCoalition,renameCoalition,leaveCoalition} from '../coalitions.js?v=world-main-merge-1';
 import {knownOrganizations,organizationMapColor,organizationsForOwner} from '../map-lab/organization-map.js';
 import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
+import {knownTreatyDocuments,treatyDocument} from '../treaty-observation.js?v=treaty-observation-1';
 
 function joined(){
  const s=newGame('caesar');
@@ -32,7 +33,13 @@ test('an offensive charter remains distinct in the organization atlas after a sa
  assert.ok(result.ok,JSON.stringify(result));
  const saved=upgradeSave(structuredClone(s)),record=knownOrganizations(saved,'caesar')[0];
  assert.equal(record.type,'offensive');assert.equal(record.charter.purpose,'coordinate_campaign');
+ assert.equal(treatyDocument(saved.coalitions[0],'coalition').type,'offensive');
+ assert.equal(knownTreatyDocuments(saved,'caesar','coalition')[0].type,'offensive');
  assert.deepEqual(record.parties,['caesar','egypt','numidia']);
+ const oldPreview=structuredClone(s);oldPreview.world.diplomaticKnowledge.caesar[result.coalition.id].type='defensive';
+ oldPreview.world.diplomaticKnowledge.armenia||={};oldPreview.world.diplomaticKnowledge.armenia[result.coalition.id]={id:result.coalition.id,kind:'coalition',type:'defensive',status:'active',parties:['caesar','egypt','numidia'],year:s.year,month:s.month,participantCopy:false};
+ const migrated=upgradeSave(oldPreview);assert.equal(knownTreatyDocuments(migrated,'caesar','coalition')[0].type,'offensive');
+ assert.equal(migrated.world.diplomaticKnowledge.armenia[result.coalition.id].type,'defensive');
 });
 
 test('third party map uses only a dated report and respects the selected organization',()=>{
