@@ -37,6 +37,7 @@ try{
  assert.equal(new URL(page.url()).pathname,'/','Han starts in the integrated campaign view');
  await page.locator('#open-atlas').click();
  await page.waitForURL('**/map-lab/');
+ await page.locator('[data-theater="hanGuanzhong"]').waitFor({state:'attached'});
  assert.equal(await page.locator('[data-theater="hanGuanzhong"]').count(),1);
  assert.equal(await page.locator('[data-theater="shanshanOasis"]').count(),1);
  assert.match(await page.locator('.brief h1').innerText(),/关中/);
