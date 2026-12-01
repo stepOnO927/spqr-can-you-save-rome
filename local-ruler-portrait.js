@@ -23,7 +23,12 @@ export const localRulerPortraitUrl = id => `data:image/svg+xml,${encodeURICompon
 export function localCareerPortraitUrl(state, personId, viewer = state.player) {
   const person = state.world?.characters?.[personId];
   if (!person || person.faction !== viewer || viewer !== state.player || !person.localOrigin) return null;
-  const ruler = state.regions?.flatMap(region => region.localEntities || [])
-    .find(entity => entity.id === person.localOrigin && (entity.careerPersonId === personId || entity.rulerPersonId === personId));
-  return ruler?.ruler?.fictional && ruler.ruler.id ? localRulerPortraitUrl(ruler.ruler.id) : null;
+  const city = state.regions?.flatMap(region => region.localEntities || [])
+    .find(entity => entity.id === person.localOrigin);
+  if (!city) return null;
+  if ((city.careerPersonId === personId || city.rulerPersonId === personId) && city.ruler?.fictional && city.ruler.id)
+    return localRulerPortraitUrl(city.ruler.id);
+  const current = Object.values(city.civicOfficers || {}).some(office => office?.personId === personId);
+  const former = city.civicOfficeHistory?.some(office => office?.personId === personId);
+  return current || former ? localRulerPortraitUrl(personId) : null;
 }

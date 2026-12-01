@@ -73,6 +73,10 @@ try{
  assert.equal(officer.person.localOffice,'steward');assert.equal(officer.office.active,true);
  await page.locator('[data-local-officer-dossier="steward"]').click();
  assert.match(await page.locator('#command-detail').innerText(),/Fictional city steward/);
+ const officerPortrait=await page.evaluate(async id=>(await import('/local-ruler-portrait.js')).localRulerPortraitUrl(id),officer.office.personId);
+ const dossierPortrait=page.locator('#command-detail .character-card img').first();
+ await dossierPortrait.evaluate(async image=>{await image.decode();if(image.naturalWidth<72)throw Error('City officer dossier portrait failed to render')});
+ assert.equal(await dossierPortrait.getAttribute('src'),officerPortrait);
  assert.deepEqual(errors,[]);
  console.log('Generated city rulers and council officers have saved characters and dossiers; real adult-child succession and funded steward replacement preserve the host theater.');
 }finally{await browser.close()}
