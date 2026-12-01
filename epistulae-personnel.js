@@ -1,6 +1,6 @@
-import {CHARACTER_CATALOG} from './characters.js?v=faces-name-disagreement-1';
-import {createFictionalPerson,recordLifeEvent} from './dynasties.js?v=faces-name-disagreement-1';
-import {recordLegendEvidence} from './legend.js?v=names-of-legend-1';
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {createFictionalPerson,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
+import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');

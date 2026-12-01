@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js';
 import {startResearch,startConstruction} from '../inventions.js';
 import {initializeCivilization,commissionCulturalEvent,fundEducation,knownForeignSpecialists,inviteForeignSpecialist,specialistRoles,aiCivilization,advanceCivilization,settleRecruitmentTravel} from '../civilization.js';
-import {advancePersonalDiplomacy} from '../personal-diplomacy.js?v=faces-name-disagreement-1';
-import {createFictionalPerson} from '../dynasties.js?v=faces-name-disagreement-1';
-import {advanceReligion,religiousPolicy} from '../religion.js?v=faces-name-disagreement-1';
+import {advancePersonalDiplomacy} from '../personal-diplomacy.js?v=world-main-merge-1';
+import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
+import {advanceReligion,religiousPolicy} from '../religion.js?v=world-main-merge-1';
 
 const advance=(s,months)=>{for(let i=0;i<months;i++)tick(s)};
 

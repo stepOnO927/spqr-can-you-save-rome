@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,region} from '../engine.js?v=faces-name-disagreement-1';
-import {advanceReligion,religiousPolicy} from '../religion.js?v=faces-name-disagreement-1';
+import {newGame,upgradeSave,region} from '../engine.js?v=world-main-merge-1';
+import {advanceReligion,religiousPolicy} from '../religion.js?v=world-main-merge-1';
 import {TRADITIONS,dominantTradition,startingTraditions} from '../religious-demographics.js';
-import {renderTerritoryFacts} from '../map-lab/territory-facts.js?v=calendar-1';
+import {renderTerritoryFacts} from '../map-lab/territory-facts.js?v=world-main-merge-1';
 
 test('all campaign theaters have plausible game tradition weights and keep them in saves',()=>{
  const state=newGame('caesar'),han=newGame('han');

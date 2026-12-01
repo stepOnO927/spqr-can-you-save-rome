@@ -8,7 +8,7 @@ try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=faces-name-disagreement-1');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('senate');
   state.wars=[];
   for(const army of state.armies){army.move=null;army.siege=null}

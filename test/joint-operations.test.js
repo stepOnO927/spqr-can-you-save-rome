@@ -1,12 +1,12 @@
 import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,issueMilitaryOrder,estimatedStrength,tick} from '../engine.js?v=dossier-archive-1';
-import {createPlan,assignRole,approvePlan,advanceBattlePlans,planControlled} from '../battle-plans.js?v=dossier-archive-1';
-import {sendLetter,courierMonths,advanceMail} from '../epistulae.js?v=dossier-archive-1';
-import {observeControl,reportedControl} from '../control-intelligence.js?v=dossier-archive-1';
-import {observeDiplomacy} from '../diplomatic-knowledge.js?v=dossier-archive-1';
-import {jointPartners,proposeJointOperation,answerJointOperation,advanceJointOperations,releaseJointOperation,jointInvitations,proposeAiJointOperation} from '../joint-operations.js?v=joint-operations-1';
+import {newGame,upgradeSave,issueMilitaryOrder,estimatedStrength,tick} from '../engine.js?v=world-main-merge-1';
+import {createPlan,assignRole,approvePlan,advanceBattlePlans,planControlled} from '../battle-plans.js?v=world-main-merge-1';
+import {sendLetter,courierMonths,advanceMail} from '../epistulae.js?v=world-main-merge-1';
+import {observeControl,reportedControl} from '../control-intelligence.js?v=world-main-merge-1';
+import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
+import {jointPartners,proposeJointOperation,answerJointOperation,advanceJointOperations,releaseJointOperation,jointInvitations,proposeAiJointOperation} from '../joint-operations.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month,opts={sendLetter,courierMonths,estimatedStrength};
 function setup(){

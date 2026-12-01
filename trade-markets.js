@@ -1,13 +1,14 @@
-import {REGIONS,ROUTES} from './data.js?v=phase-x-1';
+import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {knownAgreement as activeAgreement,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
-import {sendAgreementProposal} from './agreement-negotiations.js?v=focus-agreement-consent-1';
-import {ROUTES as EURASIAN_ROUTES,REGIONS as EURASIAN_REGIONS} from './han/data.js?v=han-1';
-import {createFictionalPerson,recordLifeEvent} from './dynasties.js?v=faces-name-disagreement-1';
-import {generateFictionalName} from './fictional-names.js?v=faces-wheels-1';
-import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
-import {COMMODITIES,marketPrice,produceMarketGood} from './market-goods.js?v=faces-wheels-1';
-import {agriculturalDisruption,agriculturalProduction} from './war-economy.js?v=faces-wheels-1';
-import {merchantMarketObservation} from './trade-intelligence.js?v=faces-wheels-1';
+import {sendAgreementProposal} from './agreement-negotiations.js?v=world-main-merge-1';
+import {ROUTES as EURASIAN_ROUTES,REGIONS as EURASIAN_REGIONS} from './han/data.js?v=world-main-merge-1';
+import {createFictionalPerson,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
+import {generateFictionalName} from './fictional-names.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {COMMODITIES,marketPrice,produceMarketGood} from './market-goods.js?v=world-main-merge-1';
+import {agriculturalDisruption,agriculturalProduction} from './war-economy.js?v=world-main-merge-1';
+import {merchantMarketObservation} from './trade-intelligence.js?v=world-main-merge-1';
+import {commercialLeagueTradeAccess} from './commercial-leagues.js?v=city-league-2';
 export {COMMODITIES,marketPrice};
 export const TARIFF_POLICIES=Object.freeze({low:.02,standard:.05,high:.15});
 
@@ -19,6 +20,7 @@ const clamp=(n,low,high)=>Math.min(high,Math.max(low,n));
 const region=(s,id)=>s.regions.find(r=>r.id===id);
 const openingOwner=new Map(REGIONS.map(r=>[r.id,r.owner]));
 const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
+const tradeAccess=(s,a,b)=>!!activeAgreement(s,a,b,'trade')||commercialLeagueTradeAccess(s,a,b);
 // Reuse the existing Han map's roads. Only the endpoints that denote the
 // campaign's broader economic theaters are aliased; all other kingdoms keep
 // their own transit identities and never become Han or Parthian provinces.
@@ -38,9 +40,9 @@ export const tradeRouteName=(s,id)=>node(s,id)?.name||[id,id];
 const relationValue=(s,a,b)=>knownRelation(s,a,b);
 function permitted(s,owner,buyer,seller,network,viewer=null){
  if(!owner||owner===buyer||owner===seller)return true;
- if(viewer)return network==='silk'?relationValue(s,viewer,owner)>=-35:!!activeAgreement(s,viewer,owner,'trade');
+ if(viewer)return network==='silk'?relationValue(s,viewer,owner)>=-35:tradeAccess(s,viewer,owner);
  if(network==='silk')return relationValue(s,owner,buyer)>=-35&&relationValue(s,owner,seller)>=-35;
- return !!(activeAgreement(s,owner,buyer,'trade')&&activeAgreement(s,owner,seller,'trade'));
+ return tradeAccess(s,owner,buyer)&&tradeAccess(s,owner,seller);
 }
 
 function profile(r,good){
@@ -215,7 +217,7 @@ export function quoteTrade(s,{seller,buyer,origin,destination,commodity,quantity
  if(contractId&&(!contract||contract.status!=='active'||month(s)<contract.nextDueAt||month(s)>=contract.expiresAt||saleOrderId||bidPremium||['seller','buyer','origin','destination','commodity','quantity'].some(key=>contract[key]!==({seller,buyer,origin,destination,commodity,quantity})[key])))return {ok:false,reason:'contract'};
  if(saleOrderId&&(!sale||sale.status!=='open'||sale.seller!==seller||sale.origin!==origin||sale.commodity!==commodity||sale.available<quantity||buyer===seller))return {ok:false,reason:'unavailable'};
  if(buyer!==seller&&markets.exportRestrictions[seller]?.includes(commodity))return {ok:false,reason:'export_restricted'};
- if(atWar(s,seller,buyer)||seller!==buyer&&(!activeAgreement(s,buyer,seller,'trade')||encounter&&!activeAgreement(s,seller,buyer,'trade')))return {ok:false,reason:'access'};
+ if(atWar(s,seller,buyer)||seller!==buyer&&(!tradeAccess(s,buyer,seller)||encounter&&!tradeAccess(s,seller,buyer)))return {ok:false,reason:'access'};
  if(!sale&&stock.stock<quantity)return {ok:false,reason:'unavailable'};
  const route=routeFor(s,origin,destination,buyer,seller,{planFor:encounter?null:buyer});if(!route)return {ok:false,reason:'route'};
  const unitPrice=(contract?.unitPrice??sale?.unitPrice??marketPrice(markets.regions[origin],commodity))+bidPremium,price=unitPrice*quantity;
@@ -284,7 +286,7 @@ function advanceSupplyContracts(s,now){
  for(const contract of s.markets.supplyContracts){
   if(contract.status!=='active')continue;
   if(now>=contract.expiresAt){contract.status='completed';contract.endedAt=now;continue}
-  if(region(s,contract.origin)?.owner!==contract.seller||region(s,contract.destination)?.owner!==contract.buyer||!activeAgreement(s,contract.seller,contract.buyer,'trade')||atWar(s,contract.seller,contract.buyer)){
+  if(region(s,contract.origin)?.owner!==contract.seller||region(s,contract.destination)?.owner!==contract.buyer||!tradeAccess(s,contract.seller,contract.buyer)||atWar(s,contract.seller,contract.buyer)){
    contract.status='terminated';contract.endedAt=now;contract.endedReason='access_lost';continue;
   }
   if(now<contract.nextDueAt)continue;
@@ -415,7 +417,7 @@ export function advanceMarketDiplomacy(s,{autoplayPlayer=false}={}){
    if(deficit<=0)continue;
    for(const origin of s.regions){
     const seller=reportedControl(s,buyer,origin.id)?.owner||openingOwner.get(origin.id),key=[buyer,seller].sort().join(':');
-    if(!seller||seller==='rebels'||seller===buyer||seller===s.player&&!autoplayPlayer||!s.factions[seller]||activeAgreement(s,buyer,seller,'trade')||atWar(s,buyer,seller)||now<(diplomacy.nextAt[key]||-Infinity))continue;
+    if(!seller||seller==='rebels'||seller===buyer||seller===s.player&&!autoplayPlayer||!s.factions[seller]||tradeAccess(s,buyer,seller)||atWar(s,buyer,seller)||now<(diplomacy.nextAt[key]||-Infinity))continue;
     // Production potential is a public export reputation, not a reading of
     // the seller's current warehouse or concealed military resources.
 
@@ -452,9 +454,9 @@ export function advanceMarketAI(s,{autoplayPlayer=false}={}){
   if(markets.shipments.some(x=>x.buyer===buyer&&['traveling','blocked'].includes(x.status)))continue;
   const candidates=[];
   for(const destination of s.regions.filter(r=>r.owner===buyer)){
-   const treatyMarkets=s.regions.filter(r=>r.owner!==buyer&&r.owner!=='rebels'&&!!activeAgreement(s,buyer,r.owner,'trade'));
+   const treatyMarkets=s.regions.filter(r=>r.owner!==buyer&&r.owner!=='rebels'&&tradeAccess(s,buyer,r.owner));
    for(const origin of treatyMarkets){
-    const seller=origin.owner;if(seller===buyer||!s.factions[seller]||!activeAgreement(s,seller,buyer,'trade'))continue;
+    const seller=origin.owner;if(seller===buyer||!s.factions[seller]||!tradeAccess(s,seller,buyer))continue;
     for(const commodity of Object.keys(COMMODITIES)){
      if(['weapons','provisions'].includes(commodity)&&!s.wars.some(w=>w.includes(buyer)))continue;
      const need=markets.regions[destination.id].goods[commodity],supply=markets.regions[origin.id].goods[commodity];

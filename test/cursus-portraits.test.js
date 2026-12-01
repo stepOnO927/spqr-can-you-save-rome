@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {initializeCursus} from '../cursus-honorum.js?v=faces-name-disagreement-1';
-import {createFictionalPerson} from '../dynasties.js?v=faces-name-disagreement-1';
-import {assignCursusPortraits,fictionalPortraitKey,observedFictionalPortrait} from '../portrait-registry.js?v=missing-fate-privacy-1';
-import {cursusPortraitHtml,cursusPersonLabel} from '../map-lab/cursus-ui.js?v=faces-name-disagreement-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
+import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
+import {assignCursusPortraits,fictionalPortraitKey,observedFictionalPortrait} from '../portrait-registry.js?v=world-main-merge-1';
+import {cursusPortraitHtml,cursusPersonLabel} from '../map-lab/cursus-ui.js?v=world-main-merge-1';
+import {localCareerPortraitUrl,localRulerPortraitUrl} from '../local-ruler-portrait.js';
+import {renderGenealogy} from '../genealogy-ui.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 
 const expected=[['senate','Lucius Varro','fictional-cursus-lucius-varro'],['senate','Publius Varro','fictional-cursus-publius-varro'],['senate','Aulus Varro','fictional-cursus-aulus-varro'],['senate','Gaius Varro','fictional-cursus-gaius-varro'],['caesar','Lucius Varenus','fictional-cursus-lucius-varenus'],['caesar','Publius Varenus','fictional-cursus-publius-varenus'],['caesar','Aulus Varenus','fictional-cursus-aulus-varenus'],['caesar','Gaius Varenus','fictional-cursus-gaius-varenus']];
 const applicant=(s,faction,name)=>s.world.cursus.applicants.find(x=>x.faction===faction&&x.office==='consul'&&s.world.dynasties.catalog[x.id].name[0]===name);
@@ -38,3 +41,15 @@ test('political cards distinguish historical people from fictional candidates',(
  const s=newGame('caesar');initializeCursus(s);const id=applicant(s,'senate','Lucius Varro').id;
  assert.match(cursusPersonLabel(s,'caesar',true),/历史人物/);assert.match(cursusPersonLabel(s,id,true),/模拟人物/);assert.match(cursusPersonLabel(s,'caesar',false),/Historical person/);assert.match(cursusPersonLabel(s,id,false),/Simulated person/);
 });
+test('a recruited local chief keeps the same fictional portrait at court without disclosing it abroad',()=>{
+ const s=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:9}),chief=s.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.type==='strongman'&&entity.procedural&&entity.ruler?.fictional);
+ assert.ok(chief);const id=createFictionalPerson(s,{name:[...chief.ruler.name],faction:'caesar',birthYear:chief.ruler.birthYear,role:['Local chief','地方首领']});
+ s.world.characters[id].localOrigin=chief.id;chief.careerPersonId=id;
+ assert.equal(localCareerPortraitUrl(s,id),localRulerPortraitUrl(chief.ruler.id));
+ assert.ok(cursusPortraitHtml(s,id).includes(escUri(localRulerPortraitUrl(chief.ruler.id))));
+ assert.ok(renderGenealogy(s).includes(escUri(localRulerPortraitUrl(chief.ruler.id))));
+ assert.ok(!cursusPortraitHtml(s,id,true).includes(escUri(localRulerPortraitUrl(chief.ruler.id))));
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s)));assert.ok(cursusPortraitHtml(saved,id).includes(escUri(localRulerPortraitUrl(chief.ruler.id))));
+ saved.world.characters[id].faction='senate';assert.equal(localCareerPortraitUrl(saved,id),null);
+});
+const escUri=url=>url.replace(/&/g,'&amp;');

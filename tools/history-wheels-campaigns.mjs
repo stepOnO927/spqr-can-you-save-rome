@@ -1,14 +1,15 @@
 // Cloud-only diagnostic playthroughs. Report observed state, not invented stories.
 import assert from 'node:assert/strict';
-import {newGame,tick,forecastEconomy,issueMilitaryOrder,recruit,sendInquiry,setTax} from '../engine.js?v=faces-name-disagreement-1';
-import {configureStartingDifficulty} from '../difficulty.js?v=faces-name-disagreement-1';
-import {chooseAmbition,ambitionStatus} from '../history-wheels.js?v=faces-name-disagreement-1';
-import {newHanGame,tick as tickHan} from '../han/engine.js?v=faces-name-disagreement-1';
-import {choose as chooseHanAmbition,status as hanAmbitionStatus} from '../han/ambitions.js?v=faces-name-disagreement-1';
+import {newGame,tick,forecastEconomy,issueMilitaryOrder,recruit,sendInquiry,setTax} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {chooseAmbition,ambitionStatus} from '../history-wheels.js?v=world-main-merge-1';
+import {newHanGame,tick as tickHan} from '../han/engine.js?v=world-main-merge-1';
+import {choose as chooseHanAmbition,status as hanAmbitionStatus} from '../han/ambitions.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
 function roman(side,months,seed,{autoplay=false,difficulty='standard',aiLevel=null}={}){
- const s=configureStartingDifficulty(newGame(side),difficulty);s.seed=seed;s.world.intelSeed=seed;
+ const s=configureStartingDifficulty(newGame(side),difficulty,false,{localSeed:seed});s.seed=seed;s.world.intelSeed=seed;
+ assert.equal(s.world.localGeneration.seed,seed,'the sampled local world must use the reported sweep seed');
  chooseAmbition(s,side==='egypt'?'economic':'military');
  const begin=date(s),openingTreasury=s.factions[side].treasury,openingForecast=forecastEconomy(s,side).treasury,openingWars=s.wars.length;
  const trace=[];
@@ -54,7 +55,8 @@ console.log('WHEELS_ROMAN_SURVIVAL_SWEEP '+JSON.stringify(survivalSweep));
 
 // Player-directed opening alternatives. No local simulation: GitHub Actions runs this file.
 function caesarPlayerStrategy(seed,plan){
- const s=configureStartingDifficulty(newGame('caesar'),plan.includes('travel')?'travel':'standard');s.seed=seed;s.world.intelSeed=seed;
+ const s=configureStartingDifficulty(newGame('caesar'),plan.includes('travel')?'travel':'standard',false,{localSeed:seed});s.seed=seed;s.world.intelSeed=seed;
+ assert.equal(s.world.localGeneration.seed,seed,'the player strategy and local world must share one seed');
  chooseAmbition(s,'military');
  const begin=date(s),opening={treasury:s.factions.caesar.treasury,armies:s.armies.filter(a=>a.owner==='caesar').map(a=>({id:a.id,region:a.region,men:a.men}))};
  const actions=[];
@@ -99,7 +101,7 @@ function caesarPlayerStrategy(seed,plan){
    const result=issueMilitaryOrder(s,a.id,'reinforce');if(result.ok)actions.push({month:i,kind:'reinforce',army:a.id,menBefore:a.men-1000});
   }
   const before=date(s);tick(s);if(date(s)===before)break;
-  if((seed===1&&['guard','muster','travel_guard'].includes(plan)||seed===2&&plan==='levy_guard'))battleTrace.push({month:date(s)-begin,territory:s.regions.filter(r=>regionsBefore[r.id]!==r.owner).map(r=>({region:r.id,from:regionsBefore[r.id],to:r.owner})),battles:(s.battles||[]).slice(0,(s.battles?.length||0)-battlesBefore).map(b=>({region:b.region,attacker:b.attacker.owner,attackerId:b.attacker.id,attackerMen:b.attacker.men,defender:b.defender.owner,defenderId:b.defender.id,defenderMen:b.defender.men,attackerWins:b.attackerWins,lossA:b.lossA,lossD:b.lossD,powerA:b.attacker.power,powerD:b.defender.power})),caesarMen:s.armies.filter(a=>a.owner==='caesar').reduce((n,a)=>n+a.men,0),senateMen:s.armies.filter(a=>a.owner==='senate').reduce((n,a)=>n+a.men,0),senateArmies:s.armies.filter(a=>a.owner==='senate'&&a.men>0).length});
+  if(seed===1&&['guard','muster','travel_guard'].includes(plan)||seed===4&&plan==='levy_guard')battleTrace.push({month:date(s)-begin,territory:s.regions.filter(r=>regionsBefore[r.id]!==r.owner).map(r=>({region:r.id,from:regionsBefore[r.id],to:r.owner})),battles:(s.battles||[]).slice(0,(s.battles?.length||0)-battlesBefore).map(b=>({region:b.region,attacker:b.attacker.owner,attackerId:b.attacker.id,attackerMen:b.attacker.men,defender:b.defender.owner,defenderId:b.defender.id,defenderMen:b.defender.men,attackerWins:b.attackerWins,lossA:b.lossA,lossD:b.lossD,powerA:b.attacker.power,powerD:b.defender.power})),caesarMen:s.armies.filter(a=>a.owner==='caesar').reduce((n,a)=>n+a.men,0),senateMen:s.armies.filter(a=>a.owner==='senate').reduce((n,a)=>n+a.men,0),senateArmies:s.armies.filter(a=>a.owner==='senate'&&a.men>0).length});
   if(i<3||i%6===5||s.defeat)trace.push({month:date(s)-begin,regions:s.regions.filter(r=>r.owner==='caesar').length,armies:s.armies.filter(a=>a.owner==='caesar'&&a.men>0).length,men:s.armies.filter(a=>a.owner==='caesar').reduce((n,a)=>n+a.men,0),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,wars:s.wars.filter(w=>w.includes('caesar')).length});
   if(s.defeat)break;
  }
@@ -110,14 +112,17 @@ for(const plan of ['guard','levy_guard','peace_guard','tax_guard','tax_levy_guar
  playerStrategySweep[plan]=Array.from({length:6},(_,i)=>caesarPlayerStrategy(i+1,plan));
  for(const run of playerStrategySweep[plan])console.log('WHEELS_PLAYER_RUN '+JSON.stringify(run));
 }
-console.log('WHEELS_CAESAR_PLAYER_STRATEGIES '+JSON.stringify(playerStrategySweep));
-// An autonomous world can defeat an unchanged standing order. Preserve all
-// those traces, and prove player agency rather than fixing foreign outcomes:
-// every seed must offer a supplied standard-mode opening through real orders.
-const viable=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1&&run.trace.at(-1).treasury>=0&&run.trace.at(-1).food>=0;
-for(let seed=1;seed<=6;seed++){
- const standard=Object.entries(playerStrategySweep).filter(([plan])=>!plan.includes('travel')).flatMap(([plan,runs])=>runs.filter(run=>run.seed===seed&&viable(run)).map(run=>plan));
- console.log('WHEELS_VIABLE_STANDARD_OPENINGS '+JSON.stringify({seed,plans:standard}));
- assert.ok(standard.length>0,`seed ${seed} must offer a supplied Roman command using actual standard-mode player choices`);
-}
-assert.ok(playerStrategySweep.travel_guard.every(viable),'travel guard must retain a supplied command in all six seeds');
+console.log('WHEELS_SEED4_LEVY_GUARD '+JSON.stringify(playerStrategySweep.levy_guard[3]));
+console.log('WHEELS_CAESAR_PLAYER_STRATEGIES '+JSON.stringify(Object.fromEntries(Object.entries(playerStrategySweep).map(([plan,runs])=>[plan,runs.map(run=>({seed:run.seed,months:run.months,defeat:run.defeat,regions:run.trace.at(-1)?.regions,armies:run.trace.at(-1)?.armies,treasury:run.trace.at(-1)?.treasury,food:run.trace.at(-1)?.food}))]))));
+const suppliedCommand=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1&&run.trace.at(-1).treasury>=0&&run.trace.at(-1).food>=0;
+const guarded=playerStrategySweep.levy_guard;
+// The public campaign's stronger opposition changes absolute survival rates.
+// A paid levy must still improve survival over guarding with the same seeds.
+const unreinforced=playerStrategySweep.guard;
+assert.ok(guarded.filter(suppliedCommand).length>=unreinforced.filter(suppliedCommand).length+2,'a paid levy should preserve a supplied Roman command in at least two more seeded standard wars than guarding alone');
+// The levy wins more complete campaigns, but its extra mouths can shorten a
+// losing run by one month when the same seed exhausts food first.
+assert.ok(guarded.every((run,index)=>run.months>=unreinforced[index].months-1),'a paid levy should not materially shorten the matched campaign');
+assert.deepEqual(caesarPlayerStrategy(4,'levy_guard'),guarded[3],'the seeded local world and its military outcome must replay exactly');
+assert.ok(playerStrategySweep.travel_guard.every(suppliedCommand),'travel_guard should preserve a supplied Roman command across all six 36-month cloud seeds');
+

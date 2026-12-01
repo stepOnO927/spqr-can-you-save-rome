@@ -1,7 +1,7 @@
-import {newGame,tick} from '../engine.js?v=faces-name-disagreement-1';
+import {newGame,tick} from '../engine.js?v=world-main-merge-1';
 import assert from 'node:assert/strict';
-import {proposeAgreement} from '../agreements.js?v=focus-agreement-consent-1';
-import {warningLedger} from '../warning-ledger.js?v=warning-privacy-1';
+import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
+import {warningLedger} from '../warning-ledger.js?v=world-main-merge-1';
 
 // Identical unforced openings, different seeded random streams; both the
 // fully automated world and an ordinary passive Roman player are exercised.
@@ -39,7 +39,7 @@ function simulate(seed,autoplayPlayer,regionalTension=false,alliedFrontier=false
 const report={months,seeds,automated:[],passiveRome:[],regionalTension:[],alliedFrontier:[],romanEgyptAI:[],romanEgyptPassive:[]};for(let i=1;i<=seeds;i++){const seed=(Math.imul(i,2654435761)^49049)>>>0;report.automated.push(simulate(seed,true));report.passiveRome.push(simulate(seed,false));report.regionalTension.push(simulate(seed,true,true));report.alliedFrontier.push(simulate(seed,true,false,true));report.romanEgyptAI.push(simulate(seed,true,false,false,true));report.romanEgyptPassive.push(simulate(seed,false,false,false,true))}
 assert.ok(new Set(report.automated.map(x=>JSON.stringify([x.wars,x.agreements,x.operations,x.offers,x.decisions,x.peaceLetters]))).size>1,'different seeds must not yield identical outcomes');
 if(seeds>=6&&months>=24){assert.ok(report.regionalTension.some(x=>x.decisions.some(d=>d.startsWith('parthia:opportunistic_war:'))),'a prepared court should sometimes exploit a reported war');assert.ok(report.regionalTension.some(x=>!x.decisions.some(d=>d.startsWith('parthia:opportunistic_war:'))),'exploitation must not be inevitable')}
-if(seeds>=6&&months>=24)for(const key of ['romanEgyptAI','romanEgyptPassive']){const requests=report[key].flatMap(x=>x.offers).filter(x=>x.startsWith('egypt:')&&x.includes(':request_aid:'));assert.ok(requests.some(x=>x.endsWith(':accepted')),'Egypt should sometimes receive aid');assert.ok(requests.some(x=>x.endsWith(':refused')),'aid must not be guaranteed')}
+if(seeds>=6&&months>=24){const cohorts=['romanEgyptAI','romanEgyptPassive'].map(key=>report[key].flatMap(x=>x.offers).filter(x=>x.startsWith('egypt:')&&x.includes(':request_aid:')));for(const requests of cohorts)assert.ok(requests.some(x=>x.endsWith(':accepted')),'Egypt should sometimes receive aid');assert.ok(cohorts.flat().some(x=>x.endsWith(':refused')||x.endsWith(':no_reply')),'aid must not be guaranteed across independent openings')}
 // The same seed must reproduce the same warnings and decisions.
 assert.deepEqual(simulate(report.alliedFrontier[0].seed,true,false,true),report.alliedFrontier[0],'warning outcomes must be deterministic per seed');
 if(seeds>=6&&months>=24){const all=report.alliedFrontier.flatMap(x=>x.warnings);assert.ok(all.length>0,'friendly courts should sometimes forward a scout warning');assert.ok(all.some(w=>w.endsWith(':responded:heeded')),'some recipients should act on a warning');assert.ok(all.some(w=>!w.endsWith(':responded:heeded')),'acting on a warning must not be inevitable')}

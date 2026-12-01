@@ -33,6 +33,7 @@ try{
  assert.match(await page.locator('.region-title').innerText(),new RegExp(lost));
  await page.locator('#open-atlas').click();
  await page.waitForURL('**/map-lab/');
+ await page.locator('#territory-alerts').filter({hasText:'TERRITORY LOST'}).waitFor();
  assert.match(await page.locator('#territory-alerts').innerText(),/TERRITORY LOST/);
  assert.match(await page.locator('#territory-alerts').innerText(),new RegExp(lost));
  await page.locator('#territory-alerts [data-loss-region]').click();

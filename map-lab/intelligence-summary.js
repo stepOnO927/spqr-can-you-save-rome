@@ -1,4 +1,4 @@
-import {isDeliveredReport} from '../person-knowledge.js?v=faces-name-disagreement-1';
+import {isDeliveredReport} from '../person-knowledge.js?v=world-main-merge-1';
 // A presentation projection of one observer's reports, never the simulated court.
 const key=ids=>JSON.stringify([...new Set(ids||[])].sort());
 const observed=r=>{const year=r.observationYear??r.year,month=r.observationMonth??r.month;return Number.isFinite(year)&&Number.isInteger(month)?year*12+month:-Infinity};
@@ -15,4 +15,3 @@ export function leadershipIntelligence(state,viewer,target){
   lastVerified:verified?{year:verified.observationYear??verified.year,month:verified.observationMonth??verified.month}:null
  };
 }
-

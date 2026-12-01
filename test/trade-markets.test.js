@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,recruit,resolveBattle} from '../engine.js?v=faces-name-disagreement-1';
-import {proposeAgreement} from '../agreements.js?v=agreement-courier-1';
-import {COMMODITIES,initializeMarkets,quoteTrade,placeTradeOrder,advanceMarkets,proposeSupplyContract,cancelSupplyContract,grantMerchantPrivilege,activeMerchantPrivilege} from '../trade-markets.js?v=faces-import-legs-1';
-import {previewPersonTravel} from '../personal-diplomacy.js?v=faces-name-disagreement-1';
+import {newGame,upgradeSave,recruit,resolveBattle} from '../engine.js?v=world-main-merge-1';
+import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
+import {COMMODITIES,initializeMarkets,quoteTrade,placeTradeOrder,advanceMarkets,proposeSupplyContract,cancelSupplyContract,grantMerchantPrivilege,activeMerchantPrivilege} from '../trade-markets.js?v=world-main-merge-1';
+import {previewPersonTravel} from '../personal-diplomacy.js?v=world-main-merge-1';
 
 const deal=()=>{
  const s=newGame('armenia');s.relations['armenia:parthia']=45;

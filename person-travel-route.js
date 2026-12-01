@@ -1,11 +1,10 @@
-import {ROUTES} from './data.js?v=phase-x-1';
-import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 
-const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
-
-// A court plots civilian travel using its own reported control. A change on
+// A court plots personal travel using its own reported control. A change on
 // the road is checked against actual control when the traveler reaches it.
-export function personTravelRoute(s,person,owner,destination){
+export function personTravelRoute(s,person,owner,destination,purpose='civilian'){
  if(!person?.location||person.location===destination||!s.regions.some(r=>r.id===destination))return null;
  const distances={[person.location]:0},paths={[person.location]:[]},unvisited=new Set(s.regions.map(r=>r.id));
  while(unvisited.size){
@@ -13,7 +12,7 @@ export function personTravelRoute(s,person,owner,destination){
   if(!current)break;unvisited.delete(current);if(current===destination)break;
   for(const edge of ROUTES.filter(x=>x[0]===current||x[1]===current)){
    const next=edge[0]===current?edge[1]:edge[0],region=s.regions.find(r=>r.id===next);
-   if(!region||!unvisited.has(next)||atWar(s,owner,reportedControl(s,owner,next)?.owner))continue;
+   if(!region||!unvisited.has(next)||!nonMilitaryAccessStatus(s,owner,next,reportedControl(s,owner,next)?.owner,purpose).allowed)continue;
    const months=(edge[2]==='sea'?3:1)+(['hills','desert'].includes(region.terrain)?1:0)+(['frail','wounded'].includes(person.health)?1:0),distance=distances[current]+months;
    if(distances[next]===undefined||distance<distances[next]){distances[next]=distance;paths[next]=[...paths[current],{to:next,months,sea:edge[2]==='sea'}]}
   }

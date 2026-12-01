@@ -34,9 +34,12 @@ try{
  await page.locator('#faction-choice').selectOption('han');
  assert.equal(await page.locator('#faction-choice').inputValue(),'han');
  await page.locator('#start-campaign').click();
+ assert.equal(new URL(page.url()).pathname,'/','Han starts in the integrated campaign view');
+ await page.locator('#open-atlas').click();
  await page.waitForURL('**/map-lab/');
- await page.locator('[data-theater="hanGuanzhong"]').waitFor();
- await page.locator('[data-theater="shanshanOasis"]').waitFor();
+ await page.locator('[data-theater="hanGuanzhong"]').waitFor({state:'attached'});
+ assert.equal(await page.locator('[data-theater="hanGuanzhong"]').count(),1);
+ assert.equal(await page.locator('[data-theater="shanshanOasis"]').count(),1);
  assert.match(await page.locator('.brief h1').innerText(),/关中/);
  assert.match(await page.locator('#objectives').innerText(),/河西走廊/);
  await page.locator('#factions').click();
@@ -56,7 +59,7 @@ try{
  assert.match(await page.locator('#command-detail').innerText(),/8,500/);
  await page.locator('#lab-orders select').selectOption('hanHexi');
  assert.match(await page.locator('.preview-detail').innerText(),/河西走廊/);
- await page.locator('#lab-orders button').click();
+ await page.locator('#lab-orders button').first().click();
  await page.locator('#advance').click();
  await page.locator('#advance').click();
  await selectCapitalGuard();

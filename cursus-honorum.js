@@ -1,8 +1,8 @@
-import {initializeWorld,CHARACTER_CATALOG} from './characters.js?v=faces-name-disagreement-1';
-import {createFictionalPerson} from './dynasties.js?v=faces-name-disagreement-1';
-import {initializeOffices,appointOffice} from './office-system.js?v=faces-name-disagreement-1';
-import {assignCursusPortraits,assignSenatorPortraits} from './portrait-registry.js?v=missing-fate-privacy-1';
-import {generateFictionalName} from './fictional-names.js?v=faces-wheels-1';
+import {initializeWorld,CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
+import {initializeOffices,appointOffice} from './office-system.js?v=world-main-merge-1';
+import {assignCursusPortraits,assignSenatorPortraits} from './portrait-registry.js?v=world-main-merge-1';
+import {generateFictionalName} from './fictional-names.js?v=world-main-merge-1';
 
 const ROMAN=new Set(['caesar','senate']);
 const clamp=n=>Math.max(0,Math.min(100,Math.round(n)));
@@ -72,6 +72,7 @@ export function initializeCursus(s){
  const c=s.world.cursus;
  for(const key of ['magistrates','careers','obedience','senate','assemblies','foreignPosts','intel','networks','referrals','senatorTies','retired','referralSources','officeLastSeen','applicationDecisions'])c[key]||={};
  for(const key of ['pendingTerms','applicants','elections','endorsements','contacts','offers','advisers','investigations','reforms','proposals','senators','campaignActions','politicalReviews','retirements','termHistory','talentSearches','talents','cooperations','institutionalResponses','recommendations','appointmentHistory','applicationHistory','applicationReviews','curiateFormalities'])c[key]||=[];
+ for(const talent of s.world.localCareerTalents||[])if(person(s,talent.id)?.faction===talent.actor&&!c.talents.some(item=>item.id===talent.id))c.talents.push({...talent});
  if(!Object.keys(c.officeLastSeen).length)c.officeLastSeen=Object.fromEntries(Object.entries(s.world.offices||{}).map(([faction,posts])=>[faction,{...posts}]));
  for(const [actor,ids] of Object.entries(c.referrals)){c.referralSources[actor]||=[];for(const id of ids){if(c.referralSources[actor].some(x=>x.id===id))continue;const offer=c.offers.findLast(x=>x.actor===actor&&x.status==='accepted');if(offer)c.referralSources[actor].push({id,target:offer.target,from:offer.id,observed:{year:offer.year,month:offer.month},confidence:'legacy'})}}
  // Old saves did not record these relationship dimensions. A neutral

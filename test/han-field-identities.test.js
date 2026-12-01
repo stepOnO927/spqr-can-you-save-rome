@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newHanGame,loadHanSave,serialize} from '../han/engine.js?v=faces-name-disagreement-1';
-import {recruit,templatesFor} from '../han/military.js?v=han-1';
+import {newHanGame,loadHanSave,serialize} from '../han/engine.js?v=world-main-merge-1';
+import {recruit,templatesFor} from '../han/military.js?v=world-main-merge-1';
 import {CULTURAL_NAME_POOLS,fieldCulture,ensureFieldCommanders,createMarketMerchant} from '../han/field-identities.js';
-import {birthRecordValid} from '../han/dynasty.js?v=han-1';
+import {birthRecordValid} from '../han/dynasty.js?v=world-main-merge-1';
 import {ensureForeignRulers} from '../han/rulers.js';
 import {PERSON} from '../han/people.js';
 

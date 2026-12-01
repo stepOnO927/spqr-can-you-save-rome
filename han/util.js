@@ -1,5 +1,5 @@
 // Shared helpers for the Han DLC: deterministic randomness, dates, logging.
-import {campaignDate,campaignYear} from '../campaign-date.js?v=calendar-1';
+import {campaignDate,campaignYear} from '../campaign-date.js?v=world-main-merge-1';
 export const monthIndex=s=>s.year*12+s.month;
 export function roll(s,key,salt=0){let h=(s.seed^(monthIndex(s)*977)^salt)>>>0;for(const c of String(key))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h^=h>>>16;h=Math.imul(h,0x45d9f3b)>>>0;h^=h>>>16;return (h>>>0)/4294967296}
 export const clamp=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));

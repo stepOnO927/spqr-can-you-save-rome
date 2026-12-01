@@ -8,7 +8,7 @@ const errors=[];page.on('pageerror',error=>errors.push(error.message));
 try{
   await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
   const start=await page.evaluate(async()=>{
-    const {newGame}=await import('/engine.js?v=faces-name-disagreement-1');
+    const {newGame}=await import('/engine.js?v=world-main-merge-1');
     const egypt=newGame('egypt');
     localStorage.setItem('spqr-save-1',JSON.stringify(egypt));
     sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:newGame('caesar')}));
@@ -26,11 +26,13 @@ try{
   assert.notDeepEqual([afterCampaign.year,afterCampaign.month],[start.year,start.month]);
 
   await page.evaluate(async()=>{
-    const {newGame}=await import('/engine.js?v=faces-name-disagreement-1');
+    const {newGame}=await import('/engine.js?v=world-main-merge-1');
     sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:newGame('caesar')}));
   });
   await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#load').click()]);
+  await page.locator('#load').click();
+  assert.equal(new URL(page.url()).pathname,'/map-lab/');
+  assert.match(await page.locator('#selection-title').innerText(),/Campaign loaded|存档已读取/);
   await page.locator('#advance').click();
   await page.locator('#save').click();
   const afterAtlas=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));

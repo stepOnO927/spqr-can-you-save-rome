@@ -1,9 +1,9 @@
 import {advanceAgreementProposals} from '../agreement-negotiations.js?v=focus-agreement-consent-1';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {proposeAgreement} from '../agreements.js?v=agreement-courier-1';
-import {advanceMarketAI,advanceMarketDiplomacy,advanceMarkets,quoteTrade} from '../trade-markets.js?v=faces-import-legs-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
+import {advanceMarketAI,advanceMarketDiplomacy,advanceMarkets,quoteTrade} from '../trade-markets.js?v=world-main-merge-1';
 
 const tradeState=player=>{
  const s=newGame(player);s.relations['egypt:senate']=55;

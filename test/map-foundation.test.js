@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,region} from '../engine.js?v=faces-name-disagreement-1';
-import {renderTerritoryFacts} from '../map-lab/territory-facts.js?v=calendar-1';
+import {newGame,region} from '../engine.js?v=world-main-merge-1';
+import {renderTerritoryFacts} from '../map-lab/territory-facts.js?v=world-main-merge-1';
 
 test('territory record uses the actual friendly garrison and local food potential', () => {
  const s = newGame('caesar'), r = region(s, 'cisalpine');
@@ -31,4 +31,16 @@ test('theater record shows dated local migration in both languages without leaki
  assert.match(destination,/最近迁徙<\/span><b>237人 · 来自远高卢 · 公元前49年12月/);
  s.player='senate';const foreign=renderTerritoryFacts({state:s,territory:region(s,'gaul'),language:'en'});
  assert.match(foreign,/Recent migration<\/span><b>Unknown/);assert.doesNotMatch(foreign,/237 people/);
+});
+
+test('theater record distinguishes sourced outlines from navigation anchors in both languages',()=>{
+ const s=newGame('caesar');
+ const galatia=renderTerritoryFacts({state:s,territory:region(s,'galatia'),language:'en'});
+ const bosporus=renderTerritoryFacts({state:s,territory:region(s,'bosporus'),language:'zh'});
+ const illyricum=renderTerritoryFacts({state:s,territory:region(s,'illyricum'),language:'en'});
+ assert.match(galatia,/Historical outline source: Cliopatria v0\.2\.1 · 49 BCE–28 BCE/);
+ assert.match(bosporus,/历史轮廓来源: Cliopatria v0\.2\.1 · 公元前63年–公元67年/);
+ assert.match(galatia,/does not define an exact theater boundary or current control/);
+ assert.match(illyricum,/No sourced historical outline for this theater/);
+ assert.doesNotMatch(illyricum,/Cliopatria/);
 });

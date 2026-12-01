@@ -1,4 +1,4 @@
-import {isDeliveredReport,hasReportedNameConflict} from '../person-knowledge.js?v=faces-name-disagreement-1';
+import {isDeliveredReport,hasReportedNameConflict} from '../person-knowledge.js?v=world-main-merge-1';
 // Project identity presentation only from the viewer's own records. Historical
 // artwork is interpretive even when several reports agree on a name.
 export function identityKnowledge(s,id){
@@ -15,4 +15,3 @@ export function identityKnowledge(s,id){
  const reported=targets.some(k=>(k.reportedLeaders||[]).includes(id)||(k.commanderReports||[]).some(r=>isDeliveredReport(s,r)&&r.commanderId===id)||Object.values(k.sightings||{}).some(r=>isDeliveredReport(s,r)&&r.commanderId===id)||(k.reports||[]).some(mentions)||(k.reportArchive||[]).some(mentions));
  return {kind:reported?'reported':'unknown'};
 }
-

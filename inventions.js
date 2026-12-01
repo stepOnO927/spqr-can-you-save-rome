@@ -1,9 +1,9 @@
 // Campaign abstractions of documented ancient practices, not claims of first invention in 49 BCE.
 // Research unlocks a local project; only completed buildings affect the simulation.
-import {ROUTES} from './data.js?v=phase-x-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
 import {terrainFor,marchNeighbors} from './march-geography.js';
 import {specialistBonus} from './civilization.js';
-import {initializeMarkets} from './trade-markets.js?v=faces-import-legs-1';
+import {initializeMarkets} from './trade-markets.js?v=world-main-merge-1';
 
 const pair=(a,b)=>[a,b].sort().join(':');
 const sum=(items,key)=>items.reduce((n,x)=>n+(x[key]||0),0);

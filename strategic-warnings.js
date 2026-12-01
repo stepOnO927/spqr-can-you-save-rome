@@ -1,10 +1,10 @@
-import {campaignYear,campaignDate} from './campaign-date.js?v=calendar-1';
+import {campaignYear,campaignDate} from './campaign-date.js?v=world-main-merge-1';
+import {ROUTES,FACTIONS,REGIONS} from './data.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {knownAgreement as activeAgreement,knownAlliance,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
-import {ROUTES,FACTIONS,REGIONS} from './data.js?v=phase-x-1';
-import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
-import {reportedDiplomacy} from './diplomatic-knowledge.js?v=control-delivery-1';
-import {isDeliveredReport} from './person-knowledge.js?v=faces-name-disagreement-1';
-import {rememberPoliticalEvent,politicalMemoryAdjustment} from './political-memory.js?v=grand-chessboard-2';
+import {rememberPoliticalEvent,politicalMemoryAdjustment} from './political-memory.js?v=world-main-merge-1';
+import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 
 // Scout-based strategic warnings between friendly courts.
 // A sender may only forward a dated sighting from its own knowledge. The letter

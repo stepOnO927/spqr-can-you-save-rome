@@ -1,10 +1,10 @@
-import {politicalAmbition,improveLeaderTrust} from './conspiracies.js?v=faces-name-disagreement-1';
-import {initializeWorld,successorFor,assignSuccession,mauretanianSeatHolders,eligibleLiuImperial,CHARACTER_CATALOG,characterAgeRange,successionModel} from './characters.js?v=faces-name-disagreement-1';
-import {recordLifeEvent,dynastyRoll,personAge,createFictionalPerson} from './dynasties.js?v=faces-name-disagreement-1';
-import {generateFictionalName} from './fictional-names.js?v=faces-wheels-1';
-import {FACTIONS} from './data.js?v=phase-x-1';
-import {startDynasticWar} from './civil-war.js?v=faces-name-disagreement-1';
-import {courtNomineeName,recordLegendEvidence} from './legend.js?v=names-of-legend-1';
+import {politicalAmbition,improveLeaderTrust} from './conspiracies.js?v=world-main-merge-1';
+import {initializeWorld,successorFor,CHARACTER_CATALOG,characterAgeRange,successionModel,assignSuccession,mauretanianSeatHolders,eligibleLiuImperial} from './characters.js?v=world-main-merge-1';
+import {recordLifeEvent,dynastyRoll,personAge,isKnownAdult,createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {startDynasticWar} from './civil-war.js?v=world-main-merge-1';
+import {courtNomineeName,recordLegendEvidence} from './legend.js?v=world-main-merge-1';
+import {generateFictionalName} from './fictional-names.js?v=world-main-merge-1';
 
 const unable=c=>!c?.alive||!!c.missing||['seriously_ill','dying','deceased'].includes(c.health);
 const roman=faction=>faction==='caesar'||faction==='senate';

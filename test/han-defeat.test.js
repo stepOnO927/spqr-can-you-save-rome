@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newHanGame,tick,moveArmy,setTaxLevel,designateHeir,elevateEmpress,recommendOfficial,loadHanSave,serialize} from '../han/engine.js';
-import {advanceEasternMarkets,placeEasternTrade,quoteEasternTrade} from '../han/markets.js?v=faces-wheels-1';
+import {advanceEasternMarkets,placeEasternTrade,quoteEasternTrade} from '../han/markets.js?v=world-main-merge-1';
 import {marketReasonName} from '../han/market-ui.js';
-import {recruit,recruitQuote,saveTemplate} from '../han/military.js?v=han-1';
-import {propose,answerProposal,declareWar,answerRequest} from '../han/frontier.js?v=han-1';
-import {appoint,dismiss} from '../han/court.js?v=han-1';
+import {recruit,recruitQuote,saveTemplate} from '../han/military.js?v=world-main-merge-1';
+import {propose,answerProposal,declareWar,answerRequest} from '../han/frontier.js?v=world-main-merge-1';
+import {appoint,dismiss} from '../han/court.js?v=world-main-merge-1';
 
 test('a finalized Han campaign rejects core orders and preserves its saved result',()=>{
  let s=newHanGame('han',{seed:26});s.finalized={outcome:'defeat',reason:'army_collapse',year:s.year,month:s.month};

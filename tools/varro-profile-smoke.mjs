@@ -27,7 +27,7 @@ try{
  await page.locator('[data-character="varro"]').click();
  assert.match(await page.locator('#command-detail').innerText(),/Marcus Terentius Varro/);
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=faces-name-disagreement-1');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:newGame('han')}));
  });
  await page.reload({waitUntil:'domcontentloaded'});

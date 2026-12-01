@@ -1,4 +1,4 @@
-import {EURASIAN_FACTIONS} from './han/eurasia-data.js?v=han-2';
+import {EURASIAN_FACTIONS} from './han/eurasia-data.js?v=world-main-merge-1';
 
 // Original game UI interpretations, not reconstructions of ancient national flags.
 export const IDENTITIES = Object.freeze({

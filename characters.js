@@ -1,4 +1,4 @@
-import {INITIAL_ARMIES} from './data.js?v=phase-x-1';
+import {INITIAL_ARMIES} from './data.js?v=world-main-merge-1';
 export const CHARACTER_CATALOG = {
  caesar:{name:['Gaius Julius Caesar','盖乌斯·尤利乌斯·凯撒'],birth:[-102,-100],faction:'caesar',role:['Roman political and military leader','罗马政治与军事领袖'],culture:['Roman','罗马'],source:'https://www.britannica.com/biography/Julius-Caesar-Roman-ruler'},
  pompey:{name:['Gnaeus Pompeius Magnus','格奈乌斯·庞培'],birth:[-106,-106],faction:'senate',role:['Roman commander allied with the Senate','元老院方面的罗马统帅'],culture:['Roman','罗马'],source:'https://www.britannica.com/biography/Pompey-the-Great'},
@@ -76,15 +76,29 @@ export function eligibleLiuImperial(s,id,seen=new Set()){
 }
 export function successorFor(s,faction){
  const model=successionModel(faction,s);
+ // Republican succession requires a public office or military command.
+ const publicRoles=new Set(),cursus=s.world.cursus;
+ if(model==='republican_command'&&['caesar','senate'].includes(faction)){
+  for(const senator of cursus?.senators||[])if(senator.faction===faction&&!cursus.retired?.[senator.id])publicRoles.add(senator.id);
+  for(const terms of Object.values(cursus?.magistrates||{}))for(const term of terms||[])if(term.faction===faction&&!cursus.retired?.[term.id]&&term.startYear<=s.year&&term.endYear>=s.year)publicRoles.add(term.id);
+  for(const id of Object.values(s.world.offices?.[faction]||{}))publicRoles.add(id);
+  for(const post of Object.values(s.world.localGovernors||{}))if(post.faction===faction)publicRoles.add(post.person);
+  for(const army of s.armies||[])if(army.owner===faction&&army.men>0&&army.characterId)publicRoles.add(army.characterId);
+ }
  // Any established court can elevate a recorded local person. This includes
  // frontier kingdoms and newly formed states that have no fixed faction ID.
  const supportsOriginal=faction!=='rebels'&&!!s.factions[faction];
- const fictional=supportsOriginal?Object.values(s.world.characters).filter(c=>(s.world.dynasties?.catalog?.[c.id]||CHARACTER_CATALOG[c.id])?.fictional&&c.faction===faction&&!c.institutionalOnly&&!c.militaryOnly&&!['spy','envoy','courier','merchant'].includes(c.profession)&&c.birthYear!=null&&s.year-c.birthYear>=18&&(model!=='republican_command'||(c.influence??0)>=35)).map(c=>c.id):[];
+ const fictional=supportsOriginal?Object.values(s.world.characters).filter(c=>(s.world.dynasties?.catalog?.[c.id]||CHARACTER_CATALOG[c.id])?.fictional&&c.faction===faction&&!c.institutionalOnly&&!c.militaryOnly&&!['spy','envoy','courier','merchant'].includes(c.profession)&&c.birthYear!=null&&s.year-c.birthYear>=18&&(model!=='republican_command'||(c.influence??0)>=35&&(!['caesar','senate'].includes(faction)||publicRoles.has(c.id)||(c.influence??0)>=80))).map(c=>c.id):[];
  return [...new Set([...(SUCCESSORS[faction]||[]),...fictional])].filter(id=>s.world.characters[id]?.alive&&!s.world.characters[id].missing&&!s.world.characters[id].asylumHost&&s.world.characters[id].faction===faction&&!(s.world.leadership[faction]||[]).includes(id)&&!(model==='republican_command'&&s.world.cursus?.retired?.[id])&&(faction!=='han'||eligibleLiuImperial(s,id))).sort((a,b)=>(s.world.characters[b].influence??50)-(s.world.characters[a].influence??50));
 }
 // Separate offices survive ruler changes and remain stable across old saves.
 export function mauretanianSeatHolders(s){const seats=s.world?.constituentSeats?.mauretania||{};return {bocchus:seats.bocchus??'bocchus',bogud:seats.bogud??'bogud'}}
 export function assignSuccession(s,faction){
+ if(s.localCampaign?.id===faction){
+  const living=(s.world.leadership[faction]||[]).filter(id=>s.world.characters[id]?.alive&&s.world.characters[id]?.faction===faction);
+  s.world.leadership[faction]=living;
+  return living;
+ }
  const previous=s.world.leadership[faction]||[],current=previous.filter(id=>(s.world.characters[id]?.alive||s.world.characters[id]?.missing)&&s.world.characters[id].faction===faction&&(faction!=='han'||eligibleLiuImperial(s,id)));
  const model=successionModel(faction,s),imperial=['roman_principate','later_empire'].includes(model);
  if(model==='separate_kingdoms'){
@@ -125,7 +139,7 @@ export function assignSuccession(s,faction){
    // A court outsider's accession is a political change, not an invisible
    // continuation of the previous dynasty. Blood descendants retain the house.
    const d=s.world.dynasties,person=s.world.characters[next],oldHouse=d?.rulingHouses?.[faction];
-   if(d&&CHARACTER_CATALOG[next]?.fictional&&!['republican_command','liu_imperial'].includes(model)){
+   if(d&&(d.catalog?.[next]||CHARACTER_CATALOG[next])?.fictional&&!['republican_command','liu_imperial'].includes(model)){
     const descends=previous.some(id=>person.parents?.includes(id)||person.adoptiveParents?.includes(id));
     const newHouse=descends?oldHouse||person.familyId:person.familyId;
     if(oldHouse&&newHouse&&oldHouse!==newHouse){

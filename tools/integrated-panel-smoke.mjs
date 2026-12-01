@@ -6,7 +6,7 @@ const page=await browser.newPage({viewport:{width:1600,height:1000}});
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 try{
-  await page.goto(`${process.env.SPQR_URL||'http://127.0.0.1:5173'}/map-lab/`,{waitUntil:'domcontentloaded'});
+  await page.goto(`${(process.env.SPQR_URL||'http://127.0.0.1:5173').replace(/\/$/,'')}/map-lab/`,{waitUntil:'domcontentloaded'});
   await page.locator('#start-free').click();
   await page.locator('#map-mode').selectOption('satisfaction');
   const before=await page.locator('#turn-date').textContent();
@@ -43,6 +43,9 @@ try{
   }
   assert.deepEqual(errors,[]);
   console.log('Campaign affairs and mail stay in the map page and return the current simulation.');
+}catch(error){
+  console.error('Integrated panel context:',{url:page.url(),errors,frameUrl:page.frames().at(-1)?.url(),frameText:await page.frameLocator('#campaign-panel-frame').locator('body').innerText().catch(()=>null),handoff:await page.evaluate(()=>{try{const x=JSON.parse(sessionStorage.getItem('spqr-view-handoff-v1'));return x&&{target:x.target,player:x.state?.player}}catch{return null}})});
+  throw error;
 }finally{
   await browser.close();
 }

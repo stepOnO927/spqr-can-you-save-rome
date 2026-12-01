@@ -1,5 +1,5 @@
-import {campaignYear,campaignDate} from '../campaign-date.js?v=calendar-1';
-import {reportedControl} from '../control-intelligence.js?v=control-delivery-1';
+import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
+import {reportedControl} from '../control-intelligence.js?v=world-main-merge-1';
 
 // Preserve the observation date and provenance, not just the controller: a
 // traveler arriving now may describe an earlier and possibly mistaken sighting.
@@ -25,14 +25,15 @@ export function captureOwnOrders(state){
 export function ownOrderUpdates(before,state){
  const places=new Map(state.regions.map(r=>[r.id,r.name]));
  const label=id=>places.get(id)||['Unknown theater','未知战区'];
+ const siegeLabel=siege=>siege?.localEntityId?state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===siege.localEntityId)?.name||label(siege.region):label(siege?.region);
  return before.flatMap(old=>{
   if(!old.move&&!old.siege)return [];
   const current=state.armies.find(a=>a.id===old.id&&a.owner===state.player);
   if(!current)return [{name:old.name,kind:'unavailable'}];
   if(current.move)return [{name:old.name,kind:'marching',place:label(current.move.to),remaining:current.move.remaining}];
-  if(current.siege)return [{name:old.name,kind:'siege',place:label(current.siege.region),remaining:current.siege.remaining}];
+  if(current.siege)return [{name:old.name,kind:'siege',place:siegeLabel(current.siege),remaining:current.siege.remaining}];
   if(old.move&&current.region===old.move.to)return [{name:old.name,kind:'arrived',place:label(current.region)}];
-  if(old.siege&&state.regions.some(r=>r.id===old.siege.region&&r.owner===state.player))return [{name:old.name,kind:'siege_complete',place:label(old.siege.region)}];
+  if(old.siege&&(old.siege.localEntityId?state.regions.some(region=>region.localEntities?.some(entity=>entity.id===old.siege.localEntityId&&entity.controller===state.player)):state.regions.some(r=>r.id===old.siege.region&&r.owner===state.player)))return [{name:old.name,kind:'siege_complete',place:siegeLabel(old.siege)}];
   return [{name:old.name,kind:'ended',place:label(current.region)}];
  });
 }

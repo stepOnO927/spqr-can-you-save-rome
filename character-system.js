@@ -1,19 +1,18 @@
+import {namedReportSubjects,reportedPersonalContacts,reportedPeople,isDeliveredReport,visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
+import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG,OPENING_LEADERS,initializeWorld,assignSuccession,ageRange,characterAgeRange} from './characters.js?v=world-main-merge-1';
+import {settleInheritance,dynastyRoll,assignFictionalFieldCommander,createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
+import {generateFictionalName} from './fictional-names.js?v=world-main-merge-1';
+import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
+import {deriveGovernment,validSuccessionPlan} from './governance.js?v=world-main-merge-1';
+import {potentialConspirators} from './conspiracies.js?v=world-main-merge-1';
+import {knownDynasticFactions,startDynasticWar} from './civil-war.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {canHoldOffice,localGovernor} from './office-system.js?v=world-main-merge-1';
 import {knownRelation,knownAgreement,knownAlliance,knownTreatyDocuments} from './treaty-observation.js?v=treaty-observation-1';
-import {namedReportSubjects,reportedPersonalContacts,reportedPeople,isDeliveredReport,visiblePersonName} from './person-knowledge.js?v=faces-name-disagreement-1';
-import {recordLegendEvidence} from './legend.js?v=names-of-legend-1';
-import {CHARACTER_CATALOG,OPENING_LEADERS,initializeWorld,assignSuccession,ageRange,characterAgeRange} from './characters.js?v=faces-name-disagreement-1';
-import {settleInheritance,dynastyRoll,assignFictionalFieldCommander,createFictionalPerson} from './dynasties.js?v=faces-name-disagreement-1';
-import {generateFictionalName} from './fictional-names.js?v=faces-wheels-1';
-import {FACTIONS,ROUTES} from './data.js?v=phase-x-1';
-import {deriveGovernment,validSuccessionPlan} from './governance.js?v=faces-name-disagreement-1';
-import {potentialConspirators} from './conspiracies.js?v=faces-name-disagreement-1';
-import {knownDynasticFactions,startDynasticWar} from './civil-war.js?v=faces-name-disagreement-1';
-import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
-import {canHoldOffice,localGovernor} from './office-system.js?v=faces-name-disagreement-1';
-
-import {activeModifiers} from './inventions.js?v=mission-discount-1';
-import {registerMissionPersonnel} from './epistulae-personnel.js?v=faces-name-disagreement-1';
-export {reportedPersonName,visiblePersonName} from './person-knowledge.js?v=faces-name-disagreement-1';
+import {activeModifiers} from './inventions.js?v=world-main-merge-1';
+import {registerMissionPersonnel} from './epistulae-personnel.js?v=world-main-merge-1';
+export {reportedPersonName,visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
 const names=(ids,lang)=>ids.map(id=>CHARACTER_CATALOG[id]?.name[lang]).filter(Boolean).join(lang?'、':', ');
 // A visual impression is less precise than the historical birth estimate.
 // Unknown birth dates remain unknown, rather than becoming invented ages.
@@ -539,18 +538,16 @@ export function relieveIncapacitatedCommanders(s){
  initializeWorld(s);for(const unit of s.armies){const person=s.world.characters[unit.characterId];if(!person)continue;const personName=CHARACTER_CATALOG[person.id]?.name||['Unidentified person','身份未记录的人物'];const lost=!person.alive||person.health==='deceased'||!!person.missing,ill=['seriously_ill','dying'].includes(person.health);if(!lost&&!ill)continue;if(!lost)person.location=unit.region;unit.characterId=null;const replacement=assignFictionalFieldCommander(s,unit);if(!lost&&unit.owner===s.player&&replacement)notify(s,`${personName[0]} cannot command because of simulated illness; ${CHARACTER_CATALOG[replacement].name[0]} takes over.`,`${personName[1]}因游戏中的重病无法指挥，暂由${CHARACTER_CATALOG[replacement].name[1]}接替。`,{characterId:replacement})}
 }
 
-// Searches have the same chance of failure for living and deceased people.
-// An independent stream prevents the unseen outcome from perturbing other events.
+// Searches can fail for living and deceased people alike. A separate stream
+// prevents hidden results from changing unrelated random events.
 function missingSearchRoll(s,person){
  const missing=person.missing;if(!Number.isInteger(missing.searchSeed)){let h=((s.seed??1)^0x5d167a3b)>>>0;for(const ch of `${person.id}:${missing.year??0}:${missing.month??0}`)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;missing.searchSeed=h}
  missing.searchSeed=(Math.imul(missing.searchSeed,1664525)+1013904223)>>>0;return missing.searchSeed/4294967296;
 }
-// Search routes use the public theater graph, not hidden enemy control.
 function missingSearchDestination(s,person){
  const queue=[person?.missing?.origin],seen=new Set(queue);for(let i=0;i<queue.length;i++){const id=queue[i],r=s.regions.find(x=>x.id===id);if(r?.owner===person.faction)return r;for(const edge of ROUTES){const next=edge[0]===id?edge[1]:edge[1]===id?edge[0]:null;if(next&&!seen.has(next)){seen.add(next);queue.push(next)}}}return null;
 }
 export function hasMissingSearchDestination(s,id){const person=s.world?.characters?.[id];return !!person?.missing&&!!missingSearchDestination(s,person)}
-// The same action is offered regardless of the person's hidden condition.
 export function fundMissingSearch(s,id){
  initializeWorld(s);const person=s.world.characters[id],missing=person?.missing,f=s.factions[s.player];
  if(!missing||person.faction!==s.player||!f)return {ok:false,reason:'unavailable'};
@@ -566,7 +563,7 @@ export function advanceMissingCommanders(s){
   if(s.year===missing.year&&s.month===missing.month)continue;
   missing.remaining=Math.max(0,(Number.isFinite(missing.remaining)?missing.remaining:3)-1);if(missing.remaining)continue;
   const destination=missingSearchDestination(s,person);if(!destination)continue;
-  const searchChance=missing.searchFunded ? .6 : .3;delete missing.searchFunded;
+  const searchChance=missing.searchFunded?.6:.3;delete missing.searchFunded;
   if(missingSearchRoll(s,person)>=searchChance){missing.remaining=3;if(person.faction===s.player)notify(s,`The search for ${personName[0]} produced no conclusive news; it will continue.`,`对${personName[1]}的搜寻暂无线索；搜寻将继续。`,{characterId:person.id});continue}
   if(!person.alive){
    // A successful search confirms the death; only then do public effects occur.
@@ -593,7 +590,7 @@ export function observeArmies(s){
    (k.sightingHistory||=[]).unshift({...old,checkedYear:s.year,checkedMonth:s.month});k.sightingHistory=k.sightingHistory.slice(0,30);delete k.sightings[id];
   }
   for(const unit of s.armies){if(unit.owner===viewer||unit.move||!s.knowledge[viewer]?.[unit.owner]||!visible(unit.region))continue;
-   const k=s.knowledge[viewer][unit.owner],commanderId=CHARACTER_CATALOG[unit.characterId]?unit.characterId:null,observedName=CHARACTER_CATALOG[commanderId]?.name,commanderName=Array.isArray(observedName)&&observedName.length===2&&observedName.every(x=>typeof x==='string'&&x.trim())?[...observedName]:null;k.sightings[unit.id]={id:unit.id,name:[...unit.name],owner:unit.owner,region:unit.region,year:s.year,month:s.month,commanderId,...(commanderName?{commanderName:[...commanderName]}:{}),strengthBand:[Math.max(0,Math.floor(unit.men*.7/1000)*1000),Math.max(1000,Math.ceil(unit.men*1.3/1000)*1000)],...(unit.formation?.profile?{profile:unit.formation.profile}:{})};
+   const k=s.knowledge[viewer][unit.owner],catalog=s.world?.dynasties?.catalog?.[unit.characterId]||CHARACTER_CATALOG[unit.characterId],commanderId=catalog?unit.characterId:null,observedName=catalog?.name,commanderName=Array.isArray(observedName)&&observedName.length===2&&observedName.every(x=>typeof x==='string'&&x.trim())?[...observedName]:null;k.sightings[unit.id]={id:unit.id,name:[...unit.name],owner:unit.owner,region:unit.region,year:s.year,month:s.month,commanderId,...(commanderName?{commanderName:[...commanderName]}:{}),strengthBand:[Math.max(0,Math.floor(unit.men*.7/1000)*1000),Math.max(1000,Math.ceil(unit.men*1.3/1000)*1000)],...(unit.formation?.profile?{profile:unit.formation.profile}:{})};
    if(commanderId){k.commanderReports=(k.commanderReports||[]).filter(r=>r.commanderId!==commanderId||r.armyId!==unit.id);k.commanderReports.unshift({commanderId,...(commanderName?{commanderName:[...commanderName]}:{}),armyId:unit.id,armyName:[...unit.name],region:unit.region,year:s.year,month:s.month});k.commanderReports=k.commanderReports.slice(0,30)}
   }
  }

@@ -1,15 +1,16 @@
+import {storedCorrespondentName,isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG,successionModel,HISTORICAL_BIO,ageRange,leadershipTitle} from './characters.js?v=world-main-merge-1';
+import {personAge,isKnownMinor,isKnownAdult,proposeMarriage,adoptHeir,makeWill,revokeWill,resolveInheritanceDispute,nominateGuardian,requestFamilyResources,reportedDynasticContacts,offerForeignMarriage,requestClaimantAsylum,offerFamilyAccord,retryEstateTransfer,reclaimEstateTransfer,retryEstateRulingNotice} from './dynasties.js?v=world-main-merge-1';
+import {deriveGovernment,secureRegency,reformRomanGovernment,appointCoEmperor,successionCandidates,planSuccession,withdrawSuccessionPlan,validSuccessionPlan,eligibleDeputies,appointVacantRomanLeader} from './governance.js?v=world-main-merge-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {fictionalPortraitKey,proceduralPortraitSvg} from './portrait-registry.js?v=world-main-merge-1';
+import {visiblePersonName} from './character-system.js?v=world-main-merge-1';
+import {bindGenealogyPersonalActions} from './genealogy-personal-actions.js?v=world-main-merge-1';
+import {localAdministrator} from './office-system.js?v=world-main-merge-1';
+import {legendDossier,legendName,grantLegendHonor,EPITHETS} from './legend.js?v=world-main-merge-1';
+import {renderMissingSearch,bindMissingSearch} from './missing-search-ui.js?v=world-main-merge-1';
 import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
-import {isDeliveredReport} from './person-knowledge.js?v=faces-name-disagreement-1';
-import {CHARACTER_CATALOG,successionModel,HISTORICAL_BIO,leadershipTitle,ageRange} from './characters.js?v=faces-name-disagreement-1';
-import {personAge,isKnownMinor,isKnownAdult,proposeMarriage,adoptHeir,makeWill,revokeWill,resolveInheritanceDispute,retryEstateTransfer,reclaimEstateTransfer,retryEstateRulingNotice,nominateGuardian,requestFamilyResources,reportedDynasticContacts,offerForeignMarriage,requestClaimantAsylum,offerFamilyAccord} from './dynasties.js?v=faces-name-disagreement-1';
-import {deriveGovernment,secureRegency,reformRomanGovernment,appointCoEmperor,successionCandidates,planSuccession,withdrawSuccessionPlan,validSuccessionPlan,eligibleDeputies,appointVacantRomanLeader} from './governance.js?v=faces-name-disagreement-1';
-import {FACTIONS} from './data.js?v=phase-x-1';
-import {fictionalPortraitKey,proceduralPortraitSvg} from './portrait-registry.js?v=missing-fate-privacy-1';
-import {renderMissingSearch,bindMissingSearch} from './missing-search-ui.js?v=faces-name-disagreement-1';
-import {bindGenealogyPersonalActions} from './genealogy-personal-actions.js?v=faces-name-disagreement-1';
-import {visiblePersonName} from './character-system.js?v=faces-name-disagreement-1';
-import {storedCorrespondentName} from './person-knowledge.js?v=faces-name-disagreement-1';
-import {legendDossier,legendName,grantLegendHonor,EPITHETS} from './legend.js?v=names-of-legend-1';
+import {localCareerPortraitUrl} from './local-ruler-portrait.js';
 
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const name=(id,zh)=>CHARACTER_CATALOG[id]?.name?.[zh?1:0]||(String(id).startsWith('fictional:')?(zh?'身份未记录的人物':'Unidentified person'):id);
@@ -21,11 +22,14 @@ const officeLabel=(s,c,zh)=>{
  const office=Object.entries(s.world.offices?.[faction]||{}).find(([,person])=>person===c.id)?.[0];
  if(office)parts.push(({finance:["Finance officer","财务专员"],supply:["Supply officer","粮秣专员"],administration:["Administrator","政务专员"]}[office]||[office,office])[zh?1:0]);
  if(Object.values(s.world.localGovernors||{}).some(post=>post.person===c.id&&post.faction===faction))parts.push(zh?'地方行政官':'Local governor');
+ const settlementPost=Object.entries(s.world.localAdministrators||{}).find(([entityId,post])=>post.person===c.id&&post.faction===faction&&localAdministrator(s,entityId)===c.id);
+ if(settlementPost){const site=s.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===settlementPost[0]);parts.push(site?.type==='village'?(zh?'村落行政官':'Village administrator'):(zh?'城镇行政官':'Settlement administrator'))}
  if(s.armies.some(a=>a.owner===faction&&a.characterId===c.id&&a.men>0))parts.push(zh?'军队统帅':'Army commander');
  return parts.join(zh?'、':', ');
 };
 const portrait=(id,state)=>{
  if(!id.startsWith('fictional:'))return `./assets/portraits/${id}-128.jpg`;
+ const localArt=localCareerPortraitUrl(state,id);if(localArt)return localArt;
  const key=fictionalPortraitKey(state,id);
  if(key)return `./assets/portraits/${key}-128.jpg`;
  const svg=proceduralPortraitSvg(state,id);

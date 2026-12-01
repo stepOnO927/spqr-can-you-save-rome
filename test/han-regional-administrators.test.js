@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newHanGame,loadHanSave,tick} from '../han/engine.js?v=faces-name-disagreement-1';
+import {newHanGame,loadHanSave,tick} from '../han/engine.js?v=world-main-merge-1';
 import {ensureRegionalAdministrators,regionalAdministrationFactor,requestRegionalReplacement,advanceRegionalReplacements} from '../han/field-identities.js';
 import {courtPortraitSrc} from '../han/court-portrait.js';
-import {applyEffects,focusById} from '../han/focus.js?v=han-1';
-import {appoint,startAudit,knownAttributes} from '../han/court.js?v=han-1';
+import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
+import {appoint,startAudit,knownAttributes} from '../han/court.js?v=world-main-merge-1';
 
 test('Han commanderies begin with distinct saved original administrators and portraits',()=>{
  const s=newHanGame('han',{seed:49}),sites=s.regions.filter(r=>r.owner==='han'&&r.kind==='commandery');
@@ -33,9 +33,11 @@ test('regional competence changes real Han tax income and an audit spends treasu
 
 test('a converted kingdom gets a named administrator and conquest ends that appointment',()=>{
  const s=newHanGame('han',{seed:49}),site=s.regions.find(r=>r.id==='zhao');
- assert.equal(site.kind,'kingdom');assert.equal(site.administratorId,undefined);
+ assert.equal(site.kind,'kingdom');assert.equal(s.persons[site.administratorId].title[0],'Kingdom chancellor');
+ const chancellor=site.administratorId;
  applyEffects(s,'han',focusById('han','han_f3'));
  assert.equal(site.kind,'commandery');const first=site.administratorId;assert.ok(s.persons[first]?.alive);
+ assert.notEqual(first,chancellor);assert.equal(s.persons[chancellor].title[0],'Former kingdom chancellor');
  assert.equal(s.log.at(-1).who,first);assert.equal(s.persons[first].career[0].region,site.id);
  site.owner='wusun';ensureRegionalAdministrators(s);
  assert.equal(site.administratorId,null);assert.equal(s.persons[first].regionalOffice,null);assert.ok(s.persons[first].career.some(event=>event.kind==='regional_service_ended'));

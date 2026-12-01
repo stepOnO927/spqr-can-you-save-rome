@@ -5,7 +5,7 @@ import {createGameServer,publicPathname} from '../server.mjs';
 test('preview routes expose game pages and optimized assets',()=>{
  for(const [request,expected] of [
   ['/','/index.html'],['/han/','/han/index.html'],['/map-lab/','/map-lab/index.html'],
-  ['/inspector.html','/inspector.html'],['/engine.js?v=1','/engine.js'],
+  ['/inspector.html','/inspector.html'],['/engine.js?v=world-main-merge-1','/engine.js'],
   ['/han/play.js','/han/play.js'],['/map-lab/lab.css','/map-lab/lab.css'],
   ['/assets/portraits/arsinoe-128.jpg','/assets/portraits/arsinoe-128.jpg'],
   ['/assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2','/assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2'],

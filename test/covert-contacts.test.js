@@ -1,8 +1,8 @@
 import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,tick,queueMission} from '../engine.js?v=faces-name-disagreement-1';
-import {addReport,advanceOperations,contestLeadership,supportClaimant} from '../character-system.js?v=faces-name-disagreement-1';
+import {newGame,upgradeSave,tick,queueMission} from '../engine.js?v=world-main-merge-1';
+import {addReport,advanceOperations,contestLeadership,supportClaimant} from '../character-system.js?v=world-main-merge-1';
 // These tests pin pre-IMPERIUM subsystem behaviour with engineered random seeds;
 // they run with the expansion's AI layer switched off (world.imperium.enabled=false).
 const legacyIsolated=g=>{g.world.imperium={enabled:false};return g};

@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {FACTIONS} from '../han/data.js?v=han-1';
+import {FACTIONS} from '../han/data.js?v=world-main-merge-1';
 
 const base=process.env.SPQR_URL||'http://127.0.0.1:5173';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});

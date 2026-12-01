@@ -1,9 +1,9 @@
 import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,estimatedStrength,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {sendCoalitionInvitation,advanceCoalitionInvitations,answerCoalitionInvitation} from '../coalition-negotiations.js?v=faces-name-disagreement-1';
-import {receivedMail,replyToLetter,syncCoalitionLetters} from '../epistulae.js?v=faces-name-disagreement-1';
+import {newGame,estimatedStrength,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {sendCoalitionInvitation,advanceCoalitionInvitations,answerCoalitionInvitation} from '../coalition-negotiations.js?v=world-main-merge-1';
+import {receivedMail,replyToLetter,syncCoalitionLetters} from '../epistulae.js?v=world-main-merge-1';
 
 function setup(){
  const s=newGame('caesar');s.relations['caesar:egypt']=40;s.relations['egypt:numidia']=40;s.relations['egypt:senate']=-30;s.relations['numidia:senate']=-30;
@@ -15,10 +15,10 @@ function reply(s,choice){const letter=receivedMail(s).find(m=>m.context?.kind===
 
 test('invitation and confirmation travel before a consenting player pays or joins',()=>{
  let s=setup();const treasury=s.factions.caesar.treasury,wars=structuredClone(s.wars);step(s);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_offer').length,0);step(s);
- assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_offer').length,1);assert.ok(reply(s,'accept_coalition').ok);assert.equal(s.factions.caesar.treasury,treasury);assert.deepEqual(s.wars,wars);
+ assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_offer').length,1);assert.ok(receivedMail(s).find(m=>m.context?.kind==='coalition_offer').body[0].includes(s.world.coalitionInvitations[0].name));assert.ok(reply(s,'accept_coalition').ok);assert.equal(s.factions.caesar.treasury,treasury);assert.deepEqual(s.wars,wars);
  s=upgradeSave(structuredClone(s));step(s);step(s);assert.equal(s.factions.caesar.treasury,treasury);assert.equal(knownTreatyDocuments(s,'caesar','coalition').length,0);step(s);step(s);
- assert.equal(s.world.coalitionInvitations[0].status,'accepted');assert.equal(s.factions.caesar.treasury,treasury-5);assert.equal(s.coalitions[0].contributions.caesar.policy,'diplomacy');assert.deepEqual(s.wars,wars);
- const result=receivedMail(s).find(m=>m.context?.kind==='coalition_result');assert.ok(result);assert.deepEqual(result.created,s.world.coalitionInvitations[0].ratified);assert.ok(result.arrival>result.created.year*12+result.created.month);syncCoalitionLetters(s);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_result').length,1);
+ assert.equal(s.world.coalitionInvitations[0].status,'accepted');assert.equal(s.factions.caesar.treasury,treasury-5);assert.equal(s.coalitions[0].name,s.world.coalitionInvitations[0].name);assert.equal(s.coalitions[0].contributions.caesar.policy,'diplomacy');assert.deepEqual(s.wars,wars);
+ assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_result').length,1);syncCoalitionLetters(s);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_result').length,1);
 });
 test('lost invitations, refusals and insufficient resources never enroll the player',()=>{
  let s=setup();step(s,()=>0);step(s,()=>0);step(s);step(s);assert.equal(receivedMail(s).filter(m=>m.context?.kind==='coalition_offer').length,0);assert.equal(s.coalitions?.length||0,0);

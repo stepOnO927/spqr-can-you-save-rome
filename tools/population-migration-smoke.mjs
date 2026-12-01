@@ -8,8 +8,8 @@ try{
  await page.addInitScript(()=>{if(!localStorage.getItem('spqr-lang'))localStorage.setItem('spqr-lang','zh')});
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=faces-name-disagreement-1');
-  const {advanceReligion}=await import('/religion.js?v=faces-name-disagreement-1');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {advanceReligion}=await import('/religion.js?v=world-main-merge-1');
   const state=newGame('caesar');
   for(const region of state.regions)region.population.satisfaction=65;
   state.regions.find(region=>region.id==='gaul').population.satisfaction=10;

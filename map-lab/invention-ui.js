@@ -1,4 +1,4 @@
-import {MATERIALS,IDEAS,CATEGORIES,inventionState,canResearch,startResearch,canConstruct,startConstruction,canEquip,equipIdea,removeIdea,expandSlot,requestKnowledge,offerKnowledge,inviteScholars} from '../inventions.js?v=mission-discount-1';
+import {MATERIALS,IDEAS,CATEGORIES,inventionState,canResearch,startResearch,canConstruct,startConstruction,canEquip,equipIdea,removeIdea,expandSlot,requestKnowledge,offerKnowledge,inviteScholars} from '../inventions.js?v=world-main-merge-1';
 import {initializeCivilization,knownForeignSpecialists,commissionCulturalEvent,fundEducation,inviteForeignSpecialist} from '../civilization.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));

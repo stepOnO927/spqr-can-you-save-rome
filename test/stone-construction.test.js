@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {newHanGame,loadHanSave} from '../han/engine.js?v=faces-name-disagreement-1';
-import {MATERIALS,canConstruct,startConstruction} from '../inventions.js?v=mission-discount-1';
-import {placeTradeOrder,advanceMarkets} from '../trade-markets.js?v=faces-import-legs-1';
-import {placeEasternTrade,advanceEasternMarkets} from '../han/markets.js?v=faces-wheels-1';
-import {advanceDate} from '../han/util.js?v=han-1';
-import {COMMODITIES,marketPrice} from '../market-goods.js?v=faces-wheels-1';
-import {constructionMaterialText,inventionReason} from '../map-lab/invention-ui.js?v=mission-discount-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {newHanGame,loadHanSave} from '../han/engine.js?v=world-main-merge-1';
+import {MATERIALS,canConstruct,startConstruction} from '../inventions.js?v=world-main-merge-1';
+import {placeTradeOrder,advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
+import {placeEasternTrade,advanceEasternMarkets} from '../han/markets.js?v=world-main-merge-1';
+import {advanceDate} from '../han/util.js?v=world-main-merge-1';
+import {COMMODITIES,marketPrice} from '../market-goods.js?v=world-main-merge-1';
+import {constructionMaterialText,inventionReason} from '../map-lab/invention-ui.js?v=world-main-merge-1';
 
 test('bridge projects require a mapped river or river crossing before any funds are spent',()=>{
  const state=newGame('senate');state.inventions.senate.knownMaterial.push('bridges');

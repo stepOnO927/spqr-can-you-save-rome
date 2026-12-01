@@ -8,7 +8,7 @@ try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
  const opening=await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=faces-name-disagreement-1'),state=newGame('senate'),person=state.world.characters.pompey,army=state.armies.find(unit=>unit.characterId==='pompey');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),state=newGame('senate'),person=state.world.characters.pompey,army=state.armies.find(unit=>unit.characterId==='pompey');
   if(army){army.characterId=null;army.commander=['Unnamed officer','未具名军官']}
   person.location=null;person.missing={origin:'roma',remaining:3,year:state.year,month:state.month};
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));

@@ -1,6 +1,6 @@
-import {CHARACTER_CATALOG,initializeWorld,characterAgeRange} from './characters.js?v=faces-name-disagreement-1';
-import {officeOf} from './office-system.js?v=faces-name-disagreement-1';
-import {recordLifeEvent,assignFictionalFieldCommander} from './dynasties.js?v=faces-name-disagreement-1';
+import {CHARACTER_CATALOG,initializeWorld,characterAgeRange} from './characters.js?v=world-main-merge-1';
+import {officeOf} from './office-system.js?v=world-main-merge-1';
+import {recordLifeEvent,assignFictionalFieldCommander} from './dynasties.js?v=world-main-merge-1';
 
 // Theater-level appointments are simulated, not claims about historical commands.
 export function availableCommanders(s,armyId){

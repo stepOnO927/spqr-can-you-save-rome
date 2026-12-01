@@ -2,7 +2,7 @@ const fs=require('fs');
 const pc=require('polygon-clipping');
 const all=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const awmc=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
-const names={'Ptolemaic Kingdom':'egypt','Kingdom of Numidia':'numidia','Mauretania':'mauretania','Kingdom of Armenia':'armenia','Parthian Empire':'parthia'};
+const names={'Ptolemaic Kingdom':'egypt','Kingdom of Numidia':'numidia','Mauretania':'mauretania','Kingdom of Armenia':'armenia','Parthian Empire':'parthia','Galatia':'galatia','Cimmerian Bosporus':'bosporus'};
 const selected=all.features.filter(f=>f.properties.FromYear<=-49&&f.properties.ToYear>=-49&&(names[f.properties.Name]||f.properties.Name==='Roman Republic'));
 const multi=g=>g.type==='Polygon'?[g.coordinates]:g.coordinates;
 const roman=multi(selected.find(f=>f.properties.Name==='Roman Republic').geometry);

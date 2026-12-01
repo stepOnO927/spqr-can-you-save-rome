@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,region} from '../engine.js?v=faces-name-disagreement-1';
-import {MATERIALS,startResearch,startConstruction,advanceInventions,buildingModifiers,aiInnovation} from '../inventions.js?v=mission-discount-1';
-import {advanceReligion,religiousPolicy} from '../religion.js?v=faces-name-disagreement-1';
+import {newGame,upgradeSave,region} from '../engine.js?v=world-main-merge-1';
+import {MATERIALS,startResearch,startConstruction,advanceInventions,buildingModifiers,aiInnovation} from '../inventions.js?v=world-main-merge-1';
+import {advanceReligion,religiousPolicy} from '../religion.js?v=world-main-merge-1';
 
 test('a local ritual precinct takes research, material stock and time, then affects real population',()=>{
  let state=newGame('senate'),rome=region(state,'roma'),item=MATERIALS.find(x=>x.id==='ritual_precinct');

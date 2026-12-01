@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {createFictionalPerson,advanceDynasties} from '../dynasties.js?v=faces-name-disagreement-1';
-import {generateFictionalChildName} from '../fictional-names.js?v=faces-wheels-1';
-import {proceduralPortraitSvg,observedProceduralPortrait} from '../portrait-registry.js?v=missing-fate-privacy-1';
-import {appointOffice,dismissOffice} from '../office-system.js?v=faces-name-disagreement-1';
-import {addReport} from '../character-system.js?v=faces-name-disagreement-1';
-import {requestPersonalMeeting,advancePersonalDiplomacy} from '../personal-diplomacy.js?v=faces-name-disagreement-1';
-import {renderGenealogyDossier} from '../genealogy-ui.js?v=faces-name-disagreement-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {createFictionalPerson,advanceDynasties} from '../dynasties.js?v=world-main-merge-1';
+import {generateFictionalChildName} from '../fictional-names.js?v=world-main-merge-1';
+import {proceduralPortraitSvg,observedProceduralPortrait} from '../portrait-registry.js?v=world-main-merge-1';
+import {appointOffice,dismissOffice} from '../office-system.js?v=world-main-merge-1';
+import {addReport} from '../character-system.js?v=world-main-merge-1';
+import {requestPersonalMeeting,advancePersonalDiplomacy} from '../personal-diplomacy.js?v=world-main-merge-1';
+import {renderGenealogyDossier} from '../genealogy-ui.js?v=world-main-merge-1';
 
 test('new court actors retain reconstructed cultural identity without rewriting old saves',()=>{
  let s=newGame('caesar');

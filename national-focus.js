@@ -1,12 +1,12 @@
 import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
-import {FOCUS_TREES,TREE_ALIASES,BRANCHES,ICONS} from './imperium-focus-data.js?v=imperium-1';
-import {ROUTES,FACTIONS} from './data.js?v=phase-x-1';
-import {rememberPoliticalEvent} from './political-memory.js?v=grand-chessboard-2';
-import {sendAgreementProposal} from './agreement-negotiations.js?v=focus-agreement-consent-1';
-import {politicalAmbition,improveLeaderTrust} from './conspiracies.js?v=faces-name-disagreement-1';
-import {successionCandidates} from './governance.js?v=faces-name-disagreement-1';
-import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
-import {isDeliveredReport,sightingAge} from './person-knowledge.js?v=faces-name-disagreement-1';
+import {FOCUS_TREES,TREE_ALIASES,BRANCHES,ICONS} from './imperium-focus-data.js?v=world-main-merge-1';
+import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
+import {sendAgreementProposal} from './agreement-negotiations.js?v=world-main-merge-1';
+import {politicalAmbition,improveLeaderTrust} from './conspiracies.js?v=world-main-merge-1';
+import {successionCandidates} from './governance.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {isDeliveredReport,sightingAge} from './person-knowledge.js?v=world-main-merge-1';
 
 // IMPERIUM national focus engine. One primary focus per state progresses with
 // the monthly tick. Costs are paid when a focus starts and shown beforehand;

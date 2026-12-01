@@ -44,3 +44,28 @@ test('rejects invalid files and never overwrites full slots',()=>{
   assert.equal(result.skipped.length,2);
   assert.deepEqual(destination.entries(),{'spqr-save-1':'one','spqr-save-2':'two','spqr-save-3':'three'});
 });
+
+test('ordinary Roman saves validate a travelling nonplayer city defense envoy',()=>{
+  const state={player:'caesar',year:-49,month:4,regions:[{id:'narbo',localEntities:[{id:'city-a',type:'city_state',npcPeerDefenseOffer:{host:'city-b',remaining:2,lastAdvancedAt:-584}},{id:'city-b',type:'city_state'}]}],armies:[],factions:{caesar:{}}};
+  const destination=storage();
+  const bundle={format:'spqr-save-transfer',version:1,saves:{'spqr-save-1':JSON.stringify(state)}};
+  assert.deepEqual(importSaves(bundle,destination).imported,['spqr-save-1']);
+  const hostile=structuredClone(state);hostile.regions[0].localEntities[0].npcPeerDefenseOffer.host='__proto__';
+  const rejected=importSaves({format:'spqr-save-transfer',version:1,saves:{'spqr-save-2':JSON.stringify(hostile)}},destination);
+  assert.deepEqual(rejected.skipped,['spqr-save-2: invalid save']);
+  assert.equal(destination.getItem('spqr-save-2'),null);
+  const trading=structuredClone(state);delete trading.regions[0].localEntities[0].npcPeerDefenseOffer;
+  trading.regions[0].localEntities[0].npcPeerTradeOffer={host:'city-b',remaining:2,lastAdvancedAt:-584};
+  assert.deepEqual(importSaves({format:'spqr-save-transfer',version:1,saves:{'spqr-save-2':JSON.stringify(trading)}},destination).imported,['spqr-save-2']);
+  trading.regions[0].localEntities[0].npcPeerTradeOffer.host='__proto__';
+  assert.deepEqual(importSaves({format:'spqr-save-transfer',version:1,saves:{'spqr-save-3':JSON.stringify(trading)}},destination).skipped,['spqr-save-3: invalid save']);
+});
+
+test('import skips malformed league cargo and malformed nested Roman saves without writing a slot',()=>{
+  const destination=storage(),state={player:'caesar',year:-49,month:4,regions:[{id:'gaul'},{id:'narbo'}],armies:[],factions:{caesar:{},egypt:{}},world:{commercialLeagues:[{transfers:[{year:-49,month:4,from:'caesar',to:'egypt',food:3,price:2,transport:1,status:'transit',route:['gaul','missing'],remaining:2,blockedMonths:0,lastAdvancedAt:-584}]}]}};
+  const malformed={...state,scenario:'local_city',regions:[null],world:{commercialLeagues:[]},localCampaign:{id:'caesar'}};
+  const bundle={format:'spqr-save-transfer',version:1,saves:{'spqr-save-1':JSON.stringify(state),'spqr-save-2':JSON.stringify(malformed)}};
+  assert.deepEqual(importSaves(bundle,destination).skipped,['spqr-save-1: invalid save','spqr-save-2: invalid save']);
+  assert.equal(destination.getItem('spqr-save-1'),null);
+  assert.equal(destination.getItem('spqr-save-2'),null);
+});

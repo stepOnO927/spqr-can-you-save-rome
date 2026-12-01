@@ -1,17 +1,19 @@
 import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {createCharacterUI,historicalPortraitKey} from '../map-lab/character-ui.js?v=faces-name-disagreement-1';
-import {addReport,queueMission} from '../character-system.js?v=faces-name-disagreement-1';
-import {requestPersonalMeeting,advancePersonalDiplomacy} from '../personal-diplomacy.js?v=faces-name-disagreement-1';
-import {createFictionalPerson} from '../dynasties.js?v=faces-name-disagreement-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {createCharacterUI,historicalPortraitKey} from '../map-lab/character-ui.js?v=world-main-merge-1';
+import {addReport,queueMission} from '../character-system.js?v=world-main-merge-1';
+import {requestPersonalMeeting,advancePersonalDiplomacy} from '../personal-diplomacy.js?v=world-main-merge-1';
+import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
 
 // A small DOM stub exercises the real handler without requiring a network listener.
 // It does not replace a browser or layout test.
 class Element {
  constructor(tag='div'){this.tag=tag;this.children=[];this.elements={};this.textContent='';this.value='';this.className=''}
- set innerHTML(value){this.html=value;this.characters=[...value.matchAll(/data-character="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{character:m[1]}}));this.verify=[...value.matchAll(/data-verify-report="(\d+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{verifyReport:m[1]}}));this.focusTheaters=[...value.matchAll(/data-focus-theater="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{focusTheater:m[1]}}));if(value.includes('id="person-destination"')){this.elements['#person-destination']=Object.assign(new Element('select'),{value:'epirus'});this.elements['#person-travel']=new Element('button');this.elements['#person-travel-feedback']=new Element()}if(value.includes('id="mission-subject"')){this.elements['#mission-subject']=Object.assign(new Element('select'),{value:'health',options:[...value.matchAll(/<option value="([^"]+)"/g)].map(m=>({value:m[1]})),selectedOptions:[{textContent:'Health'}]});this.elements['#mission-ally']=Object.assign(new Element('select'),{value:''});this.elements['#mission-person']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#mission-feedback']=new Element();this.elements['#mission-records']=new Element();this.missions=['spy','envoy','travelers','audience','exchange'].map(type=>Object.assign(new Element('button'),{dataset:{mission:type},textContent:type}))}if(value.includes('id="release-feedback"')){this.elements['#release-feedback']=new Element();this.releases=[...value.matchAll(/data-release="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{release:m[1]}}))}if(value.includes('id="recognition-state"')){this.elements['#recognition-state']=new Element();this.elements['#recognize-claimant']=new Element('button');this.elements['#withdraw-recognition']=new Element('button');this.elements['#recognition-feedback']=new Element()}if(value.includes('id="claimant-choice"')){this.elements['#claimant-aid']=Object.assign(new Element('select'),{value:'political'});this.elements['#claimant-choice']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#claimant-representative']=Object.assign(new Element('select'),{value:''});this.elements['#claimant-support']=new Element('button');this.elements['#claimant-feedback']=new Element()}if(value.includes('id="meeting-person"')){this.elements['#meeting-person']=Object.assign(new Element('select'),{value:'cicero'});this.elements['#meeting-target']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#meeting-request']=new Element('button');this.elements['#meeting-feedback']=new Element();this.elements['#meeting-records']=new Element()}}
+ set innerHTML(value){this.html=value;this.characters=[...value.matchAll(/data-character="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{character:m[1]}}));this.verify=[...value.matchAll(/data-verify-report="(\d+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{verifyReport:m[1]}}));this.focusTheaters=[...value.matchAll(/data-focus-theater="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{focusTheater:m[1]}}));if(value.includes('id="person-destination"')){this.elements['#person-destination']=Object.assign(new Element('select'),{value:'epirus'});this.elements['#person-purpose']=Object.assign(new Element('select'),{value:'civilian'});this.elements['#person-travel']=new Element('button');this.elements['#person-travel-feedback']=new Element()}if(value.includes('id="mission-subject"')){this.elements['#mission-subject']=Object.assign(new Element('select'),{value:'health',options:[...value.matchAll(/<option value="([^"]+)"/g)].map(m=>({value:m[1]})),selectedOptions:[{textContent:'Health'}]});this.elements['#mission-ally']=Object.assign(new Element('select'),{value:''});this.elements['#mission-person']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#mission-feedback']=new Element();this.elements['#mission-records']=new Element();this.missions=['spy','envoy','travelers','audience','exchange'].map(type=>Object.assign(new Element('button'),{dataset:{mission:type},textContent:type}))}if(value.includes('id="release-feedback"')){this.elements['#release-feedback']=new Element();this.releases=[...value.matchAll(/data-release="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{release:m[1]}}))}if(value.includes('id="recognition-state"')){this.elements['#recognition-state']=new Element();this.elements['#recognize-claimant']=new Element('button');this.elements['#withdraw-recognition']=new Element();this.elements['#recognition-feedback']=new Element()}if(value.includes('id="claimant-choice"')){this.elements['#claimant-aid']=Object.assign(new Element('select'),{value:'political'});this.elements['#claimant-choice']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#claimant-representative']=Object.assign(new Element('select'),{value:''});this.elements['#claimant-support']=new Element('button');this.elements['#claimant-feedback']=new Element()}if(value.includes('id="meeting-person"')){this.elements['#meeting-person']=Object.assign(new Element('select'),{value:'cicero'});this.elements['#meeting-target']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#meeting-request']=new Element('button');this.elements['#meeting-feedback']=new Element();this.elements['#meeting-records']=new Element()}}
  get innerHTML(){return this.html||''}
  querySelector(selector){return this.elements[selector]||null}
  querySelectorAll(selector){return selector==='[data-character]'?this.characters||[]:selector==='[data-mission]'?this.missions||[]:selector==='[data-release]'?this.releases||[]:selector==='[data-verify-report]'?this.verify||[]:selector==='[data-focus-theater]'?this.focusTheaters||[]:[]}
@@ -19,6 +21,15 @@ class Element {
  prepend(...elements){this.children.unshift(...elements)}
  replaceChildren(...elements){this.children=elements}
 }
+test('the recruited local chief has the same portrait in the character dossier',()=>{
+ const prior=globalThis.document,s=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:9}),panel=new Element();
+ const chief=s.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.type==='strongman'&&entity.procedural&&entity.ruler?.fictional);
+ assert.ok(chief);const id=createFictionalPerson(s,{name:[...chief.ruler.name],faction:'caesar',birthYear:chief.ruler.birthYear,role:['Local chief','地方首领']});
+ s.world.characters[id].localOrigin=chief.id;chief.careerPersonId=id;
+ globalThis.document={createElement:tag=>new Element(tag),querySelector:()=>panel};
+ try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}});ui.show(id);assert.ok(panel.innerHTML.includes(localRulerPortraitUrl(chief.ruler.id)));s.world.characters[id].faction='senate';panel.children=[];ui.show(id);assert.ok(!panel.innerHTML.includes(localRulerPortraitUrl(chief.ruler.id)))}
+ finally{globalThis.document=prior}
+});
 test('the integrated Han ruler and heir reuse their existing individual portraits',()=>{
  assert.equal(historicalPortraitKey('han_xuan'),'han-liu-xun');
  assert.equal(historicalPortraitKey('han_yuan'),'han-liu-shi');
@@ -173,6 +184,12 @@ test('a named succession report exposes its saved person card in both languages'
 test('foreign character profiles show recorded claims without revealing actual health',()=>{
  const prior=globalThis.document,panel=new Element(),s=newGame('senate');s.world.characters.cleopatra.health='seriously_ill';addReport(s,'senate','egypt',{kind:'health',character:'cleopatra',value:'healthy',source:'envoy',confidence:'unverified'});globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};
  try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'en',inspect:()=>{}});ui.show('cleopatra');const dossier=panel.children.find(x=>x.className==='help-list');assert.match(dossier.innerHTML,/Healthy · Investigated court: Egypt · Envoy/);assert.match(dossier.innerHTML,/Unverified/);assert.doesNotMatch(dossier.innerHTML,/Seriously ill|battle wounds|Illness episodes/);assert.match(panel.innerHTML,/Simulated health<\/span><b>Unknown/);assert.match(dossier.innerHTML,/HISTORICAL ENCYCLOPEDIA \(NOT GAME INTELLIGENCE\)/)}finally{globalThis.document=prior}
+});
+test('an undated archived health claim is labeled unverified in the person dossier',()=>{
+ const prior=globalThis.document,panel=new Element(),s=newGame('senate');
+ s.knowledge.senate.egypt.reportArchive=[{kind:'health',character:'cleopatra',value:'ill',source:'spy'}];
+ globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};
+ try{createCharacterUI({getState:()=>s,getLanguage:()=> 'en',inspect:()=>{}}).show('cleopatra');const html=panel.children.find(x=>x.className==='help-list').innerHTML;assert.match(html,/Archived · undated, unverified/);assert.doesNotMatch(html,/NaN|Corroborated/)}finally{globalThis.document=prior}
 });
 test('historical reference is opt-in, sourced, and marks dates not yet verified',()=>{
  const prior=globalThis.document,panel=new Element(),s=newGame('senate');globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};

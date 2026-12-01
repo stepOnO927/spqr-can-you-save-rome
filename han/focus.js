@@ -3,11 +3,11 @@
 // still need court support, negotiations the other court may refuse,
 // protectorate standing, regional works, faction influence. Completion never
 // guarantees political success, and no focus can touch the throne directly.
-import {issueEdict,recomputeInfluence,startAudit} from './court.js?v=han-1';
-import {propose,shiftRelation} from './frontier.js?v=han-1';
-import {addClaimant,isLiuClan} from './dynasty.js?v=han-1';
-import {OASIS} from './data.js?v=han-1';
-import {clamp,log} from './util.js?v=han-1';
+import {issueEdict,recomputeInfluence,startAudit} from './court.js?v=world-main-merge-1';
+import {propose,shiftRelation} from './frontier.js?v=world-main-merge-1';
+import {addClaimant,isLiuClan} from './dynasty.js?v=world-main-merge-1';
+import {OASIS} from './data.js?v=world-main-merge-1';
+import {clamp,log} from './util.js?v=world-main-merge-1';
 import {ensureRegionalAdministrators} from './field-identities.js';
 
 const F=(id,branch,en,zh,months,cost,prereq,effects,{exclusive=[],desc=null}={})=>({id,branch,name:[en,zh],months,cost,prereq,effects,exclusive,desc});

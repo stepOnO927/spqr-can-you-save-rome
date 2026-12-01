@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newGame,tick,sendStrategicOffer,advanceStrategicOffers,answerStrategicOffer,replyToLetter,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {proposeAgreement} from '../agreements.js?v=agreement-courier-1';
-import {observeDiplomacy} from '../diplomatic-knowledge.js?v=control-delivery-1';
-import {buildChessboard} from '../chessboard.js?v=faces-name-disagreement-1';
-import {receivedMail} from '../epistulae.js?v=faces-name-disagreement-1';
-import {mailboxHtml} from '../mail-ui.js?v=faces-name-disagreement-1';
+import {newGame,tick,sendStrategicOffer,advanceStrategicOffers,answerStrategicOffer,replyToLetter,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
+import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
+import {buildChessboard} from '../chessboard.js?v=world-main-merge-1';
+import {receivedMail} from '../epistulae.js?v=world-main-merge-1';
+import {mailboxHtml} from '../mail-ui.js?v=world-main-merge-1';
 function setup(seed){const s=newGame('caesar');s.seed=seed;s.wars.push(['egypt','senate']);s.relations['egypt:parthia']=40;assert.ok(proposeAgreement(s,'egypt','parthia','trade').ok);observeDiplomacy(s);s.factions.parthia.treasury=100;s.factions.parthia.food=100;return s}
 function advance(s,n){for(let i=0;i<n;i++){s.month++;advanceStrategicOffers(s)}}
 test('aid requests hide foreign reserves, take time and do not bind a human recipient',()=>{
@@ -48,6 +48,8 @@ test('accepted aid consumes real donor resources and arrives only with the retur
 });
 test('a Roman-Egyptian war prompts some autonomous Egyptian aid requests without forcing a response',()=>{
  for(const autoplayPlayer of [true,false]){const statuses=new Set();for(let seed=1;seed<=10;seed++){const s=newGame('caesar');s.difficulty='expert';s.seed=seed;s.wars.push(['caesar','egypt']);for(let month=0;month<24;month++)tick(s,{autoplayPlayer});for(const offer of s.world.strategicOffers||[])if(offer.actor==='egypt'&&offer.kind==='request_aid'){statuses.add(offer.status);if(!autoplayPlayer)assert.notEqual(offer.recipient,s.player)}}
-  assert.ok(statuses.has('accepted'));assert.ok(statuses.has('refused'));assert.ok(statuses.size>1);
+  // A donor may now decline a direct request under a separate neutrality pledge.
+  // Successful paid transfers are covered by the dedicated aid-delivery test.
+  assert.ok(statuses.has('refused'));assert.ok(statuses.size>1);
  }
 });

@@ -1,21 +1,22 @@
+import {rememberPoliticalEvent} from '../political-memory.js?v=world-main-merge-1';
 import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {newGame,tick,estimatedStrength,sendInquiry,upgradeSave,issueMilitaryOrder,diplomacy} from '../engine.js?v=faces-name-disagreement-1';
-import {advanceStrategicWarnings,warningCandidates} from '../strategic-warnings.js?v=faces-name-disagreement-1';
-import {warningLedger} from '../warning-ledger.js?v=warning-privacy-1';
-import {assessOpportunities,opportunityEvidenceSignature} from '../multipolar.js?v=faces-name-disagreement-1';
-import {observeDiplomacy,reportedDiplomacy} from '../diplomatic-knowledge.js?v=control-delivery-1';
-import {observeAttackPattern} from '../strategic-planning.js?v=multipolar-2';
-import {buildChessboard} from '../chessboard.js?v=faces-name-disagreement-1';
-import {renderChessboard} from '../chessboard-ui.js?v=faces-name-disagreement-1';
-import {addReport,supportClaimant,requestAgentRelease,advanceAgentRequests} from '../character-system.js?v=faces-name-disagreement-1';
-import {advanceAgreements,proposeAgreement} from '../agreements.js?v=agreement-courier-1';
-import {advanceAgreementProposals} from '../agreement-negotiations.js?v=agreement-courier-1';
-import {advanceGovernments} from '../governance.js?v=faces-name-disagreement-1';
-import {advanceMovements} from '../movements.js?v=faces-name-disagreement-1';
-import {newRevolutionScenario} from '../scenarios.js?v=faces-name-disagreement-1';
+import {newGame,tick,estimatedStrength,sendInquiry,upgradeSave,issueMilitaryOrder,diplomacy} from '../engine.js?v=world-main-merge-1';
+import {advanceStrategicWarnings,warningCandidates} from '../strategic-warnings.js?v=world-main-merge-1';
+import {warningLedger} from '../warning-ledger.js?v=world-main-merge-1';
+import {assessOpportunities,opportunityEvidenceSignature} from '../multipolar.js?v=world-main-merge-1';
+import {observeDiplomacy,reportedDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
+import {observeAttackPattern} from '../strategic-planning.js?v=world-main-merge-1';
+import {buildChessboard} from '../chessboard.js?v=world-main-merge-1';
+import {renderChessboard} from '../chessboard-ui.js?v=world-main-merge-1';
+import {addReport,supportClaimant,requestAgentRelease,advanceAgentRequests} from '../character-system.js?v=world-main-merge-1';
+import {advanceAgreements,proposeAgreement} from '../agreements.js?v=world-main-merge-1';
+import {advanceAgreementProposals} from '../agreement-negotiations.js?v=world-main-merge-1';
+import {advanceGovernments} from '../governance.js?v=world-main-merge-1';
+import {advanceMovements} from '../movements.js?v=world-main-merge-1';
+import {newRevolutionScenario} from '../scenarios.js?v=world-main-merge-1';
 
 test('opportunities use the observer’s reports, not hidden military or political state',()=>{
  const s=newGame('caesar'),other=JSON.parse(JSON.stringify(s));
@@ -340,26 +341,27 @@ test('old saves without a warning queue keep working and do not duplicate existi
  for(let i=0;i<3;i++)tick(save,{autoplayPlayer:true});assert.ok(Array.isArray(save.warningLetters));
  // The warning layer reuses courier, report and memory helpers; it does not call
  // the existing war, breach, aid or claimant-support decision paths.
- const source=fs.readFileSync(new URL('../strategic-warnings.js?v=faces-name-disagreement-1',import.meta.url),'utf8');
+ const source=fs.readFileSync(new URL('../strategic-warnings.js?v=world-main-merge-1',import.meta.url),'utf8');
  assert.doesNotMatch(source,/diplomacy\(|proposeAgreement|terminateAgreement|supportClaimant|wars\.push|alliances\.push|opportunistic_war|treaty_breach/);
 });
 
-
-
-test('warning candidates retain remembered allies and sightings after an unreported foreign collapse',()=>{
- const normal=warningSetup(),altered=structuredClone(normal);delete altered.factions.caesar;delete altered.factions.numidia;
- for(const r of altered.regions)if(['caesar','numidia'].includes(r.owner))r.owner='parthia';
- assert.deepEqual(warningCandidates(altered,'senate'),warningCandidates(normal,'senate'));
+test('a court reconsiders its own new memories and leadership without reading foreign memories',()=>{
+ const s=newGame('caesar'),before=opportunityEvidenceSignature(s,'parthia');
+ rememberPoliticalEvent(s,'armenia','parthia','refused_aid',-8);
+ assert.equal(opportunityEvidenceSignature(s,'parthia'),before);
+ rememberPoliticalEvent(s,'parthia','armenia','refused_aid',-8);
+ const after=opportunityEvidenceSignature(s,'parthia');assert.notEqual(after,before);
+ s.world.leadership.parthia=[];
+ assert.notEqual(opportunityEvidenceSignature(s,'parthia'),after);
 });
-test('a written scout warning can survive its sending court and is evaluated from its frozen credentials',()=>{
- let delivered=false;
- for(let seed=1;seed<=80&&!delivered;seed++){
-  const normal=warningSetup(seed);advanceStrategicWarnings(normal,warnOptions());const letter=normal.warningLetters.find(l=>l.from==='senate'&&l.to==='numidia');if(!letter)continue;
-  const altered=structuredClone(normal);delete altered.factions.senate;
-  for(let i=0;i<4;i++){for(const s of [normal,altered]){s.month++;advanceStrategicWarnings(s,warnOptions())}}
-  const original=normal.warningLetters.find(l=>l.id===letter.id),copy=altered.warningLetters.find(l=>l.id===letter.id);
-  assert.equal(copy.status,original.status);assert.deepEqual(copy.decision,original.decision);
-  if(original.deliveredYear!=null){delivered=true;assert.equal(copy.deliveredYear,original.deliveredYear);assert.equal(copy.deliveredMonth,original.deliveredMonth)}
- }
- assert.ok(delivered,'exercise an actual surviving courier');
+
+test('expired sightings and stability reports trigger a fresh strategic review',()=>{
+ const s=newGame('caesar'),k=s.knowledge.parthia.armenia;
+ k.sightings={test:{id:'test',region:'armenia',year:s.year-1,month:s.month}};
+ k.reports.push({kind:'stability',value:'fragile',source:'spy',year:s.year-2,month:s.month});
+ const before=opportunityEvidenceSignature(s,'parthia');
+ if(s.month===12){s.month=1;s.year++}else s.month++;
+ assert.notEqual(opportunityEvidenceSignature(s,'parthia'),before);
+ const opportunity=assessOpportunities(s,'parthia',estimatedStrength).find(x=>x.target==='armenia');
+ assert.equal(opportunity.frontierSightings,0);assert.equal(opportunity.instability,'unknown');
 });

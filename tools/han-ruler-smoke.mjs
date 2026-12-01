@@ -44,7 +44,7 @@ try{
  assert.equal(await card.locator('img').first().getAttribute('src'),'../assets/portraits/artavasdes-128.jpg');
  assert.equal(await card.locator('img').first().evaluate(img=>img.complete&&img.naturalWidth===128),true);
  await page.evaluate(async()=>{
-  const {recordBirth}=await import('/han/dynasty.js?v=han-1');
+  const {recordBirth}=await import('/han/dynasty.js?v=world-main-merge-1');
   const {advanceForeignRulers}=await import('/han/rulers.js');
   const key='spqr-han-save-browser',s=JSON.parse(localStorage.getItem(key)),old=s.rulers.armenia.personId,id='original-armenian-browser-heir';
   s.persons[id]={id,name:['Aram of Artaxata','阿尔塔克萨塔的阿拉姆'],faction:'armenia',role:'prince',record:'fictional',birth:s.year-8,sex:'m',father:old,alive:true,competence:60,military:50};
@@ -65,7 +65,7 @@ try{
  await page.goto(base+'/han/',{waitUntil:'domcontentloaded'});
  await page.locator('#factionSelect').selectOption('han');await page.locator('#begin').click();await page.locator('#save').click();
  await page.evaluate(async()=>{
-  const {recordBirth,crown}=await import('/han/dynasty.js?v=han-1');
+  const {recordBirth,crown}=await import('/han/dynasty.js?v=world-main-merge-1');
   const key='spqr-han-save-browser',s=JSON.parse(localStorage.getItem(key));
   const id='simulated-liu-browser',father='liu-shi';
   s.persons[id]={id,name:['Liu Yi','刘翊'],surname:'Liu',birthSurname:'Liu',sex:'m',birth:-60,father,mother:null,record:'simulated',faction:'han',role:'prince',alive:true,spouse:[]};
@@ -86,7 +86,7 @@ try{
  await page.locator('#lang').click();assert.match(await card.innerText(),/刘翊/);
  await page.locator('#save').click();
  await page.evaluate(async()=>{
-  const {seizeThrone}=await import('/han/dynasty.js?v=han-1');
+  const {seizeThrone}=await import('/han/dynasty.js?v=world-main-merge-1');
   const key='spqr-han-save-browser',s=JSON.parse(localStorage.getItem(key));
   s.court.control['shi-gao']=80;
   if(!seizeThrone(s,'shi-gao').ok)throw Error('non-Liu founding failed');
@@ -101,7 +101,7 @@ try{
  assert.equal(await card.locator('img').first().getAttribute('src'),'../assets/portraits/orodes-128.jpg');
  assert.equal(await card.locator('img').first().evaluate(img=>img.complete&&img.naturalWidth===128),true);
  await page.evaluate(async()=>{
-  const {recordBirth}=await import('/han/dynasty.js?v=han-1');
+  const {recordBirth}=await import('/han/dynasty.js?v=world-main-merge-1');
   const {advanceForeignRulers}=await import('/han/rulers.js');
   const key='spqr-han-save-browser',s=JSON.parse(localStorage.getItem(key)),old=s.rulers.parthia.personId,id='original-parthian-queen-browser';
   s.persons[id]={id,name:['Varda of Parthia','安息的瓦尔达'],faction:'parthia',role:'princess',record:'fictional',birth:s.year-25,sex:'f',father:old,alive:true,competence:80,military:70};

@@ -1,7 +1,7 @@
-import {newGame,estimatedStrength} from './engine.js?v=faces-name-disagreement-1';
-import {createFictionalPerson} from './dynasties.js?v=faces-name-disagreement-1';
-import {formCoalition} from './coalitions.js?v=faces-name-disagreement-1';
-import {observeDiplomacy} from './diplomatic-knowledge.js?v=control-delivery-1';
+import {newGame,estimatedStrength} from './engine.js?v=world-main-merge-1';
+import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
+import {formCoalition} from './coalitions.js?v=world-main-merge-1';
+import {observeDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 
 // A fictional political crisis in the 49 BCE campaign. Conditions make
 // collective opposition plausible, but do not preselect a war or outcome.

@@ -2,3 +2,4 @@ node_modules/
 *.log
 dist/
 node_modules/
+pages-output-manifest.txt

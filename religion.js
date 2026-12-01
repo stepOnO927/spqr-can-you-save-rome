@@ -1,9 +1,9 @@
-import {createFictionalPerson,initializeDynasties,recordLifeEvent} from './dynasties.js?v=faces-name-disagreement-1';
-import {NAME_POOLS,generateFictionalName} from './fictional-names.js?v=faces-wheels-1';
-import {CHARACTER_CATALOG} from './characters.js?v=faces-name-disagreement-1';
-import {hasNationalIdea} from './national-ideas.js?v=grand-chessboard-2';
-import {ROUTES} from './data.js?v=phase-x-1';
-import {buildingModifiers} from './inventions.js?v=mission-discount-1';
+import {createFictionalPerson,initializeDynasties,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
+import {NAME_POOLS,generateFictionalName} from './fictional-names.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {hasNationalIdea} from './national-ideas.js?v=world-main-merge-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
+import {buildingModifiers} from './inventions.js?v=world-main-merge-1';
 import {startingTraditions,traditionDiversity,transferTraditions} from './religious-demographics.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));

@@ -52,7 +52,7 @@ for(const name of fs.readdirSync(path.join(root,'assets/portraits'))){
 for(const name of vendor.keys())selected.add(name);
 if(selected.size>20000)throw Error('Cloudflare Pages Free plan file count exceeded');
 for(const relative of selected){
-  if(/(^|\/)(?:test|tests|tools|scripts|\.github|node_modules)\//.test(relative)||/(?:^|\/)\./.test(relative)||/\.(?:test|spec)\.[cm]?js$/.test(relative))throw Error(`Internal file selected: ${relative}`);
+  if(/(^|\/)(?:test|tests|tools|scripts|analytics-worker|\.github|node_modules)\//.test(relative)||/(?:^|\/)\./.test(relative)||/\.(?:test|spec)\.[cm]?js$/.test(relative))throw Error(`Internal file selected: ${relative}`);
   if(relative.endsWith('.md')&&!publicDocs.includes(relative))throw Error(`Internal document selected: ${relative}`);
 }
 
@@ -64,6 +64,8 @@ for(const relative of [...selected].sort()){
   let data=fs.readFileSync(source);
   if(relative.endsWith('.html')){
     let html=data.toString('utf8').replace(/(?:\s*<!-- Cloudflare Web Analytics -->)?\s*<script\b[^>]*\bsrc="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js"[^>]*>\s*<\/script>(?:\s*<!-- End Cloudflare Web Analytics -->)?/g,'').replace(/\s*<script data-spqr-analytics-beacon>[\s\S]*?<\/script>/g,'');
+    const revision=process.env.CF_PAGES_COMMIT_SHA||process.env.GITHUB_SHA;
+    if(relative==='index.html'&&/^[0-9a-f]{40}$/i.test(revision||''))html+=`\n<!-- SPQR build revision ${revision} -->\n`;
     if(relative==='map-lab/index.html')html=html.replace('https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.css','../vendor/maplibre-gl.css').replace(/<script src="https:\/\/unpkg\.com\/maplibre-gl@5\.9\.0\/dist\/maplibre-gl\.js"><\/script><script type="module" src="([^"]+)"><\/script>/,(_,lab)=>`<script type="module">import * as maplibregl from "../vendor/maplibre-gl.js"; maplibregl.setWorkerUrl(new URL("../vendor/maplibre-gl-worker.js",location.href).href); window.maplibregl=maplibregl; await import("${lab}");</script>`);
     if(html.includes('static.cloudflareinsights.com/beacon.min.js')||html.includes('unpkg.com/maplibre-gl@5.9.0'))throw Error(`Unconverted public dependency: ${relative}`);
     data=Buffer.from(html);

@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=dossier-archive-1';
-import {AGREEMENT_TYPES} from '../agreements.js?v=dossier-archive-1';
-import {sendAgreementProposal,advanceAgreementProposals} from '../agreement-negotiations.js?v=dossier-archive-1';
-import {syncAgreementLetters,receivedMail} from '../epistulae.js?v=dossier-archive-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {AGREEMENT_TYPES} from '../agreements.js?v=world-main-merge-1';
+import {sendAgreementProposal,advanceAgreementProposals} from '../agreement-negotiations.js?v=world-main-merge-1';
+import {syncAgreementLetters,receivedMail} from '../epistulae.js?v=world-main-merge-1';
 
 function start(seed=1000003,type='trade',relation=60,{bonus=false}={}){
  const s=newGame('caesar');s.seed=seed;s.relations['caesar:egypt']=relation;s.factions.caesar.treasury=100;
+ if(type==='puppet_government')s.armies.find(a=>a.owner==='caesar').region='egypt';
  if(bonus)s.inventions.caesar.active.government.push('gc_diplomacy');
  assert.ok(sendAgreementProposal(s,'caesar','egypt',type,type==='neutrality'?{enemy:'senate'}:{}).ok);return s;
 }

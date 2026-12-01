@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newHanGame,loadHanSave,serialize} from '../han/engine.js?v=faces-name-disagreement-1';
+import {newHanGame,loadHanSave,serialize} from '../han/engine.js?v=world-main-merge-1';
 import {createMarketMerchant} from '../han/field-identities.js';
-import {advanceEasternMarkets,quoteEasternMerchantLoan,repayEasternMerchantLoan,requestEasternMerchantLoan} from '../han/markets.js?v=faces-wheels-1';
+import {advanceEasternMarkets,quoteEasternMerchantLoan,repayEasternMerchantLoan,requestEasternMerchantLoan} from '../han/markets.js?v=world-main-merge-1';
 
 function setup(){
  const s=newHanGame('han',{seed:418});s.tradeMarkets.embeddedRoman=true;

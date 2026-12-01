@@ -1,10 +1,10 @@
+import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
+import {neutralityBlocksWar} from './agreements.js?v=world-main-merge-1';
 import {knownTreatyDocuments,knownAlliance,knownRelation,knownAgreement as activeAgreement} from './treaty-observation.js?v=treaty-observation-1';
-import {isDeliveredReport} from './person-knowledge.js?v=faces-name-disagreement-1';
-import {ROUTES} from './data.js?v=phase-x-1';
-import {reportedControl} from './control-intelligence.js?v=control-delivery-1';
-import {reportedDiplomacy} from './diplomatic-knowledge.js?v=control-delivery-1';
-import {neutralityBlocksWar} from './agreements.js?v=focus-agreement-consent-1';
-import {politicalMemoryAdjustment} from './political-memory.js?v=grand-chessboard-2';
+import {politicalMemoryAdjustment} from './political-memory.js?v=world-main-merge-1';
 
 const pair=(a,b)=>[a,b].sort().join(':'),now=s=>s.year*12+s.month;
 // Only an actor's own condition and delivered intelligence can trigger an

@@ -10,8 +10,8 @@ try{
  await page.goto(base+'/han/',{waitUntil:'domcontentloaded'});
  await page.locator('#factionSelect').selectOption('dayuan');await page.locator('#begin').click();await page.locator('#save').click();
  const id=await page.evaluate(async()=>{
-  const {loadHanSave,serialize}=await import('/han/engine.js?v=faces-name-disagreement-1');
-  const {setRelation,propose}=await import('/han/frontier.js?v=han-1');
+  const {loadHanSave,serialize}=await import('/han/engine.js?v=world-main-merge-1');
+  const {setRelation,propose}=await import('/han/frontier.js?v=world-main-merge-1');
   const {createMarketMerchant}=await import('/han/field-identities.js');
   const s=loadHanSave(localStorage.getItem('spqr-han-save-browser'));s.tradeMarkets.embeddedRoman=true;
   setRelation(s,'dayuan','kangju',80);if(propose(s,'dayuan','kangju','market').proposal.status!=='accepted')throw Error('Treaty failed');

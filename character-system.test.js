@@ -1,9 +1,9 @@
 import {startingTreaties} from './test/helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,tick,queueMission,diplomacy,sendInquiry,moveArmy} from './engine.js?v=faces-name-disagreement-1';
-import {assignSuccession,knownLeaders,ageRange} from './characters.js?v=faces-name-disagreement-1';
-import {addReport,commandFactor,advanceCharacters,advanceOperations,contestLeadership,observeArmies,reportedArmies,missionDuration,previewMission} from './character-system.js?v=faces-name-disagreement-1';
+import {newGame,upgradeSave,tick,queueMission,diplomacy,sendInquiry,moveArmy} from './engine.js?v=world-main-merge-1';
+import {assignSuccession,knownLeaders,ageRange} from './characters.js?v=world-main-merge-1';
+import {addReport,commandFactor,advanceCharacters,advanceOperations,contestLeadership,observeArmies,reportedArmies,missionDuration,previewMission} from './character-system.js?v=world-main-merge-1';
 
 test('foreign intelligence is independent from actual leadership and other observers',()=>{
  const s=newGame(),opening=knownLeaders(s,'caesar','egypt');

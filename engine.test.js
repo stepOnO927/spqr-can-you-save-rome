@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,tick,moveArmy,previewMarch,recruit,setTax,diplomacy,resolveBattle,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,sendInquiry,answerPeaceOffer} from './engine.js?v=faces-name-disagreement-1';
-import historical from './historical-territories.js?v=phase-x-1';
-import {REGIONS} from './data.js?v=phase-x-1';
-import {identity,factionMark} from './identity.js?v=identity-encyclopedia-1';
+import {newGame,upgradeSave,tick,moveArmy,previewMarch,recruit,setTax,diplomacy,resolveBattle,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,sendInquiry,answerPeaceOffer} from './engine.js?v=world-main-merge-1';
+import historical from './historical-territories.js?v=world-main-merge-1';
+import {REGIONS} from './data.js?v=world-main-merge-1';
+import {identity,factionMark} from './identity.js?v=world-main-merge-1';
 // These tests pin pre-IMPERIUM subsystem behaviour with engineered random seeds;
 // they run with the expansion's AI layer switched off (world.imperium.enabled=false).
 const legacyIsolated=g=>{g.world.imperium={enabled:false};return g};
@@ -77,8 +77,8 @@ test('major powers retain distinct, usable visual identities',()=>{
 
 test('historical polygons map Mediterranean theaters and leave unmapped theaters explicit',()=>{
   const groups=historical.features.flatMap(f=>f.properties.regions);
-  for(const r of REGIONS)assert.equal(groups.filter(x=>x===r.id).length,['illyricum','galatia','bosporus','hanGuanzhong','hanHenan','hanShu','hanHexi','shanshanOasis'].includes(r.id)?0:1,`${r.id} mapping must reflect available source coverage`);
-  for(const id of ['egypt','numidia','mauretania','armenia','parthia']){const f=historical.features.find(x=>x.properties.id===id);assert.ok(f.properties.period[0]<=-49&&f.properties.period[1]>=-49);assert.ok(f.geometry.coordinates.length)}
+  for(const r of REGIONS)assert.equal(groups.filter(x=>x===r.id).length,['illyricum','hanGuanzhong','hanHenan','hanShu','hanHexi','shanshanOasis'].includes(r.id)?0:1,`${r.id} mapping must reflect available source coverage`);
+  for(const id of ['egypt','numidia','mauretania','armenia','parthia','galatia','bosporus']){const f=historical.features.find(x=>x.properties.id===id);assert.ok(f.properties.period[0]<=-49&&f.properties.period[1]>=-49);assert.ok(f.geometry.coordinates.length)}
   assert.ok(adjacent('italiaS').find(e=>e.to==='illyricum').sea);
 });
 

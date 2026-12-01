@@ -1,7 +1,7 @@
-import {FACTIONS} from './data.js?v=han-1';
-import {recordBirth} from './dynasty.js?v=han-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {recordBirth} from './dynasty.js?v=world-main-merge-1';
 import {ensureHanPortraitSeed} from './court-portrait.js';
-import {log} from './util.js?v=han-1';
+import {log} from './util.js?v=world-main-merge-1';
 
 // Original game names. These are cultural reconstructions, never documented
 // people or claims that a particular historical army had this commander.
@@ -90,13 +90,13 @@ export function assignFieldCommander(s,army){
 
 export function ensureFieldCommanders(s){for(const army of s.armies)if(army.men>0&&(!army.commander||!s.persons[army.commander]?.alive))assignFieldCommander(s,army);return s}
 
-// A Han commandery has an actual officeholder. These original game people
-// represent unnamed local administrations, not attested historical governors.
+// A Han commandery has an administrator; a princely kingdom has a centrally
+// appointed chancellor. These game people are not attested historical officials.
 export function ensureRegionalAdministrators(s){
  const vacancies=[];
  for(const site of s.regions){
-  const appointed=site.administratorId&&s.persons[site.administratorId],eligible=site.owner==='han'&&site.kind==='commandery';
-  if(site.administratorId&&(!eligible||!appointed?.alive||appointed.faction!=='han'||appointed.regionalOffice!==site.id)){
+  const appointed=site.administratorId&&s.persons[site.administratorId],eligible=site.owner==='han'&&['commandery','kingdom'].includes(site.kind),title=site.kind==='kingdom'?'Kingdom chancellor':'Commandery administrator';
+  if(site.administratorId&&(!eligible||!appointed?.alive||appointed.faction!=='han'||appointed.regionalOffice!==site.id||appointed.title?.[0]!==title)){
    if(appointed?.regionalOffice===site.id)endRegionalService(s,site,appointed);
    site.administratorId=null;
   }
@@ -109,7 +109,7 @@ export function ensureRegionalAdministrators(s){
   let id;do{id=`regional-administrator:${s.nextRegionalAdministrator++}`}while(s.persons[id]||s.genealogy?.[id]);
   const serial=s.nextRegionalAdministrator-1,name=originalName(pool,serial%pool.names.length,used,homeLabel(s,site.id,'han'),serial),birth=s.year-35;
   used.add(name[0]);
-  const person={id,name:[...name],surname:name[0].split(' ')[0],birthSurname:name[0].split(' ')[0],record:'fictional',culture:[...pool.culture],faction:'han',role:'official',profession:'regional administrator',regionalOffice:site.id,title:['Commandery administrator','郡守'],homeland:site.id,location:site.id,sex:'m',birth,death:null,alive:true,ambition:35,competence:45+serial%26,loyalty:65,corruption:serial%25,military:30,spouse:[],career:[{year:s.year,month:s.month,kind:'regional_appointment',region:site.id,who:id}]};
+  const person={id,name:[...name],surname:name[0].split(' ')[0],birthSurname:name[0].split(' ')[0],record:'fictional',culture:[...pool.culture],faction:'han',role:'official',profession:site.kind==='kingdom'?'kingdom chancellor':'regional administrator',regionalOffice:site.id,title:site.kind==='kingdom'?['Kingdom chancellor','国相']:['Commandery administrator','郡守'],homeland:site.id,location:site.id,sex:'m',birth,death:null,alive:true,ambition:35,competence:45+serial%26,loyalty:65,corruption:serial%25,military:30,spouse:[],career:[{year:s.year,month:s.month,kind:'regional_appointment',region:site.id,who:id}]};
   s.persons[id]=person;recordBirth(s,{id,birthSurname:person.birthSurname,birth,sex:'m'});ensureHanPortraitSeed(person);site.administratorId=id;
  }
  return s;
@@ -124,7 +124,7 @@ export function regionalAdministrationFactor(s,site){
 function endRegionalService(s,site,person){
  person.regionalOffice=null;
  person.profession='official';
- person.title=['Former commandery administrator','前郡守'];
+ person.title=person.title?.[0]==='Kingdom chancellor'?['Former kingdom chancellor','前国相']:['Former commandery administrator','前郡守'];
  (person.career||=[]).push({year:s.year,month:s.month,kind:'regional_service_ended',region:site.id});
 }
 
@@ -133,12 +133,12 @@ function endRegionalService(s,site,person){
 export function requestRegionalReplacement(s,regionId,{autonomous=false}={}){
  const site=s.regions.find(r=>r.id===regionId),person=s.persons[site?.administratorId],court=s.court;
  if((!autonomous&&s.player!=='han')||s.finalized)return {ok:false,reason:'authority'};
- if(!court||site?.owner!=='han'||site.kind!=='commandery'||!person?.alive||person.regionalOffice!==regionId)return {ok:false,reason:'unavailable'};
+ if(!court||site?.owner!=='han'||!['commandery','kingdom'].includes(site.kind)||!person?.alive||person.regionalOffice!==regionId)return {ok:false,reason:'unavailable'};
  court.regionalRecommendations||=[];
  if(court.regionalRecommendations.some(request=>request.region===regionId&&request.status==='pending'))return {ok:false,reason:'pending'};
  const cost=15;if(s.factions.han.treasury<cost)return {ok:false,reason:'treasury'};
  s.factions.han.treasury-=cost;
- const request={id:`regional-recommendation:${s.year}:${s.month}:${regionId}:${court.regionalRecommendations.length+1}`,region:regionId,formerId:person.id,remaining:3,status:'pending',requested:{year:s.year,month:s.month},cost};
+ const request={id:`regional-recommendation:${s.year}:${s.month}:${regionId}:${court.regionalRecommendations.length+1}`,region:regionId,kind:site.kind,formerId:person.id,remaining:3,status:'pending',requested:{year:s.year,month:s.month},cost};
  court.regionalRecommendations.push(request);
  if(s.player==='han')log(s,['A successor is being sought for %REGION%; 15 spent from the treasury.','%REGION%郡守继任人选开始察举；国库支出15。'],{region:regionId,kind:'court'});
  return {ok:true,request,cost,months:3};
@@ -148,7 +148,7 @@ export function advanceRegionalReplacements(s){
  for(const request of s.court?.regionalRecommendations||[]){
   if(request.status!=='pending'||(request.requested.year===s.year&&request.requested.month===s.month))continue;
   const site=s.regions.find(r=>r.id===request.region);
-  if(site?.owner!=='han'||site.kind!=='commandery'||site.administratorId!==request.formerId){request.status='cancelled';request.resolved={year:s.year,month:s.month};if(s.player==='han')log(s,['The search for an administrator of %REGION% ended because the office changed.','%REGION%郡守职位发生变化，继任察举中止。'],{region:request.region,kind:'court'});continue}
+  if(site?.owner!=='han'||!['commandery','kingdom'].includes(site.kind)||site.kind!==(request.kind||'commandery')||site.administratorId!==request.formerId){request.status='cancelled';request.resolved={year:s.year,month:s.month};if(s.player==='han')log(s,['The search for an administrator of %REGION% ended because the office changed.','%REGION%地方长官职位发生变化，继任察举中止。'],{region:request.region,kind:'court'});continue}
   if(--request.remaining>0)continue;
   const former=s.persons[site.administratorId];
   if(former?.regionalOffice===site.id)endRegionalService(s,site,former);

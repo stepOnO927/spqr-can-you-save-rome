@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 
 async function fixture(){
- const {newGame,tick,sendInquiry,inquiryCost}=await import('/engine.js?v=faces-name-disagreement-1'),{proposeAgreement,terminateAgreement}=await import('/agreements.js?v=focus-agreement-consent-1'),{knownAgreement}=await import('/treaty-observation.js?v=treaty-observation-1');
+ const {newGame,tick,sendInquiry,inquiryCost}=await import('/engine.js?v=world-main-merge-1'),{proposeAgreement,terminateAgreement}=await import('/agreements.js?v=world-main-merge-1'),{knownAgreement}=await import('/treaty-observation.js?v=treaty-observation-1');
  for(let n=1;n<=100;n++){
   const s=newGame('caesar');s.seed=n*1000003;s.difficulty='beginner';s.relations['caesar:egypt']=60;s.factions.caesar.treasury=300;
   const t=proposeAgreement(s,'egypt','caesar','non_aggression').agreement;if(!t||!terminateAgreement(s,t.id,'egypt').ok)continue;

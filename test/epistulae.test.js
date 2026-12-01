@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initializeMail,sendLetter,advanceMail,receivedMail,unreadCount,markRead,archiveLetter,replyToLetter,treatyLetter,syncAgreementLetters,warLetters,syncPeaceLetters,chronicleLetters} from '../epistulae.js?v=faces-name-disagreement-1';
-import {newGame,diplomacy,tick,upgradeSave,answerPeaceOffer,queueMission,canFormAlliance} from '../engine.js?v=faces-name-disagreement-1';
-import {setWartimePolicy} from '../epistulae-personnel.js?v=faces-name-disagreement-1';
-import {initializeMailReports,advanceMailReports} from '../mail-reports.js?v=faces-name-disagreement-1';
-import {mailboxHtml} from '../mail-ui.js?v=faces-name-disagreement-1';
+import {initializeMail,sendLetter,advanceMail,receivedMail,unreadCount,markRead,archiveLetter,replyToLetter,treatyLetter,syncAgreementLetters,warLetters,syncPeaceLetters,chronicleLetters} from '../epistulae.js?v=world-main-merge-1';
+import {newGame,diplomacy,tick,upgradeSave,answerPeaceOffer,queueMission,canFormAlliance} from '../engine.js?v=world-main-merge-1';
+import {setWartimePolicy} from '../epistulae-personnel.js?v=world-main-merge-1';
+import {initializeMailReports,advanceMailReports} from '../mail-reports.js?v=world-main-merge-1';
+import {mailboxHtml} from '../mail-ui.js?v=world-main-merge-1';
 
 import {advanceAgreementProposals} from '../agreement-negotiations.js?v=focus-agreement-consent-1';
 import {knownAgreement,knownAlliance,rememberTreatyCopy,treatyDocument} from '../treaty-observation.js?v=treaty-observation-1';

@@ -8,7 +8,7 @@ try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=faces-name-disagreement-1'),{createFictionalPerson}=await import('/dynasties.js?v=faces-name-disagreement-1'),state=newGame('caesar');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),{createFictionalPerson}=await import('/dynasties.js?v=world-main-merge-1'),state=newGame('caesar');
   state.wars=[];state.relations['caesar:senate']=80;state.factions.caesar.treasury=300;
   state.civilization.prestige.caesar=12;state.civilization.seed=0;
   state.knowledge.caesar.senate.reports.push({kind:'office_finance',value:'cicero',year:state.year,month:state.month,peopleNames:{cicero:['Marcus Tullius Cicero','马尔库斯·图利乌斯·西塞罗']}});

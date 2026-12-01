@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PLAYABLE} from '../han/data.js?v=han-1';
-import {newHanGame} from '../han/engine.js?v=faces-name-disagreement-1';
-import {drawMap} from '../han/map.js?v=faces-name-disagreement-1';
-import {IDENTITIES,identity,identityStory,factionMark} from '../identity.js?v=identity-encyclopedia-1';
+import {PLAYABLE} from '../han/data.js?v=world-main-merge-1';
+import {newHanGame} from '../han/engine.js?v=world-main-merge-1';
+import {drawMap} from '../han/map.js?v=world-main-merge-1';
+import {IDENTITIES,identity,identityStory,factionMark} from '../identity.js?v=world-main-merge-1';
 
 test('each playable eastern polity has a distinct game reconstruction and a stable army designation',()=>{
  const kits=PLAYABLE.map(id=>identity(id));

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,tick} from '../engine.js?v=faces-name-disagreement-1';
-import {FACTIONS} from '../data.js?v=phase-x-1';
-import {advanceMovements,respondToMovement,reportedMovements,offerMovementSupport,recognizeMovement} from '../movements.js?v=faces-name-disagreement-1';
-import {newRevolutionScenario} from '../scenarios.js?v=faces-name-disagreement-1';
-import {plotFormationChance} from '../conspiracies.js?v=faces-name-disagreement-1';
-import {identity,identityStory,factionMark} from '../identity.js?v=identity-encyclopedia-1';
-import {drawMap} from '../map.js?v=breakaway-kits-1';
-import {observeControl} from '../control-intelligence.js?v=control-delivery-1';
+import {newGame,upgradeSave,tick} from '../engine.js?v=world-main-merge-1';
+import {FACTIONS} from '../data.js?v=world-main-merge-1';
+import {advanceMovements,respondToMovement,reportedMovements,offerMovementSupport,recognizeMovement} from '../movements.js?v=world-main-merge-1';
+import {newRevolutionScenario} from '../scenarios.js?v=world-main-merge-1';
+import {plotFormationChance} from '../conspiracies.js?v=world-main-merge-1';
+import {identity,identityStory,factionMark} from '../identity.js?v=world-main-merge-1';
+import {drawMap} from '../map.js?v=world-main-merge-1';
+import {observeControl} from '../control-intelligence.js?v=world-main-merge-1';
 
 function crisis(){const s=newGame('caesar'),r=s.regions.find(x=>x.id==='gaul'),f=s.factions.caesar;r.loyalty=5;r.population.satisfaction=10;f.stability=20;f.legitimacy=25;f.tax='high';return {s,r,f}}
 function month(s){s.month++;if(s.month>12){s.month=1;s.year++}advanceMovements(s)}

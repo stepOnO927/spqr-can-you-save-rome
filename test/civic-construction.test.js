@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,resolveBattle,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {MATERIALS,advanceInventions,buildingModifiers,canConstruct,startConstruction,startResearch} from '../inventions.js?v=mission-discount-1';
-import {advanceMarkets} from '../trade-markets.js?v=faces-import-legs-1';
-import {advanceReligion} from '../religion.js?v=faces-name-disagreement-1';
-import {recruitmentQuote,recruitFormation,templatesFor} from '../legion-designer.js?v=faces-name-disagreement-1';
+import {newGame,resolveBattle,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {MATERIALS,advanceInventions,buildingModifiers,canConstruct,startConstruction,startResearch} from '../inventions.js?v=world-main-merge-1';
+import {advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
+import {advanceReligion} from '../religion.js?v=world-main-merge-1';
+import {recruitmentQuote,recruitFormation,templatesFor} from '../legion-designer.js?v=world-main-merge-1';
 
 const complete=(s,region)=>{while(region.construction)advanceInventions(s)};
 

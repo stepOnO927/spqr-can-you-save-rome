@@ -9,8 +9,8 @@ try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=faces-name-disagreement-1');
-  const {proposeAgreement}=await import('/agreements.js?v=focus-agreement-consent-1');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
   const s=newGame('caesar');s.wars=[];s.relations['caesar:senate']=70;
   if(!proposeAgreement(s,'caesar','senate','trade').ok)throw Error('Trade access unavailable');
   s.factions.caesar.treasury=200;
@@ -36,7 +36,7 @@ try{
  assert.equal(saved.markets.supplyContracts[0].dispatched,2);
  assert.equal(saved.markets.shipments.filter(x=>x.contractId===contract.id).length,2);
  assert.equal(saved.markets.shipments[0].status,'delivered');
- await page.locator('#markets').click();await page.locator('#language').click();
+ await page.locator('#language').click();await page.locator('#markets').click();
  assert.match(await page.locator('#command-detail').innerText(),/定期供货约定/);
  await page.locator('[data-market-cancel-contract]').click();
  await page.locator('#market-contract-feedback button').click();

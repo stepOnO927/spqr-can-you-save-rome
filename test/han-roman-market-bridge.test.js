@@ -1,15 +1,15 @@
 import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {attachHanWorld,hanWorld,advanceHanWorld,romanView,buyEasternImport,sendEmbassyToSeres} from '../han/world.js?v=faces-import-legs-1';
-import {placeEasternTrade,advanceEasternMarkets} from '../han/markets.js?v=faces-wheels-1';
-import {advanceDate} from '../han/util.js?v=han-1';
-import {eastPanel} from '../han/east-ui.js?v=faces-name-disagreement-1';
-import {setRelation} from '../han/frontier.js?v=han-1';
-import {propose} from '../han/frontier.js?v=han-1';
-import {proposeAgreement} from '../agreements.js?v=agreement-courier-1';
-import {postTradeSale,advanceMarketAI,advanceMarkets} from '../trade-markets.js?v=faces-import-legs-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {attachHanWorld,hanWorld,advanceHanWorld,romanView,buyEasternImport,sendEmbassyToSeres} from '../han/world.js?v=world-main-merge-1';
+import {placeEasternTrade,advanceEasternMarkets} from '../han/markets.js?v=world-main-merge-1';
+import {advanceDate} from '../han/util.js?v=world-main-merge-1';
+import {eastPanel} from '../han/east-ui.js?v=world-main-merge-1';
+import {setRelation} from '../han/frontier.js?v=world-main-merge-1';
+import {propose} from '../han/frontier.js?v=world-main-merge-1';
+import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
+import {postTradeSale,advanceMarketAI,advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
 
 test('concluded Roman campaigns keep eastern records but cannot buy cargo or dispatch envoys',()=>{
  for(const ending of ['defeat','victory','peacefulVictory']){

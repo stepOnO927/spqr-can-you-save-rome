@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave} from '../engine.js?v=faces-name-disagreement-1';
-import {attachHanWorld,hanWorld} from '../han/world.js?v=faces-import-legs-1';
-import {advanceHanWorld} from '../han/world.js?v=faces-import-legs-1';
-import {advanceDate} from '../han/util.js?v=han-1';
-import {seizeThrone} from '../han/dynasty.js?v=han-1';
+import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {attachHanWorld,hanWorld} from '../han/world.js?v=world-main-merge-1';
+import {advanceHanWorld} from '../han/world.js?v=world-main-merge-1';
+import {advanceDate} from '../han/util.js?v=world-main-merge-1';
+import {seizeThrone} from '../han/dynasty.js?v=world-main-merge-1';
 
 test('embassy reply reports the government encountered, including a saved non-Liu takeover',()=>{
  const visit=usurper=>{

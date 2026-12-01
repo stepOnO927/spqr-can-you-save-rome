@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newHanGame,loadHanSave,serialize} from '../han/engine.js?v=faces-name-disagreement-1';
+import {newHanGame,loadHanSave,serialize} from '../han/engine.js?v=world-main-merge-1';
 import {createMarketMerchant} from '../han/field-identities.js';
-import {propose,setRelation} from '../han/frontier.js?v=han-1';
-import {advanceEasternMarkets,advanceEasternMerchantVentures,placeEasternTrade,quoteEasternTrade} from '../han/markets.js?v=faces-wheels-1';
-import {roll} from '../han/util.js?v=han-1';
+import {propose,setRelation} from '../han/frontier.js?v=world-main-merge-1';
+import {advanceEasternMarkets,advanceEasternMerchantVentures,placeEasternTrade,quoteEasternTrade} from '../han/markets.js?v=world-main-merge-1';
+import {roll} from '../han/util.js?v=world-main-merge-1';
 
 const next=s=>{if(++s.month>12){s.month=1;s.year++}advanceEasternMarkets(s)};
 function venture(){

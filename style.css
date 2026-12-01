@@ -31,6 +31,8 @@ body{min-width:0;background:#292d29}.top{height:54px;padding:0 12px;gap:15px;bac
 .gene-person img{display:block;width:42px;height:42px;object-fit:cover;margin:0 auto 2px;border-radius:50%}
 .gene-person b,.gene-person small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.7rem}
 .gene-person small{font-size:.58rem;color:#6b5b45}
+.local-council .local-ruler-portrait{display:flex;align-items:center;gap:10px;margin:10px 0}.local-council .local-ruler-portrait img{width:72px;height:84px;object-fit:cover;border:1px solid #9a8261}.local-council .local-ruler-portrait figcaption{font-size:.72rem;color:#6b5b45}
+.local-council .local-officer-portrait{display:flex;align-items:center;gap:8px;margin:8px 0}.local-council .local-officer-portrait img{width:48px;height:56px;object-fit:cover;border:1px solid #9a8261}.local-council .local-officer-portrait figcaption{font-size:.72rem;color:#6b5b45}
 .gene-detail{font-size:.8rem;line-height:1.4;margin:.6rem 0}
 .gene-personal-actions{margin:1rem 0;padding:.75rem;border:1px solid #a48f6d;background:#eee3ce;color:#34291f}
 .gene-personal-actions h4{margin:0 0 .5rem;color:#68352b;font-size:.9rem}

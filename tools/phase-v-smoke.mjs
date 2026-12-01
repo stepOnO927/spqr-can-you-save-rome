@@ -42,7 +42,7 @@ try{
   await dossier.locator('[data-order="cancel"]').click();
   await page.locator('#lab-orders select').selectOption(destination);
   assert.match(await dossier.locator('.preview-detail').innerText(),/个月|month/);
-  await page.locator('#lab-orders button').click();
+  await page.locator('#lab-orders button').first().click();
   for(let i=0;i<4&&await page.locator('#recent-battle').count()===0;i++)await page.locator('#advance').click();
   assert.equal(await page.locator('#recent-battle').count(),1,`${side} should fight`);
   await page.locator('#recent-battle').click();
@@ -67,8 +67,8 @@ try{
  const page=await browser.newPage({viewport:{width:1600,height:1000}});
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=faces-name-disagreement-1');
-  const {templatesFor}=await import('/legion-designer.js?v=faces-name-disagreement-1');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {templatesFor}=await import('/legion-designer.js?v=world-main-merge-1');
   const s=newGame('caesar'),template=templatesFor(s,'caesar')[0],unit=s.armies.find(a=>a.id==='xiii');
   unit.formation={templateId:template.id,version:template.version,main:{...template.main},support:{...template.support},comp:{...template.main,...template.support}};
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));

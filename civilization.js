@@ -1,5 +1,5 @@
-import {CHARACTER_CATALOG,initializeWorld} from './characters.js?v=faces-name-disagreement-1';
-import {reportedPeople,visiblePersonName} from './person-knowledge.js?v=faces-name-disagreement-1';
+import {CHARACTER_CATALOG,initializeWorld} from './characters.js?v=world-main-merge-1';
+import {reportedPeople,visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
 import {personTravelRoute} from './person-travel-route.js';
 
 const pair=(a,b)=>[a,b].sort().join(':');
