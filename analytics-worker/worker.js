@@ -5,7 +5,11 @@ const token=/^[a-zA-Z0-9_.:-]{0,40}$/;
 const integer=(value,max)=>Number.isSafeInteger(value)&&value>=0&&value<=max;
 const clean=value=>typeof value==='string'&&token.test(value)?value:'';
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
-const allowedOrigin=new Set(['https://stepono927.github.io']);
+const allowedOrigin=new Set([
+  'https://stepono927.github.io',
+  'https://spqr-can-you-save-rome.pages.dev',
+  'https://codex-world-kings-clean-revi.spqr-can-you-save-rome.pages.dev'
+]);
 function cors(request){const origin=request.headers.get('Origin');return allowedOrigin.has(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{}}
 function classify(record,clientSignals){
   const elapsed=Math.max(1,record.last_seen-record.first_seen);
