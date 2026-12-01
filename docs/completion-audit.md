@@ -1,5 +1,7 @@
 # SPQR independent-branch completion audit
 
+A five-year Senatorial reconnaissance route now includes a genuine Spanish offensive after repeated scouting. The player saw an unverified 2,000–8,000 estimate and a six-month-old observation before sending 4,712 troops against Caesar-held Emporiae. The attack lost 2,326 troops, inflicted 830 casualties and left the theater with Caesar. A save reload preserved the result; the real browser route had no page or asset errors. Other outcomes and changing-front campaigns remain open.
+
 The atlas's portable-save controls now identify export and import directly in English and Chinese, with matching accessible labels; the adjacent Legacy link also translates after switching languages. The full 390-pixel offline atlas route passes both language states and save-control visibility. Further entry-screen and mobile art review remains open.
 
 The Public Works idea's generic house symbol has been replaced with a bridge-under-construction drawing, consistent with the cited Ilerda bridge episode. The regenerated 50-idea contact sheet was inspected. This one interpretive icon does not complete the wider historical illustration review.

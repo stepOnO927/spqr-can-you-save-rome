@@ -131,7 +131,21 @@ try{
   }
   await page.locator('#save').click();
  }
+ let offensive=null;
+ if(process.env.SPQR_RECON_RESOLVE_FRONT==='1'){
+  const before=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('spqr-save-1'));return {owner:s.regions.find(r=>r.id==='t060')?.owner,battles:s.battles.filter(b=>b.region==='t060').length}});
+  const intelligence=await order('spain','t060');
+  assert.match(intelligence,/PRE-BATTLE INTELLIGENCE/);
+  await page.locator('#attack-anyway').click();
+  for(let i=0;i<6;i++)await advance();
+  await page.locator('#save').click();
+  const after=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('spqr-save-1')),a=s.armies.find(army=>army.id==='spain');return {year:s.year,month:s.month,owner:s.regions.find(r=>r.id==='t060')?.owner,battles:s.battles.filter(b=>b.region==='t060').map(b=>({attacker:b.attacker.owner,defender:b.defender.owner,attackerWins:b.attackerWins,lossA:b.lossA,lossD:b.lossD})),army:a&&{region:a.region,men:a.men,move:a.move}}});
+  assert.ok(after.owner!==before.owner||after.battles.length>before.battles,'the legal offensive must resolve control or a real battle within six months');
+  await page.locator('#load').click();
+  assert.deepEqual(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('spqr-save-1'));return {owner:s.regions.find(r=>r.id==='t060')?.owner,battles:s.battles.filter(b=>b.region==='t060').length}}),{owner:after.owner,battles:after.battles.length});
+  offensive={before,intelligence:intelligence.slice(0,520),after};
+ }
  const extendedSnapshot=process.env.SPQR_RECON_MONTHS?await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('spqr-save-1'));return {year:s.year,month:s.month,player:s.player,terminalResult:s.terminalResult,civilWarOutcome:s.civilWarOutcome,reports:s.militaryRecon.filter(r=>r.owner==='senate'&&r.regionId==='t060').map(r=>({source:r.source,observationYear:r.observationYear,observationMonth:r.observationMonth,arrivalYear:r.arrivalYear,arrivalMonth:r.arrivalMonth,min:r.min,max:r.max})),spanishArmy:s.armies.find(a=>a.id==='spain')&&{region:s.armies.find(a=>a.id==='spain').region,men:s.armies.find(a=>a.id==='spain').men},front:s.regions.find(r=>r.id==='t060')?.owner}}):null;
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({base,decisions,snapshot,extended,extendedSnapshot,languages:['en','zh'],mobile:true,errors,missing},null,2));
+ console.log(JSON.stringify({base,decisions,snapshot,extended,extendedSnapshot,offensive,languages:['en','zh'],mobile:true,errors,missing},null,2));
 }finally{await browser.close()}
