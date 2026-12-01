@@ -13,7 +13,7 @@ async function newPage() {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   const posts = [];
-  let patchedChunks = 0;
+  let observedConfigChunks = 0;
   page.on('request', request => {
     if (request.url() === endpoint && request.method() === 'POST') posts.push(request);
     if (request.url().includes('spqr-analytics.stephenchu927.workers.dev')) console.log('Worker request:', request.method(), request.url());
@@ -29,9 +29,8 @@ async function newPage() {
     const response = await route.fetch();
     let body = await response.text();
     if (body.includes('consentStorageKey:"spqr-analytics-consent-v1"')) {
-      assert.equal(body.includes('sessionEndpoint:""'), true, 'Unexpected compiled analytics settings');
-      body = body.replace('sessionEndpoint:""', 'sessionEndpoint:"' + endpoint + '"');
-      patchedChunks++;
+      assert.equal(body.includes('sessionEndpoint:"' + endpoint + '"'), true, 'Published beta is missing the live session receiver');
+      observedConfigChunks++;
     }
     await route.fulfill({ response, body });
   });
@@ -56,8 +55,8 @@ async function newPage() {
     promptCount: document.querySelectorAll('.spqr-analytics-prompt').length,
     promptDisplay: document.querySelector('.spqr-analytics-prompt') && getComputedStyle(document.querySelector('.spqr-analytics-prompt')).display
   }));
-  console.log('Staging analytics diagnostics:', JSON.stringify({ ...diagnostics, patchedChunks }));
-  assert.equal(patchedChunks, 1, 'Compiled analytics configuration was not patched');
+  console.log('Staging analytics diagnostics:', JSON.stringify({ ...diagnostics, observedConfigChunks }));
+  assert.equal(observedConfigChunks, 1, 'Published beta analytics configuration was not found');
   const prompt = page.locator('.spqr-analytics-prompt');
   const openPrivacy = async () => {
     if (await prompt.isVisible()) await prompt.click();
