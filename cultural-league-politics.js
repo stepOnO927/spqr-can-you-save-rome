@@ -87,9 +87,9 @@ export function sendCulturalLeagueAdmission(s,leagueId,leader,target,{introduced
 }
 export function answerCulturalLeagueAdmission(s,id,decision){
  const x=s.world?.culturalLeagueAdmissions?.find(item=>item.id===Number(id)&&item.status==='pending'&&item.phase==='awaiting_player'&&item.humanRecipient===s.player);
- if(!x||!['accept','refuse'].includes(decision))return {ok:false,reason:'unavailable'};
+ if(!x||!['accept','refuse','ignore'].includes(decision))return {ok:false,reason:'unavailable'};
  if(decision==='accept'&&s.factions[s.player].treasury<3)return {ok:false,reason:'treasury'};
- x.playerDecision=decision==='accept'?'accepted':'refused';x.phase='return';x.remaining=2;return {ok:true};
+ x.playerDecision=decision==='accept'?'accepted':decision==='refuse'?'refused':'no_reply';x.phase='return';x.remaining=2;return {ok:true};
 }
 function concludeAdmission(s,x,autoplayPlayer){
  if(x.status==='accepted'){

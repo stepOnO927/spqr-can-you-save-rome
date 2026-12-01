@@ -5,6 +5,8 @@ import {eligibleCulturalTraditions,proposeCulturalLeague,advanceCulturalLeagueOf
 import {knownOrganizations} from '../map-lab/organization-map.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {eligibleCulturalLeagueTargets,proposeCulturalLeagueMotion,voteCulturalLeagueMotion,advanceCulturalLeagueMotions,advanceCulturalLeagueAdmissions,answerCulturalLeagueAdmission} from '../cultural-league-politics.js';
+import {syncCulturalLeagueLetters} from '../cultural-league-mail.js';
+import {replyToLetter} from '../epistulae.js';
 
 function fixture(){
  const s=newGame('egypt');
@@ -139,5 +141,57 @@ test('member leadership and dissolution use separate majority rules',()=>{
  assert.equal(voteCulturalLeagueMotion(s,dissolution.id,'egypt','yes').ok,true);
  for(let i=0;i<3;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
  assert.equal(dissolution.status,'passed');assert.equal(c.status,'dissolved');assert.equal(c.reserve,0);
+ assert.equal(validPlayableCampaign(s),true);
+});
+
+test('a dated cultural charter letter records consent and sends one outcome',()=>{
+ const s=fixture();s.player='galatia';
+ const offer=proposeCulturalLeague(s,'egypt',['galatia','bosporus'],'greek').offer;
+ for(let i=0;i<2;i++){nextMonth(s);advanceCulturalLeagueOffers(s,()=>.5)}
+ syncCulturalLeagueLetters(s);syncCulturalLeagueLetters(s);
+ const letter=s.mail.messages.find(m=>m.id===offer.mailId);
+ assert.equal(letter.context.kind,'cultural_league_offer');assert.deepEqual(letter.created,offer.sent);
+ assert.equal(letter.delivery,'received');assert.equal(s.mail.messages.filter(m=>m.context?.kind==='cultural_league_offer').length,1);
+ const before=s.factions.galatia.treasury;
+ assert.equal(replyToLetter(s,letter.id,'accept_cultural_league',{}).ok,true);
+ assert.equal(offer.playerDecision,'accepted');assert.equal(s.factions.galatia.treasury,before);
+ assert.equal(replyToLetter(s,letter.id,'refuse',{}).ok,false);
+ for(let i=0;i<2;i++){nextMonth(s);advanceCulturalLeagueOffers(s,()=>.5)}
+ syncCulturalLeagueLetters(s);syncCulturalLeagueLetters(s);
+ assert.equal(offer.status,'accepted');assert.equal(s.factions.galatia.treasury,before-3);
+ assert.equal(s.mail.messages.filter(m=>m.context?.kind==='cultural_league_result').length,1);
+ assert.equal(validPlayableCampaign(s),true);
+});
+
+test('a membership letter waits for the return and confirms once',()=>{
+ const {s,c}=councilFixture();s.player='senate';
+ proposeCulturalLeagueMotion(s,c.id,'egypt','admission','senate');
+ for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
+ const admission=s.world.culturalLeagueAdmissions[0];
+ for(let i=0;i<2;i++){nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.5)}
+ syncCulturalLeagueLetters(s);
+ const letter=s.mail.messages.find(m=>m.id===admission.mailId),before=s.factions.senate.treasury;
+ assert.equal(letter.context.kind,'cultural_league_admission');
+ assert.equal(replyToLetter(s,letter.id,'accept_cultural_admission',{}).ok,true);
+ assert.equal(s.factions.senate.treasury,before);assert.equal(c.parties.includes('senate'),false);
+ for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.5)}
+ syncCulturalLeagueLetters(s);syncCulturalLeagueLetters(s);
+ assert.equal(admission.status,'accepted');assert.equal(c.parties.includes('senate'),true);
+ assert.equal(s.factions.senate.treasury,before-3);
+ assert.equal(s.mail.messages.filter(m=>m.context?.kind==='cultural_league_admission_result').length,1);
+ assert.equal(validPlayableCampaign(s),true);
+});
+
+test('a cultural council ballot can be answered in correspondence',()=>{
+ const {s,c}=councilFixture();
+ const motion=proposeCulturalLeagueMotion(s,c.id,'galatia','leadership','galatia').motion;
+ nextMonth(s);advanceCulturalLeagueMotions(s);syncCulturalLeagueLetters(s);
+ const letter=s.mail.messages.find(m=>m.id===motion.mailId);
+ assert.equal(letter.context.kind,'cultural_league_motion');assert.deepEqual(letter.created,motion.opened);
+ assert.equal(replyToLetter(s,letter.id,'yes',{}).ok,true);assert.equal(motion.votes.egypt,'yes');
+ for(let i=0;i<3;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
+ syncCulturalLeagueLetters(s);syncCulturalLeagueLetters(s);
+ assert.equal(motion.status,'passed');assert.equal(c.leader,'galatia');
+ assert.equal(s.mail.messages.filter(m=>m.context?.kind==='cultural_league_motion_result').length,1);
  assert.equal(validPlayableCampaign(s),true);
 });

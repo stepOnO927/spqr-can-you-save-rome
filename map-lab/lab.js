@@ -41,6 +41,7 @@ import {leaveCommercialLeague,setCommercialImportFocus} from '../commercial-leag
 import {leaveCulturalLeague} from '../cultural-leagues.js';
 import {proposeCulturalLeagueMotion,voteCulturalLeagueMotion} from '../cultural-league-politics.js';
 import {culturalLeagueCouncilHtml} from '../cultural-league-council-ui.js';
+import {replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {proposeCommercialLeagueMotion} from '../commercial-league-politics.js?v=city-league-1';
 import {commercialLeagueCouncilHtml} from '../commercial-league-council-ui.js?v=world-main-merge-1';
 import {eligibleCoalitionAdmissionTargets,sendCoalitionAdmission} from '../coalition-admissions.js?v=world-main-merge-1';
@@ -309,7 +310,7 @@ function renderOrganizationMapDetails(host){
   if(selected.own){
    const council=document.createElement('div');council.innerHTML=culturalLeagueCouncilHtml(state,lang,id=>n(FACTIONS[id]?.short)||id,esc,selected.id);
    council.querySelectorAll('[data-cultural-motion]').forEach(button=>button.onclick=()=>{const kind=button.dataset.motionKind,id=button.dataset.culturalMotion;if(kind==='dissolution'&&!button.dataset.confirmed){button.dataset.confirmed='true';button.textContent=zh?'确认提出解散表决':'CONFIRM DISSOLUTION PROPOSAL';return}const target=kind==='admission'?council.querySelector('#cultural-nominee-'+CSS.escape(id))?.value:kind==='expulsion'?council.querySelector('#cultural-expel-'+CSS.escape(id))?.value:state.player;const result=proposeCulturalLeagueMotion(state,id,state.player,kind,target);if(result.ok){renderHud();updateControl()}else{const p=document.createElement('p');p.textContent=zh?'无法提出议案。':'Could not propose motion.';council.append(p)}});
-   council.querySelectorAll('[data-cultural-vote]').forEach(button=>button.onclick=()=>{if(voteCulturalLeagueMotion(state,button.dataset.culturalVote,state.player,button.dataset.choice).ok){renderHud();updateControl()}});
+   council.querySelectorAll('[data-cultural-vote]').forEach(button=>button.onclick=()=>{const motion=state.world.culturalLeagueMotions.find(m=>m.id===Number(button.dataset.culturalVote)),result=motion?.mailId?replyToLetter(state,motion.mailId,button.dataset.choice,{}):voteCulturalLeagueMotion(state,button.dataset.culturalVote,state.player,button.dataset.choice);if(result.ok){renderHud();updateControl()}});
    box.append(council);
    const leave=document.createElement('button');leave.textContent=zh?'退出文化同盟':'LEAVE CULTURAL LEAGUE';leave.onclick=()=>{if(leaveCulturalLeague(state,selected.id,state.player).ok){renderHud();updateControl()}};box.append(leave);
   }

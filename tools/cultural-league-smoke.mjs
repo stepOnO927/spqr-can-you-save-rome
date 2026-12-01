@@ -78,7 +78,7 @@ try{
  await page.locator('#map-mode-details button').filter({hasText:'退出文化同盟'}).click();
  assert.doesNotMatch(await page.locator('#map-mode-details').innerText(),/Aegean Civic League/);
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=world-main-merge-1'),core=await import('/cultural-leagues.js'),politics=await import('/cultural-league-politics.js'),s=newGame('senate');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),core=await import('/cultural-leagues.js'),politics=await import('/cultural-league-politics.js'),mail=await import('/cultural-league-mail.js'),s=newGame('senate');
   s.world.diplomaticKnowledge.egypt={};
   for(const id of ['galatia','bosporus','senate']){
    s.world.diplomaticKnowledge.egypt[`contact:${id}`]={id:`contact:${id}`,kind:'agreement',status:'active',parties:['egypt',id],year:s.year,month:s.month};
@@ -91,15 +91,23 @@ try{
   for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueMotions(s)}
   for(let i=0;i<2;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueAdmissions(s,()=>.5)}
   if(s.world.culturalLeagueAdmissions[0].phase!=='awaiting_player')throw Error('Human invitation was not delivered');
+  mail.syncCulturalLeagueLetters(s);
+  if(!s.world.culturalLeagueAdmissions[0].mailId)throw Error('Cultural invitation letter missing');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});await page.locator('[data-tab="government"]').click();
  assert.match(await page.locator('.rule-block').filter({hasText:'文化共同体增员邀请'}).innerText(),/元老院|文化共同体/);
  await page.locator('[data-cultural-admission-answer][data-decision="accept"]').click();
+ await page.locator('#mail-open').click();
+ assert.match(await page.locator('.mail-letter').innerText(),/文化共同体增员邀请/);
+ assert.match(await page.locator('.mail-letter').innerText(),/已回复/);
+ assert.equal(await page.locator('[data-mail-reply="accept_cultural_admission"]').count(),0);
+ await page.locator('#mail-close').click();
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  const human=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(human.world.culturalLeagueAdmissions[0].playerDecision,'accepted');
+ assert.equal(human.mail.messages.find(m=>m.id===human.world.culturalLeagueAdmissions[0].mailId).responses[0].choice,'accept_cultural_admission');
  assert.equal(human.world.culturalLeagues[0].parties.includes('senate'),false);
  assert.equal(errors.length,0,errors.join('\n'));
- console.log('Cultural league: campaign invitation, save, formation, dues, council admission and expulsion, map, withdrawal and human consent passed');
+ console.log('Cultural league: campaign invitation, save, formation, dues, council admission and expulsion, map, withdrawal, mail and human consent passed');
 }finally{await browser.close()}

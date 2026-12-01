@@ -41,9 +41,10 @@ export function proposeCulturalLeague(s,leader,members,tradition,{name=null,auto
 }
 export function answerCulturalLeagueOffer(s,id,decision){
  const o=s.world?.culturalLeagueOffers?.find(x=>x.id===id&&x.status==='pending'&&x.phase==='awaiting_player'&&x.humanRecipient===s.player);
- if(!o||!['accept','refuse'].includes(decision))return {ok:false,reason:'unavailable'};
+ if(!o||!['accept','refuse','ignore'].includes(decision))return {ok:false,reason:'unavailable'};
  if(decision==='accept'&&(s.factions[s.player]?.treasury||0)<3)return {ok:false,reason:'resources'};
- o.replies[o.members.indexOf(s.player)]=decision==='accept'?'accepted':'refused';
+ o.playerDecision=decision==='accept'?'accepted':decision==='refuse'?'refused':'no_reply';
+ o.replies[o.members.indexOf(s.player)]=o.playerDecision;
  o.phase='return';o.remaining=2;return {ok:true};
 }
 function form(s,o){
@@ -61,7 +62,7 @@ export function advanceCulturalLeagueOffers(s,roll,{autoplayPlayer=false}={}){
  for(const o of s.world.culturalLeagueOffers){
   if(o.status!=='pending')continue;
   if(o.phase==='awaiting_player'){
-   if(--o.remaining<=0){o.replies[o.members.indexOf(o.humanRecipient)]='no_reply';o.phase='return';o.remaining=2}
+   if(--o.remaining<=0){o.playerDecision='no_reply';o.replies[o.members.indexOf(o.humanRecipient)]='no_reply';o.phase='return';o.remaining=2}
    continue;
   }
   if(--o.remaining>0)continue;
