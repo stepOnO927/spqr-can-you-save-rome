@@ -30,7 +30,7 @@ const nileDelta={type:'Feature',properties:{name:'Nile Delta (approximate)'},geo
 
 // Wider transitions preserve local height classes without hard-edged patches.
 // These bands depict modern elevation, not reconstructed ancient land cover.
-const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e9ddbd',60,'#e9ddbd',180,'#c9c49f',260,'#c9c49f',420,'#a7ac84',620,'#a7ac84',820,'#8a9777',1120,'#8a9777',1320,'#877d68',1720,'#877d68',1920,'#aa9c83',2600,'#aa9c83'];
+const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#eee1c2',0,'#eadbb8',100,'#e0d1a9',200,'#c9c39a',350,'#aeb58c',600,'#91a17b',900,'#7d906f',1300,'#827d68',1800,'#9f967e',2600,'#c1b49a'];
 const localElevationPalette=closeElevationPalette;
 // Around the Nile Delta the local DEM changes mostly within 0–50 m. Use
 // narrower earth-tone intervals there so real low relief remains legible.
