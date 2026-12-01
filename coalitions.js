@@ -61,7 +61,7 @@ export function coalitionInterest(s,actor,target,estimateStrength){
 // An offensive pledge is assessed by each court from its own reports and
 // interests; a charter never pre-authorizes entry into a future war.
 export function coalitionOffensiveInterest(s,actor,target,estimateStrength){
- if(!s.factions[actor]||!s.factions[target]||actor===target)return {interested:false,reason:'unavailable'};
+ if(!s.factions[actor]||!FACTIONS[target]||actor===target)return {interested:false,reason:'unavailable'};
  const balance=perceivedBalance(s,actor,target,estimateStrength);
  const burden=s.wars.filter(w=>w.includes(actor)).length;
  return {interested:balance.border&&rel(s,actor,target)<-20&&balance.estimate<balance.own*1.7&&burden<2&&s.factions[actor].stability>=35&&!knownAgreement(s,actor,target,'non_aggression'),balance};

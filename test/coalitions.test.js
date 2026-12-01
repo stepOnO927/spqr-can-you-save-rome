@@ -82,6 +82,14 @@ test('AI states exchange invitations and independently form or decline a coaliti
  }
  assert.ok(outcomes.includes('accepted'));assert.ok(outcomes.some(x=>x!=='accepted'));
 });
+test('an AI court pursuing a campaign may propose an offensive charter to known courts',()=>{
+ const s=newGame('caesar');s.difficulty='expert';s.month=4;s.seed=17;
+ s.wars.push(['egypt','senate']);s.relations['egypt:senate']=-45;s.relations['egypt:numidia']=45;s.relations['egypt:galatia']=45;
+ s.factions.egypt.treasury=150;s.world.strategicPlans={egypt:{goal:'campaign',signature:'senate',date:s.year*12+5}};
+ s.world.diplomaticKnowledge.egypt={numidia:{id:'numidia',kind:'agreement',status:'active',parties:['egypt','numidia'],year:s.year,month:s.month},galatia:{id:'galatia',kind:'agreement',status:'active',parties:['egypt','galatia'],year:s.year,month:s.month}};
+ tick(s);const invitation=s.world.coalitionInvitations.find(x=>x.leader==='egypt'&&x.target==='senate');
+ assert.ok(invitation);assert.equal(invitation.kind,'offensive');assert.ok(!invitation.members.includes(s.player));
+});
 test('member trust follows relationships and military contributors prioritize the shared enemy only in war',()=>{
  const s=setup(),c=formCoalition(s,'caesar',['egypt','numidia'],'senate',estimatedStrength).coalition;
  assert.equal(c.trust['caesar:egypt'],70);c.contributions.egypt.policy='military';s.world.diplomaticKnowledge.egypt[c.id].contributions.egypt.policy='military';assert.equal(coalitionMilitaryObjective(s,'egypt'),null);
