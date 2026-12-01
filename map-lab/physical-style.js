@@ -1,5 +1,6 @@
 import land from '../mediterranean-land.js?v=8';
 import ocean from '../mediterranean-ocean.js?v=8';
+import caspian from '../caspian-sea.js?v=1';
 import {realCoastline} from '../coastline.js?v=3';
 import bathymetry from '../mediterranean-bathymetry.js?v=2';
 import rivers from '../mediterranean-rivers.js';
@@ -50,6 +51,7 @@ export const physicalStyle={
  sources:{
   land:{type:'geojson',data:land,attribution:'Shorelines: GSHHG 2.3.7, Wessel and Smith, LGPL'},
   ocean:{type:'geojson',data:ocean},
+  caspian:{type:'geojson',data:caspian,attribution:'Caspian Sea: Natural Earth 1:10m marine geography polygons v5.1.2, public domain'},
   coastline:{type:'geojson',data:coastline},
   bathymetry:{type:'geojson',data:bathymetry},
   elevation:{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:4,maxzoom:5,bounds:[-20,18,60,58],attribution:terrainAttribution},
@@ -152,6 +154,10 @@ export const physicalStyle={
   {id:'control',type:'fill',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'fill-color':['match',['get','id'],'gaul','#ad4d3d','narbo','#ad4d3d','italy','#b0a480','greece','#778994','sicilia','#778994','hispania','#778994','asia','#778994','syria','#778994','africa','#778994','#aa9c75'],'fill-opacity':['interpolate',['linear'],['zoom'],6,.30,7,.18,8.5,0]}},
   {id:'province-outline',type:'line',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'line-color':'#f1deb0','line-opacity':['interpolate',['linear'],['zoom'],6,.72,7,.4,8.5,0],'line-width':1.25}},
   {id:'sea-final',type:'fill',source:'ocean',paint:{'fill-color':'#2b626d','fill-opacity':1}},
+  // The Caspian is inland water and absent from the Mediterranean L1 ocean
+  // mask. Draw its sourced shore separately so it cannot read as grey land.
+  {id:'caspian-water',type:'fill',source:'caspian',paint:{'fill-color':'#2b626d','fill-opacity':1}},
+  {id:'caspian-shore',type:'line',source:'caspian',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,.8,8,1.6,9,1.2],'line-opacity':.82}},
   // Natural Earth bathymetry is a coarse overview dataset. Keep a faint
   // basin-scale hint, then remove its angular polygons before regional zoom.
   {id:'depth-200',type:'fill',source:'bathymetry',filter:['==',['get','depth'],200],paint:{'fill-color':'#285d6d','fill-opacity':['interpolate',['linear'],['zoom'],5,.18,6.65,0]}},

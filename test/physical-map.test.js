@@ -14,6 +14,20 @@ test('Nile close map omits only the sparse unnamed western delta line',()=>{
  for(const name of ['Rosetta Branch','Damietta Branch'])assert.ok(shown.some(feature=>feature.properties.name===name),`${name} remains on the map`);
 });
 
+test('the sourced Caspian polygon reads as inland water at overview and close zoom',()=>{
+ const caspian=physicalStyle.sources.caspian;
+ assert.match(caspian.attribution,/Natural Earth/);
+ assert.equal(caspian.data.features[0].properties.name,'Caspian Sea');
+ assert.ok(caspian.data.features[0].geometry.coordinates[0].length>300);
+ const ocean=physicalStyle.layers.find(layer=>layer.id==='sea-final');
+ const inland=physicalStyle.layers.find(layer=>layer.id==='caspian-water');
+ const shore=physicalStyle.layers.find(layer=>layer.id==='caspian-shore');
+ assert.equal(inland.paint['fill-color'],ocean.paint['fill-color']);
+ assert.equal(inland.source,'caspian');
+ assert.equal(shore.source,'caspian');
+ assert.ok(physicalStyle.layers.indexOf(inland)>physicalStyle.layers.indexOf(ocean));
+});
+
 test('full-resolution crop edges are filled but never drawn as false coastlines',()=>{
  const rings=physicalStyle.sources.land.data.features.flatMap(feature=>feature.geometry.type==='Polygon'?feature.geometry.coordinates:feature.geometry.coordinates.flat());
  const lines=physicalStyle.sources.coastline.data.features.map(feature=>feature.geometry.coordinates);

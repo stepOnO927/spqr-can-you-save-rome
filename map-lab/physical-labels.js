@@ -20,6 +20,7 @@ export const physicalLabels=[
  {id:'andros',kind:'island',point:[24.86,37.85],en:'Andros',zh:'安德罗斯岛',minZoom:8.3},
  {id:'tenos',kind:'island',point:[25.11,37.59],en:'Tenos',zh:'提诺斯岛',minZoom:8.3},
  {id:'black-sea',kind:'sea',point:[33.0,43.1],en:'Black Sea',zh:'黑海',overviewEn:'PONTVS EVXINVS',overviewSubtitle:true,minZoom:3.6},
+ {id:'caspian-sea',kind:'sea',point:[51,42],en:'Caspian Sea',zh:'里海',minZoom:3.6,maxZoom:7.5},
  // This anchor follows the named Ebro reach in the bundled Natural Earth
  // river line downstream of Salduie; it makes the close Iberian valley legible.
  {id:'ebro',kind:'river',point:[-0.55,41.52],en:'Ebro River',zh:'埃布罗河',minZoom:8.25},
