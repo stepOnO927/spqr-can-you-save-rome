@@ -8,7 +8,7 @@ import {newGrandGame} from '../engine.js';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
- for(const width of [1440,390])for(const lang of ['en','zh']){
+ for(const width of [1440,390,320])for(const lang of ['en','zh']){
   const page=await browser.newPage({viewport:{width,height:850}});
   await page.route('http://spqr.test/**',async route=>{
    const url=new URL(route.request().url()),file=resolve(root,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
@@ -26,6 +26,8 @@ try{
   await page.locator('[data-dev-page="ideas"]').click();
   const repeal=page.locator('[data-remove-idea="military"][data-slot="0"]');
   await repeal.waitFor();
+  const overflow=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,view:innerWidth}));
+  assert.ok(overflow.scroll<=overflow.view+1,`idea panel overflows at ${width}px: ${JSON.stringify(overflow)}`);
   assert.match(await repeal.textContent(),lang==='zh'?/紧急撤销 · 3月 \/ 5合法性/:/Emergency repeal · 3m \/ 5 legitimacy/);
   await repeal.click();
   assert.match(await page.locator('.dev-status').first().textContent(),lang==='zh'?/政策过渡 · 3 个月/:/Policy transition · 3 months/);
