@@ -2,7 +2,7 @@
 // can read there. Save contents are opened only for post-turn audit snapshots.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {mkdir,readFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
@@ -127,6 +127,12 @@ try{
    assert.match(await page.locator('#command-detail').innerText(),/军事侦察|军队所属/);
    await page.locator('#language').click();assert.equal(await page.locator('html').getAttribute('lang'),'en');
   }
+ }
+ if(process.env.SPQR_ACTIVE_EXPORT_SAVE==='1'){
+  await page.locator('#save').click();
+  const raw=await page.evaluate(()=>localStorage.getItem('spqr-save-1'));
+  assert.ok(raw,'the continuing campaign must save before finalization');
+  await writeFile(resolve(output,'postwar-unfinalized.json'),raw);
  }
  await page.screenshot({path:resolve(output,'after-active-play.png')});
  assert.equal(await page.locator('.ending-achievements').count(),0);

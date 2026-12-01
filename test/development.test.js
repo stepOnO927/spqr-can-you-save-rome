@@ -38,6 +38,24 @@ test('national idea loyalty settles quarterly in every owned territory, includin
  assert.match(developmentPanel(s,'en','material'),/Local loyalty \/ month/);
 });
 
+test('public works rewards completed local infrastructure without lifting loyalty across the whole empire',()=>{
+ const policy=newGrandGame('senate');policy.wars=[];policy.factions.senate.treasury=500;
+ const [built,empty]=policy.regions.filter(r=>r.owner==='senate').slice(0,2);
+ assert.ok(built&&empty);
+ built.buildings=['road'];empty.buildings=[];
+ built.loyalty=50;empty.loyalty=50;
+ const control=upgradeSave(structuredClone(policy));
+ development(policy,'senate').slots.economy[0]='public-works';
+ tick(policy);tick(control);
+ assert.equal(region(policy,built.id).loyalty,region(control,built.id).loyalty,'public works should not apply before the quarter');
+ const restored=upgradeSave(structuredClone(policy));
+ tick(restored);tick(control);
+ assert.equal(region(restored,built.id).loyalty-region(control,built.id).loyalty,1,'a completed road earns the quarterly local gain');
+ assert.equal(region(restored,empty.id).loyalty-region(control,empty.id).loyalty,0,'an unbuilt territory earns no national loyalty bonus');
+ assert.match(ideasPanel(restored,'en'),/Owned territories with completed public works: loyalty \/ quarter \+1/);
+ assert.match(ideasPanel(restored,'zh'),/已建成公共设施的己方地区：忠诚 \/ 季 \+1/);
+});
+
 test('tax farming pays from an actual tax base and strains participating provinces on the stated schedule',()=>{
  const prepare=tax=>{
   const control=newGrandGame('caesar'),policy=structuredClone(control);

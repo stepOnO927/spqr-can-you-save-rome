@@ -1,4 +1,4 @@
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,development,activeEffects,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,knowledgeAgreementCheck,knowledgeTransitStatus,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms} from './development.js?v=87';
+import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,development,activeEffects,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,knowledgeAgreementCheck,knowledgeTransitStatus,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms} from './development.js?v=88';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
@@ -29,6 +29,7 @@ const effectNames={treasury:['Treasury / month','国库 / 月'],food:['Food / mo
 const enzh=(zh,en,cn)=>zh?cn:en;
 const buildingMaterialNames={stone:['stone','石材'],timber:['timber','木材'],metal:['metal','金属']};
 function effectsText(e,zh,national=false){return Object.entries(e||{}).filter(([,value])=>value!==0).map(([key,value])=>{
+ if(key==='publicWorksLoyalty')return `<span class="dev-effect positive">${zh?'已建成公共设施的己方地区：忠诚 / 季':'Owned territories with completed public works: loyalty / quarter'} +${value}</span>`;
  if(key==='localFoodCapacity')return `<span class="dev-effect positive">${zh?'地方储粮容量':'Provincial grain-store capacity'} +${value}</span>`;
  if(key==='urbanCapacity')return `<span class="dev-effect positive">${zh?'城市居民容量：在初始人口基础上 +20%':'Urban resident capacity: +20% of starting population'}</span>`;
  if(key==='ideaResearchDiscount')return `<span class="dev-effect positive">${zh?'理念研究折扣':'National-idea research discount'} +${value}</span>`;
