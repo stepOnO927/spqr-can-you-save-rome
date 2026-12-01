@@ -228,6 +228,7 @@ test('a real conflicting probe and scout pair survives battle and is explained i
  assert.deepEqual(reconReports(restored,'senate','cisalpine').map(report=>report.confidence),['disputed','disputed']);
  for(const language of ['en','zh']){
   const briefing=intelligenceHtml(assessment(restored,'italy','cisalpine'),region(restored,'cisalpine'),language);
+  assert.match(briefing,/<details class="intel-comparison" open>/);
   assert.match(briefing,language==='zh'?/互相矛盾/:/Conflicting/);
   assert.match(briefing,/1,500–6,500/);assert.match(briefing,/10,500–20,500/);
  }
