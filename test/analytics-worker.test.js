@@ -355,6 +355,7 @@ test('engaged-player metrics exclude suspected automation while retaining its ev
  assert.equal(report.totals.median_engaged_active_ms,125000);
  assert.equal(report.playerJourney.recorded_sessions,1);
  assert.equal(report.playerJourney.campaign_started,1);
+ assert.equal(report.playerJourney.early_exits,0);
  assert.equal(report.playerJourney.first_turn,1);
  assert.equal(report.playerJourney.third_turn,1);
  assert.equal(report.playerJourney.battle_sessions,1);
@@ -368,6 +369,8 @@ test('engaged-player metrics exclude suspected automation while retaining its ev
  const page=await (await worker.fetch(new Request('https://worker.example/admin',{headers:auth}),env)).text();
  assert.match(page,/Suspected automation/);
  assert.match(page,/Journey milestones/);
+ assert.ok(page.includes('<td>Game starts (non-flagged)</td><td>1</td>'));
+ assert.ok(page.includes('<td>Tutorial completion rate (non-flagged)</td><td>100%</td>'));
  assert.match(page,/Selected civilizations \(non-flagged starts\)/);
  assert.match(page,/webdriver_claim/);
  assert.match(page,/impossible_action_rate/);
@@ -397,8 +400,23 @@ test('dashboard distinguishes opening a campaign from meaningful play and comple
  data=await report();
  assert.equal(data.totals.no_gameplay,3);
  assert.equal(data.totals.early_exits,2);
+ const suspectId=randomUUID();
+ assert.equal((await submit({...base,sessionId:suspectId})).status,200);
+ sqlite.prepare('UPDATE sessions SET first_seen=? WHERE id=?').run(Date.now()-150000,suspectId);
+ assert.equal((await submit({
+  ...base,sessionId:suspectId,sequence:2,gameStarted:true,ended:true,
+  totals:{pageMs:140000,foregroundMs:1000,activeMs:500,actions:500},
+  clientSignals:['webdriver'],events:[{name:'game_start',params:{campaign:'roman'}}]
+ })).status,200);
+ assert.equal(sqlite.prepare('SELECT classification FROM sessions WHERE id=?').get(suspectId).classification,'likely_automation');
+ data=await report();
+ assert.equal(data.totals.starts,4);
+ assert.equal(data.totals.early_exits,3);
+ assert.equal(data.playerJourney.campaign_started,3);
+ assert.equal(data.playerJourney.early_exits,2);
  const page=await (await worker.fetch(new Request('https://worker.example/admin',{headers:auth}),env)).text();
- assert.match(page,/Ended or inactive after opening campaign/);
+ assert.ok(page.includes('<td>Game starts (non-flagged)</td><td>3</td>'));
+ assert.ok(page.includes('<td>Ended or inactive after opening campaign (non-flagged)</td><td>2</td>'));
 });
 
 test('suspected automation stays excluded when a later checkpoint omits its original signal',async t=>{
