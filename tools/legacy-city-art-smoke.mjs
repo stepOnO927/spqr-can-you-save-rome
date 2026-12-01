@@ -26,7 +26,10 @@ try{
  await page.locator('#nav-shop').click();
  await page.locator('[data-buy="museum"]').click();
  await page.locator('[data-buy="temple"]').click();
+ await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+ assert.ok(await page.evaluate(()=>window.scrollY)>100,'the long shop can leave the player scrolled down');
  await page.locator('#nav-city').click();
+ assert.equal(await page.evaluate(()=>window.scrollY),0,'returning to the city should show its title from the top');
  assert.equal(await page.locator('.city-building.museum.built').count(),1);
  assert.equal(await page.locator('.city-building.temple.built').count(),1);
  await page.screenshot({path:resolve(output,'desktop-grown.png')});
@@ -57,6 +60,17 @@ try{
  await page.screenshot({path:resolve(output,'mobile-320-grown-zh.png'),fullPage:true});
  await page.locator('[data-building="temple"]').click();
  assert.ok(await page.locator('.temple-festival').isVisible(),'An unlocked landmark must still open its activity at phone size');
+ await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+ await page.locator('#back-city').click();
+ assert.equal(await page.evaluate(()=>window.scrollY),0,'the phone building panel should return to the city title');
+ await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+ await page.locator('#nav-shop').click();
+ assert.equal(await page.evaluate(()=>window.scrollY),0,'the phone shop should open at its title');
+ const profileText=await page.evaluate(()=>JSON.stringify({kind:'spqr-legacy-profile',version:2,profile:JSON.parse(localStorage.getItem('spqr-legacy-profile-v1'))}));
+ await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+ await page.locator('#profile-file').setInputFiles({name:'city-round-trip.json',mimeType:'application/json',buffer:Buffer.from(profileText)});
+ assert.equal(await page.evaluate(()=>window.scrollY),0,'importing a city from the shop should return to the city title');
+ assert.equal(await page.locator('.city-building').count(),12);
  await page.evaluate(()=>{
   const key='spqr-legacy-profile-v1',profile=JSON.parse(localStorage.getItem(key));
   profile.archive=[{id:'finished-campaign',year:-48,month:3,result:'victory',faction:'caesar',territories:18,battles:1,summary:{method:'military',wins:1,losses:0},battleHistory:[{year:-48,month:3,region:'roma',attacker:'caesar',defender:'senate',winner:'caesar',casualties:120,commander:['Caesar','凯撒']}]}];
