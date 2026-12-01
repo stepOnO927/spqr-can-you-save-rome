@@ -56,7 +56,9 @@ try{
  arrivedArmy.region='italiaS';arrivedArmy.move=null;arrivedArmy.expedition.status='completed';arrivedArmy.expedition.nextIndex=arrivedArmy.expedition.nodes.length;
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),arrivedState);
  await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
  await page.locator('#map-mode').selectOption('expedition');
+ await page.waitForFunction(()=>document.querySelector('#map-mode-details')?.textContent?.includes('arrived, decision pending · Corfinium'));
  assert.match(await page.locator('#map-mode-details').innerText(),/arrived, decision pending · Corfinium/);
  await page.locator('#map-mode-details button').filter({hasText:/arrived, decision pending · Corfinium/}).click();
  assert.match(await page.locator('#command-detail').innerText(),/LOCAL OBJECTIVE: Corfinium/);
