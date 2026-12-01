@@ -49,7 +49,7 @@ import {advanceCoalitions,coalitionInterest,coalitionMilitaryObjective,observeBa
 import {sendCoalitionInvitation,advanceCoalitionInvitations} from './coalition-negotiations.js?v=world-main-merge-1';
 import {initializeCommercialLeagues,advanceCommercialLeagueOffers,advanceCommercialLeagues,proposeCommercialLeaguesAI} from './commercial-leagues.js?v=city-league-2';
 import {initializeCommercialLeaguePolitics,advanceCommercialLeagueAdmissions,advanceCommercialLeagueMotions,proposeCommercialLeagueMotionsAI} from './commercial-league-politics.js?v=city-league-1';
-import {syncCommercialLeagueAdmissionLetters,syncCommercialLeagueMotionLetters} from './epistulae.js?v=world-main-merge-1';
+import {syncCommercialLeagueAdmissionLetters,syncCommercialLeagueMotionLetters,syncCommercialLeagueCargoLetters} from './epistulae.js?v=world-main-merge-1';
 import {initializeCoalitionAdmissions,advanceCoalitionAdmissions,proposeCoalitionAdmissionsAI} from './coalition-admissions.js?v=world-main-merge-1';
 import {initializeCoalitionMotions,advanceCoalitionMotions,proposeCoalitionMotionsAI} from './coalition-motions.js?v=world-main-merge-1';
 import {initializeCoalitionAssistance,advanceCoalitionAidRequests,proposeCoalitionAidAI} from './coalition-assistance.js?v=world-main-merge-1';
@@ -1342,7 +1342,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceCoalitionMotions(s,{autoplayPlayer});proposeCoalitionMotionsAI(s,{autoplayPlayer});
   advanceCoalitionAidRequests(s,strategicRoll,{autoplayPlayer});proposeCoalitionAidAI(s,{autoplayPlayer});
   advanceAgreementProposals(s,{autoplayPlayer,checkAlliance:canFormAlliance,concludeAlliance:(state,actor,target)=>diplomacy(state,actor,target,'alliance',{priorConsent:true})});syncAgreementLetters(s);
-  if(!autoplayPlayer){syncCoalitionLetters(s);syncCommercialLeagueLetters(s);syncCommercialLeagueAdmissionLetters(s);syncCommercialLeagueMotionLetters(s);syncCoalitionDefenseLetters(s);syncCoalitionAdmissionLetters(s);syncCoalitionMotionLetters(s);syncCoalitionAidLetters(s)}
+  if(!autoplayPlayer){syncCoalitionLetters(s);syncCommercialLeagueLetters(s);syncCommercialLeagueAdmissionLetters(s);syncCommercialLeagueMotionLetters(s);syncCommercialLeagueCargoLetters(s);syncCoalitionDefenseLetters(s);syncCoalitionAdmissionLetters(s);syncCoalitionMotionLetters(s);syncCoalitionAidLetters(s)}
   advanceMail(s,{proposeAgreement,diplomacy,checkAlliance:canFormAlliance,receiveTreatyNotice});
   // Only mail received before the agreed launch month can release a reserved plan.
   advanceJointOperations(s,{sendLetter,estimatedStrength,autoplayPlayer});

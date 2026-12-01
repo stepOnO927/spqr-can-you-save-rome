@@ -456,13 +456,35 @@ export function syncCommercialLeagueLetters(s){
   if(o.humanRecipient!==s.player)continue;
   if(o.status==='pending'&&o.phase==='awaiting_player'&&!o.mailId){
    const founder=name(o.leader),other=name(o.members.find(id=>id!==s.player));
-   const result=sendLetter(s,{senderInstitution:o.leader,senderFaction:o.leader,recipient:s.player,category:'diplomatic',priority:'important',subject:['Commercial league invitation','商业同盟邀请'],body:[`${founder[0]} invites us and ${other[0]} to join ${o.name}. Replying does not form the league. If all parties agree and confirmation arrives, each pays 3 treasury. Members retain their own armies and governments. Every three months, a member with at least 35 food may sell 3 food for 2 treasury to a member with at most 24 food; the league reserve pays transport.`,`${founder[1]}邀请本方与${other[1]}加入“${o.name}”。回信不会立即成立同盟；须全体同意并送达确认后，各方才支付3国库。成员保留自己的军队与政权。每三个月，粮食不少于35的成员可向粮食不多于24的成员出售3粮食，买方支付2国库，同盟储备支付运输费。`],options:['accept_commercial_league','refuse','ignore'],expires:monthIndex(s.year,s.month)+Math.max(0,o.remaining-1),context:{kind:'commercial_league_offer',offerId:o.id}});
+   const result=sendLetter(s,{senderInstitution:o.leader,senderFaction:o.leader,recipient:s.player,category:'diplomatic',priority:'important',subject:['Commercial league invitation','商业同盟邀请'],body:[`${founder[0]} invites us and ${other[0]} to join ${o.name}. Replying does not form the league. If all parties agree and confirmation arrives, each pays 3 treasury. Members retain their own armies and governments. Every three months, a member with at least 35 food may sell 3 food for 2 treasury to a member with at most 24 food; when no food shipment is viable, a measured batch of timber, iron or horses may travel from member stock at the origin market price. The league reserve pays transport.`,`${founder[1]}邀请本方与${other[1]}加入“${o.name}”。回信不会立即成立同盟；须全体同意并送达确认后，各方才支付3国库。成员保留自己的军队与政权。每三个月，粮食不少于35的成员可向粮食不多于24的成员出售3粮食，买方支付2国库；若无可行的粮食调运，也可按产地市价从成员实际库存发运一批木材、铁或马匹。同盟储备支付运输费。`],options:['accept_commercial_league','refuse','ignore'],expires:monthIndex(s.year,s.month)+Math.max(0,o.remaining-1),context:{kind:'commercial_league_offer',offerId:o.id}});
    if(result.ok){o.mailId=result.letter.id;result.letter.created={...o.sent};result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['commercial-offer:'+o.id]=true}
   }
   if(o.phase==='delivered'&&o.playerDecision==='accepted'&&!o.resultMailId){
    const accepted=o.status==='accepted',result=sendLetter(s,{senderInstitution:o.leader,senderFaction:o.leader,recipient:s.player,category:'diplomatic',priority:'important',subject:accepted?['Commercial league formed','商业同盟已成立']:['Commercial league not formed','商业同盟未成立'],body:accepted?[`${o.name} is active. The agreed 3-treasury membership contribution was collected.`,`“${o.name}”已成立，约定的3国库会费已划拨。`]:[`${o.name} did not form; no membership contribution was collected.`,`“${o.name}”未能成立，没有扣除会费。`],options:[],context:{kind:'commercial_league_result',offerId:o.id}});
    if(result.ok){o.resultMailId=result.letter.id;result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['commercial-result:'+o.id]=true}
   }
+ }
+}
+
+// Only a party receives a dated account of a completed shipment. The letter
+// describes its own trade; it never reports another member's hidden stock.
+export function syncCommercialLeagueCargoLetters(s){
+ if(!s.factions?.[s.player])return;
+ const current=monthIndex(s.year,s.month);
+ for(const league of s.world?.commercialLeagues||[])for(const cargo of league.transfers||[]){
+  if(!['delivered','lost'].includes(cargo.status)||cargo.mailId||cargo.from!==s.player&&cargo.to!==s.player)continue;
+  const event=cargo.status==='delivered'?cargo.delivered:cargo.ended;
+  if(!event||monthIndex(event.year,event.month)!==current||cargo.lastAdvancedAt!==current)continue;
+  const other=cargo.from===s.player?cargo.to:cargo.from;
+  if(!s.factions[other])continue;
+  const names=factionName(other),good=({timber:['timber','木材'],iron:['iron','铁'],horses:['horses','马匹']})[cargo.commodity]||['food','粮食'];
+  const quantity=cargo.commodity?cargo.quantity:cargo.food,delivered=cargo.status==='delivered',buyer=cargo.to===s.player;
+  const amount=`${quantity} ${good[0]}`,amountZh=`${quantity}${good[1]}`;
+  const body=delivered?
+   [buyer?`${amount} from ${names[0]} reached our market. We prepaid ${cargo.price} treasury; the seller is now paid.`:`Our ${amount} reached ${names[0]}. The prepaid ${cargo.price} treasury has been paid to us.`,buyer?`来自${names[1]}的${amountZh}已抵达本方市场；预付的${cargo.price}国库现已支付给卖方。`:`本方发运的${amountZh}已抵达${names[1]}；现已收到预付的${cargo.price}国库。`]:
+   [buyer?`${amount} from ${names[0]} was lost en route.${cargo.blockedMonths>=3?` Our ${cargo.price} treasury prepayment was refunded.`:''}`:`Our ${amount} bound for ${names[0]} was lost en route; the loaded stock cannot be recovered.`,buyer?`来自${names[1]}的${amountZh}在途中损失。${cargo.blockedMonths>=3?`预付的${cargo.price}国库已退回本方。`:''}`:`本方发往${names[1]}的${amountZh}在途中损失；已装运的库存无法收回。`];
+  const result=sendLetter(s,{senderInstitution:other,senderFaction:other,recipient:s.player,category:'diplomatic',priority:'routine',subject:delivered?['League cargo delivered','同盟货物抵达']:['League cargo lost','同盟货物损失'],body,options:[],context:{kind:'commercial_league_cargo_report',leagueId:league.id,from:cargo.from,to:cargo.to,year:cargo.year,month:cargo.month}});
+  if(result.ok)cargo.mailId=result.letter.id;
  }
 }
 

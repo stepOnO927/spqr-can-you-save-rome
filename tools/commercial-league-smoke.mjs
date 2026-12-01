@@ -175,6 +175,22 @@ try{
  const materialSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(materialSave.world.commercialLeagues[0].transfers[0].commodity,'timber');
  assert.equal(materialSave.markets.regions[materialSave.world.commercialLeagues[0].transfers[0].origin].goods.timber.stock,11);
+ const cargoLetter=await page.evaluate(async()=>{
+  const {advanceCommercialLeagues}=await import('/commercial-leagues.js?v=city-league-2');
+  const {syncCommercialLeagueCargoLetters}=await import('/epistulae.js?v=world-main-merge-1');
+  const s=JSON.parse(localStorage.getItem('spqr-save-1')),cargo=s.world.commercialLeagues[0].transfers[0];
+  for(let i=0;i<48&&cargo.status==='transit';i++){
+   s.month++;if(s.month>12){s.month=1;s.year++}
+   advanceCommercialLeagues(s);
+  }
+  if(cargo.status!=='delivered')throw Error('Timber did not arrive');
+  syncCommercialLeagueCargoLetters(s);
+  const letter=s.mail.messages.find(message=>message.id===cargo.mailId);
+  if(!letter)throw Error('No dated member cargo letter');
+  return {body:letter.body[0],year:letter.created.year,month:letter.created.month,cargoYear:cargo.delivered.year,cargoMonth:cargo.delivered.month};
+ });
+ assert.match(cargoLetter.body,/timber.*paid to us/);
+ assert.equal(cargoLetter.year,cargoLetter.cargoYear);assert.equal(cargoLetter.month,cargoLetter.cargoMonth);
  assert.deepEqual(errors,[]);
- console.log('Commercial league proposal, city membership, food and timber cargo, organization map, incoming reply and real horse order work in the browser.');
+ console.log('Commercial league proposal, city membership, food and timber cargo, dated cargo letter, organization map, incoming reply and real horse order work in the browser.');
 }finally{await browser.close()}

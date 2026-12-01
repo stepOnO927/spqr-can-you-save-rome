@@ -4,7 +4,7 @@ import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague} from '../commercial-leagues.js?v=city-league-2';
 import {quoteTrade,placeTradeOrder,advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
 import {militaryAccessStatus,nonMilitaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
-import {syncCommercialLeagueLetters,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
+import {syncCommercialLeagueLetters,syncCommercialLeagueCargoLetters,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {knownOrganizations,organizationMapColor} from '../map-lab/organization-map.js';
 import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js';
@@ -105,6 +105,7 @@ test('player invitation arrives as a letter and requires explicit reply and conf
  assert.ok(proposeCommercialLeague(s,'egypt',members).ok);
  advance(s,2);syncCommercialLeagueLetters(s);
  const letter=s.mail.messages.find(m=>m.context?.kind==='commercial_league_offer');
+ assert.match(letter?.body[0]||'',/timber, iron or horses/);
  assert.equal(letter?.delivery,'received');
  assert.ok(replyToLetter(s,letter.id,'accept_commercial_league',{answerCommercialLeagueOffer}).ok);
  assert.equal(s.factions.caesar.treasury,before);
@@ -139,6 +140,8 @@ test('quarterly league cargo uses a lawful real route and pays only on arrival',
  advanceTrade(s,travelMonths-1);assert.equal(cargo.status,'transit');assert.equal(s.factions.egypt.food,20);
  advanceTrade(s);assert.equal(cargo.status,'delivered');assert.equal(s.factions.egypt.food,23);assert.equal(s.factions.caesar.treasury,before.supplier+2);
  assert.equal(c.transfers.length,1);
+ syncCommercialLeagueCargoLetters(s);
+ assert.match(s.mail.messages.find(m=>m.id===cargo.mailId)?.body[0]||'',/3 food.*paid to us/);
 });
 
 test('a war-blocked league route cannot dispatch and an interrupted cargo loses finite food',()=>{
@@ -185,6 +188,15 @@ test('a league sends finite timber at the origin price and credits only the dest
  assert.equal(cargo.status,'delivered');
  assert.equal(s.markets.regions[destination].goods.timber.stock,1);
  assert.equal(s.factions.caesar.treasury,before.seller+cargo.price);
+ syncCommercialLeagueCargoLetters(s);
+ const report=s.mail.messages.find(message=>message.id===cargo.mailId);
+ assert.equal(report?.context?.kind,'commercial_league_cargo_report');
+ assert.equal(report?.created.year,s.year);assert.equal(report?.created.month,s.month);
+ assert.match(report?.body[0]||'',/timber.*paid to us/);
+ const count=s.mail.messages.length;
+ syncCommercialLeagueCargoLetters(s);
+ assert.equal(s.mail.messages.length,count);
+ assert.equal(upgradeSave(structuredClone(s)).world.commercialLeagues[0].transfers[0].mailId,cargo.mailId);
 });
 
 test('a blocked material convoy loses the prepaid stock but refunds its buyer',()=>{
@@ -205,6 +217,9 @@ test('a blocked material convoy loses the prepaid stock but refunds its buyer',(
  assert.equal(cargo.status,'lost');
  assert.equal(s.markets.regions[origin].goods.timber.stock,11);
  assert.equal(s.factions.egypt.treasury,buyer);
+ syncCommercialLeagueCargoLetters(s);
+ assert.match(s.mail.messages.find(message=>message.id===cargo.mailId)?.body[0]||'',/lost en route/);
+ assert.match(s.mail.messages.find(message=>message.id===cargo.mailId)?.body[1]||'',/库存无法收回/);
 });
 
 test('iron and horses use the same measured cargo rule and respect export bans',()=>{
