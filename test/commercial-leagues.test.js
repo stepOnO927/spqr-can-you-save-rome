@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague} from '../commercial-leagues.js?v=city-league-2';
+import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague,setCommercialImportFocus,commercialImportFocus} from '../commercial-leagues.js?v=city-league-2';
+import {commercialLeagueCouncilHtml} from '../commercial-league-council-ui.js?v=world-main-merge-1';
 import {quoteTrade,placeTradeOrder,advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
 import {militaryAccessStatus,nonMilitaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {syncCommercialLeagueLetters,syncCommercialLeagueCargoLetters,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
@@ -240,6 +241,32 @@ test('iron and horses use the same measured cargo rule and respect export bans',
  }
 });
 
+test('a member import focus prioritizes a real scarce good over routine food and survives saves',()=>{
+ const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
+ const league=s.world.commercialLeagues[0];s.month=6;s.wars=[];
+ s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
+ for(const region of s.regions.filter(region=>league.parties.includes(region.owner)))s.markets.regions[region.id].goods.iron.stock=0;
+ const origin=s.regions.find(region=>region.owner==='caesar').id;
+ s.markets.regions[origin].goods.iron.stock=12;
+ assert.equal(commercialImportFocus(league,'egypt'),'auto');
+ assert.equal(setCommercialImportFocus(s,league.id,'parthia','iron').reason,'membership');
+ assert.equal(setCommercialImportFocus(s,league.id,'egypt','gold').reason,'focus');
+ const treasury=s.factions.egypt.treasury;
+ assert.equal(setCommercialImportFocus(s,league.id,'egypt','iron').ok,true);
+ assert.equal(s.factions.egypt.treasury,treasury);
+ assert.match(commercialLeagueCouncilHtml({...s,player:'egypt'},'en',id=>id,x=>x),/value="iron" selected/);
+ advanceCommercialLeagues(s);
+ const cargo=league.transfers[0];
+ assert.equal(cargo.commodity,'iron');assert.equal(cargo.to,'egypt');
+ assert.equal(s.factions.caesar.food,40);assert.equal(s.factions.egypt.food,20);
+ const loaded=upgradeSave(structuredClone(s));
+ assert.equal(commercialImportFocus(loaded.world.commercialLeagues[0],'egypt'),'iron');
+ assert.equal(validPlayableCampaign(loaded),true);
+ const forged=structuredClone(s);forged.world.commercialLeagues[0].importFocus.egypt='gold';
+ assert.equal(validPlayableCampaign(forged),false);
+ assert.ok(inspectState(forged).some(item=>item.code==='invalid-commercial-import-focus'));
+});
+
 test('a convoy reaches a distant blocked leg before waiting, then resumes with its saved cargo',()=>{
  const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
  const c=s.world.commercialLeagues[0];s.month=6;s.wars=[];
@@ -344,7 +371,10 @@ test('foreign league remains invisible until a dated report and withdrawal disso
  observeDiplomacy(s);
  const report=knownOrganizations(s,'armenia').find(x=>x.id===c.id);
  if(report){assert.equal(report.reserve,undefined);assert.equal(report.source,'frontier')}
+ assert.equal(setCommercialImportFocus(s,c.id,'caesar','timber').ok,true);
  assert.ok(leaveCommercialLeague(s,c.id,'caesar').ok);
+ assert.equal(c.importFocus.caesar,undefined);
+ assert.equal(validPlayableCampaign(s),true);
  assert.equal(c.status,'dissolved');
  assert.equal(knownOrganizations(s,'caesar').find(x=>x.id===c.id&&x.status==='active'),undefined);
 });

@@ -91,6 +91,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(!Array.isArray(route)||route.length<2||route.some(id=>!regionIds.has(id))||route.some((id,j)=>j>0&&!ROUTES.some(edge=>edge[0]===id&&edge[1]===route[j-1]||edge[1]===id&&edge[0]===route[j-1]))||cargo.leg>=route.length)add('warning','invalid-trade-route',`${base}.path`,String(cargo?.id));
   }
   for(const [i,league] of (s.world?.commercialLeagues||[]).entries()){
+   if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!['auto','food','timber','iron','horses'].includes(focus))))add('warning','invalid-commercial-import-focus',`world.commercialLeagues[${i}].importFocus`,'Import focus is invalid');
    if(league?.transfers==null)continue;
    if(!Array.isArray(league.transfers)||league.transfers.length>80){add('warning','invalid-commercial-league-cargo',`world.commercialLeagues[${i}].transfers`,'Cargo list is invalid');continue}
    for(const [j,cargo] of league.transfers.entries()){

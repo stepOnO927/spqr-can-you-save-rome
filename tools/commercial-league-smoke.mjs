@@ -38,8 +38,10 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/League of Three Ports/);
  assert.match(await page.locator('#map-mode-details').innerText(),/公库/);
  assert.match(await page.locator('#map-mode-details').innerText(),/运输中/);
+ await page.locator('#map-mode-details [data-commercial-import-focus]').selectOption('iron');
  await page.locator('#save').click();
  const cargoSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(cargoSave.world.commercialLeagues[0].importFocus.caesar,'iron');
  assert.equal(cargoSave.world.commercialLeagues[0].transfers[0].status,'transit');
  assert.equal(cargoSave.world.commercialLeagues[0].transfers[0].leg,0);
  assert.equal(cargoSave.factions.egypt.food,20);
@@ -66,6 +68,11 @@ try{
  await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="government"]').click();
  assert.match(await page.locator('[data-commercial-motion][data-motion-kind="dissolution"]').locator('..').innerText(),/成员议事/);
+ await page.locator('[data-commercial-import-focus]').selectOption('horses');
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))).world.commercialLeagues[0].importFocus.caesar,'horses');
+ await page.locator('#new').click();await page.locator('[data-slot="load"]').click();await page.locator('[data-tab="government"]').click();
+ assert.equal(await page.locator('[data-commercial-import-focus]').inputValue(),'horses');
  const campaignDissolution=page.locator('[data-commercial-motion][data-motion-kind="dissolution"]');await campaignDissolution.click();await campaignDissolution.click();
  assert.match(await page.locator('.rule-block').filter({hasText:'成员议事'}).last().innerText(),/待表决/);
  await page.evaluate(async()=>{

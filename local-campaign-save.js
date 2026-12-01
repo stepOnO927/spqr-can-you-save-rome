@@ -27,6 +27,7 @@ export function validPlayableCampaign(data){
  if(data.world?.commercialLeagues!==undefined){
   if(!Array.isArray(data.world.commercialLeagues))return false;
   for(const league of data.world.commercialLeagues){
+   if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!['auto','food','timber','iron','horses'].includes(focus))))return false;
    if(league?.transfers==null)continue;
    if(!Array.isArray(league.transfers)||league.transfers.length>80)return false;
    for(const cargo of league.transfers){

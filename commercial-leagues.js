@@ -10,6 +10,16 @@ export {commercialLeagueTradeAccess};
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
 const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
+export const COMMERCIAL_IMPORT_FOCI=Object.freeze(['auto','food','timber','iron','horses']);
+export const commercialImportFocus=(league,member)=>COMMERCIAL_IMPORT_FOCI.includes(league?.importFocus?.[member])?league.importFocus[member]:'auto';
+export function setCommercialImportFocus(s,id,member,focus){
+ const league=s.world?.commercialLeagues?.find(c=>c.id===id&&c.status==='active'&&c.parties.includes(member));
+ if(!league)return {ok:false,reason:'membership'};
+ if(!COMMERCIAL_IMPORT_FOCI.includes(focus))return {ok:false,reason:'focus'};
+ if(!league.importFocus||typeof league.importFocus!=='object'||Array.isArray(league.importFocus))league.importFocus={};
+ league.importFocus[member]=focus;
+ return {ok:true,focus};
+}
 const cityMember=(s,id)=>s.localCampaign?.id===id?s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===id&&site.type==='city_state'):null;
 const alive=(s,id)=>id!=='rebels'&&!!s.factions[id]&&(s.regions.some(r=>r.owner===id)||cityMember(s,id)?.controller===id);
 const memberTheaters=(s,id)=>{
@@ -266,7 +276,7 @@ export function expelCommercialLeagueMember(s,id,target,motionId){
  const c=s.world?.commercialLeagues?.find(x=>x.id===id&&x.status==='active');
  if(!c||c.parties.length<4||target===c.leader||!c.parties.includes(target))return {ok:false,reason:'membership'};
  const refund=Math.floor(c.reserve/c.parties.length);
- c.parties=c.parties.filter(x=>x!==target);adjustCommercialMemberResource(s,target,'treasury',refund);c.reserve-=refund;
+ c.parties=c.parties.filter(x=>x!==target);if(c.importFocus)delete c.importFocus[target];adjustCommercialMemberResource(s,target,'treasury',refund);c.reserve-=refund;
  c.departures||=[];c.departures.push({actor:target,year:s.year,month:s.month,reason:'expelled',motionId});
  c.disagreements||=[];c.disagreements.push({year:s.year,month:s.month,kind:'expulsion',member:target});
  c.cohesion=Math.max(0,c.cohesion-12);return {ok:true,league:c};
@@ -275,12 +285,37 @@ export function expelCommercialLeagueMember(s,id,target,motionId){
 export function leaveCommercialLeague(s,id,member){
  const c=s.world?.commercialLeagues?.find(x=>x.id===id&&x.status==='active'&&x.parties.includes(member));
  if(!c)return {ok:false,reason:'membership'};
- c.parties=c.parties.filter(x=>x!==member);
+ c.parties=c.parties.filter(x=>x!==member);if(c.importFocus)delete c.importFocus[member];
  const refund=Math.floor(c.reserve/(c.parties.length+1));adjustCommercialMemberResource(s,member,'treasury',refund);c.reserve-=refund;
  c.departures||=[];c.departures.push({actor:member,year:s.year,month:s.month,reason:'withdrawn'});
  c.disagreements.push({year:s.year,month:s.month,kind:'withdrawal',member});c.cohesion=Math.max(0,c.cohesion-15);
  if(c.parties.length<3)dissolve(s,c);
  return {ok:true};
+}
+
+function materialCargoChoice(s,c,{focusedOnly=false}={}){
+ const markets=s.markets?.regions;
+ if(!markets)return null;
+ for(const commodity of ['timber','iron','horses'])for(const from of c.parties){
+  if(s.markets.exportRestrictions?.[from]?.includes(commodity))continue;
+  for(const origin of s.regions.filter(region=>region.owner===from).map(region=>region.id)){
+   const source=markets[origin]?.goods?.[commodity];
+   if(!source||source.stock<Math.max(5,source.production*2+1))continue;
+   for(const to of c.parties){
+    if(to===from)continue;
+    const focus=commercialImportFocus(c,to);
+    if(focusedOnly?focus!==commodity:focus!=='auto'&&focus!==commodity)continue;
+    for(const destination of s.regions.filter(region=>region.owner===to).map(region=>region.id)){
+     const need=markets[destination]?.goods?.[commodity];
+     if(!need||need.stock>=Math.max(4,need.consumption*3+need.production))continue;
+     const route=leagueCargoRoute(s,c,from,to,{origin,destination});
+     const transport=route&&Math.max(1,Math.ceil(route.months/8)+route.seaLegs),price=marketPrice(markets[origin],commodity);
+     if(route&&c.reserve>=transport&&Number.isInteger(price)&&s.factions[to].treasury>=price)return {from,to,route,transport,commodity,quantity:1,origin,destination,price};
+    }
+   }
+  }
+ }
+ return null;
 }
 
 export function advanceCommercialLeagues(s){
@@ -292,9 +327,9 @@ export function advanceCommercialLeagues(s){
   if(c.status!=='active'||hadCargo)continue;
   if(now(s)%3!==0||c.lastTradeAt===now(s))continue;
   const suppliers=c.parties.filter(id=>s.factions[id].food>=35).sort((a,b)=>s.factions[b].food-s.factions[a].food||a.localeCompare(b));
-  const buyers=c.parties.filter(id=>s.factions[id].food<=24&&s.factions[id].treasury>=2).sort((a,b)=>s.factions[a].food-s.factions[b].food||a.localeCompare(b));
-  let choice=null;
-  for(const from of suppliers){
+  const buyers=c.parties.filter(id=>['auto','food'].includes(commercialImportFocus(c,id))&&s.factions[id].food<=24&&s.factions[id].treasury>=2).sort((a,b)=>s.factions[a].food-s.factions[b].food||a.localeCompare(b));
+  let choice=materialCargoChoice(s,c,{focusedOnly:true});
+  if(!choice)for(const from of suppliers){
    for(const to of buyers){
     if(from===to)continue;
     const route=leagueCargoRoute(s,c,from,to);
@@ -303,34 +338,7 @@ export function advanceCommercialLeagues(s){
    }
    if(choice)break;
   }
-  if(!choice){
-   const markets=s.markets?.regions;
-   if(!markets)continue;
-   for(const commodity of ['timber','iron','horses']){
-    for(const from of c.parties){
-     if(s.markets.exportRestrictions?.[from]?.includes(commodity))continue;
-     for(const origin of s.regions.filter(region=>region.owner===from).map(region=>region.id)){
-      const source=markets[origin]?.goods?.[commodity];
-      if(!source||source.stock<Math.max(5,source.production*2+1))continue;
-      for(const to of c.parties){
-       if(to===from)continue;
-       for(const destination of s.regions.filter(region=>region.owner===to).map(region=>region.id)){
-        const need=markets[destination]?.goods?.[commodity];
-        if(!need||need.stock>=Math.max(4,need.consumption*3+need.production))continue;
-        const route=leagueCargoRoute(s,c,from,to,{origin,destination});
-        const transport=route&&Math.max(1,Math.ceil(route.months/8)+route.seaLegs);
-        const price=marketPrice(markets[origin],commodity);
-        if(route&&c.reserve>=transport&&Number.isInteger(price)&&s.factions[to].treasury>=price){choice={from,to,route,transport,commodity,quantity:1,origin,destination,price};break}
-       }
-       if(choice)break;
-      }
-      if(choice)break;
-     }
-     if(choice)break;
-    }
-    if(choice)break;
-   }
-  }
+  if(!choice)choice=materialCargoChoice(s,c);
   if(!choice)continue;
   const {from,to,route,transport,commodity,quantity,origin,destination}=choice,price=choice.price??2;
   if(commodity)s.markets.regions[origin].goods[commodity].stock-=quantity;
