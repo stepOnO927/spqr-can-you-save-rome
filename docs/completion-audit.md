@@ -1,5 +1,7 @@
 # SPQR independent-branch completion audit
 
+A player-directed Public Works continuation now pays for an actual road after research and adoption, with bilingual interface and save reload. In the same postwar Veteran Senate save, its road territory reached 73 loyalty at month 36 versus 67 without new orders, while the policy route's treasury was 566 versus 639. At month 120 the territory reached 100 loyalty but national treasury was 2,174 versus 2,214; both real-interface routes had no page or asset errors. This supports the localized rule under paid play but does not close wider postwar balance.
+
 A five-year Senatorial reconnaissance route now includes a genuine Spanish offensive after repeated scouting. The player saw an unverified 2,000–8,000 estimate and a six-month-old observation before sending 4,712 troops against Caesar-held Emporiae. The attack lost 2,326 troops, inflicted 830 casualties and left the theater with Caesar. A save reload preserved the result; the real browser route had no page or asset errors. Other outcomes and changing-front campaigns remain open.
 
 The atlas's portable-save controls now identify export and import directly in English and Chinese, with matching accessible labels; the adjacent Legacy link also translates after switching languages. The full 390-pixel offline atlas route passes both language states and save-control visibility. Further entry-screen and mobile art review remains open.
