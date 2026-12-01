@@ -23,8 +23,16 @@ async function open(url){
   await page.locator('.spqr-release-close').click();
   return page;
 }
+async function assertTransferLanguage(page){
+  const zh=await page.evaluate(()=>document.documentElement.lang.toLowerCase().startsWith('zh'));
+  assert.equal(await page.locator('#save-transfer-open').innerText(),zh?'迁移存档':'Transfer saves');
+  await page.locator('#save-transfer-open').click();
+  assert.equal(await page.locator('#save-transfer-dialog h2').innerText(),zh?'跨网站迁移存档':'Transfer saves to another site');
+  await page.locator('#save-transfer-dialog .transfer-close').click();
+}
 try{
   const main=await open(base+'/');
+  await assertTransferLanguage(main);
   const font=await main.request.get(base+'/assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2');
   assert.equal(font.status(),200);
   assert.equal(createHash('sha256').update(await font.body()).digest('hex'),'95e3633b6a98f764ba3adfb54504a0cd4799328c009adf9081d6c1850f9c4c78','unchanged font is included in the actual distribution');
@@ -53,6 +61,9 @@ try{
   await atlas.locator('#start-overlay:not([hidden])').waitFor({timeout:15000}).catch(async error=>{throw Error(`Map Lab startup failed: ${error.message}; page errors: ${failures.join(' | ')}; status: ${await atlas.locator('#status').textContent().catch(()=>'<unavailable>')}`)});
   await atlas.locator('#start-free').click();
   await atlas.locator('#status').waitFor({state:'hidden',timeout:30000});
+  await assertTransferLanguage(atlas);
+  await atlas.locator('#language').click();
+  await assertTransferLanguage(atlas);
   await atlas.locator('#save').click();
   assert.ok(await atlas.evaluate(()=>localStorage.getItem('spqr-save-1')));
   await atlas.locator('#advance').click();
@@ -60,6 +71,10 @@ try{
   await atlas.close();
 
   const han=await open(base+'/han/');
+  await han.locator('#begin').waitFor();
+  await assertTransferLanguage(han);
+  await han.locator('#lang').click();
+  await assertTransferLanguage(han);
   await han.locator('#begin').click();
   await han.locator('#advance').click();
   await han.locator('#save').click();
