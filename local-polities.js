@@ -80,7 +80,7 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     id: 'sulmo', type: 'roman_town', name: ['Sulmo', '苏尔莫'], theater: 'italiaS',
     coordinates: [13.925648, 42.046828], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://imperium.ahlfeldt.se/places/16755.html', historical: true, spatialAccuracy: 'approximate_site_point',
-    description: ['Caesar, Civil Wars I.18, reports that Sulmo residents welcomed Antonius despite a hostile seven-cohort garrison in 49 BCE. The point is approximate and not a border; local guard, stores and submission odds are game estimates.', '凯撒《内战记》I.18记载，公元前49年苏尔莫居民不顾敌方七个大队驻军，迎接安东尼乌斯。地点为约略标记，并非边界；地方守军、存粮与归附概率为游戏估算。'],
+    description: ['Caesar, Civil Wars I.18, reports that Sulmo residents welcomed Antonius despite a hostile seven-cohort garrison in 49 BCE. The point is approximate and not a border', '凯撒《内战记》I.18记载，公元前49年苏尔莫居民不顾敌方七个大队驻军，迎接安东尼乌斯。地点为约略标记，并非边界'],
     initialController: 'senate', maxFootholdLevel: 3, militia: 550, fort: 0, treasury: 6, food: 9,
     fiscalWeight: 0, submissionAffinity: {caesar: 0.3}
   },

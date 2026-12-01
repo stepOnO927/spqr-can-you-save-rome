@@ -98,7 +98,7 @@ try{
  await page.locator('[data-town-objective="sulmo"]').evaluate(node=>node.click());
  assert.match(await panel.innerText(),/ROMAN TOWN · Sulmo/);
  assert.match(await panel.innerText(),/welcomed Antonius/);
- assert.match(await panel.innerText(),/Local control and militia are not yet verified/);
+ assert.match(await panel.innerText(),/Local control: Senate · legal title: Senate · militia about 550/);
  for(const [id,name] of [['ariminum','Ariminum'],['capua','Capua'],['brundisium','Brundisium']]){
   const target=page.locator(`[data-town-objective="${id}"]`);
   assert.match(await target.innerText(),new RegExp(`Secure ${name}`));
