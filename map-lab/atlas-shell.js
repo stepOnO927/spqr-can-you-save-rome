@@ -14,7 +14,21 @@ const RAIL=['factions','campaign-government','campaign-focus','campaign-legions'
 const courts=new Map();
 const homes=new Map();
 const readingPosition=new Map();let lastDossier=null;
-let options={language:()=>'en',openCourt(){},openFamily(){},openPerson(){},onClose(){}};
+let options={language:()=>'en',openCourt(){},openFamily(){},openPerson(){},onClose(){},setPadding(){}};
+let compactNow=false,framed='';
+// Camera padding: the map's focus point (initial view, every fly-to) sits in the part of the map
+// that no panel covers. Only the camera's framing changes; markers, routes and clicks are untouched.
+export function frameCamera(){
+ if(typeof document==='undefined'||!ready)return;
+ const box=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return r.width>0&&r.height>0?r:null};
+ let pad={top:0,right:0,bottom:0,left:0};
+ if(!compactNow){
+  const mast=box('.mast'),rail=box('.atlas-rail'),brief=document.querySelector('.brief.collapsed')?null:box('.brief'),bar=box('.atlas-commandbar');
+  pad={top:Math.round(mast?.bottom||0),left:Math.round(brief?brief.right:(rail?.right||0)),right:0,bottom:Math.round(bar?innerHeight-bar.top:0)};
+ }
+ const key=JSON.stringify(pad);if(key===framed)return;framed=key;
+ try{options.setPadding(pad)}catch{}
+}
 let rail=null,bar=null,ready=false;
 
 export function rememberCourt(id,faction){if(id&&faction)courts.set(id,faction)}
@@ -52,6 +66,9 @@ export function initAtlasShell(next={}){
  }
  for(const id of ['campaign-government','campaign-focus','campaign-legions','campaign-plans'])home(document.getElementById(id));
  home(document.querySelector('.time-controls'));
+ const brief=document.querySelector('.brief');
+ if(brief&&typeof MutationObserver!=='undefined')new MutationObserver(()=>requestAnimationFrame(frameCamera)).observe(brief,{attributes:true,attributeFilter:['class']});
+ addEventListener('resize',()=>requestAnimationFrame(frameCamera));
  document.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||event.defaultPrevented)return;
   const kind=document.body.dataset.workspace;if(kind!=='diplomacy'&&kind!=='dossier')return;
@@ -64,7 +81,9 @@ export function initAtlasShell(next={}){
 // bar are a desktop and tablet arrangement. Called after lab.js has placed its own buttons.
 export function syncAtlasShell(compact){
  if(!ready)return;
+ compactNow=compact;
  document.body.classList.toggle('atlas-shell',!compact);
+ requestAnimationFrame(frameCamera);
  const controls=document.querySelector('.time-controls');
  if(compact){
   for(const id of ['campaign-government','campaign-focus','campaign-legions','campaign-plans'])goHome(document.getElementById(id));
