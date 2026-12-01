@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {proposeCommercialLeague,advanceCommercialLeagueOffers} from '../commercial-leagues.js?v=city-league-1';
+import {proposeCommercialLeague,advanceCommercialLeagueOffers} from '../commercial-leagues.js?v=city-league-2';
 import {proposeCommercialLeagueMotion,voteCommercialLeagueMotion,advanceCommercialLeagueMotions,advanceCommercialLeagueAdmissions,eligibleCommercialLeagueTargets} from '../commercial-league-politics.js?v=city-league-1';
 import {syncCommercialLeagueMotionLetters,syncCommercialLeagueAdmissionLetters,receivedMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 

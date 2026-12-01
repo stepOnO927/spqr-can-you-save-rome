@@ -1,4 +1,4 @@
-import {commercialContact,initializeCommercialLeagues,admitCommercialLeagueMember,expelCommercialLeagueMember,dissolveCommercialLeague,adjustCommercialMemberResource} from './commercial-leagues.js?v=city-league-1';
+import {commercialContact,initializeCommercialLeagues,admitCommercialLeagueMember,expelCommercialLeagueMember,dissolveCommercialLeague,adjustCommercialMemberResource} from './commercial-leagues.js?v=city-league-2';
 
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;

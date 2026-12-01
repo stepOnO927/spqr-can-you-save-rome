@@ -3,7 +3,7 @@ import {activeAgreement} from '../agreements.js?v=world-main-merge-1';
 import {REGIONS,FACTIONS} from '../data.js?v=world-main-merge-1';
 import {campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {ownMarketIntelligence} from '../trade-intelligence.js?v=world-main-merge-1';
-import {commercialLeagueTradeAccess} from '../commercial-leagues.js?v=city-league-1';
+import {commercialLeagueTradeAccess} from '../commercial-leagues.js?v=city-league-2';
 
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const name=(value,zh)=>value?.[zh?1:0]||'';

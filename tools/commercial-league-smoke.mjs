@@ -23,7 +23,7 @@ try{
  await page.locator('#new').click();await page.locator('[data-slot="load"]').click();await page.locator('[data-tab="government"]').click();
  assert.match(await page.locator('#commercial-propose').locator('..').innerText(),/等待回信/);
  await page.evaluate(async()=>{
-  const {advanceCommercialLeagueOffers,advanceCommercialLeagues}=await import('/commercial-leagues.js?v=city-league-1');
+  const {advanceCommercialLeagueOffers,advanceCommercialLeagues}=await import('/commercial-leagues.js?v=city-league-2');
   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
   for(let i=0;i<4;i++){s.month++;advanceCommercialLeagueOffers(s,()=>.5)}
   if(!s.world.commercialLeagues.length)throw Error('League failed to form in browser setup');
@@ -44,7 +44,7 @@ try{
  assert.equal(cargoSave.world.commercialLeagues[0].transfers[0].leg,0);
  assert.equal(cargoSave.factions.egypt.food,20);
  const progressed=await page.evaluate(async()=>{
-  const {advanceCommercialLeagues}=await import('/commercial-leagues.js?v=city-league-1');
+  const {advanceCommercialLeagues}=await import('/commercial-leagues.js?v=city-league-2');
   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
   s.month++;advanceCommercialLeagues(s);
   return s.world.commercialLeagues[0].transfers[0];
@@ -55,7 +55,7 @@ try{
  await dissolution.click();assert.match(await dissolution.innerText(),/确认提出解散表决/);await dissolution.click();
  assert.match(await page.locator('#map-mode-details').innerText(),/待表决/);
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=world-main-merge-1'),league=await import('/commercial-leagues.js?v=city-league-1');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),league=await import('/commercial-leagues.js?v=city-league-2');
   const s=newGame('caesar');
   for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])s.relations[[a,b].sort().join(':')]=40;
   s.world.diplomaticKnowledge.caesar={egypt:{kind:'agreement',status:'active',parties:['caesar','egypt']},numidia:{kind:'agreement',status:'active',parties:['caesar','numidia']}};
@@ -70,7 +70,7 @@ try{
  assert.match(await page.locator('.rule-block').filter({hasText:'成员议事'}).last().innerText(),/待表决/);
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
-  const league=await import('/commercial-leagues.js?v=city-league-1');
+  const league=await import('/commercial-leagues.js?v=city-league-2');
   const {syncCommercialLeagueLetters}=await import('/epistulae.js?v=world-main-merge-1');
   const s=newGame('caesar');
   for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])s.relations[[a,b].sort().join(':')]=40;
@@ -91,7 +91,7 @@ try{
  assert.equal(answered.world.commercialLeagues.length,0);
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
-  const league=await import('/commercial-leagues.js?v=city-league-1');
+  const league=await import('/commercial-leagues.js?v=city-league-2');
   const s=newGame('armenia');s.wars=[];
   for(const [a,b] of [['armenia','parthia'],['armenia','galatia'],['galatia','parthia']])s.relations[[a,b].sort().join(':')]=40;
   s.world.diplomaticKnowledge.armenia={};
@@ -136,7 +136,7 @@ try{
  assert.equal(cityOffer.world.commercialLeagueOffers[0].leader,'generated:anatolia');
  assert.equal(cityOffer.regions.some(region=>region.owner===cityOffer.player),false);
  await page.evaluate(async()=>{
-  const {advanceCommercialLeagueOffers}=await import('/commercial-leagues.js?v=city-league-1');
+  const {advanceCommercialLeagueOffers}=await import('/commercial-leagues.js?v=city-league-2');
   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
   for(let i=0;i<4;i++){s.month++;advanceCommercialLeagueOffers(s,()=>.5)}
   if(s.world.commercialLeagues[0]?.leader!==s.player)throw Error('City league failed to form');
@@ -150,6 +150,31 @@ try{
  const cityLeague=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(cityLeague.world.commercialLeagues[0].parties[0],cityLeague.player);
  assert.equal(cityLeague.regions.some(region=>region.owner===cityLeague.player),false);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),league=await import('/commercial-leagues.js?v=city-league-2');
+  const s=newGame('caesar');
+  for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])s.relations[[a,b].sort().join(':')]=40;
+  s.world.diplomaticKnowledge.caesar={egypt:{kind:'agreement',status:'active',parties:['caesar','egypt']},numidia:{kind:'agreement',status:'active',parties:['caesar','numidia']}};
+  if(!league.proposeCommercialLeague(s,'caesar',['egypt','numidia']).ok)throw Error('Cannot form material league');
+  for(let i=0;i<4;i++){s.month++;league.advanceCommercialLeagueOffers(s,()=>.5)}
+  s.month=6;s.wars=[];
+  for(const id of ['caesar','egypt','numidia'])s.factions[id].food=28;
+  const origin=s.regions.find(region=>region.owner==='caesar').id;
+  for(const region of s.regions.filter(region=>region.owner==='caesar'))s.markets.regions[region.id].goods.timber.stock=0;
+  for(const region of s.regions.filter(region=>region.owner==='egypt'))s.markets.regions[region.id].goods.timber.stock=0;
+  s.markets.regions[origin].goods.timber.stock=12;
+  league.advanceCommercialLeagues(s);
+  if(s.world.commercialLeagues[0].transfers[0]?.commodity!=='timber')throw Error('No finite timber convoy');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+ });
+ await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
+ assert.match(await page.locator('#map-mode-details').innerText(),/木材.*运输中/);
+ await page.locator('#save').click();
+ const materialSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(materialSave.world.commercialLeagues[0].transfers[0].commodity,'timber');
+ assert.equal(materialSave.markets.regions[materialSave.world.commercialLeagues[0].transfers[0].origin].goods.timber.stock,11);
  assert.deepEqual(errors,[]);
- console.log('Commercial league proposal, city membership, finite cargo, organization map, incoming reply and real horse order work in the browser.');
+ console.log('Commercial league proposal, city membership, food and timber cargo, organization map, incoming reply and real horse order work in the browser.');
 }finally{await browser.close()}

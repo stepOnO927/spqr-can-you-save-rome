@@ -4,6 +4,7 @@ import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1'
 import {normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus,commercialLeagueTradeAccess} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
+import {marketPrice} from './market-goods.js?v=world-main-merge-1';
 export {commercialLeagueTradeAccess};
 
 const now=s=>s.year*12+s.month;
@@ -50,10 +51,10 @@ function leaguePassage(s,c,from,to,region){
 
 // A league charter gives commercial access among its members. Other courts
 // must actually permit both the seller and buyer to move goods through them.
-function leagueCargoRoute(s,c,from,to){
+function leagueCargoRoute(s,c,from,to,{origin=null,destination=null}={}){
  const regions=new Map(s.regions.map(region=>[region.id,region]));
- const destinations=new Set(memberTheaters(s,to));
- const queue=memberTheaters(s,from).map(id=>({id,months:0,seaLegs:0,path:[id]}));
+ const destinations=new Set(destination?[destination]:memberTheaters(s,to));
+ const queue=(origin?[origin]:memberTheaters(s,from)).map(id=>({id,months:0,seaLegs:0,path:[id]}));
  const best=new Map();
  while(queue.length){
   queue.sort((a,b)=>a.months-b.months||a.path.join('|').localeCompare(b.path.join('|')));
@@ -112,7 +113,12 @@ function advanceLeagueCargo(s,c){
    }
   }
   if(shipment.remaining>0)continue;
-  adjustCommercialMemberResource(s,shipment.to,'food',shipment.food);
+  if(shipment.commodity){
+   const destination=s.markets?.regions?.[shipment.destination]?.goods?.[shipment.commodity];
+   if(!destination){shipment.status='lost';shipment.ended={year:s.year,month:s.month};adjustCommercialMemberResource(s,shipment.to,'treasury',shipment.price);continue}
+   destination.stock+=shipment.quantity;
+   destination.price=marketPrice(s.markets.regions[shipment.destination],shipment.commodity);
+  }else adjustCommercialMemberResource(s,shipment.to,'food',shipment.food);
   adjustCommercialMemberResource(s,shipment.from,'treasury',shipment.price);
   shipment.status='delivered';shipment.delivered={year:s.year,month:s.month};
   if(c.status==='active')c.cohesion=Math.min(100,c.cohesion+1);
@@ -297,10 +303,40 @@ export function advanceCommercialLeagues(s){
    }
    if(choice)break;
   }
+  if(!choice){
+   const markets=s.markets?.regions;
+   if(!markets)continue;
+   for(const commodity of ['timber','iron','horses']){
+    for(const from of c.parties){
+     if(s.markets.exportRestrictions?.[from]?.includes(commodity))continue;
+     for(const origin of s.regions.filter(region=>region.owner===from).map(region=>region.id)){
+      const source=markets[origin]?.goods?.[commodity];
+      if(!source||source.stock<Math.max(5,source.production*2+1))continue;
+      for(const to of c.parties){
+       if(to===from)continue;
+       for(const destination of s.regions.filter(region=>region.owner===to).map(region=>region.id)){
+        const need=markets[destination]?.goods?.[commodity];
+        if(!need||need.stock>=Math.max(4,need.consumption*3+need.production))continue;
+        const route=leagueCargoRoute(s,c,from,to,{origin,destination});
+        const transport=route&&Math.max(1,Math.ceil(route.months/8)+route.seaLegs);
+        const price=marketPrice(markets[origin],commodity);
+        if(route&&c.reserve>=transport&&Number.isInteger(price)&&s.factions[to].treasury>=price){choice={from,to,route,transport,commodity,quantity:1,origin,destination,price};break}
+       }
+       if(choice)break;
+      }
+      if(choice)break;
+     }
+     if(choice)break;
+    }
+    if(choice)break;
+   }
+  }
   if(!choice)continue;
-  const {from,to,route,transport}=choice;
-  adjustCommercialMemberResource(s,from,'food',-3);adjustCommercialMemberResource(s,to,'treasury',-2);c.reserve-=transport;
-  c.transfers.push({year:s.year,month:s.month,from,to,food:3,price:2,transport,route:[...route.path],leg:0,legRemaining:cargoLegMonths(s,route.path,0),remaining:route.months,blockedMonths:0,lastAdvancedAt:now(s),status:'transit'});
+  const {from,to,route,transport,commodity,quantity,origin,destination}=choice,price=choice.price??2;
+  if(commodity)s.markets.regions[origin].goods[commodity].stock-=quantity;
+  else adjustCommercialMemberResource(s,from,'food',-3);
+  adjustCommercialMemberResource(s,to,'treasury',-price);c.reserve-=transport;
+  c.transfers.push({year:s.year,month:s.month,from,to,...(commodity?{commodity,quantity,origin,destination}:{food:3}),price,transport,route:[...route.path],leg:0,legRemaining:cargoLegMonths(s,route.path,0),remaining:route.months,blockedMonths:0,lastAdvancedAt:now(s),status:'transit'});
   c.lastTradeAt=now(s);
   if(c.transfers.length>24){const index=c.transfers.findIndex(x=>x.status!=='transit');if(index>=0)c.transfers.splice(index,1)}
  }

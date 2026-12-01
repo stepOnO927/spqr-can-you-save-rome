@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague} from '../commercial-leagues.js?v=city-league-1';
+import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague} from '../commercial-leagues.js?v=city-league-2';
 import {quoteTrade,placeTradeOrder,advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
 import {militaryAccessStatus,nonMilitaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {syncCommercialLeagueLetters,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
@@ -11,7 +11,7 @@ import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign,localCampaignCity} from '../local-campaign.js';
-import {commercialContact} from '../commercial-leagues.js?v=city-league-1';
+import {commercialContact} from '../commercial-leagues.js?v=city-league-2';
 
 const roll=()=>.5;
 function arrange(leader='caesar'){
@@ -144,12 +144,82 @@ test('quarterly league cargo uses a lawful real route and pays only on arrival',
 test('a war-blocked league route cannot dispatch and an interrupted cargo loses finite food',()=>{
  const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
  const c=s.world.commercialLeagues[0];s.month=6;s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
+ for(const market of Object.values(s.markets.regions))for(const good of ['timber','iron','horses'])market.goods[good].stock=0;
  const reserve=c.reserve,buyer=s.factions.egypt.treasury;
  advanceCommercialLeagues(s);assert.equal(c.transfers.length,0);assert.equal(s.factions.caesar.food,40);assert.equal(c.reserve,reserve);
  s.wars=[];advanceCommercialLeagues(s);const cargo=c.transfers[0];assert.equal(cargo.status,'transit');
  s.wars.push(['caesar','senate']);advanceTrade(s,3);
  assert.equal(cargo.status,'lost');assert.equal(s.factions.caesar.food,37);assert.equal(s.factions.egypt.food,20);
  assert.equal(s.factions.egypt.treasury,buyer);assert.equal(c.reserve,reserve-cargo.transport);
+});
+
+test('a league sends finite timber at the origin price and credits only the destination on arrival',()=>{
+ const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
+ s.month=6;s.wars=[];
+ for(const id of ['caesar','egypt','numidia'])s.factions[id].food=28;
+ const origin=s.regions.find(region=>region.owner==='caesar').id,destination=s.regions.find(region=>region.owner==='egypt').id;
+ for(const region of s.regions.filter(region=>region.owner==='caesar'))s.markets.regions[region.id].goods.timber.stock=0;
+ for(const region of s.regions.filter(region=>region.owner==='egypt'))s.markets.regions[region.id].goods.timber.stock=0;
+ s.markets.regions[origin].goods.timber.stock=12;
+ const before={buyer:s.factions.egypt.treasury,seller:s.factions.caesar.treasury,reserve:s.world.commercialLeagues[0].reserve};
+ advanceCommercialLeagues(s);
+ const cargo=s.world.commercialLeagues[0].transfers[0];
+ assert.equal(cargo.commodity,'timber');assert.equal(cargo.quantity,1);
+ assert.equal(cargo.origin,origin);assert.equal(cargo.destination,destination);
+ assert.equal(s.markets.regions[origin].goods.timber.stock,11);
+ assert.equal(s.markets.regions[destination].goods.timber.stock,0);
+ assert.equal(s.factions.egypt.treasury,before.buyer-cargo.price);
+ assert.equal(s.factions.caesar.treasury,before.seller);
+ assert.equal(s.world.commercialLeagues[0].reserve,before.reserve-cargo.transport);
+ assert.equal(validPlayableCampaign(s),true);
+ assert.equal(inspectState(s).some(item=>item.code==='invalid-commercial-league-cargo'),false);
+ const loaded=upgradeSave(structuredClone(s));
+ assert.equal(loaded.world.commercialLeagues[0].transfers[0].commodity,'timber');
+ const corrupt=structuredClone(s);corrupt.world.commercialLeagues[0].transfers[0].quantity=200;
+ assert.equal(validPlayableCampaign(corrupt),false);
+ assert.ok(inspectState(corrupt).some(item=>item.code==='invalid-commercial-league-cargo'));
+ advanceTrade(s,cargo.remaining);
+ assert.equal(cargo.status,'delivered');
+ assert.equal(s.markets.regions[destination].goods.timber.stock,1);
+ assert.equal(s.factions.caesar.treasury,before.seller+cargo.price);
+});
+
+test('a blocked material convoy loses the prepaid stock but refunds its buyer',()=>{
+ const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
+ s.month=6;s.wars=[];
+ for(const id of ['caesar','egypt','numidia'])s.factions[id].food=28;
+ const origin=s.regions.find(region=>region.owner==='caesar').id;
+ for(const region of s.regions.filter(region=>region.owner==='caesar'))s.markets.regions[region.id].goods.timber.stock=0;
+ for(const region of s.regions.filter(region=>region.owner==='egypt'))s.markets.regions[region.id].goods.timber.stock=0;
+ s.markets.regions[origin].goods.timber.stock=12;
+ const buyer=s.factions.egypt.treasury;
+ advanceCommercialLeagues(s);
+ const cargo=s.world.commercialLeagues[0].transfers[0];
+ assert.equal(cargo.commodity,'timber');
+ s.regions.find(region=>region.id===cargo.route[1]).owner='parthia';
+ s.wars.push(['caesar','parthia']);
+ advanceTrade(s,3);
+ assert.equal(cargo.status,'lost');
+ assert.equal(s.markets.regions[origin].goods.timber.stock,11);
+ assert.equal(s.factions.egypt.treasury,buyer);
+});
+
+test('iron and horses use the same measured cargo rule and respect export bans',()=>{
+ for(const commodity of ['iron','horses']){
+  const {s,members}=arrange();assert.ok(proposeCommercialLeague(s,'caesar',members).ok);advance(s,4);
+  s.month=6;s.wars=[];
+  for(const id of ['caesar','egypt','numidia'])s.factions[id].food=28;
+  const origin=s.regions.find(region=>region.owner==='caesar').id;
+  for(const region of s.regions.filter(region=>members.includes(region.owner)||region.owner==='caesar'))for(const good of ['timber','iron','horses'])s.markets.regions[region.id].goods[good].stock=0;
+  s.markets.regions[origin].goods[commodity].stock=12;
+  s.markets.exportRestrictions.caesar=[commodity];
+  advanceCommercialLeagues(s);
+  assert.equal(s.world.commercialLeagues[0].transfers.length,0);
+  s.markets.exportRestrictions.caesar=[];
+  advanceCommercialLeagues(s);
+  assert.equal(s.world.commercialLeagues[0].transfers[0].commodity,commodity);
+  assert.equal(s.markets.regions[origin].goods[commodity].stock,11);
+ }
 });
 
 test('a convoy reaches a distant blocked leg before waiting, then resumes with its saved cargo',()=>{

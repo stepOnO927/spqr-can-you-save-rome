@@ -8,7 +8,7 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {COMMODITIES,marketPrice,produceMarketGood} from './market-goods.js?v=world-main-merge-1';
 import {agriculturalDisruption,agriculturalProduction} from './war-economy.js?v=world-main-merge-1';
 import {merchantMarketObservation} from './trade-intelligence.js?v=world-main-merge-1';
-import {commercialLeagueTradeAccess} from './commercial-leagues.js?v=city-league-1';
+import {commercialLeagueTradeAccess} from './commercial-leagues.js?v=city-league-2';
 export {COMMODITIES,marketPrice};
 export const TARIFF_POLICIES=Object.freeze({low:.02,standard:.05,high:.15});
 
