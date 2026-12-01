@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {newGrandGame,moveArmy} from '../engine.js';
-import {resolveBattle,orderFleet,advanceNaval} from '../naval.js';
+import {resolveBattle,orderFleet,advanceNaval,reserveFleet} from '../naval.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const s=newGrandGame('senate'),own=s.naval.fleets.find(f=>f.id==='senate-adriatic'),enemy=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
@@ -100,4 +100,10 @@ for(const [lang,label] of [['en','Merge docked fleet'],['zh','同港合并舰队
  await page.locator('[data-merge="senate-adriatic"]').click();
  assert.deepEqual(await page.evaluate(()=>({ships:window.mergeState.naval.fleets.find(f=>f.id==='senate-adriatic').ships.transport,donor:window.mergeState.naval.fleets.some(f=>f.id==='fleet-1')})),{ships:3,donor:false});
 }
-assert.deepEqual(errors,[]);await browser.close();console.log('Naval battle, interrupted troop transport, fleet merge, pirate defeat, and dated fleet pursuit passed in English and Chinese; older saves remain readable.');
+const exposed=newGrandGame('caesar');assert.equal(reserveFleet(exposed,'caesar','caesar-adriatic').ok,true);
+await page.setViewportSize({width:390,height:844});
+for(const [language,warning] of [['en',/losing this harbor raises it to 10¤\/month/],['zh',/若失去港口，将变为 10¤/]]){
+ await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},{state:exposed,language});
+ const note=page.locator('[data-reserve-harbor="caesar-adriatic"]');assert.match(await note.innerText(),warning);assert.ok(await note.isVisible());
+}
+assert.deepEqual(errors,[]);await browser.close();console.log('Naval battle, transport, fleet merge, pirate defeat, fleet pursuit and exposed reserve-harbor warning passed in English and Chinese.');

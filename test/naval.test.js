@@ -607,6 +607,19 @@ test('reserved warships release their existing merchant hulls, and lost harbors 
  assert.equal(mobilizeFleet(s,'egypt',egypt.id).ok,true);advanceNaval(s);assert.equal(egypt.reserve,true);advanceNaval(s);assert.equal(egypt.reserve,false);
  assert.equal(reserveFleet(s,'senate',senate.id).ok,true);s.regions.find(r=>r.id===senate.port).owner='caesar';s.naval.fleets.find(x=>x.owner==='caesar').zone='ligurian';advanceNaval(s);assert.equal(senate.reserve,false);assert.equal(senate.port,null);assert.ok(senate.hull<100);
 });
+test('fleet panel shows the real fiscal danger of laying up at an exposed harbor in both languages',()=>{
+ const s=newGrandGame('caesar'),fleet=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ const screen=lang=>{const content={innerHTML:'',querySelectorAll:()=>[],insertAdjacentHTML(_position,html){this.innerHTML+=html}},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};renderNavalPanel({state:s,lang,root,section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}});return content.innerHTML};
+ assert.match(screen('en'),/This harbor borders a wartime enemy/);
+ assert.match(screen('zh'),/此港与交战敌方接壤/);
+ assert.equal(reserveFleet(s,'caesar',fleet.id).ok,true);
+ const discounted=fleetUpkeepDue(fleet),full=fleetUpkeepDue({...fleet,reserve:false});
+ assert.ok(discounted<full);
+ assert.match(screen('en'),new RegExp(`Current upkeep: ${discounted}¤/month; losing this harbor raises it to ${full}¤/month`));
+ assert.match(screen('zh'),new RegExp(`当前每月维护 ${discounted}¤；若失去港口，将变为 ${full}¤`));
+ s.regions.find(r=>r.id===fleet.port).owner='senate';s.naval.fleets.find(f=>f.owner==='senate').zone='aegean';advanceNaval(s);
+ assert.equal(fleet.reserve,false);assert.equal(fleet.port,null);assert.equal(fleetUpkeepDue(fleet),full);
+});
 test('a fleet mobilizing in harbor stays sheltered until it sorties',()=>{
  const s=newGrandGame('senate'),own=s.naval.fleets.find(x=>x.owner==='senate'),enemy=s.naval.fleets.find(x=>x.owner==='caesar');
  s.factions.caesar.treasury=300;
