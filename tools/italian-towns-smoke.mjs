@@ -8,6 +8,7 @@ const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('.city-marker[data-city="CORFINIUM"]').waitFor({state:'visible'});
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1'),state=newGame('caesar');
   state.armies.find(army=>army.id==='xiii').region='italiaS';
