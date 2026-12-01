@@ -96,7 +96,7 @@ for(let west=bounds[0];west<bounds[2];west+=cellSize)for(let south=bounds[1];sou
  }
 }
 // These full-resolution GSHHG crops restore small bays and islands around
-// Attica and peninsular Italy. The Po and Nile mouths stay outside the crops.
+// Attica, peninsular Italy and Sicily. The Po and Nile mouths stay outside.
 // Each crop replaces both masks so the resulting land and sea remain paired.
 function intersectsCrop(polygon,bounds){
  const [west,south,east,north]=polygon[0].reduce((box,[x,y])=>[Math.min(box[0],x),Math.min(box[1],y),Math.max(box[2],x),Math.max(box[3],y)],[Infinity,Infinity,-Infinity,-Infinity]);
