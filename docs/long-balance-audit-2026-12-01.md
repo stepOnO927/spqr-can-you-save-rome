@@ -12,8 +12,12 @@ Caesar at month 360 in the final three-seed run:
 
 | Seed | Treasury | Stability | Material discoveries | Known ideas | Active ideas |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 101 | 76 | 100 | 34 | 18 | 5 |
-| 503 | 46 | 100 | 20 | 7 | 5 |
-| 2027 | 41 | 100 | 10 | 3 | 1 |
+| 101 | 34 | 100 | 34 | 12 | 5 |
+| 503 | 46 | 100 | 21 | 4 | 4 |
+| 2027 | 65 | 100 | 34 | 7 | 5 |
 
-These are simulation observations, not a promise of a particular campaign outcome. The long run still exposes an Egyptian bankruptcy in seed 503 at month 360 (−100 treasury, zero stability); that court's war, trade and policy path needs a separate diagnosis. Broader player-directed active-war balance, the full historical catalog review and multi-campaign Legacy pacing also remain open.
+The follow-up audit traced the seed-503 Egyptian bankruptcy to optional wartime construction. With 17 holdings and several simultaneous wars, the AI repeatedly built high-upkeep structures in the same theaters; later troop growth pushed its monthly balance below zero. Elective construction now keeps at least a three-treasury monthly wartime margin, favors revenue work or relevant front-line defenses, and permits a cash-rich exception only with a year's deficit runway and the war reserve intact. The original regression requiring a genuinely funded wartime command to invest still passes.
+
+At month 360 after this repair, Egypt held 17 territories with 1,752 treasury, 95 stability and a +8 monthly balance in seed 503; in seed 2027 it held 14 territories with 511 treasury, 100 stability and +6 monthly balance. This prevents the observed bankruptcy but may leave a conquering AI too wealthy after decades. Building volume and late-game economy pacing still need player-directed review.
+
+These are simulation observations, not a promise of a particular campaign outcome. Broader player-directed active-war balance, the full historical catalog review and multi-campaign Legacy pacing remain open.

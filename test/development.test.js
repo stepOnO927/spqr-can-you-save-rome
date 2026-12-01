@@ -36,7 +36,7 @@ test('peacetime levies can retire with a real upkeep saving and survive reload',
 
 test('a solvent AI court with several engineering discoveries starts its first institutional study',()=>{
  const s=newGrandGame('parthia'),d=s.development.caesar;
- s.wars=[];s.month=8;s.factions.caesar.treasury=100;s.factions.caesar.food=100;
+ s.wars=[];s.month=8;s.factions.caesar.treasury=45;s.factions.caesar.food=100;
  const retained=s.armies.find(a=>a.owner==='caesar');
  s.armies=s.armies.filter(a=>a.owner!=='caesar'||a===retained);retained.men=1500;
  for(const fleet of s.naval.fleets.filter(fleet=>fleet.owner==='caesar'))fleet.reserve=true;
@@ -44,6 +44,15 @@ test('a solvent AI court with several engineering discoveries starts its first i
  d.knownIdeas=[];d.research=null;
  aiTurn(s,'caesar');
  assert.equal(d.research?.branch,'idea');
+});
+
+test('wartime AI skips elective buildings that would exhaust the monthly cash margin',()=>{
+ const s=newGrandGame('parthia'),d=s.development.egypt;
+ s.wars=[['egypt','numidia']];s.factions.egypt.treasury=200;s.factions.egypt.food=100;
+ d.knownMaterial=MATERIALS.map(item=>item.id);d.materials={stone:100,timber:100,metal:100};
+ assert.ok(nationalBudget(s,'egypt').projectedNet<3);
+ aiTurn(s,'egypt');
+ assert.equal(s.regions.some(r=>r.owner==='egypt'&&r.construction),false);
 });
 
 test('hardline diplomacy strains only unallied neutral courts during a war quarter',()=>{

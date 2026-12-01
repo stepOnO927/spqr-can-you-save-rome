@@ -1,11 +1,13 @@
 import {newGrandGame,tick,nationalBudget,upgradeSave} from '../engine.js';
 
 const seed=Number(process.env.SPQR_POSTWAR_SEED||101);
+const auditedOwner=process.env.SPQR_POSTWAR_OWNER||'caesar';
+const duration=Number(process.env.SPQR_POSTWAR_MONTHS||180);
 let state=newGrandGame('parthia');state.seed=seed;
-for(let month=1;month<=180;month++){
+for(let month=1;month<=duration;month++){
  tick(state);
- if((process.env.SPQR_POSTWAR_DETAIL&&month>=20&&month<=120)||[12,24,36,60,90,120,150,180].includes(month)){
-  const owner='caesar',f=state.factions[owner],owned=state.regions.filter(r=>r.owner===owner),b=nationalBudget(state,owner);
+ if((process.env.SPQR_POSTWAR_DETAIL&&month>=20&&month<=duration)||[12,24,36,60,90,120,150,180,240,300,360].includes(month)){
+  const owner=auditedOwner,f=state.factions[owner],owned=state.regions.filter(r=>r.owner===owner),b=nationalBudget(state,owner);
   const armies=state.armies.filter(a=>a.owner===owner),ships=state.naval.fleets.filter(fleet=>fleet.owner===owner);
   const buildingCounts=Object.entries(owned.flatMap(r=>r.buildings||[]).reduce((counts,id)=>(counts[id]=(counts[id]||0)+1,counts),{}));
   const development=state.development[owner];

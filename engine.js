@@ -873,7 +873,8 @@ export function aiTurn(s,owner){
       // that consumes its last monthly surplus requires a substantial reserve.
       return monthlyNet>=1||f.treasury-plan.cost>=80-120*monthlyNet;
     };
-    if(!d.research&&f.treasury>55+civilianReserve&&s.month%4===0){
+    const fundedFirstIdea=s.grandMap&&!atWar&&d.knownIdeas.length===0&&d.knownMaterial.length>=8&&budget.projectedNet>=2&&f.treasury>40+civilianReserve;
+    if(!d.research&&(f.treasury>55+civilianReserve||fundedFirstIdea)&&s.month%4===0){
       const ideaTurn=s.month%8===4;
       const ideas=IDEAS.filter(i=>{
         const slots=d.slots[i.category],empty=slots.indexOf(null);
@@ -940,7 +941,18 @@ export function aiTurn(s,owner){
       ?owned.map(site=>({site,check:constructionCheck(s,owner,site.id,'workshop')})).find(project=>project.check.ok&&f.treasury>=project.check.cost+24):null;
     if(foodProject)startConstruction(s,owner,foodProject.site.id,foodProject.b.id);
     else if(workshop)startConstruction(s,owner,workshop.site.id,'workshop');
-    else if(!foodProjects.length&&!(foodPressure&&['water-control','grain-processing'].includes(d.research?.id))&&f.treasury>120+infrastructureReserve){for(const kind of ['stone','timber','metal'])if(d.materials[kind]<5)purchaseMaterials(s,owner,kind,5);const project=owned.flatMap(site=>BUILDINGS.map(b=>({site,b}))).find(({site,b})=>constructionCheck(s,owner,site.id,b.id).ok);if(project)startConstruction(s,owner,project.site.id,project.b.id)}
+    else if(!foodProjects.length&&!(foodPressure&&['water-control','grain-processing'].includes(d.research?.id))&&f.treasury>120+infrastructureReserve){
+      for(const kind of ['stone','timber','metal'])if(d.materials[kind]<5)purchaseMaterials(s,owner,kind,5);
+      const constructionNet=nationalBudget(s,owner).projectedNet;
+      const frontSite=site=>adjacent(site.id,s).some(link=>isWar(s,owner,region(s,link.to)?.owner));
+      const candidates=owned.flatMap(site=>BUILDINGS.map(b=>({site,b,net:constructionNet+(b.effects.treasury||0)-b.upkeep})))
+        .filter(({site,b,net})=>{
+          const financedWarWork=atWar&&f.treasury>=Math.max(300+infrastructureReserve,120+infrastructureReserve+b.cost+12*Math.max(0,-net));
+          return constructionCheck(s,owner,site.id,b.id).ok&&(net>=(atWar?3:1)||financedWarWork)&&(!atWar||(b.effects.treasury||0)>=b.upkeep||frontSite(site)&&['fort','supply-depot','coastal-fort'].includes(b.id));
+        })
+        .sort((a,b)=>b.net-a.net||a.b.cost-b.b.cost||a.site.id.localeCompare(b.site.id));
+      if(candidates.length)startConstruction(s,owner,candidates[0].site.id,candidates[0].b.id);
+    }
     if(s.month%12===0&&f.treasury>75+civilianReserve){for(const seller of Object.keys(s.development)){
       if(seller===owner||isWar(s,owner,seller)||relation(s,owner,seller)<0)continue;
       const item=s.development[seller].knownMaterial.find(k=>!d.knownMaterial.includes(k)&&!learningKnowledge(d,'material',k));if(!item)continue;
