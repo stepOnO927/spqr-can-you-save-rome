@@ -4,7 +4,7 @@ import {knownTreatyDocuments} from './treaty-observation.js?v=treaty-observation
 const date=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
 const active=(s,id)=>s.coalitions?.find(c=>c.id===id&&c.status==='active'&&date(s)<c.expiresAt);
-const signedMember=(s,c,id)=>!c.reference||id===c.leader||knownTreatyDocuments(s,id,'coalition').some(p=>p.id===c.id&&p.type==='confederal');
+const signedMember=(s,c,id)=>!c.reference||id===c.leader||knownTreatyDocuments(s,id,'coalition').some(p=>p.id===c.id&&p.type===c.kind);
 
 export function initializeCoalitionMotions(s){
  s.world.coalitionMotions||=[];
@@ -18,13 +18,13 @@ export function proposeCoalitionMotion(s,id,sponsor,kind,target,{policy}={}){
  initializeCoalitionMotions(s);
  const c=active(s,id);
  if(!c||!c.parties.includes(sponsor)||!['leadership','expulsion','admission','contribution','dissolution','position','grant'].includes(kind))return {ok:false,reason:'membership'};
- if(c.kind==='confederal'&&!c.parties.every(id=>signedMember(s,c,id)))return {ok:false,reason:'signatures'};
+ if(['confederal','federal'].includes(c.kind)&&!c.parties.every(id=>signedMember(s,c,id)))return {ok:false,reason:'signatures'};
  if(s.world.coalitionMotions.some(m=>m.coalitionId===id&&m.status==='voting'))return {ok:false,reason:'pending'};
  if(kind==='leadership'&&(sponsor===c.leader||target!==sponsor))return {ok:false,reason:'candidate'};
  if(kind==='expulsion'&&(c.parties.length<4||target===sponsor||target===c.leader||!c.parties.includes(target)))return {ok:false,reason:'target'};
  if(kind==='admission'&&(!eligibleCoalitionAdmissionTargets(s,c,sponsor).includes(target)||s.world.coalitionAdmissions?.some(x=>x.coalitionId===id&&x.target===target&&x.status==='pending')))return {ok:false,reason:'contact'};
- if(kind==='contribution'&&(['political','confederal'].includes(c.kind)||target!==sponsor||!['military','funding','supplies','diplomacy'].includes(policy)||c.contributions?.[sponsor]?.policy===policy||policy==='funding'&&s.factions[sponsor].treasury<=35||policy==='supplies'&&s.factions[sponsor].food<=25))return {ok:false,reason:'policy'};
- if(kind==='position'&&(!['political','confederal'].includes(c.kind)||target!==c.target||!['oppose','conciliate'].includes(policy)))return {ok:false,reason:'policy'};
+ if(kind==='contribution'&&(['political','confederal','federal'].includes(c.kind)||target!==sponsor||!['military','funding','supplies','diplomacy'].includes(policy)||c.contributions?.[sponsor]?.policy===policy||policy==='funding'&&s.factions[sponsor].treasury<=35||policy==='supplies'&&s.factions[sponsor].food<=25))return {ok:false,reason:'policy'};
+ if(kind==='position'&&(!['political','confederal','federal'].includes(c.kind)||target!==c.target||!['oppose','conciliate'].includes(policy)))return {ok:false,reason:'policy'};
  if(kind==='grant'&&(c.kind!=='confederal'||!c.parties.includes(target)||c.reserve<6))return {ok:false,reason:'reserve'};
  if(kind==='dissolution'&&target!==sponsor)return {ok:false,reason:'target'};
  const cost=kind==='admission'?5:2;
@@ -76,7 +76,7 @@ export function advanceCoalitionMotions(s,{autoplayPlayer=false}={}){
   }
   if(date(s)<m.closesAt)continue;
   const yes=Object.values(m.votes).filter(v=>v==='yes').length;
-  const threshold=m.kind==='dissolution'?Math.ceil(m.electorate.length*2/3):Math.floor(m.electorate.length/2)+1;
+  const threshold=m.kind==='dissolution'||m.kind==='position'&&c.kind==='federal'?Math.ceil(m.electorate.length*2/3):Math.floor(m.electorate.length/2)+1;
   m.status=yes>=threshold?'passed':'rejected';m.closed={year:s.year,month:s.month};
   if(m.status==='passed'){
    if(m.kind==='leadership'){c.leader=m.target;c.cohesion=Math.max(0,c.cohesion-8)}
@@ -93,9 +93,9 @@ export function advanceCoalitionMotions(s,{autoplayPlayer=false}={}){
    }
    else if(m.kind==='contribution'){c.contributions[m.sponsor].policy=m.policy;c.cohesion=Math.max(0,c.cohesion-2)}
    else if(m.kind==='position'){
-    const adopters=m.electorate.filter(id=>m.votes[id]==='yes'),delta=m.policy==='oppose'?-6:6;
+    const binding=c.kind==='federal',adopters=binding?[...m.electorate]:m.electorate.filter(id=>m.votes[id]==='yes'),delta=(m.policy==='oppose'?-1:1)*(binding?4:6);
     for(const member of adopters){const key=[member,c.target].sort().join(':');s.relations[key]=Math.max(-100,Math.min(100,relation(s,member,c.target)+delta))}
-    c.resolutions||=[];c.resolutions.push({motionId:m.id,policy:m.policy,target:c.target,adopters,year:s.year,month:s.month});
+    c.resolutions||=[];c.resolutions.push({motionId:m.id,policy:m.policy,target:c.target,adopters,binding,year:s.year,month:s.month});
     if(c.resolutions.length>30)c.resolutions.shift();c.cohesion=Math.min(100,c.cohesion+2);
    }
    else if(m.kind==='grant'){
@@ -124,7 +124,7 @@ export function proposeCoalitionMotionsAI(s,{autoplayPlayer=false}={}){
    const applicant=c.parties.find(id=>(autoplayPlayer||id!==s.player)&&(s.factions[id]?.treasury??0)>=2&&(s.factions[id]?.treasury??0)<25);
    if(applicant&&(!recentGrant||date(s)-(recentGrant.year*12+recentGrant.month)>=12)){proposeCoalitionMotion(s,c.id,applicant,'grant',applicant);continue}
   }
-  if(c.kind==='political'||c.kind==='confederal'){
+  if(['political','confederal','federal'].includes(c.kind)){
    const lastMotion=(Array.isArray(c.motions)?c.motions:[]).filter(m=>m.kind==='position').at(-1);
    if(lastMotion&&date(s)-(lastMotion.year*12+lastMotion.month)<12)continue;
    const sponsors=c.parties.filter(id=>(autoplayPlayer||id!==s.player)&&(s.factions[id]?.treasury??0)>=2);

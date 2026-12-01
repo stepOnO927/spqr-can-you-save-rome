@@ -49,7 +49,7 @@ test('a passed political position changes only approving courts and never declar
  assert.equal(inspectState(saved).some(x=>x.code==='invalid-coalition-motion'),false);
 });
 test('an AI court pursuing diplomacy can independently propose a political league',()=>{
- const s=fixture();s.difficulty='expert';s.month=4;s.seed=31;s.factions.egypt.treasury=60;
+ const s=fixture();s.difficulty='expert';s.month=4;s.seed=31;s.factions.egypt.treasury=60;s.factions.egypt.legitimacy=50;
  s.relations[key('egypt','galatia')]=40;s.world.strategicPlans={egypt:{goal:'diplomacy',signature:'',date:s.year*12+5}};
  s.world.diplomaticKnowledge.egypt={numidia:{id:'numidia',kind:'agreement',status:'active',parties:['egypt','numidia'],year:s.year,month:s.month},galatia:{id:'galatia',kind:'agreement',status:'active',parties:['egypt','galatia'],year:s.year,month:s.month}};
  tick(s);const invite=s.world.coalitionInvitations.find(x=>x.leader==='egypt'&&x.target==='senate');
