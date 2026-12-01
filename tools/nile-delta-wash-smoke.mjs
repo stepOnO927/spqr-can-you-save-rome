@@ -17,7 +17,7 @@ try{
   if(url.hostname!=='spqr.test'){await route.abort();return}
   const file=resolve(root,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
   if(!file.startsWith(root+sep)){await route.abort();return}
-  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.json':'application/json'}[extname(file)]||'application/octet-stream';
+  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
@@ -52,6 +52,12 @@ try{
  await page.locator('#language').click();
  assert.match(await page.locator('.legend').innerText(),/Nile Delta lowland \(schematic\)/);
  assert.match(await page.locator('#map-mode-note').innerText(),/not a surveyed 49 BCE alluvial or farmland boundary/);
+ await page.setViewportSize({width:390,height:844});
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&map.isSourceLoaded('nile-delta-wash')&&document.documentElement.scrollWidth<=window.innerWidth},{},{timeout:10000});
+ await page.screenshot({path:resolve(output,'nile-delta-wash-mobile-en.png')});
+ await page.locator('#language').click();
+ assert.match(await page.locator('.legend').innerText(),/尼罗河三角洲低地（示意）/);
+ await page.screenshot({path:resolve(output,'nile-delta-wash-mobile-zh.png')});
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({withWash,withoutWash,output}));
 }finally{await browser.close()}

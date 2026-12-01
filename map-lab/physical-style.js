@@ -71,7 +71,7 @@ export const physicalStyle={
   'ravenna-paleolandforms':{type:'geojson',data:ravennaLandforms,attribution:'Michele Abballe, PalaeoDEMs of the hinterland of Ravenna, Roman-period (~100 CE) palaeoLandforms; CC0, DOI 10.5281/zenodo.14534157'},
   'po-roman-drainage':{type:'geojson',data:poRomanDrainage,attribution:'Filippo Brandolini, Central Po Plain Roman-period drainage traces, 2nd c. BCE–5th c. CE; CC0, DOI 10.7910/DVN/JSYZ3H'},
   'nile-delta':{type:'geojson',data:nileDelta,attribution:'Approximate Nile Delta between Natural Earth river branches'},
-  'nile-delta-wash':{type:'image',url:'./nile-delta-wash.png',coordinates:[[29.8,31.7],[32,31.7],[32,30],[29.8,30]]},
+  'nile-delta-wash':{type:'image',url:'./nile-delta-wash.webp?v=1',coordinates:[[29.8,31.7],[32,31.7],[32,30],[29.8,30]]},
   lakes:{type:'geojson',data:{type:'FeatureCollection',features:[...lakes.features,...lazioLakes.features]},attribution:'Natural Earth 1:10m lakes, public domain; Lazio lake shorelines: OpenStreetMap contributors, ODbL 1.0'},
   'fucino-lake':{type:'geojson',data:fucinoLake,attribution:'Approximate ancient Fucino: modern Mapzen elevation and published lake-level estimate; see SOURCES.md'},
   'garda-lake-detail':{type:'geojson',data:gardaLakeDetail,attribution:euHydroAttribution},
