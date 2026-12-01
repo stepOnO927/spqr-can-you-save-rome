@@ -758,15 +758,18 @@ export function aiTurn(s,owner){
   if(owner!=='rebels'){
     const d=s.development[owner];
     const learningKnowledge=(recipient,branch,id)=>recipient.research?.branch===branch&&recipient.research.id===id||recipient.trade.some(t=>t.branch===branch&&t.id===id);
-    const budget=nationalBudget(s,owner),atWar=s.wars.some(w=>w.includes(owner));
-    if(!atWar&&!d.adoption&&f.stability<=55&&budget.stability<0&&f.treasury>=5){
+    const budget=nationalBudget(s,owner),atWar=s.wars.some(w=>w.includes(owner)),loyaltyEffect=activeEffects(s,owner).loyalty||0;
+    const restoreStability=f.stability<=55&&budget.stability<0;
+    const restoreLoyalty=owned.some(r=>(r.loyalty??70)<=55)&&loyaltyEffect<0;
+    if(!atWar&&!d.adoption&&(restoreStability||restoreLoyalty)&&f.treasury>=5){
       const removable=Object.entries(d.slots).flatMap(([category,slots])=>slots.map((id,slot)=>({category,slot,id})).filter(entry=>entry.id)).map(entry=>{
         d.slots[entry.category][entry.slot]=null;
-        let after;
-        try{after=nationalBudget(s,owner)}finally{d.slots[entry.category][entry.slot]=entry.id}
-        return {...entry,after};
-      }).filter(entry=>entry.after.stability>budget.stability&&entry.after.projectedNet>=0)
-        .sort((a,b)=>b.after.stability-a.after.stability||b.after.projectedNet-a.after.projectedNet);
+        let after,afterLoyalty;
+        try{after=nationalBudget(s,owner);afterLoyalty=activeEffects(s,owner).loyalty||0}
+        finally{d.slots[entry.category][entry.slot]=entry.id}
+        return {...entry,after,afterLoyalty};
+      }).filter(entry=>(restoreStability&&entry.after.stability>budget.stability||restoreLoyalty&&entry.afterLoyalty>loyaltyEffect)&&entry.after.projectedNet>=0&&entry.after.stability>=budget.stability&&entry.afterLoyalty>=loyaltyEffect)
+        .sort((a,b)=>(b.after.stability-budget.stability)*12+b.afterLoyalty-((a.after.stability-budget.stability)*12+a.afterLoyalty)||b.after.projectedNet-a.after.projectedNet);
       if(removable.length)removeIdea(s,owner,removable[0].category,removable[0].slot);
     }
     const foodPressure=f.food<60&&budget.foodNet<=4;
@@ -823,15 +826,16 @@ export function aiTurn(s,owner){
     const budgetWithIdea=(idea,slot)=>{
       const slots=d.slots[idea.category],previous=slots[slot];
       slots[slot]=idea.id;
-      let candidateBudget;
-      try{candidateBudget=nationalBudget(s,owner)}
+      let candidateBudget,candidateLoyalty;
+      try{candidateBudget=nationalBudget(s,owner);candidateLoyalty=activeEffects(s,owner).loyalty||0}
       finally{slots[slot]=previous}
-      return candidateBudget;
+      return {...candidateBudget,loyaltyEffect:candidateLoyalty};
     };
     const canFundIdea=(idea,slot,plan)=>{
       if(atWar)return true;
       const candidateBudget=budgetWithIdea(idea,slot);
       if(candidateBudget.stability<0&&candidateBudget.stability<budget.stability)return false;
+      if(candidateBudget.loyaltyEffect<0&&candidateBudget.loyaltyEffect<loyaltyEffect)return false;
       const monthlyNet=candidateBudget.projectedNet;
       // A peacetime court needs room for future civil investment. An idea
       // that consumes its last monthly surplus requires a substantial reserve.
@@ -846,7 +850,7 @@ export function aiTurn(s,owner){
         if(i.origin&&owner!==i.origin&&!s.regions.some(r=>r.owner===owner&&(r.culture===(i.originCulture||i.origin)||!s.grandMap&&r.id===i.origin)&&(r.civicSatisfaction??r.loyalty??0)>=45))return false;
         if(i.requiresBuilding&&!s.regions.some(r=>r.owner===owner&&r.buildings.includes(i.requiresBuilding)))return false;
         if(empty<0&&f.treasury<=100+civilianReserve+i.cost+(slots.length===1?35:60))return false;
-        if(!atWar&&empty>=0){const projected=budgetWithIdea(i,empty);if(projected.stability<0&&projected.stability<budget.stability)return false}
+        if(!atWar&&empty>=0){const projected=budgetWithIdea(i,empty);if(projected.stability<0&&projected.stability<budget.stability||projected.loyaltyEffect<0&&projected.loyaltyEffect<loyaltyEffect)return false}
         return f.treasury>=i.cost&&ideaCompatibility(s,owner,i.id,empty>=0?empty:undefined).ok;
       }).sort((a,b)=>ideaScore(b)-ideaScore(a));
       const materials=MATERIALS.filter(i=>!d.knownMaterial.includes(i.id)&&i.prerequisites.every(id=>d.knownMaterial.includes(id))&&f.treasury>=researchTerms(s,owner,'material',i.id).cost).sort((a,b)=>Number(!!researchTerms(s,owner,'material',b.id).merchant)-Number(!!researchTerms(s,owner,'material',a.id).merchant));

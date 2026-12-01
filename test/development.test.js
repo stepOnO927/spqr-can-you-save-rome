@@ -475,6 +475,23 @@ test('a peaceful AI avoids an uncompensated stability drain and can retire one f
  assert.equal(oldPlans.slots.government[0],null);
  assert.ok(nationalBudget(old,'parthia').stability>=0);
 });
+test('a peaceful AI also avoids a continuing local loyalty drain even when national stability is offset',()=>{
+ const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
+ court.treasury=200;plans.knownIdeas.push('central-administration','cultural-accommodation');plans.slots.culture[0]='cultural-accommodation';
+ assert.equal(nationalBudget(fresh,'parthia').stability,1);
+ aiTurn(fresh,'parthia');
+ assert.notEqual(plans.adoption?.ideaId,'central-administration','a policy that slowly drains home loyalty is not made safe by national stability');
+
+ const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'parthia'),oldCourt=old.factions.parthia;
+ oldPlans.adoption=null;oldPlans.slots.government[0]='central-administration';oldCourt.stability=78;oldCourt.treasury=60;
+ const home=old.regions.find(r=>r.id==='parthia');home.loyalty=50;
+ assert.equal(nationalBudget(old,'parthia').stability,0);
+ aiTurn(old,'parthia');
+ assert.equal(oldPlans.adoption?.old,'central-administration');
+ tick(old);tick(old);
+ assert.equal(oldPlans.slots.government[0],null);
+ assert.ok(home.loyalty>=50);
+});
 
 test('a small peaceful court can invest its thin surplus and sustain a workshop after reload',()=>{
  let state=newGrandGame('senate');state.month=4;
