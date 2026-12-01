@@ -96,7 +96,14 @@ function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,re
  const armyRegions=new Set(s.armies.filter(a=>a.owner===s.player&&a.men>0).map(a=>a.region));
  const placeLayout=grandPlaceLayout(visibleLabels,view,lang,selectedRegion,armyRegions);
  const labels=visibleLabels.map(site=>{const [x,y]=mapPoint(site.id),named=placeLayout.labeled.has(site.id),name=site.site[lang==='zh'?1:0];return `<g class="grand-place ${site.id===selectedRegion?'selected':''}" data-site="${site.id}" data-map-group="${site.id}" role="button" tabindex="0" aria-label="${lang==='zh'?'选择':'Inspect'} ${escape(name)}" transform="translate(${x} ${y}) scale(${placeLayout.scale})"><circle r="${site.terrain==='urban'?3.8:2.5}"/>${named?`<text x="6" y="${armyRegions.has(site.id)?11:-4}">${escape(name)}</text>`:''}<title>${escape(name)}</title></g>`}).join('');
- const groupLabels=view[2]>850?Object.values(Object.groupBy(GRAND_SITES,x=>x.macro)).map(sites=>{const base=REGIONS.find(r=>r.id===sites[0].macro),cluster=sites[0].macro==='africa'?sites.filter(site=>site.id!=='t121'):sites,lon=cluster.reduce((sum,x)=>sum+x.lon,0)/cluster.length,lat=cluster.reduce((sum,x)=>sum+x.lat,0)/cluster.length,[x,y]=project([lon,lat]),fullName=base?.name[lang==='zh'?1:0]||sites[0].macro,label=lang==='zh'&&sites[0].macro==='bosporus'?'博斯普鲁斯王国':fullName;return `<text x="${x}" y="${y}" class="grand-region-label" pointer-events="none"><title>${escape(fullName)}</title>${escape(label)}</text>`}).join('')+(()=>{const [x,y]=mapPoint('t121');return `<text x="${x}" y="${y+25}" class="grand-region-label" pointer-events="none">${lang==='zh'?'昔兰尼加':'Cyrenaica'}</text>`})():'';
+ const labelAnchors={achaia:[22.1,38.9]};
+ const groupLabels=view[2]>850?Object.values(Object.groupBy(GRAND_SITES,x=>x.macro)).map(sites=>{
+  const macro=sites[0].macro,base=REGIONS.find(r=>r.id===macro),cluster=macro==='africa'?sites.filter(site=>site.id!=='t121'):sites;
+  const lon=cluster.reduce((sum,site)=>sum+site.lon,0)/cluster.length,lat=cluster.reduce((sum,site)=>sum+site.lat,0)/cluster.length,[x,y]=project(labelAnchors[macro]||[lon,lat]);
+  const fullName=base?.name[lang==='zh'?1:0]||macro;
+  const label=lang==='zh'&&macro==='bosporus'?'博斯普鲁斯王国':lang==='en'&&macro==='italiaS'?'S. Italy':fullName;
+  return `<text x="${x}" y="${y}" class="grand-region-label" pointer-events="none"><title>${escape(fullName)}</title>${escape(label)}</text>`;
+ }).join('')+(()=>{const [x,y]=mapPoint('t121');return `<text x="${x}" y="${y+25}" class="grand-region-label" pointer-events="none">${lang==='zh'?'昔兰尼加':'Cyrenaica'}</text>`})():'';
  // Keep standards readable when the geographic viewBox zooms. The mobile
  // overview retains its normal size because it still spans the full height.
  const markerScale=Math.min(1,view[3]/650);
