@@ -232,7 +232,10 @@ function advanceFactionDispute(s,faction){
   return
  }
  const claimant=claimants.find(id=>claimantAvailable(s.world.characters[id]));if(!claimant)return;const person=s.world.characters[claimant];const stability=s.factions[faction].stability,support=dispute.support?.[claimant]||0,q=rand(s),mediated=!!dispute.mediationPending;dispute.mediationPending=false;let outcome;
- const voluntaryChance=stability>=45&&person.loyalty>=55&&support===0?.12:0;
+ // A loyal rival can eventually accept a settlement even after the dispute
+ // itself has damaged stability. Otherwise low stability makes reconciliation
+ // impossible and alternating takeovers can drain the court indefinitely.
+ const voluntaryChance=person.loyalty>=55&&support===0?Math.min(.4,(stability>=45?.12:0)+Math.max(0,dispute.duration-12)*.005):0;
  const mediationChance=mediated?Math.max(.08,Math.min(.28,(person.loyalty-35)/150-support/300)):0;
  if(q<voluntaryChance+mediationChance){s.world.leadership[faction]=faction==='egypt'?[...leaders,claimant]:leaders;s.world.claimants[faction]=claimants.filter(id=>id!==claimant);s.factions[faction].stability=Math.min(100,stability+2);outcome='reconciliation';delete s.world.disputes[faction]}
  else if(q<(stability<45?.22:.08)+support/100){s.world.leadership[faction]=[claimant];s.world.claimants[faction]=[...new Set([...claimants.filter(id=>id!==claimant),...leaders.filter(id=>s.world.characters[id]?.alive)])];s.factions[faction].stability=Math.max(0,stability-4);outcome='takeover';dispute.support={}}

@@ -84,6 +84,20 @@ test('a prolonged court dispute strains stability and treasury without revealing
   s.world.claimants[faction]=[];advanceDisputes(s);const after=s.factions[faction].treasury;for(let i=0;i<3;i++)advanceDisputes(s);assert.equal(s.factions[faction].treasury,after);assert.equal(s.world.disputes[faction],undefined);
  }
 });
+test('a long, low-stability dispute can settle after save reload without a guaranteed outcome',()=>{
+ let opening=newGame('caesar');contestLeadership(opening,'egypt','cleopatra');opening.factions.egypt.stability=20;opening.world.characters.cleopatra.loyalty=75;opening.world.disputes.egypt.duration=60;opening.world.disputes.egypt.months=5;
+ const known=structuredClone(opening.knowledge.caesar.egypt);
+ opening=upgradeSave(JSON.parse(JSON.stringify(opening)));
+ const uncertain=structuredClone(opening);
+ opening.world.intelSeed=seedFor(.2,.21);uncertain.world.intelSeed=seedFor(.9,.95);
+ advanceDisputes(opening);advanceDisputes(uncertain);
+ assert.deepEqual(opening.world.leadership.egypt,['ptolemy','cleopatra']);
+ assert.equal(opening.world.disputeHistory[0].outcome,'reconciliation');
+ assert.deepEqual(uncertain.world.leadership.egypt,['ptolemy']);
+ assert.deepEqual(uncertain.world.claimants.egypt,['cleopatra']);
+ assert.deepEqual(opening.knowledge.caesar.egypt,known);
+ assert.deepEqual(uncertain.knowledge.caesar.egypt,known);
+});
 test('older unresolved disputes start the pressure clock safely on load',()=>{
  let s=newGame('caesar');contestLeadership(s,'egypt','cleopatra');s.world.disputes.egypt.months=3;delete s.world.disputes.egypt.duration;s=upgradeSave(JSON.parse(JSON.stringify(s)));const cash=s.factions.egypt.treasury;advanceDisputes(s);assert.equal(s.world.disputes.egypt.duration,1);assert.equal(s.factions.egypt.treasury,cash);
 });
