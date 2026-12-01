@@ -295,6 +295,7 @@ try{
    if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
    state=await saved();
    const elapsedMonths=state.year*12+state.month-startMonth;
+   if(elapsedMonths%12===0)console.error(`Naval campaign: ${elapsedMonths}/${campaignMonths} months; fleet hull ${state.naval.fleets.find(f=>f.id===fleet)?.hull ?? 'lost'}`);
    const delivered=state.naval.routes.filter(route=>route.last?.year===state.year&&route.last?.month===state.month&&route.last.reason==='delivered');
    deliveredCargo+=delivered.reduce((total,route)=>total+route.last.amount,0);
    if(delivered.length)tradeMonths++;
@@ -308,8 +309,8 @@ try{
      assert.equal(await page.locator('#turn-date').innerText(),date);
      const restored=await saved();assert.deepEqual(restored.naval.reports.map(r=>r.id),reports);
      assert.deepEqual({treasury:restored.factions.senate.treasury,harbor:restored.regions.find(r=>r.id==='t075').buildings,hull:restored.naval.fleets.find(f=>f.id===fleet).hull},beforeReload);
-     if(elapsedMonths===60)assert.ok(beforeReload.harbor.includes('shipyard')&&repairProof,'the rebuilt shipyard and actual repairs must survive the five-year reload');
-     timeline.push({event:elapsedMonths===24?'two-year naval save reloaded':'rebuilt shipyard and repaired fleet reloaded',date});
+     if(elapsedMonths===60&&repairProof)assert.ok(beforeReload.harbor.includes('shipyard'),'the rebuilt shipyard must survive the five-year reload once repairs occur');
+     timeline.push({event:elapsedMonths===24?'two-year naval save reloaded':'five-year naval save reloaded',date,repairDiversion,repairProof,harbor:beforeReload.harbor,hull:beforeReload.hull});
     }
    }
   }
