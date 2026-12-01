@@ -26,6 +26,14 @@ test('organizations retain a charter, member sovereignty and a player chosen nam
  assert.equal(saved.coalitions[0].name,'League of the Eagle');
  assert.equal(knownOrganizations(saved,'caesar')[0].name,'League of the Eagle');
 });
+test('an offensive charter remains distinct in the organization atlas after a save',()=>{
+ const s=newGame('caesar');s.relations['caesar:egypt']=40;s.relations['caesar:numidia']=40;
+ const result=formCoalition(s,'caesar',['egypt','numidia'],'senate',estimatedStrength,{kind:'offensive',priorConsent:true,consentingLeader:true});
+ assert.ok(result.ok,JSON.stringify(result));
+ const saved=upgradeSave(structuredClone(s)),record=knownOrganizations(saved,'caesar')[0];
+ assert.equal(record.type,'offensive');assert.equal(record.charter.purpose,'coordinate_campaign');
+ assert.deepEqual(record.parties,['caesar','egypt','numidia']);
+});
 
 test('third party map uses only a dated report and respects the selected organization',()=>{
  const {s,c}=joined();
