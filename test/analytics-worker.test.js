@@ -20,11 +20,25 @@ test('receiver rejects foreign origins and malformed events before writing',asyn
  assert.equal(malformed.status,400);
 });
 
-test('preflight allows only the game origin',async()=>{
- const good=await worker.fetch(new Request('https://worker.example/api/session',{method:'OPTIONS',headers:{Origin:'https://stepono927.github.io'}}),env);
- const bad=await worker.fetch(new Request('https://worker.example/api/session',{method:'OPTIONS',headers:{Origin:'https://foreign.example'}}),env);
- assert.equal(good.headers.get('Access-Control-Allow-Origin'),'https://stepono927.github.io');
- assert.equal(bad.headers.get('Access-Control-Allow-Origin'),null);
+test('receiver accepts only the approved GitHub Pages and Cloudflare Pages game origins',async()=>{
+ for(const origin of [
+  'https://stepono927.github.io',
+  'https://spqr-can-you-save-rome.pages.dev',
+  'https://codex-world-kings-clean-revi.spqr-can-you-save-rome.pages.dev'
+ ]){
+  const preflight=await worker.fetch(new Request('https://worker.example/api/session',{method:'OPTIONS',headers:{Origin:origin}}),env);
+  assert.equal(preflight.status,204,origin);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),origin);
+  const post=await worker.fetch(new Request('https://worker.example/api/session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'}),env);
+  assert.equal(post.status,400,origin);
+  assert.equal(post.headers.get('Access-Control-Allow-Origin'),origin);
+ }
+ for(const origin of ['https://foreign.example','https://evil.spqr-can-you-save-rome.pages.dev','http://spqr-can-you-save-rome.pages.dev']){
+  const preflight=await worker.fetch(new Request('https://worker.example/api/session',{method:'OPTIONS',headers:{Origin:origin}}),env);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),null,origin);
+  const post=await worker.fetch(new Request('https://worker.example/api/session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'}),env);
+  assert.equal(post.status,403,origin);
+ }
 });
 
 function memoryDatabase(){
