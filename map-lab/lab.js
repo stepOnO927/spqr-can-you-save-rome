@@ -38,6 +38,7 @@ import {frontierEntries,frontierOutlineColor} from './frontier-map.js?v=world-ma
 import {explorationEntries,explorationOutlineColor} from './exploration-map.js?v=world-main-merge-1';
 import {renameCoalition,leaveCoalition,answerCoalitionDefenseCall} from '../coalitions.js?v=world-main-merge-1';
 import {leaveCommercialLeague,setCommercialImportFocus} from '../commercial-leagues.js?v=city-league-2';
+import {leaveCulturalLeague} from '../cultural-leagues.js';
 import {proposeCommercialLeagueMotion} from '../commercial-league-politics.js?v=city-league-1';
 import {commercialLeagueCouncilHtml} from '../commercial-league-council-ui.js?v=world-main-merge-1';
 import {eligibleCoalitionAdmissionTargets,sendCoalitionAdmission} from '../coalition-admissions.js?v=world-main-merge-1';
@@ -299,6 +300,13 @@ function renderOrganizationMapDetails(host){
  const chooser=document.createElement('select');chooser.setAttribute('aria-label',zh?'选择组织':'Select organization');
  for(const item of organizations){const option=document.createElement('option');option.value=item.id;option.textContent=item.name||item.id;chooser.append(option)}chooser.value=selected.id;
  chooser.onchange=()=>{currentOrganizationId=chooser.value;updateControl();renderHud()};box.append(chooser);
+ if(selected.type==='cultural'){
+  const info=document.createElement('div'),tradition=TRADITIONS[selected.tradition]?.name[zh?1:0]||selected.tradition||'';
+  info.innerHTML=`<strong>${esc(selected.name||selected.id)}</strong><p>${zh?'文化共同体':'Cultural league'} · ${esc(tradition)}</p><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(n(FACTIONS[id]?.short)||id)).join(zh?'、':', ')}</p><p>${zh?'召集者':'Coordinator'}: ${esc(n(FACTIONS[selected.leader]?.short)||selected.leader)} · ${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'} ${selected.cohesion}/100 · ${zh?'公库':'Reserve'} ${selected.reserve}¤ · ${zh?'每季每国会费':'Quarterly dues'} 1¤</p>`:''}<p>${zh?'成员保留各自的领土、军队与外交权。':'Members retain separate territories, armies and diplomacy.'}</p>`;
+  box.append(info);
+  if(selected.own){const leave=document.createElement('button');leave.textContent=zh?'退出文化同盟':'LEAVE CULTURAL LEAGUE';leave.onclick=()=>{if(leaveCulturalLeague(state,selected.id,state.player).ok){renderHud();updateControl()}};box.append(leave)}
+  host.append(box);return;
+ }
  if(selected.type==='commercial'){
   const info=document.createElement('div');info.innerHTML=`<strong>${esc(selected.name||selected.id)}</strong><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(n(FACTIONS[id]?.short)||id)).join(zh?'、':', ')}</p><p>${zh?'召集者':'Coordinator'}: ${esc(n(FACTIONS[selected.leader]?.short)||selected.leader)} · ${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}${selected.own?' · '+(zh?'本方成员':'member'):''}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'} ${selected.cohesion}/100 · ${zh?'公库':'Reserve'} ${selected.reserve}¤</p>`:''}<p>${zh?'成员各自保有领土、军队与外交权。':'Members keep their own territory, armies and diplomacy.'}</p>`;box.append(info);
   if(selected.own){const league=state.world.commercialLeagues.find(item=>item.id===selected.id);for(const cargo of (league?.transfers||[]).slice(-3).reverse()){const p=document.createElement('p');const status=cargo.status==='transit'?(zh?`运输中，约余${cargo.remaining}个月`:`in transit, about ${cargo.remaining} months left`):cargo.status==='lost'?(zh?'断路后货物损失，买方货款退回':'cargo lost after blockage; buyer refunded'):(zh?'已抵达':'delivered');p.textContent=`${n(FACTIONS[cargo.from]?.short)||cargo.from} → ${n(FACTIONS[cargo.to]?.short)||cargo.to} · ${cargo.commodity?`${cargo.quantity} ${n(COMMODITIES[cargo.commodity]?.name)||cargo.commodity} / ${cargo.price}¤`:`${cargo.food} ${zh?'粮食':'food'} / ${cargo.price}¤`} · ${status}`;info.append(p)}}

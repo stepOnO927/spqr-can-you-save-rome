@@ -17,11 +17,12 @@ function currentDocuments(s,viewer){
  for(const t of s.agreements||[])if(t.status==='active'&&s.year*12+s.month<t.expiresAt&&!s.wars.some(w=>t.parties.every(p=>w.includes(p)))&&(!t.secret||t.parties.includes(viewer)))result.push({id:t.id,kind:'agreement',type:t.type,parties:[...t.parties],secret:!!t.secret});
  for(const c of s.coalitions||[])if(c.status==='active'&&s.year*12+s.month<c.expiresAt)result.push({id:c.id,kind:'coalition',type:'defensive',name:c.name||`Defensive Coalition ${c.id.split(':').pop()}`,parties:[...c.parties],leader:c.leader,target:c.target});
  for(const c of s.world?.commercialLeagues||[])if(c.status==='active'&&s.year*12+s.month<c.expiresAt)result.push({id:c.id,kind:'organization',type:'commercial',name:c.name,parties:[...c.parties],leader:c.leader});
+ for(const c of s.world?.culturalLeagues||[])if(c.status==='active'&&s.year*12+s.month<c.expiresAt)result.push({id:c.id,kind:'organization',type:'cultural',name:c.name,parties:[...c.parties],leader:c.leader,tradition:c.tradition});
  return result;
 }
 function reportAgreementChange(s,doc,ended=false){
  const names=doc.parties.map(id=>FACTIONS[id]?.short||[id,id]),en=names.map(n=>n[0]).join(', '),zh=names.map(n=>n[1]).join('、');
- const label=doc.kind==='alliance'?['alliance','同盟']:doc.kind==='coalition'?['defensive coalition','防御联盟']:doc.kind==='organization'?['commercial league','商业同盟']:['treaty','条约'];
+ const label=doc.kind==='alliance'?['alliance','同盟']:doc.kind==='coalition'?['defensive coalition','防御联盟']:doc.kind==='organization'?(doc.type==='cultural'?['cultural league','文化同盟']:['commercial league','商业同盟']):['treaty','条约'];
  s.log.unshift({year:s.year,month:s.month,en:ended?`Frontier reports that the ${label[0]} involving ${en} has ended; this report may be outdated.`:`Frontier reports a ${label[0]} involving ${en}; this report may be outdated.`,zh:ended?`边境报告${zh}之间的${label[1]}已经结束；消息可能过时。`:`边境报告${zh}之间出现${label[1]}；消息可能过时。`});s.log=s.log.slice(0,80);
 }
 export function observeDiplomacy(s){

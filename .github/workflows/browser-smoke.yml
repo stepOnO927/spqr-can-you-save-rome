@@ -56,6 +56,7 @@ jobs:
               node tools/foreign-contact-courier-smoke.mjs
               node tools/coalition-courier-smoke.mjs
               node tools/commercial-league-smoke.mjs
+              node tools/cultural-league-smoke.mjs
               node tools/coalition-separate-peace-smoke.mjs
               node tools/coalition-defense-call-smoke.mjs
               node tools/diplomatic-chronicle-smoke.mjs
@@ -276,6 +277,26 @@ jobs:
         with:
           name: commercial-league-browser-evidence
           path: commercial-league-server.log
+
+  cultural-league:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > cultural-league-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/cultural-league-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cultural-league-browser-evidence
+          path: cultural-league-server.log
 
   ai-foothold-logistics:
     runs-on: ubuntu-latest

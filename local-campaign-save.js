@@ -4,6 +4,7 @@ import {validVillageProjectMaterials} from './local-villages.js';
 import {validSeaSupplyCargo} from './expedition-supply.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
+import {TRADITIONS} from './religious-demographics.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
@@ -44,6 +45,14 @@ export function validPlayableCampaign(data){
     }
    }
   }
+ }
+ if(data.world?.culturalLeagues!==undefined){
+  if(!Array.isArray(data.world.culturalLeagues)||data.world.culturalLeagues.length>100)return false;
+  for(const c of data.world.culturalLeagues)if(!c||typeof c.id!=='string'||!c.id.startsWith('cultural:')||typeof c.name!=='string'||c.name.length>48||!Object.hasOwn(TRADITIONS,c.tradition)||!Array.isArray(c.parties)||c.parties.length<2||c.parties.length>5||new Set(c.parties).size!==c.parties.length||c.parties.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(c.reserve)||c.reserve<0||c.reserve>1000||!Number.isInteger(c.cohesion)||c.cohesion<0||c.cohesion>100||!['active','dissolved'].includes(c.status))return false;
+ }
+ if(data.world?.culturalLeagueOffers!==undefined){
+  if(!Array.isArray(data.world.culturalLeagueOffers)||data.world.culturalLeagueOffers.length>100)return false;
+  for(const o of data.world.culturalLeagueOffers)if(!o||!Number.isInteger(o.id)||!Object.hasOwn(data.factions,o.leader)||!Array.isArray(o.members)||o.members.length!==2||o.members.some(id=>!Object.hasOwn(data.factions,id))||!Object.hasOwn(TRADITIONS,o.tradition)||!Number.isInteger(o.remaining)||o.remaining<0||o.remaining>6||!['pending','accepted','refused','no_reply','lapsed'].includes(o.status))return false;
  }
  // Main now allows several established court starts. Keep those saves valid;
  // only a generated local-city campaign needs the extra site and envoy checks.
