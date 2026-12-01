@@ -94,6 +94,10 @@ test('unanimous member ballot sends a paid invitation and an AI court joins only
  assert.equal(s.factions.senate.treasury,senateTreasury-3);assert.equal(c.reserve,12);
  assert.equal(validPlayableCampaign(s),true);
  assert.equal(upgradeSave(structuredClone(s)).world.culturalLeagueMotions[0].status,'passed');
+ const older=structuredClone(s);older.world.culturalLeagues[0].charter.leadership='founding_coordinator';
+ assert.equal(upgradeSave(older).world.culturalLeagues[0].charter.leadership,'member_majority');
+ const corrupt=structuredClone(s);corrupt.world.culturalLeagues[0].motions={};
+ assert.equal(validPlayableCampaign(corrupt),false);
 });
 
 test('expulsion requires two thirds and returns the departing member share',()=>{

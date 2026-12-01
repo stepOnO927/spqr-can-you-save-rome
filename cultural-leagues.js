@@ -20,7 +20,7 @@ export function eligibleCulturalTraditions(s,parties){
 export function initializeCulturalLeagues(s){
  s.world||={};s.world.culturalLeagues||=[];s.world.culturalLeagueOffers||=[];
  s.world.nextCulturalLeagueId||=1;s.world.nextCulturalLeagueOfferId||=1;
- for(const c of s.world.culturalLeagues){c.motions||=[];c.admissions||=[];c.departures||=[];c.disagreements||=[];c.exchanges||=[];c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]))}
+ for(const c of s.world.culturalLeagues){c.motions||=[];c.admissions||=[];c.departures||=[];c.disagreements||=[];c.exchanges||=[];c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]));if(c.charter?.leadership==='founding_coordinator')c.charter.leadership='member_majority'}
  return s;
 }
 export function proposeCulturalLeague(s,leader,members,tradition,{name=null,autoplayPlayer=false}={}){
@@ -52,7 +52,7 @@ function form(s,o){
  while(s.world.culturalLeagues.length>=100){const index=s.world.culturalLeagues.findIndex(item=>item.status!=='active');if(index<0)return null;s.world.culturalLeagues.splice(index,1)}
  for(const id of parties)s.factions[id].treasury-=3;
  const c={id:`cultural:${s.world.nextCulturalLeagueId++}`,kind:'organization',type:'cultural',name:o.name,tradition:o.tradition,leader:o.leader,parties,foundingMembers:[...parties],start:date(s),expiresAt:now(s)+48,status:'active',cohesion:70,reserve:9,
-  charter:{purpose:'shared_cultural_exchange',admission:'unanimous_member_vote_and_invitee_consent',expulsion:'two_thirds_member_vote',withdrawal:'any_member',dissolution:'two_thirds_member_vote_or_term',leadership:'founding_coordinator',militaryObligations:'none',diplomaticObligations:'none',dues:1,exchange:'quarterly_local_patronage'},
+  charter:{purpose:'shared_cultural_exchange',admission:'unanimous_member_vote_and_invitee_consent',expulsion:'two_thirds_member_vote',withdrawal:'any_member',dissolution:'two_thirds_member_vote_or_term',leadership:'member_majority',militaryObligations:'none',diplomaticObligations:'none',dues:1,exchange:'quarterly_local_patronage'},
   requirements:{sharedTraditionMinimum:25,contact:true,peace:true,treasury:3},goals:['support_shared_tradition'],financialCommitments:Object.fromEntries(parties.map(id=>[id,3])),admissions:[],departures:[],motions:[],disagreements:[],exchanges:[]};
  s.world.culturalLeagues.push(c);return c;
 }
