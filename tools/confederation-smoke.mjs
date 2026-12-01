@@ -13,11 +13,12 @@ try{
   const s=engine.newGame('caesar');s.difficulty='beginner';s.wars=[];
   for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])s.relations[[a,b].sort().join(':')]=40;
   for(const id of ['caesar','egypt','numidia'])s.relations[[id,'senate'].sort().join(':')]=-35;
-  const result=formCoalition(s,'caesar',['egypt','numidia'],'senate',engine.estimatedStrength,{kind:'confederal',priorConsent:true,consentingLeader:true});
+  const result=formCoalition(s,'caesar',['egypt','numidia'],'senate',engine.estimatedStrength,{kind:'confederal',name:'Three Courts Concord',priorConsent:true,consentingLeader:true});
   if(!result.ok)throw Error('confederation not formed');result.coalition.reserve=12;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
  await page.reload();await page.locator('[data-tab="government"]').click();
+ assert.match(await page.locator('.rule-block').filter({hasText:'Coalition charters'}).locator('p').filter({hasText:'Three Courts Concord'}).first().innerText(),/Sovereign confederation/);
  assert.match(await page.locator('body').innerText(),/Confederation · shared reserve, sovereign courts/);
  assert.match(await page.locator('body').innerText(),/Common reserve 12\/60/);
  assert.equal(await page.locator('[data-coalition-defense]').count(),0);
