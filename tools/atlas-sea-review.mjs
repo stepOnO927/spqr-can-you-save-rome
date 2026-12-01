@@ -20,7 +20,7 @@ try{
  await page.locator('#start-free').click();
  await page.locator('.maplibregl-canvas').waitFor();
  await page.locator('#map-mode').selectOption('terrain');
- for(const [name,center,zoom] of [['mediterranean',[14.5,39.5],5.4],['italy',[12.6,41.8],7.1],['adriatic',[16.5,42.5],8.25]]){
+ for(const [name,center,zoom] of [['whole-basin',[23,39],3.6],['mediterranean',[14.5,39.5],5.4],['italy',[12.6,41.8],7.1],['adriatic',[16.5,42.5],8.25]]){
   await page.evaluate(async({center,zoom})=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom})},{center,zoom});
   await page.waitForTimeout(1800);
   await page.locator('#map-charting').waitFor({state:'visible',timeout:5000}).catch(()=>{});
