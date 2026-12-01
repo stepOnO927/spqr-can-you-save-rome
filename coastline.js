@@ -1,11 +1,21 @@
 // A shared crop boundary for the full-resolution central-Greece shoreline.
 export const ATTICA_BOUNDS=[21.8,37,25,39.3];
+export const ITALY_BOUNDS=[10.7,39.5,19.2,44.5];
+const rectangularCrop=([west,south,east,north])=>[[[west,south],[east,south],[east,north],[west,north],[west,south]]];
+// The Adriatic edge stays offshore and west of the Croatian and Albanian
+// islands; refining Italy must not silently change those other shores.
+export const ITALY_CROP=[[[10.7,39.5],[19.2,39.5],[18.4,40.5],[17,41.5],[15.8,42.5],[14.7,43.5],[13.8,44.5],[10.7,44.5],[10.7,39.5]]];
+export const FULL_COAST_CROPS=[
+ {name:'attica',bounds:ATTICA_BOUNDS,shape:rectangularCrop(ATTICA_BOUNDS),features:438},
+ {name:'italy',bounds:ITALY_BOUNDS,shape:ITALY_CROP,features:765}
+];
 
 const near=(a,b)=>Math.abs(a-b)<1e-8;
+const onSegment=(point,a,b)=>near((point[0]-a[0])*(b[1]-a[1])-(point[1]-a[1])*(b[0]-a[0]),0)
+ &&point[0]>=Math.min(a[0],b[0])-1e-8&&point[0]<=Math.max(a[0],b[0])+1e-8
+ &&point[1]>=Math.min(a[1],b[1])-1e-8&&point[1]<=Math.max(a[1],b[1])+1e-8;
 function cropEdge(a,b){
- const [west,south,east,north]=ATTICA_BOUNDS;
- return ((near(a[0],west)&&near(b[0],west))||(near(a[0],east)&&near(b[0],east)))&&a[1]>=south-1e-8&&a[1]<=north+1e-8&&b[1]>=south-1e-8&&b[1]<=north+1e-8
-  ||((near(a[1],south)&&near(b[1],south))||(near(a[1],north)&&near(b[1],north)))&&a[0]>=west-1e-8&&a[0]<=east+1e-8&&b[0]>=west-1e-8&&b[0]<=east+1e-8;
+ return FULL_COAST_CROPS.some(({shape})=>shape[0].some((start,i)=>i<shape[0].length-1&&onSegment(a,start,shape[0][i+1])&&onSegment(b,start,shape[0][i+1])));
 }
 
 // Clipping a land polygon to the crop creates straight artificial borders.

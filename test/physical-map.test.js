@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import rawRivers from '../mediterranean-rivers.js';
 import {physicalStyle} from '../map-lab/physical-style.js';
-import {ATTICA_BOUNDS} from '../coastline.js';
+import {FULL_COAST_CROPS} from '../coastline.js';
 
 test('Nile close map omits only the sparse unnamed western delta line',()=>{
  const shown=physicalStyle.sources.rivers.data.features;
@@ -14,17 +14,20 @@ test('Nile close map omits only the sparse unnamed western delta line',()=>{
  for(const name of ['Rosetta Branch','Damietta Branch'])assert.ok(shown.some(feature=>feature.properties.name===name),`${name} remains on the map`);
 });
 
-test('Attica crop edges are filled but never drawn as a false coastline',()=>{
- const [west,south,east,north]=ATTICA_BOUNDS;
- const onCut=(a,b)=>{
-  const near=(x,y)=>Math.abs(x-y)<1e-8;
-  return ((near(a[0],west)&&near(b[0],west))||(near(a[0],east)&&near(b[0],east)))&&a[1]>=south&&a[1]<=north&&b[1]>=south&&b[1]<=north
-   ||((near(a[1],south)&&near(b[1],south))||(near(a[1],north)&&near(b[1],north)))&&a[0]>=west&&a[0]<=east&&b[0]>=west&&b[0]<=east;
- };
+test('full-resolution crop edges are filled but never drawn as false coastlines',()=>{
  const rings=physicalStyle.sources.land.data.features.flatMap(feature=>feature.geometry.type==='Polygon'?feature.geometry.coordinates:feature.geometry.coordinates.flat());
- assert.ok(rings.some(ring=>ring.some((point,i)=>i>0&&onCut(ring[i-1],point))),'the land fill contains a crop edge');
  const lines=physicalStyle.sources.coastline.data.features.map(feature=>feature.geometry.coordinates);
  assert.ok(lines.length>1000);
- assert.ok(lines.every(line=>line.every((point,i)=>i===0||!onCut(line[i-1],point))));
+ for(const {name,shape} of FULL_COAST_CROPS){
+  const onCut=(a,b)=>{
+   const near=(x,y)=>Math.abs(x-y)<1e-8;
+   const belongs=(p,start,end)=>near((p[0]-start[0])*(end[1]-start[1])-(p[1]-start[1])*(end[0]-start[0]),0)
+    &&p[0]>=Math.min(start[0],end[0])-1e-8&&p[0]<=Math.max(start[0],end[0])+1e-8
+    &&p[1]>=Math.min(start[1],end[1])-1e-8&&p[1]<=Math.max(start[1],end[1])+1e-8;
+   return shape[0].some((point,i)=>i<shape[0].length-1&&belongs(a,point,shape[0][i+1])&&belongs(b,point,shape[0][i+1]));
+  };
+  assert.ok(rings.some(ring=>ring.some((point,i)=>i>0&&onCut(ring[i-1],point))),`${name} land fill contains a crop edge`);
+  assert.ok(lines.every(line=>line.every((point,i)=>i===0||!onCut(line[i-1],point))),`${name} crop edge stays invisible`);
+ }
  assert.equal(physicalStyle.layers.find(layer=>layer.id==='coastline-finish').source,'coastline');
 });
