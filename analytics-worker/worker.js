@@ -23,8 +23,23 @@ async function collect(request,env){
   if(Number(request.headers.get('Content-Length')||0)>8192)return json({error:'size'},413,headers);
   // Fixed shared quota protects D1 without reading or storing visitor IP addresses.
   if(!(await env.SESSION_GLOBAL_LIMIT.limit({key:'collect'})).success)return json({error:'rate_limit'},429,{...headers,'Retry-After':'60'});
-  const raw=await request.text();
-  if(new TextEncoder().encode(raw).byteLength>8192)return json({error:'size'},413,headers);
+  const reader=request.body?.getReader();
+  let raw='',size=0;
+  if(reader){
+    const chunks=[];
+    try{
+      while(true){
+        const {done,value}=await reader.read();
+        if(done)break;
+        size+=value.byteLength;
+        if(size>8192){await reader.cancel().catch(()=>{});return json({error:'size'},413,headers)}
+        chunks.push(value);
+      }
+    }finally{reader.releaseLock()}
+    const bytes=new Uint8Array(size);let offset=0;
+    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+    raw=new TextDecoder().decode(bytes);
+  }
   let body;try{body=JSON.parse(raw)}catch{return json({error:'json'},400,headers)}
   if(!body||typeof body!=='object'||!body.sessionId||!/^[-a-f0-9]{36}$/i.test(body.sessionId)||!channels.has(body.channel)||!integer(body.sequence,1000000)||body.sequence<1||!clean(body.releaseVersion)||typeof body.context!=='object'||!body.context||typeof body.totals!=='object'||!body.totals||!Array.isArray(body.events)||body.events.length>16)return json({error:'payload'},400,headers);
   for(const key of ['gameStarted','tutorialCompleted','ended'])if(body[key]!==undefined&&typeof body[key]!=='boolean')return json({error:'payload'},400,headers);
