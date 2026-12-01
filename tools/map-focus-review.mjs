@@ -12,13 +12,14 @@ if(customCenter&&(customCenter.length!==2||!customCenter.every(Number.isFinite))
 const preferredLanguage=process.env.SPQR_MAP_LANG||'en';
 if(!['en','zh'].includes(preferredLanguage))throw new Error('SPQR_MAP_LANG must be en or zh');
 const hostedBase=process.env.SPQR_MAP_HOSTED_URL;
-const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',auraTrial=process.env.SPQR_MAP_AURA_TRIAL,shadeTrial=process.env.SPQR_MAP_SHADE_TRIAL,suffix=(hostedBase?'-hosted':'')+(close?'-local':'')+(customCenter?'-custom':'')+(preferredLanguage==='zh'?'-zh':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'')+(auraTrial?`-aura-${auraTrial}`:'')+(shadeTrial?`-shade-${shadeTrial}`:'');
+const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',auraTrial=process.env.SPQR_MAP_AURA_TRIAL,shadeTrial=process.env.SPQR_MAP_SHADE_TRIAL,reliefTrial=process.env.SPQR_MAP_RELIEF_TRIAL==='1',suffix=(hostedBase?'-hosted':'')+(close?'-local':'')+(customCenter?'-custom':'')+(preferredLanguage==='zh'?'-zh':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'')+(auraTrial?`-aura-${auraTrial}`:'')+(shadeTrial?`-shade-${shadeTrial}`:'')+(reliefTrial?'-relief':'');
 if(auraTrial!==undefined&&(!Number.isFinite(Number(auraTrial))||Number(auraTrial)<0||Number(auraTrial)>1))throw new Error('SPQR_MAP_AURA_TRIAL must be between 0 and 1');
 if(shadeTrial!==undefined&&(!Number.isFinite(Number(shadeTrial))||Number(shadeTrial)<0||Number(shadeTrial)>1))throw new Error('SPQR_MAP_SHADE_TRIAL must be between 0 and 1');
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width,height}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 try{
+ if(reliefTrial)await page.addInitScript(()=>localStorage.setItem('spqr-relief-v2','on'));
  if(!hostedBase)await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.protocol==='blob:')return route.continue();
@@ -131,6 +132,13 @@ try{
   const visibleLabels=await page.locator('.physical-label:not([hidden])').allTextContents();
   assert.ok(visibleLabels.some(label=>preferredLanguage==='en'?/MARE INTERNVM.*Mediterranean Sea/i.test(label):/地中海/.test(label)),`the whole-basin atlas needs a recognizable Mediterranean label: ${visibleLabels}`);
   assert.ok(visibleLabels.some(label=>preferredLanguage==='en'?/PONTVS EVXINVS.*Black Sea/i.test(label):/黑海/.test(label)),`the Black Sea should stay identifiable: ${visibleLabels}`);
+  const newLandLabels=await page.evaluate(()=>['iberian-peninsula','sahara'].map(id=>{
+   const el=document.querySelector(`[data-physical-label="${id}"]`),box=el?.getBoundingClientRect();
+   const neighbors=[...document.querySelectorAll('.leader-map-label,.grand-site.major')].filter(other=>getComputedStyle(other).display!=='none'&&getComputedStyle(other).visibility==='visible'&&!other.hidden);
+   return {id,text:el?.textContent,visible:!!el&&!el.hidden&&box.width>0&&box.height>0,overlaps:box?neighbors.filter(other=>{const peer=other.getBoundingClientRect();return box.left<peer.right&&peer.left<box.right&&box.top<peer.bottom&&peer.top<box.bottom}).map(other=>other.dataset.faction||other.dataset.site):[]};
+  }));
+  assert.ok(newLandLabels.every(label=>label.visible&&label.overlaps.length===0),`overview land labels must remain readable: ${JSON.stringify(newLandLabels)}`);
+  assert.deepEqual(newLandLabels.map(label=>label.text),preferredLanguage==='en'?['Iberian Peninsula','Sahara']:['伊比利亚半岛','撒哈拉沙漠']);
   const seaAnchors=await page.evaluate(async()=>{
    const {map}=await import(document.querySelector('script[type="module"]').src);
    return [['mediterranean-overview',[17.5,34.3]],['black-sea',[33,43.1]]].map(([id,position])=>({id,land:map.queryRenderedFeatures(map.project(position),{layers:['land-base']}).length}));

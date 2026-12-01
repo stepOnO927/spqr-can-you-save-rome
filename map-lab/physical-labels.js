@@ -9,6 +9,8 @@ export const physicalLabels=[
  {id:'ligurian',kind:'sea',point:[8.6,43.75],en:'Ligurian Sea',zh:'利古里亚海',minZoom:8.3},
  {id:'ionian',kind:'sea',point:[19.1,37.2],en:'Ionian Sea',zh:'爱奥尼亚海',overviewEn:'IONIVM MARE',minZoom:5.1},
  {id:'aegean',kind:'sea',point:[24.3,36.6],en:'Aegean Sea',zh:'爱琴海',overviewEn:'AEGAEVM MARE',minZoom:5.1},
+ {id:'iberian-peninsula',kind:'land',point:[-4.4,40.0],en:'Iberian Peninsula',zh:'伊比利亚半岛',minZoom:3.6,maxZoom:5.25},
+ {id:'sahara',kind:'land',point:[3.0,27.4],en:'Sahara',zh:'撒哈拉沙漠',minZoom:3.6,maxZoom:5.25},
  {id:'corsica',kind:'island',point:[9.1,42.15],en:'Corsica',zh:'科西嘉岛',overviewEn:'CORSICA',minZoom:5.1,maxZoom:7.4},
  {id:'sardinia',kind:'island',point:[9.05,40.15],en:'Sardinia',zh:'撒丁岛',overviewEn:'SARDINIA',minZoom:5.1,maxZoom:7.4},
  {id:'sicily',kind:'island',point:[14.15,37.65],en:'Sicily',zh:'西西里岛',overviewEn:'SICILIA',minZoom:5.1,maxZoom:7.4},
