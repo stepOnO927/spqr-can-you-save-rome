@@ -3,12 +3,14 @@ import {validFootholdProjectMaterials} from './foothold.js';
 import {validVillageProjectMaterials} from './local-villages.js';
 import {validSeaSupplyCargo} from './expedition-supply.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
+import {validLocalCityMarket} from './local-city-markets.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
  if(data.armies.some(army=>!validSeaSupplyCargo(data,army)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const current=data.year*12+data.month;
+ if(sites.some(site=>site?.marketGoods!==undefined&&(site.type!=='city_state'||!validLocalCityMarket(site.marketGoods,current))))return false;
  if(sites.some(site=>{
   return [site?.npcPeerDefenseOffer,site?.npcPeerTradeOffer].some(npc=>npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current));
  }))return false;

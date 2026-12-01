@@ -6,6 +6,7 @@ import {nonMilitaryAccessStatus,commercialLeagueTradeAccess} from './border-acce
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {marketPrice} from './market-goods.js?v=world-main-merge-1';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
+import {localCityMarket,advanceLocalCityMarket} from './local-city-markets.js';
 export {commercialLeagueTradeAccess};
 export {COMMERCIAL_IMPORT_FOCI};
 
@@ -17,12 +18,18 @@ export function setCommercialImportFocus(s,id,member,focus){
  const league=s.world?.commercialLeagues?.find(c=>c.id===id&&c.status==='active'&&c.parties.includes(member));
  if(!league)return {ok:false,reason:'membership'};
  if(!COMMERCIAL_IMPORT_FOCI.includes(focus))return {ok:false,reason:'focus'};
- if(!['auto','food'].includes(focus)&&!s.regions.some(region=>region.owner===member))return {ok:false,reason:'market'};
+ if(!['auto','food'].includes(focus)&&!s.regions.some(region=>region.owner===member)&&!localCityMarket(s,member))return {ok:false,reason:'market'};
  if(!league.importFocus||typeof league.importFocus!=='object'||Array.isArray(league.importFocus))league.importFocus={};
  league.importFocus[member]=focus;
  return {ok:true,focus};
 }
 const cityMember=(s,id)=>s.localCampaign?.id===id?s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===id&&site.type==='city_state'):null;
+const memberMarket=(s,id,theater)=>{
+ const city=cityMember(s,id);
+ if(city?.controller===id&&city.theater===theater)return localCityMarket(s,id);
+ return s.regions.find(region=>region.id===theater)?.owner===id?s.markets?.regions?.[theater]:null;
+};
+const marketTheaters=(s,id)=>memberTheaters(s,id).filter(theater=>!!memberMarket(s,id,theater));
 const alive=(s,id)=>id!=='rebels'&&!!s.factions[id]&&(s.regions.some(r=>r.owner===id)||cityMember(s,id)?.controller===id);
 const memberTheaters=(s,id)=>{
  const places=s.regions.filter(region=>region.owner===id).map(region=>region.id),city=cityMember(s,id);
@@ -126,10 +133,10 @@ function advanceLeagueCargo(s,c){
   }
   if(shipment.remaining>0)continue;
   if(shipment.commodity){
-   const destination=s.markets?.regions?.[shipment.destination]?.goods?.[shipment.commodity];
+   const destinationMarket=memberMarket(s,shipment.to,shipment.destination),destination=destinationMarket?.goods?.[shipment.commodity];
    if(!destination){shipment.status='lost';shipment.ended={year:s.year,month:s.month};adjustCommercialMemberResource(s,shipment.to,'treasury',shipment.price);continue}
    destination.stock+=shipment.quantity;
-   destination.price=marketPrice(s.markets.regions[shipment.destination],shipment.commodity);
+   destination.price=marketPrice(destinationMarket,shipment.commodity);
   }else adjustCommercialMemberResource(s,shipment.to,'food',shipment.food);
   adjustCommercialMemberResource(s,shipment.from,'treasury',shipment.price);
   shipment.status='delivered';shipment.delivered={year:s.year,month:s.month};
@@ -296,22 +303,21 @@ export function leaveCommercialLeague(s,id,member){
 }
 
 function materialCargoChoice(s,c,{focusedOnly=false}={}){
- const markets=s.markets?.regions;
- if(!markets)return null;
+ if(!s.markets?.regions)return null;
  for(const commodity of focusedOnly?COMMERCIAL_CARGO_GOODS:['timber','iron','horses'])for(const from of c.parties){
   if(s.markets.exportRestrictions?.[from]?.includes(commodity))continue;
-  for(const origin of s.regions.filter(region=>region.owner===from).map(region=>region.id)){
-   const source=markets[origin]?.goods?.[commodity];
+  for(const origin of marketTheaters(s,from)){
+   const originMarket=memberMarket(s,from,origin),source=originMarket?.goods?.[commodity];
    if(!source||source.stock<Math.max(5,source.production*2+1))continue;
    for(const to of c.parties){
     if(to===from)continue;
     const focus=commercialImportFocus(c,to);
     if(focusedOnly?focus!==commodity:focus!=='auto'&&focus!==commodity)continue;
-    for(const destination of s.regions.filter(region=>region.owner===to).map(region=>region.id)){
-     const need=markets[destination]?.goods?.[commodity];
+    for(const destination of marketTheaters(s,to)){
+     const need=memberMarket(s,to,destination)?.goods?.[commodity];
      if(!need||need.stock>=Math.max(4,need.consumption*3+need.production))continue;
      const route=leagueCargoRoute(s,c,from,to,{origin,destination});
-     const transport=route&&Math.max(1,Math.ceil(route.months/8)+route.seaLegs),price=marketPrice(markets[origin],commodity);
+     const transport=route&&Math.max(1,Math.ceil(route.months/8)+route.seaLegs),price=marketPrice(originMarket,commodity);
      if(route&&c.reserve>=transport&&Number.isInteger(price)&&s.factions[to].treasury>=price)return {from,to,route,transport,commodity,quantity:1,origin,destination,price};
     }
    }
@@ -322,9 +328,10 @@ function materialCargoChoice(s,c,{focusedOnly=false}={}){
 
 export function advanceCommercialLeagues(s){
  initializeCommercialLeagues(s);
+ advanceLocalCityMarket(s);
  for(const c of s.world.commercialLeagues){
   if(c.status==='active'&&(now(s)>=c.expiresAt||c.parties.some(id=>!alive(s,id))||c.parties.some((a,i)=>c.parties.slice(i+1).some(b=>atWar(s,a,b)))))dissolve(s,c);
-  if(c.status==='active'&&c.importFocus)for(const member of c.parties)if(!s.regions.some(region=>region.owner===member)&&!['auto','food'].includes(commercialImportFocus(c,member)))c.importFocus[member]='auto';
+  if(c.status==='active'&&c.importFocus)for(const member of c.parties)if(!s.regions.some(region=>region.owner===member)&&!localCityMarket(s,member)&&!['auto','food'].includes(commercialImportFocus(c,member)))c.importFocus[member]='auto';
   const hadCargo=c.transfers.some(x=>x.status==='transit');
   advanceLeagueCargo(s,c);
   if(c.status!=='active'||hadCargo)continue;
@@ -344,7 +351,7 @@ export function advanceCommercialLeagues(s){
   if(!choice)choice=materialCargoChoice(s,c);
   if(!choice)continue;
   const {from,to,route,transport,commodity,quantity,origin,destination}=choice,price=choice.price??2;
-  if(commodity)s.markets.regions[origin].goods[commodity].stock-=quantity;
+  if(commodity)memberMarket(s,from,origin).goods[commodity].stock-=quantity;
   else adjustCommercialMemberResource(s,from,'food',-3);
   adjustCommercialMemberResource(s,to,'treasury',-price);c.reserve-=transport;
   c.transfers.push({year:s.year,month:s.month,from,to,...(commodity?{commodity,quantity,origin,destination}:{food:3}),price,transport,route:[...route.path],leg:0,legRemaining:cargoLegMonths(s,route.path,0),remaining:route.months,blockedMonths:0,lastAdvancedAt:now(s),status:'transit'});

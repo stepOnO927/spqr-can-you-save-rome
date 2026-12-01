@@ -13,6 +13,7 @@ import {inspectState} from '../inspector-diagnostics.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign,localCampaignCity} from '../local-campaign.js';
 import {commercialContact} from '../commercial-leagues.js?v=city-league-2';
+import {localCityMarket} from '../local-city-markets.js';
 
 const roll=()=>.5;
 function arrange(leader='caesar'){
@@ -42,8 +43,8 @@ test('a player city may lead a three-party trading league without acquiring thea
  const league=s.world.commercialLeagues[0];
  assert.ok(league);
  assert.deepEqual(league.parties,[s.player,'armenia','galatia']);
- assert.equal(setCommercialImportFocus(s,league.id,s.player,'iron').reason,'market');
- assert.doesNotMatch(commercialLeagueCouncilHtml(s,'en',id=>id,x=>x),/value="iron"/);
+ assert.equal(setCommercialImportFocus(s,league.id,s.player,'iron').ok,true);
+ assert.match(commercialLeagueCouncilHtml(s,'en',id=>id,x=>x),/value="iron" selected/);
  assert.equal(setCommercialImportFocus(s,league.id,s.player,'food').ok,true);
  assert.match(commercialLeagueCouncilHtml(s,'en',id=>id,x=>x),/value="food" selected/);
  assert.equal(city.treasury,treasury-6);
@@ -78,6 +79,47 @@ test('a player city may lead a three-party trading league without acquiring thea
  assert.equal(incoming.status,'delivered');
  assert.equal(city.food,18);
  assert.equal(s.factions[s.player].food,city.food);
+});
+
+test('a playable city trades its own finite goods without using its host theater inventory',()=>{
+ for(const direction of ['import','export']){
+  const s=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:6});
+  startLocalCampaign(s,'generated:anatolia');
+  const city=localCampaignCity(s),cityMarket=localCityMarket(s,s.player);
+  for(const other of ['armenia','galatia'])s.relations[[s.player,other].sort().join(':')]=40;
+  assert.equal(proposeCommercialLeague(s,s.player,['armenia','galatia']).ok,true);
+  advance(s,4);const league=s.world.commercialLeagues[0];
+  s.month=6;s.wars=[];
+  cityMarket.lastTick=s.year*12+s.month;
+  for(const member of league.parties)s.factions[member].food=28;
+  const good=direction==='import'?'iron':'timber',source=direction==='import'?'armenia':s.player,buyer=direction==='import'?s.player:'armenia';
+  for(const region of s.regions.filter(region=>league.parties.includes(region.owner)))s.markets.regions[region.id].goods[good].stock=0;
+  cityMarket.goods[good].stock=0;
+  if(source===s.player)cityMarket.goods[good].stock=12;
+  else s.markets.regions.armenia.goods[good].stock=12;
+  const hostStock=s.markets.regions[city.theater].goods[good].stock;
+  const buyerStock=buyer===s.player?cityMarket.goods[good].stock:s.markets.regions.armenia.goods[good].stock;
+  const sellerTreasury=s.factions[source].treasury,buyerTreasury=s.factions[buyer].treasury;
+  assert.equal(setCommercialImportFocus(s,league.id,buyer,good).ok,true);
+  advanceCommercialLeagues(s);
+  const cargo=league.transfers[0];
+  assert.equal(cargo?.commodity,good);assert.equal(cargo.from,source);assert.equal(cargo.to,buyer);
+  assert.equal(cityMarket.goods[good].stock,direction==='export'?11:0);
+  assert.equal(s.markets.regions[city.theater].goods[good].stock,hostStock);
+  assert.equal(s.factions[buyer].treasury,buyerTreasury-cargo.price);
+  assert.equal(validPlayableCampaign(s),true);
+  const forged=structuredClone(s);localCityMarket(forged,forged.player).goods[good].stock=-1;
+  assert.equal(validPlayableCampaign(forged),false);
+  assert.ok(inspectState(forged).some(item=>item.code==='invalid-local-city-market'));
+  const restored=upgradeSave(structuredClone(s));
+  assert.equal(validPlayableCampaign(restored),true);
+  assert.equal(localCityMarket(restored,restored.player).goods[good].stock,cityMarket.goods[good].stock);
+  advanceTrade(s,cargo.remaining);
+  assert.equal(cargo.status,'delivered');
+  assert.equal((buyer===s.player?cityMarket:s.markets.regions.armenia).goods[good].stock>=buyerStock+1,true);
+  assert.equal(s.factions[source].treasury,sellerTreasury+cargo.price);
+  assert.equal(s.regions.find(region=>region.id===city.theater).owner,'senate');
+ }
 });
 
 test('commercial league requires contact, separate consent and real dues',()=>{

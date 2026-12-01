@@ -157,6 +157,31 @@ try{
  const cityLeague=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(cityLeague.world.commercialLeagues[0].parties[0],cityLeague.player);
  assert.equal(cityLeague.regions.some(region=>region.owner===cityLeague.player),false);
+ await page.locator('#map-mode-details [data-commercial-import-focus]').selectOption('iron');
+ await page.locator('#save').click();
+ const cityFocus=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(cityFocus.world.commercialLeagues[0].importFocus[cityFocus.player],'iron');
+ await page.evaluate(async()=>{
+  const {advanceCommercialLeagues}=await import('/commercial-leagues.js?v=city-league-2');
+  const {localCityMarket}=await import('/local-city-markets.js');
+  const s=JSON.parse(localStorage.getItem('spqr-save-1')),city=s.regions.flatMap(r=>r.localEntities||[]).find(e=>e.id===s.player),market=localCityMarket(s,s.player);
+  s.month=6;s.wars=[];market.lastTick=s.year*12+s.month;
+  for(const id of s.world.commercialLeagues[0].parties)s.factions[id].food=28;
+  market.goods.iron.stock=0;
+  for(const r of s.regions.filter(r=>s.world.commercialLeagues[0].parties.includes(r.owner)))s.markets.regions[r.id].goods.iron.stock=0;
+  s.markets.regions.armenia.goods.iron.stock=12;
+  const hostStock=s.markets.regions[city.theater].goods.iron.stock;
+  advanceCommercialLeagues(s);
+  const cargo=s.world.commercialLeagues[0].transfers[0];
+  if(cargo?.commodity!=='iron'||cargo.to!==s.player||s.markets.regions[city.theater].goods.iron.stock!==hostStock)throw Error('City iron import used the host theater or failed to depart');
+  for(let i=0;i<cargo.remaining;i++){if(++s.month>12){s.month=1;s.year++}advanceCommercialLeagues(s)}
+  if(cargo.status!=='delivered'||market.goods.iron.stock<1)throw Error('Measured iron did not reach the city ledger');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.locator('[data-tab="government"]').click();
+ assert.match(await page.locator('.local-council').innerText(),/城邦独立货物库存/);
+ assert.equal(await page.locator('[data-commercial-import-focus]').inputValue(),'iron');
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1'),league=await import('/commercial-leagues.js?v=city-league-2');
   const s=newGame('caesar');
