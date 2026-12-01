@@ -9,6 +9,9 @@ import {knownOrganizations,organizationMapColor} from '../map-lab/organization-m
 import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
+import {configureStartingDifficulty} from '../difficulty.js';
+import {startLocalCampaign,localCampaignCity} from '../local-campaign.js';
+import {commercialContact} from '../commercial-leagues.js?v=world-main-merge-1';
 
 const roll=()=>.5;
 function arrange(leader='caesar'){
@@ -20,6 +23,57 @@ function arrange(leader='caesar'){
 }
 function advance(s,n=1){for(let i=0;i<n;i++){s.month++;if(s.month>12){s.month=1;s.year++}advanceCommercialLeagueOffers(s,roll)}}
 function advanceTrade(s,n=1){for(let i=0;i<n;i++){s.month++;if(s.month>12){s.month=1;s.year++}advanceCommercialLeagues(s)}}
+
+test('a player city may lead a three-party trading league without acquiring theater sovereignty',()=>{
+ const s=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:6});
+ startLocalCampaign(s,'generated:anatolia');
+ const city=localCampaignCity(s),host=s.regions.find(region=>region.id===city.theater),hostOwner=host.owner;
+ assert.equal(city.controller,s.player);
+ assert.equal(s.regions.some(region=>region.owner===s.player),false);
+ assert.equal(commercialContact(s,s.player,'armenia'),true);
+ assert.equal(commercialContact(s,s.player,'galatia'),true);
+ for(const other of ['armenia','galatia'])s.relations[[s.player,other].sort().join(':')]=40;
+ const treasury=city.treasury;
+ const proposal=proposeCommercialLeague(s,s.player,['armenia','galatia'],{name:'League of Xanthion Roads'});
+ assert.equal(proposal.ok,true,JSON.stringify(proposal));
+ assert.equal(city.treasury,treasury-3);
+ advance(s,4);
+ const league=s.world.commercialLeagues[0];
+ assert.ok(league);
+ assert.deepEqual(league.parties,[s.player,'armenia','galatia']);
+ assert.equal(city.treasury,treasury-6);
+ assert.equal(s.factions[s.player].treasury,city.treasury);
+ assert.equal(host.owner,hostOwner);
+ assert.equal(militaryAccessStatus(s,s.player,'armenia','armenia').allowed,false);
+ assert.equal(commercialLeagueTradeAccess(s,s.player,'armenia'),true);
+ assert.equal(validPlayableCampaign(s),true);
+ assert.equal(upgradeSave(structuredClone(s)).world.commercialLeagues[0].parties[0],s.player);
+ s.wars=[];s.month=6;city.food=40;s.factions[s.player].food=40;
+ s.factions.armenia.food=20;s.factions.galatia.food=28;
+ advanceCommercialLeagues(s);
+ assert.equal(league.transfers.length,1);
+ const cargo=league.transfers[0];
+ assert.equal(cargo.from,s.player);
+ assert.equal(city.food,37);
+ assert.equal(s.factions[s.player].food,city.food);
+ assert.equal(validPlayableCampaign(s),true);
+ assert.equal(inspectState(s).some(item=>item.code==='invalid-commercial-league-cargo'),false);
+ advanceTrade(s,cargo.remaining);
+ assert.equal(cargo.status,'delivered');
+ assert.equal(s.factions[s.player].treasury,city.treasury);
+ assert.equal(host.owner,hostOwner);
+ s.month=9;city.food=15;s.factions[s.player].food=15;
+ s.factions.armenia.food=40;s.factions.galatia.food=28;
+ const beforeBuying=city.treasury;
+ advanceCommercialLeagues(s);
+ const incoming=league.transfers.at(-1);
+ assert.equal(incoming.to,s.player);
+ assert.equal(city.treasury,beforeBuying-2);
+ advanceTrade(s,incoming.remaining);
+ assert.equal(incoming.status,'delivered');
+ assert.equal(city.food,18);
+ assert.equal(s.factions[s.player].food,city.food);
+});
 
 test('commercial league requires contact, separate consent and real dues',()=>{
  const {s,members}=arrange(),before=Object.fromEntries(['caesar',...members].map(id=>[id,s.factions[id].treasury]));

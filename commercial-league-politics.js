@@ -1,4 +1,4 @@
-import {commercialContact,initializeCommercialLeagues,admitCommercialLeagueMember,expelCommercialLeagueMember,dissolveCommercialLeague} from './commercial-leagues.js?v=world-main-merge-1';
+import {commercialContact,initializeCommercialLeagues,admitCommercialLeagueMember,expelCommercialLeagueMember,dissolveCommercialLeague,adjustCommercialMemberResource} from './commercial-leagues.js?v=world-main-merge-1';
 
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
@@ -28,7 +28,7 @@ export function proposeCommercialLeagueMotion(s,id,sponsor,kind,target){
  if(kind==='dissolution'&&target!==sponsor)return {ok:false,reason:'target'};
  const cost=kind==='admission'?5:2;
  if(s.factions[sponsor].treasury<cost)return {ok:false,reason:'treasury'};
- s.factions[sponsor].treasury-=cost;
+ adjustCommercialMemberResource(s,sponsor,'treasury',-cost);
  const m={id:s.world.nextCommercialLeagueMotion++,leagueId:id,kind,sponsor,target,status:'voting',leaderAtProposal:c.leader,electorate:[...c.parties],votes:{[sponsor]:'yes'},noticeAt:now(s)+1,closesAt:now(s)+4,opened:{year:s.year,month:s.month},...(kind==='admission'?{courierEscrow:3}:{})};
  s.world.commercialLeagueMotions.push(m);
  if(s.world.commercialLeagueMotions.length>80){const i=s.world.commercialLeagueMotions.findIndex(x=>x.status!=='voting');if(i>=0)s.world.commercialLeagueMotions.splice(i,1)}
@@ -62,7 +62,7 @@ function closeMotion(s,m,c){
    if(sent.ok){m.invitationId=sent.id;m.courierEscrow=0;c.cohesion=Math.min(100,c.cohesion+1)}else{m.status='lapsed';m.reason=sent.reason}
   }
  }
- if(m.courierEscrow&&s.factions[m.sponsor]){s.factions[m.sponsor].treasury+=m.courierEscrow;m.courierEscrow=0}
+ if(m.courierEscrow&&s.factions[m.sponsor]){adjustCommercialMemberResource(s,m.sponsor,'treasury',m.courierEscrow);m.courierEscrow=0}
  c.motions.push({id:m.id,kind:m.kind,sponsor:m.sponsor,target:m.target,status:m.status,yes,eligible:m.electorate.length,year:s.year,month:s.month,...(m.invitationId?{invitationId:m.invitationId}:{})});
  if(c.motions.length>30)c.motions.shift();
  if(m.electorate.includes(s.player)){s.log.unshift({year:s.year,month:s.month,en:`Commercial league ${m.kind} motion ${m.status}: ${yes} of ${m.electorate.length} supported it.`,zh:`商业同盟${{admission:'增员',leadership:'改选',expulsion:'除名',dissolution:'解散'}[m.kind]}议案${m.status==='passed'?'通过':m.status==='lapsed'?'失效':'未通过'}：${m.electorate.length}名成员中${yes}名赞成。`});s.log=s.log.slice(0,80)}
@@ -72,7 +72,7 @@ export function advanceCommercialLeagueMotions(s,{autoplayPlayer=false}={}){
  for(const m of s.world?.commercialLeagueMotions||[]){
   if(m.status!=='voting')continue;
   const c=league(s,m.leagueId);
-  if(!c||c.leader!==m.leaderAtProposal||!m.electorate.every(id=>c.parties.includes(id))){m.status='lapsed';m.closed={year:s.year,month:s.month};if(m.courierEscrow&&s.factions[m.sponsor]){s.factions[m.sponsor].treasury+=m.courierEscrow;m.courierEscrow=0}continue}
+  if(!c||c.leader!==m.leaderAtProposal||!m.electorate.every(id=>c.parties.includes(id))){m.status='lapsed';m.closed={year:s.year,month:s.month};if(m.courierEscrow&&s.factions[m.sponsor]){adjustCommercialMemberResource(s,m.sponsor,'treasury',m.courierEscrow);m.courierEscrow=0}continue}
   if(now(s)>=m.noticeAt)for(const voter of m.electorate)if(!m.votes[voter]&&(autoplayPlayer||voter!==s.player))m.votes[voter]=aiVote(s,c,m,voter);
   if(now(s)>=m.closesAt)closeMotion(s,m,c);
  }
@@ -85,7 +85,7 @@ export function sendCommercialLeagueAdmission(s,leagueId,leader,target,{introduc
  if(!prepaid&&s.factions[leader].treasury<3)return {ok:false,reason:'treasury'};
  if(s.world.commercialLeagueAdmissions.some(x=>x.leagueId===leagueId&&x.target===target&&(x.status==='pending'||now(s)-now(x.sent)<12)))return {ok:false,reason:'cooldown'};
  const id=s.world.nextCommercialLeagueAdmission++;
- if(!prepaid)s.factions[leader].treasury-=3;
+ if(!prepaid)adjustCommercialMemberResource(s,leader,'treasury',-3);
  const x={id,leagueId,leader,target,introducedBy,status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},...(target===s.player?{humanRecipient:s.player}:{})};
  s.world.commercialLeagueAdmissions.push(x);
  if(s.world.commercialLeagueAdmissions.length>100){const i=s.world.commercialLeagueAdmissions.findIndex(y=>y.status!=='pending');if(i>=0)s.world.commercialLeagueAdmissions.splice(i,1)}

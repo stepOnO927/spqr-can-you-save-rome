@@ -116,6 +116,40 @@ try{
  assert.equal(commoditySave.markets.shipments.at(-1).status,'traveling');
  assert.equal(commoditySave.markets.shipments.at(-1).seller,'parthia');
  assert.equal(commoditySave.markets.shipments.at(-1).buyer,'armenia');
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {startLocalCampaign}=await import('/local-campaign.js?v=world-main-merge-1');
+  const s=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:6});
+  startLocalCampaign(s,'generated:anatolia');
+  for(const id of ['armenia','galatia'])s.relations[[s.player,id].sort().join(':')]=40;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.locator('[data-tab="government"]').click();
+ await page.locator('#commercial-first').selectOption('armenia');
+ await page.locator('#commercial-second').selectOption('galatia');
+ await page.locator('#commercial-name').fill('League of Xanthion Roads');
+ await page.locator('#commercial-propose').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const cityOffer=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(cityOffer.world.commercialLeagueOffers[0].leader,'generated:anatolia');
+ assert.equal(cityOffer.regions.some(region=>region.owner===cityOffer.player),false);
+ await page.evaluate(async()=>{
+  const {advanceCommercialLeagueOffers}=await import('/commercial-leagues.js?v=world-main-merge-1');
+  const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+  for(let i=0;i<4;i++){s.month++;advanceCommercialLeagueOffers(s,()=>.5)}
+  if(s.world.commercialLeagues[0]?.leader!==s.player)throw Error('City league failed to form');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+ });
+ await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
+ assert.match(await page.locator('#map-mode-details').innerText(),/League of Xanthion Roads/);
+ await page.locator('#save').click();
+ const cityLeague=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(cityLeague.world.commercialLeagues[0].parties[0],cityLeague.player);
+ assert.equal(cityLeague.regions.some(region=>region.owner===cityLeague.player),false);
  assert.deepEqual(errors,[]);
- console.log('Commercial league proposal, finite cargo, organization map, incoming reply and real horse order work in the browser.');
+ console.log('Commercial league proposal, city membership, finite cargo, organization map, incoming reply and real horse order work in the browser.');
 }finally{await browser.close()}
