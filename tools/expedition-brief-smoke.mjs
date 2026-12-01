@@ -107,7 +107,7 @@ try{
  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
  await page.locator('.route-choice').first().locator('.route-brief summary').click();
  await page.getByRole('button',{name:/DISPATCH 4 FOOD TO Narbonensis/}).click();
- assert.match(await page.locator('.route-depot-preparation').innerText(),/Paid dispatch of 4 food via Narbonensis; estimated 1 month/);
+ assert.match(await page.locator('.route-choice').first().locator('.route-depot-preparation').innerText(),/Paid dispatch of 4 food via Narbonensis; estimated 1 month/);
  await page.locator('#save').click();
  const sentShipment=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  const sentDepot=sentShipment.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia').foothold;
