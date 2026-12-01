@@ -121,13 +121,18 @@ export function admitCoalitionMember(s,id,leader,member,estimateStrength,{consen
  if(!c||c.leader!==leader||c.parties.length>=5||c.parties.includes(member)||member===c.target||!s.factions[member]||!s.regions.some(r=>r.owner===member)||typeof estimateStrength!=='function')return {ok:false,reason:'members'};
  if(member===s.player&&!consentingPlayer&&leader!==s.player)return {ok:false,reason:'player_decision'};
  if(s.factions[member].treasury<5)return {ok:false,reason:'resources'};
- if(c.parties.some(id=>war(s,id,member))||s.alliances.some(a=>a.includes(member)&&a.includes(c.target)))return {ok:false,reason:'conflict'};
+ if(c.parties.some(id=>war(s,id,member))||s.alliances.some(a=>a.includes(member)&&a.includes(c.target))||activeAgreement(s,member,c.target,'non_aggression')||neutralityBlocksWar(s,member,c.target))return {ok:false,reason:'conflict'};
  if(rel(s,member,leader)<15||rel(s,member,leader)-(100-(s.diplomaticCredibility?.[leader]??100))*.4<15)return {ok:false,reason:'relations'};
- if(!consentingPlayer&&!coalitionInterest(s,member,c.target,estimateStrength).interested)return {ok:false,reason:'interest'};
+ if(!consentingPlayer&&!interestFor(c.kind||'defensive',s,member,c.target,estimateStrength).interested)return {ok:false,reason:'interest'};
  s.factions[member].treasury-=5;c.parties.push(member);c.admissions||=[];c.admissions.push({member,year:s.year,month:s.month,invitedBy:leader});
  const f=s.factions[member];c.contributions[member]={policy:consentingPlayer?'diplomacy':f.food<10?'diplomacy':f.treasury>50?'funding':f.food>40?'supplies':'military',paid:0,supplies:0};
  c.trust||={};for(const other of c.parties)if(other!==member)c.trust[pair(other,member)]=Math.round((rel(s,other,member)+100)/2);
- c.cohesion=Math.max(0,c.cohesion-3);return {ok:true,coalition:c};
+ c.cohesion=Math.max(0,c.cohesion-3);
+ // Confirmation reaches the joining court and the leader. Other members must
+ // learn of the amendment through their own later diplomatic reports.
+ rememberTreatyCopy(s,treatyDocument(c,'coalition'),[leader,member]);
+ if(c.kind==='offensive'&&war(s,c.leader,c.target))queueCoalitionOffenseCalls(s,c.leader,c.target,member);
+ return {ok:true,coalition:c};
 }
 export function leaveCoalition(s,id,actor){
  const known=knownTreatyDocuments(s,actor,'coalition').find(c=>c.id===id);if(!known)return {ok:false,reason:'unavailable'};
@@ -181,7 +186,7 @@ export function queueCoalitionOffenseCalls(s,leader,target,onlyMember=null){
   for(const member of c.parties){
    if(member===leader||onlyMember&&member!==onlyMember||!s.factions[member]||war(s,member,target)||coalitionPeaceExemption(s,c,member,target))continue;
    const invitation=c.reference&&(s.world.coalitionInvitations||[]).find(x=>`coalition-letter:${x.id}`===c.reference);
-   if(invitation&&invitation.signedCopies?.[member]?.outcome!=='signed')continue;
+   if(invitation&&c.foundingMembers.includes(member)&&invitation.signedCopies?.[member]?.outcome!=='signed')continue;
    if(s.world.coalitionDefenseCalls.some(call=>call.coalitionId===c.id&&call.member===member&&call.aggressor===target&&['travelling','awaiting_player'].includes(call.status)))continue;
    const id=s.world.nextCoalitionDefenseCallId||1;s.world.nextCoalitionDefenseCallId=id+1;
    s.world.coalitionDefenseCalls.push({id,kind:'offensive',coalitionId:c.id,defender:leader,aggressor:target,member,sent:{year:s.year,month:s.month},arrivesAt:now(s)+2,expiresAt:now(s)+8,status:'travelling'});queued++;
