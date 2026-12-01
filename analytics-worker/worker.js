@@ -85,9 +85,18 @@ async function collect(request,env){
     +"ended=MAX(sessions.ended,excluded.ended),classification=excluded.classification,"
     +"confidence=excluded.confidence,reasons=excluded.reasons"
     +" WHERE excluded.last_sequence>sessions.last_sequence AND excluded.channel=sessions.channel";
-  const write=await env.DB.prepare(insertSql).bind(...binds).run();
+  const sessionWrite=env.DB.prepare(insertSql).bind(...binds);
+  let write;
+  if(sanitized.length){
+    // D1 batch commits the session and its events together. changes() stays 0
+    // after a stale upsert, so replay cannot append duplicate events.
+    const eventSql='INSERT INTO events(session_id,received_at,name,campaign,civilization,difficulty) SELECT ?,?,?,?,?,? WHERE changes()>0';
+    const writes=[sessionWrite,...sanitized.map(e=>env.DB.prepare(eventSql).bind(body.sessionId,now,e.name,e.campaign,e.civilization,e.difficulty))];
+    [write]=await env.DB.batch(writes);
+  }else{
+    write=await sessionWrite.run();
+  }
   if(write.meta.changes===0)return json({ok:true,ignored:true},200,headers);
-  if(sanitized.length)await env.DB.batch(sanitized.map(e=>env.DB.prepare('INSERT INTO events(session_id,received_at,name,campaign,civilization,difficulty) VALUES(?,?,?,?,?,?)').bind(body.sessionId,now,e.name,e.campaign,e.civilization,e.difficulty)));
   return json({ok:true},200,headers);
 }
 async function dashboard(request,env,html=false){
