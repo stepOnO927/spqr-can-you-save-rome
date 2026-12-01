@@ -28,6 +28,8 @@ jobs:
           SPQR_STATIC_ROOT="$PWD/dist" PORT=5174 node server.mjs > pages-server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:5174/ >/dev/null && break; sleep 1; done
           node tools/pages-browser.mjs
+          SPQR_SMOKE_PORT=5174 node tools/commercial-league-smoke.mjs
+          SPQR_SMOKE_PORT=5174 node tools/italian-towns-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

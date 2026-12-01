@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
+const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
 page.on('pageerror',error=>errors.push(error.message));
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
- await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1'),s=newGame('caesar');
   for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])s.relations[[a,b].sort().join(':')]=40;
@@ -32,7 +33,7 @@ try{
   if(s.world.commercialLeagues[0].transfers[0]?.status!=='transit')throw Error('No physical league cargo dispatched');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
  });
- await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
  await page.locator('#map-mode').selectOption('organization');
  assert.match(await page.locator('#map-mode-details').innerText(),/League of Three Ports/);
@@ -65,7 +66,7 @@ try{
   for(let i=0;i<4;i++){s.month++;league.advanceCommercialLeagueOffers(s,()=>.5)}
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
- await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="government"]').click();
  assert.match(await page.locator('[data-commercial-motion][data-motion-kind="dissolution"]').locator('..').innerText(),/成员议事/);
  await page.locator('[data-commercial-import-focus]').selectOption('horses');
@@ -87,7 +88,7 @@ try{
   syncCommercialLeagueLetters(s);
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
- await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.locator('#mail-open').click();
  const accept=page.locator('[data-mail-reply="accept_commercial_league"]');
  assert.match(await page.locator('.mail-letter').innerText(),/商业同盟邀请/);
@@ -109,7 +110,7 @@ try{
   s.borderPolicies.parthia.commercial='closed';
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
  });
- await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>typeof document.querySelector('#markets')?.onclick==='function');
  await page.locator('#markets').click();
  assert.ok(await page.locator('#market-origin option[value="parthia"]').count());
@@ -132,7 +133,7 @@ try{
   for(const id of ['armenia','galatia'])s.relations[[s.player,id].sort().join(':')]=40;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
- await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="government"]').click();
  await page.locator('#commercial-first').selectOption('armenia');
  await page.locator('#commercial-second').selectOption('galatia');
@@ -149,7 +150,7 @@ try{
   if(s.world.commercialLeagues[0]?.leader!==s.player)throw Error('City league failed to form');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
  });
- await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
  await page.locator('#map-mode').selectOption('organization');
  assert.match(await page.locator('#map-mode-details').innerText(),/League of Xanthion Roads/);
@@ -179,7 +180,7 @@ try{
   if(cargo.status!=='delivered'||market.goods.iron.stock<1)throw Error('Measured iron did not reach the city ledger');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
- await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="government"]').click();
  assert.match(await page.locator('.local-council').innerText(),/城邦独立货物库存/);
  assert.equal(await page.locator('[data-commercial-import-focus]').inputValue(),'iron');
@@ -200,7 +201,7 @@ try{
   if(s.world.commercialLeagues[0].transfers[0]?.commodity!=='timber')throw Error('No finite timber convoy');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
  });
- await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
  await page.locator('#map-mode').selectOption('organization');
  assert.match(await page.locator('#map-mode-details').innerText(),/木材.*运输中/);
