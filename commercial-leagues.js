@@ -17,6 +17,7 @@ export function setCommercialImportFocus(s,id,member,focus){
  const league=s.world?.commercialLeagues?.find(c=>c.id===id&&c.status==='active'&&c.parties.includes(member));
  if(!league)return {ok:false,reason:'membership'};
  if(!COMMERCIAL_IMPORT_FOCI.includes(focus))return {ok:false,reason:'focus'};
+ if(!['auto','food'].includes(focus)&&!s.regions.some(region=>region.owner===member))return {ok:false,reason:'market'};
  if(!league.importFocus||typeof league.importFocus!=='object'||Array.isArray(league.importFocus))league.importFocus={};
  league.importFocus[member]=focus;
  return {ok:true,focus};
@@ -323,6 +324,7 @@ export function advanceCommercialLeagues(s){
  initializeCommercialLeagues(s);
  for(const c of s.world.commercialLeagues){
   if(c.status==='active'&&(now(s)>=c.expiresAt||c.parties.some(id=>!alive(s,id))||c.parties.some((a,i)=>c.parties.slice(i+1).some(b=>atWar(s,a,b)))))dissolve(s,c);
+  if(c.status==='active'&&c.importFocus)for(const member of c.parties)if(!s.regions.some(region=>region.owner===member)&&!['auto','food'].includes(commercialImportFocus(c,member)))c.importFocus[member]='auto';
   const hadCargo=c.transfers.some(x=>x.status==='transit');
   advanceLeagueCargo(s,c);
   if(c.status!=='active'||hadCargo)continue;

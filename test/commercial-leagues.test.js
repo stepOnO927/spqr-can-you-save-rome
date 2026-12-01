@@ -42,6 +42,10 @@ test('a player city may lead a three-party trading league without acquiring thea
  const league=s.world.commercialLeagues[0];
  assert.ok(league);
  assert.deepEqual(league.parties,[s.player,'armenia','galatia']);
+ assert.equal(setCommercialImportFocus(s,league.id,s.player,'iron').reason,'market');
+ assert.doesNotMatch(commercialLeagueCouncilHtml(s,'en',id=>id,x=>x),/value="iron"/);
+ assert.equal(setCommercialImportFocus(s,league.id,s.player,'food').ok,true);
+ assert.match(commercialLeagueCouncilHtml(s,'en',id=>id,x=>x),/value="food" selected/);
  assert.equal(city.treasury,treasury-6);
  assert.equal(s.factions[s.player].treasury,city.treasury);
  assert.equal(host.owner,hostOwner);
