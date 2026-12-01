@@ -2,9 +2,9 @@
 
 This file tracks the four supplied specifications as one development goal. The expansion is **in progress**. A functioning slice is not a claim of world coverage.
 
-## Commercial-league cargo correspondence under review
+## Commercial-league cargo correspondence
 
-The league invitation now discloses the material-cargo fallback as well as the original food rules. A participating player receives a dated courier report when a food or material convoy arrives or is lost. The letter uses the saved cargo and escrow result, names the actual counterparty, and never exposes another member's hidden market stock. Each completed cargo records its letter ID so a save/load or repeated sync cannot invent duplicate reports. Focused league, council and mailbox rules pass 40/40; hosted browser verification is pending for this follow-up.
+The league invitation now discloses the material-cargo fallback as well as the original food rules. A participating player receives a dated courier report when a food or material convoy arrives or is lost. The letter uses the saved cargo and escrow result, names the actual counterparty, and never exposes another member's hidden market stock. Each completed cargo records its letter ID so a save/load or repeated sync cannot invent duplicate reports. Focused league, council and mailbox rules pass 40/40. On gameplay commit [`be1473140`](https://github.com/stepOnO927/spqr-can-you-save-rome/commit/be147314051c85a3914a2aff205338dcbbac864c), [hosted quality](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46570518297) passes 2,000/2,000, the [public Pages package and three-entry browser audit](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46570518336) passes with 572 files, 7.46 MiB total and a 1.09 MiB largest file, and the [commercial-league browser job](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46570518434) confirms the dated timber report. [Old-site Roman and Han save migration](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/46570518357) passes. Long browser partitions remain in progress.
 
 ## Commercial-league material convoys
 
