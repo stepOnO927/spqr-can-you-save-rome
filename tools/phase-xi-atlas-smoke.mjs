@@ -34,6 +34,7 @@ try{
  await page.locator('#lab-orders button').click();
  assert.ok(await page.locator('.prebattle-intel').count());
  assert.match(await page.locator('.prebattle-intel').innerText(),/5,200/);
+ assert.match(await page.locator('.prebattle-intel').innerText(),/当前国库／粮食与月度收支/);
  assert.match(await page.locator('.prebattle-intel').innerText(),/未知/);
  if(process.env.SPQR_ATLAS_PREBATTLE_SCREENSHOT)await page.screenshot({path:process.env.SPQR_ATLAS_PREBATTLE_SCREENSHOT});
  await page.locator('#screen-scouts').click();
@@ -75,6 +76,7 @@ try{
  assert.equal(await page.locator('.city-marker').first().isVisible(),false,'duplicate base-map city labels must be hidden');
  if(page.viewportSize().width>600)await page.locator('#brief-toggle').click();await page.locator('[data-army="italy"]').click();await page.locator('#lab-orders select').selectOption('cisalpine');await page.locator('#lab-orders button').click();
  assert.match(await page.locator('.prebattle-intel').innerText(),/Unknown/);
+ assert.match(await page.locator('.prebattle-intel').innerText(),/Treasury \/ food and monthly balance/);
  await page.locator('#attack-anyway').click();await page.locator('#advance').click();
  await page.locator('#brief-toggle').click();await page.locator('#recent-battle').click();
  assert.match(await page.locator('.after-action').innerText(),/AFTER-ACTION REVIEW/);

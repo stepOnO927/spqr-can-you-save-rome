@@ -1,4 +1,4 @@
-import {reconReports} from './reconnaissance.js?v=45';
+import {reconReports} from './reconnaissance.js?v=46';
 
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=(y,m,z)=>y==null?'—':z?`${y<0?'公元前':'公元'}${Math.abs(y)}年${m}月`:`${m}/${Math.abs(y)} ${y<0?'BCE':'CE'}`;
@@ -17,6 +17,7 @@ const local=(x,z)=>labels[x]?.[z?1:0]??x;
 export const reconLabel=(x,lang)=>local(x,lang==='zh');
 export const reconDate=(year,month,lang)=>date(year,month,lang==='zh');
 const range=(r,z)=>Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.max>=r.min?r.min.toLocaleString()+'–'+r.max.toLocaleString():(z?'未知':'Unknown');
+const signed=n=>`${n>=0?'+':''}${Math.round(n)}`;
 export function reconSummaryHtml(report,lang){
  const z=lang==='zh';
  if(!report)return `<p>${z?'没有该战区的军事侦察报告。':'No military reconnaissance report for this theater.'}</p>`;
@@ -48,6 +49,7 @@ export function intelligenceHtml(a,r,lang){
  const rows=[
   [z?'己方兵力／士气':'Friendly strength / morale',a.friendly.toLocaleString()+' / '+a.morale],
   [z?'指挥官／补给':'Commander / supply',safe(a.commander[z?1:0])+' / '+a.supply+'%'],
+  ...(a.campaignBudget?[[z?'当前国库／粮食与月度收支':'Treasury / food and monthly balance',z?`国库 ${a.campaignBudget.treasury}（约 ${signed(a.campaignBudget.treasuryNet)}/月）；粮食 ${a.campaignBudget.food}（约 ${signed(a.campaignBudget.foodNet)}/月）`:`Treasury ${a.campaignBudget.treasury} (about ${signed(a.campaignBudget.treasuryNet)}/month); food ${a.campaignBudget.food} (about ${signed(a.campaignBudget.foodNet)}/month)`]]:[]),
   ...(a.supplyExposure?[[z?'单线补给风险':'Single supply corridor',z?`只有经过${safe(a.supplyExposure.approachName[1])}的一条己方陆路；邻近敌占区可能切断它。可先确保后路或开辟第二条通道。`:`The only friendly land approach runs through ${safe(a.supplyExposure.approachName[0])}. Neighboring enemy-held land could cut it; secure the rear or another approach first.`,'corridor']]:[]),
   [z?'已知地形／敌方工事':'Known terrain / enemy works',safe(local(a.terrain,z))+' / '+(a.fort==null?(z?'未知':'Unknown'):`≈${safe(a.fort)} (${safe(date(a.fortReport?.observationYear,a.fortReport?.observationMonth,z))})`)],
   [z?'敌军估计':'Enemy estimate',range(report,z)],
@@ -61,7 +63,7 @@ export function intelligenceHtml(a,r,lang){
   [z?'登陆风险':'Landing risk',a.landing?(z?'海上登陆会削弱进攻准备；沿岸防御未知。':'Seaborne landing reduces attack readiness; coastal defenses may be unknown.'):(z?'无海上登陆':'No seaborne landing')]
  ];
  const comparisons=(a.reports||[]).length>1?'<details class="intel-comparison"'+(a.reports.some(item=>item.disputed)?' open':'')+'><summary>'+(z?'比较情报报告':'Compare intelligence reports')+' ('+a.reports.length+')</summary><p>'+(z?'只有同月观察、来源不同的报告才能相互印证或构成冲突；不同时期的差异可能来自敌军移动。':'Only separate sources observing the same month can corroborate or conflict; differences across months may reflect enemy movement.')+'</p>'+a.reports.map(x=>'<p>'+safe(local(x.source,z))+' · '+date(x.observationYear,x.observationMonth,z)+' · '+range(x,z)+' · '+safe(local(x.confidence,z))+'</p>').join('')+'</details>':'';
- return '<section class="prebattle-intel"><h3>'+(z?'战前情报评估':'PRE-BATTLE INTELLIGENCE')+'</h3><dl>'+rows.map(([key,value,kind])=>'<dt'+(kind==='corridor'?' class="corridor-label"':'')+'>'+key+'</dt><dd'+(kind==='corridor'?' class="corridor-detail"':'')+'>'+value+'</dd>').join('')+'</dl>'+comparisons+'<p class="risk-warning">'+(z?'风险：':'Risk: ')+safe(local(a.risk,z))+' · '+(z?'敌军可能移动、增援或伪装。斥候回报至少要等一个月；延迟进攻会推进一个月。时间推进时其他势力也会行动，侦察仍不能保证胜利。同月抵达同一战区的己方进攻部队会合战；驻守的敌军也会共同防守。':'Enemy forces may move, reinforce or deceive. A scout report takes at least one month; waiting advances one month. Other factions act as time advances, and reconnaissance cannot guarantee victory. Friendly attackers arriving in the same theater in the same month fight together; stationed enemy armies defend together.')+'</p></section>';
+ return '<section class="prebattle-intel"><h3>'+(z?'战前情报评估':'PRE-BATTLE INTELLIGENCE')+'</h3><dl>'+rows.map(([key,value,kind])=>'<dt'+(kind==='corridor'?' class="corridor-label"':'')+'>'+key+'</dt><dd'+(kind==='corridor'?' class="corridor-detail"':'')+'>'+value+'</dd>').join('')+'</dl>'+comparisons+'<p class="risk-warning">'+(z?'风险：':'Risk: ')+safe(local(a.risk,z))+' · '+(a.campaignBudget?(z?'当前月度收支只是现有局面的估算；战斗、领土和季节会改变它。':'Monthly balances estimate current conditions; battles, territory and seasons may change them. '):'')+(z?'敌军可能移动、增援或伪装。斥候回报至少要等一个月；延迟进攻会推进一个月。时间推进时其他势力也会行动，侦察仍不能保证胜利。同月抵达同一战区的己方进攻部队会合战；驻守的敌军也会共同防守。':'Enemy forces may move, reinforce or deceive. A scout report takes at least one month; waiting advances one month. Other factions act as time advances, and reconnaissance cannot guarantee victory. Friendly attackers arriving in the same theater in the same month fight together; stationed enemy armies defend together.')+'</p></section>';
 }
 export function afterActionHtml(b,player,lang){
  const z=lang==='zh',own=b.attacker.owner===player?'attacker':'defender',loss=own==='attacker'?b.lossA:b.lossD,intel=own==='attacker'?b.preBattleIntel:b.meeting?b.defenderPreBattleIntel:null;

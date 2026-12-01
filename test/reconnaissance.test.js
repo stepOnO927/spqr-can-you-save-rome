@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,newGrandGame,army,armySupply,moveArmy,previewMarch,region,tick,upgradeSave,aiTurn,resolveBattle,adoptIdea,researchInnovation} from '../engine.js';
+import {newGame,newGrandGame,army,armySupply,moveArmy,previewMarch,region,tick,upgradeSave,aiTurn,resolveBattle,adoptIdea,researchInnovation,nationalBudget,reserveFleet} from '../engine.js';
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,latestRecon,reconReports,delayAttack,markReconRegion,advanceRecon} from '../reconnaissance.js';
 import {development,activeEffects,IDEAS,ideaAdoptionPlan} from '../development.js';
 import {developmentPanel} from '../development-ui.js';
@@ -38,6 +38,23 @@ test('prebattle supply follows current territory control rather than the previou
  assert.equal(armySupply(s,unit),1);
  assert.equal(assessment(s,'xiii','t017').supply,100);
  assert.equal(assessment(upgradeSave(JSON.parse(JSON.stringify(s))),'xiii','t017').supply,100);
+});
+
+test('prebattle campaign resources show only the player budget and respond to a real fleet decision',()=>{
+ const s=newGrandGame('caesar'),target=region(s,'italiaN');
+ const before=assessment(s,'xiii',target.id),oldNet=before.campaignBudget.treasuryNet;
+ assert.equal(oldNet,nationalBudget(s,'caesar').projectedNet);
+ assert.equal(before.campaignBudget.foodNet,nationalBudget(s,'caesar').foodNet);
+ assert.match(intelligenceHtml(before,target,'en'),/Treasury \/ food and monthly balance[\s\S]*Treasury 180 \(about -13\/month\); food 65 \(about -1\/month\)/);
+ assert.match(intelligenceHtml(before,target,'zh'),/当前国库／粮食与月度收支[\s\S]*国库 180（约 -13\/月）；粮食 65（约 -1\/月）/);
+ assert.match(intelligenceHtml(before,target,'en'),/Monthly balances estimate current conditions/);
+ assert.match(intelligenceHtml(before,target,'zh'),/月度收支只是现有局面的估算/);
+ assert.equal(reserveFleet(s,'caesar','caesar-adriatic').ok,true);
+ const after=assessment(upgradeSave(JSON.parse(JSON.stringify(s))),'xiii',target.id);
+ assert.equal(after.campaignBudget.treasuryNet,nationalBudget(s,'caesar').projectedNet);
+ assert.ok(after.campaignBudget.treasuryNet>oldNet);
+ assert.match(intelligenceHtml(after,target,'en'),/about -5\/month/);
+ assert.doesNotMatch(intelligenceHtml(after,target,'en'),/actual enemy|exact enemy/i);
 });
 
 test('enemy fortification remains hidden until a dated military report is available',()=>{

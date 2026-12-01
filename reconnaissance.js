@@ -1,4 +1,4 @@
-import {adjacent, army, region, isWar} from './engine.js';
+import {adjacent, army, region, isWar, nationalBudget} from './engine.js';
 import {activeEffects} from './development.js?v=89';
 import {recordEvent} from './campaign-reports.js?v=29';
 import {armySupply} from './grand-operations.js?v=72';
@@ -44,12 +44,14 @@ export function assessment(s,armyId,regionId,plan=null){
  if(!unit||!target||unit.owner!==s.player)return null;
  const reports=reconReports(s,unit.owner,regionId),report=reports[0]||null;
  const sighting=Object.values(s.knowledge?.[unit.owner]?.[target.owner]?.sightings||{}).find(x=>x.region===regionId);
- const confidence=report?.confidence||(sighting?'rumor':'unknown'),food=s.factions[unit.owner].food;
+ const confidence=report?.confidence||(sighting?'rumor':'unknown'),faction=s.factions[unit.owner],food=faction.food;
+ const budget=s.grandMap?nationalBudget(s,unit.owner):null;
  const fortReport=reports.find(item=>item.defensive?.fort!=null)||null;
  return {friendly:unit.men,morale:unit.morale,commander:[...unit.commander],terrain:target.terrain,fort:fortReport?.defensive.fort??null,fortReport,
   regionId,owner:target.owner,report,sighting:sighting?{year:sighting.year,month:sighting.month,region:sighting.region}:null,
   risk:!report||!['confirmed','highly credible'].includes(confidence)?'high uncertainty':report.max>unit.men?'high':'uncertain',
-  food,supply:Math.round(100*Math.min(1,Math.max(.65,food/20))*armySupply(s,unit)),travelMonths:plan?.months??1,landing:!!(plan?.path?.at(-1)?.sea??plan?.sea),supplyExposure:supplyExposure(s,unit,target,plan),reinforcementRisk:'possible',reports:reports.slice(0,4)};
+  food,campaignBudget:budget?{treasury:faction.treasury,food,treasuryNet:budget.projectedNet,foodNet:budget.foodNet}:null,
+  supply:Math.round(100*Math.min(1,Math.max(.65,food/20))*armySupply(s,unit)),travelMonths:plan?.months??1,landing:!!(plan?.path?.at(-1)?.sea??plan?.sea),supplyExposure:supplyExposure(s,unit,target,plan),reinforcementRisk:'possible',reports:reports.slice(0,4)};
 }
 function available(s,unit,target){return !!(unit&&target&&!unit.move&&!unit.siege&&!unit.reconPending&&unit.men>0&&adjacent(unit.region,s).some(x=>x.to===target.id)&&isWar(s,unit.owner,target.owner));}
 export function sendScouts(s,armyId,regionId,actor=s.player){

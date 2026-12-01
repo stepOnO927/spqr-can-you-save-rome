@@ -23,6 +23,10 @@ import {publicSettlementTerms} from '../campaign-outcome.js';
 // Caesar's own 7,200-man, high-morale army instead of awaiting scout results.
 // SPQR_ADAPTIVE_RECRUIT_THRESHOLD tests whether earlier paid replacement
 // levies protect field strength better than waiting until an army collapses.
+// SPQR_ADAPTIVE_LINK_UP holds XIII on the Italian frontier until VIII reaches
+// the same position, avoiding a single-legion push into the Senate's interior.
+// SPQR_ADAPTIVE_CORRIDOR takes the eastern inland road toward Rome, a route
+// visible on the campaign map, rather than the shortest central path.
 let s=newGrandGame('caesar');
 const difficulty=process.env.SPQR_ADAPTIVE_DIFFICULTY||'standard';
 assert.ok(['standard','veteran'].includes(difficulty));
@@ -55,6 +59,8 @@ const detailedAudit=process.env.SPQR_ADAPTIVE_AUDIT==='1';
 const defendMonths=Number(process.env.SPQR_ADAPTIVE_DEFEND_MONTHS||0);
 assert.ok(Number.isInteger(defendMonths)&&defendMonths>=0&&defendMonths<=24);
 const openingPush=process.env.SPQR_ADAPTIVE_OPENING_PUSH==='1';
+const linkUp=process.env.SPQR_ADAPTIVE_LINK_UP==='1';
+const corridor=process.env.SPQR_ADAPTIVE_CORRIDOR==='1';
 const recruitThreshold=Number(process.env.SPQR_ADAPTIVE_RECRUIT_THRESHOLD||5000);
 assert.ok(Number.isInteger(recruitThreshold)&&recruitThreshold>=5000&&recruitThreshold<=20000);
 const log=[],snapshots=[],seenBattles=new Set(),orders=new Map(),goals=new Map(),retreatOrigins=new Map();
@@ -94,6 +100,10 @@ function nextStep(unit,goal){
 function command(unit){
  if(!ready(unit))return;
  if(elapsedMonths<defendMonths){if(unit.stance!=='hold')act(`${unit.id} holds ${unit.region} during opening defense`,holdPosition(s,unit.id));return}
+ if(linkUp&&unit.id==='xiii'&&unit.region==='italiaN'&&owner('roma')==='senate'&&army(s,'viii')?.men>=2500&&army(s,'viii')?.region!=='italiaN'){
+  if(unit.stance!=='hold')act(`${unit.id} holds Italian frontier for VIII`,holdPosition(s,unit.id));
+  return;
+ }
  if(retreat){
   const pressure=id=>adjacent(id,s).filter(edge=>!edge.sea&&owner(edge.to)==='senate').length;
   const currentPressure=pressure(unit.region),currentSupply=armySupply(s,unit),turn=s.year*12+s.month;
@@ -105,10 +115,12 @@ function command(unit){
    if(destination&&act(`${unit.id} retreats to ${destination.id} (morale ${unit.morale}, supply ${currentSupply.toFixed(2)})`,strategicRetreat(s,unit.id,destination.id))){retreatOrigins.set(`${unit.id}:${origin}`,turn);return}
   }
  }
- const goal=objectiveFor(unit),target=nextStep(unit,goal);
+ const goal=objectiveFor(unit),corridorRoute={italiaN:'t013',t013:'t012',t012:'t014',t014:'roma'};
+ const corridorTarget=corridor&&unit.id==='xiii'&&owner('roma')==='senate'&&corridorRoute[unit.region];
+ const target=corridorTarget&&previewMarch(s,unit.id,corridorTarget).ok?region(s,corridorTarget):nextStep(unit,goal);
  if(!target){if(unit.stance!=='hold')act(`${unit.id} holds ${unit.region}`,holdPosition(s,unit.id));return}
  if(target.owner==='caesar'){act(`${unit.id} repositions ${target.id}`,moveArmy(s,unit.id,target.id));return}
- if(openingPush&&unit.id==='xiii'&&elapsedMonths<3&&unit.men>=6000&&unit.morale>=70){
+ if(openingPush&&unit.id==='xiii'&&elapsedMonths===0&&unit.region==='cisalpine'&&target.id==='italiaN'&&unit.men>=6000&&unit.morale>=70){
   if(act(`${unit.id} accepts opening Italian uncertainty at ${target.id}`,moveArmy(s,unit.id,target.id)))return;
  }
  const partners=ours().filter(other=>other.id!==unit.id&&ready(other)&&other.region===unit.region&&previewMarch(s,other.id,target.id).ok);
@@ -219,7 +231,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  }
  if(!s.achievementState.finalized)assert.deepEqual(revealedAchievements(s),[]);
 }
-const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,priority,fiscal,retreat,defendMonths,openingPush,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,log};
+const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,priority,fiscal,retreat,defendMonths,openingPush,linkUp,corridor,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,log};
 if(process.env.SPQR_ADAPTIVE_FINALIZE==='1'&&s.victory&&!s.achievementState.finalized){
  assert.deepEqual(revealedAchievements(s),[],'continuing after victory must keep achievements private');
  const finished=endCampaign(s,'retired');assert.equal(finished.ok,true);
