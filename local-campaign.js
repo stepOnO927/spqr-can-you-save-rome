@@ -31,7 +31,7 @@ const peerRouteOpen=(state,city,peer)=>{
  // A land or sea route needs commercial access through both actual theaters.
  return [city.theater,peer.theater].every(theaterId=>nonMilitaryAccessStatus(state,city.id,theaterId,undefined,'commercial').allowed);
 };
-const localEnvoyBusy=campaign=>!!(campaign.tradeOffer||campaign.peerTradeOffer||campaign.peerAidOffer||campaign.peerGiftOffer||campaign.peerDefenseOffer||campaign.protectionOffer||campaign.independenceOffer);
+const localEnvoyBusy=campaign=>!!(campaign.tradeOffer||campaign.peerTradeOffer||campaign.peerAidOffer||campaign.peerGiftOffer||campaign.peerDefenseOffer||campaign.peerFactionOffer||campaign.protectionOffer||campaign.independenceOffer);
 
 export function registerLocalCampaign(state){
  const city=localCampaignCity(state);
@@ -143,7 +143,7 @@ export function startLocalCampaign(state,id){
  city.militia-=field;
  state.player=id;
  state.scenario='local_city';
- state.localCampaign={id,startedAt:date(state),survived:0,tradeOffer:null,peerTradeOffer:null,peerAidOffer:null,peerGiftOffer:null,peerDefenseOffer:null,peerAidCooldown:{},peerGiftCooldown:{},peerContacts:{},protectionOffer:null,independenceOffer:null,tradeCompleted:0};
+ state.localCampaign={id,startedAt:date(state),survived:0,tradeOffer:null,peerTradeOffer:null,peerAidOffer:null,peerGiftOffer:null,peerDefenseOffer:null,peerFactionOffer:null,peerAidCooldown:{},peerGiftCooldown:{},peerContacts:{},protectionOffer:null,independenceOffer:null,tradeCompleted:0};
  state.factions[id]={treasury:city.treasury,food:city.food,manpower:Math.floor(city.population*.05),stability:65,legitimacy:60,tax:'normal',research:0};
  state.armies.push({id:`local-field:${id}`,name:['City militia','城邦民兵'],owner:id,region:city.theater,men:field,morale:62,skill:Math.max(1,Math.floor(city.strategy/2)),experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
  state.world.leadership[id]=[];
@@ -213,12 +213,24 @@ export function localPeerDefenseOffer(state,peerId){
  return true;
 }
 
+// Sponsor a neighboring city's merchant council faction. The courier fee is
+// spent at dispatch; four treasury is held until the local council responds.
+export function localPeerFactionOffer(state,peerId){
+ const city=localCampaignCity(state),f=state.factions?.[state.player],campaign=state.localCampaign,peer=localPeerCities(state,city).find(item=>item.id===peerId);
+ if(!city||city.controller!==city.id||!f||!peer||f.treasury<6||localEnvoyBusy(campaign)||peer.civicCouncil?.support?.until>date(state)||state.wars.some(war=>war.includes(city.id)&&war.includes(peer.id)))return false;
+ f.treasury-=6;city.treasury=f.treasury;
+ campaign.peerFactionOffer={host:peerId,remaining:2,escrow:4};
+ return true;
+}
+
 // A city's simulated ruler is a political actor, rather than a cosmetic name.
 // This changes the trust required to accept a compact without adding a random
 // roll or disclosing the peer's current reserves when the envoy is dispatched.
 const PEER_TRADE_PERSONALITY={cautious:12,pragmatic:-6,bold:-4,ambitious:6};
-export function peerTradeTrustNeeded(peer){
- return -25+Math.min(15,Math.max(0,peer.strategy||0))+(PEER_TRADE_PERSONALITY[peer.ruler?.personality]||0);
+export function peerTradeTrustNeeded(peer,actor=null,state=null){
+ const support=peer.civicCouncil?.support;
+ const merchantVoice=actor&&state&&support?.from===actor&&support.until>date(state)?Math.min(8,Math.max(0,Math.floor((peer.civicCouncil.merchants||50)/8))):0;
+ return -25+Math.min(15,Math.max(0,peer.strategy||0))+(PEER_TRADE_PERSONALITY[peer.ruler?.personality]||0)-merchantVoice;
 }
 
 export function localProtectionOffer(state){
@@ -266,7 +278,7 @@ export function advanceLocalCampaign(state){
  if(campaign.peerTradeOffer&&--campaign.peerTradeOffer.remaining<=0){
   const peer=localEntity(state,campaign.peerTradeOffer.host),reserve=peer&&Math.max(4,Math.ceil((peer.population||3000)/3000));
   const routeOpen=!!peer&&peerRouteOpen(state,city,peer);
-  const accepted=!!(peer&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&peer.food>=reserve+4&&routeOpen&&relation(state,city.id,peer.id)>=peerTradeTrustNeeded(peer)&&!state.wars.some(war=>war.includes(city.id)&&war.includes(peer.id)));
+  const accepted=!!(peer&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&peer.food>=reserve+4&&routeOpen&&relation(state,city.id,peer.id)>=peerTradeTrustNeeded(peer,city.id,state)&&!state.wars.some(war=>war.includes(city.id)&&war.includes(peer.id)));
   if(accepted){city.peerTradeRights||={};city.peerTradeRights[peer.id]=date(state)+24}
   const name=peer?.name||[campaign.peerTradeOffer.host,campaign.peerTradeOffer.host];
   const speaker=peer?.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&routeOpen&&peer.ruler?.name&&state.world?.localRulers?.[peer.ruler.id]?.alive!==false?peer.ruler:null;
@@ -303,6 +315,22 @@ export function advanceLocalCampaign(state){
   const sent=sendLetter(state,{senderInstitution:city.id,senderFaction:city.id,recipient:city.id,category:'government',priority:'important',source:peer?.theater||city.theater,destination:city.theater,subject:['City gift envoy returned','城邦赠礼使者回报'],body:[accepted?`${name[0]} accepted four treasury. Relations improved; trade and aid still require their own agreements and open routes.`:'The four-treasury gift was not accepted and has returned. The one-treasury courier fee was spent.',accepted?`${name[1]}接受了四国库赠礼，关系改善；贸易和粮援仍须分别达成协议且路线畅通。`:'四国库赠礼未获接受并已退回，一国库使者费用仍已支出。'],options:['acknowledge'],context:{kind:'local_peer_gift_result',polityId:city.id,host:offer.host,accepted,amount:accepted?offer.escrow:0,...(speaker?{rulerId:speaker.id,rulerName:[...speaker.name]}:{})}});
   if(sent.ok){sent.letter.arrival=date(state);sent.letter.delivery='received';sent.letter.senderName=speaker?[...speaker.name]:['City envoys','城邦使者']}
   campaign.peerGiftOffer=null;
+ }
+ if(campaign.peerFactionOffer&&--campaign.peerFactionOffer.remaining<=0){
+  const offer=campaign.peerFactionOffer,peer=localEntity(state,offer.host),routeOpen=!!peer&&peerRouteOpen(state,city,peer);
+  const cautious=peer?.ruler?.personality==='cautious';
+  const accepted=!!(peer&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&routeOpen&&!(peer.civicCouncil?.support?.until>date(state))&&relation(state,city.id,peer.id)>=(cautious?10:-35)&&!state.wars.some(war=>war.includes(city.id)&&war.includes(peer.id)));
+  if(accepted){
+   peer.civicCouncil||={merchants:50,guards:50};
+   peer.civicCouncil.support={from:city.id,until:date(state)+12,amount:offer.escrow};
+   const key=[city.id,peer.id].sort().join(':');state.relations[key]=Math.max(-100,relation(state,city.id,peer.id)-4);
+  }else city.treasury+=offer.escrow;
+  const speaker=peer?.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&routeOpen&&peer.ruler?.name&&state.world?.localRulers?.[peer.ruler.id]?.alive!==false?peer.ruler:null;
+  if(speaker){campaign.peerContacts||={};campaign.peerContacts[peer.id]={rulerId:speaker.id,name:[...speaker.name],year:state.year,month:state.month,accepted,purpose:'faction'}}
+  state.log.unshift({year:state.year,month:state.month,en:accepted?`${city.name[0]} funded the merchant council in ${peer.name[0]}; its ruler's trust fell.`:'The merchant council mission failed; four treasury returned.',zh:accepted?`${city.name[1]}资助${peer.name[1]}的商人议事派，邻邦领袖的信任下降。`:'商人议事派资助未成，四国库退回。'});
+  const sent=sendLetter(state,{senderInstitution:city.id,senderFaction:city.id,recipient:city.id,category:'government',priority:'important',source:peer?.theater||city.theater,destination:city.theater,subject:['Merchant council mission returned','商人议事派使者回报'],body:[accepted?`The merchant faction used four treasury to advocate trade for twelve months. Its voice may ease a trade proposal, but the ruler resents foreign influence and diplomatic trust fell by four. The two-treasury courier fee was spent.`:`The merchant faction did not accept support. Four treasury returned; the two-treasury courier fee was spent. No political influence or trade right was created.`,accepted?'商人议事派使用四国库，在十二个月内推动贸易。其影响可能使贸易提议较易获准，但领袖反感外来干预，双方关系下降四点。两国库使者费用已支出。':'商人议事派未接受资助。四国库退回、两国库使者费用已支出；未获得政治影响或贸易权。'],options:['acknowledge'],context:{kind:'local_peer_faction_result',polityId:city.id,host:offer.host,accepted,amount:accepted?offer.escrow:0,...(speaker?{rulerId:speaker.id,rulerName:[...speaker.name]}:{})}});
+  if(sent.ok){sent.letter.arrival=date(state);sent.letter.delivery='received';sent.letter.senderName=speaker?[...speaker.name]:['City envoys','城邦使者']}
+  campaign.peerFactionOffer=null;
  }
  if(campaign.peerDefenseOffer&&--campaign.peerDefenseOffer.remaining<=0){
   const peer=localEntity(state,campaign.peerDefenseOffer.host),routeOpen=!!peer&&peerRouteOpen(state,city,peer);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,issueMilitaryOrder} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,localPeerFactionOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {assignSuccession} from '../characters.js';
 import {localCareerPortraitUrl,localCivicOfficePosition,localRulerPortraitUrl} from '../local-ruler-portrait.js';
@@ -378,6 +378,52 @@ test('a lost city gift returns escrow without exposing an occupied neighbor',()=
  assert.equal(state.localCampaign.peerContacts[peer.id],undefined);
  const reply=receivedMail(state).find(letter=>letter.context?.kind==='local_peer_gift_result');
  assert.equal(reply?.context.accepted,false);assert.equal(reply.context.amount,0);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('funding a neighboring merchant faction changes a later trade decision but costs trust and expires',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='massilia'),key=[city.id,peer.id].sort().join(':');
+ peer.ruler.personality='pragmatic';
+ const baseNeeded=peerTradeTrustNeeded(peer);state.relations[key]=baseNeeded+1;
+ state.factions[city.id].treasury=30;city.treasury=30;
+ assert.match(localCouncilHtml(state),/BACK MERCHANT COUNCIL/);
+ assert.equal(localPeerFactionOffer(state,peer.id),true);
+ assert.equal(localPeerTradeOffer(state,peer.id),false,'a city sends one envoy at a time');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const forged=structuredClone(state);forged.localCampaign.peerFactionOffer.escrow=400;
+ assert.equal(validPlayableCampaign(forged),false);
+ tick(state);assert.equal(peer.civicCouncil.support,undefined);
+ tick(state);
+ assert.deepEqual(peer.civicCouncil.support,{from:city.id,until:state.year*12+state.month+12,amount:4});
+ assert.equal(state.relations[key],baseNeeded-3);
+ assert.ok(state.relations[key]<baseNeeded);
+ assert.ok(state.relations[key]>=peerTradeTrustNeeded(peer,city.id,state));
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ assert.ok(receivedMail(state).some(letter=>letter.context?.kind==='local_peer_faction_result'&&letter.context.accepted&&letter.context.amount===4));
+ assert.match(localCouncilHtml(state),/Backed merchant council/);
+ assert.equal(localPeerFactionOffer(state,peer.id),false,'active foreign backing cannot be stacked');
+ assert.equal(localPeerTradeOffer(state,peer.id),true);
+ tick(state);tick(state);
+ assert.ok(city.peerTradeRights?.[peer.id]>state.year*12+state.month);
+ const expired=structuredClone(state);expired.year+=2;
+ assert.equal(peerTradeTrustNeeded(localEntity(expired,peer.id),city.id,expired),baseNeeded);
+});
+
+test('a refused merchant-faction mission returns escrow and creates no influence',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='massilia'),key=[city.id,peer.id].sort().join(':');
+ peer.ruler.personality='cautious';state.relations[key]=-5;
+ state.factions[city.id].treasury=30;city.treasury=30;
+ assert.equal(localPeerFactionOffer(state,peer.id),true);
+ const noMission=structuredClone(state);noMission.localCampaign.peerFactionOffer=null;
+ tick(state);tick(state);tick(noMission);tick(noMission);
+ assert.equal(city.treasury,localEntity(noMission,city.id).treasury+4);
+ assert.equal(peer.civicCouncil.support,undefined);
+ assert.equal(state.relations[key],-5);
+ assert.ok(receivedMail(state).some(letter=>letter.context?.kind==='local_peer_faction_result'&&!letter.context.accepted&&letter.context.amount===0));
  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 

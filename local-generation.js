@@ -220,7 +220,12 @@ export function historicalCivicLeadership(seed,difficulty,startYear=-49){
  const name=[`Council Speaker ${person[0]}`,`${person[1]}议事会发言人`];
  return {ruler:{id:'local-ruler:massilia',name,birthYear:startYear-integer(rng,28,64),
   personality:PERSONALITIES[integer(rng,0,PERSONALITIES.length-1)],fictional:true},
-  civicOfficers:civicOfficers(seed,'narbo',band,name,names)};
+  civicOfficers:civicOfficers(seed,'narbo',band,name,names),civicCouncil:civicCouncil(seed,'massilia')};
+}
+
+function civicCouncil(seed,key){
+ const merchants=integer({value:siteSeed(seed,`${key}:civic-council`)},35,65);
+ return {merchants,guards:100-merchants};
 }
 
 export function generatedLocalPolities(seed,difficulty,availableTheaters,startYear=-49){
@@ -250,7 +255,8 @@ export function generatedLocalPolities(seed,difficulty,availableTheaters,startYe
    ruler:{id:`local-ruler:${key}`,name:rulerName,birthYear:startYear-age,personality:PERSONALITIES[integer(localRng,0,PERSONALITIES.length-1)],fictional:true},
    government:site.type==='strongman'?'personal_following':site.type==='city_state'?'civic_council':site.type==='tribe'?'tribal_assembly':'local_dynasty',
    maxFootholdLevel:site.type==='strongman'?2:site.type==='tribe'?2:3,...profile({value:siteSeed(seed,key)},site.type,site.scale,band,regionProfile(site.theater)),
-   ...(site.type==='strongman'?{}:{civicOfficers:civicOfficers(seed,site.theater,band,rulerName,rulersFor(site.theater),key)}),seed:integer(localRng,0,0xffffffff)});
+   ...(site.type==='strongman'?{}:{civicOfficers:civicOfficers(seed,site.theater,band,rulerName,rulersFor(site.theater),key)}),
+   ...(site.type==='city_state'?{civicCouncil:civicCouncil(seed,key)}:{}),seed:integer(localRng,0,0xffffffff)});
  }
  return result;
 }
