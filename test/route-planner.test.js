@@ -51,6 +51,21 @@ test('expedition brief ties objective and staging to the real route and own stor
  assert.equal(route.brief.seaCost,route.seaCost);
 });
 
+test('staging brief checks the army against current own capacity and recomputes after a change',()=>{
+ const state=newGame('caesar'),narbo=state.regions.find(region=>region.id==='narbo');
+ narbo.owner='caesar';narbo.administrativeStatus='integrated';narbo.supply=1;
+ const first=planRoutes(state,'xiii','gaul').routes.find(route=>route.nodes.includes('narbo'));
+ const strained=first.brief.staging.find(point=>point.theater==='narbo');
+ assert.equal(strained.currentCapacity,1000);
+ assert.equal(strained.projectedLoad,12600);
+ assert.equal(strained.currentSupply,'partial');
+ narbo.supply=13;
+ const revised=planRoutes(state,'xiii','gaul').routes.find(route=>route.nodes.includes('narbo'));
+ const supplied=revised.brief.staging.find(point=>point.theater==='narbo');
+ assert.equal(supplied.currentCapacity,13000);
+ assert.equal(supplied.currentSupply,'full');
+});
+
 test('foreign current supply changes do not leak into distant route briefs',()=>{
  const state=newGame('numidia'),unit=state.armies.find(army=>army.owner==='numidia');
  const before=planRoutes(state,unit.id,'mauretania');

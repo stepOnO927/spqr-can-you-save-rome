@@ -54,7 +54,14 @@ export function expeditionBrief(state,armyId,route){
   if(!region)continue;
   if(region.administrativeStatus!=='integrated')administration.push({theater:id,status:region.administrativeStatus||'unadministered'});
   const depot=(region.localEntities||[]).find(entity=>entity.foothold?.owner===actor&&entity.foothold.level>=1&&entity.foothold.stockFood>0);
-  if(region.administrativeStatus==='integrated'||depot)staging.push({theater:id,kind:depot?'depot':'integrated',depotId:depot?.id||null,storedFood:depot?.foothold.stockFood||0});
+  if(region.administrativeStatus==='integrated'||depot){
+   // The candidate is the player's own theater, so its current capacity and
+   // stores can be shown without turning foreign support into intelligence.
+   const supply=armyExpeditionSupply(state,{...army,region:id,move:null});
+   const projectedLoad=army.men+state.armies.filter(unit=>unit.id!==army.id&&unit.owner===actor&&unit.region===id&&unit.men>0).reduce((sum,unit)=>sum+unit.men,0);
+   staging.push({theater:id,kind:depot?'depot':'integrated',depotId:depot?.id||null,storedFood:depot?.foothold.stockFood||0,
+    currentSupply:supply.status,currentCapacity:Math.max(0,region.supply||0)*1000,projectedLoad});
+  }
  }
  const risk=[];
  for(const leg of route.legs||[]){
