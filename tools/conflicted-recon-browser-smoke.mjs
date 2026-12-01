@@ -14,6 +14,7 @@ assert.equal(probePositions(campaign,'italy','cisalpine').ok,true);
 assert.equal(sendScouts(campaign,'pompey','cisalpine').ok,true);
 campaign.month=2;advanceRecon(campaign);
 assert.deepEqual(reconReports(campaign,'senate','cisalpine').map(report=>report.confidence),['disputed','disputed']);
+campaign.factions.senate.food=-3;campaign.factions.senate.treasury=-2;
 
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
@@ -42,6 +43,11 @@ try{
  const briefing=await page.locator('.prebattle-intel').innerText();
  assert.match(briefing,/1,500–6,500/);assert.match(briefing,/10,500–20,500/);
  assert.match(briefing,/Conflicting/);assert.match(briefing,/High uncertainty/);
+ assert.match(briefing,/Campaign supply warning/);assert.match(briefing,/food is already below zero/);assert.match(briefing,/Treasury is already below zero/);
+ await page.locator('#language').click();
+ const chineseBriefing=await page.locator('.prebattle-intel').innerText();
+ assert.match(chineseBriefing,/战役供给预警/);assert.match(chineseBriefing,/存粮已低于零/);assert.match(chineseBriefing,/国库已低于零/);
+ await page.locator('#language').click();
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'conflicting intelligence must not overflow a phone screen');
  assert.equal(await page.locator('#attack-anyway').isVisible(),true);

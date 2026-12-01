@@ -55,6 +55,17 @@ test('prebattle campaign resources show only the player budget and respond to a 
  assert.ok(after.campaignBudget.treasuryNet>oldNet);
  assert.match(intelligenceHtml(after,target,'en'),/about -5\/month/);
  assert.doesNotMatch(intelligenceHtml(after,target,'en'),/actual enemy|exact enemy/i);
+ assert.doesNotMatch(intelligenceHtml(after,target,'en'),/Campaign supply warning/);
+ s.factions.caesar.food=4;s.factions.caesar.treasury=9;
+ const strained=assessment(upgradeSave(JSON.parse(JSON.stringify(s))),'xiii',target.id);
+ const foodMonths=Math.floor(strained.campaignBudget.food/-strained.campaignBudget.foodNet)+1;
+ const cashMonths=Math.floor(strained.campaignBudget.treasury/-strained.campaignBudget.treasuryNet)+1;
+ assert.match(intelligenceHtml(strained,target,'en'),new RegExp(`Campaign supply warning[\\s\\S]*food may fall below zero in about ${foodMonths} months?[\\s\\S]*treasury may fall below zero in about ${cashMonths} months?`));
+ assert.match(intelligenceHtml(strained,target,'zh'),new RegExp(`战役供给预警[\\s\\S]*存粮约${foodMonths}个月后跌破零[\\s\\S]*国库约${cashMonths}个月后跌破零`));
+ s.factions.caesar.food=-3;s.factions.caesar.treasury=-2;
+ const inDebt=assessment(s,'xiii',target.id);
+ assert.match(intelligenceHtml(inDebt,target,'en'),/food is already below zero[\s\S]*Treasury is already below zero/);
+ assert.match(intelligenceHtml(inDebt,target,'zh'),/存粮已低于零[\s\S]*国库已低于零/);
 });
 
 test('enemy fortification remains hidden until a dated military report is available',()=>{

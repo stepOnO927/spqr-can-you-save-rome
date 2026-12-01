@@ -18,6 +18,16 @@ export const reconLabel=(x,lang)=>local(x,lang==='zh');
 export const reconDate=(year,month,lang)=>date(year,month,lang==='zh');
 const range=(r,z)=>Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.max>=r.min?r.min.toLocaleString()+'–'+r.max.toLocaleString():(z?'未知':'Unknown');
 const signed=n=>`${n>=0?'+':''}${Math.round(n)}`;
+const runway=(stock,monthly)=>monthly<0&&stock>=0?Math.floor(stock/-monthly)+1:null;
+function campaignPressure(b,z){
+ if(!b)return null;
+ const food=runway(b.food,b.foodNet),cash=runway(b.treasury,b.treasuryNet),notes=[];
+ if(b.food<0)notes.push(z?'全国存粮已低于零，缺粮惩罚正在生效。':'National food is already below zero; shortage penalties are active.');
+ else if(food!==null&&food<=6)notes.push(z?`按当前收支，存粮约${food}个月后跌破零。`:`At the current rate, food may fall below zero in about ${food} month${food===1?'':'s'}.`);
+ if(b.treasury<0)notes.push(z?'国库已低于零，债务惩罚正在生效。':'Treasury is already below zero; debt penalties are active.');
+ else if(cash!==null&&cash<=6)notes.push(z?`按当前收支，国库约${cash}个月后跌破零。`:`At the current rate, treasury may fall below zero in about ${cash} month${cash===1?'':'s'}.`);
+ return notes.length?notes.join(' ')+(z?' 侦察、等待、增援和行军都要花时间；战事与季节可能改变预测。':' Scouting, waiting, reinforcements and marching take time; war and seasons can change this forecast.'):null;
+}
 export function reconSummaryHtml(report,lang){
  const z=lang==='zh';
  if(!report)return `<p>${z?'没有该战区的军事侦察报告。':'No military reconnaissance report for this theater.'}</p>`;
@@ -46,10 +56,12 @@ export function intelligenceHtml(a,r,lang){
  const sightingTurn=a.sighting?a.sighting.year*12+a.sighting.month:-Infinity;
  const lastSeen=reportTurn>=sightingTurn&&presence?date(presence.observationYear??presence.year,presence.observationMonth??presence.month,z):a.sighting?date(a.sighting.year,a.sighting.month,z):null;
  const lastPresence=lastSeen?`${safe(r.name?.[z?1:0]??a.regionId)} · ${safe(lastSeen)}`:(z?'未知':'Unknown');
+ const pressure=campaignPressure(a.campaignBudget,z);
  const rows=[
   [z?'己方兵力／士气':'Friendly strength / morale',a.friendly.toLocaleString()+' / '+a.morale],
   [z?'指挥官／补给':'Commander / supply',safe(a.commander[z?1:0])+' / '+a.supply+'%'],
   ...(a.campaignBudget?[[z?'当前国库／粮食与月度收支':'Treasury / food and monthly balance',z?`国库 ${a.campaignBudget.treasury}（约 ${signed(a.campaignBudget.treasuryNet)}/月）；粮食 ${a.campaignBudget.food}（约 ${signed(a.campaignBudget.foodNet)}/月）`:`Treasury ${a.campaignBudget.treasury} (about ${signed(a.campaignBudget.treasuryNet)}/month); food ${a.campaignBudget.food} (about ${signed(a.campaignBudget.foodNet)}/month)`]]:[]),
+  ...(pressure?[[z?'战役供给预警':'Campaign supply warning',pressure,'pressure']]:[]),
   ...(a.supplyExposure?[[z?'单线补给风险':'Single supply corridor',z?`只有经过${safe(a.supplyExposure.approachName[1])}的一条己方陆路；邻近敌占区可能切断它。可先确保后路或开辟第二条通道。`:`The only friendly land approach runs through ${safe(a.supplyExposure.approachName[0])}. Neighboring enemy-held land could cut it; secure the rear or another approach first.`,'corridor']]:[]),
   [z?'已知地形／敌方工事':'Known terrain / enemy works',safe(local(a.terrain,z))+' / '+(a.fort==null?(z?'未知':'Unknown'):`≈${safe(a.fort)} (${safe(date(a.fortReport?.observationYear,a.fortReport?.observationMonth,z))})`)],
   [z?'敌军估计':'Enemy estimate',range(report,z)],
