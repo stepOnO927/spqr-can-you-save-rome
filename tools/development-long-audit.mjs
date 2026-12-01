@@ -23,5 +23,6 @@ for(const seed of seeds){
    })});
   }
  }
- console.log(JSON.stringify({seed,snapshots}));
+ const compact=process.env.SPQR_DEVELOPMENT_COMPACT==='1';
+ console.log(JSON.stringify(compact?{seed,month:months,courts:snapshots.at(-1).courts.map(({id,holdings,treasury,stability,budget,buildings})=>({id,holdings,treasury,stability,budget,buildings}))}:{seed,snapshots}));
 }

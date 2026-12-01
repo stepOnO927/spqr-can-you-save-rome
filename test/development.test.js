@@ -326,6 +326,47 @@ test('a solvent Senate sees current stores and each building’s recurring cost 
  assert.match(zh,/作坊<\/b>[\s\S]*?完工后：每月维护费 1¤ · 每月国库毛收入 \+2¤/);
 });
 
+test('peaceful AI buys grain storage when current mouths exceed its reserve, not merely because it can afford it',()=>{
+ const opening=()=>{
+  const s=newGrandGame('parthia');
+  s.factions.egypt.treasury=500;
+  s.factions.egypt.food=nationalBudget(s,'egypt').foodCapacity;
+  s.development.egypt.knownMaterial=['grain-storage'];
+  return s;
+ };
+ const ample=opening(),ampleSite=ample.regions.find(r=>r.owner==='egypt');
+ assert.ok(nationalBudget(ample,'egypt').foodCapacity>12*nationalBudget(ample,'egypt').foodConsumption);
+ aiTurn(ample,'egypt');
+ assert.equal(ampleSite.construction?.buildingId,undefined);
+ const short=opening(),shortSite=short.regions.find(r=>r.owner==='egypt');
+ short.armies.find(a=>a.owner==='egypt').men=15000;
+ shortSite.tax=50;
+ assert.ok(nationalBudget(short,'egypt').foodCapacity<12*nationalBudget(short,'egypt').foodConsumption);
+ aiTurn(short,'egypt');
+ assert.equal(shortSite.construction?.buildingId,'granary');
+});
+
+test('a peaceful court with grain surplus skips a mill but funds one when current harvest cannot feed its army',()=>{
+ const opening=()=>{
+  const s=newGrandGame('parthia');
+  s.factions.egypt.treasury=500;
+  s.development.egypt.knownMaterial=['grain-processing'];
+  return s;
+ };
+ const surplus=opening(),surplusSite=surplus.regions.find(r=>r.owner==='egypt');
+ surplus.factions.egypt.food=nationalBudget(surplus,'egypt').foodCapacity;
+ assert.ok(nationalBudget(surplus,'egypt').foodNet>0);
+ aiTurn(surplus,'egypt');
+ assert.equal(surplusSite.construction?.buildingId,undefined);
+ const shortage=opening(),shortageSite=shortage.regions.find(r=>r.owner==='egypt');
+ shortage.armies.find(a=>a.owner==='egypt').men=12000;
+ shortageSite.tax=50;
+ shortage.factions.egypt.food=20;
+ assert.ok(nationalBudget(shortage,'egypt').foodNet<0);
+ aiTurn(shortage,'egypt');
+ assert.equal(shortageSite.construction?.buildingId,'grain-mill');
+});
+
 test('research tree shows the current treasury runway before the player spends',()=>{
  const s=newGrandGame('caesar'),net=nationalBudget(s,'caesar').projectedNet;
  assert.ok(net<0);

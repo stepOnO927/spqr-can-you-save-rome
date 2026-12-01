@@ -943,12 +943,31 @@ export function aiTurn(s,owner){
     else if(workshop)startConstruction(s,owner,workshop.site.id,'workshop');
     else if(!foodProjects.length&&!(foodPressure&&['water-control','grain-processing'].includes(d.research?.id))&&f.treasury>120+infrastructureReserve){
       for(const kind of ['stone','timber','metal'])if(d.materials[kind]<5)purchaseMaterials(s,owner,kind,5);
-      const constructionNet=nationalBudget(s,owner).projectedNet;
+      const constructionBudget=nationalBudget(s,owner),constructionNet=constructionBudget.projectedNet;
+      // A peaceful court needs roughly a year of grain storage for its current
+      // mouths. More empty capacity alone is not a reason to maintain a store
+      // in every province; wartime frontline depots retain their own priority.
+      const storageNeeded=constructionBudget.foodCapacity<Math.ceil(12*constructionBudget.foodConsumption)&&f.food>=.75*constructionBudget.foodCapacity;
+      const foodWorkNeeded=constructionBudget.foodNet<Math.max(2,constructionBudget.foodConsumption*.25)||f.food<.5*constructionBudget.foodCapacity;
       const frontSite=site=>adjacent(site.id,s).some(link=>isWar(s,owner,region(s,link.to)?.owner));
+      const usefulPeaceProject=(site,b)=>{
+        if((b.effects.treasury||0)>=b.upkeep)return true;
+        if(['granary','warehouse','supply-depot'].includes(b.id))return storageNeeded;
+        if(['irrigation','grain-mill','dam','reservoir'].includes(b.id))return foodWorkNeeded;
+        if(b.id==='quarry'||b.id==='mine')return d.materials[b.id==='quarry'?'stone':'metal']<5&&!owned.some(r=>r.buildings.includes(b.id)||r.construction?.buildingId===b.id);
+        if(b.id==='shipyard')return !owned.some(r=>r.buildings.includes('shipyard')||r.construction?.buildingId==='shipyard');
+        if(b.id==='naval-depot')return s.naval?.fleets.some(fleet=>fleet.owner===owner&&fleet.port===site.id&&['light','trireme','quadrireme','quinquereme'].some(type=>fleet.ships?.[type]>0));
+        if(b.id==='monument')return f.legitimacy<45&&site.loyalty>=70&&!owned.some(r=>r.buildings.includes('monument')||r.construction?.buildingId==='monument');
+        if((b.effects.loyalty||0)>0)return site.loyalty<55||(site.civicSatisfaction??site.loyalty)<55;
+        if((b.effects.stability||0)>0)return f.stability<55;
+        if((b.effects.researchDiscount||0)>0)return !!d.research&&!owned.some(r=>r.buildings.includes(b.id)||r.construction?.buildingId===b.id);
+        if((b.effects.constructionDiscount||0)>0)return owned.length>=8&&!owned.some(r=>r.buildings.includes(b.id)||r.construction?.buildingId===b.id);
+        return false;
+      };
       const candidates=owned.flatMap(site=>BUILDINGS.map(b=>({site,b,net:constructionNet+(b.effects.treasury||0)-b.upkeep})))
         .filter(({site,b,net})=>{
           const financedWarWork=atWar&&f.treasury>=Math.max(300+infrastructureReserve,120+infrastructureReserve+b.cost+12*Math.max(0,-net));
-          return constructionCheck(s,owner,site.id,b.id).ok&&(net>=(atWar?3:1)||financedWarWork)&&(!atWar||(b.effects.treasury||0)>=b.upkeep||frontSite(site)&&['fort','supply-depot','coastal-fort'].includes(b.id));
+          return (atWar||usefulPeaceProject(site,b))&&constructionCheck(s,owner,site.id,b.id).ok&&(net>=(atWar?3:1)||financedWarWork)&&(!atWar||(b.effects.treasury||0)>=b.upkeep||frontSite(site)&&['fort','supply-depot','coastal-fort'].includes(b.id));
         })
         .sort((a,b)=>b.net-a.net||a.b.cost-b.b.cost||a.site.id.localeCompare(b.site.id));
       if(candidates.length)startConstruction(s,owner,candidates[0].site.id,candidates[0].b.id);
