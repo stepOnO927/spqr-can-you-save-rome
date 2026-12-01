@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague} from '../commercial-leagues.js?v=world-main-merge-1';
+import {proposeCommercialLeague,answerCommercialLeagueOffer,advanceCommercialLeagueOffers,advanceCommercialLeagues,leaveCommercialLeague,proposeCommercialLeaguesAI,commercialLeagueTradeAccess,dissolveCommercialLeague} from '../commercial-leagues.js?v=city-league-1';
 import {quoteTrade,placeTradeOrder,advanceMarkets} from '../trade-markets.js?v=world-main-merge-1';
 import {militaryAccessStatus,nonMilitaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {syncCommercialLeagueLetters,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
@@ -11,7 +11,7 @@ import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign,localCampaignCity} from '../local-campaign.js';
-import {commercialContact} from '../commercial-leagues.js?v=world-main-merge-1';
+import {commercialContact} from '../commercial-leagues.js?v=city-league-1';
 
 const roll=()=>.5;
 function arrange(leader='caesar'){

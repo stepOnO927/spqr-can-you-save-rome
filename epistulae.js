@@ -10,7 +10,7 @@ import {fictionalPortraitKey,observedFictionalPortrait} from './portrait-registr
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
 import {canMediate,knownDiplomaticTargets,requestMediation} from './civil-war.js?v=world-main-merge-1';
 import {voteCoalitionMotion} from './coalition-motions.js?v=world-main-merge-1';
-import {voteCommercialLeagueMotion,answerCommercialLeagueAdmission} from './commercial-league-politics.js?v=world-main-merge-1';
+import {voteCommercialLeagueMotion,answerCommercialLeagueAdmission} from './commercial-league-politics.js?v=city-league-1';
 import {storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
 import {earnedEpithets,legendName} from './legend.js?v=world-main-merge-1';
 import {answerCoalitionAidRequest,COALITION_AID} from './coalition-assistance.js?v=world-main-merge-1';

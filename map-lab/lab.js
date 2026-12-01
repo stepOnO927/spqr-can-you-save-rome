@@ -37,8 +37,8 @@ import {knownOrganizations,organizationMapColor,organizationsForOwner} from './o
 import {frontierEntries,frontierOutlineColor} from './frontier-map.js?v=world-main-merge-1';
 import {explorationEntries,explorationOutlineColor} from './exploration-map.js?v=world-main-merge-1';
 import {renameCoalition,leaveCoalition,answerCoalitionDefenseCall} from '../coalitions.js?v=world-main-merge-1';
-import {leaveCommercialLeague} from '../commercial-leagues.js?v=world-main-merge-1';
-import {proposeCommercialLeagueMotion} from '../commercial-league-politics.js?v=world-main-merge-1';
+import {leaveCommercialLeague} from '../commercial-leagues.js?v=city-league-1';
+import {proposeCommercialLeagueMotion} from '../commercial-league-politics.js?v=city-league-1';
 import {commercialLeagueCouncilHtml} from '../commercial-league-council-ui.js?v=world-main-merge-1';
 import {eligibleCoalitionAdmissionTargets,sendCoalitionAdmission} from '../coalition-admissions.js?v=world-main-merge-1';
 import {proposeCoalitionMotion} from '../coalition-motions.js?v=world-main-merge-1';
