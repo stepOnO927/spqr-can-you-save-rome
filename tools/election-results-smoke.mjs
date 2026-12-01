@@ -5,7 +5,9 @@ const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
 try{
  const base=process.env.SPQR_URL||'http://127.0.0.1:5173/';await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));await page.goto(base,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{const {newGame}=await import('/engine.js?v=world-main-merge-1'),{initializeCursus}=await import('/cursus-honorum.js?v=world-main-merge-1');const s=newGame('senate');s.month=9;s.wars=[];s.difficulty='travel';s.factions.senate.treasury=300;initializeCursus(s).selectedOffice={senate:'dictator'};sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}))});
- await page.goto(new URL('map-lab/',base).href,{waitUntil:'domcontentloaded'});await page.locator('#factions').click();await page.locator('[data-faction="senate"]').click();
+ await page.goto(new URL('map-lab/',base).href,{waitUntil:'domcontentloaded'});
+ await page.locator('#factions').filter({hasText:'势力'}).waitFor();
+ await page.locator('#factions').click();await page.locator('[data-faction="senate"]').click();
  assert.equal(await page.locator('[data-cursus-office] option[value="dictator"]').count(),0);
  assert.equal(await page.locator('[data-cursus-office]').inputValue(),'consul','old saves with an invalid office fall back safely');
  await page.locator('.cursus-candidate').first().locator('[data-cursus-action="support"]').click();
