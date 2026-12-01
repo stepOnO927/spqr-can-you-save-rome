@@ -1,6 +1,7 @@
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {recordedAgreement,knownAlliance,rememberTreatyCopy,treatyDocument,receiveSignedTreatyCopy} from './treaty-observation.js?v=treaty-observation-1';
 import {AGREEMENT_TYPES,fullAllianceTerms,neutralityOfferProblem,neutralityConflicts,agreementCredentials,checkAgreement,proposeAgreement} from './agreements.js?v=world-main-merge-1';
+import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
 
 const COURIER_COST=2;
@@ -16,7 +17,7 @@ function nextProposalId(s){
 // Sending a proposal cannot inspect the recipient's hidden decision. The
 // courier fee is paid now; the treaty's own cost is paid only if concluded.
 export function sendAgreementProposal(s,actor,target,type,{secret=false,access=null,enemy=null}={}){
- if(secret&&['protectorate','client_kingdom'].includes(type))return {ok:false,reason:'public_required'};
+ if(secret&&SUBJECT_TYPES.includes(type))return {ok:false,reason:'public_required'};
  const def=proposalDefinition(type),f=s.factions?.[actor];if(!def||!f||!s.factions?.[target]||actor===target||actor==='rebels'||target==='rebels')return {ok:false,reason:'invalid'};
  if(type!=='full_alliance'){const check=checkAgreement(s,actor,target,type,{evaluateRecipient:false,access,enemy,senderOnly:true});if(!check.ok)return check}
  if(!s.regions.some(r=>r.owner===actor)||s.wars.some(w=>w.includes(actor)&&w.includes(target)))return {ok:false,reason:'unavailable'};

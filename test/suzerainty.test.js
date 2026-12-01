@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, upgradeSave, diplomacy, isWar, tick} from '../engine.js?v=world-main-merge-1';
 import {proposeAgreement, advanceAgreements, terminateAgreement} from '../agreements.js?v=world-main-merge-1';
-import {subjectRelation, subjectAidQuote, requestSubjectAid, subjectTerms} from '../suzerainty.js?v=world-main-merge-1';
+import {subjectRelation, subjectAidQuote, requestSubjectAid, subjectTerms, puppetGovernmentCandidate} from '../suzerainty.js?v=world-main-merge-1';
 import {militaryAccessStatus, nonMilitaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 import {suzeraintyColor} from '../map-lab/suzerainty-map.js?v=world-main-merge-1';
@@ -85,6 +85,70 @@ test('a protectorate has a distinct autonomy level, no tribute or automatic mili
   advanceAgreements(state);
   assert.equal(state.factions.armenia.treasury, cash);
   assert.equal(inspectState(state).filter(item => item.code.includes('subject')).length, 0);
+});
+
+test('puppet charter requires a local ruler and real garrison without annexing the court', () => {
+  let state = newGame('caesar');
+  friends(state, 'caesar', 'egypt');
+  const cash = state.factions.caesar.treasury;
+  assert.equal(proposeAgreement(state, 'caesar', 'egypt', 'puppet_government').reason, 'unavailable');
+  assert.equal(state.factions.caesar.treasury, cash);
+  const army = state.armies.find(a => a.owner === 'caesar');
+  army.region = 'egypt';
+  assert.equal(puppetGovernmentCandidate(state, 'caesar', 'egypt').rulerId, 'cleopatra');
+  const before = {regions: structuredClone(state.regions), egyptArmy: structuredClone(state.armies.find(a => a.owner === 'egypt')), egyptCash: state.factions.egypt.treasury};
+  const result = proposeAgreement(state, 'caesar', 'egypt', 'puppet_government');
+  assert.equal(result.ok, true);
+  const terms = result.agreement.terms.subject;
+  assert.equal(terms.rulerId, 'cleopatra');
+  assert.equal(terms.diplomaticAutonomy, 'supervised');
+  assert.equal(terms.internalAutonomy, 'constrained');
+  assert.equal(terms.tribute.treasury, 1);
+  assert.equal(terms.militaryObligation.aidOnRequest, false);
+  assert.deepEqual(state.regions, before.regions);
+  assert.deepEqual(state.armies.find(a => a.owner === 'egypt'), before.egyptArmy);
+  assert.equal(state.factions.egypt.treasury, before.egyptCash);
+  assert.equal(proposeAgreement(state, 'egypt', 'parthia', 'trade').reason, 'autonomy');
+  assert.equal(diplomacy(state, 'egypt', 'parthia', 'war'), false);
+  assert.equal(requestSubjectAid(state, 'caesar', 'egypt').ok, false);
+  state = upgradeSave(structuredClone(state));
+  assert.equal(inspectState(state).some(item => item.code === 'invalid-subject-treaty'), false);
+  assert.equal(subjectRelation(state, 'egypt').terms.subject.rulerId, 'cleopatra');
+});
+
+test('puppet court reviews support and ambition, then ends on ruler replacement', () => {
+  const state = newGame('caesar');
+  friends(state, 'caesar', 'egypt');
+  const army = state.armies.find(a => a.owner === 'caesar');
+  army.region = 'egypt';
+  const treaty = proposeAgreement(state, 'caesar', 'egypt', 'puppet_government').agreement;
+  const before = {...treaty.terms.subject};
+  army.region = 'cisalpine';
+  state.month = 3;
+  advanceAgreements(state);
+  assert.equal(treaty.terms.subject.lastCourtReview.garrison, false);
+  assert.ok(treaty.terms.subject.localSupport < before.localSupport);
+  assert.ok(treaty.terms.subject.independenceAspiration > before.independenceAspiration);
+  state.world.leadership.egypt = ['ptolemy'];
+  state.month = 4;
+  advanceAgreements(state);
+  assert.equal(treaty.status, 'ended_by_ruler_change');
+  assert.equal(subjectRelation(state, 'egypt'), null);
+  assert.equal(state.regions.find(r => r.id === 'egypt').owner, 'egypt');
+});
+
+test('puppet charter loses legitimacy when local support collapses', () => {
+  const state = newGame('caesar');
+  friends(state, 'caesar', 'egypt');
+  state.armies.find(a => a.owner === 'caesar').region = 'egypt';
+  const treaty = proposeAgreement(state, 'caesar', 'egypt', 'puppet_government').agreement;
+  treaty.terms.subject.localSupport = 20;
+  state.month = 3;
+  advanceAgreements(state);
+  assert.equal(treaty.status, 'renounced');
+  assert.equal(subjectRelation(state, 'egypt'), null);
+  assert.equal(state.regions.find(r => r.id === 'egypt').owner, 'egypt');
+  assert.equal(state.armies.find(a => a.id === 'egyptguard').owner, 'egypt');
 });
 
 test('a court unable to protect the proposed subject cannot conclude a dependency', () => {

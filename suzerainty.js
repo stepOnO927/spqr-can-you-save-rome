@@ -1,8 +1,9 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
+import {politicalAmbition} from './conspiracies.js?v=world-main-merge-1';
 
 // State-level dependency is a treaty between governments. It never changes
 // ownership of regions, an army's commander, or a subject's private treasury.
-export const SUBJECT_TYPES = Object.freeze(['protectorate', 'client_kingdom']);
+export const SUBJECT_TYPES = Object.freeze(['protectorate', 'client_kingdom', 'puppet_government']);
 const at = state => state.year * 12 + state.month;
 const atWar = (state, a, b) => (state.wars || []).some(war => war.includes(a) && war.includes(b));
 const clamp = value => Math.max(0, Math.min(100, value));
@@ -27,8 +28,31 @@ export function mayBecomeSubject(state, suzerain, subject) {
   return true;
 }
 
-export function subjectTerms(type, suzerain, subject, date) {
+// A puppet court needs both an existing local ruler and an actual foreign
+// garrison. Republican commands and the Han imperial court have different
+// institutions and cannot be relabeled as a puppet kingdom by this treaty.
+export function puppetGovernmentCandidate(state,suzerain,subject,{requireRuler=true}={}){
+ if(['caesar','senate','han','rebels'].includes(subject))return null;
+ const theater=state.regions.find(region=>region.owner===subject&&state.armies.some(army=>army.owner===suzerain&&army.region===region.id&&army.men>=500&&!army.move&&!army.siege))?.id;
+ if(!theater)return null;
+ if(!requireRuler)return {theater};
+ const rulerId=(state.world?.leadership?.[subject]||[]).find(id=>{const person=state.world?.characters?.[id];return person?.faction===subject&&person.alive&&!person.missing&&!person.asylumHost});
+ return rulerId?{theater,rulerId}:null;
+}
+
+export function subjectTerms(type, suzerain, subject, date, state=null) {
   if (!SUBJECT_TYPES.includes(type)) return null;
+  if(type==='puppet_government'){
+    const candidate=state&&puppetGovernmentCandidate(state,suzerain,subject);
+    if(!candidate)return null;
+    const person=state.world.characters[candidate.rulerId],faction=state.factions[subject],ambition=politicalAmbition(state,candidate.rulerId);
+    const localSupport=clamp(Math.round((faction.stability??50)*.5+(faction.legitimacy??50)*.25+(person.loyalty??50)*.25));
+    return {suzerain,subject,basis:'negotiated_puppet_charter',established:{...date},rulerId:candidate.rulerId,localSupport,foreignPresence:{theater:candidate.theater,minimumMen:500},
+      tribute:{treasury:1,everyMonths:3,minimumReserve:15},militaryObligation:{defensiveProtection:true,aidOnRequest:false,manpower:0,food:0},
+      diplomaticAutonomy:'supervised',internalAutonomy:'constrained',militaryAccess:'suzerain_into_subject',commercialPrivileges:'suzerain_into_subject',
+      politicalLoyalty:clamp(75-Math.floor(ambition/3)+Math.floor(localSupport/5)),independenceAspiration:clamp(Math.max(10,ambition-35)),lastAidAt:null,
+      termination:['expiry','war','mutual consent','ruler change','local support collapse','independence claim']};
+  }
   const client = type === 'client_kingdom';
   return {
     suzerain, subject, basis: 'negotiated_treaty', established: {...date},
@@ -46,7 +70,21 @@ export function subjectTerms(type, suzerain, subject, date) {
 
 export function advanceSubjectTreaty(state, treaty) {
   const terms = treaty.terms?.subject;
-  if (!terms || state.month % terms.tribute.everyMonths !== 0) return;
+  if (!terms) return;
+  if(treaty.type==='puppet_government'){
+    const ruler=state.world?.characters?.[terms.rulerId],stillRuling=ruler?.alive&&!ruler.missing&&ruler.faction===terms.subject&&(state.world.leadership?.[terms.subject]||[]).includes(terms.rulerId);
+    if(!stillRuling){treaty.status='ended_by_ruler_change';treaty.ended={year:state.year,month:state.month,actor:terms.subject};return}
+    if(state.month%terms.tribute.everyMonths===0){
+      const garrison=puppetGovernmentCandidate(state,terms.suzerain,terms.subject,{requireRuler:false});
+      const ambition=politicalAmbition(state,terms.rulerId);
+      terms.localSupport=clamp(terms.localSupport+(garrison?1:-4)+(ruler.loyalty>=60?1:-2)-(ambition>=70?2:0));
+      terms.politicalLoyalty=clamp(terms.politicalLoyalty+(garrison?1:-2)-(ambition>=65?2:0)-(terms.localSupport<40?2:0));
+      terms.independenceAspiration=clamp(terms.independenceAspiration+(garrison?-1:3)+(ambition>=65?2:0)+(terms.localSupport<35?2:0));
+      terms.lastCourtReview={year:state.year,month:state.month,garrison:!!garrison};
+      if(terms.localSupport<25||terms.politicalLoyalty<=25&&terms.independenceAspiration>=65){treaty.status='renounced';treaty.ended={year:state.year,month:state.month,actor:terms.subject};return}
+    }
+  }
+  if (state.month % terms.tribute.everyMonths !== 0) return;
   const subject = state.factions[terms.subject], suzerain = state.factions[terms.suzerain];
   if (!subject || !suzerain) return;
   const amount = terms.tribute.treasury;

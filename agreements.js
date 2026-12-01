@@ -4,7 +4,7 @@ import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {rememberTreatyCopy,treatyDocument,knownTreatyDocuments,knownRelation,knownNeutralityBlocksWar,knownNeutralityBlocksAid,knownNeutralityConflict,knownAlliance,recordedAgreement,knownAgreementToRenounce,announceTreatyChange} from './treaty-observation.js?v=treaty-observation-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
-import {SUBJECT_TYPES,subjectRelation,mayBecomeSubject,subjectTerms,advanceSubjectTreaty,advanceSubjectAidShipments} from './suzerainty.js?v=world-main-merge-1';
+import {SUBJECT_TYPES,subjectRelation,mayBecomeSubject,puppetGovernmentCandidate,subjectTerms,advanceSubjectTreaty,advanceSubjectAidShipments} from './suzerainty.js?v=world-main-merge-1';
 // Agreements supplement the existing full-alliance pairs; they do not copy them.
 // All effects are derived from the active agreement itself, so expiration or a
 // breach immediately removes its privileges.
@@ -20,13 +20,14 @@ export const AGREEMENT_TYPES = {
  political:{threshold:30,cost:7,duration:36,obligations:['joint_civic_effort'],benefits:['stability']},
  guarantee:{threshold:25,cost:6,duration:36,obligations:['defend_recipient'],benefits:['security']},
  protectorate:{threshold:25,cost:6,duration:48,obligations:['protect_subject'],benefits:['external_security']},
- client_kingdom:{threshold:40,cost:8,duration:48,obligations:['protect_subject','quarterly_tribute','requested_aid'],benefits:['suzerainty_access','commercial_privilege']}
+ client_kingdom:{threshold:40,cost:8,duration:48,obligations:['protect_subject','quarterly_tribute','requested_aid'],benefits:['suzerainty_access','commercial_privilege']},
+ puppet_government:{threshold:40,cost:9,duration:48,obligations:['maintain_garrison','protect_subject','quarterly_tribute','supervise_diplomacy'],benefits:['suzerainty_access','commercial_privilege']}
 };
 const date=s=>s.year*12+s.month;
 const key=(a,b)=>[a,b].sort().join(':');
 const atWar=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
 export function fullAllianceTerms(s,{legacy=false}={}){return {type:'full',start:legacy?null:{year:s.year,month:s.month},duration:null,obligations:['mutual_defense','mutual_offense','intelligence_exchange'],benefits:['military_support','reports'],termination:'until broken or a party ceases to exist',diplomaticCost:0,breachPenalty:20}}
-export function initializeAgreements(s){s.agreements||=[];s.tradeCargo||=[];s.nextTradeCargoId||=1;s.subjectAidShipments||=[];s.nextSubjectAidId||=1;const used=new Set([...s.agreements,...Object.values(s.world?.diplomaticKnowledge||{}).flatMap(r=>Object.values(r||{}))].map(t=>t.id).filter(Boolean));let next=Math.max(1,s.nextAgreementId||1);for(const t of s.agreements)if(!t.id){while(used.has('agreement:'+next))next++;t.id='agreement:'+next++;used.add(t.id)}while(used.has('agreement:'+next))next++;s.nextAgreementId=next;s.diplomaticCredibility||={};for(const pair of s.alliances||[])if(pair.length===2){pair.push(fullAllianceTerms(s,{legacy:true}));rememberTreatyCopy(s,treatyDocument(pair,'alliance'),pair.slice(0,2),{source:'legacy_copy'})}for(const t of s.agreements){const def=AGREEMENT_TYPES[t.type];if(!t.terms&&def)t.terms=SUBJECT_TYPES.includes(t.type)?{subject:subjectTerms(t.type,t.parties[0],t.parties[1],t.start||{year:s.year,month:s.month})}:['military_support','guarantee'].includes(t.type)?{provider:t.parties[0],recipient:t.parties[1]}:{kind:t.type,obligations:[...def.obligations],benefits:[...def.benefits]};if(t.type==='trade'){t.terms.marketAccess=true;t.terms.benefits=['market_access'];t.benefits=['market_access']}}return s}
+export function initializeAgreements(s){s.agreements||=[];s.tradeCargo||=[];s.nextTradeCargoId||=1;s.subjectAidShipments||=[];s.nextSubjectAidId||=1;const used=new Set([...s.agreements,...Object.values(s.world?.diplomaticKnowledge||{}).flatMap(r=>Object.values(r||{}))].map(t=>t.id).filter(Boolean));let next=Math.max(1,s.nextAgreementId||1);for(const t of s.agreements)if(!t.id){while(used.has('agreement:'+next))next++;t.id='agreement:'+next++;used.add(t.id)}while(used.has('agreement:'+next))next++;s.nextAgreementId=next;s.diplomaticCredibility||={};for(const pair of s.alliances||[])if(pair.length===2){pair.push(fullAllianceTerms(s,{legacy:true}));rememberTreatyCopy(s,treatyDocument(pair,'alliance'),pair.slice(0,2),{source:'legacy_copy'})}for(const t of s.agreements){const def=AGREEMENT_TYPES[t.type];if(!t.terms&&def)t.terms=SUBJECT_TYPES.includes(t.type)?{subject:subjectTerms(t.type,t.parties[0],t.parties[1],t.start||{year:s.year,month:s.month},s)}:['military_support','guarantee'].includes(t.type)?{provider:t.parties[0],recipient:t.parties[1]}:{kind:t.type,obligations:[...def.obligations],benefits:[...def.benefits]};if(t.type==='trade'){t.terms.marketAccess=true;t.terms.benefits=['market_access'];t.benefits=['market_access']}}return s}
 export function activeAgreement(s,a,b,type){
  return (s.agreements||[]).find(t=>t.status==='active'&&t.type===type&&t.parties.includes(a)&&t.parties.includes(b)&&date(s)<t.expiresAt&&!atWar(s,a,b));
 }
@@ -125,7 +126,9 @@ export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recip
  if(type==='neutrality'){const reason=neutralityOfferProblem(s,actor,target,enemy,{recipientReview})||(!recipientReview&&!senderOnly?neutralityOfferProblem(s,actor,target,enemy,{recipientReview:true}):null);if(reason)return {ok:false,reason}}
  if(!senderOnly&&neutralityConflicts(s,target,actor,type,{provider:actor})||!recipientReview&&neutralityConflicts(s,actor,target,type,{provider:actor}))return {ok:false,reason:'neutrality'};
  if(!recipientReview&&SUBJECT_TYPES.includes(type)&&!mayBecomeSubject(s,actor,target))return {ok:false,reason:'existing'};
+ if(type==='puppet_government'&&!puppetGovernmentCandidate(s,actor,target,{requireRuler:!senderOnly}))return {ok:false,reason:'unavailable'};
  const actorSubject=!recipientReview&&subjectRelation(s,actor)?.terms.subject;
+ if(actorSubject?.diplomaticAutonomy==='supervised'&&actorSubject.suzerain!==target)return {ok:false,reason:'autonomy'};
  if(actorSubject?.diplomaticAutonomy==='limited'&&actorSubject.suzerain!==target&&['defensive','offensive','guarantee','military_support',...SUBJECT_TYPES].includes(type))return {ok:false,reason:'autonomy'};
  if(!recipientReview&&type==='military_access'&&access){
   if(access.permittedParty&&!['both',actor,target].includes(access.permittedParty))return {ok:false,reason:'invalid'};
@@ -149,11 +152,11 @@ export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recip
 export function proposeAgreement(s,actor,target,type,{secret=false,priorConsent=false,access=null,enemy=null,ratification=null}={}){
  if(secret&&SUBJECT_TYPES.includes(type))return {ok:false,reason:'public_required'};
  if(ratification){const f=s.factions?.[actor],def=AGREEMENT_TYPES[type];if(!def||!f||f.treasury<def.cost||!s.regions.some(r=>r.owner===actor)||atWar(s,actor,target)||recordedAgreement(s,actor,target,type)||neutralityConflicts(s,actor,target,type,{provider:actor}))return {ok:false,reason:'unavailable'}}
- const check=checkAgreement(s,actor,target,type,{evaluateRecipient:!priorConsent,access,enemy});if(!check.ok&&!ratification)return check;const def=AGREEMENT_TYPES[type];
+ const check=checkAgreement(s,actor,target,type,{evaluateRecipient:!priorConsent,access,enemy});if(!check.ok&&(!ratification||type==='puppet_government'))return check;const def=AGREEMENT_TYPES[type];
  s.factions[actor].treasury-=def.cost;
  const t={id:`agreement:${s.nextAgreementId||1}`,type,parties:[actor,target],start:{year:s.year,month:s.month},duration:def.duration,expiresAt:date(s)+def.duration,obligations:[...def.obligations],benefits:[...def.benefits],terms:type==='neutrality'?neutralityTerms(actor,target,enemy):['military_support','guarantee'].includes(type)?{provider:actor,recipient:target}:{kind:type,obligations:[...def.obligations],benefits:[...def.benefits],...(type==='trade'?{marketAccess:true}:{})},termination:'expiry, mutual consent, or breach',diplomaticCost:def.cost,breachPenalty:20,secret:!!secret,status:'active'};
  if(type==='military_access'&&access)t.terms.access={permittedParty:access.permittedParty||'both',permittedTerritories:access.permittedTerritories?[...new Set(access.permittedTerritories)]:null,restrictions:Array.isArray(access.restrictions)?[...access.restrictions]:[]};
- if(SUBJECT_TYPES.includes(type))t.terms={subject:subjectTerms(type,actor,target,t.start)};
+ if(SUBJECT_TYPES.includes(type))t.terms={subject:subjectTerms(type,actor,target,t.start,s)};
  s.nextAgreementId=(s.nextAgreementId||1)+1;
  if(ratification){t.reference=ratification.reference;t.paperSequence=ratification.sequence;const paper=treatyDocument(t);if(check.ok)s.agreements.push(t);rememberTreatyCopy(s,paper,[actor],{source:'own_ratification'});rememberPoliticalEvent(s,actor,target,'negotiated_agreement',2);return {ok:true,agreement:paper}}
  s.agreements.push(t);rememberTreatyCopy(s,treatyDocument(t));rememberPoliticalEvent(s,target,actor,'negotiated_agreement',2);return {ok:true,agreement:t};

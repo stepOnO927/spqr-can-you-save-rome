@@ -7,6 +7,7 @@ import {syncAgreementLetters,receivedMail} from '../epistulae.js?v=world-main-me
 
 function start(seed=1000003,type='trade',relation=60,{bonus=false}={}){
  const s=newGame('caesar');s.seed=seed;s.relations['caesar:egypt']=relation;s.factions.caesar.treasury=100;
+ if(type==='puppet_government')s.armies.find(a=>a.owner==='caesar').region='egypt';
  if(bonus)s.inventions.caesar.active.government.push('gc_diplomacy');
  assert.ok(sendAgreementProposal(s,'caesar','egypt',type,type==='neutrality'?{enemy:'senate'}:{}).ok);return s;
 }
