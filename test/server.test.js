@@ -13,6 +13,9 @@ test('preview routes expose game pages and optimized assets',()=>{
   ['/bundles/app.js','/bundles/app.js'],['/bundles/map-lab/lab.js','/bundles/map-lab/lab.js'],
   ['/bundles/han/play.js','/bundles/han/play.js'],
   ['/bundles/chunks/chunk-AB12CD34.js','/bundles/chunks/chunk-AB12CD34.js'],
+  ['/vendor/maplibre-gl.js','/vendor/maplibre-gl.js'],
+  ['/vendor/maplibre-gl-worker.js','/vendor/maplibre-gl-worker.js'],
+  ['/vendor/maplibre-gl.css','/vendor/maplibre-gl.css'],
   ['/vendor/html2canvas.min.js','/vendor/html2canvas.min.js']
  ])assert.equal(publicPathname(request),expected,request);
 });
@@ -59,6 +62,15 @@ test('preview server serves campaign pages but cannot read repository files',asy
    assert.equal(response.status,200);
    assert.match(html,/window\.__SPQR_TEST_MODE/);
    assert.doesNotMatch(html,/cloudflareinsights\.com|data-spqr-analytics-beacon/,'embedded and terrain previews must also suppress the beacon');
+   if(pathname==='/map-lab/'){
+    assert.match(html,/\.\.\/vendor\/maplibre-gl\.js/);
+    assert.doesNotMatch(html,/unpkg\.com\/maplibre-gl/);
+   }
+  }
+  for(const [asset,type] of [['maplibre-gl.js','text/javascript'],['maplibre-gl-worker.js','text/javascript'],['maplibre-gl.css','text/css']]){
+   const response=await fetch(`${base}/vendor/${asset}`);
+   assert.equal(response.status,200,asset);
+   assert.match(response.headers.get('content-type'),new RegExp(type));
   }
  }finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 });
