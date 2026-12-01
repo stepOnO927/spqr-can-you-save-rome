@@ -94,6 +94,31 @@ try{
  assert.equal(localArrived.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia').controller,'massilia');
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('caesar'),depot=state.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia');
+  depot.controller='caesar';depot.foothold={owner:'caesar',level:1,stockFood:0,project:null};
+  state.factions.caesar.food=100;state.factions.caesar.treasury=100;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#save').click();
+ const beforeShipment=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ await page.locator('.route-planner select').selectOption('gaul');
+ await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+ await page.locator('.route-choice').first().locator('.route-brief summary').click();
+ await page.getByRole('button',{name:/DISPATCH 4 FOOD TO Narbonensis/}).click();
+ assert.match(await page.locator('.route-depot-preparation').innerText(),/Paid dispatch of 4 food via Narbonensis; estimated 1 month/);
+ await page.locator('#save').click();
+ const sentShipment=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const sentDepot=sentShipment.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia').foothold;
+ assert.equal(sentShipment.factions.caesar.food,beforeShipment.factions.caesar.food-4);
+ assert.equal(sentShipment.factions.caesar.treasury,beforeShipment.factions.caesar.treasury-2);
+ assert.equal(sentDepot.stockFood,0);assert.equal(sentDepot.shipments[0].food,4);
+ await page.locator('#advance').click();await page.locator('#save').click();
+ const deliveredDepot=(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))).regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia').foothold;
+ assert.equal(deliveredDepot.stockFood,4);assert.equal(deliveredDepot.shipments.length,0);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='pompey');
   army.region='sicilia';
   const island=state.regions.find(place=>place.id==='sicilia');

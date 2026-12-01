@@ -1,6 +1,7 @@
 import {planRoutes} from '../route-planner.js';
+import {footholdShipmentQuote,stockFoothold} from '../foothold.js';
 
-export function renderRoutePlanner({state, army, language, panel, onFirstStep, onStartExpedition, initialDestination=null}) {
+export function renderRoutePlanner({state, army, language, panel, onFirstStep, onStartExpedition, onSupplyDispatch, initialDestination=null}) {
   const zh = language === 'zh';
   const name = id => state.regions.find(region => region.id === id)?.name?.[zh ? 1 : 0] || id;
   const section = document.createElement('section'); section.className = 'help-list route-planner';
@@ -43,6 +44,21 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         if(staging.length){const choices=document.createElement('fieldset');choices.className='route-staging';const legend=document.createElement('legend');legend.textContent=zh?'选择途中停靠据点（抵达后等待继续命令）':'Pause at staging points (resume by order after arrival)';choices.append(legend);for(const point of staging){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=point.theater;label.append(input,document.createTextNode(` ${name(point.theater)}${point.kind==='depot'?` · ${zh?'存粮':'food'} ${point.storedFood}`:''}`));choices.append(label);stagingInputs.push(input)}dossier.append(choices)}
         line(zh?'计划停靠战区':'Planned theater stops',brief.stops.map(stop=>`${name(stop.theater)} (${stop.months}${zh?'个月':' months'}${stop.sea?zh?'，海路':', sea':''}；${zh?'公布的基础补给上限':'published baseline capacity'} ${stop.baselineSupply.toLocaleString()})`).join(' → '));
         line(zh?'己方前沿据点':'Own forward outposts',brief.outposts.length?brief.outposts.map(post=>`${name(post.theater)} · ${post.entityId} (${zh?'等级':'level'} ${post.level}；${zh?'存粮':'stored food'} ${post.storedFood})`).join(' · '):(zh?'本路线没有己方据点':'No own outpost on this route'));
+        const alongRoute=brief.outposts.filter(post=>route.nodes.slice(1).includes(post.theater));
+        if(alongRoute.length){
+          const supplies=document.createElement('div');supplies.className='route-depot-preparation';
+          const heading=document.createElement('strong');heading.textContent=zh?'出发前准备沿线仓库':'PREPARE ROUTE DEPOTS';supplies.append(heading);
+          for(const post of alongRoute){
+            const quote=[4,3,2,1].map(food=>footholdShipmentQuote(state,post.entityId,army.owner,food)).find(item=>item.ok)||footholdShipmentQuote(state,post.entityId,army.owner,4);
+            const row=document.createElement('div'),action=document.createElement('button'),feedback=document.createElement('p');feedback.setAttribute('role','status');
+            action.type='button';action.disabled=!quote.ok;
+            action.textContent=quote.ok?(zh?`向${name(post.theater)}发运${quote.food}粮食 · ${quote.route.treasury}国库 / ${quote.route.months}个月`:`DISPATCH ${quote.food} FOOD TO ${name(post.theater)} · ${quote.route.treasury} TREASURY / ${quote.route.months} ${quote.route.months===1?'MONTH':'MONTHS'}`):(zh?`${name(post.theater)}当前无法发运粮食`:`Food dispatch unavailable to ${name(post.theater)}`);
+            if(!quote.ok)feedback.textContent=({route_cut:zh?'补给线路中断':'Supply route cut',capacity:zh?'仓库及在途货物已占满容量':'Depot and in-transit cargo fill capacity',resources:zh?'粮食或国库不足':'Insufficient food or treasury'}[quote.reason]||'');
+            action.onclick=()=>{const outcome=stockFoothold(state,post.entityId,army.owner,quote.food);if(!outcome.ok){feedback.textContent=zh?'发运条件已变化，请重新比较路线。':'Dispatch conditions changed; compare routes again.';action.disabled=true;return}feedback.textContent=zh?`已付费发运 ${outcome.shipment.food} 粮食；将沿 ${outcome.shipment.route.map(name).join(' → ')} 运输，预计 ${outcome.shipment.remaining} 个月。重新比较路线可查看最新库存。`:`Paid dispatch of ${outcome.shipment.food} food via ${outcome.shipment.route.map(name).join(' → ')}; estimated ${outcome.shipment.remaining} ${outcome.shipment.remaining===1?'month':'months'}. Compare routes again for updated stock.`;action.disabled=true;onSupplyDispatch?.(outcome.shipment)};
+            row.append(action,feedback);supplies.append(row);
+          }
+          dossier.append(supplies);
+        }
         const administrativeStatus={occupied:zh?'军事占领':'Military occupation',administered:zh?'已设行政机构，仍待整合':'Administered, not integrated',disputed:zh?'主权争议':'Disputed'};
         line(zh?'己控地区行政责任':'Administration of own controlled theaters',brief.administration.length?brief.administration.map(item=>`${name(item.theater)} · ${administrativeStatus[item.status]||item.status}`).join(' · '):(zh?'路线上的己控战区已整合，或无己控战区':'Own controlled theaters on this route are integrated, or none are present'));
         line(zh?'补给需求':'Supply requirement',zh?`${brief.armyMen.toLocaleString()} 人；前沿仓库每月最低 ${brief.monthlyDepotFood} 粮；本方现有粮食 ${brief.factionFood}；预计海运国库 ${brief.seaCost}`:`${brief.armyMen.toLocaleString()} soldiers; forward depot minimum ${brief.monthlyDepotFood} food per month; faction food ${brief.factionFood}; estimated sea transport ${brief.seaCost} treasury`);
