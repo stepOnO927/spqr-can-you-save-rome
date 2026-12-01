@@ -26,6 +26,27 @@ test('a town expedition remembers its local objective without taking the town or
   assert.equal(startupDiagnostics(restored).warnings.some(item => item.code === 'invalid-expedition-objective'), true);
 });
 
+test('an identified autonomous city can be an expedition objective without annexation', () => {
+  const state = newGame('caesar'), legion = state.armies.find(unit => unit.id === 'xiii');
+  const city = state.regions.find(place => place.id === 'narbo').localEntities.find(entity => entity.id === 'massilia');
+  const route = planRoutes(state, legion.id, 'narbo').routes[0].nodes;
+  const known = state.localDiscovery.caesar.massilia.level;
+  state.localDiscovery.caesar.massilia.level = 2;
+  assert.equal(startExpedition(state, legion.id, route, state.player, {localObjectiveId: city.id}).reason, 'invalid_objective');
+  assert.equal(legion.move, null);
+  state.localDiscovery.caesar.massilia.level = known;
+  assert.equal(startExpedition(state, legion.id, route, state.player, {localObjectiveId: city.id}).ok, true);
+  assert.equal(legion.expedition.localObjectiveId, city.id);
+  const restored = upgradeSave(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.armies.find(unit => unit.id === legion.id).expedition.localObjectiveId, city.id);
+  assert.equal(startupDiagnostics(restored).warnings.some(item => item.code === 'invalid-expedition-objective'), false);
+  const months = legion.move.remaining;
+  for (let month = 0; month < months; month++) tick(state);
+  assert.equal(legion.expedition.status, 'completed');
+  assert.equal(city.controller, city.id);
+  assert.equal(city.legalSovereign, city.id);
+});
+
 test('a confirmed multi-theater expedition advances one validated leg at a time and survives a save', () => {
   const state = newGame('caesar'), legion = state.armies.find(unit => unit.id === 'xiii');
   assert.equal(startExpedition(state, legion.id, routeTo(state, 'gaul')).ok, true);

@@ -9,6 +9,7 @@ import {REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './data.js?v=world-main-
 import {initializeTreatyObservations,canInquireTreaty,knownAgreement as activeAgreement,knownAlliance,knownTreatyDocuments,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange,composeTreatyStatusReply,receiveTreatyStatusReply,observeOwnBilateralWar,receiveTreatyNotice} from './treaty-observation.js?v=treaty-observation-1';
 import {enemyBattleLossEstimate} from './battle-estimate.js';
 import {MARCH_CONFIG,estimateMarchEdge,findMarchPath} from './march-geography.js';
+import {localDiscoveryLevel} from './local-discovery.js?v=world-main-merge-1';
 import {agriculturalProduction,grainProvisionFactor} from './war-economy.js?v=world-main-merge-1';
 import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG,snapshotFictionalCatalog,restoreFictionalCatalog} from './characters.js?v=world-main-merge-1';
 import {queueMission,advanceOperations,advanceAgentRequests,requestAgentRelease,offerAgentHandover,advanceCharacters,advanceMissingCommanders,advanceDisputes,battlefieldWound,commandFactor,linkCommanders,relieveIncapacitatedCommanders,publicLeaderClaim,addReport,observeArmies,supportClaimant,refreshReportConfidence,reportedHealthSubjects,claimantRepresentatives,upgradeMissionIdentities,snapshotReportedPeople} from './character-system.js?v=world-main-merge-1';
@@ -341,7 +342,7 @@ export function startExpedition(s,armyId,nodes,owner=s.player,{localObjectiveId=
   const unit=army(s,armyId),destination=Array.isArray(nodes)?nodes.at(-1):null;
   if(!unit||unit.owner!==owner||unit.men<=0||unit.move||unit.siege||unit.reorg||planControlled(s,armyId)||!Array.isArray(nodes)||nodes.length<2||nodes[0]!==unit.region)return {ok:false,reason:'unavailable'};
   const localObjective=localObjectiveId?localEntity(s,localObjectiveId):null;
-  if(localObjectiveId&&(!localObjective||localObjective.type!=='roman_town'||localObjective.theater!==destination))return {ok:false,reason:'invalid_objective'};
+  if(localObjectiveId&&(!localObjective||!['roman_town','city_state','tribe','microstate','strongman','village'].includes(localObjective.type)||localObjective.theater!==destination||localDiscoveryLevel(s,owner,localObjectiveId)<3))return {ok:false,reason:'invalid_objective'};
   const plan=planRoutes(s,armyId,destination);
   const chosen=plan.routes?.find(route=>route.nodes.length===nodes.length&&route.nodes.every((id,index)=>id===nodes[index]));
   if(!chosen||!['legal','treaty','supply_risk'].includes(chosen.status)||chosen.legs.some(leg=>!['legal','treaty'].includes(leg.status)))return {ok:false,reason:'route_unconfirmed'};
