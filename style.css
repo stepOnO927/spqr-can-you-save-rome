@@ -28,6 +28,7 @@ body{min-width:0;background:#292d29}.top{height:54px;padding:0 12px;gap:15px;bac
 .grand-region-label{font:italic small-caps 14px Georgia,"Noto Serif SC",serif;letter-spacing:1.1px;text-anchor:middle;fill:#3c3529;paint-order:stroke;stroke:#f0e5cc;stroke-width:2px;opacity:1}
 :lang(zh-CN) .grand-region-label{font-size:12px;letter-spacing:.3px;stroke-width:1.6px}
 .grand-map .grand-place text{stroke-width:1.2px}
+@media(max-width:700px){.grand-map .grand-place text{font-size:12px;stroke-width:1.8px}}
 .grand-map .sea-name.secondary{font-size:14px;letter-spacing:2px;opacity:.78}
 
 /* March planning links are temporary orders, not a historical road layer. */

@@ -67,12 +67,39 @@ try{
  });
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile map must not create horizontal page overflow');
+ const inspectMobilePlaces=()=>page.evaluate(()=>{
+  const svg=document.querySelector('#map-svg'),map=svg.getBoundingClientRect();
+  const labels=[...svg.querySelectorAll('.grand-place text')].map(el=>({name:el.textContent,box:el.getBoundingClientRect()})).filter(({box})=>box.width>0&&box.right>map.left&&box.left<map.right&&box.bottom>map.top&&box.top<map.bottom);
+  const overlaps=[];
+  for(let i=0;i<labels.length;i++)for(let j=i+1;j<labels.length;j++){
+   const a=labels[i].box,b=labels[j].box,area=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+   if(area>1)overlaps.push([labels[i].name,labels[j].name,Math.round(area)]);
+  }
+  return {visible:labels.length,minHeight:Math.round(Math.min(...labels.map(label=>label.box.height))*10)/10,overlaps};
+ });
+ const mobilePlaces={zh:await inspectMobilePlaces()};
  await page.screenshot({path:resolve(output,`${tag}-zh-mobile.png`)});
  await page.locator('#lang').click();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ mobilePlaces.en=await inspectMobilePlaces();
+ for(const [language,places] of Object.entries(mobilePlaces)){
+  assert.ok(places.visible>=6&&places.minHeight>=10,`${language}: mobile place names must stay legible: ${JSON.stringify(places)}`);
+  assert.deepEqual(places.overlaps,[],`${language}: mobile place names should not collide`);
+ }
  await page.screenshot({path:resolve(output,`${tag}-en-mobile.png`)});
+ await page.setViewportSize({width:320,height:700});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'small mobile map must not create horizontal page overflow');
+ mobilePlaces.enSmall=await inspectMobilePlaces();
+ assert.ok(mobilePlaces.enSmall.visible>=5&&mobilePlaces.enSmall.minHeight>=10,`small mobile place names must stay legible: ${JSON.stringify(mobilePlaces.enSmall)}`);
+ assert.deepEqual(mobilePlaces.enSmall.overlaps,[],'small mobile place names should not collide');
+ await page.screenshot({path:resolve(output,`${tag}-en-small.png`)});
+ await page.locator('#lang').click();
+ mobilePlaces.zhSmall=await inspectMobilePlaces();
+ assert.ok(mobilePlaces.zhSmall.visible>=5&&mobilePlaces.zhSmall.minHeight>=10,`small Chinese mobile place names must stay legible: ${JSON.stringify(mobilePlaces.zhSmall)}`);
+ assert.deepEqual(mobilePlaces.zhSmall.overlaps,[],'small Chinese mobile place names should not collide');
+ await page.screenshot({path:resolve(output,`${tag}-zh-small.png`)});
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- const report={tag,result,repaintMs,errors,missing};
+ const report={tag,result,repaintMs,mobilePlaces,errors,missing};
  await writeFile(resolve(output,`${tag}.json`),JSON.stringify(report,null,2));
  console.log(JSON.stringify(report));
 }finally{await browser.close()}

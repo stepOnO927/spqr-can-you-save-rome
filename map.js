@@ -70,13 +70,14 @@ export const grandSharedEdges=(()=>{
 })();
 const graticule=[...[-10,0,10,20,30,40,50].map(lon=>{const [x]=project([lon,30]);return `M${x.toFixed(1)} 0V650`}),...[30,35,40,45,50].map(lat=>{const [,y]=project([0,lat]);return `M0 ${y.toFixed(1)}H1200`})].join('');
 function grandPlaceLayout(sites,view,lang,selectedRegion,armyRegions){
- const scale=Math.min(1,view[3]/480),padding=3*scale,occupied=[],labeled=new Set();
+ const scale=Math.min(1,view[3]/480),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=3*scale,occupied=[],labeled=new Set();
  const ranked=sites.map(site=>({site,point:mapPoint(site.id),name:site.site[lang==='zh'?1:0],priority:(site.id===selectedRegion?1000:0)+(armyRegions.has(site.id)?200:0)+(site.id==='roma'?100:0)+(site.terrain==='urban'?40:0)+(site.id===site.macro?20:0)}))
   .filter(({point:[x,y]})=>x>=view[0]-30&&x<=view[0]+view[2]+30&&y>=view[1]-20&&y<=view[1]+view[3]+20)
   .sort((a,b)=>b.priority-a.priority||a.site.id.localeCompare(b.site.id));
  for(const {site,point:[x,y],name} of ranked){
-  const glyphs=[...name],width=(lang==='zh'?glyphs.length*8:glyphs.reduce((sum,char)=>sum+('il., '.includes(char)?2.8:'MW'.includes(char)?7.5:5),0))*scale;
-  const below=armyRegions.has(site.id),box={left:x+5*scale,right:x+8*scale+width,top:y+(below?2:-13)*scale,bottom:y+(below?13:-2)*scale};
+  const glyphs=[...name],width=(lang==='zh'?glyphs.length*8:glyphs.reduce((sum,char)=>sum+('il., '.includes(char)?2.8:'MW'.includes(char)?7.5:5),0))*scale*textScale;
+  const below=armyRegions.has(site.id),top=below?(mobile?-2:2):(mobile?-17:-13),bottom=below?(mobile?14:13):-2;
+  const box={left:x+5*scale,right:x+8*scale+width,top:y+top*scale,bottom:y+bottom*scale};
   if(occupied.some(other=>box.left<other.right+padding&&box.right+padding>other.left&&box.top<other.bottom+padding&&box.bottom+padding>other.top))continue;
   occupied.push(box);labeled.add(site.id);
  }
