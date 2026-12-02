@@ -164,6 +164,7 @@ jobs:
               node tools/mail-privacy-smoke.mjs
               node tools/gathering-presence-smoke.mjs
               node tools/gathering-delegate-smoke.mjs
+              node tools/foreign-gathering-smoke.mjs
               node tools/atlas-mail-alert-smoke.mjs
               ;;
             3)
