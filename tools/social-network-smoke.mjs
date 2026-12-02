@@ -42,6 +42,11 @@ try{
  assert.ok(!panel.includes('88'));
  await page.locator('.social-network-group').nth(1).getByRole('button',{name:'克娄巴特拉七世'}).click();
  assert.match(await page.locator('#selection-title').innerText(),/克娄巴特拉七世/);
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#compact-menu-toggle').click();
+ await page.locator('#compact-menu #social-network').click();
+ assert.match(await page.locator('#selection-title').innerText(),/社交关系/);
+ assert.match(await page.locator('#command-detail').innerText(),/本方持有的政治协定/);
  assert.deepEqual(errors,[]);
- console.log('Map Lab social overview shows own trust and dated delivered foreign contact in both languages, hides foreign private trust and undelivered or third-party meetings, and opens the known dossier.');
+ console.log('Map Lab social overview shows own trust, dated delivered foreign contact and held political commitments in both languages and on mobile, hides foreign private ties, and opens the known dossier.');
 }finally{await browser.close()}
