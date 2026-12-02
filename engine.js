@@ -96,7 +96,10 @@ export function answerBorderIncident(state,id,actor,choice){
   const incident=(state.borderIncidents||[]).find(item=>item.id===id);
   if(!incident||!['open','protested'].includes(incident.status)||actor!==incident.defender)return {ok:false,reason:'unavailable'};
   if(!diplomacy(state,actor,incident.attacker,'war'))return {ok:false,reason:'diplomacy'};
-  incident.status='resolved';incident.resolution='war';incident.resolved={year:state.year,month:state.month,actor};
+  for(const related of state.borderIncidents||[]){
+    if(!['open','protested'].includes(related.status)||![incident.attacker,incident.defender].includes(related.attacker)||![incident.attacker,incident.defender].includes(related.defender))continue;
+    related.status='resolved';related.resolution='war';related.resolved={year:state.year,month:state.month,actor};
+  }
   return {ok:true,incident};
 }
 function advanceBorderIncidentAI(state,{autoplayPlayer=false}={}){
@@ -105,7 +108,13 @@ function advanceBorderIncidentAI(state,{autoplayPlayer=false}={}){
     const age=(state.year-incident.start.year)*12+state.month-incident.start.month;
     if(age<1)continue;
     if(incident.status==='open'&&(autoplayPlayer||incident.defender!==state.player)){
-      answerBorderIncident(state,incident.id,incident.defender,incident.outcome==='repelled'&&relation(state,incident.defender,incident.attacker)>20?'tolerate':'protest');
+      const nearby=new Set([incident.territory,...ROUTES.filter(([a,b,kind])=>kind!=='sea'&&(a===incident.territory||b===incident.territory)).map(([a,b])=>a===incident.territory?b:a)]);
+      const defendingStrength=state.armies.filter(unit=>unit.owner===incident.defender&&unit.men>0&&!unit.move&&nearby.has(unit.region)).reduce((sum,unit)=>sum+unit.men,0);
+      const intruder=state.armies.find(unit=>unit.id===incident.armyId&&unit.owner===incident.attacker);
+      const mayEscalate=incident.escalation==='crisis'&&['hard','expert'].includes(state.difficulty)&&!!incident.defenderArmyId&&relation(state,incident.defender,incident.attacker)<=-45&&defendingStrength>=Math.max(2000,(intruder?.men||0)*.8);
+      const choice=mayEscalate?'escalate':incident.outcome==='repelled'&&relation(state,incident.defender,incident.attacker)>20?'tolerate':'protest';
+      const result=answerBorderIncident(state,incident.id,incident.defender,choice);
+      if(!result.ok&&mayEscalate)answerBorderIncident(state,incident.id,incident.defender,'protest');
     }
     if(incident.status==='protested'&&(autoplayPlayer||incident.attacker!==state.player)){
       const protest=incident.protestMailId?state.mail?.messages.find(letter=>letter.id===incident.protestMailId):null;
@@ -838,7 +847,7 @@ function arrive(s,a){
       log(s,`${FACTIONS[a.owner]?.short?.[0]||a.owner} ${incident.outcome==='crossed'?'crossed into':'was repelled at'} ${target.name[0]} without military access.${incident.defenderArmyId?` A local border skirmish caused ${ownLoss.toLocaleString()} casualties on our side; foreign losses are unconfirmed.`:' No defending army was present.'}`,`${FACTIONS[a.owner]?.short?.[1]||a.owner}未经许可${incident.outcome==='crossed'?'进入':'试图进入'}${target.name[1]}${incident.outcome==='repelled'?'，被击退':''}。${incident.defenderArmyId?`边境冲突使我方损失${ownLoss.toLocaleString()}人；对方损失尚未核实。`:'当地没有守军。'}`);
       sendLetter(s,{senderInstitution:s.player,senderFaction:s.player,recipient:s.player,category:'military',priority:'critical',
         subject:[`Border incident at ${target.name[0]}`,`${target.name[1]}边境事件`],
-        body:[`${FACTIONS[a.owner]?.short?.[0]||a.owner} ${incident.outcome==='crossed'?'entered':'was repelled at'} ${target.name[0]} without military access. ${incident.defenderArmyId?`Our side lost ${ownLoss.toLocaleString()} soldiers in a local skirmish; foreign losses are unconfirmed.`:'No defending army was present.'} The incident remains local unless a government deliberately escalates it.`,`${FACTIONS[a.owner]?.short?.[1]||a.owner}未经许可${incident.outcome==='crossed'?'进入':'试图进入'}${target.name[1]}${incident.outcome==='repelled'?'，被击退':''}。${incident.defenderArmyId?`局部冲突使我方损失${ownLoss.toLocaleString()}人；对方损失尚未核实。`:'当地没有守军。'}除非政府主动升级，事件仍属于局部冲突。`],
+        body:[`${FACTIONS[a.owner]?.short?.[0]||a.owner} ${incident.outcome==='crossed'?'entered':'was repelled at'} ${target.name[0]} without military access. ${incident.defenderArmyId?`Our side lost ${ownLoss.toLocaleString()} soldiers in a local skirmish; foreign losses are unconfirmed.`:'No defending army was present.'} ${incident.escalation==='crisis'?'Repeated entry or serious local losses have created a diplomatic crisis; relations and the intruder’s credibility fell further.':'The incident remains local unless a government deliberately escalates it.'} Only a government decision can declare a wider war.`,`${FACTIONS[a.owner]?.short?.[1]||a.owner}未经许可${incident.outcome==='crossed'?'进入':'试图进入'}${target.name[1]}${incident.outcome==='repelled'?'，被击退':''}。${incident.defenderArmyId?`局部冲突使我方损失${ownLoss.toLocaleString()}人；对方损失尚未核实。`:'当地没有守军。'}${incident.escalation==='crisis'?'重复越境或重大局部伤亡已造成外交危机；双方关系与越境方信誉进一步下降。':'事件仍属局部冲突。'}只有政府决定才能扩大为战争。`],
         source:target.id,options:attacker?['border_withdraw','border_compensate','border_request_access','view_location','acknowledge']:['border_protest','border_tolerate','border_escalate','view_location','acknowledge'],
         context:{kind:'border_incident',incidentId:incident.id,region:target.id,role:attacker?'attacker':'defender'}});
     }return}

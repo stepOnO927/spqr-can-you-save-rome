@@ -108,6 +108,12 @@ export function recordUnauthorizedCrossing(state, army, target) {
     attackerLoss, defenderLoss
   };
   state.borderIncidents.push(incident);
+  const crisis=borderCrisisAssessment(state,incident);
+  if(crisis.eligible){
+    incident.escalation='crisis';incident.crisisReason=crisis.reason;
+    state.relations[key]=Math.max(-100,state.relations[key]-10);
+    state.diplomaticCredibility[army.owner]=Math.max(0,state.diplomaticCredibility[army.owner]-2);
+  }
   if(crossed&&target.owner!==state.player&&state.factions?.[target.owner]){
     state.world||={};state.world.automaticBorderReopen||={};
     if(state.borderPolicies[target.owner].civilian==='open'){
@@ -118,6 +124,15 @@ export function recordUnauthorizedCrossing(state, army, target) {
     }
   }
   return incident;
+}
+
+// Only observed crossings of this same border pair count. An incident remains
+// local unless repetition or actual defending-force casualties make it grave.
+export function borderCrisisAssessment(state,incident){
+  const now=incident.start.year*12+incident.start.month;
+  const recent=(state.borderIncidents||[]).filter(other=>other!==incident&&other.attacker===incident.attacker&&other.defender===incident.defender&&other.start&&now-(other.start.year*12+other.start.month)>=0&&now-(other.start.year*12+other.start.month)<=12).length;
+  const serious=!!incident.defenderArmyId&&incident.defenderLoss>=600;
+  return {eligible:recent>=1||serious,reason:recent>=1?'repeated_incursion':serious?'serious_skirmish':null,recent};
 }
 
 export function respondBorderIncident(state, id, actor, choice) {
