@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {localDiscoveryLevel,recordLocalDiscovery} from '../local-discovery.js?v=world-main-merge-1';
 import {observeArrival,requestControlReport,advanceControlScouts} from '../control-intelligence.js?v=world-main-merge-1';
 import {localEntity} from '../local-polities.js';
@@ -28,6 +29,20 @@ test('a traveler report identifies a distant polity only after its reply arrives
  s.month=5;advanceControlScouts(s);
  assert.equal(localDiscoveryLevel(s,'caesar','commagene'),3);
  assert.equal(s.localDiscovery.caesar.commagene.source,'travelers');
+});
+
+test('one traveler report brings one limited local sighting rather than identifying every settlement',()=>{
+ const s=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1}),theater=s.regions.find(r=>r.id==='numidia');
+ const village=theater.localEntities.find(e=>e.type==='village'),tribe=theater.localEntities.find(e=>e.type==='tribe');
+ assert.equal(localDiscoveryLevel(s,'caesar',village.id),0);
+ assert.equal(localDiscoveryLevel(s,'caesar',tribe.id),0);
+ assert.equal(requestControlReport(s,theater.id).ok,true);s.world.intelSeed=1000;
+ for(let month=2;month<=5;month++){s.month=month;advanceControlScouts(s)}
+ assert.equal(s.controlScouts[0].status,'complete');
+ const advances=[village,tribe].filter(entity=>localDiscoveryLevel(s,'caesar',entity.id)>0);
+ assert.equal(advances.length,1);
+ assert.ok(localDiscoveryLevel(s,'caesar',village.id)<=2);
+ assert.ok(localDiscoveryLevel(s,'caesar',tribe.id)<=3);
 });
 
 test('physical arrival surveys local places without broadcasting them to rivals',()=>{

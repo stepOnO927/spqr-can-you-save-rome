@@ -33,6 +33,14 @@ try{
  await page.locator('#language').click();
  assert.equal(await marker.locator('.name').innerText(),'可能聚落');
  assert.match(await page.locator('.selection').innerText(),/地方地点尚未确认/);
+ const contacted=await handoff(2);
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ const contactedMarker=page.locator(`.city-marker[data-city="${contacted.name}"]`);await contactedMarker.waitFor({state:'visible'});
+ assert.equal(await contactedMarker.locator('.name').innerText(),'CONTACTED COMMUNITY');
+ await contactedMarker.evaluate(element=>element.click());
+ const contactPanel=(await page.locator('.selection').innerText())+' '+(await page.locator('#command-detail').innerText());
+ assert.match(contactPanel,/CONTACTED LOCAL COMMUNITY/);
+ assert.ok(!contactPanel.includes(contacted.name)&&!contactPanel.includes(contacted.leader));
  const identified=await handoff(3);
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  const named=page.locator(`.city-marker[data-city="${identified.name}"]`);await named.waitFor({state:'visible'});
@@ -40,5 +48,5 @@ try{
  await named.evaluate(element=>element.click());
  assert.match(await page.locator('#command-detail').innerText(),/VILLAGE/);
  assert.deepEqual(errors,[]);
- console.log('Map Lab shows an anonymous possible settlement at geographic knowledge, keeps its name and leader out of the panel in both languages, and reveals the village name only after identification.');
+ console.log('Map Lab distinguishes geographic, contacted and identified village knowledge while keeping unreliably reported names and leaders out of the panel in both languages.');
 }finally{await browser.close()}
