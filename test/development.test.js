@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle} from '../engine.js';
 import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
 import {advanceNaval,merchantShipmentCapacity} from '../naval.js';
+import {illnessRisk} from '../character-system.js';
 import {renderNavalPanel,tradeCard} from '../map-lab/naval-ui.js';
 test('road milestone encyclopedia attributes its ancient account to Plutarch',()=>{
  const milestone=MATERIALS.find(item=>item.id==='road-milestones');
@@ -287,6 +288,23 @@ test('a paid urban sewer increases real growth and migration room without removi
  assert.match(constructionPanel(active,'zh',city),/城市居民容量：在初始人口基础上 \+20%/);
  assert.match(constructionPanel(active,'en',city),/Urban residents \/ capacity/);
  assert.match(constructionPanel(active,'zh',city),/城市居民／容量/);
+});
+
+test('bath and sewer change only the illness chance of a character present at their site',()=>{
+ const s=newGrandGame('senate'),rome=region(s,'roma'),base=illnessRisk(s,'cicero');
+ assert.equal(rome.buildings.length,0);
+ rome.buildings.push('bath');
+ assert.ok(Math.abs(illnessRisk(s,'cicero')-(base-.002))<1e-9);
+ rome.buildings.push('sewer');
+ assert.ok(Math.abs(illnessRisk(s,'cicero')-(base-.006))<1e-9);
+ const saved=upgradeSave(structuredClone(s));
+ assert.ok(Math.abs(illnessRisk(saved,'cicero')-(base-.006))<1e-9,'local protection survives a save');
+ saved.world.characters.cicero.location='cisalpine';
+ assert.equal(illnessRisk(saved,'cicero'),base,'protection stops when the character leaves');
+ assert.match(developmentPanel(s,'en','material'),/Monthly illness chance for characters here −0\.2 percentage points/);
+ assert.match(developmentPanel(s,'en','material'),/Monthly illness chance for characters here −0\.4 percentage points/);
+ assert.match(developmentPanel(s,'zh','material'),/身处此地人物的月度患病概率 −0\.2 个百分点/);
+ assert.match(developmentPanel(s,'zh','material'),/身处此地人物的月度患病概率 −0\.4 个百分点/);
 });
 
 test('a captured rival inscription stops granting legitimacy and keeps its original patron after reload',()=>{

@@ -31,6 +31,8 @@ try{
   assert.match(await reference.innerText(),/Caesar, Civil Wars 1\.36, 1\.57–58/);
   assert.match(await reference.innerText(),/Cost of each research project nationwide −3¤ \(minimum 8¤\)/);
   assert.match(await reference.innerText(),/Cost of each building project nationwide −2¤ \(minimum 5¤\)/);
+  assert.match(await reference.innerText(),/Monthly illness chance for characters here −0\.2 percentage points/);
+  assert.match(await reference.innerText(),/Monthly illness chance for characters here −0\.4 percentage points/);
   await page.locator('#language').click();
   assert.ok(await reference.evaluate(element=>element.open),'the open building reference must survive language switching');
   assert.match(await reference.innerText(),/相连河道渡口：行军延误最多减少1个月/);
@@ -38,13 +40,19 @@ try{
   assert.match(await reference.innerText(),/桨手与舵手训练不足/);
   assert.match(await reference.innerText(),/全国每项研究费用 −3¤ （最低 8¤）/);
   assert.match(await reference.innerText(),/全国每项建筑费用 −2¤ （最低 5¤）/);
+  assert.match(await reference.innerText(),/身处此地人物的月度患病概率 −0\.2 个百分点/);
+  assert.match(await reference.innerText(),/身处此地人物的月度患病概率 −0\.4 个百分点/);
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   await page.locator('[data-dev-branch="idea"]').click();
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   assert.match(await page.locator('.dev-tree').innerText(),/舰队海上侦察：发现目标概率 \+15 个百分点（最高 90%）；目击舰数误差从 ±2 缩至 ±1/);
+  assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船：航线安全值 \+8 点（最高 100）/);
+  assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船：航线安全值 \+10 点（最高 100）/);
   await page.locator('#language').click();
   assert.match(await page.locator('.dev-tree').innerText(),/Planned merchant cargo into an owned port \+1 per shipment \(maximum 4 per merchant ship\)/);
   assert.match(await page.locator('.dev-tree').innerText(),/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); sighting error narrows from ±2 to ±1 ships/);
+  assert.match(await page.locator('.dev-tree').innerText(),/Merchant shipment into an owned port: route security \+8 points \(maximum 100\)/);
+  assert.match(await page.locator('.dev-tree').innerText(),/Merchant shipment into an owned port: route security \+10 points \(maximum 100\)/);
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
   console.log(JSON.stringify({width,bilingual:true,referenceStayedOpen:true,pageErrors:errors.length,missing:missing.length}));

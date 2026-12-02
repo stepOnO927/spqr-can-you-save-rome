@@ -44,6 +44,32 @@ function tradeArrival(s,id,maxMonths=8){
  assert.fail(`No delivered voyage for ${id} within ${maxMonths} months`);
 }
 
+test('trade security policies protect the destination buyer and stack within the route cap',()=>{
+ const opening=newGrandGame('senate');opening.wars=[];opening.factions.senate.food=0;
+ opening.naval.pirates[0].zone='alexandrian';opening.naval.pirates[0].pressure=40;
+ const sail=(buyerIdeas=[],sellerIdea=false,save=false,piratePressure=40)=>{
+  let state=structuredClone(opening);
+  state.naval.pirates[0].pressure=piratePressure;
+  for(const id of buyerIdeas){const d=state.development.senate;d.knownIdeas.push(id);d.slots[id==='harbor-regulation'?'government':'economy'][0]=id}
+  if(sellerIdea){const d=state.development.egypt;d.knownIdeas.push('harbor-regulation');d.slots.government[0]='harbor-regulation'}
+  if(save)state=upgradeSave(state);
+  advanceNaval(state);
+  const last=state.naval.routes.find(route=>route.id==='egypt-italy').last;
+  assert.equal(last.reason,'enroute','the comparison must use an actual merchant sailing');
+  return last.security;
+ };
+ const base=sail(),harbor=sail(['harbor-regulation']),trade=sail(['state-supported-trade']),both=sail(['harbor-regulation','state-supported-trade']);
+ assert.ok(base<75,'pirate pressure must leave room for the policy effects');
+ assert.equal(harbor-base,8);
+ assert.equal(trade-base,10);
+ assert.equal(both-base,18);
+ assert.equal(sail(['harbor-regulation','state-supported-trade'],false,false,12),100,'security cannot exceed the stated cap');
+ assert.equal(sail([],true),base,'the seller cannot grant the buyer its own route protection');
+ assert.equal(sail(['harbor-regulation'],false,true),harbor,'a saved policy keeps its actual effect');
+ assert.match(developmentPanel(opening,'en','idea'),/Merchant shipment into an owned port: route security \+8 points \(maximum 100\)/);
+ assert.match(developmentPanel(opening,'zh','idea'),/驶往己方港口的商船：航线安全值 \+10 点（最高 100）/);
+});
+
 test('navigation trouble delays a real merchant delivery without losing cargo or double charging',()=>{
  let s=newGrandGame('senate');s.seed=1;s.year=-48;s.wars=[];s.naval.pirates=[];
  s.factions.senate.treasury=500;s.factions.senate.food=0;
