@@ -43,7 +43,7 @@ try{
  await page.locator('#atlas-mail').click();
  await page.frameLocator('#campaign-panel-frame').locator('.mailbox').waitFor();
  await page.locator('#campaign-panel-close').click();
- await page.locator('#campaign-panel[hidden]').waitFor();
+ await page.locator('#campaign-panel[hidden]').waitFor({state:'attached'});
  assert.equal(await page.locator('.gathering-map-marker').count(),1,'returning from campaign affairs restores the scheduled venue marker');
  await page.locator('#social-network').click();
  assert.equal((panel.match(/Trade agreement/g)||[]).length,1);
