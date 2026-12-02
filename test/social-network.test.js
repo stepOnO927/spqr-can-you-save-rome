@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {visibleSocialLinks} from '../map-lab/social-network.js';
+import {visibleSocialLinks,visiblePoliticalLinks} from '../map-lab/social-network.js';
+import {rememberTreatyCopy} from '../treaty-observation.js?v=treaty-observation-1';
 
 test('social overview exposes own trust and delivered personal contact without foreign private trust',()=>{
  let state=newGame('caesar');
@@ -25,4 +26,12 @@ test('missing own people do not expose their internal trust in the overview',()=
  assert.equal(visibleSocialLinks(state).filter(link=>link.kind==='own').length,1);
  state.world.characters.caesar.missing={year:state.year,month:state.month};
  assert.equal(visibleSocialLinks(state).filter(link=>link.kind==='own').length,0);
+});
+
+test('political overview uses only active copies held by the player',()=>{
+ const state=newGame('caesar');
+ rememberTreatyCopy(state,{id:'foreign-paper',kind:'agreement',type:'trade',parties:['egypt','senate'],status:'active'},['egypt','senate']);
+ assert.deepEqual(visiblePoliticalLinks(state),[]);
+ rememberTreatyCopy(state,{id:'own-paper',kind:'agreement',type:'trade',parties:['caesar','egypt'],status:'active'},['caesar','egypt']);
+ assert.deepEqual(visiblePoliticalLinks(state).map(link=>[link.id,link.parties]),[['own-paper',['caesar','egypt']]]);
 });
