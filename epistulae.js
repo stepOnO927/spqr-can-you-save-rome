@@ -949,7 +949,7 @@ export function advanceMail(s, actions = {}) {
       continue;
     }
     const host=s.world.characters[event.hostId],participant=s.world.characters[event.participantId||event.guestId],hostFaction=event.hostFaction||s.player,foreign=hostFaction!==s.player;
-    event.status=presentAtGathering(s,host,event.venue,hostFaction)&&presentAtGathering(s,participant,event.venue)&&host.id!==participant.id&&!atWar(s,s.player,hostFaction)?'held':'missed';
+    event.status=presentAtGathering(s,host,event.venue,hostFaction)&&presentAtGathering(s,participant,event.venue)&&host.id!==participant.id&&(!foreign||!atWar(s,s.player,hostFaction))?'held':'missed';
     if(event.status==='held'){
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
       bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
