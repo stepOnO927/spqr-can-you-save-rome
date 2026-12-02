@@ -1,0 +1,9 @@
+# Phase XIV maritime cargo scope and cap — 2 December 2026
+
+The four optional policies that provide `navalTrade +1` previously displayed only “Maritime cargo volume +1.” The actual dispatch rule applies the buyer's equipped policy to a merchant shipment **into that buyer's owned port**. It increases planned cargo, not guaranteed delivery. Each voyage uses one merchant hull with capacity 4; route volume, stock, destination demand, funds, piracy and blockade may further restrict delivery. The Maritime Warehousing research bonus follows the same destination and hull limit.
+
+On a controlled, open African oil route into a Senate port, the same game state dispatched 2 units without an equipped policy, then 3, 4, 4 and 4 with one through four different `navalTrade +1` policies. The third and fourth policy have no marginal cargo effect on this route at the current one-hull cap, although other routes and future changes to trade conditions can differ. No economy or ship-capacity rule changed based on this one route.
+
+The English and Simplified Chinese idea cards now say that the bonus is planned merchant cargo into an owned port, per shipment, with a four-unit maximum per merchant ship. The material-tree Maritime Warehousing unlock and detail use the same scope and cap. A focused rule checks the bilingual cards and the five real dispatch amounts. The complete 783-test suite passes. Actual local Chrome routes at 1440 and 390 pixels show both material and idea cards in both languages with no page exception or missing local resource. Wider evaluation of policy upkeep, multiple routes and long-run trade balance remains open.
+
+A separate visual trial raised the political-map aura at Italy and Mediterranean scales. The stronger setting produced conspicuous disconnected color blotches, so it was rejected. The existing map remains in place pending a better cartographic treatment for broad control.

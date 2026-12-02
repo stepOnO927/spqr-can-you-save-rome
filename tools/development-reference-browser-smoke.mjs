@@ -38,6 +38,11 @@ try{
   assert.match(await reference.innerText(),/桨手与舵手训练不足/);
   assert.match(await reference.innerText(),/全国每项研究费用 −3¤ （最低 8¤）/);
   assert.match(await reference.innerText(),/全国每项建筑费用 −2¤ （最低 5¤）/);
+  assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
+  await page.locator('[data-dev-branch="idea"]').click();
+  assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
+  await page.locator('#language').click();
+  assert.match(await page.locator('.dev-tree').innerText(),/Planned merchant cargo into an owned port \+1 per shipment \(maximum 4 per merchant ship\)/);
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
   console.log(JSON.stringify({width,bilingual:true,referenceStayedOpen:true,pageErrors:errors.length,missing:missing.length}));

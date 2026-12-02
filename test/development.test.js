@@ -18,6 +18,30 @@ import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('maritime trade cards state their destination and hull cap in both languages',()=>{
+ const s=newGrandGame('senate');
+ for(const [lang,ideaText,materialText] of [
+  ['en','Planned merchant cargo into an owned port +1 per shipment (maximum 4 per merchant ship)','Planned cargo into owned ports +1 per shipment (maximum 4 per merchant ship)'],
+  ['zh','驶往己方港口的商船计划货量每航次 +1（每艘商船最多 4）','驶往己方港口的商船计划货量每航次 +1（每艘商船最多 4）']
+ ]){
+  assert.ok(ideasPanel(s,lang).includes(ideaText));
+  assert.ok(developmentPanel(s,lang,'material').includes(materialText));
+ }
+ const policies=[['maritime-administration','government'],['commercial-treaties','diplomacy'],['merchant-patronage','economy'],['maritime-cultural-exchange','culture']];
+ const cargo=[];
+ for(let count=0;count<=policies.length;count++){
+  const game=newGrandGame('senate');game.wars=[];game.naval.pirates=[];
+  game.naval.routes=game.naval.routes.filter(route=>route.id==='african-oil');
+  game.naval.fleets=game.naval.fleets.filter(fleet=>fleet.id==='market-africa');
+  for(const [id,slot] of policies.slice(0,count)){game.development.senate.knownIdeas.push(id);game.development.senate.slots[slot].push(id)}
+  advanceNaval(game);
+  const dispatch=game.naval.routes[0].last;
+  assert.equal(dispatch.reason,'enroute');
+  cargo.push(dispatch.cargo);
+ }
+ assert.deepEqual(cargo,[2,3,4,4,4]);
+});
+
 test('recruitment quote uses the local armory discount and warns about recurring needs',()=>{
  const s=newGrandGame('senate'),r=region(s,'roma'),f=s.factions.senate;
  assert.equal(recruitmentQuote(s,r.id).cost,24);
