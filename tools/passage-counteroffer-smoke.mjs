@@ -31,7 +31,7 @@ try{
  await page.reload();
  await page.locator('#mail-open').click();
  await page.locator(`[data-mail-select="${letterId}"]`).click();
- assert.match(await page.locator('.mail-letter').innerText(),/重新请求相同的限区通行/);
+ assert.match(await page.locator('.mail-letter').innerText(),/重新申请相同的限区通行/);
  await page.locator('[data-mail-reply="war_council"]').click();
  assert.match(await page.locator('[data-tab="military"]').getAttribute('class'),/active/);
  await page.locator('#mail-open').click();
