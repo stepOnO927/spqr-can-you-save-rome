@@ -80,6 +80,7 @@ export const physicalStyle={
   'garda-lake-detail':{type:'geojson',data:gardaLakeDetail,attribution:euHydroAttribution},
   'egypt-contours':{type:'geojson',data:egyptContours,attribution:terrainAttribution},
   'italy-contours':{type:'geojson',data:italyContours,attribution:terrainAttribution},
+  'aegean-contours':{type:'geojson',data:{type:'FeatureCollection',features:[]},attribution:terrainAttribution},
   landcover:{type:'raster',tiles:['./landcover/{z}/{x}/{y}.png'],tileSize:256,minzoom:4,maxzoom:6,bounds:[-30,10,65,65],attribution:'Natural Earth II idealized land cover, public domain'}
  },
  layers:[
@@ -125,6 +126,8 @@ export const physicalStyle={
   // polygons can look angular at this scale, so keep their lines secondary.
   {id:'italy-contours-minor',type:'line',source:'italy-contours',minzoom:8.3,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],8.3,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.26]}},
   {id:'italy-contours-major',type:'line',source:'italy-contours',minzoom:8.3,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],8.3,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.34]}},
+  {id:'aegean-contours-minor',type:'line',source:'aegean-contours',minzoom:8.3,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],8.3,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.26]}},
+  {id:'aegean-contours-major',type:'line',source:'aegean-contours',minzoom:8.3,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],8.3,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.34]}},
   {id:'land-wash',type:'fill',source:'land',paint:{'fill-color':'#d6d2b2','fill-opacity':.08}},
   // Archaeological traces of Roman land division and drainage in one study
   // area. The broad dating does not prove any given line existed in 49 BCE.

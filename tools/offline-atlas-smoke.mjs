@@ -34,6 +34,8 @@ assert.equal(physicalStyle.sources['nile-delta'].data.geometry.type,'Polygon');
 assert.ok(physicalStyle.layers.some(layer=>layer.id==='nile-delta-alluvium'));
 assert.ok(physicalStyle.sources['italy-contours'].data.features.length>=900);
 assert.ok(physicalStyle.layers.some(layer=>layer.id==='italy-contours-major'));
+assert.equal(physicalStyle.sources['aegean-contours'].data.features.length,0,'Aegean contours should load on demand');
+assert.ok(physicalStyle.layers.some(layer=>layer.id==='aegean-contours-major'));
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -43,6 +45,7 @@ const external=[];
 const terrainRequests=[];
 const missingTerrain=[];
 const landcoverRequests=[],missingLandcover=[];
+const aegeanContourRequests=[];
 const activeRelief=()=>page.evaluate(async()=>{const {activeReliefLayer}=await import(document.querySelector('script[type="module"]').src);return activeReliefLayer});
 async function selectMapMode(mode){
  if(page.viewportSize().width<=600&&(await page.locator('#brief-toggle').getAttribute('aria-expanded'))==='false')await page.locator('#brief-toggle').click();
@@ -65,6 +68,7 @@ try{
   const pathname=url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname;
   if(pathname.includes('/terrain/'))terrainRequests.push(pathname);
   if(pathname.includes('/landcover/'))landcoverRequests.push(pathname);
+  if(pathname.endsWith('/aegean-contours.js'))aegeanContourRequests.push(pathname);
   const file=resolve(root,'.'+pathname);
   if(!file.startsWith(root+sep)){await route.abort();return}
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
@@ -179,6 +183,7 @@ try{
  assert.deepEqual(missingTerrain,[],'Zoomed Italy requested missing terrain tiles');
  if(process.env.SPQR_ATLAS_ITALY_Z9_SCREENSHOT){await page.waitForTimeout(600);await page.screenshot({path:process.env.SPQR_ATLAS_ITALY_Z9_SCREENSHOT})}
  assert.equal(external.includes('s3.amazonaws.com'),false,'Italy zoom needed network terrain');
+ assert.equal(aegeanContourRequests.length,0,'Italian startup must not download Aegean contour data');
  if(page.viewportSize().width<=600)await page.locator('#brief-toggle').click();
  await selectMapMode('terrain');
  assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Modern shoreline/:/现代海岸线/);
@@ -382,5 +387,17 @@ try{
  await page.waitForTimeout(1000);
  await page.waitForFunction(async()=>{const {map,activeReliefLayer}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&activeReliefLayer==='relief-fine'},null,{timeout:5000});
  assert.equal(await activeRelief(),'relief-fine','Hill shading should return after the map settles');
+ await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.stop();map.jumpTo({center:[23.73,37.98],zoom:9.2})});
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.isSourceLoaded('aegean-contours')&&map.queryRenderedFeatures({layers:['aegean-contours-minor','aegean-contours-major']}).length>0},null,{timeout:30000});
+ // The smoke test reloads the atlas for another campaign. One later view may
+ // already have fetched this module; each page lifetime still imports once.
+ assert.ok(aegeanContourRequests.length>=1&&aegeanContourRequests.length<=2,'Aegean contour data should load on demand without repeated requests');
+ await selectMapMode('terrain');
+ const aegeanLanguage=await page.locator('html').getAttribute('lang');
+ assert.match(await page.locator('.legend').innerText(),aegeanLanguage==='zh-CN'?/现代高程等高线（250–1500米）/:/Modern elevation contours \(250–1500 m\)/);
+ await page.locator('#language').click();
+ assert.match(await page.locator('.legend').innerText(),aegeanLanguage==='zh-CN'?/Modern elevation contours \(250–1500 m\)/:/现代高程等高线（250–1500米）/);
+ if(process.env.SPQR_ATLAS_AEGEAN_SCREENSHOT)await page.screenshot({path:process.env.SPQR_ATLAS_AEGEAN_SCREENSHOT});
+ assert.deepEqual(missingTerrain,[],'Greek close-map zoom requested missing terrain tiles');
  console.log('Offline atlas loaded MapLibre, 121 settlements, Mediterranean terrain through zoom 7 and native zoom 8-9 relief at every settlement anchor.');
 }finally{await browser.close()}

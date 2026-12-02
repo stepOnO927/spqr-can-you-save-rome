@@ -20,7 +20,7 @@ import {mediateCourtDispute} from '../character-system.js?v=83';
 import {nationalBudget} from '../national-budget.js?v=60';
 import {budgetHtml} from '../budget-ui.js?v=63';
 import republicanRoads from '../republican-roads.js?v=1';
-import {physicalStyle} from './physical-style.js?v=70';
+import {physicalStyle} from './physical-style.js?v=71';
 import {addSeaPaper} from './sea-paper.js?v=1';
 import {physicalLabels} from './physical-labels.js?v=17';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
@@ -151,6 +151,20 @@ const initialStyle={...physicalStyle,state:{...physicalStyle.state,activeRelief:
  }};
 })};
 export const map = new maplibregl.Map({container:'map',canvasContextAttributes:{preserveDrawingBuffer:true},center:[12.4,43.2],zoom:5.45,minZoom:3.6,maxZoom:9.2,maxBounds:[[-20,18],[60,58]],attributionControl:{compact:true},style:initialStyle});
+// The packed Greek and Anatolian lines are needed only in close-map views.
+// Keep the initial Mediterranean load small; a single dynamic import serves
+// subsequent pans and language changes once the camera reaches this region.
+let aegeanContoursLoading=null;
+function loadAegeanContours(){
+ if(aegeanContoursLoading||map.getZoom()<8.3||!map.getSource('aegean-contours'))return;
+ const bounds=map.getBounds();
+ if(bounds.getEast()<21.796875||bounds.getWest()>31.640625||bounds.getNorth()<33.72434||bounds.getSouth()>43.06889)return;
+ aegeanContoursLoading=import('./aegean-contours.js?v=1').then(({default:contours})=>{
+  map.getSource('aegean-contours')?.setData(contours);
+ }).catch(error=>{aegeanContoursLoading=null;console.error('Aegean contours could not load',error)});
+}
+map.on('load',loadAegeanContours);
+map.on('moveend',loadAegeanContours);
 map.on('load',()=>addSeaPaper(map));
 function updateAttributionLabel(){
  const summary=document.querySelector('#map .maplibregl-ctrl-attrib-button');
@@ -684,7 +698,7 @@ function renderTerrainLegend(){
  if(poRomanNearby)items.splice(1,0,['#587d78',lang==='zh'?'罗马时期排水痕迹（年代范围较宽）':'Roman drainage traces (broad date)',true]);
  if(fucinoNearby)items.splice(1,0,['#5b9093',lang==='zh'?'富奇诺湖（排干前示意）':'Fucino Lake (pre-drainage model)'],['#e3e2c8',lang==='zh'?'古湖岸参考线（不确定）':'Approximate ancient lakeshore',true]);
  if(egyptNearby)items.splice(1,0,['#829a72',lang==='zh'?'尼罗河三角洲低地（示意）':'Nile Delta lowland (schematic)'],['#785f49',lang==='zh'?'现代高程等高线（10–200米）':'Modern elevation contours (10–200 m)']);
- if(!poNearby&&map.getZoom()>=8.3&&center.lng>=8.4&&center.lng<=16.9&&center.lat>=39.9&&center.lat<=47.5)items.splice(1,0,['#60604b',lang==='zh'?'现代高程等高线（250–1500米）':'Modern elevation contours (250–1500 m)']);
+ if(!poNearby&&map.getZoom()>=8.3&&((center.lng>=8.4&&center.lng<=16.9&&center.lat>=39.9&&center.lat<=47.5)||(center.lng>=21.796875&&center.lng<=31.640625&&center.lat>=33.72434&&center.lat<=43.06889)))items.splice(1,0,['#60604b',lang==='zh'?'现代高程等高线（250–1500米）':'Modern elevation contours (250–1500 m)']);
  document.querySelector('.legend').innerHTML=items.map(([color,label,dashed])=>`<span><b class="swatch" style="background:${dashed?`repeating-linear-gradient(90deg,${color} 0 4px,transparent 4px 7px)`:color}"></b>${label}</span>`).join('');
  refreshMapNote();
 }
