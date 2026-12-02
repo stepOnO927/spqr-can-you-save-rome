@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.SP
 try{
  for(const width of [1440,390])for(const language of ['en','zh'])for(const surface of ['campaign','atlas']){
   const state=newGrandGame('senate');
-  state.regions.find(site=>site.id==='roma').buildings.push('armory');
+  state.regions.find(site=>site.id==='roma').buildings.push('armory','training-camp');
   state.factions.senate.treasury=21;
   const context=await browser.newContext({viewport:{width,height:900}}),errors=[],missing=[];
   await context.addInitScript(({state,language,surface})=>{
@@ -43,9 +43,12 @@ try{
   await button.click();
   await button.waitFor({state:'visible'});
   assert.equal(await button.isDisabled(),true,'the spent 21 treasury must disable another order');
+  const newArmy=page.locator('[data-army^="levy"]').first();await newArmy.waitFor();
+  await newArmy.evaluate(element=>element.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+  assert.match(await detail.innerText(),language==='zh'?/士气[^\d]{0,30}62|62[^\d]{0,30}士气/:/Morale[^\d]{0,30}62|62[^\d]{0,30}Morale/,'the real UI should show 62 morale for a local camp recruit');
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
-  console.log(JSON.stringify({surface,width,language,cost:21,recurringWarning:true,discountedOrder:true,pageErrors:0,missing:0}));
+  console.log(JSON.stringify({surface,width,language,cost:21,recruitMorale:62,recurringWarning:true,discountedOrder:true,pageErrors:0,missing:0}));
   await context.close();
  }
 }finally{await browser.close()}

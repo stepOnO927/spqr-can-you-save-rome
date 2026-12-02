@@ -67,6 +67,33 @@ test('recruitment quote uses the local armory discount and warns about recurring
  assert.equal(recruit(unavailable,'roma'),false);
 });
 
+test('training camp and armory help only recruits raised at their own site',()=>{
+ const opening=newGrandGame('senate'),built=structuredClone(opening),f=built.factions.senate;
+ f.treasury=500;f.manpower=20000;f.food=100;
+ region(built,'roma').buildings.push('training-camp','armory');
+ assert.equal(recruitmentQuote(opening,'roma').cost,24);
+ assert.equal(recruitmentQuote(built,'roma').cost,21);
+ assert.equal(recruitmentQuote(built,'italiaS').cost,24);
+ const before=built.armies.length;
+ assert.equal(recruit(built,'roma'),true);
+ assert.equal(recruit(built,'italiaS'),true);
+ assert.deepEqual(built.armies.slice(before).map(army=>[army.region,army.morale]),[['roma',62],['italiaS',58]]);
+ const saved=upgradeSave(structuredClone(built));
+ assert.equal(recruitmentQuote(saved,'roma').cost,21);
+ const national=structuredClone(saved),ideas=development(national,'senate');
+ ideas.knownIdeas.push('legion-training');ideas.slots.military[0]='legion-training';
+ const next=national.armies.length;
+ assert.equal(recruit(national,'roma'),true);
+ assert.equal(recruit(national,'italiaS'),true);
+ assert.deepEqual(national.armies.slice(next).map(army=>[army.region,army.morale]),[['roma',68],['italiaS',64]],'national and local training add at recruitment');
+ assert.match(developmentPanel(built,'en','material'),/Starting morale for armies raised here \+4/);
+ assert.match(developmentPanel(built,'zh','material'),/在此地新征军队的初始士气 \+4/);
+ assert.match(developmentPanel(built,'en','material'),/Recruitment cost here −3¤ \(minimum 12¤\)/);
+ assert.match(developmentPanel(built,'zh','material'),/在此地征兵费用 −3¤ （最低 12¤）/);
+ assert.match(ideasPanel(national,'en'),/Starting morale for newly raised armies nationwide \+6/);
+ assert.match(ideasPanel(national,'zh'),/全国新征军队的初始士气 \+6/);
+});
+
 test('stability buildings disclose their separate capped local integration effect',()=>{
  const base=newGrandGame('senate');base.wars=[];
  const site=region(base,'roma');assert.equal(site.owner,'senate');
