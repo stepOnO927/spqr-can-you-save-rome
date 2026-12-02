@@ -56,11 +56,15 @@ try{
   await page.locator('#political').click();
  }
  await page.setViewportSize({width:390,height:844});
+ await page.waitForFunction(()=>document.querySelectorAll('#map-svg .sea-name').length===0);
  for(const language of ['zh','en']){
   if(language==='en')await page.locator('#lang').click();
   assert.equal(await page.locator('#map-svg').isVisible(),true);
   // The mobile map intentionally omits basin-wide sea names for close Italian labels.
   assert.deepEqual(await page.locator('#map-svg .sea-name').allTextContents(),[]);
+  await page.locator('#lang').hover();
+  const buttonColors=await page.locator('#lang').evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color}));
+  assert.deepEqual(buttonColors,{background:'rgb(209, 195, 161)',color:'rgb(86, 56, 43)'});
   await page.screenshot({path:resolve(root,`outputs/main-map-sea-mobile-${language}.png`)});
  }
  assert.deepEqual(errors,[]);

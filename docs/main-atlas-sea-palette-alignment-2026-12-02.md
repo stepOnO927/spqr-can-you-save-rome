@@ -13,3 +13,7 @@ The main sea now grades `#34717a` → `#2b626d` → `#24545f`. The atlas's `#2b6
 - Inspected before/after main-map captures and the current atlas at the same sea basin. The water tones are closer, with the coast still readable in political and terrain modes.
 - `node tools/main-map-sea-label-smoke.mjs` passed. In English and Chinese at 1440 px, Mediterranean and Black Sea labels remained on water in both modes and there were no page errors. At 390 px, the mobile Italian close map remained visible in both languages; its overview sea names are intentionally absent at that zoom.
 - This is a restrained color correction. Whole-basin relief, cartographic labels, historical pass coverage and long-session atlas performance remain open in `OPEN_WORK.md`.
+
+## Mobile follow-up
+
+The 390 px screenshot exposed a separate header contrast bug: the language button inherited a dark hover background from the old header while the new parchment header uses dark text. Hovering made its label hard to read. The new hover state uses a lighter parchment fill with the same dark text; the browser smoke checks both computed colors and the screenshot in English and Chinese. The resize check now waits for the close map to render before asserting that overview sea names are absent.
