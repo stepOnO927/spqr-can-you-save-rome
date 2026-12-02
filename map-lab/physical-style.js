@@ -15,7 +15,7 @@ import ravennaLandforms from './ravenna-paleolandforms.js?v=1';
 import poRomanDrainage from './po-plain-roman.js?v=1';
 import historical from '../historical-territories.js';
 import egyptContours from './egypt-contours.js?v=1';
-import italyContours from './italy-contours.js?v=1';
+import italyContours from './italy-contours.js?v=2';
 
 // Natural Earth's seven-vertex, unnamed western delta line reads as a
 // surveyed straight canal at local scale. The separately named Rosetta and
@@ -123,8 +123,8 @@ export const physicalStyle={
   {id:'egypt-contours-major',type:'line',source:'egypt-contours',minzoom:8.25,filter:['>=',['get','height'],50],paint:{'line-color':'#785f49','line-width':['interpolate',['linear'],['zoom'],8.25,.7,9.2,1.05],'line-opacity':.2}},
   // Modern DEM elevation creates the contour shapes; the sparse source
   // polygons can look angular at this scale, so keep their lines secondary.
-  {id:'italy-contours-minor',type:'line',source:'italy-contours',minzoom:8.3,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],8.3,.35,9.2,.65],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.11]}},
-  {id:'italy-contours-major',type:'line',source:'italy-contours',minzoom:8.3,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],8.3,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.14]}},
+  {id:'italy-contours-minor',type:'line',source:'italy-contours',minzoom:8.3,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],8.3,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.26]}},
+  {id:'italy-contours-major',type:'line',source:'italy-contours',minzoom:8.3,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],8.3,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.34]}},
   {id:'land-wash',type:'fill',source:'land',paint:{'fill-color':'#d6d2b2','fill-opacity':.08}},
   // Archaeological traces of Roman land division and drainage in one study
   // area. The broad dating does not prove any given line existed in 49 BCE.

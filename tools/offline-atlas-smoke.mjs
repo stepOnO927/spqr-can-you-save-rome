@@ -32,7 +32,7 @@ assert.deepEqual(physicalStyle.sources['elevation-fine'].bounds,[-20,18,60,58]);
 assert.deepEqual(physicalStyle.sources['elevation-aegean-higher'].bounds,[21.9,34,31,43]);
 assert.equal(physicalStyle.sources['nile-delta'].data.geometry.type,'Polygon');
 assert.ok(physicalStyle.layers.some(layer=>layer.id==='nile-delta-alluvium'));
-assert.ok(physicalStyle.sources['italy-contours'].data.features.length>=100);
+assert.ok(physicalStyle.sources['italy-contours'].data.features.length>=900);
 assert.ok(physicalStyle.layers.some(layer=>layer.id==='italy-contours-major'));
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
@@ -220,9 +220,9 @@ try{
  const visibleContours=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.queryRenderedFeatures({layers:['italy-contours-minor','italy-contours-major']}).length});
  assert.ok(visibleContours>0,'Modern Italy contour lines should render around Ariminum');
  const italyLegendLanguage=await page.locator('html').getAttribute('lang');
- assert.match(await page.locator('.legend').innerText(),italyLegendLanguage==='zh-CN'?/现代高程等高线（500–1500米）/:/Modern elevation contours \(500–1500 m\)/);
+ assert.match(await page.locator('.legend').innerText(),italyLegendLanguage==='zh-CN'?/现代高程等高线（250–1500米）/:/Modern elevation contours \(250–1500 m\)/);
  await page.locator('#language').click();
- assert.match(await page.locator('.legend').innerText(),italyLegendLanguage==='zh-CN'?/Modern elevation contours \(500–1500 m\)/:/现代高程等高线（500–1500米）/);
+ assert.match(await page.locator('.legend').innerText(),italyLegendLanguage==='zh-CN'?/Modern elevation contours \(250–1500 m\)/:/现代高程等高线（250–1500米）/);
  await page.locator('#language').click();
  await selectMapMode('political');
  if(process.env.SPQR_ATLAS_OBJECTIVE_SCREENSHOT)await page.screenshot({path:process.env.SPQR_ATLAS_OBJECTIVE_SCREENSHOT});
