@@ -29,6 +29,8 @@ const effectNames={treasury:['Treasury / month','国库 / 月'],food:['Food / mo
 const enzh=(zh,en,cn)=>zh?cn:en;
 const buildingMaterialNames={stone:['stone','石材'],timber:['timber','木材'],metal:['metal','金属']};
 function effectsText(e,zh,national=false,buildingId=null){return Object.entries(e||{}).filter(([,value])=>value!==0).map(([key,value])=>{
+ if(key==='researchDiscount')return `<span class="dev-effect positive">${zh?'全国每项研究费用':'Cost of each research project nationwide'} −${value}¤ ${zh?'（最低 8¤）':'(minimum 8¤)'}</span>`;
+ if(key==='constructionDiscount')return `<span class="dev-effect positive">${zh?'全国每项建筑费用':'Cost of each building project nationwide'} −${value}¤ ${zh?'（最低 5¤）':'(minimum 5¤)'}</span>`;
  if(key==='march'&&buildingId==='bridge')return `<span class="dev-effect positive">${zh?'相连河道渡口：行军延误最多减少1个月':'Connected river crossing: up to 1 month less march delay'}</span>`;
  if(key==='march'&&national)return `<span class="dev-effect positive">${zh?'较长陆路行程：最多缩短1个月（至少1个月）':'Longer land leg: up to 1 month less travel (minimum 1 month)'}</span>`;
  if(key==='siegeReduction'&&buildingId==='siege-workshop')return `<span class="dev-effect positive">${zh?'从此作坊出发，进入设防领土时：围攻最多缩短1个月（至少1个月）':'Departing this workshop into a fortified territory: up to 1 month less siege time (minimum 1 month)'}</span>`;

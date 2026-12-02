@@ -197,8 +197,8 @@ test('national effect totals omit nonexistent discounts and show completed build
  assert.match(ideasPanel(state,'zh'),/尚无生效的国家加成/);
  const city=region(state,'roma');city.buildings.push('library');
  assert.equal(activeEffects(state,'senate').researchDiscount,3);
- assert.match(ideasPanel(state,'en'),/Research discount \+3/);
- assert.match(ideasPanel(state,'zh'),/研究折扣 \+3/);
+ assert.match(ideasPanel(state,'en'),/Cost of each research project nationwide −3¤ \(minimum 8¤\)/);
+ assert.match(ideasPanel(state,'zh'),/全国每项研究费用 −3¤ （最低 8¤）/);
  assert.doesNotMatch(ideasPanel(state,'en'),/No active national effects yet/);
 });
 

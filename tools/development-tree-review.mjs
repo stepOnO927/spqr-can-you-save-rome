@@ -21,6 +21,7 @@ try{
  await page.locator('[data-tab="development"]').click();
  await page.locator('.dev-tree-links path[data-from="water-control"][data-to="urban-drainage"]').waitFor();
  await page.locator('.dev-reference summary').click();
+ if(!/Cost of each research project nationwide −3¤ \(minimum 8¤\)/.test(await page.locator('.dev-reference').innerText())||!/Cost of each building project nationwide −2¤ \(minimum 5¤\)/.test(await page.locator('.dev-reference').innerText()))throw Error('English nationwide discount scope is missing from building references');
  const buildingArt=await page.locator('.dev-reference-art svg').evaluateAll(arts=>arts.map(art=>art.outerHTML));
  if(buildingArt.length!==33||new Set(buildingArt).size!==33)throw Error('Building encyclopedia illustrations are missing or repeated');
  const milestone=await page.locator('[data-building-reference="milestone"]').textContent();
@@ -63,6 +64,10 @@ try{
  await page.locator('[data-tree-zoom="out"]').click();
  const afterZoom=await page.locator('.dev-tree-links path[data-from="legion-training"][data-to="reserve-mobilization"]').getAttribute('d');
  await page.locator('#lang').click();
+ await page.locator('[data-dev-branch="material"]').click();
+ await page.locator('.dev-reference summary').click();
+ if(!/全国每项研究费用 −3¤ （最低 8¤）/.test(await page.locator('.dev-reference').innerText())||!/全国每项建筑费用 −2¤ （最低 5¤）/.test(await page.locator('.dev-reference').innerText()))throw Error('Chinese nationwide discount scope is missing from building references');
+ await page.locator('.dev-reference summary').click();
  await page.locator('[data-dev-branch="idea"]').click();
  if(!/军事与训练/.test(await page.locator('[data-dev-jump="military"]').innerText()))throw Error('Chinese idea navigation is not translated');
  if(!/博斯普鲁斯谷物统筹[\s\S]*博斯普鲁斯文化港口/.test(await page.locator('#tech-bosporan-grain-stewardship').textContent()))throw Error('Chinese Bosporan policy is absent from the idea tree');
