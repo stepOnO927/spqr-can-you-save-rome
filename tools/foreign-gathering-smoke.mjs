@@ -32,6 +32,25 @@ try{
  assert.match(await calendar.innerText(),/聚会日程与记录.*公民典礼邀请.*典礼与外交交谈/s);
  assert.match(await calendar.innerText(),/其他具名宾客：.+/);
  assert.equal(await calendar.locator('.social-gathering').count(),1);
+ const metGuestName=await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.month=6;initializeCursus(state);
+  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
+  state.year=Math.floor((invitation.arrival-1)/12);state.month=invitation.arrival-state.year*12;advanceMail(state);
+  if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('delegate reply failed');
+  const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});if(!trip.ok)throw Error('delegate travel failed');
+  for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+  state.year=Math.floor((invitation.context.date-1)/12);state.month=invitation.context.date-state.year*12;advanceMail(state);
+  const event=state.mail.events.find(e=>e.id==='invitation:'+invitation.id);
+  if(event.status!=='held'||!event.attendedCourtGuests?.length)throw Error('court guests did not meet');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return invitation.context.courtGuests.find(row=>row.id===event.attendedCourtGuests[0]).name[1];
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/其他具名宾客：.+（到场）/);
+ assert.ok((await page.locator('.social-network-group').filter({hasText:'跨国个人联系'}).innerText()).includes(metGuestName));
  assert.deepEqual(errors,[]);
- console.log('A delivered foreign invitation, named delegate and venue appear in the campaign mailbox and Map Lab calendar.');
+ console.log('A delivered foreign invitation and held gathering show named court guests and dated personal contacts in the campaign and Map Lab.');
 }finally{await browser.close()}

@@ -970,6 +970,19 @@ export function advanceMail(s, actions = {}) {
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
       bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
       event.attendedCourtGuests=(event.courtGuests||[]).filter(row=>row?.id!==host.id&&row.id!==participant.id&&presentAtGathering(s,s.world.characters[row.id],event.venue,hostFaction)).map(row=>row.id);
+      if(foreign){
+        const ownName=s.world.dynasties?.catalog?.[participant.id]?.name||CHARACTER_CATALOG[participant.id]?.name;
+        // A held gathering is a dated personal contact, without a second
+        // audience request, courier, or claim about later foreign conditions.
+        const recordContact=(id,reportedName)=>{
+          if(!Array.isArray(reportedName)||reportedName.length!==2||s.meetings.some(m=>m.sourceEvent===event.id&&m.target===id))return;
+          s.meetings.push({actor:s.player,person:participant.id,target:id,targetFaction:hostFaction,source:'gathering',sourceEvent:event.id,
+            reportedName:[...reportedName],observedName:[...reportedName],...(Array.isArray(ownName)&&ownName.length===2?{observedPersonName:[...ownName]}:{}),
+            location:event.venue,status:'met',year:s.year,month:s.month,resolvedYear:s.year,resolvedMonth:s.month,contactCredit:1});
+        };
+        recordContact(host.id,original?.senderName||name(host.id));
+        if(!event.privateMeeting)for(const id of event.attendedCourtGuests)recordContact(id,event.courtGuests.find(row=>row.id===id)?.name);
+      }
       if(!event.privateMeeting)for(const id of event.attendedCourtGuests){
         const otherKey=pair(id,participant.id),otherBond=s.world.personalRelations[otherKey]||{trust:0,meetings:0};
         otherBond.trust=Math.min(100,otherBond.trust+1);otherBond.meetings++;otherBond.lastYear=s.year;otherBond.lastMonth=s.month;s.world.personalRelations[otherKey]=otherBond;

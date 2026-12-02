@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js';
 import {advanceMail,gatheringPlan,receivedMail,replyToLetter} from '../epistulae.js';
 import {advancePersonalDiplomacy,startPersonTravel} from '../personal-diplomacy.js';
-import {visibleGatherings} from '../map-lab/social-network.js';
+import {visibleGatherings,visibleSocialLinks} from '../map-lab/social-network.js';
+import {personalDiplomaticCredit} from '../personal-diplomacy.js';
+import {visiblePersonName} from '../person-knowledge.js';
+import {advanceMailReports} from '../mail-reports.js';
 import {initializeCursus} from '../cursus-honorum.js';
 import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-memory.js';
 import {checkAgreement} from '../agreements.js';
@@ -57,6 +60,12 @@ test('only announced court guests physically present meet the delegate, and thei
  const event=state.mail.events.find(e=>e.id===eventId),visible=visibleGatherings(state)[0];
  assert.equal(event.status,'held');assert.ok(!event.attendedCourtGuests.includes(absent.id));
  assert.deepEqual(new Set(event.attendedCourtGuests),new Set(announced.slice(1).map(row=>row.id)));
+ const contacts=state.meetings.filter(m=>m.sourceEvent===eventId);
+ assert.deepEqual(new Set(contacts.map(m=>m.target)),new Set(['cleopatra',...announced.slice(1).map(row=>row.id)]));
+ assert.ok(contacts.every(m=>m.status==='met'&&m.person==='lepidus'&&m.location==='egypt'&&m.contactCredit===1));
+ assert.equal(personalDiplomaticCredit(state,'caesar','egypt'),1);
+ assert.equal(visibleSocialLinks(state).filter(link=>link.kind==='contact'&&link.from==='lepidus').length,contacts.length);
+ assert.deepEqual(visiblePersonName(state,'caesar',announced[1].id),announced[1].name);
  assert.equal(state.world.personalRelations[[absent.id,'lepidus'].sort().join(':')]?.meetings,undefined);
  for(const id of event.attendedCourtGuests)assert.equal(state.world.personalRelations[[id,'lepidus'].sort().join(':')].meetings,1);
  assert.equal(visible.courtGuests.find(row=>row.id===absent.id).attended,false);
@@ -64,7 +73,11 @@ test('only announced court guests physically present meet the delegate, and thei
  const followup=state.mail.messages.find(m=>m.context?.kind==='invitation_result'&&m.threadId===letter.threadId);
  assert.ok(followup);assert.ok(!followup.body[0].includes(absent.name[0]));
  for(const row of announced.slice(1))assert.ok(followup.body[0].includes(row.name[0]));
+ advanceMailReports(state);assert.equal(state.mail.messages.filter(m=>m.context?.kind==='personal_audience_result').length,0,'the gathering already has its own follow-up');
  advanceMail(state);assert.equal(state.world.personalRelations[[announced[1].id,'lepidus'].sort().join(':')].meetings,1);
+ state=upgradeSave(structuredClone(state));state.world.dynasties.catalog[announced[1].id].name=['Later private name','后来的秘密姓名'];
+ assert.deepEqual(visiblePersonName(state,'caesar',announced[1].id),announced[1].name,'a later hidden name cannot rewrite the observed encounter');
+ at(state,event.date+37);assert.equal(personalDiplomaticCredit(state,'caesar','egypt'),0,'the diplomatic access bonus expires');
 });
 
 test('a delegate can travel by the normal route and a completed gathering affects both contacts and diplomacy',()=>{
@@ -101,6 +114,7 @@ test('a private meeting changes reported alignment when the host and ruler meet'
  at(state,letter.context.date);advanceMail(state);
  assert.equal(state.mail.events.at(-1).status,'held');
  assert.equal(contact.relationship.alignment,before+2);
+ assert.deepEqual(state.meetings.filter(m=>m.sourceEvent===state.mail.events.at(-1).id).map(m=>m.target),['cleopatra'],'a private conversation creates no other guest contact');
 });
 
 test('a held scholarly gathering improves professional cooperation',()=>{
