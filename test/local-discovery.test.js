@@ -45,6 +45,18 @@ test('one traveler report brings one limited local sighting rather than identify
  assert.ok(localDiscoveryLevel(s,'caesar',tribe.id)<=3);
 });
 
+test('a second delivered village report can identify a previously contacted community',()=>{
+ const s=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1}),theater=s.regions.find(r=>r.id==='hispaniaN');
+ const village=theater.localEntities.find(e=>e.type==='village');
+ assert.equal(localDiscoveryLevel(s,'caesar',village.id),1);
+ for(let round=0;round<2;round++){
+  assert.equal(requestControlReport(s,theater.id).ok,true);s.world.intelSeed=1000;
+  for(let month=2+round*4;month<=5+round*4;month++){s.month=month;advanceControlScouts(s)}
+  assert.equal(s.controlScouts[0].status,'complete');
+  assert.equal(localDiscoveryLevel(s,'caesar',village.id),round+2);
+ }
+});
+
 test('physical arrival surveys local places without broadcasting them to rivals',()=>{
  const s=newGame('caesar');observeArrival(s,'caesar','syria');
  assert.equal(localDiscoveryLevel(s,'caesar','commagene'),4);

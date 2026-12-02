@@ -89,7 +89,7 @@ export function advanceControlScouts(s){
    if(r?.owner!==op.actor&&(!report||sealed.year*12+sealed.month>=report.year*12+report.month))s.controlKnowledge[op.actor][op.region]=sealed;
    // A theater report carries one local sighting, not a full census of every
    // court, village and wilderness site in the area.
-   const sightings=(r?.localEntities||[]).map(entity=>({entity,level:entity.type==='wilderness'?1:entity.type==='village'?2:3})).filter(({entity,level})=>localDiscoveryLevel(s,op.actor,entity.id)<level);
+   const sightings=(r?.localEntities||[]).map(entity=>({entity,level:entity.type==='wilderness'?1:entity.type==='village'?(localDiscoveryLevel(s,op.actor,entity.id)<2?2:3):3})).filter(({entity,level})=>localDiscoveryLevel(s,op.actor,entity.id)<level);
    if(sightings.length){const {entity,level}=sightings[Math.floor(random(s)*sightings.length)];recordLocalDiscovery(s,op.actor,entity.id,level,'travelers')}
    if(op.actor===s.player)log(s,'A traveler control report arrived; it is unverified and may be outdated.','收到一份商旅控制报告；未经核实，且可能过时。');
   }
