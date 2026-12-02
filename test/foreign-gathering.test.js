@@ -27,6 +27,8 @@ function invited(year=null){
 test('a foreign invitation has a fixed venue, date, guest and activity without exposing later host movement',()=>{
  const {state,letter}=invited(),date=letter.context.date;
  assert.ok(date>letter.arrival);assert.match(letter.body[0],/Cleopatra.*Caesar.*Alexandrian theater.*Guests:.*Activity:/);
+ assert.ok(letter.context.courtGuests.length>=1,'an available adult from the host court is named');
+ assert.ok(letter.context.courtGuests.every(row=>letter.body[0].includes(row.name[0])&&letter.body[1].includes(row.name[1])));
  state.world.characters.cleopatra.location='egyptUpper';
  assert.deepEqual([gatheringPlan(state,letter).date,gatheringPlan(state,letter).venue],[date,'egypt']);
  assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
@@ -36,7 +38,33 @@ test('a foreign invitation has a fixed venue, date, guest and activity without e
  assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),0,'the host has not received the answer yet');
  const event=state.mail.events.at(-1);assert.deepEqual([event.date,event.venue,event.hostFaction],[date,'egypt','egypt']);
  const visible=visibleGatherings(state);assert.equal(visible.length,1);assert.deepEqual(visible[0].activity,letter.context.activity);
+ assert.deepEqual(visible[0].courtGuests.map(row=>row.name),letter.context.courtGuests.map(row=>row.name));
  at(state,date);advanceMail(state);assert.equal(event.status,'missed');assert.equal(state.relations['caesar:egypt']||0,0);
+});
+
+test('only announced court guests physically present meet the delegate, and their names survive a save',()=>{
+ let {state,letter}=invited();
+ const announced=structuredClone(letter.context.courtGuests),absent=announced[0];
+ assert.ok(announced.length>=2);
+ assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
+ const eventId='invitation:'+letter.id;
+ state.world.characters[absent.id].location='egyptUpper';
+ const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});assert.equal(trip.ok,true);
+ for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+ state=upgradeSave(structuredClone(state));letter=state.mail.messages.find(m=>m.id===letter.id);
+ assert.deepEqual(letter.context.courtGuests,announced);
+ at(state,letter.context.date);advanceMail(state);
+ const event=state.mail.events.find(e=>e.id===eventId),visible=visibleGatherings(state)[0];
+ assert.equal(event.status,'held');assert.ok(!event.attendedCourtGuests.includes(absent.id));
+ assert.deepEqual(new Set(event.attendedCourtGuests),new Set(announced.slice(1).map(row=>row.id)));
+ assert.equal(state.world.personalRelations[[absent.id,'lepidus'].sort().join(':')]?.meetings,undefined);
+ for(const id of event.attendedCourtGuests)assert.equal(state.world.personalRelations[[id,'lepidus'].sort().join(':')].meetings,1);
+ assert.equal(visible.courtGuests.find(row=>row.id===absent.id).attended,false);
+ assert.ok(visible.courtGuests.filter(row=>row.attended).length===announced.length-1);
+ const followup=state.mail.messages.find(m=>m.context?.kind==='invitation_result'&&m.threadId===letter.threadId);
+ assert.ok(followup);assert.ok(!followup.body[0].includes(absent.name[0]));
+ for(const row of announced.slice(1))assert.ok(followup.body[0].includes(row.name[0]));
+ advanceMail(state);assert.equal(state.world.personalRelations[[announced[1].id,'lepidus'].sort().join(':')].meetings,1);
 });
 
 test('a delegate can travel by the normal route and a completed gathering affects both contacts and diplomacy',()=>{
@@ -58,7 +86,7 @@ test('a delegate can travel by the normal route and a completed gathering affect
  assert.equal(contact.relationship.familiarity,(prior.relationship.familiarity??prior.trust+10)+3);
  assert.equal(contact.relationship.respect,(prior.relationship.respect??40)+1);
  assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),3);
- assert.equal(personalMemoryAdjustment(state,'lepidus','egypt'),2);
+ assert.equal(personalMemoryAdjustment(state,'lepidus','egypt'),2+event.attendedCourtGuests.length);
  state.relations['caesar:egypt']=8;
  const withoutMemory=structuredClone(state);withoutMemory.world.politicalMemories=[];
  assert.equal(checkAgreement(withoutMemory,'caesar','egypt','trade',{recipientReview:true,credentials:{credibility:100}}).ok,false);

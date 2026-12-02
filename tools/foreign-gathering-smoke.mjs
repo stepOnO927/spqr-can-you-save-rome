@@ -20,6 +20,7 @@ try{
  await page.reload();await page.locator('#mail-open').click();
  await page.locator('[data-mail-select]').filter({hasText:'公民典礼邀请'}).click();
  assert.match(await page.locator('.mail-letter').innerText(),/克娄巴特拉.*凯撒.*活动/);
+ assert.match(await page.locator('.mail-letter').innerText(),/宾客：主人、.+与贵方统治者/);
  assert.match(await page.locator('.mail-letter').innerText(),/预计安排.*亚历山大/);
  await page.locator('#mail-representative').selectOption('lepidus');
  await page.locator('[data-mail-reply="representative"]').click();
@@ -29,6 +30,7 @@ try{
  await page.locator('#social-network').click();
  const calendar=page.locator('.social-calendar');
  assert.match(await calendar.innerText(),/聚会日程与记录.*公民典礼邀请.*典礼与外交交谈/s);
+ assert.match(await calendar.innerText(),/其他具名宾客：.+/);
  assert.equal(await calendar.locator('.social-gathering').count(),1);
  assert.deepEqual(errors,[]);
  console.log('A delivered foreign invitation, named delegate and venue appear in the campaign mailbox and Map Lab calendar.');
