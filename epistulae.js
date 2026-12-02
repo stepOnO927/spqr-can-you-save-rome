@@ -6,6 +6,7 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG,ageRange} from './characters.js?v=world-main-merge-1';
 import {AGREEMENT_TYPES,checkAgreement,neutralityConflicts,neutralityBlocksAid} from './agreements.js?v=world-main-merge-1';
 import {formatChronicleEntry} from './chronicle.js?v=world-main-merge-1';
+import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 import {initializePersonnel,applyWarPersonnel} from './epistulae-personnel.js?v=world-main-merge-1';
 import {fictionalPortraitKey,observedFictionalPortrait} from './portrait-registry.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
@@ -24,8 +25,8 @@ const pair = (a, b) => [a, b].sort().join(':');
 const atWar = (s, a, b) => (s.wars || []).some(w => w.includes(a) && w.includes(b));
 // A stored theater is the last known position while a person travels or marches.
 // It must not be treated as physical attendance at a gathering.
-function presentAtGathering(s,person,venue){
-  return !!venue&&!!person?.alive&&person.faction===s.player&&!person.missing&&!person.travel&&
+function presentAtGathering(s,person,venue,faction=s.player){
+  return !!venue&&!!person?.alive&&person.faction===faction&&!person.missing&&!person.travel&&
     !['seriously_ill','dying','deceased','incapacitated'].includes(person.health)&&person.location===venue&&
     !(s.armies||[]).some(a=>a.characterId===person.id&&a.move);
 }
@@ -81,17 +82,23 @@ export function courierMonths(s, source, destination, urgent = false) {
 // Only the player's own known, stationary people are offered as delegates.
 // Recompute at confirmation so a stale selection cannot silently switch people.
 export function gatheringPlan(s,m){
-  if(m?.context?.kind!=='banquet'||m.recipient!==s.player||m.senderFaction!==s.player)return null;
+  if(!['banquet','foreign_gathering'].includes(m?.context?.kind)||m.recipient!==s.player)return null;
+  const foreign=m.context.foreign===true||m.context.kind==='foreign_gathering';
+  if(!foreign&&m.senderFaction!==s.player)return null;
+  if(foreign&&(m.senderFaction===s.player||!s.regions.some(r=>r.id===m.context.region)||!Number.isInteger(m.context.date)||m.context.date<=monthIndex(s.year,s.month)))return null;
   const host=s.world?.characters?.[m.senderId],guest=s.world?.characters?.[m.context.leader];
   const knownLocation=p=>p?.alive&&p.faction===s.player&&!p.missing&&!p.travel&&p.location&&
     !(s.armies||[]).some(a=>a.characterId===p.id&&a.move);
-  if(!knownLocation(host)||!knownLocation(guest)||host.id===guest.id||!s.regions.some(r=>r.id===host.location)||!s.regions.some(r=>r.id===guest.location))return null;
-  const date=monthIndex(s.year,s.month)+courierMonths(s,guest.location,host.location);
+  // A received foreign invitation discloses its venue, not the host's present position.
+  if((!foreign&&!knownLocation(host))||!knownLocation(guest)||(!foreign&&host.id===guest.id)||!s.regions.some(r=>r.id===guest.location))return null;
+  const venue=foreign?m.context.region:host.location;
+  if(!s.regions.some(r=>r.id===venue))return null;
+  const date=foreign?m.context.date:monthIndex(s.year,s.month)+courierMonths(s,guest.location,venue);
   const identified=p=>{const id=p?.id,entry=CHARACTER_CATALOG[id],saved=s.world?.dynasties?.catalog?.[id];return typeof id==='string'&&Array.isArray(entry?.name)&&entry.name.length>=2&&entry.name.every(x=>typeof x==='string'&&x.trim())&&(!id.startsWith('fictional:')||(saved?.fictional&&Array.isArray(saved.name)&&JSON.stringify(saved.name)===JSON.stringify(entry.name)))};
   const oldEnough=p=>{if(p.id.startsWith('fictional:')){const birth=s.world.dynasties?.catalog?.[p.id]?.birth;return Number.isFinite(p.birthYear)&&Array.isArray(birth)&&birth.length===2&&birth.every(Number.isFinite)&&s.year-Math.max(...birth)-1>=16}const age=ageRange(p.id,s.year);return age?age[0]>=16:true};
-  const candidates=Object.values(s.world.characters).filter(p=>p.id!==guest.id&&p.id!==host.id&&identified(p)&&oldEnough(p)&&presentAtGathering(s,p,guest.location)&&
+  const candidates=Object.values(s.world.characters).filter(p=>p.id!==guest.id&&p.id!==m.senderId&&identified(p)&&oldEnough(p)&&presentAtGathering(s,p,guest.location)&&
     !(s.mail?.events||[]).some(e=>e.status==='scheduled'&&e.date===date&&e.participantId===p.id)).map(p=>p.id);
-  return {date,venue:host.location,candidates};
+  return {date,venue,candidates};
 }
 
 export function sendLetter(s, spec) {
@@ -363,9 +370,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     }
   } else if(m.context?.kind==='mediation'&&choice==='mediate'){
     ok=requestMediation(s,s.player,m.senderFaction).ok===true;
-  } else if (m.context?.kind === 'banquet') {
+  } else if (['banquet','foreign_gathering'].includes(m.context?.kind)) {
+    const foreign=m.context.foreign===true||m.context.kind==='foreign_gathering';
     const host=s.world.characters[m.senderId],guest=s.world.characters[m.context.leader];
-    if (!host?.alive || !guest?.alive) return {ok:false,reason:'unavailable'};
+    if ((!foreign&&!host?.alive) || !guest?.alive) return {ok:false,reason:'unavailable'};
     if (choice === 'accept' || choice === 'representative' || choice==='private_meeting') {
       const plan=gatheringPlan(s,m);if(!plan)return {ok:false,reason:'location'};
       const participant=choice==='representative'&&plan?.candidates.includes(details.representativeId)?s.world.characters[details.representativeId]:choice==='representative'?null:guest;
@@ -374,9 +382,9 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       if((s.mail.events||[]).some(e=>e.status==='scheduled'&&e.date===date&&e.participantId===participant.id))return {ok:false,reason:'commitment'};
       selectedRepresentative=choice==='representative'?{id:participant.id,name:[...CHARACTER_CATALOG[participant.id].name]}:null;
       s.mail.events.push({id:'invitation:'+m.id,letterId:m.id,hostId:m.senderId,guestId:m.context.leader,
-        participantId:participant.id,representative:choice === 'representative',representativeName:selectedRepresentative?.name||null,privateMeeting:choice==='private_meeting',date,status:'scheduled',venue:host.location});
+        participantId:participant.id,hostFaction:m.senderFaction,representative:choice === 'representative',representativeName:selectedRepresentative?.name||null,privateMeeting:choice==='private_meeting',date,status:'scheduled',venue:plan.venue});
     }
-    if (choice === 'decline'&&host.faction===s.player&&!host.missing) host.loyalty=Math.max(0,(host.loyalty||50)-1);
+    if (choice === 'decline'&&!foreign&&host.faction===s.player&&!host.missing) host.loyalty=Math.max(0,(host.loyalty||50)-1);
   } else if (m.context?.kind === 'treasury' && choice === 'audit') {
     if (s.factions[s.player].treasury < 3) return {ok:false,reason:'treasury'};
     s.factions[s.player].treasury -= 3;
@@ -730,6 +738,32 @@ export function syncPeaceLetters(s) {
   }
 }
 
+// An open, named foreign contact may host one dated social occasion each year.
+// The letter is the player's source for the venue; later movements stay hidden.
+function foreignGatheringInvitation(s){
+  if(s.month!==6)return;
+  const mail=initializeMail(s),key=`foreign-gathering:${s.year}:${s.player}`;
+  if(mail.generated[key])return;
+  const leader=senderFor(s,s.player),guest=s.world.characters[leader];
+  if(!guest?.alive||!guest.location)return;
+  const contacts=(s.world.cursus?.contacts||[]).filter(c=>c.actor===s.player&&c.target!==s.player&&c.status==='open'&&!atWar(s,s.player,c.target));
+  const candidates=contacts.map(c=>({contact:c,host:s.world.characters[c.id]})).filter(({contact,host})=>host?.alive&&host.faction===contact.target&&!host.missing&&!host.travel&&host.location&&s.regions.some(r=>r.id===host.location&&r.owner===contact.target));
+  candidates.sort((a,b)=>(b.contact.trust||0)-(a.contact.trust||0)||a.host.id.localeCompare(b.host.id));
+  const selected=candidates[0];if(!selected)return;
+  const {contact,host}=selected,venue=s.regions.find(r=>r.id===host.location),now=monthIndex(s.year,s.month);
+  const arrival=now+courierMonths(s,host.location,guest.location),date=arrival+2*courierMonths(s,guest.location,host.location)+4;
+  const eventYear=Math.floor((date-1)/12),eventMonth=date-eventYear*12;
+  const occasions=[
+    {subject:['Invitation to a court supper','宫廷晚宴邀请'],activity:['Supper and private conversation','晚宴与私人交谈']},
+    {subject:['Invitation to a civic ceremony','公民典礼邀请'],activity:['Ceremony and diplomatic conversation','典礼与外交交谈']},
+    {subject:['Invitation to a scholarly gathering','学术聚会邀请'],activity:['Scholarly exchange and introductions','学术交流与引见']}
+  ],occasion=occasions[Math.abs(s.year)%occasions.length],hostName=name(host.id),guestName=name(guest.id);
+  const result=sendLetter(s,{senderId:host.id,senderFaction:contact.target,recipient:s.player,category:'invitations',priority:'routine',source:host.location,destination:guest.location,
+    subject:occasion.subject,body:[`${hostName[0]} invites ${guestName[0]} to ${venue.name[0]} on ${campaignDate(eventMonth,eventYear,'en')}. Guests: the host and your ruler, or one named delegate. Activity: ${occasion.activity[0]}. Travel must be arranged separately.`,`${hostName[1]}邀请${guestName[1]}于${campaignDate(eventMonth,eventYear,'zh')}到${venue.name[1]}。宾客：主人与贵方统治者，或一名具名代表。活动：${occasion.activity[1]}。行程须另行安排。`],
+    options:['accept','representative','private_meeting','decline','ignore'],expires:arrival+3,context:{kind:'banquet',foreign:true,leader:guest.id,region:venue.id,date,activity:occasion.activity}});
+  if(result.ok)mail.generated[key]=true;
+}
+
 function localCorrespondence(s) {
   const mail=initializeMail(s),leader=senderFor(s,s.player);
   if (!leader) return;
@@ -914,18 +948,23 @@ export function advanceMail(s, actions = {}) {
         threadId:mail.messages.find(m=>m.id===event.letterId)?.threadId,options:['acknowledge'],context:{kind:'report'}});
       continue;
     }
-    const host=s.world.characters[event.hostId],participant=s.world.characters[event.participantId||event.guestId];
-    event.status=presentAtGathering(s,host,event.venue)&&presentAtGathering(s,participant,event.venue)&&host.id!==participant.id?'held':'missed';
+    const host=s.world.characters[event.hostId],participant=s.world.characters[event.participantId||event.guestId],hostFaction=event.hostFaction||s.player,foreign=hostFaction!==s.player;
+    event.status=presentAtGathering(s,host,event.venue,hostFaction)&&presentAtGathering(s,participant,event.venue)&&host.id!==participant.id&&!atWar(s,s.player,hostFaction)?'held':'missed';
     if(event.status==='held'){
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
-      bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;s.world.personalRelations[key]=bond;
+      bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
+      if(foreign){
+        const relation=pair(s.player,hostFaction);s.relations[relation]=Math.min(100,(s.relations[relation]||0)+2);
+        const contact=(s.world.cursus?.contacts||[]).findLast(c=>c.actor===s.player&&c.target===hostFaction&&c.id===host.id&&c.status==='open');
+        if(contact){contact.trust=Math.min(80,(contact.trust||0)+2);if(contact.relationship)contact.relationship.trust=contact.trust}
+      }
     }
     const original=mail.messages.find(m=>m.id===event.letterId);
-    const resultSender=presentAtGathering(s,host,event.venue)?event.hostId:null;
+    const resultSender=!foreign&&presentAtGathering(s,host,event.venue)?event.hostId:null;
     const delegate=event.representative&&Array.isArray(event.representativeName)?event.representativeName:null;
     if(original)sendLetter(s,{senderId:resultSender,senderInstitution:resultSender?null:s.player,senderFaction:s.player,recipient:s.player,category:'invitations',priority:'routine',
       subject:event.status==='held'?['The gathering was held','宴会已举行']:['The gathering was missed','宴会未能举行'],
-      body:event.status==='held'?(delegate?[`${delegate[0]} attended as your representative and met the host.`,`${delegate[1]}作为代表出席并与主人会面。`]:['The invited guest and host met as arranged.','受邀者与主人如约会面。']):(delegate?[`${delegate[0]} and the host could not meet at the appointed place.`,`${delegate[1]}与主人未能在约定地点会面。`]:['The invited guest and host could not meet at the appointed place.','受邀者与主人未能在约定地点会面。']),
+      body:event.status==='held'?(delegate?[`${delegate[0]} attended as your representative and met the host.${foreign?' Diplomatic relations improved by 2.':''}`,`${delegate[1]}作为代表出席并与主人会面。${foreign?'两国关系提高2。':''}`]:[`The invited guest and host met as arranged.${foreign?' Diplomatic relations improved by 2.':''}`,`受邀者与主人如约会面。${foreign?'两国关系提高2。':''}`]):(delegate?[`${delegate[0]} and the host could not meet at the appointed place.`,`${delegate[1]}与主人未能在约定地点会面。`]:['The invited guest and host could not meet at the appointed place.','受邀者与主人未能在约定地点会面。']),
       threadId:original.threadId,options:['acknowledge'],context:{kind:'invitation_result'}});
   }
   for (const m of [...mail.messages]) for (const response of m.responses) {
@@ -1034,6 +1073,7 @@ export function advanceMail(s, actions = {}) {
     }
   }
   localCorrespondence(s);
+  foreignGatheringInvitation(s);
   foreignCourtNotes(s);
   return mail;
 }
