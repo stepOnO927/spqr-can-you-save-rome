@@ -852,13 +852,14 @@ export function advanceDevelopment(s,log=()=>{}){
   }
 }
 export function mineMetalOutput(r){const population=r.population;return !Number.isFinite(population)?2:population>=6000?2:population>=3000?1:0}
+export function grainMillFoodOutput(r,maxOutput=2){return Math.min(maxOutput,Math.max(0,Number(r.food)||0))}
 export function localBuildingEffects(r){
  const out={};
  for(const id of r.buildings||[]){
   const b=BUILDINGS.find(x=>x.id===id);if(!b)continue;
   for(const [k,v] of Object.entries(b.effects)){
    if(id==='monument'&&k==='legitimacy'&&(r.monumentPatron||r.inscriptions?.at(-1)?.owner||r.owner)!==r.owner)continue;
-   out[k]=(out[k]||0)+(id==='mine'&&k==='metal'?mineMetalOutput(r):id==='grain-mill'&&k==='food'?Math.min(v,Math.max(0,Number(r.food)||0)):v);
+   out[k]=(out[k]||0)+(id==='mine'&&k==='metal'?mineMetalOutput(r):id==='grain-mill'&&k==='food'?grainMillFoodOutput(r,v):v);
   }
   out.upkeep=(out.upkeep||0)+b.upkeep;
  }

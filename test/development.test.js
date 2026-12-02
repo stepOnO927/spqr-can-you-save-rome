@@ -1177,6 +1177,8 @@ test('grain processing needs a harvest and cannot create food after crops fail o
   assert.equal(localBuildingEffects(r).food,output);
   assert.equal(localBuildingEffects(r).upkeep,1);
   assert.equal(nationalBudget(s,'caesar').buildingFood-otherBuildingFood,output);
+  assert.match(constructionPanel(s,'en',r),new RegExp(`Grain mill output: ${output}/month`));
+  assert.match(constructionPanel(s,'zh',r),new RegExp(`磨坊粮食产量: ${output}/月`));
  }
  r.food=.75;assert.equal(localBuildingEffects(r).food,.75,'grand-map cells retain their fractional crop yield');
  const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
@@ -1185,6 +1187,9 @@ test('grain processing needs a harvest and cannot create food after crops fail o
  assert.equal(localBuildingEffects(savedMill).upkeep,1);
  assert.match(constructionPanel(loaded,'en',savedMill),/Grain-Processing Facility/);
  assert.match(constructionPanel(loaded,'zh',savedMill),/谷物加工场/);
+ assert.match(constructionPanel(loaded,'en',savedMill),/Grain mill output: 0\/month/);
+ assert.match(developmentPanel(loaded,'en','material'),/Food per month up to \+2 \(limited by local harvest\)/);
+ assert.match(developmentPanel(loaded,'zh','material'),/每月粮食最多 \+2（不超过当地收成）/);
 });
 
 test('policy adoption uses the figure whose expertise matches the actual policy',()=>{

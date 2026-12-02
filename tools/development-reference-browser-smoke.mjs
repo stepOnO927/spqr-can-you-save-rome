@@ -19,8 +19,15 @@ try{
   });
   await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await page.locator('#start-overlay').waitFor({state:'visible'});
-  await page.locator('#upload-save-file').setInputFiles({name:'senate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(newGrandGame('senate')))});
+  const game=newGrandGame('senate'),millSite=game.regions.find(site=>site.owner==='senate');
+  millSite.food=1;millSite.buildings.push('grain-mill');
+  await page.locator('#upload-save-file').setInputFiles({name:'senate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(game))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
+  await page.locator(`.grand-site[data-site="${millSite.id}"]`).first().evaluate(element=>element.click());
+  assert.match(await page.locator('.dev-construction').innerText(),/Grain mill output: 1\/month/);
+  await page.locator('#language').click();
+  assert.match(await page.locator('.dev-construction').innerText(),/磨坊粮食产量: 1\/月/);
+  await page.locator('#language').click();
   if(width<700)await page.locator('#mobile-menu').click();
   await page.locator('#development').click();
   const reference=page.locator('.dev-reference');
@@ -35,6 +42,7 @@ try{
   assert.match(await reference.innerText(),/Monthly illness chance for characters here −0\.4 percentage points/);
   assert.match(await reference.innerText(),/Starting morale for armies raised here \+4/);
   assert.match(await reference.innerText(),/Recruitment cost here −3¤ \(minimum 12¤\)/);
+  assert.match(await reference.innerText(),/Food per month up to \+2 \(limited by local harvest\)/);
   await page.locator('#language').click();
   assert.ok(await reference.evaluate(element=>element.open),'the open building reference must survive language switching');
   assert.match(await reference.innerText(),/相连河道渡口：行军延误最多减少1个月/);
@@ -46,6 +54,7 @@ try{
   assert.match(await reference.innerText(),/身处此地人物的月度患病概率 −0\.4 个百分点/);
   assert.match(await reference.innerText(),/在此地新征军队的初始士气 \+4/);
   assert.match(await reference.innerText(),/在此地征兵费用 −3¤ （最低 12¤）/);
+  assert.match(await reference.innerText(),/每月粮食最多 \+2（不超过当地收成）/);
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   await page.locator('[data-dev-branch="idea"]').click();
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
