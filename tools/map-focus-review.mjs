@@ -3,8 +3,14 @@ import assert from 'node:assert/strict';
 import {readFile,mkdir,access} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import land from '../mediterranean-land.js';
+import {physicalLabels} from '../map-lab/physical-labels.js';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
+const inside=(ring,lon,lat)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>lat)!==(b[1]>lat)&&lon<(b[0]-a[0])*(lat-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};
+const landRings=land.features.flatMap(feature=>feature.geometry.type==='Polygon'?[feature.geometry.coordinates[0]]:feature.geometry.coordinates.map(polygon=>polygon[0]));
+const mountainLabels=physicalLabels.filter(label=>label.kind==='mountain');
+assert.ok(mountainLabels.every(label=>landRings.some(ring=>inside(ring,...label.point))),'mountain anchors must remain on the modern land mask');
 const output=resolve(root,'outputs','cartography-review');
 await mkdir(output,{recursive:true});
 const customCenter=process.env.SPQR_MAP_CENTER?.split(',').map(Number);
@@ -148,6 +154,15 @@ try{
   const egypt=await page.evaluate(()=>{const a=document.querySelector('.leader-map-label[data-faction="egypt"]')?.getBoundingClientRect(),b=document.querySelector('.grand-site[data-site="egypt"]')?.getBoundingClientRect();return a&&b?{leader:{x:a.x,y:a.y,right:a.right,bottom:a.bottom},site:{x:b.x,y:b.y,right:b.right,bottom:b.bottom},overlap:a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom}:null});
   assert.ok(egypt&&!egypt.overlap,`Alexandria must not overlap the Egypt banner: ${JSON.stringify(egypt)}`);
   assert.equal(await page.locator('.leader-map-label[data-faction="egypt"]').getAttribute('data-anchor'),'t111','Egypt overview banner should use its held inland Memphis site');
+  if(Math.abs(customCenter[0]-16)<.01&&Math.abs(customCenter[1]-37)<.01){
+   const mountains=await page.evaluate(()=>[...document.querySelectorAll('.physical-label-mountain')].map(element=>{
+    const box=element.getBoundingClientRect(),visible=!element.hidden&&getComputedStyle(element).visibility==='visible';
+    const peers=[...document.querySelectorAll('.physical-label,.leader-map-label,.grand-site.major')].filter(other=>other!==element&&!other.hidden&&getComputedStyle(other).visibility==='visible');
+    return {id:element.dataset.physicalLabel,text:element.textContent,visible,overlaps:visible?peers.filter(other=>{const peer=other.getBoundingClientRect();return box.left<peer.right&&peer.left<box.right&&box.top<peer.bottom&&peer.top<box.bottom}).map(other=>other.dataset.physicalLabel||other.dataset.faction||other.dataset.site):[]};
+   }));
+   assert.deepEqual(mountains.map(({id,text})=>[id,text]),preferredLanguage==='en'?[['pyrenees','Pyrenees'],['atlas-mountains','Atlas Mountains'],['balkan-mountains','Balkan Mountains'],['taurus-mountains','Taurus Mountains'],['alps','A L P E S']]:[['pyrenees','比利牛斯山脉'],['atlas-mountains','阿特拉斯山脉'],['balkan-mountains','巴尔干山脉'],['taurus-mountains','托罗斯山脉'],['alps','阿尔卑斯山']]);
+   assert.ok(mountains.every(label=>label.visible&&label.overlaps.length===0),`overview mountain labels must remain visible without collisions: ${JSON.stringify(mountains)}`);
+  }
  }
  if(customCenter&&Math.abs(customCenter[0]-33)<.01&&Math.abs(customCenter[1]-43.1)<.01&&trialZoom>=5.25&&trialZoom<7.4){
   assert.equal((await page.locator('[data-physical-label="black-sea"]').innerText()).trim(),preferredLanguage==='en'?'Black Sea':'黑海');
