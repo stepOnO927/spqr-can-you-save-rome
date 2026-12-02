@@ -144,7 +144,7 @@ export function grandRegionsFrom(legacyRegions){
   return {...base,id:site.id,macro:site.macro,site:[...site.site],name:[...site.site],lon:site.lon,lat:site.lat,...point(site.lon,site.lat),terrain:site.terrain,
    food:Math.max(.15,base.food/count*(tags.includes('grain')?1.25:.7)),tax:Math.max(.15,base.tax/count*(urban?1.6:tags.includes('port')?1.18:.88)),
    population:Math.round((urban?85000:tags.includes('grain')?43000:24000)*(index%4===0?1.13:1)),resource:tags.includes('metal')?'metal':tags.includes('stone')?'stone':tags.includes('timber')?'timber':'grain',
-   port:tags.includes('port'),river:tags.includes('river'),road:tags.includes('road'),mountainPass:site.terrain==='hills'&&index%5===0,
+   port:tags.includes('port'),river:tags.includes('river'),road:tags.includes('road'),
    culture:tags.includes('hellenic')?'hellenic':['egypt','parthia','armenia','bosporus','galatia'].includes(site.macro)?site.macro:['africa','numidia','mauretania'].includes(site.macro)?'north-african':['achaia','epirus','anatolia'].includes(site.macro)?'hellenic':'roman-local',
    religion:['egypt','parthia','armenia','bosporus','galatia'].includes(site.macro)?site.macro:'local-cults',integration:['caesar','senate'].includes(base.owner)&&!['egypt','parthia','armenia','bosporus','galatia'].includes(site.macro)?65:55,civicSatisfaction:base.loyalty,city:site.site[0],fort:site.id===site.macro?base.fort:urban?1:0,
    supply:Math.max(4,Math.round(base.supply/count*3)+(urban?3:0)+(tags.includes('port')?2:0)),loyalty:base.loyalty,owner:base.owner,buildings:site.id===site.macro?[...(base.buildings||[])]:[]};
@@ -152,8 +152,18 @@ export function grandRegionsFrom(legacyRegions){
 }
 const km=(a,b)=>Math.hypot((a.lon-b.lon)*Math.cos((a.lat+b.lat)/2*Math.PI/180),a.lat-b.lat);
 const edgeKey=(a,b)=>[a,b].sort().join(':');
+// An approximate operational crossing, not a surveyed 49 BCE road trace.
+// Via Flaminia linked Rome and Ariminum through the Furlo gorge. The alignment
+// via Spoletium is historically uncertain in 49 BCE; this does not depict
+// Vespasian's later tunnel.
+const HISTORICAL_PASSES={
+ 'italiaN:t014':{
+  pass:'via-flaminia',
+  waypoints:[[12.54,44.03],[12.59,43.98],[12.66,43.94],[12.76,43.9],[12.88,43.87],[13.017,43.84],[12.72,43.65],[12.67,43.41],[12.79,43.12],[12.7,42.95]]
+ }
+};
 export function grandRoutes(){
- const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=(sea?SEA_CORRIDORS:LAND_CORRIDORS)[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&a.tags.includes('river')&&b.tags.includes('river'),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&a.terrain==='hills'&&b.terrain==='hills',...(waypoints.length?{waypoints}:{})}])};
+ const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:HISTORICAL_PASSES[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&a.tags.includes('river')&&b.tags.includes('river'),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(waypoints.length?{waypoints}:{})}])};
  for(const sites of Object.values(GRAND_GROUPS)){
   const reached=[sites[0]],remaining=new Set(sites.slice(1));while(remaining.size){let best;for(const a of reached)for(const b of remaining)if(!best||km(a,b)<best.d)best={a,b,d:km(a,b)};add(best.a,best.b);reached.push(best.b);remaining.delete(best.b)}
   for(const a of sites)for(const b of sites.filter(x=>x!==a).sort((x,y)=>km(a,x)-km(a,y)).slice(0,2)){
@@ -164,6 +174,9 @@ export function grandRoutes(){
   }
  }
  for(const [from,to,kind] of LEGACY_ROUTES){const left=GRAND_GROUPS[from],right=GRAND_GROUPS[to];if(!left||!right)continue;let candidates=left.flatMap(a=>right.filter(b=>kind!=='sea'||a.tags.includes('port')&&b.tags.includes('port')).map(b=>({a,b,d:km(a,b)})));if(!candidates.length)continue;candidates.sort((x,y)=>x.d-y.d);for(const {a,b} of candidates.slice(0,kind==='sea'?1:2))add(a,b,kind)}
+ // The mountain crossing connects these broad operational cells without
+ // treating a generic straight-line hill edge as an attested Roman pass.
+ add(GRAND_SITES.find(site=>site.id==='italiaN'),GRAND_SITES.find(site=>site.id==='t014'));
  // Additional operational embarkations between named ports. Their plotted
  // water corridors are derived separately from the modern land mask.
  for(const [from,to] of [['egypt','t114'],['egypt','t091'],['t016','t029'],['t022','t028'],['italiaS','epirus'],['t013','t072'],['t044','t060'],['t024','t082'],['t016','t102'],['t055','mauretania'],['t091','t114'],['t010','t044'],['t016','africa'],['t029','africa'],['t024','sicilia'],['t057','mauretania'],['t013','illyricum'],['italiaS','t082'],['cisalpine','t013'],['t003','t072'],['t016','t022'],['t078','t082'],['t019','t029'],['t030','t102']]){

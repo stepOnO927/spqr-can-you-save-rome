@@ -7,8 +7,8 @@ import {stageHandoff,receiveHandoff} from '../view-handoff.js?v=2';
 import {battleSideForPlayer,visibleLogText} from '../visibility.js?v=45';
 import historical from '../historical-territories.js';
 import grandTerritories from '../grand-territory-polygons.js?v=14';
-import {GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js?v=14';
-import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=72';
+import {GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js?v=15';
+import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=73';
 import {importCampaign,downloadCampaign} from '../save-files.js?v=67';
 import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=44';
 import {eagleMark} from '../legacy/banner-art.js';
@@ -561,7 +561,7 @@ function renderReach(unit){
  clearReach();if(!unit||unit.owner!==state.player||unit.move||unit.siege)return;
  for(const link of adjacent(unit.region,state)){const plan=previewMarch(state,unit.id,link.to),point=namedPoints[link.to];if(!plan.ok||!point)continue;const dest=region(state,link.to),el=document.createElement('button');el.className=`reachable-destination ${plan.hostile?'hostile':''} ${previewDestination===link.to?'chosen':''}`;el.setAttribute('aria-label',`${t('destination')}: ${n(dest.name)}`);el.innerHTML=`<span class="reach-name">${esc(n(dest.name))} · </span><span class="reach-time">${plan.months}${lang==='zh'?'月':'m'}</span>`;el.onclick=e=>{e.stopPropagation();previewDestination=link.to;showArmy(unit);emit('preview',link.to)};reachMarkers.push(marker(el,point,'top'))}
  if(previewDestination&&namedPoints[unit.region]&&namedPoints[previewDestination]&&map.getSource('preview')){const from=namedPoints[unit.region],to=namedPoints[previewDestination],plan=previewMarch(state,unit.id,previewDestination),coordinates=state.grandMap&&plan.ok?plan.path.reduce((points,step,index)=>points.concat(grandRouteCoordinates(index?plan.path[index-1].id:unit.region,step.id).slice(1)),[from]):[from,to];map.getSource('preview').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates}}]});const previous=coordinates.at(-2)||from,arrow=document.createElement('div');arrow.className='arrow-wrap';arrow.innerHTML=`<span class="destination-arrow" style="transform:rotate(${Math.atan2(to[0]-previous[0],to[1]-previous[1])*180/Math.PI}deg)"></span>`;reachMarkers.push(marker(arrow,to))}
- const detail=document.querySelector('.preview-detail');if(state.grandMap&&detail){detail.querySelector('.route-breakdown')?.remove();if(previewDestination){const plan=previewMarch(state,unit.id,previewDestination);if(plan.ok){const small=document.createElement('small');small.className='route-breakdown';small.textContent=(lang==='zh'?'途经：':'Route: ')+plan.path.map(step=>n(region(state,step.id).name)).join(' → ')+` · ${plan.months}${lang==='zh'?'月':' months'}`;detail.append(small)}}}
+ const detail=document.querySelector('.preview-detail');if(state.grandMap&&detail){detail.querySelector('.route-breakdown')?.remove();if(previewDestination){const plan=previewMarch(state,unit.id,previewDestination);if(plan.ok){const small=document.createElement('small');small.className='route-breakdown';const pass=plan.path.some(step=>step.pass==='via-flaminia')?(lang==='zh'?' · 弗拉米尼亚大道：亚平宁山口，行军及补给较慢（路线近似）':' · Via Flaminia: Apennine crossing slows march and supply (approximate route)'):'';small.textContent=(lang==='zh'?'途经：':'Route: ')+plan.path.map(step=>n(region(state,step.id).name)).join(' → ')+` · ${plan.months}${lang==='zh'?'月':' months'}`+pass;detail.append(small)}}}
 }
 function showArmy(unit){
  activeInfo=null;activeFaction=null;activeBattle=null;activeArmy=unit.id;const kit=identity(unit.owner);document.querySelector('.selection').style.setProperty('--selection-accent',kit.accent);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,tick,moveArmy,cancelMarch,previewMarch,upgradeSave,aiTurn,startConstruction,resolveBattle as resolveLandBattle} from '../engine.js';
-import {SEA_ZONES,seaRoute,portZone,isPortBlockaded,queueShip,cancelShipConstruction,mergeFleets,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,navalJobEffect,navalCommanderAptitude,advanceNaval,resolveBattle,reportedHostileFleets,reportedNonHostileFleets,reportedTransportDanger,accessibleFleet,supportPirates,toggleTradeRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeep,fleetUpkeepDue,wagonSupplyPlan,dispatchWagonSupply,harborTradeCapacity,settleMerchantDispute} from '../naval.js';
+import {SHIPS,SEA_ZONES,seaRoute,portZone,isPortBlockaded,queueShip,cancelShipConstruction,mergeFleets,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,navalJobEffect,navalCommanderAptitude,advanceNaval,resolveBattle,reportedHostileFleets,reportedNonHostileFleets,reportedTransportDanger,accessibleFleet,supportPirates,toggleTradeRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeep,fleetUpkeepDue,wagonSupplyPlan,dispatchWagonSupply,harborTradeCapacity,settleMerchantDispute} from '../naval.js';
 import {tradeCard,renderNavalPanel} from '../map-lab/naval-ui.js';
 import {developmentPanel,constructionPanel} from '../development-ui.js';
 import {advanceDevelopment} from '../development.js';
@@ -760,7 +760,7 @@ test('light-only fleets use ship speed and merchant hulls set cargo capacity',()
 test('shipbuilding spends treasury, materials, crew and time at a real shipyard',()=>{
  const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='senate'),before={treasury:s.factions.senate.treasury,timber:s.development.senate.materials.timber,crew:s.factions.senate.manpower};const result=queueShip(s,'senate','italiaS','merchant');assert.equal(result.ok,true);assert.equal(s.factions.senate.treasury,before.treasury-17);assert.equal(s.development.senate.materials.timber,before.timber-2);assert.equal(s.factions.senate.manpower,before.crew-45);assert.equal(queueShip(s,'senate','italiaS','trireme').ok,false);for(let i=0;i<result.months-1;i++)advanceNaval(s);assert.equal(f.ships.merchant||0,0);advanceNaval(s);assert.equal(f.ships.merchant,1)
 });
-test('a separately launched transport can join a returning fleet; a defeated convoy can later cross',()=>{
+test('a merged convoy can survive interception, repair and later retry after the hostile fleet withdraws',()=>{
  let s=newGrandGame('senate');s.seed=811;
  assert.equal(queueShip(s,'senate','italiaS','transport').ok,true);
  assert.equal(moveArmy(s,'pompey','italiaS').ok,true);
@@ -781,8 +781,18 @@ test('a separately launched transport can join a returning fleet; a defeated con
  for(let i=0;i<4;i++)tick(s);
  assert.equal(s.armies.find(a=>a.id==='pompey').region,'italiaS');
  assert.equal(previewMarch(s,'pompey','epirus').ok,true);
+ // The new Italian pass changes the land AI's turn timing, so stage a
+ // crewed hostile patrol explicitly rather than relying on a seed to leave
+ // the Caesarian squadron offshore at this exact month.
+ const hostile=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ Object.assign(hostile,{port:null,zone:'adriatic',order:{kind:'intercept',target:'adriatic',path:[]},hull:100,supply:100,morale:70,
+  sailors:Object.entries(hostile.ships).reduce((total,[type,count])=>total+SHIPS[type].crew*count,0)});
+ s.development.senate.materials.timber=Math.max(3,s.development.senate.materials.timber);
  assert.equal(moveArmy(s,'pompey','epirus').ok,true);
- for(let i=0;i<3;i++)tick(s);
+ tick(s);
+ assert.ok(s.naval.reports.some(report=>report.kind==='battle'&&report.transportDisruptions?.['senate-adriatic']));
+ assert.equal(orderFleet(s,'caesar',hostile.id,'return','cisalpine').ok,true);
+ tick(s);tick(s);
  assert.equal(s.armies.find(a=>a.id==='pompey').region,'italiaS','a real hostile fleet can defeat the convoy and return the army');
  assert.ok(s.naval.reports.some(report=>report.kind==='battle'&&report.transportDisruptions?.['senate-adriatic']));
  assert.equal(s.armies.find(a=>a.id==='pompey').move,null);

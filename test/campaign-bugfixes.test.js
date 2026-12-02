@@ -123,7 +123,9 @@ test('two legal march orders arrive as one battle during a real month',()=>{
 
 test('prebattle review identifies a vulnerable single land corridor without enemy counts',()=>{
  const s=newGrandGame('caesar'),unit=army(s,'xiii'),enemy=army(s,'pompey');
- for(const id of ['italiaN','t013','t012'])region(s,id).owner='caesar';
+ // Ariminum must remain hostile: its historical Flaminian crossing now
+ // provides a second approach to Spoletium when a faction actually holds it.
+ for(const id of ['t010','t013','t012'])region(s,id).owner='caesar';
  unit.region='t012';enemy.region='t014';enemy.men=9000;
  const plan=previewMarch(s,unit.id,'t014');assert.equal(plan.ok,true);
  const intel=assessment(s,unit.id,'t014',plan);

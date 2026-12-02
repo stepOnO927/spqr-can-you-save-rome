@@ -2432,8 +2432,10 @@ test('field-march coordination changes paid, active land orders but not known-on
  const grand=newGrandGame('caesar'),legion=grand.armies.find(a=>a.id==='xiii'),war=(state,a,b)=>state.wars.some(w=>w.includes(a)&&w.includes(b));
  const before=grandRoute(grand,legion,'t024',war).months;
  const gd=development(grand,'caesar');gd.knownIdeas.push('legion-training',idea.id);gd.slots.military[0]=idea.id;
- assert.equal(grandRoute(grand,legion,'t024',war).months,before-1);
- assert.equal(grandRoute(upgradeSave(JSON.parse(JSON.stringify(grand))),legion,'t024',war).months,before-1);
+ // This route now contains two legs longer than one month, including the
+ // Flaminian crossing; the paid doctrine applies once on each long leg.
+ assert.equal(grandRoute(grand,legion,'t024',war).months,before-2);
+ assert.equal(grandRoute(upgradeSave(JSON.parse(JSON.stringify(grand))),legion,'t024',war).months,before-2);
 });
 test('siege workshop display matches its departure-only siege effect',()=>{
  const expected=[['en','Departing this workshop into a fortified territory: up to 1 month less siege time (minimum 1 month)'],['zh','从此作坊出发，进入设防领土时：围攻最多缩短1个月（至少1个月）']];
