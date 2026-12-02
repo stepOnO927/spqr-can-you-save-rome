@@ -12,7 +12,7 @@ test('road milestone encyclopedia attributes its ancient account to Plutarch',()
 });
 import {developmentPanel,ideasPanel,constructionPanel} from '../development-ui.js';
 import {edgeMonths,grandRoute,armySupply} from '../grand-operations.js';
-import {grandSeaDestinations} from '../grand-map-data.js';
+import {GRAND_ROUTES,grandSeaDestinations} from '../grand-map-data.js';
 import {techIllustration,buildingIllustration} from '../tech-art.js';
 import {faithSatisfaction,advanceDemography,advanceReligion,urbanCapacity} from '../local-society.js';
 import {nationalBudget} from '../national-budget.js';
@@ -549,6 +549,27 @@ test('bridge card describes only the river crossing delay its route actually rem
  const chinese=developmentPanel(newGrandGame('senate'),'zh','material');
  assert.match(english,/Connected river crossing: up to 1 month less march delay/);
  assert.match(chinese,/相连河道渡口：行军延误最多减少1个月/);
+});
+
+test('Sicoris bridge changes the real Emporiae–Ilerda march and survives a save',()=>{
+ const crossing=GRAND_ROUTES.find(([from,to])=>[from,to].includes('t052')&&[from,to].includes('t060'));
+ assert.equal(crossing?.[3].river,true);
+ const s=newGrandGame('caesar'),unit=s.armies.find(a=>a.id==='xiii');
+ unit.region='t060';
+ for(const id of ['t052','t060'])region(s,id).owner='caesar';
+ const without=previewMarch(s,unit.id,'t052');
+ assert.deepEqual(without.path.map(step=>step.id),['t052']);
+ assert.equal(without.months,2);
+ region(s,'t052').buildings.push('bridge');
+ const withBridge=previewMarch(s,unit.id,'t052');
+ assert.equal(withBridge.months,1);
+ assert.equal(withBridge.path[0].river,true);
+ assert.equal(moveArmy(s,unit.id,'t052').months,1);
+ assert.equal(unit.move.remaining,1);
+ tick(s);
+ assert.equal(unit.region,'t052');
+ assert.equal(unit.move,null);
+ assert.equal(upgradeSave(JSON.parse(JSON.stringify(s))).armies.find(a=>a.id===unit.id).region,'t052');
 });
 
 test('naval training building cites the passages that describe its crew and commander',()=>{
