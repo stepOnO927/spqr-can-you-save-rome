@@ -9,8 +9,9 @@ import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-m
 import {checkAgreement} from '../agreements.js';
 
 const at=(state,index)=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
-function invited(){
+function invited(year=null){
  const state=newGame('caesar');state.wars=[];state.month=6;
+ if(year!==null)state.year=year;
  initializeCursus(state);
  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
  advanceMail(state);
@@ -47,10 +48,14 @@ test('a delegate can travel by the normal route and a completed gathering affect
  for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
  assert.equal(state.world.characters.lepidus.location,'egypt');assert.equal(state.world.characters.lepidus.travel,undefined);
  state=upgradeSave(structuredClone(state));letter=state.mail.messages.find(m=>m.id===letter.id);
+ const prior=structuredClone(state.world.cursus.contacts.find(c=>c.id==='cleopatra'));
  at(state,date);advanceMail(state);
  const event=state.mail.events.find(e=>e.id===eventId),bond=state.world.personalRelations['cleopatra:lepidus'];
  assert.equal(event.status,'held');assert.equal(bond.meetings,1);assert.equal(bond.trust,1);
  assert.equal(state.relations['caesar:egypt'],2);assert.equal(state.world.cursus.contacts.find(c=>c.id==='cleopatra').trust,37);
+ const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra');
+ assert.equal(contact.relationship.familiarity,(prior.relationship.familiarity??prior.trust+10)+3);
+ assert.equal(contact.relationship.respect,(prior.relationship.respect??40)+1);
  assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),3);
  assert.equal(personalMemoryAdjustment(state,'lepidus','egypt'),2);
  state.relations['caesar:egypt']=8;
@@ -58,6 +63,27 @@ test('a delegate can travel by the normal route and a completed gathering affect
  assert.equal(checkAgreement(withoutMemory,'caesar','egypt','trade',{recipientReview:true,credentials:{credibility:100}}).ok,false);
  assert.equal(checkAgreement(state,'caesar','egypt','trade',{recipientReview:true,credentials:{credibility:100}}).ok,true,'a small remembered encounter can matter near a treaty threshold');
  assert.ok(state.mail.messages.some(m=>m.context?.kind==='invitation_result'&&m.body[0].includes('relations improved')));
+});
+
+test('a private meeting changes reported alignment when the host and ruler meet',()=>{
+ const {state,letter}=invited();assert.equal(replyToLetter(state,letter.id,'private_meeting',{}).ok,true);
+ const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra'),before=contact.relationship.alignment??30;
+ state.world.characters.caesar.location='egypt';state.armies.find(a=>a.characterId==='caesar').region='egypt';
+ at(state,letter.context.date);advanceMail(state);
+ assert.equal(state.mail.events.at(-1).status,'held');
+ assert.equal(contact.relationship.alignment,before+2);
+});
+
+test('a held scholarly gathering improves professional cooperation',()=>{
+ const {state,letter}=invited(-50);
+ assert.match(letter.context.activity[0],/Scholarly/);
+ assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
+ const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});assert.equal(trip.ok,true);
+ for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+ const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra'),before=contact.relationship.professional??20;
+ at(state,letter.context.date);advanceMail(state);
+ assert.equal(state.mail.events.at(-1).status,'held');
+ assert.equal(contact.relationship.professional,before+2);
 });
 
 test('a delivered foreign invitation can be accepted after the host dies, then resolves as missed',()=>{

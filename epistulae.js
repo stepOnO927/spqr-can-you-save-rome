@@ -954,6 +954,7 @@ export function advanceMail(s, actions = {}) {
       continue;
     }
     const host=s.world.characters[event.hostId],participant=s.world.characters[event.participantId||event.guestId],hostFaction=event.hostFaction||s.player,foreign=hostFaction!==s.player;
+    const original=mail.messages.find(m=>m.id===event.letterId);
     event.status=presentAtGathering(s,host,event.venue,hostFaction)&&presentAtGathering(s,participant,event.venue)&&host.id!==participant.id&&(!foreign||!atWar(s,s.player,hostFaction))?'held':'missed';
     if(event.status==='held'){
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
@@ -963,10 +964,20 @@ export function advanceMail(s, actions = {}) {
         rememberPersonalEvent(s,host.id,s.player,'shared_gathering',2);
         rememberPersonalEvent(s,participant.id,hostFaction,'shared_gathering',2);
         const contact=(s.world.cursus?.contacts||[]).findLast(c=>c.actor===s.player&&c.target===hostFaction&&c.id===host.id&&c.status==='open');
-        if(contact){contact.trust=Math.min(80,(contact.trust||0)+2);if(contact.relationship)contact.relationship.trust=contact.trust}
+        if(contact){
+          const previousTrust=contact.trust||0,reported=contact.relationship;
+          contact.trust=Math.min(80,previousTrust+2);
+          if(reported){
+            const gain=(value,fallback,amount)=>Math.min(100,Math.max(0,(Number.isFinite(value)?value:fallback)+amount));
+            reported.trust=contact.trust;
+            reported.familiarity=gain(reported.familiarity,previousTrust+10,3);
+            reported.respect=gain(reported.respect,40,1);
+            if(event.privateMeeting)reported.alignment=gain(reported.alignment,30,2);
+            if(original?.context?.activity?.[0]?.startsWith('Scholarly'))reported.professional=gain(reported.professional,20,2);
+          }
+        }
       }
     }
-    const original=mail.messages.find(m=>m.id===event.letterId);
     const resultSender=!foreign&&presentAtGathering(s,host,event.venue)?event.hostId:null;
     const delegate=event.representative&&Array.isArray(event.representativeName)?event.representativeName:null;
     if(original)sendLetter(s,{senderId:resultSender,senderInstitution:resultSender?null:s.player,senderFaction:s.player,recipient:s.player,category:'invitations',priority:'routine',
