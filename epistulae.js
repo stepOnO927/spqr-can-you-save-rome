@@ -10,6 +10,7 @@ import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 import {initializePersonnel,applyWarPersonnel} from './epistulae-personnel.js?v=world-main-merge-1';
 import {fictionalPortraitKey,observedFictionalPortrait} from './portrait-registry.js?v=world-main-merge-1';
 import {rememberPoliticalEvent,rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
+import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 import {canMediate,knownDiplomaticTargets,requestMediation} from './civil-war.js?v=world-main-merge-1';
 import {voteCoalitionMotion} from './coalition-motions.js?v=world-main-merge-1';
 import {voteCommercialLeagueMotion,answerCommercialLeagueAdmission} from './commercial-league-politics.js?v=city-league-1';
@@ -963,6 +964,11 @@ export function advanceMail(s, actions = {}) {
         const relation=pair(s.player,hostFaction);s.relations[relation]=Math.min(100,(s.relations[relation]||0)+2);
         rememberPersonalEvent(s,host.id,s.player,'shared_gathering',2);
         rememberPersonalEvent(s,participant.id,hostFaction,'shared_gathering',2);
+        if(original?.context?.activity?.[0]==='Scholarly exchange and introductions'){
+          const venue=s.regions.find(r=>r.id===event.venue)?.name||[event.venue,event.venue];
+          recordLegendEvidence(s,host.id,'scholarship',{reference:`gathering:${event.id}:host`,audiences:[hostFaction,s.player],detail:[`Hosted a scholarly exchange at ${venue[0]}.`,`在${venue[1]}主持学术交流。`]});
+          recordLegendEvidence(s,participant.id,'scholarship',{reference:`gathering:${event.id}:guest`,audiences:[hostFaction,s.player],detail:[`Attended a scholarly exchange at ${venue[0]}.`,`在${venue[1]}出席学术交流。`]});
+        }
         const contact=(s.world.cursus?.contacts||[]).findLast(c=>c.actor===s.player&&c.target===hostFaction&&c.id===host.id&&c.status==='open');
         if(contact){
           const previousTrust=contact.trust||0,reported=contact.relationship;

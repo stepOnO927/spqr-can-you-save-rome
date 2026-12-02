@@ -7,6 +7,7 @@ import {visibleGatherings} from '../map-lab/social-network.js';
 import {initializeCursus} from '../cursus-honorum.js';
 import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-memory.js';
 import {checkAgreement} from '../agreements.js';
+import {advanceLegend,earnedEpithets} from '../legend.js';
 
 const at=(state,index)=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
 function invited(year=null){
@@ -84,12 +85,27 @@ test('a held scholarly gathering improves professional cooperation',()=>{
  at(state,letter.context.date);advanceMail(state);
  assert.equal(state.mail.events.at(-1).status,'held');
  assert.equal(contact.relationship.professional,before+2);
+ const evidence=state.world.legend.evidence.filter(e=>e.reference?.startsWith(`gathering:invitation:${letter.id}:`));
+ assert.equal(evidence.length,2);
+ assert.deepEqual(new Set(evidence.map(e=>e.characterId)),new Set(['cleopatra','lepidus']));
+ assert.ok(evidence.every(e=>e.kind==='scholarship'&&e.public&&e.knownBy.includes('caesar')&&e.knownBy.includes('egypt')));
+ advanceMail(state);assert.equal(state.world.legend.evidence.filter(e=>e.reference?.startsWith(`gathering:invitation:${letter.id}:`)).length,2);
+ advanceLegend(state);assert.equal(earnedEpithets(state,'lepidus').some(e=>e.key==='scholar'),false,'one observed exchange does not create a reputation');
+ assert.equal(upgradeSave(structuredClone(state)).world.legend.evidence.filter(e=>e.reference?.startsWith(`gathering:invitation:${letter.id}:`)).length,2);
 });
 
 test('a delivered foreign invitation can be accepted after the host dies, then resolves as missed',()=>{
  const {state,letter}=invited();state.world.characters.cleopatra.alive=false;
  assert.ok(gatheringPlan(state,letter));assert.equal(replyToLetter(state,letter.id,'accept',{}).ok,true);
  const event=state.mail.events.at(-1);at(state,event.date);advanceMail(state);assert.equal(event.status,'missed');
+});
+
+test('a missed scholarly gathering creates no public scholarship evidence',()=>{
+ const {state,letter}=invited(-50);
+ assert.equal(replyToLetter(state,letter.id,'accept',{}).ok,true);
+ at(state,letter.context.date);advanceMail(state);
+ assert.equal(state.mail.events.at(-1).status,'missed');
+ assert.equal((state.world.legend?.evidence||[]).filter(e=>e.reference?.startsWith(`gathering:invitation:${letter.id}:`)).length,0);
 });
 
 test('declining is remembered only if the return courier reaches the host, and the memory fades',()=>{
