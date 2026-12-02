@@ -79,6 +79,8 @@ test('prebattle campaign resources show only the player budget and respond to a 
  const cashMonths=Math.floor(strained.campaignBudget.treasury/-strained.campaignBudget.treasuryNet)+1;
  assert.match(intelligenceHtml(strained,target,'en'),new RegExp(`Campaign supply warning[\\s\\S]*food may fall below zero in about ${foodMonths} months?[\\s\\S]*treasury may fall below zero in about ${cashMonths} months?`));
  assert.match(intelligenceHtml(strained,target,'zh'),new RegExp(`战役供给预警[\\s\\S]*存粮约${foodMonths}个月后跌破零[\\s\\S]*国库约${cashMonths}个月后跌破零`));
+ assert.match(intelligenceHtml(strained,target,'en'),/National food combat factor<\/dt><dd>65% · multiplies the local route supply/);
+ assert.match(intelligenceHtml(strained,target,'zh'),/全国粮食战力系数<\/dt><dd>65% · 另乘上方当地补给系数/);
  s.factions.caesar.food=-3;s.factions.caesar.treasury=-2;
  const inDebt=assessment(s,'xiii',target.id);
  assert.match(intelligenceHtml(inDebt,target,'en'),/food is already below zero[\s\S]*Treasury is already below zero/);

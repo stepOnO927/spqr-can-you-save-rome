@@ -74,6 +74,7 @@ export function intelligenceHtml(a,r,lang){
  const rows=[
   [z?'己方兵力／士气':'Friendly strength / morale',a.friendly.toLocaleString()+' / '+a.morale],
   [z?'指挥官／补给':'Commander / supply',safe(a.commander[z?1:0])+' / '+a.supply+'%'],
+  ...(a.campaignBudget?.food<20?[[z?'全国粮食战力系数':'National food combat factor',`${Math.round(Math.min(1,Math.max(.65,a.campaignBudget.food/20))*100)}% · ${z?'另乘上方当地补给系数；缺粮仍会削弱战力。':'multiplies the local route supply above; food shortage still weakens combat.'}`]]:[]),
   ...(a.campaignBudget?[[z?'当前国库／粮食与月度收支':'Treasury / food and monthly balance',z?`国库 ${a.campaignBudget.treasury}（约 ${signed(a.campaignBudget.treasuryNet)}/月）；粮食 ${a.campaignBudget.food}（约 ${signed(a.campaignBudget.foodNet)}/月）`:`Treasury ${a.campaignBudget.treasury} (about ${signed(a.campaignBudget.treasuryNet)}/month); food ${a.campaignBudget.food} (about ${signed(a.campaignBudget.foodNet)}/month)`]]:[]),
   ...(pressure?[[z?'战役供给预警':'Campaign supply warning',pressure,'pressure']]:[]),
   ...(a.supplyExposure?[[z?'单线补给风险':'Single supply corridor',z?`只有经过${safe(a.supplyExposure.approachName[1])}的一条己方陆路；邻近敌占区可能切断它。可先确保后路或开辟第二条通道。`:`The only friendly land approach runs through ${safe(a.supplyExposure.approachName[0])}. Neighboring enemy-held land could cut it; secure the rear or another approach first.`,'corridor']]:[]),

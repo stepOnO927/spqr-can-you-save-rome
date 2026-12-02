@@ -32,6 +32,7 @@ const fiscal=process.env.SPQR_CAESAR_FISCAL==='1';
 const rearBuild=process.env.SPQR_CAESAR_REAR_BUILD==='1';
 const northDefense=process.env.SPQR_CAESAR_NORTH_DEFENSE==='1';
 const westDefense=process.env.SPQR_CAESAR_WEST_DEFENSE==='1';
+const adaptiveFront=process.env.SPQR_CAESAR_ADAPTIVE_FRONT==='1';
 assert.ok(!(northDefense&&westDefense),'Choose one VIII Legion route');
 const allowReinforcement=process.env.SPQR_CAESAR_NO_REINFORCE!=='1';
 const foodBuildingLimit=Number(process.env.SPQR_CAESAR_FOOD_BUILDINGS||3);
@@ -56,6 +57,10 @@ const selectSurvivingArmy=async()=>{
  }
  return false;
 };
+const visibleController=async siteId=>{
+ const label=await page.locator(`.grand-site[data-site="${siteId}"]`).getAttribute('title');
+ return label?.split(' · ').at(-1)||null;
+};
 const choose=async(id,month)=>{
  const marker=page.locator(`[data-army="${id}"]`).first();
  if(!await marker.count())return;
@@ -64,11 +69,46 @@ const choose=async(id,month)=>{
  const select=page.locator('#lab-orders select');
  if(!await select.count())return;
  const location=await page.locator('#command-detail .detail-grid b').nth(1).innerText();
+ if(adaptiveFront){
+  const supply=Number.parseInt(await page.locator('#command-detail .detail-grid b').nth(5).innerText(),10);
+  if(supply<50){
+   const retreat=page.locator('#command-detail .operational-orders select');
+   const neighbors=await retreat.locator('option[value]:not([value=""])').evaluateAll(options=>options.map(option=>({id:option.value,name:option.textContent})));
+   const safe=neighbors.find(option=>['Ariminum','Ravenna','Placentia','Narbo'].includes(option.name))||neighbors[0];
+   if(safe&&await page.locator('#command-detail .operational-orders button').last().isEnabled()){
+    await retreat.selectOption(safe.id);
+    await page.locator('#command-detail .operational-orders button').last().click();
+    actions.push({month,id,from:location,target:safe.name,action:'retreat-for-supply',supply});
+   }else{
+    actions.push({month,id,from:location,action:'no-retreat-route',supply,neighbors:neighbors.map(option=>option.name)});
+    const hold=page.locator('#command-detail .operational-orders button').first();
+    if(await hold.isEnabled()){await hold.click();actions.push({month,id,action:'hold-position'})}
+   }
+   return;
+  }
+ }
  if(id==='xiii'&&process.env.SPQR_CAESAR_GARRISON_ROME==='1'&&location==='Roma'){
   if(!actions.some(item=>item.action==='garrison-rome'))actions.push({month,id,action:'garrison-rome'});
   return;
  }
- const path=routes[id],index=path.findIndex(([,name])=>name===location),next=path[index+1];
+ const path=routes[id],index=path.findIndex(([,name])=>name===location);
+ let next=path[index+1];
+ if(adaptiveFront&&id==='xiii'){
+  // All controllers here come from the atlas marker labels; the test never
+  // reads hidden army positions or save internals to issue orders.
+  const rome=await visibleController('roma');
+  if(location==='Roma'&&rome==='Caesar'){
+   next=null;
+   for(const site of [['t014','Spoletium'],['t016','Ostia'],['t011','Arretium']]){
+    const owner=await visibleController(site[0]);
+    if(owner&&owner!=='Caesar'){next=site;break}
+   }
+  }else if(location==='Spoletium'&&rome!=='Caesar')next=['roma','Roma'];
+  else if(location==='Spoletium'&&await visibleController('t011')!=='Caesar')next=['t011','Arretium'];
+  else if(location==='Arretium'&&rome!=='Caesar')next=['roma','Roma'];
+  else if(location==='Arretium'&&await visibleController('t014')==='Caesar')next=['t014','Spoletium'];
+  else if(location==='Ostia'&&rome!=='Caesar')next=['roma','Roma'];
+ }
  if(!next)return;
  const [target,name]=next,option=select.locator(`option[value="${target}"]`);
  if(!await option.count()||await option.isDisabled())return;
@@ -83,6 +123,13 @@ const choose=async(id,month)=>{
  const assessment=await screen.innerText(),threat=assessment.match(/first crosses enemy-held ([^.]+)\./)?.[1]||name,key=`${id}:${threat}`;
  const detail=await page.locator('#selection-detail').innerText(),men=Number((detail.match(/[\d,]+(?= soldiers)/)||[])[0]?.replaceAll(',',''));
  const morale=Number(await page.locator('#command-detail .detail-grid b').nth(2).innerText());
+ const operationalSupply=Number.parseInt(await page.locator('#command-detail .detail-grid b').nth(5).innerText(),10);
+ const nationalFood=Number(await page.locator('#command-detail .detail-grid b').nth(6).innerText());
+ if(adaptiveFront&&(operationalSupply<60||nationalFood<0)){
+  await page.locator('#screen-cancel').click();
+  actions.push({month,id,from:location,target,threat,action:'hold-for-supply',operationalSupply,nationalFood});
+  return;
+ }
  if(allowReinforcement&&(men<3000||morale<40)&&(!reinforced.has(key)&&men<7000)){
   await page.locator('#screen-reinforce').click();
   if(!await screen.count()){reinforced.add(key);actions.push({month,id,from:location,target,threat,action:'reinforce'});return}
@@ -349,7 +396,7 @@ try{
  if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
  if(policyIdea){assert.ok(actions.some(action=>action.action==='research-idea'),'the policy path must issue a paid research order');assert.ok(actions.some(action=>action.action==='adopt-idea'),'the policy path must issue an adoption order');assert.ok(snapshots.some(snapshot=>snapshot.activeIdeas.includes(policyIdea)),'the researched policy must actually become active in the saved campaign')}
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
+ const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
  await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2));
  console.log(JSON.stringify(summary,null,2));
 }finally{await browser.close()}
