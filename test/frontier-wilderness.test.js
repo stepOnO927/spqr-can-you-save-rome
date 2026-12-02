@@ -33,6 +33,10 @@ test('wilderness sites are seeded, sparse, classified and never free sovereign c
   assert.equal(inspectState(state).filter(f=>f.code.startsWith('invalid-generated-wilderness')||f.code==='invalid-local-controller').length,0);
  }
  const options=generatedWildernessSites(1,new Set(['gaul']));assert.equal(options.length,1);
+ const syrian=generatedWildernessSites(1,new Set(['syria']))[0];
+ assert.equal(syrian.contextSource,'https://pleiades.stoa.org/places/668331');
+ assert.match(syrian.description[0],/fictional gameplay estimates/);
+ assert.equal(syrian.historical,false);
 });
 
 test('survey costs resources, needs a local party, pauses when it leaves and preserves legal title',()=>{
