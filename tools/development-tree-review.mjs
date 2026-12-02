@@ -23,6 +23,9 @@ try{
  await page.locator('.dev-reference summary').click();
  if(!/Cost of each research project nationwide −3¤ \(minimum 8¤\)/.test(await page.locator('.dev-reference').innerText())||!/Cost of each building project nationwide −2¤ \(minimum 5¤\)/.test(await page.locator('.dev-reference').innerText()))throw Error('English nationwide discount scope is missing from building references');
  if(!/Food per month up to \+2 \(limited by local harvest\)/.test(await page.locator('[data-building-reference="grain-mill"]').innerText()))throw Error('English grain-mill harvest cap is missing');
+ if(!/Dry month: prevent up to 3 food loss \(strongest local waterwork only; depends on harvest\)/.test(await page.locator('[data-building-reference="irrigation"]').innerText()))throw Error('English irrigation dry-month protection is missing');
+ if(!/Dry month: prevent up to 4 food loss/.test(await page.locator('[data-building-reference="reservoir"]').innerText())||!/National food capacity \+30/.test(await page.locator('[data-building-reference="reservoir"]').innerText()))throw Error('English reservoir protection or capacity is missing');
+ if(!/Dry month: prevent up to 6 food loss/.test(await page.locator('[data-building-reference="dam"]').innerText()))throw Error('English dam dry-month protection is missing');
  const buildingArt=await page.locator('.dev-reference-art svg').evaluateAll(arts=>arts.map(art=>art.outerHTML));
  if(buildingArt.length!==33||new Set(buildingArt).size!==33)throw Error('Building encyclopedia illustrations are missing or repeated');
  const milestone=await page.locator('[data-building-reference="milestone"]').textContent();
@@ -69,6 +72,9 @@ try{
  await page.locator('.dev-reference summary').click();
  if(!/全国每项研究费用 −3¤ （最低 8¤）/.test(await page.locator('.dev-reference').innerText())||!/全国每项建筑费用 −2¤ （最低 5¤）/.test(await page.locator('.dev-reference').innerText()))throw Error('Chinese nationwide discount scope is missing from building references');
  if(!/每月粮食最多 \+2（不超过当地收成）/.test(await page.locator('[data-building-reference="grain-mill"]').innerText()))throw Error('Chinese grain-mill harvest cap is missing');
+ if(!/干旱月份最多保住 3 粮（当地只取最强水利设施；实际依收成而定）/.test(await page.locator('[data-building-reference="irrigation"]').innerText()))throw Error('Chinese irrigation dry-month protection is missing');
+ if(!/干旱月份最多保住 4 粮/.test(await page.locator('[data-building-reference="reservoir"]').innerText())||!/全国粮食容量 \+30/.test(await page.locator('[data-building-reference="reservoir"]').innerText()))throw Error('Chinese reservoir protection or capacity is missing');
+ if(!/干旱月份最多保住 6 粮/.test(await page.locator('[data-building-reference="dam"]').innerText()))throw Error('Chinese dam dry-month protection is missing');
  await page.locator('.dev-reference summary').click();
  await page.locator('[data-dev-branch="idea"]').click();
  if(!/军事与训练/.test(await page.locator('[data-dev-jump="military"]').innerText()))throw Error('Chinese idea navigation is not translated');

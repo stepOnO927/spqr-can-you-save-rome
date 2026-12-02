@@ -18,6 +18,6 @@ At the same Italian dry-month site and matched starting state, the baseline lost
 
 - The targeted waterworks tests and all 139 development tests passed.
 - The complete project test command passed; the effect wiring scan found 61 displayed effect keys with none unreferenced.
-- English and Chinese building-reference routes at 1440 and 390 px showed all three protection notes and the national storage label, with no page errors or missing assets.
+- English and Chinese building-reference routes in both the main campaign map and detailed atlas at 1440 and 390 px showed all three protection notes and the national storage label, with no page errors or missing assets.
 
 The game's broad `river` flag does not map every minor channel, well or aquifer. Whether irrigation should require a more detailed local water source is a separate geography and balance decision; this audit does not change construction eligibility.
