@@ -79,7 +79,20 @@ export {personalDiplomaticCredit};
 export {replyToLetter};
 export {administrationQuote,startAdministration};
 export function answerBorderIncident(state,id,actor,choice){
-  if(choice!=='escalate')return respondBorderIncident(state,id,actor,choice);
+  if(choice!=='escalate'){
+    const result=respondBorderIncident(state,id,actor,choice);
+    if(result.ok&&choice==='protest'){
+      const incident=result.incident,place=region(state,incident.territory),location=place?.name||[incident.territory,incident.territory];
+      const mailed=sendLetter(state,{senderInstitution:actor,senderFaction:actor,recipient:incident.attacker,category:'diplomatic',priority:'important',source:incident.territory,
+        subject:[`Formal protest at ${location[0]}`,`${location[1]}正式边境抗议`],
+        body:[`Our guards observed your force ${incident.outcome==='crossed'?'enter':'attempt to enter'} ${location[0]} without military access. We formally protest and request withdrawal or a negotiated settlement. This dated demand may be outdated on arrival; it does not declare war.`,
+          `我方守军发现贵方军队未经军事通行许可${incident.outcome==='crossed'?'进入':'试图进入'}${location[1]}。我方正式抗议，要求撤军或通过谈判解决。此信抵达时情况可能已有变化；此信不构成宣战。`],
+        options:['border_withdraw','border_compensate','border_request_access','view_location','acknowledge'],
+        context:{kind:'border_protest',incidentId:incident.id,region:incident.territory}});
+      if(mailed.ok)incident.protestMailId=mailed.letter.id;
+    }
+    return result;
+  }
   const incident=(state.borderIncidents||[]).find(item=>item.id===id);
   if(!incident||!['open','protested'].includes(incident.status)||actor!==incident.defender)return {ok:false,reason:'unavailable'};
   if(!diplomacy(state,actor,incident.attacker,'war'))return {ok:false,reason:'diplomacy'};
@@ -95,7 +108,9 @@ function advanceBorderIncidentAI(state,{autoplayPlayer=false}={}){
       answerBorderIncident(state,incident.id,incident.defender,incident.outcome==='repelled'&&relation(state,incident.defender,incident.attacker)>20?'tolerate':'protest');
     }
     if(incident.status==='protested'&&(autoplayPlayer||incident.attacker!==state.player)){
-      const choice=state.factions[incident.attacker]?.treasury>=20&&relation(state,incident.attacker,incident.defender)>-40?'compensate':'withdraw';
+      const protest=incident.protestMailId?state.mail?.messages.find(letter=>letter.id===incident.protestMailId):null;
+      if(incident.protestMailId&&protest?.delivery!=='received'&&age<6)continue;
+      const choice=(!incident.protestMailId||protest?.delivery==='received')&&state.factions[incident.attacker]?.treasury>=20&&relation(state,incident.attacker,incident.defender)>-40?'compensate':'withdraw';
       answerBorderIncident(state,incident.id,incident.attacker,choice);
     }
   }

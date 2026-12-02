@@ -110,7 +110,7 @@ export function sendLetter(s, spec) {
   // must not disclose that court's subsequent hidden disappearance.
   // A dispatched institutional letter can outlive its sending court; arrival
   // must not disclose a later, undiscovered disappearance.
-  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
+  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','border_protest','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
   if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
   if (senderId && (!s.world?.characters?.[senderId]||!s.world.characters[senderId].alive||s.world.characters[senderId].faction!==senderFaction)) return {ok:false, reason:'sender'};
   if (!senderId && senderInstitution !== senderFaction) return {ok:false, reason:'sender'};
@@ -219,10 +219,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     const request=(s.releaseRequests||[]).find(r=>r.mailId===m.id&&r.holder===s.player&&r.status==='awaiting_decision');
     if(!request)return {ok:false,reason:'unavailable'};
     if(choice!=='ignore')ok=actions.answerAgentRelease?.(s,request.captiveId,choice==='release_agent'?'release':choice).ok===true;
-  } else if (m.context?.kind === 'border_incident') {
+  } else if (['border_incident','border_protest'].includes(m.context?.kind)) {
     const incident=(s.borderIncidents||[]).find(item=>item.id===m.context.incidentId);
     if(choice!=='acknowledge'){
-      if(!incident||!['open','protested'].includes(incident.status)||![incident.attacker,incident.defender].includes(s.player))return {ok:false,reason:'changed_state'};
+      if(!incident||!['open','protested'].includes(incident.status)||![incident.attacker,incident.defender].includes(s.player)||m.context.kind==='border_protest'&&incident.attacker!==s.player)return {ok:false,reason:'changed_state'};
       const action={border_withdraw:'withdraw',border_compensate:'compensate',border_request_access:'request_access',border_protest:'protest',border_tolerate:'tolerate',border_escalate:'escalate'}[choice];
       const answer=actions.answerBorderIncident?.(s,incident.id,s.player,action);
       if(!answer?.ok)return {ok:false,reason:answer?.reason||'conditions'};
