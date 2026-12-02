@@ -443,6 +443,15 @@ test('bridge card describes only the river crossing delay its route actually rem
  assert.match(chinese,/相连河道渡口：行军延误最多减少1个月/);
 });
 
+test('naval training building cites the passages that describe its crew and commander',()=>{
+ const building=BUILDINGS.find(item=>item.id==='naval-training');
+ assert.equal(building.source.title,'Caesar, Civil Wars 1.36, 1.57–58');
+ assert.match(building.context[0],/less-trained rowers and pilots/);
+ assert.match(building.context[1],/桨手与舵手训练不足/);
+ assert.match(developmentPanel(newGrandGame('senate'),'en','material'),/Caesar, Civil Wars 1\.36, 1\.57–58/);
+ assert.match(developmentPanel(newGrandGame('senate'),'zh','material'),/桨手与舵手训练不足/);
+});
+
 test('agreed grain-dues commutation converts only real surplus after paid adoption',()=>{
  const idea=IDEAS.find(x=>x.id==='grain-dues-commutation'),s=newGrandGame('caesar');
  assert.match(idea.source.url,/verres23_4/);assert.ok(techIllustration(idea).includes('<svg'));
