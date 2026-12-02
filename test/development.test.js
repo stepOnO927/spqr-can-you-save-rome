@@ -429,6 +429,20 @@ test('period engineering references name the checked source instead of only its 
  assert.doesNotMatch(dam.context.join(' '),/Alcantarilla|阿尔坎塔里利亚/);
 });
 
+test('bridge card describes only the river crossing delay its route actually removes',()=>{
+ const edge={river:true,distance:360,sea:false};
+ const destination={terrain:'plain',buildings:[]};
+ const origin={buildings:[]};
+ const withoutBridge=edgeMonths(edge,destination,origin);
+ const withBridge=edgeMonths(edge,destination,{buildings:['bridge']});
+ assert.equal(withoutBridge-withBridge,1);
+ assert.equal(edgeMonths({...edge,river:false},destination,origin),edgeMonths({...edge,river:false},destination,{buildings:['bridge']}));
+ const english=developmentPanel(newGrandGame('senate'),'en','material');
+ const chinese=developmentPanel(newGrandGame('senate'),'zh','material');
+ assert.match(english,/Connected river crossing: up to 1 month less march delay/);
+ assert.match(chinese,/相连河道渡口：行军延误最多减少1个月/);
+});
+
 test('agreed grain-dues commutation converts only real surplus after paid adoption',()=>{
  const idea=IDEAS.find(x=>x.id==='grain-dues-commutation'),s=newGrandGame('caesar');
  assert.match(idea.source.url,/verres23_4/);assert.ok(techIllustration(idea).includes('<svg'));
