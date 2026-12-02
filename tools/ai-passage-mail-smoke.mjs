@@ -23,11 +23,11 @@ try{
   observeControl(state);
   tick(state);
   const proposal=state.world.agreementLetters.find(letter=>letter.actor==='caesar'&&letter.target==='galatia'&&letter.type==='military_access');
-  assert.ok(proposal,'expert AI sends the border owner a passage request');
+  if(!proposal)throw Error('Expert AI did not send the border owner a passage request');
   for(let i=0;i<3&&proposal.phase!=='awaiting_player';i++)tick(state);
-  assert.equal(proposal.phase,'awaiting_player');
+  if(proposal.phase!=='awaiting_player')throw Error('Passage request did not reach the player');
   const letter=state.mail.messages.find(message=>message.context?.kind==='agreement_offer'&&message.context.proposalId===proposal.id);
-  assert.ok(letter,'the request arrives in the player mailbox');
+  if(!letter)throw Error('Passage request missing from the player mailbox');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
   return {letterId:letter.id,proposalId:proposal.id};
  });
