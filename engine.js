@@ -609,21 +609,31 @@ export function inquiryCost(s,actor){return Math.max(1,3-(activeModifiers(s,acto
 export function inquiryDuration(target){return letterMonths[target]||4}
 export function supportsCourtInquiry(target){return !!courtReports[target]}
 export function hasPendingInquiry(s,actor,target){return (s.inquiries||[]).some(x=>x.actor===actor&&x.target===target&&['pending','awaiting_decision'].includes(x.status)&&(x.subject!=='peace'||peaceWarIsCurrent(s,x)))}
+function borderExplanationClaim(s,target,actor,theaterId,{limited=false}={}){
+ const place=s.regions.find(r=>r.id===theaterId)?.name||[theaterId,theaterId];
+ if(limited)return [`Our court maintains its refusal of troop passage through ${place[0]} for frontier security. We do not disclose operational plans.`,`本朝基于边境安全，维持拒绝外国军队通行${place[1]}的决定；具体部署不予披露。`];
+ if(s.regions.find(r=>r.id===theaterId)?.owner!==target)return [`Our court no longer claims to administer ${place[0]}; the former refusal should not be read as current permission.`,`本朝称已不再治理${place[1]}；先前拒绝也不应视为现今的通行许可。`];
+ if(s.wars.some(w=>w.includes(target)))return [`Our court cites wartime frontier security in refusing troop passage through ${place[0]}.`,`本朝称因战时边境安全而拒绝外国军队通行${place[1]}。`];
+ if(relation(s,target,actor)<20)return [`Our court cites insufficient trust for foreign troop passage through ${place[0]}.`,`本朝称双方互信不足，拒绝外国军队通行${place[1]}。`];
+ return [`Our court maintains a closed military frontier at ${place[0]}.`,`本朝维持${place[1]}的军事边境关闭政策。`];
+}
 export function sendInquiry(s,actor,target,subject='leaders',options={}){
- if(!['leaders','successor','availability','representative','clashes','peace','treaty_status'].includes(subject)||subject==='clashes'&&!['egypt','parthia'].includes(target))return {ok:false,reason:'subject'};
- if(actor===target||!s.factions[actor]||(!courtReports[target]&&!(subject==='treaty_status'&&FACTIONS[target]))||!s.regions.some(r=>r.owner===actor))return {ok:false,reason:'unavailable'};
+ if(!['leaders','successor','availability','representative','clashes','peace','treaty_status','border_access_reason'].includes(subject)||subject==='clashes'&&!['egypt','parthia'].includes(target))return {ok:false,reason:'subject'};
+ if(actor===target||!s.factions[actor]||(!courtReports[target]&&!(['treaty_status','border_access_reason'].includes(subject)&&FACTIONS[target]))||!s.regions.some(r=>r.owner===actor))return {ok:false,reason:'unavailable'};
  if(subject==='treaty_status'&&!canInquireTreaty(s,actor,target,options.treatyReference))return {ok:false,reason:'terms'};
+ const passage=subject==='border_access_reason'?(s.world?.agreementLetters||[]).find(x=>x.id===options.proposalId&&x.actor===actor&&x.target===target&&x.type==='military_access'&&x.status==='refused'&&x.access?.permittedTerritories?.length):null;
+ if(subject==='border_access_reason'&&(!passage||(s.inquiries||[]).some(x=>x.subject===subject&&x.actor===actor&&x.proposalId===passage.id)))return {ok:false,reason:'terms'};
  if(subject==='peace'&&!isWar(s,actor,target))return {ok:false,reason:'unavailable'};
  if(options.titleAsset&&(subject!=='peace'||!titleAssetQuote(s,actor,target,options.titleAsset).ok))return {ok:false,reason:'title_asset'};
  if(options.titleAsset&&options.offerRegion)return {ok:false,reason:'terms'};
  const peaceTerms=options.offerRegion&&subject==='peace'?makePeaceTerms(s,actor,target,options.offerRegion):null;
  if(options.offerRegion&&!peaceTerms)return {ok:false,reason:'terms'};
- if(subject!=='treaty_status'&&target.endsWith('_claimant')&&!s.regions.some(r=>reportedControl(s,actor,r.id)?.owner===target)&&!Object.values(s.knowledge[actor]?.[target]?.sightings||{}).some(x=>isDeliveredReport(s,x))&&!s.knowledge[actor]?.[target]?.reportedLeaders?.length)return {ok:false,reason:'unavailable'};
+ if(!['treaty_status','border_access_reason'].includes(subject)&&target.endsWith('_claimant')&&!s.regions.some(r=>reportedControl(s,actor,r.id)?.owner===target)&&!Object.values(s.knowledge[actor]?.[target]?.sightings||{}).some(x=>isDeliveredReport(s,x))&&!s.knowledge[actor]?.[target]?.reportedLeaders?.length)return {ok:false,reason:'unavailable'};
  const cost=inquiryCost(s,actor);
  if(s.factions[actor].treasury<cost)return {ok:false,reason:'treasury'};
  if(hasPendingInquiry(s,actor,target))return {ok:false,reason:'pending'};
  const duration=inquiryDuration(target);s.factions[actor].treasury-=cost;
- (s.inquiries||=[]).unshift({actor,target,sentYear:s.year,sentMonth:s.month,remaining:duration,duration,subject,...(subject==='treaty_status'?{treatyReference:options.treatyReference}:{}),status:'pending',source:'official court',confidence:'unverified',...(options.titleAsset?{titleAsset:{kind:options.titleAsset.kind,id:options.titleAsset.id}}:{}),...(peaceTerms?{peaceTerms}:subject==='peace'?{peaceWarGeneration:s.world.warGenerations?.[pair(actor,target)]||0}:{}),...(target.endsWith('_claimant')?{targetGeneration:s.world.dynasticGenerations?.[target]||0}:{})});
+ (s.inquiries||=[]).unshift({actor,target,sentYear:s.year,sentMonth:s.month,remaining:duration,duration,subject,...(subject==='treaty_status'?{treatyReference:options.treatyReference}:{}),...(passage?{proposalId:passage.id,theaterId:passage.access.permittedTerritories[0],sourceMailId:options.sourceMailId||null}:{}),status:'pending',source:'official court',confidence:'unverified',...(options.titleAsset?{titleAsset:{kind:options.titleAsset.kind,id:options.titleAsset.id}}:{}),...(peaceTerms?{peaceTerms}:subject==='peace'?{peaceWarGeneration:s.world.warGenerations?.[pair(actor,target)]||0}:{}),...(target.endsWith('_claimant')?{targetGeneration:s.world.dynasticGenerations?.[target]||0}:{})});
  if(actor===s.player)log(s,`A letter was sent to ${FACTIONS[target].short[0]}; a reply may take ${duration} months.`,`已向${FACTIONS[target].short[1]}寄信；等待回信约需${duration}个月。`);
  return {ok:true,duration};
 }
@@ -645,7 +655,7 @@ export function answerOfficialInquiry(s,actor,subject,choice){
  const letter=(s.inquiries||[]).find(x=>x.actor===actor&&x.target===s.player&&x.subject===subject&&subject!=='peace'&&x.status==='awaiting_decision');
  if(!letter||!s.regions.some(r=>r.owner===s.player)||choice==='disclose_leaders'&&subject!=='leaders')return {ok:false,reason:'unavailable'};
  const sealed={status:choice==='refuse'?'refused':'answered',year:s.year,month:s.month};
- if(choice==='answer_limited'){sealed.claim=['The court offers no clear information on this question.','本方没有就此问题提供明确消息。'];sealed.report=subject==='leaders'?{kind:'leaders',leaders:[],exhaustive:false}:subject==='successor'?{kind:'succession',value:'unknown'}:subject==='representative'?{kind:'authority',value:'unknown'}:{kind:subject,value:'unknown'}}
+ if(choice==='answer_limited'){sealed.claim=subject==='border_access_reason'?borderExplanationClaim(s,s.player,actor,letter.theaterId,{limited:true}):['The court offers no clear information on this question.','本方没有就此问题提供明确消息。'];if(subject!=='border_access_reason')sealed.report=subject==='leaders'?{kind:'leaders',leaders:[],exhaustive:false}:subject==='successor'?{kind:'succession',value:'unknown'}:subject==='representative'?{kind:'authority',value:'unknown'}:{kind:subject,value:'unknown'}}
  if(choice==='answer_limited'&&subject==='treaty_status')Object.assign(sealed,composeTreatyStatusReply(s,s.player,actor,letter.treatyReference));
  if(choice==='disclose_leaders'){const leaders=(s.world.leadership[s.player]||[]).filter(id=>CHARACTER_CATALOG[id]);sealed.report={kind:'leaders',leaders:[...leaders],exhaustive:false};sealed.claim=leaders.length?[leaders.map(id=>CHARACTER_CATALOG[id].name[0]).join(', '),leaders.map(id=>CHARACTER_CATALOG[id].name[1]).join('、')]:['No leaders were named.','没有指明领导人。']}
  if(sealed.report)sealed.report.peopleNames=snapshotReportedPeople(sealed.report);letter.status='pending';letter.phase='return';letter.remaining=Math.max(1,Math.floor((letter.duration||2)/2));letter.sealed=sealed;
@@ -685,7 +695,9 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
    const stated=hostile&&opening.some(id=>!current.includes(id))?opening:current;
    const plan=subject==='successor'?validSuccessionPlan(s,letter.target):null;
    const disclose=subject==='successor'&&!hostile&&rel>=30&&roll>=.75&&!claimants.length&&plan&&CHARACTER_CATALOG[plan];
-   if(subject==='treaty_status'){Object.assign(sealed,composeTreatyStatusReply(s,letter.target,letter.actor,letter.treatyReference));
+   if(subject==='border_access_reason'){
+    sealed.claim=borderExplanationClaim(s,letter.target,letter.actor,letter.theaterId);
+   }else if(subject==='treaty_status'){Object.assign(sealed,composeTreatyStatusReply(s,letter.target,letter.actor,letter.treatyReference));
    }else if(subject==='peace'){
     sealed.claim=['The peace offer is accepted.','接受议和提议。'];
    }else if(subject==='successor'){

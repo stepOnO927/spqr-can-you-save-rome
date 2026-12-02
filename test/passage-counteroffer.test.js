@@ -25,7 +25,7 @@ function refusedPassage(){
 
 test('a refused passage letter offers a funded, scoped compensation counteroffer',()=>{
  let {state,mail}=refusedPassage();
- assert.deepEqual(mail.options,['offer_passage_compensation','war_council']);
+ assert.deepEqual(mail.options,['request_border_explanation','offer_passage_compensation','war_council']);
  assert.match(mailboxHtml(state,{lang:'zh',selected:mail.id}),/若签署限区通行则付10国库/);
  assert.equal(replyToLetter(state,mail.id,'war_council',{}).open,'military');
  assert.equal(mail.responses.length,0,'viewing the route does not consume the counteroffer');
