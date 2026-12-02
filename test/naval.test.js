@@ -544,6 +544,42 @@ test('a naval training facility improves only a crewed active fleet and keeps ex
  advanceNaval(s);assert.equal(loaded.experience,initial+4);
  loaded.reserve=true;advanceNaval(s);assert.equal(loaded.experience,initial+4,'a reserve fleet cannot train');
 });
+test('fleet support cards state their different at-sea and dockside numeric conditions',()=>{
+ const labels=[
+  ['en','idea','At sea: monthly fleet supply loss reduced by 3'],
+  ['zh','idea','海上舰队每月补给流失减少 3'],
+  ['en','idea','Active fleet at a shipyard with 3 treasury and 1 timber: extra hull repair +4 / month'],
+  ['zh','idea','现役舰队在船厂修理，且有3国库与1木材时：船体修复额外 +4 / 月'],
+  ['en','material','Docked here: monthly fleet supply recovery +12'],
+  ['zh','material','停泊于此的舰队每月补给恢复增加12'],
+  ['en','material','Funded active-fleet repair at this port’s shipyard: extra hull repair +8 / month'],
+  ['zh','material','现役舰队在此港船厂付费修理时：船体修复额外 +8 / 月'],
+  ['en','material','Active fleet docked here with at least half its crew: experience +2 / month'],
+  ['zh','material','停泊于此、至少半数额定水手且未封存的舰队：经验 +2 / 月']
+ ];
+ const display=newGrandGame('senate');
+ for(const [lang,branch,label] of labels)assert.ok(developmentPanel(display,lang,branch).includes(label),`${lang} ${branch}: ${label}`);
+ const outcome=variant=>{
+  const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='senate'),port=s.regions.find(r=>r.id===f.port);
+  s.naval.pirates.forEach(p=>p.ships=0);
+  s.naval.fleets.filter(x=>x!==f).forEach(x=>x.zone='western');
+  s.factions.senate.treasury=500;s.development.senate.materials.timber=20;
+  f.reserve=false;f.supply=40;f.hull=60;
+  if(variant.startsWith('sea')){f.port=null;f.zone='ionian'}
+  if(variant==='sea-idea')s.development.senate.slots.military[0]='fleet-coordination';
+  if(variant==='port-depot')port.buildings.push('naval-depot');
+  if(variant==='port-dockyard')port.buildings.push('dockyard');
+  if(variant==='port-repair-idea')s.development.senate.slots.culture[0]='naval-engineering-education';
+  advanceNaval(s);return {supply:f.supply,hull:f.hull};
+ };
+ assert.equal(outcome('sea-base').supply,32);
+ assert.equal(outcome('sea-idea').supply,35);
+ assert.equal(outcome('port-base').supply,65);
+ assert.equal(outcome('port-depot').supply,77);
+ assert.equal(outcome('port-base').hull,68);
+ assert.equal(outcome('port-dockyard').hull,76);
+ assert.equal(outcome('port-repair-idea').hull,72);
+});
 test('AI withdraws an unaffordable patrol to port before laying it up',()=>{
  const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='caesar');s.naval.fleets.find(x=>x.owner==='senate').zone='tyrrhenian';f.port=null;f.order={kind:'patrol',target:f.zone,path:[]};s.factions.caesar.treasury=20;advanceNaval(s);assert.equal(f.order?.kind,'return');advanceNaval(s);assert.equal(f.port,'cisalpine');assert.equal(f.reserve,true);
 });
