@@ -2,7 +2,6 @@ import land from '../mediterranean-land.js?v=8';
 import ocean from '../mediterranean-ocean.js?v=8';
 import caspian from '../caspian-sea.js?v=1';
 import {realCoastline} from '../coastline.js?v=3';
-import bathymetry from '../mediterranean-bathymetry.js?v=2';
 import rivers from '../mediterranean-rivers.js';
 import poRiverDetail from '../po-river-detail.js';
 import centralItalyRivers from '../central-italy-rivers.js?v=1';
@@ -53,7 +52,6 @@ export const physicalStyle={
   ocean:{type:'geojson',data:ocean},
   caspian:{type:'geojson',data:caspian,attribution:'Caspian Sea: Natural Earth 1:10m marine geography polygons v5.1.2, public domain'},
   coastline:{type:'geojson',data:coastline},
-  bathymetry:{type:'geojson',data:bathymetry},
   elevation:{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:4,maxzoom:5,bounds:[-20,18,60,58],attribution:terrainAttribution},
   'elevation-detail':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:6,maxzoom:6,bounds:[-20,18,60,58],attribution:terrainAttribution},
   'elevation-fine':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:7,maxzoom:7,bounds:[-20,18,60,58],attribution:terrainAttribution},
@@ -158,15 +156,6 @@ export const physicalStyle={
   // mask. Draw its sourced shore separately so it cannot read as grey land.
   {id:'caspian-water',type:'fill',source:'caspian',paint:{'fill-color':'#2b626d','fill-opacity':1}},
   {id:'caspian-shore',type:'line',source:'caspian',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,.8,8,1.6,9,1.2],'line-opacity':.82}},
-  // Natural Earth bathymetry is coarse. Keep restrained shelf and basin
-  // washes at regional scale, then fade their edges before local zoom.
-  {id:'depth-200',type:'fill',source:'bathymetry',filter:['==',['get','depth'],200],paint:{'fill-color':'#285d6d','fill-opacity':['interpolate',['linear'],['zoom'],5.4,.26,6.65,0]}},
-  {id:'depth-1000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],1000],paint:{'fill-color':'#225565','fill-opacity':['interpolate',['linear'],['zoom'],5.4,.21,6.65,0]}},
-  {id:'depth-2000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],2000],paint:{'fill-color':'#1b475a','fill-opacity':['interpolate',['linear'],['zoom'],5.4,.15,6.65,0]}},
-  {id:'depth-3000',type:'fill',source:'bathymetry',filter:['==',['get','depth'],3000],paint:{'fill-color':'#123d52','fill-opacity':['interpolate',['linear'],['zoom'],5.4,.1,6.65,0]}},
-  {id:'isobath-200',type:'line',source:'bathymetry',filter:['==',['get','depth'],200],paint:{'line-color':'#a5c5bd','line-width':['interpolate',['linear'],['zoom'],4,1,8,1.5],'line-blur':1.2,'line-opacity':['interpolate',['linear'],['zoom'],5.4,.08,6.65,0]}},
-  {id:'isobath-1000',type:'line',source:'bathymetry',filter:['==',['get','depth'],1000],paint:{'line-color':'#a5b8ad','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],5.4,.05,6.65,0]}},
-  {id:'isobath-2000',type:'line',source:'bathymetry',filter:['==',['get','depth'],2000],paint:{'line-color':'#a5b8ad','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],5.4,.03,6.65,0]}},
   // Draw the coastal glow above the final ocean fill; otherwise the sea mask
   // erases its seaward half. It follows shoreline geometry, not a depth claim.
   {id:'coastal-halo',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#a6c9c0','line-width':['interpolate',['linear'],['zoom'],4,2,8,5,9,6],'line-blur':['interpolate',['linear'],['zoom'],4,1.2,9,1.4],'line-opacity':['interpolate',['linear'],['zoom'],4,.12,7,.17,9,.16]}},

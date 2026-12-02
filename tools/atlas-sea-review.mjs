@@ -1,4 +1,4 @@
-// Compare the live atlas sea at regional and close scales before changing it.
+// Capture the live atlas at basin and close scales to review land/sea clarity.
 import {chromium} from 'playwright';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
@@ -27,10 +27,6 @@ try{
   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99},null,{timeout:30000});
   await page.waitForTimeout(1700);
   await page.screenshot({path:resolve(output,`${name}-current.png`)});
-  await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);for(const layer of map.getStyle().layers.filter(layer=>layer.id.startsWith('depth-')||layer.id.startsWith('isobath-')))map.setLayoutProperty(layer.id,'visibility','none')});
-  await page.waitForTimeout(350);
-  await page.screenshot({path:resolve(output,`${name}-clear.png`)});
-  await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);for(const layer of map.getStyle().layers.filter(layer=>layer.id.startsWith('depth-')||layer.id.startsWith('isobath-')))map.setLayoutProperty(layer.id,'visibility','visible')});
  }
  if(errors.length||missing.length)throw Error(JSON.stringify({errors,missing}));
  console.log(JSON.stringify({output,errors,missing}));

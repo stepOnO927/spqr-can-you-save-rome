@@ -16,7 +16,7 @@ const inSea=point=>ocean.features.some(feature=>{const geometry=feature.geometry
 
 assert.equal(physicalStyle.version,8,'MapLibre style specification version must remain 8');
 assert.deepEqual([...new Set(bathymetry.features.map(feature=>feature.properties.depth))].sort((a,b)=>a-b),[200,1000,2000,3000]);
-assert.ok(physicalStyle.layers.some(layer=>layer.id==='depth-200'&&layer.source==='bathymetry'));
+assert.equal(physicalStyle.sources.bathymetry,undefined,'Coarse depth geometry must not darken land or leave rectangular seams in the sea');
 assert.ok(physicalStyle.sources.rivers.data.features.some(feature=>feature.properties.name==='Tevere'));
 assert.ok(physicalStyle.sources.rivers.data.features.some(feature=>feature.properties.name==='Po'));
 assert.ok(physicalStyle.sources['po-river-detail'].data.features.length>=900,'Local Po geometry must be bundled for offline play');
@@ -134,13 +134,13 @@ try{
  assert.equal(terrainRequests.length,overviewTerrainRequests,'Relief switches must reuse the loaded elevation tiles');
  if(page.viewportSize().width<=600)await page.locator('#brief-toggle').click();
  await selectMapMode('terrain');
- assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/近岸浅海（约0–200米）/:/Coastal shelf \(about 0–200 m\)/);
+ assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/现代海岸线/:/Modern shoreline/);
  assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/现代河道与天然湖泊/:/Modern rivers & natural lakes/);
  await page.locator('#language').click();
  assert.deepEqual(await overviewNames(),firstLanguage==='zh-CN'?['A L P E S','APENNINVS','MARE ADRIATICVM','MARE TYRRHENVM']:['阿尔卑斯山','亚平宁山脉','亚得里亚海','第勒尼安海']);
  assert.equal(await page.locator('.rubicon-label').textContent(),firstLanguage==='zh-CN'?'RVBICO · ~':'卢比孔河 · 约');
  assert.match(await page.locator('.map-key').innerText(),firstLanguage==='zh-CN'?/City \/ site · color shows controller/:/城市 \/ 地点 · 颜色表示控制阵营/);
- assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Coastal shelf \(about 0–200 m\)/:/近岸浅海（约0–200米）/);
+ assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Modern shoreline/:/现代海岸线/);
  assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Modern rivers & natural lakes/:/现代河道与天然湖泊/);
  assert.match(await page.locator('.file-transfer a').innerText(),firstLanguage==='zh-CN'?/LEGACY HUB/:/罗马遗产/);
  await selectMapMode('political');
@@ -182,7 +182,7 @@ try{
  if(page.viewportSize().width<=600)await page.locator('#brief-toggle').click();
  await selectMapMode('terrain');
  assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Modern shoreline/:/现代海岸线/);
- assert.doesNotMatch(await page.locator('.legend').innerText(),/Coastal shelf|近岸浅海/,'Close zoom must not claim hidden bathymetry is visible');
+ assert.doesNotMatch(await page.locator('.legend').innerText(),/Coastal shelf|近岸浅海/,'The legend must not claim unsupported depth measurements');
  assert.equal(await page.locator('#download-save').innerText(),firstLanguage==='zh-CN'?'↓ EXPORT SAVE':'↓ 导出存档');
  assert.equal(await page.locator('#upload-save').innerText(),firstLanguage==='zh-CN'?'↑ IMPORT SAVE':'↑ 导入存档');
  assert.equal(await page.locator('#transfer-legacy').innerText(),firstLanguage==='zh-CN'?'LEGACY HUB':'罗马遗产');
@@ -194,8 +194,8 @@ try{
  await page.locator('#language').click();
  for(let i=0;i<4;i++){await page.locator('#zoom-out').click();await page.waitForTimeout(450)}
  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getZoom()<6.65&&!map.isMoving()});
- await page.waitForFunction(()=>/Coastal shelf|近岸浅海/.test(document.querySelector('.legend')?.textContent||''));
- assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Coastal shelf/:/近岸浅海/,'Overview depth key must return after zooming out');
+ await page.waitForFunction(()=>/Modern shoreline|现代海岸线/.test(document.querySelector('.legend')?.textContent||''));
+ assert.match(await page.locator('.legend').innerText(),firstLanguage==='zh-CN'?/Modern shoreline/:/现代海岸线/,'The shoreline key must remain clear after zooming out');
  for(let i=0;i<4;i++){await page.locator('#zoom-in').click();await page.waitForTimeout(450)}
  await selectMapMode('political');
  if(page.viewportSize().width<=600)await page.locator('#brief-toggle').click();
