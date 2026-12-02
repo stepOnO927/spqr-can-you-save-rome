@@ -692,6 +692,7 @@ const campaignPanel=createCampaignPanel({
     tutorial.stop();
     state=saved;
     if(language==='en'||language==='zh')lang=language;
+    syncGatheringMarkers();
     activeInfo=null;activeFaction=null;activeBattle=null;activeArmy=null;previewDestination='';
     clearReach();
     battleMarkers.forEach(marker=>marker.remove());

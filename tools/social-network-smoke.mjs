@@ -40,6 +40,12 @@ try{
  assert.match(panel,/A court gathering/);
  assert.match(panel,/Travel: participants must reach this theater/);
  assert.equal(await page.locator('.gathering-map-marker').count(),1);
+ await page.locator('#atlas-mail').click();
+ await page.frameLocator('#campaign-panel-frame').locator('.mailbox').waitFor();
+ await page.locator('#campaign-panel-close').click();
+ await page.locator('#campaign-panel[hidden]').waitFor();
+ assert.equal(await page.locator('.gathering-map-marker').count(),1,'returning from campaign affairs restores the scheduled venue marker');
+ await page.locator('#social-network').click();
  assert.equal((panel.match(/Trade agreement/g)||[]).length,1);
  assert.ok(!panel.includes('88')&&!panel.includes('contact credit 8/10')&&!panel.includes('contact credit 9/10'));
  await page.locator('#language').click();
