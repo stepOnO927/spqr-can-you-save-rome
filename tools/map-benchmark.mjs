@@ -59,9 +59,11 @@ try{
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('#start-overlay:not([hidden])').waitFor({timeout:30000});await page.locator('#start-free').click();
  await page.locator('[data-site="roma"]').waitFor();await page.waitForTimeout(8000);
+ const renderer=await page.evaluate(()=>{const canvas=document.querySelector('.maplibregl-canvas'),gl=canvas?.getContext('webgl2')||canvas?.getContext('webgl');const ext=gl?.getExtension('WEBGL_debug_renderer_info');return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unavailable'});
+ const defaultRelief=renderer!=='unavailable'&&!/swiftshader|software|llvmpipe|lavapipe|softpipe/i.test(renderer);
+ assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),String(defaultRelief),'Default hill shading should match the graphics renderer');
  if(await page.locator('#relief-toggle').getAttribute('aria-pressed')==='false')await page.locator('#relief-toggle').click();
  assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),'true');
- const renderer=await page.evaluate(()=>{const canvas=document.querySelector('.maplibregl-canvas'),gl=canvas?.getContext('webgl2')||canvas?.getContext('webgl');const ext=gl?.getExtension('WEBGL_debug_renderer_info');return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unavailable'});
  await page.screenshot({path:'outputs/map-benchmark-1920x1080.png'});
  const idle=summarize(await sample(6000));
  const fullRelief=await exercise();
@@ -72,7 +74,7 @@ try{
  await page.locator('#relief-toggle').click();assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),'true');
  assert.ok(idle.frames>0,'idle sample must contain observations');
  assert.deepEqual(errors,[],'uncaught browser errors');
- const report={note:'Browser requestAnimationFrame callback cadence, not presented-frame timing; results depend on runner load, graphics renderer and local file cache.',viewport:{width:1920,height:1080,deviceScaleFactor:1},environment:{platform:os.platform(),architecture:os.arch(),cpu:os.cpus()[0]?.model,browser:browser.version(),renderer},tileRequests:tiles,scenarios:{idle,fullRelief,reducedRelief},pageErrors:errors};
+ const report={note:'Browser requestAnimationFrame callback cadence, not presented-frame timing; results depend on runner load, graphics renderer and local file cache.',viewport:{width:1920,height:1080,deviceScaleFactor:1},environment:{platform:os.platform(),architecture:os.arch(),cpu:os.cpus()[0]?.model,browser:browser.version(),renderer,defaultRelief},tileRequests:tiles,scenarios:{idle,fullRelief,reducedRelief},pageErrors:errors};
  await writeFile(process.env.SPQR_BENCH_OUTPUT||'map-benchmark.json',JSON.stringify(report,null,2)+'\n');
  console.log(JSON.stringify(report,null,2));
 }finally{await browser.close()}

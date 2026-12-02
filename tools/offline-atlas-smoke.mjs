@@ -119,7 +119,7 @@ try{
  }
  await page.waitForTimeout(1200);
  const initialRelief=false;
- assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),String(initialRelief),'Hill shading should default off on all screen sizes');
+ assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),String(initialRelief),'Hill shading should default off with software rendering');
  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&map.isStyleLoaded()&&map.areTilesLoaded()},null,{timeout:30000});
  const overviewTerrainRequests=terrainRequests.length;
  assert.equal(await activeRelief(),initialRelief?'relief':'');

@@ -48,7 +48,21 @@ import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCo
 
 const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);
 let state = received || newGrandGame();
-let objectivesOpen=true;let currentMapMode='political';let focusPreviousMode=null;let reliefEnabled=localStorage.getItem('spqr-relief-v2')==='on';
+function defaultReliefForDevice(){
+ // Keep software and unidentified WebGL renderers on the lighter base map.
+ // Release the probe context before MapLibre allocates its own map context.
+ try{
+  if(matchMedia('(pointer:coarse)').matches)return false;
+  const canvas=document.createElement('canvas');
+  const gl=canvas.getContext('webgl2')||canvas.getContext('webgl');
+  const extension=gl?.getExtension('WEBGL_debug_renderer_info');
+  const renderer=extension?gl.getParameter(extension.UNMASKED_RENDERER_WEBGL):'';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return Boolean(renderer)&&!/swiftshader|software|llvmpipe|lavapipe|softpipe/i.test(renderer);
+ }catch{return false}
+}
+const savedRelief=localStorage.getItem('spqr-relief-v2');
+let objectivesOpen=true;let currentMapMode='political';let focusPreviousMode=null;let reliefEnabled=savedRelief===null?defaultReliefForDevice():savedRelief==='on';
 let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
 let devBranch='material';
 let treeZoom=1;
@@ -347,7 +361,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 // A new inspection acknowledges the transient monthly headline; its event stays in the Chronicle.
 function inspect(title,description){status.style.display='none';document.querySelector('.selection').classList.toggle('idle',title==='Select a command'||title==='选择军队');document.querySelector('#selection-title').textContent=title;document.querySelector('#selection-detail').textContent=description;document.querySelector('#lab-orders').replaceChildren();document.querySelector('#command-detail').replaceChildren()}
 document.querySelector('.selection').classList.add('idle');
-function showSettings(){activeInfo={type:'settings'};activeArmy=null;activeBattle=null;activeFaction=null;clearReach();const zh=lang==='zh';inspect(zh?'设置与制作信息':'SETTINGS & CREDITS',zh?'调整地图外观并查看创作者。':'Adjust the map and meet its creator.');document.querySelector('#command-detail').innerHTML=`<div class="settings-card"><h3>${zh?'地图外观':'MAP APPEARANCE'}</h3><p>${zh?'额外的动态山体阴影默认关闭；地形底图仍有柔和的地形明暗。可随时开启；你的选择会保留。开启后拖动地图时会暂时停用动态阴影。':'Extra dynamic hill shading is off by default; the base terrain still has soft relief. Turn it on any time; your choice is saved. Dynamic shading pauses while the map moves.'}</p><button id="settings-relief" type="button" aria-pressed="${reliefWanted()}">${zh?'山体阴影':'HILL SHADING'} · ${reliefWanted()?(zh?'开':'ON'):(zh?'关':'OFF')}</button></div><div class="settings-card"><h3>${zh?'创作者':'CREATOR'}</h3><strong>stephen chu</strong><a href="https://github.com/stepOnO927" target="_blank" rel="noopener noreferrer">github.com/stepOnO927 ↗</a></div>`;document.querySelector('#settings-relief').onclick=()=>{document.querySelector('#relief-toggle').click();showSettings()}}
+function showSettings(){activeInfo={type:'settings'};activeArmy=null;activeBattle=null;activeFaction=null;clearReach();const zh=lang==='zh';inspect(zh?'设置与制作信息':'SETTINGS & CREDITS',zh?'调整地图外观并查看创作者。':'Adjust the map and meet its creator.');document.querySelector('#command-detail').innerHTML=`<div class="settings-card"><h3>${zh?'地图外观':'MAP APPEARANCE'}</h3><p>${zh?'桌面显卡支持时，山体阴影默认开启；触屏设备和软件渲染环境默认关闭。你的选择会保留；拖动地图时动态阴影会暂时停用。':'Hill shading starts on with supported desktop graphics hardware, and off on touch devices or software rendering. Your choice is saved; dynamic shading pauses while the map moves.'}</p><button id="settings-relief" type="button" aria-pressed="${reliefWanted()}">${zh?'山体阴影':'HILL SHADING'} · ${reliefWanted()?(zh?'开':'ON'):(zh?'关':'OFF')}</button></div><div class="settings-card"><h3>${zh?'创作者':'CREATOR'}</h3><strong>stephen chu</strong><a href="https://github.com/stepOnO927" target="_blank" rel="noopener noreferrer">github.com/stepOnO927 ↗</a></div>`;document.querySelector('#settings-relief').onclick=()=>{document.querySelector('#relief-toggle').click();showSettings()}}
 settingsButton.onclick=showSettings;
 function showNaval(section='fleets'){
  activeInfo={type:'naval',section};activeArmy=null;activeBattle=null;activeFaction=null;previewDestination='';clearReach();currentMapMode='maritime';renderArmies();renderHud();
