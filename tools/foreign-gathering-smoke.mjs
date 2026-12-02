@@ -32,7 +32,7 @@ try{
  assert.match(await calendar.innerText(),/聚会日程与记录.*公民典礼邀请.*典礼与外交交谈/s);
  assert.match(await calendar.innerText(),/其他具名宾客：.+/);
  assert.equal(await calendar.locator('.social-gathering').count(),1);
- const metGuestName=await page.evaluate(async()=>{
+ const metGuest=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
    import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
   const state=newGame('caesar');state.wars=[];state.month=6;initializeCursus(state);
@@ -46,11 +46,21 @@ try{
   const event=state.mail.events.find(e=>e.id==='invitation:'+invitation.id);
   if(event.status!=='held'||!event.attendedCourtGuests?.length)throw Error('court guests did not meet');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
-  return invitation.context.courtGuests.find(row=>row.id===event.attendedCourtGuests[0]).name[1];
+  const guest=invitation.context.courtGuests.find(row=>row.id===event.attendedCourtGuests[0]);
+  return {id:guest.id,name:guest.name[1]};
  });
  await page.reload();await page.locator('#social-network').click();
  assert.match(await page.locator('.social-calendar').innerText(),/其他具名宾客：.+（到场）/);
- assert.ok((await page.locator('.social-network-group').filter({hasText:'跨国个人联系'}).innerText()).includes(metGuestName));
+ assert.ok((await page.locator('.social-network-group').filter({hasText:'跨国个人联系'}).innerText()).includes(metGuest.name));
+ await page.locator('#factions').click();await page.locator('[data-faction="caesar"]').click();
+ await page.locator('[data-cursus-foreign]').selectOption('egypt');
+ const guestRow=page.locator('.cursus-foreign-list article').filter({hasText:metGuest.name});
+ assert.equal(await guestRow.count(),1,'the person met at court appears in foreign contacts');
+ await guestRow.locator('[data-cursus-contact="introduction"]').click();
+ assert.match(await page.locator('.cursus-records').innerText(),/熟人引荐.*进行中/);
+ await page.locator('.cursus-gathering-introducers summary').click();
+ await page.locator('.cursus-gathering-introducers [data-request-recommendation="lepidus"]').click();
+ assert.match(await page.locator('.cursus-feedback').innerText(),/行动已记录/);
  assert.deepEqual(errors,[]);
- console.log('A delivered foreign invitation and held gathering show named court guests and dated personal contacts in the campaign and Map Lab.');
+ console.log('A held foreign gathering gives its actual guests dated Map Lab contacts, a paid introduction and a paid delegate referral.');
 }finally{await browser.close()}

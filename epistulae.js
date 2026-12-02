@@ -17,6 +17,7 @@ import {voteCommercialLeagueMotion,answerCommercialLeagueAdmission} from './comm
 import {answerCulturalLeagueOffer} from './cultural-leagues.js';
 import {answerCulturalLeagueAdmission,voteCulturalLeagueMotion} from './cultural-league-politics.js';
 import {storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
+import {initializeCursus} from './cursus-honorum.js?v=world-main-merge-1';
 import {earnedEpithets,legendName} from './legend.js?v=world-main-merge-1';
 import {answerCoalitionAidRequest,COALITION_AID} from './coalition-assistance.js?v=world-main-merge-1';
 import {peaceTermsText,peaceTitleTermsText,peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
@@ -979,6 +980,10 @@ export function advanceMail(s, actions = {}) {
           s.meetings.push({actor:s.player,person:participant.id,target:id,targetFaction:hostFaction,source:'gathering',sourceEvent:event.id,
             reportedName:[...reportedName],observedName:[...reportedName],...(Array.isArray(ownName)&&ownName.length===2?{observedPersonName:[...ownName]}:{}),
             location:event.venue,status:'met',year:s.year,month:s.month,resolvedYear:s.year,resolvedMonth:s.month,contactCredit:1});
+          // A real encounter becomes a personal lead for later, paid introductions.
+          const networks=initializeCursus(s).networks;
+          networks[participant.id]||=[];
+          if(!networks[participant.id].includes(id))networks[participant.id].push(id);
         };
         recordContact(host.id,original?.senderName||name(host.id));
         if(!event.privateMeeting)for(const id of event.attendedCourtGuests)recordContact(id,event.courtGuests.find(row=>row.id===id)?.name);

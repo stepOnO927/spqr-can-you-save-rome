@@ -340,18 +340,20 @@ export function reportedOfficialName(s,target,id,actor=s.player,record=undefined
  for(const r of c.intel[actor]?.[target]?.reports||[]){const value=usableName(r.peopleNames?.[id]),d=r.observed;if(r.people?.includes(id)&&value&&Number.isFinite(d?.year)&&Number.isFinite(d?.month)&&d.year*12+d.month<=date(s))candidates.push({value,at:d.year*12+d.month})}
  for(const r of c.referralSources[actor]||[]){const value=usableName(r.nameSnapshot),d=r.observed;if(r.id===id&&r.target===target&&value&&Number.isFinite(d?.year)&&Number.isFinite(d?.month)&&d.year*12+d.month<=date(s))candidates.push({value,at:d.year*12+d.month})}
  for(const r of c.contacts||[]){const value=usableName(r.nameSnapshot),d=r.sent;if(r.actor===actor&&r.target===target&&r.id===id&&value&&Number.isFinite(d?.year)&&Number.isFinite(d?.month)&&d.year*12+d.month<=date(s))candidates.push({value,at:d.year*12+d.month})}
+ for(const meeting of s.meetings||[]){const value=usableName(meeting.observedName||meeting.reportedName),d={year:meeting.resolvedYear,month:meeting.resolvedMonth};if(meeting.source==='gathering'&&meeting.status==='met'&&meeting.actor===actor&&meeting.targetFaction===target&&meeting.target===id&&value&&Number.isFinite(d.year)&&Number.isFinite(d.month)&&d.year*12+d.month<=date(s))candidates.push({value,at:d.year*12+d.month})}
  candidates.sort((a,b)=>b.at-a.at);return candidates[0]?.value||fallback();
 }
 export function knownForeignOfficial(s,target,id,actor=s.player){
  const r=governmentReport(s,target,actor);
- return !!(r?.reports?.some(x=>x.people?.includes(id))||s.knowledge?.[actor]?.[target]?.reportedLeaders?.includes(id)||initializeCursus(s).referralSources[actor]?.some(x=>x.id===id&&x.target===target));
+ return !!(r?.reports?.some(x=>x.people?.includes(id))||s.knowledge?.[actor]?.[target]?.reportedLeaders?.includes(id)||initializeCursus(s).referralSources[actor]?.some(x=>x.id===id&&x.target===target)||(s.meetings||[]).some(m=>m.source==='gathering'&&m.status==='met'&&m.actor===actor&&m.targetFaction===target&&m.target===id&&Number.isFinite(m.resolvedYear)&&Number.isFinite(m.resolvedMonth)&&m.resolvedYear*12+m.resolvedMonth<=date(s)));
 }
 export function officialKnowledge(s,target,id,actor=s.player){
  const c=initializeCursus(s),report=c.intel[actor]?.[target],named=(report?.reports||[]).filter(x=>x.people?.includes(id)),latest=named.at(-1),contact=c.contacts.findLast(x=>x.actor===actor&&x.target===target&&x.id===id&&x.status==='open');
- if(!latest&&!contact&&!c.referralSources[actor]?.some(x=>x.id===id&&x.target===target)&&!s.knowledge?.[actor]?.[target]?.reportedLeaders?.includes(id))return {level:'unknown',observed:null,confidence:null};
+ const meeting=(s.meetings||[]).findLast(m=>m.source==='gathering'&&m.status==='met'&&m.actor===actor&&m.targetFaction===target&&m.target===id&&Number.isFinite(m.resolvedYear)&&Number.isFinite(m.resolvedMonth)&&m.resolvedYear*12+m.resolvedMonth<=date(s));
+ if(!latest&&!contact&&!meeting&&!c.referralSources[actor]?.some(x=>x.id===id&&x.target===target)&&!s.knowledge?.[actor]?.[target]?.reportedLeaders?.includes(id))return {level:'unknown',observed:null,confidence:null};
  const trust=contact?.relationship?.trust??contact?.trust??0,familiarity=contact?.relationship?.familiarity??0,bestStage=Math.max(0,...named.map(x=>x.stage||0));
  const level=trust>=60&&familiarity>=60?'trusted_contact':bestStage>=5?'well_known':contact?'connected':bestStage>=4?'profiled':'identified';
- return {level,observed:latest?.observed||contact?.resolved||null,confidence:latest?.confidence||'unverified',trust:contact?trust:null};
+ return {level,observed:latest?.observed||contact?.resolved||(meeting?{year:meeting.resolvedYear,month:meeting.resolvedMonth}:null),confidence:latest?.confidence||(meeting?'witnessed':'unverified'),trust:contact?trust:null};
 }
 export function contactOfficial(s,target,id,route='formal',actor=s.player){
  const c=initializeCursus(s),routes={formal:{cost:10,months:3,chance:.72},merchant:{cost:7,months:5,chance:.52},introduction:{cost:5,months:2,chance:.78},embassy:{cost:12,months:2,chance:.70},scholarly:{cost:6,months:4,chance:.68},professional:{cost:8,months:3,chance:.64},intelligence:{cost:9,months:3,chance:.60},banquet:{cost:11,months:3,chance:.68},senatorial:{cost:8,months:2,chance:.72},provincial_visit:{cost:9,months:4,chance:.63},military_visit:{cost:10,months:3,chance:.60},family:{cost:6,months:3,chance:.70},ceremony:{cost:6,months:4,chance:.58}},spec=routes[route],report=c.intel[actor]?.[target];
