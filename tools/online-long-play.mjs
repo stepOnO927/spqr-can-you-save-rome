@@ -41,7 +41,7 @@ try{
  for(let i=1;i<months;i++){
   if(await page.locator('#advance').isDisabled())break;
   const date=await page.locator('#turn-date').innerText();
-  if([6,18,30,42].includes(i)){
+  if(i%12===6){
    await page.locator('#save').click();
    const saved=await page.evaluate(()=>localStorage.getItem('spqr-save-1'));
    assert.ok(saved?.includes('"player":"senate"'));
