@@ -14,12 +14,13 @@ Object.assign(choices,{disclose_leaders:['Share nominal leaders','告知名义�
 Object.assign(choices,{fund_village_road:['Fund road · 14 treasury / 2 food','拨款修路 · 14国库 / 2粮食'],fund_village_wall:['Fund wall · 16 treasury / 2 food / 2 local timber + 1 stone','拨款筑墙 · 16国库 / 2粮食 / 当地木材2批、石材1批'],relieve_village_tax:['Grant local relief · 5 treasury','地方减负 · 5国库'],mediate_village_dispute:['Fund council mediation · 4 treasury','拨款村社调解 · 4国库'],appoint_village_official:['Appoint proposed administrator · 5 treasury','任命请愿人选 · 5国库'],fund_village_assembly:['Fund witnessed council assembly · 6 treasury','资助见证议事会 · 6国库']});
 Object.assign(choices,{grant_local_charter:['Grant household charter · 5 treasury','批准地方家族特许 · 5国库']});
 Object.assign(choices,{border_withdraw:['Withdraw the army','撤回军队'],border_compensate:['Pay 10 treasury and withdraw','支付10国库并撤军'],border_request_access:['Request local military access','请求当地军事通行权'],border_protest:['Issue a formal protest','正式抗议'],border_tolerate:['Tolerate this incident','容忍此次事件'],border_escalate:['Declare war over this incident','因此事件宣战']});
+Object.assign(choices,{offer_passage_compensation:['Offer 10 treasury if limited passage is signed · 2 courier now','若签署限区通行则付10国库 · 现在付2国库信使费']});
 Object.assign(choices,{accept_local_trade:['Send acceptance · compact starts when reply arrives','寄出同意书 · 回信送达后协定生效']});
 Object.assign(choices,{release_agent:['Approve agent handover','同意交接']});
 const priority={critical:0,important:1,routine:2};
 const priorityNames={critical:['Urgent','紧急'],important:['Important','重要'],routine:['Routine','普通']};
 const confidenceNames={confirmed:['Corroborated','多方证实'],credible:['Highly credible','高可信度'],unverified:['Unverified','未经核实'],rumor:['Rumor','传闻'],disputed:['Disputed','存在争议'],outdated:['Outdated','情报过期'],unknown:['Unknown','未知'],observed:['Observed','亲眼所见']};
-const choiceName=(id,message,zh)=>local(id==='answer_limited'&&message?.context?.kind==='official_inquiry'&&message.context.subject==='treaty_status'?['Share our dated record','告知本方记录']:(choices[id]||[id,id]),zh);
+const choiceName=(id,message,zh)=>local(id==='war_council'&&message?.context?.kind==='agreement_result'?['Reconsider the route in War Council','到战争会议修改路线']:id==='answer_limited'&&message?.context?.kind==='official_inquiry'&&message.context.subject==='treaty_status'?['Share our dated record','告知本方记录']:(choices[id]||[id,id]),zh);
 // Local petitions retain a separate correspondent entry without conflating
 // a person and a state that happen to share an ID (notably Caesar).
 const senderKey=m=>['strongman_charter_request','local_trade_petition'].includes(m.context?.kind)?'polity:'+m.context.polityId:m.senderId?'person:'+m.senderId:'faction:'+m.senderFaction;

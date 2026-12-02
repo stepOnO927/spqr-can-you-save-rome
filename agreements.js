@@ -118,8 +118,9 @@ function dispatchTradeCargo(s,t,from,to){
  s.tradeCargo.push({id:`trade:${s.nextTradeCargoId++}`,agreementId:t.id,from,to,value:1,path:route.path,leg:0,remaining:tradeLegMonths(s,route.path[0],route.path[1]),blockedMonths:0,dispatched:{year:s.year,month:s.month},legStarted:{year:s.year,month:s.month},status:'transit'});
 }
 export function agreementCredentials(s,actor){return {diplomacy:hasNationalIdea(s,actor,'diplomacy')?4:0,credibility:Math.max(0,Math.min(100,s.diplomaticCredibility?.[actor]??100))}}
-export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recipientReview=false,credentials=null,access=null,enemy=null,senderOnly=false}={}){
+export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recipientReview=false,credentials=null,access=null,enemy=null,senderOnly=false,compensation=0}={}){
  initializeAgreements(s);const def=AGREEMENT_TYPES[type];
+ if(!Number.isInteger(compensation)||compensation<0||compensation>20||compensation&&type!=='military_access')return {ok:false,reason:'invalid'};
  if(!def||actor===target||actor==='rebels'||target==='rebels'||!FACTIONS[actor]||(!recipientReview&&!s.factions[actor])||!s.factions[target])return {ok:false,reason:'invalid'};
  if((!recipientReview&&!s.regions.some(r=>r.owner===actor))||!s.regions.some(r=>r.owner===target)||atWar(s,actor,target))return {ok:false,reason:'unavailable'};
  if(recordedAgreement(s,recipientReview?target:actor,recipientReview?actor:target,type))return {ok:false,reason:'existing'};
@@ -141,7 +142,8 @@ export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recip
  // give no diplomacy bonus; never reconstruct them from foreign live policy.
  // Sender funding and existence are checked when its own court concludes,
  // not used as remote intelligence while the recipient decides.
- if(evaluateRecipient&&relation-(100-credibility)*.4+politicalMemoryAdjustment(s,target,actor)+credit<def.threshold)return {ok:false,reason:'declined'};
+ const passageCredit=type==='military_access'?Math.min(10,compensation*.8):0;
+ if(evaluateRecipient&&relation-(100-credibility)*.4+politicalMemoryAdjustment(s,target,actor)+credit+passageCredit<def.threshold)return {ok:false,reason:'declined'};
  if(evaluateRecipient&&!recipientReview&&SUBJECT_TYPES.includes(type)){
   const protectorStrength=s.armies.filter(a=>a.owner===actor).reduce((sum,a)=>sum+Math.max(0,a.men),0);
   const subjectStrength=s.armies.filter(a=>a.owner===target).reduce((sum,a)=>sum+Math.max(0,a.men),0);
@@ -149,18 +151,24 @@ export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recip
  }
  return {ok:true};
 }
-export function proposeAgreement(s,actor,target,type,{secret=false,priorConsent=false,access=null,enemy=null,ratification=null}={}){
+export function proposeAgreement(s,actor,target,type,{secret=false,priorConsent=false,access=null,enemy=null,ratification=null,compensation=0}={}){
  if(secret&&SUBJECT_TYPES.includes(type))return {ok:false,reason:'public_required'};
- if(ratification){const f=s.factions?.[actor],def=AGREEMENT_TYPES[type];if(!def||!f||f.treasury<def.cost||!s.regions.some(r=>r.owner===actor)||atWar(s,actor,target)||recordedAgreement(s,actor,target,type)||neutralityConflicts(s,actor,target,type,{provider:actor}))return {ok:false,reason:'unavailable'}}
- const check=checkAgreement(s,actor,target,type,{evaluateRecipient:!priorConsent,access,enemy});
+ if(!Number.isInteger(compensation)||compensation<0||compensation>20||compensation&&type!=='military_access')return {ok:false,reason:'invalid'};
+ if(ratification){const f=s.factions?.[actor],def=AGREEMENT_TYPES[type];if(!def||!f||f.treasury<def.cost+compensation||!s.regions.some(r=>r.owner===actor)||atWar(s,actor,target)||recordedAgreement(s,actor,target,type)||neutralityConflicts(s,actor,target,type,{provider:actor}))return {ok:false,reason:'unavailable'}}
+ const check=checkAgreement(s,actor,target,type,{evaluateRecipient:!priorConsent,access,enemy,compensation});
  // A courier's earlier acceptance cannot authorize a newly circular or
  // multiply held dependency. Ordinary ratifications still preserve sealed
  // consent when only the recipient's private opinion has changed.
- if(!check.ok&&(!ratification||SUBJECT_TYPES.includes(type)))return check;
+ if(!check.ok&&(compensation>0||!ratification||SUBJECT_TYPES.includes(type)))return check;
  const def=AGREEMENT_TYPES[type];
- s.factions[actor].treasury-=def.cost;
+ if(s.factions[actor].treasury<def.cost+compensation)return {ok:false,reason:'treasury'};
+ s.factions[actor].treasury-=def.cost+compensation;
+ // Ratified offers carry compensation with the signed copy. A remote player
+ // must not learn that the sender signed from an early treasury increase.
+ if(compensation&&!ratification)s.factions[target].treasury+=compensation;
  const t={id:`agreement:${s.nextAgreementId||1}`,type,parties:[actor,target],start:{year:s.year,month:s.month},duration:def.duration,expiresAt:date(s)+def.duration,obligations:[...def.obligations],benefits:[...def.benefits],terms:type==='neutrality'?neutralityTerms(actor,target,enemy):['military_support','guarantee'].includes(type)?{provider:actor,recipient:target}:{kind:type,obligations:[...def.obligations],benefits:[...def.benefits],...(type==='trade'?{marketAccess:true}:{})},termination:'expiry, mutual consent, or breach',diplomaticCost:def.cost,breachPenalty:20,secret:!!secret,status:'active'};
  if(type==='military_access'&&access)t.terms.access={permittedParty:access.permittedParty||'both',permittedTerritories:access.permittedTerritories?[...new Set(access.permittedTerritories)]:null,restrictions:Array.isArray(access.restrictions)?[...access.restrictions]:[]};
+ if(compensation)t.terms.compensation={from:actor,to:target,treasury:compensation};
  if(SUBJECT_TYPES.includes(type))t.terms={subject:subjectTerms(type,actor,target,t.start,s)};
  s.nextAgreementId=(s.nextAgreementId||1)+1;
  if(ratification){t.reference=ratification.reference;t.paperSequence=ratification.sequence;const paper=treatyDocument(t);if(check.ok)s.agreements.push(t);rememberTreatyCopy(s,paper,[actor],{source:'own_ratification'});rememberPoliticalEvent(s,actor,target,'negotiated_agreement',2);return {ok:true,agreement:paper}}
