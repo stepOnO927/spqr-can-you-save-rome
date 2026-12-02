@@ -48,3 +48,5 @@
 .dev-figure-person .action{margin:0;padding:7px 10px;border:1px solid #a68155;background:#724536;color:#fff3d9;font:700 11px/1.3 Arial,'Microsoft YaHei',sans-serif;cursor:pointer}
 .dev-figure-person .action:disabled{background:#d5c6aa;color:#675d4c;cursor:default}
 @media(max-width:600px){.dev-figure-person{grid-template-columns:1fr;gap:7px}.dev-figure-person .action{width:100%;min-height:34px}.dev-figure-bio{display:grid;gap:2px}}
+/* Neutral operational limits should not look like another positive bonus. */
+.dev-effect.caveat{background:#e7e1d2;color:#4d554b}

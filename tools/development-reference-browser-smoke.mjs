@@ -41,8 +41,10 @@ try{
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   await page.locator('[data-dev-branch="idea"]').click();
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
+  assert.match(await page.locator('.dev-tree').innerText(),/舰队海上侦察：发现目标概率 \+15 个百分点（最高 90%）；目击舰数误差从 ±2 缩至 ±1/);
   await page.locator('#language').click();
   assert.match(await page.locator('.dev-tree').innerText(),/Planned merchant cargo into an owned port \+1 per shipment \(maximum 4 per merchant ship\)/);
+  assert.match(await page.locator('.dev-tree').innerText(),/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); sighting error narrows from ±2 to ±1 ships/);
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
   console.log(JSON.stringify({width,bilingual:true,referenceStayedOpen:true,pageErrors:errors.length,missing:missing.length}));

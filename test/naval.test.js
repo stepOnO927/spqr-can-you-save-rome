@@ -1124,6 +1124,27 @@ test('naval reconnaissance can miss, observe approximately or evade a real encou
  assert.deepEqual(upgradeSave(JSON.parse(JSON.stringify(observed.s))).naval.intel.senate['caesar-adriatic'],observed.s.naval.intel.senate['caesar-adriatic']);
  const engaged=run(3);assert.equal(engaged.battle,true);
 });
+test('maritime intelligence policy improves real fleet scouting without revealing exact ships',()=>{
+ const outcomes={plain:0,policy:0,policyMisses:0,narrower:0};
+ for(let seed=1;seed<=80;seed++){
+  const reports={};
+  for(const kind of ['plain','policy']){
+   const s=newGrandGame('senate'),scout=s.naval.fleets.find(f=>f.id==='senate-adriatic'),enemy=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+   scout.ships={light:3};scout.sailors=240;enemy.port=null;s.seed=Math.imul(seed,0x9e3779b9)>>>0;
+   if(kind==='policy')s.development.senate.slots.diplomacy[0]='maritime-intelligence';
+   assert.equal(orderFleet(s,'senate',scout.id,'recon','adriatic').ok,true);
+   advanceNaval(s,()=>{});
+   reports[kind]=s.naval.intel.senate?.[enemy.id]||null;
+   if(reports[kind])outcomes[kind]++;else if(kind==='policy')outcomes.policyMisses++;
+  }
+  if(reports.plain&&reports.policy&&reports.policy.range[1]-reports.policy.range[0]<reports.plain.range[1]-reports.plain.range[0])outcomes.narrower++;
+ }
+ assert.ok(outcomes.policy>outcomes.plain,'the policy should detect more contacts with matched seeds');
+ assert.ok(outcomes.narrower>0,'a detected fleet should receive a narrower approximate range');
+ assert.ok(outcomes.policyMisses>0,'the policy must not guarantee detection');
+ const s=newGrandGame('senate');
+ for(const language of ['en','zh'])assert.match(developmentPanel(s,language,'idea'),language==='en'?/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); sighting error narrows from ±2 to ±1 ships/:/舰队海上侦察：发现目标概率 \+15 个百分点（最高 90%）；目击舰数误差从 ±2 缩至 ±1/);
+});
 test('neutral fleet sightings stay private to intelligence until a current war makes them hostile',()=>{
  const s=newGrandGame('senate');s.naval.intel.senate={'egypt-grain':{owner:'egypt',zone:'alexandrian',year:s.year,month:s.month,source:'recon',range:[2,5],confidence:'medium'}};
  assert.deepEqual(reportedHostileFleets(s,'senate'),[]);assert.equal(reportedNonHostileFleets(s,'senate')[0].id,'egypt-grain');
