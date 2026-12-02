@@ -29,7 +29,7 @@ export const WILDERNESS_SITES=Object.freeze([
  {theater:'illyricum',coordinates:[17.2,44.4],kind:'highland_valley',passability:'seasonal',settlement:'limited',occupancy:'seasonal'},
  {theater:'hispaniaN',coordinates:[-2.4,42.2],kind:'remote_hills',passability:'difficult',settlement:'limited',occupancy:'sparse'},
  {theater:'syria',coordinates:[37.3,34.8],kind:'dry_frontier',passability:'seasonal',settlement:'camp_only',occupancy:'seasonal',
-  geographicContext:['This simulated frontier lies west of the historical Palmyra oasis. The oasis is attested; this wilderness point, its occupation and its survey results are fictional gameplay estimates.','这处模拟边地位于史实中的帕尔米拉绿洲以西。绿洲有史料记载；本荒野点、居住情况和勘察结果均为架空游戏估计。'],
+  geographicContext:['This simulated frontier lies west of the historical Palmyra oasis. The oasis is attested; this wilderness point, its occupation and its survey results are fictional gameplay estimates. It is not ownerless land or a free sovereign claim.','这处模拟边地位于史实中的帕尔米拉绿洲以西。绿洲有史料记载；本荒野点、居住情况和勘察结果均为架空游戏估计，不代表无主土地或可自由取得的主权。'],
   contextSource:'https://pleiades.stoa.org/places/668331'},
  {theater:'egyptUpper',coordinates:[31.5,24.5],kind:'desert_margin',passability:'seasonal',settlement:'camp_only',occupancy:'unknown'},
  {theater:'media',coordinates:[48.1,35.8],kind:'mountain_barrier',passability:'impassable',settlement:'none',occupancy:'unknown'}

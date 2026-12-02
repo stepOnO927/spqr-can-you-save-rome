@@ -25,3 +25,7 @@ To reproduce the adapted file, download and unzip the Cliopatria v0.2.1 GeoJSON 
 * The Rubicon was a boundary of Cisalpine Gaul, but its modern identification is disputed: https://pleiades.stoa.org/indexes-old/river/late-antique?b_start%3Aint=360. The diamond marks the approximate modern Rubicone area, not a surveyed ancient course.
 * Castulo / Saltus Castulonensis is a cited reference for the division between Republican Spanish provinces: https://www.mdpi.com/2071-1050/14/18/11581. The diamond marks the approximate Castulo area; a complete boundary cannot be inferred from this point.
 * Both diamonds are approximate visual references, not reconstructed border lines.
+
+## Procedural frontier geography
+
+The generated Syrian dry-frontier point is an approximate game location west of [Palmyra, an attested oasis and settlement](https://pleiades.stoa.org/places/668331). Pleiades supports the nearby historical anchor only. It does not establish the simulated point's settlement, occupancy, population, political control or a sovereign border. Other generated wilderness points remain unverified gameplay classifications, not mapped ancient tracts.
