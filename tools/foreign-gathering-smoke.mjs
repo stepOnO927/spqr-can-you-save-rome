@@ -24,6 +24,7 @@ try{
  await page.locator('#mail-representative').selectOption('lepidus');
  await page.locator('[data-mail-reply="representative"]').click();
  assert.match(await page.locator('.mail-letter').innerText(),/约定安排.*亚历山大/);
+ assert.match(await page.locator('.mail-letter').innerText(),/雷必达将作为我的具名代表出席/);
  await page.locator('#mail-close').click();await page.locator('#open-atlas').click();
  await page.locator('#social-network').click();
  const calendar=page.locator('.social-calendar');

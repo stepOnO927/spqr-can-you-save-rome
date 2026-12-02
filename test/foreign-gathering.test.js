@@ -5,6 +5,8 @@ import {advanceMail,gatheringPlan,receivedMail,replyToLetter} from '../epistulae
 import {advancePersonalDiplomacy,startPersonTravel} from '../personal-diplomacy.js';
 import {visibleGatherings} from '../map-lab/social-network.js';
 import {initializeCursus} from '../cursus-honorum.js';
+import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-memory.js';
+import {checkAgreement} from '../agreements.js';
 
 const at=(state,index)=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
 function invited(){
@@ -26,6 +28,10 @@ test('a foreign invitation has a fixed venue, date, guest and activity without e
  state.world.characters.cleopatra.location='egyptUpper';
  assert.deepEqual([gatheringPlan(state,letter).date,gatheringPlan(state,letter).venue],[date,'egypt']);
  assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
+ const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);
+ assert.match(reply.body[0],/Marcus Aemilius Lepidus will attend as my named representative/);
+ assert.match(reply.body[1],/雷必达.*代表出席/);
+ assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),0,'the host has not received the answer yet');
  const event=state.mail.events.at(-1);assert.deepEqual([event.date,event.venue,event.hostFaction],[date,'egypt','egypt']);
  const visible=visibleGatherings(state);assert.equal(visible.length,1);assert.deepEqual(visible[0].activity,letter.context.activity);
  at(state,date);advanceMail(state);assert.equal(event.status,'missed');assert.equal(state.relations['caesar:egypt']||0,0);
@@ -35,6 +41,7 @@ test('a delegate can travel by the normal route and a completed gathering affect
  let {state,letter}=invited();
  assert.ok(gatheringPlan(state,letter).candidates.includes('lepidus'));
  assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
+ const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);reply.courierRisk=0;
  const eventId='invitation:'+letter.id,date=letter.context.date,trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});
  assert.equal(trip.ok,true);assert.ok(trip.months<date-(state.year*12+state.month));
  for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
@@ -44,6 +51,12 @@ test('a delegate can travel by the normal route and a completed gathering affect
  const event=state.mail.events.find(e=>e.id===eventId),bond=state.world.personalRelations['cleopatra:lepidus'];
  assert.equal(event.status,'held');assert.equal(bond.meetings,1);assert.equal(bond.trust,1);
  assert.equal(state.relations['caesar:egypt'],2);assert.equal(state.world.cursus.contacts.find(c=>c.id==='cleopatra').trust,37);
+ assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),3);
+ assert.equal(personalMemoryAdjustment(state,'lepidus','egypt'),2);
+ state.relations['caesar:egypt']=8;
+ const withoutMemory=structuredClone(state);withoutMemory.world.politicalMemories=[];
+ assert.equal(checkAgreement(withoutMemory,'caesar','egypt','trade',{recipientReview:true,credentials:{credibility:100}}).ok,false);
+ assert.equal(checkAgreement(state,'caesar','egypt','trade',{recipientReview:true,credentials:{credibility:100}}).ok,true,'a small remembered encounter can matter near a treaty threshold');
  assert.ok(state.mail.messages.some(m=>m.context?.kind==='invitation_result'&&m.body[0].includes('relations improved')));
 });
 
@@ -51,4 +64,19 @@ test('a delivered foreign invitation can be accepted after the host dies, then r
  const {state,letter}=invited();state.world.characters.cleopatra.alive=false;
  assert.ok(gatheringPlan(state,letter));assert.equal(replyToLetter(state,letter.id,'accept',{}).ok,true);
  const event=state.mail.events.at(-1);at(state,event.date);advanceMail(state);assert.equal(event.status,'missed');
+});
+
+test('declining is remembered only if the return courier reaches the host, and the memory fades',()=>{
+ let {state,letter}=invited();assert.equal(replyToLetter(state,letter.id,'decline',{}).ok,true);
+ const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);assert.match(reply.body[0],/cannot attend/);
+ assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),0);
+ reply.courierRisk=0;at(state,reply.arrival);advanceMail(state);
+ assert.equal(reply.delivery,'received');assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),-1);
+ advanceMail(state);assert.equal(state.world.politicalMemories.filter(m=>m.kind==='invitation_declined').length,1);
+ state=upgradeSave(structuredClone(state));state.year+=10;
+ assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),0);
+ const lost=invited();assert.equal(replyToLetter(lost.state,lost.letter.id,'decline',{}).ok,true);
+ const lostReply=lost.state.mail.messages.find(m=>m.context?.replyTo===lost.letter.id);lostReply.courierRisk=1;
+ at(lost.state,lostReply.arrival);advanceMail(lost.state);
+ assert.equal(lostReply.delivery,'lost');assert.equal(politicalMemoryAdjustment(lost.state,'egypt','caesar'),0);
 });

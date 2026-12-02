@@ -9,7 +9,7 @@ import {formatChronicleEntry} from './chronicle.js?v=world-main-merge-1';
 import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 import {initializePersonnel,applyWarPersonnel} from './epistulae-personnel.js?v=world-main-merge-1';
 import {fictionalPortraitKey,observedFictionalPortrait} from './portrait-registry.js?v=world-main-merge-1';
-import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
+import {rememberPoliticalEvent,rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
 import {canMediate,knownDiplomaticTargets,requestMediation} from './civil-war.js?v=world-main-merge-1';
 import {voteCoalitionMotion} from './coalition-motions.js?v=world-main-merge-1';
 import {voteCommercialLeagueMotion,answerCommercialLeagueAdmission} from './commercial-league-politics.js?v=city-league-1';
@@ -402,7 +402,12 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     humor:['The years are fewer than my burdens, I hope.','但愿岁月尚不及肩上重担之多。'],
     ask_why:['Why do you inquire?','不知何故问起？'],
     ignore:['No answer was sent.','未寄出答复。']
-  })[choice] : null;
+  })[choice] : m.context?.kind==='banquet'&&m.context.foreign===true ? ({
+    accept:['I shall attend the gathering at the appointed place and date.','我将于约定日期到场出席。'],
+    representative:selectedRepresentative?[`${selectedRepresentative.name[0]} will attend as my named representative.`,`${selectedRepresentative.name[1]}将作为我的具名代表出席。`]:null,
+    private_meeting:['I shall attend and request a private conversation with the host.','我将出席，并请求与主人私下交谈。'],
+    decline:['I cannot attend the gathering. Please accept my regrets.','我无法出席聚会，谨致歉意。']
+  })[choice]||null : null;
   const delayed=choice!=='ignore'&&['treaty','full_alliance','aid_request','ultimatum','complaint','greeting'].includes(m.context?.kind);
   m.responses.push({choice, year:s.year, month:s.month,
     body:responseBody,
@@ -955,6 +960,8 @@ export function advanceMail(s, actions = {}) {
       bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
       if(foreign){
         const relation=pair(s.player,hostFaction);s.relations[relation]=Math.min(100,(s.relations[relation]||0)+2);
+        rememberPersonalEvent(s,host.id,s.player,'shared_gathering',2);
+        rememberPersonalEvent(s,participant.id,hostFaction,'shared_gathering',2);
         const contact=(s.world.cursus?.contacts||[]).findLast(c=>c.actor===s.player&&c.target===hostFaction&&c.id===host.id&&c.status==='open');
         if(contact){contact.trust=Math.min(80,(contact.trust||0)+2);if(contact.relationship)contact.relationship.trust=contact.trust}
       }
@@ -1022,6 +1029,12 @@ export function advanceMail(s, actions = {}) {
     if(m.context?.kind==='allied_support'&&!s.factions[m.recipient]){m.delivery='expired';continue}
     if(courierLost(s,m)){m.delivery='lost';continue}
     m.delivery = 'received';
+    if(m.context?.kind==='reply'&&m.recipient!==s.player&&m.senderFaction===s.player){
+      const invitation=mail.messages.find(original=>original.id===m.context.replyTo&&original.context?.kind==='banquet'&&original.context.foreign===true&&original.senderFaction===m.recipient&&original.recipient===s.player);
+      const decision=invitation?.responses?.[0]?.choice,host=s.world.characters[invitation?.senderId];
+      if(host?.alive&&host.faction===m.recipient&&['accept','representative','private_meeting','decline'].includes(decision))
+        rememberPersonalEvent(s,host.id,s.player,decision==='decline'?'invitation_declined':'invitation_accepted',decision==='decline'?-1:1);
+    }
     if(m.context?.kind==='treaty_notice')actions.receiveTreatyNotice?.(s,m);
     if(m.recipient===s.player&&m.context?.kind==='support_result'&&m.context.transfer>0){s.factions[s.player].treasury+=m.context.transfer;m.context.transfer=0}
     if(m.recipient!==s.player&&m.context?.kind==='allied_support'){
