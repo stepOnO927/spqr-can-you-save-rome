@@ -37,6 +37,12 @@ test('wilderness sites are seeded, sparse, classified and never free sovereign c
  assert.equal(syrian.contextSource,'https://pleiades.stoa.org/places/668331');
  assert.match(syrian.description[0],/fictional gameplay estimates/);
  assert.equal(syrian.historical,false);
+ for(const [theater,place] of [['gaul','138207'],['egyptUpper','786123']]){
+  const site=generatedWildernessSites(1,new Set([theater]))[0];
+  assert.equal(site.contextSource,`https://pleiades.stoa.org/places/${place}`);
+  assert.match(site.description[0],/simulated/);
+  assert.equal(site.spatialAccuracy,'fictional_approximate_point');
+ }
 });
 
 test('survey costs resources, needs a local party, pauses when it leaves and preserves legal title',()=>{

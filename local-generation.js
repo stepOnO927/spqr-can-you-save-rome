@@ -25,13 +25,17 @@ export const NOMADIC_RANGES=Object.freeze([
  {id:'anatolian-pasture',camps:[{theater:'galatia',coordinates:[31.1,38.6]},{theater:'armenia',coordinates:[42.0,39.4]}]}
 ]);
 export const WILDERNESS_SITES=Object.freeze([
- {theater:'gaul',coordinates:[2.4,47.5],kind:'forest_interior',passability:'difficult',settlement:'limited',occupancy:'sparse'},
+ {theater:'gaul',coordinates:[2.4,47.5],kind:'forest_interior',passability:'difficult',settlement:'limited',occupancy:'sparse',
+  geographicContext:['This simulated wooded point lies north of historical Avaricum. Avaricum is attested; the forest classification, settlement and occupancy here are gameplay estimates, not a historical tract or a free sovereign claim.','这处模拟林地点位于史实中的阿瓦里库姆以北。阿瓦里库姆有史料记载；此处森林分类、聚落与居住情况均为游戏估计，不代表史实地块或可自由取得的主权。'],
+  contextSource:'https://pleiades.stoa.org/places/138207'},
  {theater:'illyricum',coordinates:[17.2,44.4],kind:'highland_valley',passability:'seasonal',settlement:'limited',occupancy:'seasonal'},
  {theater:'hispaniaN',coordinates:[-2.4,42.2],kind:'remote_hills',passability:'difficult',settlement:'limited',occupancy:'sparse'},
  {theater:'syria',coordinates:[37.3,34.8],kind:'dry_frontier',passability:'seasonal',settlement:'camp_only',occupancy:'seasonal',
   geographicContext:['This simulated frontier lies west of the historical Palmyra oasis. The oasis is attested; this wilderness point, its occupation and its survey results are fictional gameplay estimates. It is not ownerless land or a free sovereign claim.','这处模拟边地位于史实中的帕尔米拉绿洲以西。绿洲有史料记载；本荒野点、居住情况和勘察结果均为架空游戏估计，不代表无主土地或可自由取得的主权。'],
   contextSource:'https://pleiades.stoa.org/places/668331'},
- {theater:'egyptUpper',coordinates:[31.5,24.5],kind:'desert_margin',passability:'seasonal',settlement:'camp_only',occupancy:'unknown'},
+ {theater:'egyptUpper',coordinates:[31.5,24.5],kind:'desert_margin',passability:'seasonal',settlement:'camp_only',occupancy:'unknown',
+  geographicContext:['This simulated desert-margin point lies northwest of historical Syene. Syene is attested; the point, its camps and occupancy are fictional estimates and grant no free sovereign claim.','这处模拟沙漠边缘点位于史实中的塞伊尼西北。塞伊尼有史料记载；本地点、营地与居住情况均为架空估计，不产生可自由取得的主权。'],
+  contextSource:'https://pleiades.stoa.org/places/786123'},
  {theater:'media',coordinates:[48.1,35.8],kind:'mountain_barrier',passability:'impassable',settlement:'none',occupancy:'unknown'}
 ]);
 
