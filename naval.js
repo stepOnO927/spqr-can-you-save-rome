@@ -715,6 +715,19 @@ function completeTransportReturn(s,f,order,log){
  army.region=order.targetPort;army.move=null;army.attackIntel=null;
  if(army.owner===s.player)log(s,`${army.name[0]} returned to port after its troop voyage was disrupted.`,`${army.name[1]}的运兵航程受阻后已返港。`);
 }
+function dockReturningFleet(s,f,order,log){
+ const dock=s.regions.find(r=>r.id===order.targetPort&&r.owner===f.owner&&r.port);
+ if(!dock||isPortBlockaded(s,dock.id))return false;
+ f.port=dock.id;
+ if(order.cargo){
+  const budget=s.factions[f.owner];
+  budget.food=Math.min(budget.foodCapacity||100,budget.food+order.cargo);
+  report(s,{kind:'supply-return',owner:f.owner,port:dock.id,cargo:order.cargo});
+ }
+ if(order.armyId)completeTransportReturn(s,f,order,log);
+ f.order=null;
+ return true;
+}
 function nearestFriendlyPort(s,f,preferred=null){
  return s.regions.filter(r=>r.owner===f.owner&&r.port&&!isPortBlockaded(s,r.id)).map(r=>({port:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>Number(b.port===preferred)-Number(a.port===preferred)||a.path.length-b.path.length)[0]||null;
 }
@@ -1259,7 +1272,7 @@ function reviewPirateSponsorship(s,p,patrol,log){
  if(sponsor===s.player)log(s,'Secret pirate support was exposed; legitimacy and foreign relations fell.','秘密资助海盗曝光，合法性及对外关系下降。');
  else if(victims.includes(s.player))log(s,'Evidence linked a foreign court to pirates in your waters; relations fell.','证据显示外国宫廷资助了本国海域的海盗；双方关系下降。');
 }
-export function advanceNaval(s,log=()=>{}){initializeNaval(s);if(!s.naval)return;const n=s.naval,avoidedNavalBattles=new Set();reportInterruptedGrainShortages(s,log);advanceWagons(s,log);consumeMaritimeProvisions(s);expireMarketSupport(s);produceGoods(s);for(const j of [...n.jobs]){const p=s.world?.characters?.[j.characterId],budget=s.factions[j.owner];if(!p?.alive||p.faction!==j.owner||j.port&&s.regions.find(r=>r.id===j.port)?.owner!==j.owner){n.jobs.splice(n.jobs.indexOf(j),1);continue}if(j.remaining>0){j.remaining--;continue}budget.treasury=Math.max(-100,budget.treasury-1);if(budget.treasury<0)p.loyalty=Math.max(0,p.loyalty-1);j.experience=(j.experience||0)+1;if(j.experience%12===0){const skill=navalSkill(p,j.kind);p.navalSkills[j.kind]=Math.min(100,skill+2)}}
+export function advanceNaval(s,log=()=>{}){initializeNaval(s);if(!s.naval)return;const n=s.naval,avoidedNavalBattles=new Set(),blockadedReturns=new Set();reportInterruptedGrainShortages(s,log);advanceWagons(s,log);consumeMaritimeProvisions(s);expireMarketSupport(s);produceGoods(s);for(const j of [...n.jobs]){const p=s.world?.characters?.[j.characterId],budget=s.factions[j.owner];if(!p?.alive||p.faction!==j.owner||j.port&&s.regions.find(r=>r.id===j.port)?.owner!==j.owner){n.jobs.splice(n.jobs.indexOf(j),1);continue}if(j.remaining>0){j.remaining--;continue}budget.treasury=Math.max(-100,budget.treasury-1);if(budget.treasury<0)p.loyalty=Math.max(0,p.loyalty-1);j.experience=(j.experience||0)+1;if(j.experience%12===0){const skill=navalSkill(p,j.kind);p.navalSkills[j.kind]=Math.min(100,skill+2)}}
  for(const f of n.fleets)finalizeDestroyedFleet(s,f,log);
 for(const q of [...n.queues]){
  const yard=s.regions.find(r=>r.id===q.port);
@@ -1309,7 +1322,7 @@ for(const q of [...n.queues]){
   const army=s.armies.find(a=>a.id===order.armyId&&a.move?.returning&&a.move.transportFleetId===f.id);if(army){army.move.to=home.id;army.move.final=home.id}
   if(oldPort&&f.owner===s.player)log(s,'The return harbor was lost; the fleet diverted to another friendly port.','返航港口失守，舰队改驶另一友方港口。');
  }
- for(const f of n.fleets){if(!ships(f))continue;const budget=s.factions[f.owner];if(f.pendingCommanderId){f.pendingMonths--;if(f.pendingMonths<=0){const person=s.world?.characters?.[f.pendingCommanderId];if(person?.alive&&person.faction===f.owner&&!person.missing){f.commanderId=f.pendingCommanderId;f.morale=Math.min(100,f.morale+2)}f.pendingCommanderId=null;f.pendingMonths=0}}const upkeep=fleetUpkeepDue(f);budget.treasury=Math.max(-100,budget.treasury-upkeep);if(budget.treasury<0){f.morale=Math.max(10,f.morale-3);const commander=s.world?.characters?.[f.commanderId];if(commander)commander.loyalty=Math.max(0,commander.loyalty-1)}if(f.port){const dock=s.regions.find(r=>r.id===f.port);f.supply=Math.min(100,f.supply+25+(dock?.buildings?.includes('naval-depot')?12:0)+navalJobEffect(s,f.owner,'harbor',f.port)*4);if(!f.reserve&&dock?.buildings?.includes('shipyard')&&f.hull<100&&budget.treasury>=3&&(s.development?.[f.owner]?.materials?.timber||0)>=1){budget.treasury-=3;s.development[f.owner].materials.timber--;f.hull=Math.min(100,f.hull+8+(dock.buildings.includes('dockyard')?8:0)+(activeEffects(s,f.owner).navalRepair||0)+navalJobEffect(s,f.owner,'engineer',f.port)*3)}const crewNeeded=Object.entries(f.ships).reduce((n,[type,count])=>n+(SHIPS[type]?.crew||0)*count,0)-f.sailors;if(!f.reserve&&crewNeeded>0&&budget.treasury>=2&&budget.manpower>0){const recruited=Math.min(30,crewNeeded,budget.manpower);budget.treasury-=2;budget.manpower-=recruited;f.sailors+=recruited}const training=dock?localBuildingEffects(dock).navalExperience||0:0;if(!f.reserve&&training>0&&transportCrewReady(f))f.experience=Math.min(100,f.experience+training)}else{f.supply=Math.max(0,f.supply-8+(activeEffects(s,f.owner).navalSupply||0));if(f.supply===0)f.morale=Math.max(10,f.morale-3)}maritimeHazards(s,f,log);rerouteCargoReturn(s,f);const order=f.order;if(!order||order.kind==='transport'&&order.arrived)continue;if(order.path.length){for(let step=0;step<fleetSpeed(f)&&order.path.length;step++){f.zone=order.path.shift();if(order.kind==='transport')order.departed=true}f.port=null}else if(order.targetPort){f.zone=portZone(order.targetPort);if(order.kind==='return'||order.kind==='transport'){f.port=order.targetPort;if(order.kind==='return'&&order.cargo){budget.food=Math.min(budget.foodCapacity||100,budget.food+order.cargo);report(s,{kind:'supply-return',owner:f.owner,port:order.targetPort,cargo:order.cargo})}if(order.kind==='return'&&order.armyId)completeTransportReturn(s,f,order,log);if(order.kind==='transport')markTransportArrival(s,f,order);else f.order=null}}if(order.kind==='recon'&&!order.path.length){resolveReconOrder(s,f,avoidedNavalBattles,log);f.order=null}}
+ for(const f of n.fleets){if(!ships(f))continue;const budget=s.factions[f.owner];if(f.pendingCommanderId){f.pendingMonths--;if(f.pendingMonths<=0){const person=s.world?.characters?.[f.pendingCommanderId];if(person?.alive&&person.faction===f.owner&&!person.missing){f.commanderId=f.pendingCommanderId;f.morale=Math.min(100,f.morale+2)}f.pendingCommanderId=null;f.pendingMonths=0}}const upkeep=fleetUpkeepDue(f);budget.treasury=Math.max(-100,budget.treasury-upkeep);if(budget.treasury<0){f.morale=Math.max(10,f.morale-3);const commander=s.world?.characters?.[f.commanderId];if(commander)commander.loyalty=Math.max(0,commander.loyalty-1)}if(f.port){const dock=s.regions.find(r=>r.id===f.port);f.supply=Math.min(100,f.supply+25+(dock?.buildings?.includes('naval-depot')?12:0)+navalJobEffect(s,f.owner,'harbor',f.port)*4);if(!f.reserve&&dock?.buildings?.includes('shipyard')&&f.hull<100&&budget.treasury>=3&&(s.development?.[f.owner]?.materials?.timber||0)>=1){budget.treasury-=3;s.development[f.owner].materials.timber--;f.hull=Math.min(100,f.hull+8+(dock.buildings.includes('dockyard')?8:0)+(activeEffects(s,f.owner).navalRepair||0)+navalJobEffect(s,f.owner,'engineer',f.port)*3)}const crewNeeded=Object.entries(f.ships).reduce((n,[type,count])=>n+(SHIPS[type]?.crew||0)*count,0)-f.sailors;if(!f.reserve&&crewNeeded>0&&budget.treasury>=2&&budget.manpower>0){const recruited=Math.min(30,crewNeeded,budget.manpower);budget.treasury-=2;budget.manpower-=recruited;f.sailors+=recruited}const training=dock?localBuildingEffects(dock).navalExperience||0:0;if(!f.reserve&&training>0&&transportCrewReady(f))f.experience=Math.min(100,f.experience+training)}else{f.supply=Math.max(0,f.supply-8+(activeEffects(s,f.owner).navalSupply||0));if(f.supply===0)f.morale=Math.max(10,f.morale-3)}maritimeHazards(s,f,log);rerouteCargoReturn(s,f);const order=f.order;if(!order||order.kind==='transport'&&order.arrived)continue;if(order.path.length){for(let step=0;step<fleetSpeed(f)&&order.path.length;step++){f.zone=order.path.shift();if(order.kind==='transport')order.departed=true}f.port=null}else if(order.targetPort){f.zone=portZone(order.targetPort);if(order.kind==='return'){if(!dockReturningFleet(s,f,order,log)&&isPortBlockaded(s,order.targetPort))blockadedReturns.add(f.id)}else if(order.kind==='transport')markTransportArrival(s,f,order)}if(order.kind==='recon'&&!order.path.length){resolveReconOrder(s,f,avoidedNavalBattles,log);f.order=null}}
  for(const f of n.fleets)finalizeDestroyedFleet(s,f,log);
   // Sharing a sea zone does not expose a fleet sheltered in harbor to an
   // open-water encounter. It must sortie before a patrol can engage it.
@@ -1326,6 +1339,16 @@ for(const q of [...n.queues]){
     for(const own of sideA)for(const enemy of sideB)resolvedEncounters.add(encounterKey(own.id,enemy.id));
    }else resolveBattle(s,a,b,a.zone,log);
   }
+ // A returning squadron must clear an active blockade in open water before
+ // docking. Keep its cargo and embarked army aboard while the harbor is closed.
+ for(const f of n.fleets){
+  const order=f.order;
+  if(!blockadedReturns.has(f.id)||order?.kind!=='return'||f.port||!ships(f)||f.hull<=0||order.path.length||f.zone!==portZone(order.targetPort))continue;
+  if(!dockReturningFleet(s,f,order,log)&&!order.blocked&&isPortBlockaded(s,order.targetPort)){
+   order.blocked=true;
+   if(f.owner===s.player)log(s,'An enemy blockade keeps the returning fleet outside the harbor.','敌舰封锁阻止返航舰队进入港口。');
+  }
+ }
  // Freight staging uses the same sea movement and encounter phase as a fleet.
  // A merchant docks only after surviving the final open-water passage.
  for(const f of n.fleets.filter(f=>f.order?.kind==='freight'&&!f.order.path.length&&ships(f)&&f.hull>0)){

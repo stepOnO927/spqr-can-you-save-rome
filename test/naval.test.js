@@ -504,6 +504,36 @@ test('an offshore patrol cannot fight a fleet sheltered in port until it sorties
  advanceNaval(s);
  assert.ok(s.naval.reports.some(r=>r.kind==='battle'&&r.participants.includes(sheltered.id)));
 });
+
+test('a returning fleet fights an active blockade before docking, keeping its cargo through a save',()=>{
+ let s=newGrandGame('senate');s.seed=83;s.naval.pirates=[];
+ s.factions.senate.food=80;
+ const own=s.naval.fleets.find(f=>f.id==='senate-adriatic'),enemy=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ own.zone=portZone('t016');own.port=null;own.reserve=false;
+ enemy.zone=own.zone;enemy.port=null;enemy.reserve=false;enemy.mobilizing=0;
+ assert.equal(orderFleet(s,'caesar',enemy.id,'blockade','t016').ok,true);
+ assert.equal(orderFleet(s,'senate',own.id,'return','t016').ok,true);
+ const food=s.factions.senate.food;
+ own.order.cargo=4;
+ assert.equal(isPortBlockaded(s,'t016'),true);
+ s=upgradeSave(structuredClone(s));
+ const returning=s.naval.fleets.find(f=>f.id===own.id),blockader=s.naval.fleets.find(f=>f.id===enemy.id),messages=[];
+ advanceNaval(s,(_state,en,zh)=>messages.push([en,zh]));
+ assert.equal(returning.port,null);
+ assert.equal(returning.order?.cargo,4);
+ assert.equal(returning.order?.blocked,true);
+ assert.equal(s.factions.senate.food,food);
+ assert.ok(s.naval.reports.some(r=>r.kind==='battle'&&r.participants.includes(returning.id)&&r.participants.includes(blockader.id)));
+ assert.ok(messages.some(([en,zh])=>en.includes('blockade keeps the returning fleet')&&zh.includes('敌舰封锁阻止返航舰队')));
+ assert.equal(s.naval.reports.some(r=>r.kind==='supply-return'&&r.port==='t016'),false);
+ s=upgradeSave(structuredClone(s));
+ s.wars=[];
+ advanceNaval(s);
+ const arrived=s.naval.fleets.find(f=>f.id===own.id);
+ assert.equal(arrived.port,'t016');assert.equal(arrived.order,null);
+ assert.equal(s.factions.senate.food,food+4);
+ assert.equal(s.naval.reports.filter(r=>r.kind==='supply-return'&&r.port==='t016').length,1);
+});
 test('outnumbered AI preserves its land-war budget before optional patrols, but responds to a reported sea threat',()=>{
  const s=newGrandGame('egypt'),fleet=s.naval.fleets.find(f=>f.id==='caesar-adriatic'),full=fleetUpkeepDue(fleet);
  assert.equal(s.factions.caesar.treasury,180);
