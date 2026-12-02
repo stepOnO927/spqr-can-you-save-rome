@@ -9,7 +9,7 @@ try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const [{newGame},{initializeCursus},{advanceMail}]=await Promise.all([import('/engine.js'),import('/cursus-honorum.js'),import('/epistulae.js')]);
+  const [{newGame},{initializeCursus},{advanceMail}]=await Promise.all([import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
   const state=newGame('caesar');state.wars=[];state.month=6;initializeCursus(state);
   state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
   advanceMail(state);
