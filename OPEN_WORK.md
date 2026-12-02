@@ -2,7 +2,7 @@
 
 Updated 2 December 2026. This is the short current list; `NEXT_STEPS.md` keeps the dated test and change history. The branch is `codex/phase-xv-xvi-grand-campaign`. `main` is separate.
 
-Latest Phase XIV effect check: Urban Drainage, Sewer Improvement and Administrative Building previously raised local integration without listing it on their cards. The effect is now explicit in both languages; the rule still caps the combined building gain at +1 per month, preserving the existing outcome. The 60-key wiring scan, all 132 development tests, all 778 project tests, a monthly comparison with save reload, and 1440/390-pixel bilingual building-reference browser checks pass. Other numeric effects and original diagrams still need individual review.
+Latest Phase XIV effect checks: Urban Drainage, Sewer Improvement and Administrative Building previously raised local integration without listing it on their cards. The effect is now explicit in both languages; the rule still caps the combined building gain at +1 per month, preserving the existing outcome. The shipyard card now states that its one-month speed bonus applies only to army sea crossings departing that shipyard, with a one-month minimum; it is not a general fleet speed bonus. The integration fix passed the 60-key wiring scan, all 132 development tests, all 778 project tests and a monthly save-reload comparison. The later shipyard wording passed its targeted travel check and 1440/390-pixel bilingual building-reference browser routes. Other numeric effects and original diagrams still need individual review.
 
 | Area | Current state | Work still required to close it |
 | --- | --- | --- |

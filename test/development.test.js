@@ -2354,7 +2354,11 @@ test('a sea crossing uses its embarkation shipyard but cannot borrow a land road
  const ordinary=edgeMonths(edge,destination,origin);
  assert.equal(ordinary,3,'road and bridge flags must not speed a sea link');
  origin.buildings.push('shipyard');assert.equal(edgeMonths(edge,destination,origin),ordinary-1);
+ assert.equal(edgeMonths({...edge,distance:0},destination,origin),1,'shipyard speed cannot reduce a crossing below one month');
  const s=newGrandGame('senate'),army=s.armies.find(unit=>unit.owner==='senate'),port=s.regions.find(site=>site.id==='italiaS');army.region=port.id;
+ for(const [lang,label] of [['en','Army sea crossing departing this shipyard: up to 1 month less travel (minimum 1 month)'],['zh','从此船厂出发的陆军渡海：行程最多减少1个月（至少1个月）']]){
+  assert.ok(developmentPanel(s,lang,'material').includes(label));
+ }
  const improved=previewMarch(s,army.id,'t075');assert.equal(improved.ok,true);assert.equal(improved.path[0].sea,true);
  port.buildings=port.buildings.filter(id=>id!=='shipyard');
  const ordinaryRoute=previewMarch(s,army.id,'t075');assert.equal(ordinaryRoute.ok,true);

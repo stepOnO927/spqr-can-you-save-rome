@@ -27,10 +27,12 @@ try{
   await reference.locator('summary').click();
   assert.ok(await reference.evaluate(element=>element.open));
   assert.match(await reference.innerText(),/Connected river crossing: up to 1 month less march delay/);
+  assert.match(await reference.innerText(),/Army sea crossing departing this shipyard: up to 1 month less travel/);
   assert.match(await reference.innerText(),/Caesar, Civil Wars 1\.36, 1\.57–58/);
   await page.locator('#language').click();
   assert.ok(await reference.evaluate(element=>element.open),'the open building reference must survive language switching');
   assert.match(await reference.innerText(),/相连河道渡口：行军延误最多减少1个月/);
+  assert.match(await reference.innerText(),/从此船厂出发的陆军渡海：行程最多减少1个月/);
   assert.match(await reference.innerText(),/桨手与舵手训练不足/);
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
