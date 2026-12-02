@@ -124,7 +124,15 @@ export function upgradeSave(s){
   summary.winner=null;summary.method='post-victory-collapse';
  }
  if(romanCivilResult(s)&&isWar(s,'caesar','senate'))concludePeace(s,'caesar','senate');
- migrateRegionalPowers(s);migrateCyrene(s);migrateTolosa(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
+ migrateRegionalPowers(s);migrateCyrene(s);migrateTolosa(s);endExtinctRebelWars(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
+}
+
+// A suppressed uprising cannot keep its former owner in a permanent war.
+// Future uprisings explicitly declare a new war when they form.
+function endExtinctRebelWars(s){
+ if(!s.wars?.some(war=>war.includes('rebels')))return;
+ if(s.regions.some(site=>site.owner==='rebels')||s.armies.some(unit=>unit.owner==='rebels'&&unit.men>0))return;
+ s.wars=s.wars.filter(war=>!war.includes('rebels'));
 }
 
 export function previewMarch(s,armyId,destination){
@@ -1176,6 +1184,7 @@ export function tick(s){
   }
   rebellion(s);
   resolveInquiries(s);advanceOperations(s);advanceAgentRequests(s);advanceCharacters(s);relieveIncapacitatedCommanders(s);advanceMissingCommanders(s);advanceDisputes(s);advanceConspiracies(s);advanceGovernments(s);linkCommanders(s);advancePersonalDiplomacy(s);
+  endExtinctRebelWars(s);
   observeArmies(s);
   for(const owner of Object.keys(s.factions).filter(id=>id!==s.player))aiTurn(s,owner);
   s.militaryAlerts=(s.militaryAlerts||[]).filter(a=>a.year*12+a.month>=s.year*12+s.month);

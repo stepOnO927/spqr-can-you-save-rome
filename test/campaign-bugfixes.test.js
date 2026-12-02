@@ -45,6 +45,28 @@ test('a recorded civil-war result cannot be reopened or settled again, including
  assert.equal(diplomacy(roman,'caesar','senate','war'),false);
 });
 
+test('an extinguished rebellion ends its war in old saves and after a turn, but a new uprising can declare war again',()=>{
+ const stale=newGrandGame('egypt');stale.seed=77;
+ stale.wars=[['senate','rebels']];
+ for(const site of stale.regions)site.loyalty=80;
+ for(const faction of Object.values(stale.factions))faction.stability=80;
+ assert.equal(isWar(stale,'senate','rebels'),true);
+ const restored=upgradeSave(structuredClone(stale));
+ assert.equal(isWar(restored,'senate','rebels'),false,'old saves should not retain a war without rebels');
+ tick(stale);
+ assert.equal(isWar(stale,'senate','rebels'),false,'the next turn clears a defeated uprising');
+ region(stale,'t055').loyalty=10;stale.factions.senate.stability=20;
+ tick(stale);
+ assert.equal(region(stale,'t055').owner,'rebels');
+ assert.equal(isWar(stale,'senate','rebels'),true,'a fresh uprising restores the real war');
+ assert.equal(isWar(upgradeSave(structuredClone(stale)),'senate','rebels'),true,'active wars survive save upgrade');
+ region(stale,'t055').owner='senate';
+ stale.armies=stale.armies.filter(unit=>unit.owner!=='rebels');
+ region(stale,'t055').loyalty=80;stale.factions.senate.stability=80;
+ tick(stale);
+ assert.equal(isWar(stale,'senate','rebels'),false);
+});
+
 test('co-located armies defend together and preserve their separate losses',()=>{
  const setup=reinforce=>{
   const s=newGrandGame('caesar');s.seed=17;
