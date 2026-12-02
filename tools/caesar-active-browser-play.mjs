@@ -1,10 +1,11 @@
-// Drive the real hosted command UI using only what an English-language player
-// can read there. Save contents are opened only for post-turn audit snapshots.
+// Drive the real command UI using player-visible information for decisions.
+// Save contents are read for post-turn audit snapshots; an optional test seed
+// changes only future random draws before the first order, then reloads via UI.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
-import {nationalBudget} from '../engine.js';
+import {nationalBudget,armySupply} from '../engine.js';
 
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_ACTIVE_MONTHS||36);
@@ -30,6 +31,8 @@ const cashInvestment=process.env.SPQR_CAESAR_CASH_INVEST==='1';
 const fiscal=process.env.SPQR_CAESAR_FISCAL==='1';
 const rearBuild=process.env.SPQR_CAESAR_REAR_BUILD==='1';
 const northDefense=process.env.SPQR_CAESAR_NORTH_DEFENSE==='1';
+const westDefense=process.env.SPQR_CAESAR_WEST_DEFENSE==='1';
+assert.ok(!(northDefense&&westDefense),'Choose one VIII Legion route');
 const allowReinforcement=process.env.SPQR_CAESAR_NO_REINFORCE!=='1';
 const foodBuildingLimit=Number(process.env.SPQR_CAESAR_FOOD_BUILDINGS||3);
 const workshopLimit=Number(process.env.SPQR_CAESAR_WORKSHOPS||3);
@@ -44,7 +47,7 @@ page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const routes={
  xiii:[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t011','Arretium'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']],
- viii:northDefense?[['narbo','Narbo'],['t045','Nemausus'],['t050','Glanum'],['t049','Forum Iulii'],['t004','Placentia'],['t006','Mutina'],['cisalpine','Ravenna'],['italiaN','Ariminum']]:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
+ viii:northDefense?[['narbo','Narbo'],['t045','Nemausus'],['t050','Glanum'],['t049','Forum Iulii'],['t004','Placentia'],['t006','Mutina'],['cisalpine','Ravenna'],['italiaN','Ariminum']]:westDefense?[['narbo','Narbo'],['t060','Emporiae']]:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
 };
 const selectSurvivingArmy=async()=>{
  for(const id of ['xiii','viii']){
@@ -255,7 +258,8 @@ try{
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1'))),budget=nationalBudget(saved,'caesar');
    snapshot.budget={tax:Math.round(budget.tax*10)/10,taxFarmingIncome:budget.taxFarmingIncome,armyUpkeep:Math.round(budget.armyUpkeep*10)/10,navyUpkeep:budget.navyUpkeep,buildingIncome:budget.buildingIncome,buildingUpkeep:budget.buildingUpkeep,projectedNet:budget.projectedNet,foodNet:budget.foodNet};
    snapshot.fleets=saved.naval.fleets.filter(fleet=>fleet.owner==='caesar').map(fleet=>({id:fleet.id,port:fleet.port,reserve:!!fleet.reserve,order:fleet.order?.kind||null,hull:fleet.hull}));
-   snapshot.armies=saved.armies.filter(army=>army.owner==='caesar').map(army=>({id:army.id,region:army.region,men:army.men,morale:army.morale,supply:army.supply??null,movingTo:army.move?.to||null,siege:army.siege?.region||null}));
+   snapshot.armies=saved.armies.filter(army=>army.owner==='caesar').map(army=>({id:army.id,region:army.region,men:army.men,morale:army.morale,supply:Math.round(armySupply(saved,army)*100),movingTo:army.move?.to||null,siege:army.siege?.region||null}));
+   snapshot.front=Object.fromEntries(['narbo','t060','hispaniaN','cisalpine','italiaN','t011','t014','roma'].map(id=>[id,saved.regions.find(region=>region.id===id)?.owner||null]));
    const eventIds=new Set(saved.campaignEvents.map(event=>event.id));
    assert.equal(eventIds.size,saved.campaignEvents.length,'campaign events must have unique identifiers');
    assert.ok(saved.notifications.every(notification=>eventIds.has(notification.eventId)),'notifications must link to surviving reports');
@@ -345,7 +349,7 @@ try{
  if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
  if(policyIdea){assert.ok(actions.some(action=>action.action==='research-idea'),'the policy path must issue a paid research order');assert.ok(actions.some(action=>action.action==='adopt-idea'),'the policy path must issue an adoption order');assert.ok(snapshots.some(snapshot=>snapshot.activeIdeas.includes(policyIdea)),'the researched policy must actually become active in the saved campaign')}
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
+ const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
  await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2));
  console.log(JSON.stringify(summary,null,2));
 }finally{await browser.close()}
