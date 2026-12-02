@@ -31,7 +31,7 @@ export function grandRoute(s,unit,destination,isWar){
   }
  }
  if(!previous.has(destination))return null;
- const path=[];let node=destination;while(node!==start){const entry=previous.get(node);path.unshift({id:node,sea:entry.edge.sea,months:edgeMonths(entry.edge,regions[node],regions[entry.from],fieldMarch),distance:entry.edge.distance,road:entry.edge.road,river:entry.edge.river,mountain:entry.edge.mountain,pass:entry.edge.pass});node=entry.from}
+ const path=[];let node=destination;while(node!==start){const entry=previous.get(node);path.unshift({id:node,sea:entry.edge.sea,months:edgeMonths(entry.edge,regions[node],regions[entry.from],fieldMarch),distance:entry.edge.distance,road:entry.edge.road,river:entry.edge.river,riverName:entry.edge.riverName,mountain:entry.edge.mountain,pass:entry.edge.pass});node=entry.from}
  return {path,months:path.reduce((n,x)=>n+x.months,0),sea:path.some(x=>x.sea),supplyConcern:path.some(x=>regions[x.id].supply<7),hostile:path.some(x=>regions[x.id].owner!==unit.owner)};
 }
 // A rural store anchors supply only while it holds real grain. Towns and

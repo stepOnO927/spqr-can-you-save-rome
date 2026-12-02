@@ -1,0 +1,55 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {newGrandGame} from '../engine.js';
+
+const root=resolve(import.meta.dirname,'..');
+const scenarios=[
+ {name:'sicoris',faction:'caesar',army:'xiii',from:'t060',to:'t052',bridgeSite:'t052',english:'Ilerda',chinese:'伊莱尔达',riverEn:'Sicoris',riverZh:'西科里斯河',without:2,withBridge:1},
+ {name:'ebro',faction:'senate',army:'italy',from:'hispaniaN',to:'t055',bridgeSite:'hispaniaN',english:'Saguntum',chinese:'萨贡图姆',riverEn:'Ebro',riverZh:'埃布罗河',without:3,withBridge:2}
+];
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
+try{
+ for(const width of [1440,390])for(const scenario of scenarios)for(const bridge of [false,true]){
+  const page=await browser.newPage({viewport:{width,height:900}}),errors=[],missing=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
+  await page.route('http://spqr.test/**',async route=>{
+   const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+   if(!file.startsWith(root+sep))return route.abort();
+   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
+   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+  });
+  const game=newGrandGame(scenario.faction),unit=game.armies.find(army=>army.id===scenario.army);
+  unit.region=scenario.from;
+  for(const id of [scenario.from,scenario.to])game.regions.find(site=>site.id===id).owner=scenario.faction;
+  if(bridge)game.regions.find(site=>site.id===scenario.bridgeSite).buildings.push('bridge');
+  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await page.locator('#start-overlay').waitFor({state:'visible'});
+  await page.locator('#upload-save-file').setInputFiles({name:`${scenario.name}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(game))});
+  await page.locator('#start-overlay').waitFor({state:'hidden'});
+  await page.locator(`[data-army="${scenario.army}"]`).first().evaluate(element=>element.click());
+  await page.locator('#lab-orders select').selectOption(scenario.to);
+  const months=bridge?scenario.withBridge:scenario.without;
+  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`${scenario.english} · ${months} months`));
+  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`River crossing (${scenario.riverEn}): a bridge at either end can remove up to 1 month of delay`));
+  await page.locator('#language').click();
+  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`${scenario.chinese} · ${months}月`));
+  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`河道渡口（${scenario.riverZh}）：两端建桥可减少最多1个月延误`));
+  await page.locator('#lab-orders button').click();
+  assert.ok((await page.locator('#command-detail').innerText()).includes(scenario.chinese));
+  if(scenario.name==='ebro'&&!bridge){
+   if(width<700)await page.locator('#mobile-menu').click();
+   await page.locator('#development').click();
+   await page.locator('[data-dev-branch="material"]').click();
+   assert.match(await page.locator('[data-tech-node="bridge-engineering"]').innerText(),/河畔或相连的地图渡口/);
+   await page.locator('#language').click();
+   assert.match(await page.locator('[data-tech-node="bridge-engineering"]').innerText(),/riverside or beside a mapped crossing/);
+  }
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(missing,[]);
+  console.log(JSON.stringify({width,crossing:scenario.name,bridge,months,bilingual:true,pageErrors:errors.length,missing:missing.length}));
+  await page.close();
+ }
+}finally{await browser.close()}

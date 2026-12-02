@@ -452,7 +452,10 @@ export function constructionCheck(s,owner,regionId,buildingId){
   if(b.id==='mine'&&!(s.grandMap?r.resource==='metal':metalDeposits.has(r.id)))return {ok:false,reason:'deposit'};
   if(b.id==='mine'&&s.grandMap&&Number.isFinite(r.population)&&r.population<6000)return {ok:false,reason:'labor'};
   if(b.site==='coast'&&!(s.grandMap?r.port:coastalSites.has(r.id)))return {ok:false,reason:'coast'};
-  if(b.site==='water'&&!(s.grandMap?r.river:waterSites.has(r.id)))return {ok:false,reason:'water'};
+  // A bridge can be built beside a mapped crossing even when the town center
+  // itself is not tagged as riverside (for example Tarraco–Saguntum at Ebro).
+  const mappedCrossing=b.id==='bridge'&&s.grandMap&&GRAND_ROUTES.some(([a,c,kind,edge])=>kind!=='sea'&&edge.river&&(a===r.id||c===r.id));
+  if(b.site==='water'&&!(s.grandMap?r.river||mappedCrossing:waterSites.has(r.id)))return {ok:false,reason:'water'};
   if(b.site==='urban'&&!(s.grandMap?r.terrain==='urban':urbanSites.has(r.id)))return {ok:false,reason:'settlement'};
   if(b.id==='shipyard'&&!r.buildings.includes('port'))return {ok:false,reason:'port'};
   if(b.id==='milestone'&&!r.buildings.includes('road'))return {ok:false,reason:'road'};

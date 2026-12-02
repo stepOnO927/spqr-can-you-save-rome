@@ -572,6 +572,38 @@ test('Sicoris bridge changes the real Emporiae–Ilerda march and survives a sav
  assert.equal(upgradeSave(JSON.parse(JSON.stringify(s))).armies.find(a=>a.id===unit.id).region,'t052');
 });
 
+test('an Ebro-side bridge can be built and changes the actual Tarraco–Saguntum march',()=>{
+ const crossing=GRAND_ROUTES.find(([from,to])=>[from,to].includes('hispaniaN')&&[from,to].includes('t055'));
+ assert.equal(crossing?.[3].river,true);
+ assert.deepEqual(crossing[3].riverName,['Ebro','埃布罗河']);
+ const s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy');
+ unit.region='hispaniaN';
+ const origin=region(s,'hispaniaN'),destination=region(s,'t055');
+ assert.equal(origin.river,false);
+ assert.equal(destination.river,false);
+ const without=previewMarch(s,unit.id,'t055');
+ assert.deepEqual(without.path.map(step=>step.id),['t055']);
+ assert.equal(without.months,3);
+ assert.equal(constructionCheck(s,'senate','hispaniaN','bridge').reason,'technology');
+ development(s,'senate').knownMaterial.push('bridge-engineering');
+ assert.equal(constructionCheck(s,'senate','hispaniaN','bridge').ok,true);
+ assert.equal(constructionCheck(s,'senate','t055','bridge').ok,true);
+ assert.equal(constructionCheck(s,'senate','t053','bridge').reason,'water');
+ assert.match(developmentPanel(s,'en','material'),/riverside or beside a mapped crossing/);
+ assert.match(developmentPanel(s,'zh','material'),/河畔或相连的地图渡口/);
+ assert.equal(startConstruction(s,'senate','hispaniaN','bridge').ok,true);
+ for(let month=0;month<4;month++)tick(s);
+ assert.ok(origin.buildings.includes('bridge'));
+ assert.equal(previewMarch(s,unit.id,'t055').months,2);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(previewMarch(saved,unit.id,'t055').months,2);
+ assert.equal(moveArmy(saved,unit.id,'t055').months,2);
+ const marching=upgradeSave(JSON.parse(JSON.stringify(saved)));
+ assert.equal(marching.armies.find(a=>a.id===unit.id).move.remaining,2);
+ tick(marching);tick(marching);
+ assert.equal(marching.armies.find(a=>a.id===unit.id).region,'t055');
+});
+
 test('naval training building cites the passages that describe its crew and commander',()=>{
  const building=BUILDINGS.find(item=>item.id==='naval-training');
  assert.equal(building.source.title,'Caesar, Civil Wars 1.36, 1.57–58');
