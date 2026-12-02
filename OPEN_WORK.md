@@ -18,6 +18,8 @@ Latest balance and UI check: an optional visible-geography route policy avoided 
 
 Next engineering order: hosted build when available; historically checked card-by-card audit; varied long active-war play; map and navy improvements driven by those observations. Keep every fix on the independent branch and rerun focused English/Chinese, save and gameplay checks before upload.
 
+Legacy court UI follow-up: after the once-only transparent-record payment, the Court now shows the published and claimed state instead of offering another click that falsely says a Curia ruling is missing. The 33 Legacy rule tests and an English/Chinese browser claim, reload, and reward-id check passed. Other long-term city activity pacing remains open.
+
 The latest Caesar policy comparison and Phase XI resource-message reproduction are recorded in [`docs/caesar-two-front-audit-2026-12-01.md`](docs/caesar-two-front-audit-2026-12-01.md).
 
 The next eight checked civil-war and government source passages are recorded in [`docs/source-audit-caesar-governance-2026-12-02.md`](docs/source-audit-caesar-governance-2026-12-02.md).
