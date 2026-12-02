@@ -6,6 +6,7 @@ import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1
 
 const COURIER_COST=2;
 const proposalDefinition=type=>type==='full_alliance'?{cost:0}:AGREEMENT_TYPES[type];
+const passageOverlaps=(prior,next,actor)=>Array.isArray(prior?.permittedTerritories)&&prior.permittedTerritories.length&&(!next?.permittedParty||['both',actor].includes(next.permittedParty))&&(!Array.isArray(next?.permittedTerritories)||prior.permittedTerritories.some(id=>next.permittedTerritories.includes(id)));
 function roll(letter,salt){let h=((letter.seed??0)^salt)>>>0;for(const c of `${letter.id}:${letter.sent.year}:${letter.sent.month}:${letter.actor}:${letter.target}`)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h^=h>>>16;h=Math.imul(h,0x7feb352d)>>>0;h^=h>>>15;h=Math.imul(h,0x846ca68b)>>>0;h^=h>>>16;return (h>>>0)/4294967296}
 
 function nextProposalId(s){
@@ -21,6 +22,7 @@ export function sendAgreementProposal(s,actor,target,type,{secret=false,access=n
  if(!Number.isInteger(compensation)||compensation<0||compensation>20||compensation&&type!=='military_access')return {ok:false,reason:'invalid'};
  const def=proposalDefinition(type),f=s.factions?.[actor];if(!def||!f||!s.factions?.[target]||actor===target||actor==='rebels'||target==='rebels')return {ok:false,reason:'invalid'};
  if(type!=='full_alliance'){const check=checkAgreement(s,actor,target,type,{evaluateRecipient:false,access,enemy,senderOnly:true,compensation});if(!check.ok)return check}
+ if(type==='military_access'&&(s.world?.agreementLetters||[]).some(x=>x.actor===actor&&x.target===target&&x.type===type&&x.status==='refused'&&Number.isInteger(x.abandonedUntil)&&x.abandonedUntil>s.year*12+s.month&&passageOverlaps(x.access,access,actor)))return {ok:false,reason:'abandoned'};
  if(!s.regions.some(r=>r.owner===actor)||s.wars.some(w=>w.includes(actor)&&w.includes(target)))return {ok:false,reason:'unavailable'};
  if(type==='full_alliance'?knownAlliance(s,actor,target):recordedAgreement(s,actor,target,type))return {ok:false,reason:'existing'};
  s.world.agreementLetters||=[];if(s.world.agreementLetters.some(x=>x.actor===actor&&x.target===target&&x.status==='pending'))return {ok:false,reason:'pending'};

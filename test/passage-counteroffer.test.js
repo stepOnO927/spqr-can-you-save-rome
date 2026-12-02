@@ -25,7 +25,7 @@ function refusedPassage(){
 
 test('a refused passage letter offers a funded, scoped compensation counteroffer',()=>{
  let {state,mail}=refusedPassage();
- assert.deepEqual(mail.options,['request_border_explanation','offer_passage_compensation','war_council']);
+ assert.deepEqual(mail.options,['request_border_explanation','offer_passage_compensation','propose_border_nonaggression','war_council','abandon_passage_request']);
  assert.match(mailboxHtml(state,{lang:'zh',selected:mail.id}),/若签署限区通行则付10国库/);
  assert.equal(replyToLetter(state,mail.id,'war_council',{}).open,'military');
  assert.equal(mail.responses.length,0,'viewing the route does not consume the counteroffer');
@@ -53,6 +53,47 @@ test('a refused passage letter offers a funded, scoped compensation counteroffer
  assert.equal(state.factions.galatia.treasury,70,'a received copy never pays twice');
  state=upgradeSave(structuredClone(state));
  assert.deepEqual(state.agreements.find(item=>item.id===counter.agreement).terms.compensation,treaty.terms.compensation);
+});
+
+test('an alternative non-aggression pact uses a real courier and grants no passage',()=>{
+ const {state,mail}=refusedPassage(),before=state.factions.caesar.treasury;
+ assert.equal(replyToLetter(state,mail.id,'propose_border_nonaggression',{}).ok,true);
+ const original=state.world.agreementLetters[0],alternative=state.world.agreementLetters.at(-1);
+ assert.equal(original.alternativeProposalId,alternative.id);
+ assert.equal(alternative.type,'non_aggression');assert.equal(alternative.status,'pending');
+ assert.equal(state.factions.caesar.treasury,before-2,'only the courier is paid at dispatch');
+ assert.equal(militaryAccessStatus(state,'caesar','italiaN','galatia').allowed,false);
+ assert.equal(state.agreements.some(x=>x.type==='non_aggression'),false);
+ for(let i=0;i<4;i++)advanceAgreementProposals(state);
+ assert.equal(alternative.status,'accepted');
+ assert.equal(state.factions.caesar.treasury,before-6,'the pact cost is paid at ratification');
+ assert.equal(state.agreements.some(x=>x.type==='non_aggression'),true);
+ assert.equal(militaryAccessStatus(state,'caesar','italiaN','galatia').allowed,false,'security promise is not military access');
+ assert.equal(mail.responses[0].choice,'propose_border_nonaggression');
+});
+
+test('a failed alternative keeps the refused letter actionable',()=>{
+ const {state,mail}=refusedPassage();state.factions.caesar.treasury=2;
+ assert.equal(replyToLetter(state,mail.id,'propose_border_nonaggression',{}).reason,'treasury');
+ assert.equal(mail.responses.length,0);assert.equal(state.world.agreementLetters.length,1);
+});
+
+test('abandonment pauses only the disputed theater, costs nothing, and survives save/load',()=>{
+ const {state,mail}=refusedPassage(),before=state.factions.caesar.treasury;
+ assert.equal(replyToLetter(state,mail.id,'abandon_passage_request',{}).ok,true);
+ const original=state.world.agreementLetters[0];assert.deepEqual(original.abandonedAt,{year:state.year,month:state.month});
+ assert.equal(original.abandonedUntil,state.year*12+state.month+3);assert.equal(state.factions.caesar.treasury,before);
+ assert.equal(state.world.agreementLetters.length,1);assert.equal(state.agreements.length,0);
+ assert.equal(militaryAccessStatus(state,'caesar','italiaN','galatia').allowed,false);
+ const reloaded=upgradeSave(structuredClone(state));
+ assert.equal(sendAgreementProposal(reloaded,'caesar','galatia','military_access',{access:scope}).reason,'abandoned');
+ assert.equal(sendAgreementProposal(reloaded,'caesar','galatia','military_access',{access:null}).reason,'abandoned','unrestricted passage overlaps the theater');
+ assert.equal(reloaded.factions.caesar.treasury,before);
+ const other={permittedParty:'caesar',permittedTerritories:['galatia']};
+ assert.equal(sendAgreementProposal(reloaded,'caesar','galatia','military_access',{access:other}).ok,true,'a different theater remains negotiable');
+ const later=upgradeSave(structuredClone(state));later.month+=3;
+ assert.equal(sendAgreementProposal(later,'caesar','galatia','military_access',{access:scope}).ok,true,'the pause expires after three months');
+ assert.equal(mail.responses[0].choice,'abandon_passage_request');
 });
 
 test('a counteroffer cannot overpromise treasury or pay when ratification lapses',()=>{

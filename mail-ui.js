@@ -16,6 +16,7 @@ Object.assign(choices,{grant_local_charter:['Grant household charter · 5 treasu
 Object.assign(choices,{border_withdraw:['Withdraw the army','撤回军队'],border_compensate:['Pay 10 treasury and withdraw','支付10国库并撤军'],border_request_access:['Request local military access','请求当地军事通行权'],border_protest:['Issue a formal protest','正式抗议'],border_tolerate:['Tolerate this incident','容忍此次事件'],border_escalate:['Declare war over this incident','因此事件宣战']});
 Object.assign(choices,{offer_passage_compensation:['Offer 10 treasury if limited passage is signed · 2 courier now','若签署限区通行则付10国库 · 现在付2国库信使费']});
 Object.assign(choices,{request_border_explanation:['Request formal explanation · court inquiry fee','请求正式解释 · 支付宫廷询问费']});
+Object.assign(choices,{propose_border_nonaggression:['Offer non-aggression pact · 2 courier · no passage','提出互不侵犯协定 · 2国库信使费 · 不授予通行权'],abandon_passage_request:['Abandon passage request · pause this theater 3 months','放弃通行请求 · 该战区暂停3个月']});
 Object.assign(choices,{accept_local_trade:['Send acceptance · compact starts when reply arrives','寄出同意书 · 回信送达后协定生效']});
 Object.assign(choices,{release_agent:['Approve agent handover','同意交接']});
 const priority={critical:0,important:1,routine:2};

@@ -222,6 +222,16 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     if(!previous)return {ok:false,reason:'changed_state'};
     const inquiry=actions.sendInquiry?.(s,s.player,previous.target,'border_access_reason',{proposalId:previous.id,sourceMailId:m.id});
     if(!inquiry?.ok)return {ok:false,reason:inquiry?.reason||'conditions'};
+  } else if (m.context?.kind === 'agreement_result' && choice === 'propose_border_nonaggression') {
+    const previous=(s.world?.agreementLetters||[]).find(x=>x.id===m.context.proposalId&&x.actor===s.player&&x.target===m.senderFaction&&x.type==='military_access'&&x.status==='refused'&&!x.compensation&&x.access?.permittedTerritories?.length);
+    if(!previous)return {ok:false,reason:'changed_state'};
+    const alternative=sendAgreementProposal(s,s.player,previous.target,'non_aggression');
+    if(!alternative.ok)return {ok:false,reason:alternative.reason};
+    previous.alternativeProposalId=alternative.id;
+  } else if (m.context?.kind === 'agreement_result' && choice === 'abandon_passage_request') {
+    const previous=(s.world?.agreementLetters||[]).find(x=>x.id===m.context.proposalId&&x.actor===s.player&&x.target===m.senderFaction&&x.type==='military_access'&&x.status==='refused'&&!x.compensation&&x.access?.permittedTerritories?.length);
+    if(!previous)return {ok:false,reason:'changed_state'};
+    previous.abandonedAt={year:s.year,month:s.month};previous.abandonedUntil=s.year*12+s.month+3;
   } else if (m.context?.kind === 'coalition_offer') {
     const answer=actions.answerCoalitionInvitation?.(s,m.context.invitationId,choice);if(answer?.reason==='coalition_conflict')return answer;ok=answer?.ok===true;
   } else if (m.context?.kind === 'official_inquiry') {
@@ -410,7 +420,7 @@ export function replyToLetter(s, id, choice, actions, details={}) {
   m.read = true;
   const ages=m.context?.kind === 'personal_age' ? ageRange(m.context.leader,s.year) : null;
   const ageText=ages ? (ages[0]===ages[1] ? String(ages[0]) : `${ages[0]}–${ages[1]}`) : null;
-  const responseBody=m.context?.kind==='agreement_result'&&choice==='offer_passage_compensation'?['A new scoped passage offer was sent with ten treasury promised only if the treaty is signed. The courier costs two treasury now.','已再次寄出限区通行提议；仅在条约签署时支付十国库补偿，现在支付两国库信使费。']:m.context?.kind==='agreement_result'&&choice==='request_border_explanation'?['A formal inquiry about the refused theater was sent. Its reply takes time and may be lost or declined.','已就被拒绝的战区寄出正式询问信；回信需要时间，也可能遗失或被拒答。']:m.context?.kind === 'personal_age' ? ({
+  const responseBody=m.context?.kind==='agreement_result'&&choice==='offer_passage_compensation'?['A new scoped passage offer was sent with ten treasury promised only if the treaty is signed. The courier costs two treasury now.','已再次寄出限区通行提议；仅在条约签署时支付十国库补偿，现在支付两国库信使费。']:m.context?.kind==='agreement_result'&&choice==='request_border_explanation'?['A formal inquiry about the refused theater was sent. Its reply takes time and may be lost or declined.','已就被拒绝的战区寄出正式询问信；回信需要时间，也可能遗失或被拒答。']:m.context?.kind==='agreement_result'&&choice==='propose_border_nonaggression'?['A non-aggression offer was sent with the ordinary two-treasury courier. It grants no passage, and only a later accepted reply can establish the pact.','已付通常的两国库信使费，寄出互不侵犯提议。它不授予通行权；只有日后收到接受答复，协定才可能成立。']:m.context?.kind==='agreement_result'&&choice==='abandon_passage_request'?['This limited-passage request was abandoned. Passage offers for the same theater are paused for three months; no treaty, passage or courier was created.','已放弃本次限区通行请求；该战区的通行提议暂停三个月。没有成立条约、取得通行权或派出新信使。']:m.context?.kind === 'personal_age' ? ({
     truth:[`My age is about ${ageText} years, by the records of this court.`,`据本朝记录，我约${ageText}岁。`],
     polite:['I prefer to keep that matter private.','此事还请见谅，暂不相告。'],
     humor:['The years are fewer than my burdens, I hope.','但愿岁月尚不及肩上重担之多。'],
@@ -688,8 +698,8 @@ export function syncAgreementLetters(s){
  }
  for(const x of s.world?.agreementLetters||[]){if(x.actor!==s.player||x.phase!=='delivered'||!['accepted','refused'].includes(x.status)||x.mailId||mail.generated['agreement-result:'+x.id])continue;
   const terms=types[x.type]||['Diplomatic agreement','外交条约'],accepted=x.status==='accepted',passageDeclined=x.type==='military_access'&&!accepted&&!x.compensation&&x.access?.permittedTerritories?.length;
-  const options=passageDeclined?['request_border_explanation','offer_passage_compensation','war_council']:[];
-  const result=sendLetter(s,{threadId:x.threadId||x.incomingMailId,senderId:null,senderInstitution:x.target,senderFaction:x.target,recipient:s.player,category:'diplomatic',priority:'important',subject:accepted?['Agreement concluded','条约已达成']:['Agreement declined','条约遭拒'],body:accepted?[`The dated acceptance of ${terms[0]} has arrived. Our court ratified it and paid the treaty cost${x.compensation?` and ${x.compensation} treasury compensation`:''}; a signed copy is being posted. Its arrival is not independently confirmed.`,`收到${terms[1]}的有日期接受答复。本方已签署并支付条约费用${x.compensation?`及${x.compensation}国库补偿`:''}，正式副本正在寄出；尚未独立确认对方收件。`]:[`The proposed ${terms[0]} was declined; no treaty cost was paid.${passageDeclined?' You may ask for a dated explanation, offer ten treasury upon signing for the same limited passage, or reconsider the route in War Council. A new treaty courier costs two treasury and may still be refused.':''}`,`提出的${terms[1]}遭到拒绝，未支付条约费用。${passageDeclined?'可以请求有日期的正式解释、改为承诺签署时支付十国库以重新申请相同的限区通行，或到战争会议修改路线。新条约信使花费两国库，仍可能遭拒。':''}`],options,confidentiality:x.secret?'secret':'ordinary',context:{kind:'agreement_result',proposalId:x.id}});
+  const options=passageDeclined?['request_border_explanation','offer_passage_compensation','propose_border_nonaggression','war_council','abandon_passage_request']:[];
+  const result=sendLetter(s,{threadId:x.threadId||x.incomingMailId,senderId:null,senderInstitution:x.target,senderFaction:x.target,recipient:s.player,category:'diplomatic',priority:'important',subject:accepted?['Agreement concluded','条约已达成']:['Agreement declined','条约遭拒'],body:accepted?[`The dated acceptance of ${terms[0]} has arrived. Our court ratified it and paid the treaty cost${x.compensation?` and ${x.compensation} treasury compensation`:''}; a signed copy is being posted. Its arrival is not independently confirmed.`,`收到${terms[1]}的有日期接受答复。本方已签署并支付条约费用${x.compensation?`及${x.compensation}国库补偿`:''}，正式副本正在寄出；尚未独立确认对方收件。`]:[`The proposed ${terms[0]} was declined; no treaty cost was paid.${passageDeclined?' You may ask for a dated explanation, promise ten treasury upon signing for the same limited passage, offer a non-aggression pact that grants no passage, reconsider the route in War Council, or abandon this request and pause passage talks for this theater for three months. A new treaty courier costs two treasury and may still be refused.':''}`,`提出的${terms[1]}遭到拒绝，未支付条约费用。${passageDeclined?'可请求有日期的正式解释、承诺签署时支付十国库以重新申请相同的限区通行、提出不授予通行权的互不侵犯协定、到战争会议修改路线，或放弃本次请求并暂停该战区通行谈判三个月。新条约信使花费两国库，仍可能遭拒。':''}`],options,confidentiality:x.secret?'secret':'ordinary',context:{kind:'agreement_result',proposalId:x.id}});
   if(result.ok){x.mailId=result.letter.id;result.letter.created=x.answered||{...x.delivered};result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['agreement-result:'+x.id]=true}
  }
 }
