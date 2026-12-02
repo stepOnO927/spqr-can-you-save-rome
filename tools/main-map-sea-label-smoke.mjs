@@ -19,16 +19,21 @@ const landRings=land.features.flatMap(feature=>feature.geometry.type==='Polygon'
 const onLand=(x,y)=>landRings.some(ring=>inside(ring,x*62/1200-12,55-y*31/650));
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
-const errors=[];page.on('pageerror',error=>errors.push(error.message));
+const hosted=process.env.SPQR_MAP_SMOKE_URL;
+const capturePrefix=hosted?'hosted-':'main-';
+const errors=[],missing=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400)missing.push(`${response.status()} ${response.url()}`)});
 try{
- await page.route('http://spqr.test/**',async route=>{
+ if(!hosted)await page.route('http://spqr.test/**',async route=>{
   const url=new URL(route.request().url()),file=resolve(root,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
   if(!file.startsWith(root+sep)){await route.abort();return}
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
- await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+ await page.goto(hosted||'http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('#entry-continue').click();
+ assert.deepEqual(await page.locator('#grand-sea stop').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('stop-color'))),['#34717a','#2b626d','#24545f']);
  await mkdir(resolve(root,'outputs'),{recursive:true});
  const boxes=[];
  for(const [language,labels] of [['en',['MARE INTERNVM','PONTVS EVXINVS']],['zh',['地中海','黑海']]]){
@@ -49,10 +54,10 @@ try{
      assert.equal(onLand(x,y),false,`${language} ${label} crosses land at ${x},${y}`);
    boxes.push({language,label,box});
   }
-  await page.screenshot({path:resolve(root,`outputs/main-map-sea-${language}.png`)});
+  await page.screenshot({path:resolve(root,`outputs/${capturePrefix}map-sea-${language}.png`)});
   await page.locator('#terrain-map').click();
   assert.deepEqual(await page.locator('#map-svg .sea-name').allTextContents(),labels);
-  await page.screenshot({path:resolve(root,`outputs/main-map-sea-terrain-${language}.png`)});
+  await page.screenshot({path:resolve(root,`outputs/${capturePrefix}map-sea-terrain-${language}.png`)});
   await page.locator('#political').click();
  }
  await page.setViewportSize({width:390,height:844});
@@ -65,8 +70,9 @@ try{
   await page.locator('#lang').hover();
   const buttonColors=await page.locator('#lang').evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color}));
   assert.deepEqual(buttonColors,{background:'rgb(209, 195, 161)',color:'rgb(86, 56, 43)'});
-  await page.screenshot({path:resolve(root,`outputs/main-map-sea-mobile-${language}.png`)});
+  await page.screenshot({path:resolve(root,`outputs/${capturePrefix}map-sea-mobile-${language}.png`)});
  }
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({boxes,errors}));
+ assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({hosted:!!hosted,boxes,errors,missing}));
 }finally{await browser.close()}

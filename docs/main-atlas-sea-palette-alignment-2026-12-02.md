@@ -17,3 +17,7 @@ The main sea now grades `#34717a` → `#2b626d` → `#24545f`. The atlas's `#2b6
 ## Mobile follow-up
 
 The 390 px screenshot exposed a separate header contrast bug: the language button inherited a dark hover background from the old header while the new parchment header uses dark text. Hovering made its label hard to read. The new hover state uses a lighter parchment fill with the same dark text; the browser smoke checks both computed colors and the screenshot in English and Chinese. The resize check now waits for the close map to render before asserting that overview sea names are absent.
+
+## Public preview
+
+The Git-connected production preview automatically built the updated independent branch as deployment `dpl_77B6rzv5mkHPvNi6tdvzsfMGr47R` from commit `22f93b6fe1c1299b4b386b03ff9b61bea5e2d321` and attached `spqr-independent-preview.vercel.app`. A separate manual API deployment request had returned Vercel's daily free-deployment limit; the automatic Git build succeeded. The same browser smoke then passed against the public alias: it read the three new sea-gradient stops from the actual page, checked both language labels in political and terrain modes at 1440 px, checked the readable hovered language button and close map at 390 px, and observed no page or missing-resource errors. The subsequently added hosted-run option and this note do not change player-facing assets.
