@@ -111,7 +111,7 @@ export const BUILDINGS = [
   {id:'quarry',name:['Quarry','采石场'],tech:'quarrying',cost:18,months:3,materials:{timber:2},upkeep:1,effects:{stone:2},terrain:['hills']},
   {id:'mine',name:['Mine','矿场'],tech:'metal-extraction',cost:24,months:5,materials:{stone:2,timber:2},upkeep:2,effects:{metal:2,loyalty:-1},terrain:['hills']},
   {id:'granary',name:['Granary','粮仓'],tech:'grain-storage',cost:18,months:3,materials:{stone:1,timber:2},upkeep:1,effects:{foodCapacity:21,localFoodCapacity:24},terrain:['plain','urban','hills','desert']},
-  {id:'drain',name:['Urban Drainage','城市排水'],tech:'urban-drainage',cost:30,months:5,materials:{stone:4,timber:1},upkeep:2,effects:{loyalty:2,stability:1},terrain:['urban']}
+  {id:'drain',name:['Urban Drainage','城市排水'],tech:'urban-drainage',cost:30,months:5,materials:{stone:4,timber:1},upkeep:2,effects:{loyalty:2,stability:1,integration:1},terrain:['urban']}
 ];
 // Further historically plausible families. Each entry has a distinct bilingual
 // encyclopedia summary; dates denote adaptation rather than first invention.
@@ -164,7 +164,7 @@ const additionalBuildings=[
  ['dam',['Dam','堤坝'],'dam-engineering',34,6,{stone:6,timber:2},3,{food:3},['hills','plain'],'water'],
  ['reservoir',['Reservoir','蓄水池'],'reservoir-design',22,4,{stone:3},1,{food:1,foodCapacity:30},['plain','hills','desert'],'water'],
  ['aqueduct',['Aqueduct Improvement','渡槽改进'],'aqueduct-refinement',29,5,{stone:5,metal:1},2,{food:1,loyalty:1},['plain','urban','hills'],'water'],
- ['sewer',['Sewer Improvement','下水道改进'],'sewer-improvement',32,6,{stone:5,metal:1},3,{loyalty:2,stability:1,healthRisk:-.004,urbanCapacity:.2},['urban','desert','plain','hills'],'urban'],
+ ['sewer',['Sewer Improvement','下水道改进'],'sewer-improvement',32,6,{stone:5,metal:1},3,{loyalty:2,stability:1,integration:1,healthRisk:-.004,urbanCapacity:.2},['urban','desert','plain','hills'],'urban'],
  ['training-camp',['Training Camp','训练场'],'training-ground',20,3,{timber:2,metal:1},2,{recruitMorale:4},['plain','hills','urban']],
  ['supply-depot',['Supply Depot','军需仓'],'supply-organization',20,3,{timber:3,stone:1},2,{foodCapacity:25,localFoodCapacity:12},['plain','hills','urban']],
  ['armory',['Armory','军械库'],'armory-craft',24,4,{stone:2,timber:2,metal:2},2,{recruitCost:3},['plain','hills','urban']],
@@ -177,7 +177,7 @@ const additionalBuildings=[
  ['square',['Public Square','公共广场'],'public-square-planning',24,4,{stone:3,timber:1},2,{loyalty:1},['plain','hills','urban'],'urban'],
  ['library',['Private Book Collection','私人藏书室'],'library-organization',25,4,{stone:2,timber:2},2,{researchDiscount:3},['plain','hills','urban'],'urban'],
  ['bath',['Bath','浴场'],'bath-construction',25,5,{stone:3,metal:1},2,{loyalty:1,healthRisk:-.002},['plain','hills','urban'],'water'],
- ['administration',['Administrative Building','行政官署'],'administrative-building',24,4,{stone:3,timber:2},2,{treasury:2,stability:1},['plain','hills','urban'],'urban'],
+ ['administration',['Administrative Building','行政官署'],'administrative-building',24,4,{stone:3,timber:2},2,{treasury:2,stability:1,integration:1},['plain','hills','urban'],'urban'],
  ['bridge',['Bridge','桥梁'],'bridge-engineering',25,4,{stone:3,timber:2},1,{treasury:1,march:1},['plain','hills','forest','urban'],'water'],
  ['port',['Port','港口'],'port-facilities',30,5,{stone:4,timber:3},2,{treasury:2,food:1},['plain','hills','desert'],'coast'],
  ['warehouse',['Warehouse','仓库'],'warehouse-management',20,3,{stone:2,timber:2},1,{foodCapacity:40,localFoodCapacity:20},['plain','hills','urban','desert']],

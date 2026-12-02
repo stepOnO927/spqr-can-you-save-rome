@@ -18,6 +18,21 @@ import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('stability buildings disclose their separate capped local integration effect',()=>{
+ const base=newGrandGame('senate');base.wars=[];
+ const site=region(base,'roma');assert.equal(site.owner,'senate');
+ const built=structuredClone(base);
+ region(built,'roma').buildings.push('drain','sewer','administration');
+ assert.equal(localBuildingEffects(region(built,'roma')).integration,3);
+ for(const lang of ['en','zh']){
+  const html=developmentPanel(built,lang,'material');
+  assert.match(html,lang==='en'?/Local integration \/ month \(up to \+1 from buildings\)/:/地方融合度 \/ 月（建筑最多 \+1）/);
+ }
+ tick(base);tick(built);
+ assert.equal(region(built,'roma').integration,region(base,'roma').integration+1);
+ assert.equal(region(upgradeSave(structuredClone(built)),'roma').integration,region(built,'roma').integration);
+});
+
 test('peacetime levies can retire with a real upkeep saving and survive reload',()=>{
  const s=newGrandGame('caesar'),unit=s.armies.find(a=>a.owner==='caesar');
  assert.equal(releaseLevies(s,unit.id).ok,false,'cannot discharge during the civil war');
