@@ -41,7 +41,7 @@ import {leaveCommercialLeague,setCommercialImportFocus} from '../commercial-leag
 import {leaveCulturalLeague} from '../cultural-leagues.js';
 import {proposeCulturalLeagueMotion,voteCulturalLeagueMotion} from '../cultural-league-politics.js';
 import {culturalLeagueCouncilHtml} from '../cultural-league-council-ui.js';
-import {replyToLetter} from '../epistulae.js?v=world-main-merge-1';
+import {replyToLetter,syncBorderPolicyLetters} from '../epistulae.js?v=world-main-merge-1';
 import {proposeCommercialLeagueMotion} from '../commercial-league-politics.js?v=city-league-1';
 import {commercialLeagueCouncilHtml} from '../commercial-league-council-ui.js?v=world-main-merge-1';
 import {eligibleCoalitionAdmissionTargets,sendCoalitionAdmission} from '../coalition-admissions.js?v=world-main-merge-1';
@@ -155,7 +155,7 @@ function showBorderPolicies(){
  for(const [kind,zh,en] of [['civilian','民用旅行','CIVILIAN TRAVEL'],['commercial','商业通行','COMMERCIAL ACCESS'],['diplomatic','外交使团','DIPLOMATIC ACCESS']]){
   const label=document.createElement('label');label.textContent=lang==='zh'?zh:en;const select=document.createElement('select');select.setAttribute('aria-label',lang==='zh'?zh:en);
   for(const [value,cn,english] of [['open','允许','Open'],['closed','关闭','Closed']]){const option=document.createElement('option');option.value=value;option.textContent=lang==='zh'?cn:english;select.append(option)}
-  select.value=policy[kind];select.onchange=()=>{const result=setBorderPolicy(state,state.player,kind,select.value);if(!result.ok)select.value=policy[kind]};label.append(select);panel.append(label);
+  select.value=policy[kind];select.onchange=()=>{const result=setBorderPolicy(state,state.player,kind,select.value);if(!result.ok)select.value=policy[kind];else if(result.changed){syncBorderPolicyLetters(state);updateMailButton()}};label.append(select);panel.append(label);
  }
  const note=document.createElement('p');note.className='battle-note';note.textContent=lang==='zh'?'已生效的贸易条约仍可单独允许缔约方商人进入；民用与外交许可不会放行军队。正在旅行的人物在抵达每个战区时重新核实控制方和政策。':'An active trade treaty may separately admit the partner’s merchants. Civilian and diplomatic rules never authorize armies. Travelers recheck control and policy at each theater on arrival.';panel.append(note);
 }

@@ -110,7 +110,7 @@ export function sendLetter(s, spec) {
   // must not disclose that court's subsequent hidden disappearance.
   // A dispatched institutional letter can outlive its sending court; arrival
   // must not disclose a later, undiscovered disappearance.
-  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
+  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
   if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
   if (senderId && (!s.world?.characters?.[senderId]||!s.world.characters[senderId].alive||s.world.characters[senderId].faction!==senderFaction)) return {ok:false, reason:'sender'};
   if (!senderId && senderInstitution !== senderFaction) return {ok:false, reason:'sender'};
@@ -134,6 +134,24 @@ export function sendLetter(s, spec) {
   };
   mail.messages.push(letter);
   return {ok:true, letter};
+}
+
+// A border declaration takes effect at its own court immediately. The dated
+// notice is addressed only to governments neighboring it when it was issued.
+// Its arrival does not promise that the policy is still current.
+export function syncBorderPolicyLetters(s){
+ const kinds={civilian:['civilian travel','民用旅行'],commercial:['commercial entry','商业通行'],diplomatic:['diplomatic travel','外交使团通行']};
+ for(const notice of s.world?.borderPolicyNotices||[]){
+  if(!notice?.owner||!kinds[notice.kind]||!['open','closed'].includes(notice.mode)||!Array.isArray(notice.recipients))continue;
+  notice.mailIds||={};
+  for(const recipient of notice.recipients){
+   if(Object.prototype.hasOwnProperty.call(notice.mailIds,recipient))continue;
+   const closed=notice.mode==='closed',label=kinds[notice.kind];
+   const result=sendLetter(s,{senderInstitution:notice.owner,senderFaction:notice.owner,recipient,category:'diplomatic',priority:closed?'important':'routine',subject:closed?['Border closure declared','边境关闭公告']:['Border reopened','边境重开公告'],body:[`Our court has declared ${label[0]} ${closed?'closed':'open'}. This policy took effect when this dated notice was issued; it may have changed before arrival. ${notice.kind==='commercial'?'An active trade treaty may separately permit merchants.':'This declaration does not grant military passage.'}`,`本朝已宣布${label[1]}${closed?'关闭':'开放'}。政策自此公告所载日期生效；信件抵达时情况可能已有变化。${notice.kind==='commercial'?'有效贸易条约仍可能单独允许商人通行。':'此公告不授予军队通行权。'}`],options:[],confidence:'unverified',context:{kind:'border_policy_notice',noticeId:notice.id,policyKind:notice.kind,mode:notice.mode,effective:notice.effective}});
+   notice.mailIds[recipient]=result.ok?result.letter.id:null;
+   if(result.ok&&Number.isInteger(notice.effective?.year)&&Number.isInteger(notice.effective?.month))result.letter.created={...notice.effective};
+  }
+ }
 }
 
 export function receivedMail(s, recipient = s.player) {

@@ -1,5 +1,6 @@
 import {activeAgreement,proposeAgreement} from './agreements.js?v=world-main-merge-1';
 import {subjectRelation} from './suzerainty.js?v=world-main-merge-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
 
 export const BORDER_ACCESS_CATEGORIES = Object.freeze([
   'closed', 'civilian', 'commercial', 'diplomatic',
@@ -31,8 +32,29 @@ export function initializeBorderPolicies(state) {
 export function setBorderPolicy(state, owner, kind, mode) {
   if (!state.factions?.[owner] || !['civilian', 'commercial', 'diplomatic'].includes(kind) || !['open', 'closed'].includes(mode)) return {ok: false, reason: 'invalid'};
   initializeBorderPolicies(state);
+  if(state.borderPolicies[owner][kind]===mode)return {ok:true,changed:false,policy:state.borderPolicies[owner]};
   state.borderPolicies[owner][kind] = mode;
-  return {ok: true, policy: state.borderPolicies[owner]};
+  state.world||={};state.world.borderPolicyNotices||=[];
+  const next=Math.max(state.world.nextBorderPolicyNoticeId||1,...state.world.borderPolicyNotices.map(x=>Number.isInteger(x.sequence)?x.sequence+1:1));
+  state.world.nextBorderPolicyNoticeId=next+1;
+  const controllers=Object.fromEntries(state.regions.map(r=>[r.id,r.owner]));
+  const recipients=[...new Set(ROUTES.filter(([, ,edge])=>edge!=='sea').map(([a,b])=>controllers[a]===owner?controllers[b]:controllers[b]===owner?controllers[a]:null).filter(id=>id&&id!==owner&&state.factions[id]))];
+  const notice={id:`border-policy:${next}`,sequence:next,owner,kind,mode,effective:{year:state.year,month:state.month},recipients,mailIds:{}};
+  state.world.borderPolicyNotices.push(notice);
+  if(state.world.borderPolicyNotices.length>100)state.world.borderPolicyNotices.splice(0,state.world.borderPolicyNotices.length-100);
+  return {ok: true, changed:true, notice, policy: state.borderPolicies[owner]};
+}
+
+// A foreign court that suffered an actual unauthorized incursion may restrict
+// civilian entry for a short period. The change is public, but a letter still
+// takes time to reach the neighboring courts.
+export function advanceAutomaticBorderPolicies(state){
+  const scheduled=state.world?.automaticBorderReopen||{},now=state.year*12+state.month;
+  for(const [owner,until] of Object.entries(scheduled)){
+    if(!Number.isInteger(until)||until>now)continue;
+    if(state.factions?.[owner]&&state.borderPolicies?.[owner]?.civilian==='closed')setBorderPolicy(state,owner,'civilian','open');
+    delete scheduled[owner];
+  }
 }
 
 // Declared border policies are public. A route preview supplies its dated
@@ -86,6 +108,15 @@ export function recordUnauthorizedCrossing(state, army, target) {
     attackerLoss, defenderLoss
   };
   state.borderIncidents.push(incident);
+  if(crossed&&target.owner!==state.player&&state.factions?.[target.owner]){
+    state.world||={};state.world.automaticBorderReopen||={};
+    if(state.borderPolicies[target.owner].civilian==='open'){
+      setBorderPolicy(state,target.owner,'civilian','closed');
+      state.world.automaticBorderReopen[target.owner]=state.year*12+state.month+3;
+    }else if(Number.isInteger(state.world.automaticBorderReopen[target.owner])){
+      state.world.automaticBorderReopen[target.owner]=Math.max(state.world.automaticBorderReopen[target.owner],state.year*12+state.month+3);
+    }
+  }
   return incident;
 }
 

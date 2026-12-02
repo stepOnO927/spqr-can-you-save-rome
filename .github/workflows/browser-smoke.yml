@@ -131,6 +131,7 @@ jobs:
               node tools/imperium-smoke.mjs
               node tools/battle-plan-border-breach-smoke.mjs
               node tools/border-incident-mail-smoke.mjs
+              node tools/border-policy-mail-smoke.mjs
               node tools/ai-passage-mail-smoke.mjs
               node tools/passage-counteroffer-smoke.mjs
               node tools/border-explanation-smoke.mjs
