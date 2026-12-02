@@ -226,6 +226,22 @@ try{
  await page.waitForFunction(()=>document.querySelector('#selection-title')?.textContent==='Save imported');
  assert.equal(await page.locator('.supply-source').count(),1,'the completed inland depot must appear as a real mapped source');
  assert.equal(await page.locator('.supply-isolated').count(),0);
+ const broke=newGrandGame('senate');broke.factions.senate.treasury=0;broke.factions.senate.food=1;broke.factions.senate.manpower=2000;
+ await page.locator('#upload-save-file').setInputFiles({name:'poor-senate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(broke))});
+ await page.locator('[data-army="italy"]').evaluate(el=>el.click());
+ assert.match(await page.locator('.recon-actions').innerText(),/Scouts unavailable now: requires treasury 4, food 2/);
+ await page.locator('#send-scouts').click();
+ assert.match(await page.locator('.recon-feedback').first().innerText(),/Scouts unavailable now/);
+ await page.locator('#lab-orders select').selectOption('cisalpine');await page.locator('#lab-orders button').click();
+ assert.match(await page.locator('.prebattle-screen').innerText(),/Reinforcements unavailable now: requires treasury 24, food 6, manpower 3,000/);
+ await page.locator('#screen-probe').click();assert.match(await page.locator('.prebattle-screen .recon-feedback').innerText(),/Probe unavailable now/);
+ await page.locator('#screen-reinforce').click();assert.match(await page.locator('.prebattle-screen .recon-feedback').innerText(),/Reinforcements unavailable now/);
+ await page.locator('#screen-cancel').click();await page.locator('#language').click();
+ await page.locator('[data-army="italy"]').evaluate(el=>el.click());
+ assert.match(await page.locator('.recon-actions').innerText(),/斥候目前无法执行：需要国库 4、粮食 2/);
+ await page.locator('#lab-orders select').selectOption('cisalpine');await page.locator('#lab-orders button').click();
+ assert.match(await page.locator('.prebattle-screen').innerText(),/增援目前无法执行：需要国库 24、粮食 6、兵源 3,000/);
+ await page.locator('#screen-scouts').click();assert.match(await page.locator('.prebattle-screen .recon-feedback').innerText(),/斥候目前无法执行/);
  assert.deepEqual(errors,[]);
  console.log('Phase XI Atlas and campaign pre-battle, Senate Standard EN/ZH tutorial and combat smoke passed.');
 }finally{await browser.close()}

@@ -16,6 +16,20 @@ const labels={
 const local=(x,z)=>labels[x]?.[z?1:0]??x;
 export const reconLabel=(x,lang)=>local(x,lang==='zh');
 export const reconDate=(year,month,lang)=>date(year,month,lang==='zh');
+const actionCosts={scouts:{treasury:4,food:2},probe:{food:3},reinforce:{treasury:24,food:6,manpower:3000}};
+const actionNames={scouts:['Scouts','斥候'],probe:['Probe','试探敌阵'],reinforce:['Reinforcements','增援']};
+const resourceNames={treasury:['treasury','国库'],food:['food','粮食'],manpower:['manpower','兵源']};
+export function reconResourceNotice(f,action,lang){
+ const z=lang==='zh',costs=actionCosts[action];
+ if(!f||!costs)return '';
+ const missing=Object.entries(costs).filter(([key,cost])=>Number(f[key])<cost).map(([key,cost])=>`${resourceNames[key][z?1:0]} ${cost.toLocaleString()}`);
+ if(!missing.length)return '';
+ return z?`${actionNames[action][1]}目前无法执行：需要${missing.join('、')}。可等待资源恢复或改选其他行动。`:`${actionNames[action][0]} unavailable now: requires ${missing.join(', ')}. Wait for resources or choose another operation.`;
+}
+export function reconFailureText(reason,action,f,lang){
+ if(reason==='resources')return reconResourceNotice(f,action,lang)||(lang==='zh'?'资源不足，行动未执行。':'Insufficient resources; no action was taken.');
+ return lang==='zh'?'这支军队目前无法执行该命令；检查位置、行军、围城或正在进行的行动。':'This army cannot take that order now; check its position, march, siege or current action.';
+}
 const range=(r,z)=>Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.max>=r.min?r.min.toLocaleString()+'–'+r.max.toLocaleString():(z?'未知':'Unknown');
 const signed=n=>`${n>=0?'+':''}${Math.round(n)}`;
 const runway=(stock,monthly)=>monthly<0&&stock>=0?Math.floor(stock/-monthly)+1:null;

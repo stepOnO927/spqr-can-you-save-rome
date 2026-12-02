@@ -4,9 +4,26 @@ import {newGame,newGrandGame,army,armySupply,moveArmy,previewMarch,region,tick,u
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,latestRecon,reconReports,delayAttack,markReconRegion,advanceRecon} from '../reconnaissance.js';
 import {development,activeEffects,IDEAS,ideaAdoptionPlan} from '../development.js';
 import {developmentPanel} from '../development-ui.js';
-import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml} from '../recon-ui.js';
+import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconResourceNotice,reconFailureText} from '../recon-ui.js';
 import {eventText} from '../campaign-reports.js';
 import {briefingHtml,chronicleHtml} from '../reports-ui.js';
+
+test('unaffordable reconnaissance is explained before and after an attempted order in both languages',()=>{
+ const s=newGrandGame('caesar'),f=s.factions.caesar;
+ f.treasury=0;f.food=1;f.manpower=2000;
+ assert.equal(sendScouts(s,'xiii','italiaN').reason,'resources');
+ assert.match(reconResourceNotice(f,'scouts','en'),/Scouts unavailable now: requires treasury 4, food 2/);
+ assert.match(reconResourceNotice(f,'scouts','zh'),/斥候目前无法执行：需要国库 4、粮食 2/);
+ assert.match(reconResourceNotice(f,'probe','en'),/food 3/);
+ assert.match(reconResourceNotice(f,'reinforce','zh'),/国库 24、粮食 6、兵源 3,000/);
+ assert.match(reconFailureText('resources','scouts',f,'en'),/Scouts unavailable now/);
+ assert.match(reconFailureText('resources','scouts',f,'zh'),/斥候目前无法执行/);
+ assert.match(reconFailureText('unavailable','scouts',f,'zh'),/军队目前无法执行/);
+ f.treasury=24;f.food=6;f.manpower=3000;
+ assert.equal(reconResourceNotice(f,'scouts','en'),'');
+ assert.equal(reconResourceNotice(f,'probe','zh'),'');
+ assert.equal(reconResourceNotice(f,'reinforce','en'),'');
+});
 
 test('a march to friendly territory assesses the first hostile theater along its actual route',()=>{
  const s=newGrandGame('caesar');
