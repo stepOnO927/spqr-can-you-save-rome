@@ -60,7 +60,10 @@ try{
  assert.match(await page.locator('.cursus-records').innerText(),/熟人引荐.*进行中/);
  await page.locator('.cursus-gathering-introducers summary').click();
  await page.locator('.cursus-gathering-introducers [data-request-recommendation="lepidus"]').click();
- assert.match(await page.locator('.cursus-feedback').innerText(),/行动已记录/);
+ await page.locator('#save').click();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(saved.world.cursus.recommendations.at(-1).sourceId,'lepidus');
+ assert.equal(saved.world.cursus.recommendations.at(-1).status,'pending');
  assert.deepEqual(errors,[]);
  console.log('A held foreign gathering gives its actual guests dated Map Lab contacts, a paid introduction and a paid delegate referral.');
 }finally{await browser.close()}
