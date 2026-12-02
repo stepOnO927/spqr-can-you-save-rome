@@ -1,0 +1,117 @@
+{
+  "note": "Browser requestAnimationFrame callback cadence, not presented-frame timing; results depend on runner load, graphics renderer and local file cache.",
+  "viewport": {
+    "width": 1920,
+    "height": 1080,
+    "deviceScaleFactor": 1
+  },
+  "environment": {
+    "platform": "win32",
+    "architecture": "x64",
+    "cpu": "AMD Ryzen AI 7 H 350 w/ Radeon 860M ",
+    "browser": "158.0.8127.38",
+    "renderer": "ANGLE (AMD, AMD Radeon(TM) 860M Graphics (0x00001114) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "tileRequests": {
+    "ok": 182,
+    "httpError": 0,
+    "failed": 0,
+    "cancelled": 0
+  },
+  "scenarios": {
+    "idle": {
+      "elapsedMs": 6014,
+      "frames": 361,
+      "callbackFps": 60.02,
+      "p50Ms": 16.69999999999891,
+      "p95Ms": 16.799999999999272,
+      "p99Ms": 16.80000000000109,
+      "over50ms": 0
+    },
+    "fullRelief": {
+      "pan": {
+        "elapsedMs": 6015,
+        "frames": 360,
+        "callbackFps": 59.85,
+        "p50Ms": 16.69999999999709,
+        "p95Ms": 16.799999999999272,
+        "p99Ms": 16.80000000000291,
+        "over50ms": 0
+      },
+      "zoom": {
+        "elapsedMs": 6009,
+        "frames": 358,
+        "callbackFps": 59.58,
+        "p50Ms": 16.69999999999709,
+        "p95Ms": 16.799999999999272,
+        "p99Ms": 16.900000000001455,
+        "over50ms": 1
+      },
+      "interaction": {
+        "beforePan": {
+          "x": 966,
+          "y": 638.40625
+        },
+        "afterPan": {
+          "x": 1554,
+          "y": 835.40625
+        },
+        "beforeZoom": {
+          "x": 1554,
+          "y": 835.40625
+        },
+        "zoomed": {
+          "x": 1715,
+          "y": 1059.40625
+        },
+        "afterZoom": {
+          "x": 1601,
+          "y": 901.40625
+        }
+      }
+    },
+    "reducedRelief": {
+      "pan": {
+        "elapsedMs": 6011,
+        "frames": 359,
+        "callbackFps": 59.72,
+        "p50Ms": 16.69999999999891,
+        "p95Ms": 16.800000000000182,
+        "p99Ms": 16.80000000000109,
+        "over50ms": 0
+      },
+      "zoom": {
+        "elapsedMs": 6008,
+        "frames": 361,
+        "callbackFps": 60.09,
+        "p50Ms": 16.69999999999891,
+        "p95Ms": 16.799999999999272,
+        "p99Ms": 16.80000000000109,
+        "over50ms": 0
+      },
+      "interaction": {
+        "beforePan": {
+          "x": 966,
+          "y": 638.40625
+        },
+        "afterPan": {
+          "x": 1550,
+          "y": 833.40625
+        },
+        "beforeZoom": {
+          "x": 1550,
+          "y": 833.40625
+        },
+        "zoomed": {
+          "x": 1709,
+          "y": 1057.40625
+        },
+        "afterZoom": {
+          "x": 1596,
+          "y": 899.40625
+        }
+      }
+    }
+  },
+  "pageErrors": []
+}

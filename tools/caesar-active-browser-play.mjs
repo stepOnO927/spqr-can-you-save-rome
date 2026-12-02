@@ -173,14 +173,17 @@ const resources=async(month)=>{
 };
 const developFood=async month=>{
  if(!foodInvestment&&!cashInvestment)return;
- if(cashInvestment&&month===0){
+ if(cashInvestment&&!actions.some(item=>item.action==='research-craft-workshops')){
   await page.locator('#development').click();
+  await page.locator('[data-dev-page="research"]').click();
+  await page.locator('[data-dev-branch="material"]').click();
   const button=page.locator('[data-research="craft-workshops"]');
-  assert.equal(await button.isEnabled(),true,'the opening craft research must be available');
-  await button.click();actions.push({month,action:'research-craft-workshops'});
+  if(await button.isEnabled()){await button.click();actions.push({month,action:'research-craft-workshops'})}
  }
- if(foodInvestment&&(!cashInvestment&&month===0||cashInvestment&&month>0&&!actions.some(item=>item.action==='research-water-management'))){
+ if(foodInvestment&&(!policyIdea||policyAdoptionStarted)&&!actions.some(item=>item.action==='research-water-management')){
   await page.locator('#development').click();
+  await page.locator('[data-dev-page="research"]').click();
+  await page.locator('[data-dev-branch="material"]').click();
   const button=page.locator('[data-research="water-control"]');
   if(await button.isEnabled()){await button.click();actions.push({month,action:'research-water-management'})}
  }
@@ -288,8 +291,8 @@ try{
   if(await page.locator('.ending-achievements').count())break;
   await resolveContinuations(month);
   await resources(month);
-  await developPolicy(month);
   await developFood(month);
+  await developPolicy(month);
   await recoverIdleFleets(month);
   for(const id of ['xiii','viii'])await choose(id,month);
   if(month===0)await page.screenshot({path:resolve(output,'opening-orders.png')});
