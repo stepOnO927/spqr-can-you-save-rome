@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle} from '../engine.js';
 import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
-import {advanceNaval} from '../naval.js';
-import {renderNavalPanel} from '../map-lab/naval-ui.js';
+import {advanceNaval,merchantShipmentCapacity} from '../naval.js';
+import {renderNavalPanel,tradeCard} from '../map-lab/naval-ui.js';
 test('road milestone encyclopedia attributes its ancient account to Plutarch',()=>{
  const milestone=MATERIALS.find(item=>item.id==='road-milestones');
  assert.equal(milestone.source.title,'Plutarch, Life of Caius Gracchus 7.2');
@@ -37,9 +37,16 @@ test('maritime trade cards state their destination and hull cap in both language
   advanceNaval(game);
   const dispatch=game.naval.routes[0].last;
   assert.equal(dispatch.reason,'enroute');
+  assert.equal(merchantShipmentCapacity(game,game.naval.routes[0]),Math.min(4,2+count));
+  if(count===2){
+   assert.match(tradeCard(game,game.naval.routes[0],false,{}),/Base contract volume 2 · Current loading limit 4/);
+   assert.match(tradeCard(game,game.naval.routes[0],true,{}),/基础合约量 2 · 当前装载上限 4/);
+  }
   cargo.push(dispatch.cargo);
  }
  assert.deepEqual(cargo,[2,3,4,4,4]);
+ const exporter=newGrandGame('egypt'),foreignRoute=exporter.naval.routes.find(route=>route.id==='egypt-italy');
+ assert.doesNotMatch(tradeCard(exporter,foreignRoute,false,{}),/Current loading limit/,'an exporter must not see the buyer’s private policy total');
 });
 
 test('recruitment quote uses the local armory discount and warns about recurring needs',()=>{

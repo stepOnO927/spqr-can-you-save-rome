@@ -342,6 +342,12 @@ function advanceTradeVoyages(s,log){
   sendTradeHome(s,v);
  }
 }
+export function merchantShipmentCapacity(s,route){
+ const destination=s.regions.find(r=>r.id===route.to);
+ if(!destination)return 0;
+ const buyer=destination.owner;
+ return Math.min(SHIPS.merchant.capacity,route.volume+(activeEffects(s,buyer).navalTrade||0)+(s.development?.[buyer]?.knownMaterial?.includes('maritime-warehousing')?1:0)+navalJobEffect(s,buyer,'trade')+(destination.buildings?.includes('warehouse')?1:0));
+}
 function dispatchTradeVoyage(s,route,log){
  const n=s.naval,from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to);if(!from||!to)return;
  if(n.voyages.some(v=>v.routeId===route.id&&v.phase==='outbound'&&!v.path.length&&v.congestedMonths>0))return;
@@ -354,7 +360,7 @@ function dispatchTradeVoyage(s,route,log){
  const relations=s.relations?.[[from.owner,to.owner].sort().join(':')]??0,need=tradeNeed(s,route,to.owner,from.owner),floor=tradeCashFloor(s,to.owner,route.good);
  const reason=route.pausedBy?.includes(from.owner)||route.pausedBy?.includes(to.owner)?'paused':block?'blockade':atWar(s,from.owner,to.owner)?'war':from.owner!==to.owner&&relations<=-40?'diplomacy':!need?'stocked':null;
  if(reason){tradeRecord(s,route,to.owner,from.owner,reason,block?0:security,price);return}
- const planned=Math.min(route.volume+(activeEffects(s,to.owner).navalTrade||0)+(s.development?.[to.owner]?.knownMaterial?.includes('maritime-warehousing')?1:0)+navalJobEffect(s,to.owner,'trade')+(to.buildings?.includes('warehouse')?1:0),SHIPS.merchant.capacity,need);
+ const planned=Math.min(merchantShipmentCapacity(s,route),need);
  const affordable=from.owner===to.owner?planned:Math.floor(Math.max(0,s.factions[to.owner].treasury-floor)/price),account=cargoAccount(s,from.owner,route.good);
  if(affordable<1){tradeRecord(s,route,to.owner,from.owner,floor?'war-reserve':'payment',security,price);return}
  const destination=cargoAccount(s,to.owner,route.good);
