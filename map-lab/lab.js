@@ -162,7 +162,7 @@ const characterUI=createCharacterUI({getState:()=>state,getLanguage:()=>lang,ins
 function marker(element,coordinates,anchor='center',offset=[0,0]){if(!element.getAttribute('aria-label'))element.setAttribute('aria-label',lang==='zh'?'地图标记':'Map marker');return new maplibregl.Marker({element,anchor,offset}).setLngLat(coordinates).addTo(map)}
 const cityMarkers=[];
 for(const city of cities){const el=document.createElement('button');el.className=`city-marker ${city.kind}`;el.dataset.city=city.name;el.setAttribute('aria-label',`${t('inspect')} ${city.name}`);const icon=city.kind.includes('fort')?'<path d="M3 11V5h2v2h2V5h2v2h2V5h2v6H3zm3 0V9h4v2"/>':city.kind.includes('port')?'<circle cx="8" cy="4" r="1.4"/><path d="M8 5.5v7M4 9c0 4 8 4 8 0M3 9h2m6 0h2"/>':'<path d="M2 12h12M4 11V7l4-3 4 3v4M7 11V8h2v3"/>';el.innerHTML=`<span class="city-icon"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg></span><span class="name">${esc(city.name)}</span>`;el.addEventListener('click',e=>{e.stopPropagation();activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();renderArmies();showCity(city);emit('city',city.name);emit('territory',cityTheater[city.name])});cityMarkers.push(marker(el,city.p,'left'))}
-function refreshLocalCityMarkers(){for(const item of cityMarkers){const el=item.getElement(),id=localCityId[el.dataset.city];if(id){const entity=localEntity(state,id),sighting=state.localDiscovery?.[state.player]?.[id],required=entity?.type==='wilderness'?1:3;el.style.display=localDiscoveryLevel(state,state.player,id)>=required&&(entity?.type!=='nomadic'||sighting?.seenTheater===entity.theater)?'':'none'}}}
+function refreshLocalCityMarkers(){for(const item of cityMarkers){const el=item.getElement(),name=el.dataset.city,id=localCityId[name];if(id){const entity=localEntity(state,id),sighting=state.localDiscovery?.[state.player]?.[id],level=localDiscoveryLevel(state,state.player,id),required=['village','wilderness'].includes(entity?.type)?1:3,anonymous=entity?.type==='village'&&level<3,label=anonymous?(lang==='zh'?'可能聚落':'POSSIBLE SETTLEMENT'):(lang==='zh'?cityZh[name]:name);el.style.display=level>=required&&(entity?.type!=='nomadic'||sighting?.seenTheater===entity.theater)?'':'none';el.querySelector('.name').textContent=label;el.setAttribute('aria-label',t('inspect')+' '+label)}}}
 const proceduralMarkers=[];
 function syncProceduralMarkers(){
  for(const item of proceduralMarkers){item.remove();const index=cityMarkers.indexOf(item);if(index>=0)cityMarkers.splice(index,1)}
@@ -173,7 +173,7 @@ function syncProceduralMarkers(){
   cities.push(city);cityZh[name]=entity.name[1];cityTheater[name]=entity.theater;localCityId[name]=entity.id;
   const el=document.createElement('button');el.className=`city-marker procedural ${city.kind}`;el.dataset.city=name;el.setAttribute('aria-label',`${t('inspect')} ${name}`);
   el.innerHTML=`<span class="city-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12h12M4 11V7l4-3 4 3v4M7 11V8h2v3"/></svg></span><span class="name">${esc(lang==='zh'?entity.name[1]:name)}</span>`;
-  el.addEventListener('click',e=>{e.stopPropagation();activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();renderArmies();showCity(city);emit('city',name)});
+  el.addEventListener('click',e=>{e.stopPropagation();activeFaction=null;activeArmy=null;activeBattle=null;activeInfo={type:'city',name};previewDestination='';clearReach();renderArmies();showCity(city);emit('city',name)});
   const item=marker(el,city.p,'left',entity.type==='village'?[0,28]:entity.type==='wilderness'?[0,-25]:[0,0]);cityMarkers.push(item);proceduralMarkers.push(item);
  }
  refreshLocalCityMarkers();
@@ -611,6 +611,7 @@ function renderHud(){
  alerts.innerHTML=losses.length?`<strong>${lang==='zh'?'失地警报':'TERRITORY LOST'}</strong>${losses.map(e=>`<button type="button" data-loss-region="${esc(e.region)}">${esc(n(e.place)||e.region)} · ${esc(n(FACTIONS[e.current]?.short)||(lang==='zh'?'控制方未知':'controller unknown'))}</button>`).join('')}<small>${lang==='zh'?'点击战区查看；外国控制报告可能过时。':'Select a theater to respond; foreign control reports may be outdated.'}</small>`:'';
  alerts.querySelectorAll('[data-loss-region]').forEach(button=>button.onclick=()=>{const id=button.dataset.lossRegion;if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:5.8});showRegion(region(state,id))});
  renderRomanHud();
+ refreshLocalCityMarkers();
  document.querySelector('#map-mode option[value="trade"]').textContent=lang==='zh'?'贸易路线与市场':'Trade routes & markets';
  document.querySelector('#markets').textContent=lang==='zh'?'市场':'MARKETS';
  if(state.player!=='han')return;
