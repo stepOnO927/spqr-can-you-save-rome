@@ -1,6 +1,6 @@
 import {visiblePersonalRelationships} from './character-ui.js?v=world-main-merge-1';
 import {visiblePersonName} from '../person-knowledge.js?v=world-main-merge-1';
-import {campaignYear} from '../campaign-date.js?v=world-main-merge-1';
+import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 
@@ -23,7 +23,18 @@ export function visiblePoliticalLinks(state){
  return knownTreatyDocuments(state,state.player).filter(paper=>paper.parties?.includes(state.player)&&paper.parties.length>=2).map(paper=>({id:paper.id,kind:paper.kind,type:paper.type,parties:[...paper.parties],year:paper.year,month:paper.month}));
 }
 
-export function renderSocialNetwork({root,state,language,onPerson,onFaction}){
+// Only invitations received by this court can appear on its social calendar.
+// Older saves have no event metadata beyond the linked letter, so retain that
+// letter as the dated record rather than inferring unseen guests or intentions.
+export function visibleGatherings(state){
+ const letters=new Map((state.mail?.messages||[]).filter(m=>m.recipient===state.player&&m.delivery==='received').map(m=>[m.id,m]));
+ return (state.mail?.events||[]).filter(e=>e.id===`invitation:${e.letterId}`&&['scheduled','held','missed'].includes(e.status)&&Number.isInteger(e.date)&&state.regions?.some(r=>r.id===e.venue)&&letters.has(e.letterId)).map(e=>{
+  const letter=letters.get(e.letterId),year=Math.floor((e.date-1)/12),month=e.date-year*12;
+  return {id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null};
+ }).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month));
+}
+
+export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVenue}){
  const zh=language==='zh',links=visibleSocialLinks(state),name=id=>visiblePersonName(state,state.player,id)?.[zh?1:0]||(zh?'姓名未记录':'Unrecorded name');
  root.replaceChildren();
  const note=document.createElement('p');note.className='battle-note';note.textContent=zh?'本方人物间显示内部记录的信任；跨国连线只显示已送达的个人会面，不代表外国人物现在的立场。':'Own-court links show recorded trust. Foreign links show only delivered personal meetings, not a foreign person’s current stance.';root.append(note);
@@ -45,4 +56,19 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction}){
  if(!commitments.length){const p=document.createElement('p');p.textContent=zh?'暂无本方持有的有效政治协定副本。':'No active political commitment is held by your court.';political.append(p)}
  for(const paper of commitments){const p=document.createElement('p'),label=types[paper.type]||types[paper.kind]||[paper.type||paper.kind,paper.type||paper.kind];p.append(document.createTextNode((zh?label[1]:label[0])+' · '));for(const [index,id] of paper.parties.entries()){if(index)p.append(document.createTextNode(' ↔ '));const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=FACTIONS[id]?.short?.[zh?1:0]||id;button.onclick=()=>onFaction(id);p.append(button)}if(Number.isInteger(paper.year)&&Number.isInteger(paper.month))p.append(document.createTextNode(` · ${paper.month}/${campaignYear(paper.year)}`));political.append(p)}
  root.append(political);
+
+ const calendar=document.createElement('section');calendar.className='help-list social-network-group social-calendar';const calendarHeading=document.createElement('strong');calendarHeading.textContent=zh?'聚会日程与记录':'GATHERING CALENDAR';calendar.append(calendarHeading);
+ const gatherings=visibleGatherings(state);
+ if(!gatherings.length){const p=document.createElement('p');p.textContent=zh?'尚无本方已收到邀请所安排的聚会。':'No gathering from an invitation received by your court is recorded.';calendar.append(p)}
+ for(const event of gatherings){
+  const article=document.createElement('article');article.className='social-gathering';article.dataset.gathering=event.id;
+  const place=state.regions.find(r=>r.id===event.venue),person=id=>{const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=name(id);button.onclick=()=>onPerson(id);return button};
+  const heading=document.createElement('p');heading.append(document.createTextNode(`${campaignDate(event.month,event.year,language)} · ${zh?({scheduled:'已安排',held:'已举行',missed:'未能举行'})[event.status]:({scheduled:'Scheduled',held:'Held',missed:'Missed'})[event.status]} · `));const venue=document.createElement('button');venue.type='button';venue.className='identity-focus-map';venue.textContent=place?.name?.[zh?1:0]||event.venue;venue.onclick=()=>onVenue?.(event.venue);heading.append(venue);article.append(heading);
+  const reason=document.createElement('p');reason.textContent=(zh?'缘由：':'Reason: ')+(event.reason?.[zh?1:0]|| (zh?'邀请':'Invitation'));article.append(reason);
+  const attendees=document.createElement('p');attendees.append(document.createTextNode(zh?'主人：':'Host: '),person(event.hostId),document.createTextNode(zh?' · 受邀者：':' · Invited: '),person(event.guestId));if(event.representative&&event.participantId!==event.guestId)attendees.append(document.createTextNode(zh?' · 代表：':' · Delegate: '),person(event.participantId));article.append(attendees);
+  const mode=document.createElement('p');mode.textContent=event.privateMeeting?(zh?'活动：私下会谈':'Activity: private conversation'):event.representative?(zh?'活动：代表出席与会面':'Activity: delegated attendance and meeting'):(zh?'活动：亲自出席与会面':'Activity: personal attendance and meeting');article.append(mode);
+  if(event.status==='scheduled'){const travel=document.createElement('p');travel.textContent=zh?'出行要求：人物须在约定月份抵达该战区，且未失联、生病、旅行或随军行军；接受邀请不会自动移动人物。':'Travel: participants must reach this theater by the appointed month and be available; accepting does not move anyone automatically.';article.append(travel)}
+  calendar.append(article);
+ }
+ root.append(calendar);
 }

@@ -11,6 +11,7 @@ try{
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const {rememberTreatyCopy}=await import('/treaty-observation.js?v=treaty-observation-1');
+  const {sendLetter,replyToLetter}=await import('/epistulae.js?v=world-main-merge-1');
   const state=newGame('caesar');
   state.world.personalRelations['antony:caesar']={trust:34,meetings:2};
   state.world.personalRelations['caesar:cleopatra']={trust:88,meetings:40};
@@ -19,6 +20,9 @@ try{
   state.meetings.push({actor:'egypt',targetFaction:'caesar',person:'cleopatra',target:'caesar',status:'met',year:state.year,month:state.month,contactCredit:2});
   rememberTreatyCopy(state,{id:'foreign-paper',kind:'agreement',type:'trade',parties:['egypt','senate'],status:'active'},['egypt','senate']);
   rememberTreatyCopy(state,{id:'own-paper',kind:'agreement',type:'trade',parties:['caesar','egypt'],status:'active'},['caesar','egypt']);
+  const host=state.world.characters['fictional:1'],guest=state.world.characters.caesar;host.location=guest.location='cisalpine';state.wars=[];
+  const invitation=sendLetter(state,{senderId:host.id,senderFaction:'caesar',recipient:'caesar',category:'invitations',subject:['A court gathering','宫廷聚会'],body:['Please attend','请出席'],options:['accept'],context:{kind:'banquet',leader:guest.id}});
+  invitation.letter.delivery='received';if(!replyToLetter(state,invitation.letter.id,'accept',{}).ok)throw Error('Gathering did not schedule');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
@@ -32,6 +36,10 @@ try{
  assert.match(panel,/Cleopatra VII/);
  assert.match(panel,/contact credit 2\/10/);
  assert.match(panel,/POLITICAL COMMITMENTS HELD BY YOUR COURT/);
+ assert.match(panel,/GATHERING CALENDAR/);
+ assert.match(panel,/A court gathering/);
+ assert.match(panel,/Travel: participants must reach this theater/);
+ assert.equal(await page.locator('.gathering-map-marker').count(),1);
  assert.equal((panel.match(/Trade agreement/g)||[]).length,1);
  assert.ok(!panel.includes('88')&&!panel.includes('contact credit 8/10')&&!panel.includes('contact credit 9/10'));
  await page.locator('#language').click();
@@ -39,6 +47,7 @@ try{
  assert.match(panel,/跨国个人联系/);
  assert.match(panel,/克娄巴特拉七世/);
  assert.match(panel,/本方持有的政治协定/);
+ assert.match(panel,/聚会日程与记录/);
  assert.ok(!panel.includes('88'));
  await page.locator('.social-network-group').nth(1).getByRole('button',{name:'克娄巴特拉七世'}).click();
  assert.match(await page.locator('#selection-title').innerText(),/克娄巴特拉七世/);
