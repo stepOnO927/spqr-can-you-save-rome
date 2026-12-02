@@ -30,6 +30,7 @@ try{
  const unknown=(await page.locator('.selection').innerText())+' '+(await page.locator('#command-detail').innerText());
  assert.match(unknown,/LOCAL SITE UNIDENTIFIED/);
  assert.ok(!unknown.includes(site.name)&&!unknown.includes(site.leader));
+ assert.equal(await page.locator('#control-scout').innerText(),'SEND TRAVELERS');
  await page.locator('#language').click();
  assert.equal(await marker.locator('.name').innerText(),'可能聚落');
  assert.match(await page.locator('.selection').innerText(),/地方地点尚未确认/);
@@ -41,6 +42,7 @@ try{
  const contactPanel=(await page.locator('.selection').innerText())+' '+(await page.locator('#command-detail').innerText());
  assert.match(contactPanel,/CONTACTED LOCAL COMMUNITY/);
  assert.ok(!contactPanel.includes(contacted.name)&&!contactPanel.includes(contacted.leader));
+ assert.equal(await page.locator('#control-scout').innerText(),'SEND TRAVELERS');
  const identified=await handoff(3);
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  const named=page.locator(`.city-marker[data-city="${identified.name}"]`);await named.waitFor({state:'visible'});
