@@ -43,6 +43,10 @@ try{
   assert.match(await reference.innerText(),/Starting morale for armies raised here \+4/);
   assert.match(await reference.innerText(),/Recruitment cost here −3¤ \(minimum 12¤\)/);
   assert.match(await reference.innerText(),/Food per month up to \+2 \(limited by local harvest\)/);
+  assert.match(await reference.innerText(),/Dry month: prevent up to 3 food loss \(strongest local waterwork only; depends on harvest\)/);
+  assert.match(await reference.innerText(),/Dry month: prevent up to 4 food loss \(strongest local waterwork only; depends on harvest\)/);
+  assert.match(await reference.innerText(),/Dry month: prevent up to 6 food loss \(strongest local waterwork only; depends on harvest\)/);
+  assert.match(await reference.innerText(),/National food capacity \+30/);
   await page.locator('#language').click();
   assert.ok(await reference.evaluate(element=>element.open),'the open building reference must survive language switching');
   assert.match(await reference.innerText(),/相连河道渡口：行军延误最多减少1个月/);
@@ -55,6 +59,10 @@ try{
   assert.match(await reference.innerText(),/在此地新征军队的初始士气 \+4/);
   assert.match(await reference.innerText(),/在此地征兵费用 −3¤ （最低 12¤）/);
   assert.match(await reference.innerText(),/每月粮食最多 \+2（不超过当地收成）/);
+  assert.match(await reference.innerText(),/干旱月份最多保住 3 粮（当地只取最强水利设施；实际依收成而定）/);
+  assert.match(await reference.innerText(),/干旱月份最多保住 4 粮（当地只取最强水利设施；实际依收成而定）/);
+  assert.match(await reference.innerText(),/干旱月份最多保住 6 粮（当地只取最强水利设施；实际依收成而定）/);
+  assert.match(await reference.innerText(),/全国粮食容量 \+30/);
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   await page.locator('[data-dev-branch="idea"]').click();
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);

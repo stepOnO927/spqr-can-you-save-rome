@@ -105,7 +105,7 @@ export const MATERIALS = [
 ];
 export const BUILDINGS = [
   {id:'road',name:['Road','道路'],tech:'roadmaking',cost:18,months:3,materials:{stone:2,timber:1},upkeep:1,effects:{treasury:1},terrain:['plain','hills','forest','urban','desert']},
-  {id:'irrigation',name:['Irrigation Channel','灌溉水渠'],tech:'water-control',cost:22,months:4,materials:{stone:2,timber:1},upkeep:1,effects:{food:2},terrain:['plain','desert']},
+  {id:'irrigation',name:['Irrigation Channel','灌溉水渠'],tech:'water-control',cost:22,months:4,materials:{stone:2,timber:1},upkeep:1,effects:{food:2,dryProtection:3},terrain:['plain','desert']},
   {id:'barracks',name:['Barracks','兵营'],tech:'barracks-design',cost:20,months:3,materials:{stone:1,timber:2,metal:1},upkeep:2,effects:{recruitMorale:5},terrain:['plain','hills','urban']},
   {id:'fort',name:['Fortification','防御工事'],tech:'stone-fortification',cost:28,months:5,materials:{stone:4,timber:2,metal:2},upkeep:2,effects:{fort:1},terrain:['hills','plain','urban']},
   {id:'quarry',name:['Quarry','采石场'],tech:'quarrying',cost:18,months:3,materials:{timber:2},upkeep:1,effects:{stone:2},terrain:['hills']},
@@ -161,8 +161,8 @@ const checkedMaterialSourceTitles={
 for(const [id,name,building,url,context,cost,months,prerequisites] of additionalMaterials)MATERIALS.push({id,name,building,cost,months,prerequisites,context,source:source(url,checkedMaterialSourceTitles[id])});
 MATERIALS.find(item=>item.id==='grain-processing').source=source(catoEstateSource,'Cato, On Agriculture 10–11');
 const additionalBuildings=[
- ['dam',['Dam','堤坝'],'dam-engineering',34,6,{stone:6,timber:2},3,{food:3},['hills','plain'],'water'],
- ['reservoir',['Reservoir','蓄水池'],'reservoir-design',22,4,{stone:3},1,{food:1,foodCapacity:30},['plain','hills','desert'],'water'],
+ ['dam',['Dam','堤坝'],'dam-engineering',34,6,{stone:6,timber:2},3,{food:3,dryProtection:6},['hills','plain'],'water'],
+ ['reservoir',['Reservoir','蓄水池'],'reservoir-design',22,4,{stone:3},1,{food:1,foodCapacity:30,dryProtection:4},['plain','hills','desert'],'water'],
  ['aqueduct',['Aqueduct Improvement','渡槽改进'],'aqueduct-refinement',29,5,{stone:5,metal:1},2,{food:1,loyalty:1},['plain','urban','hills'],'water'],
  ['sewer',['Sewer Improvement','下水道改进'],'sewer-improvement',32,6,{stone:5,metal:1},3,{loyalty:2,stability:1,integration:1,healthRisk:-.004,urbanCapacity:.2},['urban','desert','plain','hills'],'urban'],
  ['training-camp',['Training Camp','训练场'],'training-ground',20,3,{timber:2,metal:1},2,{recruitMorale:4},['plain','hills','urban']],
@@ -206,7 +206,7 @@ Object.assign(BUILDINGS.find(b=>b.id==='coastal-fort'),{
 // historical example, never the numerical game effect.
 const buildingEntries={
  road:['The Via Appia shows that roads were established before this campaign. A local road can shorten connected land marches; its one gross treasury is offset by one upkeep, and neither number is a measured ancient return.','阿庇亚大道表明道路早在本战役前就已存在。地方道路可缩短相连陆路的行军；每月1国库毛收入由1维护费抵消，两者都不是古代实测数值。'],
- irrigation:['Cato describes modest irrigation of cultivated beds. A channel here adds local food output and needs continuing maintenance; one estate instruction does not establish a uniform provincial canal network.','加图描述过对田畦的适度灌溉。这里的水渠提高地方粮食产出并需持续维护；一条庄园建议不能证明各行省都有统一水渠网络。'],
+ irrigation:['Cato describes modest irrigation of cultivated beds. A channel here adds food output and reduces seasonal dry-month loss at its site, with continuing maintenance; one estate instruction does not establish a uniform provincial canal network.','加图描述过对田畦的适度灌溉。游戏水渠增加粮食产出，并减少所在地季节性干旱月份的损失，但需持续维护；一条庄园建议不能证明各行省都有统一水渠网络。'],
  barracks:['The Numantian camp reconstruction illustrates planned military quarters. This paid local barracks improves new recruits’ morale in the game, without claiming an identical standing barracks in every Republican town.','努曼提亚军营复原展示了规划过的营舍。游戏里付费建造的地方兵营提高新兵士气，但不代表共和国每座城镇都有同样的常设兵营。'],
  fort:['Caesar’s Alesia works show substantial temporary fortification. This maintained provincial work adds one defense level; its durable form and combat value are game abstractions, not a claim that the source describes a permanent stone fort.','凯撒在阿莱西亚的工事表明当时能修筑大规模临时防御。此处需要维护的地方工事增加1级防御；其常设形式和战斗数值属于游戏抽象，并非史料记载的永久石堡。'],
  quarry:['Roman-period quarry sites are known, though their exact 49 BCE operation is often uncertain. A hill quarry produces stone for construction only after its paid project finishes, and continues to cost upkeep.','罗马时期的采石场确有遗址，但具体哪处在前49年开采往往不能确定。山地采石场须先付费建成，之后才为建筑提供石材，并持续产生维护费。'],
@@ -214,7 +214,7 @@ const buildingEntries={
  granary:['Cato’s grain-storage advice concerns protecting an existing harvest. A completed granary holds a finite local reserve and adds limited national capacity; deposits transfer real food and shortage releases can delay, but not abolish, famine.','加图的谷仓建议针对已有收成的保存。建成的粮仓持有有限的地方储粮并增加少量全国容量；入库转移真实粮食，荒年出库只能延缓、不能消除饥荒。'],
  drain:['The Cloaca Maxima began as drainage long before 49 BCE. This urban drainage project costs stone and upkeep and improves local political conditions; it does not imply modern disease control.','罗马大下水道作为排水工程早于前49年很久。此项城市排水建设消耗石材和维护费，改善地方政治状况；它不代表现代疾病防控。'],
  dam:['The ancient Alyzia dam stands in a narrow limestone gorge; its exact date and original purpose remain debated, and it does not establish a universal Roman design. A game dam needs suitable water terrain, materials and upkeep. It adds 3 food to the monthly national budget and reduces local dry-month harvest loss; both values are game rules.','古代阿利齐亚堤坝位于狭窄石灰岩峡谷；确切年代与原用途仍有争议，也不能据此推定罗马各地采用相同设计。游戏堤坝仍须适宜水域、材料及维护费。它每月为国家粮食收支增加3，并减轻当地干旱月份的收成损失；两项数值均属游戏规则。'],
- reservoir:['The public cisterns at Aptera have Hellenistic origins and later alterations. A completed game reservoir at a water site adds bounded food output and storage capacity with paid upkeep; those food values are simulation proxies, not measured ancient cistern yields or an exact 49 BCE form.','阿普特拉的公共蓄水池起源于希腊化时期，后来又有改建。游戏蓄水池在有水的地点建成后，以维护费换取有限粮食产出和储粮容量；这些粮食数值是模拟指标，不是古代蓄水池的实测产量，也不代表前49年的确切形态。'],
+ reservoir:['The public cisterns at Aptera have Hellenistic origins and later alterations. A completed game reservoir at a water site adds food output and national storage capacity and reduces local seasonal dry-month loss, with paid upkeep. These values are simulation proxies, not measured ancient cistern yields or an exact 49 BCE form.','阿普特拉的公共蓄水池起源于希腊化时期，后来又有改建。游戏蓄水池在有水的地点建成后，以维护费换取粮食产出、全国储粮容量，并减少当地季节性干旱月份的损失。这些数值是模拟指标，不是古代蓄水池的实测产量，也不代表前49年的确切形态。'],
  aqueduct:['Aqua Marcia predates Caesar’s civil war. This local aqueduct improvement requires an actual water site and construction materials, then adds food and loyalty; it is an adaptation of existing engineering.','马尔基亚水道早于凯撒内战。此项地方渡槽改进须有水源并投入建筑材料，建成后增加粮食和忠诚；它是已有工程的地方改造。'],
  sewer:['The Cloaca Maxima was altered across many periods. A costly urban sewer here offers modest civic and character-health effects and room for more residents, with maintenance. The capacity bonus is a game value, not evidence of a measured ancient population limit or modern sanitation.','罗马大下水道在不同时期多次改造。这里昂贵的城市下水道带来有限的城市、人物健康和居民容纳效果，并需维护。容量加成是游戏数值，不代表古代城市有实测人口上限，也不能等同于现代卫生系统。'],
  'training-camp':['Cicero recalls exercise on the Campus Martius and in camps. A designated local practice ground improves the morale of recruits trained there, but its recurring expense and numerical gain are game choices.','西塞罗回忆战神广场和军营中的操练。划定的地方训练场提高在当地招募者的士气，但持续费用和具体增益属于游戏设定。'],
@@ -859,7 +859,7 @@ export function localBuildingEffects(r){
   const b=BUILDINGS.find(x=>x.id===id);if(!b)continue;
   for(const [k,v] of Object.entries(b.effects)){
    if(id==='monument'&&k==='legitimacy'&&(r.monumentPatron||r.inscriptions?.at(-1)?.owner||r.owner)!==r.owner)continue;
-   out[k]=(out[k]||0)+(id==='mine'&&k==='metal'?mineMetalOutput(r):id==='grain-mill'&&k==='food'?grainMillFoodOutput(r,v):v);
+   out[k]=k==='dryProtection'?Math.max(out[k]||0,v):(out[k]||0)+(id==='mine'&&k==='metal'?mineMetalOutput(r):id==='grain-mill'&&k==='food'?grainMillFoodOutput(r,v):v);
   }
   out.upkeep=(out.upkeep||0)+b.upkeep;
  }

@@ -2452,6 +2452,44 @@ test('waterworks and libraries change real food losses and research spending',()
   assert.equal(researchInnovation(learned,'egypt','idea','rhetorical-education').ok,true);
   assert.equal(beforeLearned-learned.factions.egypt.treasury,(beforePlain-plain.factions.egypt.treasury)-3);
 });
+
+test('waterworks expose their nonstacking dry-month protection and survive reload',()=>{
+ const base=newGame('senate');base.year=-47;base.month=6;base.factions.senate.food=50;
+ const site='italiaN',bare=structuredClone(base),before=nationalBudget(bare,'senate');
+ tick(bare);
+ for(const [buildings,foodBonus,protection] of [
+  [['irrigation'],2,3],
+  [['reservoir'],1,4],
+  [['dam'],3,6],
+  [['irrigation','reservoir'],3,4],
+  [['irrigation','reservoir','dam'],6,6]
+ ]){
+  const state=structuredClone(base);state.regions.find(r=>r.id===site).buildings.push(...buildings);
+  assert.equal(localBuildingEffects(region(state,site)).dryProtection,protection);
+  assert.equal(nationalBudget(state,'senate').buildingFood-before.buildingFood,foodBonus);
+  if(buildings.includes('reservoir'))assert.equal(nationalBudget(state,'senate').foodCapacity-before.foodCapacity,30);
+  const restored=upgradeSave(structuredClone(state));
+  assert.equal(localBuildingEffects(region(restored,site)).dryProtection,protection);
+  tick(state);tick(restored);
+  assert.equal(state.factions.senate.food-bare.factions.senate.food,foodBonus+protection);
+  assert.equal(restored.factions.senate.food,state.factions.senate.food);
+ }
+ for(const [lang,phrase,capacity] of [['en','Dry month: prevent up to 4 food loss (strongest local waterwork only; depends on harvest)','National food capacity +30'],['zh','干旱月份最多保住 4 粮（当地只取最强水利设施；实际依收成而定）','全国粮食容量 +30']]){
+  const html=developmentPanel(newGrandGame('senate'),lang,'material');
+  assert.ok(html.includes(phrase));
+  assert.ok(html.includes(capacity));
+ }
+ const built=newGrandGame('egypt');built.wars=[];built.factions.egypt.treasury=500;
+ development(built,'egypt').knownMaterial.push('reservoir-design');
+ assert.equal(constructionCheck(built,'egypt','t112','reservoir').reason,'water');
+ assert.equal(constructionCheck(built,'egypt','t111','reservoir').ok,true);
+ const initialCapacity=nationalBudget(built,'egypt').foodCapacity;
+ assert.equal(startConstruction(built,'egypt','t111','reservoir').ok,true);
+ months(built,4);
+ assert.ok(region(built,'t111').buildings.includes('reservoir'));
+ assert.equal(nationalBudget(built,'egypt').foodCapacity,initialCapacity+30);
+ assert.equal(localBuildingEffects(region(built,'t111')).dryProtection,4);
+});
 test('a grand-campaign dry July cannot erase more than two months of each exposed theater harvest',()=>{
  const s=newGrandGame('caesar');s.year=-48;s.month=6;s.wars=[];s.factions.caesar.food=50;
  const atRisk=s.regions.filter(r=>r.owner==='caesar'&&['plain','desert'].includes(r.terrain)&&([...r.id].reduce((n,c)=>n+c.charCodeAt(0),0)+Math.abs(s.year)*7)%9===0);
