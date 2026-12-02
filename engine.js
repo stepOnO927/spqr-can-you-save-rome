@@ -974,7 +974,10 @@ export function aiTurn(s,owner){
       const candidates=owned.flatMap(site=>BUILDINGS.map(b=>({site,b,net:constructionNet+(b.effects.treasury||0)-b.upkeep})))
         .filter(({site,b,net})=>{
           const financedWarWork=atWar&&f.treasury>=Math.max(300+infrastructureReserve,120+infrastructureReserve+b.cost+12*Math.max(0,-net));
-          return (atWar||usefulPeaceProject(site,b))&&constructionCheck(s,owner,site.id,b.id).ok&&(net>=(atWar?3:1)||financedWarWork)&&(!atWar||(b.effects.treasury||0)>=b.upkeep||frontSite(site)&&['fort','supply-depot','coastal-fort'].includes(b.id));
+          // Road markers help a treasury in need, but buying one in every
+          // province after a court is already comfortably solvent compounds
+          // passive income without adding a new strategic choice.
+          return (b.id!=='milestone'||constructionNet<25)&&(atWar||usefulPeaceProject(site,b))&&constructionCheck(s,owner,site.id,b.id).ok&&(net>=(atWar?3:1)||financedWarWork)&&(!atWar||(b.effects.treasury||0)>=b.upkeep||frontSite(site)&&['fort','supply-depot','coastal-fort'].includes(b.id));
         })
         .sort((a,b)=>b.net-a.net||a.b.cost-b.b.cost||a.site.id.localeCompare(b.site.id));
       if(candidates.length)startConstruction(s,owner,candidates[0].site.id,candidates[0].b.id);

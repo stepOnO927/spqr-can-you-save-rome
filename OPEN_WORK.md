@@ -30,6 +30,8 @@ Latest balance and UI check: an optional visible-geography route policy avoided 
 
 Next engineering order: finish historically checked card-by-card effects; varied long active-war play; map and navy improvements driven by those observations. Keep every fix on the independent branch and rerun focused English/Chinese, save, hosted and gameplay checks after upload.
 
+Late-peace AI purchasing now stops new Milestones above a 25¤ projected monthly surplus while leaving their player cost, return and old saves intact. In three paired 240-month observer seeds the month-120 state and month-240 land, food and stability matched the current-code baseline; month-240 treasury fell by 2,433–3,302¤. Two seeds still accumulated over 12,000¤, so the long-term economy is not balanced yet. See [the paired policy audit](docs/late-peace-ai-milestone-policy-2026-12-02.md).
+
 Legacy court UI follow-up: after the once-only transparent-record payment, the Court now shows the published and claimed state instead of offering another click that falsely says a Curia ruling is missing. The 33 Legacy rule tests and an English/Chinese browser claim, reload, and reward-id check passed. Other long-term city activity pacing remains open.
 
 The latest Caesar policy comparison and Phase XI resource-message reproduction are recorded in [`docs/caesar-two-front-audit-2026-12-01.md`](docs/caesar-two-front-audit-2026-12-01.md).

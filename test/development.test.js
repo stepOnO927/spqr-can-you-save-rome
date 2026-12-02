@@ -810,6 +810,25 @@ test('road milestones need a built road and yield their stated income after cons
  assert.ok(oldSave.regions.find(site=>site.id===r.id).buildings.includes('milestone'));
 });
 
+test('peaceful AI invests in road markers only while its monthly budget needs income',()=>{
+ const court=extraWorkshops=>{
+  const s=newGrandGame('parthia');s.wars=[];s.month=3;
+  s.development.senate.knownMaterial=['roadmaking','road-milestones'];
+  const land=s.regions.filter(site=>site.owner==='senate');
+  land[0].buildings.push('road');
+  for(const site of land.slice(0,extraWorkshops))site.buildings.push('workshop');
+  s.factions.senate.treasury=1000;
+  return s;
+ };
+ const tight=court(0),comfortable=court(10);
+ assert.ok(nationalBudget(tight,'senate').projectedNet<25);
+ assert.ok(nationalBudget(comfortable,'senate').projectedNet>=25);
+ aiTurn(tight,'senate');aiTurn(comfortable,'senate');
+ assert.ok(tight.regions.some(site=>site.construction?.buildingId==='milestone'));
+ assert.equal(comfortable.regions.some(site=>site.construction?.buildingId==='milestone'),false);
+ assert.ok(comfortable.regions.some(site=>site.construction?.buildingId),'the solvent court can still fund useful construction');
+});
+
 test('cultural accommodation aids administered foreign provinces only after adoption',()=>{
  const idea=IDEAS.find(item=>item.id==='cultural-accommodation'),s=newGrandGame('senate');
  s.wars=[];s.factions.senate.treasury=500;
