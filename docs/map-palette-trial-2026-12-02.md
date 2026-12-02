@@ -1,0 +1,5 @@
+# Close-terrain palette trial — 2 December 2026
+
+The current offline atlas was captured at whole-basin, central Italian and northern Adriatic scales. The sea and land are now unmistakably different, but close inland relief still appears soft. A local-only runtime trial increased modern elevation-color contrast and opacity on the detailed and fine DEM layers, without changing gameplay or saved preferences. At Ariminum zoom 8.65, the stronger palette barely altered the apparent sharpness of the Apennine foothills. At basin zoom 5.4 the candidate was visually unchanged because those local color layers were inactive. An Italy zoom 7.1 capture occurred while the map's charting overlay was up, so that pair is invalid and was not used to judge quality.
+
+The candidate was rejected. It was not added to the playable build; its script and screenshots remain ignored under `outputs/map-palette-trial/`. The next cartographic pass needs a sharper or more deliberately illustrated terrain treatment across the basin and several close-view theaters, with coast, labels and faction control reviewed together. Raising the opacity of the same soft DEM does not solve that requirement.
