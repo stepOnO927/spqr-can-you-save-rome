@@ -9,6 +9,10 @@ import {nationalBudget} from '../engine.js';
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_ACTIVE_MONTHS||36);
 assert.ok(Number.isInteger(months)&&months>=12&&months<=120);
+// The campaign UI has one fixed historical opening. A test seed changes only
+// future random draws in a saved opening, which is then loaded through the UI.
+const testSeed=process.env.SPQR_ACTIVE_SEED===undefined?null:Number(process.env.SPQR_ACTIVE_SEED);
+assert.ok(testSeed===null||(Number.isInteger(testSeed)&&testSeed>=0&&testSeed<=0xffffffff));
 const policyIdea=process.env.SPQR_CAESAR_POLICY_IDEA||'';
 assert.ok(['','legion-training','tax-farming','hardline-diplomacy'].includes(policyIdea));
 const recoverFleets=process.env.SPQR_CAESAR_RECOVER_FLEETS==='1';
@@ -25,6 +29,7 @@ const foodInvestment=process.env.SPQR_CAESAR_FOOD_INVEST==='1';
 const cashInvestment=process.env.SPQR_CAESAR_CASH_INVEST==='1';
 const fiscal=process.env.SPQR_CAESAR_FISCAL==='1';
 const rearBuild=process.env.SPQR_CAESAR_REAR_BUILD==='1';
+const northDefense=process.env.SPQR_CAESAR_NORTH_DEFENSE==='1';
 const allowReinforcement=process.env.SPQR_CAESAR_NO_REINFORCE!=='1';
 const foodBuildingLimit=Number(process.env.SPQR_CAESAR_FOOD_BUILDINGS||3);
 const workshopLimit=Number(process.env.SPQR_CAESAR_WORKSHOPS||3);
@@ -39,7 +44,7 @@ page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const routes={
  xiii:[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t011','Arretium'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']],
- viii:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
+ viii:northDefense?[['narbo','Narbo'],['t045','Nemausus'],['t050','Glanum'],['t049','Forum Iulii'],['t004','Placentia'],['t006','Mutina'],['cisalpine','Ravenna'],['italiaN','Ariminum']]:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
 };
 const selectSurvivingArmy=async()=>{
  for(const id of ['xiii','viii']){
@@ -216,6 +221,13 @@ try{
  await page.locator('.grand-site').first().waitFor({state:'attached'});
  await page.locator('#status').waitFor({state:'hidden',timeout:120000});
  assert.ok(await page.locator('.grand-site').count()>=80);
+ if(testSeed!==null){
+  await page.locator('#save').click();
+  await page.evaluate(seed=>{const key='spqr-save-1',saved=JSON.parse(localStorage.getItem(key));saved.seed=seed;localStorage.setItem(key,JSON.stringify(saved))},testSeed);
+  await page.locator('#load').click();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).seed),testSeed);
+  actions.push({month:0,action:'load-test-seed',seed:testSeed});
+ }
  if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1'){
   await page.locator('#naval').click();
   const fleets=await page.locator('[data-reserve]:enabled').evaluateAll(buttons=>buttons.map(button=>button.dataset.reserve));
@@ -333,7 +345,7 @@ try{
  if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
  if(policyIdea){assert.ok(actions.some(action=>action.action==='research-idea'),'the policy path must issue a paid research order');assert.ok(actions.some(action=>action.action==='adopt-idea'),'the policy path must issue an adoption order');assert.ok(snapshots.some(snapshot=>snapshot.activeIdeas.includes(policyIdea)),'the researched policy must actually become active in the saved campaign')}
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- const summary={requestedMonths:months,actualMonths,terminal,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
+ const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
  await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2));
  console.log(JSON.stringify(summary,null,2));
 }finally{await browser.close()}
