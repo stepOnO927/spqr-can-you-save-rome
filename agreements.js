@@ -152,7 +152,12 @@ export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recip
 export function proposeAgreement(s,actor,target,type,{secret=false,priorConsent=false,access=null,enemy=null,ratification=null}={}){
  if(secret&&SUBJECT_TYPES.includes(type))return {ok:false,reason:'public_required'};
  if(ratification){const f=s.factions?.[actor],def=AGREEMENT_TYPES[type];if(!def||!f||f.treasury<def.cost||!s.regions.some(r=>r.owner===actor)||atWar(s,actor,target)||recordedAgreement(s,actor,target,type)||neutralityConflicts(s,actor,target,type,{provider:actor}))return {ok:false,reason:'unavailable'}}
- const check=checkAgreement(s,actor,target,type,{evaluateRecipient:!priorConsent,access,enemy});if(!check.ok&&(!ratification||type==='puppet_government'))return check;const def=AGREEMENT_TYPES[type];
+ const check=checkAgreement(s,actor,target,type,{evaluateRecipient:!priorConsent,access,enemy});
+ // A courier's earlier acceptance cannot authorize a newly circular or
+ // multiply held dependency. Ordinary ratifications still preserve sealed
+ // consent when only the recipient's private opinion has changed.
+ if(!check.ok&&(!ratification||SUBJECT_TYPES.includes(type)))return check;
+ const def=AGREEMENT_TYPES[type];
  s.factions[actor].treasury-=def.cost;
  const t={id:`agreement:${s.nextAgreementId||1}`,type,parties:[actor,target],start:{year:s.year,month:s.month},duration:def.duration,expiresAt:date(s)+def.duration,obligations:[...def.obligations],benefits:[...def.benefits],terms:type==='neutrality'?neutralityTerms(actor,target,enemy):['military_support','guarantee'].includes(type)?{provider:actor,recipient:target}:{kind:type,obligations:[...def.obligations],benefits:[...def.benefits],...(type==='trade'?{marketAccess:true}:{})},termination:'expiry, mutual consent, or breach',diplomaticCost:def.cost,breachPenalty:20,secret:!!secret,status:'active'};
  if(type==='military_access'&&access)t.terms.access={permittedParty:access.permittedParty||'both',permittedTerritories:access.permittedTerritories?[...new Set(access.permittedTerritories)]:null,restrictions:Array.isArray(access.restrictions)?[...access.restrictions]:[]};

@@ -622,6 +622,7 @@ function renderHud(){
  alerts.innerHTML=losses.length?`<strong>${lang==='zh'?'失地警报':'TERRITORY LOST'}</strong>${losses.map(e=>`<button type="button" data-loss-region="${esc(e.region)}">${esc(n(e.place)||e.region)} · ${esc(n(FACTIONS[e.current]?.short)||(lang==='zh'?'控制方未知':'controller unknown'))}</button>`).join('')}<small>${lang==='zh'?'点击战区查看；外国控制报告可能过时。':'Select a theater to respond; foreign control reports may be outdated.'}</small>`:'';
  alerts.querySelectorAll('[data-loss-region]').forEach(button=>button.onclick=()=>{const id=button.dataset.lossRegion;if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:5.8});showRegion(region(state,id))});
  renderRomanHud();
+ if(currentMapMode==='suzerainty')document.querySelector('#map-mode-note').textContent=lang==='zh'?'按已报告的控制与条约着色：红色为本方，金色为直接附属国、浅金色为已知的间接附属国；蓝色为直接宗主、浅蓝色为已知的上级宗主；紫色为其他已报告的外国附属国。未知或过时消息不会变成领土所有权。':'Uses reported control and treaties: red is yours; gold is a direct subject and pale gold a known indirect subject; blue is your suzerain and pale blue a known higher suzerain; purple marks another reported foreign subject. Unknown or old reports do not change ownership.';
  socialButton.textContent=lang==='zh'?'社交关系':'SOCIAL NETWORK';
  refreshLocalCityMarkers();
  document.querySelector('#map-mode option[value="trade"]').textContent=lang==='zh'?'贸易路线与市场':'Trade routes & markets';
