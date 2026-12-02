@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle} from '../engine.js';
+import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle} from '../engine.js';
 import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
 import {advanceNaval} from '../naval.js';
 import {renderNavalPanel} from '../map-lab/naval-ui.js';
@@ -17,6 +17,23 @@ import {faithSatisfaction,advanceDemography,advanceReligion,urbanCapacity} from 
 import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
+
+test('recruitment quote uses the local armory discount and warns about recurring needs',()=>{
+ const s=newGrandGame('senate'),r=region(s,'roma'),f=s.factions.senate;
+ assert.equal(recruitmentQuote(s,r.id).cost,24);
+ r.buildings.push('armory');f.treasury=21;
+ const quote=recruitmentQuote(s,r.id);
+ assert.equal(quote.ok,true);assert.equal(quote.cost,21);
+ assert.ok(quote.monthlyTreasury>2.7&&quote.monthlyTreasury<2.8);
+ assert.equal(quote.monthlyFood,2.5);
+ const priorMen=s.armies.filter(a=>a.owner==='senate').reduce((n,a)=>n+a.men,0),priorFood=f.food,priorLoyalty=r.loyalty;
+ assert.equal(recruit(s,r.id),true);
+ assert.equal(f.treasury,0);assert.equal(f.food,priorFood-6);assert.equal(r.loyalty,priorLoyalty-3);
+ assert.equal(s.armies.filter(a=>a.owner==='senate').reduce((n,a)=>n+a.men,0),priorMen+3000);
+ const unavailable=newGrandGame('senate');unavailable.factions.senate.treasury=21;
+ assert.deepEqual({ok:recruitmentQuote(unavailable,'roma').ok,reason:recruitmentQuote(unavailable,'roma').reason},{ok:false,reason:'treasury'});
+ assert.equal(recruit(unavailable,'roma'),false);
+});
 
 test('stability buildings disclose their separate capped local integration effect',()=>{
  const base=newGrandGame('senate');base.wars=[];

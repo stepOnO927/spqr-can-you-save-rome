@@ -164,12 +164,18 @@ export function cancelMarch(s,armyId){
  return {ok:true};
 }
 
-export function recruit(s,regionId,owner=s.player){
-  const r=region(s,regionId),f=s.factions[owner];
-  const effects=activeEffects(s,owner),local=r?localBuildingEffects(r):{};
+export function recruitmentQuote(s,regionId,owner=s.player){
+  const r=region(s,regionId),f=s.factions?.[owner],local=r?localBuildingEffects(r):{};
   const cost=Math.max(12,24-(local.recruitCost||0));
-  if(!r||r.owner!==owner||f.treasury<cost||f.manpower<3000||f.food<6)return false;
-  f.treasury-=cost;f.manpower-=3000;f.food-=6;
+  const reason=!r||r.owner!==owner?'territory':!f?'faction':f.treasury<cost?'treasury':f.manpower<3000?'manpower':f.food<6?'food':null;
+  return {ok:reason===null,reason,cost,manpower:3000,food:6,men:3000,loyalty:3,monthlyTreasury:3000/1100,monthlyFood:3000/1200};
+}
+
+export function recruit(s,regionId,owner=s.player){
+  const quote=recruitmentQuote(s,regionId,owner);
+  if(!quote.ok)return false;
+  const r=region(s,regionId),f=s.factions[owner],effects=activeEffects(s,owner),local=localBuildingEffects(r);
+  f.treasury-=quote.cost;f.manpower-=quote.manpower;f.food-=quote.food;
   const id=`levy${s.nextArmy++}`;
   const roman=owner==='caesar'||owner==='senate';
   const civicExercise=r.terrain==='urban'&&(r.integration??(s.grandMap?55:65))>=65?effects.civicExercise||0:0;
