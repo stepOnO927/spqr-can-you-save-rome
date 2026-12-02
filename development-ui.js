@@ -30,6 +30,8 @@ const enzh=(zh,en,cn)=>zh?cn:en;
 const buildingMaterialNames={stone:['stone','石材'],timber:['timber','木材'],metal:['metal','金属']};
 function effectsText(e,zh,national=false,buildingId=null){return Object.entries(e||{}).filter(([,value])=>value!==0).map(([key,value])=>{
  if(key==='march'&&buildingId==='bridge')return `<span class="dev-effect positive">${zh?'相连河道渡口：行军延误最多减少1个月':'Connected river crossing: up to 1 month less march delay'}</span>`;
+ if(key==='march'&&national)return `<span class="dev-effect positive">${zh?'较长陆路行程：最多缩短1个月（至少1个月）':'Longer land leg: up to 1 month less travel (minimum 1 month)'}</span>`;
+ if(key==='siegeReduction'&&buildingId==='siege-workshop')return `<span class="dev-effect positive">${zh?'从此作坊出发，进入设防领土时：围攻最多缩短1个月（至少1个月）':'Departing this workshop into a fortified territory: up to 1 month less siege time (minimum 1 month)'}</span>`;
  if(key==='seaSpeed'&&buildingId==='shipyard')return `<span class="dev-effect positive">${zh?'从此船厂出发的陆军渡海：行程最多减少1个月（至少1个月）':'Army sea crossing departing this shipyard: up to 1 month less travel (minimum 1 month)'}</span>`;
  if(key==='publicWorksLoyalty')return `<span class="dev-effect positive">${zh?'已建成公共设施的己方地区：忠诚 / 季':'Owned territories with completed public works: loyalty / quarter'} +${value}</span>`;
  if(key==='localFoodCapacity')return `<span class="dev-effect positive">${zh?'地方储粮容量':'Provincial grain-store capacity'} +${value}</span>`;

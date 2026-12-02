@@ -2383,6 +2383,8 @@ test('a sea crossing uses its embarkation shipyard but cannot borrow a land road
 });
 test('field-march coordination changes paid, active land orders but not known-only or sea orders',()=>{
  const s=newGame('caesar'),d=development(s,'caesar'),idea=IDEAS.find(x=>x.id==='field-march-coordination');
+ assert.match(developmentPanel(s,'en','idea'),/Longer land leg: up to 1 month less travel \(minimum 1 month\)/);
+ assert.match(developmentPanel(s,'zh','idea'),/较长陆路行程：最多缩短1个月（至少1个月）/);
  assert.deepEqual(idea.prerequisites,['legion-training']);
  assert.equal(researchInnovation(s,'caesar','idea',idea.id).ok,false,'the prerequisite matters');
  const baseline=previewMarch(s,'xiii','narbo').months;
@@ -2401,6 +2403,20 @@ test('field-march coordination changes paid, active land orders but not known-on
  const gd=development(grand,'caesar');gd.knownIdeas.push('legion-training',idea.id);gd.slots.military[0]=idea.id;
  assert.equal(grandRoute(grand,legion,'t024',war).months,before-1);
  assert.equal(grandRoute(upgradeSave(JSON.parse(JSON.stringify(grand))),legion,'t024',war).months,before-1);
+});
+test('siege workshop display matches its departure-only siege effect',()=>{
+ const expected=[['en','Departing this workshop into a fortified territory: up to 1 month less siege time (minimum 1 month)'],['zh','从此作坊出发，进入设防领土时：围攻最多缩短1个月（至少1个月）']];
+ for(const [lang,label] of expected)assert.ok(developmentPanel(newGame('caesar'),lang,'material').includes(label));
+ const remaining=built=>{
+  const s=newGame('caesar'),source=s.regions.find(r=>r.id==='cisalpine'),target=s.regions.find(r=>r.id==='italiaN');
+  source.buildings=built?['siege-workshop']:[];target.fort=2;
+  s.armies=s.armies.filter(unit=>unit.id!=='italy');
+  assert.equal(moveArmy(s,'xiii',target.id).ok,true);
+  tick(s);
+  return s.armies.find(unit=>unit.id==='xiii').siege?.remaining;
+ };
+ assert.equal(remaining(false),4);
+ assert.equal(remaining(true),3);
 });
 test('opposed five-idea development paths survive 36 months in the grand campaign',()=>{
  const plans={
