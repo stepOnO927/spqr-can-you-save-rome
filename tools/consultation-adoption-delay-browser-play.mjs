@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
-import {upgradeSave,tick} from '../engine.js';
+import {upgradeSave,tick,diplomacy,relation,isWar} from '../engine.js';
 import {ideaAdoptionPlan,adoptIdea} from '../development.js';
 
 const root=resolve(import.meta.dirname,'..');
@@ -64,8 +64,27 @@ try{
   const reloaded=upgradeSave(JSON.parse(JSON.stringify(withConsultation)));
   tick(reloaded);
   assert.equal(reloaded.development.senate.slots.diplomacy[0],'diplomatic-accommodation');
+  await page.locator('[data-tab="ideas"]').click();
+  await page.locator('[data-select-idea="diplomatic-accommodation"]').click();
+  const diplomacyCard=await page.locator('#tech-diplomatic-accommodation').innerText();
+  assert.match(diplomacyCard,language==='zh'?/付费改善关系命令额外收益 \+5/:/Bonus to paid Improve Relations order \+5/);
+  await page.locator('[data-adopt-idea="diplomatic-accommodation"]').first().click();
+  for(let month=0;month<withPlan.months;month++)await page.locator('#step').click();
+  await page.locator('#new').click();
+  page.once('dialog',dialog=>dialog.accept('2'));
+  await page.locator('.setup-saves [data-slot="save"]').click();
+  const withDiplomacy=upgradeSave(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2'))));
+  assert.equal(withDiplomacy.development.senate.slots.diplomacy[0],'diplomatic-accommodation');
+  const withoutDiplomacy=upgradeSave(structuredClone(withDiplomacy));
+  withoutDiplomacy.development.senate.slots.diplomacy[0]=null;
+  const target=Object.keys(withDiplomacy.factions).find(id=>id!=='senate'&&id!=='rebels'&&!isWar(withDiplomacy,'senate',id)&&relation(withDiplomacy,'senate',id)<70);
+  assert.ok(target);
+  assert.equal(diplomacy(withDiplomacy,'senate',target,'improve'),true);
+  assert.equal(diplomacy(withoutDiplomacy,'senate',target,'improve'),true);
+  assert.equal(relation(withDiplomacy,'senate',target)-relation(withoutDiplomacy,'senate',target),5);
+  assert.equal(withDiplomacy.factions.senate.treasury,withoutDiplomacy.factions.senate.treasury);
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  console.log(JSON.stringify({language,width,saveMonth:saved.month,withoutConsultationMonths:withoutPlan.months,withConsultationMonths:withPlan.months,paidCost:withPlan.cost,delayedAdoptionSurvivesReload:true,errors,missing}));
+  console.log(JSON.stringify({language,width,saveMonth:saved.month,withoutConsultationMonths:withoutPlan.months,withConsultationMonths:withPlan.months,paidCost:withPlan.cost,delayedAdoptionSurvivesReload:true,paidImproveRelationsTarget:target,accommodationBonus:5,errors,missing}));
   await page.close();
  }
 }finally{await browser.close()}
