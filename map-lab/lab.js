@@ -18,7 +18,7 @@ import {settlementAdvice} from '../settlement-ui.js?v=3';
 import {courtMediationHtml} from '../court-mediation-ui.js?v=17';
 import {mediateCourtDispute} from '../character-system.js?v=83';
 import {nationalBudget} from '../national-budget.js?v=62';
-import {budgetHtml} from '../budget-ui.js?v=65';
+import {budgetHtml} from '../budget-ui.js?v=66';
 import republicanRoads from '../republican-roads.js?v=1';
 import {physicalStyle} from './physical-style.js?v=71';
 import {addSeaPaper} from './sea-paper.js?v=1';
@@ -39,7 +39,7 @@ import {objectiveDefinitions,eventText,unreadCount,markRead,markAllRead,latestCr
 import {leadershipIntelligence} from './intelligence-summary.js?v=2';
 import {availableCommanders,appointCommander,releaseCommander} from '../command-appointments.js?v=9';
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements,latestRecon} from '../reconnaissance.js?v=46';
-import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText} from '../recon-ui.js?v=47';
+import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText} from '../recon-ui.js?v=48';
 import {renderNavalPanel} from './naval-ui.js?v=144';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=109';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=1';
@@ -588,6 +588,7 @@ function showArmy(unit){
  const supplyStatus=cutOff?(lang==='zh'?'补给线被切断':'Route cut off'):actualSupply<.5?(lang==='zh'?'补给线薄弱':'Weak route'):(lang==='zh'?'补给线可用':'Route open');
  if(projectedLoss)document.querySelector('#selection-detail').insertAdjacentHTML('beforeend',`<span class="supply-risk">${lang==='zh'?`若条件不变，下月实际补给可能额外损失约${projectedLoss.toLocaleString()}名士兵、至多${cutOff?5:2}点士气。`:`If unchanged, operational supply may cost about ${projectedLoss.toLocaleString()} soldiers and up to ${cutOff?5:2} morale next month.`}</span>`);
  if(f.food<0)document.querySelector('#selection-detail').insertAdjacentHTML('beforeend',`<span class="supply-risk">${lang==='zh'?'国库粮食已不足；即使当地补给充足，全国缺粮仍会造成额外损失。':'National food is below zero; shortages can cause additional losses even when local supply is sound.'}</span>`);
+ if(f.treasury<0)document.querySelector('#selection-detail').insertAdjacentHTML('beforeend',`<span class="supply-risk">${lang==='zh'?'国库已负债；若月末仍低于零，所有军队士气−4、国家稳定度另受3点惩罚（士气最低20），即使当地补给充足也一样。':'Treasury is in debt. If it remains negative at monthly settlement, every army loses 4 morale and national stability takes a 3-point penalty (morale floor 20), even with full local supply.'}</span>`);
  const nearby=adjacent(unit.region,state).filter(x=>previewMarch(state,unit.id,x.to).ok&&region(state,x.to).owner!==unit.owner);
  if(nearby.length){const target=nearby.find(x=>x.to===previewDestination)||nearby[0],report=latestRecon(state,unit.owner,target.to),box=document.createElement('div');box.className='recon-actions';box.innerHTML=`<strong>${lang==='zh'?'军事侦察 · '+esc(n(region(state,target.to).name)):'MILITARY RECON · '+esc(n(region(state,target.to).name))}</strong>${reconSummaryHtml(report,lang)}${['scouts','probe'].map(action=>reconResourceNotice(f,action,lang)).filter(Boolean).map(note=>`<p class="route-warning">${esc(note)}</p>`).join('')}<button id="send-scouts" ${unit.reconPending?'disabled':''}>${lang==='zh'?'派斥候 · 4国库／2粮／1月':'SEND SCOUTS · 4¤ / 2 food / 1 month'}</button><button id="probe-positions" ${unit.reconPending?'disabled':''}>${lang==='zh'?'试探敌阵 · 3粮／可能伤亡':'PROBE POSITIONS · 3 food / possible losses'}</button><button id="delay-attack">${lang==='zh'?'延迟进攻 · 推进一月':'DELAY ATTACK · 1 month'}</button><p class="recon-feedback" role="status"></p>`;document.querySelector('#command-detail').append(box);box.querySelector('#send-scouts').onclick=()=>{const out=sendScouts(state,unit.id,target.to);box.querySelector('.recon-feedback').textContent=out.ok?(lang==='zh'?'斥候已出发；推进一月后回报。':'Scouts dispatched; advance one month for a report.'):reconFailureText(out.reason,'scouts',f,lang);renderHud();emit('scouts',target.to)};box.querySelector('#probe-positions').onclick=()=>{const out=probePositions(state,unit.id,target.to);box.querySelector('.recon-feedback').textContent=out.ok?(lang==='zh'?`接敌试探，己方伤亡 ${out.loss}；敌方可能察觉。`:`Probe completed, ${out.loss} friendly casualties; enemy may detect it.`):reconFailureText(out.reason,'probe',f,lang);renderHud();emit('probe',target.to)};box.querySelector('#delay-attack').onclick=()=>{const out=delayAttack(state,unit.id,target.to);if(out.ok){emit('delay',target.to);advanceTurn()}}}
  const reconBox=document.querySelector('#command-detail .recon-actions');

@@ -38,7 +38,7 @@ function campaignPressure(b,z){
  const food=runway(b.food,b.foodNet),cash=runway(b.treasury,b.treasuryNet),notes=[];
  if(b.food<0)notes.push(z?'全国存粮已低于零，缺粮惩罚正在生效。':'National food is already below zero; shortage penalties are active.');
  else if(food!==null&&food<=6)notes.push(z?`按当前收支，存粮约${food}个月后跌破零。`:`At the current rate, food may fall below zero in about ${food} month${food===1?'':'s'}.`);
- if(b.treasury<0)notes.push(z?'国库已低于零，债务惩罚正在生效。':'Treasury is already below zero; debt penalties are active.');
+ if(b.treasury<0)notes.push(z?'国库已低于零；若月末仍负债，所有军队士气−4、国家稳定度另受3点惩罚（士气最低20），即使当地补给充足也一样。':'Treasury is already below zero; if debt remains at monthly settlement, all armies lose 4 morale and national stability takes a 3-point penalty (morale floor 20), even with full local supply.');
  else if(cash!==null&&cash<=6)notes.push(z?`按当前收支，国库约${cash}个月后跌破零。`:`At the current rate, treasury may fall below zero in about ${cash} month${cash===1?'':'s'}.`);
  return notes.length?notes.join(' ')+(z?' 侦察、等待、增援和行军都要花时间；战事与季节可能改变预测。':' Scouting, waiting, reinforcements and marching take time; war and seasons can change this forecast.'):null;
 }

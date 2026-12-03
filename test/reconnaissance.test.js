@@ -85,6 +85,8 @@ test('prebattle campaign resources show only the player budget and respond to a 
  const inDebt=assessment(s,'xiii',target.id);
  assert.match(intelligenceHtml(inDebt,target,'en'),/food is already below zero[\s\S]*Treasury is already below zero/);
  assert.match(intelligenceHtml(inDebt,target,'zh'),/存粮已低于零[\s\S]*国库已低于零/);
+ assert.match(intelligenceHtml(inDebt,target,'en'),/all armies lose 4 morale and national stability takes a 3-point penalty/);
+ assert.match(intelligenceHtml(inDebt,target,'zh'),/所有军队士气−4、国家稳定度另受3点惩罚/);
 });
 
 test('enemy fortification remains hidden until a dated military report is available',()=>{

@@ -8,7 +8,7 @@ import {importCampaign,downloadCampaign} from './save-files.js?v=67';
 import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=44';
 import {endCampaign} from './achievement-system.js?v=7';
 import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './achievement-ui.js?v=33';
-import {budgetHtml} from './budget-ui.js?v=65';
+import {budgetHtml} from './budget-ui.js?v=66';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=73';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=127';
 import {drawMap,mapPoint} from './map.js?v=107';
@@ -16,7 +16,7 @@ import {avoidGrandLabelCollisions} from './map-label-layout.js?v=3';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=43';
 import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=30';
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,requestReinforcements} from './reconnaissance.js?v=46';
-import {intelligenceHtml,fortificationText} from './recon-ui.js?v=45';
+import {intelligenceHtml,fortificationText} from './recon-ui.js?v=48';
 import {cultureLabel} from './culture-labels.js?v=1';
 import {settlementAdvice} from './settlement-ui.js?v=3';
 import {courtMediationHtml} from './court-mediation-ui.js?v=17';
@@ -148,8 +148,9 @@ function render(){
     const status=cutOff?(lang==='zh'?'补给线被切断':'Supply route cut off'):supply<.5?(lang==='zh'?'补给线薄弱':'Weak supply route'):(lang==='zh'?'补给线可用':'Supply route open');
     const localWarning=attrition?`<p class="supply-risk">${lang==='zh'?`若条件不变，下月实际补给可能额外损失约${attrition.toLocaleString()}名士兵、至多${cutOff?5:2}点士气。`:`If unchanged, operational supply may cost about ${attrition.toLocaleString()} soldiers and up to ${cutOff?5:2} morale next month.`}</p>`:'';
     const nationalWarning=state.factions[state.player].food<0?`<p class="supply-risk">${lang==='zh'?'国库粮食已不足；即使当地补给充足，全国缺粮仍会造成额外损失。':'National food is below zero; shortages can cause additional losses even when local supply is sound.'}</p>`:'';
+    const treasuryWarning=state.factions[state.player].treasury<0?`<p class="supply-risk">${lang==='zh'?'国库已负债；若月末仍低于零，所有军队士气−4、国家稳定度另受3点惩罚（士气最低20），即使当地补给充足也一样。':'Treasury is in debt. If it remains negative at monthly settlement, every army loses 4 morale and national stability takes a 3-point penalty (morale floor 20), even with full local supply.'}</p>`:'';
     const orders=operationalArmy.move||operationalArmy.siege?'':`<button id="hold-position" ${operationalArmy.stance==='hold'?'disabled':''}>${operationalArmy.stance==='hold'?(lang==='zh'?`坚守中 · 准备${operationalArmy.prepared||0}/3`:`HOLDING · PREP ${operationalArmy.prepared||0}/3`):(lang==='zh'?'坚守阵地':'HOLD POSITION')}</button><button id="coordinate-attack">${operationalArmy.coordinated?(lang==='zh'?'取消协同':'CANCEL COORDINATION'):(lang==='zh'?'筹划侧击':'PLAN FLANKING')}</button><select id="retreat-destination"><option value="">${lang==='zh'?'撤退目的地':'Retreat destination'}</option>${exits.map(link=>`<option value="${link.to}">${esc(n(region(state,link.to).name))}</option>`).join('')}</select><button id="retreat-army">${lang==='zh'?'战略撤退':'RETREAT'}</button>`;
-    document.querySelector('.inspector .panel-heading').insertAdjacentHTML('afterend',`<div class="operational-actions"><h3>${lang==='zh'?'作战态势':'OPERATIONS'}</h3><p>${lang==='zh'?'实际补给':'Actual supply'}: ${Math.round(supply*100)}% · ${status}</p>${localWarning}${nationalWarning}${orders}</div>`);
+    document.querySelector('.inspector .panel-heading').insertAdjacentHTML('afterend',`<div class="operational-actions"><h3>${lang==='zh'?'作战态势':'OPERATIONS'}</h3><p>${lang==='zh'?'实际补给':'Actual supply'}: ${Math.round(supply*100)}% · ${status}</p>${localWarning}${nationalWarning}${treasuryWarning}${orders}</div>`);
     const retreatControl=document.querySelector('#retreat-army');
     if(retreatControl){
       const used=operationalArmy.lastStrategicRetreat?.year===state.year&&operationalArmy.lastStrategicRetreat.month===state.month;

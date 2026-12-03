@@ -97,7 +97,9 @@ try{
  assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Fortification\s+≈2 ·/);
  assert.doesNotMatch(await page.locator('#command-detail .detail-grid').innerText(),/Fortification\s+7/);
  const corridor=newGrandGame('caesar');
- for(const id of ['italiaN','t013','t012'])region(corridor,id).owner='caesar';
+ // The named Flaminian crossing gives a second approach when Ariminum is held.
+ // Keep it hostile so this browser route still has one genuinely exposed link.
+ for(const id of ['t010','t013','t012'])region(corridor,id).owner='caesar';
  army(corridor,'xiii').region='t012';army(corridor,'pompey').region='t014';army(corridor,'pompey').men=9000;
  await page.locator('#upload-save-file').setInputFiles({name:'corridor.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(corridor))});
  await page.locator('[data-army="xiii"]').click();await page.locator('#lab-orders select').selectOption('t014');await page.locator('#lab-orders button').click();
@@ -138,19 +140,22 @@ try{
  region(stranded,'t012').owner='caesar';region(stranded,'t012').food=0;
  const strandedLegion=army(stranded,'xiii');strandedLegion.region='t012';strandedLegion.men=5000;strandedLegion.encircled=false;
  stranded.factions.caesar.food=-24;
+ stranded.factions.caesar.treasury=-24;
  assert.equal(armySupply(stranded,strandedLegion),.18);assert.equal(encircled(stranded,strandedLegion),true);
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),stranded);
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('[data-army="xiii"]').evaluate(el=>el.click());
  assert.match(await page.locator('#command-detail').innerText(),/Operational supply\s+18% · Route cut off/);
  assert.match(await page.locator('#selection-detail .supply-risk').first().innerText(),/300 soldiers and up to 5 morale/);
- assert.match(await page.locator('#selection-detail .supply-risk').last().innerText(),/National food is below zero/);
+ assert.match(await page.locator('#selection-detail .supply-risk').nth(1).innerText(),/National food is below zero/);
+ assert.match(await page.locator('#selection-detail .supply-risk').last().innerText(),/every army loses 4 morale and national stability takes a 3-point penalty/);
  await page.locator('#lab-orders select').selectOption('t014');await page.locator('#lab-orders button').click();
  assert.match(await page.locator('.prebattle-intel').innerText(),/Commander \/ supply[\s\S]*\/ 12%/);
  await page.locator('#screen-cancel').click();
  await page.locator('#language').click();
  assert.match(await page.locator('#command-detail').innerText(),/实际补给\s+18% · 补给线被切断/);
  assert.match(await page.locator('#selection-detail .supply-risk').first().innerText(),/300名士兵、至多5点士气/);
+ assert.match(await page.locator('#selection-detail .supply-risk').last().innerText(),/所有军队士气−4、国家稳定度另受3点惩罚/);
  if(process.env.SPQR_SUPPLY_RISK_SCREENSHOT)await page.screenshot({path:process.env.SPQR_SUPPLY_RISK_SCREENSHOT});
  const sourced=newGrandGame('caesar');
  region(sourced,'roma').owner='caesar';army(sourced,'xiii').region='roma';army(sourced,'xiii').encircled=true;sourced.factions.caesar.food=-24;
@@ -166,8 +171,10 @@ try{
  await page.locator('[data-tab="military"]').click();await page.locator('[data-select-army="xiii"]').click();
  assert.match(await page.locator('.operational-actions').innerText(),/实际补给: 18% · 补给线被切断/);
  assert.match(await page.locator('.operational-actions').innerText(),/300名士兵、至多5点士气/);
+ assert.match(await page.locator('.operational-actions').innerText(),/所有军队士气−4、国家稳定度另受3点惩罚/);
  await page.locator('#lang').click();
  assert.match(await page.locator('.operational-actions').innerText(),/Actual supply: 18% · Supply route cut off/);
+ assert.match(await page.locator('.operational-actions').innerText(),/every army loses 4 morale and national stability takes a 3-point penalty/);
  await page.locator('#order').click();await page.locator('#march-destination').selectOption('t014');
  assert.match(await page.locator('.march-review').innerText(),/Commander \/ supply[\s\S]*\/ 12%/,'the prebattle estimate must use current supply and current national food');
  await page.locator('[data-review="cancel"]').click();
