@@ -5,8 +5,9 @@ import {SHIPS,SEA_ZONES,seaRoute,portZone,isPortBlockaded,queueShip,cancelShipCo
 import {tradeCard,renderNavalPanel} from '../map-lab/naval-ui.js';
 import {developmentPanel,constructionPanel} from '../development-ui.js';
 import {advanceDevelopment} from '../development.js';
-import {armySupply,supplyNetwork} from '../grand-operations.js';
+import {armySupply,encircled,supplyNetwork} from '../grand-operations.js';
 import {nationalBudget} from '../national-budget.js';
+import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 import {advanceMissingCommanders} from '../character-system.js';
 import {appointOffice} from '../office-system.js';
@@ -2751,4 +2752,38 @@ test('naval report IDs stay unique after the 80-report cap and across save reloa
  assert.equal(new Set(repaired.naval.reports.map(r=>r.id)).size,80);
  assert.equal(repaired.naval.reports[0].id,retainedId);
  assert.notEqual(repaired.naval.reports[1].id,retainedId);
+});
+
+test('an embarked army uses convoy stores and avoids phantom land isolation when its departure port falls',()=>{
+ let s=newGrandGame('senate');
+ const unit=s.armies.find(a=>a.id==='italy'),convoy=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ unit.region='t016';unit.men=5200;convoy.port='t016';convoy.zone=portZone('t016');
+ s.naval.fleets=s.naval.fleets.filter(f=>f.id!=='caesar-adriatic');s.naval.pirates=[];
+ assert.equal(moveArmy(s,unit.id,'africa').ok,true);
+ tick(s);assert.equal(convoy.zone,'sicilian');
+ s.regions.find(r=>r.id==='t016').owner='caesar';
+ tick(s);
+ const embarked=s.armies.find(a=>a.id===unit.id),ships=s.naval.fleets.find(f=>f.id===convoy.id);
+ assert.equal(embarked.move?.sea,true);assert.equal(ships.zone,'african');
+ assert.equal(encircled(s,embarked),false);
+ assert.equal(armySupply(s,embarked),ships.supply/100);
+ assert.equal(embarked.operationalSupply,ships.supply/100);
+ assert.equal(embarked.men,5200,'a lost land route must not attrit soldiers still on the convoy');
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ for(let month=0;month<2;month++)tick(s);
+ const arrived=s.armies.find(a=>a.id===unit.id);
+ assert.equal(arrived.region,'africa');assert.equal(arrived.move,null);assert.equal(arrived.men,5200);
+ assert.equal(s.naval.fleets.find(f=>f.id===convoy.id).port,'africa');
+});
+
+test('an amphibious battle uses the embarked convoy supply and explains that factor afterward',()=>{
+ const s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy'),convoy=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ const defender=s.armies.find(a=>a.id==='xiii'),target=s.regions.find(r=>r.id==='africa');
+ unit.region='t016';unit.move={to:'africa',sea:true,transportFleetId:convoy.id,transportReady:true,remaining:0,path:[]};
+ unit.attackIntel={landing:true,travelMonths:2,terrain:target.terrain};convoy.supply=40;target.owner='caesar';defender.region='africa';
+ resolveLandBattle(s,unit,defender,target);
+ const report=s.battles.at(-1);
+ assert.equal(report.attacker.supply,Math.min(1,Math.max(.65,s.factions.senate.food/20))*.4);
+ assert.match(afterActionHtml(report,'senate','en'),/convoy stores|Low convoy stores/i);
+ assert.match(afterActionHtml(report,'senate','zh'),/舰队存粮/);
 });

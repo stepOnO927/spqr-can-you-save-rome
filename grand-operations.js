@@ -1,5 +1,5 @@
 import {GRAND_ROUTES} from './grand-map-data.js?v=15';
-import {accessibleFleet,fleetCapacity,transportCrewReady,isPortBlockaded} from './naval.js?v=109';
+import {accessibleFleet,fleetCapacity,transportCrewReady,isPortBlockaded} from './naval.js?v=110';
 import {activeEffects,localBuildingEffects} from './development.js?v=91';
 
 const byId=s=>Object.fromEntries(s.regions.map(r=>[r.id,r]));
@@ -63,7 +63,7 @@ export function supplyNetwork(s,owner,established=false){
 }
 export function supplyBottlenecks(s,owner){
  const owned=s.regions.filter(r=>r.owner===owner),sources=supplySources(s,owner);
- const connected=supplyNetwork(s,owner),positions=new Set(s.armies.filter(a=>a.owner===owner&&a.men>0&&connected.has(a.region)).map(a=>a.region));
+ const connected=supplyNetwork(s,owner),positions=new Set(s.armies.filter(a=>a.owner===owner&&a.men>0&&!a.move?.sea&&connected.has(a.region)).map(a=>a.region));
  const vital=new Set();if(!sources.length||!positions.size)return vital;
  const regions=byId(s);
  for(const candidate of owned){
@@ -73,7 +73,11 @@ export function supplyBottlenecks(s,owner){
  }
  return vital;
 }
-export function armySupply(s,unit){if(!s.grandMap)return 1;const site=s.regions.find(r=>r.id===unit.region);if(!site)return 0;const network=supplyNetwork(s,unit.owner);let distance=network.get(site.id);if(distance==null&&unit.siege)distance=Math.min(...grandAdjacent(site.id).map(e=>network.get(e.to)).filter(Number.isFinite).map(x=>x+1),Infinity);
+export function armySupply(s,unit){if(!s.grandMap)return 1;
+ // An embarked army is physically aboard its assigned fleet. The region field
+ // records its last land position, which may have changed hands meanwhile.
+ if(unit.move?.sea){const convoy=s.naval?.fleets.find(f=>f.id===unit.move.transportFleetId&&f.owner===unit.owner);return convoy?Math.max(0,Math.min(1,convoy.supply/100)):0}
+ const site=s.regions.find(r=>r.id===unit.region);if(!site)return 0;const network=supplyNetwork(s,unit.owner);let distance=network.get(site.id);if(distance==null&&unit.siege)distance=Math.min(...grandAdjacent(site.id).map(e=>network.get(e.to)).filter(Number.isFinite).map(x=>x+1),Infinity);
  let base=!Number.isFinite(distance)?site.food>=1?.36:.18:Math.max(.38,Math.min(1,1-distance*.075+(site.food>=1?.08:0)+((site.buildings||[]).includes('supply-depot')&&Number(site.grainReserve)>0?.2:0)));
  const established=supplyNetwork(s,unit.owner,true);
  if(!established.has(site.id)&&!(unit.siege&&grandAdjacent(site.id).some(e=>established.has(e.to))))base=Math.min(base,.68);
@@ -81,9 +85,12 @@ export function armySupply(s,unit){if(!s.grandMap)return 1;const site=s.regions.
  const blockaded=site.port&&isPortBlockaded(s,site.id);
  return blockaded?Math.max(.18,Math.round(base*.7*100)/100):base;
 }
-export function encircled(s,unit){if(!s.grandMap)return false;const network=supplyNetwork(s,unit.owner);if(network.has(unit.region))return false;return !grandAdjacent(unit.region).some(e=>{const r=s.regions.find(x=>x.id===e.to);return r?.owner===unit.owner&&network.has(r.id)})}
+export function encircled(s,unit){if(!s.grandMap||unit.move?.sea)return false;const network=supplyNetwork(s,unit.owner);if(network.has(unit.region))return false;return !grandAdjacent(unit.region).some(e=>{const r=s.regions.find(x=>x.id===e.to);return r?.owner===unit.owner&&network.has(r.id)})}
 export function advanceOperationalState(s){if(!s.grandMap)return;for(const unit of s.armies){if(unit.men<=0)continue;if(unit.stance==='hold'&&!unit.move)unit.prepared=Math.min(3,(unit.prepared||0)+1);else if(unit.move)unit.prepared=0;
   unit.encircled=encircled(s,unit);const supply=armySupply(s,unit);unit.operationalSupply=supply;
+  // Naval combat, fleet stores and national food already resolve at sea.
+  // Do not apply land-route isolation losses to a unit still on its convoy.
+  if(unit.move?.sea)continue;
   if(supply<.5){unit.men=Math.max(0,unit.men-Math.max(1,Math.round(unit.men*(unit.encircled?.06:.02))));unit.morale=Math.max(15,unit.morale-(unit.encircled?5:2))}
  }}
 export function holdPosition(s,armyId){const unit=s.armies.find(a=>a.id===armyId);if(!s.grandMap||!unit||unit.owner!==s.player||unit.move||unit.siege)return {ok:false,reason:'unavailable'};if(unit.stance==='hold')return {ok:true};unit.stance='hold';unit.prepared=0;return {ok:true}}

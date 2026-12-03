@@ -942,7 +942,7 @@ function aiSupplyDestination(s,owner,f){
  return destinations.map(r=>{
   const path=seaRoute(f.zone,portZone(r.id));if(!path)return null;
   const reach=inlandSupplyReach(s,owner,r.id,8);
-  const nearby=s.armies.filter(a=>a.owner===owner&&a.men>=1200&&a.operationalSupply<.65&&reach.has(a.region)&&!alreadyServed(a));
+  const nearby=s.armies.filter(a=>a.owner===owner&&a.men>=1200&&!a.move?.sea&&a.operationalSupply<.65&&reach.has(a.region)&&!alreadyServed(a));
   if(!nearby.length)return null;
   const shortage=Math.max(...nearby.map(a=>(.65-a.operationalSupply)*Math.max(.4,1-reach.get(a.region)*.15)));
   const zones=new Set([f.zone,...path]);
