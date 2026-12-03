@@ -3,6 +3,7 @@ import {recordedAgreement,knownAlliance,rememberTreatyCopy,treatyDocument,receiv
 import {AGREEMENT_TYPES,fullAllianceTerms,neutralityOfferProblem,neutralityConflicts,agreementCredentials,checkAgreement,proposeAgreement} from './agreements.js?v=world-main-merge-1';
 import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
+import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
 
 const COURIER_COST=2;
 const proposalDefinition=type=>type==='full_alliance'?{cost:0}:AGREEMENT_TYPES[type];
@@ -23,13 +24,14 @@ export function sendAgreementProposal(s,actor,target,type,{secret=false,access=n
  const def=proposalDefinition(type),f=s.factions?.[actor];if(!def||!f||!s.factions?.[target]||actor===target||actor==='rebels'||target==='rebels')return {ok:false,reason:'invalid'};
  if(type!=='full_alliance'){const check=checkAgreement(s,actor,target,type,{evaluateRecipient:false,access,enemy,senderOnly:true,compensation});if(!check.ok)return check}
  if(type==='military_access'&&(s.world?.agreementLetters||[]).some(x=>x.actor===actor&&x.target===target&&x.type===type&&x.status==='refused'&&Number.isInteger(x.abandonedUntil)&&x.abandonedUntil>s.year*12+s.month&&passageOverlaps(x.access,access,actor)))return {ok:false,reason:'abandoned'};
- if(!s.regions.some(r=>r.owner===actor)||s.wars.some(w=>w.includes(actor)&&w.includes(target)))return {ok:false,reason:'unavailable'};
+ if(!(type==='full_alliance'?hasDiplomaticSeat(s,actor)&&hasDiplomaticSeat(s,target):s.regions.some(r=>r.owner===actor))||s.wars.some(w=>w.includes(actor)&&w.includes(target)))return {ok:false,reason:'unavailable'};
  if(type==='full_alliance'?knownAlliance(s,actor,target):recordedAgreement(s,actor,target,type))return {ok:false,reason:'existing'};
  s.world.agreementLetters||=[];if(s.world.agreementLetters.some(x=>x.actor===actor&&x.target===target&&x.status==='pending'))return {ok:false,reason:'pending'};
  if(f.treasury<COURIER_COST+def.cost+compensation)return {ok:false,reason:'treasury'};
  if(type==='neutrality'){const reason=neutralityOfferProblem(s,actor,target,enemy);if(reason)return {ok:false,reason}}
  if(neutralityConflicts(s,actor,target,type))return {ok:false,reason:'neutrality'};
  const id=nextProposalId(s);f.treasury-=COURIER_COST;
+ const city=diplomaticCitySite(s,actor);if(city)city.treasury=f.treasury;
  const letter={id,actor,target,type,secret:!!secret,access:access?structuredClone(access):null,...(compensation?{compensation}:{}),...(type==='neutrality'?{enemy,warGeneration:s.world.warGenerations?.[[actor,enemy].sort().join(':')]||0}:{}),credentials:agreementCredentials(s,actor),status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},seed:(s.seed??0)>>>0};s.world.agreementLetters.push(letter);
  if(s.world.agreementLetters.length>100){const i=s.world.agreementLetters.findIndex(x=>x.status!=='pending');if(i>=0)s.world.agreementLetters.splice(i,1)}
  return {ok:true,id,cost:COURIER_COST,months:4};
@@ -51,7 +53,7 @@ export function answerAgreementProposal(s,id,decision){
 function ratify(s,letter,checkAlliance){
  const {actor,target,type}=letter,def=proposalDefinition(type),f=s.factions[actor],compensation=letter.compensation||0;
  if(!def)return false;
- if(!f||!s.regions.some(r=>r.owner===actor)||s.wars.some(w=>w.includes(actor)&&w.includes(target))||f.treasury<def.cost+compensation)return false;
+ if(!f||!(type==='full_alliance'?hasDiplomaticSeat(s,actor)&&hasDiplomaticSeat(s,target):s.regions.some(r=>r.owner===actor))||s.wars.some(w=>w.includes(actor)&&w.includes(target))||f.treasury<def.cost+compensation)return false;
  if(type==='full_alliance'?knownAlliance(s,actor,target):recordedAgreement(s,actor,target,type))return false;
  if(neutralityConflicts(s,actor,target,type,{provider:actor}))return false;
  if(type==='neutrality'&&(neutralityOfferProblem(s,actor,target,letter.enemy)||(s.world.warGenerations?.[[actor,letter.enemy].sort().join(':')]||0)!==(letter.warGeneration||0)))return false;
@@ -74,7 +76,7 @@ function ratify(s,letter,checkAlliance){
 function advanceSignedCopy(s,letter){
  const c=letter.signedCopy;if(c?.status!=='traveling'||--c.remaining>0)return;
  if(roll(letter,0x2195b3c7)<.1){c.status='lost';return}
- if(!s.factions[letter.target]||!s.regions.some(r=>r.owner===letter.target)){c.status='undeliverable';return}
+ if(!s.factions[letter.target]||!(letter.type==='full_alliance'?hasDiplomaticSeat(s,letter.target):s.regions.some(r=>r.owner===letter.target))){c.status='undeliverable';return}
  c.status='received';c.received={year:s.year,month:s.month};
  if(letter.compensation&&!c.compensationDelivered){s.factions[letter.target].treasury+=letter.compensation;c.compensationDelivered=true}
  receiveSignedTreatyCopy(s,c.document,letter.target,{sender:letter.actor,warGeneration:c.warGeneration});

@@ -217,6 +217,7 @@ jobs:
               node tools/local-administrator-smoke.mjs
               node tools/generated-local-polities-smoke.mjs
               node tools/local-campaign-smoke.mjs
+              node tools/city-alliance-smoke.mjs
               node tools/village-petition-smoke.mjs
               node tools/italian-towns-smoke.mjs
               node tools/nomadic-camp-smoke.mjs
