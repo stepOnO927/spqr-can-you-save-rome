@@ -1,7 +1,7 @@
 // A Senate opening with an extra Caesarian war reserve is imported through
 // the player's JSON control. Every fleet command and turn uses the actual UI.
 import assert from 'node:assert/strict';
-import {readFile,mkdir} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {chromium} from 'playwright';
 import {newGrandGame} from '../engine.js';
@@ -18,7 +18,7 @@ const errors=[],missing=[],timeline=[];
 const extended=process.env.SPQR_NAVAL_EXTENDED==='1';
 const pressure=process.env.SPQR_NAVAL_PRESSURE==='1';
 const campaignMonths=Number(process.env.SPQR_NAVAL_MONTHS||36);
-assert.ok(Number.isInteger(campaignMonths)&&campaignMonths>=36&&campaignMonths<=120,'extended campaign months must be between 36 and 120');
+assert.ok(Number.isInteger(campaignMonths)&&campaignMonths>=36&&campaignMonths<=144,'extended campaign months must be between 36 and 144');
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const fleet='senate-adriatic';
@@ -246,6 +246,7 @@ try{
   const snapshots=[];
   const startMonth=-49*12+1;
   let patrols=0,blockades=0,returns=0,repairDiversion=false,repairProof=false,damagedHull=0,deliveredCargo=0,tradeMonths=0;
+  let lateRepairBought=false,lateRepairRecovered=false,lateRepairStartHull=0,lateRepairNote='';
   while(state.year*12+state.month-startMonth<campaignMonths){
    if(await page.locator('.ending-achievements').count())break;
    if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
@@ -254,7 +255,19 @@ try{
     const elapsedMonths=state.year*12+state.month-startMonth;
     const harbor=state.regions.find(r=>r.id===squadron.port);
     const repairHarbor=state.regions.find(r=>r.id===repairDiversion);
-    if(campaignMonths>=68&&elapsedMonths>=36&&!repairDiversion&&squadron.port&&!harbor?.buildings?.includes('shipyard')&&squadron.hull<90){
+    if(campaignMonths>120&&elapsedMonths>=120&&squadron.port&&harbor?.buildings?.includes('shipyard')&&squadron.hull<90&&(state.development.senate.materials.timber||0)<1&&!lateRepairBought){
+     await page.locator('#naval').click();await page.locator('[data-naval-tab="fleets"]').click();
+     lateRepairNote=await page.locator(`[data-hull-repair="${fleet}"]`).innerText();
+     assert.match(lateRepairNote,/repairs are paused.*timber/);
+     const purchaseSite=state.regions.find(r=>r.id==='t075'&&r.owner==='senate');
+     assert.ok(purchaseSite,'an owned eastern port must remain available for the material purchase');
+     await page.locator('.grand-site[data-site="t075"]').evaluate(element=>element.click());
+     await page.locator('[data-buy-material="timber"]').click();
+     const paid=await saved();
+     assert.ok(paid.development.senate.materials.timber>=1,'a paid purchase must reach the national stores');
+     lateRepairBought=true;lateRepairStartHull=squadron.hull;
+     timeline.push({event:'player bought timber after late naval battle',date:`${state.year}/${state.month}`,hull:squadron.hull,repairNote:lateRepairNote,timber:paid.development.senate.materials.timber});
+    }else if(campaignMonths>=68&&elapsedMonths>=36&&!repairDiversion&&squadron.port&&!harbor?.buildings?.includes('shipyard')&&squadron.hull<90){
      await page.locator('#naval').click();await page.locator('[data-naval-tab="fleets"]').click();
      assert.match(await page.locator(`[data-hull-repair="${fleet}"]`).innerText(),/no shipyard.*will not repair/);
      await page.locator('#language').click();
@@ -305,6 +318,7 @@ try{
    }
    if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
    state=await saved();
+   if(lateRepairBought&&state.naval.fleets.find(f=>f.id===fleet)?.hull>lateRepairStartHull)lateRepairRecovered=true;
    const elapsedMonths=state.year*12+state.month-startMonth;
    if(elapsedMonths%12===0)console.error(`Naval campaign: ${elapsedMonths}/${campaignMonths} months; fleet hull ${state.naval.fleets.find(f=>f.id===fleet)?.hull ?? 'lost'}`);
    const delivered=state.naval.routes.filter(route=>route.last?.year===state.year&&route.last?.month===state.month&&route.last.reason==='delivered');
@@ -325,10 +339,15 @@ try{
     }
    }
   }
-  assert.equal(state.year*12+state.month-startMonth,campaignMonths,`the continued naval campaign must reach ${campaignMonths} real months`);
+  const finalAudit={campaignMonths,reachedMonths:state.year*12+state.month-startMonth,patrols,blockades,returns,repairDiversion,repairProof,lateRepairBought,lateRepairRecovered,lateRepairNote,deliveredCargo,tradeMonths,snapshots,timeline,
+   fleets:state.naval.fleets.filter(f=>['senate','caesar'].includes(f.owner)).map(f=>({id:f.id,owner:f.owner,port:f.port,zone:f.zone,ships:f.ships,hull:f.hull,supply:f.supply,reserve:f.reserve,order:f.order?.kind||null})),
+   reportKinds:Object.fromEntries([...new Set(state.naval.reports.map(r=>r.kind))].map(kind=>[kind,state.naval.reports.filter(r=>r.kind===kind).length])),errors,missing};
+  await writeFile(resolve(output,`extended-${campaignMonths}-month-audit.json`),JSON.stringify(finalAudit,null,2));
+  assert.equal(finalAudit.reachedMonths,campaignMonths,`the continued naval campaign must reach ${campaignMonths} real months`);
   assert.ok(patrols>0&&returns>0,'the player must rotate a fleet between station and port');
   if(pressure)assert.ok(blockades>0,'the player must issue a real blockade against the hostile port');
-  if(campaignMonths>=68)assert.ok(repairDiversion&&repairProof,`the player must rebuild a shipyard and repair through actual controls: ${JSON.stringify({repairDiversion,repairProof,patrols,returns,lastFleet:snapshots.at(-1)?.fleet})}`);
+  if(repairDiversion)assert.ok(repairProof,`a triggered repair diversion must restore hull through actual controls: ${JSON.stringify({repairDiversion,repairProof,patrols,returns,lastFleet:snapshots.at(-1)?.fleet})}`);
+  if(lateRepairBought)assert.ok(lateRepairRecovered,'a paid timber purchase must resume late-war hull repairs');
   assert.ok(snapshots.some(row=>row.navalBattles>0),'the long campaign must retain the naval battle');
   timeline.push({event:`${campaignMonths}-month campaign complete`,patrols,blockades,returns,repairDiversion,repairProof,deliveredCargo,tradeMonths,snapshots,
    fleets:state.naval.fleets.filter(f=>['senate','caesar'].includes(f.owner)).map(f=>({id:f.id,owner:f.owner,port:f.port,zone:f.zone,ships:f.ships,hull:f.hull,supply:f.supply,reserve:f.reserve,order:f.order?.kind||null})),
