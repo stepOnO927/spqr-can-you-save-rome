@@ -1024,7 +1024,16 @@ export function advanceMail(s, actions = {}) {
     }
     const host=s.world.characters[event.hostId],participant=s.world.characters[event.participantId||event.guestId],hostFaction=event.hostFaction||s.player,foreign=hostFaction!==s.player;
     const original=mail.messages.find(m=>m.id===event.letterId);
-    event.status=presentAtGathering(s,host,event.venue,hostFaction)&&presentAtGathering(s,participant,event.venue)&&host.id!==participant.id&&(!foreign||!atWar(s,s.player,hostFaction))?'held':'missed';
+    const hostPresent=presentAtGathering(s,host,event.venue,hostFaction),guestPresent=presentAtGathering(s,participant,event.venue);
+    event.status=hostPresent&&guestPresent&&host.id!==participant.id&&(!foreign||!atWar(s,s.player,hostFaction))?'held':'missed';
+    // The host can remember an unmet promise only after the acceptance reached
+    // that court. A lost reply, absent host, or intervening war is not a snub.
+    if(foreign&&event.status==='missed'&&hostPresent&&!guestPresent&&!atWar(s,s.player,hostFaction)&&
+      ['accept','representative','private_meeting'].includes(original?.responses?.[0]?.choice)&&
+      mail.messages.some(reply=>reply.context?.replyTo===event.letterId&&reply.senderFaction===s.player&&reply.recipient===hostFaction&&reply.delivery==='received')){
+      event.noShow='guest';
+      rememberPersonalEvent(s,host.id,s.player,'unmet_gathering_commitment',-2);
+    }
     if(event.status==='held'){
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
       bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;

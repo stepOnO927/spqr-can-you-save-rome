@@ -183,3 +183,37 @@ test('declining is remembered only if the return courier reaches the host, and t
  at(lost.state,lostReply.arrival);advanceMail(lost.state);
  assert.equal(lostReply.delivery,'lost');assert.equal(politicalMemoryAdjustment(lost.state,'egypt','caesar'),0);
 });
+
+test('an accepted but unattended foreign gathering becomes a remembered unmet commitment',()=>{
+ let {state,letter}=invited();
+ assert.equal(replyToLetter(state,letter.id,'accept',{}).ok,true);
+ const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);reply.courierRisk=0;
+ at(state,reply.arrival);advanceMail(state);
+ assert.equal(reply.delivery,'received');
+ assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),1);
+ at(state,letter.context.date);advanceMail(state);
+ const event=state.mail.events.find(e=>e.letterId===letter.id);
+ assert.equal(event.status,'missed');assert.equal(event.noShow,'guest');
+ assert.ok(politicalMemoryAdjustment(state,'egypt','caesar')<-1);
+ assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
+ advanceMail(state);assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
+ state=upgradeSave(structuredClone(state));
+ assert.equal(state.mail.events.find(e=>e.letterId===letter.id).noShow,'guest');
+ assert.ok(politicalMemoryAdjustment(state,'egypt','caesar')<-1);
+});
+
+test('a lost acceptance, absent host, or war cannot create a no-show grievance',()=>{
+ for(const cause of ['lost_reply','host_absent','war']){
+  const {state,letter}=invited();
+  assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
+  const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);reply.courierRisk=cause==='lost_reply'?1:0;
+  at(state,reply.arrival);advanceMail(state);
+  if(cause==='host_absent')state.world.characters.cleopatra.location='egyptUpper';
+  if(cause==='war')state.wars.push(['caesar','egypt']);
+  at(state,letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  assert.equal(event.status,'missed',cause);
+  assert.equal(event.noShow,undefined,cause);
+  assert.equal((state.world.politicalMemories||[]).filter(m=>m.kind==='unmet_gathering_commitment').length,0,cause);
+ }
+});

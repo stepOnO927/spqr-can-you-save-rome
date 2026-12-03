@@ -64,6 +64,29 @@ try{
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.cursus.recommendations.at(-1).sourceId,'lepidus');
  assert.equal(saved.world.cursus.recommendations.at(-1).status,'pending');
+ const missed=await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.month=6;initializeCursus(state);
+  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  at(invitation.arrival);advanceMail(state);
+  if(!replyToLetter(state,invitation.id,'accept',{}).ok)throw Error('acceptance failed');
+  const reply=state.mail.messages.find(m=>m.context?.replyTo===invitation.id);reply.courierRisk=0;
+  at(reply.arrival);advanceMail(state);
+  at(invitation.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===invitation.id);
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {status:event.status,noShow:event.noShow,memories:state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length};
+ });
+ assert.deepEqual(missed,{status:'missed',noShow:'guest',memories:1});
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/未能举行/);
+ await page.locator('#save').click();
+ const missedSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(missedSave.mail.events.find(e=>e.noShow==='guest').status,'missed');
+ assert.equal(missedSave.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
  assert.deepEqual(errors,[]);
- console.log('A held foreign gathering gives its actual guests dated Map Lab contacts, a paid introduction and a paid delegate referral.');
+ console.log('Held and missed foreign gatherings preserve real attendance, contacts, referrals and a delivered but unmet promise.');
 }finally{await browser.close()}
