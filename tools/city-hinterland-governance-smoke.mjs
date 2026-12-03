@@ -38,6 +38,27 @@ try{
   assert.equal(savedCity.treasury,saved.factions[city.id].treasury);
   assert.equal(saved.regions.find(region=>region.id===city.theater).owner,owner);
   assert.equal(saved.mail.messages.find(message=>message.id===letter.id).responses.length,1);
+  const appointment=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:9});
+  const appointCity=localEntity(appointment,'massilia');startLocalCampaign(appointment,appointCity.id);
+  const appointVillage=appointment.regions.flatMap(region=>region.localEntities||[]).find(site=>site.proceduralCityVillage&&site.sponsor===appointCity.id);
+  Object.assign(appointVillage.village,{population:950,market:1,road:1,marketAccess:40,storedFood:0,satisfaction:70,security:70,localIssue:null});
+  appointment.factions[appointCity.id].treasury=30;appointCity.treasury=30;appointment.month=6;advanceVillages(appointment);
+  const appointmentLetter=appointment.mail.messages.find(message=>message.context?.issue==='appointment_request'&&message.context.villageId===appointVillage.id);
+  assert.ok(appointmentLetter);appointment.month=7;advanceVillages(appointment);assert.equal(appointVillage.village.localIssue,'appointment_request');appointmentLetter.delivery='received';
+  await page.evaluate(value=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:value})),appointment);
+  await page.reload();await page.locator('.local-council').waitFor();
+  await page.locator('#mail-open').click();await page.locator(`[data-mail-select="${appointmentLetter.id}"]`).click();
+  assert.match(await page.locator('.mail-letter').innerText(),/Administrator petition from/);
+  await page.locator('[data-mail-reply="appoint_village_official"]').click();
+  await page.locator('#mail-close').click();await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+  const marker=page.locator(`.city-marker[data-city="${appointVillage.name[0].toUpperCase()}"]`);
+  await marker.waitFor({state:'visible'});await marker.evaluate(element=>element.click());
+  assert.match(await page.locator('.local-administrator-panel').innerText(),/Current: (?!vacant)/);
+  assert.match(await page.locator('.local-administrator-panel').innerText(),/host theater keeps its title/);
+  await page.locator('#save').click();
+  const appointed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(appointed.world.localAdministrators[appointVillage.id].person,appointmentLetter.context.candidateId);
+  assert.equal(appointed.regions.find(region=>region.id===appointCity.theater).owner,owner);
   assert.deepEqual(errors,[]);
-  console.log('City village petition reached the campaign mailbox; its reply funded a real saved project without changing theater title.');
+  console.log('City village petitions funded a saved road and appointed a local councillor through the campaign mailbox and Map Lab without changing theater title.');
 }finally{await browser.close()}

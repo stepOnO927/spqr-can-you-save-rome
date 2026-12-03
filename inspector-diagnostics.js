@@ -213,7 +213,9 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
   const assignedSettlementOfficials=new Set();
   for(const [entityId,post] of Object.entries(s.world?.localAdministrators||{})){
    const entity=s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===entityId),person=s.world?.characters?.[post?.person],key=`${post?.faction}:${post?.person}`;
-   const villageInvalid=entity?.type==='village'&&(!entity.village||s.regions.find(region=>region.id===entity.theater)?.owner!==post.faction||entity.foothold?.owner!==post.faction||!Number.isInteger(entity.foothold.level)||entity.foothold.level<1);
+   const patron=entity?.proceduralCityVillage&&localById.get(entity.sponsor);
+   const cityPost=!!(patron?.type==='city_state'&&patron.id===post.faction&&patron.controller===post.faction&&patron.theater===entity.theater&&entity.legalSovereign===post.faction&&entity.village?.population>=900&&entity.village.market&&entity.village.road&&['steward','captain'].some(role=>patron.civicOfficers?.[role]?.personId===post.person&&patron.civicOfficers[role].active!==false));
+   const villageInvalid=entity?.type==='village'&&(!entity.village||!cityPost&&(s.regions.find(region=>region.id===entity.theater)?.owner!==post.faction||entity.foothold?.owner!==post.faction||!Number.isInteger(entity.foothold.level)||entity.foothold.level<1));
    if(!entity||['nomadic','wilderness'].includes(entity.type)||villageInvalid||!factionIds.has(post?.faction)||entity.controller!==post.faction||!person||person.faction!==post.faction||assignedSettlementOfficials.has(key))add('warning','invalid-local-administrator',`world.localAdministrators.${entityId}`,String(post?.person));
    assignedSettlementOfficials.add(key);
   }

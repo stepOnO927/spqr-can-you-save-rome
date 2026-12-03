@@ -6,6 +6,8 @@ import {startLocalCampaign} from '../local-campaign.js?v=world-main-merge-1';
 import {localEntity} from '../local-polities.js';
 import {advanceAICityHinterlands,advanceVillages,startVillageProject} from '../local-villages.js';
 import {replyToLetter} from '../epistulae.js?v=world-main-merge-1';
+import {advanceOffices,appointLocalAdministrator,localAdministrator,localAdministratorCandidates} from '../office-system.js?v=world-main-merge-1';
+import {inspectState} from '../inspector-diagnostics.js';
 
 const setup=()=>{
   const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:9});
@@ -83,4 +85,37 @@ test('a city receives its own half-year village digest by local courier',()=>{
   assert.equal(digest.source,city.theater);
   assert.equal(digest.destination,city.theater);
   assert.equal(digest.arrival,state.year*12+state.month+1);
+});
+
+test('a developed city village can petition for a paid city councillor without owning the host theater',()=>{
+  const {state,city,village,host}=setup(),owner=host.owner;
+  startLocalCampaign(state,city.id);
+  const steward=city.civicOfficers.steward.personId;
+  assert.ok(steward);
+  Object.assign(village.village,{population:950,market:1,road:1,marketAccess:40,storedFood:0,satisfaction:70,security:70,localIssue:null});
+  state.factions[city.id].treasury=30;city.treasury=30;
+  assert.ok(localAdministratorCandidates(state,village.id).includes(steward));
+  state.month=6;advanceVillages(state);
+  const letter=state.mail.messages.find(mail=>mail.context?.issue==='appointment_request'&&mail.context.villageId===village.id);
+  assert.ok(letter);
+  assert.equal(letter.destination,city.theater);
+  assert.ok(letter.body[0].includes(state.world.dynasties.catalog[letter.context.candidateId].name[0]));
+  state.month=7;advanceVillages(state);
+  assert.equal(village.village.localIssue,'appointment_request');
+  letter.delivery='received';
+  assert.equal(replyToLetter(state,letter.id,'appoint_village_official',{appointLocalAdministrator}).ok,true);
+  assert.equal(localAdministrator(state,village.id),letter.context.candidateId);
+  assert.equal(state.factions[city.id].treasury,25);
+  assert.equal(city.treasury,25);
+  assert.equal(host.owner,owner);
+  assert.equal(inspectState(state).filter(item=>item.code==='invalid-local-administrator').length,0);
+  const restored=upgradeSave(structuredClone(state));
+  assert.equal(localAdministrator(restored,village.id),letter.context.candidateId);
+  const beforeSecurity=village.village.security,beforeSatisfaction=village.village.satisfaction;
+  state.month=9;advanceVillages(state);
+  assert.equal(village.village.security,beforeSecurity+2);
+  assert.ok(village.village.satisfaction>=beforeSatisfaction+1);
+  city.controller=owner;advanceOffices(state);
+  assert.equal(localAdministrator(state,village.id),null);
+  assert.equal(state.world.localAdministrators[village.id],undefined);
 });

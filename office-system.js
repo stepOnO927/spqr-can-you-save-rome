@@ -57,10 +57,21 @@ export function dismissGovernor(s,theater){
 export function governorLoyaltyEffect(s,theater){return s.month%3===0&&localGovernor(s,theater)?1:0}
 const localSite=(s,id)=>s.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id);
 const administrativeSite=entity=>!!entity&&!['nomadic','wilderness'].includes(entity.type);
+function cityVillagePostReady(s,entity,actor){
+ if(!entity?.proceduralCityVillage||entity.sponsor!==actor||entity.legalSovereign!==actor||!entity.village)return false;
+ const city=localSite(s,actor),v=entity.village;
+ return !!(city?.type==='city_state'&&city.controller===actor&&city.theater===entity.theater&&v.population>=900&&v.market>0&&v.road>0);
+}
+function cityVillageOfficer(s,entity,actor,id){
+ if(!cityVillagePostReady(s,entity,actor))return false;
+ const city=localSite(s,actor),person=s.world.characters[id];
+ return !!(person?.localOrigin===actor&&['steward','captain'].some(role=>city.civicOfficers?.[role]?.personId===id&&city.civicOfficers[role].active!==false&&person.localOffice===role));
+}
 function eligibleSettlementOfficial(s,entity,actor,id){
  const c=s.world.characters[id];
- const villageReady=entity?.type!=='village'||!!(entity.village&&s.regions.find(region=>region.id===entity.theater)?.owner===actor&&entity.foothold?.owner===actor&&entity.foothold.level>=1);
- return !!(administrativeSite(entity)&&villageReady&&entity.controller===actor&&s.factions[actor]&&CHARACTER_CATALOG[id]&&c?.faction===actor&&c.location===entity.theater&&c.alive&&!c.missing&&!c.travel&&c.loyalty>=40&&!['seriously_ill','dying','deceased'].includes(c.health)&&isKnownAdult(s,id)&&!(s.world.leadership[actor]||[]).includes(id)&&!s.armies.some(army=>army.characterId===id));
+ const cityOfficer=cityVillageOfficer(s,entity,actor,id);
+ const villageReady=entity?.type!=='village'||!!(entity.village&&(s.regions.find(region=>region.id===entity.theater)?.owner===actor&&entity.foothold?.owner===actor&&entity.foothold.level>=1||cityOfficer));
+ return !!(administrativeSite(entity)&&villageReady&&entity.controller===actor&&s.factions[actor]&&(CHARACTER_CATALOG[id]||cityOfficer&&s.world.dynasties?.catalog?.[id])&&c?.faction===actor&&c.location===entity.theater&&c.alive&&!c.missing&&!c.travel&&c.loyalty>=40&&!['seriously_ill','dying','deceased'].includes(c.health)&&isKnownAdult(s,id)&&!(s.world.leadership[actor]||[]).includes(id)&&!s.armies.some(army=>army.characterId===id));
 }
 export function localAdministrator(s,entityId){
  const post=s.world?.localAdministrators?.[entityId];if(!post)return null;
@@ -81,7 +92,8 @@ export function appointLocalAdministrator(s,entityId,id,actor=s.player){
  if(previous?.faction===actor&&previous.person!==id)rememberPersonalEvent(s,previous.person,actor,'dismissal',-8);
  s.factions[actor].treasury-=5;s.world.localAdministrators[entityId]={faction:actor,person:id};rememberPersonalEvent(s,id,actor,'appointment',4);
  recordLifeEvent(s,id,`Appointed to the simulated administration of ${entity.name[0]}.`,`获任${entity.name[1]}的模拟地方行政官。`);
- if(actor===s.player)record(s,`${CHARACTER_CATALOG[id].name[0]} took a paid local administrative post in ${entity.name[0]}.`,`${CHARACTER_CATALOG[id].name[1]}在${entity.name[1]}担任有薪地方行政职务。`);
+ const name=CHARACTER_CATALOG[id]?.name||s.world.dynasties?.catalog?.[id]?.name||[id,id];
+ if(actor===s.player)record(s,`${name[0]} took a paid local administrative post in ${entity.name[0]}.`,`${name[1]}在${entity.name[1]}担任有薪地方行政职务。`);
  return {ok:true,cost:5};
 }
 export function dismissLocalAdministrator(s,entityId){

@@ -36,7 +36,7 @@ function villageEvent(state, region, entity) {
   if (village.population >= 300 && village.satisfaction >= 32 && village.security >= 30 && village.security <= 39 && !village.wall && !village.project && !village.localIssue) options.push('protection_request');
   if (village.population >= 500 && village.satisfaction >= 45 && village.satisfaction <= 75 && village.security >= 50 && (entity.resistance || 0) >= 40 && entity.legalSovereign !== entity.controller && ['occupied', 'administered'].includes(entity.administrativeStatus) && !village.localIssue) options.push('political_dispute');
   if (entity.proceduralIndependentVillage && Number.isInteger(village.leaderBornYear) && state.year - village.leaderBornYear >= 68 && !village.localIssue) options.push('leader_retirement');
-  const appointmentCandidates = entity.controller === state.player && region.owner === state.player && village.population >= 900 && village.market && village.road && village.security >= 45 && village.satisfaction >= 45 && !village.localIssue && !localAdministrator(state, entity.id)
+  const appointmentCandidates = villageAuthority(state,entity,state.player) && village.population >= 900 && village.market && village.road && village.security >= 45 && village.satisfaction >= 45 && !village.localIssue && !localAdministrator(state, entity.id)
     ? localAdministratorCandidates(state, entity.id, state.player).sort((a, b) => state.world.characters[b].loyalty - state.world.characters[a].loyalty || a.localeCompare(b)) : [];
   if (appointmentCandidates.length) options.push('appointment_request');
   const choices = options.filter(kind => kind !== village.lastEvent?.kind || kind === 'leader_retirement' && village.lastEvent.year !== state.year);
@@ -65,7 +65,7 @@ function villageEvent(state, region, entity) {
     if (!previous || now - (previous.year * 12 + previous.month) >= 12) {
       const road = kind === 'road_request', dispute = kind === 'family_dispute', protection = kind === 'protection_request', appointment = kind === 'appointment_request', political = kind === 'political_dispute';
       const candidateId = appointment ? appointmentCandidates[0] : null;
-      const candidateName = CHARACTER_CATALOG[candidateId]?.name;
+      const candidateName = CHARACTER_CATALOG[candidateId]?.name||state.world.dynasties?.catalog?.[candidateId]?.name;
       const sent = sendLetter(state, {senderInstitution:state.player,senderFaction:state.player,recipient:state.player,
         source:region.id,...(entity.proceduralCityVillage?{destination:region.id}:{}),category:'government',priority:'important',
         subject:road?[`Road petition from ${entity.name[0]}`,`${entity.name[1]}修路请愿`]:dispute?[`Family dispute in ${entity.name[0]}`,`${entity.name[1]}家族纠纷`]:protection?[`Protection petition from ${entity.name[0]}`,`${entity.name[1]}请求保护`]:appointment?[`Administrator petition from ${entity.name[0]}`,`${entity.name[1]}地方官任命请愿`]:political?[`Local council dispute in ${entity.name[0]}`,`${entity.name[1]}地方议事纠纷`]:[`Tax petition from ${entity.name[0]}`,`${entity.name[1]}税负请愿`],
@@ -298,7 +298,8 @@ export function advanceVillages(state) {
     }
     if (state.month % 3 === 0 && village.localIssue === 'family_dispute' && village.security >= 60 && village.satisfaction >= 60) village.localIssue = null;
     if (state.month % 3 === 0 && village.localIssue === 'protection_request' && (village.wall || village.security >= 55)) village.localIssue = null;
-    if (village.localIssue === 'appointment_request' && (localAdministrator(state, entity.id) || entity.foothold?.owner !== entity.controller || (entity.foothold?.level || 0) < 1)) village.localIssue = null;
+    const appointmentReady=entity.proceduralCityVillage?villageAuthority(state,entity,entity.controller)&&village.population>=900&&village.market&&village.road:entity.foothold?.owner===entity.controller&&(entity.foothold?.level||0)>=1;
+    if (village.localIssue === 'appointment_request' && (localAdministrator(state, entity.id) || !appointmentReady)) village.localIssue = null;
     if (village.localIssue === 'political_dispute' && ((entity.resistance || 0) <= 25 || entity.legalSovereign === entity.controller || !['occupied', 'administered'].includes(entity.administrativeStatus))) village.localIssue = null;
     const event=villageEvent(state, region, entity);
     if (event && !['tax_complaint','road_request','family_dispute','protection_request','appointment_request','political_dispute'].includes(event) && villageAuthority(state,entity,state.player)) reports.push({name:entity.name,kind:event,officialName:CHARACTER_CATALOG[localAdministrator(state,entity.id)]?.name||null,leaderName:event==='leader_retirement'?village.leader:null});
