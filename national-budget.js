@@ -1,5 +1,5 @@
 import {officeEffects} from './office-system.js';
-import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=95';
+import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=96';
 import {fleetUpkeepDue,isPortBlockaded} from './naval.js?v=109';
 import {productiveEstateRegion} from './local-society.js?v=9';
 
@@ -15,9 +15,12 @@ export function nationalBudget(s,id){
  const offices=officeEffects(s,id),effects=id==='rebels'?{}:activeEffects(s,id),buildings=owned.map(r=>localBuildingEffects(r));
  const troops=s.armies.filter(a=>a.owner===id).reduce((n,a)=>n+a.men,0),rate={low:.65,normal:1,high:1.4}[f.tax]||1;
  const tax=owned.reduce((n,r)=>n+r.tax*rate*r.loyalty/100*(s.grandMap?Math.max(.65,Math.min(1.35,r.population/(r.initialPopulation||r.population))):1),0);
- const taxFarmingSites=effects.taxFarming?owned.filter(r=>r.tax>0&&(r.integration??60)>=45).length:0;
- const taxFarmingPotential=Math.min(3,Math.ceil(taxFarmingSites/6));
- const taxFarmingIncome=f.tax==='low'?0:taxFarmingPotential;
+ // Each unit of farmed revenue has one visible provincial contract. Never
+ // charge every province for the same three-unit national revenue ceiling.
+ const taxFarmingCandidates=effects.taxFarming?owned.filter(r=>r.tax>0&&(r.integration??60)>=45).sort((a,b)=>b.tax-a.tax||a.id.localeCompare(b.id)):[];
+ const taxFarmingPotential=Math.min(3,Math.ceil(taxFarmingCandidates.length/6));
+ const taxFarmingRegionIds=f.tax==='low'?[]:taxFarmingCandidates.slice(0,taxFarmingPotential).map(r=>r.id);
+ const taxFarmingIncome=taxFarmingRegionIds.length;
  const armyUpkeep=troops/1100,officeIncome=offices.treasury,ideaIncome=(effects.treasury||0)+taxFarmingIncome;
  const workshopCount=owned.filter(r=>r.buildings?.includes('workshop')).length;
  const workshopMarketLoss=Math.max(0,workshopCount-WORKSHOP_FULL_RETURN_LIMIT);
@@ -46,5 +49,5 @@ export function nationalBudget(s,id){
  const grainCommutation=effects.grainCommutation&&f.food>=35?Math.min(3,Math.max(0,foodNetBeforeCommutation),Math.floor(commutableHarvest)):0;
  const foodNet=foodNetBeforeCommutation-grainCommutation;
  const manpowerNet=Math.round(units*170*(s.grandMap?Math.max(.6,Math.min(1.2,owned.reduce((n,r)=>n+(r.civicSatisfaction??60),0)/Math.max(1,owned.length)/60)):1))+(effects.manpower||0);
- return {tax,armyUpkeep,homeIncome,homeFood,officeIncome,ideaIncome,taxFarmingIncome,taxFarmingPotential,buildingIncome,buildingUpkeep,workshopCount,workshopMarketLoss,ideaUpkeep,landNet:landNet+grainCommutation,grainCommutation,navyUpkeep,navalJobs,tradeImportPaid,administrationExpense,reviewExpense,templeExpense,religiousExpense,projectedNet:landNet+grainCommutation-navyUpkeep-navalJobs-administrationExpense-reviewExpense-templeExpense-religiousExpense,foodProduction,troopFood,regionalFood,granaryFood,requisitionLoss,estateFood,seasonalFood,tenantFood,officeFood,ideaFood,buildingFood,foodConsumption,foodNet,manpowerNet,stability:offices.stability+(effects.stability||0)+buildings.reduce((n,e)=>n+(e.stability||0),0),legitimacy:buildings.reduce((n,e)=>n+(e.legitimacy||0),0),foodCapacity:100+units*25+buildings.reduce((n,e)=>n+(e.foodCapacity||0),0)};
+ return {tax,armyUpkeep,homeIncome,homeFood,officeIncome,ideaIncome,taxFarmingIncome,taxFarmingPotential,taxFarmingRegionIds,buildingIncome,buildingUpkeep,workshopCount,workshopMarketLoss,ideaUpkeep,landNet:landNet+grainCommutation,grainCommutation,navyUpkeep,navalJobs,tradeImportPaid,administrationExpense,reviewExpense,templeExpense,religiousExpense,projectedNet:landNet+grainCommutation-navyUpkeep-navalJobs-administrationExpense-reviewExpense-templeExpense-religiousExpense,foodProduction,troopFood,regionalFood,granaryFood,requisitionLoss,estateFood,seasonalFood,tenantFood,officeFood,ideaFood,buildingFood,foodConsumption,foodNet,manpowerNet,stability:offices.stability+(effects.stability||0)+buildings.reduce((n,e)=>n+(e.stability||0),0),legitimacy:buildings.reduce((n,e)=>n+(e.legitimacy||0),0),foodCapacity:100+units*25+buildings.reduce((n,e)=>n+(e.foodCapacity||0),0)};
 }

@@ -1,4 +1,4 @@
-import {nationalBudget} from './national-budget.js?v=62';
+import {nationalBudget} from './national-budget.js?v=63';
 import {expensesThisMonth} from './expense-ledger.js?v=3';
 const number=x=>(Object.is(x,-0)?0:Number(x)).toLocaleString(undefined,{maximumFractionDigits:1});
 export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=null){
@@ -8,6 +8,7 @@ export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=nul
   b.homeIncome?row('Home domain dues · game estimate','本土领地收入 · 游戏估算',b.homeIncome):'',
   row('Office income','行政收入',b.officeIncome),row('Ideas: income / upkeep','理念收入／维持费',b.ideaIncome-b.ideaUpkeep),
   b.taxFarmingIncome?row('  of which tax farming','  其中包税制',b.taxFarmingIncome):'',
+  b.taxFarmingRegionIds.length?row('  contracted provinces','  包税契约地区',b.taxFarmingRegionIds.map(id=>s.regions.find(r=>r.id===id)?.name?.[zh?1:0]||id).join(', ')):'',
   b.grainCommutation?row('Requisition grain commuted to cash','征粮折现收入',b.grainCommutation):'',
   row('Buildings: gross income / upkeep','建筑毛收入／维持费',b.buildingIncome+b.workshopMarketLoss-b.buildingUpkeep),
   b.workshopMarketLoss?row('Craft market saturation (after 30 workshops)','作坊市场饱和（超过30座）',-b.workshopMarketLoss):'',

@@ -210,35 +210,42 @@ test('tax farming pays from an actual tax base and strains participating provinc
   if(tax!=='normal'){assert.equal(setTax(control,'caesar',tax),true);assert.equal(setTax(policy,'caesar',tax),true)}
   return {control,policy};
  };
- const town='cisalpine',delta=(a,b,key)=>region(a,town)[key]-region(b,town)[key];
+ const delta=(a,b,id,key)=>region(a,id)[key]-region(b,id)[key];
  let {control,policy}=prepare('normal');
  assert.equal(nationalBudget(policy,'caesar').taxFarmingIncome,3);
+ const contracts=nationalBudget(policy,'caesar').taxFarmingRegionIds;
+ assert.equal(contracts.length,3);
+ const uncontracted=policy.regions.find(r=>r.owner==='caesar'&&r.tax>0&&(r.integration??60)>=45&&!contracts.includes(r.id)).id;
  assert.match(budgetHtml(policy,'en'),/of which tax farming<\/td><td>3/);
  assert.match(budgetHtml(policy,'zh'),/其中包税制<\/td><td>3/);
  tick(control);tick(policy);
- assert.equal(delta(policy,control,'loyalty'),0,'the normal-tax strain is quarterly');
+ assert.equal(delta(policy,control,contracts[0],'loyalty'),0,'the normal-tax strain is quarterly');
  tick(control);tick(policy);
- assert.equal(delta(policy,control,'loyalty'),-1);
- assert.equal(delta(policy,control,'civicSatisfaction'),-1);
+ assert.equal(delta(policy,control,contracts[0],'loyalty'),-1);
+ assert.equal(delta(policy,control,contracts[0],'civicSatisfaction'),-1);
+ assert.equal(delta(policy,control,uncontracted,'loyalty'),0,'uncontracted provinces do not pay for the same three contracts');
+ assert.equal(delta(policy,control,uncontracted,'civicSatisfaction'),0);
  const restored=upgradeSave(JSON.parse(JSON.stringify(policy)));
  assert.equal(nationalBudget(restored,'caesar').taxFarmingIncome,3);
+ assert.deepEqual(nationalBudget(restored,'caesar').taxFarmingRegionIds,contracts);
  assert.deepEqual(restored.development.caesar.slots.economy,['tax-farming']);
  ({control,policy}=prepare('low'));
  assert.equal(nationalBudget(policy,'caesar').taxFarmingIncome,0);
  assert.equal(nationalBudget(policy,'caesar').taxFarmingPotential,3);
  assert.match(budgetHtml(policy,'en'),/Low tax \(current\): projected treasury[^·]+tax farming paused/);
  for(let month=0;month<3;month++){tick(control);tick(policy)}
- assert.equal(delta(policy,control,'loyalty'),0);
- assert.equal(delta(policy,control,'civicSatisfaction'),0);
+ assert.equal(delta(policy,control,contracts[0],'loyalty'),0);
+ assert.equal(delta(policy,control,contracts[0],'civicSatisfaction'),0);
  ({control,policy}=prepare('high'));
  assert.equal(nationalBudget(policy,'caesar').taxFarmingIncome,3);
  tick(control);tick(policy);
- assert.equal(delta(policy,control,'loyalty'),-1,'high tax makes the strain monthly');
- assert.equal(delta(policy,control,'civicSatisfaction'),-1);
+ assert.equal(delta(policy,control,contracts[0],'loyalty'),-1,'high tax makes the strain monthly');
+ assert.equal(delta(policy,control,contracts[0],'civicSatisfaction'),-1);
+ assert.equal(delta(policy,control,uncontracted,'loyalty'),0);
  for(const site of policy.regions.filter(site=>site.owner==='caesar'))site.tax=0;
  assert.equal(nationalBudget(policy,'caesar').taxFarmingIncome,0,'a policy cannot collect without taxable land');
- assert.match(ideasPanel(restored,'en'),/Participating provinces: loyalty and satisfaction −1 each quarter/);
- assert.match(ideasPanel(restored,'zh'),/参与地区忠诚度与满意度每季 −1/);
+ assert.match(ideasPanel(restored,'en'),/Only highest-base-tax contracted provinces: loyalty and satisfaction −1 quarterly/);
+ assert.match(ideasPanel(restored,'zh'),/仅基础税收最高的签约地区：忠诚与满意度每季 −1/);
 });
 
 test('construction costs use the selected language for material names',()=>{

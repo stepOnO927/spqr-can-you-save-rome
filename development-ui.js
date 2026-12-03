@@ -1,10 +1,10 @@
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,development,activeEffects,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms} from './development.js?v=95';
+import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,development,activeEffects,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms} from './development.js?v=96';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity} from './local-society.js?v=9';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=29';
-import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=62';
+import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=63';
 import {grandSeaDestinations} from './grand-map-data.js?v=15';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},
@@ -52,7 +52,7 @@ function effectsText(e,zh,national=false,buildingId=null){return Object.entries(
  if(key==='urbanCapacity')return `<span class="dev-effect positive">${zh?'城市居民容量：在初始人口基础上 +20%':'Urban resident capacity: +20% of starting population'}</span>`;
  if(key==='ideaResearchDiscount')return `<span class="dev-effect positive">${zh?'理念研究折扣':'National-idea research discount'} +${value}</span>`;
  if(key==='grainCommutation')return `<span class="dev-effect positive">${zh?'存粮≥35且有稳定产粮地时：每月最多+3国库':'Stores ≥35 and supportive grain districts: up to +3 treasury / month'}</span><span class="dev-effect negative">${zh?'等量减少当月国家粮食收入；无粮食盈余时暂停':'Equal reduction in state food income; pauses without a food surplus'}</span>`;
- if(key==='taxFarming')return `<span class="dev-effect positive">${zh?'有可征税、行政融合地区且税率不低时：每月最多 +3 国库':'Taxable, integrated provinces at normal or high tax: up to +3 treasury / month'}</span><span class="dev-effect negative">${zh?'参与地区忠诚度与满意度每季 −1；高税率时每月 −1。低税率下收入与压力均暂停':'Participating provinces: loyalty and satisfaction −1 each quarter, or monthly at high tax. Low tax pauses income and strain'}</span>`;
+ if(key==='taxFarming')return `<span class="dev-effect positive">${zh?'每6处可征税、行政融合领土提供1份契约（向上取整、最多3份）；每份契约 +1 国库／月':'One contract per six taxable, integrated territories (rounded up, max 3); each earns +1 treasury / month'}</span><span class="dev-effect negative">${zh?'仅基础税收最高的签约地区：忠诚与满意度每季 −1，高税率时每月 −1；低税率暂停全部效果':'Only highest-base-tax contracted provinces: loyalty and satisfaction −1 quarterly, or monthly at high tax; low tax pauses all effects'}</span>`;
  if(key==='egyptianDecrees')return `<span class="dev-effect positive">${zh?'埃及文化领土行政融合度 / 月 +1':'Integration in Egyptian-culture territories / month +1'}</span>`;
  if(key==='hellenicCouncil')return `<span class="dev-effect positive">${zh?'希腊文化领土且融合度≥45：当地满意度 / 季 +1':'Hellenic-culture territory with integration ≥45: local satisfaction / quarter +1'}</span>`;
  if(key==='culturalAccommodation')return `<span class="dev-effect positive">${zh?'异文化领土且融合度≥45：当地满意度 / 季 +1':'Different-culture territory with integration ≥45: local satisfaction / quarter +1'}</span>`;
