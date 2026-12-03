@@ -164,6 +164,34 @@ test('hardline diplomacy strains only unallied neutral courts during a war quart
  assert.match(developmentPanel(s,'zh','idea'),/战时每季与非盟国关系 −2/);
 });
 
+test('paid hardline diplomacy changes only the responder’s estimated strength in an ordinary peace offer',()=>{
+ const s=newGrandGame('egypt');s.seed=211;s.factions.egypt.treasury=300;
+ assert.equal(researchInnovation(s,'egypt','idea','hardline-diplomacy').ok,true);
+ months(s,2);
+ assert.ok(development(s,'egypt').knownIdeas.includes('hardline-diplomacy'));
+ assert.equal(adoptIdea(s,'egypt','hardline-diplomacy',0).ok,true);
+ months(s,2);
+ assert.equal(activeEffects(s,'egypt').diplomacyPressure,12);
+ for(const [lang,claim,caveat] of [
+  ['en','the other court weighs its estimate of your army strength 12% higher','Does not add real troops or affect the Roman civil-war settlement'],
+  ['zh','对方对我军兵力的估计按 +12% 计入判断','不增加真实兵力；不影响罗马内战的专属和议']
+ ]){const html=ideasPanel(s,lang);assert.ok(html.includes(claim),lang);assert.ok(html.includes(caveat),lang)}
+ const active=upgradeSave(structuredClone(s)),plain=upgradeSave(structuredClone(s));
+ plain.development.egypt.slots.diplomacy[0]=null;
+ for(const state of [active,plain]){
+  state.wars.push(['egypt','numidia']);
+  state.armies=state.armies.filter(unit=>unit.owner!=='numidia');
+  const force=structuredClone(s.armies.find(unit=>unit.owner==='numidia'));
+  force.men=7000;state.armies.push(force);
+  state.factions.numidia.stability=65;
+  delete state.knowledge.numidia.egypt;
+ }
+ assert.equal(diplomacy(plain,'egypt','numidia','peace'),false);
+ assert.equal(diplomacy(active,'egypt','numidia','peace'),true);
+ assert.equal(plain.wars.some(war=>war.includes('egypt')&&war.includes('numidia')),true);
+ assert.equal(active.wars.some(war=>war.includes('egypt')&&war.includes('numidia')),false);
+});
+
 test('national idea loyalty settles quarterly in every owned territory, including after a save reload',()=>{
  for(const [ideaId,expected] of [['public-legal-reference',2],['merchant-patronage',-1]]){
   const policy=newGame('senate');policy.wars=[];policy.factions.senate.treasury=500;

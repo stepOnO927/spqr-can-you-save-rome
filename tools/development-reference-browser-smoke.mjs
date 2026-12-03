@@ -70,12 +70,16 @@ try{
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船：航线安全值 \+8 点（最高 100）/);
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船：航线安全值 \+10 点（最高 100）/);
   assert.match(await page.locator('.dev-tree').innerText(),/全国新征军队的初始士气 \+6/);
+  assert.match(await page.locator('.dev-tree').innerText(),/普通战争议和时：对方对我军兵力的估计按 \+12% 计入判断/);
+  assert.match(await page.locator('.dev-tree').innerText(),/不增加真实兵力；不影响罗马内战的专属和议/);
   await page.locator('#language').click();
   assert.match(await page.locator('.dev-tree').innerText(),/Planned merchant cargo into an owned port \+1 per shipment \(maximum 4 per merchant ship\)/);
   assert.match(await page.locator('.dev-tree').innerText(),/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); sighting error narrows from ±2 to ±1 ships/);
   assert.match(await page.locator('.dev-tree').innerText(),/Merchant shipment into an owned port: route security \+8 points \(maximum 100\)/);
   assert.match(await page.locator('.dev-tree').innerText(),/Merchant shipment into an owned port: route security \+10 points \(maximum 100\)/);
   assert.match(await page.locator('.dev-tree').innerText(),/Starting morale for newly raised armies nationwide \+6/);
+  assert.match(await page.locator('.dev-tree').innerText(),/Ordinary war peace offer: the other court weighs its estimate of your army strength 12% higher/);
+  assert.match(await page.locator('.dev-tree').innerText(),/Does not add real troops or affect the Roman civil-war settlement/);
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
   console.log(JSON.stringify({width,bilingual:true,referenceStayedOpen:true,pageErrors:errors.length,missing:missing.length}));
