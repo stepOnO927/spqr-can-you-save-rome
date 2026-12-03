@@ -11,6 +11,8 @@ import {newHanGame,tick as hanTick,loadHanSave} from './engine.js?v=world-main-m
 import {isLiuClan} from './dynasty.js?v=world-main-merge-1';
 import {formatHanLog} from './log-text.js';
 import {REGIONS,FACTIONS} from './data.js?v=world-main-merge-1';
+import {atWar,relation} from './frontier.js?v=world-main-merge-1';
+import {neighbours} from './military.js?v=world-main-merge-1';
 import {initializeMarkets,marketCarrierRoute,marketCarrierRouteOpen,marketCarrierLegOpen} from '../trade-markets.js?v=world-main-merge-1';
 import {COMMODITIES,marketPrice} from '../market-goods.js?v=world-main-merge-1';
 
@@ -181,6 +183,7 @@ export function advanceHanWorld(s){
  // Physically transfer paid cargo from the Han gate to a Roman market.
  w.lastDeliveries=h.silk.farWestDeliveries||w.lastDeliveries;
  relayRomanExports(s,w);
+ advanceParthianTwoFronts(s,w);
  advanceRomanImportTransits(s,w);
  settleRomanImports(s,w);
  // the Roman embassy, if any
@@ -194,6 +197,7 @@ export function advanceHanWorld(s){
   const d={received:{year:s.year,month:s.month},origin:item.origin,en:item.en,zh:item.zh,kind:item.kind};w.known.dispatches.unshift(d);w.known.dispatches=w.known.dispatches.slice(0,60);
   if(!w.known.firstLive)w.known.firstLive={year:s.year,month:s.month};
   if(item.kind==='embassy_return'){w.embassy.status='returned';w.embassy.returned={year:s.year,month:s.month}}
+  if(item.kind==='parthia_front'){w.known.parthiaFront={en:item.en,zh:item.zh,origin:item.origin,received:{year:s.year,month:s.month}};romanLog(s,`Report from the Parthian frontier: ${item.en}`,`安息边境消息：${item.zh}`);continue}
   romanLog(s,`Merchant report from the Seres (events of ${campaignYear(item.origin.year)}): ${item.en}`,`赛里斯传闻（${campaignYear(item.origin.year,'zh')}之事）：${item.zh}`);
  }
  w.queue=w.queue.filter(x=>x.arrive>now);
@@ -219,5 +223,41 @@ export function upgradeHanWorld(s){const w=hanWorld(s);if(!w)return;w.state=load
 export function romanView(s){const w=hanWorld(s);if(!w)return null;
  const ports=EAST_PORTS.filter(id=>s.regions.find(r=>r.id===id)?.owner===s.player),goods=w.state.tradeMarkets?.regions?.mediterranean_gate?.goods||{};
  const availableImports=ports.length&&!campaignClosed(s)?(w.state.tradeMarkets?.shipments||[]).filter(x=>x.buyer==='external'&&x.destination==='mediterranean_gate'&&x.status==='delivered'&&(!ensureBridge(w).settled[x.id]||ensureBridge(w).settled[x.id].status==='returned')&&COMMODITIES[x.commodity]&&Number.isSafeInteger(x.quantity)&&x.quantity>0&&Number.isSafeInteger(x.price)&&x.price>=0&&goods[x.commodity]?.stock>=x.quantity).map(x=>{const portQuotes=Object.fromEntries(ports.map(port=>[port,importQuote(s,x,port,s.player,{planFor:s.player})]).filter(([,quote])=>quote)),rivalPort=EAST_PORTS.some(id=>{const owner=s.regions.find(r=>r.id===id)?.owner;return owner&&owner!==s.player&&['caesar','senate'].includes(owner)&&importQuote(s,x,id,owner)});return {id:x.id,commodity:x.commodity,quantity:x.quantity,price:x.price,merchantId:x.merchantId||null,merchantName:w.state.persons?.[x.merchantId]?.name||null,rivalBidIn:rivalPort&&Number.isSafeInteger(x.deliveredAt)?Math.max(0,PLAYER_IMPORT_PRIORITY_MONTHS-(mi(s.year,s.month)-x.deliveredAt)):null,ports:Object.keys(portQuotes),portQuotes}}).filter(x=>x.ports.length):[];
- return {snapshot:w.known.snapshot,dispatches:w.known.dispatches,silkCargoes:w.known.silkCargoes,imports:Object.values(w.bridge?.settled||{}).filter(x=>x.status==='delivered'&&x.owner===s.player).slice(-8).reverse(),pendingImports:Object.values(w.bridge?.settled||{}).filter(x=>x.status==='in_transit'&&x.owner===s.player).slice(-8).reverse(),exports:Object.values(w.bridge?.romanExports||{}).filter(x=>x.status==='transferred'&&x.seller===s.player).slice(-8).reverse(),availableImports,embassy:w.embassy?{...w.embassy}:null,conditions:embassyConditions(s)};
+ return {parthiaFront:w.known.parthiaFront||null,snapshot:w.known.snapshot,dispatches:w.known.dispatches,silkCargoes:w.known.silkCargoes,imports:Object.values(w.bridge?.settled||{}).filter(x=>x.status==='delivered'&&x.owner===s.player).slice(-8).reverse(),pendingImports:Object.values(w.bridge?.settled||{}).filter(x=>x.status==='in_transit'&&x.owner===s.player).slice(-8).reverse(),exports:Object.values(w.bridge?.romanExports||{}).filter(x=>x.status==='transferred'&&x.seller===s.player).slice(-8).reverse(),availableImports,embassy:w.embassy?{...w.embassy}:null,conditions:embassyConditions(s)};
+}
+
+// ---------- Parthia between two worlds ----------
+// Parthia exists in both simulations: the Roman campaign models its western
+// court and armies, the eastern world its Iranian and Central Asian frontier.
+// Pressure on one front drains the other. Wars, hostile armies on the eastern
+// borders and lost eastern provinces cost the Roman-side Parthian court
+// manpower and stability; a Roman war against Parthia weakens Parthia's
+// eastern defence. Rome hears of Parthia's eastern troubles through Syria and
+// Armenia, a few months late — not instantly.
+export const PARTHIA_NEWS_MONTHS=4;
+export function easternPressure(h){
+ const own=h.regions.filter(r=>r.owner==='parthia');if(!own.length)return {pressure:0,enemies:[],hostileMen:0,regions:0};
+ const ids=new Set(own.map(r=>r.id)),enemies=[...new Set(h.wars.filter(w=>w.includes('parthia')).flat().filter(f=>f!=='parthia'))];
+ let hostileMen=0;const seen=new Set();
+ for(const r of own)for(const n of [r.id,...neighbours(r.id)]){if(seen.has(n))continue;seen.add(n);
+  for(const a of h.armies)if(a.region===n&&a.men>0&&a.owner!=='parthia'&&(atWar(h,'parthia',a.owner)||(!ids.has(n)&&relation(h,'parthia',a.owner)<=-40)))hostileMen+=a.men}
+ const pressure=Math.min(100,Math.round(enemies.length*12+hostileMen/1000*1.5));
+ return {pressure,enemies,hostileMen,regions:own.length};
+}
+function advanceParthianTwoFronts(s,w){
+ const h=w.state,rome=s.factions?.parthia,east=h.factions?.parthia;if(!rome||!east)return;
+ const front=easternPressure(h),prev=w.parthiaFront||{pressure:0,regions:front.regions,level:0};
+ const lost=Math.max(0,(prev.regions||front.regions)-front.regions);
+ const pressure=Math.min(100,front.pressure+lost*15);
+ // eastern pressure drains the Roman-side Parthian court
+ if(pressure>=15){rome.manpower=Math.max(0,Math.round(rome.manpower-pressure*10));if(pressure>=45&&s.month%3===0)rome.stability=Math.max(0,rome.stability-1)}
+ // a Roman war against Parthia draws eastern troops west
+ const romanWar=(s.wars||[]).some(x=>x.includes('parthia')&&(x.includes('caesar')||x.includes('senate')));
+ if(romanWar){east.manpower=Math.max(0,Math.round(east.manpower-300));if(s.month%3===0)east.stability=Math.max(0,east.stability-1)}
+ const level=pressure>=45?2:pressure>=15?1:0;
+ if(level!==prev.level){const names=front.enemies.map(f=>FACTIONS[f]?.name||[f,f]);
+  const en=level===2?`The Arsacid king is said to be sending troops east against ${names.map(n=>n[0]).join(', ')||'raiders on the Iranian frontier'}; Parthian strength in the west is reduced.`:level===1?`Unrest on Parthia’s eastern frontier${names.length?` (${names.map(n=>n[0]).join(', ')})`:''} is drawing some Arsacid forces away.`:'Parthia’s eastern frontier is reported quiet again.';
+  const zh=level===2?`据闻安息王正发兵东向，抗击${names.map(n=>n[1]).join('、')||'伊朗边境的侵扰者'}；安息在西方的兵力因此削弱。`:level===1?`安息东部边境不靖${names.length?`（${names.map(n=>n[1]).join('、')}）`:''}，牵制了部分安息兵力。`:'据报安息东部边境复归平静。';
+  w.queue.push({arrive:mi(s.year,s.month)+PARTHIA_NEWS_MONTHS,kind:'parthia_front',origin:{year:s.year,month:s.month},en,zh})}
+ w.parthiaFront={pressure,level,enemies:front.enemies,hostileMen:front.hostileMen,regions:front.regions,romanWar};
 }
