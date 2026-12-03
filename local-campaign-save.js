@@ -9,6 +9,7 @@ import {TRADITIONS} from './religious-demographics.js';
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
  if(data.armies.some(army=>!validSeaSupplyCargo(data,army)))return false;
+ if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const current=data.year*12+data.month;
  if(sites.some(site=>site?.marketGoods!==undefined&&(site.type!=='city_state'||!validLocalCityMarket(site.marketGoods,current))))return false;

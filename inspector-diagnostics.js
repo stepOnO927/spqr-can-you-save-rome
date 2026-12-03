@@ -19,6 +19,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
  for(const [i,r] of s.regions.entries()){
   if(!r?.id||regionIds.has(r.id))add('fatal','duplicate-region',`regions[${i}]`,String(r?.id));else regionIds.add(r.id);
   if(!(mode==='han'&&r.owner==null)&&!factionIds.has(r.owner))add('fatal','invalid-owner',`regions[${i}].owner`,String(r.owner));
+  if(r?.ungarrisonedMonths!==undefined&&(!Number.isInteger(r.ungarrisonedMonths)||r.ungarrisonedMonths<0||r.ungarrisonedMonths>6))add('warning','invalid-occupation-absence',`regions[${i}].ungarrisonedMonths`,String(r.ungarrisonedMonths));
  }
  for(const [i,a] of s.armies.entries()){
   if(!a?.id||armyIds.has(a.id))add('fatal','duplicate-army',`armies[${i}]`,String(a?.id));else armyIds.add(a.id);
