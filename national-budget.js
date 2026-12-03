@@ -1,5 +1,5 @@
 import {officeEffects} from './office-system.js';
-import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=94';
+import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=95';
 import {fleetUpkeepDue,isPortBlockaded} from './naval.js?v=109';
 import {productiveEstateRegion} from './local-society.js?v=9';
 
@@ -7,6 +7,7 @@ import {productiveEstateRegion} from './local-society.js?v=9';
 // regional tax/harvest cells. This is a balance abstraction, not a documented
 // revenue figure for 49 BCE. It ends if their home theater is lost.
 const HOME_DOMAINS=new Set(['numidia','mauretania','armenia','parthia','galatia','bosporus']);
+export const WORKSHOP_FULL_RETURN_LIMIT=30;
 
 export function nationalBudget(s,id){
  const f=s.factions[id],owned=s.regions.filter(r=>r.owner===id),units=s.grandMap?new Set(owned.map(r=>r.macro)).size:owned.length;
@@ -18,7 +19,9 @@ export function nationalBudget(s,id){
  const taxFarmingPotential=Math.min(3,Math.ceil(taxFarmingSites/6));
  const taxFarmingIncome=f.tax==='low'?0:taxFarmingPotential;
  const armyUpkeep=troops/1100,officeIncome=offices.treasury,ideaIncome=(effects.treasury||0)+taxFarmingIncome;
- const buildingIncome=buildings.reduce((n,e)=>n+(e.treasury||0),0),buildingUpkeep=buildings.reduce((n,e)=>n+(e.upkeep||0),0),ideaUpkeep=effects.upkeep||0;
+ const workshopCount=owned.filter(r=>r.buildings?.includes('workshop')).length;
+ const workshopMarketLoss=Math.max(0,workshopCount-WORKSHOP_FULL_RETURN_LIMIT);
+ const buildingIncome=buildings.reduce((n,e)=>n+(e.treasury||0),0)-workshopMarketLoss,buildingUpkeep=buildings.reduce((n,e)=>n+(e.upkeep||0),0),ideaUpkeep=effects.upkeep||0;
  const landNet=Math.round(tax-armyUpkeep)+homeIncome+officeIncome+ideaIncome+buildingIncome-buildingUpkeep-ideaUpkeep;
  const navyUpkeep=(s.naval?.fleets||[]).filter(v=>v.owner===id&&Object.values(v.ships||{}).some(Boolean)).reduce((n,v)=>n+fleetUpkeepDue(v),0);
  const tradeImportPaid=(s.naval?.routes||[]).reduce((sum,route)=>sum+(route.last?.buyer===id&&route.last.seller!==id&&route.last.year===s.year&&route.last.month===s.month?route.last.paid||0:0),0);
@@ -43,5 +46,5 @@ export function nationalBudget(s,id){
  const grainCommutation=effects.grainCommutation&&f.food>=35?Math.min(3,Math.max(0,foodNetBeforeCommutation),Math.floor(commutableHarvest)):0;
  const foodNet=foodNetBeforeCommutation-grainCommutation;
  const manpowerNet=Math.round(units*170*(s.grandMap?Math.max(.6,Math.min(1.2,owned.reduce((n,r)=>n+(r.civicSatisfaction??60),0)/Math.max(1,owned.length)/60)):1))+(effects.manpower||0);
- return {tax,armyUpkeep,homeIncome,homeFood,officeIncome,ideaIncome,taxFarmingIncome,taxFarmingPotential,buildingIncome,buildingUpkeep,ideaUpkeep,landNet:landNet+grainCommutation,grainCommutation,navyUpkeep,navalJobs,tradeImportPaid,administrationExpense,reviewExpense,templeExpense,religiousExpense,projectedNet:landNet+grainCommutation-navyUpkeep-navalJobs-administrationExpense-reviewExpense-templeExpense-religiousExpense,foodProduction,troopFood,regionalFood,granaryFood,requisitionLoss,estateFood,seasonalFood,tenantFood,officeFood,ideaFood,buildingFood,foodConsumption,foodNet,manpowerNet,stability:offices.stability+(effects.stability||0)+buildings.reduce((n,e)=>n+(e.stability||0),0),legitimacy:buildings.reduce((n,e)=>n+(e.legitimacy||0),0),foodCapacity:100+units*25+buildings.reduce((n,e)=>n+(e.foodCapacity||0),0)};
+ return {tax,armyUpkeep,homeIncome,homeFood,officeIncome,ideaIncome,taxFarmingIncome,taxFarmingPotential,buildingIncome,buildingUpkeep,workshopCount,workshopMarketLoss,ideaUpkeep,landNet:landNet+grainCommutation,grainCommutation,navyUpkeep,navalJobs,tradeImportPaid,administrationExpense,reviewExpense,templeExpense,religiousExpense,projectedNet:landNet+grainCommutation-navyUpkeep-navalJobs-administrationExpense-reviewExpense-templeExpense-religiousExpense,foodProduction,troopFood,regionalFood,granaryFood,requisitionLoss,estateFood,seasonalFood,tenantFood,officeFood,ideaFood,buildingFood,foodConsumption,foodNet,manpowerNet,stability:offices.stability+(effects.stability||0)+buildings.reduce((n,e)=>n+(e.stability||0),0),legitimacy:buildings.reduce((n,e)=>n+(e.legitimacy||0),0),foodCapacity:100+units*25+buildings.reduce((n,e)=>n+(e.foodCapacity||0),0)};
 }

@@ -50,3 +50,15 @@
 @media(max-width:600px){.dev-figure-person{grid-template-columns:1fr;gap:7px}.dev-figure-person .action{width:100%;min-height:34px}.dev-figure-bio{display:grid;gap:2px}}
 /* Neutral operational limits should not look like another positive bonus. */
 .dev-effect.caveat{background:#e7e1d2;color:#4d554b}
+
+/* The atlas uses a dark selection panel; construction costs must remain legible there. */
+.selection .dev-build-row b{color:#f4e6c8}
+.selection .dev-build-row small{color:#d9d3c2}
+.selection .dev-build-row .action{min-height:32px}
+@media(max-width:700px){
+ .dev-build-row:not(.editor-open){flex-direction:column;align-items:stretch;gap:8px}
+ .dev-build-row>div{min-width:0;width:100%}
+ .dev-build-row b{font-size:13px}
+ .dev-build-row small{font-size:12px;line-height:1.5;overflow-wrap:break-word}
+ .dev-build-row .action{align-self:flex-start;min-height:34px;margin-top:0;font-size:12px}
+}

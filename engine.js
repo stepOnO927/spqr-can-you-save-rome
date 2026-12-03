@@ -5,7 +5,7 @@ import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG} from './characters.js
 import {queueMission,advanceOperations,advanceAgentRequests,advanceCharacters,advanceMissingCommanders,advanceDisputes,battlefieldWound,commandFactor,linkCommanders,relieveIncapacitatedCommanders,publicLeaderClaim,addReport,observeArmies,reportedClaimants,supportClaimant,refreshReportConfidence} from './character-system.js?v=83';
 import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=6';
 import {advanceConspiracies} from './conspiracies.js?v=7';
-import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,settleGranaryReserves,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=94';
+import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,settleGranaryReserves,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=95';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=29';
 import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=46';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=15';
@@ -15,8 +15,8 @@ import {initializeFigures,advanceFigures} from './great-figures.js';
 import {initializeNaval,advanceNaval,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=109';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=7';
 import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=10';
-import {nationalBudget} from './national-budget.js?v=61';
-export {nationalBudget} from './national-budget.js?v=61';
+import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=62';
+export {nationalBudget} from './national-budget.js?v=62';
 export {endCampaign,revealedAchievements} from './achievement-system.js?v=7';
 export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=109';
 export {recruitFigure,figureStatus,figureActive} from './great-figures.js';
@@ -946,13 +946,14 @@ export function aiTurn(s,owner){
     // A smaller wartime command must fund its army through a projected deficit
     // before purchasing optional materials or starting another building.
     const infrastructureReserve=atWar&&outnumbered?Math.max(civilianReserve,24+12*Math.max(0,-budget.projectedNet)):civilianReserve;
+    const workshopSlots=owned.filter(site=>site.buildings.includes('workshop')||site.construction?.buildingId==='workshop').length;
     const foodWorkPending=owned.some(site=>['irrigation','grain-mill'].includes(site.construction?.buildingId));
     const foodProjects=budget.foodNet<0&&f.food<50&&!foodWorkPending?owned.flatMap(site=>['irrigation','grain-mill'].map(id=>({site,b:BUILDINGS.find(b=>b.id===id)})))
       .map(project=>({...project,check:constructionCheck(s,owner,project.site.id,project.b.id)}))
       .filter(project=>project.check.ok)
       .sort((a,b)=>(b.b.effects.food||0)-(a.b.effects.food||0)||adjacent(b.site.id,s).filter(link=>region(s,link.to)?.owner===owner).length-adjacent(a.site.id,s).filter(link=>region(s,link.to)?.owner===owner).length):[];
     const foodProject=foodProjects.find(project=>f.treasury>=project.check.cost+(atWar?Math.max(24,6*Math.max(0,-budget.projectedNet)):12));
-    const workshop=!atWar&&budget.projectedNet<=1&&d.knownMaterial.includes('craft-workshops')&&f.treasury>=42
+    const workshop=!atWar&&budget.projectedNet<=1&&workshopSlots<WORKSHOP_FULL_RETURN_LIMIT&&d.knownMaterial.includes('craft-workshops')&&f.treasury>=42
       ?owned.map(site=>({site,check:constructionCheck(s,owner,site.id,'workshop')})).find(project=>project.check.ok&&f.treasury>=project.check.cost+24):null;
     if(foodProject)startConstruction(s,owner,foodProject.site.id,foodProject.b.id);
     else if(workshop)startConstruction(s,owner,workshop.site.id,'workshop');
@@ -985,7 +986,7 @@ export function aiTurn(s,owner){
           // Road markers help a treasury in need, but buying one in every
           // province after a court is already comfortably solvent compounds
           // passive income without adding a new strategic choice.
-          return (b.id!=='milestone'||constructionNet<25)&&(atWar||usefulPeaceProject(site,b))&&constructionCheck(s,owner,site.id,b.id).ok&&(net>=(atWar?3:1)||financedWarWork)&&(!atWar||(b.effects.treasury||0)>=b.upkeep||frontSite(site)&&['fort','supply-depot','coastal-fort'].includes(b.id));
+          return (b.id!=='milestone'||constructionNet<25)&&(b.id!=='workshop'||workshopSlots<WORKSHOP_FULL_RETURN_LIMIT)&&(atWar||usefulPeaceProject(site,b))&&constructionCheck(s,owner,site.id,b.id).ok&&(net>=(atWar?3:1)||financedWarWork)&&(!atWar||(b.effects.treasury||0)>=b.upkeep||frontSite(site)&&['fort','supply-depot','coastal-fort'].includes(b.id));
         })
         .sort((a,b)=>b.net-a.net||a.b.cost-b.b.cost||a.site.id.localeCompare(b.site.id));
       if(candidates.length)startConstruction(s,owner,candidates[0].site.id,candidates[0].b.id);

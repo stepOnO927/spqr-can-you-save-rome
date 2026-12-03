@@ -1,4 +1,4 @@
-import {nationalBudget} from './national-budget.js?v=61';
+import {nationalBudget} from './national-budget.js?v=62';
 import {expensesThisMonth} from './expense-ledger.js?v=3';
 const number=x=>(Object.is(x,-0)?0:Number(x)).toLocaleString(undefined,{maximumFractionDigits:1});
 export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=null){
@@ -9,7 +9,9 @@ export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=nul
   row('Office income','行政收入',b.officeIncome),row('Ideas: income / upkeep','理念收入／维持费',b.ideaIncome-b.ideaUpkeep),
   b.taxFarmingIncome?row('  of which tax farming','  其中包税制',b.taxFarmingIncome):'',
   b.grainCommutation?row('Requisition grain commuted to cash','征粮折现收入',b.grainCommutation):'',
-  row('Buildings: income / upkeep','建筑收入／维持费',b.buildingIncome-b.buildingUpkeep),row('Fleet upkeep','舰队军费',-b.navyUpkeep),
+  row('Buildings: gross income / upkeep','建筑毛收入／维持费',b.buildingIncome+b.workshopMarketLoss-b.buildingUpkeep),
+  b.workshopMarketLoss?row('Craft market saturation (after 30 workshops)','作坊市场饱和（超过30座）',-b.workshopMarketLoss):'',
+  row('Fleet upkeep','舰队军费',-b.navyUpkeep),
   row('Naval officers','海军官员',-b.navalJobs),row('Administration','行政维持费',-b.administrationExpense),
   b.reviewExpense?row('Provincial tax review','行省税务复核',-b.reviewExpense):'',
   b.templeExpense?row('Egyptian temple revenue guarantees','埃及神庙收入保障',-b.templeExpense):'',

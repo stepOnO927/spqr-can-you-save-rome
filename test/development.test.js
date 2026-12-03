@@ -851,6 +851,55 @@ test('a small peaceful court can invest its thin surplus and sustain a workshop 
  assert.ok(state.factions.bosporus.treasury>=24);
 });
 
+test('national craft market returns fall only after thirty workshops and survive old-save upgrade',()=>{
+ const s=newGrandGame('parthia');s.wars=[];s.player='senate';
+ const owned=s.regions.filter(site=>site.owner==='senate');
+ for(const site of s.regions)if(owned.length<31&&site.owner!=='senate'){site.owner='senate';owned.push(site)}
+ assert.ok(owned.length>=31);
+ s.factions.senate.treasury=1000;s.development.senate.knownMaterial.push('craft-workshops');
+ const base=nationalBudget(s,'senate');
+ for(const site of owned.slice(0,29))site.buildings.push('workshop');
+ const twentyNine=nationalBudget(s,'senate');
+ assert.equal(twentyNine.buildingIncome-base.buildingIncome,58);
+ assert.equal(twentyNine.workshopMarketLoss,0);
+ const quoteBefore=constructionPanel(s,'en',owned[30]);
+ assert.match(quoteBefore,/29 built nationwide; gross income falls to \+1¤\/month from workshop 31/);
+ const queued=upgradeSave(JSON.parse(JSON.stringify(s)));
+ queued.regions.find(site=>site.id===owned[29].id).construction={buildingId:'workshop',owner:'senate',remaining:1};
+ const queuedQuote=constructionPanel(queued,'en',queued.regions.find(site=>site.id===owned[30].id));
+ assert.match(queuedQuote,/29 built nationwide, 1 underway; gross income falls to \+1¤\/month from workshop 31/);
+ assert.match(queuedQuote,/gross treasury income \+1¤ \/ month/);
+ owned[29].buildings.push('workshop');
+ const thirty=nationalBudget(s,'senate');
+ assert.equal(thirty.buildingIncome-twentyNine.buildingIncome,2);
+ assert.equal(thirty.projectedNet-twentyNine.projectedNet,1);
+ const quoteAfter=constructionPanel(s,'zh',owned[30]);
+ assert.match(quoteAfter,/全国已建 30 座；第 31 座起毛收入降为 \+1¤\/月/);
+ let paid=upgradeSave(JSON.parse(JSON.stringify(s)));
+ paid.development.senate.materials.timber=100;
+ const beforePayment=paid.factions.senate.treasury,steadyNet=nationalBudget(paid,'senate').projectedNet;
+ assert.equal(startConstruction(paid,'senate',owned[30].id,'workshop').ok,true);
+ assert.ok(paid.factions.senate.treasury<beforePayment,'the thirty-first workshop must still charge its build cost');
+ paid=upgradeSave(JSON.parse(JSON.stringify(paid)));
+ for(let month=0;month<3;month++)advanceDevelopment(paid);
+ assert.ok(paid.regions.find(site=>site.id===owned[30].id).buildings.includes('workshop'));
+ assert.equal(nationalBudget(paid,'senate').projectedNet,steadyNet,'a paid workshop after saturation adds no recurring surplus');
+ owned[30].buildings.push('workshop');
+ const thirtyOne=nationalBudget(s,'senate');
+ assert.equal(thirtyOne.buildingIncome-thirty.buildingIncome,1);
+ assert.equal(thirtyOne.buildingUpkeep-thirty.buildingUpkeep,1);
+ assert.equal(thirtyOne.projectedNet,thirty.projectedNet);
+ assert.equal(thirtyOne.workshopMarketLoss,1);
+ assert.match(budgetHtml(s,'en'),/Craft market saturation \(after 30 workshops\)/);
+ assert.match(budgetHtml(s,'zh'),/作坊市场饱和（超过30座）/);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(nationalBudget(restored,'senate').projectedNet,thirtyOne.projectedNet);
+ assert.equal(nationalBudget(restored,'senate').workshopMarketLoss,1);
+ restored.player='parthia';
+ aiTurn(restored,'senate');
+ assert.equal(restored.regions.some(site=>site.construction?.buildingId==='workshop'),false,'the AI must not buy a zero-return workshop');
+});
+
 test('Mauretanian AI can learn and adopt a shared North African scout practice only with local support',()=>{
  const makeState=support=>{
   const s=newGrandGame('egypt');s.month=4;s.wars.push(['mauretania','numidia']);s.factions.mauretania.treasury=500;

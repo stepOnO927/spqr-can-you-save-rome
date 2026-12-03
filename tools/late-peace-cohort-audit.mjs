@@ -4,11 +4,15 @@ import {newGrandGame,tick,upgradeSave,nationalBudget} from '../engine.js';
 // Save upgrades every two years include the same migration path used by play.
 const count=Number(process.argv.find(arg=>arg.startsWith('--count='))?.slice(8)??15);
 if(!Number.isInteger(count)||count<1||count>15)throw new Error('Use --count=1..15');
-const seeds=[29,503,2027,...Array.from({length:12},(_,i)=>Math.imul(i+1,0x9e3779b1)>>>0)].slice(0,count);
+const from=Number(process.argv.find(arg=>arg.startsWith('--from='))?.slice(7)??0);
+if(!Number.isInteger(from)||from<0||from>=count)throw new Error('Use --from=0..count-1');
+const duration=Number(process.argv.find(arg=>arg.startsWith('--months='))?.slice(9)??240);
+if(!Number.isInteger(duration)||duration<60||duration>360)throw new Error('Use --months=60..360');
+const seeds=[29,503,2027,...Array.from({length:12},(_,i)=>Math.imul(i+1,0x9e3779b1)>>>0)].slice(from,count);
 for(const seed of seeds){
  let state=newGrandGame('parthia');state.seed=seed;
  const result={seed,turns:[]};
- for(let month=1;month<=240;month++){
+ for(let month=1;month<=duration;month++){
   tick(state);
   if(month%24===0)state=upgradeSave(JSON.parse(JSON.stringify(state)));
   if(month%60!==0)continue;
