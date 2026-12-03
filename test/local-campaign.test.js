@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,issueMilitaryOrder} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,localPeerFactionOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,localPeerFactionOffer,peerTradeTrustNeeded,peerDefenseTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {assignSuccession} from '../characters.js';
 import {localCareerPortraitUrl,localCivicOfficePosition,localRulerPortraitUrl} from '../local-ruler-portrait.js';
@@ -396,7 +396,7 @@ test('funding a neighboring merchant faction changes a later trade decision but 
  assert.equal(validPlayableCampaign(forged),false);
  tick(state);assert.equal(peer.civicCouncil.support,undefined);
  tick(state);
- assert.deepEqual(peer.civicCouncil.support,{from:city.id,until:state.year*12+state.month+12,amount:4});
+ assert.deepEqual(peer.civicCouncil.support,{from:city.id,until:state.year*12+state.month+12,amount:4,kind:'merchants'});
  assert.equal(state.relations[key],baseNeeded-3);
  assert.ok(state.relations[key]<baseNeeded);
  assert.ok(state.relations[key]>=peerTradeTrustNeeded(peer,city.id,state));
@@ -404,11 +404,47 @@ test('funding a neighboring merchant faction changes a later trade decision but 
  assert.ok(receivedMail(state).some(letter=>letter.context?.kind==='local_peer_faction_result'&&letter.context.accepted&&letter.context.amount===4));
  assert.match(localCouncilHtml(state),/Backed merchant council/);
  assert.equal(localPeerFactionOffer(state,peer.id),false,'active foreign backing cannot be stacked');
+ const olderSave=structuredClone(state);delete localEntity(olderSave,peer.id).civicCouncil.support.kind;
+ delete olderSave.localCampaign.peerContacts[peer.id].faction;
+ assert.equal(validPlayableCampaign(olderSave),true,'an older merchant-council save needs no new discriminator');
+ assert.ok(peerTradeTrustNeeded(localEntity(olderSave,peer.id),city.id,olderSave)<baseNeeded);
  assert.equal(localPeerTradeOffer(state,peer.id),true);
  tick(state);tick(state);
  assert.ok(city.peerTradeRights?.[peer.id]>state.year*12+state.month);
  const expired=structuredClone(state);expired.year+=2;
  assert.equal(peerTradeTrustNeeded(localEntity(expired,peer.id),city.id,expired),baseNeeded);
+});
+
+test('a neighboring guard council can favor defense without granting a pact or trade influence',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='massilia'),key=[city.id,peer.id].sort().join(':');
+ peer.ruler.personality='pragmatic';
+ const baseNeeded=peerDefenseTrustNeeded(peer);state.relations[key]=baseNeeded+1;
+ state.factions[city.id].treasury=30;city.treasury=30;
+ assert.match(localCouncilHtml(state),/BACK GUARD COUNCIL/);
+ assert.equal(localPeerFactionOffer(state,peer.id,'guards'),true);
+ assert.equal(localPeerDefenseOffer(state,peer.id),false,'only one envoy may travel');
+ const forged=structuredClone(state);forged.localCampaign.peerFactionOffer.kind='forged';
+ assert.equal(validPlayableCampaign(forged),false);
+ tick(state);tick(state);
+ assert.equal(peer.civicCouncil.support.kind,'guards');
+ assert.equal(state.relations[key],baseNeeded-3);
+ assert.equal(peerTradeTrustNeeded(peer,city.id,state),peerTradeTrustNeeded(peer));
+ assert.ok(peerDefenseTrustNeeded(peer,city.id,state)<=state.relations[key]);
+ assert.ok(receivedMail(state).some(letter=>letter.context?.kind==='local_peer_faction_result'&&letter.context.faction==='guards'&&letter.context.accepted));
+ assert.match(localCouncilHtml(state),/Backed guard council/);
+ const unsupported=structuredClone(state);delete localEntity(unsupported,peer.id).civicCouncil.support;
+ assert.equal(localPeerDefenseOffer(state,peer.id),true);
+ assert.equal(localPeerDefenseOffer(unsupported,peer.id),true);
+ tick(state);tick(state);tick(unsupported);tick(unsupported);
+ assert.ok(city.peerDefenseRights?.[peer.id]>state.year*12+state.month);
+ assert.equal(localEntity(unsupported,city.id).peerDefenseRights?.[peer.id],undefined);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const expired=structuredClone(state);expired.year+=2;
+ assert.equal(peerDefenseTrustNeeded(localEntity(expired,peer.id),city.id,expired),baseNeeded);
+ const corrupt=structuredClone(state);localEntity(corrupt,peer.id).civicCouncil.support.kind='war';
+ assert.equal(validPlayableCampaign(corrupt),false);
 });
 
 test('a refused merchant-faction mission returns escrow and creates no influence',()=>{
