@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newGame,upgradeSave,tick,canFormAlliance,diplomacy} from '../engine.js?v=world-main-merge-1';
+import {newGame,upgradeSave,tick,canFormAlliance,diplomacy,sendInquiry,answerPeaceOffer} from '../engine.js?v=world-main-merge-1';
 import {sendAgreementProposal,answerAgreementProposal,advanceAgreementProposals} from '../agreement-negotiations.js?v=world-main-merge-1';
 import {syncAgreementLetters,receivedMail} from '../epistulae.js?v=world-main-merge-1';
 import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
@@ -102,6 +102,29 @@ test('a playable city may accept a foreign full alliance only while its own coun
  for(let i=0;i<4;i++)step(lapsed);
  assert.equal(lapsed.world.agreementLetters[0].status,'lapsed');
  assert.equal(knownAlliance(lapsed,lapsed.player,'caesar'),false);
+});
+test('a city can conclude peace by sending or accepting a dated offer without theater ownership',()=>{
+ const outgoing=cityFixture(),city=outgoing.player,site=localCampaignCity(outgoing);
+ outgoing.seed=1000003;outgoing.factions.egypt.stability=10;
+ assert.equal(diplomacy(outgoing,city,'egypt','war'),true);
+ const cash=outgoing.factions[city].treasury;
+ assert.equal(sendInquiry(outgoing,city,'egypt','peace').ok,true);
+ assert.equal(site.treasury,outgoing.factions[city].treasury);
+ assert.ok(site.treasury<cash);
+ for(let month=0;month<4;month++)tick(outgoing);
+ assert.equal(outgoing.inquiries[0].peaceSettlement,'concluded');
+ assert.equal(outgoing.wars.some(war=>war.includes(city)&&war.includes('egypt')),false);
+ assert.equal(outgoing.regions.some(region=>region.owner===city),false);
+ const incoming=cityFixture();incoming.seed=1000003;
+ assert.equal(diplomacy(incoming,city,'egypt','war'),true);
+ assert.equal(sendInquiry(incoming,'egypt',city,'peace').ok,true);
+ tick(incoming);tick(incoming);
+ assert.equal(incoming.inquiries[0].status,'awaiting_decision');
+ assert.equal(answerPeaceOffer(incoming,'egypt','accept').ok,true);
+ tick(incoming);tick(incoming);
+ assert.equal(incoming.inquiries[0].peaceSettlement,'concluded');
+ assert.equal(incoming.wars.some(war=>war.includes(city)&&war.includes('egypt')),false);
+ assert.equal(incoming.regions.some(region=>region.owner===city),false);
 });
 
 test('a courier preserves limited military-access terms until a valid reply concludes them',()=>{
