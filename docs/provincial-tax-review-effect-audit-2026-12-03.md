@@ -1,0 +1,9 @@
+# Provincial Tax Review: paid campaign and information audit
+
+The [Cicero passage](https://www.attalus.org/cicero/verres23.html) discusses Sicilian tithe rules, consular inquiry and Verres's alleged changes. The game's recurring review and its numeric effects are interpretations, not measurements from that text. The historical note already makes this distinction.
+
+In Standard Senatorial campaigns, the policy was researched for 25¤ over three months and adopted for 14¤ over two more months through the actual atlas controls. Both English desktop (1440 px) and Chinese phone (390 px) routes saved in month 6 and reloaded. The opening Senate held 70 integrated eligible territories. With high taxes, a matched saved copy without the policy showed the same chosen province losing one extra loyalty and one extra civic satisfaction point in the following month. The policy's separate variable review fee was 6¤ per month, plus its fixed 2¤ upkeep. Switching both copies to normal tax removed the variable fee and left the 2¤ upkeep. Both routes had no page errors or missing assets.
+
+The card previously showed only the `1¤ per 12 eligible territories` formula. The player had to count 70 territories to discover the immediate 6¤ expense. The research and adoption cards now show the current eligible count, the hypothetical high-tax fee and the fee under the current tax setting. They say that holdings, integration and tax policy can change the forecast. The already present national budget preview continues to include the full fee when estimating the monthly balance after adoption.
+
+`node tools/provincial-tax-review-effect-browser-play.mjs` passed in both languages; `node --test test/development.test.js` passed 143 rules; `npm test` passed 806 rules. This verifies one policy and a short saved campaign. It does not establish how long high-tax support lasts in a contested human campaign or certify every Phase XIV effect.

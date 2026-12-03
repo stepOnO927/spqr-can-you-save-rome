@@ -2074,6 +2074,14 @@ test('provincial tax review costs upkeep and only softens high-tax pressure wher
  assert.match(idea.source.url,/verres23\.html/);
  assert.match(developmentPanel(newGrandGame('senate'),'en','idea'),/Provincial Tax Review/);
  assert.match(developmentPanel(newGrandGame('senate'),'zh','idea'),/行省税务复核/);
+ const opening=newGrandGame('senate');
+ const eligible=opening.regions.filter(r=>r.owner==='senate'&&(r.integration??60)>=65).length;
+ const previewFee=Math.ceil(eligible/12);
+ assert.match(developmentPanel(opening,'en','idea'),new RegExp(`At current holdings: ${eligible} eligible territories\\.[\\s\\S]*?projected review expense is 0¤/month`));
+ assert.match(ideasPanel(opening,'zh'),new RegExp(`按当前领土：${eligible} 处符合条件。[\\s\\S]*?预计复核费 0¤／月`));
+ setTax(opening,'senate','high');
+ assert.match(developmentPanel(opening,'en','idea'),new RegExp(`projected review expense is ${previewFee}¤/month`));
+ assert.match(ideasPanel(opening,'zh'),new RegExp(`预计复核费 ${previewFee}¤／月`));
  const s=newGrandGame('senate');s.wars=[];s.factions.senate.treasury=500;
  development(s,'senate').knownIdeas.push(idea.id);
  assert.equal(adoptIdea(s,'senate',idea.id,0).ok,true);
