@@ -116,6 +116,10 @@ test('field scout coordination improves reports without revealing exact troops',
  const idea=IDEAS.find(x=>x.id==='field-reconnaissance');
  assert.match(idea.source.url,/Gallic_War\/2%2A/);
  for(const [lang,label] of [['en','Field Scout Coordination'],['zh','战场斥候编组']])assert.match(developmentPanel(base,lang,'idea'),new RegExp(label));
+ assert.match(developmentPanel(base,'en','idea'),/Scouts and probes: detection chance \+12 percentage points/);
+ assert.match(developmentPanel(base,'en','idea'),/Strength estimates and misinformation risk also improve; reports can still miss/);
+ assert.match(developmentPanel(base,'zh','idea'),/斥候与试探侦察：发现概率 \+12 个百分点/);
+ assert.match(developmentPanel(base,'zh','idea'),/兵力估算误差与误报概率也会降低；仍可能漏报/);
  const outcomes={plain:0,trained:0,narrower:0,trainedMisses:0};
  for(let i=1;i<=128;i++){
   const reports={};
@@ -135,6 +139,24 @@ test('field scout coordination improves reports without revealing exact troops',
  assert.ok(outcomes.trained>outcomes.plain,'coordination should increase detection over seeded encounters');
  assert.ok(outcomes.narrower>0,'some estimates should become narrower');
  assert.ok(outcomes.trainedMisses>0,'training must not make detection certain');
+});
+test('field scout coordination also improves limited-contact probes without certainty',()=>{
+ const base=newGame('senate'),found={plain:0,trained:0,trainedMisses:0,narrower:0};
+ for(let seed=1;seed<=128;seed++){
+  const reports={};
+  for(const kind of ['plain','trained']){
+   const s=structuredClone(base);s.reconSeed=Math.imul(seed,0x9e3779b9)>>>0;
+   if(kind==='trained')development(s,'senate').slots.military[0]='field-reconnaissance';
+   assert.equal(probePositions(s,'italy','cisalpine').ok,true);
+   reports[kind]=latestRecon(s,'senate','cisalpine');
+   if(reports[kind].min!=null)found[kind]++;
+   else if(kind==='trained')found.trainedMisses++;
+  }
+  if(reports.plain.min!=null&&reports.trained.min!=null&&reports.trained.max-reports.trained.min<reports.plain.max-reports.plain.min)found.narrower++;
+ }
+ assert.ok(found.trained>found.plain,'the same policy must affect probes as well as scouts');
+ assert.ok(found.narrower>0,'some probe estimates should narrow');
+ assert.ok(found.trainedMisses>0,'even trained probes can miss an enemy formation');
 });
 test('Numidian mounted scouts require a supportive local base and improve uncertain field reports only after adoption',()=>{
  const s=newGrandGame('numidia'),idea=IDEAS.find(x=>x.id==='numidian-mounted-scouts');
