@@ -17,6 +17,50 @@ test('Massilia is an independent city inside, not the owner of, Narbonensis', ()
   assert.equal(localEntityRevenue(state, 'caesar'), 0);
 });
 
+test('a stronger playable city can incorporate one smaller neighbor without claiming its theater',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'massilia');
+ const city=localEntity(state,'massilia'),target=localEntity(state,'generated:narbo'),theater=region(state,target.theater),owner=theater.owner,other=localEntity(state,'bibracte');
+ assert.equal(localContactQuote(state,target.id,state.player,'incorporation').ok,true);
+ assert.equal(localContactQuote(state,city.id,target.id,'incorporation').ok,false,'a nonplayer local council cannot direct incorporation');
+ target.seed=2000000000;
+ const opening=city.treasury,targetOpening=target.treasury;
+ assert.equal(offerLocalContact(state,target.id,state.player,'incorporation').ok,true);
+ assert.equal(city.treasury,opening-18);assert.equal(state.factions.massilia.treasury,city.treasury);
+ assert.equal(target.pending.escrow,15);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ for(let i=0;i<3;i++)tick(state);
+ assert.equal(target.lastOutcome.accepted,true);assert.equal(target.lastOutcome.payment,15);
+ assert.equal(target.controller,'massilia');assert.equal(target.legalSovereign,'massilia');
+ assert.equal(target.administrativeStatus,'integrated');assert.equal(target.treasury>=targetOpening+15,true);
+ assert.equal(theater.owner,owner);assert.equal(other.controller,other.id);
+ assert.equal(state.factions.massilia.treasury,city.treasury);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const before={city:city.treasury,site:target.treasury,food:city.food};
+ tick(state);
+ assert.deepEqual(target.lastCivicBudget.remitted,{treasury:2,food:1});
+ assert.equal(city.treasury>before.city,true);assert.equal(target.treasury>=before.site,true);
+ assert.equal(city.food>before.food,true);
+ assert.equal(theater.owner,owner);
+ assert.equal(state.mail?.messages?.some(letter=>letter.context?.kind==='local_contact_result'&&letter.context?.proposal==='incorporation'),true);
+});
+
+test('incorporation refusal and changed conditions refund the local payment, not the courier',()=>{
+ for(const changed of [false,true]){
+  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+  startLocalCampaign(state,'massilia');
+  const city=localEntity(state,'massilia'),target=localEntity(state,'generated:narbo'),owner=region(state,target.theater).owner;
+  target.seed=0;assert.equal(offerLocalContact(state,target.id,state.player,'incorporation').ok,true);
+  const paid=city.treasury;if(changed)target.population=city.population*2;
+  for(let i=0;i<3;i++){state.month++;advanceLocalEntities(state)}
+  assert.equal(target.lastOutcome.accepted,false);assert.equal(target.lastOutcome.refunded,15);
+  assert.equal(city.treasury,paid+15);assert.equal(state.factions.massilia.treasury,city.treasury);
+  assert.equal(target.controller,target.id);assert.equal(target.legalSovereign,target.id);
+  assert.equal(region(state,target.theater).owner,owner);
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ }
+});
+
 test('a threatened nonplayer city pays for its own defense envoy and gains finite siege aid',()=>{
  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),owner=region(state,city.theater).owner;
  state.relations[[city.id,peer.id].sort().join(':')]=30;

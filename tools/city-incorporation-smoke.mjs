@@ -1,0 +1,48 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {newGame} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {startLocalCampaign} from '../local-campaign.js?v=world-main-merge-1';
+
+const browser=await chromium.launch({headless:true,...(process.env.SPQR_BROWSER_EXECUTABLE?{executablePath:process.env.SPQR_BROWSER_EXECUTABLE}:{}),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
+page.on('pageerror',error=>errors.push(error.message));
+const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
+const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+const site=state=>state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo');
+try{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'massilia');
+ const target=site(state),theater=state.regions.find(region=>region.id===target.theater),owner=theater.owner;
+ target.seed=2000000000;
+ state.factions.massilia.treasury=100;
+ state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia').treasury=100;
+ await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.evaluate(value=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:value})),state);
+ await page.reload();await page.locator('.local-council').waitFor();
+ await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ const marker=page.locator(`.city-marker[data-city="${target.name[0].toUpperCase()}"]`);
+ await marker.waitFor({state:'visible'});await marker.evaluate(element=>element.click());
+ assert.equal(await page.locator('#tribal-incorporation').isEnabled(),true);
+ await page.locator('#tribal-incorporation').click();
+ await page.locator('#save').click();
+ let current=await saved();
+ assert.equal(site(current).pending?.proposal,'incorporation');
+ assert.equal(site(current).pending?.escrow,15);
+ assert.equal(current.regions.find(region=>region.id===target.theater).owner,owner);
+ await page.locator('.mast a').click();await page.waitForURL(base+'/');
+ for(let month=0;month<4;month++)await page.locator('#step').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ current=await saved();
+ assert.equal(site(current).lastOutcome?.accepted,true);
+ assert.equal(site(current).controller,'massilia');assert.equal(site(current).legalSovereign,'massilia');
+ assert.deepEqual(site(current).lastCivicBudget.remitted,{treasury:2,food:1});
+ assert.equal(current.regions.find(region=>region.id===target.theater).owner,owner);
+ assert.ok(current.mail.messages.some(message=>message.context?.proposal==='incorporation'&&message.context?.accepted));
+ await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ await marker.waitFor({state:'visible'});await marker.evaluate(element=>element.click());
+ assert.match(await page.locator('#command-detail').innerText(),/local council joined|surrounding theater did not transfer/i);
+ assert.equal(errors.length,0,errors.join('\n'));
+ console.log('City incorporation map action, courier, local resources, theater title, save and reply passed');
+}finally{await browser.close()}
