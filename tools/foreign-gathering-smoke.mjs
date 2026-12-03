@@ -42,9 +42,13 @@ try{
   if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('delegate reply failed');
   const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});if(!trip.ok)throw Error('delegate travel failed');
   for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+  const reply=state.mail.messages.find(m=>m.context?.replyTo===invitation.id);reply.courierRisk=0;
+  state.year=Math.floor((reply.arrival-1)/12);state.month=reply.arrival-state.year*12;advanceMail(state);
+  if(reply.delivery!=='received')throw Error('host did not receive the promise');
   state.year=Math.floor((invitation.context.date-1)/12);state.month=invitation.context.date-state.year*12;advanceMail(state);
   const event=state.mail.events.find(e=>e.id==='invitation:'+invitation.id);
   if(event.status!=='held'||!event.attendedCourtGuests?.length)throw Error('court guests did not meet');
+  if(state.world.legend.evidence.filter(e=>e.reference===`gathering:${event.id}:promise`&&e.characterId==='lepidus').length!==1)throw Error('witnessed promise was not recorded');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
   const guest=invitation.context.courtGuests.find(row=>row.id===event.attendedCourtGuests[0]);
   return {id:guest.id,name:guest.name[1]};
@@ -64,6 +68,7 @@ try{
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.cursus.recommendations.at(-1).sourceId,'lepidus');
  assert.equal(saved.world.cursus.recommendations.at(-1).status,'pending');
+ assert.equal(saved.world.legend.evidence.filter(e=>e.kind==='kept_commitment'&&e.characterId==='lepidus').length,1);
  const missed=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail,replyToLetter}]=await Promise.all([
    import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
@@ -87,6 +92,7 @@ try{
  const missedSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(missedSave.mail.events.find(e=>e.noShow==='guest').status,'missed');
  assert.equal(missedSave.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
+ assert.equal(missedSave.world.legend.evidence.filter(e=>e.kind==='kept_commitment').length,0);
  assert.deepEqual(errors,[]);
- console.log('Held and missed foreign gatherings preserve real attendance, contacts, referrals and a delivered but unmet promise.');
+ console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals, a witnessed kept promise and a delivered but unmet promise.');
 }finally{await browser.close()}

@@ -1065,6 +1065,13 @@ export function advanceMail(s, actions = {}) {
         const relation=pair(s.player,hostFaction);s.relations[relation]=Math.min(100,(s.relations[relation]||0)+2);
         rememberPersonalEvent(s,host.id,s.player,'shared_gathering',2);
         rememberPersonalEvent(s,participant.id,hostFaction,'shared_gathering',2);
+        // An accepted promise is witnessed only if its answer reached the host
+        // and the named guest actually appeared. Reputation stays audience-bound.
+        if(['accept','representative','private_meeting'].includes(original?.responses?.[0]?.choice)&&
+          mail.messages.some(reply=>reply.context?.replyTo===event.letterId&&reply.senderFaction===s.player&&reply.recipient===hostFaction&&reply.delivery==='received')){
+          const venue=s.regions.find(r=>r.id===event.venue)?.name||[event.venue,event.venue];
+          recordLegendEvidence(s,participant.id,'kept_commitment',{reference:`gathering:${event.id}:promise`,audiences:[hostFaction,s.player],detail:[`Kept a promised visit at ${venue[0]}.`,`在${venue[1]}履行赴约承诺。`]});
+        }
         if(original?.context?.activity?.[0]==='Scholarly exchange and introductions'){
           const venue=s.regions.find(r=>r.id===event.venue)?.name||[event.venue,event.venue];
           recordLegendEvidence(s,host.id,'scholarship',{reference:`gathering:${event.id}:host`,audiences:[hostFaction,s.player],detail:[`Hosted a scholarly exchange at ${venue[0]}.`,`在${venue[1]}主持学术交流。`]});

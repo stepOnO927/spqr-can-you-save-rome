@@ -10,7 +10,7 @@ import {advanceMailReports} from '../mail-reports.js';
 import {initializeCursus,knownForeignOfficial,reportedOfficialName,officialKnowledge,contactOfficial,requestRecommendation} from '../cursus-honorum.js';
 import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-memory.js';
 import {checkAgreement} from '../agreements.js';
-import {advanceLegend,earnedEpithets} from '../legend.js';
+import {advanceLegend,earnedEpithets,legendDossier,legendName} from '../legend.js';
 
 const at=(state,index)=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
 function invited(year=null){
@@ -108,14 +108,21 @@ test('a delegate can travel by the normal route and a completed gathering affect
  assert.equal(state.world.characters.lepidus.location,'egypt');assert.equal(state.world.characters.lepidus.travel,undefined);
  state=upgradeSave(structuredClone(state));letter=state.mail.messages.find(m=>m.id===letter.id);
  const prior=structuredClone(state.world.cursus.contacts.find(c=>c.id==='cleopatra'));
+ const arrivedReply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);
+ at(state,arrivedReply.arrival);advanceMail(state);assert.equal(arrivedReply.delivery,'received');
  at(state,date);advanceMail(state);
  const event=state.mail.events.find(e=>e.id===eventId),bond=state.world.personalRelations['cleopatra:lepidus'];
  assert.equal(event.status,'held');assert.equal(bond.meetings,1);assert.equal(bond.trust,1);
+ const promise=state.world.legend.evidence.find(e=>e.reference===`gathering:${eventId}:promise`);
+ assert.equal(promise?.characterId,'lepidus');assert.equal(promise.kind,'kept_commitment');
+ assert.deepEqual(new Set(promise.knownBy),new Set(['caesar','egypt']));
+ advanceMail(state);assert.equal(state.world.legend.evidence.filter(e=>e.reference===promise.reference).length,1);
+ advanceLegend(state);assert.equal(earnedEpithets(state,'lepidus').some(e=>e.key==='reliable'),false);
  assert.equal(state.relations['caesar:egypt'],2);assert.equal(state.world.cursus.contacts.find(c=>c.id==='cleopatra').trust,37);
  const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra');
  assert.equal(contact.relationship.familiarity,(prior.relationship.familiarity??prior.trust+10)+3);
  assert.equal(contact.relationship.respect,(prior.relationship.respect??40)+1);
- assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),3);
+ assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),2+1-(date-arrivedReply.arrival)/120);
  assert.equal(personalMemoryAdjustment(state,'lepidus','egypt'),2+event.attendedCourtGuests.length);
  state.relations['caesar:egypt']=8;
  const withoutMemory=structuredClone(state);withoutMemory.world.politicalMemories=[];
@@ -169,6 +176,49 @@ test('a missed scholarly gathering creates no public scholarship evidence',()=>{
  assert.equal((state.world.legend?.evidence||[]).filter(e=>e.reference?.startsWith(`gathering:invitation:${letter.id}:`)).length,0);
 });
 
+test('three separately witnessed promises earn a local reliable reputation without making it universally known',()=>{
+ let {state,letter}=invited();
+ for(let visit=1;visit<=3;visit++){
+  const answer=replyToLetter(state,letter.id,'accept',{});
+  assert.equal(answer.ok,true,`visit ${visit}: ${answer.reason||'unknown'}`);
+  const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);reply.courierRisk=0;
+  at(state,reply.arrival);advanceMail(state);assert.equal(reply.delivery,'received');
+  // The named guest reaches the actual venue after the answer arrives.
+  state.world.characters.caesar.location='egypt';state.world.characters.caesar.travel=null;
+  state.armies.find(a=>a.characterId==='caesar').region='egypt';
+  at(state,letter.context.date);advanceMail(state);
+  assert.equal(state.mail.events.find(e=>e.letterId===letter.id).status,'held');
+  advanceLegend(state);
+  const evidence=state.world.legend.evidence.filter(e=>e.characterId==='caesar'&&e.kind==='kept_commitment');
+  assert.equal(evidence.length,visit);
+  assert.equal(earnedEpithets(state,'caesar','egypt').some(e=>e.key==='reliable'),visit===3);
+  assert.equal(earnedEpithets(state,'caesar','parthia').some(e=>e.key==='reliable'),false);
+  state=upgradeSave(structuredClone(state));
+  if(visit===3)break;
+  state.world.characters.caesar.location='cisalpine';
+  state.armies.find(a=>a.characterId==='caesar').region='cisalpine';
+  state.year+=1;state.month=6;advanceMail(state);
+  letter=state.mail.messages.find(m=>m.context?.foreign===true&&m.context?.kind==='banquet'&&m.delivery==='traveling'&&m.context.date>state.year*12+state.month);
+  assert.ok(letter,'a later year can bring a separate invitation');
+  at(state,letter.arrival);advanceMail(state);
+ }
+ assert.match(legendName(state,'caesar','zh','egypt'),/守信者/);
+ assert.equal(legendDossier(state,'caesar','egypt').principal?.support.length,3);
+ assert.doesNotMatch(legendName(state,'caesar','zh','parthia'),/守信者/);
+ assert.equal(upgradeSave(structuredClone(state)).world.legend.evidence.filter(e=>e.characterId==='caesar'&&e.kind==='kept_commitment').length,3);
+});
+
+test('an arrived guest without a delivered acceptance makes contact but cannot earn a kept-promise reputation',()=>{
+ const {state,letter}=invited();
+ assert.equal(replyToLetter(state,letter.id,'accept',{}).ok,true);
+ const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);reply.courierRisk=1;
+ at(state,reply.arrival);advanceMail(state);assert.equal(reply.delivery,'lost');
+ state.world.characters.caesar.location='egypt';state.armies.find(a=>a.characterId==='caesar').region='egypt';
+ at(state,letter.context.date);advanceMail(state);
+ assert.equal(state.mail.events.find(e=>e.letterId===letter.id).status,'held');
+ assert.equal(state.world.legend.evidence.filter(e=>e.kind==='kept_commitment').length,0);
+});
+
 test('declining is remembered only if the return courier reaches the host, and the memory fades',()=>{
  let {state,letter}=invited();assert.equal(replyToLetter(state,letter.id,'decline',{}).ok,true);
  const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);assert.match(reply.body[0],/cannot attend/);
@@ -194,6 +244,7 @@ test('an accepted but unattended foreign gathering becomes a remembered unmet co
  at(state,letter.context.date);advanceMail(state);
  const event=state.mail.events.find(e=>e.letterId===letter.id);
  assert.equal(event.status,'missed');assert.equal(event.noShow,'guest');
+ assert.equal((state.world.legend?.evidence||[]).filter(e=>e.kind==='kept_commitment').length,0);
  assert.ok(politicalMemoryAdjustment(state,'egypt','caesar')<-1);
  assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
  advanceMail(state);assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
