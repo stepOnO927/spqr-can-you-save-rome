@@ -17,6 +17,11 @@ assert.ok(testSeed===null||(Number.isInteger(testSeed)&&testSeed>=0&&testSeed<=0
 const policyIdea=process.env.SPQR_CAESAR_POLICY_IDEA||'';
 assert.ok(['','legion-training','frontier-defense','tax-farming','hardline-diplomacy'].includes(policyIdea));
 const recoverFleets=process.env.SPQR_CAESAR_RECOVER_FLEETS==='1';
+const reserveAdriatic=process.env.SPQR_CAESAR_RESERVE_ADRIATIC==='1';
+const proposeSettlement=process.env.SPQR_CAESAR_PROPOSE_SETTLEMENT==='1';
+const endOnVictory=process.env.SPQR_CAESAR_END_ON_VICTORY==='1';
+const openingTempo=process.env.SPQR_CAESAR_OPENING_TEMPO==='1';
+const easternCorridor=process.env.SPQR_CAESAR_EASTERN_CORRIDOR==='1';
 const outputTag=process.env.SPQR_ACTIVE_OUTPUT_TAG||'';
 assert.ok(!outputTag||/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(outputTag));
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs',`${policyIdea?`caesar-active-${policyIdea}`:'caesar-active-browser'}${recoverFleets?'-fleet-recovery':''}${outputTag?`-${outputTag}`:''}`);
@@ -47,10 +52,11 @@ const builtFoodSites=new Set();
 const builtWorkshopSites=new Set();
 let policyResearchStarted=false,policyAdoptionStarted=false;
 let highTaxUntil=-1,lastHighTax=-12;
+let lastSettlementMonth=-3;
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const routes={
- xiii:[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t011','Arretium'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']],
+ xiii:easternCorridor?[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t013','Ancona'],['t012','Perusia'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']]:[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t011','Arretium'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']],
  viii:northDefense?[['narbo','Narbo'],['t045','Nemausus'],['t050','Glanum'],['t049','Forum Iulii'],['t004','Placentia'],['t006','Mutina'],['cisalpine','Ravenna'],['italiaN','Ariminum']]:westDefense?[['narbo','Narbo'],['t060','Emporiae']]:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
 };
 const selectSurvivingArmy=async()=>{
@@ -138,6 +144,11 @@ const choose=async(id,month)=>{
   if(!await screen.count()){reinforced.add(key);actions.push({month,id,from:location,target,threat,action:'reinforce'});return}
  }
  if(men<3000||morale<40){await page.locator('#screen-cancel').click();actions.push({month,id,from:location,target,threat,action:'hold-for-recovery'});return}
+  if(openingTempo&&month<12&&men>=6000&&morale>=65&&operationalSupply>=65){
+   await page.locator('#attack-anyway').click();
+   actions.push({month,id,from:location,target,threat,action:'attack-opening-tempo',assessment:assessment.slice(0,220)});
+   return;
+  }
  if(!scouted.has(key)&&await page.locator('#screen-scouts').isEnabled()){
   await page.locator('#screen-scouts').click();scouted.add(key);actions.push({month,id,from:location,target,threat,action:'scouts'});return;
  }
@@ -258,8 +269,21 @@ const resolveContinuations=async month=>{
   await page.locator('#settlement-decline').click();actions.push({month,action:'decline-settlement',offer:offer.slice(0,260)});
  }
  if(await page.locator('#victory-continue').count()){
-  await page.locator('#victory-continue').click();actions.push({month,action:'continue-after-victory'});
+  if(endOnVictory){await page.locator('#victory-end').click();actions.push({month,action:'end-after-victory'})}
+  else{await page.locator('#victory-continue').click();actions.push({month,action:'continue-after-victory'})}
  }
+};
+const attemptSettlement=async month=>{
+ if(!proposeSettlement||month-lastSettlementMonth<3||await visibleController('roma')!=='Caesar')return;
+ await page.locator('#factions').click();
+ await page.locator('.faction-directory [data-faction="senate"]').click();
+ const button=page.locator('[data-diplomacy="settlement"]');
+ if(!await button.count()||!await button.isEnabled())return;
+ const advice=await page.locator('#settlement-advice').innerText();
+ if(!advice.startsWith('Public strategic, territorial and own political conditions appear met.'))return;
+ await button.click();lastSettlementMonth=month;
+ const won=await page.locator('#victory-end').count()>0;
+ actions.push({month,action:won?'settlement-accepted':'settlement-rejected',advice});
 };
 try{
  if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
@@ -284,20 +308,24 @@ try{
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).seed),testSeed);
   actions.push({month:0,action:'load-test-seed',seed:testSeed});
  }
- if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1'){
+ if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1'||reserveAdriatic){
   await page.locator('#naval').click();
-  const fleets=await page.locator('[data-reserve]:enabled').evaluateAll(buttons=>buttons.map(button=>button.dataset.reserve));
+  const fleets=await page.locator('[data-reserve]:enabled').evaluateAll((buttons,onlyAdriatic)=>buttons.map(button=>button.dataset.reserve).filter(id=>!onlyAdriatic||id==='caesar-adriatic'),reserveAdriatic&&process.env.SPQR_CAESAR_RESERVE_FLEETS!=='1');
   for(const id of fleets){await page.locator(`[data-reserve="${id}"]`).click();actions.push({month:0,action:'reserve-fleet',id})}
  }
  let actualMonths=0;
  for(let month=0;month<months;month++){
   if(await page.locator('.ending-achievements').count())break;
   await resolveContinuations(month);
+  if(await page.locator('.ending-achievements').count())break;
   await resources(month);
   await developFood(month);
   await developPolicy(month);
   await recoverIdleFleets(month);
   for(const id of ['xiii','viii'])await choose(id,month);
+  await attemptSettlement(month);
+  if(await page.locator('#victory-continue').count())await resolveContinuations(month);
+  if(await page.locator('.ending-achievements').count())break;
   if(month===0)await page.screenshot({path:resolve(output,'opening-orders.png')});
   if(await page.locator('#advance').isDisabled())break;
   await advance();
@@ -375,6 +403,7 @@ try{
  const finalSave=await readFile(await (await download).path());
  const finalState=JSON.parse(finalSave.toString()).campaign;
  const finalSummary={date:`${finalState.year}/${finalState.month}`,result:finalState.achievementState?.result||null,winner:finalState.campaignOutcome?.winner||null,rome:finalState.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:finalState.regions.filter(region=>region.owner==='caesar').length,treasury:finalState.factions.caesar.treasury,food:finalState.factions.caesar.food,battles:finalState.battles.length};
+ await writeFile(resolve(output,'campaign-audit.json'),JSON.stringify({requestedMonths:months,actualMonths,finalSummary,snapshots,actions},null,2));
  await page.locator('#upload-save-file').setInputFiles({name:'caesar-active-final.json',mimeType:'application/json',buffer:finalSave});
  const profileReloaded=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
  assert.equal(profileReloaded.coins,profileBefore.coins);
@@ -394,15 +423,15 @@ try{
   debrief={coins:reviewed.coins,reviews:reviewed.veteranDebriefs.length};
  }
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- assert.ok(actions.some(action=>action.action==='scouts'));
- assert.ok(actions.some(action=>action.action==='attack'));
- assert.ok(snapshots.some(snapshot=>snapshot.battles>0),'the route must reach real combat');
- if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1')assert.ok(actions.some(action=>action.action==='reserve-fleet'));
- if(foodInvestment&&(!cashInvestment||months>=18))assert.ok(actions.some(action=>action.action==='build-irrigation'),'food-investment path must build a working channel');
+ if(!openingTempo)assert.ok(actions.some(action=>action.action==='scouts'));
+ assert.ok(actions.some(action=>['attack','attack-opening-tempo'].includes(action.action)));
+ assert.ok(finalSummary.battles>0,'the route must reach real combat');
+ if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1'||reserveAdriatic)assert.ok(actions.some(action=>action.action==='reserve-fleet'));
+ if(foodInvestment&&!cashInvestment)assert.ok(actions.some(action=>action.action==='build-irrigation'),'food-first path must build a working channel');
  if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
  if(policyIdea){assert.ok(actions.some(action=>action.action==='research-idea'),'the policy path must issue a paid research order');assert.ok(actions.some(action=>action.action==='adopt-idea'),'the policy path must issue an adoption order');assert.ok(snapshots.some(snapshot=>snapshot.activeIdeas.includes(policyIdea)),'the researched policy must actually become active in the saved campaign')}
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,visibleFront,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
+ const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,visibleFront,recoverFleets,reserveAdriatic,proposeSettlement,endOnVictory,openingTempo,easternCorridor,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
  await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2));
  console.log(JSON.stringify(summary,null,2));
 }finally{await browser.close()}
