@@ -6,6 +6,7 @@ import {resolve,extname,sep} from 'node:path';
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs','sea-graticule-review');
 await mkdir(output,{recursive:true});
 const grid=(await import('../sea-graticule.js')).default;
+const fineGrid=(await import('../sea-graticule-fine.js')).default;
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader']});
 try{
  for(const language of ['en','zh']){
@@ -37,14 +38,18 @@ try{
   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&!map.isMoving()});
   await page.screenshot({path:resolve(output,`basin-${language}-after.png`)});
   assert.ok(layers.every(layer=>layer.maxzoom===6),JSON.stringify(layers));
-  assert.match(await page.locator('#map-mode-note').innerText(),language==='zh'?/现代5°海上经纬网/:/modern 5° sea grid/);
+  assert.ok(fineGrid.features.length>grid.features.length);
+  assert.match(await page.locator('#map-mode-note').innerText(),language==='zh'?/现代5°.*现代1°海上经纬网/:/modern 5° sea grid.*1° grid close up/);
   await page.locator('#atlas-focus').click();
   for(const mode of ['terrain','military','maritime']){
    await page.locator('#map-mode').selectOption(mode);
-   assert.match(await page.locator('#map-mode-note').innerText(),language==='zh'?/现代5°海上经纬网/:/modern 5° sea grid/,`${mode} must explain the overview grid`);
+   assert.match(await page.locator('#map-mode-note').innerText(),language==='zh'?/现代5°.*现代1°海上经纬网/:/modern 5° sea grid.*1° grid close up/,`${mode} must explain both scales`);
   }
+  await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[16.5,42.5],zoom:8.25})});
+  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.areTilesLoaded()&&!map.isMoving()});
+  assert.deepEqual(await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return [map.getLayer('sea-graticule-fine')?.minzoom,map.getLayoutProperty('sea-graticule-fine','visibility')||'visible'] }),[6,'visible']);
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  console.log(JSON.stringify({language,features:grid.features.length,errors,missing}));
+  console.log(JSON.stringify({language,features:grid.features.length,fineFeatures:fineGrid.features.length,errors,missing}));
   await page.close();
  }
 }finally{await browser.close()}

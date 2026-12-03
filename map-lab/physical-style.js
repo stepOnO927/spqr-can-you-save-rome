@@ -1,6 +1,7 @@
 import land from '../mediterranean-land.js?v=8';
 import ocean from '../mediterranean-ocean.js?v=8';
 import seaGraticule from '../sea-graticule.js?v=1';
+import seaGraticuleFine from '../sea-graticule-fine.js?v=1';
 import caspian from '../caspian-sea.js?v=1';
 import {realCoastline} from '../coastline.js?v=3';
 import rivers from '../mediterranean-rivers.js';
@@ -52,6 +53,7 @@ export const physicalStyle={
   land:{type:'geojson',data:land,attribution:'Shorelines: GSHHG 2.3.7, Wessel and Smith, LGPL'},
   ocean:{type:'geojson',data:ocean},
   'sea-graticule':{type:'geojson',data:seaGraticule,attribution:'Modern five-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
+  'sea-graticule-fine':{type:'geojson',data:seaGraticuleFine,attribution:'Modern one-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
   caspian:{type:'geojson',data:caspian,attribution:'Caspian Sea: Natural Earth 1:10m marine geography polygons v5.1.2, public domain'},
   coastline:{type:'geojson',data:coastline},
   elevation:{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:4,maxzoom:5,bounds:[-20,18,60,58],attribution:terrainAttribution},
@@ -126,8 +128,8 @@ export const physicalStyle={
   {id:'egypt-contours-major',type:'line',source:'egypt-contours',minzoom:8.25,filter:['>=',['get','height'],50],paint:{'line-color':'#785f49','line-width':['interpolate',['linear'],['zoom'],8.25,.7,9.2,1.05],'line-opacity':.2}},
   // Modern DEM elevation creates the contour shapes; the sparse source
   // polygons can look angular at this scale, so keep their lines secondary.
-  {id:'italy-contours-minor',type:'line',source:'italy-contours',minzoom:8.3,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],8.3,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.26]}},
-  {id:'italy-contours-major',type:'line',source:'italy-contours',minzoom:8.3,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],8.3,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.34]}},
+  {id:'italy-contours-minor',type:'line',source:'italy-contours',minzoom:7,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],7,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],7,.14,9.2,.26]}},
+  {id:'italy-contours-major',type:'line',source:'italy-contours',minzoom:7,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],7,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],7,.2,9.2,.34]}},
   {id:'aegean-contours-minor',type:'line',source:'aegean-contours',minzoom:8.3,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],8.3,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.26]}},
   {id:'aegean-contours-major',type:'line',source:'aegean-contours',minzoom:8.3,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],8.3,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.34]}},
   {id:'land-wash',type:'fill',source:'land',paint:{'fill-color':'#d6d2b2','fill-opacity':.08}},
@@ -157,10 +159,11 @@ export const physicalStyle={
   {id:'control',type:'fill',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'fill-color':['match',['get','id'],'gaul','#ad4d3d','narbo','#ad4d3d','italy','#b0a480','greece','#778994','sicilia','#778994','hispania','#778994','asia','#778994','syria','#778994','africa','#778994','#aa9c75'],'fill-opacity':['interpolate',['linear'],['zoom'],6,.30,7,.18,8.5,0]}},
   {id:'province-outline',type:'line',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'line-color':'#f1deb0','line-opacity':['interpolate',['linear'],['zoom'],6,.72,7,.4,8.5,0],'line-width':1.25}},
   {id:'sea-final',type:'fill',source:'ocean',paint:{'fill-color':'#2b626d','fill-opacity':1}},
-  // The grid orients the broad basin, then vanishes before local military and
-  // shoreline inspection. Its segments end at the same modern sea mask.
+  // Sparse and fine coordinate grids orient the basin at their respective
+  // scales; both end at the same modern sea mask.
   {id:'sea-graticule-minor',type:'line',source:'sea-graticule',maxzoom:6,filter:['==',['get','major'],false],paint:{'line-color':'#c8ddd1','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],4,.25,5.5,.12,6,0],'line-dasharray':[2,5]}},
   {id:'sea-graticule-major',type:'line',source:'sea-graticule',maxzoom:6,filter:['==',['get','major'],true],paint:{'line-color':'#c8ddd1','line-width':.75,'line-opacity':['interpolate',['linear'],['zoom'],4,.27,5.5,.13,6,0],'line-dasharray':[3,4]}},
+  {id:'sea-graticule-fine',type:'line',source:'sea-graticule-fine',minzoom:6,paint:{'line-color':'#d5e0cf','line-width':['interpolate',['linear'],['zoom'],6,.45,8,.65,9,.8],'line-opacity':['interpolate',['linear'],['zoom'],6,0,7,.1,8,.12,9,.15],'line-dasharray':[2,6]}},
   // The Caspian is inland water and absent from the Mediterranean L1 ocean
   // mask. Draw its sourced shore separately so it cannot read as grey land.
   {id:'caspian-water',type:'fill',source:'caspian',paint:{'fill-color':'#2b626d','fill-opacity':1}},

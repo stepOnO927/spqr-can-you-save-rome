@@ -1,4 +1,4 @@
-// Clip a five-degree modern coordinate grid to the same GSHHG ocean mask
+// Clip a modern coordinate grid to the same GSHHG ocean mask
 // already used by the playable atlas. It is orientation art, not a claim
 // about ancient navigation, coastlines, territorial borders or sea depth.
 import {writeFile,mkdir} from 'node:fs/promises';
@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import ocean from '../mediterranean-ocean.js';
 
 const output=resolve(process.argv[2]||'sea-graticule.js');
+const step=Number(process.env.SPQR_GRID_STEP||5);
+if(![1,5].includes(step))throw Error('SPQR_GRID_STEP must be 1 or 5');
 const bounds={west:-20,east:60,south:18,north:58};
 const polygons=ocean.features.map(feature=>{
  const rings=feature.geometry.coordinates;
@@ -43,7 +45,7 @@ function seaIntervals(axis,value){
 }
 const features=[];
 for(const [axis,start,end,otherStart,otherEnd] of [[0,-15,55,bounds.south,bounds.north],[1,20,55,bounds.west,bounds.east]]){
- for(let value=start;value<=end;value+=5){
+ for(let value=start;value<=end;value+=step){
   for(const [low,high] of seaIntervals(axis,value)){
    const a=Math.max(low,otherStart),b=Math.min(high,otherEnd);
    if(b-a<.04)continue;
