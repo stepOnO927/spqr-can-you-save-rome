@@ -1526,6 +1526,48 @@ test('grain stores move real food rather than creating a monthly harvest',()=>{
  assert.equal(region(captured,sites[1].id).grainReserve,0);
 });
 
+test('new military depots receive real grain before older rear stores monopolize deposits',()=>{
+ const s=newGrandGame('senate'),sites=s.regions.filter(r=>r.owner==='senate'&&['plain','hills','urban'].includes(r.terrain)).slice(0,5);
+ assert.equal(sites.length,5);
+ for(const [index,site] of sites.entries()){site.buildings=[index<3?'granary':'supply-depot'];site.grainReserve=0}
+ const food=s.factions.senate,total=()=>food.food+sites.reduce((sum,site)=>sum+site.grainReserve,0);
+ food.food=30;assert.equal(settleGranaryReserves(s,'senate'),0);
+ food.food=31;const before=total();assert.equal(settleGranaryReserves(s,'senate'),6);
+ assert.equal(total(),before);assert.equal(food.food,25);
+ assert.deepEqual(sites.map(site=>site.grainReserve),[2,0,0,2,2]);
+ food.food=31;assert.equal(settleGranaryReserves(s,'senate'),6);
+ assert.deepEqual(sites.map(site=>site.grainReserve),[4,2,2,2,2]);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(sites.map(site=>region(restored,site.id).grainReserve),[4,2,2,2,2]);
+ const first=sites[0];food.food=-5;assert.equal(settleGranaryReserves(s,'senate'),5);
+ assert.equal(food.food,0);assert.equal(first.grainReserve,0);
+ const depot=BUILDINGS.find(item=>item.id==='supply-depot');
+ assert.equal(depot.source.title,'Caesar, Civil Wars 1.48–49');
+ for(const [lang,pattern] of [['en',/national pool may fall to 25/],['zh',/全国存粮可降至25/]])assert.match(constructionPanel(restored,lang,region(restored,sites[4].id)),pattern);
+});
+
+test('paid supply research and construction create a stocked depot in a continuing grand campaign',()=>{
+ const s=newGrandGame('egypt'),d=development(s,'egypt'),f=s.factions.egypt;
+ f.treasury=500;
+ assert.equal(researchInnovation(s,'egypt','material','barracks-design').ok,true);
+ months(s,3);assert.ok(d.knownMaterial.includes('barracks-design'));
+ assert.equal(researchInnovation(s,'egypt','material','supply-organization').ok,true);
+ months(s,3);assert.ok(d.knownMaterial.includes('supply-organization'));
+ const site=s.regions.find(r=>r.owner==='egypt'&&['plain','hills','urban'].includes(r.terrain)&&!r.construction&&!r.buildings.includes('supply-depot'));
+ assert.ok(site);
+ const before=f.treasury;
+ assert.equal(startConstruction(s,'egypt',site.id,'supply-depot').ok,true);
+ assert.ok(f.treasury<before);
+ months(s,3);assert.ok(site.buildings.includes('supply-depot'));
+ site.grainReserve=0;f.food=31;
+ const total=f.food+site.grainReserve;
+ assert.equal(settleGranaryReserves(s,'egypt'),2);
+ assert.equal(f.food+site.grainReserve,total);
+ assert.equal(site.grainReserve,2);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(region(restored,site.id).grainReserve,2);
+});
+
 test('a constructed warehouse stores real local grain and transfers its stock on capture',()=>{
  const s=newGrandGame('egypt'),site=region(s,'egypt'),f=s.factions.egypt;
  development(s,'egypt').knownMaterial.push('warehouse-management');
@@ -1997,8 +2039,8 @@ test('each constructed building has its own bilingual encyclopedia entry and his
   english.add(building.context[0]);chinese.add(building.context[1]);
  }
  const s=newGrandGame('senate'),en=developmentPanel(s,'en','material'),zh=developmentPanel(s,'zh','material');
- assert.match(en,/A game depot stores and contributes finite food/);
- assert.match(zh,/游戏军需仓储存并提供有限粮食/);
+ assert.match(en,/A paid game depot transfers real food into a finite local reserve/);
+ assert.match(zh,/付费建造的军需仓把真实粮食转入有限的地方储备/);
 });
 
 test('Republican-era source corrections retain save IDs and avoid later public-library claims',()=>{

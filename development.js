@@ -218,7 +218,7 @@ const buildingEntries={
  aqueduct:['Aqua Marcia predates Caesar’s civil war. This local aqueduct improvement requires an actual water site and construction materials, then adds food and loyalty; it is an adaptation of existing engineering.','马尔基亚水道早于凯撒内战。此项地方渡槽改进须有水源并投入建筑材料，建成后增加粮食和忠诚；它是已有工程的地方改造。'],
  sewer:['The Cloaca Maxima was altered across many periods. A costly urban sewer here offers modest civic and character-health effects and room for more residents, with maintenance. The capacity bonus is a game value, not evidence of a measured ancient population limit or modern sanitation.','罗马大下水道在不同时期多次改造。这里昂贵的城市下水道带来有限的城市、人物健康和居民容纳效果，并需维护。容量加成是游戏数值，不代表古代城市有实测人口上限，也不能等同于现代卫生系统。'],
  'training-camp':['Cicero recalls exercise on the Campus Martius and in camps. A designated local practice ground improves the morale of recruits trained there, but its recurring expense and numerical gain are game choices.','西塞罗回忆战神广场和军营中的操练。划定的地方训练场提高在当地招募者的士气，但持续费用和具体增益属于游戏设定。'],
- 'supply-depot':['Republican military granaries are attested in Hispania. A game depot stores and contributes finite food and becomes a real supply-network source for nearby armies; it does not conjure supplies across enemy territory.','西班牙发现了共和国时期的军用粮仓。游戏军需仓储存并提供有限粮食，也成为附近军队真实补给网的来源；它不会隔着敌境凭空运粮。'],
+ 'supply-depot':['Caesar describes Afranius gathering grain at Ilerda while floods broke the bridges and disrupted Caesar’s supplies. Republican military granaries are also attested archaeologically in Hispania. A paid game depot transfers real food into a finite local reserve and supports the land supply network only while stocked; its rates are game values.','凯撒记载阿弗拉尼乌斯在伊莱尔达集中储粮，洪水冲断桥梁并阻碍凯撒军的补给。西班牙也有共和国时期军用粮仓的考古遗迹。游戏中付费建造的军需仓把真实粮食转入有限的地方储备，只有存粮时才支持陆路补给网；转存数值属于游戏设定。'],
  armory:['Caesar reports wartime arms workshops at Massilia. This maintained local armory lowers recruitment cost in the game; the saving is a designed logistical effect, not a documented citywide rate.','凯撒记载马赛在战时设立兵器作坊。此处需维护的地方军械库在游戏中降低征兵费用；节省幅度是设计的后勤效果，不是史料记载的全城比例。'],
  'siege-workshop':['Massilia’s siege involved constructed galleries and towers. A local workshop shortens a siege only through the game’s actual siege calculation, at a material and upkeep cost; the source gives no universal timetable.','马赛围城中修筑了带顶通道和高塔。地方攻城作坊投入材料并支付维护费，通过游戏的真实围攻计算缩短时间；史料没有给出通用工期。'],
  metalworks:['Cato names markets for iron tools and metal vessels. A local metalworking facility reduces later construction costs in the game, without treating his list of markets as proof of one standardized factory.','加图列出铁器与金属容器的市场。地方金属加工场在游戏中降低日后建造费用，但他的市场清单不能证明存在统一标准的工厂。'],
@@ -240,6 +240,7 @@ const buildingEntries={
 };
 for(const building of BUILDINGS)if(buildingEntries[building.id])building.context=buildingEntries[building.id];
 BUILDINGS.find(building=>building.id==='naval-training').source=source(massiliaSource,'Caesar, Civil Wars 1.36, 1.57–58');
+BUILDINGS.find(building=>building.id==='supply-depot').source=source(massiliaSource,'Caesar, Civil Wars 1.48–49');
 IDEAS.push(
  {id:'naval-crew-training',category:'military',name:['Naval Crew Training','海军船员训练'],cost:23,months:3,adopt:12,effects:{navalPower:.08,upkeep:2},context:['Caesar gathered rowers, sailors and helmsmen for a Gallic campaign; regular drills and combat gains are game interpretations.','凯撒为高卢战役召集桨手、水手和舵手；定期操练与战力加成属于游戏诠释。'],source:source(gallicNavySource,'Caesar, Gallic War 3.9')},
  {id:'fleet-coordination',category:'military',name:['Fleet Coordination','舰队协同'],cost:25,months:4,adopt:13,effects:{navalPower:.06,navalSupply:3,upkeep:1},context:['Caesar placed Brutus over his new fleet at Massilia and prepared crews for battle; the combat bonus is a game abstraction.','凯撒在马赛任命布鲁图斯统领新舰队并备战；战斗加成属于游戏抽象。'],source:source(massiliaSource,'Caesar, Civil Wars 1.36, 1.57')},
@@ -870,6 +871,7 @@ export function localBuildingEffects(r){
 }
 
 export const GRANARY_RESERVE_CAPACITY=24;
+export const GRAIN_DEPOSIT_START=30,GRAIN_DEPOSIT_FLOOR=25,GRAIN_DEPOSIT_PER_STORE=2,GRAIN_RELEASE_PER_STORE=4;
 export const grainStorageCapacity=site=>Math.max(0,localBuildingEffects(site).localFoodCapacity||0);
 const storedGrain=site=>Math.max(0,Math.min(grainStorageCapacity(site),Math.floor(Number(site.grainReserve)||0)));
 // Transfer actual state food into a provincial store; no food is created by storage.
@@ -878,9 +880,12 @@ export function settleGranaryReserves(s,owner){
  if(!treasury||!stores.length)return 0;
  let transferred=0;
  if(treasury.food<0){
-  for(const site of stores){const reserve=storedGrain(site),amount=Math.min(4,reserve,-treasury.food);site.grainReserve=reserve-amount;treasury.food+=amount;transferred+=amount;if(treasury.food>=0)break}
- }else if(treasury.food>30){
-  for(const site of stores){const reserve=storedGrain(site),amount=Math.min(2,grainStorageCapacity(site)-reserve,Math.max(0,treasury.food-25));site.grainReserve=reserve+amount;treasury.food-=amount;transferred+=amount;if(treasury.food<=25)break}
+  for(const site of stores){const reserve=storedGrain(site),amount=Math.min(GRAIN_RELEASE_PER_STORE,reserve,-treasury.food);site.grainReserve=reserve-amount;treasury.food+=amount;transferred+=amount;if(treasury.food>=0)break}
+ }else if(treasury.food>GRAIN_DEPOSIT_START){
+  // Stock less-full stores first. A military depot wins a tie, so building a
+  // forward depot does not leave it empty behind old rear-area granaries.
+  const priority=stores.slice().sort((a,b)=>storedGrain(a)/grainStorageCapacity(a)-storedGrain(b)/grainStorageCapacity(b)||Number(b.buildings.includes('supply-depot'))-Number(a.buildings.includes('supply-depot')));
+  for(const site of priority){const reserve=storedGrain(site),amount=Math.min(GRAIN_DEPOSIT_PER_STORE,grainStorageCapacity(site)-reserve,Math.max(0,treasury.food-GRAIN_DEPOSIT_FLOOR));site.grainReserve=reserve+amount;treasury.food-=amount;transferred+=amount;if(treasury.food<=GRAIN_DEPOSIT_FLOOR)break}
  }
  return transferred;
 }
