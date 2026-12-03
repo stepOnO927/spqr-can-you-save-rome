@@ -818,7 +818,7 @@ export function advanceLocalCivicEconomy(state){
   entity.food=availableFood;entity.treasury=availableTreasury;
   if(foodShortfall){entity.population=Math.max(1000,population-Math.min(Math.floor(population*.01),foodShortfall*80));entity.militia=Math.max(0,militia-foodShortfall*45)}
   if(payShortfall)entity.militia=Math.max(0,entity.militia-payShortfall*35);
-  entity.lastCivicBudget={year:state.year,month:state.month,production,harvest,civilianNeed,guardNeed,tax,hinterlandRevenue,upkeep,storageCap,spoilage,foodShortfall,payShortfall,...(entity.civicOfficers?{stewardBenefit,captainBenefit}:{})};
+  entity.lastCivicBudget={year:state.year,month:state.month,production,harvest,civilianNeed,guardNeed,tax,...(hinterlandRevenue?{hinterlandRevenue}:{}),upkeep,storageCap,spoilage,foodShortfall,payShortfall,...(entity.civicOfficers?{stewardBenefit,captainBenefit}:{})};
   if(incorporated){
    const city=localEntity(state,entity.controller);
    if(city&&[city.theater,entity.theater].every(theater=>nonMilitaryAccessStatus(state,city.id,theater,undefined,'commercial').allowed)){

@@ -37,9 +37,10 @@ test('a playable city may build and buy finite food in its own hinterland withou
  assert.equal(city.treasury,state.factions[city.id].treasury);
  assert.equal(host.owner,originalOwner);
  village.village.market=1;
+ const treasuryBeforeBudget=city.treasury;
  advanceLocalCivicEconomy(state);
  assert.equal(city.lastCivicBudget.hinterlandRevenue,1);
- assert.equal(state.factions[city.id].treasury,city.treasury);
+ assert.equal(city.treasury,treasuryBeforeBudget+city.lastCivicBudget.tax+1-city.lastCivicBudget.upkeep);
  host.owner=originalOwner==='caesar'?'senate':'caesar';
  advanceVillages(state);
  assert.equal(village.controller,city.id);assert.equal(village.legalSovereign,city.id);

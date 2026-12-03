@@ -309,11 +309,11 @@ export function generatedCityHinterlands(seed,difficulty,cities,year=-49){
   for(let index=0;index<chances.length;index++){
    const key=`${city.id}:hinterland:${index}`;
    if((mixedSeed(seed,`${key}:presence`)+.5)/4294967296>=chances[index])continue;
-   const rng={value:siteSeed(seed,key)},stems=stemsFor(city.theater);
+   const nameRng={value:siteSeed(seed,`${key}:name`)},stems=stemsFor(city.theater);
    let name;
-   do{const stem=stems[integer(rng,0,stems.length-1)],title=VILLAGE_TITLES[integer(rng,0,VILLAGE_TITLES.length-1)];name=[`${stem[0]} ${title[0]}`,`${stem[1]}${title[1]}`]}while(used.has(name[0])||name[0]===city.name[0]);
+   do{const stem=stems[integer(nameRng,0,stems.length-1)],title=VILLAGE_TITLES[integer(nameRng,0,VILLAGE_TITLES.length-1)];name=[`${stem[0]} ${title[0]}`,`${stem[1]}${title[1]}`]}while(used.has(name[0])||name[0]===city.name[0]);
    used.add(name[0]);
-   const localSeed=integer(rng,0,0xffffffff),regional=regionProfile(city.theater);
+   const rng={value:siteSeed(seed,`${key}:resources`)},localSeed=integer(rng,0,0xffffffff),regional=regionProfile(city.theater);
    const basePopulation=integer(rng,350,700);
    const population=Math.max(250,Math.min(Math.round(city.population/5/50)*50,Math.round(basePopulation*band.population*regional.population/50)*50));
    const foodNeed=Math.max(2,Math.ceil(population/350));
