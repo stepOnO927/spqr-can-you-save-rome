@@ -20,7 +20,7 @@ export const TRADITIONS={
 const STARTING={
  gaul:{gallic:85,roman:15},narbo:{gallic:55,roman:35,greek:10},cisalpine:{roman:70,gallic:25,greek:5},
  hispaniaN:{local:55,roman:35,greek:10},hispaniaS:{local:60,roman:35,greek:5},
- italiaN:{roman:85,greek:15},roma:{roman:80,greek:20},italiaS:{roman:75,greek:25},
+ italiaN:{roman:85,greek:15},picenum:{roman:85,greek:15},roma:{roman:80,greek:20},italiaS:{roman:75,greek:25},
  sicilia:{greek:60,roman:35,local:5},africa:{north_african:55,roman:40,greek:5},
  illyricum:{local:65,roman:25,greek:10},epirus:{greek:70,local:25,roman:5},
  achaia:{greek:85,roman:15},anatolia:{greek:65,local:30,iranian:5},

@@ -196,6 +196,49 @@ function migrateEasternTheaters(s){
   for(const reports of Object.values(s.controlKnowledge||{}))if(!reports[newId]&&reports[parentId])reports[newId]={...reports[parentId]};
  }
 }
+// Picenum gains a separate game theater without asserting a surveyed border.
+// Existing ownership, civic states, stores, and underway orders are retained.
+function migratePicenumTheater(s){
+ if(region(s,'picenum'))return;
+ const parent=region(s,'italiaN'),template=REGIONS.find(r=>r.id==='picenum');
+ if(!parent||!template)return;
+ const next=clone(template);
+ for(const key of ['owner','legalSovereign','militaryOccupier','administrativeStatus','controlSince','loyalty','ungarrisonedMonths'])if(parent[key]!==undefined)next[key]=clone(parent[key]);
+ for(const key of ['food','tax','supply'])if(Number.isFinite(parent[key])){next[key]=Math.floor(parent[key]/3);parent[key]-=next[key]}
+ if(Number.isFinite(parent.population)){next.population=Math.floor(parent.population/3);parent.population-=next.population}
+ else if(parent.population&&Number.isFinite(parent.population.total)){
+  next.population=clone(parent.population);
+  for(const key of ['total','baseline','householdWealth'])if(Number.isFinite(parent.population[key])){next.population[key]=Math.floor(parent.population[key]/3);parent.population[key]-=next.population[key]}
+ }
+ const picene=new Set(['auximum','cingulum','asculum','firmum']);
+ next.localEntities=[];
+ parent.localEntities=(parent.localEntities||[]).filter(entity=>{
+  if(!picene.has(entity.id))return true;
+  entity.theater='picenum';next.localEntities.push(entity);return false;
+ });
+ s.regions.push(next);
+ for(const reports of Object.values(s.controlKnowledge||{}))if(!reports.picenum&&reports.italiaN)reports.picenum=clone(reports.italiaN);
+ for(const [id,objective] of Object.entries(s.world?.localPolityObjectives||{}))if(picene.has(id)&&objective.theater==='italiaN')objective.theater='picenum';
+ const markets=s.markets?.regions,parentMarket=markets?.italiaN;
+ if(parentMarket&&!markets.picenum){
+  const newMarket={id:'picenum',goods:{},disruption:parentMarket.disruption||0};
+  for(const [good,item] of Object.entries(parentMarket.goods||{})){
+   const migrated=clone(item);
+   for(const key of ['production','consumption','stock'])if(Number.isFinite(item[key])){migrated[key]=Math.floor(item[key]/3);item[key]-=migrated[key]}
+   for(const key of ['produced','consumed','surplusDiscarded'])if(Number.isFinite(item[key]))migrated[key]=0;
+   newMarket.goods[good]=migrated;
+  }
+  markets.picenum=newMarket;
+ }
+ for(const unit of s.armies||[]){
+  if(picene.has(unit.siege?.localEntityId)&&unit.siege.region==='italiaN'&&unit.region==='italiaN'){
+   unit.region='picenum';unit.siege.region='picenum';
+  }
+  const order=unit.expedition;
+  if(!order||!['active','paused'].includes(order.status)||!picene.has(order.localObjectiveId)||order.destination!=='italiaN'||!Array.isArray(order.nodes))continue;
+  order.nodes.push('picenum');order.destination='picenum';
+ }
+}
 function migrateBattleIds(s){
  const reports=s.battles||[];let next=Math.max(s.nextBattle||1,...reports.map(b=>Number(String(b.id||'').split(':')[1])||0))+1;
  for(const report of [...reports].reverse())if(!report.id)report.id=`battle:${next++}`;
@@ -214,7 +257,7 @@ export function upgradeSave(s){
  // Older audience entries distinguished hidden absence from unanswered mail.
  for(const event of s.log||[])if(event.en==='Personal audience: no contact.'&&event.zh==='未能见到对方；对方可能不在、无法会面或局势有变。'){event.en='Personal audience: no reply.';event.zh='个人会面请求没有收到答复。'}
  if(!s.chronicleVisibilityVersion){for(const event of s.log||[])event.legacyUnverified=true;s.chronicleVisibilityVersion=1}
-  migrateRegionalPowers(s);migrateEasternTheaters(s);migrateHanFrontier(s);initializeTerritories(s);migrateVillageRecords(s);initializeLocalRulers(s);registerLocalCampaign(s);initializeBorderPolicies(s);initializeDynasties(s);ensureLocalCampaignRulerCharacter(s);reconcileLocalCampaignRuler(s);ensureLocalCampaignOfficers(s);reconcileLocalCampaignOfficers(s);seedOpeningCommanders(s);seedHanCommanders(s);seedHanCourt(s);seedHanFrontierPeople(s);initializeReligion(s);initializeMovements(s);initializeDiplomaticKnowledge(s);initializeControlKnowledge(s);initializeLocalDiscovery(s);initializeCoalitionCharters(s);initializeCommercialLeagues(s);initializeCulturalLeagues(s);initializeCulturalLeaguePolitics(s);initializeCommercialLeaguePolitics(s);initializeCoalitionAdmissions(s);initializeCoalitionMotions(s);initializeCoalitionAssistance(s);initializeChronicle(s);initializeAgreements(s);initializeTreatyObservations(s);initializeMarkets(s);initializeInventions(s);initializeCivilization(s);migrateImperium(s);migrateBattleIds(s);upgradeMissionIdentities(s);upgradeHanWorld(s);initializeMail(s);initializeWheels(s);syncBorderPolicyLetters(s);syncAgentReleaseLetters(s);syncPeaceLetters(s);syncOfficialInquiryLetters(s);syncStrategicOfferLetters(s);syncCoalitionLetters(s);syncCommercialLeagueLetters(s);syncCommercialLeagueAdmissionLetters(s);syncCommercialLeagueMotionLetters(s);syncCulturalLeagueLetters(s);syncCoalitionDefenseLetters(s);syncCoalitionAdmissionLetters(s);syncCoalitionMotionLetters(s);syncCoalitionAidLetters(s);if(s.world?.cursus)initializeCursus(s);
+  migrateRegionalPowers(s);migrateEasternTheaters(s);migratePicenumTheater(s);migrateHanFrontier(s);initializeTerritories(s);migrateVillageRecords(s);initializeLocalRulers(s);registerLocalCampaign(s);initializeBorderPolicies(s);initializeDynasties(s);ensureLocalCampaignRulerCharacter(s);reconcileLocalCampaignRuler(s);ensureLocalCampaignOfficers(s);reconcileLocalCampaignOfficers(s);seedOpeningCommanders(s);seedHanCommanders(s);seedHanCourt(s);seedHanFrontierPeople(s);initializeReligion(s);initializeMovements(s);initializeDiplomaticKnowledge(s);initializeControlKnowledge(s);initializeLocalDiscovery(s);initializeCoalitionCharters(s);initializeCommercialLeagues(s);initializeCulturalLeagues(s);initializeCulturalLeaguePolitics(s);initializeCommercialLeaguePolitics(s);initializeCoalitionAdmissions(s);initializeCoalitionMotions(s);initializeCoalitionAssistance(s);initializeChronicle(s);initializeAgreements(s);initializeTreatyObservations(s);initializeMarkets(s);initializeInventions(s);initializeCivilization(s);migrateImperium(s);migrateBattleIds(s);upgradeMissionIdentities(s);upgradeHanWorld(s);initializeMail(s);initializeWheels(s);syncBorderPolicyLetters(s);syncAgentReleaseLetters(s);syncPeaceLetters(s);syncOfficialInquiryLetters(s);syncStrategicOfferLetters(s);syncCoalitionLetters(s);syncCommercialLeagueLetters(s);syncCommercialLeagueAdmissionLetters(s);syncCommercialLeagueMotionLetters(s);syncCulturalLeagueLetters(s);syncCoalitionDefenseLetters(s);syncCoalitionAdmissionLetters(s);syncCoalitionMotionLetters(s);syncCoalitionAidLetters(s);if(s.world?.cursus)initializeCursus(s);
   for(const a of s.armies){if(!validSeaSupplyCargo(s,a))throw new Error('Invalid sea supply cargo');a.provisions??=Math.ceil(a.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);a.fatigue??=0;a.journeyHistory||=[];if(a.move){a.move.elapsed??=0;a.move.pace||='normal';a.move.totalMonths??=a.move.remaining+a.move.elapsed;a.move.provisionCost??=Math.max(1,Math.ceil(a.men/1000*MARCH_CONFIG.provisionPerThousand*a.move.totalMonths));a.move.progress??=a.move.elapsed/Math.max(1,a.move.totalMonths)}}
   const upgraded=refreshReportConfidence(initializeGovernments(s));advanceLegend(upgraded);return upgraded;
  }catch(error){restoreFictionalCatalog(priorCatalog);throw error}

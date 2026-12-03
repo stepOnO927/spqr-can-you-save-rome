@@ -7,8 +7,8 @@ import {renderTerritoryFacts} from '../map-lab/territory-facts.js?v=world-main-m
 
 test('all campaign theaters have plausible game tradition weights and keep them in saves',()=>{
  const state=newGame('caesar'),han=newGame('han');
- assert.equal(state.regions.length,24);
- assert.equal(han.regions.length,29);
+ assert.equal(state.regions.length,25);
+ assert.equal(han.regions.length,30);
  for(const theater of han.regions){
   const shares=theater.population.traditions;
   assert.ok(shares, theater.id);

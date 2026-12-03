@@ -15,6 +15,11 @@ try{
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
  await page.reload({waitUntil:'domcontentloaded'});
+ const picenumAnchor=page.locator('.outlying-theater[data-theater="picenum"]');
+ await picenumAnchor.waitFor({state:'visible'});
+ await picenumAnchor.evaluate(node=>node.click());
+ assert.equal(await page.locator('[data-region-facts="picenum"]').count(),1);
+ assert.match(await page.locator('#command-detail').innerText(),/Picenum/);
  const corfinium=page.locator('.city-marker[data-city="CORFINIUM"]');
  await corfinium.waitFor({state:'visible'});
  const objective=page.locator('[data-town-objective="corfinium"]');

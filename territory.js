@@ -26,11 +26,14 @@ export function territoryRecord(state, id) {
   const neighbors = ROUTES.filter(([a, b]) => a === id || b === id).map(([a, b, mode]) => ({id: a === id ? b : a, mode: mode || 'land'}));
   return {
     ...territory,
-    spatialReference: polygonIds.has(id)
+    spatialReference: polygonIds.has(id) && id !== 'picenum'
       ? {kind: 'historical_polygon', accuracy: 'approximate_realm_outline', featureIds: [...polygonIds.get(id)]}
       : {kind: 'theater_anchor', accuracy: 'boundary_unmapped', x: territory.x, y: territory.y},
     labelAnchor: {x: territory.x, y: territory.y},
     neighbors,
+    maritimeConnections: neighbors.filter(link => link.mode === 'sea').map(link => link.id),
+    supplyAccess: supplyNetwork(state, territory.owner).has(id),
+    integrationEligible: territory.administrativeStatus === 'occupied',
     principalSettlement: territory.city,
     recruitmentAccess: territory.owner === state.player
   };

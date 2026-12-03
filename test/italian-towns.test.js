@@ -6,7 +6,7 @@ import {localEntity, localEntityRevenue, localSubmissionQuote, offerLocalSubmiss
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 
-test('ten sourced Italian towns are local settlements, not extra sovereign theaters', () => {
+test('ten sourced Italian towns retain local control in their functional theaters', () => {
   const state = newGame('caesar');
   for (const id of ['ariminum', 'iguvium', 'auximum', 'cingulum', 'asculum', 'firmum', 'corfinium', 'sulmo', 'capua', 'brundisium']) {
     const town = localEntity(state, id);
@@ -25,13 +25,13 @@ test('ten sourced Italian towns are local settlements, not extra sovereign theat
   assert.equal(localEntity(state,'sulmo').coordinateSource,'https://imperium.ahlfeldt.se/places/16755.html');
   assert.match(localEntity(state,'sulmo').description[0],/Civil Wars I\.18/);
   assert.equal(localEntity(state,'iguvium').theater,'italiaN');
-  assert.equal(localEntity(state,'auximum').theater,'italiaN');
-  assert.equal(localEntity(state,'cingulum').theater,'italiaN');
-  assert.equal(localEntity(state,'asculum').theater,'italiaN');
-  assert.equal(localEntity(state,'firmum').theater,'italiaN');
+  assert.equal(localEntity(state,'auximum').theater,'picenum');
+  assert.equal(localEntity(state,'cingulum').theater,'picenum');
+  assert.equal(localEntity(state,'asculum').theater,'picenum');
+  assert.equal(localEntity(state,'firmum').theater,'picenum');
   assert.equal(localEntity(state,'corfinium').theater,'italiaS');
   assert.equal(localEntity(state,'sulmo').theater,'italiaS');
-  assert.equal(state.regions.length, 24);
+  assert.equal(state.regions.length, 25);
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
 
@@ -82,8 +82,8 @@ test('Roman town decisions receive a campaign seed and retain it through save lo
 
 test('Picene local objectives do not count their theater tax twice', () => {
   const state = newGame('caesar'), withTown = localEntityRevenue(state, 'senate');
-  const north = region(state, 'italiaN');
-  north.localEntities = north.localEntities.filter(entity => !['auximum','cingulum','asculum','firmum'].includes(entity.id));
+  const picenum = region(state, 'picenum');
+  picenum.localEntities = picenum.localEntities.filter(entity => !['auximum','cingulum','asculum','firmum'].includes(entity.id));
   assert.equal(localEntityRevenue(state, 'senate'), withTown);
 });
 
