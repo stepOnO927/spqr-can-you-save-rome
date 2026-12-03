@@ -50,7 +50,7 @@ test('prebattle supply follows current territory control rather than the previou
  unit.region='t012';unit.operationalSupply=1;s.factions.caesar.food=80;
  assert.equal(armySupply(s,unit),.18);
  assert.equal(assessment(s,'xiii','t014').supply,18);
- assert.match(intelligenceHtml(assessment(s,'xiii','t014'),region(s,'t014'),'en'),/Commander \/ supply[\s\S]*\/ 18%/);
+ assert.match(intelligenceHtml(assessment(s,'xiii','t014'),region(s,'t014'),'en'),/Commander \/ local supply[\s\S]*\/ 18%/);
  region(s,'roma').owner='caesar';unit.region='roma';unit.operationalSupply=.18;
  assert.equal(armySupply(s,unit),1);
  assert.equal(assessment(s,'xiii','t017').supply,100);
@@ -75,12 +75,15 @@ test('prebattle campaign resources show only the player budget and respond to a 
  assert.doesNotMatch(intelligenceHtml(after,target,'en'),/Campaign supply warning/);
  s.factions.caesar.food=4;s.factions.caesar.treasury=9;
  const strained=assessment(upgradeSave(JSON.parse(JSON.stringify(s))),'xiii',target.id);
+ assert.equal(strained.supply,armySupply(s,army(s,'xiii'))*100,'national food must not already be multiplied into local supply');
  const foodMonths=Math.floor(strained.campaignBudget.food/-strained.campaignBudget.foodNet)+1;
  const cashMonths=Math.floor(strained.campaignBudget.treasury/-strained.campaignBudget.treasuryNet)+1;
  assert.match(intelligenceHtml(strained,target,'en'),new RegExp(`Campaign supply warning[\\s\\S]*food may fall below zero in about ${foodMonths} months?[\\s\\S]*treasury may fall below zero in about ${cashMonths} months?`));
  assert.match(intelligenceHtml(strained,target,'zh'),new RegExp(`战役供给预警[\\s\\S]*存粮约${foodMonths}个月后跌破零[\\s\\S]*国库约${cashMonths}个月后跌破零`));
  assert.match(intelligenceHtml(strained,target,'en'),/National food combat factor<\/dt><dd>65% · multiplies the local route supply/);
  assert.match(intelligenceHtml(strained,target,'zh'),/全国粮食战力系数<\/dt><dd>65% · 另乘上方当地补给系数/);
+ assert.match(intelligenceHtml(strained,target,'en'),/Commander \/ local supply<\/dt><dd>[^<]+\/ 100%/);
+ assert.match(intelligenceHtml(strained,target,'zh'),/指挥官／当地补给<\/dt><dd>[^<]+\/ 100%/);
  s.factions.caesar.food=-3;s.factions.caesar.treasury=-2;
  const inDebt=assessment(s,'xiii',target.id);
  assert.match(intelligenceHtml(inDebt,target,'en'),/food is already below zero[\s\S]*Treasury is already below zero/);
@@ -200,6 +203,13 @@ test('Senate can assess, scout, then attack without a scripted outcome or exact 
  const rumorBattle={...battle,attacker:{...battle.attacker,owner:'senate'},defender:{...battle.defender,owner:'caesar'},preBattleIntel:{travelMonths:1,report:{source:'scouts',year:-49,month:1,observationYear:-49,observationMonth:1,min:null,max:null,confidence:'rumor'}}};
  assert.match(afterActionHtml(rumorBattle,'senate','en'),/The attack was ordered with incomplete intelligence/);
  assert.match(afterActionHtml(rumorBattle,'senate','zh'),/本次选择在情报不足时进攻/);
+ const hungryBattle={...rumorBattle,attacker:{...rumorBattle.attacker,food:0,supply:.52}};
+ assert.match(afterActionHtml(hungryBattle,'senate','en'),/National food shortage weakened friendly readiness/);
+ assert.doesNotMatch(afterActionHtml(hungryBattle,'senate','en'),/Poor local supply/,'80% local supply must not be blamed for a 65% national food factor');
+ assert.match(afterActionHtml(hungryBattle,'senate','zh'),/全国粮食不足削弱了作战准备/);
+ const cutOffBattle={...hungryBattle,attacker:{...hungryBattle.attacker,supply:.32}};
+ assert.match(afterActionHtml(cutOffBattle,'senate','en'),/Poor local supply weakened friendly readiness/);
+ assert.match(afterActionHtml(cutOffBattle,'senate','zh'),/己方当地补给不足削弱了作战准备/);
  const meetingBattle={...rumorBattle,meeting:true,attacker:{...rumorBattle.attacker,owner:'caesar'},defender:{...rumorBattle.defender,owner:'senate'},defenderPreBattleIntel:rumorBattle.preBattleIntel};
  assert.match(afterActionHtml(meetingBattle,'senate','en'),/The attack was ordered with incomplete intelligence/,'a player who ordered a meeting engagement may appear as the defender');
  assert.doesNotMatch(afterActionHtml({...meetingBattle,meeting:false},'senate','en'),/The attack was ordered with incomplete intelligence/,'an army defending at home made no offensive choice');

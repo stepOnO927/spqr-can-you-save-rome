@@ -44,10 +44,12 @@ try{
  assert.match(briefing,/1,500–6,500/);assert.match(briefing,/10,500–20,500/);
  assert.match(briefing,/Conflicting/);assert.match(briefing,/High uncertainty/);
  assert.match(briefing,/Campaign supply warning/);assert.match(briefing,/food is already below zero/);assert.match(briefing,/Treasury is already below zero/);
+ assert.match(briefing,/Commander \/ local supply\s+[^\n]+\/ 100%/);
  assert.match(briefing,/National food combat factor\s+65%/);
  await page.locator('#language').click();
  const chineseBriefing=await page.locator('.prebattle-intel').innerText();
  assert.match(chineseBriefing,/战役供给预警/);assert.match(chineseBriefing,/存粮已低于零/);assert.match(chineseBriefing,/国库已低于零/);
+ assert.match(chineseBriefing,/指挥官／当地补给\s+[^\n]+\/ 100%/);
  assert.match(chineseBriefing,/全国粮食战力系数\s+65%/);
  await page.locator('#language').click();
  await page.setViewportSize({width:390,height:844});

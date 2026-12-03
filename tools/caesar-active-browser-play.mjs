@@ -33,6 +33,9 @@ const rearBuild=process.env.SPQR_CAESAR_REAR_BUILD==='1';
 const northDefense=process.env.SPQR_CAESAR_NORTH_DEFENSE==='1';
 const westDefense=process.env.SPQR_CAESAR_WEST_DEFENSE==='1';
 const adaptiveFront=process.env.SPQR_CAESAR_ADAPTIVE_FRONT==='1';
+// Re-target from map ownership alone, independently of the cautious supply
+// rule that can suspend every attack as soon as national food turns negative.
+const visibleFront=process.env.SPQR_CAESAR_VISIBLE_FRONT==='1';
 assert.ok(!(northDefense&&westDefense),'Choose one VIII Legion route');
 const allowReinforcement=process.env.SPQR_CAESAR_NO_REINFORCE!=='1';
 const foodBuildingLimit=Number(process.env.SPQR_CAESAR_FOOD_BUILDINGS||3);
@@ -93,7 +96,7 @@ const choose=async(id,month)=>{
  }
  const path=routes[id],index=path.findIndex(([,name])=>name===location);
  let next=path[index+1];
- if(adaptiveFront&&id==='xiii'){
+ if((adaptiveFront||visibleFront)&&id==='xiii'){
   // All controllers here come from the atlas marker labels; the test never
   // reads hidden army positions or save internals to issue orders.
   const rome=await visibleController('roma');
@@ -399,7 +402,7 @@ try{
  if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
  if(policyIdea){assert.ok(actions.some(action=>action.action==='research-idea'),'the policy path must issue a paid research order');assert.ok(actions.some(action=>action.action==='adopt-idea'),'the policy path must issue an adoption order');assert.ok(snapshots.some(snapshot=>snapshot.activeIdeas.includes(policyIdea)),'the researched policy must actually become active in the saved campaign')}
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
+ const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,visibleFront,recoverFleets,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
  await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2));
  console.log(JSON.stringify(summary,null,2));
 }finally{await browser.close()}
