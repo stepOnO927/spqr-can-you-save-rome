@@ -1,4 +1,5 @@
 // Capture the live atlas at basin and close scales to review land/sea clarity.
+import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
@@ -25,7 +26,14 @@ try{
   await page.waitForTimeout(1800);
   await page.locator('#map-charting').waitFor({state:'visible',timeout:5000}).catch(()=>{});
   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99},null,{timeout:30000});
-  await page.waitForTimeout(1700);
+  // A delayed DEM/style update may restart charting after the first ready
+  // frame. Require a second clear frame before capturing the visual review.
+  for(let attempt=0;attempt<4;attempt++){
+   await page.waitForTimeout(1700);
+   if(!await page.locator('#map-charting').isVisible()&&Number(await page.locator('#map').evaluate(element=>getComputedStyle(element).opacity))>.99)break;
+   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99},null,{timeout:30000});
+  }
+  assert.equal(await page.locator('#map-charting').isVisible(),false,`${name}: charting overlay must not cover the captured map`);
   await page.screenshot({path:resolve(output,`${name}-current.png`)});
  }
  if(errors.length||missing.length)throw Error(JSON.stringify({errors,missing}));

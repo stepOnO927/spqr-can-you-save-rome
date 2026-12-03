@@ -172,11 +172,13 @@ function updateAttributionLabel(){
  const label=lang==='zh'?'查看地图数据来源与许可':'View map data sources and licenses';
  summary.title=label;summary.setAttribute('aria-label',label);
 }
-map.on('load',()=>{
+function closeAttribution(){
  const details=document.querySelector('#map .maplibregl-ctrl-attrib');
  if(details){details.classList.remove('maplibregl-compact-show');details.open=false}
  updateAttributionLabel();
-});
+}
+map.on('load',closeAttribution);
+map.on('movestart',closeAttribution);
 document.querySelector('#language').addEventListener('click',()=>setTimeout(updateAttributionLabel,0));
 // A long camera jump can show DEM colors before the GeoJSON coastline worker
 // finishes its new tiles. Dim the intermediate frame until the masks are ready.
