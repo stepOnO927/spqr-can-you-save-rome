@@ -4,7 +4,7 @@ import {sendAgreementProposal,answerAgreementProposal,advanceAgreementProposals}
 import {syncAgreementLetters,receivedMail} from '../epistulae.js?v=world-main-merge-1';
 import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
-import {startLocalCampaign,localCampaignCity} from '../local-campaign.js';
+import {startLocalCampaign,localCampaignCity} from '../local-campaign.js?v=world-main-merge-1';
 import {knownAlliance} from '../treaty-observation.js';
 const step=s=>{s.month++;if(s.month>12){s.month=1;s.year++}advanceAgreementProposals(s,{checkAlliance:canFormAlliance,concludeAlliance:(state,a,b)=>diplomacy(state,a,b,'alliance',{priorConsent:true})});syncAgreementLetters(s)};
 function cityFixture(){const s=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});startLocalCampaign(s,'generated:narbo');s.seed=1;s.factions[s.player].treasury=100;localCampaignCity(s).treasury=100;s.relations[[s.player,'caesar'].sort().join(':')]=60;return s}
