@@ -106,6 +106,9 @@ function migrateTolosa(s){
 }
 export function upgradeSave(s){
  if(!s.legacyRunId)s.legacyRunId=importedRunId(s);
+ // Older battle results could leave the current army morale above its
+ // percentage ceiling. Keep past reports intact, but normalize live armies.
+ for(const unit of s.armies||[])if(unit.morale>100)unit.morale=100;
  if(s.year===0)s.year=1;
  if(s.version===2){const old=s.relations||{},oldAllies=s.alliances||[];s.relations=Object.fromEntries(Object.entries(old).map(([id,value])=>[pair('caesar',id),value]));s.alliances=oldAllies.map(id=>['caesar',id]);s.version=3}
  if(s.version!==3)throw new Error('Unsupported save');
@@ -513,8 +516,8 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   recordBattle(s,report,attacker,defender);
   const previousOwner=target.owner;
   for(let i=0;i<attackers.length;i++)attackers[i].men-=attackerLosses[i];for(let i=0;i<defenders.length;i++)defenders[i].men-=defenderLosses[i];for(const unit of [...attackers,...defenders]){const person=s.world.characters[unit.characterId];if(person?.alive)person.battlesCommanded=(Number.isFinite(person.battlesCommanded)?person.battlesCommanded:0)+1;battlefieldWound(s,unit)}
-  for(const unit of attackers)unit.morale=Math.max(20,unit.morale+(attackerWins?7:-16));
-  for(const unit of defenders)unit.morale=Math.max(20,unit.morale+(attackerWins?-16:7));
+  for(const unit of attackers)unit.morale=Math.min(100,Math.max(20,unit.morale+(attackerWins?7:-16)));
+  for(const unit of defenders)unit.morale=Math.min(100,Math.max(20,unit.morale+(attackerWins?-16:7)));
   if(meeting){
     // The armies met while marching in opposite directions. Both return to
     // their starting theaters; neither receives a free occupation.

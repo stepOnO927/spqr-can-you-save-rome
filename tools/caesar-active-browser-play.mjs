@@ -15,7 +15,7 @@ assert.ok(Number.isInteger(months)&&months>=12&&months<=120);
 const testSeed=process.env.SPQR_ACTIVE_SEED===undefined?null:Number(process.env.SPQR_ACTIVE_SEED);
 assert.ok(testSeed===null||(Number.isInteger(testSeed)&&testSeed>=0&&testSeed<=0xffffffff));
 const policyIdea=process.env.SPQR_CAESAR_POLICY_IDEA||'';
-assert.ok(['','legion-training','tax-farming','hardline-diplomacy'].includes(policyIdea));
+assert.ok(['','legion-training','frontier-defense','tax-farming','hardline-diplomacy'].includes(policyIdea));
 const recoverFleets=process.env.SPQR_CAESAR_RECOVER_FLEETS==='1';
 const outputTag=process.env.SPQR_ACTIVE_OUTPUT_TAG||'';
 assert.ok(!outputTag||/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(outputTag));

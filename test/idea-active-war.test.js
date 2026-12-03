@@ -8,6 +8,33 @@ const trained=state=>{
  return copy;
 };
 
+const borderDefense=state=>{
+ const copy=structuredClone(state),ideas=copy.development.caesar;
+ ideas.knownIdeas.push('frontier-defense');ideas.slots.military[0]='frontier-defense';
+ return copy;
+};
+
+test('prepared border defense trades attack power for defense in actual battles',()=>{
+ const opening=newGrandGame('caesar');
+ const run=(state,attackerId,defenderId,targetId)=>{
+  const attacker=army(state,attackerId),target=region(state,targetId);
+  attacker.move={to:targetId,remaining:1};
+  resolveBattle(state,attacker,army(state,defenderId),target);
+  return state.battles[0];
+ };
+ const plainDefense=run(structuredClone(opening),'italy','xiii','cisalpine');
+ const preparedDefense=run(borderDefense(opening),'italy','xiii','cisalpine');
+ assert.equal(preparedDefense.roll,plainDefense.roll);
+ assert.equal(preparedDefense.attacker.power,plainDefense.attacker.power);
+ assert.ok(Math.abs(preparedDefense.defender.power/plainDefense.defender.power-1.09)<.001);
+
+ const plainAttack=run(structuredClone(opening),'xiii','italy','italiaN');
+ const preparedAttack=run(borderDefense(opening),'xiii','italy','italiaN');
+ assert.equal(preparedAttack.roll,plainAttack.roll);
+ assert.equal(preparedAttack.defender.power,plainAttack.defender.power);
+ assert.ok(Math.abs(preparedAttack.attacker.power/plainAttack.attacker.power-.98)<.001);
+});
+
 test('adopted legion training changes a real civil-war attack and a later levy',()=>{
  const opening=newGrandGame('caesar'),plain=structuredClone(opening),equipped=trained(opening);
  for(const state of [plain,equipped]){
