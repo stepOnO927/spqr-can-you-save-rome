@@ -18,6 +18,7 @@ export function validPlayableCampaign(data){
  const regionIds=new Set(data.regions.map(region=>region?.id));
  for(const site of sites){
   if(site?.foothold?.project && !validFootholdProjectMaterials(site.foothold.project))return false;
+  if(site?.foothold?.isolationMonths!==undefined&&(!Number.isInteger(site.foothold.isolationMonths)||site.foothold.isolationMonths<0||site.foothold.isolationMonths>3))return false;
   if(site?.village?.project && !validVillageProjectMaterials(site.village.project))return false;
   const shipments=site?.foothold?.shipments;
   if(shipments===undefined)continue;

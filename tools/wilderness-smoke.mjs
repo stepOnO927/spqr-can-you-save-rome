@@ -71,6 +71,22 @@ try{
  const aiSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  const aiSite=aiSave.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-wilderness:hispaniaN');
  assert.equal(aiSite.foothold.level,1);assert.equal(aiSite.controller,null);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('senate'),site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='bibracte');
+  state.difficulty='expert';state.wars=[];
+  site.access.caesar=state.year*12+state.month+24;
+  site.foothold={owner:'caesar',level:1,stockFood:0,project:null,shipments:[],isolationMonths:2};
+  state.regions.find(region=>region.id==='gaul').owner='senate';
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#advance').click();await page.locator('#save').click();
+ const withdrawal=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const formerBase=withdrawal.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='bibracte');
+ assert.equal(formerBase.foothold,null);assert.equal(formerBase.lastFootholdLoss.reason,'abandoned');
+ assert.equal(formerBase.controller,'bibracte');assert.equal(formerBase.legalSovereign,'bibracte');
  assert.deepEqual(errors,[]);
- console.log('Built Map Lab preserves hidden frontier details; a player survey and a paid AI survey-to-outpost chain both save without annexing the wilderness.');
+ console.log('Built Map Lab preserves hidden frontier details; player survey, paid AI survey-to-outpost, and isolated AI base withdrawal save without annexing local land.');
 }finally{await browser.close()}

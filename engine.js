@@ -65,7 +65,7 @@ import {initializeTerritories,transferTerritory,territoryTaxFactor,administratio
 import {initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
-import {advanceFootholds,chooseAiFoothold,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
+import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo} from './expedition-supply.js';
 import {advanceVillages,migrateVillageRecords,chooseAIVillageProject,startVillageProject} from './local-villages.js';
 import {planRoutes} from './route-planner.js';
@@ -1057,6 +1057,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(s.factions[owner]?.treasury>=35){const occupied=autonomous.find(entity=>entity.controller===owner&&localAdministrationQuote(s,entity.id,owner).ok);if(occupied)startLocalAdministration(s,occupied.id,owner)}
   if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>entity.type==='roman_town'&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
   if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>entity.type==='roman_town'&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
+  if(owner!=='rebels'){const stranded=chooseAiFootholdAbandon(s,owner);if(stranded)abandonFoothold(s,stranded.id,owner)}
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=70){const base=chooseAiFoothold(s,owner);if(base)startFoothold(s,base.id,owner)}
   if(owner!=='rebels'&&s.month%3===1){const materials=chooseAiFootholdMaterialOrder(s,owner);if(materials)placeTradeOrder(s,materials)}
   if(owner!=='rebels'&&s.month%3===2){const shipment=chooseAiFootholdShipment(s,owner);if(shipment)stockFoothold(s,shipment.id,owner,shipment.food)}

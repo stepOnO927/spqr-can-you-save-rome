@@ -146,6 +146,22 @@ export function chooseAiFoothold(state, actor) {
   return candidates.sort((a, b) => rank(b) - rank(a) || a.entity.id.localeCompare(b.entity.id))[0].entity;
 }
 
+// Withdraw one empty base only after three monthly supply failures. A force
+// here or marching here, stored food, or a pending delivery keeps it useful.
+export function chooseAiFootholdAbandon(state, actor) {
+  return state.regions.flatMap(region => region.localEntities || [])
+    .filter(entity => {
+      const base = entity.foothold;
+      return base?.owner === actor && base.level >= 1 && !base.project
+        && base.isolationMonths >= 3 && base.stockFood === 0
+        && !(base.shipments || []).length && hasLocalRight(state, entity, actor)
+        && !footholdConnected(state, entity.id, actor)
+        && !state.armies.some(army => army.owner === actor && army.men > 0
+          && (army.region === entity.theater || army.move?.to === entity.theater));
+    })
+    .sort((a, b) => a.id.localeCompare(b.id))[0] || null;
+}
+
 // Advanced courts can move a missing construction batch from an owned market.
 // The normal market order still prepays, reserves finite stock and travels the
 // actual route; the base is built only after the batch reaches its destination.
@@ -220,7 +236,7 @@ export function startFoothold(state, entityId, actor = state.player) {
     item.usedForConstruction = (item.usedForConstruction || 0) + amount;
   }
   faction.treasury -= quote.treasury; faction.food -= quote.food;
-  entity.foothold ||= {owner: actor, level: 0, stockFood: 0, project: null};
+  entity.foothold ||= {owner: actor, level: 0, stockFood: 0, project: null, isolationMonths: 0};
   entity.foothold.project = {actor, targetLevel: quote.level, remaining: quote.months, materials: footholdMaterialCost(quote.level), started: {year: state.year, month: state.month}};
   return {ok: true, ...quote};
 }
@@ -288,6 +304,7 @@ export function advanceFootholds(state) {
     if (!foothold) continue;
     const actor = foothold.owner;
     if (!hasLocalRight(state, entity, actor)) { entity.lastFootholdLoss = {owner: actor, level: foothold.level, stockFood: foothold.stockFood, shipmentFood: (Array.isArray(foothold.shipments) ? foothold.shipments : []).reduce((sum, item) => sum + item.food, 0), year: state.year, month: state.month}; entity.foothold = null; if (entity.type === 'village' && state.world?.localAdministrators) delete state.world.localAdministrators[entity.id]; continue; }
+    foothold.isolationMonths = footholdConnected(state, entity.id, actor) ? 0 : Math.min(3, (foothold.isolationMonths || 0) + 1);
     const capacity = footholdStorageCapacity(entity);
     if (foothold.stockFood > capacity) { entity.lastFootholdSpillage = {food: foothold.stockFood - capacity, year: state.year, month: state.month}; foothold.stockFood = capacity; }
     if (!Array.isArray(foothold.shipments)) foothold.shipments = [];
