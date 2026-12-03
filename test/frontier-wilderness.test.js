@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {generatedWildernessSites} from '../local-generation.js';
 import {localEntity} from '../local-polities.js';
-import {wildernessSurveyQuote,startWildernessSurvey,advanceWildernessSurveys} from '../frontier-wilderness.js';
-import {footholdQuote,startFoothold} from '../foothold.js';
+import {wildernessSurveyQuote,startWildernessSurvey,advanceWildernessSurveys,chooseAiWildernessSurvey} from '../frontier-wilderness.js';
+import {footholdQuote,startFoothold,chooseAiFoothold} from '../foothold.js';
 import {localDiscoveryLevel} from '../local-discovery.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 
@@ -77,4 +77,47 @@ test('impassable local features cannot be surveyed or settled',()=>{
  assert.equal(startWildernessSurvey(state,site.id,'senate').ok,false);
  assert.equal(footholdQuote(state,site.id,'senate').reason,'maximum');
  assert.equal(site.maxFootholdLevel,0);
+});
+
+test('an advanced AI surveys only a held, supplied frontier and pays the ordinary field-party cost',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1});
+ const site=localEntity(state,'generated-wilderness:hispaniaN'),party=state.armies.find(army=>army.id==='spain');
+ assert.equal(chooseAiWildernessSurvey(state,'senate')?.id,site.id);
+ state.difficulty='standard';assert.equal(chooseAiWildernessSurvey(state,'senate'),null);
+ state.difficulty='expert';state.factions.senate.treasury=44;assert.equal(chooseAiWildernessSurvey(state,'senate'),null);
+ state.factions.senate.treasury=100;party.move={to:'italiaN'};assert.equal(chooseAiWildernessSurvey(state,'senate'),null);
+ const region=state.regions.find(place=>place.id===site.theater);
+ party.move=null;region.supply=0;assert.equal(chooseAiWildernessSurvey(state,'senate'),null);
+ region.supply=11;region.administrativeStatus='occupied';assert.equal(chooseAiWildernessSurvey(state,'senate'),null);
+ region.administrativeStatus='integrated';region.owner='caesar';assert.equal(chooseAiWildernessSurvey(state,'senate'),null);
+ region.owner='senate';
+ const before={treasury:state.factions.senate.treasury,food:state.factions.senate.food};
+ const selected=chooseAiWildernessSurvey(state,'senate');assert.equal(selected?.id,site.id);
+ assert.equal(startWildernessSurvey(state,selected.id,'senate').ok,true);
+ assert.equal(state.factions.senate.treasury,before.treasury-4);
+ assert.equal(state.factions.senate.food,before.food-1);
+ assert.equal(chooseAiWildernessSurvey(state,'senate'),null,'one court does not fund overlapping surveys');
+ assert.equal(site.controller,null);assert.equal(site.legalSovereign,'senate');
+});
+
+test('an AI turn completes a paid survey then may build an outpost without annexing the wilderness',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1});
+ const site=localEntity(state,'generated-wilderness:hispaniaN');
+ const playerKnowledge=localDiscoveryLevel(state,'caesar',site.id);
+ state.month=6;state.wars=[];
+ tick(state);assert.equal(state.month,7);assert.equal(site.wilderness.surveyProject?.actor,'senate');
+ tick(state);assert.equal(site.wilderness.surveyProject?.remaining,1);
+ tick(state);assert.equal(site.wilderness.surveyProject,null);
+ assert.equal(localDiscoveryLevel(state,'senate',site.id),4);
+ assert.equal(localDiscoveryLevel(state,'caesar',site.id),playerKnowledge,'a foreign survey does not reveal its findings to the player');
+ assert.equal(chooseAiFoothold(state,'senate')?.id,site.id,'the short surveyed-access window matters to the AI plan');
+ tick(state);assert.equal(site.foothold?.project?.actor,'senate');
+ assert.equal(site.foothold.level,0,'a funded outpost still takes time');
+ tick(state);assert.equal(site.foothold.level,1);
+ assert.equal(site.controller,null);assert.equal(site.legalSovereign,'senate');
+ assert.equal(state.regions.find(region=>region.id===site.theater).owner,'senate');
+ const loaded=upgradeSave(structuredClone(state));
+ assert.equal(localEntity(loaded,site.id).foothold.level,1);
+ assert.equal(localEntity(loaded,site.id).controller,null);
+ assert.equal(inspectState(loaded).filter(f=>f.code.startsWith('invalid-generated-wilderness')||f.code==='invalid-local-controller').length,0);
 });

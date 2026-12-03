@@ -21,6 +21,26 @@ export function startWildernessSurvey(state,id,actor=state.player){
  return quote;
 }
 
+// A capable nonplayer court explores a pocket only where it already holds the
+// theater and can keep a field party supplied. It pays the player quote; the
+// survey grants knowledge and temporary local access, never sovereignty.
+export function chooseAiWildernessSurvey(state,actor){
+ const faction=state.factions?.[actor];
+ if(state.dlc||!['hard','expert'].includes(state.difficulty)||!faction||faction.treasury<45||faction.food<10)return null;
+ if(sites(state).some(entity=>entity.wilderness.surveyProject?.actor===actor))return null;
+ const candidates=[];
+ for(const entity of sites(state)){
+  const region=state.regions.find(place=>place.id===entity.theater);
+  if(!region||region.owner!==actor||region.administrativeStatus!=='integrated'||entity.maxFootholdLevel<1||!wildernessSurveyQuote(state,entity.id,actor).ok)continue;
+  const units=state.armies.filter(army=>army.owner===actor&&army.region===region.id&&army.men>=1000&&!army.move&&!army.siege);
+  const load=state.armies.filter(army=>army.owner===actor&&army.region===region.id&&army.men>0).reduce((sum,army)=>sum+army.men,0);
+  if(!units.length||load>Math.max(0,region.supply||0)*1000)continue;
+  candidates.push({entity,force:units.reduce((largest,army)=>Math.max(largest,army.men),0)});
+ }
+ candidates.sort((a,b)=>b.force-a.force||a.entity.id.localeCompare(b.entity.id));
+ return candidates[0]?.entity||null;
+}
+
 export function advanceWildernessSurveys(state){
  if(state.dlc)return [];
  const completed=[];

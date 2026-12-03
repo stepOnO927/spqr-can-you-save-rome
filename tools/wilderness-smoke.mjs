@@ -48,6 +48,29 @@ try{
  assert.ok(site.wilderness.surveyedBy.senate);assert.equal(site.controller,null);assert.equal(site.legalSovereign,'senate');
  await marker.evaluate(element=>element.click());
  const after=await page.locator('#command-detail').innerText();assert.match(after,/Classification/);assert.match(after,/occupancy:/);assert.match(after,/Surveyed by us/);assert.match(after,/OUTPOST|FOOTHOLD|CAMP/i);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ const aiName=await page.evaluate(async()=>{
+  const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1});
+  const site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-wilderness:hispaniaN');
+  const known=state.localDiscovery.caesar[site.id]?.level;
+  state.month=6;state.wars=[];
+  for(let step=0;step<5;step++)tick(state);
+  if(site.wilderness.surveyedBy.senate?.month!==9||site.foothold?.owner!=='senate'||site.foothold.level!==1||site.controller!==null||site.legalSovereign!=='senate')throw Error('AI survey and paid frontier outpost did not complete');
+  if(state.localDiscovery.caesar[site.id]?.level!==known)throw Error('AI frontier knowledge leaked to player');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return site.name[0].toUpperCase();
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ const aiMarker=page.locator(`.city-marker[data-city="${aiName}"]`);await aiMarker.waitFor({state:'visible'});
+ await aiMarker.evaluate(element=>element.click());
+ const aiPanel=await page.locator('#command-detail').innerText();
+ assert.match(aiPanel,/Known geography/);assert.match(aiPanel,/Settlement and occupancy await a field survey/);assert.doesNotMatch(aiPanel,/occupancy:/);
+ await page.locator('#save').click();
+ const aiSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const aiSite=aiSave.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-wilderness:hispaniaN');
+ assert.equal(aiSite.foothold.level,1);assert.equal(aiSite.controller,null);
  assert.deepEqual(errors,[]);
- console.log('Built Map Lab shows geographically known wilderness without survey details, then funds and saves a survey, reveals its classification after two months and offers a limited foothold without annexation.');
+ console.log('Built Map Lab preserves hidden frontier details; a player survey and a paid AI survey-to-outpost chain both save without annexing the wilderness.');
 }finally{await browser.close()}

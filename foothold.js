@@ -137,7 +137,10 @@ export function chooseAiFoothold(state, actor) {
     const strained = units.reduce((total, army) => total + Math.max(0, 75 - (army.morale ?? 75)) * Math.min(2, army.men / 1000), 0);
     const route = footholdSupplyRoute(state, entity.id, actor);
     const existing = entity.foothold?.owner === actor ? entity.foothold.level : 0;
-    return (existing ? 12 : 36) + strained + Math.min(12, units.reduce((total, army) => total + army.men, 0) / 1000)
+    const survey = !existing && entity.proceduralWilderness ? entity.wilderness?.surveyedBy?.[actor] : null;
+    const surveyAge = survey ? now(state) - (survey.year * 12 + survey.month) : Infinity;
+    const surveyedWindow = surveyAge >= 0 && surveyAge < 18 ? 20 - surveyAge : 0;
+    return (existing ? 12 : 36) + surveyedWindow + strained + Math.min(12, units.reduce((total, army) => total + army.men, 0) / 1000)
       - Math.max(0, (route?.months || 1) - 1) * 3 - quote.treasury / 3;
   };
   return candidates.sort((a, b) => rank(b) - rank(a) || a.entity.id.localeCompare(b.entity.id))[0].entity;
