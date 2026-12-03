@@ -229,7 +229,7 @@ export function localPeerFactionOffer(state,peerId,kind='merchants'){
 const PEER_TRADE_PERSONALITY={cautious:12,pragmatic:-6,bold:-4,ambitious:6};
 export function peerTradeTrustNeeded(peer,actor=null,state=null){
  const support=peer.civicCouncil?.support;
- const merchantVoice=actor&&state&&support?.from===actor&&support.until>date(state)&&(support.kind||'merchants')==='merchants'?Math.min(8,Math.max(0,Math.floor((peer.civicCouncil.merchants||50)/8))):0;
+ const merchantVoice=actor&&state&&support?.from===actor&&support.until>date(state)&&(support.kind??'merchants')==='merchants'?Math.min(8,Math.max(0,Math.floor((peer.civicCouncil.merchants||50)/8))):0;
  return -25+Math.min(15,Math.max(0,peer.strategy||0))+(PEER_TRADE_PERSONALITY[peer.ruler?.personality]||0)-merchantVoice;
 }
 

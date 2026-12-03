@@ -156,6 +156,21 @@ try{
  await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
  await page.locator(`.city-marker[data-city="${factionName}"]`).evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/Backed guard council/);
+ const aiFactionState=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ const aiCity=aiFactionState.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo');
+ const aiPeer=aiFactionState.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia');
+ aiCity.strategy=4;aiCity.treasury=30;aiCity.food=3;aiPeer.ruler.personality='pragmatic';aiFactionState.relations[[aiCity.id,aiPeer.id].sort().join(':')]=-6;aiFactionState.month=4;
+ await page.evaluate(value=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:value})),aiFactionState);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#step').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const aiMission=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo').npcPeerFactionOffer);
+ assert.deepEqual([aiMission.host,aiMission.kind,aiMission.remaining,aiMission.escrow],['massilia','merchants',2,4]);
+ await page.locator('#step').click();await page.locator('#step').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const aiResult=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {city:state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo'),peer:state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia'),host:state.regions.find(region=>region.id==='narbo').owner}});
+ assert.equal(aiResult.city.lastNpcFactionOutcome.accepted,true);assert.equal(aiResult.peer.civicCouncil.support.from,aiResult.city.id);
+ assert.equal(aiResult.host,'caesar','an AI faction mission does not transfer theater control');
  const petitioner=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:8});
  const polity=petitioner.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.procedural&&['city_state','microstate','tribe'].includes(entity.type));
  assert.ok(polity);petitioner.regions.find(region=>region.id===polity.theater).owner='caesar';
@@ -198,5 +213,5 @@ try{
  await page.locator('.local-council').waitFor();
  assert.match(await page.locator('.local-council').innerText(),/Massilia/);
  assert.equal(errors.length,0,errors.join('\n'));
- console.log('Local campaign, protection, independence, neighboring trade, peer-city trade, emergency grain, merchant council patronage, incoming polity petition and historical Massilia passed');
+ console.log('Local campaign, protection, independence, neighboring trade, peer-city trade, emergency grain, merchant and guard council patronage, autonomous AI faction envoy, incoming polity petition and historical Massilia passed');
 }finally{await browser.close()}
