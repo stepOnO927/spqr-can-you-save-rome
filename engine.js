@@ -67,7 +67,7 @@ import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-m
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo} from './expedition-supply.js';
-import {advanceVillages,migrateVillageRecords,chooseAIVillageProject,startVillageProject} from './local-villages.js';
+import {advanceVillages,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject} from './local-villages.js';
 import {planRoutes} from './route-planner.js';
 import {titleAssetQuote,settleTitleByTreaty} from './peace-titles.js';
 import {advanceLocalResistance} from './local-resistance.js';
@@ -1406,6 +1406,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceNomadicCommunities(s);
   for(const survey of advanceWildernessSurveys(s))if(survey.actor===s.player){const place=localEntity(s,survey.id);log(s,`${place.name[0]} was surveyed; a limited outpost may now be possible where supply and local authority permit.`,`${place.name[1]}勘察完成；补给与地方权利允许时可建立有限前哨。`)}
   advanceVillages(s);
+  advanceAICityHinterlands(s);
   for(const event of advanceLocalResistance(s))if([event.prior,event.claimant].includes(s.player)){const place=localEntity(s,event.id);log(s,place.type==='strongman'?`${place.name[0]} restored personal control after its occupier lost local security.`:`${place.name[0]} returned to its former legal authority after losing local security.`,place.type==='strongman'?`${place.name[1]}在占领者失去地方控制后恢复个人势力。`:`${place.name[1]}失去驻军与联络后回归原法理归属方。`)}
   advanceFootholds(s);
   for(const event of advanceExpeditionSupply(s))if(event.owner===s.player&&['partial','cut_off'].includes(event.status)){const army=s.armies.find(unit=>unit.id===event.armyId);if(army)log(s,`${army.name[0]} has strained or severed expedition supply.`,`${army.name[1]}的远征补给不足或中断。`)}

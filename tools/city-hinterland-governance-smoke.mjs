@@ -1,0 +1,43 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {newGame} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {startLocalCampaign} from '../local-campaign.js?v=world-main-merge-1';
+import {localEntity} from '../local-polities.js';
+import {advanceVillages} from '../local-villages.js';
+
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
+page.on('pageerror',error=>errors.push(error.message));
+const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
+try{
+  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:9});
+  const city=localEntity(state,'massilia'),village=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.proceduralCityVillage&&site.sponsor===city.id);
+  assert.ok(village);startLocalCampaign(state,city.id);
+  const owner=state.regions.find(region=>region.id===city.theater).owner;
+  state.factions[city.id].treasury=50;state.factions[city.id].food=20;city.treasury=50;city.food=20;
+  Object.assign(village.village,{road:0,market:0,storedFood:0,satisfaction:70,security:65,localIssue:null});
+  state.month=6;advanceVillages(state);
+  const letter=state.mail.messages.find(message=>message.context?.kind==='village_petition'&&message.context.villageId===village.id);
+  assert.ok(letter);letter.delivery='received';
+  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
+  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(value=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:value})),state);
+  await page.reload();await page.locator('.local-council').waitFor();
+  await page.locator('#mail-open').click();
+  await page.locator(`[data-mail-select="${letter.id}"]`).click();
+  assert.match(await page.locator('.mail-letter').innerText(),/Road petition from/);
+  await page.locator('[data-mail-reply="fund_village_road"]').click();
+  assert.match(await page.locator('.mail-letter').innerText(),/Replied/);
+  await page.locator('#mail-close').click();
+  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  const savedVillage=saved.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===village.id);
+  const savedCity=saved.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===city.id);
+  assert.equal(savedVillage.village.project?.kind,'road');
+  assert.equal(savedCity.treasury,saved.factions[city.id].treasury);
+  assert.equal(saved.regions.find(region=>region.id===city.theater).owner,owner);
+  assert.equal(saved.mail.messages.find(message=>message.id===letter.id).responses.length,1);
+  assert.deepEqual(errors,[]);
+  console.log('City village petition reached the campaign mailbox; its reply funded a real saved project without changing theater title.');
+}finally{await browser.close()}

@@ -12,6 +12,11 @@ function villageAuthority(state, entity, actor) {
   const city=entity.proceduralCityVillage&&localEntity(state,entity.sponsor);
   return !!(city&&city.type==='city_state'&&city.theater===entity.theater&&city.id===actor&&city.controller===actor&&entity.legalSovereign===actor);
 }
+function villageBudget(state, entity, actor) {
+  if (state.factions[actor]) return state.factions[actor];
+  const city = entity.proceduralCityVillage && entity.sponsor === actor && localEntity(state, actor);
+  return city?.type === 'city_state' && city.controller === actor ? city : null;
+}
 function syncCityBudget(state, entity, actor) {
   if(!entity.proceduralCityVillage||state.localCampaign?.id!==actor)return;
   const city=localEntity(state,actor),faction=state.factions[actor];
@@ -54,7 +59,7 @@ function villageEvent(state, region, entity) {
   }
   if (kind === 'appointment_request') village.localIssue = 'appointment_request';
   village.lastEvent = {kind, year: state.year, month: state.month};
-  if (['road_request', 'tax_complaint', 'family_dispute', 'protection_request', 'appointment_request', 'political_dispute'].includes(kind) && entity.controller === state.player && region.owner === state.player) {
+  if (['road_request', 'tax_complaint', 'family_dispute', 'protection_request', 'appointment_request', 'political_dispute'].includes(kind) && villageAuthority(state,entity,state.player)) {
     const previous = village.lastPetitionAt;
     const now = state.year * 12 + state.month;
     if (!previous || now - (previous.year * 12 + previous.month) >= 12) {
@@ -62,7 +67,7 @@ function villageEvent(state, region, entity) {
       const candidateId = appointment ? appointmentCandidates[0] : null;
       const candidateName = CHARACTER_CATALOG[candidateId]?.name;
       const sent = sendLetter(state, {senderInstitution:state.player,senderFaction:state.player,recipient:state.player,
-        source:region.id,category:'government',priority:'important',
+        source:region.id,...(entity.proceduralCityVillage?{destination:region.id}:{}),category:'government',priority:'important',
         subject:road?[`Road petition from ${entity.name[0]}`,`${entity.name[1]}修路请愿`]:dispute?[`Family dispute in ${entity.name[0]}`,`${entity.name[1]}家族纠纷`]:protection?[`Protection petition from ${entity.name[0]}`,`${entity.name[1]}请求保护`]:appointment?[`Administrator petition from ${entity.name[0]}`,`${entity.name[1]}地方官任命请愿`]:political?[`Local council dispute in ${entity.name[0]}`,`${entity.name[1]}地方议事纠纷`]:[`Tax petition from ${entity.name[0]}`,`${entity.name[1]}税负请愿`],
         body:road?[`The residents ask for a road. Funding a three-month project costs 14 treasury and 2 food; it improves market access and regional supply.`,`村民请求修路。三个月工程需14国库、2粮食；完工后改善市场通达与战区补给。`]:dispute?[`Two households dispute local rights while satisfaction and security are low. Four treasury funds mediation by the village council; this improves satisfaction and security without changing legal title.`,`村中两户因地方权益发生纠纷，满意度和治安均偏低。支付四国库可由村社议事会调解，改善满意度与治安，不改变法理归属。`]:protection?[`Local security is weak and the settlement has no wall. Funding a four-month wall project costs 16 treasury, 2 food, 2 local timber and 1 local stone; completion raises security and organizes 30 local militia without changing legal title.`,`地方治安薄弱，村庄没有围墙。四个月筑墙工程需16国库、2粮食、当地2批木材和1批石材；完工提高治安并组织30名地方民兵，不改变法理归属。`]:appointment?[`The market village requests a resident administrator. ${candidateName[0]} is currently eligible in this region. Appointment costs 5 treasury and improves village security and satisfaction over time; eligibility will be checked again when you reply.`,`这个集市村庄请求派驻地方官。${candidateName[1]}目前符合本地任职条件。任命需5国库，之后逐步改善治安和满意度；回信时会重新核对资格。`]:political?[`The occupied village council disputes who may administer local affairs. Six treasury funds a witnessed assembly, easing local resistance and unrest. It does not transfer legal title or recognize annexation.`,`占领下的村社议事会对地方管理权发生争执。支付六国库召开见证议事会，可缓和地方抵抗与不满；不会转移法理归属或承认吞并。`]:[`The village asks for relief from high taxes. A local grant costs 5 treasury and improves satisfaction; it does not change the realm-wide tax policy.`,`村民请求缓解高税负。地方补助需5国库并提高满意度；不会改变全国税率。`],
         options:road?['fund_village_road','decline']:dispute?['mediate_village_dispute','decline']:protection?['fund_village_wall','decline']:appointment?['appoint_village_official','decline']:political?['fund_village_assembly','decline']:['relieve_village_tax','decline'],
@@ -110,8 +115,8 @@ export function villageProjectQuote(state, id, kind, actor = state.player) {
   if (village[kind] >= (['granary', 'irrigation', 'agriculture'].includes(kind) ? 2 : 1)) return {ok: false, reason: 'maximum'};
   if (village.satisfaction < 30 || village.security < 30) return {ok: false, reason: 'unrest'};
   if (kind === 'workshop' && (village.population < 700 || !village.market || !village.road)) return {ok: false, reason: 'development'};
-  const faction = state.factions[actor];
-  if (!faction || faction.treasury < plan.treasury || faction.food < plan.food) return {ok: false, reason: 'resources'};
+  const budget = villageBudget(state,entity,actor);
+  if (!budget || budget.treasury < plan.treasury || budget.food < plan.food) return {ok: false, reason: 'resources'};
   const stock = state.markets?.regions?.[entity.theater]?.goods;
   const missingMaterials = Object.entries(plan.materials || {}).filter(([good, amount]) => !Number.isFinite(stock?.[good]?.stock) || stock[good].stock < amount);
   if (missingMaterials.length) return {ok: false, reason: 'materials', materials: {...plan.materials}, missingMaterials: missingMaterials.map(([good]) => good)};
@@ -121,10 +126,10 @@ export function villageProjectQuote(state, id, kind, actor = state.player) {
 export function startVillageProject(state, id, kind, actor = state.player) {
   const quote = villageProjectQuote(state, id, kind, actor);
   if (!quote.ok) return quote;
-  const village = localEntity(state, id).village;
-  state.factions[actor].treasury -= quote.treasury;
-  state.factions[actor].food -= quote.food;
-  syncCityBudget(state,localEntity(state,id),actor);
+  const entity = localEntity(state, id), village = entity.village, budget = villageBudget(state,entity,actor);
+  budget.treasury -= quote.treasury;
+  budget.food -= quote.food;
+  syncCityBudget(state,entity,actor);
   for (const [good, amount] of Object.entries(quote.materials || {})) {
     const item = state.markets.regions[localEntity(state, id).theater].goods[good];
     item.stock -= amount;
@@ -137,12 +142,12 @@ export function startVillageProject(state, id, kind, actor = state.player) {
 // Each court considers its own controlled villages and pays the same project
 // quote as the player. A half-yearly decision selects at most one project.
 export function chooseAIVillageProject(state, actor) {
-  const faction = state.factions[actor];
+  const faction = state.factions[actor] || localEntity(state,actor);
   if (!faction || faction.treasury < 20 || faction.food < 8) return null;
   const atWar = state.wars.some(war => war.includes(actor));
   const candidates = [];
   for (const region of state.regions) for (const entity of region.localEntities || []) {
-    if (entity.type !== 'village' || entity.controller !== actor || region.owner !== actor || !entity.village) continue;
+    if (entity.type !== 'village' || !entity.village || !villageAuthority(state,entity,actor)) continue;
     const v = entity.village;
     const shortage = Math.max(0, v.foodNeed - v.foodProduction - v.irrigation - v.agriculture);
     const plans = [
@@ -162,6 +167,25 @@ export function chooseAIVillageProject(state, actor) {
   return candidates[0] || null;
 }
 
+// City courts govern dependent villages with their own finite treasury and food.
+// Easier courts deliberate less often; all difficulty levels react to shortages.
+export function advanceAICityHinterlands(state) {
+  if (state.dlc) return;
+  const interval = ['hard','expert'].includes(state.difficulty) ? 6 : 12;
+  for (const region of state.regions) for (const city of region.localEntities || []) {
+    if (city.type !== 'city_state' || city.controller !== city.id || city.id === state.player || state.factions[city.id]) continue;
+    if (state.month % interval === 2) {
+      const project = chooseAIVillageProject(state,city.id);
+      if (project) startVillageProject(state,project.id,project.kind,city.id);
+    }
+    if (city.food >= Math.max(8,Math.ceil(city.population/3000)+2) || state.month % (interval / 2) !== 2) continue;
+    const supplies=(region.localEntities||[]).filter(site=>site.proceduralCityVillage&&site.sponsor===city.id)
+      .map(site=>({site,quote:villageFoodQuote(state,site.id,city.id)})).filter(item=>item.quote.ok)
+      .sort((a,b)=>b.quote.food-a.quote.food||a.site.id.localeCompare(b.site.id));
+    if (supplies[0]) takeVillageFood(state,supplies[0].site.id,city.id);
+  }
+}
+
 export function villageFoodQuote(state, id, actor = state.player, {emergency = false} = {}) {
   const entity = localEntity(state, id), village = entity?.village;
   if (entity?.type !== 'village' || !village) return {ok: false, reason: 'unavailable'};
@@ -171,7 +195,8 @@ export function villageFoodQuote(state, id, actor = state.player, {emergency = f
   const food = emergency ? 2 : Math.min(development.tradingPost ? 5 : development.marketTown ? 4 : village.marketAccess >= 70 ? 3 : 2, Math.max(0, village.storedFood - reserve));
   if (food < 1 || village.storedFood < food) return {ok: false, reason: 'local_need'};
   const treasury = emergency ? 0 : food * (village.market > 0 ? 1 : 2);
-  if (!state.factions[actor] || !emergency && state.factions[actor].treasury < treasury) return {ok: false, reason: 'resources'};
+  const budget=villageBudget(state,entity,actor);
+  if (!budget || !emergency && budget.treasury < treasury) return {ok: false, reason: 'resources'};
   return {ok: true, food, treasury, emergency};
 }
 
@@ -180,14 +205,15 @@ export function takeVillageFood(state, id, actor = state.player, options = {}) {
   if (!quote.ok) return quote;
   const entity = localEntity(state, id), village = entity.village;
   village.storedFood -= quote.food;
-  state.factions[actor].treasury -= quote.treasury;
-  state.factions[actor].food += quote.food;
+  const budget=villageBudget(state,entity,actor);
+  budget.treasury -= quote.treasury;
+  budget.food += quote.food;
   syncCityBudget(state,entity,actor);
   if (quote.emergency) {
     village.satisfaction = clamp(village.satisfaction - 18);
     village.security = clamp(village.security - 4);
     const region = state.regions.find(r => r.id === entity.theater);
-    if(entity.proceduralCityVillage)state.factions[actor].stability=clamp(state.factions[actor].stability-3);
+    if(entity.proceduralCityVillage&&state.factions[actor])state.factions[actor].stability=clamp(state.factions[actor].stability-3);
     else region.loyalty = clamp(region.loyalty - 3);
     village.localIssue = 'requisition';
   } else village.satisfaction = clamp(village.satisfaction + 1);
@@ -275,12 +301,14 @@ export function advanceVillages(state) {
     if (village.localIssue === 'appointment_request' && (localAdministrator(state, entity.id) || entity.foothold?.owner !== entity.controller || (entity.foothold?.level || 0) < 1)) village.localIssue = null;
     if (village.localIssue === 'political_dispute' && ((entity.resistance || 0) <= 25 || entity.legalSovereign === entity.controller || !['occupied', 'administered'].includes(entity.administrativeStatus))) village.localIssue = null;
     const event=villageEvent(state, region, entity);
-    if (event && !['tax_complaint','road_request','family_dispute','protection_request','appointment_request','political_dispute'].includes(event) && entity.controller===state.player && region.owner===state.player) reports.push({name:entity.name,kind:event,officialName:CHARACTER_CATALOG[localAdministrator(state,entity.id)]?.name||null,leaderName:event==='leader_retirement'?village.leader:null});
+    if (event && !['tax_complaint','road_request','family_dispute','protection_request','appointment_request','political_dispute'].includes(event) && villageAuthority(state,entity,state.player)) reports.push({name:entity.name,kind:event,officialName:CHARACTER_CATALOG[localAdministrator(state,entity.id)]?.name||null,leaderName:event==='leader_retirement'?village.leader:null});
   }
   if(reports.length){
     const en={harvest:'harvest gathering',merchants:'merchant arrival',festival:'community festival',leader_retirement:'elder retirement'};
     const zh={harvest:'丰收聚会',merchants:'商人抵达',festival:'社区节庆',leader_retirement:'村长退休'};
+    const cityHome=state.localCampaign?.id===state.player?localEntity(state,state.player)?.theater:null;
     const sent=sendLetter(state,{senderInstitution:state.player,senderFaction:state.player,recipient:state.player,category:'government',priority:'routine',
+      ...(cityHome?{source:cityHome,destination:cityHome}:{}),
       subject:['Village developments','村落近况'],
       body:[`Local reports for this half-year: ${reports.map(item=>`${item.name[0]} — ${en[item.kind]}${item.leaderName?`; ${item.leaderName[0]} now chairs the village`:''}${item.officialName?` (reported by ${item.officialName[0]})`:''}`).join('; ')}.`,`本半年村落近况：${reports.map(item=>`${item.name[1]}——${zh[item.kind]}${item.leaderName?`；${item.leaderName[1]}接任`:''}${item.officialName?`（${item.officialName[1]}呈报）`:''}`).join('；')}。`],
       options:['acknowledge'],context:{kind:'village_digest',year:state.year,month:state.month,sites:reports.map(item=>item.name[0])}});

@@ -342,8 +342,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     s.log.unshift({year:s.year,month:s.month,en:`${place.name[0]} relief decision: treasury ${before.treasury} → ${f.treasury}, loyalty ${before.loyalty} → ${place.loyalty}.`,zh:`${place.name[1]}赈济决策：国库 ${before.treasury} → ${f.treasury}，忠诚度 ${before.loyalty} → ${place.loyalty}。`,region:place.id});
     s.log=s.log.slice(0,80);
   } else if (m.context?.kind === 'village_petition') {
-    const place=s.regions.find(r=>r.id===m.context.region&&r.owner===s.player);
-    const entity=place?.localEntities?.find(e=>e.id===m.context.villageId&&e.type==='village'&&e.controller===s.player);
+    const place=s.regions.find(r=>r.id===m.context.region);
+    const entity=place?.localEntities?.find(e=>e.id===m.context.villageId&&e.type==='village'&&e.controller===s.player&&
+      (place.owner===s.player||e.proceduralCityVillage&&e.sponsor===s.player&&e.legalSovereign===s.player&&s.localCampaign?.id===s.player&&
+        place.localEntities.some(city=>city.id===s.player&&city.type==='city_state'&&city.controller===s.player)));
     const village=entity?.village;
     if(!village || village.localIssue!==m.context.issue)return {ok:false,reason:'changed_state'};
     if(choice==='fund_village_road') {
@@ -383,6 +385,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       village.security=Math.min(100,village.security+2);
       village.localIssue=null;
     } else if(choice==='decline') village.satisfaction=Math.max(0,village.satisfaction-2);
+    if(entity.proceduralCityVillage&&s.localCampaign?.id===s.player){
+      const city=place.localEntities.find(site=>site.id===s.player&&site.type==='city_state');
+      if(city){city.treasury=s.factions[s.player].treasury;city.food=s.factions[s.player].food}
+    }
   } else if (m.context?.kind === 'strongman_charter_request') {
     const place=s.regions.find(r=>r.id===m.source&&r.owner===s.player&&r.owner===m.context.host);
     const chief=place?.localEntities?.find(entity=>entity.id===m.context.polityId&&entity.type==='strongman'&&entity.controller===entity.id);
