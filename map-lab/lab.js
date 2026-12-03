@@ -22,7 +22,7 @@ import {budgetHtml} from '../budget-ui.js?v=67';
 import republicanRoads from '../republican-roads.js?v=1';
 import {physicalStyle} from './physical-style.js?v=73';
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=2';
-import {physicalLabels} from './physical-labels.js?v=18';
+import {physicalLabels} from './physical-labels.js?v=19';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
 import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=314';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=130';
@@ -252,6 +252,7 @@ const ancientPlaceMarkers=ancientPlaceLabels.map(label=>{
 });
 function refreshPhysicalLabels(){
  const zoom=map.getZoom?.()||0;
+  document.querySelector('#map').setAttribute('aria-label',lang==='zh'?'地中海战役交互地图':'Interactive Mediterranean campaign map');
  for(const {label,element} of physicalLabelMarkers){
   const overview=lang==='en'&&zoom<7.4&&label.overviewEn&&(!label.overviewSubtitle||zoom<5.25);
   element.textContent=overview?label.overviewEn:label[lang];

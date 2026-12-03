@@ -10,6 +10,14 @@ export const physicalLabels=[
  {id:'ionian',kind:'sea',point:[19.1,37.2],en:'Ionian Sea',zh:'爱奥尼亚海',overviewEn:'IONIVM MARE',minZoom:5.1},
  {id:'aegean',kind:'sea',point:[24.3,36.6],en:'Aegean Sea',zh:'爱琴海',overviewEn:'AEGAEVM MARE',minZoom:5.1},
  {id:'iberian-peninsula',kind:'land',point:[-4.4,40.0],en:'Iberian Peninsula',zh:'伊比利亚半岛',minZoom:3.6,maxZoom:5.25},
+ // Broad geographic captions for the atlas-only view. Their anchors aid
+ // orientation; they do not outline faction control or ancient provinces.
+ {id:'region-gaul',kind:'region',point:[2.1,47.1],en:'Gaul',zh:'高卢',overviewEn:'GALLIA',minZoom:3.6,maxZoom:6.2},
+ {id:'region-italy',kind:'region',point:[14.0,41.3],en:'Italy',zh:'意大利',overviewEn:'ITALIA',minZoom:4.15,maxZoom:6.2},
+ {id:'region-balkans',kind:'region',point:[23.5,44.0],en:'Balkan Peninsula',zh:'巴尔干半岛',overviewEn:'BALKANS',minZoom:3.6,maxZoom:4.1},
+ {id:'region-anatolia',kind:'region',point:[33.4,39.2],en:'Anatolia',zh:'安纳托利亚',overviewEn:'ANATOLIA',minZoom:3.6,maxZoom:6.2},
+ {id:'region-syria',kind:'region',point:[37.8,35.5],en:'Syria',zh:'叙利亚',overviewEn:'SYRIA',minZoom:3.6,maxZoom:6.2},
+ {id:'region-egypt',kind:'region',point:[28.8,26.6],en:'Egypt',zh:'埃及',overviewEn:'AEGYPTVS',minZoom:3.6,maxZoom:6.2},
  {id:'sahara',kind:'land',point:[3.0,27.4],en:'Sahara',zh:'撒哈拉沙漠',minZoom:3.6,maxZoom:5.25},
  {id:'pyrenees',kind:'mountain',point:[0.4,42.75],en:'Pyrenees',zh:'比利牛斯山脉',minZoom:4.1,maxZoom:5.25},
  {id:'atlas-mountains',kind:'mountain',point:[-3.7,33.65],en:'Atlas Mountains',zh:'阿特拉斯山脉',minZoom:4.1,maxZoom:5.25},
