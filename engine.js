@@ -127,7 +127,7 @@ export function upgradeSave(s){
   summary.winner=null;summary.method='post-victory-collapse';
  }
  if(romanCivilResult(s)&&isWar(s,'caesar','senate'))concludePeace(s,'caesar','senate');
- migrateRegionalPowers(s);migrateCyrene(s);migrateTolosa(s);endExtinctRebelWars(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
+ migrateRegionalPowers(s);migrateCyrene(s);migrateTolosa(s);endExtinctRebelWars(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);retireExtinctCivilWarLoser(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
 }
 
 // A suppressed uprising cannot keep its former owner in a permanent war.
@@ -136,6 +136,21 @@ function endExtinctRebelWars(s){
  if(!s.wars?.some(war=>war.includes('rebels')))return;
  if(s.regions.some(site=>site.owner==='rebels')||s.armies.some(unit=>unit.owner==='rebels'&&unit.men>0))return;
  s.wars=s.wars.filter(war=>!war.includes('rebels'));
+}
+
+// A military loser with no territory or land troops has no port or army from
+// which its stranded ships can return. Remove active forces, while retaining
+// the recorded result, naval reports and other campaign history.
+function retireExtinctCivilWarLoser(s){
+ const result=romanCivilResult(s),loser=result?.kind==='military'&&result.loser;
+ if(!loser||s.regions.some(site=>site.owner===loser)||s.armies.some(unit=>unit.owner===loser&&unit.men>0))return;
+ if(s.naval){
+  s.naval.fleets=s.naval.fleets.filter(fleet=>fleet.owner!==loser);
+  s.naval.voyages=s.naval.voyages.filter(voyage=>voyage.vesselOwner!==loser);
+  s.naval.queues=s.naval.queues.filter(queue=>queue.owner!==loser);
+  s.naval.jobs=s.naval.jobs.filter(job=>job.owner!==loser);
+ }
+ s.wars=s.wars.filter(war=>!war.includes(loser));
 }
 
 export function previewMarch(s,armyId,destination){
@@ -1167,6 +1182,7 @@ export function aiTurn(s,owner){
 export function tick(s){
   if(initializeAchievements(s).finalized)return s;
   initializeWorld(s);initializeDevelopment(s);initializeFigures(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
+  retireExtinctCivilWarLoser(s);
   const before=s.briefingBaseline||beginBriefing(s);
   s.month++;if(s.month>12){s.month=1;s.year++;if(s.year===0)s.year=1}
   refreshReportConfidence(s);
@@ -1199,6 +1215,7 @@ export function tick(s){
       log(s,`${FACTIONS[outcome.winner].short[0]} prevailed in the civil war.`,`${FACTIONS[outcome.winner].short[1]}在内战中获胜。`);break;
     }
   }
+  retireExtinctCivilWarLoser(s);
   updateObjectives(s);finishBriefing(s,before);s.briefingBaseline=beginBriefing(s);evaluateAchievements(s);
   const noCommand=!s.regions.some(r=>r.owner===s.player)&&!s.armies.some(a=>a.owner===s.player&&a.men>0);
   if(s.terminalResult==='defeat'||noCommand){s.terminalResult='defeat';endCampaign(s,'defeat')}

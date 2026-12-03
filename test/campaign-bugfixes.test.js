@@ -45,6 +45,32 @@ test('a recorded civil-war result cannot be reopened or settled again, including
  assert.equal(diplomacy(roman,'caesar','senate','war'),false);
 });
 
+test('an extinct military loser leaves no ghost fleet or permanent wars after a turn or save reload',()=>{
+ const makeState=()=>{
+  const s=newGrandGame('egypt');
+  s.civilWarOutcome={kind:'military',winner:'senate',loser:'caesar',year:s.year,month:s.month,basis:'collapse'};
+  s.regions.filter(site=>site.owner==='caesar').forEach(site=>{site.owner='rebels'});
+  s.armies=s.armies.filter(unit=>unit.owner!=='caesar');
+  s.wars=[['rebels','caesar']];
+  s.naval.fleets.find(fleet=>fleet.id==='caesar-adriatic').port=null;
+  s.naval.voyages.push({id:'stranded-voyage',vesselOwner:'caesar',seller:'egypt',buyer:'senate',cargo:3});
+  s.naval.jobs.push({owner:'caesar',characterId:'missing-clerk',remaining:2});
+  return s;
+ };
+ for(const state of [makeState(),upgradeSave(makeState())]){
+  tick(state);
+  assert.equal(state.naval.fleets.some(fleet=>fleet.owner==='caesar'),false);
+  assert.equal(state.naval.voyages.some(voyage=>voyage.vesselOwner==='caesar'),false);
+  assert.equal(state.naval.jobs.some(job=>job.owner==='caesar'),false);
+  assert.equal(state.wars.some(war=>war.includes('caesar')),false);
+  assert.equal(state.civilWarOutcome.winner,'senate');
+  assert.ok(state.naval.fleets.some(fleet=>fleet.owner==='senate'));
+ }
+ const survivors=makeState();survivors.regions.find(site=>site.id==='narbo').owner='caesar';survivors.naval.voyages=[];
+ tick(survivors);
+ assert.ok(survivors.naval.fleets.some(fleet=>fleet.owner==='caesar'),'a defeated court with remaining territory keeps its fleet');
+});
+
 test('an extinguished rebellion ends its war in old saves and after a turn, but a new uprising can declare war again',()=>{
  const stale=newGrandGame('egypt');stale.seed=77;
  stale.wars=[['senate','rebels']];
