@@ -15,8 +15,43 @@ import {importSaves} from '../save-transfer.js';
 import {localCouncilHtml} from '../local-campaign-ui.js';
 import {captureOwnOrders,ownOrderUpdates,formatOwnOrder} from '../map-lab/turn-report.js';
 import {localEntity,offerLocalContact,advanceLocalEntities,advanceLocalTrade,advanceLocalCivicEconomy,besiegeLocalEntity} from '../local-polities.js';
+import {villageProjectQuote,startVillageProject,villageFoodQuote,takeVillageFood,advanceVillages} from '../local-villages.js';
 
 const opening=(difficulty='standard')=>{const state=configureStartingDifficulty(newGame('caesar'),difficulty,false,{localSeed:2});const city=playableLocalCities(state).find(entity=>entity.procedural);assert.ok(city);const host=state.regions.find(region=>region.id===city.theater);const owner=host.owner;startLocalCampaign(state,city.id);return {state,city,host,owner}};
+
+test('a playable city may build and buy finite food in its own hinterland without taking the host theater',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:9}),city=localEntity(state,'massilia');
+ const village=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.proceduralCityVillage&&site.sponsor===city.id);
+ assert.ok(village);startLocalCampaign(state,city.id);
+ const host=state.regions.find(region=>region.id===city.theater),originalOwner=host.owner;
+ state.factions[city.id].treasury=50;state.factions[city.id].food=20;city.treasury=50;city.food=20;
+ assert.equal(villageProjectQuote(state,village.id,'granary').ok,true);
+ assert.equal(startVillageProject(state,village.id,'granary').ok,true);
+ assert.equal(state.factions[city.id].treasury,42);assert.equal(city.treasury,42);
+ assert.equal(state.factions[city.id].food,18);assert.equal(city.food,18);
+ const quote=villageFoodQuote(state,village.id),localFood=village.village.storedFood;
+ assert.equal(quote.ok,true);assert.ok(quote.food<=localFood-village.village.foodNeed*2);
+ assert.equal(takeVillageFood(state,village.id).ok,true);
+ assert.equal(village.village.storedFood,localFood-quote.food);
+ assert.equal(state.factions[city.id].food,18+quote.food);assert.equal(city.food,state.factions[city.id].food);
+ assert.equal(city.treasury,state.factions[city.id].treasury);
+ assert.equal(host.owner,originalOwner);
+ village.village.market=1;
+ advanceLocalCivicEconomy(state);
+ assert.equal(city.lastCivicBudget.hinterlandRevenue,1);
+ assert.equal(state.factions[city.id].treasury,city.treasury);
+ host.owner=originalOwner==='caesar'?'senate':'caesar';
+ advanceVillages(state);
+ assert.equal(village.controller,city.id);assert.equal(village.legalSovereign,city.id);
+ assert.equal(village.lastHostOwner,host.owner);
+ city.controller=originalOwner;advanceVillages(state);
+ assert.equal(village.controller,originalOwner);assert.equal(village.legalSovereign,city.id);
+ assert.equal(village.administrativeStatus,'occupied');
+ assert.equal(villageFoodQuote(state,village.id).reason,'control');
+ assert.equal(inspectState(state).filter(f=>['invalid-generated-city-village','invalid-local-controller'].includes(f.code)).length,0);
+ const saved=upgradeSave(structuredClone(state));
+ assert.deepEqual(localEntity(saved,village.id),village);
+});
 
 test('an incorporated local guard can be mustered into a real field army without creating soldiers or theater title',()=>{
  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});

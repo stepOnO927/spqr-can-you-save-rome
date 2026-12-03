@@ -10,6 +10,9 @@ export const LOCAL_GENERATION_BANDS=Object.freeze({
 
 export const NOMADIC_GENERATION_BANDS=Object.freeze({travel:[0,0],beginner:[0,1],standard:[1,1],hard:[1,2],expert:[2,2]});
 export const VILLAGE_GENERATION_BANDS=Object.freeze({travel:[0,1],beginner:[1,2],standard:[2,3],hard:[3,4],expert:[4,5]});
+// Two possible rural dependencies per city. A fixed draw for each slot keeps
+// an existing village present when a campaign uses a harder difficulty.
+export const CITY_HINTERLAND_CHANCES=Object.freeze({travel:[.15,0],beginner:[.35,0],standard:[.6,.15],hard:[.8,.4],expert:[1,.7]});
 export const INDEPENDENT_VILLAGE_SITES=Object.freeze([
  {theater:'hispaniaN',coordinates:[-3.7,42.3]},{theater:'hispaniaS',coordinates:[-4.7,37.2]},
  {theater:'gaul',coordinates:[1.4,47.1]},{theater:'illyricum',coordinates:[17.8,44.2]},
@@ -295,6 +298,42 @@ export function generatedIndependentVillages(seed,difficulty,availableTheaters,y
     foodProduction,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
     satisfaction:integer(rng,55,75),security:integer(rng,50,70),marketAccess:integer(rng,35,65),project:null,localIssue:null}};
  });
+}
+
+export function generatedCityHinterlands(seed,difficulty,cities,year=-49){
+ const band=LOCAL_GENERATION_BANDS[difficulty]||LOCAL_GENERATION_BANDS.standard;
+ const chances=CITY_HINTERLAND_CHANCES[difficulty]||CITY_HINTERLAND_CHANCES.standard;
+ const used=new Set();
+ const result=[];
+ for(const city of cities.filter(site=>site.type==='city_state'&&Array.isArray(site.coordinates))){
+  for(let index=0;index<chances.length;index++){
+   const key=`${city.id}:hinterland:${index}`;
+   if((mixedSeed(seed,`${key}:presence`)+.5)/4294967296>=chances[index])continue;
+   const rng={value:siteSeed(seed,key)},stems=stemsFor(city.theater);
+   let name;
+   do{const stem=stems[integer(rng,0,stems.length-1)],title=VILLAGE_TITLES[integer(rng,0,VILLAGE_TITLES.length-1)];name=[`${stem[0]} ${title[0]}`,`${stem[1]}${title[1]}`]}while(used.has(name[0])||name[0]===city.name[0]);
+   used.add(name[0]);
+   const localSeed=integer(rng,0,0xffffffff),regional=regionProfile(city.theater);
+   const basePopulation=integer(rng,350,700);
+   const population=Math.max(250,Math.min(Math.round(city.population/5/50)*50,Math.round(basePopulation*band.population*regional.population/50)*50));
+   const foodNeed=Math.max(2,Math.ceil(population/350));
+   const reserveExtra=integer(rng,1,3);
+   const storedFood=Math.min(12,foodNeed*2+reserveExtra);
+   const foodProduction=foodNeed+1+integer(rng,0,2);
+   const treasury=Math.max(2,Math.round(integer(rng,3,7)*band.wealth*regional.trade));
+   const person=rulersFor(city.theater)[integer(rng,0,rulersFor(city.theater).length-1)];
+   const angle=range(rng,0,Math.PI*2),distance=range(rng,.12,.22);
+   result.push({id:`generated-city-village:${city.id}:${index}`,type:'village',theater:city.theater,
+    coordinates:[city.coordinates[0]+Math.cos(angle)*distance,city.coordinates[1]+Math.sin(angle)*distance],
+    name,historical:false,procedural:true,proceduralVillage:true,proceduralCityVillage:true,spatialAccuracy:'fictional_approximate_point',
+    description:['Fictional village in this city-state’s limited hinterland. Its location and production are gameplay estimates, not a historical settlement or a claim to the surrounding theater.','城邦有限腹地中生成的架空村落。地点与生产为游戏估计，不代表史实聚落，也不主张整个周围战区。'],
+    sponsor:city.id,militia:Math.round(population*(.025+band.skill[0]*.005)/10)*10,fort:0,treasury,food:storedFood,seed:localSeed,
+    village:{population,leader:[`Elder ${person[0]}`,`${person[1]}村长`],leaderBornYear:year-integer(rng,35,60),specialty:['grain','谷物'],storedFood,
+     foodProduction,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
+     satisfaction:integer(rng,55,75),security:integer(rng,50,70),marketAccess:integer(rng,35,65),project:null,localIssue:null}});
+  }
+ }
+ return result;
 }
 
 export function generatedNomadicCommunities(seed,difficulty,availableTheaters,startYear=-49){

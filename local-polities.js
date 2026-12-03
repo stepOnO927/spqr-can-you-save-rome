@@ -1,5 +1,5 @@
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
-import {generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
+import {generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus,militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
@@ -535,6 +535,16 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
    if(!region.localEntities.some(entity=>entity.id===`generated-village:${template.theater}`))region.localEntities.push(dependentStrongmanVillage(template,region));
   }
  }
+ const cities=state.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.type==='city_state'&&entity.controller===entity.id);
+ const cityVillages=generatedCityHinterlands(number,difficulty,cities,state.year);
+ for(const template of cityVillages){
+  const region=host(state,template);if(!region)continue;
+  region.localEntities||=[];
+  if(region.localEntities.some(entity=>entity.id===template.id))continue;
+  region.localEntities.push({...template,controller:template.sponsor,legalSovereign:template.sponsor,militaryOccupier:null,
+   administrativeStatus:'local_dependency',lastHostOwner:region.owner,lastPatronController:template.sponsor,
+   overlord:null,access:{},pending:null,siege:null,administrationProject:null,resistance:0,lastOfferAt:{}});
+ }
  const independentVillages=generatedIndependentVillages(number,difficulty,new Set(state.regions.map(region=>region.id)),state.year);
  for(const template of independentVillages){
   const region=host(state,template);if(!region)continue;
@@ -557,7 +567,7 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
   if(region.localEntities.some(entity=>entity.id===template.id))continue;
   region.localEntities.push({...template,controller:null,legalSovereign:region.owner,militaryOccupier:null,administrativeStatus:'unadministered_land',overlord:null,access:{},pending:null,siege:null,administrationProject:null,resistance:0,militia:0,fort:0,treasury:0,food:0,lastOfferAt:{}});
  }
- state.world.localGeneration={version:4,seed:number,difficulty,count:candidates.length,independentVillageCount:independentVillages.length,nomadCount:nomads.length,wildernessCount:wilds.length};
+ state.world.localGeneration={version:5,seed:number,difficulty,count:candidates.length,cityVillageCount:cityVillages.length,independentVillageCount:independentVillages.length,nomadCount:nomads.length,wildernessCount:wilds.length};
  return initializeLocalRulers(state);
 }
 
@@ -799,12 +809,16 @@ export function advanceLocalCivicEconomy(state){
   const storageCap=Math.max(8,entity.food,Math.ceil(population/300)),grossFood=Math.max(0,entity.food+production+harvest-civilianNeed-guardNeed);
   const availableFood=Math.min(storageCap,grossFood),spoilage=grossFood-availableFood;
   const foodShortfall=Math.max(0,civilianNeed+guardNeed-entity.food-production-harvest);
-  const availableTreasury=Math.max(0,entity.treasury+tax-upkeep);
+  const hinterlandRevenue=state.regions.flatMap(place=>place.localEntities||[]).filter(site=>site.proceduralCityVillage&&site.sponsor===entity.id&&site.controller===entity.id&&site.village?.market>0&&site.village.satisfaction>=40).reduce((total,site)=>{
+   const development=villageDevelopment(site.village);
+   return total+1+Number(development.marketTown)+Number(development.tradingPost);
+  },0);
+  const availableTreasury=Math.max(0,entity.treasury+tax+hinterlandRevenue-upkeep);
   const payShortfall=Math.max(0,upkeep-entity.treasury-tax);
   entity.food=availableFood;entity.treasury=availableTreasury;
   if(foodShortfall){entity.population=Math.max(1000,population-Math.min(Math.floor(population*.01),foodShortfall*80));entity.militia=Math.max(0,militia-foodShortfall*45)}
   if(payShortfall)entity.militia=Math.max(0,entity.militia-payShortfall*35);
-  entity.lastCivicBudget={year:state.year,month:state.month,production,harvest,civilianNeed,guardNeed,tax,upkeep,storageCap,spoilage,foodShortfall,payShortfall,...(entity.civicOfficers?{stewardBenefit,captainBenefit}:{})};
+  entity.lastCivicBudget={year:state.year,month:state.month,production,harvest,civilianNeed,guardNeed,tax,hinterlandRevenue,upkeep,storageCap,spoilage,foodShortfall,payShortfall,...(entity.civicOfficers?{stewardBenefit,captainBenefit}:{})};
   if(incorporated){
    const city=localEntity(state,entity.controller);
    if(city&&[city.theater,entity.theater].every(theater=>nonMilitaryAccessStatus(state,city.id,theater,undefined,'commercial').allowed)){

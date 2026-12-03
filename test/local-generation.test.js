@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
-import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
+import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,CITY_HINTERLAND_CHANCES,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
 import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork,strongmanIndependenceAssessment,attemptStrongmanIndependence,strongmanFactionEconomy,strongmanReconciliationQuote,offerStrongmanReconciliation} from '../local-polities.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-merge-1';
@@ -17,7 +17,8 @@ import {mailboxHtml} from '../mail-ui.js';
 
 const start=(mode,seed)=>configureStartingDifficulty(newGame('caesar'),mode,false,{localSeed:seed});
 const generated=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.procedural&&!entity.proceduralVillage&&!entity.proceduralNomad&&!entity.proceduralWilderness);
-const villages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralVillage&&!entity.proceduralIndependentVillage);
+const villages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralVillage&&!entity.proceduralIndependentVillage&&!entity.proceduralCityVillage);
+const cityVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralCityVillage);
 const independentVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralIndependentVillage);
 
 test('Edessa vicinity is a seeded fictional candidate with distinct authority and sourced regional context',()=>{
@@ -182,6 +183,44 @@ test('strongman dependent villages draw bounded local resources without weakenin
   }
  }
  assert.ok(reserves.size>=3&&surpluses.size===2&&treasuries.size>=2);
+});
+
+test('city hinterland villages are seeded, bounded, and grow with difficulty without annexing a theater',()=>{
+ const modes=['travel','beginner','standard','hard','expert'];
+ const counts=Object.fromEntries(modes.map(mode=>[mode,new Set()]));
+ for(let seed=1;seed<=48;seed++){
+  let previous=new Map();
+  for(const mode of modes){
+   const state=start(mode,seed),cities=state.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.type==='city_state'&&entity.controller===entity.id);
+   const samples=generatedCityHinterlands(seed,mode,cities,state.year),villageSites=cityVillages(state);
+   assert.equal(villageSites.length,samples.length);
+   assert.equal(state.world.localGeneration.cityVillageCount,samples.length);
+   assert.equal(state.world.localGeneration.version,5);
+   assert.equal(new Set(villageSites.map(site=>site.name[0])).size,villageSites.length);
+   counts[mode].add(villageSites.filter(site=>site.sponsor==='massilia').length);
+   for(const village of villageSites){
+    const city=localEntity(state,village.sponsor),region=state.regions.find(item=>item.id===village.theater),prior=previous.get(village.id);
+    assert.equal(city?.type,'city_state');assert.equal(village.controller,city.id);assert.equal(village.legalSovereign,city.id);
+    assert.equal(village.lastHostOwner,region.owner);assert.equal(village.lastPatronController,city.id);
+    assert.equal(village.historical,false);assert.equal(village.spatialAccuracy,'fictional_approximate_point');
+    assert.ok(village.village.population>=100&&village.village.population<=city.population);
+    assert.ok(village.village.storedFood>=village.village.foodNeed*2&&village.village.storedFood<=12);
+    assert.ok(village.village.foodProduction>village.village.foodNeed);
+    assert.ok(village.militia<=village.village.population/4);
+    if(prior)for(const key of ['population','foodProduction','storedFood'])assert.ok(village.village[key]>=prior.village[key],`${village.id} ${key} fell at ${mode}`);
+    if(prior)for(const key of ['treasury','militia'])assert.ok(village[key]>=prior[key],`${village.id} ${key} fell at ${mode}`);
+   }
+   for(const id of previous.keys())assert.ok(villageSites.some(site=>site.id===id),`${id} disappeared at ${mode}`);
+   previous=new Map(villageSites.map(site=>[site.id,site]));
+   assert.equal(inspectState(state).filter(f=>['invalid-local-controller','invalid-generated-city-village','invalid-generated-city-village-count'].includes(f.code)).length,0);
+  }
+ }
+ assert.ok(counts.travel.has(0)&&counts.travel.has(1));
+ assert.ok(counts.expert.has(1)&&counts.expert.has(2));
+ assert.deepEqual(CITY_HINTERLAND_CHANCES.expert,[1,.7]);
+ const original=start('expert',9),saved=upgradeSave(structuredClone(original));
+ assert.deepEqual(cityVillages(saved),cityVillages(original));
+ const legacy=newGame('caesar');assert.equal(cityVillages(upgradeSave(structuredClone(legacy))).length,0);
 });
 
 test('difficulty raises generated polity counts and coherent population, militia and resource bands',()=>{
