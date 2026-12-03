@@ -200,6 +200,11 @@ export function militaryAccessStatus(state, actor, theaterId, reportedOwner) {
   if (!owner) return {allowed: true, basis: 'unconfirmed', owner: null};
   if (owner === actor) return {allowed: true, basis: 'own', owner};
   if (atWar(state, actor, owner)) return {allowed: true, basis: 'war', owner};
+  // A host may charter a specific frontier site to a city militia. At this
+  // theater resolution the charter admits the militia to that site's theater,
+  // but grants no title or onward passage through a different theater.
+  if (owner === target.owner && target.localEntities?.some(entity => activeWildernessCharter(state, entity, actor)))
+    return {allowed: true, basis: 'outpost_charter', owner};
   const treaty = activeAgreement(state, actor, owner, 'military_access');
   if (treaty) {
     const access = treaty.terms?.access;
@@ -212,4 +217,14 @@ export function militaryAccessStatus(state, actor, theaterId, reportedOwner) {
   }
   if (subjectRelation(state, owner)?.terms.subject.suzerain === actor && subjectRelation(state, owner).terms.subject.militaryAccess === 'suzerain_into_subject') return {allowed: true, basis: 'suzerainty', owner};
   return {allowed: false, reason: 'peace', basis: 'closed', owner};
+}
+
+export function activeWildernessCharter(state, entity, actor) {
+  const charter = entity?.wilderness?.charter;
+  const host = state.regions?.find(region => region.id === entity?.theater)?.owner;
+  return !!(entity?.proceduralWilderness && charter && state.localCampaign?.id === actor
+    && state.regions.some(region => region.localEntities?.some(city => city.id === actor && city.type === 'city_state' && city.controller === actor))
+    && charter.actor === actor && charter.host === host && host !== actor
+    && charter.until > state.year * 12 + state.month
+    && !state.wars?.some(war => war.includes(actor) && war.includes(host)));
 }

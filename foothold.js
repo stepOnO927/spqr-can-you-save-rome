@@ -1,6 +1,6 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {localEntity} from './local-polities.js';
-import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {militaryAccessStatus, activeWildernessCharter} from './border-access.js?v=world-main-merge-1';
 import {quoteTrade} from './trade-markets.js?v=world-main-merge-1';
 import {MARCH_CONFIG} from './march-geography.js';
 
@@ -34,7 +34,9 @@ export function footholdStorageCapacity(entity) {
   const local = Math.max(4, Math.floor(population / 150) * 2 + granary * 2);
   return Math.min(ordinary, local);
 }
-const hasLocalRight = (state, entity, actor) => entity.controller === actor || entity.controller === entity.id && (entity.overlord === actor || entity.access?.[actor] > now(state)) || entity.proceduralWilderness && entity.wilderness?.surveyedBy?.[actor] && host(state, entity)?.owner === actor && entity.access?.[actor] > now(state);
+const hasLocalRight = (state, entity, actor) => entity.controller === actor || entity.controller === entity.id && (entity.overlord === actor || entity.access?.[actor] > now(state)) || entity.proceduralWilderness && entity.wilderness?.surveyedBy?.[actor] && (host(state, entity)?.owner === actor && entity.access?.[actor] > now(state) || activeWildernessCharter(state, entity, actor));
+const cityHome = (state, actor) => state.localCampaign?.id === actor && state.regions.find(region => region.localEntities?.some(entity => entity.id === actor && entity.type === 'city_state' && entity.controller === actor))?.id;
+const shipmentHome = (state, region, actor) => region?.owner === actor && region.administrativeStatus === 'integrated' || region?.id === cityHome(state, actor);
 const supplyPassable = (state, actor, region) => {
   const access = militaryAccessStatus(state, actor, region.id, region.owner);
   return access.allowed && !['war', 'unconfirmed'].includes(access.basis);
@@ -50,6 +52,8 @@ export function footholdSupplyRoute(state, entityId, actor) {
   const entity = localEntity(state, entityId), start = entity && host(state, entity);
   if (!start || !hasLocalRight(state, entity, actor) || !supplyPassable(state, actor, start)) return null;
   const homes = new Set(state.regions.filter(region => region.owner === actor && region.administrativeStatus === 'integrated').map(region => region.id));
+  const localHome = cityHome(state, actor);
+  if (localHome) homes.add(localHome);
   if (homes.has(start.id)) return {nodes: [start.id], months: 1, treasury: 2, seaLegs: 0};
   const queue = [{id: start.id, nodes: [start.id], months: 0, seaLegs: 0}], seen = new Set();
   while (queue.length) {
@@ -89,12 +93,12 @@ export function footholdShipmentRouteOpen(state, entityId, shipment) {
     if (leg < 0 || leg >= route.length || route.length > 1 && leg >= route.length - 1) return false;
     const from = state.regions.find(region => region.id === route[leg]);
     const to = route.length === 1 ? from : state.regions.find(region => region.id === route[leg + 1]);
-    if (leg === 0 && (from?.owner !== shipment.owner || from.administrativeStatus !== 'integrated')) return false;
+    if (leg === 0 && !shipmentHome(state, from, shipment.owner)) return false;
     return !!from && !!to && supplyPassable(state, shipment.owner, from) && supplyPassable(state, shipment.owner, to)
       && (route.length === 1 || shipmentLegMonths(state, route, leg) > 0);
   }
   const first = state.regions.find(region => region.id === route[0]);
-  if (!first || first.owner !== shipment.owner || first.administrativeStatus !== 'integrated') return false;
+  if (!shipmentHome(state, first, shipment.owner)) return false;
   for (let i = 0; i < route.length; i++) {
     const region = state.regions.find(place => place.id === route[i]);
     if (!region || !supplyPassable(state, shipment.owner, region)) return false;

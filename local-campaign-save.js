@@ -22,6 +22,8 @@ export function validPlayableCampaign(data){
  if(sites.filter(site=>site?.type==='city_state').some(site=>{const council=site.civicCouncil;if(council==null)return false;const support=council.support;return Array.isArray(council)||!Number.isInteger(council.merchants)||council.merchants<0||council.merchants>100||council.guards!==100-council.merchants||support!=null&&(Array.isArray(support)||typeof support!=='object'||!siteIds.has(support.from)||support.from===site.id||support.amount!==4||!['merchants','guards'].includes(support.kind??'merchants')||!Number.isInteger(support.until)||support.until>current+12)}))return false;
  const regionIds=new Set(data.regions.map(region=>region?.id));
  for(const site of sites){
+  const charter=site?.wilderness?.charter;
+  if(charter!==undefined&&(!site.proceduralWilderness||!charter||Array.isArray(charter)||!siteIds.has(charter.actor)||!Object.hasOwn(data.factions,charter.host)||charter.host===charter.actor||!Number.isInteger(charter.until)||charter.until>current+24))return false;
   if(site?.foothold?.project && !validFootholdProjectMaterials(site.foothold.project))return false;
   if(site?.foothold?.isolationMonths!==undefined&&(!Number.isInteger(site.foothold.isolationMonths)||site.foothold.isolationMonths<0||site.foothold.isolationMonths>3))return false;
   if(site?.village?.project && !validVillageProjectMaterials(site.village.project))return false;

@@ -1,8 +1,44 @@
 import {localEntity} from './local-polities.js';
 import {recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
 
 const now=state=>state.year*12+state.month;
 const sites=state=>state.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.type==='wilderness'&&entity.proceduralWilderness);
+
+// A city can rent a frontier site from its actual theater sovereign.
+// The charter grants limited passage; a field survey must establish whether
+// a level-one camp is possible before construction begins.
+// it never transfers the site's title or the surrounding theater.
+export function wildernessCharterQuote(state,id,actor=state.player){
+ const city=state.localCampaign?.id===actor&&localEntity(state,actor),entity=localEntity(state,id),w=entity?.wilderness;
+ const region=state.regions.find(place=>place.id===entity?.theater),host=region?.owner,faction=state.factions?.[actor];
+ if(!city||city.type!=='city_state'||city.controller!==actor||!w||!entity.proceduralWilderness||w.passability==='impassable'||!host||host===actor||!state.factions?.[host])return {ok:false,reason:'unavailable'};
+ if(city.theater!==entity.theater&&!ROUTES.some(([a,b])=>a===city.theater&&b===entity.theater||b===city.theater&&a===entity.theater))return {ok:false,reason:'distance'};
+ if(state.wars?.some(war=>war.includes(actor)&&war.includes(host)))return {ok:false,reason:'war'};
+ if(w.charter?.host===host&&w.charter.until>now(state)&&w.charter.actor!==actor)return {ok:false,reason:'reserved'};
+ if(w.charter?.host===host&&w.charter.actor===actor&&w.charter.until>now(state)+6)return {ok:false,reason:'active'};
+ if(w.surveyedBy?.[actor]&&entity.maxFootholdLevel<1)return {ok:false,reason:'unavailable'};
+ if(faction.treasury<6)return {ok:false,reason:'resources'};
+ return {ok:true,host,treasury:6,months:24};
+}
+
+export function requestWildernessCharter(state,id,actor=state.player){
+ const quote=wildernessCharterQuote(state,id,actor);if(!quote.ok)return quote;
+ const city=localEntity(state,actor),entity=localEntity(state,id),host=quote.host;
+ const trust=state.relations?.[[actor,host].sort().join(':')]??0;
+ const needed=({travel:-25,easy:-20,normal:-15,hard:0,expert:10})[state.difficulty]??-15;
+ const accepted=trust>=needed-(city.overlord===host?12:0);
+ const fee=accepted?6:2;
+ state.factions[actor].treasury-=fee;city.treasury=state.factions[actor].treasury;
+ if(accepted){
+  state.factions[host].treasury+=4;
+  entity.wilderness.charter={actor,host,until:now(state)+24};
+ }
+ state.log?.unshift({year:state.year,month:state.month,
+  en:accepted?`${city.name[0]} paid ${host} for a two-year frontier outpost charter at ${entity.name[0]}; local title remains with the host.`:`${host} refused ${city.name[0]}'s frontier outpost request at ${entity.name[0]}; the two-treasury courier fee was spent.`,
+  zh:accepted?`${city.name[1]}向${host}支付费用，取得${entity.name[1]}为期两年的前沿据点许可；当地法理归属仍属东道主。`:`${host}拒绝${city.name[1]}在${entity.name[1]}建立前沿据点的请求；已支付2国库使者费用。`});
+ return {ok:true,accepted,host,fee,until:accepted?entity.wilderness.charter.until:null};
+}
 
 export function wildernessSurveyQuote(state,id,actor=state.player){
  const entity=localEntity(state,id),w=entity?.wilderness,faction=state.factions?.[actor];

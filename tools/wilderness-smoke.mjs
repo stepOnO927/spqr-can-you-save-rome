@@ -87,6 +87,44 @@ try{
  const formerBase=withdrawal.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='bibracte');
  assert.equal(formerBase.foothold,null);assert.equal(formerBase.lastFootholdLoss.reason,'abandoned');
  assert.equal(formerBase.controller,'bibracte');assert.equal(formerBase.legalSovereign,'bibracte');
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ const cityFrontierName=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {startLocalCampaign}=await import('/local-campaign.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+  startLocalCampaign(state,'generated:narbo');
+  state.factions[state.player].treasury=100;state.factions[state.player].food=80;
+  const army=state.armies.find(item=>item.owner===state.player);army.region='gaul';army.men=1200;
+  const site=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id==='generated-wilderness:gaul');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return site.name[0].toUpperCase();
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ const cityFrontier=page.locator(`.city-marker[data-city="${cityFrontierName}"]`);
+ await cityFrontier.waitFor({state:'visible'});await cityFrontier.evaluate(element=>element.click());
+ assert.equal(await page.locator('#wilderness-charter').isEnabled(),true);
+ await page.locator('#wilderness-charter').click();
+ assert.match(await page.locator('#command-detail').innerText(),/Host outpost charter has 24 months left/);
+ await page.locator('#wilderness-survey').click();
+ await page.locator('#advance').click();await page.locator('#advance').click();
+ await cityFrontier.evaluate(element=>element.click());
+ assert.match(await page.locator('#command-detail').innerText(),/Surveyed by us/);
+ assert.equal(await page.locator('#foothold-build').isEnabled(),true);
+ await page.locator('#foothold-build').click();await page.locator('#advance').click();
+ await cityFrontier.evaluate(element=>element.click());
+ assert.match(await page.locator('#command-detail').innerText(),/Level 1/);
+ await page.locator('#foothold-stock').click();await page.locator('#save').click();
+ const cityFrontierSave=await page.evaluate(()=>{
+  const state=JSON.parse(localStorage.getItem('spqr-save-1'));
+  const site=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id==='generated-wilderness:gaul');
+  return {player:state.player,site,owner:state.regions.find(region=>region.id==='gaul').owner};
+ });
+ assert.equal(cityFrontierSave.player,'generated:narbo');
+ assert.equal(cityFrontierSave.site.foothold.owner,cityFrontierSave.player);
+ assert.ok(cityFrontierSave.site.foothold.shipments.length>0);
+ assert.equal(cityFrontierSave.site.controller,null);
+ assert.equal(cityFrontierSave.site.legalSovereign,cityFrontierSave.owner);
  assert.deepEqual(errors,[]);
- console.log('Built Map Lab preserves hidden frontier details; player survey, paid AI survey-to-outpost, and isolated AI base withdrawal save without annexing local land.');
+ console.log('Built Map Lab preserves hidden frontier details; player and city charter-to-camp journeys, paid AI outposts, and isolated base withdrawal save without annexing local land.');
 }finally{await browser.close()}

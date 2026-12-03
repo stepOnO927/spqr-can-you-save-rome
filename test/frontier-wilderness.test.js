@@ -1,16 +1,88 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {newGame,tick,upgradeSave,issueMilitaryOrder} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {generatedWildernessSites} from '../local-generation.js';
 import {localEntity} from '../local-polities.js';
-import {wildernessSurveyQuote,startWildernessSurvey,advanceWildernessSurveys,chooseAiWildernessSurvey} from '../frontier-wilderness.js';
-import {footholdQuote,startFoothold,chooseAiFoothold} from '../foothold.js';
+import {wildernessSurveyQuote,startWildernessSurvey,advanceWildernessSurveys,chooseAiWildernessSurvey,wildernessCharterQuote,requestWildernessCharter} from '../frontier-wilderness.js';
+import {footholdQuote,startFoothold,chooseAiFoothold,footholdSupplyRoute,stockFoothold,advanceFootholds} from '../foothold.js';
+import {startLocalCampaign,localRecruit} from '../local-campaign.js';
+import {militaryAccessStatus,activeWildernessCharter} from '../border-access.js?v=world-main-merge-1';
+import {validPlayableCampaign} from '../local-campaign-save.js';
 import {localDiscoveryLevel} from '../local-discovery.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 
 const start=(seed=1)=>configureStartingDifficulty(newGame('senate'),'expert',false,{localSeed:seed});
 const wilds=state=>state.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralWilderness);
+
+test('a city rents a neighboring frontier, surveys it, builds and supplies a camp without gaining title',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localEntity(state,state.player),site=localEntity(state,'generated-wilderness:gaul');
+ const host=state.regions.find(region=>region.id===site.theater),owner=host.owner;
+ const militia=state.armies.find(army=>army.owner===state.player);
+ assert.equal(wildernessCharterQuote(state,site.id).ok,true);
+ assert.equal(militaryAccessStatus(state,state.player,site.theater).allowed,false);
+ state.factions[state.player].treasury=150;state.factions[state.player].food=100;state.factions[state.player].manpower=1000;
+ const hostTreasury=state.factions[owner].treasury;
+ const charter=requestWildernessCharter(state,site.id);
+ assert.equal(charter.accepted,true);assert.equal(state.factions[owner].treasury,hostTreasury+4);
+ assert.equal(city.treasury,state.factions[state.player].treasury);
+ assert.equal(activeWildernessCharter(state,site,state.player),true);
+ assert.equal(militaryAccessStatus(state,state.player,site.theater).basis,'outpost_charter');
+ assert.equal(militaryAccessStatus(state,state.player,'hispaniaN').allowed,false);
+ assert.equal(footholdQuote(state,site.id).reason,'no_rights');
+ for(let i=0;i<6;i++)assert.equal(localRecruit(state),true);
+ assert.ok(militia.men>=1000);militia.region=site.theater;
+ assert.equal(startWildernessSurvey(state,site.id).ok,true);
+ state.month=2;advanceWildernessSurveys(state);
+ state.month=3;advanceWildernessSurveys(state);
+ assert.ok(site.wilderness.surveyedBy[state.player]);
+ const route=footholdSupplyRoute(state,site.id,state.player);
+ assert.deepEqual(route.nodes,['narbo','gaul']);
+ assert.equal(startFoothold(state,site.id).ok,true);
+ state.month=4;advanceFootholds(state);assert.equal(site.foothold.level,1);
+ assert.equal(stockFoothold(state,site.id,state.player,4).ok,true);
+ for(let i=0;i<route.months;i++){state.month=5+i;advanceFootholds(state)}
+ assert.equal(site.foothold.stockFood,4);
+ assert.equal(site.controller,null);assert.equal(site.legalSovereign,owner);assert.equal(host.owner,owner);
+ assert.equal(validPlayableCampaign(state),true);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(activeWildernessCharter(restored,localEntity(restored,site.id),restored.player),true);
+ assert.equal(inspectState(restored).filter(f=>f.severity==='fatal').length,0);
+ host.owner='senate';assert.equal(activeWildernessCharter(state,site,state.player),false);
+ assert.equal(wildernessCharterQuote(state,site.id).ok,true,'a changed host may issue a new charter');
+ advanceFootholds(state);assert.equal(site.foothold,null);
+ const forged=JSON.parse(JSON.stringify(restored));
+ localEntity(forged,site.id).wilderness.charter.until=forged.year*12+forged.month+300;
+ assert.equal(validPlayableCampaign(forged),false);
+ assert.ok(inspectState(forged).some(f=>f.code==='invalid-wilderness-charter'));
+});
+
+test('a hostile host can refuse an outpost charter without opening passage',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const site=localEntity(state,'generated-wilderness:gaul'),before=state.factions[state.player].treasury;
+ const reply=requestWildernessCharter(state,site.id);
+ assert.equal(reply.ok,true);assert.equal(reply.accepted,false);assert.equal(reply.fee,2);
+ assert.equal(state.factions[state.player].treasury,before-2);
+ assert.equal(site.wilderness.charter,undefined);
+ assert.equal(militaryAccessStatus(state,state.player,site.theater).allowed,false);
+ assert.equal(validPlayableCampaign(state),true);
+});
+
+test('a chartered city militia can march along the real road into its frontier theater',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const militia=state.armies.find(army=>army.owner===state.player);
+ assert.equal(issueMilitaryOrder(state,militia.id,'move','gaul').ok,false);
+ assert.equal(requestWildernessCharter(state,'generated-wilderness:gaul').accepted,true);
+ assert.equal(issueMilitaryOrder(state,militia.id,'move','gaul').ok,true);
+ const months=militia.move.totalMonths;
+ for(let i=0;i<months;i++)tick(state);
+ assert.equal(militia.region,'gaul');assert.equal(militia.move,null);
+ assert.equal(state.regions.find(region=>region.id==='gaul').owner,'caesar');
+});
 
 test('wilderness sites are seeded, sparse, classified and never free sovereign claims',()=>{
  for(const seed of [1,2,42,71]){
