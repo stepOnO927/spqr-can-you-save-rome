@@ -97,7 +97,7 @@ export const physicalStyle={
   // Introduce the higher-resolution DEM only when zoomed in enough to read it.
   {id:'land-elevation-detail',type:'color-relief',source:'elevation-detail',minzoom:5.3,maxzoom:7.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.3,0,6.2,0,6.6,.3,7.1,.35,7.5,0],'color-relief-color':regionalElevationPalette}},
   {id:'relief-detail',type:'hillshade',source:'elevation-detail',minzoom:6,paint:{'hillshade-exaggeration':.09,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
-  {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:7,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],7,0,7.3,.72,7.5,.82],'color-relief-color':regionalElevationPalette}},
+  {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:7,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],7,.22,7.3,.72,7.5,.82],'color-relief-color':regionalElevationPalette}},
   {id:'relief-fine',type:'hillshade',source:'elevation-fine',minzoom:7,paint:{'hillshade-exaggeration':.1,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-aegean-ultra',type:'color-relief',source:'elevation-aegean-ultra',minzoom:8,paint:{'color-relief-opacity':1,'color-relief-color':localElevationPalette}},
   {id:'relief-aegean-ultra',type:'hillshade',source:'elevation-aegean-ultra',minzoom:8,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
@@ -128,8 +128,8 @@ export const physicalStyle={
   {id:'egypt-contours-major',type:'line',source:'egypt-contours',minzoom:8.25,filter:['>=',['get','height'],50],paint:{'line-color':'#785f49','line-width':['interpolate',['linear'],['zoom'],8.25,.7,9.2,1.05],'line-opacity':.2}},
   // Modern DEM elevation creates the contour shapes; the sparse source
   // polygons can look angular at this scale, so keep their lines secondary.
-  {id:'italy-contours-minor',type:'line',source:'italy-contours',minzoom:7,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],7,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],7,.14,9.2,.26]}},
-  {id:'italy-contours-major',type:'line',source:'italy-contours',minzoom:7,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],7,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],7,.2,9.2,.34]}},
+  {id:'italy-contours-minor',type:'line',source:'italy-contours',minzoom:7,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],7,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],7,.25,9.2,.35]}},
+  {id:'italy-contours-major',type:'line',source:'italy-contours',minzoom:7,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],7,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],7,.3,9.2,.45]}},
   {id:'aegean-contours-minor',type:'line',source:'aegean-contours',minzoom:8.3,filter:['<',['get','height'],1000],paint:{'line-color':'#6d694c','line-width':['interpolate',['linear'],['zoom'],8.3,.35,9.2,.6],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.26]}},
   {id:'aegean-contours-major',type:'line',source:'aegean-contours',minzoom:8.3,filter:['>=',['get','height'],1000],paint:{'line-color':'#565e4a','line-width':['interpolate',['linear'],['zoom'],8.3,.45,9.2,.85],'line-opacity':['interpolate',['linear'],['zoom'],8.3,0,9.2,.34]}},
   {id:'land-wash',type:'fill',source:'land',paint:{'fill-color':'#d6d2b2','fill-opacity':.08}},
@@ -202,7 +202,7 @@ for(let row=0;row<2;row++)for(let col=0;col<4;col++){
  // determines the coastline; this modern relief does not redraw it.
  const shadeId=`overview-shade-${row}-${col}`;
  physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.png?v=1`,coordinates};
- physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.15,5.45,.22,6.5,.16,7.2,0],'raster-fade-duration':0}});
+ physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.3,5.45,.32,6.5,.18,7.2,0],'raster-fade-duration':0}});
  for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=4`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);
