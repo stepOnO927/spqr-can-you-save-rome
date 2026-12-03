@@ -1,6 +1,7 @@
 import {localEntity, localContactQuote, offerLocalContact, localCareerQuote, inviteLocalCareer, localSiegeQuote, besiegeLocalEntity, localAdministrationQuote, startLocalAdministration, strongmanNetwork, strongmanReconciliationQuote, offerStrongmanReconciliation} from '../local-polities.js';
 import {localSecurity} from '../local-resistance.js';
 import {renderFootholdPanel} from './foothold-ui.js';
+import {incorporatedMusterQuote,musterIncorporatedGuard} from '../local-campaign.js?v=world-main-merge-1';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {LOCAL_DISCOVERY_LEVELS,localDiscoveryLevel,localRulerKnown} from '../local-discovery.js?v=world-main-merge-1';
 import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
@@ -91,6 +92,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   ];
   for (const action of actions) { const button = document.createElement('button'); button.id = action.id; button.disabled = !action.quote.ok; button.textContent = action.label; button.onclick = () => { if (action.run().ok) refresh(); }; section.append(button); }
   if (entity.controller === actor && entity.administrativeStatus === 'occupied') { const quote = localAdministrationQuote(state, id, actor), button = document.createElement('button'); button.id = 'tribal-administer'; button.disabled = !quote.ok; button.textContent = zh ? '整顿地方行政 · 12国库 / 3粮食' : 'ADMINISTER TOWN · 12 TREASURY / 3 FOOD'; button.onclick = () => { if (startLocalAdministration(state, id, actor).ok) refresh(); }; section.append(button); }
+  if(entity.incorporatedAt?.actor===actor){const quote=incorporatedMusterQuote(state,id),button=document.createElement('button');button.id='tribal-muster';button.disabled=!quote.ok;button.textContent=zh?'动员地方民兵 100 人 · 4国库 / 当地2粮食':'MUSTER 100 LOCAL MILITIA · 4 TREASURY / 2 LOCAL FOOD';button.onclick=()=>{if(musterIncorporatedGuard(state,id).ok)refresh()};section.append(button)}
   panel.append(section);
   if(entity.type!=='nomadic')renderFootholdPanel({state, entity, actor, language, panel: section, refresh});
 }

@@ -3,7 +3,7 @@ import {localEntity,localTradeOpen} from './local-polities.js';
 import {initializeControlKnowledge,reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {initializeLocalDiscovery,localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
-import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {nonMilitaryAccessStatus,militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {createFictionalPerson,assignFictionalFieldCommander} from './dynasties.js?v=world-main-merge-1';
 import {localRulerCulture} from './local-generation.js?v=world-main-merge-1';
 import {generateFictionalName} from './fictional-names.js?v=world-main-merge-1';
@@ -168,6 +168,31 @@ export function localRecruit(state){
  else {const army={id:`local-field:${state.nextArmy++}`,name:['City militia','城邦民兵'],owner:state.player,region:city.theater,men:100,morale:55,skill:1,experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};state.armies.push(army);const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name]}
  city.treasury=f.treasury;city.food=f.food;
  return true;
+}
+
+export function incorporatedMusterQuote(state,id){
+ const city=localCampaignCity(state),site=localEntity(state,id),actor=state.player,f=state.factions[actor];
+ if(!city||city.controller!==actor||!site||site.id===actor||!['city_state','microstate','tribe'].includes(site.type)||site.controller!==actor||site.legalSovereign!==actor||site.administrativeStatus!=='integrated'||site.incorporatedAt?.actor!==actor)return {ok:false,reason:'authority'};
+ if(!militaryAccessStatus(state,actor,site.theater).allowed)return {ok:false,reason:'military_route_closed'};
+ if(site.siege||site.militia<300||site.food<Math.max(4,Math.ceil(site.population/3000))+2)return {ok:false,reason:'local_reserve'};
+ if(!f||f.treasury<4)return {ok:false,reason:'treasury'};
+ return {ok:true,treasury:4,localFood:2,soldiers:100};
+}
+
+export function musterIncorporatedGuard(state,id){
+ const quote=incorporatedMusterQuote(state,id);if(!quote.ok)return quote;
+ const site=localEntity(state,id),city=localCampaignCity(state),actor=state.player,f=state.factions[actor];
+ site.militia-=100;site.food-=2;f.treasury-=4;city.treasury=f.treasury;
+ const field=state.armies.find(army=>army.owner===actor&&army.region===site.theater&&!army.move&&!army.siege&&army.men>0);
+ if(field)field.men+=100;
+ else{
+  const army={id:`local-field:${state.nextArmy++}`,name:['Local militia detachment','地方民兵分队'],owner:actor,region:site.theater,men:100,morale:55,skill:Math.max(1,Math.floor(site.strategy/2)),experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};
+  state.armies.push(army);
+  const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name];
+ }
+ state.log.unshift({year:state.year,month:state.month,en:`${site.name[0]} equipped 100 of its existing militia for field service. Its local guard and food reserve fell; the surrounding theater's title did not change.`,zh:`${site.name[1]}从现有民兵中装备100人出征；当地守军与存粮相应减少，周围战区法理归属未变。`});
+ state.log=state.log.slice(0,80);
+ return {ok:true,soldiers:100};
 }
 
 export function localTradeOffer(state,partnerId=null){

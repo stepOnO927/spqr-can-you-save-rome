@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,issueMilitaryOrder} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,localPeerFactionOffer,peerTradeTrustNeeded,peerDefenseTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,incorporatedMusterQuote,musterIncorporatedGuard,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,localPeerFactionOffer,peerTradeTrustNeeded,peerDefenseTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {assignSuccession} from '../characters.js';
 import {localCareerPortraitUrl,localCivicOfficePosition,localRulerPortraitUrl} from '../local-ruler-portrait.js';
@@ -14,9 +14,29 @@ import {validPlayableCampaign} from '../local-campaign-save.js';
 import {importSaves} from '../save-transfer.js';
 import {localCouncilHtml} from '../local-campaign-ui.js';
 import {captureOwnOrders,ownOrderUpdates,formatOwnOrder} from '../map-lab/turn-report.js';
-import {localEntity,advanceLocalEntities,advanceLocalTrade,advanceLocalCivicEconomy,besiegeLocalEntity} from '../local-polities.js';
+import {localEntity,offerLocalContact,advanceLocalEntities,advanceLocalTrade,advanceLocalCivicEconomy,besiegeLocalEntity} from '../local-polities.js';
 
 const opening=(difficulty='standard')=>{const state=configureStartingDifficulty(newGame('caesar'),difficulty,false,{localSeed:2});const city=playableLocalCities(state).find(entity=>entity.procedural);assert.ok(city);const host=state.regions.find(region=>region.id===city.theater);const owner=host.owner;startLocalCampaign(state,city.id);return {state,city,host,owner}};
+
+test('an incorporated local guard can be mustered into a real field army without creating soldiers or theater title',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'massilia');
+ const city=localEntity(state,'massilia'),site=localEntity(state,'generated:narbo'),theater=state.regions.find(region=>region.id===site.theater),owner=theater.owner;
+ assert.equal(incorporatedMusterQuote(state,site.id).ok,false);
+ site.seed=2000000000;assert.equal(offerLocalContact(state,site.id,state.player,'incorporation').ok,true);
+ for(let month=0;month<3;month++)tick(state);
+ assert.equal(site.lastOutcome.accepted,true);
+ const army=state.armies.find(unit=>unit.owner===state.player&&unit.region===site.theater&&!unit.move),before={militia:site.militia,food:site.food,treasury:state.factions.massilia.treasury,men:army.men};
+ assert.equal(incorporatedMusterQuote(state,site.id).ok,true);
+ assert.equal(musterIncorporatedGuard(state,site.id).ok,true);
+ assert.equal(site.militia,before.militia-100);assert.equal(site.food,before.food-2);
+ assert.equal(army.men,before.men+100);assert.equal(state.factions.massilia.treasury,before.treasury-4);
+ assert.equal(city.treasury,state.factions.massilia.treasury);assert.equal(theater.owner,owner);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ site.militia=299;assert.equal(incorporatedMusterQuote(state,site.id).reason,'local_reserve');
+ const blocked=localEntity(state,'bibracte');blocked.controller='massilia';blocked.legalSovereign='massilia';blocked.administrativeStatus='integrated';blocked.incorporatedAt={actor:'massilia',year:state.year,month:state.month,previousTitle:blocked.id};
+ assert.equal(incorporatedMusterQuote(state,blocked.id).reason,'military_route_closed');
+});
 
 test('a playable city has two saved, local council officers in the character system',()=>{
  const {state,city,host,owner}=opening(),ids=[];
