@@ -39,6 +39,7 @@ import {objectiveDefinitions,eventText,unreadCount,markRead,markAllRead,latestCr
 import {leadershipIntelligence} from './intelligence-summary.js?v=2';
 import {availableCommanders,appointCommander,releaseCommander} from '../command-appointments.js?v=9';
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements,latestRecon} from '../reconnaissance.js?v=47';
+import {readCurrentCampaign,writeCurrentCampaign} from '../current-campaign.js?v=1';
 import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText} from '../recon-ui.js?v=49';
 import {renderNavalPanel} from './naval-ui.js?v=145';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=109';
@@ -47,7 +48,10 @@ import tradeCorridors from '../trade-corridors.js?v=1';
 import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=314';
 
 const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);
-let state = received || newGrandGame();
+const current=received?null:readCurrentCampaign(localStorage);
+let state = received || current || newGrandGame();
+let canAutoSave=!!(received||current||localStorage.getItem('spqr-onboarded'));
+window.addEventListener('pagehide',()=>{if(canAutoSave)writeCurrentCampaign(localStorage,state)});
 function defaultReliefForDevice(){
  // Keep software and unidentified WebGL renderers on the lighter base map.
  // Release the probe context before MapLibre allocates its own map context.
@@ -311,7 +315,7 @@ const cityTheater={ROMA:'roma',RAVENNA:'cisalpine',ARIMINUM:'italiaN',NARBO:'nar
 const originalCityTheater={...cityTheater};
 const namedPoints={cisalpine:[11.6,44.75],narbo:[3.3,43.4],italiaN:[13.05,44.0],roma:[12.45,42.1],italiaS:[17.5,40.8],illyricum:[16.49,43.54],gaul:[4.5,47.54],hispaniaN:[1.25,41.12],sicilia:[15.29,37.08],epirus:[19.45,41.31],hispaniaS:[-4.78,37.88],africa:[10.05,37.05],achaia:[23.73,37.98],anatolia:[27.34,37.94],syria:[36.16,36.20],egypt:[29.92,31.20],numidia:[6.61,36.37],mauretania:[2.19,36.60],armenia:[44.55,39.95],parthia:[44.5,33.1],galatia:[32,39.7],bosporus:[36.5,45.3],...Object.fromEntries(GRAND_SITES.map(site=>[site.id,[site.lon,site.lat]]))};
 const campaignCenter=faction=>['caesar','senate'].includes(faction)?[12.4,43.2]:namedPoints[faction]||[12.4,43.2];
-if(received&&!['caesar','senate'].includes(state.player))map.flyTo({center:campaignCenter(state.player),zoom:5.45});
+if((received||current)&&!['caesar','senate'].includes(state.player))map.flyTo({center:campaignCenter(state.player),zoom:5.45});
 let reliefRestoreTimer=null,reliefVisible=reliefEnabled;
 const reliefWanted=()=>reliefEnabled;
 function localReliefLayer(){
@@ -774,6 +778,7 @@ function renderHud(){
    document.querySelector('.legend').innerHTML=flags+(currentMapMode==='military'?`<span><b class="density-key">◎</b> ${lang==='zh'?'己方兵力（千人）':'Friendly troops (thousands)'}</span><span>? ${lang==='zh'?'可能过时的敌军目击':'Possibly stale enemy sighting'}</span><span>⌕ ${lang==='zh'?'军议待侦察地点':'War Council recon target'}</span>`:'');
   }
  }
+ if(canAutoSave)writeCurrentCampaign(localStorage,state);
 }
 function showBattle(b){showBattleBase(b);if(b)document.querySelector('#command-detail').innerHTML=battleReportHtml(state,b,lang)}
 
@@ -981,7 +986,7 @@ const helpEntries=[
 for(const c of Object.values(CHARACTER_CATALOG))helpEntries.push({kind:'history',en:c.name[0],zh:c.name[1],enBody:(HISTORICAL_BIO[Object.keys(CHARACTER_CATALOG).find(id=>CHARACTER_CATALOG[id]===c)]?.[0]||c.role[0])+' Simulated health and later events are fictional.',zhBody:(HISTORICAL_BIO[Object.keys(CHARACTER_CATALOG).find(id=>CHARACTER_CATALOG[id]===c)]?.[1]||c.role[1])+' 游戏中的健康和之后的事件属于模拟。',source:c.source});
 function openHelp(){activeInfo={type:'help'};activeFaction=null;activeBattle=null;activeArmy=null;previewDestination='';clearReach();const zh=lang==='zh';inspect(zh?'游戏帮助与历史':'GAME HELP & HISTORY',zh?'选择分类或搜索；游戏规则与历史知识分开。':'Choose a category or search; gameplay and history are separate.');const target=document.querySelector('#command-detail');target.innerHTML=`<div class="diplomacy-tabs"><button id="help-game">${zh?'游戏指南':'GAMEPLAY GUIDE'}</button><button id="help-history">${zh?'历史百科':'HISTORICAL ENCYCLOPEDIA'}</button></div><input id="help-search" type="search" aria-label="${zh?'搜索帮助':'Search help'}" placeholder="${zh?'搜索帮助':'Search help'}"><div id="help-results" class="help-list"></div>`;const input=target.querySelector('#help-search'),out=target.querySelector('#help-results');let category='game';const update=()=>{const q=input.value.trim().toLowerCase();out.innerHTML=helpEntries.filter(x=>x.kind===category&&[x.en,x.zh,x.enBody,x.zhBody].some(v=>v.toLowerCase().includes(q))).map(x=>{const index=helpEntries.indexOf(x);return `<article><strong>${esc(zh?x.zh:x.en)}</strong><p>${esc(zh?x.zhBody:x.enBody)}</p>${x.kind==='game'?`<button data-help-locate="${index}">${zh?'指出相关控件':'HIGHLIGHT CONTROL'}</button>`:''}${x.source?`<a href="${esc(x.source)}" target="_blank" rel="noreferrer">${zh?'查看历史资料':'Historical source'}</a>`:''}</article>`}).join('')||`<p>${zh?'没有匹配的条目。':'No matching entries.'}</p>`;out.querySelectorAll('[data-help-locate]').forEach(b=>b.onclick=()=>{const entry=helpEntries[Number(b.dataset.helpLocate)],selector=entry.control|| (entry.en.includes('Recruitment')?'#map [data-city="MEDIOLANUM"]':entry.en.includes('Diplomacy')?'#factions':entry.en.includes('Turns')?'#advance':entry.en.includes('Food')?'#resources-help':entry.en.includes('Battles')?'#recent-battle':entry.en.includes('Move')?'#map [data-army="xiii"]':'#help');const el=document.querySelector(selector);if(!el){b.textContent=zh?'当前控件尚未出现':'Control is not available yet';return}el.classList.add('guide-highlight');el.scrollIntoView({block:'nearest',inline:'nearest'});setTimeout(()=>el.classList.remove('guide-highlight'),5000)})};input.oninput=update;target.querySelector('#help-game').onclick=()=>{category='game';update()};target.querySelector('#help-history').onclick=()=>{category='history';update()};update()}
 document.querySelector('#help').onclick=openHelp;
-const tutorial=createTutorial({skipInitial:!!received,language:()=>lang,currentFaction:()=>state.player,onMode:()=>{},onReset:(mode,faction='caesar')=>{setPlaying(false);state=newGrandGame(faction);state.difficulty=mode;if(mode==='beginner'){state.factions[faction].treasury+=40;state.factions[faction].food+=30;state.factions[faction].manpower+=3000;state.factions[faction].stability=Math.min(100,state.factions[faction].stability+5)}else if(mode==='veteran'){const command=state.factions[faction];command.treasury=Math.max(0,command.treasury-25);command.food=Math.max(0,command.food-20);command.manpower=Math.max(0,command.manpower-1500);command.stability=Math.max(0,command.stability-5)}activeInfo=null;activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();battleMarkers.forEach(m=>m.remove());battleMarkers=[];renderArmies();renderHud();inspect(lang==='zh'?'选择军队':'Select a command',lang==='zh'?'点击军团或城市查看详情。':'Select an army or city to inspect it.');map.flyTo({center:campaignCenter(state.player),zoom:5.45})}});
+const tutorial=createTutorial({skipInitial:!!(received||current),language:()=>lang,currentFaction:()=>state.player,onMode:()=>{},onReset:(mode,faction='caesar')=>{setPlaying(false);canAutoSave=true;state=newGrandGame(faction);state.difficulty=mode;if(mode==='beginner'){state.factions[faction].treasury+=40;state.factions[faction].food+=30;state.factions[faction].manpower+=3000;state.factions[faction].stability=Math.min(100,state.factions[faction].stability+5)}else if(mode==='veteran'){const command=state.factions[faction];command.treasury=Math.max(0,command.treasury-25);command.food=Math.max(0,command.food-20);command.manpower=Math.max(0,command.manpower-1500);command.stability=Math.max(0,command.stability-5)}activeInfo=null;activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();battleMarkers.forEach(m=>m.remove());battleMarkers=[];renderArmies();renderHud();inspect(lang==='zh'?'选择军队':'Select a command',lang==='zh'?'点击军团或城市查看详情。':'Select an army or city to inspect it.');map.flyTo({center:campaignCenter(state.player),zoom:5.45})}});
 const mobileMenu=document.querySelector('#mobile-menu');
 function setMobileMenu(open){document.querySelector('.mast').classList.toggle('menu-open',open);mobileMenu.setAttribute('aria-expanded',String(open));mobileMenu.setAttribute('aria-label',open?(lang==='zh'?'关闭菜单':'Close menu'):(lang==='zh'?'打开菜单':'Open menu'))}
 mobileMenu.addEventListener('click',()=>setMobileMenu(mobileMenu.getAttribute('aria-expanded')!=='true'));

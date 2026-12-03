@@ -55,7 +55,7 @@ try{
   assert.match(await page.locator('#tech-road-milestones a[target="_blank"]').getAttribute('href'),/Caius_Gracchus/);
   assert.match(await page.locator('#tech-roadmaking a[target="_blank"]').getAttribute('href'),/parcoarcheologicoappiaantica\.it\/il-parco\/storia\/lappia-ieri\/regina-viarum/);
   assert.match(await page.locator('#tech-improved-shipbuilding').innerText(),/Ship construction −1 month/);
-  assert.match(await page.locator('#tech-maritime-warehousing').innerText(),/limited by hull capacity/);
+  assert.match(await page.locator('#tech-maritime-warehousing').innerText(),/planned cargo into owned ports[\s\S]*maximum 4 per merchant ship/i);
   assert.match(await page.locator('#tech-military-transport-organization').innerText(),/49 BCE[\s\S]*Pompey’s army[\s\S]*game abstraction[\s\S]*Civil Wars 1\.27–29/);
   await page.locator('[data-dev-branch="idea"]').click();
   console.log('Phase XIV: idea tree open');
@@ -90,7 +90,7 @@ try{
   assert.match(ideaLinks['tech-seasonal-labor-contracts'],/Varro\/de_Re_Rustica/);
   assert.match(ideaText('provincial-autonomy'),/Treasury \/ month −2/);
   assert.match(ideaText('provincial-tax-review'),/integration ≥65, monthly satisfaction and loyalty losses each fall by 1/);
-  assert.match(ideaText('field-march-coordination'),/Coordinated Field Marches[\s\S]*Land march reduction \+1/);
+  assert.match(ideaText('field-march-coordination'),/Coordinated Field Marches[\s\S]*Longer land leg: up to 1 month less travel \(minimum 1 month\)/);
   assert.match(ideaLinks['tech-field-march-coordination'],/Civil_Wars\/1B/);
   assert.match(ideaText('field-reserve-command'),/Field Reserve Command[\s\S]*Joint defense in an owned theater with supply ≥65% \+5%/);
   assert.match(ideaLinks['tech-field-reserve-command'],/Gallic_War\/7G/);
@@ -162,7 +162,7 @@ try{
   assert.match(await page.locator('#tech-negotiated-crop-shares').innerText(),/国库可用粮食 \/ 月 −1/);
   assert.match(await page.locator('#tech-provincial-autonomy').innerText(),/国库 \/ 月 −2/);
   assert.match(await page.locator('#tech-provincial-tax-review').innerText(),/行政融合度≥65且实行高税时/);
-  assert.match(await page.locator('#tech-field-march-coordination').innerText(),/野战行军调度[\s\S]*陆路行军缩减 \+1/);
+  assert.match(await page.locator('#tech-field-march-coordination').innerText(),/野战行军调度[\s\S]*较长陆路行程：最多缩短1个月（至少1个月）/);
   assert.match(await page.locator('#tech-field-reserve-command').innerText(),/野战预备队指挥[\s\S]*己方战区两军合防且补给≥65%的防御 \+5%/);
   assert.match(await page.locator('#tech-philosophical-patronage').innerText(),/哲学与学术赞助[\s\S]*理念研究折扣 \+3/);
   assert.match(await page.locator('#tech-court-informant-patronage').innerText(),/宫廷情报人员扶持[\s\S]*同时进行的间谍与反谍任务 \+1/);
