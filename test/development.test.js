@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle} from '../engine.js';
+import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle,queueMission} from '../engine.js';
 import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
 import {advanceNaval,merchantShipmentCapacity} from '../naval.js';
-import {illnessRisk} from '../character-system.js';
+import {illnessRisk,availableAgents,advanceOperations} from '../character-system.js';
 import {renderNavalPanel,tradeCard} from '../map-lab/naval-ui.js';
 test('road milestone encyclopedia attributes its ancient account to Plutarch',()=>{
  const milestone=MATERIALS.find(item=>item.id==='road-milestones');
@@ -3411,4 +3411,36 @@ test('foreign idea adoption pauses when its local base is lost and resumes after
  assert.equal(development(loaded,'senate').adoption,null);
  assert.equal(development(loaded,'senate').slots.government[0],id);
  assert.equal(activeEffects(loaded,'senate').egyptianDecrees,1);
+});
+
+test('paid court informant patronage opens a fourth real mission and survives reload',()=>{
+ const id='court-informant-patronage',idea=IDEAS.find(item=>item.id===id),s=newGrandGame('senate');
+ s.factions.senate.treasury=500;
+ assert.equal(availableAgents(s,'senate'),3);
+ assert.equal(researchInnovation(s,'senate','idea',id).ok,true);
+ for(let month=0;month<idea.months;month++)advanceDevelopment(s);
+ assert.ok(development(s,'senate').knownIdeas.includes(id));
+ assert.equal(availableAgents(s,'senate'),3,'research alone does not hire an extra agent');
+ assert.equal(adoptIdea(s,'senate',id,0).ok,true);
+ for(let month=0;month<4&&development(s,'senate').slots.diplomacy[0]!==id;month++)advanceDevelopment(s);
+ assert.equal(development(s,'senate').slots.diplomacy[0],id);
+ const equipped=upgradeSave(JSON.parse(JSON.stringify(s))),plain=upgradeSave(JSON.parse(JSON.stringify(s)));
+ development(plain,'senate').slots.diplomacy[0]=null;
+ const missions=[['senate','counter','conspiracy'],['caesar','spy','leaders'],['egypt','spy','leaders'],['parthia','spy','leaders']];
+ for(const state of [plain,equipped]){
+  state.factions.senate.treasury=500;
+  for(const [target,type,subject] of missions.slice(0,3))assert.equal(queueMission(state,'senate',target,type,subject).ok,true);
+ }
+ assert.equal(availableAgents(plain,'senate'),0);
+ assert.equal(queueMission(plain,'senate',...missions[3]).reason,'agents');
+ assert.equal(availableAgents(equipped,'senate'),1);
+ assert.equal(queueMission(equipped,'senate',...missions[3]).ok,true);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(equipped)));
+ assert.equal(activeEffects(restored,'senate').agentCapacity,1);
+ assert.equal(restored.operations.filter(op=>op.actor==='senate'&&op.status==='pending').length,4);
+ assert.equal(availableAgents(restored,'senate'),0);
+ for(let month=0;month<4;month++)advanceOperations(restored);
+ assert.equal(restored.operations.filter(op=>op.actor==='senate'&&op.status==='pending').length,0);
+ const held=restored.world.captives.filter(captive=>captive.owner==='senate'&&captive.state==='held').length;
+ assert.equal(availableAgents(restored,'senate')+held,4,'finished missions release slots; captured agents still occupy capacity');
 });

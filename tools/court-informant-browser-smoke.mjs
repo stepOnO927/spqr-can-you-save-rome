@@ -1,0 +1,72 @@
+// Exercise the equipped fourth agent through the campaign's actual mission controls.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {chromium} from 'playwright';
+import {newGrandGame} from '../engine.js';
+
+const root=resolve(import.meta.dirname,'..');
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&response.url().startsWith('http://spqr.test/'))missing.push(response.url())});
+const mapMock=`window.maplibregl={Map:class{constructor(){this.sources={};this.layers=new Set(['control','relief','sea','landcover','province-outline']);this.canvas=document.createElement('canvas')}on(name,layer,callback){if(name==='load')setTimeout(typeof layer==='function'?layer:callback,0);return this}addSource(id,data){this.sources[id]={...data,setData(x){this.data=x}}}getSource(id){return this.sources[id]}addLayer(layer){this.layers.add(layer.id)}addImage(){}getLayer(id){return this.layers.has(id)}setPaintProperty(){}setLayoutProperty(){}getCanvas(){return this.canvas}getContainer(){return document.querySelector('#map')}getZoom(){return 5.45}flyTo(){}zoomIn(){}zoomOut(){}queryRenderedFeatures(){return []}},Marker:class{constructor({element}){this.element=element}setLngLat(){return this}addTo(){document.querySelector('#map').append(this.element);return this}remove(){this.element.remove()}}}`;
+await page.route('http://spqr.test/**',async route=>{
+ const pathname=new URL(route.request().url()).pathname;
+ if(pathname==='/map-lab/vendor/maplibre-gl.js')return route.fulfill({status:200,contentType:'text/javascript',body:mapMock});
+ const file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+ if(!file.startsWith(root+sep))return route.abort();
+ const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
+ try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+});
+await page.route('https://**/*',route=>route.abort());
+try{
+ const state=newGrandGame('senate');
+ state.factions.senate.treasury=500;
+ state.development.senate.knownIdeas.push('court-informant-patronage');
+ state.development.senate.slots.diplomacy[0]='court-informant-patronage';
+ await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.locator('.grand-site').first().waitFor();
+ if(await page.locator('#start-free').isVisible())await page.locator('#start-free').click();
+ const open=async id=>{await page.locator('#factions').click();await page.locator(`.faction-directory [data-faction="${id}"]`).click()};
+ const foreign=async id=>{await open(id);await page.locator('[data-page="intelligence"]').click();await page.locator('#mission-subject').selectOption('leaders')};
+ const spy=async id=>{await foreign(id);await page.locator('[data-mission="spy"]').click();await page.locator('#mission-feedback button').first().click()};
+ const plain=structuredClone(state);plain.development.senate.slots.diplomacy[0]=null;
+ await page.locator('#upload-save-file').setInputFiles({name:'ordinary-agents.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(plain))});
+ await foreign('caesar');
+ assert.match(await page.locator('#agent-available').locator('..').innerText(),/3 \/ 3/);
+ await page.locator('#upload-save-file').setInputFiles({name:'informant-campaign.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});
+ await foreign('caesar');
+ assert.match(await page.locator('#agent-available').locator('..').innerText(),/4 \/ 4/);
+ await page.locator('[data-mission="spy"]').click();await page.locator('#mission-feedback button').first().click();
+ await spy('egypt');await spy('parthia');
+ await open('senate');
+ assert.equal(await page.locator('#internal-agents').innerText(),'1');
+ await page.locator('#internal-investigate').click();
+ await page.locator('#internal-feedback button').first().click();
+ await foreign('galatia');
+ assert.match(await page.locator('#agent-available').locator('..').innerText(),/0 \/ 4/);
+ await page.locator('[data-mission="spy"]').click();
+ assert.match(await page.locator('#mission-feedback').innerText(),/All available agents are busy or held captive/);
+ await page.locator('#save').click();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(saved.operations.filter(op=>op.actor==='senate'&&op.status==='pending').length,4);
+ await page.locator('#load').click();
+ await foreign('galatia');
+ assert.match(await page.locator('#agent-available').locator('..').innerText(),/0 \/ 4/);
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#language').click();
+ assert.match(await page.locator('#agent-available').locator('..').innerText(),/0 \/ 4/);
+ await page.locator('#mission-subject').selectOption('leaders');
+ await page.locator('[data-mission="spy"]').click();
+ assert.match(await page.locator('#mission-feedback').innerText(),/可用情报人员均在执行任务或被扣押/);
+ await page.setViewportSize({width:1440,height:900});
+ await page.locator('#help').click();
+ await page.locator('#help-search').fill('情报人员');
+ assert.match(await page.locator('#help-results').innerText(),/装配宫廷情报人员扶持后增加1名/);
+ await page.locator('#language').click();
+ await page.locator('#help-search').fill('agents');
+ assert.match(await page.locator('#help-results').innerText(),/Court Informant Patronage adds one/);
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({missions:4,english:true,chineseMobile:true,saveReload:true,errors,missing}));
+}finally{await browser.close()}
