@@ -10,7 +10,9 @@ import {portZone,seaRoute} from '../naval.js';
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/natural-multitheater-naval');
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_NAVAL_MONTHS||120);
+const policy=process.env.SPQR_NAVAL_POLICY||'merchant-route';
 assert.ok(Number.isInteger(months)&&months>=36&&months<=144);
+assert.ok(['merchant-route','defend-adriatic'].includes(policy));
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[],actions=[],snapshots=[],tradeEvents=[];
@@ -21,11 +23,11 @@ const saved=async()=>{await page.locator('#save').click();return page.evaluate((
 const order=async(fleet,kind,target,month)=>{
  await page.locator('#naval').click();
  const kinds=page.locator(`[data-order-kind="${fleet}"]`);
- if(!await kinds.count())return false;
- if(!await kinds.locator(`option[value="${kind}"]`).count())return false;
+ if(!await kinds.count()){actions.push({month,fleet,kind,target,accepted:false,feedback:'fleet order control unavailable'});return false}
+ if(!await kinds.locator(`option[value="${kind}"]`).count()){actions.push({month,fleet,kind,target,accepted:false,feedback:'order kind unavailable'});return false}
  await kinds.selectOption(kind);
  const targets=page.locator(`[data-order-target="${fleet}"]`);
- if(!await targets.locator(`option[value="${target}"]`).count())return false;
+ if(!await targets.locator(`option[value="${target}"]`).count()){actions.push({month,fleet,kind,target,accepted:false,feedback:'target unavailable'});return false}
  await targets.selectOption(target);
  await page.locator(`[data-order="${fleet}"]`).click();
  const feedback=await page.locator('#naval-feedback').innerText();
@@ -69,7 +71,7 @@ try{
   if(turn===64)await order('senate-adriatic','escort','levant-luxury',turn);
   if(turn===76)await order('senate-adriatic','return','t114',turn);
   if(turn===88)await order('senate-adriatic','patrol','eastern',turn);
-  if(turn===100)await order('senate-adriatic','return','italiaS',turn);
+  if(turn===100)await order('senate-adriatic',policy==='defend-adriatic'?'patrol':'return',policy==='defend-adriatic'?'adriatic':'italiaS',turn);
   const visibleFleetState=await saved();
   for(const own of visibleFleetState.naval.fleets.filter(f=>f.owner==='senate'&&!f.port&&Object.values(f.ships).some(Boolean))){
    if(own.order?.kind==='return'||own.order?.kind==='freight')continue;
@@ -94,8 +96,9 @@ try{
   for(const route of state.naval.routes)if(route.last?.year===state.year&&route.last?.month===state.month&&['delivered','enroute'].includes(route.last.reason))tradeEvents.push({turn,route:route.id,reason:route.last.reason,amount:route.last.amount||0});
   if(turn%6===0){
    const own=state.naval.fleets.filter(f=>f.owner==='senate').map(f=>({id:f.id,port:f.port,zone:f.zone,order:f.order?.kind||null,hull:f.hull,supply:f.supply,ships:f.ships}));
-   snapshots.push({turn,date:`${state.month}/${Math.abs(state.year)} BCE`,treasury:state.factions.senate.treasury,food:state.factions.senate.food,territories:state.regions.filter(r=>r.owner==='senate').length,caesarTerritories:state.regions.filter(r=>r.owner==='caesar').length,own,reportKinds:Object.fromEntries([...new Set(state.naval.reports.map(r=>r.kind))].map(kind=>[kind,state.naval.reports.filter(r=>r.kind===kind).length])),deliveredRoutes:state.naval.routes.filter(r=>r.last?.reason==='delivered').map(r=>r.id)});
-   if(turn===24||turn===60){
+   const opposition=state.naval.fleets.filter(f=>f.owner==='caesar').map(f=>({id:f.id,port:f.port,zone:f.zone,order:f.order?.kind||null,reserve:!!f.reserve,hull:f.hull,supply:f.supply,ships:f.ships}));
+   snapshots.push({turn,date:`${state.month}/${Math.abs(state.year)} BCE`,treasury:state.factions.senate.treasury,food:state.factions.senate.food,territories:state.regions.filter(r=>r.owner==='senate').length,caesarTerritories:state.regions.filter(r=>r.owner==='caesar').length,own,opposition,reportKinds:Object.fromEntries([...new Set(state.naval.reports.map(r=>r.kind))].map(kind=>[kind,state.naval.reports.filter(r=>r.kind===kind).length])),deliveredRoutes:state.naval.routes.filter(r=>r.last?.reason==='delivered').map(r=>r.id)});
+   if(turn===24||turn===60||policy==='defend-adriatic'&&turn===108){
     const reportIds=state.naval.reports.map(r=>r.id),fleetStates=own;
     await page.locator('#load').click();
     const restored=await saved();
@@ -107,10 +110,11 @@ try{
   }
  }
  const visited=new Set(snapshots.flatMap(row=>row.own.map(f=>f.zone)));
- const result={openingSeed,requestedMonths:months,reached,terminal,visitedZones:[...visited],actions,snapshots,tradeEvents,navalReports:state.naval.reports.map(r=>({id:r.id,kind:r.kind,zone:r.zone,owner:r.owner,year:r.year,month:r.month})),tradeRoutes:state.naval.routes.map(r=>({id:r.id,last:r.last?.reason||null,amount:r.last?.amount||0})),errors,missing};
- await writeFile(resolve(output,`normal-senate-${months}-month-audit.json`),JSON.stringify(result,null,2));
+ const result={openingSeed,policy,requestedMonths:months,reached,terminal,visitedZones:[...visited],actions,snapshots,tradeEvents,navalReports:state.naval.reports.map(r=>({id:r.id,kind:r.kind,zone:r.zone,owner:r.owner,year:r.year,month:r.month})),navalBattles:state.naval.reports.filter(r=>r.kind==='battle').map(r=>({id:r.id,zone:r.zone,year:r.year,month:r.month,participants:r.participants,winner:r.winner,damage:r.damage,losses:r.losses,withdrawals:r.withdrawals})),tradeRoutes:state.naval.routes.map(r=>({id:r.id,last:r.last?.reason||null,amount:r.last?.amount||0})),errors,missing};
+ await writeFile(resolve(output,`normal-senate-${months}-month${policy==='merchant-route'?'':'-'+policy}-audit.json`),JSON.stringify(result,null,2));
  assert.ok(actions.some(a=>a.kind==='recon'&&a.accepted)&&actions.some(a=>a.kind==='freight'&&a.accepted));
+ if(policy==='defend-adriatic')assert.ok(result.navalBattles.some(b=>b.participants.includes('senate-adriatic')&&b.participants.includes('caesar-adriatic')),'the commanded return to the contested Adriatic must produce a genuine fleet battle');
  assert.ok(visited.size>=3,`the commanded fleets must actually visit several sea zones: ${[...visited]}`);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({openingSeed,requestedMonths:months,reached,terminal,visitedZones:[...visited],acceptedOrders:actions.filter(a=>a.accepted).length,rejectedOrders:actions.filter(a=>a.accepted===false),reports:result.navalReports.length,reportKinds:snapshots.at(-1)?.reportKinds,deliveries:tradeEvents.filter(e=>e.reason==='delivered').length,errors,missing}));
+ console.log(JSON.stringify({openingSeed,policy,requestedMonths:months,reached,terminal,visitedZones:[...visited],acceptedOrders:actions.filter(a=>a.accepted).length,rejectedOrders:actions.filter(a=>a.accepted===false),reports:result.navalReports.length,reportKinds:snapshots.at(-1)?.reportKinds,deliveries:tradeEvents.filter(e=>e.reason==='delivered').length,errors,missing}));
 }finally{await browser.close()}
