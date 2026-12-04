@@ -23,14 +23,16 @@ test('expert AI funds a legal depot where its strained field army needs it', () 
 
   delete localEntity(state, 'massilia').access.caesar;
   assert.equal(footholdQuote(state, 'massilia', 'caesar').ok, false);
-  assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'narbo-martius');
+  assert.equal(footholdQuote(state, 'narbo-martius', 'caesar').ok, true);
+  assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'narbo-martius', 'use the owned colony for the strained army after Massilia closes');
 
   gaul.morale = 30;
   narbo.morale = 90;
   state.month = 3;
   state.factions.caesar.treasury = 100;
   tick(state);
-  assert.equal(localEntity(state, 'bibracte').foothold?.project?.targetLevel, 1);
+  assert.equal(localEntity(state, 'narbo-martius').foothold?.project?.targetLevel, 1);
+  assert.equal(localEntity(state, 'bibracte').foothold, undefined);
   assert.equal(localEntity(state, 'massilia').foothold, undefined);
 });
 

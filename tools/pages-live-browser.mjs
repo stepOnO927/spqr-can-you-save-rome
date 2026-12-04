@@ -105,6 +105,21 @@ try {
  assert.equal(await atlas.locator('script[src*="cloudflareinsights.com/beacon.min.js"]').count(), 1, 'Map Lab has one beacon');
  await atlas.locator('#map-mode').selectOption('access');
  await atlas.locator('#map-mode').selectOption('trade');
+ await atlas.evaluate(async () => {
+  localStorage.setItem('spqr-lang', 'en');
+  const {newGame} = await import('/engine.js?v=world-main-merge-1');
+  sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target:'atlas', state:newGame('caesar')}));
+ });
+ await atlas.reload({waitUntil:'domcontentloaded'});
+ await atlas.locator('#start-overlay').waitFor({state:'hidden',timeout:30000});
+ await atlas.waitForFunction(() => typeof document.querySelector('#map-mode')?.onchange === 'function');
+ const narbo = atlas.locator('.city-marker[data-city="NARBO"]');
+ await narbo.waitFor({state:'visible'});
+ await narbo.evaluate(node => node.click());
+ await atlas.locator('#command-detail').filter({hasText:'ROMAN TOWN · Narbo Martius'}).waitFor({timeout:15000}).catch(async error => {
+  throw Error(`${error.message}; panel=${(await atlas.locator('#command-detail').innerText()).slice(0,600)}`);
+ });
+ assert.match(await atlas.locator('#command-detail').innerText(), /Local control: Caesar/);
  await atlas.close();
 
  const eastern = await open(route(target, 'han/'));
