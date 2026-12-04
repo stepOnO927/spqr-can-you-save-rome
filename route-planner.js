@@ -2,6 +2,7 @@ import {ROUTES,REGIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {armyExpeditionSupply} from './expedition-supply.js';
+import {footholdConnected} from './foothold.js';
 import {estimateMarchEdge,MARCH_CONFIG} from './march-geography.js';
 
 const graph = new Map();
@@ -41,7 +42,8 @@ export function expeditionBrief(state,armyId,route){
  if(!army||!state.factions[actor]||!route?.nodes?.length||route.nodes[0]!==army.region)return null;
  const own=id=>state.regions.find(region=>region.id===id&&region.owner===actor);
  const reported=id=>reportedControl(state,actor,id)?.owner||null;
- const home=route.nodes.find(id=>own(id)?.administrativeStatus==='integrated')||null;
+ // A destination cannot retroactively become the army's home base.
+ const home=own(route.nodes[0])?.administrativeStatus==='integrated'?route.nodes[0]:null;
  const staging=[];
  const outposts=[];
  const administration=[];
@@ -54,7 +56,7 @@ export function expeditionBrief(state,armyId,route){
   }
   if(!region)continue;
   if(region.administrativeStatus!=='integrated')administration.push({theater:id,status:region.administrativeStatus||'unadministered'});
-  const depot=(region.localEntities||[]).find(entity=>entity.foothold?.owner===actor&&entity.foothold.level>=1&&entity.foothold.stockFood>0);
+  const depot=(region.localEntities||[]).find(entity=>entity.foothold?.owner===actor&&entity.foothold.level>=1&&entity.foothold.stockFood>0&&footholdConnected(state,entity.id,actor));
   if(region.administrativeStatus==='integrated'||depot){
    // The candidate is the player's own theater, so its current capacity and
    // stores can be shown without turning foreign support into intelligence.
