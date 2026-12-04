@@ -580,6 +580,7 @@ jobs:
           node server.mjs > geographic-village-server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
           timeout 240s node tools/geographic-village-smoke.mjs
+          timeout 240s node tools/chalcis-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

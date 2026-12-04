@@ -51,6 +51,8 @@ Deiotarus’ western Galatian rule and relationship to Rome are summarized by th
 
 ### Eastern operational theaters
 
+The Ituraean principality of Chalcis is represented as a separate local court inside the broad Syrian campaign theater, not as ownership of that whole theater. The [Oxford Classical Dictionary's Ituraea entry](https://academic.oup.com/edited-volume/61673/chapter-abstract/549670360) places Ptolemy son of Mennaeus in its late Republican history. [ToposText's Chalcis sub Libano entry](https://topostext.org/place/340362UChL) gives the ancient seat's location **nil confidence**. Its 33.957° N, 36.241° E coordinate is therefore used only as an uncertain regional navigation anchor; the game does not draw a Chalcis border or claim an excavated city at that point. The court's population, treasury, food, militia, negotiation skill and later decisions are seeded gameplay estimates that vary with campaign difficulty.
+
 Thebes (Diospolis Magna) and Ecbatana are mapped as approximate ancient places. [Pleiades, Diospolis Magna/Thebai](https://pleiades.stoa.org/places/786017), creators T. Wilfong, S. E. Sidebotham and J. Keenan and contributors (CC BY 3.0), places Thebes at approximately 25.665° N, 32.632° E. [Encyclopaedia Iranica, Ecbatana](https://www.iranicaonline.org/articles/ecbatana/) identifies the Median city and Parthian royal residence around 34.8° N, 48.52° E. These are evidence of places, not precise political borders or the location of either claimant in 49 BCE. The northern/upper Egyptian and Mesopotamian/Median theaters and their links are game abstractions within the existing broad historical outlines. Historical source polygons are shared rather than partitioned with invented lines.
 
 ### Simulated claimant commands

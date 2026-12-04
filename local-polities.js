@@ -112,6 +112,15 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     spatialAccuracy: 'approximate_site_point', maxFootholdLevel: 3, militia: 1000, fort: 1, treasury: 18, food: 10
   },
   {
+    id: 'chalcis', type: 'microstate', name: ['Ituraean Chalcis', '伊图里亚人的卡尔基斯'], theater: 'syria',
+    coordinates: [36.241, 33.957],
+    source: 'https://academic.oup.com/edited-volume/61673/chapter-abstract/549670360',
+    coordinateSource: 'https://topostext.org/place/340362UChL', historical: true,
+    description: ['Ptolemy son of Mennaeus ruled the Ituraean principality around Chalcis in 49 BCE. The regional marker is uncertain: the ancient seat has not been securely located and no border is drawn.', '公元前49年前后，门奈乌斯之子托勒密统治卡尔基斯周边的伊图里亚人政权。地区标记位置不确定：古城确址尚未考定，也没有据此绘制边界。'],
+    ruler: {id: 'chalcis-ptolemy-mennaeus', name: ['Ptolemy son of Mennaeus', '门奈乌斯之子托勒密'], source: 'https://academic.oup.com/edited-volume/61673/chapter-abstract/549670360'},
+    spatialAccuracy: 'uncertain_regional_anchor', maxFootholdLevel: 3, militia: 850, fort: 1, treasury: 14, food: 9
+  },
+  {
     id: 'ravenna-farms', type: 'village', name: ['Ravenna Countryside', '拉文纳乡村'], theater: 'cisalpine',
     coordinates: [12.10, 44.46], historical: false, spatialAccuracy: 'fictional_approximate_point',
     description: ['A fictional farming village representing the Ravenna hinterland. Its point and people are gameplay estimates.', '虚构农庄村落，代表拉文纳腹地。地点和人口均为游戏模拟。'],
@@ -516,7 +525,7 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
  for(const region of state.regions)for(const entity of region.localEntities||[]){
   if(entity.type==='roman_town')entity.seed=hash(`${entity.id}:decisions`);
  }
- for(const id of ['massilia','bibracte','commagene']){
+ for(const id of ['massilia','bibracte','commagene','chalcis']){
   const entity=localEntity(state,id);if(!entity)continue;
   const profile=historicalLocalProfile(hash(id),difficulty,entity.type,id==='massilia'?1.15:1);
   Object.assign(entity,profile,{seed:hash(`${id}:decisions`)});

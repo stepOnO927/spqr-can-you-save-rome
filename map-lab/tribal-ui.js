@@ -8,6 +8,8 @@ import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
 
 const historySourceLabel=(url,zh)=>url.includes('iranicaonline.org')
   ?(zh?'史料：伊朗百科全书':'Source: Encyclopaedia Iranica')
+  :url.includes('academic.oup.com')
+    ?(zh?'史料：牛津古典辞典':'Source: Oxford Classical Dictionary')
   :url.includes('Gallic_War')
     ?(zh?'史料：凯撒《高卢战记》':'Source: Caesar, Gallic War')
     :url.includes('Civil_Wars')
@@ -15,6 +17,8 @@ const historySourceLabel=(url,zh)=>url.includes('iranicaonline.org')
       :(zh?'史料':'Historical source');
 const siteSourceLabel=(url,zh)=>url.includes('imperium.ahlfeldt.se')
   ?(zh?' · 地点依据：罗马帝国数字地图':' · Site: Digital Atlas of the Roman Empire')
+  :url.includes('topostext.org')
+    ?(zh?' · 地区定位依据：ToposText（确址不明）':' · Regional anchor: ToposText (site unlocated)')
   :url.includes('pleiades.stoa.org')
     ?(zh?' · 地点依据：Pleiades':' · Site: Pleiades')
     :(zh?' · 地点依据':' · Site source');
@@ -39,7 +43,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   const factionName = id => FACTIONS[id]?.short?.[zh ? 1 : 0] || id;
   const rulerKnown=localRulerKnown(state,actor,entity);
   const rulerAlive=state.world?.localRulers?.[entity.ruler?.id]?.alive!==false;
-  const localAuthority=(rulerKnown&&rulerAlive&&entity.ruler?.name?.[zh?1:0])||(entity.type==='strongman'?(zh?'地方家族议事会':'Household council'):entity.procedural?(zh?'本地议事机构':'Local council'):(zh?'埃杜伊人议事机构':'Aeduan council'));
+  const localAuthority=(rulerKnown&&rulerAlive&&entity.ruler?.name?.[zh?1:0])||(entity.type==='strongman'?(zh?'地方家族议事会':'Household council'):entity.procedural?(zh?'本地议事机构':'Local council'):entity.type==='tribe'?(zh?'部族议事机构':'Tribal council'):(zh?'地方宫廷':'Local court'));
   status.textContent = zh ? `地方控制：${entity.controller === entity.id ? localAuthority : factionName(entity.controller)} · 法理归属：${entity.legalSovereign === entity.id ? '地方自治' : factionName(entity.legalSovereign)} · 守军约 ${entity.militia.toLocaleString()} 人` : `Local control: ${entity.controller === entity.id ? localAuthority : factionName(entity.controller)} · legal title: ${entity.legalSovereign === entity.id ? 'local self-rule' : factionName(entity.legalSovereign)} · militia about ${entity.militia.toLocaleString()}`;
   section.append(status);
   if(entity.type==='strongman'&&rulerKnown&&!rulerAlive){const death=document.createElement('p');death.textContent=zh?`${entity.ruler.name[1]}已于 ${entity.lastRulerDeathAt?.month}/${entity.lastRulerDeathAt?.year} 去世；地方家族暂行议事，个人效忠已结束。`:`${entity.ruler.name[0]} died in ${entity.lastRulerDeathAt?.month}/${entity.lastRulerDeathAt?.year}; the household council now acts locally and personal allegiance ended.`;section.append(death)}
