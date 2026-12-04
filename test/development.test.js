@@ -1653,8 +1653,8 @@ test('scholarly patronage connects an owned collection to future idea research o
  assert.match(idea.source.title,/Cicero, Letters to Atticus 4\.8$/);
  assert.match(developmentPanel(s,'en','idea'),/Philosophical and Scholarly Patronage/);
  assert.match(developmentPanel(s,'zh','idea'),/哲学与学术赞助/);
- assert.match(developmentPanel(s,'en','idea'),/National-idea research discount \+3/);
- assert.match(developmentPanel(s,'zh','idea'),/理念研究折扣 \+3/);
+ assert.match(developmentPanel(s,'en','idea'),/Cost of each national idea research project −3¤ \(minimum 8¤\)/);
+ assert.match(developmentPanel(s,'zh','idea'),/全国每项国家理念研究费用 −3¤（最低 8¤）/);
  assert.equal(researchInnovation(s,'senate','idea',id).ok,true);
  months(s,idea.months);
  assert.ok(d.knownIdeas.includes(id));
