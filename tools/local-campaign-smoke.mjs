@@ -196,7 +196,7 @@ try{
  // marker handler after confirming the map rendered it.
  await polityMarker.waitFor({state:'visible'});await polityMarker.evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/Local trade compact active/);
- await page.locator('.mast a').click();await page.waitForURL(base+'/');
+ await page.locator('.mast a').click();await page.waitForURL(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('#new').click();
  await page.selectOption('#faction-choice','massilia');
  await page.click('#start-campaign');
@@ -209,7 +209,7 @@ try{
  const massiliaMarker=page.locator('.city-marker[data-city="MASSILIA"]');
  await massiliaMarker.waitFor({state:'visible'});await massiliaMarker.evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/City council|CITY COUNCIL|You govern an autonomous city/);
- await page.locator('.mast a').click();await page.waitForURL(base+'/');
+ await page.locator('.mast a').click();await page.waitForURL(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('.local-council').waitFor();
  assert.match(await page.locator('.local-council').innerText(),/Massilia/);
  assert.equal(errors.length,0,errors.join('\n'));
