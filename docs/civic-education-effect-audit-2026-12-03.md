@@ -1,0 +1,7 @@
+# Civic Education paid-effect audit — 3 December 2026
+
+`tools/civic-education-effect-browser-play.mjs` starts fresh Standard Senate campaigns in English at 1440 pixels and Simplified Chinese at 390 pixels. In each, it pays to research Greek Rhetorical Education as the prerequisite, pays to research Civic Education, adopts the latter, advances to month 9, and saves the campaign. Both idea cards display +1 stability per month, a 2¤ discount on every national research project with the 8¤ cost floor, and 2¤ monthly upkeep.
+
+An upgraded copy of the saved campaign is compared with an identical copy whose Civic Education slot is empty. The adopted policy changes the projected budget by −2¤ monthly upkeep and +1 monthly stability. Paid material research for Road Milestones costs 16¤ without it and 14¤ with it; paid national-idea research for Prepared Border Defense costs 22¤ without it and 20¤ with it. Both projects keep the same research duration. The next monthly settlement differs by exactly −2¤ treasury and +1 stability in the matched copies. The desktop and phone routes reported no page errors or missing local assets.
+
+The historical example had already been checked against Cicero, *De Oratore* 1.158–159 in [the passage ledger](source-audit-diplomacy-tax-education-2026-12-02.md). Crassus's advice about legal, Senate and treaty knowledge does not document a public education system or the numerical game effects. This closes the paid-effect check for this one idea, not the remaining development effects or long-campaign balance.
