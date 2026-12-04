@@ -2731,6 +2731,35 @@ test('field-march coordination changes paid, active land orders but not known-on
  assert.equal(grandRoute(grand,legion,'t024',war).months,before-2);
  assert.equal(grandRoute(upgradeSave(JSON.parse(JSON.stringify(grand))),legion,'t024',war).months,before-2);
 });
+test('a paid frontier fort changes a real battle and its after-action evidence after reload',()=>{
+ let built=newGame('senate');
+ const front=region(built,'italiaN'),treasury=built.factions.senate.treasury;
+ development(built,'senate').knownMaterial.push('stone-fortification');
+ assert.equal(startConstruction(built,'senate',front.id,'fort').ok,true);
+ assert.equal(built.factions.senate.treasury,treasury-28);
+ for(let month=0;month<5;month++)advanceDevelopment(built);
+ assert.equal(front.fort,1);
+ assert.ok(front.buildings.includes('fort'));
+ built=upgradeSave(structuredClone(built));
+ const unfortified=structuredClone(built);
+ region(unfortified,'italiaN').fort=0;
+ region(unfortified,'italiaN').buildings=[];
+ const fight=state=>{
+  const attacker=state.armies.find(a=>a.id==='xiii'),defender=state.armies.find(a=>a.id==='italy');
+  resolveBattle(state,attacker,defender,region(state,'italiaN'));
+  return state.battles[0];
+ };
+ const fortified=fight(built),open=fight(unfortified);
+ assert.equal(fortified.fort,1);
+ assert.equal(open.fort,0);
+ assert.equal(fortified.defender.men,open.defender.men);
+ assert.equal(fortified.attacker.men,open.attacker.men);
+ assert.equal(fortified.roll,open.roll);
+ assert.ok(fortified.defender.power>open.defender.power);
+ assert.ok(fortified.lossA>=open.lossA,'the fort must not make the same assault cheaper');
+ assert.match(afterActionHtml(fortified,'senate','en'),/fort/i);
+ assert.match(afterActionHtml(fortified,'senate','zh'),/防御|工事|堡垒/);
+});
 test('siege workshop display matches its departure-only siege effect',()=>{
  const expected=[['en','Departing this workshop into a fortified territory: up to 1 month less siege time (minimum 1 month)'],['zh','从此作坊出发，进入设防领土时：围攻最多缩短1个月（至少1个月）']];
  for(const [lang,label] of expected)assert.ok(developmentPanel(newGame('caesar'),lang,'material').includes(label));
