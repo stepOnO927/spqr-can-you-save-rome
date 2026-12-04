@@ -60,6 +60,11 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {theater:'hispaniaS',type:'tribe',eligibleTypes:['tribe','strongman'],coordinates:[-4.3,37.5],scale:.9},
  {theater:'galatia',type:'tribe',coordinates:[32.6,39.2],scale:1},
  {theater:'numidia',type:'tribe',coordinates:[6.1,35.4],scale:.75},
+ // Cirta was the Numidian royal capital. This separate, optional hinterland
+ // power is fictional rather than a second historical Numidian court.
+ {id:'numidia:cirta-hinterland',theater:'numidia',type:'tribe',eligibleTypes:['tribe','strongman'],coordinates:[7.15,35.9],scale:.75,weight:.4,minDifficulty:'hard',
+  geographicContext:["Near historical Cirta, Numidia's royal capital; this campaign power, its ruler and its forces are fictional and do not depict Juba's court or a historical border.",'邻近史实中努米底亚王国都城基尔塔；本局政权、统治者与军力均为架空模拟，不代表朱巴王廷或史实边界。'],
+  contextSource:'https://pleiades.stoa.org/places/305064'},
  {theater:'syria',type:'microstate',coordinates:[38.8,36.4],scale:1},
  // Edessa itself is an attested Osrhoene capital (Syriaca place 78). This
  // nearby candidate is fictional and seed-selected, not an Abgarid claim.

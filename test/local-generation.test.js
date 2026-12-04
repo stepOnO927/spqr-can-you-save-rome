@@ -74,6 +74,33 @@ test('Emesa vicinity can draw a fictional microstate or strongman without pre-se
  for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(expert[key]>=hard[key],key);
 });
 
+test('Cirta hinterland is an optional seeded tribe or strongman distinct from Juba and stronger on Expert',()=>{
+ const id='generated:numidia:cirta-hinterland',theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ const selected={tribe:null,strongman:null};let absent=null,both=null;
+ for(let seed=1;seed<=2048;seed++){
+  const powers=generatedLocalPolities(seed,'hard',theaters),nearby=powers.find(power=>power.id===id);
+  if(nearby)selected[nearby.type]??=seed;else absent??=seed;
+  if(nearby&&powers.some(power=>power.id==='generated:numidia'))both??=seed;
+  if(selected.tribe&&selected.strongman&&absent&&both)break;
+ }
+ assert.ok(selected.tribe&&selected.strongman&&absent&&both,'both forms, coexistence and absence must occur across seeds');
+ const state=start('hard',both),nearby=generated(state).find(power=>power.id===id),other=generated(state).find(power=>power.id==='generated:numidia');
+ assert.ok(nearby&&other);assert.equal(nearby.historical,false);assert.equal(nearby.procedural,true);
+ assert.equal(nearby.spatialAccuracy,'fictional_approximate_point');
+ assert.equal(nearby.contextSource,'https://pleiades.stoa.org/places/305064');
+ assert.match(nearby.description[0],/Cirta.*fictional.*do not depict Juba/);
+ assert.notEqual(nearby.name[0],other.name[0]);assert.notEqual(nearby.ruler.id,other.ruler.id);
+ assert.deepEqual(generated(upgradeSave(structuredClone(state))).find(power=>power.id===id),nearby);
+ const home=configureStartingDifficulty(newGame('numidia'),'hard',false,{localSeed:both});
+ assert.ok(localDiscoveryLevel(home,'numidia',id)>=3,'the home court can see its generated neighbor');
+ assert.ok(localDiscoveryLevel(state,'caesar',id)<3,'a distant Caesarian court cannot see it without a report');
+ for(const mode of ['travel','beginner','standard'])assert.equal(generatedLocalPolities(both,mode,theaters).some(power=>power.id===id),false);
+ const hard=generatedLocalPolities(both,'hard',theaters).find(power=>power.id===id);
+ const expert=generatedLocalPolities(both,'expert',theaters).find(power=>power.id===id);
+ assert.ok(hard&&expert);assert.equal(hard.type,expert.type);assert.deepEqual(hard.name,expert.name);
+ for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(expert[key]>=hard[key],key);
+});
+
 test('Illyricum and Media wilderness retain sourced regional anchors without claiming historical terrain',()=>{
  const sites=generatedWildernessSites(33,new Set(['illyricum','media']));
  assert.equal(sites.length,2);
