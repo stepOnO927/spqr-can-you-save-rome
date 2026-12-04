@@ -77,6 +77,10 @@ let treeZoom=1;
 
 function showRegion(r){
   showRegionBase(r);
+  if(r){
+    const grid=document.querySelector('#command-detail .detail-grid');
+    if(grid)grid.insertAdjacentHTML('beforeend',`<span>${lang==='zh'?'基础粮产 / 月':'Base harvest / month'}</span><b>${r.owner===state.player?Number(r.food.toFixed(2)):lang==='zh'?'未知':'Unknown'}</b>`);
+  }
   if(r?.id==='t032'){
     document.querySelector('#selection-title').textContent=historicalSiteName(r.id,state.year,lang,r.name);
     document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${historicalSiteNote(r.id,state.year,lang)} <a href="${LUGDUNUM_SOURCE}" target="_blank" rel="noopener noreferrer">${lang==='zh'?'博物馆史料':'Museum source'} ↗</a></p>`);
@@ -143,6 +147,7 @@ const campaignDate=(year,month,language)=>language==='zh'?`公元${year<0?'前':
 const L={en:{army:'Army',morale:'Morale',experience:'Experience',location:'Location',supply:'Supply limit',food:'Faction food',status:'Status',ready:'Ready',marching:'Marching',siege:'Besieging',destination:'Choose destination',order:'ORDER MARCH',cancel:'CANCEL MARCH',months:'months',recruit:'Recruit',chronicle:'CHRONICLE',close:'Close',empty:'No dispatches yet.',marchFail:'This march is unavailable under current route or diplomacy rules.',month:'ADVANCE MONTH',treasury:'TREASURY',stability:'STABILITY',legitimacy:'LEGITIMACY',faction:'Command',loyalty:'Loyalty',terrain:'Terrain',tax:'Tax',fort:'Fortification',shared:'Shared historical outline; choose a theater:',soldiers:'soldiers',commander:'Commander',noBorder:'Historical boundary uncertain',inspect:'Inspect',foodLabel:'FOOD'},zh:{army:'军队',morale:'士气',experience:'经验',location:'位置',supply:'补给上限',food:'派系粮食',status:'状态',ready:'待命',marching:'行军中',siege:'围攻中',destination:'选择目的地',order:'下达行军令',cancel:'取消行军',months:'个月',recruit:'征召',chronicle:'战报',close:'关闭',empty:'暂无战报。',marchFail:'受路线或外交条件限制，无法行军。',month:'推进月份',treasury:'国库',stability:'稳定度',legitimacy:'合法性',faction:'指挥方',loyalty:'忠诚度',terrain:'地形',tax:'税收',fort:'防御工事',shared:'多个战区共用轮廓，请选择：',soldiers:'人',commander:'指挥官',noBorder:'历史边界不确定',inspect:'查看',foodLabel:'粮食'}};
 Object.assign(L.en,{hostile:'hostile',atlas:'CAMPAIGN ATLAS',title:'The Rubicon',subtitle:'and the Republic.',intro:'Italy stands between Caesar’s legions and the Senate. Explore the terrain, cities and commands of the opening campaign.',allegiance:'MILITARY ALLEGIANCE',caesar:'CAESARIAN',senate:'SENATORIAL',mixed:'SHARED / UNCERTAIN',caveat:'Soft color around sites shows broad control, not exact borders. Site banners identify the controller; ancient boundaries remain approximate.',intel:'FIELD INTELLIGENCE',back:'RETURN TO CAMPAIGN',credits:'IDEALIZED LAND COVER · MODERN ELEVATION · HISTORICAL OVERLAYS APPROXIMATE',sources:'DATA & LICENSES',city:'CITY',fortKey:'FORTIFICATION',road:'RECONSTRUCTED ROAD · SELECT' ,crisis:'THE REPUBLIC IN CRISIS',civil:'THE CIVIL WAR',inspectPlace:'Historical place; local campaign control is represented at theater level.'});
 Object.assign(L.zh,{hostile:'敌方',atlas:'战役地图',title:'卢比孔河',subtitle:'与罗马共和国',intro:'凯撒的军团与元老院之间是意大利。探索地形、城市和开战时的军事指挥。',allegiance:'军事阵营',caesar:'凯撒派',senate:'元老院派',mixed:'共用轮廓 / 不确定',caveat:'地点周围的柔和颜色表示大致控制范围，不是精确边界；城市旗色表示实际控制者，古代边界仍属近似。',intel:'战场情报',back:'返回战役',credits:'理想化地表与现代高程 · 历史范围为近似',sources:'数据及许可',city:'城市',fortKey:'要塞',road:'复原古道 · 可选' ,crisis:'共和国的危机',civil:'罗马内战',inspectPlace:'历史地点；游戏控制权按战区表示。'});
+L.en.tax='Base tax';L.zh.tax='基础税基';
 const t=k=>L[lang][k];const n=a=>a?.[lang==='zh'?1:0]||'';
 const monthCount=(count,zhUnit='个月')=>lang==='zh'?`${count}${zhUnit}`:`${count} ${count===1?'month':'months'}`;
 L.en.credits='GSHHG MODERN COAST · NATURAL EARTH & MAPZEN RELIEF · HISTORICAL BORDERS APPROXIMATE';

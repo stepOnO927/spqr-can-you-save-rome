@@ -71,7 +71,12 @@ function status(a){return a.trainingRemaining?(lang==='zh'?'训练中':'Training
 function mapSvg(){const a=army(state,selectedArmy);return drawMap(state,{selectedRegion,selectedArmy,mode:mapMode,lang,view,reachable:ordering&&a?adjacent(a.region,state).map(x=>x.to):[],recentChanges:(state.campaignEvents||[]).filter(e=>e.type==='control'&&e.year===state.year&&e.month===state.month).map(e=>e.regionId),banner:loadProfile().banner})}
 
 function stat(k,value){return `<div class="stat"><small>${t(k)}</small><strong>${value}</strong></div>`}
-function socialDetails(r){if(!state.grandMap)return '';const own=r.owner===state.player,faith=({['roman-cults']:['Roman civic cults','罗马城邦祭仪'],['hellenic-cults']:['Hellenic cults','希腊祭仪'],['egyptian-cults']:['Egyptian cults','埃及祭仪'],['local-cults']:['Local traditions','地方信仰']})[r.faiths?.[0]?.id]||['Local traditions','地方信仰'];return `<div><dt>${lang==='zh'?'人口':'Population'}</dt><dd>${own?fmt(r.population):lang==='zh'?'未调查':'Unsurveyed'}</dd></div><div><dt>${lang==='zh'?'主要信仰':'Main tradition'}</dt><dd>${faith[lang==='zh'?1:0]} · ${r.faiths?.[0]?.share||70}%</dd></div><div><dt>${lang==='zh'?'民众满意度':'Civic satisfaction'}</dt><dd>${own?`${r.civicSatisfaction}%`:lang==='zh'?'未知':'Unknown'}</dd></div><div><dt>${lang==='zh'?'融合度':'Integration'}</dt><dd>${own?`${r.integration}%`:lang==='zh'?'未知':'Unknown'}</dd></div>`}
+function socialDetails(r){
+ if(!state.grandMap)return '';
+ const own=r.owner===state.player,unknown=lang==='zh'?'未知':'Unknown';
+ const faith=({['roman-cults']:['Roman civic cults','罗马城邦祭仪'],['hellenic-cults']:['Hellenic cults','希腊祭仪'],['egyptian-cults']:['Egyptian cults','埃及祭仪'],['local-cults']:['Local traditions','地方信仰']})[r.faiths?.[0]?.id]||['Local traditions','地方信仰'];
+ return `<div><dt>${lang==='zh'?'人口':'Population'}</dt><dd>${own?fmt(r.population):lang==='zh'?'未调查':'Unsurveyed'}</dd></div><div><dt>${lang==='zh'?'主要信仰':'Main tradition'}</dt><dd>${faith[lang==='zh'?1:0]} · ${r.faiths?.[0]?.share||70}%</dd></div><div><dt>${lang==='zh'?'民众满意度':'Civic satisfaction'}</dt><dd>${own?`${r.civicSatisfaction}%`:unknown}</dd></div><div><dt>${lang==='zh'?'融合度':'Integration'}</dt><dd>${own?`${r.integration}%`:unknown}</dd></div><div><dt>${lang==='zh'?'基础税基':'Base tax'}</dt><dd>${own?Number(r.tax.toFixed(2)):unknown}</dd></div><div><dt>${lang==='zh'?'基础粮产 / 月':'Base harvest / month'}</dt><dd>${own?Number(r.food.toFixed(2)):unknown}</dd></div>`;
+}
 function warOverview(){
  const opponents=(state.wars||[]).filter(pair=>pair.includes(state.player)).map(pair=>pair.find(id=>id!==state.player));
  const civil=['caesar','senate'].includes(state.player)&&opponents.includes(state.player==='caesar'?'senate':'caesar');
