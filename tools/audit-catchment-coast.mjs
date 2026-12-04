@@ -17,13 +17,16 @@ const area=geometry=>geometry.reduce((total,polygon)=>total+polygon.reduce((sum,
 },0),0);
 const land=modernLand.features.map(feature=>({shape:parts(feature.geometry),bbox:box(parts(feature.geometry))}));
 const report=[];
-const selected=polygons.features.filter(item=>item.properties.source?.includes('settlement catchment'));
+const allCells=process.env.SPQR_AUDIT_ALL_CELLS==='1';
+const eastEdge=Math.max(...land.map(item=>item.bbox[2]));
+const outsideCoverage=allCells?polygons.features.filter(feature=>box(parts(feature.geometry))[2]>eastEdge).map(feature=>feature.properties.id):[];
+const selected=polygons.features.filter(feature=>allCells?box(parts(feature.geometry))[2]<=eastEdge:feature.properties.source?.includes('settlement catchment'));
 for(const feature of selected){
  const shape=parts(feature.geometry),bbox=box(shape),near=land.filter(item=>touches(item.bbox,bbox));
  const offshore=polygonClipping.difference(shape,...near.map(item=>item.shape));
  report.push({id:feature.properties.id,site:feature.properties.site,areaKm2:Math.round(area(shape)),offshoreKm2:Math.round(area(offshore)),offshorePercent:Math.round(area(offshore)/area(shape)*1000)/10});
 }
 const offshoreKm2=report.reduce((sum,item)=>sum+item.offshoreKm2,0);
-console.log(JSON.stringify({catchments:report.length,offshoreKm2,report},null,2));
+console.log(JSON.stringify({catchments:report.length,offshoreKm2,outsideCoverage,report:allCells?report.filter(item=>item.offshoreKm2>0):report},null,2));
 for(const id of ['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','epirus','t044','t049','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t102','t103','t114','t116'])assert.ok(report.some(item=>item.id===id),`documented catchment ${id} must be audited`);
 assert.equal(offshoreKm2,0,'schematic catchments must follow the displayed modern coastline');

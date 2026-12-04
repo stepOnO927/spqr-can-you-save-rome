@@ -8,7 +8,7 @@ import lakes from './mediterranean-lakes.js';
 import historical from './historical-territories.js?v=7';
 import {FACTIONS,REGIONS} from './data.js?v=9';
 import {reportedArmies} from './character-system.js?v=83';
-import grandTerritories from './grand-territory-polygons.js?v=15';
+import grandTerritories from './grand-territory-polygons.js?v=16';
 import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=15';
 import {historicalSiteName} from './historical-site-chronology.js?v=1';
 
@@ -65,8 +65,9 @@ export const grandSharedEdges=(()=>{
   const tA=(second.a[0]-first.a[0])*ux+(second.a[1]-first.a[1])*uy,tB=(second.b[0]-first.a[0])*ux+(second.b[1]-first.a[1])*uy;
   const from=Math.max(0,Math.min(tA,tB)),to=Math.min(first.length,Math.max(tA,tB));if(to-from<1e-4)continue;
   const a=[first.a[0]+ux*from,first.a[1]+uy*from],b=[first.a[0]+ux*to,first.a[1]+uy*to],regions=[first.id,second.id].sort();
-  const key=regions.join('|')+'|'+[a,b].map(point=>point.map(value=>value.toFixed(4)).join(',')).sort().join('|');if(drawn.has(key))continue;drawn.add(key);
-  shared.push({regions,path:`M${project(a).map(value=>value.toFixed(1)).join(' ')}L${project(b).map(value=>value.toFixed(1)).join(' ')}`});
+  const projected=[project(a),project(b)].map(point=>point.map(value=>value.toFixed(1)));
+  const key=regions.join('|')+'|'+projected.map(point=>point.join(',')).sort().join('|');if(drawn.has(key))continue;drawn.add(key);
+  shared.push({regions,path:`M${projected[0].join(' ')}L${projected[1].join(' ')}`});
  }
  return shared;
 })();

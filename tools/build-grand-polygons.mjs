@@ -131,6 +131,27 @@ for(const [id,radius] of documentedCatchments){
  target.properties.source+='; GSHHG land-clipped settlement catchment';
  for(const feature of features.filter(feature=>feature!==target))feature.geometry.coordinates=polygonClipping.difference(feature.geometry.coordinates,patches);
 }
+// The source outlines predate the high-resolution GSHHG coast used by both
+// playable maps. Align every in-bounds operational cell to that same land
+// mask, including cells that never needed an extra settlement catchment.
+// Two Parthian cells extend beyond the 60 E edge of the land source; their
+// eastern geometry is intentionally left intact until the source is extended.
+let coastAligned=0;
+for(const feature of features){
+ const coordinates=feature.geometry.coordinates;
+ if(!coordinates.length)continue;
+ const points=coordinates.flat(2);
+ const extent=[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))];
+ if(extent[2]>60)continue;
+ const landPieces=[];
+ for(const land of landFeatures){
+  const b=land.bounds;if(b[2]<extent[0]||b[0]>extent[2]||b[3]<extent[1]||b[1]>extent[3])continue;
+  landPieces.push(...polygonClipping.intersection(coordinates,land.polygons));
+ }
+ if(!landPieces.length)throw new Error(`Modern coast excludes ${feature.properties.id}`);
+ feature.geometry.coordinates=landPieces;
+ coastAligned++;
+}
 function roundRing(ring){
  const points=[];
  for(const point of ring){
@@ -182,3 +203,4 @@ const destination=resolve(root,process.env.SPQR_GRAND_POLYGON_OUTPUT||'grand-ter
 await writeFile(destination,`// Derived from the existing AWMC / Cliopatria historical outlines.\n// Internal lines are approximate gameplay partitions from settlement anchors.\nexport default ${JSON.stringify(output)};\n`);
 console.log('territory polygons',rounded.length,'bytes',JSON.stringify(output).length,destination);
 console.log('cross-source overlaps reconciled',reconciled);
+console.log('cells aligned to modern coast',coastAligned);

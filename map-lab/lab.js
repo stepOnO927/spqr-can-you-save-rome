@@ -7,7 +7,7 @@ import {stageHandoff,receiveHandoff} from '../view-handoff.js?v=2';
 import {browserStorage,tryStore} from '../browser-storage.js?v=1';
 import {battleSideForPlayer,visibleLogText} from '../visibility.js?v=45';
 import historical from '../historical-territories.js';
-import grandTerritories from '../grand-territory-polygons.js?v=15';
+import grandTerritories from '../grand-territory-polygons.js?v=16';
 import {GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js?v=15';
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from '../historical-site-chronology.js?v=1';
 import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=74';
