@@ -9,6 +9,7 @@ import {battleSideForPlayer,visibleLogText} from '../visibility.js?v=45';
 import historical from '../historical-territories.js';
 import grandTerritories from '../grand-territory-polygons.js?v=14';
 import {GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js?v=15';
+import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from '../historical-site-chronology.js?v=1';
 import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=74';
 import {importCampaign,downloadCampaign} from '../save-files.js?v=68';
 import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=45';
@@ -76,6 +77,10 @@ let treeZoom=1;
 
 function showRegion(r){
   showRegionBase(r);
+  if(r?.id==='t032'){
+    document.querySelector('#selection-title').textContent=historicalSiteName(r.id,state.year,lang,r.name);
+    document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${historicalSiteNote(r.id,state.year,lang)} <a href="${LUGDUNUM_SOURCE}" target="_blank" rel="noopener noreferrer">${lang==='zh'?'博物馆史料':'Museum source'} ↗</a></p>`);
+  }
   if(r?.id==='t106')document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${lang==='zh'?'扎马的确切位置有争议。本地图采用今 Jama 附近的地点方案；此处的领土轮廓只是游戏划分。':'Zama’s exact location is debated. This map follows the Jama identification; the territory outline is a gameplay partition.'}</p>`);
   if(r?.id==='t049')document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${lang==='zh'?'Forum Iulii 的建城年代有争议，前49年开局设置此城属于战役简化。':'Forum Iulii’s founding date is debated; its presence at the 49 BCE opening is a campaign abstraction.'}</p>`);
   if(r?.id==='t099')document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${lang==='zh'?'提格拉诺刻尔塔的确切位置有争议；Arzan 与 Silvan 都是候选地。':'Tigranocerta’s exact location is debated; Arzan and Silvan are both proposed.'}</p>`);
@@ -410,7 +415,7 @@ function showNaval(section='fleets'){
 navalButton.onclick=()=>showNaval();
 const characterUI=createCharacterUI({getState:()=>state,getLanguage:()=>lang,inspect,onShowCharacter:id=>{activeInfo={type:"character",id};activeArmy=null;activeBattle=null;activeFaction=null;clearReach()},onGovernmentChanged:()=>{renderHud();showFaction(state.player)},onStateChanged:()=>renderHud()});
 function marker(element,coordinates,anchor='center',offset=[0,0]){return new maplibregl.Marker({element,anchor,offset}).setLngLat(coordinates).addTo(map)}
-function refreshGrandSiteElement(element,site){const owner=region(state,site.id)?.owner;element.textContent=n(site.site);element.style.setProperty('--site-accent',identity(owner).map);element.title=document.body.classList.contains('atlas-focus')?n(site.site):n(site.site)+' · '+n(FACTIONS[owner]?.short||['Unknown','未知']);element.setAttribute('aria-label',element.title)}
+function refreshGrandSiteElement(element,site){const owner=region(state,site.id)?.owner,name=historicalSiteName(site.id,state.year,lang,site.site);element.textContent=name;element.style.setProperty('--site-accent',identity(owner).map);element.title=document.body.classList.contains('atlas-focus')?name:name+' · '+n(FACTIONS[owner]?.short||['Unknown','未知']);element.setAttribute('aria-label',element.title)}
 for(const city of cities){const el=document.createElement('button');el.className=`city-marker ${city.kind}`;el.dataset.city=city.name;el.setAttribute('aria-label',`${t('inspect')} ${city.name}`);const icon=city.kind.includes('fort')?'<path d="M3 11V5h2v2h2V5h2v2h2V5h2v6H3zm3 0V9h4v2"/>':city.kind.includes('port')?'<circle cx="8" cy="4" r="1.4"/><path d="M8 5.5v7M4 9c0 4 8 4 8 0M3 9h2m6 0h2"/>':'<path d="M2 12h12M4 11V7l4-3 4 3v4M7 11V8h2v3"/>';el.innerHTML=`<span class="city-icon"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg></span><span class="name">${esc(city.name)}</span>`;el.addEventListener('click',e=>{e.stopPropagation();activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();renderArmies();showCity(city);emit('city',city.name)});marker(el,city.p,'left')}
 let leaderMarkers=[];let factionSection='diplomacy';
 // These accessible theater markers do not assert geographic borders or exact capitals.

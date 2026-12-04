@@ -26,12 +26,14 @@ await page.locator('#entry-senate').click();await page.waitForURL('**/map-lab/')
 assert.equal(await page.locator('#language').innerText(),'中文','The atlas should inherit the fresh entrance language.');
 await page.locator('.grand-site[data-site="t106"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/Zama’s exact location is debated/);
 await page.locator('.grand-site[data-site="t049"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/Forum Iulii’s founding date is debated/);
+await page.locator('.grand-site[data-site="t032"]').evaluate(el=>el.click());assert.match(await page.locator('#selection-title').innerText(),/Later Lugdunum site/);assert.match(await page.locator('#command-detail').innerText(),/founded in 43 BCE/);
 await page.locator('.grand-site[data-site="t099"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/Tigranocerta’s exact location is debated/);
 await page.locator('.grand-site[data-site="cisalpine"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Population estimate\s+Unsurveyed/,'Enemy theater population must stay hidden in the atlas.');
 await page.locator('.grand-site[data-site="roma"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Population estimate\s+[\d,]+/,'Own theater population remains visible.');
 await page.locator('#language').click();assert.equal(await page.locator('#language').innerText(),'EN');
 await page.locator('.grand-site[data-site="t106"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/扎马的确切位置有争议/);
 await page.locator('.grand-site[data-site="t049"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/建城年代有争议/);
+await page.locator('.grand-site[data-site="t032"]').evaluate(el=>el.click());assert.match(await page.locator('#selection-title').innerText(),/后来的卢格杜努姆所在地/);assert.match(await page.locator('#command-detail').innerText(),/前43年/);
 await page.locator('.grand-site[data-site="t099"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/确切位置有争议/);
 await page.locator('.grand-site[data-site="cisalpine"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail .detail-grid').innerText(),/人口估计\s+未调查/,'Enemy population must also stay hidden in Chinese.');
 await page.locator('.grand-site[data-site="roma"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail .detail-grid').innerText(),/人口估计\s+[\d,]+/,'Own population remains visible in Chinese.');

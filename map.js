@@ -10,6 +10,7 @@ import {FACTIONS,REGIONS} from './data.js?v=9';
 import {reportedArmies} from './character-system.js?v=83';
 import grandTerritories from './grand-territory-polygons.js?v=14';
 import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=15';
+import {historicalSiteName} from './historical-site-chronology.js?v=1';
 
 // Anchors identify playable theaters within a historical polygon; they do not create borders.
 const locations={gaul:[4.50,47.54],narbo:[3.00,43.18],cisalpine:[12.20,44.42],hispaniaN:[1.25,41.12],hispaniaS:[-4.78,37.88],italiaN:[12.57,44.06],roma:[12.50,41.89],italiaS:[17.95,40.64],sicilia:[15.29,37.08],africa:[10.05,37.05],illyricum:[16.49,43.54],epirus:[19.45,41.31],achaia:[23.73,37.98],anatolia:[27.34,37.94],syria:[36.16,36.20],egypt:[29.92,31.20],numidia:[6.61,36.37],mauretania:[2.19,36.60],armenia:[44.55,39.95],parthia:[44.5,33.1],galatia:[32,39.7],bosporus:[36.5,45.3]};
@@ -70,9 +71,9 @@ export const grandSharedEdges=(()=>{
  return shared;
 })();
 const graticule=[...[-10,0,10,20,30,40,50].map(lon=>{const [x]=project([lon,30]);return `M${x.toFixed(1)} 0V650`}),...[30,35,40,45,50].map(lat=>{const [,y]=project([0,lat]);return `M0 ${y.toFixed(1)}H1200`})].join('');
-function grandPlaceLayout(sites,view,lang,selectedRegion,armyRegions){
+function grandPlaceLayout(sites,view,lang,selectedRegion,armyRegions,year){
  const scale=Math.min(1,view[3]/480),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=3*scale,occupied=[],labeled=new Set();
- const ranked=sites.map(site=>({site,point:mapPoint(site.id),name:site.site[lang==='zh'?1:0],priority:(site.id===selectedRegion?1000:0)+(armyRegions.has(site.id)?200:0)+(site.id==='roma'?100:0)+(site.terrain==='urban'?40:0)+(site.id===site.macro?20:0)}))
+ const ranked=sites.map(site=>({site,point:mapPoint(site.id),name:historicalSiteName(site.id,year,lang,site.site),priority:(site.id===selectedRegion?1000:0)+(armyRegions.has(site.id)?200:0)+(site.id==='roma'?100:0)+(site.terrain==='urban'?40:0)+(site.id===site.macro?20:0)}))
   .filter(({point:[x,y]})=>x>=view[0]-30&&x<=view[0]+view[2]+30&&y>=view[1]-20&&y<=view[1]+view[3]+20)
   .sort((a,b)=>b.priority-a.priority||a.site.id.localeCompare(b.site.id));
  for(const {site,point:[x,y],name} of ranked){
@@ -89,15 +90,15 @@ function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,re
  const compact=view[2]/view[3]<.65;
  const labelCandidates=compact&&view[2]>=180?GRAND_SITES.filter(x=>x.id===x.macro||x.terrain==='urban'):view[2]<450?GRAND_SITES:view[2]<850?GRAND_SITES.filter(x=>x.id===x.macro||x.terrain==='urban'):[];
  const visibleLabels=[...new Map([...labelCandidates,GRAND_SITES.find(site=>site.id===selectedRegion)].filter(Boolean).map(site=>[site.id,site])).values()];
- const fills=grandShapes.map(f=>{const r=byId[f.properties.id];if(!r)return '';const color=mode==='terrain'?terrain[r.terrain]:colors[r.owner]||'#968d77',texture={hills:'hill-contours',forest:'forest-dots',desert:'desert-dots'}[r.terrain]||null;return `<path data-map-group="${r.id}" class="map-area grand-area ${r.id===selectedRegion?'selected':''} ${reachable.includes(r.id)?'reachable':''} ${recentChanges.includes(r.id)?'changed':''}" d="${f.path}" fill="${color}" fill-opacity="${mode==='terrain'?(r.id===selectedRegion?.16:.08):r.id===selectedRegion?.62:.38}" fill-rule="evenodd"><title>${escape(r.name[lang==='zh'?1:0])} · ${escape(f.properties.boundary)}</title></path>${texture?`<path d="${f.path}" fill="url(#${texture})" fill-rule="evenodd" opacity="${mode==='terrain'?.03:.07}" pointer-events="none"/>`:''}`}).join('');
+ const fills=grandShapes.map(f=>{const r=byId[f.properties.id];if(!r)return '';const color=mode==='terrain'?terrain[r.terrain]:colors[r.owner]||'#968d77',texture={hills:'hill-contours',forest:'forest-dots',desert:'desert-dots'}[r.terrain]||null;return `<path data-map-group="${r.id}" class="map-area grand-area ${r.id===selectedRegion?'selected':''} ${reachable.includes(r.id)?'reachable':''} ${recentChanges.includes(r.id)?'changed':''}" d="${f.path}" fill="${color}" fill-opacity="${mode==='terrain'?(r.id===selectedRegion?.16:.08):r.id===selectedRegion?.62:.38}" fill-rule="evenodd"><title>${escape(historicalSiteName(r.id,s.year,lang,r.name))} · ${escape(f.properties.boundary)}</title></path>${texture?`<path d="${f.path}" fill="url(#${texture})" fill-rule="evenodd" opacity="${mode==='terrain'?.03:.07}" pointer-events="none"/>`:''}`}).join('');
  const frontiers=grandSharedEdges.flatMap(edge=>{const [a,b]=edge.regions.map(id=>byId[id]?.owner);if(!a||!b||a===b)return [];return [`<path class="grand-frontier outer" d="${edge.path}" stroke="${colors[a]||'#968d77'}"/><path class="grand-frontier inner" d="${edge.path}" stroke="${colors[b]||'#968d77'}"/>`]}).join('');
  // Operational links are shown only while planning a march. The generated land
  // graph is not a survey of ancient roads and obscures geography when drawn whole.
  const origin=s.armies.find(a=>a.id===selectedArmy&&a.owner===s.player)?.region;
  const lines=origin&&reachable.length?GRAND_ROUTES.filter(([a,b])=>a===origin&&reachable.includes(b)||b===origin&&reachable.includes(a)).map(([a,b,kind])=>{const destination=a===origin?b:a,path=grandRouteCoordinates(origin,destination).map((point,i)=>`${i?'L':'M'}${project(point).join(' ')}`).join('');return `<path d="${path}" class="grand-route planned ${kind==='sea'?'sea':'land'}"/>`}).join(''):'';
  const armyRegions=new Set(s.armies.filter(a=>a.owner===s.player&&a.men>0).map(a=>a.region));
- const placeLayout=grandPlaceLayout(visibleLabels,view,lang,selectedRegion,armyRegions);
- const labels=visibleLabels.map(site=>{const [x,y]=mapPoint(site.id),named=placeLayout.labeled.has(site.id),name=site.site[lang==='zh'?1:0];return `<g class="grand-place ${site.id===selectedRegion?'selected':''}" data-site="${site.id}" data-map-group="${site.id}" role="button" tabindex="0" aria-label="${lang==='zh'?'选择':'Inspect'} ${escape(name)}" transform="translate(${x} ${y}) scale(${placeLayout.scale})"><circle r="${site.terrain==='urban'?3.8:2.5}"/>${named?`<text x="6" y="${armyRegions.has(site.id)?11:-4}">${escape(name)}</text>`:''}<title>${escape(name)}</title></g>`}).join('');
+ const placeLayout=grandPlaceLayout(visibleLabels,view,lang,selectedRegion,armyRegions,s.year);
+ const labels=visibleLabels.map(site=>{const [x,y]=mapPoint(site.id),named=placeLayout.labeled.has(site.id),name=historicalSiteName(site.id,s.year,lang,site.site);return `<g class="grand-place ${site.id===selectedRegion?'selected':''}" data-site="${site.id}" data-map-group="${site.id}" role="button" tabindex="0" aria-label="${lang==='zh'?'选择':'Inspect'} ${escape(name)}" transform="translate(${x} ${y}) scale(${placeLayout.scale})"><circle r="${site.terrain==='urban'?3.8:2.5}"/>${named?`<text x="6" y="${armyRegions.has(site.id)?11:-4}">${escape(name)}</text>`:''}<title>${escape(name)}</title></g>`}).join('');
  const labelAnchors={achaia:[22.1,38.9]};
  const groupLabels=view[2]>850?Object.values(Object.groupBy(GRAND_SITES,x=>x.macro)).map(sites=>{
   const macro=sites[0].macro,base=REGIONS.find(r=>r.id===macro),cluster=macro==='africa'?sites.filter(site=>site.id!=='t121'):sites;

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,upgradeSave} from '../engine.js';
 import {drawMap,grandSharedEdges} from '../map.js';
+import {historicalSiteName,historicalSiteNote} from '../historical-site-chronology.js';
 
 const render=(state,mode)=>drawMap(state,{selectedRegion:null,selectedArmy:null,mode,lang:'en',view:[0,0,1200,650]});
 const frontierCount=svg=>(svg.match(/class="grand-frontier outer"/g)||[]).length;
@@ -38,6 +39,22 @@ test('the selected ancient place keeps an inspectable highlighted map marker',()
   const html=drawMap(state,{selectedRegion:id,selectedArmy:null,mode:'political',lang:'en',view:[0,0,1200,650]});
   assert.match(html,new RegExp(`class="grand-place selected" data-site="${id}" data-map-group="${id}" role="button" tabindex="0"`));
  }
+});
+
+test('the 49 BCE map marks the later Lugdunum site until the 43 BCE colony',()=>{
+ const state=newGrandGame('senate'),site=state.regions.find(region=>region.id==='t032');
+ assert.equal(site.name[0],'Lugdunum','the stable territory identity survives older saves');
+ for(const [lang,before,after] of [['en','Later Lugdunum site','Lugdunum'],['zh','后来的卢格杜努姆所在地','卢格杜努姆']]){
+  const renderSite=()=>drawMap(state,{selectedRegion:'t032',selectedArmy:null,mode:'terrain',lang,view:[0,0,1200,650]});
+  assert.equal(historicalSiteName('t032',state.year,lang,site.name),before);
+  assert.match(renderSite(),new RegExp(`aria-label="${lang==='zh'?'选择':'Inspect'} ${before}"`));
+  assert.match(historicalSiteNote('t032',state.year,lang),lang==='zh'?/前43年/:/43 BCE/);
+  state.year=-43;
+  assert.equal(historicalSiteName('t032',state.year,lang,site.name),after);
+  assert.match(renderSite(),new RegExp(`aria-label="${lang==='zh'?'选择':'Inspect'} ${after}"`));
+  state.year=-49;
+ }
+ assert.equal(historicalSiteName('roma',-49,'en',['Roma','罗马']),'Roma');
 });
 
 test('Tolosa is Transalpine while an older save keeps its territory and command',()=>{

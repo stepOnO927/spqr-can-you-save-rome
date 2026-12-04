@@ -24,12 +24,13 @@ try{
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),newGrandGame('senate'));
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="map"]').click();
- const targets=['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','t044','t049','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t099','t102','t103','t114','t116','t106','epirus','t041'];
+ const targets=['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','t032','t044','t049','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t099','t102','t103','t114','t116','t106','epirus','t041'];
  for(const id of targets){
   await page.locator('#region-choice').selectOption(id);
   assert.equal(await page.locator('#region-choice').inputValue(),id);
   if(id==='t106')assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'Zama’s exact location is debated'}).count(),1);
   if(id==='t049')assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'the founding of Forum Iulii is debated'}).count(),1);
+  if(id==='t032'){assert.match(await page.locator('.inspector .region-title h3').innerText(),/Later Lugdunum site/);assert.match(await page.locator('.inspector .map-group-note').filter({hasText:'founded in 43 BCE'}).innerText(),/nearby in Vaise/);assert.match(await page.locator('#region-choice option[value="t032"]').innerText(),/Later Lugdunum site/)}
   if(id==='t099')assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'Tigranocerta’s precise site is debated'}).count(),1);
   await page.locator('#zoom-in').click();
   const marker=page.locator(`.grand-place[data-site="${id}"]`);
@@ -60,6 +61,9 @@ try{
  assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'扎马的确切位置有争议'}).count(),1);
  await page.locator('#region-choice').selectOption('t049');
  assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'建城年代有争议'}).count(),1);
+ await page.locator('#region-choice').selectOption('t032');
+ assert.match(await page.locator('.inspector .region-title h3').innerText(),/后来的卢格杜努姆所在地/);
+ assert.match(await page.locator('.inspector .map-group-note').filter({hasText:'前43年'}).innerText(),/殖民城/);
  await page.locator('#region-choice').selectOption('t099');
  assert.equal(await page.locator('.inspector .map-group-note').filter({hasText:'准确位置有争议'}).count(),1);
  await page.setViewportSize({width:390,height:844});
@@ -67,6 +71,25 @@ try{
  await page.locator('[data-tab="map"]').click();
  await page.locator('#region-choice').selectOption('t003');
  assert.equal(await page.locator('.grand-place[data-site="t003"]').count(),1);
+ const colony=newGrandGame('senate');colony.year=-43;
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),colony);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('[data-tab="map"]').click();
+ await page.locator('#region-choice').selectOption('t032');
+ assert.equal(await page.locator('.inspector .region-title h3').innerText(),'卢格杜努姆');
+ assert.match(await page.locator('.inspector .map-group-note').filter({hasText:'前43年'}).innerText(),/殖民城/);
+ assert.equal(await page.locator('#region-choice option[value="t032"]').innerText(),'卢格杜努姆');
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),colony);
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',{timeout:30000});
+ await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[4.8357,45.764],zoom:6.4})});
+ await page.locator('.grand-site[data-site="t032"]').evaluate(el=>el.click());
+ assert.equal(await page.locator('#selection-title').innerText(),'卢格杜努姆');
+ assert.match(await page.locator('#command-detail').innerText(),/前43年/);
+ await page.locator('#language').click();
+ await page.locator('.grand-site[data-site="t032"]').evaluate(el=>el.click());
+ assert.equal(await page.locator('#selection-title').innerText(),'Lugdunum');
+ assert.match(await page.locator('#command-detail').innerText(),/founded in 43 BCE/);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({base,inspected:targets,mobile:true,chinese:true,errors,missing}));
+ console.log(JSON.stringify({base,inspected:targets,mobile:true,chinese:true,colonyYear:-43,errors,missing}));
 }finally{await browser.close()}
