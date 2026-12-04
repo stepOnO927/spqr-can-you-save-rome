@@ -42,6 +42,7 @@ try{
   const state=configureStartingDifficulty(newGame('senate'),'expert',false,{localSeed:147});
   const court=localEntity(state,'chalcis');
   state.month=3;state.factions.senate.food=0;state.factions.senate.treasury=100;
+  state.regions.find(region=>region.id==='syria').food=0;
   court.strategy=5;court.food=Math.max(court.food,Math.ceil(court.population/3000)+8);court.treasury=20;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });

@@ -135,7 +135,7 @@ const localCityRelation=(state,a,b)=>state.relations?.[[a,b].sort().join(':')]??
 // Historical courts keep their attested identity, while opening difficulty
 // supplies only simulated population, resources and decision skill. Old saves
 // without that profile retain their previous behavior.
-const autonomousCourtCanPlan=entity=>['city_state','microstate','tribe'].includes(entity.type)&&
+export const autonomousCourtCanPlan=entity=>['city_state','microstate','tribe'].includes(entity.type)&&
   (entity.procedural||entity.historical)&&Number.isInteger(entity.population)&&Number.isInteger(entity.strategy);
 const localCityRouteOpen=(state,city,peer)=>city.theater===peer.theater||ROUTES.some(([a,b])=>a===city.theater&&b===peer.theater||b===city.theater&&a===peer.theater)&&[city.theater,peer.theater].every(id=>nonMilitaryAccessStatus(state,city.id,id,undefined,'commercial').allowed);
 // A host army in its own theater, an invited garrison and a neutral visiting

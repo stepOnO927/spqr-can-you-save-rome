@@ -866,6 +866,7 @@ test('a threatened autonomous polity can seek a funded nonplayer protector witho
  const theater=s.regions.find(region=>region.id===entity.theater),host='senate',threat=Object.keys(s.factions).find(id=>id!==host&&id!==s.player);
  const originalTitle=entity.legalSovereign;
  theater.owner=host;entity.strategy=5;entity.treasury=20;s.factions[host].treasury=40;s.factions[host].stability=80;
+ for(const peer of theater.localEntities||[])if(peer.id!==entity.id&&peer.historical)peer.strategy=1;
  s.localDiscovery[host][entity.id]={level:LOCAL_DISCOVERY_LEVELS.identified,year:s.year,month:s.month,source:'frontier'};
  s.armies=s.armies.filter(army=>army.region!==entity.theater);
  s.armies.push({id:'test-local-threat',owner:threat,region:entity.theater,men:entity.militia+10000,morale:80,skill:2,experience:1,move:null,siege:null});
@@ -882,7 +883,7 @@ test('a threatened autonomous polity can seek a funded nonplayer protector witho
  s.month=7;advanceLocalEntities(s);
  assert.equal(entity.npcProtectorateOffer,null);assert.equal(entity.overlord,host);assert.equal(entity.controller,entity.id);
  assert.equal(entity.legalSovereign,originalTitle);assert.equal(s.factions[host].treasury,before.host-6);
- assert.equal(entity.treasury,before.local+6);assert.equal(entity.lastNpcProtectorateOutcome.accepted,true);
+ assert.equal(entity.treasury,before.local+6-(entity.npcPeerFactionOffer?6:0),'a separate council envoy spends its own funds after the protection payment');assert.equal(entity.lastNpcProtectorateOutcome.accepted,true);
  assert.ok(!s.log.some(item=>item.en?.includes(entity.name[0])),'hidden nonplayer business stays out of the player chronicle');
  assert.equal(localEntity(upgradeSave(structuredClone(s)),entity.id).overlord,host);
  entity.lastNpcProtectorateAt.month=13;
