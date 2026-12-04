@@ -107,6 +107,16 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     initialController: 'senate', maxFootholdLevel: 4, militia: 1200, fort: 1, treasury: 10, food: 12
   },
   {
+    id: 'dyrrhachium', type: 'roman_town', name: ['Dyrrhachium', '狄拉希乌姆'], theater: 'epirus',
+    coordinates: [19.44594, 41.31497],
+    source: 'https://academic.oup.com/edited-volume/61673/chapter-abstract/548753572',
+    sourceLabel: ['Oxford Classical Dictionary', '牛津古典辞典'],
+    coordinateSource: 'https://imperium.ahlfeldt.se/places/16902.html', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Adriatic port and Via Egnatia terminus; Pompey made it his main base in 48 BCE. Opening allegiance, militia, stores and outpost capacity are game estimates, and this point is not an Epirus border', '亚得里亚海港口、埃格纳提亚大道终点；庞培于公元前48年将其作为主要基地。开局归属、守军、储备与据点容量均为游戏估计，此地点不代表伊庇鲁斯边界'],
+    initialController: 'senate', maxFootholdLevel: 4, militia: 600, fort: 0, treasury: 8, food: 10,
+    fiscalWeight: 0 // The Epirus theater tax already includes this port.
+  },
+  {
     id: 'bibracte', type: 'tribe', name: ['Aeduan Bibracte', '埃杜伊人的比布拉克特'], theater: 'gaul',
     coordinates: [4.038, 46.921], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Gallic_War/7E%2A.html', historical: true,
     description: ['Aeduan oppidum and council center; its relationship with Rome changed during the Gallic War. This point is not a tribal border', '埃杜伊人的城镇和议事中心；其与罗马的关系在高卢战争中曾变化。此点不是部族边界'],

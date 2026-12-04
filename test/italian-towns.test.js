@@ -57,6 +57,25 @@ test('Narbo Martius is an active sourced Roman colony while Massilia remains sep
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
 
+test('Dyrrhachium is a sourced Adriatic port without a second Epirus tax', () => {
+  const state = newGame('caesar'), port = localEntity(state, 'dyrrhachium');
+  assert.equal(port.type, 'roman_town');
+  assert.equal(port.theater, 'epirus');
+  assert.equal(port.controller, 'senate');
+  assert.equal(port.legalSovereign, 'senate');
+  assert.equal(port.administrativeStatus, 'integrated');
+  assert.equal(port.source, 'https://academic.oup.com/edited-volume/61673/chapter-abstract/548753572');
+  assert.equal(port.coordinateSource, 'https://imperium.ahlfeldt.se/places/16902.html');
+  assert.match(port.description[0], /Pompey made it his main base in 48 BCE/);
+  assert.equal(region(state, 'epirus').owner, 'senate');
+  const income = localEntityRevenue(state, 'senate'), old = structuredClone(state);
+  region(old, 'epirus').localEntities = region(old, 'epirus').localEntities.filter(entity => entity.id !== port.id);
+  assert.equal(localEntityRevenue(old, 'senate'), income);
+  assert.equal(localEntity(upgradeSave(old), port.id), null);
+  assert.deepEqual(localEntity(upgradeSave(structuredClone(state)), port.id), port);
+  assert.equal(startupDiagnostics(state).fatal.length, 0);
+});
+
 test('a Roman town can submit after host conquest without surrendering legal title', () => {
   const state = newGame('caesar'), town = localEntity(state, 'ariminum');
   transferTerritory(state, 'italiaN', 'caesar');

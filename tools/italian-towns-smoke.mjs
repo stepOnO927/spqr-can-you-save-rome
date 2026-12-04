@@ -23,6 +23,14 @@ try{
  assert.match(await page.locator('#command-detail').innerText(),/Source: Oxford Classical Dictionary/);
  assert.match(await page.locator('#command-detail').innerText(),/Roman colony founded in 118 BCE/);
  assert.equal(await page.locator('#command-detail .foothold-panel').count(),1);
+ const dyrrhachium=page.locator('.city-marker[data-city="DYRRHACHIUM"]');
+ await dyrrhachium.waitFor({state:'visible'});
+ await dyrrhachium.evaluate(node=>node.click());
+ await page.waitForFunction(()=>document.querySelector('#command-detail')?.textContent?.includes('ROMAN TOWN · Dyrrhachium'));
+ assert.match(await page.locator('#command-detail').innerText(),/Local control and militia are not yet verified\./);
+ assert.match(await page.locator('#command-detail').innerText(),/Source: Oxford Classical Dictionary/);
+ assert.match(await page.locator('#command-detail').innerText(),/main base in 48 BCE/);
+ assert.equal(await page.locator('#command-detail .foothold-panel').count(),0);
  const picenumAnchor=page.locator('.outlying-theater[data-theater="picenum"]');
  await picenumAnchor.waitFor({state:'visible'});
  await picenumAnchor.evaluate(node=>node.click());

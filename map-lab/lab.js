@@ -120,6 +120,7 @@ const cityZh={ROMA:'罗马',RAVENNA:'拉文纳','RAVENNA FARMS':'拉文纳乡村
 const cityTheater={ROMA:'roma',RAVENNA:'cisalpine','RAVENNA FARMS':'cisalpine',ARIMINUM:'italiaN',IGUVIUM:'italiaN',AUXIMUM:'picenum',CORFINIUM:'italiaS',NARBO:'narbo',MASSILIA:'narbo',MEDIOLANUM:'cisalpine',AQUILEIA:'cisalpine',BRUNDISIUM:'italiaS',SALONA:'illyricum',DYRRHACHIUM:'epirus',CAPUA:'italiaS',BIBRACTE:'gaul',SAMOSATA:'syria',CHALCIS:'syria',THEBAI:'egyptUpper',ECBATANA:'media'};
 const localCityId={'RAVENNA FARMS':'ravenna-farms',ARIMINUM:'ariminum',IGUVIUM:'iguvium',AUXIMUM:'auximum',CORFINIUM:'corfinium',CAPUA:'capua',BRUNDISIUM:'brundisium',MASSILIA:'massilia',BIBRACTE:'bibracte',SAMOSATA:'commagene',CHALCIS:'chalcis'};
 localCityId.NARBO='narbo-martius';
+localCityId.DYRRHACHIUM='dyrrhachium';
 cities.push({name:'FIRMUM',p:[13.71682,43.1611],kind:'minor',desc:'Firmum Picenum, recovered by Caesar in 49 BCE; approximate site point.'});
 cityZh.FIRMUM='菲尔穆姆';cityTheater.FIRMUM='picenum';localCityId.FIRMUM='firmum';
 cities.push({name:'CINGULUM',p:[13.21629,43.37413],kind:'minor',desc:'Picene town that sent envoys and recruits to Caesar in 49 BCE; approximate site point.'});
