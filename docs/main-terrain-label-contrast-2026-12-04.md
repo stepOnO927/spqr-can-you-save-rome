@@ -1,0 +1,5 @@
+# Main campaign terrain-label contrast — 4 December 2026
+
+The hosted Chinese terrain map showed pale land names on pale relief. The default 1.6–2 px light outline surrounded narrow 12–14 px glyphs, leaving too little dark interior. Same-camera local screenshots confirmed this in both languages. A trial with a thinner light halo and darker, stronger letterforms made regional names legible while retaining separation from the terrain.
+
+The map wrapper now marks terrain mode, and only that mode uses the stronger land labels. Political-mode labels and faction colors retain their prior treatment. This changes no place anchor, coast, territory, intelligence, or save data. The main-map browser route passed English and Simplified Chinese, political and terrain modes, desktop and 390-pixel phone, with both sea names over water and no page or asset errors. Desktop and phone terrain screenshots were visually inspected. A separate crowded Ravenna army/site label remains for later map-label work; this change addresses contrast only.
