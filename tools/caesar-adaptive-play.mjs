@@ -33,6 +33,8 @@ import {publicSettlementTerms} from '../campaign-outcome.js';
 // SPQR_ADAPTIVE_GARRISON raises a paid local levy to hold Rome after capture.
 // SPQR_ADAPTIVE_ROUTE_SAFETY allows a same-distance port approach and avoids
 // recently lost or revisited cells using only visible geography and battles.
+// SPQR_ADAPTIVE_REAR_GUARD keeps VIII at owned Narbo, testing the cost of
+// protecting a known western port instead of linking both legions in Italy.
 let s=newGrandGame('caesar');
 const difficulty=process.env.SPQR_ADAPTIVE_DIFFICULTY||'standard';
 assert.ok(['standard','veteran'].includes(difficulty));
@@ -71,6 +73,7 @@ const tempo=process.env.SPQR_ADAPTIVE_TEMPO==='1';
 const fleetShelter=process.env.SPQR_ADAPTIVE_FLEET_SHELTER==='1';
 const garrisonRome=process.env.SPQR_ADAPTIVE_GARRISON==='1';
 const routeSafety=process.env.SPQR_ADAPTIVE_ROUTE_SAFETY==='1';
+const rearGuard=process.env.SPQR_ADAPTIVE_REAR_GUARD==='1';
 const recruitThreshold=Number(process.env.SPQR_ADAPTIVE_RECRUIT_THRESHOLD||5000);
 assert.ok(Number.isInteger(recruitThreshold)&&recruitThreshold>=5000&&recruitThreshold<=20000);
 const log=[],snapshots=[],battleDetails=[],frontChanges=[],seenBattles=new Set(),orders=new Map(),goals=new Map(),retreatOrigins=new Map(),garrisonIds=new Set(),routeVisits=new Map();
@@ -118,6 +121,9 @@ function nextStep(unit,goal){
 }
 function command(unit){
  if(!ready(unit))return;
+ if(rearGuard&&unit.id==='viii'&&unit.region==='narbo'&&owner('narbo')==='caesar'){
+  if(unit.stance!=='hold')act(`${unit.id} guards Narbo`,holdPosition(s,unit.id));return;
+ }
  if(garrisonIds.has(unit.id)&&unit.region==='roma'&&owner('roma')==='caesar'){
   if(unit.stance!=='hold')act(`${unit.id} guards Rome`,holdPosition(s,unit.id));return;
  }
@@ -268,7 +274,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  }
  if(!s.achievementState.finalized)assert.deepEqual(revealedAchievements(s),[]);
 }
-const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,priority,fiscal,retreat,defendMonths,openingPush,linkUp,corridor,tempo,fleetShelter,garrisonRome,routeSafety,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,battleDetails,frontChanges,log};
+const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,priority,fiscal,retreat,defendMonths,openingPush,linkUp,corridor,tempo,fleetShelter,garrisonRome,routeSafety,rearGuard,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,battleDetails,frontChanges,log};
 if(process.env.SPQR_ADAPTIVE_FINALIZE==='1'&&s.victory&&!s.achievementState.finalized){
  assert.deepEqual(revealedAchievements(s),[],'continuing after victory must keep achievements private');
  const finished=endCampaign(s,'retired');assert.equal(finished.ok,true);
