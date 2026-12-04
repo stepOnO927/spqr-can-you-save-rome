@@ -21,14 +21,17 @@ test('opening local knowledge distinguishes nearby, public Roman and distant min
 });
 
 test('a traveler report identifies a distant polity only after its reply arrives',()=>{
- const s=newGame('caesar');assert.equal(localDiscoveryLevel(s,'caesar','commagene'),0);
+ const s=newGame('caesar'),ids=['commagene','chalcis'];
+ for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
  assert.equal(requestControlReport(s,'syria').ok,true);s.world.intelSeed=1000;
  s.month=2;advanceControlScouts(s);s.month=3;advanceControlScouts(s);
- assert.equal(localDiscoveryLevel(s,'caesar','commagene'),0);
- s.month=4;advanceControlScouts(s);assert.equal(localDiscoveryLevel(s,'caesar','commagene'),0);
+ for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
+ s.month=4;advanceControlScouts(s);for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
  s.month=5;advanceControlScouts(s);
- assert.equal(localDiscoveryLevel(s,'caesar','commagene'),3);
- assert.equal(s.localDiscovery.caesar.commagene.source,'travelers');
+ const identified=ids.filter(id=>localDiscoveryLevel(s,'caesar',id)===3);
+ assert.equal(identified.length,1);
+ assert.equal(s.localDiscovery.caesar[identified[0]].source,'travelers');
+ assert.equal(localDiscoveryLevel(s,'caesar',ids.find(id=>id!==identified[0])),0);
 });
 
 test('one traveler report brings one limited local sighting rather than identifying every settlement',()=>{
