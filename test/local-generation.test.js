@@ -49,6 +49,31 @@ test('Edessa vicinity is a seeded fictional candidate with distinct authority an
  assert.ok(previous);
 });
 
+test('Emesa vicinity can draw a fictional microstate or strongman without pre-setting its existence',()=>{
+ const id='generated:syria:emesa-vicinity',theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ const selected={microstate:null,strongman:null};let absent=null,both=null;
+ for(let seed=1;seed<=2048;seed++){
+  const powers=generatedLocalPolities(seed,'hard',theaters),nearby=powers.find(power=>power.id===id);
+  if(nearby)selected[nearby.type]??=seed;else absent??=seed;
+  if(nearby&&powers.some(power=>power.id==='generated:syria'))both??=seed;
+  if(selected.microstate&&selected.strongman&&absent&&both)break;
+ }
+ assert.ok(selected.microstate&&selected.strongman&&absent&&both,'both forms and absence must occur across seeds');
+ const state=start('hard',both),nearby=generated(state).find(power=>power.id===id),other=generated(state).find(power=>power.id==='generated:syria');
+ assert.ok(nearby&&other);assert.equal(nearby.historical,false);assert.equal(nearby.procedural,true);
+ assert.equal(nearby.spatialAccuracy,'fictional_approximate_point');
+ assert.equal(nearby.contextSource,'https://academic.oup.com/edited-volume/61673/chapter-abstract/548723349');
+ assert.match(nearby.description[0],/Emesa.*fictional.*do not depict Sampsigeramus/);
+ assert.notEqual(nearby.name[0],other.name[0]);assert.notEqual(nearby.ruler.id,other.ruler.id);
+ assert.equal(state.regions.find(region=>region.id==='syria').owner,'senate');
+ assert.deepEqual(generated(upgradeSave(structuredClone(state))).find(power=>power.id===id),nearby);
+ for(const mode of ['travel','beginner','standard'])assert.equal(generatedLocalPolities(both,mode,theaters).some(power=>power.id===id),false);
+ const hard=generatedLocalPolities(both,'hard',theaters).find(power=>power.id===id);
+ const expert=generatedLocalPolities(both,'expert',theaters).find(power=>power.id===id);
+ assert.ok(hard&&expert);assert.equal(hard.type,expert.type);assert.deepEqual(hard.name,expert.name);
+ for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(expert[key]>=hard[key],key);
+});
+
 test('Illyricum and Media wilderness retain sourced regional anchors without claiming historical terrain',()=>{
  const sites=generatedWildernessSites(33,new Set(['illyricum','media']));
  assert.equal(sites.length,2);
@@ -84,7 +109,7 @@ test('regional weights vary seeded polity, village, and wilderness density witho
 });
 
 test('plausible local power types vary by seed and stay stable across difficulty and saves',()=>{
- for(const candidate of LOCAL_GENERATION_SITES.filter(site=>site.eligibleTypes)){
+ for(const candidate of LOCAL_GENERATION_SITES.filter(site=>site.eligibleTypes&&!site.minDifficulty)){
   const seen=new Set(),available=new Set([candidate.theater]);
   for(let seed=1;seed<=128;seed++){
    const first=generatedLocalPolities(seed,'travel',available)[0],harder=generatedLocalPolities(seed,'expert',available)[0];

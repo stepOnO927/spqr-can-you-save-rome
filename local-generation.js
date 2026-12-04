@@ -66,6 +66,11 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {id:'syria:edessa-vicinity',theater:'syria',type:'microstate',coordinates:[39.02,37.04],scale:.85,weight:.3,minDifficulty:'expert',
   geographicContext:['Near historical Edessa, capital of Osrhoene; this campaign polity, its ruler and its forces are fictional and do not depict the Abgar dynasty or a historical border.','邻近史实中的奥斯若恩都城埃德萨；本局政权、统治者与军力均为架空模拟，不代表阿布加尔王朝或史实边界。'],
   contextSource:'https://www.iranicaonline.org/articles/edessa/'},
+ // Emesa itself is attested as a Roman-allied dynastic seat. This nearby
+ // candidate is a seed-selected fictional power, not that attested kingdom.
+ {id:'syria:emesa-vicinity',theater:'syria',type:'microstate',eligibleTypes:['microstate','strongman'],coordinates:[36.82,34.66],scale:.8,weight:.45,minDifficulty:'hard',
+  geographicContext:['Near historical Emesa, whose first-century BCE dynasty was a Roman ally; this campaign polity, its ruler and its forces are fictional and do not depict Sampsigeramus or a historical border.','邻近史实中的埃梅萨；当地公元前一世纪的王朝曾与罗马结盟。本局政权、统治者与军力均为架空模拟，不代表萨姆普西革拉穆斯或史实边界。'],
+  contextSource:'https://academic.oup.com/edited-volume/61673/chapter-abstract/548723349'},
  {theater:'armenia',type:'microstate',coordinates:[43.3,40.1],scale:.85},
  {theater:'media',type:'microstate',eligibleTypes:['microstate','tribe'],coordinates:[47.5,34.8],scale:.9},
  {theater:'mauretania',type:'microstate',coordinates:[.5,35.6],scale:.8},
