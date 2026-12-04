@@ -710,8 +710,11 @@ test('fleet panel shows the real fiscal danger of laying up at an exposed harbor
  assert.ok(discounted<full);
  assert.match(screen('en'),new RegExp(`Current upkeep: ${discounted}¤/month; losing this harbor raises it to ${full}¤/month`));
  assert.match(screen('zh'),new RegExp(`当前每月维护 ${discounted}¤；若失去港口，将变为 ${full}¤`));
- s.regions.find(r=>r.id===fleet.port).owner='senate';s.naval.fleets.find(f=>f.owner==='senate').zone='aegean';advanceNaval(s);
+ const messages=[];
+ s.regions.find(r=>r.id===fleet.port).owner='senate';s.naval.fleets.find(f=>f.owner==='senate').zone='aegean';advanceNaval(s,(_state,en,zh)=>messages.push({en,zh}));
  assert.equal(fleet.reserve,false);assert.equal(fleet.port,null);assert.equal(fleetUpkeepDue(fleet),full);
+ assert.ok(messages.some(message=>message.en.includes(`Monthly upkeep rose from ${discounted}¤ to ${full}¤`)&&message.en.includes('return and lay up')));
+ assert.ok(messages.some(message=>message.zh.includes(`每月维护费从${discounted}¤升至${full}¤`)&&message.zh.includes('返航并封存')));
 });
 test('a fleet mobilizing in harbor stays sheltered until it sorties',()=>{
  const s=newGrandGame('senate'),own=s.naval.fleets.find(x=>x.owner==='senate'),enemy=s.naval.fleets.find(x=>x.owner==='caesar');

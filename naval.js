@@ -1307,10 +1307,13 @@ for(const q of [...n.queues]){
  for(const f of n.fleets){
   const lostHarbor=f.port&&s.regions.find(r=>r.id===f.port)?.owner!==f.owner;
   if(!lostHarbor&&(!f.reserve||f.port))continue;
-  const wasReserve=!!f.reserve;
+  const wasReserve=!!f.reserve,oldUpkeep=fleetUpkeepDue(f);
   f.reserve=false;f.mobilizing=0;f.port=null;
   if(wasReserve)f.hull=Math.max(20,f.hull-8);
-  if(f.owner===s.player)log(s,wasReserve?'The fleet lost its safe harbor and left reserve at reduced readiness.':'The fleet lost its harbor and sailed offshore.',wasReserve?'舰队失去安全港，仓促出港，船况受损。':'舰队失去港口，驶往近海。');
+  if(f.owner===s.player){
+   const upkeep=fleetUpkeepDue(f);
+   log(s,wasReserve?`The fleet lost its safe harbor and left reserve at reduced readiness. Monthly upkeep rose from ${oldUpkeep}¤ to ${upkeep}¤. If a friendly port is reachable, return and lay up to reduce the cost.`:'The fleet lost its harbor and sailed offshore.',wasReserve?`舰队失去安全港，仓促出港，船况受损。每月维护费从${oldUpkeep}¤升至${upkeep}¤；如有可抵达的友方港口，可返航并封存以降低开支。`:'舰队失去港口，驶往近海。');
+  }
  }
  for(const f of n.fleets)if(f.order?.kind==='raid'&&!hostileTradeRoute(s,f.owner,n.routes.find(r=>r.id===f.order.target))){f.order=null;if(f.owner===s.player)log(s,'The trade raid ended because its route no longer serves an enemy.','商路不再涉及敌方，袭扰命令已结束。')}
  for(const f of n.fleets){
