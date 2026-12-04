@@ -11,8 +11,10 @@ const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/natura
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_NAVAL_MONTHS||120);
 const policy=process.env.SPQR_NAVAL_POLICY||'merchant-route';
+const testSeed=process.env.SPQR_NAVAL_TEST_SEED?Number(process.env.SPQR_NAVAL_TEST_SEED):null;
 assert.ok(Number.isInteger(months)&&months>=36&&months<=144);
 assert.ok(['merchant-route','defend-adriatic'].includes(policy));
+assert.ok(testSeed===null||Number.isInteger(testSeed)&&testSeed>0&&testSeed<=0xffffffff);
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[],actions=[],snapshots=[],tradeEvents=[];
@@ -52,6 +54,12 @@ try{
  let state=await saved();
  assert.equal(state.player,'senate');assert.equal(state.difficulty,'standard');
  assert.equal(state.factions.caesar.treasury,180,'the historical opening must retain its ordinary resources');
+ if(testSeed!==null){
+  await page.evaluate(seed=>{const slot=JSON.parse(localStorage.getItem('spqr-save-1'));slot.seed=seed;localStorage.setItem('spqr-save-1',JSON.stringify(slot))},testSeed);
+  await page.locator('#load').click();
+  state=await saved();
+  assert.equal(state.seed,testSeed,'the alternate future roll must survive the start-of-run load');
+ }
  const openingSeed=state.seed;
  assert.equal(await order('senate-adriatic','recon','adriatic',0),true);
  assert.equal(await order('market-africa','freight','aegean-textiles',0),true);
@@ -71,7 +79,18 @@ try{
   if(turn===64)await order('senate-adriatic','escort','levant-luxury',turn);
   if(turn===76)await order('senate-adriatic','return','t114',turn);
   if(turn===88)await order('senate-adriatic','patrol','eastern',turn);
-  if(turn===100)await order('senate-adriatic',policy==='defend-adriatic'?'patrol':'return',policy==='defend-adriatic'?'adriatic':'italiaS',turn);
+  if(turn===100){
+   if(policy==='defend-adriatic')await order('senate-adriatic','patrol','adriatic',turn);
+   else{
+    const visible=await saved(),squadron=visible.naval.fleets.find(f=>f.id==='senate-adriatic');
+    if(squadron&&!squadron.port){
+     const nearest=visible.regions.filter(r=>r.owner==='senate'&&r.port)
+      .map(r=>({id:r.id,path:seaRoute(squadron.zone,portZone(r.id))}))
+      .filter(r=>r.path).sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id))[0];
+     if(nearest)await order('senate-adriatic','return',nearest.id,turn);
+    }
+   }
+  }
   const visibleFleetState=await saved();
   for(const own of visibleFleetState.naval.fleets.filter(f=>f.owner==='senate'&&!f.port&&Object.values(f.ships).some(Boolean))){
    if(own.order?.kind==='return'||own.order?.kind==='freight')continue;
@@ -111,7 +130,7 @@ try{
  }
  const visited=new Set(snapshots.flatMap(row=>row.own.map(f=>f.zone)));
  const result={openingSeed,policy,requestedMonths:months,reached,terminal,visitedZones:[...visited],actions,snapshots,tradeEvents,navalReports:state.naval.reports.map(r=>({id:r.id,kind:r.kind,zone:r.zone,owner:r.owner,year:r.year,month:r.month})),navalBattles:state.naval.reports.filter(r=>r.kind==='battle').map(r=>({id:r.id,zone:r.zone,year:r.year,month:r.month,participants:r.participants,winner:r.winner,damage:r.damage,losses:r.losses,withdrawals:r.withdrawals})),tradeRoutes:state.naval.routes.map(r=>({id:r.id,last:r.last?.reason||null,amount:r.last?.amount||0})),errors,missing};
- await writeFile(resolve(output,`normal-senate-${months}-month${policy==='merchant-route'?'':'-'+policy}-audit.json`),JSON.stringify(result,null,2));
+ await writeFile(resolve(output,`normal-senate-${months}-month${policy==='merchant-route'?'':'-'+policy}${testSeed===null?'':'-seed-'+testSeed}-audit.json`),JSON.stringify(result,null,2));
  assert.ok(actions.some(a=>a.kind==='recon'&&a.accepted)&&actions.some(a=>a.kind==='freight'&&a.accepted));
  if(policy==='defend-adriatic')assert.ok(result.navalBattles.some(b=>b.participants.includes('senate-adriatic')&&b.participants.includes('caesar-adriatic')),'the commanded return to the contested Adriatic must produce a genuine fleet battle');
  assert.ok(visited.size>=3,`the commanded fleets must actually visit several sea zones: ${[...visited]}`);
