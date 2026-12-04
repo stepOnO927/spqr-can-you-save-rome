@@ -26,6 +26,8 @@ test('expert AI funds a legal depot where its strained field army needs it', () 
   assert.equal(footholdQuote(state, 'narbo-martius', 'caesar').ok, true);
   assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'narbo-martius', 'use the owned colony for the strained army after Massilia closes');
 
+  gaul.morale = 30;
+  narbo.morale = 90;
   state.month = 3;
   state.factions.caesar.treasury = 100;
   tick(state);
