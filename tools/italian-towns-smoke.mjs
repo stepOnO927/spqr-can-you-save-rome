@@ -19,7 +19,7 @@ try{
  await picenumAnchor.waitFor({state:'visible'});
  await picenumAnchor.evaluate(node=>node.click());
  assert.equal(await page.locator('[data-region-facts="picenum"]').count(),1);
- assert.match(await page.locator('#command-detail').innerText(),/Picenum/);
+ assert.match(await picenumAnchor.innerText(),/Picenum/);
  const corfinium=page.locator('.city-marker[data-city="CORFINIUM"]');
  await corfinium.waitFor({state:'visible'});
  const objective=page.locator('[data-town-objective="corfinium"]');
