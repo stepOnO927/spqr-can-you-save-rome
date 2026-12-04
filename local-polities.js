@@ -41,6 +41,16 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     initialController: 'senate', maxFootholdLevel: 3, militia: 450, fort: 0, treasury: 6, food: 8
   },
   {
+    id: 'aquileia', type: 'roman_town', name: ['Aquileia', '阿奎莱亚'], theater: 'cisalpine',
+    coordinates: [13.370946, 45.769631],
+    source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Gallic_War/1A%2A.html',
+    sourceLabel: ['Caesar, Gallic War I.10', '凯撒《高卢战记》第一卷第10节'],
+    coordinateSource: 'https://imperium.ahlfeldt.se/places/1468.html', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Latin colony founded in 181 BCE. Caesar reports three legions wintering near Aquileia before his 58 BCE campaign. Its 49 BCE opening allegiance, militia, stores and outpost capacity are gameplay estimates; the point is not a Cisalpine border.', '公元前181年建立的拉丁殖民城市。凯撒记载公元前58年战役前有三个军团驻冬于阿奎莱亚附近。公元前49年开局归属、守军、储备和据点容量均为游戏估计；地点标记不是山南高卢边界。'],
+    initialController: 'caesar', maxFootholdLevel: 3, militia: 500, fort: 0, treasury: 7, food: 9,
+    fiscalWeight: 0 // Cisalpine theater tax already includes the colony.
+  },
+  {
     id: 'iguvium', type: 'roman_town', name: ['Iguvium', '伊古维乌姆'], theater: 'italiaN',
     coordinates: [12.5734, 43.3554], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://pleiades.stoa.org/places/413174', historical: true, spatialAccuracy: 'approximate_site_point',

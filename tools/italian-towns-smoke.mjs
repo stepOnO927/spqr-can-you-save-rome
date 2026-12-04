@@ -23,6 +23,14 @@ try{
  assert.match(await page.locator('#command-detail').innerText(),/Source: Oxford Classical Dictionary/);
  assert.match(await page.locator('#command-detail').innerText(),/Roman colony founded in 118 BCE/);
  assert.equal(await page.locator('#command-detail .foothold-panel').count(),1);
+ const aquileia=page.locator('.city-marker[data-city="AQUILEIA"]');
+ await aquileia.waitFor({state:'visible'});
+ await aquileia.evaluate(node=>node.click());
+ await page.waitForFunction(()=>document.querySelector('#command-detail')?.textContent?.includes('ROMAN TOWN · Aquileia'));
+ assert.match(await page.locator('#command-detail').innerText(),/Local control: Caesar/);
+ assert.match(await page.locator('#command-detail').innerText(),/Source: Caesar, Gallic War I\.10/);
+ assert.match(await page.locator('#command-detail').innerText(),/three legions wintering near Aquileia/);
+ assert.equal(await page.locator('#command-detail .foothold-panel').count(),1);
  const dyrrhachium=page.locator('.city-marker[data-city="DYRRHACHIUM"]');
  await dyrrhachium.waitFor({state:'visible'});
  await dyrrhachium.evaluate(node=>node.click());
@@ -149,5 +157,5 @@ try{
  assert.equal(illyrianSave.regions.find(region=>region.id==='illyricum').owner,'senate');
  assert.equal(illyrianSave.regions.find(region=>region.id==='illyricum').localEntities.find(entity=>entity.id==='salona').siege.actor,'caesar');
  assert.deepEqual(errors,[]);
- console.log('Ten Italian towns and the sourced Salona port open local panels; saved Corfinium and Salona sieges leave theater control and legal title distinct.');
+ console.log('Ten Italian towns, Aquileia and the sourced Salona port open local panels; saved Corfinium and Salona sieges leave theater control and legal title distinct.');
 }finally{await browser.close()}
