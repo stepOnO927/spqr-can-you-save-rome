@@ -105,6 +105,16 @@ try {
  assert.equal(await atlas.locator('script[src*="cloudflareinsights.com/beacon.min.js"]').count(), 1, 'Map Lab has one beacon');
  await atlas.locator('#map-mode').selectOption('access');
  await atlas.locator('#map-mode').selectOption('trade');
+ await atlas.evaluate(async () => {
+  const {newGame} = await import('/engine.js?v=world-main-merge-1');
+  sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target:'atlas', state:newGame('caesar')}));
+ });
+ await atlas.reload({waitUntil:'domcontentloaded'});
+ const narbo = atlas.locator('.city-marker[data-city="NARBO"]');
+ await narbo.waitFor({state:'visible'});
+ await narbo.evaluate(node => node.click());
+ await atlas.locator('#command-detail').filter({hasText:'ROMAN TOWN · Narbo Martius'}).waitFor();
+ assert.match(await atlas.locator('#command-detail').innerText(), /Local control: Caesar/);
  await atlas.close();
 
  const eastern = await open(route(target, 'han/'));
