@@ -1065,8 +1065,8 @@ export function advanceLocalEntities(state) {
         entity.lastNpcDefenseOutcome={host:offer.host,accepted,year:state.year,month:state.month};entity.npcPeerDefenseOffer=null;
       }
     }
-    if(entity.type==='city_state'&&entity.controller===entity.id&&entity.id!==state.localCampaign?.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerDefenseOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&entity.strategy>=3&&entity.treasury>=5&&entity.food<Math.max(8,Math.ceil(entity.population/3000)+2)&&state.month%3===2&&now(state)-(entity.lastNpcPeerTradeAt??-Infinity)>=12){
-      const neighbors=state.regions.flatMap(place=>place.localEntities||[]).filter(peer=>peer.type==='city_state'&&peer.id!==entity.id&&peer.id!==state.localCampaign?.id&&peer.controller===peer.id&&!peer.siege&&peer.food>=Math.max(4,Math.ceil(peer.population/3000))+4&&!(entity.peerTradeRights?.[peer.id]>now(state))&&localCityRouteOpen(state,entity,peer)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
+    if(autonomousCourtCanPlan(entity)&&entity.controller===entity.id&&entity.id!==state.localCampaign?.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerDefenseOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&entity.strategy>=3&&entity.treasury>=5&&entity.food<Math.max(8,Math.ceil(entity.population/3000)+2)&&state.month%3===2&&now(state)-(entity.lastNpcPeerTradeAt??-Infinity)>=12){
+      const neighbors=state.regions.flatMap(place=>place.localEntities||[]).filter(peer=>autonomousCourtCanPlan(peer)&&peer.id!==entity.id&&peer.id!==state.localCampaign?.id&&peer.controller===peer.id&&!peer.siege&&peer.food>=Math.max(4,Math.ceil(peer.population/3000))+4&&!(entity.peerTradeRights?.[peer.id]>now(state))&&localCityRouteOpen(state,entity,peer)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
       neighbors.sort((a,b)=>b.food-a.food||localCityRelation(state,entity.id,b.id)-localCityRelation(state,entity.id,a.id)||a.id.localeCompare(b.id));
       if(neighbors.length){entity.treasury-=2;entity.npcPeerTradeOffer={host:neighbors[0].id,remaining:2,lastAdvancedAt:now(state)};entity.lastNpcPeerTradeAt=now(state)}
     }
@@ -1075,16 +1075,16 @@ export function advanceLocalEntities(state) {
       if(--offer.remaining<=0){
         const peer=localEntity(state,offer.host),reserve=peer&&Math.max(4,Math.ceil(peer.population/3000));
         const trust=localTradeTrust(peer)-councilVoice(state,peer,entity.id,'merchants');
-        const accepted=!!(peer&&entity.controller===entity.id&&!entity.siege&&entity.food<Math.max(12,Math.ceil(entity.population/3000)+6)&&entity.treasury>=3&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&peer.food>=reserve+2&&localCityRouteOpen(state,entity,peer)&&localCityRelation(state,entity.id,peer.id)>=trust&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
+        const accepted=!!(peer&&autonomousCourtCanPlan(entity)&&entity.controller===entity.id&&!entity.siege&&entity.food<Math.max(12,Math.ceil(entity.population/3000)+6)&&entity.treasury>=3&&autonomousCourtCanPlan(peer)&&peer.controller===peer.id&&!peer.siege&&peer.food>=reserve+2&&localCityRouteOpen(state,entity,peer)&&localCityRelation(state,entity.id,peer.id)>=trust&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
         if(accepted){entity.peerTradeRights||={};entity.peerTradeRights[peer.id]=now(state)+24}
         entity.lastNpcPeerTradeOutcome={host:offer.host,accepted,year:state.year,month:state.month};entity.npcPeerTradeOffer=null;
       }
     }
-    if(entity.type==='city_state'&&entity.id!==state.localCampaign?.id&&entity.controller===entity.id&&!entity.siege&&state.month%3===0&&entity.food<Math.max(12,Math.ceil(entity.population/3000)+6)){
+    if(autonomousCourtCanPlan(entity)&&entity.id!==state.localCampaign?.id&&entity.controller===entity.id&&!entity.siege&&state.month%3===0&&entity.food<Math.max(12,Math.ceil(entity.population/3000)+6)){
       for(const [peerId,until] of Object.entries(entity.peerTradeRights||{}).sort(([a],[b])=>a.localeCompare(b))){
         if(until<=now(state)||entity.treasury<3)continue;
         const peer=localEntity(state,peerId),reserve=peer&&Math.max(4,Math.ceil(peer.population/3000));
-        if(!peer||peer.id===state.localCampaign?.id||peer.type!=='city_state'||peer.controller!==peer.id||peer.siege||peer.food-2<reserve||!localCityRouteOpen(state,entity,peer)||state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)))continue;
+        if(!peer||!autonomousCourtCanPlan(peer)||peer.id===state.localCampaign?.id||peer.controller!==peer.id||peer.siege||peer.food-2<reserve||!localCityRouteOpen(state,entity,peer)||state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)))continue;
         entity.treasury-=3;entity.food+=2;peer.treasury+=3;peer.food-=2;
         entity.lastNpcPeerTradeShipment={host:peer.id,food:2,price:3,year:state.year,month:state.month};
         break;
