@@ -1278,6 +1278,37 @@ test('AI preserves a merchant for its open home contract even when another route
  assert.equal(s.naval.routes.find(r=>r.id==='aegean-textiles').last.reason,'merchant');
  for(const id of ['market-africa','market-t114'])assert.notEqual(s.naval.fleets.find(f=>f.id===id).order?.kind,'freight');
 });
+test('a merchant crossing another contract zone keeps its staging order and hull until its chosen harbor',()=>{
+ let s=newGrandGame('senate');s.naval.pirates=[];s.wars=[];s.factions.senate.treasury=200;
+ s.naval.routes=s.naval.routes.filter(r=>['aegean-textiles','levant-luxury'].includes(r.id));
+ s.naval.fleets.find(f=>f.id==='egypt-grain').ships.merchant=0;
+ s.naval.fleets.find(f=>f.id==='market-t114').ships.merchant=0;
+ const id='market-africa',destination='aegean-textiles';
+ assert.equal(orderFleet(s,'senate',id,'freight',destination).ok,true);
+ let fleet=s.naval.fleets.find(f=>f.id===id);
+ for(let month=0;month<8&&fleet.zone!=='eastern';month++){
+  advanceNaval(s);s.month++;fleet=s.naval.fleets.find(f=>f.id===id);
+ }
+ assert.equal(fleet.zone,'eastern');assert.equal(fleet.port,null);
+ assert.equal(fleet.order?.target,destination);
+ assert.equal(fleet.ships.merchant,1,'the unrelated Levant contract must not requisition a merchant in transit');
+ assert.equal(s.naval.voyages.some(v=>v.fleetId===id),false);
+ s=upgradeSave(structuredClone(s));fleet=s.naval.fleets.find(f=>f.id===id);
+ for(let month=0;month<8&&fleet.order?.kind==='freight';month++){
+  advanceNaval(s);s.month++;fleet=s.naval.fleets.find(f=>f.id===id);
+ }
+ assert.equal(fleet.port,'egypt');assert.equal(fleet.order,null);
+ assert.equal(s.naval.voyages.some(v=>v.fleetId===id&&v.routeId===destination),true,'the chosen harbor may load its own contract after docking');
+ assert.equal(s.naval.voyages.some(v=>v.fleetId===id&&v.routeId==='levant-luxury'),false);
+ for(let month=0;month<20&&s.naval.voyages.some(v=>v.fleetId===id);month++){
+  s.month++;advanceNaval(s);
+ }
+ fleet=s.naval.fleets.find(f=>f.id===id);
+ assert.equal(s.naval.voyages.some(v=>v.fleetId===id),false);
+ assert.equal(fleet.ships.merchant,1,'the returning hull must rejoin its original named fleet');
+ assert.equal(s.regions.find(r=>r.id===fleet.port)?.owner,'senate');
+ assert.equal(s.naval.fleets.some(f=>f.id!==id&&f.id.startsWith('fleet-')&&(f.ships.merchant||0)>0),false,'return must not create a replacement fleet');
+});
 test('merchant staging does not expose an unseen blockade before the vessel reaches the foreign harbor',()=>{
  const s=newGrandGame('senate'),blocker=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
  s.wars=[['caesar','egypt']];blocker.port=null;blocker.zone='alexandrian';blocker.order={kind:'blockade',target:'egypt',targetPort:'egypt',path:[]};
@@ -1466,7 +1497,7 @@ test('a merchant return diverts from a captured origin harbor with its cargo int
 test('a buyer-owned merchant returns refused goods to the seller before sailing home',()=>{
  const s=newGrandGame('senate');s.naval.pirates=[];s.naval.fleets=s.naval.fleets.filter(f=>!f.id.startsWith('market-'));s.factions.senate.food=0;s.factions.egypt.food=60;
  const sellerFleet=s.naval.fleets.find(f=>f.id==='egypt-grain');sellerFleet.ships.merchant=0;
- const buyerFleet={...structuredClone(sellerFleet),id:'senate-trader',owner:'senate',ships:{merchant:1},sailors:45,zone:'alexandrian',port:null,order:null};s.naval.fleets.push(buyerFleet);
+ const buyerFleet={...structuredClone(sellerFleet),id:'senate-trader',owner:'senate',ships:{merchant:1},sailors:45,zone:'alexandrian',port:null,order:{kind:'freight',target:'egypt-italy',targetPort:'egypt',path:[]}};s.naval.fleets.push(buyerFleet);
  const route=s.naval.routes.find(r=>r.id==='egypt-italy');advanceNaval(s);assert.equal(s.naval.voyages.find(v=>v.routeId===route.id).vesselOwner,'senate');assert.equal(s.factions.egypt.food,56);
  assert.equal(toggleTradeRoute(s,'senate',route.id).paused,true);
  for(let i=0;i<3;i++){s.month++;advanceNaval(s)}

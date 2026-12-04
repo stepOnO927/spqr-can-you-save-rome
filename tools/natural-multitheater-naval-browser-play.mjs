@@ -1,0 +1,116 @@
+// A normal Standard Senate opening, commanded through the actual atlas.
+// Decisions inspect only the player's fleets and public campaign controls;
+// complete save states are read afterward to audit the simulation.
+import assert from 'node:assert/strict';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {chromium} from 'playwright';
+import {portZone,seaRoute} from '../naval.js';
+
+const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/natural-multitheater-naval');
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const months=Number(process.env.SPQR_NAVAL_MONTHS||120);
+assert.ok(Number.isInteger(months)&&months>=36&&months<=144);
+await mkdir(output,{recursive:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[],actions=[],snapshots=[],tradeEvents=[];
+page.setDefaultTimeout(30000);
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
+const saved=async()=>{await page.locator('#save').click();return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))};
+const order=async(fleet,kind,target,month)=>{
+ await page.locator('#naval').click();
+ const kinds=page.locator(`[data-order-kind="${fleet}"]`);
+ if(!await kinds.count())return false;
+ if(!await kinds.locator(`option[value="${kind}"]`).count())return false;
+ await kinds.selectOption(kind);
+ const targets=page.locator(`[data-order-target="${fleet}"]`);
+ if(!await targets.locator(`option[value="${target}"]`).count())return false;
+ await targets.selectOption(target);
+ await page.locator(`[data-order="${fleet}"]`).click();
+ const feedback=await page.locator('#naval-feedback').innerText();
+ actions.push({month,fleet,kind,target,accepted:!feedback,feedback});
+ return !feedback;
+};
+const continueVictory=async()=>{if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click()};
+try{
+ if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
+  const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+  if(!file.startsWith(root+sep))return route.abort();
+  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
+  try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+ });
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+ await page.locator('#start-overlay').waitFor({state:'visible'});
+ await page.locator('#roman-faction').selectOption('senate');
+ await page.locator('#difficulty').selectOption('standard');
+ await page.locator('#start-guide').evaluate(element=>{element.checked=false;element.dispatchEvent(new Event('change',{bubbles:true}))});
+ await page.locator('#start-free').click();
+ await page.locator('.grand-site').first().waitFor();
+ let state=await saved();
+ assert.equal(state.player,'senate');assert.equal(state.difficulty,'standard');
+ assert.equal(state.factions.caesar.treasury,180,'the historical opening must retain its ordinary resources');
+ const openingSeed=state.seed;
+ assert.equal(await order('senate-adriatic','recon','adriatic',0),true);
+ assert.equal(await order('market-africa','freight','aegean-textiles',0),true);
+ let reached=0,terminal=false;
+ for(let turn=1;turn<=months;turn++){
+  if(await page.locator('#settlement-decline').isVisible())await page.locator('#settlement-decline').click();
+  await continueVictory();
+  if(await page.locator('.ending-achievements').count()){terminal=true;break}
+  // A real fleet is reassigned from Italian reconnaissance to protection of
+  // the Egyptian grain route, then rotates through eastern and Adriatic seas.
+  if(turn===4)await order('senate-adriatic','escort','egypt-italy',turn);
+  if(turn===16)await order('senate-adriatic','return','t114',turn);
+  if(turn===24)await order('senate-adriatic','patrol','eastern',turn);
+  if(turn===32)await order('senate-adriatic','return','italiaS',turn);
+  if(turn===40)await order('senate-adriatic','patrol','adriatic',turn);
+  if(turn===52)await order('senate-adriatic','return','italiaS',turn);
+  if(turn===64)await order('senate-adriatic','escort','levant-luxury',turn);
+  if(turn===76)await order('senate-adriatic','return','t114',turn);
+  if(turn===88)await order('senate-adriatic','patrol','eastern',turn);
+  if(turn===100)await order('senate-adriatic','return','italiaS',turn);
+  const visibleFleetState=await saved();
+  for(const own of visibleFleetState.naval.fleets.filter(f=>f.owner==='senate'&&!f.port&&Object.values(f.ships).some(Boolean))){
+   if(own.order?.kind==='return'||own.order?.kind==='freight')continue;
+   if(own.order&&own.supply>=35&&own.hull>=40)continue;
+   const nearest=visibleFleetState.regions.filter(r=>r.owner==='senate'&&r.port)
+    .map(r=>({id:r.id,path:seaRoute(own.zone,portZone(r.id))}))
+    .filter(r=>r.path).sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id))[0];
+   if(nearest)await order(own.id,'return',nearest.id,turn);
+  }
+  if(!await page.locator('#advance').isEnabled()){terminal=true;break}
+  const before=await page.locator('#turn-date').innerText();
+  await page.locator('#advance').click();
+  await page.waitForFunction(value=>document.querySelector('#turn-date')?.innerText!==value,before);
+  if(await page.locator('#settlement-decline').isVisible())await page.locator('#settlement-decline').click();
+  await continueVictory();
+  if(await page.locator('.ending-achievements').count()){terminal=true;break}
+  state=await saved();reached=turn;
+  assert.ok(state.naval.fleets.every(f=>Number.isFinite(f.hull)&&f.hull>=0&&Number.isFinite(f.supply)&&f.supply>=0));
+  assert.equal(new Set(state.naval.reports.map(r=>r.id)).size,state.naval.reports.length,'naval report IDs must remain unique');
+  const africanMerchant=state.naval.fleets.find(f=>f.id==='market-africa');
+  if(africanMerchant?.order?.kind==='freight')assert.ok((africanMerchant.ships.merchant||0)>0,'an unrelated contract must not consume the staging merchant hull');
+  for(const route of state.naval.routes)if(route.last?.year===state.year&&route.last?.month===state.month&&['delivered','enroute'].includes(route.last.reason))tradeEvents.push({turn,route:route.id,reason:route.last.reason,amount:route.last.amount||0});
+  if(turn%6===0){
+   const own=state.naval.fleets.filter(f=>f.owner==='senate').map(f=>({id:f.id,port:f.port,zone:f.zone,order:f.order?.kind||null,hull:f.hull,supply:f.supply,ships:f.ships}));
+   snapshots.push({turn,date:`${state.month}/${Math.abs(state.year)} BCE`,treasury:state.factions.senate.treasury,food:state.factions.senate.food,territories:state.regions.filter(r=>r.owner==='senate').length,caesarTerritories:state.regions.filter(r=>r.owner==='caesar').length,own,reportKinds:Object.fromEntries([...new Set(state.naval.reports.map(r=>r.kind))].map(kind=>[kind,state.naval.reports.filter(r=>r.kind===kind).length])),deliveredRoutes:state.naval.routes.filter(r=>r.last?.reason==='delivered').map(r=>r.id)});
+   if(turn===24||turn===60){
+    const reportIds=state.naval.reports.map(r=>r.id),fleetStates=own;
+    await page.locator('#load').click();
+    const restored=await saved();
+    assert.deepEqual(restored.naval.reports.map(r=>r.id),reportIds);
+    assert.deepEqual(restored.naval.fleets.filter(f=>f.owner==='senate').map(f=>({id:f.id,port:f.port,zone:f.zone,order:f.order?.kind||null,hull:f.hull,supply:f.supply,ships:f.ships})),fleetStates);
+    actions.push({turn,event:'manual save loaded',reportCount:reportIds.length});
+   }
+   console.error(`Normal Senate naval campaign ${turn}/${months} months; ${own.length} friendly fleets, ${state.naval.reports.length} reports`);
+  }
+ }
+ const visited=new Set(snapshots.flatMap(row=>row.own.map(f=>f.zone)));
+ const result={openingSeed,requestedMonths:months,reached,terminal,visitedZones:[...visited],actions,snapshots,tradeEvents,navalReports:state.naval.reports.map(r=>({id:r.id,kind:r.kind,zone:r.zone,owner:r.owner,year:r.year,month:r.month})),tradeRoutes:state.naval.routes.map(r=>({id:r.id,last:r.last?.reason||null,amount:r.last?.amount||0})),errors,missing};
+ await writeFile(resolve(output,`normal-senate-${months}-month-audit.json`),JSON.stringify(result,null,2));
+ assert.ok(actions.some(a=>a.kind==='recon'&&a.accepted)&&actions.some(a=>a.kind==='freight'&&a.accepted));
+ assert.ok(visited.size>=3,`the commanded fleets must actually visit several sea zones: ${[...visited]}`);
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({openingSeed,requestedMonths:months,reached,terminal,visitedZones:[...visited],acceptedOrders:actions.filter(a=>a.accepted).length,rejectedOrders:actions.filter(a=>a.accepted===false),reports:result.navalReports.length,reportKinds:snapshots.at(-1)?.reportKinds,deliveries:tradeEvents.filter(e=>e.reason==='delivered').length,errors,missing}));
+}finally{await browser.close()}

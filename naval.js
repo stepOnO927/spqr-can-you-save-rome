@@ -224,8 +224,9 @@ function finishTradeHome(s,v){
  v.returnPort=landing.id;
  if(v.cargo){v.cargo-=tradeAccountMove(s,v.seller,v.good,v.cargo,true);if(v.cargo)return}
  if(v.vesselOwner!==v.seller){const vesselHome=tradeHome(s,v);if(vesselHome&&v.zone!==portZone(vesselHome.id)){sendTradeHome(s,v);return}}
- const n=s.naval,home=n.fleets.find(f=>f.id===v.fleetId&&f.owner===v.vesselOwner&&f.zone===v.zone)||n.fleets.find(f=>f.owner===v.vesselOwner&&f.zone===v.zone&&f.port===v.returnPort&&!f.reserve);
- if(home){home.ships.merchant=(home.ships.merchant||0)+1;home.sailors+=v.crew}
+ const n=s.naval,original=n.fleets.find(f=>f.id===v.fleetId&&f.owner===v.vesselOwner),emptyOriginal=original&&!ships(original)&&!original.order&&original.hull>0;
+ const home=original&&(original.zone===v.zone||emptyOriginal)?original:n.fleets.find(f=>f.owner===v.vesselOwner&&f.zone===v.zone&&f.port===v.returnPort&&!f.reserve);
+ if(home){if(emptyOriginal&&home===original){home.zone=v.zone;home.port=s.regions.find(r=>r.id===v.returnPort)?.owner===v.vesselOwner?v.returnPort:null}home.ships.merchant=(home.ships.merchant||0)+1;home.sailors+=v.crew}
  else{const port=v.returnPort&&s.regions.find(r=>r.id===v.returnPort)?.owner===v.vesselOwner?v.returnPort:null,f=makeFleet(`fleet-${n.nextFleet++}`,[`Merchant at ${site(port)?.site[0]||v.zone}`,`${site(port)?.site[1]||v.zone}商船`],v.vesselOwner,port,{merchant:1});f.zone=v.zone;f.sailors=v.crew;n.fleets.push(f)}
  n.voyages.splice(n.voyages.indexOf(v),1);
 }
@@ -352,7 +353,7 @@ function dispatchTradeVoyage(s,route,log){
  const n=s.naval,from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to);if(!from||!to)return;
  if(n.voyages.some(v=>v.routeId===route.id&&v.phase==='outbound'&&!v.path.length&&v.congestedMonths>0))return;
  if(route.lastDispatch?.year===s.year&&route.lastDispatch?.month===s.month||route.last?.year===s.year&&route.last?.month===s.month&&['raid','piracy','closed'].includes(route.last.reason))return;
- const zones=routeZones(route),originZone=zones[0],vessel=n.fleets.find(f=>(f.owner===from.owner||f.owner===to.owner)&&(f.ships.merchant||0)>0&&f.sailors>=SHIPS.merchant.crew&&f.zone===originZone&&(!f.port||f.port===route.from)&&!f.reserve&&!f.mobilizing&&!f.order?.cargo&&f.hull>20);
+ const zones=routeZones(route),originZone=zones[0],vessel=n.fleets.find(f=>(f.owner===from.owner||f.owner===to.owner)&&(f.ships.merchant||0)>0&&f.sailors>=SHIPS.merchant.crew&&f.port===route.from&&f.zone===originZone&&!f.reserve&&!f.mobilizing&&!f.order&&f.hull>20);
  if(!vessel&&n.voyages.some(v=>v.routeId===route.id&&v.phase==='outbound'))return;
  if(!vessel&&route.last?.year===s.year&&route.last?.month===s.month&&route.last.reason==='delivered')return;
  const price=tradeUnitPrice(s,route,zones,to.owner),{security,piracy,pirates,raiders}=tradeExposure(s,route,originZone,to.owner,from.owner);
@@ -690,7 +691,7 @@ function exposedShipType(target,attackerTactic='formation',defenderTactic='forma
 }
 function damageFleet(s,target,amount,attackerTactic='formation',defenderTactic='formation'){if(amount<=0)return {sunk:0,type:null,sailors:0};const before=ships(target),beforeTypes={...target.ships},crew=target.sailors;target.hull=Math.max(0,target.hull-amount);target.sailors=Math.max(0,target.sailors-Math.round(amount*6));target.morale=Math.max(5,target.morale-Math.ceil(amount/3));let type=null,sunk=0;if(target.hull<45&&before>0){type=exposedShipType(target,attackerTactic,defenderTactic);if(type)target.ships[type]--;sunk=type?1:0}if(target.hull===0||ships(target)===0){sunk=before;type=null;target.hull=0;target.ships={};if(target.order?.kind==='supply')report(s,{kind:'supply-loss',owner:target.owner,port:target.order.targetPort,cargo:target.order.cargo||0,reason:'fleet sunk'});target.order=null}const byType={};for(const [ship,count] of Object.entries(beforeTypes)){const lost=count-(target.ships[ship]||0);if(lost>0)byType[ship]=lost}return {sunk,type,sailors:crew-target.sailors,...(sunk?{byType}:{})}}
 function finalizeDestroyedFleet(s,f,log){
- if(ships(f))return;
+ if(ships(f)||s.naval.voyages.some(v=>v.fleetId===f.id&&v.vesselOwner===f.owner))return;
  const id=f.commanderId,person=s.world?.characters?.[id];
  if(id&&person?.alive&&!person.missing){
   const origin=s.regions.filter(r=>r.owner===f.owner&&r.port).map(r=>({id:r.id,distance:seaRoute(f.zone,portZone(r.id))?.length??Infinity})).sort((a,b)=>a.distance-b.distance)[0]?.id||s.regions.find(r=>r.owner===f.owner)?.id||s.regions[0]?.id||null;
