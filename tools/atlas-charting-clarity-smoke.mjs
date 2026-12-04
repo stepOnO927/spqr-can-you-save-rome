@@ -20,8 +20,9 @@ try{
   await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await page.locator('#start-free').click();
   if(language==='zh')await page.locator('#language').click();
-  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden},null,{timeout:30000});
-  await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[-5,35],zoom:5.4})});
+  await page.evaluate(async()=>{window.__spqrChartMap=(await import(document.querySelector('script[type="module"]').src)).map});
+  await page.waitForFunction(()=>{const map=window.__spqrChartMap;return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden},null,{timeout:30000});
+  await page.evaluate(()=>setTimeout(()=>window.__spqrChartMap.jumpTo({center:[-5,35],zoom:5.4}),50));
   await page.locator('#map-charting').waitFor({state:'visible',timeout:10000});
   await page.waitForFunction(()=>Math.abs(Number(getComputedStyle(document.querySelector('#map')).opacity)-.68)<.01,null,{timeout:10000});
   const charting=await page.evaluate(()=>{const map=document.querySelector('#map'),box=document.querySelector('#map-charting').getBoundingClientRect();return {opacity:Number(getComputedStyle(map).opacity),top:box.top,bottom:box.bottom,left:box.left,right:box.right,width:box.width,viewport:innerWidth,selectionTop:document.querySelector('.selection').getBoundingClientRect().top,attributionOpen:!!document.querySelector('#map .maplibregl-ctrl-attrib')?.open,text:document.querySelector('#map-charting').textContent}});

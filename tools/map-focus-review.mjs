@@ -18,6 +18,8 @@ if(customCenter&&(customCenter.length!==2||!customCenter.every(Number.isFinite))
 const preferredLanguage=process.env.SPQR_MAP_LANG||'en';
 if(!['en','zh'].includes(preferredLanguage))throw new Error('SPQR_MAP_LANG must be en or zh');
 const hostedBase=process.env.SPQR_MAP_HOSTED_URL;
+const shadeDelay=Number(process.env.SPQR_MAP_DELAY_SHADE_MS||0);
+if(!Number.isFinite(shadeDelay)||shadeDelay<0||shadeDelay>10000)throw new Error('SPQR_MAP_DELAY_SHADE_MS must be 0–10000');
 const width=Number(process.env.SPQR_MAP_WIDTH)||1440,height=Number(process.env.SPQR_MAP_HEIGHT)||(width<=700?844:900),close=process.env.SPQR_MAP_FOCUS_CLOSE==='1',auraTrial=process.env.SPQR_MAP_AURA_TRIAL,shadeTrial=process.env.SPQR_MAP_SHADE_TRIAL,reliefTrial=process.env.SPQR_MAP_RELIEF_TRIAL==='1',suffix=(hostedBase?'-hosted':'')+(close?'-local':'')+(customCenter?'-custom':'')+(preferredLanguage==='zh'?'-zh':'')+(width<=700?`-${width}`:height<=720?`-${width}x${height}`:'')+(auraTrial?`-aura-${auraTrial}`:'')+(shadeTrial?`-shade-${shadeTrial}`:'')+(reliefTrial?'-relief':'');
 if(auraTrial!==undefined&&(!Number.isFinite(Number(auraTrial))||Number(auraTrial)<0||Number(auraTrial)>1))throw new Error('SPQR_MAP_AURA_TRIAL must be between 0 and 1');
 if(shadeTrial!==undefined&&(!Number.isFinite(Number(shadeTrial))||Number(shadeTrial)<0||Number(shadeTrial)>1))throw new Error('SPQR_MAP_SHADE_TRIAL must be between 0 and 1');
@@ -40,7 +42,7 @@ try{
   }
   if(!file.startsWith(root+sep))return route.abort();
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
-  try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+  try{if(shadeDelay&&pathname.startsWith('/map-lab/shaded-relief/'))await new Promise(resolve=>setTimeout(resolve,shadeDelay));await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
  await page.goto(hostedBase?new URL('/map-lab/',hostedBase).href:'http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('#start-free').click();
@@ -59,10 +61,14 @@ try{
   await page.locator('#language').click();
   assert.match(await toggle.getAttribute('aria-label'),/Collapse campaign briefing/);
  }
- const ready=()=>page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99},null,{timeout:30000});
+ await page.evaluate(async()=>{window.__spqrReviewMap=(await import(document.querySelector('script[type="module"]').src)).map});
+ const ready=()=>page.waitForFunction(()=>{const map=window.__spqrReviewMap;return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99},null,{timeout:30000});
  const trialZoom=Number(process.env.SPQR_MAP_FOCUS_ZOOM)||(close?9.05:5.7);
  await page.evaluate(async({close,trialZoom,customCenter})=>{const {map}=await import(document.querySelector('script[type="module"]').src);if(trialZoom>map.getMaxZoom())map.setMaxZoom(trialZoom);map.jumpTo({center:customCenter||(close?[12.6,44.1]:[13.8,42.3]),zoom:trialZoom})},{close,trialZoom,customCenter});
- await page.waitForTimeout(2700);await ready();await page.waitForTimeout(750);
+ if(shadeDelay)await page.locator('#map-charting').waitFor({state:'visible',timeout:10000});
+ await page.waitForTimeout(2700);
+ if(shadeDelay>=7000)assert.equal(await page.locator('#map-charting').isVisible(),true,'the curtain must remain while the overview shade is delayed');
+ await ready();await page.waitForTimeout(750);await ready();
  if(auraTrial!==undefined||shadeTrial!==undefined){
   await page.evaluate(async({auraTrial,shadeTrial})=>{const {map}=await import(document.querySelector('script[type="module"]').src);if(auraTrial!==undefined)map.setPaintProperty('grand-political-aura','circle-opacity',Number(auraTrial));if(shadeTrial!==undefined)for(const layer of map.getStyle().layers.filter(layer=>layer.id.startsWith('overview-shade-')))map.setPaintProperty(layer.id,'raster-opacity',Number(shadeTrial))},{auraTrial,shadeTrial});
   await page.waitForTimeout(350);
@@ -102,6 +108,13 @@ try{
    await page.locator('#language').click();assert.match(await page.locator('.legend').innerText(),preferredLanguage==='en'?/现代高程色带/:/Modern elevation bands/);
    await page.locator('#language').click();
   }
+ }
+ if(shadeDelay){
+  await ready();
+  const chartingVisible=await page.locator('#map-charting').isVisible();
+  const sources=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return Object.fromEntries(Object.keys(map.getStyle().sources).filter(id=>id.startsWith('overview-shade-')).map(id=>[id,map.isSourceLoaded(id)]))});
+  assert.equal(chartingVisible,false,'the loading curtain must finish before the screenshot');
+  assert.ok(Object.values(sources).every(Boolean),'overview relief images must finish before the curtain clears');
  }
  await page.screenshot({path:resolve(output,`atlas-focus-before${suffix}.png`)});
  await page.locator('#atlas-focus').click();

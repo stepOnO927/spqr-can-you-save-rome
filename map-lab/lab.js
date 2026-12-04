@@ -228,7 +228,7 @@ map.on('move',event=>{
  if(!mapCurtain.hidden)return;
  mapChartedAt=performance.now();mapCurtain.textContent=lang==='zh'?'正在绘制海岸与地形…':'CHARTING COAST AND TERRAIN…';mapCurtain.hidden=false;mapElement.classList.add('charting');
 });
-map.on('sourcedata',event=>{if(event?.sourceId==='land'||event?.sourceId==='ocean')mapSourceAt=performance.now()});
+map.on('sourcedata',event=>{if(event?.sourceId==='land'||event?.sourceId==='ocean'||event?.sourceId?.startsWith('overview-'))mapSourceAt=performance.now()});
 map.on('moveend',()=>{
  const center=map.getCenter?.();if(center)mapSettled={lng:center.lng,lat:center.lat,zoom:map.getZoom?.()||0};
  mapMoveStart=null;
@@ -244,9 +244,17 @@ map.on('moveend',()=>{
   // A distant jump can otherwise reveal a sharp coast before its rivers or
   // local lake polygon have arrived, leaving a briefly empty water body.
   const zoom=map.getZoom?.()||0;
+  const view=map.getBounds?.();
+  // At overview scale, the image tiles provide the finished coast and land
+  // shading. A loaded GeoJSON mask alone can expose a flat intermediate map.
+  const overviewReady=zoom>=6.5||Object.entries(map.getStyle().sources).filter(([id,source])=>{
+   if(!id.startsWith('overview-')||!Array.isArray(source.coordinates)||!view)return false;
+   const lon=source.coordinates.map(point=>point[0]),lat=source.coordinates.map(point=>point[1]);
+   return Math.max(...lon)>=view.getWest()&&Math.min(...lon)<=view.getEast()&&Math.max(...lat)>=view.getSouth()&&Math.min(...lat)<=view.getNorth();
+  }).every(([id])=>map.isSourceLoaded(id));
   const hydroSources=['rivers','lakes','fucino-lake',...(zoom>=8?['garda-lake-detail']:[]),...(zoom>=8.1?['po-river-detail','central-italy-rivers','ariminum-rivers']:[])];
   const hydroReady=hydroSources.every(id=>map.isSourceLoaded?.(id)??true);
-  const ready=now-mapChartedAt>=2000&&now-mapSourceAt>=450&&masksReady&&terrainReady&&hydroReady&&!(map.isMoving?.()??false);
+  const ready=now-mapChartedAt>=2000&&now-mapSourceAt>=450&&masksReady&&terrainReady&&overviewReady&&hydroReady&&!(map.isMoving?.()??false);
   if(ready||now-mapChartedAt>10000){revealChart();return}
   mapChartTimer=setTimeout(check,150);
  };
