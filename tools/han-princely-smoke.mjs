@@ -58,7 +58,7 @@ try{
  assert.equal(saved.princelyKingdoms.zhao.princeId,'fictional-liu-shang');
  assert.equal(saved.persons['fictional-liu-shang'].fief,'zhao');
  await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
- assert.equal(await page.locator('.han-royal-community').count(),2);
+ assert.equal(await page.locator('.han-royal-community').count(),2+saved.princelyKingdoms.chu.dependentSatellites.length);
  assert.match(await page.locator('.han-royal-community').first().innerText(),/Dependent community.*Fictional settlement/s);
  const beforeProvision=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
  await page.locator('#han-provision-community').click();await page.locator('#save').click();
@@ -69,7 +69,8 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#camera').selectOption('han');
  await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
  assert.match(await page.locator('.han-royal-community').first().innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentCommunity.foodStock}/12`));
- assert.match(await page.locator('.han-royal-community').last().innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentOutpost.foodStock}/12`));
+ assert.match(await page.locator('[data-community="royal-community:chu:outer"]').innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentOutpost.foodStock}/12`));
+ assert.equal(await page.locator('[data-community="royal-community:chu:satellite-1"]').count(),saved.princelyKingdoms.chu.dependentSatellites.length);
  assert.equal(await page.locator('#han-provision-outpost').isDisabled(),true,'the household cooldown covers both villages');
  for(let month=0;month<3;month++)await page.locator('#advance').click();
  await page.locator('#camera').selectOption('han');
@@ -111,6 +112,22 @@ try{
  assert.equal(afterGrain.princelyKingdoms.chu.dependentCommunity.lastPetitionDecision.kind,'food');
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#court-panel').click();
  assert.equal(await page.locator('[data-community-petition="royal-community:chu"]').count(),0);
+ await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-han-save-browser'));const village=state.princelyKingdoms.chu.dependentSatellites[0];village.pendingPetition={kind:'watch',requested:{year:state.year,month:state.month}};village.watchPost=false;state.factions.han.treasury=100;state.princelyKingdoms.chu.householdTreasury=6;state.princelyKingdoms.chu.lastCommunityProvision=null;localStorage.setItem('spqr-han-save-browser',JSON.stringify(state))});
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#court-panel').click();
+ const satellitePetition=page.locator('[data-community-petition="royal-community:chu:satellite-1"]');
+ assert.match(await satellitePetition.innerText(),/Fund watch post · 8 treasury/);
+ await satellitePetition.locator('[data-decision="fund"]').click();await page.locator('#save').click();
+ saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ assert.equal(saved.princelyKingdoms.chu.dependentSatellites[0].watchPost,true);
+ assert.equal(saved.factions.han.treasury,92);
+ await page.locator('#court-panel').click();await page.locator('#camera').selectOption('han');await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
+ const beforeSatellite=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ await page.locator('[data-provision-satellite="royal-community:chu:satellite-1"]').click();await page.locator('#save').click();
+ saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ assert.equal(saved.princelyKingdoms.chu.dependentSatellites[0].foodStock,beforeSatellite.princelyKingdoms.chu.dependentSatellites[0].foodStock+2);
+ assert.equal(saved.factions.han.grain,beforeSatellite.factions.han.grain-2);
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#camera').selectOption('han');await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
+ assert.match(await page.locator('[data-community="royal-community:chu:satellite-1"]').innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentSatellites[0].foodStock}/12`));
  assert.deepEqual(errors,[]);
- console.log('Han princely kingdom: named household, separate chancellor, saved investiture, two finite communities, watch and public-grain petitions.');
+ console.log('Han princely kingdom: named household, separate chancellor, saved investiture, seeded satellite villages, finite grain and court petitions.');
 }finally{await browser.close()}
