@@ -22,6 +22,7 @@ const proposeSettlement=process.env.SPQR_CAESAR_PROPOSE_SETTLEMENT==='1';
 const endOnVictory=process.env.SPQR_CAESAR_END_ON_VICTORY==='1';
 const openingTempo=process.env.SPQR_CAESAR_OPENING_TEMPO==='1';
 const easternCorridor=process.env.SPQR_CAESAR_EASTERN_CORRIDOR==='1';
+const italianLinkUp=process.env.SPQR_CAESAR_ITALIAN_LINK_UP==='1';
 const outputTag=process.env.SPQR_ACTIVE_OUTPUT_TAG||'';
 assert.ok(!outputTag||/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(outputTag));
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs',`${policyIdea?`caesar-active-${policyIdea}`:'caesar-active-browser'}${recoverFleets?'-fleet-recovery':''}${outputTag?`-${outputTag}`:''}`);
@@ -42,6 +43,7 @@ const adaptiveFront=process.env.SPQR_CAESAR_ADAPTIVE_FRONT==='1';
 // rule that can suspend every attack as soon as national food turns negative.
 const visibleFront=process.env.SPQR_CAESAR_VISIBLE_FRONT==='1';
 assert.ok(!(northDefense&&westDefense),'Choose one VIII Legion route');
+assert.ok(!italianLinkUp||northDefense,'Italian link-up requires VIII to march toward Ariminum');
 const allowReinforcement=process.env.SPQR_CAESAR_NO_REINFORCE!=='1';
 const foodBuildingLimit=Number(process.env.SPQR_CAESAR_FOOD_BUILDINGS||3);
 const workshopLimit=Number(process.env.SPQR_CAESAR_WORKSHOPS||3);
@@ -51,13 +53,14 @@ const foodSites=rearBuild?['t034','t035','t037','t040','t041','t044','t045','t04
 const builtFoodSites=new Set();
 const builtWorkshopSites=new Set();
 let policyResearchStarted=false,policyAdoptionStarted=false;
+let earlyItalianReinforced=false;
 let highTaxUntil=-1,lastHighTax=-12;
 let lastSettlementMonth=-3;
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const routes={
  xiii:easternCorridor?[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t013','Ancona'],['t012','Perusia'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']]:[['cisalpine','Ravenna'],['italiaN','Ariminum'],['t011','Arretium'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']],
- viii:northDefense?[['narbo','Narbo'],['t045','Nemausus'],['t050','Glanum'],['t049','Forum Iulii'],['t004','Placentia'],['t006','Mutina'],['cisalpine','Ravenna'],['italiaN','Ariminum']]:westDefense?[['narbo','Narbo'],['t060','Emporiae']]:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
+ viii:northDefense?[['narbo','Narbo'],['t045','Nemausus'],['t050','Glanum'],['t049','Forum Iulii'],['t004','Placentia'],['t006','Mutina'],['cisalpine','Ravenna'],['italiaN','Ariminum'],...(italianLinkUp?easternCorridor?[['t013','Ancona'],['t012','Perusia'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']]:[['t011','Arretium'],['t014','Spoletium'],['roma','Roma'],['t016','Ostia']]:[])]:westDefense?[['narbo','Narbo'],['t060','Emporiae']]:[['narbo','Narbo'],['t060','Emporiae'],['hispaniaN','Tarraco']]
 };
 const selectSurvivingArmy=async()=>{
  for(const id of ['xiii','viii']){
@@ -67,7 +70,15 @@ const selectSurvivingArmy=async()=>{
  return false;
 };
 const visibleController=async siteId=>{
- const label=await page.locator(`.grand-site[data-site="${siteId}"]`).getAttribute('title');
+ const marker=page.locator(`.grand-site[data-site="${siteId}"]`);
+ // Distant site markers detach outside the current atlas view. Recenter with
+ // the player's own map control before reading the visible ownership banner.
+ if(!await marker.count()){
+  await page.locator('#reset').click();
+  await marker.waitFor({state:'attached',timeout:20000});
+  actions.push({action:'reset-map-to-inspect',siteId});
+ }
+ const label=await marker.getAttribute('title');
  return label?.split(' · ').at(-1)||null;
 };
 const choose=async(id,month)=>{
@@ -94,6 +105,32 @@ const choose=async(id,month)=>{
     if(await hold.isEnabled()){await hold.click();actions.push({month,id,action:'hold-position'})}
    }
    return;
+  }
+ }
+ if(italianLinkUp&&id==='xiii'&&location==='Ariminum'){
+  if(!earlyItalianReinforced){
+   const next=select.locator(`option[value="${easternCorridor?'t013':'t011'}"]`);
+   if(await next.count()&&!await next.isDisabled()){
+    await select.selectOption(easternCorridor?'t013':'t011');
+    await page.locator('#lab-orders button').click();
+    if(await page.locator('#screen-reinforce').count()){
+     await page.locator('#screen-reinforce').click();
+     if(!await page.locator('.prebattle-screen').count()){
+      earlyItalianReinforced=true;actions.push({month,id,from:location,action:'reinforce-italian-front'});return;
+     }
+     actions.push({month,id,from:location,action:'front-reinforcement-rejected',feedback:await page.locator('.recon-feedback').innerText()});
+     await page.locator('#screen-cancel').click();
+    }
+   }
+  }
+  const partner=page.locator('[data-army="viii"]').first();
+  if(await partner.count()){
+   await partner.evaluate(element=>element.click());
+   const partnerLocation=await page.locator('#command-detail .detail-grid b').nth(1).innerText();
+   await marker.evaluate(element=>element.click());
+   if(partnerLocation!=='Ariminum'){
+    actions.push({month,id,from:location,action:'hold-for-italian-link-up',partnerLocation});return;
+   }
   }
  }
  if(id==='xiii'&&process.env.SPQR_CAESAR_GARRISON_ROME==='1'&&location==='Roma'){
@@ -427,11 +464,17 @@ try{
  assert.ok(actions.some(action=>['attack','attack-opening-tempo'].includes(action.action)));
  assert.ok(finalSummary.battles>0,'the route must reach real combat');
  if(process.env.SPQR_CAESAR_RESERVE_FLEETS==='1'||reserveAdriatic)assert.ok(actions.some(action=>action.action==='reserve-fleet'));
+ if(italianLinkUp){assert.ok(earlyItalianReinforced,'the Italian link-up route must pay for its planned front-line reinforcement');assert.ok(actions.some(action=>action.action==='hold-for-italian-link-up'),'the Italian link-up route must actually wait for VIII')}
  if(foodInvestment&&!cashInvestment)assert.ok(actions.some(action=>action.action==='build-irrigation'),'food-first path must build a working channel');
  if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
  if(policyIdea){assert.ok(actions.some(action=>action.action==='research-idea'),'the policy path must issue a paid research order');assert.ok(actions.some(action=>action.action==='adopt-idea'),'the policy path must issue an adoption order');assert.ok(snapshots.some(snapshot=>snapshot.activeIdeas.includes(policyIdea)),'the researched policy must actually become active in the saved campaign')}
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,visibleFront,recoverFleets,reserveAdriatic,proposeSettlement,endOnVictory,openingTempo,easternCorridor,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
+ const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,visibleFront,recoverFleets,reserveAdriatic,proposeSettlement,endOnVictory,openingTempo,easternCorridor,italianLinkUp,earlyItalianReinforced,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
  await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2));
  console.log(JSON.stringify(summary,null,2));
+}catch(error){
+ const failure={message:error.message,url:page.url(),snapshots,actions,errors,missing};
+ await writeFile(resolve(output,'failure-audit.json'),JSON.stringify(failure,null,2));
+ try{await page.screenshot({path:resolve(output,'failure-screen.png')})}catch{}
+ throw error;
 }finally{await browser.close()}
