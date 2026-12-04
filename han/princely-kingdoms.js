@@ -66,7 +66,7 @@ function ensureHouseholdOfficers(s,entry,site){
 const COMMUNITY_NAMES=[['East-field Hamlet','东田里'],['Riverbank Hamlet','河滨里'],['Market-road Hamlet','市道里'],['South-field Hamlet','南田里'],['Hill-foot Hamlet','山麓里']];
 const satelliteBands={travel:[0,0],beginner:[0,0],standard:[0,1],hard:[1,2],expert:[2,2]};
 export function princelyCommunities(entry){
- return [entry?.dependentCommunity,entry?.dependentOutpost,...(Array.isArray(entry?.dependentSatellites)?entry.dependentSatellites:[])].filter(Boolean);
+ return [entry?.dependentCommunity,entry?.dependentOutpost,...(Array.isArray(entry?.dependentSatellites)?entry.dependentSatellites:[])].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));
 }
 function satelliteCount(s,region){
  const [low,high]=satelliteBands[s.difficulty]||satelliteBands.standard;

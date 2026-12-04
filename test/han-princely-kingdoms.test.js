@@ -49,6 +49,8 @@ test('satellite villages share finite Han food, court petitions, and old-save co
  const clean=princelyKingdom(loadHanSave(forged),'chu').dependentSatellites[0];
  assert.equal(clean.id,satellite.id);assert.equal(clean.parentRegion,'chu');assert.equal(clean.affiliation,'han');assert.equal(clean.record,'fictional');
  assert.equal(clean.population,850);assert.equal(clean.foodStock,12);assert.equal(clean.security,0);assert.equal(clean.pendingPetition,null);
+ const captured=JSON.parse(JSON.stringify(s));captured.regions.find(site=>site.id==='chu').owner='wusun';captured.princelyKingdoms.chu.dependentSatellites=[1,'invalid',null];
+ assert.doesNotThrow(()=>loadHanSave(captured),'a malformed inactive village array cannot crash save loading');
 });
 import {hanCourtHtml} from '../han/court-ui.js';
 import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
