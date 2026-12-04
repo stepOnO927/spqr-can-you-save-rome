@@ -38,6 +38,7 @@ try{
  const after=await current();
  assert.equal(after.player,'senate');
  assert.notEqual(`${after.year}:${after.month}`,`${ordered.year}:${ordered.month}`);
+ assert.equal(await page.locator('.brief .kicker span').innerText(),`${String(after.month).padStart(2,'0')} / ${Math.abs(after.year)} BC`,'the atlas mast must advance with the campaign date');
  await page.locator('#notifications').click();
  const pauseCritical=page.locator('#pause-critical'),newPreference=!await pauseCritical.isChecked();
  await pauseCritical.setChecked(newPreference);
@@ -48,6 +49,7 @@ try{
  assert.equal((await current()).reportPreferences.pauseCritical,newPreference,'page exit must preserve a preference even without a panel refresh');
  await page.locator('#language').click();
  assert.match(await page.locator('.brief > p').first().innerText(),/元老院/);
+ assert.equal(await page.locator('.brief .kicker span').innerText(),`公元前${Math.abs(after.year)}年${after.month}月`,'the Chinese atlas mast must use the saved campaign date');
  await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
  assert.match(await page.locator('#entry-continue').innerText(),/继续当前战役/);
  await page.locator('#entry-continue').click();

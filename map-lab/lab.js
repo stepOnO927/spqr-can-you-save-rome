@@ -779,7 +779,7 @@ function renderHud(){
   document.querySelector('#situation .situation-title').textContent=lang==='zh'?'战后态势':'POSTWAR SITUATION';
   document.querySelector('.brief > p').textContent=lang==='zh'?'内战已经结束。你可以继续治理现有领土，或正式结束这场战役。':'The civil war has ended. Continue governing your holdings, or formally end this campaign.';
  }
- document.querySelector('.brief .kicker span').textContent=`${String(state.month).padStart(2,'0')} / ${Math.abs(state.year)} ${state.year<0?'BC':'AD'}`;
+ document.querySelector('.brief .kicker span').textContent=lang==='zh'?campaignDate(state.year,state.month,lang):`${String(state.month).padStart(2,'0')} / ${Math.abs(state.year)} ${state.year<0?'BC':'AD'}`;
  refreshPhysicalLabels();
  if(['caesar','senate'].includes(state.player))document.querySelector('.identity strong').innerHTML=`ITALIA <i>·</i> ${state.year===-49?'XLIX':state.year===-48?'XLVIII':Math.abs(state.year)} ${state.year<0?'BC':'AD'}`;
  endButton.textContent=lang==='zh'?'结束战役':'END CAMPAIGN';endButton.disabled=!!state.achievementState?.finalized;document.querySelector('#advance').disabled=!!state.achievementState?.finalized;document.querySelector('#play-time').disabled=!!state.achievementState?.finalized;refreshEnding();
