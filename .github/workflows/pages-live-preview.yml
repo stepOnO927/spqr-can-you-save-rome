@@ -20,12 +20,12 @@ permissions:
   contents: read
 jobs:
   live:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/world-kings-continuation-20261201' || github.head_ref == 'codex/dyrrhachium-port-20261204'
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/world-kings-continuation-20261201' || github.head_ref == 'codex/dyrrhachium-port-20261204' || github.head_ref == 'codex/foothold-ai-priority-20261204'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       SPQR_SOURCE_URL: ${{ inputs.source_url || 'https://stepono927.github.io/spqr-can-you-save-rome/' }}
-      SPQR_TARGET_URL: ${{ github.head_ref == 'codex/dyrrhachium-port-20261204' && 'https://codex-dyrrhachium-port-20261.spqr-can-you-save-rome.pages.dev/' || inputs.target_url || 'https://codex-world-kings-continuati.spqr-can-you-save-rome.pages.dev/' }}
+      SPQR_TARGET_URL: ${{ github.head_ref == 'codex/foothold-ai-priority-20261204' && 'https://codex-foothold-ai-priority-2.spqr-can-you-save-rome.pages.dev/' || github.head_ref == 'codex/dyrrhachium-port-20261204' && 'https://codex-dyrrhachium-port-20261.spqr-can-you-save-rome.pages.dev/' || inputs.target_url || 'https://codex-world-kings-continuati.spqr-can-you-save-rome.pages.dev/' }}
       SPQR_EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v4
