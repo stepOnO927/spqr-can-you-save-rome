@@ -13,7 +13,7 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './a
 import {budgetHtml} from './budget-ui.js?v=67';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=74';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=134';
-import {drawMap,mapPoint} from './map.js?v=112';
+import {drawMap,mapPoint} from './map.js?v=113';
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=1';
 import {avoidGrandLabelCollisions} from './map-label-layout.js?v=3';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=44';
@@ -228,7 +228,7 @@ function bind(){
   document.querySelectorAll('[data-report-read]').forEach(el=>el.onclick=()=>{markRead(state,el.dataset.reportRead);render()});
   document.querySelector('#mark-all-reports-read')?.addEventListener('click',()=>{markAllRead(state);render()});
   const preference=document.querySelector('#pause-critical');if(preference)preference.onchange=()=>{state.reportPreferences.pauseCritical=preference.checked};
-  const focusRegion=id=>{if(!region(state,id))return;selectedRegion=id;const [x,y]=mapPoint(id),w=Math.min(500,view[2]),h=Math.min(330,view[3]);view=[Math.max(0,Math.min(1200-w,x-w/2)),Math.max(0,Math.min(650-h,y-h/2)),w,h];tab='map';panelOpen=true;render()};
+  const focusRegion=id=>{if(!region(state,id))return;selectedRegion=id;const [x,y]=mapPoint(id),scale=Math.min(1,500/view[2],330/view[3]),w=view[2]*scale,h=view[3]*scale;view=[Math.max(0,Math.min(1200-w,x-w/2)),Math.max(0,Math.min(650-h,y-h/2)),w,h];tab='map';panelOpen=true;render()};
   document.querySelectorAll('[data-report-region]').forEach(el=>el.onclick=()=>focusRegion(el.dataset.reportRegion));
   document.querySelectorAll('[data-report-battle]').forEach(el=>el.onclick=()=>{selectedBattle=el.dataset.reportBattle;tab='battle';panelOpen=true;render()});
   document.querySelectorAll('[data-report-army]').forEach(el=>el.onclick=()=>{selectedArmy=el.dataset.reportArmy;tab='military';panelOpen=true;render()});

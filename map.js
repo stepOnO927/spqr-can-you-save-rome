@@ -91,7 +91,7 @@ export const grandSharedEdges=(()=>{
 })();
 const graticule=[...[-10,0,10,20,30,40,50].map(lon=>{const [x]=project([lon,30]);return `M${x.toFixed(1)} 0V650`}),...[30,35,40,45,50].map(lat=>{const [,y]=project([0,lat]);return `M0 ${y.toFixed(1)}H1200`})].join('');
 function grandPlaceLayout(sites,view,lang,selectedRegion,visibleArmies,year){
- const scale=Math.min(1,view[3]/480),markerScale=Math.min(1,view[3]/650),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=3*scale,occupied=[],placements=new Map();
+ const scale=Math.min(1,view[3]/480),markerScale=Math.min(1,view[3]/650),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=3*scale,topInset=mobile?5*scale:2*scale,occupied=[],placements=new Map();
  const armyRegions=new Set(visibleArmies.map(army=>army.region)),stacks=new Map();
  for(const army of visibleArmies){
   const [x,y]=mapPoint(army.region),stack=stacks.get(army.region)||0;
@@ -107,6 +107,8 @@ function grandPlaceLayout(sites,view,lang,selectedRegion,visibleArmies,year){
   for(const [position,side] of vertical.flatMap(position=>['right','left'].map(side=>[position,side]))){
    const baseline=position==='below'?11:-4,top=position==='below'?(mobile?-2:2):(mobile?-17:-13),bottom=position==='below'?(mobile?14:13):-2;
    const box={left:side==='right'?x+5*scale:x-8*scale-width,right:side==='right'?x+8*scale+width:x-5*scale,top:y+top*scale,bottom:y+bottom*scale};
+   if(box.left<view[0]+2*scale||box.right>view[0]+view[2]-2*scale||box.top<view[1]+topInset||box.bottom>view[1]+view[3]-2*scale)continue;
+   if(mobile&&box.right>view[0]+view[2]*.5&&box.top<view[1]+view[3]*.055)continue;
    if(occupied.some(other=>box.left<other.right+padding&&box.right+padding>other.left&&box.top<other.bottom+padding&&box.bottom+padding>other.top))continue;
    occupied.push(box);placements.set(site.id,{x:side==='right'?6:-6,y:baseline,anchor:side==='right'?'start':'end'});break;
   }
