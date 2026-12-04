@@ -11,6 +11,10 @@ const browser=await chromium.launch({headless:true,...(process.env.SPQR_BROWSER_
 const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
+async function waitForAtlasHandoff(localCity=false){
+ await page.waitForURL('**/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(local=>sessionStorage.getItem('spqr-view-handoff-v1')===null&&(!local||document.querySelector('#situation .situation-title')?.textContent==='CITY COUNCIL'),localCity,{timeout:120000});
+}
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  // Keep this protection-and-independence journey reproducible while the
@@ -47,7 +51,7 @@ try{
  await page.locator('[data-slot="save"]').click();
  const cityName=await page.evaluate(id=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(region=>region.localEntities||[]).find(city=>city.id===id).name[0].toUpperCase(),id);
  await page.locator('#open-atlas').click();
- await page.waitForURL('**/map-lab/');
+ await waitForAtlasHandoff(true);
  const ownMarker=page.locator(`.city-marker[data-city="${cityName}"]`);
  await ownMarker.waitFor({state:'visible'});
  await ownMarker.click();
@@ -134,7 +138,7 @@ try{
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  const factionResult=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {support:state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia').civicCouncil.support,contact:state.localCampaign.peerContacts.massilia}});
  assert.equal(factionResult.support.from,'generated:narbo');assert.equal(factionResult.support.amount,4);assert.equal(factionResult.contact.purpose,'faction');
- await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ await page.locator('#open-atlas').click();await waitForAtlasHandoff(true);
  const factionName=factionState.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo').name[0].toUpperCase();
  const factionMarker=page.locator(`.city-marker[data-city="${factionName}"]`);
  await factionMarker.waitFor({state:'visible'});await factionMarker.evaluate(marker=>marker.click());
@@ -153,7 +157,7 @@ try{
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  const guardResult=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {support:state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia').civicCouncil.support,contact:state.localCampaign.peerContacts.massilia}});
  assert.equal(guardResult.support.kind,'guards');assert.equal(guardResult.contact.faction,'guards');
- await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ await page.locator('#open-atlas').click();await waitForAtlasHandoff(true);
  await page.locator(`.city-marker[data-city="${factionName}"]`).evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/Backed guard council/);
  const aiFactionState=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
@@ -190,7 +194,7 @@ try{
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  const accepted=await page.evaluate(id=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id).tradeRights.caesar,polity.id);
  assert.ok(accepted>petitioner.year*12+petitioner.month);
- await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ await page.locator('#open-atlas').click();await waitForAtlasHandoff();
  const polityMarker=page.locator(`.city-marker[data-city="${polity.name[0].toUpperCase()}"]`);
  // A seeded polity can lie outside the opening viewport. Exercise its real
  // marker handler after confirming the map rendered it.
@@ -205,7 +209,7 @@ try{
  assert.match(await page.locator('.local-council').innerText(),/not verified historical identities or counts/);
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).player),'massilia');
- await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ await page.locator('#open-atlas').click();await waitForAtlasHandoff(true);
  const massiliaMarker=page.locator('.city-marker[data-city="MASSILIA"]');
  await massiliaMarker.waitFor({state:'visible'});await massiliaMarker.evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/City council|CITY COUNCIL|You govern an autonomous city/);

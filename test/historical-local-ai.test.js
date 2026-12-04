@@ -65,3 +65,24 @@ test('a threatened historical court can seek a nonplayer protector without cedin
  assert.equal(theater.owner,'senate');
  assert.equal(inspectState(state).filter(item=>item.code.startsWith('invalid-local')).length,0);
 });
+
+test('a sourced autonomous city can fund a neighboring defense compact',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ const city=localEntity(state,'massilia'),peer=localEntity(state,'generated:narbo');
+ assert.ok(peer);
+ city.strategy=5;city.treasury=30;city.food=15;city.militia=500;
+ peer.strategy=1;peer.militia=400;peer.food=12;
+ state.factions.caesar.food=100;
+ state.relations[[city.id,peer.id].sort().join(':')]=30;
+ state.armies.push({id:'massilia-defense-threat',owner:'egypt',region:'narbo',men:4000,move:null});
+ state.wars.push(['caesar','egypt']);
+ state.month=4;advanceLocalEntities(state);
+ assert.deepEqual([city.npcPeerDefenseOffer?.host,city.npcPeerDefenseOffer?.remaining],[peer.id,2]);
+ assert.equal(city.treasury,25);assert.equal(city.controller,'massilia');
+ assert.equal(localEntity(upgradeSave(structuredClone(state)),'massilia').npcPeerDefenseOffer.remaining,2);
+ for(const month of [5,6]){state.month=month;advanceLocalEntities(state)}
+ assert.equal(city.lastNpcDefenseOutcome.accepted,true);
+ assert.equal(city.peerDefenseRights[peer.id],peer.peerDefenseRights[city.id]);
+ assert.equal(state.regions.find(region=>region.id==='narbo').owner,'caesar');
+ assert.equal(inspectState(state).filter(item=>item.code==='invalid-local-defense-envoy').length,0);
+});
