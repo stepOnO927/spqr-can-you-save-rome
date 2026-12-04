@@ -21,7 +21,7 @@ import {mediateCourtDispute} from '../character-system.js?v=83';
 import {nationalBudget} from '../national-budget.js?v=63';
 import {budgetHtml} from '../budget-ui.js?v=67';
 import republicanRoads from '../republican-roads.js?v=1';
-import {physicalStyle} from './physical-style.js?v=73';
+import {physicalStyle} from './physical-style.js?v=74';
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=2';
 import {physicalLabels} from './physical-labels.js?v=19';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
@@ -69,6 +69,7 @@ function defaultReliefForDevice(){
 }
 const savedRelief=localStorage.getItem('spqr-relief-v2');
 let objectivesOpen=true;let currentMapMode='political';let focusPreviousMode=null;let reliefEnabled=savedRelief===null?defaultReliefForDevice():savedRelief==='on';
+let italyContoursEnabled=localStorage.getItem('spqr-italy-contours-v1')==='on';
 let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
 let devBranch='material';
 let treeZoom=1;
@@ -146,6 +147,7 @@ const status = document.querySelector('#status');
 // Keep the layers stable and select their strength through style global state.
 export let activeReliefLayer=reliefEnabled?'relief':'';
 const initialStyle={...physicalStyle,state:{...physicalStyle.state,activeRelief:activeReliefLayer},layers:physicalStyle.layers.map(layer=>{
+ if(layer.id==='italy-contours-minor'||layer.id==='italy-contours-major')return {...layer,layout:{...layer.layout,visibility:italyContoursEnabled?'visible':'none'}};
  if(layer.type!=='hillshade')return layer;
  const detailed=layer.id!=='relief'&&layer.id!=='relief-detail';
  const italianDetail=layer.id==='relief-ultra'||layer.id==='relief-higher';
@@ -385,7 +387,19 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 // A new inspection acknowledges the transient monthly headline; its event stays in the Chronicle.
 function inspect(title,description){status.style.display='none';document.querySelector('.selection').classList.toggle('idle',title==='Select a command'||title==='选择军队');document.querySelector('#selection-title').textContent=title;document.querySelector('#selection-detail').textContent=description;document.querySelector('#lab-orders').replaceChildren();document.querySelector('#command-detail').replaceChildren()}
 document.querySelector('.selection').classList.add('idle');
-function showSettings(){activeInfo={type:'settings'};activeArmy=null;activeBattle=null;activeFaction=null;clearReach();const zh=lang==='zh';inspect(zh?'设置与制作信息':'SETTINGS & CREDITS',zh?'调整地图外观并查看创作者。':'Adjust the map and meet its creator.');document.querySelector('#command-detail').innerHTML=`<div class="settings-card"><h3>${zh?'地图外观':'MAP APPEARANCE'}</h3><p>${zh?'桌面显卡支持时，山体阴影默认开启；触屏设备和软件渲染环境默认关闭。你的选择会保留；拖动地图时动态阴影会暂时停用。':'Hill shading starts on with supported desktop graphics hardware, and off on touch devices or software rendering. Your choice is saved; dynamic shading pauses while the map moves.'}</p><button id="settings-relief" type="button" aria-pressed="${reliefWanted()}">${zh?'山体阴影':'HILL SHADING'} · ${reliefWanted()?(zh?'开':'ON'):(zh?'关':'OFF')}</button></div><div class="settings-card"><h3>${zh?'创作者':'CREATOR'}</h3><strong>stephen chu</strong><a href="https://github.com/stepOnO927" target="_blank" rel="noopener noreferrer">github.com/stepOnO927 ↗</a></div>`;document.querySelector('#settings-relief').onclick=()=>{document.querySelector('#relief-toggle').click();showSettings()}}
+function showSettings(){
+ activeInfo={type:'settings'};activeArmy=null;activeBattle=null;activeFaction=null;clearReach();
+ const zh=lang==='zh';
+ inspect(zh?'设置与制作信息':'SETTINGS & CREDITS',zh?'调整地图外观并查看创作者。':'Adjust the map and meet its creator.');
+ document.querySelector('#command-detail').innerHTML=`<div class="settings-card"><h3>${zh?'地图外观':'MAP APPEARANCE'}</h3><p>${zh?'桌面显卡支持时，山体阴影默认开启；触屏设备和软件渲染环境默认关闭。你的选择会保留；拖动地图时动态阴影会暂时停用。':'Hill shading starts on with supported desktop graphics hardware, and off on touch devices or software rendering. Your choice is saved; dynamic shading pauses while the map moves.'}</p><button id="settings-relief" type="button" aria-pressed="${reliefWanted()}">${zh?'山体阴影':'HILL SHADING'} · ${reliefWanted()?(zh?'开':'ON'):(zh?'关':'OFF')}</button><p>${zh?'意大利等高线显示现代高程，可按需开启；关闭时山脊更清晰。':'Italian contour lines show modern elevation. Turn them on when needed; the ridges are clearer without them.'}</p><button id="settings-contours" type="button" aria-pressed="${italyContoursEnabled}">${zh?'意大利等高线':'ITALY CONTOURS'} · ${italyContoursEnabled?(zh?'开':'ON'):(zh?'关':'OFF')}</button></div><div class="settings-card"><h3>${zh?'创作者':'CREATOR'}</h3><strong>stephen chu</strong><a href="https://github.com/stepOnO927" target="_blank" rel="noopener noreferrer">github.com/stepOnO927 ↗</a></div>`;
+ document.querySelector('#settings-relief').onclick=()=>{document.querySelector('#relief-toggle').click();showSettings()};
+ document.querySelector('#settings-contours').onclick=()=>{
+  italyContoursEnabled=!italyContoursEnabled;
+  tryStore(localStorage,'spqr-italy-contours-v1',italyContoursEnabled?'on':'off');
+  for(const id of ['italy-contours-minor','italy-contours-major'])map.setLayoutProperty(id,'visibility',italyContoursEnabled?'visible':'none');
+  renderTerrainLegend();showSettings();
+ };
+}
 settingsButton.onclick=showSettings;
 function showNaval(section='fleets'){
  activeInfo={type:'naval',section};activeArmy=null;activeBattle=null;activeFaction=null;previewDestination='';clearReach();currentMapMode='maritime';renderArmies();renderHud();
@@ -717,7 +731,7 @@ function renderTerrainLegend(){
  if(poRomanNearby)items.splice(1,0,['#587d78',lang==='zh'?'罗马时期排水痕迹（年代范围较宽）':'Roman drainage traces (broad date)',true]);
  if(fucinoNearby)items.splice(1,0,['#5b9093',lang==='zh'?'富奇诺湖（排干前示意）':'Fucino Lake (pre-drainage model)'],['#e3e2c8',lang==='zh'?'古湖岸参考线（不确定）':'Approximate ancient lakeshore',true]);
  if(egyptNearby)items.splice(1,0,['#829a72',lang==='zh'?'尼罗河三角洲低地（示意）':'Nile Delta lowland (schematic)'],['#785f49',lang==='zh'?'现代高程等高线（10–200米）':'Modern elevation contours (10–200 m)']);
- if(!poNearby&&map.getZoom()>=8.3&&((center.lng>=8.4&&center.lng<=16.9&&center.lat>=39.9&&center.lat<=47.5)||(center.lng>=21.796875&&center.lng<=31.640625&&center.lat>=33.72434&&center.lat<=43.06889)))items.splice(1,0,['#60604b',lang==='zh'?'现代高程等高线（250–1500米）':'Modern elevation contours (250–1500 m)']);
+ if(!poNearby&&map.getZoom()>=8.3&&((italyContoursEnabled&&center.lng>=8.4&&center.lng<=16.9&&center.lat>=39.9&&center.lat<=47.5)||(center.lng>=21.796875&&center.lng<=31.640625&&center.lat>=33.72434&&center.lat<=43.06889)))items.splice(1,0,['#60604b',lang==='zh'?'现代高程等高线（250–1500米）':'Modern elevation contours (250–1500 m)']);
  document.querySelector('.legend').innerHTML=items.map(([color,label,dashed])=>`<span><b class="swatch" style="background:${dashed?`repeating-linear-gradient(90deg,${color} 0 4px,transparent 4px 7px)`:color}"></b>${label}</span>`).join('');
  refreshMapNote();
 }

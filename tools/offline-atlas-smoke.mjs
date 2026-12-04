@@ -221,14 +221,24 @@ try{
  assert.ok(site.width>0&&site.height>0,'Ariminum city marker must remain visible');
  assert.ok(!focus.moving&&Math.abs(focus.point[0]-page.viewportSize().width/2)<5&&Math.abs(focus.point[1]-page.viewportSize().height/2)<5,`Ariminum must stay at the map focus: ${JSON.stringify(focus)}`);
  await selectMapMode('terrain');
- await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.isSourceLoaded('italy-contours')&&map.queryRenderedFeatures({layers:['italy-contours-minor','italy-contours-major']}).length>0},null,{timeout:20000});
- const visibleContours=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.queryRenderedFeatures({layers:['italy-contours-minor','italy-contours-major']}).length});
- assert.ok(visibleContours>0,'Modern Italy contour lines should render around Ariminum');
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.isSourceLoaded('italy-contours')},null,{timeout:20000});
+ const contourState=()=>page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return ['italy-contours-minor','italy-contours-major'].map(id=>map.getLayoutProperty(id,'visibility'))});
+ assert.deepEqual(await contourState(),['none','none'],'Italy contour lines should start hidden to keep the ridges readable');
  const italyLegendLanguage=await page.locator('html').getAttribute('lang');
+ assert.doesNotMatch(await page.locator('.legend').innerText(),/现代高程等高线（250–1500米）|Modern elevation contours \(250–1500 m\)/);
+ await page.locator('#settings').evaluate(button=>button.click());
+ assert.equal(await page.locator('#settings-contours').getAttribute('aria-pressed'),'false');
+ await page.locator('#settings-contours').click();
+ assert.deepEqual(await contourState(),['visible','visible']);
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.queryRenderedFeatures({layers:['italy-contours-minor','italy-contours-major']}).length>0},null,{timeout:20000});
  assert.match(await page.locator('.legend').innerText(),italyLegendLanguage==='zh-CN'?/现代高程等高线（250–1500米）/:/Modern elevation contours \(250–1500 m\)/);
  await page.locator('#language').click();
  assert.match(await page.locator('.legend').innerText(),italyLegendLanguage==='zh-CN'?/Modern elevation contours \(250–1500 m\)/:/现代高程等高线（250–1500米）/);
+ assert.match(await page.locator('#settings-contours').innerText(),italyLegendLanguage==='zh-CN'?/ITALY CONTOURS · ON/:/意大利等高线 · 开/);
  await page.locator('#language').click();
+ await page.locator('#settings-contours').click();
+ assert.deepEqual(await contourState(),['none','none']);
+ assert.doesNotMatch(await page.locator('.legend').innerText(),/现代高程等高线（250–1500米）|Modern elevation contours \(250–1500 m\)/);
  await selectMapMode('political');
  if(process.env.SPQR_ATLAS_OBJECTIVE_SCREENSHOT)await page.screenshot({path:process.env.SPQR_ATLAS_OBJECTIVE_SCREENSHOT});
  if(process.env.SPQR_ATLAS_Z9_RELIEF_SCREENSHOT){if(await page.locator('#relief-toggle').getAttribute('aria-pressed')==='false')await page.locator('#relief-toggle').click();await page.waitForTimeout(650);await page.screenshot({path:process.env.SPQR_ATLAS_Z9_RELIEF_SCREENSHOT})}
@@ -237,6 +247,7 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',{timeout:30000});
  assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),'true','The enabled relief preference should survive reload');
+ assert.deepEqual(await contourState(),['none','none'],'The cleaner Italian terrain preference should survive reload');
  const egypt=newGrandGame('egypt');
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),egypt);
  await page.reload({waitUntil:'domcontentloaded'});
