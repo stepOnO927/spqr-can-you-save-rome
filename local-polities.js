@@ -898,7 +898,7 @@ export function advanceLocalCivicEconomy(state){
 
 export function advanceLocalEntities(state) {
   for (const region of state.regions) for (const entity of region.localEntities || []) {
-    if(entity.type==='city_state'&&entity.controller!==entity.id&&Object.keys(entity.peerDefenseRights||{}).length){
+    if(entity.controller!==entity.id&&Object.keys(entity.peerDefenseRights||{}).length){
       for(const peerId of Object.keys(entity.peerDefenseRights)){const peer=localEntity(state,peerId);if(peer?.peerDefenseRights)delete peer.peerDefenseRights[entity.id]}
       entity.peerDefenseRights={};
     }
@@ -1052,15 +1052,15 @@ export function advanceLocalEntities(state) {
         entity.lastNpcFactionOutcome={host:offer.host,kind:offer.kind,accepted,amount:accepted?4:0,year:state.year,month:state.month};entity.npcPeerFactionOffer=null;
       }
     }
-    if(autonomousCourtCanPlan(entity)&&entity.type==='city_state'&&entity.id!==state.player&&state.localCampaign?.id!==entity.id&&entity.controller===entity.id&&!entity.overlord&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&entity.strategy>=4&&entity.treasury>=5&&entity.food>=6&&entity.militia>=200&&state.month%3===1&&!entity.npcPeerDefenseOffer&&now(state)-(entity.lastNpcDefenseAt??-Infinity)>=12&&localCityThreat(state,entity)){
-      const neighbors=state.regions.flatMap(place=>place.localEntities||[]).filter(peer=>peer.type==='city_state'&&peer.id!==entity.id&&peer.id!==state.localCampaign?.id&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&!(entity.peerDefenseRights?.[peer.id]>now(state))&&localCityRouteOpen(state,entity,peer)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
+    if(autonomousCourtCanPlan(entity)&&entity.id!==state.player&&state.localCampaign?.id!==entity.id&&entity.controller===entity.id&&!entity.overlord&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&entity.strategy>=4&&entity.treasury>=5&&entity.food>=6&&entity.militia>=200&&state.month%3===1&&!entity.npcPeerDefenseOffer&&now(state)-(entity.lastNpcDefenseAt??-Infinity)>=12&&localCityThreat(state,entity)){
+      const neighbors=state.regions.flatMap(place=>place.localEntities||[]).filter(peer=>(entity.type==='city_state'?peer.type==='city_state':autonomousCourtCanPlan(peer))&&peer.id!==entity.id&&peer.id!==state.localCampaign?.id&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&!(entity.peerDefenseRights?.[peer.id]>now(state))&&localCityRouteOpen(state,entity,peer)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
       neighbors.sort((a,b)=>localCityRelation(state,entity.id,b.id)-localCityRelation(state,entity.id,a.id)||b.militia-a.militia||a.id.localeCompare(b.id));
       if(neighbors.length){entity.treasury-=5;entity.npcPeerDefenseOffer={host:neighbors[0].id,remaining:2,lastAdvancedAt:now(state)};entity.lastNpcDefenseAt=now(state)}
     }
     if(entity.npcPeerDefenseOffer&&entity.npcPeerDefenseOffer.lastAdvancedAt!==now(state)){
       const offer=entity.npcPeerDefenseOffer;offer.lastAdvancedAt=now(state);
       if(--offer.remaining<=0){
-        const peer=localEntity(state,offer.host),accepted=!!(peer&&entity.controller===entity.id&&entity.militia>=200&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&localCityRouteOpen(state,entity,peer)&&localCityRelation(state,entity.id,peer.id)>=localDefenseTrust(peer)-(localCityThreat(state,entity)?10:0)-councilVoice(state,peer,entity.id,'guards')&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
+        const peer=localEntity(state,offer.host),accepted=!!(peer&&entity.controller===entity.id&&entity.militia>=200&&(peer.type==='city_state'||autonomousCourtCanPlan(peer))&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&localCityRouteOpen(state,entity,peer)&&localCityRelation(state,entity.id,peer.id)>=localDefenseTrust(peer)-(localCityThreat(state,entity)?10:0)-councilVoice(state,peer,entity.id,'guards')&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
         if(accepted){const until=now(state)+24;entity.peerDefenseRights||={};peer.peerDefenseRights||={};entity.peerDefenseRights[peer.id]=until;peer.peerDefenseRights[entity.id]=until}
         entity.lastNpcDefenseOutcome={host:offer.host,accepted,year:state.year,month:state.month};entity.npcPeerDefenseOffer=null;
       }
@@ -1143,7 +1143,7 @@ export function advanceLocalEntities(state) {
       for(const [peerId,until] of Object.entries(entity.peerDefenseRights||{}).sort(([a],[b])=>a.localeCompare(b))){
         if(until<=now(state)||entity.siege.defenseAidFrom?.includes(peerId))continue;
         const peer=localEntity(state,peerId),adjacent=peer&&(peer.theater===entity.theater||ROUTES.some(([a,b])=>a===peer.theater&&b===entity.theater||b===peer.theater&&a===entity.theater));
-        if(!adjacent||peer.type!=='city_state'||peer.controller!==peer.id||peer.siege||peer.food<6||peer.militia<300||!(peer.peerDefenseRights?.[entity.id]>now(state))||peer.id===actor||state.wars.some(war=>war.includes(peer.id)&&war.includes(entity.id)))continue;
+        if(!adjacent||!(peer.type==='city_state'||autonomousCourtCanPlan(peer))||peer.controller!==peer.id||peer.siege||peer.food<6||peer.militia<300||!(peer.peerDefenseRights?.[entity.id]>now(state))||peer.id===actor||state.wars.some(war=>war.includes(peer.id)&&war.includes(entity.id)))continue;
         if(peer.theater!==entity.theater&&![peer.theater,entity.theater].every(theater=>nonMilitaryAccessStatus(state,peer.id,theater,undefined,'commercial').allowed))continue;
         const soldiers=peer.theater===entity.theater||militaryAccessStatus(state,peer.id,entity.theater).allowed?Math.min(200,Math.floor(peer.militia*.1)):0;
         peer.food-=2;entity.food+=2;peer.militia-=soldiers;entity.militia+=soldiers;
