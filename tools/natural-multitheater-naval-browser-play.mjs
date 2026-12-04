@@ -6,6 +6,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {chromium} from 'playwright';
 import {portZone,seaRoute} from '../naval.js';
+import {nationalBudget} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/natural-multitheater-naval');
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
@@ -116,7 +117,9 @@ try{
   if(turn%6===0){
    const own=state.naval.fleets.filter(f=>f.owner==='senate').map(f=>({id:f.id,port:f.port,zone:f.zone,order:f.order?.kind||null,hull:f.hull,supply:f.supply,ships:f.ships}));
    const opposition=state.naval.fleets.filter(f=>f.owner==='caesar').map(f=>({id:f.id,port:f.port,zone:f.zone,order:f.order?.kind||null,reserve:!!f.reserve,hull:f.hull,supply:f.supply,ships:f.ships}));
-   snapshots.push({turn,date:`${state.month}/${Math.abs(state.year)} BCE`,treasury:state.factions.senate.treasury,food:state.factions.senate.food,territories:state.regions.filter(r=>r.owner==='senate').length,caesarTerritories:state.regions.filter(r=>r.owner==='caesar').length,own,opposition,reportKinds:Object.fromEntries([...new Set(state.naval.reports.map(r=>r.kind))].map(kind=>[kind,state.naval.reports.filter(r=>r.kind===kind).length])),deliveredRoutes:state.naval.routes.filter(r=>r.last?.reason==='delivered').map(r=>r.id)});
+   const caesarBudget=nationalBudget(state,'caesar');
+   snapshots.push({turn,date:`${state.month}/${Math.abs(state.year)} BCE`,treasury:state.factions.senate.treasury,food:state.factions.senate.food,territories:state.regions.filter(r=>r.owner==='senate').length,caesarTerritories:state.regions.filter(r=>r.owner==='caesar').length,opponentFinance:{treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,projectedNet:caesarBudget.projectedNet,navyUpkeep:caesarBudget.navyUpkeep,armyUpkeep:caesarBudget.armyUpkeep},own,opposition,reportKinds:Object.fromEntries([...new Set(state.naval.reports.map(r=>r.kind))].map(kind=>[kind,state.naval.reports.filter(r=>r.kind===kind).length])),deliveredRoutes:state.naval.routes.filter(r=>r.last?.reason==='delivered').map(r=>r.id)});
+   await writeFile(resolve(output,`progress-seed-${openingSeed}.json`),JSON.stringify({reached:turn,snapshots,actions},null,2));
    if(turn===24||turn===60||policy==='defend-adriatic'&&turn===108){
     const reportIds=state.naval.reports.map(r=>r.id),fleetStates=own;
     await page.locator('#load').click();
@@ -136,4 +139,10 @@ try{
  assert.ok(visited.size>=3,`the commanded fleets must actually visit several sea zones: ${[...visited]}`);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log(JSON.stringify({openingSeed,policy,requestedMonths:months,reached,terminal,visitedZones:[...visited],acceptedOrders:actions.filter(a=>a.accepted).length,rejectedOrders:actions.filter(a=>a.accepted===false),reports:result.navalReports.length,reportKinds:snapshots.at(-1)?.reportKinds,deliveries:tradeEvents.filter(e=>e.reason==='delivered').length,errors,missing}));
+}catch(error){
+ const failure={message:error.message,url:page.url(),snapshots,actions,errors,missing};
+ try{failure.layout=await page.evaluate(()=>{const rect=selector=>document.querySelector(selector)?.getBoundingClientRect().toJSON();return {save:rect('#save'),mobileActions:rect('#mobile-actions'),status:rect('#status'),overlay:rect('#ending-overlay'),viewport:[innerWidth,innerHeight],document:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]}})}catch{}
+ await writeFile(resolve(output,`failure-seed-${testSeed??'opening'}.json`),JSON.stringify(failure,null,2));
+ try{await page.screenshot({path:resolve(output,`failure-seed-${testSeed??'opening'}.png`),timeout:10000})}catch{}
+ throw error;
 }finally{await browser.close()}
