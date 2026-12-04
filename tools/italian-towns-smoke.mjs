@@ -15,6 +15,14 @@ try{
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
  await page.reload({waitUntil:'domcontentloaded'});
+ const narbo=page.locator('.city-marker[data-city="NARBO"]');
+ await narbo.waitFor({state:'visible'});
+ await narbo.evaluate(node=>node.click());
+ await page.waitForFunction(()=>document.querySelector('#command-detail')?.textContent?.includes('ROMAN TOWN · Narbo Martius'));
+ assert.match(await page.locator('#command-detail').innerText(),/Local control: Caesar/);
+ assert.match(await page.locator('#command-detail').innerText(),/Source: Oxford Classical Dictionary/);
+ assert.match(await page.locator('#command-detail').innerText(),/Roman colony founded in 118 BCE/);
+ assert.equal(await page.locator('#command-detail .foothold-panel').count(),1);
  const picenumAnchor=page.locator('.outlying-theater[data-theater="picenum"]');
  await picenumAnchor.waitFor({state:'visible'});
  await picenumAnchor.evaluate(node=>node.click());

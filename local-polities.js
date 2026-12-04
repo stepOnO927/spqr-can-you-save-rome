@@ -25,6 +25,15 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     food: 12
   },
   {
+    id: 'narbo-martius', type: 'roman_town', name: ['Narbo Martius', '纳博·马提乌斯'], theater: 'narbo',
+    coordinates: [3.003611, 43.184722],
+    source: 'https://academic.oup.com/edited-volume/61673/chapter-abstract/549685337',
+    sourceLabel: ['Oxford Classical Dictionary', '牛津古典辞典'],
+    coordinateSource: 'https://imperium.ahlfeldt.se/places/156.html', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Roman colony founded in 118 BCE on the route to Spain. Its point is not a provincial border; militia, stores and revenue are game estimates.', '公元前118年建立、位于通往西班牙道路上的罗马殖民城市。地点标记并非行省边界；守军、储备与收入均为游戏估计。'],
+    initialController: 'caesar', maxFootholdLevel: 3, militia: 500, fort: 0, treasury: 8, food: 10
+  },
+  {
     id: 'ariminum', type: 'roman_town', name: ['Ariminum', '阿里米努姆'], theater: 'italiaN',
     coordinates: [12.5683, 44.0678], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html', historical: true,
     description: ['Roman town entered by Caesar at the start of the civil war', '内战初期凯撒进入的罗马城镇'],

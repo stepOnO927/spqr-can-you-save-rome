@@ -35,6 +35,28 @@ test('ten sourced Italian towns retain local control in their functional theater
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
 
+test('Narbo Martius is an active sourced Roman colony while Massilia remains separate', () => {
+  const state = newGame('caesar'), town = localEntity(state, 'narbo-martius');
+  assert.equal(town.type, 'roman_town');
+  assert.equal(town.historical, true);
+  assert.equal(town.theater, 'narbo');
+  assert.equal(town.controller, 'caesar');
+  assert.equal(town.legalSovereign, 'caesar');
+  assert.equal(town.administrativeStatus, 'integrated');
+  assert.equal(town.source, 'https://academic.oup.com/edited-volume/61673/chapter-abstract/549685337');
+  assert.equal(town.coordinateSource, 'https://imperium.ahlfeldt.se/places/156.html');
+  assert.match(town.description[0], /militia, stores and revenue are game estimates/);
+  assert.equal(region(state, 'narbo').owner, 'caesar');
+  assert.equal(localEntity(state, 'massilia').controller, 'massilia');
+  const income = localEntityRevenue(state, 'caesar');
+  const old = structuredClone(state);
+  region(old, 'narbo').localEntities = region(old, 'narbo').localEntities.filter(entity => entity.id !== town.id);
+  assert.equal(localEntityRevenue(old, 'caesar'), income - 1);
+  assert.equal(localEntity(upgradeSave(old), town.id), null, 'older saves keep their actual modeled towns');
+  assert.deepEqual(localEntity(upgradeSave(structuredClone(state)), town.id), town);
+  assert.equal(startupDiagnostics(state).fatal.length, 0);
+});
+
 test('a Roman town can submit after host conquest without surrendering legal title', () => {
   const state = newGame('caesar'), town = localEntity(state, 'ariminum');
   transferTerritory(state, 'italiaN', 'caesar');
