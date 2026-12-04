@@ -16,7 +16,8 @@ import {GRAND_ROUTES,grandSeaDestinations} from '../grand-map-data.js';
 import {techIllustration,buildingIllustration} from '../tech-art.js';
 import {faithSatisfaction,advanceDemography,advanceReligion,urbanCapacity} from '../local-society.js';
 import {nationalBudget} from '../national-budget.js';
-import {afterActionHtml} from '../recon-ui.js';
+import {afterActionHtml,intelligenceHtml} from '../recon-ui.js';
+import {assessment} from '../reconnaissance.js';
 import {budgetHtml} from '../budget-ui.js';
 
 test('maritime trade cards state their destination and hull cap in both languages',()=>{
@@ -747,6 +748,56 @@ test('paid field reserve command helps only supplied joint defense and survives 
  assert.match(afterActionHtml(after,'caesar','en'),/Friendly reserves strengthened the supplied joint defense \(\+5% defensive power\)/);
  assert.match(afterActionHtml(after,'caesar','zh'),/己方预备队在足够补给下加强了两军合防（防御战力 \+5%）/);
  assert.equal(upgradeSave(structuredClone(restored)).development.caesar.slots.military[0],idea.id);
+});
+
+test('paid border defense changes both combat roles and explains its attack tradeoff',()=>{
+ const s=newGrandGame('senate'),opening=upgradeSave(structuredClone(s)),cash=s.factions.senate.treasury;
+ const research=researchTerms(s,'senate','idea','frontier-defense');
+ assert.equal(researchInnovation(s,'senate','idea','frontier-defense').ok,true);
+ assert.equal(s.factions.senate.treasury,cash-research.cost);
+ assert.equal(activeEffects(s,'senate').combatDefense||0,0,'research is not an equipped doctrine');
+ for(let i=0;i<research.months;i++)advanceDevelopment(s);
+ const plan=ideaAdoptionPlan(s,'senate','frontier-defense');
+ assert.equal(plan.ok,true);
+ assert.equal(adoptIdea(s,'senate','frontier-defense').ok,true);
+ assert.equal(s.factions.senate.treasury,cash-research.cost-plan.cost);
+ assert.equal(activeEffects(s,'senate').combatDefense||0,0,'paid adoption still takes time');
+ for(let i=0;i<plan.months;i++)advanceDevelopment(s);
+ assert.equal(activeEffects(s,'senate').combatDefense,.09);
+ assert.equal(activeEffects(s,'senate').combatAttack,-.02);
+ assert.equal(activeEffects(s,'senate').upkeep,1);
+ const equipped=upgradeSave(JSON.parse(JSON.stringify(s)));
+ const intel=assessment(equipped,'italy','cisalpine');
+ assert.equal(intel.doctrineAttack,-.02);
+ assert.match(intelligenceHtml(intel,region(equipped,'cisalpine'),'en'),/Friendly offensive doctrine[\s\S]*-2% attack power/);
+ assert.match(intelligenceHtml(intel,region(equipped,'cisalpine'),'zh'),/己方进攻学说[\s\S]*-2% 进攻战力/);
+ const fight=(source,senateAttacks)=>{
+  const state=upgradeSave(structuredClone(source)),target=region(state,senateAttacks?'cisalpine':'italiaN');
+  const attacker=state.armies.find(unit=>unit.id===(senateAttacks?'italy':'xiii'));
+  const defender=state.armies.find(unit=>unit.id===(senateAttacks?'xiii':'italy'));
+  attacker.men=defender.men=6000;target.fort=0;state.seed=731;
+  resolveBattle(state,attacker,defender,target);
+  return state;
+ };
+ const controlDefense=fight(opening,false).battles[0],policyDefense=fight(equipped,false);
+ assert.equal(policyDefense.battles[0].roll,controlDefense.roll);
+ assert.ok(Math.abs(policyDefense.battles[0].defender.power/controlDefense.defender.power-1.09)<.001);
+ assert.equal(policyDefense.battles[0].defender.doctrineModifier,.09);
+ assert.match(afterActionHtml(policyDefense.battles[0],'senate','en'),/Adopted national policies changed friendly defensive power by \+9%/);
+ assert.match(afterActionHtml(policyDefense.battles[0],'senate','zh'),/己方已采用的国家战法使防御战力 \+9%/);
+ const loadedDefense=upgradeSave(JSON.parse(JSON.stringify(policyDefense)));
+ assert.equal(loadedDefense.battles[0].defender.doctrineModifier,.09);
+ loadedDefense.development.senate.slots.military[0]=null;
+ assert.match(afterActionHtml(loadedDefense.battles[0],'senate','en'),/friendly defensive power by \+9%/,'the dated review must not change when a doctrine is later retired');
+ const controlAttack=fight(opening,true).battles[0],policyAttack=fight(equipped,true).battles[0];
+ assert.equal(policyAttack.roll,controlAttack.roll);
+ assert.ok(Math.abs(policyAttack.attacker.power/controlAttack.attacker.power-.98)<.001);
+ assert.equal(policyAttack.attacker.doctrineModifier,-.02);
+ assert.match(afterActionHtml(policyAttack,'senate','en'),/Adopted national policies changed friendly attack power by -2%/);
+ assert.match(afterActionHtml(policyAttack,'senate','zh'),/己方已采用的国家战法使进攻战力 -2%/);
+ assert.doesNotMatch(afterActionHtml(policyAttack,'caesar','en'),/national policies changed friendly defensive power/,'enemy policy must not be presented as friendly knowledge');
+ const olderReport=structuredClone(policyAttack);delete olderReport.attacker.doctrineModifier;
+ assert.doesNotThrow(()=>afterActionHtml(olderReport,'senate','en'));
 });
 
 test('peaceful AI courts do not adopt an unfunded idea and bankrupt themselves over six years',()=>{
