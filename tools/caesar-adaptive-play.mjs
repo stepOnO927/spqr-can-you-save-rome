@@ -62,6 +62,8 @@ assert.ok(['west','italy'].includes(front));
 const invest=process.env.SPQR_ADAPTIVE_INVEST==='1';
 const policyIdea=process.env.SPQR_ADAPTIVE_POLICY_IDEA||'';
 assert.ok(['','legion-training','tax-farming','central-administration','merchant-patronage','public-legal-reference'].includes(policyIdea));
+const requirePolicy=process.env.SPQR_ADAPTIVE_REQUIRE_POLICY==='1';
+assert.ok(!requirePolicy||policyIdea,'a required policy comparison needs a selected idea');
 const fiscal=process.env.SPQR_ADAPTIVE_FISCAL==='1';
 const retreat=process.env.SPQR_ADAPTIVE_RETREAT==='1';
 const priority=process.env.SPQR_ADAPTIVE_PRIORITY||'food';
@@ -82,7 +84,7 @@ const recruitThreshold=Number(process.env.SPQR_ADAPTIVE_RECRUIT_THRESHOLD||5000)
 assert.ok(Number.isInteger(recruitThreshold)&&recruitThreshold>=5000&&recruitThreshold<=20000);
 const log=[],snapshots=[],battleDetails=[],frontChanges=[],seenBattles=new Set(),orders=new Map(),goals=new Map(),retreatOrigins=new Map(),garrisonIds=new Set(),routeVisits=new Map();
 let lastRecruitTurn=-Infinity,lastTaxBurstTurn=-Infinity,highTaxUntil=-Infinity,groupedAssaultBattles=0,earlyItalianReinforced=false;
-let elapsedMonths=0;
+let elapsedMonths=0,policyActiveMonths=0;
 const act=(label,result)=>{if(result?.ok){log.push(`${s.year}/${s.month} ${label}`);return true}return false};
 const owner=id=>region(s,id)?.owner;
 const ours=()=>s.armies.filter(unit=>unit.owner==='caesar'&&unit.men>=600);
@@ -266,6 +268,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  const turnBudget=detailedAudit?nationalBudget(s,'caesar'):null;
  const controlBefore=new Map(s.regions.map(site=>[site.id,site.owner]));
  tick(s);
+ if(policyIdea&&Object.values(s.development.caesar.slots).some(slots=>slots.includes(policyIdea)))policyActiveMonths++;
  for(const site of s.regions)if(controlBefore.get(site.id)!==site.owner)frontChanges.push({date:`${s.year}/${s.month}`,region:site.id,from:controlBefore.get(site.id),to:site.owner});
  for(const battle of s.battles||[])if(!seenBattles.has(battle.id)){
   seenBattles.add(battle.id);
@@ -288,7 +291,8 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  }
  if(!s.achievementState.finalized)assert.deepEqual(revealedAchievements(s),[]);
 }
-const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,priority,fiscal,retreat,defendMonths,openingPush,linkUp,corridor,tempo,fleetShelter,garrisonRome,routeSafety,rearGuard,earlyItalianReinforce,earlyItalianReinforced,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,battleDetails,frontChanges,log};
+if(requirePolicy)assert.ok(policyActiveMonths>0,`${policyIdea} never became active, so this route cannot measure its equipped effect`);
+const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,policyActiveMonths,priority,fiscal,retreat,defendMonths,openingPush,linkUp,corridor,tempo,fleetShelter,garrisonRome,routeSafety,rearGuard,earlyItalianReinforce,earlyItalianReinforced,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,battleDetails,frontChanges,log};
 if(process.env.SPQR_ADAPTIVE_FINALIZE==='1'&&s.victory&&!s.achievementState.finalized){
  assert.deepEqual(revealedAchievements(s),[],'continuing after victory must keep achievements private');
  const finished=endCampaign(s,'retired');assert.equal(finished.ok,true);
