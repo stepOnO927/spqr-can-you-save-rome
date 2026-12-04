@@ -33,11 +33,11 @@ export function addSeaEngraving(map){
  let seed=4931;
  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const put=(x,y,alpha)=>{const i=((y%size)*size+(x%size))*4;data[i]=192;data[i+1]=217;data[i+2]=207;data[i+3]=Math.max(data[i+3],alpha)};
- for(let i=0;i<130;i++){
-  const x=Math.floor(random()*size),y=Math.floor(random()*size),length=12+Math.floor(random()*26),phase=random()*6.28;
+ for(let i=0;i<70;i++){
+  const x=Math.floor(random()*size),y=Math.floor(random()*size),length=10+Math.floor(random()*22),phase=random()*6.28;
   for(let row=0;row<2;row++)for(let dx=0;dx<length;dx++){
-   const dy=Math.round(Math.sin(dx/7+phase)*1.4),fade=Math.min(1,dx/5,(length-dx)/5);
-   put(x+dx,(y+row*4+dy+size)%size,Math.round((row?18:29)*fade));
+   const dy=Math.round(Math.sin(dx/8+phase)*1.2),fade=Math.min(1,dx/5,(length-dx)/5);
+   put(x+dx,(y+row*5+dy+size)%size,Math.round((row?15:25)*fade));
   }
  }
  map.addImage('sea-engraving',{width:size,height:size,data},{pixelRatio:1});
