@@ -49,6 +49,17 @@ test('Edessa vicinity is a seeded fictional candidate with distinct authority an
  assert.ok(previous);
 });
 
+test('Illyricum and Media wilderness retain sourced regional anchors without claiming historical terrain',()=>{
+ const sites=generatedWildernessSites(33,new Set(['illyricum','media']));
+ assert.equal(sites.length,2);
+ const byTheater=Object.fromEntries(sites.map(site=>[site.theater,site]));
+ assert.equal(byTheater.illyricum.contextSource,'https://topostext.org/place/435165USal');
+ assert.match(byTheater.illyricum.description[0],/Salona.*fictional gameplay estimates/);
+ assert.equal(byTheater.media.contextSource,'https://www.iranicaonline.org/articles/ecbatana/');
+ assert.match(byTheater.media.description[0],/Ecbatana.*fictional gameplay assumptions/);
+ for(const site of sites){assert.equal(site.historical,false);assert.equal(site.spatialAccuracy,'fictional_approximate_point');assert.equal(site.maxFootholdLevel,site.theater==='media'?0:1)}
+});
+
 test('regional weights vary seeded polity, village, and wilderness density without fixing any one opening',()=>{
  const polities=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater)),villages=new Set(INDEPENDENT_VILLAGE_SITES.map(site=>site.theater)),wilderness=new Set(WILDERNESS_SITES.map(site=>site.theater)),nomads=new Set(NOMADIC_RANGES.flatMap(range=>range.camps.map(camp=>camp.theater)));
  const hits={political:{},village:{},wilderness:{}},counts={political:new Set(),village:new Set(),nomad:new Set(),wilderness:new Set()};
