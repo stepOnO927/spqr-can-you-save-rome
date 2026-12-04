@@ -119,6 +119,8 @@ const cities=[{name:'ROMA',p:[12.4964,41.9028],kind:'major',desc:'The political 
 const cityZh={ROMA:'罗马',RAVENNA:'拉文纳','RAVENNA FARMS':'拉文纳乡村',ARIMINUM:'阿里米努姆',IGUVIUM:'伊古维乌姆',AUXIMUM:'奥克西穆姆',CORFINIUM:'科尔菲尼乌姆',NARBO:'纳博',MASSILIA:'马西利亚',MEDIOLANUM:'梅迪奥拉努姆',AQUILEIA:'阿奎莱亚',BRUNDISIUM:'布伦迪西姆',SALONA:'萨洛纳',DYRRHACHIUM:'狄拉希乌姆',CAPUA:'卡普亚',BIBRACTE:'比布拉克特',SAMOSATA:'萨莫萨塔',CHALCIS:'卡尔基斯（位置不确定）',THEBAI:'底比斯',ECBATANA:'埃克巴坦那'};
 const cityTheater={ROMA:'roma',RAVENNA:'cisalpine','RAVENNA FARMS':'cisalpine',ARIMINUM:'italiaN',IGUVIUM:'italiaN',AUXIMUM:'picenum',CORFINIUM:'italiaS',NARBO:'narbo',MASSILIA:'narbo',MEDIOLANUM:'cisalpine',AQUILEIA:'cisalpine',BRUNDISIUM:'italiaS',SALONA:'illyricum',DYRRHACHIUM:'epirus',CAPUA:'italiaS',BIBRACTE:'gaul',SAMOSATA:'syria',CHALCIS:'syria',THEBAI:'egyptUpper',ECBATANA:'media'};
 const localCityId={'RAVENNA FARMS':'ravenna-farms',ARIMINUM:'ariminum',AQUILEIA:'aquileia',IGUVIUM:'iguvium',AUXIMUM:'auximum',CORFINIUM:'corfinium',CAPUA:'capua',BRUNDISIUM:'brundisium',SALONA:'salona',MASSILIA:'massilia',BIBRACTE:'bibracte',SAMOSATA:'commagene',CHALCIS:'chalcis'};
+cities.push({name:'UTICA',p:[10.059444,37.056032],kind:'major port',desc:'Punic-origin provincial city blockaded by Curio in 49 BCE; this point is not an African political border.'});
+cityZh.UTICA='乌提卡';cityTheater.UTICA='africa';localCityId.UTICA='utica';
 localCityId.NARBO='narbo-martius';
 localCityId.DYRRHACHIUM='dyrrhachium';
 cities.push({name:'FIRMUM',p:[13.71682,43.1611],kind:'minor',desc:'Firmum Picenum, recovered by Caesar in 49 BCE; approximate site point.'});
