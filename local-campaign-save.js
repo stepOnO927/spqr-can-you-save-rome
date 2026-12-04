@@ -11,10 +11,11 @@ export function validPlayableCampaign(data){
  if(data.armies.some(army=>!validSeaSupplyCargo(data,army)))return false;
  if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
+ const tradeSiteIds=new Set(sites.filter(site=>typeof site?.id==='string'&&(site.type==='city_state'||['microstate','tribe'].includes(site.type)&&(site.procedural||site.historical)&&Number.isInteger(site.population)&&Number.isInteger(site.strategy))).map(site=>site.id));
  const current=data.year*12+data.month;
  if(sites.some(site=>site?.marketGoods!==undefined&&(site.type!=='city_state'||!validLocalCityMarket(site.marketGoods,current))))return false;
  if(sites.some(site=>{
-  return [site?.npcPeerDefenseOffer,site?.npcPeerTradeOffer,site?.npcPeerFactionOffer].some(npc=>npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current||npc===site.npcPeerFactionOffer&&(!['merchants','guards'].includes(npc.kind)||npc.escrow!==4)));
+  return [[site?.npcPeerDefenseOffer,siteIds],[site?.npcPeerTradeOffer,tradeSiteIds],[site?.npcPeerFactionOffer,siteIds]].some(([npc,allowed])=>npc!=null&&(!allowed.has(site.id)||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!allowed.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current||npc===site.npcPeerFactionOffer&&(!['merchants','guards'].includes(npc.kind)||npc.escrow!==4)));
  }))return false;
  if(sites.some(site=>site?.npcPeerFactionOffer&&[site.npcPeerDefenseOffer,site.npcPeerTradeOffer].some(Boolean)))return false;
  if(sites.some(site=>site?.lastNpcFactionAt!==undefined&&(site.type!=='city_state'||!Number.isInteger(site.lastNpcFactionAt)||site.lastNpcFactionAt>current)))return false;
