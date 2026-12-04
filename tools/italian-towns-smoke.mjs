@@ -127,6 +127,27 @@ try{
   await target.evaluate(node=>node.click());
   assert.match(await panel.innerText(),new RegExp(`ROMAN TOWN · ${name}`));
  }
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('caesar');
+  state.armies.find(army=>army.id==='xiii').region='illyricum';
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ const salona=page.locator('.city-marker[data-city="SALONA"]');
+ await salona.waitFor({state:'visible'});
+ await salona.evaluate(node=>node.click());
+ panel=page.locator('#command-detail');
+ assert.match(await panel.innerText(),/ROMAN TOWN · Salona/);
+ assert.match(await panel.innerText(),/Source: Caesar, Civil Wars III\.9/);
+ assert.match(await panel.innerText(),/Roman citizen body resisted Octavius in 48 BCE/);
+ assert.match(await panel.innerText(),/Local control: Senate/);
+ assert.equal(await page.locator('#town-siege').isEnabled(),true);
+ await page.locator('#town-siege').click();
+ await page.locator('#save').click();
+ const illyrianSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(illyrianSave.regions.find(region=>region.id==='illyricum').owner,'senate');
+ assert.equal(illyrianSave.regions.find(region=>region.id==='illyricum').localEntities.find(entity=>entity.id==='salona').siege.actor,'caesar');
  assert.deepEqual(errors,[]);
- console.log('Ten Italian town objectives open sourced local panels; a saved Corfinium siege leaves theater control and legal title distinct.');
+ console.log('Ten Italian towns and the sourced Salona port open local panels; saved Corfinium and Salona sieges leave theater control and legal title distinct.');
 }finally{await browser.close()}

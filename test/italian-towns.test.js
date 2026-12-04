@@ -76,6 +76,32 @@ test('Dyrrhachium is a sourced Adriatic port without a second Epirus tax', () =>
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
 
+test('Salona is a separate Illyrian port objective with bounded local control', () => {
+  const state = newGame('caesar'), port = localEntity(state, 'salona');
+  assert.equal(port.type, 'roman_town');
+  assert.equal(port.theater, 'illyricum');
+  assert.equal(port.controller, 'senate');
+  assert.equal(port.legalSovereign, 'senate');
+  assert.equal(port.sourceLabel[0], 'Caesar, Civil Wars III.9');
+  assert.equal(port.coordinateSource, 'https://imperium.ahlfeldt.se/places/10939.html');
+  assert.match(port.description[0], /49 BCE opening allegiance.*game estimates/);
+  assert.match(port.description[0], /not.*Roman colony/);
+  const income = localEntityRevenue(state, 'senate'), old = structuredClone(state);
+  region(old, 'illyricum').localEntities = region(old, 'illyricum').localEntities.filter(entity => entity.id !== port.id);
+  assert.equal(localEntityRevenue(old, 'senate'), income);
+  assert.equal(localEntity(upgradeSave(old), port.id), null);
+  assert.deepEqual(localEntity(upgradeSave(structuredClone(state)), port.id), port);
+  const army = state.armies.find(unit => unit.id === 'xiii');
+  army.region = 'illyricum';
+  assert.equal(localSiegeQuote(state, port.id, army.id).ok, true);
+  assert.equal(besiegeLocalEntity(state, port.id, army.id).ok, true);
+  for (let month = 0; month < 3; month++) advanceLocalEntities(state);
+  assert.equal(port.controller, 'caesar');
+  assert.equal(port.legalSovereign, 'senate');
+  assert.equal(region(state, 'illyricum').owner, 'senate');
+  assert.equal(startupDiagnostics(state).fatal.length, 0);
+});
+
 test('a Roman town can submit after host conquest without surrendering legal title', () => {
   const state = newGame('caesar'), town = localEntity(state, 'ariminum');
   transferTerritory(state, 'italiaN', 'caesar');
