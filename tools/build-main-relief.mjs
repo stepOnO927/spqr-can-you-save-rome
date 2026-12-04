@@ -10,6 +10,8 @@ const scale=Number(process.env.SPQR_RELIEF_SCALE||1);
 if(!Number.isInteger(scale)||scale<1||scale>2)throw Error('SPQR_RELIEF_SCALE must be 1 or 2');
 const format=process.env.SPQR_RELIEF_FORMAT||'png';
 if(!['png','webp'].includes(format)||format==='webp'&&!process.env.SPQR_RELIEF_OUTPUT)throw Error('WebP output needs an explicit .webp path');
+const contourOutput=process.env.SPQR_MAIN_CONTOUR_OUTPUT;
+if(contourOutput&&scale!==2)throw Error('Main-map contours require SPQR_RELIEF_SCALE=2');
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage();
 page.route('http://spqr.test/**',async route=>{
@@ -21,7 +23,7 @@ page.route('http://spqr.test/**',async route=>{
 });
 try{
  await page.goto('http://spqr.test/generate');
- const result=await page.evaluate(async({scale,format})=>{
+ const result=await page.evaluate(async({scale,format,contourLevels})=>{
   const width=2400*scale,height=1300*scale,zoom=7,n=2**zoom,values=new Float32Array(width*height),tiles=new Map();let fallbackCount=0;
   const palette=[[0,[225,214,183]],[100,[211,202,166]],[300,[181,188,151]],[700,[143,164,132]],[1200,[119,143,121]],[1900,[130,139,125]],[2700,[169,168,148]],[3600,[223,218,197]]];
   const tileFor=async(x,y)=>{
@@ -79,9 +81,57 @@ try{
    pixels[index*4+3]=255;
   }
   context.putImageData(image,0,0);
-  return {image:canvas.toDataURL(`image/${format}`,format==='webp'?.92:undefined).split(',')[1],tiles:required.size,fallbacks:fallbackCount};
- },{scale,format});
+  const contours={};
+  if(contourLevels.length){
+   const cw=1200,ch=650,pixelStep=width/cw,heights=new Float32Array(cw*ch);
+   for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){
+    let total=0,count=0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+     const sx=Math.max(0,Math.min(width-1,(x+dx)*pixelStep)),sy=Math.max(0,Math.min(height-1,(y+dy)*pixelStep));
+     total+=smooth[sy*width+sx];count++;
+    }
+    heights[y*cw+x]=total/count;
+   }
+   const key=point=>`${point[0].toFixed(4)},${point[1].toFixed(4)}`;
+   const simplify=points=>{
+    if(points.length<3)return points;
+    const keep=new Uint8Array(points.length),stack=[[0,points.length-1]];keep[0]=keep[points.length-1]=1;
+    while(stack.length){const [start,end]=stack.pop(),a=points[start],b=points[end],vx=b[0]-a[0],vy=b[1]-a[1],span=vx*vx+vy*vy;let far=0,index=-1;
+     for(let i=start+1;i<end;i++){const p=points[i],t=span?Math.max(0,Math.min(1,((p[0]-a[0])*vx+(p[1]-a[1])*vy)/span)):0,d=(p[0]-a[0]-t*vx)**2+(p[1]-a[1]-t*vy)**2;if(d>far){far=d;index=i}}
+     if(index>=0&&far>.45**2){keep[index]=1;stack.push([start,index],[index,end])}
+    }
+    return points.filter((_,i)=>keep[i]);
+   };
+   for(const level of contourLevels){
+    const segments=[];
+    for(let y=0;y<ch-1;y++)for(let x=0;x<cw-1;x++){
+     const a=heights[y*cw+x],b=heights[y*cw+x+1],c=heights[(y+1)*cw+x+1],d=heights[(y+1)*cw+x],edges=[];
+     const cross=(v,w,p,q)=>{if((v>=level)===(w>=level))return;const t=(level-v)/(w-v);edges.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])])};
+     cross(a,b,[x,y],[x+1,y]);cross(b,c,[x+1,y],[x+1,y+1]);cross(c,d,[x+1,y+1],[x,y+1]);cross(d,a,[x,y+1],[x,y]);
+     if(edges.length===2)segments.push(edges);
+     else if(edges.length===4)segments.push([edges[0],edges[1]],[edges[2],edges[3]]);
+    }
+    const ends=new Map(),used=new Uint8Array(segments.length),paths=[];let retained=0;
+    for(let i=0;i<segments.length;i++)for(const point of segments[i]){const k=key(point);if(!ends.has(k))ends.set(k,[]);ends.get(k).push(i)}
+    for(let i=0;i<segments.length;i++){
+     if(used[i])continue;used[i]=1;const line=[segments[i][0],segments[i][1]];
+     for(const side of [0,1])for(;;){const endpoint=side?line.at(-1):line[0],next=(ends.get(key(endpoint))||[]).find(j=>!used[j]);if(next===undefined)break;used[next]=1;const [p,q]=segments[next],other=key(p)===key(endpoint)?q:p;if(side)line.push(other);else line.unshift(other)}
+     const length=line.slice(1).reduce((sum,p,j)=>sum+Math.hypot(p[0]-line[j][0],p[1]-line[j][1]),0);
+     if(length<8)continue;
+     const points=simplify(line);retained++;
+     paths.push(points.map((p,j)=>`${j?'L':'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(''));
+    }
+    contours[level]={path:paths.join(''),lines:retained,segments:segments.length};
+   }
+  }
+  return {image:canvas.toDataURL(`image/${format}`,format==='webp'?.92:undefined).split(',')[1],tiles:required.size,fallbacks:fallbackCount,contours};
+ },{scale,format,contourLevels:contourOutput?[800,1600,2400]:[]});
  const file=process.env.SPQR_RELIEF_OUTPUT?resolve(root,process.env.SPQR_RELIEF_OUTPUT):resolve(root,'assets/mediterranean-relief-main.png');
  await writeFile(file,Buffer.from(result.image,'base64'));
  console.log(`Wrote ${file} from ${result.tiles} bundled zoom-7 DEM tiles (${result.fallbacks} used zoom-6 parents).`);
+ if(contourOutput){
+  const target=resolve(root,contourOutput);
+  await writeFile(target,`// Generalized modern Mapzen/AWS elevation contours in the main map's SVG frame.\nexport default ${JSON.stringify(result.contours)};\n`);
+  console.log('Main contours',target,Object.entries(result.contours).map(([level,item])=>`${level}m: ${item.lines} lines, ${item.segments} segments, ${item.path.length} chars`).join('; '));
+ }
 }finally{await browser.close()}
