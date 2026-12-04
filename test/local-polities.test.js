@@ -17,6 +17,50 @@ test('Massilia is an independent city inside, not the owner of, Narbonensis', ()
   assert.equal(localEntityRevenue(state, 'caesar'), 0);
 });
 
+test('a stronger playable city can incorporate one smaller neighbor without claiming its theater',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'massilia');
+ const city=localEntity(state,'massilia'),target=localEntity(state,'generated:narbo'),theater=region(state,target.theater),owner=theater.owner,other=localEntity(state,'bibracte');
+ assert.equal(localContactQuote(state,target.id,state.player,'incorporation').ok,true);
+ assert.equal(localContactQuote(state,city.id,target.id,'incorporation').ok,false,'a nonplayer local council cannot direct incorporation');
+ target.seed=2000000000;
+ const opening=city.treasury,targetOpening=target.treasury;
+ assert.equal(offerLocalContact(state,target.id,state.player,'incorporation').ok,true);
+ assert.equal(city.treasury,opening-18);assert.equal(state.factions.massilia.treasury,city.treasury);
+ assert.equal(target.pending.escrow,15);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ for(let i=0;i<3;i++)tick(state);
+ assert.equal(target.lastOutcome.accepted,true);assert.equal(target.lastOutcome.payment,15);
+ assert.equal(target.controller,'massilia');assert.equal(target.legalSovereign,'massilia');
+ assert.equal(target.administrativeStatus,'integrated');assert.equal(target.treasury>=targetOpening+15,true);
+ assert.equal(theater.owner,owner);assert.equal(other.controller,other.id);
+ assert.equal(state.factions.massilia.treasury,city.treasury);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const before={city:city.treasury,site:target.treasury,food:city.food};
+ tick(state);
+ assert.deepEqual(target.lastCivicBudget.remitted,{treasury:2,food:1});
+ assert.equal(city.treasury>before.city,true);assert.equal(target.treasury>=before.site,true);
+ assert.equal(city.food>before.food,true);
+ assert.equal(theater.owner,owner);
+ assert.equal(state.mail?.messages?.some(letter=>letter.context?.kind==='local_contact_result'&&letter.context?.proposal==='incorporation'),true);
+});
+
+test('incorporation refusal and changed conditions refund the local payment, not the courier',()=>{
+ for(const changed of [false,true]){
+  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+  startLocalCampaign(state,'massilia');
+  const city=localEntity(state,'massilia'),target=localEntity(state,'generated:narbo'),owner=region(state,target.theater).owner;
+  target.seed=0;assert.equal(offerLocalContact(state,target.id,state.player,'incorporation').ok,true);
+  const paid=city.treasury;if(changed)target.population=city.population*2;
+  for(let i=0;i<3;i++){state.month++;advanceLocalEntities(state)}
+  assert.equal(target.lastOutcome.accepted,false);assert.equal(target.lastOutcome.refunded,15);
+  assert.equal(city.treasury,paid+15);assert.equal(state.factions.massilia.treasury,city.treasury);
+  assert.equal(target.controller,target.id);assert.equal(target.legalSovereign,target.id);
+  assert.equal(region(state,target.theater).owner,owner);
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ }
+});
+
 test('a threatened nonplayer city pays for its own defense envoy and gains finite siege aid',()=>{
  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),owner=region(state,city.theater).owner;
  state.relations[[city.id,peer.id].sort().join(':')]=30;
@@ -44,6 +88,74 @@ test('a threatened nonplayer city pays for its own defense envoy and gains finit
  assert.equal(region(state,city.theater).owner,owner);
 });
 
+test('a hard AI city funds a guard faction only when it can change a later defense decision',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),owner=region(state,city.theater).owner;
+ city.strategy=4;city.treasury=30;city.food=12;peer.ruler.personality='pragmatic';
+ const threshold=5+Math.min(10,peer.strategy)-6-10,key=[city.id,peer.id].sort().join(':');state.relations[key]=threshold-1;
+ state.armies.push({id:'faction-threat',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});state.wars.push([owner,'egypt']);
+ state.month=4;advanceLocalEntities(state);
+ assert.deepEqual([city.npcPeerFactionOffer.host,city.npcPeerFactionOffer.kind,city.npcPeerFactionOffer.remaining,city.treasury],[peer.id,'guards',2,24]);
+ assert.equal(city.npcPeerDefenseOffer,undefined,'a faction envoy reserves the diplomatic channel');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const forged=structuredClone(state);localEntity(forged,city.id).npcPeerFactionOffer.kind='war';
+ assert.equal(validPlayableCampaign(forged),false);
+ assert.ok(startupDiagnostics(forged).warnings.some(item=>item.code==='invalid-local-faction-envoy'));
+ state.month=5;advanceLocalEntities(state);assert.equal(city.npcPeerFactionOffer.remaining,1);
+ state.month=6;advanceLocalEntities(state);
+ assert.deepEqual(peer.civicCouncil.support,{from:city.id,until:state.year*12+state.month+12,amount:4,kind:'guards'});
+ assert.equal(state.relations[key],threshold-5);
+ const corruptSupport=structuredClone(state);localEntity(corruptSupport,peer.id).civicCouncil.support.from='__proto__';
+ assert.equal(validPlayableCampaign(corruptSupport),false);
+ assert.ok(startupDiagnostics(corruptSupport).warnings.some(item=>item.code==='invalid-local-council-support'));
+ const missingKind=structuredClone(state);localEntity(missingKind,peer.id).civicCouncil.support.kind='';
+ assert.equal(validPlayableCampaign(missingKind),false);
+ const unsupported=structuredClone(state);delete localEntity(unsupported,peer.id).civicCouncil.support;
+ for(const month of [7,8,9]){state.month=month;unsupported.month=month;advanceLocalEntities(state);advanceLocalEntities(unsupported)}
+ assert.equal(city.lastNpcDefenseOutcome.accepted,true);
+ assert.equal(localEntity(unsupported,city.id).lastNpcDefenseOutcome.accepted,false);
+ assert.equal(city.peerDefenseRights[peer.id],peer.peerDefenseRights[city.id]);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('a hard AI city backs merchants only for an otherwise refused food compact',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),key=[city.id,peer.id].sort().join(':');
+ city.strategy=4;city.treasury=30;city.food=3;peer.ruler.personality='pragmatic';state.relations[key]=-6;
+ state.month=5;advanceLocalEntities(state);
+ assert.deepEqual([city.npcPeerFactionOffer?.host,city.npcPeerFactionOffer?.kind,city.treasury],[peer.id,'merchants',24]);
+ for(const month of [6,7]){state.month=month;advanceLocalEntities(state)}
+ assert.equal(peer.civicCouncil.support.kind,'merchants');
+ const unsupported=structuredClone(state);delete localEntity(unsupported,peer.id).civicCouncil.support;
+ for(const month of [8,9,10]){state.month=month;unsupported.month=month;advanceLocalEntities(state);advanceLocalEntities(unsupported)}
+ assert.equal(city.lastNpcPeerTradeOutcome.accepted,true);
+ assert.equal(localEntity(unsupported,city.id).lastNpcPeerTradeOutcome.accepted,false);
+ assert.ok(city.peerTradeRights[peer.id]>state.year*12+state.month);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('an occupied neighbor refuses an AI faction envoy and returns its held funds',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+ city.strategy=4;city.treasury=30;city.food=3;peer.ruler.personality='pragmatic';state.relations[[city.id,peer.id].sort().join(':')]=-6;
+ state.month=5;advanceLocalEntities(state);assert.equal(city.npcPeerFactionOffer.kind,'merchants');
+ peer.controller='caesar';city.strategy=2;
+ for(const month of [6,7]){state.month=month;advanceLocalEntities(state)}
+ assert.equal(city.lastNpcFactionOutcome.accepted,false);assert.equal(city.lastNpcFactionOutcome.amount,0);
+ assert.equal(city.treasury,28,'only the courier fee remains spent');
+ assert.equal(peer.civicCouncil.support,undefined);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('expert city diplomacy plans with a smaller council while hard AI skips an unviable patronage',()=>{
+ const setup=difficulty=>{
+  const state=configureStartingDifficulty(newGame('caesar'),difficulty,false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+  city.strategy=3;city.treasury=30;city.food=3;peer.ruler.personality='pragmatic';state.relations[[city.id,peer.id].sort().join(':')]=-6;state.month=5;
+  return {state,city,peer};
+ };
+ const hard=setup('hard');advanceLocalEntities(hard.state);assert.equal(hard.city.npcPeerFactionOffer,undefined);
+ const expert=setup('expert');advanceLocalEntities(expert.state);assert.equal(expert.city.npcPeerFactionOffer?.kind,'merchants');
+ const hopeless=setup('expert');hopeless.state.relations[[hopeless.city.id,hopeless.peer.id].sort().join(':')]=-20;
+ advanceLocalEntities(hopeless.state);assert.equal(hopeless.city.npcPeerFactionOffer,undefined,'backing that cannot overcome the trust gap is not purchased');
+});
+
 test('an AI city defense envoy can be refused after a neighbor loses autonomy',()=>{
  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia'),owner=region(state,city.theater).owner;
  state.relations[[city.id,peer.id].sort().join(':')]=30;
@@ -69,7 +181,10 @@ test('a neutral visiting army does not create a false city defense emergency',()
  state.armies.push({id:'neutral-visitor',owner:'egypt',region:city.theater,men:4000,move:null,siege:null});
  state.month=4;advanceLocalEntities(state);
  assert.equal(city.npcPeerDefenseOffer,undefined);
- state.wars.push([owner,'egypt']);advanceLocalEntities(state);
+ state.wars.push([owner,'egypt']);city.access.egypt=state.year*12+state.month+2;advanceLocalEntities(state);
+ assert.equal(city.npcPeerDefenseOffer,undefined,'a locally invited army is not a defense emergency');
+ assert.equal(city.npcProtectorateOffer,undefined,'a locally invited army does not justify a protection petition');
+ delete city.access.egypt;advanceLocalEntities(state);
  assert.equal(city.npcPeerDefenseOffer?.remaining,2);
 });
 
@@ -88,6 +203,17 @@ test('two nonplayer cities negotiate food trade and settle a finite quarterly sh
  const baselineCity=localEntity(noTrade,city.id),baselinePeer=localEntity(noTrade,peer.id);
  assert.deepEqual([city.food,city.treasury,peer.food,peer.treasury],[baselineCity.food+2,baselineCity.treasury-3,baselinePeer.food-2,baselinePeer.treasury+3]);
  assert.deepEqual([city.lastNpcPeerTradeShipment.host,city.lastNpcPeerTradeShipment.food,city.lastNpcPeerTradeShipment.price],[peer.id,2,3]);
+});
+
+test('a hungry nonplayer city still buys food after a full turn without spending on a friendly host garrison',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273}),city=localEntity(state,'generated:narbo'),peer=localEntity(state,'massilia');
+ city.food=0;city.treasury=20;state.relations[[city.id,peer.id].sort().join(':')]=30;state.month=4;
+ const startingMilitia=city.militia;
+ for(let month=5;month<=7;month++)tick(state);
+ assert.equal(state.month,7);
+ assert.equal(city.militia,startingMilitia,'the host army did not consume a false local defense budget');
+ assert.equal(city.lastNpcPeerTradeOutcome?.accepted,true);
+ assert.ok(city.peerTradeRights?.[peer.id]>state.year*12+state.month);
 });
 
 test('an occupied city cannot deliver food to a nonplayer buyer after the envoy travels',()=>{

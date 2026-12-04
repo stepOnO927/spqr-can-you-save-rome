@@ -29,7 +29,7 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
       const row = document.createElement('div'); row.className = 'route-choice';
       const recommended = index === 0 && ['legal', 'treaty', 'supply_risk'].includes(route.status);
       const label = document.createElement('strong'); label.textContent = `${recommended ? (zh ? '推荐 · ' : 'RECOMMENDED · ') : ''}${route.nodes.map(name).join(' → ')}`; row.append(label);
-      const detail = document.createElement('p'); detail.textContent = `${statusText[route.status]} · ${zh ? '约' : 'about '}${route.months}${zh ? '个月' : ' months'}${route.seaCost ? ` · ${zh ? '预计海运' : 'estimated sea transport'} ${route.seaCost}` : ''}`; row.append(detail);
+      const detail = document.createElement('p'); detail.textContent = `${statusText[route.status]} · ${zh ? '约' : 'about '}${route.brief?.marchSupply?.projectedMonths??route.months}${zh ? '个月' : ' months'}${route.seaCost ? ` · ${zh ? '预计海运' : 'estimated sea transport'} ${route.seaCost}` : ''}`; row.append(detail);
       const brief=route.brief;
       const stagingInputs=[];
       if(brief){
@@ -42,7 +42,7 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         line(zh?'已知集结候选点':'Known staging candidates',brief.staging.length?brief.staging.map(point=>`${name(point.theater)} (${zh?'己方当前补给':'current own supply'}: ${supplyLabel[point.currentSupply]||point.currentSupply}; ${zh?'预计驻军人数':'projected troops'} ${point.projectedLoad.toLocaleString()} / ${zh?'当前容量':'current capacity'} ${point.currentCapacity.toLocaleString()}${point.kind==='depot'?`; ${zh?'仓库存粮':'depot food'} ${point.storedFood}`:''}; ${zh?'抵达时重新核实':'rechecked on arrival'})`).join(' · '):(zh?'未发现已整合战区或有粮仓库':'No integrated theater or stocked depot found'));
         const staging=brief.staging.filter(point=>route.nodes.slice(1,-1).includes(point.theater));
         if(staging.length){const choices=document.createElement('fieldset');choices.className='route-staging';const legend=document.createElement('legend');legend.textContent=zh?'选择途中停靠据点（抵达后等待继续命令）':'Pause at staging points (resume by order after arrival)';choices.append(legend);for(const point of staging){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=point.theater;label.append(input,document.createTextNode(` ${name(point.theater)}${point.kind==='depot'?` · ${zh?'存粮':'food'} ${point.storedFood}`:''}`));choices.append(label);stagingInputs.push(input)}dossier.append(choices)}
-        line(zh?'计划停靠战区':'Planned theater stops',brief.stops.map(stop=>`${name(stop.theater)} (${stop.months}${zh?'个月':' months'}${stop.sea?zh?'，海路':', sea':''}；${zh?'公布的基础补给上限':'published baseline capacity'} ${stop.baselineSupply.toLocaleString()})`).join(' → '));
+        line(zh?'计划停靠战区':'Planned theater stops',brief.stops.map((stop,index)=>`${name(stop.theater)} (${brief.marchSupply?.legs?.[index]?.months??stop.months}${zh?'个月':' months'}${stop.sea?zh?'，海路':', sea':''}；${zh?'公布的基础补给上限':'published baseline capacity'} ${stop.baselineSupply.toLocaleString()})`).join(' → '));
         line(zh?'己方前沿据点':'Own forward outposts',brief.outposts.length?brief.outposts.map(post=>`${name(post.theater)} · ${post.entityId} (${zh?'等级':'level'} ${post.level}；${zh?'存粮':'stored food'} ${post.storedFood})`).join(' · '):(zh?'本路线没有己方据点':'No own outpost on this route'));
         const alongRoute=brief.outposts.filter(post=>route.nodes.slice(1).includes(post.theater));
         if(alongRoute.length){
@@ -62,6 +62,11 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         const administrativeStatus={occupied:zh?'军事占领':'Military occupation',administered:zh?'已设行政机构，仍待整合':'Administered, not integrated',disputed:zh?'主权争议':'Disputed'};
         line(zh?'己控地区行政责任':'Administration of own controlled theaters',brief.administration.length?brief.administration.map(item=>`${name(item.theater)} · ${administrativeStatus[item.status]||item.status}`).join(' · '):(zh?'路线上的己控战区已整合，或无己控战区':'Own controlled theaters on this route are integrated, or none are present'));
         line(zh?'补给需求':'Supply requirement',zh?`${brief.armyMen.toLocaleString()} 人；前沿仓库每月最低 ${brief.monthlyDepotFood} 粮；本方现有粮食 ${brief.factionFood}；预计海运国库 ${brief.seaCost}`:`${brief.armyMen.toLocaleString()} soldiers; forward depot minimum ${brief.monthlyDepotFood} food per month; faction food ${brief.factionFood}; estimated sea transport ${brief.seaCost} treasury`);
+        const march=brief.marchSupply;
+        if(march){
+          line(zh?'随军口粮':'Carried march provisions',zh?`${march.carriedProvisions} / ${march.carryingCapacity}；按当前军力、路线及预计季节，全程约需 ${march.projectedFood}${march.uncertainFood?' 以上':''} 粮、${march.projectedMonths} 个月。每段出发时仍可补给，天气与战况可能改变需求。`:`${march.carriedProvisions} / ${march.carryingCapacity}; current troop strength, route and projected seasons suggest ${march.projectedFood}${march.uncertainFood?' or more':''} food over ${march.projectedMonths} months. Resupply may be available before each leg; weather and combat can change demand.`);
+          line(zh?'逐段口粮估算':'Food by march leg',march.legs.map(leg=>`${name(leg.theater)} · ${leg.food??(zh?'季节阻断':'seasonally blocked')} ${leg.food===null?'':zh?'粮':'food'} / ${leg.months}${zh?'个月':' months'}${leg.weather?` · ${leg.weather}`:''}`).join(' → '));
+        }
         const destinationSupply=brief.destinationSupply;
         if(destinationSupply?.status==='maritime_supply'){
           const route=(destinationSupply.seaRoute||[destinationSupply.staging,brief.objective].filter(Boolean)).map(name).join(' → ');
@@ -71,7 +76,7 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         else if(['partial','cut_off'].includes(destinationSupply?.status))line(zh?'当前己控目的地补给':'Current own destination supply',destinationSupply.status==='cut_off'?(zh?'补给线当前中断':'Supply line currently cut'):(zh?'当前补给不足':'Supply currently strained'));
         const accessLabel={legal:zh?'按报告可通行':'reported legal',treaty:zh?'依条约通行':'treaty',unconfirmed:zh?'控制未知':'unconfirmed',requires_permission:zh?'需取得通行权':'permission needed'};
         line(zh?'逐段政治通行':'Political access by leg',brief.politicalAccess.map(leg=>`${name(leg.theater)} · ${accessLabel[leg.status]||leg.status}`).join(' → '));
-        const riskLabel={requires_permission:zh?'通行权不足':'access required',unconfirmed:zh?'控制报告不足':'control unconfirmed',supply:zh?'基准补给容量可能不足':'baseline supply may be strained',destination_supply:zh?'己控目的地当前补给不足或中断':'own destination supply currently strained or cut off',support_unconfirmed:zh?'外国地方补给未经核实':'foreign local support unconfirmed',sea:zh?'海运耗时并收费':'sea travel takes time and funds',transport:zh?'现有国库不足海运':'treasury below estimated sea cost'};
+        const riskLabel={requires_permission:zh?'通行权不足':'access required',unconfirmed:zh?'控制报告不足':'control unconfirmed',supply:zh?'基准补给容量可能不足':'baseline supply may be strained',destination_supply:zh?'己控目的地当前补给不足或中断':'own destination supply currently strained or cut off',support_unconfirmed:zh?'外国地方补给未经核实':'foreign local support unconfirmed',sea:zh?'海运耗时并收费':'sea travel takes time and funds',transport:zh?'现有国库不足海运':'treasury below estimated sea cost',carried_provisions:zh?'现有随军口粮不足第一段，出发时须补粮':'carried provisions below first-leg estimate; resupply before departure',season_blocked:zh?'预计季节可能封闭山口':'projected season may close the pass'};
         line(zh?'已知风险':'Known risks',brief.risk.length?brief.risk.map(item=>`${item.theater?name(item.theater)+' · ':''}${riskLabel[item.kind]||item.kind}`).join('；'):(zh?'当前报告未显示特殊风险；途中仍须重新核实':'No special risk in current reports; each leg is checked again en route'));
         row.append(dossier);
       }

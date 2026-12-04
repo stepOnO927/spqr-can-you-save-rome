@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
-import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
+import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,CITY_HINTERLAND_CHANCES,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
 import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork,strongmanIndependenceAssessment,attemptStrongmanIndependence,strongmanFactionEconomy,strongmanReconciliationQuote,offerStrongmanReconciliation} from '../local-polities.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-merge-1';
@@ -17,7 +17,8 @@ import {mailboxHtml} from '../mail-ui.js';
 
 const start=(mode,seed)=>configureStartingDifficulty(newGame('caesar'),mode,false,{localSeed:seed});
 const generated=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.procedural&&!entity.proceduralVillage&&!entity.proceduralNomad&&!entity.proceduralWilderness);
-const villages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralVillage&&!entity.proceduralIndependentVillage);
+const villages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralVillage&&!entity.proceduralIndependentVillage&&!entity.proceduralCityVillage);
+const cityVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralCityVillage);
 const independentVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralIndependentVillage);
 
 test('Edessa vicinity is a seeded fictional candidate with distinct authority and sourced regional context',()=>{
@@ -46,6 +47,17 @@ test('Edessa vicinity is a seeded fictional candidate with distinct authority an
   previous=power;
  }
  assert.ok(previous);
+});
+
+test('Illyricum and Media wilderness retain sourced regional anchors without claiming historical terrain',()=>{
+ const sites=generatedWildernessSites(33,new Set(['illyricum','media']));
+ assert.equal(sites.length,2);
+ const byTheater=Object.fromEntries(sites.map(site=>[site.theater,site]));
+ assert.equal(byTheater.illyricum.contextSource,'https://topostext.org/place/435165USal');
+ assert.match(byTheater.illyricum.description[0],/Salona.*fictional gameplay estimates/);
+ assert.equal(byTheater.media.contextSource,'https://www.iranicaonline.org/articles/ecbatana/');
+ assert.match(byTheater.media.description[0],/Ecbatana.*fictional gameplay assumptions/);
+ for(const site of sites){assert.equal(site.historical,false);assert.equal(site.spatialAccuracy,'fictional_approximate_point');assert.equal(site.maxFootholdLevel,site.theater==='media'?0:1)}
 });
 
 test('regional weights vary seeded polity, village, and wilderness density without fixing any one opening',()=>{
@@ -184,6 +196,44 @@ test('strongman dependent villages draw bounded local resources without weakenin
  assert.ok(reserves.size>=3&&surpluses.size===2&&treasuries.size>=2);
 });
 
+test('city hinterland villages are seeded, bounded, and grow with difficulty without annexing a theater',()=>{
+ const modes=['travel','beginner','standard','hard','expert'];
+ const counts=Object.fromEntries(modes.map(mode=>[mode,new Set()]));
+ for(let seed=1;seed<=48;seed++){
+  let previous=new Map();
+  for(const mode of modes){
+   const state=start(mode,seed),cities=state.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.type==='city_state'&&entity.controller===entity.id);
+   const samples=generatedCityHinterlands(seed,mode,cities,state.year),villageSites=cityVillages(state);
+   assert.equal(villageSites.length,samples.length);
+   assert.equal(state.world.localGeneration.cityVillageCount,samples.length);
+   assert.equal(state.world.localGeneration.version,5);
+   assert.equal(new Set(villageSites.map(site=>site.name[0])).size,villageSites.length);
+   counts[mode].add(villageSites.filter(site=>site.sponsor==='massilia').length);
+   for(const village of villageSites){
+    const city=localEntity(state,village.sponsor),region=state.regions.find(item=>item.id===village.theater),prior=previous.get(village.id);
+    assert.equal(city?.type,'city_state');assert.equal(village.controller,city.id);assert.equal(village.legalSovereign,city.id);
+    assert.equal(village.lastHostOwner,region.owner);assert.equal(village.lastPatronController,city.id);
+    assert.equal(village.historical,false);assert.equal(village.spatialAccuracy,'fictional_approximate_point');
+    assert.ok(village.village.population>=100&&village.village.population<=city.population);
+    assert.ok(village.village.storedFood>=village.village.foodNeed*2&&village.village.storedFood<=12);
+    assert.ok(village.village.foodProduction>village.village.foodNeed);
+    assert.ok(village.militia<=village.village.population/4);
+    if(prior)for(const key of ['population','foodProduction','storedFood'])assert.ok(village.village[key]>=prior.village[key],`${village.id} ${key} fell at ${mode}`);
+    if(prior)for(const key of ['treasury','militia'])assert.ok(village[key]>=prior[key],`${village.id} ${key} fell at ${mode}`);
+   }
+   for(const id of previous.keys())assert.ok(villageSites.some(site=>site.id===id),`${id} disappeared at ${mode}`);
+   previous=new Map(villageSites.map(site=>[site.id,site]));
+   assert.equal(inspectState(state).filter(f=>['invalid-local-controller','invalid-generated-city-village','invalid-generated-city-village-count'].includes(f.code)).length,0);
+  }
+ }
+ assert.ok(counts.travel.has(0)&&counts.travel.has(1));
+ assert.ok(counts.expert.has(1)&&counts.expert.has(2));
+ assert.deepEqual(CITY_HINTERLAND_CHANCES.expert,[1,.7]);
+ const original=start('expert',9),saved=upgradeSave(structuredClone(original));
+ assert.deepEqual(cityVillages(saved),cityVillages(original));
+ const legacy=newGame('caesar');assert.equal(cityVillages(upgradeSave(structuredClone(legacy))).length,0);
+});
+
 test('difficulty raises generated polity counts and coherent population, militia and resource bands',()=>{
  const modes=['travel','beginner','standard','hard','expert'];
  for(const seed of [1,42,305419896,4000000000]){
@@ -252,7 +302,9 @@ test('higher council skill weighs local strength and nearby military pressure in
 
 test('capable local councils spend their own reserves to mobilize under a stronger nearby army',()=>{
  const s=start('expert',9),e=generated(s)[0];e.strategy=5;e.treasury=Math.max(20,e.treasury);e.food=Math.max(10,e.food);
- s.armies.push({owner:'caesar',region:e.theater,men:e.militia*3,move:null});s.month=3;
+ const host=s.regions.find(region=>region.id===e.theater).owner,enemy=s.wars.find(war=>war.includes(host))?.find(actor=>actor!==host);
+ assert.ok(enemy,'the fixture has a real enemy of the host');
+ s.armies.push({owner:enemy,region:e.theater,men:e.militia*3,move:null});s.month=3;
  const before={militia:e.militia,treasury:e.treasury,food:e.food};advanceLocalEntities(s);
  assert.ok(e.militia>before.militia);assert.ok(e.militia<=Math.floor(e.population*.22));
  assert.equal(e.treasury,before.treasury-4);assert.equal(e.food,before.food-2);
@@ -261,6 +313,21 @@ test('capable local councils spend their own reserves to mobilize under a strong
  assert.deepEqual({militia:e.militia,treasury:e.treasury,food:e.food},after);
  e.strategy=1;advanceLocalEntities(s);
  assert.deepEqual({militia:e.militia,treasury:e.treasury,food:e.food},after);
+});
+
+test('local councils distinguish the host, a neutral visitor and an invited garrison from a hostile army',()=>{
+ const s=start('expert',9),e=localEntity(s,'generated:narbo'),host=s.regions.find(region=>region.id===e.theater).owner;
+ assert.ok(e);e.strategy=5;e.treasury=Math.max(20,e.treasury);e.food=Math.max(10,e.food);
+ s.armies=s.armies.filter(army=>army.region!==e.theater);
+ const visitor={id:'local-threat-fixture',owner:host,region:e.theater,men:e.militia*3,move:null};s.armies.push(visitor);
+ const baseline=e.militia;
+ s.month=3;advanceLocalEntities(s);assert.equal(e.militia,baseline,'host troops do not trigger local mobilization');
+ visitor.owner='egypt';s.month=6;advanceLocalEntities(s);assert.equal(e.militia,baseline,'a neutral army in the broad theater is not assumed to besiege the site');
+ visitor.owner='senate';e.access.senate=s.year*12+10;s.month=9;advanceLocalEntities(s);
+ assert.equal(e.militia,baseline,'an invited garrison remains permitted despite the host war');
+ s.month=12;advanceLocalEntities(s);
+ assert.ok(e.militia>baseline,'expired local permission exposes a hostile army');
+ assert.deepEqual(e.lastMobilized,{year:s.year,month:12});
 });
 
 test('a well funded council can improve its fort once in a quiet year',()=>{
@@ -810,6 +877,7 @@ test('a threatened autonomous polity can seek a funded nonplayer protector witho
  const theater=s.regions.find(region=>region.id===entity.theater),host='senate',threat=Object.keys(s.factions).find(id=>id!==host&&id!==s.player);
  const originalTitle=entity.legalSovereign;
  theater.owner=host;entity.strategy=5;entity.treasury=20;s.factions[host].treasury=40;s.factions[host].stability=80;
+ for(const peer of theater.localEntities||[])if(peer.id!==entity.id&&peer.historical)peer.strategy=1;
  s.localDiscovery[host][entity.id]={level:LOCAL_DISCOVERY_LEVELS.identified,year:s.year,month:s.month,source:'frontier'};
  s.armies=s.armies.filter(army=>army.region!==entity.theater);
  s.armies.push({id:'test-local-threat',owner:threat,region:entity.theater,men:entity.militia+10000,morale:80,skill:2,experience:1,move:null,siege:null});
@@ -826,7 +894,7 @@ test('a threatened autonomous polity can seek a funded nonplayer protector witho
  s.month=7;advanceLocalEntities(s);
  assert.equal(entity.npcProtectorateOffer,null);assert.equal(entity.overlord,host);assert.equal(entity.controller,entity.id);
  assert.equal(entity.legalSovereign,originalTitle);assert.equal(s.factions[host].treasury,before.host-6);
- assert.equal(entity.treasury,before.local+6);assert.equal(entity.lastNpcProtectorateOutcome.accepted,true);
+ assert.equal(entity.treasury,before.local+6-(entity.npcPeerFactionOffer?6:0),'a separate council envoy spends its own funds after the protection payment');assert.equal(entity.lastNpcProtectorateOutcome.accepted,true);
  assert.ok(!s.log.some(item=>item.en?.includes(entity.name[0])),'hidden nonplayer business stays out of the player chronicle');
  assert.equal(localEntity(upgradeSave(structuredClone(s)),entity.id).overlord,host);
  entity.lastNpcProtectorateAt.month=13;

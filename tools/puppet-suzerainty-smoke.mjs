@@ -38,6 +38,7 @@ try {
   await page.waitForURL('**/map-lab/');
   await page.locator('#map-mode').selectOption('suzerainty');
   assert.equal(await page.locator('#map-mode').inputValue(),'suzerainty');
+  assert.match(await page.locator('#map-mode-note').innerText(),/浅金色为已知的间接附属国/);
   await page.locator('#return-campaign').click();
   await page.waitForURL('http://127.0.0.1:5173/');
   await page.locator('[data-tab="government"]').click();

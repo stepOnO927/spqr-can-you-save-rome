@@ -2,6 +2,7 @@ import {ROUTES,REGIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {armyExpeditionSupply} from './expedition-supply.js';
+import {estimateMarchEdge,MARCH_CONFIG} from './march-geography.js';
 
 const graph = new Map();
 for (const [from, to, type] of ROUTES) {
@@ -64,6 +65,25 @@ export function expeditionBrief(state,armyId,route){
   }
  }
  const risk=[];
+ // Project the ordinary march on the published route graph. Later weather,
+ // battles and road improvements can change this estimate; no foreign stores
+ // or hidden control are inspected. The army's carried food is saved state.
+ let elapsed=0,projectedFood=0,uncertainFood=false;
+ const marchLegs=(route.legs||[]).map(leg=>{
+  const month=(state.month-1+elapsed)%12+1;
+  const estimate=estimateMarchEdge({...state,month},army,leg.from,leg.to);
+  const months=estimate?.months??leg.months;
+  elapsed+=months;
+  if(estimate?.food)projectedFood+=estimate.food;
+  else uncertainFood=true;
+  return {theater:leg.to,months,food:estimate?.food??null,km:estimate?.km??null,weather:estimate?.season?.warning||null,blocked:estimate?.blocked||null};
+ });
+ const carryingCapacity=Math.ceil(army.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
+ const carriedProvisions=Math.max(0,Math.min(carryingCapacity,Math.floor(Number.isFinite(army.provisions)?army.provisions:carryingCapacity)));
+ const firstLegFood=marchLegs[0]?.food??null;
+ const marchSupply={carriedProvisions,carryingCapacity,projectedFood,uncertainFood,projectedMonths:elapsed,legs:marchLegs};
+ if(firstLegFood!==null&&carriedProvisions<firstLegFood)risk.push({theater:marchLegs[0].theater,kind:'carried_provisions'});
+ for(const leg of marchLegs)if(leg.blocked)risk.push({theater:leg.theater,kind:'season_blocked'});
  for(const leg of route.legs||[]){
   if(leg.status==='requires_permission'||leg.status==='unconfirmed')risk.push({theater:leg.to,kind:leg.status});
   if(leg.supplyRisk)risk.push({theater:leg.to,kind:'supply'});
@@ -76,7 +96,7 @@ export function expeditionBrief(state,armyId,route){
  if(['partial','cut_off'].includes(destinationSupply?.status))risk.push({theater:objective,kind:'destination_supply'});
  return {objective:route.nodes.at(-1),homeBase:home,staging,outposts,administration,
   stops:(route.legs||[]).map(leg=>({theater:leg.to,months:leg.months,sea:leg.sea,reportedOwner:reported(leg.to),baselineSupply:(openingSupply.get(leg.to)||0)*1000})),
-  monthlyDepotFood:Math.max(1,Math.ceil(army.men/5000)),armyMen:army.men,
+  monthlyDepotFood:Math.max(1,Math.ceil(army.men/5000)),armyMen:army.men,marchSupply,
   factionFood:state.factions[actor].food,seaCost:route.seaCost,destinationSupply,
   politicalAccess:(route.legs||[]).map(leg=>({theater:leg.to,reportedOwner:reported(leg.to),status:leg.status})),
   risk};

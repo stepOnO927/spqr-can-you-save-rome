@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,issueMilitaryOrder} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
-import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,localPeerFactionOffer,peerTradeTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
+import {playableLocalCities,startLocalCampaign,localCampaignCity,localRecruit,incorporatedMusterQuote,musterIncorporatedGuard,localTradeOffer,localTradePartners,localPeerCities,localPeerTradeOffer,localPeerAidOffer,localPeerGiftOffer,localPeerDefenseOffer,localPeerFactionOffer,peerTradeTrustNeeded,peerDefenseTrustNeeded,localProtectionOffer,localIndependenceOffer,advanceLocalCampaign,reconcileLocalCampaignRuler,reconcileLocalCampaignOfficers,hireLocalOfficer,localOfficerActive} from '../local-campaign.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {assignSuccession} from '../characters.js';
 import {localCareerPortraitUrl,localCivicOfficePosition,localRulerPortraitUrl} from '../local-ruler-portrait.js';
@@ -14,9 +14,79 @@ import {validPlayableCampaign} from '../local-campaign-save.js';
 import {importSaves} from '../save-transfer.js';
 import {localCouncilHtml} from '../local-campaign-ui.js';
 import {captureOwnOrders,ownOrderUpdates,formatOwnOrder} from '../map-lab/turn-report.js';
-import {localEntity,advanceLocalEntities,advanceLocalTrade,advanceLocalCivicEconomy,besiegeLocalEntity} from '../local-polities.js';
+import {localEntity,offerLocalContact,advanceLocalEntities,advanceLocalTrade,advanceLocalCivicEconomy,besiegeLocalEntity} from '../local-polities.js';
+import {villageProjectQuote,startVillageProject,villageFoodQuote,takeVillageFood,advanceVillages} from '../local-villages.js';
 
 const opening=(difficulty='standard')=>{const state=configureStartingDifficulty(newGame('caesar'),difficulty,false,{localSeed:2});const city=playableLocalCities(state).find(entity=>entity.procedural);assert.ok(city);const host=state.regions.find(region=>region.id===city.theater);const owner=host.owner;startLocalCampaign(state,city.id);return {state,city,host,owner}};
+
+test('a player-controlled generated city does not send NPC offers or spend on autonomous defense',()=>{
+ const {state,city,owner}=opening('expert');
+ city.strategy=5;city.food=30;city.treasury=40;city.fort=0;
+ for(const court of Object.values(state.factions))court.food=100;
+ state.factions[owner].food=10;state.factions[owner].treasury=40;
+ state.localDiscovery[owner][city.id]={level:3,year:state.year,month:state.month,source:'frontier'};
+ state.month=4;advanceLocalEntities(state);
+ assert.equal(city.npcTradeOffer,undefined);
+ assert.equal(city.npcProtectorateOffer,undefined);
+ state.month=12;advanceLocalEntities(state);
+ assert.equal(city.lastFortified,undefined);
+ assert.equal(city.fort,0);
+});
+
+test('a playable city may build and buy finite food in its own hinterland without taking the host theater',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:9}),city=localEntity(state,'massilia');
+ const village=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.proceduralCityVillage&&site.sponsor===city.id);
+ assert.ok(village);startLocalCampaign(state,city.id);
+ const host=state.regions.find(region=>region.id===city.theater),originalOwner=host.owner;
+ state.factions[city.id].treasury=50;state.factions[city.id].food=20;city.treasury=50;city.food=20;
+ assert.equal(villageProjectQuote(state,village.id,'granary').ok,true);
+ assert.equal(startVillageProject(state,village.id,'granary').ok,true);
+ assert.equal(state.factions[city.id].treasury,42);assert.equal(city.treasury,42);
+ assert.equal(state.factions[city.id].food,18);assert.equal(city.food,18);
+ const quote=villageFoodQuote(state,village.id),localFood=village.village.storedFood;
+ assert.equal(quote.ok,true);assert.ok(quote.food<=localFood-village.village.foodNeed*2);
+ assert.equal(takeVillageFood(state,village.id).ok,true);
+ assert.equal(village.village.storedFood,localFood-quote.food);
+ assert.equal(state.factions[city.id].food,18+quote.food);assert.equal(city.food,state.factions[city.id].food);
+ assert.equal(city.treasury,state.factions[city.id].treasury);
+ assert.equal(host.owner,originalOwner);
+ village.village.market=1;
+ const treasuryBeforeBudget=city.treasury;
+ advanceLocalCivicEconomy(state);
+ assert.equal(city.lastCivicBudget.hinterlandRevenue,1);
+ assert.equal(city.treasury,treasuryBeforeBudget+city.lastCivicBudget.tax+1-city.lastCivicBudget.upkeep);
+ host.owner=originalOwner==='caesar'?'senate':'caesar';
+ advanceVillages(state);
+ assert.equal(village.controller,city.id);assert.equal(village.legalSovereign,city.id);
+ assert.equal(village.lastHostOwner,host.owner);
+ city.controller=originalOwner;advanceVillages(state);
+ assert.equal(village.controller,originalOwner);assert.equal(village.legalSovereign,city.id);
+ assert.equal(village.administrativeStatus,'occupied');
+ assert.equal(villageFoodQuote(state,village.id).reason,'control');
+ assert.equal(inspectState(state).filter(f=>['invalid-generated-city-village','invalid-local-controller'].includes(f.code)).length,0);
+ const saved=upgradeSave(structuredClone(state));
+ assert.deepEqual(localEntity(saved,village.id),village);
+});
+
+test('an incorporated local guard can be mustered into a real field army without creating soldiers or theater title',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'massilia');
+ const city=localEntity(state,'massilia'),site=localEntity(state,'generated:narbo'),theater=state.regions.find(region=>region.id===site.theater),owner=theater.owner;
+ assert.equal(incorporatedMusterQuote(state,site.id).ok,false);
+ site.seed=2000000000;assert.equal(offerLocalContact(state,site.id,state.player,'incorporation').ok,true);
+ for(let month=0;month<3;month++)tick(state);
+ assert.equal(site.lastOutcome.accepted,true);
+ const army=state.armies.find(unit=>unit.owner===state.player&&unit.region===site.theater&&!unit.move),before={militia:site.militia,food:site.food,treasury:state.factions.massilia.treasury,men:army.men};
+ assert.equal(incorporatedMusterQuote(state,site.id).ok,true);
+ assert.equal(musterIncorporatedGuard(state,site.id).ok,true);
+ assert.equal(site.militia,before.militia-100);assert.equal(site.food,before.food-2);
+ assert.equal(army.men,before.men+100);assert.equal(state.factions.massilia.treasury,before.treasury-4);
+ assert.equal(city.treasury,state.factions.massilia.treasury);assert.equal(theater.owner,owner);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ site.militia=299;assert.equal(incorporatedMusterQuote(state,site.id).reason,'local_reserve');
+ const blocked=localEntity(state,'bibracte');blocked.controller='massilia';blocked.legalSovereign='massilia';blocked.administrativeStatus='integrated';blocked.incorporatedAt={actor:'massilia',year:state.year,month:state.month,previousTitle:blocked.id};
+ assert.equal(incorporatedMusterQuote(state,blocked.id).reason,'military_route_closed');
+});
 
 test('a playable city has two saved, local council officers in the character system',()=>{
  const {state,city,host,owner}=opening(),ids=[];
@@ -396,7 +466,7 @@ test('funding a neighboring merchant faction changes a later trade decision but 
  assert.equal(validPlayableCampaign(forged),false);
  tick(state);assert.equal(peer.civicCouncil.support,undefined);
  tick(state);
- assert.deepEqual(peer.civicCouncil.support,{from:city.id,until:state.year*12+state.month+12,amount:4});
+ assert.deepEqual(peer.civicCouncil.support,{from:city.id,until:state.year*12+state.month+12,amount:4,kind:'merchants'});
  assert.equal(state.relations[key],baseNeeded-3);
  assert.ok(state.relations[key]<baseNeeded);
  assert.ok(state.relations[key]>=peerTradeTrustNeeded(peer,city.id,state));
@@ -404,11 +474,47 @@ test('funding a neighboring merchant faction changes a later trade decision but 
  assert.ok(receivedMail(state).some(letter=>letter.context?.kind==='local_peer_faction_result'&&letter.context.accepted&&letter.context.amount===4));
  assert.match(localCouncilHtml(state),/Backed merchant council/);
  assert.equal(localPeerFactionOffer(state,peer.id),false,'active foreign backing cannot be stacked');
+ const olderSave=structuredClone(state);delete localEntity(olderSave,peer.id).civicCouncil.support.kind;
+ delete olderSave.localCampaign.peerContacts[peer.id].faction;
+ assert.equal(validPlayableCampaign(olderSave),true,'an older merchant-council save needs no new discriminator');
+ assert.ok(peerTradeTrustNeeded(localEntity(olderSave,peer.id),city.id,olderSave)<baseNeeded);
  assert.equal(localPeerTradeOffer(state,peer.id),true);
  tick(state);tick(state);
  assert.ok(city.peerTradeRights?.[peer.id]>state.year*12+state.month);
  const expired=structuredClone(state);expired.year+=2;
  assert.equal(peerTradeTrustNeeded(localEntity(expired,peer.id),city.id,expired),baseNeeded);
+});
+
+test('a neighboring guard council can favor defense without granting a pact or trade influence',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const city=localCampaignCity(state),peer=localPeerCities(state).find(item=>item.id==='massilia'),key=[city.id,peer.id].sort().join(':');
+ peer.ruler.personality='pragmatic';
+ const baseNeeded=peerDefenseTrustNeeded(peer);state.relations[key]=baseNeeded+1;
+ state.factions[city.id].treasury=30;city.treasury=30;
+ assert.match(localCouncilHtml(state),/BACK GUARD COUNCIL/);
+ assert.equal(localPeerFactionOffer(state,peer.id,'guards'),true);
+ assert.equal(localPeerDefenseOffer(state,peer.id),false,'only one envoy may travel');
+ const forged=structuredClone(state);forged.localCampaign.peerFactionOffer.kind='forged';
+ assert.equal(validPlayableCampaign(forged),false);
+ tick(state);tick(state);
+ assert.equal(peer.civicCouncil.support.kind,'guards');
+ assert.equal(state.relations[key],baseNeeded-3);
+ assert.equal(peerTradeTrustNeeded(peer,city.id,state),peerTradeTrustNeeded(peer));
+ assert.ok(peerDefenseTrustNeeded(peer,city.id,state)<=state.relations[key]);
+ assert.ok(receivedMail(state).some(letter=>letter.context?.kind==='local_peer_faction_result'&&letter.context.faction==='guards'&&letter.context.accepted));
+ assert.match(localCouncilHtml(state),/Backed guard council/);
+ const unsupported=structuredClone(state);delete localEntity(unsupported,peer.id).civicCouncil.support;
+ assert.equal(localPeerDefenseOffer(state,peer.id),true);
+ assert.equal(localPeerDefenseOffer(unsupported,peer.id),true);
+ tick(state);tick(state);tick(unsupported);tick(unsupported);
+ assert.ok(city.peerDefenseRights?.[peer.id]>state.year*12+state.month);
+ assert.equal(localEntity(unsupported,city.id).peerDefenseRights?.[peer.id],undefined);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const expired=structuredClone(state);expired.year+=2;
+ assert.equal(peerDefenseTrustNeeded(localEntity(expired,peer.id),city.id,expired),baseNeeded);
+ const corrupt=structuredClone(state);localEntity(corrupt,peer.id).civicCouncil.support.kind='war';
+ assert.equal(validPlayableCampaign(corrupt),false);
 });
 
 test('a refused merchant-faction mission returns escrow and creates no influence',()=>{

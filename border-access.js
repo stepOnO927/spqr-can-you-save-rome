@@ -1,5 +1,6 @@
 import {activeAgreement,proposeAgreement} from './agreements.js?v=world-main-merge-1';
 import {subjectRelation} from './suzerainty.js?v=world-main-merge-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
 
 export const BORDER_ACCESS_CATEGORIES = Object.freeze([
   'closed', 'civilian', 'commercial', 'diplomatic',
@@ -31,8 +32,29 @@ export function initializeBorderPolicies(state) {
 export function setBorderPolicy(state, owner, kind, mode) {
   if (!state.factions?.[owner] || !['civilian', 'commercial', 'diplomatic'].includes(kind) || !['open', 'closed'].includes(mode)) return {ok: false, reason: 'invalid'};
   initializeBorderPolicies(state);
+  if(state.borderPolicies[owner][kind]===mode)return {ok:true,changed:false,policy:state.borderPolicies[owner]};
   state.borderPolicies[owner][kind] = mode;
-  return {ok: true, policy: state.borderPolicies[owner]};
+  state.world||={};state.world.borderPolicyNotices||=[];
+  const next=Math.max(state.world.nextBorderPolicyNoticeId||1,...state.world.borderPolicyNotices.map(x=>Number.isInteger(x.sequence)?x.sequence+1:1));
+  state.world.nextBorderPolicyNoticeId=next+1;
+  const controllers=Object.fromEntries(state.regions.map(r=>[r.id,r.owner]));
+  const recipients=[...new Set(ROUTES.filter(([, ,edge])=>edge!=='sea').map(([a,b])=>controllers[a]===owner?controllers[b]:controllers[b]===owner?controllers[a]:null).filter(id=>id&&id!==owner&&state.factions[id]))];
+  const notice={id:`border-policy:${next}`,sequence:next,owner,kind,mode,effective:{year:state.year,month:state.month},recipients,mailIds:{}};
+  state.world.borderPolicyNotices.push(notice);
+  if(state.world.borderPolicyNotices.length>100)state.world.borderPolicyNotices.splice(0,state.world.borderPolicyNotices.length-100);
+  return {ok: true, changed:true, notice, policy: state.borderPolicies[owner]};
+}
+
+// A foreign court that suffered an actual unauthorized incursion may restrict
+// civilian entry for a short period. The change is public, but a letter still
+// takes time to reach the neighboring courts.
+export function advanceAutomaticBorderPolicies(state){
+  const scheduled=state.world?.automaticBorderReopen||{},now=state.year*12+state.month;
+  for(const [owner,until] of Object.entries(scheduled)){
+    if(!Number.isInteger(until)||until>now)continue;
+    if(state.factions?.[owner]&&state.borderPolicies?.[owner]?.civilian==='closed')setBorderPolicy(state,owner,'civilian','open');
+    delete scheduled[owner];
+  }
 }
 
 // Declared border policies are public. A route preview supplies its dated
@@ -86,7 +108,31 @@ export function recordUnauthorizedCrossing(state, army, target) {
     attackerLoss, defenderLoss
   };
   state.borderIncidents.push(incident);
+  const crisis=borderCrisisAssessment(state,incident);
+  if(crisis.eligible){
+    incident.escalation='crisis';incident.crisisReason=crisis.reason;
+    state.relations[key]=Math.max(-100,state.relations[key]-10);
+    state.diplomaticCredibility[army.owner]=Math.max(0,state.diplomaticCredibility[army.owner]-2);
+  }
+  if(crossed&&target.owner!==state.player&&state.factions?.[target.owner]){
+    state.world||={};state.world.automaticBorderReopen||={};
+    if(state.borderPolicies[target.owner].civilian==='open'){
+      setBorderPolicy(state,target.owner,'civilian','closed');
+      state.world.automaticBorderReopen[target.owner]=state.year*12+state.month+3;
+    }else if(Number.isInteger(state.world.automaticBorderReopen[target.owner])){
+      state.world.automaticBorderReopen[target.owner]=Math.max(state.world.automaticBorderReopen[target.owner],state.year*12+state.month+3);
+    }
+  }
   return incident;
+}
+
+// Only observed crossings of this same border pair count. An incident remains
+// local unless repetition or actual defending-force casualties make it grave.
+export function borderCrisisAssessment(state,incident){
+  const now=incident.start.year*12+incident.start.month;
+  const recent=(state.borderIncidents||[]).filter(other=>other!==incident&&other.attacker===incident.attacker&&other.defender===incident.defender&&other.start&&now-(other.start.year*12+other.start.month)>=0&&now-(other.start.year*12+other.start.month)<=12).length;
+  const serious=!!incident.defenderArmyId&&incident.defenderLoss>=600;
+  return {eligible:recent>=1||serious,reason:recent>=1?'repeated_incursion':serious?'serious_skirmish':null,recent};
 }
 
 export function respondBorderIncident(state, id, actor, choice) {
@@ -154,6 +200,11 @@ export function militaryAccessStatus(state, actor, theaterId, reportedOwner) {
   if (!owner) return {allowed: true, basis: 'unconfirmed', owner: null};
   if (owner === actor) return {allowed: true, basis: 'own', owner};
   if (atWar(state, actor, owner)) return {allowed: true, basis: 'war', owner};
+  // A host may charter a specific frontier site to a city militia. At this
+  // theater resolution the charter admits the militia to that site's theater,
+  // but grants no title or onward passage through a different theater.
+  if (owner === target.owner && target.localEntities?.some(entity => activeWildernessCharter(state, entity, actor)))
+    return {allowed: true, basis: 'outpost_charter', owner};
   const treaty = activeAgreement(state, actor, owner, 'military_access');
   if (treaty) {
     const access = treaty.terms?.access;
@@ -166,4 +217,14 @@ export function militaryAccessStatus(state, actor, theaterId, reportedOwner) {
   }
   if (subjectRelation(state, owner)?.terms.subject.suzerain === actor && subjectRelation(state, owner).terms.subject.militaryAccess === 'suzerain_into_subject') return {allowed: true, basis: 'suzerainty', owner};
   return {allowed: false, reason: 'peace', basis: 'closed', owner};
+}
+
+export function activeWildernessCharter(state, entity, actor) {
+  const charter = entity?.wilderness?.charter;
+  const host = state.regions?.find(region => region.id === entity?.theater)?.owner;
+  return !!(entity?.proceduralWilderness && charter && state.localCampaign?.id === actor
+    && state.regions.some(region => region.localEntities?.some(city => city.id === actor && city.type === 'city_state' && city.controller === actor))
+    && charter.actor === actor && charter.host === host && host !== actor
+    && charter.until > state.year * 12 + state.month
+    && !state.wars?.some(war => war.includes(actor) && war.includes(host)));
 }

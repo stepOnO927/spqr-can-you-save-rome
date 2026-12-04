@@ -1,12 +1,15 @@
 import {localEntity, localContactQuote, offerLocalContact, localCareerQuote, inviteLocalCareer, localSiegeQuote, besiegeLocalEntity, localAdministrationQuote, startLocalAdministration, strongmanNetwork, strongmanReconciliationQuote, offerStrongmanReconciliation} from '../local-polities.js';
 import {localSecurity} from '../local-resistance.js';
 import {renderFootholdPanel} from './foothold-ui.js';
+import {incorporatedMusterQuote,musterIncorporatedGuard} from '../local-campaign.js?v=world-main-merge-1';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {LOCAL_DISCOVERY_LEVELS,localDiscoveryLevel,localRulerKnown} from '../local-discovery.js?v=world-main-merge-1';
 import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
 
 const historySourceLabel=(url,zh)=>url.includes('iranicaonline.org')
   ?(zh?'史料：伊朗百科全书':'Source: Encyclopaedia Iranica')
+  :url.includes('academic.oup.com')
+    ?(zh?'史料：牛津古典辞典':'Source: Oxford Classical Dictionary')
   :url.includes('Gallic_War')
     ?(zh?'史料：凯撒《高卢战记》':'Source: Caesar, Gallic War')
     :url.includes('Civil_Wars')
@@ -14,6 +17,8 @@ const historySourceLabel=(url,zh)=>url.includes('iranicaonline.org')
       :(zh?'史料':'Historical source');
 const siteSourceLabel=(url,zh)=>url.includes('imperium.ahlfeldt.se')
   ?(zh?' · 地点依据：罗马帝国数字地图':' · Site: Digital Atlas of the Roman Empire')
+  :url.includes('topostext.org')
+    ?(zh?' · 地区定位依据：ToposText（确址不明）':' · Regional anchor: ToposText (site unlocated)')
   :url.includes('pleiades.stoa.org')
     ?(zh?' · 地点依据：Pleiades':' · Site: Pleiades')
     :(zh?' · 地点依据':' · Site source');
@@ -38,7 +43,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   const factionName = id => FACTIONS[id]?.short?.[zh ? 1 : 0] || id;
   const rulerKnown=localRulerKnown(state,actor,entity);
   const rulerAlive=state.world?.localRulers?.[entity.ruler?.id]?.alive!==false;
-  const localAuthority=(rulerKnown&&rulerAlive&&entity.ruler?.name?.[zh?1:0])||(entity.type==='strongman'?(zh?'地方家族议事会':'Household council'):entity.procedural?(zh?'本地议事机构':'Local council'):(zh?'埃杜伊人议事机构':'Aeduan council'));
+  const localAuthority=(rulerKnown&&rulerAlive&&entity.ruler?.name?.[zh?1:0])||(entity.type==='strongman'?(zh?'地方家族议事会':'Household council'):entity.procedural?(zh?'本地议事机构':'Local council'):entity.type==='tribe'?(zh?'部族议事机构':'Tribal council'):(zh?'地方宫廷':'Local court'));
   status.textContent = zh ? `地方控制：${entity.controller === entity.id ? localAuthority : factionName(entity.controller)} · 法理归属：${entity.legalSovereign === entity.id ? '地方自治' : factionName(entity.legalSovereign)} · 守军约 ${entity.militia.toLocaleString()} 人` : `Local control: ${entity.controller === entity.id ? localAuthority : factionName(entity.controller)} · legal title: ${entity.legalSovereign === entity.id ? 'local self-rule' : factionName(entity.legalSovereign)} · militia about ${entity.militia.toLocaleString()}`;
   section.append(status);
   if(entity.type==='strongman'&&rulerKnown&&!rulerAlive){const death=document.createElement('p');death.textContent=zh?`${entity.ruler.name[1]}已于 ${entity.lastRulerDeathAt?.month}/${entity.lastRulerDeathAt?.year} 去世；地方家族暂行议事，个人效忠已结束。`:`${entity.ruler.name[0]} died in ${entity.lastRulerDeathAt?.month}/${entity.lastRulerDeathAt?.year}; the household council now acts locally and personal allegiance ended.`;section.append(death)}
@@ -69,7 +74,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   if(entity.careerActor===actor&&entity.careerPersonId&&rulerAlive){const career=document.createElement('p');career.textContent=state.world?.characters?.[entity.careerPersonId]?.faction===actor?(zh?'首领已进入本方具名人才名册；任职仍须满足资格与职位规则。地方村落、部曲及法理归属未自动转移。':'The named chief is in our court talent roster. Office eligibility and appointment rules still apply; the village, retinue and legal title have not transferred.'):(zh?'这位首领已离开本方宫廷；其个人效忠不再有效，地方家族仍掌管村落。':'The chief has left our court. Personal allegiance ended; the household still controls its village.');section.append(career)}
   if(entity.type==='strongman'&&entity.recognizedBy===actor){const recognition=document.createElement('p');recognition.textContent=zh?'本方已承认地方称号；此举没有授予军队通行，也没有转移村落或战区控制。':'We recognized the local title. This grants no army passage and transfers neither the village nor the theater.';section.append(recognition)}
   if(entity.type==='strongman'&&entity.localCharter?.host===actor){const charter=document.createElement('p');charter.textContent=entity.localCharter.active?(zh?`地方家族特许有效 · 每半年缴纳2国库 · 欠缴 ${entity.localCharter.arrears}/2；当地控制和法理归属未转移。`:`Household charter active · 2 treasury due each half-year · arrears ${entity.localCharter.arrears}/2; local control and legal title remain separate.`):(zh?'地方家族特许已终止。':'Household charter ended.');section.append(charter)}
-  if(entity.lastOutcome?.actor===actor){const outcome=document.createElement('p');outcome.textContent=entity.lastOutcome.proposal==='siege'?(zh?'围城已结束，地方被占领。':'Siege ended in occupation.'):entity.lastOutcome.proposal==='supplies'?entity.lastOutcome.accepted?(zh?'地方已交付6粮食，收取10国库货款；2国库信使费已支出。':'Local stores supplied 6 food for 10 treasury; the 2-treasury courier fee was spent.'):(zh?'地方未交付粮食；10国库货款退回，2国库信使费已支出。':'No food was supplied; 10 treasury was refunded and the 2-treasury courier fee was spent.'):entity.lastOutcome.accepted?(zh?'地方提议已获接受。':'Local offer accepted.'):(zh?'地方提议已遭拒绝。':'Local offer refused.');section.append(outcome)}
+  if(entity.lastOutcome?.actor===actor){const outcome=document.createElement('p');outcome.textContent=entity.lastOutcome.proposal==='siege'?(zh?'围城已结束，地方被占领。':'Siege ended in occupation.'):entity.lastOutcome.proposal==='incorporation'?entity.lastOutcome.accepted?(zh?'当地同意并入：15国库留在地方，控制与据点法理归本城；周围战区未转移。':'The local council joined: 15 treasury stayed locally; site control and title passed to this city. The surrounding theater did not transfer.'):(zh?'当地拒绝并入：15国库已退还，3国库信使费已支出。':'The local council refused: 15 treasury was refunded; the 3-treasury courier fee was spent.'):entity.lastOutcome.proposal==='supplies'?entity.lastOutcome.accepted?(zh?'地方已交付6粮食，收取10国库货款；2国库信使费已支出。':'Local stores supplied 6 food for 10 treasury; the 2-treasury courier fee was spent.'):(zh?'地方未交付粮食；10国库货款退回，2国库信使费已支出。':'No food was supplied; 10 treasury was refunded and the 2-treasury courier fee was spent.'):entity.lastOutcome.accepted?(zh?'地方提议已获接受。':'Local offer accepted.'):(zh?'地方提议已遭拒绝。':'Local offer refused.');section.append(outcome)}
   if (entity.controller === actor) {
     const security = localSecurity(state, entity), note = document.createElement('p');
     note.textContent = zh ? `地方阻力 ${entity.resistance ?? 0}/100 · 驻军${security.garrison ? '已到位' : '不足'} · 联络线${security.connected ? '畅通' : '中断'}` : `Local resistance ${entity.resistance ?? 0}/100 · garrison ${security.garrison ? 'present' : 'insufficient'} · supply link ${security.connected ? 'open' : 'cut'}`;
@@ -83,6 +88,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
     ...(['city_state','microstate','tribe'].includes(entity.type)?[{id:'tribal-trade',label:zh?'商谈地方贸易 · 10国库':'NEGOTIATE LOCAL TRADE · 10 TREASURY',quote:localContactQuote(state,id,actor,'trade'),run:()=>offerLocalContact(state,id,actor,'trade')}]:[]),
     ...(['city_state','microstate','tribe'].includes(entity.type)?[{id:'tribal-supplies',label:zh?'请求紧急粮食 · 12国库（拒绝退10）':'REQUEST 6 EMERGENCY FOOD · 12 TREASURY (10 REFUNDED IF REFUSED)',quote:localContactQuote(state,id,actor,'supplies'),run:()=>offerLocalContact(state,id,actor,'supplies')}]:[]),
     ...(entity.type==='strongman'?[{id:'tribal-recognition',label:zh?'承认地方称号 · 8国库':'RECOGNIZE LOCAL TITLE · 8 TREASURY',quote:localContactQuote(state,id,actor,'recognition'),run:()=>offerLocalContact(state,id,actor,'recognition')}]:[]),
+    ...(state.localCampaign?.id===actor&&['city_state','microstate','tribe'].includes(entity.type)&&entity.id!==actor?[{id:'tribal-incorporation',label:zh?'提议地方并入 · 18国库（拒绝退15）':'OFFER LOCAL INCORPORATION · 18 TREASURY (15 REFUNDED IF REFUSED)',quote:localContactQuote(state,id,actor,'incorporation'),run:()=>offerLocalContact(state,id,actor,'incorporation')}]:[]),
     ...(entity.independentFactionId&&host?.owner===actor?[{id:'tribal-reconcile',label:zh?'商谈自治停战 · 8国库（拒绝退5）':'OFFER AUTONOMOUS ARMISTICE · 8 TREASURY (5 REFUNDED IF REFUSED)',quote:strongmanReconciliationQuote(state,id,actor),run:()=>offerStrongmanReconciliation(state,id,actor)}]:[]),
     entity.type==='strongman'?{id:'tribal-service',label:zh?'邀请首领效忠 · 12国库':'INVITE CHIEF INTO SERVICE · 12 TREASURY',quote:localContactQuote(state,id,actor,'service'),run:()=>offerLocalContact(state,id,actor,'service')}:{id: 'tribal-protectorate', label: zh ? '提议自治附属 · 16国库' : 'OFFER AUTONOMOUS PROTECTORATE · 16 TREASURY', quote: localContactQuote(state, id, actor, 'protectorate'), run: () => offerLocalContact(state, id, actor, 'protectorate')},
     ...(entity.type==='strongman'&&entity.allegiance===actor?[{id:'tribal-court-career',label:zh?'邀请首领入朝 · 6国库 / 2个月':'INVITE CHIEF TO COURT · 6 TREASURY / 2 MONTHS',quote:localCareerQuote(state,id,actor),run:()=>inviteLocalCareer(state,id,actor)}]:[]),
@@ -90,6 +96,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   ];
   for (const action of actions) { const button = document.createElement('button'); button.id = action.id; button.disabled = !action.quote.ok; button.textContent = action.label; button.onclick = () => { if (action.run().ok) refresh(); }; section.append(button); }
   if (entity.controller === actor && entity.administrativeStatus === 'occupied') { const quote = localAdministrationQuote(state, id, actor), button = document.createElement('button'); button.id = 'tribal-administer'; button.disabled = !quote.ok; button.textContent = zh ? '整顿地方行政 · 12国库 / 3粮食' : 'ADMINISTER TOWN · 12 TREASURY / 3 FOOD'; button.onclick = () => { if (startLocalAdministration(state, id, actor).ok) refresh(); }; section.append(button); }
+  if(entity.incorporatedAt?.actor===actor){const quote=incorporatedMusterQuote(state,id),button=document.createElement('button');button.id='tribal-muster';button.disabled=!quote.ok;button.textContent=zh?'动员地方民兵 100 人 · 4国库 / 当地2粮食':'MUSTER 100 LOCAL MILITIA · 4 TREASURY / 2 LOCAL FOOD';button.onclick=()=>{if(musterIncorporatedGuard(state,id).ok)refresh()};section.append(button)}
   panel.append(section);
   if(entity.type!=='nomadic')renderFootholdPanel({state, entity, actor, language, panel: section, refresh});
 }

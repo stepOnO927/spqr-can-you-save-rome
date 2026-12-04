@@ -43,6 +43,6 @@ test('Samosata can receive a delayed offer or be occupied without annexing its h
 
 test('nonplayer Senate seeks local access at its eastern frontier',()=>{
  const state=newGame('caesar');tick(state);
- const city=localEntity(state,'commagene');
- assert.equal(city.pending?.actor,'senate');assert.equal(city.pending?.proposal,'access');
+ const localCourts=['commagene','chalcis'].map(id=>localEntity(state,id));
+ assert.ok(localCourts.some(court=>court.pending?.actor==='senate'&&court.pending?.proposal==='access'));
 });

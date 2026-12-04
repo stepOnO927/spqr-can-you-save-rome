@@ -1,5 +1,5 @@
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
-import {generatedLocalPolities,generatedIndependentVillages,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
+import {generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus,militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
@@ -25,6 +25,16 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     food: 12
   },
   {
+    id: 'narbo-martius', type: 'roman_town', name: ['Narbo Martius', '纳博·马提乌斯'], theater: 'narbo',
+    coordinates: [3.003611, 43.184722],
+    source: 'https://academic.oup.com/edited-volume/61673/chapter-abstract/549685337',
+    sourceLabel: ['Oxford Classical Dictionary', '牛津古典辞典'],
+    coordinateSource: 'https://imperium.ahlfeldt.se/places/156.html', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Roman colony founded in 118 BCE on the route to Spain. Its point is not a provincial border; militia, stores and outpost capacity are game estimates.', '公元前118年建立、位于通往西班牙道路上的罗马殖民城市。地点标记并非行省边界；守军、储备与据点容量均为游戏估计。'],
+    initialController: 'caesar', maxFootholdLevel: 3, militia: 500, fort: 0, treasury: 8, food: 10,
+    fiscalWeight: 0 // Existing Narbonensis theater tax already includes this colony.
+  },
+  {
     id: 'ariminum', type: 'roman_town', name: ['Ariminum', '阿里米努姆'], theater: 'italiaN',
     coordinates: [12.5683, 44.0678], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html', historical: true,
     description: ['Roman town entered by Caesar at the start of the civil war', '内战初期凯撒进入的罗马城镇'],
@@ -38,7 +48,7 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     initialController: 'senate', maxFootholdLevel: 3, militia: 450, fort: 0, treasury: 6, food: 8
   },
   {
-    id: 'auximum', type: 'roman_town', name: ['Auximum', '奥克西穆姆'], theater: 'italiaN',
+    id: 'auximum', type: 'roman_town', name: ['Auximum', '奥克西穆姆'], theater: 'picenum',
     coordinates: [13.47691, 43.48646], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://pleiades.stoa.org/places/413045', historical: true, spatialAccuracy: 'approximate_site_point',
     description: ['Picene town held by Attius Varus until its decurions objected to keeping Caesar outside in 49 BCE. Its point is not a theater border; local forces and stores are gameplay estimates', '皮凯努姆城镇；公元前49年阿提乌斯·瓦鲁斯驻守此地，随后当地议员反对将凯撒拒于城外。地点标记并非战区边界；兵力与存粮为游戏估算'],
@@ -47,7 +57,7 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     submissionAffinity: {caesar: 0.2}
   },
   {
-    id: 'cingulum', type: 'roman_town', name: ['Cingulum', '钦古卢姆'], theater: 'italiaN',
+    id: 'cingulum', type: 'roman_town', name: ['Cingulum', '钦古卢姆'], theater: 'picenum',
     coordinates: [13.21629, 43.37413], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://pleiades.stoa.org/places/413082', historical: true, spatialAccuracy: 'approximate_site_point',
     description: ['Caesar reports that envoys from this Picene town offered aid and recruits after his march from Auximum in 49 BCE', '凯撒记载公元前49年他离开奥克西穆姆后，此皮凯努姆城镇派使者表示支持并提供兵员'],
@@ -55,7 +65,7 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     fiscalWeight: 0, submissionAffinity: {caesar: 0.2}
   },
   {
-    id: 'asculum', type: 'roman_town', name: ['Asculum Picenum', '皮凯努姆的阿斯库卢姆'], theater: 'italiaN',
+    id: 'asculum', type: 'roman_town', name: ['Asculum Picenum', '皮凯努姆的阿斯库卢姆'], theater: 'picenum',
     coordinates: [13.57495, 42.8554], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://pleiades.stoa.org/places/413036', historical: true, spatialAccuracy: 'approximate_site_point',
     description: ['Caesar reports that Lentulus Spinther held this Picene town with ten cohorts before withdrawing as Caesar approached in 49 BCE', '凯撒记载公元前49年伦图卢斯·斯宾特尔曾率十个大队驻守此皮凯努姆城镇，随后在凯撒逼近时撤离'],
@@ -63,7 +73,7 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     fiscalWeight: 0, submissionAffinity: {caesar: 0.2}
   },
   {
-    id: 'firmum', type: 'roman_town', name: ['Firmum Picenum', '皮凯努姆的菲尔穆姆'], theater: 'italiaN',
+    id: 'firmum', type: 'roman_town', name: ['Firmum Picenum', '皮凯努姆的菲尔穆姆'], theater: 'picenum',
     coordinates: [13.71682, 43.1611], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',
     coordinateSource: 'https://imperium.ahlfeldt.se/places/15297.html', historical: true, spatialAccuracy: 'approximate_site_point',
     description: ['Caesar reports recovering Firmum and expelling Lentulus after the Picene communities received him in 49 BCE. This point is not a theater border; local forces and stores are gameplay estimates.', '凯撒记载公元前49年皮凯努姆各城迎接他后，他收复菲尔穆姆并逐走伦图卢斯。地点标记并非战区边界；当地兵力与存粮为游戏估算。'],
@@ -112,6 +122,15 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     spatialAccuracy: 'approximate_site_point', maxFootholdLevel: 3, militia: 1000, fort: 1, treasury: 18, food: 10
   },
   {
+    id: 'chalcis', type: 'microstate', name: ['Ituraean Chalcis', '伊图里亚人的卡尔基斯'], theater: 'syria',
+    coordinates: [36.241, 33.957],
+    source: 'https://academic.oup.com/edited-volume/61673/chapter-abstract/549670360',
+    coordinateSource: 'https://topostext.org/place/340362UChL', historical: true,
+    description: ['Ptolemy son of Mennaeus ruled the Ituraean principality around Chalcis in 49 BCE. The regional marker is uncertain: the ancient seat has not been securely located and no border is drawn.', '公元前49年前后，门奈乌斯之子托勒密统治卡尔基斯周边的伊图里亚人政权。地区标记位置不确定：古城确址尚未考定，也没有据此绘制边界。'],
+    ruler: {id: 'chalcis-ptolemy-mennaeus', name: ['Ptolemy son of Mennaeus', '门奈乌斯之子托勒密'], source: 'https://academic.oup.com/edited-volume/61673/chapter-abstract/549670360'},
+    spatialAccuracy: 'uncertain_regional_anchor', maxFootholdLevel: 3, militia: 850, fort: 1, treasury: 14, food: 9
+  },
+  {
     id: 'ravenna-farms', type: 'village', name: ['Ravenna Countryside', '拉文纳乡村'], theater: 'cisalpine',
     coordinates: [12.10, 44.46], historical: false, spatialAccuracy: 'fictional_approximate_point',
     description: ['A fictional farming village representing the Ravenna hinterland. Its point and people are gameplay estimates.', '虚构农庄村落，代表拉文纳腹地。地点和人口均为游戏模拟。'],
@@ -121,15 +140,39 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
 ]);
 
 const now = state => state.year * 12 + state.month;
-const threatenedByHostEnemy=(state,entity,host)=>state.armies.some(army=>army.region===entity.theater&&army.owner!==host&&army.men>entity.militia&&army.men>0&&state.wars.some(war=>war.includes(host)&&war.includes(army.owner)));
+const threatenedByHostEnemy=(state,entity,host)=>state.armies.some(army=>army.region===entity.theater&&!army.move&&army.owner!==host&&army.owner!==entity.overlord&&!(entity.access?.[army.owner]>now(state))&&army.men>entity.militia&&army.men>0&&state.wars.some(war=>war.includes(host)&&war.includes(army.owner)));
 const localCityRelation=(state,a,b)=>state.relations?.[[a,b].sort().join(':')]??0;
+// Historical courts keep their attested identity, while opening difficulty
+// supplies only simulated population, resources and decision skill. Old saves
+// without that profile retain their previous behavior.
+export const autonomousCourtCanPlan=entity=>['city_state','microstate','tribe'].includes(entity.type)&&
+  (entity.procedural||entity.historical)&&Number.isInteger(entity.population)&&Number.isInteger(entity.strategy);
 const localCityRouteOpen=(state,city,peer)=>city.theater===peer.theater||ROUTES.some(([a,b])=>a===city.theater&&b===peer.theater||b===city.theater&&a===peer.theater)&&[city.theater,peer.theater].every(id=>nonMilitaryAccessStatus(state,city.id,id,undefined,'commercial').allowed);
+// A host army in its own theater, an invited garrison and a neutral visiting
+// force are not automatically attacking an autonomous community at one point
+// inside that broad theater. A local war or an enemy of the host is different.
+const localThreatStrength=(state,entity)=>{
+ const theater=host(state,entity),hostOwner=theater?.owner;
+ return state.armies.reduce((strongest,army)=>{
+  if(army.region!==entity.theater||army.move||army.men<=0||army.owner===entity.id)return strongest;
+  const localWar=(state.wars||[]).some(war=>war.includes(army.owner)&&war.includes(entity.id));
+  if(!localWar&&(army.owner===hostOwner||army.owner===entity.overlord||entity.access?.[army.owner]>now(state)))return strongest;
+  const hostWar=(state.wars||[]).some(war=>war.includes(army.owner)&&war.includes(hostOwner));
+  if(!localWar&&!hostWar)return strongest;
+  return Math.max(strongest,army.men);
+ },0);
+};
 const localCityThreat=(state,city)=>{
   if(city.siege)return true;
-  const host=state.regions.find(region=>region.id===city.theater)?.owner;
-  return state.armies.some(army=>army.region===city.theater&&army.owner!==city.id&&army.owner!==host&&army.men>city.militia&&army.men>0&&state.wars.some(war=>war.includes(army.owner)&&war.includes(host)));
+  return localThreatStrength(state,city)>city.militia;
 };
 const localDefenseTrust=peer=>5+Math.min(10,Math.max(0,peer.strategy||0))+({cautious:12,pragmatic:-6,bold:-4,ambitious:6}[peer.ruler?.personality]||0);
+const localTradeTrust=peer=>peer?.ruler?.personality==='cautious'?5:peer?.ruler?.personality==='ambitious'?2:-5;
+const councilVoice=(state,peer,actor,kind)=>{
+ const support=peer?.civicCouncil?.support;
+ if(support?.from!==actor||!Number.isInteger(support.until)||support.until<=now(state)||(support.kind??'merchants')!==kind)return 0;
+ return Math.min(8,Math.max(0,Math.floor((peer.civicCouncil[kind]||50)/8)));
+};
 const SUPPLY_FOOD = 6, SUPPLY_PRICE = 10, SUPPLY_COURIER = 2;
 const roll = entity => {
   entity.seed = (Math.imul(entity.seed, 1664525) + 1013904223) >>> 0;
@@ -137,6 +180,18 @@ const roll = entity => {
 };
 const host = (state, entity) => state.regions.find(region => region.id === entity.theater);
 export const localEntity = (state, id) => state.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === id) || null;
+function neighboringCityCouncil(state,entity,actor){
+ const city=state.localCampaign?.id===actor&&state.player===actor?localEntity(state,actor):null;
+ return !!(city?.type==='city_state'&&city.controller===actor&&entity?.id!==actor&&
+  (city.theater===entity.theater||ROUTES.some(([a,b])=>a===city.theater&&b===entity.theater||b===city.theater&&a===entity.theater)));
+}
+function canIncorporateLocalPolity(state,entity,actor){
+ if(!neighboringCityCouncil(state,entity,actor)||!['city_state','microstate','tribe'].includes(entity.type)||entity.controller!==entity.id||entity.legalSovereign!==entity.id||entity.independentFactionId||entity.overlord&&entity.overlord!==actor||entity.siege)return false;
+ if(localDiscoveryLevel(state,actor,entity.id)<LOCAL_DISCOVERY_LEVELS.identified)return false;
+ const city=localEntity(state,actor);
+ if(entity.population>city.population*1.25||entity.militia>city.militia*1.5)return false;
+ return [city.theater,entity.theater].every(theater=>nonMilitaryAccessStatus(state,actor,theater,undefined,'diplomatic').allowed);
+}
 export function registerEmergentStrongmanFactions(state){
  for(const region of state.regions)for(const entity of region.localEntities||[]){
   const id=entity.independentFactionId;
@@ -148,7 +203,8 @@ export function registerEmergentStrongmanFactions(state){
 }
 export function localTradeOpen(state,entity,actor){
  const theater=host(state,entity),neighbors=ROUTES.filter(([a,b])=>a===entity.theater||b===entity.theater).map(([a,b])=>a===entity.theater?b:a);
- return !!(theater&&state.factions[actor]&&(theater.owner===actor||state.regions.some(region=>neighbors.includes(region.id)&&region.owner===actor))&&nonMilitaryAccessStatus(state,actor,entity.theater,theater.owner,'commercial').allowed);
+ const cityCouncil=neighboringCityCouncil(state,entity,actor),city=cityCouncil?localEntity(state,actor):null;
+ return !!(theater&&state.factions[actor]&&(theater.owner===actor||state.regions.some(region=>neighbors.includes(region.id)&&region.owner===actor)||cityCouncil)&&nonMilitaryAccessStatus(state,actor,entity.theater,theater.owner,'commercial').allowed&&(!city||nonMilitaryAccessStatus(state,actor,city.theater,undefined,'commercial').allowed));
 }
 export function initializeLocalRulers(state){
  state.world ||= {};
@@ -484,7 +540,7 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
  for(const region of state.regions)for(const entity of region.localEntities||[]){
   if(entity.type==='roman_town')entity.seed=hash(`${entity.id}:decisions`);
  }
- for(const id of ['massilia','bibracte','commagene']){
+ for(const id of ['massilia','bibracte','commagene','chalcis']){
   const entity=localEntity(state,id);if(!entity)continue;
   const profile=historicalLocalProfile(hash(id),difficulty,entity.type,id==='massilia'?1.15:1);
   Object.assign(entity,profile,{seed:hash(`${id}:decisions`)});
@@ -502,6 +558,16 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
    const strongman=region.localEntities.at(-1);strongman.legalSovereign=region.owner;strongman.claimedSovereignty=false;
    if(!region.localEntities.some(entity=>entity.id===`generated-village:${template.theater}`))region.localEntities.push(dependentStrongmanVillage(template,region));
   }
+ }
+ const cities=state.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.type==='city_state'&&entity.controller===entity.id);
+ const cityVillages=generatedCityHinterlands(number,difficulty,cities,state.year);
+ for(const template of cityVillages){
+  const region=host(state,template);if(!region)continue;
+  region.localEntities||=[];
+  if(region.localEntities.some(entity=>entity.id===template.id))continue;
+  region.localEntities.push({...template,controller:template.sponsor,legalSovereign:template.sponsor,militaryOccupier:null,
+   administrativeStatus:'local_dependency',lastHostOwner:region.owner,lastPatronController:template.sponsor,
+   overlord:null,access:{},pending:null,siege:null,administrationProject:null,resistance:0,lastOfferAt:{}});
  }
  const independentVillages=generatedIndependentVillages(number,difficulty,new Set(state.regions.map(region=>region.id)),state.year);
  for(const template of independentVillages){
@@ -525,7 +591,7 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
   if(region.localEntities.some(entity=>entity.id===template.id))continue;
   region.localEntities.push({...template,controller:null,legalSovereign:region.owner,militaryOccupier:null,administrativeStatus:'unadministered_land',overlord:null,access:{},pending:null,siege:null,administrationProject:null,resistance:0,militia:0,fort:0,treasury:0,food:0,lastOfferAt:{}});
  }
- state.world.localGeneration={version:4,seed:number,difficulty,count:candidates.length,independentVillageCount:independentVillages.length,nomadCount:nomads.length,wildernessCount:wilds.length};
+ state.world.localGeneration={version:5,seed:number,difficulty,count:candidates.length,cityVillageCount:cityVillages.length,independentVillageCount:independentVillages.length,nomadCount:nomads.length,wildernessCount:wilds.length};
  return initializeLocalRulers(state);
 }
 
@@ -534,10 +600,12 @@ function reportLocalOffer(state,entity,pending,accepted){
  const zhName=entity.name[1],enName=entity.name[0];
  const ruler=state.world?.localRulers?.[entity.ruler?.id];
  const officialEn=ruler?.name?.[0]||'the local council',officialZh=ruler?.name?.[1]||'当地议事机构';
- const kind=pending.proposal==='access'?'access':pending.proposal==='trade'?'trade':pending.proposal==='supplies'?'supplies':pending.proposal==='protectorate'?'protectorate':pending.proposal==='service'?'service':pending.proposal==='recognition'?'recognition':pending.proposal==='pasture'?'pasture':'submission';
- const subject={access:[`Access reply from ${enName}`,`${zhName}的通行答复`],trade:[`Trade reply from ${enName}`,`${zhName}的贸易答复`],supplies:[`Supply reply from ${enName}`,`${zhName}的粮食答复`],protectorate:[`Protectorate reply from ${enName}`,`${zhName}的附属答复`],service:[`Service reply from ${enName}`,`${zhName}的效忠答复`],recognition:[`Title reply from ${enName}`,`${zhName}的称号答复`],pasture:[`Pasture reply from ${enName}`,`${zhName}的牧地答复`],submission:[`Submission reply from ${enName}`,`${zhName}的归降答复`]}[kind];
+ const kind=pending.proposal==='access'?'access':pending.proposal==='trade'?'trade':pending.proposal==='supplies'?'supplies':pending.proposal==='protectorate'?'protectorate':pending.proposal==='service'?'service':pending.proposal==='recognition'?'recognition':pending.proposal==='pasture'?'pasture':pending.proposal==='incorporation'?'incorporation':'submission';
+ const subject={access:[`Access reply from ${enName}`,`${zhName}的通行答复`],trade:[`Trade reply from ${enName}`,`${zhName}的贸易答复`],supplies:[`Supply reply from ${enName}`,`${zhName}的粮食答复`],protectorate:[`Protectorate reply from ${enName}`,`${zhName}的附属答复`],service:[`Service reply from ${enName}`,`${zhName}的效忠答复`],recognition:[`Title reply from ${enName}`,`${zhName}的称号答复`],pasture:[`Pasture reply from ${enName}`,`${zhName}的牧地答复`],incorporation:[`Incorporation reply from ${enName}`,`${zhName}的并入答复`],submission:[`Submission reply from ${enName}`,`${zhName}的归降答复`]}[kind];
  const outcome=accepted?['accepted','接受']:['refused','拒绝'];
- const body=kind==='supplies'?(accepted?
+ const body=kind==='incorporation'?(accepted?
+  [`${officialEn} agreed to join the city after three months of negotiation. Fifteen treasury was placed in the local treasury; the three-treasury courier fee was spent. Only ${enName}'s own site and legal title changed, not the surrounding theater or any military border.`,`${officialZh}经三个月商谈同意并入城邦。15国库留作当地财库，3国库信使费用已支出；只变更${zhName}这一据点的控制与法理归属，周围战区及军事边界不变。`]:
+  [`${officialEn} refused incorporation. Fifteen treasury held for the local community was returned; the three-treasury courier fee was spent. No title or control changed.`,`${officialZh}拒绝并入。预留给当地社群的15国库已退还，3国库信使费用已支出；控制与法理归属均未改变。`]):kind==='supplies'?(accepted?
   [`${officialEn} supplied 6 food from ${enName}'s finite stores for the 10 treasury held in escrow. The 2-treasury courier fee was spent. No passage or political title changed.`,`${officialZh}从${zhName}有限的存粮中交付6粮食，收取预存的10国库；2国库信使费用已支出。通行权及法理归属均未改变。`]:
   [`${officialEn} did not supply food from ${enName}. The 10-treasury price held in escrow was returned; the 2-treasury courier fee was spent.`,`${officialZh}未能从${zhName}交付粮食；预存的10国库货款已退回，2国库信使费用已支出。`]):
   [`Our envoy reports that ${officialEn} has ${outcome[0]} the ${kind} proposal at ${enName}.`,
@@ -554,14 +622,15 @@ function reportLocalOffer(state,entity,pending,accepted){
 
 export function localContactQuote(state, id, actor = state.player, proposal = 'access') {
   const entity = localEntity(state, id), faction = state.factions[actor];
-  if (!entity || !faction || !['access', 'trade','supplies','protectorate','service','recognition','pasture'].includes(proposal)) return {ok: false, reason: 'unavailable'};
+  if (!entity || !faction || !['access', 'trade','supplies','protectorate','service','recognition','pasture','incorporation'].includes(proposal)) return {ok: false, reason: 'unavailable'};
   if(entity.independentFactionId)return {ok:false,reason:'independent_court'};
   if(['trade','supplies'].includes(proposal)&&!['city_state','microstate','tribe'].includes(entity.type))return {ok:false,reason:'unavailable'};
   if((['service','recognition'].includes(proposal)&&entity.type!=='strongman')||(proposal==='pasture'&&entity.type!=='nomadic')||(entity.type==='nomadic'&&proposal!=='pasture')||(proposal==='protectorate'&&entity.type==='strongman'))return {ok:false,reason:'unavailable'};
   if (entity.controller !== entity.id) return {ok: false, reason: 'controlled'};
   if (entity.pending || entity.siege) return {ok: false, reason: 'busy'};
   const theater = host(state, entity), neighbors = ROUTES.filter(([a, b]) => a === entity.theater || b === entity.theater).map(([a, b]) => a === entity.theater ? b : a);
-  if (theater.owner !== actor && !state.regions.some(region => neighbors.includes(region.id) && region.owner === actor)) return {ok: false, reason: 'no_contact'};
+  if (theater.owner !== actor && !state.regions.some(region => neighbors.includes(region.id) && region.owner === actor) && !neighboringCityCouncil(state,entity,actor)) return {ok: false, reason: 'no_contact'};
+  if(proposal==='incorporation'&&!canIncorporateLocalPolity(state,entity,actor))return {ok:false,reason:'not_eligible'};
   if(['trade','supplies'].includes(proposal)&&!localTradeOpen(state,entity,actor))return {ok:false,reason:'trade_route_closed'};
   if(proposal==='trade'&&entity.food-2<Math.max(4,Math.ceil((entity.population||3000)/3000)))return {ok:false,reason:'no_surplus'};
   if(proposal==='supplies'&&entity.food-SUPPLY_FOOD<Math.max(4,Math.ceil((entity.population||3000)/3000)))return {ok:false,reason:'no_surplus'};
@@ -577,9 +646,9 @@ export function localContactQuote(state, id, actor = state.player, proposal = 'a
   if(proposal==='service'&&entity.allegiance)return {ok:false,reason:'already_affiliated'};
   if(proposal==='recognition'&&entity.recognizedBy===actor)return {ok:false,reason:'already_recognized'};
   if(proposal==='pasture'&&entity.pastureRights?.[actor]>now(state))return {ok:false,reason:'already_granted'};
-  const cost = proposal === 'access' ? 8 : proposal==='trade'?10:proposal==='supplies'?SUPPLY_PRICE+SUPPLY_COURIER:proposal==='service'?12:proposal==='recognition'?8:proposal==='pasture'?6:16;
+  const cost = proposal === 'access' ? 8 : proposal==='trade'?10:proposal==='supplies'?SUPPLY_PRICE+SUPPLY_COURIER:proposal==='service'?12:proposal==='recognition'?8:proposal==='pasture'?6:proposal==='incorporation'?18:16;
   if (faction.treasury < cost) return {ok: false, reason: 'resources'};
-  return {ok: true, cost, months: proposal === 'protectorate' ? 3 : 2};
+  return {ok: true, cost, months: ['protectorate','incorporation'].includes(proposal) ? 3 : 2};
 }
 
 export function offerLocalContact(state, id, actor = state.player, proposal = 'access') {
@@ -587,8 +656,9 @@ export function offerLocalContact(state, id, actor = state.player, proposal = 'a
   if (!quote.ok) return quote;
   const entity = localEntity(state, id);
   state.factions[actor].treasury -= quote.cost;
+  if(state.localCampaign?.id===actor){const city=localEntity(state,actor);if(city)city.treasury=state.factions[actor].treasury}
   entity.lastOfferAt[actor] = now(state);
-  entity.pending = {actor, proposal, remaining: quote.months, sentYear: state.year, sentMonth: state.month,...(proposal==='supplies'?{escrow:SUPPLY_PRICE,lastAdvancedAt:now(state)}:{})};
+  entity.pending = {actor, proposal, remaining: quote.months, sentYear: state.year, sentMonth: state.month,...(proposal==='supplies'?{escrow:SUPPLY_PRICE,lastAdvancedAt:now(state)}:proposal==='incorporation'?{escrow:15}:{})};
   return {ok: true, months: quote.months};
 }
 
@@ -703,6 +773,10 @@ export function startLocalAdministration(state, id, actor = state.player) {
 export function localOfferChance(state,entity,actor,proposal){
  const skill=entity.strategy||2,army=state.armies.filter(unit=>unit.owner===actor&&unit.region===entity.theater&&!unit.move).reduce((total,unit)=>total+unit.men,0);
  const pressure=army/Math.max(500,entity.militia);
+ if(proposal==='incorporation'){
+  const trust=state.relations[[actor,entity.id].sort().join(':')]??0;
+  return Math.max(.05,Math.min(.75,.18+(5-skill)*.035+Math.max(-.15,Math.min(.15,trust*.003))+(entity.tradeRights?.[actor]>now(state)?.12:0)+(entity.overlord===actor?.22:0)+(entity.food<8?.06:0)));
+ }
  if(proposal==='access')return Math.max(.08,Math.min(.9,(actor==='senate'?.7:.45)+(pressure>=2?.025*skill:entity.treasury>=25?-.018*skill:0)));
  if(proposal==='service')return Math.max(.08,Math.min(.8,.4+(pressure>=2?.035*skill:-.02*skill)+(host(state,entity)?.owner===actor ? .1 : 0)+(entity.recognizedBy===actor ? .12 : 0)-(entity.treasury>=18 ? .05 : 0)-((strongmanNetwork(state,entity)?.influence||40)-40)*.0015));
  if(proposal==='recognition')return Math.max(.1,Math.min(.85,.58-.025*skill+(host(state,entity)?.owner===actor ? .12 : 0)+(entity.treasury<10 ? .06 : 0)));
@@ -739,7 +813,8 @@ export function advanceLocalCivicEconomy(state){
  if(state.localCivicEconomyLastAt===now(state))return state;
  state.localCivicEconomyLastAt=now(state);
  for(const region of state.regions)for(const entity of region.localEntities||[]){
-  if(!['city_state','microstate','tribe'].includes(entity.type)||entity.controller!==entity.id||entity.siege)continue;
+  const incorporated=entity.incorporatedAt?.actor===entity.controller&&entity.legalSovereign===entity.controller&&entity.administrativeStatus==='integrated'&&state.localCampaign?.id===entity.controller;
+  if(!['city_state','microstate','tribe'].includes(entity.type)||entity.controller!==entity.id&&!incorporated||entity.siege)continue;
   const population=Math.max(1000,entity.population||6000),militia=Math.max(0,entity.militia||0),strategy=Math.max(0,entity.strategy||0);
   const production=Math.ceil(population/4000)+(strategy>0?Math.max(1,strategy-1):0),civilianNeed=Math.ceil(population/6500),guardNeed=Math.ceil(militia/2400);
   const harvest=state.month===9?Math.ceil(population/4000):0;
@@ -758,12 +833,25 @@ export function advanceLocalCivicEconomy(state){
   const storageCap=Math.max(8,entity.food,Math.ceil(population/300)),grossFood=Math.max(0,entity.food+production+harvest-civilianNeed-guardNeed);
   const availableFood=Math.min(storageCap,grossFood),spoilage=grossFood-availableFood;
   const foodShortfall=Math.max(0,civilianNeed+guardNeed-entity.food-production-harvest);
-  const availableTreasury=Math.max(0,entity.treasury+tax-upkeep);
+  const hinterlandRevenue=state.regions.flatMap(place=>place.localEntities||[]).filter(site=>site.proceduralCityVillage&&site.sponsor===entity.id&&site.controller===entity.id&&site.village?.market>0&&site.village.satisfaction>=40).reduce((total,site)=>{
+   const development=villageDevelopment(site.village);
+   return total+1+Number(development.marketTown)+Number(development.tradingPost);
+  },0);
+  const availableTreasury=Math.max(0,entity.treasury+tax+hinterlandRevenue-upkeep);
   const payShortfall=Math.max(0,upkeep-entity.treasury-tax);
   entity.food=availableFood;entity.treasury=availableTreasury;
   if(foodShortfall){entity.population=Math.max(1000,population-Math.min(Math.floor(population*.01),foodShortfall*80));entity.militia=Math.max(0,militia-foodShortfall*45)}
   if(payShortfall)entity.militia=Math.max(0,entity.militia-payShortfall*35);
-  entity.lastCivicBudget={year:state.year,month:state.month,production,harvest,civilianNeed,guardNeed,tax,upkeep,storageCap,spoilage,foodShortfall,payShortfall,...(entity.civicOfficers?{stewardBenefit,captainBenefit}:{})};
+  entity.lastCivicBudget={year:state.year,month:state.month,production,harvest,civilianNeed,guardNeed,tax,...(hinterlandRevenue?{hinterlandRevenue}:{}),upkeep,storageCap,spoilage,foodShortfall,payShortfall,...(entity.civicOfficers?{stewardBenefit,captainBenefit}:{})};
+  if(incorporated){
+   const city=localEntity(state,entity.controller);
+   if(city&&[city.theater,entity.theater].every(theater=>nonMilitaryAccessStatus(state,city.id,theater,undefined,'commercial').allowed)){
+    const treasury=Math.min(2,Math.max(0,tax-upkeep),Math.max(0,entity.treasury-4));
+    const reserve=Math.max(4,Math.ceil(entity.population/3000)),food=Math.min(1,Math.max(0,production+harvest-civilianNeed-guardNeed),Math.max(0,entity.food-reserve));
+    entity.treasury-=treasury;entity.food-=food;city.treasury+=treasury;city.food+=food;
+    entity.lastCivicBudget.remitted={treasury,food};
+   }
+  }
  }
  return state;
 }
@@ -824,16 +912,18 @@ export function advanceLocalEntities(state) {
       }
       if(state.month===9)attemptStrongmanIndependence(state,entity);
     }
-    if(entity.procedural&&['city_state','microstate','tribe'].includes(entity.type)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.tradePetitionReply&&state.factions[state.player]&&!(entity.tradeRights?.[state.player]>now(state))){
+    if(autonomousCourtCanPlan(entity)&&entity.id!==state.player&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.tradePetitionReply&&state.factions[state.player]&&!(entity.tradeRights?.[state.player]>now(state))){
       const buyer=state.factions[state.player],reserve=Math.max(4,Math.ceil(entity.population/3000));
       const last=entity.lastTradePetitionAt;
       if(buyer.food<20&&buyer.treasury>=6&&entity.food>=reserve+4&&entity.treasury>=3&&localTradeOpen(state,entity,state.player)&&(!last||now(state)-(last.year*12+last.month)>=12)){
+        const official=entity.ruler?.name||['Local council','地方议事机构'];
+        const identity=entity.ruler?.fictional?['a fictional local ruler in this campaign','本局虚构的地方领袖']:entity.ruler?.id?['the local ruler','当地统治者']:['the local council','当地议事机构'];
         const sent=sendLetter(state,{senderFaction:state.player,senderInstitution:state.player,recipient:state.player,category:'government',priority:'routine',source:entity.theater,
           subject:[`Food compact proposed by ${entity.name[0]}`,`${entity.name[1]}提出粮食贸易`],
-          body:[`${entity.ruler.name[0]}, a fictional local ruler in this campaign, proposes a two-year compact. Your answer must travel back; the court can buy 2 local food for 3 treasury each quarter only after acceptance arrives and the commercial route and both reserves remain sufficient. The compact grants no military access or political title.`,`本局虚构地方领袖${entity.ruler.name[1]}提议订立两年粮食协定。本方回信须送抵当地；此后仅当商路及双方储备允许时，本方每季度可用3国库购入当地2粮食。协定不授予军队通行或法理归属。`],
+          body:[`${official[0]}, ${identity[0]}, proposes a two-year compact. Your answer must travel back; the court can buy 2 local food for 3 treasury each quarter only after acceptance arrives and the commercial route and both reserves remain sufficient. The compact grants no military access or political title.`,`${identity[1]}${official[1]}提议订立两年粮食协定。本方回信须送抵当地；此后仅当商路及双方储备允许时，本方每季度可用3国库购入当地2粮食。协定不授予军队通行或法理归属。`],
           options:['accept_local_trade','refuse'],expires:now(state)+6,
-          context:{kind:'local_trade_petition',polityId:entity.id,host:state.player,rulerName:[...entity.ruler.name]}});
-        if(sent.ok){sent.letter.senderName=[...entity.ruler.name];entity.lastTradePetitionAt={year:state.year,month:state.month};entity.tradePetitionMailId=sent.letter.id}
+          context:{kind:'local_trade_petition',polityId:entity.id,host:state.player,rulerName:[...official]}});
+        if(sent.ok){sent.letter.senderName=[...official];entity.lastTradePetitionAt={year:state.year,month:state.month};entity.tradePetitionMailId=sent.letter.id}
       }
     }
     if(entity.tradePetitionReply&&entity.tradePetitionReply.lastAdvancedAt!==now(state)){
@@ -853,7 +943,7 @@ export function advanceLocalEntities(state) {
         }
       }
     }
-    if(entity.procedural&&['city_state','microstate','tribe'].includes(entity.type)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.npcPeerTradeOffer){
+    if(autonomousCourtCanPlan(entity)&&entity.id!==state.player&&state.localCampaign?.id!==entity.id&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer){
       const last=entity.lastNpcTradeOfferAt,reserve=Math.max(4,Math.ceil(entity.population/3000));
       if(entity.food>=reserve+4&&(!last||now(state)-(last.year*12+last.month)>=12)){
         const candidates=Object.entries(state.factions).filter(([actor,buyer])=>actor!==state.player&&buyer.food<20&&buyer.treasury>=6&&!(entity.tradeRights?.[actor]>now(state))&&localDiscoveryLevel(state,actor,entity.id)>=LOCAL_DISCOVERY_LEVELS.identified&&localTradeOpen(state,entity,actor));
@@ -871,7 +961,7 @@ export function advanceLocalEntities(state) {
         entity.npcTradeOffer=null;
       }
     }
-    if(entity.procedural&&['city_state','microstate','tribe'].includes(entity.type)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.overlord&&!entity.siege&&!entity.pending&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&state.localCampaign?.id!==entity.id){
+    if(autonomousCourtCanPlan(entity)&&entity.id!==state.player&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.overlord&&!entity.siege&&!entity.pending&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&state.localCampaign?.id!==entity.id){
       const patron=region.owner,court=state.factions[patron],last=entity.lastNpcProtectorateAt;
       const threat=threatenedByHostEnemy(state,entity,patron);
       if(patron!==state.player&&court?.treasury>=12&&court.stability>=45&&entity.treasury>=2&&threat&&localDiscoveryLevel(state,patron,entity.id)>=LOCAL_DISCOVERY_LEVELS.identified&&(!last||now(state)-(last.year*12+last.month)>=12)){
@@ -891,7 +981,38 @@ export function advanceLocalEntities(state) {
         entity.npcProtectorateOffer=null;
       }
     }
-    if(entity.procedural&&entity.type==='city_state'&&state.localCampaign?.id!==entity.id&&entity.controller===entity.id&&!entity.overlord&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&entity.strategy>=4&&entity.treasury>=5&&entity.food>=6&&entity.militia>=200&&state.month%3===1&&!entity.npcPeerDefenseOffer&&now(state)-(entity.lastNpcDefenseAt??-Infinity)>=12&&localCityThreat(state,entity)){
+    // A capable autonomous city invests in a peer council only if its voice
+    // can turn a currently unviable defense or food compact into a viable one.
+    if(['hard','expert'].includes(state.difficulty)&&entity.type==='city_state'&&state.localCampaign?.id!==entity.id&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerDefenseOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&entity.strategy>=(state.difficulty==='expert'?3:4)&&entity.treasury>=(state.difficulty==='expert'?14:18)&&now(state)-(entity.lastNpcFactionAt??-Infinity)>=12){
+      const threat=localCityThreat(state,entity),hungry=entity.food<Math.max(8,Math.ceil(entity.population/3000)+2);
+      const kind=threat&&entity.militia>=200&&entity.food>=6&&state.month%3===1?'guards':hungry&&state.month%3===2?'merchants':null;
+      if(kind){
+        const candidates=state.regions.flatMap(place=>place.localEntities||[]).filter(peer=>{
+          if(peer.type!=='city_state'||peer.id===entity.id||peer.id===state.localCampaign?.id||peer.controller!==peer.id||peer.siege||peer.civicCouncil?.support?.until>now(state)||!localCityRouteOpen(state,entity,peer)||state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)))return false;
+          const voice=Math.min(8,Math.floor((peer.civicCouncil?.[kind]??50)/8)),relation=localCityRelation(state,entity.id,peer.id);
+          if(voice<5||relation<(peer.ruler?.personality==='cautious'?10:-35))return false;
+          if(kind==='guards'){
+            const threshold=localDefenseTrust(peer)-10;
+            return peer.food>=6&&peer.militia>=300&&!(entity.peerDefenseRights?.[peer.id]>now(state))&&relation<threshold&&relation-4>=threshold-voice;
+          }
+          const reserve=Math.max(4,Math.ceil(peer.population/3000)),threshold=localTradeTrust(peer);
+          return peer.food>=reserve+4&&!(entity.peerTradeRights?.[peer.id]>now(state))&&relation<threshold&&relation-4>=threshold-voice;
+        });
+        candidates.sort((a,b)=>(b.civicCouncil?.[kind]??50)-(a.civicCouncil?.[kind]??50)||a.id.localeCompare(b.id));
+        if(candidates.length){entity.treasury-=6;entity.npcPeerFactionOffer={host:candidates[0].id,kind,remaining:2,escrow:4,lastAdvancedAt:now(state)};entity.lastNpcFactionAt=now(state)}
+      }
+    }
+    if(entity.npcPeerFactionOffer&&entity.npcPeerFactionOffer.lastAdvancedAt!==now(state)){
+      const offer=entity.npcPeerFactionOffer;offer.lastAdvancedAt=now(state);
+      if(--offer.remaining<=0){
+        const peer=localEntity(state,offer.host),relation=peer?localCityRelation(state,entity.id,peer.id):0;
+        const accepted=!!(peer&&entity.controller===entity.id&&!entity.siege&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&!(peer.civicCouncil?.support?.until>now(state))&&(peer.civicCouncil?.[offer.kind]??50)>=25&&localCityRouteOpen(state,entity,peer)&&relation>=(peer.ruler?.personality==='cautious'?10:-35)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
+        if(accepted){peer.civicCouncil||={merchants:50,guards:50};peer.civicCouncil.support={from:entity.id,until:now(state)+12,amount:4,kind:offer.kind};state.relations[[entity.id,peer.id].sort().join(':')]=Math.max(-100,relation-4)}
+        else entity.treasury+=offer.escrow;
+        entity.lastNpcFactionOutcome={host:offer.host,kind:offer.kind,accepted,amount:accepted?4:0,year:state.year,month:state.month};entity.npcPeerFactionOffer=null;
+      }
+    }
+    if(autonomousCourtCanPlan(entity)&&entity.type==='city_state'&&entity.id!==state.player&&state.localCampaign?.id!==entity.id&&entity.controller===entity.id&&!entity.overlord&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&entity.strategy>=4&&entity.treasury>=5&&entity.food>=6&&entity.militia>=200&&state.month%3===1&&!entity.npcPeerDefenseOffer&&now(state)-(entity.lastNpcDefenseAt??-Infinity)>=12&&localCityThreat(state,entity)){
       const neighbors=state.regions.flatMap(place=>place.localEntities||[]).filter(peer=>peer.type==='city_state'&&peer.id!==entity.id&&peer.id!==state.localCampaign?.id&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&!(entity.peerDefenseRights?.[peer.id]>now(state))&&localCityRouteOpen(state,entity,peer)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
       neighbors.sort((a,b)=>localCityRelation(state,entity.id,b.id)-localCityRelation(state,entity.id,a.id)||b.militia-a.militia||a.id.localeCompare(b.id));
       if(neighbors.length){entity.treasury-=5;entity.npcPeerDefenseOffer={host:neighbors[0].id,remaining:2,lastAdvancedAt:now(state)};entity.lastNpcDefenseAt=now(state)}
@@ -899,12 +1020,12 @@ export function advanceLocalEntities(state) {
     if(entity.npcPeerDefenseOffer&&entity.npcPeerDefenseOffer.lastAdvancedAt!==now(state)){
       const offer=entity.npcPeerDefenseOffer;offer.lastAdvancedAt=now(state);
       if(--offer.remaining<=0){
-        const peer=localEntity(state,offer.host),accepted=!!(peer&&entity.controller===entity.id&&entity.militia>=200&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&localCityRouteOpen(state,entity,peer)&&localCityRelation(state,entity.id,peer.id)>=localDefenseTrust(peer)-(localCityThreat(state,entity)?10:0)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
+        const peer=localEntity(state,offer.host),accepted=!!(peer&&entity.controller===entity.id&&entity.militia>=200&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&peer.food>=6&&peer.militia>=300&&localCityRouteOpen(state,entity,peer)&&localCityRelation(state,entity.id,peer.id)>=localDefenseTrust(peer)-(localCityThreat(state,entity)?10:0)-councilVoice(state,peer,entity.id,'guards')&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
         if(accepted){const until=now(state)+24;entity.peerDefenseRights||={};peer.peerDefenseRights||={};entity.peerDefenseRights[peer.id]=until;peer.peerDefenseRights[entity.id]=until}
         entity.lastNpcDefenseOutcome={host:offer.host,accepted,year:state.year,month:state.month};entity.npcPeerDefenseOffer=null;
       }
     }
-    if(entity.type==='city_state'&&entity.controller===entity.id&&entity.id!==state.localCampaign?.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerDefenseOffer&&!entity.npcPeerTradeOffer&&entity.strategy>=3&&entity.treasury>=5&&entity.food<Math.max(8,Math.ceil(entity.population/3000)+2)&&state.month%3===2&&now(state)-(entity.lastNpcPeerTradeAt??-Infinity)>=12){
+    if(entity.type==='city_state'&&entity.controller===entity.id&&entity.id!==state.localCampaign?.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.tradePetitionReply&&!entity.npcProtectorateOffer&&!entity.npcPeerDefenseOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&entity.strategy>=3&&entity.treasury>=5&&entity.food<Math.max(8,Math.ceil(entity.population/3000)+2)&&state.month%3===2&&now(state)-(entity.lastNpcPeerTradeAt??-Infinity)>=12){
       const neighbors=state.regions.flatMap(place=>place.localEntities||[]).filter(peer=>peer.type==='city_state'&&peer.id!==entity.id&&peer.id!==state.localCampaign?.id&&peer.controller===peer.id&&!peer.siege&&peer.food>=Math.max(4,Math.ceil(peer.population/3000))+4&&!(entity.peerTradeRights?.[peer.id]>now(state))&&localCityRouteOpen(state,entity,peer)&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
       neighbors.sort((a,b)=>b.food-a.food||localCityRelation(state,entity.id,b.id)-localCityRelation(state,entity.id,a.id)||a.id.localeCompare(b.id));
       if(neighbors.length){entity.treasury-=2;entity.npcPeerTradeOffer={host:neighbors[0].id,remaining:2,lastAdvancedAt:now(state)};entity.lastNpcPeerTradeAt=now(state)}
@@ -913,7 +1034,7 @@ export function advanceLocalEntities(state) {
       const offer=entity.npcPeerTradeOffer;offer.lastAdvancedAt=now(state);
       if(--offer.remaining<=0){
         const peer=localEntity(state,offer.host),reserve=peer&&Math.max(4,Math.ceil(peer.population/3000));
-        const trust=peer?.ruler?.personality==='cautious'?5:peer?.ruler?.personality==='ambitious'?2:-5;
+        const trust=localTradeTrust(peer)-councilVoice(state,peer,entity.id,'merchants');
         const accepted=!!(peer&&entity.controller===entity.id&&!entity.siege&&entity.food<Math.max(12,Math.ceil(entity.population/3000)+6)&&entity.treasury>=3&&peer.type==='city_state'&&peer.controller===peer.id&&!peer.siege&&peer.food>=reserve+2&&localCityRouteOpen(state,entity,peer)&&localCityRelation(state,entity.id,peer.id)>=trust&&!state.wars.some(war=>war.includes(entity.id)&&war.includes(peer.id)));
         if(accepted){entity.peerTradeRights||={};entity.peerTradeRights[peer.id]=now(state)+24}
         entity.lastNpcPeerTradeOutcome={host:offer.host,accepted,year:state.year,month:state.month};entity.npcPeerTradeOffer=null;
@@ -929,13 +1050,13 @@ export function advanceLocalEntities(state) {
         break;
       }
     }
-    if(entity.procedural&&!entity.proceduralVillage&&entity.controller===entity.id&&!entity.siege){
+    if(entity.id!==state.player&&state.localCampaign?.id!==entity.id&&(entity.procedural&&!entity.proceduralVillage||autonomousCourtCanPlan(entity))&&entity.controller===entity.id&&!entity.siege){
       if(entity.type==='strongman'&&state.month%3===0&&(entity.lastVillageLevy?.year!==state.year||entity.lastVillageLevy?.month!==state.month)){
         entity.lastVillageLevy={year:state.year,month:state.month};
         const dependent=region.localEntities.find(site=>site.sponsor===entity.id&&site.controller===entity.id),village=dependent?.village;
         if(village&&village.storedFood>village.foodNeed*2&&village.satisfaction>=40){village.storedFood--;village.satisfaction=Math.max(0,village.satisfaction-1);entity.food++}
       }
-      const threat=state.armies.filter(army=>army.region===entity.theater&&army.owner!==entity.overlord&&army.men>0).reduce((total,army)=>Math.max(total,army.men),0);
+      const threat=localThreatStrength(state,entity);
       if(state.month%3===0&&entity.strategy>=3&&threat>entity.militia&&entity.treasury>=4&&entity.food>=2&&(entity.lastMobilized?.year!==state.year||entity.lastMobilized?.month!==state.month)){
         const recruits=Math.min(Math.max(0,Math.floor(entity.population*.22)-entity.militia),entity.strategy*60);
         if(recruits>0){entity.treasury-=4;entity.food-=2;entity.militia+=recruits;entity.lastMobilized={year:state.year,month:state.month}}
@@ -947,12 +1068,23 @@ export function advanceLocalEntities(state) {
     if(canAdvancePending&&entity.pending.proposal==='supplies')entity.pending.lastAdvancedAt=now(state);
     if (canAdvancePending && --entity.pending.remaining <= 0) {
       const pending=entity.pending,{actor, proposal, expectedController} = pending;
-      const submission = proposal === 'submission';
+      const submission = proposal === 'submission',incorporation=proposal==='incorporation';
       const buyer=state.factions[actor],supplyReady=proposal!=='supplies'||pending.escrow===SUPPLY_PRICE&&buyer?.food<20&&entity.food-SUPPLY_FOOD>=Math.max(4,Math.ceil((entity.population||3000)/3000))&&localTradeOpen(state,entity,actor);
       const submissionChance = Math.max(0.15, Math.min(0.85, 0.6 + (Number(entity.submissionAffinity?.[actor]) || 0)));
-      const accepted = submission ? entity.type === 'roman_town' && entity.controller === expectedController && state.wars.some(pair => pair.includes(actor) && pair.includes(expectedController)) && host(state, entity)?.owner === actor && !entity.siege && state.armies.some(army => army.owner === actor && army.region === entity.theater && !army.move && army.men >= Math.max(1000, entity.militia)) && roll(entity) < submissionChance : entity.controller === entity.id && !entity.siege && supplyReady && roll(entity) < localOfferChance(state,entity,actor,proposal);
-      entity.lastOutcome = {actor, proposal, accepted, year: state.year, month: state.month,...(proposal==='supplies'?{food:accepted?SUPPLY_FOOD:0,price:accepted?SUPPLY_PRICE:0,refunded:accepted?0:pending.escrow===SUPPLY_PRICE&&buyer?SUPPLY_PRICE:0}:{})};
+      const accepted = submission ? entity.type === 'roman_town' && entity.controller === expectedController && state.wars.some(pair => pair.includes(actor) && pair.includes(expectedController)) && host(state, entity)?.owner === actor && !entity.siege && state.armies.some(army => army.owner === actor && army.region === entity.theater && !army.move && army.men >= Math.max(1000, entity.militia)) && roll(entity) < submissionChance : incorporation ? pending.escrow===15&&!!buyer&&canIncorporateLocalPolity(state,entity,actor)&&roll(entity)<localOfferChance(state,entity,actor,proposal) : entity.controller === entity.id && !entity.siege && supplyReady && roll(entity) < localOfferChance(state,entity,actor,proposal);
+      entity.lastOutcome = {actor, proposal, accepted, year: state.year, month: state.month,...(proposal==='supplies'?{food:accepted?SUPPLY_FOOD:0,price:accepted?SUPPLY_PRICE:0,refunded:accepted?0:pending.escrow===SUPPLY_PRICE&&buyer?SUPPLY_PRICE:0}:incorporation?{payment:accepted?15:0,refunded:!accepted&&pending.escrow===15&&buyer?15:0}:{})};
       entity.pending = null;
+      if(incorporation&&pending.escrow===15&&buyer){
+        if(accepted){
+          entity.treasury+=15;entity.controller=actor;entity.legalSovereign=actor;entity.militaryOccupier=null;
+          entity.administrativeStatus='integrated';entity.resistance=0;entity.overlord=null;
+          entity.access={};entity.tradeRights={};entity.peerTradeRights={};
+          for(const peerId of Object.keys(entity.peerDefenseRights||{})){const peer=localEntity(state,peerId);if(peer?.peerDefenseRights)delete peer.peerDefenseRights[entity.id]}
+          entity.peerDefenseRights={};
+          const city=localEntity(state,actor);if(city?.peerTradeRights)delete city.peerTradeRights[entity.id];if(city?.peerDefenseRights)delete city.peerDefenseRights[entity.id];
+          entity.incorporatedAt={actor,year:state.year,month:state.month,previousTitle:entity.id};
+        }else {buyer.treasury+=15;if(state.localCampaign?.id===actor){const city=localEntity(state,actor);if(city)city.treasury+=15}}
+      }
       if (accepted && proposal === 'access') entity.access[actor] = now(state) + 24;
       if (accepted && proposal === 'trade') {entity.tradeRights||={};entity.tradeRights[actor]=now(state)+24;}
       if(proposal==='supplies'&&pending.escrow===SUPPLY_PRICE&&buyer){if(accepted){entity.food-=SUPPLY_FOOD;entity.treasury+=SUPPLY_PRICE;buyer.food+=SUPPLY_FOOD}else buyer.treasury+=SUPPLY_PRICE}

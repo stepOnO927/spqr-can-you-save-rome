@@ -115,11 +115,13 @@ for(const plan of ['guard','levy_guard','peace_guard','tax_guard','tax_levy_guar
 console.log('WHEELS_SEED4_LEVY_GUARD '+JSON.stringify(playerStrategySweep.levy_guard[3]));
 console.log('WHEELS_CAESAR_PLAYER_STRATEGIES '+JSON.stringify(Object.fromEntries(Object.entries(playerStrategySweep).map(([plan,runs])=>[plan,runs.map(run=>({seed:run.seed,months:run.months,defeat:run.defeat,regions:run.trace.at(-1)?.regions,armies:run.trace.at(-1)?.armies,treasury:run.trace.at(-1)?.treasury,food:run.trace.at(-1)?.food}))]))));
 const suppliedCommand=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1&&run.trace.at(-1).treasury>=0&&run.trace.at(-1).food>=0;
+const survivingCommand=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1;
 const guarded=playerStrategySweep.levy_guard;
-// The public campaign's stronger opposition changes absolute survival rates.
-// A paid levy must still improve survival over guarding with the same seeds.
+// An extra Italian theater changes combat timing. A levy must keep more
+// commands alive than guarding alone; a stationary 15,600-man force can still
+// exhaust its treasury and food, which the supplied-command check must expose.
 const unreinforced=playerStrategySweep.guard;
-assert.ok(guarded.filter(suppliedCommand).length>=unreinforced.filter(suppliedCommand).length+2,'a paid levy should preserve a supplied Roman command in at least two more seeded standard wars than guarding alone');
+assert.ok(guarded.filter(survivingCommand).length>=unreinforced.filter(survivingCommand).length+2,'a paid levy should preserve a Roman field command in at least two more seeded standard wars than guarding alone');
 // The levy wins more complete campaigns, but its extra mouths can shorten a
 // losing run by one month when the same seed exhausts food first.
 assert.ok(guarded.every((run,index)=>run.months>=unreinforced[index].months-1),'a paid levy should not materially shorten the matched campaign');

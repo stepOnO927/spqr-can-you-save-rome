@@ -10,6 +10,9 @@ export const LOCAL_GENERATION_BANDS=Object.freeze({
 
 export const NOMADIC_GENERATION_BANDS=Object.freeze({travel:[0,0],beginner:[0,1],standard:[1,1],hard:[1,2],expert:[2,2]});
 export const VILLAGE_GENERATION_BANDS=Object.freeze({travel:[0,1],beginner:[1,2],standard:[2,3],hard:[3,4],expert:[4,5]});
+// Two possible rural dependencies per city. A fixed draw for each slot keeps
+// an existing village present when a campaign uses a harder difficulty.
+export const CITY_HINTERLAND_CHANCES=Object.freeze({travel:[.15,0],beginner:[.35,0],standard:[.6,.15],hard:[.8,.4],expert:[1,.7]});
 export const INDEPENDENT_VILLAGE_SITES=Object.freeze([
  {theater:'hispaniaN',coordinates:[-3.7,42.3]},{theater:'hispaniaS',coordinates:[-4.7,37.2]},
  {theater:'gaul',coordinates:[1.4,47.1]},{theater:'illyricum',coordinates:[17.8,44.2]},
@@ -25,12 +28,22 @@ export const NOMADIC_RANGES=Object.freeze([
  {id:'anatolian-pasture',camps:[{theater:'galatia',coordinates:[31.1,38.6]},{theater:'armenia',coordinates:[42.0,39.4]}]}
 ]);
 export const WILDERNESS_SITES=Object.freeze([
- {theater:'gaul',coordinates:[2.4,47.5],kind:'forest_interior',passability:'difficult',settlement:'limited',occupancy:'sparse'},
- {theater:'illyricum',coordinates:[17.2,44.4],kind:'highland_valley',passability:'seasonal',settlement:'limited',occupancy:'seasonal'},
+ {theater:'gaul',coordinates:[2.4,47.5],kind:'forest_interior',passability:'difficult',settlement:'limited',occupancy:'sparse',
+  geographicContext:['This simulated wooded point lies north of historical Avaricum. Avaricum is attested; the forest classification, settlement and occupancy here are gameplay estimates, not a historical tract or a free sovereign claim.','这处模拟林地点位于史实中的阿瓦里库姆以北。阿瓦里库姆有史料记载；此处森林分类、聚落与居住情况均为游戏估计，不代表史实地块或可自由取得的主权。'],
+  contextSource:'https://pleiades.stoa.org/places/138207'},
+ {theater:'illyricum',coordinates:[17.2,44.4],kind:'highland_valley',passability:'seasonal',settlement:'limited',occupancy:'seasonal',
+  geographicContext:['Salona is an attested coastal city of Dalmatia in the wider Illyricum theater. This inland valley point, its seasonal passage and its inhabitants are fictional gameplay estimates; the city does not define this valley or a political border.','萨洛纳是伊利里库姆广域战区内有史料记载的达尔马提亚沿海城市。本内陆山谷点位、季节性通行和居民均为架空游戏估计；该城市并不界定山谷或政治边界。'],
+  contextSource:'https://topostext.org/place/435165USal'},
  {theater:'hispaniaN',coordinates:[-2.4,42.2],kind:'remote_hills',passability:'difficult',settlement:'limited',occupancy:'sparse'},
- {theater:'syria',coordinates:[37.3,34.8],kind:'dry_frontier',passability:'seasonal',settlement:'camp_only',occupancy:'seasonal'},
- {theater:'egyptUpper',coordinates:[31.5,24.5],kind:'desert_margin',passability:'seasonal',settlement:'camp_only',occupancy:'unknown'},
- {theater:'media',coordinates:[48.1,35.8],kind:'mountain_barrier',passability:'impassable',settlement:'none',occupancy:'unknown'}
+ {theater:'syria',coordinates:[37.3,34.8],kind:'dry_frontier',passability:'seasonal',settlement:'camp_only',occupancy:'seasonal',
+  geographicContext:['This simulated frontier lies west of the historical Palmyra oasis. The oasis is attested; this wilderness point, its occupation and its survey results are fictional gameplay estimates. It is not ownerless land or a free sovereign claim.','这处模拟边地位于史实中的帕尔米拉绿洲以西。绿洲有史料记载；本荒野点、居住情况和勘察结果均为架空游戏估计，不代表无主土地或可自由取得的主权。'],
+  contextSource:'https://pleiades.stoa.org/places/668331'},
+ {theater:'egyptUpper',coordinates:[31.5,24.5],kind:'desert_margin',passability:'seasonal',settlement:'camp_only',occupancy:'unknown',
+  geographicContext:['This simulated desert-margin point lies northwest of historical Syene. Syene is attested; the point, its camps and occupancy are fictional estimates and grant no free sovereign claim.','这处模拟沙漠边缘点位于史实中的塞伊尼西北。塞伊尼有史料记载；本地点、营地与居住情况均为架空估计，不产生可自由取得的主权。'],
+  contextSource:'https://pleiades.stoa.org/places/786123'},
+ {theater:'media',coordinates:[48.1,35.8],kind:'mountain_barrier',passability:'impassable',settlement:'none',occupancy:'unknown',
+  geographicContext:['Ecbatana is an attested city in historical Media. This separate mountain point, its impassable classification and absence of settlement are fictional gameplay assumptions, not a sourced ancient barrier or sovereign border.','埃克巴坦那是历史米底地区有史料记载的城市。本独立山地点位、不可通行分类和无聚落设定均为架空游戏假设，并非有来源的古代屏障或主权边界。'],
+  contextSource:'https://www.iranicaonline.org/articles/ecbatana/'}
 ]);
 
 // These are candidate locations and plausible government forms, not a roster
@@ -291,6 +304,42 @@ export function generatedIndependentVillages(seed,difficulty,availableTheaters,y
  });
 }
 
+export function generatedCityHinterlands(seed,difficulty,cities,year=-49){
+ const band=LOCAL_GENERATION_BANDS[difficulty]||LOCAL_GENERATION_BANDS.standard;
+ const chances=CITY_HINTERLAND_CHANCES[difficulty]||CITY_HINTERLAND_CHANCES.standard;
+ const used=new Set();
+ const result=[];
+ for(const city of cities.filter(site=>site.type==='city_state'&&Array.isArray(site.coordinates))){
+  for(let index=0;index<chances.length;index++){
+   const key=`${city.id}:hinterland:${index}`;
+   if((mixedSeed(seed,`${key}:presence`)+.5)/4294967296>=chances[index])continue;
+   const nameRng={value:siteSeed(seed,`${key}:name`)},stems=stemsFor(city.theater);
+   let name;
+   do{const stem=stems[integer(nameRng,0,stems.length-1)],title=VILLAGE_TITLES[integer(nameRng,0,VILLAGE_TITLES.length-1)];name=[`${stem[0]} ${title[0]}`,`${stem[1]}${title[1]}`]}while(used.has(name[0])||name[0]===city.name[0]);
+   used.add(name[0]);
+   const rng={value:siteSeed(seed,`${key}:resources`)},localSeed=integer(rng,0,0xffffffff),regional=regionProfile(city.theater);
+   const basePopulation=integer(rng,350,700);
+   const population=Math.max(250,Math.min(Math.round(city.population/5/50)*50,Math.round(basePopulation*band.population*regional.population/50)*50));
+   const foodNeed=Math.max(2,Math.ceil(population/350));
+   const reserveExtra=integer(rng,1,3);
+   const storedFood=Math.min(12,foodNeed*2+reserveExtra);
+   const foodProduction=foodNeed+1+integer(rng,0,2);
+   const treasury=Math.max(2,Math.round(integer(rng,3,7)*band.wealth*regional.trade));
+   const person=rulersFor(city.theater)[integer(rng,0,rulersFor(city.theater).length-1)];
+   const angle=range(rng,0,Math.PI*2),distance=range(rng,.12,.22);
+   result.push({id:`generated-city-village:${city.id}:${index}`,type:'village',theater:city.theater,
+    coordinates:[city.coordinates[0]+Math.cos(angle)*distance,city.coordinates[1]+Math.sin(angle)*distance],
+    name,historical:false,procedural:true,proceduralVillage:true,proceduralCityVillage:true,spatialAccuracy:'fictional_approximate_point',
+    description:['Fictional village in this city-state’s limited hinterland. Its location and production are gameplay estimates, not a historical settlement or a claim to the surrounding theater.','城邦有限腹地中生成的架空村落。地点与生产为游戏估计，不代表史实聚落，也不主张整个周围战区。'],
+    sponsor:city.id,militia:Math.round(population*(.025+band.skill[0]*.005)/10)*10,fort:0,treasury,food:storedFood,seed:localSeed,
+    village:{population,leader:[`Elder ${person[0]}`,`${person[1]}村长`],leaderBornYear:year-integer(rng,35,60),specialty:['grain','谷物'],storedFood,
+     foodProduction,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
+     satisfaction:integer(rng,55,75),security:integer(rng,50,70),marketAccess:integer(rng,35,65),project:null,localIssue:null}});
+  }
+ }
+ return result;
+}
+
 export function generatedNomadicCommunities(seed,difficulty,availableTheaters,startYear=-49){
  const band=LOCAL_GENERATION_BANDS[difficulty]||LOCAL_GENERATION_BANDS.standard,countBand=NOMADIC_GENERATION_BANDS[difficulty]||NOMADIC_GENERATION_BANDS.standard;
  const rng={value:(seed^0x9e3779b9)>>>0},ranges=weightedOrder(rng.value,NOMADIC_RANGES.filter(range=>range.camps.every(camp=>availableTheaters.has(camp.theater))).map(range=>({...range})),route=>route.camps.reduce((total,camp)=>total+regionProfile(camp.theater).nomad,0)/route.camps.length);
@@ -320,7 +369,8 @@ export function generatedWildernessSites(seed,availableTheaters){
   const label=WILDERNESS_NAMES[integer(rng,0,WILDERNESS_NAMES.length-1)],kind=WILDERNESS_KINDS[site.kind];
   return {id:`generated-wilderness:${site.theater}`,type:'wilderness',theater:site.theater,coordinates:[...site.coordinates],
    name:[`${label[0]} · ${kind[0]}`,`${kind[1]}·${label[1]}`],historical:false,procedural:true,proceduralWilderness:true,spatialAccuracy:'fictional_approximate_point',
-   description:['Simulated sparse or difficult terrain in this broad theater. This point is approximate; it is not proof of empty land or a free sovereign claim.','此广域战区内模拟的稀疏或难行地带。地点为近似点，不代表无人土地或可自由取得的主权。'],
+   description:site.geographicContext||['Simulated sparse or difficult terrain in this broad theater. This point is approximate; it is not proof of empty land or a free sovereign claim.','此广域战区内模拟的稀疏或难行地带。地点为近似点，不代表无人土地或可自由取得的主权。'],
+   ...(site.contextSource?{contextSource:site.contextSource}:{}),
    wilderness:{kind:site.kind,passability:site.passability,settlement:site.settlement,occupancy:site.occupancy,populationEstimate:integer(rng,0,site.occupancy==='sparse'?180:90),surveyedBy:{},surveyProject:null},
    maxFootholdLevel:site.settlement==='none'?0:1,seed:integer(rng,0,0xffffffff),generatedIndex:index};
  });

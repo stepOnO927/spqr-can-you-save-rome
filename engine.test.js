@@ -278,11 +278,21 @@ test('letters are private, cost resources, and do not reveal a vanished court at
  const sent=s.inquiries[0];for(let i=0;i<sent.duration;i++)tick(s);assert.equal(sent.status,'no_reply');
 });
 test('succession letters can disclose an unverified plan or answer evasively after a delay',()=>{
- const seed=Array.from({length:10000},(_,i)=>i).find(i=>{const q=((Math.imul(i,1664525)+1013904223)>>>0)/4294967296;return q>=.8&&q<.9});
+ // Other theaters may consume campaign random draws before the courier arrives.
+ // Select a reproducible seed by observing the complete resolution tick.
+ const answeredSeed=(state,named=false)=>{
+  for(let sample=0;sample<200;sample++){
+   const seed=(Math.imul(sample,7000013))>>>0;
+   const trial=structuredClone(state);trial.seed=seed;tick(trial);
+   const letter=trial.inquiries.find(x=>x.actor==='caesar'&&x.subject==='successor');
+   if(letter?.status==='answered'&&(!named||/Pacorus/.test(letter.claim?.[0]||'')))return seed;
+  }
+  assert.fail('no answered courier outcome in the bounded seed sweep');
+ };
  const friendly=legacyIsolated(newGame('caesar'));friendly.world.successionPlans.parthia='pacorus';friendly.relations['caesar:parthia']=50;assert.equal(sendInquiry(friendly,'caesar','parthia','successor').ok,true);
- const saved=upgradeSave(JSON.parse(JSON.stringify(friendly))),sent=saved.inquiries.find(x=>x.actor==='caesar'&&x.target==='parthia'&&x.subject==='successor');for(let i=0;i<4;i++)tick(saved);assert.equal(sent.status,'pending');for(const army of saved.armies){army.move=null;army.siege=null}saved.seed=seed;tick(saved);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(friendly))),sent=saved.inquiries.find(x=>x.actor==='caesar'&&x.target==='parthia'&&x.subject==='successor');assert.ok(sent.duration>1);assert.equal(sent.status,'pending');sent.remaining=1;for(const army of saved.armies){army.move=null;army.siege=null}saved.seed=answeredSeed(saved,true);tick(saved);
  assert.equal(sent.status,'answered');assert.match(sent.claim[0],/Pacorus/);assert.equal(saved.knowledge.caesar.parthia.reports[0].value,'pacorus');assert.equal(saved.knowledge.caesar.parthia.reports[0].verified,false);
- const hostile=legacyIsolated(newGame('caesar'));hostile.world.successionPlans.senate='cato';assert.equal(sendInquiry(hostile,'caesar','senate','successor').ok,true);hostile.inquiries[0].remaining=1;hostile.seed=seed;tick(hostile);
+ const hostile=legacyIsolated(newGame('caesar'));hostile.world.successionPlans.senate='cato';assert.equal(sendInquiry(hostile,'caesar','senate','successor').ok,true);hostile.inquiries[0].remaining=1;hostile.seed=answeredSeed(hostile);tick(hostile);
  assert.equal(hostile.inquiries[0].status,'answered');assert.match(hostile.inquiries[0].claim[0],/did not name/);assert.equal(hostile.knowledge.caesar.senate.reports[0].value,'unknown');assert.equal(hostile.world.successionPlans.senate,'cato');
 });
 test('a cooperative succession reply does not present a sheltered nominee as a valid plan',()=>{

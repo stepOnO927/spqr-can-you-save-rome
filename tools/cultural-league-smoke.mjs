@@ -108,6 +108,30 @@ try{
  assert.equal(human.world.culturalLeagueAdmissions[0].playerDecision,'accepted');
  assert.equal(human.mail.messages.find(m=>m.id===human.world.culturalLeagueAdmissions[0].mailId).responses[0].choice,'accept_cultural_admission');
  assert.equal(human.world.culturalLeagues[0].parties.includes('senate'),false);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),core=await import('/cultural-leagues.js'),mail=await import('/cultural-league-mail.js'),s=newGame('egypt');
+  s.world.diplomaticKnowledge.galatia||={};
+  for(const id of ['egypt','bosporus']){
+   s.world.diplomaticKnowledge.galatia[`contact:${id}`]={id:`contact:${id}`,kind:'agreement',status:'active',parties:['galatia',id],year:s.year,month:s.month};
+   s.relations[['galatia',id].sort().join(':')]=80;
+  }
+  const sent=core.proposeCulturalLeague(s,'galatia',['egypt','bosporus'],'greek');
+  if(!sent.ok)throw Error(`Cannot prepare charter letter: ${sent.reason}`);
+  for(let i=0;i<2;i++){if(++s.month>12){s.month=1;s.year++}core.advanceCulturalLeagueOffers(s,()=>.5)}
+  if(sent.offer.phase!=='awaiting_player')throw Error('Charter invitation not delivered');
+  mail.syncCulturalLeagueLetters(s);
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#mail-open').click();
+ await page.locator('[data-mail-select]').filter({hasText:'文化共同体章程邀请'}).click();
+ const accept=page.locator('[data-mail-reply="accept_cultural_league"]');
+ await accept.click();assert.match(await accept.innerText(),/确认接受/);await accept.click();
+ await page.locator('#mail-close').click();await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const charter=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(charter.world.culturalLeagueOffers[0].playerDecision,'accepted');
+ assert.equal(charter.world.culturalLeagues.length,0);
+ assert.equal(charter.mail.messages.find(m=>m.id===charter.world.culturalLeagueOffers[0].mailId).responses[0].choice,'accept_cultural_league');
  assert.equal(errors.length,0,errors.join('\n'));
- console.log('Cultural league: campaign invitation, save, formation, dues, council admission and expulsion, map, withdrawal, mail and human consent passed');
+ console.log('Cultural league: campaign invitation, save, formation, dues, council admission and expulsion, map, withdrawal, Government answer and two-step mailbox reply passed');
 }finally{await browser.close()}

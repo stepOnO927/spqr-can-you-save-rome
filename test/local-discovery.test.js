@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {localDiscoveryLevel,recordLocalDiscovery} from '../local-discovery.js?v=world-main-merge-1';
 import {observeArrival,requestControlReport,advanceControlScouts} from '../control-intelligence.js?v=world-main-merge-1';
 import {localEntity} from '../local-polities.js';
@@ -20,14 +21,43 @@ test('opening local knowledge distinguishes nearby, public Roman and distant min
 });
 
 test('a traveler report identifies a distant polity only after its reply arrives',()=>{
- const s=newGame('caesar');assert.equal(localDiscoveryLevel(s,'caesar','commagene'),0);
+ const s=newGame('caesar'),ids=['commagene','chalcis'];
+ for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
  assert.equal(requestControlReport(s,'syria').ok,true);s.world.intelSeed=1000;
  s.month=2;advanceControlScouts(s);s.month=3;advanceControlScouts(s);
- assert.equal(localDiscoveryLevel(s,'caesar','commagene'),0);
- s.month=4;advanceControlScouts(s);assert.equal(localDiscoveryLevel(s,'caesar','commagene'),0);
+ for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
+ s.month=4;advanceControlScouts(s);for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
  s.month=5;advanceControlScouts(s);
- assert.equal(localDiscoveryLevel(s,'caesar','commagene'),3);
- assert.equal(s.localDiscovery.caesar.commagene.source,'travelers');
+ const identified=ids.filter(id=>localDiscoveryLevel(s,'caesar',id)===3);
+ assert.equal(identified.length,1);
+ assert.equal(s.localDiscovery.caesar[identified[0]].source,'travelers');
+ assert.equal(localDiscoveryLevel(s,'caesar',ids.find(id=>id!==identified[0])),0);
+});
+
+test('one traveler report brings one limited local sighting rather than identifying every settlement',()=>{
+ const s=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1}),theater=s.regions.find(r=>r.id==='numidia');
+ const village=theater.localEntities.find(e=>e.type==='village'),tribe=theater.localEntities.find(e=>e.type==='tribe');
+ assert.equal(localDiscoveryLevel(s,'caesar',village.id),0);
+ assert.equal(localDiscoveryLevel(s,'caesar',tribe.id),0);
+ assert.equal(requestControlReport(s,theater.id).ok,true);s.world.intelSeed=1000;
+ for(let month=2;month<=5;month++){s.month=month;advanceControlScouts(s)}
+ assert.equal(s.controlScouts[0].status,'complete');
+ const advances=[village,tribe].filter(entity=>localDiscoveryLevel(s,'caesar',entity.id)>0);
+ assert.equal(advances.length,1);
+ assert.ok(localDiscoveryLevel(s,'caesar',village.id)<=2);
+ assert.ok(localDiscoveryLevel(s,'caesar',tribe.id)<=3);
+});
+
+test('a second delivered village report can identify a previously contacted community',()=>{
+ const s=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1}),theater=s.regions.find(r=>r.id==='hispaniaN');
+ const village=theater.localEntities.find(e=>e.type==='village');
+ assert.equal(localDiscoveryLevel(s,'caesar',village.id),1);
+ for(let round=0;round<2;round++){
+  assert.equal(requestControlReport(s,theater.id).ok,true);s.world.intelSeed=1000;
+  for(let month=2+round*4;month<=5+round*4;month++){s.month=month;advanceControlScouts(s)}
+  assert.equal(s.controlScouts[0].status,'complete');
+  assert.equal(localDiscoveryLevel(s,'caesar',village.id),round+2);
+ }
 });
 
 test('physical arrival surveys local places without broadcasting them to rivals',()=>{

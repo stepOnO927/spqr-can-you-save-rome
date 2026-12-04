@@ -11,6 +11,12 @@ test('territory registry keeps playable links and names without inventing precis
   assert.equal(italy.administrativeStatus, 'integrated');
   assert.ok(italy.neighbors.some(edge => edge.id === 'cisalpine'));
   assert.equal(italy.principalSettlement, 'Ariminum');
+  const picenum = territoryRecord(state, 'picenum');
+  assert.equal(picenum.spatialReference.kind, 'theater_anchor');
+  assert.equal(picenum.spatialReference.accuracy, 'boundary_unmapped');
+  assert.ok(picenum.neighbors.some(edge => edge.id === 'roma'));
+  assert.equal(picenum.principalSettlement, 'Asculum Picenum');
+  assert.equal(picenum.historicalConfidence, 'attested_region_unmapped_boundary');
   for(const id of ['galatia','bosporus']){
     assert.equal(territoryRecord(state, id).spatialReference.kind, 'historical_polygon');
     assert.equal(territoryRecord(state, id).spatialReference.accuracy, 'approximate_realm_outline');

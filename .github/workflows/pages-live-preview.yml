@@ -15,17 +15,17 @@ on:
       target_url:
         description: Tested review preview origin
         required: true
-        default: https://codex-world-kings-clean-revi.spqr-can-you-save-rome.pages.dev/
+        default: https://codex-world-kings-continuati.spqr-can-you-save-rome.pages.dev/
 permissions:
   contents: read
 jobs:
   live:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/world-kings-clean-review-20261122'
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/world-kings-continuation-20261201'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       SPQR_SOURCE_URL: ${{ inputs.source_url || 'https://stepono927.github.io/spqr-can-you-save-rome/' }}
-      SPQR_TARGET_URL: ${{ inputs.target_url || 'https://codex-world-kings-clean-revi.spqr-can-you-save-rome.pages.dev/' }}
+      SPQR_TARGET_URL: ${{ inputs.target_url || 'https://codex-world-kings-continuati.spqr-can-you-save-rome.pages.dev/' }}
       SPQR_EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v4

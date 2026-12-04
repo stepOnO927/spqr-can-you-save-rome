@@ -11,6 +11,10 @@ const browser=await chromium.launch({headless:true,...(process.env.SPQR_BROWSER_
 const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
+async function waitForAtlasHandoff(localCity=false){
+ await page.waitForURL('**/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(local=>sessionStorage.getItem('spqr-view-handoff-v1')===null&&(!local||document.querySelector('#situation .situation-title')?.textContent==='CITY COUNCIL'),localCity,{timeout:120000});
+}
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  // Keep this protection-and-independence journey reproducible while the
@@ -47,7 +51,7 @@ try{
  await page.locator('[data-slot="save"]').click();
  const cityName=await page.evaluate(id=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(region=>region.localEntities||[]).find(city=>city.id===id).name[0].toUpperCase(),id);
  await page.locator('#open-atlas').click();
- await page.waitForURL('**/map-lab/');
+ await waitForAtlasHandoff(true);
  const ownMarker=page.locator(`.city-marker[data-city="${cityName}"]`);
  await ownMarker.waitFor({state:'visible'});
  await ownMarker.click();
@@ -134,11 +138,43 @@ try{
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  const factionResult=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {support:state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia').civicCouncil.support,contact:state.localCampaign.peerContacts.massilia}});
  assert.equal(factionResult.support.from,'generated:narbo');assert.equal(factionResult.support.amount,4);assert.equal(factionResult.contact.purpose,'faction');
- await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ await page.locator('#open-atlas').click();await waitForAtlasHandoff(true);
  const factionName=factionState.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo').name[0].toUpperCase();
  const factionMarker=page.locator(`.city-marker[data-city="${factionName}"]`);
  await factionMarker.waitFor({state:'visible'});await factionMarker.evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/Backed merchant council/);
+ const guardState=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(guardState,'generated:narbo');
+ guardState.relations[['generated:narbo','massilia'].sort().join(':')]=20;
+ await page.evaluate(value=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:value})),guardState);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-local-faction-partner]').selectOption('massilia');
+ await page.locator('[data-local-peer-guard]').click();
+ assert.match(await page.locator('.local-council').innerText(),/Guard council envoy returns in 2/);
+ await page.locator('#step').click();await page.locator('#step').click();
+ assert.match(await page.locator('.local-council').innerText(),/Backed guard council/);
+ await page.locator('#mail-open').click();assert.match(await page.locator('.mailbox').innerText(),/Guard council mission returned/);await page.locator('#mail-close').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const guardResult=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {support:state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia').civicCouncil.support,contact:state.localCampaign.peerContacts.massilia}});
+ assert.equal(guardResult.support.kind,'guards');assert.equal(guardResult.contact.faction,'guards');
+ await page.locator('#open-atlas').click();await waitForAtlasHandoff(true);
+ await page.locator(`.city-marker[data-city="${factionName}"]`).evaluate(marker=>marker.click());
+ assert.match(await page.locator('#command-detail').innerText(),/Backed guard council/);
+ const aiFactionState=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ const aiCity=aiFactionState.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo');
+ const aiPeer=aiFactionState.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia');
+ aiCity.strategy=4;aiCity.treasury=30;aiCity.food=3;aiPeer.ruler.personality='pragmatic';aiFactionState.relations[[aiCity.id,aiPeer.id].sort().join(':')]=-6;aiFactionState.month=4;
+ await page.evaluate(value=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:value})),aiFactionState);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#step').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const aiMission=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo').npcPeerFactionOffer);
+ assert.deepEqual([aiMission.host,aiMission.kind,aiMission.remaining,aiMission.escrow],['massilia','merchants',2,4]);
+ await page.locator('#step').click();await page.locator('#step').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const aiResult=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1'));return {city:state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:narbo'),peer:state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='massilia'),host:state.regions.find(region=>region.id==='narbo').owner}});
+ assert.equal(aiResult.city.lastNpcFactionOutcome.accepted,true);assert.equal(aiResult.peer.civicCouncil.support.from,aiResult.city.id);
+ assert.equal(aiResult.host,'caesar','an AI faction mission does not transfer theater control');
  const petitioner=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:8});
  const polity=petitioner.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.procedural&&['city_state','microstate','tribe'].includes(entity.type));
  assert.ok(polity);petitioner.regions.find(region=>region.id===polity.theater).owner='caesar';
@@ -158,13 +194,13 @@ try{
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  const accepted=await page.evaluate(id=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id).tradeRights.caesar,polity.id);
  assert.ok(accepted>petitioner.year*12+petitioner.month);
- await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ await page.locator('#open-atlas').click();await waitForAtlasHandoff();
  const polityMarker=page.locator(`.city-marker[data-city="${polity.name[0].toUpperCase()}"]`);
  // A seeded polity can lie outside the opening viewport. Exercise its real
  // marker handler after confirming the map rendered it.
  await polityMarker.waitFor({state:'visible'});await polityMarker.evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/Local trade compact active/);
- await page.locator('.mast a').click();await page.waitForURL(base+'/');
+ await page.locator('.mast a').click();await page.waitForURL(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('#new').click();
  await page.selectOption('#faction-choice','massilia');
  await page.click('#start-campaign');
@@ -173,13 +209,13 @@ try{
  assert.match(await page.locator('.local-council').innerText(),/not verified historical identities or counts/);
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).player),'massilia');
- await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/');
+ await page.locator('#open-atlas').click();await waitForAtlasHandoff(true);
  const massiliaMarker=page.locator('.city-marker[data-city="MASSILIA"]');
  await massiliaMarker.waitFor({state:'visible'});await massiliaMarker.evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/City council|CITY COUNCIL|You govern an autonomous city/);
- await page.locator('.mast a').click();await page.waitForURL(base+'/');
+ await page.locator('.mast a').click();await page.waitForURL(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('.local-council').waitFor();
  assert.match(await page.locator('.local-council').innerText(),/Massilia/);
  assert.equal(errors.length,0,errors.join('\n'));
- console.log('Local campaign, protection, independence, neighboring trade, peer-city trade, emergency grain, merchant council patronage, incoming polity petition and historical Massilia passed');
+ console.log('Local campaign, protection, independence, neighboring trade, peer-city trade, emergency grain, merchant and guard council patronage, autonomous AI faction envoy, incoming polity petition and historical Massilia passed');
 }finally{await browser.close()}
