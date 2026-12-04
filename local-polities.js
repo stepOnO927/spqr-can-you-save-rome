@@ -132,6 +132,11 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
 const now = state => state.year * 12 + state.month;
 const threatenedByHostEnemy=(state,entity,host)=>state.armies.some(army=>army.region===entity.theater&&!army.move&&army.owner!==host&&army.owner!==entity.overlord&&!(entity.access?.[army.owner]>now(state))&&army.men>entity.militia&&army.men>0&&state.wars.some(war=>war.includes(host)&&war.includes(army.owner)));
 const localCityRelation=(state,a,b)=>state.relations?.[[a,b].sort().join(':')]??0;
+// Historical courts keep their attested identity, while opening difficulty
+// supplies only simulated population, resources and decision skill. Old saves
+// without that profile retain their previous behavior.
+const autonomousCourtCanPlan=entity=>['city_state','microstate','tribe'].includes(entity.type)&&
+  (entity.procedural||entity.historical)&&Number.isInteger(entity.population)&&Number.isInteger(entity.strategy);
 const localCityRouteOpen=(state,city,peer)=>city.theater===peer.theater||ROUTES.some(([a,b])=>a===city.theater&&b===peer.theater||b===city.theater&&a===peer.theater)&&[city.theater,peer.theater].every(id=>nonMilitaryAccessStatus(state,city.id,id,undefined,'commercial').allowed);
 // A host army in its own theater, an invited garrison and a neutral visiting
 // force are not automatically attacking an autonomous community at one point
@@ -897,16 +902,18 @@ export function advanceLocalEntities(state) {
       }
       if(state.month===9)attemptStrongmanIndependence(state,entity);
     }
-    if(entity.procedural&&['city_state','microstate','tribe'].includes(entity.type)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.tradePetitionReply&&state.factions[state.player]&&!(entity.tradeRights?.[state.player]>now(state))){
+    if(autonomousCourtCanPlan(entity)&&entity.id!==state.player&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.tradePetitionReply&&state.factions[state.player]&&!(entity.tradeRights?.[state.player]>now(state))){
       const buyer=state.factions[state.player],reserve=Math.max(4,Math.ceil(entity.population/3000));
       const last=entity.lastTradePetitionAt;
       if(buyer.food<20&&buyer.treasury>=6&&entity.food>=reserve+4&&entity.treasury>=3&&localTradeOpen(state,entity,state.player)&&(!last||now(state)-(last.year*12+last.month)>=12)){
+        const official=entity.ruler?.name||['Local council','地方议事机构'];
+        const identity=entity.ruler?.fictional?['a fictional local ruler in this campaign','本局虚构的地方领袖']:entity.ruler?.id?['the local ruler','当地统治者']:['the local council','当地议事机构'];
         const sent=sendLetter(state,{senderFaction:state.player,senderInstitution:state.player,recipient:state.player,category:'government',priority:'routine',source:entity.theater,
           subject:[`Food compact proposed by ${entity.name[0]}`,`${entity.name[1]}提出粮食贸易`],
-          body:[`${entity.ruler.name[0]}, a fictional local ruler in this campaign, proposes a two-year compact. Your answer must travel back; the court can buy 2 local food for 3 treasury each quarter only after acceptance arrives and the commercial route and both reserves remain sufficient. The compact grants no military access or political title.`,`本局虚构地方领袖${entity.ruler.name[1]}提议订立两年粮食协定。本方回信须送抵当地；此后仅当商路及双方储备允许时，本方每季度可用3国库购入当地2粮食。协定不授予军队通行或法理归属。`],
+          body:[`${official[0]}, ${identity[0]}, proposes a two-year compact. Your answer must travel back; the court can buy 2 local food for 3 treasury each quarter only after acceptance arrives and the commercial route and both reserves remain sufficient. The compact grants no military access or political title.`,`${identity[1]}${official[1]}提议订立两年粮食协定。本方回信须送抵当地；此后仅当商路及双方储备允许时，本方每季度可用3国库购入当地2粮食。协定不授予军队通行或法理归属。`],
           options:['accept_local_trade','refuse'],expires:now(state)+6,
-          context:{kind:'local_trade_petition',polityId:entity.id,host:state.player,rulerName:[...entity.ruler.name]}});
-        if(sent.ok){sent.letter.senderName=[...entity.ruler.name];entity.lastTradePetitionAt={year:state.year,month:state.month};entity.tradePetitionMailId=sent.letter.id}
+          context:{kind:'local_trade_petition',polityId:entity.id,host:state.player,rulerName:[...official]}});
+        if(sent.ok){sent.letter.senderName=[...official];entity.lastTradePetitionAt={year:state.year,month:state.month};entity.tradePetitionMailId=sent.letter.id}
       }
     }
     if(entity.tradePetitionReply&&entity.tradePetitionReply.lastAdvancedAt!==now(state)){
@@ -926,7 +933,7 @@ export function advanceLocalEntities(state) {
         }
       }
     }
-    if(entity.procedural&&['city_state','microstate','tribe'].includes(entity.type)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer){
+    if(autonomousCourtCanPlan(entity)&&(!entity.historical||entity.id!==state.player)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer){
       const last=entity.lastNpcTradeOfferAt,reserve=Math.max(4,Math.ceil(entity.population/3000));
       if(entity.food>=reserve+4&&(!last||now(state)-(last.year*12+last.month)>=12)){
         const candidates=Object.entries(state.factions).filter(([actor,buyer])=>actor!==state.player&&buyer.food<20&&buyer.treasury>=6&&!(entity.tradeRights?.[actor]>now(state))&&localDiscoveryLevel(state,actor,entity.id)>=LOCAL_DISCOVERY_LEVELS.identified&&localTradeOpen(state,entity,actor));
@@ -944,7 +951,7 @@ export function advanceLocalEntities(state) {
         entity.npcTradeOffer=null;
       }
     }
-    if(entity.procedural&&['city_state','microstate','tribe'].includes(entity.type)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.overlord&&!entity.siege&&!entity.pending&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&state.localCampaign?.id!==entity.id){
+    if(autonomousCourtCanPlan(entity)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.overlord&&!entity.siege&&!entity.pending&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&state.localCampaign?.id!==entity.id){
       const patron=region.owner,court=state.factions[patron],last=entity.lastNpcProtectorateAt;
       const threat=threatenedByHostEnemy(state,entity,patron);
       if(patron!==state.player&&court?.treasury>=12&&court.stability>=45&&entity.treasury>=2&&threat&&localDiscoveryLevel(state,patron,entity.id)>=LOCAL_DISCOVERY_LEVELS.identified&&(!last||now(state)-(last.year*12+last.month)>=12)){
@@ -1033,7 +1040,7 @@ export function advanceLocalEntities(state) {
         break;
       }
     }
-    if(entity.procedural&&!entity.proceduralVillage&&entity.controller===entity.id&&!entity.siege){
+    if((entity.procedural&&!entity.proceduralVillage||autonomousCourtCanPlan(entity)&&entity.id!==state.player)&&entity.controller===entity.id&&!entity.siege){
       if(entity.type==='strongman'&&state.month%3===0&&(entity.lastVillageLevy?.year!==state.year||entity.lastVillageLevy?.month!==state.month)){
         entity.lastVillageLevy={year:state.year,month:state.month};
         const dependent=region.localEntities.find(site=>site.sponsor===entity.id&&site.controller===entity.id),village=dependent?.village;

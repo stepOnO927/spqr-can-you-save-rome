@@ -34,6 +34,26 @@ try{
  await page.locator('#language').click();
  assert.match(await panel.innerText(),/卡尔基斯/);
  assert.match(await panel.innerText(),/确址不明/);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {localEntity}=await import('/local-polities.js');
+  const state=configureStartingDifficulty(newGame('senate'),'expert',false,{localSeed:147});
+  const court=localEntity(state,'chalcis');
+  state.month=3;state.factions.senate.food=0;state.factions.senate.treasury=100;
+  court.strategy=5;court.food=Math.max(court.food,Math.ceil(court.population/3000)+8);court.treasury=20;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const planned=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const historical=planned.regions.find(region=>region.id==='syria').localEntities.find(entity=>entity.id==='chalcis');
+ const letter=planned.mail.messages.find(item=>item.id===historical.tradePetitionMailId);
+ assert.ok(letter,'the historical court should send a food compact through the actual monthly turn');
+ assert.match(letter.body[0],/Ptolemy son of Mennaeus/);
+ assert.doesNotMatch(letter.body[0],/fictional local ruler/);
  assert.deepEqual(errors,[]);
- console.log('Chalcis regional marker, uncertain historical source, local access courier, saved court state and Chinese view passed.');
+ console.log('Chalcis marker, uncertain source, access courier, save and bilingual view passed; a historical court also sent its own monthly food petition.');
 }finally{await browser.close()}
