@@ -119,8 +119,10 @@ try{
  await page.locator('#language').click();
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('#entry-continue').click();
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),corridor);
+ await page.reload();
  await page.locator('[data-tab="military"]').click();await page.locator('[data-select-army="xiii"]').click();
- await page.locator('#order').click();await page.locator('#march-destination').selectOption('italiaN');
+ await page.locator('#order').click();await page.locator('#march-destination').selectOption('t014');
  assert.match(await page.locator('.march-review').innerText(),/PRE-BATTLE INTELLIGENCE/);
  assert.match(await page.locator('.march-review').innerText(),/Enemy estimate[\s\S]*Unknown/);
  await page.locator('[data-review="cancel"]').click();
@@ -150,7 +152,7 @@ try{
  assert.match(await page.locator('#selection-detail .supply-risk').nth(1).innerText(),/National food is below zero/);
  assert.match(await page.locator('#selection-detail .supply-risk').last().innerText(),/every army loses 4 morale and national stability takes a 3-point penalty/);
  await page.locator('#lab-orders select').selectOption('t014');await page.locator('#lab-orders button').click();
- assert.match(await page.locator('.prebattle-intel').innerText(),/Commander \/ supply[\s\S]*\/ 12%/);
+ assert.match(await page.locator('.prebattle-intel').innerText(),/Commander \/ local supply[\s\S]*\/ 18%[\s\S]*National food combat factor[\s\S]*65%/);
  await page.locator('#screen-cancel').click();
  await page.locator('#language').click();
  assert.match(await page.locator('#command-detail').innerText(),/实际补给\s+18% · 补给线被切断/);
@@ -176,7 +178,7 @@ try{
  assert.match(await page.locator('.operational-actions').innerText(),/Actual supply: 18% · Supply route cut off/);
  assert.match(await page.locator('.operational-actions').innerText(),/every army loses 4 morale and national stability takes a 3-point penalty/);
  await page.locator('#order').click();await page.locator('#march-destination').selectOption('t014');
- assert.match(await page.locator('.march-review').innerText(),/Commander \/ supply[\s\S]*\/ 12%/,'the prebattle estimate must use current supply and current national food');
+ assert.match(await page.locator('.march-review').innerText(),/Commander \/ local supply[\s\S]*\/ 18%[\s\S]*National food combat factor[\s\S]*65%/,'the prebattle estimate must show current local supply and national food separately');
  await page.locator('[data-review="cancel"]').click();
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),sourced);
  await page.reload();await page.locator('[data-tab="military"]').click();await page.locator('[data-select-army="xiii"]').click();
