@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+Dam Engineering now links Murray's original archaeological abstract and states in both languages that he argued the Alyzia structure quickly silted up. The building encyclopedia separates that possible historical failure from the game's monthly food and drought protection. The alternative fifth-century dating and debated original function remain documented in [the source audit](docs/historical-card-audit.md). This corrects one material-invention example; the other material effects and full-map art remain open.
+
 The development source-link checker now fails when a cited page cannot be reached or returns an HTTP error. On this computer, all 51 distinct citations returned DNS `ENOTFOUND`; the audit reports 51 unreachable and zero confirmed HTTP failures, so link health remains unverified here. The 178 focused development and Legacy rules pass. See [the link-check audit](docs/development-link-check-status-2026-12-03.md).
 
 The 49 BCE map no longer presents the Roman colony of Lugdunum as already founded. Both map interfaces now call `t032` the later Lugdunum site until the museum-attested 43 BCE foundation year, then use Lugdunum, with a bilingual source note and stable old-save identity. The current 121-cell geometry audit reports zero off-cell anchors, correcting an older stale count in the work log. See [the chronology audit](docs/lugdunum-site-chronology-audit-2026-12-03.md). Other site dates, exact ancient boundaries and whole-basin art still need review.
