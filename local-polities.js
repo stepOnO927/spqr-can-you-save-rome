@@ -137,6 +137,16 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     fiscalWeight: 0, submissionAffinity: {caesar: 0.15}
   },
   {
+    id: 'utica', type: 'roman_town', name: ['Utica', '乌提卡'], theater: 'africa',
+    coordinates: [10.059444, 37.056032],
+    source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/2B%2A.html',
+    sourceLabel: ['Caesar, Civil Wars II.25–36', '凯撒《内战记》第二卷第25–36节'],
+    coordinateSource: 'https://pleiades.stoa.org/places/315248', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Punic-origin city in Roman Africa. Caesar reports Varus defending beside Utica and Curio blockading it in 49 BCE; he also calls its inhabitants friendly to Caesar. The opening controller, militia, stores and port outpost capacity are gameplay estimates, and the point is not an African border or a claim that Utica was a Roman colony.', '罗马阿非利加行省内源自腓尼基的城市。凯撒记载公元前49年瓦鲁斯在乌提卡旁设防、库里奥围困此城，并称当地居民倾向凯撒。开局控制者、守军、储备和港口据点容量均为游戏估计；地点标记不是阿非利加边界，也不表示乌提卡当时是罗马殖民城市。'],
+    initialController: 'senate', maxFootholdLevel: 4, militia: 750, fort: 1, treasury: 9, food: 11,
+    fiscalWeight: 0, submissionAffinity: {caesar: 0.2} // Africa theater tax already includes Utica.
+  },
+  {
     id: 'bibracte', type: 'tribe', name: ['Aeduan Bibracte', '埃杜伊人的比布拉克特'], theater: 'gaul',
     coordinates: [4.038, 46.921], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Gallic_War/7E%2A.html', historical: true,
     description: ['Aeduan oppidum and council center; its relationship with Rome changed during the Gallic War. This point is not a tribal border', '埃杜伊人的城镇和议事中心；其与罗马的关系在高卢战争中曾变化。此点不是部族边界'],
