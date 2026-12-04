@@ -204,7 +204,7 @@ function migratePicenumTheater(s){
  if(!parent||!template)return;
  const next=clone(template);
  for(const key of ['owner','legalSovereign','militaryOccupier','administrativeStatus','controlSince','loyalty','ungarrisonedMonths'])if(parent[key]!==undefined)next[key]=clone(parent[key]);
- for(const key of ['food','tax','supply'])if(Number.isFinite(parent[key])){next[key]=Math.floor(parent[key]/3);parent[key]-=next[key]}
+ for(const key of ['food','tax','supply'])if(Number.isFinite(parent[key])){next[key]=Math.floor(parent[key]/(key==='tax'?6:3));parent[key]-=next[key]}
  if(Number.isFinite(parent.population)){next.population=Math.floor(parent.population/3);parent.population-=next.population}
  else if(parent.population&&Number.isFinite(parent.population.total)){
   next.population=clone(parent.population);

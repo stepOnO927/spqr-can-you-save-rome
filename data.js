@@ -4,9 +4,9 @@ export const REGIONS = [
   {id:'cisalpine',name:['Cisalpine Gaul','山南高卢'],x:548,y:223,terrain:'plain',food:5,tax:5,supply:14,loyalty:82,owner:'caesar',fort:0,city:'Ravenna'},
   {id:'hispaniaN',name:['Hispania Citerior','近西班牙'],x:175,y:329,terrain:'hills',food:5,tax:4,supply:11,loyalty:70,owner:'senate',fort:1,city:'Tarraco'},
   {id:'hispaniaS',name:['Hispania Ulterior','远西班牙'],x:185,y:437,terrain:'hills',food:5,tax:4,supply:10,loyalty:68,owner:'senate',fort:0,city:'Corduba'},
-  {id:'italiaN',name:['Northern Italy','意大利北部'],x:588,y:309,terrain:'plain',food:4,tax:4,supply:10,loyalty:67,owner:'senate',fort:0,city:'Ariminum'},
+  {id:'italiaN',name:['Northern Italy','意大利北部'],x:588,y:309,terrain:'plain',food:4,tax:5,supply:10,loyalty:67,owner:'senate',fort:0,city:'Ariminum'},
   // Gameplay theater anchored at Asculum; its historical borders are not mapped.
-  {id:'picenum',name:['Picenum','皮凯努姆'],x:622,y:355,terrain:'hills',food:2,tax:2,supply:5,loyalty:67,owner:'senate',fort:0,city:'Asculum Picenum',historicalSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',historicalConfidence:'attested_region_unmapped_boundary'},
+  {id:'picenum',name:['Picenum','皮凯努姆'],x:622,y:355,terrain:'hills',food:2,tax:1,supply:5,loyalty:67,owner:'senate',fort:0,city:'Asculum Picenum',historicalSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html',historicalConfidence:'attested_region_unmapped_boundary'},
   {id:'roma',name:['Latium','拉丁姆'],x:605,y:389,terrain:'urban',food:5,tax:9,supply:17,loyalty:63,owner:'senate',fort:1,city:'Roma'},
   {id:'italiaS',name:['Southern Italy','意大利南部'],x:650,y:471,terrain:'hills',food:5,tax:5,supply:13,loyalty:66,owner:'senate',fort:0,city:'Brundisium'},
   {id:'sicilia',name:['Sicilia','西西里'],x:603,y:551,terrain:'plain',food:7,tax:4,supply:12,loyalty:65,owner:'senate',fort:0,city:'Syracuse'},

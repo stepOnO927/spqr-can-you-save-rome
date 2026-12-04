@@ -144,7 +144,7 @@ test('Han can win a favorable oasis campaign without bankrupting its long-term c
  assert.ok(victory,'a recorded battlefield victory must precede occupation');
  assert.equal(s.regions.find(r=>r.id==='shanshanOasis').owner,'han');
  assert.equal(s.armies.find(a=>a.id==='hanCapitalGuard').region,'hanGuanzhong');
- assert.ok(s.factions.han.treasury>=100,'the AI keeps a real fiscal reserve');
+ assert.ok(s.factions.han.treasury>=100,`the AI keeps a real fiscal reserve (actual ${s.factions.han.treasury})`);
  assert.equal(s.year,-39);assert.equal(s.month,1);
 });
 
