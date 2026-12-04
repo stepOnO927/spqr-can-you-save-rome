@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+The development source-link checker now fails when a cited page cannot be reached or returns an HTTP error. On this computer, all 51 distinct citations returned DNS `ENOTFOUND`; the audit reports 51 unreachable and zero confirmed HTTP failures, so link health remains unverified here. The 178 focused development and Legacy rules pass. See [the link-check audit](docs/development-link-check-status-2026-12-03.md).
+
 The 49 BCE map no longer presents the Roman colony of Lugdunum as already founded. Both map interfaces now call `t032` the later Lugdunum site until the museum-attested 43 BCE foundation year, then use Lugdunum, with a bilingual source note and stable old-save identity. The current 121-cell geometry audit reports zero off-cell anchors, correcting an older stale count in the work log. See [the chronology audit](docs/lugdunum-site-chronology-audit-2026-12-03.md). Other site dates, exact ancient boundaries and whole-basin art still need review.
 
 Civic Education now has a paid, saved Standard Senate effect comparison through the real English desktop and Simplified Chinese phone interfaces. Its two-branch research discount, monthly upkeep and stability gain match the card in the paired next-month simulation; the prior Cicero passage audit still limits the historical claim to an elite speaker's advice. This closes one more effect check, while other idea/building semantics and long-campaign balance remain open. See [the Civic Education audit](docs/civic-education-effect-audit-2026-12-03.md).

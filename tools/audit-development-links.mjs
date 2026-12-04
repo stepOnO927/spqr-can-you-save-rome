@@ -28,7 +28,11 @@ async function check({url,ids}){
 const next=()=>work.shift();
 await Promise.all(Array.from({length:4},async()=>{for(let item;item=next();){const result=await check(item);results.push(result);console.log(`${result.status??result.error} ${item.ids.join(',')}`)}}));
 results.sort((a,b)=>a.url.localeCompare(b.url));
+const ok=results.filter(item=>item.status>=200&&item.status<400);
+const unreachable=results.filter(item=>item.status===null);
+const failed=results.filter(item=>item.status!==null&&!(item.status>=200&&item.status<400));
 const target=fileURLToPath(new URL('../outputs/development-link-audit.json',import.meta.url));
 await mkdir(fileURLToPath(new URL('../outputs/',import.meta.url)),{recursive:true});
-await writeFile(target,JSON.stringify({checkedAt:new Date().toISOString(),results},null,2));
-console.log(JSON.stringify({total:results.length,ok:results.filter(item=>item.status>=200&&item.status<400).length,redirected:results.filter(item=>item.finalUrl&&item.finalUrl!==item.url).map(item=>({ids:item.ids,url:item.url,finalUrl:item.finalUrl})),other:results.filter(item=>!(item.status>=200&&item.status<400)).map(item=>({ids:item.ids,status:item.status,error:item.error,url:item.url})),output:target},null,2));
+await writeFile(target,JSON.stringify({checkedAt:new Date().toISOString(),results,summary:{total:results.length,ok:ok.length,unreachable:unreachable.length,failed:failed.length}},null,2));
+console.log(JSON.stringify({total:results.length,ok:ok.length,unreachable:unreachable.map(item=>({ids:item.ids,error:item.error,url:item.url})),failed:failed.map(item=>({ids:item.ids,status:item.status,url:item.url})),redirected:results.filter(item=>item.finalUrl&&item.finalUrl!==item.url).map(item=>({ids:item.ids,url:item.url,finalUrl:item.finalUrl})),output:target},null,2));
+if(unreachable.length||failed.length)process.exitCode=1;
