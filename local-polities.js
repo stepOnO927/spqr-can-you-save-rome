@@ -933,7 +933,7 @@ export function advanceLocalEntities(state) {
         }
       }
     }
-    if(autonomousCourtCanPlan(entity)&&(!entity.historical||entity.id!==state.player)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer){
+    if(autonomousCourtCanPlan(entity)&&entity.id!==state.player&&state.localCampaign?.id!==entity.id&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.siege&&!entity.pending&&!entity.npcTradeOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer){
       const last=entity.lastNpcTradeOfferAt,reserve=Math.max(4,Math.ceil(entity.population/3000));
       if(entity.food>=reserve+4&&(!last||now(state)-(last.year*12+last.month)>=12)){
         const candidates=Object.entries(state.factions).filter(([actor,buyer])=>actor!==state.player&&buyer.food<20&&buyer.treasury>=6&&!(entity.tradeRights?.[actor]>now(state))&&localDiscoveryLevel(state,actor,entity.id)>=LOCAL_DISCOVERY_LEVELS.identified&&localTradeOpen(state,entity,actor));
@@ -951,7 +951,7 @@ export function advanceLocalEntities(state) {
         entity.npcTradeOffer=null;
       }
     }
-    if(autonomousCourtCanPlan(entity)&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.overlord&&!entity.siege&&!entity.pending&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&state.localCampaign?.id!==entity.id){
+    if(autonomousCourtCanPlan(entity)&&entity.id!==state.player&&state.month===4&&entity.strategy>=3&&entity.controller===entity.id&&!entity.overlord&&!entity.siege&&!entity.pending&&!entity.npcProtectorateOffer&&!entity.npcPeerTradeOffer&&!entity.npcPeerFactionOffer&&state.localCampaign?.id!==entity.id){
       const patron=region.owner,court=state.factions[patron],last=entity.lastNpcProtectorateAt;
       const threat=threatenedByHostEnemy(state,entity,patron);
       if(patron!==state.player&&court?.treasury>=12&&court.stability>=45&&entity.treasury>=2&&threat&&localDiscoveryLevel(state,patron,entity.id)>=LOCAL_DISCOVERY_LEVELS.identified&&(!last||now(state)-(last.year*12+last.month)>=12)){
@@ -1040,7 +1040,7 @@ export function advanceLocalEntities(state) {
         break;
       }
     }
-    if((entity.procedural&&!entity.proceduralVillage||autonomousCourtCanPlan(entity)&&entity.id!==state.player)&&entity.controller===entity.id&&!entity.siege){
+    if(entity.id!==state.player&&state.localCampaign?.id!==entity.id&&(entity.procedural&&!entity.proceduralVillage||autonomousCourtCanPlan(entity))&&entity.controller===entity.id&&!entity.siege){
       if(entity.type==='strongman'&&state.month%3===0&&(entity.lastVillageLevy?.year!==state.year||entity.lastVillageLevy?.month!==state.month)){
         entity.lastVillageLevy={year:state.year,month:state.month};
         const dependent=region.localEntities.find(site=>site.sponsor===entity.id&&site.controller===entity.id),village=dependent?.village;

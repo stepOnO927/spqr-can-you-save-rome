@@ -19,6 +19,20 @@ import {villageProjectQuote,startVillageProject,villageFoodQuote,takeVillageFood
 
 const opening=(difficulty='standard')=>{const state=configureStartingDifficulty(newGame('caesar'),difficulty,false,{localSeed:2});const city=playableLocalCities(state).find(entity=>entity.procedural);assert.ok(city);const host=state.regions.find(region=>region.id===city.theater);const owner=host.owner;startLocalCampaign(state,city.id);return {state,city,host,owner}};
 
+test('a player-controlled generated city does not send NPC offers or spend on autonomous defense',()=>{
+ const {state,city,owner}=opening('expert');
+ city.strategy=5;city.food=30;city.treasury=40;city.fort=0;
+ for(const court of Object.values(state.factions))court.food=100;
+ state.factions[owner].food=10;state.factions[owner].treasury=40;
+ state.localDiscovery[owner][city.id]={level:3,year:state.year,month:state.month,source:'frontier'};
+ state.month=4;advanceLocalEntities(state);
+ assert.equal(city.npcTradeOffer,undefined);
+ assert.equal(city.npcProtectorateOffer,undefined);
+ state.month=12;advanceLocalEntities(state);
+ assert.equal(city.lastFortified,undefined);
+ assert.equal(city.fort,0);
+});
+
 test('a playable city may build and buy finite food in its own hinterland without taking the host theater',()=>{
  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:9}),city=localEntity(state,'massilia');
  const village=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.proceduralCityVillage&&site.sponsor===city.id);
