@@ -7,6 +7,7 @@ import {campaignEndingHtml} from '../achievement-ui.js';
 import {endCampaign,revealedAchievements} from '../achievement-system.js';
 import {normalizeProfile,recordCampaign} from '../legacy/legacy-core.js';
 import {publicSettlementTerms} from '../campaign-outcome.js';
+import {portZone,seaRoute} from '../naval.js';
 
 // A changing-orders Caesar stress test. Every decision uses the public
 // political map, own armies/resources, or the same dated report a player sees.
@@ -35,6 +36,8 @@ import {publicSettlementTerms} from '../campaign-outcome.js';
 // recently lost or revisited cells using only visible geography and battles.
 // SPQR_ADAPTIVE_REAR_GUARD keeps VIII at owned Narbo, testing the cost of
 // protecting a known western port instead of linking both legions in Italy.
+// SPQR_ADAPTIVE_EARLY_ITALIAN_REINFORCE pays for XIII's first available
+// Ariminum replacement before the visible frontier can face a counterattack.
 let s=newGrandGame('caesar');
 const difficulty=process.env.SPQR_ADAPTIVE_DIFFICULTY||'standard';
 assert.ok(['standard','veteran'].includes(difficulty));
@@ -74,10 +77,11 @@ const fleetShelter=process.env.SPQR_ADAPTIVE_FLEET_SHELTER==='1';
 const garrisonRome=process.env.SPQR_ADAPTIVE_GARRISON==='1';
 const routeSafety=process.env.SPQR_ADAPTIVE_ROUTE_SAFETY==='1';
 const rearGuard=process.env.SPQR_ADAPTIVE_REAR_GUARD==='1';
+const earlyItalianReinforce=process.env.SPQR_ADAPTIVE_EARLY_ITALIAN_REINFORCE==='1';
 const recruitThreshold=Number(process.env.SPQR_ADAPTIVE_RECRUIT_THRESHOLD||5000);
 assert.ok(Number.isInteger(recruitThreshold)&&recruitThreshold>=5000&&recruitThreshold<=20000);
 const log=[],snapshots=[],battleDetails=[],frontChanges=[],seenBattles=new Set(),orders=new Map(),goals=new Map(),retreatOrigins=new Map(),garrisonIds=new Set(),routeVisits=new Map();
-let lastRecruitTurn=-Infinity,lastTaxBurstTurn=-Infinity,highTaxUntil=-Infinity,groupedAssaultBattles=0;
+let lastRecruitTurn=-Infinity,lastTaxBurstTurn=-Infinity,highTaxUntil=-Infinity,groupedAssaultBattles=0,earlyItalianReinforced=false;
 let elapsedMonths=0;
 const act=(label,result)=>{if(result?.ok){log.push(`${s.year}/${s.month} ${label}`);return true}return false};
 const owner=id=>region(s,id)?.owner;
@@ -215,7 +219,15 @@ if(fleetShelter)act('sail Adriatic fleet to Narbo for safer reserve',orderFleet(
 else act('reserve Adriatic fleet',reserveFleet(s,'caesar','caesar-adriatic'));
 for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  elapsedMonths=elapsed;
- if(fleetShelter){const coastal=s.naval.fleets.find(f=>f.id==='caesar-adriatic');if(coastal?.port==='narbo'&&!coastal.reserve&&!coastal.order)act('reserve Adriatic fleet at Narbo',reserveFleet(s,'caesar',coastal.id))}
+ if(fleetShelter){
+  const coastal=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+  if(coastal?.port&&owner(coastal.port)==='caesar'&&!coastal.reserve&&!coastal.order)act(`reserve Adriatic fleet at ${coastal.port}`,reserveFleet(s,'caesar',coastal.id));
+  if(coastal&&!coastal.reserve&&(!coastal.order||coastal.order.kind==='return'&&owner(coastal.order.targetPort)!=='caesar')){
+   const ports=s.regions.filter(site=>site.owner==='caesar'&&site.port).map(site=>({id:site.id,path:seaRoute(coastal.zone,portZone(site.id))})).filter(site=>site.path).sort((a,b)=>a.path.length-b.path.length);
+   const nearest=ports[0];
+   if(nearest&&nearest.id!==coastal.order?.targetPort)act(`reroute Adriatic fleet to owned ${nearest.id}`,orderFleet(s,'caesar',coastal.id,'return',nearest.id));
+  }
+ }
  if(s.pendingCivilSettlement){
   assert.deepEqual(revealedAchievements(s),[]);
   assert.equal(respondCivilSettlement(s,false).ok,true,'the active Caesar route declines a proposed surrender and continues');
@@ -228,6 +240,8 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  manageTax();
  maintainEconomy();
  maintainPolicy();
+ const italianLegion=army(s,'xiii');
+ if(earlyItalianReinforce&&!earlyItalianReinforced&&italianLegion?.region==='italiaN'&&italianLegion.men<7000&&ready(italianLegion))earlyItalianReinforced=act('pay for XIII replacements at Ariminum',requestReinforcements(s,'xiii'));
  const turn=s.year*12+s.month;
  if(fieldMen()<recruitThreshold&&f.treasury>=24&&f.food>=12&&f.manpower>=3000&&turn-lastRecruitTurn>=6){
   const sites=s.regions.filter(site=>site.owner==='caesar'&&site.loyalty>=45&&site.food>0).sort((a,b)=>{
@@ -274,7 +288,7 @@ for(let elapsed=0;elapsed<limit&&!s.achievementState.finalized;elapsed++){
  }
  if(!s.achievementState.finalized)assert.deepEqual(revealedAchievements(s),[]);
 }
-const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,priority,fiscal,retreat,defendMonths,openingPush,linkUp,corridor,tempo,fleetShelter,garrisonRome,routeSafety,rearGuard,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,battleDetails,frontChanges,log};
+const result={seed:selectedSeed,difficulty,veteranPenalty,front,invest,policyIdea,priority,fiscal,retreat,defendMonths,openingPush,linkUp,corridor,tempo,fleetShelter,garrisonRome,routeSafety,rearGuard,earlyItalianReinforce,earlyItalianReinforced,recruitThreshold,date:`${s.year}/${s.month}`,finalized:s.achievementState.finalized,outcome:s.achievementState.finalized?s.achievementState.result:s.campaignOutcome?.winner||'ongoing',civilWarWinner:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||null,endingMethod:s.achievementState.summary?.method||null,civilWarKind:s.campaignOutcome?.kind||s.civilWarOutcome?.kind||null,territories:s.regions.filter(site=>site.owner==='caesar').length,rome:owner('roma'),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,field:fieldMen(),battles:seenBattles.size,groupedAssaultBattles,snapshots,battleDetails,frontChanges,log};
 if(process.env.SPQR_ADAPTIVE_FINALIZE==='1'&&s.victory&&!s.achievementState.finalized){
  assert.deepEqual(revealedAchievements(s),[],'continuing after victory must keep achievements private');
  const finished=endCampaign(s,'retired');assert.equal(finished.ok,true);
