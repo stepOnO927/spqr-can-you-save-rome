@@ -106,7 +106,7 @@ export function validPlayableCampaign(data){
  });
  const validRights=sites.every(site=>{
   const rights=site.peerDefenseRights;
-  if(rights!=null&&(Array.isArray(rights)||typeof rights!=='object'||Object.entries(rights).length>30||Object.entries(rights).some(([id,until])=>id===site.id||!tradeSiteIds.has(id)||!Number.isInteger(until)||until<data.localCampaign.startedAt||until>data.year*12+data.month+24)))return false;
+  if(rights!=null&&(Array.isArray(rights)||typeof rights!=='object'||Object.entries(rights).length>30||Object.entries(rights).some(([id,until])=>id===site.id||!tradeSiteIds.has(id)||!Number.isInteger(until)||until>data.year*12+data.month+24)))return false;
   const aid=site.siege?.defenseAidFrom;
   if(aid!=null&&(!Array.isArray(aid)||aid.length>30||new Set(aid).size!==aid.length||aid.some(id=>typeof id!=='string'||!tradeSiteIds.has(id))))return false;
   const recent=site.lastDefenseAid;

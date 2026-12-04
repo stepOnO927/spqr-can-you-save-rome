@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {advanceLocalEntities,besiegeLocalEntity,localEntity} from '../local-polities.js';
+import {startLocalCampaign} from '../local-campaign.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {exportSaves,importSaves} from '../save-transfer.js';
@@ -40,6 +41,9 @@ test('seeded tribes independently negotiate reciprocal defense, supply a real si
  assert.equal(court.peerDefenseRights[neighbor.id],neighbor.peerDefenseRights[court.id]);
  assert.equal(court.peerDefenseRights[neighbor.id],month(state)+24);
  assert.equal(validPlayableCampaign(structuredClone(state)),true);
+ const later=structuredClone(state);later.year=-46;later.month=1;
+ startLocalCampaign(later,'massilia');
+ assert.equal(validPlayableCampaign(later),true,'an expired foreign compact predating a new city campaign remains a valid save');
  state.armies=state.armies.filter(army=>army.id!=='local-threat');state.wars=state.wars.filter(war=>!war.includes('egypt'));
  state.wars.push(['caesar','numidia']);state.factions.caesar.food=50;
  state.armies.push({id:'tribe-sieger',name:['Siege army','围城军'],owner:'caesar',region:'numidia',men:10000,morale:70,skill:3,experience:0,commander:['Captain','军官'],move:null,siege:null});
