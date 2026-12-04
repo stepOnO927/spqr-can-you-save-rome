@@ -102,6 +102,31 @@ test('Salona is a separate Illyrian port objective with bounded local control', 
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
 
+test('Aquileia is a sourced Cisalpine town without extra theater tax or old-save backfill', () => {
+  const state = newGame('caesar'), town = localEntity(state, 'aquileia');
+  assert.equal(town.type, 'roman_town');
+  assert.equal(town.theater, 'cisalpine');
+  assert.equal(town.controller, 'caesar');
+  assert.equal(town.legalSovereign, 'caesar');
+  assert.equal(town.sourceLabel[0], 'Caesar, Gallic War I.10');
+  assert.equal(town.coordinateSource, 'https://imperium.ahlfeldt.se/places/1468.html');
+  assert.match(town.description[0], /49 BCE opening allegiance.*gameplay estimates/);
+  const income = localEntityRevenue(state, 'caesar'), old = structuredClone(state);
+  region(old, 'cisalpine').localEntities = region(old, 'cisalpine').localEntities.filter(entity => entity.id !== town.id);
+  assert.equal(localEntityRevenue(old, 'caesar'), income);
+  assert.equal(localEntity(upgradeSave(old), town.id), null);
+  assert.deepEqual(localEntity(upgradeSave(structuredClone(state)), town.id), town);
+  const senateArmy = state.armies.find(unit => unit.owner === 'senate' && unit.men > 0);
+  senateArmy.region = 'cisalpine';
+  assert.equal(localSiegeQuote(state, town.id, senateArmy.id, 'senate').ok, true);
+  assert.equal(besiegeLocalEntity(state, town.id, senateArmy.id, 'senate').ok, true);
+  for (let month = 0; month < 3; month++) advanceLocalEntities(state);
+  assert.equal(town.controller, 'senate');
+  assert.equal(town.legalSovereign, 'caesar');
+  assert.equal(region(state, 'cisalpine').owner, 'caesar');
+  assert.equal(startupDiagnostics(state).fatal.length, 0);
+});
+
 test('a Roman town can submit after host conquest without surrendering legal title', () => {
   const state = newGame('caesar'), town = localEntity(state, 'ariminum');
   transferTerritory(state, 'italiaN', 'caesar');
