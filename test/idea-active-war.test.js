@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,army,region,resolveBattle,recruit} from '../engine.js';
+import {resolveBattle as resolveNavalBattle} from '../naval.js';
+import {activeEffects} from '../development.js';
 
 const trained=state=>{
  const copy=structuredClone(state),ideas=copy.development.caesar;
@@ -52,4 +54,25 @@ test('adopted legion training changes a real civil-war attack and a later levy',
  assert.equal(recruit(untrainedLevy,'cisalpine','caesar'),true);
  assert.equal(recruit(trainedLevy,'cisalpine','caesar'),true);
  assert.equal(trainedLevy.armies.at(-1).morale-untrainedLevy.armies.at(-1).morale,6);
+});
+
+test('naval crew training changes a matched fleet encounter and casualties',()=>{
+ const opening=newGrandGame('senate');
+ const equipped=structuredClone(opening);
+ equipped.development.senate.knownIdeas.push('naval-crew-training');
+ equipped.development.senate.slots.military[0]='naval-crew-training';
+ assert.equal(activeEffects(equipped,'senate').navalPower,.08);
+ const fight=state=>{
+  const a=state.naval.fleets.find(f=>f.id==='senate-adriatic'),b=state.naval.fleets.find(f=>f.id==='caesar-adriatic');
+  for(const fleet of [a,b])Object.assign(fleet,{port:null,zone:'adriatic',ships:{trireme:2},sailors:360,morale:70,hull:100,supply:100,experience:0,tactic:'ramming',commanderId:null,order:{kind:'intercept',target:'adriatic',path:[]}});
+  state.seed=3;state.naval.pirates=[];
+  resolveNavalBattle(state,a,b,'adriatic',()=>{});
+  return state.naval.reports.find(report=>report.kind==='battle');
+ };
+ const plain=fight(structuredClone(opening)),trained=fight(equipped);
+ assert.equal(plain.weather,trained.weather,'the matched battle must use the same weather roll');
+ assert.equal(plain.winner,'caesar');
+ assert.equal(trained.winner,'senate');
+ assert.ok(trained.damage['senate-adriatic']<plain.damage['senate-adriatic']);
+ assert.ok(trained.losses['senate-adriatic'].sailors<plain.losses['senate-adriatic'].sailors);
 });
