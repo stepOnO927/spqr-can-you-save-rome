@@ -281,7 +281,8 @@ test('succession letters can disclose an unverified plan or answer evasively aft
  // Other theaters may consume campaign random draws before the courier arrives.
  // Select a reproducible seed by observing the complete resolution tick.
  const answeredSeed=(state,named=false)=>{
-  for(let seed=0;seed<200;seed++){
+  for(let sample=0;sample<200;sample++){
+   const seed=(Math.imul(sample,7000013))>>>0;
    const trial=structuredClone(state);trial.seed=seed;tick(trial);
    const letter=trial.inquiries.find(x=>x.actor==='caesar'&&x.subject==='successor');
    if(letter?.status==='answered'&&(!named||/Pacorus/.test(letter.claim?.[0]||'')))return seed;
