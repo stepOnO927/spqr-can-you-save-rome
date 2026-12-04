@@ -1,4 +1,5 @@
 import {stageHandoff,receiveHandoff} from './view-handoff.js?v=2';
+import {browserStorage,tryStore} from './browser-storage.js?v=1';
 import {readCurrentCampaign,writeCurrentCampaign} from './current-campaign.js?v=1';
 import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=45';
 import {identity,factionMark} from './identity.js?v=2';
@@ -6,7 +7,7 @@ import {CHARACTER_CATALOG} from './characters.js?v=15';
 import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=9';
 import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=316';
 import {importCampaign,downloadCampaign} from './save-files.js?v=68';
-import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=44';
+import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=45';
 import {endCampaign} from './achievement-system.js?v=7';
 import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './achievement-ui.js?v=33';
 import {budgetHtml} from './budget-ui.js?v=67';
@@ -43,6 +44,7 @@ Object.assign(ui.zh,{selectTheater:'选择战区',chooseDestination:'目的地',
 Object.assign(ui.en,{development:'Development',ideas:'National Ideas'});
 Object.assign(ui.zh,{development:'文明发展',ideas:'国家理念'});
 
+const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
 let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
 const initialView=(centerId='cisalpine')=>{
  if(window.innerWidth>800)return [0,0,1200,650];
@@ -194,15 +196,15 @@ function bindEntry(){
  document.querySelector('#entry-export').onclick=()=>downloadCampaign(state);
  document.querySelector('#entry-import').onclick=()=>document.querySelector('#entry-file').click();
  document.querySelector('#entry-file').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>5_000_000)throw Error('File is too large');offerMigration(importCampaign(await file.text()))}catch{document.querySelector('#entry-message').textContent=lang==='zh'?'存档格式有误，无法上传。':'The save file could not be imported.'}finally{e.target.value=''}};
- document.querySelector('#entry-lang').onclick=()=>{lang=lang==='zh'?'en':'zh';localStorage.setItem('spqr-lang',lang);render()};
+ document.querySelector('#entry-lang').onclick=()=>{lang=lang==='zh'?'en':'zh';tryStore(localStorage,'spqr-lang',lang);render()};
 }
 
 function stop(){playing=false;if(timer){clearInterval(timer);timer=null}}
-function syncFinalizedProfile(){if(!state.achievementState?.finalized)return;const profile=loadProfile();recordCampaign(profile,state);saveProfile(profile)}
+function syncFinalizedProfile(){if(!state.achievementState?.finalized)return;const profile=loadProfile();recordCampaign(profile,state);if(!saveProfile(profile))toast=lang==='zh'?'浏览器未能保存罗马遗产；请下载战役存档。':'Could not save the Legacy profile in this browser. Download the campaign save.'}
 function finalizeCampaign(result){stop();const ended=endCampaign(state,result);if(ended.ok)syncFinalizedProfile();render()}
 function advanceMonth(){if(state.achievementState?.finalized||state.pendingCivilSettlement){stop();render();return}const before=state.nextCampaignEvent;tick(state);if(state.achievementState?.finalized){syncFinalizedProfile();stop()}if(state.pendingCivilSettlement||playing&&state.reportPreferences?.pauseCritical&&latestCritical(state,before))stop();render()}
 function setPlaying(on){stop();if(state.achievementState?.finalized||state.pendingCivilSettlement){render();return}playing=on;if(on)timer=setInterval(advanceMonth,speed===1?1500:speed===2?800:350);render()}
-function slot(action){const choice=prompt(t('savePrompt'),'1');if(!choice||!['1','2','3'].includes(choice))return;const key=`spqr-save-${choice}`;if(action==='save'){localStorage.setItem(key,JSON.stringify(state));flash(`${t('saved')} ${choice}`)}else{const raw=localStorage.getItem(key);if(!raw){flash(t('empty'));return}try{const loaded=importCampaign(raw);offerMigration(loaded)}catch{flash(lang==='zh'?'存档无法读取。':'This save could not be read.')}}}
+function slot(action){const choice=prompt(t('savePrompt'),'1');if(!choice||!['1','2','3'].includes(choice))return;const key=`spqr-save-${choice}`;if(action==='save'){flash(tryStore(localStorage,key,JSON.stringify(state))?`${t('saved')} ${choice}`:lang==='zh'?'浏览器存储不可用，无法保存；请下载战役存档。':'Browser storage is unavailable. Download the campaign save instead.')}else{const raw=localStorage.getItem(key);if(!raw){flash(t('empty'));return}try{const loaded=importCampaign(raw);offerMigration(loaded)}catch{flash(lang==='zh'?'存档无法读取。':'This save could not be read.')}}}
 function bind(){
   document.querySelector('#open-notifications').onclick=()=>{tab='notifications';panelOpen=true;render()};
   document.querySelectorAll('[data-report-filter]').forEach(el=>el.onchange=()=>{reportFilters[el.dataset.reportFilter]=el.value;render()});
@@ -247,7 +249,7 @@ function bind(){
   document.querySelectorAll('[data-accept-scholar-host]').forEach(el=>el.onclick=()=>{const r=acceptScholarVisit(state,state.player,el.dataset.acceptScholarHost,el.dataset.scholarBranch,el.dataset.scholarId);if(!r.ok)flash(r.reason);else render()});
   document.querySelectorAll('[data-decline-scholar-host]').forEach(el=>el.onclick=()=>{declineScholarVisit(state,state.player,el.dataset.declineScholarHost,el.dataset.scholarBranch,el.dataset.scholarId);render()});
   document.querySelectorAll('[data-religion-policy]').forEach(el=>el.onclick=()=>{const r=setReligiousPolicy(state,state.player,el.dataset.religionPolicy);if(!r.ok)flash(r.reason);else render()});
-  document.querySelector('#lang').onclick=()=>{lang=lang==='en'?'zh':'en';localStorage.setItem('spqr-lang',lang);render()};
+  document.querySelector('#lang').onclick=()=>{lang=lang==='en'?'zh':'en';tryStore(localStorage,'spqr-lang',lang);render()};
   document.querySelector('#ending-download')?.addEventListener('click',()=>downloadCampaign(state));
   document.querySelector('#ending-language')?.addEventListener('click',()=>document.querySelector('#lang').click());
   document.querySelector('#settlement-language')?.addEventListener('click',()=>document.querySelector('#lang').click());
