@@ -117,6 +117,16 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
     fiscalWeight: 0 // The Epirus theater tax already includes this port.
   },
   {
+    id: 'salona', type: 'roman_town', name: ['Salona', '萨洛纳'], theater: 'illyricum',
+    coordinates: [16.48365, 43.53814],
+    source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/3A%2A.html',
+    sourceLabel: ['Caesar, Civil Wars III.9', '凯撒《内战记》第三卷第9节'],
+    coordinateSource: 'https://imperium.ahlfeldt.se/places/10939.html', historical: true, spatialAccuracy: 'approximate_site_point',
+    description: ['Dalmatian port whose Roman citizen body resisted Octavius in 48 BCE. Its 49 BCE opening allegiance, militia, stores and outpost capacity are game estimates; the point is not an Illyricum border or a claim that it was already a Roman colony.', '达尔马提亚海港；当地罗马公民团体于公元前48年抵抗屋大维乌斯。公元前49年开局归属、守军、储备与据点容量均为游戏估计；地点标记不是伊利里库姆边界，也不表示当时已是罗马殖民城市。'],
+    initialController: 'senate', maxFootholdLevel: 3, militia: 550, fort: 0, treasury: 7, food: 9,
+    fiscalWeight: 0, submissionAffinity: {caesar: 0.15}
+  },
+  {
     id: 'bibracte', type: 'tribe', name: ['Aeduan Bibracte', '埃杜伊人的比布拉克特'], theater: 'gaul',
     coordinates: [4.038, 46.921], source: 'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Gallic_War/7E%2A.html', historical: true,
     description: ['Aeduan oppidum and council center; its relationship with Rome changed during the Gallic War. This point is not a tribal border', '埃杜伊人的城镇和议事中心；其与罗马的关系在高卢战争中曾变化。此点不是部族边界'],
