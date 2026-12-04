@@ -5,6 +5,21 @@ import {localEntity} from '../local-polities.js';
 import {advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdShipment,footholdQuote,footholdSupplyRoute,resupplyAiAtFoothold,stockFoothold} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 
+test('standard AI chooses a legal depot for its strained army instead of map order', () => {
+  const state = newGame('senate');
+  state.difficulty = 'standard';
+  const date = state.year * 12 + state.month;
+  for (const id of ['massilia', 'bibracte']) localEntity(state, id).access.caesar = date + 24;
+  const gaul = state.armies.find(army => army.id === 'xiii');
+  const narbo = state.armies.find(army => army.id === 'viii');
+  gaul.region = 'gaul';
+  gaul.morale = 95;
+  narbo.morale = 0;
+  assert.equal(footholdQuote(state, 'bibracte', 'caesar').ok, true);
+  assert.equal(footholdQuote(state, 'massilia', 'caesar').ok, true);
+  assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'massilia', 'Bibracte appears first in map order, but the Narbonensis army needs the depot');
+});
+
 test('expert AI funds a legal depot where its strained field army needs it', () => {
   const state = newGame('senate');
   state.difficulty = 'expert';
