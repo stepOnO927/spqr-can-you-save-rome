@@ -43,6 +43,22 @@ try{
  assert.equal(await page.locator('#hud-resources [data-help="treasury"] b').innerText(),paidTreasury,'loading a pending order must not charge it twice');
  await page.locator('#advance').click();
  assert.match(await page.locator('#selection-detail').innerText(),new RegExp(`${(initialMen+3000).toLocaleString('en-US')} soldiers`));
+ const upload=async()=>{
+  await page.locator('#upload-save-file').setInputFiles({name:'fresh-senate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(save))});
+  await page.locator('[data-army="italy"]').evaluate(element=>element.click());
+ };
+ await upload();
+ await page.locator('#send-scouts').click();
+ assert.match(await page.locator('#lab-orders').innerText(),/Scouts in the field; report expected in 1 month/);
+ assert.equal(await page.locator('#send-scouts').isDisabled(),true,'a pending scout mission must disable repeat orders');
+ await page.locator('#language').click();
+ assert.match(await page.locator('#lab-orders').innerText(),/斥候侦察中；预计1个月后回报/);
+ await upload();
+ await page.locator('#probe-positions').click();
+ assert.match(await page.locator('#lab-orders').innerText(),/接敌试探后休整中；1个月后可再行动/);
+ assert.match(await page.locator('.recon-actions').innerText(),/观察 公元前49年1月/,'the completed probe report must remain readable during recovery');
+ await page.locator('#language').click();
+ assert.match(await page.locator('#lab-orders').innerText(),/Recovering after probe; orders resume in 1 month/);
  assert.deepEqual(errors,[]);
- console.log('Reinforcement status and delivery passed in Chinese and English.');
+ console.log('Reinforcement, scout and probe status passed in Chinese and English.');
 }finally{await browser.close()}
