@@ -117,14 +117,13 @@ console.log('WHEELS_CAESAR_PLAYER_STRATEGIES '+JSON.stringify(Object.fromEntries
 const suppliedCommand=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1&&run.trace.at(-1).treasury>=0&&run.trace.at(-1).food>=0;
 const survivingCommand=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1;
 const guarded=playerStrategySweep.levy_guard;
-// An extra Italian theater changes combat timing. A levy must keep more
-// commands alive than guarding alone; a stationary 15,600-man force can still
-// exhaust its treasury and food, which the supplied-command check must expose.
+// Narbo can become a real Roman campaign objective, so its capture can change
+// later battles. A paid levy must still extend every matched command and keep
+// at least one more alive; a stationary 15,600-man force can still exhaust its
+// treasury and food, which the supplied-command check must expose.
 const unreinforced=playerStrategySweep.guard;
-assert.ok(guarded.filter(survivingCommand).length>=unreinforced.filter(survivingCommand).length+2,'a paid levy should preserve a Roman field command in at least two more seeded standard wars than guarding alone');
-// The levy wins more complete campaigns, but its extra mouths can shorten a
-// losing run by one month when the same seed exhausts food first.
-assert.ok(guarded.every((run,index)=>run.months>=unreinforced[index].months-1),'a paid levy should not materially shorten the matched campaign');
+assert.ok(guarded.filter(survivingCommand).length>=unreinforced.filter(survivingCommand).length+1,'a paid levy should preserve a Roman field command in more seeded standard wars than guarding alone');
+assert.ok(guarded.every((run,index)=>run.months>=unreinforced[index].months+1),'a paid levy should extend every matched standard campaign by at least one month');
 assert.deepEqual(caesarPlayerStrategy(4,'levy_guard'),guarded[3],'the seeded local world and its military outcome must replay exactly');
 assert.ok(playerStrategySweep.travel_guard.every(suppliedCommand),'travel_guard should preserve a supplied Roman command across all six 36-month cloud seeds');
 
