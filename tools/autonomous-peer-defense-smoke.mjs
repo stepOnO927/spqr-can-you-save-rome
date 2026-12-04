@@ -11,7 +11,7 @@ try{
  const name=await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
-  const {advanceLocalEntities,localEntity}=await import('/local-polities.js?v=world-main-merge-1');
+  const {advanceLocalEntities,localEntity}=await import('/local-polities.js');
   const state=configureStartingDifficulty(newGame('senate'),'hard',false,{localSeed:3});
   const court=localEntity(state,'generated:syria'),peer=localEntity(state,'commagene');
   if(court?.type!=='microstate'||peer?.type!=='microstate')throw Error('seeded Syrian microstate fixture changed');
