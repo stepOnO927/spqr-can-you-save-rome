@@ -135,7 +135,9 @@ try{
   const sites=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
   let seed=0;for(let candidate=1;candidate<=512;candidate++)if(generatedLocalPolities(candidate,'hard',sites).some(entity=>entity.id==='generated:numidia:cirta-hinterland')){seed=candidate;break}
   if(!seed)throw Error('Cirta hinterland was never selected');
-  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:seed});
+  // The Numidian player has a current local report. A Caesarian opening must
+  // keep this distant power hidden until it is actually discovered.
+  const state=configureStartingDifficulty(newGame('numidia'),'hard',false,{localSeed:seed});
   const entity=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id==='generated:numidia:cirta-hinterland');
   if(!entity||entity.historical)throw Error('Cirta hinterland must remain a generated fictional power');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));

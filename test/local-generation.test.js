@@ -91,6 +91,9 @@ test('Cirta hinterland is an optional seeded tribe or strongman distinct from Ju
  assert.match(nearby.description[0],/Cirta.*fictional.*do not depict Juba/);
  assert.notEqual(nearby.name[0],other.name[0]);assert.notEqual(nearby.ruler.id,other.ruler.id);
  assert.deepEqual(generated(upgradeSave(structuredClone(state))).find(power=>power.id===id),nearby);
+ const home=configureStartingDifficulty(newGame('numidia'),'hard',false,{localSeed:both});
+ assert.ok(localDiscoveryLevel(home,'numidia',id)>=3,'the home court can see its generated neighbor');
+ assert.ok(localDiscoveryLevel(state,'caesar',id)<3,'a distant Caesarian court cannot see it without a report');
  for(const mode of ['travel','beginner','standard'])assert.equal(generatedLocalPolities(both,mode,theaters).some(power=>power.id===id),false);
  const hard=generatedLocalPolities(both,'hard',theaters).find(power=>power.id===id);
  const expert=generatedLocalPolities(both,'expert',theaters).find(power=>power.id===id);
