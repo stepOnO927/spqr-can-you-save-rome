@@ -132,24 +132,26 @@ for(const [id,radius] of documentedCatchments){
  for(const feature of features.filter(feature=>feature!==target))feature.geometry.coordinates=polygonClipping.difference(feature.geometry.coordinates,patches);
 }
 // The source outlines predate the high-resolution GSHHG coast used by both
-// playable maps. Align every in-bounds operational cell to that same land
-// mask, including cells that never needed an extra settlement catchment.
-// Two Parthian cells extend beyond the 60 E edge of the land source; their
-// eastern geometry is intentionally left intact until the source is extended.
+// playable maps. Align each visible cell to that same land mask, including
+// cells that never needed a settlement catchment. Preserve the part of the
+// Parthian outlines beyond the source's eastern edge, where it has no coverage.
 let coastAligned=0;
+const eastEdge=Math.max(...landFeatures.map(land=>land.bounds[2]));
+const coverage=[[[[-20,18],[eastEdge,18],[eastEdge,58],[-20,58],[-20,18]]]];
 for(const feature of features){
  const coordinates=feature.geometry.coordinates;
  if(!coordinates.length)continue;
  const points=coordinates.flat(2);
  const extent=[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))];
- if(extent[2]>60)continue;
+ const inside=extent[2]>eastEdge?polygonClipping.intersection(coordinates,coverage):coordinates;
+ const beyond=extent[2]>eastEdge?polygonClipping.difference(coordinates,coverage):[];
  const landPieces=[];
  for(const land of landFeatures){
   const b=land.bounds;if(b[2]<extent[0]||b[0]>extent[2]||b[3]<extent[1]||b[1]>extent[3])continue;
-  landPieces.push(...polygonClipping.intersection(coordinates,land.polygons));
+  landPieces.push(...polygonClipping.intersection(inside,land.polygons));
  }
  if(!landPieces.length)throw new Error(`Modern coast excludes ${feature.properties.id}`);
- feature.geometry.coordinates=landPieces;
+ feature.geometry.coordinates=beyond.length?polygonClipping.union(landPieces,beyond):landPieces;
  coastAligned++;
 }
 function roundRing(ring){

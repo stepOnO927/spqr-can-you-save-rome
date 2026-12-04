@@ -20,9 +20,12 @@ const report=[];
 const allCells=process.env.SPQR_AUDIT_ALL_CELLS==='1';
 const eastEdge=Math.max(...land.map(item=>item.bbox[2]));
 const outsideCoverage=allCells?polygons.features.filter(feature=>box(parts(feature.geometry))[2]>eastEdge).map(feature=>feature.properties.id):[];
-const selected=polygons.features.filter(feature=>allCells?box(parts(feature.geometry))[2]<=eastEdge:feature.properties.source?.includes('settlement catchment'));
+// The source land/ocean mask stops at 60 E. Audit the visible parts of cells
+// that continue farther east, without treating unmapped Persia as water.
+const coverage=[[[[-20,18],[eastEdge,18],[eastEdge,58],[-20,58],[-20,18]]]];
+const selected=polygons.features.filter(feature=>allCells||feature.properties.source?.includes('settlement catchment'));
 for(const feature of selected){
- const shape=parts(feature.geometry),bbox=box(shape),near=land.filter(item=>touches(item.bbox,bbox));
+ const shape=allCells?polygonClipping.intersection(parts(feature.geometry),coverage):parts(feature.geometry),bbox=box(shape),near=land.filter(item=>touches(item.bbox,bbox));
  const offshore=polygonClipping.difference(shape,...near.map(item=>item.shape));
  report.push({id:feature.properties.id,site:feature.properties.site,areaKm2:Math.round(area(shape)),offshoreKm2:Math.round(area(offshore)),offshorePercent:Math.round(area(offshore)/area(shape)*1000)/10});
 }

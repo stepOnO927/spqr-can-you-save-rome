@@ -12,7 +12,7 @@ test('every ancient settlement marker is on the displayed land mask',async()=>{
  await import('../tools/audit-site-coast.mjs');
 });
 
-test('every operational cell within the modern land source follows its coastline',async()=>{
+test('every visible operational cell follows the displayed coastline',async()=>{
  process.env.SPQR_AUDIT_ALL_CELLS='1';
  try{await import('../tools/audit-catchment-coast.mjs')}
  finally{delete process.env.SPQR_AUDIT_ALL_CELLS}
