@@ -84,6 +84,29 @@ test('staging brief checks the army against current own capacity and recomputes 
  assert.equal(supplied.currentSupply,'full');
 });
 
+test('an isolated store is not offered as a staging supply point',()=>{
+ const state=newGame('caesar'),narbo=state.regions.find(region=>region.id==='narbo');
+ narbo.administrativeStatus='occupied';
+ const massilia=narbo.localEntities.find(entity=>entity.id==='massilia');
+ massilia.foothold={owner:'caesar',level:1,stockFood:4,project:null};
+ const route=planRoutes(state,'xiii','gaul').routes.find(item=>item.nodes.includes('narbo'));
+ assert.ok(route);
+ assert.ok(route.brief.outposts.some(post=>post.entityId==='massilia'&&post.storedFood===4));
+ assert.equal(route.brief.staging.some(point=>point.theater==='narbo'),false);
+ massilia.access.caesar=state.year*12+state.month+12;
+ const connected=planRoutes(state,'xiii','gaul').routes.find(item=>item.nodes.includes('narbo'));
+ assert.ok(connected.brief.staging.some(point=>point.theater==='narbo'&&point.depotId==='massilia'));
+});
+
+test('a future integrated destination is not presented as the army home base',()=>{
+ const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+ army.region='narbo';
+ state.regions.find(region=>region.id==='narbo').administrativeStatus='occupied';
+ const route=planRoutes(state,army.id,'gaul').routes.find(item=>item.nodes.join(',')==='narbo,gaul');
+ assert.ok(route);
+ assert.equal(route.brief.homeBase,null);
+});
+
 test('foreign current supply changes do not leak into distant route briefs',()=>{
  const state=newGame('numidia'),unit=state.armies.find(army=>army.owner==='numidia');
  const before=planRoutes(state,unit.id,'mauretania');
