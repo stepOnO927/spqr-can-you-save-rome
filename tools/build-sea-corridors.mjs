@@ -85,11 +85,12 @@ function simplify(path){
  const result=[path[0]];for(let i=0;i<path.length-1;){let next=i+1;for(let j=path.length-1;j>i+1;j--)if(segmentAtSea(path[i],path[j])){next=j;break}result.push(path[next]);i=next}return result;
 }
 const sites=Object.fromEntries(GRAND_SITES.map(site=>[site.id,site]));
-const rebuild=process.argv.includes('--rebuild'),only=process.argv.slice(2).find(arg=>arg!=='--rebuild');
+const rebuild=process.argv.includes('--rebuild'),only=process.argv.slice(2).find(arg=>!arg.startsWith('--'));
+const forceKeys=new Set((process.argv.find(arg=>arg.startsWith('--force='))||'').slice('--force='.length).split(',').filter(Boolean));
 const fixes=rebuild?{}:{...existing},failures=[];
 for(const [a,b] of GRAND_ROUTES.filter(route=>route[2]==='sea')){
  if(only&&a!==only)continue;
- if(fixes[[a,b].sort().join(':')])continue;
+ if(fixes[[a,b].sort().join(':')]&&!forceKeys.has([a,b].sort().join(':')))continue;
  const first=[sites[a].lon,sites[a].lat],last=[sites[b].lon,sites[b].lat],directInland=segmentInlandKm(first,last);
  if(directInland<=5)continue;
  // Ancient Utica's harbor is buried under the modern Mejerda delta; the

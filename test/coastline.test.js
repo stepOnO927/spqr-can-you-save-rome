@@ -47,6 +47,21 @@ test('GSHHG modern land and sea masks agree throughout the campaign and Nile Del
  assert.equal(contains(oceanPolygons,30,32.5),true,'the sea north of the Nile Delta remains water');
 });
 
+test('East Aegean full-resolution islands and nearby water use the same shore mask',()=>{
+ const points=[
+  [25.75,36.35,true],
+  [26.45,36.55,true],
+  [28.05,36.65,true],
+  [26.8,38.46,false],
+  [26.9,39.2,true],
+  [28,36.5,false]
+ ];
+ for(const [lon,lat,expectedLand] of points){
+  assert.equal(contains(landPolygons,lon,lat),expectedLand,`East Aegean land at ${lon}, ${lat}`);
+  assert.equal(contains(oceanPolygons,lon,lat),!expectedLand,`East Aegean sea at ${lon}, ${lat}`);
+ }
+});
+
 test('Lazio lake names and polygons match their real locations without changing the sea mask',()=>{
  const bolsena=lakes.features.find(feature=>feature.properties.name==='Lago di Bolsena');
  assert.ok(bolsena,'the Natural Earth feature near Bolsena must carry the corrected name');

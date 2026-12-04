@@ -1,14 +1,14 @@
 import {IDENTITIES,factionMark} from './identity.js?v=2';
 import {eagleMark} from './legacy/banner-art.js';
-import land from './mediterranean-land.js?v=8';
-import {realCoastline} from './coastline.js?v=3';
+import land from './mediterranean-land.js?v=9';
+import {realCoastline} from './coastline.js?v=4';
 import rivers from './rivers.js?v=7';
 import detailedRivers from './mediterranean-rivers.js';
 import lakes from './mediterranean-lakes.js';
 import historical from './historical-territories.js?v=7';
 import {FACTIONS,REGIONS} from './data.js?v=9';
 import {reportedArmies} from './character-system.js?v=83';
-import grandTerritories from './grand-territory-polygons.js?v=14';
+import grandTerritories from './grand-territory-polygons.js?v=15';
 import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=15';
 import {historicalSiteName} from './historical-site-chronology.js?v=1';
 
