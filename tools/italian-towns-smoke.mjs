@@ -27,7 +27,7 @@ try{
  await dyrrhachium.waitFor({state:'visible'});
  await dyrrhachium.evaluate(node=>node.click());
  await page.waitForFunction(()=>document.querySelector('#command-detail')?.textContent?.includes('ROMAN TOWN · Dyrrhachium'));
- assert.match(await page.locator('#command-detail').innerText(),/Local control: Senate/);
+ assert.match(await page.locator('#command-detail').innerText(),/Local control and militia are not yet verified\./);
  assert.match(await page.locator('#command-detail').innerText(),/Source: Oxford Classical Dictionary/);
  assert.match(await page.locator('#command-detail').innerText(),/main base in 48 BCE/);
  assert.equal(await page.locator('#command-detail .foothold-panel').count(),1);
