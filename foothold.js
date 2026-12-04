@@ -128,14 +128,14 @@ export function footholdQuote(state, entityId, actor = state.player) {
   return {ok: true, level: next, ...cost};
 }
 
-// A nonplayer court weighs where its field army needs a depot before spending
-// on another level at the first eligible place in map order.
+// Every court weighs actual demand and route cost. Advanced opponents put
+// more weight on a strained field army and a recently surveyed opportunity.
 export function chooseAiFoothold(state, actor) {
   const candidates = state.regions.flatMap(region => region.localEntities || [])
     .map(entity => ({entity, quote: footholdQuote(state, entity.id, actor)}))
     .filter(candidate => candidate.quote.ok);
   if (!candidates.length) return null;
-  if (!['hard', 'expert'].includes(state.difficulty)) return candidates[0].entity;
+  const strategic = ['hard', 'expert'].includes(state.difficulty);
   const rank = ({entity, quote}) => {
     const units = state.armies.filter(army => army.owner === actor && army.region === entity.theater && !army.move && army.men > 0);
     const strained = units.reduce((total, army) => total + Math.max(0, 75 - (army.morale ?? 75)) * Math.min(2, army.men / 1000), 0);
@@ -144,8 +144,9 @@ export function chooseAiFoothold(state, actor) {
     const survey = !existing && entity.proceduralWilderness ? entity.wilderness?.surveyedBy?.[actor] : null;
     const surveyAge = survey ? now(state) - (survey.year * 12 + survey.month) : Infinity;
     const surveyedWindow = surveyAge >= 0 && surveyAge < 18 ? 20 - surveyAge : 0;
-    return (existing ? 12 : 36) + surveyedWindow + strained + Math.min(12, units.reduce((total, army) => total + army.men, 0) / 1000)
-      - Math.max(0, (route?.months || 1) - 1) * 3 - quote.treasury / 3;
+    return (existing ? 12 : 36) + surveyedWindow * (strategic ? 1 : 0.5) + strained * (strategic ? 1 : 0.45)
+      + Math.min(12, units.reduce((total, army) => total + army.men, 0) / 1000) * (strategic ? 1 : 0.5)
+      - Math.max(0, (route?.months || 1) - 1) * (strategic ? 3 : 4) - quote.treasury / (strategic ? 3 : 2);
   };
   return candidates.sort((a, b) => rank(b) - rank(a) || a.entity.id.localeCompare(b.entity.id))[0].entity;
 }

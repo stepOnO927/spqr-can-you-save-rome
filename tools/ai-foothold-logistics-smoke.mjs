@@ -10,6 +10,22 @@ try {
   await page.evaluate(async () => {
     const {newGame} = await import('/engine.js?v=world-main-merge-1');
     const {localEntity} = await import('/local-polities.js');
+    const state = newGame('senate');state.difficulty = 'standard';state.month = 3;
+    state.factions.caesar.treasury = 100;
+    for (const id of ['massilia', 'bibracte']) localEntity(state, id).access.caesar = state.year * 12 + state.month + 24;
+    const gaul = state.armies.find(army => army.id === 'xiii');gaul.region = 'gaul';gaul.morale = 95;
+    state.armies.find(army => army.id === 'viii').morale = 0;
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  });
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#advance').click();
+  await page.locator('#save').click();
+  const standardSave = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(standardSave.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'massilia').foothold?.project?.targetLevel, 1);
+  assert.equal(standardSave.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'bibracte').foothold, undefined);
+  await page.evaluate(async () => {
+    const {newGame} = await import('/engine.js?v=world-main-merge-1');
+    const {localEntity} = await import('/local-polities.js');
     const state = newGame('senate');state.difficulty = 'expert';state.month = 1;
     for (const id of ['massilia', 'bibracte']) {
       const site = localEntity(state, id);
