@@ -41,7 +41,7 @@ await page.locator('[data-order-kind="senate-adriatic"]').selectOption('recon');
 await page.locator('#language').click();await page.locator('[data-order-kind="senate-adriatic"]').selectOption('recon');const secondReconNote=await page.locator('[data-recon-risk="senate-adriatic"]').innerText();assert.match(firstReconNote+secondReconNote,/侦察/);assert.match(firstReconNote+secondReconNote,/scouts/i);await page.locator('#language').click();
 await page.locator('[data-fleet-tactic="senate-adriatic"]').selectOption('boarding');await page.locator('[data-set-tactic="senate-adriatic"]').click();assert.equal(await page.locator('[data-fleet-tactic="senate-adriatic"]').inputValue(),'boarding');assert.match(await page.locator('.naval-content').innerText(),/Chance to seize ships|接舷/);
 assert.equal(await page.locator('[data-reserve="senate-adriatic"]').count(),1);await page.locator('[data-reserve="senate-adriatic"]').click();assert.equal(await page.locator('[data-order="senate-adriatic"]').isDisabled(),true);assert.match(await page.locator('.naval-content').innerText(),/In reserve|封存中/);await page.locator('[data-mobilize="senate-adriatic"]').click();assert.match(await page.locator('.naval-content').innerText(),/MOBILIZING|整备中/);
-await page.locator('[data-naval-tab="trade"]').click();assert.match(await page.locator('.naval-content').innerText(),/Planned volume|计划货量/);
+await page.locator('[data-naval-tab="trade"]').click();assert.match(await page.locator('.naval-content').innerText(),/Base contract volume|基础合约量/);
 await page.locator('[data-naval-tab="yards"]').click();await page.locator('[data-ship-type="italiaS"]').selectOption('merchant');await page.locator('[data-build-ship="italiaS"]').click();assert.match(await page.locator('.naval-content').innerText(),/建造中|Building/);
 await page.locator('[data-naval-tab="jobs"]').click();assert.equal(await page.locator('[data-appoint-job]').count(),5);await page.locator('[data-job-person="supervisor"]').selectOption({index:1});await page.locator('[data-appoint-job="supervisor"]').click();assert.equal(await page.locator('[data-dismiss-job="supervisor"]').count(),1);await page.locator('#language').click();assert.match(await page.locator('[data-naval-tab="jobs"]').innerText(),/Officers|官员/);
 await page.locator('#help').click();await page.locator('#help-search').fill('研究与建设');assert.match(await page.locator('#help-results').innerText(),/material inventions|物质发明/);await page.locator('#help-search').fill('舰队与海战战术');assert.match(await page.locator('#help-results').innerText(),/boarding|接舷/i);
@@ -191,7 +191,8 @@ const afterForeign=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr
 assert.equal(afterForeign,beforeForeign+60);
 await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});await page.locator('.grand-site').first().waitFor();
 if(await page.locator('#start-overlay').isVisible())await page.locator('#start-cancel').click();
-await page.locator('#load').click();assert.equal(await page.locator('.campaign-ending').count(),0);
+await page.locator('#ending-slot').selectOption('3');await page.locator('#ending-load').click();assert.match(await page.locator('#ending-load-feedback').innerText(),/This slot is empty/);
+await page.locator('#ending-slot').selectOption('1');await page.locator('#ending-load').click();assert.equal(await page.locator('.campaign-ending').count(),0);
 assert.match(await page.locator('#objectives').innerText(),/Hold Egypt's home theater/);
 await page.locator('#end-campaign').click();await page.locator('.campaign-ending').waitFor();
 assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')).coins),afterForeign);

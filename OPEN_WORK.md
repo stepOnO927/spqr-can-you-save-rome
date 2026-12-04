@@ -1,5 +1,9 @@
 # SPQR independent branch — open work
 
+Completed-campaign results now let players load an earlier manual save directly; empty slots explain the failure on the same screen. An actual-interface route restored an unfinished campaign after ending another, then checked repeated settlement did not duplicate Laurel Coins. The full grand browser route and 808 rules pass. See [the recovery audit](docs/ending-save-slot-recovery-2026-12-03.md).
+
+Pure merchant flotillas now default to commercial staging and no longer list four orders that require warships. A bilingual atlas route completed an actual merchant voyage with save reload and no page or asset errors. This fixes a misleading opening control; natural-seed, multi-theater player naval balance remains open. See [the merchant order audit](docs/merchant-fleet-order-availability-2026-12-03.md).
+
 Updated 3 December 2026. This is the short current list; `NEXT_STEPS.md` keeps the dated test and change history. The branch is `codex/phase-xv-xvi-grand-campaign`. `main` is separate.
 
 Browser storage denial no longer blanks the title screen, atlas or Legacy city. The game can start and advance without storage, while failed manual saves and permanent Legacy writes now say so in both languages. A browser route tested denied methods and denied storage getters, Chinese Senate play, phone atlas, formal endings, city access and failed scenario transfer; the ordinary recovery route, civic activity route and all 808 rules still pass. See [the storage audit](docs/storage-denied-campaign-and-legacy-audit-2026-12-03.md). Storage denied by the browser still prevents automatic recovery; players must download save files to retain progress.
