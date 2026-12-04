@@ -69,6 +69,11 @@ try{
  await page.waitForTimeout(2700);
  if(shadeDelay>=7000)assert.equal(await page.locator('#map-charting').isVisible(),true,'the curtain must remain while the overview shade is delayed');
  await ready();await page.waitForTimeout(750);await ready();
+ if(!hostedBase){
+  const atlasPaint=await page.evaluate(()=>({reference:window.__spqrReviewMap.getPaintProperty('control','fill-opacity'),political:window.__spqrReviewMap.getPaintProperty('grand-political-aura','circle-opacity')}));
+  assert.equal(atlasPaint.reference,0,'grand campaign must not show obsolete static ownership colors');
+  assert.ok(atlasPaint.political,'political map must show dynamic control colors');
+ }
  if(auraTrial!==undefined||shadeTrial!==undefined){
   await page.evaluate(async({auraTrial,shadeTrial})=>{const {map}=await import(document.querySelector('script[type="module"]').src);if(auraTrial!==undefined)map.setPaintProperty('grand-political-aura','circle-opacity',Number(auraTrial));if(shadeTrial!==undefined)for(const layer of map.getStyle().layers.filter(layer=>layer.id.startsWith('overview-shade-')))map.setPaintProperty(layer.id,'raster-opacity',Number(shadeTrial))},{auraTrial,shadeTrial});
   await page.waitForTimeout(350);

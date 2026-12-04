@@ -464,7 +464,10 @@ function updateControl(){
   // Catchment polygons are useful at theater scale, but their straight edges
   // look like misplaced coastlines when the player zooms in to read terrain.
   const political=['political','military','maritime'].includes(currentMapMode);
-  map.setPaintProperty('grand-political-aura','circle-opacity',political?['interpolate',['linear'],['zoom'],4,.08,5.8,.17,6.6,.12,7.4,0]:0);
+  // The reference era polygons have fixed colors. Grand-campaign control is
+  // dynamic, so retaining that wash would show obsolete faction ownership.
+  map.setPaintProperty('control','fill-opacity',0);
+  map.setPaintProperty('grand-political-aura','circle-opacity',political?['interpolate',['linear'],['zoom'],4,.14,5.8,.28,6.6,.19,7.4,0]:0);
   map.setPaintProperty('grand-control','fill-opacity',currentMapMode==='terrain'||political?0:['interpolate',['linear'],['zoom'],5.5,.22,6.6,.16,7.4,0]);
   map.setPaintProperty('grand-border','line-color',['match',['get','id'],...borders,'#72604f']);
   // Settlement catchment lines are synthetic gameplay partitions. Selection
