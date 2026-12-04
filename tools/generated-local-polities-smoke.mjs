@@ -107,6 +107,27 @@ try{
  assert.match(await edessaPanel.innerText(),/Near historical Edessa.*fictional/);
  assert.match(await edessaPanel.innerText(),/Regional history \(not evidence for this generated polity\)/);
  assert.equal(await edessaPanel.locator('a[href="https://www.iranicaonline.org/articles/edessa/"]').count(),1);
+ const emesa=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {generatedLocalPolities,LOCAL_GENERATION_SITES}=await import('/local-generation.js?v=world-main-merge-1');
+  const sites=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+  let seed=0;for(let candidate=1;candidate<=512;candidate++)if(generatedLocalPolities(candidate,'hard',sites).some(entity=>entity.id==='generated:syria:emesa-vicinity')){seed=candidate;break}
+  if(!seed)throw Error('Emesa vicinity was never selected');
+  const state=configureStartingDifficulty(newGame('senate'),'hard',false,{localSeed:seed});
+  const entity=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id==='generated:syria:emesa-vicinity');
+  if(!entity||entity.historical)throw Error('Emesa vicinity must remain a generated fictional power');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return entity.name[0].toUpperCase();
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await waitForLab(page);
+ const emesaMarker=page.locator(`.city-marker[data-city="${emesa}"]`);
+ await emesaMarker.waitFor({state:'visible'});await emesaMarker.evaluate(marker=>marker.click());
+ const emesaPanel=page.locator('#command-detail');
+ assert.match(await emesaPanel.innerText(),/Near historical Emesa.*fictional.*do not depict Sampsigeramus/);
+ assert.match(await emesaPanel.innerText(),/Regional history \(not evidence for this generated polity\)/);
+ assert.equal(await emesaPanel.locator('a[href="https://academic.oup.com/edited-volume/61673/chapter-abstract/548723349"]').count(),1);
  assert.deepEqual(errors,[]);
- console.log('Built Map Lab displays generated city, chief and villages, plus a seeded fictional polity near historical Edessa with a distinct regional-history source.');
+ console.log('Built Map Lab displays generated city, chief and villages, plus seeded fictional powers near historical Edessa and Emesa with distinct regional-history sources.');
 }finally{await browser.close()}
