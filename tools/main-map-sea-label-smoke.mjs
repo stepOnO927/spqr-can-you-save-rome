@@ -65,6 +65,12 @@ try{
  for(const language of ['zh','en']){
   if(language==='en')await page.locator('#lang').click();
   assert.equal(await page.locator('#map-svg').isVisible(),true);
+  const collisions=await page.locator('#map-svg').evaluate(svg=>{
+   const boxes=selector=>[...svg.querySelectorAll(selector)].map(el=>({name:el.textContent||el.parentElement?.getAttribute('data-army'),rect:el.getBoundingClientRect()}));
+   const labels=boxes('.grand-place text'),units=boxes('.unit rect');
+   return labels.flatMap(label=>units.filter(unit=>label.rect.left<unit.rect.right&&label.rect.right>unit.rect.left&&label.rect.top<unit.rect.bottom&&label.rect.bottom>unit.rect.top).map(unit=>`${label.name} / ${unit.name}`));
+  });
+  assert.deepEqual(collisions,[],`${language} mobile place labels must clear army badges`);
   // The mobile map intentionally omits basin-wide sea names for close Italian labels.
   assert.deepEqual(await page.locator('#map-svg .sea-name').allTextContents(),[]);
   await page.locator('#lang').hover();

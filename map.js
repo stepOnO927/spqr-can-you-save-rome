@@ -90,19 +90,28 @@ export const grandSharedEdges=(()=>{
  return shared;
 })();
 const graticule=[...[-10,0,10,20,30,40,50].map(lon=>{const [x]=project([lon,30]);return `M${x.toFixed(1)} 0V650`}),...[30,35,40,45,50].map(lat=>{const [,y]=project([0,lat]);return `M0 ${y.toFixed(1)}H1200`})].join('');
-function grandPlaceLayout(sites,view,lang,selectedRegion,armyRegions,year){
- const scale=Math.min(1,view[3]/480),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=3*scale,occupied=[],labeled=new Set();
+function grandPlaceLayout(sites,view,lang,selectedRegion,visibleArmies,year){
+ const scale=Math.min(1,view[3]/480),markerScale=Math.min(1,view[3]/650),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=3*scale,occupied=[],placements=new Map();
+ const armyRegions=new Set(visibleArmies.map(army=>army.region)),stacks=new Map();
+ for(const army of visibleArmies){
+  const [x,y]=mapPoint(army.region),stack=stacks.get(army.region)||0;
+  stacks.set(army.region,stack+1);
+  occupied.push({left:x+(7+stack*36)*markerScale,right:x+(43+stack*36)*markerScale,top:y-35*markerScale,bottom:y-8*markerScale});
+ }
  const ranked=sites.map(site=>({site,point:mapPoint(site.id),name:historicalSiteName(site.id,year,lang,site.site),priority:(site.id===selectedRegion?1000:0)+(armyRegions.has(site.id)?200:0)+(site.id==='roma'?100:0)+(site.terrain==='urban'?40:0)+(site.id===site.macro?20:0)}))
   .filter(({point:[x,y]})=>x>=view[0]-30&&x<=view[0]+view[2]+30&&y>=view[1]-20&&y<=view[1]+view[3]+20)
   .sort((a,b)=>b.priority-a.priority||a.site.id.localeCompare(b.site.id));
  for(const {site,point:[x,y],name} of ranked){
   const glyphs=[...name],width=(lang==='zh'?glyphs.length*8:glyphs.reduce((sum,char)=>sum+('il., '.includes(char)?2.8:'MW'.includes(char)?7.5:5),0))*scale*textScale;
-  const below=armyRegions.has(site.id),top=below?(mobile?-2:2):(mobile?-17:-13),bottom=below?(mobile?14:13):-2;
-  const box={left:x+5*scale,right:x+8*scale+width,top:y+top*scale,bottom:y+bottom*scale};
-  if(occupied.some(other=>box.left<other.right+padding&&box.right+padding>other.left&&box.top<other.bottom+padding&&box.bottom+padding>other.top))continue;
-  occupied.push(box);labeled.add(site.id);
+  const below=armyRegions.has(site.id),vertical=below?['below','above']:['above','below'];
+  for(const [position,side] of vertical.flatMap(position=>['right','left'].map(side=>[position,side]))){
+   const baseline=position==='below'?11:-4,top=position==='below'?(mobile?-2:2):(mobile?-17:-13),bottom=position==='below'?(mobile?14:13):-2;
+   const box={left:side==='right'?x+5*scale:x-8*scale-width,right:side==='right'?x+8*scale+width:x-5*scale,top:y+top*scale,bottom:y+bottom*scale};
+   if(occupied.some(other=>box.left<other.right+padding&&box.right+padding>other.left&&box.top<other.bottom+padding&&box.bottom+padding>other.top))continue;
+   occupied.push(box);placements.set(site.id,{x:side==='right'?6:-6,y:baseline,anchor:side==='right'?'start':'end'});break;
+  }
  }
- return {scale,labeled};
+ return {scale,placements};
 }
 function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,recentChanges,banner}){
  const byId=Object.fromEntries(s.regions.map(r=>[r.id,r]));
@@ -116,9 +125,9 @@ function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,re
  // graph is not a survey of ancient roads and obscures geography when drawn whole.
  const origin=s.armies.find(a=>a.id===selectedArmy&&a.owner===s.player)?.region;
  const lines=origin&&reachable.length?GRAND_ROUTES.filter(([a,b])=>a===origin&&reachable.includes(b)||b===origin&&reachable.includes(a)).map(([a,b,kind])=>{const destination=a===origin?b:a,path=grandRouteCoordinates(origin,destination).map((point,i)=>`${i?'L':'M'}${project(point).join(' ')}`).join('');return `<path d="${path}" class="grand-route planned ${kind==='sea'?'sea':'land'}"/>`}).join(''):'';
- const armyRegions=new Set(s.armies.filter(a=>a.owner===s.player&&a.men>0).map(a=>a.region));
- const placeLayout=grandPlaceLayout(visibleLabels,view,lang,selectedRegion,armyRegions,s.year);
- const labels=visibleLabels.map(site=>{const [x,y]=mapPoint(site.id),named=placeLayout.labeled.has(site.id),name=historicalSiteName(site.id,s.year,lang,site.site);return `<g class="grand-place ${site.id===selectedRegion?'selected':''}" data-site="${site.id}" data-map-group="${site.id}" role="button" tabindex="0" aria-label="${lang==='zh'?'选择':'Inspect'} ${escape(name)}" transform="translate(${x} ${y}) scale(${placeLayout.scale})"><circle r="${site.terrain==='urban'?3.8:2.5}"/>${named?`<text x="6" y="${armyRegions.has(site.id)?11:-4}">${escape(name)}</text>`:''}<title>${escape(name)}</title></g>`}).join('');
+ const visible=[...s.armies.filter(a=>a.owner===s.player&&a.men>0),...reportedArmies(s,s.player)];
+ const placeLayout=grandPlaceLayout(visibleLabels,view,lang,selectedRegion,visible,s.year);
+ const labels=visibleLabels.map(site=>{const [x,y]=mapPoint(site.id),placement=placeLayout.placements.get(site.id),name=historicalSiteName(site.id,s.year,lang,site.site);return `<g class="grand-place ${site.id===selectedRegion?'selected':''}" data-site="${site.id}" data-map-group="${site.id}" role="button" tabindex="0" aria-label="${lang==='zh'?'选择':'Inspect'} ${escape(name)}" transform="translate(${x} ${y}) scale(${placeLayout.scale})"><circle r="${site.terrain==='urban'?3.8:2.5}"/>${placement?`<text x="${placement.x}" y="${placement.y}" text-anchor="${placement.anchor}">${escape(name)}</text>`:''}<title>${escape(name)}</title></g>`}).join('');
  const labelAnchors={achaia:[22.1,38.9]};
  const groupLabels=view[2]>850?Object.values(Object.groupBy(GRAND_SITES,x=>x.macro)).map(sites=>{
   const macro=sites[0].macro,base=REGIONS.find(r=>r.id===macro),cluster=macro==='africa'?sites.filter(site=>site.id!=='t121'):sites;
@@ -130,7 +139,7 @@ function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,re
  // Keep standards readable when the geographic viewBox zooms. The mobile
  // overview retains its normal size because it still spans the full height.
  const markerScale=Math.min(1,view[3]/650);
- const visible=[...s.armies.filter(a=>a.owner===s.player&&a.men>0),...reportedArmies(s,s.player)];const units=visible.map((a,i)=>{const [x,y]=mapPoint(a.region),stack=visible.slice(0,i).filter(b=>b.region===a.region).length;return `<g data-army="${a.id}" data-region="${a.region}" class="unit ${selectedArmy===a.id?'selected':''}" transform="translate(${x+(7+stack*36)*markerScale} ${y-27*markerScale}) scale(${markerScale})"><rect width="36" height="19" rx="2" fill="${colors[a.owner]}"/>${factionMark(a.owner,'insignia').replace('<svg ','<svg x="2" y="1" width="16" height="16" ')}${banner==='eagle'&&a.owner===s.player&&['caesar','senate'].includes(s.player)?eagleMark({x:28,y:-8,size:12}):''}<text x="27" y="14">${a.owner===s.player?Math.round(a.men/1000)+'k':'?'}</text></g>`}).join('');
+ const units=visible.map((a,i)=>{const [x,y]=mapPoint(a.region),stack=visible.slice(0,i).filter(b=>b.region===a.region).length;return `<g data-army="${a.id}" data-region="${a.region}" class="unit ${selectedArmy===a.id?'selected':''}" transform="translate(${x+(7+stack*36)*markerScale} ${y-27*markerScale}) scale(${markerScale})"><rect width="36" height="19" rx="2" fill="${colors[a.owner]}"/>${factionMark(a.owner,'insignia').replace('<svg ','<svg x="2" y="1" width="16" height="16" ')}${banner==='eagle'&&a.owner===s.player&&['caesar','senate'].includes(s.player)?eagleMark({x:28,y:-8,size:12}):''}<text x="27" y="14">${a.owner===s.player?Math.round(a.men/1000)+'k':'?'}</text></g>`}).join('');
  const moves=s.armies.filter(a=>a.owner===s.player&&a.move).map(a=>{const path=grandRouteCoordinates(a.region,a.move.to).map((point,i)=>`${i?'L':'M'}${project(point).join(' ')}`).join('');return `<path d="${path}" class="march-arrow" marker-end="url(#arrow)"/>`}).join('');
  const seaName=view[2]>500?`<text x="530" y="440" class="sea-name">${lang==='zh'?'地中海':'MARE INTERNVM'}</text><text x="950" y="270" class="sea-name secondary" text-anchor="middle">${lang==='zh'?'黑海':'PONTVS EVXINVS'}</text>`:'';
  return `<svg id="map-svg" class="grand-map ${view[2]>500?'overview':''}" viewBox="${view.join(' ')}" role="img" aria-label="${lang==='zh'?'公元前49年大战役作战地图':'Grand campaign operational map, 49 BCE'}"><defs><clipPath id="landclip"><path d="${LAND}" fill-rule="evenodd"/></clipPath><linearGradient id="grand-sea" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#34717a"/><stop offset=".55" stop-color="#2b626d"/><stop offset="1" stop-color="#24545f"/></linearGradient><linearGradient id="grand-land" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#e8dbb9"/><stop offset=".6" stop-color="#d9c8a4"/><stop offset="1" stop-color="#c6b48f"/></linearGradient>${GRAND_SEA_ENGRAVING}<pattern id="grain" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".35" fill="#fff8df" opacity=".3"/></pattern><pattern id="hill-contours" width="36" height="28" patternUnits="userSpaceOnUse"><path d="M-4 24Q8 10 20 24T44 24M-6 11Q8 -2 22 11T46 11" fill="none" stroke="#594f3e" stroke-width=".7"/></pattern><pattern id="forest-dots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.2" fill="#315143"/><circle cx="8" cy="8" r="1" fill="#315143"/></pattern><pattern id="desert-dots" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M1 10q3 -3 6 0" fill="none" stroke="#8d6e4c" stroke-width="1"/></pattern><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#f7e6ba"/></marker></defs><rect width="1200" height="650" fill="url(#grand-sea)"/><rect width="1200" height="650" fill="url(#grand-sea-engraving)" pointer-events="none"/><path d="${graticule}" fill="none" stroke="#c5d8d3" stroke-width=".6" opacity=".12" pointer-events="none"/><path d="${LAND}" fill="url(#grand-land)" stroke="none" fill-rule="evenodd"/><image href="./assets/mediterranean-relief-main.webp?v=1" x="0" y="0" width="1200" height="650" preserveAspectRatio="none" opacity="${mode==='terrain'?'.55':'.34'}" clip-path="url(#landclip)" pointer-events="none"/><g clip-path="url(#landclip)">${fills}${contours}${frontiers}<path id="grand-lakes" d="${view[2]>850?GRAND_LAKES_MAJOR:GRAND_LAKES_LOCAL}" fill="#568e96" fill-rule="evenodd" stroke="#d0d2b3" stroke-width=".45" pointer-events="none"/><path id="grand-rivers" d="${view[2]>850?GRAND_RIVERS_MAJOR:GRAND_RIVERS_LOCAL}" fill="none" stroke="#548e99" stroke-width=".7" stroke-opacity=".84" pointer-events="none"/><rect width="1200" height="650" fill="url(#grain)" pointer-events="none"/></g>${lines}<path d="${COAST}" fill="none" stroke="#f0dfb8" stroke-width="1.8" stroke-opacity=".45" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill-rule="evenodd" pointer-events="none"/><path d="${COAST}" fill="none" stroke="#28515c" stroke-width=".8" stroke-opacity=".84" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill-rule="evenodd" pointer-events="none"/>${seaName}${groupLabels}${labels}${moves}${units}</svg>`;
