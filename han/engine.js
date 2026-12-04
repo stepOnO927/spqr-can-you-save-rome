@@ -47,7 +47,7 @@ const OPENING_ARMIES=[
 export function newHanGame(player='han',{scenario='historical',difficulty='standard',seed=null,start='roman'}={}){
  if(player!==null&&!PLAYABLE.includes(player))throw new Error('Unplayable faction '+player);
  const startYear=start==='roman'?-49:START.year,startMonth=start==='roman'?1:START.month;
- const s={dlc:DLC_ID,version:SAVE_VERSION,scenario,difficulty,player,seed:seed??(Date.now()%2147483647),year:startYear,month:startMonth,startMode:start,scheduled:[],
+ const s={dlc:DLC_ID,version:SAVE_VERSION,scenario,difficulty,player,seed:seed??(Date.now()%2147483647),year:startYear,month:startMonth,startMode:start,princelyCommunityVersion:1,scheduled:[],
   regions:REGIONS.map(r=>({...r,name:[...r.name]})),factions:{},armies:[],persons:{},genealogy:{},
   throne:{orthodox:null,lastOrthodox:'liu-xun',occupant:null,regent:null,deFacto:null,heir:null,puppet:null,claimants:[],deposed:[],support:{},history:[],dynasty:{id:'han',name:['Han','汉'],orthodox:true,founder:'liu-bang'},restorations:0,usurpations:0,displaced:false},
   relations:{},treaties:[],wars:[],proposals:[],pendingRequests:[],coalitions:[],focus:{},templates:{},log:[],taxLevel:'normal',militaryRecord:0,crises:[],stats:{provenAudits:0,battlesWon:0,startMonth:0},finalized:null,noArmyWarMonths:0,territorylessMonths:0};
