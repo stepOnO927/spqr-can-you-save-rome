@@ -121,6 +121,7 @@ function adoptionGateText(reason,zh){
 }
 function ideaEffectsText(idea,zh,s){
  const details=effectsText(idea.effects, zh, true);
+ if(idea.id==='provincial-autonomy')return `${details}<span class="dev-effect caveat">${enzh(zh,'The 2¤ monthly cost is a direct policy expense. Higher loyalty may also change tax income, so the net treasury change can vary.','每月 2¤ 是政策直接支出。忠诚提高也可能改变税收，因此国库净变化可能不同。')}</span>`;
  if(idea.id!=='provincial-tax-review')return details;
  const eligible=s.grandMap?s.regions.filter(r=>r.owner===s.player&&(r.integration??60)>=65).length:0;
  const review=Math.ceil(eligible/12),upkeep=idea.effects.upkeep||0,high=s.factions[s.player].tax==='high';
