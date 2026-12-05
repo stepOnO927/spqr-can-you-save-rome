@@ -62,14 +62,21 @@ test('three poor harvests let a new satellite request finite irrigation works',(
  for(const month of [2,3,4]){s.month=month;advancePrincelyKingdoms(s)}
  assert.equal(village.poorHarvestMonths,3);
  assert.equal(village.pendingPetition.kind,'irrigation');
- assert.match(hanCourtHtml(s,0),/Build irrigation · 10 treasury \+ 2 grain/);
+ assert.match(hanCourtHtml(s,0),/Start irrigation · 2 months · 10 treasury \+ 2 grain/);
  const treasury=s.factions.han.treasury,grain=s.factions.han.grain;
  assert.deepEqual(respondPrincelyCommunityPetition(s,'chu',village.id,'fund'),{ok:true,decision:'fund',kind:'irrigation',cost:10,grainCost:2,communityId:village.id});
  assert.equal(s.factions.han.treasury,treasury-10);assert.equal(s.factions.han.grain,grain-2);
- assert.equal(village.irrigation,true);assert.equal(village.poorHarvestMonths,0);
- assert.equal(princelyKingdom(loadHanSave(JSON.parse(JSON.stringify(s))),'chu').dependentSatellites[0].irrigation,true);
- s.month=5;advancePrincelyKingdoms(s);
- assert.equal(village.lastBalance.harvest,2);assert.equal(village.poorHarvestMonths,0);
+ assert.equal(village.irrigation,false);assert.equal(village.irrigationWork.remaining,2);
+ assert.equal(princelyKingdom(loadHanSave(JSON.parse(JSON.stringify(s))),'chu').dependentSatellites[0].irrigationWork.remaining,2);
+ assert.equal(respondPrincelyCommunityPetition(s,'chu',village.id,'fund').reason,'petition');
+ advancePrincelyKingdoms(s);assert.equal(village.irrigationWork.remaining,2);
+ s.month=5;site.siege={army:'test'};advancePrincelyKingdoms(s);
+ assert.equal(village.irrigationWork.remaining,2);assert.equal(village.lastBalance.harvest,1);
+ site.siege=null;s.month=6;advancePrincelyKingdoms(s);
+ assert.equal(village.irrigationWork.remaining,1);assert.equal(village.lastBalance.harvest,1);
+ advancePrincelyKingdoms(s);assert.equal(village.irrigationWork.remaining,1);
+ s.month=7;advancePrincelyKingdoms(s);
+ assert.equal(village.irrigation,true);assert.equal(village.irrigationWork,null);assert.equal(village.lastBalance.harvest,2);assert.equal(village.poorHarvestMonths,0);
  assert.equal(s.regions.find(place=>place.id==='chu').owner,'han');
 });
 
@@ -92,6 +99,8 @@ test('irrigation petitions obey treasury, grain, siege and court decision bounds
  const loaded=loadHanSave(forged);
  assert.equal(loaded.princelyKingdoms.chu.dependentCommunity.pendingPetition,null);
  assert.equal(loaded.princelyKingdoms.chu.dependentSatellites[0].poorHarvestMonths,12);
+ forged.princelyKingdoms.chu.dependentSatellites[0].irrigationWork={started:{year:s.year+1,month:1},remaining:999};
+ assert.equal(princelyKingdom(loadHanSave(forged),'chu').dependentSatellites[0].irrigationWork,null);
 });
 
 test('Han AI can fund satellite irrigation without notifying a foreign player',()=>{
@@ -101,7 +110,7 @@ test('Han AI can fund satellite irrigation without notifying a foreign player',(
  control.princelyKingdoms.chu.dependentSatellites[0].pendingPetition=null;control.princelyKingdoms.chu.dependentSatellites[0].poorHarvestMonths=0;
  const notices=s.log.length;
  advancePrincelyKingdoms(s);advancePrincelyKingdoms(control);
- assert.equal(village.irrigation,true);assert.equal(village.lastPetitionDecision.kind,'irrigation');
+ assert.equal(village.irrigation,false);assert.equal(village.irrigationWork.remaining,2);assert.equal(village.lastPetitionDecision.kind,'irrigation');
  assert.equal(s.factions.han.treasury,control.factions.han.treasury-10);assert.equal(s.factions.han.grain,control.factions.han.grain-2);
  assert.equal(s.log.length,notices);assert.equal(site.owner,'han');
 });
