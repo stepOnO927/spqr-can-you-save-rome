@@ -11,6 +11,11 @@ const browser=await chromium.launch({headless:true,executablePath:'C:/Program Fi
 const page=await browser.newPage({viewport:{width:Number(process.env.SPQR_XIV_WIDTH||1440),height:Number(process.env.SPQR_XIV_HEIGHT||900)}});
 page.setDefaultNavigationTimeout(60000);
 page.setDefaultTimeout(15000);
+let routeNumber=0;
+const goTo=async(url,options)=>{
+  console.log('Phase XIV: route',++routeNumber,url);
+  return page.goto(url,options);
+};
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const stepMonth=async()=>{
   const reopen=page.viewportSize().width<=700&&await page.locator('.inspector:not(.closed)').count()>0;
@@ -31,7 +36,7 @@ try{
     const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
     try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
-  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
   console.log('Phase XIV: campaign loaded');
   await page.locator('#entry-continue').click();
   await page.locator('[data-tab="development"]').click();
@@ -176,7 +181,7 @@ try{
     replacing.development.caesar.slots.diplomacy[0]='hardline-diplomacy';
     replacing.development.caesar.slots.diplomacy.push(null);
     await page.evaluate(language=>localStorage.setItem('spqr-lang',language),lang);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`replace-${lang}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(replacing))});
     await page.locator('[data-tab="ideas"]').click();
     await selectIdea('diplomatic-accommodation');
@@ -196,7 +201,7 @@ try{
     const rites=newGrandGame('caesar');rites.wars=[];rites.factions.caesar.treasury=500;
     rites.development.caesar.knownIdeas.push('ancestral-rites');
     await page.evaluate(language=>localStorage.setItem('spqr-lang',language),lang);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`rites-${lang}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(rites))});
     await page.locator('[data-tab="ideas"]').click();
     await selectIdea('ancestral-rites');
@@ -210,7 +215,7 @@ try{
     const estate=newGrandGame('egypt');estate.wars=[];estate.factions.egypt.treasury=500;
     estate.development.egypt.knownIdeas.push('estate-organization','estate-labor-control','negotiated-crop-shares');
     await page.evaluate(language=>localStorage.setItem('spqr-lang',language),lang);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`estate-${lang}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(estate))});
     await page.locator('[data-tab="ideas"]').click();
     await selectIdea('estate-labor-control');
@@ -230,7 +235,7 @@ try{
     const temple=newGrandGame('egypt');temple.wars=[];temple.factions.egypt.treasury=500;
     temple.development.egypt.knownIdeas.push('egyptian-temple-revenues');
     await page.evaluate(language=>localStorage.setItem('spqr-lang',language),lang);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`temple-${lang}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(temple))});
     await page.locator('[data-tab="ideas"]').click();
     const card=page.locator('#tech-egyptian-temple-revenues'),button=card.locator('[data-adopt-idea="egyptian-temple-revenues"]');
@@ -240,7 +245,7 @@ try{
     assert.match(await page.locator('.dev-category:not(.religion-panel)').nth(4).locator('.dev-slot').first().innerText(),lang==='zh'?/埃及神庙收入保障/:/Egyptian Temple Revenue Guarantees/);
     const blocked=newGrandGame('egypt');blocked.wars=[];blocked.factions.egypt.treasury=500;blocked.development.egypt.knownIdeas.push('egyptian-temple-revenues');
     for(const region of blocked.regions.filter(r=>r.owner==='egypt'&&r.culture==='egypt'))region.priesthood.influence=20;
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`temple-blocked-${lang}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(blocked))});
     await page.locator('[data-tab="ideas"]').click();
     assert.equal(await page.locator('#tech-egyptian-temple-revenues [data-adopt-idea="egyptian-temple-revenues"]').isDisabled(),true,lang);
@@ -249,7 +254,7 @@ try{
   const offered=newGrandGame('senate');offered.relations['egypt:senate']=20;
   assert.equal(proposeKnowledgeSale(offered,'egypt','senate','material','water-control').ok,true);
   await page.evaluate(()=>localStorage.setItem('spqr-lang','en'));
-  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
   await page.locator('#entry-file').setInputFiles({name:'offer.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(offered))});
   await page.locator('[data-tab="development"]').click();
   assert.equal(await page.locator('[data-accept-offer-seller="egypt"]').count(),1);
@@ -261,7 +266,7 @@ try{
   const declined=newGrandGame('senate');declined.relations['egypt:senate']=20;
   assert.equal(proposeKnowledgeSale(declined,'egypt','senate','material','water-control').ok,true);
   await page.evaluate(()=>localStorage.setItem('spqr-lang','zh'));
-  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
   await page.locator('#entry-file').setInputFiles({name:'offer-zh.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(declined))});
   await page.locator('[data-tab="development"]').click();
   assert.match(await page.locator('.dev-build-row').filter({has:page.locator('[data-decline-offer-seller="egypt"]')}).innerText(),/埃及/);
@@ -269,7 +274,7 @@ try{
   await page.locator('[data-decline-offer-seller="egypt"]').click();
   assert.equal(await page.locator('[data-decline-offer-seller="egypt"]').count(),0);
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),offered);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   await page.locator('.dev-tree-links path[data-from="water-control"][data-to="urban-drainage"]').waitFor();
   await page.locator('[data-dev-jump="trade"]').click();
@@ -289,7 +294,7 @@ try{
   assert.equal(proposeKnowledgePurchase(requested,'caesar','egypt','material','water-control').ok,true);
   for(const language of ['en','zh']){
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`request-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(requested))});
     await page.locator('[data-tab="development"]').click();
     const request=page.locator('.dev-build-row').filter({has:page.locator('[data-accept-purchase-buyer="caesar"]')});
@@ -299,7 +304,7 @@ try{
     assert.equal(await page.locator('[data-accept-purchase-buyer="caesar"]').count(),0);
   }
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),requested);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   assert.equal(await page.locator('[data-accept-purchase-buyer="caesar"]').count(),1);
   await page.locator('[data-accept-purchase-buyer="caesar"]').click();
@@ -309,7 +314,7 @@ try{
   assert.equal(proposeKnowledgeExchange(exchange,'caesar','egypt','idea','legion-training','idea','civic-education').ok,true);
   for(const language of ['en','zh']){
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`exchange-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exchange))});
     await page.locator('[data-tab="development"]').click();
     const row=page.locator('.dev-build-row').filter({has:page.locator('[data-accept-exchange-request]')});
@@ -319,7 +324,7 @@ try{
     assert.equal(await page.locator('[data-accept-exchange-request]').count(),0);
   }
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),exchange);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   assert.equal(await page.locator('[data-accept-exchange-request]').count(),1);
   await page.locator('[data-accept-exchange-request]').click();
@@ -329,7 +334,7 @@ try{
   agreement.development.caesar.knownMaterial.push('bridge-engineering');
   for(const language of ['en','zh']){
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`agreement-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(agreement))});
     await page.locator('[data-tab="development"]').click();
     const sign=page.locator('[data-negotiate-knowledge-agreement="caesar"]');
@@ -340,7 +345,7 @@ try{
     assert.equal(await page.locator('[data-cancel-knowledge-agreement="caesar"]').count(),0);
   }
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),agreement);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   await page.locator('[data-negotiate-knowledge-agreement="caesar"]').click();
   assert.equal(await page.locator('[data-cancel-knowledge-agreement="caesar"]').count(),1);
@@ -349,7 +354,7 @@ try{
   assert.equal(proposeKnowledgeAgreement(proposed,'caesar','egypt').ok,true);
   for(const language of ['en','zh']){
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`agreement-request-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(proposed))});
     await page.locator('[data-tab="development"]').click();
     const row=page.locator('.dev-build-row').filter({has:page.locator('[data-accept-knowledge-agreement-request="caesar"]')});
@@ -360,7 +365,7 @@ try{
     assert.equal(await page.locator('[data-cancel-knowledge-agreement="caesar"]').count(),language==='en'?1:0);
   }
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),proposed);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   assert.match(await page.locator('.dev-build-row').filter({has:page.locator('[data-accept-knowledge-agreement-request="caesar"]')}).innerText(),/知识共享提议/);
   await page.locator('[data-accept-knowledge-agreement-request="caesar"]').click();
@@ -369,7 +374,7 @@ try{
     const scholarCampaign=newGrandGame('caesar');scholarCampaign.wars=[];scholarCampaign.relations['caesar:egypt']=25;scholarCampaign.factions.caesar.treasury=300;scholarCampaign.development.egypt.knownMaterial.push('quarrying');
     const plan=scholarVisitCheck(scholarCampaign,'caesar','egypt','material','quarrying');assert.equal(plan.ok,true);
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`scholar-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(scholarCampaign))});
     await page.locator('[data-tab="development"]').click();
     const invite=page.locator('[data-invite-scholar="egypt"]');assert.equal(await invite.isEnabled(),true);
@@ -392,7 +397,7 @@ try{
   assert.ok(merchantCampaign.development.senate.merchantLeads.some(lead=>lead.id==='water-control'));
   for(const language of ['en','zh']){
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`merchant-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(merchantCampaign))});
     await page.locator('[data-tab="development"]').click();
     const node=page.locator('#tech-water-control');
@@ -400,12 +405,12 @@ try{
     assert.match(await page.locator('[data-research="water-control"]').innerText(),language==='zh'?/21¤ \/ 3月/:/21¤ \/ 3m/);
   }
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),merchantCampaign);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   assert.match(await page.locator('#tech-water-control').innerText(),/商贸研究线索/);
   const atlasScholar=newGrandGame('caesar');atlasScholar.wars=[];atlasScholar.relations['caesar:egypt']=25;atlasScholar.factions.caesar.treasury=300;atlasScholar.development.egypt.knownMaterial.push('quarrying');
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),atlasScholar);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   await page.locator('[data-scholar-topic="egypt"]').selectOption('material:quarrying');
   await page.locator('[data-invite-scholar="egypt"]').click();
@@ -414,7 +419,7 @@ try{
   assert.equal(inviteForeignScholars(scholarRequest,'senate','egypt','material','water-control').pending,true);
   for(const language of ['en','zh']){
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`scholar-request-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(scholarRequest))});
     await page.locator('[data-tab="development"]').click();
     assert.match(await page.locator('.inspector').innerText(),language==='zh'?/技术指导请求来自[\s\S]*水利管理/:/Instruction request from[\s\S]*Water Management/);
@@ -423,7 +428,7 @@ try{
     assert.equal(await page.locator('[data-accept-scholar-host="senate"]').count(),0);
   }
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),scholarRequest);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   assert.match(await page.locator('#command-detail').innerText(),/技术指导请求来自[\s\S]*水利管理/);
   await page.locator('[data-accept-scholar-host="senate"]').click();
@@ -434,7 +439,7 @@ try{
   for(const language of ['en','zh']){
     const figureCampaign=newGrandGame('egypt');figureCampaign.relations['egypt:senate']=60;figureCampaign.factions.egypt.treasury=300;figureCampaign.seed=1;
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`figure-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(figureCampaign))});
     await page.locator('[data-tab="development"]').click();
     const invite=page.locator('[data-recruit-figure="varro"]');
@@ -449,7 +454,7 @@ try{
   }
   const atlasFigure=newGrandGame('egypt');atlasFigure.relations['egypt:senate']=60;atlasFigure.factions.egypt.treasury=300;atlasFigure.seed=1;
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),atlasFigure);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   assert.equal(await page.locator('[data-recruit-figure="varro"]').isEnabled(),true);
   await page.locator('[data-recruit-figure="varro"]').click();
@@ -460,14 +465,14 @@ try{
   for(const site of blockedTrade.regions)site.owner='rebels';
   blockedTrade.regions.find(r=>r.id==='cisalpine').owner='caesar';blockedTrade.regions.find(r=>r.id==='egypt').owner='egypt';
   await page.evaluate(()=>localStorage.setItem('spqr-lang','en'));
-  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
   await page.locator('#entry-file').setInputFiles({name:'blocked-knowledge.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(blockedTrade))});
   await page.locator('[data-tab="development"]').click();
   assert.equal(await page.locator('[data-trade-seller="egypt"][data-trade-id="water-control"]').isDisabled(),true);
   assert.match(await page.locator('.inspector').innerText(),/No civilian route/);
   await page.evaluate(()=>localStorage.setItem('spqr-lang','zh'));
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),blockedTrade);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   assert.equal(await page.locator('[data-trade-seller="egypt"][data-trade-id="water-control"]').isDisabled(),true);
   assert.match(await page.locator('#command-detail').innerText(),/民间通道中断/);
@@ -475,7 +480,7 @@ try{
   assert.equal(knowledgeTrade(incomingKnowledge,'caesar','egypt','material','water-control').ok,true);
   for(const language of ['en','zh']){
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
-    await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
     await page.locator('#entry-file').setInputFiles({name:`incoming-${language}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(incomingKnowledge))});
     await page.locator('[data-tab="development"]').click();
     const research=page.locator('[data-research="water-control"]');
@@ -483,7 +488,7 @@ try{
     assert.match(await research.innerText(),language==='zh'?/传输中/:/In transit/);
     assert.equal(await page.locator('[data-trade-seller="egypt"][data-trade-id="water-control"]').isDisabled(),true);
     await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),incomingKnowledge);
-    await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+    await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
     await openAtlasDevelopment();
     assert.equal(await page.locator('[data-research="water-control"]').isDisabled(),true);
     assert.match(await page.locator('[data-research="water-control"]').innerText(),language==='zh'?/传输中/:/In transit/);
@@ -491,7 +496,7 @@ try{
   const underway=newGrandGame('caesar');underway.relations['caesar:egypt']=60;underway.factions.caesar.treasury=300;
   assert.equal(researchInnovation(underway,'caesar','material','water-control').ok,true);
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),underway);
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await goTo('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await openAtlasDevelopment();
   assert.equal(await page.locator('[data-trade-seller="egypt"][data-trade-id="water-control"]').isDisabled(),true);
   assert.deepEqual(errors,[]);
