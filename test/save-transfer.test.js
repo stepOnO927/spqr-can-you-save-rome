@@ -29,11 +29,13 @@ test('exports only known SPQR saves without changing storage',()=>{
 
 test('a Han save with named village elders transfers intact between browser origins',()=>{
   const campaign=newHanGame('han',{seed:500}),village=campaign.princelyKingdoms.chu.dependentSatellites[0];
+  village.irrigation=true;village.poorHarvestMonths=0;
   const source=storage({'spqr-han-save-browser':JSON.stringify(campaign)}),target=storage();
   const bundle=exportSaves(source);
   assert.deepEqual(importSaves(bundle,target).imported,['spqr-han-save-browser']);
   const restored=loadHanSave(target.getItem('spqr-han-save-browser'));
   assert.equal(restored.princelyKingdoms.chu.dependentSatellites[0].elderId,village.elderId);
+  assert.equal(restored.princelyKingdoms.chu.dependentSatellites[0].irrigation,true);
   assert.deepEqual(restored.persons[village.elderId].name,campaign.persons[village.elderId].name);
   assert.deepEqual(importSaves(bundle,target).unchanged,['spqr-han-save-browser']);
 });
