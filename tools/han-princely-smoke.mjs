@@ -131,6 +131,16 @@ try{
  assert.equal(saved.factions.han.grain,beforeSatellite.factions.han.grain-2);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#camera').selectOption('han');await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
  assert.match(await page.locator('[data-community="royal-community:chu:satellite-1"]').innerText(),new RegExp(`Food reserve: ${saved.princelyKingdoms.chu.dependentSatellites[0].foodStock}/12`));
+ await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-han-save-browser'));const village=state.princelyKingdoms.chu.dependentSatellites[0];village.pendingPetition={kind:'irrigation',requested:{year:state.year,month:state.month}};village.poorHarvestMonths=3;village.irrigation=false;state.regions.find(r=>r.id==='chu').siege=null;state.factions.han.treasury=100;state.factions.han.grain=20;localStorage.setItem('spqr-han-save-browser',JSON.stringify(state))});
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#court-panel').click();
+ const worksPetition=page.locator('[data-community-petition="royal-community:chu:satellite-1"]');
+ assert.match(await worksPetition.innerText(),/Build irrigation · 10 treasury \+ 2 grain/);
+ await worksPetition.locator('[data-decision="fund"]').click();await page.locator('#save').click();
+ saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ assert.equal(saved.factions.han.treasury,90);assert.equal(saved.factions.han.grain,18);
+ assert.equal(saved.princelyKingdoms.chu.dependentSatellites[0].irrigation,true);
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#camera').selectOption('han');await page.locator('#map g.seat-g[data-region="chu"] circle.seat').click();
+ assert.match(await page.locator('[data-community="royal-community:chu:satellite-1"]').innerText(),/Irrigation: active/);
  assert.deepEqual(errors,[]);
- console.log('Han princely kingdom: named household, separate chancellor, saved investiture, seeded satellite villages, finite grain and court petitions.');
+ console.log('Han princely kingdom: seeded villages, named elders, finite grain, watch, food and irrigation petitions survive saves.');
 }finally{await browser.close()}
