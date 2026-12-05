@@ -70,6 +70,10 @@ try{
   assert.match(await page.locator('.dev-tree').innerText(),/默里初步估计希腊西部阿利齐亚附近的石坝/);
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   await page.locator('[data-dev-branch="idea"]').click();
+  const refitCard=page.locator('#tech-naval-engineering-education');
+  assert.match(await refitCard.innerText(),/造船匠修缮技艺/);
+  assert.match(await refitCard.innerText(),/建造新船并修缮旧舰/);
+  assert.match(await refitCard.innerText(),/现役舰队在船厂修理，且有3国库与1木材时/);
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   assert.match(await page.locator('.dev-tree').innerText(),/舰队海上侦察：发现目标概率 \+15 个百分点（最高 90%）；目击舰数误差从 ±2 缩至 ±1/);
   assert.match(await page.locator('.dev-tree').innerText(),/驶往己方港口的商船：航线安全值 \+8 点（最高 100）/);
@@ -78,6 +82,9 @@ try{
   assert.match(await page.locator('.dev-tree').innerText(),/普通战争议和时：对方对我军兵力的估计按 \+12% 计入判断/);
   assert.match(await page.locator('.dev-tree').innerText(),/不增加真实兵力；不影响罗马内战的专属和议/);
   await page.locator('#language').click();
+  assert.match(await refitCard.innerText(),/Shipwright Refit Practice/);
+  assert.match(await refitCard.innerText(),/new ships built and old ones repaired/);
+  assert.match(await refitCard.innerText(),/Active fleet at a shipyard with 3 treasury and 1 timber/);
   assert.match(await page.locator('.dev-tree').innerText(),/Planned merchant cargo into an owned port \+1 per shipment \(maximum 4 per merchant ship\)/);
   assert.match(await page.locator('.dev-tree').innerText(),/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); sighting error narrows from ±2 to ±1 ships/);
   assert.match(await page.locator('.dev-tree').innerText(),/Merchant shipment into an owned port: route security \+8 points \(maximum 100\)/);

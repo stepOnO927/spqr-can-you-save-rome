@@ -10,6 +10,7 @@ const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:Number(process.env.SPQR_XIV_WIDTH||1440),height:Number(process.env.SPQR_XIV_HEIGHT||900)}});
 page.setDefaultNavigationTimeout(60000);
+page.setDefaultTimeout(15000);
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const stepMonth=async()=>{
   const reopen=page.viewportSize().width<=700&&await page.locator('.inspector:not(.closed)').count()>0;
@@ -40,7 +41,7 @@ try{
   await page.locator('.dev-reference summary').click();
   assert.match(await page.locator('#tech-bridge-engineering').innerText(),/Sicoris[\s\S]*floods broke them/);
   assert.match(await page.locator('#tech-reservoir-design').innerText(),/Aptera[\s\S]*Hellenistic origins[\s\S]*later alterations/);
-  assert.match(await page.locator('#tech-dam-engineering').innerText(),/published estimate[\s\S]*mid-fourth and third centuries BCE[\s\S]*date and original purpose remain debated/);
+  assert.match(await page.locator('#tech-dam-engineering').innerText(),/Murray tentatively dates[\s\S]*mid-fourth or third century BCE[\s\S]*original purpose remains debated/);
   assert.match(await page.locator('[data-building-reference="dam"]').innerText(),/date and original purpose remain debated/);
   assert.match(await page.locator('[data-building-reference="reservoir"]').innerText(),/Aptera[\s\S]*Hellenistic origins[\s\S]*later alterations/);
   assert.match(await page.locator('#tech-reservoir-design a[target="_blank"]').getAttribute('href'),/ancientaptera\.gr\/en\/cisterns/);
@@ -101,7 +102,7 @@ try{
   assert.match(ideaText('armenian-highland-provisioning'),/Armenian Highland Provisioning[\s\S]*Army supply on reachable, owned Armenian hills \+8%/);
   assert.match(ideaLinks['tech-armenian-highland-provisioning'],/Crassus/);
   assert.match(ideaLinks['tech-galatian-auxiliary-muster'],/Civil_Wars\/3A/);
-  assert.match(ideaText('philosophical-patronage'),/Philosophical and Scholarly Patronage[\s\S]*National-idea research discount \+3/);
+  assert.match(ideaText('philosophical-patronage'),/Philosophical and Scholarly Patronage[\s\S]*Cost of each national idea research project −3¤/);
   assert.match(ideaLinks['tech-philosophical-patronage'],/attalus\.org\/cicero\/atticus4\.html/);
   console.log('Phase XIV: idea card audit complete; starting research');
   assert.equal(await page.locator('[data-research="legion-training"]').isDisabled(),false);
@@ -138,7 +139,7 @@ try{
   await page.locator('.dev-reference summary').click();
   assert.match(await page.locator('#tech-bridge-engineering').innerText(),/西科里斯河[\s\S]*洪水冲毁桥梁/);
   assert.match(await page.locator('#tech-reservoir-design').innerText(),/阿普特拉公共蓄水池[\s\S]*希腊化时期[\s\S]*改建/);
-  assert.match(await page.locator('#tech-dam-engineering').innerText(),/研究估计[\s\S]*前4世纪中叶至前3世纪[\s\S]*年代和原用途仍有争议/);
+  assert.match(await page.locator('#tech-dam-engineering').innerText(),/默里初步估计[\s\S]*前4世纪中叶至前3世纪[\s\S]*原用途仍有争议/);
   assert.match(await page.locator('[data-building-reference="dam"]').innerText(),/年代与原用途仍有争议/);
   assert.match(await page.locator('[data-building-reference="reservoir"]').innerText(),/阿普特拉[\s\S]*希腊化时期[\s\S]*改建/);
   assert.match(await page.locator('[data-building-reference="bridge"]').innerText(),/凯撒记载前49年西科里斯河上的桥梁/);
@@ -164,7 +165,7 @@ try{
   assert.match(await page.locator('#tech-provincial-tax-review').innerText(),/行政融合度≥65且实行高税时/);
   assert.match(await page.locator('#tech-field-march-coordination').innerText(),/野战行军调度[\s\S]*较长陆路行程：最多缩短1个月（至少1个月）/);
   assert.match(await page.locator('#tech-field-reserve-command').innerText(),/野战预备队指挥[\s\S]*己方战区两军合防且补给≥65%的防御 \+5%/);
-  assert.match(await page.locator('#tech-philosophical-patronage').innerText(),/哲学与学术赞助[\s\S]*理念研究折扣 \+3/);
+  assert.match(await page.locator('#tech-philosophical-patronage').innerText(),/哲学与学术赞助[\s\S]*全国每项国家理念研究费用 −3¤/);
   assert.match(await page.locator('#tech-court-informant-patronage').innerText(),/宫廷情报人员扶持[\s\S]*同时进行的间谍与反谍任务 \+1/);
   assert.match(await page.locator('#tech-galatian-auxiliary-muster').innerText(),/加拉太辅助兵征募[\s\S]*加拉太领土融合度与满意度均≥45的新兵士气 \+6/);
   assert.match(await page.locator('#tech-armenian-highland-provisioning').innerText(),/亚美尼亚高地军需筹划[\s\S]*陆路可达的己方亚美尼亚丘陵军队补给 \+8%/);
