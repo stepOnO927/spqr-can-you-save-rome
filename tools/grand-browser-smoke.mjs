@@ -32,7 +32,10 @@ await page.locator('.grand-site[data-site="cisalpine"]').evaluate(el=>el.click()
 assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Base tax\s+Unknown.*Base harvest \/ month\s+Unknown/s,'Enemy economy must remain hidden in the atlas.');
 await page.locator('.grand-site[data-site="roma"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Population estimate\s+[\d,]+/,'Own theater population remains visible.');
 assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Base tax\s+[\d.]+.*Base harvest \/ month\s+[\d.]+/s,'Own base tax and harvest must be visible.');
+assert.match(await page.locator('.army.caesar').first().getAttribute('title'),/Reported 1\/49 BCE/);
 await page.locator('#language').click();assert.equal(await page.locator('#language').innerText(),'EN');
+assert.match(await page.locator('.army.caesar').first().getAttribute('title'),/报告于公元前49年1月/);
+assert.doesNotMatch(await page.locator('.army.caesar').first().getAttribute('title'),/BCE/);
 await page.locator('.grand-site[data-site="t106"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/扎马的确切位置有争议/);
 await page.locator('.grand-site[data-site="t049"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/建城年代有争议/);
 await page.locator('.grand-site[data-site="t032"]').evaluate(el=>el.click());assert.match(await page.locator('#selection-title').innerText(),/后来的卢格杜努姆所在地/);assert.match(await page.locator('#command-detail').innerText(),/前43年/);

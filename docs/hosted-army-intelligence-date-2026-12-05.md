@@ -1,0 +1,7 @@
+# Hosted army-intelligence date and language check — 5 December 2026
+
+The public `spqr-independent-preview.vercel.app` alias was inspected after the independent branch's `2dd946ad` GitHub upload. Vercel reported the production deployment READY and bound the alias to that exact branch SHA. The live page opened the title screen, started a Standard Senate campaign, rendered the Italian map and army banners, and switched to the Chinese Military map. Its legend distinguished neutral own-strength counters from uncertain enemy banners. The live browser exposed a translation omission: an enemy banner said `报告于1/49 BCE` in Chinese.
+
+The atlas now uses its existing bilingual campaign-date formatter for enemy army banner titles, foreign army details, naval sighting badges, maritime hazard badges and leadership intelligence dates. English remains `1/49 BCE`; Simplified Chinese reads `公元前49年1月`. The title still describes enemy strength as unknown. The language-switch path updates existing banner titles too. The atlas script cache key was advanced so the hosted page will request the fix when this commit deploys.
+
+The local grand-campaign browser check passed with a real English-to-Chinese switch and assertions for both enemy-banner dates, no `BCE` in the Chinese title, and the full existing campaign flow. `node --check map-lab/lab.js` and `git diff --check` passed. The exact hosted fix must be checked once its new deployment is READY.
