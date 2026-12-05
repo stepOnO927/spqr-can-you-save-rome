@@ -112,7 +112,7 @@ try{
  assert.equal(afterGrain.princelyKingdoms.chu.dependentCommunity.lastPetitionDecision.kind,'food');
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#court-panel').click();
  assert.equal(await page.locator('[data-community-petition="royal-community:chu"]').count(),0);
- await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-han-save-browser'));const village=state.princelyKingdoms.chu.dependentSatellites[0];village.pendingPetition={kind:'watch',requested:{year:state.year,month:state.month}};village.watchPost=false;state.factions.han.treasury=100;state.princelyKingdoms.chu.householdTreasury=6;state.princelyKingdoms.chu.lastCommunityProvision=null;localStorage.setItem('spqr-han-save-browser',JSON.stringify(state))});
+ await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-han-save-browser'));const village=state.princelyKingdoms.chu.dependentSatellites[0];village.pendingPetition={kind:'watch',requested:{year:state.year,month:state.month}};village.watchPost=false;village.foodStock=8;state.factions.han.treasury=100;state.princelyKingdoms.chu.householdTreasury=6;state.princelyKingdoms.chu.lastCommunityProvision=null;localStorage.setItem('spqr-han-save-browser',JSON.stringify(state))});
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();await page.locator('#court-panel').click();
  const satellitePetition=page.locator('[data-community-petition="royal-community:chu:satellite-1"]');
  assert.match(await satellitePetition.innerText(),/Fund watch post · 8 treasury/);
