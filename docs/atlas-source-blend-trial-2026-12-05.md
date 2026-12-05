@@ -1,0 +1,5 @@
+# Detailed-atlas source blend trial — 5 December 2026
+
+The detailed MapLibre atlas already has a Natural Earth II shaded image beneath its DEM hillshade, but its visible contribution is small at Italy zooms. `node tools/atlas-source-blend-trial.mjs` compared the shipped style at identical Alpine (6.5) and central Italian (7.1) cameras with two stronger source blends: Natural Earth imagery at 0.55 with dynamic hillshade hidden, and imagery at 0.45 with hillshade visible. Screenshots are in ignored `outputs/atlas-source-blend-trial/`. The route reported no page errors or missing assets.
+
+Both stronger blends make the Alps look like broad grey bands and turn central Italy into blotchy, blurry relief. The hybrid is nearly identical to the image-only variant at these cameras. Neither was accepted for the playable atlas. The result narrows the art problem: simply changing shade opacity or removing hillshade does not produce a clear atlas; a source treatment with better regional detail and controlled contrast is still needed. No game, historical boundary or atlas style rule changed in this trial.

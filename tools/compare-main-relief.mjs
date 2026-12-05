@@ -12,7 +12,8 @@ await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const comparisons=[];
 try{
- for(const [name,candidate] of alternate?[['baseline',false],['trial',true]]:[['legacy',false],['current',true]]){
+ const views=process.env.SPQR_MAIN_RELIEF_CURRENT_ONLY?[['current',true]]:alternate?[['baseline',false],['trial',true]]:[['legacy',false],['current',true]];
+ for(const [name,candidate] of views){
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('response',response=>{if(response.status()>=400)missing.push(`${response.status()} ${response.url()}`)});
@@ -42,6 +43,14 @@ try{
   await page.screenshot({path:resolve(output,`${name}-mobile-terrain.png`)});
   await page.locator('#lang').click();
   await page.screenshot({path:resolve(output,`${name}-mobile-terrain-zh.png`)});
+  const phoneLabels=await page.locator('#map-svg .grand-place text').evaluateAll(elements=>elements.map(element=>({name:element.textContent,site:element.parentElement.dataset.site,box:element.getBoundingClientRect().toJSON()})));
+  const collisions=[];
+  for(let i=0;i<phoneLabels.length;i++)for(let j=i+1;j<phoneLabels.length;j++){
+   const a=phoneLabels[i],b=phoneLabels[j];
+   if(a.box.left<b.box.right&&a.box.right>b.box.left&&a.box.top<b.box.bottom&&a.box.bottom>b.box.top)collisions.push([a.site,a.name,b.site,b.name]);
+  }
+  assert.deepEqual(collisions,[],`${name}: Chinese phone place labels overlap`);
+  console.log(JSON.stringify({name,phoneLabels:phoneLabels.length,collisions}));
   await page.locator('#lang').click();
   await page.setViewportSize({width:1440,height:900});
   for(let i=0;i<5;i++)await page.locator('#zoom-in').click();

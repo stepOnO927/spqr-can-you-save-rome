@@ -93,7 +93,7 @@ export const grandSharedEdges=(()=>{
 })();
 const graticule=[...[-10,0,10,20,30,40,50].map(lon=>{const [x]=project([lon,30]);return `M${x.toFixed(1)} 0V650`}),...[30,35,40,45,50].map(lat=>{const [,y]=project([0,lat]);return `M0 ${y.toFixed(1)}H1200`})].join('');
 function grandPlaceLayout(sites,view,lang,selectedRegion,visibleArmies,year){
- const scale=Math.min(1,view[3]/480),markerScale=Math.min(1,view[3]/650),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=3*scale,topInset=mobile?5*scale:2*scale,occupied=[],placements=new Map();
+ const scale=Math.min(1,view[3]/480),markerScale=Math.min(1,view[3]/650),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=(mobile?5:3)*scale,topInset=mobile?5*scale:2*scale,occupied=[],placements=new Map();
  const armyRegions=new Set(visibleArmies.map(army=>army.region)),stacks=new Map();
  for(const army of visibleArmies){
   const [x,y]=mapPoint(army.region),stack=stacks.get(army.region)||0;
