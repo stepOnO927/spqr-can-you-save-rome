@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js';
-import {eligibleCulturalTraditions,proposeCulturalLeague,advanceCulturalLeagueOffers,advanceCulturalLeagues,leaveCulturalLeague,answerCulturalLeagueOffer,proposeCulturalLeaguesAI} from '../cultural-leagues.js';
+import {eligibleCulturalTraditions,proposeCulturalLeague,advanceCulturalLeagueOffers,advanceCulturalLeagues,leaveCulturalLeague,answerCulturalLeagueOffer,proposeCulturalLeaguesAI,settleCulturalLeagueArrears} from '../cultural-leagues.js';
 import {knownOrganizations} from '../map-lab/organization-map.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {eligibleCulturalLeagueTargets,proposeCulturalLeagueMotion,voteCulturalLeagueMotion,advanceCulturalLeagueMotions,advanceCulturalLeagueAdmissions,answerCulturalLeagueAdmission} from '../cultural-league-politics.js';
@@ -61,6 +61,29 @@ test('player may refuse an AI invitation; war prevents formation',()=>{
  for(let i=0;i<2;i++)advanceCulturalLeagueOffers(s,()=>.5,{autoplayPlayer:true});
  assert.equal(second.offer.status,'lapsed');
  assert.equal(s.world.culturalLeagues.length,0);
+});
+
+test('league dues remain finite across missed payments, catch-up and save/load',()=>{
+ const {s,c}=councilFixture();s.month=3;
+ const previous=structuredClone(s);delete previous.world.culturalLeagues[0].duesArrears;
+ assert.equal(upgradeSave(previous).world.culturalLeagues[0].duesArrears.egypt,0);
+ s.factions.egypt.treasury=0;s.factions.galatia.treasury=0;
+ advanceCulturalLeagues(s);
+ assert.equal(c.duesArrears.egypt,1);assert.equal(c.duesArrears.galatia,1);
+ assert.equal(settleCulturalLeagueArrears(s,c.id,'egypt').ok,false);
+ s.factions.egypt.treasury=1;
+ const reserve=c.reserve,cohesion=c.cohesion;
+ assert.equal(settleCulturalLeagueArrears(s,c.id,'egypt').ok,true);
+ assert.equal(c.reserve,reserve+1);assert.equal(c.duesArrears.egypt,0);
+ assert.equal(c.financialCommitments.egypt,4);assert.equal(c.cohesion,Math.min(100,cohesion+2));
+ assert.equal(settleCulturalLeagueArrears(s,c.id,'egypt').ok,false);
+ s.factions.galatia.treasury=10;s.month=6;
+ advanceCulturalLeagues(s);
+ assert.equal(c.duesArrears.galatia,0);assert.equal(c.financialCommitments.galatia,5);
+ assert.equal(validPlayableCampaign(s),true);
+ assert.equal(upgradeSave(structuredClone(s)).world.culturalLeagues[0].duesArrears.galatia,0);
+ const corrupt=structuredClone(s);corrupt.world.culturalLeagues[0].duesArrears.egypt=999;
+ assert.equal(validPlayableCampaign(corrupt),false);
 });
 
 test('AI courts may initiate a charter but cannot enroll a human silently',()=>{

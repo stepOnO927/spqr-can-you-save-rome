@@ -64,6 +64,7 @@ export function validPlayableCampaign(data){
    if(!c||typeof c.id!=='string'||!c.id.startsWith('cultural:')||typeof c.name!=='string'||c.name.length>48||!Object.hasOwn(TRADITIONS,c.tradition)||!Array.isArray(c.parties)||c.parties.length<2||c.parties.length>5||new Set(c.parties).size!==c.parties.length||c.parties.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(c.reserve)||c.reserve<0||c.reserve>1000||!Number.isInteger(c.cohesion)||c.cohesion<0||c.cohesion>100||!['active','dissolved'].includes(c.status))return false;
    for(const [key,max] of [['motions',30],['admissions',100],['departures',100],['disagreements',100],['exchanges',24]])if(c[key]!==undefined&&(!Array.isArray(c[key])||c[key].length>max))return false;
    if(c.financialCommitments!==undefined&&(typeof c.financialCommitments!=='object'||c.financialCommitments===null||Array.isArray(c.financialCommitments)||Object.entries(c.financialCommitments).some(([id,amount])=>!c.parties.includes(id)||!Number.isInteger(amount)||amount<0||amount>100)))return false;
+   if(c.duesArrears!==undefined&&(typeof c.duesArrears!=='object'||c.duesArrears===null||Array.isArray(c.duesArrears)||Object.entries(c.duesArrears).some(([id,amount])=>!c.parties.includes(id)||!Number.isInteger(amount)||amount<0||amount>24)))return false;
   }
  }
  if(data.world?.culturalLeagueOffers!==undefined){
