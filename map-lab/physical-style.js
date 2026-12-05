@@ -5,6 +5,7 @@ import seaGraticuleFine from '../sea-graticule-fine.js?v=1';
 import caspian from '../caspian-sea.js?v=1';
 import {realCoastline} from '../coastline.js?v=4';
 import rivers from '../mediterranean-rivers.js';
+import {historicalWaterways} from '../historical-hydrography.js';
 import poRiverDetail from '../po-river-detail.js';
 import centralItalyRivers from '../central-italy-rivers.js?v=1';
 import ariminumRivers from '../ariminum-rivers.js?v=1';
@@ -23,7 +24,7 @@ import italyContours from './italy-contours.js?v=2';
 // surveyed straight canal at local scale. The separately named Rosetta and
 // Damietta branches remain; no ancient channel course is asserted here.
 const coarseWesternDeltaLine=feature=>feature.properties.name===null&&feature.properties.rank===7&&feature.geometry.type==='LineString'&&feature.geometry.coordinates.length===7&&feature.geometry.coordinates[0][0]===30.75488&&feature.geometry.coordinates.at(-1)[0]===29.95825;
-const displayedRivers={...rivers,features:rivers.features.filter(feature=>!coarseWesternDeltaLine(feature))};
+const displayedRivers=historicalWaterways({...rivers,features:rivers.features.filter(feature=>!coarseWesternDeltaLine(feature))});
 const coastline=realCoastline(land);
 
 // An approximate alluvial plain between the two mapped Nile branches. The

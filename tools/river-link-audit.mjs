@@ -1,10 +1,11 @@
 import rivers from '../mediterranean-rivers.js';
+import {historicalWaterways} from '../historical-hydrography.js';
 import {GRAND_ROUTES,GRAND_SITES,grandRouteCoordinates} from '../grand-map-data.js';
 
 // Geographic diagnostic only. Operational roads may bend around a waterway,
 // and the modern river lines cannot establish exact Republican-era crossings.
 const byId=new Map(GRAND_SITES.map(site=>[site.id,site]));
-const segments=rivers.features.flatMap(feature=>{
+const segments=historicalWaterways(rivers).features.flatMap(feature=>{
  const lines=feature.geometry.type==='MultiLineString'?feature.geometry.coordinates:[feature.geometry.coordinates];
  return lines.flatMap(line=>line.slice(1).map((point,index)=>({name:feature.properties.name,a:line[index],b:point})));
 });

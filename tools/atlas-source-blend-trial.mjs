@@ -37,6 +37,10 @@ try{
   await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);for(const layer of map.getStyle().layers){if(layer.id.startsWith('overview-shade-'))map.setPaintProperty(layer.id,'raster-opacity',.45);if(layer.type==='hillshade')map.setLayoutProperty(layer.id,'visibility','visible')}});
   await page.waitForTimeout(1700);
   await page.screenshot({path:resolve(output,`${name}-hybrid.png`)});
+  await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);for(const layer of map.getStyle().layers)if(layer.id.startsWith('overview-shade-'))map.setPaintProperty(layer.id,'raster-opacity',['interpolate',['linear'],['zoom'],4,.3,5.45,.18,6.5,.12,7.2,0]);map.setLayerZoomRange('relief-fine',6.2,24);map.setGlobalStateProperty('activeRelief','relief-fine')});
+  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.areTilesLoaded()},null,{timeout:45000});
+  await page.waitForTimeout(1700);
+  await page.screenshot({path:resolve(output,`${name}-fine-dem.png`)});
   await page.reload({waitUntil:'domcontentloaded'});await page.locator('.maplibregl-canvas').waitFor();await page.locator('#map-mode').selectOption('terrain');
  }
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);

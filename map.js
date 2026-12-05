@@ -4,6 +4,7 @@ import land from './mediterranean-land.js?v=9';
 import {realCoastline} from './coastline.js?v=4';
 import rivers from './rivers.js?v=7';
 import detailedRivers from './mediterranean-rivers.js';
+import {historicalWaterways} from './historical-hydrography.js';
 import lakes from './mediterranean-lakes.js';
 import caspian from './caspian-sea.js?v=1';
 import historical from './historical-territories.js?v=7';
@@ -24,7 +25,8 @@ export const mapPoint=id=>project(grandPoints[id]||locations[id]||[0,0]);
 function rings(geometry){if(geometry.type==='Polygon')return geometry.coordinates;if(geometry.type==='MultiPolygon')return geometry.coordinates.flat();return []}
 function landPath(){return land.features.flatMap(f=>rings(f.geometry)).map(r=>r.map((p,i)=>{const [x,y]=project(p);return `${i?'L':'M'}${x.toFixed(1)} ${y.toFixed(1)}`}).join('')+'Z').join('')}
 function riverPath(collection,rank=Infinity){return collection.features.filter(f=>(f.properties?.rank??0)<=rank).flatMap(f=>f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.type==='MultiLineString'?f.geometry.coordinates:[]).map(line=>line.map((p,i)=>{const [x,y]=project(p);return `${i?'L':'M'}${x.toFixed(1)} ${y.toFixed(1)}`}).join('')).join('')}
-const LAND=landPath(),COAST=riverPath(realCoastline(land)),RIVERS=riverPath(rivers),GRAND_RIVERS_MAJOR=riverPath(detailedRivers,4),GRAND_RIVERS_LOCAL=riverPath(detailedRivers,6);
+const campaignRivers=historicalWaterways(detailedRivers);
+const LAND=landPath(),COAST=riverPath(realCoastline(land)),RIVERS=riverPath(rivers),GRAND_RIVERS_MAJOR=riverPath(campaignRivers,4),GRAND_RIVERS_LOCAL=riverPath(campaignRivers,6);
 function geoPath(g){return rings(g).map(r=>r.map((p,i)=>{const [x,y]=project(p);return `${i?'L':'M'}${x.toFixed(1)} ${y.toFixed(1)}`}).join('')+'Z').join('')}
 const GRAND_LAKES_MAJOR=lakes.features.filter(f=>(f.properties?.rank??9)<=6).map(f=>geoPath(f.geometry)).join('');
 const GRAND_LAKES_LOCAL=lakes.features.map(f=>geoPath(f.geometry)).join('');

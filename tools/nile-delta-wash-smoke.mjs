@@ -24,6 +24,9 @@ try{
  await page.locator('#start-free').click();
  await page.locator('.maplibregl-canvas').waitFor();
  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&!!map.getSource('nile-delta-wash')},null,{timeout:30000});
+ const namedWaterways=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getSource('rivers').serialize().data.features.map(feature=>feature.properties.name)});
+ for(const name of ['Suez Canal','Ismailiya Canal','Caledonian Canal','Volga-Don Canal','Moscow Canal'])assert.ok(!namedWaterways.includes(name),`${name} must not be drawn on the Republican map`);
+ for(const name of ['Nile','Rosetta Branch','Damietta Branch'])assert.ok(namedWaterways.includes(name),`${name} must remain visible`);
  await page.locator('#map-mode').selectOption('terrain');
  await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[30.8,31.1],zoom:9.05})});
  await page.locator('#map-charting').waitFor({state:'visible',timeout:3000});
