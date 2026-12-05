@@ -16,6 +16,9 @@ try{
  assert.match(await official.innerText(),/Kingdom chancellor/);
  assert.equal(await page.locator('.han-household-person').count(),2);
  assert.equal(await page.locator('.han-household-person img').count(),2);
+ assert.equal(await page.locator('.han-village-elder').count(),3);
+ assert.equal(await page.locator('.han-village-elder img').count(),3);
+ assert.match(await page.locator('[data-community="royal-community:chu:satellite-1"] .han-village-elder').innerText(),/Village elder.*fictional character/);
  assert.match(await page.locator('.han-royal-household-factions').innerText(),/fictional character.*fictional character/s);
  await page.locator('#han-patronize-prince').click();await page.locator('#save').click();
  let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
