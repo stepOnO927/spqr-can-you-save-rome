@@ -1,7 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newHanGame,loadHanSave,tick} from '../han/engine.js?v=world-main-merge-1';
-import {princelyKingdom,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,advancePrincelyKingdoms,provisionPrincelyCommunity,respondPrincelyCommunityPetition,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
+import {princelyKingdom,princelyCommunities,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,advancePrincelyKingdoms,provisionPrincelyCommunity,respondPrincelyCommunityPetition,grantPrincelyPatronage,fundPrincelyRelief} from '../han/princely-kingdoms.js';
+
+test('new Han campaigns seed bounded satellite villages by difficulty without making new states',()=>{
+ const counts={beginner:0,standard:1,hard:2,expert:2};
+ for(const [difficulty,count] of Object.entries(counts)){
+  const s=newHanGame('han',{seed:500,difficulty}),entry=princelyKingdom(s,'chu'),villages=princelyCommunities(entry);
+  assert.equal(entry.dependentSatellites.length,count);
+  assert.equal(villages.length,2+count);
+  assert.equal(new Set(villages.map(village=>village.id)).size,villages.length);
+  assert.equal(new Set(villages.map(village=>village.name[0])).size,villages.length);
+  for(const village of villages){
+   assert.equal(village.parentRegion,'chu');assert.equal(village.affiliation,'han');assert.equal(village.record,'fictional');
+   assert.ok(village.population>=350&&village.population<=(village===entry.dependentCommunity?1200:850));
+   assert.ok(village.foodStock>=0&&village.foodStock<=12);
+   assert.equal(s.factions[village.id],undefined);
+  }
+  assert.equal(s.regions.find(site=>site.id==='chu').owner,'han');
+  assert.deepEqual(entry.dependentSatellites,princelyKingdom(newHanGame('han',{seed:500,difficulty}),'chu').dependentSatellites);
+  assert.deepEqual(entry.dependentSatellites,princelyKingdom(loadHanSave(JSON.parse(JSON.stringify(s))),'chu').dependentSatellites);
+ }
+ const patterns=new Set(Array.from({length:30},(_,seed)=>princelyKingdom(newHanGame('han',{seed,difficulty:'standard'}),'chu').dependentSatellites.length));
+ assert.deepEqual([...patterns].sort(),[0,1]);
+});
+
+test('satellite villages share finite Han food, court petitions, and old-save compatibility',()=>{
+ const s=newHanGame('han',{seed:500}),entry=princelyKingdom(s,'chu'),satellite=entry.dependentSatellites[0];
+ entry.householdTreasury=3;
+ const before={hanGrain:s.factions.han.grain,food:satellite.foodStock,core:entry.dependentCommunity.foodStock};
+ assert.equal(provisionPrincelyCommunity(s,'chu',satellite.id).ok,true);
+ assert.equal(s.factions.han.grain,before.hanGrain-2);
+ assert.equal(satellite.foodStock,before.food+2);
+ assert.equal(entry.dependentCommunity.foodStock,before.core);
+ assert.equal(provisionPrincelyCommunity(s,'chu',satellite.id).reason,'recent');
+ satellite.security=35;satellite.watchPost=false;satellite.pendingPetition={kind:'watch',requested:{year:s.year,month:s.month}};
+ assert.match(hanCourtHtml(s,0),/data-community-petition="royal-community:chu:satellite-1"/);
+ const funds=s.factions.han.treasury;
+ assert.equal(respondPrincelyCommunityPetition(s,'chu',satellite.id,'fund').ok,true);
+ assert.equal(s.factions.han.treasury,funds-8);assert.equal(satellite.watchPost,true);
+ assert.equal(princelyKingdom(loadHanSave(JSON.parse(JSON.stringify(s))),'chu').dependentSatellites[0].watchPost,true);
+ const legacy=JSON.parse(JSON.stringify(s));delete legacy.princelyCommunityVersion;
+ for(const kingdom of Object.values(legacy.princelyKingdoms))delete kingdom.dependentSatellites;
+ const restored=loadHanSave(legacy);
+ assert.equal(princelyCommunities(princelyKingdom(restored,'chu')).length,2);
+ assert.equal(restored.princelyCommunityVersion,undefined);
+ const forged=JSON.parse(JSON.stringify(s));forged.princelyKingdoms.chu.dependentSatellites[0]={id:'foreign',parentRegion:'wrong',affiliation:'independent',record:'historical',population:999999,foodStock:99,security:-5,pendingPetition:{kind:'watch',requested:{year:s.year+2,month:1}}};
+ const clean=princelyKingdom(loadHanSave(forged),'chu').dependentSatellites[0];
+ assert.equal(clean.id,satellite.id);assert.equal(clean.parentRegion,'chu');assert.equal(clean.affiliation,'han');assert.equal(clean.record,'fictional');
+ assert.equal(clean.population,850);assert.equal(clean.foodStock,12);assert.equal(clean.security,0);assert.equal(clean.pendingPetition,null);
+ const captured=JSON.parse(JSON.stringify(s));captured.regions.find(site=>site.id==='chu').owner='wusun';captured.princelyKingdoms.chu.dependentSatellites=[1,'invalid',null];
+ assert.doesNotThrow(()=>loadHanSave(captured),'a malformed inactive village array cannot crash save loading');
+});
 import {hanCourtHtml} from '../han/court-ui.js';
 import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
 
