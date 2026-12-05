@@ -55,6 +55,52 @@ test('satellite villages share finite Han food, court petitions, and old-save co
 import {hanCourtHtml} from '../han/court-ui.js';
 import {applyEffects,focusById} from '../han/focus.js?v=world-main-merge-1';
 
+test('new Han villages have seeded fictional elders with stable portraits and saved identity',()=>{
+ const s=newHanGame('han',{seed:500}),villages=princelyCommunities(princelyKingdom(s,'chu'));
+ assert.equal(villages.length,3);
+ assert.equal(new Set(villages.map(village=>village.elderId)).size,3);
+ for(const village of villages){
+  const elder=s.persons[village.elderId];
+  assert.equal(elder.role,'village_elder');assert.equal(elder.record,'fictional');assert.equal(elder.villageId,village.id);
+  assert.equal(elder.faction,'han');assert.equal(elder.homeland,'chu');
+  assert.ok(elder.competence>=45&&elder.competence<=80);assert.ok(elder.loyalty>=45&&elder.loyalty<=80);
+  assert.ok(elder.appearanceSeed!=null||elder.portraitSeed!=null);
+  assert.deepEqual(elder,s.persons[princelyCommunities(princelyKingdom(newHanGame('han',{seed:500}),'chu')).find(item=>item.id===village.id).elderId]);
+ }
+ const restored=loadHanSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(princelyCommunities(princelyKingdom(restored,'chu')).map(village=>village.elderId),villages.map(village=>village.elderId));
+ const legacy=JSON.parse(JSON.stringify(s));delete legacy.princelyCommunityVersion;
+ for(const kingdom of Object.values(legacy.princelyKingdoms))for(const village of princelyCommunities(kingdom)){delete legacy.persons[village.elderId];delete legacy.genealogy[village.elderId];delete village.elderId;delete village.elderSerial}
+ assert.ok(princelyCommunities(princelyKingdom(loadHanSave(legacy),'chu')).every(village=>village.elderId==null));
+});
+
+test('capable satellite elders improve local harvest but cannot create imperial grain',()=>{
+ const s=newHanGame('han',{seed:500}),strong=princelyKingdom(s,'chu').dependentSatellites[0];
+ const control=loadHanSave(JSON.parse(JSON.stringify(s))),weak=princelyKingdom(control,'chu').dependentSatellites[0];
+ s.regions.find(site=>site.id==='chu').grain=4;control.regions.find(site=>site.id==='chu').grain=4;
+ strong.security=80;weak.security=80;
+ s.persons[strong.elderId].competence=70;control.persons[weak.elderId].competence=69;
+ const imperial=s.factions.han.grain;
+ advancePrincelyKingdoms(s);advancePrincelyKingdoms(control);
+ assert.equal(strong.lastBalance.harvest,weak.lastBalance.harvest+1);
+ assert.equal(s.factions.han.grain,imperial,'local subsistence does not manufacture or withdraw imperial grain');
+ assert.equal(s.regions.find(site=>site.id==='chu').owner,'han');
+});
+
+test('dead or forged elders are replaced locally and foreign courts cannot read Han village petitions',()=>{
+ const s=newHanGame('han',{seed:500}),village=princelyKingdom(s,'chu').dependentSatellites[0],oldId=village.elderId;
+ s.persons[oldId].alive=false;s.persons[oldId].death=s.year;
+ advancePrincelyKingdoms(s);
+ assert.notEqual(village.elderId,oldId);assert.equal(s.persons[oldId].alive,false);
+ assert.equal(s.persons[village.elderId].villageId,village.id);
+ const forged=JSON.parse(JSON.stringify(s));forged.persons[village.elderId].role='emperor';
+ const loaded=loadHanSave(forged),newId=princelyKingdom(loaded,'chu').dependentSatellites[0].elderId;
+ assert.notEqual(newId,village.elderId);assert.equal(loaded.persons[newId].role,'village_elder');
+ const foreign=newHanGame('wusun',{seed:500}),foreignVillage=princelyKingdom(foreign,'chu').dependentSatellites[0];
+ foreignVillage.pendingPetition={kind:'watch',requested:{year:foreign.year,month:foreign.month}};
+ assert.doesNotMatch(hanCourtHtml(foreign,0),/data-community-petition=/);
+});
+
 test('Han kingdoms have princes and appointed chancellors without becoming foreign states',()=>{
  const s=newHanGame('han',{seed:49});
  for(const [region,princeId] of [['huaiyang','liu-qin'],['chu','liu-xiao'],['dongping','liu-yu']]){

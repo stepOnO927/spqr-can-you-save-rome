@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {exportSaves,importSaves} from '../save-transfer.js';
+import {newHanGame,loadHanSave} from '../han/engine.js';
 
 const storage=(initial={})=>{
   const data=new Map(Object.entries(initial));
@@ -24,6 +25,17 @@ test('exports only known SPQR saves without changing storage',()=>{
   const bundle=exportSaves(source);
   assert.deepEqual(bundle.saves,{'spqr-save-1':roman,'spqr-han-save-browser':han});
   assert.equal(source.getItem('unrelated-secret'),'keep');
+});
+
+test('a Han save with named village elders transfers intact between browser origins',()=>{
+  const campaign=newHanGame('han',{seed:500}),village=campaign.princelyKingdoms.chu.dependentSatellites[0];
+  const source=storage({'spqr-han-save-browser':JSON.stringify(campaign)}),target=storage();
+  const bundle=exportSaves(source);
+  assert.deepEqual(importSaves(bundle,target).imported,['spqr-han-save-browser']);
+  const restored=loadHanSave(target.getItem('spqr-han-save-browser'));
+  assert.equal(restored.princelyKingdoms.chu.dependentSatellites[0].elderId,village.elderId);
+  assert.deepEqual(restored.persons[village.elderId].name,campaign.persons[village.elderId].name);
+  assert.deepEqual(importSaves(bundle,target).unchanged,['spqr-han-save-browser']);
 });
 
 test('imports Roman saves into empty slots and preserves occupied slots',()=>{

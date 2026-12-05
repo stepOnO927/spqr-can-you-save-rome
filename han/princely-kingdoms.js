@@ -120,6 +120,31 @@ function ensureDependentCommunity(s,entry,site,outer=false){
  return community;
 }
 
+function ensureVillageElder(s,community,site){
+ // Legacy saves retain their existing village economy and personnel roster.
+ if(s.princelyCommunityVersion!==1)return;
+ let serial=Number.isSafeInteger(community.elderSerial)?Math.min(10000,Math.max(0,community.elderSerial)):0;
+ const elderId=n=>`royal-elder:${community.id}:${n}`;
+ const current=s.persons[elderId(serial)];
+ if(current?.alive&&current.record==='fictional'&&current.faction==='han'&&current.role==='village_elder'&&current.villageId===community.id&&current.homeland===site.id){
+  const [surname,,name]=householdName(s,current.id);
+  current.name=name;current.surname=surname[0];current.birthSurname=surname[0];
+  current.competence=clamp(Number.isFinite(current.competence)?Math.round(current.competence):55);
+  current.loyalty=clamp(Number.isFinite(current.loyalty)?Math.round(current.loyalty):60);
+  community.elderSerial=serial;community.elderId=current.id;ensureHanPortraitSeed(current);return;
+ }
+ if(current||community.elderId||s.genealogy?.[elderId(serial)])serial++;
+ while(serial<10000&&(s.persons[elderId(serial)]||s.genealogy?.[elderId(serial)]))serial++;
+ if(serial>=10000){community.elderId=null;return}
+ const id=elderId(serial),seeded=key=>roll({seed:s.seed,year:0,month:1},`${id}:${key}`);
+ const [surname,,name]=householdName(s,id),sex=seeded('sex')<0.35?'f':'m';
+ const birth=s.year-35-Math.floor(seeded('age')*26);
+ const person={id,name,surname:surname[0],birthSurname:surname[0],sex,birth,death:null,alive:true,record:'fictional',culture:['Han Chinese','汉'],faction:'han',role:'village_elder',profession:'village elder',title:['Village elder','村社耆老'],villageId:community.id,homeland:site.id,location:site.id,competence:45+Math.floor(seeded('competence')*36),loyalty:45+Math.floor(seeded('loyalty')*36),ambition:20+Math.floor(seeded('ambition')*31),spouse:[],career:[{year:s.year,month:s.month,kind:'village_service',region:site.id,village:community.id}]};
+ if(!recordBirth(s,{id,birthSurname:person.birthSurname,birth,sex}).ok){community.elderId=null;return}
+ s.persons[id]=person;ensureHanPortraitSeed(person);
+ community.elderSerial=serial;community.elderId=id;
+}
+
 export function ensurePrincelyKingdoms(s){
  s.princelyKingdoms||={};
  for(const entry of Object.values(s.princelyKingdoms)){
@@ -137,7 +162,7 @@ export function ensurePrincelyKingdoms(s){
  }
  for(const site of s.regions.filter(region=>region.kind==='kingdom'&&region.owner==='han')){
   const known=courtPrince(s,site.id),entry=s.princelyKingdoms[site.id];
-  if(!entry){const created={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,recorded:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};s.princelyKingdoms[site.id]=created;ensureHouseholdFactions(s,created);ensureHouseholdOfficers(s,created,site);ensureDependentCommunity(s,created,site);ensureDependentCommunity(s,created,site,true);ensureSatellites(s,created,site,true);continue}
+  if(!entry){const created={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,recorded:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};s.princelyKingdoms[site.id]=created;ensureHouseholdFactions(s,created);ensureHouseholdOfficers(s,created,site);ensureDependentCommunity(s,created,site);ensureDependentCommunity(s,created,site,true);ensureSatellites(s,created,site,true);for(const village of princelyCommunities(created))ensureVillageElder(s,village,site);continue}
   if(entry.princeId&&!eligiblePrince(s,entry.princeId,site.id)){entry.previousPrinceId=entry.princeId;entry.princeId=null;entry.vacantSince||={year:s.year,month:s.month}}
   entry.princeId=entry.princeId||known;
   entry.imperialCourt='han';entry.militaryCommand='imperial';entry.foreignRelations='imperial';
@@ -148,6 +173,7 @@ export function ensurePrincelyKingdoms(s){
   ensureDependentCommunity(s,entry,site);
   ensureDependentCommunity(s,entry,site,true);
   ensureSatellites(s,entry,site);
+  for(const village of princelyCommunities(entry))ensureVillageElder(s,village,site);
  }
  return s.princelyKingdoms;
 }
@@ -176,13 +202,15 @@ export function advancePrincelyKingdoms(s){
    community.security=clamp(community.security+(site.siege?-3:site.unrest>30?-1:site.loyalty>70?1:0)+(community.watchPost?1:0));
    // Each village retains its own subsistence; the imperial taxable share is
    // settled separately by economy() and cannot withdraw this food.
-   const harvest=Math.max(0,Math.max(1,Math.min(3,Math.floor(site.grain/(outer?4:3))))-(community.security<30?1:0));
+   const elder=s.persons[community.elderId];
+   const harvest=Math.max(0,Math.min(3,Math.max(1,Math.floor(site.grain/(outer?4:3)))+(index>1&&elder?.alive&&elder.competence>=70?1:0))-(community.security<30?1:0));
    community.foodStock=Math.min(12,community.foodStock+harvest);
    const eaten=Math.min(need,community.foodStock);community.foodStock-=eaten;
    community.lastBalance={year:s.year,month:s.month,harvest,eaten,need};
    if(eaten<need){community.satisfaction=clamp(community.satisfaction-3);site.loyalty=clamp(site.loyalty-1)}
    else if(community.foodStock>=3)community.satisfaction=clamp(community.satisfaction+1);
    if(community.security<30)community.satisfaction=clamp(community.satisfaction-1);
+   if(elder?.alive)elder.loyalty=clamp(elder.loyalty+(community.satisfaction>=75?1:community.satisfaction<35?-1:0));
    const petitionReady=!community.pendingPetition&&(!community.lastPetitionDecision||monthNumber(s)-community.lastPetitionDecision.year*12-community.lastPetitionDecision.month>=12);
    if(petitionReady&&(eaten<need||!community.watchPost&&community.security<=50)){
     const kind=eaten<need?'food':'watch';
