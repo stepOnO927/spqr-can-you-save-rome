@@ -50,6 +50,7 @@
 @media(max-width:600px){.dev-figure-person{grid-template-columns:1fr;gap:7px}.dev-figure-person .action{width:100%;min-height:34px}.dev-figure-bio{display:grid;gap:2px}}
 /* Neutral operational limits should not look like another positive bonus. */
 .dev-effect.caveat{background:#e7e1d2;color:#4d554b}
+.dev-effects details.dev-effect{flex-basis:100%;max-width:100%;line-height:1.45;overflow-wrap:anywhere}.dev-effects details.dev-effect summary{cursor:pointer;font-weight:700}.dev-effects details.dev-effect[open] summary{margin-bottom:4px}
 
 /* The atlas uses a dark selection panel; construction costs must remain legible there. */
 .selection .dev-build-row b{color:#f4e6c8}

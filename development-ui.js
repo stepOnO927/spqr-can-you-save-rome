@@ -1,4 +1,4 @@
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,development,activeEffects,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=97';
+import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=97';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
@@ -51,7 +51,10 @@ function effectsText(e,zh,national=false,buildingId=null){return Object.entries(
  if(key==='navalIntel')return `<span class="dev-effect positive">${zh?'舰队海上侦察：发现目标概率 +15 个百分点（最高 90%）；目击舰数误差从 ±2 缩至 ±1':'Fleet reconnaissance at sea: +15 percentage points to detection (maximum 90%); sighting error narrows from ±2 to ±1 ships'}</span><span class="dev-effect caveat">${zh?'与海军情报官效果不叠加；仍可能漏报':'Does not stack with a naval intelligence officer; contacts can still be missed'}</span>`;
  if(key==='scoutReliability')return `<span class="dev-effect positive">${zh?'斥候与试探侦察：发现概率 +':'Scouts and probes: detection chance +'}${Math.round(value*100)}${zh?' 个百分点（政策加成合计最多 20 个百分点）':' percentage points (combined policy bonus at most 20 percentage points)'}</span><span class="dev-effect caveat">${zh?'兵力估算误差与误报概率也会降低；仍可能漏报或判断错误':'Strength estimates and misinformation risk also improve; reports can still miss or misidentify forces'}</span>`;
  if(key==='seaSpeed'&&buildingId==='shipyard')return `<span class="dev-effect positive">${zh?'从此船厂出发的陆军渡海：行程最多减少1个月（至少1个月）':'Army sea crossing departing this shipyard: up to 1 month less travel (minimum 1 month)'}</span>`;
- if(key==='publicWorksLoyalty')return `<span class="dev-effect positive">${zh?'已建成公共设施的己方地区：忠诚 / 季':'Owned territories with completed public works: loyalty / quarter'} +${value}</span>`;
+ if(key==='publicWorksLoyalty'){
+  const eligible=BUILDINGS.filter(building=>PUBLIC_WORKS_BUILDINGS.has(building.id)).map(building=>esc(building.name[zh?1:0])).join(zh?'、':', ');
+  return `<span class="dev-effect positive">${zh?'已建成公共设施的己方地区：忠诚 / 季':'Owned territories with completed public works: loyalty / quarter'} +${value}</span><details class="dev-effect caveat"><summary>${zh?'符合条件的已建建筑':'Eligible completed buildings'}</summary>${eligible}</details>`;
+ }
  if(key==='healthRisk')return `<span class="dev-effect positive">${zh?'身处此地人物的月度患病概率':'Monthly illness chance for characters here'} −${(Math.abs(value)*100).toFixed(1)} ${zh?'个百分点':'percentage points'}</span>`;
  if(key==='localFoodCapacity')return `<span class="dev-effect positive">${zh?'地方储粮容量':'Provincial grain-store capacity'} +${value}</span>`;
  if(key==='urbanCapacity')return `<span class="dev-effect positive">${zh?'城市居民容量：在初始人口基础上 +20%':'Urban resident capacity: +20% of starting population'}</span>`;
