@@ -20,8 +20,7 @@ const report=[];
 const allCells=process.env.SPQR_AUDIT_ALL_CELLS==='1';
 const eastEdge=Math.max(...land.map(item=>item.bbox[2]));
 const outsideCoverage=allCells?polygons.features.filter(feature=>box(parts(feature.geometry))[2]>eastEdge).map(feature=>feature.properties.id):[];
-// The source land/ocean mask stops at 60 E. Audit the visible parts of cells
-// that continue farther east, without treating unmapped Persia as water.
+// Audit only the mapped footprint if an outline extends beyond source coverage.
 const coverage=[[[[-20,18],[eastEdge,18],[eastEdge,58],[-20,58],[-20,18]]]];
 const selected=polygons.features.filter(feature=>allCells||feature.properties.source?.includes('settlement catchment'));
 for(const feature of selected){
@@ -31,5 +30,6 @@ for(const feature of selected){
 }
 const offshoreKm2=report.reduce((sum,item)=>sum+item.offshoreKm2,0);
 console.log(JSON.stringify({catchments:report.length,offshoreKm2,outsideCoverage,report:allCells?report.filter(item=>item.offshoreKm2>0):report},null,2));
+if(allCells)assert.deepEqual(outsideCoverage,[],'all grand-campaign cells must lie inside the bundled land source');
 for(const id of ['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','epirus','t044','t049','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t102','t103','t114','t116'])assert.ok(report.some(item=>item.id===id),`documented catchment ${id} must be audited`);
 assert.equal(offshoreKm2,0,'schematic catchments must follow the displayed modern coastline');

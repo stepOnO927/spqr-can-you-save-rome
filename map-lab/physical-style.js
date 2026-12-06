@@ -1,9 +1,9 @@
-import land from '../mediterranean-land.js?v=9';
-import ocean from '../mediterranean-ocean.js?v=9';
-import seaGraticule from '../sea-graticule.js?v=1';
-import seaGraticuleFine from '../sea-graticule-fine.js?v=1';
+import land from '../mediterranean-land.js?v=10';
+import ocean from '../mediterranean-ocean.js?v=10';
+import seaGraticule from '../sea-graticule.js?v=2';
+import seaGraticuleFine from '../sea-graticule-fine.js?v=2';
 import caspian from '../caspian-sea.js?v=1';
-import {realCoastline} from '../coastline.js?v=4';
+import {realCoastline} from '../coastline.js?v=5';
 import rivers from '../mediterranean-rivers.js';
 import {historicalWaterways} from '../historical-hydrography.js';
 import poRiverDetail from '../po-river-detail.js';
@@ -208,7 +208,7 @@ for(let row=0;row<2;row++)for(let col=0;col<4;col++){
  const shadeId=`overview-shade-${row}-${col}`;
  physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.png?v=1`,coordinates};
  physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.3,5.45,.18,6.5,.12,7.2,0],'raster-fade-duration':0}});
- for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=${kind==='sea'?6:5}`,coordinates};
+ for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=${kind==='sea'?7:6}`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);
 }

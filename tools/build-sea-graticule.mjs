@@ -9,7 +9,7 @@ import ocean from '../mediterranean-ocean.js';
 const output=resolve(process.argv[2]||'sea-graticule.js');
 const step=Number(process.env.SPQR_GRID_STEP||5);
 if(![1,5].includes(step))throw Error('SPQR_GRID_STEP must be 1 or 5');
-const bounds={west:-20,east:60,south:18,north:58};
+const bounds={west:-20,east:70,south:18,north:58};
 const polygons=ocean.features.map(feature=>{
  const rings=feature.geometry.coordinates;
  const points=rings.flat();
@@ -44,7 +44,7 @@ function seaIntervals(axis,value){
  return merged;
 }
 const features=[];
-for(const [axis,start,end,otherStart,otherEnd] of [[0,-15,55,bounds.south,bounds.north],[1,20,55,bounds.west,bounds.east]]){
+for(const [axis,start,end,otherStart,otherEnd] of [[0,-15,65,bounds.south,bounds.north],[1,20,55,bounds.west,bounds.east]]){
  for(let value=start;value<=end;value+=step){
   for(const [low,high] of seaIntervals(axis,value)){
    const a=Math.max(low,otherStart),b=Math.min(high,otherEnd);

@@ -3,6 +3,7 @@ export const ATTICA_BOUNDS=[21.8,37,25,39.3];
 export const ITALY_BOUNDS=[10.7,39.5,19.2,44.5];
 export const SICILY_BOUNDS=[11.5,35.5,16.5,39.5];
 export const EAST_AEGEAN_BOUNDS=[25,35.5,31,41];
+export const EAST_FRONTIER_BOUNDS=[58,18,70,58];
 const rectangularCrop=([west,south,east,north])=>[[[west,south],[east,south],[east,north],[west,north],[west,south]]];
 // The Adriatic edge stays offshore and west of the Croatian and Albanian
 // islands; refining Italy must not silently change those other shores.
@@ -11,7 +12,8 @@ export const FULL_COAST_CROPS=[
  {name:'attica',bounds:ATTICA_BOUNDS,shape:rectangularCrop(ATTICA_BOUNDS),features:438},
  {name:'east-aegean',bounds:EAST_AEGEAN_BOUNDS,shape:rectangularCrop(EAST_AEGEAN_BOUNDS),features:971},
  {name:'italy',bounds:ITALY_BOUNDS,shape:ITALY_CROP,features:765},
- {name:'sicily',bounds:SICILY_BOUNDS,shape:rectangularCrop(SICILY_BOUNDS),features:114}
+ {name:'sicily',bounds:SICILY_BOUNDS,shape:rectangularCrop(SICILY_BOUNDS),features:114},
+ {name:'east-frontier',bounds:EAST_FRONTIER_BOUNDS,shape:rectangularCrop(EAST_FRONTIER_BOUNDS),features:246}
 ];
 
 const near=(a,b)=>Math.abs(a-b)<1e-8;

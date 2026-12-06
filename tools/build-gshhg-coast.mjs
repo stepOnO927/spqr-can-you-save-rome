@@ -8,7 +8,7 @@ import polygonClipping from 'polygon-clipping';
 import {FULL_COAST_CROPS} from '../coastline.js';
 
 const root=path.resolve(import.meta.dirname,'..');
-const bounds=[-20,18,60,58];
+const bounds=[-20,18,70,58];
 const rectangle=[[[bounds[0],bounds[1]],[bounds[2],bounds[1]],[bounds[2],bounds[3]],[bounds[0],bounds[3]],[bounds[0],bounds[1]]]];
 // The checked-in source crop was fetched with the documented ArcGIS query and
 // compressed without changing its coordinates. Builds need no network access.
@@ -96,7 +96,7 @@ for(let west=bounds[0];west<bounds[2];west+=cellSize)for(let south=bounds[1];sou
  }
 }
 // These full-resolution GSHHG crops restore small bays and islands around
-// Attica, peninsular Italy and Sicily. The Po and Nile mouths stay outside.
+// Attica, peninsular Italy, Sicily and the eastern frontier. The Po and Nile mouths stay outside.
 // Each crop replaces both masks so the resulting land and sea remain paired.
 function intersectsCrop(polygon,bounds){
  const [west,south,east,north]=polygon[0].reduce((box,[x,y])=>[Math.min(box[0],x),Math.min(box[1],y),Math.max(box[2],x),Math.max(box[3],y)],[Infinity,Infinity,-Infinity,-Infinity]);

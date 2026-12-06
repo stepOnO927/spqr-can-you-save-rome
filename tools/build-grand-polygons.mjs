@@ -133,8 +133,8 @@ for(const [id,radius] of documentedCatchments){
 }
 // The source outlines predate the high-resolution GSHHG coast used by both
 // playable maps. Align each visible cell to that same land mask, including
-// cells that never needed a settlement catchment. Preserve the part of the
-// Parthian outlines beyond the source's eastern edge, where it has no coverage.
+// cells that never needed a settlement catchment. Preserve any future outline
+// beyond the source's eastern edge, where it has no coverage.
 let coastAligned=0;
 const eastEdge=Math.max(...landFeatures.map(land=>land.bounds[2]));
 const coverage=[[[[-20,18],[eastEdge,18],[eastEdge,58],[-20,58],[-20,18]]]];
