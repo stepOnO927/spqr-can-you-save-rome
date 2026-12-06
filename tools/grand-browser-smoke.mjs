@@ -19,7 +19,7 @@ assert.match(await page.locator('#entry-caesar').innerText(),/BEGIN AS CAESAR/);
 assert.equal(await page.locator('.entry-screen').count(),1);
 assert.equal(await page.locator('.grand-area').count(),0);
 assert.equal(await page.locator('#map-svg image[href*="mediterranean-relief-main.webp"]').count(),0);
-assert.deepEqual(await page.evaluate(async()=>{const image=new Image();image.src='/assets/mediterranean-relief-main.webp?v=1';await image.decode();return [image.naturalWidth,image.naturalHeight]}),[4800,2600]);
+assert.deepEqual(await page.evaluate(async()=>{const image=new Image();image.src='/assets/mediterranean-relief-main.webp?v=2';await image.decode();return [image.naturalWidth,image.naturalHeight]}),[6348,2768]);
 let overviewRiverLength=0;
 await page.screenshot({path:path.join(root,'outputs','entry.png')});
 await page.locator('#entry-senate').click();await page.waitForURL('**/map-lab/');await page.locator('.grand-site').first().waitFor();assert.equal(await page.locator('.grand-site').count(),121);assert.equal(await page.locator('#start-overlay').isVisible(),false);

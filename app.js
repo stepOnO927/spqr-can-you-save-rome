@@ -13,7 +13,7 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './a
 import {budgetHtml} from './budget-ui.js?v=69';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=75';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=142';
-import {drawMap,mapPoint} from './map.js?v=115';
+import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=116';
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=1';
 import {avoidGrandLabelCollisions} from './map-label-layout.js?v=3';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=45';
@@ -47,17 +47,20 @@ Object.assign(ui.zh,{development:'文明发展',ideas:'国家理念'});
 
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
 let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
-const initialView=(centerId='cisalpine')=>{
- if(window.innerWidth>800)return [0,0,1200,650];
+const initialView=(centerId='cisalpine',grand=true)=>{
+ const widthBound=grand?GRAND_MAP_WIDTH:1200;
+ if(window.innerWidth>800){const [center]=mapPoint(centerId);return [Math.max(0,Math.min(widthBound-1200,center-600)),0,1200,650]}
  const stageWidth=Math.max(200,window.innerWidth-(window.innerWidth<=700?42:58)),stageHeight=Math.max(360,window.innerHeight-54);
  const width=Math.max(200,Math.min(580,Math.round(650*stageWidth/stageHeight))),[center]=mapPoint(centerId);
- return [Math.max(0,Math.min(1200-width,center-width/2)),0,width,650];
+ return [Math.max(0,Math.min(widthBound-width,center-width/2)),0,width,650];
 };
 let state=newGrandGame(),selectedRegion='cisalpine',selectedArmy='xiii',selectedBattle=null,reportFilters={},dismissedAlert=null,tab='map',devBranch='material',treeZoom=1,ordering=false,speed=1,playing=false,timer=null,toast='',chosenFaction='caesar',setupOpen=false,panelOpen=false,mapMode='political',view=initialView('cisalpine');
+const mapSpan=()=>state.grandMap?GRAND_MAP_WIDTH:1200;
+const mapHeight=()=>state.grandMap?GRAND_MAP_HEIGHT:650;
 const received=receiveHandoff(sessionStorage,'campaign',upgradeSave);
 const current=received?null:readCurrentCampaign(localStorage);
 let entryOpen=!received;
-if(received||current){state=received||current;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0]?.id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;chosenFaction=state.player}
+if(received||current){state=received||current;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0]?.id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;chosenFaction=state.player;view=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap)}
 const t=k=>ui[lang][k]; const n=a=>a?.[lang==='zh'?1:0]||'';
 const labelFaction=id=>n(FACTIONS[id]?.short)||id;
 const fmt=x=>Math.round(x).toLocaleString(lang==='zh'?'zh-CN':'en-US');
@@ -173,6 +176,11 @@ function render(){
   }
   const a=army(state,selectedArmy),destinations=ordering&&a?adjacent(a.region,state).map(x=>region(state,x.to)):[];
   document.querySelector('.map-wrap').insertAdjacentHTML('beforeend',`<div class="map-tools"><button id="political" class="${mapMode==='political'?'active':''}">${t('political')}</button><button id="terrain-map" class="${mapMode==='terrain'?'active':''}">${t('terrainMap')}</button><button id="zoom-in">+</button><button id="zoom-out">−</button></div>${ordering?`<div class="march-prompt">${t('target')} <label>${t('chooseDestination')} <select id="march-destination"><option value="">—</option>${destinations.map(r=>`<option value="${r.id}">${esc(n(r.name))}</option>`).join('')}</select></label> <button id="cancel-march">${t('cancel')}</button>${state.grandMap?`<small class="march-key"><span class="march-key-land">${lang==='zh'?'陆路':'Land'}</span><span class="march-key-sea">${lang==='zh'?'海路（需运输船）':'Sea (requires transports)'}</span></small>`:''}</div>`:''}<div class="map-attribution">${t(state.grandMap?'mapNote':'legacyMapNote')}</div>`);
+  if(state.grandMap&&view[2]<GRAND_MAP_WIDTH-20){
+    const east=document.createElement('button');east.id='map-east';
+    east.textContent=view[0]>(GRAND_MAP_WIDTH-view[2])/2?(lang==='zh'?'← 西部':'← WEST'):(lang==='zh'?'东部 →':'EAST →');
+    document.querySelector('.map-tools').append(east);
+  }
   document.querySelector('.map-wrap').classList.toggle('terrain-mode',mapMode==='terrain');
   document.querySelector('.inspector').classList.toggle('closed',!panelOpen);
   document.querySelector('.inspector').classList.toggle('wide',tab==='development'||tab==='ideas');
@@ -203,7 +211,7 @@ function render(){
   bind();
 }
 
-function acceptCampaign(loaded){state=loaded;stop();syncFinalizedProfile();chosenFaction=state.player;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0].id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;entryOpen=false;setupOpen=false;view=initialView(army(state,selectedArmy)?.region||selectedRegion);render()}
+function acceptCampaign(loaded){state=loaded;stop();syncFinalizedProfile();chosenFaction=state.player;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0].id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;entryOpen=false;setupOpen=false;view=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap);render()}
 function offerMigration(loaded){
  if(loaded.grandMap){acceptCampaign(loaded);return}
  const oldCount=loaded.regions.length;
@@ -239,7 +247,7 @@ function bind(){
   document.querySelectorAll('[data-report-read]').forEach(el=>el.onclick=()=>{markRead(state,el.dataset.reportRead);render()});
   document.querySelector('#mark-all-reports-read')?.addEventListener('click',()=>{markAllRead(state);render()});
   const preference=document.querySelector('#pause-critical');if(preference)preference.onchange=()=>{state.reportPreferences.pauseCritical=preference.checked};
-  const focusRegion=id=>{if(!region(state,id))return;selectedRegion=id;const [x,y]=mapPoint(id),scale=Math.min(1,500/view[2],330/view[3]),w=view[2]*scale,h=view[3]*scale;view=[Math.max(0,Math.min(1200-w,x-w/2)),Math.max(0,Math.min(650-h,y-h/2)),w,h];tab='map';panelOpen=true;render()};
+  const focusRegion=id=>{if(!region(state,id))return;selectedRegion=id;const [x,y]=mapPoint(id),scale=Math.min(1,500/view[2],330/view[3]),w=view[2]*scale,h=view[3]*scale;view=[Math.max(0,Math.min(mapSpan()-w,x-w/2)),Math.max(0,Math.min(mapHeight()-h,y-h/2)),w,h];tab='map';panelOpen=true;render()};
   document.querySelectorAll('[data-report-region]').forEach(el=>el.onclick=()=>focusRegion(el.dataset.reportRegion));
   document.querySelectorAll('[data-report-battle]').forEach(el=>el.onclick=()=>{selectedBattle=el.dataset.reportBattle;tab='battle';panelOpen=true;render()});
   document.querySelectorAll('[data-report-army]').forEach(el=>el.onclick=()=>{selectedArmy=el.dataset.reportArmy;tab='military';panelOpen=true;render()});
@@ -290,7 +298,7 @@ function bind(){
   const closeSetup=document.querySelector('#close-setup');if(closeSetup)closeSetup.onclick=()=>{setupOpen=false;render()};
   document.querySelectorAll('.setup-saves [data-slot]').forEach(el=>el.onclick=()=>{setupOpen=false;slot(el.dataset.slot);render()});
   const exportFile=document.querySelector('#export-file');if(exportFile)exportFile.onclick=()=>downloadCampaign(state);const importFile=document.querySelector('#import-file');if(importFile)importFile.onclick=()=>document.querySelector('#import-input').click();const importInput=document.querySelector('#import-input');if(importInput)importInput.onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>5_000_000)throw Error('size');setupOpen=false;offerMigration(importCampaign(await file.text()))}catch{flash(lang==='zh'?'存档文件无法读取。':'Could not import this save file.')}};
-  const start=document.querySelector('#start-campaign');if(start)start.onclick=()=>{state=newGrandGame(chosenFaction);state.legacyScoutNote=loadProfile().purchases.includes('advisor-note');selectedRegion=state.regions.find(r=>r.owner===state.player).id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;tab='map';panelOpen=false;setupOpen=false;view=initialView(army(state,selectedArmy)?.region||selectedRegion);render()};
+  const start=document.querySelector('#start-campaign');if(start)start.onclick=()=>{state=newGrandGame(chosenFaction);state.legacyScoutNote=loadProfile().purchases.includes('advisor-note');selectedRegion=state.regions.find(r=>r.owner===state.player).id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;tab='map';panelOpen=false;setupOpen=false;view=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap);render()};
   document.querySelector('#save').onclick=()=>slot('save');document.querySelector('#load').onclick=()=>slot('load');
   document.querySelector('#play').onclick=()=>setPlaying(!playing);
   document.querySelector('#end-campaign').onclick=()=>finalizeCampaign('retired');
@@ -322,12 +330,13 @@ function bind(){
   const cancelMarch=document.querySelector('#cancel-march');if(cancelMarch)cancelMarch.onclick=()=>{ordering=false;panelOpen=true;render()};
   document.querySelector('#close-panel').onclick=()=>{panelOpen=false;render()};
   document.querySelector('#political').onclick=()=>{mapMode='political';render()};document.querySelector('#terrain-map').onclick=()=>{mapMode='terrain';render()};
-  const zoom=factor=>{const compact=window.innerWidth<=800,maxWidth=compact?initialView(selectedRegion)[2]:1200,w=Math.min(maxWidth,Math.max(compact?120:300,view[2]*factor)),h=Math.min(650,Math.max(162.5,view[3]*factor));view=[Math.max(0,Math.min(1200-w,view[0]+(view[2]-w)/2)),Math.max(0,Math.min(650-h,view[1]+(view[3]-h)/2)),w,h];render()};
+  const zoom=factor=>{const compact=window.innerWidth<=800,maxWidth=compact?initialView(selectedRegion,state.grandMap)[2]:mapSpan(),w=Math.min(maxWidth,Math.max(compact?120:300,view[2]*factor)),h=Math.min(mapHeight(),Math.max(162.5,view[3]*factor));view=[Math.max(0,Math.min(mapSpan()-w,view[0]+(view[2]-w)/2)),Math.max(0,Math.min(mapHeight()-h,view[1]+(view[3]-h)/2)),w,h];render()};
   document.querySelector('#zoom-in').onclick=()=>zoom(.8);document.querySelector('#zoom-out').onclick=()=>zoom(1.25);
+  document.querySelector('#map-east')?.addEventListener('click',()=>{const destination=Math.max(0,Math.min(GRAND_MAP_WIDTH-view[2],mapPoint('t120')[0]+50-view[2]/2));view=[view[0]>(GRAND_MAP_WIDTH-view[2])/2?0:destination,view[1],view[2],view[3]];render()});
   const svg=document.querySelector('#map-svg');if(state.grandMap)avoidGrandLabelCollisions(svg);svg.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.8:1.25)};
-  let drag=null;svg.onpointerdown=e=>{if(e.target.closest('[data-map-group],[data-army]'))return;drag={x:e.clientX,y:e.clientY,v:[...view]};svg.setPointerCapture(e.pointerId)};svg.onpointermove=e=>{if(!drag)return;const box=svg.getBoundingClientRect();view[0]=Math.max(0,Math.min(1200-view[2],drag.v[0]-(e.clientX-drag.x)*view[2]/box.width));view[1]=Math.max(0,Math.min(650-view[3],drag.v[1]-(e.clientY-drag.y)*view[3]/box.height));svg.setAttribute('viewBox',view.join(' '))};svg.onpointerup=()=>{drag=null};
+  let drag=null;svg.onpointerdown=e=>{if(e.target.closest('[data-map-group],[data-army]'))return;drag={x:e.clientX,y:e.clientY,v:[...view]};svg.setPointerCapture(e.pointerId)};svg.onpointermove=e=>{if(!drag)return;const box=svg.getBoundingClientRect();view[0]=Math.max(0,Math.min(mapSpan()-view[2],drag.v[0]-(e.clientX-drag.x)*view[2]/box.width));view[1]=Math.max(0,Math.min(mapHeight()-view[3],drag.v[1]-(e.clientY-drag.y)*view[3]/box.height));svg.setAttribute('viewBox',view.join(' '))};svg.onpointerup=()=>{drag=null};
 }
 render();
 window.addEventListener('pagehide',()=>{if(!entryOpen)writeCurrentCampaign(localStorage,state)});
 let compactViewport=window.innerWidth<=800;
-window.addEventListener('resize',()=>{const next=window.innerWidth<=800;if(next===compactViewport)return;compactViewport=next;view=initialView(army(state,selectedArmy)?.region||selectedRegion);render()});
+window.addEventListener('resize',()=>{const next=window.innerWidth<=800;if(next===compactViewport)return;compactViewport=next;view=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap);render()});

@@ -24,7 +24,7 @@ page.route('http://spqr.test/**',async route=>{
 try{
  await page.goto('http://spqr.test/generate');
  const result=await page.evaluate(async({scale,format,contourLevels})=>{
-  const width=2400*scale,height=1300*scale,zoom=7,n=2**zoom,values=new Float32Array(width*height),tiles=new Map();let fallbackCount=0;
+  const width=Math.round(2400*82/62)*scale,height=Math.round(1300*33/31)*scale,zoom=7,n=2**zoom,values=new Float32Array(width*height),tiles=new Map();let fallbackCount=0;
   const palette=[[0,[225,214,183]],[100,[211,202,166]],[300,[181,188,151]],[700,[143,164,132]],[1200,[119,143,121]],[1900,[130,139,125]],[2700,[169,168,148]],[3600,[223,218,197]]];
   const tileFor=async(x,y)=>{
    const key=`${x}/${y}`;if(tiles.has(key))return tiles.get(key);
@@ -38,11 +38,11 @@ try{
    const data=context.getImageData(0,0,256,256).data;tiles.set(key,data);return data;
   };
   const columns=Array.from({length:width},(_,x)=>{
-   const lon=-12+62*(x+.5)/width,tileX=(lon+180)/360*n;
+   const lon=-12+82*(x+.5)/width,tileX=(lon+180)/360*n;
    return {tx:Math.floor(tileX),px:Math.min(255,Math.floor((tileX%1)*256))};
   });
   const rows=Array.from({length:height},(_,y)=>{
-   const lat=(55-31*(y+.5)/height)*Math.PI/180;
+   const lat=(55-33*(y+.5)/height)*Math.PI/180;
    const tileY=(1-Math.asinh(Math.tan(lat))/Math.PI)/2*n;
    return {ty:Math.floor(tileY),py:Math.min(255,Math.floor((tileY%1)*256))};
   });
@@ -83,7 +83,7 @@ try{
   context.putImageData(image,0,0);
   const contours={};
   if(contourLevels.length){
-   const cw=1200,ch=650,pixelStep=width/cw,heights=new Float32Array(cw*ch);
+   const cw=Math.round(1200*82/62),ch=Math.round(650*33/31),pixelStep=width/cw,heights=new Float32Array(cw*ch);
    for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){
     let total=0,count=0;
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
