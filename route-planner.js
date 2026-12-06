@@ -16,6 +16,26 @@ for (const [from, to, type] of ROUTES) {
 const rank = {legal: 0, treaty: 1, supply_risk: 2, unconfirmed: 3, requires_transport: 4, requires_permission: 5};
 const openingSupply=new Map(REGIONS.map(region=>[region.id,region.supply]));
 
+// Trace an army back through its own held land, excluding planned future
+// stops. A foreign corridor may feed the army under a treaty, but its hidden
+// current ownership cannot be used to name a home base in the preview.
+function connectedHomeBase(state,actor,nodes){
+ const places=new Map(state.regions.map(region=>[region.id,region]));
+ const start=nodes[0],future=new Set(nodes.slice(1));
+ if(places.get(start)?.owner!==actor)return null;
+ const queue=[start],seen=new Set(queue);
+ for(let index=0;index<queue.length;index++){
+  const id=queue[index],region=places.get(id);
+  if(region.administrativeStatus==='integrated')return id;
+  for(const edge of graph.get(id)||[]){
+   const next=edge.to;
+   if(edge.sea||seen.has(next)||future.has(next)||places.get(next)?.owner!==actor)continue;
+   seen.add(next);queue.push(next);
+  }
+ }
+ return null;
+}
+
 function legFor(state, actor, army, theaterId, edge) {
   const theater = state.regions.find(region => region.id === theaterId);
   const report = reportedControl(state, actor, theaterId);
@@ -42,8 +62,7 @@ export function expeditionBrief(state,armyId,route){
  if(!army||!state.factions[actor]||!route?.nodes?.length||route.nodes[0]!==army.region)return null;
  const own=id=>state.regions.find(region=>region.id===id&&region.owner===actor);
  const reported=id=>reportedControl(state,actor,id)?.owner||null;
- // A destination cannot retroactively become the army's home base.
- const home=own(route.nodes[0])?.administrativeStatus==='integrated'?route.nodes[0]:null;
+ const home=connectedHomeBase(state,actor,route.nodes);
  const staging=[];
  const outposts=[];
  const administration=[];

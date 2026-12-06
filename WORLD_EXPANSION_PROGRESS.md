@@ -834,3 +834,7 @@ The existing seed-selected northern Hispania tribe candidate now describes its a
 ## Expedition route-feature increment
 
 The War Council's existing route brief now carries the actual modeled features of each march edge into its leg-by-leg display: named roads, bridge crossings, river corridors, mountain approaches and sea links. The same published route graph and march calculation remain authoritative. An attested river or named road is shown only where the existing edge model supplies it; this does not invent a crossing, port, passage right or new route. The added browser check compares a Gallic approach and an Italian road-and-bridge route before ordering and saving the expedition. The remaining long-distance logistics and political planning work in the four briefs remains open.
+
+## Connected expedition home-base increment
+
+When an army departs from an occupied theater it owns, the War Council now traces the nearest integrated home base through the existing land-route graph and own held theaters. It excludes every future stop, so an integrated objective ahead cannot masquerade as the departure base. Sea links do not become free land support, and a foreign corridor's hidden control cannot name a home base. A disconnected army receives an explicit explanation in the bilingual brief. The change affects only the computed preview, not movement, treasury or save data. Focused route, order and support-map tests cover the rear base, future destination, sea separation and foreign-intelligence cases. Full expedition-network coverage remains open.
