@@ -149,6 +149,16 @@ try{
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.locator('[data-army="pompey"]').first().dispatchEvent('click');
  assert.match(await page.locator('#command-detail').innerText(),/Sea supply .*: 1 leg at 6 treasury each, food handling \d+; \d+ food and \d+ treasury per dispatch; cargo feeds the army after arrival/);
+ await page.getByRole('button',{name:'3 MONTHS RESERVE'}).click();
+ await page.getByRole('button',{name:'PAUSE DISPATCH'}).click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();
+ const planned=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ assert.deepEqual(planned.armies.find(unit=>unit.id==='pompey').seaSupplyPlan,{reserveMonths:3,paused:true});
+ await page.locator('#load').click();
+ await page.locator('[data-army="pompey"]').first().dispatchEvent('click');
+ await page.getByRole('button',{name:'RESUME DISPATCH'}).click();
+ await page.getByRole('button',{name:'1 MONTH RESERVE'}).click();
  await page.locator('#advance').click();
  await page.locator('#save-slot').selectOption('2');
  await page.locator('#save').click();
