@@ -26,7 +26,7 @@ try{
  const marker=page.locator(`.city-marker[data-city="${name}"]`);
  await marker.waitFor({state:'visible'});await marker.click();
  assert.match(await page.locator('#command-detail').innerText(),/MICROSTATE/);
- assert.match(await page.locator('#command-detail').innerText(),/Fictional autonomous polity generated for this campaign/);
+ assert.match(await page.locator('#command-detail').innerText(),/Samosata.*fictional/);
  for(let month=0;month<3;month++)await page.locator('#advance').click();
  await marker.click();
  assert.match(await page.locator('#command-detail').innerText(),/1 neighboring food compact/);

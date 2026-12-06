@@ -40,6 +40,40 @@ test('Hispanian generated frontier uses attested place and river only as geograp
  assert.deepEqual(generatedLocalPolities(selected.seed,'expert',theaters).find(entity=>entity.id===selected.polity.id),selected.polity);
 });
 
+test('five sourced regional anchors remain optional fictional powers across seeds and saves',()=>{
+ const expected={
+  narbo:['Narbo Martius','academic.oup.com'],
+  africa:['Utica','Civil_Wars/2B'],
+  illyricum:['Salona','Civil_Wars/3A'],
+  syria:['Samosata','iranicaonline.org'],
+  italiaN:['Ariminum','Civil_Wars/1A']
+ },theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ const selected={},absent={};
+ for(let seed=1;seed<=512;seed++){
+  const powers=generatedLocalPolities(seed,'expert',theaters);
+  for(const theater of Object.keys(expected)){
+   const power=powers.find(entity=>entity.id===`generated:${theater}`);
+   if(power)selected[theater]??={seed,power};else absent[theater]??=seed;
+  }
+  if(Object.keys(selected).length===5&&Object.keys(absent).length===5)break;
+ }
+ for(const [theater,[landmark,source]] of Object.entries(expected)){
+  assert.ok(selected[theater]&&absent[theater],`${theater} must be seed-selected, not fixed`);
+  const {seed,power}=selected[theater];
+  assert.equal(power.historical,false);assert.equal(power.procedural,true);
+  assert.equal(power.spatialAccuracy,'fictional_approximate_point');
+  assert.match(power.description[0],new RegExp(landmark));
+  assert.match(power.description[0],/fictional/);
+  assert.match(power.description[1],/架空/);
+  assert.ok(power.contextSource.includes(source));
+  assert.deepEqual(generatedLocalPolities(seed,'expert',theaters).find(entity=>entity.id===power.id),power);
+  const saved=upgradeSave(structuredClone(start('expert',seed)));
+  const restored=generated(saved).find(entity=>entity.id===power.id);
+  assert.ok(restored);
+  for(const key of ['id','type','name','ruler','coordinates','description','contextSource','population','militia','treasury','food'])assert.deepEqual(restored[key],power[key],`${theater} ${key}`);
+ }
+});
+
 test('Edessa vicinity is a seeded fictional candidate with distinct authority and sourced regional context',()=>{
  const id='generated:syria:edessa-vicinity',theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
  let selectedSeed=null,absentSeed=null,bothSeed=null;

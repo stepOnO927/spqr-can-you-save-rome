@@ -26,7 +26,7 @@ try{
   village.village.road=1;village.village.granary=1;village.village.storedFood=Math.max(village.village.storedFood,village.village.foodNeed*4);s.month=6;advanceVillages(s);
   if(village.village.lastEvent?.kind!=='harvest')throw Error('no seeded village harvest event');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
-  return {count:entities.length,name:known.name[0].toUpperCase(),population:known.population,ruler:known.ruler.name[0],chief:chief.name[0].toUpperCase(),village:village.name[0].toUpperCase(),chiefPopulation:chief.population,villagePopulation:village.village.population};
+  return {count:entities.length,name:known.name[0].toUpperCase(),description:known.description[0],population:known.population,ruler:known.ruler.name[0],chief:chief.name[0].toUpperCase(),village:village.name[0].toUpperCase(),chiefPopulation:chief.population,villagePopulation:village.village.population};
  },fixtureSeed);
  assert.ok(generated.count>=7&&generated.count<=8);
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
@@ -34,7 +34,8 @@ try{
  const marker=page.locator(`.city-marker[data-city="${generated.name}"]`);
  await marker.waitFor({state:'visible'});await marker.click();
  const panel=await page.locator('#command-detail').innerText();
- assert.match(panel,/Fictional autonomous polity generated for this campaign/);
+ assert.match(generated.description,/fictional/i);
+ assert.ok(panel.includes(generated.description));
  assert.ok(panel.includes(generated.population.toLocaleString('en-US')));
  assert.ok(panel.includes(generated.ruler));
  const cityPortrait=await page.locator('#command-detail .local-ruler-portrait img').getAttribute('src');

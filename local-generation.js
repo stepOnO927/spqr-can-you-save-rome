@@ -51,13 +51,19 @@ export const WILDERNESS_SITES=Object.freeze([
 // These are candidate locations and plausible government forms, not a roster
 // of pre-existing states. Multi-form sites draw their type for each new seed.
 export const LOCAL_GENERATION_SITES=Object.freeze([
- {theater:'narbo',type:'city_state',coordinates:[3.1,43.2],scale:.9},
+ {theater:'narbo',type:'city_state',coordinates:[3.1,43.2],scale:.9,
+  geographicContext:['Near the attested Roman colony of Narbo Martius. This generated city, its council and its militia are fictional; its point does not alter the colony or define a provincial border.','邻近史实中的罗马殖民城市纳博·马提乌斯。本局生成的城市、议会和守军均为架空模拟；其点位不改变殖民城市，也不界定行省边界。'],
+  contextSource:'https://academic.oup.com/edited-volume/61673/chapter-abstract/549685337'},
  {theater:'sicilia',type:'city_state',coordinates:[14.3,37.7],scale:1},
  {theater:'achaia',type:'city_state',eligibleTypes:['city_state','microstate'],coordinates:[22.7,37.5],scale:1},
  {theater:'anatolia',type:'city_state',coordinates:[27.8,38.5],scale:1.05},
  {theater:'bosporus',type:'city_state',eligibleTypes:['city_state','microstate'],coordinates:[35.8,45.2],scale:.8},
- {theater:'africa',type:'city_state',coordinates:[10.5,36.8],scale:1},
- {theater:'illyricum',type:'tribe',eligibleTypes:['tribe','strongman'],coordinates:[16.1,43.3],scale:.85},
+ {theater:'africa',type:'city_state',coordinates:[10.5,36.8],scale:1,
+  geographicContext:['In the wider region of attested Utica, contested during the civil war of 49 BCE. This generated city and its forces are fictional; the point is neither Utica nor a historical African frontier.','位于史实中的乌提卡所在广域地区；公元前49年内战期间该城曾被争夺。本局生成的城市与兵力均为架空模拟；此点既不是乌提卡，也不是史实中的阿非利加边界。'],
+  contextSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/2B%2A.html'},
+ {theater:'illyricum',type:'tribe',eligibleTypes:['tribe','strongman'],coordinates:[16.1,43.3],scale:.85,
+  geographicContext:['Near the attested Dalmatian port of Salona. This generated tribe or strongman, its followers and its point are fictional; Salona does not establish an exact Illyricum frontier.','邻近史实中的达尔马提亚海港萨洛纳。本局生成的部族或军阀、追随者及点位均为架空模拟；萨洛纳并不确定伊利里库姆的精确边界。'],
+  contextSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/3A%2A.html'},
  {theater:'hispaniaN',type:'tribe',coordinates:[.6,41.7],scale:.9,
   geographicContext:['Near historical Ilerda, a city attested during the civil war of 49 BCE. This generated tribe, its leader and its forces are fictional and do not depict the Ilergetes or a historical frontier.','邻近史实中的伊莱尔达；该城见于公元前49年的内战记载。本局生成的部族、首领与军力均为架空模拟，不代表伊勒尔盖特人或史实边界。'],
   contextSource:'https://academic.oup.com/edited-volume/61673/chapter-abstract/548932028'},
@@ -69,7 +75,9 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {id:'numidia:cirta-hinterland',theater:'numidia',type:'tribe',eligibleTypes:['tribe','strongman'],coordinates:[7.15,35.9],scale:.75,weight:.4,minDifficulty:'hard',
   geographicContext:["Near historical Cirta, Numidia's royal capital; this campaign power, its ruler and its forces are fictional and do not depict Juba's court or a historical border.",'邻近史实中努米底亚王国都城基尔塔；本局政权、统治者与军力均为架空模拟，不代表朱巴王廷或史实边界。'],
   contextSource:'https://pleiades.stoa.org/places/305064'},
- {theater:'syria',type:'microstate',coordinates:[38.8,36.4],scale:1},
+ {theater:'syria',type:'microstate',coordinates:[38.8,36.4],scale:1,
+  geographicContext:['In the wider Euphrates region south of attested Samosata, the seat of Commagene. This generated power is fictional and does not depict Commagene, its ruler or an exact border.','位于史实中的科马吉尼都城萨莫萨塔以南、幼发拉底河广域地区。本局生成的政权是架空模拟，不代表科马吉尼、其统治者或精确边界。'],
+  contextSource:'https://www.iranicaonline.org/articles/commagene-a-portion-of-southwestern-asia-minor-modern-turkey/'},
  // Edessa itself is an attested Osrhoene capital (Syriaca place 78). This
  // nearby candidate is fictional and seed-selected, not an Abgarid claim.
  {id:'syria:edessa-vicinity',theater:'syria',type:'microstate',coordinates:[39.02,37.04],scale:.85,weight:.3,minDifficulty:'expert',
@@ -86,7 +94,9 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {theater:'egyptUpper',type:'microstate',eligibleTypes:['microstate','strongman'],coordinates:[31.9,25.4],scale:.8},
  {theater:'gaul',type:'strongman',coordinates:[1.5,46.0],scale:.8},
  {theater:'cisalpine',type:'strongman',coordinates:[10.3,45.1],scale:.8},
- {theater:'italiaN',type:'strongman',coordinates:[11.5,44.3],scale:.9},
+ {theater:'italiaN',type:'strongman',coordinates:[11.5,44.3],scale:.9,
+  geographicContext:['West of attested Ariminum, which Caesar entered at the start of the civil war. This generated strongman and his force are fictional; the point is not Ariminum or an Italian frontier.','位于史实中的阿里米努姆以西；凯撒在内战初期进入该城。本局生成的军阀与兵力均为架空模拟；此点不是阿里米努姆，也不是意大利边界。'],
+  contextSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html'},
  {theater:'egypt',type:'strongman',coordinates:[30.6,29.8],scale:1},
  {theater:'parthia',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[53.4,34.6],scale:.85},
  {theater:'epirus',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[20.3,39.7],scale:.75}
