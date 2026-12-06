@@ -2464,6 +2464,8 @@ test('ancestral rites patronage has a real provincial tradeoff, upkeep, and a pr
  const idea=IDEAS.find(x=>x.id==='ancestral-rites');
  assert.match(idea.source.url,/univ-grenoble-alpes/);
  assert.match(idea.context[0],/proposes/);
+ assert.match(idea.context[0],/restricting private worship of new or foreign gods without public recognition/);
+ assert.match(idea.context[1],/限制未经公认的新神或外来神的私人崇拜/);
  const s=newGrandGame('caesar'),d=development(s,'caesar');s.wars=[];
  const home=s.regions.find(r=>r.id==='roma'),foreign=s.regions.find(r=>r.id==='egypt');
  home.owner='caesar';foreign.owner='caesar';foreign.integration=30;s.month=3;
