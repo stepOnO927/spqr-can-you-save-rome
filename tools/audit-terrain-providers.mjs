@@ -10,7 +10,7 @@ const terrain=resolve(root,'map-lab/terrain');
 const partial=resolve(root,'outputs/terrain-provider-manifest.partial.json');
 const destination=resolve(root,'map-lab/source/terrain-provider-manifest.json');
 const all=(await readdir(terrain,{recursive:true})).filter(name=>name.endsWith('.png')).map(name=>name.replaceAll('\\','/')).sort((a,b)=>a.localeCompare(b));
-assert.equal(all.length,3759,'unexpected tile inventory; review the source list before changing the manifest');
+assert.equal(all.length,3831,'unexpected tile inventory; review the source list before changing the manifest');
 const limit=Number(process.env.SPQR_TERRAIN_AUDIT_LIMIT||all.length);
 assert.ok(Number.isInteger(limit)&&limit>=1&&limit<=all.length);
 let prior={};

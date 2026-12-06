@@ -170,7 +170,7 @@ const initialStyle={...physicalStyle,state:{...physicalStyle.state,activeRelief:
   ...(italianDetail?{'hillshade-shadow-color':'#85715e','hillshade-highlight-color':'#f5e9d0','hillshade-accent-color':'#ab9a7c'}:detailed?{'hillshade-shadow-color':'#a49b82','hillshade-highlight-color':'#efe5cf','hillshade-accent-color':'#c3b99c'}:{})
  }};
 })};
-export const map = new maplibregl.Map({container:'map',canvasContextAttributes:{preserveDrawingBuffer:true},center:[12.4,43.2],zoom:5.45,minZoom:3.6,maxZoom:9.2,maxBounds:[[-20,18],[60,58]],attributionControl:{compact:true},style:initialStyle});
+export const map = new maplibregl.Map({container:'map',canvasContextAttributes:{preserveDrawingBuffer:true},center:[12.4,43.2],zoom:5.45,minZoom:3.6,maxZoom:9.2,maxBounds:[[-20,18],[70,58]],attributionControl:{compact:true},style:initialStyle});
 // The packed Greek and Anatolian lines are needed only in close-map views.
 // Keep the initial Mediterranean load small; a single dynamic import serves
 // subsequent pans and language changes once the camera reaches this region.
@@ -305,12 +305,12 @@ map.on('resize',clipPhysicalLabels);
 map.on('load',clipPhysicalLabels);
 refreshPhysicalLabels();
 const locator=document.createElement('aside');locator.id='locator';locator.hidden=true;locator.innerHTML='<strong class="locator-title"></strong><div class="locator-map"><img src="./italy-locator.svg?v=3" alt=""><span id="locator-position"></span></div>';document.body.append(locator);
-const locatorBounds={italy:{west:4,east:23,south:35,north:48},mediterranean:{west:-20,east:60,south:18,north:58}};
+const locatorBounds={italy:{west:4,east:23,south:35,north:48},mediterranean:{west:-20,east:70,south:18,north:58}};
 function updateLocator(){
  const center=map.getCenter?.(),zoom=map.getZoom?.()||0,broad=locatorBounds.mediterranean;
  if(!center||zoom<7||center.lng<broad.west||center.lng>broad.east||center.lat<broad.south||center.lat>broad.north){locator.hidden=true;return}
  const italy=locatorBounds.italy,isItaly=center.lng>=italy.west&&center.lng<=italy.east&&center.lat>=italy.south&&center.lat<=italy.north;
- const bounds=isItaly?italy:broad,source=isItaly?'./italy-locator.svg?v=3':'./mediterranean-locator.svg?v=3';
+ const bounds=isItaly?italy:broad,source=isItaly?'./italy-locator.svg?v=3':'./mediterranean-locator.svg?v=4';
  locator.hidden=false;
  const image=locator.querySelector('img');if(image.getAttribute('src')!==source)image.setAttribute('src',source);
  locator.querySelector('.locator-title').textContent=isItaly?(lang==='zh'?'当前位置 · 意大利':'YOUR POSITION · ITALY'):(lang==='zh'?'地中海 · 当前位置':'MEDITERRANEAN · POSITION');

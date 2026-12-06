@@ -55,12 +55,12 @@ export const physicalStyle={
   ocean:{type:'geojson',data:ocean},
   'sea-graticule':{type:'geojson',data:seaGraticule,attribution:'Modern five-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
   'sea-graticule-fine':{type:'geojson',data:seaGraticuleFine,attribution:'Modern one-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
-  'sea-depth-close':{type:'raster',tiles:['./sea-depth/{z}/{x}/{y}.webp'],tileSize:256,minzoom:7,maxzoom:7,bounds:[-20,18,60,58],attribution:'Modern seabed reference: Mapzen Terrain Tiles / NOAA ETOPO1; GSHHG 2.3.7 sea mask'},
+  'sea-depth-close':{type:'raster',tiles:['./sea-depth/{z}/{x}/{y}.webp'],tileSize:256,minzoom:7,maxzoom:7,bounds:[-20,18,70,58],attribution:'Modern seabed reference: Mapzen Terrain Tiles / NOAA ETOPO1; GSHHG 2.3.7 sea mask'},
   caspian:{type:'geojson',data:caspian,attribution:'Caspian Sea: Natural Earth 1:10m marine geography polygons v5.1.2, public domain'},
   coastline:{type:'geojson',data:coastline},
-  elevation:{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:4,maxzoom:5,bounds:[-20,18,60,58],attribution:terrainAttribution},
-  'elevation-detail':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:6,maxzoom:6,bounds:[-20,18,60,58],attribution:terrainAttribution},
-  'elevation-fine':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:7,maxzoom:7,bounds:[-20,18,60,58],attribution:terrainAttribution},
+  elevation:{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:4,maxzoom:5,bounds:[-20,18,70,58],attribution:terrainAttribution},
+  'elevation-detail':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:6,maxzoom:6,bounds:[-20,18,70,58],attribution:terrainAttribution},
+  'elevation-fine':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:7,maxzoom:7,bounds:[-20,18,70,58],attribution:terrainAttribution},
   'elevation-aegean-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[21.9,34,31,43],attribution:terrainAttribution},
   'elevation-aegean-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[21.9,34,31,43],attribution:terrainAttribution},
   'elevation-iberia-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[-11,35,5,45],attribution:terrainAttribution},
@@ -87,7 +87,7 @@ export const physicalStyle={
   'egypt-contours':{type:'geojson',data:egyptContours,attribution:terrainAttribution},
   'italy-contours':{type:'geojson',data:italyContours,attribution:terrainAttribution},
   'aegean-contours':{type:'geojson',data:{type:'FeatureCollection',features:[]},attribution:terrainAttribution},
-  landcover:{type:'raster',tiles:['./landcover/{z}/{x}/{y}.png'],tileSize:256,minzoom:4,maxzoom:6,bounds:[-30,10,65,65],attribution:'Natural Earth II idealized land cover, public domain'}
+  landcover:{type:'raster',tiles:['./landcover/{z}/{x}/{y}.png'],tileSize:256,minzoom:4,maxzoom:6,bounds:[-30,10,70,65],attribution:'Natural Earth II idealized land cover, public domain'}
  },
  layers:[
   {id:'sea',type:'background',paint:{'background-color':'#2b626d'}},
@@ -199,8 +199,8 @@ function insertOverviewLayer(before,id,source){
  // a fast zoom can expose an empty land/ocean tile while GeoJSON prepares.
  physicalStyle.layers.splice(index,0,{id,type:'raster',source,maxzoom:id.startsWith('overview-sea')?7.5:6.5,paint:{'raster-opacity':1,'raster-fade-duration':0}});
 }
-for(let row=0;row<2;row++)for(let col=0;col<4;col++){
- const west=-20+col*20,east=west+20,north=coastLat(coastTop+(coastBottom-coastTop)*row/2),south=coastLat(coastTop+(coastBottom-coastTop)*(row+1)/2);
+for(let row=0;row<2;row++)for(let col=0;col<5;col++){
+ const west=-20+col*20,east=Math.min(70,west+20),north=coastLat(coastTop+(coastBottom-coastTop)*row/2),south=coastLat(coastTop+(coastBottom-coastTop)*(row+1)/2);
  const coordinates=[[west,north],[east,north],[east,south],[west,south]];
  // Public-domain Natural Earth relief supplies crisp, low-cost landform
  // shading at regional scale. The separately sourced final sea fill still

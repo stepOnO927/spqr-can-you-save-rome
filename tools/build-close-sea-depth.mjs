@@ -7,7 +7,8 @@ import land from '../mediterranean-land.js';
 
 const root=resolve(import.meta.dirname,'..'),zoom=7,size=2**zoom,output=resolve(root,'map-lab','sea-depth',String(zoom));
 const merc=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2;
-const west=-20,east=60,north=58,south=18;
+const west=-20,east=70,north=58,south=18;
+const eastOnly=process.argv.includes('--east');
 const x0=Math.floor((west+180)/360*size),x1=Math.floor((east+180)/360*size),y0=Math.floor(merc(north)*size),y1=Math.floor(merc(south)*size);
 const polygons=land.features.map(feature=>{const rings=feature.geometry.coordinates;const points=rings.flat();return {rings,bounds:[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))]}});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
@@ -15,7 +16,7 @@ try{
  const page=await browser.newPage();await page.goto('about:blank');
  await page.evaluate(data=>{window.seaDepthLand=data},polygons);
  let count=0,missing=0,total=0;
- for(let x=x0;x<=x1;x++){
+ for(let x=eastOnly?Math.floor(240/360*size):x0;x<=x1;x++){
   await mkdir(resolve(output,String(x)),{recursive:true});
   for(let y=y0;y<=y1;y++){
    let bytes;try{bytes=await readFile(resolve(root,'map-lab','terrain',String(zoom),String(x),`${y}.png`))}catch{missing++}

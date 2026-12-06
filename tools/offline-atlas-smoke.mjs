@@ -28,7 +28,7 @@ assert.ok(physicalStyle.layers.some(layer=>layer.id==='garda-overview'&&layer.ma
 assert.ok(physicalStyle.layers.some(layer=>layer.id==='garda-close'&&layer.minzoom===8));
 assert.ok(physicalStyle.sources.rivers.data.features.every(feature=>feature.properties.kind!=='Canal'));
 assert.ok(physicalStyle.sources.lakes.data.features.every(feature=>feature.properties.kind!=='Reservoir'));
-assert.deepEqual(physicalStyle.sources['elevation-fine'].bounds,[-20,18,60,58]);
+assert.deepEqual(physicalStyle.sources['elevation-fine'].bounds,[-20,18,70,58]);
 assert.deepEqual(physicalStyle.sources['elevation-aegean-higher'].bounds,[21.9,34,31,43]);
 assert.equal(physicalStyle.sources['nile-delta'].data.geometry.type,'Polygon');
 assert.ok(physicalStyle.layers.some(layer=>layer.id==='nile-delta-alluvium'));
@@ -372,6 +372,16 @@ try{
   if(screenshot){await page.waitForTimeout(4000);await page.screenshot({path:screenshot})}
  }
  assert.equal(external.includes('s3.amazonaws.com'),false,'Remaining regional terrain unexpectedly needed the network');
+ terrainRequests.length=0;
+ landcoverRequests.length=0;
+ const easternCenter=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[64,33],zoom:6.6});return map.getCenter().toArray()});
+ assert.ok(Math.abs(easternCenter[0]-64)<.1&&Math.abs(easternCenter[1]-33)<.1,'Eastern atlas camera must reach the new frontier');
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&map.areTilesLoaded()&&!map.isMoving()},null,{timeout:45000});
+ assert.ok(terrainRequests.some(path=>/\/terrain\/[4-7]\/(8[5-8]|4[34]|2[12]|11)\//.test(path)),`Eastern camera must use bundled elevation: ${terrainRequests.slice(-30).join(', ')}`);
+ assert.ok(landcoverRequests.length>0,'Eastern camera must use bundled land cover');
+ assert.deepEqual(missingTerrain,[],'Eastern atlas requested missing terrain tiles');
+ assert.deepEqual(missingLandcover,[],'Eastern atlas requested missing land-cover tiles');
+ if(process.env.SPQR_ATLAS_EAST_SCREENSHOT){await page.waitForTimeout(1200);await page.screenshot({path:process.env.SPQR_ATLAS_EAST_SCREENSHOT})}
  const budgetLanguage=await page.locator('html').getAttribute('lang');
  if(page.viewportSize().width<=600)await page.locator('#mobile-menu').click();
  await page.locator('#resources-help').click();assert.match(await page.locator('.national-budget').innerText(),budgetLanguage==='zh-CN'?/本土领地收入 · 游戏估算/:/Home domain dues · game estimate/);

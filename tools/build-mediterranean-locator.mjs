@@ -3,7 +3,7 @@ import land from '../mediterranean-land.js';
 import {writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 
-const box={west:-20,east:60,south:18,north:58},width=190,height=130;
+const box={west:-20,east:70,south:18,north:58},width=190,height=130;
 const project=([lon,lat])=>[(lon-box.west)/(box.east-box.west)*width,(box.north-lat)/(box.north-box.south)*height];
 function clip(points,edge,intersect){
  const out=[];

@@ -1,0 +1,16 @@
+# Eastern atlas visual extension — 6 December 2026
+
+The preceding [land-mask audit](east-frontier-land-mask-2026-12-06.md) fixed cell geometry through 70°E but withheld a visible camera expansion because the offline relief ended at 60°E. This pass supplies the remaining map layers and opens the atlas camera to 70°E. The campaign's separate SVG overview still has its existing −12°–50° frame; this pass changes the detailed atlas only.
+
+## Source and construction
+
+- Downloaded 72 missing zoom-4–7 Terrarium PNGs from the public [AWS Mapzen Terrain Tiles archive](https://registry.opendata.aws/terrain-tiles/); reused 58 already bundled tiles at the eastern overlap. `node tools/audit-terrain-providers.mjs` verified every current tile's MD5 against its upstream ETag and read its upstream source header: 3,831 checked, zero errors. The four provider groups are GMTED2010, ETOPO1, SRTM and EU-DEM.
+- Used Natural Earth II `NE2_LR_LC.zip` from `https://naturalearth.s3.amazonaws.com/10m_raster/NE2_LR_LC.zip`, source VERSION `2.0.0`, SHA-256 `3506ED32F53020EB8822A8C694DC80DF7327E21C9A4DF0DF8F4630756ED4C919`. The source is [public domain](https://www.naturalearthdata.com/about/terms-of-use/). `SPQR_LANDCOVER_EAST_ONLY=1 node tools/build-idealized-landcover.mjs path/to/NE2_LR_LC.tif` built the 60–70°E tiles and refreshed the overlapping 65°E edge tiles. A pixel comparison of 2,147,840 pixels west of 64.9°E found zero RGB changes against the former shipped tiles.
+- Reprojected the existing Natural Earth `SR_LR.tif` eastern source window `(10800,1440,11250,3240)` with `node tools/build-natural-earth-shade.mjs --east`. Built four east overview coast images with `node tools/build-overview-coast.mjs --east` from the paired GSHHG land/ocean mask and modern bathymetry. `node tools/build-close-sea-depth.mjs --east` completed the masked zoom-7 water tiles. The atlas now has ten overview coast images, ten shaded-relief images and 660 close-sea-depth WebPs.
+- Updated raster source bounds, the atlas camera, Mediterranean locator and offline browser regression. Source TIFFs and trial renders remain outside version control.
+
+## Observed playability
+
+`node tools/offline-atlas-smoke.mjs` passed its full MapLibre flow at both 1440 × 900 and 390 × 844, including the new eastern camera, while retaining all 121 settlement and earlier regional terrain checks. `node tools/east-atlas-smoke.mjs` visited 60°E/27°N, 64°E/33°N and the Persian Gulf at 58.5°E/25.2°N through the actual atlas, waited for map drawing to finish, and found no missing local assets or page errors. The three screenshots show a continuous land palette at the old boundary and a clear GSHHG coastline around the Gulf; there is no rectangular 60°E shade edge in the settled frames. The temporary loading frame can show unfinished image squares while a long jump redraws, so the screenshot check waits for the built-in charting curtain to clear. The complete 884-rule Node suite, the coast-mask browser smoke and the 40-catchment offshore audit also passed.
+
+This confirms these three rendered views and the automated atlas route. It does not prove every eastern zoom/viewport, ancient shoreline accuracy or final art acceptance. Mapzen and Natural Earth are present-day references; the 121 territorial cells remain game-scale partitions, not surveyed ancient borders.

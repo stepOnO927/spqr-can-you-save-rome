@@ -9,7 +9,9 @@ const input=process.argv[2];
 if(!input)throw Error('Usage: node tools/build-idealized-landcover.mjs NE2_LR_LC.tif');
 const metadata=await sharp(input).metadata();
 if(metadata.width!==16200||metadata.height!==8100||metadata.channels<3)throw Error('Expected the 16200 × 8100 Natural Earth II medium raster');
-const bounds={west:-30,east:65,south:10,north:65};
+const bounds={west:-30,east:70,south:10,north:65};
+const eastOnly=process.env.SPQR_LANDCOVER_EAST_ONLY==='1';
+const outputRoot=process.env.SPQR_LANDCOVER_OUTPUT||path.join('map-lab','landcover');
 const left=Math.floor((bounds.west+180)/360*metadata.width)-1;
 const top=Math.floor((90-bounds.north)/180*metadata.height)-1;
 const right=Math.ceil((bounds.east+180)/360*metadata.width)+1;
@@ -27,10 +29,10 @@ const sample=(lon,lat,out,index)=>{
 let count=0,bytes=0;
 for(const z of [4,5,6]){
  const scale=2**z,x0=Math.floor((bounds.west+180)/360*scale),x1=Math.floor((bounds.east+180)/360*scale),y0=Math.floor(ty(bounds.north,z)),y1=Math.floor(ty(bounds.south,z));
- for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+ for(let x=eastOnly?Math.floor(240/360*scale):x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
   const rgb=Buffer.alloc(256*256*3),latitudes=Array.from({length:256},(_,py)=>nlat((y+(py+.5)/256)/scale));
   for(let px=0;px<256;px++){const lon=(x+(px+.5)/256)/scale*360-180;for(let py=0;py<256;py++)sample(lon,latitudes[py],rgb,(py*256+px)*3)}
-  const dir=path.join('map-lab','landcover',String(z),String(x));await mkdir(dir,{recursive:true});
+  const dir=path.join(outputRoot,String(z),String(x));await mkdir(dir,{recursive:true});
   const output=await sharp(rgb,{raw:{width:256,height:256,channels:3}}).png({compressionLevel:9}).toBuffer();
   await writeFile(path.join(dir,`${y}.png`),output);count++;bytes+=output.length;
  }
