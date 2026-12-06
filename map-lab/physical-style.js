@@ -159,7 +159,7 @@ export const physicalStyle={
   // source edges should not masquerade as surveyed provincial borders locally.
   {id:'control',type:'fill',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'fill-color':['match',['get','id'],'gaul','#ad4d3d','narbo','#ad4d3d','italy','#b0a480','greece','#778994','sicilia','#778994','hispania','#778994','asia','#778994','syria','#778994','africa','#778994','#aa9c75'],'fill-opacity':['interpolate',['linear'],['zoom'],6,.30,7,.18,8.5,0]}},
   {id:'province-outline',type:'line',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'line-color':'#f1deb0','line-opacity':['interpolate',['linear'],['zoom'],6,.72,7,.4,8.5,0],'line-width':1.25}},
-  {id:'sea-final',type:'fill',source:'ocean',paint:{'fill-color':'#2b626d','fill-opacity':1}},
+  {id:'sea-final',type:'fill',source:'ocean',paint:{'fill-color':'#2b626d','fill-opacity':['interpolate',['linear'],['zoom'],5.85,0,6.5,.1,7.5,1]}},
   // Sparse and fine coordinate grids orient the basin at their respective
   // scales; both end at the same modern sea mask.
   {id:'sea-graticule-minor',type:'line',source:'sea-graticule',maxzoom:6,filter:['==',['get','major'],false],paint:{'line-color':'#c8ddd1','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],4,.25,5.5,.12,6,0],'line-dasharray':[2,5]}},
@@ -193,7 +193,7 @@ function insertOverviewLayer(before,id,source){
  const index=physicalStyle.layers.findIndex(layer=>layer.id===before);
  // Retain the image beneath incoming vectors for a short overlap; otherwise
  // a fast zoom can expose an empty land/ocean tile while GeoJSON prepares.
- physicalStyle.layers.splice(index,0,{id,type:'raster',source,maxzoom:6.5,paint:{'raster-opacity':1,'raster-fade-duration':0}});
+ physicalStyle.layers.splice(index,0,{id,type:'raster',source,maxzoom:id.startsWith('overview-sea')?7.5:6.5,paint:{'raster-opacity':1,'raster-fade-duration':0}});
 }
 for(let row=0;row<2;row++)for(let col=0;col<4;col++){
  const west=-20+col*20,east=west+20,north=coastLat(coastTop+(coastBottom-coastTop)*row/2),south=coastLat(coastTop+(coastBottom-coastTop)*(row+1)/2);
@@ -204,7 +204,7 @@ for(let row=0;row<2;row++)for(let col=0;col<4;col++){
  const shadeId=`overview-shade-${row}-${col}`;
  physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.png?v=1`,coordinates};
  physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.3,5.45,.18,6.5,.12,7.2,0],'raster-fade-duration':0}});
- for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=5`,coordinates};
+ for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=${kind==='sea'?6:5}`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);
 }
