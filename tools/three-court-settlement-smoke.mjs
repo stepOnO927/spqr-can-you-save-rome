@@ -12,12 +12,22 @@ try{
  await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>typeof document.querySelector('#factions')?.onclick==='function');
  await page.locator('#factions').click();await page.locator('[data-faction="senate"]').click();
- const box=page.locator('#three-court-restitution');await box.locator('[data-restitution-region]').selectOption('narbo');
+ const box=page.locator('#three-court-restitution-senate');await box.locator('[data-restitution-region]').selectOption('narbo');
  await box.locator('[data-restitution-send]').click();assert.match(await box.innerText(),/确认寄出/);
- await box.locator('[data-restitution-send]').click();assert.match(await page.locator('#three-court-restitution').innerText(),/等待独立答复/);
+ await box.locator('[data-restitution-send]').click();assert.match(await page.locator('#three-court-restitution-senate').innerText(),/等待独立答复/);
  await page.locator('#save').click();
  let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.regions.find(r=>r.id==='narbo').owner,'caesar');assert.equal(saved.world.restitutionConferences[0].claimant,'mauretania');assert.ok(saved.wars.some(w=>w.includes('caesar')&&w.includes('senate')));
+
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{const {newGame}=await import('/engine.js?v=world-main-merge-1'),s=newGame('caesar');s.regions.find(r=>r.id==='narbo').legalSovereign='mauretania';sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}))});
+ await page.reload();await page.locator('[data-tab="government"]').click();
+ const mainBox=page.locator('#three-court-restitution-senate');await mainBox.locator('[data-restitution-region]').selectOption('narbo');
+ await mainBox.locator('[data-restitution-send]').click();await mainBox.locator('[data-restitution-send]').click();
+ assert.match(await page.locator('#three-court-restitution-senate').innerText(),/等待独立答复/);
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(saved.regions.find(r=>r.id==='narbo').owner,'caesar');assert.equal(saved.world.restitutionConferences[0].claimant,'mauretania');
 
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{const {newGame}=await import('/engine.js?v=world-main-merge-1'),{proposeRestitution,syncRestitutionLetters}=await import('/three-court-settlement.js'),s=newGame('caesar');s.wars.push(['egypt','parthia']);const r=s.regions.find(x=>x.id==='syria');r.owner='egypt';r.legalSovereign='caesar';const c=proposeRestitution(s,'egypt','parthia','syria').conference;c.responses.caesar={phase:'awaiting_decision',remaining:6};syncRestitutionLetters(s);sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}))});
