@@ -1,6 +1,6 @@
 import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=115';
 import {grandSeaDestinations} from '../grand-map-data.js?v=15';
-import {adjacent,previewMarch} from '../engine.js?v=323';
+import {adjacent,previewMarch} from '../engine.js?v=325';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
 import {FACTIONS} from '../data.js?v=9';
@@ -55,6 +55,16 @@ function seaRiskText(s,owner,from,to,zh,cargo=false){
  const estimate=estimatedShips(report,zh),date=zh?`前${Math.abs(report.year)}年${report.month}月`:`${report.month}/${Math.abs(report.year)} BCE`;
  return zh?`敌舰上次目击：${where} · ${date} · ${estimate} · 可信度${confidence}。舰队可能已转移；${cargo?'粮船或运兵船可能遭截击，货物也可能损失。':'此次出航仍可能遭遇敌舰。'}`:`Last hostile sighting: ${where} · ${date} · ${estimate} · ${confidence} confidence. The fleet may have moved; ${cargo?'transports or food cargo may be intercepted and lost.':'this order may still encounter hostile ships.'}`;
 }
+export function blockadeOrderAssessment(s,portId,zh){
+ const port=s.regions.find(r=>r.id===portId);
+ if(!port?.port)return '';
+ const corridor=s.naval.routes.some(route=>route.from===portId||route.to===portId);
+ const trade=corridor
+  ?zh?'该港有游戏中建模的商路；是否真的有商船在途仍取决于需求、控制权和航行。':'A modeled trade corridor uses this harbor; actual shipments still depend on demand, control and sailing.'
+  :zh?'目前没有游戏商路以此港为起点或终点；不要把其他商路的货量变化算作这次封锁的直接收益。':'No modeled merchant corridor currently starts or ends here; do not count changes on other routes as a direct blockade benefit.';
+ return zh?`有效封锁可阻断本港商船交付和海运补给，使本港建筑的粮食贡献每月减少1，并使驻港陆军补给约降30%。敌舰可能出港交战；你的舰队在海上仍要支付维护费、消耗补给。${trade}`
+  :`An effective blockade can stop merchant delivery and sea supply here, remove 1 food/month from this harbor's port building, and cut local army supply by about 30%. Enemy fleets may sortie; your fleet still pays upkeep and consumes supplies offshore. ${trade}`;
+}
 function bindSeaRisk(s,owner,zh,root,own){
  for(const kind of root.querySelectorAll('[data-order-kind]')){
   const id=kind.dataset.orderKind,target=root.querySelector(`[data-order-target="${id}"]`),row=root.querySelector(`[data-order="${id}"]`)?.closest('.naval-action');
@@ -63,7 +73,9 @@ function bindSeaRisk(s,owner,zh,root,own){
   const refresh=()=>{
    const fleet=own.find(f=>f.id===id),value=target.value,order=kind.value,route=s.naval.routes.find(r=>r.id===value),sighting=reportedHostileFleets(s,owner).find(r=>r.id===value);
    const destination=['return','blockade','supply'].includes(order)?portZone(value):['escort','raid','freight'].includes(order)?portZone(route?.from):order==='pursue'?sighting?.zone:value;
-   note.textContent=fleet&&destination?seaRiskText(s,owner,fleet.zone,destination,zh,order==='supply'):'';
+   const risk=fleet&&destination?seaRiskText(s,owner,fleet.zone,destination,zh,order==='supply'):'';
+   const blockade=order==='blockade'?blockadeOrderAssessment(s,value,zh):'';
+   note.textContent=[blockade,risk].filter(Boolean).join(' ');
    note.hidden=!note.textContent;
   };
   const previous=kind.onchange;kind.onchange=event=>{previous?.call(kind,event);refresh()};target.addEventListener('change',refresh);

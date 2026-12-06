@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,tick,moveArmy,cancelMarch,previewMarch,upgradeSave,aiTurn,startConstruction,resolveBattle as resolveLandBattle} from '../engine.js';
 import {SHIPS,SEA_ZONES,seaRoute,portZone,isPortBlockaded,queueShip,cancelShipConstruction,mergeFleets,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,navalJobEffect,navalCommanderAptitude,advanceNaval,resolveBattle,reportedHostileFleets,reportedNonHostileFleets,reportedTransportDanger,accessibleFleet,supportPirates,toggleTradeRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeep,fleetUpkeepDue,wagonSupplyPlan,dispatchWagonSupply,harborTradeCapacity,settleMerchantDispute} from '../naval.js';
-import {tradeCard,renderNavalPanel} from '../map-lab/naval-ui.js';
+import {tradeCard,renderNavalPanel,blockadeOrderAssessment} from '../map-lab/naval-ui.js';
 import {developmentPanel,constructionPanel} from '../development-ui.js';
 import {advanceDevelopment} from '../development.js';
 import {armySupply,encircled,supplyNetwork} from '../grand-operations.js';
@@ -2064,6 +2064,18 @@ test('an AI war fleet sorties from its own blockaded harbor without secret enemy
  assert.equal(isPortBlockaded(s,'cisalpine'),false);
  const restored=upgradeSave(structuredClone(s));
  assert.equal(restored.naval.reports.filter(report=>report.kind==='battle').length,s.naval.reports.filter(report=>report.kind==='battle').length);
+});
+test('blockade preview distinguishes a harbor with no modeled trade corridor from one on a route',()=>{
+ const senate=newGrandGame('senate');
+ assert.equal(senate.naval.routes.some(route=>route.from==='cisalpine'||route.to==='cisalpine'),false);
+ const en=blockadeOrderAssessment(senate,'cisalpine',false),zh=blockadeOrderAssessment(senate,'cisalpine',true);
+ assert.match(en,/1 food\/month/);assert.match(en,/about 30%/);assert.match(en,/No modeled merchant corridor/);
+ assert.match(zh,/每月减少1/);assert.match(zh,/约降30%/);assert.match(zh,/目前没有游戏商路/);
+ assert.doesNotMatch(en,/Caesar.*(?:treasury|ships|sailors)/i);
+ const caesar=newGrandGame('caesar');
+ assert.ok(caesar.naval.routes.some(route=>route.from==='italiaS'||route.to==='italiaS'));
+ assert.match(blockadeOrderAssessment(caesar,'italiaS',false),/modeled trade corridor uses this harbor/);
+ assert.match(blockadeOrderAssessment(caesar,'italiaS',true),/该港有游戏中建模的商路/);
 });
 test('coastal fortifications resist light blockades but not a supplied warship squadron',()=>{
  const s=newGrandGame('senate'),port=s.regions.find(r=>r.id==='t016'),unit=s.armies.find(a=>a.id==='italy'),enemy=s.naval.fleets.find(f=>f.owner==='caesar');

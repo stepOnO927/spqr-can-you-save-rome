@@ -110,6 +110,14 @@ try{
   if(turn===8||turn===18||turn===36||turn%24===0)snapshots.push({turn,date:[s.year,s.month],army:[unit?.region,unit?.men,unit?.move?.to],fleet:[own.port,own.zone,own.hull,own.supply,own.order?.kind],aquileia:s.regions.find(r=>r.id==='t003').owner,blockadeActive:isPortBlockaded(s,'cisalpine'),opponentFleet:[opponent?.port,opponent?.reserve,opponent?.mobilizing,opponent?.order?.kind],opponentTreasury:s.factions.caesar.treasury,opponentProjectedNet:nationalBudget(s,'caesar').projectedNet,navalBattles:s.naval.reports.filter(r=>r.kind==='battle').length,landBattles:s.battles?.length||0,deliveredLoads,treasury:s.factions.senate.treasury});
   if(turn===12)await page.locator('#language').click();
   if(turn===24)await page.locator('#language').click();
+  if(blockade&&(turn===9||turn===12)){
+   await page.locator('#naval').click();
+   await page.locator('[data-order-kind="senate-adriatic"]').selectOption('blockade');
+   await page.locator('[data-order-target="senate-adriatic"]').selectOption('cisalpine');
+   const assessment=await page.locator('[data-sea-risk="senate-adriatic"]').innerText();
+   assert.match(assessment,turn===9?/No modeled merchant corridor/:/目前没有游戏商路/);
+   assert.match(assessment,turn===9?/about 30%/:/约降30%/);
+  }
   if(turn===18||turn===60){const checkpoint=await saved();await page.locator('#advance').click();await page.locator('#load').click();const restored=await state();assert.deepEqual([restored.year,restored.month],[checkpoint.year,checkpoint.month]);assert.equal(restored.naval.reports.length,checkpoint.naval.reports.length)}
   if(turn===9)assert.equal(await fleetOrder(own.id,blockade?'blockade':'patrol',blockade?'cisalpine':'adriatic',turn),true,'a captured port must permit a naval operation');
   if(turn===16&&!blockade)await fleetOrder(own.id,'escort','egypt-italy',turn);

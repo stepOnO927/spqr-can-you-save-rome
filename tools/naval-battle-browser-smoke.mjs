@@ -14,6 +14,14 @@ const battle=s.naval.reports.find(r=>r.kind==='battle');assert.ok(battle?.maneuv
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'}),page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
 await page.route('**/*',async route=>{const url=new URL(route.request().url());if(url.hostname!=='spqr.test')return route.abort();if(url.pathname==='/')return route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body><main id="root"></main></body></html>'});const target=path.resolve(root,url.pathname.slice(1));if(!target.startsWith(root+path.sep))return route.abort();try{const body=await readFile(target),type={'.js':'text/javascript','.json':'application/json'}[path.extname(target)]||'application/octet-stream';await route.fulfill({status:200,contentType:type,body})}catch{await route.fulfill({status:404,body:'Not found'})}});
 await page.goto('http://spqr.test/');
+for(const [language,effects,noRoute] of [['en',/remove 1 food\/month.*about 30%/,/No modeled merchant corridor/],['zh',/每月减少1.*约降30%/,/目前没有游戏商路/]]){
+ const state=newGrandGame('senate');
+ await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},{state,language});
+ await page.locator('[data-order-kind="senate-adriatic"]').selectOption('blockade');
+ await page.locator('[data-order-target="senate-adriatic"]').selectOption('cisalpine');
+ const note=page.locator('[data-sea-risk="senate-adriatic"]');
+ assert.ok(await note.isVisible());assert.match(await note.innerText(),effects);assert.match(await note.innerText(),noRoute);
+}
 for(const [lang,expected] of [['en',/Friendly warship maneuver/],['zh',/己方战船机动形势/]]){
  await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'reports',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},{state:s,language:lang});
  const text=await page.locator('.naval-content').innerText();assert.match(text,expected);assert.match(text,lang==='zh'?/敌舰损失目击估计/:/Observed enemy ship losses/);assert.doesNotMatch(text,/Enemy exact ship losses|敌方精确沉船数/);
@@ -66,13 +74,11 @@ for(const [lang,label] of [['en',/troop voyage was aborted/],['zh',/运兵行动
  assert.match(text,lang==='en'?/returning by ship/:/正乘船返回/);
 }
 advanceNaval(convoyState);assert.equal(soldiers.move,null);assert.equal(soldiers.region,'italiaS');
-for(const [lang,label] of [['en',/A blockade needs crewed, supplied and seaworthy warships/],['zh',/封锁需要有足够水手、补给和船况的战船/]]){
+for(const lang of ['en','zh']){
  const state=newGrandGame('caesar'),fleet=state.naval.fleets.find(f=>f.id==='caesar-adriatic');fleet.ships={transport:2};fleet.sailors=140;fleet.port=null;fleet.zone='adriatic';
  await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js'),{orderFleet}=await import('/naval.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'fleets',onAction:(action,id,kind,target)=>action==='order'?orderFleet(state,state.player,id,kind,target):{ok:true},onZone:()=>{},onPort:()=>{}})},{state,language:lang});
- await page.locator('[data-order-kind="caesar-adriatic"]').selectOption('blockade');
- await page.locator('[data-order-target="caesar-adriatic"]').selectOption('italiaS');
- await page.locator('[data-order="caesar-adriatic"]').click();
- assert.match(await page.locator('#naval-feedback').innerText(),label);
+ assert.equal(await page.locator('[data-order-kind="caesar-adriatic"] option[value="blockade"]').count(),0,'transport-only fleets must not offer a warship blockade');
+ assert.deepEqual(orderFleet(state,'caesar',fleet.id,'blockade','italiaS'),{ok:false,reason:'warships'});
 }
 for(const [lang,label] of [['en',/Patrol, escort and raid need crewed, supplied and seaworthy warships/],['zh',/巡逻、护航和袭扰需要有足够水手、补给和船况的战船/]]){
  const state=newGrandGame('caesar'),fleet=state.naval.fleets.find(f=>f.id==='caesar-adriatic');fleet.port=null;fleet.zone='alexandrian';fleet.sailors=0;
