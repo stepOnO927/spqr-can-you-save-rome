@@ -22,7 +22,7 @@ import {mediateCourtDispute} from '../character-system.js?v=84';
 import {nationalBudget} from '../national-budget.js?v=64';
 import {budgetHtml} from '../budget-ui.js?v=68';
 import republicanRoads from '../republican-roads.js?v=1';
-import {physicalStyle} from './physical-style.js?v=77';
+import {physicalStyle} from './physical-style.js?v=78';
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=2';
 import {physicalLabels} from './physical-labels.js?v=19';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
@@ -229,7 +229,7 @@ map.on('move',event=>{
  if(!mapCurtain.hidden)return;
  mapChartedAt=performance.now();mapCurtain.textContent=lang==='zh'?'正在绘制海岸与地形…':'CHARTING COAST AND TERRAIN…';mapCurtain.hidden=false;mapElement.classList.add('charting');
 });
-map.on('sourcedata',event=>{if(event?.sourceId==='land'||event?.sourceId==='ocean'||event?.sourceId?.startsWith('overview-'))mapSourceAt=performance.now()});
+map.on('sourcedata',event=>{if(event?.sourceId==='land'||event?.sourceId==='ocean'||event?.sourceId==='sea-depth-close'||event?.sourceId?.startsWith('overview-'))mapSourceAt=performance.now()});
 map.on('moveend',()=>{
  const center=map.getCenter?.();if(center)mapSettled={lng:center.lng,lat:center.lat,zoom:map.getZoom?.()||0};
  mapMoveStart=null;
@@ -255,7 +255,8 @@ map.on('moveend',()=>{
   }).every(([id])=>map.isSourceLoaded(id));
   const hydroSources=['rivers','lakes','fucino-lake',...(zoom>=8?['garda-lake-detail']:[]),...(zoom>=8.1?['po-river-detail','central-italy-rivers','ariminum-rivers']:[])];
   const hydroReady=hydroSources.every(id=>map.isSourceLoaded?.(id)??true);
-  const ready=now-mapChartedAt>=2000&&now-mapSourceAt>=450&&masksReady&&terrainReady&&overviewReady&&hydroReady&&!(map.isMoving?.()??false);
+  const seaReady=zoom<7.5||(map.isSourceLoaded?.('sea-depth-close')??true);
+  const ready=now-mapChartedAt>=2000&&now-mapSourceAt>=450&&masksReady&&terrainReady&&seaReady&&overviewReady&&hydroReady&&!(map.isMoving?.()??false);
   if(ready||now-mapChartedAt>10000){revealChart();return}
   mapChartTimer=setTimeout(check,150);
  };
@@ -739,7 +740,7 @@ function renderTerrainLegend(){
  const fucinoNearby=map.getZoom()>=8.2&&center.lng>=13.2&&center.lng<=13.9&&center.lat>=41.7&&center.lat<=42.3;
  const egyptNearby=map.getZoom()>=8.25&&center.lng>=28&&center.lng<=34&&center.lat>=29&&center.lat<=33;
  document.querySelector('.brief').classList.toggle('po-history',poNearby);
- document.querySelector('#map-mode-note').textContent=(lang==='zh'?'地图采用现代高程、河湖与海岸。区域视角的海色渐变仅参考现代海深分区；近景海面使用单色，以免粗尺度海深图误导。海色不表示精确测深或古代航海情报；细波纹只是装饰，岸边柔光仅标示海岸。可单独开启山体光影。':'The atlas uses modern elevation, rivers, lakes and shoreline. Regional sea colors suggest modern depth zones; the close sea uses one color to avoid implying detail the source lacks. Neither color represents exact soundings or ancient naval intelligence. Fine wave marks are decorative, and the shore glow only marks the coast. Hill shading can be toggled separately.')+(lang==='zh'?' 淡虚线：全景现代5°、近景现代1°海上经纬网，非古航线。':' Faint dashes: modern 5° sea grid at overview and 1° grid close up, not ancient routes.')+(poNearby?(lang==='zh'?' 波河口虚线与柔光仅标示年代未定的海岸参考位置；局部圆顺的现代海岸仍决定海陆，并非前49年海岸复原。':' Po: the dashed line and soft band mark an undated shore reference; the locally rounded modern coast still determines land and sea, not a reconstructed 49 BCE shoreline.'):'' );
+ document.querySelector('#map-mode-note').textContent=(lang==='zh'?'地图采用现代高程、河湖与海岸。区域视角的海色来自现代海深分区；近景海色来自已有高程瓦片的现代海底数值，并按同一海岸线裁切。海色不表示精确测深或古代航海情报；细波纹只是装饰，岸边柔光仅标示海岸。可单独开启山体光影。':'The atlas uses modern elevation, rivers, lakes and shoreline. Regional sea colors suggest modern depth zones; close sea colors use bundled modern seabed elevations clipped to the same shoreline. Neither color represents exact soundings or ancient naval intelligence. Fine wave marks are decorative, and the shore glow only marks the coast. Hill shading can be toggled separately.')+(lang==='zh'?' 淡虚线：全景现代5°、近景现代1°海上经纬网，非古航线。':' Faint dashes: modern 5° sea grid at overview and 1° grid close up, not ancient routes.')+(poNearby?(lang==='zh'?' 波河口虚线与柔光仅标示年代未定的海岸参考位置；局部圆顺的现代海岸仍决定海陆，并非前49年海岸复原。':' Po: the dashed line and soft band mark an undated shore reference; the locally rounded modern coast still determines land and sea, not a reconstructed 49 BCE shoreline.'):'' );
  if(egyptNearby)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 尼罗河三角洲浅绿色区域根据现代河道示意，不代表前49年的冲积土或耕地边界。':' The pale green Nile Delta follows modern mapped branches schematically, not a surveyed 49 BCE alluvial or farmland boundary.';
  if(map.getZoom()>=8.1&&center.lng>=9.5&&center.lng<=13.1&&center.lat>=41&&center.lat<=43.85)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 台伯河与阿诺河近景线条取自2006—2012年现代河网，不是前49年的精确河道。':' The close Tiber and Arno lines come from a 2006–2012 modern river network, not surveyed 49 BCE courses.';
  if(map.getZoom()>=8.1&&center.lng>=11.8&&center.lng<=12.9&&center.lat>=43.6&&center.lat<=44.5)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 阿里米努姆附近的马雷基亚河与萨维奥河线条取自现代开放地图，不是前49年的精确河道或河口。':' The Marecchia and Savio lines near Ariminum follow modern open-map courses, not surveyed 49 BCE rivers or mouths.';
@@ -747,6 +748,7 @@ function renderTerrainLegend(){
  if(poRomanNearby)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 穆蒂纳以北的细虚线是考古记录中的罗马时期排水与土地划分痕迹，年代涵盖前2世纪至公元5世纪；不能断定每条线在前49年已存在。':' The fine dashed lines north of Mutina are archaeological traces of Roman drainage and land division, broadly dated from the 2nd century BCE to the 5th century CE; individual lines are not verified for 49 BCE.';
  if(fucinoNearby)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 富奇诺湖按现代高程与文献所述水位作约略重建；前49年的湖岸位置未被精确测定，虚线表示此不确定性。':' Fucino Lake is an approximate reconstruction from modern elevation and a published water-level estimate. Its 49 BCE shore was not surveyed; the dashed line marks that uncertainty.';
  const items=[['#c5c4a7',lang==='zh'?'陆地与高程':'Land & elevation'],['#5c9293',lang==='zh'?'现代河道与天然湖泊':'Modern rivers & natural lakes'],['#f0e4c4',lang==='zh'?'现代海岸线':'Modern shoreline'],['#2b626d',lang==='zh'?'海水':'Sea']];
+ if(map.getZoom()>=7.5)items[3]=['linear-gradient(90deg,#1b4657,#2d6271,#659b9b)',lang==='zh'?'现代海深色带（示意）':'Modern sea-depth colors (schematic)'];
  const bandedLocal=close&&Object.entries(physicalStyle.sources).some(([id,source])=>id.startsWith('elevation-')&&id.endsWith('-higher')&&id!=='elevation-egypt-higher'&&source.bounds&&center.lng>=source.bounds[0]&&center.lng<=source.bounds[2]&&center.lat>=source.bounds[1]&&center.lat<=source.bounds[3]);
  if(bandedLocal)items[0]=['linear-gradient(90deg,#e9ddbd,#c9c49f,#a7ac84,#8a9777,#877d68)',lang==='zh'?'现代高程色带 · 浅色低地至深色山地':'Modern elevation bands · pale lowlands to dark mountains'];
  if(poNearby)items.splice(1,0,['#a5b599',lang==='zh'?'古海岸参考带（示意）':'Historic shore band (schematic)'],['#84694d',lang==='zh'?'古海岸参考线（年代未定）':'Historic shore (undated)',true]);
@@ -796,7 +798,7 @@ function renderHud(){
  if(currentMapMode==='military'){document.querySelector('#map-mode-note').textContent=lang==='zh'?'地点周围的柔和派系色和旗帜表示控制权，并非精确边界；米白色◎数字表示己方兵力，敌军旗帜只来自可能过时的目击。':'Soft faction color around sites and banners show control, not exact borders; ivory ◎ counters show friendly strength. Enemy banners come only from possibly stale sightings.';document.querySelector('.legend').innerHTML=['caesar','senate','shared'].map((id,i)=>`<span class="identity-legend">${factionMark(id)} ${t(['caesar','senate','mixed'][i])}</span>`).join('')+`<span><b class="density-key">◎</b> ${lang==='zh'?'己方兵力（千人）':'Friendly troops (thousands)'}</span><span> ? ${lang==='zh'?'敌军旧目击，数量未知':'Enemy sighting, strength unknown'}</span>`}
  if(currentMapMode==='military')document.querySelector('.legend').insertAdjacentHTML('beforeend',`<span>⌕ ${lang==='zh'?'军议待侦察地点':'War Council recon target'}</span>`);
  if(currentMapMode==='maritime'){document.querySelector('#map-mode-note').textContent=lang==='zh'?'海区与商路为游戏近似；敌舰与海盗危险仅显示有日期的己方报告。封锁仅标己方命令或己港实况。':'Sea zones and lanes are game approximations. Enemy fleets and piracy hazards use dated reports; blockades show our orders or the condition of our own ports.';document.querySelector('.legend').innerHTML=`<span>⚓ ${lang==='zh'?'己方舰队':'Friendly fleet'}</span><span>? ⚓ ${lang==='zh'?'敌舰目击':'Enemy sighting'}</span><span>⚒ ${lang==='zh'?'己方港口设施':'Friendly port facilities'}</span><span>⊘ ${lang==='zh'?'封锁':'Blockade'}</span><span>▰ ${lang==='zh'?'己方补给船':'Friendly supply convoy'}</span><span>⚠ ${lang==='zh'?'有日期的危险报告':'Dated hazard report'}</span><span>─ ${lang==='zh'?'己方商路':'Friendly trade lane'}</span>`}
- if(currentMapMode!=='terrain')document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 区域视角的海色渐变仅参考现代海深；近景海面为单色，均不表示古代航海情报。细波纹只是装饰。淡虚线：全景现代5°、近景现代1°海上经纬网，非古航线。':' Regional sea colors suggest modern bathymetry; the close sea uses one color. Neither represents ancient naval intelligence. Fine wave marks are decorative. Faint dashes: modern 5° sea grid at overview and 1° grid close up, not ancient routes.';
+ if(currentMapMode!=='terrain')document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 区域与近景海色都参考现代海深，近景海色依照海岸线裁切；均不表示古代航海情报。细波纹只是装饰。淡虚线：全景现代5°、近景现代1°海上经纬网，非古航线。':' Regional and close sea colors suggest modern bathymetry; close colors are coast-clipped. Neither represents ancient naval intelligence. Fine wave marks are decorative. Faint dashes: modern 5° sea grid at overview and 1° grid close up, not ancient routes.';
  refreshMapNote();
  const goals=objectiveDefinitions(state);
  document.querySelectorAll('#objectives [data-objective]').forEach((button,index)=>{

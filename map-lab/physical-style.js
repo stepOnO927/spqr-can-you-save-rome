@@ -55,6 +55,7 @@ export const physicalStyle={
   ocean:{type:'geojson',data:ocean},
   'sea-graticule':{type:'geojson',data:seaGraticule,attribution:'Modern five-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
   'sea-graticule-fine':{type:'geojson',data:seaGraticuleFine,attribution:'Modern one-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
+  'sea-depth-close':{type:'raster',tiles:['./sea-depth/{z}/{x}/{y}.webp'],tileSize:256,minzoom:7,maxzoom:7,bounds:[-20,18,60,58],attribution:'Modern seabed reference: Mapzen Terrain Tiles / NOAA ETOPO1; GSHHG 2.3.7 sea mask'},
   caspian:{type:'geojson',data:caspian,attribution:'Caspian Sea: Natural Earth 1:10m marine geography polygons v5.1.2, public domain'},
   coastline:{type:'geojson',data:coastline},
   elevation:{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:4,maxzoom:5,bounds:[-20,18,60,58],attribution:terrainAttribution},
@@ -160,6 +161,9 @@ export const physicalStyle={
   {id:'control',type:'fill',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'fill-color':['match',['get','id'],'gaul','#ad4d3d','narbo','#ad4d3d','italy','#b0a480','greece','#778994','sicilia','#778994','hispania','#778994','asia','#778994','syria','#778994','africa','#778994','#aa9c75'],'fill-opacity':['interpolate',['linear'],['zoom'],6,.30,7,.18,8.5,0]}},
   {id:'province-outline',type:'line',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'line-color':'#f1deb0','line-opacity':['interpolate',['linear'],['zoom'],6,.72,7,.4,8.5,0],'line-width':1.25}},
   {id:'sea-final',type:'fill',source:'ocean',paint:{'fill-color':'#2b626d','fill-opacity':['interpolate',['linear'],['zoom'],5.85,0,6.5,.1,7.5,1]}},
+  // Raster depths are clipped to the exact modern land mask during the offline
+  // build. The color is a geographic aid, not an ancient sounding chart.
+  {id:'sea-depth-close',type:'raster',source:'sea-depth-close',minzoom:7.5,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],7.5,0,8,.72],'raster-fade-duration':0}},
   // Sparse and fine coordinate grids orient the basin at their respective
   // scales; both end at the same modern sea mask.
   {id:'sea-graticule-minor',type:'line',source:'sea-graticule',maxzoom:6,filter:['==',['get','major'],false],paint:{'line-color':'#c8ddd1','line-width':.65,'line-opacity':['interpolate',['linear'],['zoom'],4,.25,5.5,.12,6,0],'line-dasharray':[2,5]}},
