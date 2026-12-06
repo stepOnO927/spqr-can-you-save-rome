@@ -21,6 +21,25 @@ const villages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(ent
 const cityVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralCityVillage);
 const independentVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralIndependentVillage);
 
+test('Hispanian generated frontier uses attested place and river only as geographic anchors',()=>{
+ const wilderness=generatedWildernessSites(31,new Set(['hispaniaN']))[0];
+ assert.equal(wilderness.contextSource,'https://assets.press.princeton.edu/B_ATLAS/BATL025_.pdf');
+ assert.match(wilderness.description[0],/Hiberus.*gameplay estimates/);
+ assert.equal(wilderness.historical,false);
+ const theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ let selected=null,absent=null;
+ for(let seed=1;seed<=512;seed++){
+  const polity=generatedLocalPolities(seed,'expert',theaters).find(entity=>entity.id==='generated:hispaniaN');
+  if(polity)selected??={seed,polity};else absent??=seed;
+  if(selected&&absent)break;
+ }
+ assert.ok(selected&&absent,'a historical anchor must not force a fictional polity into every campaign');
+ assert.equal(selected.polity.contextSource,'https://academic.oup.com/edited-volume/61673/chapter-abstract/548932028');
+ assert.match(selected.polity.description[0],/Ilerda.*fictional.*do not depict the Ilergetes/);
+ assert.equal(selected.polity.historical,false);
+ assert.deepEqual(generatedLocalPolities(selected.seed,'expert',theaters).find(entity=>entity.id===selected.polity.id),selected.polity);
+});
+
 test('Edessa vicinity is a seeded fictional candidate with distinct authority and sourced regional context',()=>{
  const id='generated:syria:edessa-vicinity',theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
  let selectedSeed=null,absentSeed=null,bothSeed=null;
