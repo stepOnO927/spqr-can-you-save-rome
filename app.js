@@ -204,7 +204,18 @@ function render(){
 }
 
 function acceptCampaign(loaded){state=loaded;stop();syncFinalizedProfile();chosenFaction=state.player;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0].id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;entryOpen=false;setupOpen=false;view=initialView(army(state,selectedArmy)?.region||selectedRegion);render()}
-function offerMigration(loaded){if(loaded.grandMap){acceptCampaign(loaded);return}const modal=document.createElement('div');modal.className='migration-backdrop';modal.innerHTML=`<section class="migration-dialog"><span>SPQR · SAVE COMPATIBILITY</span><h2>${lang==='zh'?'旧版战役存档':'Older campaign save'}</h2><p>${lang==='zh'?'这份存档使用22个大战区。转换会把每个旧战区的控制权、建筑、军队及地方状态映射到新的121个领土；人物、外交、情报与战史继续保留。旧文件不会被覆盖。你也可以在旧版地图继续游玩。':'This save uses 22 broad theaters. Conversion maps control, buildings, armies and local conditions into 121 territories while retaining characters, diplomacy, intelligence and battle history. The original file stays intact. You can also continue on the older map.'}</p><div><button id="migrate-now">${lang==='zh'?'转换为大战役地图':'CONVERT TO GRAND MAP'}</button><button id="keep-legacy">${lang==='zh'?'保留旧版地图':'KEEP LEGACY MAP'}</button></div></section>`;document.body.append(modal);modal.querySelector('#migrate-now').onclick=()=>{const converted=convertToGrandMap(structuredClone(loaded));converted.legacyRunId=loaded.legacyRunId||globalThis.crypto?.randomUUID?.();converted.startYear=loaded.startYear??loaded.year;converted.startMonth=loaded.startMonth??loaded.month;modal.remove();acceptCampaign(converted)};modal.querySelector('#keep-legacy').onclick=()=>{modal.remove();acceptCampaign(loaded)}}
+function offerMigration(loaded){
+ if(loaded.grandMap){acceptCampaign(loaded);return}
+ const oldCount=loaded.regions.length;
+ const description=lang==='zh'
+  ?`转换将把当前战役的${oldCount}个旧版大战区的控制权、建筑、军队及地方状态映射到新的121个领土；人物、外交、情报与战史继续保留。旧文件不会被覆盖。你也可以在旧版地图继续游玩。`
+  :`Conversion will map this campaign's ${oldCount} legacy theaters, including control, buildings, armies and local conditions, into 121 territories while retaining characters, diplomacy, intelligence and battle history. The original file stays intact. You can also continue on the older map.`;
+ const modal=document.createElement('div');modal.className='migration-backdrop';
+ modal.innerHTML=`<section class="migration-dialog"><span>SPQR · SAVE COMPATIBILITY</span><h2>${lang==='zh'?'旧版战役存档':'Older campaign save'}</h2><p>${description}</p><div><button id="migrate-now">${lang==='zh'?'转换为大战役地图':'CONVERT TO GRAND MAP'}</button><button id="keep-legacy">${lang==='zh'?'保留旧版地图':'KEEP LEGACY MAP'}</button></div></section>`;
+ document.body.append(modal);
+ modal.querySelector('#migrate-now').onclick=()=>{const converted=convertToGrandMap(structuredClone(loaded));converted.legacyRunId=loaded.legacyRunId||globalThis.crypto?.randomUUID?.();converted.startYear=loaded.startYear??loaded.year;converted.startMonth=loaded.startMonth??loaded.month;modal.remove();acceptCampaign(converted)};
+ modal.querySelector('#keep-legacy').onclick=()=>{modal.remove();acceptCampaign(loaded)};
+}
 function bindEntry(){
  const start=faction=>{const campaign=newGrandGame(faction);campaign.legacyScoutNote=loadProfile().purchases.includes('advisor-note');writeCurrentCampaign(localStorage,campaign);try{stageHandoff(sessionStorage,campaign,'atlas');location.assign('./map-lab/')}catch{acceptCampaign(campaign)}};
  document.querySelector('#entry-caesar').onclick=()=>start('caesar');document.querySelector('#entry-senate').onclick=()=>start('senate');document.querySelector('#entry-foreign').onclick=()=>start(document.querySelector('#entry-foreign-choice').value);

@@ -35,8 +35,15 @@ try{
  if(legacyRun){
   const old=JSON.parse(await readFile(resolve(root,'test/fixtures/legacy-pre-xiv-senate.json'),'utf8'));
   assert.equal(old.version,3);assert.equal(old.development,undefined);
+  await page.locator('#entry-lang').click();
   await page.locator('#entry-file').setInputFiles({name:'legacy-pre-xiv-senate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});
   await page.locator('.migration-dialog').waitFor();
+  assert.match(await page.locator('.migration-dialog').innerText(),new RegExp(`当前战役的${old.regions.length}个旧版大战区[\\s\\S]*121个领土`));
+  await page.reload();
+  await page.locator('#entry-lang').click();
+  await page.locator('#entry-file').setInputFiles({name:'legacy-pre-xiv-senate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});
+  await page.locator('.migration-dialog').waitFor();
+  assert.match(await page.locator('.migration-dialog').innerText(),new RegExp(`this campaign's ${old.regions.length} legacy theaters[\\s\\S]*121 territories`));
   await page.locator('#migrate-now').click();
   await page.locator('#open-atlas').click();
   actions.push({month:0,kind:'import historical pre-development save',oldRegions:old.regions.length});
