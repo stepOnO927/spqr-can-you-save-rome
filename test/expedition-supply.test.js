@@ -226,6 +226,13 @@ test('player can fund a multi-month sea reserve, then pause new shipments withou
   assert.equal(army.seaSupplyCargo.shipments.length,3);
   assert.equal(state.factions.senate.food,before.food-3*quote.food);
   assert.equal(state.factions.senate.treasury,before.treasury-3*quote.treasury);
+  const diverted=structuredClone(state),divertedArmy=diverted.armies.find(unit=>unit.id==='pompey');
+  divertedArmy.region='roma';
+  assert.equal(validPlayableCampaign(diverted),true,'paid cargo can remain in transit until the next supply tick after a move');
+  const restored=upgradeSave(diverted);restored.month++;
+  advanceExpeditionSupply(restored);
+  assert.equal(restored.armies.find(unit=>unit.id==='pompey').seaSupplyCargo.shipments.length,0);
+  assert.equal(restored.armies.find(unit=>unit.id==='pompey').seaSupplyCargo.lastLoss.reason,'army_moved');
   const paid={food:state.factions.senate.food,treasury:state.factions.senate.treasury};
   assert.equal(setSeaSupplyPlan(state,army.id,3,true).ok,true);
   for (let month=0;month<2;month++) {
