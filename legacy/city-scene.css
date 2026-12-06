@@ -10,9 +10,24 @@
  background:linear-gradient(90deg,#15221c45,transparent 28% 72%,#15221c3d);
 }
 .city-building.built{
- background:linear-gradient(155deg,#f2e5c9 0 47%,#b49b78 48% 100%);
- box-shadow:8px 9px 0 #40372d88,0 12px 18px #111a1599,0 0 0 3px #d9bb7545;
+ width:clamp(98px,9vw,132px);
+ height:clamp(88px,6.6vw,104px);
+ padding:0;
+ gap:0;
+ background:transparent;
+ border:0;
+ box-shadow:none;
+ transform:translate(-50%,-50%);
+ filter:drop-shadow(0 8px 5px #101d18b8);
 }
+.city-building.built::before{display:none}
+.city-building.built:hover{transform:translate(-50%,-57%) scale(1.08)}
+.city-building.built .building-icon{display:block;width:100%;height:72%;line-height:0;color:inherit}
+.city-miniature{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.city-building.built strong{position:relative;width:max-content;max-width:100%;padding:3px 7px 2px;color:#fff0cf;background:#20332de8;border:1px solid #caa76a;box-shadow:0 2px 5px #111b17a8;text-shadow:0 1px 1px #111;white-space:normal}
+.city-building.built small{margin-top:2px;color:#f8e1a9;text-shadow:0 1px 2px #13251d;font-weight:bold}
+.city-building.palace.built{top:5%}
+.city-building.court.built{top:19%}
 .city-building.foundation{
  background:#1d3028b8;
  border-color:#e5cc91;
@@ -24,7 +39,10 @@
 .city-watermark{text-shadow:0 2px 5px #101a17,0 0 9px #101a17}
 @media(max-width:750px){
  .city-ground{background-position:65% center;background-size:auto 100%}
- .city-building.built{box-shadow:4px 6px 0 #40372d88,0 8px 14px #111a1599}
+ .city-building.built{width:94px;height:86px}
+ .city-building.built .building-icon{height:65%}
+ .city-building.built strong{font-size:9px;line-height:1.05;padding:2px 4px}
+ .city-building.built small{font-size:7px}
  .city-building.palace{left:50%;top:7%}
  .city-building.temple{left:25%;top:20%}
  .city-building.court{left:72%;top:20%}

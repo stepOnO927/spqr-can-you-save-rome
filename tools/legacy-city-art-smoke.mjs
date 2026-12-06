@@ -22,6 +22,8 @@ try{
  await page.addInitScript(()=>{if(!localStorage.getItem('spqr-lang'))localStorage.setItem('spqr-lang','en');if(!localStorage.getItem('spqr-legacy-profile-v1'))localStorage.setItem('spqr-legacy-profile-v1',JSON.stringify({coins:2000,buildings:[],rewards:['founder-grant']}))});
  await page.goto('http://spqr.test/legacy/',{waitUntil:'domcontentloaded'});
  assert.ok((await page.locator('.city-ground').evaluate(el=>getComputedStyle(el).backgroundImage)).includes('republican-rome-city.webp'));
+ assert.equal(await page.locator('.city-building.built .city-miniature').count(),3,'The three starting buildings should appear as architecture');
+ assert.equal(await page.locator('.city-building.foundation .city-miniature').count(),0,'Unpurchased sites should remain foundations');
  await page.screenshot({path:resolve(output,'desktop-foundations.png')});
  await page.locator('#nav-shop').click();
  await page.locator('[data-buy="museum"]').click();
@@ -32,10 +34,12 @@ try{
  assert.equal(await page.evaluate(()=>window.scrollY),0,'returning to the city should show its title from the top');
  assert.equal(await page.locator('.city-building.museum.built').count(),1);
  assert.equal(await page.locator('.city-building.temple.built').count(),1);
+ assert.equal(await page.locator('.city-building.built .city-miniature').count(),5,'Purchases should visibly add buildings');
  await page.screenshot({path:resolve(output,'desktop-grown.png')});
  await page.reload({waitUntil:'domcontentloaded'});
  assert.equal(await page.locator('.city-building.museum.built').count(),1,'Purchased museum must remain on the city after reload');
  assert.equal(await page.locator('.city-building.temple.built').count(),1,'Purchased temple must remain on the city after reload');
+ assert.equal(await page.locator('.city-building.built .city-miniature').count(),5,'Building art must survive reload');
  await page.locator('#nav-lang').click();
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
  await page.setViewportSize({width:390,height:844});

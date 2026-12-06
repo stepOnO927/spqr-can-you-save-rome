@@ -41,6 +41,7 @@ try{
  assert.ok(grown.coins<10000&&grown.coins>0);
  await page.locator('#nav-city').click();
  assert.equal(await page.locator('.city-building.built').count(),12);
+ assert.equal(await page.locator('.city-building.built .city-miniature').count(),12,'Every owned site should add its distinct building to the city');
  await page.screenshot({path:resolve(output,'complete-city-desktop.png')});
  for(const id of ['curia','archive','arch','camp','museum','temple','circus','library','harbor','court','intelligence','palace']){
   await page.locator(`[data-building="${id}"]`).click();
@@ -62,6 +63,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.equal(await page.locator('.city-building.built').count(),12);
+ assert.equal(await page.locator('.city-building.built .city-miniature').count(),12,'The complete city should retain its architecture in Chinese on a phone');
  await page.screenshot({path:resolve(output,'complete-city-mobile-zh.png'),fullPage:true});
  await page.locator('[data-building="palace"]').click();
  assert.ok(await page.getByText('开始色萨利战役').count());
