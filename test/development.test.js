@@ -619,6 +619,8 @@ test('period engineering references name the checked source instead of only its 
  for(const [id,url] of [
   ['quarrying','https://oxrep.classics.ox.ac.uk/databases/stone_quarries_database/'],
   ['metal-extraction','https://oxrep.classics.ox.ac.uk/databases/mines_database/'],
+  ['public-square-planning','https://pompeiisites.org/en/pompeii-map/antiquarium/'],
+  ['administrative-building','https://pompeiisites.org/en/pompeii-map/antiquarium/'],
   ['supply-organization','https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html']
  ])assert.equal(MATERIALS.find(item=>item.id===id).source.url,url);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[0],/not an excavated barrack/);
@@ -629,6 +631,10 @@ test('period engineering references name the checked source instead of only its 
  assert.match(depot.context[0],/Afranius gathering grain at Ilerda.*not a standardized permanent depot/);
  assert.match(depot.context[1],/阿弗拉尼乌斯在伊莱尔达集中储粮.*不能证明存在统一的永久军需仓/);
  assert.doesNotMatch(depot.context.join(' '),/archaeolog|考古/);
+ for(const id of ['public-square-planning','administrative-building']){
+  const item=MATERIALS.find(x=>x.id===id);
+  assert.doesNotMatch(item.context.join(' '),/second-century BCE Comitium|前2世纪的民会场/);
+ }
  assert.match(developmentPanel(newGrandGame('senate'),'en','material'),/Caesar records bridges over the Sicoris/);
  assert.match(developmentPanel(newGrandGame('senate'),'zh','material'),/凯撒记载前49年西科里斯河上的桥梁/);
  assert.match(dam.context[0],/Murray tentatively dates.*Alyzia.*mid-fourth or third century BCE.*soon silted up.*original purpose remains debated/);
