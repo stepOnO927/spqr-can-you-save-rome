@@ -31,7 +31,7 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
       const label = document.createElement('strong'); label.textContent = `${recommended ? (zh ? '推荐 · ' : 'RECOMMENDED · ') : ''}${route.nodes.map(name).join(' → ')}`; row.append(label);
       const detail = document.createElement('p'); detail.textContent = `${statusText[route.status]} · ${zh ? '约' : 'about '}${route.brief?.marchSupply?.projectedMonths??route.months}${zh ? '个月' : ' months'}${route.seaCost ? ` · ${zh ? '预计海运' : 'estimated sea transport'} ${route.seaCost}` : ''}`; row.append(detail);
       const brief=route.brief;
-      const stagingInputs=[];
+      const stagingInputs=[],autoLoadInputs=[];
       if(brief){
         const dossier=document.createElement('details');dossier.className='route-brief';
         const summary=document.createElement('summary');summary.textContent=zh?'远征简报：目标、补给与风险':'EXPEDITION BRIEF: OBJECTIVE, SUPPLY & RISKS';dossier.append(summary);
@@ -41,7 +41,22 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         const supplyLabel={full:zh?'当前足额':'currently sufficient',depot:zh?'当前由仓库供粮':'currently fed by depot',village_support:zh?'当前由村落供粮':'currently fed by village',maritime_supply:zh?'当前有海运预算':'currently funded by sea',local_purchase:zh?'当前可就地采购':'currently locally funded',partial:zh?'当前不足':'currently strained',cut_off:zh?'当前中断':'currently cut off'};
         line(zh?'已知集结候选点':'Known staging candidates',brief.staging.length?brief.staging.map(point=>`${name(point.theater)} (${zh?'己方当前补给':'current own supply'}: ${supplyLabel[point.currentSupply]||point.currentSupply}; ${zh?'预计驻军人数':'projected troops'} ${point.projectedLoad.toLocaleString()} / ${zh?'当前容量':'current capacity'} ${point.currentCapacity.toLocaleString()}${point.kind==='depot'?`; ${zh?'仓库存粮':'depot food'} ${point.storedFood}`:''}; ${zh?'抵达时重新核实':'rechecked on arrival'})`).join(' · '):(zh?'未发现已整合战区或有粮仓库':'No integrated theater or stocked depot found'));
         const staging=brief.staging.filter(point=>route.nodes.slice(1,-1).includes(point.theater));
-        if(staging.length){const choices=document.createElement('fieldset');choices.className='route-staging';const legend=document.createElement('legend');legend.textContent=zh?'选择途中停靠据点（抵达后等待继续命令）':'Pause at staging points (resume by order after arrival)';choices.append(legend);for(const point of staging){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=point.theater;label.append(input,document.createTextNode(` ${name(point.theater)}${point.kind==='depot'?` · ${zh?'存粮':'food'} ${point.storedFood}`:''}`));choices.append(label);stagingInputs.push(input)}dossier.append(choices)}
+        if(staging.length){
+          const choices=document.createElement('fieldset');choices.className='route-staging';
+          const legend=document.createElement('legend');legend.textContent=zh?'选择途中停靠据点（抵达后等待继续命令）':'Pause at staging points (resume by order after arrival)';choices.append(legend);
+          for(const point of staging){
+            const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=point.theater;
+            label.append(input,document.createTextNode(` ${name(point.theater)}${point.kind==='depot'?` · ${zh?'存粮':'food'} ${point.storedFood}`:''}`));choices.append(label);stagingInputs.push(input);
+            if(point.depotId){
+              const refillLabel=document.createElement('label'),refill=document.createElement('input');refill.type='checkbox';refill.value=point.theater;refill.className='route-auto-load';
+              refillLabel.append(refill,document.createTextNode(zh?' 抵达时从己方仓库自动补满随军口粮（按当时库存）':' Auto-load march provisions from own depot on arrival (subject to stock)'));
+              refill.addEventListener('change',()=>{if(refill.checked)input.checked=true});
+              input.addEventListener('change',()=>{if(!input.checked)refill.checked=false});
+              choices.append(refillLabel);autoLoadInputs.push(refill);
+            }
+          }
+          dossier.append(choices);
+        }
         line(zh?'计划停靠战区':'Planned theater stops',brief.stops.map((stop,index)=>`${name(stop.theater)} (${brief.marchSupply?.legs?.[index]?.months??stop.months}${zh?'个月':' months'}${stop.sea?zh?'，海路':', sea':''}；${zh?'公布的基础补给上限':'published baseline capacity'} ${stop.baselineSupply.toLocaleString()})`).join(' → '));
         line(zh?'己方前沿据点':'Own forward outposts',brief.outposts.length?brief.outposts.map(post=>`${name(post.theater)} · ${post.entityId} (${zh?'等级':'level'} ${post.level}；${zh?'存粮':'stored food'} ${post.storedFood})`).join(' · '):(zh?'本路线没有己方据点':'No own outpost on this route'));
         const alongRoute=brief.outposts.filter(post=>route.nodes.slice(1).includes(post.theater));
@@ -90,7 +105,7 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         row.append(dossier);
       }
       const first = document.createElement('button'); first.textContent = zh ? `查看第一步：${name(route.firstStep)}` : `Inspect first step: ${name(route.firstStep)}`; first.onclick = () => onFirstStep(route.firstStep); row.append(first);
-      const start = document.createElement('button'); start.textContent = zh ? '按此路线远征' : 'START EXPEDITION'; start.disabled = !['legal', 'treaty', 'supply_risk'].includes(route.status) || route.legs.some(leg => !['legal', 'treaty'].includes(leg.status)); start.onclick = () => { const outcome = onStartExpedition(route.nodes,{stagingStops:stagingInputs.filter(input=>input.checked).map(input=>input.value)}); if (!outcome.ok) { const error = document.createElement('p'); error.textContent = zh ? '路线或军队状态已经变化，请重新比较路线。' : 'Route or army status changed; compare routes again.'; row.append(error); } }; row.append(start);
+      const start = document.createElement('button'); start.textContent = zh ? '按此路线远征' : 'START EXPEDITION'; start.disabled = !['legal', 'treaty', 'supply_risk'].includes(route.status) || route.legs.some(leg => !['legal', 'treaty'].includes(leg.status)); start.onclick = () => { const outcome = onStartExpedition(route.nodes,{stagingStops:stagingInputs.filter(input=>input.checked).map(input=>input.value),stagingAutoLoad:autoLoadInputs.filter(input=>input.checked).map(input=>input.value)}); if (!outcome.ok) { const error = document.createElement('p'); error.textContent = zh ? '路线或军队状态已经变化，请重新比较路线。' : 'Route or army state changed; compare routes again.'; row.append(error); } }; row.append(start);
       results.append(row);
     }
   };

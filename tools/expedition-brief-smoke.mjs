@@ -87,6 +87,35 @@ try{
  assert.equal(await page.locator('.expedition-staging-load').count(),0);
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+  const depot=state.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia');
+  depot.controller='caesar';depot.foothold={owner:'caesar',level:1,stockFood:12,project:null};
+  army.provisions=1;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ await page.locator('.route-planner select').selectOption('gaul');
+ await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+ await page.locator('.route-brief').first().locator('summary').click();
+ await page.locator('.route-choice').first().locator('.route-auto-load[value="narbo"]').check();
+ await page.locator('.route-choice').first().getByRole('button',{name:'START EXPEDITION'}).click();
+ assert.match(await page.locator('#command-detail').innerText(),/Auto-load from own depot on arrival: Narbonensis/);
+ await page.locator('#save').click();await page.locator('#load').click();
+ const autoPlan=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const autoArmy=autoPlan.armies.find(unit=>unit.id==='xiii');
+ assert.deepEqual(autoArmy.expedition.stagingAutoLoad,['narbo']);
+ assert.deepEqual(autoArmy.expedition.stagingStops,['narbo']);
+ for(let month=0;month<autoArmy.move.remaining;month++)await page.locator('#advance').click();
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ assert.match(await page.locator('#command-detail').innerText(),/At staging point; awaiting resume order/);
+ await page.locator('#save').click();
+ const autoResult=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(autoResult.armies.find(unit=>unit.id==='xiii').expedition.reason,'staging');
+ assert.ok(autoResult.armies.find(unit=>unit.id==='xiii').provisions>0);
+ assert.ok(autoResult.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id==='massilia').foothold.stockFood<12);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:newGame('caesar')}));
  });
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
