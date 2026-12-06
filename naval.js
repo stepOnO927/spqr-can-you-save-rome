@@ -1,5 +1,5 @@
 import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=15';
-import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=91';
+import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=99';
 import {officeOf} from './office-system.js';
 import {nationalBudget} from './national-budget.js?v=63';
 
@@ -343,11 +343,11 @@ function advanceTradeVoyages(s,log){
   sendTradeHome(s,v);
  }
 }
-export function merchantShipmentCapacity(s,route){
+export function merchantShipmentCapacity(s,route,tradeAdjustment=0){
  const destination=s.regions.find(r=>r.id===route.to);
  if(!destination)return 0;
  const buyer=destination.owner;
- return Math.min(SHIPS.merchant.capacity,route.volume+(activeEffects(s,buyer).navalTrade||0)+(s.development?.[buyer]?.knownMaterial?.includes('maritime-warehousing')?1:0)+navalJobEffect(s,buyer,'trade')+(destination.buildings?.includes('warehouse')?1:0));
+ return Math.min(SHIPS.merchant.capacity,route.volume+(activeEffects(s,buyer).navalTrade||0)+tradeAdjustment+(s.development?.[buyer]?.knownMaterial?.includes('maritime-warehousing')?1:0)+navalJobEffect(s,buyer,'trade')+(destination.buildings?.includes('warehouse')?1:0));
 }
 function dispatchTradeVoyage(s,route,log){
  const n=s.naval,from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to);if(!from||!to)return;

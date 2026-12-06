@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle,queueMission} from '../engine.js';
-import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
+import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,merchantPatronagePorts,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
 import {advanceNaval,merchantShipmentCapacity} from '../naval.js';
 import {illnessRisk,availableAgents,advanceOperations} from '../character-system.js';
 import {renderNavalPanel,tradeCard} from '../map-lab/naval-ui.js';
@@ -194,7 +194,7 @@ test('paid hardline diplomacy changes only the responder’s estimated strength 
 });
 
 test('national idea loyalty settles quarterly in every owned territory, including after a save reload',()=>{
- for(const [ideaId,expected] of [['public-legal-reference',2],['merchant-patronage',-1]]){
+ for(const [ideaId,expected] of [['public-legal-reference',2]]){
   const policy=newGame('senate');policy.wars=[];policy.factions.senate.treasury=500;
   const control=upgradeSave(JSON.parse(JSON.stringify(policy)));
   const idea=IDEAS.find(item=>item.id===ideaId);
@@ -519,6 +519,32 @@ test('research tree shows the current treasury runway before the player spends',
   assert.match(developmentPanel(s,'en',branch),new RegExp(`Treasury before research ${cash}¤[\\s\\S]*Projected monthly balance ${net}¤[\\s\\S]*funds last about ${months} months[\\s\\S]*Research costs are paid now`));
   assert.match(developmentPanel(s,'zh',branch),new RegExp(`研究前国库 ${cash}¤[\\s\\S]*预计每月收支 ${net}¤[\\s\\S]*资金约可维持 ${months}个月[\\s\\S]*研究费立即扣除`));
  }
+});
+
+test('merchant patronage strains only participating destination ports and previews capped cargo',()=>{
+ const policy=newGrandGame('senate');policy.wars=[];policy.naval.pirates=[];
+ for(const route of policy.naval.routes)route.pausedBy=route.id==='africa-sicily'?[]:['senate'];
+ const control=upgradeSave(JSON.parse(JSON.stringify(policy)));
+ const d=development(policy,'senate');d.knownIdeas.push('merchant-patronage');d.slots.economy[0]='merchant-patronage';
+ const ports=merchantPatronagePorts(policy,'senate');assert.deepEqual([...ports],['sicilia']);
+ const owned=policy.regions.filter(r=>r.owner==='senate');
+ for(const site of owned){site.loyalty=50;site.civicSatisfaction=50;const same=control.regions.find(r=>r.id===site.id);same.loyalty=50;same.civicSatisfaction=50}
+ assert.equal(merchantShipmentCapacity(policy,policy.naval.routes.find(r=>r.id==='africa-sicily')),3);
+ assert.match(ideasPanel(policy,'en'),/1 destination port on unpaused routes; the policy can raise planned loading on 1 of 1 inbound route/);
+ assert.match(ideasPanel(policy,'zh'),/当前有 1 处目的港参与未暂停海路；1 条抵港航线中，1 条的计划装载量还能增加/);
+ for(let i=0;i<2;i++){tick(policy);tick(control)}
+ const restored=upgradeSave(JSON.parse(JSON.stringify(policy)));tick(restored);tick(control);
+ for(const site of owned){const actual=restored.regions.find(r=>r.id===site.id).loyalty,expected=control.regions.find(r=>r.id===site.id).loyalty-(site.id==='sicilia'?1:0);assert.equal(actual,expected,`${site.id} must not inherit a port-only political cost`)}
+ for(const route of restored.naval.routes)route.pausedBy=['senate'];
+ assert.deepEqual([...merchantPatronagePorts(restored,'senate')],[]);
+ assert.match(ideasPanel(restored,'en'),/0 destination ports on unpaused routes; the policy can raise planned loading on 0 of 0 inbound routes/);
+ restored.naval.routes.find(route=>route.id==='africa-sicily').pausedBy=[];
+ restored.development.senate.slots.government[0]='maritime-administration';
+ restored.development.senate.slots.diplomacy[0]='commercial-treaties';
+ const capped=restored.naval.routes.find(route=>route.id==='africa-sicily');
+ assert.equal(merchantShipmentCapacity(restored,capped),4);
+ assert.equal(merchantShipmentCapacity(restored,capped,-1),4);
+ assert.match(ideasPanel(restored,'en'),/1 destination port on unpaused routes; the policy can raise planned loading on 0 of 1 inbound route/);
 });
 
 test('every building reference has a distinct drawing and names its cited historical source',()=>{
