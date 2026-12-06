@@ -51,6 +51,7 @@
 /* Neutral operational limits should not look like another positive bonus. */
 .dev-effect.caveat{background:#e7e1d2;color:#4d554b}
 .dev-effects details.dev-effect{flex-basis:100%;max-width:100%;line-height:1.45;overflow-wrap:anywhere}.dev-effects details.dev-effect summary{cursor:pointer;font-weight:700}.dev-effects details.dev-effect[open] summary{margin-bottom:4px}
+.dev-active-summary{margin:8px 0 12px;border:1px solid #a89270;background:#e8dcc1;color:#493724}.dev-active-summary>summary{padding:8px 10px;cursor:pointer;font:700 12px/1.4 Georgia,'Noto Serif SC',serif}.dev-active-summary>summary:focus-visible{outline:2px solid #795439;outline-offset:2px}.dev-active-summary>.dev-effects{margin:0;padding:0 8px 8px}
 
 /* The atlas uses a dark selection panel; construction costs must remain legible there. */
 .selection .dev-build-row b{color:#f4e6c8}
