@@ -1,6 +1,6 @@
 import {ROUTES,REGIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
-import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {militaryAccessStatus,charterExitAllowed} from './border-access.js?v=world-main-merge-1';
 import {armyExpeditionSupply} from './expedition-supply.js';
 import {footholdConnected} from './foothold.js';
 import {estimateMarchEdge,marchEdge,MARCH_CONFIG} from './march-geography.js';
@@ -36,18 +36,20 @@ function connectedHomeBase(state,actor,nodes){
  return null;
 }
 
-function legFor(state, actor, army, theaterId, edge) {
+function legFor(state, actor, army, fromId, theaterId, destination, edge) {
   const theater = state.regions.find(region => region.id === theaterId);
   const report = reportedControl(state, actor, theaterId);
   const knownOwner = report?.owner ?? null;
   const access = militaryAccessStatus(state, actor, theaterId, knownOwner);
+  const charterBoundary = !charterExitAllowed(state, actor, fromId, theaterId)
+    || access.basis === 'outpost_charter' && theaterId !== destination;
   // Only the published scenario capacity is usable for a distant estimate.
   // A foreign theater's current improvements and stores may be undiscovered.
   const supplyRisk = state.factions[actor].food < 10 || army.men > (openingSupply.get(theaterId) || 0) * 1000;
   const months = (edge.sea ? 3 : 1) + (['hills', 'desert'].includes(theater.terrain) ? 1 : 0);
   return {
-    from: army.region, to: theaterId, sea: edge.sea, months,
-    reportedOwner: knownOwner, status: !access.allowed ? 'requires_permission' :
+    from: fromId, to: theaterId, sea: edge.sea, months,
+    reportedOwner: knownOwner, status: !access.allowed || charterBoundary ? 'requires_permission' :
       access.basis === 'unconfirmed' ? 'unconfirmed' :
       ['treaty', 'limited_treaty'].includes(access.basis) ? 'treaty' : 'legal',
     supplyRisk, supportUnconfirmed:knownOwner!==actor
@@ -152,8 +154,7 @@ export function planRoutes(state, armyId, destination, {maxSteps = 24, limit = 3
     if (path.legs.length >= maxSteps) continue;
     for (const edge of graph.get(current) || []) {
       if (!knownIds.has(edge.to) || path.nodes.includes(edge.to)) continue;
-      const leg = legFor(state, army.owner, army, edge.to, edge);
-      leg.from = current;
+      const leg = legFor(state, army.owner, army, current, edge.to, destination, edge);
       const penalty = leg.status === 'requires_permission' ? 15 : leg.status === 'unconfirmed' ? 8 : leg.sea ? 2 : 0;
       queue.push({nodes: [...path.nodes, edge.to], legs: [...path.legs, leg], score: path.score + leg.months + penalty + (leg.supplyRisk ? 4 : 0)});
     }

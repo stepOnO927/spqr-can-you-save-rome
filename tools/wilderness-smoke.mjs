@@ -145,12 +145,31 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/Isolated depot/);
  await page.locator('#save').click();await page.locator('#load').click();
  const charterSave=await page.evaluate(async()=>{
-  const [{footholdSupplyRoute},{localEntity}]=await Promise.all([import('/foothold.js'),import('/local-polities.js')]);
+  const [{footholdSupplyRoute},{localEntity},{planRoutes},{previewMarch,previewRoute,startExpedition,resumeExpedition},{proposeAgreement}]=await Promise.all([
+   import('/foothold.js'),import('/local-polities.js'),import('/route-planner.js'),
+   import('/engine.js?v=world-main-merge-1'),import('/agreements.js?v=world-main-merge-1')]);
   const state=JSON.parse(localStorage.getItem('spqr-save-1'));
+  const actor=state.player,army=state.armies.find(item=>item.owner===actor),route=['narbo','hispaniaN','hispaniaS'];
+  const direct=planRoutes(state,army.id,'hispaniaS').routes.find(item=>item.nodes.join('|')===route.join('|'));
+  const blocked={site:previewRoute(state,army.id,['hispaniaN']).ok,route:previewRoute(state,army.id,['hispaniaS']).ok,
+   status:direct?.status,expedition:startExpedition(state,army.id,route).ok};
+  army.region='hispaniaN';
+  const home=previewMarch(state,army.id,'narbo').ok,far=previewMarch(state,army.id,'hispaniaS').ok;
+  army.expedition={destination:'hispaniaS',nodes:route,nextIndex:1,status:'paused',reason:'permission'};
+  const savedOrder=resumeExpedition(state,army.id).expedition.reason;
+  army.region='narbo';army.expedition=null;
+  state.relations[[actor,'senate'].sort().join(':')]=70;
+  const treaty=proposeAgreement(state,actor,'senate','military_access',{
+   access:{permittedParty:actor,permittedTerritories:['hispaniaN']}}).ok;
+  const treatyRoute=previewRoute(state,army.id,['hispaniaS']).ok;
   return {charter:localEntity(state,'generated-wilderness:hispaniaN').wilderness.charter,
-   farRoute:footholdSupplyRoute(state,'generated-independent-village:hispaniaS',state.player)};
+   farRoute:footholdSupplyRoute(JSON.parse(localStorage.getItem('spqr-save-1')),'generated-independent-village:hispaniaS',actor),
+   blocked,home,far,savedOrder,treaty,treatyRoute};
  });
  assert.ok(charterSave.charter);assert.equal(charterSave.farRoute,null);
+ assert.deepEqual(charterSave.blocked,{site:true,route:false,status:'requires_permission',expedition:false});
+ assert.equal(charterSave.home,true);assert.equal(charterSave.far,false);assert.equal(charterSave.savedOrder,'permission');
+ assert.equal(charterSave.treaty,true);assert.equal(charterSave.treatyRoute,true);
  assert.deepEqual(errors,[]);
- console.log('Built Map Lab preserves hidden frontier details; site charters supply their own camps without opening through corridors, while paid AI outposts and isolated withdrawals survive saves.');
+ console.log('Built Map Lab preserves hidden frontier details; site charters admit their own camps but cannot become convoy or army corridors, while signed military access enables passage and saved orders recheck it.');
 }finally{await browser.close()}
