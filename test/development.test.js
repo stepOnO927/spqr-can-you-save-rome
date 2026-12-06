@@ -617,8 +617,8 @@ test('period engineering references name the checked source instead of only its 
  assert.equal(road.source.url,'https://www.parcoarcheologicoappiaantica.it/il-parco/storia/lappia-ieri/regina-viarum/');
  assert.equal(MATERIALS.find(x=>x.id==='stone-fortification').source.url,'https://alesia.com/archeologie/');
  for(const [id,url] of [
-  ['quarrying','https://oxrep.site.ox.ac.uk/stone-quarries-database'],
-  ['metal-extraction','https://oxrep.site.ox.ac.uk/mines-database'],
+  ['quarrying','https://oxrep.classics.ox.ac.uk/databases/stone_quarries_database/'],
+  ['metal-extraction','https://oxrep.classics.ox.ac.uk/databases/mines_database/'],
   ['supply-organization','https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html']
  ])assert.equal(MATERIALS.find(item=>item.id===id).source.url,url);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[0],/not an excavated barrack/);
