@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle,queueMission} from '../engine.js';
-import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,merchantPatronagePorts,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense} from '../development.js';
+import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,merchantPatronagePorts,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense,knowledgePurchaseTerms} from '../development.js';
 import {advanceNaval,merchantShipmentCapacity} from '../naval.js';
 import {illnessRisk,availableAgents,advanceOperations} from '../character-system.js';
 import {renderNavalPanel,tradeCard} from '../map-lab/naval-ui.js';
@@ -2707,6 +2707,33 @@ test('knowledge trade transfers knowledge after travel, never constructs or adop
   months(s,2);assert.equal(activeEffects(s,'caesar').culturalAccommodation,1);
   s.relations['caesar:egypt']=-20;
   assert.equal(knowledgeTrade(s,'caesar','egypt','material','water-control').ok,false);
+});
+
+test('neutral-court knowledge purchase shows and pays the dearer three-month terms',()=>{
+ const s=newGrandGame('caesar'),item=MATERIALS.find(x=>x.id==='water-control');
+ s.relations['caesar:egypt']=5;s.factions.caesar.treasury=300;
+ assert.deepEqual(knowledgePurchaseTerms(item,5),{price:38,months:3,negotiated:true});
+ assert.deepEqual(knowledgePurchaseTerms(item,20),{price:31,months:2,negotiated:false});
+ assert.match(developmentPanel(s,'en','material'),/Negotiated purchase · 38¤ \/ 3m/);
+ assert.match(developmentPanel(s,'zh','material'),/议价购入 · 38¤ \/ 3月/);
+ const buyer=s.factions.caesar.treasury,seller=s.factions.egypt.treasury;
+ const order=knowledgeTrade(s,'caesar','egypt','material','water-control');
+ assert.deepEqual(order,{ok:true,price:38,months:3,negotiated:true});
+ assert.equal(s.factions.caesar.treasury,buyer-38);
+ assert.equal(s.factions.egypt.treasury,seller+Math.round(38*.7));
+ assert.equal(development(s,'caesar').trade[0].remaining,3);
+ advanceDevelopment(s);advanceDevelopment(s);
+ assert.equal(development(s,'caesar').knownMaterial.includes('water-control'),false);
+ const restored=upgradeSave(structuredClone(s));
+ advanceDevelopment(restored);
+ assert.equal(development(restored,'caesar').knownMaterial.includes('water-control'),true);
+ assert.equal(restored.factions.caesar.treasury,buyer-38,'delivery must not charge a second time');
+ const poor=newGrandGame('caesar');poor.relations['caesar:egypt']=5;poor.factions.caesar.treasury=37;
+ assert.match(developmentPanel(poor,'en','material'),/data-trade-seller="egypt"[^>]*data-trade-id="water-control"[^>]*disabled[^>]*>Negotiated purchase · 38¤ \/ 3m<\/button>/);
+ assert.equal(knowledgeTrade(poor,'caesar','egypt','material','water-control').reason,'treasury');
+ assert.equal(poor.factions.caesar.treasury,37);
+ const friendly=newGrandGame('caesar');friendly.relations['caesar:egypt']=20;
+ assert.match(developmentPanel(friendly,'en','material'),/Purchase · 31¤ \/ 2m/);
 });
 
 test('old saves gain development without losing territory, and AI participates through 36 months',()=>{

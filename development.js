@@ -511,6 +511,12 @@ export function knowledgeTransitStatus(s,owner,trade){
   return knowledgeCorridor(s,trade.seller,owner)?'open':'route';
 }
 export const KNOWLEDGE_BLOCKED_LIMIT=12;
+// A merely neutral court will trade, but requires a dearer, slower agreement.
+// Both sides see these terms before the order is placed; no private fact is read.
+export function knowledgePurchaseTerms(item,relation){
+ const negotiated=relation>=0&&relation<15;
+ return {price:Math.max(negotiated?20:16,Math.round(item.cost*(negotiated?1.6:1.3))),months:negotiated?3:2,negotiated};
+}
 export function knowledgeTrade(s,buyer,seller,branch,id){
   initializeDevelopment(s);
   if(seller===s.player&&buyer!==s.player)return {ok:false,reason:'consent'};
@@ -523,10 +529,10 @@ export function knowledgeTrade(s,buyer,seller,branch,id){
   const relation=s.relations[[buyer,seller].sort().join(':')]||0;
   if(relation<0)return {ok:false,reason:'relations'};
   if(strategicKnowledge.has(id)&&relation<30)return {ok:false,reason:'strategic'};
-  const price=Math.max(16,Math.round(item.cost*1.3));
+  const {price,months,negotiated}=knowledgePurchaseTerms(item,relation);
   if(buyerFaction.treasury<price)return {ok:false,reason:'treasury'};
   buyerFaction.treasury-=price;sellerFaction.treasury+=Math.round(price*.7);
-  bd.trade.push({seller,branch,id,remaining:2});return {ok:true,price};
+  bd.trade.push({seller,branch,id,remaining:months});return {ok:true,price,months,negotiated};
 }
 export function sellKnowledge(s,seller,buyer,branch,id){
  initializeDevelopment(s);const source=s.development[seller],recipient=s.development[buyer],key=branch==='material'?'knownMaterial':branch==='idea'?'knownIdeas':null,item=(branch==='material'?MATERIALS:branch==='idea'?IDEAS:[]).find(x=>x.id===id);
