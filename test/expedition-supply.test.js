@@ -11,9 +11,10 @@ test('a hostile border army buys limited local supply, while deeper isolation ca
   assert.equal(armyExpeditionSupply(state, army).status, 'full');
   army.region = 'italiaN';
   assert.equal(armyExpeditionSupply(state, army).status, 'local_purchase');
-  const treasury = state.factions.caesar.treasury;
+  const treasury = state.factions.caesar.treasury, rations = state.markets.regions.italiaN.goods.provisions.stock;
   advanceExpeditionSupply(state);
   assert.equal(state.factions.caesar.treasury, treasury - 3);
+  assert.equal(state.markets.regions.italiaN.goods.provisions.stock, rations - 2);
   assert.equal(army.men, 7200);
   army.region = 'roma';
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
@@ -27,6 +28,31 @@ test('a hostile border army buys limited local supply, while deeper isolation ca
   assert.equal(army.expeditionSupply.strainMonths, 2);
   assert.equal(upgradeSave(JSON.parse(JSON.stringify(state))).armies.find(unit => unit.id === 'xiii').expeditionSupply.status, 'cut_off');
   assert.equal(startupDiagnostics(state).warnings.length, 0);
+});
+
+test('frontier purchases spend real local rations and stop when the market is empty', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
+  army.region = 'italiaN';
+  const market = state.markets.regions.italiaN.goods.provisions;
+  assert.equal(market.stock, 2);
+  const first = armyExpeditionSupply(state, army);
+  assert.deepEqual({status: first.status, food: first.food, treasury: first.treasury}, {status: 'local_purchase', food: 2, treasury: 3});
+  advanceExpeditionSupply(state);
+  assert.equal(market.stock, 0);
+  assert.equal(upgradeSave(structuredClone(state)).markets.regions.italiaN.goods.provisions.stock, 0);
+  const cash = state.factions.caesar.treasury;
+  state.month++;
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'cut_off');
+  assert.equal(state.factions.caesar.treasury, cash);
+  assert.equal(market.stock, 0);
+  market.stock = 2;
+  state.month++;
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'local_purchase');
+  assert.equal(market.stock, 0);
+  assert.equal(state.factions.caesar.treasury, cash - 3);
 });
 
 test('a connected forward depot spends finite food on an oversized field army', () => {
