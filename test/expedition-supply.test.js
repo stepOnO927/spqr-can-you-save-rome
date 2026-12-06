@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, upgradeSave, previewMarch, moveArmy, tick} from '../engine.js';
-import {armyExpeditionSupply, advanceExpeditionSupply} from '../expedition-supply.js';
+import {armyExpeditionSupply, advanceExpeditionSupply, setSeaSupplyPlan, validSeaSupplyPlan} from '../expedition-supply.js';
 import {localEntity} from '../local-polities.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
@@ -205,6 +205,62 @@ test('a lost staging guard blocks paid cargo and the shipment is lost after thre
   assert.equal(validPlayableCampaign(corrupted), false);
   assert.throws(() => upgradeSave(structuredClone(corrupted)), /Invalid sea supply cargo/);
   assert.ok(startupDiagnostics(corrupted).warnings.some(item => item.code === 'invalid-sea-supply-cargo'));
+});
+
+test('player can fund a multi-month sea reserve, then pause new shipments without stopping cargo', () => {
+  const state = newGame('senate'), army = state.armies.find(unit => unit.id === 'pompey');
+  army.region = 'hispaniaS';state.regions.find(place => place.id === 'hispaniaS').administrativeStatus = 'occupied';
+  state.regions.find(place => place.id === 'hispaniaN').owner = 'caesar';
+  for (const id of ['sicilia','africa']) {
+    state.regions.find(place => place.id === id).administrativeStatus = 'occupied';
+    state.armies.push({...army,id:`reserve-guard-${id}`,region:id,men:1500,move:null,siege:null});
+  }
+  state.factions.senate.food=100;state.factions.senate.treasury=200;
+  const quote = armyExpeditionSupply(state,army);
+  assert.equal(quote.status,'maritime_supply');assert.equal(quote.seaRoute.length,4);
+  assert.equal(setSeaSupplyPlan(state,army.id,3).ok,true);
+  assert.equal(setSeaSupplyPlan(state,army.id,4).ok,false);
+  for (const other of state.armies) if(other!==army) other.expeditionSupply={status:'full',strainMonths:0,year:state.year,month:state.month};
+  const before={food:state.factions.senate.food,treasury:state.factions.senate.treasury};
+  advanceExpeditionSupply(state);
+  assert.equal(army.seaSupplyCargo.shipments.length,3);
+  assert.equal(state.factions.senate.food,before.food-3*quote.food);
+  assert.equal(state.factions.senate.treasury,before.treasury-3*quote.treasury);
+  const paid={food:state.factions.senate.food,treasury:state.factions.senate.treasury};
+  assert.equal(setSeaSupplyPlan(state,army.id,3,true).ok,true);
+  for (let month=0;month<2;month++) {
+    state.month++;
+    for (const other of state.armies) if(other!==army) other.expeditionSupply={status:'full',strainMonths:0,year:state.year,month:state.month};
+    advanceExpeditionSupply(state);
+    assert.deepEqual({food:state.factions.senate.food,treasury:state.factions.senate.treasury},paid);
+  }
+  assert.equal(army.seaSupplyCargo.shipments.length,0);
+  assert.equal(army.seaSupplyCargo.stockFood,quote.food*2);
+  assert.equal(validPlayableCampaign(state),true);
+  assert.equal(upgradeSave(structuredClone(state)).armies.find(unit=>unit.id==='pompey').seaSupplyPlan.paused,true);
+  const corrupt=structuredClone(state);corrupt.armies.find(unit=>unit.id==='pompey').seaSupplyPlan.reserveMonths=99;
+  assert.equal(validSeaSupplyPlan(corrupt.armies.find(unit=>unit.id==='pompey')),false);
+  assert.equal(validPlayableCampaign(corrupt),false);
+  assert.throws(()=>upgradeSave(corrupt),/Invalid sea supply plan/);
+  assert.ok(startupDiagnostics(corrupt).warnings.some(item=>item.code==='invalid-sea-supply-plan'));
+});
+
+test('hard AI uses the same bounded reserve rule when it can fund a guarded long route', () => {
+  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='pompey');state.difficulty='hard';
+  army.region='hispaniaS';state.regions.find(place=>place.id==='hispaniaS').administrativeStatus='occupied';
+  state.regions.find(place=>place.id==='hispaniaN').owner='caesar';
+  for(const id of ['sicilia','africa']){
+    state.regions.find(place=>place.id===id).administrativeStatus='occupied';
+    state.armies.push({...army,id:`ai-reserve-guard-${id}`,region:id,men:1500,move:null,siege:null});
+  }
+  state.factions.senate.food=100;state.factions.senate.treasury=200;
+  const quote=armyExpeditionSupply(state,army);assert.equal(quote.status,'maritime_supply');
+  for(const other of state.armies)if(other!==army)other.expeditionSupply={status:'full',strainMonths:0,year:state.year,month:state.month};
+  const before=state.factions.senate.treasury;advanceExpeditionSupply(state);
+  assert.deepEqual(army.seaSupplyPlan,{reserveMonths:2,paused:false});
+  assert.equal(army.seaSupplyCargo.shipments.length,2);
+  assert.equal(state.factions.senate.treasury,before-quote.treasury*2);
+  assert.equal(validPlayableCampaign(state),true);
 });
 
 test('a strained field army takes longer to march and the preview matches its order', () => {
