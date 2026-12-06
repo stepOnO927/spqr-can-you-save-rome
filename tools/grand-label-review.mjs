@@ -14,13 +14,22 @@ page.on('pageerror',error=>errors.push(error.message));
 const collisions=async()=>page.evaluate(()=>{
  const rect=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}};
  const overlap=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
- const labels=[...document.querySelectorAll('.grand-region-label')].map(el=>({name:el.textContent,box:rect(el)}));
+ const labels=[...document.querySelectorAll('.grand-region-label')].filter(el=>el.getBoundingClientRect().width>0).map(el=>({name:el.textContent,box:rect(el)}));
  const units=[...document.querySelectorAll('#map-svg .unit')].map(el=>({name:el.getAttribute('data-army'),box:rect(el)}));
  return labels.flatMap(label=>units.filter(unit=>overlap(label.box,unit.box)).map(unit=>[label.name,unit.name]));
 });
 const waterLabels=async()=>page.evaluate(()=>{
  const coast=document.querySelector('#landclip path');
- return [...document.querySelectorAll('.grand-region-label')].filter(el=>!coast.isPointInFill(new DOMPoint(Number(el.getAttribute('x')),Number(el.getAttribute('y'))-4))).map(el=>el.textContent);
+ return [...document.querySelectorAll('.grand-region-label')].filter(el=>el.getBoundingClientRect().width>0&&!coast.isPointInFill(new DOMPoint(Number(el.getAttribute('x')),Number(el.getAttribute('y'))-4))).map(el=>el.textContent);
+});
+const macroLabels=async()=>page.evaluate(()=>{
+ const labels=[...document.querySelectorAll('.grand-region-label')],visible=labels.filter(el=>el.getBoundingClientRect().width>0);
+ const misplaced=visible.filter(el=>{
+  if(!el.dataset.macro)return false;
+  const box=el.getBBox(),point=new DOMPoint(box.x+box.width/2,box.y+box.height*.55);
+  return ![...document.querySelectorAll('.grand-area')].filter(path=>path.dataset.macro===el.dataset.macro).some(path=>path.isPointInFill(point));
+ }).map(el=>el.dataset.macro);
+ return {visible:visible.length,total:labels.length,misplaced};
 });
 const placeCollisions=async()=>page.evaluate(()=>{
  const map=document.querySelector('#map-svg').getBoundingClientRect();
@@ -55,16 +64,38 @@ try{
  assert.equal(await label.evaluate(el=>getComputedStyle(el).strokeWidth),'2px');
  const englishCollisions=await collisions();
  const englishWater=await waterLabels();
+ const englishMacro=await macroLabels();
  assert.deepEqual(englishCollisions,[]);
  assert.deepEqual(englishWater,[]);
+ assert.deepEqual(englishMacro.misplaced,[]);
+ assert.ok(englishMacro.visible>=15,`too few geographic titles: ${JSON.stringify(englishMacro)}`);
  await page.screenshot({path:resolve(output,'english.png')});
+ await page.locator('#map-east').click();
+ assert.deepEqual(await collisions(),[],'eastern names must not cover army markers');
+ assert.deepEqual(await waterLabels(),[],'eastern names must not appear at sea');
+ const easternMacro=await macroLabels();
+ assert.deepEqual(easternMacro.misplaced,[],'eastern names must remain within their geographic theater');
+ assert.ok(easternMacro.visible>=3,`too few eastern geographic titles: ${JSON.stringify(easternMacro)}`);
+ await page.screenshot({path:resolve(output,'english-east.png')});
+ await page.locator('#map-east').click();
  await page.locator('#lang').click();
  assert.ok((await label.textContent()).length>0);
  const chineseCollisions=await collisions();
  const chineseWater=await waterLabels();
+ const chineseMacro=await macroLabels();
  assert.deepEqual(chineseCollisions,[]);
  assert.deepEqual(chineseWater,[]);
+ assert.deepEqual(chineseMacro.misplaced,[]);
+ assert.ok(chineseMacro.visible>=15,`too few Chinese geographic titles: ${JSON.stringify(chineseMacro)}`);
  await page.screenshot({path:resolve(output,'chinese.png')});
+ await page.locator('#map-east').click();
+ assert.deepEqual(await collisions(),[]);
+ assert.deepEqual(await waterLabels(),[]);
+ const easternChineseMacro=await macroLabels();
+ assert.deepEqual(easternChineseMacro.misplaced,[]);
+ assert.ok(easternChineseMacro.visible>=3,`too few Chinese eastern titles: ${JSON.stringify(easternChineseMacro)}`);
+ await page.screenshot({path:resolve(output,'chinese-east.png')});
+ await page.locator('#map-east').click();
  await page.locator('#terrain-map').click();
  assert.deepEqual(await collisions(),[]);
  assert.deepEqual(await waterLabels(),[]);
@@ -91,7 +122,7 @@ try{
  }
  if(await page.locator('[data-dismiss-alert]').count())await page.locator('[data-dismiss-alert]').click();
  await page.screenshot({path:resolve(output,'chinese-six-months.png')});
- const layoutTimings=await page.evaluate(async()=>{const {avoidGrandLabelCollisions}=await import('/map-label-layout.js?v=3'),svg=document.querySelector('#map-svg'),times=[];for(let i=0;i<5;i++){const start=performance.now();avoidGrandLabelCollisions(svg);times.push(Math.round((performance.now()-start)*10)/10)}return times});
- console.log(JSON.stringify({errors,output,englishCollisions,chineseCollisions,englishWater,chineseWater,layoutTimings}));
+ const layoutTimings=await page.evaluate(async()=>{const {avoidGrandLabelCollisions}=await import('/map-label-layout.js?v=4'),svg=document.querySelector('#map-svg'),times=[];for(let i=0;i<5;i++){const start=performance.now();avoidGrandLabelCollisions(svg);times.push(Math.round((performance.now()-start)*10)/10)}return times});
+ console.log(JSON.stringify({errors,output,englishCollisions,chineseCollisions,englishWater,chineseWater,englishMacro,chineseMacro,easternMacro,easternChineseMacro,layoutTimings}));
  if(errors.length)process.exitCode=1;
 }finally{await browser.close()}

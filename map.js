@@ -125,8 +125,8 @@ function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,re
  const byId=Object.fromEntries(s.regions.map(r=>[r.id,r]));
  const compact=view[2]/view[3]<.65;
  const labelCandidates=compact&&view[2]>=180?GRAND_SITES.filter(x=>x.id===x.macro||x.terrain==='urban'):view[2]<450?GRAND_SITES:view[2]<850?GRAND_SITES.filter(x=>x.id===x.macro||x.terrain==='urban'):[];
- const visibleLabels=[...new Map([...labelCandidates,GRAND_SITES.find(site=>site.id===selectedRegion)].filter(Boolean).map(site=>[site.id,site])).values()];
- const fills=grandShapes.map(f=>{const r=byId[f.properties.id];if(!r)return '';const color=mode==='terrain'?terrain[r.terrain]:colors[r.owner]||'#968d77',texture={hills:'hill-contours',forest:'forest-dots',desert:'desert-dots'}[r.terrain]||null;return `<path data-map-group="${r.id}" class="map-area grand-area ${r.id===selectedRegion?'selected':''} ${reachable.includes(r.id)?'reachable':''} ${recentChanges.includes(r.id)?'changed':''}" d="${f.path}" fill="${color}" fill-opacity="${mode==='terrain'?(r.id===selectedRegion?.16:.08):r.id===selectedRegion?.62:.38}" fill-rule="evenodd"><title>${escape(historicalSiteName(r.id,s.year,lang,r.name))} · ${escape(f.properties.boundary)}</title></path>${texture?`<path d="${f.path}" fill="url(#${texture})" fill-rule="evenodd" opacity="${mode==='terrain'?.03:.07}" pointer-events="none"/>`:''}`}).join('');
+ const visibleLabels=[...new Map([...labelCandidates,GRAND_SITES.find(site=>site.id==='roma'),GRAND_SITES.find(site=>site.id===selectedRegion)].filter(Boolean).map(site=>[site.id,site])).values()];
+ const fills=grandShapes.map(f=>{const r=byId[f.properties.id];if(!r)return '';const color=mode==='terrain'?terrain[r.terrain]:colors[r.owner]||'#968d77',texture={hills:'hill-contours',forest:'forest-dots',desert:'desert-dots'}[r.terrain]||null;return `<path data-map-group="${r.id}" data-macro="${r.macro}" class="map-area grand-area ${r.id===selectedRegion?'selected':''} ${reachable.includes(r.id)?'reachable':''} ${recentChanges.includes(r.id)?'changed':''}" d="${f.path}" fill="${color}" fill-opacity="${mode==='terrain'?(r.id===selectedRegion?.16:.08):r.id===selectedRegion?.62:.38}" fill-rule="evenodd"><title>${escape(historicalSiteName(r.id,s.year,lang,r.name))} · ${escape(f.properties.boundary)}</title></path>${texture?`<path d="${f.path}" fill="url(#${texture})" fill-rule="evenodd" opacity="${mode==='terrain'?.03:.07}" pointer-events="none"/>`:''}`}).join('');
  const contours=view[2]>850?GRAND_TERRAIN_CONTOURS:'';
  const frontiers=grandSharedEdges.flatMap(edge=>{const [a,b]=edge.regions.map(id=>byId[id]?.owner);if(!a||!b||a===b)return [];return [`<path class="grand-frontier outer" d="${edge.path}" stroke="${colors[a]||'#968d77'}"/><path class="grand-frontier inner" d="${edge.path}" stroke="${colors[b]||'#968d77'}"/>`]}).join('');
  // Operational links are shown only while planning a march. The generated land
@@ -141,8 +141,8 @@ function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,re
   const macro=sites[0].macro,base=REGIONS.find(r=>r.id===macro),cluster=macro==='africa'?sites.filter(site=>site.id!=='t121'):sites;
   const lon=cluster.reduce((sum,site)=>sum+site.lon,0)/cluster.length,lat=cluster.reduce((sum,site)=>sum+site.lat,0)/cluster.length,[x,y]=project(labelAnchors[macro]||[lon,lat]);
   const fullName=base?.name[lang==='zh'?1:0]||macro;
-  const label=lang==='zh'&&macro==='bosporus'?'博斯普鲁斯王国':lang==='en'&&macro==='italiaS'?'S. Italy':fullName;
-  return `<text x="${x}" y="${y}" class="grand-region-label" pointer-events="none"><title>${escape(fullName)}</title>${escape(label)}</text>`;
+  const label=lang==='zh'&&macro==='bosporus'?'博斯普鲁斯王国':lang==='en'&&macro==='italiaN'?'N. Italy':lang==='en'&&macro==='italiaS'?'S. Italy':fullName;
+  return `<text x="${x}" y="${y}" data-macro="${macro}" class="grand-region-label" pointer-events="none"><title>${escape(fullName)}</title>${escape(label)}</text>`;
  }).join('')+(()=>{const [x,y]=mapPoint('t121');return `<text x="${x}" y="${y+25}" class="grand-region-label" pointer-events="none">${lang==='zh'?'昔兰尼加':'Cyrenaica'}</text>`})():'';
  // Keep standards readable when the geographic viewBox zooms. The mobile
  // overview retains its normal size because it still spans the full height.
