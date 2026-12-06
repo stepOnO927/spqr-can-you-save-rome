@@ -95,7 +95,6 @@ try{
  });
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
- await page.locator('#open-expedition-planner').click();
  await page.locator('.route-planner select').selectOption('gaul');
  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
  await page.locator('.route-brief').first().locator('summary').click();
