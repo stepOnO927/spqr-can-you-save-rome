@@ -1,5 +1,5 @@
 import {adjacent, army, region, isWar, nationalBudget} from './engine.js';
-import {activeEffects} from './development.js?v=100';
+import {activeEffects} from './development.js?v=101';
 import {recordEvent} from './campaign-reports.js?v=30';
 import {armySupply} from './grand-operations.js?v=75';
 

@@ -547,31 +547,39 @@ test('merchant patronage strains only participating destination ports and previe
  assert.match(ideasPanel(restored,'en'),/1 destination port on unpaused routes; the policy can raise planned loading on 0 of 1 inbound route/);
 });
 
-test('maritime cultural exchange charges quarterly stability only while its cargo can fit',()=>{
+test('maritime cultural exchange charges only after its extra cargo actually departs',()=>{
  const s=newGrandGame('senate');s.wars=[];s.naval.pirates=[];
  const d=development(s,'senate');
- for(const [id,category] of [['maritime-administration','government'],['commercial-treaties','diplomacy'],['maritime-cultural-exchange','culture']]){d.knownIdeas.push(id);d.slots[category][0]=id}
- for(const route of s.naval.routes)route.pausedBy=route.id==='eastern-stone'?[]:['senate'];
- const route=s.naval.routes.find(r=>r.id==='eastern-stone');
+ for(const [id,category] of [['maritime-administration','government'],['maritime-cultural-exchange','culture']]){d.knownIdeas.push(id);d.slots[category][0]=id}
+ s.naval.routes=s.naval.routes.filter(route=>route.id==='african-oil');
+ s.naval.fleets=s.naval.fleets.filter(fleet=>fleet.id==='market-africa');
+ const route=s.naval.routes[0];
  assert.equal(merchantShipmentCapacity(s,route),4);
  assert.equal(merchantShipmentCapacity(s,route,-1),3);
  assert.equal(nationalBudget(s,'senate').stability,0);
  assert.match(ideasPanel(s,'en'),/1 of 1 inbound route/);
  assert.match(ideasPanel(s,'zh'),/1 条抵港航线中，1 条的计划装载量还能增加/);
+ advanceNaval(s);
+ assert.equal(route.last.cargo,4);
+ assert.deepEqual(route.lastExchangeCargoUse,{buyer:'senate',year:s.year,month:s.month});
  tick(s);assert.equal(s.factions.senate.stability,57,'February has no exchange strain');
  const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
- tick(loaded);assert.equal(loaded.factions.senate.stability,56,'March quarter charges one stability');
+ tick(loaded);assert.equal(loaded.factions.senate.stability,56,'March charges once for January extra cargo after a save reload');
  loaded.development.senate.knownMaterial.push('maritime-warehousing');
- const loadedRoute=loaded.naval.routes.find(r=>r.id==='eastern-stone');
+ const loadedRoute=loaded.naval.routes[0];
  assert.equal(merchantShipmentCapacity(loaded,loadedRoute),4);
  assert.equal(merchantShipmentCapacity(loaded,loadedRoute,-1),4);
- assert.match(ideasPanel(loaded,'en'),/0 of 1 inbound route/);
+ assert.ok(ideasPanel(loaded,'en').includes('the policy can raise planned loading on 0 of '),'a saturated route cannot promise more cargo');
  for(let i=0;i<3;i++)tick(loaded);
- assert.equal(loaded.factions.senate.stability,56,'a saturated route cannot continue charging exchange strain');
- loaded.development.senate.knownMaterial.pop();
- loadedRoute.pausedBy=['senate'];
- for(let i=0;i<3;i++)tick(loaded);
- assert.equal(loaded.factions.senate.stability,56,'a paused route cannot charge exchange strain');
+ assert.equal(loaded.factions.senate.stability,56,'an old dispatch cannot charge again');
+ const idle=newGrandGame('senate');idle.wars=[];idle.naval.pirates=[];
+ idle.naval.routes=idle.naval.routes.filter(r=>r.id==='african-oil');idle.naval.fleets=[];
+ idle.development.senate.knownIdeas.push('maritime-cultural-exchange');idle.development.senate.slots.culture[0]='maritime-cultural-exchange';
+ assert.match(ideasPanel(idle,'en'),/1 of 1 inbound route/);
+ tick(idle);tick(idle);
+ assert.equal(idle.factions.senate.stability,57,'planned capacity without a departing ship has no political cost');
+ assert.equal(idle.naval.routes[0].lastExchangeCargoUse,undefined);
+ assert.ok(ideasPanel(idle,'zh').includes('本理念增加的货物实际启航后'));
 });
 
 test('every building reference has a distinct drawing and names its cited historical source',()=>{
