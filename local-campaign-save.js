@@ -10,6 +10,12 @@ import {validRestitutionConferences} from './three-court-settlement.js';
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
  if(data.armies.some(army=>!validSeaSupplyCargo(data,army)||!validSeaSupplyPlan(army)))return false;
+ if(data.armies.some(army=>{
+  const order=army?.expedition,loads=order?.stagingAutoLoad;
+  return loads!==undefined&&(!Array.isArray(loads)||!Array.isArray(order.nodes)||!Array.isArray(order.stagingStops)
+   ||loads.length>data.regions.length||new Set(loads).size!==loads.length
+   ||loads.some(id=>typeof id!=='string'||!order.stagingStops.includes(id)||!order.nodes.slice(1,-1).includes(id)));
+ }))return false;
  if(!validRestitutionConferences(data))return false;
  if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));

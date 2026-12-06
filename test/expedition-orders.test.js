@@ -5,6 +5,7 @@ import {planRoutes} from '../route-planner.js';
 import {observeControl} from '../control-intelligence.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {expeditionStagingLoadQuote, loadExpeditionAtFoothold} from '../foothold.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
 
 const routeTo = (state, destination) => planRoutes(state, 'xiii', destination).routes[0].nodes;
 
@@ -131,6 +132,55 @@ test('staging loads finite depot food into march provisions and survives a save'
   assert.equal(loadExpeditionAtFoothold(state, depot.id, legion.id, 1, 'senate').reason, 'unavailable');
   assert.equal(resumeExpedition(state, legion.id).ok, true);
   assert.equal(expeditionStagingLoadQuote(state, depot.id, legion.id).reason, 'unavailable');
+});
+
+test('a planned depot stop auto-loads only actual owned stock and still waits for a resume order', () => {
+  const state = newGame('caesar'), legion = state.armies.find(unit => unit.id === 'xiii');
+  const depot = state.regions.find(place => place.id === 'narbo').localEntities.find(entity => entity.id === 'massilia');
+  depot.controller = 'caesar';
+  depot.foothold = {owner: 'caesar', level: 1, stockFood: 12, project: null};
+  const route = routeTo(state, 'gaul');
+  assert.equal(startExpedition(state, legion.id, route, state.player, {stagingAutoLoad: ['narbo']}).reason, 'invalid_staging');
+  assert.equal(startExpedition(state, legion.id, route, state.player, {stagingStops: ['narbo'], stagingAutoLoad: ['narbo', 'narbo']}).reason, 'invalid_staging');
+  legion.provisions = 1;
+  assert.equal(startExpedition(state, legion.id, route, state.player, {stagingStops: ['narbo'], stagingAutoLoad: ['narbo']}).ok, true);
+  const saved = upgradeSave(JSON.parse(JSON.stringify(state)));
+  assert.deepEqual(saved.armies.find(unit => unit.id === legion.id).expedition.stagingAutoLoad, ['narbo']);
+  assert.equal(validPlayableCampaign(saved), true);
+  const withoutAuto=structuredClone(state);
+  delete withoutAuto.armies.find(unit=>unit.id===legion.id).expedition.stagingAutoLoad;
+  const months = legion.move.remaining;
+  for (let month = 0; month < months; month++){tick(state);tick(withoutAuto)}
+  const ordinary=withoutAuto.armies.find(unit=>unit.id===legion.id);
+  const ordinaryDepot=withoutAuto.regions.find(place=>place.id==='narbo').localEntities.find(entity=>entity.id===depot.id);
+  assert.equal(legion.region, 'narbo');
+  assert.equal(legion.expedition.reason, 'staging');
+  assert.equal(legion.move, null);
+  const loaded=legion.provisions-ordinary.provisions;
+  assert.ok(loaded>0);
+  assert.equal(ordinaryDepot.foothold.stockFood-depot.foothold.stockFood,loaded);
+  tick(state);tick(withoutAuto);
+  assert.equal(legion.provisions-ordinary.provisions,loaded,'the paused stop must not load twice');
+  const forged = structuredClone(state);
+  forged.armies.find(unit => unit.id === legion.id).expedition.stagingAutoLoad = ['gaul'];
+  assert.equal(validPlayableCampaign(forged), false);
+  assert.ok(startupDiagnostics(forged).warnings.some(item => item.code === 'invalid-expedition-auto-load'));
+});
+
+test('auto-load does not conjure food when a planned depot runs empty before arrival', () => {
+  const state = newGame('caesar'), legion = state.armies.find(unit => unit.id === 'xiii');
+  const depot = state.regions.find(place => place.id === 'narbo').localEntities.find(entity => entity.id === 'massilia');
+  depot.controller = 'caesar';
+  depot.foothold = {owner: 'caesar', level: 1, stockFood: 4, project: null};
+  assert.equal(startExpedition(state, legion.id, routeTo(state, 'gaul'), state.player, {stagingStops: ['narbo'], stagingAutoLoad: ['narbo']}).ok, true);
+  depot.foothold.stockFood = 0;
+  const withoutAuto=structuredClone(state);
+  delete withoutAuto.armies.find(unit=>unit.id===legion.id).expedition.stagingAutoLoad;
+  const months = legion.move.remaining;
+  for (let month = 0; month < months; month++){tick(state);tick(withoutAuto)}
+  assert.equal(legion.expedition.reason, 'staging');
+  assert.equal(depot.foothold.stockFood, 0);
+  assert.equal(legion.provisions,withoutAuto.armies.find(unit=>unit.id===legion.id).provisions);
 });
 
 test('changed border control pauses the route without an illegal crossing and can be rechecked', () => {
