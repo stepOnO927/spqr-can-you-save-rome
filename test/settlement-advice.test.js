@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame,aiTurn} from '../engine.js';
+import {newGrandGame,aiTurn,diplomacy,respondCivilSettlement,upgradeSave} from '../engine.js';
 import {publicSettlementTerms,settlementEligible} from '../campaign-outcome.js';
 import {settlementAdvice} from '../settlement-ui.js';
+import {campaignSettlementHtml} from '../achievement-ui.js';
 
 test('civil settlement advice shows only public and own conditions in both languages',()=>{
  const s=newGrandGame('caesar'),before=publicSettlementTerms(s,'caesar','senate');
@@ -41,4 +42,27 @@ test('AI does not fund a civil settlement mission before visible territorial pre
  };
  assert.equal(scenario(1).lastSettlementOffer?.['caesar:senate'],undefined);
  assert.equal(scenario(10).lastSettlementOffer?.['caesar:senate'],-49*12+12,'once public losses are sufficient the mission can still be sent and refused privately');
+});
+
+test('declining a civil settlement gives the player two years without repeat offers while preserving their own diplomacy',()=>{
+ const s=newGrandGame('senate'),key='caesar:senate',initial=s.year*12+s.month;
+ s.pendingCivilSettlement={actor:'caesar',target:'senate',year:s.year,month:s.month,territory:null};
+ assert.match(campaignSettlementHtml(s,'en'),/24 months/);
+ assert.match(campaignSettlementHtml(s,'zh'),/24个月/);
+ assert.equal(respondCivilSettlement(s,false).ok,true);
+ const loaded=upgradeSave(structuredClone(s));
+ assert.equal(loaded.lastSettlementDecline[key],initial);
+ const own=upgradeSave(structuredClone(loaded)),ownCash=own.factions.senate.treasury;
+ diplomacy(own,'senate','caesar','settlement');
+ assert.equal(own.lastSettlementOffer[key],initial,'the player may still initiate a settlement mission');
+ assert.equal(own.factions.senate.treasury,ownCash-4);
+ const cash=loaded.factions.caesar.treasury;
+ loaded.year+=1;
+ assert.equal(diplomacy(loaded,'caesar','senate','settlement'),false);
+ assert.equal(loaded.factions.caesar.treasury,cash,'suppressed offers must not charge the rival');
+ assert.equal(loaded.lastSettlementOffer,undefined);
+ loaded.year+=1;
+ diplomacy(loaded,'caesar','senate','settlement');
+ assert.equal(loaded.lastSettlementOffer[key],initial+24,'the rival may try again after two years');
+ assert.ok(loaded.factions.caesar.treasury<cash);
 });

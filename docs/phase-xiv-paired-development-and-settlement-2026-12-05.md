@@ -1,0 +1,17 @@
+# Paired player investment and repeated settlement audit — 5 December 2026
+
+`tools/development-paired-investment-audit.mjs` runs two Senate campaigns from each of seeds 101, 503 and 2027. One gives no player development orders; the other pays for a fixed 20-idea research plan, 15 adoptions and 10 slot expansions, reserving 75¤ before optional orders. Both use the real monthly simulation, decline any offered civil settlement, and serialize/upgrade saves every 24 months. They do not grant land, troops, money or stability. The player issues no military or construction orders, so this tests whether development can be sustained, not a complete victory strategy. Earlier individual slot evidence is in [the earned-slots audit](phase-xiv-earned-15-slot-campaign-2026-12-05.md).
+
+At month 36, each same-seed pair still had the same territory and field troop counts. The funded campaign had spent about 530¤ more, researched 12 ideas, equipped six, expanded to eight slots and raised stability to 91–92; the no-development campaign held stability at 56–57. This is a meaningful early spending and stability tradeoff, though the comparison does not isolate one idea.
+
+| Seed | Month 36 treasury, no development / funded | Month 36 stability, no development / funded | Month 360 treasury, no development / funded | Month 360 stability, no development / funded | Funded month 360 monthly budget |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 101 | 896 / 365¤ | 57 / 92 | 7,648 / 2,477¤ | 56 / 100 | +8¤ |
+| 503 | 865 / 329¤ | 56 / 91 | 7,811 / 2,526¤ | 0 / 100 | +8¤ |
+| 2027 | 867 / 335¤ | 56 / 91 | 7,220 / 3,838¤ | 56 / 100 | +17¤ |
+
+All funded runs reached 20 known and 15 active ideas with positive cash and a positive projected monthly budget. At month 360 both paths in each pair still had a Caesar–Senate war; two pairs had no Senate field troops, while seed 2027 retained 5,788. No player military orders were issued, and territory or AI choices can diverge after early months, so the later treasury gaps are **not** estimates of individual policy returns. The idle wartime economy and zero-stability baseline in seed 503 call for an active military/settlement campaign rather than a blanket economy adjustment.
+
+The original 30-year run surfaced another practical issue: declining settlements required 13–26 forced offer dialogs per campaign. `respondCivilSettlement` now records the refusal date; the rival AI cannot present another civil settlement for 24 months, while the player may still initiate a proposal. The two-year interval persists across save upgrades and is explained in English and Simplified Chinese at the choice. It does not cancel the current war or guarantee a later offer. The new three-seed paired run recorded 7–14 declined offers per path; prior matched paths recorded 13–26, but later campaign trajectories also differed. The cooldown is a relief for repeated interruptions, not a combat balance claim.
+
+Focused settlement and campaign rules passed 52/52; the full rule suite and grand-campaign browser smoke also passed. The actual main-campaign dialog passed English/Chinese switching, decline, saved state and reload. The paired script first used the wrong army field for its `fieldTroops` observation; that observer error was corrected to the simulation's `owner` and `men` fields before this reported run. Further work: active military and paid construction play, distinct policy counterfactuals, postwar spending, non-Roman player paths, and genuinely joined 36+ month multi-civilization UI play.

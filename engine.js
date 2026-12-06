@@ -350,7 +350,7 @@ export function respondCivilSettlement(s,accept){
  const offer=s.pendingCivilSettlement;
  if(!offer||offer.target!==s.player)return {ok:false,reason:'offer'};
  delete s.pendingCivilSettlement;
- if(!accept){log(s,'You rejected the civil settlement. The war continues.','你拒绝了内战和议，战争继续。');return {ok:true,accepted:false}}
+ if(!accept){(s.lastSettlementDecline||={})[pair(offer.actor,offer.target)]=s.year*12+s.month;log(s,'You rejected the civil settlement. The war continues.','你拒绝了内战和议，战争继续。');return {ok:true,accepted:false}}
  if(s.campaignOutcome||!settlementEligible(s,offer.actor,offer.target))return {ok:false,reason:'terms-changed'};
  concludeCivilSettlement(s,offer.actor,offer.target,true);
  endCampaign(s,'defeat');
@@ -364,8 +364,8 @@ export function diplomacy(s, actor, target, action){
   if(action==='settlement'&&['caesar','senate'].includes(actor)&&target===(actor==='caesar'?'senate':'caesar')&&isWar(s,actor,target)){
     if(resolvedRomanPair)return false;
     if(s.pendingCivilSettlement)return false;
-    const offerKey=pair(actor,target),now=s.year*12+s.month,last=s.lastSettlementOffer?.[offerKey]??-Infinity;
-    if(s.factions[actor].treasury<4||now-last<3)return false;
+    const offerKey=pair(actor,target),now=s.year*12+s.month,last=s.lastSettlementOffer?.[offerKey]??-Infinity,declined=s.lastSettlementDecline?.[offerKey];
+    if(s.factions[actor].treasury<4||now-last<3||target===s.player&&Number.isFinite(declined)&&now-declined<24)return false;
     s.factions[actor].treasury-=4;(s.lastSettlementOffer||={})[offerKey]=now;
     if(!settlementEligible(s,actor,target)){
       if(actor===s.player)log(s,`${FACTIONS[target].short[0]} rejected the civil settlement proposal. The diplomatic mission cost 4 treasury.`,`${FACTIONS[target].short[1]}拒绝内战和议。外交使团消耗4国库。`);
