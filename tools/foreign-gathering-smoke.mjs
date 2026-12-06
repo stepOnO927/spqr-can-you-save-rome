@@ -93,6 +93,32 @@ try{
  assert.equal(missedSave.mail.events.find(e=>e.noShow==='guest').status,'missed');
  assert.equal(missedSave.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
  assert.equal(missedSave.world.legend.evidence.filter(e=>e.kind==='kept_commitment').length,0);
+ const merchant=await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{createFictionalPerson},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/dynasties.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-51;state.month=6;initializeCursus(state);
+  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  const id=createFictionalPerson(state,{name:['Nefru the Trader','商人涅弗鲁'],faction:'egypt',birthYear:-86,location:'egypt',origin:'market_merchant'});
+  state.world.characters[id].profession='merchant';(state.markets.merchants.egypt||=[]).push(id);
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
+  if(invitation?.context?.gatheringKind!=='merchant_audience'||!invitation.context.courtGuests.some(row=>row.id===id))throw Error('named merchant audience absent');
+  at(invitation.arrival);advanceMail(state);
+  if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('merchant delegate reply failed');
+  const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});if(!trip.ok)throw Error('merchant delegate travel failed');
+  for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+  at(invitation.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===invitation.id),professional=state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional;
+  if(event?.status!=='held'||!event.attendedCourtGuests.includes(id)||professional!==24)throw Error('merchant audience did not settle as a held meeting');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {id,eventId:event.id,professional};
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/商贸会面邀请.*商人涅弗鲁（到场）.*与具名商人商议贸易/s);
+ await page.locator('#save').click();
+ const merchantSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(merchantSave.mail.events.find(e=>e.id===merchant.eventId).gatheringKind,'merchant_audience');
+ assert.equal(merchantSave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional,merchant.professional);
  assert.deepEqual(errors,[]);
- console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals, a witnessed kept promise and a delivered but unmet promise.');
+ console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; a named merchant audience adds professional cooperation only after attendance.');
 }finally{await browser.close()}
