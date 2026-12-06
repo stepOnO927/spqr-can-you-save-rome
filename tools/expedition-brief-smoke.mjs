@@ -34,6 +34,7 @@ try{
  assert.equal(bridgedRoad,true,'an Italian expedition should show its modeled road and bridges');
  await page.locator('.route-planner select').selectOption('gaul');
  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+ await page.locator('.route-brief').first().locator('summary').click();
  await page.locator('.route-choice').first().locator('.route-staging input[value="narbo"]').check();
  await page.locator('.route-choice').first().getByRole('button',{name:'START EXPEDITION'}).click();
  assert.match(await page.locator('#command-detail').innerText(),/LEG-BY-LEG EXPEDITION/);
