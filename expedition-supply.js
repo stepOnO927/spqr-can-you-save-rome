@@ -164,7 +164,10 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
     if (faction.food >= food && faction.treasury >= treasury) return {status: 'maritime_supply', food, treasury, seaRoute, seaLegTreasury, foodHandlingTreasury, ...(seaRoute.length > 2 ? {staging: seaRoute.at(-2)} : {})};
   }
   if (seaRoute && landing.allowed && !['war', 'unconfirmed'].includes(landing.basis) && localLoad > capacity) return {status: 'partial'};
-  if ((neighbors.get(region.id) || []).some(id => connected.has(id)) && localLoad <= capacity && faction.treasury >= 3) return {status: 'local_purchase', treasury: 3};
+  // Frontier merchants can sell only the field rations actually stocked in
+  // this theater. Other armies and civilian market orders share that stock.
+  const rations = Math.max(1, Math.ceil(army.men / 5000));
+  if ((neighbors.get(region.id) || []).some(id => connected.has(id)) && localLoad <= capacity && faction.treasury >= 3 && (state.markets?.regions?.[region.id]?.goods?.provisions?.stock || 0) >= rations) return {status: 'local_purchase', treasury: 3, food: rations};
   return {status: 'cut_off'};
 }
 
@@ -213,6 +216,9 @@ export function advanceExpeditionSupply(state) {
       if (result.ok) state.factions[army.owner].food -= result.food;
     } else if (status === 'local_purchase') {
       state.factions[army.owner].treasury -= assessment.treasury;
+      const rations = state.markets.regions[army.region].goods.provisions;
+      rations.stock -= assessment.food;
+      rations.usedForMilitary = (rations.usedForMilitary || 0) + assessment.food;
     } else if (status === 'partial' || status === 'cut_off') {
       army.morale = Math.max(20, army.morale - (status === 'cut_off' ? 4 : 2));
       const awaitingSeaCargo = status === 'partial' && assessment.status === 'maritime_supply' && army.seaSupplyCargo?.shipments.length;

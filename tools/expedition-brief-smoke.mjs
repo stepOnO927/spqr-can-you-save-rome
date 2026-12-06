@@ -300,6 +300,27 @@ try{
  await page.locator('#save').click();
  const easternRetreat=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
  assert.equal(easternRetreat.armies.find(unit=>unit.id==='pompey').move?.to,'armenia');
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+  state.wars=[];state.world.imperium={enabled:false};army.region='italiaN';
+  const rations=state.markets.regions.italiaN.goods.provisions;
+  rations.stock=2;rations.production=0;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ assert.match(await page.locator('#command-detail').innerText(),/Local purchases cost 3 treasury and 2 finite local market rations per month/);
+ await page.locator('#advance').click();await page.locator('#save-slot').selectOption('2');await page.locator('#save').click();
+ const bought=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ assert.equal(bought.armies.find(unit=>unit.id==='xiii').expeditionSupply.status,'local_purchase');
+ assert.equal(bought.markets.regions.italiaN.goods.provisions.stock,0);
+ assert.equal(bought.markets.regions.italiaN.goods.provisions.usedForMilitary,2);
+ await page.locator('#advance').click();await page.locator('#save').click();
+ const depleted=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ assert.equal(depleted.armies.find(unit=>unit.id==='xiii').expeditionSupply.status,'cut_off');
+ assert.equal(depleted.markets.regions.italiaN.goods.provisions.stock,0);
+ assert.equal(depleted.markets.regions.italiaN.goods.provisions.usedForMilitary,2);
  assert.deepEqual(errors,[]);
- console.log('War Council route order survives save/load; AI relief and a five-leg eastern retreat, direct sea cargo and guarded two and three-leg shipments advance by leg, arrive and save paid state.');
+ console.log('War Council routes, depot staging, guarded sea cargo and finite frontier purchases advance and retain their paid state across saves.');
 }finally{await browser.close()}
