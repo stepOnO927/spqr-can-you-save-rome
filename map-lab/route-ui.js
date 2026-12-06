@@ -66,6 +66,15 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         if(march){
           line(zh?'随军口粮':'Carried march provisions',zh?`${march.carriedProvisions} / ${march.carryingCapacity}；按当前军力、路线及预计季节，全程约需 ${march.projectedFood}${march.uncertainFood?' 以上':''} 粮、${march.projectedMonths} 个月。每段出发时仍可补给，天气与战况可能改变需求。`:`${march.carriedProvisions} / ${march.carryingCapacity}; current troop strength, route and projected seasons suggest ${march.projectedFood}${march.uncertainFood?' or more':''} food over ${march.projectedMonths} months. Resupply may be available before each leg; weather and combat can change demand.`);
           line(zh?'逐段口粮估算':'Food by march leg',march.legs.map(leg=>`${name(leg.theater)} · ${leg.food??(zh?'季节阻断':'seasonally blocked')} ${leg.food===null?'':zh?'粮':'food'} / ${leg.months}${zh?'个月':' months'}${leg.weather?` · ${leg.weather}`:''}`).join(' → '));
+          const features=march.legs.flatMap(leg=>{
+            const detail=[];
+            if(leg.road)detail.push(`${zh?'道路':'road'} ${leg.road}`);
+            if(leg.river)detail.push(leg.bridge?`${zh?'桥渡':'bridged crossing'} ${leg.river}`:leg.riverCorridor?`${zh?'沿河通道':'river corridor'} ${leg.river}`:`${zh?'河流':'river'} ${leg.river}`);
+            if(leg.pass)detail.push(`${zh?'山口':'pass'} ${leg.pass}`);
+            if(leg.sea)detail.push(zh?'海路':'sea link');
+            return detail.length?[`${name(leg.theater)} · ${detail.join(' / ')}`]:[];
+          });
+          line(zh?'路线设施与地形节点':'Modeled route features',features.length?features.join(' → '):(zh?'此路线没有已建模的具名道路、河渡或山口':'No named road, river crossing or pass modeled on this route'));
         }
         const destinationSupply=brief.destinationSupply;
         if(destinationSupply?.status==='maritime_supply'){

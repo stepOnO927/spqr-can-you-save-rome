@@ -18,6 +18,22 @@ try{
  await brief.locator('summary').click();
  const text=await brief.innerText();
  for(const phrase of ['Territorial objective: Further Gaul','Home base: Cisalpine Gaul','Known staging candidates:','current own supply:','projected troops','current capacity','rechecked on arrival','Planned theater stops','Own forward outposts','Administration of own controlled theaters','Supply requirement','Carried march provisions: 20 / 20','Food by march leg','Political access by leg','Known risks'])assert.ok(text.includes(phrase),phrase);
+ assert.match(text,/Modeled route features:.*pass Alpine approaches/s);
+ await page.locator('.route-planner select').selectOption('roma');
+ await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+ let bridgedRoad=false;
+ for(const dossier of await page.locator('.route-brief').all()){
+  await dossier.locator('summary').click();
+  const details=await dossier.innerText();
+  if(details.includes('road Via Flaminia')){
+   assert.match(details,/bridged crossing Rubicon/);
+   assert.match(details,/bridged crossing Tiber/);
+   bridgedRoad=true;
+  }
+ }
+ assert.equal(bridgedRoad,true,'an Italian expedition should show its modeled road and bridges');
+ await page.locator('.route-planner select').selectOption('gaul');
+ await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
  await page.locator('.route-choice').first().locator('.route-staging input[value="narbo"]').check();
  await page.locator('.route-choice').first().getByRole('button',{name:'START EXPEDITION'}).click();
  assert.match(await page.locator('#command-detail').innerText(),/LEG-BY-LEG EXPEDITION/);
