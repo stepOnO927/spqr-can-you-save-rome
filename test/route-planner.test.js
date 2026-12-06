@@ -111,12 +111,25 @@ test('an isolated store is not offered as a staging supply point',()=>{
  assert.ok(connected.brief.staging.some(point=>point.theater==='narbo'&&point.depotId==='massilia'));
 });
 
-test('a future integrated destination is not presented as the army home base',()=>{
+test('an occupied starting point traces an own rear base without treating the destination as home',()=>{
  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
  army.region='narbo';
  state.regions.find(region=>region.id==='narbo').administrativeStatus='occupied';
  const route=planRoutes(state,army.id,'gaul').routes.find(item=>item.nodes.join(',')==='narbo,gaul');
  assert.ok(route);
+ assert.equal(route.brief.homeBase,'cisalpine');
+ for(const region of state.regions)if(region.owner==='caesar')region.administrativeStatus='occupied';
+ state.regions.find(region=>region.id==='gaul').owner='caesar';
+ state.regions.find(region=>region.id==='gaul').administrativeStatus='integrated';
+ const forward=planRoutes(state,army.id,'gaul').routes.find(item=>item.nodes.join(',')==='narbo,gaul');
+ assert.equal(forward.brief.homeBase,null);
+});
+
+test('a sea link alone does not turn a distant integrated theater into a land home base',()=>{
+ const state=newGame('senate'),army=state.armies.find(unit=>unit.id==='pompey');
+ army.region='sicilia';
+ state.regions.find(region=>region.id==='sicilia').administrativeStatus='occupied';
+ const route=planRoutes(state,army.id,'africa').recommended;
  assert.equal(route.brief.homeBase,null);
 });
 

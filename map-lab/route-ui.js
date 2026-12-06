@@ -37,7 +37,7 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         const summary=document.createElement('summary');summary.textContent=zh?'远征简报：目标、补给与风险':'EXPEDITION BRIEF: OBJECTIVE, SUPPLY & RISKS';dossier.append(summary);
         const line=(label,value)=>{const p=document.createElement('p');p.textContent=`${label}: ${value}`;dossier.append(p)};
         line(zh?'战区目标':'Territorial objective',name(brief.objective));
-        line(zh?'本土基地':'Home base',brief.homeBase?name(brief.homeBase):(zh?'当前路线没有已整合的本土基地':'No integrated home base on this route'));
+        line(zh?'本土基地':'Home base',brief.homeBase?name(brief.homeBase):(zh?'出发地后方没有陆路连通的己方已整合基地':'No land-connected own integrated base behind the starting point'));
         const supplyLabel={full:zh?'当前足额':'currently sufficient',depot:zh?'当前由仓库供粮':'currently fed by depot',village_support:zh?'当前由村落供粮':'currently fed by village',maritime_supply:zh?'当前有海运预算':'currently funded by sea',local_purchase:zh?'当前可就地采购':'currently locally funded',partial:zh?'当前不足':'currently strained',cut_off:zh?'当前中断':'currently cut off'};
         line(zh?'已知集结候选点':'Known staging candidates',brief.staging.length?brief.staging.map(point=>`${name(point.theater)} (${zh?'己方当前补给':'current own supply'}: ${supplyLabel[point.currentSupply]||point.currentSupply}; ${zh?'预计驻军人数':'projected troops'} ${point.projectedLoad.toLocaleString()} / ${zh?'当前容量':'current capacity'} ${point.currentCapacity.toLocaleString()}${point.kind==='depot'?`; ${zh?'仓库存粮':'depot food'} ${point.storedFood}`:''}; ${zh?'抵达时重新核实':'rechecked on arrival'})`).join(' · '):(zh?'未发现已整合战区或有粮仓库':'No integrated theater or stocked depot found'));
         const staging=brief.staging.filter(point=>route.nodes.slice(1,-1).includes(point.theater));
