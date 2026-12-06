@@ -233,6 +233,7 @@ test('player can fund a multi-month sea reserve, then pause new shipments withou
   advanceExpeditionSupply(restored);
   assert.equal(restored.armies.find(unit=>unit.id==='pompey').seaSupplyCargo.shipments.length,0);
   assert.equal(restored.armies.find(unit=>unit.id==='pompey').seaSupplyCargo.lastLoss.reason,'army_moved');
+  assert.equal(restored.armies.find(unit=>unit.id==='pompey').seaSupplyCargo.lastLoss.food,3*quote.food);
   const paid={food:state.factions.senate.food,treasury:state.factions.senate.treasury};
   assert.equal(setSeaSupplyPlan(state,army.id,3,true).ok,true);
   for (let month=0;month<2;month++) {

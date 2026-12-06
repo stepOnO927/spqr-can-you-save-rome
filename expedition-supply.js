@@ -109,16 +109,21 @@ export function validSeaSupplyCargo(state, army) {
 function advanceSeaCargo(state, army, connected) {
   const cargo = army.seaSupplyCargo;
   if (!cargo || !Array.isArray(cargo.shipments)) return;
+  const recordLoss = (shipment, reason) => {
+    const prior = cargo.lastLoss;
+    if (prior?.year === state.year && prior.month === state.month && prior.reason === reason) prior.food += shipment.food;
+    else cargo.lastLoss = {food: shipment.food, reason, year: state.year, month: state.month};
+  };
   for (const shipment of [...cargo.shipments]) {
     if (shipment.route.at(-1) !== army.region) {
-      cargo.lastLoss = {food: shipment.food, reason: 'army_moved', year: state.year, month: state.month};
+      recordLoss(shipment, 'army_moved');
       cargo.shipments.splice(cargo.shipments.indexOf(shipment), 1);
       continue;
     }
     if (!seaCargoLegOpen(state, army, shipment, connected)) {
       shipment.blockedMonths++;
       if (shipment.blockedMonths < 3) continue;
-      cargo.lastLoss = {food: shipment.food, reason: 'route_cut', year: state.year, month: state.month};
+      recordLoss(shipment, 'route_cut');
       cargo.shipments.splice(cargo.shipments.indexOf(shipment), 1);
       continue;
     }
