@@ -13,6 +13,14 @@ const now=s=>s.year*12+s.month;
 const ownStrength=(s,a)=>s.armies.filter(x=>x.owner===a).reduce((n,x)=>n+x.men,0);
 const near=(s,actor,target)=>s.regions.filter(r=>r.owner===actor).some(r=>ROUTES.some(([a,b])=>{const other=a===r.id?b:b===r.id?a:null;return other&&reportedControl(s,actor,other)?.owner===target}));
 const nonMilitaryCharter=kind=>['political','confederal','federal'].includes(kind);
+const MEMBERSHIP_REQUIREMENTS=Object.freeze({minimumMembers:3,maximumMembers:5,entryTreasury:5,leaderRelation:15,consent:true});
+function completeCoalitionRecord(c){
+ c.requirements||={...MEMBERSHIP_REQUIREMENTS};
+ c.goals||=[c.objective||c.charter?.purpose||'defend_against_threat'];
+ c.charter.militaryObligations||=c.kind==='offensive'?'campaign_request_requires_consent':c.kind==='defensive'?'defense_request_requires_consent':'none';
+ c.charter.diplomaticObligations||=c.kind==='federal'?'binding_two_thirds_position':nonMilitaryCharter(c.kind)?'member_majority_position_vote':'none_beyond_charter';
+ return c;
+}
 
 export function initializeCoalitionCharters(s){
  for(const c of s.coalitions||[]){
@@ -28,6 +36,7 @@ export function initializeCoalitionCharters(s){
   c.resolutions||=[];
   if(c.kind==='confederal'){c.reserve=Number.isFinite(c.reserve)?Math.max(0,Math.min(60,Math.floor(c.reserve))):0;c.charter.purpose='coordinate_autonomous_courts';c.charter.dues='quarterly_common_reserve';c.charter.commonFund||='quarterly_member_levy_and_council_grants';c.charter.participation='member_vote_only';c.charter.separatePeace='not_applicable'}
   if(c.kind==='federal'){c.charter.purpose='delegate_common_external_position';c.charter.externalPolicy='binding_two_thirds_council_position';c.charter.participation='member_vote_only';c.charter.separatePeace='not_applicable'}
+  completeCoalitionRecord(c);
   c.separatePeaces||=[];
   // Earlier previews wrote every signed coalition copy as defensive. The
   // charter kind is immutable, so repair only a signatory's held paper.
@@ -110,6 +119,7 @@ export function formCoalition(s,leader,members,target,estimateStrength,{allowPla
  const c={id:`coalition:${id}`,name:chosenName,kind,foundingMembers:[...parties],charter:{purpose,admission:'invitation_and_consent',decision:'independent_members',dues:'contribution_policy',expulsion:'member_majority',dissolution:'two_thirds_member_vote',contributionChanges:'member_majority',separatePeace:militaryCharter(kind)?'permitted_with_notice':'not_applicable',participation:militaryCharter(kind)?'request_and_consent':'member_vote_only'},leader,parties,target,objective:purpose,start:{year:s.year,month:s.month},expiresAt:now(s)+36,status:'active',cohesion:70,trust,contributions,admissions:[],departures:[],motions:[],resolutions:[],separatePeaces:[],obligations:[kind==='political'?'consult_on_target_policy':kind==='offensive'?'consider_campaign_call':'defend_members'],jointPlan:{target,kind:kind==='political'?'coordinate_diplomacy':kind==='offensive'?'coordinate_campaign':'coordinate_defense'},disagreements:[]};
  if(kind==='confederal'){c.charter.dues='quarterly_common_reserve';c.charter.commonFund='quarterly_member_levy_and_council_grants';c.reserve=0;c.obligations=['fund_common_reserve','consult_on_target_policy'];c.jointPlan.kind='coordinate_autonomous_courts'}
  if(kind==='federal'){c.charter.externalPolicy='binding_two_thirds_council_position';c.obligations=['enact_council_external_position'];c.jointPlan.kind='delegate_common_external_position'}
+ completeCoalitionRecord(c);
  s.nextCoalitionId=(s.nextCoalitionId||1)+1;s.coalitions.push(c);rememberTreatyCopy(s,treatyDocument(c,'coalition'));return {ok:true,coalition:c};
 }
 export function ratifyCoalitionCharter(s,leader,members,target,pledges,reference,name=null,kind='defensive'){
@@ -126,6 +136,7 @@ export function ratifyCoalitionCharter(s,leader,members,target,pledges,reference
  const c={id:`coalition:${s.nextCoalitionId||1}`,name:chosenName,kind,foundingMembers:[...parties],charter:{purpose,admission:'invitation_and_consent',decision:'independent_members',dues:'contribution_policy',expulsion:'member_majority',dissolution:'two_thirds_member_vote',contributionChanges:'member_majority',separatePeace:militaryCharter(kind)?'permitted_with_notice':'not_applicable',participation:militaryCharter(kind)?'request_and_consent':'member_vote_only'},leader,parties,target,objective:purpose,start:{year:s.year,month:s.month},expiresAt:now(s)+36,status:'active',cohesion:70,trust,contributions,admissions:[],departures:[],motions:[],resolutions:[],separatePeaces:[],obligations:[kind==='political'?'consult_on_target_policy':kind==='offensive'?'consider_campaign_call':'defend_members'],jointPlan:{target,kind:kind==='political'?'coordinate_diplomacy':kind==='offensive'?'coordinate_campaign':'coordinate_defense'},disagreements:[],reference};
  if(kind==='confederal'){c.charter.dues='quarterly_common_reserve';c.charter.commonFund='quarterly_member_levy_and_council_grants';c.reserve=0;c.obligations=['fund_common_reserve','consult_on_target_policy'];c.jointPlan.kind='coordinate_autonomous_courts'}
  if(kind==='federal'){c.charter.externalPolicy='binding_two_thirds_council_position';c.obligations=['enact_council_external_position'];c.jointPlan.kind='delegate_common_external_position'}
+ completeCoalitionRecord(c);
  const legal=parties.every(id=>s.factions[id]&&s.regions.some(r=>r.owner===id))&&s.factions[target]&&!parties.some((id,i)=>militaryCharter(kind)&&(activeAgreement(s,id,target,'non_aggression')||neutralityBlocksWar(s,id,target))||parties.slice(i+1).some(other=>war(s,id,other))||s.alliances.some(a=>a.includes(id)&&a.includes(target)))&&!(s.coalitions||[]).some(t=>t.status==='active'&&t.target===target&&t.parties.some(id=>parties.includes(id)));
  f.treasury-=5;s.nextCoalitionId=(s.nextCoalitionId||1)+1;(s.coalitions||=[]).push({...c,status:legal?'active':'not_effective'});
  const paper=treatyDocument(c,'coalition');rememberTreatyCopy(s,paper,[leader],{source:'own_ratification'});return {ok:true,coalition:paper};
