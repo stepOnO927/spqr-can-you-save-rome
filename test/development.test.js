@@ -547,6 +547,33 @@ test('merchant patronage strains only participating destination ports and previe
  assert.match(ideasPanel(restored,'en'),/1 destination port on unpaused routes; the policy can raise planned loading on 0 of 1 inbound route/);
 });
 
+test('maritime cultural exchange charges quarterly stability only while its cargo can fit',()=>{
+ const s=newGrandGame('senate');s.wars=[];s.naval.pirates=[];
+ const d=development(s,'senate');
+ for(const [id,category] of [['maritime-administration','government'],['commercial-treaties','diplomacy'],['maritime-cultural-exchange','culture']]){d.knownIdeas.push(id);d.slots[category][0]=id}
+ for(const route of s.naval.routes)route.pausedBy=route.id==='eastern-stone'?[]:['senate'];
+ const route=s.naval.routes.find(r=>r.id==='eastern-stone');
+ assert.equal(merchantShipmentCapacity(s,route),4);
+ assert.equal(merchantShipmentCapacity(s,route,-1),3);
+ assert.equal(nationalBudget(s,'senate').stability,0);
+ assert.match(ideasPanel(s,'en'),/1 of 1 inbound route/);
+ assert.match(ideasPanel(s,'zh'),/1 条抵港航线中，1 条的计划装载量还能增加/);
+ tick(s);assert.equal(s.factions.senate.stability,57,'February has no exchange strain');
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ tick(loaded);assert.equal(loaded.factions.senate.stability,56,'March quarter charges one stability');
+ loaded.development.senate.knownMaterial.push('maritime-warehousing');
+ const loadedRoute=loaded.naval.routes.find(r=>r.id==='eastern-stone');
+ assert.equal(merchantShipmentCapacity(loaded,loadedRoute),4);
+ assert.equal(merchantShipmentCapacity(loaded,loadedRoute,-1),4);
+ assert.match(ideasPanel(loaded,'en'),/0 of 1 inbound route/);
+ for(let i=0;i<3;i++)tick(loaded);
+ assert.equal(loaded.factions.senate.stability,56,'a saturated route cannot continue charging exchange strain');
+ loaded.development.senate.knownMaterial.pop();
+ loadedRoute.pausedBy=['senate'];
+ for(let i=0;i<3;i++)tick(loaded);
+ assert.equal(loaded.factions.senate.stability,56,'a paused route cannot charge exchange strain');
+});
+
 test('every building reference has a distinct drawing and names its cited historical source',()=>{
  const drawings=BUILDINGS.map(buildingIllustration);
  assert.equal(new Set(drawings).size,BUILDINGS.length);

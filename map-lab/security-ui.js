@@ -1,4 +1,4 @@
-import {queueMission,availableAgents} from '../character-system.js?v=83';
+import {queueMission,availableAgents} from '../character-system.js?v=84';
 import {reassurePerson} from '../conspiracies.js?v=7';
 import {CHARACTER_CATALOG} from '../characters.js?v=15';
 

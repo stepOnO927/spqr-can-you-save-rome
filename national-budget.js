@@ -1,7 +1,7 @@
 import {officeEffects} from './office-system.js';
-import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=99';
-import {fleetUpkeepDue,isPortBlockaded} from './naval.js?v=113';
-import {productiveEstateRegion} from './local-society.js?v=9';
+import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,merchantPatronageRoutes,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=100';
+import {fleetUpkeepDue,isPortBlockaded,merchantShipmentCapacity} from './naval.js?v=114';
+import {productiveEstateRegion} from './local-society.js?v=10';
 
 // These six small playable kingdoms have a home-domain reserve outside the
 // regional tax/harvest cells. This is a balance abstraction, not a documented
@@ -49,5 +49,7 @@ export function nationalBudget(s,id){
  const grainCommutation=effects.grainCommutation&&f.food>=35?Math.min(3,Math.max(0,foodNetBeforeCommutation),Math.floor(commutableHarvest)):0;
  const foodNet=foodNetBeforeCommutation-grainCommutation;
  const manpowerNet=Math.round(units*170*(s.grandMap?Math.max(.6,Math.min(1.2,owned.reduce((n,r)=>n+(r.civicSatisfaction??60),0)/Math.max(1,owned.length)/60)):1))+(effects.manpower||0);
- return {tax,armyUpkeep,homeIncome,homeFood,officeIncome,ideaIncome,taxFarmingIncome,taxFarmingPotential,taxFarmingRegionIds,buildingIncome,buildingUpkeep,workshopCount,workshopMarketLoss,ideaUpkeep,landNet:landNet+grainCommutation,grainCommutation,navyUpkeep,navalJobs,tradeImportPaid,administrationExpense,reviewExpense,templeExpense,religiousExpense,projectedNet:landNet+grainCommutation-navyUpkeep-navalJobs-administrationExpense-reviewExpense-templeExpense-religiousExpense,foodProduction,troopFood,regionalFood,granaryFood,requisitionLoss,estateFood,seasonalFood,tenantFood,officeFood,ideaFood,buildingFood,foodConsumption,foodNet,manpowerNet,stability:offices.stability+(effects.stability||0)+buildings.reduce((n,e)=>n+(e.stability||0),0),legitimacy:buildings.reduce((n,e)=>n+(e.legitimacy||0),0),foodCapacity:100+units*25+buildings.reduce((n,e)=>n+(e.foodCapacity||0),0)};
+ const exchangeRoutes=effects.maritimeExchangeStrain&&s.month%3===0?merchantPatronageRoutes(s,id):[];
+ const exchangeStrain=exchangeRoutes.some(route=>merchantShipmentCapacity(s,route)>merchantShipmentCapacity(s,route,-1))?effects.maritimeExchangeStrain||0:0;
+ return {tax,armyUpkeep,homeIncome,homeFood,officeIncome,ideaIncome,taxFarmingIncome,taxFarmingPotential,taxFarmingRegionIds,buildingIncome,buildingUpkeep,workshopCount,workshopMarketLoss,ideaUpkeep,landNet:landNet+grainCommutation,grainCommutation,navyUpkeep,navalJobs,tradeImportPaid,administrationExpense,reviewExpense,templeExpense,religiousExpense,projectedNet:landNet+grainCommutation-navyUpkeep-navalJobs-administrationExpense-reviewExpense-templeExpense-religiousExpense,foodProduction,troopFood,regionalFood,granaryFood,requisitionLoss,estateFood,seasonalFood,tenantFood,officeFood,ideaFood,buildingFood,foodConsumption,foodNet,manpowerNet,stability:offices.stability+(effects.stability||0)-exchangeStrain+buildings.reduce((n,e)=>n+(e.stability||0),0),legitimacy:buildings.reduce((n,e)=>n+(e.legitimacy||0),0),foodCapacity:100+units*25+buildings.reduce((n,e)=>n+(e.foodCapacity||0),0)};
 }

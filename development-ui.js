@@ -1,12 +1,12 @@
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronagePorts,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=99';
+import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=100';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
-import {religionPanel,urbanCapacity} from './local-society.js?v=9';
+import {religionPanel,urbanCapacity} from './local-society.js?v=10';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=30';
-import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=63';
+import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=64';
 import {grandSeaDestinations} from './grand-map-data.js?v=15';
-import {merchantShipmentCapacity} from './naval.js?v=113';
+import {merchantShipmentCapacity} from './naval.js?v=114';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},
  {id:'military',name:['Military Infrastructure','军事设施'],items:['barracks-design','stone-fortification','training-ground','supply-organization','armory-craft','siege-machinery']},
@@ -74,6 +74,7 @@ function effectsText(e,zh,national=false,buildingId=null){return Object.entries(
  if(key==='bosporanGrainStewardship')return `<span class="dev-effect positive">${zh?'己方有产出的博斯普鲁斯文化港口：国库粮食 / 月 +1 每处（上限2）':'Owned, productive Bosporan-culture ports: state food / month +1 each (max 2)'}</span>`;
  if(key==='taxReview')return `<span class="dev-effect positive">${zh?'行政融合度≥65且实行高税时，当地满意度与忠诚的月度损失各减少1':'With high taxes and integration ≥65, monthly satisfaction and loyalty losses each fall by 1'}</span><span class="dev-effect negative">${zh?'高税期间，每12处受益领土另需1国库／月的复核费用':'While taxes are high, review costs 1 treasury / month per 12 eligible territories'}</span>`;
  if(key==='merchantPatronageStrain')return `<span class="dev-effect negative">${zh?'参与未暂停海路的己方目的港：当地忠诚 / 季 −1':'Owned destination ports on unpaused sea routes: local loyalty / quarter −1'}</span>`;
+ if(key==='maritimeExchangeStrain')return `<span class="dev-effect negative">${zh?'额外货量仍有装载空间时：国家稳定度 / 季 −1':'While extra cargo can be loaded: national stability / quarter −1'}</span>`;
  return `<span class="dev-effect ${(key==='upkeep'||key==='decisionDelay'||key==='healthRisk'?value>0:value<0)?'negative':'positive'}">${esc(key==='loyalty'&&national?(zh?'各辖区忠诚 / 季':'Loyalty in each owned territory / quarter'):effectNames[key]?.[zh?1:0]||key)} ${value>0?'+':value<0?'−':''}${Math.abs(value)<1?(Math.abs(value)*100).toFixed(Math.abs(value)<.01?1:0)+'%':Math.abs(value)}</span>`;
  }).join('')}
 function sourceLink(item,zh){return `<a href="${esc(item.source.url)}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source','史料来源')}: ${esc(item.source.title)} ↗</a>`}
@@ -131,9 +132,8 @@ function adoptionGateText(reason,zh){
 function ideaEffectsText(idea,zh,s){
  const details=effectsText(idea.effects, zh, true);
  if(idea.id==='provincial-autonomy')return `${details}<span class="dev-effect caveat">${enzh(zh,'The 2¤ monthly cost is a direct policy expense. Higher loyalty may also change tax income, so the net treasury change can vary.','每月 2¤ 是政策直接支出。忠诚提高也可能改变税收，因此国库净变化可能不同。')}</span>`;
- if(idea.id==='merchant-patronage'){
-  const ports=merchantPatronagePorts(s,s.player),active=development(s,s.player).slots.economy.includes(idea.id);
-  const routes=(s.naval?.routes||[]).filter(route=>ports.has(route.to));
+ if(idea.effects.navalTrade){
+  const routes=merchantPatronageRoutes(s,s.player),ports=new Set(routes.map(route=>route.to)),active=Object.values(development(s,s.player).slots).flat().includes(idea.id);
   const useful=routes.filter(route=>merchantShipmentCapacity(s,route,active?0:1)>merchantShipmentCapacity(s,route,active?-1:0)).length;
   const note=zh?`当前有 ${ports.size} 处目的港参与未暂停海路；${routes.length} 条抵港航线中，${useful} 条的计划装载量还能增加。每船最多 4 份；实际送达仍取决于货源、需求、商船、战争及海上风险。`:`At present, ${ports.size} destination ${ports.size===1?'port':'ports'} on unpaused routes; the policy can raise planned loading on ${useful} of ${routes.length} inbound ${routes.length===1?'route':'routes'}. Each vessel holds at most 4; actual delivery still depends on stock, demand, ships, war and sea risk.`;
   return `${details}<span class="dev-effect caveat">${note}</span>`;
