@@ -5,8 +5,9 @@ import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
+const width=Number(process.env.SPQR_TREE_WIDTH)||1440,language=process.env.SPQR_TREE_LANG||'en';
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
-const page=await browser.newPage({viewport:{width:1440,height:900}});
+const page=await browser.newPage({viewport:{width,height:900}});
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 try{
@@ -18,9 +19,11 @@ try{
  });
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('#entry-continue').click();
+ if(language==='zh')await page.locator('#lang').click();
  await page.locator('[data-tab="development"]').click();
  await page.locator('[data-dev-branch="idea"]').click();
- await page.locator('[data-research="legion-training"]').evaluate(button=>button.click());
+ if(width<=700)await page.locator('#tech-legion-training .dev-node-toggle').click();
+ await page.locator('[data-research="legion-training"]').click();
  for(let month=0;month<3;month++){
   const start=performance.now();
   await page.locator('#step').click({timeout:15000});
@@ -34,7 +37,7 @@ try{
   await page.locator('#step').click({timeout:15000});
   console.log(`adoption month ${month+1}: ${Math.round(performance.now()-start)} ms`);
  }
- assert.match(await page.locator('.dev-slot').first().innerText(),/Legion Field Training/);
+ assert.match(await page.locator('.dev-slot').first().innerText(),language==='zh'?/军团战场训练/:/Legion Field Training/);
  assert.deepEqual(errors,[]);
  console.log('Research and adoption months advanced in the full browser interface.');
 }finally{await browser.close()}

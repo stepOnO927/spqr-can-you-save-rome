@@ -7,6 +7,7 @@ import {newGrandGame,proposeKnowledgeSale} from '../engine.js';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const width=Number(process.env.SPQR_TREE_WIDTH)||1440;
+const compact=width<=700;
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width,height:900}});
 try{
@@ -25,7 +26,9 @@ try{
  await page.locator('[data-dev-jump="trade"]').click();
  const tradeScroll=await page.locator('.selection').evaluate(panel=>panel.scrollTop);
  if(tradeScroll<=0)throw Error('Atlas family navigation did not scroll the panel');
- await page.locator('[data-dev-lane="military"] .dev-prereq-link[href="#tech-metal-extraction"]').click();
+ const crossFamily=page.locator('[data-dev-lane="military"] .dev-prereq-link[href="#tech-metal-extraction"]');
+ if(compact)await crossFamily.locator('xpath=ancestor::article[1]').locator('.dev-node-toggle').click();
+ await crossFamily.click();
  const position=await page.locator('#tech-metal-extraction').evaluate(card=>{const panel=card.closest('.selection'),nav=document.querySelector('.dev-lane-nav').getBoundingClientRect(),rect=card.getBoundingClientRect(),tree=card.closest('.dev-tree'),steps=card.closest('.dev-tree-steps');return {cardTop:rect.top,cardBottom:rect.bottom,cardLeft:rect.left,cardRight:rect.right,navBottom:nav.bottom,panelTop:panel.getBoundingClientRect().top,panelBottom:panel.getBoundingClientRect().bottom,treeLeft:tree.getBoundingClientRect().left,treeRight:tree.getBoundingClientRect().right,treeScrollLeft:tree.scrollLeft,laneWidth:steps.scrollWidth,scrollTop:panel.scrollTop,scrollHeight:panel.scrollHeight,clientHeight:panel.clientHeight}});
  const contrast=async()=>page.evaluate(()=>{
   const rgb=value=>value.match(/\d+/g).slice(0,3).map(Number),luminance=value=>rgb(value).map(channel=>{const x=channel/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((sum,part,index)=>sum+part*[.2126,.7152,.0722][index],0);
@@ -44,9 +47,16 @@ try{
  if(!panBox||panBox.y<position.panelTop-1||panBox.y+panBox.height>position.navBottom-1||panBox.x<0||panBox.x+panBox.width>width)throw Error(`Research stage controls disappear after prerequisite navigation: ${JSON.stringify({panBox,position})}`);
  if(await pan.isDisabled())throw Error('Later research stages cannot be reached from the selected card');
  await pan.click();
- await page.waitForFunction(previous=>document.querySelector('.dev-tree').scrollLeft>previous,position.treeScrollLeft);
- await page.locator('[data-tree-pan="left"]').click();
- await page.waitForFunction(previous=>Math.abs(document.querySelector('.dev-tree').scrollLeft-previous)<2,position.treeScrollLeft);
+ if(compact){
+  await page.waitForFunction(previous=>document.querySelector('.selection').scrollTop>previous,position.scrollTop);
+  const afterRight=await page.locator('.selection').evaluate(panel=>panel.scrollTop);
+  await page.locator('[data-tree-pan="left"]').click();
+  await page.waitForFunction(previous=>document.querySelector('.selection').scrollTop<previous,afterRight);
+ }else{
+  await page.waitForFunction(previous=>document.querySelector('.dev-tree').scrollLeft>previous,position.treeScrollLeft);
+  await page.locator('[data-tree-pan="left"]').click();
+  await page.waitForFunction(previous=>Math.abs(document.querySelector('.dev-tree').scrollLeft-previous)<2,position.treeScrollLeft);
+ }
  await page.locator('.dev-reference summary').click();
  if(await page.locator('.dev-reference-art svg').count()!==33)throw Error('Atlas building illustrations are missing');
  if(!await page.locator('[data-building-reference="milestone"]').textContent().then(text=>text.includes('史料来源: Plutarch, Life of Caius Gracchus 7.2')))throw Error('Atlas building source title is missing in Chinese');

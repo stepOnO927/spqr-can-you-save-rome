@@ -90,7 +90,11 @@ function figurePanel(s,zh){
  }).join('');
  return `<section class="dev-category dev-figures"><h3>${enzh(zh,'Historical specialists','历史人物与专长')}</h3><p class="hint">${enzh(zh,'Domestic appointments require travel. A foreign invitation costs 5 treasury now; the person may decline after one month. Only acceptance charges the remaining 30 treasury and starts a real journey. Historical identities are sourced; assignments and bonuses are game models.','本国任命需要行程。外国邀请现在花费5国库，人物可能在一个月后拒绝；只有接受时才再付30国库并开始实际行程。人物身份有史料来源；任命与加成为游戏模拟。')}</p>${rows}</section>`;
 }
-function card(item,zh,body,extra=''){const previous=(item.prerequisites||[]).map(id=>({id,name:(IDEAS.find(x=>x.id===id)||MATERIALS.find(x=>x.id===id))?.name[zh?1:0]||id}));return `<article id="tech-${item.id}" class="dev-card dev-card-${item.category||'material'}" data-tech-node="${item.id}" data-prerequisites="${esc(previous.map(x=>x.id).join(' '))}"><div class="dev-illustration" aria-hidden="true">${techIllustration(item)}</div><div class="dev-card-body"><h3>${esc(item.name[zh?1:0])}</h3><small>${esc(item.name[zh?0:1])}</small>${previous.length?`<p class="dev-prerequisite">↳ ${enzh(zh,'Requires','前置')}: ${previous.map(x=>`<a href="#tech-${x.id}" class="dev-prereq-link">${esc(x.name)}</a>`).join(' + ')}</p>`:''}<p>${esc(item.context[zh?1:0])}</p>${body}${MATERIALS.includes(item)?materialDetails(item,zh):''}${sourceLink(item,zh)}${extra}</div></article>`}
+function card(item,zh,body,extra=''){
+ const previous=(item.prerequisites||[]).map(id=>({id,name:(IDEAS.find(x=>x.id===id)||MATERIALS.find(x=>x.id===id))?.name[zh?1:0]||id}));
+ const title=esc(item.name[zh?1:0]),other=esc(item.name[zh?0:1]);
+ return `<article id="tech-${item.id}" class="dev-card dev-card-${item.category||'material'}" data-tech-node="${item.id}" data-prerequisites="${esc(previous.map(x=>x.id).join(' '))}"><button type="button" class="dev-node-toggle" aria-expanded="false" aria-controls="tech-detail-${item.id}"><span class="dev-node-art" aria-hidden="true">${techIllustration(item)}</span><span class="dev-node-caption"><strong>${title}</strong><small>${other}</small><span class="dev-node-status"></span>${previous.length?`<em>${enzh(zh,'After','前置')} ${esc(previous.map(x=>x.name).join(' + '))}</em>`:''}</span><span class="dev-node-chevron" aria-hidden="true">⌄</span></button><div class="dev-illustration" aria-hidden="true">${techIllustration(item)}</div><div id="tech-detail-${item.id}" class="dev-card-body"><h3>${title}</h3><small>${other}</small>${previous.length?`<p class="dev-prerequisite">↳ ${enzh(zh,'Requires','前置')}: ${previous.map(x=>`<a href="#tech-${x.id}" class="dev-prereq-link">${esc(x.name)}</a>`).join(' + ')}</p>`:''}<p>${esc(item.context[zh?1:0])}</p>${body}${MATERIALS.includes(item)?materialDetails(item,zh):''}${sourceLink(item,zh)}${extra}</div></article>`;
+}
 function treeLanes(list,zh,render){
  const byId=new Map(list.map(x=>[x.id,x])),depthCache=new Map();
  const depth=id=>{if(depthCache.has(id))return depthCache.get(id);const item=byId.get(id),parents=(item?.prerequisites||[]).filter(x=>byId.has(x));const value=parents.length?Math.max(...parents.map(x=>depth(x)))+1:0;depthCache.set(id,value);return value};
@@ -117,7 +121,7 @@ function researchTreasuryNotice(s,zh){
 function developmentPanelContent(s,lang,branch){
   const zh=lang==='zh',d=development(s,s.player),f=s.factions[s.player];
   const list=branch==='material'?MATERIALS:IDEAS;
-  return `<div class="panel-heading"><span class="eyebrow">INVENTIONES</span><h2>${enzh(zh,'Development','文明发展')}</h2></div><div class="segmented"><button data-dev-branch="material" class="${branch==='material'?'active':''}">${enzh(zh,'Material','物质')}</button><button data-dev-branch="idea" class="${branch==='idea'?'active':''}">${enzh(zh,'Non-material','非物质')}</button></div><p class="hint">${enzh(zh,'Research costs treasury and months. Buildings must then be constructed; ideas must be equipped. Delivered foreign trade can yield a dated research lead, not instant knowledge. Drawings are original interpretive art. Scroll the tree horizontally for later stages.','研究消耗国库与月份。建筑仍需建造，理念仍需装配。实际送达的外国贸易可能产生限时研究线索，不会直接授予知识。节点插画是原创示意图；横向滚动可看后续阶段。')}</p>${researchTreasuryNotice(s,zh)}<p class="dev-status">${d.research?`${enzh(zh,'Researching','研究中')}: ${esc(list.find(x=>x.id===d.research.id)?.name[zh?1:0]||d.research.id)} · ${d.research.remaining} ${enzh(zh,'months','个月')}`:enzh(zh,'No research in progress','暂无研究项目')}</p><div class="dev-cards dev-tree">${treeLanes(list,zh,item=>{const known=d[branch==='material'?'knownMaterial':'knownIdeas'].includes(item.id),inTransit=d.trade.some(t=>t.branch===branch&&t.id===item.id),busy=!!d.research,terms=researchTerms(s,s.player,branch,item.id),price=terms.cost,months=terms.months;return card(item,zh,`<div class="dev-meta">${branch==='material'?`${enzh(zh,'Unlocks','解锁')} ${esc(materialUnlock(item,zh))}`:`${esc(IDEA_CATEGORIES.find(c=>c.id===item.category).name[zh?1:0])}<div class="dev-effects">${ideaEffectsText(item,zh,s)}</div>`}</div>${terms.scholar?`<p class="dev-meta">${enzh(zh,'Varro advises this subject: cost up to −3¤ / time up to −1m','瓦罗在此领域提供指导：费用最多 −3¤ / 时间最多 −1月')}</p>`:''}${terms.merchant?`<p class="dev-meta">${enzh(zh,'Merchant research lead','商贸研究线索')} · ${factionLabel(terms.merchant.seller,zh)} · ${Math.max(0,terms.merchant.expiresTurn-s.year*12-s.month)}${enzh(zh,' months left','个月后失效')} · ${enzh(zh,'Cost −3¤ / time −1m','费用 −3¤ / 时间 −1月')}</p>`:''}<button class="action" data-research="${item.id}" data-research-branch="${branch}" ${known||inTransit||busy||f.treasury<price||item.prerequisites.some(pre=>!d[branch==='material'?'knownMaterial':'knownIdeas'].includes(pre))?'disabled':''}>${known?enzh(zh,'Known','已掌握'):inTransit?enzh(zh,'In transit','传输中'):`${enzh(zh,'Research','研究')} · ${price}¤ / ${months}${enzh(zh,'m','月')}`}</button>`)})}</div>${tradePanel(s,lang)}`;
+  return `<div class="panel-heading"><span class="eyebrow">INVENTIONES</span><h2>${enzh(zh,'Development','文明发展')}</h2></div><div class="segmented"><button data-dev-branch="material" class="${branch==='material'?'active':''}">${enzh(zh,'Material','物质')}</button><button data-dev-branch="idea" class="${branch==='idea'?'active':''}">${enzh(zh,'Non-material','非物质')}</button></div><p class="hint">${enzh(zh,'Research costs treasury and months. Buildings must then be constructed; ideas must be equipped. Delivered foreign trade can yield a dated research lead, not instant knowledge. Drawings are original interpretive art. On a phone, tap a node for details and use the stage arrows; on wider screens, scroll horizontally for later stages.','研究消耗国库与月份。建筑仍需建造，理念仍需装配。实际送达的外国贸易可能产生限时研究线索，不会直接授予知识。节点插画是原创示意图；手机上点开节点可查看详情，并用阶段箭头切换；宽屏上可横向滚动查看后续阶段。')}</p>${researchTreasuryNotice(s,zh)}<p class="dev-status">${d.research?`${enzh(zh,'Researching','研究中')}: ${esc(list.find(x=>x.id===d.research.id)?.name[zh?1:0]||d.research.id)} · ${d.research.remaining} ${enzh(zh,'months','个月')}`:enzh(zh,'No research in progress','暂无研究项目')}</p><div class="dev-cards dev-tree">${treeLanes(list,zh,item=>{const known=d[branch==='material'?'knownMaterial':'knownIdeas'].includes(item.id),inTransit=d.trade.some(t=>t.branch===branch&&t.id===item.id),busy=!!d.research,terms=researchTerms(s,s.player,branch,item.id),price=terms.cost,months=terms.months;return card(item,zh,`<div class="dev-meta">${branch==='material'?`${enzh(zh,'Unlocks','解锁')} ${esc(materialUnlock(item,zh))}`:`${esc(IDEA_CATEGORIES.find(c=>c.id===item.category).name[zh?1:0])}<div class="dev-effects">${ideaEffectsText(item,zh,s)}</div>`}</div>${terms.scholar?`<p class="dev-meta">${enzh(zh,'Varro advises this subject: cost up to −3¤ / time up to −1m','瓦罗在此领域提供指导：费用最多 −3¤ / 时间最多 −1月')}</p>`:''}${terms.merchant?`<p class="dev-meta">${enzh(zh,'Merchant research lead','商贸研究线索')} · ${factionLabel(terms.merchant.seller,zh)} · ${Math.max(0,terms.merchant.expiresTurn-s.year*12-s.month)}${enzh(zh,' months left','个月后失效')} · ${enzh(zh,'Cost −3¤ / time −1m','费用 −3¤ / 时间 −1月')}</p>`:''}<button class="action" data-research="${item.id}" data-research-branch="${branch}" ${known||inTransit||busy||f.treasury<price||item.prerequisites.some(pre=>!d[branch==='material'?'knownMaterial':'knownIdeas'].includes(pre))?'disabled':''}>${known?enzh(zh,'Known','已掌握'):inTransit?enzh(zh,'In transit','传输中'):`${enzh(zh,'Research','研究')} · ${price}¤ / ${months}${enzh(zh,'m','月')}`}</button>`)})}</div>${tradePanel(s,lang)}`;
 }
 function adoptionGateText(reason,zh){
  return ({'cultural-base':enzh(zh,'originating culture territory','起源文化领土'),'local-support':enzh(zh,'local satisfaction 45+','当地满意度至少45'),'priesthood':enzh(zh,'supportive Egyptian priesthood','有影响力的埃及祭司团'),'building':enzh(zh,'owned Private Book Collection','己方私人藏书室')})[reason]||enzh(zh,'local conditions','当地条件');
@@ -292,11 +296,17 @@ export function developmentPanel(s,lang,branch){
   const reference=branch==='material'?`<details class="dev-reference"><summary>${enzh(zh,'Building reference · costs and effects','建筑图鉴 · 费用与效果')}</summary>${BUILDINGS.map(b=>{const invention=MATERIALS.find(x=>x.id===b.tech);return `<article data-building-reference="${esc(b.id)}"><div class="dev-reference-heading"><span class="dev-reference-art" aria-hidden="true">${buildingIllustration(b)}</span><div><b>${esc(b.name[zh?1:0])}</b><small>${esc(b.name[zh?0:1])} · ${b.cost}¤ · ${b.months}${enzh(zh,' months','个月')} · ${enzh(zh,'upkeep','维护')} ${b.upkeep}¤</small></div></div><p>${esc((b.context||invention.context)[zh?1:0])}</p><div class="dev-effects">${effectsText(b.effects,zh,false,b.id)}</div>${sourceLink(b.source?b:invention,zh)}</article>`}).join('')}</details>`:'';
   return `<div class="dev-zoom"><span>${zh?'后续阶段':'LATER STAGES'}</span><button data-tree-pan="left" aria-label="${zh?'查看前一阶段':'Show earlier stages'}">←</button><button data-tree-pan="right" aria-label="${zh?'查看后一阶段':'Show later stages'}">→</button><span>${zh?'缩放':'ZOOM'}</span><button data-tree-zoom="out" aria-label="${zh?'缩小':'Zoom out'}">−</button><button data-tree-zoom="in" aria-label="${zh?'放大':'Zoom in'}">+</button></div>`+developmentPanelContent(s,lang,branch)+figurePanel(s,zh)+reference;
 }
-let linkResizeObserver;
+let linkResizeObserver,treeNavScrollAbort;
 export function bindDevelopmentTreeNavigation(root,lang='en'){
  const tree=root.querySelector('.dev-tree');if(!tree)return;
  root.querySelector('.dev-lane-nav')?.remove();
  const inspector=tree.closest('.inspector, .selection'),nav=document.createElement('nav');
+ const compact=()=>window.matchMedia('(max-width:700px)').matches;
+ const tiers=[...tree.querySelectorAll('.dev-tree-tier')];
+ for(const card of tree.querySelectorAll('[data-tech-node]')){
+  const action=card.querySelector('[data-research]'),status=card.querySelector('.dev-node-status');
+  if(action&&status){const label=action.textContent.trim();status.textContent=action.disabled&&/^(Research|研究)/.test(label)?`${lang==='zh'?'暂不可研究':'Currently unavailable'} · ${label}`:label;status.classList.toggle('unavailable',action.disabled)}
+ }
  nav.className='dev-lane-nav';nav.setAttribute('aria-label',lang==='zh'?'研究分支':'Research branches');
  for(const lane of tree.querySelectorAll('.dev-tree-lane')){
   const button=document.createElement('button');button.type='button';button.dataset.devJump=lane.dataset.devLane;
@@ -306,10 +316,18 @@ export function bindDevelopmentTreeNavigation(root,lang='en'){
  }
  tree.before(nav);
  tree.addEventListener('click',event=>{
+  const toggle=event.target.closest('.dev-node-toggle');
+  if(toggle&&compact()){
+   const card=toggle.closest('[data-tech-node]'),open=!card.classList.contains('dev-node-open');
+   for(const other of tree.querySelectorAll('.dev-node-open')){other.classList.remove('dev-node-open');other.querySelector('.dev-node-toggle')?.setAttribute('aria-expanded','false')}
+   card.classList.toggle('dev-node-open',open);toggle.setAttribute('aria-expanded',String(open));refresh();return;
+  }
   const link=event.target.closest('.dev-prereq-link');if(!link)return;
   const target=tree.querySelector(link.getAttribute('href'));if(!target)return;
   event.preventDefault();
+  if(compact()){target.classList.add('dev-node-open');target.querySelector('.dev-node-toggle')?.setAttribute('aria-expanded','true')}
   inspector.scrollTop+=target.getBoundingClientRect().top-nav.getBoundingClientRect().bottom-10;
+  if(compact()){target.tabIndex=-1;target.focus({preventScroll:true});update();refresh();return}
   const steps=target.closest('.dev-tree-steps'),maxLaneScroll=Math.max(0,steps.scrollWidth-tree.clientWidth);
   const left=target.getBoundingClientRect().left-tree.getBoundingClientRect().left,right=target.getBoundingClientRect().right-tree.getBoundingClientRect().left;
   let desired=tree.scrollLeft;
@@ -319,9 +337,14 @@ export function bindDevelopmentTreeNavigation(root,lang='en'){
   target.tabIndex=-1;target.focus({preventScroll:true});update();
  });
  const previous=root.querySelector('[data-tree-pan="left"]'),next=root.querySelector('[data-tree-pan="right"]');
- const update=()=>{previous.disabled=tree.scrollLeft<=1;next.disabled=tree.scrollLeft+tree.clientWidth>=tree.scrollWidth-1};
- previous.onclick=()=>{tree.scrollLeft-=Math.max(240,tree.clientWidth*.8)};
- next.onclick=()=>{tree.scrollLeft+=Math.max(240,tree.clientWidth*.8)};
+ const stageIndex=()=>tiers.findLastIndex(tier=>tier.getBoundingClientRect().top<=nav.getBoundingClientRect().bottom+24);
+ const update=()=>{
+  if(compact()){const index=stageIndex();previous.disabled=index<=0;next.disabled=index>=tiers.length-1;return}
+  previous.disabled=tree.scrollLeft<=1;next.disabled=tree.scrollLeft+tree.clientWidth>=tree.scrollWidth-1;
+ };
+ const panStage=direction=>{const index=stageIndex(),target=tiers[Math.max(0,Math.min(tiers.length-1,index+direction))];if(target)inspector.scrollTop+=target.getBoundingClientRect().top-nav.getBoundingClientRect().bottom-10;update()};
+ previous.onclick=()=>{if(compact())panStage(-1);else tree.scrollLeft-=Math.max(240,tree.clientWidth*.8)};
+ next.onclick=()=>{if(compact())panStage(1);else tree.scrollLeft+=Math.max(240,tree.clientWidth*.8)};
  const drawLinks=()=>{for(const steps of tree.querySelectorAll('.dev-tree-steps')){
   const svg=steps.querySelector('.dev-tree-links'),cards=new Map([...steps.querySelectorAll('[data-tech-node]')].map(card=>[card.dataset.techNode,card]));
   const bounds=steps.getBoundingClientRect(),scale=bounds.width/(steps.offsetWidth||bounds.width)||1,width=steps.scrollWidth,height=steps.scrollHeight;
@@ -342,6 +365,11 @@ export function bindDevelopmentTreeNavigation(root,lang='en'){
  tree.addEventListener('focusin',event=>{const card=event.target.closest('[data-tech-node]');if(card)focusLink(card.dataset.techNode)});
  tree.addEventListener('focusout',event=>{if(!event.relatedTarget?.closest?.('[data-tech-node]'))focusLink(null)});
  tree.addEventListener('scroll',update,{passive:true});update();refresh();
+ treeNavScrollAbort?.abort();treeNavScrollAbort=new AbortController();
+ inspector.addEventListener('scroll',update,{passive:true,signal:treeNavScrollAbort.signal});
+ const hint=root.querySelector('.segmented + .hint'),wideHint=hint?.textContent;
+ const updateHint=()=>{if(hint)hint.textContent=compact()?(lang==='zh'?'点开节点查看前置、效果、史料和研究命令。阶段箭头可切换节点。研究花费国库和时间；建筑仍需建造，理念仍需装配。':'Tap a node for prerequisites, effects, sources and the research order. Stage arrows move through the tree. Research costs treasury and time; buildings and ideas need separate action.'):wideHint};
+ updateHint();window.addEventListener('resize',updateHint,{signal:treeNavScrollAbort.signal});
 }
 export function constructionPanel(s,lang,r){
   const inscriptions=(r?.inscriptions||[]).map(record=>`<blockquote class="dev-inscription">${esc(record.text)}<small>${record.month}/${Math.abs(record.year)} BCE</small></blockquote>`).join('');

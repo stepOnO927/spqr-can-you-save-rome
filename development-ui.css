@@ -57,10 +57,44 @@
 .selection .dev-build-row b{color:#f4e6c8}
 .selection .dev-build-row small{color:#d9d3c2}
 .selection .dev-build-row .action{min-height:32px}
+.dev-node-toggle{display:none}
 @media(max-width:700px){
  .dev-build-row:not(.editor-open){flex-direction:column;align-items:stretch;gap:8px}
  .dev-build-row>div{min-width:0;width:100%}
  .dev-build-row b{font-size:13px}
  .dev-build-row small{font-size:12px;line-height:1.5;overflow-wrap:break-word}
  .dev-build-row .action{align-self:flex-start;min-height:34px;margin-top:0;font-size:12px}
+ /* A phone shows the whole prerequisite sequence without a narrow horizontal
+    card strip. Details stay one tap away and retain the real research action. */
+ .inspector.research{width:min(370px,calc(100vw - 52px))}
+ .dev-zoom{justify-content:flex-start;padding:5px 8px}
+ .dev-zoom span:first-child{margin-right:auto}
+ .dev-zoom span:not(:first-child){display:none}
+ .dev-tree{overflow-x:visible}
+ .dev-tree-lane{padding:10px 8px;margin:14px 0 18px}
+ .dev-tree-lane>h3{font-size:15px}
+ .dev-tree-steps{display:grid;width:100%;min-width:0;gap:12px}
+ .dev-tree-links{display:none}
+ .dev-tree-tier{width:auto;min-width:0;padding-left:13px;gap:6px;border-left:2px solid #a4885c}
+ .dev-tree-tier:first-of-type{border-left-color:#a4885c}
+ .dev-tree-tier:not(:first-of-type)::before{content:'↓';position:absolute;top:-19px;left:5px;color:#765b3b;font:700 18px Georgia,serif}
+ .dev-tree-tier>small{font-size:11px}
+ .dev-tree-tier>.dev-card{display:block;padding:0;min-width:0}
+ .dev-tree .dev-illustration{display:none}
+ .dev-tree .dev-card-body{display:none;padding:8px 10px 11px;border-top:1px solid #b8a280}
+ .dev-tree .dev-card.dev-node-open .dev-card-body{display:block}
+ .dev-tree .dev-card-body>h3,.dev-tree .dev-card-body>small{display:none}
+ .dev-tree .dev-node-toggle{display:grid;grid-template-columns:39px minmax(0,1fr) 14px;gap:7px;align-items:center;width:100%;min-height:54px;padding:6px 7px;border:0;background:transparent;color:#3d3023;text-align:left;cursor:pointer}
+ .dev-node-toggle:focus-visible{outline:3px solid #80572c;outline-offset:2px}
+ .dev-node-art{width:39px;height:39px;background:#ead8b4;border:1px solid #a58759}
+ .dev-node-art svg{display:block;width:100%;height:100%}
+ .dev-node-caption{display:grid;gap:1px;min-width:0}
+ .dev-node-caption strong{font:700 13px/1.2 Georgia,'Noto Serif SC',serif;overflow-wrap:anywhere}
+ .dev-node-caption small{font:10px/1.2 Arial,sans-serif;color:#675541}
+ .dev-node-caption em{font:10px/1.25 Arial,'Microsoft YaHei',sans-serif;color:#765b3b;overflow-wrap:anywhere}
+ .dev-node-status{font:700 10px/1.25 Arial,'Microsoft YaHei',sans-serif;color:#6e4930}
+ .dev-node-status.unavailable{color:#7a6154}
+ .dev-node-chevron{font:20px Georgia,serif;color:#795634;transition:transform .15s}
+ .dev-node-open .dev-node-chevron{transform:rotate(180deg)}
+ .dev-tree .dev-prerequisite{margin-top:0}
 }

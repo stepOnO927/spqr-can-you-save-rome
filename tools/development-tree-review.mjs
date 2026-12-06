@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const width=Number(process.env.SPQR_TREE_WIDTH)||1440;
+const compact=width<=700;
 const page=await browser.newPage({viewport:{width,height:900}});
 const errors=[];page.on('pageerror',error=>errors.push(error.message));
 try{
@@ -19,7 +20,7 @@ try{
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('#entry-continue').click();
  await page.locator('[data-tab="development"]').click();
- await page.locator('.dev-tree-links path[data-from="water-control"][data-to="urban-drainage"]').waitFor();
+ await page.locator('.dev-tree-links path[data-from="water-control"][data-to="urban-drainage"]').waitFor({state:compact?'attached':'visible'});
  await page.locator('.dev-reference summary').click();
  if(!/Cost of each research project nationwide −3¤ \(minimum 8¤\)/.test(await page.locator('.dev-reference').innerText())||!/Cost of each building project nationwide −2¤ \(minimum 5¤\)/.test(await page.locator('.dev-reference').innerText()))throw Error('English nationwide discount scope is missing from building references');
  if(!/Food per month up to \+2 \(limited by local harvest\)/.test(await page.locator('[data-building-reference="grain-mill"]').innerText()))throw Error('English grain-mill harvest cap is missing');
@@ -42,10 +43,12 @@ try{
  await page.locator('[data-dev-jump="trade"]').click();
  if(!await page.locator('.inspector').evaluate(panel=>panel.scrollTop>100))throw Error('Material family jump did not scroll the research screen');
  await page.screenshot({path:`outputs/development-tree-material-trade-${width}.png`});
- await page.locator('[data-dev-lane="military"] .dev-prereq-link[href="#tech-metal-extraction"]').click();
+ const crossFamily=page.locator('[data-dev-lane="military"] .dev-prereq-link[href="#tech-metal-extraction"]');
+ if(compact)await crossFamily.locator('xpath=ancestor::article[1]').locator('.dev-node-toggle').click();
+ await crossFamily.click();
  if(!await page.locator('#tech-metal-extraction').evaluate(target=>{const panel=target.closest('.inspector').getBoundingClientRect(),nav=document.querySelector('.dev-lane-nav').getBoundingClientRect(),card=target.getBoundingClientRect();return card.top>=nav.bottom&&card.top<panel.bottom}))throw Error('A cross-family prerequisite link did not reveal its source card');
  await page.locator('[data-dev-branch="idea"]').click();
- await page.locator('.dev-tree-links path[data-from="legion-training"][data-to="reserve-mobilization"]').waitFor();
+ await page.locator('.dev-tree-links path[data-from="legion-training"][data-to="reserve-mobilization"]').waitFor({state:compact?'attached':'visible'});
  const ideaCards=await page.locator('.dev-tree [data-tech-node]').evaluateAll(cards=>cards.map(card=>card.id));
  if(ideaCards.length!==50||new Set(ideaCards).size!==50)throw Error('An idea was omitted or duplicated in the five categories');
  if(await page.locator('.dev-lane-nav button').count()!==5||!await page.locator('[data-dev-lane="military"] > h3').innerText().then(text=>/Military & Training/.test(text)))throw Error('The five idea categories are not navigable');
@@ -54,7 +57,16 @@ try{
   if(columns.length!==2||columns[0].width<320||columns[1].right>columns[1].viewportRight+1)throw Error(`Short research branches should use the available desktop width: ${JSON.stringify(columns)}`);
  }
  if(!/Bosporan Grain Stewardship[\s\S]*productive Bosporan-culture ports/.test(await page.locator('#tech-bosporan-grain-stewardship').textContent()))throw Error('English Bosporan policy is absent from the idea tree');
- if(await page.locator('.dev-tree').evaluate(tree=>tree.scrollWidth>tree.clientWidth+1)){
+ if(compact){
+  if(!/Currently unavailable/.test(await page.locator('#tech-reserve-mobilization .dev-node-status').innerText()))throw Error('Phone tree did not distinguish a locked successor from an available research order');
+  const collapsed=await page.locator('#tech-legion-training .dev-node-toggle').getAttribute('aria-expanded');
+  if(collapsed!=='false')throw Error('Phone research nodes should start as compact summaries');
+  await page.locator('#tech-legion-training .dev-node-toggle').click();
+  if(await page.locator('#tech-legion-training .dev-node-toggle').getAttribute('aria-expanded')!=='true'||!await page.locator('#tech-legion-training [data-research]').isVisible()||!await page.locator('#tech-legion-training .dev-card-body a[href^="http"]').count())throw Error('Phone research node did not reveal research terms and historical source');
+  const before=await page.locator('.inspector').evaluate(panel=>panel.scrollTop);
+  await page.locator('[data-tree-pan="right"]').click();
+  if(!await page.locator('.inspector').evaluate((panel,before)=>panel.scrollTop>before, before))throw Error('Phone later-stage arrow did not move down the staged tree');
+ }else if(await page.locator('.dev-tree').evaluate(tree=>tree.scrollWidth>tree.clientWidth+1)){
   await page.locator('[data-tree-pan="right"]').click();
   if(!await page.locator('.dev-tree').evaluate(tree=>tree.scrollLeft>0))throw Error('Later-stage button did not pan the tree');
   await page.locator('[data-tree-pan="left"]').click();
