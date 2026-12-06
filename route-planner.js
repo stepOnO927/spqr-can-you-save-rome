@@ -3,7 +3,7 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {armyExpeditionSupply} from './expedition-supply.js';
 import {footholdConnected} from './foothold.js';
-import {estimateMarchEdge,MARCH_CONFIG} from './march-geography.js';
+import {estimateMarchEdge,marchEdge,MARCH_CONFIG} from './march-geography.js';
 
 const graph = new Map();
 for (const [from, to, type] of ROUTES) {
@@ -74,11 +74,13 @@ export function expeditionBrief(state,armyId,route){
  const marchLegs=(route.legs||[]).map(leg=>{
   const month=(state.month-1+elapsed)%12+1;
   const estimate=estimateMarchEdge({...state,month},army,leg.from,leg.to);
+  const geography=marchEdge(leg.from,leg.to);
   const months=estimate?.months??leg.months;
   elapsed+=months;
   if(estimate?.food)projectedFood+=estimate.food;
   else uncertainFood=true;
-  return {theater:leg.to,months,food:estimate?.food??null,km:estimate?.km??null,weather:estimate?.season?.warning||null,blocked:estimate?.blocked||null};
+  return {theater:leg.to,months,food:estimate?.food??null,km:estimate?.km??null,weather:estimate?.season?.warning||null,blocked:estimate?.blocked||null,
+   road:geography?.road||null,river:geography?.river||null,bridge:!!geography?.bridge,riverCorridor:!!geography?.riverCorridor,pass:geography?.pass||null,sea:!!geography?.sea};
  });
  const carryingCapacity=Math.ceil(army.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
  const carriedProvisions=Math.max(0,Math.min(carryingCapacity,Math.floor(Number.isFinite(army.provisions)?army.provisions:carryingCapacity)));

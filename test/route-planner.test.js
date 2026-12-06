@@ -52,6 +52,19 @@ test('expedition brief ties objective and staging to the real route and own stor
  assert.equal(route.brief.seaCost,route.seaCost);
 });
 
+test('expedition brief identifies modeled roads, river crossings, passes and sea legs',()=>{
+ const state=newGame('caesar');
+ const italy=planRoutes(state,'xiii','roma').routes.find(route=>route.nodes.join(',')==='cisalpine,italiaN,roma');
+ assert.ok(italy);
+ const crossing=italy.brief.marchSupply.legs[0],road=italy.brief.marchSupply.legs[1];
+ assert.equal(crossing.river,'Rubicon');assert.equal(crossing.bridge,true);
+ assert.equal(road.road,'Via Flaminia');assert.equal(road.river,'Tiber');assert.equal(road.bridge,true);
+ const alpine=planRoutes(state,'xiii','narbo').routes.find(route=>route.nodes.join(',')==='cisalpine,narbo');
+ assert.equal(alpine.brief.marchSupply.legs[0].pass,'Alpine approaches');
+ const sea=planRoutes(state,'xiii','sicilia').routes.find(route=>route.legs.some(leg=>leg.sea));
+ assert.ok(sea.brief.marchSupply.legs.some(leg=>leg.sea));
+});
+
 test('expedition brief forecasts real march food without inventing a supply refill',()=>{
  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
  const first=planRoutes(state,army.id,'gaul').recommended;
