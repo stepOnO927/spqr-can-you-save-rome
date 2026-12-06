@@ -72,7 +72,7 @@ const drawings={
  'commercial-treaties':'M9 52h46M14 42V17h36v25M20 24h24M20 31h24M21 48l11-10 11 10M32 39v12',
  'merchant-patronage':'M10 52h44M16 47V26l16-13 16 13v21M21 34h22M24 42h16M16 47q16-11 32 0',
  'state-supported-trade':'M8 51h48M12 40h40l-6 10H18zM17 40V22h30v18M23 22v-9h18v9M22 31h20',
- 'naval-engineering-education':'M8 52h48M13 45V22h38v23M19 28h26M20 36h24M32 22V11M25 48q7-7 14 0',
+ 'naval-engineering-education':'M7 53h50M11 41q21 14 42 0M13 35h38l-6 11H19zM21 35l7-14m-4-4 9 8M40 30l7-12m-4-5 9 8M20 39l5 7m8-8v9m9-9-5 8',
  'maritime-cultural-exchange':'M8 51h48M11 37q11-11 21 0t21 0M16 42l9 8 7-8 7 8 9-8M25 24l7-11 7 11M32 13v28',
  'sanctuary-protection':'M8 52h48M14 47V25l18-13 18 13v22M20 47V30h24v17M26 40h12M32 21v20M11 55h42',
  'provincial-rites-charter':'M8 52h48M11 42h18v9H11zM35 42h18v9H35zM20 42v-9q-7-6 1-16 7 9 0 16v9M44 42v-9q-7-6 1-16 7 9 0 16v9M29 35q3-4 6 0m-6 5q3 4 6 0',

@@ -4,6 +4,8 @@ Reviewed against the regenerated 34-material and 50-idea contact sheets on 30 No
 
 The review caught a generic house for `public-works` and a roofed facade for `public-square-planning`. The former now shows a bridge under construction; the latter shows an open civic-square plan. `rhetorical-education`, `philosophical-patronage`, `parthian-arrow-trains`, and `egyptian-temple-revenues` had already received subject-specific revisions. The 84-entry Legacy Library and grand-campaign browser routes load the current drawings in both languages. This is a **subject and legibility review**, not an archaeological reconstruction audit or a sign-off on the surrounding map art.
 
+On 5 December, a 15-card maritime contact sheet exposed one stale cue: after `naval-engineering-education` was renamed **Shipwright Refit Practice**, its old tablet drawing resembled Maritime Administration and no longer represented hull work. Its drawing now shows a hull under repair with two hand tools and plank seams. The stable card ID remains for saves. This is interpretive game art, not a reconstruction of a documented shipyard scene.
+
 ## Material inventions (34)
 
 | Card | Visible cue | Review |
@@ -95,7 +97,7 @@ The review caught a generic house for `public-works` and a roofed facade for `pu
 | `commercial-treaties` | Formal document | Symbolic |
 | `merchant-patronage` | Merchant house | Symbolic |
 | `state-supported-trade` | Trade vessel | Symbolic |
-| `naval-engineering-education` | Technical record tablet | Symbolic |
+| `naval-engineering-education` | Hull refit with hand tools | Corrected for renamed Shipwright Refit Practice |
 | `maritime-cultural-exchange` | Anchor and joined sea routes | Symbolic |
 
 Symbols marked **symbolic** deliberately avoid depicting an unverified surviving specimen. Future art work may improve their visual quality without changing the card's historically limited claim.

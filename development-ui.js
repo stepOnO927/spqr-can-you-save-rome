@@ -3,7 +3,7 @@ import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity} from './local-society.js?v=9';
-import {techIllustration,buildingIllustration} from './tech-art.js?v=29';
+import {techIllustration,buildingIllustration} from './tech-art.js?v=30';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=63';
 import {grandSeaDestinations} from './grand-map-data.js?v=15';
 const materialFamilies=[
