@@ -39,6 +39,7 @@ test('frontier purchases spend real local rations and stop when the market is em
   assert.deepEqual({status: first.status, food: first.food, treasury: first.treasury}, {status: 'local_purchase', food: 2, treasury: 3});
   advanceExpeditionSupply(state);
   assert.equal(market.stock, 0);
+  assert.equal(market.usedForMilitary, 2);
   assert.equal(upgradeSave(structuredClone(state)).markets.regions.italiaN.goods.provisions.stock, 0);
   const cash = state.factions.caesar.treasury;
   state.month++;
@@ -52,6 +53,7 @@ test('frontier purchases spend real local rations and stop when the market is em
   advanceExpeditionSupply(state);
   assert.equal(army.expeditionSupply.status, 'local_purchase');
   assert.equal(market.stock, 0);
+  assert.equal(market.usedForMilitary, 4);
   assert.equal(state.factions.caesar.treasury, cash - 3);
 });
 

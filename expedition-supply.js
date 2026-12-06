@@ -216,7 +216,9 @@ export function advanceExpeditionSupply(state) {
       if (result.ok) state.factions[army.owner].food -= result.food;
     } else if (status === 'local_purchase') {
       state.factions[army.owner].treasury -= assessment.treasury;
-      state.markets.regions[army.region].goods.provisions.stock -= assessment.food;
+      const rations = state.markets.regions[army.region].goods.provisions;
+      rations.stock -= assessment.food;
+      rations.usedForMilitary = (rations.usedForMilitary || 0) + assessment.food;
     } else if (status === 'partial' || status === 'cut_off') {
       army.morale = Math.max(20, army.morale - (status === 'cut_off' ? 4 : 2));
       const awaitingSeaCargo = status === 'partial' && assessment.status === 'maritime_supply' && army.seaSupplyCargo?.shipments.length;
