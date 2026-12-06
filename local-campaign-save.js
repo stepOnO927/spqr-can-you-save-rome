@@ -5,10 +5,12 @@ import {validSeaSupplyCargo,validSeaSupplyPlan} from './expedition-supply.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
 import {TRADITIONS} from './religious-demographics.js';
+import {validRestitutionConferences} from './three-court-settlement.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
  if(data.armies.some(army=>!validSeaSupplyCargo(data,army)||!validSeaSupplyPlan(army)))return false;
+ if(!validRestitutionConferences(data))return false;
  if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const tradeSiteIds=new Set(sites.filter(site=>typeof site?.id==='string'&&(site.type==='city_state'||['microstate','tribe'].includes(site.type)&&(site.procedural||site.historical)&&Number.isInteger(site.population)&&Number.isInteger(site.strategy))).map(site=>site.id));
