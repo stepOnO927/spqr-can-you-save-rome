@@ -274,6 +274,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     ok = voteCoalitionMotion(s,m.context.motionId,s.player,choice).ok === true;
   } else if (m.context?.kind === 'coalition_aid_request') {
     ok = answerCoalitionAidRequest(s,m.context.requestId,choice).ok === true;
+  } else if (m.context?.kind === 'three_court_restitution') {
+    const c=(s.world?.restitutionConferences||[]).find(x=>x.id===m.context.conferenceId&&x.status==='pending'&&x.responses?.[s.player]?.mailId===m.id);
+    if(!c)return {ok:false,reason:'unavailable'};
+    ok=actions.answerRestitution?.(s,c.id,s.player,choice).ok===true;
   } else if (m.context?.kind === 'peace') {
     const request=(s.inquiries||[]).find(x=>x.mailId===m.id&&x.actor===m.senderFaction&&x.target===s.player&&x.subject==='peace'&&x.status==='awaiting_decision'&&peaceWarIsCurrent(s,x));
     if(!request)return {ok:false,reason:'unavailable'};
@@ -464,7 +468,7 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     resolved:!delayed});
   if(m.context?.kind==='personal_age'&&choice==='ask_why')replyNotice(s,m,['Why I asked','为何相问'],['I wished to know you better, and meant no offense.','只盼多了解阁下，并无冒犯之意。']);
   if(m.context?.kind==='personal_flavor'&&choice==='grant_favor')replyNotice(s,m,['A note of thanks','致谢短笺'],['I am grateful for the court’s assistance.','承蒙朝廷资助，谨致谢意。']);
-  if(!['ignore','acknowledge','seek_allies'].includes(choice)&&!['coalition_offer','commercial_league_offer','cultural_league_offer','cultural_league_admission','cultural_league_motion','agreement_offer','agreement_result','agent_release_request','official_inquiry'].includes(m.context?.kind)){
+  if(!['ignore','acknowledge','seek_allies'].includes(choice)&&!['coalition_offer','commercial_league_offer','cultural_league_offer','cultural_league_admission','cultural_league_motion','agreement_offer','agreement_result','agent_release_request','official_inquiry','three_court_restitution'].includes(m.context?.kind)){
     const leader=senderFor(s,s.player),to=m.senderFaction;
     const phrase={accept:['We accept the proposed accord.','本朝接受所议协定。'],join_war:['We have agreed to enter the war.','本朝同意加入战争。'],send_war_aid:['We have dispatched treasury and food in support.','本朝已派出国库和粮食援助。'],refuse:['We decline the request.','本朝谢绝此项请求。'],reject:['We decline the proposed accord.','本朝谢绝所议协定。'],negotiate:['We request further negotiations.','本朝请求继续商议。'],condemn:['We condemn this declaration.','本朝谴责此项宣战。'],apologize:['We regret the strain between our courts.','两国关系紧张，本朝深表遗憾。'],defend:['Our court maintains its position.','本朝坚持原有立场。'],welcome:['We welcome this correspondence.','本朝欣然收到来函。'],send_aid:['We have committed five treasury units in support.','本朝决定提供五单位国库援助。'],concede:['We accept the requested settlement.','本朝同意所请和解。']}[choice]||[choice.replaceAll('_',' '),choice];
     if(to!==s.player){const sent=sendLetter(s,{senderId:leader,senderInstitution:leader?null:s.player,senderFaction:s.player,recipient:to,source:m.destination,destination:m.source,
