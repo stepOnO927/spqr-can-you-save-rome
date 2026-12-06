@@ -613,6 +613,7 @@ test('period engineering references name the checked source instead of only its 
  const dam=MATERIALS.find(x=>x.id==='dam-engineering');
  const road=MATERIALS.find(x=>x.id==='roadmaking');
  const bridge=BUILDINGS.find(x=>x.id==='bridge');
+ const depot=BUILDINGS.find(x=>x.id==='supply-depot');
  assert.equal(road.source.url,'https://www.parcoarcheologicoappiaantica.it/il-parco/storia/lappia-ieri/regina-viarum/');
  assert.equal(MATERIALS.find(x=>x.id==='stone-fortification').source.url,'https://alesia.com/archeologie/');
  for(const [id,url] of [
@@ -624,6 +625,10 @@ test('period engineering references name the checked source instead of only its 
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[1],/并非原址保存/);
  assert.match(bridge.context[0],/Sicoris.*simulation values/);
  assert.match(bridge.context[1],/西科里斯河.*模拟数值/);
+ assert.equal(depot.source.url,'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html');
+ assert.match(depot.context[0],/Afranius gathering grain at Ilerda.*not a standardized permanent depot/);
+ assert.match(depot.context[1],/阿弗拉尼乌斯在伊莱尔达集中储粮.*不能证明存在统一的永久军需仓/);
+ assert.doesNotMatch(depot.context.join(' '),/archaeolog|考古/);
  assert.match(developmentPanel(newGrandGame('senate'),'en','material'),/Caesar records bridges over the Sicoris/);
  assert.match(developmentPanel(newGrandGame('senate'),'zh','material'),/凯撒记载前49年西科里斯河上的桥梁/);
  assert.match(dam.context[0],/Murray tentatively dates.*Alyzia.*mid-fourth or third century BCE.*soon silted up.*original purpose remains debated/);
