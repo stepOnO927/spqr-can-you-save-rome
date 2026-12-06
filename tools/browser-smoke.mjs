@@ -115,6 +115,7 @@ try{
  const atlasTreasury=await page.locator('[data-help="treasury"] b').innerText();
  await page.evaluate(()=>localStorage.setItem('spqr-save-3','preserve-existing-slot'));
  await page.locator('#return-campaign').click();await page.locator('#open-atlas').waitFor();
+ await page.waitForFunction(expected=>(document.querySelector('.top-stats .stat strong')?.textContent||'').replace(/\D/g,'')===expected.replace(/\D/g,''),atlasTreasury);
  assert.equal((await page.locator('.top-stats .stat strong').first().innerText()).replace(/\D/g,''),atlasTreasury.replace(/\D/g,''),'treasury survives the switch to campaign');
  await page.locator('[data-tab="government"]').click();
  for(const [id,asset] of [['fictional:3','fictional-cassianus-128.jpg'],['fictional:4','fictional-valeria-128.jpg']]){
