@@ -2,13 +2,20 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {chromium} from 'playwright';
-import {IDEA_CATEGORIES,IDEAS,activeEffects} from '../development.js';
+import {IDEA_CATEGORIES,IDEAS,activeEffects,constructionCheck,ideaSlotExpansionCheck,researchTerms,templeGuaranteeExpense} from '../development.js';
+import {figureActive} from '../great-figures.js';
 
 const root=resolve(import.meta.dirname,'..');
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
  const plans={egypt:{idea:'egyptian-multiscript-decrees',category:'government'},parthia:{idea:'parthian-arrow-trains',category:'military',materialsFirst:true},bosporus:{idea:'bosporan-grain-stewardship',category:'economy',materialsFirst:true}};
  const chosen=process.env.SPQR_CROSS_CIV;
+ const religionRun=process.env.SPQR_EGYPT_RITES==='1';
+ const figureRun=process.env.SPQR_SENATE_FIGURE==='1';
+ if(religionRun&&chosen!=='egypt')throw Error('The temple and provincial-rites route requires SPQR_CROSS_CIV=egypt');
+ if(figureRun&&chosen!=='senate')throw Error('The Senate scholar route requires SPQR_CROSS_CIV=senate');
+ if(religionRun)plans.egypt={idea:'egyptian-temple-revenues',category:'culture'};
+ if(figureRun)plans.senate={idea:'rhetorical-education',category:'culture',home:'roma'};
  for(const [owner,plan] of Object.entries(plans).filter(([id])=>!chosen||id===chosen)){
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(30000);
@@ -22,16 +29,18 @@ try{
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
- await page.locator('#entry-foreign-choice').selectOption(owner);
- await page.locator('#entry-foreign').click();
+ if(owner==='senate')await page.locator('#entry-senate').click();
+ else{await page.locator('#entry-foreign-choice').selectOption(owner);await page.locator('#entry-foreign').click()}
  await page.waitForURL('**/map-lab/');
  const readState=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-current-campaign-v1')));
  let state=await readState(),elapsed=0;
  assert.equal(state.player,owner);
+ const openingPriest=owner==='egypt'?state.regions.find(r=>r.id==='egypt').priesthood.influence:null;
  assert.deepEqual(Object.fromEntries(IDEA_CATEGORIES.map(c=>[c.id,state.development[owner].slots[c.id]])),Object.fromEntries(IDEA_CATEGORIES.map(c=>[c.id,[null]])),`${owner}: five separate starting slots`);
  const initialAi=Object.fromEntries(Object.entries(state.development).filter(([id])=>id!==owner).map(([id,d])=>[id,{material:d.knownMaterial.length,ideas:d.knownIdeas.length,buildings:state.regions.filter(r=>r.owner===id).reduce((n,r)=>n+r.buildings.length,0)}]));
  const idea=IDEAS.find(item=>item.id===plan.idea);
  assert.equal(idea.category,plan.category);
+ let scholarBaseline=null;
  const step=async()=>{
   const before=await readState();await page.locator('#advance').click();let after=await readState();
   assert.notDeepEqual([after.year,after.month],[before.year,before.month],`${owner}: month must advance`);
@@ -45,12 +54,12 @@ try{
    actions.push({month:elapsed,kind:'manual save reload'});
   }
   if(elapsed===24){await page.locator('#language').click();actions.push({month:elapsed,kind:'switch English'})}
-  if(owner==='egypt'&&elapsed===26){
+  if(owner==='egypt'&&!religionRun&&elapsed===26){
    await page.locator('#development').click();await page.locator('[data-dev-page="ideas"]').click();
    await page.locator(`[data-remove-idea="${plan.category}"][data-slot="0"]`).click();
    actions.push({month:elapsed,kind:'remove idea'});
   }
-  if(owner==='egypt'&&elapsed===28){
+  if(owner==='egypt'&&!religionRun&&elapsed===28){
    assert.equal(after.development[owner].slots[plan.category][0],null,'removal must clear the slot after its transition');
    for(const [key] of Object.entries(idea.effects))assert.equal(activeEffects(after,owner)[key]||0,0,`removed idea must stop ${key}`);
    await page.locator('#development').click();await page.locator('[data-dev-page="ideas"]').click();await page.locator(`[data-select-idea="${plan.idea}"]`).click();
@@ -72,18 +81,46 @@ try{
   assert.ok(state.factions[owner].treasury<before);
   actions.push({month:elapsed,kind:'material research',id:material,cost:before-state.factions[owner].treasury});
   state=await awaitKnown('material',material);
+  if(figureRun){
+   assert.equal(constructionCheck(state,'senate','t021','shipyard').reason,'coast','an inland plain cannot build a shipyard despite knowing its technology');
+   const coast=state.regions.find(r=>r.owner==='senate'&&r.port&&['plain','hills','desert'].includes(r.terrain)&&!r.buildings.includes('port'));
+   assert.ok(coast,'the Senate must retain a coast without a built port');
+   assert.equal(constructionCheck(state,'senate',coast.id,'shipyard').reason,'port','a coastal territory still needs an actual port');
+   actions.push({month:elapsed,kind:'geography restriction',sites:['t021',coast.id],building:'shipyard'});
+  }
   await page.locator('#factions').click();await page.locator(`.faction-directory [data-faction="${owner}"]`).click();await page.locator('#focus-faction').click();
-  const homeSite=page.locator(`[data-site="${owner}"]`);
+  const homeSite=page.locator(`[data-site="${plan.home||owner}"]`);
   await homeSite.waitFor({state:'visible',timeout:15000});await homeSite.click();
+  if(figureRun){
+   const shipyard=page.locator('[data-build="shipyard"]');
+   assert.equal(await shipyard.isDisabled(),true,'the Rome province panel must prevent shipyard construction');
+  }
   const build=page.locator('[data-build="workshop"]');
   if(!await build.isEnabled())console.log(JSON.stringify({owner,month:elapsed,workshopRow:await build.locator('xpath=..').innerText(),cash:state.factions[owner].treasury,materials:state.development[owner].materials}));
   assert.equal(await build.isEnabled(),true,`${owner}: researched workshop must be buildable in home theater`);
   const buildCash=state.factions[owner].treasury;
   await build.click();state=await readState();
   assert.ok(state.factions[owner].treasury<buildCash);
-  assert.equal(state.regions.find(r=>r.id===owner)?.construction?.buildingId,'workshop');
+  assert.equal(state.regions.find(r=>r.id===(plan.home||owner))?.construction?.buildingId,'workshop');
   actions.push({month:elapsed,kind:'construction',id:'workshop',cost:buildCash-state.factions[owner].treasury});
  };
+ if(figureRun){
+  scholarBaseline=researchTerms(state,'senate','idea',plan.idea);
+  assert.equal(scholarBaseline.scholar,false);
+  await page.locator('#development').click();
+  const recruit=page.locator('[data-recruit-figure="varro"]');
+  assert.equal(await recruit.isEnabled(),true,'Varro must be available for an ordinary Senate appointment');
+  const before=state.factions.senate.treasury;await recruit.click();state=await readState();
+  assert.equal(before-state.factions.senate.treasury,20);
+  actions.push({month:elapsed,kind:'appoint Great Figure',id:'varro',cost:20});
+  for(let i=0;i<8&&!figureActive(state,'senate','scholar');i++)state=await step();
+  assert.equal(figureActive(state,'senate','scholar'),true,'Varro must arrive and take the scholar role');
+  const improved=researchTerms(state,'senate','idea',plan.idea);
+  assert.equal(improved.scholar,true);
+  assert.equal(improved.cost,scholarBaseline.cost-3);
+  assert.equal(improved.months,scholarBaseline.months-1);
+  actions.push({month:elapsed,kind:'specialty benefit',researchCost:[scholarBaseline.cost,improved.cost],researchMonths:[scholarBaseline.months,improved.months]});
+ }
  if(plan.materialsFirst)await buildWorkshop();
  await page.locator('#development').click();
  await page.locator('[data-dev-branch="idea"]').click();
@@ -113,18 +150,85 @@ try{
  assert.equal(state.development[owner].slots[plan.category][0],plan.idea);
  for(const [key,value] of Object.entries(idea.effects))assert.equal(activeEffects(state,owner)[key],value,`adoption must apply ${key}`);
  if(!plan.materialsFirst)await buildWorkshop();
+ if(figureRun){
+  const second='ancestral-rites';
+  assert.equal(state.development.senate.slots.culture.length,1);
+  await page.locator('#development').click();await page.locator('[data-dev-page="research"]').click();await page.locator('[data-dev-branch="idea"]').click();
+  const secondResearch=page.locator(`[data-research="${second}"]`);
+  assert.equal(await secondResearch.isEnabled(),true);
+  const before=state.factions.senate.treasury;await secondResearch.click();state=await readState();
+  actions.push({month:elapsed,kind:'second culture research',id:second,cost:before-state.factions.senate.treasury});
+  state=await awaitKnown('idea',second);
+  assert.equal(state.development.senate.slots.culture.length,1,'research must not create a free slot');
+  assert.equal(ideaSlotExpansionCheck(state,'senate','culture').ok,true);
+  await page.locator('#development').click();await page.locator('[data-dev-page="ideas"]').click();
+  await page.locator(`[data-select-idea="${second}"]`).click();
+  assert.equal(await page.locator(`[data-adopt-idea="${second}"][data-slot="1"]`).count(),0,'a locked slot must not offer an adoption order');
+  const expand=page.locator('[data-expand-idea="culture"]');
+  assert.equal(await expand.isEnabled(),true);
+  const expandBefore=state.factions.senate.treasury;await expand.click();state=await readState();
+  assert.equal(state.development.senate.expansion.category,'culture');
+  actions.push({month:elapsed,kind:'expand culture slot',cost:expandBefore-state.factions.senate.treasury});
+  for(let i=0;i<9&&state.development.senate.slots.culture.length<2;i++)state=await step();
+  assert.equal(state.development.senate.slots.culture.length,2);
+  assert.equal(state.development.senate.slots.government.length,1,'culture expansion must not unlock government slots');
+  await page.locator('#development').click();await page.locator('[data-dev-page="ideas"]').click();await page.locator(`[data-select-idea="${second}"]`).click();
+  const equip=page.locator(`[data-adopt-idea="${second}"][data-slot="1"]`);
+  assert.equal(await equip.isEnabled(),true);
+  const equipBefore=state.factions.senate.treasury;await equip.click();state=await readState();
+  actions.push({month:elapsed,kind:'equip second culture idea',cost:equipBefore-state.factions.senate.treasury});
+  for(let i=0;i<5&&state.development.senate.slots.culture[1]!==second;i++)state=await step();
+  assert.equal(state.development.senate.slots.culture[0],plan.idea);
+  assert.equal(state.development.senate.slots.culture[1],second);
+ }
+ if(owner==='egypt'&&religionRun){
+  assert.ok(templeGuaranteeExpense(state,'egypt')>0);
+  await page.locator('#development').click();await page.locator('[data-dev-page="ideas"]').click();
+  const rites=page.locator('[data-religion-policy="local-rites"]');
+  for(let i=0;i<24&&!await rites.isEnabled();i++){state=await step();await page.locator('#development').click();await page.locator('[data-dev-page="ideas"]').click()}
+  assert.equal(await rites.isEnabled(),true,'Egypt must afford local rites');
+  const ritesBefore=state.factions.egypt.treasury;await rites.click();state=await readState();
+  assert.equal(state.religion.egypt.transition.policy,'local-rites');
+  actions.push({month:elapsed,kind:'religious policy',cost:ritesBefore-state.factions.egypt.treasury});
+  await page.locator('#development').click();await page.locator('[data-dev-page="research"]').click();
+  const importRoads=page.locator('[data-trade-seller="senate"][data-trade-branch="material"][data-trade-id="roadmaking"]');
+  assert.equal(state.development.egypt.knownMaterial.includes('roadmaking'),false,'purchased knowledge must begin unknown');
+  for(let i=0;i<24&&!await importRoads.isEnabled();i++){state=await step();await page.locator('#development').click();await page.locator('[data-dev-page="research"]').click()}
+  assert.equal(await importRoads.isEnabled(),true,'Egypt must be able to buy Roman roadmaking through a civilian corridor');
+  const tradeBefore=state.factions.egypt.treasury;await importRoads.click();state=await readState();
+  assert.ok(state.development.egypt.trade.some(t=>t.seller==='senate'&&t.id==='roadmaking'));
+  assert.equal(state.development.egypt.knownMaterial.includes('roadmaking'),false,'knowledge must remain in transit after payment');
+  actions.push({month:elapsed,kind:'knowledge purchase',seller:'senate',id:'roadmaking',cost:tradeBefore-state.factions.egypt.treasury});
+  for(let i=0;i<4&&!state.development.egypt.knownMaterial.includes('roadmaking');i++)state=await step();
+  assert.equal(state.development.egypt.knownMaterial.includes('roadmaking'),true,'the paid knowledge must arrive through the actual monthly simulation');
+  assert.equal(state.regions.find(r=>r.id==='egypt').buildings.includes('road'),false,'knowledge arrival must not construct a road');
+ }
  while(elapsed<36){
   state=await step();
  }
  assert.ok(state.regions.some(r=>r.owner===owner&&r.buildings.includes('workshop')));
  assert.equal(state.development[owner].slots[plan.category][0],plan.idea);
- for(const [key,value] of Object.entries(idea.effects))assert.equal(activeEffects(state,owner)[key],value,`final ${key}`);
+ const additional=figureRun?IDEAS.find(item=>item.id==='ancestral-rites').effects:{};
+ for(const [key,value] of Object.entries(idea.effects))assert.equal(activeEffects(state,owner)[key],value+(additional[key]||0),`final ${key}`);
+ if(figureRun){
+  assert.equal(figureActive(state,'senate','scholar'),true,'the Great Figure must still be active at month 36');
+  assert.deepEqual(state.development.senate.slots.culture,[plan.idea,'ancestral-rites']);
+  assert.equal(state.development.senate.slots.government.length,1);
+  assert.equal(activeEffects(state,'senate').ancestralRites,1);
+  assert.equal(activeEffects(state,'senate').upkeep,5);
+ }
+ if(owner==='egypt'&&religionRun){
+  assert.equal(state.development.egypt.slots.culture[0],'egyptian-temple-revenues');
+  assert.equal(state.religion.egypt.policy,'local-rites');
+  assert.equal(state.development.egypt.knownMaterial.includes('roadmaking'),true);
+  assert.ok(state.regions.find(r=>r.id==='egypt').priesthood.influence>openingPriest,'funded rites and temple policy must strengthen local priesthood');
+ }
  const aiProgress=Object.entries(initialAi).filter(([id,before])=>{const d=state.development[id];return d&&(
   d.knownMaterial.length>before.material||d.knownIdeas.length>before.ideas||state.regions.filter(r=>r.owner===id).reduce((n,r)=>n+r.buildings.length,0)>before.buildings
  )}).map(([id])=>id);
  assert.ok(aiProgress.length>0,`${owner}: AI courts should research or build during a 36-month campaign`);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({owner,elapsed,actions,knownMaterial:state.development[owner].knownMaterial.includes(material),active:state.development[owner].slots[plan.category][0],activeEffects:Object.fromEntries(Object.keys(idea.effects).map(key=>[key,activeEffects(state,owner)[key]])),aiProgress,treasury:state.factions[owner].treasury,stability:state.factions[owner].stability,pageErrors:errors.length,missingAssets:missing.length}));
+ console.log(JSON.stringify({owner,route:religionRun?'temple and rites':figureRun?'scholar and culture expansion':'national idea and workshop',elapsed,actions,knownMaterial:state.development[owner].knownMaterial.includes(material),active:state.development[owner].slots[plan.category][0],cultureSlots:figureRun?state.development.senate.slots.culture:undefined,activeEffects:Object.fromEntries(Object.keys(idea.effects).map(key=>[key,activeEffects(state,owner)[key]])),religion:religionRun?{policy:state.religion.egypt.policy,temple:state.development.egypt.slots.culture[0],priestBefore:openingPriest,priestAfter:state.regions.find(r=>r.id==='egypt').priesthood.influence,monthlyTempleCost:templeGuaranteeExpense(state,'egypt')}:undefined,aiProgress,treasury:state.factions[owner].treasury,stability:state.factions[owner].stability,pageErrors:errors.length,missingAssets:missing.length}));
  await page.close();
  }
 }finally{await browser.close()}
