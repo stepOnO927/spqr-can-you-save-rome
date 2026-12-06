@@ -125,6 +125,32 @@ try{
  assert.ok(cityFrontierSave.site.foothold.shipments.length>0);
  assert.equal(cityFrontierSave.site.controller,null);
  assert.equal(cityFrontierSave.site.legalSovereign,cityFrontierSave.owner);
+ await page.evaluate(async()=>{
+  const [{newGame},{configureStartingDifficulty},{startLocalCampaign},{requestWildernessCharter},{localEntity},{footholdSupplyRoute}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/difficulty.js?v=world-main-merge-1'),import('/local-campaign.js?v=world-main-merge-1'),
+   import('/frontier-wilderness.js'),import('/local-polities.js'),import('/foothold.js')]);
+  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});startLocalCampaign(state,'generated:narbo');
+  const actor=state.player,site=localEntity(state,'generated-wilderness:hispaniaN'),village=localEntity(state,'generated-independent-village:hispaniaS');
+  state.factions[actor].treasury=150;state.factions[actor].food=100;
+  if(!requestWildernessCharter(state,site.id).accepted)throw Error('frontier charter unavailable');
+  site.wilderness.surveyedBy[actor]={year:state.year,month:state.month};
+  if(!footholdSupplyRoute(state,site.id,actor))throw Error('chartered camp lost its own route');
+  const far=state.regions.find(region=>region.id==='hispaniaS');far.owner=actor;far.administrativeStatus='occupied';village.controller=actor;
+  village.foothold={owner:actor,level:1,stockFood:0,project:null,shipments:[]};
+  if(footholdSupplyRoute(state,village.id,actor))throw Error('site charter incorrectly became a through corridor');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#map-mode').selectOption('expedition');
+ assert.match(await page.locator('#map-mode-details').innerText(),/Isolated depot/);
+ await page.locator('#save').click();await page.locator('#load').click();
+ const charterSave=await page.evaluate(async()=>{
+  const [{footholdSupplyRoute},{localEntity}]=await Promise.all([import('/foothold.js'),import('/local-polities.js')]);
+  const state=JSON.parse(localStorage.getItem('spqr-save-1'));
+  return {charter:localEntity(state,'generated-wilderness:hispaniaN').wilderness.charter,
+   farRoute:footholdSupplyRoute(state,'generated-independent-village:hispaniaS',state.player)};
+ });
+ assert.ok(charterSave.charter);assert.equal(charterSave.farRoute,null);
  assert.deepEqual(errors,[]);
- console.log('Built Map Lab preserves hidden frontier details; player and city charter-to-camp journeys, paid AI outposts, and isolated base withdrawal save without annexing local land.');
+ console.log('Built Map Lab preserves hidden frontier details; site charters supply their own camps without opening through corridors, while paid AI outposts and isolated withdrawals survive saves.');
 }finally{await browser.close()}

@@ -5,7 +5,8 @@ import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1
 import {generatedWildernessSites} from '../local-generation.js';
 import {localEntity} from '../local-polities.js';
 import {wildernessSurveyQuote,startWildernessSurvey,advanceWildernessSurveys,chooseAiWildernessSurvey,wildernessCharterQuote,requestWildernessCharter} from '../frontier-wilderness.js';
-import {footholdQuote,startFoothold,chooseAiFoothold,footholdSupplyRoute,stockFoothold,advanceFootholds} from '../foothold.js';
+import {footholdQuote,startFoothold,chooseAiFoothold,footholdSupplyRoute,footholdShipmentQuote,footholdShipmentRouteOpen,stockFoothold,advanceFootholds} from '../foothold.js';
+import {supplyNetwork} from '../expedition-supply.js';
 import {startLocalCampaign,localRecruit} from '../local-campaign.js';
 import {militaryAccessStatus,activeWildernessCharter} from '../border-access.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js';
@@ -69,6 +70,30 @@ test('a hostile host can refuse an outpost charter without opening passage',()=>
  assert.equal(site.wilderness.charter,undefined);
  assert.equal(militaryAccessStatus(state,state.player,site.theater).allowed,false);
  assert.equal(validPlayableCampaign(state),true);
+});
+
+test('a site charter supplies its own camp but cannot carry convoys through the host theater',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
+ startLocalCampaign(state,'generated:narbo');
+ const actor=state.player,site=localEntity(state,'generated-wilderness:hispaniaN'),village=localEntity(state,'generated-independent-village:hispaniaS');
+ state.factions[actor].treasury=150;state.factions[actor].food=100;
+ assert.equal(requestWildernessCharter(state,site.id).accepted,true);
+ site.wilderness.surveyedBy[actor]={year:state.year,month:state.month};
+ assert.deepEqual(footholdSupplyRoute(state,site.id,actor)?.nodes,['narbo','hispaniaN'],'the charter permits its own surveyed camp');
+ const far=state.regions.find(region=>region.id==='hispaniaS');
+ far.owner=actor;far.administrativeStatus='occupied';village.controller=actor;
+ village.foothold={owner:actor,level:1,stockFood:0,project:null,shipments:[]};
+ assert.equal(footholdSupplyRoute(state,village.id,actor),null,'a site-only charter cannot become a corridor to another theater');
+ assert.equal(footholdShipmentQuote(state,village.id,actor,4).reason,'route_cut');
+ const oldCargo={owner:actor,route:['narbo','hispaniaN','hispaniaS'],leg:0};
+ assert.equal(footholdShipmentRouteOpen(state,village.id,oldCargo),false,'a saved convoy must recheck the charter boundary');
+ const home=state.regions.find(region=>region.id==='narbo');home.owner=actor;home.administrativeStatus='integrated';
+ assert.equal(supplyNetwork(state,actor).has('hispaniaS'),false,'field supply cannot pass through the site-only charter');
+ const corridor=state.regions.find(region=>region.id==='hispaniaN');corridor.owner=actor;corridor.administrativeStatus='occupied';
+ assert.deepEqual(footholdSupplyRoute(state,village.id,actor)?.nodes,['narbo','hispaniaN','hispaniaS']);
+ assert.equal(footholdShipmentQuote(state,village.id,actor,4).ok,true);
+ assert.equal(footholdShipmentRouteOpen(state,village.id,oldCargo),true);
+ assert.equal(supplyNetwork(state,actor).has('hispaniaS'),true);
 });
 
 test('a chartered city militia can march along the real road into its frontier theater',()=>{

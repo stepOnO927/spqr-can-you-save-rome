@@ -41,6 +41,8 @@ const supplyPassable = (state, actor, region) => {
   const access = militaryAccessStatus(state, actor, region.id, region.owner);
   return access.allowed && !['war', 'unconfirmed'].includes(access.basis);
 };
+const supplyLegPassable = (state, actor, region, destination) => supplyPassable(state, actor, region)
+  && (region.id === destination || militaryAccessStatus(state, actor, region.id, region.owner).basis !== 'outpost_charter');
 function shipmentLegMonths(state, route, leg) {
   if (route.length === 1) return 1;
   const from = state.regions.find(region => region.id === route[leg]);
@@ -66,7 +68,7 @@ export function footholdSupplyRoute(state, entityId, actor) {
       const next = from === current.id ? to : to === current.id ? from : null;
       if (!next || seen.has(next)) continue;
       const region = state.regions.find(item => item.id === next);
-      if (!region || !supplyPassable(state, actor, region)) continue;
+      if (!region || !supplyLegPassable(state, actor, region, start.id)) continue;
       queue.push({id: next, nodes: [...current.nodes, next], months: current.months + (kind === 'sea' ? 3 : 1) + (['hills', 'desert'].includes(region.terrain) ? 1 : 0), seaLegs: current.seaLegs + Number(kind === 'sea')});
     }
   }
@@ -94,14 +96,14 @@ export function footholdShipmentRouteOpen(state, entityId, shipment) {
     const from = state.regions.find(region => region.id === route[leg]);
     const to = route.length === 1 ? from : state.regions.find(region => region.id === route[leg + 1]);
     if (leg === 0 && !shipmentHome(state, from, shipment.owner)) return false;
-    return !!from && !!to && supplyPassable(state, shipment.owner, from) && supplyPassable(state, shipment.owner, to)
+    return !!from && !!to && supplyLegPassable(state, shipment.owner, from, entity.theater) && supplyLegPassable(state, shipment.owner, to, entity.theater)
       && (route.length === 1 || shipmentLegMonths(state, route, leg) > 0);
   }
   const first = state.regions.find(region => region.id === route[0]);
   if (!shipmentHome(state, first, shipment.owner)) return false;
   for (let i = 0; i < route.length; i++) {
     const region = state.regions.find(place => place.id === route[i]);
-    if (!region || !supplyPassable(state, shipment.owner, region)) return false;
+    if (!region || !supplyLegPassable(state, shipment.owner, region, entity.theater)) return false;
     if (i && !ROUTES.some(([a, b]) => a === route[i - 1] && b === route[i] || b === route[i - 1] && a === route[i])) return false;
   }
   return true;
