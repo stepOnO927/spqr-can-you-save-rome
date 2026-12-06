@@ -32,7 +32,7 @@ export function visibleGatherings(state){
   const letter=letters.get(e.letterId),year=Math.floor((e.date-1)/12),month=e.date-year*12;
   const announced=Array.isArray(letter.context?.courtGuests)?letter.context.courtGuests:[];
   const courtGuests=announced.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name],attended:e.status==='held'&&(e.attendedCourtGuests||[]).includes(row.id)}));
-  return {id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,courtGuests};
+  return {id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,gatheringKind:e.gatheringKind||letter.context?.gatheringKind||null,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,courtGuests};
  }).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month));
 }
 

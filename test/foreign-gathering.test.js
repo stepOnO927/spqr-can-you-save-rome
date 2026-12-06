@@ -11,13 +11,15 @@ import {initializeCursus,knownForeignOfficial,reportedOfficialName,officialKnowl
 import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-memory.js';
 import {checkAgreement} from '../agreements.js';
 import {advanceLegend,earnedEpithets,legendDossier,legendName} from '../legend.js';
+import {createFictionalPerson} from '../dynasties.js';
 
 const at=(state,index)=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
-function invited(year=null){
+function invited(year=null,{merchant=false}={}){
  const state=newGame('caesar');state.wars=[];state.month=6;
  if(year!==null)state.year=year;
  initializeCursus(state);
  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+ if(merchant){const id=createFictionalPerson(state,{name:['Nefru the Trader','商人涅弗鲁'],faction:'egypt',birthYear:state.year-35,location:'egypt',origin:'market_merchant'});state.world.characters[id].profession='merchant';(state.markets.merchants.egypt||=[]).push(id)}
  advanceMail(state);
  const letter=state.mail.messages.find(m=>m.context?.foreign===true);
  assert.ok(letter,'an open named foreign contact sends a real invitation');
@@ -160,6 +162,58 @@ test('a held scholarly gathering improves professional cooperation',()=>{
  advanceMail(state);assert.equal(state.world.legend.evidence.filter(e=>e.reference?.startsWith(`gathering:invitation:${letter.id}:`)).length,2);
  advanceLegend(state);assert.equal(earnedEpithets(state,'lepidus').some(e=>e.key==='scholar'),false,'one observed exchange does not create a reputation');
  assert.equal(upgradeSave(structuredClone(state)).world.legend.evidence.filter(e=>e.reference?.startsWith(`gathering:invitation:${letter.id}:`)).length,2);
+});
+
+test('a merchant audience names a real merchant and improves professional cooperation only when held',()=>{
+ const fallback=invited(-51);assert.equal(fallback.letter.context.gatheringKind,'court_supper','no named merchant means no invented merchant audience');
+ let {state,letter}=invited(-51,{merchant:true});
+ assert.equal(letter.context.gatheringKind,'merchant_audience');
+ const merchantId=state.markets.merchants.egypt[0];
+ assert.ok(letter.context.courtGuests.some(row=>row.id===merchantId));
+ assert.match(letter.body[0],/Nefru the Trader.*Trade discussion with a named merchant/);
+ assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
+ const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});assert.equal(trip.ok,true);
+ for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+ const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra'),before=contact.relationship.professional??20;
+ at(state,letter.context.date);advanceMail(state);
+ const event=state.mail.events.find(e=>e.letterId===letter.id);
+ assert.equal(event.status,'held');assert.equal(event.gatheringKind,'merchant_audience');
+ assert.ok(event.attendedCourtGuests.includes(merchantId));
+ assert.equal(contact.relationship.professional,before+4);
+ assert.ok(state.meetings.some(m=>m.sourceEvent===event.id&&m.target===merchantId));
+ state=upgradeSave(structuredClone(state));
+ assert.equal(visibleGatherings(state)[0].gatheringKind,'merchant_audience');
+ assert.equal(state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional,before+4);
+ const missed=invited(-51,{merchant:true});assert.equal(replyToLetter(missed.state,missed.letter.id,'accept',{}).ok,true);
+ at(missed.state,missed.letter.context.date);advanceMail(missed.state);
+ assert.equal(missed.state.mail.events.find(e=>e.letterId===missed.letter.id).status,'missed');
+ assert.equal(missed.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional??20,20);
+ const departed=invited(-51,{merchant:true});
+ assert.equal(replyToLetter(departed.state,departed.letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
+ departed.state.world.characters.lepidus.location='egypt';
+ departed.state.world.characters[departed.state.markets.merchants.egypt[0]].location='italy';
+ at(departed.state,departed.letter.context.date);advanceMail(departed.state);
+ assert.equal(departed.state.mail.events.find(e=>e.letterId===departed.letter.id).status,'held');
+ assert.equal(departed.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional??20,20,'a merchant who left cannot grant trade cooperation');
+ const privateTalk=invited(-51,{merchant:true});
+ assert.equal(replyToLetter(privateTalk.state,privateTalk.letter.id,'private_meeting',{}).ok,true);
+ privateTalk.state.world.characters.caesar.location='egypt';
+ at(privateTalk.state,privateTalk.letter.context.date);advanceMail(privateTalk.state);
+ assert.equal(privateTalk.state.mail.events.find(e=>e.letterId===privateTalk.letter.id).status,'held');
+ assert.equal(privateTalk.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional??20,20,'a private audience does not count as meeting the merchant');
+});
+
+test('a held court hunt changes respect while a missed hunt does not',()=>{
+ const held=invited(-53);assert.equal(held.letter.context.gatheringKind,'court_hunt');
+ assert.equal(replyToLetter(held.state,held.letter.id,'accept',{}).ok,true);
+ held.state.world.characters.caesar.location='egypt';held.state.armies.find(a=>a.characterId==='caesar').region='egypt';
+ at(held.state,held.letter.context.date);advanceMail(held.state);
+ assert.equal(held.state.mail.events.find(e=>e.letterId===held.letter.id).status,'held');
+ assert.equal(held.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.respect,44);
+ const missed=invited(-53);assert.equal(replyToLetter(missed.state,missed.letter.id,'accept',{}).ok,true);
+ at(missed.state,missed.letter.context.date);advanceMail(missed.state);
+ assert.equal(missed.state.mail.events.find(e=>e.letterId===missed.letter.id).status,'missed');
+ assert.equal(missed.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.respect,undefined);
 });
 
 test('a delivered foreign invitation can be accepted after the host dies, then resolves as missed',()=>{
