@@ -22,7 +22,9 @@ export function supplyNetwork(state, owner) {
       const region = places.get(id);
       if (!region) continue;
       const access = militaryAccessStatus(state, owner, id, region.owner);
-      if (!access.allowed || ['war', 'unconfirmed'].includes(access.basis)) continue;
+      // A wilderness outpost charter admits a militia to one site, not a
+      // theater-wide corridor for field supply or onward military passage.
+      if (!access.allowed || ['war', 'unconfirmed', 'outpost_charter'].includes(access.basis)) continue;
       connected.add(id);
       queue.push(id);
     }

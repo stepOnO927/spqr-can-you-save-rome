@@ -597,6 +597,7 @@ function renderLocalHud(){
  const modeDetails=document.querySelector('#map-mode-details');
  modeDetails.replaceChildren();
  if(currentMapMode==='organization')renderOrganizationMapDetails(modeDetails);
+ if(currentMapMode==='expedition')renderExpeditionSupportMapDetails(modeDetails);
  document.documentElement.lang=zh?'zh-CN':'en';
  const badge=document.querySelector('#training-badge');badge.hidden=true;
  const counsel=document.querySelector('#feather-counsel');counsel.hidden=true;
