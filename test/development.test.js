@@ -602,7 +602,7 @@ test('period engineering references name the checked source instead of only its 
   ['barracks-design','Numantia Archaeological Hall, Roman camp reconstruction'],
   ['stone-fortification','MuséoParc Alésia, Archaeology of the Siege'],
   ['library-organization','Cicero, Letters to Atticus 4.4b (56 BCE)'],
-  ['supply-organization','Javier Salido Dominguez, Architecture in the Service of the Roman Army (2015)'],
+  ['supply-organization','Caesar, Civil Wars 1.34–36, 1.40'],
   ['dam-engineering','Murray, American Journal of Archaeology 88 (1984)']
  ]){
   const item=MATERIALS.find(x=>x.id===id);
@@ -618,7 +618,7 @@ test('period engineering references name the checked source instead of only its 
  for(const [id,url] of [
   ['quarrying','https://oxrep.site.ox.ac.uk/stone-quarries-database'],
   ['metal-extraction','https://oxrep.site.ox.ac.uk/mines-database'],
-  ['supply-organization','https://prop.ub.uni-heidelberg.de/journals/germania/article/download/33997/27684']
+  ['supply-organization','https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html']
  ])assert.equal(MATERIALS.find(item=>item.id===id).source.url,url);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[0],/not an excavated barrack/);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[1],/并非原址保存/);
@@ -1912,7 +1912,7 @@ test('merchant-learned foreign government practice still needs a supported local
 
 test('Egyptian multiscript decrees require adoption and affect only Egyptian-culture integration',()=>{
  const id='egyptian-multiscript-decrees',idea=IDEAS.find(x=>x.id===id),s=newGrandGame('egypt');
- assert.match(idea.source.url,/britishmuseum\.org/);
+ assert.equal(idea.source.url,'https://www.attalus.org/egypt/rosettastone1.html');
  assert.match(developmentPanel(s,'en','idea'),/Egyptian Multiscript Decrees/);
  assert.match(developmentPanel(s,'zh','idea'),/埃及多文字诏令/);
  assert.match(developmentPanel(s,'en','idea'),/Egyptian-culture territories \/ month \+1/);
@@ -2168,8 +2168,8 @@ test('Republican-era source corrections retain save IDs and avoid later public-l
  const inscription=MATERIALS.find(x=>x.id==='stone-inscription'),depot=MATERIALS.find(x=>x.id==='supply-organization');
  assert.match(inscription.context[0],/280–270 BCE.*early second century BCE/);
  assert.match(inscription.context[1],/前280—270年.*前2世纪初/);
- assert.match(depot.context[0],/second-century BCE Numantian.*first-century BCE depots is scarcer/);
- assert.match(depot.context[1],/前2世纪努曼提亚.*前1世纪军需仓/);
+ assert.match(depot.context[0],/Massilia gathered grain.*Ilerda.*local depot is a game adaptation/);
+ assert.match(depot.context[1],/马赛从周边收集粮食.*伊莱尔达.*地方军需仓改编/);
  for(const id of ['roadmaking','road-milestones','bridge-engineering','barracks-design','stone-fortification','quarrying','metal-extraction','siege-machinery','library-organization','grain-storage','supply-organization','grain-processing']){
   const item=MATERIALS.find(x=>x.id===id);assert.ok(item?.source.url.startsWith('https://'),id);assert.notEqual(item.source.title,'World History Encyclopedia',id);
  }

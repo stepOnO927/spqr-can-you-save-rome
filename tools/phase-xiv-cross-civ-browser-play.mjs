@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {chromium} from 'playwright';
-import {IDEA_CATEGORIES,IDEAS,activeEffects,constructionCheck,ideaSlotExpansionCheck,researchTerms,templeGuaranteeExpense} from '../development.js';
+import {IDEA_CATEGORIES,IDEAS,MATERIALS,activeEffects,constructionCheck,ideaSlotExpansionCheck,researchTerms,templeGuaranteeExpense} from '../development.js';
 import {figureActive} from '../great-figures.js';
+import {tick} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..');
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
@@ -12,8 +13,10 @@ try{
  const chosen=process.env.SPQR_CROSS_CIV;
  const religionRun=process.env.SPQR_EGYPT_RITES==='1';
  const figureRun=process.env.SPQR_SENATE_FIGURE==='1';
+ const legacyRun=process.env.SPQR_LEGACY_IMPORT==='1';
  if(religionRun&&chosen!=='egypt')throw Error('The temple and provincial-rites route requires SPQR_CROSS_CIV=egypt');
  if(figureRun&&chosen!=='senate')throw Error('The Senate scholar route requires SPQR_CROSS_CIV=senate');
+ if(legacyRun&&(!figureRun||chosen!=='senate'))throw Error('The pre-Phase XIV save route requires SPQR_CROSS_CIV=senate and SPQR_SENATE_FIGURE=1');
  if(religionRun)plans.egypt={idea:'egyptian-temple-revenues',category:'culture'};
  if(figureRun)plans.senate={idea:'rhetorical-education',category:'culture',home:'roma'};
  for(const [owner,plan] of Object.entries(plans).filter(([id])=>!chosen||id===chosen)){
@@ -29,12 +32,27 @@ try{
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
- if(owner==='senate')await page.locator('#entry-senate').click();
+ if(legacyRun){
+  const old=JSON.parse(await readFile(resolve(root,'test/fixtures/legacy-pre-xiv-senate.json'),'utf8'));
+  assert.equal(old.version,3);assert.equal(old.development,undefined);
+  await page.locator('#entry-file').setInputFiles({name:'legacy-pre-xiv-senate.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});
+  await page.locator('.migration-dialog').waitFor();
+  await page.locator('#migrate-now').click();
+  await page.locator('#open-atlas').click();
+  actions.push({month:0,kind:'import historical pre-development save',oldRegions:old.regions.length});
+ }
+ else if(owner==='senate')await page.locator('#entry-senate').click();
  else{await page.locator('#entry-foreign-choice').selectOption(owner);await page.locator('#entry-foreign').click()}
  await page.waitForURL('**/map-lab/');
  const readState=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-current-campaign-v1')));
  let state=await readState(),elapsed=0;
  assert.equal(state.player,owner);
+ if(legacyRun){
+  assert.equal(state.grandMap,true);
+  assert.equal(state.regions.length,121);
+  assert.equal(state.regions.find(r=>r.id==='roma').owner,'senate');
+  assert.equal(state.factions.senate.treasury,135);
+ }
  const openingPriest=owner==='egypt'?state.regions.find(r=>r.id==='egypt').priesthood.influence:null;
  assert.deepEqual(Object.fromEntries(IDEA_CATEGORIES.map(c=>[c.id,state.development[owner].slots[c.id]])),Object.fromEntries(IDEA_CATEGORIES.map(c=>[c.id,[null]])),`${owner}: five separate starting slots`);
  const initialAi=Object.fromEntries(Object.entries(state.development).filter(([id])=>id!==owner).map(([id,d])=>[id,{material:d.knownMaterial.length,ideas:d.knownIdeas.length,buildings:state.regions.filter(r=>r.owner===id).reduce((n,r)=>n+r.buildings.length,0)}]));
@@ -75,6 +93,7 @@ try{
   await page.locator('#development').click();await page.locator('[data-dev-page="research"]').click();
   await page.locator('[data-dev-branch="material"]').click();
   const materialButton=page.locator(`[data-research="${material}"]`);
+  assert.equal(await page.locator(`#tech-${material} a[target="_blank"]`).first().getAttribute('href'),MATERIALS.find(item=>item.id===material).source.url,'the material card must render its historical link');
   assert.equal(await materialButton.isEnabled(),true,`${owner}: material research must be available`);
   const before=(await readState()).factions[owner].treasury;
   await materialButton.click();state=await readState();
@@ -125,6 +144,7 @@ try{
  await page.locator('#development').click();
  await page.locator('[data-dev-branch="idea"]').click();
  const research=page.locator(`[data-research="${plan.idea}"]`);
+ assert.equal(await page.locator(`#tech-${plan.idea} a[target="_blank"]`).first().getAttribute('href'),idea.source.url,'the idea card must render its historical link');
  for(let i=0;i<24&&!await research.isEnabled();i++){state=await step();await page.locator('#development').click();await page.locator('[data-dev-branch="idea"]').click()}
  if(!await research.isEnabled())console.log(JSON.stringify({owner,month:elapsed,problem:'idea research',button:await research.innerText(),treasury:state.factions[owner].treasury,research:state.development[owner].research}));
  assert.equal(await research.isEnabled(),true,`${owner}: idea must be researchable`);
@@ -180,6 +200,19 @@ try{
   for(let i=0;i<5&&state.development.senate.slots.culture[1]!==second;i++)state=await step();
   assert.equal(state.development.senate.slots.culture[0],plan.idea);
   assert.equal(state.development.senate.slots.culture[1],second);
+  const equipped=structuredClone(state),without=structuredClone(state);
+  without.development.senate.slots.culture[1]=null;
+  assert.equal(equipped.regions.find(r=>r.id==='roma').owner,'senate');
+  assert.equal(equipped.regions.find(r=>r.id==='achaia').owner,'senate');
+  let pairedMonths=0;
+  do{tick(equipped);tick(without);pairedMonths++}while(equipped.month%3!==0&&pairedMonths<4);
+  assert.ok(pairedMonths<=3,'the next religious quarter must be within three months');
+  const civic=id=>equipped.regions.find(r=>r.id===id).civicSatisfaction-without.regions.find(r=>r.id===id).civicSatisfaction;
+  assert.equal(civic('roma'),1,'ancestral rites should benefit a supported Roman-cult territory');
+  assert.equal(civic('achaia'),-1,'ancestral rites should strain a supported foreign-cult territory');
+  const treasuryGap=equipped.factions.senate.treasury-without.factions.senate.treasury;
+  assert.ok(treasuryGap<0,'idea upkeep must reduce the treasury in matched simulation');
+  actions.push({month:elapsed,kind:'matched positive and negative effects',pairedMonths,romeSatisfaction:civic('roma'),achaiaSatisfaction:civic('achaia'),treasuryGap});
  }
  if(owner==='egypt'&&religionRun){
   assert.ok(templeGuaranteeExpense(state,'egypt')>0);
@@ -228,7 +261,7 @@ try{
  )}).map(([id])=>id);
  assert.ok(aiProgress.length>0,`${owner}: AI courts should research or build during a 36-month campaign`);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({owner,route:religionRun?'temple and rites':figureRun?'scholar and culture expansion':'national idea and workshop',elapsed,actions,knownMaterial:state.development[owner].knownMaterial.includes(material),active:state.development[owner].slots[plan.category][0],cultureSlots:figureRun?state.development.senate.slots.culture:undefined,activeEffects:Object.fromEntries(Object.keys(idea.effects).map(key=>[key,activeEffects(state,owner)[key]])),religion:religionRun?{policy:state.religion.egypt.policy,temple:state.development.egypt.slots.culture[0],priestBefore:openingPriest,priestAfter:state.regions.find(r=>r.id==='egypt').priesthood.influence,monthlyTempleCost:templeGuaranteeExpense(state,'egypt')}:undefined,aiProgress,treasury:state.factions[owner].treasury,stability:state.factions[owner].stability,pageErrors:errors.length,missingAssets:missing.length}));
+ console.log(JSON.stringify({owner,route:legacyRun?'historical save upgrade':religionRun?'temple and rites':figureRun?'scholar and culture expansion':'national idea and workshop',elapsed,actions,knownMaterial:state.development[owner].knownMaterial.includes(material),active:state.development[owner].slots[plan.category][0],cultureSlots:figureRun?state.development.senate.slots.culture:undefined,activeEffects:Object.fromEntries(Object.keys(idea.effects).map(key=>[key,activeEffects(state,owner)[key]])),religion:religionRun?{policy:state.religion.egypt.policy,temple:state.development.egypt.slots.culture[0],priestBefore:openingPriest,priestAfter:state.regions.find(r=>r.id==='egypt').priesthood.influence,monthlyTempleCost:templeGuaranteeExpense(state,'egypt')}:undefined,aiProgress,treasury:state.factions[owner].treasury,stability:state.factions[owner].stability,pageErrors:errors.length,missingAssets:missing.length}));
  await page.close();
  }
 }finally{await browser.close()}
