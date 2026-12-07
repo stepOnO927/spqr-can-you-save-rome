@@ -1049,6 +1049,8 @@ export function advanceMail(s, actions = {}) {
       mail.messages.some(reply=>reply.context?.replyTo===event.letterId&&reply.senderFaction===s.player&&reply.recipient===hostFaction&&reply.delivery==='received')){
       event.noShow='guest';
       rememberPersonalEvent(s,host.id,s.player,'unmet_gathering_commitment',-2);
+      const contact=s.world.cursus?.contacts?.findLast(c=>c.actor===s.player&&c.target===hostFaction&&c.id===host.id&&c.status==='open');
+      if(contact){contact.relationship||={trust:contact.trust||0};contact.relationship.grievances=Math.min(100,(contact.relationship.grievances||0)+8)}
     }
     if(event.status==='held'){
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
@@ -1100,6 +1102,8 @@ export function advanceMail(s, actions = {}) {
           if(reported){
             const gain=(value,fallback,amount)=>Math.min(100,Math.max(0,(Number.isFinite(value)?value:fallback)+amount));
             reported.trust=contact.trust;
+            reported.diplomaticSympathy=gain(reported.diplomaticSympathy,0,event.privateMeeting?4:6);
+            reported.grievances=Math.max(0,(reported.grievances||0)-1);
             reported.familiarity=gain(reported.familiarity,previousTrust+10,3);
             reported.respect=gain(reported.respect,40,1);
             if(event.privateMeeting)reported.alignment=gain(reported.alignment,30,2);

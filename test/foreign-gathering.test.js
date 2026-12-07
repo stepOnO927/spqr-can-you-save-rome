@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js';
 import {advanceMail,gatheringPlan,receivedMail,replyToLetter} from '../epistulae.js';
 import {advancePersonalDiplomacy,startPersonTravel} from '../personal-diplomacy.js';
-import {visibleGatherings,visibleSocialLinks} from '../map-lab/social-network.js';
+import {visibleGatherings,visibleSocialLinks,visibleContactExperiences} from '../map-lab/social-network.js';
 import {personalDiplomaticCredit} from '../personal-diplomacy.js';
 import {visiblePersonName} from '../person-knowledge.js';
 import {advanceMailReports} from '../mail-reports.js';
-import {initializeCursus,knownForeignOfficial,reportedOfficialName,officialKnowledge,contactOfficial,requestRecommendation} from '../cursus-honorum.js';
+import {initializeCursus,knownForeignOfficial,reportedOfficialName,officialKnowledge,contactOfficial,requestRecommendation,cooperationReplyChance} from '../cursus-honorum.js';
 import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-memory.js';
 import {checkAgreement} from '../agreements.js';
 import {advanceLegend,earnedEpithets,legendDossier,legendName} from '../legend.js';
@@ -124,6 +124,9 @@ test('a delegate can travel by the normal route and a completed gathering affect
  const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra');
  assert.equal(contact.relationship.familiarity,(prior.relationship.familiarity??prior.trust+10)+3);
  assert.equal(contact.relationship.respect,(prior.relationship.respect??40)+1);
+ assert.equal(contact.relationship.diplomaticSympathy,6);
+ assert.ok(cooperationReplyChance(contact.relationship,'diplomatic',50)>cooperationReplyChance({...contact.relationship,diplomaticSympathy:0},'diplomatic',50));
+ assert.deepEqual(visibleContactExperiences(state).filter(row=>row.id==='cleopatra').map(row=>[row.sympathy,row.strain]),[[6,0]]);
  assert.equal(politicalMemoryAdjustment(state,'egypt','caesar'),2+1-(date-arrivedReply.arrival)/120);
  assert.equal(personalMemoryAdjustment(state,'lepidus','egypt'),2+event.attendedCourtGuests.length);
  state.relations['caesar:egypt']=8;
@@ -301,10 +304,15 @@ test('an accepted but unattended foreign gathering becomes a remembered unmet co
  assert.equal((state.world.legend?.evidence||[]).filter(e=>e.kind==='kept_commitment').length,0);
  assert.ok(politicalMemoryAdjustment(state,'egypt','caesar')<-1);
  assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
+ const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra');
+ assert.equal(contact.relationship.grievances,8);
+ assert.ok(cooperationReplyChance(contact.relationship,'diplomatic',50)<cooperationReplyChance({...contact.relationship,grievances:0},'diplomatic',50));
+ assert.deepEqual(visibleContactExperiences(state).filter(row=>row.id==='cleopatra').map(row=>[row.sympathy,row.strain]),[[0,8]]);
  advanceMail(state);assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
  state=upgradeSave(structuredClone(state));
  assert.equal(state.mail.events.find(e=>e.letterId===letter.id).noShow,'guest');
  assert.ok(politicalMemoryAdjustment(state,'egypt','caesar')<-1);
+ assert.equal(state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.grievances,8);
 });
 
 test('a lost acceptance, absent host, or war cannot create a no-show grievance',()=>{
@@ -320,5 +328,6 @@ test('a lost acceptance, absent host, or war cannot create a no-show grievance',
   assert.equal(event.status,'missed',cause);
   assert.equal(event.noShow,undefined,cause);
   assert.equal((state.world.politicalMemories||[]).filter(m=>m.kind==='unmet_gathering_commitment').length,0,cause);
+  assert.equal(state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.grievances??0,0,cause);
  }
 });

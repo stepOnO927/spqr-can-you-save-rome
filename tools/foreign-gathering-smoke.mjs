@@ -56,6 +56,7 @@ try{
  await page.reload();await page.locator('#social-network').click();
  assert.match(await page.locator('.social-calendar').innerText(),/其他具名宾客：.+（到场）/);
  assert.ok((await page.locator('.social-network-group').filter({hasText:'跨国个人联系'}).innerText()).includes(metGuest.name));
+ assert.match(await page.locator('.social-network-group').filter({hasText:'有记录的跨国交往'}).innerText(),/克娄巴特拉.*外交好感 6.*失约压力 0/s);
  await page.locator('#factions').click();await page.locator('[data-faction="caesar"]').click();
  await page.locator('[data-cursus-foreign]').selectOption('egypt');
  const guestRow=page.locator('.cursus-foreign-list article').filter({hasText:metGuest.name});
@@ -68,6 +69,7 @@ try{
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.cursus.recommendations.at(-1).sourceId,'lepidus');
  assert.equal(saved.world.cursus.recommendations.at(-1).status,'pending');
+ assert.equal(saved.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.diplomaticSympathy,6);
  assert.equal(saved.world.legend.evidence.filter(e=>e.kind==='kept_commitment'&&e.characterId==='lepidus').length,1);
  const missed=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail,replyToLetter}]=await Promise.all([
@@ -88,10 +90,12 @@ try{
  assert.deepEqual(missed,{status:'missed',noShow:'guest',memories:1});
  await page.reload();await page.locator('#social-network').click();
  assert.match(await page.locator('.social-calendar').innerText(),/未能举行/);
+ assert.match(await page.locator('.social-network-group').filter({hasText:'有记录的跨国交往'}).innerText(),/克娄巴特拉.*外交好感 0.*失约压力 8/s);
  await page.locator('#save').click();
  const missedSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(missedSave.mail.events.find(e=>e.noShow==='guest').status,'missed');
  assert.equal(missedSave.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
+ assert.equal(missedSave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.grievances,8);
  assert.equal(missedSave.world.legend.evidence.filter(e=>e.kind==='kept_commitment').length,0);
  const merchant=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{createFictionalPerson},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
