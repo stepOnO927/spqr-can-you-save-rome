@@ -41,7 +41,8 @@ try{
  const eastView=(await page.locator('#map-svg').getAttribute('viewBox')).split(' ').map(Number);
  assert.ok(eastView[0]>380&&eastView[0]<390,'East control should show the new map column');
  const rendered=await page.locator('#map-svg').evaluate(async svg=>{
-  const image=svg.querySelector('image');const raster=new Image();raster.src=image.href.baseVal;await raster.decode();
+  const image=svg.querySelector('image[href*="mediterranean-relief-main.webp"]');const raster=new Image();raster.src=image.href.baseVal;await raster.decode();
+  const sea=svg.querySelector('image[href*="mediterranean-sea-main.webp"]');const seaRaster=new Image();seaRaster.src=sea.href.baseVal;await seaRaster.decode();
   const tail=svg.querySelector('[data-map-group="t120"].grand-area');
   const box=tail.getBBox();
   let point=null;
@@ -49,17 +50,18 @@ try{
    const sample=svg.createSVGPoint();sample.x=(lon+12)/62*1200;sample.y=(55-lat)/31*650;
    if(tail.isPointInFill(sample))point={lon,lat,x:sample.x,y:sample.y};
   }
-  return {raster:[raster.naturalWidth,raster.naturalHeight],imageWidth:Number(image.getAttribute('width')),backgroundWidth:Number(svg.querySelector('rect').getAttribute('width')),backgroundHeight:Number(svg.querySelector('rect').getAttribute('height')),tailEast:box.x+box.width,tailSouth:box.y+box.height,point};
+  return {raster:[raster.naturalWidth,raster.naturalHeight],seaRaster:[seaRaster.naturalWidth,seaRaster.naturalHeight],imageWidth:Number(image.getAttribute('width')),seaWidth:Number(sea.getAttribute('width')),backgroundWidth:Number(svg.querySelector('rect').getAttribute('width')),backgroundHeight:Number(svg.querySelector('rect').getAttribute('height')),tailEast:box.x+box.width,tailSouth:box.y+box.height,point};
  });
  assert.ok(rendered.raster[0]>6300&&rendered.raster[1]===2768,'Political relief must cover the full eastern and southern map');
- assert.ok(rendered.imageWidth>1587&&rendered.backgroundWidth>1587&&rendered.backgroundHeight>690,'Sea and terrain background must reach 70°E and 22°N');
+ assert.deepEqual(rendered.seaRaster,[6348,2768],'Sea relief must use the full campaign frame');
+ assert.ok(rendered.imageWidth>1587&&rendered.seaWidth===rendered.imageWidth&&rendered.backgroundWidth>1587&&rendered.backgroundHeight>690,'Sea and terrain background must reach 70°E and 22°N');
  assert.ok(rendered.tailEast>1500&&rendered.tailSouth>650&&rendered.tailSouth<rendered.backgroundHeight&&rendered.point,'Susa territory must render beyond the old east and south edges');
  const click=await page.locator('#map-svg').evaluate((svg,point)=>{const sample=svg.createSVGPoint();sample.x=point.x;sample.y=point.y;const screen=sample.matrixTransform(svg.getScreenCTM());return {x:screen.x,y:screen.y}},rendered.point);
  await page.mouse.click(click.x,click.y);
  assert.equal(await page.locator('[data-map-group="t120"].grand-area').getAttribute('class').then(value=>value.includes('selected')),true,'Eastern territory must remain clickable');
  if(process.env.SPQR_MAIN_EAST_SCREENSHOT)await page.screenshot({path:`${process.env.SPQR_MAIN_EAST_SCREENSHOT}-political.png`});
  await page.locator('#terrain-map').click();
- const terrain=await page.locator('#map-svg image').evaluate(async image=>{const raster=new Image();raster.src=image.href.baseVal;await raster.decode();return [raster.naturalWidth,raster.naturalHeight]});
+ const terrain=await page.locator('#map-svg image[href*="mediterranean-relief-natural-earth2.webp"]').evaluate(async image=>{const raster=new Image();raster.src=image.href.baseVal;await raster.decode();return [raster.naturalWidth,raster.naturalHeight]});
  assert.ok(terrain[0]>6300&&terrain[1]===2768,'Natural Earth terrain must cover the eastern and southern map');
  if(process.env.SPQR_MAIN_EAST_SCREENSHOT)await page.screenshot({path:`${process.env.SPQR_MAIN_EAST_SCREENSHOT}-terrain.png`});
  await page.locator('#lang').click();
