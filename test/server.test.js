@@ -62,6 +62,7 @@ test('preview server serves campaign pages but cannot read repository files',asy
    if(pathname==='/map-lab/'){
     assert.doesNotMatch(html,/unpkg\.com\/maplibre-gl/,'Map Lab preview must not depend on the external map script');
     assert.match(html,/maplibregl\.setWorkerUrl/);
+    assert.match(html,/id="spqr-preview-loading"/,'Map Lab controls remain covered until its module is ready');
     for(const [asset,type] of [['maplibre-gl.js','text/javascript'],['maplibre-gl-worker.js','text/javascript'],['maplibre-gl.css','text/css']]){
      const vendor=await fetch(`${base}/vendor/${asset}`);
      assert.equal(vendor.status,200,asset);
