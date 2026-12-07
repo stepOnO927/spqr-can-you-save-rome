@@ -63,8 +63,13 @@ try{
  await page.locator('[data-building="museum"]').click();
  await page.locator('[data-feature="captured-standard"]').click();
  assert.deepEqual((await profile()).featuredArtifacts,['captured-standard']);
+ assert.match(await page.locator('.museum-achievements').innerText(),/48 BCE · month 1/i);
+ assert.match(await page.locator('.museum-achievements').innerText(),/12 campaign months survived/);
+ assert.match(await page.locator('.museum-achievements').innerText(),/73 territories held/);
  await page.locator('#nav-lang').click();
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+ assert.match(await page.locator('.museum-achievements').innerText(),/公元前48年1月/);
+ assert.match(await page.locator('.museum-achievements').innerText(),/坚持12个战役月份/);
  await page.reload({waitUntil:'domcontentloaded'});
  const restored=await profile();
  assert.equal(restored.coins,335);
@@ -72,6 +77,13 @@ try{
  assert.equal(restored.achievements.length,4);
  assert.equal(restored.campDrill.score,6);
  assert.deepEqual(restored.featuredArtifacts,['captured-standard']);
+ // Calendar display fixture only: later-era milestones use CE dates in both languages.
+ await page.evaluate(()=>{const p=JSON.parse(localStorage.getItem('spqr-legacy-profile-v1'));p.achievements[0].year=1;p.achievements[0].month=4;localStorage.setItem('spqr-legacy-profile-v1',JSON.stringify(p))});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#nav-museum').click();
+ assert.match(await page.locator('.museum-achievements').innerText(),/公元1年4月/);
+ await page.locator('#nav-lang').click();
+ assert.match(await page.locator('.museum-achievements').innerText(),/1 CE · month 4/i);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log(JSON.stringify({months:36,earned:420,buildings:restored.buildings,remaining:restored.coins,achievements:restored.achievements.length,language:'zh',errors,missing}));
 }finally{await browser.close()}
