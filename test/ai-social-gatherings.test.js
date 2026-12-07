@@ -7,6 +7,7 @@ import {advanceAiSocialGatherings} from '../ai-social-gatherings.js';
 import {personalMemoryAdjustment} from '../political-memory.js';
 import {visibleSocialLinks} from '../map-lab/social-network.js';
 import {createFictionalPerson} from '../dynasties.js';
+import {earnedEpithets} from '../legend.js';
 
 const date=s=>s.year*12+s.month;
 const next=s=>{if(++s.month>12){s.month=1;s.year++}advancePersonalDiplomacy(s);advanceAiSocialGatherings(s)};
@@ -47,6 +48,7 @@ test('two AI courts plan a paid lawful journey, hold a dated gathering and remem
  assert.equal(s.relations['egypt:parthia'],1);
  assert.ok(personalMemoryAdjustment(s,hostId,'egypt')>0);
  assert.equal(s.world.cursus.contacts.find(c=>c.actor==='egypt'&&c.id===hostId).relationship.diplomaticSympathy,4);
+ assert.equal(s.world.legend.evidence.some(row=>row.kind==='kept_commitment'&&row.characterId==='cleopatra'),false,'a direct visit made no accepted promise');
  assert.ok(!visibleSocialLinks(s).some(link=>link.from===hostId||link.to===hostId),'the player has no report of this private AI meeting');
  assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(e=>e.id===event.id).status,'held');
 });
@@ -109,6 +111,13 @@ test('special court occasions fall back when the necessary local people or army 
  const {s}=fixture();s.year=-27;advanceAiSocialGatherings(s);
  const scholarly=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
  assert.equal(scholarly.kind,'scholarly_exchange');
+ while(date(s)<scholarly.date)next(s);
+ assert.equal(scholarly.status,'held');
+ for(const id of [scholarly.hostId,scholarly.guestId]){
+  const evidence=s.world.legend.evidence.find(row=>row.characterId===id&&row.kind==='scholarship'&&row.reference.includes(scholarly.id));
+  assert.deepEqual(evidence?.knownBy,['egypt','parthia']);
+ }
+ assert.deepEqual(earnedEpithets(s,scholarly.guestId,'caesar'),[]);
 });
 
 test('a moved host or revoked access makes an AI gathering miss without a free relation gain',()=>{
@@ -168,6 +177,11 @@ test('a reported foreign ruler receives a paid invitation before an AI visitor t
  assert.ok(s.world.characters[event.guestId].travel);
  while(date(s)<event.date)next(s);
  assert.equal(event.status,'held');
+ const promise=s.world.legend.evidence.find(row=>row.characterId===event.guestId&&row.kind==='kept_commitment'&&row.reference.includes(event.id));
+ assert.deepEqual(promise?.knownBy,['senate','numidia']);
+ assert.ok(!promise.knownBy.includes(s.player));
+ assert.deepEqual(earnedEpithets(s,event.guestId,s.player),[]);
+ assert.ok(upgradeSave(structuredClone(s)).world.legend.evidence.some(row=>row.id===promise.id));
 });
 
 test('war before invitation delivery produces a refusal without free travel or friendship',()=>{
@@ -181,6 +195,7 @@ test('war before invitation delivery produces a refusal without free travel or f
  assert.equal(s.factions.senate.treasury,298);
  assert.equal(s.world.characters[event.guestId].travel,undefined);
  assert.equal(s.world.personalRelations[[event.hostId,event.guestId].sort().join(':')]?.meetings,undefined);
+ assert.equal(s.world.legend.evidence.some(row=>row.characterId===event.guestId&&row.kind==='kept_commitment'),false);
 });
 
 test('older saves acquire an empty AI gathering ledger and malformed imported events are rejected',()=>{
