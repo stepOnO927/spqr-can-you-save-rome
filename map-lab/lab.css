@@ -332,3 +332,4 @@
 .gathering-map-marker{width:27px;height:27px;border:1px solid #f4df9d;border-radius:50%;background:#382456;color:#f4df9d;box-shadow:0 2px 8px #000a;cursor:pointer;font-size:20px;line-height:24px;pointer-events:auto}
 .gathering-map-marker:hover,.gathering-map-marker:focus-visible{background:#5a377e;outline:2px solid #f4df9d;outline-offset:2px}
 .social-gathering{border-top:1px solid #b99b6145;padding:7px 0}.social-gathering p{margin:5px 0}
+.start-dialog{box-sizing:border-box;max-height:calc(100dvh - 16px);overflow-y:auto}
