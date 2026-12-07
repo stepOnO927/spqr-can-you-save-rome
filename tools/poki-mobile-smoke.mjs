@@ -47,6 +47,7 @@ try{
     const page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/map-lab/',{waitUntil:'domcontentloaded',timeout:30000});
+    await page.locator('#start-game').waitFor({state:'visible'});
     assert.equal(await visibleInFrame(page.locator('#start-game')),true,'Atlas Start outside 640x360');
     await page.locator('#start-game').tap();
     await page.locator('[data-city="RAVENNA"]').tap({timeout:5000});
