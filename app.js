@@ -14,7 +14,7 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './a
 import {budgetHtml} from './budget-ui.js?v=71';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=77';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=149';
-import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=120';
+import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=121';
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=1';
 import {avoidGrandLabelCollisions} from './map-label-layout.js?v=5';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=47';

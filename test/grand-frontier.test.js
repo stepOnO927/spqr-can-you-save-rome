@@ -15,13 +15,16 @@ test('grand sea title identifies the basin without growing into a clipped local 
  assert.doesNotMatch(close,/class="sea-name/);
 });
 
-test('modern elevation contours sharpen only the basin overview and leave faction borders above them',()=>{
- const state=newGrandGame('senate'),overview=render(state,'political');
- for(const level of [800,1600,2400])assert.match(overview,new RegExp(`class="grand-terrain-contour contour-${level}"[^>]+pointer-events="none"`));
- assert.equal((overview.match(/class="grand-terrain-contour/g)||[]).length,3);
- assert.ok(overview.indexOf('contour-2400')<overview.indexOf('grand-frontier outer'));
- const close=drawMap(state,{selectedRegion:null,selectedArmy:null,mode:'terrain',lang:'en',view:[350,180,400,217]});
- assert.doesNotMatch(close,/grand-terrain-contour/,'local terrain keeps its existing relief without overview line clutter');
+test('modern shaded relief stays readable without generated overview contours',()=>{
+ const state=newGrandGame('senate');
+ for(const mode of ['political','terrain']){
+  const overview=render(state,mode);
+  const close=drawMap(state,{selectedRegion:null,selectedArmy:null,mode,lang:'en',view:[350,180,400,217]});
+  assert.doesNotMatch(overview,/grand-terrain-contour/,'overview no longer draws wrinkled DEM contours');
+  assert.doesNotMatch(close,/grand-terrain-contour/,'local terrain does not gain the overview lines');
+  assert.match(overview,/mediterranean-relief-[^" ]+\.webp/,'bundled relief remains present');
+  assert.match(overview,/class="grand-frontier outer"/,'faction frontiers remain visible');
+ }
 });
 
 test('grand map shows only changing faction frontiers in political and terrain modes',()=>{
