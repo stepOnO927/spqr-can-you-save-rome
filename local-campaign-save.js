@@ -51,6 +51,8 @@ export function validPlayableCampaign(data){
  if(data.world?.commercialLeagues!==undefined){
   if(!Array.isArray(data.world.commercialLeagues))return false;
   for(const league of data.world.commercialLeagues){
+   if(league?.charter?.quarterlyDues!==undefined&&(!Number.isInteger(league.charter.quarterlyDues)||league.charter.quarterlyDues<0||league.charter.quarterlyDues>3))return false;
+   if(league?.duesArrears!==undefined&&(typeof league.duesArrears!=='object'||league.duesArrears===null||Array.isArray(league.duesArrears)||Object.entries(league.duesArrears).some(([id,amount])=>!league.parties?.includes(id)||!Number.isInteger(amount)||amount<0||amount>24)))return false;
    if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!COMMERCIAL_IMPORT_FOCI.includes(focus))))return false;
    if(league?.transfers==null)continue;
    if(!Array.isArray(league.transfers)||league.transfers.length>80)return false;
@@ -65,6 +67,10 @@ export function validPlayableCampaign(data){
     }
    }
   }
+ }
+ if(data.world?.commercialLeagueMotions!==undefined){
+  if(!Array.isArray(data.world.commercialLeagueMotions)||data.world.commercialLeagueMotions.length>80)return false;
+  for(const m of data.world.commercialLeagueMotions)if(!m||!Number.isInteger(m.id)||typeof m.leagueId!=='string'||!['admission','leadership','expulsion','dissolution','dues'].includes(m.kind)||!['voting','passed','rejected','lapsed'].includes(m.status)||!Object.hasOwn(data.factions,m.sponsor)||!Object.hasOwn(data.factions,m.target)||!Array.isArray(m.electorate)||m.electorate.length<3||m.electorate.length>5||new Set(m.electorate).size!==m.electorate.length||m.electorate.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(m.noticeAt)||!Number.isInteger(m.closesAt)||m.closesAt!==m.noticeAt+3||m.kind==='dues'&&(m.target!==m.sponsor||!Number.isInteger(m.quarterlyDues)||m.quarterlyDues<0||m.quarterlyDues>3||!Number.isInteger(m.previousQuarterlyDues)||m.previousQuarterlyDues<0||m.previousQuarterlyDues>3))return false;
  }
  if(data.world?.culturalLeagues!==undefined){
   if(!Array.isArray(data.world.culturalLeagues)||data.world.culturalLeagues.length>100)return false;
