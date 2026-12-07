@@ -1,7 +1,7 @@
 import {officeEffects} from './office-system.js';
-import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=101';
-import {fleetUpkeepDue,isPortBlockaded,maritimeExchangePriorQuarterRoutes} from './naval.js?v=115';
-import {productiveEstateRegion} from './local-society.js?v=10';
+import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=103';
+import {fleetUpkeepDue,isPortBlockaded,maritimeExchangePriorQuarterRoutes} from './naval.js?v=117';
+import {productiveEstateRegion} from './local-society.js?v=12';
 
 // These six small playable kingdoms have a home-domain reserve outside the
 // regional tax/harvest cells. This is a balance abstraction, not a documented

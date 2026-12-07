@@ -10,7 +10,7 @@ import lakes from './mediterranean-lakes.js';
 import caspian from './caspian-sea.js?v=1';
 import historical from './historical-territories.js?v=7';
 import {FACTIONS,REGIONS} from './data.js?v=9';
-import {reportedArmies} from './character-system.js?v=84';
+import {reportedArmies} from './character-system.js?v=86';
 import grandTerritories from './grand-territory-polygons.js?v=16';
 import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=15';
 import {historicalSiteName} from './historical-site-chronology.js?v=1';

@@ -1,13 +1,13 @@
 import {campaignDate} from './campaign-calendar.js';
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=103';
+import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=105';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
-import {religionPanel,urbanCapacity} from './local-society.js?v=10';
+import {religionPanel,urbanCapacity} from './local-society.js?v=12';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=30';
-import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=65';
+import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=67';
 import {grandSeaDestinations} from './grand-map-data.js?v=15';
-import {merchantShipmentCapacity} from './naval.js?v=115';
+import {merchantShipmentCapacity} from './naval.js?v=117';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},
  {id:'military',name:['Military Infrastructure','军事设施'],items:['barracks-design','stone-fortification','training-ground','supply-organization','armory-craft','siege-machinery']},

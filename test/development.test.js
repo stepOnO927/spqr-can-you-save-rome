@@ -603,7 +603,7 @@ test('period engineering references name the checked source instead of only its 
   ['stone-fortification','MuséoParc Alésia, Archaeology of the Siege'],
   ['library-organization','Cicero, Letters to Atticus 4.4b (56 BCE)'],
   ['supply-organization','Caesar, Civil Wars 1.34–36, 1.40'],
-  ['dam-engineering','Murray, American Journal of Archaeology 88 (1984)']
+  ['dam-engineering','Koutsoyiannis et al., Floods in Greece 11.4.3 (2012)']
  ]){
   const item=MATERIALS.find(x=>x.id===id);
   assert.equal(item.source.title,title);
@@ -619,8 +619,8 @@ test('period engineering references name the checked source instead of only its 
  for(const [id,url] of [
   ['quarrying','https://oxrep.classics.ox.ac.uk/databases/stone_quarries_database/'],
   ['metal-extraction','https://oxrep.classics.ox.ac.uk/databases/mines_database/'],
-  ['public-square-planning','https://pompeiisites.org/en/pompeii-map/antiquarium/'],
-  ['administrative-building','https://pompeiisites.org/en/pompeii-map/antiquarium/'],
+  ['public-square-planning','https://www.pompeionline.net/en/buildings-and-places/regio-viii/basilica-viii-1-1'],
+  ['administrative-building','https://www.pompeionline.net/en/buildings-and-places/regio-viii/basilica-viii-1-1'],
   ['supply-organization','https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html']
  ])assert.equal(MATERIALS.find(item=>item.id===id).source.url,url);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[0],/not an excavated barrack/);
@@ -637,10 +637,11 @@ test('period engineering references name the checked source instead of only its 
  }
  assert.match(developmentPanel(newGrandGame('senate'),'en','material'),/Caesar records bridges over the Sicoris/);
  assert.match(developmentPanel(newGrandGame('senate'),'zh','material'),/凯撒记载前49年西科里斯河上的桥梁/);
- assert.match(dam.context[0],/Murray tentatively dates.*Alyzia.*mid-fourth or third century BCE.*soon silted up.*original purpose remains debated/);
- assert.match(dam.context[1],/默里初步估计.*阿利齐亚.*前4世纪中叶至前3世纪.*很快淤塞.*原用途仍有争议/);
+ assert.equal(dam.source.url,'https://www.itia.ntua.gr/en/getfile/1175/2/documents/2012FloodsInGreece_pp_1.pdf#page=10');
+ assert.match(dam.context[0],/Alyzia.*date is uncertain.*fifth century BCE.*filled with sediment.*disagree/);
+ assert.match(dam.context[1],/阿利齐亚.*建造年代未定.*前5世纪.*泥沙填满.*不同解释/);
  const damBuilding=BUILDINGS.find(x=>x.id==='dam');
- assert.match(damBuilding.context[0],/silted up.*date and original purpose remain debated/);
+ assert.match(damBuilding.context[0],/reservoir filled with sediment.*date and original purpose remain debated/);
  assert.match(damBuilding.context[1],/年代与原用途仍有争议/);
  assert.doesNotMatch(dam.context.join(' '),/Alcantarilla|阿尔坎塔里利亚/);
 });
