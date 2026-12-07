@@ -55,6 +55,21 @@ try{
  assert.equal(army.region,'armenia');assert.equal(army.expedition.reason,'staging');
  assert.equal(army.provisions,8);assert.equal(depot.foothold.stockFood,0);
  assert.equal(armenia.owner,'armenia');assert.equal(depot.controller,depot.id);
+ await page.evaluate(async state=>{
+  const {terminateAgreement}=await import('/agreements.js?v=world-main-merge-1');
+  const passage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('parthia'));
+  if(!terminateAgreement(state,passage.id,'parthia',{mutual:true}).ok)throw Error('Passage revocation failed');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ },saved);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('.city-marker').first().waitFor();
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ await page.getByRole('button',{name:'RECHECK AND RESUME'}).click();
+ await page.locator('#save').click();
+ const stopped=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(stopped.armies.find(unit=>unit.id==='xiii').expedition.reason,'permission');
+ assert.equal(stopped.armies.find(unit=>unit.id==='xiii').region,'armenia');
+ assert.equal(stopped.regions.find(region=>region.id==='armenia').owner,'armenia');
  assert.deepEqual(errors,[]);
- console.log('A Syrian Roman expedition used scoped passage across three courts, paused at a leased Armenian depot, loaded only eight stored food, and preserved foreign sovereignty in a browser save.');
+ console.log('A Syrian Roman expedition used scoped passage across three courts, paused at a leased Armenian depot, loaded only eight stored food, preserved foreign sovereignty, and stopped when onward passage was revoked in a browser save.');
 }finally{await browser.close()}
