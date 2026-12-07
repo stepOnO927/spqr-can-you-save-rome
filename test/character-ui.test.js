@@ -135,7 +135,7 @@ test('foreign health dossiers show the investigated court, forwarded origin, and
    assert.match(html,language==='zh'?/调查档案: 埃及/:/Investigated court: Egypt/);
    assert.match(html,language==='zh'?/转交方: 帕提亚/:/Forwarded by: Parthia/);
    assert.match(html,language==='zh'?/原始来源: 间谍/:/Original source: Spy/);
-   assert.match(html,language==='zh'?/观察 2\/49 BCE · 收到 5\/49 BCE/:/Observed 2\/49 BCE · Received 5\/49 BCE/);
+    assert.match(html,language==='zh'?/观察 公元前49年2月 · 收到 公元前49年5月/:/Observed 2\/49 BCE · Received 5\/49 BCE/);
    assert.match(html,language==='zh'?/来源可靠性: 低/:/Source reliability: Low/);
    assert.doesNotMatch(html,language==='zh'?/垂危/:/Dying/);
   }

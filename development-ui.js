@@ -1,3 +1,4 @@
+import {campaignDate} from './campaign-calendar.js';
 import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=103';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
@@ -282,7 +283,7 @@ function exchangeRequestsHtml(s,zh,d){
 function agreementRequestsHtml(s,zh,d){
  const rows=(d.agreementRequests||[]).map(request=>{
   const check=knowledgeAgreementCheck(s,s.player,request.partner);
-  const date=zh?`${request.sentYear<0?'前':''}${Math.abs(request.sentYear)}年${request.sentMonth}月`:`${request.sentMonth}/${Math.abs(request.sentYear)} ${request.sentYear<0?'BCE':'CE'}`;
+  const date=campaignDate(request.sentYear,request.sentMonth,zh);
   return `<div class="dev-build-row"><div><b>${factionLabel(request.partner,zh)} · ${enzh(zh,'Knowledge-sharing proposal','知识共享提议')}</b><small>${enzh(zh,'Sent','发出于')} ${date} · ${request.remaining}${enzh(zh,'m left','个月后失效')} · ${enzh(zh,'each side pays 20 treasury on acceptance','接受时双方各付20国库')}</small></div><button class="action" data-accept-knowledge-agreement-request="${esc(request.partner)}" ${check.ok?'':'disabled'}>${enzh(zh,'Accept','接受')} · 20¤</button><button class="action" data-decline-knowledge-agreement-request="${esc(request.partner)}">${enzh(zh,'Decline','拒绝')}</button></div>`;
  }).join('');
  return rows?`<h4>${enzh(zh,'Proposed knowledge-sharing agreements','知识共享协定提议')}</h4>${rows}`:'';
@@ -392,9 +393,10 @@ export function bindDevelopmentTreeNavigation(root,lang='en'){
  updateHint();window.addEventListener('resize',updateHint,{signal:treeNavScrollAbort.signal});
 }
 export function constructionPanel(s,lang,r){
-  const inscriptions=(r?.inscriptions||[]).map(record=>`<blockquote class="dev-inscription">${esc(record.text)}<small>${record.month}/${Math.abs(record.year)} BCE</small></blockquote>`).join('');
+  const zh=lang==='zh';
+  const inscriptions=(r?.inscriptions||[]).map(record=>`<blockquote class="dev-inscription">${esc(record.text)}<small>${campaignDate(record.year,record.month,zh)}</small></blockquote>`).join('');
   if(!r||r.owner!==s.player)return '';
-  const zh=lang==='zh',d=development(s,s.player);
+  const d=development(s,s.player);
   const purchases=`<div class="dev-material-buy"><p>${enzh(zh,'Acquire construction materials from merchants','向商人采购建筑材料')}</p>${[['stone','石材',10],['timber','木材',10],['metal','金属',20]].map(([kind,label,cost])=>`<button data-buy-material="${kind}" ${s.factions[s.player].treasury<cost||d.materials[kind]>=100?'disabled':''}>${enzh(zh,kind,label)} +5 · ${cost}¤</button>`).join('')}</div>`;
   const mineKnown=d.knownMaterial.includes('metal-extraction'),mineSite=r.terrain==='hills'&&(s.grandMap?r.resource==='metal':r.buildings.includes('mine'));
   const mineNote=(r.buildings.includes('mine')||mineKnown&&mineSite)?`<p class="dev-status">${enzh(zh,'Mine labor','矿场劳力')}: ${Number.isFinite(r.population)?r.population.toLocaleString():enzh(zh,'unrecorded','未记录')} · ${r.buildings.includes('mine')?`${enzh(zh,'current metal output','当前金属产量')} ${mineMetalOutput(r)}/${enzh(zh,'month','月')} · `:''}${enzh(zh,'6,000 people for full output; 3,000–5,999 for half output. Maintenance continues even if production stops.','人口达到6,000时满产；3,000–5,999时产量减半。停产时仍需维护。')}</p>`:'';
