@@ -23,6 +23,15 @@ export function visiblePoliticalLinks(state){
  return knownTreatyDocuments(state,state.player).filter(paper=>paper.parties?.includes(state.player)&&paper.parties.length>=2).map(paper=>({id:paper.id,kind:paper.kind,type:paper.type,parties:[...paper.parties],year:paper.year,month:paper.month}));
 }
 
+export function visibleContactExperiences(state){
+ const viewer=state.player;
+ return (state.world?.cursus?.contacts||[]).filter(contact=>contact.actor===viewer&&contact.status==='open'&&visiblePersonName(state,viewer,contact.id)).map(contact=>({
+  id:contact.id,target:contact.target,
+  sympathy:Math.max(0,Math.min(100,Number.isFinite(contact.relationship?.diplomaticSympathy)?contact.relationship.diplomaticSympathy:0)),
+  strain:Math.max(0,Math.min(100,Number.isFinite(contact.relationship?.grievances)?contact.relationship.grievances:0))
+ })).filter(row=>row.sympathy||row.strain);
+}
+
 // Only invitations received by this court can appear on its social calendar.
 // Older saves have no event metadata beyond the linked letter, so retain that
 // letter as the dated record rather than inferring unseen guests or intentions.
@@ -50,6 +59,17 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
    from.onclick=()=>onPerson(link.from);to.onclick=()=>onPerson(link.to);
    p.append(from,document.createTextNode(' ↔ '),to,document.createTextNode(kind==='own'?(zh?` · 内部信任 ${link.trust}`:` · recorded trust ${link.trust}`):(zh?` · 会面 ${link.month}/${campaignYear(link.year)} · 联系加成 ${link.credit}/10`:` · met ${link.month}/${campaignYear(link.year)} · contact credit ${link.credit}/10`)));
    section.append(p);
+  }
+  root.append(section);
+ }
+ const experiences=visibleContactExperiences(state);
+ if(experiences.length){
+  const section=document.createElement('section');section.className='help-list social-network-group';
+  const heading=document.createElement('strong');heading.textContent=zh?'有记录的跨国交往':'RECORDED FOREIGN CONTACT EXPERIENCES';section.append(heading);
+  const explanation=document.createElement('p');explanation.textContent=zh?'数值来自本方参与的会面和失约，只反映可记录的经历；不代表对方当前的秘密想法。':'These values come from our attended meetings and missed promises; they do not reveal the other court’s present private thoughts.';section.append(explanation);
+  for(const row of experiences){
+   const line=document.createElement('p'),button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=name(row.id);button.onclick=()=>onPerson(row.id);
+   line.append(button,document.createTextNode((zh?' · 外交好感 ':' · diplomatic sympathy ')+row.sympathy+(zh?' · 失约压力 ':' · missed-promise strain ')+row.strain));section.append(line);
   }
   root.append(section);
  }
