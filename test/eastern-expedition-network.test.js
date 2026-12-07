@@ -9,8 +9,8 @@ import {footholdConnected,abandonFoothold} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
 
-function easternScenario(){
- const state=newGame('caesar');state.wars=[];state.difficulty='expert';
+function easternScenario(player='caesar'){
+ const state=newGame(player);state.wars=[];state.difficulty='expert';
  generateOpeningLocalPolities(state,'expert',3);
  const army=state.armies.find(unit=>unit.id==='xiii');army.region='syria';army.move=null;army.provisions=1;
  const home=state.regions.find(region=>region.id==='syria');
@@ -25,6 +25,16 @@ function easternScenario(){
  // been obtained. The host retains its own legal title and local ruler.
  site.access.caesar=state.year*12+state.month+20;
  site.foothold={owner:'caesar',level:1,stockFood:8,project:null};
+ return {state,army,site};
+}
+
+function aiEasternScenario(){
+ const {state,army,site}=easternScenario('senate');
+ const syria=state.regions.find(region=>region.id==='syria'),anatolia=state.regions.find(region=>region.id==='anatolia');
+ syria.owner='senate';syria.legalSovereign='senate';syria.administrativeStatus='integrated';
+ anatolia.owner='caesar';anatolia.legalSovereign='caesar';anatolia.administrativeStatus='integrated';
+ army.region='anatolia';observeControl(state);
+ state.wars=[['caesar','parthia']];
  return {state,army,site};
 }
 
@@ -140,4 +150,37 @@ test('a seeded eastern frontier remains coherent through 120 monthly turns and a
  assert.equal(validPlayableCampaign(loaded),true);
  assert.deepEqual(loaded.armies.find(unit=>unit.id===army.id).expedition,army.expedition);
  assert.equal(inspectState(loaded).some(item=>item.severity==='error'),false);
+});
+
+test('an AI court travels through a lawful Armenian depot and pays for real resupply',()=>{
+ const {state,army,site}=aiEasternScenario();
+ const visited=new Set();
+ for(let month=0;month<24;month++){
+  tick(state);
+  visited.add(army.region);
+  if(month===11){
+   const loaded=upgradeSave(structuredClone(state));
+   assert.equal(loaded.armies.find(unit=>unit.id===army.id).region,'armenia');
+   assert.equal(loaded.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id===site.id).foothold.stockFood,6);
+  }
+ }
+ assert.ok(visited.has('armenia')&&visited.has('parthia')&&visited.has('media'),'the AI crossed three actual theaters over monthly travel time');
+ assert.equal(army.region,'media');
+ assert.equal(site.lastFootholdLoss.stockFood,6,'two stored rations were spent on the army, not recreated');
+ assert.equal(site.foothold,null,'the foreign lease expires instead of becoming a permanent base');
+ assert.equal(state.regions.find(region=>region.id==='armenia').owner,'armenia');
+ assert.equal(site.legalSovereign,site.id);
+ assert.equal(validPlayableCampaign(state),true);
+});
+
+test('an AI army rechecks a revoked host passage before reaching its depot',()=>{
+ const {state,army,site}=aiEasternScenario();
+ tick(state);
+ assert.equal(army.move?.to,'armenia');
+ const passage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('armenia'));
+ assert.equal(terminateAgreement(state,passage.id,'armenia',{mutual:true}).ok,true);
+ for(let month=0;month<14;month++)tick(state);
+ assert.equal(army.region,'anatolia');
+ assert.equal(site.foothold.stockFood,8);
+ assert.equal(state.regions.find(region=>region.id==='armenia').owner,'armenia');
 });
