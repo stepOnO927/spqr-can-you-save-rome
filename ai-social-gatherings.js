@@ -5,6 +5,7 @@ import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 import {visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
+import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -98,6 +99,13 @@ function settle(s,event){
   tie.lastYear=s.year;tie.lastMonth=s.month;s.world.personalRelations[other]=tie;
   rememberPersonalEvent(s,id,event.actor,'shared_gathering',1);
  }
+ const venueName=region.name||[event.venue,event.venue],audiences=[event.actor,event.target];
+ if(event.invitationCost>0)recordLegendEvidence(s,event.guestId,'kept_commitment',{
+  reference:`${event.id}:promise`,audiences,
+  detail:[`Kept a promised visit at ${venueName[0]}.`,`在${venueName[1]}履行赴约承诺。`]});
+ if(event.completedActivities.includes('scholarly_exchange'))for(const id of [event.hostId,event.guestId])recordLegendEvidence(s,id,'scholarship',{
+  reference:`${event.id}:scholarship:${id}`,audiences,
+  detail:[`Shared scholarly work at ${venueName[0]}.`,`在${venueName[1]}参加学术交流。`]});
  const contact=s.world.cursus?.contacts?.findLast(row=>row.actor===event.actor&&row.target===event.target&&row.id===event.hostId&&row.status==='open');
  if(contact){contact.relationship||={trust:contact.trust||0};contact.relationship.diplomaticSympathy=Math.min(100,(contact.relationship.diplomaticSympathy||0)+4);
   if(event.outcome.professionalDelta)contact.relationship.professional=Math.min(100,(contact.relationship.professional||0)+event.outcome.professionalDelta);
