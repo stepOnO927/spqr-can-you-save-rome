@@ -141,6 +141,7 @@ try{
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
  await page.locator('#map-mode').selectOption('expedition');
  assert.match(await page.locator('#map-mode-details').innerText(),/Isolated depot/);
  await page.locator('#save').click();await page.locator('#load').click();
