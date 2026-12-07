@@ -1980,6 +1980,15 @@ test('Bosporan grain stewardship requires adoption, a productive local port, and
  months(s,idea.months);
  assert.ok(d.knownIdeas.includes(id));
  assert.equal(activeEffects(s,'bosporus').bosporanGrainStewardship,undefined);
+ const before=nationalBudget(s,'bosporus'),food=s.factions.bosporus.food,capacity=before.foodCapacity;
+ const english=ideasPanel(s,'en'),chinese=ideasPanel(s,'zh');
+ assert.match(english,/Projected food \/ month: \+2 → \+4 · Stores \d+\/125/);
+ assert.match(chinese,/预计粮食 \/ 月: \+2 → \+4 · 储粮 \d+\/125/);
+ assert.match(english,/later surplus is lost unless demand or capacity changes/);
+ assert.match(chinese,/此后的盈余会损失，除非需求或容量改变/);
+ assert.equal(s.factions.bosporus.food,food);
+ assert.equal(nationalBudget(s,'bosporus').foodCapacity,capacity);
+ assert.equal(d.slots.economy[0],null,'preview must not silently equip an idea');
  assert.equal(adoptIdea(s,'bosporus',id).ok,true);
  assert.equal(activeEffects(s,'bosporus').bosporanGrainStewardship,undefined);
  months(s,2);

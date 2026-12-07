@@ -150,13 +150,18 @@ function ideaEffectsText(idea,zh,s){
 }
 function adoptionBudgetForecast(s,idea,slot,plan,zh){
  const slots=development(s,s.player).slots[idea.category],previous=slots[slot];
- const current=nationalBudget(s,s.player).projectedNet;
+ const currentBudget=nationalBudget(s,s.player),current=currentBudget.projectedNet;
  slots[slot]=idea.id;
- let proposed;
- try{proposed=nationalBudget(s,s.player).projectedNet}finally{slots[slot]=previous}
+ let proposedBudget;
+ try{proposedBudget=nationalBudget(s,s.player)}finally{slots[slot]=previous}
+ const proposed=proposedBudget.projectedNet;
  const signed=value=>`${value>0?'+':''}${value}`;
  const runway=proposed<0?Math.max(0,Math.floor((s.factions[s.player].treasury-plan.cost)/-proposed)):null;
- return `<small class="dev-budget-preview">${enzh(zh,'Projected treasury / month after transition','过渡完成后预计国库 / 月')}: ${signed(current)} → ${signed(proposed)}¤ · ${enzh(zh,'At current holdings and policies; adoption also costs','按当前领土与政策估算；装配另需')} ${plan.cost}¤${proposed<0?` · ${enzh(zh,'Monthly deficit at current conditions','按当前条件每月赤字')} · ${enzh(zh,`About ${runway} months of treasury after the fee at that rate; transition income may change this.`,`扣除费用后按该收支约可维持 ${runway} 个月；过渡期收入可能改变结果。`)}`:''}</small>`;
+ const foodGain=proposedBudget.foodNet>currentBudget.foodNet;
+ const food=s.factions[s.player].food,capacity=proposedBudget.foodCapacity;
+ const monthsToCap=foodGain&&proposedBudget.foodNet>0?Math.max(0,Math.ceil((capacity-food)/proposedBudget.foodNet)):null;
+ const foodNote=foodGain?` · ${enzh(zh,'Projected food / month','预计粮食 / 月')}: ${signed(currentBudget.foodNet)} → ${signed(proposedBudget.foodNet)} · ${enzh(zh,'Stores','储粮')} ${food}/${capacity}${monthsToCap===null?'':` · ${enzh(zh,`At this rate, stores reach capacity in about ${monthsToCap} months; later surplus is lost unless demand or capacity changes.`,`按此速度，约 ${monthsToCap} 个月后储粮达到上限；此后的盈余会损失，除非需求或容量改变。`)}`}`:'';
+ return `<small class="dev-budget-preview">${enzh(zh,'Projected treasury / month after transition','过渡完成后预计国库 / 月')}: ${signed(current)} → ${signed(proposed)}¤ · ${enzh(zh,'At current holdings and policies; adoption also costs','按当前领土与政策估算；装配另需')} ${plan.cost}¤${proposed<0?` · ${enzh(zh,'Monthly deficit at current conditions','按当前条件每月赤字')} · ${enzh(zh,`About ${runway} months of treasury after the fee at that rate; transition income may change this.`,`扣除费用后按该收支约可维持 ${runway} 个月；过渡期收入可能改变结果。`)}`:''}${foodNote}</small>`;
 }
 function ideaChoiceCard(s,zh,d,slots,idea){
  const known=d.knownIdeas.includes(idea.id),plans=slots.map((_,index)=>ideaAdoptionPlan(s,s.player,idea.id,index));
