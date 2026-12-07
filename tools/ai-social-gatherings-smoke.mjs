@@ -49,6 +49,30 @@ try{
  const scheduled=autonomous.world.aiSocialGatherings.find(row=>row.id===invitation.id);
  assert.equal(scheduled.status,'scheduled');assert.ok(scheduled.courtGuests.length>0);
  assert.ok(autonomous.world.characters[invitation.guestId].travel);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{createFictionalPerson}]=await Promise.all([import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/dynasties.js?v=world-main-merge-1')]);
+  const state=newGame('caesar'),c=initializeCursus(state),hostId=c.foreignPosts.parthia.administration;
+  state.wars=[];state.year=-45;state.month=7;state.factions.egypt.treasury=100;
+  state.knowledge=Object.fromEntries(Object.keys(state.knowledge).map(actor=>[actor,{}]));
+  c.contacts.push({actor:'egypt',target:'parthia',id:hostId,status:'open',trust:35,relationship:{trust:35},nameSnapshot:[...state.world.dynasties.catalog[hostId].name]});
+  const trader=createFictionalPerson(state,{name:['Nefru the Trader','商人涅弗鲁'],faction:'parthia',birthYear:-80,location:'parthia',origin:'market_merchant'});
+  state.world.characters[trader].profession='merchant';(state.markets.merchants.parthia||=[]).push(trader);
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#advance').click();await page.locator('#save').click();
+ let merchantSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const merchantEvent=merchantSave.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+ assert.equal(merchantEvent.kind,'merchant_audience');assert.deepEqual(merchantEvent.activities,['personal_audience','trade_discussion']);
+ assert.equal(merchantEvent.courtGuests[0].id,merchantSave.markets.merchants.parthia.at(-1));
+ const months=merchantEvent.date-(merchantSave.year*12+merchantSave.month);
+ assert.ok(months>0&&months<12);
+ for(let i=0;i<months;i++)await page.locator('#advance').click();
+ await page.locator('#save').click();merchantSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const heldMerchant=merchantSave.world.aiSocialGatherings.find(row=>row.id===merchantEvent.id);
+ assert.equal(heldMerchant.status,'held');assert.ok(heldMerchant.completedActivities.includes('trade_discussion'));
+ assert.equal(heldMerchant.outcome.professionalDelta,2);
  assert.deepEqual(errors,[]);
- console.log('Two AI courts scheduled a paid mapped journey; independent report-based outreach used a delivered invitation without starting unrelated political systems.');
+ console.log('AI courts scheduled a paid mapped journey, used delivered outreach, and held a named merchant audience with a real professional outcome.');
 }finally{await browser.close()}
