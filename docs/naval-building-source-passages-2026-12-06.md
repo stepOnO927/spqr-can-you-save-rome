@@ -1,0 +1,13 @@
+# Five naval building source passages — 6 December 2026
+
+The live source pages and the English and Chinese encyclopedia text in `development.js` were compared for five Phase XIV / XVIII building entries. “Supported” below means that the named passage supports the **limited historical example**. It does not date a standardized building type to every harbor, establish a 49 BCE construction rate, or validate the game effect.
+
+| Building | Passage checked | Scope of support and current card limit |
+| --- | --- | --- |
+| Naval Supply Depot / 海军补给站 | [Caesar, *Civil Wars* 1.34–36](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html) | Massilia gathered grain and reserved provisions for a possible siege, while merchant vessels and a fleet used the harbor. This supports wartime coastal stores, not a permanent standardized depot or the game’s +12 fleet-supply capacity. The card calls those values game rules. |
+| Shipyard / 造船厂 | [Caesar, *Civil Wars* 1.36](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html) | Caesar says twelve warships were made at Arelate and equipped in a reported thirty days. This is one emergency effort, not a universal production time. The card says that and describes separately paid local construction. |
+| Naval Dockyard / 海军船坞 | [Caesar, *Civil Wars* 2.4–5](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/2A%2A.html) | Massilia brought older ships out of the docks, repaired and equipped them; Brutus also repaired captured vessels. The game’s monthly repair rate is explicitly separate from the source. |
+| Coastal Fortification / 海岸堡垒 | [Caesar, *Civil Wars* 1.25–26](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html) | Caesar describes Brundisium harbor works made of piers, rafts and towers, opposed by Pompey’s towered ships. This supports improvised coastal works, not a permanent stone harbor fort. The bilingual card states that limit. |
+| Naval Training Facility / 海军训练场 | [Caesar, *Civil Wars* 1.36, 1.57–58](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html) | The hastily built Caesarian fleet had less trained rowers and pilots than the Massilians. The passage supports training as a relevant capability, not a standardized naval school. The card states that limit and marks its experience gain as a game rule. |
+
+The linked pages were substantive HTML text when checked. The existing bilingual wording needs no correction from these five passages. The other building passages, physical illustrations, and long-campaign balance remain to be reviewed individually.
