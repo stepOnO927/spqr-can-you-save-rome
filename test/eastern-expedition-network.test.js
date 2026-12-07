@@ -6,6 +6,8 @@ import {proposeAgreement,terminateAgreement} from '../agreements.js';
 import {observeControl} from '../control-intelligence.js';
 import {planRoutes} from '../route-planner.js';
 import {footholdConnected,abandonFoothold} from '../foothold.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
+import {inspectState} from '../inspector-diagnostics.js';
 
 function easternScenario(){
  const state=newGame('caesar');state.wars=[];state.difficulty='expert';
@@ -103,4 +105,39 @@ test('an expedition can be abandoned at a foreign depot without annexation or a 
  assert.equal(state.regions.find(region=>region.id==='armenia').owner,'armenia');
  const saved=upgradeSave(structuredClone(state));
  assert.equal(saved.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id===site.id).foothold,null);
+});
+
+test('a seeded eastern frontier remains coherent through 120 monthly turns and a save reload',()=>{
+ const {state,army,site}=easternScenario();
+ const originalRegionCount=state.regions.length;
+ const originalSiteCount=state.regions.flatMap(region=>region.localEntities||[]).length;
+ const ids=new Set(state.regions.flatMap(region=>(region.localEntities||[]).map(entity=>entity.id)));
+ assert.equal(ids.size,originalSiteCount,'opening sites have unique persistent IDs');
+ const route=planRoutes(state,army.id,'media').routes.find(item=>item.nodes.join(':')==='syria:anatolia:armenia:parthia:media');
+ assert.equal(startExpedition(state,army.id,route.nodes,'caesar',{stagingStops:['armenia'],stagingAutoLoad:['armenia']}).ok,true);
+ for(let month=0;month<120;month++){
+  tick(state);
+  const monthIds=new Set();
+  for(const region of state.regions){
+   assert.ok(state.factions[region.owner],`month ${month+1}: ${region.id} has a real controller`);
+   for(const entity of region.localEntities||[]){
+    assert.ok(ids.has(entity.id),`month ${month+1}: ${entity.id} is a known site`);
+    assert.equal(monthIds.has(entity.id),false,`month ${month+1}: ${entity.id} is not duplicated`);
+    monthIds.add(entity.id);
+    const stock=entity.foothold?.stockFood??0;
+    assert.ok(Number.isFinite(stock)&&stock>=0,`month ${month+1}: ${entity.id} has finite stored food`);
+   }
+  }
+  assert.equal(monthIds.size,originalSiteCount,`month ${month+1}: no settlement vanished or multiplied`);
+ }
+ assert.equal(state.regions.length,originalRegionCount);
+ assert.equal(state.regions.flatMap(region=>region.localEntities||[]).length,originalSiteCount);
+ assert.equal(state.year,-39);assert.equal(state.month,1);
+ assert.equal(state.regions.find(region=>region.id==='armenia').legalSovereign,'armenia','a leased depot does not annex its host');
+ assert.ok((site.foothold?.stockFood??site.lastFootholdLoss?.stockFood??0)<=8,'a depot does not replenish its initial shipment for free');
+ assert.equal(validPlayableCampaign(state),true);
+ const loaded=upgradeSave(structuredClone(state));
+ assert.equal(validPlayableCampaign(loaded),true);
+ assert.deepEqual(loaded.armies.find(unit=>unit.id===army.id).expedition,army.expedition);
+ assert.equal(inspectState(loaded).some(item=>item.severity==='error'),false);
 });
