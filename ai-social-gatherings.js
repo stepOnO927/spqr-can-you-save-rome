@@ -52,7 +52,7 @@ function settle(s,event){
 
 function plan(s,events,actor){
  if(events.some(event=>event.actor===actor&&(event.sentYear===s.year||event.status==='scheduled')))return;
- const court=s.factions[actor];if(!court||court.stability<35||court.treasury<16)return;
+ const court=s.factions[actor];if(!court||court.stability<35)return;
  const contacts=(s.world.cursus?.contacts||[]).filter(row=>row.actor===actor&&row.target!==actor&&row.target!==s.player&&row.status==='open'&&s.factions[row.target]&&s.world.characters[row.id]&&
   !atWar(s,actor,row.target)&&knownRelation(s,actor,row.target)>=-10);
  contacts.sort((a,b)=>knownRelation(s,actor,b.target)-knownRelation(s,actor,a.target)||a.target.localeCompare(b.target)||a.id.localeCompare(b.id));
@@ -66,7 +66,7 @@ function plan(s,events,actor){
    for(const guestId of new Set(guests)){
     const guestName=name(s,guestId);if(!validName(guestName))continue;
     const route=previewPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
-    if(!route.ok||court.treasury<route.cost+12)continue;
+    if(!route.ok||court.treasury<route.cost+4)continue;
     const sent=startPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
     if(!sent.ok)continue;
     events.push({id:`ai-gathering:${s.year}:${actor}:${contact.target}:${contact.id}`,actor,target:contact.target,hostId:contact.id,guestId,

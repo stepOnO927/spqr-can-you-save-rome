@@ -72,6 +72,17 @@ test('the ordinary campaign month schedules AI social diplomacy',()=>{
  assert.equal(s.world.characters.cleopatra.location,'parthia');
 });
 
+test('120 autonomous campaign months create contacts and held AI visits without opening a political panel',()=>{
+ const s=newGame('caesar');
+ assert.equal(s.world.cursus,undefined);
+ for(let month=0;month<120;month++)tick(s,{autoplayPlayer:true});
+ assert.ok(s.world.cursus.contacts.some(contact=>contact.actor==='senate'&&contact.target==='numidia'&&contact.status==='open'));
+ const visits=s.world.aiSocialGatherings.filter(event=>event.actor==='senate'&&event.target==='numidia'&&event.status==='held');
+ assert.ok(visits.length>=1,'foreign contacts should lead to at least one paid and attended AI visit');
+ assert.ok(visits.every(event=>event.travelCost>0&&event.resolved&&event.hostId&&event.guestId));
+ assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.filter(event=>event.status==='held').length,visits.length);
+});
+
 test('older saves acquire an empty AI gathering ledger and malformed imported events are rejected',()=>{
  const {s}=fixture();delete s.world.aiSocialGatherings;
  assert.deepEqual(upgradeSave(structuredClone(s)).world.aiSocialGatherings,[]);
