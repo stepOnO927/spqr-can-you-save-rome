@@ -50,7 +50,15 @@ const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage(
 let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
 const initialView=(centerId='cisalpine',grand=true)=>{
  const widthBound=grand?GRAND_MAP_WIDTH:1200;
- if(window.innerWidth>800){const [center]=mapPoint(centerId);return [Math.max(0,Math.min(widthBound-1200,center-600)),0,1200,650]}
+ if(window.innerWidth>800){
+  const stageWidth=Math.max(1,window.innerWidth-(window.innerWidth<=1050?54:58));
+  const stageHeight=Math.max(1,window.innerHeight-54);
+  const heightBound=grand?GRAND_MAP_HEIGHT:650;
+  const height=Math.min(heightBound,widthBound*stageHeight/stageWidth);
+  const width=height*stageWidth/stageHeight;
+  const [center]=mapPoint(centerId);
+  return [Math.max(0,Math.min(widthBound-width,center-width/2)),(heightBound-height)/2,width,height];
+ }
  const stageWidth=Math.max(200,window.innerWidth-(window.innerWidth<=700?42:58)),stageHeight=Math.max(360,window.innerHeight-54);
  const width=Math.max(200,Math.min(580,Math.round(650*stageWidth/stageHeight))),[center]=mapPoint(centerId);
  return [Math.max(0,Math.min(widthBound-width,center-width/2)),0,width,650];
@@ -331,13 +339,27 @@ function bind(){
   const cancelMarch=document.querySelector('#cancel-march');if(cancelMarch)cancelMarch.onclick=()=>{ordering=false;panelOpen=true;render()};
   document.querySelector('#close-panel').onclick=()=>{panelOpen=false;render()};
   document.querySelector('#political').onclick=()=>{mapMode='political';render()};document.querySelector('#terrain-map').onclick=()=>{mapMode='terrain';render()};
-  const zoom=factor=>{const compact=window.innerWidth<=800,maxWidth=compact?initialView(selectedRegion,state.grandMap)[2]:mapSpan(),w=Math.min(maxWidth,Math.max(compact?120:300,view[2]*factor)),h=Math.min(mapHeight(),Math.max(162.5,view[3]*factor));view=[Math.max(0,Math.min(mapSpan()-w,view[0]+(view[2]-w)/2)),Math.max(0,Math.min(mapHeight()-h,view[1]+(view[3]-h)/2)),w,h];render()};
+  const zoom=factor=>{const compact=window.innerWidth<=800,maxWidth=compact?Math.max(view[2],initialView(selectedRegion,state.grandMap)[2]):mapSpan(),scale=factor<1?Math.max(factor,(compact?120:300)/view[2],162.5/view[3]):Math.min(factor,maxWidth/view[2],mapHeight()/view[3]),w=view[2]*scale,h=view[3]*scale;view=[Math.max(0,Math.min(mapSpan()-w,view[0]+(view[2]-w)/2)),Math.max(0,Math.min(mapHeight()-h,view[1]+(view[3]-h)/2)),w,h];render()};
   document.querySelector('#zoom-in').onclick=()=>zoom(.8);document.querySelector('#zoom-out').onclick=()=>zoom(1.25);
   document.querySelector('#map-east')?.addEventListener('click',()=>{const destination=Math.max(0,Math.min(GRAND_MAP_WIDTH-view[2],mapPoint('t120')[0]+50-view[2]/2));view=[view[0]>(GRAND_MAP_WIDTH-view[2])/2?0:destination,view[1],view[2],view[3]];render()});
   const svg=document.querySelector('#map-svg');if(state.grandMap)avoidGrandLabelCollisions(svg);svg.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.8:1.25)};
   let drag=null;svg.onpointerdown=e=>{if(e.target.closest('[data-map-group],[data-army]'))return;drag={x:e.clientX,y:e.clientY,v:[...view]};svg.setPointerCapture(e.pointerId)};svg.onpointermove=e=>{if(!drag)return;const box=svg.getBoundingClientRect();view[0]=Math.max(0,Math.min(mapSpan()-view[2],drag.v[0]-(e.clientX-drag.x)*view[2]/box.width));view[1]=Math.max(0,Math.min(mapHeight()-view[3],drag.v[1]-(e.clientY-drag.y)*view[3]/box.height));svg.setAttribute('viewBox',view.join(' '))};svg.onpointerup=()=>{drag=null};
 }
 render();
+let mapResizeTimer;
+window.addEventListener('resize',()=>{
+ if(entryOpen)return;
+ clearTimeout(mapResizeTimer);
+ mapResizeTimer=setTimeout(()=>{
+  const box=document.querySelector('.map-wrap')?.getBoundingClientRect();
+  if(!box?.width||!box.height)return;
+  const aspect=box.width/box.height,minWidth=window.innerWidth<=800?120:300;
+  let height=Math.max(view[3],162.5,minWidth/aspect);
+  height=Math.min(height,mapHeight(),mapSpan()/aspect);
+  const width=height*aspect;
+  const cx=view[0]+view[2]/2,cy=view[1]+view[3]/2;
+  view=[Math.max(0,Math.min(mapSpan()-width,cx-width/2)),Math.max(0,Math.min(mapHeight()-height,cy-height/2)),width,height];
+  render();
+ },100);
+});
 window.addEventListener('pagehide',()=>{if(!entryOpen)writeCurrentCampaign(localStorage,state)});
-let compactViewport=window.innerWidth<=800;
-window.addEventListener('resize',()=>{const next=window.innerWidth<=800;if(next===compactViewport)return;compactViewport=next;view=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap);render()});

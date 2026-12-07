@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+The main campaign map's report-stylesheet override left a 97-pixel dark band on a 1440 × 900 screen. Its layout and initial geographic view now fill the available area without stretching coordinates; the phone order bar fits the viewport and the strategic camera survives a desktop/phone resize. This addresses framing, while relief sharpness, ancient geography and whole-map art acceptance remain open. See [the map viewport audit](docs/main-map-full-viewport-layout-2026-12-07.md).
+
 The current player-browser source check opens all 49 distinct Phase XIV external citations after replacing three blocked player links with readable pages and tightening their English/Chinese claims. Browser availability remains time- and network-dependent, and the wider archaeological, visual and balance review stays open. See [the 7 December source access record](docs/phase-xiv-player-browser-source-access-2026-12-07.md).
 
 Dynamic campaign records now display the correct BCE/CE era across the year boundary in both languages. Cross-era intelligence age is calculated without a year zero, and a dated building inscription no longer triggers a panel error. The focused Chrome render, full 890-rule suite and grand browser smoke passed; a natural multi-decade player campaign and all other listed acceptance work remain open. See [the date regression](docs/campaign-era-date-regression-2026-12-06.md).
