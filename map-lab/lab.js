@@ -363,7 +363,7 @@ function renderOrganizationMapDetails(host){
    const select=key=>[...council.querySelectorAll('select')].find(el=>el.id===key+id)?.value;
    const target=button.dataset.motionTarget||select(kind==='admission'?'motion-nominee-':kind==='grant'?'motion-grant-':'motion-target-');
    const policy=select(kind==='position'?'position-policy-':'motion-policy-');
-   const result=proposeCoalitionMotion(state,id,state.player,kind,target,{policy});
+   const quarterlyDues=kind==='dues'?Number(council.querySelector('[id="confederal-dues-'+id+'"]')?.value):undefined,result=proposeCoalitionMotion(state,id,state.player,kind,target,{policy,quarterlyDues});
    if(result.ok){renderHud();updateControl()}else{const status=document.createElement('p');status.textContent=zh?'议案未能提出；检查国库、成员资格或待处理议案。':'Cannot propose: check treasury, membership or pending motions.';council.append(status)}
   });
   council.querySelectorAll('[data-coalition-aid]').forEach(button=>button.onclick=()=>{
