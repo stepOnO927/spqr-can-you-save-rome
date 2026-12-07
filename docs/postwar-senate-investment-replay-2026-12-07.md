@@ -1,0 +1,9 @@
+# Postwar Senate investment replay, 7 December 2026
+
+An existing, earned Senate victory save was still active rather than formally ended. It began in January 48 BCE with 81 territories, 103 treasury, 52 stability and no active ideas. I imported it through the actual atlas upload control, paid to research Craft Workshops and Public Works, constructed two workshops, saved, loaded and advanced 36 months through the interface. The page reported no errors or missing local assets. The campaign remained active.
+
+The matched control was advanced from the same save without the player's purchases. At January 45 BCE it held 639 treasury and 69 average regional loyalty; the investment route held 584 and 70. Both retained 81 territories, 52 stability and 450 stored food. The investment route had its two workshops and the Public Works idea equipped after reload. This establishes a playable but slow civic investment route, not an immediate monetary improvement.
+
+A separate 120-month engine replay from the same source save compared the scripted investment to no player purchases. At month 60 the investment route had 1,046 treasury against 1,074; at month 84, 1,526 against 1,530; at month 120, 2,258 against 2,214. Its month-120 projected monthly net was 21 versus 19. The two routes followed the same scheduled purchases, but future AI choices and random events can diverge after those purchases, so this is a scenario result rather than a universal payback claim.
+
+The observed late treasury rise is tied to a large, stable 81-territory realm with about 19–21 positive monthly net. A blanket income cut would also affect small and wartime courts, so this test does not justify one. Remaining work includes meaningful postwar spending or relief choices, wider paid player routes, and balance review across other states and wars. The latest disconnected-front AI change does not resolve these questions.
