@@ -6,6 +6,7 @@ import {advancePersonalDiplomacy,previewPersonTravel} from '../personal-diplomac
 import {advanceAiSocialGatherings} from '../ai-social-gatherings.js';
 import {personalMemoryAdjustment} from '../political-memory.js';
 import {visibleSocialLinks} from '../map-lab/social-network.js';
+import {createFictionalPerson} from '../dynasties.js';
 
 const date=s=>s.year*12+s.month;
 const next=s=>{if(++s.month>12){s.month=1;s.year++}advancePersonalDiplomacy(s);advanceAiSocialGatherings(s)};
@@ -61,6 +62,53 @@ test('only court guests physically present gain an encounter and memory',()=>{
  assert.equal(s.world.personalRelations['cleopatra:pacorus'],undefined);
  assert.ok(s.world.politicalMemories.some(memory=>memory.person==='orodes'&&memory.kind==='shared_gathering'));
  assert.ok(!s.world.politicalMemories.some(memory=>memory.person==='pacorus'&&memory.kind==='shared_gathering'));
+});
+
+test('a merchant audience needs a named local trader and rewards only a real discussion',()=>{
+ for(const merchantStays of [true,false]){
+  const {s,hostId}=fixture();s.year=-45;
+  const trader=createFictionalPerson(s,{name:['Nefru the Trader','商人涅弗鲁'],faction:'parthia',birthYear:-80,location:'parthia',origin:'market_merchant'});
+  s.world.characters[trader].profession='merchant';(s.markets.merchants.parthia||=[]).push(trader);
+  advanceAiSocialGatherings(s);
+  const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+  assert.equal(event.kind,'merchant_audience');assert.equal(event.courtGuests[0].id,trader);
+  assert.deepEqual(event.activities,['personal_audience','trade_discussion']);
+  if(!merchantStays)s.world.characters[trader].location='syria';
+  while(date(s)<event.date)next(s);
+  assert.equal(event.status,'held');
+  assert.equal(event.completedActivities.includes('trade_discussion'),merchantStays);
+  assert.equal(event.outcome.professionalDelta,merchantStays?2:undefined);
+  const bond=s.world.personalRelations[[hostId,'cleopatra'].sort().join(':')];
+  assert.equal(bond.professional,merchantStays?2:undefined);
+  assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(row=>row.id===event.id).status,'held');
+ }
+});
+
+test('a military ceremony loses its special outcome when the host army departs',()=>{
+ const {s,hostId}=fixture();s.year=-42;
+ const army=s.armies.find(row=>row.owner==='parthia');assert.ok(army);army.region='parthia';army.men=1000;
+ advanceAiSocialGatherings(s);
+ const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+ assert.equal(event.kind,'military_ceremony');assert.deepEqual(event.activities,['personal_audience','military_introductions']);
+ army.region='syria';
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,'held');assert.deepEqual(event.completedActivities,['personal_audience']);
+ assert.equal(event.outcome.respectDelta,undefined);
+ assert.equal(s.world.personalRelations[[hostId,'cleopatra'].sort().join(':')].respect,undefined);
+});
+
+test('special court occasions fall back when the necessary local people or army are absent',()=>{
+ for(const year of [-45,-42]){
+  const {s}=fixture();s.year=year;
+  for(const army of s.armies.filter(row=>row.owner==='parthia'))army.region='syria';
+  advanceAiSocialGatherings(s);
+  const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+  assert.equal(event.kind,'diplomatic_reception');
+  assert.deepEqual(event.activities,['personal_audience','court_introductions']);
+ }
+ const {s}=fixture();s.year=-27;advanceAiSocialGatherings(s);
+ const scholarly=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+ assert.equal(scholarly.kind,'scholarly_exchange');
 });
 
 test('a moved host or revoked access makes an AI gathering miss without a free relation gain',()=>{
