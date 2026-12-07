@@ -42,6 +42,15 @@ const placeCollisions=async()=>page.evaluate(()=>{
  }
  return overlaps;
 });
+const macroPlaceCollisions=async()=>page.evaluate(()=>{
+ const box=el=>el.getBoundingClientRect(),visible=el=>{const r=box(el);return r.width>0&&r.height>0};
+ const macros=[...document.querySelectorAll('.grand-region-label')].filter(visible);
+ const places=[...document.querySelectorAll('.grand-place text')].filter(visible);
+ return macros.flatMap(macro=>places.flatMap(place=>{
+  const a=box(macro),b=box(place),area=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+  return area>1?[[macro.lastChild?.textContent?.trim(),place.textContent.trim(),Math.round(area)]]:[];
+ }));
+});
 try{
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
@@ -55,7 +64,7 @@ try{
   catch{await route.fulfill({status:404,body:'Not found'})}
  });
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
- await page.locator('#entry-senate').click();
+ await page.locator(process.env.SPQR_LABEL_FACTION==='caesar'?'#entry-caesar':'#entry-senate').click();
  await page.waitForURL('**/map-lab/');
  await page.locator('#return-campaign').click();
  await page.waitForURL('http://spqr.test/');
@@ -65,6 +74,7 @@ try{
  const englishCollisions=await collisions();
  const englishWater=await waterLabels();
  const englishMacro=await macroLabels();
+ assert.deepEqual(await macroPlaceCollisions(),[],'overview region titles must not overlap settlement names');
  assert.deepEqual(englishCollisions,[]);
  assert.deepEqual(englishWater,[]);
  assert.deepEqual(englishMacro.misplaced,[]);
@@ -75,6 +85,7 @@ try{
  assert.deepEqual(await collisions(),[],'eastern names must not cover army markers');
  assert.deepEqual(await waterLabels(),[],'eastern names must not appear at sea');
  const easternMacro=await macroLabels();
+ assert.deepEqual(await macroPlaceCollisions(),[],'eastern region titles must not overlap settlement names');
  assert.deepEqual(easternMacro.misplaced,[],'eastern names must remain within their geographic theater');
  assert.ok(easternMacro.visible>=3,`too few eastern geographic titles: ${JSON.stringify(easternMacro)}`);
  await page.screenshot({path:resolve(output,'english-east.png')});
@@ -84,6 +95,7 @@ try{
  const chineseCollisions=await collisions();
  const chineseWater=await waterLabels();
  const chineseMacro=await macroLabels();
+ assert.deepEqual(await macroPlaceCollisions(),[],'Chinese region titles must not overlap settlement names');
  assert.deepEqual(chineseCollisions,[]);
  assert.deepEqual(chineseWater,[]);
  assert.deepEqual(chineseMacro.misplaced,[]);
@@ -94,6 +106,7 @@ try{
  assert.deepEqual(await collisions(),[]);
  assert.deepEqual(await waterLabels(),[]);
  const easternChineseMacro=await macroLabels();
+ assert.deepEqual(await macroPlaceCollisions(),[],'Chinese eastern region titles must not overlap settlement names');
  assert.deepEqual(easternChineseMacro.misplaced,[]);
  assert.ok(easternChineseMacro.visible>=3,`too few Chinese eastern titles: ${JSON.stringify(easternChineseMacro)}`);
  await page.screenshot({path:resolve(output,'chinese-east.png')});
@@ -101,6 +114,7 @@ try{
  await page.locator('#terrain-map').click();
  assert.deepEqual(await collisions(),[]);
  assert.deepEqual(await waterLabels(),[]);
+ assert.deepEqual(await macroPlaceCollisions(),[],'terrain mode must keep regional titles clear of settlements');
  await page.locator('#political').click();
  for(let i=0;i<4;i++)await page.locator('#zoom-in').click();
  const place=page.locator('.grand-place text').first();
@@ -121,10 +135,11 @@ try{
   await page.locator('#step').click();
   assert.deepEqual(await collisions(),[],`month ${month+1}: a regional name covers an army`);
   assert.deepEqual(await waterLabels(),[],`month ${month+1}: a regional name moved into the sea`);
+  assert.deepEqual(await macroPlaceCollisions(),[],`month ${month+1}: a regional name covers a settlement`);
  }
  if(await page.locator('[data-dismiss-alert]').count())await page.locator('[data-dismiss-alert]').click();
  await page.screenshot({path:resolve(output,'chinese-six-months.png')});
- const layoutTimings=await page.evaluate(async()=>{const {avoidGrandLabelCollisions}=await import('/map-label-layout.js?v=4'),svg=document.querySelector('#map-svg'),times=[];for(let i=0;i<5;i++){const start=performance.now();avoidGrandLabelCollisions(svg);times.push(Math.round((performance.now()-start)*10)/10)}return times});
+ const layoutTimings=await page.evaluate(async()=>{const {avoidGrandLabelCollisions}=await import('/map-label-layout.js?v=5'),svg=document.querySelector('#map-svg'),times=[];for(let i=0;i<5;i++){const start=performance.now();avoidGrandLabelCollisions(svg);times.push(Math.round((performance.now()-start)*10)/10)}return times});
  console.log(JSON.stringify({errors,output,englishCollisions,chineseCollisions,englishWater,chineseWater,englishMacro,chineseMacro,easternMacro,easternChineseMacro,layoutTimings}));
  if(errors.length)process.exitCode=1;
 }finally{await browser.close()}

@@ -30,13 +30,16 @@ export function avoidGrandLabelCollisions(svg){
   territories.get(macro).push(path);
  }
  const units=[...svg.querySelectorAll('.unit')].map(el=>el.getBoundingClientRect());
+ // Settlement names are drawn separately from the regional names. Protect
+ // their rendered glyphs too, especially Roma and Ravenna at overview scale.
+ const places=[...svg.querySelectorAll('.grand-place text')].map(el=>el.getBoundingClientRect()).filter(rect=>rect.width&&rect.height);
  const bounds=svg.getBoundingClientRect(),placed=[];
  const view=svg.viewBox.baseVal,scale=Math.min(bounds.width/view.width,bounds.height/view.height);
  const candidates=[[0,0],...[-22,0,22].flatMap(y=>[-50,-25,0,25,50].map(x=>[x,y])),...[-45,45].flatMap(y=>[-50,-25,0,25,50].map(x=>[x,y])),[-65,0],[65,0],[0,-65],[0,65]];
  const intersection=(a,b)=>Math.max(0,Math.min(a.right+4,b.right+4)-Math.max(a.left-4,b.left-4))*Math.max(0,Math.min(a.bottom+3,b.bottom+3)-Math.max(a.top-3,b.top-3));
  const score=(rect,box,dx,dy,macro)=>{
   const outside=Math.max(0,bounds.left-rect.left)+Math.max(0,rect.right-bounds.right)+Math.max(0,bounds.top-rect.top)+Math.max(0,rect.bottom-bounds.bottom);
-  const collisions=[...units,...placed].reduce((total,other)=>{const area=intersection(rect,other);return total+(area?2000+area*2:0)},0);
+  const collisions=[...units,...places,...placed].reduce((total,other)=>{const area=intersection(rect,other);return total+(area?2000+area*2:0)},0);
   // A landward anchor can still leave half a long name hanging over the sea.
   // Sample the rendered glyph span, not only its middle point.
   let water=0;
