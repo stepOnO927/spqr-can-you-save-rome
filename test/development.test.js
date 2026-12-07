@@ -638,8 +638,9 @@ test('period engineering references name the checked source instead of only its 
  assert.match(developmentPanel(newGrandGame('senate'),'en','material'),/Caesar records bridges over the Sicoris/);
  assert.match(developmentPanel(newGrandGame('senate'),'zh','material'),/凯撒记载前49年西科里斯河上的桥梁/);
  assert.equal(dam.source.url,'https://www.itia.ntua.gr/en/getfile/1175/2/documents/2012FloodsInGreece_pp_1.pdf#page=10');
- assert.match(dam.context[0],/Alyzia.*date is uncertain.*fifth century BCE.*filled with sediment.*disagree/);
- assert.match(dam.context[1],/阿利齐亚.*建造年代未定.*前5世纪.*泥沙填满.*不同解释/);
+ assert.match(dam.context[0],/Alyzia.*construction date is disputed.*filled with sediment.*disagree/);
+ assert.match(dam.context[1],/阿利齐亚.*建造年代有争议.*泥沙填满.*不同解释/);
+ assert.doesNotMatch(dam.context.join(' '),/fifth century BCE|前5世纪/,'the card must not privilege one disputed dating');
  const damBuilding=BUILDINGS.find(x=>x.id==='dam');
  assert.match(damBuilding.context[0],/reservoir filled with sediment.*date and original purpose remain debated/);
  assert.match(damBuilding.context[1],/年代与原用途仍有争议/);

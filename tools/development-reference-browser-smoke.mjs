@@ -47,9 +47,9 @@ try{
   assert.match(await reference.innerText(),/Dry month: prevent up to 4 food loss \(strongest local waterwork only; depends on harvest\)/);
   assert.match(await reference.innerText(),/Dry month: prevent up to 6 food loss \(strongest local waterwork only; depends on harvest\)/);
   assert.match(await reference.innerText(),/National food capacity \+30/);
-  assert.match(await reference.innerText(),/Murray argued that it soon silted up/);
-  assert.match(await page.locator('.dev-tree').textContent(),/Murray tentatively dates the stone dam near Alyzia/);
-  assert.equal(await page.locator('a[href="https://www.journals.uchicago.edu/doi/10.2307/504995"]').count()>0,true);
+  assert.match(await reference.innerText(),/reservoir filled with sediment/);
+  assert.match(await page.locator('.dev-tree').textContent(),/A stone dam survives near Alyzia.*construction date is disputed/s);
+  assert.equal(await page.locator('a[href*="itia.ntua.gr/en/getfile/1175/"]').count()>0,true);
   await page.locator('#language').click();
   assert.ok(await reference.evaluate(element=>element.open),'the open building reference must survive language switching');
   assert.match(await reference.innerText(),/相连河道渡口：行军延误最多减少1个月/);
@@ -66,8 +66,8 @@ try{
   assert.match(await reference.innerText(),/干旱月份最多保住 4 粮（当地只取最强水利设施；实际依收成而定）/);
   assert.match(await reference.innerText(),/干旱月份最多保住 6 粮（当地只取最强水利设施；实际依收成而定）/);
   assert.match(await reference.innerText(),/全国粮食容量 \+30/);
-  assert.match(await reference.innerText(),/默里认为它很快淤塞/);
-  assert.match(await page.locator('.dev-tree').textContent(),/默里初步估计希腊西部阿利齐亚附近的石坝/);
+  assert.match(await reference.innerText(),/坝后蓄水区已被泥沙填满/);
+  assert.match(await page.locator('.dev-tree').textContent(),/希腊西部阿利齐亚附近保存有古代石坝.*建造年代有争议/s);
   assert.match(await page.locator('.dev-tree').textContent(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   await page.locator('[data-dev-branch="idea"]').click();
   assert.match(await page.locator('#tech-ancestral-rites .dev-card-body').textContent(),/限制未经公认的新神或外来神的私人崇拜/);

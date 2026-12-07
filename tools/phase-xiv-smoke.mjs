@@ -46,7 +46,7 @@ try{
   await page.locator('.dev-reference summary').click();
   assert.match(await page.locator('#tech-bridge-engineering').innerText(),/Sicoris[\s\S]*floods broke them/);
   assert.match(await page.locator('#tech-reservoir-design').innerText(),/Aptera[\s\S]*Hellenistic origins[\s\S]*later alterations/);
-  assert.match(await page.locator('#tech-dam-engineering').innerText(),/Murray tentatively dates[\s\S]*mid-fourth or third century BCE[\s\S]*original purpose remains debated/);
+  assert.match(await page.locator('#tech-dam-engineering').innerText(),/A stone dam survives near Alyzia[\s\S]*construction date is disputed[\s\S]*researchers disagree/);
   assert.match(await page.locator('[data-building-reference="dam"]').innerText(),/date and original purpose remain debated/);
   assert.match(await page.locator('[data-building-reference="reservoir"]').innerText(),/Aptera[\s\S]*Hellenistic origins[\s\S]*later alterations/);
   assert.match(await page.locator('#tech-reservoir-design a[target="_blank"]').getAttribute('href'),/ancientaptera\.gr\/en\/cisterns/);
@@ -144,7 +144,7 @@ try{
   await page.locator('.dev-reference summary').click();
   assert.match(await page.locator('#tech-bridge-engineering').innerText(),/西科里斯河[\s\S]*洪水冲毁桥梁/);
   assert.match(await page.locator('#tech-reservoir-design').innerText(),/阿普特拉公共蓄水池[\s\S]*希腊化时期[\s\S]*改建/);
-  assert.match(await page.locator('#tech-dam-engineering').innerText(),/默里初步估计[\s\S]*前4世纪中叶至前3世纪[\s\S]*原用途仍有争议/);
+  assert.match(await page.locator('#tech-dam-engineering').innerText(),/阿利齐亚附近保存有古代石坝[\s\S]*建造年代有争议[\s\S]*不同解释/);
   assert.match(await page.locator('[data-building-reference="dam"]').innerText(),/年代与原用途仍有争议/);
   assert.match(await page.locator('[data-building-reference="reservoir"]').innerText(),/阿普特拉[\s\S]*希腊化时期[\s\S]*改建/);
   assert.match(await page.locator('[data-building-reference="bridge"]').innerText(),/凯撒记载前49年西科里斯河上的桥梁/);

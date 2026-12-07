@@ -1,7 +1,7 @@
 // Small interpretive drawings for the 49 BCE development catalog.
 // These are original game illustrations, not depictions of archaeological finds.
 const drawings={
- 'roadmaking':'M8 53 25 10h14l17 43M15 53l13-43m21 43L36 10M14 42h36M18 29h28',
+ 'roadmaking':'M8 53L24 10h16l16 43zM21 20h22M17 31h30M12 43h40M32 10v10m6 0v11m-13 0v12m15 0v10',
  'water-control':'M8 15h48M16 15v23q0 12 16 12t16-12V15M7 39q7-6 14 0t14 0t14 0t14 0',
  'barracks-design':'M8 49h48M13 49V24l19-12 19 12v25M23 49V31h18v18M10 24l22-14 22 14',
  'stone-fortification':'M7 51h50V20h-8v-8h-8v8H23v-8h-8v8H7zM25 51V34h14v17',
@@ -9,7 +9,7 @@ const drawings={
  'metal-extraction':'M12 45l35-33m-6-3 12 12M16 44l-6 8m28-39q9-7 17-1M18 54h34',
  'grain-storage':'M14 51V20l18-11 18 11v31zM14 27h36M25 51V32h14v19M30 36l-3 6 5 6 5-6-3-6',
  'urban-drainage':'M9 16h46M13 16v22h14v10h27M42 16v18H27m0 0-5 5m5-5 5 5M10 55h45',
- 'dam-engineering':'M7 52h50M16 47V16h32v31M16 25h32M16 35h32M9 41q4-4 7 0m32 0q4-4 7 0',
+ 'dam-engineering':'M6 52h52M7 25l9-11 5 11m22 0 5-11 9 11M17 26h30l-5 23H22zM18 33h28m-26 7h24m-21 7h18M8 22q4-3 8 0m32 0q4-3 8 0M48 31v15q4-3 8 0',
  'reservoir-design':'M11 31a21 16 0 1 0 42 0 21 16 0 1 0-42 0M13 33q9-6 19 0t19 0M14 40q9-5 18 0t18 0',
  'aqueduct-refinement':'M7 47h50M10 26h44M10 26v21m12-21v21m20-21v21m12-21v21M10 47q6-17 12 0m0 0q10-17 20 0m0 0q6-17 12 0M7 19h50',
  'sewer-improvement':'M8 51h48M14 51V31a18 18 0 0 1 36 0v20M22 51V32a10 10 0 0 1 20 0v19M6 56h52',
