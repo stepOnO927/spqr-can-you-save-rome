@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 const base=process.env.SPQR_TEST_URL||'http://127.0.0.1:5173';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
+ // A first-time player can bypass all configuration without changing custom setup.
+ for(const lang of ['en','zh']){
+  const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(value=>localStorage.setItem('spqr-lang',value),lang);
+  await page.goto(base+'/',{waitUntil:'domcontentloaded'});await page.locator('#quick-start').click();
+  assert.equal(await page.locator('.setup-panel').count(),0);assert.match(await page.locator('.experience-lesson').innerText(),/1\/8/);
+  await page.locator('#new').click();assert.equal(await page.locator('#quick-start').count(),0);await page.locator('[data-slot="save"]').click();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));assert.equal(saved.player,'caesar');assert.equal(saved.difficulty,'beginner');assert.equal(saved.experience.guide.running,true);assert.deepEqual(errors,[]);
+  await page.close();
+ }
  for(const side of ['caesar','senate']){
   const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/',{waitUntil:'domcontentloaded'});await page.locator('.setup-panel').waitFor();
