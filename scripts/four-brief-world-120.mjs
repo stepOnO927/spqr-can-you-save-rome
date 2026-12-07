@@ -7,7 +7,7 @@ import {newHanGame,tick as tickHan,loadHanSave} from '../han/engine.js?v=world-m
 import {isLiuClan,eligibility} from '../han/dynasty.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS} from '../local-generation.js?v=world-main-merge-1';
-import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
+import {inspectState} from '../inspector-diagnostics.js';
 import {ROUTES} from '../data.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
