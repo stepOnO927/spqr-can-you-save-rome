@@ -14,6 +14,7 @@ const mapLibreVendor=Object.freeze({
   'maplibre-gl.css':'node_modules/maplibre-gl/dist/maplibre-gl.css',
   'LICENSE.txt':'node_modules/maplibre-gl/LICENSE.txt'
 });
+const localMapLibreAvailable=Object.values(mapLibreVendor).every(relative=>fs.existsSync(path.join(root,relative)));
 const publicBundles=new Set(['bundles/app.js','bundles/save-transfer.js','bundles/map-lab/lab.js','bundles/han/play.js']);
 const publicModule=name=>/^[a-z][a-z0-9-]*\.(?:js|css)$/.test(name)&&!/\.(?:test|spec)\.js$/.test(name);
 
@@ -54,7 +55,7 @@ export function createGameServer(){
         let body=data;
         if(path.extname(realTarget)==='.html'){
           let html=data.toString('utf8').replace(/<script\b[^>]*\bdata-spqr-analytics-beacon\b[^>]*>[\s\S]*?<\/script\s*>/gi,'').replace(/<script\b[^>]*cloudflareinsights\.com[^>]*>\s*<\/script>/gi,'');
-          if(pathname==='/map-lab/index.html'&&html.includes('https://unpkg.com/maplibre-gl@5.9.0/')){
+          if(pathname==='/map-lab/index.html'&&localMapLibreAvailable&&html.includes('https://unpkg.com/maplibre-gl@5.9.0/')){
             html=html.replace('https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.css','../vendor/maplibre-gl.css')
               .replace(/<script src="https:\/\/unpkg\.com\/maplibre-gl@5\.9\.0\/dist\/maplibre-gl\.js"><\/script><script type="module" src="([^"]+)"><\/script>/,(_,lab)=>`<script type="module">import * as maplibregl from "../vendor/maplibre-gl.js"; maplibregl.setWorkerUrl(new URL("../vendor/maplibre-gl-worker.js",location.href).href); window.maplibregl=maplibregl; await import("${lab}"); await new Promise(resolve=>{if(document.querySelector(".city-marker"))return resolve();const observer=new MutationObserver(()=>{if(document.querySelector(".city-marker")){observer.disconnect();resolve()}});observer.observe(document.querySelector("#map"),{childList:true,subtree:true})}); document.querySelector("#spqr-preview-loading").remove();</script>`)
               .replace('<body>','<body><div id="spqr-preview-loading" role="status" style="position:fixed;inset:0;z-index:100000;background:#0c1419;color:#f4e7c8;display:grid;place-items:center;font:18px system-ui">Loading Map Lab…</div>');
