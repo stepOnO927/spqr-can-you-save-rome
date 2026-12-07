@@ -10,6 +10,29 @@ import {budgetHtml} from '../budget-ui.js';
 import {afterActionHtml,intelligenceHtml} from '../recon-ui.js';
 import {battleSideForPlayer} from '../visibility.js';
 
+test('AI funds a disconnected land war front only when it can support a field army',()=>{
+ const setup=({covered=false,poor=false}={})=>{
+  const s=newGrandGame('parthia');s.month=4;s.seed=101;
+  s.wars=[['senate','egypt']];
+  region(s,'t087').owner='egypt';region(s,'t090').owner='egypt';
+  s.factions.senate.treasury=poor?30:500;
+  s.factions.senate.food=400;s.factions.senate.manpower=60000;
+  if(covered){const unit=structuredClone(army(s,'italy'));unit.id='anatolian-cover';unit.region='anatolia';unit.men=3000;s.armies.push(unit)}
+  return s;
+ };
+ const open=setup(),before=open.armies.length;
+ assert.ok(nationalBudget(open,'senate').projectedNet>=3);
+ aiTurn(open,'senate');
+ assert.ok(open.armies.length>before,'uncovered eastern front receives a paid levy');
+ assert.ok(open.armies.some(unit=>unit.owner==='senate'&&unit.region==='anatolia'&&unit.men>=3000));
+ assert.ok(open.factions.senate.treasury<500);
+ for(const state of [setup({covered:true}),setup({poor:true})]){
+  const initial=state.armies.filter(unit=>unit.owner==='senate'&&unit.region==='anatolia').length;
+  aiTurn(state,'senate');
+  assert.equal(state.armies.filter(unit=>unit.owner==='senate'&&unit.region==='anatolia').length,initial,'no duplicate or unfunded frontier levy');
+ }
+});
+
 test('Roman AI does not open an optional foreign front during the civil war',()=>{
  const setup=atWar=>{
   const s=newGrandGame('egypt');s.month=6;s.seed=49049;

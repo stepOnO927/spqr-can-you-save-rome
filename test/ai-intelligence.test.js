@@ -23,6 +23,8 @@ test('an older forwarded report does not supersede a more recent observation',()
 test('routine wartime recruitment responds to reported strength rather than hidden enemy troops or spare cash alone',()=>{
  const base=newGrandGame('egypt');base.month=4;base.factions.senate.treasury=200;
  for(const unit of base.armies.filter(a=>a.owner==='senate'))unit.region='achaia';
+ // Keep the separate, budget-gated uncovered-front rule out of this report test.
+ for(const site of base.regions.filter(r=>r.owner==='senate'))site.tax=0;
  const before=base.armies.length,quiet=structuredClone(base),warned=structuredClone(base);
  aiTurn(quiet,'senate');
  assert.equal(quiet.armies.length,before);

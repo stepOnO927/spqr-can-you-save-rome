@@ -700,6 +700,27 @@ function shortestStep(s,start,goal,owner,unit){
   return null;
 }
 
+// A national army total can mask an empty war theater when neutral land or
+// water separates it from the court's other holdings. Inspect owned land
+// components; do not use concealed enemy troop counts to choose a frontier.
+function uncoveredLandWarFront(s,owner,owned){
+ const byId=new Map(owned.map(site=>[site.id,site]));
+ const field=new Set(s.armies.filter(a=>a.owner===owner&&a.men>=1200).map(a=>a.region));
+ const seen=new Set();
+ for(const site of owned){
+  if(seen.has(site.id))continue;
+  const component=[site.id];seen.add(site.id);
+  for(let i=0;i<component.length;i++)for(const edge of adjacent(component[i],s)){
+   if(edge.sea||seen.has(edge.to)||!byId.has(edge.to))continue;
+   seen.add(edge.to);component.push(edge.to);
+  }
+  if(component.some(id=>field.has(id)))continue;
+  const front=component.map(id=>byId.get(id)).filter(r=>adjacent(r.id,s).some(edge=>!edge.sea&&isWar(s,owner,region(s,edge.to)?.owner))).sort((a,b)=>b.supply-a.supply)[0];
+  if(front)return front;
+ }
+ return null;
+}
+
 // A rebellion can sever a land route in an existing war. Only a command with
 // a real field army and an otherwise unreachable enemy may open that front.
 function rebelsBlockWarFront(s,owner,unit){
@@ -1072,7 +1093,8 @@ export function aiTurn(s,owner){
     return latest&&latest.confidence!=='rumor'&&latest.confidence!=='disputed'&&['spy','envoy','official','exchange'].includes(latest.source)&&now-observed>=0&&now-observed<=24?estimatedStrength(s,owner,enemy):0;
   }));
   const sustainableReplacement=actionableReportedThreat>0&&fieldStrength<Math.min(18000,actionableReportedThreat*.7)&&warBudget.projectedNet>=0&&f.food+6*(warBudget.foodNet-3)>=12;
-  if((emergency||s.month%4===0&&f.manpower>5500&&(f.treasury>65&&routineForceNeed||stretched||sustainableReplacement))&&f.treasury>=24&&f.manpower>=3000&&f.food>=6){
+  const uncoveredFront=s.grandMap&&s.month%4===0&&f.treasury>65&&warBudget.projectedNet>=3&&f.food+6*(warBudget.foodNet-3)>=12?uncoveredLandWarFront(s,owner,owned):null;
+  if((emergency||s.month%4===0&&f.manpower>5500&&(f.treasury>65&&routineForceNeed||stretched||sustainableReplacement||uncoveredFront))&&f.treasury>=24&&f.manpower>=3000&&f.food>=6){
     const landFrontier=owned.filter(r=>adjacent(r.id,s).some(e=>!e.sea&&isWar(s,owner,region(s,e.to).owner)));
     const frontier=landFrontier.length?landFrontier:owned.filter(r=>adjacent(r.id,s).some(e=>isWar(s,owner,region(s,e.to).owner)));
     // When a smaller command has troops on one front but none on another,
@@ -1083,7 +1105,7 @@ export function aiTurn(s,owner){
       const here=region(s,unit.region);
       if(unit.owner===owner&&unit.men>0&&!unit.move&&!unit.siege&&here?.owner===owner)coverage.set(here.macro,(coverage.get(here.macro)||0)+unit.men);
     }
-    const border=stretched||sustainableReplacement?frontier.map(r=>({r,coverage:coverage.get(r.macro)||0,pressure:adjacent(r.id,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to).owner)).length})).sort((a,b)=>a.coverage-b.coverage||b.pressure-a.pressure||b.r.supply-a.r.supply)[0]?.r:frontier[0];
+    const border=uncoveredFront||(stretched||sustainableReplacement?frontier.map(r=>({r,coverage:coverage.get(r.macro)||0,pressure:adjacent(r.id,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to).owner)).length})).sort((a,b)=>a.coverage-b.coverage||b.pressure-a.pressure||b.r.supply-a.r.supply)[0]?.r:frontier[0]);
     const rally=emergency?owned.find(r=>r.port||r.terrain==='urban')||border||owned[0]:border;
     if(rally)raiseAt(rally.id);
   }
