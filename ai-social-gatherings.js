@@ -4,12 +4,14 @@ import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
 const atWar=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
 const name=(s,id)=>s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name;
 const validName=value=>Array.isArray(value)&&value.length===2&&value.every(part=>typeof part==='string'&&part.trim()&&part.length<=100);
+const guests=(s,actor)=>[...new Set([...(s.world.leadership?.[actor]||[]),...Object.values(s.world.characters).filter(person=>person.faction===actor&&!person.institutionalOnly).map(person=>person.id)])];
 const present=(s,id,venue,faction)=>{
  const person=s.world.characters[id];
  return !!(person?.alive&&!person.missing&&!person.travel&&person.faction===faction&&person.location===venue&&
@@ -25,8 +27,10 @@ export function initializeAiSocialGatherings(s){
   !s.factions[event.actor]||!s.factions[event.target]||!s.world.characters[event.hostId]||!s.world.characters[event.guestId]||
   !s.regions.some(region=>region.id===event.venue)||!validName(event.hostName)||!validName(event.guestName)||
   !Number.isInteger(event.date)||!Number.isInteger(event.sentYear)||event.date<=event.sentYear*12+event.sentMonth||
-  !Number.isInteger(event.sentMonth)||event.sentMonth<1||event.sentMonth>12||!['scheduled','held','missed'].includes(event.status)||
-  !Number.isFinite(event.travelCost)||event.travelCost<0))throw new Error('Invalid AI gathering ledger');
+  !Number.isInteger(event.sentMonth)||event.sentMonth<1||event.sentMonth>12||!['inviting','scheduled','held','missed','declined','lapsed'].includes(event.status)||
+  !Number.isFinite(event.travelCost)||event.travelCost<0||
+  (event.status==='inviting'&&(!Number.isInteger(event.replyAt)||event.replyAt<=event.sentYear*12+event.sentMonth||event.replyAt>=event.date||event.travelCost!==0))||
+  (event.invitationCost!=null&&(!Number.isFinite(event.invitationCost)||event.invitationCost<0))))throw new Error('Invalid AI gathering ledger');
  return events;
 }
 
@@ -56,14 +60,13 @@ function plan(s,events,actor){
  const contacts=(s.world.cursus?.contacts||[]).filter(row=>row.actor===actor&&row.target!==actor&&row.target!==s.player&&row.status==='open'&&s.factions[row.target]&&s.world.characters[row.id]&&
   !atWar(s,actor,row.target)&&knownRelation(s,actor,row.target)>=-10);
  contacts.sort((a,b)=>knownRelation(s,actor,b.target)-knownRelation(s,actor,a.target)||a.target.localeCompare(b.target)||a.id.localeCompare(b.id));
- const guests=[...(s.world.leadership?.[actor]||[]),...Object.values(s.world.characters).filter(person=>person.faction===actor&&!person.institutionalOnly).map(person=>person.id)];
  for(const contact of contacts){
   const hostName=validName(contact.nameSnapshot)?contact.nameSnapshot:name(s,contact.id);
   if(!validName(hostName))continue;
   const venues=s.regions.filter(region=>reportedControl(s,actor,region.id)?.owner===contact.target).map(region=>region.id);
   for(const venue of new Set(venues)){
    if(!s.regions.some(region=>region.id===venue))continue;
-   for(const guestId of new Set(guests)){
+   for(const guestId of guests(s,actor)){
     const guestName=name(s,guestId);if(!validName(guestName))continue;
     const route=previewPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
     if(!route.ok||court.treasury<route.cost+4)continue;
@@ -78,11 +81,53 @@ function plan(s,events,actor){
  }
 }
 
+// An AI court can approach a ruler already named in its own reports. The
+// invitation costs a courier, then the host decides after delivery. No visitor
+// moves or gains a relationship merely because the letter was sent.
+function planOutreach(s,events,actor){
+ if(events.some(event=>event.actor===actor&&(event.sentYear===s.year||['inviting','scheduled'].includes(event.status))))return;
+ const court=s.factions[actor];if(!court||court.stability<35||court.treasury<8)return;
+ const targets=Object.keys(s.knowledge?.[actor]||{}).filter(target=>target!==actor&&target!==s.player&&s.factions[target]&&
+  !atWar(s,actor,target)&&knownRelation(s,actor,target)>=0).sort((a,b)=>knownRelation(s,actor,b)-knownRelation(s,actor,a)||a.localeCompare(b));
+ for(const target of targets){
+  const reported=s.knowledge[actor][target]?.reportedLeaders||[];
+  for(const hostId of reported){
+   const hostName=visiblePersonName(s,actor,hostId);if(!validName(hostName)||!s.world.characters[hostId])continue;
+   for(const venue of s.regions.filter(region=>reportedControl(s,actor,region.id)?.owner===target).map(region=>region.id)){
+    for(const guestId of guests(s,actor)){
+     const guestName=name(s,guestId),route=validName(guestName)&&previewPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
+     if(!route?.ok||court.treasury<route.cost+6)continue;
+     court.treasury-=2;
+     events.push({id:`ai-gathering:${s.year}:${actor}:${target}:${hostId}`,actor,target,hostId,guestId,hostName:[...hostName],guestName:[...guestName],venue,
+      sentYear:s.year,sentMonth:s.month,replyAt:date(s)+2,date:date(s)+route.months+6,status:'inviting',invitationCost:2,travelCost:0});
+     return;
+    }
+   }
+  }
+ }
+}
+
+function resolveInvitation(s,event){
+ const host=s.world.characters[event.hostId],court=s.factions[event.actor],venue=host?.location;
+ const reached=host?.alive&&!host.missing&&host.faction===event.target&&venue&&
+  reportedControl(s,event.actor,venue)?.owner===event.target&&present(s,event.hostId,venue,event.target);
+ if(!reached){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
+ const willing=!atWar(s,event.actor,event.target)&&knownRelation(s,event.target,event.actor)>=0&&
+  s.factions[event.target]?.stability>=30&&s.factions[event.target].treasury>=2&&s.factions[event.target].food>=1;
+ if(!willing){event.status='declined';event.resolved={year:s.year,month:s.month};return}
+ const route=previewPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
+ if(!route.ok||court.treasury<route.cost+4){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
+ const sent=startPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
+ if(!sent.ok){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
+ event.status='scheduled';event.venue=venue;event.date=date(s)+sent.months+2;event.travelCost=sent.cost;
+}
+
 // Only AI courts with their own open contacts, reported destination and paid legal
 // travel can hold these meetings. The player learns nothing from this ledger.
 export function advanceAiSocialGatherings(s){
  const events=initializeAiSocialGatherings(s);
+ for(const event of events)if(event.status==='inviting'&&event.replyAt<=date(s))resolveInvitation(s,event);
  for(const event of events)if(event.status==='scheduled'&&event.date<=date(s))settle(s,event);
  if(s.month!==8||Math.abs(s.year)%3!==0)return;
- for(const actor of Object.keys(s.factions).sort())if(actor!==s.player)plan(s,events,actor);
+ for(const actor of Object.keys(s.factions).sort())if(actor!==s.player){plan(s,events,actor);planOutreach(s,events,actor)}
 }

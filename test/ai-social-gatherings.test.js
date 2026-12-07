@@ -12,6 +12,7 @@ const next=s=>{if(++s.month>12){s.month=1;s.year++}advancePersonalDiplomacy(s);a
 function fixture(){
  const s=newGame('caesar'),c=initializeCursus(s),hostId=c.foreignPosts.parthia.administration;
  s.wars=[];s.year=-48;s.month=8;s.factions.egypt.treasury=100;
+ s.knowledge=Object.fromEntries(Object.keys(s.knowledge).map(actor=>[actor,{}]));
  c.contacts.push({actor:'egypt',target:'parthia',id:hostId,status:'open',trust:35,relationship:{trust:35,respect:40},nameSnapshot:[...s.world.dynasties.catalog[hostId].name]});
  return {s,hostId};
 }
@@ -72,15 +73,45 @@ test('the ordinary campaign month schedules AI social diplomacy',()=>{
  assert.equal(s.world.characters.cleopatra.location,'parthia');
 });
 
-test('120 autonomous campaign months create contacts and held AI visits without opening a political panel',()=>{
+test('120 autonomous campaign months hold AI visits without opening a political panel',()=>{
  const s=newGame('caesar');
  assert.equal(s.world.cursus,undefined);
  for(let month=0;month<120;month++)tick(s,{autoplayPlayer:true});
- assert.ok(s.world.cursus.contacts.some(contact=>contact.actor==='senate'&&contact.target==='numidia'&&contact.status==='open'));
- const visits=s.world.aiSocialGatherings.filter(event=>event.actor==='senate'&&event.target==='numidia'&&event.status==='held');
- assert.ok(visits.length>=1,'foreign contacts should lead to at least one paid and attended AI visit');
- assert.ok(visits.every(event=>event.travelCost>0&&event.resolved&&event.hostId&&event.guestId));
+ assert.equal(s.world.cursus,undefined,'AI social outreach must not start unrelated political systems');
+ const visits=s.world.aiSocialGatherings.filter(event=>event.status==='held');
+ assert.ok(visits.length>=1,'dated AI invitations should lead to at least one paid and attended visit');
+ assert.ok(visits.every(event=>event.actor!==s.player&&event.target!==s.player&&event.travelCost>0&&event.resolved&&event.hostId&&event.guestId));
  assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.filter(event=>event.status==='held').length,visits.length);
+});
+
+test('a reported foreign ruler receives a paid invitation before an AI visitor travels',()=>{
+ const s=newGame('caesar');s.wars=[];s.year=-48;s.month=8;s.factions.senate.treasury=300;
+ const numidia=s.knowledge.senate.numidia;
+ s.knowledge=Object.fromEntries(Object.keys(s.knowledge).map(actor=>[actor,actor==='senate'?{numidia}:{}]));
+ advanceAiSocialGatherings(s);
+ const event=s.world.aiSocialGatherings[0],funds=s.factions.senate.treasury;
+ assert.equal(event.hostId,'juba');assert.equal(event.status,'inviting');assert.equal(event.invitationCost,2);
+ assert.equal(event.travelCost,0);assert.equal(s.world.characters[event.guestId].travel,undefined);
+ assert.deepEqual(upgradeSave(structuredClone(s)).world.aiSocialGatherings[0],event);
+ next(s);assert.equal(event.status,'inviting');assert.equal(s.factions.senate.treasury,funds);
+ next(s);assert.equal(event.status,'scheduled');assert.ok(event.travelCost>0);
+ assert.equal(s.factions.senate.treasury,funds-event.travelCost);
+ assert.ok(s.world.characters[event.guestId].travel);
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,'held');
+});
+
+test('war before invitation delivery produces a refusal without free travel or friendship',()=>{
+ const s=newGame('caesar');s.wars=[];s.year=-48;s.month=8;s.factions.senate.treasury=300;
+ const numidia=s.knowledge.senate.numidia;
+ s.knowledge=Object.fromEntries(Object.keys(s.knowledge).map(actor=>[actor,actor==='senate'?{numidia}:{}]));
+ advanceAiSocialGatherings(s);
+ const event=s.world.aiSocialGatherings[0];s.wars.push(['senate','numidia']);
+ next(s);next(s);
+ assert.equal(event.status,'declined');assert.equal(event.travelCost,0);
+ assert.equal(s.factions.senate.treasury,298);
+ assert.equal(s.world.characters[event.guestId].travel,undefined);
+ assert.equal(s.world.personalRelations[[event.hostId,event.guestId].sort().join(':')]?.meetings,undefined);
 });
 
 test('older saves acquire an empty AI gathering ledger and malformed imported events are rejected',()=>{

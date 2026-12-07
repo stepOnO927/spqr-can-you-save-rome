@@ -681,18 +681,17 @@ function aiPolitical(s,c){
   if(s.month===5){const candidate=c.applicants.filter(x=>x.year===s.year&&x.office==='consul'&&x.faction===controller&&officeEligibility(s,x.id,'consul').ok).sort((a,b)=>(person(s,b.id)?.education||0)-(person(s,a.id)?.education||0))[0];if(candidate)supportCandidate(s,candidate.id,'support',controller)}
   if(s.month===3&&c.magistrates.consul.some(x=>x.faction===controller)&&s.factions[controller].stability<60)proposeMeasure(s,'grain_relief',controller);
  }
- const targets=[['caesar','senate'],['senate','caesar'],['senate','numidia'],['egypt','parthia'],['parthia','egypt'],['armenia','parthia'],['numidia','egypt'],['mauretania','egypt'],['galatia','parthia'],['bosporus','parthia']];
- const searched=new Set();
- for(const [actor,target] of targets){
+ const targets={caesar:'senate',senate:'caesar',egypt:'parthia',parthia:'egypt',armenia:'parthia',numidia:'egypt',mauretania:'egypt',galatia:'parthia',bosporus:'parthia'};
+ for(const [actor,target] of Object.entries(targets)){
   if(actor===s.player||!s.factions[actor]||!s.factions[target]||!s.regions.some(r=>r.owner===actor))continue;
-  if(s.month===2&&Math.abs(s.year)%3===0&&s.factions[actor].treasury>=12&&!searched.has(actor)){const home=s.regions.find(r=>r.owner===actor);if(home){searchTalent(s,home.id,'provincial',actor);searched.add(actor)}}
+  if(s.month===2&&Math.abs(s.year)%3===0&&s.factions[actor].treasury>=12){const home=s.regions.find(r=>r.owner===actor);if(home)searchTalent(s,home.id,'provincial',actor)}
   if(s.month===9){
    const available=c.talents.filter(x=>x.actor===actor&&person(s,x.id)?.faction===actor&&present(s,x.id)).sort((a,b)=>(person(s,b.id)?.education||0)-(person(s,a.id)?.education||0));
    if(ROMAN.has(actor)){for(const office of ['finance','administration','supply'])if(!s.world.offices?.[actor]?.[office]){const candidate=available.find(x=>!Object.values(s.world.offices?.[actor]||{}).includes(x.id));if(candidate&&s.factions[actor].treasury>=5)appointOffice(s,office,candidate.id,actor)}}
    else{c.foreignPosts[actor]||={};for(const role of ['administration','scholar'])if(!c.foreignPosts[actor][role]){const candidate=available.find(x=>!Object.values(c.foreignPosts[actor]).includes(x.id));if(candidate)c.foreignPosts[actor][role]=candidate.id}}
   }
   const report=c.intel[actor]?.[target];
-  const named=(report?.reports||[]).flatMap(x=>[...Object.values(x.officeholders||{}),...(x.commanders||[]),...(x.people||[])]).find(Boolean);
+  const named=(report?.reports||[]).flatMap(x=>[...Object.values(x.officeholders||{}),...(x.commanders||[])]).find(Boolean);
   const observed=report?.reports?.at(-1)?.observed,stale=observed&&date(s)-(observed.year*12+observed.month)>=12;
   if(s.month===1&&(!report||report.stage<4||stale)&&!report?.pending&&s.factions[actor].treasury>=24){investigateGovernment(s,target,actor);continue}
   if(!named)continue;

@@ -27,6 +27,23 @@ try{
  assert.ok(event.travelCost>0);
  await page.locator('#social-network').click();
  assert.ok(!(await page.locator('#command-detail').innerText()).includes(event.hostName[0]));
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),state=newGame('caesar'),numidia=state.knowledge.senate.numidia;
+  state.wars=[];state.year=-48;state.month=7;state.factions.senate.treasury=300;
+  state.knowledge=Object.fromEntries(Object.keys(state.knowledge).map(actor=>[actor,actor==='senate'?{numidia}:{}]));
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#advance').click();await page.locator('#save').click();
+ let autonomous=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const invitation=autonomous.world.aiSocialGatherings.find(row=>row.actor==='senate'&&row.target==='numidia');
+ assert.equal(invitation?.status,'inviting');assert.equal(invitation.invitationCost,2);assert.equal(invitation.travelCost,0);
+ assert.equal(autonomous.world.cursus,undefined,'the social invitation did not start the whole political subsystem');
+ await page.locator('#advance').click();await page.locator('#advance').click();await page.locator('#save').click();
+ autonomous=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(autonomous.world.aiSocialGatherings.find(row=>row.id===invitation.id).status,'scheduled');
+ assert.ok(autonomous.world.characters[invitation.guestId].travel);
  assert.deepEqual(errors,[]);
- console.log('Two AI courts scheduled a paid mapped journey in the real browser; the saved event remains private to the player.');
+ console.log('Two AI courts scheduled a paid mapped journey; independent report-based outreach used a delivered invitation without starting unrelated political systems.');
 }finally{await browser.close()}
