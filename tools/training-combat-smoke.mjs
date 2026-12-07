@@ -6,6 +6,7 @@ const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 try{
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.locator('.city-marker').first().waitFor({state:'visible'});
  const target=await page.evaluate(async()=>{
   const {newGame,adjacent,previewMarch}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
