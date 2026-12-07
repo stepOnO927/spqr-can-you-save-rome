@@ -75,16 +75,18 @@ export function expeditionBrief(state,armyId,route){
    const post=entity.foothold;
    if(post?.owner===actor&&post.level>=1)outposts.push({theater:id,entityId:entity.id,level:post.level,storedFood:post.stockFood||0});
   }
-  if(!region)continue;
-  if(region.administrativeStatus!=='integrated')administration.push({theater:id,status:region.administrativeStatus||'unadministered'});
-  const depot=(region.localEntities||[]).find(entity=>entity.foothold?.owner===actor&&entity.foothold.level>=1&&entity.foothold.stockFood>0&&footholdConnected(state,entity.id,actor));
-  if(region.administrativeStatus==='integrated'||depot){
-   // The candidate is the player's own theater, so its current capacity and
-   // stores can be shown without turning foreign support into intelligence.
-   const supply=armyExpeditionSupply(state,{...army,region:id,move:null});
+  if(region&&region.administrativeStatus!=='integrated')administration.push({theater:id,status:region.administrativeStatus||'unadministered'});
+  const access=militaryAccessStatus(state,actor,id,reported(id));
+  const depot=(theater.localEntities||[]).find(entity=>entity.foothold?.owner===actor&&entity.foothold.level>=1&&entity.foothold.stockFood>0&&footholdConnected(state,entity.id,actor));
+  const usableDepot=depot&&access.allowed&&!['war','unconfirmed','outpost_charter'].includes(access.basis)?depot:null;
+  if(region?.administrativeStatus==='integrated'||usableDepot){
+   // An owned depot in a foreign theater is a real staging asset under a
+   // separate passage right. Its stock is known, but host supply capacity is
+   // not; do not reveal the foreign theater's private logistics figures.
+   const supply=region?armyExpeditionSupply(state,{...army,region:id,move:null}):null;
    const projectedLoad=army.men+state.armies.filter(unit=>unit.id!==army.id&&unit.owner===actor&&unit.region===id&&unit.men>0).reduce((sum,unit)=>sum+unit.men,0);
-   staging.push({theater:id,kind:depot?'depot':'integrated',depotId:depot?.id||null,storedFood:depot?.foothold.stockFood||0,
-    currentSupply:supply.status,currentCapacity:Math.max(0,region.supply||0)*1000,projectedLoad});
+   staging.push({theater:id,kind:usableDepot?'depot':'integrated',depotId:usableDepot?.id||null,storedFood:usableDepot?.foothold.stockFood||0,
+    currentSupply:supply?.status||'depot_stock',currentCapacity:region?Math.max(0,region.supply||0)*1000:null,projectedLoad});
   }
  }
  const risk=[];
