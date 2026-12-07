@@ -7,6 +7,7 @@ page.on('pageerror',error=>errors.push(error.message));
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const state=newGame('senate');
@@ -15,6 +16,8 @@ try{
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
  await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#inventions')?.onclick==='function'&&document.querySelector('#start-overlay')?.hidden);
+ await page.locator('#spqr-preview-loading').waitFor({state:'hidden',timeout:60000});
  await page.locator('#inventions').click();
  await page.locator('[data-node="ritual_precinct"]').click();
  assert.match(await page.locator('.invention-detail').innerText(),/地方祭仪场所（游戏复原）/);
