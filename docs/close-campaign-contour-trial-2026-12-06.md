@@ -1,0 +1,7 @@
+# Close campaign contour trial — 6 December 2026
+
+The playable campaign SVG already overlays generalized 800 m, 1600 m and 2400 m modern DEM contours at basin overview, but not close zoom. I compared the existing close-Italy/Adriatic screenshot against two reversible trials at the same camera: all three contour levels at close zoom, then only 1600 m and 2400 m.
+
+All three levels produced many small, disconnected rings around hills and made the land resemble the crumpled texture the player disliked. Keeping only the high levels reduced the clutter but left isolated outlines without a readable mountain spine. Both variants were rejected and the production `map.js` was restored. The second browser run passed geographic label placement and reported no page errors. An initial run stalled on the entry button before loading the map; it did not provide a visual comparison and the subsequent run completed.
+
+Screenshots of the baseline and the high-level trial remain in ignored local `outputs/grand-label-review/`; the all-level trial was inspected before that screenshot path was reused. The shipped map asset and code are unchanged by this experiment. The next terrain pass needs a different source treatment or drawn landform hierarchy, tested at both basin and local scales with coast, labels and political colors. Increasing the opacity of existing contours or hillshade does not meet the visual objective.
