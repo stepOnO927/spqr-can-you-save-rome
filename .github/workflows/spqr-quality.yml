@@ -47,6 +47,8 @@ jobs:
         run: node scripts/multipolar-sim.mjs > multipolar-simulation.json
       - name: Run Roman development simulation
         run: node scripts/imperium-sim.mjs > imperium-simulation.json
+      - name: Run four-brief 120-month world regression
+        run: node scripts/four-brief-world-120.mjs > four-brief-world-120.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,3 +56,4 @@ jobs:
           path: |
             multipolar-simulation.json
             imperium-simulation.json
+            four-brief-world-120.json
