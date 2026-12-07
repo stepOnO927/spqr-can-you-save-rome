@@ -32,15 +32,15 @@ try{
  assert.ok(!(await page.locator('#command-detail').innerText()).includes(event.hostName[0]));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=world-main-merge-1'),state=newGame('caesar'),numidia=state.knowledge.senate.numidia;
-  state.wars=[];state.year=-48;state.month=7;state.factions.senate.treasury=300;
-  state.knowledge=Object.fromEntries(Object.keys(state.knowledge).map(actor=>[actor,actor==='senate'?{numidia}:{}]));
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),state=newGame('caesar'),numidia=state.knowledge.egypt.numidia;
+  state.wars=[];state.year=-48;state.month=7;state.factions.egypt.treasury=300;
+  state.knowledge=Object.fromEntries(Object.keys(state.knowledge).map(actor=>[actor,actor==='egypt'?{numidia}:{}]));
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  await page.locator('#advance').click();await page.locator('#save').click();
  let autonomous=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
- const invitation=autonomous.world.aiSocialGatherings.find(row=>row.actor==='senate'&&row.target==='numidia');
+ const invitation=autonomous.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='numidia');
  assert.equal(invitation?.status,'inviting');assert.equal(invitation.invitationCost,2);assert.equal(invitation.travelCost,0);
  assert.equal(invitation.mapMarker,'numidia');assert.equal(invitation.courtGuests.length,0);
  assert.equal(autonomous.world.cursus,undefined,'the social invitation did not start the whole political subsystem');
@@ -49,6 +49,19 @@ try{
  const scheduled=autonomous.world.aiSocialGatherings.find(row=>row.id===invitation.id);
  assert.equal(scheduled.status,'scheduled');assert.ok(scheduled.courtGuests.length>0);
  assert.ok(autonomous.world.characters[invitation.guestId].travel);
+ delete autonomous.world.characters[invitation.guestId].travel;
+ autonomous.world.characters[invitation.guestId].location='africa';
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),autonomous);
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ const remaining=scheduled.date-(autonomous.year*12+autonomous.month);
+ for(let i=0;i<remaining;i++)await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const missed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const noShow=missed.world.aiSocialGatherings.find(row=>row.id===invitation.id);
+ assert.equal(noShow.status,'missed');assert.equal(noShow.noShow,'guest');
+ assert.ok(missed.world.politicalMemories.some(row=>row.person===invitation.hostId&&row.subject===invitation.actor&&row.kind==='unmet_gathering_commitment'));
+ await page.locator('#social-network').click();
+ assert.ok(!(await page.locator('#command-detail').innerText()).includes(invitation.hostName[0]),'an AI grievance is not public player intelligence');
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{createFictionalPerson}]=await Promise.all([import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/dynasties.js?v=world-main-merge-1')]);
@@ -74,5 +87,5 @@ try{
  assert.equal(heldMerchant.status,'held');assert.ok(heldMerchant.completedActivities.includes('trade_discussion'));
  assert.equal(heldMerchant.outcome.professionalDelta,2);
  assert.deepEqual(errors,[]);
- console.log('AI courts scheduled a paid mapped journey, used delivered outreach, and held a named merchant audience with a real professional outcome.');
+ console.log('AI courts scheduled a paid mapped journey, remembered a genuine no-show privately, and held a named merchant audience with a real professional outcome.');
 }finally{await browser.close()}

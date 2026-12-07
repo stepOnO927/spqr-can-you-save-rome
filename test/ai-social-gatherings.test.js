@@ -18,6 +18,15 @@ function fixture(){
  c.contacts.push({actor:'egypt',target:'parthia',id:hostId,status:'open',trust:35,relationship:{trust:35,respect:40},nameSnapshot:[...s.world.dynasties.catalog[hostId].name]});
  return {s,hostId};
 }
+function acceptedInvitation(){
+ const s=newGame('caesar');s.wars=[];s.year=-48;s.month=8;s.factions.senate.treasury=300;
+ const numidia=s.knowledge.senate.numidia;
+ s.knowledge=Object.fromEntries(Object.keys(s.knowledge).map(actor=>[actor,actor==='senate'?{numidia}:{}]));
+ advanceAiSocialGatherings(s);
+ const event=s.world.aiSocialGatherings[0];
+ next(s);next(s);assert.equal(event.status,'scheduled');
+ return {s,event};
+}
 
 test('two AI courts plan a paid lawful journey, hold a dated gathering and remember it without informing the player',()=>{
  let {s,hostId}=fixture();
@@ -184,6 +193,38 @@ test('a reported foreign ruler receives a paid invitation before an AI visitor t
  assert.ok(upgradeSave(structuredClone(s)).world.legend.evidence.some(row=>row.id===promise.id));
 });
 
+test('an accepted AI invitation abandoned by a healthy visitor leaves only the host with a broken-promise memory',()=>{
+ const {s,event}=acceptedInvitation(),visitor=s.world.characters[event.guestId];
+ const contact={actor:event.target,target:event.actor,id:event.guestId,status:'open',trust:30,relationship:{trust:30,grievances:0}};
+ initializeCursus(s).contacts.push(contact);
+ delete visitor.travel;visitor.location='africa';
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,'missed');assert.equal(event.noShow,'guest');
+ assert.ok(personalMemoryAdjustment(s,event.hostId,event.actor)<0);
+ assert.equal(contact.relationship.grievances,8);
+ assert.equal(personalMemoryAdjustment(s,event.guestId,event.target),0);
+ assert.equal(s.world.personalRelations[[event.hostId,event.guestId].sort().join(':')]?.meetings,undefined);
+ assert.ok(!visibleSocialLinks(s).some(link=>link.from===event.hostId||link.to===event.hostId));
+ const loaded=upgradeSave(structuredClone(s));
+ assert.equal(loaded.world.aiSocialGatherings.find(row=>row.id===event.id).noShow,'guest');
+ assert.ok(personalMemoryAdjustment(loaded,event.hostId,event.actor)<0);
+});
+
+test('host absence, war, blocked passage, illness and unfinished travel cannot become an AI no-show grievance',()=>{
+ for(const cause of ['host_moved','war','closed','ill','traveling']){
+  const {s,event}=acceptedInvitation(),visitor=s.world.characters[event.guestId];
+  if(cause==='traveling')visitor.travel.remaining+=12;
+  else{delete visitor.travel;visitor.location='africa'}
+  if(cause==='host_moved')s.world.characters[event.hostId].location='africa';
+  if(cause==='war')s.wars.push([event.actor,event.target]);
+  if(cause==='closed')s.borderPolicies[event.target].diplomatic='closed';
+  if(cause==='ill')visitor.health='seriously_ill';
+  while(date(s)<event.date)next(s);
+  assert.equal(event.status,'missed',cause);assert.equal(event.noShow,undefined,cause);
+  assert.equal(personalMemoryAdjustment(s,event.hostId,event.actor),0,cause);
+ }
+});
+
 test('war before invitation delivery produces a refusal without free travel or friendship',()=>{
  const s=newGame('caesar');s.wars=[];s.year=-48;s.month=8;s.factions.senate.treasury=300;
  const numidia=s.knowledge.senate.numidia;
@@ -206,4 +247,6 @@ test('older saves acquire an empty AI gathering ledger and malformed imported ev
  const {s:valid}=fixture();advanceAiSocialGatherings(valid);
  valid.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia').courtGuests=[{id:'missing',name:['Unknown','未知']}];
  assert.throws(()=>upgradeSave(structuredClone(valid)),/Invalid AI gathering ledger/);
+ const {s:forged}=acceptedInvitation();forged.world.aiSocialGatherings[0].noShow='guest';
+ assert.throws(()=>upgradeSave(structuredClone(forged)),/Invalid AI gathering ledger/);
 });
