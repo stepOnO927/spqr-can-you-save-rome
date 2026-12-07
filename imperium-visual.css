@@ -1053,3 +1053,10 @@ body.atlas .spqr-version{left:auto;right:10px}
 @media(prefers-reduced-motion:reduce){
   :root *,:root *::before,:root *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
+
+/* Result cards are informational; their explicit review action must accept input. */
+:root .victory-progress.outcome button{pointer-events:auto;position:relative;cursor:pointer}
+/* Keep confirmed results available on compact maps without covering an open inspector. */
+@media(max-width:1400px),(max-height:600px) and (orientation:landscape){
+ :root .shell:has(.inspector.closed) main:not(:has(.chessboard-mode,.east-wrap)) .victory-progress.outcome{display:flex;top:auto;bottom:70px;left:6px;right:auto;max-width:min(400px,calc(100% - 12px));max-height:100px;overflow:auto;z-index:6}
+}
