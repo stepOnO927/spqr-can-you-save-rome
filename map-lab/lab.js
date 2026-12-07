@@ -57,6 +57,7 @@ import {validPlayableCampaign} from '../local-campaign-save.js?v=world-main-merg
 import {featherAdvice} from '../feather.js?v=world-main-merge-1';
 import {waitForMapIdle} from './capture-wait.js?v=world-main-merge-1';
 import {stageHandoff,receiveHandoff} from '../view-handoff.js?v=world-main-merge-1';
+import {prepareRomanSave} from '../roman-save-load.js';
 import {battleSideForPlayer,visibleLogText,visibleSummaryEvidence} from '../visibility.js?v=world-main-merge-1';
 import historical from '../historical-territories.js?v=world-main-merge-1';
 import republicanRoads from '../republican-roads.js?v=world-main-merge-1';
@@ -78,7 +79,7 @@ import {localEntity,localContactQuote,offerLocalContact,localSubmissionQuote,off
 import {localDiscoveryLevel} from '../local-discovery.js?v=world-main-merge-1';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {identity as factionIdentity,identityStory,factionMark as renderFactionMark} from '../identity.js?v=world-main-merge-1';
-import {CHARACTER_CATALOG,knownLeaders,leadershipTitle,HISTORICAL_BIO,characterAgeRange} from '../characters.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG,knownLeaders,leadershipTitle,HISTORICAL_BIO,characterAgeRange,snapshotFictionalCatalog,restoreFictionalCatalog} from '../characters.js?v=world-main-merge-1';
 import {createCharacterUI,historicalPortraitKey} from './character-ui.js?v=world-main-merge-1';
 import {renderSocialNetwork,visibleGatherings} from './social-network.js';
 import {fictionalPortraitKey} from '../portrait-registry.js?v=world-main-merge-1';
@@ -86,7 +87,7 @@ import {renderAidRequest} from '../strategic-aid-ui.js?v=world-main-merge-1';
 import {reportedArmies,visiblePersonName} from '../character-system.js?v=world-main-merge-1';
 import {renderPeaceProposal} from '../peace-proposal-ui.js?v=world-main-merge-1';
 import {hasPendingInquiry} from '../engine.js?v=world-main-merge-1';
-import {createTutorial,tutorialTurnProgress} from './tutorial.js?v=world-main-merge-1';
+import {createTutorial,tutorialTurnProgress} from './tutorial.js?v=first-play-polish-6';
 import {friendlyPersonnelInTheater} from './personnel.js?v=world-main-merge-1';
 import {leadershipIntelligence} from './intelligence-summary.js?v=world-main-merge-1';
 import {availableCommanders,appointCommander,releaseCommander} from '../command-appointments.js?v=world-main-merge-1';
@@ -96,7 +97,7 @@ import {buildTradeMapView} from '../trade-map-view.js?v=world-main-merge-1';
 import {COMMODITIES,RATION_SOLDIER_MONTHS} from '../market-goods.js?v=world-main-merge-1';
 import {receivedMail,unreadCount} from '../epistulae.js?v=world-main-merge-1';
 
-const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);
+const received=receiveHandoff(sessionStorage,'atlas',candidate=>prepareRomanSave(candidate,upgradeSave));
 let state = received || newGame();
 const identity=id=>factionIdentity(id,state),factionMark=(id,variant='insignia')=>renderFactionMark(id,variant,state);
 analytics.setContext({campaign:state.scenario||'roman',civilization:state.player,difficulty:state.difficulty||'standard'});
@@ -689,7 +690,7 @@ const campaignPanel=createCampaignPanel({
   pause:()=>setPlaying(false),
   getLanguage:()=>lang,
   onReturn:(section,language)=>{
-    const saved=receiveHandoff(sessionStorage,'atlas',upgradeSave);
+    const saved=receiveHandoff(sessionStorage,'atlas',candidate=>prepareRomanSave(candidate,upgradeSave));
     if(!saved)throw Error('Invalid campaign return');
     tutorial.stop();
     state=saved;
@@ -744,7 +745,7 @@ document.querySelector('#capture').onclick=async()=>{const button=document.query
 
 if(new URLSearchParams(location.search).has('perf')){let count=0,start=performance.now();function sample(now){count++;if(now-start<3000)requestAnimationFrame(sample);else{document.body.dataset.perfFps=String(Math.round(count*1000/(now-start)));document.body.dataset.perfSeconds=String(((now-start)/1000).toFixed(1))}}requestAnimationFrame(sample)}
 
-function saveSlot(action){const choice=document.querySelector('#save-slot').value;if(!['1','2','3'].includes(choice))return;const key=`${state.training?'spqr-training-save':'spqr-save'}-${choice}`;if(action==='save'){try{syncChronicleDispatches(state);localStorage.setItem(key,JSON.stringify(state));analytics.track('game_saved');status.textContent=localStorage.persistent?(lang==='zh'?`已保存至栏位 ${choice}`:`Saved to slot ${choice}`):(lang==='zh'?'仅暂存于本次会话；刷新或关闭页面后会丢失。':'Temporarily saved for this session; reloading or closing the page will lose it.')}catch{status.textContent=lang==='zh'?'浏览器无法保存存档，请检查存储空间与权限。':'Could not save; check browser storage space and permissions.'}status.style.display='block';return}let raw;try{raw=localStorage.getItem(key)}catch{status.textContent=lang==='zh'?'浏览器无法读取存档，请检查存储权限。':'Could not access saves; check browser storage permissions.';status.style.display='block';return}if(!raw){status.textContent=lang==='zh'?'此存档栏为空。':'This slot is empty.';status.style.display='block';return}try{const candidate=JSON.parse(raw);if(!validPlayableCampaign(candidate))throw Error('Invalid Roman campaign');const saved=upgradeSave(candidate);setPlaying(false);tutorial.stop('load');state=saved;analytics.setContext({campaign:'roman',civilization:state.player,difficulty:state.difficulty||'standard'});analytics.setGameRunning(!state.defeat);syncProceduralMarkers();syncGatheringMarkers();activeInfo=null;activeFaction=null;activeBattle=null;activeArmy=null;previewDestination='';clearReach();battleMarkers.forEach(m=>m.remove());battleMarkers=[];renderArmies();renderHud();tutorial.restore(saved.tutorial);inspect(lang==='zh'?'存档已读取':'Campaign loaded',lang==='zh'?'已恢复战役状态。':'Campaign state restored.');status.style.display='none'}catch(e){status.textContent=lang==='zh'?'存档无法读取。':'Could not load this save.';status.style.display='block'}}
+function saveSlot(action){const choice=document.querySelector('#save-slot').value;if(!['1','2','3'].includes(choice))return;const key=`${state.training?'spqr-training-save':'spqr-save'}-${choice}`;if(action==='save'){try{syncChronicleDispatches(state);localStorage.setItem(key,JSON.stringify(state));analytics.track('game_saved');status.textContent=localStorage.persistent?(lang==='zh'?`已保存至栏位 ${choice}`:`Saved to slot ${choice}`):(lang==='zh'?'仅暂存于本次会话；刷新或关闭页面后会丢失。':'Temporarily saved for this session; reloading or closing the page will lose it.')}catch{status.textContent=lang==='zh'?'浏览器无法保存存档，请检查存储空间与权限。':'Could not save; check browser storage space and permissions.'}status.style.display='block';return}let raw;try{raw=localStorage.getItem(key)}catch{status.textContent=lang==='zh'?'浏览器无法读取存档，请检查存储权限。':'Could not access saves; check browser storage permissions.';status.style.display='block';return}if(!raw){status.textContent=lang==='zh'?'此存档栏为空。':'This slot is empty.';status.style.display='block';return}const priorState=state,priorCatalog=snapshotFictionalCatalog();try{const candidate=JSON.parse(raw);if(!validPlayableCampaign(candidate))throw Error('Invalid Roman campaign');const saved=prepareRomanSave(candidate,upgradeSave);setPlaying(false);tutorial.stop('load');state=saved;analytics.setContext({campaign:'roman',civilization:state.player,difficulty:state.difficulty||'standard'});analytics.setGameRunning(!state.defeat);syncProceduralMarkers();syncGatheringMarkers();activeInfo=null;activeFaction=null;activeBattle=null;activeArmy=null;previewDestination='';clearReach();battleMarkers.forEach(m=>m.remove());battleMarkers=[];renderArmies();renderHud();tutorial.restore(saved.tutorial);inspect(lang==='zh'?'存档已读取':'Campaign loaded',lang==='zh'?'已恢复战役状态。':'Campaign state restored.');status.style.display='none';return true}catch(e){restoreFictionalCatalog(priorCatalog);if(state!==priorState){state=priorState;activeInfo=null;activeArmy=null;activeBattle=null;activeFaction=null;previewDestination='';clearReach();syncProceduralMarkers();syncGatheringMarkers();renderArmies();renderHud();tutorial.restore(state.tutorial)}status.textContent=lang==='zh'?'存档无法读取；当前战役未改变。':'Could not load this save; the current campaign is unchanged.';status.style.display='block';return false}}
 document.querySelector('#save').onclick=()=>saveSlot('save');document.querySelector('#load').onclick=()=>saveSlot('load');
 
 document.querySelector('#map-mode').onchange=e=>{currentMapMode=e.target.value;renderHud();updateControl();updateTerrainMarkers()};
@@ -818,7 +819,7 @@ function startCombatPractice(){
  status.textContent=choice?(lang==='zh'?'这是实际进攻预览：先查看情报、地形、补给和可能伤亡，再决定是否确认。战败可从训练检查点重试。':'This is a real attack preview. Review intelligence, terrain, supply and possible losses before confirming. A defeat can be retried from a training checkpoint.'):(lang==='zh'?'尚无相邻的合法敌方路线。先向前线移动，或选择防守；训练战役不会自动下令。':'No adjacent legal enemy route is available. Move toward the front or defend; training never orders an attack for you.');
  status.style.display='block';
 }
-const tutorial=createTutorial({skipInitial:!!received,language:()=>lang,getState:()=>state,getRoutes:armyId=>{const unit=state.armies.find(a=>a.id===armyId&&a.owner===state.player);return unit?adjacent(unit.region).map(link=>({to:link.to,...previewMarch(state,armyId,link.to),owner:reportedControl(state,state.player,link.to)?.owner})):[]},onFocus:id=>{if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:6,essential:true})},onMode:()=>{},onCombatPractice:startCombatPractice,onReset:(mode,faction='caesar',economicHandicap=false,training=false)=>{setPlaying(false);state=configureStartingDifficulty(newGame(faction),mode,economicHandicap);state.training=training;analytics.setContext({campaign:'roman',civilization:faction,difficulty:mode});analytics.setGameRunning(true);analytics.track('campaign_selected');analytics.track('country_selected');analytics.track('difficulty_selected');analytics.track('game_start');syncProceduralMarkers();syncGatheringMarkers();activeInfo=null;activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();battleMarkers.forEach(m=>m.remove());battleMarkers=[];renderArmies();renderHud();inspect(lang==='zh'?'选择军队':'Select a command',lang==='zh'?'点击军团或城市查看详情。':'Select an army or city to inspect it.');map.flyTo({center:[12.4,43.2],zoom:5.45})}});
+const tutorial=createTutorial({skipInitial:!!received,onLoad:()=>saveSlot('load'),language:()=>lang,getState:()=>state,getRoutes:armyId=>{const unit=state.armies.find(a=>a.id===armyId&&a.owner===state.player);return unit?adjacent(unit.region).map(link=>({to:link.to,...previewMarch(state,armyId,link.to),owner:reportedControl(state,state.player,link.to)?.owner})):[]},onFocus:id=>{if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:6,essential:true})},onMode:()=>{},onCombatPractice:startCombatPractice,onReset:(mode,faction='caesar',economicHandicap=false,training=false)=>{setPlaying(false);state=configureStartingDifficulty(newGame(faction),mode,economicHandicap);state.training=training;analytics.setContext({campaign:'roman',civilization:faction,difficulty:mode});analytics.setGameRunning(true);analytics.track('campaign_selected');analytics.track('country_selected');analytics.track('difficulty_selected');analytics.track('game_start');syncProceduralMarkers();syncGatheringMarkers();activeInfo=null;activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();battleMarkers.forEach(m=>m.remove());battleMarkers=[];renderArmies();renderHud();inspect(lang==='zh'?'选择军队':'Select a command',lang==='zh'?'点击军团或城市查看详情。':'Select an army or city to inspect it.');map.flyTo({center:[12.4,43.2],zoom:5.45})}});
 if(received?.tutorial?.running)tutorial.restore(received.tutorial);
 if(received&&location.hash==='#factions'){factionDirectory();history.replaceState(null,'',location.pathname+location.search)}
 if(received&&location.hash.startsWith('#army=')){const id=new URLSearchParams(location.hash.slice(1)).get('army'),unit=state.armies.find(army=>army.id===id&&army.owner===state.player&&army.men>0);history.replaceState(null,'',location.pathname+location.search);if(unit){activeArmy=unit.id;showArmy(unit);renderReach(unit)}}
