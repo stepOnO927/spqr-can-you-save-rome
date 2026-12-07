@@ -10,7 +10,7 @@ const decisionName=(v,zh)=>({direction:['Strategic direction','战略方向'],or
 const decisionDetail=(s,v,zh)=>{const d=v.detail,place=s.regions.find(r=>r.id===d);return place?local(place.name,zh):DIRECTIONS[d]?local(DIRECTIONS[d].name,zh):({low:['Low','低税'],normal:['Normal','正常税'],high:['High','高税']}[d]||null)?.[zh?1:0]||''};
 export function closeExperience(){open=''}
 
-export function renderExperienceUi(s,{lang,date,factionName,leaderName,selectedArmy,navigate,render,flash}){
+export function renderExperienceUi(s,{lang,date,factionName,leaderName,selectedArmy,navigate,render,flash,pause=()=>{}}){
  const zh=lang==='zh',D=(en,cn)=>zh?cn:en,x=refreshExperience(s),o=objectives(s),step=tutorialStep(s),guide=x.guide;
  const main=document.querySelector('main');if(!main)return;
  const inspected=s.armies.find(a=>a.id===selectedArmy&&a.owner===s.player),place=s.regions.find(r=>r.id===inspected?.region);
@@ -35,8 +35,8 @@ export function renderExperienceUi(s,{lang,date,factionName,leaderName,selectedA
    document.querySelector('[data-ambition="custom"]')?.insertAdjacentHTML('beforebegin',`<label>${D('Custom target','自定义目标')} <select id="wheels-custom-target"><option value="treasury:100">${D('100 treasury','国库达到100')}</option><option value="stability:70">${D('70 stability','稳定度达到70')}</option><option value="regions:2">${D('Gain 2 territories','新增2个战区')}</option></select></label>`);
    document.querySelectorAll('[data-ambition]').forEach(b=>b.onclick=()=>{const [metric,target]=b.dataset.ambition==='custom'?(document.querySelector('#wheels-custom-target')?.value||'treasury:100').split(':'):[];chooseAmbition(s,b.dataset.ambition,{metric,target});render()});
   }
-  const close=()=>{open='';render()};document.querySelector('#experience-close').onclick=close;
-  document.querySelector('.experience-backdrop').onkeydown=e=>{if(e.key==='Escape')close()};
+  const close=()=>{const trigger=open==='next'?'#what-now':'#campaign-progress';open='';render();document.querySelector(trigger)?.focus({preventScroll:true})};document.querySelector('#experience-close').onclick=close;
+  document.querySelector('.experience-backdrop').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close();return}if(e.key!=='Tab')return;const items=[...e.currentTarget.querySelectorAll('button:not(:disabled),select:not(:disabled),summary')].filter(el=>el.getClientRects().length>0);if(!items.length){e.preventDefault();return}const i=items.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();items.at(-1).focus()}else if(!e.shiftKey&&(i<0||i===items.length-1)){e.preventDefault();items[0].focus()}};
   document.querySelectorAll('[data-recommend]').forEach(b=>b.onclick=()=>{const target=cards[Number(b.dataset.recommend)]?.target;if(!target)return;open='';navigate(target.kind,target.id)});
   document.querySelectorAll('[data-direction]').forEach(b=>b.onclick=()=>{setDirection(s,b.dataset.direction);render()});
   document.querySelectorAll('[data-guide]').forEach(b=>b.onclick=()=>{setGuide(s,b.dataset.guide);render()});
@@ -44,8 +44,8 @@ export function renderExperienceUi(s,{lang,date,factionName,leaderName,selectedA
   const presentation=document.querySelector('[data-presentation]');if(presentation)presentation.onclick=e=>{x.presentation=e.currentTarget.dataset.presentation;render()};
   document.querySelector('#experience-close').focus();
  }
- document.querySelector('#what-now').onclick=()=>{open='next';render()};
- document.querySelector('#campaign-progress').onclick=()=>{open='progress';render()};
+ document.querySelector('#what-now').onclick=()=>{pause();open='next';render()};
+ document.querySelector('#campaign-progress').onclick=()=>{pause();open='progress';render()};
  document.querySelector('#guide-pause')?.addEventListener('click',()=>{setGuide(s,guide.paused?'resume':'pause');render()});
  document.querySelector('#guide-resume')?.addEventListener('click',()=>{setGuide(s,'resume');render()});
  document.querySelector('#guide-replay')?.addEventListener('click',()=>{setGuide(s,'restart');render()});

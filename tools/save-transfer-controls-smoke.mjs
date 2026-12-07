@@ -9,6 +9,18 @@ try{
   await page.goto(base+'/',{waitUntil:'domcontentloaded'});
   assert.match(await page.locator('#slot-choice option[value="1"]').innerText(),/Empty slot/);
   await page.locator('#quick-start').click();await page.locator('#step').click();
+  // Opening a decision or file dialog must freeze time, even with autoplay enabled.
+  for(const [trigger,dialog,close] of [['#mail-open','.mailbox','#mail-close'],['#what-now','.experience-dialog','#experience-close'],['#campaign-progress','.experience-dialog','#experience-close'],['#save-transfer-open','#save-transfer-dialog[open]','.transfer-close']]){
+   await page.locator('#play').click();await page.locator(trigger).click();await page.locator(dialog).waitFor();
+   const date=await page.locator('.map-toolbar h2').textContent();
+   assert.equal((await page.locator('#play').textContent()).trim(),'Play');
+   await page.waitForTimeout(1700);
+   assert.equal(await page.locator('.map-toolbar h2').textContent(),date,trigger+' must pause campaign time');
+   await page.locator(close).click();assert.equal((await page.locator('#play').textContent()).trim(),'Play');
+  }
+  await page.locator('#new').click();assert.equal(await page.locator('.setup-panel').evaluate(el=>el.contains(document.activeElement)),true);
+  await page.keyboard.press('Shift+Tab');assert.equal(await page.locator('.setup-panel').evaluate(el=>el.contains(document.activeElement)),true);
+  await page.keyboard.press('Escape');assert.equal(await page.locator('.setup-panel').count(),0);
   await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
   await page.locator('#new').click();
