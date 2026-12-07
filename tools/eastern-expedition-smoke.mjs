@@ -36,7 +36,7 @@ try{
  await route.locator('.route-brief summary').click();
  const brief=await route.locator('.route-brief').innerText();
  assert.match(brief,/Armenia.*own depot has food.*current capacity unreported.*depot food 8/s);
- await route.locator('.route-staging input[value="armenia"]').check();
+ await route.locator('.route-staging input:not(.route-auto-load)[value="armenia"]').check();
  await route.locator('.route-auto-load[value="armenia"]').check();
  await route.getByRole('button',{name:'START EXPEDITION'}).click();
  await page.locator('#save').click();
