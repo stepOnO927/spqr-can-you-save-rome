@@ -54,7 +54,7 @@ test('campaign acceptance: multi-region expedition, staging, saved border closur
 // The real survey, charter, depot and shipment functions run every month.
 // This tests expiry and renewal across year boundaries rather than setting
 // the date directly to the last permitted month.
-for(const renew of [false,true]) test('36-month wilderness concession: '+(renew?'renewal then expiry':'expiry without renewal'),()=>{
+for(const renew of [false,true]) test((renew?'48-month':'36-month')+' wilderness concession: '+(renew?'renewal then expiry':'expiry without renewal'),()=>{
  let s=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});
  startLocalCampaign(s,'generated:narbo');
  const actor=s.player,id='generated-wilderness:gaul';
@@ -69,8 +69,8 @@ for(const renew of [false,true]) test('36-month wilderness concession: '+(renew?
  // Explicit fixture positioning; full engine marching is covered separately.
  militia.region=site().theater;
  assert.equal(startWildernessSurvey(s,id).ok,true);
- let dispatched=false,delivered=false,renewed=false;
- for(let elapsed=1;elapsed<=36;elapsed++){
+ let dispatched=false,delivered=false,renewed=false,expired=false;
+ for(let elapsed=1;elapsed<=(renew?48:36);elapsed++){
   nextMonth(s);
   advanceWildernessSurveys(s);
   advanceFootholds(s);
@@ -97,11 +97,12 @@ for(const renew of [false,true]) test('36-month wilderness concession: '+(renew?
    assert.equal(site().wilderness.charter.until,date(s)+24);
    renewed=true;
   }
-  const active=renewed||date(s)<expiry;
+  const active=date(s)<(renewed?start+44:expiry);
   assert.equal(activeWildernessCharter(s,site(),actor),active);
   assert.equal(militaryAccessStatus(s,actor,site().theater).allowed,active);
   assert.equal(militaryAccessStatus(s,actor,'hispaniaN').allowed,false,'charter must not grant onward passage');
   if(!active){
+   expired=true;
    assert.equal(site().foothold,null);
    assert.equal(footholdSupplyRoute(s,id,actor),null);
    assert.equal(site().lastFootholdLoss.owner,actor);
@@ -114,6 +115,6 @@ for(const renew of [false,true]) test('36-month wilderness concession: '+(renew?
    assert.deepEqual(site().foothold,before,'save changes depot inventory or transit state');
   }
  }
- assert.ok(dispatched&&delivered);
+ assert.ok(dispatched&&delivered&&expired);
  assert.equal(renewed,renew);
 });
