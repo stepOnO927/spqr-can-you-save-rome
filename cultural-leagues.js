@@ -20,7 +20,7 @@ export function eligibleCulturalTraditions(s,parties){
 export function initializeCulturalLeagues(s){
  s.world||={};s.world.culturalLeagues||=[];s.world.culturalLeagueOffers||=[];
  s.world.nextCulturalLeagueId||=1;s.world.nextCulturalLeagueOfferId||=1;
- for(const c of s.world.culturalLeagues){c.motions||=[];c.admissions||=[];c.departures||=[];c.disagreements||=[];c.exchanges||=[];c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]));c.duesArrears||=Object.fromEntries(c.parties.map(id=>[id,0]));if(c.charter?.leadership==='founding_coordinator')c.charter.leadership='member_majority'}
+ for(const c of s.world.culturalLeagues){c.motions||=[];c.admissions||=[];c.departures||=[];c.disagreements||=[];c.exchanges||=[];c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]));c.duesArrears||=Object.fromEntries(c.parties.map(id=>[id,0]));if(c.charter?.leadership==='founding_coordinator')c.charter.leadership='member_majority';if(c.charter&&c.charter.dues===undefined)c.charter.dues=1}
  return s;
 }
 export function proposeCulturalLeague(s,leader,members,tradition,{name=null,autoplayPlayer=false}={}){
@@ -124,8 +124,8 @@ export function advanceCulturalLeagues(s){
   if(now(s)>=c.expiresAt||c.parties.some(id=>!alive(s,id))||c.parties.some((a,i)=>c.parties.slice(i+1).some(b=>war(s,a,b)))){dissolve(s,c,'term_or_conflict');continue}
   if(now(s)%3!==0||c.lastExchangeAt===now(s))continue;
   c.lastExchangeAt=now(s);
-  const paid=[];
-  for(const id of c.parties){if(s.factions[id].treasury>=1){s.factions[id].treasury--;c.reserve++;c.financialCommitments[id]=(c.financialCommitments[id]||0)+1;paid.push(id)}else{c.duesArrears[id]=Math.min(24,(c.duesArrears[id]||0)+1);c.cohesion=Math.max(0,c.cohesion-4);c.disagreements.push({kind:'unpaid_dues',member:id,at:date(s)})}}
+  const paid=[],dues=c.charter?.dues??1;
+  for(const id of c.parties){if(s.factions[id].treasury>=dues){s.factions[id].treasury-=dues;c.reserve+=dues;c.financialCommitments[id]=(c.financialCommitments[id]||0)+dues;paid.push(id)}else{c.duesArrears[id]=Math.min(24,(c.duesArrears[id]||0)+dues);c.cohesion=Math.max(0,c.cohesion-4);c.disagreements.push({kind:'unpaid_dues',member:id,amount:dues,at:date(s)})}}
   for(const id of c.parties)if(id!==s.player&&c.duesArrears[id]>0&&s.factions[id].treasury>=9)settleCulturalLeagueArrears(s,c.id,id);
   if(c.reserve>=2&&paid.length>=2){c.reserve-=2;for(const id of paid)s.factions[id].stability=Math.min(100,s.factions[id].stability+1);c.cohesion=Math.min(100,c.cohesion+1);c.exchanges.push({at:date(s),participants:paid,cost:2})}
   if(c.disagreements.length>24)c.disagreements.splice(0,c.disagreements.length-24);
