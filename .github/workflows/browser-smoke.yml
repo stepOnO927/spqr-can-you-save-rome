@@ -172,6 +172,7 @@ jobs:
               node tools/gathering-presence-smoke.mjs
               node tools/gathering-delegate-smoke.mjs
               node tools/foreign-gathering-smoke.mjs
+              node tools/ai-social-gatherings-smoke.mjs
               node tools/atlas-mail-alert-smoke.mjs
               ;;
             3)

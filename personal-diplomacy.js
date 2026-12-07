@@ -42,14 +42,14 @@ export function personalDiplomaticCredit(s,actor,target){
 }
 
 // Civilian journeys use the campaign theater graph, not precise historical roads.
-export function previewPersonTravel(s,id,destination,{purpose='civilian'}={}){
- initializeWorld(s);const c=s.world.characters[id],owner=s.player;
+export function previewPersonTravel(s,id,destination,{purpose='civilian',actor=s.player}={}){
+ initializeWorld(s);const c=s.world.characters[id],owner=actor;
  if(!['civilian','diplomatic'].includes(purpose))return {ok:false,reason:'purpose'};
- if(!c||c.faction!==owner||!c.alive||c.missing||!c.location||c.travel||officeOf(s,owner,id)||['seriously_ill','dying','deceased'].includes(c.health)||s.armies.some(a=>a.characterId===id)||s.markets?.shipments?.some(x=>x.merchantId===id&&['traveling','blocked'].includes(x.status)))return {ok:false,reason:'unavailable'};
+ if(!s.factions[owner]||!c||c.faction!==owner||!c.alive||c.missing||!c.location||c.travel||officeOf(s,owner,id)||['seriously_ill','dying','deceased'].includes(c.health)||s.armies.some(a=>a.characterId===id)||s.markets?.shipments?.some(x=>x.merchantId===id&&['traveling','blocked'].includes(x.status)))return {ok:false,reason:'unavailable'};
  if(c.location===destination||!s.regions.some(r=>r.id===destination))return {ok:false,reason:'destination'};
  const route=personTravelRoute(s,c,owner,destination,purpose);if(!route)return {ok:false,reason:'route'};if(s.factions[owner].treasury<route.cost)return {ok:false,reason:'treasury'};return {ok:true,...route,purpose};
 }
-export function startPersonTravel(s,id,destination,{purpose='civilian'}={}){const p=previewPersonTravel(s,id,destination,{purpose});if(!p.ok)return p;s.factions[s.player].treasury-=p.cost;s.world.characters[id].travel={destination,legs:p.legs,remaining:p.legs[0].months,purpose};return p}
+export function startPersonTravel(s,id,destination,{purpose='civilian',actor=s.player}={}){const p=previewPersonTravel(s,id,destination,{purpose,actor});if(!p.ok)return p;s.factions[actor].treasury-=p.cost;s.world.characters[id].travel={destination,legs:p.legs,remaining:p.legs[0].months,purpose};return p}
 // An order cannot teleport a traveler back to the last recorded theater. They
 // finish the current leg, then halt, unless its controller prevents entry.
 export function setJourneyHalt(s,id,halt){
