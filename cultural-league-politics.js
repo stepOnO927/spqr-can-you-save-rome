@@ -18,20 +18,21 @@ export function eligibleCulturalLeagueTargets(s,c,actor){
  if(!c||c.status!=='active'||!c.parties.includes(actor)||c.parties.length>=5)return [];
  return Object.keys(s.factions).filter(id=>alive(s,id)&&!c.parties.includes(id)&&s.factions[id].treasury>=3&&culturalTraditionShare(s,id,c.tradition)>=25&&commercialContact(s,actor,id)&&!c.parties.some(member=>war(s,member,id))).sort((a,b)=>relation(s,actor,b)-relation(s,actor,a)||a.localeCompare(b));
 }
-export function proposeCulturalLeagueMotion(s,id,sponsor,kind,target){
+export function proposeCulturalLeagueMotion(s,id,sponsor,kind,target,{dues=null}={}){
  initializeCulturalLeaguePolitics(s);
  const c=league(s,id);
- if(!c||!c.parties.includes(sponsor)||!['admission','leadership','expulsion','dissolution'].includes(kind))return {ok:false,reason:'membership'};
+ if(!c||!c.parties.includes(sponsor)||!['admission','leadership','expulsion','dissolution','dues'].includes(kind))return {ok:false,reason:'membership'};
  if(s.world.culturalLeagueMotions.some(m=>m.leagueId===id&&m.status==='voting'))return {ok:false,reason:'pending'};
  if(kind==='admission'&&(!eligibleCulturalLeagueTargets(s,c,sponsor).includes(target)||s.world.culturalLeagueAdmissions.some(x=>x.leagueId===id&&x.target===target&&x.status==='pending')))return {ok:false,reason:'target'};
  if(kind==='leadership'&&(target!==sponsor||sponsor===c.leader))return {ok:false,reason:'candidate'};
  if(kind==='expulsion'&&(target===sponsor||!c.parties.includes(target)))return {ok:false,reason:'target'};
  if(kind==='dissolution'&&target!==sponsor)return {ok:false,reason:'target'};
+ if(kind==='dues'&&(target!==sponsor||!Number.isInteger(dues)||dues<0||dues>3||dues===c.charter?.dues))return {ok:false,reason:'dues'};
  const cost=kind==='admission'?4:2;
  if(s.factions[sponsor].treasury<cost)return {ok:false,reason:'treasury'};
  while(s.world.culturalLeagueMotions.length>=80){const index=s.world.culturalLeagueMotions.findIndex(m=>m.status!=='voting');if(index<0)return {ok:false,reason:'pending'};s.world.culturalLeagueMotions.splice(index,1)}
  s.factions[sponsor].treasury-=cost;
- const motion={id:s.world.nextCulturalLeagueMotionId++,leagueId:id,kind,sponsor,target,status:'voting',leaderAtProposal:c.leader,electorate:[...c.parties],votes:{[sponsor]:'yes'},opened:date(s),noticeAt:now(s)+1,closesAt:now(s)+4,...(kind==='admission'?{courierEscrow:2}:{})};
+ const motion={id:s.world.nextCulturalLeagueMotionId++,leagueId:id,kind,sponsor,target,status:'voting',leaderAtProposal:c.leader,electorate:[...c.parties],votes:{[sponsor]:'yes'},opened:date(s),noticeAt:now(s)+1,closesAt:now(s)+4,...(kind==='admission'?{courierEscrow:2}:{}),...(kind==='dues'?{dues,previousDues:c.charter.dues}:{})};
  s.world.culturalLeagueMotions.push(motion);return {ok:true,motion,cost};
 }
 export function voteCulturalLeagueMotion(s,id,voter,choice){
@@ -44,6 +45,10 @@ function aiVote(s,c,m,voter){
  if(m.kind==='admission')return relation(s,voter,m.target)>=20&&culturalTraditionShare(s,m.target,c.tradition)>=25&&!war(s,voter,m.target)?'yes':'no';
  if(m.kind==='leadership')return relation(s,voter,m.sponsor)-relation(s,voter,c.leader)+(c.cohesion<45?12:0)>=12?'yes':'no';
  if(m.kind==='expulsion')return relation(s,voter,m.sponsor)-relation(s,voter,m.target)+(c.cohesion<40?10:0)>=25?'yes':'no';
+ if(m.kind==='dues'){
+  if(m.dues<c.charter.dues)return s.factions[voter].treasury<8||c.duesArrears?.[voter]>0?'yes':c.reserve>=m.electorate.length*3?'yes':'no';
+  return s.factions[voter].treasury>=m.dues*3+3&&(c.reserve<m.electorate.length*4||c.cohesion>=70)?'yes':'no';
+ }
  return c.cohesion<30?'yes':'no';
 }
 function refundEscrow(s,m){if(m.courierEscrow&&s.factions[m.sponsor]){s.factions[m.sponsor].treasury+=m.courierEscrow;m.courierEscrow=0}}
@@ -56,13 +61,14 @@ function closeMotion(s,m,c){
    if(sent.ok){m.invitationId=sent.id;m.courierEscrow=0;c.cohesion=Math.min(100,c.cohesion+1)}else{m.status='lapsed';m.reason=sent.reason}
   }
   if(m.kind==='leadership'){c.leader=m.target;c.cohesion=Math.max(0,c.cohesion-8)}
+  if(m.kind==='dues'){c.charter.dues=m.dues;c.cohesion=Math.max(0,c.cohesion-(m.dues>m.previousDues?2:0))}
   if(m.kind==='expulsion'&&!expelCulturalLeagueMember(s,c.id,m.target,m.id).ok)m.status='lapsed';
   if(m.kind==='dissolution'&&!dissolveCulturalLeague(s,c.id).ok)m.status='lapsed';
  }
  refundEscrow(s,m);
- c.motions.push({id:m.id,kind:m.kind,sponsor:m.sponsor,target:m.target,status:m.status,yes,eligible:m.electorate.length,at:date(s),...(m.invitationId?{invitationId:m.invitationId}:{})});
+ c.motions.push({id:m.id,kind:m.kind,sponsor:m.sponsor,target:m.target,status:m.status,yes,eligible:m.electorate.length,at:date(s),...(m.kind==='dues'?{dues:m.dues,previousDues:m.previousDues}:{}),...(m.invitationId?{invitationId:m.invitationId}:{})});
  if(c.motions.length>30)c.motions.shift();
- if(m.electorate.includes(s.player)){s.log.unshift({year:s.year,month:s.month,en:`Cultural league ${m.kind} motion ${m.status}: ${yes} of ${m.electorate.length} supported it.`,zh:`文化共同体${{admission:'增员',leadership:'改选',expulsion:'逐出',dissolution:'解散'}[m.kind]}议案${m.status==='passed'?'通过':m.status==='lapsed'?'失效':'未通过'}：${m.electorate.length}名成员中${yes}名赞成。`});s.log=s.log.slice(0,80)}
+ if(m.electorate.includes(s.player)){s.log.unshift({year:s.year,month:s.month,en:`Cultural league ${m.kind} motion ${m.status}: ${yes} of ${m.electorate.length} supported it.${m.kind==='dues'?` Proposed quarterly dues: ${m.dues} treasury.`:''}`,zh:`文化共同体${{admission:'增员',leadership:'改选',expulsion:'逐出',dissolution:'解散',dues:'会费调整'}[m.kind]}议案${m.status==='passed'?'通过':m.status==='lapsed'?'失效':'未通过'}：${m.electorate.length}名成员中${yes}名赞成。${m.kind==='dues'?`拟议每季会费${m.dues}国库。`:''}`});s.log=s.log.slice(0,80)}
 }
 export function advanceCulturalLeagueMotions(s,{autoplayPlayer=false}={}){
  initializeCulturalLeaguePolitics(s);
@@ -126,6 +132,11 @@ export function proposeCulturalLeagueMotionsAI(s,{autoplayPlayer=false}={}){
   const candidates=c.parties.filter(id=>(autoplayPlayer||id!==s.player)&&id!==c.leader&&s.factions[id]?.treasury>=2);
   const challenger=candidates.find(id=>relation(s,id,c.leader)<-20&&c.cohesion<50);
   if(challenger){proposeCulturalLeagueMotion(s,c.id,challenger,'leadership',challenger);continue}
+  const relief=candidates.find(id=>c.charter.dues>0&&(c.duesArrears?.[id]>=2||s.factions[id].treasury<8));
+  if(relief){proposeCulturalLeagueMotion(s,c.id,relief,'dues',relief,{dues:c.charter.dues-1});continue}
+  if(c.reserve<c.parties.length*2&&c.charter.dues<3&&(autoplayPlayer||c.leader!==s.player)&&s.factions[c.leader]?.treasury>=2){
+   proposeCulturalLeagueMotion(s,c.id,c.leader,'dues',c.leader,{dues:c.charter.dues+1});continue
+  }
   const sponsor=c.parties.find(id=>(autoplayPlayer||id!==s.player)&&s.factions[id]?.treasury>=4&&eligibleCulturalLeagueTargets(s,c,id).some(other=>relation(s,id,other)>=35));
   const target=sponsor&&eligibleCulturalLeagueTargets(s,c,sponsor).find(id=>relation(s,sponsor,id)>=35);
   if(target&&c.cohesion>=45){proposeCulturalLeagueMotion(s,c.id,sponsor,'admission',target);continue}
