@@ -870,7 +870,7 @@ function renderLocalEntity(city){
  if(city.name==='RAVENNA FARMS'){renderVillage({state,id:'ravenna-farms',actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)}});return}
  const regionalPolity={BIBRACTE:'bibracte',SAMOSATA:'commagene',CHALCIS:'chalcis'}[city.name];
  if(regionalPolity){renderTribalEntity({state,id:regionalPolity,actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();renderArmies();showCity(city)},onShowCharacter:id=>characterUI.show(id)});renderLocalExpeditionGoal(localEntity(state,regionalPolity));return}
- const romanTown={ARIMINUM:'ariminum',IGUVIUM:'iguvium',AUXIMUM:'auximum',CINGULUM:'cingulum',ASCULUM:'asculum',FIRMUM:'firmum',CORFINIUM:'corfinium',SULMO:'sulmo',CAPUA:'capua',BRUNDISIUM:'brundisium'}[city.name];
+ const romanTown=localEntity(state,generatedId)?.type==='roman_town'?generatedId:null;
  if(romanTown){renderRomanTown(city,romanTown);return}
  if(city.name!=='MASSILIA')return;
  const entity=localEntity(state,'massilia');
