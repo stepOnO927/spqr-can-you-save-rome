@@ -7,7 +7,11 @@ try{
  for(const lang of ['en','zh']){
   const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(value=>localStorage.setItem('spqr-lang',value),lang);
-  await page.goto(base+'/',{waitUntil:'domcontentloaded'});await page.locator('#quick-start').click();
+  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+  await page.locator('.setup-advanced summary').click();await page.locator('#scenario-choice').selectOption('civic_movement');assert.equal(await page.locator('.setup-advanced').evaluate(el=>el.open),true);
+  await page.locator('#campaign-difficulty').selectOption('hard');assert.equal(await page.locator('.setup-advanced').evaluate(el=>el.open),true);
+  await page.locator('#campaign-guide').uncheck();await page.locator('#setup-language').click();assert.equal(await page.locator('.setup-advanced').evaluate(el=>el.open),true);assert.equal(await page.locator('#campaign-guide').isChecked(),false);
+  await page.locator('#quick-start').click();
   assert.equal(await page.locator('.setup-panel').count(),0);assert.match(await page.locator('.experience-lesson').innerText(),/1\/8/);
   await page.locator('#new').click();assert.equal(await page.locator('#quick-start').count(),0);await page.locator('[data-slot="save"]').click();
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));assert.equal(saved.player,'caesar');assert.equal(saved.difficulty,'beginner');assert.equal(saved.experience.guide.running,true);assert.deepEqual(errors,[]);
@@ -35,7 +39,7 @@ try{
   await page.screenshot({path:`first-command-${side}-goal.png`});
   await page.locator('#what-now').click();assert.ok(await page.locator('.experience-cards article').count()>0);await page.locator('#experience-close').click();
   await page.locator('#new').click();await page.locator('[data-slot="save"]').click();const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
-  assert.equal(saved.experience.direction,'political');assert.equal(saved.experience.guide.step,8);assert.ok(saved.experience.actions.order>0);assert.deepEqual(errors,[]);
+  assert.equal(saved.experience.direction,'political');assert.equal(saved.experience.guide.step,8);assert.equal(saved.experience.guide.running,false);assert.ok(saved.experience.actions.order>0);await page.locator('#guide-replay').click();assert.match(await guide.innerText(),/1\/8/);assert.deepEqual(errors,[]);
   await page.close();
  }
  const training=await browser.newPage({viewport:{width:1366,height:768}});
