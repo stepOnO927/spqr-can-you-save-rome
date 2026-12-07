@@ -10,6 +10,49 @@ import {budgetHtml} from '../budget-ui.js';
 import {afterActionHtml,intelligenceHtml} from '../recon-ui.js';
 import {battleSideForPlayer} from '../visibility.js';
 
+test('one paid convoy can carry an army through two friendly sea relays and a save reload',()=>{
+ let s=newGrandGame('senate');s.wars=[];
+ army(s,'italy').region='italiaS';
+ const withoutFleet=structuredClone(s);
+ withoutFleet.naval.fleets=withoutFleet.naval.fleets.filter(fleet=>fleet.id!=='senate-adriatic');
+ assert.equal(previewMarch(withoutFleet,'italy','anatolia').ok,false,'a route cannot invent a fleet');
+ const plan=previewMarch(s,'italy','anatolia');
+ assert.equal(plan.ok,true);
+ assert.deepEqual(plan.path.map(step=>[step.id,step.sea]),[['t082',true],['anatolia',true]]);
+ const cash=s.factions.senate.treasury;
+ assert.equal(moveArmy(s,'italy','anatolia').ok,true);
+ assert.equal(s.factions.senate.treasury,cash-8);
+ tick(s);tick(s);
+ assert.equal(army(s,'italy').region,'t082');
+ assert.equal(army(s,'italy').move?.to,'anatolia');
+ assert.equal(army(s,'italy').move?.transportFleetId,'senate-adriatic');
+ s=upgradeSave(structuredClone(s));
+ for(let month=0;month<8&&army(s,'italy').move;month++)tick(s);
+ assert.equal(army(s,'italy').region,'anatolia');
+ assert.equal(army(s,'italy').move,null);
+ assert.equal(s.naval.fleets.find(fleet=>fleet.id==='senate-adriatic').port,'anatolia');
+});
+
+test('AI stages a western field army across two seas toward an uncovered eastern war',()=>{
+ let s=newGrandGame('parthia');s.month=1;s.wars=[['senate','egypt']];
+ for(const id of ['t087','t090'])region(s,id).owner='egypt';
+ s.armies=s.armies.filter(unit=>unit.owner!=='senate'||unit.id==='italy');
+ s.factions.senate.treasury=500;s.factions.senate.food=400;
+ const seaDestinations=new Set();let firstSeaMonth=null,landedEast=false;
+ for(let month=1;month<=36;month++){
+  tick(s);
+  const unit=army(s,'italy');
+  if(month===1)assert.ok(unit.move,'the AI must start an inland approach while its convoy is docked');
+  if(unit.move?.sea){seaDestinations.add(unit.move.to);firstSeaMonth??=month}
+  if(unit.region==='t087')landedEast=true;
+  if(month%8===0)s=upgradeSave(structuredClone(s));
+ }
+ assert.ok(seaDestinations.has('t082'),'the army crosses the Ionian Sea on a real fleet');
+ assert.ok(firstSeaMonth<=12,'the fleet waits at the staging harbor during the inland approach');
+ assert.ok(seaDestinations.has('t087'),'the same army begins a second crossing after landing');
+ assert.ok(landedEast,'the expedition reaches the eastern theater');
+});
+
 test('AI funds a disconnected land war front only when it can support a field army',()=>{
  const setup=({covered=false,poor=false}={})=>{
   const s=newGrandGame('parthia');s.month=4;s.seed=101;

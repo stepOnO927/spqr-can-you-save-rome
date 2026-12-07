@@ -1,5 +1,5 @@
 import {GRAND_ROUTES} from './grand-map-data.js?v=15';
-import {accessibleFleet,fleetCapacity,transportCrewReady,isPortBlockaded} from './naval.js?v=117';
+import {accessibleFleet,fleetCapacity,transportCrewReady,isPortBlockaded} from './naval.js?v=118';
 import {activeEffects,localBuildingEffects} from './development.js?v=103';
 
 const byId=s=>Object.fromEntries(s.regions.map(r=>[r.id,r]));
@@ -24,15 +24,23 @@ export function edgeMonths(edge,destination,origin=null,fieldMarch=0){const base
 export function grandRoute(s,unit,destination,isWar){
  const regions=byId(s),start=unit.region;if(!regions[start]||!regions[destination])return null;
  const fieldMarch=activeEffects(s,unit.owner).march||0;
- const distances=new Map([[start,0]]),previous=new Map(),queue=new Set([start]);
- while(queue.size){const current=[...queue].sort((a,b)=>distances.get(a)-distances.get(b))[0];queue.delete(current);if(current===destination)break;
-  for(const edge of grandAdjacent(current)){const next=regions[edge.to];if(!next||next.owner!==unit.owner&&!isWar(s,unit.owner,next.owner))continue;if(edge.sea&&!canEmbark(s,unit,regions[current],next))continue;
-   const cost=distances.get(current)+edgeMonths(edge,next,regions[current],fieldMarch)+(next.owner!==unit.owner?1:0)+(edge.sea?1:0),old=distances.get(next.id);if(old==null||cost<old){distances.set(next.id,cost);previous.set(next.id,{from:current,edge});queue.add(next.id)}
+ // A real transport docks after a friendly landing. Track that convoy at its
+ // landing harbor so a paid multi-leg crossing can be planned in one order.
+ // A land march leaves it behind; the next leg is checked again on arrival.
+ const key=(id,convoy)=>`${id}|${Number(convoy)}`,startKey=key(start,false);
+ const distances=new Map([[startKey,0]]),previous=new Map(),queue=new Set([startKey]);let finalKey=null;
+ while(queue.size){const currentKey=[...queue].sort((a,b)=>distances.get(a)-distances.get(b))[0];queue.delete(currentKey);
+  const [current,flag]=currentKey.split('|'),convoyHere=flag==='1';if(current===destination){finalKey=currentKey;break}
+  for(const edge of grandAdjacent(current)){const next=regions[edge.to];if(!next||next.owner!==unit.owner&&!isWar(s,unit.owner,next.owner))continue;
+   if(edge.sea&&!canEmbark(s,unit,regions[current],next)&&!(convoyHere&&regions[current].owner===unit.owner&&regions[current].port&&next.port&&s.factions[unit.owner]?.treasury>=8))continue;
+   const nextKey=key(next.id,edge.sea&&next.owner===unit.owner),cost=distances.get(currentKey)+edgeMonths(edge,next,regions[current],fieldMarch)+(next.owner!==unit.owner?1:0)+(edge.sea?1:0),old=distances.get(nextKey);
+   if(old==null||cost<old){distances.set(nextKey,cost);previous.set(nextKey,{from:currentKey,edge});queue.add(nextKey)}
   }
  }
- if(!previous.has(destination))return null;
- const path=[];let node=destination;while(node!==start){const entry=previous.get(node);path.unshift({id:node,sea:entry.edge.sea,months:edgeMonths(entry.edge,regions[node],regions[entry.from],fieldMarch),distance:entry.edge.distance,road:entry.edge.road,river:entry.edge.river,riverName:entry.edge.riverName,mountain:entry.edge.mountain,pass:entry.edge.pass});node=entry.from}
- return {path,months:path.reduce((n,x)=>n+x.months,0),sea:path.some(x=>x.sea),supplyConcern:path.some(x=>regions[x.id].supply<7),hostile:path.some(x=>regions[x.id].owner!==unit.owner)};
+ if(!finalKey||!previous.has(finalKey))return null;
+ const path=[];let nodeKey=finalKey;while(nodeKey!==startKey){const entry=previous.get(nodeKey),node=nodeKey.split('|')[0],from=entry.from.split('|')[0];path.unshift({id:node,sea:entry.edge.sea,months:edgeMonths(entry.edge,regions[node],regions[from],fieldMarch),distance:entry.edge.distance,road:entry.edge.road,river:entry.edge.river,riverName:entry.edge.riverName,mountain:entry.edge.mountain,pass:entry.edge.pass});nodeKey=entry.from}
+ const seaLegs=path.filter(step=>step.sea).length;
+ return {path,months:path.reduce((n,x)=>n+x.months,0),sea:seaLegs>0,seaLegs,transportCost:seaLegs*8,supplyConcern:path.some(x=>regions[x.id].supply<7),hostile:path.some(x=>regions[x.id].owner!==unit.owner)};
 }
 // A rural store anchors supply only while it holds real grain. Towns and
 // functioning ports retain their separate distribution roles.

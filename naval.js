@@ -1,7 +1,7 @@
 import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=15';
 import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=103';
 import {officeOf} from './office-system.js';
-import {nationalBudget} from './national-budget.js?v=67';
+import {nationalBudget} from './national-budget.js?v=68';
 
 // Sea areas and costs are game-scale approximations of the 49 BCE Mediterranean.
 export const SEA_ZONES=[
@@ -1002,6 +1002,29 @@ function shortLandApproach(s,owner,origin,destination,maxLegs=5){
  }
  return false;
 }
+function ownedLandApproach(s,owner,origin,destination,maxLegs=8){
+ const sites=new Map(s.regions.map(r=>[r.id,r])),seen=new Set([origin]),queue=[[origin,0]];
+ for(let i=0;i<queue.length;i++){
+  const [id,legs]=queue[i];if(id===destination)return true;if(legs>=maxLegs)continue;
+  for(const next of LAND_APPROACHES.get(id)||[]){if(seen.has(next)||sites.get(next)?.owner!==owner)continue;seen.add(next);queue.push([next,legs+1])}
+ }
+ return false;
+}
+function friendlySeaRelayToWarFront(s,owner,origin){
+ const sites=new Map(s.regions.map(r=>[r.id,r])),seen=new Set([origin]),queue=[[origin,0]];
+ for(let i=0;i<queue.length;i++){
+  const [id,legs]=queue[i];
+  if(legs>0&&!ownedLandApproach(s,owner,origin,id,sites.size)&&(LAND_APPROACHES.get(id)||[]).some(next=>atWar(s,owner,sites.get(next)?.owner)))return true;
+  if(legs>=3)continue;
+  for(const [from,to,kind] of GRAND_ROUTES){
+   if(kind!=='sea')continue;
+   const next=from===id?to:to===id?from:null;
+   if(!next||seen.has(next)||sites.get(next)?.owner!==owner||!sites.get(next)?.port)continue;
+   seen.add(next);queue.push([next,legs+1]);
+  }
+ }
+ return false;
+}
 function seaLiftNeedsNewShips(s,owner,origin){
  // A new hull takes months, and a distant dock adds a staging voyage. Do not
  // purchase it for a nearby enemy coast already reachable by the same army on land.
@@ -1211,6 +1234,10 @@ function aiNavalOrders(s,owner,f){
  if(!f.port&&retireOptionalFleet){const home=s.regions.filter(r=>r.owner===owner&&r.port).map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>a.path.length-b.path.length)[0];if(home)return orderFleet(s,owner,f.id,'return',home.id)}
  const transportBudget=treasury>=Math.max(35,26+3*Math.max(0,-cashflow));
  if(transportBudget&&f.port&&s.armies.some(a=>a.owner===owner&&a.region===f.port&&!a.move&&!a.siege&&a.men>=1200&&a.men<=fleetCapacity(f,s)&&hostileSeaLanding(s,owner,f.port)))return;
+ // Keep usable lift at an embarkation harbor when an army can reach it over
+ // friendly land and a friendly sea relay leads to a separate land-war front.
+ // The army still pays for and survives each crossing under the ordinary rules.
+ if(transportBudget&&f.port&&f.hull>=40&&transportCrewReady(f)&&fleetCapacity(f,s)>=1200&&s.armies.some(a=>a.owner===owner&&!a.move?.sea&&!a.siege&&a.men>=1200&&a.men<=fleetCapacity(f,s)&&s.regions.find(r=>r.id===a.region)?.owner===owner&&ownedLandApproach(s,owner,a.region,f.port))&&friendlySeaRelayToWarFront(s,owner,f.port))return;
  if(f.port&&retireOptionalFleet&&!civilianOnly){reserveFleet(s,owner,f.id);return}
  if(treasury>=40){const destination=aiSupplyDestination(s,owner,f);if(destination)return orderFleet(s,owner,f.id,'supply',destination.id)}
  if(transportBudget){const embarkation=aiTransportStagingPort(s,owner,f);if(embarkation)return orderFleet(s,owner,f.id,'return',embarkation.id)}
