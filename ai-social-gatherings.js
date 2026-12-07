@@ -53,6 +53,7 @@ export function initializeAiSocialGatherings(s){
   !Number.isFinite(event.travelCost)||event.travelCost<0||
   (event.status==='inviting'&&(!Number.isInteger(event.replyAt)||event.replyAt<=event.sentYear*12+event.sentMonth||event.replyAt>=event.date||event.travelCost!==0))||
   (event.invitationCost!=null&&(!Number.isFinite(event.invitationCost)||event.invitationCost<0))||
+  (event.noShow!=null&&(event.noShow!=='guest'||event.status!=='missed'||!(event.invitationCost>0)))||
   (event.kind!=null&&!occasions.some(row=>row.kind===event.kind))||
   (event.reason!=null&&!validName(event.reason))||
   (event.activities!=null&&(!Array.isArray(event.activities)||event.activities.length>2||event.activities.some(activity=>!receptionActivities.includes(activity))))||
@@ -74,7 +75,31 @@ function settle(s,event){
   nonMilitaryAccessStatus(s,event.actor,event.venue,region.owner,'diplomatic').allowed&&
   present(s,event.hostId,event.venue,event.target)&&present(s,event.guestId,event.venue,event.actor);
  event.status=held?'held':'missed';event.resolved={year:s.year,month:s.month};
- if(!held)return;
+ if(!held){
+  // The host can blame a visitor only for an accepted invitation whose
+  // journey was voluntarily abandoned. War, host absence, blocked passage,
+  // illness, death, or an unfinished journey are not a broken promise.
+  const visitor=s.world.characters[event.guestId];
+  const returnRoute=visitor?.alive&&!visitor.missing&&!visitor.travel&&visitor.faction===event.actor&&visitor.location!==event.venue?
+   previewPersonTravel(s,event.guestId,event.venue,{actor:event.actor,purpose:'diplomatic'}):null;
+  const routeOpen=returnRoute?.ok&&returnRoute.legs.every(leg=>{
+   const owner=s.regions.find(place=>place.id===leg.to)?.owner;
+   return nonMilitaryAccessStatus(s,event.actor,leg.to,owner,'diplomatic').allowed;
+  });
+  const noShow=event.invitationCost>0&&region?.owner===event.target&&!atWar(s,event.actor,event.target)&&
+   present(s,event.hostId,event.venue,event.target)&&knownRelation(s,event.target,event.actor)>=-10&&
+   nonMilitaryAccessStatus(s,event.actor,event.venue,region.owner,'diplomatic').allowed&&
+   visitor?.alive&&!visitor.missing&&!visitor.travel&&visitor.faction===event.actor&&visitor.location!==event.venue&&
+   routeOpen&&
+   !['seriously_ill','dying','deceased','incapacitated'].includes(visitor.health);
+  if(noShow){
+   event.noShow='guest';
+   rememberPersonalEvent(s,event.hostId,event.actor,'unmet_gathering_commitment',-2);
+   const contact=s.world.cursus?.contacts?.findLast(row=>row.actor===event.target&&row.target===event.actor&&row.id===event.guestId&&row.status==='open');
+   if(contact){contact.relationship||={trust:contact.trust||0};contact.relationship.grievances=Math.min(100,(contact.relationship.grievances||0)+8)}
+  }
+  return;
+ }
  s.factions[event.target].treasury-=2;s.factions[event.target].food-=1;
  event.attendedCourtGuests=(event.courtGuests||[]).filter(row=>present(s,row.id,event.venue,event.target)).map(row=>row.id);
  const activity=event.activities?.[1]||'court_introductions';
