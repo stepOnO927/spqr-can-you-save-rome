@@ -25,6 +25,9 @@ try{
  assert.equal(event.guestId,'cleopatra');assert.ok(saved.world.characters.cleopatra.travel);
  assert.deepEqual(event.hostName,saved.world.dynasties.catalog[event.hostId].name);
  assert.ok(event.travelCost>0);
+ assert.equal(event.mapMarker,'parthia');assert.deepEqual(event.activities,['personal_audience','court_introductions']);
+ assert.deepEqual(event.courtGuests.map(row=>row.id),['orodes','pacorus']);
+ assert.match(event.reason[0],/foreign envoy/);
  await page.locator('#social-network').click();
  assert.ok(!(await page.locator('#command-detail').innerText()).includes(event.hostName[0]));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
@@ -39,10 +42,12 @@ try{
  let autonomous=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  const invitation=autonomous.world.aiSocialGatherings.find(row=>row.actor==='senate'&&row.target==='numidia');
  assert.equal(invitation?.status,'inviting');assert.equal(invitation.invitationCost,2);assert.equal(invitation.travelCost,0);
+ assert.equal(invitation.mapMarker,'numidia');assert.equal(invitation.courtGuests.length,0);
  assert.equal(autonomous.world.cursus,undefined,'the social invitation did not start the whole political subsystem');
  await page.locator('#advance').click();await page.locator('#advance').click();await page.locator('#save').click();
  autonomous=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
- assert.equal(autonomous.world.aiSocialGatherings.find(row=>row.id===invitation.id).status,'scheduled');
+ const scheduled=autonomous.world.aiSocialGatherings.find(row=>row.id===invitation.id);
+ assert.equal(scheduled.status,'scheduled');assert.ok(scheduled.courtGuests.length>0);
  assert.ok(autonomous.world.characters[invitation.guestId].travel);
  assert.deepEqual(errors,[]);
  console.log('Two AI courts scheduled a paid mapped journey; independent report-based outreach used a delivered invitation without starting unrelated political systems.');

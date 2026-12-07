@@ -28,18 +28,39 @@ test('two AI courts plan a paid lawful journey, hold a dated gathering and remem
  assert.deepEqual(event.hostName,s.world.dynasties.catalog[hostId].name);
  assert.match(event.guestName[0],/Cleopatra/);assert.match(event.guestName[1],/克娄巴特拉/);
  assert.equal(event.venue,'parthia');assert.equal(event.date,date(s)+route.months+2);
+ assert.equal(event.mapMarker,'parthia');assert.match(event.reason[0],/foreign envoy/);
+ assert.deepEqual(event.activities,['personal_audience','court_introductions']);
+ assert.deepEqual(event.courtGuests.map(row=>row.id),['orodes','pacorus']);
  assert.equal(s.factions.egypt.treasury,treasury-route.cost);assert.equal(s.factions.caesar.treasury,playerTreasury);
  assert.ok(s.world.characters.cleopatra.travel);
  s=upgradeSave(structuredClone(s));
  while(date(s)<event.date)next(s);
  const resolved=s.world.aiSocialGatherings.find(e=>e.id===event.id),bond=s.world.personalRelations[[hostId,'cleopatra'].sort().join(':')];
  assert.equal(resolved.status,'held');assert.equal(bond.meetings,1);assert.equal(bond.trust,2);
+ assert.deepEqual(resolved.attendedCourtGuests,['orodes','pacorus']);
+ assert.deepEqual(resolved.completedActivities,['personal_audience','court_introductions']);
+ assert.deepEqual(resolved.outcome,{relationDelta:1,personalMeetings:3});
+ assert.equal(s.world.personalRelations['cleopatra:orodes'].meetings,1);
+ assert.equal(s.world.personalRelations['cleopatra:pacorus'].meetings,1);
  assert.equal(s.factions.parthia.treasury,hostTreasury-2);assert.equal(s.factions.parthia.food,hostFood-1);
  assert.equal(s.relations['egypt:parthia'],1);
  assert.ok(personalMemoryAdjustment(s,hostId,'egypt')>0);
  assert.equal(s.world.cursus.contacts.find(c=>c.actor==='egypt'&&c.id===hostId).relationship.diplomaticSympathy,4);
  assert.ok(!visibleSocialLinks(s).some(link=>link.from===hostId||link.to===hostId),'the player has no report of this private AI meeting');
  assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(e=>e.id===event.id).status,'held');
+});
+
+test('only court guests physically present gain an encounter and memory',()=>{
+ const {s}=fixture();advanceAiSocialGatherings(s);
+ const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+ s.world.characters.pacorus.location='syria';
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,'held');assert.deepEqual(event.attendedCourtGuests,['orodes']);
+ assert.deepEqual(event.outcome,{relationDelta:1,personalMeetings:2});
+ assert.equal(s.world.personalRelations['cleopatra:orodes'].meetings,1);
+ assert.equal(s.world.personalRelations['cleopatra:pacorus'],undefined);
+ assert.ok(s.world.politicalMemories.some(memory=>memory.person==='orodes'&&memory.kind==='shared_gathering'));
+ assert.ok(!s.world.politicalMemories.some(memory=>memory.person==='pacorus'&&memory.kind==='shared_gathering'));
 });
 
 test('a moved host or revoked access makes an AI gathering miss without a free relation gain',()=>{
@@ -119,4 +140,7 @@ test('older saves acquire an empty AI gathering ledger and malformed imported ev
  assert.deepEqual(upgradeSave(structuredClone(s)).world.aiSocialGatherings,[]);
  s.world.aiSocialGatherings=[{id:'forged',actor:'egypt',target:'parthia',hostId:'missing',guestId:'cleopatra',venue:'parthia',date:0,sentYear:-48,sentMonth:8,status:'held',travelCost:0}];
  assert.throws(()=>upgradeSave(structuredClone(s)),/Invalid AI gathering ledger/);
+ const {s:valid}=fixture();advanceAiSocialGatherings(valid);
+ valid.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia').courtGuests=[{id:'missing',name:['Unknown','未知']}];
+ assert.throws(()=>upgradeSave(structuredClone(valid)),/Invalid AI gathering ledger/);
 });
