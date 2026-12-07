@@ -225,6 +225,42 @@ try{
  });
  assert.match(cargoLetter.body,/timber.*paid to us/);
  assert.equal(cargoLetter.year,cargoLetter.cargoYear);assert.equal(cargoLetter.month,cargoLetter.cargoMonth);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),league=await import('/commercial-leagues.js?v=city-league-2'),s=newGame('caesar');
+  for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])s.relations[[a,b].sort().join(':')]=40;
+  s.world.diplomaticKnowledge.caesar={egypt:{kind:'agreement',status:'active',parties:['caesar','egypt']},numidia:{kind:'agreement',status:'active',parties:['caesar','numidia']}};
+  if(!league.proposeCommercialLeague(s,'caesar',['egypt','numidia']).ok)throw Error('Cannot prepare dues council');
+  for(let i=0;i<4;i++){s.month++;league.advanceCommercialLeagueOffers(s,()=>.5)}
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
+ await page.locator('#map-mode-details select[id^="commercial-dues-"]').selectOption('1');
+ await page.locator('#map-mode-details [data-commercial-motion][data-motion-kind="dues"]').click();
+ await page.locator('#save').click();
+ const duesSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(duesSave.world.commercialLeagueMotions.at(-1).quarterlyDues,1);
+ await page.evaluate(async()=>{
+  const politics=await import('/commercial-league-politics.js?v=city-league-1'),league=await import('/commercial-leagues.js?v=city-league-2');
+  const s=JSON.parse(localStorage.getItem('spqr-save-1')),m=s.world.commercialLeagueMotions.at(-1),c=s.world.commercialLeagues[0];
+  s.month++;if(s.month>12){s.month=1;s.year++}
+  politics.voteCommercialLeagueMotion(s,m.id,'egypt','yes');politics.voteCommercialLeagueMotion(s,m.id,'numidia','yes');
+  for(let i=0;i<3;i++){s.month++;if(s.month>12){s.month=1;s.year++}politics.advanceCommercialLeagueMotions(s)}
+  if(c.charter.quarterlyDues!==1)throw Error('Dues amendment did not pass');
+  s.factions.caesar.treasury=0;s.factions.egypt.treasury=10;s.factions.numidia.treasury=10;
+  while((s.year*12+s.month)%3!==0){s.month++;if(s.month>12){s.month=1;s.year++}}
+  c.lastTradeAt=s.year*12+s.month;league.advanceCommercialLeagues(s);
+  if(c.duesArrears.caesar!==1)throw Error('Quarterly arrears were not recorded');
+  s.factions.caesar.treasury=1;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});await page.locator('[data-tab="government"]').click();
+ assert.match(await page.locator('.rule-block').filter({hasText:'成员议事'}).last().innerText(),/本方欠缴: 1/);
+ await page.locator('[data-commercial-arrears]').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const paidSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(paidSave.world.commercialLeagues[0].duesArrears.caesar,0);
  assert.deepEqual(errors,[]);
- console.log('Commercial league proposal, city membership, food and timber cargo, dated cargo letter, organization map, incoming reply and real horse order work in the browser.');
+ console.log('Commercial league proposal, city membership, cargo, map dues ballot, saved quarterly collection and campaign arrears payment work in the browser.');
 }finally{await browser.close()}
