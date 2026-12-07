@@ -29,7 +29,7 @@ const macroLabels=async()=>page.evaluate(()=>{
   const box=el.getBBox(),point=new DOMPoint(box.x+box.width/2,box.y+box.height*.55);
   return ![...document.querySelectorAll('.grand-area')].filter(path=>path.dataset.macro===el.dataset.macro).some(path=>path.isPointInFill(point));
  }).map(el=>el.dataset.macro);
- return {visible:visible.length,total:labels.length,misplaced};
+ return {visible:visible.length,total:labels.length,misplaced,hidden:labels.filter(el=>el.getBoundingClientRect().width===0).map(el=>({macro:el.dataset.macro||null,name:el.lastChild?.textContent?.trim()}))};
 });
 const placeCollisions=async()=>page.evaluate(()=>{
  const map=document.querySelector('#map-svg').getBoundingClientRect();
@@ -69,6 +69,7 @@ try{
  assert.deepEqual(englishWater,[]);
  assert.deepEqual(englishMacro.misplaced,[]);
  assert.ok(englishMacro.visible>=15,`too few geographic titles: ${JSON.stringify(englishMacro)}`);
+ assert.ok(await page.locator('.grand-region-label[data-macro="sicilia"]').isVisible(),'Sicilia must remain named on its island in the English overview');
  await page.screenshot({path:resolve(output,'english.png')});
  await page.locator('#map-east').click();
  assert.deepEqual(await collisions(),[],'eastern names must not cover army markers');
@@ -87,6 +88,7 @@ try{
  assert.deepEqual(chineseWater,[]);
  assert.deepEqual(chineseMacro.misplaced,[]);
  assert.ok(chineseMacro.visible>=15,`too few Chinese geographic titles: ${JSON.stringify(chineseMacro)}`);
+ assert.ok(await page.locator('.grand-region-label[data-macro="sicilia"]').isVisible(),'西西里 must remain named on its island in the Chinese overview');
  await page.screenshot({path:resolve(output,'chinese.png')});
  await page.locator('#map-east').click();
  assert.deepEqual(await collisions(),[]);

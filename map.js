@@ -136,7 +136,10 @@ function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,re
  const visible=[...s.armies.filter(a=>a.owner===s.player&&a.men>0),...reportedArmies(s,s.player)];
  const placeLayout=grandPlaceLayout(visibleLabels,view,lang,selectedRegion,visible,s.year);
  const labels=visibleLabels.map(site=>{const [x,y]=mapPoint(site.id),placement=placeLayout.placements.get(site.id),name=historicalSiteName(site.id,s.year,lang,site.site);return `<g class="grand-place ${site.id===selectedRegion?'selected':''}" data-site="${site.id}" data-map-group="${site.id}" role="button" tabindex="0" aria-label="${lang==='zh'?'选择':'Inspect'} ${escape(name)}" transform="translate(${x} ${y}) scale(${placeLayout.scale})"><circle r="${site.terrain==='urban'?3.8:2.5}"/>${placement?`<text x="${placement.x}" y="${placement.y}" text-anchor="${placement.anchor}">${escape(name)}</text>`:''}<title>${escape(name)}</title></g>`}).join('');
- const labelAnchors={achaia:[22.1,38.9]};
+ // Site averages can fall on straits or busy command markers. Place these
+ // compact historic regions at a defensible landward center before collision
+ // avoidance moves or hides the rendered name.
+ const labelAnchors={achaia:[22.1,38.9],sicilia:[14.1,37.5]};
  const groupLabels=view[2]>850?Object.values(Object.groupBy(GRAND_SITES,x=>x.macro)).map(sites=>{
   const macro=sites[0].macro,base=REGIONS.find(r=>r.id===macro),cluster=macro==='africa'?sites.filter(site=>site.id!=='t121'):sites;
   const lon=cluster.reduce((sum,site)=>sum+site.lon,0)/cluster.length,lat=cluster.reduce((sum,site)=>sum+site.lat,0)/cluster.length,[x,y]=project(labelAnchors[macro]||[lon,lat]);
