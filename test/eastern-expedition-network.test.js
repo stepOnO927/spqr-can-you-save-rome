@@ -38,6 +38,17 @@ function aiEasternScenario(){
  return {state,army,site};
 }
 
+function aiDepotNetworkScenario(){
+ const {state,army,site}=aiEasternScenario();
+ army.provisions=14;army.morale=85;
+ state.relations['caesar:galatia']=70;
+ assert.equal(proposeAgreement(state,'caesar','galatia','military_access',{access:{permittedParty:'caesar',permittedTerritories:['galatia']}}).ok,true);
+ const galatia=state.regions.find(region=>region.id==='galatia').localEntities.find(entity=>entity.id==='generated:galatia');
+ galatia.access.caesar=state.year*12+state.month+20;
+ galatia.foothold={owner:'caesar',level:1,stockFood:10,project:null};
+ return {state,army,armenia:site,galatia};
+}
+
 test('a leased Armenian depot can stage a lawful Syria-to-Media expedition without revealing host capacity',()=>{
  const {state,army,site}=easternScenario();
  assert.equal(footholdConnected(state,site.id,'caesar'),true);
@@ -183,4 +194,64 @@ test('an AI army rechecks a revoked host passage before reaching its depot',()=>
  assert.equal(army.region,'anatolia');
  assert.equal(site.foothold.stockFood,8);
  assert.equal(state.regions.find(region=>region.id==='armenia').owner,'armenia');
+});
+
+test('expert AI saves a real two-depot expedition order and resumes after paid staging',()=>{
+ const {state,army,armenia,galatia}=aiDepotNetworkScenario();
+ const route=planRoutes(state,army.id,'parthia').routes.find(item=>item.nodes.join(':')==='anatolia:galatia:armenia:parthia');
+ assert.equal(route.brief.homeBase,'anatolia');
+ assert.equal(route.brief.staging.find(item=>item.theater==='galatia').currentCapacity,null);
+ assert.equal(route.brief.staging.find(item=>item.theater==='armenia').currentCapacity,null);
+ tick(state);
+ assert.deepEqual(army.expedition.nodes,['anatolia','galatia','armenia','parthia']);
+ assert.deepEqual(army.expedition.stagingStops,['galatia','armenia']);
+ assert.deepEqual(army.expedition.stagingAutoLoad,['galatia','armenia']);
+ assert.equal(army.move.to,'galatia');
+ for(let month=0;month<16&&army.region!=='parthia';month++)tick(state);
+ assert.equal(army.region,'parthia');
+ assert.ok((galatia.foothold?.stockFood??galatia.lastFootholdLoss?.stockFood??0)<10,'Galatian stored food was spent, not manufactured');
+ assert.equal(armenia.foothold.stockFood,0,'the Armenian stop loaded only its eight stored rations');
+ for(const id of ['galatia','armenia'])assert.equal(state.regions.find(region=>region.id===id).owner,id,'the host retains territorial control');
+ const saved=upgradeSave(structuredClone(state));
+ assert.deepEqual(saved.armies.find(unit=>unit.id===army.id).expedition,army.expedition);
+ assert.equal(saved.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id===armenia.id).foothold.stockFood,0);
+ assert.equal(validPlayableCampaign(saved),true);
+});
+
+test('expert AI pauses its planned route when Galatian passage is revoked in transit',()=>{
+ const {state,army,armenia,galatia}=aiDepotNetworkScenario();
+ tick(state);
+ assert.equal(army.expedition?.status,'active');
+ const passage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('galatia'));
+ assert.equal(terminateAgreement(state,passage.id,'galatia',{mutual:true}).ok,true);
+ for(let month=0;month<6;month++)tick(state);
+ assert.equal(army.region,'anatolia');
+ assert.equal(army.expedition.status,'paused');
+ assert.equal(army.expedition.reason,'permission');
+ assert.equal(galatia.foothold.stockFood,10);
+ assert.equal(armenia.foothold.stockFood,8);
+ assert.equal(state.regions.find(region=>region.id==='galatia').owner,'galatia');
+});
+
+test('a cut-off AI expedition abandons its order for a legal supply retreat',()=>{
+ const {state,army,galatia}=aiDepotNetworkScenario();
+ army.region='galatia';army.move=null;galatia.foothold.stockFood=0;
+ state.markets.regions.galatia.goods.provisions.stock=0;
+ army.expedition={destination:'parthia',nodes:['anatolia','galatia','armenia','parthia'],nextIndex:2,status:'paused',reason:'supply',started:{year:state.year,month:state.month}};
+ const passage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('galatia'));
+ assert.equal(terminateAgreement(state,passage.id,'galatia',{mutual:true}).ok,true);
+ tick(state);
+ assert.equal(army.expeditionSupply.status,'cut_off');
+ assert.equal(army.expedition.status,'cancelled');
+ assert.equal(army.expedition.reason,'ai_replanned');
+ assert.equal(army.move.to,'anatolia');
+ assert.equal(state.regions.find(region=>region.id==='galatia').owner,'galatia');
+});
+
+test('ordinary AI does not issue an expert expedition order or invent depot stock',()=>{
+ const {state,army,galatia}=aiDepotNetworkScenario();
+ state.difficulty='standard';galatia.foothold.stockFood=0;
+ tick(state);
+ assert.equal(army.expedition,undefined);
+ assert.equal(galatia.foothold.stockFood,0);
 });

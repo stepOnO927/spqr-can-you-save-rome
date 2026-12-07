@@ -432,10 +432,10 @@ export function startExpedition(s,armyId,nodes,owner=s.player,{localObjectiveId=
   return {ok:true,expedition:unit.expedition};
 }
 
-export function cancelExpedition(s,armyId,owner=s.player){
+export function cancelExpedition(s,armyId,owner=s.player,reason='manual'){
   const unit=army(s,armyId),expedition=unit?.expedition;
-  if(!unit||unit.owner!==owner||!expedition||!['active','paused'].includes(expedition.status))return {ok:false,reason:'unavailable'};
-  expedition.status='cancelled';expedition.reason='manual';expedition.finished={year:s.year,month:s.month};
+  if(!unit||unit.owner!==owner||!expedition||!['active','paused'].includes(expedition.status)||!['manual','ai_replanned'].includes(reason))return {ok:false,reason:'unavailable'};
+  expedition.status='cancelled';expedition.reason=reason;expedition.finished={year:s.year,month:s.month};
   return {ok:true,expedition};
 }
 
@@ -1193,6 +1193,27 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   const observedPressure=strongPlanning?observeAttackPattern(s,owner):null;
   for(const a of available){
     if(!s.armies.includes(a))continue;
+    // A scheduled AI expedition owns its army's next movement. At a planned
+    // depot stop, resume through the same live permission and supply checks
+    // used by the player; after an interrupted battle, ordinary AI may replan.
+    if(['active','paused'].includes(a.expedition?.status)){
+      if(a.expedition.status==='paused'&&a.expedition.reason==='staging')resumeExpedition(s,a.id,owner);
+      if(a.expedition.status==='paused'&&a.expedition.reason==='supply'&&a.expeditionSupply?.status==='cut_off'){
+        const now=s.year*12+s.month;
+        if((s.world.lastSupplyRecovery?.[a.id]??-Infinity)+1<=now){
+          const relief=aiSupplyReliefStep(s,a,owner);
+          if(relief&&issueMilitaryOrder(s,a.id,'move',relief,owner,{expedition:true}).ok){
+            cancelExpedition(s,a.id,owner,'ai_replanned');
+            s.world.lastSupplyRecovery||={};s.world.lastSupplyRecovery[a.id]=now;
+            continue;
+          }
+        }
+      }
+      const elapsed=s.year*12+s.month-(a.expedition.started?.year*12+a.expedition.started?.month);
+      if(a.expedition.status==='active'||['staging','battle_plan'].includes(a.expedition.reason)
+        ||['permission','supply'].includes(a.expedition.reason)&&elapsed<12)continue;
+      cancelExpedition(s,a.id,owner,'ai_replanned');
+    }
     if(a.order?.source==='frontier_ai')continue;
     const here=region(s,a.region),neighbors=adjacent(a.region).map(e=>region(s,e.to)).filter(Boolean);
     const now=s.year*12+s.month,feint=s.world.aiFeints?.[owner];
@@ -1238,6 +1259,33 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     }
     const sharedTarget=coalitionMilitaryObjective(s,owner);
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y),shared:sharedTarget&&reportedControl(s,owner,r.id)?.owner===sharedTarget})).sort((x,y)=>Number(!!y.shared)-Number(!!x.shared)||x.d-y.d);
+    // A distant AI offensive can commit to the public route graph when it
+    // has a real connected home and a stocked depot on a lawful corridor.
+    // This saves an actual multi-leg order, not a decorative strategic arrow.
+    const lastExpeditionEnd=a.expedition?.finished?.year*12+a.expedition?.finished?.month;
+    if(strongPlanning&&owner!=='rebels'&&s.month%3===2&&!['recover','stabilize'].includes(strategy?.goal)&&here.owner===owner&&!threatened.length
+      &&a.men>=3000&&a.morale>=60&&f.food>=25&&f.treasury>=20
+      &&s.regions.some(region=>(region.localEntities||[]).some(entity=>entity.foothold?.owner===owner&&entity.foothold.stockFood>=2))
+      &&(!Number.isFinite(lastExpeditionEnd)||now-lastExpeditionEnd>=3)){
+      let ordered=false;
+      for(const {r} of targets.slice(0,4)){
+        const options=planRoutes(s,a.id,r.id).routes||[];
+        for(const route of options){
+          if(route.nodes.length<3||route.nodes.length>6||!route.brief?.homeBase||!['legal','treaty','supply_risk'].includes(route.status)
+            ||route.legs.some(leg=>!['legal','treaty'].includes(leg.status))
+            ||route.legs.slice(0,-1).some(leg=>isWar(s,owner,leg.reportedOwner)))continue;
+          const first=route.brief.marchSupply.legs[0];
+          if(first?.food==null||route.brief.marchSupply.carriedProvisions<first.food||route.brief.risk.some(item=>item.kind==='season_blocked'))continue;
+          const interior=new Set(route.nodes.slice(1,-1));
+          const depots=route.brief.staging.filter(point=>interior.has(point.theater)&&point.depotId&&point.storedFood>=route.brief.monthlyDepotFood);
+          if(!depots.length)continue;
+          const stops=route.nodes.filter(id=>depots.some(point=>point.theater===id));
+          if(startExpedition(s,a.id,route.nodes,owner,{stagingStops:stops,stagingAutoLoad:stops}).ok){ordered=true;break}
+        }
+        if(ordered)break;
+      }
+      if(ordered)continue;
+    }
     let heldForPreparation=false;
     for(const {r} of targets){
       let step=shortestStep(s,a.region,r.id,owner,a);
