@@ -35,14 +35,23 @@ try{
   await page.evaluate(()=>localStorage.setItem('spqr-save-2','not-json'));
   await page.locator('#new').click();assert.match(await page.locator('#slot-choice option[value="2"]').innerText(),/Unreadable save/);
   await page.locator('#slot-choice').selectOption('2');await page.locator('[data-slot="load"]').click();
-  assert.equal(await page.locator('.setup-panel').count(),1);assert.deepEqual(errors,[]);
+  assert.equal(await page.locator('.setup-panel').count(),1);
+  // Valid JSON is not necessarily a usable campaign. Refuse an incomplete date without replacing the active state.
+  await page.evaluate(()=>{const invalid=JSON.parse(localStorage.getItem('spqr-save-1'));invalid.month=13;localStorage.setItem('spqr-save-2',JSON.stringify(invalid))});
+  await page.locator('[data-slot="load"]').click();assert.match(await page.locator('.setup-feedback').textContent(),/current campaign is unchanged/);
+  await page.keyboard.press('Escape');const before=await page.locator('.map-toolbar h2').textContent();await page.locator('#step').click();
+  assert.notEqual(await page.locator('.map-toolbar h2').textContent(),before);assert.deepEqual(errors,[]);
   await page.close();
  }
  for(const view of ['campaign','atlas','han']){
   const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/'+(view==='campaign'?'':view==='atlas'?'map-lab/':'han/'),{waitUntil:'domcontentloaded'});
   if(view==='campaign'){await page.locator('.setup-advanced').evaluate(el=>el.open=true);await page.locator('#campaign-guide').uncheck();await page.locator('#start-campaign').click();await page.locator('#step').click()}
-  if(view==='atlas'){await page.locator('#start-free').click();await page.locator('#advance').click()}
+  if(view==='atlas'){
+   await page.locator('#start-load').click();assert.equal(await page.locator('#start-overlay').isVisible(),true);assert.match(await page.locator('#start-note').textContent(),/empty|为空/i);
+   await page.locator('#start-free').click();await page.locator('#guide-restart').click();await page.locator('#start-cancel').click();
+   assert.equal(new URL(page.url()).pathname,'/map-lab/');await page.locator('#advance').click()
+  }
   if(view==='han'){await page.locator('#begin').click();await page.locator('#advance').click()}
   const trigger=page.locator('#save-transfer-open');await trigger.click();assert.equal(await page.locator('#save-transfer-dialog').evaluate(d=>d.open),true);await page.locator('.transfer-close').click();
   assert.deepEqual(errors,[]);console.log(view+' save transfer and time controls passed');await page.close();
