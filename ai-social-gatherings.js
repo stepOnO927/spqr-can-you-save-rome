@@ -144,6 +144,7 @@ function settle(s,event){
  for(const id of event.attendedCourtGuests){
   const other=pair(id,event.guestId),tie=s.world.personalRelations[other]||{trust:0,meetings:0};
   tie.trust=Math.max(-100,Math.min(100,(tie.trust||0)+1));tie.meetings=(tie.meetings||0)+1;
+  if(id===event.appointeeId&&event.completedActivities.includes('office_introductions'))tie.professional=Math.min(100,(tie.professional||0)+2);
   tie.lastYear=s.year;tie.lastMonth=s.month;s.world.personalRelations[other]=tie;
   rememberPersonalEvent(s,id,event.actor,'shared_gathering',1);
  }

@@ -159,6 +159,7 @@ test('an AI appointment meeting names the actual local administrator and rewards
   assert.equal(event.outcome.professionalDelta,change==='present'?2:undefined);
   assert.equal(s.world.personalRelations['cleopatra:pompey'].professional,change==='present'?2:undefined);
   assert.equal(s.world.personalRelations['cicero:cleopatra']?.meetings,change==='absent'?undefined:1);
+  assert.equal(s.world.personalRelations['cicero:cleopatra']?.professional,change==='present'?2:undefined);
  }
  const fallback=newGame('caesar');fallback.wars=[];fallback.year=-39;fallback.month=8;fallback.factions.egypt.treasury=300;
  initializeCursus(fallback).contacts.push({actor:'egypt',target:'senate',id:'pompey',status:'open',trust:35,relationship:{trust:35},nameSnapshot:['Pompey','庞培']});
