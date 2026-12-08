@@ -138,11 +138,11 @@ function endExtinctRebelWars(s){
  s.wars=s.wars.filter(war=>!war.includes('rebels'));
 }
 
-// A military loser with no territory or land troops has no port or army from
-// which its stranded ships can return. Remove active forces, while retaining
-// the recorded result, naval reports and other campaign history.
+// A civil-war loser with no territory or land troops has no port or army from
+// which its stranded ships can return. This also applies if a negotiated loser
+// is extinguished later. Keep the recorded result and historical reports.
 function retireExtinctCivilWarLoser(s){
- const result=romanCivilResult(s),loser=result?.kind==='military'&&result.loser;
+ const result=romanCivilResult(s),loser=result?.loser;
  if(!loser||s.regions.some(site=>site.owner===loser)||s.armies.some(unit=>unit.owner===loser&&unit.men>0))return;
  if(s.naval){
   s.naval.fleets=s.naval.fleets.filter(fleet=>fleet.owner!==loser);

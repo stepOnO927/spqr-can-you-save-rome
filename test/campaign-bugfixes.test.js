@@ -111,10 +111,10 @@ test('a recorded civil-war result cannot be reopened or settled again, including
  assert.equal(diplomacy(roman,'caesar','senate','war'),false);
 });
 
-test('an extinct military loser leaves no ghost fleet or permanent wars after a turn or save reload',()=>{
- const makeState=()=>{
+test('an extinct civil-war loser leaves no ghost fleet or permanent wars after a turn or save reload',()=>{
+ const makeState=kind=>{
   const s=newGrandGame('egypt');
-  s.civilWarOutcome={kind:'military',winner:'senate',loser:'caesar',year:s.year,month:s.month,basis:'collapse'};
+  s.civilWarOutcome={kind,winner:'senate',loser:'caesar',year:s.year,month:s.month,...(kind==='military'?{basis:'collapse'}:{territory:'t003'})};
   s.regions.filter(site=>site.owner==='caesar').forEach(site=>{site.owner='rebels'});
   s.armies=s.armies.filter(unit=>unit.owner!=='caesar');
   s.wars=[['rebels','caesar']];
@@ -123,7 +123,7 @@ test('an extinct military loser leaves no ghost fleet or permanent wars after a 
   s.naval.jobs.push({owner:'caesar',characterId:'missing-clerk',remaining:2});
   return s;
  };
- for(const state of [makeState(),upgradeSave(makeState())]){
+ for(const state of ['military','settlement'].flatMap(kind=>[makeState(kind),upgradeSave(makeState(kind))])){
   tick(state);
   assert.equal(state.naval.fleets.some(fleet=>fleet.owner==='caesar'),false);
   assert.equal(state.naval.voyages.some(voyage=>voyage.vesselOwner==='caesar'),false);
@@ -132,9 +132,11 @@ test('an extinct military loser leaves no ghost fleet or permanent wars after a 
   assert.equal(state.civilWarOutcome.winner,'senate');
   assert.ok(state.naval.fleets.some(fleet=>fleet.owner==='senate'));
  }
- const survivors=makeState();survivors.regions.find(site=>site.id==='narbo').owner='caesar';survivors.naval.voyages=[];
- tick(survivors);
- assert.ok(survivors.naval.fleets.some(fleet=>fleet.owner==='caesar'),'a defeated court with remaining territory keeps its fleet');
+ for(const kind of ['military','settlement']){
+  const survivors=makeState(kind);survivors.regions.find(site=>site.id==='narbo').owner='caesar';survivors.naval.voyages=[];
+  tick(survivors);
+  assert.ok(survivors.naval.fleets.some(fleet=>fleet.owner==='caesar'),'a defeated court with remaining territory keeps its fleet');
+ }
 });
 
 test('an extinguished rebellion ends its war in old saves and after a turn, but a new uprising can declare war again',()=>{

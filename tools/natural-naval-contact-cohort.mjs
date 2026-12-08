@@ -1,0 +1,56 @@
+import {newGrandGame,tick,upgradeSave,nationalBudget} from '../engine.js';
+
+// Ordinary-resource AI-versus-AI futures: observe orders and finances without
+// changing either court's rules, ships, treasury or available information.
+const seeds=[29,503,2027,211,49049,8191,12345,83,7321,9191,101,17,402,914,4109];
+const months=Number(process.argv.find(arg=>arg.startsWith('--months='))?.slice(9)??120);
+const count=Number(process.argv.find(arg=>arg.startsWith('--count='))?.slice(8)??seeds.length);
+if(!Number.isInteger(months)||months<12||months>360||!Number.isInteger(count)||count<1||count>seeds.length)throw Error('Use --months=12..360 and --count=1..15');
+const requestedSeed=process.argv.find(arg=>arg.startsWith('--seed='));
+const selectedSeeds=requestedSeed?[Number(requestedSeed.slice(7))]:seeds.slice(0,count);
+if(selectedSeeds.some(seed=>!seeds.includes(seed)))throw Error('Unknown cohort seed');
+for(const seed of selectedSeeds){
+ let state=newGrandGame('parthia');state.seed=seed;
+ const owners=['senate','caesar'];
+ const stats=Object.fromEntries(owners.map(owner=>[owner,{combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,orders:{},shipsAtEnd:0}]));
+ const priorOrder=new Map(),seenReports=new Set();
+ const navalBattles=[],transportDisruptions=[],caesarActive=[];let sameZoneWarMonths=0;
+ for(let month=1;month<=months;month++){
+  tick(state);
+  if(month%24===0)state=upgradeSave(structuredClone(state));
+  for(const owner of owners){
+   const item=stats[owner],court=state.factions[owner],budget=nationalBudget(state,owner),fleets=state.naval.fleets.filter(f=>f.owner===owner&&Object.values(f.ships||{}).some(n=>n>0));
+   const combatFleets=fleets.filter(f=>(f.ships.light||0)+(f.ships.trireme||0)+(f.ships.quadrireme||0)+(f.ships.quinquereme||0)>0);
+   item.combatFleetMonths+=combatFleets.filter(f=>!f.reserve&&!f.mobilizing).length;
+   item.combatReserveMonths+=combatFleets.filter(f=>f.reserve).length;
+   item.merchantFleetMonths+=fleets.filter(f=>!combatFleets.includes(f)&&!f.reserve).length;
+   item.armySeaMonths+=state.armies.filter(a=>a.owner===owner&&a.move?.sea).length;
+   item.warMonths+=Number(state.wars.some(w=>w.includes(owner)));
+   item.negativeCashMonths+=Number(budget.projectedNet<0);
+   item.treasuryMin=Math.min(item.treasuryMin,court.treasury);item.treasuryMax=Math.max(item.treasuryMax,court.treasury);
+   item.reportedEnemyMonths+=Number(Object.values(state.naval.intel?.[owner]||{}).some(report=>report.owner!==owner&&state.wars.some(w=>w.includes(owner)&&w.includes(report.owner))));
+   for(const fleet of combatFleets){
+    const kind=fleet.order?.kind||'idle';item.orders[kind]=(item.orders[kind]||0)+1;
+    if(kind==='transport'&&priorOrder.get(fleet.id)!=='transport')item.transportStarts++;
+    priorOrder.set(fleet.id,kind);
+   }
+  }
+  const active=owner=>state.naval.fleets.filter(f=>f.owner===owner&&!f.port&&!f.reserve&&!f.mobilizing&&(f.ships.light||0)+(f.ships.trireme||0)+(f.ships.quadrireme||0)+(f.ships.quinquereme||0)>0);
+  const senateActive=active('senate'),caesarNow=active('caesar');
+  if(state.wars.some(w=>w.includes('senate')&&w.includes('caesar'))&&caesarNow.some(f=>senateActive.some(other=>other.zone===f.zone)))sameZoneWarMonths++;
+  for(const fleet of caesarNow)caesarActive.push({month,zone:fleet.zone,order:fleet.order?.kind||'idle',supply:fleet.supply,treasury:state.factions.caesar.treasury,net:nationalBudget(state,'caesar').projectedNet,senateZones:senateActive.map(other=>other.zone)});
+  for(const report of state.naval.reports){
+   if(seenReports.has(report.id))continue;seenReports.add(report.id);
+   if(report.kind==='battle'){
+    navalBattles.push({month,zone:report.zone,participants:report.participants,winner:report.winner});
+    transportDisruptions.push(...(report.transportDisruptions||[]));
+   }
+  }
+ }
+ for(const owner of owners){
+  const item=stats[owner];item.treasury=state.factions[owner].treasury;item.net=nationalBudget(state,owner).projectedNet;
+  item.land=state.regions.filter(r=>r.owner===owner).length;
+  item.shipsAtEnd=state.naval.fleets.filter(f=>f.owner===owner).reduce((sum,f)=>sum+Object.values(f.ships||{}).reduce((a,b)=>a+b,0),0);
+ }
+ console.log(JSON.stringify({seed,months,stats,sameZoneWarMonths,caesarActive,navalBattles,transportDisruptions,civilWarOutcome:state.civilWarOutcome||null,caesarArmies:state.armies.filter(a=>a.owner==='caesar').map(a=>({id:a.id,men:a.men,region:a.region,move:a.move?.to})),caesarFleets:state.naval.fleets.filter(f=>f.owner==='caesar').map(f=>({id:f.id,zone:f.zone,port:f.port,reserve:f.reserve,supply:f.supply,order:f.order?.kind})),caesarWars:state.wars.filter(w=>w.includes('caesar'))}));
+}
