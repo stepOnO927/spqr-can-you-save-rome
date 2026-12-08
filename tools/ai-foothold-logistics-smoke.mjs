@@ -156,6 +156,35 @@ try {
   saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
   assert.equal(saved.markets.shipments.find(shipment => shipment.id === order.id)?.status, 'delivered');
   assert.equal(saved.markets.regions.narbo.goods.weapons.stock, 1);
+
+  const earned = await page.evaluate(async () => {
+    const {newGame, tick} = await import('/engine.js?v=world-main-merge-1');
+    const {generateOpeningLocalPolities, localEntity} = await import('/local-polities.js');
+    const state = newGame('senate');state.wars = [];state.difficulty = 'expert';
+    generateOpeningLocalPolities(state, 'expert', 3);
+    state.factions.caesar.treasury = 700;state.factions.caesar.food = 300;
+    const chief = localEntity(state, 'generated:gaul');chief.seed = 0;
+    const army = state.armies.find(unit => unit.id === 'xiii');army.region = 'gaul';army.move = null;
+    for (let month = 0; month < 26; month++) tick(state);
+    const village = localEntity(state, 'generated-village:gaul');
+    const result = {id: village.id, name: village.name[0].toUpperCase(), owner: village.foothold?.owner,
+      level: village.foothold?.level, food: village.foothold?.stockFood, controller: village.controller, chief: chief.id};
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+    return result;
+  });
+  assert.equal(earned.controller, earned.chief);
+  assert.deepEqual({owner: earned.owner, level: earned.level, food: earned.food}, {owner: 'caesar', level: 1, food: 8});
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#status').waitFor({state: 'hidden', timeout: 60000});
+  const earnedMarker = page.locator(`.city-marker[data-city="${earned.name}"]`);
+  assert.equal(await earnedMarker.isVisible(), false, 'Senate may not see an unreported AI village depot');
+  await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(saved.player, 'senate');
+  const earnedVillage = saved.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === earned.id);
+  assert.equal(earnedVillage.foothold.stockFood, 8);
+  assert.equal(earnedVillage.foothold.owner, 'caesar');
+  assert.equal(earnedVillage.controller, earned.chief);
   assert.deepEqual(errors, []);
-  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade and an AI materials caravan.');
+  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan and an earned generated-village depot without leaking it to the Senate view.');
 } finally { await browser.close(); }

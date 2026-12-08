@@ -26,11 +26,14 @@ try{
   return court.name[0].toUpperCase();
  });
  await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#status').waitFor({state:'hidden',timeout:60000});
  const marker=page.locator(`.city-marker[data-city="${name}"]`);
  await marker.waitFor({state:'visible'});await marker.click();
+ await page.waitForFunction(()=>document.querySelector('#command-detail')?.textContent?.includes('MICROSTATE'));
  assert.match(await page.locator('#command-detail').innerText(),/MICROSTATE/);
  for(let i=0;i<2;i++)await page.locator('#advance').click();
  await marker.click();
+ await page.waitForFunction(()=>document.querySelector('#command-detail')?.textContent?.includes('1 neighboring defense compact'));
  assert.match(await page.locator('#command-detail').innerText(),/1 neighboring defense compact/);
  await page.locator('#save').click();
  const check=()=>page.evaluate(()=>{
@@ -44,6 +47,7 @@ try{
  assert.deepEqual(saved,{year:-49,month:6,accepted:true,expires:saved.year*12+saved.month+24,reciprocal:saved.expires,owner:'senate',courtController:'generated:syria',peerController:'commagene'});
  await page.locator('#load').click();
  await marker.waitFor({state:'visible'});await marker.click();
+ await page.waitForFunction(()=>document.querySelector('#command-detail')?.textContent?.includes('1 neighboring defense compact'));
  assert.match(await page.locator('#command-detail').innerText(),/1 neighboring defense compact/);
  assert.deepEqual(await check(),saved);
  assert.deepEqual(errors,[]);
