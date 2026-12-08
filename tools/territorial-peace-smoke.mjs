@@ -50,6 +50,7 @@ try{
  await claimant.reload();await claimant.locator('#mail-open').click();await claimant.locator(`[data-mail-select="${noticeId}"]`).click();
  assert.match(await claimant.locator('.mail-letter').innerText(),/未签署放弃法理主张/);
  await claimant.locator(`[data-mail-reply="claim_protest"][data-mail-id="${noticeId}"]`).click();
+ await claimant.locator('#mail-close').click();
  await claimant.locator('#new').click();await claimant.locator('[data-slot="save"]').click();
  let claimState=await claimant.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(claimState.world.territorialClaimNotices[0].status,'protested');assert.equal(claimState.regions.find(r=>r.id==='syria').legalSovereign,'senate');
@@ -62,6 +63,7 @@ try{
  await claimant.reload();await claimant.locator('#mail-open').click();await claimant.locator(`[data-mail-select="${protestId}"]`).click();
  assert.match(await claimant.locator('.mail-letter').innerText(),/未参与的议和协议/);
  await claimant.locator(`[data-mail-reply="claim_restore"][data-mail-id="${protestId}"]`).click();
+ await claimant.locator('#mail-close').click();
  await claimant.locator('#new').click();await claimant.locator('[data-slot="save"]').click();
  claimState=await claimant.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(claimState.world.territorialClaimNotices[0].status,'restored');assert.equal(claimState.regions.find(r=>r.id==='syria').owner,'senate');
