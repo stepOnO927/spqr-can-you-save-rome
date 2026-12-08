@@ -511,6 +511,26 @@ test('a peaceful court with grain surplus skips a mill but funds one when curren
  assert.equal(shortageSite.construction?.buildingId,'grain-mill');
 });
 
+test('a wealthy peaceful AI funds an actionable low-satisfaction city before neutral-return projects',()=>{
+ const opening=treasury=>{
+  const s=newGrandGame('parthia');
+  s.wars=[];
+  s.factions.senate.treasury=treasury;
+  s.development.senate.knownMaterial.push('urban-drainage');
+  s.regions.find(r=>r.id==='roma').civicSatisfaction=20;
+  assert.ok(nationalBudget(s,'senate').projectedNet>=10);
+  assert.equal(constructionCheck(s,'senate','roma','drain').ok,true);
+  assert.ok(s.regions.some(r=>r.owner==='senate'&&constructionCheck(s,'senate',r.id,'port').ok));
+  return s;
+ };
+ const wealthy=opening(1000);
+ aiTurn(wealthy,'senate');
+ assert.equal(wealthy.regions.find(r=>r.id==='roma').construction?.buildingId,'drain');
+ const constrained=opening(150);
+ aiTurn(constrained,'senate');
+ assert.equal(constrained.regions.find(r=>r.id==='roma').construction?.buildingId,undefined);
+});
+
 test('research tree shows the current treasury runway before the player spends',()=>{
  const s=newGrandGame('caesar'),net=nationalBudget(s,'caesar').projectedNet;
  assert.ok(net<0);

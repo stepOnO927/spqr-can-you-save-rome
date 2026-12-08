@@ -1041,7 +1041,12 @@ export function aiTurn(s,owner){
           // passive income without adding a new strategic choice.
           return (b.id!=='milestone'||constructionNet<25)&&(b.id!=='workshop'||workshopSlots<WORKSHOP_FULL_RETURN_LIMIT)&&(atWar||usefulPeaceProject(site,b))&&constructionCheck(s,owner,site.id,b.id).ok&&(net>=(atWar?3:1)||financedWarWork)&&(!atWar||(b.effects.treasury||0)>=b.upkeep||frontSite(site)&&['fort','supply-depot','coastal-fort'].includes(b.id));
         })
-        .sort((a,b)=>b.net-a.net||a.b.cost-b.b.cost||a.site.id.localeCompare(b.site.id));
+        .sort((a,b)=>{
+          // In a wealthy peacetime realm, real local discontent should not
+          // sit behind every neutral-return port and administrative project.
+          const civicPriority=project=>!atWar&&f.treasury>=600&&constructionNet>=10&&(project.site.civicSatisfaction??project.site.loyalty)<55?Math.max(0,project.b.effects.loyalty||0):0;
+          return civicPriority(b)-civicPriority(a)||b.net-a.net||a.b.cost-b.b.cost||a.site.id.localeCompare(b.site.id);
+        });
       if(candidates.length)startConstruction(s,owner,candidates[0].site.id,candidates[0].b.id);
     }
     if(s.month%12===0&&f.treasury>75+civilianReserve){for(const seller of Object.keys(s.development)){
