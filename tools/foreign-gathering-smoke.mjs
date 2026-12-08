@@ -208,6 +208,29 @@ try{
  await page.locator('#save').click();
  const dynasticSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(dynasticSave.mail.events.find(e=>e.gatheringKind==='funeral').completedFamilyOccasion,'funeral');
+ const provincial=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{initializeOffices},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/office-system.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  let state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+  initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'cicero',status:'open',trust:35,nameSnapshot:['Marcus Tullius Cicero','马库斯·图利乌斯·西塞罗'],relationship:{trust:35}});
+  advanceMail(state);const letter=state.mail.messages.find(m=>m.context?.foreign===true);
+  if(letter?.context?.gatheringKind!=='provincial_visit')throw Error('player provincial visit invitation absent');
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  at(letter.arrival);advanceMail(state);
+  if(!replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('provincial visit delegate reply failed');
+  state.world.characters.lepidus.location='roma';at(letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  if(event?.completedProvincialVisit!==true)throw Error('player provincial visit did not settle');
+  state=upgradeSave(structuredClone(state));sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return event.id;
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/地方行政巡视邀请.*与任职的地方行政官共同巡视已完成/s);
+ await page.locator('#save').click();
+ const provincialSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(provincialSave.mail.events.find(e=>e.id===provincial).completedProvincialVisit,true);
  assert.deepEqual(errors,[]);
  console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');
 }finally{await browser.close()}
