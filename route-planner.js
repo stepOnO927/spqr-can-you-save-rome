@@ -16,6 +16,28 @@ for (const [from, to, type] of ROUTES) {
 const rank = {legal: 0, treaty: 1, supply_risk: 2, unconfirmed: 3, requires_transport: 4, requires_permission: 5};
 const openingSupply=new Map(REGIONS.map(region=>[region.id,region.supply]));
 
+// A snapshot of the best ration cover available from the army's own current
+// food and stocked, usable depots. Future production, convoys and foraging are
+// deliberately excluded; this is a planning estimate, not a movement gate.
+function knownRationProjection(state,army,route,staging,legs,carried,capacity){
+ const actor=army.owner,interior=new Set(route.nodes.slice(1,-1));
+ const depots=new Map(staging.filter(point=>interior.has(point.theater)&&point.depotId).map(point=>[point.theater,point.storedFood]));
+ let provisions=carried,factionFood=Math.max(0,Math.floor(state.factions[actor].food)),depotLoaded=0,homeLoaded=0,shortfall=0,firstShortage=null;
+ for(let index=0;index<legs.length;index++){
+  const leg=legs[index],source=state.regions.find(region=>region.id===route.nodes[index]);
+  if(source?.owner===actor&&provisions<capacity&&factionFood>0){
+   const load=Math.min(capacity-provisions,factionFood,Math.max(1,source.supply||1));
+   provisions+=load;factionFood-=load;homeLoaded+=load;
+  }
+  if(leg.food==null)return {status:'uncertain',shortfall,firstShortage,depotLoaded,homeLoaded};
+  if(provisions<leg.food){shortfall+=leg.food-provisions;firstShortage??=leg.theater;provisions=0}
+  else provisions-=leg.food;
+  const stock=depots.get(leg.theater)||0;
+  if(stock>0){const load=Math.min(capacity-provisions,stock);provisions+=load;depotLoaded+=load}
+ }
+ return {status:shortfall?'strained':'covered',shortfall,firstShortage,depotLoaded,homeLoaded,remaining:provisions};
+}
+
 // Trace an army back through its own held land, excluding planned future
 // stops. A foreign corridor may feed the army under a treaty, but its hidden
 // current ownership cannot be used to name a home base in the preview.
@@ -77,15 +99,16 @@ export function expeditionBrief(state,armyId,route){
   }
   if(region&&region.administrativeStatus!=='integrated')administration.push({theater:id,status:region.administrativeStatus||'unadministered'});
   const access=militaryAccessStatus(state,actor,id,reported(id));
-  const depot=(theater.localEntities||[]).find(entity=>entity.foothold?.owner===actor&&entity.foothold.level>=1&&entity.foothold.stockFood>0&&footholdConnected(state,entity.id,actor));
-  const usableDepot=depot&&access.allowed&&!['war','unconfirmed','outpost_charter'].includes(access.basis)?depot:null;
+  const depots=access.allowed&&!['war','unconfirmed','outpost_charter'].includes(access.basis)?
+   (theater.localEntities||[]).filter(entity=>entity.foothold?.owner===actor&&entity.foothold.level>=1&&entity.foothold.stockFood>0&&footholdConnected(state,entity.id,actor)):[];
+  const usableDepot=depots[0]||null;
   if(region?.administrativeStatus==='integrated'||usableDepot){
    // An owned depot in a foreign theater is a real staging asset under a
    // separate passage right. Its stock is known, but host supply capacity is
    // not; do not reveal the foreign theater's private logistics figures.
    const supply=region?armyExpeditionSupply(state,{...army,region:id,move:null}):null;
    const projectedLoad=army.men+state.armies.filter(unit=>unit.id!==army.id&&unit.owner===actor&&unit.region===id&&unit.men>0).reduce((sum,unit)=>sum+unit.men,0);
-   staging.push({theater:id,kind:usableDepot?'depot':'integrated',depotId:usableDepot?.id||null,storedFood:usableDepot?.foothold.stockFood||0,
+   staging.push({theater:id,kind:usableDepot?'depot':'integrated',depotId:usableDepot?.id||null,storedFood:depots.reduce((sum,entity)=>sum+entity.foothold.stockFood,0),
     currentSupply:supply?.status||'depot_stock',currentCapacity:region?Math.max(0,region.supply||0)*1000:null,projectedLoad});
   }
  }
@@ -108,7 +131,8 @@ export function expeditionBrief(state,armyId,route){
  const carryingCapacity=Math.ceil(army.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
  const carriedProvisions=Math.max(0,Math.min(carryingCapacity,Math.floor(Number.isFinite(army.provisions)?army.provisions:carryingCapacity)));
  const firstLegFood=marchLegs[0]?.food??null;
- const marchSupply={carriedProvisions,carryingCapacity,projectedFood,uncertainFood,projectedMonths:elapsed,legs:marchLegs};
+ const marchSupply={carriedProvisions,carryingCapacity,projectedFood,uncertainFood,projectedMonths:elapsed,legs:marchLegs,
+  knownRations:knownRationProjection(state,army,route,staging,marchLegs,carriedProvisions,carryingCapacity)};
  if(firstLegFood!==null&&carriedProvisions<firstLegFood)risk.push({theater:marchLegs[0].theater,kind:'carried_provisions'});
  for(const leg of marchLegs)if(leg.blocked)risk.push({theater:leg.theater,kind:'season_blocked'});
  for(const leg of route.legs||[]){

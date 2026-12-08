@@ -1271,7 +1271,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       &&(!Number.isFinite(lastExpeditionEnd)||now-lastExpeditionEnd>=3)){
       let ordered=false;
       for(const {r} of targets.slice(0,4)){
-        const options=planRoutes(s,a.id,r.id).routes||[];
+        // Among lawful alternatives, prefer the corridor with less projected
+        // ration exposure. A shortage is still a risk, not an automatic veto:
+        // field armies can march while underfed and pay real attrition.
+        const options=[...(planRoutes(s,a.id,r.id).routes||[])].sort((left,right)=>(left.brief?.marchSupply?.knownRations?.shortfall??Infinity)-(right.brief?.marchSupply?.knownRations?.shortfall??Infinity)||left.score-right.score);
         for(const route of options){
           if(route.nodes.length<3||route.nodes.length>6||!route.brief?.homeBase||!['legal','treaty','supply_risk'].includes(route.status)
             ||route.legs.some(leg=>!['legal','treaty'].includes(leg.status))

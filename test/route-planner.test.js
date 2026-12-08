@@ -82,6 +82,27 @@ test('expedition brief forecasts real march food without inventing a supply refi
  assert.equal(state.factions.caesar.food,newGame('caesar').factions.caesar.food,'a forecast must not spend faction food');
 });
 
+test('a foreign leased depot changes the full-route ration exposure only while it has usable stock',()=>{
+ const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+ state.wars=[];army.men=6000;army.provisions=17;
+ const narbo=state.regions.find(region=>region.id==='narbo');
+ narbo.owner='senate';narbo.legalSovereign='senate';narbo.administrativeStatus='integrated';
+ state.relations['caesar:senate']=70;
+ assert.equal(proposeAgreement(state,'caesar','senate','military_access',{access:{permittedParty:'caesar',permittedTerritories:['narbo']}}).ok,true);
+ const town=narbo.localEntities.find(entity=>entity.id==='massilia');
+ town.access.caesar=state.year*12+state.month+20;
+ town.foothold={owner:'caesar',level:1,stockFood:12,project:null};
+ const compare=()=>planRoutes(state,army.id,'gaul').routes.find(route=>route.nodes.join(':')==='cisalpine:narbo:gaul').brief;
+ const foodBefore=state.factions.caesar.food,stockBefore=town.foothold.stockFood;
+ const stocked=compare();
+ assert.equal(stocked.staging.find(point=>point.theater==='narbo').currentCapacity,null,'foreign host capacity stays hidden');
+ assert.deepEqual([stocked.marchSupply.knownRations.status,stocked.marchSupply.knownRations.depotLoaded,stocked.marchSupply.knownRations.remaining],['covered',12,2]);
+ assert.equal(state.factions.caesar.food,foodBefore);assert.equal(town.foothold.stockFood,stockBefore,'a route estimate reserves no food');
+ town.foothold.stockFood=0;
+ const empty=compare().marchSupply.knownRations;
+ assert.deepEqual([empty.status,empty.firstShortage,empty.shortfall],['strained','gaul',10]);
+});
+
 test('staging brief checks the army against current own capacity and recomputes after a change',()=>{
  const state=newGame('caesar'),narbo=state.regions.find(region=>region.id==='narbo');
  narbo.owner='caesar';narbo.administrativeStatus='integrated';narbo.supply=1;

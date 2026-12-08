@@ -80,6 +80,9 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
         const march=brief.marchSupply;
         if(march){
           line(zh?'随军口粮':'Carried march provisions',zh?`${march.carriedProvisions} / ${march.carryingCapacity}；按当前军力、路线及预计季节，全程约需 ${march.projectedFood}${march.uncertainFood?' 以上':''} 粮、${march.projectedMonths} 个月。每段出发时仍可补给，天气与战况可能改变需求。`:`${march.carriedProvisions} / ${march.carryingCapacity}; current troop strength, route and projected seasons suggest ${march.projectedFood}${march.uncertainFood?' or more':''} food over ${march.projectedMonths} months. Resupply may be available before each leg; weather and combat can change demand.`);
+          const known=march.knownRations;
+          if(known?.status==='strained')line(zh?'逐段口粮缺口':'Leg-by-leg ration gap',zh?`按当前本方粮食、路线及已存仓库估算，即使每个仓库都在抵达时自动装粮，仍约缺 ${known.shortfall} 粮；首次缺口在前往${name(known.firstShortage)}时。仓库库存、天气和战况可能变化。`:`With current own food and known depot stores, even auto-loading at every stocked stop leaves about ${known.shortfall} food short; the first gap is before ${name(known.firstShortage)}. Stores, weather and combat may change.`);
+          else if(known?.status==='covered'&&known.depotLoaded>0)line(zh?'沿线仓库估算':'Route depot estimate',zh?`若所有已存仓库均设为抵达自动装粮，预计可装 ${known.depotLoaded} 粮并覆盖这些路段；实际库存及需求可能变化。`:`Auto-loading at every stocked own depot could add ${known.depotLoaded} food and cover these estimated legs; actual stock and demand may change.`);
           line(zh?'逐段口粮估算':'Food by march leg',march.legs.map(leg=>`${name(leg.theater)} · ${leg.food??(zh?'季节阻断':'seasonally blocked')} ${leg.food===null?'':zh?'粮':'food'} / ${leg.months}${zh?'个月':' months'}${leg.weather?` · ${leg.weather}`:''}`).join(' → '));
           const features=march.legs.flatMap(leg=>{
             const detail=[];
