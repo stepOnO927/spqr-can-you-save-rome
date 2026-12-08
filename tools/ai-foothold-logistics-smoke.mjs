@@ -185,6 +185,46 @@ try {
   assert.equal(earnedVillage.foothold.stockFood, 8);
   assert.equal(earnedVillage.foothold.owner, 'caesar');
   assert.equal(earnedVillage.controller, earned.chief);
+
+  await page.evaluate(async () => {
+    const {newGame} = await import('/engine.js?v=world-main-merge-1');
+    const {generateOpeningLocalPolities} = await import('/local-polities.js');
+    const {proposeAgreement} = await import('/agreements.js?v=world-main-merge-1');
+    const {observeControl} = await import('/control-intelligence.js?v=world-main-merge-1');
+    const state = newGame('senate');state.wars = [];state.difficulty = 'expert';state.month = 4;
+    generateOpeningLocalPolities(state, 'expert', 5);
+    const army = state.armies.find(unit => unit.id === 'xiii');
+    army.region = 'anatolia';army.move = null;army.provisions = 2;army.morale = 85;
+    const syria = state.regions.find(region => region.id === 'syria');
+    syria.owner = 'senate';syria.legalSovereign = 'senate';syria.administrativeStatus = 'integrated';
+    const anatolia = state.regions.find(region => region.id === 'anatolia');
+    anatolia.owner = 'caesar';anatolia.legalSovereign = 'caesar';anatolia.administrativeStatus = 'integrated';
+    for (const [host, theaters] of [['senate', ['anatolia']], ['galatia', ['galatia']], ['armenia', ['armenia']], ['parthia', ['parthia', 'media']]]) {
+      state.relations[['caesar', host].sort().join(':')] = 70;
+      if (!proposeAgreement(state, 'caesar', host, 'military_access', {access: {permittedParty: 'caesar', permittedTerritories: theaters}}).ok) throw Error(`Treaty setup failed: ${host}`);
+    }
+    for (const [theater, food] of [['anatolia', 10], ['galatia', 10], ['armenia', 8]]) {
+      const site = state.regions.find(region => region.id === theater).localEntities.find(entity => entity.id === `generated:${theater}`);
+      site.access.caesar = state.year * 12 + state.month + 20;
+      site.foothold = {owner: 'caesar', level: 1, stockFood: food, project: null};
+    }
+    state.wars = [['caesar', 'parthia']];
+    observeControl(state);
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  });
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#status').waitFor({state: 'hidden', timeout: 60000});
+  await page.locator('#advance').click();
+  await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  const departureArmy = saved.armies.find(unit => unit.id === 'xiii');
+  assert.deepEqual(departureArmy.expedition?.nodes, ['anatolia', 'galatia', 'armenia', 'parthia']);
+  assert.deepEqual(departureArmy.expedition.stagingAutoLoad, ['galatia', 'armenia']);
+  assert.equal(departureArmy.provisions, 11);
+  for (const [theater, food] of [['anatolia', 1], ['galatia', 10], ['armenia', 8]]) {
+    const site = saved.regions.find(region => region.id === theater).localEntities.find(entity => entity.id === `generated:${theater}`);
+    assert.equal(site.foothold.stockFood, food);
+  }
   assert.deepEqual(errors, []);
-  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan and an earned generated-village depot without leaking it to the Senate view.');
+  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan, an earned hidden village depot and a paid 9-food AI expedition departure load.');
 } finally { await browser.close(); }
