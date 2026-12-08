@@ -22,6 +22,10 @@ import {earnedEpithets,legendName} from './legend.js?v=world-main-merge-1';
 import {answerCoalitionAidRequest,COALITION_AID} from './coalition-assistance.js?v=world-main-merge-1';
 import {peaceTermsText,peaceTitleTermsText,peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
 import {closeKin} from './social-kinship.js';
+import {personTravelRoute} from './person-travel-route.js';
+import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {recordBrokenVisit,reconcileVisit} from './social-obligations.js';
+import {officeOf} from './office-system.js?v=world-main-merge-1';
 
 const monthIndex = (year, month) => year * 12 + month;
 const pair = (a, b) => [a, b].sort().join(':');
@@ -1053,17 +1057,29 @@ export function advanceMail(s, actions = {}) {
     event.status=hostPresent&&guestPresent&&host.id!==participant.id&&(!foreign||!atWar(s,s.player,hostFaction))?'held':'missed';
     // The host can remember an unmet promise only after the acceptance reached
     // that court. A lost reply, absent host, or intervening war is not a snub.
-    if(foreign&&event.status==='missed'&&hostPresent&&!guestPresent&&!atWar(s,s.player,hostFaction)&&
+    const healthyAbsent=foreign&&event.status==='missed'&&hostPresent&&!guestPresent&&participant?.alive&&!participant.missing&&
+      participant.faction===s.player&&!participant.travel&&participant.location!==event.venue&&
+      !['seriously_ill','dying','deceased','incapacitated'].includes(participant.health)&&
+      !officeOf(s,s.player,participant.id)&&
+      !(s.armies||[]).some(army=>army.characterId===participant.id&&army.move);
+    const returnRoute=healthyAbsent?personTravelRoute(s,participant,s.player,event.venue,'diplomatic'):null;
+    const openRoute=returnRoute?.legs.every(leg=>{
+      const owner=s.regions.find(region=>region.id===leg.to)?.owner;
+      return nonMilitaryAccessStatus(s,s.player,leg.to,owner,'diplomatic').allowed;
+    });
+    if(healthyAbsent&&returnRoute&&openRoute&&!atWar(s,s.player,hostFaction)&&
       ['accept','representative','private_meeting'].includes(original?.responses?.[0]?.choice)&&
       mail.messages.some(reply=>reply.context?.replyTo===event.letterId&&reply.senderFaction===s.player&&reply.recipient===hostFaction&&reply.delivery==='received')){
       event.noShow='guest';
       rememberPersonalEvent(s,host.id,s.player,'unmet_gathering_commitment',-2);
+      recordBrokenVisit(s,host.id,participant.id);
       const contact=s.world.cursus?.contacts?.findLast(c=>c.actor===s.player&&c.target===hostFaction&&c.id===host.id&&c.status==='open');
       if(contact){contact.relationship||={trust:contact.trust||0};contact.relationship.grievances=Math.min(100,(contact.relationship.grievances||0)+8)}
     }
     if(event.status==='held'){
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
       bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
+      reconcileVisit(s,event.hostId,participant.id);
       event.attendedCourtGuests=(event.courtGuests||[]).filter(row=>row?.id!==host.id&&row.id!==participant.id&&presentAtGathering(s,s.world.characters[row.id],event.venue,hostFaction)).map(row=>row.id);
       event.introducedFamilyGuests=foreign&&event.gatheringKind==='family_introduction'&&!event.privateMeeting?
         event.attendedCourtGuests.filter(id=>closeKin(s,host.id,id)):[];
