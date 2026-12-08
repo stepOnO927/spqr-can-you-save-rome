@@ -23,7 +23,7 @@ import {mediateCourtDispute} from '../character-system.js?v=86';
 import {nationalBudget} from '../national-budget.js?v=70';
 import {budgetHtml} from '../budget-ui.js?v=74';
 import republicanRoads from '../republican-roads.js?v=1';
-import {physicalStyle,earlyTerrainRegions} from './physical-style.js?v=80';
+import {physicalStyle,earlyTerrainRegions} from './physical-style.js?v=81';
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=2';
 import {physicalLabels} from './physical-labels.js?v=19';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
