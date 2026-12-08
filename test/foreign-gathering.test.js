@@ -12,6 +12,8 @@ import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-m
 import {checkAgreement} from '../agreements.js';
 import {advanceLegend,earnedEpithets,legendDossier,legendName} from '../legend.js';
 import {createFictionalPerson} from '../dynasties.js';
+import {personalGrievance} from '../social-obligations.js';
+import {initializeOffices} from '../office-system.js';
 
 const at=(state,index)=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
 function invited(year=null,{merchant=false}={}){
@@ -333,6 +335,7 @@ test('an accepted but unattended foreign gathering becomes a remembered unmet co
  assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
  const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra');
  assert.equal(contact.relationship.grievances,8);
+ assert.equal(personalGrievance(state,'cleopatra','caesar'),8);
  assert.ok(cooperationReplyChance(contact.relationship,'diplomatic',50)<cooperationReplyChance({...contact.relationship,grievances:0},'diplomatic',50));
  assert.deepEqual(visibleContactExperiences(state).filter(row=>row.id==='cleopatra').map(row=>[row.sympathy,row.strain]),[[0,8]]);
  advanceMail(state);assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
@@ -340,21 +343,27 @@ test('an accepted but unattended foreign gathering becomes a remembered unmet co
  assert.equal(state.mail.events.find(e=>e.letterId===letter.id).noShow,'guest');
  assert.ok(politicalMemoryAdjustment(state,'egypt','caesar')<-1);
  assert.equal(state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.grievances,8);
+ assert.equal(personalGrievance(state,'cleopatra','caesar'),8);
 });
 
-test('a lost acceptance, absent host, or war cannot create a no-show grievance',()=>{
- for(const cause of ['lost_reply','host_absent','war']){
+test('a lost acceptance, absent host, war, illness, duty, unfinished trip or blocked passage is not a broken promise',()=>{
+ for(const cause of ['lost_reply','host_absent','war','ill','office','traveling','closed']){
   const {state,letter}=invited();
   assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
   const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);reply.courierRisk=cause==='lost_reply'?1:0;
   at(state,reply.arrival);advanceMail(state);
   if(cause==='host_absent')state.world.characters.cleopatra.location='egyptUpper';
   if(cause==='war')state.wars.push(['caesar','egypt']);
+  if(cause==='ill')state.world.characters.lepidus.health='seriously_ill';
+  if(cause==='office')initializeOffices(state).caesar.finance='lepidus';
+  if(cause==='traveling')state.world.characters.lepidus.travel={destination:'egypt',legs:[{to:'egypt',months:12}],remaining:12,purpose:'diplomatic'};
+  if(cause==='closed')state.borderPolicies.egypt.diplomatic='closed';
   at(state,letter.context.date);advanceMail(state);
   const event=state.mail.events.find(e=>e.letterId===letter.id);
   assert.equal(event.status,'missed',cause);
   assert.equal(event.noShow,undefined,cause);
   assert.equal((state.world.politicalMemories||[]).filter(m=>m.kind==='unmet_gathering_commitment').length,0,cause);
   assert.equal(state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.grievances??0,0,cause);
+  assert.equal(personalGrievance(state,'cleopatra','lepidus'),0,cause);
  }
 });

@@ -8,6 +8,7 @@ import {personalMemoryAdjustment} from '../political-memory.js';
 import {visibleSocialLinks} from '../map-lab/social-network.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {earnedEpithets} from '../legend.js';
+import {personalGrievance} from '../social-obligations.js';
 
 const date=s=>s.year*12+s.month;
 const next=s=>{if(++s.month>12){s.month=1;s.year++}advancePersonalDiplomacy(s);advanceAiSocialGatherings(s)};
@@ -226,12 +227,37 @@ test('an accepted AI invitation abandoned by a healthy visitor leaves only the h
  assert.equal(event.status,'missed');assert.equal(event.noShow,'guest');
  assert.ok(personalMemoryAdjustment(s,event.hostId,event.actor)<0);
  assert.equal(contact.relationship.grievances,8);
+ assert.equal(personalGrievance(s,event.hostId,event.guestId),8);
  assert.equal(personalMemoryAdjustment(s,event.guestId,event.target),0);
  assert.equal(s.world.personalRelations[[event.hostId,event.guestId].sort().join(':')]?.meetings,undefined);
  assert.ok(!visibleSocialLinks(s).some(link=>link.from===event.hostId||link.to===event.hostId));
  const loaded=upgradeSave(structuredClone(s));
  assert.equal(loaded.world.aiSocialGatherings.find(row=>row.id===event.id).noShow,'guest');
+ assert.equal(personalGrievance(loaded,event.hostId,event.guestId),8);
  assert.ok(personalMemoryAdjustment(loaded,event.hostId,event.actor)<0);
+});
+
+test('a host remembers a broken visit personally but national interests can still permit a later invitation',()=>{
+ const {s,event}=acceptedInvitation(),visitor=s.world.characters[event.guestId];
+ delete visitor.travel;visitor.location='africa';
+ while(date(s)<event.date)next(s);
+ assert.equal(personalGrievance(s,event.hostId,event.guestId),8);
+ const retry=relation=>{
+  const copy=upgradeSave(structuredClone(s));
+  copy.relations['numidia:senate']=relation;
+  const invitation={...event,id:`${event.id}:retry`,sentYear:copy.year,sentMonth:copy.month,replyAt:date(copy)+1,
+   date:date(copy)+10,status:'inviting',travelCost:0,invitationCost:2};
+  delete invitation.noShow;delete invitation.resolved;
+  copy.world.aiSocialGatherings.push(invitation);
+  next(copy);
+  return {copy,invitation};
+ };
+ assert.equal(retry(0).invitation.status,'declined');
+ const {copy,invitation}=retry(30);
+ assert.equal(invitation.status,'scheduled');
+ while(date(copy)<invitation.date)next(copy);
+ assert.equal(invitation.status,'held');
+ assert.equal(personalGrievance(copy,invitation.hostId,invitation.guestId),6);
 });
 
 test('host absence, war, blocked passage, illness and unfinished travel cannot become an AI no-show grievance',()=>{
@@ -245,6 +271,7 @@ test('host absence, war, blocked passage, illness and unfinished travel cannot b
   if(cause==='ill')visitor.health='seriously_ill';
   while(date(s)<event.date)next(s);
   assert.equal(event.status,'missed',cause);assert.equal(event.noShow,undefined,cause);
+  assert.equal(personalGrievance(s,event.hostId,event.guestId),0,cause);
   assert.equal(personalMemoryAdjustment(s,event.hostId,event.actor),0,cause);
  }
 });

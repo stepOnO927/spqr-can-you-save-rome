@@ -7,6 +7,7 @@ import {CHARACTER_CATALOG,ageRange} from './characters.js?v=world-main-merge-1';
 import {visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
 import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 import {closeKin} from './social-kinship.js';
+import {personalGrievance,recordBrokenVisit,reconcileVisit} from './social-obligations.js';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -102,6 +103,7 @@ function settle(s,event){
   if(noShow){
    event.noShow='guest';
    rememberPersonalEvent(s,event.hostId,event.actor,'unmet_gathering_commitment',-2);
+   recordBrokenVisit(s,event.hostId,event.guestId);
    const contact=s.world.cursus?.contacts?.findLast(row=>row.actor===event.target&&row.target===event.actor&&row.id===event.guestId&&row.status==='open');
    if(contact){contact.relationship||={trust:contact.trust||0};contact.relationship.grievances=Math.min(100,(contact.relationship.grievances||0)+8)}
   }
@@ -125,6 +127,7 @@ function settle(s,event){
  if(event.outcome.professionalDelta)bond.professional=Math.min(100,(bond.professional||0)+event.outcome.professionalDelta);
  if(event.outcome.respectDelta)bond.respect=Math.min(100,(bond.respect||0)+event.outcome.respectDelta);
  bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
+ reconcileVisit(s,event.hostId,event.guestId);
  const diplomatic=pair(event.actor,event.target);s.relations[diplomatic]=Math.max(-100,Math.min(100,(s.relations[diplomatic]||0)+1));
  rememberPersonalEvent(s,event.hostId,event.actor,'shared_gathering',1);
  rememberPersonalEvent(s,event.guestId,event.target,'shared_gathering',1);
@@ -209,7 +212,7 @@ function resolveInvitation(s,event){
  const reached=host?.alive&&!host.missing&&host.faction===event.target&&venue&&
   reportedControl(s,event.actor,venue)?.owner===event.target&&present(s,event.hostId,venue,event.target);
  if(!reached){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
- const willing=!atWar(s,event.actor,event.target)&&knownRelation(s,event.target,event.actor)>=0&&
+ const willing=!atWar(s,event.actor,event.target)&&knownRelation(s,event.target,event.actor)>=Math.min(20,Math.ceil(personalGrievance(s,event.hostId,event.guestId)/2))&&
   s.factions[event.target]?.stability>=30&&s.factions[event.target].treasury>=2&&s.factions[event.target].food>=1;
  if(!willing){event.status='declined';event.resolved={year:s.year,month:s.month};return}
  const route=previewPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});

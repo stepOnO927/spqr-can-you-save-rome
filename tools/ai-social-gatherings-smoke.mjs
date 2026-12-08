@@ -59,6 +59,7 @@ try{
  const missed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  const noShow=missed.world.aiSocialGatherings.find(row=>row.id===invitation.id);
  assert.equal(noShow.status,'missed');assert.equal(noShow.noShow,'guest');
+ assert.equal(missed.world.personalRelations[[invitation.hostId,invitation.guestId].sort().join(':')].grievances,8);
  assert.ok(missed.world.politicalMemories.some(row=>row.person===invitation.hostId&&row.subject===invitation.actor&&row.kind==='unmet_gathering_commitment'));
  await page.locator('#social-network').click();
  assert.ok(!(await page.locator('#command-detail').innerText()).includes(invitation.hostName[0]),'an AI grievance is not public player intelligence');
