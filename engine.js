@@ -1460,9 +1460,18 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const threats=[...new Set(reportedNeighbors().map(r=>r.owner))].filter(id=>id!==owner&&id!=='rebels'&&s.factions[id]&&(coalitionInterest(s,owner,id,estimatedStrength).interested||diplomatic&&coalitionPoliticalInterest(s,owner,id).interested));
     for(const threat of threats){
       const known=new Set([...reportedNeighbors().map(x=>x.owner),...reportedDiplomacy(s,owner).filter(x=>x.status==='active'&&x.parties.includes(owner)).flatMap(x=>x.parties)]);
-      const partners=PLAYABLE.filter(id=>s.factions[id]&&known.has(id)&&id!==owner&&id!==threat&&(autoplayPlayer||id!==s.player)&&relation(s,owner,id)>=15).sort((a,b)=>relation(s,owner,b)-relation(s,owner,a)||a.localeCompare(b)).slice(0,2);
-      const kind=diplomatic&&coalitionPoliticalInterest(s,owner,threat).interested?(['hard','expert'].includes(level)&&f.treasury>75&&partners.every(id=>relation(s,owner,id)>=30)?'confederal':['hard','expert'].includes(level)&&f.legitimacy>=85&&partners.every(id=>relation(s,owner,id)>=35)?'federal':'political'):['hard','expert'].includes(level)&&s.world.strategicPlans?.[owner]?.goal==='campaign'&&coalitionOffensiveInterest(s,owner,threat,estimatedStrength).interested?'offensive':'defensive';
-      if(partners.length===2&&sendCoalitionInvitation(s,owner,partners,threat,{autoplayPlayer,kind}).ok)break;
+      const prospects=PLAYABLE.filter(id=>s.factions[id]&&known.has(id)&&id!==owner&&id!==threat&&(autoplayPlayer||id!==s.player)&&relation(s,owner,id)>=15).sort((a,b)=>relation(s,owner,b)-relation(s,owner,a)||a.localeCompare(b));
+      let sent=false;
+      for(let i=0;i<prospects.length-1&&!sent;i++)for(let j=i+1;j<prospects.length;j++){
+        const partners=[prospects[i],prospects[j]],roster=[...partners].sort().join(':');
+        // The initiating court knows that this exact roster declined or went
+        // unanswered. It does not inspect a foreign treasury to infer why.
+        const recentFailure=(s.world.coalitionInvitations||[]).some(x=>x.leader===owner&&x.target===threat&&[...(x.members||[])].sort().join(':')===roster&&['refused','no_reply','lapsed'].includes(x.status)&&x.sent&&s.year*12+s.month-(x.sent.year*12+x.sent.month)<(x.status==='no_reply'?12:24));
+        if(recentFailure)continue;
+        const kind=diplomatic&&coalitionPoliticalInterest(s,owner,threat).interested?(['hard','expert'].includes(level)&&f.treasury>75&&partners.every(id=>relation(s,owner,id)>=30)?'confederal':['hard','expert'].includes(level)&&f.legitimacy>=85&&partners.every(id=>relation(s,owner,id)>=35)?'federal':'political'):['hard','expert'].includes(level)&&s.world.strategicPlans?.[owner]?.goal==='campaign'&&coalitionOffensiveInterest(s,owner,threat,estimatedStrength).interested?'offensive':'defensive';
+        if(sendCoalitionInvitation(s,owner,partners,threat,{autoplayPlayer,kind}).ok){sent=true;break}
+      }
+      if(sent)break;
     }
   }
   // Ask one known partner to consider the sender's existing war. Sending
