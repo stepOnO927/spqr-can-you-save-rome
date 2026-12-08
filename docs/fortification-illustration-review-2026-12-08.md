@@ -1,0 +1,11 @@
+# Field and harbor fortification illustrations — 8 December 2026
+
+The 33-building contact sheet showed that **Fortification Planning / Fortification** and **Coastal Fortification** used the same crenellated stone-wall language. That visual contradicted the narrower examples in their own encyclopedia cards: the former cites Caesar's Alesia fieldworks, and the latter cites the Brundisium harbor closure in *Civil Wars* 1.25–26. The cards already distinguish the maintained game buildings from those ancient episodes; the illustrations did not.
+
+The research and local-fort drawing now shows a timber watch position, stakes on an earth rampart and a ditch, without masonry blocks or castle crenels. The coastal drawing now shows a low pier/raft, support timbers and a small raised defensive tower over water. Both are **original schematic game art**, not archaeological reconstructions of a specific structure. They retain the same card/building IDs, effects, prices and save data.
+
+Evidence: [MuséoParc Alésia's archaeological account](https://alesia.com/archeologie/) describes traced Roman camp and defensive works, including a towered wooden gate and ditch. [Caesar, *Civil Wars* 1.25–26](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html) describes piers, rafts and raised towers at Brundisium, followed by Pompey's towered ships attacking them. Neither citation supplies the game's permanent local fort form or numerical defense bonus.
+
+The [new 33-building contact sheet](images/building-art-contact-sheet-2026-12-08.png) was rendered and inspected at the same scale as the [prior sheet](images/building-art-contact-sheet-2026-12-07.png). Remaining illustration authentication covers the other subjects and finer regional/period differences. This pass fixes two specifically misleading silhouettes, not the whole catalog.
+
+Browser verification: `node tools/development-tree-review.mjs` passed at desktop and 390-pixel width on the playable campaign screen, including all 34 material and 50 idea nodes, 33 distinct building drawings and English/Chinese navigation. `node tools/development-reference-browser-smoke.mjs` passed the detailed atlas's bilingual desktop/390-pixel encyclopedia with zero page exceptions or missing assets. The new contact sheet confirms the two edited silhouettes at their actual card size.

@@ -6,6 +6,8 @@ The review caught a generic house for `public-works` and a roofed facade for `pu
 
 On 5 December, a 15-card maritime contact sheet exposed one stale cue: after `naval-engineering-education` was renamed **Shipwright Refit Practice**, its old tablet drawing resembled Maritime Administration and no longer represented hull work. Its drawing now shows a hull under repair with two hand tools and plank seams. The stable card ID remains for saves. This is interpretive game art, not a reconstruction of a documented shipyard scene.
 
+On 8 December, a fresh 33-building sheet showed stone castle-like crenels on both the Fortification and Coastal Fortification drawings, despite their Alesia and Brundisium fieldwork examples. The research/building fort drawing now uses stakes, rampart, ditch and lookout; the harbor work uses a pier/raft and tower. [The passage and image review](fortification-illustration-review-2026-12-08.md) records the limits. These remain interpretive drawings, not authenticated finds.
+
 ## Material inventions (34)
 
 | Card | Visible cue | Review |
@@ -13,7 +15,7 @@ On 5 December, a 15-card maritime contact sheet exposed one stale cue: after `na
 | `roadmaking` | Receding paved route | Clear |
 | `water-control` | Channel and flowing water | Clear |
 | `barracks-design` | Simple barrack building | Clear |
-| `stone-fortification` | Crenellated wall | Clear |
+| `stone-fortification` | Timber fieldwork, rampart and ditch | Corrected |
 | `quarrying` | Pick against rock face | Clear |
 | `metal-extraction` | Mining pick | Clear |
 | `grain-storage` | Enclosed grain store | Clear |

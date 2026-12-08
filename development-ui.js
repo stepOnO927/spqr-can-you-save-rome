@@ -4,7 +4,7 @@ import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity} from './local-society.js?v=12';
-import {techIllustration,buildingIllustration} from './tech-art.js?v=31';
+import {techIllustration,buildingIllustration} from './tech-art.js?v=32';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=70';
 import {grandSeaDestinations} from './grand-map-data.js?v=15';
 import {merchantShipmentCapacity} from './naval.js?v=120';

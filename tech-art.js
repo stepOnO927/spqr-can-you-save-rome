@@ -4,7 +4,7 @@ const drawings={
  'roadmaking':'M8 53L24 10h16l16 43zM21 20h22M17 31h30M12 43h40M32 10v10m6 0v11m-13 0v12m15 0v10',
  'water-control':'M8 15h48M16 15v23q0 12 16 12t16-12V15M7 39q7-6 14 0t14 0t14 0t14 0',
  'barracks-design':'M8 49h48M13 49V24l19-12 19 12v25M23 49V31h18v18M10 24l22-14 22 14',
- 'stone-fortification':'M7 51h50V20h-8v-8h-8v8H23v-8h-8v8H7zM25 51V34h14v17',
+ 'stone-fortification':'M7 50h50M11 46l5-7h32l5 7M15 39V23l4-6 4 6v16m18 0V23l4-6 4 6v16M27 39V20h10v19M25 20h14M30 20v-8h4v8M8 55l8 4 8-4 8 4 8-4 8 4 8-4',
  'quarrying':'M8 49l10-27 13 4 8-14 17 37zM17 37l14-11m9-14-5 18m-12 19 8-23',
  'metal-extraction':'M12 45l35-33m-6-3 12 12M16 44l-6 8m28-39q9-7 17-1M18 54h34',
  'grain-storage':'M14 51V20l18-11 18 11v31zM14 27h36M25 51V32h14v19M30 36l-3 6 5 6 5-6-3-6',
@@ -98,7 +98,7 @@ export function techIllustration(item){
 // drawing; the other entries keep that family's recognizable physical form.
 const buildingDrawings={
  'naval-depot':'M8 52h48M13 48V22l19-11 19 11v26M18 28h28M22 34h8v11h-8zm13 0h8v11h-8zM32 11v36M10 55q11-5 22 0t22 0',
- 'coastal-fort':'M7 52h50M12 47V23h8v-8h8v8h8v-8h8v8h8v24M22 47V34h20v13M8 55q8-4 16 0t16 0t16 0',
+ 'coastal-fort':'M7 50h50M8 39h38l8 8H10zM13 39V26m10 13V26m10 13V26m10 13V26M9 26h39M21 26V13h15v13M18 13h21M24 19h9M8 55q8-4 16 0t16 0t16 0',
  'naval-training':'M8 51h48M13 43q19 9 38 0l-6 8H19zM17 27l9 17m2-22 5 22m6-22 8 22M15 21h34M32 21V9M24 14h16'
 };
 export function buildingIllustration(building){
