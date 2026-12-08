@@ -25,6 +25,21 @@ const organizationMembers=s=>[
  ...(s.world?.commercialLeagues||[]).map(row=>['commercial',row.id,row.parties]),
  ...(s.world?.culturalLeagues||[]).map(row=>['cultural',row.id,row.parties])
 ];
+const activeOrganizations=s=>[
+ ...(s.coalitions||[]),
+ ...(s.world?.commercialLeagues||[]),
+ ...(s.world?.culturalLeagues||[])
+].filter(row=>row.status==='active'&&row.parties?.length>=2);
+const worldActivity=s=>({
+ activeSubjects:(s.agreements||[]).filter(row=>row.status==='active'&&['protectorate','client_kingdom','puppet_government'].includes(row.type)).length,
+ activeAccess:(s.agreements||[]).filter(row=>row.status==='active'&&row.type==='military_access').length,
+ activeOrganizations:activeOrganizations(s).length,
+ organizationInvitations:(s.world.coalitionInvitations||[]).length+(s.world.commercialLeagueOffers||[]).length+(s.world.culturalLeagueOffers||[]).length,
+ organizationsFormed:(s.coalitions||[]).length+(s.world.commercialLeagues||[]).length+(s.world.culturalLeagues||[]).length,
+ stockedFootholds:entities(s).filter(entity=>entity.foothold?.level>=1&&entity.foothold.stockFood>0).length,
+ discoveredCommunities:Object.values(s.localDiscovery||{}).reduce((total,records)=>total+Object.keys(records||{}).length,0),
+ heldAiGatherings:(s.world.aiSocialGatherings||[]).filter(event=>event.status==='held').length
+});
 
 function checkRouteGraph(s){
  const ids=new Set(s.regions.map(region=>region.id)),neighbors=new Map([...ids].map(id=>[id,new Set()]));
@@ -43,9 +58,10 @@ function roman(mode,seed){
  assert.ok(openingPolities.length>=band[0]&&openingPolities.length<=band[1],`${mode} generated count is outside its difficulty band`);
  assert.equal(openingPolities.length,s.world.localGeneration.count);
  checkRouteGraph(s);fatalFree(s);
- let maxFactions=openingFactions.length,ownerChanges=0,peakTickMs=0;
+ let maxFactions=openingFactions.length,ownerChanges=0,peakTickMs=0,totalTickMs=0;
+ const activityPeaks=Object.fromEntries(Object.keys(worldActivity(s)).map(key=>[key,0]));
  for(let month=1;month<=120;month++){
-  const before=date(s),start=performance.now();tick(s,{autoplayPlayer:true});peakTickMs=Math.max(peakTickMs,performance.now()-start);
+  const before=date(s),start=performance.now();tick(s,{autoplayPlayer:true});const elapsed=performance.now()-start;peakTickMs=Math.max(peakTickMs,elapsed);totalTickMs+=elapsed;
   assert.equal(date(s),before+1,`${mode} month ${month} did not advance`);
   stableIds(openingRegions,s.regions.map(region=>region.id),'main theater IDs');
   stableIds(openingPolities,polities(s).map(entity=>entity.id),'seeded small-polity IDs');
@@ -54,7 +70,8 @@ function roman(mode,seed){
   for(const region of s.regions){if(owners.get(region.id)!==region.owner)ownerChanges++;owners.set(region.id,region.owner)}
   for(const row of organizationMembers(s)){assert.ok(Array.isArray(row[2]),`${row[0]} ${row[1]} lost its roster`);unique(row[2],`${row[0]} ${row[1]} members`)}
   for(const [actor,plan] of Object.entries(s.world.multipolarPlans||{})){if(plan.opportunities)courtReviews.add(actor);if(plan.lastAction)actions.add(plan.lastAction.kind)}
-  if(month%12===0)fatalFree(s);
+  for(const [key,value] of Object.entries(worldActivity(s)))activityPeaks[key]=Math.max(activityPeaks[key],value);
+  fatalFree(s);
   if(month===60){s=upgradeSave(structuredClone(s));stableIds(openingPolities,polities(s).map(entity=>entity.id),'reloaded small-polity IDs');fatalFree(s)}
  }
  s=upgradeSave(structuredClone(s));fatalFree(s);checkRouteGraph(s);
@@ -65,30 +82,35 @@ function roman(mode,seed){
  assert.ok(maxFactions<=openingFactions.length+strongmen+4,'uncontrolled faction multiplication in ten years');
  assert.ok(changedVillages>0,'no village population changed in ten years');
  assert.ok(courtReviews.size>0,'no autonomous court reviewed a strategic opportunity');
+ const organizationOutcomes={};
+ for(const offer of [...(s.world.coalitionInvitations||[]),...(s.world.commercialLeagueOffers||[]),...(s.world.culturalLeagueOffers||[])])organizationOutcomes[offer.status]=(organizationOutcomes[offer.status]||0)+1;
  return {mode,seed,months:120,generatedPolities:openingPolities.length,openingFactions:openingFactions.length,maxFactions,
   villages:openingVillagePopulation.size,changedVillages,ownerChanges,courtsReviewed:courtReviews.size,strategicActions:[...actions].sort(),
-  heldAiGatherings:(s.world.aiSocialGatherings||[]).filter(event=>event.status==='held').length,
-  organizations:organizationMembers(s).length,peakTickMs:+peakTickMs.toFixed(1)};
+  activityPeaks,organizationOutcomes,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
 }
 
 function han(seed){
  let s=newHanGame('han',{seed});const openingRegions=s.regions.map(region=>region.id),openingFactions=Object.keys(s.factions),openingPersons=Object.keys(s.persons).length;
- fatalFree(s,'han');let maxFactions=openingFactions.length,peakTickMs=0;
+ fatalFree(s,'han');let maxFactions=openingFactions.length,peakTickMs=0,totalTickMs=0;
  for(let month=1;month<=120;month++){
-  const before=date(s),start=performance.now();tickHan(s);peakTickMs=Math.max(peakTickMs,performance.now()-start);
+  const before=date(s),start=performance.now();tickHan(s);const elapsed=performance.now()-start;peakTickMs=Math.max(peakTickMs,elapsed);totalTickMs+=elapsed;
   assert.equal(date(s),before+1,`Han month ${month} did not advance`);
   stableIds(openingRegions,s.regions.map(region=>region.id),'Han region IDs');
   maxFactions=Math.max(maxFactions,Object.keys(s.factions).length);
-  if(month%12===0)fatalFree(s,'han');
+  if(s.throne.orthodox){assert.equal(isLiuClan(s,s.throne.orthodox),true,'non-Liu orthodox emperor');assert.equal(eligibility(s,s.throne.orthodox).ok,true,'ineligible orthodox emperor')}
+  fatalFree(s,'han');
   if(month===60){s=loadHanSave(structuredClone(s));fatalFree(s,'han')}
  }
  s=loadHanSave(structuredClone(s));fatalFree(s,'han');
  const orthodox=s.throne?.orthodox;if(orthodox)assert.equal(eligibility(s,orthodox).ok,true,'the orthodox Han throne has an ineligible occupant');
  return {seed,months:120,regions:openingRegions.length,openingFactions:openingFactions.length,maxFactions,
-  openingPersons,finalPersons:Object.keys(s.persons).length,orthodox:orthodox||null,peakTickMs:+peakTickMs.toFixed(1)};
+  openingPersons,finalPersons:Object.keys(s.persons).length,orthodox:orthodox||null,
+  averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
 }
 
-const report={roman:[roman('travel',137),roman('expert',137)],han:han(137)};
-assert.ok(report.roman[1].generatedPolities>report.roman[0].generatedPolities,'higher difficulty did not generate more small powers');
-assert.ok(report.roman.some(row=>row.heldAiGatherings>0),'no AI court attended a foreign gathering in either ten-year campaign');
+const modes=['travel','beginner','standard','hard','expert'];
+const report={roman:modes.map(mode=>roman(mode,137)).concat(roman('expert',271)),han:[han(137),han(271)]};
+for(let i=1;i<modes.length;i++)assert.ok(report.roman[i].generatedPolities>report.roman[i-1].generatedPolities,`${modes[i]} generated no more small powers than ${modes[i-1]}`);
+assert.ok(report.roman.some(row=>row.activityPeaks.heldAiGatherings>0),'no AI court attended a foreign gathering in the long campaigns');
+assert.ok(report.roman.some(row=>row.activityPeaks.organizationInvitations>0),'no AI court attempted an organization invitation in the long campaigns');
 console.log(JSON.stringify(report,null,2));
