@@ -30,7 +30,7 @@ export function localLeagueCandidates(s,founder,{knownOnly=false}={}){
  return entities(s).filter(peer=>peer.id!==founder&&eligibleLocalLeagueMember(s,peer.id)&&!active(s,peer.id)&&reachable(s,founder,peer.id)&&relation(s,founder,peer.id)>=-20&&(!knownOnly||localDiscoveryLevel(s,founder,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified));
 }
 const hash=value=>{let n=2166136261;for(const char of value)n=Math.imul(n^char.charCodeAt(0),16777619)>>>0;return n/4294967296};
-function courierLost(s,offer,member,leg){return hash(`${s.seed??0}:${offer.id}:${member}:${leg}`)<.08}
+function courierLost(s,offer,member,leg){return hash(`${offer.courierSeed??s.seed??0}:${offer.id}:${member}:${leg}`)<.08}
 function nameFor(founder){return [`League of ${founder.name[0]}`,`${founder.name[1]}地方同盟`]}
 export function proposeLocalLeague(s,founder,members,{name=null,autoplayPlayer=false}={}){
  s.world.localLeagues||=[];s.world.localLeagueOffers||=[];
@@ -41,7 +41,7 @@ export function proposeLocalLeague(s,founder,members,{name=null,autoplayPlayer=f
  if(!spend(s,founder,3))return {ok:false,reason:'treasury'};
  const id=`local-league-offer:${s.world.nextLocalLeagueOffer||1}`;s.world.nextLocalLeagueOffer=(s.world.nextLocalLeagueOffer||1)+1;
  const title=Array.isArray(name)&&name.length===2&&name.every(x=>typeof x==='string'&&x.trim().length>=3&&x.trim().length<=56)?name.map(x=>x.trim()):nameFor(e);
- const offer={id,founder,parties:ids,memberNames:Object.fromEntries(ids.map(id=>[id,[...entity(s,id).name]])),name:title,status:'outbound',remaining:2,sent:{year:s.year,month:s.month},lastAdvancedAt:now(s),replies:{},humanRecipient:!autoplayPlayer&&founder!==s.player&&members.includes(s.player)?s.player:null,mailId:null};
+ const offer={id,founder,parties:ids,memberNames:Object.fromEntries(ids.map(id=>[id,[...entity(s,id).name]])),name:title,status:'outbound',remaining:2,sent:{year:s.year,month:s.month},lastAdvancedAt:now(s),courierSeed:(s.seed??0)>>>0,replies:{},humanRecipient:!autoplayPlayer&&founder!==s.player&&members.includes(s.player)?s.player:null,mailId:null};
  s.world.localLeagueOffers.push(offer);e.lastLocalLeagueAttemptAt=now(s);return {ok:true,id};
 }
 export function answerLocalLeagueOffer(s,id,decision){
@@ -146,7 +146,7 @@ export function validLocalLeagues(s){
   seen.add(league.id);
  }
  for(const offer of offers){
-  if(!offer||!/^local-league-offer:\d+$/.test(offer.id)||seen.has(offer.id)||!parties(offer.parties)||offer.parties[0]!==offer.founder||!names(offer.name)||!['outbound','awaiting_decision','return','formed','failed'].includes(offer.status)||!Number.isInteger(offer.remaining)||offer.remaining<0||offer.remaining>2||!Number.isInteger(offer.lastAdvancedAt)||offer.lastAdvancedAt>date||!offer.replies||Array.isArray(offer.replies)||typeof offer.replies!=='object'||Object.entries(offer.replies).some(([id,value])=>!offer.parties.slice(1).includes(id)||!['accepted','refused','no_reply'].includes(value))||offer.humanRecipient!=null&&(offer.humanRecipient!==s.player||!offer.parties.slice(1).includes(offer.humanRecipient)))return false;
+  if(!offer||!/^local-league-offer:\d+$/.test(offer.id)||seen.has(offer.id)||!parties(offer.parties)||offer.parties[0]!==offer.founder||!names(offer.name)||!['outbound','awaiting_decision','return','formed','failed'].includes(offer.status)||!Number.isInteger(offer.remaining)||offer.remaining<0||offer.remaining>2||!Number.isInteger(offer.lastAdvancedAt)||offer.lastAdvancedAt>date||!Number.isInteger(offer.courierSeed)||offer.courierSeed<0||offer.courierSeed>0xffffffff||!offer.replies||Array.isArray(offer.replies)||typeof offer.replies!=='object'||Object.entries(offer.replies).some(([id,value])=>!offer.parties.slice(1).includes(id)||!['accepted','refused','no_reply'].includes(value))||offer.humanRecipient!=null&&(offer.humanRecipient!==s.player||!offer.parties.slice(1).includes(offer.humanRecipient)))return false;
   seen.add(offer.id);
  }
  return true;

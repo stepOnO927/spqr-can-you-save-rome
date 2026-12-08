@@ -15,6 +15,7 @@ try{
   const {recordLocalDiscovery}=await import('/local-discovery.js?v=world-main-merge-1');
   const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:6});
   startLocalCampaign(state,'generated:anatolia');
+  state.seed=1;
   for(const id of ['commagene','chalcis']){recordLocalDiscovery(state,state.player,id,3,'council_contact');state.relations[[state.player,id].sort().join(':')]=80}
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
  });
@@ -44,6 +45,7 @@ try{
   const {syncLocalLeagueLetters}=await import('/epistulae.js?v=world-main-merge-1');
   const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:6});
   startLocalCampaign(state,'massilia');
+  state.seed=1;
   if(!proposeLocalLeague(state,'generated:narbo',['massilia','bibracte']).ok)throw Error('AI invitation failed');
   for(let i=0;i<2;i++){state.month++;advanceLocalLeagueOffers(state)}
   syncLocalLeagueLetters(state);
