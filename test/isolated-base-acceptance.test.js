@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGame,tick,startExpedition,upgradeSave} from '../engine.js';
+import {localEntity,besiegeLocalEntity} from '../local-polities.js';
+import {footholdConnected,footholdQuote,footholdShipmentQuote,startFoothold,stockFoothold,resupplyAtFoothold,footholdRationLoadQuote,loadArmyAtFoothold} from '../foothold.js';
+import {armyExpeditionSupply,supplyNetwork} from '../expedition-supply.js';
+import {observeControl} from '../control-intelligence.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
+import {inspectState} from '../inspector-diagnostics.js';
+
+test('an occupied frontier base loses route benefits when the sole connected corridor falls',()=>{
+  const state=newGame('caesar');state.wars=[];
+  const syria=state.regions.find(region=>region.id==='syria'),anatolia=state.regions.find(region=>region.id==='anatolia');
+  // An alternate-history Roman bridgehead and its sole integrated supply base.
+  Object.assign(syria,{owner:'caesar',legalSovereign:'senate',administrativeStatus:'occupied'});
+  Object.assign(anatolia,{owner:'caesar',legalSovereign:'caesar',administrativeStatus:'integrated'});
+  const site=localEntity(state,'commagene'),army=state.armies.find(unit=>unit.id==='xiii');
+  army.region='syria';army.move=null;army.provisions=1;
+  observeControl(state);
+  assert.equal(besiegeLocalEntity(state,site.id,army.id).ok,true);
+  for(let month=0;month<12&&site.controller!=='caesar';month++)tick(state);
+  assert.equal(site.controller,'caesar');assert.equal(site.administrativeStatus,'occupied');
+  assert.equal(footholdConnected(state,site.id,'caesar'),true);
+  assert.equal(startFoothold(state,site.id).ok,true);
+  tick(state);
+  assert.equal(site.foothold.level,1);
+  const delivery=footholdShipmentQuote(state,site.id,'caesar',8);
+  assert.equal(delivery.ok,true);
+  assert.deepEqual(delivery.route.nodes,['anatolia','syria']);
+  assert.equal(stockFoothold(state,site.id,'caesar',8).ok,true);
+  for(let month=0;month<delivery.route.months;month++)tick(state);
+  assert.equal(site.foothold.stockFood,8);
+  const baseFood=state.factions.caesar.food;
+  // A hostile capture of the sole integrated corridor isolates the occupied site.
+  Object.assign(anatolia,{owner:'senate',legalSovereign:'caesar',administrativeStatus:'occupied'});
+  observeControl(state);
+  assert.equal(footholdConnected(state,site.id,'caesar'),false);
+  assert.equal(supplyNetwork(state,'caesar').has('syria'),false);
+  assert.equal(footholdQuote(state,site.id).reason,'route_cut');
+  assert.equal(footholdShipmentQuote(state,site.id,'caesar',1).reason,'route_cut');
+  assert.equal(armyExpeditionSupply(state,army).status,'cut_off');
+  assert.equal(resupplyAtFoothold(state,site.id,army.id).ok,true);
+  assert.equal(site.foothold.stockFood,6,'rest consumes real stranded stock');
+  const load=footholdRationLoadQuote(state,site.id,army.id);
+  assert.equal(load.max,6);
+  assert.equal(loadArmyAtFoothold(state,site.id,army.id,6).ok,true);
+  assert.equal(site.foothold.stockFood,0);
+  assert.equal(state.factions.caesar.food,baseFood,'isolated stock cannot replenish national food');
+  assert.equal(startExpedition(state,army.id,['syria','parthia'],'caesar').ok,false,'an isolated outpost grants no foreign passage');
+  for(let month=0;month<6;month++)tick(state);
+  assert.equal(site.foothold.stockFood,0);
+  assert.ok(site.foothold.isolationMonths>=1);
+  assert.equal(syria.owner,'caesar');assert.equal(syria.legalSovereign,'senate');
+  const saved=upgradeSave(structuredClone(state));
+  assert.equal(validPlayableCampaign(saved),true);
+  assert.equal(localEntity(saved,site.id).foothold.stockFood,0);
+  assert.equal(inspectState(saved).some(item=>item.severity==='error'),false);
+});
