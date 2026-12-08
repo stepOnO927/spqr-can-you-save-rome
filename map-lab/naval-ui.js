@@ -1,7 +1,7 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=118';
+import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=119';
 import {grandSeaDestinations} from '../grand-map-data.js?v=15';
-import {adjacent,previewMarch} from '../engine.js?v=331';
+import {adjacent,previewMarch} from '../engine.js?v=332';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
 import {FACTIONS} from '../data.js?v=9';
@@ -257,6 +257,12 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
  if(selected==='reports'){
   const visible=s.naval.reports.filter(r=>r.kind==='battle'&&r.participants.some(id=>own.some(f=>f.id===id))||r.owner===s.player||r.raider===s.player||r.kind==='scandal'&&r.victims?.includes(s.player)||['harbor-congestion','merchant-dispute','merchant-dispute-settled'].includes(r.kind)&&r.seller===s.player||r.kind==='navigation-delay'&&[r.seller,r.vesselOwner].includes(s.player)).slice(0,20);
   content.innerHTML=visible.map(r=>{
+   if(r.kind==='blockade-ended'){
+    const target=esc(siteName(s,r.targetPort,zh)),fleet=esc(n(r.fleetName||[r.fleetId,r.fleetId],zh));
+    const cause=r.reason==='stores'?(zh?'补给不足，舰队无法继续封锁。':'Stores ran low; the fleet can no longer maintain the blockade.'):(zh?'可用战船或水手不足，舰队无法继续封锁。':'The fleet lacks fit warships or crew to maintain the blockade.');
+    const next=r.to?(zh?`正在返航至${esc(siteName(s,r.to,zh))}。`:`Returning to ${esc(siteName(s,r.to,zh))}.`):r.reason==='stores'?(zh?'目前没有可达的友方港口；航路恢复后请下达返航命令。':'No friendly harbor is reachable; order a return when a route opens.'):(zh?'如需继续封锁，请先整备战船。':'Refit the warships before ordering another blockade.');
+    return `<article class="naval-card"><h3>${zh?'封锁结束':'BLOCKADE ENDED'} · ${campaignDate(r.year,r.month,zh)}</h3><p>${fleet} · ${target}. ${cause} ${next}</p></article>`;
+   }
    if(r.kind==='interrupted-grain-shortage'){
     const ports=(Array.isArray(r.ports)&&r.ports.length?r.ports:[r.port]).filter(Boolean);
     const mixed=r.cause==='mixed'&&r.causes?.includes('navigation')?r.causes.map(id=>n(({blockade:['Fleet blockade','舰队封锁'],congestion:['Harbor congestion','港口拥堵'],navigation:['Navigation trouble','航行问题']})[id],zh)).filter(Boolean):null;

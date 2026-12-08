@@ -2046,6 +2046,26 @@ test('transports alone cannot impose a blockade and obsolete blockade orders end
  advanceNaval(ai);
  assert.notEqual(transportOnly.order?.kind,'blockade','the AI must not spend a turn issuing a powerless blockade');
 });
+
+test('an exhausted player blockade withdraws to a reachable harbor across a save reload',()=>{
+ let s=newGrandGame('senate'),f=s.naval.fleets.find(fleet=>fleet.id==='senate-adriatic');
+ s.naval.fleets=[f];f.port=null;f.zone=portZone('cisalpine');f.supply=20;
+ assert.equal(orderFleet(s,'senate',f.id,'blockade','cisalpine').ok,true);
+ assert.equal(isPortBlockaded(s,'cisalpine'),true);
+ const notices=[];advanceNaval(s,(_,en,zh)=>notices.push({en,zh}));
+ assert.equal(f.order?.kind,'return','the fleet should not be abandoned offshore when its blockade loses power');
+ assert.equal(isPortBlockaded(s,'cisalpine'),false);
+ assert.ok(notices.some(message=>/stores ran out/.test(message.en)&&/补给耗尽/.test(message.zh)));
+ const ended=s.naval.reports.filter(report=>report.kind==='blockade-ended'&&report.fleetId===f.id);
+ assert.equal(ended.length,1);
+ assert.equal(ended[0].reason,'stores');
+ assert.equal(s.regions.find(region=>region.id===ended[0].to)?.owner,'senate');
+ s=upgradeSave(structuredClone(s));f=s.naval.fleets.find(fleet=>fleet.id==='senate-adriatic');
+ advanceNaval(s);
+ assert.ok(f.port&&s.regions.find(region=>region.id===f.port)?.owner==='senate');
+ assert.equal(f.order,null);
+ assert.equal(s.naval.reports.filter(report=>report.kind==='blockade-ended'&&report.fleetId===f.id).length,1);
+});
 test('an AI war fleet sorties from its own blockaded harbor without secret enemy strength',()=>{
  const s=newGrandGame('senate');s.seed=811;
  assert.deepEqual(reportedHostileFleets(s,'caesar'),[]);

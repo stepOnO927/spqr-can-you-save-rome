@@ -1,7 +1,7 @@
 import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=15';
 import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=103';
 import {officeOf} from './office-system.js';
-import {nationalBudget} from './national-budget.js?v=68';
+import {nationalBudget} from './national-budget.js?v=69';
 
 // Sea areas and costs are game-scale approximations of the 49 BCE Mediterranean.
 export const SEA_ZONES=[
@@ -1416,7 +1416,22 @@ for(const q of [...n.queues]){
  for(const p of n.pirates){const patrol=n.fleets.filter(f=>f.zone===p.zone&&!f.port&&!f.reserve&&!f.mobilizing&&f.hull>0&&f.sailors>0&&warshipCount(f)>0&&['patrol','escort','intercept'].includes(f.order?.kind));if(patrol.length){if(p.ships>0&&p.pressure>=24){for(const owner of new Set(patrol.map(f=>f.owner))){if(p.ships<=0||p.pressure<24)break;resolvePirateClash(s,p,patrol.filter(f=>f.owner===owner),log)}}else p.pressure=Math.max(0,p.pressure-patrol.length*5)}else p.pressure=p.ships>0?Math.min(70,p.pressure+1):Math.max(0,p.pressure-2);reviewPirateSponsorship(s,p,patrol,log)}
  advanceTradeVoyages(s,log);for(const route of [...n.routes].sort((a,b)=>(a.lastDispatch?a.lastDispatch.year*12+a.lastDispatch.month:-Infinity)-(b.lastDispatch?b.lastDispatch.year*12+b.lastDispatch.month:-Infinity)))dispatchTradeVoyage(s,route,log);
  settleAIMerchantDisputes(s);
- for(const f of n.fleets)if(f.order?.kind==='blockade'&&!blockadePower(f)){f.order=null;if(f.owner===s.player)log(s,'The blockade ended: the fleet lacks fit, crewed warships.','封锁已结束：舰队缺少可用且有足够水手的战船。')}
+ for(const f of n.fleets)if(f.order?.kind==='blockade'&&!blockadePower(f)){
+  // A spent squadron can no longer blockade. Do not silently leave a player
+  // fleet offshore with an empty order and zero stores after a long station.
+  const targetPort=f.order.targetPort,exhausted=f.supply<20&&!f.port;
+  const home=exhausted?s.regions.filter(r=>r.owner===f.owner&&r.port&&!isPortBlockaded(s,r.id))
+   .map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path)
+   .sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id))[0]:null;
+  if(home&&orderFleet(s,f.owner,f.id,'return',home.id).ok){
+   report(s,{kind:'blockade-ended',owner:f.owner,fleetId:f.id,fleetName:f.name,zone:f.zone,targetPort,to:home.id,reason:'stores'});
+   if(f.owner===s.player)log(s,'The blockade ended as stores ran out. The fleet is returning to a friendly harbor.','补给耗尽，封锁结束；舰队正返航至友方港口。');
+  }else{
+   f.order=null;
+   report(s,{kind:'blockade-ended',owner:f.owner,fleetId:f.id,fleetName:f.name,zone:f.zone,targetPort,reason:exhausted?'stores':'warships'});
+   if(f.owner===s.player)log(s,exhausted?'The blockade ended as stores ran out. No friendly harbor is reachable; order the fleet when a route opens.':'The blockade ended: the fleet lacks fit, crewed warships.',exhausted?'补给耗尽，封锁结束。暂时无法抵达友方港口；航路恢复后请重新下令。':'封锁已结束：舰队缺少可用且有足够水手的战船。');
+  }
+ }
  // Harbor observers can see a squadron actively blocking their own port.
  // Refresh only an approximate low-confidence range, so the player and AI
  // share the same dated evidence without learning other offshore fleets.

@@ -5,9 +5,9 @@ import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity} from './local-society.js?v=12';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=31';
-import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=68';
+import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=69';
 import {grandSeaDestinations} from './grand-map-data.js?v=15';
-import {merchantShipmentCapacity} from './naval.js?v=118';
+import {merchantShipmentCapacity} from './naval.js?v=119';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},
  {id:'military',name:['Military Infrastructure','军事设施'],items:['barracks-design','stone-fortification','training-ground','supply-organization','armory-craft','siege-machinery']},
