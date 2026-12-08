@@ -91,7 +91,7 @@ try{
  await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{initializeOffices},{advanceAiSocialGatherings},{advancePersonalDiplomacy}]=await Promise.all([
    import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
-   import('/office-system.js?v=world-main-merge-1'),import('/ai-social-gatherings.js?v=world-main-merge-1'),
+   import('/office-system.js?v=world-main-merge-1'),import('/ai-social-gatherings.js'),
    import('/personal-diplomacy.js?v=world-main-merge-1')]);
   const state=newGame('caesar');state.wars=[];state.year=-39;state.month=8;state.factions.egypt.treasury=300;
   initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
