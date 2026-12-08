@@ -943,21 +943,40 @@ test('a peaceful indebted AI retires a policy that fully repairs its budget',()=
 });
 test('a peaceful AI avoids an uncompensated stability drain and can retire one from an older save',()=>{
  const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
- court.treasury=200;plans.knownIdeas.push('central-administration');
+ court.treasury=200;plans.knownIdeas.push('legion-training','reserve-mobilization');
  assert.equal(nationalBudget(fresh,'parthia').stability,0);
  aiTurn(fresh,'parthia');
- assert.notEqual(plans.adoption?.ideaId,'central-administration','positive cash flow must not excuse an unbounded peacetime stability loss');
+ assert.notEqual(plans.adoption?.ideaId,'reserve-mobilization','positive cash flow must not excuse an unbounded peacetime stability loss');
 
  const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'parthia'),oldCourt=old.factions.parthia;
- oldPlans.adoption=null;oldPlans.slots.government[0]='central-administration';
+ oldPlans.adoption=null;oldPlans.slots.military[0]='reserve-mobilization';
  oldCourt.stability=45;oldCourt.treasury=60;
  assert.equal(nationalBudget(old,'parthia').stability,-1);
  aiTurn(old,'parthia');
- assert.equal(oldPlans.adoption?.old,'central-administration');
+ assert.equal(oldPlans.adoption?.old,'reserve-mobilization');
  assert.equal(oldPlans.adoption?.ideaId,null);
  tick(old);tick(old);
- assert.equal(oldPlans.slots.government[0],null);
+ assert.equal(oldPlans.slots.military[0],null);
  assert.ok(nationalBudget(old,'parthia').stability>=0);
+});
+test('central administration yields monthly income with quarterly local strain but no automatic stability loss',()=>{
+ const s=newGrandGame('senate'),d=development(s,'senate');
+ const baseline=nationalBudget(s,'senate');
+ d.knownIdeas.push('central-administration');d.slots.government[0]='central-administration';
+ assert.equal(nationalBudget(s,'senate').projectedNet,baseline.projectedNet+2);
+ assert.equal(nationalBudget(s,'senate').stability,baseline.stability);
+ assert.equal(activeEffects(s,'senate').loyalty,-1);
+ for(const [lang,treasury,loyalty] of [
+  ['en','Treasury / month +2','Loyalty in each owned territory / quarter −1'],
+  ['zh','国库 / 月 +2','各辖区忠诚 / 季 −1']
+ ]){
+  const card=ideasPanel(s,lang).split('<section class="dev-category"')[0];
+  assert.ok(card.includes(treasury));assert.ok(card.includes(loyalty));
+  assert.ok(!card.includes(lang==='en'?'Stability / month −1':'稳定度 / 月 −1'));
+ }
+ const restored=upgradeSave(structuredClone(s));
+ assert.equal(nationalBudget(restored,'senate').stability,baseline.stability);
+ assert.equal(activeEffects(restored,'senate').loyalty,-1);
 });
 test('a peaceful AI also avoids a continuing local loyalty drain even when national stability is offset',()=>{
  const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
@@ -969,7 +988,7 @@ test('a peaceful AI also avoids a continuing local loyalty drain even when natio
  const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'parthia'),oldCourt=old.factions.parthia;
  oldPlans.adoption=null;oldPlans.slots.government[0]='central-administration';oldCourt.stability=78;oldCourt.treasury=60;
  const home=old.regions.find(r=>r.id==='parthia');home.loyalty=50;
- assert.equal(nationalBudget(old,'parthia').stability,0);
+ assert.equal(nationalBudget(old,'parthia').stability,1);
  aiTurn(old,'parthia');
  assert.equal(oldPlans.adoption?.old,'central-administration');
  tick(old);tick(old);
