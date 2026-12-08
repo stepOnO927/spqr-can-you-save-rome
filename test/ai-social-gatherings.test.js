@@ -167,6 +167,35 @@ test('an AI appointment meeting names the actual local administrator and rewards
  assert.equal(fallback.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='senate').kind,'civic_ceremony');
 });
 
+test('AI wedding and funeral occasions require dated named family events and actual attendance',()=>{
+ for(const [kind,change] of [['wedding',false],['wedding',true],['funeral',false],['funeral',true]]){
+  const {s,hostId}=fixture();let coupleIds=[],honoreeId=null;
+  if(kind==='wedding'){
+   const first=createFictionalPerson(s,{name:['Dama of Parthia','帕提亚的达玛'],faction:'parthia',birthYear:-80,location:'parthia',sex:'male'});
+   const second=createFictionalPerson(s,{name:['Nysa of Parthia','帕提亚的妮萨'],faction:'parthia',birthYear:-79,location:'parthia',sex:'female'});
+   s.world.characters[first].spouse=second;s.world.characters[second].spouse=first;coupleIds=[first,second];
+   s.world.dynasties.marriages.push({a:first,b:second,reportedNames:[[...s.world.dynasties.catalog[first].name],[...s.world.dynasties.catalog[second].name]],year:s.year,month:s.month,simulated:true});
+  }else{
+   honoreeId=createFictionalPerson(s,{name:['Lost Parthian spouse','已故帕提亚配偶'],faction:'parthia',birthYear:-81,location:'parthia',sex:'female'});
+   s.world.characters[hostId].spouse=honoreeId;s.world.characters[honoreeId].spouse=hostId;
+   Object.assign(s.world.characters[honoreeId],{alive:false,health:'deceased',deathYear:s.year,deathMonth:s.month});
+  }
+  advanceAiSocialGatherings(s);
+  const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+  assert.equal(event.kind,kind);
+  if(kind==='wedding'){assert.deepEqual(event.coupleIds,coupleIds);assert.deepEqual(event.courtGuests.map(row=>row.id),coupleIds)}
+  else{assert.equal(event.honoreeId,honoreeId);assert.deepEqual(event.honoreeName,s.world.dynasties.catalog[honoreeId].name)}
+  assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(row=>row.id===event.id).kind,kind);
+  if(change&&kind==='wedding')s.world.characters[coupleIds[1]].location='syria';
+  if(change&&kind==='funeral'){s.world.characters[hostId].spouse=null;s.world.characters[honoreeId].spouse=null}
+  while(date(s)<event.date)next(s);
+  assert.equal(event.status,'held');
+  assert.equal(event.completedActivities.includes(kind==='wedding'?'wedding_greetings':'memorial_observance'),!change);
+  assert.equal(event.outcome.respectDelta,change?undefined:1);
+  assert.equal(s.world.personalRelations[[hostId,'cleopatra'].sort().join(':')].respect,change?undefined:1);
+ }
+});
+
 test('special court occasions fall back when the necessary local people or army are absent',()=>{
  for(const year of [-45,-42]){
   const {s}=fixture();s.year=year;
@@ -336,4 +365,8 @@ test('older saves acquire an empty AI gathering ledger and malformed imported ev
  assert.throws(()=>upgradeSave(structuredClone(valid)),/Invalid AI gathering ledger/);
  const {s:forged}=acceptedInvitation();forged.world.aiSocialGatherings[0].noShow='guest';
  assert.throws(()=>upgradeSave(structuredClone(forged)),/Invalid AI gathering ledger/);
+ const {s:family}=fixture();advanceAiSocialGatherings(family);
+ const invented=family.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+ invented.kind='wedding';invented.coupleIds=['missing','orodes'];
+ assert.throws(()=>upgradeSave(structuredClone(family)),/Invalid AI gathering ledger/);
 });
