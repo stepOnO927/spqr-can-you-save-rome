@@ -7,6 +7,7 @@ import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v
 import {marketPrice} from './market-goods.js?v=world-main-merge-1';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {localCityMarket,advanceLocalCityMarket} from './local-city-markets.js';
+import {appointActingCoordinator,repairLeagueCoordinator} from './league-leadership.js';
 export {commercialLeagueTradeAccess};
 export {COMMERCIAL_IMPORT_FOCI};
 
@@ -148,6 +149,7 @@ export function initializeCommercialLeagues(s){
  s.world||={};s.world.commercialLeagues||=[];s.world.commercialLeagueOffers||=[];
  s.world.nextCommercialLeagueId||=1;s.world.nextCommercialLeagueOfferId||=1;
  for(const c of s.world.commercialLeagues){
+  repairLeagueCoordinator(s,c);
   c.admissions||=[];c.departures||=[];c.motions||=[];c.disagreements||=[];if(!Array.isArray(c.transfers))c.transfers=[];
   c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]));
   c.duesArrears||=Object.fromEntries(c.parties.map(id=>[id,0]));
@@ -302,6 +304,7 @@ export function leaveCommercialLeague(s,id,member){
  c.departures||=[];c.departures.push({actor:member,year:s.year,month:s.month,reason:'withdrawn'});
  c.disagreements.push({year:s.year,month:s.month,kind:'withdrawal',member});c.cohesion=Math.max(0,c.cohesion-15);
  if(c.parties.length<3)dissolve(s,c);
+ else if(c.leader===member)appointActingCoordinator(s,c);
  return {ok:true};
 }
 

@@ -1,5 +1,6 @@
 import {commercialContact} from './commercial-leagues.js?v=city-league-2';
 import {initializeCulturalLeagues,culturalTraditionShare,admitCulturalLeagueMember,expelCulturalLeagueMember,dissolveCulturalLeague} from './cultural-leagues.js';
+import {confirmLeagueCoordinator} from './league-leadership.js';
 
 const now=s=>s.year*12+s.month;
 const date=s=>({year:s.year,month:s.month});
@@ -24,7 +25,7 @@ export function proposeCulturalLeagueMotion(s,id,sponsor,kind,target,{dues=null}
  if(!c||!c.parties.includes(sponsor)||!['admission','leadership','expulsion','dissolution','dues'].includes(kind))return {ok:false,reason:'membership'};
  if(s.world.culturalLeagueMotions.some(m=>m.leagueId===id&&m.status==='voting'))return {ok:false,reason:'pending'};
  if(kind==='admission'&&(!eligibleCulturalLeagueTargets(s,c,sponsor).includes(target)||s.world.culturalLeagueAdmissions.some(x=>x.leagueId===id&&x.target===target&&x.status==='pending')))return {ok:false,reason:'target'};
- if(kind==='leadership'&&(target!==sponsor||sponsor===c.leader))return {ok:false,reason:'candidate'};
+ if(kind==='leadership'&&(target!==sponsor||sponsor===c.leader&&!c.actingLeader))return {ok:false,reason:'candidate'};
  if(kind==='expulsion'&&(target===sponsor||!c.parties.includes(target)))return {ok:false,reason:'target'};
  if(kind==='dissolution'&&target!==sponsor)return {ok:false,reason:'target'};
  if(kind==='dues'&&(target!==sponsor||!Number.isInteger(dues)||dues<0||dues>3||dues===c.charter?.dues))return {ok:false,reason:'dues'};
@@ -43,7 +44,7 @@ export function voteCulturalLeagueMotion(s,id,voter,choice){
 function aiVote(s,c,m,voter){
  if(m.kind==='expulsion'&&voter===m.target)return 'no';
  if(m.kind==='admission')return relation(s,voter,m.target)>=20&&culturalTraditionShare(s,m.target,c.tradition)>=25&&!war(s,voter,m.target)?'yes':'no';
- if(m.kind==='leadership')return relation(s,voter,m.sponsor)-relation(s,voter,c.leader)+(c.cohesion<45?12:0)>=12?'yes':'no';
+ if(m.kind==='leadership')return c.actingLeader&&m.sponsor===c.leader?(relation(s,voter,c.leader)>=0?'yes':'no'):relation(s,voter,m.sponsor)-relation(s,voter,c.leader)+(c.cohesion<45?12:0)>=12?'yes':'no';
  if(m.kind==='expulsion')return relation(s,voter,m.sponsor)-relation(s,voter,m.target)+(c.cohesion<40?10:0)>=25?'yes':'no';
  if(m.kind==='dues'){
   if(m.dues<c.charter.dues)return s.factions[voter].treasury<8||c.duesArrears?.[voter]>0?'yes':c.reserve>=m.electorate.length*3?'yes':'no';
@@ -60,7 +61,7 @@ function closeMotion(s,m,c){
    const sent=sendCulturalLeagueAdmission(s,c.id,c.leader,m.target,{introducedBy:m.sponsor,prepaid:true});
    if(sent.ok){m.invitationId=sent.id;m.courierEscrow=0;c.cohesion=Math.min(100,c.cohesion+1)}else{m.status='lapsed';m.reason=sent.reason}
   }
-  if(m.kind==='leadership'){c.leader=m.target;c.cohesion=Math.max(0,c.cohesion-8)}
+  if(m.kind==='leadership'){confirmLeagueCoordinator(c,m.target);c.cohesion=Math.max(0,c.cohesion-8)}
   if(m.kind==='dues'){c.charter.dues=m.dues;c.cohesion=Math.max(0,c.cohesion-(m.dues>m.previousDues?2:0))}
   if(m.kind==='expulsion'&&!expelCulturalLeagueMember(s,c.id,m.target,m.id).ok)m.status='lapsed';
   if(m.kind==='dissolution'&&!dissolveCulturalLeague(s,c.id).ok)m.status='lapsed';
@@ -130,6 +131,7 @@ export function proposeCulturalLeagueMotionsAI(s,{autoplayPlayer=false}={}){
  for(const c of s.world?.culturalLeagues||[]){
   if(c.status!=='active'||now(s)-(c.start.year*12+c.start.month)<6||s.world.culturalLeagueMotions.some(m=>m.leagueId===c.id&&m.status==='voting'))continue;
   const candidates=c.parties.filter(id=>(autoplayPlayer||id!==s.player)&&id!==c.leader&&s.factions[id]?.treasury>=2);
+  if(c.actingLeader){const sponsor=(autoplayPlayer||c.leader!==s.player)&&s.factions[c.leader]?.treasury>=2?c.leader:candidates[0];if(sponsor){proposeCulturalLeagueMotion(s,c.id,sponsor,'leadership',sponsor);continue}}
   const challenger=candidates.find(id=>relation(s,id,c.leader)<-20&&c.cohesion<50);
   if(challenger){proposeCulturalLeagueMotion(s,c.id,challenger,'leadership',challenger);continue}
   const relief=candidates.find(id=>c.charter.dues>0&&(c.duesArrears?.[id]>=2||s.factions[id].treasury<8));

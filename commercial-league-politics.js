@@ -1,4 +1,5 @@
 import {commercialContact,initializeCommercialLeagues,admitCommercialLeagueMember,expelCommercialLeagueMember,dissolveCommercialLeague,adjustCommercialMemberResource} from './commercial-leagues.js?v=city-league-2';
+import {confirmLeagueCoordinator} from './league-leadership.js';
 
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
@@ -23,7 +24,7 @@ export function proposeCommercialLeagueMotion(s,id,sponsor,kind,target,{quarterl
  if(!c||!c.parties.includes(sponsor)||!['admission','leadership','expulsion','dissolution','dues'].includes(kind))return {ok:false,reason:'membership'};
  if(s.world.commercialLeagueMotions.some(m=>m.leagueId===id&&m.status==='voting'))return {ok:false,reason:'pending'};
  if(kind==='admission'&&(!eligibleCommercialLeagueTargets(s,c,sponsor).includes(target)||s.world.commercialLeagueAdmissions.some(x=>x.leagueId===id&&x.target===target&&x.status==='pending')))return {ok:false,reason:'target'};
- if(kind==='leadership'&&(sponsor===c.leader||target!==sponsor))return {ok:false,reason:'candidate'};
+ if(kind==='leadership'&&(sponsor===c.leader&&!c.actingLeader||target!==sponsor))return {ok:false,reason:'candidate'};
  if(kind==='expulsion'&&(c.parties.length<4||target===sponsor||target===c.leader||!c.parties.includes(target)))return {ok:false,reason:'target'};
  if(kind==='dissolution'&&target!==sponsor)return {ok:false,reason:'target'};
  if(kind==='dues'&&(target!==sponsor||!Number.isInteger(quarterlyDues)||quarterlyDues<0||quarterlyDues>3||quarterlyDues===(c.charter?.quarterlyDues??0)))return {ok:false,reason:'rate'};
@@ -45,7 +46,7 @@ export function voteCommercialLeagueMotion(s,id,voter,choice){
 function aiVote(s,c,m,voter){
  if(m.kind==='expulsion'&&voter===m.target)return 'no';
  if(m.kind==='admission')return relation(s,voter,m.target)>=15&&relation(s,voter,m.sponsor)>=-15?'yes':'no';
- if(m.kind==='leadership')return relation(s,voter,m.sponsor)-relation(s,voter,c.leader)+(c.cohesion<45?12:0)>=12?'yes':'no';
+ if(m.kind==='leadership')return c.actingLeader&&m.sponsor===c.leader?(relation(s,voter,c.leader)>=0?'yes':'no'):relation(s,voter,m.sponsor)-relation(s,voter,c.leader)+(c.cohesion<45?12:0)>=12?'yes':'no';
  if(m.kind==='expulsion')return relation(s,voter,m.sponsor)-relation(s,voter,m.target)+(c.cohesion<35?8:0)>=25?'yes':'no';
  if(m.kind==='dues')return m.quarterlyDues<(c.charter?.quarterlyDues??0)?s.factions[voter].treasury<12||c.reserve>=10?'yes':'no':c.reserve<5&&s.factions[voter].treasury>=12?'yes':'no';
  return c.cohesion<30?'yes':'no';
@@ -56,7 +57,7 @@ function closeMotion(s,m,c){
  const threshold=m.kind==='admission'?m.electorate.length:m.kind==='leadership'?Math.floor(m.electorate.length/2)+1:Math.ceil(m.electorate.length*2/3);
  m.status=yes>=threshold?'passed':'rejected';m.closed={year:s.year,month:s.month};
  if(m.status==='passed'){
-  if(m.kind==='leadership'){c.leader=m.target;c.cohesion=Math.max(0,c.cohesion-8)}
+  if(m.kind==='leadership'){confirmLeagueCoordinator(c,m.target);c.cohesion=Math.max(0,c.cohesion-8)}
   if(m.kind==='dues')c.charter.quarterlyDues=m.quarterlyDues;
   if(m.kind==='expulsion'){const result=expelCommercialLeagueMember(s,c.id,m.target,m.id);if(!result.ok)m.status='lapsed'}
   if(m.kind==='dissolution'){const result=dissolveCommercialLeague(s,c.id,'council_vote');if(result.ok)c.dissolution.motionId=m.id;else m.status='lapsed'}
@@ -136,6 +137,7 @@ export function proposeCommercialLeagueMotionsAI(s,{autoplayPlayer=false}={}){
  for(const c of s.world?.commercialLeagues||[]){
   if(c.status!=='active'||now(s)-(c.start.year*12+c.start.month)<6||s.world.commercialLeagueMotions.some(m=>m.leagueId===c.id&&m.status==='voting'))continue;
   const candidates=c.parties.filter(id=>(autoplayPlayer||id!==s.player)&&id!==c.leader&&s.factions[id]?.treasury>=2);
+  if(c.actingLeader){const sponsor=(autoplayPlayer||c.leader!==s.player)&&s.factions[c.leader]?.treasury>=2?c.leader:candidates[0];if(sponsor){proposeCommercialLeagueMotion(s,c.id,sponsor,'leadership',sponsor);continue}}
   const challenger=candidates.find(id=>relation(s,id,c.leader)<-15&&c.cohesion<55);
   if(challenger){proposeCommercialLeagueMotion(s,c.id,challenger,'leadership',challenger);continue}
   if(c.parties.length>=4){const sponsor=candidates.find(id=>c.parties.some(other=>other!==id&&other!==c.leader&&relation(s,id,other)<-45));const target=sponsor&&c.parties.find(id=>id!==sponsor&&id!==c.leader&&relation(s,sponsor,id)<-45);if(target){proposeCommercialLeagueMotion(s,c.id,sponsor,'expulsion',target);continue}}
