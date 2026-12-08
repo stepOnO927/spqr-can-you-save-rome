@@ -84,9 +84,12 @@ function roman(mode,seed){
  assert.ok(courtReviews.size>0,'no autonomous court reviewed a strategic opportunity');
  const organizationOutcomes={};
  for(const offer of [...(s.world.coalitionInvitations||[]),...(s.world.commercialLeagueOffers||[]),...(s.world.culturalLeagueOffers||[])])organizationOutcomes[offer.status]=(organizationOutcomes[offer.status]||0)+1;
+ const commercialLeagueEvidence={active:(s.world.commercialLeagues||[]).filter(c=>c.status==='active').length,
+  deliveredCargo:(s.world.commercialLeagues||[]).flatMap(c=>c.transfers||[]).filter(cargo=>cargo.status==='delivered').length,
+  passedMotions:(s.world.commercialLeagues||[]).flatMap(c=>c.motions||[]).filter(motion=>motion.status==='passed').length};
  return {mode,seed,months:120,generatedPolities:openingPolities.length,openingFactions:openingFactions.length,maxFactions,
   villages:openingVillagePopulation.size,changedVillages,ownerChanges,courtsReviewed:courtReviews.size,strategicActions:[...actions].sort(),
-  activityPeaks,organizationOutcomes,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
+  activityPeaks,organizationOutcomes,commercialLeagueEvidence,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
 }
 
 function han(seed){
@@ -109,8 +112,13 @@ function han(seed){
 }
 
 const modes=['travel','beginner','standard','hard','expert'];
-const report={roman:modes.map(mode=>roman(mode,137)).concat(roman('expert',271)),han:[han(137),han(271)]};
+const report={roman:modes.map(mode=>roman(mode,137)).concat(roman('expert',271),roman('expert',1)),han:[han(137),han(271)]};
 for(let i=1;i<modes.length;i++)assert.ok(report.roman[i].generatedPolities>report.roman[i-1].generatedPolities,`${modes[i]} generated no more small powers than ${modes[i-1]}`);
 assert.ok(report.roman.some(row=>row.activityPeaks.heldAiGatherings>0),'no AI court attended a foreign gathering in the long campaigns');
 assert.ok(report.roman.some(row=>row.activityPeaks.organizationInvitations>0),'no AI court attempted an organization invitation in the long campaigns');
+const organicLeague=report.roman.find(row=>row.mode==='expert'&&row.seed===1);
+assert.ok(organicLeague.activityPeaks.activeOrganizations>0,'no AI organization became active in the organic-formation campaign');
+assert.ok(organicLeague.commercialLeagueEvidence.active>0,'the AI commercial league did not survive its saved long campaign');
+assert.ok(organicLeague.commercialLeagueEvidence.deliveredCargo>0,'the AI commercial league delivered no cargo');
+assert.ok(organicLeague.commercialLeagueEvidence.passedMotions>0,'the AI commercial league passed no council motion');
 console.log(JSON.stringify(report,null,2));
