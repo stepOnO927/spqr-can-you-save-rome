@@ -261,6 +261,26 @@ try{
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  const paidSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(paidSave.world.commercialLeagues[0].duesArrears.caesar,0);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),league=await import('/commercial-leagues.js?v=city-league-2');
+  const s=newGame('egypt');
+  for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia'],['caesar','armenia'],['egypt','armenia'],['numidia','armenia']])s.relations[[a,b].sort().join(':')]=50;
+  s.world.diplomaticKnowledge.caesar={egypt:{kind:'agreement',status:'active',parties:['caesar','egypt']},numidia:{kind:'agreement',status:'active',parties:['caesar','numidia']}};
+  if(!league.proposeCommercialLeague(s,'caesar',['egypt','numidia'],{autoplayPlayer:true}).ok)throw Error('Cannot prepare succession league');
+  for(let i=0;i<4;i++){s.month++;league.advanceCommercialLeagueOffers(s,()=>.5,{autoplayPlayer:true})}
+  const c=s.world.commercialLeagues[0];
+  if(!league.admitCommercialLeagueMember(s,c.id,'armenia').ok||!league.leaveCommercialLeague(s,c.id,'caesar').ok||c.leader!=='egypt'||!c.actingLeader)throw Error('Founder withdrawal did not appoint a member as acting coordinator');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});await page.locator('[data-tab="government"]').click();
+ const successionCouncil=page.locator('.rule-block').filter({hasText:'临时召集者'}).last();
+ assert.match(await successionCouncil.innerText(),/临时召集者.*埃及.*等待成员过半表决确认/s);
+ const mandate=successionCouncil.locator('[data-commercial-motion][data-motion-kind="leadership"]');
+ assert.equal(await mandate.isDisabled(),false);assert.match(await mandate.innerText(),/请求正式任命/);
+ await mandate.click();await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const successionSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(successionSave.world.commercialLeagues[0].actingLeader,true);
+ assert.equal(successionSave.world.commercialLeagueMotions.at(-1).sponsor,'egypt');
  assert.deepEqual(errors,[]);
- console.log('Commercial league proposal, city membership, cargo, map dues ballot, saved quarterly collection and campaign arrears payment work in the browser.');
+ console.log('Commercial league proposal, city membership, cargo, map dues ballot, saved quarterly collection, campaign arrears payment, and a founder-withdrawal acting coordinator with a player mandate ballot work in the browser.');
 }finally{await browser.close()}

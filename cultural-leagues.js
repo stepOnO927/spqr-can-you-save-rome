@@ -1,6 +1,7 @@
 import {TRADITIONS} from './religious-demographics.js';
 import {commercialContact} from './commercial-leagues.js?v=city-league-2';
 import {normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
+import {appointActingCoordinator,repairLeagueCoordinator} from './league-leadership.js';
 
 const date=s=>({year:s.year,month:s.month});
 const now=s=>s.year*12+s.month;
@@ -20,7 +21,7 @@ export function eligibleCulturalTraditions(s,parties){
 export function initializeCulturalLeagues(s){
  s.world||={};s.world.culturalLeagues||=[];s.world.culturalLeagueOffers||=[];
  s.world.nextCulturalLeagueId||=1;s.world.nextCulturalLeagueOfferId||=1;
- for(const c of s.world.culturalLeagues){c.motions||=[];c.admissions||=[];c.departures||=[];c.disagreements||=[];c.exchanges||=[];c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]));c.duesArrears||=Object.fromEntries(c.parties.map(id=>[id,0]));if(c.charter?.leadership==='founding_coordinator')c.charter.leadership='member_majority';if(c.charter&&c.charter.dues===undefined)c.charter.dues=1}
+ for(const c of s.world.culturalLeagues){repairLeagueCoordinator(s,c);c.motions||=[];c.admissions||=[];c.departures||=[];c.disagreements||=[];c.exchanges||=[];c.financialCommitments||=Object.fromEntries(c.parties.map(id=>[id,3]));c.duesArrears||=Object.fromEntries(c.parties.map(id=>[id,0]));if(c.charter?.leadership==='founding_coordinator')c.charter.leadership='member_majority';if(c.charter&&c.charter.dues===undefined)c.charter.dues=1}
  return s;
 }
 export function proposeCulturalLeague(s,leader,members,tradition,{name=null,autoplayPlayer=false}={}){
@@ -86,8 +87,8 @@ export function leaveCulturalLeague(s,id,member){
  if(!c)return {ok:false,reason:'membership'};
  const share=Math.floor(c.reserve/c.parties.length);s.factions[member].treasury+=share;c.reserve-=share;
  c.parties=c.parties.filter(id=>id!==member);delete c.financialCommitments[member];delete c.duesArrears?.[member];c.departures.push({member,at:date(s),reason:'withdrawn'});c.disagreements.push({kind:'withdrawal',member,at:date(s)});c.cohesion=Math.max(0,c.cohesion-15);
- if(c.leader===member)c.leader=c.parties[0]||null;
  if(c.parties.length<3)dissolve(s,c,'membership');
+ else if(c.leader===member)appointActingCoordinator(s,c);
  return {ok:true,league:c};
 }
 function dissolve(s,c,reason){
@@ -113,8 +114,8 @@ export function expelCulturalLeagueMember(s,id,target,motionId){
  const share=Math.floor(c.reserve/c.parties.length);s.factions[target].treasury+=share;c.reserve-=share;
  c.parties=c.parties.filter(member=>member!==target);delete c.financialCommitments[target];delete c.duesArrears?.[target];
  c.departures.push({member:target,at:date(s),reason:'expelled',motionId});c.disagreements.push({kind:'expulsion',member:target,at:date(s)});c.cohesion=Math.max(0,c.cohesion-12);
- if(c.leader===target)c.leader=c.parties[0]||null;
  if(c.parties.length<3)dissolve(s,c,'membership');
+ else if(c.leader===target)appointActingCoordinator(s,c);
  return {ok:true,league:c};
 }
 export function advanceCulturalLeagues(s){

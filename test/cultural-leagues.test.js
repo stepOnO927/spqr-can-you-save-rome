@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js';
-import {eligibleCulturalTraditions,proposeCulturalLeague,advanceCulturalLeagueOffers,advanceCulturalLeagues,leaveCulturalLeague,answerCulturalLeagueOffer,proposeCulturalLeaguesAI,settleCulturalLeagueArrears} from '../cultural-leagues.js';
+import {eligibleCulturalTraditions,proposeCulturalLeague,advanceCulturalLeagueOffers,advanceCulturalLeagues,leaveCulturalLeague,answerCulturalLeagueOffer,proposeCulturalLeaguesAI,settleCulturalLeagueArrears,admitCulturalLeagueMember,expelCulturalLeagueMember} from '../cultural-leagues.js';
 import {knownOrganizations} from '../map-lab/organization-map.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {eligibleCulturalLeagueTargets,proposeCulturalLeagueMotion,voteCulturalLeagueMotion,advanceCulturalLeagueMotions,advanceCulturalLeagueAdmissions,answerCulturalLeagueAdmission,proposeCulturalLeagueMotionsAI} from '../cultural-league-politics.js';
@@ -158,6 +158,33 @@ function councilFixture(){
  for(const member of c.parties)s.relations[[member,'senate'].sort().join(':')]=80;
  return {s,c};
 }
+test('a cultural league uses an acting coordinator after founder withdrawal and confirms by ballot',()=>{
+ const {s,c}=councilFixture();
+ assert.equal(admitCulturalLeagueMember(s,c.id,'senate').ok,true);
+ const owners=s.regions.map(region=>region.owner);
+ assert.equal(leaveCulturalLeague(s,c.id,'egypt').ok,true);
+ assert.equal(c.status,'active');assert.deepEqual(c.parties,['galatia','bosporus','senate']);
+ assert.equal(c.leader,'galatia');assert.equal(c.actingLeader,true);
+ assert.equal(validPlayableCampaign(s),true);
+ const restored=upgradeSave(structuredClone(s)),league=restored.world.culturalLeagues[0];
+ assert.equal(league.actingLeader,true);
+ restored.player='galatia';assert.match(culturalLeagueCouncilHtml(restored,'en',id=>id,x=>x),/Acting coordinator: galatia.*SEEK FORMAL MANDATE/s);restored.player='egypt';
+ const forged=structuredClone(restored);forged.world.culturalLeagues[0].actingSince.month=13;
+ assert.equal(validPlayableCampaign(forged),false);
+ restored.month=12;proposeCulturalLeagueMotionsAI(restored);
+ const motion=restored.world.culturalLeagueMotions.at(-1);
+ assert.equal(motion.kind,'leadership');assert.equal(motion.sponsor,'galatia');
+ for(let i=0;i<4;i++){nextMonth(restored);advanceCulturalLeagueMotions(restored)}
+ assert.equal(motion.status,'passed');assert.equal(league.leader,'galatia');assert.equal(league.actingLeader,undefined);
+ assert.deepEqual(restored.regions.map(region=>region.owner),owners);
+ assert.equal(validPlayableCampaign(restored),true);
+});
+test('expelling a cultural founder leaves three members with an acting chair',()=>{
+ const {s,c}=councilFixture();assert.equal(admitCulturalLeagueMember(s,c.id,'senate').ok,true);
+ assert.equal(expelCulturalLeagueMember(s,c.id,'egypt',12).ok,true);
+ assert.equal(c.status,'active');assert.equal(c.leader,'galatia');assert.equal(c.actingLeader,true);
+ assert.equal(validPlayableCampaign(s),true);
+});
 test('unanimous member ballot sends a paid invitation and an AI court joins only on return',()=>{
  const {s,c}=councilFixture(),before=s.factions.egypt.treasury;
  assert.ok(eligibleCulturalLeagueTargets(s,c,'egypt').includes('senate'));

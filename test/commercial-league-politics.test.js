@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {proposeCommercialLeague,advanceCommercialLeagueOffers,advanceCommercialLeagues,settleCommercialLeagueArrears} from '../commercial-leagues.js?v=city-league-2';
+import {proposeCommercialLeague,advanceCommercialLeagueOffers,advanceCommercialLeagues,settleCommercialLeagueArrears,admitCommercialLeagueMember,leaveCommercialLeague} from '../commercial-leagues.js?v=city-league-2';
 import {proposeCommercialLeagueMotion,voteCommercialLeagueMotion,advanceCommercialLeagueMotions,advanceCommercialLeagueAdmissions,eligibleCommercialLeagueTargets,proposeCommercialLeagueMotionsAI} from '../commercial-league-politics.js?v=city-league-1';
 import {syncCommercialLeagueMotionLetters,syncCommercialLeagueAdmissionLetters,receivedMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {commercialLeagueCouncilHtml} from '../commercial-league-council-ui.js?v=world-main-merge-1';
@@ -17,6 +17,30 @@ function council(){
  for(let i=0;i<4;i++){month(s);advanceCommercialLeagueOffers(s,roll)}
  const c=s.world.commercialLeagues[0];assert.ok(c);return {s,c};
 }
+
+test('a departing commercial coordinator leaves an acting member until a majority confirms the office',()=>{
+ const {s,c}=council();
+ assert.equal(admitCommercialLeagueMember(s,c.id,'armenia').ok,true);
+ const owners=s.regions.map(region=>region.owner);
+ assert.equal(leaveCommercialLeague(s,c.id,'caesar').ok,true);
+ assert.equal(c.status,'active');assert.deepEqual(c.parties,['egypt','numidia','armenia']);
+ assert.equal(c.leader,'egypt');assert.equal(c.actingLeader,true);
+ assert.equal(validPlayableCampaign(s),true);
+ const restored=upgradeSave(structuredClone(s)),league=restored.world.commercialLeagues[0];
+ assert.equal(league.actingLeader,true);assert.equal(league.leader,'egypt');
+ restored.player='egypt';assert.match(commercialLeagueCouncilHtml(restored,'en',id=>id,x=>x),/Acting coordinator: egypt.*SEEK FORMAL MANDATE/s);restored.player='caesar';
+ const oldBroken=structuredClone(restored);oldBroken.world.commercialLeagues[0].leader='caesar';delete oldBroken.world.commercialLeagues[0].actingLeader;delete oldBroken.world.commercialLeagues[0].actingSince;
+ assert.equal(upgradeSave(oldBroken).world.commercialLeagues[0].actingLeader,true);
+ const forged=structuredClone(restored);forged.world.commercialLeagues[0].leader='caesar';
+ assert.equal(validPlayableCampaign(forged),false);
+ restored.month=12;proposeCommercialLeagueMotionsAI(restored);
+ const motion=restored.world.commercialLeagueMotions.at(-1);
+ assert.equal(motion.kind,'leadership');assert.equal(motion.sponsor,'egypt');
+ for(let i=0;i<4;i++){month(restored);advanceCommercialLeagueMotions(restored)}
+ assert.equal(motion.status,'passed');assert.equal(league.leader,'egypt');assert.equal(league.actingLeader,undefined);
+ assert.deepEqual(restored.regions.map(region=>region.owner),owners);
+ assert.equal(validPlayableCampaign(restored),true);
+});
 
 test('unanimous nomination sends a separate invitation and charges dues only on acceptance',()=>{
  let {s,c}=council();const owners=s.regions.map(r=>r.owner),memberCash=s.factions.armenia.treasury,sponsorCash=s.factions.caesar.treasury;

@@ -21,6 +21,7 @@ export function validPlayableCampaign(data){
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const tradeSiteIds=new Set(sites.filter(site=>typeof site?.id==='string'&&(site.type==='city_state'||['microstate','tribe'].includes(site.type)&&(site.procedural||site.historical)&&Number.isInteger(site.population)&&Number.isInteger(site.strategy))).map(site=>site.id));
  const current=data.year*12+data.month;
+ const validActingCoordinator=league=>league.actingLeader===undefined&&league.actingSince===undefined||league.actingLeader===true&&Number.isInteger(league.actingSince?.year)&&Number.isInteger(league.actingSince?.month)&&league.actingSince.month>=1&&league.actingSince.month<=12&&league.actingSince.year*12+league.actingSince.month<=current&&(league.status!=='active'||league.parties?.includes(league.leader));
  if(sites.some(site=>site?.marketGoods!==undefined&&(site.type!=='city_state'||!validLocalCityMarket(site.marketGoods,current))))return false;
  if(sites.some(site=>{
   return [[site?.npcPeerDefenseOffer,tradeSiteIds],[site?.npcPeerTradeOffer,tradeSiteIds],[site?.npcPeerFactionOffer,siteIds]].some(([npc,allowed])=>npc!=null&&(!allowed.has(site.id)||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!allowed.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current||npc===site.npcPeerFactionOffer&&(!['merchants','guards'].includes(npc.kind)||npc.escrow!==4)));
@@ -53,6 +54,7 @@ export function validPlayableCampaign(data){
  if(data.world?.commercialLeagues!==undefined){
   if(!Array.isArray(data.world.commercialLeagues))return false;
   for(const league of data.world.commercialLeagues){
+   if(!league||!validActingCoordinator(league))return false;
    if(league?.charter?.quarterlyDues!==undefined&&(!Number.isInteger(league.charter.quarterlyDues)||league.charter.quarterlyDues<0||league.charter.quarterlyDues>3))return false;
    if(league?.duesArrears!==undefined&&(typeof league.duesArrears!=='object'||league.duesArrears===null||Array.isArray(league.duesArrears)||Object.entries(league.duesArrears).some(([id,amount])=>!league.parties?.includes(id)||!Number.isInteger(amount)||amount<0||amount>24)))return false;
    if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!COMMERCIAL_IMPORT_FOCI.includes(focus))))return false;
@@ -77,6 +79,7 @@ export function validPlayableCampaign(data){
  if(data.world?.culturalLeagues!==undefined){
   if(!Array.isArray(data.world.culturalLeagues)||data.world.culturalLeagues.length>100)return false;
   for(const c of data.world.culturalLeagues){
+   if(!c||!validActingCoordinator(c))return false;
    if(!c||typeof c.id!=='string'||!c.id.startsWith('cultural:')||typeof c.name!=='string'||c.name.length>48||!Object.hasOwn(TRADITIONS,c.tradition)||!Array.isArray(c.parties)||c.parties.length<2||c.parties.length>5||new Set(c.parties).size!==c.parties.length||c.parties.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(c.reserve)||c.reserve<0||c.reserve>1000||!Number.isInteger(c.cohesion)||c.cohesion<0||c.cohesion>100||!['active','dissolved'].includes(c.status))return false;
    for(const [key,max] of [['motions',30],['admissions',100],['departures',100],['disagreements',100],['exchanges',24]])if(c[key]!==undefined&&(!Array.isArray(c[key])||c[key].length>max))return false;
    if(c.financialCommitments!==undefined&&(typeof c.financialCommitments!=='object'||c.financialCommitments===null||Array.isArray(c.financialCommitments)||Object.entries(c.financialCommitments).some(([id,amount])=>!c.parties.includes(id)||!Number.isInteger(amount)||amount<0||amount>100)))return false;
