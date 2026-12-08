@@ -113,8 +113,10 @@ test('AI family introductions require a named spouse at the venue and produce no
   assert.equal(s.world.cursus.contacts.find(row=>row.actor==='egypt'&&row.id===hostId).relationship.obligation,spouseStays?2:undefined);
   assert.deepEqual(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(row=>row.id===event.id).introducedFamilyGuests,event.introducedFamilyGuests);
  }
- const {s}=fixture();s.year=-33;advanceAiSocialGatherings(s);
- assert.equal(s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia').kind,'noble_gathering','a shared court alone is not kinship');
+ const {s,hostId}=fixture();s.year=-33;
+ createFictionalPerson(s,{name:['Young host child','主人幼子'],faction:'parthia',birthYear:-43,location:'parthia',parents:[hostId]});
+ advanceAiSocialGatherings(s);
+ assert.equal(s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia').kind,'noble_gathering','a minor relative cannot host a formal family introduction');
 });
 
 test('a military ceremony loses its special outcome when the host army departs',()=>{

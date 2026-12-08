@@ -3,7 +3,7 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
-import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG,ageRange} from './characters.js?v=world-main-merge-1';
 import {visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
 import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 import {closeKin} from './social-kinship.js';
@@ -13,6 +13,7 @@ const pair=(a,b)=>[a,b].sort().join(':');
 const atWar=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
 const name=(s,id)=>s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name;
 const validName=value=>Array.isArray(value)&&value.length===2&&value.every(part=>typeof part==='string'&&part.trim()&&part.length<=100);
+const adult=(s,id)=>{const person=s.world.characters[id],age=Number.isFinite(person?.birthYear)?s.year-person.birthYear:ageRange(id,s.year)?.[0];return Number.isFinite(age)&&age>=16};
 const guests=(s,actor)=>[...new Set([...(s.world.leadership?.[actor]||[]),...Object.values(s.world.characters).filter(person=>person.faction===actor&&!person.institutionalOnly).map(person=>person.id)])];
 const occasions=[
  {kind:'diplomatic_reception',reason:['Reception of a foreign envoy','接待外国使节的王廷聚会'],activity:'court_introductions'},
@@ -31,7 +32,7 @@ const occasionFor=(s,target,venue,hostId)=>{
  const chosen=occasions[Math.abs(s.year)%occasions.length];
  if(chosen.kind==='merchant_audience'&&!guests(s,target).some(id=>merchantAt(s,target,venue,id)))return occasions[0];
  if(chosen.kind==='military_ceremony'&&!s.armies.some(army=>army.owner===target&&army.region===venue&&army.men>0))return occasions[0];
- if(chosen.kind==='noble_gathering'&&guests(s,target).some(id=>id!==hostId&&present(s,id,venue,target)&&validName(name(s,id))&&closeKin(s,hostId,id)))return familyIntroduction;
+ if(chosen.kind==='noble_gathering'&&guests(s,target).some(id=>id!==hostId&&present(s,id,venue,target)&&validName(name(s,id))&&adult(s,id)&&closeKin(s,hostId,id)))return familyIntroduction;
  return chosen;
 };
 const courtGuests=(s,target,venue,hostId,guestId,kind)=>guests(s,target).filter(id=>id!==hostId&&id!==guestId&&present(s,id,venue,target)&&validName(name(s,id)))
@@ -108,7 +109,7 @@ function settle(s,event){
  }
  s.factions[event.target].treasury-=2;s.factions[event.target].food-=1;
  event.attendedCourtGuests=(event.courtGuests||[]).filter(row=>present(s,row.id,event.venue,event.target)).map(row=>row.id);
- event.introducedFamilyGuests=event.kind==='family_introduction'?event.attendedCourtGuests.filter(id=>closeKin(s,event.hostId,id)):[];
+ event.introducedFamilyGuests=event.kind==='family_introduction'?event.attendedCourtGuests.filter(id=>adult(s,id)&&closeKin(s,event.hostId,id)):[];
  const activity=event.activities?.[1]||'court_introductions';
  const activityHappened=activity==='court_introductions'?event.attendedCourtGuests.length>0:
   activity==='trade_discussion'?event.attendedCourtGuests.some(id=>merchantAt(s,event.target,event.venue,id)):
