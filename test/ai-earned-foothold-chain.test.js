@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, tick, upgradeSave} from '../engine.js';
 import {advanceFootholds} from '../foothold.js';
+import {localDiscoveryLevel} from '../local-discovery.js';
 import {generateOpeningLocalPolities, localEntity} from '../local-polities.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
@@ -37,6 +38,8 @@ test('an AI court earns a generated chief’s village depot and uses only delive
   assert.equal(village.controller, chief.id);
   assert.equal(village.foothold.owner, 'caesar');
   assert.equal(village.foothold.stockFood, 8);
+  assert.equal(localDiscoveryLevel(state, 'senate', village.id), 0, 'the opponent does not inherit Caesar’s local intelligence');
+  assert.equal(validPlayableCampaign(state), true);
 
   // A different Gaulish lease closes, so the next AI resupply has exactly
   // one legal depot. Its food was paid for and actually arrived above.

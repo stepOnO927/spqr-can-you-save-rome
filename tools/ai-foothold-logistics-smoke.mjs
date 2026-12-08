@@ -169,22 +169,22 @@ try {
     const village = localEntity(state, 'generated-village:gaul');
     const result = {id: village.id, name: village.name[0].toUpperCase(), owner: village.foothold?.owner,
       level: village.foothold?.level, food: village.foothold?.stockFood, controller: village.controller, chief: chief.id};
-    state.player = 'caesar'; // Observe the AI-built village with its own court's Map Lab view.
     sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
     return result;
   });
   assert.equal(earned.controller, earned.chief);
   assert.deepEqual({owner: earned.owner, level: earned.level, food: earned.food}, {owner: 'caesar', level: 1, food: 8});
   await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#status').waitFor({state: 'hidden', timeout: 60000});
   const earnedMarker = page.locator(`.city-marker[data-city="${earned.name}"]`);
-  await earnedMarker.waitFor({state: 'visible'});
-  await earnedMarker.evaluate(node => node.click());
-  assert.match(await page.locator('.foothold-panel').innerText(), /Level 1/);
+  assert.equal(await earnedMarker.isVisible(), false, 'Senate may not see an unreported AI village depot');
   await page.locator('#save').click();
   saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(saved.player, 'senate');
   const earnedVillage = saved.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === earned.id);
   assert.equal(earnedVillage.foothold.stockFood, 8);
+  assert.equal(earnedVillage.foothold.owner, 'caesar');
   assert.equal(earnedVillage.controller, earned.chief);
   assert.deepEqual(errors, []);
-  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan and an earned generated-village depot built through ordinary AI turns.');
+  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan and an earned generated-village depot without leaking it to the Senate view.');
 } finally { await browser.close(); }
