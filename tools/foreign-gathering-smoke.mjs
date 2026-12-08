@@ -171,6 +171,43 @@ try{
  await page.locator('#save').click();
  const officeSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(officeSave.mail.events.find(e=>e.id===office.eventId).introducedOfficialId,'cicero');
+ const dynastic=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{createFictionalPerson},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/dynasties.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  const held=[];
+  for(const kind of ['wedding','funeral']){
+   let state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+   if(kind==='wedding'){
+    const a=createFictionalPerson(state,{name:['Dama of Latium','拉丁姆的达玛'],faction:'senate',birthYear:-81,location:'roma',sex:'male'});
+    const b=createFictionalPerson(state,{name:['Nysa of Latium','拉丁姆的妮萨'],faction:'senate',birthYear:-80,location:'roma',sex:'female'});
+    state.world.characters[a].spouse=b;state.world.characters[b].spouse=a;
+    state.world.dynasties.marriages.push({a,b,reportedNames:[[...state.world.dynasties.catalog[a].name],[...state.world.dynasties.catalog[b].name]],year:state.year,month:state.month,simulated:true});
+   }else{
+    const id=createFictionalPerson(state,{name:['Lost Roman spouse','已故罗马配偶'],faction:'senate',birthYear:-81,location:'roma',sex:'female'});
+    state.world.characters.pompey.spouse=id;state.world.characters[id].spouse='pompey';
+    Object.assign(state.world.characters[id],{alive:false,health:'deceased',deathYear:state.year,deathMonth:state.month});
+   }
+   initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'pompey',status:'open',trust:35,nameSnapshot:['Pompey','庞培'],relationship:{trust:35}});
+   advanceMail(state);const letter=state.mail.messages.find(m=>m.context?.foreign===true);
+   if(letter?.context?.gatheringKind!==kind)throw Error(`${kind} invitation absent`);
+   const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+   at(letter.arrival);advanceMail(state);
+   if(!replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error(`${kind} delegate reply failed`);
+   state.world.characters.lepidus.location='roma';at(letter.context.date);advanceMail(state);
+   const event=state.mail.events.find(e=>e.letterId===letter.id);
+   if(event?.completedFamilyOccasion!==kind)throw Error(`${kind} ceremony did not settle`);
+   state=upgradeSave(structuredClone(state));held.push(kind);
+   if(kind==='funeral')sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  }
+  return held;
+ });
+ assert.deepEqual(dynastic,['wedding','funeral']);
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/葬礼.*为已故罗马配偶举行悼念/s);
+ await page.locator('#save').click();
+ const dynasticSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(dynasticSave.mail.events.find(e=>e.gatheringKind==='funeral').completedFamilyOccasion,'funeral');
  assert.deepEqual(errors,[]);
  console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');
 }finally{await browser.close()}

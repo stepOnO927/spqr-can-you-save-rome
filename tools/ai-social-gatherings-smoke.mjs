@@ -111,6 +111,45 @@ try{
  assert.equal(officeEvent.appointeeId,'cicero');assert.equal(officeEvent.status,'held');
  await page.locator('#social-network').click();
  assert.ok(!(await page.locator('#command-detail').innerText()).includes('Cicero'),'an unreported AI appointment must not leak into the player social panel');
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ const dynastic=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{createFictionalPerson},{advanceAiSocialGatherings},{advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/dynasties.js?v=world-main-merge-1'),import('/ai-social-gatherings.js'),
+   import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const held=[];
+  for(const kind of ['wedding','funeral']){
+   let state=newGame('caesar'),c=initializeCursus(state),hostId=c.foreignPosts.parthia.administration;
+   state.wars=[];state.year=-48;state.month=8;state.factions.egypt.treasury=100;
+   state.knowledge=Object.fromEntries(Object.keys(state.knowledge).map(actor=>[actor,{}]));
+   c.contacts.push({actor:'egypt',target:'parthia',id:hostId,status:'open',trust:35,relationship:{trust:35},nameSnapshot:[...state.world.dynasties.catalog[hostId].name]});
+   if(kind==='wedding'){
+    const a=createFictionalPerson(state,{name:['Dama of Parthia','帕提亚的达玛'],faction:'parthia',birthYear:-80,location:'parthia',sex:'male'});
+    const b=createFictionalPerson(state,{name:['Nysa of Parthia','帕提亚的妮萨'],faction:'parthia',birthYear:-79,location:'parthia',sex:'female'});
+    state.world.characters[a].spouse=b;state.world.characters[b].spouse=a;
+    state.world.dynasties.marriages.push({a,b,reportedNames:[[...state.world.dynasties.catalog[a].name],[...state.world.dynasties.catalog[b].name]],year:state.year,month:state.month,simulated:true});
+   }else{
+    const id=createFictionalPerson(state,{name:['Lost Parthian spouse','已故帕提亚配偶'],faction:'parthia',birthYear:-81,location:'parthia',sex:'female'});
+    state.world.characters[hostId].spouse=id;state.world.characters[id].spouse=hostId;
+    Object.assign(state.world.characters[id],{alive:false,health:'deceased',deathYear:state.year,deathMonth:state.month});
+   }
+   advanceAiSocialGatherings(state);
+   const event=state.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+   if(event?.kind!==kind)throw Error(`AI ${kind} invitation absent`);
+   while(state.year*12+state.month<event.date){if(++state.month>12){state.month=1;state.year++}advancePersonalDiplomacy(state);advanceAiSocialGatherings(state)}
+   if(event.status!=='held'||!event.completedActivities.includes(kind==='wedding'?'wedding_greetings':'memorial_observance'))throw Error(`AI ${kind} ceremony did not settle`);
+   state=upgradeSave(structuredClone(state));held.push(kind);
+   if(kind==='funeral')sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  }
+  return held;
+ });
+ assert.deepEqual(dynastic,['wedding','funeral']);
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#save').click();
+ const dynasticSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(dynasticSave.world.aiSocialGatherings.find(row=>row.kind==='funeral').status,'held');
+ await page.locator('#social-network').click();
+ assert.ok(!(await page.locator('#command-detail').innerText()).includes('Lost Parthian spouse'),'an AI court funeral remains unreported to the player');
  assert.deepEqual(errors,[]);
  console.log('AI courts scheduled a paid mapped journey, remembered a genuine no-show privately, and held a named merchant audience with a real professional outcome.');
 }finally{await browser.close()}

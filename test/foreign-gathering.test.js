@@ -79,6 +79,49 @@ test('a received office invitation introduces only its named incumbent when pres
  }
 });
 
+test('player wedding and funeral invitations preserve named family events and require a public ceremony',()=>{
+ for(const [kind,change] of [['wedding','held'],['wedding','absent'],['wedding','private'],['funeral','held'],['funeral','changed'],['funeral','private']]){
+  let state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+  const host=state.world.characters.pompey;let coupleIds=[],honoreeId=null;
+  if(kind==='wedding'){
+   const first=createFictionalPerson(state,{name:['Dama of Latium','拉丁姆的达玛'],faction:'senate',birthYear:-81,location:'roma',sex:'male'});
+   const second=createFictionalPerson(state,{name:['Nysa of Latium','拉丁姆的妮萨'],faction:'senate',birthYear:-80,location:'roma',sex:'female'});
+   state.world.characters[first].spouse=second;state.world.characters[second].spouse=first;coupleIds=[first,second];
+   state.world.dynasties.marriages.push({a:first,b:second,reportedNames:[[...state.world.dynasties.catalog[first].name],[...state.world.dynasties.catalog[second].name]],year:state.year,month:state.month,simulated:true});
+  }else{
+   honoreeId=createFictionalPerson(state,{name:['Lost Roman spouse','已故罗马配偶'],faction:'senate',birthYear:-81,location:'roma',sex:'female'});
+   host.spouse=honoreeId;state.world.characters[honoreeId].spouse=host.id;
+   Object.assign(state.world.characters[honoreeId],{alive:false,health:'deceased',deathYear:state.year,deathMonth:state.month});
+  }
+  initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'pompey',status:'open',trust:35,nameSnapshot:['Pompey','庞培'],relationship:{trust:35}});
+  advanceMail(state);let letter=state.mail.messages.find(row=>row.context?.foreign===true);
+  assert.equal(letter.context.gatheringKind,kind);
+  if(kind==='wedding')assert.deepEqual(letter.context.courtGuests.slice(0,2).map(row=>row.id),coupleIds);
+  else{assert.equal(letter.context.honoreeId,honoreeId);assert.match(letter.subject[0],/Lost Roman spouse/)}
+  at(state,letter.arrival);advanceMail(state);
+  const choice=change==='private'?'private_meeting':'representative';
+  assert.equal(replyToLetter(state,letter.id,choice,{},change==='private'?{}:{representativeId:'lepidus'}).ok,true);
+  const event=state.mail.events.find(row=>row.letterId===letter.id),participant=event.participantId;
+  state.world.characters[participant].location='roma';
+  state=upgradeSave(structuredClone(state));letter=state.mail.messages.find(row=>row.id===letter.id);
+  if(change==='absent')state.world.characters[coupleIds[1]].location='syria';
+  if(change==='changed'){state.world.characters.pompey.spouse=null;state.world.characters[honoreeId].spouse=null}
+  at(state,letter.context.date);advanceMail(state);
+  const resolved=state.mail.events.find(row=>row.letterId===letter.id),visible=visibleGatherings(state)[0];
+  assert.equal(resolved.status,'held');
+  assert.equal(resolved.completedFamilyOccasion,change==='held'?kind:null);
+  assert.equal(visible.completedFamilyOccasion,change==='held'?kind:null);
+  const contact=state.world.cursus.contacts.find(row=>row.id==='pompey');
+  if(kind==='wedding'){
+   assert.equal(contact.relationship.familiarity,change==='held'?50:48);
+   assert.equal(state.world.personalRelations[[coupleIds[0],participant].sort().join(':')]?.respect,change==='held'?1:undefined);
+  }else{
+   assert.equal(contact.relationship.respect,change==='held'?42:41);
+   assert.equal(visible.honoreeName[0],'Lost Roman spouse');
+  }
+ }
+});
+
 test('only announced court guests physically present meet the delegate, and their names survive a save',()=>{
  let {state,letter}=invited();
  const announced=structuredClone(letter.context.courtGuests),absent=announced[0];
