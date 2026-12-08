@@ -278,12 +278,11 @@ export function resupplyAtFoothold(state, entityId, armyId, actor = state.player
   return {ok: true, morale: army.morale, stockFood: foothold.stockFood};
 }
 
-export function expeditionStagingLoadQuote(state, entityId, armyId, actor = state.player) {
+export function footholdRationLoadQuote(state, entityId, armyId, actor = state.player) {
   const entity = localEntity(state, entityId), foothold = entity?.foothold;
   const army = state.armies.find(unit => unit.id === armyId);
   if (!army || army.owner !== actor || army.men <= 0 || army.move || army.siege
-      || army.expedition?.status !== 'paused' || army.expedition.reason !== 'staging'
-      || army.region !== entity?.theater || !army.expedition.stagingStops?.includes(army.region)
+      || army.region !== entity?.theater
       || !foothold || foothold.owner !== actor || foothold.level < 1 || !hasLocalRight(state, entity, actor)) {
     return {ok: false, reason: 'unavailable'};
   }
@@ -294,8 +293,8 @@ export function expeditionStagingLoadQuote(state, entityId, armyId, actor = stat
   return {ok: max > 0, reason: max > 0 ? null : 'no_space_or_food', max, capacity, carried, stockFood};
 }
 
-export function loadExpeditionAtFoothold(state, entityId, armyId, amount, actor = state.player) {
-  const quote = expeditionStagingLoadQuote(state, entityId, armyId, actor);
+export function loadArmyAtFoothold(state, entityId, armyId, amount, actor = state.player) {
+  const quote = footholdRationLoadQuote(state, entityId, armyId, actor);
   if (!quote.ok) return quote;
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > quote.max) return {ok: false, reason: 'invalid_amount'};
   const foothold = localEntity(state, entityId).foothold;
@@ -303,6 +302,18 @@ export function loadExpeditionAtFoothold(state, entityId, armyId, amount, actor 
   foothold.stockFood -= amount;
   army.provisions = quote.carried + amount;
   return {ok: true, loaded: amount, stockFood: foothold.stockFood, provisions: army.provisions};
+}
+
+export function expeditionStagingLoadQuote(state, entityId, armyId, actor = state.player) {
+  const army = state.armies.find(unit => unit.id === armyId);
+  if (army?.expedition?.status !== 'paused' || army.expedition.reason !== 'staging'
+      || !army.expedition.stagingStops?.includes(army.region)) return {ok: false, reason: 'unavailable'};
+  return footholdRationLoadQuote(state, entityId, armyId, actor);
+}
+
+export function loadExpeditionAtFoothold(state, entityId, armyId, amount, actor = state.player) {
+  const quote = expeditionStagingLoadQuote(state, entityId, armyId, actor);
+  return quote.ok ? loadArmyAtFoothold(state, entityId, armyId, amount, actor) : quote;
 }
 
 export function advanceFootholds(state) {

@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,startExpedition,resumeExpedition,cancelExpedition,tick,upgradeSave} from '../engine.js';
-import {generateOpeningLocalPolities} from '../local-polities.js';
+import {generateOpeningLocalPolities,localContactQuote,offerLocalContact} from '../local-polities.js';
 import {proposeAgreement,terminateAgreement} from '../agreements.js';
 import {observeControl} from '../control-intelligence.js';
 import {planRoutes} from '../route-planner.js';
-import {footholdConnected,abandonFoothold} from '../foothold.js';
+import {footholdConnected,footholdQuote,footholdShipmentQuote,footholdRationLoadQuote,loadArmyAtFoothold,startFoothold,stockFoothold,abandonFoothold} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
 
-function easternScenario(player='caesar'){
+function easternScenario(player='caesar',{prebuiltDepot=true}={}){
  const state=newGame(player);state.wars=[];state.difficulty='expert';
  generateOpeningLocalPolities(state,'expert',3);
  const army=state.armies.find(unit=>unit.id==='xiii');army.region='syria';army.move=null;army.provisions=1;
@@ -23,10 +23,77 @@ function easternScenario(player='caesar'){
  const site=state.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id==='generated:armenia');
  // This alternate-history fixture starts after a local lease and camp have
  // been obtained. The host retains its own legal title and local ruler.
- site.access.caesar=state.year*12+state.month+20;
- site.foothold={owner:'caesar',level:1,stockFood:8,project:null};
+ if(prebuiltDepot){
+  site.access.caesar=state.year*12+state.month+20;
+  site.foothold={owner:'caesar',level:1,stockFood:8,project:null};
+ }
  return {state,army,site};
 }
+
+test('an earned Armenian lease funds a real camp and convoy before a multi-court expedition',()=>{
+ const {state,army,site}=easternScenario('caesar',{prebuiltDepot:false});
+ assert.equal(site.foothold==null,true);
+ assert.equal(footholdQuote(state,site.id).reason,'no_rights');
+ assert.equal(offerLocalContact(state,site.id,'caesar','access').reason,'no_contact');
+ assert.equal(startExpedition(state,army.id,['syria','anatolia'],'caesar').ok,true);
+ for(let month=0;month<6&&army.region!=='anatolia';month++)tick(state);
+ assert.equal(army.region,'anatolia');
+ const blocked=upgradeSave(structuredClone(state));
+ const senatePassage=blocked.agreements.find(item=>item.type==='military_access'&&item.parties.includes('senate'));
+ assert.equal(terminateAgreement(blocked,senatePassage.id,'senate',{mutual:true}).ok,true);
+ assert.equal(localContactQuote(blocked,site.id,'caesar','access').reason,'no_contact','a foreign army without passage cannot launch a local envoy');
+ const traveling=upgradeSave(structuredClone(state));
+ traveling.armies.find(unit=>unit.id===army.id).move={to:'armenia',remaining:1};
+ assert.equal(localContactQuote(traveling,site.id,'caesar','access').reason,'no_contact','a moving army cannot launch a local envoy');
+ site.seed=0; // Make the local court's ordinary seeded decision repeatable.
+ const offer=offerLocalContact(state,site.id,'caesar','access');
+ assert.equal(offer.ok,true,JSON.stringify(offer));
+ for(let month=0;month<2;month++)tick(state);
+ assert.equal(site.lastOutcome.accepted,true);
+ assert.ok(site.access.caesar>state.year*12+state.month);
+ const approach=planRoutes(state,army.id,'armenia').routes.find(item=>item.nodes.join(':')==='anatolia:armenia');
+ assert.ok(approach);
+ assert.equal(startExpedition(state,army.id,approach.nodes,'caesar').ok,true);
+ for(let month=0;month<12&&army.region!=='armenia';month++)tick(state);
+ assert.equal(army.region,'armenia');
+ assert.equal(footholdConnected(state,site.id,'caesar'),true);
+ assert.equal(footholdQuote(state,site.id).level,1);
+ const before={treasury:state.factions.caesar.treasury,food:state.factions.caesar.food};
+ assert.equal(startFoothold(state,site.id,'caesar').ok,true);
+ assert.equal(state.factions.caesar.treasury,before.treasury-8);
+ assert.equal(state.factions.caesar.food,before.food-3);
+ tick(state);
+ assert.equal(site.foothold.level,1);
+ const delivery=footholdShipmentQuote(state,site.id,'caesar',8);
+ assert.equal(delivery.ok,true);
+ assert.ok(delivery.route.nodes.length>=3);
+ assert.equal(stockFoothold(state,site.id,'caesar',8).ok,true);
+ assert.equal(site.foothold.stockFood,0);
+ for(let month=0;month<delivery.route.months;month++)tick(state);
+ assert.equal(site.foothold.stockFood,8);
+ const saved=upgradeSave(structuredClone(state));
+ assert.equal(validPlayableCampaign(saved),true);
+ assert.equal(saved.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id===site.id).foothold.stockFood,8);
+ assert.equal(state.regions.find(region=>region.id==='armenia').owner,'armenia');
+ assert.equal(site.legalSovereign,site.id);
+ const quote=footholdRationLoadQuote(state,site.id,army.id,'caesar');
+ assert.equal(quote.ok,true);
+ assert.equal(quote.max,8);
+ assert.equal(loadArmyAtFoothold(state,site.id,army.id,quote.max,'caesar').ok,true);
+ assert.equal(army.provisions,8);
+ assert.equal(site.foothold.stockFood,0);
+ const east=planRoutes(state,army.id,'media').routes.find(item=>item.nodes.join(':')==='armenia:parthia:media');
+ assert.ok(east);
+ assert.equal(startExpedition(state,army.id,east.nodes,'caesar').ok,true);
+ const marching=upgradeSave(structuredClone(state));
+ assert.equal(marching.armies.find(unit=>unit.id===army.id).provisions,8);
+ for(let month=0;month<30&&army.region!=='media';month++)tick(state);
+ assert.equal(army.region,'media');
+ assert.equal(state.regions.find(region=>region.id==='media').owner,'parthia');
+ if(site.foothold)assert.equal(abandonFoothold(state,site.id,'caesar').ok,true);
+ assert.equal(site.foothold,null);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
 
 function aiEasternScenario(){
  const {state,army,site}=easternScenario('senate');
