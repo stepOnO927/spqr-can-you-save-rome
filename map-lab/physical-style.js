@@ -68,6 +68,7 @@ export const physicalStyle={
   'elevation-gaul-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[-1,45,6,51],attribution:terrainAttribution},
   'elevation-gaul-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[-1,45,6,51],attribution:terrainAttribution},
   'elevation-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[5,35,22,48],attribution:terrainAttribution},
+  'elevation-italy-early':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[5,35,22,48],attribution:terrainAttribution},
   'elevation-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[5,35,22,48],attribution:terrainAttribution},
   'elevation-egypt-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[24,28,36,34],attribution:terrainAttribution},
   'elevation-egypt-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[24,28,36,34],attribution:terrainAttribution},
@@ -115,6 +116,9 @@ export const physicalStyle={
   {id:'relief-gaul-higher',type:'hillshade',source:'elevation-gaul-higher',minzoom:9,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   // Make the mountains legible at native local resolution without drawing
   // the angular, low-density contour polygons as prominent outlines.
+  // A separate source lets regional Italy use the bundled zoom-8 relief when
+  // its entire camera fits inside the tile coverage. It is hidden elsewhere.
+  {id:'land-elevation-italy-early',type:'color-relief',source:'elevation-italy-early',minzoom:6.7,maxzoom:8.6,layout:{visibility:'none'},paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],6.7,0,7.1,.65,7.9,.65,8.6,0],'color-relief-color':closeElevationPalette}},
   {id:'land-elevation-ultra',type:'color-relief',source:'elevation-ultra',minzoom:8,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],8,.65,9,1],'color-relief-color':closeElevationPalette}},
   {id:'relief-ultra',type:'hillshade',source:'elevation-ultra',minzoom:8,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-higher',type:'color-relief',source:'elevation-higher',minzoom:8,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],8,.55,9,1],'color-relief-color':closeElevationPalette}},
