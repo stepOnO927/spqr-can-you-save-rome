@@ -10,7 +10,7 @@ try{
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
-  const {configureStartingDifficulty}=await import('/difficulty.js');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
   const {startLocalCampaign}=await import('/local-campaign.js?v=world-main-merge-1');
   const {recordLocalDiscovery}=await import('/local-discovery.js?v=world-main-merge-1');
   const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:6});
@@ -39,7 +39,7 @@ try{
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
-  const {configureStartingDifficulty}=await import('/difficulty.js');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
   const {startLocalCampaign}=await import('/local-campaign.js?v=world-main-merge-1');
   const {proposeLocalLeague,advanceLocalLeagueOffers}=await import('/local-leagues.js');
   const {syncLocalLeagueLetters}=await import('/epistulae.js?v=world-main-merge-1');
