@@ -206,6 +206,33 @@ test('a merchant audience names a real merchant and improves professional cooper
  assert.equal(privateTalk.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional??20,20,'a private audience does not count as meeting the merchant');
 });
 
+test('family introductions name an attested adult relative and require actual public attendance',()=>{
+ const {state,letter}=invited(-44);
+ assert.equal(letter.context.gatheringKind,'family_introduction');
+ assert.ok(letter.context.courtGuests.some(row=>row.id==='ptolemy'));
+ assert.match(letter.body[0],/Ptolemy.*Introductions to named close relatives/);
+ assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok,true);
+ state.world.characters.lepidus.location='egypt';
+ const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra');
+ at(state,letter.context.date);advanceMail(state);
+ const event=state.mail.events.find(e=>e.letterId===letter.id);
+ assert.equal(event.status,'held');assert.ok(event.introducedFamilyGuests.includes('ptolemy'));
+ assert.equal(contact.relationship.obligation,2);
+ assert.ok(visibleGatherings(state)[0].introducedFamilyGuests.includes('ptolemy'));
+ assert.deepEqual(upgradeSave(structuredClone(state)).mail.events.find(e=>e.id===event.id).introducedFamilyGuests,event.introducedFamilyGuests);
+ for(const change of ['absent','private']){
+  const next=invited(-44);
+  assert.equal(replyToLetter(next.state,next.letter.id,change==='private'?'private_meeting':'representative',{},{representativeId:'lepidus'}).ok,true);
+  const relative=next.state.world.characters.ptolemy;
+  if(change==='absent')relative.location='egyptUpper';
+  next.state.world.characters[change==='private'?'caesar':'lepidus'].location='egypt';
+  at(next.state,next.letter.context.date);advanceMail(next.state);
+  assert.equal(next.state.mail.events.find(e=>e.letterId===next.letter.id).status,'held');
+  assert.deepEqual(next.state.mail.events.find(e=>e.letterId===next.letter.id).introducedFamilyGuests.filter(id=>id==='ptolemy'),[]);
+  if(change==='private')assert.deepEqual(next.state.mail.events.find(e=>e.letterId===next.letter.id).introducedFamilyGuests,[]);
+ }
+});
+
 test('a held court hunt changes respect while a missed hunt does not',()=>{
  const held=invited(-53);assert.equal(held.letter.context.gatheringKind,'court_hunt');
  assert.equal(replyToLetter(held.state,held.letter.id,'accept',{}).ok,true);
