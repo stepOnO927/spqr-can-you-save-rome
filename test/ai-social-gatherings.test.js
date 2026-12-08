@@ -9,6 +9,7 @@ import {visibleSocialLinks} from '../map-lab/social-network.js';
 import {createFictionalPerson} from '../dynasties.js';
 import {earnedEpithets} from '../legend.js';
 import {personalGrievance} from '../social-obligations.js';
+import {initializeOffices} from '../office-system.js';
 
 const date=s=>s.year*12+s.month;
 const next=s=>{if(++s.month>12){s.month=1;s.year++}advancePersonalDiplomacy(s);advanceAiSocialGatherings(s)};
@@ -131,6 +132,38 @@ test('a military ceremony loses its special outcome when the host army departs',
  assert.equal(event.status,'held');assert.deepEqual(event.completedActivities,['personal_audience']);
  assert.equal(event.outcome.respectDelta,undefined);
  assert.equal(s.world.personalRelations[[hostId,'cleopatra'].sort().join(':')].respect,undefined);
+});
+
+test('an AI appointment meeting names the actual local administrator and rewards only a current attended post',()=>{
+ for(const change of ['present','absent','dismissed']){
+  const s=newGame('caesar');s.wars=[];s.year=-39;s.month=8;s.factions.egypt.treasury=300;
+  initializeOffices(s);s.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  const cursus=initializeCursus(s);
+  cursus.contacts.push({actor:'egypt',target:'senate',id:'pompey',status:'open',trust:35,relationship:{trust:35},nameSnapshot:['Pompey','庞培']});
+  s.knowledge.egypt={senate:s.knowledge.egypt.senate};
+  advanceAiSocialGatherings(s);
+  const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='senate');
+  assert.equal(event.venue,'roma');assert.equal(event.kind,'official_appointment');
+  assert.equal(event.appointeeId,'cicero');assert.equal(event.courtGuests[0].id,'cicero');
+  assert.deepEqual(event.activities,['personal_audience','office_introductions']);
+  assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(row=>row.id===event.id).appointeeId,'cicero');
+  if(change==='present'){
+   const forged=structuredClone(s);forged.world.aiSocialGatherings.find(row=>row.id===event.id).appointeeId='missing';
+   assert.throws(()=>upgradeSave(forged),/Invalid AI gathering ledger/);
+  }
+  if(change==='absent')s.world.characters.cicero.location='syria';
+  if(change==='dismissed')delete s.world.localGovernors.roma;
+  while(date(s)<event.date)next(s);
+  assert.equal(event.status,'held');
+  assert.equal(event.completedActivities.includes('office_introductions'),change==='present');
+  assert.equal(event.outcome.professionalDelta,change==='present'?2:undefined);
+  assert.equal(s.world.personalRelations['cleopatra:pompey'].professional,change==='present'?2:undefined);
+  assert.equal(s.world.personalRelations['cicero:cleopatra']?.meetings,change==='absent'?undefined:1);
+ }
+ const fallback=newGame('caesar');fallback.wars=[];fallback.year=-39;fallback.month=8;fallback.factions.egypt.treasury=300;
+ initializeCursus(fallback).contacts.push({actor:'egypt',target:'senate',id:'pompey',status:'open',trust:35,relationship:{trust:35},nameSnapshot:['Pompey','庞培']});
+ fallback.knowledge.egypt={senate:fallback.knowledge.egypt.senate};advanceAiSocialGatherings(fallback);
+ assert.equal(fallback.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='senate').kind,'civic_ceremony');
 });
 
 test('special court occasions fall back when the necessary local people or army are absent',()=>{

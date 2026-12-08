@@ -87,6 +87,30 @@ try{
  const heldMerchant=merchantSave.world.aiSocialGatherings.find(row=>row.id===merchantEvent.id);
  assert.equal(heldMerchant.status,'held');assert.ok(heldMerchant.completedActivities.includes('trade_discussion'));
  assert.equal(heldMerchant.outcome.professionalDelta,2);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{initializeOffices},{advanceAiSocialGatherings},{advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/office-system.js?v=world-main-merge-1'),import('/ai-social-gatherings.js?v=world-main-merge-1'),
+   import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-39;state.month=8;state.factions.egypt.treasury=300;
+  initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(state).contacts.push({actor:'egypt',target:'senate',id:'pompey',status:'open',trust:35,relationship:{trust:35},nameSnapshot:['Pompey','庞培']});
+  state.knowledge.egypt={senate:state.knowledge.egypt.senate};
+  advanceAiSocialGatherings(state);
+  const event=state.world.aiSocialGatherings.find(e=>e.actor==='egypt'&&e.target==='senate');
+  if(event?.kind!=='official_appointment'||event.appointeeId!=='cicero'||event.venue!=='roma')throw Error('AI did not name the incumbent at the actual venue');
+  while(state.year*12+state.month<event.date){if(++state.month>12){state.month=1;state.year++}advancePersonalDiplomacy(state);advanceAiSocialGatherings(state)}
+  if(event.status!=='held'||!event.completedActivities.includes('office_introductions')||event.outcome.professionalDelta!==2)throw Error('AI appointment encounter was not held');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#save').click();
+ const officeSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const officeEvent=officeSave.world.aiSocialGatherings.find(e=>e.actor==='egypt'&&e.target==='senate');
+ assert.equal(officeEvent.appointeeId,'cicero');assert.equal(officeEvent.status,'held');
+ await page.locator('#social-network').click();
+ assert.ok(!(await page.locator('#command-detail').innerText()).includes('Cicero'),'an unreported AI appointment must not leak into the player social panel');
  assert.deepEqual(errors,[]);
  console.log('AI courts scheduled a paid mapped journey, remembered a genuine no-show privately, and held a named merchant audience with a real professional outcome.');
 }finally{await browser.close()}

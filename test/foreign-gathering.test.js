@@ -50,6 +50,35 @@ test('a foreign invitation has a fixed venue, date, guest and activity without e
  assert.equal(state.world.cursus.networks.lepidus?.includes('cleopatra')||false,false,'a missed meeting creates no personal introduction');
 });
 
+test('a received office invitation introduces only its named incumbent when present and still appointed',()=>{
+ for(const change of ['present','absent','dismissed','private']){
+  let state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+  initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'pompey',status:'open',trust:35,nameSnapshot:['Pompey','庞培'],relationship:{trust:35}});
+  advanceMail(state);
+  let letter=state.mail.messages.find(m=>m.context?.foreign===true);
+  assert.equal(letter.context.gatheringKind,'official_appointment');
+  assert.equal(letter.context.appointeeId,'cicero');assert.equal(letter.context.courtGuests[0].id,'cicero');
+  assert.match(letter.body[0],/Marcus Tullius Cicero/);
+  at(state,letter.arrival);advanceMail(state);
+  const choice=change==='private'?'private_meeting':'representative';
+  assert.equal(replyToLetter(state,letter.id,choice,{},change==='private'?{}:{representativeId:'lepidus'}).ok,true);
+  const event=state.mail.events.find(row=>row.letterId===letter.id),participant=event.participantId;
+  state.world.characters[participant].location='roma';
+  state=upgradeSave(structuredClone(state));letter=state.mail.messages.find(row=>row.id===letter.id);
+  if(change==='absent')state.world.characters.cicero.location='syria';
+  if(change==='dismissed')delete state.world.localGovernors.roma;
+  at(state,letter.context.date);advanceMail(state);
+  const resolved=state.mail.events.find(row=>row.letterId===letter.id),visible=visibleGatherings(state)[0];
+  assert.equal(resolved.status,'held');
+  assert.equal(resolved.introducedOfficialId,change==='present'?'cicero':null);
+  assert.equal(visible.introducedOfficialId,change==='present'?'cicero':null);
+  assert.equal(state.world.personalRelations[[participant,'cicero'].sort().join(':')]?.professional,change==='present'?2:undefined);
+  const contact=state.world.cursus.contacts.find(row=>row.id==='pompey');
+  assert.equal(contact.relationship.professional,change==='present'?22:undefined);
+ }
+});
+
 test('only announced court guests physically present meet the delegate, and their names survive a save',()=>{
  let {state,letter}=invited();
  const announced=structuredClone(letter.context.courtGuests),absent=announced[0];

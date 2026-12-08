@@ -147,6 +147,30 @@ try{
  const familySave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.ok(familySave.mail.events.find(e=>e.id===family.eventId).introducedFamilyGuests.includes('ptolemy'));
  assert.equal(familySave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.obligation,2);
+ const office=await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{initializeOffices},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/office-system.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+  initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'pompey',status:'open',trust:35,nameSnapshot:['Pompey','庞培'],relationship:{trust:35}});
+  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
+  if(invitation?.context?.gatheringKind!=='official_appointment'||invitation.context.appointeeId!=='cicero')throw Error('named appointment invitation absent');
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  at(invitation.arrival);advanceMail(state);
+  if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('appointment delegate reply failed');
+  state.world.characters.lepidus.location='roma';
+  at(invitation.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===invitation.id);
+  if(event?.status!=='held'||event.introducedOfficialId!=='cicero'||state.world.cursus.contacts.find(c=>c.id==='pompey').relationship.professional!==22)throw Error('appointed official was not introduced');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {eventId:event.id};
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/会见地方行政官的邀请.*西塞罗（到场）（已引见官员）/s);
+ await page.locator('#save').click();
+ const officeSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(officeSave.mail.events.find(e=>e.id===office.eventId).introducedOfficialId,'cicero');
  assert.deepEqual(errors,[]);
  console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');
 }finally{await browser.close()}

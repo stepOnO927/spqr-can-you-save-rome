@@ -8,6 +8,7 @@ import {visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
 import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 import {closeKin} from './social-kinship.js';
 import {personalGrievance,recordBrokenVisit,reconcileVisit} from './social-obligations.js';
+import {localGovernor} from './office-system.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -27,18 +28,24 @@ const occasions=[
  {kind:'civic_ceremony',reason:['Civic ceremony with a foreign delegation','外国使团出席的公民典礼'],activity:'civic_ceremony'}
 ];
 const familyIntroduction={kind:'family_introduction',reason:['Introduction to named host relatives','引见主人具名近亲'],activity:'family_introductions'};
-const receptionActivities=['personal_audience',...new Set(occasions.map(row=>row.activity)),familyIntroduction.activity];
+const officialAppointment={kind:'official_appointment',reason:['Introduction of the appointed local administrator','引见获任命的地方行政官'],activity:'office_introductions'};
+const receptionActivities=['personal_audience',...new Set(occasions.map(row=>row.activity)),familyIntroduction.activity,officialAppointment.activity];
 const merchantAt=(s,target,venue,id)=>(s.markets?.merchants?.[target]||[]).includes(id)&&s.world.characters[id]?.profession==='merchant'&&present(s,id,venue,target);
 const occasionFor=(s,target,venue,hostId)=>{
  const chosen=occasions[Math.abs(s.year)%occasions.length];
  if(chosen.kind==='merchant_audience'&&!guests(s,target).some(id=>merchantAt(s,target,venue,id)))return occasions[0];
  if(chosen.kind==='military_ceremony'&&!s.armies.some(army=>army.owner===target&&army.region===venue&&army.men>0))return occasions[0];
  if(chosen.kind==='noble_gathering'&&guests(s,target).some(id=>id!==hostId&&present(s,id,venue,target)&&validName(name(s,id))&&adult(s,id)&&closeKin(s,hostId,id)))return familyIntroduction;
+ if(chosen.kind==='civic_ceremony'){
+  const appointeeId=localGovernor(s,venue);
+  if(appointeeId&&appointeeId!==hostId&&present(s,appointeeId,venue,target)&&validName(name(s,appointeeId)))return {...officialAppointment,appointeeId};
+ }
  return chosen;
 };
-const courtGuests=(s,target,venue,hostId,guestId,kind)=>guests(s,target).filter(id=>id!==hostId&&id!==guestId&&present(s,id,venue,target)&&validName(name(s,id)))
+const courtGuests=(s,target,venue,hostId,guestId,kind,appointeeId)=>guests(s,target).filter(id=>id!==hostId&&id!==guestId&&present(s,id,venue,target)&&validName(name(s,id)))
  .sort((a,b)=>(kind==='merchant_audience'?Number(merchantAt(s,target,venue,b))-Number(merchantAt(s,target,venue,a)):0)||
-  (kind==='family_introduction'?Number(closeKin(s,hostId,b))-Number(closeKin(s,hostId,a)):0))
+  (kind==='family_introduction'?Number(closeKin(s,hostId,b))-Number(closeKin(s,hostId,a)):0)||
+  (kind==='official_appointment'?Number(b===appointeeId)-Number(a===appointeeId):0))
  .slice(0,2).map(id=>({id,name:[...name(s,id)]}));
 const present=(s,id,venue,faction)=>{
  const person=s.world.characters[id];
@@ -60,7 +67,9 @@ export function initializeAiSocialGatherings(s){
   (event.status==='inviting'&&(!Number.isInteger(event.replyAt)||event.replyAt<=event.sentYear*12+event.sentMonth||event.replyAt>=event.date||event.travelCost!==0))||
   (event.invitationCost!=null&&(!Number.isFinite(event.invitationCost)||event.invitationCost<0))||
   (event.noShow!=null&&(event.noShow!=='guest'||event.status!=='missed'||!(event.invitationCost>0)))||
-  (event.kind!=null&&![...occasions,familyIntroduction].some(row=>row.kind===event.kind))||
+  (event.kind!=null&&![...occasions,familyIntroduction,officialAppointment].some(row=>row.kind===event.kind))||
+  (event.appointeeId!=null&&(event.kind!=='official_appointment'||!s.world.characters[event.appointeeId]||!event.courtGuests?.some(row=>row.id===event.appointeeId)))||
+  (event.kind==='official_appointment'&&!event.appointeeId)||
   (event.reason!=null&&!validName(event.reason))||
   (event.activities!=null&&(!Array.isArray(event.activities)||event.activities.length>2||event.activities.some(activity=>!receptionActivities.includes(activity))))||
   (event.mapMarker!=null&&event.mapMarker!==event.venue)||
@@ -115,11 +124,12 @@ function settle(s,event){
  const activity=event.activities?.[1]||'court_introductions';
  const activityHappened=activity==='court_introductions'?event.attendedCourtGuests.length>0:
   activity==='trade_discussion'?event.attendedCourtGuests.some(id=>merchantAt(s,event.target,event.venue,id)):
+  activity==='office_introductions'?event.attendedCourtGuests.includes(event.appointeeId)&&localGovernor(s,event.venue)===event.appointeeId:
   activity==='military_introductions'?s.armies.some(army=>army.owner===event.target&&army.region===event.venue&&army.men>0):true;
  const familyActivity=activity==='family_introductions'&&event.introducedFamilyGuests.length>0;
  event.completedActivities=['personal_audience',...((activity==='family_introductions'?familyActivity:activityHappened)?[activity]:[])];
  event.outcome={relationDelta:1,personalMeetings:1+event.attendedCourtGuests.length};
- if(activityHappened&&['trade_discussion','scholarly_exchange'].includes(activity))event.outcome.professionalDelta=2;
+ if(activityHappened&&['trade_discussion','scholarly_exchange','office_introductions'].includes(activity))event.outcome.professionalDelta=2;
  if(activityHappened&&['military_introductions','court_hunt'].includes(activity))event.outcome.respectDelta=2;
  if(familyActivity)event.outcome.familyObligationDelta=2;
  const key=pair(event.hostId,event.guestId),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
@@ -160,7 +170,7 @@ function plan(s,events,actor){
  for(const contact of contacts){
   const hostName=validName(contact.nameSnapshot)?contact.nameSnapshot:name(s,contact.id);
   if(!validName(hostName))continue;
-  const venues=s.regions.filter(region=>reportedControl(s,actor,region.id)?.owner===contact.target).map(region=>region.id);
+  const venues=s.regions.filter(region=>present(s,contact.id,region.id,contact.target)&&reportedControl(s,actor,region.id)?.owner===contact.target).map(region=>region.id);
   for(const venue of new Set(venues)){
    if(!s.regions.some(region=>region.id===venue))continue;
    for(const guestId of guests(s,actor)){
@@ -172,7 +182,8 @@ function plan(s,events,actor){
     const occasion=occasionFor(s,contact.target,venue,contact.id);
     events.push({id:`ai-gathering:${s.year}:${actor}:${contact.target}:${contact.id}`,actor,target:contact.target,hostId:contact.id,guestId,
      hostName:[...hostName],guestName:[...guestName],
-     venue,mapMarker:venue,kind:occasion.kind,reason:[...occasion.reason],activities:['personal_audience',occasion.activity],courtGuests:courtGuests(s,contact.target,venue,contact.id,guestId,occasion.kind),
+     venue,mapMarker:venue,kind:occasion.kind,reason:[...occasion.reason],activities:['personal_audience',occasion.activity],courtGuests:courtGuests(s,contact.target,venue,contact.id,guestId,occasion.kind,occasion.appointeeId),
+     ...(occasion.appointeeId?{appointeeId:occasion.appointeeId}:{}),
      date:date(s)+sent.months+2,travelCost:sent.cost,sentYear:s.year,sentMonth:s.month,status:'scheduled'});
     return;
    }
@@ -220,7 +231,8 @@ function resolveInvitation(s,event){
  const sent=startPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
  if(!sent.ok){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
  const occasion=occasionFor(s,event.target,venue,event.hostId);
- event.status='scheduled';event.venue=venue;event.mapMarker=venue;event.kind=occasion.kind;event.reason=[...occasion.reason];event.activities=['personal_audience',occasion.activity];event.courtGuests=courtGuests(s,event.target,venue,event.hostId,event.guestId,occasion.kind);
+ event.status='scheduled';event.venue=venue;event.mapMarker=venue;event.kind=occasion.kind;event.reason=[...occasion.reason];event.activities=['personal_audience',occasion.activity];event.courtGuests=courtGuests(s,event.target,venue,event.hostId,event.guestId,occasion.kind,occasion.appointeeId);
+ if(occasion.appointeeId)event.appointeeId=occasion.appointeeId;else delete event.appointeeId;
  event.date=date(s)+sent.months+2;event.travelCost=sent.cost;
 }
 
