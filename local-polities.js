@@ -669,7 +669,14 @@ export function localContactQuote(state, id, actor = state.player, proposal = 'a
   if (entity.controller !== entity.id) return {ok: false, reason: 'controlled'};
   if (entity.pending || entity.siege) return {ok: false, reason: 'busy'};
   const theater = host(state, entity), neighbors = ROUTES.filter(([a, b]) => a === entity.theater || b === entity.theater).map(([a, b]) => a === entity.theater ? b : a);
-  if (theater.owner !== actor && !state.regions.some(region => neighbors.includes(region.id) && region.owner === actor) && !neighboringCityCouncil(state,entity,actor)) return {ok: false, reason: 'no_contact'};
+  const frontierEnvoy = state.armies.some(army => {
+    if (army.owner !== actor || army.men <= 0 || army.move || ![entity.theater, ...neighbors].includes(army.region)) return false;
+    const station = state.regions.find(region => region.id === army.region);
+    if (!station) return false;
+    const passage = militaryAccessStatus(state, actor, station.id, station.owner);
+    return passage.allowed && !['war', 'unconfirmed'].includes(passage.basis);
+  });
+  if (theater.owner !== actor && !state.regions.some(region => neighbors.includes(region.id) && region.owner === actor) && !neighboringCityCouncil(state,entity,actor) && !frontierEnvoy) return {ok: false, reason: 'no_contact'};
   if(proposal==='incorporation'&&!canIncorporateLocalPolity(state,entity,actor))return {ok:false,reason:'not_eligible'};
   if(['trade','supplies'].includes(proposal)&&!localTradeOpen(state,entity,actor))return {ok:false,reason:'trade_route_closed'};
   if(proposal==='trade'&&entity.food-2<Math.max(4,Math.ceil((entity.population||3000)/3000)))return {ok:false,reason:'no_surplus'};
