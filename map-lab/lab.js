@@ -23,7 +23,7 @@ import {mediateCourtDispute} from '../character-system.js?v=86';
 import {nationalBudget} from '../national-budget.js?v=68';
 import {budgetHtml} from '../budget-ui.js?v=72';
 import republicanRoads from '../republican-roads.js?v=1';
-import {physicalStyle} from './physical-style.js?v=79';
+import {physicalStyle,earlyTerrainRegions} from './physical-style.js?v=80';
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=2';
 import {physicalLabels} from './physical-labels.js?v=19';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
@@ -172,15 +172,19 @@ const initialStyle={...physicalStyle,state:{...physicalStyle.state,activeRelief:
  }};
 })};
 export const map = new maplibregl.Map({container:'map',canvasContextAttributes:{preserveDrawingBuffer:true},center:[12.4,43.2],zoom:5.45,minZoom:3.6,maxZoom:9.2,maxBounds:[[-20,18],[70,58]],attributionControl:{compact:true},style:initialStyle});
-let earlyItalyRelief=false,earlyItalyReady=false;
-function updateEarlyItalyRelief(){
- if(!earlyItalyReady||typeof map.getBounds!=='function')return;
- const bounds=map.getBounds(),source=physicalStyle.sources['elevation-italy-early'].bounds;
- const covered=map.getZoom()>=6.7&&map.getZoom()<8.6&&bounds.getWest()>source[0]+.25&&bounds.getSouth()>source[1]+.25&&bounds.getEast()<source[2]-.25&&bounds.getNorth()<source[3]-.25;
- if(covered!==earlyItalyRelief){earlyItalyRelief=covered;map.setLayoutProperty('land-elevation-italy-early','visibility',covered?'visible':'none')}
+const earlyTerrainVisible=new Set();let earlyTerrainReady=false;
+function updateEarlyRegionalTerrain(){
+ if(!earlyTerrainReady||typeof map.getBounds!=='function')return;
+ const bounds=map.getBounds(),zoom=map.getZoom();
+ for(const {id,bounds:source} of earlyTerrainRegions){
+  const covered=zoom>=6.7&&zoom<8.6&&bounds.getWest()>source[0]+.25&&bounds.getSouth()>source[1]+.25&&bounds.getEast()<source[2]-.25&&bounds.getNorth()<source[3]-.25;
+  if(covered===earlyTerrainVisible.has(id))continue;
+  if(covered)earlyTerrainVisible.add(id);else earlyTerrainVisible.delete(id);
+  map.setLayoutProperty(`land-elevation-${id}-early`,'visibility',covered?'visible':'none');
+ }
 }
-map.on('load',()=>{earlyItalyReady=true;updateEarlyItalyRelief()});
-map.on('move',updateEarlyItalyRelief);
+map.on('load',()=>{earlyTerrainReady=true;updateEarlyRegionalTerrain()});
+map.on('move',updateEarlyRegionalTerrain);
 // The packed Greek and Anatolian lines are needed only in close-map views.
 // Keep the initial Mediterranean load small; a single dynamic import serves
 // subsequent pans and language changes once the camera reaches this region.
@@ -255,7 +259,7 @@ map.on('moveend',()=>{
   const regionalRelief=localReliefLayer(),terrainSource=regionalRelief?.replace(/^relief/,'elevation');
   // The exact shoreline may settle before its native close-up DEM. Revealing
   // that intermediate frame briefly makes the atlas look low resolution.
-  const terrainReady=(!terrainSource||(map.isSourceLoaded?.(terrainSource)??true))&&(!earlyItalyRelief||(map.isSourceLoaded?.('elevation-italy-early')??true));
+  const terrainReady=(!terrainSource||(map.isSourceLoaded?.(terrainSource)??true))&&[...earlyTerrainVisible].every(id=>map.isSourceLoaded?.(`elevation-${id}-early`)??true);
   // A distant jump can otherwise reveal a sharp coast before its rivers or
   // local lake polygon have arrived, leaving a briefly empty water body.
   const zoom=map.getZoom?.()||0;

@@ -381,10 +381,16 @@ try{
  // source readiness is the meaningful fallback when no new request is sent.
  const easternTerrainLoaded=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.isSourceLoaded('elevation-detail')&&Boolean(map.getLayer('land-elevation-detail'))});
  assert.ok(terrainRequests.some(path=>/\/terrain\/[4-7]\/(8[5-8]|4[34]|2[12]|11)\//.test(path))||easternTerrainLoaded,`Eastern camera must use bundled elevation: ${terrainRequests.slice(-30).join(', ')}`);
- assert.ok(landcoverRequests.length>0,'Eastern camera must use bundled land cover');
+ if(process.env.SPQR_ATLAS_EAST_SCREENSHOT){await page.waitForTimeout(1200);await page.screenshot({path:process.env.SPQR_ATLAS_EAST_SCREENSHOT})}
+ // The idealized land-cover raster has faded out by zoom 6.6. Inspect it at
+ // the actual overview scale instead of requiring a new request at this zoom.
+ const easternOverview=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[58,33],zoom:5.45});return map.getCenter().toArray()});
+ assert.ok(Math.abs(easternOverview[0]-58)<.1,'Eastern land-cover camera must remain inside reachable overview bounds');
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&map.areTilesLoaded()&&!map.isMoving()&&map.isSourceLoaded('landcover')},null,{timeout:45000});
+ const easternLandcoverTile=await readFile(resolve(root,'map-lab','landcover','6','42','25.png'));
+ assert.ok(easternLandcoverTile.length>0,'Eastern overview must have a bundled land-cover tile');
  assert.deepEqual(missingTerrain,[],'Eastern atlas requested missing terrain tiles');
  assert.deepEqual(missingLandcover,[],'Eastern atlas requested missing land-cover tiles');
- if(process.env.SPQR_ATLAS_EAST_SCREENSHOT){await page.waitForTimeout(1200);await page.screenshot({path:process.env.SPQR_ATLAS_EAST_SCREENSHOT})}
  const budgetLanguage=await page.locator('html').getAttribute('lang');
  if(page.viewportSize().width<=600)await page.locator('#mobile-menu').click();
  await page.locator('#resources-help').click();assert.match(await page.locator('.national-budget').innerText(),budgetLanguage==='zh-CN'?/本土领地收入 · 游戏估算/:/Home domain dues · game estimate/);

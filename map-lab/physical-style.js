@@ -46,6 +46,16 @@ const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8
 const terrainAttribution='Elevation: Mapzen Terrain Tiles; EU-funded Copernicus EU-DEM; NOAA NCEI ETOPO1; USGS SRTM and GMTED2010';
 const euHydroAttribution="Modern Po, Tiber, Arno and Garda: European Union's Copernicus Land Monitoring Service information, EU-Hydro v1.3, DOI 10.2909/393359a7-7ebd-4a52-80ac-1a18d5f3db9c; adapted crops";
 
+// Each regional camera must be wholly inside the bundled native zoom-8 DEM.
+// Partial coverage would draw a straight, misleading source boundary.
+export const earlyTerrainRegions=[
+ {id:'italy',bounds:[5,35,22,48],strength:.65,palette:closeElevationPalette},
+ {id:'iberia',bounds:[-11,35,5,45],strength:.7,palette:localElevationPalette},
+ {id:'aegean',bounds:[21.9,34,31,43],strength:.7,palette:localElevationPalette},
+ {id:'gaul',bounds:[-1,45,6,51],strength:.7,palette:localElevationPalette},
+ {id:'egypt',bounds:[24,28,36,34],strength:.7,palette:egyptElevationPalette}
+];
+
 // GSHHG land and ocean derive from the same L1 shoreline. The ocean mask is deliberately
 // above the elevation layer so relief never turns the sea into apparent land.
 export const physicalStyle={
@@ -68,10 +78,10 @@ export const physicalStyle={
   'elevation-gaul-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[-1,45,6,51],attribution:terrainAttribution},
   'elevation-gaul-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[-1,45,6,51],attribution:terrainAttribution},
   'elevation-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[5,35,22,48],attribution:terrainAttribution},
-  'elevation-italy-early':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[5,35,22,48],attribution:terrainAttribution},
   'elevation-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[5,35,22,48],attribution:terrainAttribution},
   'elevation-egypt-ultra':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds:[24,28,36,34],attribution:terrainAttribution},
   'elevation-egypt-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[24,28,36,34],attribution:terrainAttribution},
+  ...Object.fromEntries(earlyTerrainRegions.map(({id,bounds})=>[`elevation-${id}-early`,{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds,attribution:terrainAttribution}])),
   historical:{type:'geojson',data:historical},
   rivers:{type:'geojson',data:displayedRivers,attribution:'Hydrography: Natural Earth 1:10m, public domain'},
   'po-river-detail':{type:'geojson',data:poRiverDetail,attribution:euHydroAttribution},
@@ -102,6 +112,7 @@ export const physicalStyle={
   {id:'relief-detail',type:'hillshade',source:'elevation-detail',minzoom:6,paint:{'hillshade-exaggeration':.09,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:7,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],7,.22,7.3,.72,7.5,.82],'color-relief-color':regionalElevationPalette}},
   {id:'relief-fine',type:'hillshade',source:'elevation-fine',minzoom:7,paint:{'hillshade-exaggeration':.1,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
+  ...earlyTerrainRegions.map(({id,strength,palette})=>({id:`land-elevation-${id}-early`,type:'color-relief',source:`elevation-${id}-early`,minzoom:6.7,maxzoom:8.6,layout:{visibility:'none'},paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],6.7,0,7.1,strength,8,strength,8.6,0],'color-relief-color':palette}})),
   {id:'land-elevation-aegean-ultra',type:'color-relief',source:'elevation-aegean-ultra',minzoom:8,paint:{'color-relief-opacity':1,'color-relief-color':localElevationPalette}},
   {id:'relief-aegean-ultra',type:'hillshade',source:'elevation-aegean-ultra',minzoom:8,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-aegean-higher',type:'color-relief',source:'elevation-aegean-higher',minzoom:9,paint:{'color-relief-opacity':1,'color-relief-color':localElevationPalette}},
@@ -116,9 +127,6 @@ export const physicalStyle={
   {id:'relief-gaul-higher',type:'hillshade',source:'elevation-gaul-higher',minzoom:9,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   // Make the mountains legible at native local resolution without drawing
   // the angular, low-density contour polygons as prominent outlines.
-  // A separate source lets regional Italy use the bundled zoom-8 relief when
-  // its entire camera fits inside the tile coverage. It is hidden elsewhere.
-  {id:'land-elevation-italy-early',type:'color-relief',source:'elevation-italy-early',minzoom:6.7,maxzoom:8.6,layout:{visibility:'none'},paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],6.7,0,7.1,.65,7.9,.65,8.6,0],'color-relief-color':closeElevationPalette}},
   {id:'land-elevation-ultra',type:'color-relief',source:'elevation-ultra',minzoom:8,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],8,.65,9,1],'color-relief-color':closeElevationPalette}},
   {id:'relief-ultra',type:'hillshade',source:'elevation-ultra',minzoom:8,paint:{'hillshade-exaggeration':.08,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   {id:'land-elevation-higher',type:'color-relief',source:'elevation-higher',minzoom:8,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],8,.55,9,1],'color-relief-color':closeElevationPalette}},
