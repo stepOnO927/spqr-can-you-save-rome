@@ -336,6 +336,7 @@ test('an accepted but unattended foreign gathering becomes a remembered unmet co
  const contact=state.world.cursus.contacts.find(c=>c.id==='cleopatra');
  assert.equal(contact.relationship.grievances,8);
  assert.equal(personalGrievance(state,'cleopatra','caesar'),8);
+ assert.equal(personalGrievance(state,'caesar','cleopatra'),0);
  assert.ok(cooperationReplyChance(contact.relationship,'diplomatic',50)<cooperationReplyChance({...contact.relationship,grievances:0},'diplomatic',50));
  assert.deepEqual(visibleContactExperiences(state).filter(row=>row.id==='cleopatra').map(row=>[row.sympathy,row.strain]),[[0,8]]);
  advanceMail(state);assert.equal(state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);

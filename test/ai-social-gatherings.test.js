@@ -228,12 +228,14 @@ test('an accepted AI invitation abandoned by a healthy visitor leaves only the h
  assert.ok(personalMemoryAdjustment(s,event.hostId,event.actor)<0);
  assert.equal(contact.relationship.grievances,8);
  assert.equal(personalGrievance(s,event.hostId,event.guestId),8);
+ assert.equal(personalGrievance(s,event.guestId,event.hostId),0);
  assert.equal(personalMemoryAdjustment(s,event.guestId,event.target),0);
  assert.equal(s.world.personalRelations[[event.hostId,event.guestId].sort().join(':')]?.meetings,undefined);
  assert.ok(!visibleSocialLinks(s).some(link=>link.from===event.hostId||link.to===event.hostId));
  const loaded=upgradeSave(structuredClone(s));
  assert.equal(loaded.world.aiSocialGatherings.find(row=>row.id===event.id).noShow,'guest');
  assert.equal(personalGrievance(loaded,event.hostId,event.guestId),8);
+ assert.equal(personalGrievance(loaded,event.guestId,event.hostId),0);
  assert.ok(personalMemoryAdjustment(loaded,event.hostId,event.actor)<0);
 });
 

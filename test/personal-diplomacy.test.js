@@ -91,16 +91,17 @@ test('an actual broken visit makes a later personal audience harder without hidi
   const q=((Math.imul(i,1664525)+1013904223)>>>0)/4294967296;
   return q>.46&&q<.48;
  });
- function trial(grievances){
+ function trial(grievanceHolder){
   const s=newGame('senate');s.world.characters.cicero.location='egypt';
   s.relations['egypt:senate']=0;
-  s.world.personalRelations['cicero:cleopatra']={trust:0,meetings:0,grievances};
+  s.world.personalRelations['cicero:cleopatra']={trust:0,meetings:0,grievancesBy:grievanceHolder?{[grievanceHolder]:8}:{}};
   assert.equal(requestPersonalMeeting(s,'cicero','cleopatra').ok,true);
   s.world.intelSeed=seed;advancePersonalDiplomacy(s);advancePersonalDiplomacy(s);
   return s.meetings[0].status;
  }
- assert.equal(trial(0),'met');
- assert.equal(trial(8),'declined');
+ assert.equal(trial(null),'met');
+ assert.equal(trial('cicero'),'met','the requester’s private grievance does not become the host’s');
+ assert.equal(trial('cleopatra'),'declined');
 });
 test('an incapacitated or departed envoy cannot complete a pending personal meeting',()=>{
  for(const change of [c=>c.health='dying',c=>c.faction='caesar']){const s=newGame('senate');s.world.characters.cicero.location='egypt';requestPersonalMeeting(s,'cicero','cleopatra');change(s.world.characters.cicero);s.world.intelSeed=1000;advancePersonalDiplomacy(s);advancePersonalDiplomacy(s);assert.equal(s.meetings[0].status,'no_contact');assert.deepEqual(s.world.personalRelations,{});assert.equal(s.relations['egypt:senate'],undefined)}
