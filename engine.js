@@ -68,7 +68,7 @@ import {initializeTerritories,transferTerritory,territoryTaxFactor,administratio
 import {initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
-import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
+import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo,validSeaSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject} from './local-villages.js';
 import {planRoutes} from './route-planner.js';
@@ -1280,10 +1280,30 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
             ||route.legs.some(leg=>!['legal','treaty'].includes(leg.status))
             ||route.legs.slice(0,-1).some(leg=>isWar(s,owner,leg.reportedOwner)))continue;
           const first=route.brief.marchSupply.legs[0];
-          if(first?.food==null||route.brief.marchSupply.carriedProvisions<first.food||route.brief.risk.some(item=>item.kind==='season_blocked'))continue;
+          if(first?.food==null||route.brief.risk.some(item=>item.kind==='season_blocked'))continue;
           const interior=new Set(route.nodes.slice(1,-1));
           const depots=route.brief.staging.filter(point=>interior.has(point.theater)&&point.depotId&&point.storedFood>=route.brief.monthlyDepotFood);
           if(!depots.length)continue;
+          // The planning estimate may count a home depot, but the actual
+          // expedition must carry enough paid rations for its first leg.
+          const missing=Math.max(0,first.food-(a.provisions||0));
+          if(missing){
+            const departure=(here.localEntities||[]).filter(entity=>entity.foothold?.owner===owner)
+              .sort((left,right)=>left.id.localeCompare(right.id))
+              .map(entity=>({entity,quote:footholdRationLoadQuote(s,entity.id,a.id,owner)}))
+              .filter(item=>item.quote.ok);
+            if(!departure.length||first.food>departure[0].quote.capacity
+              ||departure.reduce((total,item)=>total+item.quote.max,0)<missing)continue;
+            let stillMissing=missing;
+            for(const {entity} of departure){
+              const quote=footholdRationLoadQuote(s,entity.id,a.id,owner);
+              if(!quote.ok)continue;
+              const loaded=loadArmyAtFoothold(s,entity.id,a.id,Math.min(stillMissing,quote.max),owner);
+              if(loaded.ok)stillMissing-=loaded.loaded;
+              if(!stillMissing)break;
+            }
+            if(stillMissing)continue;
+          }
           const stops=route.nodes.filter(id=>depots.some(point=>point.theater===id));
           if(startExpedition(s,a.id,route.nodes,owner,{stagingStops:stops,stagingAutoLoad:stops}).ok){ordered=true;break}
         }

@@ -9,9 +9,9 @@ import {footholdConnected,footholdQuote,footholdShipmentQuote,footholdRationLoad
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
 
-function easternScenario(player='caesar',{prebuiltDepot=true}={}){
+function easternScenario(player='caesar',{prebuiltDepot=true,localSeed=3}={}){
  const state=newGame(player);state.wars=[];state.difficulty='expert';
- generateOpeningLocalPolities(state,'expert',3);
+ generateOpeningLocalPolities(state,'expert',localSeed);
  const army=state.armies.find(unit=>unit.id==='xiii');army.region='syria';army.move=null;army.provisions=1;
  const home=state.regions.find(region=>region.id==='syria');
  home.owner='caesar';home.legalSovereign='caesar';home.administrativeStatus='integrated';
@@ -95,8 +95,8 @@ test('an earned Armenian lease funds a real camp and convoy before a multi-court
  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 
-function aiEasternScenario(){
- const {state,army,site}=easternScenario('senate');
+function aiEasternScenario(localSeed=3){
+ const {state,army,site}=easternScenario('senate',{localSeed});
  const syria=state.regions.find(region=>region.id==='syria'),anatolia=state.regions.find(region=>region.id==='anatolia');
  syria.owner='senate';syria.legalSovereign='senate';syria.administrativeStatus='integrated';
  anatolia.owner='caesar';anatolia.legalSovereign='caesar';anatolia.administrativeStatus='integrated';
@@ -105,8 +105,8 @@ function aiEasternScenario(){
  return {state,army,site};
 }
 
-function aiDepotNetworkScenario(){
- const {state,army,site}=aiEasternScenario();
+function aiDepotNetworkScenario(localSeed=3){
+ const {state,army,site}=aiEasternScenario(localSeed);
  army.provisions=14;army.morale=85;
  state.relations['caesar:galatia']=70;
  assert.equal(proposeAgreement(state,'caesar','galatia','military_access',{access:{permittedParty:'caesar',permittedTerritories:['galatia']}}).ok,true);
@@ -283,6 +283,35 @@ test('expert AI saves a real two-depot expedition order and resumes after paid s
  assert.deepEqual(saved.armies.find(unit=>unit.id===army.id).expedition,army.expedition);
  assert.equal(saved.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id===armenia.id).foothold.stockFood,0);
  assert.equal(validPlayableCampaign(saved),true);
+});
+
+test('expert AI loads only paid home-depot food needed for the first expedition leg',()=>{
+ const {state,army,armenia}=aiDepotNetworkScenario(5);
+ const home=state.regions.find(region=>region.id==='anatolia').localEntities.find(entity=>entity.id==='generated:anatolia');
+ home.access.caesar=state.year*12+state.month+20;
+ home.foothold={owner:'caesar',level:1,stockFood:10,project:null};
+ army.provisions=2;state.month=4;
+ const route=planRoutes(state,army.id,'parthia').routes.find(item=>item.nodes.join(':')==='anatolia:galatia:armenia:parthia');
+ assert.ok(route);
+ assert.equal(route.brief.homeBase,'anatolia');
+ assert.ok(route.brief.marchSupply.legs[0].food>army.provisions);
+ const insufficient=upgradeSave(structuredClone(state));
+ const weakHome=insufficient.regions.find(region=>region.id==='anatolia').localEntities.find(entity=>entity.id===home.id);
+ const weakArmy=insufficient.armies.find(unit=>unit.id===army.id);
+ weakHome.foothold.stockFood=route.brief.marchSupply.legs[0].food-army.provisions-1;
+ tick(insufficient);
+ assert.equal(weakArmy.expedition,undefined,'insufficient paid stock cannot launch an expedition');
+ assert.equal(weakHome.foothold.stockFood,route.brief.marchSupply.legs[0].food-army.provisions-1,'an impossible departure does not take a partial load');
+ assert.equal(weakArmy.provisions,2);
+ const before=home.foothold.stockFood;
+ tick(state);
+ assert.deepEqual(army.expedition?.nodes,['anatolia','galatia','armenia','parthia']);
+ assert.deepEqual(army.expedition.stagingAutoLoad,['galatia','armenia']);
+ assert.equal(army.move?.to,'galatia');
+ assert.ok(home.foothold.stockFood<before,'departure rations must come from local stock');
+ assert.equal(before-home.foothold.stockFood,route.brief.marchSupply.legs[0].food-2,'AI loads the missing first-leg amount, not the whole depot');
+ assert.equal(armenia.foothold.stockFood,8,'the later staging depot remains stocked until arrival');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 
 test('expert AI pauses its planned route when Galatian passage is revoked in transit',()=>{
