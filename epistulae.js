@@ -21,6 +21,7 @@ import {initializeCursus} from './cursus-honorum.js?v=world-main-merge-1';
 import {earnedEpithets,legendName} from './legend.js?v=world-main-merge-1';
 import {answerCoalitionAidRequest,COALITION_AID} from './coalition-assistance.js?v=world-main-merge-1';
 import {peaceTermsText,peaceTitleTermsText,peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
+import {transferTerritory} from './territory.js';
 import {closeKin} from './social-kinship.js';
 import {personTravelRoute} from './person-travel-route.js';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
@@ -116,7 +117,7 @@ export function sendLetter(s, spec) {
   // must not disclose that court's subsequent hidden disappearance.
   // A dispatched institutional letter can outlive its sending court; arrival
   // must not disclose a later, undiscovered disappearance.
-  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','border_protest','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
+  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','border_protest','territorial_claim_notice','territorial_claim_protest','territorial_claim_result','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
   if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
   if (senderId && (!s.world?.characters?.[senderId]||!s.world.characters[senderId].alive||s.world.characters[senderId].faction!==senderFaction)) return {ok:false, reason:'sender'};
   if (!senderId && senderInstitution !== senderFaction) return {ok:false, reason:'sender'};
@@ -140,6 +141,41 @@ export function sendLetter(s, spec) {
   };
   mail.messages.push(letter);
   return {ok:true, letter};
+}
+
+// A peace between two courts cannot extinguish a third court's title. The
+// claimant learns of the change only when this dated courier actually arrives.
+export function syncTerritorialClaimLetters(s){
+ for(const claim of s.world?.territorialClaimNotices||[]){
+  if(claim.noticeMailId!==null||claim.status!=='pending')continue;
+  const place=s.regions.find(r=>r.id===claim.region),controller=factionName(claim.to);
+  const result=sendLetter(s,{senderInstitution:claim.from,senderFaction:claim.from,recipient:claim.claimant,category:'diplomatic',priority:'important',source:home(s,claim.from),destination:home(s,claim.claimant),subject:['Peace transferred disputed control','议和移交争议地区控制权'],body:[`A peace dated ${campaignDate(claim.issued.month,claim.issued.year,'en')} transferred control of ${place?.name?.[0]||claim.region} to ${controller[0]}. Your legal claim was not signed away. This notice may arrive after later changes.`,`一项日期为${campaignDate(claim.issued.month,claim.issued.year,'zh')}的议和协议将${place?.name?.[1]||claim.region}控制权交予${controller[1]}。本方未签署放弃法理主张；信件送达时局势可能已有变化。`],options:['claim_protest','claim_reserve'],context:{kind:'territorial_claim_notice',claimId:claim.id,region:claim.region}});
+  claim.noticeMailId=result.ok?result.letter.id:'unavailable';
+ }
+}
+function respondTerritorialClaim(s,claim,choice){
+ if(!claim||claim.status!=='notified'||!['claim_protest','claim_reserve'].includes(choice))return {ok:false,reason:'changed_state'};
+ claim.response={choice,year:s.year,month:s.month};
+ if(choice==='claim_reserve'){claim.status='reserved';return {ok:true}}
+ const place=s.regions.find(r=>r.id===claim.region),name=place?.name||[claim.region,claim.region];
+ const result=sendLetter(s,{senderInstitution:claim.claimant,senderFaction:claim.claimant,recipient:claim.to,category:'diplomatic',priority:'important',source:home(s,claim.claimant),destination:home(s,claim.to),subject:['Formal territorial protest','领土法理正式抗议'],body:[`We retain legal title to ${name[0]} and protest your court's control under a peace to which we were not a party. Restore control or state your refusal. This is our dated claim, not proof of current control.`,`本方仍主张${name[1]}的法理归属，反对贵方依据本方未参与的议和协议控制该地。请返还控制权或明确拒绝。此为有日期的主张，并不证明当前控制状况。`],options:['claim_restore','claim_reject'],context:{kind:'territorial_claim_protest',claimId:claim.id,region:claim.region}});
+ claim.status=result.ok?'protested':'protest_failed';claim.protestMailId=result.ok?result.letter.id:null;
+ return result.ok?{ok:true}:{ok:false,reason:result.reason};
+}
+function answerTerritorialProtest(s,claim,choice){
+ if(!claim||claim.status!=='protested'||!['claim_restore','claim_reject'].includes(choice))return {ok:false,reason:'changed_state'};
+ const place=s.regions.find(r=>r.id===claim.region);
+ if(choice==='claim_restore'&&(place?.owner!==claim.to||place.legalSovereign!==claim.claimant||atWar(s,claim.to,claim.claimant)))return {ok:false,reason:'changed_state'};
+ if(choice==='claim_restore'){
+  const result=transferTerritory(s,claim.region,claim.claimant,'restoration');if(!result.ok)return result;
+  (s.world.territorialControlSettlements||=[]).push({claimId:claim.id,asset:{kind:'theater',id:claim.region},from:claim.to,to:claim.claimant,kind:'claim_restoration',year:s.year,month:s.month});
+  for(const army of s.armies||[])if(army.siege?.region===claim.region&&!atWar(s,army.owner,claim.claimant)){army.siege=null;army.order=null}
+ }
+ claim.status=choice==='claim_restore'?'restored':'rejected';claim.decision={choice,year:s.year,month:s.month};
+ const name=place?.name||[claim.region,claim.region],restored=choice==='claim_restore';
+ const result=sendLetter(s,{senderInstitution:claim.to,senderFaction:claim.to,recipient:claim.claimant,category:'diplomatic',priority:'important',source:home(s,claim.to),destination:home(s,claim.claimant),subject:restored?['Disputed control restored','争议地区控制权返还']:['Territorial protest rejected','领土抗议遭拒'],body:restored?[`Our court restored control of ${name[0]} on ${campaignDate(s.month,s.year,'en')}. Your earlier claim remains the legal title.`,`本朝于${campaignDate(s.month,s.year,'zh')}返还${name[1]}控制权；贵方原有法理主张保持有效。`]:[`Our court refuses to restore control of ${name[0]}. This does not extinguish your legal claim.`,`本朝拒绝返还${name[1]}控制权；此决定不消灭贵方法理主张。`],options:[],context:{kind:'territorial_claim_result',claimId:claim.id,decision:choice}});
+ claim.resultMailId=result.ok?result.letter.id:null;
+ return {ok:true};
 }
 
 // A border declaration takes effect at its own court immediately. The dated
@@ -280,6 +316,12 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     ok = voteCoalitionMotion(s,m.context.motionId,s.player,choice).ok === true;
   } else if (m.context?.kind === 'coalition_aid_request') {
     ok = answerCoalitionAidRequest(s,m.context.requestId,choice).ok === true;
+  } else if (m.context?.kind === 'territorial_claim_notice') {
+    const claim=(s.world?.territorialClaimNotices||[]).find(x=>x.id===m.context.claimId&&x.claimant===s.player&&x.noticeMailId===m.id);
+    const answer=respondTerritorialClaim(s,claim,choice);if(!answer.ok)return answer;
+  } else if (m.context?.kind === 'territorial_claim_protest') {
+    const claim=(s.world?.territorialClaimNotices||[]).find(x=>x.id===m.context.claimId&&x.to===s.player&&x.protestMailId===m.id);
+    const answer=answerTerritorialProtest(s,claim,choice);if(!answer.ok)return answer;
   } else if (m.context?.kind === 'three_court_restitution') {
     const c=(s.world?.restitutionConferences||[]).find(x=>x.id===m.context.conferenceId&&x.status==='pending'&&x.responses?.[s.player]?.mailId===m.id);
     if(!c)return {ok:false,reason:'unavailable'};
@@ -477,7 +519,7 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     resolved:!delayed});
   if(m.context?.kind==='personal_age'&&choice==='ask_why')replyNotice(s,m,['Why I asked','为何相问'],['I wished to know you better, and meant no offense.','只盼多了解阁下，并无冒犯之意。']);
   if(m.context?.kind==='personal_flavor'&&choice==='grant_favor')replyNotice(s,m,['A note of thanks','致谢短笺'],['I am grateful for the court’s assistance.','承蒙朝廷资助，谨致谢意。']);
-  if(!['ignore','acknowledge','seek_allies'].includes(choice)&&!['coalition_offer','commercial_league_offer','cultural_league_offer','cultural_league_admission','cultural_league_motion','agreement_offer','agreement_result','agent_release_request','official_inquiry','three_court_restitution'].includes(m.context?.kind)){
+  if(!['ignore','acknowledge','seek_allies'].includes(choice)&&!['coalition_offer','commercial_league_offer','cultural_league_offer','cultural_league_admission','cultural_league_motion','agreement_offer','agreement_result','agent_release_request','official_inquiry','three_court_restitution','territorial_claim_notice','territorial_claim_protest'].includes(m.context?.kind)){
     const leader=senderFor(s,s.player),to=m.senderFaction;
     const phrase={accept:['We accept the proposed accord.','本朝接受所议协定。'],join_war:['We have agreed to enter the war.','本朝同意加入战争。'],send_war_aid:['We have dispatched treasury and food in support.','本朝已派出国库和粮食援助。'],refuse:['We decline the request.','本朝谢绝此项请求。'],reject:['We decline the proposed accord.','本朝谢绝所议协定。'],negotiate:['We request further negotiations.','本朝请求继续商议。'],condemn:['We condemn this declaration.','本朝谴责此项宣战。'],apologize:['We regret the strain between our courts.','两国关系紧张，本朝深表遗憾。'],defend:['Our court maintains its position.','本朝坚持原有立场。'],welcome:['We welcome this correspondence.','本朝欣然收到来函。'],send_aid:['We have committed five treasury units in support.','本朝决定提供五单位国库援助。'],concede:['We accept the requested settlement.','本朝同意所请和解。']}[choice]||[choice.replaceAll('_',' '),choice];
     if(to!==s.player){const sent=sendLetter(s,{senderId:leader,senderInstitution:leader?null:s.player,senderFaction:s.player,recipient:to,source:m.destination,destination:m.source,
@@ -1036,6 +1078,7 @@ export function chronicleLetters(s, entries) {
 
 export function advanceMail(s, actions = {}) {
   const mail = initializeMail(s), now = monthIndex(s.year, s.month);
+  syncTerritorialClaimLetters(s);
   const last=mail.generated.lastReliefMonth??-Infinity;
   if(now-last>=8&&!mail.messages.some(m=>m.context?.kind==='provincial_relief'&&m.delivery!=='lost'&&!m.responses.length)){
     const place=s.regions.filter(r=>r.owner===s.player&&r.loyalty<55).sort((a,b)=>a.loyalty-b.loyalty)[0];
@@ -1255,6 +1298,21 @@ export function advanceMail(s, actions = {}) {
         rememberPersonalEvent(s,host.id,s.player,decision==='decline'?'invitation_declined':'invitation_accepted',decision==='decline'?-1:1);
     }
     if(m.context?.kind==='treaty_notice')actions.receiveTreatyNotice?.(s,m);
+    if(m.context?.kind==='territorial_claim_notice'){
+      const claim=(s.world?.territorialClaimNotices||[]).find(x=>x.id===m.context.claimId&&x.noticeMailId===m.id&&x.claimant===m.recipient);
+      if(claim?.status==='pending'){
+        claim.status='notified';claim.received={year:s.year,month:s.month};
+        rememberPoliticalEvent(s,claim.claimant,claim.to,'third_party_control_transfer',-4);
+        if(m.recipient!==s.player)respondTerritorialClaim(s,claim,knownRelation(s,claim.claimant,claim.to)>45?'claim_reserve':'claim_protest');
+      }
+    }
+    if(m.context?.kind==='territorial_claim_protest'){
+      const claim=(s.world?.territorialClaimNotices||[]).find(x=>x.id===m.context.claimId&&x.protestMailId===m.id&&x.to===m.recipient);
+      if(claim?.status==='protested'){
+        claim.protestReceived={year:s.year,month:s.month};rememberPoliticalEvent(s,claim.to,claim.claimant,'territorial_protest',-3);
+        if(m.recipient!==s.player)answerTerritorialProtest(s,claim,knownRelation(s,claim.to,claim.claimant)>35&&s.factions[claim.to]?.stability<45?'claim_restore':'claim_reject');
+      }
+    }
     if(m.recipient===s.player&&m.context?.kind==='support_result'&&m.context.transfer>0){s.factions[s.player].treasury+=m.context.transfer;m.context.transfer=0}
     if(m.recipient!==s.player&&m.context?.kind==='allied_support'){
       const enemy=m.context.enemy,ally=m.recipient,relation=knownRelation(s,ally,m.senderFaction);
