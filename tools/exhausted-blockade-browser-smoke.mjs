@@ -7,6 +7,7 @@ import {newGrandGame,orderFleet} from '../engine.js';
 import {portZone} from '../naval.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const mission=process.env.SPQR_STATION_KIND==='patrol'?'patrol':'blockade',reportKind=mission==='patrol'?'station-ended':'blockade-ended';
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
 page.on('pageerror',error=>errors.push(error.message));
@@ -21,7 +22,7 @@ try{
  await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:60000});
  const state=newGrandGame('senate'),fleet=state.naval.fleets.find(item=>item.id==='senate-adriatic');
  state.naval.fleets=[fleet];fleet.port=null;fleet.zone=portZone('cisalpine');fleet.supply=20;
- assert.equal(orderFleet(state,'senate',fleet.id,'blockade','cisalpine').ok,true);
+ assert.equal(orderFleet(state,'senate',fleet.id,mission,mission==='patrol'?fleet.zone:'cisalpine').ok,true);
  await page.locator('#upload-save-file').setInputFiles({name:'blockade-at-sea.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});
  await page.locator('#start-overlay').waitFor({state:'hidden'});
  const date=await page.locator('#turn-date').innerText();
@@ -30,19 +31,19 @@ try{
  await page.locator('#save').click();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.naval.fleets.find(item=>item.id==='senate-adriatic').order?.kind,'return');
- assert.equal(saved.naval.reports.filter(report=>report.kind==='blockade-ended').length,1);
+ assert.equal(saved.naval.reports.filter(report=>report.kind===reportKind).length,1);
  await page.locator('#naval').click();
  await page.locator('[data-naval-tab="reports"]').click();
- assert.match(await page.locator('.naval-content').innerText(),/BLOCKADE ENDED/);
+ assert.match(await page.locator('.naval-content').innerText(),mission==='patrol'?/SEA MISSION ENDED/:/BLOCKADE ENDED/);
  assert.match(await page.locator('.naval-content').innerText(),/Stores ran low/);
- assert.match(await page.locator('.naval-content').innerText(),/Returning to/);
+ assert.match(await page.locator('.naval-content').innerText(),/returning to|Returning to/);
  await page.locator('#language').click();
  await page.locator('#naval').click();
  await page.locator('[data-naval-tab="reports"]').click();
- assert.match(await page.locator('.naval-content').innerText(),/封锁结束/);
+ assert.match(await page.locator('.naval-content').innerText(),mission==='patrol'?/海上任务结束/: /封锁结束/);
  assert.match(await page.locator('.naval-content').innerText(),/补给不足/);
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({returningTo:saved.naval.fleets.find(item=>item.id==='senate-adriatic').order.targetPort,reports:saved.naval.reports.filter(report=>report.kind==='blockade-ended').length,errors,missing}));
+ console.log(JSON.stringify({mission,returningTo:saved.naval.fleets.find(item=>item.id==='senate-adriatic').order.targetPort,reports:saved.naval.reports.filter(report=>report.kind===reportKind).length,errors,missing}));
 }finally{await browser.close()}

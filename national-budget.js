@@ -1,6 +1,6 @@
 import {officeEffects} from './office-system.js';
 import {activeEffects,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=103';
-import {fleetUpkeepDue,isPortBlockaded,maritimeExchangePriorQuarterRoutes} from './naval.js?v=119';
+import {fleetUpkeepDue,isPortBlockaded,maritimeExchangePriorQuarterRoutes} from './naval.js?v=120';
 import {productiveEstateRegion} from './local-society.js?v=12';
 
 // These six small playable kingdoms have a home-domain reserve outside the

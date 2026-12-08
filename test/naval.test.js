@@ -2066,6 +2066,23 @@ test('an exhausted player blockade withdraws to a reachable harbor across a save
  assert.equal(f.order,null);
  assert.equal(s.naval.reports.filter(report=>report.kind==='blockade-ended'&&report.fleetId===f.id).length,1);
 });
+
+test('a patrol that runs out of stores returns instead of drifting at sea indefinitely',()=>{
+ let s=newGrandGame('senate'),f=s.naval.fleets.find(fleet=>fleet.id==='senate-adriatic');
+ s.naval.fleets=[f];s.naval.pirates=[];f.port=null;f.supply=20;
+ assert.equal(orderFleet(s,'senate',f.id,'patrol',f.zone).ok,true);
+ const notices=[];advanceNaval(s,(_,en,zh)=>notices.push({en,zh}));
+ assert.equal(f.order?.kind,'return');
+ const report=s.naval.reports.filter(item=>item.kind==='station-ended'&&item.fleetId===f.id);
+ assert.equal(report.length,1);assert.equal(report[0].mission,'patrol');
+ assert.equal(s.regions.find(region=>region.id===report[0].to)?.owner,'senate');
+ assert.ok(notices.some(message=>/sea mission ended/.test(message.en)&&/海上任务结束/.test(message.zh)));
+ s=upgradeSave(structuredClone(s));f=s.naval.fleets.find(fleet=>fleet.id==='senate-adriatic');
+ advanceNaval(s);
+ assert.equal(f.port,report[0].to);
+ assert.equal(f.order,null);
+ assert.equal(s.naval.reports.filter(item=>item.kind==='station-ended'&&item.fleetId===f.id).length,1);
+});
 test('an AI war fleet sorties from its own blockaded harbor without secret enemy strength',()=>{
  const s=newGrandGame('senate');s.seed=811;
  assert.deepEqual(reportedHostileFleets(s,'caesar'),[]);

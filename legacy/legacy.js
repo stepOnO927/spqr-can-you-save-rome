@@ -7,7 +7,7 @@ import {availableActivities,resolveActivity} from './activities.js?v=31';
 import {harborDossier,beginHarborDossier,corroborateHarborDossier,closeHarborDossier,HARBOR_COSTS} from './intelligence-case.js?v=26';
 import {boundaryCase,beginBoundaryCase,corroborateBoundaryCase,closeBoundaryCase,BOUNDARY_COSTS} from './legal-case.js?v=23';
 import {palaceCouncil,conveneCouncil,draftCharter,settleCouncil,COUNCIL_COST,COUNCIL_AUDIENCES,COUNCIL_CHARTERS,COUNCIL_RESPONSES} from './palace-council.js?v=26';
-import {newGrandGame} from '../engine.js?v=332';
+import {newGrandGame} from '../engine.js?v=333';
 import {stageHandoff} from '../view-handoff.js';
 import {achievementDefinition} from '../achievement-system.js?v=7';
 import {archivePanelHtml} from './archive-ui.js?v=9';

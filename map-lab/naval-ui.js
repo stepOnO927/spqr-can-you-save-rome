@@ -1,7 +1,7 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=119';
+import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=120';
 import {grandSeaDestinations} from '../grand-map-data.js?v=15';
-import {adjacent,previewMarch} from '../engine.js?v=332';
+import {adjacent,previewMarch} from '../engine.js?v=333';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
 import {FACTIONS} from '../data.js?v=9';
@@ -257,6 +257,11 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
  if(selected==='reports'){
   const visible=s.naval.reports.filter(r=>r.kind==='battle'&&r.participants.some(id=>own.some(f=>f.id===id))||r.owner===s.player||r.raider===s.player||r.kind==='scandal'&&r.victims?.includes(s.player)||['harbor-congestion','merchant-dispute','merchant-dispute-settled'].includes(r.kind)&&r.seller===s.player||r.kind==='navigation-delay'&&[r.seller,r.vesselOwner].includes(s.player)).slice(0,20);
   content.innerHTML=visible.map(r=>{
+   if(r.kind==='station-ended'){
+    const fleet=esc(n(r.fleetName||[r.fleetId,r.fleetId],zh)),mission=esc(n(orders[r.mission]||[r.mission,r.mission],zh));
+    const next=r.to?(zh?`舰队正返航至${esc(siteName(s,r.to,zh))}。`:`The fleet is returning to ${esc(siteName(s,r.to,zh))}.`):(zh?'暂时没有可达的友方港口；航路恢复后请下达返航命令。':'No friendly harbor is reachable; order a return when a route opens.');
+    return `<article class="naval-card"><h3>${zh?'海上任务结束':'SEA MISSION ENDED'} · ${campaignDate(r.year,r.month,zh)}</h3><p>${fleet} · ${mission} · ${esc(n(zone(r.zone)?.name,zh))}. ${zh?'补给不足，任务已停止。':'Stores ran low and the mission stopped.'} ${next}</p></article>`;
+   }
    if(r.kind==='blockade-ended'){
     const target=esc(siteName(s,r.targetPort,zh)),fleet=esc(n(r.fleetName||[r.fleetId,r.fleetId],zh));
     const cause=r.reason==='stores'?(zh?'补给不足，舰队无法继续封锁。':'Stores ran low; the fleet can no longer maintain the blockade.'):(zh?'可用战船或水手不足，舰队无法继续封锁。':'The fleet lacks fit warships or crew to maintain the blockade.');
