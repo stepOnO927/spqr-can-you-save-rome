@@ -1168,7 +1168,8 @@ export function advanceLocalEntities(state) {
       entity.resistance = 30;
       entity.tradeRights = {};
       for(const peerId of Object.keys(entity.peerDefenseRights||{})){const peer=localEntity(state,peerId);if(peer?.peerDefenseRights)delete peer.peerDefenseRights[entity.id]}
-      entity.peerDefenseRights = {};
+      if (['city_state','microstate','tribe'].includes(entity.type)) entity.peerDefenseRights = {};
+      else delete entity.peerDefenseRights;
       entity.overlord = null;
       entity.allegiance = null;
       entity.siege = null;

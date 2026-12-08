@@ -34,7 +34,16 @@ export function footholdStorageCapacity(entity) {
   const local = Math.max(4, Math.floor(population / 150) * 2 + granary * 2);
   return Math.min(ordinary, local);
 }
-const hasLocalRight = (state, entity, actor) => entity.controller === actor || entity.controller === entity.id && (entity.overlord === actor || entity.access?.[actor] > now(state)) || entity.proceduralWilderness && entity.wilderness?.surveyedBy?.[actor] && (host(state, entity)?.owner === actor && entity.access?.[actor] > now(state) || activeWildernessCharter(state, entity, actor));
+const hasLocalRight = (state, entity, actor) => {
+  const sponsor = entity.type === 'village' && entity.sponsor ? localEntity(state, entity.sponsor) : null;
+  const sponsoredVillage = sponsor && sponsor.theater === entity.theater && entity.controller === sponsor.id
+    && sponsor.controller === sponsor.id && (sponsor.overlord === actor || sponsor.access?.[actor] > now(state));
+  return entity.controller === actor
+    || entity.controller === entity.id && (entity.overlord === actor || entity.access?.[actor] > now(state))
+    || sponsoredVillage
+    || entity.proceduralWilderness && entity.wilderness?.surveyedBy?.[actor]
+      && (host(state, entity)?.owner === actor && entity.access?.[actor] > now(state) || activeWildernessCharter(state, entity, actor));
+};
 const cityHome = (state, actor) => state.localCampaign?.id === actor && state.regions.find(region => region.localEntities?.some(entity => entity.id === actor && entity.type === 'city_state' && entity.controller === actor))?.id;
 const shipmentHome = (state, region, actor) => region?.owner === actor && region.administrativeStatus === 'integrated' || region?.id === cityHome(state, actor);
 const supplyPassable = (state, actor, region) => {
