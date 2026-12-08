@@ -36,7 +36,7 @@ try{
  await route.locator('.route-brief summary').click();
  const brief=await route.locator('.route-brief').innerText();
  assert.match(brief,/Armenia.*own depot has food.*current capacity unreported.*depot food 8/s);
- assert.match(brief,/Leg-by-leg ration gap.*first gap is before Anatolia/s,'the browser explains a real early shortage before the distant depot');
+ assert.match(brief,/Leg-by-leg ration gap.*first gap is before Asia Minor/s,'the browser explains a real early shortage before the distant depot');
  await route.locator('.route-staging input:not(.route-auto-load)[value="armenia"]').check();
  await route.locator('.route-auto-load[value="armenia"]').check();
  await route.getByRole('button',{name:'START EXPEDITION'}).click();
