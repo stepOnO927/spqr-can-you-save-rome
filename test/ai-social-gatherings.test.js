@@ -95,6 +95,30 @@ test('a merchant audience needs a named local trader and rewards only a real dis
  }
 });
 
+test('AI family introductions require a named spouse at the venue and produce no benefit after departure',()=>{
+ for(const spouseStays of [true,false]){
+  const {s,hostId}=fixture();s.year=-33;
+  const spouseId=createFictionalPerson(s,{name:['Host spouse','主人配偶'],faction:'parthia',birthYear:-82,location:'parthia'});
+  s.world.characters[hostId].spouse=spouseId;s.world.characters[spouseId].spouse=hostId;
+  advanceAiSocialGatherings(s);
+  const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+  assert.equal(event.kind,'family_introduction');assert.equal(event.courtGuests[0].id,spouseId);
+  assert.deepEqual(event.activities,['personal_audience','family_introductions']);
+  if(!spouseStays)s.world.characters[spouseId].location='syria';
+  while(date(s)<event.date)next(s);
+  assert.equal(event.status,'held');
+  assert.deepEqual(event.introducedFamilyGuests,spouseStays?[spouseId]:[]);
+  assert.equal(event.completedActivities.includes('family_introductions'),spouseStays);
+  assert.equal(event.outcome.familyObligationDelta,spouseStays?2:undefined);
+  assert.equal(s.world.cursus.contacts.find(row=>row.actor==='egypt'&&row.id===hostId).relationship.obligation,spouseStays?2:undefined);
+  assert.deepEqual(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(row=>row.id===event.id).introducedFamilyGuests,event.introducedFamilyGuests);
+ }
+ const {s,hostId}=fixture();s.year=-33;
+ createFictionalPerson(s,{name:['Young host child','主人幼子'],faction:'parthia',birthYear:-43,location:'parthia',parents:[hostId]});
+ advanceAiSocialGatherings(s);
+ assert.equal(s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia').kind,'noble_gathering','a minor relative cannot host a formal family introduction');
+});
+
 test('a military ceremony loses its special outcome when the host army departs',()=>{
  const {s,hostId}=fixture();s.year=-42;
  const army=s.armies.find(row=>row.owner==='parthia');assert.ok(army);army.region='parthia';army.men=1000;

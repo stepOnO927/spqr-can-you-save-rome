@@ -21,6 +21,7 @@ import {initializeCursus} from './cursus-honorum.js?v=world-main-merge-1';
 import {earnedEpithets,legendName} from './legend.js?v=world-main-merge-1';
 import {answerCoalitionAidRequest,COALITION_AID} from './coalition-assistance.js?v=world-main-merge-1';
 import {peaceTermsText,peaceTitleTermsText,peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
+import {closeKin} from './social-kinship.js';
 
 const monthIndex = (year, month) => year * 12 + month;
 const pair = (a, b) => [a, b].sort().join(':');
@@ -434,7 +435,7 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       selectedRepresentative=choice==='representative'?{id:participant.id,name:[...CHARACTER_CATALOG[participant.id].name]}:null;
       s.mail.events.push({id:'invitation:'+m.id,letterId:m.id,hostId:m.senderId,guestId:m.context.leader,
         participantId:participant.id,hostFaction:m.senderFaction,representative:choice === 'representative',representativeName:selectedRepresentative?.name||null,privateMeeting:choice==='private_meeting',date,status:'scheduled',venue:plan.venue,
-        gatheringKind:foreign?m.context.gatheringKind||null:null,courtGuests:foreign&&Array.isArray(m.context.courtGuests)?m.context.courtGuests.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name]})):[],attendedCourtGuests:[]});
+        gatheringKind:foreign?m.context.gatheringKind||null:null,courtGuests:foreign&&Array.isArray(m.context.courtGuests)?m.context.courtGuests.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name]})):[],attendedCourtGuests:[],introducedFamilyGuests:[]});
     }
     if (choice === 'decline'&&!foreign&&host.faction===s.player&&!host.missing) host.loyalty=Math.max(0,(host.loyalty||50)-1);
   } else if (m.context?.kind === 'treasury' && choice === 'audit') {
@@ -839,14 +840,22 @@ function foreignGatheringInvitation(s){
     {kind:'court_hunt',subject:['Invitation to a court hunt','宫廷狩猎邀请'],activity:['Hunt and conversation with the host','与主人同猎并交谈']},
     {kind:'court_festival',subject:['Invitation to a court festival','宫廷节庆邀请'],activity:['Festival and public greetings','节庆与公开问候']},
     {kind:'military_ceremony',subject:['Invitation to a military ceremony','军中典礼邀请'],activity:['Ceremony and military introductions','典礼与军中引见'],available:s.armies.some(a=>a.owner===contact.target&&a.region===venue.id&&a.men>0)}
-  ],chosenOccasion=occasions[Math.abs(s.year)%occasions.length],occasion=chosenOccasion.available===false?occasions[0]:chosenOccasion,hostName=name(host.id),guestName=name(guest.id);
+  ],chosenOccasion=occasions[Math.abs(s.year)%occasions.length],familyAvailable=Object.values(s.world.characters).some(p=>{
+      const entry=s.world.dynasties?.catalog?.[p.id]||CHARACTER_CATALOG[p.id],age=Number.isFinite(p.birthYear)?s.year-p.birthYear:ageRange(p.id,s.year)?.[0];
+      return p.id!==host.id&&presentAtGathering(s,p,venue.id,contact.target)&&closeKin(s,host.id,p.id)&&
+        Array.isArray(entry?.name)&&entry.name.length===2&&entry.name.every(x=>typeof x==='string'&&x.trim())&&Number.isFinite(age)&&age>=16;
+    }),
+    occasion=chosenOccasion.available===false?occasions[0]:chosenOccasion.kind==='noble_gathering'&&familyAvailable?
+      {kind:'family_introduction',subject:['Invitation to meet the host family','拜会主人家族的邀请'],activity:['Introductions to named close relatives','引见具名近亲']}:chosenOccasion,
+    hostName=name(host.id),guestName=name(guest.id);
   // Seal the announced guest list in the invitation. Later foreign movements
   // must neither rewrite it nor expose anyone who was not named in the letter.
   const courtGuests=Object.values(s.world.characters).filter(p=>p.id!==host.id&&p.faction===contact.target&&p.alive&&!p.missing&&!p.travel&&p.location===venue.id&&
     !['seriously_ill','dying','deceased','incapacitated'].includes(p.health)&&!(s.armies||[]).some(a=>a.characterId===p.id&&a.move)).map(p=>{
       const entry=s.world.dynasties?.catalog?.[p.id]||CHARACTER_CATALOG[p.id],age=Number.isFinite(p.birthYear)?s.year-p.birthYear:ageRange(p.id,s.year)?.[0];
       return entry?.name?.length===2&&entry.name.every(x=>typeof x==='string'&&x.trim())&&Number.isFinite(age)&&age>=16?{id:p.id,name:[...entry.name]}:null;
-    }).filter(Boolean).sort((a,b)=>(occasion.kind==='merchant_audience'?Number(merchantIds.includes(b.id))-Number(merchantIds.includes(a.id)):0)||a.id.localeCompare(b.id)).slice(0,3);
+    }).filter(Boolean).sort((a,b)=>(occasion.kind==='merchant_audience'?Number(merchantIds.includes(b.id))-Number(merchantIds.includes(a.id)):0)||
+      (occasion.kind==='family_introduction'?Number(closeKin(s,host.id,b.id))-Number(closeKin(s,host.id,a.id)):0)||a.id.localeCompare(b.id)).slice(0,3);
   const namedGuests=courtGuests.map(row=>row.name[0]).join(', '),namedGuestsZh=courtGuests.map(row=>row.name[1]).join('、');
   const result=sendLetter(s,{senderId:host.id,senderFaction:contact.target,recipient:s.player,category:'invitations',priority:'routine',source:host.location,destination:guest.location,
     subject:occasion.subject,body:[`${hostName[0]} invites ${guestName[0]} to ${venue.name[0]} on ${campaignDate(eventMonth,eventYear,'en')}. Guests: the host${namedGuests?`, ${namedGuests}`:''} and your ruler, or one named delegate. Activity: ${occasion.activity[0]}. Travel must be arranged separately.`,`${hostName[1]}邀请${guestName[1]}于${campaignDate(eventMonth,eventYear,'zh')}到${venue.name[1]}。宾客：主人${namedGuestsZh?`、${namedGuestsZh}`:''}与贵方统治者，或一名具名代表。活动：${occasion.activity[1]}。行程须另行安排。`],
@@ -1056,6 +1065,8 @@ export function advanceMail(s, actions = {}) {
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
       bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
       event.attendedCourtGuests=(event.courtGuests||[]).filter(row=>row?.id!==host.id&&row.id!==participant.id&&presentAtGathering(s,s.world.characters[row.id],event.venue,hostFaction)).map(row=>row.id);
+      event.introducedFamilyGuests=foreign&&event.gatheringKind==='family_introduction'&&!event.privateMeeting?
+        event.attendedCourtGuests.filter(id=>closeKin(s,host.id,id)):[];
       if(foreign){
         const ownName=s.world.dynasties?.catalog?.[participant.id]?.name||CHARACTER_CATALOG[participant.id]?.name;
         // A held gathering is a dated personal contact, without a second
@@ -1113,6 +1124,7 @@ export function advanceMail(s, actions = {}) {
             if(kind==='noble_gathering'||kind==='court_festival')reported.familiarity=gain(reported.familiarity,previousTrust+13,2);
             if(kind==='court_hunt')reported.respect=gain(reported.respect,41,3);
             if(kind==='military_ceremony'){reported.respect=gain(reported.respect,41,2);reported.professional=gain(reported.professional,20,2)}
+            if(kind==='family_introduction'&&event.introducedFamilyGuests.length){reported.familiarity=gain(reported.familiarity,previousTrust+13,3);reported.obligation=gain(reported.obligation,0,2)}
           }
         }
       }
@@ -1125,7 +1137,7 @@ export function advanceMail(s, actions = {}) {
       `另与已公布宾客${metNames.map(row=>row[1]).join('、')}会面。`]:['',''];
     if(original)sendLetter(s,{senderId:resultSender,senderInstitution:resultSender?null:s.player,senderFaction:s.player,recipient:s.player,category:'invitations',priority:'routine',
       subject:event.status==='held'?['The gathering was held','宴会已举行']:['The gathering was missed','宴会未能举行'],
-      body:event.status==='held'?(delegate?[`${delegate[0]} attended as your representative and met the host.${metText[0]}${foreign?' Diplomatic relations improved by 2.':''}`,`${delegate[1]}作为代表出席并与主人会面。${metText[1]}${foreign?'两国关系提高2。':''}`]:[`The invited guest and host met as arranged.${metText[0]}${foreign?' Diplomatic relations improved by 2.':''}`,`受邀者与主人如约会面。${metText[1]}${foreign?'两国关系提高2。':''}`]):(delegate?[`${delegate[0]} and the host could not meet at the appointed place.`,`${delegate[1]}与主人未能在约定地点会面。`]:['The invited guest and host could not meet at the appointed place.','受邀者与主人未能在约定地点会面。']),
+      body:event.status==='held'?(delegate?[`${delegate[0]} attended as your representative and met the host.${metText[0]}${event.introducedFamilyGuests?.length?' A host relative was introduced.':''}${foreign?' Diplomatic relations improved by 2.':''}`,`${delegate[1]}作为代表出席并与主人会面。${metText[1]}${event.introducedFamilyGuests?.length?' 主人亲属获正式引见。':''}${foreign?'两国关系提高2。':''}`]:[`The invited guest and host met as arranged.${metText[0]}${event.introducedFamilyGuests?.length?' A host relative was introduced.':''}${foreign?' Diplomatic relations improved by 2.':''}`,`受邀者与主人如约会面。${metText[1]}${event.introducedFamilyGuests?.length?' 主人亲属获正式引见。':''}${foreign?'两国关系提高2。':''}`]):(delegate?[`${delegate[0]} and the host could not meet at the appointed place.`,`${delegate[1]}与主人未能在约定地点会面。`]:['The invited guest and host could not meet at the appointed place.','受邀者与主人未能在约定地点会面。']),
       threadId:original.threadId,options:['acknowledge'],context:{kind:'invitation_result'}});
   }
   for (const m of [...mail.messages]) for (const response of m.responses) {

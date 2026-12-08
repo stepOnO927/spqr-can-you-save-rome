@@ -3,15 +3,17 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
-import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG,ageRange} from './characters.js?v=world-main-merge-1';
 import {visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
 import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
+import {closeKin} from './social-kinship.js';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
 const atWar=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
 const name=(s,id)=>s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name;
 const validName=value=>Array.isArray(value)&&value.length===2&&value.every(part=>typeof part==='string'&&part.trim()&&part.length<=100);
+const adult=(s,id)=>{const person=s.world.characters[id],age=Number.isFinite(person?.birthYear)?s.year-person.birthYear:ageRange(id,s.year)?.[0];return Number.isFinite(age)&&age>=16};
 const guests=(s,actor)=>[...new Set([...(s.world.leadership?.[actor]||[]),...Object.values(s.world.characters).filter(person=>person.faction===actor&&!person.institutionalOnly).map(person=>person.id)])];
 const occasions=[
  {kind:'diplomatic_reception',reason:['Reception of a foreign envoy','接待外国使节的王廷聚会'],activity:'court_introductions'},
@@ -23,16 +25,19 @@ const occasions=[
  {kind:'court_hunt',reason:['Court hunt with a visiting envoy','与来访使节同猎'],activity:'court_hunt'},
  {kind:'civic_ceremony',reason:['Civic ceremony with a foreign delegation','外国使团出席的公民典礼'],activity:'civic_ceremony'}
 ];
-const receptionActivities=['personal_audience',...new Set(occasions.map(row=>row.activity))];
+const familyIntroduction={kind:'family_introduction',reason:['Introduction to named host relatives','引见主人具名近亲'],activity:'family_introductions'};
+const receptionActivities=['personal_audience',...new Set(occasions.map(row=>row.activity)),familyIntroduction.activity];
 const merchantAt=(s,target,venue,id)=>(s.markets?.merchants?.[target]||[]).includes(id)&&s.world.characters[id]?.profession==='merchant'&&present(s,id,venue,target);
-const occasionFor=(s,target,venue)=>{
+const occasionFor=(s,target,venue,hostId)=>{
  const chosen=occasions[Math.abs(s.year)%occasions.length];
  if(chosen.kind==='merchant_audience'&&!guests(s,target).some(id=>merchantAt(s,target,venue,id)))return occasions[0];
  if(chosen.kind==='military_ceremony'&&!s.armies.some(army=>army.owner===target&&army.region===venue&&army.men>0))return occasions[0];
+ if(chosen.kind==='noble_gathering'&&guests(s,target).some(id=>id!==hostId&&present(s,id,venue,target)&&validName(name(s,id))&&adult(s,id)&&closeKin(s,hostId,id)))return familyIntroduction;
  return chosen;
 };
 const courtGuests=(s,target,venue,hostId,guestId,kind)=>guests(s,target).filter(id=>id!==hostId&&id!==guestId&&present(s,id,venue,target)&&validName(name(s,id)))
- .sort((a,b)=>kind==='merchant_audience'?Number(merchantAt(s,target,venue,b))-Number(merchantAt(s,target,venue,a)):0)
+ .sort((a,b)=>(kind==='merchant_audience'?Number(merchantAt(s,target,venue,b))-Number(merchantAt(s,target,venue,a)):0)||
+  (kind==='family_introduction'?Number(closeKin(s,hostId,b))-Number(closeKin(s,hostId,a)):0))
  .slice(0,2).map(id=>({id,name:[...name(s,id)]}));
 const present=(s,id,venue,faction)=>{
  const person=s.world.characters[id];
@@ -54,16 +59,18 @@ export function initializeAiSocialGatherings(s){
   (event.status==='inviting'&&(!Number.isInteger(event.replyAt)||event.replyAt<=event.sentYear*12+event.sentMonth||event.replyAt>=event.date||event.travelCost!==0))||
   (event.invitationCost!=null&&(!Number.isFinite(event.invitationCost)||event.invitationCost<0))||
   (event.noShow!=null&&(event.noShow!=='guest'||event.status!=='missed'||!(event.invitationCost>0)))||
-  (event.kind!=null&&!occasions.some(row=>row.kind===event.kind))||
+  (event.kind!=null&&![...occasions,familyIntroduction].some(row=>row.kind===event.kind))||
   (event.reason!=null&&!validName(event.reason))||
   (event.activities!=null&&(!Array.isArray(event.activities)||event.activities.length>2||event.activities.some(activity=>!receptionActivities.includes(activity))))||
   (event.mapMarker!=null&&event.mapMarker!==event.venue)||
   (event.courtGuests!=null&&(!Array.isArray(event.courtGuests)||event.courtGuests.length>2||event.courtGuests.some(row=>!row||!s.world.characters[row.id]||!validName(row.name))))||
   (event.attendedCourtGuests!=null&&(!Array.isArray(event.attendedCourtGuests)||event.attendedCourtGuests.length>2||event.attendedCourtGuests.some(id=>!event.courtGuests?.some(row=>row.id===id))))||
+  (event.introducedFamilyGuests!=null&&(!Array.isArray(event.introducedFamilyGuests)||event.introducedFamilyGuests.length>2||event.introducedFamilyGuests.some(id=>!event.attendedCourtGuests?.includes(id))))||
   (event.completedActivities!=null&&(!Array.isArray(event.completedActivities)||event.completedActivities.some(activity=>!receptionActivities.includes(activity))))||
   (event.outcome!=null&&(!Number.isInteger(event.outcome.relationDelta)||event.outcome.relationDelta<0||event.outcome.relationDelta>1||!Number.isInteger(event.outcome.personalMeetings)||event.outcome.personalMeetings<1||event.outcome.personalMeetings>3||
    (event.outcome.professionalDelta!=null&&(!Number.isInteger(event.outcome.professionalDelta)||event.outcome.professionalDelta<0||event.outcome.professionalDelta>2))||
-   (event.outcome.respectDelta!=null&&(!Number.isInteger(event.outcome.respectDelta)||event.outcome.respectDelta<0||event.outcome.respectDelta>2))))))throw new Error('Invalid AI gathering ledger');
+   (event.outcome.respectDelta!=null&&(!Number.isInteger(event.outcome.respectDelta)||event.outcome.respectDelta<0||event.outcome.respectDelta>2))||
+   (event.outcome.familyObligationDelta!=null&&(!Number.isInteger(event.outcome.familyObligationDelta)||event.outcome.familyObligationDelta<0||event.outcome.familyObligationDelta>2))))))throw new Error('Invalid AI gathering ledger');
  return events;
 }
 
@@ -102,14 +109,17 @@ function settle(s,event){
  }
  s.factions[event.target].treasury-=2;s.factions[event.target].food-=1;
  event.attendedCourtGuests=(event.courtGuests||[]).filter(row=>present(s,row.id,event.venue,event.target)).map(row=>row.id);
+ event.introducedFamilyGuests=event.kind==='family_introduction'?event.attendedCourtGuests.filter(id=>adult(s,id)&&closeKin(s,event.hostId,id)):[];
  const activity=event.activities?.[1]||'court_introductions';
  const activityHappened=activity==='court_introductions'?event.attendedCourtGuests.length>0:
   activity==='trade_discussion'?event.attendedCourtGuests.some(id=>merchantAt(s,event.target,event.venue,id)):
   activity==='military_introductions'?s.armies.some(army=>army.owner===event.target&&army.region===event.venue&&army.men>0):true;
- event.completedActivities=['personal_audience',...(activityHappened?[activity]:[])];
+ const familyActivity=activity==='family_introductions'&&event.introducedFamilyGuests.length>0;
+ event.completedActivities=['personal_audience',...((activity==='family_introductions'?familyActivity:activityHappened)?[activity]:[])];
  event.outcome={relationDelta:1,personalMeetings:1+event.attendedCourtGuests.length};
  if(activityHappened&&['trade_discussion','scholarly_exchange'].includes(activity))event.outcome.professionalDelta=2;
  if(activityHappened&&['military_introductions','court_hunt'].includes(activity))event.outcome.respectDelta=2;
+ if(familyActivity)event.outcome.familyObligationDelta=2;
  const key=pair(event.hostId,event.guestId),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
  bond.trust=Math.max(-100,Math.min(100,(bond.trust||0)+2));bond.meetings=(bond.meetings||0)+1;
  if(event.outcome.professionalDelta)bond.professional=Math.min(100,(bond.professional||0)+event.outcome.professionalDelta);
@@ -135,6 +145,7 @@ function settle(s,event){
  if(contact){contact.relationship||={trust:contact.trust||0};contact.relationship.diplomaticSympathy=Math.min(100,(contact.relationship.diplomaticSympathy||0)+4);
   if(event.outcome.professionalDelta)contact.relationship.professional=Math.min(100,(contact.relationship.professional||0)+event.outcome.professionalDelta);
   if(event.outcome.respectDelta)contact.relationship.respect=Math.min(100,(contact.relationship.respect||0)+event.outcome.respectDelta)}
+ if(contact&&event.outcome.familyObligationDelta){contact.relationship.obligation=Math.min(100,(contact.relationship.obligation||0)+event.outcome.familyObligationDelta);contact.relationship.familiarity=Math.min(100,(contact.relationship.familiarity||0)+3)}
 }
 
 function plan(s,events,actor){
@@ -155,7 +166,7 @@ function plan(s,events,actor){
     if(!route.ok||court.treasury<route.cost+4)continue;
     const sent=startPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
     if(!sent.ok)continue;
-    const occasion=occasionFor(s,contact.target,venue);
+    const occasion=occasionFor(s,contact.target,venue,contact.id);
     events.push({id:`ai-gathering:${s.year}:${actor}:${contact.target}:${contact.id}`,actor,target:contact.target,hostId:contact.id,guestId,
      hostName:[...hostName],guestName:[...guestName],
      venue,mapMarker:venue,kind:occasion.kind,reason:[...occasion.reason],activities:['personal_audience',occasion.activity],courtGuests:courtGuests(s,contact.target,venue,contact.id,guestId,occasion.kind),
@@ -205,7 +216,7 @@ function resolveInvitation(s,event){
  if(!route.ok||court.treasury<route.cost+4){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
  const sent=startPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
  if(!sent.ok){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
- const occasion=occasionFor(s,event.target,venue);
+ const occasion=occasionFor(s,event.target,venue,event.hostId);
  event.status='scheduled';event.venue=venue;event.mapMarker=venue;event.kind=occasion.kind;event.reason=[...occasion.reason];event.activities=['personal_audience',occasion.activity];event.courtGuests=courtGuests(s,event.target,venue,event.hostId,event.guestId,occasion.kind);
  event.date=date(s)+sent.months+2;event.travelCost=sent.cost;
 }

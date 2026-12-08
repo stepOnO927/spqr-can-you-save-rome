@@ -123,6 +123,30 @@ try{
  const merchantSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(merchantSave.mail.events.find(e=>e.id===merchant.eventId).gatheringKind,'merchant_audience');
  assert.equal(merchantSave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional,merchant.professional);
+ const family=await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-44;state.month=6;initializeCursus(state);
+  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
+  if(invitation?.context?.gatheringKind!=='family_introduction'||!invitation.context.courtGuests.some(row=>row.id==='ptolemy'))throw Error('named family invitation absent');
+  at(invitation.arrival);advanceMail(state);
+  if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('family delegate reply failed');
+  const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});if(!trip.ok)throw Error('family delegate travel failed');
+  for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+  at(invitation.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===invitation.id);
+  if(event?.status!=='held'||!event.introducedFamilyGuests.includes('ptolemy')||state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.obligation!==2)throw Error('family introduction did not settle');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {eventId:event.id};
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/拜会主人家族的邀请.*托勒密十三世（到场）（已引见亲属）/s);
+ await page.locator('#save').click();
+ const familySave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.ok(familySave.mail.events.find(e=>e.id===family.eventId).introducedFamilyGuests.includes('ptolemy'));
+ assert.equal(familySave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.obligation,2);
  assert.deepEqual(errors,[]);
- console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; a named merchant audience adds professional cooperation only after attendance.');
+ console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');
 }finally{await browser.close()}
