@@ -82,6 +82,18 @@ test('AI states exchange invitations and independently form or decline a coaliti
  }
  assert.ok(outcomes.includes('accepted'));assert.ok(outcomes.some(x=>x!=='accepted'));
 });
+test('an AI court tries another known coalition roster after a recent refusal',()=>{
+ const s=newGame('caesar');s.difficulty='expert';s.month=4;s.seed=17;s.factions.egypt.treasury=150;
+ s.relations['egypt:senate']=-30;
+ for(const [id,value] of [['numidia',50],['galatia',45],['armenia',40]])s.relations[['egypt',id].sort().join(':')]=value;
+ s.world.diplomaticKnowledge.egypt=Object.fromEntries(['numidia','galatia','armenia'].map(id=>[id,{id,kind:'agreement',status:'active',parties:['egypt',id],year:s.year,month:s.month}]));
+ s.world.coalitionInvitations=[{id:1,leader:'egypt',target:'senate',members:['numidia','galatia'],status:'refused',sent:{year:s.year-1,month:5}}];s.world.nextCoalitionInvitation=2;
+ tick(s);
+ const invitation=s.world.coalitionInvitations.find(x=>x.id!==1&&x.leader==='egypt'&&x.target==='senate');
+ assert.ok(invitation,'the court should address another known pair');
+ assert.ok(invitation.members.includes('armenia'));
+ assert.notDeepEqual([...invitation.members].sort(),['galatia','numidia']);
+});
 test('an AI court pursuing a campaign may propose an offensive charter to known courts',()=>{
  const s=newGame('caesar');s.difficulty='expert';s.month=4;s.seed=17;
  s.wars.push(['egypt','senate']);s.relations['egypt:senate']=-45;s.relations['egypt:numidia']=45;s.relations['egypt:galatia']=45;
