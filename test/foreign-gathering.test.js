@@ -122,6 +122,28 @@ test('player wedding and funeral invitations preserve named family events and re
  }
 });
 
+test('a player provincial visit needs the named administrator at the appointed theater',()=>{
+ for(const change of ['held','dismissed','private']){
+  let state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+  initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'cicero',status:'open',trust:35,nameSnapshot:['Marcus Tullius Cicero','马库斯·图利乌斯·西塞罗'],relationship:{trust:35}});
+  advanceMail(state);let letter=state.mail.messages.find(row=>row.context?.foreign===true);
+  assert.equal(letter.senderId,'cicero');assert.equal(letter.context.gatheringKind,'provincial_visit');assert.equal(letter.context.region,'roma');
+  at(state,letter.arrival);advanceMail(state);
+  const choice=change==='private'?'private_meeting':'representative';
+  assert.equal(replyToLetter(state,letter.id,choice,{},change==='private'?{}:{representativeId:'lepidus'}).ok,true);
+  const participant=state.mail.events.find(row=>row.letterId===letter.id).participantId;
+  state.world.characters[participant].location='roma';state=upgradeSave(structuredClone(state));letter=state.mail.messages.find(row=>row.id===letter.id);
+  if(change==='dismissed')delete state.world.localGovernors.roma;
+  at(state,letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(row=>row.letterId===letter.id),visible=visibleGatherings(state)[0];
+  assert.equal(event.status,'held');assert.equal(event.completedProvincialVisit,change==='held');
+  assert.equal(visible.completedProvincialVisit,change==='held');
+  assert.equal(state.world.personalRelations[[participant,'cicero'].sort().join(':')].professional,change==='held'?2:undefined);
+  assert.equal(state.world.cursus.contacts.find(row=>row.id==='cicero').relationship.professional,change==='held'?22:undefined);
+ }
+});
+
 test('only announced court guests physically present meet the delegate, and their names survive a save',()=>{
  let {state,letter}=invited();
  const announced=structuredClone(letter.context.courtGuests),absent=announced[0];

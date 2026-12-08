@@ -150,6 +150,29 @@ try{
  assert.equal(dynasticSave.world.aiSocialGatherings.find(row=>row.kind==='funeral').status,'held');
  await page.locator('#social-network').click();
  assert.ok(!(await page.locator('#command-detail').innerText()).includes('Lost Parthian spouse'),'an AI court funeral remains unreported to the player');
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ const provincial=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{initializeOffices},{advanceAiSocialGatherings},{advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/office-system.js?v=world-main-merge-1'),import('/ai-social-gatherings.js'),
+   import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  let state=newGame('caesar');state.wars=[];state.year=-39;state.month=8;state.factions.egypt.treasury=300;
+  initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(state).contacts.push({actor:'egypt',target:'senate',id:'cicero',status:'open',trust:35,relationship:{trust:35},nameSnapshot:['Marcus Tullius Cicero','马库斯·图利乌斯·西塞罗']});
+  state.knowledge.egypt={senate:state.knowledge.egypt.senate};advanceAiSocialGatherings(state);
+  const event=state.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='senate');
+  if(event?.kind!=='provincial_visit'||event.venue!=='roma')throw Error('AI provincial visit invitation absent');
+  while(state.year*12+state.month<event.date){if(++state.month>12){state.month=1;state.year++}advancePersonalDiplomacy(state);advanceAiSocialGatherings(state)}
+  if(event.status!=='held'||!event.completedActivities.includes('provincial_inspection'))throw Error('AI provincial visit did not settle');
+  state=upgradeSave(structuredClone(state));sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return event.id;
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('#save').click();
+ const provincialSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(provincialSave.world.aiSocialGatherings.find(row=>row.id===provincial).status,'held');
+ await page.locator('#social-network').click();
+ assert.ok(!(await page.locator('#command-detail').innerText()).includes('AI provincial visit'),'an unreported AI visit remains private');
  assert.deepEqual(errors,[]);
  console.log('AI courts scheduled a paid mapped journey, remembered a genuine no-show privately, and held a named merchant audience with a real professional outcome.');
 }finally{await browser.close()}

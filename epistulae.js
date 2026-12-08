@@ -855,8 +855,10 @@ function foreignGatheringInvitation(s){
     }),
     appointeeId=chosenOccasion.kind==='civic_ceremony'?localGovernor(s,venue.id):null,
     appointmentAvailable=appointeeId&&appointeeId!==host.id&&presentAtGathering(s,s.world.characters[appointeeId],venue.id,contact.target),
+    provincialVisitAvailable=localGovernor(s,venue.id)===host.id,
     dynastyOccasion=dynasticSocialOccasion(s,contact.target,venue.id,host.id,date,id=>presentAtGathering(s,s.world.characters[id],venue.id,contact.target),id=>s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name),
     occasion=dynastyOccasion?{...dynastyOccasion,subject:dynastyOccasion.kind==='wedding'?['Invitation to a wedding','婚礼邀请']:[...dynastyOccasion.reason],activity:dynastyOccasion.kind==='wedding'?['Wedding greetings with the named couple','向具名新婚夫妇致贺']:['Memorial observance with the host family','与主人家族共同悼念']}:
+      provincialVisitAvailable?{kind:'provincial_visit',subject:['Invitation to visit a local administration','地方行政巡视邀请'],activity:['Inspection with the assigned theater administrator','与任职战区的地方行政官共同巡视']}:
       appointmentAvailable?{kind:'official_appointment',subject:['Invitation to meet a local administrator','会见地方行政官的邀请'],activity:['Introduction to the appointed administrator','引见获任命的地方行政官']}:
       chosenOccasion.available===false?occasions[0]:chosenOccasion.kind==='noble_gathering'&&familyAvailable?
       {kind:'family_introduction',subject:['Invitation to meet the host family','拜会主人家族的邀请'],activity:['Introductions to named close relatives','引见具名近亲']}:chosenOccasion,
@@ -1103,6 +1105,7 @@ export function advanceMail(s, actions = {}) {
       const funeralHeld=foreign&&event.gatheringKind==='funeral'&&!event.privateMeeting&&
         funeralStillValid(s,event.honoreeId,host.id,event.venue,hostFaction);
       event.completedFamilyOccasion=weddingHeld?'wedding':funeralHeld?'funeral':null;
+      event.completedProvincialVisit=!!(foreign&&event.gatheringKind==='provincial_visit'&&!event.privateMeeting&&localGovernor(s,event.venue)===host.id);
       if(foreign){
         const ownName=s.world.dynasties?.catalog?.[participant.id]?.name||CHARACTER_CATALOG[participant.id]?.name;
         // A held gathering is a dated personal contact, without a second
@@ -1135,6 +1138,7 @@ export function advanceMail(s, actions = {}) {
         weddingBond.respect=Math.min(100,(weddingBond.respect||0)+1);
       }
       if(event.completedFamilyOccasion==='funeral')bond.respect=Math.min(100,(bond.respect||0)+1);
+      if(event.completedProvincialVisit)bond.professional=Math.min(100,(bond.professional||0)+2);
       if(foreign){
         const relation=pair(s.player,hostFaction);s.relations[relation]=Math.min(100,(s.relations[relation]||0)+2);
         rememberPersonalEvent(s,host.id,s.player,'shared_gathering',2);
@@ -1167,6 +1171,7 @@ export function advanceMail(s, actions = {}) {
             if(kind==='scholarly_exchange')reported.professional=gain(reported.professional,20,2);
             if(kind==='merchant_audience'&&!event.privateMeeting&&event.attendedCourtGuests.some(id=>(s.markets?.merchants?.[hostFaction]||[]).includes(id)))reported.professional=gain(reported.professional,20,4);
             if(kind==='official_appointment'&&event.introducedOfficialId)reported.professional=gain(reported.professional,20,2);
+            if(kind==='provincial_visit'&&event.completedProvincialVisit)reported.professional=gain(reported.professional,20,2);
             if(kind==='wedding'&&event.completedFamilyOccasion==='wedding')reported.familiarity=gain(reported.familiarity,previousTrust+10,2);
             if(kind==='funeral'&&event.completedFamilyOccasion==='funeral')reported.respect=gain(reported.respect,40,1);
             if(kind==='noble_gathering'||kind==='court_festival')reported.familiarity=gain(reported.familiarity,previousTrust+13,2);

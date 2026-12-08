@@ -196,6 +196,24 @@ test('AI wedding and funeral occasions require dated named family events and act
  }
 });
 
+test('an AI provincial visit requires its named host to retain the theater appointment',()=>{
+ for(const change of ['held','dismissed']){
+  const s=newGame('caesar');s.wars=[];s.year=-39;s.month=8;s.factions.egypt.treasury=300;
+  initializeOffices(s);s.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(s).contacts.push({actor:'egypt',target:'senate',id:'cicero',status:'open',trust:35,relationship:{trust:35},nameSnapshot:['Marcus Tullius Cicero','马库斯·图利乌斯·西塞罗']});
+  s.knowledge.egypt={senate:s.knowledge.egypt.senate};advanceAiSocialGatherings(s);
+  const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='senate');
+  assert.equal(event.hostId,'cicero');assert.equal(event.venue,'roma');assert.equal(event.mapMarker,'roma');
+  assert.equal(event.kind,'provincial_visit');assert.deepEqual(event.activities,['personal_audience','provincial_inspection']);
+  assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(row=>row.id===event.id).kind,'provincial_visit');
+  if(change==='dismissed')delete s.world.localGovernors.roma;
+  while(date(s)<event.date)next(s);
+  assert.equal(event.status,'held');assert.equal(event.completedActivities.includes('provincial_inspection'),change==='held');
+  assert.equal(event.outcome.professionalDelta,change==='held'?2:undefined);
+  assert.equal(s.world.personalRelations['cicero:cleopatra'].professional,change==='held'?2:undefined);
+ }
+});
+
 test('special court occasions fall back when the necessary local people or army are absent',()=>{
  for(const year of [-45,-42]){
   const {s}=fixture();s.year=year;
