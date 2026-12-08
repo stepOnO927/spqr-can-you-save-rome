@@ -978,6 +978,25 @@ test('central administration yields monthly income with quarterly local strain b
  assert.equal(nationalBudget(restored,'senate').stability,baseline.stability);
  assert.equal(activeEffects(restored,'senate').loyalty,-1);
 });
+test('estate organization pays ongoing administration rather than penalizing every province',()=>{
+ const s=newGrandGame('senate'),d=development(s,'senate'),before=nationalBudget(s,'senate');
+ d.knownIdeas.push('public-works','estate-organization');d.slots.economy[0]='estate-organization';
+ const after=nationalBudget(s,'senate');
+ assert.equal(after.foodNet-before.foodNet,2);
+ assert.equal(after.projectedNet-before.projectedNet,-1);
+ assert.equal(activeEffects(s,'senate').loyalty||0,0);
+ for(const [lang,food,upkeep] of [
+  ['en','Food / month +2','Upkeep / month +1'],
+  ['zh','粮食 / 月 +2','维护费 / 月 +1']
+ ]){
+  const panel=ideasPanel(s,lang).split('<section class="dev-category"')[0];
+  assert.ok(panel.includes(food));assert.ok(panel.includes(upkeep));
+  assert.ok(!panel.includes(lang==='en'?'Loyalty in each owned territory / quarter −1':'各辖区忠诚 / 季 −1'));
+ }
+ const oldSave=upgradeSave(structuredClone(s));
+ assert.equal(nationalBudget(oldSave,'senate').projectedNet-before.projectedNet,-1);
+ assert.equal(activeEffects(oldSave,'senate').loyalty||0,0);
+});
 test('a peaceful AI also avoids a continuing local loyalty drain even when national stability is offset',()=>{
  const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
  court.treasury=200;plans.knownIdeas.push('central-administration','cultural-accommodation');plans.slots.culture[0]='cultural-accommodation';

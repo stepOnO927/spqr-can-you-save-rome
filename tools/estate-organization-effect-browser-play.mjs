@@ -1,5 +1,5 @@
 // Pay for an economy idea and its prerequisite in the campaign UI, then
-// compare monthly food and quarterly local loyalty against an unequipped copy.
+// compare monthly food and administration upkeep against an unequipped copy.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
@@ -11,6 +11,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.SP
 try{
  for(const [language,width] of [['en',1440],['zh',390]]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[],missing=[];
+  page.setDefaultNavigationTimeout(60000);
   page.on('pageerror',error=>errors.push(error.message));
   page.on('response',response=>{if(response.status()>=400&&response.url().startsWith('http://spqr.test/'))missing.push(response.url())});
   await page.route('http://spqr.test/**',async route=>{
@@ -28,14 +29,23 @@ try{
   await page.locator('#start-campaign').click();
   await page.locator('[data-tab="development"]').click();
   await page.locator('[data-dev-branch="idea"]').click();
+  const showResearch=async id=>{
+   if(width>700)return;
+   const toggle=page.locator(`#tech-${id} .dev-node-toggle`);
+   for(let step=0;step<5&&!await toggle.isVisible();step++)await page.locator('[data-tree-pan="right"]').click();
+   assert.equal(await toggle.isVisible(),true,`phone research node ${id} must be reachable`);
+   if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
+  };
+  await showResearch('public-works');
   await page.locator('[data-research="public-works"]').click();
   for(let month=0;month<3;month++)await page.locator('#step').click();
+  await showResearch('estate-organization');
   await page.locator('[data-research="estate-organization"]').click();
   for(let month=0;month<3;month++)await page.locator('#step').click();
   await page.locator('[data-tab="ideas"]').click();
   await page.locator('[data-select-idea="estate-organization"]').click();
   const card=await page.locator('#tech-estate-organization').innerText();
-  assert.match(card,language==='zh'?/粮食 \/ 月 \+2[\s\S]*各辖区忠诚 \/ 季 −1/:/Food \/ month \+2[\s\S]*Loyalty in each owned territory \/ quarter −1/);
+  assert.match(card,language==='zh'?/粮食 \/ 月 \+2[\s\S]*维护费 \/ 月 \+1/:/Food \/ month \+2[\s\S]*Upkeep \/ month \+1/);
   await page.locator('[data-adopt-idea="estate-organization"]').first().click();
   for(let month=0;month<2;month++)await page.locator('#step').click();
   assert.match(await page.locator('.dev-category').nth(3).locator('.dev-slot').first().innerText(),language==='zh'?/庄园组织/:/Estate Organization/);
@@ -50,7 +60,7 @@ try{
   control.development.senate.slots.economy[0]=null;
   const withBudget=nationalBudget(active,'senate'),withoutBudget=nationalBudget(control,'senate');
   assert.equal(withBudget.foodNet-withoutBudget.foodNet,2);
-  assert.equal(withBudget.projectedNet-withoutBudget.projectedNet,0);
+  assert.equal(withBudget.projectedNet-withoutBudget.projectedNet,-1);
   const byId=s=>new Map(s.regions.filter(r=>r.owner==='senate').map(r=>[r.id,r.loyalty]));
   const initialLoyalty=byId(active);
   const monthResults=[];
@@ -60,12 +70,13 @@ try{
    const loyaltyDifferences=sameOwnership.filter(id=>initialLoyalty.has(id)).map(id=>active.regions.find(r=>r.id===id).loyalty-control.regions.find(r=>r.id===id).loyalty);
    const foodDifference=active.factions.senate.food-control.factions.senate.food;
    assert.equal(foodDifference,2*(step+1));
+   assert.equal(active.factions.senate.treasury-control.factions.senate.treasury,-(step+1));
    assert.ok(loyaltyDifferences.length>0);
-   assert.deepEqual([...new Set(loyaltyDifferences)],[active.month%3===0?-1:0]);
+   assert.deepEqual([...new Set(loyaltyDifferences)],[0]);
    monthResults.push({month:active.month,foodDifference,loyaltyDifferences:[...new Set(loyaltyDifferences)]});
   }
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  console.log(JSON.stringify({language,width,saveMonth:saved.month,foodForecastDifference:2,monthResults,errors,missing}));
+  console.log(JSON.stringify({language,width,saveMonth:saved.month,foodForecastDifference:2,treasuryForecastDifference:-1,monthResults,errors,missing}));
   await page.close();
  }
 }finally{await browser.close()}
