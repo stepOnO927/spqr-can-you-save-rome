@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGame,upgradeSave,region} from '../engine.js';
+import {configureStartingDifficulty} from '../difficulty.js';
+import {startLocalCampaign} from '../local-campaign.js';
+import {recordLocalDiscovery} from '../local-discovery.js';
+import {localEntity,besiegeLocalEntity,advanceLocalEntities} from '../local-polities.js';
+import {proposeLocalLeaguesAI,proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueDefensePartners,observeLocalLeagues,knownLocalLeagues,leaveLocalLeague} from '../local-leagues.js';
+import {syncLocalLeagueLetters,replyToLetter} from '../epistulae.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
+import {knownOrganizations,organizationMapColor} from '../map-lab/organization-map.js';
+
+const hardSeed=()=>configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:6});
+function advance(state,months,actions){
+ for(let i=0;i<months;i++){
+  state.month++;if(state.month>12){state.month=1;state.year++}
+  actions(state);
+ }
+}
+
+test('generated city courts autonomously form and fund a three-court league without a theater transfer',()=>{
+ const state=hardSeed(),owner=region(state,'anatolia').owner;
+ advance(state,36,s=>{advanceLocalLeagues(s);advanceLocalLeagueOffers(s);proposeLocalLeaguesAI(s,{autoplayPlayer:true})});
+ const league=state.world.localLeagues.find(item=>item.status==='active');
+ assert.ok(league,'a regional league formed through AI proposals and courier replies');
+ assert.equal(league.members.length,3);
+ assert.ok(league.members.some(id=>id.startsWith('generated:')));
+ assert.equal(league.reserve,30,'quarterly dues accumulate up to the charter cap');
+ assert.equal(region(state,'anatolia').owner,owner);
+ assert.equal(localEntity(state,league.founder).legalSovereign,league.founder);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('a player city must discover peers, pays for invitations and can exit its own league',()=>{
+ const state=hardSeed();startLocalCampaign(state,'generated:anatolia');
+ assert.equal(proposeLocalLeague(state,state.player,['commagene','chalcis']).ok,false,'undiscovered courts cannot be invited');
+ for(const id of ['commagene','chalcis'])recordLocalDiscovery(state,state.player,id,3,'council_contact');
+ const treasury=state.factions[state.player].treasury;
+ assert.equal(proposeLocalLeague(state,state.player,['commagene','chalcis']).ok,true);
+ assert.equal(state.factions[state.player].treasury,treasury-3);
+ advance(state,4,advanceLocalLeagueOffers);
+ const league=state.world.localLeagues[0];
+ assert.equal(league.status,'active');
+ assert.deepEqual(localLeagueDefensePartners(state,'chalcis').sort(),['commagene','generated:anatolia'].sort());
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const forged=structuredClone(state);forged.world.localLeagues[0].reserve=-1;
+ assert.equal(validPlayableCampaign(forged),false);
+ assert.equal(leaveLocalLeague(state,league.id,state.player).ok,true);
+ assert.equal(league.status,'dissolved');
+ assert.equal(localEntity(state,state.player).legalSovereign,state.player);
+});
+
+test('a local AI invitation reaches the player mailbox and needs a real reply',()=>{
+ const state=hardSeed();startLocalCampaign(state,'massilia');
+ assert.equal(proposeLocalLeague(state,'generated:narbo',['massilia','bibracte']).ok,true);
+ advance(state,2,advanceLocalLeagueOffers);
+ syncLocalLeagueLetters(state);
+ const letter=state.mail.messages.find(item=>item.context?.kind==='local_league_invitation');
+ assert.ok(letter);assert.deepEqual(letter.senderName,localEntity(state,'generated:narbo').name);
+ assert.equal(letter.delivery,'received');
+ assert.equal(state.world.localLeagues.length,0);
+ assert.equal(replyToLetter(state,letter.id,'accept_local_league',{}).ok,true);
+ advance(state,2,advanceLocalLeagueOffers);
+ assert.equal(state.world.localLeagues[0].status,'active');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('local league sends limited siege aid and its remote existence stays hidden until reported',()=>{
+ const state=hardSeed();startLocalCampaign(state,'generated:anatolia');
+ for(const id of ['commagene','chalcis'])recordLocalDiscovery(state,state.player,id,3,'council_contact');
+ assert.equal(proposeLocalLeague(state,state.player,['commagene','chalcis']).ok,true);
+ advance(state,4,advanceLocalLeagueOffers);
+ const target=localEntity(state,'chalcis'),peer=localEntity(state,'commagene'),before=peer.food;
+ state.armies.push({id:'league-siege-test',name:['Siege army','围城军'],owner:'caesar',region:target.theater,men:10000,morale:70,skill:3,experience:0,commander:['Captain','军官'],move:null,siege:null});
+ assert.equal(besiegeLocalEntity(state,target.id,'league-siege-test','caesar').ok,true);
+ advance(state,1,advanceLocalEntities);
+ assert.ok(target.siege.defenseAidFrom.includes(peer.id));
+ assert.ok(peer.food<=before-2,'the aid subtracts food from a member, even as its own monthly budget advances');
+ assert.equal(target.lastDefenseAid.source,'local_league');
+ assert.equal(organizationMapColor(['caesar'],knownOrganizations(state,state.player).find(x=>x.type==='local_defensive')),'#65756d');
+ const remote=hardSeed();advance(remote,36,s=>{advanceLocalLeagues(s);advanceLocalLeagueOffers(s);proposeLocalLeaguesAI(s,{autoplayPlayer:true})});
+ observeLocalLeagues(remote,'caesar');assert.equal(knownLocalLeagues(remote,'caesar').length,0);
+ for(const id of remote.world.localLeagues[0].foundingMembers)recordLocalDiscovery(remote,'caesar',id,5,'diplomatic_report');
+ observeLocalLeagues(remote,'caesar');assert.equal(knownLocalLeagues(remote,'caesar').length,1);
+});

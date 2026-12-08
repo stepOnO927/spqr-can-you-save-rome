@@ -34,6 +34,7 @@ import {suzeraintyColor} from './suzerainty-map.js?v=world-main-merge-1';
 import {accessMapColor,accessMapEntries} from './access-map.js?v=world-main-merge-1';
 import {expeditionSupportMap} from './expedition-support-map.js';
 import {knownOrganizations,organizationMapColor,organizationsForOwner} from './organization-map.js?v=world-main-merge-1';
+import {leaveLocalLeague} from '../local-leagues.js';
 import {frontierEntries,frontierOutlineColor} from './frontier-map.js?v=world-main-merge-1';
 import {explorationEntries,explorationOutlineColor} from './exploration-map.js?v=world-main-merge-1';
 import {renameCoalition,leaveCoalition,answerCoalitionDefenseCall} from '../coalitions.js?v=world-main-merge-1';
@@ -318,8 +319,16 @@ function renderOrganizationMapDetails(host){
  const box=document.createElement('section');box.className='help-list';
  if(!selected){box.textContent=zh?'尚无已知的现存组织。外交报告可能尚未送达。':'No active organization is known. Diplomatic reports may not have arrived.';host.append(box);return}
  const chooser=document.createElement('select');chooser.setAttribute('aria-label',zh?'选择组织':'Select organization');
- for(const item of organizations){const option=document.createElement('option');option.value=item.id;option.textContent=item.name||item.id;chooser.append(option)}chooser.value=selected.id;
+ for(const item of organizations){const option=document.createElement('option');option.value=item.id;option.textContent=n(item.name)||item.id;chooser.append(option)}chooser.value=selected.id;
  chooser.onchange=()=>{currentOrganizationId=chooser.value;updateControl();renderHud()};box.append(chooser);
+ if(selected.type==='local_defensive'){
+  const info=document.createElement('div');
+  const memberName=id=>selected.memberNames?.[id]?.[zh?1:0]||id;
+  info.innerHTML=`<strong>${esc(n(selected.name)||selected.id)}</strong><p>${zh?'地方防卫同盟':'Regional defense league'} · ${zh?'成员城邦与小政权各自保留法理领土、军队和外交权。':'Each member court retains its own legal territory, army and diplomacy.'}</p><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(memberName(id))).join(zh?'、':', ')}</p><p>${zh?'召集者':'Coordinator'}: ${esc(memberName(selected.leader))} · ${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'} ${selected.cohesion}/100 · ${zh?'公库':'Reserve'} ${selected.reserve}¤ · ${zh?'每季会费':'Quarterly dues'} ${selected.charter?.quarterlyDues??1}¤</p>`:''}<p class="hint">${zh?'此同盟只涉及具体地方政权，并不代表其所在整个战区加盟。':'This league covers the named local courts, not their entire host theaters.'}</p>`;
+  box.append(info);
+  if(selected.own){const leave=document.createElement('button');leave.textContent=zh?'退出地方同盟':'LEAVE REGIONAL LEAGUE';leave.onclick=()=>{if(leaveLocalLeague(state,selected.id,state.player).ok){renderHud();updateControl()}};box.append(leave)}
+  host.append(box);return;
+ }
  if(selected.type==='cultural'){
   const info=document.createElement('div'),tradition=TRADITIONS[selected.tradition]?.name[zh?1:0]||selected.tradition||'';
   info.innerHTML=`<strong>${esc(selected.name||selected.id)}</strong><p>${zh?'文化共同体':'Cultural league'} · ${esc(tradition)}</p><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(n(FACTIONS[id]?.short)||id)).join(zh?'、':', ')}</p><p>${zh?'召集者':'Coordinator'}: ${esc(n(FACTIONS[selected.leader]?.short)||selected.leader)} · ${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'} ${selected.cohesion}/100 · ${zh?'公库':'Reserve'} ${selected.reserve}¤ · ${zh?'每季每国会费':'Quarterly dues'} ${selected.charter?.dues??1}¤</p>`:''}<p>${zh?'成员保留各自的领土、军队与外交权。':'Members retain separate territories, armies and diplomacy.'}</p>`;

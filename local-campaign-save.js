@@ -6,6 +6,7 @@ import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league
 import {validLocalCityMarket} from './local-city-markets.js';
 import {TRADITIONS} from './religious-demographics.js';
 import {validRestitutionConferences} from './three-court-settlement.js';
+import {validLocalLeagues} from './local-leagues.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
@@ -16,7 +17,7 @@ export function validPlayableCampaign(data){
    ||loads.length>data.regions.length||new Set(loads).size!==loads.length
    ||loads.some(id=>typeof id!=='string'||!order.stagingStops.includes(id)||!order.nodes.slice(1,-1).includes(id)));
  }))return false;
- if(!validRestitutionConferences(data))return false;
+ if(!validRestitutionConferences(data)||!validLocalLeagues(data))return false;
  if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const tradeSiteIds=new Set(sites.filter(site=>typeof site?.id==='string'&&(site.type==='city_state'||['microstate','tribe'].includes(site.type)&&(site.procedural||site.historical)&&Number.isInteger(site.population)&&Number.isInteger(site.strategy))).map(site=>site.id));

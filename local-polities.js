@@ -6,6 +6,7 @@ import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
 import {observeOwnBilateralWar} from './treaty-observation.js?v=treaty-observation-1';
+import {localLeagueDefensePartners} from './local-leagues.js';
 
 // Settlement control is stored inside its host theater. An autonomous city
 // does not transfer the whole theater, and its point is not a border polygon.
@@ -1147,15 +1148,18 @@ export function advanceLocalEntities(state) {
       if (!army) {const former=state.armies.find(unit=>unit.id===armyId);if(former?.siege?.localEntityId===entity.id)former.siege=null;entity.siege = null; continue; }
       if(entity.siege.armyMarked&&army.siege?.localEntityId!==entity.id){entity.siege=null;continue}
       if(!entity.siege.armyMarked){if(army.siege&&army.siege.localEntityId!==entity.id){entity.siege=null;continue}army.siege||={region:entity.theater,localEntityId:entity.id,remaining:entity.siege.remaining};entity.siege.armyMarked=true}
-      for(const [peerId,until] of Object.entries(entity.peerDefenseRights||{}).sort(([a],[b])=>a.localeCompare(b))){
-        if(until<=now(state)||entity.siege.defenseAidFrom?.includes(peerId))continue;
+      const leaguePartners=new Set(localLeagueDefensePartners(state,entity.id));
+      const defensePeers=[...new Set([...Object.keys(entity.peerDefenseRights||{}),...leaguePartners])].sort();
+      for(const peerId of defensePeers){
+        const bilateral=entity.peerDefenseRights?.[peerId]>now(state),league=leaguePartners.has(peerId);
+        if(!bilateral&&!league||entity.siege.defenseAidFrom?.includes(peerId))continue;
         const peer=localEntity(state,peerId),adjacent=peer&&(peer.theater===entity.theater||ROUTES.some(([a,b])=>a===peer.theater&&b===entity.theater||b===peer.theater&&a===entity.theater));
-        if(!adjacent||!(peer.type==='city_state'||autonomousCourtCanPlan(peer))||peer.controller!==peer.id||peer.siege||peer.food<6||peer.militia<300||!(peer.peerDefenseRights?.[entity.id]>now(state))||peer.id===actor||state.wars.some(war=>war.includes(peer.id)&&war.includes(entity.id)))continue;
+        if(!adjacent||!(peer.type==='city_state'||autonomousCourtCanPlan(peer))||peer.controller!==peer.id||peer.siege||peer.food<6||peer.militia<300||!(peer.peerDefenseRights?.[entity.id]>now(state)||league&&localLeagueDefensePartners(state,peer.id).includes(entity.id))||peer.id===actor||state.wars.some(war=>war.includes(peer.id)&&war.includes(entity.id)))continue;
         if(peer.theater!==entity.theater&&![peer.theater,entity.theater].every(theater=>nonMilitaryAccessStatus(state,peer.id,theater,undefined,'commercial').allowed))continue;
         const soldiers=peer.theater===entity.theater||militaryAccessStatus(state,peer.id,entity.theater).allowed?Math.min(200,Math.floor(peer.militia*.1)):0;
         peer.food-=2;entity.food+=2;peer.militia-=soldiers;entity.militia+=soldiers;
         entity.siege.defenseAidFrom||=[];entity.siege.defenseAidFrom.push(peer.id);
-        entity.lastDefenseAid={peerId:peer.id,food:2,soldiers,year:state.year,month:state.month};
+        entity.lastDefenseAid={peerId:peer.id,food:2,soldiers,source:league?'local_league':'bilateral_compact',year:state.year,month:state.month};
         state.log.unshift({year:state.year,month:state.month,en:`${peer.name[0]} sent 2 food${soldiers?` and ${soldiers} militia`:''} to besieged ${entity.name[0]}.`,zh:`${peer.name[1]}向被围困的${entity.name[1]}送来2粮食${soldiers?`及${soldiers}名民兵`:''}。`});
       }
       army.men = Math.max(1, army.men - Math.max(20, Math.round(entity.militia * 0.012 * (1+(entity.strategy||0)*.08))));
