@@ -115,4 +115,6 @@ Draft [PR #489](https://github.com/stepOnO927/spqr-can-you-save-rome/pull/489) g
 
 The next governance increment makes the local charter's admission, expulsion, leadership and dissolution votes executable. Member votes precede a separate courier invitation and invitee consent; adding a court requires its own payment, keeps local sovereignty and updates dues and knowledge records. Player city invitations arrive in the mailbox, while the organization map exposes member ballots. This does not yet close every political-organization or long-run world-expansion acceptance case.
 
+A subsequent obligation amendment lets members vote to set quarterly local-league dues from 0 to 2 treasury. The adopted rate changes actual member payments and reserve growth; an AI court with low funds can seek relief. The organization panel and city council show the current charter rate, and malformed amendment saves are rejected. This covers one form of renegotiation, not every possible military or diplomatic obligation.
+
 The repository remains public and all these PRs remain drafts. No production-domain cutover or GitHub Pages removal has been performed. A later private GitHub repository would not make JavaScript delivered to browsers inaccessible. The six acceptance areas listed above remain open beyond these particular verified increments.
