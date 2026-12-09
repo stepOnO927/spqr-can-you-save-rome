@@ -2,7 +2,7 @@ import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 import {advanceLegend} from './legend.js?v=world-main-merge-1';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=world-main-merge-1';
 import {initializeAiSocialGatherings,advanceAiSocialGatherings} from './ai-social-gatherings.js';
-import {initializeMail,advanceMail,warLetters,replyToLetter,sendLetter,courierMonths,syncPeaceLetters,syncOfficialInquiryLetters,syncBorderPolicyLetters,syncStrategicOfferLetters,syncCoalitionLetters,syncCommercialLeagueLetters,syncLocalLeagueLetters,syncCoalitionDefenseLetters,syncCoalitionAdmissionLetters,syncCoalitionMotionLetters,syncCoalitionAidLetters,syncAgreementLetters,syncFamilyReplies,syncAgentReleaseLetters,strategicLetterSenderSnapshot,chronicleLetters} from './epistulae.js?v=world-main-merge-1';
+import {initializeMail,advanceMail,warLetters,replyToLetter,sendLetter,courierMonths,syncPeaceLetters,syncOfficialInquiryLetters,syncBorderPolicyLetters,syncStrategicOfferLetters,syncCoalitionLetters,syncCommercialLeagueLetters,syncLocalLeagueLetters,syncLocalLeagueAdmissionLetters,syncLocalLeagueMotionLetters,syncCoalitionDefenseLetters,syncCoalitionAdmissionLetters,syncCoalitionMotionLetters,syncCoalitionAidLetters,syncAgreementLetters,syncFamilyReplies,syncAgentReleaseLetters,strategicLetterSenderSnapshot,chronicleLetters} from './epistulae.js?v=world-main-merge-1';
 import {advancePersonnel,reconcilePeacePersonnel} from './epistulae-personnel.js?v=world-main-merge-1';
 import {initializeMailReports,advanceMailReports} from './mail-reports.js?v=world-main-merge-1';
 import {initializeGovernments,advanceGovernments,deriveGovernment,validSuccessionPlan} from './governance.js?v=world-main-merge-1';
@@ -67,6 +67,7 @@ import {initializeDiplomaticKnowledge,observeDiplomacy,reportedDiplomacy} from '
 import {initializeTerritories,transferTerritory,territoryTaxFactor,administrationQuote,startAdministration,advanceTerritories,chooseAiOccupationWithdrawal} from './territory.js';
 import {initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
 import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,observeLocalLeagues} from './local-leagues.js';
+import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
@@ -1548,7 +1549,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceTerritories(s);
   advanceLocalCivicEconomy(s);
   advanceLocalEntities(s);
-  advanceLocalLeagues(s);advanceLocalLeagueOffers(s);proposeLocalLeaguesAI(s,{autoplayPlayer});
+  advanceLocalLeagues(s);advanceLocalLeagueOffers(s);advanceLocalLeagueMotions(s,{autoplayPlayer});advanceLocalLeagueAdmissions(s);proposeLocalLeaguesAI(s,{autoplayPlayer});proposeLocalLeagueMotionsAI(s,{autoplayPlayer});
   advanceLocalCampaign(s);
   advanceNomadicCommunities(s);
   for(const survey of advanceWildernessSurveys(s))if(survey.actor===s.player){const place=localEntity(s,survey.id);log(s,`${place.name[0]} was surveyed; a limited outpost may now be possible where supply and local authority permit.`,`${place.name[1]}勘察完成；补给与地方权利允许时可建立有限前哨。`)}
@@ -1575,7 +1576,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceCoalitionMotions(s,{autoplayPlayer});proposeCoalitionMotionsAI(s,{autoplayPlayer});
   advanceCoalitionAidRequests(s,strategicRoll,{autoplayPlayer});proposeCoalitionAidAI(s,{autoplayPlayer});
   advanceAgreementProposals(s,{autoplayPlayer,checkAlliance:canFormAlliance,concludeAlliance:(state,actor,target)=>diplomacy(state,actor,target,'alliance',{priorConsent:true})});syncAgreementLetters(s);
-  if(!autoplayPlayer){syncCoalitionLetters(s);syncCommercialLeagueLetters(s);syncCommercialLeagueAdmissionLetters(s);syncCommercialLeagueMotionLetters(s);syncCommercialLeagueCargoLetters(s);syncCulturalLeagueLetters(s);syncCoalitionDefenseLetters(s);syncCoalitionAdmissionLetters(s);syncCoalitionMotionLetters(s);syncCoalitionAidLetters(s);syncLocalLeagueLetters(s)}
+  if(!autoplayPlayer){syncCoalitionLetters(s);syncCommercialLeagueLetters(s);syncCommercialLeagueAdmissionLetters(s);syncCommercialLeagueMotionLetters(s);syncCommercialLeagueCargoLetters(s);syncCulturalLeagueLetters(s);syncCoalitionDefenseLetters(s);syncCoalitionAdmissionLetters(s);syncCoalitionMotionLetters(s);syncCoalitionAidLetters(s);syncLocalLeagueLetters(s);syncLocalLeagueAdmissionLetters(s);syncLocalLeagueMotionLetters(s)}
   syncBorderPolicyLetters(s);advanceMail(s,{proposeAgreement,diplomacy,checkAlliance:canFormAlliance,receiveTreatyNotice});
   // Only mail received before the agreed launch month can release a reserved plan.
   advanceJointOperations(s,{sendLetter,estimatedStrength,autoplayPlayer});

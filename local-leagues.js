@@ -93,9 +93,9 @@ export function proposeLocalLeaguesAI(s,{autoplayPlayer=false}={}){
   if(candidates.length>=2)proposeLocalLeague(s,founder.id,candidates.slice(0,2).map(e=>e.id),{autoplayPlayer});
  }
 }
-export function leaveLocalLeague(s,id,member){
+export function leaveLocalLeague(s,id,member,{reason='withdrawn'}={}){
  const league=s.world?.localLeagues?.find(x=>x.id===id&&x.status==='active'&&x.members.includes(member));if(!league)return {ok:false,reason:'membership'};
- league.members=league.members.filter(x=>x!==member);league.departures.push({member,year:s.year,month:s.month,reason:'withdrawn'});league.cohesion=Math.max(0,league.cohesion-15);
+ league.members=league.members.filter(x=>x!==member);league.departures.push({member,year:s.year,month:s.month,reason});league.cohesion=Math.max(0,league.cohesion-15);
  if(league.leader===member)league.leader=league.members.slice().sort((a,b)=>(entity(s,b)?.strategy||0)-(entity(s,a)?.strategy||0)||a.localeCompare(b))[0]||null;
  if(league.members.length<3){league.status='dissolved';league.ended={year:s.year,month:s.month,reason:'fewer_than_three_members'};for(const id of league.members)grant(s,id,Math.floor(league.reserve/league.members.length));league.reserve=0}
  return {ok:true};
@@ -123,7 +123,7 @@ export function observeLocalLeagues(s,viewer){
  s.world.localLeagueKnowledge||={};const records=s.world.localLeagueKnowledge[viewer]||={};
  for(const league of s.world.localLeagues||[]){
   if(league.members.includes(viewer))continue;
-  const seen=league.foundingMembers.every(id=>localDiscoveryLevel(s,viewer,id)>=LOCAL_DISCOVERY_LEVELS.identified)&&league.foundingMembers.some(id=>localDiscoveryLevel(s,viewer,id)>=LOCAL_DISCOVERY_LEVELS.documented);
+  const seen=league.members.every(id=>localDiscoveryLevel(s,viewer,id)>=LOCAL_DISCOVERY_LEVELS.identified)&&league.members.some(id=>localDiscoveryLevel(s,viewer,id)>=LOCAL_DISCOVERY_LEVELS.documented);
   if(!seen)continue;
   records[league.id]={id:league.id,kind:'organization',type:'local_defensive',name:[...league.name],parties:[...league.members],memberNames:structuredClone(league.memberNames),memberTheaters:{...league.memberTheaters},leader:league.leader,status:league.status,year:s.year,month:s.month,source:'local_report'};
  }
@@ -142,7 +142,7 @@ export function validLocalLeagues(s){
  const ids=new Set(entities(s).map(site=>site.id)),date=now(s),names=x=>Array.isArray(x)&&x.length===2&&x.every(part=>typeof part==='string'&&part.length>=3&&part.length<=80),parties=x=>Array.isArray(x)&&x.length===3&&new Set(x).size===3&&x.every(id=>ids.has(id));
  const seen=new Set();
  for(const league of leagues){
-  if(!league||!/^local-league:\d+$/.test(league.id)||seen.has(league.id)||league.kind!=='local_defensive'||!names(league.name)||!parties(league.foundingMembers)||!league.foundingMembers.includes(league.founder)||!Array.isArray(league.members)||league.members.length>3||new Set(league.members).size!==league.members.length||league.members.some(id=>!league.foundingMembers.includes(id))||!['active','dissolved','expired'].includes(league.status)||league.status==='active'&&(league.members.length!==3||!league.members.includes(league.leader))||!Number.isInteger(league.reserve)||league.reserve<0||league.reserve>100||!Number.isInteger(league.cohesion)||league.cohesion<0||league.cohesion>100||!Number.isInteger(league.expiresAt)||league.expiresAt>date+36||league.charter?.quarterlyDues!==1)return false;
+  if(!league||!/^local-league:\d+$/.test(league.id)||seen.has(league.id)||league.kind!=='local_defensive'||!names(league.name)||!parties(league.foundingMembers)||!league.foundingMembers.includes(league.founder)||!Array.isArray(league.members)||league.members.length>5||new Set(league.members).size!==league.members.length||league.members.some(id=>!ids.has(id)||!league.foundingMembers.includes(id)&&!league.admissions?.some(item=>item.member===id&&item.status==='accepted'))||!['active','dissolved','expired'].includes(league.status)||league.status==='active'&&(league.members.length<3||!league.members.includes(league.leader))||!Number.isInteger(league.reserve)||league.reserve<0||league.reserve>100||!Number.isInteger(league.cohesion)||league.cohesion<0||league.cohesion>100||!Number.isInteger(league.expiresAt)||league.expiresAt>date+36||league.charter?.quarterlyDues!==1)return false;
   seen.add(league.id);
  }
  for(const offer of offers){

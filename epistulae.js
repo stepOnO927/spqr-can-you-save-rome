@@ -23,6 +23,7 @@ import {answerCoalitionAidRequest,COALITION_AID} from './coalition-assistance.js
 import {peaceTermsText,peaceTitleTermsText,peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
 import {transferTerritory} from './territory.js';
 import {answerLocalLeagueOffer,localLeagueEntity} from './local-leagues.js';
+import {answerLocalLeagueAdmission,voteLocalLeagueMotion} from './local-league-governance.js';
 import {closeKin} from './social-kinship.js';
 import {personTravelRoute} from './person-travel-route.js';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
@@ -119,7 +120,7 @@ export function sendLetter(s, spec) {
   // A dispatched institutional letter can outlive its sending court; arrival
   // must not disclose a later, undiscovered disappearance.
   const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','border_protest','territorial_claim_notice','territorial_claim_protest','territorial_claim_result','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
-  const localLeagueSender=spec.context?.kind==='local_league_invitation'&&!senderId&&senderInstitution===senderFaction&&localLeagueEntity(s,senderFaction)?.controller===senderFaction;
+  const localLeagueSender=['local_league_invitation','local_league_admission','local_league_motion'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&localLeagueEntity(s,senderFaction)?.controller===senderFaction;
   if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender&&!localLeagueSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
   if (senderId && (!s.world?.characters?.[senderId]||!s.world.characters[senderId].alive||s.world.characters[senderId].faction!==senderFaction)) return {ok:false, reason:'sender'};
   if (!senderId && senderInstitution !== senderFaction) return {ok:false, reason:'sender'};
@@ -162,6 +163,25 @@ export function syncLocalLeagueLetters(s){
   if(!founder||!recipient)continue;
   const result=sendLetter(s,{senderInstitution:offer.founder,senderFaction:offer.founder,recipient:s.player,category:'diplomatic',priority:'important',source:founder.theater,destination:recipient.theater,subject:['Invitation to a regional league','区域地方同盟邀请'],body:[`${founder.name[0]} invites your city and ${offer.memberNames[offer.parties.find(id=>id!==offer.founder&&id!==s.player)]?.[0]} to a three-court regional defense league. Each invited member contributes 2 treasury only if both accept and their replies arrive; the founder has already committed 3. Sovereignty and armies remain separate. Members pay up to 1 treasury per quarter and may send limited, lawful food and militia aid to a besieged member. Your reply takes two months and may be lost.`,` ${founder.name[1]}邀请本城与${offer.memberNames[offer.parties.find(id=>id!==offer.founder&&id!==s.player)]?.[1]}组成三方区域防卫同盟。两名受邀方都接受且回信送达后，各出2国库；发起方已出3国库。各方主权与军队独立。成员每季最多缴1国库，可在合法通路上向被围成员提供有限粮食与民兵支援。本方回信需两个月，也可能遗失。`],options:['accept_local_league','refuse'],context:{kind:'local_league_invitation',offerId:offer.id}});
   if(result.ok){offer.mailId=result.letter.id;result.letter.senderName=[...founder.name];result.letter.created={...offer.sent};result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received'}
+ }
+}
+export function syncLocalLeagueAdmissionLetters(s){
+ for(const item of s.world?.localLeagueAdmissions||[]){
+  if(item.status!=='pending'||item.phase!=='awaiting_decision'||item.humanRecipient!==s.player||item.mailId)continue;
+  const c=s.world.localLeagues.find(league=>league.id===item.leagueId),sender=localLeagueEntity(s,item.leader),recipient=localLeagueEntity(s,s.player);
+  if(!c||!sender||!recipient)continue;
+  const result=sendLetter(s,{senderInstitution:item.leader,senderFaction:item.leader,recipient:s.player,category:'diplomatic',priority:'important',source:sender.theater,destination:recipient.theater,subject:['Regional league membership invitation','区域地方同盟入盟邀请'],body:[`${sender.name[0]} invites your court to join ${c.name[0]} after a vote by its members. Your city retains its sovereignty and army. If your acceptance reaches the league while its charter remains active, you contribute 2 treasury and up to 1 per quarter. The reply takes two months and can be lost.`,`经成员表决，${sender.name[1]}邀请本城加入${c.name[1]}。本城仍保有主权和军队。若同意书在章程有效期内送达，本城缴纳2国库，此后每季最多缴1国库。回信需两个月，途中也可能遗失。`],options:['accept_local_league_admission','refuse'],context:{kind:'local_league_admission',invitationId:item.id}});
+  if(result.ok){item.mailId=result.letter.id;result.letter.senderName=[...sender.name];result.letter.created={...item.sent};result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received'}
+ }
+}
+export function syncLocalLeagueMotionLetters(s){
+ for(const motion of s.world?.localLeagueMotions||[]){
+  if(motion.status!=='voting'||!motion.electorate.includes(s.player)||motion.votes[s.player]||motion.mailId||s.year*12+s.month<motion.noticeAt)continue;
+  const sender=localLeagueEntity(s,motion.sponsor),recipient=localLeagueEntity(s,s.player),target=localLeagueEntity(s,motion.target);
+  if(!sender||!recipient||!target||sender.id===s.player)continue;
+  const labels={admission:['admit','接纳'],expulsion:['expel','逐出'],leadership:['elect as leader','选为盟主'],dissolution:['dissolve the league','解散同盟']},label=labels[motion.kind];
+  const result=sendLetter(s,{senderInstitution:sender.id,senderFaction:sender.id,recipient:s.player,category:'diplomatic',priority:'important',source:sender.theater,destination:recipient.theater,subject:['Regional league ballot','地方同盟成员表决'],body:[`${sender.name[0]} proposes to ${label[0]} ${motion.kind==='dissolution'?'':target.name[0]}. The recorded electorate has ${motion.electorate.length} courts. You can vote until the ballot closes; sovereignty and armies remain separate.`,` ${sender.name[1]}提议${label[1]}${motion.kind==='dissolution'?'':target.name[1]}。本次表决有${motion.electorate.length}个成员政权。请于截止前投票；各方仍保有主权与军队。`],options:['yes','no','abstain'],context:{kind:'local_league_motion',motionId:motion.id}});
+  if(result.ok){motion.mailId=result.letter.id;result.letter.senderName=[...sender.name];result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received'}
  }
 }
 function respondTerritorialClaim(s,claim,choice){
@@ -336,6 +356,12 @@ export function replyToLetter(s, id, choice, actions, details={}) {
   } else if (m.context?.kind === 'local_league_invitation') {
     const offer=s.world?.localLeagueOffers?.find(x=>x.id===m.context.offerId&&x.mailId===m.id);
     const answer=answerLocalLeagueOffer(s,offer?.id,choice);if(!answer.ok)return answer;
+  } else if (m.context?.kind === 'local_league_admission') {
+    const item=s.world?.localLeagueAdmissions?.find(x=>x.id===m.context.invitationId&&x.mailId===m.id);
+    const answer=answerLocalLeagueAdmission(s,item?.id,choice);if(!answer.ok)return answer;
+  } else if (m.context?.kind === 'local_league_motion') {
+    const motion=s.world?.localLeagueMotions?.find(x=>x.id===m.context.motionId&&x.mailId===m.id);
+    const answer=voteLocalLeagueMotion(s,motion?.id,s.player,choice);if(!answer.ok)return answer;
   } else if (m.context?.kind === 'three_court_restitution') {
     const c=(s.world?.restitutionConferences||[]).find(x=>x.id===m.context.conferenceId&&x.status==='pending'&&x.responses?.[s.player]?.mailId===m.id);
     if(!c)return {ok:false,reason:'unavailable'};
@@ -533,7 +559,7 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     resolved:!delayed});
   if(m.context?.kind==='personal_age'&&choice==='ask_why')replyNotice(s,m,['Why I asked','为何相问'],['I wished to know you better, and meant no offense.','只盼多了解阁下，并无冒犯之意。']);
   if(m.context?.kind==='personal_flavor'&&choice==='grant_favor')replyNotice(s,m,['A note of thanks','致谢短笺'],['I am grateful for the court’s assistance.','承蒙朝廷资助，谨致谢意。']);
-  if(!['ignore','acknowledge','seek_allies'].includes(choice)&&!['coalition_offer','commercial_league_offer','cultural_league_offer','cultural_league_admission','cultural_league_motion','agreement_offer','agreement_result','agent_release_request','official_inquiry','three_court_restitution','territorial_claim_notice','territorial_claim_protest','local_league_invitation'].includes(m.context?.kind)){
+  if(!['ignore','acknowledge','seek_allies'].includes(choice)&&!['coalition_offer','commercial_league_offer','cultural_league_offer','cultural_league_admission','cultural_league_motion','agreement_offer','agreement_result','agent_release_request','official_inquiry','three_court_restitution','territorial_claim_notice','territorial_claim_protest','local_league_invitation','local_league_admission','local_league_motion'].includes(m.context?.kind)){
     const leader=senderFor(s,s.player),to=m.senderFaction;
     const phrase={accept:['We accept the proposed accord.','本朝接受所议协定。'],join_war:['We have agreed to enter the war.','本朝同意加入战争。'],send_war_aid:['We have dispatched treasury and food in support.','本朝已派出国库和粮食援助。'],refuse:['We decline the request.','本朝谢绝此项请求。'],reject:['We decline the proposed accord.','本朝谢绝所议协定。'],negotiate:['We request further negotiations.','本朝请求继续商议。'],condemn:['We condemn this declaration.','本朝谴责此项宣战。'],apologize:['We regret the strain between our courts.','两国关系紧张，本朝深表遗憾。'],defend:['Our court maintains its position.','本朝坚持原有立场。'],welcome:['We welcome this correspondence.','本朝欣然收到来函。'],send_aid:['We have committed five treasury units in support.','本朝决定提供五单位国库援助。'],concede:['We accept the requested settlement.','本朝同意所请和解。']}[choice]||[choice.replaceAll('_',' '),choice];
     if(to!==s.player){const sent=sendLetter(s,{senderId:leader,senderInstitution:leader?null:s.player,senderFaction:s.player,recipient:to,source:m.destination,destination:m.source,
