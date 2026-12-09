@@ -121,6 +121,14 @@ export function advanceLocalLeagues(s){
 export function localLeagueDefensePartners(s,id){
  const league=active(s,id);return league&&now(s)<league.expiresAt&&autonomous(s,id)?league.members.filter(peer=>peer!==id&&autonomous(s,peer)&&reachable(s,id,peer)):[];
 }
+export function fundLocalLeagueDefense(s,target,peer,soldiers){
+ const league=active(s,target);
+ if(!league||!league.members.includes(peer)||league.reserve<1||!localLeagueDefensePartners(s,target).includes(peer)||!localLeagueDefensePartners(s,peer).includes(target)||!Number.isInteger(soldiers)||soldiers<0||soldiers>200)return false;
+ league.reserve--;grant(s,peer,1);
+ league.aidLedger||=[];league.aidLedger.push({target,peer,food:2,soldiers,subsidy:1,year:s.year,month:s.month});
+ if(league.aidLedger.length>80)league.aidLedger.shift();
+ return true;
+}
 export function observeLocalLeagues(s,viewer){
  s.world.localLeagueKnowledge||={};const records=s.world.localLeagueKnowledge[viewer]||={};
  for(const league of s.world.localLeagues||[]){
@@ -145,6 +153,7 @@ export function validLocalLeagues(s){
  const seen=new Set();
  for(const league of leagues){
   if(!league||!/^local-league:\d+$/.test(league.id)||seen.has(league.id)||league.kind!=='local_defensive'||!names(league.name)||!parties(league.foundingMembers)||!league.foundingMembers.includes(league.founder)||!Array.isArray(league.members)||league.members.length>5||new Set(league.members).size!==league.members.length||league.members.some(id=>!ids.has(id)||!league.foundingMembers.includes(id)&&!league.admissions?.some(item=>item.member===id&&item.status==='accepted'))||!['active','dissolved','expired'].includes(league.status)||league.status==='active'&&(league.members.length<3||!league.members.includes(league.leader))||!Number.isInteger(league.reserve)||league.reserve<0||league.reserve>100||!Number.isInteger(league.cohesion)||league.cohesion<0||league.cohesion>100||!Number.isInteger(league.expiresAt)||league.expiresAt>date+36||!Number.isInteger(league.charter?.quarterlyDues)||league.charter.quarterlyDues<0||league.charter.quarterlyDues>2)return false;
+  if(league.aidLedger!==undefined&&(!Array.isArray(league.aidLedger)||league.aidLedger.length>80||league.aidLedger.some(item=>!item||!ids.has(item.target)||!ids.has(item.peer)||item.target===item.peer||item.food!==2||item.subsidy!==1||!Number.isInteger(item.soldiers)||item.soldiers<0||item.soldiers>200||!Number.isInteger(item.year)||!Number.isInteger(item.month)||item.month<1||item.month>12||item.year*12+item.month>date)))return false;
   seen.add(league.id);
  }
  for(const offer of offers){

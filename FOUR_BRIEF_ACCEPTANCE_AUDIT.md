@@ -117,4 +117,6 @@ The next governance increment makes the local charter's admission, expulsion, le
 
 A subsequent obligation amendment lets members vote to set quarterly local-league dues from 0 to 2 treasury. The adopted rate changes actual member payments and reserve growth; an AI court with low funds can seek relief. The organization panel and city council show the current charter rate, and malformed amendment saves are rejected. This covers one form of renegotiation, not every possible military or diplomatic obligation.
 
+The next defense-financing increment spends one unit from that reserve when a league member sends two units of real food and any legally mobile militia to a besieged member. The assisting court receives the one-unit subsidy; the ledger records the transfer. An empty reserve cannot manufacture league aid, while a separate bilateral defense compact can still operate on its own terms. This gives collected dues a bounded wartime use without creating food, legal title or general passage rights.
+
 The repository remains public and all these PRs remain drafts. No production-domain cutover or GitHub Pages removal has been performed. A later private GitHub repository would not make JavaScript delivered to browsers inaccessible. The six acceptance areas listed above remain open beyond these particular verified increments.

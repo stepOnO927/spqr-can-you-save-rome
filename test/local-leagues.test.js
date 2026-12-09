@@ -71,15 +71,36 @@ test('local league sends limited siege aid and its remote existence stays hidden
  assert.equal(proposeLocalLeague(state,state.player,['commagene','chalcis']).ok,true);
  advance(state,4,advanceLocalLeagueOffers);
  const target=localEntity(state,'chalcis'),peer=localEntity(state,'commagene'),before=peer.food;
+ const league=state.world.localLeagues[0],reserve=league.reserve;
  state.armies.push({id:'league-siege-test',name:['Siege army','围城军'],owner:'caesar',region:target.theater,men:10000,morale:70,skill:3,experience:0,commander:['Captain','军官'],move:null,siege:null});
  assert.equal(besiegeLocalEntity(state,target.id,'league-siege-test','caesar').ok,true);
  advance(state,1,advanceLocalEntities);
  assert.ok(target.siege.defenseAidFrom.includes(peer.id));
  assert.ok(peer.food<=before-2,'the aid subtracts food from a member, even as its own monthly budget advances');
  assert.equal(target.lastDefenseAid.source,'local_league');
+ assert.equal(league.reserve,reserve-target.siege.defenseAidFrom.length);
+ assert.equal(league.aidLedger.length,target.siege.defenseAidFrom.length);
+ assert.ok(league.aidLedger.every(item=>item.subsidy===1&&item.food===2));
  assert.equal(organizationMapColor(['caesar'],knownOrganizations(state,state.player).find(x=>x.type==='local_defensive')),'#65756d');
  const remote=hardSeed();advance(remote,36,s=>{advanceLocalLeagues(s);advanceLocalLeagueOffers(s);proposeLocalLeaguesAI(s,{autoplayPlayer:true})});
  observeLocalLeagues(remote,'caesar');assert.equal(knownLocalLeagues(remote,'caesar').length,0);
  for(const id of remote.world.localLeagues[0].foundingMembers)recordLocalDiscovery(remote,'caesar',id,5,'diplomatic_report');
  observeLocalLeagues(remote,'caesar');assert.equal(knownLocalLeagues(remote,'caesar').length,1);
+});
+
+test('an empty league reserve cannot finance siege aid, while a bilateral compact still can',()=>{
+ const state=hardSeed();startLocalCampaign(state,'generated:anatolia');state.seed=1;
+ for(const id of ['commagene','chalcis']){recordLocalDiscovery(state,state.player,id,3,'council_contact');state.relations[[state.player,id].sort().join(':')]=80}
+ assert.equal(proposeLocalLeague(state,state.player,['commagene','chalcis']).ok,true);
+ advance(state,4,advanceLocalLeagueOffers);
+ const league=state.world.localLeagues[0],target=localEntity(state,'chalcis'),peer=localEntity(state,'commagene');league.reserve=0;
+ state.armies.push({id:'unfunded-siege',name:['Siege army','围城军'],owner:'caesar',region:target.theater,men:10000,morale:70,skill:3,experience:0,commander:['Captain','军官'],move:null,siege:null});
+ assert.equal(besiegeLocalEntity(state,target.id,'unfunded-siege','caesar').ok,true);
+ advance(state,1,advanceLocalEntities);
+ assert.equal(target.siege.defenseAidFrom?.length||0,0);assert.equal(league.aidLedger?.length||0,0);
+ const until=state.year*12+state.month+12;target.peerDefenseRights||={};peer.peerDefenseRights||={};target.peerDefenseRights[peer.id]=until;peer.peerDefenseRights[target.id]=until;
+ advance(state,1,advanceLocalEntities);
+ assert.ok(target.siege.defenseAidFrom.includes(peer.id));assert.equal(target.lastDefenseAid.source,'bilateral_compact');
+ assert.equal(league.reserve,0);assert.equal(league.aidLedger?.length||0,0);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
