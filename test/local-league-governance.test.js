@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGame,tick,upgradeSave,region} from '../engine.js';
+import {configureStartingDifficulty} from '../difficulty.js';
+import {startLocalCampaign} from '../local-campaign.js';
+import {recordLocalDiscovery} from '../local-discovery.js';
+import {proposeLocalLeague,advanceLocalLeagueOffers,localLeagueEntity,observeLocalLeagues,knownLocalLeagues} from '../local-leagues.js';
+import {eligibleLocalLeagueAdmissionTargets,proposeLocalLeagueMotion,advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from '../local-league-governance.js';
+import {syncLocalLeagueAdmissionLetters,syncLocalLeagueMotionLetters,replyToLetter} from '../epistulae.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
+
+const prepared=()=>configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:6});
+function step(state,months,actions){for(let i=0;i<months;i++){state.month++;if(state.month>12){state.month=1;state.year++}actions(state)}}
+function playerLeague(){
+ const state=prepared();startLocalCampaign(state,'generated:anatolia');state.seed=2;
+ for(const id of ['commagene','chalcis','generated:armenia']){recordLocalDiscovery(state,state.player,id,3,'council_contact');state.relations[[state.player,id].sort().join(':')]=80}
+ assert.equal(proposeLocalLeague(state,state.player,['commagene','chalcis']).ok,true);
+ for(let i=0;i<4;i++)tick(state);
+ assert.equal(state.world.localLeagues[0].status,'active');
+ return state;
+}
+
+test('member majority admits a consenting autonomous court after real votes and courier travel',()=>{
+ const state=playerLeague(),c=state.world.localLeagues[0],owner=region(state,'armenia').owner;
+ assert.deepEqual(eligibleLocalLeagueAdmissionTargets(state,c.id,state.player,{knownOnly:true}).map(x=>x.id),['generated:armenia']);
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'admission','generated:armenia').ok,true);
+ for(let i=0;i<7;i++)tick(state);
+ const motion=state.world.localLeagueMotions[0],invitation=state.world.localLeagueAdmissions[0];
+ assert.equal(motion.status,'passed');assert.equal(motion.threshold,2);
+ assert.equal(invitation.status,'accepted');assert.ok(c.members.includes('generated:armenia'));
+ assert.equal(c.financialCommitments['generated:armenia'],2);
+ assert.equal(localLeagueEntity(state,'generated:armenia').legalSovereign,'generated:armenia');
+ assert.equal(region(state,'armenia').owner,owner);
+ for(const id of c.foundingMembers)recordLocalDiscovery(state,'caesar',id,5,'diplomatic_report');
+ observeLocalLeagues(state,'caesar');assert.equal(knownLocalLeagues(state,'caesar').length,0,'a new member is not leaked through the known founders');
+ recordLocalDiscovery(state,'caesar','generated:armenia',3,'diplomatic_report');
+ observeLocalLeagues(state,'caesar');assert.equal(knownLocalLeagues(state,'caesar').length,1);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const forged=structuredClone(state);forged.world.localLeagueMotions[0].votes.caesar='yes';assert.equal(validPlayableCampaign(forged),false);
+});
+
+test('an AI league invites a player city by mailbox and respects refusal or accepted reply',()=>{
+ const state=prepared();startLocalCampaign(state,'massilia');state.seed=1;
+ for(const x of ['generated:narbo','bibracte','generated:hispaniaN'])for(const y of ['generated:narbo','bibracte','generated:hispaniaN','massilia'])if(x!==y)state.relations[[x,y].sort().join(':')]=80;
+ assert.equal(proposeLocalLeague(state,'generated:narbo',['bibracte','generated:hispaniaN']).ok,true);
+ step(state,4,advanceLocalLeagueOffers);
+ const c=state.world.localLeagues[0];assert.equal(c.status,'active');
+ assert.equal(proposeLocalLeagueMotion(state,c.id,'generated:narbo','admission','massilia').ok,true);
+ step(state,5,s=>{advanceLocalLeagueMotions(s);advanceLocalLeagueAdmissions(s)});
+ syncLocalLeagueAdmissionLetters(state);
+ const letter=state.mail.messages.find(item=>item.context?.kind==='local_league_admission');
+ assert.ok(letter);assert.deepEqual(letter.senderName,localLeagueEntity(state,'generated:narbo').name);
+ assert.equal(c.members.includes('massilia'),false);
+ const refusal=structuredClone(state),refusalLetter=refusal.mail.messages.find(item=>item.id===letter.id),treasury=refusal.factions.massilia.treasury;
+ assert.equal(replyToLetter(refusal,refusalLetter.id,'refuse',{}).ok,true);
+ step(refusal,2,advanceLocalLeagueAdmissions);
+ assert.equal(refusal.world.localLeagueAdmissions[0].status,'refused');assert.equal(refusal.world.localLeagues[0].members.includes('massilia'),false);assert.equal(refusal.factions.massilia.treasury,treasury);
+ assert.equal(replyToLetter(state,letter.id,'accept_local_league_admission',{}).ok,true);
+ step(state,2,advanceLocalLeagueAdmissions);
+ assert.equal(state.world.localLeagueAdmissions[0].status,'accepted');assert.ok(c.members.includes('massilia'));
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('majority can replace a leader and a two-thirds expulsion dissolves a three-court league',()=>{
+ const state=playerLeague(),c=state.world.localLeagues[0];
+ state.relations[['chalcis','commagene'].sort().join(':')]=80;state.relations[['chalcis',state.player].sort().join(':')]=-80;
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'leadership','commagene').ok,true);
+ step(state,3,advanceLocalLeagueMotions);
+ assert.equal(state.world.localLeagueMotions[0].status,'passed');assert.equal(c.leader,'commagene');
+ c.cohesion=40;state.relations[['commagene','chalcis'].sort().join(':')]=-80;
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'expulsion','chalcis').ok,true);
+ step(state,3,advanceLocalLeagueMotions);
+ assert.equal(state.world.localLeagueMotions[1].threshold,2);assert.equal(state.world.localLeagueMotions[1].status,'passed');
+ assert.equal(c.status,'dissolved');assert.equal(c.departures.at(-1).reason,'expelled_by_vote');
+ assert.equal(localLeagueEntity(state,'chalcis').legalSovereign,'chalcis');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('an autonomous member can initiate dissolution when cohesion collapses',()=>{
+ const state=playerLeague(),c=state.world.localLeagues[0];c.cohesion=20;state.month=10;
+ proposeLocalLeagueMotionsAI(state);
+ const motion=state.world.localLeagueMotions[0];assert.equal(motion.kind,'dissolution');assert.notEqual(motion.sponsor,state.player);
+ step(state,3,advanceLocalLeagueMotions);
+ assert.equal(motion.status,'passed');assert.equal(c.status,'dissolved');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('a member receives a dated ballot and votes in the mailbox before the deadline',()=>{
+ const state=playerLeague(),c=state.world.localLeagues[0];
+ assert.equal(proposeLocalLeagueMotion(state,c.id,'chalcis','leadership','commagene').ok,true);
+ step(state,1,advanceLocalLeagueMotions);syncLocalLeagueMotionLetters(state);
+ const letter=state.mail.messages.find(item=>item.context?.kind==='local_league_motion');
+ assert.ok(letter);assert.equal(letter.delivery,'received');
+ assert.equal(replyToLetter(state,letter.id,'yes',{}).ok,true);
+ step(state,2,advanceLocalLeagueMotions);
+ assert.equal(state.world.localLeagueMotions[0].status,'passed');assert.equal(c.leader,'commagene');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
