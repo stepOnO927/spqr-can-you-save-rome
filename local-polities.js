@@ -6,7 +6,7 @@ import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
 import {observeOwnBilateralWar} from './treaty-observation.js?v=treaty-observation-1';
-import {localLeagueDefensePartners} from './local-leagues.js';
+import {localLeagueDefensePartners,fundLocalLeagueDefense} from './local-leagues.js';
 
 // Settlement control is stored inside its host theater. An autonomous city
 // does not transfer the whole theater, and its point is not a border polygon.
@@ -1157,9 +1157,11 @@ export function advanceLocalEntities(state) {
         if(!adjacent||!(peer.type==='city_state'||autonomousCourtCanPlan(peer))||peer.controller!==peer.id||peer.siege||peer.food<6||peer.militia<300||!(peer.peerDefenseRights?.[entity.id]>now(state)||league&&localLeagueDefensePartners(state,peer.id).includes(entity.id))||peer.id===actor||state.wars.some(war=>war.includes(peer.id)&&war.includes(entity.id)))continue;
         if(peer.theater!==entity.theater&&![peer.theater,entity.theater].every(theater=>nonMilitaryAccessStatus(state,peer.id,theater,undefined,'commercial').allowed))continue;
         const soldiers=peer.theater===entity.theater||militaryAccessStatus(state,peer.id,entity.theater).allowed?Math.min(200,Math.floor(peer.militia*.1)):0;
+        const leagueFunded=league&&!(bilateral&&peer.peerDefenseRights?.[entity.id]>now(state));
+        if(leagueFunded&&!fundLocalLeagueDefense(state,entity.id,peer.id,soldiers))continue;
         peer.food-=2;entity.food+=2;peer.militia-=soldiers;entity.militia+=soldiers;
         entity.siege.defenseAidFrom||=[];entity.siege.defenseAidFrom.push(peer.id);
-        entity.lastDefenseAid={peerId:peer.id,food:2,soldiers,source:league?'local_league':'bilateral_compact',year:state.year,month:state.month};
+        entity.lastDefenseAid={peerId:peer.id,food:2,soldiers,source:leagueFunded?'local_league':'bilateral_compact',year:state.year,month:state.month};
         state.log.unshift({year:state.year,month:state.month,en:`${peer.name[0]} sent 2 food${soldiers?` and ${soldiers} militia`:''} to besieged ${entity.name[0]}.`,zh:`${peer.name[1]}向被围困的${entity.name[1]}送来2粮食${soldiers?`及${soldiers}名民兵`:''}。`});
       }
       army.men = Math.max(1, army.men - Math.max(20, Math.round(entity.militia * 0.012 * (1+(entity.strategy||0)*.08))));
