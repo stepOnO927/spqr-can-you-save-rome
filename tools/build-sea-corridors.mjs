@@ -93,10 +93,10 @@ for(const [a,b] of GRAND_ROUTES.filter(route=>route[2]==='sea')){
  if(fixes[[a,b].sort().join(':')]&&!forceKeys.has([a,b].sort().join(':')))continue;
  const first=[sites[a].lon,sites[a].lat],last=[sites[b].lon,sites[b].lat],directInland=segmentInlandKm(first,last);
  if(directInland<=5)continue;
- // Ancient Utica's harbor is buried under the modern Mejerda delta; the
- // archaeological site is roughly 10 km from today's sea. Preserve its
- // settlement anchor and allow a longer first approach through modern land.
- const startLimit=a==='africa'?20:8,endLimit=b==='africa'?20:8;
+ // Ancient Utica and Narona had river/delta approaches unlike today's coast.
+ // Preserve their settlement anchors and limit the modern-land exception to
+ // a short port approach; all interior corridor segments remain at sea.
+ const startLimit=['africa','t073'].includes(a)?20:8,endLimit=['africa','t073'].includes(b)?20:8;
  let path=pathFind(first,last,80,startLimit,endLimit);if(!path)path=pathFind(first,last,160,startLimit,endLimit);
  if(!path){failures.push({a,b,directInland:Math.round(directInland),start:nearSea(first,startLimit)[0],end:nearSea(last)[0]});continue}
  path=simplify(path);

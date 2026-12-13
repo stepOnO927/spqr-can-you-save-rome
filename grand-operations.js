@@ -38,7 +38,7 @@ export function grandRoute(s,unit,destination,isWar){
   }
  }
  if(!finalKey||!previous.has(finalKey))return null;
- const path=[];let nodeKey=finalKey;while(nodeKey!==startKey){const entry=previous.get(nodeKey),node=nodeKey.split('|')[0],from=entry.from.split('|')[0];path.unshift({id:node,sea:entry.edge.sea,months:edgeMonths(entry.edge,regions[node],regions[from],fieldMarch),distance:entry.edge.distance,road:entry.edge.road,river:entry.edge.river,riverName:entry.edge.riverName,mountain:entry.edge.mountain,pass:entry.edge.pass});nodeKey=entry.from}
+ const path=[];let nodeKey=finalKey;while(nodeKey!==startKey){const entry=previous.get(nodeKey),node=nodeKey.split('|')[0],from=entry.from.split('|')[0];path.unshift({id:node,sea:entry.edge.sea,months:edgeMonths(entry.edge,regions[node],regions[from],fieldMarch),distance:entry.edge.distance,road:entry.edge.road,river:entry.edge.river,riverName:entry.edge.riverName,mountain:entry.edge.mountain,pass:entry.edge.pass,...(entry.edge.ancientRiverApproach?{ancientRiverApproach:entry.edge.ancientRiverApproach}:{})});nodeKey=entry.from}
  const seaLegs=path.filter(step=>step.sea).length;
  return {path,months:path.reduce((n,x)=>n+x.months,0),sea:seaLegs>0,seaLegs,transportCost:seaLegs*8,supplyConcern:path.some(x=>regions[x.id].supply<7),hostile:path.some(x=>regions[x.id].owner!==unit.owner)};
 }

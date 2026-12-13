@@ -15,12 +15,13 @@ for(const [a,b,kind,meta] of GRAND_ROUTES.filter(route=>route[2]==='sea')){
   for(let i=0;i<steps;i++){const t=(i+.5)/steps,x=x1+(x2-x1)*t,y=y1+(y2-y1)*t,sample=length/steps;if(onLand(x,y)){inland+=sample;segmentInland+=sample;run+=sample;maximum=Math.max(maximum,run)}else run=0}
   segments.push({from:path[segment],to:path[segment+1],inlandKm:Number(segmentInland.toFixed(1))});
  }
- // The source-backed Utica site is inland under the modern Mejerda delta.
- // Our modern mask and grid require up to 20 km on its final port approach;
- // this exception never applies to an open-water or other harbor segment.
+ // Ancient Utica and Narona had navigable river/delta approaches now partly
+ // under modern land. The exceptions apply only to their port approach,
+ // never to a segment across open-water geography or another harbor.
  const interior=segments.slice(1,-1).filter(item=>item.inlandKm>2);
  const approaches=path.length>2?[segments[0],segments.at(-1)]:segments;
- const limits=path.length>2?[a==='africa'?21:9,b==='africa'?21:9]:[a==='africa'||b==='africa'?21:9];
+ const limit=id=>id==='africa'?21:id==='t073'?17:9;
+ const limits=path.length>2?[limit(a),limit(b)]:[Math.max(limit(a),limit(b))];
  if(interior.length||approaches.some((item,i)=>item.inlandKm>limits[i]))result.push({a,b,from:sites[a].site[0],to:sites[b].site[0],inlandKm:Math.round(inland),longestRunKm:Math.round(maximum),distance:meta.distance,interior,approaches});
 }
 console.log(JSON.stringify({seaRoutes:GRAND_ROUTES.filter(route=>route[2]==='sea').length,invalidRoutes:result.length,result},null,2));
