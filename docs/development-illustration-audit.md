@@ -8,6 +8,8 @@ On 5 December, a 15-card maritime contact sheet exposed one stale cue: after `na
 
 On 8 December, a fresh 33-building sheet showed stone castle-like crenels on both the Fortification and Coastal Fortification drawings, despite their Alesia and Brundisium fieldwork examples. The research/building fort drawing now uses stakes, rampart, ditch and lookout; the harbor work uses a pier/raft and tower. [The passage and image review](fortification-illustration-review-2026-12-08.md) records the limits. These remain interpretive drawings, not authenticated finds.
 
+On 13 December, the Bridge Engineering card was checked against Caesar's *Civil Wars* 1.40–41 and 1.48–54. Its old stone arches suggested a permanent masonry crossing, whereas the cited passage concerns military supply bridges on the Sicoris, flood damage, attempted repairs, and a new crossing built under campaign pressure. The card and its associated building now use a simple deck, individual supports, diagonal bracing, and river lines. Caesar does not specify the exact construction of these bridges; the drawing is a schematic of field bridging, not a reconstruction or a claim that Roman stone bridges did not exist. [Source text](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html).
+
 ## Material inventions (34)
 
 | Card | Visible cue | Review |
@@ -37,7 +39,7 @@ On 8 December, a fresh 33-building sheet showed stone castle-like crenels on bot
 | `library-organization` | Shelved book rolls | Clear |
 | `bath-construction` | Water and rising heat | Clear |
 | `administrative-building` | Civic building silhouette | Symbolic |
-| `bridge-engineering` | Arched bridge | Clear |
+| `bridge-engineering` | Braced field bridge over river | Corrected |
 | `port-facilities` | Harbor building above water | Clear |
 | `warehouse-management` | Storehouse with bays | Clear |
 | `shipyard-craft` | Hull under a covered yard | Clear |
