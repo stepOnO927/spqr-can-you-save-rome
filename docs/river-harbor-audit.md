@@ -1,5 +1,9 @@
 # River and estuary harbors in the 49 BCE campaign
 
+## Update, 13 December 2026
+
+The original count below is preserved as the initial audit. The current branch has **45 army sea crossings connecting 51 of 53 port-tagged territories**. Added after that audit were Narona, Pelusium, Hispalis and Arelate. Burdigala and Narbo are the two remaining port-tagged cells without a modeled army crossing. Each new route is an optional gameplay approximation with a separate source and modern-coast audit: [Narona](narona-neretva-crossing-audit-2026-12-13.md), [Pelusium](pelusium-pelusiac-crossing-audit-2026-12-13.md), [Hispalis](hispalis-baetis-crossing-audit-2026-12-13.md), [Arelate](arelate-fossa-mariana-crossing-audit-2026-12-13.md). A port tag by itself still does not authorize a troop convoy.
+
 The campaign currently has 53 port-tagged territories. Forty-one army-scale sea crossings join 47 of them. Burdigala (`t040`), Narbo (`narbo`), Arelate (`t046`), Hispalis (`t062`), Narona (`t073`) and Pelusium (`t112`) have no such crossing. They remain ports for local economy, merchant shipping and naval sea-zone orders. The construction and naval panels tell players when an army cannot embark from one of these harbors. Olisipo (`t070`) now has one schematic Atlantic crossing to Gades (`t063`).
 
 This is a difference between vessel-scale harbor access and the validated routes used to transport a field army. The naval sea zones are a gameplay abstraction; they are not proof that an army can use the same departure and landing points. Adding an army crossing requires a defensible ancient approach and a route that can be checked against the bundled shoreline. The modern GSHHG coast is itself not a reconstruction of 49 BCE.

@@ -43,6 +43,20 @@ test('a march to friendly territory assesses the first hostile theater along its
  assert.equal(firstHostileOnRoute(s,'xiii','t010',plan),null);
 });
 
+test('army scouts and probes cannot observe a hostile port across an unmanned sea edge',()=>{
+ const s=newGrandGame('senate'),unit=army(s,'spain'),f=s.factions.senate;
+ unit.region='t046';region(s,'t046').owner='senate';region(s,'t060').owner='caesar';
+ f.treasury=100;f.food=100;
+ const threat=firstHostileOnRoute(s,unit.id,'t060',{hostile:true,path:[{id:'t060',sea:true,months:3}],months:3});
+ assert.deepEqual(threat,{regionId:'t060',adjacent:false,travelMonths:3});
+ assert.equal(sendScouts(s,unit.id,'t060').reason,'unavailable');
+ assert.equal(probePositions(s,unit.id,'t060').reason,'unavailable');
+ assert.equal(delayAttack(s,unit.id,'t060').reason,'unavailable');
+ assert.equal(markReconRegion(s,unit.id,'t060').reason,'unavailable');
+ assert.equal(f.treasury,100);assert.equal(f.food,100);
+ assert.ok(!unit.reconPending);
+});
+
 test('prebattle supply follows current territory control rather than the previous monthly cache',()=>{
  const s=newGrandGame('caesar'),unit=army(s,'xiii');
  for(const site of s.regions)if(site.owner==='caesar')site.owner='senate';

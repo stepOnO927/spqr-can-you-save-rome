@@ -1159,7 +1159,9 @@ export function aiTurn(s,owner){
         const escape=adjacent(a.region,s).filter(e=>!e.sea&&region(s,e.to).owner===owner).map(e=>({to:e.to,supply:armySupply(s,{...a,region:e.to})})).sort((x,y)=>y.supply-x.supply)[0];
         if(escape?.supply>armySupply(s,a)+.15&&strategicRetreat(s,a.id,escape.to,owner).ok)continue;
       }
-      const borders=adjacent(a.region,s).filter(e=>isWar(s,owner,region(s,e.to)?.owner));
+      // Army scouts and probes cannot cross an open-water edge without a
+      // transport operation. Naval threat response is handled by the fleets.
+      const borders=adjacent(a.region,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner));
       if((local.port||local.terrain==='urban'||protectedJunctions.has(local.id))&&borders.length){
         a.stance='hold';a.prepared=Math.min(3,(a.prepared||0)+1);
         const opponent=s.wars.find(w=>w.includes(owner))?.find(id=>id!==owner);

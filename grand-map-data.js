@@ -1,6 +1,6 @@
 import {REGIONS as LEGACY_REGIONS,ROUTES as LEGACY_ROUTES} from './data.js';
 import LAND_CORRIDORS from './land-corridors.js';
-import SEA_CORRIDORS from './sea-corridors.js?v=20261213';
+import SEA_CORRIDORS from './sea-corridors.js?v=20261213a';
 
 // Settlement anchors define operational territories, not asserted ancient
 // administrative boundaries. Coordinates were manually curated as approximate
@@ -173,7 +173,7 @@ const HISTORICAL_PASSES={
  }
 };
 export function grandRoutes(){
- const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:HISTORICAL_PASSES[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&(HISTORICAL_RIVER_CROSSINGS.has(key)||a.tags.includes('river')&&b.tags.includes('river')),...(HISTORICAL_RIVER_CROSSINGS.has(key)?{riverName:HISTORICAL_RIVER_CROSSINGS.get(key)}:{}),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(sea&&key===edgeKey('epirus','t073')?{ancientRiverApproach:'Neretva'}:{}),...(sea&&key===edgeKey('t091','t112')?{ancientRiverApproach:'Pelusiac'}:{}),...(sea&&key===edgeKey('t062','t109')?{ancientRiverApproach:'Baetis'}:{}),...(waypoints.length?{waypoints}:{})}])};
+ const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:HISTORICAL_PASSES[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&(HISTORICAL_RIVER_CROSSINGS.has(key)||a.tags.includes('river')&&b.tags.includes('river')),...(HISTORICAL_RIVER_CROSSINGS.has(key)?{riverName:HISTORICAL_RIVER_CROSSINGS.get(key)}:{}),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(sea&&key===edgeKey('epirus','t073')?{ancientRiverApproach:'Neretva'}:{}),...(sea&&key===edgeKey('t091','t112')?{ancientRiverApproach:'Pelusiac'}:{}),...(sea&&key===edgeKey('t062','t109')?{ancientRiverApproach:'Baetis'}:{}),...(sea&&key===edgeKey('t046','t060')?{ancientRiverApproach:'Fossa Mariana'}:{}),...(waypoints.length?{waypoints}:{})}])};
  for(const sites of Object.values(GRAND_GROUPS)){
   const reached=[sites[0]],remaining=new Set(sites.slice(1));while(remaining.size){let best;for(const a of reached)for(const b of remaining)if(!best||km(a,b)<best.d)best={a,b,d:km(a,b)};add(best.a,best.b);reached.push(best.b);remaining.delete(best.b)}
   for(const a of sites)for(const b of sites.filter(x=>x!==a).sort((x,y)=>km(a,x)-km(a,y)).slice(0,2)){
@@ -196,7 +196,7 @@ export function grandRoutes(){
  // Connect additional coastal embarkation points. Narona's Neretva approach
  // follows a historical navigable river, not today's GSHHG shoreline; the
  // route to Dyrrhachium is an operational coastal-sailing approximation.
- for(const [from,to] of [['italiaN','t072'],['t049','t060'],['hispaniaN','t044'],['t056','mauretania'],['anatolia','t082'],['t089','t087'],['t104','sicilia'],['t070','t063'],['t073','epirus'],['t062','t109']]){
+ for(const [from,to] of [['italiaN','t072'],['t049','t060'],['hispaniaN','t044'],['t056','mauretania'],['anatolia','t082'],['t089','t087'],['t104','sicilia'],['t070','t063'],['t073','epirus'],['t062','t109'],['t046','t060']]){
   const a=GRAND_SITES.find(site=>site.id===from),b=GRAND_SITES.find(site=>site.id===to);
   if(a?.tags.includes('port')&&b?.tags.includes('port'))add(a,b,'sea');
  }

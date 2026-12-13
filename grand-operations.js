@@ -33,7 +33,11 @@ export function grandRoute(s,unit,destination,isWar){
   const [current,flag]=currentKey.split('|'),convoyHere=flag==='1';if(current===destination){finalKey=currentKey;break}
   for(const edge of grandAdjacent(current)){const next=regions[edge.to];if(!next||next.owner!==unit.owner&&!isWar(s,unit.owner,next.owner))continue;
    if(edge.sea&&!canEmbark(s,unit,regions[current],next)&&!(convoyHere&&regions[current].owner===unit.owner&&regions[current].port&&next.port&&s.factions[unit.owner]?.treasury>=8))continue;
-   const nextKey=key(next.id,edge.sea&&next.owner===unit.owner),cost=distances.get(currentKey)+edgeMonths(edge,next,regions[current],fieldMarch)+(next.owner!==unit.owner?1:0)+(edge.sea?1:0),old=distances.get(nextKey);
+   // A fleet deliberately staged at the origin makes a direct port-to-port
+   // voyage a valid tie with a land detour. Other sea legs keep their transfer
+   // preference so pathfinding does not board a ship between every land hop.
+   const directVoyage=edge.sea&&current===start&&next.id===destination;
+   const nextKey=key(next.id,edge.sea&&next.owner===unit.owner),cost=distances.get(currentKey)+edgeMonths(edge,next,regions[current],fieldMarch)+(next.owner!==unit.owner?1:0)+(edge.sea&&!directVoyage?1:0),old=distances.get(nextKey);
    if(old==null||cost<old){distances.set(nextKey,cost);previous.set(nextKey,{from:currentKey,edge});queue.add(nextKey)}
   }
  }

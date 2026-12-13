@@ -28,7 +28,7 @@ export function firstHostileOnRoute(s,armyId,destination,plan){
  if(!unit||!plan?.hostile)return null;
  const step=plan.path?.find(x=>region(s,x.id)?.owner!==unit.owner);
  const regionId=step?.id||destination;
- return {regionId,adjacent:adjacent(unit.region,s).some(x=>x.to===regionId),travelMonths:step?plan.path.slice(0,plan.path.indexOf(step)+1).reduce((total,x)=>total+x.months,0):plan.months};
+ return {regionId,adjacent:adjacent(unit.region,s).some(x=>x.to===regionId&&!x.sea),travelMonths:step?plan.path.slice(0,plan.path.indexOf(step)+1).reduce((total,x)=>total+x.months,0):plan.months};
 }
 function supplyExposure(s,unit,target,plan){
  if(!s.grandMap||target.owner===unit.owner||plan?.path?.at(-1)?.sea||plan?.sea)return null;
@@ -55,7 +55,7 @@ export function assessment(s,armyId,regionId,plan=null){
   // simulation multiplies them once; the review must not imply a second loss.
   supply:Math.round(100*armySupply(s,unit)),travelMonths:plan?.months??1,landing:!!(plan?.path?.at(-1)?.sea??plan?.sea),supplyExposure:supplyExposure(s,unit,target,plan),reinforcementRisk:'possible',reports:reports.slice(0,4)};
 }
-function available(s,unit,target){return !!(unit&&target&&!unit.move&&!unit.siege&&!unit.reconPending&&unit.men>0&&adjacent(unit.region,s).some(x=>x.to===target.id)&&isWar(s,unit.owner,target.owner));}
+function available(s,unit,target){return !!(unit&&target&&!unit.move&&!unit.siege&&!unit.reconPending&&unit.men>0&&adjacent(unit.region,s).some(x=>x.to===target.id&&!x.sea)&&isWar(s,unit.owner,target.owner));}
 export function sendScouts(s,armyId,regionId,actor=s.player){
  const unit=army(s,armyId),target=region(s,regionId);
  if(!unit||unit.owner!==actor||!available(s,unit,target))return {ok:false,reason:'unavailable'};
@@ -86,7 +86,7 @@ export function delayAttack(s,armyId,regionId,actor=s.player){
 }
 export function markReconRegion(s,armyId,regionId,actor=s.player){
  const unit=army(s,armyId),target=region(s,regionId);
- if(!unit||unit.owner!==actor||!target||!adjacent(unit.region,s).some(x=>x.to===regionId))return {ok:false,reason:'unavailable'};
+ if(!unit||unit.owner!==actor||!target||!adjacent(unit.region,s).some(x=>x.to===regionId&&!x.sea))return {ok:false,reason:'unavailable'};
  s.warCouncilMarks||=[];const key=`${actor}:${regionId}`,at=s.warCouncilMarks.findIndex(x=>x.key===key);
  if(at>=0)s.warCouncilMarks.splice(at,1);else s.warCouncilMarks.push({key,owner:actor,regionId,year:s.year,month:s.month});
  return {ok:true,marked:at<0};
