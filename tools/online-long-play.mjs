@@ -1,10 +1,13 @@
-// Play a real hosted Senate campaign through its visible controls and save slots.
+// Play a Senate campaign through its visible controls and save slots. A local
+// source route is available when the browser cannot resolve the hosted preview.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
-const base=process.env.SPQR_PREVIEW_URL;
-if(!base)throw Error('Set SPQR_PREVIEW_URL to the independent preview URL.');
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const months=Number(process.env.SPQR_LONG_PLAY_MONTHS||48);
 assert.ok(Number.isInteger(months)&&months>=12&&months<=120);
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -13,6 +16,14 @@ page.setDefaultTimeout(20000);
 const errors=[],missing=[],observations=[];
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
+if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
+ const pathname=new URL(route.request().url()).pathname;
+ const relative=pathname==='/'?'index.html':pathname==='/map-lab/'?'map-lab/index.html':pathname==='/legacy/'?'legacy/index.html':pathname.slice(1);
+ const file=path.resolve(root,relative);
+ if(!file.startsWith(root+path.sep)){await route.abort();return}
+ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2'}[path.extname(file)]||'application/octet-stream';
+ try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+});
 const turn=async()=>{
  const before=await page.locator('#turn-date').innerText();
  await page.locator('#advance').click();
