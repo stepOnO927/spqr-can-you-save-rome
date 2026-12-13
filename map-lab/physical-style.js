@@ -174,7 +174,10 @@ export const physicalStyle={
   // source edges should not masquerade as surveyed provincial borders locally.
   {id:'control',type:'fill',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'fill-color':['match',['get','id'],'gaul','#ad4d3d','narbo','#ad4d3d','italy','#b0a480','greece','#778994','sicilia','#778994','hispania','#778994','asia','#778994','syria','#778994','africa','#778994','#aa9c75'],'fill-opacity':['interpolate',['linear'],['zoom'],6,.30,7,.18,8.5,0]}},
   {id:'province-outline',type:'line',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'line-color':'#f1deb0','line-opacity':['interpolate',['linear'],['zoom'],6,.72,7,.4,8.5,0],'line-width':1.25}},
-  {id:'sea-final',type:'fill',source:'ocean',paint:{'fill-color':'#2b626d','fill-opacity':['interpolate',['linear'],['zoom'],5.85,0,6.5,.1,7.5,1]}},
+  // The ocean geometry includes seams between source polygons. MapLibre's
+  // default fill antialiasing outlines those seams as false diagonal lines
+  // over open water; the separate coastline layer supplies the real shore.
+  {id:'sea-final',type:'fill',source:'ocean',paint:{'fill-color':'#2b626d','fill-opacity':['interpolate',['linear'],['zoom'],5.85,0,6.5,.1,7.5,1],'fill-antialias':false}},
   // Raster depths are clipped to the exact modern land mask during the offline
   // build. The color is a geographic aid, not an ancient sounding chart.
   {id:'sea-depth-close',type:'raster',source:'sea-depth-close',minzoom:7.5,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],7.5,0,8,.72],'raster-fade-duration':0}},

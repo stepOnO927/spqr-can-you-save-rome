@@ -17,6 +17,18 @@ export function addSeaPaper(map){
   const x=Math.floor(next()*(size-6)),y=Math.floor(next()*size),length=2+Math.floor(next()*4);
   for(let dx=0;dx<length;dx++)put(x+dx,y,9+Math.floor(next()*9));
  }
+ // A few paired strokes keep large close-up sea areas readable at a glance.
+ // The pattern is decorative and stays inside the same ocean mask as the
+ // water fill; it does not indicate shoals, currents or a sailing route.
+ for(let i=0;i<9;i++){
+  const x=8+Math.floor(next()*(size-42)),y=8+Math.floor(next()*(size-20));
+  const length=16+Math.floor(next()*12),phase=next()*6.28;
+  for(let row=0;row<2;row++)for(let dx=0;dx<length;dx++){
+   const fade=Math.min(1,dx/5,(length-dx)/5);
+   const dy=Math.round(Math.sin(dx/8+phase));
+   put(x+dx,y+row*5+dy,Math.round((row?27:38)*fade));
+  }
+ }
  map.addImage('sea-paper',{width:size,height:size,data},{pixelRatio:1});
  map.addLayer({
   id:'sea-paper',type:'fill',source:'ocean',minzoom:7,
