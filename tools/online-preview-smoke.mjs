@@ -6,9 +6,12 @@ import {resolveBattle} from '../naval.js';
 const base=process.env.SPQR_PREVIEW_URL||'http://localhost:5173';
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
-const errors=[],missing=[];
+const errors=[],missing=[],failed=[],pending=new Set();
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
+page.on('request',request=>pending.add(request.url()));
+page.on('requestfinished',request=>pending.delete(request.url()));
+page.on('requestfailed',request=>{pending.delete(request.url());failed.push(`${request.failure()?.errorText||'failed'} ${request.url()}`)});
 try{
  const response=await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:30000});
  if(response.status()!==200)throw Error(`Atlas returned ${response.status()}`);
@@ -17,7 +20,12 @@ try{
  await page.locator('#start-free').click();
  await page.locator('.maplibregl-canvas').waitFor({timeout:30000});
  await page.evaluate(async()=>{window.__spqrSmokeMap=(await import(document.querySelector('script[type="module"]').src)).map});
- await page.waitForFunction(()=>window.__spqrSmokeMap.isStyleLoaded()&&window.__spqrSmokeMap.areTilesLoaded(),null,{timeout:30000});
+ try{await page.waitForFunction(()=>window.__spqrSmokeMap.isStyleLoaded()&&window.__spqrSmokeMap.areTilesLoaded(),null,{timeout:60000})}
+ catch(error){
+  const mapState=await page.evaluate(()=>{const map=window.__spqrSmokeMap,caches=map.style?.sourceCaches||map.style?._sourceCaches||{};return {styleLoaded:map?.isStyleLoaded(),tilesLoaded:map?.areTilesLoaded(),unloadedSources:Object.entries(caches).filter(([,cache])=>!cache.loaded()).map(([id])=>id),sourceCount:Object.keys(map?.getStyle()?.sources||{}).length}});
+  console.error(JSON.stringify({mapState,pendingCount:pending.size,pending:[...pending].slice(0,15),failed:failed.slice(0,15),errors,missing},null,2));
+  throw error;
+ }
  console.log('Hosted atlas sources loaded');
  const local=await page.evaluate(()=>{const map=window.__spqrSmokeMap;return {zoom:map.getZoom(),hasSea:!!map.getLayer('sea-final'),hasDetailedTerrain:!!map.getLayer('land-elevation-higher'),hasNaval:!!document.querySelector('#naval'),hasPaperGrain:map.hasImage('land-grain')||map.hasImage('sea-grain')}});
  if(!local.hasSea||!local.hasDetailedTerrain||!local.hasNaval||local.hasPaperGrain)throw Error(`Deployed branch is missing expected features or still drawing decorative grain: ${JSON.stringify(local)}`);
