@@ -30,3 +30,14 @@ A separate normal-resource engine route with the **same seed** ordered a blockad
 | 20. Land warfare still works | 902 current project rules and actual long routes where territory changes | A full combined-arms human acceptance campaign is still required. |
 
 The original Stage F asks for a 36-month campaign and both maritime and land-based factions. Existing Senate and Caesar long-browser routes cover those starts, but no available sample proves that sea control is consistently decisive across AI courts, mixed strategies and long wars. Phase XVIII therefore remains **partially accepted**, with the greatest open risks being contact frequency, commerce weight, combined-arms player choice and historical geography. The seed-2027 audit files are reproducible with `SPQR_NAVAL_TEST_SEED=2027 SPQR_NAVAL_POLICY=contest-adriatic SPQR_NAVAL_MONTHS=120 node tools/natural-multitheater-naval-browser-play.mjs` and `SPQR_BLOCKADE_SEEDS=2027 SPQR_BLOCKADE_MONTHS=120 node tools/player-naval-blockade-campaign.mjs`; their detailed output stays in ignored `outputs/`.
+
+## Current-build 36-month amphibious replay
+
+The actual atlas route `tools/senate-natural-amphibious-browser-play.mjs` was rerun twice on this build with ordinary Standard Senate resources. Both routes transported the opening 5,200 Italian levies to Iader, scouted Caesar-held Aquileia, then ordered the sea attack through the pre-battle screen. Both took Aquileia, resolved two land battles, changed English/Chinese at months 12 and 24, restored a manual save at month 18, and finished month 36 with no page exception or missing local asset. The fleet/army voyage link and unique naval report IDs passed the script's ongoing integrity checks.
+
+| Player sea policy | Accepted fleet orders | Months Ravenna was blockaded | Merchant cargo delivered | Hostile warship battles |
+| --- | ---: | ---: | ---: | ---: |
+| Patrol and escort | 6 | 0 | 38 | 0 |
+| Ravenna blockade | 5 | 9 | 36 | 0 |
+
+Ravenna has no modeled merchant corridor, so the two-unit cargo difference is not evidence that the blockade caused trade loss. The route verifies a usable combined land/sea sequence on the current UI and an actual nine-month blockade; it does not close the strategic-weight or natural warship-contact questions. The detailed replay JSON remains under ignored `outputs/senate-natural-amphibious/`.
