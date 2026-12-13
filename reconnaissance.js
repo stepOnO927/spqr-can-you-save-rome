@@ -1,7 +1,7 @@
 import {adjacent, army, region, isWar, nationalBudget} from './engine.js';
 import {activeEffects} from './development.js?v=20261213';
 import {recordEvent} from './campaign-reports.js?v=20261213';
-import {armySupply} from './grand-operations.js?v=20261213';
+import {armySupply,encircled} from './grand-operations.js?v=20261213';
 
 const draw=s=>{s.reconSeed??=((s.seed??1)^0x9e3779b9)>>>0;s.reconSeed=(Math.imul(s.reconSeed,1664525)+1013904223)>>>0;return s.reconSeed/4294967296};
 const turn=s=>s.year*12+s.month;
@@ -53,7 +53,7 @@ export function assessment(s,armyId,regionId,plan=null){
   food,campaignBudget:budget?{treasury:faction.treasury,food,treasuryNet:budget.projectedNet,foodNet:budget.foodNet}:null,
   // Keep the local route factor separate from national food. The combat
   // simulation multiplies them once; the review must not imply a second loss.
-  supply:Math.round(100*armySupply(s,unit)),travelMonths:plan?.months??1,landing:!!(plan?.path?.at(-1)?.sea??plan?.sea),supplyExposure:supplyExposure(s,unit,target,plan),reinforcementRisk:'possible',reports:reports.slice(0,4)};
+  supply:Math.round(100*armySupply(s,unit)),reinforcementLocalLoyalty:region(s,unit.region)?.loyalty??null,reinforcementIsolated:!!(s.grandMap&&encircled(s,unit)),travelMonths:plan?.months??1,landing:!!(plan?.path?.at(-1)?.sea??plan?.sea),supplyExposure:supplyExposure(s,unit,target,plan),reinforcementRisk:'possible',reports:reports.slice(0,4)};
 }
 function available(s,unit,target){return !!(unit&&target&&!unit.move&&!unit.siege&&!unit.reconPending&&unit.men>0&&adjacent(unit.region,s).some(x=>x.to===target.id&&!x.sea)&&isWar(s,unit.owner,target.owner));}
 export function sendScouts(s,armyId,regionId,actor=s.player){

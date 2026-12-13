@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,newGrandGame,army,armySupply,moveArmy,previewMarch,region,tick,upgradeSave,aiTurn,resolveBattle,adoptIdea,researchInnovation,nationalBudget,reserveFleet} from '../engine.js';
-import {assessment,firstHostileOnRoute,sendScouts,probePositions,latestRecon,reconReports,delayAttack,markReconRegion,advanceRecon} from '../reconnaissance.js';
+import {assessment,firstHostileOnRoute,sendScouts,probePositions,latestRecon,reconReports,delayAttack,markReconRegion,advanceRecon,requestReinforcements} from '../reconnaissance.js';
 import {development,activeEffects,IDEAS,ideaAdoptionPlan} from '../development.js';
 import {developmentPanel} from '../development-ui.js';
 import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconResourceNotice,reconFailureText} from '../recon-ui.js';
@@ -69,6 +69,25 @@ test('prebattle supply follows current territory control rather than the previou
  assert.equal(armySupply(s,unit),1);
  assert.equal(assessment(s,'xiii','t017').supply,100);
  assert.equal(assessment(upgradeSave(JSON.parse(JSON.stringify(s))),'xiii','t017').supply,100);
+});
+
+test('isolated local reinforcements disclose loyalty and supply costs without denying a legal order',()=>{
+ const s=newGrandGame('senate'),unit=army(s,'spain'),f=s.factions.senate;
+ for(const site of s.regions)if(site.owner==='senate')site.owner='caesar';
+ const site=region(s,'t037'),target=region(s,'t038');site.owner='senate';site.loyalty=45;unit.region=site.id;
+ f.treasury=100;f.food=100;f.manpower=6000;
+ const intel=assessment(s,unit.id,target.id);
+ assert.equal(intel.supply,18);assert.equal(intel.reinforcementIsolated,true);assert.equal(intel.reinforcementLocalLoyalty,45);
+ assert.match(intelligenceHtml(intel,target,'en'),/Local reinforcement tradeoff[\s\S]*local loyalty 45 → 42 \(−3\)[\s\S]*only 18% supply[\s\S]*do not restore supply/);
+ assert.match(intelligenceHtml(intel,target,'zh'),/本地征募代价[\s\S]*当地忠诚 45 → 42（−3）[\s\S]*补给仅 18%[\s\S]*增援不会恢复补给/);
+ assert.deepEqual(requestReinforcements(s,unit.id),{ok:true,months:1});
+ assert.equal(site.loyalty,42);assert.equal(f.treasury,76);assert.equal(f.food,94);assert.equal(f.manpower,3000);
+ assert.equal(armySupply(s,unit),.18);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(restored.armies.find(a=>a.id===unit.id).reconPending?.kind,'reinforce');
+ assert.equal(assessment(restored,unit.id,target.id).reinforcementLocalLoyalty,42);
+ site.loyalty=1;
+ assert.match(intelligenceHtml(assessment(s,unit.id,target.id),target,'en'),/local loyalty 1 → 0 \(−1\)/);
 });
 
 test('prebattle campaign resources show only the player budget and respond to a real fleet decision',()=>{
