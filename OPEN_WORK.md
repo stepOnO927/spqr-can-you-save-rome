@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+The detailed atlas now introduces its existing native zoom-7 elevation color at regional zoom 6.2 instead of waiting until 7. Same-camera Alpine, central-Italy and Aegean views resolve ridges and valleys more clearly; the GSHHG shoreline and gameplay geometry are untouched. The full-basin art decision, ancient geography and physical-device performance are still open. See [the regional terrain comparison](docs/atlas-regional-fine-dem-2026-12-13.md).
+
 The main campaign Terrain raster now uses softened modern Mapzen/AWS elevation bands instead of the former Natural Earth II crop. Four same-page, identical-camera comparisons cover western/eastern overviews, Italy and Chinese phone layout; the full rules, east-map and bilingual grand browser routes pass. This reduces the crumpled relief texture while preserving the GSHHG shore, Political mode and military overlays. The detailed atlas, ancient geography and final art acceptance remain open. See [the current main-map review](docs/main-campaign-soft-height-bands-2026-12-13.md).
 
 The main campaign map's report-stylesheet override left a 97-pixel dark band on a 1440 × 900 screen. Its layout and initial geographic view now fill the available area without stretching coordinates; the phone order bar fits the viewport and the strategic camera survives a desktop/phone resize. This addresses framing, while relief sharpness, ancient geography and whole-map art acceptance remain open. See [the map viewport audit](docs/main-map-full-viewport-layout-2026-12-07.md).

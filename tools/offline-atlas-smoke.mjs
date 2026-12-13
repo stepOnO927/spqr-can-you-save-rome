@@ -255,7 +255,11 @@ try{
  await page.waitForTimeout(1400);
  await page.locator('#zoom-in').click();await page.locator('#zoom-in').click();
  await waitForTerrain(/\/terrain\/7\/(7[0-9]|8[0-9])\//,'Eastern Mediterranean zoom 7 did not use bundled local terrain');
+ // The zoom-7 DEM now starts displaying below camera zoom 7. A tile request
+ // alone can precede the animated camera/locator threshold.
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getZoom()>=7&&!map.isMoving()},null,{timeout:10000});
  if(page.viewportSize().width>900){
+  await page.locator('#locator').waitFor({state:'visible',timeout:10000});
   assert.equal(await page.locator('#locator').isVisible(),true,'Eastern close view needs a geographic locator');
   assert.match(await page.locator('.locator-title').innerText(),/MEDITERRANEAN · POSITION|地中海 · 当前位置/);
   assert.match(await page.locator('#locator .locator-map img').getAttribute('src'),/mediterranean-locator\.svg/);

@@ -109,10 +109,13 @@ export const physicalStyle={
   // A second low-resolution DEM color wash made the land look wrinkled and blurred.
   {id:'land-elevation',type:'color-relief',source:'elevation',maxzoom:6.5,paint:{'color-relief-opacity':0,'color-relief-color':regionalElevationPalette}},
   {id:'relief',type:'hillshade',source:'elevation',paint:{'hillshade-exaggeration':.07,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
-  // Introduce the higher-resolution DEM only when zoomed in enough to read it.
-  {id:'land-elevation-detail',type:'color-relief',source:'elevation-detail',minzoom:5.3,maxzoom:7.5,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],5.3,0,6.2,0,6.6,.3,7.1,.35,7.5,0],'color-relief-color':regionalElevationPalette}},
+  // The zoom-6 DEM still supplies intermediate hillshade. Its coarse color
+  // wash obscured ridges at regional scale, so color comes from zoom 7 below.
+  {id:'land-elevation-detail',type:'color-relief',source:'elevation-detail',minzoom:5.3,maxzoom:7.5,paint:{'color-relief-opacity':0,'color-relief-color':regionalElevationPalette}},
   {id:'relief-detail',type:'hillshade',source:'elevation-detail',minzoom:6,paint:{'hillshade-exaggeration':.09,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
-  {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:7,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],7,.22,7.3,.72,7.5,.82],'color-relief-color':regionalElevationPalette}},
+  // Existing native zoom-7 tiles resolve regional mountains and coast-side
+  // slopes earlier, without inventing details or changing the sea mask.
+  {id:'land-elevation-fine',type:'color-relief',source:'elevation-fine',minzoom:6.2,paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],6.2,0,6.5,.45,7,.55,7.3,.72,7.5,.82],'color-relief-color':regionalElevationPalette}},
   {id:'relief-fine',type:'hillshade',source:'elevation-fine',minzoom:7,paint:{'hillshade-exaggeration':.1,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
   ...earlyTerrainRegions.map(({id,strength,palette})=>({id:`land-elevation-${id}-early`,type:'color-relief',source:`elevation-${id}-early`,minzoom:6.7,maxzoom:8.6,layout:{visibility:'none'},paint:{'color-relief-opacity':['interpolate',['linear'],['zoom'],6.7,0,7.1,strength,8,strength,8.6,0],'color-relief-color':palette}})),
   {id:'land-elevation-aegean-ultra',type:'color-relief',source:'elevation-aegean-ultra',minzoom:8,paint:{'color-relief-opacity':1,'color-relief-color':localElevationPalette}},
