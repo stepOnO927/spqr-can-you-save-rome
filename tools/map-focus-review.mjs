@@ -173,7 +173,7 @@ try{
   assert.ok(egypt&&!egypt.overlap,`Alexandria must not overlap the Egypt banner: ${JSON.stringify(egypt)}`);
   assert.equal(await page.locator('.leader-map-label[data-faction="egypt"]').getAttribute('data-anchor'),'t111','Egypt overview banner should use its held inland Memphis site');
   if(Math.abs(customCenter[0]-16)<.01&&Math.abs(customCenter[1]-37)<.01){
-   const mountains=await page.evaluate(()=>[...document.querySelectorAll('.physical-label-mountain')].map(element=>{
+   const mountains=await page.evaluate(()=>[...document.querySelectorAll('.physical-label-mountain:not([hidden])')].map(element=>{
     const box=element.getBoundingClientRect(),visible=!element.hidden&&getComputedStyle(element).visibility==='visible';
     const peers=[...document.querySelectorAll('.physical-label,.leader-map-label,.grand-site.major')].filter(other=>other!==element&&!other.hidden&&getComputedStyle(other).visibility==='visible');
     return {id:element.dataset.physicalLabel,text:element.textContent,visible,overlaps:visible?peers.filter(other=>{const peer=other.getBoundingClientRect();return box.left<peer.right&&peer.left<box.right&&box.top<peer.bottom&&peer.top<box.bottom}).map(other=>other.dataset.physicalLabel||other.dataset.faction||other.dataset.site):[]};

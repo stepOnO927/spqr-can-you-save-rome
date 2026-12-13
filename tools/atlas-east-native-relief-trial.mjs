@@ -37,6 +37,13 @@ try{
  await page.locator('#start-free').click();
  await page.locator('#map-mode').selectOption('terrain');
  await camera([39.2,37.2]);
+ const labelState=async(id,point)=>page.evaluate(async({id,point})=>{
+  const {map}=await import(document.querySelector('script[type="module"]').src),el=document.querySelector(`[data-physical-label="${id}"]`),box=el.getBoundingClientRect();
+  const peers=[...document.querySelectorAll('.grand-site,.city-marker,.physical-label')].filter(other=>other!==el&&!other.hidden&&getComputedStyle(other).visibility==='visible');
+  return {text:el.textContent,visible:!el.hidden&&getComputedStyle(el).visibility==='visible',onLand:map.queryRenderedFeatures(map.project(point),{layers:['land-base']}).length>0,overlaps:peers.some(other=>{const b=other.getBoundingClientRect();return box.left<b.right&&b.left<box.right&&box.top<b.bottom&&b.top<box.bottom})};
+ },{id,point});
+ const plain=await labelState('upper-mesopotamia',[39.25,36.45]);
+ assert.deepEqual(plain,{text:'Upper Mesopotamia',visible:true,onLand:true,overlaps:false});
  await page.waitForFunction(async({layer,source})=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getLayoutProperty(layer,'visibility')==='visible'&&map.isSourceLoaded(source)&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden},{layer,source},{timeout:60000});
  await page.waitForTimeout(2500);
  const state=await page.evaluate(async({layer,source})=>{const {map}=await import(document.querySelector('script[type="module"]').src),b=map.getBounds(),s=map.getStyle().sources[source].bounds;return {camera:[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()],source:s,visible:map.getLayoutProperty(layer,'visibility'),loaded:map.isSourceLoaded(source)}},{layer,source});
@@ -49,6 +56,8 @@ try{
  await page.screenshot({path:resolve(out,'baseline.png')});
  await page.evaluate(async layer=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.setLayoutProperty(layer,'visibility','visible')},layer);
  await camera([38,39.5],7.4);
+ const mountains=await labelState('eastern-taurus',[38.65,39.3]);
+ assert.deepEqual(mountains,{text:'Eastern Taurus',visible:true,onLand:true,overlaps:false});
  await page.waitForFunction(async source=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.isSourceLoaded(source)&&map.areTilesLoaded()},source,{timeout:60000});
  await page.waitForTimeout(1800);
  await page.screenshot({path:resolve(out,'taurus-native.png')});
@@ -77,6 +86,8 @@ try{
  assert.equal(await page.evaluate(async layer=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getLayoutProperty(layer,'visibility')},layer),'visible');
  await page.locator('#language').click();
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+ assert.equal(await page.locator('[data-physical-label="upper-mesopotamia"]').textContent(),'上美索不达米亚');
+ assert.equal(await page.locator('[data-physical-label="eastern-taurus"]').textContent(),'东托罗斯山脉');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:resolve(out,'phone-zh.png')});
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);

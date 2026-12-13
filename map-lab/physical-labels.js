@@ -23,6 +23,9 @@ export const physicalLabels=[
  {id:'atlas-mountains',kind:'mountain',point:[-3.7,33.65],en:'Atlas Mountains',zh:'阿特拉斯山脉',minZoom:4.1,maxZoom:5.25},
  {id:'balkan-mountains',kind:'mountain',point:[25.5,43.2],en:'Balkan Mountains',zh:'巴尔干山脉',minZoom:4.1,maxZoom:5.25},
  {id:'taurus-mountains',kind:'mountain',point:[35.1,37.45],en:'Taurus Mountains',zh:'托罗斯山脉',minZoom:4.1,maxZoom:5.25},
+ // Regional labels describe broad terrain, not period political boundaries.
+ {id:'eastern-taurus',kind:'mountain',point:[38.65,39.3],en:'Eastern Taurus',zh:'东托罗斯山脉',minZoom:7.2,maxZoom:8.9},
+ {id:'upper-mesopotamia',kind:'land',point:[39.25,36.45],en:'Upper Mesopotamia',zh:'上美索不达米亚',minZoom:7.2,maxZoom:8.9},
  {id:'corsica',kind:'island',point:[9.1,42.15],en:'Corsica',zh:'科西嘉岛',overviewEn:'CORSICA',minZoom:5.1,maxZoom:7.4},
  {id:'sardinia',kind:'island',point:[9.05,40.15],en:'Sardinia',zh:'撒丁岛',overviewEn:'SARDINIA',minZoom:5.1,maxZoom:7.4},
  {id:'sicily',kind:'island',point:[14.15,37.65],en:'Sicily',zh:'西西里岛',overviewEn:'SICILIA',minZoom:5.1,maxZoom:7.4},
