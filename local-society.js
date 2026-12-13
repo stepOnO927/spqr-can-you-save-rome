@@ -56,10 +56,18 @@ export function provincialRitesCredit(state,actor,target){
  return sharedBorderCult?(policy==='local-rites'?5:-5):0;
 }
 export function religionPanel(state,lang){
- if(!state.grandMap)return '';initializeLocalSociety(state);const zh=lang==='zh',record=state.religion[state.player],f=state.factions[state.player],label={'customary':zh?'沿用地方旧制':'Customary balance','local-rites':zh?'承认地方祭仪':'Recognize local rites','civic-patronage':zh?'资助城邦祭仪':'Civic patronage'};
- const policy=['customary','local-rites','civic-patronage'].map(id=>'<button data-religion-policy="'+id+'" '+(record.policy===id||record.transition||f.treasury<18?'disabled':'')+'>'+label[id]+' · 18¤ / 3'+(zh?'月':'m')+'</button>').join('');
+ if(!state.grandMap)return '';
+ initializeLocalSociety(state);
+ const zh=lang==='zh',record=state.religion[state.player],f=state.factions[state.player];
+ const label={'customary':zh?'沿用地方旧制':'Customary balance','local-rites':zh?'承认地方祭仪':'Recognize local rites','civic-patronage':zh?'资助城邦祭仪':'Civic patronage'};
+ const effects={
+  customary:zh?'无月度费用；异于本国习俗且融合度低于65的领土，每季度公共满意度−1。':'No monthly charge. Territories outside the court tradition with integration below 65 lose 1 civic satisfaction each quarter.',
+  'local-rites':zh?'无月度费用；异于本国习俗的领土，每季度公共满意度+1；各地祭司团影响每月+1。与共享边境祭仪的王廷结盟时，信用+5。':'No monthly charge. Outside-tradition territories gain 1 civic satisfaction each quarter; local priesthood influence gains 1 each month. Alliance credit +5 when a neighboring court shares the border cult.',
+  'civic-patronage':zh?'国库有钱时每月−1¤、正统性+1（上限100）；每季度本国习俗领土满意度+1、异俗领土−2。祭司团影响每月在本国习俗领土+2、异俗领土−2。共享边境祭仪的结盟信用−5。':'While treasury is positive: −1¤ and +1 legitimacy each month (cap 100). Each quarter, home-tradition territories gain 1 civic satisfaction and outside-tradition territories lose 2. Priesthood influence changes each month by +2 or −2 respectively. Shared-border-cult alliance credit −5.'
+ };
+ const policy=['customary','local-rites','civic-patronage'].map(id=>'<div class="religion-choice"><button data-religion-policy="'+id+'" '+(record.policy===id||record.transition||f.treasury<18?'disabled':'')+'>'+label[id]+'</button><small>'+effects[id]+'</small></div>').join('');
  const mismatched=state.regions.filter(r=>r.owner===state.player&&r.faiths?.[0]?.id!==traditionFor(state.player)).length;
- return '<section class="dev-category religion-panel"><h3>'+(zh?'地方宗教与祭司团':'PROVINCIAL RITES & PRIESTHOODS')+'</h3><p>'+(zh?'这是公元前49年的地方祭仪政策，不是后世的国教制度。政策与各省主要信仰、祭司团影响、人口迁移及有共同边境祭仪的王廷结盟互动。':'These are local rites in 49 BCE, not a later state religion. Policy interacts with provincial traditions, priesthood influence, migration and alliances with neighboring courts that share an influential border cult.')+'</p><p>'+(zh?'当前政策':'Current policy')+': '+label[record.policy]+' · '+(zh?'主要信仰与本国习俗不同的领土':'territories with a different dominant tradition')+' '+mismatched+'</p>'+(record.transition?'<p class="dev-status">'+(zh?'政策过渡中':'Transition underway')+' · '+record.transition.remaining+(zh?'月':'m')+'</p>':'')+policy+'</section>';
+ return '<section class="dev-category religion-panel"><h3>'+(zh?'地方宗教与祭司团':'PROVINCIAL RITES & PRIESTHOODS')+'</h3><p>'+(zh?'这是公元前49年的地方祭仪政策，不是后世的国教制度。政策与各省主要信仰、祭司团影响、人口迁移及有共同边境祭仪的王廷结盟互动。':'These are local rites in 49 BCE, not a later state religion. Policy interacts with provincial traditions, priesthood influence, migration and alliances with neighboring courts that share an influential border cult.')+'</p><p>'+(zh?'当前政策':'Current policy')+': '+label[record.policy]+' · '+(zh?'主要信仰与本国习俗不同的领土':'territories with a different dominant tradition')+' '+mismatched+'</p><p class="religion-terms">'+(zh?'更改政策：支付18¤、稳定度−2，经过3个月生效。':'Changing policy: pay 18¤, lose 2 stability, and wait 3 months for it to take effect.')+'</p>'+(record.transition?'<p class="dev-status">'+(zh?'政策过渡中':'Transition underway')+' · '+record.transition.remaining+(zh?'月':'m')+'</p>':'')+policy+'</section>';
 }
 export function foodShortageTier(food){return food<=-20?3:food<=-8?2:food<0?1:0}
 // A city can absorb only bounded growth and distressed arrivals. The opening

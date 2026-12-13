@@ -3,7 +3,7 @@ import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,develop
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
-import {religionPanel,urbanCapacity} from './local-society.js?v=20261213';
+import {religionPanel,urbanCapacity} from './local-society.js?v=20261213a';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=20261213';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261213';
 import {grandSeaDestinations} from './grand-map-data.js?v=20261213';

@@ -98,3 +98,7 @@
  .dev-node-open .dev-node-chevron{transform:rotate(180deg)}
  .dev-tree .dev-prerequisite{margin-top:0}
 }
+.religion-panel .religion-terms{padding:7px 9px;background:#efe2c6;border-left:3px solid #9d7048;font-weight:700}
+.religion-choice{display:grid;gap:4px;padding:8px 9px;background:#f4ead4;border:1px solid #b8a98b}
+.religion-choice button{justify-self:start;max-width:100%;white-space:normal;text-align:left}
+.religion-choice small{display:block;color:#574934;font:11px/1.45 Arial,'Microsoft YaHei',sans-serif}
