@@ -1,0 +1,7 @@
+# Phase XIV passage-ledger reconciliation
+
+The current playable development catalog has 34 material inventions and 50 national ideas. I compared every live catalog ID, attached source URL and English/Chinese context against `docs/historical-card-audit.md`, using `node tools/audit-historical-ledger.mjs`.
+
+The first run found two record mismatches. `reservoir-design` had an already reviewed Aptera passage but an unusual status phrase that did not begin with `checked`. `seasonal-labor-contracts` used the same working Varro page with a different path case than the live card. The ledger now uses a consistent reviewed status and the exact in-game URL. I reopened the [Aptera site authority's cistern page](https://ancientaptera.gr/en/cisterns/) and [Varro, *On Agriculture* 1.17](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Varro/de_Re_Rustica/1%2A.html): the former distinguishes Hellenistic origins and later surviving fabric; the latter discusses hiring free workers for vintage and haying. The game cards keep these examples separate from their numerical effects.
+
+After correction, the audit reports **84 unique catalog rows, 84 matching live source URLs, 84 first-pass checked statuses, and 84 English/Chinese contexts**. It fails if a future catalog edit leaves the ledger behind. This verifies the maintained first-pass record, not independent archaeological authentication of every illustration, a fresh browser visit to all 49 unique external pages, or the gameplay value of their effects. Those remain separate acceptance work.
