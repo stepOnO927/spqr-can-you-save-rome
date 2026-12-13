@@ -36,10 +36,13 @@ await page.route('http://spqr.test/**',async route=>{
 try{
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('#entry-continue').click();
- assert.equal(await page.locator('#map-svg').getAttribute('viewBox'),'0 0 1200 650');
+ const openingView=(await page.locator('#map-svg').getAttribute('viewBox')).split(' ').map(Number);
+ assert.equal(openingView[0],0);
+ assert.equal(openingView[1],0);
+ assert.ok(openingView[2]>1000&&openingView[3]>=650,'Opening view should fill the aspect-matched viewport');
  await page.locator('#map-east').click();
  const eastView=(await page.locator('#map-svg').getAttribute('viewBox')).split(' ').map(Number);
- assert.ok(eastView[0]>380&&eastView[0]<390,'East control should show the new map column');
+ assert.ok(eastView[0]>0&&Math.abs(eastView[0]+eastView[2]-1200*82/62)<2,'East control should reach the full eastern map edge');
  const rendered=await page.locator('#map-svg').evaluate(async svg=>{
   const image=svg.querySelector('image[href*="mediterranean-relief-main.webp"]');const raster=new Image();raster.src=image.href.baseVal;await raster.decode();
   const sea=svg.querySelector('image[href*="mediterranean-sea-main.webp"]');const seaRaster=new Image();seaRaster.src=sea.href.baseVal;await seaRaster.decode();
