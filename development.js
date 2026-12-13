@@ -917,11 +917,11 @@ export function settleGranaryReserves(s,owner){
  }
  return transferred;
 }
-// An isolated field force draws down grain staged before the route was lost.
-// This is a local logistics cost in addition to the normal national upkeep.
-export function consumeIsolatedGrain(s){
+// Record where armies actually drew supply before this month's movement and
+// fighting. Otherwise a force could eat at a store and march away for free.
+export function isolatedGrainDemands(s){
  if(!s.grandMap)return [];
- const access=new Map(),draws=[];
+ const access=new Map(),demands=[];
  for(const site of s.regions){
   if(!site.buildings?.some(id=>id==='granary'||id==='supply-depot')||storedGrain(site)<=0)continue;
   const units=s.armies.filter(a=>a.owner===site.owner&&a.region===site.id&&a.men>0&&!a.move?.sea);
@@ -929,9 +929,20 @@ export function consumeIsolatedGrain(s){
   if(!access.has(site.owner))access.set(site.owner,grainTransferAccess(s,site.owner));
   if(access.get(site.owner).has(site.id))continue;
   const needed=Math.max(1,Math.ceil(units.reduce((men,a)=>men+a.men,0)/3000));
+  demands.push({regionId:site.id,owner:site.owner,needed});
+ }
+ return demands;
+}
+// This is a local logistics cost in addition to the normal national upkeep.
+export function consumeIsolatedGrain(s,demands=isolatedGrainDemands(s)){
+ const draws=[];
+ for(const {regionId,owner,needed} of demands){
+  const site=s.regions.find(r=>r.id===regionId);
+  if(!site)continue;
   const used=Math.min(storedGrain(site),needed);
+  if(!used)continue;
   site.grainReserve-=used;
-  draws.push({regionId:site.id,owner:site.owner,used,remaining:site.grainReserve});
+  draws.push({regionId,owner,used,remaining:site.grainReserve});
  }
  return draws;
 }

@@ -1870,6 +1870,17 @@ test('a stocked isolated granary feeds troops only until its real reserve is spe
  assert.equal(consumeIsolatedGrain(s).some(draw=>draw.regionId===warehouse.id),false);
 });
 
+test('an army marching out of an isolated store pays for the supply it used that month',()=>{
+ const s=newGrandGame('senate'),site=region(s,'t037'),unit=s.armies.find(a=>a.id==='spain');
+ site.owner='senate';site.buildings.push('granary');site.grainReserve=7;
+ region(s,'t038').owner='senate';unit.region=site.id;
+ assert.equal(moveArmy(s,unit.id,'t038').ok,true);
+ tick(s);
+ assert.equal(unit.region,'t038');
+ assert.equal(unit.men,6700,'the stocked camp protected the army during its departure month');
+ assert.equal(site.grainReserve,4,'the camp paid for that month despite the later move');
+});
+
 test('paid supply research and construction create a stocked depot in a continuing grand campaign',()=>{
  const s=newGrandGame('egypt'),d=development(s,'egypt'),f=s.factions.egypt;
  f.treasury=500;
