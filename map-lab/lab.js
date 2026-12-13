@@ -307,7 +307,7 @@ function refreshPhysicalLabels(){
 }
 function clipPhysicalLabels(){
  const view=map.getContainer().getBoundingClientRect();
- const occluders=[document.querySelector('.map-controls'),document.querySelector('#atlas-caption')].filter(el=>el&&getComputedStyle(el).display!=='none').map(el=>el.getBoundingClientRect());
+ const occluders=[document.querySelector('.map-controls'),document.querySelector('#atlas-caption'),document.querySelector('#locator')].filter(el=>el&&!el.hidden&&getComputedStyle(el).display!=='none').map(el=>el.getBoundingClientRect());
  const overlaps=(a,b)=>a.left<b.right+3&&a.right+3>b.left&&a.top<b.bottom+3&&a.bottom+3>b.top;
  for(const {element} of physicalLabelMarkers){
   if(element.hidden)continue;

@@ -1,0 +1,9 @@
+# Eastern atlas locator-label clearance
+
+The current 1440×900 Terrain atlas was checked at the Eastern Taurus and Levant coast with the normal relief control enabled. At the coast camera, the *Upper Mesopotamia* physical label overlapped the bottom edge of the Mediterranean locator. The same anchor overlapped after switching to Simplified Chinese. The initial `tools/east-relief-navigation-smoke.mjs` assertion reproduced `overlap: true, visible: true, locatorVisible: true`.
+
+`clipPhysicalLabels()` now includes the visible locator in its occlusion rectangles. At the identical coast camera both languages yield `overlap: true, visible: false, locatorVisible: true`; the label remains available at other, unobstructed cameras. The map's coastline, terrain data, label coordinates and campaign rules were not changed.
+
+The [before reconstruction](images/east-locator-label-before-2026-12-13.png) forces only the former label visibility on the settled current frame. The [after frame](images/east-locator-label-after-2026-12-13.png) uses the shipped collision rule. Both were visually inspected. The normal eastern navigation route confirmed a rendered land feature and sea feature, active broad relief, settled charting curtain, English/Chinese switching, and no page errors or missing assets. The eight-camera eastern-lake label smoke and current native-east terrain comparison also passed.
+
+A separate temporary experiment placed an extra native zoom-8 hillshade over the region. Its visual gain was modest, and inserting/removing that hillshade reloaded shared DEM tiles and sometimes held the charting curtain for about ten seconds. The experiment was removed; it does not establish a safe production improvement. The existing normal relief navigation settled without that dynamic insertion. Whole-basin art quality, older geography and physical-device performance remain open.

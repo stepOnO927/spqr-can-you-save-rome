@@ -43,7 +43,7 @@ try{
  await page.locator('#relief-toggle').click();assert.equal(await layer(),'');assert.equal(await page.evaluate(()=>localStorage.getItem('spqr-relief-v2')),'off');
  await page.reload();if(await page.locator('#start-free').isVisible())await page.locator('#start-free').click();await jump([12.6,44.1],9.05);await ready();await page.waitForTimeout(500);
  assert.equal(await layer(),'','Manual off must survive reload at close zoom');
- await page.locator('#language').click();await page.locator('#settings').click();assert.match(await page.locator('.settings-card').first().innerText(),/山体阴影默认关闭/);
+ await page.locator('#language').click();await page.locator('#settings').click();assert.match(await page.locator('.settings-card').first().innerText(),/桌面显卡支持时，山体阴影默认开启；触屏设备和软件渲染环境默认关闭/);
  await page.locator('#settings-relief').click();await ready();assert.equal(await page.evaluate(()=>localStorage.getItem('spqr-relief-v2')),'on');assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),'true');
  assert.deepEqual(errors,[]);console.log('Close-map relief defaults off and respects saved EN/ZH manual settings.');
 }finally{await browser.close()}
