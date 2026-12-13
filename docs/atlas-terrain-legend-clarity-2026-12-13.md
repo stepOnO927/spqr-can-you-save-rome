@@ -9,6 +9,7 @@ The terrain sidebar represented all land and elevation with a single gray-green 
 - Both ordinary and location-aware terrain legends now use a four-stop pale-lowland-to-dark-mountain ramp matching the regional elevation palette.
 - English and Simplified Chinese labels explicitly describe the direction of the ramp. Local high-resolution terrain retains its more detailed existing legend.
 - Legend text is 11 px and swatches are 32 × 11 px. The map data, land/sea mask, faction colors and relief rendering did not change.
+- The atlas page advances its CSS and JS cache keys so returning players fetch the new legend and style.
 
 ## Review and limits
 
