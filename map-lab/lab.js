@@ -70,7 +70,8 @@ function defaultReliefForDevice(){
  }catch{return false}
 }
 const savedRelief=localStorage.getItem('spqr-relief-v2');
-let objectivesOpen=true;let currentMapMode='political';let focusPreviousMode=null;let reliefEnabled=savedRelief===null?defaultReliefForDevice():savedRelief==='on';
+const richTerrainSupported=defaultReliefForDevice();
+let objectivesOpen=true;let currentMapMode='political';let focusPreviousMode=null;let reliefEnabled=savedRelief===null?richTerrainSupported:savedRelief==='on';
 let italyContoursEnabled=localStorage.getItem('spqr-italy-contours-v1')==='on';
 let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en';
 let devBranch='material';
@@ -160,6 +161,10 @@ const status = document.querySelector('#status');
 export let activeReliefLayer=reliefEnabled?'relief':'';
 const initialStyle={...physicalStyle,state:{...physicalStyle.state,activeRelief:activeReliefLayer},layers:physicalStyle.layers.map(layer=>{
  if(layer.id==='italy-contours-minor'||layer.id==='italy-contours-major')return {...layer,layout:{...layer.layout,visibility:italyContoursEnabled?'visible':'none'}};
+ // The earlier zoom-7 color layer costs measurable callback time in a narrow
+ // SwiftShader path. Keep the previous regional transition on touch/software.
+ if(!richTerrainSupported&&layer.id==='land-elevation-detail')return {...layer,paint:{...layer.paint,'color-relief-opacity':['interpolate',['linear'],['zoom'],5.3,0,6.2,0,6.6,.3,7.1,.35,7.5,0]}};
+ if(!richTerrainSupported&&layer.id==='land-elevation-fine')return {...layer,minzoom:7,paint:{...layer.paint,'color-relief-opacity':['interpolate',['linear'],['zoom'],7,.22,7.3,.72,7.5,.82]}};
  if(layer.type!=='hillshade')return layer;
  const detailed=layer.id!=='relief'&&layer.id!=='relief-detail';
  const italianDetail=layer.id==='relief-ultra'||layer.id==='relief-higher';
