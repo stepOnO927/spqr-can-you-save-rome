@@ -53,7 +53,10 @@ export const earlyTerrainRegions=[
  {id:'iberia',bounds:[-11,35,5,45],strength:.7,palette:localElevationPalette},
  {id:'aegean',bounds:[21.9,34,31,43],strength:.7,palette:localElevationPalette},
  {id:'gaul',bounds:[-1,45,6,51],strength:.7,palette:localElevationPalette},
- {id:'egypt',bounds:[24,28,36,34],strength:.7,palette:egyptElevationPalette}
+ {id:'egypt',bounds:[24,28,36,34],strength:.7,palette:egyptElevationPalette},
+ // The existing zoom-8 terrain includes this contiguous eastern rectangle.
+ // Require the whole camera inside it to avoid a rectangular source edge.
+ {id:'east-central',bounds:[33.75,31.952162,45,42.032974],strength:.7,palette:regionalElevationPalette}
 ];
 
 // GSHHG land and ocean derive from the same L1 shoreline. The ocean mask is deliberately
