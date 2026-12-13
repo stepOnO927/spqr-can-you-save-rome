@@ -26,6 +26,11 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('.grand-site').first().waitFor({state:'attached'});
  await page.locator('#status').waitFor({state:'hidden',timeout:120000});
+ await page.locator('.grand-site[data-site="t037"]').evaluate(element=>element.click());
+ assert.match(await page.locator('#command-detail').innerText(),/No friendly land route to a town or port/);
+ await page.locator('#language').click();
+ assert.match(await page.locator('#command-detail').innerText(),/本地未连通己方城市或港口/);
+ await page.locator('#language').click();
  await page.locator('[data-army="spain"]').first().evaluate(element=>element.click());
  await page.locator('#lab-orders select').selectOption('t038');
  await page.locator('#lab-orders button').click();

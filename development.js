@@ -889,9 +889,22 @@ export const GRANARY_RESERVE_CAPACITY=24;
 export const GRAIN_DEPOSIT_START=30,GRAIN_DEPOSIT_FLOOR=25,GRAIN_DEPOSIT_PER_STORE=2,GRAIN_RELEASE_PER_STORE=4;
 export const grainStorageCapacity=site=>Math.max(0,localBuildingEffects(site).localFoodCapacity||0);
 const storedGrain=site=>Math.max(0,Math.min(grainStorageCapacity(site),Math.floor(Number(site.grainReserve)||0)));
+// National grain transfers need an owned land route to a town, port or home
+// command. A stocked rural store can feed its local army, but cannot create a
+// new route for treasury grain through enemy-controlled land.
+export function grainTransferAccess(s,owner){
+ const owned=new Set(s.regions.filter(r=>r.owner===owner).map(r=>r.id));
+ if(!s.grandMap)return owned;
+ const access=new Set(s.regions.filter(r=>owned.has(r.id)&&(r.terrain==='urban'||r.port||r.id===owner)).map(r=>r.id));
+ const neighbors=new Map([...owned].map(id=>[id,[]]));
+ for(const [from,to,kind] of GRAND_ROUTES)if(kind!=='sea'&&owned.has(from)&&owned.has(to)){neighbors.get(from).push(to);neighbors.get(to).push(from)}
+ const queue=[...access];
+ for(let i=0;i<queue.length;i++)for(const next of neighbors.get(queue[i])||[])if(!access.has(next)){access.add(next);queue.push(next)}
+ return access;
+}
 // Transfer actual state food into a provincial store; no food is created by storage.
 export function settleGranaryReserves(s,owner){
- const treasury=s.factions[owner],stores=s.regions.filter(r=>r.owner===owner&&grainStorageCapacity(r)>0);
+ const treasury=s.factions[owner],access=grainTransferAccess(s,owner),stores=s.regions.filter(r=>r.owner===owner&&access.has(r.id)&&grainStorageCapacity(r)>0);
  if(!treasury||!stores.length)return 0;
  let transferred=0;
  if(treasury.food<0){
@@ -903,6 +916,24 @@ export function settleGranaryReserves(s,owner){
   for(const site of priority){const reserve=storedGrain(site),amount=Math.min(GRAIN_DEPOSIT_PER_STORE,grainStorageCapacity(site)-reserve,Math.max(0,treasury.food-GRAIN_DEPOSIT_FLOOR));site.grainReserve=reserve+amount;treasury.food-=amount;transferred+=amount;if(treasury.food<=GRAIN_DEPOSIT_FLOOR)break}
  }
  return transferred;
+}
+// An isolated field force draws down grain staged before the route was lost.
+// This is a local logistics cost in addition to the normal national upkeep.
+export function consumeIsolatedGrain(s){
+ if(!s.grandMap)return [];
+ const access=new Map(),draws=[];
+ for(const site of s.regions){
+  if(!site.buildings?.some(id=>id==='granary'||id==='supply-depot')||storedGrain(site)<=0)continue;
+  const units=s.armies.filter(a=>a.owner===site.owner&&a.region===site.id&&a.men>0&&!a.move?.sea);
+  if(!units.length)continue;
+  if(!access.has(site.owner))access.set(site.owner,grainTransferAccess(s,site.owner));
+  if(access.get(site.owner).has(site.id))continue;
+  const needed=Math.max(1,Math.ceil(units.reduce((men,a)=>men+a.men,0)/3000));
+  const used=Math.min(storedGrain(site),needed);
+  site.grainReserve-=used;
+  draws.push({regionId:site.id,owner:site.owner,used,remaining:site.grainReserve});
+ }
+ return draws;
 }
 // Older saves counted all 45 granary spaces in the national pool. Move only
 // the excess above the new national limit into owned stores, exactly once.

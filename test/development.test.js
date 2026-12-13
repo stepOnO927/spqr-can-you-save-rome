@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle,queueMission} from '../engine.js';
-import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,merchantPatronagePorts,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense,knowledgePurchaseTerms} from '../development.js';
+import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,merchantPatronagePorts,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,grainTransferAccess,consumeIsolatedGrain,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense,knowledgePurchaseTerms} from '../development.js';
 import {advanceNaval,merchantShipmentCapacity} from '../naval.js';
 import {illnessRisk,availableAgents,advanceOperations} from '../character-system.js';
 import {renderNavalPanel,tradeCard} from '../map-lab/naval-ui.js';
@@ -1801,7 +1801,10 @@ test('grain stores move real food rather than creating a monthly harvest',()=>{
  assert.equal(settleGranaryReserves(restored,'egypt'),0,'reloading and settling cannot release the same food twice');
  const captured=structuredClone(restored);region(captured,sites[1].id).owner='senate';captured.factions.senate.food=-1;
  assert.equal(settleGranaryReserves(captured,'egypt'),0);
- assert.equal(settleGranaryReserves(captured,'senate'),1);
+ assert.equal(settleGranaryReserves(captured,'senate'),0,'a captured but isolated store cannot feed a distant treasury');
+ assert.equal(region(captured,sites[1].id).grainReserve,1);
+ region(captured,sites[0].id).owner='senate';
+ assert.equal(settleGranaryReserves(captured,'senate'),1,'a captured corridor reopens national withdrawals');
  assert.equal(region(captured,sites[1].id).grainReserve,0);
 });
 
@@ -1823,6 +1826,48 @@ test('new military depots receive real grain before older rear stores monopolize
  const depot=BUILDINGS.find(item=>item.id==='supply-depot');
  assert.equal(depot.source.title,'Caesar, Civil Wars 1.48–49');
  for(const [lang,pattern] of [['en',/national pool may fall to 25/],['zh',/全国存粮可降至25/]])assert.match(constructionPanel(restored,lang,region(restored,sites[4].id)),pattern);
+});
+
+test('an isolated paid granary cannot draw national grain until a friendly corridor reaches a port',()=>{
+ let s=newGrandGame('senate'),site=region(s,'t037'),unit=s.armies.find(a=>a.id==='spain');
+ site.owner='senate';site.loyalty=65;unit.region=site.id;
+ assert.equal(grainTransferAccess(s,'senate').has(site.id),false);
+ assert.match(constructionPanel(s,'en',site),/new granary, warehouse or depot will not receive national food/);
+ assert.match(constructionPanel(s,'zh',site),/新建粮仓、仓库和军需仓不会从全国粮库自动入库/);
+ assert.equal(startConstruction(s,'senate',site.id,'granary').ok,true);
+ months(s,2);s=upgradeSave(JSON.parse(JSON.stringify(s)));site=region(s,'t037');
+ months(s,1);
+ assert.equal(site.buildings.includes('granary'),true);
+ assert.equal(site.grainReserve||0,0);
+ assert.equal(armySupply(s,s.armies.find(a=>a.id==='spain')),.18);
+ for(const id of ['t035','t034','t033','t032','t047','t045','narbo'])region(s,id).owner='senate';
+ assert.equal(grainTransferAccess(s,'senate').has(site.id),true);
+ s.factions.senate.food=200;settleGranaryReserves(s,'senate');
+ assert.equal(site.grainReserve,2);
+ assert.deepEqual(consumeIsolatedGrain(s),[],'a connected store keeps stock while troops use its live route');
+ region(s,'narbo').owner='caesar';
+ assert.equal(grainTransferAccess(s,'senate').has(site.id),false);
+ s.factions.senate.food=-4;settleGranaryReserves(s,'senate');
+ assert.equal(site.grainReserve,2,'isolated stock stays local instead of teleporting into the national pool');
+});
+
+test('a stocked isolated granary feeds troops only until its real reserve is spent, across a save reload',()=>{
+ let s=newGrandGame('senate'),site=region(s,'t037'),unit=s.armies.find(a=>a.id==='spain');
+ site.owner='senate';site.loyalty=65;site.buildings.push('granary');site.grainReserve=7;unit.region=site.id;
+ assert.equal(grainTransferAccess(s,'senate').has(site.id),false);
+ assert.equal(armySupply(s,unit),1);
+ assert.match(constructionPanel(s,'en',site),/An isolated garrison uses 1 local food per 3,000 soldiers/);
+ assert.match(constructionPanel(s,'zh',site),/孤立驻军每月另消耗地方存粮/);
+ tick(s);assert.equal(site.grainReserve,4);assert.equal(unit.men,6700);
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));site=region(s,'t037');unit=s.armies.find(a=>a.id==='spain');
+ assert.equal(site.grainReserve,4);assert.equal(armySupply(s,unit),1);
+ tick(s);assert.equal(site.grainReserve,1);assert.equal(unit.men,6700);
+ tick(s);assert.equal(site.grainReserve,0);assert.equal(armySupply(s,unit),.18);
+ tick(s);assert.ok(unit.men<6700);
+ const warehouse=region(s,'t038');warehouse.owner='senate';warehouse.buildings.push('warehouse');warehouse.grainReserve=3;
+ assert.match(constructionPanel(s,'en',warehouse),/Warehouse stock cannot supply an isolated field army/);
+ assert.match(constructionPanel(s,'zh',warehouse),/普通仓库储粮不能为孤立驻军提供野战补给/);
+ assert.equal(consumeIsolatedGrain(s).some(draw=>draw.regionId===warehouse.id),false);
 });
 
 test('paid supply research and construction create a stocked depot in a continuing grand campaign',()=>{
