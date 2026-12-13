@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GRAND_SITES,GRAND_ROUTES,GRAND_GROUPS,grandRouteCoordinates} from './grand-map-data.js';
-import {newGame,newGrandGame,convertToGrandMap,upgradeSave,previewMarch,moveArmy,tick,aiTurn,recruitFigure,researchInnovation,setReligiousPolicy,portZone,nationalBudget,seizeAerarium} from './engine.js';
+import {newGame,newGrandGame,convertToGrandMap,upgradeSave,previewMarch,moveArmy,tick,aiTurn,trainArmy,recruitFigure,researchInnovation,setReligiousPolicy,portZone,nationalBudget,seizeAerarium} from './engine.js';
 import {budgetHtml} from './budget-ui.js';
 import {grandAdjacent,armySupply,encircled,holdPosition,strategicRetreat,flankFactor,navalCapacity,availableNavalLift,canEmbark,supplyBottlenecks} from './grand-operations.js';
 import {advanceFigures,figureActive,figureStatus} from './great-figures.js';
@@ -10,6 +10,22 @@ import {faithSatisfaction,advanceDemography,advanceReligion,religionPanel} from 
 import {advanceRecon} from './reconnaissance.js';
 import grandPolygons from './grand-territory-polygons.js';
 import {addReport,advanceOperations} from './character-system.js';
+
+test('max-experience veterans can pay to restore morale only on a supplied front, across a save',()=>{
+ let s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='spain');
+ s.regions.find(r=>r.id==='t037').owner='senate';unit.region='t037';unit.experience=5;unit.morale=15;
+ const faction=s.factions.senate,before={treasury:faction.treasury,food:faction.food};
+ assert.equal(armySupply(s,unit),.18);
+ assert.equal(trainArmy(s,unit.id).reason,'supply');
+ assert.equal(faction.treasury,before.treasury);assert.equal(faction.food,before.food);
+ unit.region='roma';assert.ok(armySupply(s,unit)>=.5);
+ const order=trainArmy(s,unit.id);assert.deepEqual({cost:order.cost,food:order.food,months:order.months,morale:order.morale,experience:order.experience},{cost:8,food:2,months:1,morale:6,experience:0});
+ assert.equal(faction.treasury,before.treasury-8);assert.equal(faction.food,before.food-2);assert.equal(unit.morale,17);
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));unit=s.armies.find(a=>a.id==='spain');
+ assert.equal(trainArmy(s,unit.id).reason,'unavailable','a reload cannot buy a second concurrent order');
+ tick(s);assert.equal(unit.experience,5);assert.equal(unit.morale,21);assert.equal(unit.trainingRemaining,0);
+ assert.equal(trainArmy(s,unit.id).ok,true,'a further paid month can continue gradual recovery');
+});
 
 test('121 actual territories, 30 in Italy and Sicily, each with a bounded map polygon and graph entry',()=>{
  const s=newGrandGame('senate'),italian=['cisalpine','italiaN','roma','italiaS','sicilia'];assert.equal(s.regions.length,121);assert.equal(italian.reduce((n,id)=>n+GRAND_GROUPS[id].length,0),30);assert.equal(grandPolygons.features.length,121);const ids=new Set(s.regions.map(r=>r.id));

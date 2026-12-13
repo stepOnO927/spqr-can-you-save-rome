@@ -214,11 +214,13 @@ export function recruit(s,regionId,owner=s.player){
 
 export function trainArmy(s,armyId){
  const unit=army(s,armyId),home=unit&&region(s,unit.region),f=unit&&s.factions[unit.owner];
- if(!unit||unit.owner!==s.player||!home||home.owner!==unit.owner||unit.move||unit.siege||unit.reconPending||unit.trainingRemaining||unit.men<500||unit.experience>=5)return {ok:false,reason:'unavailable'};
+ if(!unit||unit.owner!==s.player||!home||home.owner!==unit.owner||unit.move||unit.siege||unit.reconPending||unit.trainingRemaining||unit.men<500||unit.experience>=5&&unit.morale>=100)return {ok:false,reason:'unavailable'};
+ const veteran=unit.experience>=5;
+ if(veteran&&armySupply(s,unit)<.5)return {ok:false,reason:'supply'};
  if(f.treasury<8||f.food<2)return {ok:false,reason:'resources'};
  f.treasury-=8;f.food-=2;unit.trainingRemaining=1;unit.morale=Math.min(100,unit.morale+2);
- log(s,`${unit.name[0]} began a month of training at a cost of 8 treasury and 2 food.`,`${unit.name[1]}开始一个月训练，消耗8国库与2粮食。`);
- return {ok:true,cost:8,food:2,months:1};
+ log(s,veteran?`${unit.name[0]} began a month of rest and drill at a cost of 8 treasury and 2 food.`:`${unit.name[0]} began a month of training at a cost of 8 treasury and 2 food.`,veteran?`${unit.name[1]}开始一个月休整训练，消耗8国库与2粮食。`:`${unit.name[1]}开始一个月训练，消耗8国库与2粮食。`);
+ return {ok:true,cost:8,food:2,months:1,morale:6,experience:veteran?0:1};
 }
 
 // Retiring levies lowers ongoing pay but leaves a smaller field force. Most
@@ -1233,7 +1235,7 @@ export function tick(s){
   advanceRecon(s);advanceFigures(s,(en,zh)=>log(s,en,zh));
   advanceOffices(s);advanceDevelopment(s,(en,zh)=>log(s,en,zh));advanceReligion(s);economy(s);removeDepletedArmies(s,'food');advanceNaval(s,log);seasonalWaterStress(s);advanceOperationalState(s);removeDepletedArmies(s,'supply');
   const grainDemands=isolatedGrainDemands(s);
-  for(const unit of s.armies.filter(a=>a.trainingRemaining>0)){unit.trainingRemaining--;if(unit.trainingRemaining===0&&unit.men>0){unit.experience=Math.min(5,unit.experience+1);unit.morale=Math.min(100,unit.morale+4);if(unit.owner===s.player)log(s,`${unit.name[0]} completed field training.`,`${unit.name[1]}完成野战训练。`)}}
+  for(const unit of s.armies.filter(a=>a.trainingRemaining>0)){unit.trainingRemaining--;if(unit.trainingRemaining===0&&unit.men>0){const veteran=unit.experience>=5;unit.experience=Math.min(5,unit.experience+1);unit.morale=Math.min(100,unit.morale+4);if(unit.owner===s.player)log(s,veteran?`${unit.name[0]} completed rest and drill.`:`${unit.name[0]} completed field training.`,veteran?`${unit.name[1]}完成休整训练。`:`${unit.name[1]}完成野战训练。`)}}
   const intercepted=new Set();
   for(const a of [...s.armies]){
     if(!a.move||a.move.sea||a.move.remaining>1||intercepted.has(a.id))continue;
