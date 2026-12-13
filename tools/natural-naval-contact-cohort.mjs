@@ -43,7 +43,7 @@ for(const seed of selectedSeeds){
    if(seenReports.has(report.id))continue;seenReports.add(report.id);
    if(report.kind==='battle'){
     navalBattles.push({month,zone:report.zone,participants:report.participants,winner:report.winner});
-    transportDisruptions.push(...(report.transportDisruptions||[]));
+    for(const [fleetId,outcome] of Object.entries(report.transportDisruptions||{}))transportDisruptions.push({month,reportId:report.id,fleetId,...outcome});
    }
   }
  }
