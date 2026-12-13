@@ -25,7 +25,7 @@ import {budgetHtml} from '../budget-ui.js?v=20261213';
 import republicanRoads from '../republican-roads.js?v=20261213';
 import {physicalStyle,earlyTerrainRegions} from './physical-style.js?v=20261213e';
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=20261213a';
-import {physicalLabels} from './physical-labels.js?v=20261213c';
+import {physicalLabels} from './physical-labels.js?v=20261213d';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
 import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=20261213a';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=20261213e';
@@ -218,7 +218,7 @@ document.querySelector('#language').addEventListener('click',()=>setTimeout(upda
 // finishes its new tiles. Dim the intermediate frame until the masks are ready.
 const mapElement=document.querySelector('#map');
 const mapCurtain=document.createElement('div');mapCurtain.id='map-charting';mapCurtain.hidden=true;mapCurtain.setAttribute('role','status');mapCurtain.setAttribute('aria-live','polite');document.body.append(mapCurtain);
-let mapSettled={lng:12.4,lat:43.2,zoom:5.45},mapMoveStart=null,mapChartedAt=0,mapSourceAt=0,mapChartToken=0,mapChartTimer=null;
+let mapSettled={lng:12.4,lat:43.2,zoom:5.45},mapMoveStart=null,mapChartedAt=0,mapSourceAt=0,mapChartToken=0,mapChartTimer=null,mapChartSettleMs=2000;
 function revealChart(){
  clearTimeout(mapChartTimer);
  // A loaded sea-depth tile can leave a one-frame diagonal raster artifact on
@@ -243,8 +243,13 @@ map.on('move',event=>{
  if(!mapMoveStart||mapMoveStart.interactive||event?.originalEvent)return;
  const center=map.getCenter?.();if(!center)return;
  const distance=Math.abs(center.lng-mapMoveStart.lng)+Math.abs(center.lat-mapMoveStart.lat);
- if(distance<2&&Math.abs((map.getZoom?.()||0)-mapMoveStart.zoom)<1.5)return;
+ const zoomChange=Math.abs((map.getZoom?.()||0)-mapMoveStart.zoom);
+ if(distance<1&&zoomChange<.7)return;
  if(!mapCurtain.hidden)return;
+ // A close-sea jump can expose one old overzoomed bathymetry tile for a frame.
+ // Give nearby scripted jumps a short settle; distant jumps still need the
+ // longer coast, relief, river and lake source check.
+ mapChartSettleMs=distance>=2||zoomChange>=1.5?2000:650;
  mapChartedAt=performance.now();mapCurtain.textContent=lang==='zh'?'正在绘制海岸与地形…':'CHARTING COAST AND TERRAIN…';mapCurtain.hidden=false;mapElement.classList.add('charting');
 });
 map.on('sourcedata',event=>{if(event?.sourceId==='land'||event?.sourceId==='ocean'||event?.sourceId==='sea-depth-close'||event?.sourceId?.startsWith('overview-'))mapSourceAt=performance.now()});
@@ -274,7 +279,7 @@ map.on('moveend',()=>{
   const hydroSources=['rivers','lakes','fucino-lake',...(zoom>=8?['garda-lake-detail']:[]),...(zoom>=8.1?['po-river-detail','central-italy-rivers','ariminum-rivers']:[])];
   const hydroReady=hydroSources.every(id=>map.isSourceLoaded?.(id)??true);
   const seaReady=zoom<7.5||(map.isSourceLoaded?.('sea-depth-close')??true);
-  const ready=now-mapChartedAt>=2000&&now-mapSourceAt>=450&&masksReady&&terrainReady&&seaReady&&overviewReady&&hydroReady&&!(map.isMoving?.()??false);
+  const ready=now-mapChartedAt>=mapChartSettleMs&&now-mapSourceAt>=450&&masksReady&&terrainReady&&seaReady&&overviewReady&&hydroReady&&!(map.isMoving?.()??false);
   if(ready||now-mapChartedAt>10000){revealChart();return}
   mapChartTimer=setTimeout(check,150);
  };

@@ -9,6 +9,9 @@ export const physicalLabels=[
  {id:'ligurian',kind:'sea',point:[8.6,43.75],en:'Ligurian Sea',zh:'利古里亚海',minZoom:8.3},
  {id:'ionian',kind:'sea',point:[19.1,37.2],en:'Ionian Sea',zh:'爱奥尼亚海',overviewEn:'IONIVM MARE',minZoom:5.1},
  {id:'aegean',kind:'sea',point:[24.3,36.6],en:'Aegean Sea',zh:'爱琴海',overviewEn:'AEGAEVM MARE',minZoom:5.1},
+ // Strabo distinguishes the Myrtoan waters west of the Cyclades from the
+ // broader Aegean. This name orients close views; it is not a surveyed edge.
+ {id:'myrtoan',kind:'sea',point:[23.9,37.35],en:'Myrtoan Sea',zh:'米尔托翁海',minZoom:7.9,maxZoom:9.5},
  {id:'iberian-peninsula',kind:'land',point:[-4.4,40.0],en:'Iberian Peninsula',zh:'伊比利亚半岛',minZoom:3.6,maxZoom:5.25},
  // Broad geographic captions for the atlas-only view. Their anchors aid
  // orientation; they do not outline faction control or ancient provinces.
