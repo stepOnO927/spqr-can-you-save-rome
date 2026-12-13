@@ -2590,7 +2590,11 @@ test('ancestral rites patronage has a real provincial tradeoff, upkeep, and a pr
  development(adopted,'caesar').slots.culture[0]=idea.id;
  tick(control);tick(adopted);
  for(const [id,delta] of [['roma',1],['egypt',-1]])assert.equal(adopted.regions.find(r=>r.id===id).civicSatisfaction-control.regions.find(r=>r.id===id).civicSatisfaction,delta,id);
- for(const [lang,label] of [['en','Other rites satisfaction / quarter −1'],['zh','异地祭仪满意度 / 季 −1']])assert.match(developmentPanel(s,lang,'idea'),new RegExp(label));
+ for(const [lang,label,risk] of [['en','Other rites satisfaction / quarter −1','Below 30 satisfaction, loyalty also falls each month'],['zh','异地祭仪满意度 / 季 −1','满意度低于30时，忠诚还会逐月下降']]){
+  const panel=developmentPanel(s,lang,'idea');
+  assert.match(panel,new RegExp(label));
+  assert.ok(panel.includes(risk));
+ }
 });
 test('civic exercise trains recruits only in integrated towns and charges upkeep',()=>{
  const idea=IDEAS.find(x=>x.id==='civic-exercise');
