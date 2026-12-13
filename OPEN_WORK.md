@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+The main campaign Terrain raster now uses softened modern Mapzen/AWS elevation bands instead of the former Natural Earth II crop. Four same-page, identical-camera comparisons cover western/eastern overviews, Italy and Chinese phone layout; the full rules, east-map and bilingual grand browser routes pass. This reduces the crumpled relief texture while preserving the GSHHG shore, Political mode and military overlays. The detailed atlas, ancient geography and final art acceptance remain open. See [the current main-map review](docs/main-campaign-soft-height-bands-2026-12-13.md).
+
 The main campaign map's report-stylesheet override left a 97-pixel dark band on a 1440 × 900 screen. Its layout and initial geographic view now fill the available area without stretching coordinates; the phone order bar fits the viewport and the strategic camera survives a desktop/phone resize. This addresses framing, while relief sharpness, ancient geography and whole-map art acceptance remain open. See [the map viewport audit](docs/main-map-full-viewport-layout-2026-12-07.md).
 
 The current player-browser source check opens all 49 distinct Phase XIV external citations after replacing three blocked player links with readable pages and tightening their English/Chinese claims. Browser availability remains time- and network-dependent, and the wider archaeological, visual and balance review stays open. See [the 7 December source access record](docs/phase-xiv-player-browser-source-access-2026-12-07.md).

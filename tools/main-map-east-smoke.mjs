@@ -64,8 +64,8 @@ try{
  assert.equal(await page.locator('[data-map-group="t120"].grand-area').getAttribute('class').then(value=>value.includes('selected')),true,'Eastern territory must remain clickable');
  if(process.env.SPQR_MAIN_EAST_SCREENSHOT)await page.screenshot({path:`${process.env.SPQR_MAIN_EAST_SCREENSHOT}-political.png`});
  await page.locator('#terrain-map').click();
- const terrain=await page.locator('#map-svg image[href*="mediterranean-relief-natural-earth2.webp"]').evaluate(async image=>{const raster=new Image();raster.src=image.href.baseVal;await raster.decode();return [raster.naturalWidth,raster.naturalHeight]});
- assert.ok(terrain[0]>6300&&terrain[1]===2768,'Natural Earth terrain must cover the eastern and southern map');
+ const terrain=await page.locator('#map-svg image[href*="mediterranean-relief-soft-bands.webp"]').evaluate(async image=>{const raster=new Image();raster.src=image.href.baseVal;await raster.decode();return [raster.naturalWidth,raster.naturalHeight]});
+ assert.ok(terrain[0]>6300&&terrain[1]===2768,'Height-band terrain must cover the eastern and southern map');
  if(process.env.SPQR_MAIN_EAST_SCREENSHOT)await page.screenshot({path:`${process.env.SPQR_MAIN_EAST_SCREENSHOT}-terrain.png`});
  await page.locator('#lang').click();
  assert.match(await page.locator('#map-east').innerText(),/西部/);

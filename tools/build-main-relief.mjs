@@ -10,6 +10,8 @@ const scale=Number(process.env.SPQR_RELIEF_SCALE||1);
 if(!Number.isInteger(scale)||scale<1||scale>2)throw Error('SPQR_RELIEF_SCALE must be 1 or 2');
 const format=process.env.SPQR_RELIEF_FORMAT||'png';
 if(!['png','webp'].includes(format)||format==='webp'&&!process.env.SPQR_RELIEF_OUTPUT)throw Error('WebP output needs an explicit .webp path');
+const style=process.env.SPQR_RELIEF_STYLE||'classic';
+if(!['classic','bands','soft-bands'].includes(style))throw Error('SPQR_RELIEF_STYLE must be classic, bands or soft-bands');
 const contourOutput=process.env.SPQR_MAIN_CONTOUR_OUTPUT;
 if(contourOutput&&scale!==2)throw Error('Main-map contours require SPQR_RELIEF_SCALE=2');
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
@@ -23,9 +25,14 @@ page.route('http://spqr.test/**',async route=>{
 });
 try{
  await page.goto('http://spqr.test/generate');
- const result=await page.evaluate(async({scale,format,contourLevels})=>{
+ const result=await page.evaluate(async({scale,format,contourLevels,style})=>{
   const width=Math.round(2400*82/62)*scale,height=Math.round(1300*33/31)*scale,zoom=7,n=2**zoom,values=new Float32Array(width*height),tiles=new Map();let fallbackCount=0;
-  const palette=[[0,[225,214,183]],[100,[211,202,166]],[300,[181,188,151]],[700,[143,164,132]],[1200,[119,143,121]],[1900,[130,139,125]],[2700,[169,168,148]],[3600,[223,218,197]]];
+  const palettes={
+   classic:[[0,[225,214,183]],[100,[211,202,166]],[300,[181,188,151]],[700,[143,164,132]],[1200,[119,143,121]],[1900,[130,139,125]],[2700,[169,168,148]],[3600,[223,218,197]]],
+   bands:[[0,[239,230,210]],[200,[239,230,210]],[260,[228,216,188]],[500,[228,216,188]],[560,[214,198,163]],[900,[214,198,163]],[960,[187,183,155]],[1400,[187,183,155]],[1460,[150,155,134]],[2000,[150,155,134]],[2060,[198,189,164]],[3000,[198,189,164]],[3150,[231,224,202]],[3600,[231,224,202]]],
+   'soft-bands':[[0,[235,225,204]],[180,[235,225,204]],[320,[225,214,187]],[520,[225,214,187]],[720,[202,194,164]],[1000,[202,194,164]],[1240,[174,174,150]],[1640,[174,174,150]],[1900,[154,159,140]],[2400,[154,159,140]],[2800,[202,197,176]],[3600,[228,222,202]]]
+  };
+  const palette=palettes[style];
   const tileFor=async(x,y)=>{
    const key=`${x}/${y}`;if(tiles.has(key))return tiles.get(key);
    let response=await fetch(`/map-lab/terrain/${zoom}/${x}/${y}.png`),fallback=false;
@@ -73,10 +80,10 @@ try{
    const lower=palette[upper-1],high=palette[upper],mix=Math.max(0,Math.min(1,(elevation-lower[0])/(high[0]-lower[0])));
    // Sample a wider slope so individual DEM pixels do not read as crumpled foil
    // at the campaign-map scale. Keep the underlying elevation and coastline.
-   const slopeRadius=4;
+   const slopeRadius=style==='classic'?4:8;
    const west=Math.max(0,smooth[y*width+Math.max(0,x-slopeRadius)]),east=Math.max(0,smooth[y*width+Math.min(width-1,x+slopeRadius)]);
    const north=Math.max(0,smooth[Math.max(0,y-slopeRadius)*width+x]),south=Math.max(0,smooth[Math.min(height-1,y+slopeRadius)*width+x]);
-   const light=Math.max(.88,Math.min(1.07,.98+(west-east)*.00023/slopeRadius+(south-north)*.00018/slopeRadius));
+   const light=style==='classic'?Math.max(.88,Math.min(1.07,.98+(west-east)*.00023/slopeRadius+(south-north)*.00018/slopeRadius)):Math.max(.94,Math.min(1.04,.99+(west-east)*.00016/slopeRadius+(south-north)*.00012/slopeRadius));
    for(let c=0;c<3;c++)pixels[index*4+c]=Math.round((lower[1][c]+(high[1][c]-lower[1][c])*mix)*light);
    pixels[index*4+3]=255;
   }
@@ -125,7 +132,7 @@ try{
    }
   }
   return {image:canvas.toDataURL(`image/${format}`,format==='webp'?.92:undefined).split(',')[1],tiles:required.size,fallbacks:fallbackCount,contours};
- },{scale,format,contourLevels:contourOutput?[800,1600,2400]:[]});
+ },{scale,format,style,contourLevels:contourOutput?[800,1600,2400]:[]});
  const file=process.env.SPQR_RELIEF_OUTPUT?resolve(root,process.env.SPQR_RELIEF_OUTPUT):resolve(root,'assets/mediterranean-relief-main.png');
  await writeFile(file,Buffer.from(result.image,'base64'));
  console.log(`Wrote ${file} from ${result.tiles} bundled zoom-7 DEM tiles (${result.fallbacks} used zoom-6 parents).`);
