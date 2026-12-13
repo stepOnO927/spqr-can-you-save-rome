@@ -20,6 +20,20 @@ import {afterActionHtml,intelligenceHtml} from '../recon-ui.js';
 import {assessment} from '../reconnaissance.js';
 import {budgetHtml} from '../budget-ui.js';
 
+test('research cards show the remaining wartime treasury runway after paying the fee',()=>{
+ const s=newGrandGame('caesar');
+ const cash=s.factions.caesar.treasury,monthly=nationalBudget(s,'caesar').projectedNet;
+ const fee=researchTerms(s,'caesar','material','water-control').cost;
+ assert.ok(monthly<0&&cash>=fee);
+ const months=Math.ceil((cash-fee)/-monthly);
+ const en=developmentPanel(s,'en','material'),zh=developmentPanel(s,'zh','material');
+ assert.match(en,new RegExp(`Treasury after research fee[^<]*${cash-fee}¤[^<]*about[^<]*${months} months`));
+ assert.match(zh,new RegExp(`扣除研究费后国库[^<]*${cash-fee}¤[^<]*约可维持[^<]*${months}个月`));
+ assert.equal(s.factions.caesar.treasury,cash,'forecast must not spend the fee');
+ assert.equal(researchInnovation(s,'caesar','material','water-control').ok,true);
+ assert.equal(s.factions.caesar.treasury,cash-fee,'the displayed post-fee treasury must match the actual order');
+});
+
 test('maritime trade cards state their destination and hull cap in both languages',()=>{
  const s=newGrandGame('senate');
  for(const [lang,ideaText,materialText] of [
