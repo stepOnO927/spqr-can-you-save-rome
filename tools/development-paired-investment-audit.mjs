@@ -37,7 +37,8 @@ function invest(state,month,actions){
 
 function snapshot(state,month){
  const f=state.factions.senate,d=state.development.senate;
- return {month,treasury:f.treasury,monthlyBudget:nationalBudget(state,'senate').projectedNet,stability:f.stability,territories:state.regions.filter(region=>region.owner==='senate').length,buildings:state.regions.filter(region=>region.owner==='senate').reduce((n,region)=>n+region.buildings.length,0),knownIdeas:d.knownIdeas.length,activeIdeas:Object.values(d.slots).flat().filter(Boolean).length,slots:Object.values(d.slots).reduce((n,row)=>n+row.length,0),fieldTroops:state.armies.filter(army=>army.owner==='senate').reduce((n,army)=>n+army.men,0),civilWar:state.wars.some(war=>war.includes('caesar')&&war.includes('senate')),campaignOutcome:state.campaignOutcome?.kind||null};
+ const budget=nationalBudget(state,'senate'),activeIds=Object.values(d.slots).flat().filter(Boolean);
+ return {month,treasury:f.treasury,monthlyBudget:budget.projectedNet,stability:f.stability,stabilityFlow:budget.stability,territories:state.regions.filter(region=>region.owner==='senate').length,buildings:state.regions.filter(region=>region.owner==='senate').reduce((n,region)=>n+region.buildings.length,0),knownIdeas:d.knownIdeas.length,activeIdeas:activeIds.length,activeIds,slots:Object.values(d.slots).reduce((n,row)=>n+row.length,0),fieldTroops:state.armies.filter(army=>army.owner==='senate').reduce((n,army)=>n+army.men,0),civilWar:state.wars.some(war=>war.includes('caesar')&&war.includes('senate')),campaignOutcome:state.campaignOutcome?.kind||null};
 }
 
 for(const seed of seeds){

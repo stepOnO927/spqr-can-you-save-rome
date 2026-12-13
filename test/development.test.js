@@ -1024,14 +1024,18 @@ test('a peaceful AI avoids and retires central strain where outside-culture loya
  const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
  const foreign=fresh.regions.find(r=>r.id==='t118');foreign.culture='hellenic';foreign.loyalty=50;
  court.treasury=200;plans.knownIdeas.push('central-administration','cultural-accommodation');plans.slots.culture[0]='cultural-accommodation';
+ fresh.month=3;
  assert.equal(nationalBudget(fresh,'parthia').stability,1);
+ fresh.month=1;
  aiTurn(fresh,'parthia');
  assert.notEqual(plans.adoption?.ideaId,'central-administration','annual strain in a vulnerable foreign region is not made safe by national stability');
 
  const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'parthia'),oldCourt=old.factions.parthia;
  oldPlans.adoption=null;oldPlans.slots.government[0]='central-administration';oldCourt.stability=78;oldCourt.treasury=60;
  const home=old.regions.find(r=>r.id==='parthia');home.loyalty=50;
+ old.month=3;
  assert.equal(nationalBudget(old,'parthia').stability,1);
+ old.month=1;
  aiTurn(old,'parthia');
  assert.equal(oldPlans.adoption?.old,'central-administration');
  tick(old);tick(old);
@@ -1248,6 +1252,56 @@ test('cultural accommodation aids administered foreign provinces only after adop
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
  assert.equal(activeEffects(restored,'senate').culturalAccommodation,1);
  assert.equal(restored.regions.find(r=>r.id===eligible.id).civicSatisfaction,eligible.civicSatisfaction);
+});
+
+test('cultural accommodation cannot create national stability without an integrated foreign province',()=>{
+ const setup=()=>{
+  const s=newGrandGame('senate');s.wars=[];s.month=2;s.factions.senate.stability=60;s.factions.senate.treasury=500;
+  for(const region of s.regions.filter(r=>r.owner==='senate'&&r.culture!=='roman-local'))region.integration=30;
+  development(s,'senate').knownIdeas.push('cultural-accommodation');
+  development(s,'senate').slots.culture[0]='cultural-accommodation';
+  return s;
+ };
+ let active=setup(),control=upgradeSave(structuredClone(active));development(control,'senate').slots.culture[0]=null;
+ active.month=control.month=3;
+ assert.equal(nationalBudget(active,'senate').stability,nationalBudget(control,'senate').stability);
+ active.month=control.month=2;
+ tick(active);tick(control);
+ assert.equal(active.factions.senate.stability,control.factions.senate.stability);
+ const eligible=active.regions.find(r=>r.owner==='senate'&&r.culture!=='roman-local');
+ active=setup();active.regions.find(r=>r.id===eligible.id).integration=60;
+ control=upgradeSave(structuredClone(active));development(control,'senate').slots.culture[0]=null;
+ active.month=control.month=3;
+ assert.equal(nationalBudget(active,'senate').stability,nationalBudget(control,'senate').stability+1);
+ active.month=control.month=2;
+ tick(active);tick(control);
+ assert.equal(active.factions.senate.stability,control.factions.senate.stability+1);
+ assert.equal(active.regions.find(r=>r.id===eligible.id).civicSatisfaction,control.regions.find(r=>r.id===eligible.id).civicSatisfaction+1);
+ active=setup();active.regions.find(r=>r.id===eligible.id).integration=60;active.factions.senate.stability=80;
+ control=upgradeSave(structuredClone(active));development(control,'senate').slots.culture[0]=null;
+ active.month=control.month=3;
+ assert.equal(nationalBudget(active,'senate').stability,nationalBudget(control,'senate').stability);
+ assert.match(ideasPanel(active,'en'),/different-culture territory at integration ≥45 and stability below 80/);
+ assert.match(ideasPanel(active,'zh'),/融合度≥45的己方异文化领土，且国家稳定度低于80/);
+});
+
+test('civic education gives bounded quarterly stability while retaining its paid research benefit',()=>{
+ const s=newGrandGame('senate');s.wars=[];s.factions.senate.stability=60;
+ development(s,'senate').knownIdeas.push('civic-education');development(s,'senate').slots.culture[0]='civic-education';
+ const control=upgradeSave(structuredClone(s));development(control,'senate').slots.culture[0]=null;
+ for(const month of [2,3]){
+  s.month=month;control.month=month;
+  assert.equal(nationalBudget(s,'senate').stability,nationalBudget(control,'senate').stability+(month===3?1:0));
+ }
+ s.month=3;control.month=3;s.factions.senate.stability=80;control.factions.senate.stability=80;
+ assert.equal(nationalBudget(s,'senate').stability,nationalBudget(control,'senate').stability);
+ assert.equal(nationalBudget(s,'senate').ideaUpkeep,nationalBudget(control,'senate').ideaUpkeep+2);
+ assert.equal(researchTerms(s,'senate','material','roadmaking').cost,researchTerms(control,'senate','material','roadmaking').cost-2);
+ s.month=control.month=2;s.factions.senate.stability=control.factions.senate.stability=60;
+ tick(s);tick(control);
+ assert.equal(s.factions.senate.stability,control.factions.senate.stability+1);
+ assert.match(ideasPanel(s,'en'),/When national stability is below 80: stability \/ quarter \+1/);
+ assert.match(ideasPanel(s,'zh'),/国家稳定度低于 80 时：稳定度 \/ 季 \+1/);
 });
 
 test('Parthian arrow trains need adoption and supplied local plains to affect real combat',()=>{

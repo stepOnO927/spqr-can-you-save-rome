@@ -70,6 +70,8 @@ try{
   assert.match(await page.locator('.dev-tree').textContent(),/希腊西部阿利齐亚附近保存有古代石坝.*建造年代有争议/s);
   assert.match(await page.locator('.dev-tree').textContent(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
   await page.locator('[data-dev-branch="idea"]').click();
+  assert.match(await page.locator('#tech-cultural-accommodation').textContent(),/有融合度≥45的己方异文化领土，且国家稳定度低于80时：稳定度 \/ 季 \+1/);
+  assert.match(await page.locator('#tech-civic-education').textContent(),/国家稳定度低于 80 时：稳定度 \/ 季 \+1/);
   assert.match(await page.locator('#tech-ancestral-rites .dev-card-body').textContent(),/限制未经公认的新神或外来神的私人崇拜/);
   if(width<700){
     await page.locator('#tech-ancestral-rites .dev-node-toggle').click();
@@ -93,6 +95,8 @@ try{
   assert.match(await refitCard.textContent(),/new ships built and old ones repaired/);
   assert.match(await refitCard.textContent(),/Active fleet at a shipyard with 3 treasury and 1 timber/);
   assert.match(await page.locator('.dev-tree').textContent(),/Planned merchant cargo into an owned port \+1 per shipment \(maximum 4 per merchant ship\)/);
+  assert.match(await page.locator('#tech-cultural-accommodation').textContent(),/With an owned different-culture territory at integration ≥45 and stability below 80: stability \/ quarter \+1/);
+  assert.match(await page.locator('#tech-civic-education').textContent(),/When national stability is below 80: stability \/ quarter \+1/);
   assert.match(await page.locator('.dev-tree').textContent(),/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); sighting error narrows from ±2 to ±1 ships/);
   assert.match(await page.locator('.dev-tree').textContent(),/Merchant shipment into an owned port: route security \+8 points \(maximum 100\)/);
   assert.match(await page.locator('.dev-tree').textContent(),/Merchant shipment into an owned port: route security \+10 points \(maximum 100\)/);

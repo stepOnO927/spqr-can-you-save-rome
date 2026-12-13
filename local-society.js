@@ -1,6 +1,8 @@
 import {grandAdjacent} from './grand-operations.js';
 import {localBuildingEffects} from './development.js?v=20261213';
 
+export const HOME_CULTURE={caesar:'roman-local',senate:'roman-local',egypt:'egypt',galatia:'galatia',bosporus:'bosporus',parthia:'parthia',armenia:'armenia',numidia:'north-african',mauretania:'north-african'};
+
 const traditionFor=owner=>({caesar:'roman-cults',senate:'roman-cults',egypt:'egyptian-cults',galatia:'local-cults',bosporus:'hellenic-cults',parthia:'local-cults',armenia:'local-cults',numidia:'local-cults',mauretania:'local-cults'})[owner]||'local-cults';
 export const productiveEstateRegion=region=>['plain','hills'].includes(region.terrain)&&region.food>=2;
 export const estateLaborActive=(state,owner)=>state.development?.[owner]?.slots?.economy?.includes('estate-labor-control')||false;
