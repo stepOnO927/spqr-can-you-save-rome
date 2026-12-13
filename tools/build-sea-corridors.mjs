@@ -87,7 +87,10 @@ function simplify(path){
 const sites=Object.fromEntries(GRAND_SITES.map(site=>[site.id,site]));
 const rebuild=process.argv.includes('--rebuild'),only=process.argv.slice(2).find(arg=>!arg.startsWith('--'));
 const forceKeys=new Set((process.argv.find(arg=>arg.startsWith('--force='))||'').slice('--force='.length).split(',').filter(Boolean));
-const fixes=rebuild?{}:{...existing},failures=[];
+// The Baetis route follows a sourced inland river and a schematic lower
+// estuary. The open-sea grid cannot regenerate this named river approach.
+const preservedRiverKeys=new Set(['t062:t109']);
+const fixes=rebuild?Object.fromEntries(Object.entries(existing).filter(([key])=>preservedRiverKeys.has(key))):{...existing},failures=[];
 for(const [a,b] of GRAND_ROUTES.filter(route=>route[2]==='sea')){
  if(only&&a!==only)continue;
  if(fixes[[a,b].sort().join(':')]&&!forceKeys.has([a,b].sort().join(':')))continue;

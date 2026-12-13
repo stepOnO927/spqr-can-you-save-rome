@@ -1922,7 +1922,7 @@ test('AI takes an available land route instead of stalling at a sea link without
 
 test('new Adriatic harbor crossing requires transports and carries an army through a saved campaign',()=>{
  let s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
- assert.equal(GRAND_ROUTES.filter(route=>route[2]==='sea').length,43);
+ assert.equal(GRAND_ROUTES.filter(route=>route[2]==='sea').length,44);
  const crossing=GRAND_ROUTES.find(route=>route.slice(0,2).includes('t013')&&route.slice(0,2).includes('t072'));
  assert.equal(crossing?.[2],'sea');assert.ok(crossing[3].distance>=150);
  assert.equal(crossing[3].mountain,false,'hilly ports do not make the water corridor a mountain pass');
@@ -2021,6 +2021,28 @@ test('Pelusium uses a transport-gated Pelusiac approach and lands after save rel
  for(let month=0;month<9&&s.armies.find(a=>a.id==='egyptguard').move;month++)tick(s);
  assert.equal(s.armies.find(a=>a.id==='egyptguard').region,'t091');
  assert.equal(s.naval.fleets.find(f=>f.id==='egypt-grain').port,'t091');
+});
+test('Hispalis uses a transport-gated Baetis approach and lands after save reload',()=>{
+ let s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ const crossing=GRAND_ROUTES.find(route=>route[2]==='sea'&&route.slice(0,2).includes('t062')&&route.slice(0,2).includes('t109'));
+ assert.ok(crossing?.[3].waypoints?.length>10);
+ assert.equal(crossing[3].ancientRiverApproach,'Baetis');
+ assert.ok(crossing[3].distance>=200&&crossing[3].distance<230);
+ assert.ok(GRAND_ROUTES.some(route=>route[2]!=='sea'&&route.slice(0,2).includes('t062')&&route.slice(0,2).includes('t063')));
+ unit.region='t062';unit.men=5200;
+ for(const id of ['t062','t109'])s.regions.find(r=>r.id===id).owner='senate';
+ for(const id of ['t063','t064'])s.regions.find(r=>r.id===id).owner='egypt';
+ fleet.port='t062';fleet.zone=portZone('t062');fleet.ships.transport=0;
+ assert.deepEqual(previewMarch(s,unit.id,'t109'),{ok:false,reason:'transport-capacity',required:5200,available:0});
+ fleet.ships.transport=2;
+ const plan=previewMarch(s,unit.id,'t109');
+ assert.equal(plan.sea,true);
+ assert.equal(plan.path[0].ancientRiverApproach,'Baetis');
+ assert.equal(moveArmy(s,unit.id,'t109').ok,true);
+ s=upgradeSave(structuredClone(s));
+ for(let month=0;month<8&&s.armies.find(a=>a.id==='italy').move;month++)tick(s);
+ assert.equal(s.armies.find(a=>a.id==='italy').region,'t109');
+ assert.equal(s.naval.fleets.find(f=>f.id==='senate-adriatic').port,'t109');
 });
 test('Ostia to Utica has a transport-gated sea crossing that survives a voyage save',()=>{
  let s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
