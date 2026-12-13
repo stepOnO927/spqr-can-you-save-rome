@@ -33,16 +33,15 @@ const rosetta=rivers.features.find(feature=>feature.properties.name==='Rosetta B
 const damietta=rivers.features.find(feature=>feature.properties.name==='Damietta Branch').geometry.coordinates;
 const nileDelta={type:'Feature',properties:{name:'Nile Delta (approximate)'},geometry:{type:'Polygon',coordinates:[[...rosetta,...damietta.slice().reverse(),rosetta[0]]]}};
 
-// Wider transitions preserve local height classes without hard-edged patches.
-// These bands depict modern elevation, not reconstructed ancient land cover.
-const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#eee1c2',0,'#eadbb8',100,'#e0d1a9',200,'#c9c39a',350,'#aeb58c',600,'#91a17b',900,'#7d906f',1300,'#827d68',1800,'#9f967e',2600,'#c1b49a'];
+// Close cameras use a restrained hypsometric atlas key. Narrow transitions
+// delineate broad modern elevation classes instead of blending each DEM pixel
+// into a fuzzy green relief wash. The high summits return to pale stone.
+const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#eee4cc',0,'#eee4cc',200,'#eee4cc',260,'#e6ddc0',500,'#e6ddc0',560,'#c9c8aa',900,'#c9c8aa',960,'#a6aa94',1400,'#a6aa94',1460,'#8c917d',2000,'#8c917d',2060,'#c9c1aa',3000,'#c9c1aa'];
 const localElevationPalette=closeElevationPalette;
 // Around the Nile Delta the local DEM changes mostly within 0–50 m. Use
 // narrower earth-tone intervals there so real low relief remains legible.
 const egyptElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8ddb9',0,'#e3d9b6',10,'#dfd0aa',25,'#d7c399',50,'#cbb288',100,'#bea178',300,'#aa8d6c',700,'#887866',1200,'#69796f',1800,'#8b9384',2600,'#b9b8a5',3500,'#e4dfcc'];
-// A continuous regional ramp lets the hillshade show ridges without the
-// abrupt elevation steps creating a crumpled, patchwork surface.
-const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8dcbb',0,'#e7dbb9',200,'#ded3af',450,'#cbc9a9',800,'#aeb39d',1200,'#999e8c',1800,'#928f7e',2600,'#bfb9a5',3500,'#e4ddc9'];
+const regionalElevationPalette=closeElevationPalette;
 const terrainAttribution='Elevation: Mapzen Terrain Tiles; EU-funded Copernicus EU-DEM; NOAA NCEI ETOPO1; USGS SRTM and GMTED2010';
 const euHydroAttribution="Modern Po, Tiber, Arno and Garda: European Union's Copernicus Land Monitoring Service information, EU-Hydro v1.3, DOI 10.2909/393359a7-7ebd-4a52-80ac-1a18d5f3db9c; adapted crops";
 
