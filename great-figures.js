@@ -13,7 +13,13 @@ export function initializeFigures(state){
  state.greatFigures||={assignments:{},journeys:[],invitations:[]};
  const records=state.greatFigures;
  records.assignments||={};records.journeys||=[];records.invitations||=[];
- for(const owner of Object.keys(state.factions))records.assignments[owner]||={};
+ for(const owner of Object.keys(state.factions)){
+  records.assignments[owner]||={};
+  if(state.world?.characters)for(const [role,id] of Object.entries(records.assignments[owner])){
+   const person=state.world.characters[id];
+   if(!person||person.alive===false||person.faction!==owner)delete records.assignments[owner][role];
+  }
+ }
  return records;
 }
 const roleFor=id=>Object.keys(FIGURE_ROLES).find(role=>FIGURE_ROLES[role].candidates.includes(id));

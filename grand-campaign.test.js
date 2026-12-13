@@ -4,7 +4,7 @@ import {GRAND_SITES,GRAND_ROUTES,GRAND_GROUPS,grandRouteCoordinates} from './gra
 import {newGame,newGrandGame,convertToGrandMap,upgradeSave,previewMarch,moveArmy,tick,aiTurn,recruitFigure,researchInnovation,setReligiousPolicy,portZone,nationalBudget,seizeAerarium} from './engine.js';
 import {budgetHtml} from './budget-ui.js';
 import {grandAdjacent,armySupply,encircled,holdPosition,strategicRetreat,flankFactor,navalCapacity,availableNavalLift,canEmbark,supplyBottlenecks} from './grand-operations.js';
-import {advanceFigures,figureActive} from './great-figures.js';
+import {advanceFigures,figureActive,figureStatus} from './great-figures.js';
 import {MATERIALS,researchTerms} from './development.js';
 import {faithSatisfaction,advanceDemography,advanceReligion,religionPanel} from './local-society.js';
 import {advanceRecon} from './reconnaissance.js';
@@ -200,6 +200,29 @@ test('AI probes a contested border using only local reports before a cash-starve
 });
 test('historical engineer travels before construction bonus and faith affects local society',()=>{
  const s=newGrandGame('caesar'),offer=recruitFigure(s,'caesar','mamurra');assert.equal(offer.ok,true);assert.equal(figureActive(s,'caesar','engineer'),false);for(let i=0;i<offer.months;i++)advanceFigures(s);assert.equal(figureActive(s,'caesar','engineer'),true);const region=s.regions.find(r=>r.id==='egypt');region.owner='caesar';region.integration=30;s.month=3;assert.equal(faithSatisfaction(s,region),-1);s.development.caesar.slots.culture[0]='cultural-accommodation';assert.equal(faithSatisfaction(s,region),-1);const origin=s.regions.find(r=>r.id==='cisalpine'),neighbor=s.regions.find(r=>r.id==='t005');neighbor.owner='caesar';origin.civicSatisfaction=20;neighbor.civicSatisfaction=80;const before=origin.population;advanceDemography(s);assert.ok(origin.population<before)
+});
+test('a dead historical specialist frees the role for a paid replacement after reload',()=>{
+ let s=newGrandGame('senate');
+ const first=recruitFigure(s,'senate','labienus');assert.equal(first.ok,true);
+ for(let i=0;i<first.months;i++)advanceFigures(s);
+ assert.equal(figureActive(s,'senate','military'),true);
+ s.world.characters.antony.faction='senate';
+ s.world.characters.labienus.missing=true;
+ assert.equal(figureStatus(s,'senate','antony').reason,'assigned','temporary absence reserves the role');
+ s.world.characters.labienus.missing=false;
+ s.world.characters.labienus.alive=false;
+ s=upgradeSave(structuredClone(s));
+ assert.equal(figureStatus(s,'senate','antony').ok,true);
+ assert.equal(s.greatFigures.assignments.senate.military,undefined);
+ const treasury=s.factions.senate.treasury,second=recruitFigure(s,'senate','antony');
+ assert.equal(second.ok,true);assert.equal(s.factions.senate.treasury,treasury-20);
+ for(let i=0;i<second.months;i++)advanceFigures(s);
+ assert.equal(figureActive(s,'senate','military'),true);
+ assert.equal(s.greatFigures.assignments.senate.military,'antony');
+ assert.equal(figureStatus(s,'senate','antony').reason,'assigned');
+ s=upgradeSave(structuredClone(s));
+ assert.equal(s.greatFigures.assignments.senate.military,'antony');
+ assert.equal(figureActive(s,'senate','military'),true);
 });
 test('foreign historical specialist answers before paid travel, survives reload and changes real research',()=>{
  let s=newGrandGame('egypt');s.relations['egypt:senate']=60;s.factions.egypt.treasury=300;s.seed=1;

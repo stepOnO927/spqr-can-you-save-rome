@@ -3,7 +3,8 @@ import {newGrandGame,tick,upgradeSave,nationalBudget,researchInnovation,adoptIde
 import {ideaAdoptionPlan,researchTerms} from '../development.js';
 
 // An Egyptian player route with paid projects and recurring obligations. The
-// comparator receives the same seed and AI decisions but no player orders.
+// comparator receives the same seed and opening state but no player orders;
+// later AI decisions can diverge as each campaign develops.
 const seeds=(process.env.SPQR_EGYPT_CIVIC_SEEDS||'101,503,2027').split(',').map(Number);
 const months=Number(process.env.SPQR_EGYPT_CIVIC_MONTHS||120);
 assert.ok(seeds.length&&seeds.every(Number.isSafeInteger)&&months>=120&&months<=240);
