@@ -1,7 +1,7 @@
 // Small interpretive drawings for the 49 BCE development catalog.
 // These are original game illustrations, not depictions of archaeological finds.
 const drawings={
- 'roadmaking':'M8 53L24 10h16l16 43zM21 20h22M17 31h30M12 43h40M32 10v10m6 0v11m-13 0v12m15 0v10',
+ 'roadmaking':'M8 53L24 10h16l16 43zM22 20l19 1M18 30l28 1M14 42l36 1M32 11l-3 9m5 1-5 9m-4 1-7 11m21-11 5 11m-16 1-2 10m20-10 2 10',
  'water-control':'M8 15h48M16 15v23q0 12 16 12t16-12V15M7 39q7-6 14 0t14 0t14 0t14 0',
  'barracks-design':'M8 49h48M13 49V24l19-12 19 12v25M23 49V31h18v18M10 24l22-14 22 14',
  'stone-fortification':'M7 50h50M11 46l5-7h32l5 7M15 39V23l4-6 4 6v16m18 0V23l4-6 4 6v16M27 39V20h10v19M25 20h14M30 20v-8h4v8M8 55l8 4 8-4 8 4 8-4 8 4 8-4',
@@ -19,7 +19,7 @@ const drawings={
  'siege-machinery':'M9 49h46M14 49V22h36v27M14 29h36M23 22V11h18v11M27 49V36h10v13M9 12l8 8',
  'metalworking':'M10 39h44l-9 9H19zM18 39V26h28v13M28 26l-8-14m8 0 8 14m7-15-6 15M15 52h34',
  'craft-workshops':'M8 50h48M14 50V18h36v32M14 26h36M20 40l12-13 12 13M32 27v22M11 18l21-9 21 9',
- 'grain-processing':'M13 48h38M21 48V27h22v21M24 27l8-17 8 17M19 33h26M27 38a5 5 0 1 0 10 0 5 5 0 1 0-10 0',
+ 'grain-processing':'M9 53h46M16 46h32l-4 7H20zM20 37h24v9H20zM23 18h18l4 19H19zM25 25h14M32 18v-8m8 16h14m-3-4v8M16 46q16-5 32 0',
  'stone-inscription':'M16 54V13h32v41M21 19h22M21 28h22M21 37h15M21 45h20M10 54h44',
  'road-milestones':'M8 52h48M19 52V21q0-9 13-9t13 9v31M24 28h16M24 37h16M27 45h10',
  'public-square-planning':'M8 53h48M12 17h40v32H12zM19 24h26v18H19zM24 17v7m8-7v7m8-7v7M24 42v7m8-7v7m8-7v7M12 28h7m-7 8h7m26-8h7m-7 8h7M23 33h18',

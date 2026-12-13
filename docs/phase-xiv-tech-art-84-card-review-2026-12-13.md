@@ -1,0 +1,11 @@
+# Phase XIV 84-card illustration pass, 13 December 2026
+
+`node tools/development-art-contact-sheet.mjs` renders all 34 material and 50 national-idea diagrams at the same 90-pixel size used by the existing building sheet. I inspected [materials](images/phase-xiv-development-art-materials-2026-12-13.png), [ideas 1–25](images/phase-xiv-development-art-ideas-a-2026-12-13.png) and [ideas 26–50](images/phase-xiv-development-art-ideas-b-2026-12-13.png) against their English and Chinese card names. I also rerendered the [33 constructible buildings](images/phase-xiv-building-art-2026-12-13.png) because they share diagrams with their research nodes.
+
+Two material drawings were misleading at this size. Road Building's evenly spaced transverse lines still suggested a track. The drawing now has uneven stone courses and staggered joints without continuous inner rails. Grain Processing's old tall frame and wheel read more like lifting machinery than a mill. It now shows a schematic upper and lower grinding body with a handle. This is original vector game art, not a tracing of an excavated object.
+
+The [Appia Antica archaeological park](https://www.parcoarcheologicoappiaantica.it/il-parco/storia/lappia-ieri/regina-viarum/) dates the road's foundation to 312 BCE and explains that surfacing differed along the route; the card's paving pattern does not claim every 49 BCE road was laid in that form. [Cato, *On Agriculture* 10–11](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Cato/De_Agricultura/A%2A.html) lists donkey and hand mills as estate equipment. It does not document the precise design of the drawing or a new invention in 49 BCE. The existing bilingual card text keeps that boundary.
+
+The remaining 82 diagrams have identifiable subjects or abstract institutional marks at this inspection scale. That is a visual subject pass, not archaeological authentication or final art approval. Long-campaign balance and the historical fit of every picture remain open.
+
+Verification on this change: all 155 development rules, the actual bilingual 1440/390-pixel building-reference browser route, and the Legacy Library purchase and card route passed. The full Phase XIV browser route completed all 45 campaign/atlas page visits and passed research, adoption, construction, knowledge agreements and consent-based trade in both languages.
