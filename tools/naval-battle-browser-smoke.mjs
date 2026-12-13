@@ -28,6 +28,12 @@ for(const [lang,expected] of [['en',/Friendly warship maneuver/],['zh',/己方�
  assert.match(text,lang==='zh'?/战前己方状态.*补给.*士气.*水手.*船况/:/Friendly condition before battle.*Supply.*Morale.*Crew.*Hull/);
  assert.match(text,lang==='zh'?/这些数值不能单独保证胜负/:/no single factor guarantees the result/);
 }
+const retired=structuredClone(s);retired.naval.fleets=retired.naval.fleets.filter(f=>f.id!==own.id);
+for(const [language,heading] of [['en',/NAVAL BATTLE/],['zh',/海战/]]){
+ await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'reports'})},{state:retired,language});
+ const text=await page.locator('.naval-content').innerText();assert.match(text,heading);
+ assert.match(text,language==='zh'?/战前己方状态.*己方水手伤亡.*沉船/s:/Friendly condition before battle.*Friendly sailor casualties.*Ships sunk/s);
+}
 const old=structuredClone(s);delete old.naval.reports.find(r=>r.kind==='battle').maneuver;
 await page.evaluate(async state=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:'en',root:document.querySelector('#root'),section:'reports',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},old);
 assert.doesNotMatch(await page.locator('.naval-content').innerText(),/Friendly warship maneuver/);

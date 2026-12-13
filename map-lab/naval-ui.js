@@ -99,6 +99,13 @@ function enemyLossHtml(report,owner,zh){
  if(!valid(observed?.ships)||!valid(observed?.sailors))return `<p>${zh?'敌方损失未经证实；旧战报没有可用的目击估计。':'Enemy losses are unconfirmed; this older report has no usable observation.'}</p>`;
  return `<p>${zh?'敌舰损失目击估计':'Observed enemy ship losses'}: ${quantity(observed.ships[0])}–${quantity(observed.ships[1])} · ${zh?'敌方水手伤亡估计':'Estimated enemy sailor casualties'}: ${quantity(observed.sailors[0])}–${quantity(observed.sailors[1])}</p><p>${zh?'这些是战后目击的概略范围；确切敌情仍未知。':'These are approximate post-battle observations; exact enemy losses remain unknown.'}</p>`;
 }
+function ownBattleIds(report,owner,activeFleets){
+ // Reports outlive merged and retired fleets. Prefer the battle-time owner;
+ // old reports without snapshots can still use an active fleet as fallback.
+ return (report.participants||[]).filter(id=>report.snapshots?.[id]
+  ? report.snapshots[id].owner===owner
+  : activeFleets.some(f=>f.id===id));
+}
 function battleFactorsHtml(report,ownIds,zh){
  const parts=[];
  for(const id of ownIds){
@@ -255,7 +262,7 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
   }).join(''));
  }
  if(selected==='reports'){
-  const visible=s.naval.reports.filter(r=>r.kind==='battle'&&r.participants.some(id=>own.some(f=>f.id===id))||r.owner===s.player||r.raider===s.player||r.kind==='scandal'&&r.victims?.includes(s.player)||['harbor-congestion','merchant-dispute','merchant-dispute-settled'].includes(r.kind)&&r.seller===s.player||r.kind==='navigation-delay'&&[r.seller,r.vesselOwner].includes(s.player)).slice(0,20);
+  const visible=s.naval.reports.filter(r=>r.kind==='battle'&&ownBattleIds(r,s.player,own).length||r.owner===s.player||r.raider===s.player||r.kind==='scandal'&&r.victims?.includes(s.player)||['harbor-congestion','merchant-dispute','merchant-dispute-settled'].includes(r.kind)&&r.seller===s.player||r.kind==='navigation-delay'&&[r.seller,r.vesselOwner].includes(s.player)).slice(0,20);
   content.innerHTML=visible.map(r=>{
    if(r.kind==='station-ended'){
     const fleet=esc(n(r.fleetName||[r.fleetId,r.fleetId],zh)),mission=esc(n(orders[r.mission]||[r.mission,r.mission],zh));
@@ -286,7 +293,7 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
    }
    if(r.kind==='mutiny'&&r.cargo)return `<article class="naval-card"><h3>${zh?'海军哗变':'NAVAL MUTINY'} · ${campaignDate(r.year,r.month,zh)}</h3><p>${esc(n(zone(r.zone)?.name,zh))} · ${zh?'船上粮食':'Food aboard'} ${quantity(r.cargo)}. ${r.returnPort?(zh?`补给任务取消；粮食随舰队返往${esc(siteName(s,r.returnPort,zh))}，抵港后入库。`:`Supply order canceled; the food is returning aboard the fleet to ${esc(siteName(s,r.returnPort,zh))} and will be restored on arrival.`):(zh?'没有可抵达的友方港口，粮食损失。':'No friendly harbor was reachable; the food was lost.')}</p></article>`;
    if(r.kind!=='battle')return `<article class="naval-card"><h3>${esc(n(({ 'pirate-raid':['Pirate raid','海盗袭击'],'trade-raid':['Trade raid','商路袭扰'],'trade-incident':['Neutral cargo incident','中立货物外交事件'],'pirate-clash':['Pirate clash','海盗交战'],scandal:['Diplomatic scandal','外交丑闻'],storm:['Storm damage','风暴损伤'],mutiny:['Naval mutiny','海军哗变'],'supply-delivery':['Army supplies delivered','陆军补给抵港'],'supply-blocked':['Supply convoy blocked','补给船受阻'],'supply-loss':['Supply cargo lost','补给货物损失'],'supply-return':['Supply cargo returned','补给货物返航'],'wagon-delivery':['Wagon supplies delivered','粮车补给送达'],'wagon-loss':['Wagon supplies lost','粮车补给损失']})[r.kind]||[r.kind,r.kind],zh))} · ${campaignDate(r.year,r.month,zh)}</h3><p>${esc(n(zone(r.zone)?.name,zh))}${r.port?` · ${esc(siteName(s,r.port,zh))}`:''}${r.to?` → ${esc(siteName(s,r.to,zh))}`:''}${r.cargo!=null?` · ${zh?'粮食':'Food'} ${quantity(r.cargo)}`:''}${['trade-raid','pirate-raid','trade-incident'].includes(r.kind)?` · ${zh?'夺得货物':'Cargo seized'} ${quantity(r.captured)} ${esc(n(goods[r.good]||[r.good,r.good],zh))}`:''}${r.recovered?` · ${zh?'收回货物':'Cargo recovered'} ${quantity(r.recovered.amount)} ${esc(n(goods[r.recovered.good]||[r.recovered.good,r.recovered.good],zh))}`:''}</p>${pirateClashHtml(r,zh)}${r.transportDisruptions?transportDisruptionHtml(s,r,Object.keys(r.transportDisruptions).filter(id=>own.some(f=>f.id===id)),zh):''}</article>`;
-   const ownIds=r.participants.filter(id=>own.some(f=>f.id===id)),snapshot=ownIds.map(id=>r.snapshots?.[id]).find(Boolean),ownLoss=ownIds.reduce((v,id)=>v+(r.losses[id]?.sailors||0),0),ownShips=ownIds.reduce((v,id)=>v+(r.losses[id]?.sunk||0),0);
+   const ownIds=ownBattleIds(r,s.player,own),snapshot=ownIds.map(id=>r.snapshots?.[id]).find(Boolean),ownLoss=ownIds.reduce((v,id)=>v+(r.losses[id]?.sailors||0),0),ownShips=ownIds.reduce((v,id)=>v+(r.losses[id]?.sunk||0),0);
    return `<article class="naval-card"><h3>${r.coordinated?(zh?'协同海战':'COORDINATED NAVAL BATTLE'):(zh?'海战':'NAVAL BATTLE')} · ${campaignDate(r.year,r.month,zh)}</h3><p>${esc(n(zone(r.zone)?.name,zh))} · ${r.winner===s.player?(zh?'己方获胜':'Friendly victory'):(zh?'己方失利':'Friendly defeat')}</p>${battleFleetHtml(r,ownIds,zh)}<p>${zh?'己方水手伤亡':'Friendly sailor casualties'}: ${ownLoss} · ${zh?'沉船':'Ships sunk'}: ${ownShips} · ${zh?'船体损伤':'Hull damage'}: ${ownIds.reduce((v,id)=>v+(r.damage?.[id]||0),0)}%</p><p>${zh?'战术':'Tactic'}: ${esc(n(NAVAL_TACTICS[(typeof r.tactics==='object'?r.tactics?.[ownIds[0]]:r.tactics)||snapshot?.tactic]?.name,zh))} · ${zh?'天气因素':'Weather factor'}: ${r.weather}% · ${r.captured>0?(r.winner===s.player?(zh?'俘获敌舰':'Enemy ships captured'):(zh?'己舰被俘':'Friendly ships captured')):(zh?'俘获舰船':'Ships captured')}: ${r.captured||0}</p>${battleFactorsHtml(r,ownIds,zh)}${battleWithdrawalHtml(r,ownIds,zh)}${transportDisruptionHtml(s,r,ownIds,zh)}${snapshot?.reserve?`<p>${zh?'己方舰队遭遇袭击时仍处于封存或整备状态，战力只有正常水平的40%。':'Our fleet was still in reserve or mobilizing when attacked, with only 40% of normal combat readiness.'}</p>`:''}${r.capturedCommander?.owner===s.player?`<p>${zh?'己方舰长被俘，可在舰队页赎回。':'Our fleet commander was captured. Ransom is available on the Fleets tab.'}</p>`:r.capturedCommander?.holder===s.player?`<p>${zh?'敌方舰长被俘。':'An enemy fleet commander was captured.'}</p>`:''}${enemyLossHtml(r,s.player,zh)}</article>`;
   }).join('')||`<p>${zh?'尚无海上报告。':'No naval reports yet.'}</p>`;
  }

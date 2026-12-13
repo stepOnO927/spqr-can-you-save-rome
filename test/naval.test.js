@@ -2789,6 +2789,43 @@ test('coordinated battle report names both friendly fleets in English and Chines
   assert.match(content.innerHTML,/×6/);
  }
 });
+test('historic naval battle remains visible after its fleet leaves active service and a save reloads',()=>{
+ let s=newGrandGame('senate');
+ const own=s.naval.fleets.find(f=>f.id==='senate-adriatic'),enemy=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ own.port=null;enemy.port=null;enemy.zone=own.zone;own.ships={light:1,trireme:1};own.sailors=245;own.hull=1;enemy.ships={trireme:4};enemy.sailors=720;
+ resolveBattle(s,own,enemy,own.zone,()=>{});
+ const battle=s.naval.reports.find(r=>r.kind==='battle');
+ assert.ok(battle?.losses[own.id].sunk>0);
+ s.naval.fleets=s.naval.fleets.filter(f=>f.id!==own.id);
+ s=upgradeSave(structuredClone(s));
+ for(const [lang,title,className] of [['en','NAVAL BATTLE','Ships sunk by class'],['zh','海战','沉没船型']]){
+  const content={innerHTML:''},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};
+  renderNavalPanel({state:s,lang,root,section:'reports'});
+  assert.match(content.innerHTML,new RegExp(title));
+  assert.match(content.innerHTML,new RegExp(className));
+  assert.match(content.innerHTML,new RegExp(String(battle.losses[own.id].sailors)));
+  assert.match(content.innerHTML,/×1/);
+ }
+ s.player='egypt';
+ const content={innerHTML:''},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};
+ renderNavalPanel({state:s,lang:'en',root,section:'reports'});
+ assert.doesNotMatch(content.innerHTML,/NAVAL BATTLE/);
+});
+test('merging a veteran squadron preserves its earlier battle report',()=>{
+ const s=newGrandGame('senate'),veteran=s.naval.fleets.find(f=>f.id==='senate-adriatic'),enemy=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ veteran.port=null;enemy.port=null;enemy.zone=veteran.zone;enemy.ships={light:1};enemy.sailors=80;
+ resolveBattle(s,veteran,enemy,veteran.zone,()=>{});
+ assert.ok(s.naval.reports.some(r=>r.kind==='battle'));
+ veteran.port='italiaS';veteran.order=null;
+ const receiver=structuredClone(veteran);receiver.id='senate-relief';receiver.name=['Relief Squadron','增援舰队'];receiver.commanderId=null;receiver.pendingCommanderId=null;
+ s.naval.fleets.push(receiver);
+ assert.equal(mergeFleets(s,'senate',receiver.id,veteran.id).ok,true);
+ assert.ok(!s.naval.fleets.some(f=>f.id===veteran.id));
+ const content={innerHTML:''},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};
+ renderNavalPanel({state:s,lang:'en',root,section:'reports'});
+ assert.match(content.innerHTML,/NAVAL BATTLE/);
+ assert.match(content.innerHTML,/Adriatic Squadron/);
+});
 test('AI changes or ends fleet pursuit when its dated report moves or expires',()=>{
  const s=newGrandGame('caesar'),hunter=s.naval.fleets.find(f=>f.owner==='senate'),enemy=s.naval.fleets.find(f=>f.owner==='caesar');
  s.factions.senate.treasury=500;s.factions.senate.food=100;hunter.ships={trireme:4};hunter.sailors=720;enemy.port=null;enemy.zone='western';
