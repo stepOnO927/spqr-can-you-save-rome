@@ -1,5 +1,7 @@
 # Map Lab · data, licensing and limitations
 
+Lake Van and Lake Urmia now have local-zoom English/Chinese captions anchored inside the existing Natural Earth 1:10m lake polygons. The labels identify modern reference geography; they do not assert a measured 49 BCE shoreline. Lake Urmia's recent extent is demonstrably variable ([USGS Earthshots](https://eros.usgs.gov/earthshots/lake-urmia-iran)). [Rendered bilingual review and anchor audit](../docs/atlas-eastern-lake-orientation-2026-12-13.md).
+
 Two regional captions in the eastern close atlas mark the Eastern Taurus and Upper Mesopotamia at middle zoom. They follow the broad physical relationship in [Strabo 11.12.4](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Strabo/11L%2A.html) and [16.1.21–23](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Strabo/16A%2A.html), not surveyed ancient boundaries. [Placement and bilingual review](../docs/atlas-east-physical-labels-2026-12-13.md).
 
 The eastern atlas regional-relief pass reuses 72 bundled Mapzen zoom-8 DEM tiles (`x=152–159`, `y=95–103`) described in the terrain-source section below. Only a camera fully inside this tile rectangle with a 0.25° margin receives the finer color layer before zoom 8.6; edge cameras retain the broad fallback. No new elevation data, shoreline or political geography was added. [Three-camera visual and tile audit](../docs/atlas-east-native-relief-2026-12-13.md). This depicts modern elevation, not 49 BCE land cover.

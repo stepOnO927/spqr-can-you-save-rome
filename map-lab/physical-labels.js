@@ -36,6 +36,9 @@ export const physicalLabels=[
  {id:'tenos',kind:'island',point:[25.11,37.59],en:'Tenos',zh:'提诺斯岛',minZoom:8.3},
  {id:'black-sea',kind:'sea',point:[33.0,43.1],en:'Black Sea',zh:'黑海',overviewEn:'PONTVS EVXINVS',overviewSubtitle:true,minZoom:3.6},
  {id:'caspian-sea',kind:'sea',point:[51,42],en:'Caspian Sea',zh:'里海',minZoom:3.6,maxZoom:7.5},
+ // These names identify modern reference lake polygons, not surveyed 49 BCE shores.
+ {id:'lake-van',kind:'lake',point:[42.9,38.65],en:'Lake Van',zh:'凡湖',minZoom:8.0},
+ {id:'lake-urmia',kind:'lake',point:[45.47,37.75],en:'Lake Urmia',zh:'乌尔米耶湖',minZoom:8.0},
  // This anchor follows the named Ebro reach in the bundled Natural Earth
  // river line downstream of Salduie; it makes the close Iberian valley legible.
  {id:'ebro',kind:'river',point:[-0.55,41.52],en:'Ebro River',zh:'埃布罗河',minZoom:8.25},
