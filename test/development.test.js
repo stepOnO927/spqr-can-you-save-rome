@@ -1257,14 +1257,18 @@ test('Parthian arrow trains need adoption and supplied local plains to affect re
  const s=newGrandGame('parthia');s.wars=[];s.factions.parthia.treasury=500;
  assert.match(ideasPanel(s,'en'),/Parthian Arrow Supply Trains/);
  assert.match(ideasPanel(s,'zh'),/帕提亚箭矢补给队/);
+ assert.match(ideasPanel(s,'en'),/Defense on a supplied, owned Parthian plain \+10%/);
+ assert.match(ideasPanel(s,'zh'),/有补给的己方帕提亚平原防御 \+10%/);
+ assert.match(ideasPanel(s,'en'),/Upkeep \/ month \+1/);
+ assert.match(ideasPanel(s,'zh'),/维护费 \/ 月 \+1/);
  assert.equal(researchInnovation(s,'parthia','idea',id).ok,true);
  assert.equal(activeEffects(s,'parthia').parthianArrowTrains,undefined);
  months(s,idea.months);
  assert.equal(adoptIdea(s,'parthia',id).ok,true);
  assert.equal(activeEffects(s,'parthia').parthianArrowTrains,undefined);
  months(s,development(s,'parthia').adoption.remaining);
- assert.equal(activeEffects(s,'parthia').parthianArrowTrains,.06);
- assert.equal(nationalBudget(s,'parthia').ideaUpkeep,3);
+ assert.equal(activeEffects(s,'parthia').parthianArrowTrains,.10);
+ assert.equal(nationalBudget(s,'parthia').ideaUpkeep,1);
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
  const fight=(state,food=100)=>{
   state.factions.parthia.food=food;
@@ -1276,7 +1280,7 @@ test('Parthian arrow trains need adoption and supplied local plains to affect re
  const active=fight(upgradeSave(JSON.parse(JSON.stringify(restored))));
  const inactive=upgradeSave(JSON.parse(JSON.stringify(restored)));development(inactive,'parthia').slots.military[0]=null;
  const baseline=fight(inactive);
- assert.equal(active.arrowTrainFactor,.06);
+ assert.equal(active.arrowTrainFactor,.10);
  assert.ok(active.defender.power>baseline.defender.power);
  assert.match(afterActionHtml(active,'parthia','en'),/arrow supply trains/i);
  assert.match(afterActionHtml(active,'parthia','zh'),/箭矢补给队/);

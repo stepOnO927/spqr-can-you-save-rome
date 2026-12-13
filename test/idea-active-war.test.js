@@ -93,7 +93,7 @@ test('paid Parthian arrow trains aid a supplied home plain defense after adoptio
  assert.equal(activeEffects(campaign,'parthia').parthianArrowTrains,undefined,'research alone grants no combat bonus');
  tick(campaign);assert.equal(activeEffects(campaign,'parthia').parthianArrowTrains,undefined);
  tick(campaign);campaign=upgradeSave(JSON.parse(JSON.stringify(campaign)));
- assert.equal(activeEffects(campaign,'parthia').parthianArrowTrains,.06);
+ assert.equal(activeEffects(campaign,'parthia').parthianArrowTrains,.10);
  const battle=change=>{
   const state=structuredClone(campaign);change?.(state);
   const attacker=army(state,'armeniaarmy');
@@ -105,12 +105,14 @@ test('paid Parthian arrow trains aid a supplied home plain defense after adoptio
  assert.equal(trained.roll,control.roll);
  assert.equal(trained.attacker.power,control.attacker.power);
  assert.equal(control.arrowTrainFactor,0);
- assert.equal(trained.arrowTrainFactor,.06);
- assert.ok(Math.abs(trained.defender.power/control.defender.power-1.06)<.001);
+ assert.equal(trained.arrowTrainFactor,.10);
+ assert.ok(Math.abs(trained.defender.power/control.defender.power-1.10)<.001);
  assert.ok(trained.lossA>control.lossA&&trained.lossD<control.lossD,'the defense bonus changes actual casualties');
  const hills=battle(state=>{region(state,'parthia').terrain='hills'});
+ const otherCulture=battle(state=>{region(state,'parthia').culture='roman'});
  const lowSupply=battle(state=>{state.factions.parthia.food=0});
  assert.equal(hills.arrowTrainFactor,0,'arrow trains do not grant their plain defense in hills');
+ assert.equal(otherCulture.arrowTrainFactor,0,'the doctrine requires a supportive Parthian local base');
  assert.equal(lowSupply.arrowTrainFactor,0,'starved defenders cannot use the supply-train bonus');
  assert.ok(lowSupply.defender.supply<.8);
  for(const [language,doctrine] of [['en','Friendly arrow supply trains'],['zh','己方箭矢补给队']]){

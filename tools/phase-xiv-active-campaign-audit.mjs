@@ -55,7 +55,7 @@ for(const [route,plan] of Object.entries(plans)){
  if(route==='parthia'||route==='parthiaWorkshopFirst'){
   assert.ok(active.includes('parthian-arrow-trains'),'both Parthian paths must actually adopt the same doctrine');
   if(duration===36){
-   if(route==='parthia')assert.ok(f.treasury<0&&budget.projectedNet<0,'the military-first path should expose its sustained cost');
+   if(route==='parthia')assert.ok(f.treasury>=0&&budget.projectedNet>=0,'the limited home-defense doctrine should no longer create an automatic unpaid deficit');
    else assert.ok(buildings.includes('workshop')&&f.treasury>=0&&budget.projectedNet>=0,'the workshop-first path should fund its doctrine');
   }
  }
