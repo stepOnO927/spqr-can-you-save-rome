@@ -1,13 +1,13 @@
 import {campaignDate} from './campaign-calendar.js';
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=108';
+import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE} from './development.js?v=20261213';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
-import {religionPanel,urbanCapacity} from './local-society.js?v=12';
-import {techIllustration,buildingIllustration} from './tech-art.js?v=32';
-import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=70';
-import {grandSeaDestinations} from './grand-map-data.js?v=15';
-import {merchantShipmentCapacity} from './naval.js?v=120';
+import {religionPanel,urbanCapacity} from './local-society.js?v=20261213';
+import {techIllustration,buildingIllustration} from './tech-art.js?v=20261213';
+import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261213';
+import {grandSeaDestinations} from './grand-map-data.js?v=20261213';
+import {merchantShipmentCapacity} from './naval.js?v=20261213';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},
  {id:'military',name:['Military Infrastructure','军事设施'],items:['barracks-design','stone-fortification','training-ground','supply-organization','armory-craft','siege-machinery']},
@@ -34,6 +34,9 @@ const grainReserveNote=zh=>zh
  ?`转存时全国粮食超过${GRAIN_DEPOSIT_START}，较空的储粮点每处最多转入${GRAIN_DEPOSIT_PER_STORE}粮；储量比例相同时军需仓优先，全国存粮可降至${GRAIN_DEPOSIT_FLOOR}。缺粮时此处每月最多出库${GRAIN_RELEASE_PER_STORE}粮。领土易手时存粮随之转移。`
  :`When national food exceeds ${GRAIN_DEPOSIT_START} at transfer time, less-full stores each receive up to ${GRAIN_DEPOSIT_PER_STORE}; military depots win ties and the national pool may fall to ${GRAIN_DEPOSIT_FLOOR}. During shortages this store can return up to ${GRAIN_RELEASE_PER_STORE} food per month. Capturing the province transfers its stock.`;
 function effectsText(e,zh,national=false,buildingId=null){return Object.entries(e||{}).filter(([,value])=>value!==0).map(([key,value])=>{
+ if(key==='centralStrain')return `<span class="dev-effect negative">${zh?'非本国文化辖区：忠诚 / 年末 −1':'Territories outside the court’s home culture: loyalty / year end −1'}</span>`;
+ if(key==='consultationStability')return `<span class="dev-effect positive">${zh?'国家稳定度低于 80 时：稳定度 / 季 +1':'When national stability is below 80: stability / quarter +1'}</span>`;
+ if(key==='consultationSupport')return `<span class="dev-effect positive">${zh?'罗马文化辖区且满意度≥55、忠诚<80：忠诚 / 年末 +1':'Roman-culture territory with satisfaction ≥55 and loyalty <80: loyalty / year end +1'}</span>`;
  if(key==='treasury'&&!national)return `<span class="dev-effect positive">${zh?'每月国库毛收入':'Gross treasury income / month'} +${value}</span>${buildingId==='workshop'?`<span class="dev-effect caveat">${zh?`全国前 ${WORKSHOP_FULL_RETURN_LIMIT} 座作坊每座毛收入 +2¤；此后每座 +1¤，仍须支付 1¤ 维护费。现有作坊的毛收入显示在此，全国市场折减显示在预算中。`:`The first ${WORKSHOP_FULL_RETURN_LIMIT} workshops nationwide earn +2¤ gross each; later ones earn +1¤, still with 1¤ upkeep. This is gross local output; the national market adjustment appears in the budget.`}</span>`:''}`;
  if(key==='researchDiscount')return `<span class="dev-effect positive">${zh?'全国每项研究费用':'Cost of each research project nationwide'} −${value}¤ ${zh?'（最低 8¤）':'(minimum 8¤)'}</span>`;
  if(key==='constructionDiscount')return `<span class="dev-effect positive">${zh?'全国每项建筑费用':'Cost of each building project nationwide'} −${value}¤ ${zh?'（最低 5¤）':'(minimum 5¤)'}</span>`;

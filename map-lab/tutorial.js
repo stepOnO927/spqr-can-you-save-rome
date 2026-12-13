@@ -1,7 +1,7 @@
 // The tutorial advances only when actual campaign actions are reported by the UI.
 import {FACTIONS} from '../data.js';
 import {PLAYABLE} from '../engine.js';
-import {browserStorage,tryStore} from '../browser-storage.js?v=1';
+import {browserStorage,tryStore} from '../browser-storage.js?v=20261213';
 const localStorage=browserStorage('localStorage');
 export function createTutorial({language,onReset,onMode,currentFaction=()=> 'caesar',skipInitial=false}){
  let step=-1, running=false, previous=null, pulseTimer=null, faction='caesar';

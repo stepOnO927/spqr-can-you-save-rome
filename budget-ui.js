@@ -1,5 +1,5 @@
-import {nationalBudget} from './national-budget.js?v=70';
-import {expensesThisMonth} from './expense-ledger.js?v=3';
+import {nationalBudget} from './national-budget.js?v=20261213';
+import {expensesThisMonth} from './expense-ledger.js?v=20261213';
 const number=x=>(Object.is(x,-0)?0:Number(x)).toLocaleString(undefined,{maximumFractionDigits:1});
 export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=null){
  const b=nationalBudget(s,s.player),spent=expensesThisMonth(s,s.player),zh=lang==='zh',row=(a,c,v)=>`<tr><td>${zh?c:a}</td><td>${typeof v==='string'?v:number(v)}</td></tr>`;

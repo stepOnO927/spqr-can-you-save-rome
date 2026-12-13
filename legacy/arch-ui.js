@@ -1,4 +1,4 @@
-import {FACTIONS} from '../data.js?v=9';
+import {FACTIONS} from '../data.js?v=20261213';
 
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const titles={'Caesarian Victor':['Caesarian Victor','凯撒派胜者'],'Senatorial Defender':['Senatorial Defender','元老院捍卫者'],'Thessaly Victor':['Thessaly Victor','色萨利胜者'],'Rubicon Survivor':['Rubicon Survivor','卢比孔河幸存者']};

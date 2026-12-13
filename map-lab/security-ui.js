@@ -1,7 +1,7 @@
 import {campaignDate,campaignMonthsBetween} from '../campaign-calendar.js';
-import {queueMission,availableAgents} from '../character-system.js?v=86';
-import {reassurePerson} from '../conspiracies.js?v=7';
-import {CHARACTER_CATALOG} from '../characters.js?v=15';
+import {queueMission,availableAgents} from '../character-system.js?v=20261213';
+import {reassurePerson} from '../conspiracies.js?v=20261213';
+import {CHARACTER_CATALOG} from '../characters.js?v=20261213';
 
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function renderSecurity({panel,state,language,refresh}){

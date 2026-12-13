@@ -208,8 +208,8 @@ test('national idea loyalty settles quarterly in every owned territory, includin
   for(const site of owned)assert.equal(restored.regions.find(r=>r.id===site.id).loyalty-control.regions.find(r=>r.id===site.id).loyalty,expected,`${ideaId} must change loyalty in March`);
  }
  const s=newGame('senate');
- assert.match(developmentPanel(s,'en','idea'),/Loyalty in each owned territory \/ quarter −1/);
- assert.match(developmentPanel(s,'zh','idea'),/各辖区忠诚 \/ 季 −1/);
+ assert.match(developmentPanel(s,'en','idea'),/Territories outside the court’s home culture: loyalty \/ year end −1/);
+ assert.match(developmentPanel(s,'zh','idea'),/非本国文化辖区：忠诚 \/ 年末 −1/);
  assert.match(developmentPanel(s,'en','material'),/Local loyalty \/ month/);
 });
 
@@ -959,24 +959,47 @@ test('a peaceful AI avoids an uncompensated stability drain and can retire one f
  assert.equal(oldPlans.slots.military[0],null);
  assert.ok(nationalBudget(old,'parthia').stability>=0);
 });
-test('central administration yields monthly income with quarterly local strain but no automatic stability loss',()=>{
+test('central administration earns monthly income while its annual strain stays outside the home culture',()=>{
  const s=newGrandGame('senate'),d=development(s,'senate');
  const baseline=nationalBudget(s,'senate');
  d.knownIdeas.push('central-administration');d.slots.government[0]='central-administration';
  assert.equal(nationalBudget(s,'senate').projectedNet,baseline.projectedNet+2);
  assert.equal(nationalBudget(s,'senate').stability,baseline.stability);
- assert.equal(activeEffects(s,'senate').loyalty,-1);
+ assert.equal(activeEffects(s,'senate').centralStrain,1);
  for(const [lang,treasury,loyalty] of [
-  ['en','Treasury / month +2','Loyalty in each owned territory / quarter −1'],
-  ['zh','国库 / 月 +2','各辖区忠诚 / 季 −1']
+  ['en','Treasury / month +2','Territories outside the court’s home culture: loyalty / year end −1'],
+  ['zh','国库 / 月 +2','非本国文化辖区：忠诚 / 年末 −1']
  ]){
   const card=ideasPanel(s,lang).split('<section class="dev-category"')[0];
   assert.ok(card.includes(treasury));assert.ok(card.includes(loyalty));
-  assert.ok(!card.includes(lang==='en'?'Stability / month −1':'稳定度 / 月 −1'));
+  assert.ok(!card.includes(lang==='en'?'Loyalty in each owned territory / quarter −1':'各辖区忠诚 / 季 −1'));
  }
+ const home=region(s,'roma'),foreign=region(s,'epirus'),beforeHome=home.loyalty,beforeForeign=foreign.loyalty;
+ for(let i=0;i<11;i++)tick(s);
+ assert.equal(home.loyalty,beforeHome);
+ assert.equal(foreign.loyalty,beforeForeign-1);
  const restored=upgradeSave(structuredClone(s));
  assert.equal(nationalBudget(restored,'senate').stability,baseline.stability);
- assert.equal(activeEffects(restored,'senate').loyalty,-1);
+ assert.equal(activeEffects(restored,'senate').centralStrain,1);
+});
+test('senatorial consultation has capped quarterly stability and annual Roman civic support',()=>{
+ const s=newGrandGame('senate'),d=development(s,'senate');
+ d.knownIdeas.push('senatorial-consultation');d.slots.government[0]='senatorial-consultation';
+ assert.equal(activeEffects(s,'senate').consultationSupport,1);
+ for(const lang of ['en','zh']){
+  const panel=ideasPanel(s,lang).split('<section class="dev-category"')[0];
+  assert.ok(panel.includes(lang==='en'?'When national stability is below 80: stability / quarter +1':'国家稳定度低于 80 时：稳定度 / 季 +1'));
+  assert.ok(panel.includes(lang==='en'?'Roman-culture territory with satisfaction ≥55 and loyalty <80: loyalty / year end +1':'罗马文化辖区且满意度≥55、忠诚<80：忠诚 / 年末 +1'));
+ }
+ const home=region(s,'roma'),foreign=region(s,'epirus'),beforeHome=home.loyalty,beforeForeign=foreign.loyalty;
+ s.month=3;s.factions.senate.stability=79;assert.equal(nationalBudget(s,'senate').stability,1);
+ s.factions.senate.stability=80;assert.equal(nationalBudget(s,'senate').stability,0);
+ s.factions.senate.stability=79;s.month=1;
+ for(let i=0;i<11;i++)tick(s);
+ assert.equal(home.loyalty,beforeHome+1);
+ assert.equal(foreign.loyalty,beforeForeign);
+ const restored=upgradeSave(structuredClone(s));
+ assert.equal(activeEffects(restored,'senate').consultationSupport,1);
 });
 test('estate organization pays ongoing administration rather than penalizing every province',()=>{
  const s=newGrandGame('senate'),d=development(s,'senate'),before=nationalBudget(s,'senate');
@@ -997,12 +1020,13 @@ test('estate organization pays ongoing administration rather than penalizing eve
  assert.equal(nationalBudget(oldSave,'senate').projectedNet-before.projectedNet,-1);
  assert.equal(activeEffects(oldSave,'senate').loyalty||0,0);
 });
-test('a peaceful AI also avoids a continuing local loyalty drain even when national stability is offset',()=>{
+test('a peaceful AI avoids and retires central strain where outside-culture loyalty is vulnerable',()=>{
  const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
+ const foreign=fresh.regions.find(r=>r.id==='t118');foreign.culture='hellenic';foreign.loyalty=50;
  court.treasury=200;plans.knownIdeas.push('central-administration','cultural-accommodation');plans.slots.culture[0]='cultural-accommodation';
  assert.equal(nationalBudget(fresh,'parthia').stability,1);
  aiTurn(fresh,'parthia');
- assert.notEqual(plans.adoption?.ideaId,'central-administration','a policy that slowly drains home loyalty is not made safe by national stability');
+ assert.notEqual(plans.adoption?.ideaId,'central-administration','annual strain in a vulnerable foreign region is not made safe by national stability');
 
  const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'parthia'),oldCourt=old.factions.parthia;
  oldPlans.adoption=null;oldPlans.slots.government[0]='central-administration';oldCourt.stability=78;oldCourt.treasury=60;

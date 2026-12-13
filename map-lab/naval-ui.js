@@ -1,10 +1,10 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=120';
-import {grandSeaDestinations} from '../grand-map-data.js?v=15';
-import {adjacent,previewMarch} from '../engine.js?v=335';
+import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261213';
+import {grandSeaDestinations} from '../grand-map-data.js?v=20261213';
+import {adjacent,previewMarch} from '../engine.js?v=20261213';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
-import {FACTIONS} from '../data.js?v=9';
+import {FACTIONS} from '../data.js?v=20261213';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const quantity=value=>value==null||value===''||!Number.isFinite(Number(value))?'—':Math.round(Number(value)).toLocaleString();

@@ -1,6 +1,6 @@
 import {REGIONS as LEGACY_REGIONS,ROUTES as LEGACY_ROUTES} from './data.js';
 import LAND_CORRIDORS from './land-corridors.js';
-import SEA_CORRIDORS from './sea-corridors.js?v=7';
+import SEA_CORRIDORS from './sea-corridors.js?v=20261213';
 
 // Settlement anchors define operational territories, not asserted ancient
 // administrative boundaries. Coordinates were manually curated as approximate

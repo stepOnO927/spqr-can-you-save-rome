@@ -1,6 +1,6 @@
-import {FACTIONS,REGIONS} from '../data.js?v=9';
-import {GRAND_SITES} from '../grand-map-data.js?v=15';
-import {achievementDefinition} from '../achievement-system.js?v=7';
+import {FACTIONS,REGIONS} from '../data.js?v=20261213';
+import {GRAND_SITES} from '../grand-map-data.js?v=20261213';
+import {achievementDefinition} from '../achievement-system.js?v=20261213';
 
 const labels=new Map([...REGIONS.map(r=>[r.id,r.name]),...GRAND_SITES.map(site=>[site.id,site.site])]);
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));

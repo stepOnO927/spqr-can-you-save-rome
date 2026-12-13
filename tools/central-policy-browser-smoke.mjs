@@ -31,8 +31,8 @@ try{
  await page.locator('[data-tab="ideas"]').click();
  const effects=page.locator('.dev-effects').first();
  assert.match(await effects.innerText(),/Treasury \/ month \+2/);
- assert.match(await effects.innerText(),/Loyalty in each owned territory \/ quarter −1/);
- assert.doesNotMatch(await effects.innerText(),/Stability \/ month −1/);
+ assert.match(await effects.innerText(),/Territories outside the court’s home culture: loyalty \/ year end −1/);
+ assert.doesNotMatch(await effects.innerText(),/Loyalty in each owned territory \/ quarter −1/);
  await page.locator('#new').click();
  await page.locator('.setup-saves [data-slot="save"]').click();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
@@ -47,8 +47,8 @@ try{
  await page.locator('#lang').click();
  const chinese=page.locator('.dev-effects').first();
  assert.match(await chinese.innerText(),/国库 \/ 月 \+2/);
- assert.match(await chinese.innerText(),/各辖区忠诚 \/ 季 −1/);
- assert.doesNotMatch(await chinese.innerText(),/稳定度 \/ 月 −1/);
+ assert.match(await chinese.innerText(),/非本国文化辖区：忠诚 \/ 年末 −1/);
+ assert.doesNotMatch(await chinese.innerText(),/各辖区忠诚 \/ 季 −1/);
  assert.deepEqual(errors,[]);
  console.log('Central policy browser: English and Chinese effects, manual save/load, and page errors passed.');
 }finally{await browser.close()}

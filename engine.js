@@ -1,26 +1,26 @@
-import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=79';
-import {initializeGovernments,advanceGovernments,deriveGovernment} from './governance.js?v=16';
-import {REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './data.js?v=9';
-import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG} from './characters.js?v=15';
-import {queueMission,advanceOperations,advanceAgentRequests,advanceCharacters,advanceMissingCommanders,advanceDisputes,battlefieldWound,commandFactor,linkCommanders,relieveIncapacitatedCommanders,publicLeaderClaim,addReport,observeArmies,reportedClaimants,supportClaimant,refreshReportConfidence} from './character-system.js?v=86';
-import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=6';
-import {advanceConspiracies} from './conspiracies.js?v=7';
-import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,merchantPatronagePorts,settleGranaryReserves,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=108';
-import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=32';
-import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=54';
-import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=15';
-import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=80';
-import {initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=12';
+import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
+import {initializeGovernments,advanceGovernments,deriveGovernment} from './governance.js?v=20261213';
+import {REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './data.js?v=20261213';
+import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG} from './characters.js?v=20261213';
+import {queueMission,advanceOperations,advanceAgentRequests,advanceCharacters,advanceMissingCommanders,advanceDisputes,battlefieldWound,commandFactor,linkCommanders,relieveIncapacitatedCommanders,publicLeaderClaim,addReport,observeArmies,reportedClaimants,supportClaimant,refreshReportConfidence} from './character-system.js?v=20261213';
+import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=20261213';
+import {advanceConspiracies} from './conspiracies.js?v=20261213';
+import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,merchantPatronagePorts,settleGranaryReserves,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261213';
+import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261213';
+import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261213';
+import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261213';
+import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
+import {initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261213';
 import {initializeFigures,advanceFigures} from './great-figures.js';
-import {initializeNaval,advanceNaval,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=120';
-import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=7';
-import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=10';
-import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=70';
-export {nationalBudget} from './national-budget.js?v=70';
-export {endCampaign,revealedAchievements} from './achievement-system.js?v=7';
-export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=120';
+import {initializeNaval,advanceNaval,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261213';
+import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261213';
+import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261213';
+import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261213';
+export {nationalBudget} from './national-budget.js?v=20261213';
+export {endCampaign,revealedAchievements} from './achievement-system.js?v=20261213';
+export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261213';
 export {recruitFigure,figureStatus,figureActive} from './great-figures.js';
-export {holdPosition,strategicRetreat,armySupply,encircled,supplyNetwork,navalCapacity,availableNavalLift,supplyBottlenecks} from './grand-operations.js?v=80';
+export {holdPosition,strategicRetreat,armySupply,encircled,supplyNetwork,navalCapacity,availableNavalLift,supplyBottlenecks} from './grand-operations.js?v=20261213';
 export {knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials};
 export {setReligiousPolicy,provincialRitesCredit};
 export {queueMission};
@@ -615,6 +615,8 @@ function economy(s){
       const taxPressure=({low:2,normal:0,high:-2}[f.tax])+taxReview;
       const taxFarmingStrain=taxFarmingContracts.has(r.id)&&(s.month%3===0||f.tax==='high')?1:0;
       const publicWorksSupport=effects.publicWorksLoyalty&&s.month%3===0&&(r.buildings||[]).some(building=>PUBLIC_WORKS_BUILDINGS.has(building))?effects.publicWorksLoyalty:0;
+      const centralStrain=effects.centralStrain&&s.month===12&&HOME_CULTURE[id]&&r.culture!==HOME_CULTURE[id]?effects.centralStrain:0;
+      const consultationSupport=effects.consultationSupport&&s.month===12&&r.culture==='roman-local'&&(r.civicSatisfaction??r.loyalty)>=55&&r.loyalty<80?effects.consultationSupport:0;
       if(s.grandMap){
         const council=effects.hellenicCouncil&&s.month%3===0&&r.culture==='hellenic'&&(r.integration??60)>=45?1:0;
         const homeCulture=HOME_CULTURE[id];
@@ -622,7 +624,7 @@ function economy(s){
         r.civicSatisfaction=Math.max(0,Math.min(100,(r.civicSatisfaction??r.loyalty)+taxPressure-shortage+(works.loyalty||0)+faithSatisfaction(s,r)-estateStrain+tenantSupport+council+culturalAccommodation-taxFarmingStrain));
         r.integration=Math.max(0,Math.min(100,(r.integration??60)+(governor>0?1:0)+Math.min(1,works.integration||0)+(effects.egyptianDecrees&&r.culture==='egypt'?1:0)));
       }
-      r.loyalty=Math.max(0,Math.min(100,r.loyalty+({low:1,normal:0,high:-2}[f.tax])+taxReview-Math.max(0,shortage-1)+governor+(s.month%3===0?(effects.loyalty||0):0)+publicWorksSupport+(works.loyalty||0)+(s.grandMap?(r.civicSatisfaction<30?-1:r.civicSatisfaction>75?1:0)+(r.integration<35?-1:0):0)-estateStrain+tenantSupport-taxFarmingStrain-(s.month%3===0&&patronagePorts.has(r.id)?effects.merchantPatronageStrain||0:0)));
+      r.loyalty=Math.max(0,Math.min(100,r.loyalty+({low:1,normal:0,high:-2}[f.tax])+taxReview-Math.max(0,shortage-1)+governor+(s.month%3===0?(effects.loyalty||0):0)+publicWorksSupport+consultationSupport-centralStrain+(works.loyalty||0)+(s.grandMap?(r.civicSatisfaction<30?-1:r.civicSatisfaction>75?1:0)+(r.integration<35?-1:0):0)-estateStrain+tenantSupport-taxFarmingStrain-(s.month%3===0&&patronagePorts.has(r.id)?effects.merchantPatronageStrain||0:0)));
     });
   }
   for(const site of s.regions)if(site.foodRequisitionRemaining>0){site.foodRequisitionRemaining--;if(!site.foodRequisitionRemaining)delete site.foodRequisitionLoss}
@@ -847,7 +849,8 @@ export function aiTurn(s,owner){
   if(owner!=='rebels'){
     const d=s.development[owner];
     const learningKnowledge=(recipient,branch,id)=>recipient.research?.branch===branch&&recipient.research.id===id||recipient.trade.some(t=>t.branch===branch&&t.id===id);
-    const budget=nationalBudget(s,owner),atWar=s.wars.some(w=>w.includes(owner)),loyaltyEffect=activeEffects(s,owner).loyalty||0;
+    const localLoyaltyRisk=()=>{const effects=activeEffects(s,owner);return (effects.loyalty||0)-(effects.centralStrain&&owned.some(r=>r.culture!==HOME_CULTURE[owner]&&(r.loyalty??70)<=65)?effects.centralStrain:0)};
+    const budget=nationalBudget(s,owner),atWar=s.wars.some(w=>w.includes(owner)),loyaltyEffect=localLoyaltyRisk();
     const taxFarmingSites=projected=>projected.taxFarmingRegionIds.map(id=>owned.find(r=>r.id===id)).filter(Boolean);
     const unsafeNewTaxFarming=projected=>taxFarmingSites(projected).length>taxFarmingSites(budget).length&&(budget.projectedNet>=0||taxFarmingSites(projected).some(r=>(r.loyalty??70)<65||(r.civicSatisfaction??r.loyalty??70)<65));
     const restoreStability=f.stability<=55&&budget.stability<0;
@@ -858,7 +861,7 @@ export function aiTurn(s,owner){
       const removable=Object.entries(d.slots).flatMap(([category,slots])=>slots.map((id,slot)=>({category,slot,id})).filter(entry=>entry.id)).map(entry=>{
         d.slots[entry.category][entry.slot]=null;
         let after,afterLoyalty;
-        try{after=nationalBudget(s,owner);afterLoyalty=activeEffects(s,owner).loyalty||0}
+        try{after=nationalBudget(s,owner);afterLoyalty=localLoyaltyRisk()}
         finally{d.slots[entry.category][entry.slot]=entry.id}
         return {...entry,after,afterLoyalty};
       }).filter(entry=>{
@@ -926,7 +929,7 @@ export function aiTurn(s,owner){
       const slots=d.slots[idea.category],previous=slots[slot];
       slots[slot]=idea.id;
       let candidateBudget,candidateLoyalty;
-      try{candidateBudget=nationalBudget(s,owner);candidateLoyalty=activeEffects(s,owner).loyalty||0}
+      try{candidateBudget=nationalBudget(s,owner);candidateLoyalty=localLoyaltyRisk()}
       finally{slots[slot]=previous}
       return {...candidateBudget,loyaltyEffect:candidateLoyalty};
     };
