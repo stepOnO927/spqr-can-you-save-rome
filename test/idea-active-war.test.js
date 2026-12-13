@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame,army,region,resolveBattle,recruit} from '../engine.js';
+import {newGrandGame,army,region,resolveBattle,recruit,tick,upgradeSave} from '../engine.js';
 import {resolveBattle as resolveNavalBattle} from '../naval.js';
-import {activeEffects} from '../development.js';
+import {activeEffects,researchInnovation,adoptIdea} from '../development.js';
+import {afterActionHtml} from '../recon-ui.js';
+import {battleReportHtml} from '../reports-ui.js';
 
 const trained=state=>{
  const copy=structuredClone(state),ideas=copy.development.caesar;
@@ -75,4 +77,49 @@ test('naval crew training changes a matched fleet encounter and casualties',()=>
  assert.equal(trained.winner,'senate');
  assert.ok(trained.damage['senate-adriatic']<plain.damage['senate-adriatic']);
  assert.ok(trained.losses['senate-adriatic'].sailors<plain.losses['senate-adriatic'].sailors);
+});
+
+test('paid Parthian arrow trains aid a supplied home plain defense after adoption and save reload',()=>{
+ let campaign=newGrandGame('parthia');campaign.seed=101;
+ const idea='parthian-arrow-trains',startingCash=campaign.factions.parthia.treasury;
+ assert.equal(researchInnovation(campaign,'parthia','idea',idea).ok,true);
+ assert.ok(campaign.factions.parthia.treasury<startingCash,'research takes the ordinary treasury payment');
+ assert.equal(activeEffects(campaign,'parthia').parthianArrowTrains,undefined);
+ for(let month=0;month<4;month++)tick(campaign);
+ assert.ok(campaign.development.parthia.knownIdeas.includes(idea));
+ const cashBeforeAdoption=campaign.factions.parthia.treasury;
+ assert.equal(adoptIdea(campaign,'parthia',idea).ok,true);
+ assert.ok(campaign.factions.parthia.treasury<cashBeforeAdoption,'adoption charges a second, separate payment');
+ assert.equal(activeEffects(campaign,'parthia').parthianArrowTrains,undefined,'research alone grants no combat bonus');
+ tick(campaign);assert.equal(activeEffects(campaign,'parthia').parthianArrowTrains,undefined);
+ tick(campaign);campaign=upgradeSave(JSON.parse(JSON.stringify(campaign)));
+ assert.equal(activeEffects(campaign,'parthia').parthianArrowTrains,.06);
+ const battle=change=>{
+  const state=structuredClone(campaign);change?.(state);
+  const attacker=army(state,'armeniaarmy');
+  attacker.move={to:'parthia',remaining:1};
+  resolveBattle(state,attacker,army(state,'parthiaarmy'),region(state,'parthia'));
+  return state.battles[0];
+ };
+ const control=battle(state=>{state.development.parthia.slots.military[0]=null}),trained=battle();
+ assert.equal(trained.roll,control.roll);
+ assert.equal(trained.attacker.power,control.attacker.power);
+ assert.equal(control.arrowTrainFactor,0);
+ assert.equal(trained.arrowTrainFactor,.06);
+ assert.ok(Math.abs(trained.defender.power/control.defender.power-1.06)<.001);
+ assert.ok(trained.lossA>control.lossA&&trained.lossD<control.lossD,'the defense bonus changes actual casualties');
+ const hills=battle(state=>{region(state,'parthia').terrain='hills'});
+ const lowSupply=battle(state=>{state.factions.parthia.food=0});
+ assert.equal(hills.arrowTrainFactor,0,'arrow trains do not grant their plain defense in hills');
+ assert.equal(lowSupply.arrowTrainFactor,0,'starved defenders cannot use the supply-train bonus');
+ assert.ok(lowSupply.defender.supply<.8);
+ for(const [language,doctrine] of [['en','Friendly arrow supply trains'],['zh','己方箭矢补给队']]){
+  assert.match(afterActionHtml(trained,'parthia',language),new RegExp(doctrine));
+  assert.doesNotMatch(afterActionHtml(hills,'parthia',language),new RegExp(doctrine));
+  assert.equal(afterActionHtml(trained,'senate',language),'','a neutral third party cannot read either army\'s private review');
+  const outsider=structuredClone(campaign);outsider.player='senate';
+  const publicReport=battleReportHtml(outsider,trained,language);
+  assert.doesNotMatch(publicReport,/AFTER-ACTION REVIEW|战后复盘|Friendly initial strength|己方初始兵力/);
+  assert.doesNotMatch(publicReport,/arrow supply trains|箭矢补给队/i);
+ }
 });
