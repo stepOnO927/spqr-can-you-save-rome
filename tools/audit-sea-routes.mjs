@@ -15,7 +15,7 @@ for(const [a,b,kind,meta] of GRAND_ROUTES.filter(route=>route[2]==='sea')){
   for(let i=0;i<steps;i++){const t=(i+.5)/steps,x=x1+(x2-x1)*t,y=y1+(y2-y1)*t,sample=length/steps;if(onLand(x,y)){inland+=sample;segmentInland+=sample;run+=sample;maximum=Math.max(maximum,run)}else run=0}
   segments.push({from:path[segment],to:path[segment+1],inlandKm:Number(segmentInland.toFixed(1))});
  }
- // Ancient Utica and Narona had navigable river/delta approaches now partly
+ // Ancient Utica, Narona and Pelusium had navigable river/delta approaches now partly
  // under modern land. The exceptions apply only to their port approach,
  // never to a segment across open-water geography or another harbor.
  const interior=segments.slice(1,-1).filter(item=>item.inlandKm>2);

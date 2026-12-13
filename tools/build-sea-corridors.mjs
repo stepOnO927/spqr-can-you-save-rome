@@ -93,7 +93,7 @@ for(const [a,b] of GRAND_ROUTES.filter(route=>route[2]==='sea')){
  if(fixes[[a,b].sort().join(':')]&&!forceKeys.has([a,b].sort().join(':')))continue;
  const first=[sites[a].lon,sites[a].lat],last=[sites[b].lon,sites[b].lat],directInland=segmentInlandKm(first,last);
  if(directInland<=5)continue;
- // Ancient Utica and Narona had river/delta approaches unlike today's coast.
+ // Ancient Utica, Narona and Pelusium had river/delta approaches unlike today's coast.
  // Preserve their settlement anchors and limit the modern-land exception to
  // a short port approach; all interior corridor segments remain at sea.
  const startLimit=['africa','t073'].includes(a)?20:8,endLimit=['africa','t073'].includes(b)?20:8;
