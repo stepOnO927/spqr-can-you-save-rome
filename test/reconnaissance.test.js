@@ -78,16 +78,25 @@ test('isolated local reinforcements disclose loyalty and supply costs without de
  f.treasury=100;f.food=100;f.manpower=6000;
  const intel=assessment(s,unit.id,target.id);
  assert.equal(intel.supply,18);assert.equal(intel.reinforcementIsolated,true);assert.equal(intel.reinforcementLocalLoyalty,45);
- assert.match(intelligenceHtml(intel,target,'en'),/Local reinforcement tradeoff[\s\S]*local loyalty 45 → 42 \(−3\)[\s\S]*only 18% supply[\s\S]*do not restore supply/);
- assert.match(intelligenceHtml(intel,target,'zh'),/本地征募代价[\s\S]*当地忠诚 45 → 42（−3）[\s\S]*补给仅 18%[\s\S]*增援不会恢复补给/);
+ assert.equal(intel.reinforcementProjectedLoss,582);assert.equal(intel.reinforcementMoraleLoss,5);
+ assert.match(intelligenceHtml(intel,target,'en'),/Local reinforcement tradeoff[\s\S]*local loyalty 45 → 42 \(−3\)[\s\S]*only 18% supply[\s\S]*Reinforcements do not restore it[\s\S]*about 582 soldiers and up to 5 morale/);
+ assert.match(intelligenceHtml(intel,target,'zh'),/本地征募代价[\s\S]*当地忠诚 45 → 42（−3）[\s\S]*补给仅 18%[\s\S]*增援不会恢复补给[\s\S]*约 582 名士兵、至多 5 点士气/);
  assert.deepEqual(requestReinforcements(s,unit.id),{ok:true,months:1});
  assert.equal(site.loyalty,42);assert.equal(f.treasury,76);assert.equal(f.food,94);assert.equal(f.manpower,3000);
  assert.equal(armySupply(s,unit),.18);
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
  assert.equal(restored.armies.find(a=>a.id===unit.id).reconPending?.kind,'reinforce');
  assert.equal(assessment(restored,unit.id,target.id).reinforcementLocalLoyalty,42);
+ tick(restored);
+ assert.equal(army(restored,unit.id).men,unit.men+3000-intel.reinforcementProjectedLoss,'the forecast matches supply attrition after reinforcements arrive when conditions stay fixed');
+ assert.equal(armySupply(restored,army(restored,unit.id)),.18);
  site.loyalty=1;
  assert.match(intelligenceHtml(assessment(s,unit.id,target.id),target,'en'),/local loyalty 1 → 0 \(−1\)/);
+ target.loyalty=73;unit.region=target.id;
+ const hostileCamp=assessment(s,unit.id,site.id);
+ assert.equal(hostileCamp.reinforcementLocalLoyalty,null,'a force in hostile territory cannot see its loyalty or order local levies');
+ assert.doesNotMatch(intelligenceHtml(hostileCamp,site,'en'),/Local reinforcement tradeoff/);
+ assert.equal(requestReinforcements(s,unit.id).reason,'unavailable');
 });
 
 test('prebattle campaign resources show only the player budget and respond to a real fleet decision',()=>{

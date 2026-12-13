@@ -29,10 +29,10 @@ try{
  await page.locator('[data-army="spain"]').first().evaluate(element=>element.click());
  await page.locator('#lab-orders select').selectOption('t038');
  await page.locator('#lab-orders button').click();
- assert.match(await page.locator('.prebattle-screen').innerText(),/Local reinforcement tradeoff[\s\S]*local loyalty 45 → 42[\s\S]*only 18% supply[\s\S]*do not restore supply/);
+ assert.match(await page.locator('.prebattle-screen').innerText(),/Local reinforcement tradeoff[\s\S]*local loyalty 45 → 42[\s\S]*only 18% supply[\s\S]*about 582 soldiers and up to 5 morale/);
  assert.equal(await page.locator('#screen-reinforce').isEnabled(),true);
  await page.locator('#language').click();
- assert.match(await page.locator('.prebattle-screen').innerText(),/本地征募代价[\s\S]*当地忠诚 45 → 42[\s\S]*补给仅 18%[\s\S]*增援不会恢复补给/);
+ assert.match(await page.locator('.prebattle-screen').innerText(),/本地征募代价[\s\S]*当地忠诚 45 → 42[\s\S]*补给仅 18%[\s\S]*约 582 名士兵、至多 5 点士气/);
  await page.locator('#screen-reinforce').click();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-current-campaign-v1')));
  assert.equal(saved.regions.find(site=>site.id==='t037').loyalty,42);

@@ -19,8 +19,8 @@ import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historica
 import {avoidGrandLabelCollisions} from './map-label-layout.js?v=20261213';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=20261213';
 import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=20261213';
-import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,requestReinforcements} from './reconnaissance.js?v=20261213';
-import {intelligenceHtml,fortificationText,reconFailureText} from './recon-ui.js?v=20261213b';
+import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,requestReinforcements} from './reconnaissance.js?v=20261213a';
+import {intelligenceHtml,fortificationText,reconFailureText} from './recon-ui.js?v=20261213c';
 import {cultureLabel} from './culture-labels.js?v=20261213';
 import {settlementAdvice} from './settlement-ui.js?v=20261213';
 import {courtMediationHtml} from './court-mediation-ui.js?v=20261213';

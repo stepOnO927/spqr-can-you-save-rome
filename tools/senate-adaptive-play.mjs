@@ -15,6 +15,9 @@ import {publicSettlementTerms} from '../campaign-outcome.js';
 // route when its own field force weakens; the reserve must march to the front.
 // SPQR_SENATE_RETREAT=1 uses adjacent friendly retreats for weak or undersupplied
 // field armies. SPQR_SENATE_DIPLOMACY=1 offers settlement on public-map terms.
+// SPQR_SENATE_RECOVERY=1 permits a low-supply breakout after a fresh report of
+// a small opposing force; the report can be wrong and combat stays simulated.
+// SPQR_SENATE_CONSERVE=1 refuses reinforcements while local supply is below 50%.
 let s=newGrandGame('senate');
 const difficulty=process.env.SPQR_SENATE_DIFFICULTY||'standard';
 assert.ok(['standard','veteran'].includes(difficulty));
@@ -31,6 +34,8 @@ const posture=process.env.SPQR_SENATE_POSTURE||'cautious';
 const investEconomy=process.env.SPQR_SENATE_INVEST==='1';
 const commandNavy=process.env.SPQR_SENATE_NAVAL==='1';
 const protectLocalRites=process.env.SPQR_SENATE_RITES==='1';
+const recovery=process.env.SPQR_SENATE_RECOVERY==='1';
+const conserve=process.env.SPQR_SENATE_CONSERVE==='1';
 const front=process.env.SPQR_SENATE_FRONT||'dual',retreat=process.env.SPQR_SENATE_RETREAT==='1',seekSettlement=process.env.SPQR_SENATE_DIPLOMACY==='1',rearRecruitment=process.env.SPQR_SENATE_REAR_RECRUIT==='1';
 const policy=process.env.SPQR_SENATE_POLICY||'none';
 const policies={
@@ -95,8 +100,12 @@ function command(a){
  }
  const support=active().filter(other=>other.id!==a.id&&canAct(other)&&other.region===a.region&&previewMarch(s,other.id,next).ok);
  const readyMen=a.men+support.reduce((men,other)=>men+other.men,0),limit=posture==='bold'?1.05:0.82;
+ if(recovery&&armySupply(s,a)<.5&&a.morale<35&&readyMen>=5000&&report.max<=Math.min(1200,readyMen*.12)){
+  for(const unit of [a,...support])act(`${unit.id} breakout attacks ${next} after dated report`,moveArmy(s,unit.id,next));
+  return;
+ }
  if(report.max>readyMen*limit||a.morale<(posture==='bold'?42:52)){
-  if(a.men<8000&&s.factions.senate.treasury>=40&&act(`${a.id} reinforces before ${next}`,requestReinforcements(s,a.id)))return;
+  if(!(conserve&&view.supply<50)&&a.men<8000&&s.factions.senate.treasury>=40&&act(`${a.id} reinforces before ${next}`,requestReinforcements(s,a.id)))return;
   const key=`${a.id}:${next}`,prior=waited.get(key)||0;waited.set(key,prior+1);
   if(posture==='bold'&&prior>=2&&readyMen>=5000&&a.morale>=50){
    act(`${a.id} accepts reported risk at ${next}`,moveArmy(s,a.id,next));return;
@@ -209,6 +218,6 @@ for(let elapsed=0;elapsed<months&&!s.achievementState.finalized;elapsed++){
 const navalReports=s.naval.reports.filter(r=>r.owner==='senate'||r.participants?.includes('senate-adriatic'));
 if(policy!=='none'&&months>=120)assert.deepEqual(Object.values(s.development.senate.slots).flat().filter(Boolean).sort(),[...policies[policy].adopt].sort(),'a long paid policy route must finish with all five intended active ideas');
 const ownedRegions=s.regions.filter(r=>r.owner==='senate'),currentBudget=nationalBudget(s,'senate');
-const result={seed,months,difficulty,posture,front,retreat,seekSettlement,rearRecruitment,investEconomy,commandNavy,protectLocalRites,ritesPolicy:s.religion.senate.policy,policy,policyPaid,policyOrders,activeIdeas:Object.values(s.development.senate.slots).flat().filter(Boolean),knownIdeas:s.development.senate.knownIdeas,date:`${s.year}/${s.month}`,outcome:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||'ongoing',firstCivilResult,territories:ownedRegions.length,averageLoyalty:Math.round(ownedRegions.reduce((sum,r)=>sum+r.loyalty,0)/ownedRegions.length),lowLoyalty:ownedRegions.filter(r=>r.loyalty<40).length,averageSatisfaction:Math.round(ownedRegions.reduce((sum,r)=>sum+r.civicSatisfaction,0)/ownedRegions.length),budget:currentBudget.projectedNet,wars:s.wars.filter(w=>w.includes('senate')),rome:region(s,'roma').owner,treasury:s.factions.senate.treasury,food:s.factions.senate.food,stability:s.factions.senate.stability,field:active().reduce((men,a)=>men+a.men,0),spainField:active().filter(a=>a.id==='spain'||iberianColumns.has(a.id)).reduce((men,a)=>men+a.men,0),battles:seenBattles.size,navalReports:navalReports.length,navalReportKinds:Object.fromEntries([...new Set(navalReports.map(r=>r.kind))].map(kind=>[kind,navalReports.filter(r=>r.kind===kind).length])),finalSquadron:(()=>{const f=s.naval.fleets.find(f=>f.id==='senate-adriatic');return f&&{port:f.port,zone:f.zone,hull:f.hull,supply:f.supply,ships:f.ships}})(),actions:{scouts:log.filter(x=>x.includes(' scouts ')).length,reinforcements:log.filter(x=>x.includes(' reinforces ')).length,attacks:log.filter(x=>x.includes(' attacks ')||x.includes(' accepts reported risk ')).length,construction:log.filter(x=>x.includes(' build ')).length,retreats:log.filter(x=>x.includes(' retreats to ')).length,settlementOffers:log.filter(x=>x.includes(' settlement offered:')).length,ritesChanges:log.filter(x=>x.includes('recognizes local rites')).length,rearLevies:log.filter(x=>x.includes('Tarraco rear reserve')).length,navalOrders:log.filter(x=>x.includes('Adriatic squadron')).length,shipbuilding:log.filter(x=>x.includes('patrol trireme')).length,reloads:log.filter(x=>x.endsWith(' reload')).length}};
+const result={seed,months,difficulty,posture,front,retreat,recovery,conserve,seekSettlement,rearRecruitment,investEconomy,commandNavy,protectLocalRites,ritesPolicy:s.religion.senate.policy,policy,policyPaid,policyOrders,activeIdeas:Object.values(s.development.senate.slots).flat().filter(Boolean),knownIdeas:s.development.senate.knownIdeas,date:`${s.year}/${s.month}`,outcome:s.campaignOutcome?.winner||s.civilWarOutcome?.winner||'ongoing',firstCivilResult,territories:ownedRegions.length,averageLoyalty:Math.round(ownedRegions.reduce((sum,r)=>sum+r.loyalty,0)/ownedRegions.length),lowLoyalty:ownedRegions.filter(r=>r.loyalty<40).length,averageSatisfaction:Math.round(ownedRegions.reduce((sum,r)=>sum+r.civicSatisfaction,0)/ownedRegions.length),budget:currentBudget.projectedNet,wars:s.wars.filter(w=>w.includes('senate')),rome:region(s,'roma').owner,treasury:s.factions.senate.treasury,food:s.factions.senate.food,stability:s.factions.senate.stability,field:active().reduce((men,a)=>men+a.men,0),spainField:active().filter(a=>a.id==='spain'||iberianColumns.has(a.id)).reduce((men,a)=>men+a.men,0),battles:seenBattles.size,navalReports:navalReports.length,navalReportKinds:Object.fromEntries([...new Set(navalReports.map(r=>r.kind))].map(kind=>[kind,navalReports.filter(r=>r.kind===kind).length])),finalSquadron:(()=>{const f=s.naval.fleets.find(f=>f.id==='senate-adriatic');return f&&{port:f.port,zone:f.zone,hull:f.hull,supply:f.supply,ships:f.ships}})(),actions:{scouts:log.filter(x=>x.includes(' scouts ')).length,reinforcements:log.filter(x=>x.includes(' reinforces ')).length,attacks:log.filter(x=>x.includes(' attacks ')||x.includes(' accepts reported risk ')).length,breakoutAttacks:log.filter(x=>x.includes(' breakout attacks ')).length,construction:log.filter(x=>x.includes(' build ')).length,retreats:log.filter(x=>x.includes(' retreats to ')).length,settlementOffers:log.filter(x=>x.includes(' settlement offered:')).length,ritesChanges:log.filter(x=>x.includes('recognizes local rites')).length,rearLevies:log.filter(x=>x.includes('Tarraco rear reserve')).length,navalOrders:log.filter(x=>x.includes('Adriatic squadron')).length,shipbuilding:log.filter(x=>x.includes('patrol trireme')).length,reloads:log.filter(x=>x.endsWith(' reload')).length}};
 if(process.env.SPQR_SENATE_DEBUG==='1')result.debug={targetT038:{id:'t038',owner:region(s,'t038').owner,food:region(s,'t038').food,report:latestRecon(s,'senate','t038')},armies:s.armies.filter(a=>a.owner==='senate'||a.region==='t038').map(a=>({id:a.id,owner:a.owner,region:a.region,men:a.men,morale:a.morale,supply:armySupply(s,a),reconPending:a.reconPending,move:a.move?.to,siege:a.siege}))};
 console.log(JSON.stringify(process.env.SPQR_SENATE_SUMMARY==='1'?result:{...result,snapshots,log:process.env.SPQR_SENATE_VERBOSE==='1'?log:log.slice(-20)},null,2));

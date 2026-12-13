@@ -41,9 +41,9 @@ import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabe
 import {objectiveDefinitions,eventText,unreadCount,markRead,markAllRead,latestCritical,campaignTurn} from '../campaign-reports.js?v=20261213';
 import {leadershipIntelligence} from './intelligence-summary.js?v=20261213';
 import {availableCommanders,appointCommander,releaseCommander} from '../command-appointments.js?v=20261213';
-import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements,latestRecon} from '../reconnaissance.js?v=20261213';
+import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements,latestRecon} from '../reconnaissance.js?v=20261213a';
 import {readCurrentCampaign,writeCurrentCampaign} from '../current-campaign.js?v=20261213';
-import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText} from '../recon-ui.js?v=20261213b';
+import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText} from '../recon-ui.js?v=20261213c';
 import {renderNavalPanel} from './naval-ui.js?v=20261213a';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=20261213';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=20261213';
