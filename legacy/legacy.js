@@ -2,7 +2,7 @@ import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,sav
 import {eagleMark} from './banner-art.js';
 import {PETITIONS,decidePetition,availablePetitions} from './civic.js?v=20261213';
 import {ARTIFACTS} from './museum.js?v=20261213';
-import {selectableDrivers,raceRivals,startRace,settleRace} from './race.js?v=20261213';
+import {selectableDrivers,raceRivals,startRace,settleRace} from './race.js?v=20261213a';
 import {availableActivities,resolveActivity} from './activities.js?v=20261213';
 import {harborDossier,beginHarborDossier,corroborateHarborDossier,closeHarborDossier,HARBOR_COSTS} from './intelligence-case.js?v=20261213';
 import {boundaryCase,beginBoundaryCase,corroborateBoundaryCase,closeBoundaryCase,BOUNDARY_COSTS} from './legal-case.js?v=20261213';

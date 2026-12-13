@@ -82,7 +82,7 @@ export function startRace(canvas,hud,driver,onFinish,festival=false,raceColor='g
   for(let i=1;i<racers.length;i++){const a=racers[i],distance=Math.hypot(p.x-a.x,p.y-a.y);if(!p.finished&&!p.retired&&distance<20&&elapsed-p.lastCollision>.75){p.lastCollision=elapsed;p.speed*=.8;p.durability=Math.max(0,p.durability-8);p.favor=Math.max(0,p.favor-8);p.cleanLap=false;p.x+=distance?(p.x-a.x)/distance*13:13;p.y+=distance?(p.y-a.y)/distance*13:0;a.progress-=.015}}
   if(p.durability===0)p.retired=true;
   paint();const lap=Math.min(3,Math.max(1,Math.floor(p.progress/TAU)+1));hud.textContent=tr(`${lap}/3 LAPS · ${Math.round(p.speed)} SPEED · ${Math.round(p.stamina)} STAMINA · ${Math.round(p.durability)} WHEELS · ${Math.round(p.favor)} FAVOR · ${Math.round(elapsed)}s`,`第 ${lap}/3 圈 · 速度 ${Math.round(p.speed)} · 体力 ${Math.round(p.stamina)} · 车轮 ${Math.round(p.durability)} · 观众支持 ${Math.round(p.favor)} · ${Math.round(elapsed)}秒`);
-  if(p.retired||(p.finished&&racers.slice(1).every(r=>r.finished||elapsed>p.finished+8))||elapsed>75){
+  if(p.retired||(p.finished&&racers.slice(1).every(r=>r.finished))||elapsed>75){
    ended=true;
    const ranked=[...racers].sort((a,b)=>(a.finished??Infinity)-(b.finished??Infinity)||b.progress-a.progress);
    const place=p.retired?5:ranked.findIndex(r=>r===p)+1;
