@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,army,region} from '../engine.js';
-import {armySupply,encircled,supplyBottlenecks} from '../grand-operations.js';
+import {armySupply,encircled,flankFactor,supplyBottlenecks} from '../grand-operations.js';
 
 function narrowFront(){
  const s=newGrandGame('caesar');
@@ -35,4 +35,19 @@ test('a local granary removes false bottlenecks and an already stranded force cr
  assert.deepEqual([...supplyBottlenecks(depot,'caesar')],[],'a stocked depot is also a finite inland source');
  const isolated=narrowFront();region(isolated,'t005').owner='senate';
  assert.deepEqual([...supplyBottlenecks(isolated,'caesar')],[],'an already cut-off army cannot create a new prospective bottleneck');
+});
+
+test('a sea neighbor cannot supply a siege, break encirclement or create a land flank',()=>{
+ const s=newGrandGame('senate'),attacker=army(s,'spain'),support=army(s,'italy'),target=region(s,'t060');
+ for(const id of ['t046','t048'])region(s,id).owner='senate';
+ for(const id of ['hispaniaN','t052','narbo','t060'])region(s,id).owner='caesar';
+ attacker.region='t048';attacker.coordinated=true;
+ support.region='t046';support.men=3000;
+ assert.equal(flankFactor(s,attacker,target),1,'Arelate lies across the water');
+ region(s,'narbo').owner='senate';support.region='narbo';
+ assert.equal(flankFactor(s,attacker,target),1.06,'a real second land approach still gives the bounded bonus');
+ support.region='t046';region(s,'narbo').owner='caesar';region(s,'t048').owner='caesar';
+ attacker.region='t060';attacker.siege={remaining:2};target.food=0;
+ assert.equal(encircled(s,attacker),true);
+ assert.equal(armySupply(s,attacker),.18);
 });

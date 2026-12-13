@@ -89,15 +89,15 @@ export function armySupply(s,unit){if(!s.grandMap)return 1;
  // An embarked army is physically aboard its assigned fleet. The region field
  // records its last land position, which may have changed hands meanwhile.
  if(unit.move?.sea){const convoy=s.naval?.fleets.find(f=>f.id===unit.move.transportFleetId&&f.owner===unit.owner);return convoy?Math.max(0,Math.min(1,convoy.supply/100)):0}
- const site=s.regions.find(r=>r.id===unit.region);if(!site)return 0;const network=supplyNetwork(s,unit.owner);let distance=network.get(site.id);if(distance==null&&unit.siege)distance=Math.min(...grandAdjacent(site.id).map(e=>network.get(e.to)).filter(Number.isFinite).map(x=>x+1),Infinity);
+ const site=s.regions.find(r=>r.id===unit.region);if(!site)return 0;const network=supplyNetwork(s,unit.owner);let distance=network.get(site.id);if(distance==null&&unit.siege)distance=Math.min(...grandAdjacent(site.id).filter(e=>!e.sea).map(e=>network.get(e.to)).filter(Number.isFinite).map(x=>x+1),Infinity);
  let base=!Number.isFinite(distance)?site.food>=1?.36:.18:Math.max(.38,Math.min(1,1-distance*.075+(site.food>=1?.08:0)+((site.buildings||[]).includes('supply-depot')&&Number(site.grainReserve)>0?.2:0)));
  const established=supplyNetwork(s,unit.owner,true);
- if(!established.has(site.id)&&!(unit.siege&&grandAdjacent(site.id).some(e=>established.has(e.to))))base=Math.min(base,.68);
+ if(!established.has(site.id)&&!(unit.siege&&grandAdjacent(site.id).some(e=>!e.sea&&established.has(e.to))))base=Math.min(base,.68);
  if(site.owner===unit.owner&&site.culture==='armenia'&&site.terrain==='hills'&&Number.isFinite(distance))base=Math.min(1,base+(activeEffects(s,unit.owner).armenianHighlandSupply||0));
  const blockaded=site.port&&isPortBlockaded(s,site.id);
  return blockaded?Math.max(.18,Math.round(base*.7*100)/100):base;
 }
-export function encircled(s,unit){if(!s.grandMap||unit.move?.sea)return false;const network=supplyNetwork(s,unit.owner);if(network.has(unit.region))return false;return !grandAdjacent(unit.region).some(e=>{const r=s.regions.find(x=>x.id===e.to);return r?.owner===unit.owner&&network.has(r.id)})}
+export function encircled(s,unit){if(!s.grandMap||unit.move?.sea)return false;const network=supplyNetwork(s,unit.owner);if(network.has(unit.region))return false;return !grandAdjacent(unit.region).some(e=>{const r=s.regions.find(x=>x.id===e.to);return !e.sea&&r?.owner===unit.owner&&network.has(r.id)})}
 export function advanceOperationalState(s){if(!s.grandMap)return;for(const unit of s.armies){if(unit.men<=0)continue;if(unit.stance==='hold'&&!unit.move)unit.prepared=Math.min(3,(unit.prepared||0)+1);else if(unit.move)unit.prepared=0;
   unit.encircled=encircled(s,unit);const supply=armySupply(s,unit);unit.operationalSupply=supply;
   // Naval combat, fleet stores and national food already resolve at sea.
@@ -115,4 +115,4 @@ export function strategicRetreat(s,armyId,to,actor=s.player){
  unit.lastStrategicRetreat={year:s.year,month:s.month};
  return {ok:true,moraleCost,stillCutOff};
 }
-export function flankFactor(s,attacker,target){if(!s.grandMap||!attacker.coordinated||!grandAdjacent(attacker.region).some(e=>e.to===target.id))return 1;const directions=new Set(s.armies.filter(a=>a.owner===attacker.owner&&a.id!==attacker.id&&a.region!==attacker.region&&a.men>=1000&&!a.move&&armySupply(s,a)>=.5&&grandAdjacent(a.region).some(e=>e.to===target.id)).map(a=>a.region));return 1+Math.min(.12,directions.size*.06)}
+export function flankFactor(s,attacker,target){if(!s.grandMap||!attacker.coordinated||!grandAdjacent(attacker.region).some(e=>e.to===target.id&&!e.sea))return 1;const directions=new Set(s.armies.filter(a=>a.owner===attacker.owner&&a.id!==attacker.id&&a.region!==attacker.region&&a.men>=1000&&!a.move&&armySupply(s,a)>=.5&&grandAdjacent(a.region).some(e=>e.to===target.id&&!e.sea)).map(a=>a.region));return 1+Math.min(.12,directions.size*.06)}

@@ -1,0 +1,7 @@
+# Sea edges in land combat and supply — 13 December 2026
+
+The Arelate–Emporiae route audit exposed a wider land-versus-sea adjacency error. In a controlled Senate siege at Emporiae, an army at Arelate across the water supplied the siege and prevented encirclement without transporting food or troops. A coordinated land attack from a different neighbor gained a 6% flank bonus from the Arelate army. The before-fix reproduction returned `flank 1.06`, `encircled false`, and `armySupply 0.68` even though all actual land approaches to Emporiae were hostile.
+
+Land flank checks, encirclement escape checks and the two siege supply fallbacks now require a land edge. The same controlled state returns flank `1`, encircled `true`, and supply `0.18`. A second army on a *real* separate land approach still grants the normal 6% bonus. This changes only the land-war interpretation of an existing route; naval transport and naval provisioning retain their separate rules.
+
+`node --test test/supply-bottlenecks.test.js` passes all three rules, including the new regression. The full suite passes 912/912. Three ordinary-resource, 120-month matched observer seeds (29, 503 and 2027), with biennial save upgrades, produce identical state hashes with and without the new Arelate sea edge. The controlled bug is therefore repaired, but those observer futures do not exercise the abnormal siege or flanking situation naturally. Other coastline abstractions and human maritime balance remain open.
