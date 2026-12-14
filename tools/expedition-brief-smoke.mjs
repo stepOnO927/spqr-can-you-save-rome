@@ -17,7 +17,7 @@ try{
  const brief=page.locator('.route-brief').first();
  await brief.locator('summary').click();
  const text=await brief.innerText();
- for(const phrase of ['Territorial objective: Further Gaul','Home base: Cisalpine Gaul','Known staging candidates:','current own supply:','projected troops','current capacity','rechecked on arrival','Planned theater stops','Own forward outposts','Administration of own controlled theaters','Supply requirement','Carried march provisions: 20 / 20','Food by march leg','Political access by leg','Known risks'])assert.ok(text.includes(phrase),phrase);
+ for(const phrase of ['Territorial objective: Further Gaul','Home base: Cisalpine Gaul','Known staging candidates:','current own supply:','projected troops','current capacity','rechecked on arrival','Planned theater stops','Own forward outposts','Administration of own controlled theaters','Supply requirement','Carried march provisions: 20 / 20','Food by march leg','Political access by leg','Delivered force sightings along route','Known risks'])assert.ok(text.includes(phrase),phrase);
  assert.match(text,/Modeled route features:.*pass Alpine approaches/s);
  await page.locator('.route-planner select').selectOption('roma');
  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
@@ -28,6 +28,7 @@ try{
   if(details.includes('road Via Flaminia')){
    assert.match(details,/bridged crossing Rubicon/);
    assert.match(details,/bridged crossing Tiber/);
+   assert.match(details,/Delivered force sightings along route:.*Italian levies.*at war/s);
    bridgedRoad=true;
   }
  }
