@@ -110,7 +110,9 @@ export function proposeLocalLeagueMotionsAI(s,{autoplayPlayer=false}={}){
   if(challenger&&c.cohesion<50){proposeLocalLeagueMotion(s,c.id,challenger,'leadership',challenger);continue}
   const dissenter=c.members.find(id=>id!==sponsor&&(c.duesArrears[id]>=2||relation(s,sponsor,id)<-35));
   if(dissenter&&c.cohesion<55){proposeLocalLeagueMotion(s,c.id,sponsor,'expulsion',dissenter);continue}
-  const relief=c.members.find(id=>(autoplayPlayer||id!==s.player)&&c.charter.quarterlyDues>0&&(balance(s,id)<10||c.duesArrears[id]>0));
+  // A fully stocked common reserve no longer needs to collect the same dues.
+  // This gives independent courts a reason to renegotiate before anyone defaults.
+  const relief=c.members.find(id=>(autoplayPlayer||id!==s.player)&&c.charter.quarterlyDues>0&&(balance(s,id)<10||c.duesArrears[id]>0||c.reserve>=24));
   if(relief&&balance(s,relief)>=2){proposeLocalLeagueMotion(s,c.id,relief,'dues',relief,{dues:c.charter.quarterlyDues-1});continue}
   if(c.reserve<8&&c.charter.quarterlyDues<2&&balance(s,sponsor)>=12){proposeLocalLeagueMotion(s,c.id,sponsor,'dues',sponsor,{dues:c.charter.quarterlyDues+1});continue}
   if(c.members.length>=5||c.cohesion<55)continue;
