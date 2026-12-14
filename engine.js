@@ -1128,6 +1128,19 @@ export function aiTurn(s,owner){
     const rally=emergency?owned.find(r=>r.port||r.terrain==='urban')||border||owned[0]:border;
     if(rally)raiseAt(rally.id);
   }
+  // National strength can hide an under-manned approach to occupied Rome.
+  // Use only the Senate's dated local report and its own nearby troops when
+  // deciding whether a solvent court can pay for a recapture reserve.
+  if(owner==='senate'&&s.grandMap&&s.month%4===0&&isWar(s,owner,'caesar')&&region(s,'roma')?.owner==='caesar'&&f.treasury>=90&&f.food>=24&&f.manpower>=3000&&warBudget.projectedNet>=3&&f.food+6*(warBudget.foodNet-3)>=12){
+    const report=latestRecon(s,owner,'roma');
+    if(Number.isFinite(report?.min)&&Number.isFinite(report?.max)&&report.age<=5){
+      const approaches=adjacent('roma',s).filter(edge=>!edge.sea&&region(s,edge.to)?.owner===owner)
+        .map(edge=>({id:edge.to,units:s.armies.filter(a=>a.owner===owner&&a.region===edge.to&&a.men>=1200&&!a.move&&!a.siege&&!a.aiGarrisonRegion)}))
+        .filter(front=>front.units.length).sort((a,b)=>b.units.reduce((n,unit)=>n+unit.men,0)-a.units.reduce((n,unit)=>n+unit.men,0));
+      const front=approaches[0],local=front?.units.reduce((n,unit)=>n+unit.men,0)||0;
+      if(front&&local<Math.min(12000,(report.min+report.max)*.55))raiseAt(front.id);
+    }
+  }
   // Holding a political center matters after territorial parity, too. A
   // successful advance must not disable its own garrison decision.
   const strategicCity=s.grandMap&&['caesar','senate'].includes(owner)?region(s,owner==='caesar'?'roma':'cisalpine'):null;

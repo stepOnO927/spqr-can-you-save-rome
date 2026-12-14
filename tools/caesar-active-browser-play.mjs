@@ -374,6 +374,7 @@ try{
    await page.locator('#save').click();
    const snapshot=await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('spqr-save-1')),owned=state.regions.filter(region=>region.owner==='caesar'),relations=Object.entries(state.relations).filter(([key])=>key.split(':').includes('caesar'));return {year:state.year,month:state.month,rome:state.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:owned.length,treasury:state.factions.caesar.treasury,food:state.factions.caesar.food,tax:state.factions.caesar.tax,stability:state.factions.caesar.stability,relationAverage:relations.length?Math.round(relations.reduce((sum,[,value])=>sum+value,0)/relations.length):null,relationMin:relations.length?Math.min(...relations.map(([,value])=>value)):null,activeIdeas:Object.values(state.development.caesar.slots).flat().filter(Boolean),knownIdeas:state.development.caesar.knownIdeas,workshops:owned.filter(region=>region.buildings?.includes('workshop')).length,irrigation:owned.filter(region=>region.buildings?.includes('irrigation')).length,battles:state.battles.length,outcome:state.campaignOutcome?.winner||null}});
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1'))),budget=nationalBudget(saved,'caesar');
+   if(process.env.SPQR_ACTIVE_SAVE_STATES==='1')await writeFile(resolve(output,`state-month-${month+1}.json`),JSON.stringify(saved));
    snapshot.budget={tax:Math.round(budget.tax*10)/10,taxFarmingIncome:budget.taxFarmingIncome,armyUpkeep:Math.round(budget.armyUpkeep*10)/10,navyUpkeep:budget.navyUpkeep,buildingIncome:budget.buildingIncome,buildingUpkeep:budget.buildingUpkeep,projectedNet:budget.projectedNet,foodNet:budget.foodNet};
    snapshot.fleets=saved.naval.fleets.filter(fleet=>fleet.owner==='caesar').map(fleet=>({id:fleet.id,port:fleet.port,reserve:!!fleet.reserve,order:fleet.order?.kind||null,hull:fleet.hull}));
    snapshot.armies=saved.armies.filter(army=>army.owner==='caesar').map(army=>({id:army.id,region:army.region,men:army.men,morale:army.morale,supply:Math.round(armySupply(saved,army)*100),movingTo:army.move?.to||null,siege:army.siege?.region||null}));
@@ -438,6 +439,7 @@ try{
  assert.equal(profileBefore.archive.length,1);
  const download=page.waitForEvent('download');await page.locator('#ending-download').click();
  const finalSave=await readFile(await (await download).path());
+ if(process.env.SPQR_ACTIVE_SAVE_STATES==='1')await writeFile(resolve(output,'final-campaign.json'),finalSave);
  const finalState=JSON.parse(finalSave.toString()).campaign;
  const finalSummary={date:`${finalState.year}/${finalState.month}`,result:finalState.achievementState?.result||null,winner:finalState.campaignOutcome?.winner||null,rome:finalState.regions.find(region=>region.id==='roma')?.owner,caesarTerritories:finalState.regions.filter(region=>region.owner==='caesar').length,treasury:finalState.factions.caesar.treasury,food:finalState.factions.caesar.food,battles:finalState.battles.length};
  await writeFile(resolve(output,'campaign-audit.json'),JSON.stringify({requestedMonths:months,actualMonths,finalSummary,snapshots,actions},null,2));

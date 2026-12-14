@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,newGrandGame,aiTurn,estimatedStrength} from '../engine.js';
+import {newGame,newGrandGame,aiTurn,estimatedStrength,region} from '../engine.js';
 import {addReport} from '../character-system.js';
 import {nationalBudget} from '../national-budget.js';
 
@@ -49,4 +49,24 @@ test('a solvent command with territorial parity can replace a serious reported f
  addReport(contaminated,'caesar','senate',{kind:'strength',value:30000,source:'spy',confidence:'unverified',observationYear:contaminated.year,observationMonth:contaminated.month-1});
  addReport(contaminated,'caesar','senate',{kind:'strength',value:35000,source:'spy',confidence:'rumor'});
  aiTurn(contaminated,'caesar');assert.equal(contaminated.armies.length,before);
+});
+test('a funded Senate prepares the occupied Rome front from dated local intelligence',()=>{
+ const base=newGrandGame('caesar');base.month=4;base.militaryRecon=[];
+ region(base,'roma').owner='caesar';region(base,'t016').owner='senate';
+ Object.assign(base.factions.senate,{treasury:200,food:200});
+ for(const unit of base.armies.filter(a=>a.owner==='senate'&&['italy','pompey'].includes(a.id))){unit.region='t016';unit.men=2500}
+ const report={owner:'senate',armyId:'italy',regionId:'roma',source:'scouts',year:base.year,month:base.month,observationYear:base.year,observationMonth:base.month,arrivalYear:base.year,arrivalMonth:base.month,min:6000,max:12000};
+ const reported=structuredClone(base),unknown=structuredClone(base),stale=structuredClone(base),poor=structuredClone(base),peace=structuredClone(base);
+ reported.militaryRecon.unshift(report);
+ stale.militaryRecon.unshift({...report,observationYear:base.year-1,arrivalYear:base.year-1,year:base.year-1});
+ poor.militaryRecon.unshift(report);poor.factions.senate.treasury=40;
+ peace.militaryRecon.unshift(report);peace.wars=peace.wars.filter(war=>!(war.includes('senate')&&war.includes('caesar')));
+ for(const state of [reported,unknown,stale,poor,peace])aiTurn(state,'senate');
+ const reinforcement=state=>state.armies.some(a=>a.owner==='senate'&&a.region==='t016'&&a.reconPending?.kind==='reinforce');
+ assert.equal(reinforcement(reported),true);
+ assert.equal(reinforcement(unknown),false);
+ assert.equal(reinforcement(stale),false);
+ assert.equal(reinforcement(poor),false);
+ assert.equal(reinforcement(peace),false);
+ assert.ok(reported.factions.senate.treasury<unknown.factions.senate.treasury);
 });
