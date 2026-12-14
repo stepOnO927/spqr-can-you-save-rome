@@ -4,7 +4,7 @@ import {newGame,tick,upgradeSave,region} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign} from '../local-campaign.js';
 import {recordLocalDiscovery} from '../local-discovery.js';
-import {proposeLocalLeague,advanceLocalLeagueOffers,localLeagueEntity,observeLocalLeagues,knownLocalLeagues} from '../local-leagues.js';
+import {proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueEntity,observeLocalLeagues,knownLocalLeagues} from '../local-leagues.js';
 import {eligibleLocalLeagueAdmissionTargets,proposeLocalLeagueMotion,advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from '../local-league-governance.js';
 import {syncLocalLeagueAdmissionLetters,syncLocalLeagueMotionLetters,replyToLetter} from '../epistulae.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
@@ -94,5 +94,52 @@ test('a member receives a dated ballot and votes in the mailbox before the deadl
  assert.equal(replyToLetter(state,letter.id,'yes',{}).ok,true);
  step(state,2,advanceLocalLeagueMotions);
  assert.equal(state.world.localLeagueMotions[0].status,'passed');assert.equal(c.leader,'commagene');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('members renew a local charter for three years without losing the remaining term',()=>{
+ const state=playerLeague(),c=state.world.localLeagues[0],originalExpiry=c.expiresAt;
+ step(state,originalExpiry-(state.year*12+state.month)-6,()=>{});
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'renewal',state.player).ok,true);
+ step(state,3,advanceLocalLeagueMotions);
+ const motion=state.world.localLeagueMotions.at(-1);
+ assert.equal(motion.status,'passed');assert.equal(motion.threshold,2);
+ assert.equal(c.expiresAt,originalExpiry+36);
+ assert.deepEqual(c.renewals,[{motionId:motion.id,priorExpiry:originalExpiry,newExpiry:originalExpiry+36,year:state.year,month:state.month}]);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const forged=structuredClone(state);forged.world.localLeagues[0].renewals[0].newExpiry+=12;
+ assert.equal(validPlayableCampaign(forged),false);
+ const detached=structuredClone(state);detached.world.localLeagueMotions=[];
+ assert.equal(validPlayableCampaign(detached),false,'a renewed term needs its passed member ballot');
+ delete detached.world.localLeagueMotions;delete detached.world.localLeagueAdmissions;
+ assert.equal(validPlayableCampaign(detached),false,'removing governance arrays cannot conceal a forged renewal');
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'renewal',state.player).ok,false,'one renewal vote per term');
+});
+
+test('AI can seek renewal while a rejected vote leaves the original expiration in force',()=>{
+ const state=playerLeague(),c=state.world.localLeagues[0],originalExpiry=c.expiresAt;
+ step(state,originalExpiry-(state.year*12+state.month)-6,()=>{});
+ proposeLocalLeagueMotionsAI(state);
+ const motion=state.world.localLeagueMotions.at(-1);
+ assert.equal(motion.kind,'renewal');assert.notEqual(motion.sponsor,state.player);
+ c.cohesion=25;
+ step(state,3,advanceLocalLeagueMotions);
+ assert.equal(motion.status,'rejected');assert.equal(c.expiresAt,originalExpiry);
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'renewal',state.player).ok,false,'a rejected term cannot be resubmitted');
+ step(state,originalExpiry-(state.year*12+state.month),s=>advanceLocalLeagues(s));
+ assert.equal(c.status,'expired');assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('an AI renewal ballot reaches a player member by mailbox',()=>{
+ const state=playerLeague(),c=state.world.localLeagues[0],originalExpiry=c.expiresAt;
+ step(state,originalExpiry-(state.year*12+state.month)-6,()=>{});
+ proposeLocalLeagueMotionsAI(state);
+ step(state,1,advanceLocalLeagueMotions);syncLocalLeagueMotionLetters(state);
+ const letter=state.mail.messages.find(item=>item.context?.kind==='local_league_motion');
+ assert.ok(letter);assert.match(letter.body[0],/renew the charter for three years/);
+ assert.equal(replyToLetter(state,letter.id,'yes',{}).ok,true);
+ step(state,2,advanceLocalLeagueMotions);
+ assert.equal(state.world.localLeagueMotions[0].status,'passed');
+ assert.equal(c.expiresAt,originalExpiry+36);
  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
