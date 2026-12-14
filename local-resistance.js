@@ -1,4 +1,5 @@
 import {footholdConnected} from './foothold.js';
+import {reconcileCityHinterlands} from './local-villages.js';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 
 const garrisoned = (state, entity, actor) => state.armies.some(army => army.owner === actor && army.region === entity.theater && army.men >= 1000 && !army.move);
@@ -43,5 +44,6 @@ export function advanceLocalResistance(state) {
     if(entity.type==='strongman')for(const village of region.localEntities||[])if(village.sponsor===entity.id){village.controller=entity.id;village.lastPatronController=entity.id;village.militaryOccupier=null;village.administrativeStatus='local_dependency';village.village.project=null;village.village.satisfaction=Math.max(0,village.village.satisfaction-8)}
     reverted.push({id: entity.id, prior, claimant, theater: entity.theater});
   }
+  if (reverted.length) reconcileCityHinterlands(state);
   return reverted;
 }

@@ -8,6 +8,7 @@ import {advanceAICityHinterlands,advanceVillages,startVillageProject} from '../l
 import {replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {advanceOffices,appointLocalAdministrator,localAdministrator,localAdministratorCandidates} from '../office-system.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js';
+import {advanceLocalResistance} from '../local-resistance.js';
 
 const setup=()=>{
   const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:9});
@@ -118,4 +119,24 @@ test('a developed city village can petition for a paid city councillor without o
   city.controller=owner;advanceOffices(state);
   assert.equal(localAdministrator(state,village.id),null);
   assert.equal(state.world.localAdministrators[village.id],undefined);
+});
+
+test('a city that regains independence also restores its dependent villages immediately',()=>{
+  const {state,city,village,host}=setup(),owner=host.owner;
+  city.controller=owner;city.militaryOccupier=owner;city.administrativeStatus='occupied';
+  advanceVillages(state);
+  assert.equal(village.controller,owner);
+  const before=village.village.storedFood;
+  city.resistance=100;
+  state.armies=state.armies.filter(a=>a.region!==city.theater);
+  advanceLocalResistance(state);
+  assert.equal(city.controller,city.id);
+  assert.equal(village.controller,city.id);
+  assert.equal(village.lastPatronController,city.id);
+  assert.equal(village.militaryOccupier,null);
+  assert.equal(village.legalSovereign,city.id);
+  assert.equal(host.owner,owner);
+  assert.equal(village.village.storedFood,before,'ownership reconciliation cannot advance food production again');
+  assert.equal(inspectState(state).filter(f=>f.code==='invalid-generated-city-village').length,0);
+  assert.equal(localEntity(upgradeSave(structuredClone(state)),village.id).controller,city.id);
 });
