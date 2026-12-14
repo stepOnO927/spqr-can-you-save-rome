@@ -40,13 +40,15 @@ test('Hispanian generated frontier uses attested place and river only as geograp
  assert.deepEqual(generatedLocalPolities(selected.seed,'expert',theaters).find(entity=>entity.id===selected.polity.id),selected.polity);
 });
 
-test('five sourced regional anchors remain optional fictional powers across seeds and saves',()=>{
+test('sourced regional anchors remain optional fictional powers across seeds and saves',()=>{
  const expected={
   narbo:['Narbo Martius','academic.oup.com'],
   africa:['Utica','Civil_Wars/2B'],
   illyricum:['Salona','Civil_Wars/3A'],
   syria:['Samosata','iranicaonline.org'],
-  italiaN:['Ariminum','Civil_Wars/1A']
+  italiaN:['Ariminum','Civil_Wars/1A'],
+  media:['Ecbatana','iranicaonline.org/articles/ecbatana'],
+  parthia:['Hecatompylos','iranicaonline.org/articles/achaemenid-satrapies']
  },theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
  const selected={},absent={};
  for(let seed=1;seed<=512;seed++){
@@ -55,7 +57,7 @@ test('five sourced regional anchors remain optional fictional powers across seed
    const power=powers.find(entity=>entity.id===`generated:${theater}`);
    if(power)selected[theater]??={seed,power};else absent[theater]??=seed;
   }
-  if(Object.keys(selected).length===5&&Object.keys(absent).length===5)break;
+  if(Object.keys(selected).length===Object.keys(expected).length&&Object.keys(absent).length===Object.keys(expected).length)break;
  }
  for(const [theater,[landmark,source]] of Object.entries(expected)){
   assert.ok(selected[theater]&&absent[theater],`${theater} must be seed-selected, not fixed`);
