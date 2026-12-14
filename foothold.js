@@ -217,13 +217,23 @@ export function chooseAiFootholdShipment(state, actor) {
     const committed = (base.shipments || []).reduce((sum, shipment) => sum + shipment.food, 0);
     const available = base.stockFood + committed;
     const armies = state.armies.filter(army => army.owner === actor && army.region === entity.theater && army.men > 0 && !army.move);
-    const demand = Math.min(capacity, Math.max(4, armies.reduce((sum, army) => sum + Math.max(2, Math.ceil(army.men / 2000) * 2), 0)));
+    // An already ordered AI expedition may need this depot before its army
+    // arrives. Count only future, automatic stops on a live saved route; a
+    // cancelled or interrupted plan must not keep drawing advance shipments.
+    const incoming = state.armies.filter(army => {
+      const order = army.expedition, index = order?.nodes?.indexOf(entity.theater) ?? -1;
+      return army.owner === actor && army.men > 0 && army.region !== entity.theater
+        && order?.status === 'active' && Array.isArray(order.stagingAutoLoad)
+        && order.stagingAutoLoad.includes(entity.theater) && index >= order.nextIndex;
+    });
+    const demand = Math.min(capacity, Math.max(4, [...armies, ...incoming].reduce((sum, army) => sum + Math.max(2, Math.ceil(army.men / 2000) * 2), 0)));
     const food = Math.min(4, demand - available, capacity - available, faction.food - 8);
     if (food < 1) continue;
     const quote = footholdShipmentQuote(state, entity.id, actor, food);
     if (!quote.ok) continue;
     const strain = armies.reduce((sum, army) => sum + Math.max(0, 85 - (army.morale ?? 75)) * Math.min(2, army.men / 1000), 0);
-    const score = strain + (demand - available) * 5 + armies.reduce((sum, army) => sum + army.men, 0) / 1000 - quote.route.months * 2 - quote.route.treasury / 3;
+    const score = strain + (demand - available) * 5 + [...armies, ...incoming].reduce((sum, army) => sum + army.men, 0) / 1000
+      + (incoming.length ? 12 : 0) - quote.route.months * 2 - quote.route.treasury / 3;
     candidates.push({id: entity.id, food, score});
   }
   if (!candidates.length) return null;
