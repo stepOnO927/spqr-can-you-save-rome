@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Main map source-credit legibility, 15 December 2026:** The long bilingual provenance note now wraps clear of the bottom orders at eight tested widths from 320 to 1440 px, including both CSS breakpoints. A same-camera reduction of political wash opacity was rejected for weaker ownership reading; terrain art, political color treatment and historical geography still need a complete pass. [Audit](docs/main-map-credit-and-political-wash-audit-2026-12-15.md).
+
 - **Atlas era labels, 15 December 2026:** The atlas small date was already advancing. Its `BC/AD` presentation differed from reports and turn controls, so it now uses the shared `BCE/CE` formatter while retaining Latin numerals in the masthead. Three separate saved dates (49 BCE, 48 BCE, 1 CE) pass English/Chinese browser checks without page or asset errors. This is a chronology consistency fix; the long-campaign backlog remains. [Audit](docs/atlas-header-era-format-2026-12-15.md).
 
 - **Exact-shore payload packing, 15 December 2026:** Kept both detailed GSHHG sources eager after the failed deferred-load trial but delta-packed their 488,546 combined coordinates. Their decoded JavaScript shrank 10.66→3.20 MB and Brotli 2.08→1.23 MB; four settled cameras were pixel-identical, both sea-mask transitions, 923 rules and the grand browser route pass. Local cold charting stayed around six seconds, so a hosted-network and physical-device performance gain is unproven. Map art and wider geography remain open. [Sizes, geometry and images](docs/atlas-coast-packing-audit-2026-12-15.md).
