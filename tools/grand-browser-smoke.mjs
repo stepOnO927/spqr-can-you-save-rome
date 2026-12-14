@@ -33,7 +33,7 @@ assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Bas
 await page.locator('.grand-site[data-site="roma"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Population estimate\s+[\d,]+/,'Own theater population remains visible.');
 assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Base tax\s+[\d.]+.*Base harvest \/ month\s+[\d.]+/s,'Own base tax and harvest must be visible.');
 assert.match(await page.locator('.army.caesar').first().getAttribute('title'),/Reported 1\/49 BCE/);
-assert.match(await page.locator('.identity strong').innerText(),/ITALIA · XLIX BC/);
+assert.match(await page.locator('.identity strong').innerText(),/ITALIA · XLIX BCE/);
 await page.locator('#language').click();assert.equal(await page.locator('#language').innerText(),'EN');
 assert.match(await page.locator('.army.caesar').first().getAttribute('title'),/报告于公元前49年1月/);
 assert.doesNotMatch(await page.locator('.army.caesar').first().getAttribute('title'),/BCE/);
@@ -334,7 +334,7 @@ await page.waitForURL('**/map-lab/');await page.locator('.grand-site').first().w
 assert.match(await page.locator('.brief h1').innerText(),/Rubicon under siege/);
 assert.match(await page.locator('.brief > p').first().innerText(),/Arretium/);
 assert.match(await page.locator('#objectives').innerText(),/Recover northern Italy/);
-assert.match(await page.locator('.brief .kicker span').innerText(),/01 \/ 49 BC/);
+assert.match(await page.locator('.brief .kicker span').innerText(),/1\/49 BCE/);
 assert.equal(await page.locator('.army[data-army="italy"]').count(),1);
 await page.screenshot({path:path.join(root,'outputs','rubicon-scenario.png')});
 await page.locator('#language').click();assert.match(await page.locator('.brief h1').innerText(),/卢比孔河危局/);assert.match(await page.locator('.brief > p').first().innerText(),/阿雷提乌姆/);

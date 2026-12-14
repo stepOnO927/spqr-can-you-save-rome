@@ -824,9 +824,9 @@ function renderHud(){
   document.querySelector('#situation .situation-title').textContent=lang==='zh'?'战后态势':'POSTWAR SITUATION';
   document.querySelector('.brief > p').textContent=lang==='zh'?'内战已经结束。你可以继续治理现有领土，或正式结束这场战役。':'The civil war has ended. Continue governing your holdings, or formally end this campaign.';
  }
- document.querySelector('.brief .kicker span').textContent=lang==='zh'?campaignDate(state.year,state.month,lang):`${String(state.month).padStart(2,'0')} / ${Math.abs(state.year)} ${state.year<0?'BC':'AD'}`;
+ document.querySelector('.brief .kicker span').textContent=campaignDate(state.year,state.month,lang);
  refreshPhysicalLabels();
- if(['caesar','senate'].includes(state.player))document.querySelector('.identity strong').innerHTML=`ITALIA <i>·</i> ${lang==='zh'?`${state.year<0?'公元前':'公元'}${Math.abs(state.year)}年`:`${state.year===-49?'XLIX':state.year===-48?'XLVIII':Math.abs(state.year)} ${state.year<0?'BC':'AD'}`}`;
+ if(['caesar','senate'].includes(state.player))document.querySelector('.identity strong').innerHTML=`ITALIA <i>·</i> ${lang==='zh'?`${state.year<0?'公元前':'公元'}${Math.abs(state.year)}年`:`${state.year===-49?'XLIX':state.year===-48?'XLVIII':Math.abs(state.year)} ${state.year<0?'BCE':'CE'}`}`;
  endButton.textContent=lang==='zh'?'结束战役':'END CAMPAIGN';endButton.disabled=!!state.achievementState?.finalized;document.querySelector('#advance').disabled=!!state.achievementState?.finalized;document.querySelector('#play-time').disabled=!!state.achievementState?.finalized;refreshEnding();
  atlasFocus.textContent=lang==='zh'?(document.body.classList.contains('atlas-focus')?'返回':'观图'):(document.body.classList.contains('atlas-focus')?'BACK':'MAP');atlasFocus.title=lang==='zh'?'切换地图专注视图':'Toggle map focus view';
  atlasCaption.innerHTML=`<span>SPQR · ${lang==='zh'?'地中海地理图':'MEDITERRANEAN ATLAS'}</span><strong>${lang==='zh'?'陆地 · 海域 · 山脉':'LAND · SEA · RELIEF'}</strong><small>${lang==='zh'?'现代地形与海岸参考；古代边界为近似':'Modern terrain and shoreline; ancient borders are approximate'}</small>`;

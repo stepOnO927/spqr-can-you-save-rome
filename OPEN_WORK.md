@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+The atlas's campaign date was already dynamic, but its English masthead and small date used `BC/AD` while reports used `BCE/CE`. Both now use the game's era convention; three isolated saved dates including 1 CE pass in English and Chinese. This changes presentation only and does not close the long-campaign work. The preceding packed-coast public preview also rendered without browser errors. [Date-format audit](docs/atlas-header-era-format-2026-12-15.md).
+
 The exact GSHHG land and ocean modules now use bounded delta-packed coordinates. Their combined decoded JavaScript falls 10.66→3.20 MB and Brotli 2.08→1.23 MB; four settled baseline/current atlas crops are pixel-identical, the sea mask and grand browser route pass, and 923 rules remain green. Local first-chart timing stayed about six seconds, so hosted bandwidth and physical-device gains remain to be measured. This reduces payload; it does not complete the map's visual redesign. [Coast-packing audit](docs/atlas-coast-packing-audit-2026-12-15.md).
 
 The atlas first-load benchmark records 5.71–6.71 seconds to chart on a fresh local desktop page; its eager GSHHG land and ocean modules total 10.4 MiB decoded. A deferred-vector trial painted the overview sooner but made close sea/land unreliable during an eight-second artificial network delay, so it was reverted. A complete coast at every zoom and a real low-end performance check remain requirements for any replacement. [Cold-load audit](docs/atlas-cold-load-vector-audit-2026-12-15.md).
