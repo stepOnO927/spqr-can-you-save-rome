@@ -42,6 +42,7 @@ const worldActivity=s=>({
  localLeagueSiegeAid:(s.world.localLeagues||[]).reduce((count,row)=>count+(row.aidLedger||[]).length,0),
  stockedFootholds:entities(s).filter(entity=>entity.foothold?.level>=1&&entity.foothold.stockFood>0).length,
  discoveredCommunities:Object.values(s.localDiscovery||{}).reduce((total,records)=>total+Object.keys(records||{}).length,0),
+ borderIncidents:(s.borderIncidents||[]).length,
  heldAiGatherings:(s.world.aiSocialGatherings||[]).filter(event=>event.status==='held').length
 });
 
@@ -59,6 +60,7 @@ function roman(mode,seed){
  s.seed=seed;s.world.intelSeed=seed;
  const openingRegions=s.regions.map(region=>region.id),openingPolities=polities(s).map(entity=>entity.id),openingVillagePopulation=new Map(villages(s).map(entity=>[entity.id,entity.village.population]));
  const openingFactions=Object.keys(s.factions),band=LOCAL_GENERATION_BANDS[mode].count,actions=new Set(),courtReviews=new Set(),owners=new Map(s.regions.map(region=>[region.id,region.owner]));
+ const openingActivity=worldActivity(s);
  assert.ok(openingPolities.length>=band[0]&&openingPolities.length<=band[1],`${mode} generated count is outside its difficulty band`);
  assert.equal(openingPolities.length,s.world.localGeneration.count);
  checkRouteGraph(s);fatalFree(s);
@@ -105,9 +107,10 @@ function roman(mode,seed){
   fundedSiegeAid:(s.world.localLeagues||[]).reduce((sum,c)=>sum+(c.aidLedger||[]).length,0),
   renewedTerms:(s.world.localLeagues||[]).reduce((sum,c)=>sum+(c.renewals||[]).length,0),
   passedMotions:(s.world.localLeagueMotions||[]).filter(m=>m.status==='passed').length};
+ const activityGains=Object.fromEntries(Object.entries(activityPeaks).map(([key,peak])=>[key,peak-openingActivity[key]]));
  return {mode,seed,months:120,generatedPolities:openingPolities.length,openingFactions:openingFactions.length,maxFactions,
   villages:openingVillagePopulation.size,changedVillages,ownerChanges,courtsReviewed:courtReviews.size,strategicActions:[...actions].sort(),
-  activityPeaks,organizationOutcomes,commercialLeagueEvidence,localLeagueEvidence,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
+  openingActivity,activityPeaks,activityGains,organizationOutcomes,commercialLeagueEvidence,localLeagueEvidence,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
 }
 
 function han(seed){
@@ -134,6 +137,9 @@ const report={roman:modes.map(mode=>roman(mode,137)).concat(roman('expert',271),
 for(let i=1;i<modes.length;i++)assert.ok(report.roman[i].generatedPolities>report.roman[i-1].generatedPolities,`${modes[i]} generated no more small powers than ${modes[i-1]}`);
 assert.ok(report.roman.some(row=>row.activityPeaks.heldAiGatherings>0),'no AI court attended a foreign gathering in the long campaigns');
 assert.ok(report.roman.some(row=>row.activityPeaks.organizationInvitations>0),'no AI court attempted an organization invitation in the long campaigns');
+for(const [field,description] of [['activeSubjects','subject treaty'],['activeAccess','military-access treaty'],['stockedFootholds','stocked frontier foothold'],['discoveredCommunities','new community discovery']])assert.ok(report.roman.some(row=>row.activityGains[field]>0),`no AI court gained a ${description} beyond opening state`);
+assert.ok(report.roman.some(row=>row.ownerChanges>0),'no territorial control changed in the long campaigns');
+assert.ok(report.roman.some(row=>row.strategicActions.includes('frontier_war')),'no autonomous strategic frontier action occurred in the long campaigns');
 const organicLeague=report.roman.find(row=>row.mode==='expert'&&row.seed===1);
 assert.ok(organicLeague.activityPeaks.activeOrganizations>0,'no AI organization became active in the organic-formation campaign');
 assert.ok(organicLeague.commercialLeagueEvidence.active>0,'the AI commercial league did not survive its saved long campaign');
