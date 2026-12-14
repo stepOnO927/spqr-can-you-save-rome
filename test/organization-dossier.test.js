@@ -22,3 +22,14 @@ test('nonmembers and ended leagues cannot read internal charter or accounts',()=
  assert.equal(leagueDossierRows({...league,status:'dissolved'},'caesar','en',id=>id,()=>'',()=>''),null);
  assert.match(rows('egypt','zh').find(row=>row.label==='成员缴费与欠费').value,/欠缴 2¤/);
 });
+
+test('an early save with missing founding and account records is not described as a fresh foundation or a zero balance',()=>{
+ const old={...league,start:undefined,foundingMembers:undefined,financialCommitments:undefined,duesArrears:undefined,requirements:undefined,goals:undefined};
+ const entries=leagueDossierRows(old,'caesar','en',id=>id,(month,year)=>`${month}/${year}`,String),value=label=>entries.find(row=>row.label===label)?.value;
+ assert.equal(value('Founded'),'not recorded');
+ assert.equal(value('Founding courts'),'not recorded');
+ assert.equal(value('Shared goals'),'not recorded');
+ assert.equal(value('Membership requirements'),'not recorded');
+ assert.match(value('Member payments and arrears'),/CAESAR|caesar/);
+ assert.match(value('Member payments and arrears'),/not recorded \(arrears not recorded\)/);
+});
