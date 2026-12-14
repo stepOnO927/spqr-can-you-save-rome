@@ -111,6 +111,8 @@ test('members renew a local charter for three years without losing the remaining
  assert.equal(validPlayableCampaign(forged),false);
  const detached=structuredClone(state);detached.world.localLeagueMotions=[];
  assert.equal(validPlayableCampaign(detached),false,'a renewed term needs its passed member ballot');
+ delete detached.world.localLeagueMotions;delete detached.world.localLeagueAdmissions;
+ assert.equal(validPlayableCampaign(detached),false,'removing governance arrays cannot conceal a forged renewal');
  assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'renewal',state.player).ok,false,'one renewal vote per term');
 });
 

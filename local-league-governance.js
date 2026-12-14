@@ -133,7 +133,7 @@ export function proposeLocalLeagueMotionsAI(s,{autoplayPlayer=false}={}){
 }
 export function validLocalLeagueGovernance(s){
  const motions=s.world?.localLeagueMotions,admissions=s.world?.localLeagueAdmissions;
- if(motions===undefined&&admissions===undefined)return true;
+ if(motions===undefined&&admissions===undefined)return !(s.world?.localLeagues||[]).some(c=>c.renewals?.length);
  if(!Array.isArray(motions)||!Array.isArray(admissions)||motions.length>2000||admissions.length>2000)return false;
  const ids=new Set(sites(s).map(site=>site.id)),leagues=new Set((s.world.localLeagues||[]).map(c=>c.id)),dateIndex=now(s);
  const motionById=new Map(motions.map(m=>[m?.id,m]));if(motionById.size!==motions.length)return false;
