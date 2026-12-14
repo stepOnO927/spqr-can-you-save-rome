@@ -51,6 +51,15 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('[data-building="arch"]').click();
  assert.match(await page.locator('.arch-memorial').innerText(),/凯撒.*前47年/);
+ const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#profile-export').click()]);
+ const exported=await readFile(await download.path());
+ await page.evaluate(key=>localStorage.removeItem(key),PROFILE_KEY);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#profile-file').setInputFiles({name:'legacy-arch.json',mimeType:'application/json',buffer:exported});
+ await page.locator('[data-building="arch"]').click();
+ stored=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),PROFILE_KEY);
+ assert.equal(stored.memorialRunId,'caesar-win');
+ assert.equal(stored.coins,570);assert.equal(stored.rewards.length,1);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({english:'senate-win',chinese:'caesar-win',coins:stored.coins,viewport:390,errors,missing}));
+ console.log(JSON.stringify({english:'senate-win',chinese:'caesar-win',coins:stored.coins,viewport:390,exportImport:true,errors,missing}));
 }finally{await browser.close()}

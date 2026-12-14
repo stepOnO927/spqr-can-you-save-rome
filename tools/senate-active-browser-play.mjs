@@ -32,7 +32,10 @@ const choose=async(id,month)=>{
  const select=page.locator('#lab-orders select');
  if(!await select.count())return;
  const location=await page.locator('#command-detail .detail-grid b').nth(1).innerText();
- const path=routes[id],index=path.findIndex(([,name])=>name===location),next=path[index+1];
+ const path=routes[id],index=path.findIndex(([,name])=>name===location);
+ const legal=await select.locator('option').evaluateAll(options=>options.filter(option=>option.value&&!option.disabled).map(option=>({target:option.value,name:option.textContent.trim(),owner:[...document.querySelectorAll('.grand-site')].find(site=>site.dataset.site===option.value)?.title?.split(' · ').at(-1)})));
+ const planned=index>=0?path[index+1]:null;
+ const next=planned&&legal.some(option=>option.target===planned[0])?planned:legal.filter(option=>option.owner==='Caesar').map(option=>[option.target,option.name])[0];
  if(!next)return;
  const [target,name]=next,option=select.locator(`option[value="${target}"]`);
  if(!await option.count()||await option.isDisabled())return;
@@ -158,8 +161,31 @@ try{
  await page.locator('#upload-save-file').setInputFiles({name:'senate-active-final.json',mimeType:'application/json',buffer:finalSave});
  const profileReloaded=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
  assert.equal(profileReloaded.coins,profileBefore.coins);
+ if(process.env.SPQR_ACTIVE_REQUIRE_VICTORY==='1')assert.ok(profileReloaded.triumphs?.length,'the requested run must finish with a completed campaign victory');
  await page.locator('#ending-overlay a[href="../legacy/"]').click({noWaitAfter:true});
  await page.waitForURL('**/legacy/',{waitUntil:'commit'});
+ let memorial=null;
+ if(profileReloaded.triumphs?.length){
+  const chosen=profileReloaded.triumphs[0],coins=profileReloaded.coins,rewards=profileReloaded.rewards.length;
+  await page.locator('[data-building="arch"]').click();
+  await page.locator('#arch-memorial-choice').selectOption(chosen.id);
+  await page.locator('#arch-dedicate').click();
+  let dedicated=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
+  assert.equal(dedicated.memorialRunId,chosen.id);
+  assert.equal(dedicated.coins,coins);assert.equal(dedicated.rewards.length,rewards);
+  assert.match(await page.locator('.arch-memorial').innerText(),/自选战役纪念/);
+  await page.screenshot({path:resolve(output,'earned-victory-arch-zh.png')});
+  await page.locator('#nav-lang').click();
+  assert.match(await page.locator('.arch-memorial').innerText(),/Chosen campaign memorial/);
+  await page.screenshot({path:resolve(output,'earned-victory-arch-en.png')});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('[data-building="arch"]').click();
+  dedicated=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
+  assert.equal(dedicated.memorialRunId,chosen.id);
+  assert.equal(dedicated.coins,coins);assert.equal(dedicated.rewards.length,rewards);
+  await page.locator('#back-city').click();
+  memorial={runId:chosen.id,coins,rewards};
+ }
  let debrief=null;
  if(profileReloaded.coins>=300){
   await page.locator('#nav-shop').click();await page.locator('[data-buy="camp"]').click();
@@ -176,11 +202,12 @@ try{
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  assert.ok(actions.some(action=>action.action==='scouts'));
  assert.ok(actions.some(action=>action.action==='attack'));
+ if(process.env.SPQR_ACTIVE_REQUIRE_VICTORY==='1')assert.ok(actions.some(action=>action.month>=14),'a long player route must keep issuing orders beyond the fixed opening');
  if(commandNavy){
   assert.ok(navalActions.some(action=>action.kind==='recon'&&!action.feedback)&&navalActions.some(action=>action.kind==='return'&&!action.feedback));
   assert.ok(navalActions.some(action=>action.kind==='supply'&&!action.feedback),'the player must be able to send a supply convoy');
   assert.ok(snapshots.some(snapshot=>snapshot.navalReportKinds.includes('supply-delivery')),'the convoy must deliver supplies in the simulation');
  }
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- console.log(JSON.stringify({months,difficulty,snapshots,actionCounts,navalActions,victoryContinuations:victories.length,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing},null,2));
+ console.log(JSON.stringify({months,difficulty,snapshots,actionCounts,navalActions,victoryContinuations:victories.length,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,lastActionMonth:Math.max(...actions.map(action=>action.month)),profileCoins:profileReloaded.coins,memorial,debrief,errors,missing},null,2));
 }finally{await browser.close()}
