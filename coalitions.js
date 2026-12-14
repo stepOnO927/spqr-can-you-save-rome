@@ -26,7 +26,9 @@ export function initializeCoalitionCharters(s){
  for(const c of s.coalitions||[]){
   c.kind||='defensive';
   c.name||=`${c.kind==='federal'?'Federation':c.kind==='confederal'?'Confederation':c.kind==='political'?'Political League':c.kind==='offensive'?'Offensive Coalition':'Defensive Coalition'} ${c.id.split(':').pop()}`;
-  c.foundingMembers||=[...c.parties];
+  // Legacy saves did not record original signatories. Keep a compatible list
+  // for membership rules, but never present its current members as history.
+  if(!Array.isArray(c.foundingMembers)){c.foundingMembers=[...c.parties];c.foundingMembersInferred=true}
   c.charter||={purpose:'defend_against_threat',admission:'invitation_and_consent',decision:'independent_members',dues:'contribution_policy'};
   c.charter.expulsion||='member_majority';c.charter.dissolution||='two_thirds_member_vote';c.charter.contributionChanges||='member_majority';
   c.charter.separatePeace||='permitted_with_notice';
