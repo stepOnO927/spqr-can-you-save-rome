@@ -37,10 +37,13 @@ try{
  const modes=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getSource('preview')._data.features.map(feature=>feature.properties.mode)});
  assert.deepEqual(modes,['river','ordinary']);
  assert.match(await page.locator('.route-breakdown').innerText(),/Narbo: its late-Republican harbor used the Atax and lagoon/);
+ assert.match(await page.locator('.recon-actions strong').innerText(),/MILITARY RECON · NEARBY LAND TARGET: Emporiae/);
  assert.match(await page.locator('.preview-detail').innerText(),/8/);
+ await page.locator('#map-charting').waitFor({state:'hidden'});
  await page.screenshot({path:resolve(output,'narbo-route-en-1440.png')});
  await page.locator('#language').click();
  assert.match(await page.locator('.route-breakdown').innerText(),/纳博：前49年前后的港口由古阿塔克斯河与潟湖接海/);
+ assert.match(await page.locator('.recon-actions strong').innerText(),/军事侦察 · 邻近陆路目标：恩波里埃/);
  await page.setViewportSize({width:390,height:844});
  await page.locator('.route-breakdown').scrollIntoViewIfNeeded();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false);

@@ -1,0 +1,18 @@
+# Caesar's seed-91 food, cash and settlement routes — 15 December 2026
+
+Four Standard-difficulty campaigns used the real atlas controls for marches, scouting, battles, construction, fleet reserve, emergency resources, saves and the formal ending. They shared the historical opening and future random seed 91. The command policy sought an eastern route into Rome, an Italian link-up and a garrison while watching visible front ownership. The scripts could respond to reports and budget, but they are still scripted commanders rather than evidence of a human win rate. Every route asked for up to 120 months and reached a natural defeat earlier.
+
+| Paid plan | Month 12 treasury / food | Final month | Final Rome / Caesar territories | Final treasury / food | Battles |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Three irrigation works, fleet in reserve | −53 / 31 | 69 | Senate / 12 | −100 / 6 | 5 |
+| Same works, brief high-tax periods | −49 / 31 | 60 | Senate / 0 | −100 / −100 | 10 |
+| No irrigation, preserve starting cash | 6 / −19 | 21 | Senate / 18 | −13 / −100 | 5 |
+| Two irrigation works | −34 / 17 | 53 | Senate / 0 | −100 / −24 | 16 |
+
+The three-irrigation route kept national food above zero longer but paid for construction and maintenance during a shrinking tax base. It remained near the −100 treasury floor for years, with national debt reducing stability and army morale. The no-irrigation route kept more cash early, but its food fell to −100 by month 21. The two-irrigation route supplied less food and still went into debt; it fought more battles but lost all territory. In the high-tax route the player made five temporary high-tax bursts and five returns to normal tax. The budget preview correctly disclosed the projected revenue and −2 monthly loyalty and satisfaction pressure; month-12 treasury improved only four compared with the three-irrigation route. Later decisions, combat and random draws diverged, so the later territorial collapse cannot be attributed to tax alone.
+
+The two routes with the settlement switch checked the game's public eligibility advice whenever Caesar held Rome. Neither made a proposal. With no irrigation, month-18 cash was 11 but stability was 17, below the 30 threshold; the two-irrigation route had already fallen into debt and low stability. The settlement acceptance mechanic was therefore **not** tested by these paths. A fifth attempted three-irrigation settlement comparison was stopped once its cash and stability had already fallen below the public thresholds; it is not counted as a completed campaign.
+
+Each completed route checked English and Simplified Chinese, a 390-pixel layout, save reload, final-result explanation and one-time Legacy reward; all reported zero page errors and missing local assets. The four JSON records and screenshots are in ignored `outputs/caesar-active-browser-fleet-recovery-seed91-*` folders. They can be rerun with `tools/caesar-active-browser-play.mjs` using `SPQR_ACTIVE_SEED=91`, `SPQR_ACTIVE_MONTHS=120`, the reserve, north-defense, Italian-link-up, eastern-corridor, visible-front, fleet-recovery and Rome-garrison switches, and the food-building count / fiscal / settlement switches shown in the table.
+
+These outcomes identify a specific cash-food tradeoff and close the earlier evidence gap for one additional seed. They do not prove Standard Caesar is unwinnable or justify a broad income or combat change: commercial voyages, a different Italian front, alternative construction timing, tax policy combinations and genuinely human decisions remain untested. No economy or combat values changed in this audit.
