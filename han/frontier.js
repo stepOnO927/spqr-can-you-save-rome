@@ -26,7 +26,16 @@ export function access(s,a,b){if(!b||a===b)return true;if(atWar(s,a,b))return fa
  return relation(s,a,b)>=40}
 
 // ---------- intelligence & fog of war ----------
-export function initIntel(s){s.intel={};for(const f of Object.keys(s.factions))s.intel[f]={};observe(s)}
+const rulerReport=(s,owner)=>{const ruler=s.rulers?.[owner];return ruler?{personId:ruler.personId,name:[...ruler.name],title:[...ruler.title],record:ruler.record,portraitSeed:ruler.portraitSeed}:null};
+export function initIntel(s){
+ s.intel={};for(const f of Object.keys(s.factions))s.intel[f]={};
+ // A border court can be named at the opening without revealing its troops.
+ for(const f of Object.keys(s.factions))for(const r of s.regions){
+  if(r.owner===f||!s.regions.some(own=>own.owner===f&&neighbours(own.id).includes(r.id)))continue;
+  s.intel[f][r.id]={month:monthIndex(s),owner:r.owner,armies:[],leader:r.id===r.owner?rulerReport(s,r.owner):null};
+ }
+ observe(s)
+}
 export function observe(s){
  const m=monthIndex(s);
  for(const f of Object.keys(s.factions)){
@@ -36,7 +45,7 @@ export function observe(s){
   for(const a of s.armies)if(a.owner===f&&a.men>0){seen.add(a.region);const recon=templateStats(a.template).recon;if(recon>0.2)for(const n of neighbours(a.region))seen.add(n)}
   // the Protectorate watches oases that stand with Han
   if(f==='han')for(const o of OASIS)if((s.protectorate.oasis[o]?.han||0)>=60)for(const r of s.regions.filter(x=>x.owner===o))seen.add(r.id);
-  for(const id of seen){const r=s.regions.find(x=>x.id===id);intel[id]={month:m,owner:r.owner,armies:s.armies.filter(a=>a.region===id&&a.men>0).map(a=>({owner:a.owner,men:Math.round(a.men/500)*500}))}}
+  for(const id of seen){const r=s.regions.find(x=>x.id===id);intel[id]={month:m,owner:r.owner,armies:s.armies.filter(a=>a.region===id&&a.men>0).map(a=>({owner:a.owner,men:Math.round(a.men/500)*500})),leader:r.id===r.owner?rulerReport(s,r.owner):null}}
  }
 }
 const fortWatch=(s,r)=>r.fort>=2||r.frontier||r.kind==='capital';

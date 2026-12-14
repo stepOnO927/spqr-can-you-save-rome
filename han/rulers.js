@@ -117,4 +117,5 @@ function portraitFor(s,f,p,v){
  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 export function rulerPortrait(s,f){const r=s.rulers?.[f];return r?portraitFor(s,f,s.persons[r.personId],r.portraitSeed??0):null}
+export function reportedRulerPortrait(s,f,report){return report?.personId?portraitFor(s,f,s.persons?.[report.personId],report.portraitSeed??0):null}
 export function regentPortrait(s,f){const p=foreignRegent(s,f);return p?portraitFor(s,f,p,p.portraitSeed??0):null}

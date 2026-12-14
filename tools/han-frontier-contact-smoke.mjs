@@ -11,6 +11,13 @@ try{
   await page.goto(base+'/han/',{waitUntil:'domcontentloaded'});
   await page.locator('#factionSelect').selectOption(player);
   await page.locator('#begin').click();
+  if(player==='han'){
+   assert.equal(await page.locator('#map .seat-g[data-region="jushi"]').count(),0);
+   assert.match(await page.locator('#map .seat-g[data-region="kangju"] .region-label').textContent(),/Kangju/);
+   await page.locator('#map path.territory[data-region="jushi"]').dispatchEvent('click');
+   assert.match(await page.locator('#inspector').innerText(),/Controller\s+Not surveyed/);
+   assert.equal(await page.locator('.han-frontier-contact').count(),0);
+  }
   await page.locator(`#map path.territory[data-region="${neighbor}"]`).dispatchEvent('click');
   const contact=page.locator(`.han-frontier-contact[data-contact="${neighbor}"]`);
   assert.match(await page.locator('#inspector').innerText(),/Population\s+Not surveyed/);
