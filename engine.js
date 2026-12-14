@@ -1202,6 +1202,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     // used by the player; after an interrupted battle, ordinary AI may replan.
     if(['active','paused'].includes(a.expedition?.status)){
       if(a.expedition.status==='paused'&&a.expedition.reason==='staging')resumeExpedition(s,a.id,owner);
+      // A temporary border closure or a repaired supply connection should
+      // not strand an AI order until its twelve-month replanning timeout.
+      // Resume through the same live access and supply checks as a player.
+      if(a.expedition.status==='paused'&&(a.expedition.reason==='permission'
+        ||a.expedition.reason==='supply'&&a.expeditionSupply?.status!=='cut_off'))
+        resumeExpedition(s,a.id,owner);
       if(a.expedition.status==='paused'&&a.expedition.reason==='supply'&&a.expeditionSupply?.status==='cut_off'){
         const now=s.year*12+s.month;
         if((s.world.lastSupplyRecovery?.[a.id]??-Infinity)+1<=now){
