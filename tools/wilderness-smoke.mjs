@@ -8,6 +8,26 @@ const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ const barrierName=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('senate'),'expert',false,{localSeed:3});
+  const site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-wilderness:media');
+  if(site?.wilderness?.passability!=='impassable'||site.maxFootholdLevel!==0)throw Error('impassable mountain fixture changed');
+  state.localDiscovery.senate[site.id]={level:3,year:state.year,month:state.month,source:'field'};
+  state.armies.push({id:'barrier-scout',owner:'senate',region:'media',men:2000,move:null});
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return site.name[0].toUpperCase();
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ const barrierMarker=page.locator(`.city-marker[data-city="${barrierName}"]`);await barrierMarker.waitFor({state:'visible'});
+ await barrierMarker.evaluate(element=>element.click());
+ const barrierPanel=await page.locator('#command-detail').innerText();
+ assert.match(barrierPanel,/mountain barrier/);assert.match(barrierPanel,/impassable local feature/);
+ assert.match(barrierPanel,/no permanent settlement/);assert.match(barrierPanel,/This terrain cannot be surveyed in the field/);
+ assert.equal(await page.locator('#wilderness-survey').isDisabled(),true);
+ assert.equal(await page.locator('#foothold-build').count(),0);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  const geographicName=await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
