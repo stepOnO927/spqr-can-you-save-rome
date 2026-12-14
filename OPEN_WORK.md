@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+The exact GSHHG land and ocean modules now use bounded delta-packed coordinates. Their combined decoded JavaScript falls 10.66→3.20 MB and Brotli 2.08→1.23 MB; four settled baseline/current atlas crops are pixel-identical, the sea mask and grand browser route pass, and 923 rules remain green. Local first-chart timing stayed about six seconds, so hosted bandwidth and physical-device gains remain to be measured. This reduces payload; it does not complete the map's visual redesign. [Coast-packing audit](docs/atlas-coast-packing-audit-2026-12-15.md).
+
 The atlas first-load benchmark records 5.71–6.71 seconds to chart on a fresh local desktop page; its eager GSHHG land and ocean modules total 10.4 MiB decoded. A deferred-vector trial painted the overview sooner but made close sea/land unreliable during an eight-second artificial network delay, so it was reverted. A complete coast at every zoom and a real low-end performance check remain requirements for any replacement. [Cold-load audit](docs/atlas-cold-load-vector-audit-2026-12-15.md).
 
 Tigranocerta's construction panel now labels its mine as a possible **regional** Arzanene deposit, not a demonstrated 49 BCE city mine, in English and Chinese. The wider Armenian court has only three starting metal units and can purchase more, so removing the deposit may have a large gameplay effect; a longer mine-versus-purchase campaign and tighter archaeological dating remain open. [Source and material-access audit](docs/tigranocerta-mine-disclosure-2026-12-15.md).

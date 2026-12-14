@@ -1,5 +1,5 @@
-import land from '../mediterranean-land.js?v=20261213';
-import ocean from '../mediterranean-ocean.js?v=20261213';
+import land from '../mediterranean-land.js?v=20261215a';
+import ocean from '../mediterranean-ocean.js?v=20261215a';
 import seaGraticule from '../sea-graticule.js?v=20261213';
 import seaGraticuleFine from '../sea-graticule-fine.js?v=20261213';
 import caspian from '../caspian-sea.js?v=20261213';
