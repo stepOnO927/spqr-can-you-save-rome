@@ -360,6 +360,29 @@ test('expert AI pauses its planned route when Galatian passage is revoked in tra
  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 
+test('AI waits through a severed eastern supply connection and resumes when its home corridor is repaired',()=>{
+ const {state,army,galatia}=aiDepotNetworkScenario();
+ const home=state.regions.find(region=>region.id==='anatolia');
+ army.region='galatia';army.move=null;army.provisions=10;
+ galatia.foothold.stockFood=0;
+ state.markets.regions.galatia.goods.provisions.stock=0;
+ army.expedition={destination:'parthia',nodes:['anatolia','galatia','armenia','parthia'],nextIndex:2,
+  stagingStops:['armenia'],stagingAutoLoad:['armenia'],status:'paused',reason:'supply',started:{year:state.year,month:state.month}};
+ home.administrativeStatus='occupied';
+ tick(state);
+ assert.equal(army.expeditionSupply.status,'cut_off');
+ assert.equal(army.expedition.status,'paused');
+ assert.equal(army.expedition.reason,'supply');
+ assert.equal(army.move,null,'no reliable relief destination exists while the corridor is cut');
+ home.administrativeStatus='integrated';
+ tick(state);
+ assert.notEqual(army.expeditionSupply.status,'cut_off');
+ assert.equal(army.expedition.status,'active');
+ assert.equal(army.move?.to,'armenia');
+ assert.equal(galatia.foothold.stockFood,0,'restored connection does not create depot food');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
 test('a cut-off AI expedition abandons its order for a legal supply retreat',()=>{
  const {state,army,galatia}=aiDepotNetworkScenario();
  army.region='galatia';army.move=null;galatia.foothold.stockFood=0;
