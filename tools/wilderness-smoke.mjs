@@ -15,7 +15,6 @@ try{
   const site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-wilderness:media');
   if(site?.wilderness?.passability!=='impassable'||site.maxFootholdLevel!==0)throw Error('impassable mountain fixture changed');
   state.localDiscovery.senate[site.id]={level:3,year:state.year,month:state.month,source:'field'};
-  state.armies.push({id:'barrier-scout',owner:'senate',region:'media',men:2000,move:null});
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
   return site.name[0].toUpperCase();
  });
