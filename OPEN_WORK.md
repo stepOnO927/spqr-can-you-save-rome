@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+The playable main-map water no longer has a repeated scratch-like wave pattern or straight coordinate-grid overlay. Same-camera overview/Italy comparisons favored the clean bathymetry raster; current English/Chinese campaign captures preserve coastline, sea names and faction markers. This does not finish land relief or overall map art. [Visual audit](docs/main-campaign-sea-stroke-cleanup-2026-12-14.md).
+
 The Gaul mine is now mapped at Bibracte instead of Vesontio, using Bibracte museum evidence for two small mining features. A separate deposit flag preserves its forest timber output. Actual bilingual desktop/phone building, save reload, a paid 36-month Caesar route and old-save fallback pass. Exact 49 BCE ore and wider Caesar/Armenia balance are open. [Relocation audit](docs/bibracte-metal-timber-relocation-2026-12-14.md).
 
 The five mapped metal sites have a [source ledger](docs/remaining-metal-resource-ledger-2026-12-14.md): Carthago Nova, Bilbilis and Castulo have regional mining support; Gaul's mine is now at Bibracte with archaeological caveats. Aghdznikh/Arzanene has ancient regional extraction evidence, but Tigranocerta's exact mine and its 49 BCE date remain unverified. Armenian material access and the wider historical map review are open.
