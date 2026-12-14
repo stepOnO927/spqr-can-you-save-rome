@@ -11,7 +11,7 @@ try{
   await page.goto(base+'/han/',{waitUntil:'domcontentloaded'});
   await page.locator('#factionSelect').selectOption(player);
   await page.locator('#begin').click();
-  await page.locator(`[data-region="${neighbor}"]`).dispatchEvent('click');
+  await page.locator(`#map path.territory[data-region="${neighbor}"]`).dispatchEvent('click');
   const contact=page.locator(`.han-frontier-contact[data-contact="${neighbor}"]`);
   assert.match(await contact.innerText(),/Leader: .*fictional character/);
   assert.equal(await contact.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
@@ -25,7 +25,7 @@ try{
   assert.equal(before.treaties.some(t=>t.type==='protection'&&t.parties.includes(neighbor)),player==='han');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('#load').click();
-  await page.locator(`[data-region="${neighbor}"]`).dispatchEvent('click');
+  await page.locator(`#map path.territory[data-region="${neighbor}"]`).dispatchEvent('click');
   assert.match(await page.locator('.han-frontier-contact').innerText(),/Leader:/);
   await page.locator('#lang').click();
   assert.match(await page.locator('.han-frontier-contact').innerText(),/联系地方政权/);
