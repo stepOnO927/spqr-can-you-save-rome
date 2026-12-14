@@ -220,28 +220,44 @@ export function takeVillageFood(state, id, actor = state.player, options = {}) {
   return quote;
 }
 
+// Control can change after the village economy has already advanced this month.
+// Reconcile ownership without advancing projects, population or food a second time.
+export function reconcileCityHinterlands(state) {
+  if (state.dlc) return;
+  for (const region of state.regions) for (const entity of region.localEntities || []) {
+    if (!entity.proceduralCityVillage || !entity.village) continue;
+    const patron = region.localEntities.find(site => site.id === entity.sponsor && site.type === 'city_state');
+    if (!patron) continue;
+    const previous = entity.lastPatronController;
+    entity.lastHostOwner = region.owner;
+    entity.lastPatronController = patron.controller;
+    if (previous === patron.controller || entity.controller !== previous) continue;
+
+    const village = entity.village;
+    const occupationShock = Math.max(4, 10 - village.wall * 3 - (villageDevelopment(village).fortified ? 3 : 0));
+    entity.controller = patron.controller;
+    entity.militaryOccupier = patron.controller === patron.id ? null : patron.controller;
+    entity.administrativeStatus = patron.controller === patron.id ? 'local_dependency' : 'occupied';
+    village.project = null;
+    if (state.world?.localAdministrators) delete state.world.localAdministrators[entity.id];
+    village.satisfaction = clamp(village.satisfaction - occupationShock);
+    village.security = clamp(village.security - occupationShock);
+    village.localIssue = 'occupation';
+  }
+}
+
 export function advanceVillages(state) {
   if (state.dlc) return;
+  reconcileCityHinterlands(state);
   const reports=[];
   for (const region of state.regions) for (const entity of region.localEntities || []) {
     if (entity.type !== 'village' || !entity.village) continue;
     const village = entity.village;
-    const patron=entity.sponsor?localEntity(state,entity.sponsor):null;
+    const patron=entity.sponsor&&!entity.proceduralCityVillage?localEntity(state,entity.sponsor):null;
     const hostChanged=!!entity.sponsor&&!entity.proceduralCityVillage&&entity.lastHostOwner!==region.owner;
     const patronChanged=!!patron&&entity.lastPatronController!==patron.controller;
-    const followsPatron=entity.controller===entity.lastPatronController;
-    if(entity.sponsor){entity.lastHostOwner=region.owner;entity.lastPatronController=patron?.controller??entity.lastPatronController}
-    if(entity.proceduralCityVillage&&patronChanged&&followsPatron){
-      const occupationShock=Math.max(4,10-village.wall*3-(villageDevelopment(village).fortified?3:0));
-      entity.controller=patron.controller;
-      entity.militaryOccupier=patron.controller===patron.id?null:patron.controller;
-      entity.administrativeStatus=patron.controller===patron.id?'local_dependency':'occupied';
-      village.project=null;
-      if(state.world?.localAdministrators)delete state.world.localAdministrators[entity.id];
-      village.satisfaction=clamp(village.satisfaction-occupationShock);
-      village.security=clamp(village.security-occupationShock);
-      village.localIssue='occupation';
-    }else if (!entity.proceduralCityVillage&&(hostChanged||patronChanged||!entity.sponsor&&entity.controller !== region.owner)&&state.factions[region.owner]) {
+    if(entity.sponsor&&!entity.proceduralCityVillage){entity.lastHostOwner=region.owner;entity.lastPatronController=patron?.controller??entity.lastPatronController}
+    if (!entity.proceduralCityVillage&&(hostChanged||patronChanged||!entity.sponsor&&entity.controller !== region.owner)&&state.factions[region.owner]) {
       const occupationShock = Math.max(4, 10 - village.wall * 3 - (villageDevelopment(village).fortified ? 3 : 0));
       const occupier=hostChanged||!entity.sponsor?region.owner:patron.controller;
       entity.controller = occupier;
