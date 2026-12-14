@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,newGrandGame,upgradeSave,tick,aiTurn,setTax,recruit,recruitmentQuote,releaseLevies,region,moveArmy,previewMarch,diplomacy,relation,royalCourtCredit,provincialRitesCredit,setReligiousPolicy,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,purchaseMaterials,resolveBattle,queueMission} from '../engine.js';
-import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,merchantPatronagePorts,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,grainTransferAccess,consumeIsolatedGrain,advanceDevelopment,mineMetalOutput,localBuildingEffects,materialProduction,templeGuaranteeExpense,knowledgePurchaseTerms} from '../development.js';
+import {IDEA_CATEGORIES,IDEAS,MATERIALS,BUILDINGS,development,activeEffects,merchantPatronagePorts,ideaCompatibility,ideaAdoptionPlan,ideaSlotExpansionCheck,scholarVisitTopics,researchTerms,recordMerchantContact,settleGranaryReserves,grainTransferAccess,consumeIsolatedGrain,advanceDevelopment,mineMetalOutput,mineDepositAvailable,localBuildingEffects,materialProduction,templeGuaranteeExpense,knowledgePurchaseTerms} from '../development.js';
 import {advanceNaval,merchantShipmentCapacity} from '../naval.js';
 import {illnessRisk,availableAgents,advanceOperations} from '../character-system.js';
 import {renderNavalPanel,tradeCard} from '../map-lab/naval-ui.js';
@@ -1622,6 +1622,30 @@ test('Ecbatana has no documented ancient extraction but older mine saves remain 
  assert.equal(localBuildingEffects(loaded.regions.find(site=>site.id==='t118')).metal,2);
 });
 
+test('Bibracte keeps timber while a separately mapped forest deposit can support a mine',()=>{
+ const s=newGrandGame('caesar'),bibracte=s.regions.find(site=>site.id==='t033'),vesontio=s.regions.find(site=>site.id==='t039'),d=development(s,'caesar');
+ assert.equal(bibracte.terrain,'forest');assert.equal(bibracte.resource,'timber');
+ assert.equal(bibracte.metalDeposit,true);assert.equal(vesontio.metalDeposit,false);
+ assert.equal(mineDepositAvailable(s,vesontio),false);
+ s.factions.caesar.treasury=1000;d.knownMaterial.push('metal-extraction');
+ d.materials.stone=20;d.materials.timber=20;
+ assert.equal(constructionCheck(s,'caesar','t039','mine').reason,'deposit');
+ assert.equal(constructionCheck(s,'caesar','t033','mine').ok,true);
+ const woodBefore=materialProduction(s,'caesar').natural.timber;
+ assert.equal(startConstruction(s,'caesar','t033','mine').ok,true);
+ for(let month=0;month<5;month++)advanceDevelopment(s);
+ assert.ok(bibracte.buildings.includes('mine'));
+ assert.equal(materialProduction(s,'caesar').natural.timber,woodBefore);
+ assert.equal(materialProduction(s,'caesar').structures.metal,2);
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(loaded.regions.find(site=>site.id==='t033').metalDeposit,true);
+ assert.equal(materialProduction(loaded,'caesar').natural.timber,woodBefore);
+ const old=newGrandGame('caesar'),olderVesontio=old.regions.find(site=>site.id==='t039');
+ delete olderVesontio.metalDeposit;olderVesontio.resource='metal';
+ const oldLoaded=upgradeSave(JSON.parse(JSON.stringify(old)));
+ assert.equal(mineDepositAvailable(oldLoaded,oldLoaded.regions.find(site=>site.id==='t039')),true);
+});
+
 test('grain processing needs a harvest and cannot create food after crops fail or a save reloads',()=>{
  const s=newGrandGame('caesar'),r=s.regions.find(site=>site.owner==='caesar'&&['plain','hills','urban'].includes(site.terrain)&&!site.buildings.length);
  assert.ok(r);const d=development(s,'caesar');s.factions.caesar.treasury=500;
@@ -2961,7 +2985,7 @@ test('material knowledge permits delayed construction with terrain, deposits, ma
   assert.equal(constructionCheck(s,'egypt','egypt','barracks').reason,'technology');
   const s2=newGame();development(s2,'caesar').knownMaterial.push('metal-extraction');
   assert.equal(constructionCheck(s2,'caesar','narbo','mine').reason,'deposit');
-  assert.equal(constructionCheck(s2,'caesar','gaul','mine').reason,'terrain');
+  assert.equal(constructionCheck(s2,'caesar','gaul','mine').ok,true);
   const old=s.factions.egypt.treasury;assert.equal(researchInnovation(s,'egypt','material','barracks-design').ok,true);assert.ok(s.factions.egypt.treasury<old);
   months(s,3);assert.ok(d.knownMaterial.includes('barracks-design'));
 });

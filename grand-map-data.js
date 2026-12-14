@@ -37,13 +37,13 @@ sicilia|Panormus|帕诺尔穆斯|13.3614|38.1157|plain|port,grain
 sicilia|Agrigentum|阿格里真图姆|13.5765|37.3111|hills|port,grain
 gaul|Alesia|阿莱西亚|4.4915|47.5360|hills|road,stone
 gaul|Lugdunum|卢格杜努姆|4.8357|45.7640|hills|road,river,grain
-gaul|Bibracte|比布拉克特|4.0380|46.9230|forest|road,timber
+gaul|Bibracte|比布拉克特|4.0380|46.9230|forest|road,timber,metal
 gaul|Avaricum|阿瓦里库姆|2.3960|47.0810|plain|road,grain
 gaul|Cenabum|凯纳布姆|1.9040|47.9020|plain|road,river,grain
 gaul|Gergovia|热尔戈维亚|3.1360|45.7200|hills|road,stone
 gaul|Lutetia|卢泰提亚|2.3520|48.8560|plain|river,road,grain
 gaul|Durocortorum|杜罗科尔托鲁姆|4.0310|49.2580|plain|road,grain
-gaul|Vesontio|维松提奥|6.0250|47.2380|hills|river,road,metal
+gaul|Vesontio|维松提奥|6.0250|47.2380|hills|river,road
 gaul|Burdigala|布尔迪加拉|-.5790|44.8378|plain|port,river,grain
 narbo|Tolosa|托洛萨|1.4440|43.6040|plain|road,river,grain
 gaul|Samarobriva|萨马罗布里瓦|2.3000|49.8900|plain|river,road,grain
@@ -143,7 +143,7 @@ export function grandRegionsFrom(legacyRegions){
  return GRAND_SITES.map((site,index)=>{const base=old[site.macro],count=GRAND_GROUPS[site.macro].length,urban=site.terrain==='urban',tags=site.tags;
   return {...base,id:site.id,macro:site.macro,site:[...site.site],name:[...site.site],lon:site.lon,lat:site.lat,...point(site.lon,site.lat),terrain:site.terrain,
    food:Math.max(.15,base.food/count*(tags.includes('grain')?1.25:.7)),tax:Math.max(.15,base.tax/count*(urban?1.6:tags.includes('port')?1.18:.88)),
-   population:Math.round((urban?85000:tags.includes('grain')?43000:24000)*(index%4===0?1.13:1)),resource:tags.includes('metal')?'metal':tags.includes('stone')?'stone':tags.includes('timber')?'timber':'grain',
+   population:Math.round((urban?85000:tags.includes('grain')?43000:24000)*(index%4===0?1.13:1)),resource:tags.includes('timber')?'timber':tags.includes('metal')?'metal':tags.includes('stone')?'stone':'grain',metalDeposit:tags.includes('metal'),
    port:tags.includes('port'),river:tags.includes('river'),road:tags.includes('road'),
    culture:tags.includes('hellenic')?'hellenic':['egypt','parthia','armenia','bosporus','galatia'].includes(site.macro)?site.macro:['africa','numidia','mauretania'].includes(site.macro)?'north-african':['achaia','epirus','anatolia'].includes(site.macro)?'hellenic':'roman-local',
    religion:['egypt','parthia','armenia','bosporus','galatia'].includes(site.macro)?site.macro:'local-cults',integration:['caesar','senate'].includes(base.owner)&&!['egypt','parthia','armenia','bosporus','galatia'].includes(site.macro)?65:55,civicSatisfaction:base.loyalty,city:site.site[0],fort:site.id===site.macro?base.fort:urban?1:0,
