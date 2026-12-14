@@ -34,6 +34,12 @@ try{
  assert.match(details,/REGIONAL DEFENSE LEAGUE|Regional defense league/);
  assert.match(details,/not their entire host theaters/);
  await page.locator('#map-mode-details select[aria-label="Select organization"]').selectOption('local-league:1');
+ await page.locator('#map-mode-details').getByText('CHARTER & MEMBER ACCOUNTS').click();
+ const charter=await page.locator('#map-mode-details').innerText();
+ assert.match(charter,/Founded: .*BCE/);
+ assert.match(charter,/Military obligation: Finite stored food/);
+ assert.match(charter,/Financial commitments: .*3¤/);
+ assert.match(charter,/Your diplomatic standing: .*80/);
  await page.locator('#map-mode-details').getByText('PROPOSE ADMISSION VOTE · 2 TREASURY').click();
  assert.match(await page.locator('#map-mode-details').innerText(),/Voting/);
  for(let i=0;i<7;i++)await page.locator('#advance').click();

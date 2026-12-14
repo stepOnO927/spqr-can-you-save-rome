@@ -72,6 +72,11 @@ test('local league sends limited siege aid and its remote existence stays hidden
  advance(state,4,advanceLocalLeagueOffers);
  const target=localEntity(state,'chalcis'),peer=localEntity(state,'commagene'),before=peer.food;
  const league=state.world.localLeagues[0],reserve=league.reserve;
+ const own=knownLocalLeagues(state,state.player)[0];
+ assert.equal(own.start.year,league.start.year);
+ assert.deepEqual(own.foundingMembers,league.foundingMembers);
+ assert.equal(own.charter.militaryObligations,league.charter.militaryObligations);
+ assert.equal(own.financialCommitments[league.founder],3);
  state.armies.push({id:'league-siege-test',name:['Siege army','围城军'],owner:'caesar',region:target.theater,men:10000,morale:70,skill:3,experience:0,commander:['Captain','军官'],move:null,siege:null});
  assert.equal(besiegeLocalEntity(state,target.id,'league-siege-test','caesar').ok,true);
  advance(state,1,advanceLocalEntities);
@@ -86,6 +91,9 @@ test('local league sends limited siege aid and its remote existence stays hidden
  observeLocalLeagues(remote,'caesar');assert.equal(knownLocalLeagues(remote,'caesar').length,0);
  for(const id of remote.world.localLeagues[0].foundingMembers)recordLocalDiscovery(remote,'caesar',id,5,'diplomatic_report');
  observeLocalLeagues(remote,'caesar');assert.equal(knownLocalLeagues(remote,'caesar').length,1);
+ const outsider=knownLocalLeagues(remote,'caesar')[0];
+ assert.equal(outsider.own,undefined);assert.equal(outsider.charter,undefined);
+ assert.equal(outsider.financialCommitments,undefined);assert.equal(outsider.aidLedger,undefined);
 });
 
 test('an empty league reserve cannot finance siege aid, while a bilateral compact still can',()=>{

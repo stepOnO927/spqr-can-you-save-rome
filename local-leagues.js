@@ -141,7 +141,7 @@ export function observeLocalLeagues(s,viewer){
 }
 export function knownLocalLeagues(s,viewer){
  const reports=Object.values(s.world?.localLeagueKnowledge?.[viewer]||{}).map(x=>structuredClone(x));
- for(const league of s.world?.localLeagues||[])if(league.status==='active'&&league.members.includes(viewer))reports.push({id:league.id,kind:'organization',type:'local_defensive',name:[...league.name],parties:[...league.members],memberNames:structuredClone(league.memberNames),memberTheaters:{...league.memberTheaters},leader:league.leader,status:league.status,year:s.year,month:s.month,source:'participant',own:true,cohesion:league.cohesion,reserve:league.reserve,start:{...league.start},expiresAt:league.expiresAt,charter:{...league.charter}});
+ for(const league of s.world?.localLeagues||[])if(league.status==='active'&&league.members.includes(viewer))reports.push({id:league.id,kind:'organization',type:'local_defensive',name:[...league.name],parties:[...league.members],foundingMembers:[...league.foundingMembers],memberNames:structuredClone(league.memberNames),memberTheaters:{...league.memberTheaters},leader:league.leader,status:league.status,year:s.year,month:s.month,source:'participant',own:true,cohesion:league.cohesion,reserve:league.reserve,start:{...league.start},expiresAt:league.expiresAt,charter:{...league.charter},goals:[...(league.goals||[])],financialCommitments:{...league.financialCommitments},duesArrears:{...league.duesArrears},disagreements:(league.disagreements||[]).slice(-3).map(item=>({...item})),aidLedger:(league.aidLedger||[]).slice(-3).map(item=>({...item})),renewals:(league.renewals||[]).length});
  return reports;
 }
 
