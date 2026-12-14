@@ -4,10 +4,10 @@ import * as eastern from '../han/engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {playableLocalCities,startLocalCampaign,localRecruit} from '../local-campaign.js?v=world-main-merge-1';
 import {PLAYABLE as EASTERN_PLAYABLE} from '../han/data.js?v=world-main-merge-1';
-import {neighbours} from '../han/military.js';
-import {isLiuClan} from '../han/dynasty.js';
+import {neighbours} from '../han/military.js?v=world-main-merge-1';
+import {isLiuClan} from '../han/dynasty.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js';
-import {validPlayableCampaign} from '../local-campaign-save.js';
+import {validPlayableCampaign} from '../local-campaign-save.js?v=world-main-merge-1';
 import {prepareRomanSave} from '../roman-save-load.js';
 import {prepareHanSave} from '../han/save-load.js';
 
