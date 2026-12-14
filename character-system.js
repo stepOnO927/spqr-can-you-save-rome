@@ -1,6 +1,6 @@
 import {CHARACTER_CATALOG,OPENING_LEADERS,initializeWorld,assignSuccession,ageRange} from './characters.js?v=20261213';
 import {FACTIONS,ROUTES} from './data.js?v=20261213';
-import {GRAND_ROUTES} from './grand-map-data.js?v=20261214a';
+import {GRAND_ROUTES} from './grand-map-data.js?v=20261214b';
 import {deriveGovernment} from './governance.js?v=20261213';
 import {potentialConspirators} from './conspiracies.js?v=20261213';
 import {activeEffects,localBuildingEffects} from './development.js?v=20261213';

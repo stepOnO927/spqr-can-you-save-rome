@@ -43,8 +43,28 @@ try{
   await clickHud('#load');
   await page.locator('.grand-site[data-site="t003"]').first().evaluate(element=>element.click());
   assert.equal(await page.locator('.dev-build-row').filter({has:page.locator('button[data-build="mine"]')}).locator('button').isEnabled(),false);
+  const parthia=newGrandGame('parthia');
+  parthia.factions.parthia.treasury=1000;
+  parthia.development.parthia.knownMaterial.push('metal-extraction');
+  parthia.development.parthia.materials.stone=20;
+  parthia.development.parthia.materials.timber=20;
+  await page.locator('#upload-save-file').setInputFiles({name:'ecbatana-resource.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(parthia))});
+  await page.locator('#reset').click();
+  await page.locator('.grand-site[data-site="t118"]').first().waitFor({state:'attached'});
+  await page.locator('.grand-site[data-site="t118"]').first().evaluate(element=>element.click());
+  const parthianMine=page.locator('.dev-build-row').filter({has:page.locator('button[data-build="mine"]')});
+  assert.equal(await parthianMine.locator('button').isEnabled(),false);
+  assert.match(await parthianMine.innerText(),/缺少矿藏/);
+  await page.locator('#language').click();
+  assert.match(await parthianMine.innerText(),/Unavailable: deposit/);
+  await clickHud('#save');
+  const parthianSave=JSON.parse(await page.evaluate(()=>localStorage.getItem('spqr-save-1')));
+  assert.notEqual(parthianSave.regions.find(site=>site.id==='t118').resource,'metal');
+  await clickHud('#load');
+  await page.locator('.grand-site[data-site="t118"]').first().evaluate(element=>element.click());
+  assert.equal(await page.locator('.dev-build-row').filter({has:page.locator('button[data-build="mine"]')}).locator('button').isEnabled(),false);
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  console.log(JSON.stringify({width,site:'Aquileia',newMineBarred:true,saved:true,bilingual:true,errors:errors.length,missing:missing.length}));
+  console.log(JSON.stringify({width,sites:['Aquileia','Ecbatana'],newMinesBarred:true,saved:true,bilingual:true,errors:errors.length,missing:missing.length}));
   await page.close();
  }
 }finally{await browser.close()}

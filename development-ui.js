@@ -6,7 +6,7 @@ import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity} from './local-society.js?v=20261213a';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=20261213c';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261213';
-import {grandSeaDestinations} from './grand-map-data.js?v=20261214a';
+import {grandSeaDestinations} from './grand-map-data.js?v=20261214b';
 import {merchantShipmentCapacity} from './naval.js?v=20261213';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},

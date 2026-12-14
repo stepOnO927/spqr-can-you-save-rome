@@ -1,6 +1,6 @@
 import {campaignDate} from '../campaign-calendar.js';
 import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261213';
-import {grandSeaDestinations} from '../grand-map-data.js?v=20261214a';
+import {grandSeaDestinations} from '../grand-map-data.js?v=20261214b';
 import {adjacent,previewMarch} from '../engine.js?v=20261213';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';

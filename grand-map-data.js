@@ -122,7 +122,7 @@ syria|Laodicea|劳迪基亚|35.782047|35.513994|plain|port,road,grain
 syria|Apamea|阿帕梅亚|36.4000|35.4200|plain|river,road,grain
 syria|Damascus|大马士革|36.2900|33.5100|plain|road,grain
 parthia|Seleucia|塞琉西亚|44.5200|33.1000|plain|river,road,grain
-parthia|Ecbatana|埃克巴坦那|48.5100|34.8000|hills|road,metal
+parthia|Ecbatana|埃克巴坦那|48.5100|34.8000|hills|road
 parthia|Arbela|阿尔贝拉|44.0100|36.1900|plain|road,grain
 parthia|Susa|苏萨|48.2500|32.1900|plain|river,road,grain
 africa|Cyrene|昔兰尼|21.8583|32.8250|hills|road,grain,hellenic`;

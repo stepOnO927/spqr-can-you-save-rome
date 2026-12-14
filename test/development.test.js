@@ -1610,6 +1610,18 @@ test('Aquileia metal trade and Sardis ancient gold do not become active 49 BCE m
  assert.equal(localBuildingEffects(loaded.regions.find(r=>r.id==='t003')).metal,2);
 });
 
+test('Ecbatana has no documented ancient extraction but older mine saves remain playable',()=>{
+ const s=newGrandGame('parthia'),r=s.regions.find(site=>site.id==='t118'),d=development(s,'parthia');
+ assert.equal(r.terrain,'hills');assert.notEqual(r.resource,'metal');
+ s.factions.parthia.treasury=1000;d.knownMaterial.push('metal-extraction');
+ d.materials.stone=20;d.materials.timber=20;
+ assert.equal(constructionCheck(s,'parthia','t118','mine').reason,'deposit');
+ r.resource='metal';r.buildings.push('mine');
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.ok(loaded.regions.find(site=>site.id==='t118').buildings.includes('mine'));
+ assert.equal(localBuildingEffects(loaded.regions.find(site=>site.id==='t118')).metal,2);
+});
+
 test('grain processing needs a harvest and cannot create food after crops fail or a save reloads',()=>{
  const s=newGrandGame('caesar'),r=s.regions.find(site=>site.owner==='caesar'&&['plain','hills','urban'].includes(site.terrain)&&!site.buildings.length);
  assert.ok(r);const d=development(s,'caesar');s.factions.caesar.treasury=500;

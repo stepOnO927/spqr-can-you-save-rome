@@ -12,7 +12,7 @@ import historical from './historical-territories.js?v=20261213';
 import {FACTIONS,REGIONS} from './data.js?v=20261213';
 import {reportedArmies} from './character-system.js?v=20261213';
 import grandTerritories from './grand-territory-polygons.js?v=20261213';
-import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=20261214a';
+import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=20261214b';
 import {historicalSiteName} from './historical-site-chronology.js?v=20261213';
 
 // Anchors identify playable theaters within a historical polygon; they do not create borders.

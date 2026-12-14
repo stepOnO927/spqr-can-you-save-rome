@@ -208,3 +208,7 @@ The optional Hispalis–Tingis edge is 214 game km. Its first nine plotted legs 
 ### Aquileia and Sardis metal markers, 14 December 2026
 
 [Research on Aquileia's Norican trade](https://www1.rgzm.de/transformation/noricum/haendler/noricum_haendler_english.htm) identifies the city as a port for metal brought from Alpine mining regions, rather than establishing a local mine. The [Sardis excavation team's overview](https://www.sardisexpedition.org/en/essays/latw-cahill-city-of-sardis) places Pactolus gold exhaustion by Strabo's first-century-BCE time and describes fertile plain estates and separate mountain quarries. The campaign therefore no longer treats either plain city as an active metal deposit. Other resource tags are gameplay approximations pending site-level provenance review. [Decision and tests](../docs/plain-metal-deposit-mines-2026-12-14.md).
+
+### Ecbatana mineral reserve, 14 December 2026
+
+[Stuart C. Brown's *Encyclopaedia Iranica* entry](https://www.iranicaonline.org/articles/ecbatana/) says Ecbatana's nearby mineral reserves were apparently not exploited in antiquity. The game no longer labels its opening site an active metal deposit, while leaving old saves intact. The five remaining metal sites require individual source review. [Decision, save test and Parthian balance limit](../docs/ecbatana-resource-review-2026-12-14.md).
