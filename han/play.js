@@ -17,6 +17,7 @@ import {marketReasonName,renderEasternMarketPanel} from './market-ui.js?v=world-
 import {renderHanCourtPanel} from './court-ui.js?v=world-main-merge-1';
 import {courtPortraitSrc} from './court-portrait.js';
 import {rulerPortrait} from './rulers.js';
+import {regionFactsForViewer} from './region-knowledge.js';
 import {requestRegionalReplacement} from './field-identities.js';
 import {ownRulerHtml} from './ruler-ui.js';
 import {princelyKingdom,princelyCommunities,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,provisionPrincelyCommunity,respondPrincelyCommunityPetition,grantPrincelyPatronage,fundPrincelyRelief} from './princely-kingdoms.js';
@@ -88,7 +89,7 @@ function render(){
   });renderChronicle();return
  }
  let detail=`<h2>${D('Inspect','检视')}</h2>`;
- if(r){detail+=`<h3>${esc(L(r.name))}</h3><dl><dt>${D('Controller','控制方')}</dt><dd>${esc(L(FACTIONS[r.owner]?.name)||D('Independent','无主'))}</dd><dt>${D('Terrain','地形')}</dt><dd>${esc(r.terrain)}</dd><dt>${D('Population','人口')}</dt><dd>${r.pop}</dd><dt>${D('Supply','补给')}</dt><dd>${r.supply}</dd><dt>${D('Taxes','税收')}</dt><dd>${r.tax}</dd><dt>${D('Fort','城防')}</dt><dd>${r.fort}</dd></dl>`;
+ if(r){const facts=regionFactsForViewer(s,r),unknown=D('Not surveyed','未调查');detail+=`<h3>${esc(L(r.name))}</h3><dl><dt>${D('Controller','控制方')}</dt><dd>${esc(L(FACTIONS[r.owner]?.name)||D('Independent','无主'))}</dd><dt>${D('Terrain','地形')}</dt><dd>${esc(r.terrain)}</dd><dt>${D('Population','人口')}</dt><dd>${facts.population??unknown}</dd><dt>${D('Supply','补给')}</dt><dd>${facts.supply??unknown}</dd><dt>${D('Taxes','税收')}</dt><dd>${facts.tax??unknown}</dd><dt>${D('Fort','城防')}</dt><dd>${facts.fort??unknown}</dd></dl>${facts.own?'':`<p class="muted">${D('Foreign census, depots, tax rolls and defenses have not been surveyed.','外国户口、粮站、税籍与城防尚未调查。')}</p>`}`;
  const kingdom=r.owner==='han'&&s.player==='han'?princelyKingdom(s,r.id):null;
  if(kingdom){const prince=s.persons[kingdom.princeId],patronageRecent=kingdom.lastPatronage&&s.year*12+s.month-kingdom.lastPatronage.year*12-kingdom.lastPatronage.month<3,reliefRecent=kingdom.lastRelief&&s.year*12+s.month-kingdom.lastRelief.year*12-kingdom.lastRelief.month<3;
   const candidates=prince?[]:princelySuccessionCandidates(s,r.id),petition=kingdom.pendingSuccession;

@@ -15,6 +15,7 @@ import {COMMODITIES} from '../market-goods.js?v=world-main-merge-1';
 import {ownMarketIntelligence} from '../trade-intelligence.js?v=world-main-merge-1';
 import {dateLabel} from './util.js?v=world-main-merge-1';
 import {factionMark,identity} from '../identity.js?v=world-main-merge-1';
+import {regionFactsForViewer} from './region-knowledge.js';
 
 export const VIEW={lon0:27,lon1:127,lat0:55,lat1:23,W:1400,H:760};
 export const project=([lon,lat])=>[Math.round((lon-VIEW.lon0)/(VIEW.lon1-VIEW.lon0)*VIEW.W*10)/10,Math.round((VIEW.lat0-lat)/(VIEW.lat0-VIEW.lat1)*VIEW.H*10)/10];
@@ -102,15 +103,15 @@ export function drawMap(s,{lang=0,selected=null,selectedArmy=null,visibleArmy=()
   if(mode==='political')return colors[r.owner]||'#9a9080';
   if(mode==='circuits')return ZHOU[r.zhou]?.color||'#8a785d';
   if(mode==='theaters'){const keys=Object.keys(THEATERS),i=keys.indexOf(r.theater);return `hsl(${(i*47)%360} 32% 55%)`}
-  if(mode==='supply')return r.supply>=6?'#627751':r.supply>=3?'#b5a26b':'#9d614f';
-  if(mode==='economy')return r.tax>=5?'#8b7150':r.tax>=3?'#aa916a':'#c3b495';
+  if(mode==='supply'){const supply=regionFactsForViewer(s,r).supply;return supply==null?'#a99b7e':supply>=6?'#627751':supply>=3?'#b5a26b':'#9d614f'}
+  if(mode==='economy'){const tax=regionFactsForViewer(s,r).tax;return tax==null?'#a99b7e':tax>=5?'#8b7150':tax>=3?'#aa916a':'#c3b495'}
   if(mode==='military')return s.armies.some(a=>a.region===id&&a.owner===s.player&&a.men>0)?'#8d4f38':'#a99b7e';
   return 'transparent'};
  const op=mode==="terrain"?0:mode==="political"?0.5:0.6;
  const territories=Object.entries(g.shapes).map(([id,d])=>{
   if(id.startsWith('outside'))return `<path class="outside" d="${d}"><title>${L(OUTSIDE[+id.split(':')[1]].name)}</title></path>`;
-  const r=reg[id],sel=selected===id,tgt=targets.has(id);
-  return `<path class="territory ${sel?'selected':''} ${tgt?'target':''} ${r.siege?'besieged':''} ${r.disaster?'calamity':''}" data-region="${id}" d="${d}" fill="${fillFor(id)}" fill-opacity="${op}"><title>${L(r.name)} · ${L(ZHOU[r.zhou]?.name||['Regional polity','地方政体'])} · ${L(THEATERS[r.theater]?.name||['Eurasian corridor','欧亚通道'])}</title></path>${mode==='political'&&(oasisStanding[r.owner]||0)>=60?`<path class="protected" d="${d}" fill="url(#protect-stripes)" pointer-events="none"/>`:''}`}).join('');
+  const r=reg[id],sel=selected===id,tgt=targets.has(id),facts=regionFactsForViewer(s,r);
+  return `<path class="territory ${sel?'selected':''} ${tgt?'target':''} ${facts.siege?'besieged':''} ${facts.disaster?'calamity':''}" data-region="${id}" d="${d}" fill="${fillFor(id)}" fill-opacity="${op}"><title>${L(r.name)} · ${L(ZHOU[r.zhou]?.name||['Regional polity','地方政体'])} · ${L(THEATERS[r.theater]?.name||['Eurasian corridor','欧亚通道'])}</title></path>${mode==='political'&&(oasisStanding[r.owner]||0)>=60?`<path class="protected" d="${d}" fill="url(#protect-stripes)" pointer-events="none"/>`:''}`}).join('');
  // borders by level
  const level=sg=>{if(sg.a.startsWith('outside')||sg.b.startsWith('outside'))return 'b-outside';const A=reg[sg.a],B=reg[sg.b];
   if(A.owner!==B.owner)return 'b-state';if(mode==='theaters'&&A.theater!==B.theater)return 'b-theater';if(mode==='circuits'&&A.zhou!==B.zhou)return 'b-circuit';
