@@ -226,3 +226,8 @@ body.grand-campaign.atlas-focus .grand-site:is(:hover,:focus-visible):before{con
  .reachable-destination .reach-name{display:none}
  .reachable-destination:is(.chosen,:hover,:focus-visible) .reach-name{display:inline}
 }
+
+#map-initializing{position:fixed;z-index:18;left:50%;top:45%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 32px));padding:23px 26px;border:1px solid #c8ad78;background:#1b2d2a;color:#f4e5c2;text-align:center;box-shadow:0 15px 35px #091715bd;pointer-events:none}
+#map-initializing span{display:block;color:#d8bc80;font:700 10px Manrope,Arial,sans-serif;letter-spacing:2px}
+#map-initializing strong{display:block;margin-top:12px;font:700 21px/1.35 'Cormorant Garamond','Noto Serif SC',Georgia,serif}
+#map-initializing p{margin:12px 0 0;color:#eadfc8;font:12px/1.5 Manrope,'Microsoft YaHei',sans-serif}
