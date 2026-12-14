@@ -1,5 +1,7 @@
 # Integrated Senate investment and interface play — 13 December 2026
 
+**14 December follow-up:** This is the pre-fix baseline for the mapped timber supply issue. Seven owned timber-resource hills had provided zero natural wood because the collection rule checked only `forest` terrain. The corrected paired routes, limits and browser checks are recorded in [the timber supply audit](mapped-timber-supply-2026-12-14.md).
+
 ## Actual interface route
 
 `tools/online-long-play.mjs` now supports an offline same-source route when the local Chrome process cannot resolve the public preview hostname. `SPQR_LONG_PLAY_MONTHS=48 node tools/online-long-play.mjs` played a Standard Senate campaign through the rendered atlas controls. It inspected the 5,200 Italian levies and unknown enemy estimate, sent scouts, received a dated report, ordered an attack, advanced 48 months, saved and loaded, changed language and map mode, formally ended the campaign, downloaded and imported the ended save, and opened the Legacy museum. It recorded six battles by January 45 BCE, 64 Senatorial territories, 1,061¤ treasury and food at its then-current 400-unit cap. While unfinished, `achievementState.finalized` stayed false at each six-month checkpoint and the achievement reveal panel was absent. Formal ending changed Legacy Laurels from 150 to 645, recorded five earned achievements and one archive entry. Reimporting the ended save left those three values unchanged. There were zero page errors and zero missing same-origin responses.

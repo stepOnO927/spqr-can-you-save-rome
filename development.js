@@ -766,7 +766,11 @@ export function cancelKnowledgeAgreement(s,a,b){
 export function materialProduction(s,owner){
  const natural={stone:0,timber:0,metal:0},structures={stone:0,timber:0,metal:0};
  for(const r of s.regions.filter(site=>site.owner===owner)){
+  // Forest terrain and mapped timber resources are separate site attributes.
+  // A timber-tagged hill must still supply wood even when its broad terrain
+  // class is hills; forest sites keep their existing two-unit yield.
   if(r.terrain==='forest')natural.timber+=2;
+  else if(r.resource==='timber')natural.timber++;
   if(r.terrain==='hills')natural.stone++;
   const effects=localBuildingEffects(r);
   for(const key of Object.keys(structures))structures[key]+=effects[key]||0;

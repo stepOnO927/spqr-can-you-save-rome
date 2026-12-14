@@ -333,6 +333,26 @@ test('unworked hills have a bounded collection rate while a paid quarry adds ful
  assert.equal(development(loaded,'senate').materials.stone,24);
 });
 
+test('mapped timber-resource hills yield wood even when they are not forest terrain',()=>{
+ const state=newGrandGame('senate'),d=development(state,'senate');
+ const sources=state.regions.filter(r=>r.owner==='senate'&&r.resource==='timber'&&r.terrain!=='forest');
+ assert.equal(sources.length,7,'the Senate opening has seven mapped timber-resource hills');
+ assert.equal(materialProduction(state,'senate').natural.timber,4,'the national unworked collection cap still applies');
+ assert.match(constructionPanel(state,'en',sources[0]),/Monthly material collection \(storage limit 100\): \+4 stone · \+4 timber/);
+ assert.match(constructionPanel(state,'en',sources[0]),/forests and mapped timber sites supply timber/);
+ assert.match(constructionPanel(state,'zh',sources[0]),/每月材料采集（库存上限100）: \+4 石材 · \+4 木材/);
+ assert.match(constructionPanel(state,'zh',sources[0]),/森林及标注木材资源的地区提供木材/);
+ for(const source of sources.slice(0,4))source.owner='caesar';
+ assert.equal(materialProduction(state,'senate').natural.timber,3,'losing enough timber sites must reduce collection');
+ for(const source of sources.slice(0,4))source.owner='senate';
+ const before=d.materials.timber;
+ advanceDevelopment(state);
+ assert.equal(d.materials.timber,before+4,'actual monthly settlement must credit the mapped timber');
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(materialProduction(loaded,'senate').natural.timber,4,'the resource and collection rule must survive save reload');
+ assert.equal(materialProduction(loaded,'caesar').natural.timber,2,'a forest timber site must not be double counted');
+});
+
 test('a paid urban sewer increases real growth and migration room without removing old-save residents',()=>{
  const active=newGrandGame('egypt'),d=development(active,'egypt'),city=region(active,'egypt');
  d.knownMaterial.push('sewer-improvement');d.materials.stone=20;d.materials.metal=20;

@@ -48,7 +48,9 @@ function invest(s,month,orders){
 
 function snapshot(s,month){
  const f=s.factions.senate,b=nationalBudget(s,'senate'),owned=s.regions.filter(r=>r.owner==='senate');
- return {month,date:`${s.year}/${s.month}`,territories:owned.length,rome:region(s,'roma').owner,treasury:f.treasury,food:f.food,stability:f.stability,monthlyTreasury:b.projectedNet,monthlyFood:b.foodNet,battles:s.battles.length,workshops:owned.reduce((n,r)=>n+r.buildings.filter(id=>id==='workshop').length,0),active:Object.values(s.development.senate.slots).flat().filter(Boolean),result:s.campaignOutcome?.kind||null,finalized:s.achievementState?.finalized||false};
+ const workshopChecks=owned.map(r=>constructionCheck(s,'senate',r.id,'workshop'));
+ const workshopBlockers=workshopChecks.reduce((counts,check)=>(counts[check.ok?'ready':check.reason]=(counts[check.ok?'ready':check.reason]||0)+1,counts),{});
+ return {month,date:`${s.year}/${s.month}`,territories:owned.length,rome:region(s,'roma').owner,treasury:f.treasury,food:f.food,stability:f.stability,monthlyTreasury:b.projectedNet,monthlyFood:b.foodNet,battles:s.battles.length,workshops:owned.reduce((n,r)=>n+r.buildings.filter(id=>id==='workshop').length,0),workshopBlockers,materials:{...s.development.senate.materials},active:Object.values(s.development.senate.slots).flat().filter(Boolean),result:s.campaignOutcome?.kind||null,finalized:s.achievementState?.finalized||false};
 }
 
 for(const seed of seeds){
