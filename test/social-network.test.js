@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {visibleSocialLinks,visiblePoliticalLinks,visibleGatherings} from '../map-lab/social-network.js';
+import {visibleSocialLinks,visiblePoliticalLinks,visibleForeignPoliticalLinks,visibleGatherings} from '../map-lab/social-network.js';
 import {rememberTreatyCopy} from '../treaty-observation.js?v=treaty-observation-1';
 import {sendLetter,replyToLetter,advanceMail} from '../epistulae.js?v=world-main-merge-1';
 
@@ -35,6 +35,25 @@ test('political overview uses only active copies held by the player',()=>{
  assert.deepEqual(visiblePoliticalLinks(state),[]);
  rememberTreatyCopy(state,{id:'own-paper',kind:'agreement',type:'trade',parties:['caesar','egypt'],status:'active'},['caesar','egypt']);
  assert.deepEqual(visiblePoliticalLinks(state).map(link=>[link.id,link.parties]),[['own-paper',['caesar','egypt']]]);
+});
+
+test('foreign political ties come only from delivered dated reports, never live foreign papers',()=>{
+ let state=newGame('caesar');
+ rememberTreatyCopy(state,{id:'private-trade',kind:'agreement',type:'trade',parties:['egypt','numidia'],status:'active'},['egypt','numidia']);
+ assert.deepEqual(visibleForeignPoliticalLinks(state),[]);
+ const report={id:'foreign-league',kind:'coalition',type:'defensive',parties:['egypt','numidia'],status:'active',year:state.year,month:state.month,source:'frontier'};
+ state.world.diplomaticKnowledge.caesar||={};
+ state.world.diplomaticKnowledge.caesar[report.id]=report;
+ assert.deepEqual(visibleForeignPoliticalLinks(state),[{id:report.id,kind:'coalition',type:'defensive',parties:['egypt','numidia'],status:'active',year:state.year,month:state.month}]);
+ state.wars.push(['egypt','numidia']);
+ assert.deepEqual(visibleForeignPoliticalLinks(state)[0].parties,['egypt','numidia'],'live foreign charter changes must not overwrite our report');
+ report.receivedYear=state.year+1;report.receivedMonth=1;
+ assert.deepEqual(visibleForeignPoliticalLinks(state),[]);
+ delete report.receivedYear;delete report.receivedMonth;
+ state=upgradeSave(structuredClone(state));
+ assert.equal(visibleForeignPoliticalLinks(state)[0].status,'active');
+ state.world.diplomaticKnowledge.caesar[report.id].status='ended';state.world.diplomaticKnowledge.caesar[report.id].month=2;state.month=2;
+ assert.equal(visibleForeignPoliticalLinks(state)[0].status,'ended');
 });
 
 test('gathering calendar follows received invitations, venue, actual attendance and save format',()=>{
