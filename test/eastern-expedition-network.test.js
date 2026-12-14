@@ -5,7 +5,7 @@ import {generateOpeningLocalPolities,localContactQuote,offerLocalContact} from '
 import {proposeAgreement,terminateAgreement} from '../agreements.js';
 import {observeControl} from '../control-intelligence.js';
 import {planRoutes} from '../route-planner.js';
-import {footholdConnected,footholdQuote,footholdShipmentQuote,footholdRationLoadQuote,loadArmyAtFoothold,startFoothold,stockFoothold,abandonFoothold} from '../foothold.js';
+import {footholdConnected,footholdQuote,footholdShipmentQuote,footholdRationLoadQuote,loadArmyAtFoothold,startFoothold,stockFoothold,abandonFoothold,chooseAiFootholdShipment} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
 
@@ -283,6 +283,30 @@ test('expert AI saves a real two-depot expedition order and resumes after paid s
  assert.deepEqual(saved.armies.find(unit=>unit.id===army.id).expedition,army.expedition);
  assert.equal(saved.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id===armenia.id).foothold.stockFood,0);
  assert.equal(validPlayableCampaign(saved),true);
+});
+
+test('AI prepositions finite food to both saved expedition depots before the army arrives',()=>{
+ const {state,army,armenia,galatia}=aiDepotNetworkScenario();
+ galatia.foothold.stockFood=4;armenia.foothold.stockFood=4;
+ assert.equal(chooseAiFootholdShipment(state,'caesar'),null,'ordinary depot reserve is already met without a planned arrival');
+ const nodes=['anatolia','galatia','armenia','parthia'];
+ assert.equal(startExpedition(state,army.id,nodes,'caesar',{stagingStops:['galatia','armenia'],stagingAutoLoad:['galatia','armenia']}).ok,true);
+ const first=chooseAiFootholdShipment(state,'caesar');
+ assert.ok([galatia.id,armenia.id].includes(first?.id));
+ assert.equal(first.food,4);
+ const foodBefore=state.factions.caesar.food,treasuryBefore=state.factions.caesar.treasury;
+ assert.equal(stockFoothold(state,first.id,'caesar',first.food).ok,true);
+ const second=chooseAiFootholdShipment(state,'caesar');
+ assert.equal(second?.id,first.id===galatia.id?armenia.id:galatia.id,'committed cargo satisfies the first depot before dispatching to the other');
+ assert.equal(second.food,4);
+ assert.equal(stockFoothold(state,second.id,'caesar',second.food).ok,true);
+ assert.equal(state.factions.caesar.food,foodBefore-8);
+ assert.ok(state.factions.caesar.treasury<treasuryBefore);
+ assert.equal(galatia.foothold.stockFood,4,'paid cargo is not already on the shelf');
+ assert.equal(armenia.foothold.stockFood,4);
+ const restored=upgradeSave(structuredClone(state));
+ assert.deepEqual(restored.armies.find(unit=>unit.id===army.id).expedition.stagingAutoLoad,['galatia','armenia']);
+ assert.equal(validPlayableCampaign(restored),true);
 });
 
 test('expert AI loads only paid home-depot food needed for the first expedition leg',()=>{

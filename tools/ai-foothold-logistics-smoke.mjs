@@ -225,6 +225,30 @@ try {
     const site = saved.regions.find(region => region.id === theater).localEntities.find(entity => entity.id === `generated:${theater}`);
     assert.equal(site.foothold.stockFood, food);
   }
+  await page.evaluate(async () => {
+    const {newGame,startExpedition} = await import('/engine.js?v=world-main-merge-1');
+    const {localEntity} = await import('/local-polities.js');
+    const state = newGame('senate');state.wars = [];state.difficulty = 'expert';
+    state.armies.find(unit => unit.id === 'viii').region = 'cisalpine';
+    const depot = localEntity(state, 'massilia');
+    depot.access.caesar = state.year * 12 + state.month + 20;
+    depot.foothold = {owner: 'caesar', level: 1, stockFood: 4, project: null, shipments: []};
+    if (!startExpedition(state, 'xiii', ['cisalpine','narbo','gaul'], 'caesar', {stagingStops: ['narbo'], stagingAutoLoad: ['narbo']}).ok) throw Error('AI forward depot route failed');
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  });
+  await page.reload({waitUntil: 'domcontentloaded'});
+  const forwardDepot = save => save.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'massilia').foothold;
+  await page.locator('#advance').click();await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(forwardDepot(saved).stockFood, 4);
+  assert.deepEqual(forwardDepot(saved).shipments.map(shipment => shipment.food), [4]);
+  await page.locator('#advance').click();await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(forwardDepot(saved).stockFood, 8, 'the paid convoy arrived before the army');
+  await page.locator('#advance').click();await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(saved.armies.find(unit => unit.id === 'xiii').region, 'narbo');
+  assert.equal(forwardDepot(saved).stockFood, 0, 'the arriving army consumed only stored food');
   assert.deepEqual(errors, []);
-  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan, an earned hidden village depot and a paid 9-food AI expedition departure load.');
+  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan, an earned hidden village depot, a paid 9-food AI departure load and a forward depot stocked before army arrival.');
 } finally { await browser.close(); }
