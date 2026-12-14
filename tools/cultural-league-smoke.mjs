@@ -41,6 +41,9 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/Aegean Civic League/);
  assert.match(await page.locator('#map-mode-details').innerText(),/文化共同体/);
  assert.match(await page.locator('#map-mode-details').innerText(),/公库/);
+ await page.locator('#map-mode-details summary').filter({hasText:'同盟章程与成员账目'}).click();
+ const charterPanel=await page.locator('#map-mode-details').innerText();
+ for(const fact of ['创始政权','共同目标','入盟条件','交流义务','成员缴费与欠费','近期分歧'])assert.match(charterPanel,new RegExp(fact));
  await page.locator('#save').click();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.culturalLeagues[0].exchanges.length,1);
