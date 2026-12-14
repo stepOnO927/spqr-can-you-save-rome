@@ -19,17 +19,18 @@ try{
    if(url.hostname!=='spqr.test')return route.abort();
    const file=resolve(root,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
    if(!file.startsWith(root+sep))return route.abort();
-   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
+   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}[extname(file)]||'application/octet-stream';
    try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
   await page.addInitScript(language=>localStorage.setItem('spqr-lang',language),language);
   await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
   await page.locator('#start-overlay:not([hidden])').waitFor();await page.locator('#start-free').click();
+  await page.evaluate(async()=>{window.__spqrMap=(await import(document.querySelector('script[type="module"]').src)).map});
   const namedByZoom=new Map();
   for(const zoom of [5.78,5.92,6.48,6.52,6.89,6.91,5.78]){
    await page.evaluate(async zoom=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[8.2,44.2],zoom})},zoom);
    await page.waitForFunction(()=>document.querySelector('#map-charting')?.hidden!==false&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99,null,{timeout:15000});
-   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&!map.isMoving()},null,{timeout:30000});
+   await page.waitForFunction(()=>window.__spqrMap.loaded()&&!window.__spqrMap.isMoving(),null,{timeout:45000});
    const name=`${language}-${zoom}`;
    const png=await page.screenshot({path:resolve(root,'outputs','overview-coast',`${name}.png`)});
    const sample=await page.evaluate(async png=>{
@@ -55,7 +56,7 @@ try{
    console.log(name,JSON.stringify(sample));
   }
   await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[8.2,44.2],zoom:6.48})});
-  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&!map.isMoving()});
+  await page.waitForFunction(()=>window.__spqrMap.loaded()&&!window.__spqrMap.isMoving());
   const controlHit=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);for(let y=180;y<610;y+=35)for(let x=420;x<1070;x+=35){if(document.elementFromPoint(x,y)!==map.getCanvas())continue;const feature=map.queryRenderedFeatures([x,y],{layers:['grand-control']})[0];if(feature)return {x,y,id:feature.properties.id}}return null});
   assert.ok(controlHit,`${language}: a transparent political catchment must remain selectable`);
   const beforeControl=await page.locator('#selection-title').textContent();
