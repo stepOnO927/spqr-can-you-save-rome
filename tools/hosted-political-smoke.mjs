@@ -1,0 +1,29 @@
+// Confirm that the public preview serves a working interactive atlas, not just static files.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const url=process.env.SPQR_PREVIEW_URL||'https://spqr-independent-preview.vercel.app/map-lab/';
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ const errors=[],mapWarnings=[],missing=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.on('console',message=>{if(/Map data error/.test(message.text()))mapWarnings.push(message.text())});
+ page.on('response',response=>{if(response.status()>=400&&response.url().startsWith(new URL(url).origin))missing.push(`${response.status()} ${response.url()}`)});
+ const started=Date.now(),response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+ assert.equal(response.status(),200);
+ await page.locator('#start-free').click();
+ await page.evaluate(async()=>{window.__spqrMap=(await import(document.querySelector('script[type="module"]').src)).map});
+ await page.waitForFunction(()=>{
+  const map=window.__spqrMap;
+  return !!map?.getLayer('grand-political-land-wash')&&!!map.getSource('grand-political-land-wash')&&map.areTilesLoaded();
+ },null,{timeout:60000});
+ const result=await page.evaluate(()=>{
+  const map=window.__spqrMap,source=map.getSource('grand-political-land-wash');
+  return {layer:!!map.getLayer('grand-political-land-wash'),sourceBytes:source.serialize().url.length,mode:document.querySelector('#map-mode').value};
+ });
+ assert.equal(result.layer,true);
+ assert.ok(result.sourceBytes>1000);
+ assert.deepEqual(errors,[]);assert.deepEqual(mapWarnings,[]);assert.deepEqual(missing,[]);
+ console.log(JSON.stringify({url,readyMs:Date.now()-started,...result,errors,mapWarnings,missing}));
+}finally{await browser.close()}
