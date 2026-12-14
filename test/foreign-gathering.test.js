@@ -31,6 +31,18 @@ function invited(year=null,{merchant=false}={}){
  return {state,letter};
 }
 
+test('the social map exposes separate recorded contact dimensions without reading foreign private bonds',()=>{
+ const state=newGame('caesar');initializeCursus(state);
+ state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:38,relationship:{familiarity:52,trust:38,respect:47,rivalry:6,professional:23,alignment:31,obligation:4,diplomaticSympathy:7,grievances:3}});
+ state.world.cursus.contacts.push({actor:'egypt',target:'caesar',id:'caesar',status:'open',trust:99,relationship:{trust:99}});
+ const record=visibleContactExperiences(state).find(row=>row.id==='cleopatra');
+ assert.deepEqual(record?.metrics,{familiarity:52,trust:38,respect:47,rivalry:6,professional:23,alignment:31,obligation:4,sympathy:7,strain:3});
+ assert.ok(!visibleContactExperiences(state).some(row=>row.id==='caesar'));
+ state.world.personalRelations['caesar:cleopatra']={trust:99,meetings:10};
+ assert.deepEqual(visibleContactExperiences(state).find(row=>row.id==='cleopatra'),record);
+ assert.deepEqual(visibleContactExperiences(upgradeSave(structuredClone(state))).find(row=>row.id==='cleopatra'),record);
+});
+
 test('a foreign invitation has a fixed venue, date, guest and activity without exposing later host movement',()=>{
  const {state,letter}=invited(),date=letter.context.date;
  assert.ok(date>letter.arrival);assert.match(letter.body[0],/Cleopatra.*Caesar.*Alexandrian theater.*Guests:.*Activity:/);
