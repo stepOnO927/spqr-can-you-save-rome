@@ -328,6 +328,27 @@ function renderOrganizationMapDetails(host){
   const memberName=id=>selected.memberNames?.[id]?.[zh?1:0]||id;
   info.innerHTML=`<strong>${esc(n(selected.name)||selected.id)}</strong><p>${zh?'地方防卫同盟':'Regional defense league'} · ${zh?'成员城邦与小政权各自保留法理领土、军队和外交权。':'Each member court retains its own legal territory, army and diplomacy.'}</p><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(memberName(id))).join(zh?'、':', ')}</p><p>${zh?'召集者':'Coordinator'}: ${esc(memberName(selected.leader))} · ${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'} ${selected.cohesion}/100 · ${zh?'公库':'Reserve'} ${selected.reserve}¤ · ${zh?'每季会费':'Quarterly dues'} ${selected.charter?.quarterlyDues??1}¤</p>`:''}<p class="hint">${zh?'此同盟只涉及具体地方政权，并不代表其所在整个战区加盟。':'This league covers the named local courts, not their entire host theaters.'}</p>`;
   if(selected.own&&Number.isInteger(selected.expiresAt)){const p=document.createElement('p');p.textContent=`${zh?'盟约到期':'Charter expires'}: ${indexedCampaignDate(selected.expiresAt,lang)}`;info.append(p)}
+  if(selected.own){
+   const details=document.createElement('details'),summary=document.createElement('summary');details.className='help-list';summary.textContent=zh?'同盟章程与成员账目':'CHARTER & MEMBER ACCOUNTS';details.append(summary);
+   const line=(en,cn,value)=>{const p=document.createElement('p');p.textContent=`${zh?cn:en}: ${value}`;details.append(p)};
+   const charter=selected.charter||{},names=ids=>(ids||[]).map(memberName).join(zh?'、':', '),rule=(value,expected,en,cn)=>value===expected?(zh?cn:en):String(value??(zh?'未记载':'not recorded')).replaceAll('_',' ');
+   line('Founded','成立于',campaignDate(selected.start.month,selected.start.year,lang));
+   line('Founding courts','创始政权',names(selected.foundingMembers));
+   line('Purpose','宗旨',rule(charter.purpose,'regional_mutual_defense','Mutual defense of member settlements','共同守护成员城镇自治'));
+   line('Membership','入盟条件',rule(charter.membershipRequirements,'autonomous_neighboring_local_court','Autonomous neighboring courts with a workable route','相邻、可通达的自治地方政权'));
+   line('Military obligation','军事义务',rule(charter.militaryObligations,'finite_food_and_lawful_militia_for_sieged_member','Finite stored food and lawfully movable militia for a besieged member','仅以实际粮食和依法可调动的民兵支援被围成员'));
+   line('Diplomatic obligation','外交义务',rule(charter.diplomaticObligations,'none','No automatic entry into foreign wars or transfer of sovereignty','无自动参战或主权移交义务'));
+   line('Shared goals','共同目标',(selected.goals||[]).map(goal=>goal==='preserve_local_autonomy'?(zh?'维持地方自治':'preserve local autonomy'):goal==='defend_member_settlements'?(zh?'守护成员城镇':'defend member settlements'):goal.replaceAll('_',' ')).join(zh?'、':', '));
+   line('Admission','增员规则',rule(charter.admission,'member_majority_and_invitee_consent','Member majority plus invitee consent','成员多数同意并获受邀者接受'));
+   line('Expulsion','逐出规则',rule(charter.expulsion,'two_thirds_member_vote','Two-thirds member vote','三分之二成员赞成'));
+   line('Withdrawal','退出规则',rule(charter.withdrawal,'any_member','Any member may leave','任何成员可退出'));
+   line('Dissolution','解散条件',rule(charter.dissolution,'fewer_than_three_members_or_term','Fewer than three members or term expiry','少于三名成员或盟约到期'));
+   line('Financial commitments','成员缴费',selected.parties.map(id=>`${memberName(id)} ${selected.financialCommitments?.[id]??0}¤${(selected.duesArrears?.[id]||0)?` (${zh?'欠缴':'arrears'} ${selected.duesArrears[id]})`:''}`).join(zh?'；':'; '));
+   line('Your diplomatic standing','本方外交关系',selected.parties.filter(id=>id!==state.player).map(id=>`${memberName(id)} ${state.relations?.[[state.player,id].sort().join(':')]??0}`).join(zh?'；':'; '));
+   line('Disagreements','内部分歧',selected.disagreements?.length?selected.disagreements.map(item=>`${memberName(item.member)} ${zh?'欠缴会费':'unpaid dues'} (${campaignDate(item.month,item.year,lang)})`).join(zh?'；':'; '):(zh?'无记录':'none recorded'));
+   line('Recent siege aid','最近守城援助',selected.aidLedger?.length?selected.aidLedger.map(item=>`${memberName(item.peer)} → ${memberName(item.target)} · ${item.food} ${zh?'粮食':'food'} · ${item.soldiers} ${zh?'民兵':'militia'} · ${item.subsidy}¤`).join(zh?'；':'; '):(zh?'无记录':'none recorded'));
+   info.append(details);
+  }
   box.append(info);
   if(selected.own){
    const c=state.world.localLeagues.find(item=>item.id===selected.id),motion=(state.world.localLeagueMotions||[]).find(item=>item.leagueId===selected.id&&item.status==='voting'),invitation=(state.world.localLeagueAdmissions||[]).find(item=>item.leagueId===selected.id&&item.status==='pending'),council=document.createElement('div');council.className='help-list';
