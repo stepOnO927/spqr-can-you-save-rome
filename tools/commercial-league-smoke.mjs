@@ -39,6 +39,9 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/League of Three Ports/);
  assert.match(await page.locator('#map-mode-details').innerText(),/公库/);
  assert.match(await page.locator('#map-mode-details').innerText(),/运输中/);
+ await page.locator('#map-mode-details summary').filter({hasText:'同盟章程与成员账目'}).click();
+ const charter=await page.locator('#map-mode-details').innerText();
+ for(const fact of ['创始政权','共同目标','入盟条件','贸易义务','成员缴费与欠费','近期分歧'])assert.match(charter,new RegExp(fact));
  await page.locator('#map-mode-details [data-commercial-import-focus]').selectOption('grain');
  await page.locator('#save').click();
  const cargoSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
