@@ -20,6 +20,7 @@ try{
   state.meetings.push({actor:'egypt',targetFaction:'caesar',person:'cleopatra',target:'caesar',status:'met',year:state.year,month:state.month,contactCredit:2});
   rememberTreatyCopy(state,{id:'foreign-paper',kind:'agreement',type:'trade',parties:['egypt','senate'],status:'active'},['egypt','senate']);
   rememberTreatyCopy(state,{id:'own-paper',kind:'agreement',type:'trade',parties:['caesar','egypt'],status:'active'},['caesar','egypt']);
+  state.world.diplomaticKnowledge.caesar['reported-league']={id:'reported-league',kind:'coalition',type:'defensive',parties:['egypt','numidia'],status:'active',year:state.year,month:state.month,source:'frontier'};
   const host=state.world.characters['fictional:1'],guest=state.world.characters.caesar;host.location=guest.location='cisalpine';state.wars=[];
   const invitation=sendLetter(state,{senderId:host.id,senderFaction:'caesar',recipient:'caesar',category:'invitations',subject:['A court gathering','宫廷聚会'],body:['Please attend','请出席'],options:['accept'],context:{kind:'banquet',leader:guest.id}});
   invitation.letter.delivery='received';if(!replyToLetter(state,invitation.letter.id,'accept',{}).ok)throw Error('Gathering did not schedule');
@@ -36,6 +37,8 @@ try{
  assert.match(panel,/Cleopatra VII/);
  assert.match(panel,/contact credit 2\/10/);
  assert.match(panel,/POLITICAL COMMITMENTS HELD BY YOUR COURT/);
+ assert.match(panel,/REPORTED FOREIGN POLITICAL TIES/);
+ assert.match(panel,/Coalition · reported active.*Egypt.*Numidia/s);
  assert.match(panel,/GATHERING CALENDAR/);
  assert.match(panel,/A court gathering/);
  assert.match(panel,/Travel: participants must reach this theater/);
@@ -53,6 +56,8 @@ try{
  assert.match(panel,/跨国个人联系/);
  assert.match(panel,/克娄巴特拉七世/);
  assert.match(panel,/本方持有的政治协定/);
+ assert.match(panel,/已报告的外国政治关系/);
+ assert.match(panel,/联盟 · 报告为有效.*埃及.*努米底亚/s);
  assert.match(panel,/聚会日程与记录/);
  assert.ok(!panel.includes('88'));
  await page.locator('.social-network-group').nth(1).getByRole('button',{name:'克娄巴特拉七世'}).click();

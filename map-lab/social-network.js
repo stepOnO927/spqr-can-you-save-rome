@@ -1,7 +1,8 @@
 import {visiblePersonalRelationships} from './character-ui.js?v=world-main-merge-1';
-import {visiblePersonName} from '../person-knowledge.js?v=world-main-merge-1';
+import {visiblePersonName,isDeliveredReport} from '../person-knowledge.js?v=world-main-merge-1';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
+import {reportedDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 
 // Build the overview from the same viewer-filtered records as person dossiers.
@@ -21,6 +22,11 @@ export function visibleSocialLinks(state){
 
 export function visiblePoliticalLinks(state){
  return knownTreatyDocuments(state,state.player).filter(paper=>paper.parties?.includes(state.player)&&paper.parties.length>=2).map(paper=>({id:paper.id,kind:paper.kind,type:paper.type,parties:[...paper.parties],year:paper.year,month:paper.month}));
+}
+
+// A foreign tie is only a dated report in the viewer's own knowledge ledger.
+export function visibleForeignPoliticalLinks(state){
+ return reportedDiplomacy(state,state.player).filter(report=>!report.participantCopy&&['war','alliance','coalition','agreement','organization'].includes(report.kind)&&['active','ended'].includes(report.status)&&report.parties.length>=2&&!report.parties.includes(state.player)&&report.parties.every(id=>!!FACTIONS[id])&&Number.isInteger(report.year)&&Number.isInteger(report.month)&&isDeliveredReport(state,report)).map(report=>({id:report.id,kind:report.kind,type:report.type,parties:[...report.parties],status:report.status,year:report.year,month:report.month})).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month)||String(a.id).localeCompare(String(b.id)));
 }
 
 export function visibleContactExperiences(state){
@@ -77,10 +83,17 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
   root.append(section);
  }
  const political=document.createElement('section');political.className='help-list social-network-group';const politicalHeading=document.createElement('strong');politicalHeading.textContent=zh?'本方持有的政治协定':'POLITICAL COMMITMENTS HELD BY YOUR COURT';political.append(politicalHeading);
- const commitments=visiblePoliticalLinks(state),types={alliance:['Alliance','同盟'],coalition:['Coalition','联盟'],trade:['Trade agreement','贸易条约'],non_aggression:['Non-aggression agreement','互不侵犯条约'],military_access:['Military access','军事通行'],protectorate:['Protectorate','保护关系'],client_kingdom:['Client kingdom','附属王国'],puppet_government:['Puppet court charter','傀儡宫廷特许状']};
+ const commitments=visiblePoliticalLinks(state),types={war:['War','战争'],alliance:['Alliance','同盟'],coalition:['Coalition','联盟'],commercial:['Commercial league','商业联盟'],cultural:['Cultural league','文化联盟'],organization:['Organization','组织'],trade:['Trade agreement','贸易条约'],non_aggression:['Non-aggression agreement','互不侵犯条约'],military_access:['Military access','军事通行'],protectorate:['Protectorate','保护关系'],client_kingdom:['Client kingdom','附属王国'],puppet_government:['Puppet court charter','傀儡宫廷特许状']};
  if(!commitments.length){const p=document.createElement('p');p.textContent=zh?'暂无本方持有的有效政治协定副本。':'No active political commitment is held by your court.';political.append(p)}
  for(const paper of commitments){const p=document.createElement('p'),label=types[paper.type]||types[paper.kind]||[paper.type||paper.kind,paper.type||paper.kind];p.append(document.createTextNode((zh?label[1]:label[0])+' · '));for(const [index,id] of paper.parties.entries()){if(index)p.append(document.createTextNode(' ↔ '));const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=FACTIONS[id]?.short?.[zh?1:0]||id;button.onclick=()=>onFaction(id);p.append(button)}if(Number.isInteger(paper.year)&&Number.isInteger(paper.month))p.append(document.createTextNode(` · ${paper.month}/${campaignYear(paper.year)}`));political.append(p)}
  root.append(political);
+
+ const foreign=document.createElement('section');foreign.className='help-list social-network-group';const foreignHeading=document.createElement('strong');foreignHeading.textContent=zh?'已报告的外国政治关系':'REPORTED FOREIGN POLITICAL TIES';foreign.append(foreignHeading);
+ const caution=document.createElement('p');caution.textContent=zh?'以下仅为本方收到报告时的情况，可能已经变化；未报告的关系仍未知。':'These are dated reports held by our court, not proof of current foreign commitments. Unreported ties remain unknown.';foreign.append(caution);
+ const reported=visibleForeignPoliticalLinks(state);
+ if(!reported.length){const p=document.createElement('p');p.textContent=zh?'暂无第三方政治关系报告。':'No third-party political ties have been reported.';foreign.append(p)}
+ for(const link of reported){const p=document.createElement('p'),label=types[link.type]||types[link.kind]||[link.type||link.kind,link.type||link.kind];p.append(document.createTextNode(`${label[zh?1:0]} · ${link.status==='active'?(zh?'报告为有效':'reported active'):(zh?'报告已结束':'reported ended')} · ${link.month}/${campaignYear(link.year)} · `));for(const [index,id] of link.parties.entries()){if(index)p.append(document.createTextNode(' ↔ '));const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=FACTIONS[id].short[zh?1:0];button.onclick=()=>onFaction(id);p.append(button)}foreign.append(p)}
+ root.append(foreign);
 
  const calendar=document.createElement('section');calendar.className='help-list social-network-group social-calendar';const calendarHeading=document.createElement('strong');calendarHeading.textContent=zh?'聚会日程与记录':'GATHERING CALENDAR';calendar.append(calendarHeading);
  const gatherings=visibleGatherings(state);
