@@ -113,6 +113,8 @@ test('AI family introductions require a named spouse at the venue and produce no
   assert.equal(event.completedActivities.includes('family_introductions'),spouseStays);
   assert.equal(event.outcome.familyObligationDelta,spouseStays?2:undefined);
   assert.equal(s.world.cursus.contacts.find(row=>row.actor==='egypt'&&row.id===hostId).relationship.obligation,spouseStays?2:undefined);
+  assert.equal(s.world.cursus.contacts.find(row=>row.actor==='egypt'&&row.id===hostId).relationship.familyObligation,spouseStays?2:undefined);
+  assert.equal(upgradeSave(structuredClone(s)).world.cursus.contacts.find(row=>row.actor==='egypt'&&row.id===hostId).relationship.familyObligation,spouseStays?2:undefined);
   assert.deepEqual(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(row=>row.id===event.id).introducedFamilyGuests,event.introducedFamilyGuests);
  }
  const {s,hostId}=fixture();s.year=-33;

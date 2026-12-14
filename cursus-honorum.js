@@ -81,6 +81,7 @@ export function initializeCursus(s){
   contact.relationship||={familiarity:clamp((contact.trust||20)+10),trust:contact.trust||20,respect:40,professional:20,alignment:30,obligation:0,rivalry:0,willingness:25};
   contact.relationship.diplomaticSympathy=Number.isFinite(contact.relationship.diplomaticSympathy)?clamp(contact.relationship.diplomaticSympathy):0;
   contact.relationship.grievances=Number.isFinite(contact.relationship.grievances)?clamp(contact.relationship.grievances):0;
+  if(contact.relationship.familyObligation!==undefined){if(Number.isFinite(contact.relationship.familyObligation))contact.relationship.familyObligation=clamp(contact.relationship.familyObligation);else delete contact.relationship.familyObligation}
   contact.trust=contact.relationship.trust;
  }}
  for(const offer of c.offers.filter(x=>x.status==='accepted'&&person(s,x.id)?.faction===x.actor))if(!c.advisers.some(a=>a.id===offer.id))c.advisers.push({id:offer.id,actor:offer.actor,formerFaction:offer.target,year:offer.year,month:offer.month});
@@ -591,7 +592,7 @@ function advanceContacts(s,c){
  for(const x of c.contacts.filter(x=>x.status==='pending')){
   if(--x.remaining>0)continue;
   const p=person(s,x.id),chance=x.chance??{formal:.72,merchant:.52,introduction:.78,embassy:.70,scholarly:.68,professional:.64,intelligence:.60}[x.route]??.5,watch=s.world.securityWatches?.[x.target],watched=watch&&date(s)>=watch.start&&date(s)<=watch.end;
-  x.status=p?.alive&&p.faction===x.target&&roll(s)<chance*(watched?(x.route==='intelligence'?.4:.75):1)*(['scholarly','professional'].includes(x.route)&&c.foreignPosts[x.target]?.scholar!==x.id ? .5 : 1)?'open':'refused';if(x.status==='open'){x.trust=Math.min(55,Math.round(15+(p.education||50)/10+roll(s)*20));x.relationship={familiarity:clamp(x.trust+10),trust:x.trust,respect:clamp(30+(p.education||50)/5),professional:20,alignment:30,obligation:0,rivalry:0,willingness:25,diplomaticSympathy:0,grievances:0}}if(watched&&roll(s)<(x.route==='intelligence'?.3:.12)){x.status='compromised';if(x.target===s.player)note(s,'A watched foreign approach to an official was detected; the source remains uncertain.','反间谍警戒发现有人接近官员；来者身份仍不确定。')}
+  x.status=p?.alive&&p.faction===x.target&&roll(s)<chance*(watched?(x.route==='intelligence'?.4:.75):1)*(['scholarly','professional'].includes(x.route)&&c.foreignPosts[x.target]?.scholar!==x.id ? .5 : 1)?'open':'refused';if(x.status==='open'){x.trust=Math.min(55,Math.round(15+(p.education||50)/10+roll(s)*20));x.relationship={familiarity:clamp(x.trust+10),trust:x.trust,respect:clamp(30+(p.education||50)/5),professional:20,alignment:30,obligation:0,familyObligation:0,rivalry:0,willingness:25,diplomaticSympathy:0,grievances:0}}if(watched&&roll(s)<(x.route==='intelligence'?.3:.12)){x.status='compromised';if(x.target===s.player)note(s,'A watched foreign approach to an official was detected; the source remains uncertain.','反间谍警戒发现有人接近官员；来者身份仍不确定。')}
   x.resolved={year:s.year,month:s.month};
   if(x.actor===s.player)note(s,x.status==='open'?'A named official accepted contact; no allegiance has changed.':'A contact request received no usable reply.',x.status==='open'?'一名具名官员同意接触；其政治归属尚未改变。':'接触请求未获有效答复。');
  }

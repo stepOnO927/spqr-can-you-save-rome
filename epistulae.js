@@ -1260,7 +1260,7 @@ export function advanceMail(s, actions = {}) {
             if(kind==='noble_gathering'||kind==='court_festival')reported.familiarity=gain(reported.familiarity,previousTrust+13,2);
             if(kind==='court_hunt')reported.respect=gain(reported.respect,41,3);
             if(kind==='military_ceremony'){reported.respect=gain(reported.respect,41,2);reported.professional=gain(reported.professional,20,2)}
-            if(kind==='family_introduction'&&event.introducedFamilyGuests.length){reported.familiarity=gain(reported.familiarity,previousTrust+13,3);reported.obligation=gain(reported.obligation,0,2)}
+            if(kind==='family_introduction'&&event.introducedFamilyGuests.length){reported.familiarity=gain(reported.familiarity,previousTrust+13,3);reported.obligation=gain(reported.obligation,0,2);reported.familyObligation=gain(reported.familyObligation,0,2)}
           }
         }
       }

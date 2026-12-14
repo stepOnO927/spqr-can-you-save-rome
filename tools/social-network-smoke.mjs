@@ -14,7 +14,7 @@ try{
   const {rememberTreatyCopy}=await import('/treaty-observation.js?v=treaty-observation-1');
   const {sendLetter,replyToLetter}=await import('/epistulae.js?v=world-main-merge-1');
   const state=newGame('caesar');
-  initializeCursus(state).contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:37,relationship:{familiarity:48,trust:37,respect:44,rivalry:2,professional:24,alignment:33,obligation:3,diplomaticSympathy:6,grievances:0}});
+  initializeCursus(state).contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:37,relationship:{familiarity:48,trust:37,respect:44,rivalry:2,professional:24,alignment:33,obligation:3,familyObligation:2,diplomaticSympathy:6,grievances:0}});
   state.world.personalRelations['antony:caesar']={trust:34,meetings:2};
   state.world.personalRelations['caesar:cleopatra']={trust:88,meetings:40};
   state.meetings.push({actor:'senate',targetFaction:'egypt',person:'pompey',target:'cleopatra',status:'met',year:state.year,month:state.month,contactCredit:9});
@@ -39,7 +39,7 @@ try{
  assert.match(panel,/Cleopatra VII/);
  assert.match(panel,/contact credit 2\/10/);
  assert.match(panel,/RECORDED FOREIGN CONTACT EXPERIENCES/);
- assert.match(panel,/familiarity 48.*trust 37.*respect 44.*rivalry 2.*professional cooperation 24.*political alignment 33.*personal obligation 3.*diplomatic sympathy 6.*missed-promise strain 0/s);
+ assert.match(panel,/familiarity 48.*trust 37.*respect 44.*rivalry 2.*professional cooperation 24.*political alignment 33.*personal obligation 3.*family obligation 2.*diplomatic sympathy 6.*missed-promise strain 0/s);
  assert.match(panel,/POLITICAL COMMITMENTS HELD BY YOUR COURT/);
  assert.match(panel,/REPORTED FOREIGN POLITICAL TIES/);
  assert.match(panel,/Coalition · reported active.*Egypt.*Numidia/s);
@@ -59,7 +59,7 @@ try{
  panel=await page.locator('#command-detail').innerText();
  assert.match(panel,/跨国个人联系/);
  assert.match(panel,/克娄巴特拉七世/);
- assert.match(panel,/熟悉度 48.*信任 37.*尊重 44.*竞争 2.*专业合作 24.*政治立场 33.*个人义务 3.*外交好感 6.*失约压力 0/s);
+ assert.match(panel,/熟悉度 48.*信任 37.*尊重 44.*竞争 2.*专业合作 24.*政治立场 33.*个人义务 3.*家族义务 2.*外交好感 6.*失约压力 0/s);
  assert.match(panel,/本方持有的政治协定/);
  assert.match(panel,/已报告的外国政治关系/);
  assert.match(panel,/联盟 · 报告为有效.*埃及.*努米底亚/s);
