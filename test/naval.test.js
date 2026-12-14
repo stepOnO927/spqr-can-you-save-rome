@@ -1922,7 +1922,7 @@ test('AI takes an available land route instead of stalling at a sea link without
 
 test('new Adriatic harbor crossing requires transports and carries an army through a saved campaign',()=>{
  let s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');
- assert.equal(GRAND_ROUTES.filter(route=>route[2]==='sea').length,45);
+ assert.equal(GRAND_ROUTES.filter(route=>route[2]==='sea').length,46);
  const crossing=GRAND_ROUTES.find(route=>route.slice(0,2).includes('t013')&&route.slice(0,2).includes('t072'));
  assert.equal(crossing?.[2],'sea');assert.ok(crossing[3].distance>=150);
  assert.equal(crossing[3].mountain,false,'hilly ports do not make the water corridor a mountain pass');
@@ -2070,6 +2070,27 @@ test('Arelate uses a real convoy through the schematic Rhône delta approach',()
  for(let month=0;month<8&&s.armies.find(a=>a.id===unit.id).move;month++)tick(s);
  assert.equal(s.armies.find(a=>a.id===unit.id).region,'t060');
  assert.equal(s.naval.fleets.find(f=>f.id===fleet.id).port,'t060');
+});
+test('Narbo uses a paid convoy through its schematic Atax lagoon approach',()=>{
+ let s=newGrandGame('caesar'),unit=s.armies.find(a=>a.id==='viii'),fleet=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ const crossing=GRAND_ROUTES.find(route=>route[2]==='sea'&&route.slice(0,2).includes('narbo')&&route.slice(0,2).includes('t044'));
+ assert.equal(crossing?.[3].ancientRiverApproach,'Atax lagoon');
+ assert.equal(crossing[3].distance,200);
+ assert.ok(grandSeaDestinations('narbo').includes('t044'));
+ unit.region='narbo';unit.men=1800;
+ fleet.port='narbo';fleet.zone=portZone('narbo');fleet.reserve=false;fleet.mobilizing=0;fleet.ships.transport=0;
+ assert.equal(previewMarch(s,unit.id,'t044').sea,false,'the ordinary land approach remains available');
+ fleet.ships.transport=2;s.naval.pirates=[];
+ const plan=previewMarch(s,unit.id,'t044');
+ assert.equal(plan.sea,true);assert.equal(plan.months,2);assert.equal(plan.path[0].ancientRiverApproach,'Atax lagoon');
+ const before=s.factions.caesar.treasury;
+ assert.equal(moveArmy(s,unit.id,'t044').ok,true);
+ assert.equal(s.factions.caesar.treasury,before-8);
+ assert.equal(fleet.order?.kind,'transport');
+ s=upgradeSave(structuredClone(s));
+ for(let month=0;month<8&&s.armies.find(a=>a.id===unit.id).move;month++)tick(s);
+ assert.equal(s.armies.find(a=>a.id===unit.id).region,'t044');
+ assert.equal(s.naval.fleets.find(f=>f.id===fleet.id).port,'t044');
 });
 test('Ostia to Utica has a transport-gated sea crossing that survives a voyage save',()=>{
  let s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy'),fleet=s.naval.fleets.find(f=>f.id==='senate-adriatic');

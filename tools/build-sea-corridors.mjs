@@ -89,7 +89,7 @@ const rebuild=process.argv.includes('--rebuild'),only=process.argv.slice(2).find
 const forceKeys=new Set((process.argv.find(arg=>arg.startsWith('--force='))||'').slice('--force='.length).split(',').filter(Boolean));
 // The Baetis route follows a sourced inland river and a schematic lower
 // estuary. The open-sea grid cannot regenerate this named river approach.
-const preservedRiverKeys=new Set(['t062:t109','t046:t060']);
+const preservedRiverKeys=new Set(['t062:t109','t046:t060','narbo:t044']);
 const fixes=rebuild?Object.fromEntries(Object.entries(existing).filter(([key])=>preservedRiverKeys.has(key))):{...existing},failures=[];
 for(const [a,b] of GRAND_ROUTES.filter(route=>route[2]==='sea')){
  if(only&&a!==only)continue;
@@ -99,7 +99,7 @@ for(const [a,b] of GRAND_ROUTES.filter(route=>route[2]==='sea')){
  // Ancient Utica, Narona and Pelusium had river/delta approaches unlike today's coast.
  // Preserve their settlement anchors and limit the modern-land exception to
  // a short port approach; all interior corridor segments remain at sea.
- const startLimit=['africa','t073'].includes(a)?20:8,endLimit=['africa','t073'].includes(b)?20:8;
+ const startLimit=a==='narbo'?30:['africa','t073'].includes(a)?20:8,endLimit=b==='narbo'?30:['africa','t073'].includes(b)?20:8;
  let path=pathFind(first,last,80,startLimit,endLimit);if(!path)path=pathFind(first,last,160,startLimit,endLimit);
  if(!path){failures.push({a,b,directInland:Math.round(directInland),start:nearSea(first,startLimit)[0],end:nearSea(last)[0]});continue}
  path=simplify(path);

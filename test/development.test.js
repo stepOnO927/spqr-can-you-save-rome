@@ -454,14 +454,17 @@ test('completed construction and idea removal report the actual names in both la
  assert.equal(s.development.senate.slots.government[0],null);
 });
 
-test('port construction explains army embarkation separately from river-harbor fleets in both languages',()=>{
+test('port construction explains mapped army embarkation separately from fleets in both languages',()=>{
  const caesar=newGrandGame('caesar'),senate=newGrandGame('senate');
- const narbo=region(caesar,'narbo'),brundisium=region(senate,'italiaS');
- assert.equal(grandSeaDestinations(narbo.id).length,0);
+ const narbo=region(caesar,'narbo'),burdigala=region(caesar,'t040'),brundisium=region(senate,'italiaS');
+ assert.equal(grandSeaDestinations(narbo.id).length,1);
+ assert.equal(grandSeaDestinations(burdigala.id).length,0);
  assert.ok(caesar.naval.fleets.some(f=>f.port===narbo.id),'Narbo still hosts a merchant vessel');
  assert.ok(grandSeaDestinations(brundisium.id).length>0);
- assert.match(constructionPanel(caesar,'en',narbo),/No army sea crossing departs from this harbor/);
- assert.match(constructionPanel(caesar,'zh',narbo),/本港无法让军队渡海/);
+ assert.match(constructionPanel(caesar,'en',narbo),/Army sea crossings from this port: 1 mapped destination/);
+ assert.match(constructionPanel(caesar,'zh',narbo),/本港可供军队渡海的目的港：1处/);
+ assert.match(constructionPanel(caesar,'en',burdigala),/No army sea crossing departs from this harbor/);
+ assert.match(constructionPanel(caesar,'zh',burdigala),/本港无法让军队渡海/);
  assert.match(constructionPanel(senate,'en',brundisium),/Army sea crossings from this port: 4 mapped destinations/);
  assert.match(constructionPanel(senate,'zh',brundisium),/仍需可用运输舰队及合法目的地/);
 });
