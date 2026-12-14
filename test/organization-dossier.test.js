@@ -60,10 +60,25 @@ test('a coalition member can inspect the real charter, founding courts, dues and
  assert.equal(describe(coalition,'parthia'),null,'an outsider must not read participant charter details');
  assert.equal(describe({...coalition,status:'dissolved'}),null);
  const saved=upgradeSave(structuredClone(state));
+ assert.notEqual(saved.coalitions[0].foundingMembersInferred,true);
  assert.deepEqual(describe(saved.coalitions[0]),rows);
  assert.equal(describe(coalition,'caesar','zh').find(row=>row.label==='近期分歧').value,'成员竞争');
  const federal={...coalition,kind:'federal',charter:{...coalition.charter,externalPolicy:'binding_two_thirds_council_position'}};
  assert.equal(describe(federal).find(row=>row.label==='External policy').value,'Two-thirds council position binds members');
+});
+
+test('legacy coalition upgrade retains a usable member list without presenting it as known founders',()=>{
+ const state=newGame('caesar');state.wars=[];
+ for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])state.relations[[a,b].sort().join(':')]=40;
+ const formed=formCoalition(state,'caesar',['egypt','numidia'],'senate',estimatedStrength,{kind:'confederal',name:'Old Concord',priorConsent:true,consentingLeader:true});
+ assert.equal(formed.ok,true);
+ delete state.coalitions[0].foundingMembers;
+ const loaded=upgradeSave(structuredClone(state)),coalition=loaded.coalitions[0];
+ assert.deepEqual(coalition.foundingMembers,['caesar','egypt','numidia'],'old coalition rules still have a usable list');
+ assert.equal(coalition.foundingMembersInferred,true);
+ const describe=record=>coalitionDossierRows(record,'caesar','en',id=>id,(month,year)=>`${month}/${year}`,String);
+ assert.equal(describe(coalition).find(row=>row.label==='Founding courts').value,'not recorded');
+ assert.equal(describe(upgradeSave(structuredClone(loaded)).coalitions[0]).find(row=>row.label==='Founding courts').value,'not recorded');
 });
 
 test('an incomplete coalition record is described as unknown rather than as a new foundation or zero paid dues',()=>{

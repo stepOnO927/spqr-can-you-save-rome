@@ -86,7 +86,7 @@ export function coalitionDossierRows(coalition,viewer,language,name,date,termDat
  const court=id=>name(id)||id,when=point=>Number.isInteger(point?.year)&&Number.isInteger(point?.month)?date(point.month,point.year):unknown;
  const list=items=>Array.isArray(items)&&items.length?items.map(label).join(zh?'、':', '):unknown;
  add('Founded','成立于',when(coalition.start));
- add('Founding courts','创始政权',Array.isArray(coalition.foundingMembers)&&coalition.foundingMembers.length?coalition.foundingMembers.map(court).join(zh?'、':', '):unknown);
+ add('Founding courts','创始政权',!coalition.foundingMembersInferred&&Array.isArray(coalition.foundingMembers)&&coalition.foundingMembers.length?coalition.foundingMembers.map(court).join(zh?'、':', '):unknown);
  add('Charter expires','章程到期',Number.isInteger(coalition.expiresAt)?termDate(coalition.expiresAt):unknown);
  add('Coordinator','召集者',coalition.leader?court(coalition.leader):unknown);
  add('Purpose','宗旨',label(coalition.charter?.purpose));
