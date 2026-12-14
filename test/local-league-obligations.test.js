@@ -46,3 +46,19 @@ test('a cash-poor AI member may propose relief but cannot invent a charge outsid
  assert.equal(state.world.localLeagueMotions[0].sponsor,'commagene');
  assert.equal(proposeLocalLeagueMotion(state,league.id,state.player,'dues',state.player,{dues:3}).ok,false);
 });
+
+test('AI members lower dues after the shared reserve is funded, with a real vote and save',()=>{
+ const state=leagueState(),league=state.world.localLeagues[0];
+ league.reserve=24;state.month=10;
+ const sponsor=localLeagueEntity(state,'commagene'),before=sponsor.treasury;
+ proposeLocalLeagueMotionsAI(state);
+ const motion=state.world.localLeagueMotions[0];
+ assert.equal(motion.kind,'dues');assert.equal(motion.dues,0);
+ assert.equal(motion.sponsor,sponsor.id);assert.equal(sponsor.treasury,before-2);
+ for(let i=0;i<3;i++)next(state,s=>advanceLocalLeagueMotions(s));
+ assert.equal(motion.status,'passed');assert.equal(league.charter.quarterlyDues,0);
+ const reserve=league.reserve,memberTreasury=sponsor.treasury;
+ state.month=3;advanceLocalLeagues(state);
+ assert.equal(league.reserve,reserve);assert.equal(sponsor.treasury,memberTreasury);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});

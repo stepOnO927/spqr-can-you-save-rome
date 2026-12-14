@@ -23,19 +23,23 @@ const fatalFree=(s,mode='roman')=>{
 const organizationMembers=s=>[
  ...(s.coalitions||[]).map(row=>['coalition',row.id,row.parties]),
  ...(s.world?.commercialLeagues||[]).map(row=>['commercial',row.id,row.parties]),
- ...(s.world?.culturalLeagues||[]).map(row=>['cultural',row.id,row.parties])
+ ...(s.world?.culturalLeagues||[]).map(row=>['cultural',row.id,row.parties]),
+ ...(s.world?.localLeagues||[]).map(row=>['local_defensive',row.id,row.members])
 ];
 const activeOrganizations=s=>[
  ...(s.coalitions||[]),
  ...(s.world?.commercialLeagues||[]),
- ...(s.world?.culturalLeagues||[])
-].filter(row=>row.status==='active'&&row.parties?.length>=2);
+ ...(s.world?.culturalLeagues||[]),
+ ...(s.world?.localLeagues||[])
+].filter(row=>row.status==='active'&&(row.parties||row.members)?.length>=2);
 const worldActivity=s=>({
  activeSubjects:(s.agreements||[]).filter(row=>row.status==='active'&&['protectorate','client_kingdom','puppet_government'].includes(row.type)).length,
  activeAccess:(s.agreements||[]).filter(row=>row.status==='active'&&row.type==='military_access').length,
  activeOrganizations:activeOrganizations(s).length,
- organizationInvitations:(s.world.coalitionInvitations||[]).length+(s.world.commercialLeagueOffers||[]).length+(s.world.culturalLeagueOffers||[]).length,
- organizationsFormed:(s.coalitions||[]).length+(s.world.commercialLeagues||[]).length+(s.world.culturalLeagues||[]).length,
+ organizationInvitations:(s.world.coalitionInvitations||[]).length+(s.world.commercialLeagueOffers||[]).length+(s.world.culturalLeagueOffers||[]).length+(s.world.localLeagueOffers||[]).length+(s.world.localLeagueAdmissions||[]).length,
+ organizationsFormed:(s.coalitions||[]).length+(s.world.commercialLeagues||[]).length+(s.world.culturalLeagues||[]).length+(s.world.localLeagues||[]).length,
+ activeLocalLeagues:(s.world.localLeagues||[]).filter(row=>row.status==='active').length,
+ localLeagueSiegeAid:(s.world.localLeagues||[]).reduce((count,row)=>count+(row.aidLedger||[]).length,0),
  stockedFootholds:entities(s).filter(entity=>entity.foothold?.level>=1&&entity.foothold.stockFood>0).length,
  discoveredCommunities:Object.values(s.localDiscovery||{}).reduce((total,records)=>total+Object.keys(records||{}).length,0),
  heldAiGatherings:(s.world.aiSocialGatherings||[]).filter(event=>event.status==='held').length
@@ -69,6 +73,13 @@ function roman(mode,seed){
   maxFactions=Math.max(maxFactions,Object.keys(s.factions).length);
   for(const region of s.regions){if(owners.get(region.id)!==region.owner)ownerChanges++;owners.set(region.id,region.owner)}
   for(const row of organizationMembers(s)){assert.ok(Array.isArray(row[2]),`${row[0]} ${row[1]} lost its roster`);unique(row[2],`${row[0]} ${row[1]} members`)}
+  const leagueMembers=new Set();
+  for(const league of (s.world.localLeagues||[]).filter(row=>row.status==='active'))for(const id of league.members){
+   assert.ok(!leagueMembers.has(id),`${id} belongs to two active local leagues`);leagueMembers.add(id);
+   const site=entities(s).find(entity=>entity.id===id);
+   assert.equal(site?.controller,id,`${id} stayed in a league after losing local control`);
+   assert.equal(site?.legalSovereign,id,`${id} stayed in a league after losing local title`);
+  }
   for(const [actor,plan] of Object.entries(s.world.multipolarPlans||{})){if(plan.opportunities)courtReviews.add(actor);if(plan.lastAction)actions.add(plan.lastAction.kind)}
   for(const [key,value] of Object.entries(worldActivity(s)))activityPeaks[key]=Math.max(activityPeaks[key],value);
   fatalFree(s);
@@ -83,13 +94,19 @@ function roman(mode,seed){
  assert.ok(changedVillages>0,'no village population changed in ten years');
  assert.ok(courtReviews.size>0,'no autonomous court reviewed a strategic opportunity');
  const organizationOutcomes={};
- for(const offer of [...(s.world.coalitionInvitations||[]),...(s.world.commercialLeagueOffers||[]),...(s.world.culturalLeagueOffers||[])])organizationOutcomes[offer.status]=(organizationOutcomes[offer.status]||0)+1;
+ for(const offer of [...(s.world.coalitionInvitations||[]),...(s.world.commercialLeagueOffers||[]),...(s.world.culturalLeagueOffers||[]),...(s.world.localLeagueOffers||[]),...(s.world.localLeagueAdmissions||[])])organizationOutcomes[offer.status]=(organizationOutcomes[offer.status]||0)+1;
  const commercialLeagueEvidence={active:(s.world.commercialLeagues||[]).filter(c=>c.status==='active').length,
   deliveredCargo:(s.world.commercialLeagues||[]).flatMap(c=>c.transfers||[]).filter(cargo=>cargo.status==='delivered').length,
   passedMotions:(s.world.commercialLeagues||[]).flatMap(c=>c.motions||[]).filter(motion=>motion.status==='passed').length};
+ const localLeagueEvidence={formed:(s.world.localLeagues||[]).length,
+  active:(s.world.localLeagues||[]).filter(c=>c.status==='active').length,
+  acceptedOffers:(s.world.localLeagueOffers||[]).filter(o=>o.status==='formed').length,
+  duesCollected:(s.world.localLeagues||[]).reduce((sum,c)=>sum+Object.values(c.financialCommitments||{}).reduce((total,amount)=>total+amount,0)-7-(c.admissions||[]).filter(row=>row.status==='accepted').length*2,0),
+  fundedSiegeAid:(s.world.localLeagues||[]).reduce((sum,c)=>sum+(c.aidLedger||[]).length,0),
+  passedMotions:(s.world.localLeagueMotions||[]).filter(m=>m.status==='passed').length};
  return {mode,seed,months:120,generatedPolities:openingPolities.length,openingFactions:openingFactions.length,maxFactions,
   villages:openingVillagePopulation.size,changedVillages,ownerChanges,courtsReviewed:courtReviews.size,strategicActions:[...actions].sort(),
-  activityPeaks,organizationOutcomes,commercialLeagueEvidence,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
+  activityPeaks,organizationOutcomes,commercialLeagueEvidence,localLeagueEvidence,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
 }
 
 function han(seed){
@@ -121,4 +138,8 @@ assert.ok(organicLeague.activityPeaks.activeOrganizations>0,'no AI organization 
 assert.ok(organicLeague.commercialLeagueEvidence.active>0,'the AI commercial league did not survive its saved long campaign');
 assert.ok(organicLeague.commercialLeagueEvidence.deliveredCargo>0,'the AI commercial league delivered no cargo');
 assert.ok(organicLeague.commercialLeagueEvidence.passedMotions>0,'the AI commercial league passed no council motion');
+assert.ok(report.roman.some(row=>row.localLeagueEvidence.formed>0),'no local court formed a league in the long campaigns');
+assert.ok(report.roman.some(row=>row.localLeagueEvidence.duesCollected>0),'no local league collected real quarterly dues');
+assert.ok(report.roman.some(row=>row.localLeagueEvidence.fundedSiegeAid>0),'no local league funded a real siege transfer');
+assert.ok(report.roman.some(row=>row.localLeagueEvidence.passedMotions>0),'no local league amended its charter in the long campaigns');
 console.log(JSON.stringify(report,null,2));
