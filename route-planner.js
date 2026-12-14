@@ -4,6 +4,7 @@ import {militaryAccessStatus,charterExitAllowed} from './border-access.js?v=worl
 import {armyExpeditionSupply} from './expedition-supply.js';
 import {footholdConnected} from './foothold.js';
 import {estimateMarchEdge,marchEdge,MARCH_CONFIG} from './march-geography.js';
+import {reportedArmies} from './character-system.js?v=world-main-merge-1';
 
 const graph = new Map();
 for (const [from, to, type] of ROUTES) {
@@ -15,6 +16,18 @@ for (const [from, to, type] of ROUTES) {
 
 const rank = {legal: 0, treaty: 1, supply_risk: 2, unconfirmed: 3, requires_transport: 4, requires_permission: 5};
 const openingSupply=new Map(REGIONS.map(region=>[region.id,region.supply]));
+
+// Route warnings use the observer's delivered, dated army sightings. A report
+// is evidence of an earlier position, not a lookup of the foreign live army.
+function knownRouteForces(state,actor,nodes){
+ const along=new Set(nodes.slice(1)),now=state.year*12+state.month;
+ return reportedArmies(state,actor).filter(report=>along.has(report.region)&&typeof report.owner==='string'&&Array.isArray(report.name)&&report.name.length===2&&Number.isInteger(report.year)&&Number.isInteger(report.month)&&report.month>=1&&report.month<=12&&now>=report.year*12+report.month).map(report=>{
+  const age=now-(report.year*12+report.month);
+  return {id:report.id,theater:report.region,owner:report.owner,name:[...report.name],year:report.year,month:report.month,age,
+   strengthBand:Array.isArray(report.strengthBand)&&report.strengthBand.length===2&&report.strengthBand.every(Number.isFinite)?[...report.strengthBand]:null,
+   hostile:(state.wars||[]).some(war=>war.includes(actor)&&war.includes(report.owner))};
+ }).sort((a,b)=>nodes.indexOf(a.theater)-nodes.indexOf(b.theater)||a.age-b.age||String(a.id).localeCompare(String(b.id)));
+}
 
 // A snapshot of the best ration cover available from the army's own current
 // food and stocked, usable depots. Future production, convoys and foraging are
@@ -113,6 +126,8 @@ export function expeditionBrief(state,armyId,route){
   }
  }
  const risk=[];
+ const knownForces=knownRouteForces(state,actor,route.nodes);
+ for(const force of knownForces)if(force.hostile&&force.age<=6)risk.push({theater:force.theater,kind:'reported_hostile_force'});
  // Project the ordinary march on the published route graph. Later weather,
  // battles and road improvements can change this estimate; no foreign stores
  // or hidden control are inspected. The army's carried food is saved state.
@@ -150,7 +165,7 @@ export function expeditionBrief(state,armyId,route){
   monthlyDepotFood:Math.max(1,Math.ceil(army.men/5000)),armyMen:army.men,marchSupply,
   factionFood:state.factions[actor].food,seaCost:route.seaCost,destinationSupply,
   politicalAccess:(route.legs||[]).map(leg=>({theater:leg.to,reportedOwner:reported(leg.to),status:leg.status})),
-  risk};
+  knownForces,risk};
 }
 
 function classify(legs, treasury) {
@@ -170,6 +185,7 @@ export function planRoutes(state, armyId, destination, {maxSteps = 24, limit = 3
   if (!army || !state.factions[army.owner]) return {ok: false, reason: 'unavailable', routes: []};
   if (!knownIds.has(destination)) return {ok: false, reason: 'outside_scenario', routes: []};
   if (army.region === destination) return {ok: false, reason: 'already_here', routes: []};
+  const recentHostileTheaters=new Set(knownRouteForces(state,army.owner,[army.region,...knownIds]).filter(force=>force.hostile&&force.age<=6).map(force=>force.theater));
   const queue = [{nodes: [army.region], legs: [], score: 0}];
   const found = [];
   let expanded = 0;
@@ -182,7 +198,7 @@ export function planRoutes(state, armyId, destination, {maxSteps = 24, limit = 3
       if (!knownIds.has(edge.to) || path.nodes.includes(edge.to)) continue;
       const leg = legFor(state, army.owner, army, current, edge.to, destination, edge);
       const penalty = leg.status === 'requires_permission' ? 15 : leg.status === 'unconfirmed' ? 8 : leg.sea ? 2 : 0;
-      queue.push({nodes: [...path.nodes, edge.to], legs: [...path.legs, leg], score: path.score + leg.months + penalty + (leg.supplyRisk ? 4 : 0)});
+      queue.push({nodes: [...path.nodes, edge.to], legs: [...path.legs, leg], score: path.score + leg.months + penalty + (leg.supplyRisk ? 4 : 0) + (recentHostileTheaters.has(edge.to)?4:0)});
     }
   }
   if (!found.length) return {ok: false, reason: 'no_route', routes: []};

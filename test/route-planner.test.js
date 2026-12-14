@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame} from '../engine.js';
+import {newGame,upgradeSave} from '../engine.js';
 import {proposeAgreement} from '../agreements.js';
 import {planRoutes} from '../route-planner.js';
 import {estimateMarchEdge,MARCH_CONFIG} from '../march-geography.js';
@@ -50,6 +50,30 @@ test('expedition brief ties objective and staging to the real route and own stor
  assert.equal(route.brief.stops.reduce((sum,stop)=>sum+stop.months,0),route.months);
  assert.deepEqual(route.brief.politicalAccess.map(leg=>leg.theater),route.nodes.slice(1));
  assert.equal(route.brief.seaCost,route.seaCost);
+});
+
+test('route threat advice uses delivered dated sightings, not live foreign armies',()=>{
+ let state=newGame('caesar');
+ const route=()=>planRoutes(state,'xiii','roma').routes.find(item=>item.nodes.join(',')==='cisalpine,italiaN,roma');
+ const initial=route(),force=initial.brief.knownForces.find(item=>item.id==='italy');
+ assert.deepEqual([force.theater,force.owner,force.hostile,force.month,force.strengthBand],['italiaN','senate',true,1,[3000,7000]]);
+ assert.ok(initial.brief.risk.some(item=>item.kind==='reported_hostile_force'&&item.theater==='italiaN'));
+ const report=state.knowledge.caesar.senate.sightings.italy;
+ report.receivedYear=-48;report.receivedMonth=1;
+ const undelivered=route();
+ assert.equal(undelivered.brief.knownForces.length,0);
+ assert.equal(initial.score-undelivered.score,4);
+ delete report.receivedYear;delete report.receivedMonth;
+ const enemy=state.armies.find(item=>item.id==='italy');
+ enemy.region='egypt';enemy.men=50000;
+ assert.deepEqual(route().brief.knownForces,initial.brief.knownForces,'unobserved live changes cannot alter the dated report');
+ state.month=8;
+ const older=route();
+ assert.equal(older.brief.knownForces[0].age,7);
+ assert.equal(older.brief.risk.some(item=>item.kind==='reported_hostile_force'),false);
+ assert.equal(older.score,undelivered.score,'an old report no longer adds a pathfinding penalty');
+ state=upgradeSave(structuredClone(state));
+ assert.deepEqual(route().brief.knownForces,older.brief.knownForces);
 });
 
 test('expedition brief identifies modeled roads, river crossings, passes and sea legs',()=>{
