@@ -1,0 +1,7 @@
+# Cultural Accommodation: paid bilingual campaign check
+
+`node tools/cultural-accommodation-paid-browser-play.mjs` started ordinary Senate grand campaigns through the real English desktop and Simplified Chinese 390 px interfaces. Each route paid to research Cultural Accommodation, advanced its three research months, paid to adopt it, advanced the two-month adoption, and saved at month 6. The reloaded save retained the equipped culture slot and effect. The card in both languages disclosed its integrated foreign-province gate, quarterly satisfaction and national stability effects, stability ceiling, and monthly treasury cost.
+
+Each saved state was paired with an identical copy whose culture slot was empty. The naturally held and integrated Epirus met the different-culture condition. From a controlled February at 60 national stability, the following quarterly settlement produced **+1 Epirus satisfaction, +1 Senate stability, and −1 treasury** relative to the unequipped copy. A Roman-culture owned province received no extra satisfaction. Neither language produced a page error or missing local asset. The 390 px route required and successfully used the tree's visible pan and expand controls.
+
+The pair isolates one policy's real economic and local effects. It does not establish whether paying for the policy improves a long war; the many other Phase XIV effects and historical source passages still need review. Existing development rules separately check low-integration provinces and the 80-stability ceiling.
