@@ -32,6 +32,8 @@ body{min-width:0;background:#292d29}.top{height:54px;padding:0 12px;gap:15px;bac
 .map-wrap.terrain-mode .grand-map .grand-region-label{font-weight:700;fill:#30271c;stroke:#efe0c1;stroke-width:.8px}
 .map-wrap.terrain-mode .grand-map .grand-place text{font-weight:600;fill:#2b2117;stroke:#efe0c1;stroke-width:.75px}
 .grand-map .sea-name.secondary{font-size:14px;letter-spacing:2px;opacity:.78}
+.grand-map .grand-physical-label{font:italic 600 12px Georgia,"Noto Serif SC",serif;letter-spacing:1.3px;text-anchor:middle;fill:#4b3e2f;paint-order:stroke;stroke:#eadfc6;stroke-width:.5px;opacity:.95}
+:lang(zh-CN) .grand-map .grand-physical-label{letter-spacing:.35px;font-size:10px}
 
 /* March planning links are temporary orders, not a historical road layer. */
 .grand-map .grand-route.planned{stroke:#ffe4a5;stroke-width:1.65;stroke-opacity:.9;stroke-dasharray:4 2;filter:drop-shadow(0 1px 1px #1b302d)}
