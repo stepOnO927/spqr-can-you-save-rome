@@ -13,6 +13,8 @@ try{
   await page.locator('#begin').click();
   await page.locator(`#map path.territory[data-region="${neighbor}"]`).dispatchEvent('click');
   const contact=page.locator(`.han-frontier-contact[data-contact="${neighbor}"]`);
+  assert.match(await page.locator('#inspector').innerText(),/Population\s+Not surveyed/);
+  assert.match(await page.locator('#inspector').innerText(),/Foreign census, depots, tax rolls and defenses have not been surveyed/);
   assert.match(await contact.innerText(),/Leader: .*fictional character/);
   assert.equal(await contact.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
   await contact.locator('#caravan').click();
@@ -30,6 +32,7 @@ try{
   await page.locator('#lang').click();
   assert.match(await page.locator('.han-frontier-contact').innerText(),/联系地方政权/);
   assert.match(await page.locator('.han-frontier-contact').innerText(),/提议保护/);
+  assert.match(await page.locator('#inspector').innerText(),/户口、粮站、税籍与城防尚未调查/);
  }
  assert.deepEqual(errors,[]);
  console.log('Han and Central Asian frontier contacts passed: ruler, caravan passage, protection, save/load and bilingual controls.');
