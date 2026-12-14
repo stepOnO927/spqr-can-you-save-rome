@@ -26,15 +26,16 @@ export function eligibleLocalLeagueAdmissionTargets(s,id,sponsor,{knownOnly=fals
 }
 export function proposeLocalLeagueMotion(s,id,sponsor,kind,target,{dues=null}={}){
  const c=league(s,id);s.world.localLeagueMotions||=[];s.world.localLeagueAdmissions||=[];
- if(!c||!c.members.includes(sponsor)||!['admission','expulsion','leadership','dissolution','dues'].includes(kind))return {ok:false,reason:'membership'};
+ if(!c||!c.members.includes(sponsor)||!['admission','expulsion','leadership','dissolution','dues','renewal'].includes(kind))return {ok:false,reason:'membership'};
  if(s.world.localLeagueMotions.some(m=>m.leagueId===id&&m.status==='voting'))return {ok:false,reason:'pending'};
  if(kind==='admission'&&!eligibleLocalLeagueAdmissionTargets(s,id,sponsor,{knownOnly:sponsor===s.player}).some(site=>site.id===target))return {ok:false,reason:'target'};
  if(kind==='expulsion'&&(target===sponsor||!c.members.includes(target)))return {ok:false,reason:'target'};
  if(kind==='leadership'&&(!c.members.includes(target)||target===c.leader))return {ok:false,reason:'target'};
  if(kind==='dissolution'&&target!==sponsor)return {ok:false,reason:'target'};
  if(kind==='dues'&&(target!==sponsor||!Number.isInteger(dues)||dues<0||dues>2||dues===c.charter.quarterlyDues))return {ok:false,reason:'dues'};
+ if(kind==='renewal'&&(target!==sponsor||c.expiresAt-now(s)<4||c.expiresAt-now(s)>9||(c.renewals||[]).length>=20||s.world.localLeagueMotions.some(m=>m.leagueId===id&&m.kind==='renewal'&&m.opened.year*12+m.opened.month>=c.expiresAt-12)))return {ok:false,reason:'term'};
  if(!pay(s,sponsor,2))return {ok:false,reason:'treasury'};
- const motion={id:`local-league-motion:${s.world.nextLocalLeagueMotion||1}`,leagueId:id,kind,sponsor,target,status:'voting',electorate:[...c.members],votes:{[sponsor]:'yes'},opened:date(s),noticeAt:now(s)+1,closesAt:now(s)+3,leaderAtProposal:c.leader,...(kind==='dues'?{dues,previousDues:c.charter.quarterlyDues}:{})};
+ const motion={id:`local-league-motion:${s.world.nextLocalLeagueMotion||1}`,leagueId:id,kind,sponsor,target,status:'voting',electorate:[...c.members],votes:{[sponsor]:'yes'},opened:date(s),noticeAt:now(s)+1,closesAt:now(s)+3,leaderAtProposal:c.leader,...(kind==='dues'?{dues,previousDues:c.charter.quarterlyDues}:{}),...(kind==='renewal'?{previousExpiry:c.expiresAt}:{})};
  s.world.nextLocalLeagueMotion=(s.world.nextLocalLeagueMotion||1)+1;s.world.localLeagueMotions.push(motion);return {ok:true,id:motion.id};
 }
 export function voteLocalLeagueMotion(s,id,voter,choice){
@@ -48,6 +49,7 @@ function aiVote(s,c,m,voter){
  if(m.kind==='leadership')return relation(s,voter,m.target)-relation(s,voter,c.leader)+(c.cohesion<45?15:0)>=10?'yes':'no';
  if(m.kind==='expulsion')return relation(s,voter,m.target)<-25&&c.cohesion<55?'yes':'no';
  if(m.kind==='dues')return m.dues<c.charter.quarterlyDues?balance(s,voter)<10||c.duesArrears[voter]>0||c.reserve>=18?'yes':'no':balance(s,voter)>=m.dues*3+4&&c.reserve<12?'yes':'no';
+ if(m.kind==='renewal')return c.cohesion>=45&&balance(s,voter)>=3&&(c.duesArrears[voter]||0)<=1&&relation(s,voter,c.leader)>=-20?'yes':'no';
  return c.cohesion<30?'yes':'no';
 }
 function closeMotion(s,c,m){
@@ -60,6 +62,10 @@ function closeMotion(s,c,m){
   s.world.nextLocalLeagueAdmission=(s.world.nextLocalLeagueAdmission||1)+1;s.world.localLeagueAdmissions.push(invitation);m.invitationId=invitation.id;
  }else if(m.kind==='leadership'){c.leader=m.target;c.cohesion=Math.max(0,c.cohesion-5)}
  else if(m.kind==='dues'){c.charter.quarterlyDues=m.dues;c.cohesion=Math.max(0,c.cohesion-(m.dues>m.previousDues?3:1))}
+ else if(m.kind==='renewal'){
+  if(c.expiresAt!==m.previousExpiry){m.status='lapsed';return}
+  c.expiresAt+=36;c.renewals||=[];c.renewals.push({motionId:m.id,priorExpiry:m.previousExpiry,newExpiry:c.expiresAt,year:s.year,month:s.month});c.cohesion=Math.min(100,c.cohesion+2);
+ }
  else if(m.kind==='expulsion')leaveLocalLeague(s,c.id,m.target,{reason:'expelled_by_vote'});
  else{c.status='dissolved';c.ended={...date(s),reason:'member_vote'};for(const id of c.members)credit(s,id,Math.floor(c.reserve/c.members.length));c.reserve=0}
 }
@@ -101,6 +107,11 @@ export function advanceLocalLeagueAdmissions(s){
  }
 }
 export function proposeLocalLeagueMotionsAI(s,{autoplayPlayer=false}={}){
+ for(const c of s.world?.localLeagues||[]){
+  if(c.status!=='active'||c.expiresAt-now(s)>6||c.expiresAt-now(s)<4||c.cohesion<50||s.world?.localLeagueMotions?.some(m=>m.leagueId===c.id&&m.status==='voting')||s.world?.localLeagueAdmissions?.some(x=>x.leagueId===c.id&&x.status==='pending'))continue;
+  const sponsor=c.members.find(id=>(autoplayPlayer||id!==s.player)&&balance(s,id)>=8);
+  if(sponsor)proposeLocalLeagueMotion(s,c.id,sponsor,'renewal',sponsor);
+ }
  if(s.month!==10)return;
  for(const c of s.world?.localLeagues||[]){
   if(c.status!=='active'||s.world?.localLeagueMotions?.some(m=>m.leagueId===c.id&&m.status==='voting')||s.world?.localLeagueAdmissions?.some(x=>x.leagueId===c.id&&x.status==='pending'))continue;
@@ -125,7 +136,10 @@ export function validLocalLeagueGovernance(s){
  if(motions===undefined&&admissions===undefined)return true;
  if(!Array.isArray(motions)||!Array.isArray(admissions)||motions.length>2000||admissions.length>2000)return false;
  const ids=new Set(sites(s).map(site=>site.id)),leagues=new Set((s.world.localLeagues||[]).map(c=>c.id)),dateIndex=now(s);
- for(const m of motions)if(!m||!/^local-league-motion:\d+$/.test(m.id)||!leagues.has(m.leagueId)||!['admission','expulsion','leadership','dissolution','dues'].includes(m.kind)||!ids.has(m.sponsor)||!ids.has(m.target)||!['voting','passed','rejected','lapsed'].includes(m.status)||!Array.isArray(m.electorate)||m.electorate.length<3||m.electorate.length>5||new Set(m.electorate).size!==m.electorate.length||m.electorate.some(id=>!ids.has(id))||!m.votes||typeof m.votes!=='object'||Array.isArray(m.votes)||Object.entries(m.votes).some(([id,vote])=>!m.electorate.includes(id)||!['yes','no','abstain'].includes(vote))||!Number.isInteger(m.noticeAt)||!Number.isInteger(m.closesAt)||m.noticeAt>dateIndex+1||m.closesAt!==m.noticeAt+2||m.kind==='dues'&&(!Number.isInteger(m.dues)||m.dues<0||m.dues>2||!Number.isInteger(m.previousDues)||m.previousDues<0||m.previousDues>2||m.dues===m.previousDues))return false;
+ const motionById=new Map(motions.map(m=>[m?.id,m]));if(motionById.size!==motions.length)return false;
+ for(const m of motions)if(!m||!/^local-league-motion:\d+$/.test(m.id)||!leagues.has(m.leagueId)||!['admission','expulsion','leadership','dissolution','dues','renewal'].includes(m.kind)||!ids.has(m.sponsor)||!ids.has(m.target)||!['voting','passed','rejected','lapsed'].includes(m.status)||!Array.isArray(m.electorate)||m.electorate.length<3||m.electorate.length>5||new Set(m.electorate).size!==m.electorate.length||m.electorate.some(id=>!ids.has(id))||!m.votes||typeof m.votes!=='object'||Array.isArray(m.votes)||Object.entries(m.votes).some(([id,vote])=>!m.electorate.includes(id)||!['yes','no','abstain'].includes(vote))||!Number.isInteger(m.noticeAt)||!Number.isInteger(m.closesAt)||m.noticeAt>dateIndex+1||m.closesAt!==m.noticeAt+2||m.kind==='dues'&&(!Number.isInteger(m.dues)||m.dues<0||m.dues>2||!Number.isInteger(m.previousDues)||m.previousDues<0||m.previousDues>2||m.dues===m.previousDues)||m.kind==='renewal'&&(m.target!==m.sponsor||!Number.isInteger(m.previousExpiry)||m.previousExpiry<m.closesAt))return false;
+ for(const c of s.world.localLeagues||[])for(const item of c.renewals||[]){const m=motionById.get(item.motionId);if(!m||m.leagueId!==c.id||m.kind!=='renewal'||m.status!=='passed'||m.previousExpiry!==item.priorExpiry)return false}
+ for(const m of motions)if(m.kind==='renewal'&&m.status==='passed'&&!(s.world.localLeagues||[]).some(c=>c.id===m.leagueId&&c.renewals?.some(item=>item.motionId===m.id)))return false;
  for(const item of admissions)if(!item||!/^local-league-admission:\d+$/.test(item.id)||!leagues.has(item.leagueId)||!ids.has(item.target)||!ids.has(item.sponsor)||!['pending','accepted','refused','no_reply','lapsed'].includes(item.status)||!['outbound','awaiting_decision','return'].includes(item.phase)||!Number.isInteger(item.remaining)||item.remaining<0||item.remaining>2||!Number.isInteger(item.lastAdvancedAt)||item.lastAdvancedAt>dateIndex||!Number.isInteger(item.courierSeed)||item.courierSeed<0||item.courierSeed>0xffffffff||item.humanRecipient!=null&&item.humanRecipient!==s.player)return false;
  return true;
 }

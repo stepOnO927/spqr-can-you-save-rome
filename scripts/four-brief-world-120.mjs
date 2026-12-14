@@ -103,6 +103,7 @@ function roman(mode,seed){
   acceptedOffers:(s.world.localLeagueOffers||[]).filter(o=>o.status==='formed').length,
   duesCollected:(s.world.localLeagues||[]).reduce((sum,c)=>sum+Object.values(c.financialCommitments||{}).reduce((total,amount)=>total+amount,0)-7-(c.admissions||[]).filter(row=>row.status==='accepted').length*2,0),
   fundedSiegeAid:(s.world.localLeagues||[]).reduce((sum,c)=>sum+(c.aidLedger||[]).length,0),
+  renewedTerms:(s.world.localLeagues||[]).reduce((sum,c)=>sum+(c.renewals||[]).length,0),
   passedMotions:(s.world.localLeagueMotions||[]).filter(m=>m.status==='passed').length};
  return {mode,seed,months:120,generatedPolities:openingPolities.length,openingFactions:openingFactions.length,maxFactions,
   villages:openingVillagePopulation.size,changedVillages,ownerChanges,courtsReviewed:courtReviews.size,strategicActions:[...actions].sort(),
@@ -142,4 +143,5 @@ assert.ok(report.roman.some(row=>row.localLeagueEvidence.formed>0),'no local cou
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.duesCollected>0),'no local league collected real quarterly dues');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.fundedSiegeAid>0),'no local league funded a real siege transfer');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.passedMotions>0),'no local league amended its charter in the long campaigns');
+assert.ok(report.roman.some(row=>row.localLeagueEvidence.renewedTerms>0),'no local league renewed its term in the long campaigns');
 console.log(JSON.stringify(report,null,2));
