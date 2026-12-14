@@ -33,14 +33,16 @@ function invited(year=null,{merchant=false}={}){
 
 test('the social map exposes separate recorded contact dimensions without reading foreign private bonds',()=>{
  const state=newGame('caesar');initializeCursus(state);
- state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:38,relationship:{familiarity:52,trust:38,respect:47,rivalry:6,professional:23,alignment:31,obligation:4,diplomaticSympathy:7,grievances:3}});
+ state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:38,relationship:{familiarity:52,trust:38,respect:47,rivalry:6,professional:23,alignment:31,obligation:4,familyObligation:2,diplomaticSympathy:7,grievances:3}});
  state.world.cursus.contacts.push({actor:'egypt',target:'caesar',id:'caesar',status:'open',trust:99,relationship:{trust:99}});
  const record=visibleContactExperiences(state).find(row=>row.id==='cleopatra');
- assert.deepEqual(record?.metrics,{familiarity:52,trust:38,respect:47,rivalry:6,professional:23,alignment:31,obligation:4,sympathy:7,strain:3});
+ assert.deepEqual(record?.metrics,{familiarity:52,trust:38,respect:47,rivalry:6,professional:23,alignment:31,obligation:4,familyObligation:2,sympathy:7,strain:3});
  assert.ok(!visibleContactExperiences(state).some(row=>row.id==='caesar'));
  state.world.personalRelations['caesar:cleopatra']={trust:99,meetings:10};
  assert.deepEqual(visibleContactExperiences(state).find(row=>row.id==='cleopatra'),record);
  assert.deepEqual(visibleContactExperiences(upgradeSave(structuredClone(state))).find(row=>row.id==='cleopatra'),record);
+ const malformed=structuredClone(state);malformed.world.cursus.contacts.find(row=>row.id==='cleopatra').relationship.familyObligation='unknown';
+ assert.equal(visibleContactExperiences(upgradeSave(malformed)).find(row=>row.id==='cleopatra').metrics.familyObligation,null);
 });
 
 test('a foreign invitation has a fixed venue, date, guest and activity without exposing later host movement',()=>{
@@ -326,6 +328,8 @@ test('family introductions name an attested adult relative and require actual pu
  const event=state.mail.events.find(e=>e.letterId===letter.id);
  assert.equal(event.status,'held');assert.ok(event.introducedFamilyGuests.includes('ptolemy'));
  assert.equal(contact.relationship.obligation,2);
+ assert.equal(contact.relationship.familyObligation,2);
+ assert.equal(upgradeSave(structuredClone(state)).world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.familyObligation,2);
  assert.ok(visibleGatherings(state)[0].introducedFamilyGuests.includes('ptolemy'));
  assert.deepEqual(upgradeSave(structuredClone(state)).mail.events.find(e=>e.id===event.id).introducedFamilyGuests,event.introducedFamilyGuests);
  for(const change of ['absent','private']){
@@ -337,6 +341,7 @@ test('family introductions name an attested adult relative and require actual pu
   at(next.state,next.letter.context.date);advanceMail(next.state);
   assert.equal(next.state.mail.events.find(e=>e.letterId===next.letter.id).status,'held');
   assert.deepEqual(next.state.mail.events.find(e=>e.letterId===next.letter.id).introducedFamilyGuests.filter(id=>id==='ptolemy'),[]);
+  assert.equal(next.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.familyObligation,undefined);
   if(change==='private')assert.deepEqual(next.state.mail.events.find(e=>e.letterId===next.letter.id).introducedFamilyGuests,[]);
  }
 });

@@ -173,7 +173,7 @@ function settle(s,event){
  if(contact){contact.relationship||={trust:contact.trust||0};contact.relationship.diplomaticSympathy=Math.min(100,(contact.relationship.diplomaticSympathy||0)+4);
   if(event.outcome.professionalDelta)contact.relationship.professional=Math.min(100,(contact.relationship.professional||0)+event.outcome.professionalDelta);
   if(event.outcome.respectDelta)contact.relationship.respect=Math.min(100,(contact.relationship.respect||0)+event.outcome.respectDelta)}
- if(contact&&event.outcome.familyObligationDelta){contact.relationship.obligation=Math.min(100,(contact.relationship.obligation||0)+event.outcome.familyObligationDelta);contact.relationship.familiarity=Math.min(100,(contact.relationship.familiarity||0)+3)}
+ if(contact&&event.outcome.familyObligationDelta){contact.relationship.obligation=Math.min(100,(contact.relationship.obligation||0)+event.outcome.familyObligationDelta);contact.relationship.familyObligation=Math.min(100,(contact.relationship.familyObligation||0)+event.outcome.familyObligationDelta);contact.relationship.familiarity=Math.min(100,(contact.relationship.familiarity||0)+3)}
 }
 
 function plan(s,events,actor){
