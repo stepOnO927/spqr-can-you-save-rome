@@ -25,5 +25,11 @@ try{
  assert.equal(result.layer,true);
  assert.ok(result.sourceBytes>1000);
  assert.deepEqual(errors,[]);assert.deepEqual(mapWarnings,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({url,readyMs:Date.now()-started,...result,errors,mapWarnings,missing}));
+ const resources=await page.evaluate(()=>{
+  const entries=performance.getEntriesByType('resource').map(item=>({path:new URL(item.name).pathname,doneMs:Math.round(item.responseEnd),durationMs:Math.round(item.duration),bytes:item.decodedBodySize}));
+  const groups={};
+  for(const item of entries){const key=item.path.match(/^\/map-lab\/([^/]+)\//)?.[1]||'other';const group=groups[key]??={count:0,bytes:0,lastMs:0};group.count++;group.bytes+=item.bytes;group.lastMs=Math.max(group.lastMs,item.doneMs)}
+  return {groups,latest:entries.sort((a,b)=>b.doneMs-a.doneMs).slice(0,12)};
+ });
+ console.log(JSON.stringify({url,readyMs:Date.now()-started,...result,errors,mapWarnings,missing,resources}));
 }finally{await browser.close()}

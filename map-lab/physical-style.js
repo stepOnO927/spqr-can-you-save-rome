@@ -228,7 +228,7 @@ for(let row=0;row<2;row++)for(let col=0;col<5;col++){
  // shading at regional scale. The separately sourced final sea fill still
  // determines the coastline; this modern relief does not redraw it.
  const shadeId=`overview-shade-${row}-${col}`;
- physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.png?v=1`,coordinates};
+ physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.webp?v=2`,coordinates};
  physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.3,5.45,.18,6.5,.12,7.2,0],'raster-fade-duration':0}});
  for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.png?v=7`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);

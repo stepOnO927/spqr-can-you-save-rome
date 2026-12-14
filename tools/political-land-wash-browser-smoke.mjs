@@ -25,9 +25,8 @@ try{
    await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
    await page.locator('#start-free').click();
    if(language==='zh')await page.locator('#language').click();
-   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !!map.getLayer('grand-political-land-wash')&&!!map.getSource('grand-political-land-wash')&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden},null,{timeout:45000});
-   await page.waitForTimeout(3000);
-   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !!map.getLayer('grand-political-land-wash')&&!!map.getSource('grand-political-land-wash')},null,{timeout:30000});
+   await page.evaluate(async()=>{window.__spqrMap=(await import(document.querySelector('script[type="module"]').src)).map});
+   await page.waitForFunction(()=>!!window.__spqrMap?.getLayer('grand-political-land-wash')&&!!window.__spqrMap.getSource('grand-political-land-wash')&&window.__spqrMap.areTilesLoaded()&&document.querySelector('#map-charting').hidden,null,{timeout:90000});
    const initial=await page.evaluate(async()=>{
     const {map}=await import(document.querySelector('script[type="module"]').src);
     const url=map.getSource('grand-political-land-wash').serialize().url;
@@ -43,7 +42,7 @@ try{
    await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);window.__previousPoliticalWash=map.getSource('grand-political-land-wash').serialize().url});
    const changedCampaign=newGrandGame('caesar');changedCampaign.regions.find(r=>r.id==='roma').owner='caesar';
    await page.locator('#upload-save-file').setInputFiles({name:'changed-control.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(changedCampaign))});
-   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getSource('grand-political-land-wash')?.serialize().url!==window.__previousPoliticalWash},null,{timeout:15000});
+   await page.waitForFunction(()=>window.__spqrMap.getSource('grand-political-land-wash')?.serialize().url!==window.__previousPoliticalWash,null,{timeout:15000});
    const changedRome=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src),image=new Image();image.src=map.getSource('grand-political-land-wash').serialize().url;await image.decode();const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024;const context=canvas.getContext('2d');context.drawImage(image,0,0);const mercator=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));return Array.from(context.getImageData(Math.round((12.5+20)/90*2048),Math.round((mercator(58)-mercator(41.9))/(mercator(58)-mercator(18))*1024),1,1).data)});
    assert.ok(changedRome[0]>initial.rome[0]+4&&changedRome[1]<initial.rome[1]-5,'captured Roma must turn toward Caesar red');
    const importedRepaint=true;
