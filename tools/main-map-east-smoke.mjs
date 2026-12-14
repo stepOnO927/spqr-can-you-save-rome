@@ -44,7 +44,7 @@ try{
  const eastView=(await page.locator('#map-svg').getAttribute('viewBox')).split(' ').map(Number);
  assert.ok(eastView[0]>0&&Math.abs(eastView[0]+eastView[2]-1200*82/62)<2,'East control should reach the full eastern map edge');
  const rendered=await page.locator('#map-svg').evaluate(async svg=>{
-  const image=svg.querySelector('image[href*="mediterranean-relief-main.webp"]');const raster=new Image();raster.src=image.href.baseVal;await raster.decode();
+  const image=svg.querySelector('image[href*="mediterranean-relief-soft-bands.webp"]');const raster=new Image();raster.src=image.href.baseVal;await raster.decode();
   const sea=svg.querySelector('image[href*="mediterranean-sea-main.webp"]');const seaRaster=new Image();seaRaster.src=sea.href.baseVal;await seaRaster.decode();
   const tail=svg.querySelector('[data-map-group="t120"].grand-area');
   const box=tail.getBBox();

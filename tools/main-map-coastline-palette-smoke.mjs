@@ -27,11 +27,12 @@ try{
    const state=await page.locator('#map-svg').evaluate(svg=>{
     const sea=svg.querySelector('image[href*="mediterranean-sea-main"]'),relief=svg.querySelector('image[href*="mediterranean-relief-"]');
     const land=svg.querySelector('#landclip path'),coast=[...svg.querySelectorAll('path[stroke="#f0dfb8"]')].find(path=>path.getAttribute('d')?.length>100000);
-    return {sea:sea?.getAttribute('opacity'),relief:relief?.getAttribute('opacity'),reliefFilter:relief?.style.filter,land:land?.getAttribute('d').length,coast:coast?.getAttribute('stroke-width'),areas:svg.querySelectorAll('.grand-area').length,view:svg.getAttribute('viewBox'),title:svg.getAttribute('aria-label')};
+    return {sea:sea?.getAttribute('opacity'),relief:relief?.getAttribute('opacity'),reliefAsset:relief?.getAttribute('href'),reliefFilter:relief?.style.filter,land:land?.getAttribute('d').length,coast:coast?.getAttribute('stroke-width'),areas:svg.querySelectorAll('.grand-area').length,wash:[...svg.querySelectorAll('.grand-area')].map(area=>area.getAttribute('fill-opacity')),view:svg.getAttribute('viewBox'),title:svg.getAttribute('aria-label')};
    });
    assert.equal(state.sea,'.3');assert.ok(state.land>100000);assert.ok(state.areas>=121);assert.equal(state.coast,'1.6');
+   assert.match(state.reliefAsset,/mediterranean-relief-soft-bands/);
    assert.equal(state.relief,mode==='political'?'.63':'.55');
-   if(mode==='political')assert.match(state.reliefFilter,/contrast\(1\.35\)/);
+   if(mode==='political'){assert.match(state.reliefFilter,/contrast\(1\.35\)/);assert.ok(state.wash.some(value=>Number(value)===.3))}
    assert.match(state.title,language==='zh'?/作战地图/:/Grand campaign operational map/);
    return state;
   };
