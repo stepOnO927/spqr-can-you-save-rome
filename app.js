@@ -14,9 +14,9 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './a
 import {budgetHtml} from './budget-ui.js?v=20261213';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=20261213';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=20261215a';
-import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=20261215c';
+import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=20261215d';
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=20261213';
-import {avoidGrandLabelCollisions} from './map-label-layout.js?v=20261213';
+import {avoidGrandLabelCollisions,avoidGrandPlaceObstructions} from './map-label-layout.js?v=20261215';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=20261213';
 import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=20261213';
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,requestReinforcements} from './reconnaissance.js?v=20261213a';
@@ -342,8 +342,8 @@ function bind(){
   const zoom=factor=>{const compact=window.innerWidth<=800,maxWidth=compact?Math.max(view[2],initialView(selectedRegion,state.grandMap)[2]):mapSpan(),scale=factor<1?Math.max(factor,(compact?120:300)/view[2],162.5/view[3]):Math.min(factor,maxWidth/view[2],mapHeight()/view[3]),w=view[2]*scale,h=view[3]*scale;view=[Math.max(0,Math.min(mapSpan()-w,view[0]+(view[2]-w)/2)),Math.max(0,Math.min(mapHeight()-h,view[1]+(view[3]-h)/2)),w,h];render()};
   document.querySelector('#zoom-in').onclick=()=>zoom(.8);document.querySelector('#zoom-out').onclick=()=>zoom(1.25);
   document.querySelector('#map-east')?.addEventListener('click',()=>{const destination=Math.max(0,Math.min(GRAND_MAP_WIDTH-view[2],mapPoint('t120')[0]+50-view[2]/2));view=[view[0]>(GRAND_MAP_WIDTH-view[2])/2?0:destination,view[1],view[2],view[3]];render()});
-  const svg=document.querySelector('#map-svg');if(state.grandMap)avoidGrandLabelCollisions(svg);svg.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.8:1.25)};
-  let drag=null;svg.onpointerdown=e=>{if(e.target.closest('[data-map-group],[data-army]'))return;drag={x:e.clientX,y:e.clientY,v:[...view]};svg.setPointerCapture(e.pointerId)};svg.onpointermove=e=>{if(!drag)return;const box=svg.getBoundingClientRect();view[0]=Math.max(0,Math.min(mapSpan()-view[2],drag.v[0]-(e.clientX-drag.x)*view[2]/box.width));view[1]=Math.max(0,Math.min(mapHeight()-view[3],drag.v[1]-(e.clientY-drag.y)*view[3]/box.height));svg.setAttribute('viewBox',view.join(' '))};svg.onpointerup=()=>{drag=null};
+  const svg=document.querySelector('#map-svg');if(state.grandMap){avoidGrandPlaceObstructions(svg);avoidGrandLabelCollisions(svg)}svg.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.8:1.25)};
+  let drag=null;svg.onpointerdown=e=>{if(e.target.closest('[data-map-group],[data-army]'))return;drag={x:e.clientX,y:e.clientY,v:[...view],moved:false};svg.setPointerCapture(e.pointerId)};svg.onpointermove=e=>{if(!drag)return;drag.moved ||= Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>3;const box=svg.getBoundingClientRect();view[0]=Math.max(0,Math.min(mapSpan()-view[2],drag.v[0]-(e.clientX-drag.x)*view[2]/box.width));view[1]=Math.max(0,Math.min(mapHeight()-view[3],drag.v[1]-(e.clientY-drag.y)*view[3]/box.height));svg.setAttribute('viewBox',view.join(' '))};svg.onpointerup=svg.onpointercancel=()=>{const moved=drag?.moved;drag=null;if(moved)render()};
 }
 render();
 let mapResizeTimer;

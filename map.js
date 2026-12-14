@@ -87,7 +87,7 @@ export const grandSharedEdges=(()=>{
  return shared;
 })();
 function grandPlaceLayout(sites,view,lang,selectedRegion,visibleArmies,year){
- const scale=Math.min(1,view[3]/480),markerScale=Math.min(1,view[3]/650),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=(mobile?5:3)*scale,topInset=mobile?5*scale:2*scale,occupied=[],placements=new Map();
+ const scale=Math.min(1,view[3]/480),markerScale=Math.min(1,view[3]/650),mobile=typeof window==='object'&&window.innerWidth<=700,textScale=mobile?1.5:1,padding=(mobile?(window.innerWidth<390&&view[3]>500?14:8):3)*scale,topInset=mobile?5*scale:2*scale,occupied=[],placements=new Map();
  const armyRegions=new Set(visibleArmies.map(army=>army.region)),stacks=new Map();
  for(const army of visibleArmies){
   const [x,y]=mapPoint(army.region),stack=stacks.get(army.region)||0;

@@ -1,6 +1,20 @@
 // Place regional names near their geographic anchors after the SVG is drawn.
 // Browser text metrics matter here: English and Chinese glyphs have different widths.
 let cachedLandMask=null;
+// Text beneath the persistent controls and source credit is only half visible.
+// Keep the settlement marker selectable while removing an obscured caption.
+export function avoidGrandPlaceObstructions(svg){
+ const overlays=[...document.querySelectorAll('.map-toolbar,.map-wrap .map-attribution,.map-wrap .map-tools')]
+  .filter(element=>getComputedStyle(element).display!=='none')
+  .map(element=>element.getBoundingClientRect())
+  .filter(box=>box.width&&box.height);
+ for(const text of svg.querySelectorAll('.grand-place text')){
+  text.style.display='';
+  const box=text.getBoundingClientRect();
+  if(!box.width||!box.height)continue;
+  if(overlays.some(other=>Math.min(box.right,other.right)-Math.max(box.left,other.left)>1&&Math.min(box.bottom,other.bottom)-Math.max(box.top,other.top)>1))text.style.display='none';
+ }
+}
 function landMask(land,width,height){
  if(cachedLandMask?.width===width&&cachedLandMask?.height===height)return cachedLandMask;
  if(typeof Path2D!=='function')return null;
