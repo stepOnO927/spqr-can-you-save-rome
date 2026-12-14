@@ -1,0 +1,9 @@
+# Main campaign map: calmer sea and legible relief
+
+15 December 2026. I compared the same 1440 px opening view before and after this visual change: [previous map](images/main-map-before-coastal-palette-2026-12-15.png) and [current map](images/main-map-after-coastal-palette-2026-12-15.png). The previous sea texture had large mottled shapes while the political map's land relief was too faint to explain the terrain. The exact coastline already separated land from water geometrically; the problem was its treatment at the displayed scale.
+
+The sea image now sits at 30% opacity over the existing blue gradient, leaving its bathymetric texture subdued. The political map's existing land relief is shown at 63% with moderate contrast and slightly lower saturation. The terrain mode retains its separate soft-band relief. An initial trial used a bright, thick coastline; screenshots showed noisy white rims around the Greek islands, so the shipped two-line coast is narrower and less opaque. The changes apply only to SVG image opacity, filtering and coast strokes. The GSHHG land/sea geometry, 121 selectable areas, faction fills/frontiers, army banners, camera, save format and military rules remain the same.
+
+`node tools/main-map-coastline-palette-smoke.mjs` opened actual campaigns in English at 1440 px and Simplified Chinese at 390 px, switched between Political and Terrain, zoomed twice and captured both scales in both modes. It checked the sea and relief layers, the exact land path, all 121 areas and bilingual map labels. I visually inspected the overview and closer screenshots. There were no page errors or missing local assets. The module URL was refreshed so the hosted campaign loads the new map.
+
+This is a focused readability and surface-art pass. The user's requested complete cartographic redesign, more convincing terrain across the whole basin, historical geography, political ownership treatment and low-end device performance remain open.
