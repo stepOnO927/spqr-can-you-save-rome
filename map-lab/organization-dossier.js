@@ -43,3 +43,70 @@ export function leagueDossierRows(league,viewer,language,name,date,termDate){
  add('Recent disagreements','近期分歧',disagreements.join(zh?'；':'; ')||(zh?'无记录':'none recorded'));
  return rows;
 }
+
+const COALITION_TERMS={
+ defend_against_threat:['Defend against a common threat','共同应对威胁'],
+ coordinate_campaign:['Coordinate a campaign','协调战役'],
+ coordinate_diplomacy:['Coordinate diplomacy','协调外交'],
+ coordinate_autonomous_courts:['Coordinate sovereign courts','协调各自主权政权'],
+ delegate_common_external_position:['Delegate a common external position','委托共同对外立场'],
+ invitation_and_consent:['Invitation and consent','邀请并获同意'],
+ member_majority:['Member-majority vote','成员过半表决'],
+ two_thirds_member_vote:['Two-thirds member vote','三分之二成员表决'],
+ contribution_policy:['Member contribution policy','成员分担政策'],
+ quarterly_common_reserve:['Quarterly common reserve','季度共同储备'],
+ quarterly_member_levy_and_council_grants:['Quarterly member levy and council grants','成员季度缴款与议会拨款'],
+ binding_two_thirds_council_position:['Two-thirds council position binds members','议会三分之二通过的立场约束成员'],
+ independent_members:['Members govern independently','成员独立治理'],
+ campaign_request_requires_consent:['Campaign requests require consent','战役请求须经成员同意'],
+ defense_request_requires_consent:['Defense requests require consent','防卫请求须经成员同意'],
+ binding_two_thirds_position:['Two-thirds diplomatic position binds members','三分之二通过的外交立场约束成员'],
+ member_majority_position_vote:['Diplomatic position by member majority','成员多数表决定外交立场'],
+ none_beyond_charter:['No duty beyond the charter','无章程以外的义务'],
+ request_and_consent:['Request and member consent','请求并获成员同意'],
+ member_vote_only:['Member vote only','仅经成员表决'],
+ permitted_with_notice:['Separate peace permitted with notice','通知成员后可单独议和'],
+ not_applicable:['Not applicable','不适用'],
+ none:['None','无'],
+ consult_on_target_policy:['Consult on the shared diplomatic target','协商共同外交目标'],
+ consider_campaign_call:['Consider a joint campaign request','审议联合战役请求'],
+ defend_members:['Defend members under agreed terms','依约防卫成员'],
+ fund_common_reserve:['Fund the common reserve','资助共同储备'],
+ enact_council_external_position:['Follow the council external position','执行议会对外立场'],
+ diplomacy:['Diplomatic pledge','外交承诺'],military:['Military pledge','军事承诺'],
+ funding:['Financial pledge','财政承诺'],supplies:['Supply pledge','粮食承诺'],
+ rival_members:['Rival members','成员竞争'],separate_peace:['Separate peace','单独议和']
+};
+
+export function coalitionDossierRows(coalition,viewer,language,name,date,termDate){
+ if(!coalition||coalition.status!=='active'||!coalition.parties?.includes(viewer))return null;
+ const zh=language==='zh',unknown=zh?'未记载':'not recorded',rows=[];
+ const label=value=>value===undefined||value===null||value===''?unknown:COALITION_TERMS[value]?.[zh?1:0]||String(value).replaceAll('_',' ');
+ const add=(en,cn,value)=>rows.push({label:zh?cn:en,value});
+ const court=id=>name(id)||id,when=point=>Number.isInteger(point?.year)&&Number.isInteger(point?.month)?date(point.month,point.year):unknown;
+ const list=items=>Array.isArray(items)&&items.length?items.map(label).join(zh?'、':', '):unknown;
+ add('Founded','成立于',when(coalition.start));
+ add('Founding courts','创始政权',Array.isArray(coalition.foundingMembers)&&coalition.foundingMembers.length?coalition.foundingMembers.map(court).join(zh?'、':', '):unknown);
+ add('Charter expires','章程到期',Number.isInteger(coalition.expiresAt)?termDate(coalition.expiresAt):unknown);
+ add('Coordinator','召集者',coalition.leader?court(coalition.leader):unknown);
+ add('Purpose','宗旨',label(coalition.charter?.purpose));
+ add('Shared goals','共同目标',list(coalition.goals));
+ const requirement=coalition.requirements||{};
+ add('Membership requirements','入盟条件',[
+  Number.isInteger(requirement.minimumMembers)?`${zh?'至少':'at least'} ${requirement.minimumMembers} ${zh?'名成员':'members'}`:'',
+  Number.isInteger(requirement.maximumMembers)?`${zh?'至多':'at most'} ${requirement.maximumMembers} ${zh?'名成员':'members'}`:'',
+  Number.isInteger(requirement.entryTreasury)?`${zh?'入盟国库至少':'entry treasury at least'} ${requirement.entryTreasury}¤`:'',
+  Number.isInteger(requirement.leaderRelation)?`${zh?'与召集者关系至少':'leader standing at least'} ${requirement.leaderRelation}`:'',
+  requirement.consent===true?(zh?'须成员同意':'member consent required'):''
+ ].filter(Boolean).join(zh?'；':'; ')||unknown);
+ for(const [en,cn,key] of [['Admission','增员规则','admission'],['Expulsion','逐出规则','expulsion'],['Dissolution','解散条件','dissolution'],['Contribution changes','分担调整','contributionChanges'],['Decision rule','决策规则','decision'],['Military obligation','军事义务','militaryObligations'],['Diplomatic obligation','外交义务','diplomaticObligations'],['External policy','共同对外立场','externalPolicy'],['Participation','参与方式','participation'],['Separate peace','单独议和','separatePeace'],['Dues policy','会费政策','dues'],['Common fund','共同公库','commonFund']])if(key!=='externalPolicy'&&key!=='commonFund'||coalition.charter?.[key])add(en,cn,label(coalition.charter?.[key]));
+ if(coalition.charter?.dues==='quarterly_common_reserve')add('Quarterly dues','季度会费',Number.isInteger(coalition.charter.quarterlyDues)?`${coalition.charter.quarterlyDues}¤ ${zh?'每成员每季度':'per member per quarter'}`:unknown);
+ add('Current obligations','现行义务',list(coalition.obligations));
+ add('Cohesion','凝聚度',Number.isInteger(coalition.cohesion)?`${coalition.cohesion}/100`:unknown);
+ add('Member pledges and contributions','成员承诺与缴付',coalition.parties.map(id=>{
+  const contribution=coalition.contributions?.[id];
+  return `${court(id)}: ${contribution?`${label(contribution.policy)} · ${zh?'已缴':'paid'} ${contribution.paid??unknown}¤ · ${zh?'已交粮食':'supplies delivered'} ${contribution.supplies??unknown}`:unknown}`;
+ }).join(zh?'；':'; ')||unknown);
+ add('Recent disagreements','近期分歧',list((coalition.disagreements||[]).slice(-3)));
+ return rows;
+}

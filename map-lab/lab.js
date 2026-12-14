@@ -35,7 +35,7 @@ import {suzeraintyColor} from './suzerainty-map.js?v=world-main-merge-1';
 import {accessMapColor,accessMapEntries} from './access-map.js?v=world-main-merge-1';
 import {expeditionSupportMap} from './expedition-support-map.js';
 import {knownOrganizations,organizationMapColor,organizationsForOwner} from './organization-map.js?v=world-main-merge-1';
-import {leagueDossierRows} from './organization-dossier.js';
+import {leagueDossierRows,coalitionDossierRows} from './organization-dossier.js';
 import {leaveLocalLeague} from '../local-leagues.js';
 import {eligibleLocalLeagueAdmissionTargets,proposeLocalLeagueMotion,voteLocalLeagueMotion} from '../local-league-governance.js';
 import {frontierEntries,frontierOutlineColor} from './frontier-map.js?v=world-main-merge-1';
@@ -403,6 +403,10 @@ function renderOrganizationMapDetails(host){
   host.append(box);return;
  }
  const info=document.createElement('div');info.innerHTML=`<strong>${esc(selected.name||selected.id)}</strong><p>${selected.type==='federal'?(zh?'外交联邦':'Diplomatic federation'):selected.type==='confederal'?(zh?'自治邦联':'Sovereign confederation'):selected.type==='political'?(zh?'政治联盟':'Political league'):selected.type==='offensive'?(zh?'进攻联军':'Offensive coalition'):(zh?'防御联盟':'Defensive coalition')}</p><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(n(FACTIONS[id]?.short)||id)).join(zh?'、':', ')}</p><p>${zh?'盟主':'Leader'}: ${esc(n(FACTIONS[selected.leader]?.short)||selected.leader)} · ${['political','confederal','federal'].includes(selected.type)?(zh?'外交议题':'Diplomatic focus'):selected.type==='offensive'?(zh?'战役目标':'Campaign target'):(zh?'共同威胁':'Shared threat')}: ${esc(n(FACTIONS[selected.target]?.short)||selected.target)}</p><p>${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}${selected.own?' · '+(zh?'本方成员':'member'):''}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'}: ${selected.cohesion}/100 · ${zh?'各成员仍独立统治与调动军队':'Members retain independent government and armies'}${selected.type==='confederal'?` · ${zh?'公库':'Reserve'} ${esc(String(selected.reserve||0))}/60`:''}</p>`:''}`;box.append(info);
+  if(selected.own){
+   const coalition=state.coalitions?.find(item=>item.id===selected.id),rows=coalitionDossierRows(coalition,state.player,lang,id=>n(FACTIONS[id]?.short)||id,(month,year)=>campaignDate(month,year,lang),index=>indexedCampaignDate(index,lang));
+   if(rows){const details=document.createElement('details'),summary=document.createElement('summary');details.className='help-list';summary.textContent=zh?'联盟章程与成员承诺':'CHARTER & MEMBER PLEDGES';details.append(summary);for(const row of rows){const line=document.createElement('p');line.textContent=`${row.label}: ${row.value}`;details.append(line)}info.append(details)}
+  }
  if(selected.own&&['political','confederal','federal'].includes(selected.type)){
   const last=selected.resolutions?.filter(x=>x&&['oppose','conciliate'].includes(x.policy)&&Array.isArray(x.adopters)).at(-1),note=document.createElement('p');
   note.textContent=last?`${zh?'最新议会立场':'Latest council position'} · ${zh?last.policy==='oppose'?'反对':'和解':last.policy==='oppose'?'Oppose':'Conciliate with'} ${n(FACTIONS[last.target]?.short)||last.target} · ${zh?'执行成员':'Adopting courts'}: ${last.adopters.map(id=>n(FACTIONS[id]?.short)||id).join(zh?'、':', ')|| (zh?'无':'none')}`:selected.type==='federal'?(zh?'尚无已通过的外交立场；联邦议会三分之二表决约束全体成员，但不自动宣战。':'No diplomatic position has passed; a two-thirds federal vote binds every member but starts no war.'):(zh?'尚无已通过的外交立场；本组织不产生军事义务。':'No diplomatic position has passed; this organization creates no military duty.');

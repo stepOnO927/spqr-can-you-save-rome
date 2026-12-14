@@ -34,6 +34,14 @@ try{
  await page.locator('#map-mode').selectOption('organization');
  await page.locator('#map-mode-details').getByText('Sovereign confederation',{exact:true}).waitFor();
  await page.locator('#map-mode-details').getByText(/Reserve 12\/60/).waitFor();
+ await page.locator('#map-mode-details').getByText('CHARTER & MEMBER PLEDGES',{exact:true}).click();
+ const dossier=await page.locator('#map-mode-details details').filter({hasText:'Founding courts'}).innerText();
+ assert.match(dossier,/Founding courts:.*Caesar.*Egypt.*Numidia/i);
+ assert.match(dossier,/Membership requirements:.*at most 5 members.*entry treasury at least 5¤/);
+ assert.match(dossier,/Diplomatic obligation: Diplomatic position by member majority/);
+ assert.match(dossier,/Quarterly dues: 1¤ per member per quarter/);
+ assert.match(dossier,/Common fund: Quarterly member levy and council grants/);
+ assert.match(dossier,/Member pledges and contributions:.*Egypt: Diplomatic pledge/);
  await page.evaluate(async()=>{
   const engine=await import('/engine.js?v=world-main-merge-1'),{formCoalition}=await import('/coalitions.js?v=world-main-merge-1');
   const s=engine.newGame('caesar');s.wars=[];

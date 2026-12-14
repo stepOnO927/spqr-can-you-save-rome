@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {leagueDossierRows} from '../map-lab/organization-dossier.js';
+import {leagueDossierRows,coalitionDossierRows} from '../map-lab/organization-dossier.js';
+import {newGame,estimatedStrength,upgradeSave} from '../engine.js';
+import {formCoalition} from '../coalitions.js';
 
 const league={type:'commercial',status:'active',parties:['caesar','egypt','numidia'],foundingMembers:['caesar','egypt','armenia'],start:{year:-49,month:1},expiresAt:-46*12+1,
  charter:{purpose:'mutual_food_and_goods_trade',admission:'unanimous_member_vote_and_invitee_consent',expulsion:'two_thirds_member_vote',withdrawal:'any_member',dissolution:'two_thirds_member_vote_or_term',leadership:'member_majority',militaryObligations:'none',diplomaticObligations:'none',trade:'mutual_market_access_and_quarterly_surplus_transfer'},
@@ -32,4 +34,43 @@ test('an early save with missing founding and account records is not described a
  assert.equal(value('Membership requirements'),'not recorded');
  assert.match(value('Member payments and arrears'),/CAESAR|caesar/);
  assert.match(value('Member payments and arrears'),/not recorded \(arrears not recorded\)/);
+});
+
+test('a coalition member can inspect the real charter, founding courts, dues and disagreements after save reload',()=>{
+ const state=newGame('caesar');state.wars=[];
+ for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])state.relations[[a,b].sort().join(':')]=40;
+ for(const id of ['caesar','egypt','numidia'])state.relations[[id,'senate'].sort().join(':')]=-35;
+ const formed=formCoalition(state,'caesar',['egypt','numidia'],'senate',estimatedStrength,{kind:'confederal',name:'Three Courts Concord',priorConsent:true,consentingLeader:true});
+ assert.equal(formed.ok,true);
+ const coalition=formed.coalition;coalition.contributions.egypt.paid=3;coalition.disagreements=['rival_members'];
+ const describe=(record,viewer='caesar',language='en')=>coalitionDossierRows(record,viewer,language,id=>id.toUpperCase(),(month,year)=>`${month}/${year}`,String);
+ const rows=describe(coalition),value=label=>rows.find(row=>row.label===label)?.value;
+ assert.equal(value('Founding courts'),'CAESAR, EGYPT, NUMIDIA');
+ assert.match(value('Membership requirements'),/at most 5 members.*entry treasury at least 5¤.*member consent required/);
+ assert.equal(value('Military obligation'),'None');
+ assert.equal(value('Diplomatic obligation'),'Diplomatic position by member majority');
+ assert.equal(value('Admission'),'Invitation and consent');
+ assert.equal(value('Contribution changes'),'Member-majority vote');
+ assert.equal(value('Decision rule'),'Members govern independently');
+ assert.equal(value('Common fund'),'Quarterly member levy and council grants');
+ assert.equal(value('Quarterly dues'),'1¤ per member per quarter');
+ assert.match(value('Member pledges and contributions'),/EGYPT: Diplomatic pledge · paid 3¤ · supplies delivered 0/);
+ assert.equal(value('Recent disagreements'),'Rival members');
+ assert.equal(value('Cohesion'),'70/100');
+ assert.equal(describe(coalition,'parthia'),null,'an outsider must not read participant charter details');
+ assert.equal(describe({...coalition,status:'dissolved'}),null);
+ const saved=upgradeSave(structuredClone(state));
+ assert.deepEqual(describe(saved.coalitions[0]),rows);
+ assert.equal(describe(coalition,'caesar','zh').find(row=>row.label==='近期分歧').value,'成员竞争');
+ const federal={...coalition,kind:'federal',charter:{...coalition.charter,externalPolicy:'binding_two_thirds_council_position'}};
+ assert.equal(describe(federal).find(row=>row.label==='External policy').value,'Two-thirds council position binds members');
+});
+
+test('an incomplete coalition record is described as unknown rather than as a new foundation or zero paid dues',()=>{
+ const early={status:'active',parties:['caesar','egypt'],charter:{},contributions:{caesar:{policy:'diplomacy'}}};
+ const rows=coalitionDossierRows(early,'caesar','en',id=>id,(month,year)=>`${month}/${year}`,String),value=label=>rows.find(row=>row.label===label)?.value;
+ assert.equal(value('Founded'),'not recorded');
+ assert.equal(value('Founding courts'),'not recorded');
+ assert.equal(value('Membership requirements'),'not recorded');
+ assert.match(value('Member pledges and contributions'),/paid not recorded¤/);
 });
