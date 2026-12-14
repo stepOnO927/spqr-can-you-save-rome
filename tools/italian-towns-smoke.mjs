@@ -43,6 +43,13 @@ try{
  await picenumAnchor.waitFor({state:'visible'});
  await picenumAnchor.evaluate(node=>node.click());
  assert.equal(await page.locator('[data-region-facts="picenum"]').count(),1);
+ const context=page.locator('[data-theater-context="picenum"]');
+ assert.match(await context.innerText(),/Adjacent theaters & military passage/);
+ assert.match(await context.locator('[data-adjacent-theater="roma"]').innerText(),/Latium.*land route.*War entry; hostile risk/);
+ await page.locator('#language').click();
+ assert.match(await context.innerText(),/相邻战区与军事通行/);
+ assert.match(await context.locator('[data-adjacent-theater="roma"]').innerText(),/拉丁姆.*陆路.*交战入口/);
+ await page.locator('#language').click();
  assert.match(await picenumAnchor.innerText(),/Picenum/);
  const corfinium=page.locator('.city-marker[data-city="CORFINIUM"]');
  await corfinium.waitFor({state:'visible'});
