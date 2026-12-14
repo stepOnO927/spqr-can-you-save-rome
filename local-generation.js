@@ -89,7 +89,9 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
   geographicContext:['Near historical Emesa, whose first-century BCE dynasty was a Roman ally; this campaign polity, its ruler and its forces are fictional and do not depict Sampsigeramus or a historical border.','邻近史实中的埃梅萨；当地公元前一世纪的王朝曾与罗马结盟。本局政权、统治者与军力均为架空模拟，不代表萨姆普西革拉穆斯或史实边界。'],
   contextSource:'https://academic.oup.com/edited-volume/61673/chapter-abstract/548723349'},
  {theater:'armenia',type:'microstate',coordinates:[43.3,40.1],scale:.85},
- {theater:'media',type:'microstate',eligibleTypes:['microstate','tribe'],coordinates:[47.5,34.8],scale:.9},
+ {theater:'media',type:'microstate',eligibleTypes:['microstate','tribe'],coordinates:[47.5,34.8],scale:.9,
+  geographicContext:['In the wider region of historical Ecbatana, a Parthian royal summer residence. This generated power and its ruler are fictional; the point is not Ecbatana or a reconstructed Median frontier.','位于史实中的埃克巴坦那广域地区；该城曾是安息王室夏季驻地。本局生成的政权及统治者均为架空模拟；此点不是埃克巴坦那，也不是复原的米底边界。'],
+  contextSource:'https://www.iranicaonline.org/articles/ecbatana/'},
  {theater:'mauretania',type:'microstate',coordinates:[.5,35.6],scale:.8},
  {theater:'egyptUpper',type:'microstate',eligibleTypes:['microstate','strongman'],coordinates:[31.9,25.4],scale:.8},
  {theater:'gaul',type:'strongman',coordinates:[1.5,46.0],scale:.8},
@@ -98,7 +100,9 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
   geographicContext:['West of attested Ariminum, which Caesar entered at the start of the civil war. This generated strongman and his force are fictional; the point is not Ariminum or an Italian frontier.','位于史实中的阿里米努姆以西；凯撒在内战初期进入该城。本局生成的军阀与兵力均为架空模拟；此点不是阿里米努姆，也不是意大利边界。'],
   contextSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html'},
  {theater:'egypt',type:'strongman',coordinates:[30.6,29.8],scale:1},
- {theater:'parthia',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[53.4,34.6],scale:.85},
+ {theater:'parthia',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[53.4,34.6],scale:.85,
+  geographicContext:['In the broad Parthian region of attested Hecatompylos, whose exact location is uncertain. This generated strongman or tribe is fictional and does not represent an Arsacid court or a historical border.','位于史实中赫卡同皮洛斯所在的广域安息地区；该城具体位置仍有争议。本局生成的豪强或部族均为架空模拟，不代表阿尔沙克王廷或史实边界。'],
+  contextSource:'https://www.iranicaonline.org/articles/achaemenid-satrapies/'},
  {theater:'epirus',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[20.3,39.7],scale:.75}
 ]);
 
