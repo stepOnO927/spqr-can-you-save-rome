@@ -164,6 +164,7 @@ jobs:
               node tools/roman-eastern-export-smoke.mjs
               node tools/han-supply-contract-smoke.mjs
               node tools/han-ruler-smoke.mjs
+              node tools/han-frontier-contact-smoke.mjs
               node tools/han-defeat-smoke.mjs
               node tools/han-field-smoke.mjs
               node tools/mailbox-smoke.mjs
