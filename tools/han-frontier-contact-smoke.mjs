@@ -13,7 +13,7 @@ try{
   await page.locator('#begin').click();
   if(player==='han'){
    assert.equal(await page.locator('#map .seat-g[data-region="jushi"]').count(),0);
-   assert.match(await page.locator('#map .seat-g[data-region="kangju"] .region-label').innerText(),/Kangju/);
+   assert.match(await page.locator('#map .seat-g[data-region="kangju"] .region-label').textContent(),/Kangju/);
    await page.locator('#map path.territory[data-region="jushi"]').dispatchEvent('click');
    assert.match(await page.locator('#inspector').innerText(),/Controller\s+Not surveyed/);
    assert.equal(await page.locator('.han-frontier-contact').count(),0);
