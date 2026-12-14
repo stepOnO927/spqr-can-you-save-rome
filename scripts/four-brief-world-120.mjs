@@ -16,9 +16,9 @@ const polities=s=>entities(s).filter(entity=>entity.procedural&&['city_state','m
 const villages=s=>entities(s).filter(entity=>Number.isFinite(entity.village?.population));
 const unique=(items,label)=>assert.equal(new Set(items).size,items.length,`duplicate ${label}`);
 const stableIds=(opening,current,label)=>assert.deepEqual([...current].sort(),[...opening].sort(),`${label} changed without an explicit world-generation step`);
-const fatalFree=(s,mode='roman')=>{
- const fatal=inspectState(s,mode==='han'?{mode,isLiuClan}:{}).filter(item=>item.severity==='fatal');
- assert.deepEqual(fatal,[],`${mode} Inspector found fatal campaign state`);
+const seriousFindingFree=(s,mode='roman')=>{
+ const serious=inspectState(s,mode==='han'?{mode,isLiuClan}:{}).filter(item=>['error','fatal'].includes(item.severity));
+ assert.deepEqual(serious,[],`${mode} Inspector found an error or fatal campaign state`);
 };
 const organizationMembers=s=>[
  ...(s.coalitions||[]).map(row=>['coalition',row.id,row.parties]),
@@ -63,7 +63,7 @@ function roman(mode,seed){
  const openingActivity=worldActivity(s);
  assert.ok(openingPolities.length>=band[0]&&openingPolities.length<=band[1],`${mode} generated count is outside its difficulty band`);
  assert.equal(openingPolities.length,s.world.localGeneration.count);
- checkRouteGraph(s);fatalFree(s);
+ checkRouteGraph(s);seriousFindingFree(s);
  let maxFactions=openingFactions.length,ownerChanges=0,peakTickMs=0,totalTickMs=0;
  const activityPeaks=Object.fromEntries(Object.keys(worldActivity(s)).map(key=>[key,0]));
  for(let month=1;month<=120;month++){
@@ -84,10 +84,10 @@ function roman(mode,seed){
   }
   for(const [actor,plan] of Object.entries(s.world.multipolarPlans||{})){if(plan.opportunities)courtReviews.add(actor);if(plan.lastAction)actions.add(plan.lastAction.kind)}
   for(const [key,value] of Object.entries(worldActivity(s)))activityPeaks[key]=Math.max(activityPeaks[key],value);
-  fatalFree(s);
-  if(month===60){s=upgradeSave(structuredClone(s));stableIds(openingPolities,polities(s).map(entity=>entity.id),'reloaded small-polity IDs');fatalFree(s)}
+  seriousFindingFree(s);
+  if(month===60){s=upgradeSave(structuredClone(s));stableIds(openingPolities,polities(s).map(entity=>entity.id),'reloaded small-polity IDs');seriousFindingFree(s)}
  }
- s=upgradeSave(structuredClone(s));fatalFree(s);checkRouteGraph(s);
+ s=upgradeSave(structuredClone(s));seriousFindingFree(s);checkRouteGraph(s);
  const finalVillagePopulation=new Map(villages(s).map(entity=>[entity.id,entity.village.population]));
  const changedVillages=[...openingVillagePopulation].filter(([id,population])=>finalVillagePopulation.get(id)!==population).length;
  for(const entity of villages(s))assert.ok(entity.village.population>=0&&entity.village.population<100000,`implausible village population at ${entity.id}`);
@@ -115,17 +115,17 @@ function roman(mode,seed){
 
 function han(seed){
  let s=newHanGame('han',{seed});const openingRegions=s.regions.map(region=>region.id),openingFactions=Object.keys(s.factions),openingPersons=Object.keys(s.persons).length;
- fatalFree(s,'han');let maxFactions=openingFactions.length,peakTickMs=0,totalTickMs=0;
+ seriousFindingFree(s,'han');let maxFactions=openingFactions.length,peakTickMs=0,totalTickMs=0;
  for(let month=1;month<=120;month++){
   const before=date(s),start=performance.now();tickHan(s);const elapsed=performance.now()-start;peakTickMs=Math.max(peakTickMs,elapsed);totalTickMs+=elapsed;
   assert.equal(date(s),before+1,`Han month ${month} did not advance`);
   stableIds(openingRegions,s.regions.map(region=>region.id),'Han region IDs');
   maxFactions=Math.max(maxFactions,Object.keys(s.factions).length);
   if(s.throne.orthodox){assert.equal(isLiuClan(s,s.throne.orthodox),true,'non-Liu orthodox emperor');assert.equal(eligibility(s,s.throne.orthodox).ok,true,'ineligible orthodox emperor')}
-  fatalFree(s,'han');
-  if(month===60){s=loadHanSave(structuredClone(s));fatalFree(s,'han')}
+  seriousFindingFree(s,'han');
+  if(month===60){s=loadHanSave(structuredClone(s));seriousFindingFree(s,'han')}
  }
- s=loadHanSave(structuredClone(s));fatalFree(s,'han');
+ s=loadHanSave(structuredClone(s));seriousFindingFree(s,'han');
  const orthodox=s.throne?.orthodox;if(orthodox)assert.equal(eligibility(s,orthodox).ok,true,'the orthodox Han throne has an ineligible occupant');
  return {seed,months:120,regions:openingRegions.length,openingFactions:openingFactions.length,maxFactions,
   openingPersons,finalPersons:Object.keys(s.persons).length,orthodox:orthodox||null,
