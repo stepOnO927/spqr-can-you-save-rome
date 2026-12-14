@@ -1,0 +1,9 @@
+# Atlas cold-load vector audit — 15 December 2026
+
+The public atlas has a slow first paint. `node tools/atlas-cold-load-benchmark.mjs` measures a fresh 1440 × 900 local Chromium context for each run, from navigation start until the initial loading panel is removed and settlement markers attach. The current build's three runs took **6.71, 6.05 and 5.71 seconds** to chart the map, without page errors. This is a local, uncompressed route on one Windows machine, not a public-network or low-end-phone timing.
+
+The two eager GSHHG modules are **5,322 KiB land** and **5,086 KiB ocean**, measured as decoded script bodies; the grand territory geometry is another **1,182 KiB**. The map script itself is 214 KiB. These large coordinate literals and their GeoJSON tiling are plausible first-load costs, though this benchmark does not isolate parsing from rendering. The exact coast and sea use the same GSHHG geometry and must stay aligned.
+
+I tried delaying the detailed vector imports until the raster overview appeared. Three local first-chart samples improved to **4.23, 4.45 and 3.57 seconds**, but an eight-second simulated delay of the land/ocean modules exposed a blank or enlarged blurry coast when the player zoomed before vectors were ready. A later style-state fallback attempt produced an empty map. Both variants were **reverted**; no coastline or gameplay change was shipped. The tested first-load panel remains in place.
+
+Next work should preserve a complete land/sea picture at every zoom while moving detailed geometry off the critical path—for example, a verified coarse vector fallback plus separately loaded exact local coast, or a measured compact encoding. It needs same-camera coastal screenshots, deliberately slow-load zoom tests, no seams, terrain-device gates and the full bilingual campaign route before acceptance.

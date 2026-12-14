@@ -1,5 +1,7 @@
 # SPQR independent branch — open work
 
+The atlas first-load benchmark records 5.71–6.71 seconds to chart on a fresh local desktop page; its eager GSHHG land and ocean modules total 10.4 MiB decoded. A deferred-vector trial painted the overview sooner but made close sea/land unreliable during an eight-second artificial network delay, so it was reverted. A complete coast at every zoom and a real low-end performance check remain requirements for any replacement. [Cold-load audit](docs/atlas-cold-load-vector-audit-2026-12-15.md).
+
 Tigranocerta's construction panel now labels its mine as a possible **regional** Arzanene deposit, not a demonstrated 49 BCE city mine, in English and Chinese. The wider Armenian court has only three starting metal units and can purchase more, so removing the deposit may have a large gameplay effect; a longer mine-versus-purchase campaign and tighter archaeological dating remain open. [Source and material-access audit](docs/tigranocerta-mine-disclosure-2026-12-15.md).
 
 The public independent atlas had a slow cold load that looked like an empty map before it eventually rendered. Its first HTML now shows a bilingual charting panel until the map load event, with a visible network-error explanation after repeated map data failures. The delayed-module phone/desktop test passes. Reducing actual terrain load time and validating on a physical low-end phone remain open. [First-load audit](docs/atlas-first-load-2026-12-15.md).
