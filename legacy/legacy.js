@@ -1,4 +1,4 @@
-import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward} from './legacy-core.js?v=20261213';
+import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261215';
 import {eagleMark} from './banner-art.js';
 import {PETITIONS,decidePetition,availablePetitions} from './civic.js?v=20261213';
 import {ARTIFACTS} from './museum.js?v=20261213b';
@@ -11,7 +11,7 @@ import {newGrandGame} from '../engine.js?v=20261213';
 import {stageHandoff} from '../view-handoff.js';
 import {achievementDefinition} from '../achievement-system.js?v=20261213';
 import {archivePanelHtml} from './archive-ui.js?v=20261213';
-import {triumphalArchHtml} from './arch-ui.js?v=20261213';
+import {triumphalArchHtml} from './arch-ui.js?v=20261215';
 import {veteranHallHtml} from './veteran-hall.js?v=20261213';
 import {veteranDebriefHtml,completeDebrief} from './veteran-debrief.js?v=20261213';
 import {libraryCodexHtml,bindLibraryCodex} from './library-codex.js?v=20261213b';
@@ -165,6 +165,7 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  document.querySelector('#nav-city').onclick=()=>navigateTo('city');document.querySelector('#nav-shop').onclick=()=>navigateTo('shop');document.querySelector('#nav-archive').onclick=()=>openBuilding('archive');document.querySelector('#nav-museum').onclick=()=>openBuilding('museum');document.querySelector('#nav-race').onclick=()=>openBuilding('circus');document.querySelector('#nav-lang').onclick=()=>{lang=lang==='zh'?'en':'zh';tryStore(localStorage,'spqr-lang',lang);notice='';render()};document.querySelector('#new-campaign').onclick=()=>beginScenario(null);document.querySelector('#back-city')?.addEventListener('click',()=>navigateTo('city'));
  document.querySelector('#profile-export').onclick=()=>{const url=URL.createObjectURL(new Blob([exportProfile(profile)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='spqr-legacy-city.json';document.body.append(link);link.click();setTimeout(()=>{link.remove();URL.revokeObjectURL(url)},30000)};
  document.querySelector('#profile-import').onclick=()=>document.querySelector('#profile-file').click();document.querySelector('#profile-file').onchange=async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2_000_000)throw Error('size');profile=importProfile(await file.text());pendingMuseumBonus=0;persist();panel='city';notify(t('City profile imported.','城邦资料已导入。'));window.scrollTo(0,0)}catch{notify(t('Invalid city profile file.','城邦资料文件无效。'))}finally{event.target.value=''}};
+ document.querySelector('#arch-dedicate')?.addEventListener('click',()=>{const result=dedicateTriumph(profile,document.querySelector('#arch-memorial-choice')?.value);if(result.ok){persist();notify(t('Victory dedicated at the Arch.','胜利已铭刻于凯旋门。'))}else notify(t('Choose a different completed victory.','请选择另一场已完成的胜利。'))});
  document.querySelectorAll('[data-building]').forEach(el=>el.onclick=()=>openBuilding(el.dataset.building));document.querySelectorAll('[data-shop]').forEach(el=>el.onclick=()=>navigateTo('shop'));document.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{const result=purchase(profile,el.dataset.buy);if(result.ok){persist();notify(t('Purchased. The city has grown.','已购入，城市壮大了。'))}else notify(t('Unavailable: ','无法购买：')+result.reason)});
  document.querySelectorAll('[data-apply]').forEach(el=>el.onclick=()=>{if(applyCosmetic(profile,el.dataset.apply)){persist();notify(t('Appearance applied.','外观已应用。'))}});document.querySelector('[data-apply-theme="default"]')?.addEventListener('click',()=>{profile.theme='default';persist();notify(t('Classic city applied.','已应用经典城邦外观。'))});
  document.querySelectorAll('[data-filter]').forEach(el=>el.onclick=()=>{filter=el.dataset.filter;render()});document.querySelectorAll('[data-petition]').forEach(el=>el.onclick=()=>{const result=decidePetition(profile,el.dataset.petition,Number(el.dataset.choice));if(result.ok){persist();notify(t(`Ruling recorded · +${result.gained} Laurels`,`裁决已记录 · +${result.gained}桂冠金币`))}});

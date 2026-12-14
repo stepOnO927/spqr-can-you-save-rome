@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadProfile,saveProfile,exportProfile,importProfile,normalizeProfile,purchase,applyCosmetic,recordCampaign,createScenario,settleMuseumMilestones} from './legacy-core.js';
+import {loadProfile,saveProfile,exportProfile,importProfile,normalizeProfile,purchase,applyCosmetic,recordCampaign,createScenario,settleMuseumMilestones,dedicateTriumph} from './legacy-core.js';
 import {archivePanelHtml} from './archive-ui.js';
 import {triumphalArchHtml} from './arch-ui.js';
 import {veteranService,veteranHallHtml} from './veteran-hall.js';
@@ -116,6 +116,23 @@ test('Triumphal Arch counts victories only and retains older wins beyond the arc
  assert.equal((loaded.triumphs||[]).filter(x=>x.faction==='caesar').length,1);
  assert.match(triumphalArchHtml(loaded,'en'),/<strong>3<\/strong><small>Campaign victories<\/small>/);
  assert.match(triumphalArchHtml(loaded,'en'),/Largest victorious realm/);
+});
+test('Triumphal Arch dedication selects a completed victory without rewards and survives an old-profile round trip',()=>{
+ const older=normalizeProfile({archive:[{id:'one',result:'victory',faction:'senate',year:-48,month:7,territories:45},{id:'two',result:'victory',faction:'caesar',year:-47,month:3,territories:31},{id:'lost',result:'defeat',faction:'senate',year:-46}]});
+ assert.equal(older.memorialRunId,null);
+ const coins=older.coins,rewards=older.rewards.length;
+ assert.equal(dedicateTriumph(older,'lost').ok,false);
+ assert.equal(dedicateTriumph(older,'one').ok,true);
+ assert.equal(dedicateTriumph(older,'one').ok,false);
+ assert.equal(older.coins,coins);assert.equal(older.rewards.length,rewards);
+ const restored=importProfile(exportProfile(older));
+ assert.equal(restored.memorialRunId,'one');
+ assert.match(triumphalArchHtml(restored,'en'),/Chosen campaign memorial[\s\S]*Senate/);
+ assert.match(triumphalArchHtml(restored,'zh'),/自选战役纪念[\s\S]*元老院/);
+ assert.equal(dedicateTriumph(restored,'two').ok,true);
+ assert.equal(importProfile(exportProfile(restored)).memorialRunId,'two');
+ assert.equal(normalizeProfile({...restored,memorialRunId:'lost'}).memorialRunId,null);
+ assert.equal(restored.coins,coins);assert.equal(restored.rewards.length,rewards);
 });
 test('Seven museum halls curate only owned objects and preserve a three-object display',()=>{
  const profile=loadProfile(memory());
