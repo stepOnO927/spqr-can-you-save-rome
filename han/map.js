@@ -1,7 +1,8 @@
 // Strategic map of the Han theatre.
 //
-// Territories are real areas: a Voronoi partition of several anchor points per
-// territory, clipped to the Natural Earth coastline. Borders between cells of
+// Territory shapes are schematic gameplay areas: a Voronoi partition of
+// approximate regional anchor points, clipped to the Natural Earth coastline.
+// They are not reconstructed historical frontiers. Borders between cells of
 // different territories are drawn by level — territory, circuit (州部),
 // theatre (战区) and state — so the map shows the administrative and military
 // structure. A schematic terrain layer (plateau, ranges, deserts, steppe,
