@@ -24,32 +24,27 @@ try{
   initial.development.caesar.knownMaterial.push('metal-extraction');
   initial.development.caesar.materials.stone=20;
   initial.development.caesar.materials.timber=20;
-  await page.locator('#upload-save-file').setInputFiles({name:'plain-metal-mine.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(initial))});
+  await page.locator('#upload-save-file').setInputFiles({name:'aquileia-metal-trade.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(initial))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   await page.locator('.grand-site[data-site="t003"]').first().waitFor({state:'attached'});
   await page.locator('.grand-site[data-site="t003"]').first().evaluate(element=>element.click());
   const mine=page.locator('.dev-build-row').filter({has:page.locator('button[data-build="mine"]')});
-  assert.equal(await mine.locator('button').isEnabled(),true);
-  assert.match(await page.locator('.dev-construction').innerText(),/Mine labor/);
+  assert.equal(await mine.locator('button').isEnabled(),false);
+  assert.match(await mine.innerText(),/Unavailable: terrain/);
   await page.locator('#language').click();
-  assert.match(await page.locator('.dev-construction').innerText(),/矿场劳力/);
+  assert.doesNotMatch(await page.locator('.dev-construction').innerText(),/矿场劳力/);
   const translatedMine=page.locator('.dev-build-row').filter({has:page.locator('button[data-build="mine"]')});
-  assert.equal(await translatedMine.locator('button').isEnabled(),true);
-  await translatedMine.locator('button').click();
-  for(let turn=0;turn<6;turn++){
-   const date=await page.locator('#turn-date').innerText();
-   await page.locator('#advance').click();
-   await page.waitForFunction(previous=>document.querySelector('#turn-date')?.innerText!==previous,date);
-  }
+  assert.equal(await translatedMine.locator('button').isEnabled(),false);
+  assert.match(await translatedMine.innerText(),/地形不适合/);
   await clickHud('#save');
   const saved=JSON.parse(await page.evaluate(()=>localStorage.getItem('spqr-save-1')));
-  assert.ok(saved.regions.find(site=>site.id==='t003').buildings.includes('mine'));
-  assert.ok(saved.development.caesar.materials.metal>=initial.development.caesar.materials.metal+2);
+  assert.notEqual(saved.regions.find(site=>site.id==='t003').resource,'metal');
+  assert.ok(!saved.regions.find(site=>site.id==='t003').buildings.includes('mine'));
   await clickHud('#load');
   await page.locator('.grand-site[data-site="t003"]').first().evaluate(element=>element.click());
-  assert.match(await page.locator('.dev-construction').innerText(),/当前金属产量 2\/月/);
+  assert.equal(await page.locator('.dev-build-row').filter({has:page.locator('button[data-build="mine"]')}).locator('button').isEnabled(),false);
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  console.log(JSON.stringify({width,site:'Aquileia',built:true,saved:true,bilingual:true,errors:errors.length,missing:missing.length}));
+  console.log(JSON.stringify({width,site:'Aquileia',newMineBarred:true,saved:true,bilingual:true,errors:errors.length,missing:missing.length}));
   await page.close();
  }
 }finally{await browser.close()}

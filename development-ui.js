@@ -1,12 +1,12 @@
 import {campaignDate} from './campaign-calendar.js';
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261214a';
+import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261214b';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js?v=20261213a';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity} from './local-society.js?v=20261213a';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=20261213c';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261213';
-import {grandSeaDestinations} from './grand-map-data.js?v=20261213';
+import {grandSeaDestinations} from './grand-map-data.js?v=20261214a';
 import {merchantShipmentCapacity} from './naval.js?v=20261213';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},
@@ -415,7 +415,7 @@ export function constructionPanel(s,lang,r){
   if(!r||r.owner!==s.player)return '';
   const d=development(s,s.player);
   const purchases=`<div class="dev-material-buy"><p>${enzh(zh,'Acquire construction materials from merchants','向商人采购建筑材料')}</p>${[['stone','石材',10],['timber','木材',10],['metal','金属',20]].map(([kind,label,cost])=>`<button data-buy-material="${kind}" ${s.factions[s.player].treasury<cost||d.materials[kind]>=100?'disabled':''}>${enzh(zh,kind,label)} +5 · ${cost}¤</button>`).join('')}</div>`;
-  const mineKnown=d.knownMaterial.includes('metal-extraction'),mineSite=['hills','plain'].includes(r.terrain)&&(s.grandMap?r.resource==='metal':r.buildings.includes('mine'));
+  const mineKnown=d.knownMaterial.includes('metal-extraction'),mineSite=r.terrain==='hills'&&(s.grandMap?r.resource==='metal':r.buildings.includes('mine'));
   const mineNote=(r.buildings.includes('mine')||mineKnown&&mineSite)?`<p class="dev-status">${enzh(zh,'Mine labor','矿场劳力')}: ${Number.isFinite(r.population)?r.population.toLocaleString():enzh(zh,'unrecorded','未记录')} · ${r.buildings.includes('mine')?`${enzh(zh,'current metal output','当前金属产量')} ${mineMetalOutput(r)}/${enzh(zh,'month','月')} · `:''}${enzh(zh,'6,000 people for full output; 3,000–5,999 for half output. Maintenance continues even if production stops.','人口达到6,000时满产；3,000–5,999时产量减半。停产时仍需维护。')}</p>`:'';
   const millNote=r.buildings.includes('grain-mill')?`<p class="dev-status">${enzh(zh,'Grain mill output','磨坊粮食产量')}: ${grainMillFoodOutput(r)}/${enzh(zh,'month','月')} · ${enzh(zh,'At most 2, limited by this territory’s current harvest. Upkeep continues if the harvest fails.','最多每月2粮，受此地当前收成限制。歉收停产时仍需维护。')}</p>`:'';
   const capacityNote=s.grandMap&&r.terrain==='urban'?`<p class="dev-status">${enzh(zh,'Urban residents / capacity','城市居民／容量')}: ${Math.round(r.population||0).toLocaleString()}/${urbanCapacity(r).toLocaleString()} · ${enzh(zh,'Growth and arrivals stop at capacity; existing residents are never removed by this limit.','达到容量后停止增长和迁入；此上限不会驱逐已有居民。')}</p>`:'';

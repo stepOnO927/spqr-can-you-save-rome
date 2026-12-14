@@ -1594,24 +1594,20 @@ test('a mine needs local labor and produces less metal when its population falls
  assert.equal(mineMetalOutput(loaded.regions.find(site=>site.id===r.id)),1);
 });
 
-test('mapped metal deposits on plains can be mined with the normal labor and material costs',()=>{
+test('Aquileia metal trade and Sardis ancient gold do not become active 49 BCE mine deposits',()=>{
  for(const [owner,id] of [['caesar','t003'],['senate','t090']]){
   const s=newGrandGame(owner),r=s.regions.find(site=>site.id===id),d=development(s,owner);
-  assert.equal(r.terrain,'plain');assert.equal(r.resource,'metal');
+  assert.equal(r.terrain,'plain');assert.notEqual(r.resource,'metal');
   s.factions[owner].treasury=1000;d.knownMaterial.push('metal-extraction');
   d.materials.stone=20;d.materials.timber=20;
-  r.population=5999;assert.equal(constructionCheck(s,owner,id,'mine').reason,'labor');
-  r.population=6000;assert.equal(constructionCheck(s,owner,id,'mine').ok,true);
-  assert.equal(startConstruction(s,owner,id,'mine').ok,true);
-  for(let month=0;month<5;month++)advanceDevelopment(s);
-  assert.ok(r.buildings.includes('mine'));
-  assert.equal(materialProduction(s,owner).structures.metal,2);
-  const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
-  assert.ok(loaded.regions.find(site=>site.id===id).buildings.includes('mine'));
+  assert.equal(constructionCheck(s,owner,id,'mine').reason,'terrain');
+  assert.equal(BUILDINGS.find(b=>b.id==='mine').terrain.includes('plain'),false);
  }
- const s=newGrandGame('senate'),r=s.regions.find(site=>site.owner==='senate'&&site.terrain==='plain'&&site.resource!=='metal');
- development(s,'senate').knownMaterial.push('metal-extraction');
- assert.equal(constructionCheck(s,'senate',r.id,'mine').reason,'deposit');
+ const historicSave=newGrandGame('caesar'),aquileia=historicSave.regions.find(r=>r.id==='t003');
+ aquileia.resource='metal';aquileia.buildings.push('mine');
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(historicSave)));
+ assert.ok(loaded.regions.find(r=>r.id==='t003').buildings.includes('mine'));
+ assert.equal(localBuildingEffects(loaded.regions.find(r=>r.id==='t003')).metal,2);
 });
 
 test('grain processing needs a harvest and cannot create food after crops fail or a save reloads',()=>{

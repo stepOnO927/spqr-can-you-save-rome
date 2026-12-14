@@ -108,7 +108,7 @@ export const BUILDINGS = [
   {id:'barracks',name:['Barracks','兵营'],tech:'barracks-design',cost:20,months:3,materials:{stone:1,timber:2,metal:1},upkeep:2,effects:{recruitMorale:5},terrain:['plain','hills','urban']},
   {id:'fort',name:['Fortification','防御工事'],tech:'stone-fortification',cost:28,months:5,materials:{stone:4,timber:2,metal:2},upkeep:2,effects:{fort:1},terrain:['hills','plain','urban']},
   {id:'quarry',name:['Quarry','采石场'],tech:'quarrying',cost:18,months:3,materials:{timber:2},upkeep:1,effects:{stone:2},terrain:['hills']},
-  {id:'mine',name:['Mine','矿场'],tech:'metal-extraction',cost:24,months:5,materials:{stone:2,timber:2},upkeep:2,effects:{metal:2,loyalty:-1},terrain:['hills','plain']},
+  {id:'mine',name:['Mine','矿场'],tech:'metal-extraction',cost:24,months:5,materials:{stone:2,timber:2},upkeep:2,effects:{metal:2,loyalty:-1},terrain:['hills']},
   {id:'granary',name:['Granary','粮仓'],tech:'grain-storage',cost:18,months:3,materials:{stone:1,timber:2},upkeep:1,effects:{foodCapacity:21,localFoodCapacity:24},terrain:['plain','urban','hills','desert']},
   {id:'drain',name:['Urban Drainage','城市排水'],tech:'urban-drainage',cost:30,months:5,materials:{stone:4,timber:1},upkeep:2,effects:{loyalty:2,stability:1,integration:1},terrain:['urban']}
 ];
@@ -259,7 +259,7 @@ for(const item of MATERIALS)item.prerequisites=materialPrerequisites[item.id]||i
 for(const item of IDEAS)item.prerequisites=ideaPrerequisites[item.id]||[];
 import {figureActive,scholarExpertise,VARRO_RESEARCH_EXPERTISE} from './great-figures.js';
 import {FACTIONS,ROUTES} from './data.js';
-import {GRAND_ROUTES} from './grand-map-data.js?v=20261213';
+import {GRAND_ROUTES} from './grand-map-data.js?v=20261214a';
 const ids = x => x.map(item=>item.id);
 const strategicKnowledge=new Set(['stone-fortification','siege-machinery','legion-training']);
 const metalDeposits=new Set(['hispaniaN','hispaniaS','illyricum','anatolia','armenia','gaul']);

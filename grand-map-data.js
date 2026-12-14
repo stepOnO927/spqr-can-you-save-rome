@@ -7,7 +7,7 @@ import SEA_CORRIDORS from './sea-corridors.js?v=20261213a';
 // ancient-site positions; this is game data, not a surveyed historical GIS.
 const rows=`cisalpine|Ravenna|拉文纳|12.2035|44.4184|plain|port,road,grain
 cisalpine|Mediolanum|梅迪奥拉努姆|9.1900|45.4642|plain|road,grain
-cisalpine|Aquileia|阿奎莱亚|13.3683|45.7680|plain|port,road,metal
+cisalpine|Aquileia|阿奎莱亚|13.3683|45.7680|plain|port,road
 cisalpine|Placentia|普拉森提亚|9.6930|45.0526|plain|road,river,grain
 cisalpine|Bononia|博诺尼亚|11.3430|44.4940|plain|road,grain
 cisalpine|Mutina|穆提纳|10.9250|44.6450|plain|road,grain
@@ -94,7 +94,7 @@ anatolia|Ephesus|以弗所|27.3410|37.9390|plain|port,road,grain
 anatolia|Smyrna|士麦那|27.1420|38.4230|plain|port,road,grain
 anatolia|Pergamum|帕加马|27.1840|39.1200|hills|road,stone
 anatolia|Miletus|米利都|27.2780|37.5310|plain|port,road,grain
-anatolia|Sardis|萨尔迪斯|28.0400|38.4880|plain|river,road,metal
+anatolia|Sardis|萨尔迪斯|28.0400|38.4880|plain|river,road,grain
 anatolia|Halicarnassus|哈利卡纳苏斯|27.423881|37.037892|hills|port,road,stone
 anatolia|Sinope|锡诺普|35.143|42.025|hills|port,road,timber
 galatia|Gordion|戈尔迪翁|31.9900|39.6540|plain|road,grain
