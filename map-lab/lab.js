@@ -1,4 +1,5 @@
 import {campaignDate as historicalCampaignDate} from '../campaign-calendar.js';
+import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261215c';
 import {renderLocalGovernor} from './local-governor-ui.js?v=20261213';
 import {renderSecurity} from './security-ui.js?v=20261213';
 import {renderOffices} from './offices-ui.js?v=20261213';
@@ -498,7 +499,8 @@ function updateControl(){
   // The reference era polygons have fixed colors. Grand-campaign control is
   // dynamic, so retaining that wash would show obsolete faction ownership.
   map.setPaintProperty('control','fill-opacity',0);
-  map.setPaintProperty('grand-political-aura','circle-opacity',political?['interpolate',['linear'],['zoom'],4,.14,5.8,.28,6.6,.19,7.4,0]:0);
+  const clippedWash=updatePoliticalWash(map,state,currentMapMode);
+  map.setPaintProperty('grand-political-aura','circle-opacity',clippedWash?0:political?['interpolate',['linear'],['zoom'],4,.14,5.8,.28,6.6,.19,7.4,0]:0);
   map.setPaintProperty('grand-control','fill-opacity',currentMapMode==='terrain'||political?0:['interpolate',['linear'],['zoom'],5.5,.22,6.6,.16,7.4,0]);
   map.setPaintProperty('grand-border','line-color',['match',['get','id'],...borders,'#72604f']);
   // Settlement catchment lines are synthetic gameplay partitions. Selection
@@ -879,6 +881,7 @@ renderArmies();
 map.on('load',()=>{
  map.addSource('grand-political-aura',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  map.addLayer({id:'grand-political-aura',type:'circle',source:'grand-political-aura',paint:{'circle-color':['get','color'],'circle-radius':['interpolate',['linear'],['zoom'],4,30,5.8,74,6.8,90],'circle-opacity':0,'circle-blur':.9}},'control');
+ setTimeout(()=>addPoliticalWash(map,state).then(updateControl).catch(error=>console.error('Coast-clipped political wash could not load',error)),250);
  map.addSource('grand-territories',{type:'geojson',data:grandTerritories});
  map.addLayer({id:'grand-control',type:'fill',source:'grand-territories',paint:{'fill-color':'#baaa8d','fill-opacity':.55,'fill-antialias':false}},'control');
  map.addLayer({id:'grand-border',type:'line',source:'grand-territories',paint:{'line-color':'#654c3f','line-width':['interpolate',['linear'],['zoom'],4,.35,8,1.3],'line-opacity':.78}},'control');
