@@ -351,6 +351,13 @@ test('expert AI pauses its planned route when Galatian passage is revoked in tra
  assert.equal(galatia.foothold.stockFood,10);
  assert.equal(armenia.foothold.stockFood,8);
  assert.equal(state.regions.find(region=>region.id==='galatia').owner,'galatia');
+ const restored=proposeAgreement(state,'galatia','caesar','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['galatia']}});
+ assert.equal(restored.ok,true,JSON.stringify(restored));
+ tick(state);
+ assert.equal(army.expedition.status,'active','restored passage lets the AI resume the saved expedition');
+ assert.equal(army.move?.to,'galatia');
+ assert.equal(state.regions.find(region=>region.id==='galatia').owner,'galatia');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 
 test('a cut-off AI expedition abandons its order for a legal supply retreat',()=>{
