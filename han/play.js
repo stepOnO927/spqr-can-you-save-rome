@@ -12,12 +12,13 @@ import {changeDependency,dependencyOf} from './dependencies.js';
 import {declareWar,propose,atWar} from './frontier.js';
 import {init as initExperience,act as experienceAction,lesson as experienceLesson} from './experience.js?v=world-main-merge-1';
 import {renderExperience} from './experience-ui.js?v=world-main-merge-2';
-import {formatHanLog} from './log-text.js';
+import {formatHanLog,visibleHanLog} from './log-text.js';
 import {marketReasonName,renderEasternMarketPanel} from './market-ui.js?v=world-main-merge-2';
 import {renderHanCourtPanel} from './court-ui.js?v=world-main-merge-1';
 import {courtPortraitSrc} from './court-portrait.js';
 import {reportedRulerPortrait} from './rulers.js';
-import {regionFactsForViewer,regionPoliticalKnowledge} from './region-knowledge.js';
+import {regionFactsForViewer,regionPoliticalKnowledge,regionExplorationKnowledge} from './region-knowledge.js';
+import {frontierEnvoyQuote,sendFrontierEnvoy} from './exploration.js';
 import {requestRegionalReplacement} from './field-identities.js';
 import {ownRulerHtml} from './ruler-ui.js';
 import {princelyKingdom,princelyCommunities,princelySuccessionCandidates,petitionPrincelySuccession,supportPrincelyHousehold,provisionPrincelyCommunity,respondPrincelyCommunityPetition,grantPrincelyPatronage,fundPrincelyRelief} from './princely-kingdoms.js';
@@ -40,7 +41,7 @@ function navigateExperience(kind,id){
  render();
 }
 function date(){return lang?dateLabel(s.year,s.month,lang):`${yearLabel(s.year)} · month ${s.month}`}
-function renderChronicle(){$('chronicle').innerHTML=`<h3>${D('Recent events','近期事件')}</h3>${s.log.slice(-6).reverse().map(e=>`<p>${dateLabel(e.year??s.year,e.month??s.month,lang)} · ${esc(formatHanLog(s,e,lang))}</p>`).join('')||`<p class="muted">${D('The campaign has just begun.','战役刚刚开始。')}</p>`}`}
+function renderChronicle(){$('chronicle').innerHTML=`<h3>${D('Recent events','近期事件')}</h3>${s.log.filter(e=>visibleHanLog(s,e)).slice(-6).reverse().map(e=>`<p>${dateLabel(e.year??s.year,e.month??s.month,lang)} · ${esc(formatHanLog(s,e,lang))}</p>`).join('')||`<p class="muted">${D('No reports from your court yet.','尚无本朝消息。')}</p>`}`}
 function merchantProtectionFeedback(result){message(result.ok?(result.request.status==='funded'?'Merchant escort funded.':'Protection request declined.'):`Request unavailable: ${marketReasonName(result.reason,0)}.`,result.ok?(result.request.status==='funded'?'已为商人支付一次护送费用。':'已拒绝商人的护路请求。'):`请求无法处理：${marketReasonName(result.reason,1)}。`);render()}
 function render(){
  document.documentElement.lang=lang?'zh-CN':'en';$('title').textContent=D('MANDATE OF HEAVEN · SILK ROAD','天命 · 丝路诸国');$('lang').textContent=lang?'English':'中文';$('save').textContent=D('Save','保存');$('load').textContent=D('Load','读取');$('campaignTitle').textContent=s?`${esc(L(FACTIONS[s.player]?.name))} · ${date()}`:D('Choose a polity','选择政体');
@@ -89,8 +90,11 @@ function render(){
   });renderChronicle();return
  }
  let detail=`<h2>${D('Inspect','检视')}</h2>`,contactOwner=null;
- if(r){const facts=regionFactsForViewer(s,r),political=regionPoliticalKnowledge(s,r),unknown=D('Not surveyed','未调查'),contactRecent=political.source==='sighting'&&political.age<=2;contactOwner=political.owner;
- detail+=`<h3>${esc(L(political.name))}</h3><dl><dt>${D('Controller','控制方')}</dt><dd>${political.known?esc(L(FACTIONS[contactOwner]?.name)||D('Independent','无主')):unknown}</dd><dt>${D('Terrain','地形')}</dt><dd>${esc(r.terrain)}</dd><dt>${D('Population','人口')}</dt><dd>${facts.population??unknown}</dd><dt>${D('Supply','补给')}</dt><dd>${facts.supply??unknown}</dd><dt>${D('Taxes','税收')}</dt><dd>${facts.tax??unknown}</dd><dt>${D('Fort','城防')}</dt><dd>${facts.fort??unknown}</dd></dl>${political.known&&political.age>0?`<p class="muted">${D(`Last political report: ${political.age} month(s) ago.`,`最近政情：${political.age}个月前。`)}</p>`:''}${facts.own?'':`<p class="muted">${D('Foreign census, depots, tax rolls and defenses have not been surveyed.','外国户口、粮站、税籍与城防尚未调查。')}</p>`}`;
+ if(r){const facts=regionFactsForViewer(s,r),political=regionPoliticalKnowledge(s,r),discovery=regionExplorationKnowledge(s,r),unknown=D('Not surveyed','未调查'),contactRecent=political.source==='sighting'&&political.age<=2;contactOwner=political.owner;
+ detail+=`<h3>${esc(L(political.name))}</h3><dl><dt>${D('Controller','控制方')}</dt><dd>${political.known?esc(L(FACTIONS[contactOwner]?.name)||D('Independent','无主')):unknown}</dd><dt>${D('Terrain','地形')}</dt><dd>${discovery.geography?esc(r.terrain):unknown}</dd><dt>${D('Population','人口')}</dt><dd>${facts.population??unknown}</dd><dt>${D('Supply','补给')}</dt><dd>${facts.supply??unknown}</dd><dt>${D('Taxes','税收')}</dt><dd>${facts.tax??unknown}</dd><dt>${D('Fort','城防')}</dt><dd>${facts.fort??unknown}</dd></dl>${political.known&&political.age>0?`<p class="muted">${D(`Last political report: ${political.age} month(s) ago.`,`最近政情：${political.age}个月前。`)}</p>`:''}${facts.own?'':`<p class="muted">${D('Foreign census, depots, tax rolls and defenses have not been surveyed.','外国户口、粮站、税籍与城防尚未调查。')}</p>`}`;
+ if(!facts.own){const names={unknown:['Unknown','未知'],geographic:['Geography reported','地理已知'],contacted:['Community contacted','已接触社群'],identified:['Court identified','政权已识别'],surveyed:['Region surveyed','地区已调查'],well_documented:['Well documented','详细掌握']},pending=s.discovery?.missions?.find(m=>m.viewer===s.player&&m.to===r.id),quote=frontierEnvoyQuote(s,r.id);
+  detail+=`<section class="han-discovery" data-discovery="${esc(discovery.level)}"><h4>${D('Frontier knowledge','边疆见闻')}: ${D(...names[discovery.level])}</h4><p>${D('Geography','地理')}: ${discovery.geography?D(discovery.geography>=2?'surveyed':'route known',discovery.geography>=2?'已调查':'路径已知'):unknown} · ${D('Politics','政情')}: ${discovery.political?D(discovery.political>=3?'documented':discovery.political>=2?'identified':'contacted',discovery.political>=3?'详细掌握':discovery.political>=2?'已识别':'已接触'):unknown}</p>${political.level>=3?`<p>${D('Reported population','报告人口')}: ${esc(political.populationBand||unknown)} · ${D('Reported defenses','报告城防')}: ${esc(political.defenseBand||unknown)}</p>`:''}${pending?`<p data-envoy-pending>${D(`Envoy on the road: ${pending.remaining} month(s) remaining.`,`使节在途：尚需${pending.remaining}个月。`)}</p>`:quote.ok?`<button class="action" id="han-send-envoy">${D(`Send civilian envoy · ${quote.cost} treasury · ${quote.months} months`,`遣民间使节 · 国库${quote.cost} · ${quote.months}个月`)}</button><p class="muted">${D('A journey reports one limited step of knowledge. It grants no army passage.','每次行程只带回有限见闻，不授予军队通行权。')}</p>`:quote.reason==='treasury'?`<p>${D(`Envoy needs ${quote.cost} treasury.`,`使节需要国库${quote.cost}。`)}</p>`:''}</section>`;
+ }
  const kingdom=r.owner==='han'&&s.player==='han'?princelyKingdom(s,r.id):null;
  if(kingdom){const prince=s.persons[kingdom.princeId],patronageRecent=kingdom.lastPatronage&&s.year*12+s.month-kingdom.lastPatronage.year*12-kingdom.lastPatronage.month<3,reliefRecent=kingdom.lastRelief&&s.year*12+s.month-kingdom.lastRelief.year*12-kingdom.lastRelief.month<3;
   const candidates=prince?[]:princelySuccessionCandidates(s,r.id),petition=kingdom.pendingSuccession;
@@ -131,6 +135,7 @@ function render(){
  if($('han-audit-administrator'))$('han-audit-administrator').onclick=()=>{const result=startAudit(s,r.administratorId);message(result.ok?'Administrator audit opened.':`Audit unavailable: ${result.reason}.`,result.ok?'郡守稽查已启动。':'无法启动郡守稽查。');render()};
  if($('han-replace-administrator'))$('han-replace-administrator').onclick=()=>{const result=requestRegionalReplacement(s,r.id);message(result.ok?'Successor search funded; the incumbent serves during the three-month search.':`Search unavailable: ${result.reason}.`,result.ok?'已拨款察举继任郡守；现任郡守在三个月寻访期间继续履职。':'继任察举无法启动。');render()};
  if($('han-inspect-supply'))$('han-inspect-supply').onclick=()=>{experienceAction(s,'supply',a.id);message(`Supply ${a.supply}; local limit ${r?.supply??'?'}.`,`补给 ${a.supply}；当地上限 ${r?.supply??'?'}。`);render()};
+ if($('han-send-envoy'))$('han-send-envoy').onclick=()=>{const result=sendFrontierEnvoy(s,r.id);message(result.ok?`Civilian envoy sent from ${L(s.regions.find(site=>site.id===result.from)?.name)}; ${result.cost} treasury paid, ${result.months} month(s) to report.`:'Envoy route unavailable.',result.ok?`民间使节已从${L(s.regions.find(site=>site.id===result.from)?.name)}出发；支付国库${result.cost}，${result.months}个月后回报。`:'使节路线暂不可用。');render()};
  if($('han-confirm-march'))$('han-confirm-march').onclick=()=>{const order=moveArmy(s,a.id,pendingMarch.to,{owner:s.player});if(order.ok){analytics.track('army_order_issued');experienceAction(s,'order',pendingMarch.to);message(`March ordered: ${order.months} month(s).`,`已下达行军令，预计${order.months}个月。`)}else message(`Cannot move: ${order.reason}.`,`无法行军：${reason(order.reason)}。`);pendingMarch=null;render()};
  if($('han-cancel-preview'))$('han-cancel-preview').onclick=()=>{pendingMarch=null;render()};
  if($('load-rations'))$('load-rations').onclick=()=>{const v=provisionArmy(s,s.player,a.id);message(v.ok?`Loaded one field-ration batch; ${v.fieldRations} soldier-months aboard.`:'Rations unavailable at this depot.',v.ok?`已装载一批行军口粮；随军口粮可供${v.fieldRations}人月。`:'此处无法装载口粮。');render()};

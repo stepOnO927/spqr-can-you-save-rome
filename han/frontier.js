@@ -74,7 +74,7 @@ export function protectorateAction(s,oasis,action,{owner='han'}={}){
  const protector=s.court.offices.duhu&&s.persons[s.court.offices.duhu]?.alive?s.persons[s.court.offices.duhu]:null;
  const before=st.han;a.effect(st);st.han+=protector?Math.round((protector.competence||50)/25):-2;
  st.han=clamp(st.han);st.autonomy=clamp(st.autonomy);st.concern=clamp(st.concern);
- log(s,[a.name[0]+' — %REGION%.',a.name[1]+'——%REGION%。'],{region:s.regions.find(r=>r.owner===oasis)?.id,kind:'frontier'});
+ log(s,[a.name[0]+' — %REGION%.',a.name[1]+'——%REGION%。'],{region:s.regions.find(r=>r.owner===oasis)?.id,faction:owner,kind:'frontier'});
  return {ok:true,change:st.han-before};
 }
 // An oasis ruler decides on his own each month.
@@ -128,7 +128,7 @@ export function decideProposal(s,p){
  const score=proposalScore(s,p);p.score=score;
  if(score>=20){acceptProposal(s,p);return true}
  p.status='rejected';shiftRelation(s,p.from,p.to,-2);
- log(s,['%FACTION% declines the proposal ('+TREATY_TYPES[p.type][0]+').','%FACTION%拒绝提议（'+TREATY_TYPES[p.type][1]+'）。'],{faction:p.to,kind:'diplomacy'});return false;
+ log(s,['%FACTION% declines the proposal ('+TREATY_TYPES[p.type][0]+').','%FACTION%拒绝提议（'+TREATY_TYPES[p.type][1]+'）。'],{faction:p.to,parties:[p.from,p.to],kind:'diplomacy'});return false;
 }
 export function acceptProposal(s,p){
  p.status='accepted';
@@ -137,7 +137,7 @@ export function acceptProposal(s,p){
  shiftRelation(s,p.from,p.to,p.type==='marriage'?20:10);
  if(OASIS.includes(p.to)&&['han'].includes(p.from)){const st=s.protectorate.oasis[p.to];st.han=clamp(st.han+8)}
  if(OASIS.includes(p.from)&&p.to==='han'){const st=s.protectorate.oasis[p.from];st.han=clamp(st.han+10)}
- log(s,['%FACTION% accepts: '+TREATY_TYPES[p.type][0]+'.','%FACTION%接受：'+TREATY_TYPES[p.type][1]+'。'],{faction:p.to,kind:'diplomacy'});
+ log(s,['%FACTION% accepts: '+TREATY_TYPES[p.type][0]+'.','%FACTION%接受：'+TREATY_TYPES[p.type][1]+'。'],{faction:p.to,parties:[p.from,p.to],kind:'diplomacy'});
 }
 export function answerProposal(s,id,accept){if(s.finalized)return {ok:false,reason:'finalized'};const p=s.proposals.find(x=>x.id===id&&x.status==='pending');if(!p)return {ok:false};if(accept)acceptProposal(s,p);else{p.status='rejected';shiftRelation(s,p.from,p.to,-3)}return {ok:true}}
 export function declareWar(s,a,b){if(s.finalized)return {ok:false,reason:'finalized'};if(atWar(s,a,b)||a===b)return {ok:false};s.wars.push([a,b]);s.treaties=s.treaties.filter(t=>!(t.parties.includes(a)&&t.parties.includes(b)));setRelation(s,a,b,Math.min(-40,relation(s,a,b)-40));

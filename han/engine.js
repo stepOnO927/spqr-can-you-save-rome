@@ -19,6 +19,7 @@ import {CULTURAL_NAME_POOLS,ensureFieldCommanders,ensureRegionalAdministrators,f
 import {ensureHanPortraitSeed,ensureHanPortraitSeeds} from './court-portrait.js';
 import {ensureForeignRulers,advanceForeignRulers,rulerGovernanceFactor} from './rulers.js';
 import {ensurePrincelyKingdoms,advancePrincelyKingdoms} from './princely-kingdoms.js';
+import {ensureExploration,advanceExploration} from './exploration.js';
 
 export const DLC_ID='mandate-of-heaven',SAVE_VERSION='han-1';
 export const SCENARIOS={
@@ -96,7 +97,7 @@ export function newHanGame(player='han',{scenario='historical',difficulty='stand
  R('han','kangju',0);R('zhizhi','kangju',10);R('kangju','wusun',-20);R('han','dayuan',25);R('han','qiang',-10);R('zhizhi','wujie',-20);R('zhizhi','jiankun',-20);
  for(const o of OASIS){R('han',o,45);R('zhizhi',o,0)}
  s.treaties.push({type:'tributary',parties:['huhanye','han'],since:monthIndex(s)-36,note:'51 BCE'},{type:'marriage',parties:['wusun','han'],since:monthIndex(s)-600,note:'Princess Jieyou'});
- initProtectorate(s);initSilk(s);initIntel(s);initializeEasternMarkets(s);
+ initProtectorate(s);initSilk(s);initIntel(s);ensureExploration(s);initializeEasternMarkets(s);
  if(scenario==='usurper')applyUsurperScenario(s);
  if(scenario==='disputed')applyDisputedScenario(s);
  if(difficulty==='beginner'&&player)s.factions[player].treasury+=100;
@@ -216,8 +217,8 @@ function sieges(s){
   r.siege=r.siege&&r.siege.by===occupiers[0].owner?{...r.siege,months:r.siege.months+1,need}:{by:occupiers[0].owner,months:1,need};
   if(r.siege.months>=need){
    const prev=r.owner,taker=r.siege.by;r.owner=taker;r.loyalty=30;r.siege=null;
-   if(OASIS.includes(prev)&&taker==='han'){for(const o of OASIS){const st=s.protectorate.oasis[o];st.concern=clamp(st.concern+20);st.han=clamp(st.han-8)}log(s,['Direct annexation of an oasis alarms every Western Regions ruler.','直接吞并城郭之国，令西域诸王震恐。'],{kind:'frontier'})}
-   log(s,['%REGION% falls to %FACTION%.','%REGION%为%FACTION%所得。'],{region:r.id,faction:taker,kind:'war'});
+   if(OASIS.includes(prev)&&taker==='han'){for(const o of OASIS){const st=s.protectorate.oasis[o];st.concern=clamp(st.concern+20);st.han=clamp(st.han-8)}log(s,['Direct annexation of an oasis alarms every Western Regions ruler.','直接吞并城郭之国，令西域诸王震恐。'],{faction:'han',kind:'frontier'})}
+   log(s,['%REGION% falls to %FACTION%.','%REGION%为%FACTION%所得。'],{region:r.id,faction:taker,parties:[prev,taker],kind:'war'});
    if(prev===s.player)s.lastPlayerTerritoryLoss={region:r.id,to:taker,year:s.year,month:s.month};
    if(!s.regions.some(x=>x.owner===prev)&&s.factions[prev]){s.factions[prev].defeated=true;s.wars=s.wars.filter(w=>!w.includes(prev))}
   }
@@ -329,7 +330,7 @@ export function tick(s){
  advanceDate(s);
  scheduledEvents(s);movement(s);battles(s);sieges(s);supply(s);ensureRegionalAdministrators(s);economy(s);lives(s);advancePrincelyKingdoms(s);advanceForeignRulers(s);
  hanAI(s);advanceCourt(s);advanceRecommendations(s);advanceRegionalReplacements(s);
- advanceFrontier(s,{issueMove:(a,to)=>moveArmy(s,a.id,to,{owner:a.owner})});
+ advanceFrontier(s,{issueMove:(a,to)=>moveArmy(s,a.id,to,{owner:a.owner})});advanceExploration(s);
  advanceEasternMarkets(s);advanceSilk(s);advanceDependencies(s);advanceFocus(s);ensureFieldCommanders(s);
  if(s.throne.dynasty&&!s.throne.dynasty.orthodox)s.usurperMonths=(s.usurperMonths||0)+1;
  if(s.throne.orthodox&&s.throne.dynasty?.orthodox)s.orthodoxMonths=(s.orthodoxMonths||0)+1;
@@ -366,6 +367,7 @@ export function loadHanSave(raw){
  }
  s.rulers||=Object.fromEntries(EURASIAN_RULERS.map(p=>[p.faction,{...p,attested:true}]));
  ensureForeignRulers(s);
+ ensureExploration(s);
  s.noArmyWarMonths??=0;s.territorylessMonths??=0;
  initDependencies(s);
  s.court.recommendations||=[];

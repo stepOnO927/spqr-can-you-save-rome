@@ -148,10 +148,10 @@ export function drawMap(s,{lang=0,selected=null,selectedArmy=null,visibleArmy=()
  }).join(''):'';
  const groupLabels=mode==='theaters'?Object.entries(g.theaterCentre).map(([t,[x,y]])=>`<text class="group-label theater" x="${x.toFixed(0)}" y="${(y-14*k).toFixed(1)}">${L(THEATERS[t].name)}</text>`).join('')
   :mode==='circuits'?Object.entries(g.zhouCentre).map(([z,[x,y]])=>`<text class="group-label circuit" x="${x.toFixed(0)}" y="${(y-14*k).toFixed(1)}">${L(ZHOU[z].name)}</text>`).join(''):'';
- const seats=s.regions.map(r=>{if(!knowledge[r.id].known)return '';const [x,y]=regionPoint(r.id),[cx,cy]=g.centres[r.id];const cap=r.kind==='capital';
-  const mark=cap?`<rect x="${x-5*k}" y="${y-5*k}" width="${f(10)}" height="${f(10)}" class="seat capital"/>`:`<circle cx="${x}" cy="${y}" r="${f(r.kind==='kingdom'?3.8:3.2)}" class="seat ${r.kind}"/>`;
+ const seats=s.regions.map(r=>{if(!knowledge[r.id].known&&!knowledge[r.id].contacted)return '';const [x,y]=regionPoint(r.id),[cx,cy]=g.centres[r.id],identified=knowledge[r.id].known;const cap=identified&&r.kind==='capital';
+  const mark=cap?`<rect x="${x-5*k}" y="${y-5*k}" width="${f(10)}" height="${f(10)}" class="seat capital"/>`:`<circle cx="${x}" cy="${y}" r="${f(identified&&r.kind==='kingdom'?3.8:3.2)}" class="seat ${identified?r.kind:'community'}"/>`;
   const label=L(knowledge[r.id].name).split(/[（(]/)[0];
-  return `<g class="seat-g" data-region="${r.id}">${mark}${targets.has(r.id)?`<circle class="target-ring" cx="${x}" cy="${y}" r="${f(11)}"/>`:''}<text class="region-label ${r.kind}" x="${cx.toFixed(1)}" y="${(cy+(Math.abs(cy-y)<8*k?14*k:0)).toFixed(1)}">${label}</text></g>`}).join('');
+  return `<g class="seat-g" data-region="${r.id}">${mark}${targets.has(r.id)?`<circle class="target-ring" cx="${x}" cy="${y}" r="${f(11)}"/>`:''}<text class="region-label ${identified?r.kind:'community'}" x="${cx.toFixed(1)}" y="${(cy+(Math.abs(cy-y)<8*k?14*k:0)).toFixed(1)}">${label}</text></g>`}).join('');
  const stacks={};for(const a of s.armies.filter(a=>a.men>0&&visibleArmy(a)))(stacks[a.region]||=[]).push(a);
  const armies=Object.entries(stacks).map(([rid,list])=>{const [x,y]=regionPoint(rid);return list.map((a,i)=>{const ax=x+(10+i*26)*k,ay=y-22*k,sel=selectedArmy===a.id,n=a.men>=10000?(a.men/10000).toFixed(1).replace('.0','')+(lang?'万':'0k'):Math.round(a.men/1000)+'k';
   const label=lang&&a.men>=10000?(a.men/10000).toFixed(1).replace('.0','')+'万':Math.round(a.men/1000)+'k';
