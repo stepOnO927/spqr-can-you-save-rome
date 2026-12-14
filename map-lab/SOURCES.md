@@ -212,3 +212,5 @@ The optional Hispalis–Tingis edge is 214 game km. Its first nine plotted legs 
 ### Ecbatana mineral reserve, 14 December 2026
 
 [Stuart C. Brown's *Encyclopaedia Iranica* entry](https://www.iranicaonline.org/articles/ecbatana/) says Ecbatana's nearby mineral reserves were apparently not exploited in antiquity. The game no longer labels its opening site an active metal deposit, while leaving old saves intact. The five remaining metal sites require individual source review. [Decision, save test and Parthian balance limit](../docs/ecbatana-resource-review-2026-12-14.md).
+
+The [five-site metal source ledger](../docs/remaining-metal-resource-ledger-2026-12-14.md) records regional support for the three Iberian tags and unresolved mine claims at Vesontio and Tigranocerta. Those two opening tags remain game approximations pending economic and save-compatible correction.
