@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {leagueDossierRows,coalitionDossierRows} from '../map-lab/organization-dossier.js';
+import {leagueDossierRows,coalitionDossierRows,organizationDiplomacyRows} from '../map-lab/organization-dossier.js';
 import {newGame,estimatedStrength,upgradeSave} from '../engine.js';
 import {formCoalition} from '../coalitions.js';
+import {rememberTreatyCopy} from '../treaty-observation.js';
+import {visiblePoliticalLinks,visibleForeignPoliticalLinks} from '../map-lab/social-network.js';
 
 const league={type:'commercial',status:'active',parties:['caesar','egypt','numidia'],foundingMembers:['caesar','egypt','armenia'],start:{year:-49,month:1},expiresAt:-46*12+1,
  charter:{purpose:'mutual_food_and_goods_trade',admission:'unanimous_member_vote_and_invitee_consent',expulsion:'two_thirds_member_vote',withdrawal:'any_member',dissolution:'two_thirds_member_vote_or_term',leadership:'member_majority',militaryObligations:'none',diplomaticObligations:'none',trade:'mutual_market_access_and_quarterly_surplus_transfer'},
@@ -88,4 +90,17 @@ test('an incomplete coalition record is described as unknown rather than as a ne
  assert.equal(value('Founding courts'),'not recorded');
  assert.equal(value('Membership requirements'),'not recorded');
  assert.match(value('Member pledges and contributions'),/paid not recorded¤/);
+});
+
+test('organization diplomacy shows only held papers and delivered dated member reports',()=>{
+ const state=newGame('caesar'),organization={id:'coalition:fixture',parties:['caesar','egypt','numidia']};
+ rememberTreatyCopy(state,{id:'trade:fixture',kind:'agreement',type:'trade',parties:['caesar','egypt'],status:'active'},['caesar']);
+ state.world.diplomaticKnowledge.caesar['foreign:fixture']={id:'foreign:fixture',kind:'agreement',type:'non_aggression',parties:['egypt','numidia'],status:'ended',year:state.year,month:state.month,source:'frontier'};
+ state.world.diplomaticKnowledge.caesar['future:fixture']={id:'future:fixture',kind:'war',type:'war',parties:['egypt','parthia'],status:'active',year:state.year+1,month:state.month,source:'frontier'};
+ state.agreements.push({id:'hidden:fixture',type:'trade',parties:['egypt','armenia'],status:'active',expiresAt:state.year*12+state.month+12});
+ const rows=organizationDiplomacyRows(organization,visiblePoliticalLinks(state),visibleForeignPoliticalLinks(state),'en',id=>id.toUpperCase(),(month,year)=>`${month}/${year}`);
+ assert.ok(rows.some(row=>row.label==='Trade agreement'&&/CAESAR ↔ EGYPT · active signed copy held/.test(row.value)));
+ assert.ok(rows.some(row=>row.label==='Non-aggression agreement'&&/EGYPT ↔ NUMIDIA · reported ended · .*may be stale/.test(row.value)));
+ assert.ok(!rows.some(row=>/PARTHIA|ARMENIA/.test(row.value)),'future reports and unreported live treaties remain hidden');
+ assert.deepEqual(organizationDiplomacyRows(organization,visiblePoliticalLinks(upgradeSave(structuredClone(state))),visibleForeignPoliticalLinks(upgradeSave(structuredClone(state))),'en',id=>id.toUpperCase(),(month,year)=>`${month}/${year}`),rows);
 });
