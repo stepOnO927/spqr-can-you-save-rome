@@ -110,3 +110,26 @@ export function coalitionDossierRows(coalition,viewer,language,name,date,termDat
  add('Recent disagreements','近期分歧',list((coalition.disagreements||[]).slice(-3)));
  return rows;
 }
+
+const DIPLOMACY_TYPES={
+ war:['War','战争'],full:['Alliance','同盟'],defensive:['Defensive coalition','防御联盟'],offensive:['Offensive coalition','进攻联军'],
+ political:['Political agreement','政治协议'],confederal:['Confederation','邦联'],federal:['Federation','联邦'],
+ trade:['Trade agreement','贸易条约'],military_access:['Military access','军事通行'],non_aggression:['Non-aggression agreement','互不侵犯'],
+ intelligence:['Intelligence agreement','情报共享'],commercial:['Commercial league','商业同盟'],cultural:['Cultural league','文化同盟']
+};
+
+// Both inputs are already scoped to the viewing court: active signed papers
+// and delivered foreign reports. Never read live foreign treaties here.
+export function organizationDiplomacyRows(organization,signed,reports,language,name,date){
+ if(!organization?.parties?.length)return [];
+ const zh=language==='zh',members=new Set(organization.parties),rows=[];
+ for(const [source,documents] of [['signed',signed],['reported',reports]])for(const document of documents||[]){
+  if(!document||document.id===organization.id||!Array.isArray(document.parties)||document.parties.length<2||!document.parties.some(id=>members.has(id))||!document.parties.every(id=>name(id)))continue;
+  if(!['war','alliance','agreement','coalition','organization'].includes(document.kind))continue;
+  if(source==='reported'&&(!['active','ended'].includes(document.status)||!Number.isInteger(document.month)||!Number.isInteger(document.year)))continue;
+  const type=DIPLOMACY_TYPES[document.type]||DIPLOMACY_TYPES[document.kind]||[document.type||document.kind,document.type||document.kind];
+  const status=source==='signed'?(zh?'本方持有有效签署副本':'active signed copy held'):(zh?`报告为${document.status==='active'?'有效':'结束'} · ${date(document.month,document.year)} · 可能过时`:`reported ${document.status} · ${date(document.month,document.year)} · may be stale`);
+  rows.push({label:type[zh?1:0],value:`${document.parties.map(name).join(' ↔ ')} · ${status}`});
+ }
+ return rows;
+}

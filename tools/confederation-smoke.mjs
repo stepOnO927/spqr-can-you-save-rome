@@ -10,11 +10,14 @@ try{
  await page.evaluate(async()=>{
   const engine=await import('/engine.js?v=world-main-merge-1');
   const {formCoalition}=await import('/coalitions.js?v=world-main-merge-1');
+  const {rememberTreatyCopy}=await import('/treaty-observation.js?v=treaty-observation-1');
   const s=engine.newGame('caesar');s.difficulty='beginner';s.wars=[];
   for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])s.relations[[a,b].sort().join(':')]=40;
   for(const id of ['caesar','egypt','numidia'])s.relations[[id,'senate'].sort().join(':')]=-35;
   const result=formCoalition(s,'caesar',['egypt','numidia'],'senate',engine.estimatedStrength,{kind:'confederal',name:'Three Courts Concord',priorConsent:true,consentingLeader:true});
   if(!result.ok)throw Error('confederation not formed');result.coalition.reserve=12;
+  rememberTreatyCopy(s,{id:'fixture:trade',kind:'agreement',type:'trade',parties:['caesar','egypt'],status:'active'},['caesar']);
+  s.world.diplomaticKnowledge.caesar['fixture:foreign']={id:'fixture:foreign',kind:'agreement',type:'non_aggression',parties:['egypt','numidia'],status:'active',year:s.year,month:s.month,source:'frontier'};
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
  await page.reload();await page.locator('[data-tab="government"]').click();
@@ -42,6 +45,10 @@ try{
  assert.match(dossier,/Quarterly dues: 1¤ per member per quarter/);
  assert.match(dossier,/Common fund: Quarterly member levy and council grants/);
  assert.match(dossier,/Member pledges and contributions:.*Egypt: Diplomatic pledge/);
+ await page.locator('#map-mode-details').getByText('KNOWN MEMBER DIPLOMATIC TIES',{exact:true}).click();
+ const ties=await page.locator('#map-mode-details details').filter({hasText:'active signed copy held'}).innerText();
+ assert.match(ties,/Trade agreement:.*Caesar.*Egypt.*active signed copy held/i);
+ assert.match(ties,/Non-aggression agreement:.*Egypt.*Numidia.*reported active.*may be stale/i);
  await page.evaluate(()=>{
   const old=JSON.parse(localStorage.getItem('spqr-save-1'));
   delete old.coalitions[0].foundingMembers;

@@ -35,7 +35,7 @@ import {suzeraintyColor} from './suzerainty-map.js?v=world-main-merge-1';
 import {accessMapColor,accessMapEntries} from './access-map.js?v=world-main-merge-1';
 import {expeditionSupportMap} from './expedition-support-map.js';
 import {knownOrganizations,organizationMapColor,organizationsForOwner} from './organization-map.js?v=world-main-merge-1';
-import {leagueDossierRows,coalitionDossierRows} from './organization-dossier.js';
+import {leagueDossierRows,coalitionDossierRows,organizationDiplomacyRows} from './organization-dossier.js';
 import {leaveLocalLeague} from '../local-leagues.js';
 import {eligibleLocalLeagueAdmissionTargets,proposeLocalLeagueMotion,voteLocalLeagueMotion} from '../local-league-governance.js';
 import {frontierEntries,frontierOutlineColor} from './frontier-map.js?v=world-main-merge-1';
@@ -85,7 +85,7 @@ import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {identity as factionIdentity,identityStory,factionMark as renderFactionMark} from '../identity.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG,knownLeaders,leadershipTitle,HISTORICAL_BIO,characterAgeRange} from '../characters.js?v=world-main-merge-1';
 import {createCharacterUI,historicalPortraitKey} from './character-ui.js?v=world-main-merge-1';
-import {renderSocialNetwork,visibleGatherings} from './social-network.js';
+import {renderSocialNetwork,visibleGatherings,visiblePoliticalLinks,visibleForeignPoliticalLinks} from './social-network.js';
 import {fictionalPortraitKey} from '../portrait-registry.js?v=world-main-merge-1';
 import {renderAidRequest} from '../strategic-aid-ui.js?v=world-main-merge-1';
 import {reportedArmies,visiblePersonName} from '../character-system.js?v=world-main-merge-1';
@@ -332,6 +332,14 @@ function renderOrganizationMapDetails(host){
   for(const row of rows){const line=document.createElement('p');line.textContent=`${row.label}: ${row.value}`;details.append(line)}
   info.append(details);
  };
+ const appendKnownDiplomacy=info=>{
+  const rows=organizationDiplomacyRows(selected,visiblePoliticalLinks(state),visibleForeignPoliticalLinks(state),lang,id=>n(FACTIONS[id]?.short),(month,year)=>campaignDate(month,year,lang));
+  if(!rows.length)return;
+  const details=document.createElement('details'),summary=document.createElement('summary');details.className='help-list';summary.textContent=zh?'已知成员外交关系':'KNOWN MEMBER DIPLOMATIC TIES';details.append(summary);
+  const caution=document.createElement('p');caution.textContent=zh?'本方签署副本代表有效承诺；第三方消息只说明报告当时的情况，可能已经过时。':'Held signed copies are active commitments. Third-party reports describe their reported date and may be stale.';details.append(caution);
+  for(const row of rows){const line=document.createElement('p');line.textContent=`${row.label}: ${row.value}`;details.append(line)}
+  info.append(details);
+ };
  if(selected.type==='local_defensive'){
   const info=document.createElement('div');
   const memberName=id=>selected.memberNames?.[id]?.[zh?1:0]||id;
@@ -385,6 +393,7 @@ function renderOrganizationMapDetails(host){
   const info=document.createElement('div'),tradition=TRADITIONS[selected.tradition]?.name[zh?1:0]||selected.tradition||'';
   info.innerHTML=`<strong>${esc(selected.name||selected.id)}</strong><p>${zh?'文化共同体':'Cultural league'} · ${esc(tradition)}</p><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(n(FACTIONS[id]?.short)||id)).join(zh?'、':', ')}</p><p>${zh?'召集者':'Coordinator'}: ${esc(n(FACTIONS[selected.leader]?.short)||selected.leader)} · ${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'} ${selected.cohesion}/100 · ${zh?'公库':'Reserve'} ${selected.reserve}¤ · ${zh?'每季每国会费':'Quarterly dues'} ${selected.charter?.dues??1}¤</p>`:''}<p>${zh?'成员保留各自的领土、军队与外交权。':'Members retain separate territories, armies and diplomacy.'}</p>`;
   appendLeagueDossier(info,state.world?.culturalLeagues?.find(item=>item.id===selected.id));
+  appendKnownDiplomacy(info);
   box.append(info);
   if(selected.own){
    const council=document.createElement('div');council.innerHTML=culturalLeagueCouncilHtml(state,lang,id=>n(FACTIONS[id]?.short)||id,esc,selected.id);
@@ -398,11 +407,13 @@ function renderOrganizationMapDetails(host){
  if(selected.type==='commercial'){
   const info=document.createElement('div');info.innerHTML=`<strong>${esc(selected.name||selected.id)}</strong><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(n(FACTIONS[id]?.short)||id)).join(zh?'、':', ')}</p><p>${zh?'召集者':'Coordinator'}: ${esc(n(FACTIONS[selected.leader]?.short)||selected.leader)} · ${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}${selected.own?' · '+(zh?'本方成员':'member'):''}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'} ${selected.cohesion}/100 · ${zh?'公库':'Reserve'} ${selected.reserve}¤</p>`:''}<p>${zh?'成员各自保有领土、军队与外交权。':'Members keep their own territory, armies and diplomacy.'}</p>`;box.append(info);
   appendLeagueDossier(info,state.world?.commercialLeagues?.find(item=>item.id===selected.id));
+  appendKnownDiplomacy(info);
   if(selected.own){const league=state.world.commercialLeagues.find(item=>item.id===selected.id);for(const cargo of (league?.transfers||[]).slice(-3).reverse()){const p=document.createElement('p');const status=cargo.status==='transit'?(zh?`运输中，约余${cargo.remaining}个月`:`in transit, about ${cargo.remaining} months left`):cargo.status==='lost'?(zh?'断路后货物损失，买方货款退回':'cargo lost after blockage; buyer refunded'):(zh?'已抵达':'delivered');p.textContent=`${n(FACTIONS[cargo.from]?.short)||cargo.from} → ${n(FACTIONS[cargo.to]?.short)||cargo.to} · ${cargo.commodity?`${cargo.quantity} ${n(COMMODITIES[cargo.commodity]?.name)||cargo.commodity} / ${cargo.price}¤`:`${cargo.food} ${zh?'粮食':'food'} / ${cargo.price}¤`} · ${status}`;info.append(p)}}
   if(selected.own){const council=document.createElement('div');council.innerHTML=commercialLeagueCouncilHtml(state,lang,id=>n(FACTIONS[id]?.short)||id,esc,selected.id);council.querySelectorAll('[data-commercial-import-focus]').forEach(select=>select.onchange=()=>{const result=setCommercialImportFocus(state,select.dataset.commercialImportFocus,state.player,select.value);if(result.ok){renderHud();updateControl()}else{const status=document.createElement('p');status.textContent=zh?'无法更新采购重点。':'Cannot update import focus.';council.append(status)}});council.querySelectorAll('[data-commercial-motion]').forEach(button=>button.onclick=()=>{const kind=button.dataset.motionKind,id=button.dataset.commercialMotion;if(kind==='dissolution'&&!button.dataset.confirmed){button.dataset.confirmed='true';button.textContent=zh?'确认提出解散表决':'CONFIRM DISSOLUTION PROPOSAL';return}const target=kind==='admission'?[...council.querySelectorAll('select')].find(el=>el.id==='commercial-nominee-'+id)?.value:kind==='expulsion'?[...council.querySelectorAll('select')].find(el=>el.id==='commercial-expel-'+id)?.value:state.player;const quarterlyDues=kind==='dues'?Number([...council.querySelectorAll('select')].find(el=>el.id==='commercial-dues-'+id)?.value):null;const result=proposeCommercialLeagueMotion(state,id,state.player,kind,target,{quarterlyDues});if(result.ok){renderHud();updateControl()}else{const status=document.createElement('p');status.textContent=zh?'议案未能提出；请检查国库、成员资格和待表决事项。':'Cannot propose: check treasury, membership and pending ballot.';council.append(status)}});council.querySelectorAll('[data-commercial-arrears]').forEach(button=>button.onclick=()=>{if(settleCommercialLeagueArrears(state,button.dataset.commercialArrears,state.player).ok){renderHud();updateControl()}});box.append(council);const leave=document.createElement('button');leave.textContent=zh?'退出商业同盟':'LEAVE COMMERCIAL LEAGUE';leave.onclick=()=>{if(leaveCommercialLeague(state,selected.id,state.player).ok){renderHud();updateControl()}};box.append(leave)}
   host.append(box);return;
  }
  const info=document.createElement('div');info.innerHTML=`<strong>${esc(selected.name||selected.id)}</strong><p>${selected.type==='federal'?(zh?'外交联邦':'Diplomatic federation'):selected.type==='confederal'?(zh?'自治邦联':'Sovereign confederation'):selected.type==='political'?(zh?'政治联盟':'Political league'):selected.type==='offensive'?(zh?'进攻联军':'Offensive coalition'):(zh?'防御联盟':'Defensive coalition')}</p><p>${zh?'成员':'Members'}: ${selected.parties.map(id=>esc(n(FACTIONS[id]?.short)||id)).join(zh?'、':', ')}</p><p>${zh?'盟主':'Leader'}: ${esc(n(FACTIONS[selected.leader]?.short)||selected.leader)} · ${['political','confederal','federal'].includes(selected.type)?(zh?'外交议题':'Diplomatic focus'):selected.type==='offensive'?(zh?'战役目标':'Campaign target'):(zh?'共同威胁':'Shared threat')}: ${esc(n(FACTIONS[selected.target]?.short)||selected.target)}</p><p>${zh?'报告':'Report'}: ${esc(campaignDate(selected.month,selected.year,lang))}${selected.own?' · '+(zh?'本方成员':'member'):''}</p>${selected.own?`<p>${zh?'凝聚度':'Cohesion'}: ${selected.cohesion}/100 · ${zh?'各成员仍独立统治与调动军队':'Members retain independent government and armies'}${selected.type==='confederal'?` · ${zh?'公库':'Reserve'} ${esc(String(selected.reserve||0))}/60`:''}</p>`:''}`;box.append(info);
+ appendKnownDiplomacy(info);
   if(selected.own){
    const coalition=state.coalitions?.find(item=>item.id===selected.id),rows=coalitionDossierRows(coalition,state.player,lang,id=>n(FACTIONS[id]?.short)||id,(month,year)=>campaignDate(month,year,lang),index=>indexedCampaignDate(index,lang));
    if(rows){const details=document.createElement('details'),summary=document.createElement('summary');details.className='help-list';summary.textContent=zh?'联盟章程与成员承诺':'CHARTER & MEMBER PLEDGES';details.append(summary);for(const row of rows){const line=document.createElement('p');line.textContent=`${row.label}: ${row.value}`;details.append(line)}info.append(details)}
