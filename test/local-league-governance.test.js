@@ -4,7 +4,7 @@ import {newGame,tick,upgradeSave,region} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign} from '../local-campaign.js';
 import {localDiscoveryLevel,recordLocalDiscovery} from '../local-discovery.js';
-import {proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueEntity,observeLocalLeagues,knownLocalLeagues} from '../local-leagues.js';
+import {proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueEntity,observeLocalLeagues,knownLocalLeagues,leaveLocalLeague} from '../local-leagues.js';
 import {eligibleLocalLeagueAdmissionTargets,proposeLocalLeagueMotion,advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from '../local-league-governance.js';
 import {syncLocalLeagueAdmissionLetters,syncLocalLeagueMotionLetters,replyToLetter} from '../epistulae.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
@@ -17,6 +17,13 @@ function playerLeague(){
  assert.equal(proposeLocalLeague(state,state.player,['commagene','chalcis']).ok,true);
  for(let i=0;i<4;i++)tick(state);
  assert.equal(state.world.localLeagues[0].status,'active');
+ return state;
+}
+function fourMemberLeague(){
+ const state=playerLeague(),c=state.world.localLeagues[0];
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'admission','generated:armenia').ok,true);
+ for(let i=0;i<7;i++)tick(state);
+ assert.ok(c.members.includes('generated:armenia'));
  return state;
 }
 
@@ -159,6 +166,46 @@ test('majority can replace a leader and a two-thirds expulsion dissolves a three
  assert.equal(c.status,'dissolved');assert.equal(c.departures.at(-1).reason,'expelled_by_vote');
  assert.equal(localLeagueEntity(state,'chalcis').legalSovereign,'chalcis');
  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('a departed local coordinator is replaced provisionally and confirmed by member majority',()=>{
+ const state=fourMemberLeague(),c=state.world.localLeagues[0];
+ for(const id of ['chalcis','generated:armenia'])state.relations[[id,'commagene'].sort().join(':')]=100;
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'leadership','commagene').ok,true);
+ step(state,3,advanceLocalLeagueMotions);assert.equal(c.leader,'commagene');
+ assert.equal(leaveLocalLeague(state,c.id,'commagene').ok,true);
+ assert.equal(c.status,'active');assert.equal(c.leader,state.player,'the oldest remaining signatory acts until a vote');
+ assert.equal(c.actingLeader,true);assert.deepEqual(c.actingSince,{year:state.year,month:state.month});
+ assert.equal(knownLocalLeagues(state,state.player).find(row=>row.id===c.id).actingLeader,true);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ const forged=structuredClone(state);forged.world.localLeagues[0].actingSince.month=13;
+ assert.equal(validPlayableCampaign(forged),false,'an imported save cannot forge an impossible acting date');
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'leadership',state.player).ok,true);
+ step(state,3,advanceLocalLeagueMotions);
+ assert.equal(state.world.localLeagueMotions.at(-1).status,'passed');assert.equal(c.leader,state.player);
+ assert.equal(c.actingLeader,undefined);assert.equal(c.actingSince,undefined);
+ assert.equal(knownLocalLeagues(state,state.player).find(row=>row.id===c.id).actingLeader,false);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('autonomous members can request an acting-coordinator confirmation ballot',()=>{
+ const state=fourMemberLeague(),c=state.world.localLeagues[0];
+ for(const id of ['chalcis','generated:armenia'])state.relations[[id,'commagene'].sort().join(':')]=100;
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'leadership','commagene').ok,true);
+ step(state,3,advanceLocalLeagueMotions);assert.equal(leaveLocalLeague(state,c.id,'commagene').ok,true);
+ const refused=structuredClone(state);
+ for(const id of ['chalcis','generated:armenia'])refused.relations[[id,refused.player].sort().join(':')]=-80;
+ proposeLocalLeagueMotionsAI(refused,{autoplayPlayer:true});
+ step(refused,3,s=>advanceLocalLeagueMotions(s,{autoplayPlayer:true}));
+ assert.equal(refused.world.localLeagueMotions.at(-1).status,'rejected');
+ const attempts=refused.world.localLeagueMotions.length;
+ step(refused,1,s=>proposeLocalLeagueMotionsAI(s,{autoplayPlayer:true}));
+ assert.equal(refused.world.localLeagueMotions.length,attempts,'AI does not buy another ballot immediately after rejection');
+ proposeLocalLeagueMotionsAI(state,{autoplayPlayer:true});
+ const motion=state.world.localLeagueMotions.at(-1);
+ assert.equal(motion.kind,'leadership');assert.equal(motion.target,c.leader);
+ step(state,3,s=>advanceLocalLeagueMotions(s,{autoplayPlayer:true}));
+ assert.equal(motion.status,'passed');assert.equal(c.actingLeader,undefined);
 });
 
 test('an autonomous member can initiate dissolution when cohesion collapses',()=>{
