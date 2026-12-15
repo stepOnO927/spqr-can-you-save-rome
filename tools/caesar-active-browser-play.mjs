@@ -43,9 +43,13 @@ const adaptiveFront=process.env.SPQR_CAESAR_ADAPTIVE_FRONT==='1';
 // Re-target from map ownership alone, independently of the cautious supply
 // rule that can suspend every attack as soon as national food turns negative.
 const visibleFront=process.env.SPQR_CAESAR_VISIBLE_FRONT==='1';
+const continueItalianFront=process.env.SPQR_CAESAR_CONTINUE_ITALIAN_FRONT==='1';
 assert.ok(!(northDefense&&westDefense),'Choose one VIII Legion route');
 assert.ok(!italianLinkUp||northDefense,'Italian link-up requires VIII to march toward Ariminum');
 const allowReinforcement=process.env.SPQR_CAESAR_NO_REINFORCE!=='1';
+const reinforcementLimit=Number(process.env.SPQR_CAESAR_REINFORCEMENT_LIMIT||99);
+assert.ok(Number.isInteger(reinforcementLimit)&&reinforcementLimit>=0&&reinforcementLimit<=99);
+const canReinforce=()=>allowReinforcement&&actions.filter(item=>item.action==='reinforce').length<reinforcementLimit;
 const foodBuildingLimit=Number(process.env.SPQR_CAESAR_FOOD_BUILDINGS||3);
 const workshopLimit=Number(process.env.SPQR_CAESAR_WORKSHOPS||3);
 assert.ok(Number.isInteger(foodBuildingLimit)&&foodBuildingLimit>=1&&foodBuildingLimit<=3);
@@ -156,6 +160,18 @@ const choose=async(id,month)=>{
   else if(location==='Arretium'&&await visibleController('t014')==='Caesar')next=['t014','Spoletium'];
   else if(location==='Ostia'&&rome!=='Caesar')next=['roma','Roma'];
  }
+ if(continueItalianFront&&id==='xiii'&&await visibleController('roma')==='Caesar'&&['Roma','Ostia','Arretium','Spoletium','Tibur','Praeneste','Tarracina','Capua','Perusia','Ancona'].includes(location)){
+  next=null;
+  // Extend the operational route using only map ownership and destinations
+  // the player's order picker actually permits. No enemy troop data is read.
+  for(const site of [['t014','Spoletium'],['t011','Arretium'],['t017','Tibur'],['t018','Praeneste'],['t019','Tarracina'],['t012','Perusia'],['t013','Ancona'],['t021','Capua']]){
+   if(site[1]===location)continue;
+   const option=select.locator(`option[value="${site[0]}"]`);
+   if(!await option.count()||await option.isDisabled())continue;
+   const owner=await visibleController(site[0]);
+   if(owner&&owner!=='Caesar'){next=site;break}
+  }
+ }
  if(!next)return;
  const [target,name]=next,option=select.locator(`option[value="${target}"]`);
  if(!await option.count()||await option.isDisabled())return;
@@ -177,7 +193,7 @@ const choose=async(id,month)=>{
   actions.push({month,id,from:location,target,threat,action:'hold-for-supply',operationalSupply,nationalFood});
   return;
  }
- if(allowReinforcement&&(men<3000||morale<40)&&(!reinforced.has(key)&&men<7000)){
+ if(canReinforce()&&(men<3000||morale<40)&&(!reinforced.has(key)&&men<7000)){
   await page.locator('#screen-reinforce').click();
   if(!await screen.count()){reinforced.add(key);actions.push({month,id,from:location,target,threat,action:'reinforce'});return}
  }
@@ -190,7 +206,7 @@ const choose=async(id,month)=>{
  if(!scouted.has(key)&&await page.locator('#screen-scouts').isEnabled()){
   await page.locator('#screen-scouts').click();scouted.add(key);actions.push({month,id,from:location,target,threat,action:'scouts'});return;
  }
- if(allowReinforcement&&!reinforced.has(key)&&men<7000){
+ if(canReinforce()&&!reinforced.has(key)&&men<7000){
   await page.locator('#screen-reinforce').click();
   if(!await screen.count()){reinforced.add(key);actions.push({month,id,from:location,target,threat,action:'reinforce'});return}
  }
@@ -473,7 +489,7 @@ try{
  if(cashInvestment)assert.ok(actions.some(action=>action.action==='build-workshop'),'cash-investment path must build a working workshop');
  if(policyIdea){assert.ok(actions.some(action=>action.action==='research-idea'),'the policy path must issue a paid research order');assert.ok(actions.some(action=>action.action==='adopt-idea'),'the policy path must issue an adoption order');assert.ok(snapshots.some(snapshot=>snapshot.activeIdeas.includes(policyIdea)),'the researched policy must actually become active in the saved campaign')}
  const actionCounts=Object.fromEntries([...new Set(actions.map(item=>item.action))].map(kind=>[kind,actions.filter(item=>item.action===kind).length]));
- const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,visibleFront,recoverFleets,reserveAdriatic,proposeSettlement,endOnVictory,openingTempo,easternCorridor,italianLinkUp,earlyItalianReinforced,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
+ const summary={requestedMonths:months,actualMonths,terminal,testSeed,policyIdea,foodInvestment,cashInvestment,fiscal,rearBuild,northDefense,westDefense,adaptiveFront,visibleFront,continueItalianFront,recoverFleets,reserveAdriatic,proposeSettlement,endOnVictory,openingTempo,easternCorridor,italianLinkUp,earlyItalianReinforced,foodBuildingLimit:foodInvestment?foodBuildingLimit:0,workshopLimit:cashInvestment?workshopLimit:0,allowReinforcement,reinforcementLimit,garrisonRome:process.env.SPQR_CAESAR_GARRISON_ROME==='1',snapshots,finalSummary,actionCounts,actions:process.env.SPQR_ACTIVE_VERBOSE==='1'?actions:actions.slice(-8),totalActions:actions.length,profileCoins:profileReloaded.coins,debrief,errors,missing};
  await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2));
  console.log(JSON.stringify(summary,null,2));
 }catch(error){
