@@ -219,3 +219,7 @@ The [French Ministry of Culture](https://archeologie.culture.gouv.fr/archeo-sous
 
 The [five-site metal source ledger](../docs/remaining-metal-resource-ledger-2026-12-14.md) records regional support for the three Iberian tags, a Gaul relocation and the unresolved Tigranocerta mine.
 The Gaul mine was subsequently moved from Vesontio to Bibracte using [Bibracte museum evidence](https://bo.bibracte.fr/sites/default/files/media/PREAC%202023_visite_mus%C3%A9e.pdf#page=3) for two small mining features. Bibracte still supplies timber; the specific metal and exact 49 BCE output remain uncertain. [Relocation and play record](../docs/bibracte-metal-timber-relocation-2026-12-14.md). [Khudanyan's Aghdznikh/Arzanene study](https://arar.sci.am/Content/39588/file_0.pdf#page=12) supports ancient regional metal extraction, but Tigranocerta's exact mine and activity in 49 BCE remain unverified.
+
+### Close-relief display, 15 December 2026
+
+At local zoom the same modern DEM now uses a continuous ochre color key. It is a visual treatment, not a reconstruction of ancient ground cover. The lower-resolution regional Alps keep the older higher-contrast key, and the Nile Delta retains its narrow 0–50 m ramp. The GSHHG coast and historical overlays did not change. [Fixed-camera visual audit](../docs/atlas-close-ochre-relief-2026-12-15.md).

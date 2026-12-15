@@ -33,15 +33,16 @@ const rosetta=rivers.features.find(feature=>feature.properties.name==='Rosetta B
 const damietta=rivers.features.find(feature=>feature.properties.name==='Damietta Branch').geometry.coordinates;
 const nileDelta={type:'Feature',properties:{name:'Nile Delta (approximate)'},geometry:{type:'Polygon',coordinates:[[...rosetta,...damietta.slice().reverse(),rosetta[0]]]}};
 
-// Close cameras use a restrained hypsometric atlas key. Narrow transitions
-// delineate broad modern elevation classes instead of blending each DEM pixel
-// into a fuzzy green relief wash. The high summits return to pale stone.
-const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#eee4cc',0,'#eee4cc',200,'#eee4cc',260,'#e6ddc0',500,'#e6ddc0',560,'#c9c8aa',900,'#c9c8aa',960,'#a6aa94',1400,'#a6aa94',1460,'#8c917d',2000,'#8c917d',2060,'#c9c1aa',3000,'#c9c1aa'];
+// At close range a continuous ochre elevation key keeps ridges legible
+// without the artificial bands that appeared in the old stepped palette.
+// The regional key remains distinct: its stronger high-altitude contrast
+// reads better at the lower-resolution Alpine overview camera.
+const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#efe1c4',0,'#efe1c4',200,'#e8d9b8',500,'#d8c4a0',900,'#c0a985',1400,'#a18d6e',2000,'#8e806e',3000,'#c6c0ad'];
 const localElevationPalette=closeElevationPalette;
 // Around the Nile Delta the local DEM changes mostly within 0–50 m. Use
 // narrower earth-tone intervals there so real low relief remains legible.
 const egyptElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8ddb9',0,'#e3d9b6',10,'#dfd0aa',25,'#d7c399',50,'#cbb288',100,'#bea178',300,'#aa8d6c',700,'#887866',1200,'#69796f',1800,'#8b9384',2600,'#b9b8a5',3500,'#e4dfcc'];
-const regionalElevationPalette=closeElevationPalette;
+const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#eee4cc',0,'#eee4cc',200,'#eee4cc',260,'#e6ddc0',500,'#e6ddc0',560,'#c9c8aa',900,'#c9c8aa',960,'#a6aa94',1400,'#a6aa94',1460,'#8c917d',2000,'#8c917d',2060,'#c9c1aa',3000,'#c9c1aa'];
 const terrainAttribution='Elevation: Mapzen Terrain Tiles; EU-funded Copernicus EU-DEM; NOAA NCEI ETOPO1; USGS SRTM and GMTED2010';
 const euHydroAttribution="Modern Po, Tiber, Arno and Garda: European Union's Copernicus Land Monitoring Service information, EU-Hydro v1.3, DOI 10.2909/393359a7-7ebd-4a52-80ac-1a18d5f3db9c; adapted crops";
 
@@ -104,7 +105,7 @@ export const physicalStyle={
  },
  layers:[
   {id:'sea',type:'background',paint:{'background-color':'#2b626d'}},
-  {id:'land-base',type:'fill',source:'land',paint:{'fill-color':'#d4d0ae','fill-opacity':1}},
+  {id:'land-base',type:'fill',source:'land',paint:{'fill-color':'#efe1c4','fill-opacity':1}},
   // The Natural Earth overview shade already conveys relief at campaign scale.
   // A second low-resolution DEM color wash made the land look wrinkled and blurred.
   {id:'land-elevation',type:'color-relief',source:'elevation',maxzoom:6.5,paint:{'color-relief-opacity':0,'color-relief-color':regionalElevationPalette}},
