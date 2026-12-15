@@ -39,25 +39,31 @@ const journal=[],snapshots=[],seen=new Set(),grainDeliveries=[],corridor=['cisal
 const settlementAudit=[];
 let peakIrrigation=0,peakWorkshops=0,everHeldOstia=region(s,'t016').owner==='caesar';
 let heldRome=false,westernRouteComplete=false;
-let mainArmyId='xiii';
+let mainArmyId='xiii',frontierTarget=null,corridorComplete=false;
 const record=(label,result)=>{if(result?.ok)journal.push(`${s.year}/${s.month} ${label}`);return !!result?.ok};
 // Territory control is public on the political map. Reposition across held
 // land when a western pocket has no hostile neighbor, without inspecting
 // concealed enemy armies or their exact strength.
-function westernFrontierStep(unit){
- const queue=[{id:unit.region,first:null}],seen=new Set([unit.region]);
- for(let at=0;at<queue.length;at++){
-  const current=queue[at];
-  for(const edge of adjacent(current.id,s).filter(link=>!link.sea)){
-   const site=region(s,edge.to);
-   if(!site||seen.has(site.id))continue;
-   const first=current.first||site.id;
-   if(site.owner==='senate')return region(s,first);
-   if(site.owner!=='caesar')continue;
-   seen.add(site.id);queue.push({id:site.id,first});
+function westernFrontierStep(unit,preferredTarget=null){
+ const find=target=>{
+  const queue=[{id:unit.region,first:null}],seen=new Set([unit.region]);
+  for(let at=0;at<queue.length;at++){
+   const current=queue[at];
+   for(const edge of adjacent(current.id,s).filter(link=>!link.sea)){
+    const site=region(s,edge.to);
+    if(!site||seen.has(site.id))continue;
+    const first=current.first||site.id;
+    if(site.owner==='senate'){
+     if(!target||site.id===target)return {step:first,target:site.id};
+     continue;
+    }
+    if(site.owner!=='caesar')continue;
+    seen.add(site.id);queue.push({id:site.id,first});
+   }
   }
- }
- return null;
+  return null;
+ };
+ return preferredTarget?find(preferredTarget)||find(null):find(null);
 }
 assert.equal(record('reserve Adriatic fleet',reserveFleet(s,'caesar','caesar-adriatic')),true);
 for(const unit of s.armies.filter(a=>a.owner==='caesar'&&a.id!=='xiii'&&!(a.id==='viii'&&(secondFront||supportItaly||westernCampaign))))record(`hold ${unit.id}`,holdPosition(s,unit.id));
@@ -185,12 +191,18 @@ for(let month=1;month<months&&!s.achievementState.finalized;month++){
  }
  if(ready&&region(s,legion.region)?.owner==='caesar'){
   if(secureRome&&legion.region==='roma'&&region(s,'roma').owner==='caesar'&&legion.stance!=='hold')record('XIII secures Rome',holdPosition(s,legion.id));
+  if(followThrough&&legion.region===corridor.at(-1))corridorComplete=true;
   const index=corridor.indexOf(legion.region),recoveryRoute=['narbo','t049','cisalpine','italiaN','t013','t012','t014','roma'],recoveryIndex=recoveryRoute.indexOf(legion.region);
-  const routeNext=index>=0&&index<corridor.length-1?corridor[index+1]:responsiveCommand&&recoveryIndex>=0&&recoveryIndex<recoveryRoute.length-1?recoveryRoute[recoveryIndex+1]:null;
+  const routeNext=corridorComplete?null:index>=0&&index<corridor.length-1?corridor[index+1]:responsiveCommand&&recoveryIndex>=0&&recoveryIndex<recoveryRoute.length-1?recoveryRoute[recoveryIndex+1]:null;
   const romeNeedsGarrison=region(s,'roma').owner!=='caesar'||!s.armies.some(a=>a.owner==='caesar'&&a.id!==legion.id&&a.region==='roma');
   const northernRoute=['roma','t014','t012'],northernIndex=northernRoute.indexOf(legion.region);
   const counterattack=defendNorthernCorridor&&heldRome&&region(s,'roma').owner==='caesar'&&northernIndex>=0;
-  const successorFront=responsiveCommand&&mainArmyId!=='xiii'?westernFrontierStep(legion)?.id:null;
+  // Once a planned Italian corridor ends, continue toward the nearest public
+  // hostile frontier instead of parking the main command for years.
+  const frontier=(responsiveCommand&&mainArmyId!=='xiii'||followThrough&&!routeNext)?westernFrontierStep(legion,frontierTarget):null;
+  if(frontier&&frontier.target!==frontierTarget)journal.push(`${s.year}/${s.month} public frontier target ${frontier.target}`);
+  if(frontier)frontierTarget=frontier.target;
+  const successorFront=frontier?.step;
   const next=secureRome&&legion.region==='roma'&&region(s,'roma').owner==='caesar'?null:counterattack?(northernRoute[northernIndex+1]||null):(legion.region==='t016'&&romeNeedsGarrison&&!followThrough?'roma':legion.region==='roma'&&region(s,'t016').owner==='caesar'&&!followThrough?null:routeNext||successorFront);
   if(next&&previewMarch(s,legion.id,next).ok){
    const target=region(s,next),intel=target.owner!=='caesar'?assessment(s,legion.id,next):null,report=intel?.report;
