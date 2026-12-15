@@ -48,6 +48,7 @@ test('member majority admits a consenting autonomous court after real votes and 
 test('an AI league invites a player city by mailbox and respects refusal or accepted reply',()=>{
  const state=prepared();startLocalCampaign(state,'massilia');state.seed=1;
  for(const x of ['generated:narbo','bibracte','generated:hispaniaN'])for(const y of ['generated:narbo','bibracte','generated:hispaniaN','massilia'])if(x!==y)state.relations[[x,y].sort().join(':')]=80;
+ recordLocalDiscovery(state,'generated:narbo','generated:hispaniaN',3,'local_court_scout');
  assert.equal(proposeLocalLeague(state,'generated:narbo',['bibracte','generated:hispaniaN']).ok,true);
  step(state,4,advanceLocalLeagueOffers);
  const c=state.world.localLeagues[0];assert.equal(c.status,'active');

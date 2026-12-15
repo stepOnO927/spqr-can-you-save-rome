@@ -2,7 +2,7 @@ import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus,militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
-import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {reportedControl,observeLocalCourtControl} from './control-intelligence.js?v=world-main-merge-1';
 import {localDiscoveryLevel,localRulerKnown,localCourtKnowsPeer,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
@@ -198,12 +198,6 @@ const localCityRouteOpen=(state,city,peer,planning=false)=>{
   const owner=planning?(id===city.theater?state.regions.find(region=>region.id===id)?.owner:reportedControl(state,city.id,id)?.owner??null):undefined;
   return nonMilitaryAccessStatus(state,city.id,id,owner,'commercial').allowed;
  });
-};
-export const observeLocalCourtControl=(state,city,theater,source)=>{
- const region=state.regions.find(item=>item.id===theater);
- if(!region)return;
- state.controlKnowledge||={};state.controlKnowledge[city.id]||={};
- state.controlKnowledge[city.id][theater]={owner:region.owner,year:state.year,month:state.month,source};
 };
 // A host army in its own theater, an invited garrison and a neutral visiting
 // force are not automatically attacking an autonomous community at one point

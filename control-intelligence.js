@@ -49,6 +49,16 @@ export function reportedControl(s,viewer,id){
  return isDeliveredReport(s,report)?report:null;
 }
 
+// A returned local court scout or envoy carries a dated observation for that
+// court alone. It does not refresh faction or player reports.
+export function observeLocalCourtControl(s,city,theater,source){
+ const region=s.regions.find(item=>item.id===theater);
+ if(!city?.id||!region)return false;
+ s.controlKnowledge||={};s.controlKnowledge[city.id]||={};
+ s.controlKnowledge[city.id][theater]={owner:region.owner,year:s.year,month:s.month,source};
+ return true;
+}
+
 // The force arriving at a theater can observe its controller, even when the
 // location is outside the observer's normal monthly frontier observation.
 export function observeArrival(s,viewer,id){

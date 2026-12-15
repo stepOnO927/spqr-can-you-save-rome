@@ -1,7 +1,8 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
-import {autonomousCourtCanPlan,observeLocalCourtControl} from './local-polities.js';
+import {autonomousCourtCanPlan} from './local-polities.js';
+import {observeLocalCourtControl} from './control-intelligence.js?v=world-main-merge-1';
 
 const now=s=>s.year*12+s.month;
 const court=(s,id)=>s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===id);
