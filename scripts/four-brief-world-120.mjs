@@ -67,7 +67,7 @@ function roman(mode,seed){
  assert.equal(openingPolities.length,s.world.localGeneration.count);
  checkRouteGraph(s);seriousFindingFree(s);
  let maxFactions=openingFactions.length,ownerChanges=0,peakTickMs=0,totalTickMs=0;
- const leagueRosters=new Map(),siegeTargets=new Set();
+ const leagueRosters=new Map(),siegeTargets=new Set(),leagueSiegeExposure=[];
  const activityPeaks=Object.fromEntries(Object.keys(worldActivity(s)).map(key=>[key,0]));
  for(let month=1;month<=120;month++){
   const before=date(s),start=performance.now();tick(s,{autoplayPlayer:true});const elapsed=performance.now()-start;peakTickMs=Math.max(peakTickMs,elapsed);totalTickMs+=elapsed;
@@ -86,7 +86,11 @@ function roman(mode,seed){
    assert.equal(site?.controller,id,`${id} stayed in a league after losing local control`);
    assert.equal(site?.legalSovereign,id,`${id} stayed in a league after losing local title`);
   }
-  for(const site of entities(s))if(site.siege)siegeTargets.add(site.id);
+  for(const site of entities(s))if(site.siege){
+   siegeTargets.add(site.id);
+   const league=(s.world.localLeagues||[]).find(row=>row.status==='active'&&row.members.includes(site.id));
+   if(league&&leagueSiegeExposure.length<8)leagueSiegeExposure.push({date:date(s),target:site.id,actor:site.siege.actor,reserve:league.reserve,aid:site.siege.defenseAidFrom,peers:league.members.filter(id=>id!==site.id).map(id=>{const peer=entities(s).find(row=>row.id===id);return {id,food:peer?.food,militia:peer?.militia,controller:peer?.controller,siege:!!peer?.siege}})});
+  }
   for(const [actor,plan] of Object.entries(s.world.multipolarPlans||{})){if(plan.opportunities)courtReviews.add(actor);if(plan.lastAction)actions.add(plan.lastAction.kind)}
   for(const [key,value] of Object.entries(worldActivity(s)))activityPeaks[key]=Math.max(activityPeaks[key],value);
   seriousFindingFree(s);
@@ -115,7 +119,7 @@ function roman(mode,seed){
  const activityGains=Object.fromEntries(Object.entries(activityPeaks).map(([key,peak])=>[key,peak-openingActivity[key]]));
  return {mode,seed,months:120,generatedPolities:openingPolities.length,openingFactions:openingFactions.length,maxFactions,
   villages:openingVillagePopulation.size,changedVillages,ownerChanges,courtsReviewed:courtReviews.size,strategicActions:[...actions].sort(),
-  openingActivity,activityPeaks,activityGains,organizationOutcomes,commercialLeagueEvidence,localLeagueEvidence,leagueRosters:[...leagueRosters],siegeTargets:[...siegeTargets],averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
+  openingActivity,activityPeaks,activityGains,organizationOutcomes,commercialLeagueEvidence,localLeagueEvidence,leagueRosters:[...leagueRosters],siegeTargets:[...siegeTargets],leagueSiegeExposure,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
 }
 
 function han(seed){
@@ -152,7 +156,7 @@ assert.ok(organicLeague.commercialLeagueEvidence.deliveredCargo>0,'the AI commer
 assert.ok(organicLeague.commercialLeagueEvidence.passedMotions>0,'the AI commercial league passed no council motion');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.formed>0),'no local court formed a league in the long campaigns');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.duesCollected>0),'no local league collected real quarterly dues');
-console.error('LOCAL_LEAGUE_WORLD_EVIDENCE',JSON.stringify(report.roman.map(row=>({mode:row.mode,seed:row.seed,leagues:row.localLeagueEvidence,scouts:row.activityPeaks.autonomousCourtReports,contacts:row.activityPeaks.autonomousCourtContacts,rosters:row.leagueRosters,sieges:row.siegeTargets}))));
+console.error('LOCAL_LEAGUE_WORLD_EVIDENCE',JSON.stringify(report.roman.map(row=>({mode:row.mode,seed:row.seed,leagues:row.localLeagueEvidence,scouts:row.activityPeaks.autonomousCourtReports,contacts:row.activityPeaks.autonomousCourtContacts,rosters:row.leagueRosters,sieges:row.siegeTargets,exposure:row.leagueSiegeExposure}))));
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.fundedSiegeAid>0),'no local league funded a real siege transfer');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.passedMotions>0),'no local league amended its charter in the long campaigns');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.renewedTerms>0),'no local league renewed its term in the long campaigns');
