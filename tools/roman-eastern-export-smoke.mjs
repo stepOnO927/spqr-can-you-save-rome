@@ -30,14 +30,14 @@ try{
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));return shipment.id;
  });
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-tab="east"]').click();
- assert.match(await page.locator('.inspector').innerText(),/Your cargo received by Parthian brokers.*Copper × 3/s);
+ assert.match(await page.locator('.inspector').innerText(),/Your cargo received by Parthian brokers.*Copper × 3/si);
  await page.evaluate(()=>document.querySelector('#save').click());
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.hanWorld.bridge.romanExports[shipmentId].quantity,3);
  assert.equal(saved.markets.regions.parthia.goods.copper.stock,0);
  assert.equal(saved.world.hanWorld.state.tradeMarkets.regions.ctesiphon.goods.copper.stock,3);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-slot="load"]').click();await page.locator('[data-tab="east"]').click();
- assert.match(await page.locator('.inspector').innerText(),/Your cargo received by Parthian brokers.*Copper × 3/s);
+ assert.match(await page.locator('.inspector').innerText(),/Your cargo received by Parthian brokers.*Copper × 3/si);
  await page.locator('#lang').click();
  assert.match(await page.locator('.inspector').innerText(),/经安息商人转售的本方货物.*铜 × 3/s);
  assert.deepEqual(errors,[]);
