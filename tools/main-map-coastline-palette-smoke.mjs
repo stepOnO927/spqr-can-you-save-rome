@@ -8,7 +8,7 @@ const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs','main
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
- for(const [language,width] of [['en',1440],['zh',390]]){
+ for(const [language,width] of [['en',1440],['zh',390],['en',320]]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')errors.push(`${response.status()} ${response.url()}`)});
@@ -34,14 +34,23 @@ try{
    assert.equal(state.relief,mode==='political'?'.63':'.55');
    if(mode==='political'){assert.match(state.reliefFilter,/contrast\(1\.35\)/);assert.ok(state.wash.some(value=>Number(value)===.3))}
    assert.match(state.title,language==='zh'?/作战地图/:/Grand campaign operational map/);
-   return state;
+   const cartouche=await page.locator('.map-cartouche').evaluate(element=>({label:element.getAttribute('aria-label'),distance:element.querySelector('.map-distance b')?.textContent,width:element.querySelector('.map-distance i')?.getBoundingClientRect().width,declaredWidth:parseFloat(element.querySelector('.map-distance i')?.style.width),sea:!!element.querySelector('.map-key-sea'),land:!!element.querySelector('.map-key-land')}));
+   assert.match(cartouche.label,language==='zh'?/北在上.*约\d+公里.*蓝色为海/:/north is up.*Approximate scale \d+ kilometres.*Blue is sea/);
+   assert.ok(cartouche.width>=25&&cartouche.width<=120,`map scale bar width ${cartouche.width}`);
+   assert.ok(Math.abs(cartouche.width-cartouche.declaredWidth)<1.5,`map scale bar was clipped: ${cartouche.declaredWidth} declared, ${cartouche.width} rendered`);
+   assert.ok(cartouche.sea&&cartouche.land);
+   const overlap=await page.evaluate(()=>{const a=document.querySelector('.map-cartouche').getBoundingClientRect(),b=document.querySelector('.map-tools').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>0&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>0});
+   assert.equal(overlap,false,'map cartouche covers map mode or zoom controls');
+   const obscuredCaptions=await page.evaluate(()=>{const card=document.querySelector('.map-cartouche').getBoundingClientRect();return [...document.querySelectorAll('.grand-place text')].filter(text=>getComputedStyle(text).display!=='none').filter(text=>{const box=text.getBoundingClientRect();return Math.min(box.right,card.right)-Math.max(box.left,card.left)>1&&Math.min(box.bottom,card.bottom)-Math.max(box.top,card.top)>1}).map(text=>text.textContent)});
+   assert.deepEqual(obscuredCaptions,[],'settlement captions are visible beneath the map cartouche');
+   return {...state,cartouche};
   };
   const overview=await check('political');
   await page.screenshot({path:resolve(output,`${language}-${width}-political-overview.png`)});
   await page.locator('#terrain-map').click();await check('terrain');
   await page.screenshot({path:resolve(output,`${language}-${width}-terrain-overview.png`)});
   await page.locator('#zoom-in').click();await page.locator('#zoom-in').click();
-  const closer=await check('terrain');assert.notEqual(closer.view,overview.view);
+  const closer=await check('terrain');assert.notEqual(closer.view,overview.view);assert.ok(closer.cartouche.distance!==overview.cartouche.distance||closer.cartouche.width>overview.cartouche.width*1.2);
   await page.screenshot({path:resolve(output,`${language}-${width}-terrain-closer.png`)});
   await page.locator('#political').click();await check('political');
   await page.screenshot({path:resolve(output,`${language}-${width}-political-closer.png`)});

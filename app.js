@@ -82,6 +82,18 @@ function status(a){return a.trainingRemaining?(lang==='zh'?'训练中':'Training
 
 function mapSvg(){const a=army(state,selectedArmy);return drawMap(state,{selectedRegion,selectedArmy,mode:mapMode,lang,view,reachable:ordering&&a?adjacent(a.region,state).map(x=>x.to):[],recentChanges:(state.campaignEvents||[]).filter(e=>e.type==='control'&&e.year===state.year&&e.month===state.month).map(e=>e.regionId),banner:loadProfile().banner})}
 
+function mapCartouche(){
+ if(!state.grandMap)return '';
+ const box=document.querySelector('.map-wrap')?.getBoundingClientRect(),scale=Math.min((box?.width||1)/view[2],(box?.height||1)/view[3]);
+ const latitude=55-(view[1]+view[3]/2)*31/650;
+ const pxPerKm=scale*1200/(62*111.2*Math.cos(latitude*Math.PI/180));
+ const narrow=window.innerWidth<=700,target=narrow?60:82,limit=narrow?70:115,steps=[25,50,100,200,250,500,1000,2000];
+ const fitting=steps.filter(km=>Math.round(km*pxPerKm)<=limit);
+ const distance=(fitting.length?fitting:steps).reduce((best,next)=>Math.abs(next*pxPerKm-target)<Math.abs(best*pxPerKm-target)?next:best);
+ const width=Math.round(distance*pxPerKm),zh=lang==='zh';
+ return `<div class="map-cartouche" aria-label="${zh?`地图方向：北在上。比例尺约${distance}公里。蓝色为海，浅色为陆地。`:`Map orientation: north is up. Approximate scale ${distance} kilometres. Blue is sea; pale color is land.`}"><span class="map-compass" aria-hidden="true"><b>${zh?'北':'N'}</b><i></i></span><div class="map-cartouche-body"><div class="map-key"><span><i class="map-key-sea"></i>${zh?'海':'SEA'}</span><span><i class="map-key-land"></i>${zh?'陆':'LAND'}</span></div><div class="map-distance"><i style="width:${width}px"></i><b>${zh?'约 ': '≈ '}${distance} km</b></div></div></div>`;
+}
+
 function stat(k,value){return `<div class="stat"><small>${t(k)}</small><strong>${value}</strong></div>`}
 function socialDetails(r){
  if(!state.grandMap)return '';
@@ -184,7 +196,7 @@ function render(){
     }
   }
   const a=army(state,selectedArmy),destinations=ordering&&a?adjacent(a.region,state).map(x=>region(state,x.to)):[];
-  document.querySelector('.map-wrap').insertAdjacentHTML('beforeend',`<div class="map-tools"><button id="political" class="${mapMode==='political'?'active':''}">${t('political')}</button><button id="terrain-map" class="${mapMode==='terrain'?'active':''}">${t('terrainMap')}</button><button id="zoom-in">+</button><button id="zoom-out">−</button></div>${ordering?`<div class="march-prompt">${t('target')} <label>${t('chooseDestination')} <select id="march-destination"><option value="">—</option>${destinations.map(r=>`<option value="${r.id}">${esc(n(r.name))}</option>`).join('')}</select></label> <button id="cancel-march">${t('cancel')}</button>${state.grandMap?`<small class="march-key"><span class="march-key-land">${lang==='zh'?'陆路':'Land'}</span><span class="march-key-sea">${lang==='zh'?'海路（需运输船）':'Sea (requires transports)'}</span></small>`:''}</div>`:''}<div class="map-attribution">${t(state.grandMap?'mapNote':'legacyMapNote')}</div>`);
+  document.querySelector('.map-wrap').insertAdjacentHTML('beforeend',`<div class="map-tools"><button id="political" class="${mapMode==='political'?'active':''}">${t('political')}</button><button id="terrain-map" class="${mapMode==='terrain'?'active':''}">${t('terrainMap')}</button><button id="zoom-in">+</button><button id="zoom-out">−</button></div>${mapCartouche()}${ordering?`<div class="march-prompt">${t('target')} <label>${t('chooseDestination')} <select id="march-destination"><option value="">—</option>${destinations.map(r=>`<option value="${r.id}">${esc(n(r.name))}</option>`).join('')}</select></label> <button id="cancel-march">${t('cancel')}</button>${state.grandMap?`<small class="march-key"><span class="march-key-land">${lang==='zh'?'陆路':'Land'}</span><span class="march-key-sea">${lang==='zh'?'海路（需运输船）':'Sea (requires transports)'}</span></small>`:''}</div>`:''}<div class="map-attribution">${t(state.grandMap?'mapNote':'legacyMapNote')}</div>`);
   if(state.grandMap&&view[2]<GRAND_MAP_WIDTH-20){
     const east=document.createElement('button');east.id='map-east';
     east.textContent=view[0]>(GRAND_MAP_WIDTH-view[2])/2?(lang==='zh'?'← 西部':'← WEST'):(lang==='zh'?'东部 →':'EAST →');

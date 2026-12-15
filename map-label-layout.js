@@ -4,7 +4,7 @@ let cachedLandMask=null;
 // Text beneath the persistent controls and source credit is only half visible.
 // Keep the settlement marker selectable while removing an obscured caption.
 export function avoidGrandPlaceObstructions(svg){
- const overlays=[...document.querySelectorAll('.map-toolbar,.map-wrap .map-attribution,.map-wrap .map-tools')]
+ const overlays=[...document.querySelectorAll('.map-toolbar,.map-wrap .map-attribution,.map-wrap .map-tools,.map-wrap .map-cartouche')]
   .filter(element=>getComputedStyle(element).display!=='none')
   .map(element=>element.getBoundingClientRect())
   .filter(box=>box.width&&box.height);
