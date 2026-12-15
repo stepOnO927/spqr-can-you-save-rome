@@ -1,5 +1,5 @@
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
-import {discoverFrontierLocalities,discoverLocalEntitiesInTheater} from './local-discovery.js?v=world-main-merge-1';
+import {discoverFrontierLocalities,discoverLocalEntitiesInTheater,localDiscoveryLevel,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 
 // Opening control is common campaign knowledge, not a reconstruction of the
@@ -87,7 +87,10 @@ export function advanceControlScouts(s){
    op.status='complete';
    // Do not overwrite more recent frontier intelligence or current own control.
    if(r?.owner!==op.actor&&(!report||sealed.year*12+sealed.month>=report.year*12+report.month))s.controlKnowledge[op.actor][op.region]=sealed;
-   discoverLocalEntitiesInTheater(s,op.actor,op.region,3,'travelers');
+   // A theater report carries one local sighting, not a full census of every
+   // court, village and wilderness site in the area.
+   const sightings=(r?.localEntities||[]).map(entity=>({entity,level:entity.type==='wilderness'?1:entity.type==='village'?(localDiscoveryLevel(s,op.actor,entity.id)<2?2:3):3})).filter(({entity,level})=>localDiscoveryLevel(s,op.actor,entity.id)<level);
+   if(sightings.length){const {entity,level}=sightings[Math.floor(random(s)*sightings.length)];recordLocalDiscovery(s,op.actor,entity.id,level,'travelers')}
    if(op.actor===s.player)log(s,'A traveler control report arrived; it is unverified and may be outdated.','收到一份商旅控制报告；未经核实，且可能过时。');
   }
   delete op.sealed;op.resolvedYear=s.year;op.resolvedMonth=s.month;

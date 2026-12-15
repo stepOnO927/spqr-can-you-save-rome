@@ -12,7 +12,7 @@ for (const [from, to, kind] of ROUTES) {
   graph.get(to).push(from);
 }
 
-function supplyNetwork(state, owner) {
+export function supplyNetwork(state, owner) {
   const places = new Map(state.regions.map(region => [region.id, region]));
   const connected = new Set(state.regions.filter(region => region.owner === owner && region.administrativeStatus === 'integrated').map(region => region.id));
   const queue = [...connected];

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame} from '../engine.js';
 import {proposeAgreement} from '../agreements.js';
 import {planRoutes} from '../route-planner.js';
+import {estimateMarchEdge,MARCH_CONFIG} from '../march-geography.js';
 
 test('route planner distinguishes legal passage from trade and scoped army access', () => {
   const state = newGame('numidia');
@@ -49,6 +50,23 @@ test('expedition brief ties objective and staging to the real route and own stor
  assert.equal(route.brief.stops.reduce((sum,stop)=>sum+stop.months,0),route.months);
  assert.deepEqual(route.brief.politicalAccess.map(leg=>leg.theater),route.nodes.slice(1));
  assert.equal(route.brief.seaCost,route.seaCost);
+});
+
+test('expedition brief forecasts real march food without inventing a supply refill',()=>{
+ const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+ const first=planRoutes(state,army.id,'gaul').recommended;
+ const forecast=first.brief.marchSupply;
+ assert.equal(forecast.carryingCapacity,Math.ceil(army.men/1000*MARCH_CONFIG.provisionCapacityPerThousand));
+ assert.equal(forecast.carriedProvisions,army.provisions);
+ assert.deepEqual(forecast.legs.map(leg=>leg.theater),first.nodes.slice(1));
+ assert.equal(forecast.legs[0].food,estimateMarchEdge(state,army,first.nodes[0],first.nodes[1]).food);
+ assert.equal(forecast.projectedFood,forecast.legs.reduce((total,leg)=>total+(leg.food||0),0));
+ assert.equal(forecast.uncertainFood,false);
+ army.provisions=0;
+ const short=planRoutes(state,army.id,'gaul').recommended.brief;
+ assert.equal(short.marchSupply.carriedProvisions,0);
+ assert.ok(short.risk.some(item=>item.kind==='carried_provisions'&&item.theater===first.nodes[1]));
+ assert.equal(state.factions.caesar.food,newGame('caesar').factions.caesar.food,'a forecast must not spend faction food');
 });
 
 test('staging brief checks the army against current own capacity and recomputes after a change',()=>{

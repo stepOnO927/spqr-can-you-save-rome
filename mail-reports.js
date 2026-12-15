@@ -28,7 +28,7 @@ export function advanceMailReports(s){
  // A completed audience is a local record; a refusal is a delivered reply.
  // Silence and failed contact must not become invented correspondence.
  for(const meeting of s.meetings||[]){
-  if(meeting.actor!==s.player||meeting.resultMailId||meeting.resolvedYear!==s.year||meeting.resolvedMonth!==s.month||!['met','declined'].includes(meeting.status))continue;
+  if(meeting.source==='gathering'||meeting.actor!==s.player||meeting.resultMailId||meeting.resolvedYear!==s.year||meeting.resolvedMonth!==s.month||!['met','declined'].includes(meeting.status))continue;
   const met=meeting.status==='met',person=storedCorrespondentName(meeting.person,meeting.observedPersonName||meeting.personName),target=storedCorrespondentName(meeting.target,met?meeting.observedName:meeting.reportedName),place=s.regions.find(r=>r.id===meeting.location)?.name||['an unrecorded theater','未记录的战区'];
   const subject=met?['Personal audience held','个人会面已举行']:['Personal audience declined','个人会面请求遭拒'];
   const body=met?[`${person[0]} met ${target[0]} in ${place[0]}. The meeting records what was observed then; later circumstances may differ.`,`${person[1]}在${place[1]}与${target[1]}会面。会面记录只反映当时情况，之后可能发生变化。`]:[`The request addressed to ${target[0]} for an audience was declined.`,`寄给${target[1]}的个人会面请求遭到拒绝。`];

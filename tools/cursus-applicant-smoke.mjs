@@ -49,8 +49,8 @@ try{
  assert.match(await page.locator('.cursus-talent-person').first().innerText(),/APPLICATION REVIEW/);
  await page.setViewportSize({width:600,height:800});
  assert.equal(await page.locator('[data-cursus-zoom]').inputValue(),'80');
- const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
- assert.ok(overflow<=1,'600px campaign atlas must not cause page-wide horizontal scrolling: '+overflow);
+ const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth-window.innerWidth,boxes:['.mast','.identity','#border-policy','#social-network','#compact-menu','.selection','#command-detail','.brief'].map(selector=>{const el=document.querySelector(selector),rect=el?.getBoundingClientRect();return {selector,parent:el?.parentElement?.id||el?.parentElement?.className,display:el?getComputedStyle(el).display:null,right:rect?.right,client:el?.clientWidth,scroll:el?.scrollWidth}})}));
+ assert.ok(layout.overflow<=1,'600px campaign atlas must not cause page-wide horizontal scrolling: '+JSON.stringify(layout));
  assert.deepEqual(errors,[]);
  console.log('Applicant interview, month resolution, save/load and bilingual controls passed in cloud browser');
 }finally{await browser.close()}

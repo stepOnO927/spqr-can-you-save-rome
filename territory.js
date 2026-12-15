@@ -1,5 +1,6 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import historical from './historical-territories.js?v=world-main-merge-1';
+import {supplyNetwork} from './expedition-supply.js';
 
 // state.regions remains the only mutable territory registry. This module
 // enriches those records without maintaining a second ownership table.
@@ -25,11 +26,14 @@ export function territoryRecord(state, id) {
   const neighbors = ROUTES.filter(([a, b]) => a === id || b === id).map(([a, b, mode]) => ({id: a === id ? b : a, mode: mode || 'land'}));
   return {
     ...territory,
-    spatialReference: polygonIds.has(id)
+    spatialReference: polygonIds.has(id) && id !== 'picenum'
       ? {kind: 'historical_polygon', accuracy: 'approximate_realm_outline', featureIds: [...polygonIds.get(id)]}
       : {kind: 'theater_anchor', accuracy: 'boundary_unmapped', x: territory.x, y: territory.y},
     labelAnchor: {x: territory.x, y: territory.y},
     neighbors,
+    maritimeConnections: neighbors.filter(link => link.mode === 'sea').map(link => link.id),
+    supplyAccess: supplyNetwork(state, territory.owner).has(id),
+    integrationEligible: territory.administrativeStatus === 'occupied',
     principalSettlement: territory.city,
     recruitmentAccess: territory.owner === state.player
   };
@@ -44,6 +48,7 @@ export function transferTerritory(state, id, newController, method = 'military')
   const previousStatus = territory.administrativeStatus;
   territory.owner = newController;
   territory.controlSince = {year: state.year, month: state.month};
+  territory.ungarrisonedMonths = 0;
   if (method === 'command_merger' && territory.administrationProject?.owner === previous) territory.administrationProject.owner = newController;
   else territory.administrationProject = null;
   if (method === 'command_merger') {
@@ -90,14 +95,34 @@ export function startAdministration(state, id, actor = state.player) {
   return {ok: true, remaining: quote.months};
 }
 
+// Abandon one isolated occupation only after a long, actually ungarrisoned
+// spell. Lawful land access uses the same supply network as field armies;
+// active local control or an incoming relief force preserves the position.
+export function chooseAiOccupationWithdrawal(state, actor) {
+  const connected = supplyNetwork(state, actor);
+  return state.regions.filter(territory => {
+    const sovereign = territory.legalSovereign;
+    return territory.owner === actor && territory.administrativeStatus === 'occupied'
+      && territory.ungarrisonedMonths >= 6 && territory.loyalty <= 35
+      && sovereign !== actor && !!state.factions[sovereign]
+      && state.regions.some(other => other.id !== territory.id && other.owner === sovereign)
+      && !connected.has(territory.id)
+      && !(territory.localEntities || []).some(entity => entity.controller === actor || entity.foothold?.owner === actor)
+      && !state.armies.some(army => army.owner === actor && army.men > 0
+        && (army.region === territory.id || army.move?.to === territory.id || army.order?.target === territory.id));
+  }).sort((a, b) => a.loyalty - b.loyalty || a.id.localeCompare(b.id))[0] || null;
+}
+
 export function advanceTerritories(state) {
   for (const territory of state.regions) {
     if (territory.administrativeStatus !== 'occupied') continue;
     const garrison = state.armies.some(army => army.owner === territory.owner && army.region === territory.id && army.men >= 1000 && !army.move);
     if (!garrison) {
+      territory.ungarrisonedMonths = Math.min(6, (territory.ungarrisonedMonths || 0) + 1);
       territory.loyalty = Math.max(0, territory.loyalty - 1);
       continue;
     }
+    territory.ungarrisonedMonths = 0;
     const project = territory.administrationProject;
     if (!project || project.owner !== territory.owner) continue;
     project.remaining--;

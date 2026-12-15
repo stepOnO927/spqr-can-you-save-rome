@@ -25,7 +25,7 @@ try{
  for(let i=0;i<8&&s.regions.find(r=>r.id==='roma').owner==='senate';i++){await page.locator('#step').click();s=await save()}
  assert.equal(s.regions.find(r=>r.id==='roma').owner,'caesar');assert.equal(s.victory,false);assert.equal(s.world.romanVictoryNotice.remaining,3);await load();
  for(let i=0;i<2;i++)await page.locator('#step').click();s=await save();assert.equal(s.victory,false);assert.equal(s.world.romanVictoryNotice.remaining,1);
- await page.locator('#step').click();s=await save();assert.equal(s.victory,true);assert.equal(s.victor,'caesar');
+ await page.locator('#play').click();await page.locator('#review-outcome').waitFor();assert.equal((await page.locator('#play').innerText()).trim(),'开始','automatic time must pause on victory');await page.locator('#review-outcome').click();assert.equal(await page.locator('#finalize-campaign').count(),1);s=await save();assert.equal(s.victory,true);assert.equal(s.victor,'caesar');
  await page.locator('[data-tab="chronicle"]').click();assert.match(await page.locator('#chronicle-root').innerText(),/信使报告敌对罗马指挥方已瓦解/);
  await page.locator('[data-tab="legacy"]').click();assert.doesNotMatch(await page.locator('body').innerText(),/外交谈判桌/);await page.locator('#finalize-campaign').click();
  await page.locator('.legacy-entry details').first().evaluate(el=>el.open=true);assert.match(await page.locator('.legacy-entry').first().innerText(),/外交谈判桌/);s=await save();assert.ok(s.world.dynasties.finalized.victory);assert.ok(s.world.dynasties.finalized.chronicle.some(e=>e.kind==='battle'));await load();

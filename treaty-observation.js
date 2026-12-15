@@ -2,6 +2,7 @@ import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
+import {diplomaticCitySite} from './political-seat.js';
 
 const now=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -53,11 +54,11 @@ export function announceTreatyChange(s,document,actor,{relationPenalty=0,memoryK
  const d={...copy(document),ended:copy(document.ended||{year:s.year,month:s.month,actor})};
  rememberTreatyCopy(s,d,[actor],{source:'own_decision'});
  s.mail||={};s.mail.events||=[];
- const ownHome=s.regions.find(r=>r.owner===actor)?.id||null;
+ const ownHome=s.regions.find(r=>r.owner===actor)?.id||diplomaticCitySite(s,actor)?.theater||null;
  for(const recipient of signatories.filter(p=>p!==actor)){
   const noticeId=id+':'+recipient;
   if(relationPenalty)changeStanding(s,actor,recipient,-Math.abs(relationPenalty),noticeId);
-  const destination=s.regions.find(r=>reportedControl(s,actor,r.id)?.owner===recipient)?.id||null,names=(document.parties||[]).map(p=>FACTIONS[p]?.short||[p,p]);
+  const destination=s.regions.find(r=>reportedControl(s,actor,r.id)?.owner===recipient)?.id||diplomaticCitySite(s,recipient)?.theater||null,names=(document.parties||[]).map(p=>FACTIONS[p]?.short||[p,p]);
   const actorName=FACTIONS[actor]?.short||[actor,actor],label=document.kind==='alliance'?['full alliance','全面同盟']:document.kind==='coalition'?['defensive coalition','防御联盟']:(treatyNames[document.type]||['agreement','条约']);
   s.mail.events.push({type:'treaty_notice',status:'scheduled',date:now(s),noticeId,spec:{senderInstitution:actor,senderFaction:actor,recipient,category:'diplomatic',priority:'critical',source:ownHome,destination,destinationKnown:!!destination,subject:['Diplomatic commitment notice','外交承诺变更通知'],body:[actorName[0]+(document.kind==='coalition'?' withdraws from the ':' renounces the ')+label[0]+' involving '+names.map(n=>n[0]).join(', ')+'. This is the dated notice '+dateText(d.ended)+'; later events may differ.',actorName[1]+(document.kind==='coalition'?'宣布退出':'宣布放弃')+'涉及'+names.map(n=>n[1]).join('、')+'的'+label[1]+'。这是'+dateText(d.ended,'zh')+'发出的书面通知，后续情况可能不同。'],options:[],confidentiality:document.secret?'secret':'ordinary',context:{kind:'treaty_notice',noticeId,document:copy(d),signatories:[...signatories],memoryKind,memoryWeight}}});
  }

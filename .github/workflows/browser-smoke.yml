@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -29,7 +29,7 @@ jobs:
       - run: |
           node server.mjs > server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
-          node() { echo "BROWSER_CHECK: $*" >&2; local limit=240s; [[ "$1" == tools/territorial-peace-smoke.mjs ]] && limit=480s; command timeout "$limit" node "$@"; }
+          node() { echo "BROWSER_CHECK: $*" >&2; local limit=240s; [[ "$1" == tools/territorial-peace-smoke.mjs ]] && limit=480s; [[ "$1" == tools/local-campaign-smoke.mjs ]] && limit=360s; command timeout "$limit" node "$@"; }
           case "${{ matrix.part }}" in
             1)
               node tools/peace-war-identity-smoke.mjs
@@ -64,6 +64,8 @@ jobs:
               node tools/frontier-response-smoke.mjs
               node tools/player-aid-letter-smoke.mjs
               node tools/player-coalition-mail-smoke.mjs
+              ;;
+            4)
               node tools/family-courier-smoke.mjs
               node tools/dynastic-intelligence-contact-smoke.mjs
               node tools/commander-name-correspondence-smoke.mjs
@@ -129,6 +131,13 @@ jobs:
               node tools/imperium-smoke.mjs
               node tools/battle-plan-border-breach-smoke.mjs
               node tools/border-incident-mail-smoke.mjs
+              node tools/border-policy-mail-smoke.mjs
+              node tools/border-protest-mail-smoke.mjs
+              node tools/border-crisis-smoke.mjs
+              node tools/ai-passage-mail-smoke.mjs
+              node tools/passage-counteroffer-smoke.mjs
+              node tools/border-explanation-smoke.mjs
+              node tools/border-alternatives-smoke.mjs
               node tools/fort-intelligence-smoke.mjs
               node tools/control-delivery-smoke.mjs
               node tools/secret-treaty-smoke.mjs
@@ -162,6 +171,7 @@ jobs:
               node tools/mail-privacy-smoke.mjs
               node tools/gathering-presence-smoke.mjs
               node tools/gathering-delegate-smoke.mjs
+              node tools/foreign-gathering-smoke.mjs
               node tools/atlas-mail-alert-smoke.mjs
               ;;
             3)
@@ -207,6 +217,9 @@ jobs:
               node tools/local-administrator-smoke.mjs
               node tools/generated-local-polities-smoke.mjs
               node tools/local-campaign-smoke.mjs
+              node tools/city-alliance-smoke.mjs
+              node tools/city-incorporation-smoke.mjs
+              node tools/city-hinterland-smoke.mjs
               node tools/village-petition-smoke.mjs
               node tools/italian-towns-smoke.mjs
               node tools/nomadic-camp-smoke.mjs
@@ -451,6 +464,7 @@ jobs:
           node server.mjs > village-development-server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
           timeout 240s node tools/village-foothold-smoke.mjs
+          timeout 240s node tools/city-hinterland-governance-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -551,5 +565,47 @@ jobs:
           path: |
             treaty-status-*-1920x1080.png
             treaty-status-server.log
+
+  geographic-village:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > geographic-village-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/geographic-village-smoke.mjs
+          timeout 240s node tools/chalcis-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: geographic-village-evidence
+          path: geographic-village-server.log
+
+  social-network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > social-network-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/social-network-smoke.mjs
+          timeout 240s node tools/cursus-applicant-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: social-network-evidence
+          path: social-network-server.log
 
 

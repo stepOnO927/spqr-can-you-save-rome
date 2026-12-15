@@ -14,7 +14,7 @@ try{
  await page.reload();await page.locator('[data-tab="chronicle"]').click();await page.locator('[data-view-character="fictional:1104"]').click();
  assert.match(await page.locator('.gene-detail').innerText(),/史录测试104/);assert.match(await page.locator('.gene-pages').innerText(),/101/);
  await page.locator('[data-tab="chronicle"]').click();await page.locator('[data-view-character="cleopatra"]').click();await page.waitForURL('**/map-lab/**');
- await page.locator('#command-detail').getByText('克娄巴特拉七世').first().waitFor();const detail=await page.locator('#command-detail').innerText();assert.match(detail,/未知/);assert.doesNotMatch(detail,/垂危/);
+ await page.locator('#command-detail .character-card').first().waitFor();const detail=await page.locator('#command-detail').innerText();assert.match(detail,/未知/);assert.doesNotMatch(detail,/垂危/);
  await page.evaluate(async()=>{const {newGame}=await import('/engine.js?v=world-main-merge-1'),s=newGame('caesar');sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}))});
  await page.goto(new URL('/map-lab/#person=cleopatra',page.url()).href,{waitUntil:'domcontentloaded'});await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!location.hash);
  assert.doesNotMatch(await page.locator('#command-detail').innerText(),/克娄巴特拉七世/);assert.deepEqual(errors,[]);

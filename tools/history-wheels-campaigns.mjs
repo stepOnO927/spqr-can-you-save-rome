@@ -115,14 +115,28 @@ for(const plan of ['guard','levy_guard','peace_guard','tax_guard','tax_levy_guar
 console.log('WHEELS_SEED4_LEVY_GUARD '+JSON.stringify(playerStrategySweep.levy_guard[3]));
 console.log('WHEELS_CAESAR_PLAYER_STRATEGIES '+JSON.stringify(Object.fromEntries(Object.entries(playerStrategySweep).map(([plan,runs])=>[plan,runs.map(run=>({seed:run.seed,months:run.months,defeat:run.defeat,regions:run.trace.at(-1)?.regions,armies:run.trace.at(-1)?.armies,treasury:run.trace.at(-1)?.treasury,food:run.trace.at(-1)?.food}))]))));
 const suppliedCommand=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1&&run.trace.at(-1).treasury>=0&&run.trace.at(-1).food>=0;
-const guarded=playerStrategySweep.levy_guard;
-// The public campaign's stronger opposition changes absolute survival rates.
-// A paid levy must still improve survival over guarding with the same seeds.
-const unreinforced=playerStrategySweep.guard;
-assert.ok(guarded.filter(suppliedCommand).length>=unreinforced.filter(suppliedCommand).length+2,'a paid levy should preserve a supplied Roman command in at least two more seeded standard wars than guarding alone');
-// The levy wins more complete campaigns, but its extra mouths can shorten a
-// losing run by one month when the same seed exhausts food first.
+const survivingCommand=run=>run.months===36&&!run.defeat&&run.trace.at(-1).regions>=1&&run.trace.at(-1).armies>=1;
+const guarded=playerStrategySweep.levy_guard,unreinforced=playerStrategySweep.guard;
+const survivors=runs=>runs.filter(survivingCommand).length;
+const paidLevy=runs=>runs.every(run=>run.actions.some(action=>action.kind==='levy'&&action.ok));
+// A stationary levy must have a positive effect across matched worlds.
+// Since the new Italian theaters, holding without further orders can still
+// exhaust food and funds before 36 months. Measure that outcome too.
+assert.ok(paidLevy(guarded),'the levy must actually be recruited in every seeded world');
+assert.ok(guarded.filter((run,index)=>run.months>unreinforced[index].months).length>=4,'the paid levy must extend the campaign in most matched worlds');
+assert.ok(survivors(guarded)>survivors(unreinforced),'guarding with a levy must preserve more complete field commands than guarding alone');
 assert.ok(guarded.every((run,index)=>run.months>=unreinforced[index].months-1),'a paid levy should not materially shorten the matched campaign');
+
+// Verify the stronger 36-month survival gain while controlling for the
+// other player orders. Reinforcement and attack must be real actions.
+const replenished=playerStrategySweep.replenish_levy_guard,attacking=playerStrategySweep.push_levy;
+assert.ok(paidLevy(replenished)&&replenished.every(run=>run.actions.some(action=>action.kind==='reinforce')),'each replenishment plan must issue paid reinforcements and a levy');
+assert.ok(survivors(replenished)>=survivors(playerStrategySweep.replenish_guard)+2,'a paid levy with reinforcements must preserve at least two more field commands');
+assert.ok(paidLevy(attacking)&&attacking.every(run=>run.actions.some(action=>action.kind==='attack'&&action.ok)),'each attack plan must order a real attack and levy');
+assert.ok(survivors(attacking)>=survivors(playerStrategySweep.push)+2,'a paid levy with attacks must preserve at least two more field commands');
+const feints=playerStrategySweep.feint_guard;
+assert.ok(feints.every(run=>run.actions.some(action=>action.kind==='retreat'&&action.ok)),'the feint must actually order a retreat');
+assert.ok(feints.filter(suppliedCommand).length>=2,'active feints must preserve multiple supplied standard campaigns');
 assert.deepEqual(caesarPlayerStrategy(4,'levy_guard'),guarded[3],'the seeded local world and its military outcome must replay exactly');
 assert.ok(playerStrategySweep.travel_guard.every(suppliedCommand),'travel_guard should preserve a supplied Roman command across all six 36-month cloud seeds');
 

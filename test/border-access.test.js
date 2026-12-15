@@ -142,7 +142,13 @@ test('AI defender protests a crossing and AI attacker uses the same settlement a
   attackerAI.armies = attackerAI.armies.filter(unit => unit.owner !== 'mauretania');
   const incident = recordUnauthorizedCrossing(attackerAI, intruder, attackerAI.regions.find(region => region.id === 'mauretania'));
   assert.equal(answerBorderIncident(attackerAI, incident.id, 'mauretania', 'protest').ok, true);
+  const protest=attackerAI.mail.messages.find(letter=>letter.id===incident.protestMailId);
+  assert.ok(protest);protest.courierRisk=0;protest.arrival=attackerAI.year*12+attackerAI.month+2;
   tick(attackerAI);
-  assert.equal(incident.resolution, 'compensation_and_withdrawal');
+  assert.equal(incident.resolution,undefined,'the attacker cannot act on a protest still in transit');
+  tick(attackerAI);
+  assert.equal(protest.delivery,'received');
+  tick(attackerAI);
+  assert.ok(['compensation_and_withdrawal','withdrawal'].includes(incident.resolution),'the AI settles using its current resources and relations');
   assert.equal(attackerAI.wars.some(pair => pair.includes('numidia') && pair.includes('mauretania')), false);
 });

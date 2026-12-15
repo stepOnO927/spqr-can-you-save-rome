@@ -27,11 +27,13 @@ test('private personality biases bounded planning without overriding an acute cr
  assert.equal(plan.goal,'recover');assert.equal(plan.operational,'rebuild_reserves');assert.equal(plan.longTerm,'strengthen_position');assert.equal(plan.candidates.length,5);
 });
 
-test('a cautious army concentrates real troops at the frontier instead of marching back and forth',()=>{
+test('a cautious army advances real troops through the new Picenum frontier',()=>{
  const s=legacyIsolated(newGame('senate'));s.difficulty='expert';tick(s);const unit=s.armies.find(a=>a.id==='xiii');
- tick(s);assert.equal(unit.region,'italiaN');assert.equal(unit.move,null);const men=unit.men+s.armies.find(a=>a.id==='viii').men;
- for(let month=0;month<6&&!unit.mergedFrom;month++)tick(s);
- assert.equal(unit.region,'italiaN');assert.equal(unit.move.to,'roma');assert.ok(unit.men<=men&&unit.men>0);assert.deepEqual(unit.mergedFrom,['viii']);assert.ok(!s.armies.some(a=>a.id==='viii'));
+ const men=unit.men+s.armies.find(a=>a.id==='viii').men;
+ tick(s);
+ assert.equal(unit.region,'italiaN');assert.equal(unit.move?.to,'picenum');assert.equal(unit.move?.intent,'attack');
+ assert.ok(unit.men<=men&&unit.men>0);
+ assert.equal(new Set(s.armies.map(a=>a.id)).size,s.armies.length);
 });
 test('a limited feint moves a real army between visible frontiers and returns it',()=>{
  const s=legacyIsolated(newGame('senate'));s.difficulty='expert';s.month=9;const unit=s.armies.find(a=>a.id==='viii'),reserve=s.armies.find(a=>a.id==='xiii');unit.region='cisalpine';s.armies=[unit,reserve,...s.armies.filter(a=>a!==unit&&a!==reserve)];const men=unit.men;

@@ -9,15 +9,23 @@ import {TRADITIONS} from './religious-demographics.js';
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
  if(data.armies.some(army=>!validSeaSupplyCargo(data,army)))return false;
+ if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const current=data.year*12+data.month;
  if(sites.some(site=>site?.marketGoods!==undefined&&(site.type!=='city_state'||!validLocalCityMarket(site.marketGoods,current))))return false;
  if(sites.some(site=>{
-  return [site?.npcPeerDefenseOffer,site?.npcPeerTradeOffer].some(npc=>npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current));
+  return [site?.npcPeerDefenseOffer,site?.npcPeerTradeOffer,site?.npcPeerFactionOffer].some(npc=>npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current||npc===site.npcPeerFactionOffer&&(!['merchants','guards'].includes(npc.kind)||npc.escrow!==4)));
  }))return false;
+ if(sites.some(site=>site?.npcPeerFactionOffer&&[site.npcPeerDefenseOffer,site.npcPeerTradeOffer].some(Boolean)))return false;
+ if(sites.some(site=>site?.lastNpcFactionAt!==undefined&&(site.type!=='city_state'||!Number.isInteger(site.lastNpcFactionAt)||site.lastNpcFactionAt>current)))return false;
+ if(sites.some(site=>{const outcome=site?.lastNpcFactionOutcome;return outcome!==undefined&&(site.type!=='city_state'||!outcome||!siteIds.has(outcome.host)||outcome.host===site.id||!['merchants','guards'].includes(outcome.kind)||typeof outcome.accepted!=='boolean'||outcome.amount!==(outcome.accepted?4:0)||!Number.isInteger(outcome.year)||!Number.isInteger(outcome.month)||outcome.month<1||outcome.month>12||outcome.year*12+outcome.month>current)}))return false;
+ if(sites.filter(site=>site?.type==='city_state').some(site=>{const council=site.civicCouncil;if(council==null)return false;const support=council.support;return Array.isArray(council)||!Number.isInteger(council.merchants)||council.merchants<0||council.merchants>100||council.guards!==100-council.merchants||support!=null&&(Array.isArray(support)||typeof support!=='object'||!siteIds.has(support.from)||support.from===site.id||support.amount!==4||!['merchants','guards'].includes(support.kind??'merchants')||!Number.isInteger(support.until)||support.until>current+12)}))return false;
  const regionIds=new Set(data.regions.map(region=>region?.id));
  for(const site of sites){
+  const charter=site?.wilderness?.charter;
+  if(charter!==undefined&&(!site.proceduralWilderness||!charter||Array.isArray(charter)||!siteIds.has(charter.actor)||!Object.hasOwn(data.factions,charter.host)||charter.host===charter.actor||!Number.isInteger(charter.until)||charter.until>current+24))return false;
   if(site?.foothold?.project && !validFootholdProjectMaterials(site.foothold.project))return false;
+  if(site?.foothold?.isolationMonths!==undefined&&(!Number.isInteger(site.foothold.isolationMonths)||site.foothold.isolationMonths<0||site.foothold.isolationMonths>3))return false;
   if(site?.village?.project && !validVillageProjectMaterials(site.village.project))return false;
   const shipments=site?.foothold?.shipments;
   if(shipments===undefined)continue;
@@ -82,7 +90,7 @@ export function validPlayableCampaign(data){
  const defenseOffer=data.localCampaign.peerDefenseOffer;
  const validDefense=defenseOffer==null||!Array.isArray(defenseOffer)&&typeof defenseOffer==='object'&&typeof defenseOffer.host==='string'&&defenseOffer.host!==data.player&&data.regions.some(region=>region.localEntities?.some(entity=>entity.id===defenseOffer.host&&entity.type==='city_state'))&&Number.isInteger(defenseOffer.remaining)&&defenseOffer.remaining>=1&&defenseOffer.remaining<=2;
  const factionOffer=data.localCampaign.peerFactionOffer;
- const validFaction=factionOffer==null||!Array.isArray(factionOffer)&&typeof factionOffer==='object'&&typeof factionOffer.host==='string'&&factionOffer.host!==data.player&&data.regions.some(region=>region.localEntities?.some(entity=>entity.id===factionOffer.host&&entity.type==='city_state'))&&Number.isInteger(factionOffer.remaining)&&factionOffer.remaining>=1&&factionOffer.remaining<=2&&factionOffer.escrow===4;
+ const validFaction=factionOffer==null||!Array.isArray(factionOffer)&&typeof factionOffer==='object'&&typeof factionOffer.host==='string'&&factionOffer.host!==data.player&&data.regions.some(region=>region.localEntities?.some(entity=>entity.id===factionOffer.host&&entity.type==='city_state'))&&Number.isInteger(factionOffer.remaining)&&factionOffer.remaining>=1&&factionOffer.remaining<=2&&factionOffer.escrow===4&&(factionOffer.kind===undefined||['merchants','guards'].includes(factionOffer.kind));
  const cooldown=data.localCampaign.peerAidCooldown;
  const validCooldown=cooldown==null||!Array.isArray(cooldown)&&typeof cooldown==='object'&&Object.entries(cooldown).length<=30&&Object.entries(cooldown).every(([id,until])=>data.regions.some(region=>region.localEntities?.some(entity=>entity.id===id&&entity.type==='city_state'))&&Number.isInteger(until)&&until>=data.localCampaign.startedAt&&until<=data.year*12+data.month+12);
  const giftCooldown=data.localCampaign.peerGiftCooldown;
@@ -90,7 +98,7 @@ export function validPlayableCampaign(data){
  const contacts=data.localCampaign.peerContacts;
  const validContacts=contacts==null||!Array.isArray(contacts)&&typeof contacts==='object'&&Object.entries(contacts).length<=30&&Object.entries(contacts).every(([id,record])=>{
   const peer=data.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id===id&&entity.type==='city_state');
-  return peer&&record&&!Array.isArray(record)&&typeof record.rulerId==='string'&&data.world?.localRulers?.[record.rulerId]?.polityId===id&&Array.isArray(record.name)&&record.name.length===2&&record.name.every(value=>typeof value==='string'&&value.length>0&&value.length<=80)&&Number.isInteger(record.year)&&Number.isInteger(record.month)&&record.month>=1&&record.month<=12&&record.year*12+record.month<=data.year*12+data.month&&typeof record.accepted==='boolean'&&(record.purpose===undefined||['aid','gift','defense','faction'].includes(record.purpose));
+  return peer&&record&&!Array.isArray(record)&&typeof record.rulerId==='string'&&data.world?.localRulers?.[record.rulerId]?.polityId===id&&Array.isArray(record.name)&&record.name.length===2&&record.name.every(value=>typeof value==='string'&&value.length>0&&value.length<=80)&&Number.isInteger(record.year)&&Number.isInteger(record.month)&&record.month>=1&&record.month<=12&&record.year*12+record.month<=data.year*12+data.month&&typeof record.accepted==='boolean'&&(record.purpose===undefined||['aid','gift','defense','faction'].includes(record.purpose))&&(record.faction===undefined||record.purpose==='faction'&&['merchants','guards'].includes(record.faction));
  });
  const validRights=sites.every(site=>{
   const rights=site.peerDefenseRights;
@@ -100,7 +108,6 @@ export function validPlayableCampaign(data){
   const recent=site.lastDefenseAid;
   return recent==null||!Array.isArray(recent)&&typeof recent==='object'&&siteIds.has(recent.peerId)&&recent.peerId!==site.id&&recent.food===2&&Number.isInteger(recent.soldiers)&&recent.soldiers>=0&&recent.soldiers<=200&&Number.isInteger(recent.year)&&Number.isInteger(recent.month)&&recent.month>=1&&recent.month<=12&&recent.year*12+recent.month<=data.year*12+data.month;
  });
- const validCouncils=sites.filter(site=>site.type==='city_state').every(site=>{const council=site.civicCouncil;if(council==null)return true;const support=council.support;return !Array.isArray(council)&&Number.isInteger(council.merchants)&&council.merchants>=0&&council.merchants<=100&&council.guards===100-council.merchants&&(support==null||!Array.isArray(support)&&typeof support==='object'&&support.from===data.player&&support.amount===4&&Number.isInteger(support.until)&&support.until>=data.localCampaign.startedAt&&support.until<=data.year*12+data.month+12)});
  const offers=[data.localCampaign.tradeOffer,peerOffer,aidOffer,giftOffer,defenseOffer,factionOffer,data.localCampaign.protectionOffer,data.localCampaign.independenceOffer];
- return validOffer(offers[0],2)&&validPeer&&validAid&&validGift&&validDefense&&validFaction&&validCooldown&&validGiftCooldown&&validContacts&&validRights&&validCouncils&&validOffer(offers[6],3)&&validOffer(offers[7],2)&&offers.filter(Boolean).length<=1;
+ return validOffer(offers[0],2)&&validPeer&&validAid&&validGift&&validDefense&&validFaction&&validCooldown&&validGiftCooldown&&validContacts&&validRights&&validOffer(offers[6],3)&&validOffer(offers[7],2)&&offers.filter(Boolean).length<=1;
 }

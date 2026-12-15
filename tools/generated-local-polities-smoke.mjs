@@ -8,6 +8,7 @@ const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
 // Seed 3 places both a city and a chief in Caesar's opening discoveries,
 // while Senate also controls a generated independent village.
 const fixtureSeed=3;
+const waitForLab=page=>page.waitForFunction(()=>typeof document.querySelector('#factions')?.onclick==='function');
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
@@ -29,6 +30,7 @@ try{
  },fixtureSeed);
  assert.ok(generated.count>=7&&generated.count<=8);
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await waitForLab(page);
  const marker=page.locator(`.city-marker[data-city="${generated.name}"]`);
  await marker.waitFor({state:'visible'});await marker.click();
  const panel=await page.locator('#command-detail').innerText();
@@ -75,6 +77,7 @@ try{
   return village.name[0].toUpperCase();
  },fixtureSeed);
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await waitForLab(page);
  const independentMarker=page.locator(`.city-marker[data-city="${independent}"]`);
  // The second fixture can place its village beyond the initial map viewport.
  // Dispatch the marker's real DOM click handler after confirming it exists.
@@ -97,6 +100,7 @@ try{
   return entity.name[0].toUpperCase();
  });
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await waitForLab(page);
  const edessaMarker=page.locator(`.city-marker[data-city="${edessa}"]`);
  await edessaMarker.waitFor({state:'visible'});await edessaMarker.evaluate(marker=>marker.click());
  const edessaPanel=page.locator('#command-detail');

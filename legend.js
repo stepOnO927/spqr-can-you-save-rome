@@ -88,6 +88,7 @@ export const EPITHETS={
  iron_handed:{name:pair('The Iron-Handed','铁腕者'),kinds:{forced_levy:2},rank:64},
  builder:{name:pair('The Builder','营造者'),kinds:{public_work:3},rank:65},
  scholar:{name:pair('The Scholar','学者'),kinds:{scholarship:3},rank:64},
+ reliable:{name:pair('The Reliable','守信者'),kinds:{kept_commitment:3},rank:58},
  patron:{name:pair('The Patron','庇护者'),kinds:{patronage:2},rank:63},
  generous:{name:pair('The Generous','慷慨者'),kinds:{generosity:3},rank:62},
  miser:{name:pair('The Miser','吝啬者'),kinds:{stinginess:3},rank:48},

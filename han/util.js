@@ -12,8 +12,10 @@ export function log(s,text,meta={}){
  }
  return entry;
 }
-// Standalone Han saves count CE years from 1. The embedded world uses
-// Rome’s continuous years, where stored 0 represents 1 CE.
+// New campaigns use continuous years, where stored 0 represents 1 CE.
+// An already-positive legacy standalone save retains its historical CE dates
+// and absolute month indices; it has no remaining BCE/CE boundary to cross.
+export const usesContinuousHanCalendar=s=>s.tradeMarkets?.embeddedRoman===true||s.calendar==='continuous';
 const displayYear=(year,embedded=false)=>!embedded&&year>0?year-1:year;
 export const yearLabel=(year,lang=0,embedded=false)=>campaignYear(displayYear(year,embedded),lang?'zh':'en');
 export const dateLabel=(year,month,lang=0,embedded=false)=>campaignDate(month,displayYear(year,embedded),lang?'zh':'en');
@@ -22,6 +24,6 @@ export function advanceDate(s){
  if(s.month<=12)return;
  s.month=1;
  s.year++;
- if(s.year===0&&s.dlc&&!s.tradeMarkets?.embeddedRoman)s.year=1;
+ if(s.year===0&&s.dlc&&!usesContinuousHanCalendar(s))s.year=1;
 }
 export const isLiuName=p=>p?.surname==='Liu';

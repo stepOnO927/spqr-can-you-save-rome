@@ -38,6 +38,23 @@ try{
  assert.match(await page.locator('#territory-alerts').innerText(),new RegExp(lost));
  await page.locator('#territory-alerts [data-loss-region]').click();
  assert.match(await page.locator('#selection-title').innerText(),new RegExp(lost));
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {transferTerritory}=await import('/territory.js');
+  const state=newGame('senate');state.wars=[];
+  if(!transferTerritory(state,'syria','caesar').ok)throw Error('occupation fixture failed');
+  const syria=state.regions.find(region=>region.id==='syria');
+  syria.loyalty=33;syria.ungarrisonedMonths=5;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.locator('#advance').click();await page.locator('#save').click();
+ const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const syria=restored.regions.find(region=>region.id==='syria');
+ assert.equal(syria.owner,'senate');assert.equal(syria.legalSovereign,'senate');
+ assert.equal(syria.militaryOccupier,null);assert.equal(syria.ungarrisonedMonths,0);
+ assert.ok(restored.chronicle.entries.some(entry=>entry.faction==='senate'&&entry.en?.includes('Syria returned')));
  assert.deepEqual(errors,[]);
- console.log('Recent confirmed territory loss persists in both Roman views, stays bilingual, and opens its theater.');
+ console.log('Recent confirmed territory loss persists in both Roman views; an isolated AI occupation restores its legal sovereign during a saved Map Lab turn.');
 }finally{await browser.close()}

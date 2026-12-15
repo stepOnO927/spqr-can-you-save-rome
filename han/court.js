@@ -7,7 +7,7 @@
 // by audits, long service in office, or exposed schemes.
 import {OFFICES,COURT_FACTIONS,REGIONS as STATIC_REGIONS} from './data.js?v=world-main-merge-1';
 import {crown,eligibility,isLiuClan,claimStrength,recognition,establishRegency,deposeAndReplace,seizeThrone,addClaimant,yearsBetween,enforceDynasticInvariants} from './dynasty.js?v=world-main-merge-1';
-import {roll,clamp,log as appendLog,name} from './util.js?v=world-main-merge-1';
+import {roll,clamp,log as appendLog,name,usesContinuousHanCalendar} from './util.js?v=world-main-merge-1';
 import {PERSON} from './people.js?v=world-main-merge-1';
 
 function log(s,text,meta={}){
@@ -39,7 +39,7 @@ export function ensureCourtCareers(s,{opening=false}={}){
   if(!existing)for(const entry of s.log||[])if(entry.who===id||entry.who2===id)person.career.push({...entry});
  }
 }
-export const age=(s,id)=>yearsBetween(s.persons[id]?.birth??s.year,s.year,s.tradeMarkets?.embeddedRoman);
+export const age=(s,id)=>yearsBetween(s.persons[id]?.birth??s.year,s.year,usesContinuousHanCalendar(s));
 const officials=s=>Object.values(s.persons).filter(p=>p.alive&&p.faction===govFaction(s)&&['official','general','consort','dowager','envoy'].includes(p.role));
 export const govFaction=s=>'han';
 

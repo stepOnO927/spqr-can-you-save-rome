@@ -48,3 +48,34 @@ test('a delayed incident letter can still be acknowledged after separate settlem
   assert.equal(replyToLetter(state,letter.id,'border_compensate',{answerBorderIncident}).reason,'changed_state');
   assert.equal(replyToLetter(state,letter.id,'acknowledge',{answerBorderIncident}).ok,true);
 });
+
+test('a foreign protest reaches the player by courier and permits a real settlement reply',()=>{
+  const {state,incident}=crossing('numidia');
+  assert.equal(incident.status,'protested');
+  const protest=state.mail.messages.find(item=>item.id===incident.protestMailId);
+  assert.ok(protest);assert.equal(protest.context.kind,'border_protest');
+  assert.equal(protest.delivery,'traveling');
+  assert.equal(receivedMail(state).includes(protest),false);
+  protest.courierRisk=0;protest.arrival=state.year*12+state.month+1;
+  tick(state);
+  assert.equal(receivedMail(state).includes(protest),true);
+  assert.match(protest.body[1],/正式抗议/);
+  assert.equal(protest.options.includes('border_compensate'),true);
+  assert.equal(replyToLetter(state,protest.id,'border_compensate',{answerBorderIncident}).ok,true);
+  assert.equal(incident.resolution,'compensation_and_withdrawal');
+  assert.equal(upgradeSave(structuredClone(state)).mail.messages.find(item=>item.id===protest.id).responses[0].choice,'border_compensate');
+});
+
+test('a lost protest reveals no demand to the AI attacker, which later withdraws on its own',()=>{
+  const {state,incident,letter}=crossing('mauretania');
+  assert.equal(replyToLetter(state,letter.id,'border_protest',{answerBorderIncident}).ok,true);
+  const protest=state.mail.messages.find(item=>item.id===incident.protestMailId);
+  assert.ok(protest);protest.courierRisk=1;protest.arrival=state.year*12+state.month+1;
+  while((state.year-incident.start.year)*12+state.month-incident.start.month<5){
+    tick(state);
+    assert.equal(incident.resolution,undefined,'a lost courier cannot trigger a formal settlement');
+  }
+  assert.equal(protest.delivery,'lost');
+  tick(state);
+  assert.equal(incident.resolution,'withdrawal','after six months the intruder may leave based on its own position');
+});

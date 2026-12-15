@@ -5,7 +5,7 @@ import {proposeAgreement, advanceAgreements, terminateAgreement} from '../agreem
 import {subjectRelation, subjectAidQuote, requestSubjectAid, subjectTerms, puppetGovernmentCandidate} from '../suzerainty.js?v=world-main-merge-1';
 import {militaryAccessStatus, nonMilitaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
-import {suzeraintyColor} from '../map-lab/suzerainty-map.js?v=world-main-merge-1';
+import {suzeraintyColor,knownSuzeraintyDepth} from '../map-lab/suzerainty-map.js?v=world-main-merge-1';
 
 const friends = (state, a, b) => { state.relations[[a, b].sort().join(':')] = 70; };
 function client() {
@@ -236,6 +236,33 @@ test('suzerainty map colors reported controllers, own treaties and dated foreign
   assert.equal(suzeraintyColor(state, 'parthia', ['egypt']), '#65756d');
   terminateAgreement(state, treaty.id, 'senate');
   assert.equal(suzeraintyColor(state, 'senate', ['egypt']), '#65756d');
+});
+
+test('nested protectorates keep separate courts and appear only through known treaty links',()=>{
+ const state=newGame('senate');
+ state.factions.senate.treasury=100;state.factions.egypt.treasury=100;
+ const first=proposeAgreement(state,'senate','egypt','protectorate',{priorConsent:true});
+ const second=proposeAgreement(state,'egypt','armenia','protectorate',{priorConsent:true});
+ assert.equal(first.ok,true);assert.equal(second.ok,true);
+ assert.equal(subjectRelation(state,'egypt').terms.subject.suzerain,'senate');
+ assert.equal(subjectRelation(state,'armenia').terms.subject.suzerain,'egypt');
+ assert.equal(state.regions.find(r=>r.id==='armenia').owner,'armenia');
+ assert.equal(suzeraintyColor(state,'senate',['armenia']),'#65756d','an unreported foreign treaty remains hidden');
+ const report=(treaty)=>({id:treaty.id,kind:'agreement',type:treaty.type,parties:[...treaty.parties],status:'active',year:state.year,month:state.month});
+ state.world.diplomaticKnowledge.senate={[second.agreement.id]:report(second.agreement)};
+ assert.equal(knownSuzeraintyDepth(state,'senate','armenia','senate'),2);
+ assert.equal(suzeraintyColor(state,'senate',['armenia']),'#d3bd7b');
+ assert.equal(suzeraintyColor(state,'senate',['egypt']),'#c0a35b');
+ state.world.diplomaticKnowledge.senate['competing:report']={...report(second.agreement),id:'competing:report',parties:['parthia','armenia']};
+ assert.equal(knownSuzeraintyDepth(state,'senate','armenia','senate'),0,'conflicting reports cannot establish a hierarchy');
+ delete state.world.diplomaticKnowledge.senate['competing:report'];
+ state.world.diplomaticKnowledge.armenia={[first.agreement.id]:report(first.agreement)};
+ assert.equal(suzeraintyColor(state,'armenia',['senate']),'#8ea9bf');
+ const loaded=upgradeSave(structuredClone(state));
+ assert.equal(knownSuzeraintyDepth(loaded,'senate','armenia','senate'),2);
+ assert.equal(inspectState(loaded).some(item=>item.code==='circular-suzerainty'),false);
+ state.world.diplomaticKnowledge.senate[second.agreement.id].status='ended';
+ assert.equal(suzeraintyColor(state,'senate',['armenia']),'#65756d');
 });
 
 test('hard AI sends a dated subject offer only to a reported nonplayer neighbor', () => {
