@@ -1,11 +1,11 @@
 import {campaignDate} from './campaign-calendar.js';
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261215t';
+import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261215u';
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js?v=20261213a';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity} from './local-society.js?v=20261215a';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=20261213c';
-import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261213';
+import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261215b';
 import {grandSeaDestinations} from './grand-map-data.js?v=20261215j';
 import {merchantShipmentCapacity} from './naval.js?v=20261213';
 const materialFamilies=[
@@ -34,6 +34,8 @@ const grainReserveNote=(zh,connected,feedsArmy)=>(zh
  ?`转存时全国粮食超过${GRAIN_DEPOSIT_START}，较空的储粮点每处最多转入${GRAIN_DEPOSIT_PER_STORE}粮；储量比例相同时军需仓优先，全国存粮可降至${GRAIN_DEPOSIT_FLOOR}。缺粮时此处每月最多出库${GRAIN_RELEASE_PER_STORE}粮。领土易手时存粮随之转移。`
  :`When national food exceeds ${GRAIN_DEPOSIT_START} at transfer time, less-full stores each receive up to ${GRAIN_DEPOSIT_PER_STORE}; military depots win ties and the national pool may fall to ${GRAIN_DEPOSIT_FLOOR}. During shortages this store can return up to ${GRAIN_RELEASE_PER_STORE} food per month. Capturing the province transfers its stock.`)+(connected?(zh?'目前可经己方陆路、城市或港口转运。':'A friendly land route, town or port currently permits transfers.'):(zh?'目前没有通往己方城市或港口的陆路，全国粮食转入和出库暂停；已有地方存粮仍留在此地。':'No friendly land route to a town or port currently exists. National deposits and withdrawals are paused; existing local grain stays here.'))+(feedsArmy?(connected?'':(zh?'孤立驻军每月另消耗地方存粮，每 3,000 名士兵至多消耗 1 粮，不足 3,000 人亦按 1 粮计算；全国军队维护费仍照常支付。':'An isolated garrison uses 1 local food per 3,000 soldiers or part thereof each month; national army upkeep still applies.')):(zh?'普通仓库储粮不能为孤立驻军提供野战补给。':'Warehouse stock cannot supply an isolated field army.'));
 function effectsText(e,zh,national=false,buildingId=null){return Object.entries(e||{}).filter(([,value])=>value!==0).map(([key,value])=>{
+ if(key==='citizenRegistration')return `<span class="dev-effect positive">${zh?'己方意大利地区且行政融合度≥45：当地忠诚 / 季 +':'Owned Italian territory with integration ≥45: local loyalty / quarter +'}${value}</span>`;
+ if(key==='citizenRegistrationManpower')return `<span class="dev-effect positive">${zh?'至少有一处合格领土时：全国兵源 / 月 +':'With at least one eligible territory: national manpower / month +'}${value}</span><span class="dev-effect caveat">${zh?'失去所有合格领土后两项增益暂停，维护费仍照付。':'Both benefits pause if no eligible territory remains; upkeep continues.'}</span>`;
  if(key==='sanctuaryProtection')return `<span class="dev-effect positive">${zh?'异于本国习俗的领土，且当地祭司团主持主流祭仪、影响力≥35：满意度 / 季 +1':'Outside-tradition province with priesthood following its dominant rites and influence ≥35: satisfaction / quarter +1'}</span>`;
  if(key==='centralStrain')return `<span class="dev-effect negative">${zh?'非本国文化辖区：忠诚 / 年末 −1':'Territories outside the court’s home culture: loyalty / year end −1'}</span>`;
  if(key==='consultationStability')return `<span class="dev-effect positive">${zh?'国家稳定度低于 80 时：稳定度 / 季 +1':'When national stability is below 80: stability / quarter +1'}</span>`;
@@ -144,6 +146,10 @@ function adoptionGateText(reason,zh){
 }
 function ideaEffectsText(idea,zh,s){
  const details=effectsText(idea.effects, zh, true);
+ if(idea.id==='citizen-registration'){
+  const count=s.regions.filter(r=>citizenRegistrationSite(r,s.player)).length;
+  return `${details}<span class="dev-effect caveat">${zh?`按当前领土有 ${count} 处合格的意大利地区；${count?'兵源增益可在装配后生效。':'目前无可获得忠诚或兵源增益的地区。'}`:`At current holdings, ${count} eligible Italian ${count===1?'territory':'territories'}; ${count?'the manpower benefit can apply once equipped.':'neither benefit can currently apply.'}`}</span>`;
+ }
  if(idea.id==='provincial-autonomy')return `${details}<span class="dev-effect caveat">${enzh(zh,'The 2¤ monthly cost is a direct policy expense. Higher loyalty may also change tax income, so the net treasury change can vary.','每月 2¤ 是政策直接支出。忠诚提高也可能改变税收，因此国库净变化可能不同。')}</span>`;
  if(idea.effects.navalTrade){
   const routes=merchantPatronageRoutes(s,s.player),ports=new Set(routes.map(route=>route.to)),active=Object.values(development(s,s.player).slots).flat().includes(idea.id);

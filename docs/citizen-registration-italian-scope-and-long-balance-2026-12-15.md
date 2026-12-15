@@ -1,0 +1,19 @@
+# Allied Citizen Registration: Italian scope and long balance
+
+15 December 2026. The card was already payable, adoptable and saved, but gave +1 loyalty each quarter in **every** owned territory and +80 national manpower monthly even after the adopting court lost all Italy. Its own context said it modeled eligible claims. [Cicero, *Pro Archia* 7](https://beta.perseus.tufts.edu/urn:cts:latinLit:phi0474.phi016.perseus-eng2:7/) describes allied-city citizenship, residence in Italy and a time-limited declaration to a praetor. That example does not support worldwide enrollment or a measured military recruitment gain.
+
+## Rule and presentation
+
+- The paid idea keeps its stable ID, price, transition, government slot and 2¤ monthly upkeep. The two benefits now require at least one controlled Italian territory whose administrative integration is at least 45. The +1 quarterly loyalty applies **only** to such territories; the +80 national monthly manpower requires at least one. The thresholds and bonuses remain explicit game abstractions.
+- The older small map uses `roma`, `italiaN` and `italiaS`; the grand map uses their macro regions. Cisalpine Gaul and overseas provinces are outside this registration scope. Occupation or declining integration can turn the benefit off; recovering a qualifying Italian territory can turn it back on without repurchasing the idea.
+- English and Simplified Chinese research and loadout cards state the eligibility, quarterly/monthly effects, current count of eligible holdings and continuing upkeep when none qualify. Foreign AI courts skip researching an idea that currently has no eligible Italian territory. Old saves still identify the idea by the same ID and derive its new effects on load.
+
+## Balance evidence
+
+`tools/citizen-registration-scope-audit.mjs` paired Standard Senate no-order futures at seeds 101, 503 and 2027, 120 months each, with save upgrades every 24 months. The unpatched idea made all remaining overseas holdings reach average loyalty 100 by month 120 versus 69–70 without the idea, despite the Senate controlling zero Italian territories. It also continued to add manpower; treasury was 791–849¤ higher than the unequipped route. Under the scoped rule, the same month-120 overseas loyalty equals the control's 69–70 and no current registration manpower is projected with Italy lost. Treasury is now 152–164¤ lower than control because upkeep continues and the former universal tax gain is gone. Earlier months still show paid benefits in qualifying Italian territories. All three pairs ended with the same region count within each seed; no active player commands were issued, so this is not a verdict on war balance.
+
+The focused rule check covers the integration 44/45 boundary, an Italian site, an overseas site, loss of all Italy, upkeep, foreign AI choice, current-card disclosure and save reload. A real English desktop and Chinese 390-pixel campaign paid for research and adoption, saved at month six, then compared four months of matched simulation. The qualified Italian site gained +1 loyalty at the next quarter; overseas sites gained zero; national manpower gained 80 each month while Italy remained. Removing all qualified sites after reload stopped the manpower gain while 2¤ upkeep remained. Both browser routes had no page or asset errors. The full rule suite passed 936/936, the 50-card paid idea sweep passed, and the complete Phase XIV browser flow passed 45 campaign and atlas page visits covering both languages, research, adoption, construction and knowledge exchanges.
+
+## Limits
+
+The model treats regional political control and integration as a proxy for individually eligible claimants. Cicero's case does not verify that a state policy raised loyalty by one or manpower by 80. The paired futures have no Senate player orders; active-war value, how often a human can regain Italy, and cross-court balance still need gameplay review.

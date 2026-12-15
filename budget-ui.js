@@ -1,4 +1,4 @@
-import {nationalBudget} from './national-budget.js?v=20261213';
+import {nationalBudget} from './national-budget.js?v=20261215b';
 import {expensesThisMonth} from './expense-ledger.js?v=20261213';
 import {fleetUpkeepDue} from './naval.js?v=20261213';
 const number=x=>(Object.is(x,-0)?0:Number(x)).toLocaleString(undefined,{maximumFractionDigits:1});

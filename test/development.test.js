@@ -2555,9 +2555,40 @@ test('public law and allied registration are sourced, bilingual policies with pa
  assert.equal(activeEffects(s,'senate').upkeep,2);
  assert.equal(adoptIdea(s,'senate',registry.id,0).ok,true);months(s,3);
  assert.equal(d.slots.government[0],registry.id);
- assert.equal(activeEffects(s,'senate').manpower,80);
- assert.equal(activeEffects(s,'senate').loyalty,1);
+ assert.equal(activeEffects(s,'senate').citizenRegistrationManpower,80);
+ assert.equal(activeEffects(s,'senate').citizenRegistration,1);
  assert.equal(activeEffects(s,'senate').upkeep,2);
+});
+
+test('allied citizen registration applies only in administered Italian territory and pauses after its loss',()=>{
+ const prepared=newGrandGame('senate');prepared.wars=[];prepared.month=2;
+ prepared.development.senate.knownIdeas.push('citizen-registration');
+ prepared.development.senate.slots.government[0]='citizen-registration';
+ const eligible=prepared.regions.find(r=>r.id==='italiaN'),unintegrated=prepared.regions.find(r=>r.id==='t010'),outside=prepared.regions.find(r=>r.id==='epirus');
+ eligible.loyalty=50;eligible.integration=45;unintegrated.loyalty=50;unintegrated.integration=44;outside.loyalty=50;
+ const active=upgradeSave(structuredClone(prepared)),control=upgradeSave(structuredClone(prepared));
+ control.development.senate.slots.government[0]=null;
+ assert.equal(nationalBudget(active,'senate').manpowerNet-nationalBudget(control,'senate').manpowerNet,80);
+ tick(active);tick(control);
+ for(const [id,difference] of [['italiaN',1],['t010',0],['epirus',0]])assert.equal(active.regions.find(r=>r.id===id).loyalty-control.regions.find(r=>r.id===id).loyalty,difference,id);
+ for(const state of [active,control])for(const site of state.regions)if(['roma','italiaN','italiaS'].includes(site.macro||site.id))site.owner='caesar';
+ assert.equal(nationalBudget(active,'senate').manpowerNet-nationalBudget(control,'senate').manpowerNet,0);
+ assert.equal(nationalBudget(active,'senate').projectedNet,nationalBudget(control,'senate').projectedNet-2);
+ const restored=upgradeSave(structuredClone(active));
+ assert.equal(restored.development.senate.slots.government[0],'citizen-registration');
+ assert.equal(nationalBudget(restored,'senate').manpowerNet-nationalBudget(control,'senate').manpowerNet,0);
+ for(const [lang,local,national] of [['en',/Owned Italian territory with integration ≥45: local loyalty \/ quarter \+1/,/With at least one eligible territory: national manpower \/ month \+80/],['zh',/己方意大利地区且行政融合度≥45：当地忠诚 \/ 季 \+1/,/至少有一处合格领土时：全国兵源 \/ 月 \+80/]]){
+  const html=developmentPanel(restored,lang,'idea');assert.match(html,local);assert.match(html,national);
+  assert.match(html,lang==='en'?/0 eligible Italian territories; neither benefit can currently apply/:/有 0 处合格的意大利地区；目前无可获得忠诚或兵源增益的地区/);
+ }
+});
+
+test('a foreign AI without Italian holdings does not adopt allied citizen registration',()=>{
+ const s=newGrandGame('senate');s.wars=[];s.factions.egypt.treasury=1000;
+ s.development.egypt.knownIdeas.push('citizen-registration');
+ aiTurn(s,'egypt');
+ assert.equal(s.development.egypt.adoption,null);
+ assert.ok(!s.development.egypt.slots.government.includes('citizen-registration'));
 });
 
 test('provincial tax review costs upkeep and only softens high-tax pressure where administration reaches',()=>{
