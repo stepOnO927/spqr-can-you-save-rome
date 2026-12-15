@@ -85,6 +85,7 @@ test('foreign AI events stay out of the player chronicle without a delivered rep
  const s=newHanGame('kangju',{seed:54});
  const hidden={year:s.year,month:s.month,kind:'war',faction:'jushi',faction2:'wujie',region:'jushi',text:['Secret war','秘密战争']};
  assert.equal(visibleHanLog(s,hidden),false);
+ assert.equal(visibleHanLog(s,{year:s.year,month:s.month,text:['Unattributed rumor','无来源传闻']}),false);
  s.discovery.political.kangju={jushi:{level:2,owner:'jushi',month:s.year*12+s.month,source:'envoy'}};
  assert.equal(visibleHanLog(s,hidden),false,'later identification does not retroactively deliver an event');
  const result=propose(s,'kangju','sogd_samarkand','caravan');assert.equal(result.ok,true);
