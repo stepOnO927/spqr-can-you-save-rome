@@ -18,7 +18,7 @@ export function missionDuration(s,actor,target,type){
  const starts=s.regions.filter(r=>r.owner===actor).map(r=>r.id),goals=new Set(s.regions.filter(r=>r.owner===target).map(r=>r.id));
  if(!starts.length||!goals.size)return null;
  const queue=starts.map(id=>[id,0]),seen=new Set(starts);let distance=null;
- for(let i=0;i<queue.length;i++){const [id,steps]=queue[i];if(goals.has(id)){distance=steps;break}for(const edge of ROUTES){const next=edge[0]===id?edge[1]:edge[1]===id?edge[0]:null;if(next&&!seen.has(next)){seen.add(next);queue.push([next,steps+1])}}}
+ for(let i=0;i<queue.length;i++){const [id,steps]=queue[i];if(goals.has(id)){distance=steps;break}for(const edge of s.grandMap?GRAND_ROUTES:ROUTES){const next=edge[0]===id?edge[1]:edge[1]===id?edge[0]:null;if(next&&!seen.has(next)){seen.add(next);queue.push([next,steps+1])}}}
  return cfg.months+(distance===null?2:distance>=5?2:distance>=3?1:0);
 }
 export function agentLimit(s,actor){return 3+Math.min(1,Math.max(0,activeEffects(s,actor).agentCapacity||0))}

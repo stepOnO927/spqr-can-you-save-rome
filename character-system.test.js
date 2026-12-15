@@ -5,6 +5,32 @@ import {assignSuccession,knownLeaders,ageRange} from './characters.js';
 import {addReport,availableAgents,commandFactor,advanceCharacters,advanceMissingCommanders,advanceOperations,contestLeadership,observeArmies,reportedArmies,missionDuration,previewMission} from './character-system.js';
 import {IDEAS,development,activeEffects} from './development.js';
 import {developmentPanel} from './development-ui.js';
+import {previewPersonTravel,startPersonTravel,advancePersonalDiplomacy} from './personal-diplomacy.js';
+
+test('grand-map civilian travel follows playable routes and completes after the quoted time',()=>{
+ const s=newGrandGame('senate'),preview=previewPersonTravel(s,'cicero','t017');
+ assert.equal(preview.ok,true);
+ assert.deepEqual(preview.legs,[{to:'t017',months:2,sea:false}]);
+ assert.equal(preview.cost,3);
+ const treasury=s.factions.senate.treasury;
+ assert.equal(startPersonTravel(s,'cicero','t017').ok,true);
+ assert.equal(s.factions.senate.treasury,treasury-3);
+ advancePersonalDiplomacy(s);
+ assert.equal(s.world.characters.cicero.location,'roma');
+ advancePersonalDiplomacy(s);
+ assert.equal(s.world.characters.cicero.location,'t017');
+ assert.equal(s.world.characters.cicero.travel,undefined);
+});
+
+test('grand-map envoy timing uses the grand theater graph, including old saves',()=>{
+ let s=newGrandGame('senate');
+ for(const r of s.regions)r.owner='rebels';
+ s.regions.find(r=>r.id==='t018').owner='caesar';
+ s.regions.find(r=>r.id==='roma').owner='egypt';
+ assert.equal(missionDuration(s,'caesar','egypt','envoy'),3);
+ s=upgradeSave(structuredClone(s));
+ assert.equal(missionDuration(s,'caesar','egypt','audience'),4);
+});
 
 test('a missing leader in a lost grand-map city can rejoin an adjacent friendly territory after a save',()=>{
  let s=newGrandGame('senate');s.regions.find(r=>r.id==='t018').owner='caesar';

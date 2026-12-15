@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame} from '../engine.js';
+import {newGame,newGrandGame} from '../engine.js';
 import {createCharacterUI} from '../map-lab/character-ui.js';
 import {addReport} from '../character-system.js';
 import {requestPersonalMeeting,advancePersonalDiplomacy} from '../personal-diplomacy.js';
@@ -21,6 +21,23 @@ test('travel confirmation uses the selected route and refreshes resources immedi
  const prior=globalThis.document,panel=new Element(),s=newGame('senate');let refreshed=0;
  globalThis.document={querySelector:selector=>selector==='#command-detail'?panel:null,createElement:tag=>new Element(tag)};
  try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{},onStateChanged:()=>refreshed++});ui.show('cicero');const form=panel.children.find(x=>x.className==='mission-box');form.querySelector('#person-travel').onclick();const feedback=form.querySelector('#person-travel-feedback'),confirm=feedback.children[0],treasury=s.factions.senate.treasury;assert.ok(confirm);confirm.onclick();assert.ok(s.world.characters.cicero.travel);assert.ok(s.factions.senate.treasury<treasury);assert.equal(refreshed,1)}finally{globalThis.document=prior}
+});
+test('grand campaign travel can be previewed and confirmed in both languages',()=>{
+ const prior=globalThis.document;
+ try{for(const language of ['en','zh']){
+  const panel=new Element(),s=newGrandGame('senate');let refreshed=0;
+  globalThis.document={querySelector:selector=>selector==='#command-detail'?panel:null,createElement:tag=>new Element(tag)};
+  createCharacterUI({getState:()=>s,getLanguage:()=>language,inspect:()=>{},onStateChanged:()=>refreshed++}).show('cicero');
+  const form=panel.children.find(x=>x.className==='mission-box');
+  assert.match(form.innerHTML,/<option value="t017">/);
+  form.querySelector('#person-destination').value='t017';
+  form.querySelector('#person-travel').onclick();
+  const feedback=form.querySelector('#person-travel-feedback');
+  assert.match(feedback.textContent,language==='zh'?/预计 2 个月/:/Estimated 2 months/);
+  feedback.children[0].onclick();
+  assert.equal(s.world.characters.cicero.travel.destination,'t017');
+  assert.equal(refreshed,1);
+ }}finally{globalThis.document=prior}
 });
 test('intelligence and personal audience confirmations spend treasury and refresh resources',()=>{
  const prior=globalThis.document,s=newGame('senate'),content=new Element();let refreshed=0;globalThis.document={createElement:tag=>new Element(tag)};
