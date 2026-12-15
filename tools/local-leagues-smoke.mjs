@@ -99,6 +99,9 @@ try{
   if(!proposeLocalLeagueMotion(state,league.id,'generated:narbo','admission','massilia').ok)throw Error('Membership ballot failed');
   for(let i=0;i<5;i++){state.month++;advanceLocalLeagueMotions(state);advanceLocalLeagueAdmissions(state)}
   syncLocalLeagueAdmissionLetters(state);
+  // Once the majority has voted, the leader's private hostility has no
+  // additional veto over the player's own acceptance.
+  state.relations[['generated:narbo','massilia'].sort().join(':')]=-80;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
  });
  await page.reload();await page.locator('#mail-open').click();

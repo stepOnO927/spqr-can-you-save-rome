@@ -136,6 +136,9 @@ test('an AI league invites a player city by mailbox and respects refusal or acce
  assert.equal(refusal.world.localLeagueAdmissions[0].status,'refused');assert.equal(refusal.world.localLeagues[0].members.includes('massilia'),false);assert.equal(refusal.factions.massilia.treasury,treasury);
  assert.equal(localDiscoveryLevel(refusal,'massilia','bibracte'),outsiderBefore,'refusal does not disclose the other signatories');
  assert.equal(replyToLetter(state,letter.id,'accept_local_league_admission',{}).ok,true);
+ // The council has already approved this candidate. A subsequent private
+ // quarrel between its leader and the player cannot silently overturn consent.
+ state.relations[[c.leader,'massilia'].sort().join(':')]=-80;
  step(state,2,advanceLocalLeagueAdmissions);
  assert.equal(state.world.localLeagueAdmissions[0].status,'accepted');assert.ok(c.members.includes('massilia'));
  assert.ok(localDiscoveryLevel(state,'massilia','bibracte')>=3,'the joining court receives its charter roster');
