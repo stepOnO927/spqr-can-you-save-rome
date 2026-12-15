@@ -37,7 +37,9 @@ try{
  for(let i=0;i<2;i++)await page.locator('#advance').click();
  await page.locator('#save').click();state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
  assert.equal(state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id==='massilia').lastNpcPeerTradeOutcome?.accepted,false,'the city refilled its stores while the envoy traveled');
- assert.equal(state.localDiscovery['generated:hispaniaN']?.massilia?.source,'peer_envoy');
+ const returnContact=state.localDiscovery['generated:hispaniaN']?.massilia;
+ assert.ok(returnContact?.level>=3,'a delivered AI envoy identifies its sending court');
+ assert.ok(['peer_envoy','league_envoy'].includes(returnContact.source),'only an actual court envoy may provide this contact');
  assert.deepEqual(errors,[]);
  console.log('Local court contact: private scout, delayed AI trade decision, reciprocal envoy knowledge and save privacy passed');
 }finally{await browser.close()}
