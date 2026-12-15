@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newGrandGame,setTax,tick,upgradeSave} from '../engine.js';
 import {nationalBudget} from '../national-budget.js';
 import {budgetHtml} from '../budget-ui.js';
+import {fleetUpkeepDue,reserveFleet} from '../naval.js';
 
 test('tax preview uses the real next-month budget and discloses local costs in both languages',()=>{
  for(const current of ['low','normal','high']){
@@ -65,6 +66,25 @@ test('the treasury budget dates debt risk and explains an existing deficit in bo
  for(const site of state.regions.filter(r=>r.owner==='caesar'))site.tax+=5;
  assert.ok(nationalBudget(state,'caesar').projectedNet>=0);
  assert.doesNotMatch(budgetHtml(state,'en'),/treasury may fall below zero in about/);
+});
+
+test('an urgent deficit names the real saving and readiness cost of laying up an idle war fleet',()=>{
+ const state=newGrandGame('caesar'),fleet=state.naval.fleets.find(f=>f.id==='caesar-adriatic');
+ state.factions.caesar.treasury=28;
+ const before=nationalBudget(state,'caesar').projectedNet,current=fleetUpkeepDue(fleet),reserved=fleetUpkeepDue({...fleet,reserve:true});
+ assert.ok(before<0&&current-reserved>=2);
+ const en=budgetHtml(state,'en'),zh=budgetHtml(state,'zh');
+ assert.match(en,new RegExp(`Caesarian Coastal Fleet is idle in port and costs ${current}¤/month.*about ${reserved}¤.*from ${before}¤ to ${before+current-reserved}¤/month`));
+ assert.match(zh,new RegExp(`凯撒沿岸舰队停泊待命.*每月耗费${current}¤.*降至${reserved}¤.*由${before}¤变为${before+current-reserved}¤`));
+ assert.match(en,/Transport stops, battle readiness falls to 40%, and remobilization takes two months/);
+ assert.match(zh,/停用运兵，战备降至40%，重新整备需两个月/);
+ assert.equal(reserveFleet(state,'caesar',fleet.id).ok,true);
+ assert.equal(nationalBudget(state,'caesar').projectedNet,before+current-reserved);
+ const restored=upgradeSave(structuredClone(state));
+ assert.equal(restored.naval.fleets.find(f=>f.id===fleet.id).reserve,true);
+ assert.doesNotMatch(budgetHtml(restored,'en'),/data-fleet-budget-option/);
+ state.factions.caesar.treasury=500;
+ assert.doesNotMatch(budgetHtml(state,'zh'),/data-fleet-budget-option/);
 });
 
 test('debt lowers morale at monthly settlement even when a friendly army has full operational supply',()=>{
