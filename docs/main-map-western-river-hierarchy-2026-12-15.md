@@ -8,4 +8,6 @@ These are present-day Natural Earth centerlines used for geographic orientation,
 
 Verification: `node --test test/physical-map.test.js` (3/3), `node tools/main-map-sea-label-smoke.mjs` (English/Chinese sea labels, modes, zoom, mobile), `node tools/grand-browser-smoke.mjs` (121 territories, campaign/atlas route, zoom, no page errors), and `git diff --check` passed. I visually reviewed the English terrain screenshot in `outputs/grand-terrain.png` and the Chinese terrain screenshot in `outputs/main-map-sea-terrain-zh.png` during the caption trial. The latter was taken before captions were removed; the shipped map contains no river captions.
 
+The full `node --test` run passed 933/933 rules. After pushing, Vercel marked the exact commit ready and the public preview opened in the in-app browser: 121 operational areas, a nonempty highlighted-river path, sea names and the Chinese Terrain map rendered. The local command-line browser could not complete the hosted request, so that hosted check used the separate in-app browser.
+
 This fixes a concrete blank-river gap. The modern coastline, whole-map art direction, sourced ancient geography and real low-end device performance remain open.
