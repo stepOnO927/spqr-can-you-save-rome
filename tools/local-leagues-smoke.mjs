@@ -58,6 +58,36 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/Voting/);
  assert.deepEqual(errors,[]);
 
+ await page.evaluate(async state=>{
+  const {proposeLocalLeagueMotion,advanceLocalLeagueMotions}=await import('/local-league-governance.js');
+  const {leaveLocalLeague}=await import('/local-leagues.js');
+  const c=state.world.localLeagues[0];
+  for(const id of ['chalcis','generated:armenia'])state.relations[[id,'commagene'].sort().join(':')]=100;
+  if(!proposeLocalLeagueMotion(state,c.id,state.player,'leadership','commagene').ok)throw Error('Leader election could not open');
+  for(let i=0;i<3;i++){state.month++;if(state.month>12){state.month=1;state.year++}advanceLocalLeagueMotions(state)}
+  if(c.leader!=='commagene'||!leaveLocalLeague(state,c.id,'commagene').ok||!c.actingLeader)throw Error('Acting coordinator was not appointed');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ },governed);
+ await page.reload();await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
+ await page.locator('#map-mode-details select[aria-label="Select organization"]').selectOption('local-league:1');
+ assert.match(await page.locator('#map-mode-details').innerText(),/Acting coordinator: .*member-majority ballot/);
+ await page.locator('#return-campaign').click();await page.waitForURL(base+'/',{waitUntil:'domcontentloaded'});
+ assert.match(await page.locator('.local-council').innerText(),/acting; member ballot pending/);
+ await page.locator('#open-atlas').click();await page.waitForURL('**/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
+ await page.locator('#map-mode-details select[aria-label="Select organization"]').selectOption('local-league:1');
+ await page.locator('#map-mode-details label:has-text("New leader") select').selectOption('generated:anatolia');
+ await page.locator('#map-mode-details').getByText('PROPOSE LEADER VOTE · 2 TREASURY').click();
+ for(let i=0;i<3;i++)await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const confirmed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(confirmed.world.localLeagueMotions.filter(motion=>motion.kind==='leadership'&&motion.target==='generated:anatolia').at(-1)?.status,'passed');
+ assert.equal(confirmed.world.localLeagues[0].leader,'generated:anatolia');
+ assert.equal(confirmed.world.localLeagues[0].actingLeader,undefined);
+ assert.deepEqual(errors,[]);
+
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
