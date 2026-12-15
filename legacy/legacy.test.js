@@ -6,6 +6,7 @@ import {triumphalArchHtml} from './arch-ui.js';
 import {veteranService,veteranHallHtml} from './veteran-hall.js';
 import {availableDebriefs,completeDebrief,veteranDebriefHtml} from './veteran-debrief.js';
 import {decidePetition,availablePetitions} from './civic.js';
+import {projectGrainVote,castGrainVote} from './senate-vote.js';
 import {DRIVERS,selectableDrivers,raceRivals,isOnRaceTrack,advanceTrackProgress,settleRace} from './race.js';
 import {ACTIVITIES,availableActivities,resolveActivity} from './activities.js';
 import {ARTIFACTS} from './museum.js';
@@ -653,4 +654,30 @@ test('tight track championship and Thessaly scenario persist as distinct content
 });
 test('city profile export and import preserve one-time rewards across devices',()=>{
  const p=loadProfile(memory());p.buildings.push('court');assert.equal(resolveActivity(p,'court-bribe',0).ok,true);const restored=importProfile(exportProfile(p));assert.deepEqual(restored.activities,p.activities);assert.deepEqual(restored.rewards,p.rewards);assert.equal(resolveActivity(restored,'court-bribe',0).ok,false);assert.throws(()=>importProfile('{"player":"caesar"}'));assert.throws(()=>importProfile('x'.repeat(2_000_001)));
+});
+test('grain proposal votes reflect earlier rulings and remain one-time after import',()=>{
+ const p=loadProfile(memory());
+ assert.equal(castGrainVote(p,'public').ok,false,'grain petition must be heard first');
+ assert.equal(decidePetition(p,'grain',0).ok,true);
+ const publicProjection=projectGrainVote(p,'public');
+ assert.equal(publicProjection.yes>=19,true);
+ const before=p.coins,politics={...p.politics};
+ const result=castGrainVote(p,'public');
+ assert.equal(result.ok,true);assert.equal(result.yes,publicProjection.yes);
+ assert.equal(result.passed,true);assert.equal(p.coins,before+50);
+ assert.equal(p.politics.people,politics.people+5);
+ const restored=importProfile(exportProfile(p));
+ assert.equal(restored.senateVotes.length,1);
+ assert.equal(restored.senateVotes[0].yes,result.yes);
+ assert.equal(restored.senateVotes[0].coinsClaimed,50);
+ assert.equal(castGrainVote(restored,'audit').ok,false);
+ assert.equal(restored.coins,p.coins);
+ const old=loadProfile(memory());
+ assert.deepEqual(old.senateVotes,[],'older profiles gain an empty vote record');
+ decidePetition(old,'grain',1);
+ const rejected=castGrainVote(old,'contract');
+ assert.equal(rejected.ok,true);assert.equal(rejected.passed,false);
+ assert.equal(rejected.coins,0);
+ assert.equal(old.senateVotes[0].passed,false);
+ assert.equal(castGrainVote(old,'public').ok,false);
 });

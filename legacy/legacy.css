@@ -19,3 +19,11 @@
 .camp-standard-preview strong{color:#f4dfb8}
 .civic-activity-record{margin-top:16px;border-top:1px solid #ad9672;padding-top:12px}.civic-activity-record summary{cursor:pointer;color:#704b31;font-weight:700}.civic-activity-record ol{margin:12px 0 0;padding-left:23px}.civic-activity-record li{padding:9px 0;border-top:1px solid #c7b493;line-height:1.45}.civic-activity-record strong,.civic-activity-record span,.civic-activity-record small{display:block}.civic-activity-record small{color:#715f4b}.civic-activity-record span{overflow-wrap:anywhere}
 .arch-memorial{max-width:780px;margin:18px auto 28px;padding:20px 22px;background:#e7d4aa;border:2px solid #977d52;box-shadow:0 6px 15px #0002}.arch-memorial h3{margin:0 0 10px;color:#664832}.arch-memorial p{line-height:1.5}.arch-memorial label{display:block;margin:12px 0;color:#594431}.arch-memorial select{display:block;width:100%;max-width:480px;margin:6px 0;padding:8px;background:#fff5df;border:1px solid #947d59;color:#392d23}.arch-memorial button{margin:4px 0 12px}.arch-memorial small{display:block;color:#6d5945;line-height:1.5}
+.curia-docket,.senate-vote{margin:16px 0;padding:17px;background:#efe2c5;border:1px solid #a78d64;color:#493b2b}
+.curia-docket h3,.senate-vote h3{margin:0 0 12px;font:700 18px Georgia,serif}
+.curia-docket-list,.senate-motions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+.curia-docket-list button,.senate-motions button{min-height:54px;margin:0;padding:9px 12px;text-align:left;color:#f7ebd3;background:#564431;border:1px solid #a38358}
+.curia-docket-list button[aria-pressed="true"]{background:#8e4939;outline:2px solid #dec084;outline-offset:1px}
+.curia-docket-list small,.senate-motions span{display:block;margin-top:4px;font:11px Arial,sans-serif;color:#e6d6b9}
+.senate-motions strong{display:block}
+.senate-vote>small{display:block;margin-top:12px;line-height:1.45;color:#6b5b44}
