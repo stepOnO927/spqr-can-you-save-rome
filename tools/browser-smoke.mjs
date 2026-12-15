@@ -157,7 +157,7 @@ try{
  await page.locator('[data-city="ECBATANA"]').dispatchEvent('click');assert.match(await page.locator('#command-detail').innerText(),/米底亚战区/);
  await page.locator('[data-city="ROMA"]').click({force:true});
  assert.match(await page.locator('#command-detail').innerText(),/战区控制报告/);
- await page.locator('#control-scout').click();assert.match(await page.locator('#control-scout-feedback').innerText(),/5国库/);
+ await page.locator('#control-scout').click();assert.match(await page.locator('#control-scout-feedback').innerText(),/7国库/);
  await page.locator('#control-scout-feedback button').click();assert.match(await page.locator('#control-scout').innerText(),/调查进行中/);
  // A reported rival command appears only after a dated lead and accepts a delayed inquiry.
  await page.locator('#factions').click();assert.equal(await page.locator('[data-faction="egypt_claimant"]').count(),0);

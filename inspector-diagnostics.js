@@ -3,6 +3,7 @@ import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
 import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan} from './expedition-supply.js';
+import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validVillageProjectMaterials} from './local-villages.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
@@ -15,6 +16,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
  if(!Array.isArray(s.regions)||!s.regions.length)add('fatal','missing-regions','regions','No playable territories');
  if(!Array.isArray(s.armies))add('fatal','missing-armies','armies','Army list is unavailable');
  if(findings.some(x=>x.severity==='fatal'))return findings;
+ if(!validControlScoutRoutes(s))add('warning','invalid-control-scout-route','controlScouts','Invalid traveler route or timing');
  const factionIds=new Set(Object.keys(s.factions)),regionIds=new Set(),armyIds=new Set();
  if(s.player!=null&&!factionIds.has(s.player))add('fatal','invalid-player','player',String(s.player));
  for(const [i,r] of s.regions.entries()){

@@ -7,6 +7,8 @@ import {observeArrival,requestControlReport,advanceControlScouts} from '../contr
 import {localEntity} from '../local-polities.js';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 
+function advanceScoutMonths(state,months){for(let i=0;i<months;i++){if(++state.month>12){state.month=1;state.year++}advanceControlScouts(state)}}
+
 test('opening local knowledge distinguishes nearby, public Roman and distant minor polities',()=>{
  const s=newGame('caesar');
  assert.equal(localDiscoveryLevel(s,'caesar','bibracte'),5);
@@ -23,11 +25,10 @@ test('opening local knowledge distinguishes nearby, public Roman and distant min
 test('a traveler report identifies a distant polity only after its reply arrives',()=>{
  const s=newGame('caesar'),ids=['commagene','chalcis'];
  for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
- assert.equal(requestControlReport(s,'syria').ok,true);s.world.intelSeed=1000;
- s.month=2;advanceControlScouts(s);s.month=3;advanceControlScouts(s);
+ const trip=requestControlReport(s,'syria');assert.equal(trip.ok,true);s.world.intelSeed=1000;
+ advanceScoutMonths(s,trip.months-1);
  for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
- s.month=4;advanceControlScouts(s);for(const id of ids)assert.equal(localDiscoveryLevel(s,'caesar',id),0);
- s.month=5;advanceControlScouts(s);
+ advanceScoutMonths(s,1);
  const identified=ids.filter(id=>localDiscoveryLevel(s,'caesar',id)===3);
  assert.equal(identified.length,1);
  assert.equal(s.localDiscovery.caesar[identified[0]].source,'travelers');
@@ -39,8 +40,8 @@ test('one traveler report brings one limited local sighting rather than identify
  const village=theater.localEntities.find(e=>e.type==='village'),tribe=theater.localEntities.find(e=>e.type==='tribe');
  assert.equal(localDiscoveryLevel(s,'caesar',village.id),0);
  assert.equal(localDiscoveryLevel(s,'caesar',tribe.id),0);
- assert.equal(requestControlReport(s,theater.id).ok,true);s.world.intelSeed=1000;
- for(let month=2;month<=5;month++){s.month=month;advanceControlScouts(s)}
+ const trip=requestControlReport(s,theater.id);assert.equal(trip.ok,true);s.world.intelSeed=1000;
+ advanceScoutMonths(s,trip.months);
  assert.equal(s.controlScouts[0].status,'complete');
  const advances=[village,tribe].filter(entity=>localDiscoveryLevel(s,'caesar',entity.id)>0);
  assert.equal(advances.length,1);
@@ -53,8 +54,8 @@ test('a second delivered village report can identify a previously contacted comm
  const village=theater.localEntities.find(e=>e.type==='village');
  assert.equal(localDiscoveryLevel(s,'caesar',village.id),1);
  for(let round=0;round<2;round++){
-  assert.equal(requestControlReport(s,theater.id).ok,true);s.world.intelSeed=1000;
-  for(let month=2+round*4;month<=5+round*4;month++){s.month=month;advanceControlScouts(s)}
+  const trip=requestControlReport(s,theater.id);assert.equal(trip.ok,true);s.world.intelSeed=1000;
+  advanceScoutMonths(s,trip.months);
   assert.equal(s.controlScouts[0].status,'complete');
   assert.equal(localDiscoveryLevel(s,'caesar',village.id),round+2);
  }
