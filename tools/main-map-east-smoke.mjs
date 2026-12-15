@@ -44,7 +44,7 @@ try{
  const eastView=(await page.locator('#map-svg').getAttribute('viewBox')).split(' ').map(Number);
  assert.ok(eastView[0]>0&&Math.abs(eastView[0]+eastView[2]-1200*82/62)<2,'East control should reach the full eastern map edge');
  const rendered=await page.locator('#map-svg').evaluate(async svg=>{
-  const image=svg.querySelector('image[href*="mediterranean-relief-soft-bands.webp"]');const raster=new Image();raster.src=image.href.baseVal;await raster.decode();
+  const image=svg.querySelector('image[href*="mediterranean-relief-ochre.webp"]');const raster=new Image();raster.src=image.href.baseVal;await raster.decode();
   const sea=svg.querySelector('image[href*="mediterranean-sea-main.webp"]');const seaRaster=new Image();seaRaster.src=sea.href.baseVal;await seaRaster.decode();
   const tail=svg.querySelector('[data-map-group="t120"].grand-area');
   const box=tail.getBBox();
@@ -64,14 +64,15 @@ try{
  assert.equal(await page.locator('[data-map-group="t120"].grand-area').getAttribute('class').then(value=>value.includes('selected')),true,'Eastern territory must remain clickable');
  if(process.env.SPQR_MAIN_EAST_SCREENSHOT)await page.screenshot({path:`${process.env.SPQR_MAIN_EAST_SCREENSHOT}-political.png`});
  await page.locator('#terrain-map').click();
- const terrain=await page.locator('#map-svg image[href*="mediterranean-relief-soft-bands.webp"]').evaluate(async image=>{const raster=new Image();raster.src=image.href.baseVal;await raster.decode();return [raster.naturalWidth,raster.naturalHeight]});
- assert.ok(terrain[0]>6300&&terrain[1]===2768,'Height-band terrain must cover the eastern and southern map');
+ const terrain=await page.locator('#map-svg image[href*="mediterranean-relief-ochre.webp"]').evaluate(async image=>{const raster=new Image();raster.src=image.href.baseVal;await raster.decode();return [raster.naturalWidth,raster.naturalHeight]});
+ assert.ok(terrain[0]>6300&&terrain[1]===2768,'Ochre terrain must cover the eastern and southern map');
  if(process.env.SPQR_MAIN_EAST_SCREENSHOT)await page.screenshot({path:`${process.env.SPQR_MAIN_EAST_SCREENSHOT}-terrain.png`});
  await page.locator('#lang').click();
  assert.match(await page.locator('#map-east').innerText(),/西部/);
  await page.locator('#map-east').click();
  assert.equal(Number((await page.locator('#map-svg').getAttribute('viewBox')).split(' ')[0]),0);
  await page.setViewportSize({width:390,height:844});
+ await page.waitForFunction(()=>document.querySelector('#map-svg')?.viewBox.baseVal.width<400);
  await page.locator('#map-east').click();
  assert.ok(Number((await page.locator('#map-svg').getAttribute('viewBox')).split(' ')[0])>1000,'Mobile East control must reach the far end');
  await page.locator('#close-panel').click();

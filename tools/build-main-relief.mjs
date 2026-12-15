@@ -11,7 +11,7 @@ if(!Number.isInteger(scale)||scale<1||scale>2)throw Error('SPQR_RELIEF_SCALE mus
 const format=process.env.SPQR_RELIEF_FORMAT||'png';
 if(!['png','webp'].includes(format)||format==='webp'&&!process.env.SPQR_RELIEF_OUTPUT)throw Error('WebP output needs an explicit .webp path');
 const style=process.env.SPQR_RELIEF_STYLE||'classic';
-if(!['classic','bands','soft-bands'].includes(style))throw Error('SPQR_RELIEF_STYLE must be classic, bands or soft-bands');
+if(!['classic','bands','soft-bands','ochre'].includes(style))throw Error('SPQR_RELIEF_STYLE must be classic, bands, soft-bands or ochre');
 const contourOutput=process.env.SPQR_MAIN_CONTOUR_OUTPUT;
 if(contourOutput&&scale!==2)throw Error('Main-map contours require SPQR_RELIEF_SCALE=2');
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
@@ -30,7 +30,8 @@ try{
   const palettes={
    classic:[[0,[225,214,183]],[100,[211,202,166]],[300,[181,188,151]],[700,[143,164,132]],[1200,[119,143,121]],[1900,[130,139,125]],[2700,[169,168,148]],[3600,[223,218,197]]],
    bands:[[0,[239,230,210]],[200,[239,230,210]],[260,[228,216,188]],[500,[228,216,188]],[560,[214,198,163]],[900,[214,198,163]],[960,[187,183,155]],[1400,[187,183,155]],[1460,[150,155,134]],[2000,[150,155,134]],[2060,[198,189,164]],[3000,[198,189,164]],[3150,[231,224,202]],[3600,[231,224,202]]],
-   'soft-bands':[[0,[235,225,204]],[180,[235,225,204]],[320,[225,214,187]],[520,[225,214,187]],[720,[202,194,164]],[1000,[202,194,164]],[1240,[174,174,150]],[1640,[174,174,150]],[1900,[154,159,140]],[2400,[154,159,140]],[2800,[202,197,176]],[3600,[228,222,202]]]
+   'soft-bands':[[0,[235,225,204]],[180,[235,225,204]],[320,[225,214,187]],[520,[225,214,187]],[720,[202,194,164]],[1000,[202,194,164]],[1240,[174,174,150]],[1640,[174,174,150]],[1900,[154,159,140]],[2400,[154,159,140]],[2800,[202,197,176]],[3600,[228,222,202]]],
+   ochre:[[0,[239,225,196]],[200,[232,217,184]],[500,[216,196,160]],[900,[192,169,133]],[1400,[161,141,110]],[2000,[142,128,110]],[3000,[198,192,173]]]
   };
   const palette=palettes[style];
   const tileFor=async(x,y)=>{
@@ -80,10 +81,10 @@ try{
    const lower=palette[upper-1],high=palette[upper],mix=Math.max(0,Math.min(1,(elevation-lower[0])/(high[0]-lower[0])));
    // Sample a wider slope so individual DEM pixels do not read as crumpled foil
    // at the campaign-map scale. Keep the underlying elevation and coastline.
-   const slopeRadius=style==='classic'?4:8;
+   const slopeRadius=style==='classic'?4:style==='ochre'?5:8;
    const west=Math.max(0,smooth[y*width+Math.max(0,x-slopeRadius)]),east=Math.max(0,smooth[y*width+Math.min(width-1,x+slopeRadius)]);
    const north=Math.max(0,smooth[Math.max(0,y-slopeRadius)*width+x]),south=Math.max(0,smooth[Math.min(height-1,y+slopeRadius)*width+x]);
-   const light=style==='classic'?Math.max(.88,Math.min(1.07,.98+(west-east)*.00023/slopeRadius+(south-north)*.00018/slopeRadius)):Math.max(.94,Math.min(1.04,.99+(west-east)*.00016/slopeRadius+(south-north)*.00012/slopeRadius));
+   const light=style==='classic'?Math.max(.88,Math.min(1.07,.98+(west-east)*.00023/slopeRadius+(south-north)*.00018/slopeRadius)):style==='ochre'?Math.max(.9,Math.min(1.07,.99+(west-east)*.00020/slopeRadius+(south-north)*.00015/slopeRadius)):Math.max(.94,Math.min(1.04,.99+(west-east)*.00016/slopeRadius+(south-north)*.00012/slopeRadius));
    for(let c=0;c<3;c++)pixels[index*4+c]=Math.round((lower[1][c]+(high[1][c]-lower[1][c])*mix)*light);
    pixels[index*4+3]=255;
   }
