@@ -61,6 +61,34 @@ try{
  const engagements=battle.log.filter(e=>e.kind==='war'&&e.region==='changan'&&e.parties?.includes('han'));
  assert.equal(engagements.length,1);
  assert.notEqual(battle.armies.find(a=>a.id==='audit-han')?.region,'changan');
+
+ // A frontier court losing its last territory can still negotiate or
+ // rechallenge the occupying army after the save crosses a browser reload.
+ await page.evaluate(async()=>{
+  const {newHanGame}=await import('/han/engine.js?v=world-main-merge-1');
+  const s=newHanGame('shanshan',{seed:25});
+  const court=s.armies.find(a=>a.owner==='shanshan');court.region='dunhuang';court.men=4000;
+  const invader=s.armies.find(a=>a.owner==='zhizhi');invader.region='shanshan';invader.move=null;
+  s.regions.find(r=>r.id==='shanshan').fort=0;s.wars=[['shanshan','zhizhi']];
+  localStorage.setItem('spqr-han-save-browser',JSON.stringify(s));
+ });
+ await page.locator('#load').click();await page.locator('#advance').click();
+ assert.match(await page.locator('.territory-alert').innerText(),/Shanshan/);
+ assert.equal(await page.locator('#advance').isDisabled(),false);
+ await page.locator('#save').click();await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();
+ await page.locator('#han-whatnow').click();
+ await page.locator('article').filter({hasText:'Seek peace in exile'}).getByRole('button').click();
+ assert.equal(await page.locator('#han-target').inputValue(),'zhizhi');
+ assert.equal(await page.locator('#han-type').inputValue(),'peace');
+ await page.locator('#han-experience-done').click();
+ await page.locator('#overview [data-select-army]').first().click();
+ await page.locator('#map .seat-g[data-region="shanshan"] .seat').click();
+ await page.locator('#han-confirm-march').click();
+ assert.match(await page.locator('#message').innerText(),/March ordered/);
+ await page.locator('#save').click();
+ const exile=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ assert.ok(exile.wars.some(w=>w.includes('shanshan')&&w.includes('zhizhi')));
+ assert.equal(exile.armies.find(a=>a.owner==='shanshan').move.to,'shanshan');
  assert.deepEqual(errors,[]);
- console.log('Han defeat browser smoke passed: army collapse, final summary, frozen date, save/load, both languages and territory-loss alert.');
+ console.log('Han defeat browser smoke passed: campaign settlement, save/load, bilingual loss alerts, diplomacy and counterattack in exile.');
 }finally{await browser.close()}

@@ -38,13 +38,11 @@ function clip(poly,a,b,tag){
   if((sp<=0)!==(sq<=0)){const t=sp/(sp-sq),I={x:P.x+(Q.x-P.x)*t,y:P.y+(Q.y-P.y)*t};I.tag=sp<=0?tag:P.tag;out.push(I)}}
  return out;
 }
-let GEO=null;
-function geometry(){
- if(GEO)return GEO;
+function buildGeometry(P,W,H,lonMin,lonMax,latMin,latMax){
  const sites=[];
- for(const r of REGIONS)for(const a of (REGION_GEO[r.id]?.anchors||[[r.lon,r.lat]]))sites.push({region:r.id,p:project(a)});
- OUTSIDE.forEach((o,k)=>{for(const a of o.pts)sites.push({region:null,outside:k,p:project(a)})});
- const box=[{x:-40,y:-40,tag:-1},{x:VIEW.W+40,y:-40,tag:-1},{x:VIEW.W+40,y:VIEW.H+40,tag:-1},{x:-40,y:VIEW.H+40,tag:-1}];
+ for(const r of REGIONS)for(const a of (REGION_GEO[r.id]?.anchors||[[r.lon,r.lat]]))sites.push({region:r.id,p:P(a)});
+ OUTSIDE.forEach((o,k)=>{for(const a of o.pts)sites.push({region:null,outside:k,p:P(a)})});
+ const box=[{x:-40,y:-40,tag:-1},{x:W+40,y:-40,tag:-1},{x:W+40,y:H+40,tag:-1},{x:-40,y:H+40,tag:-1}];
  const cells=sites.map((s,i)=>{let poly=box.map(v=>({...v}));
   // nearest sites first keeps polygons small quickly
   const order=sites.map((o,j)=>[j,(o.p[0]-s.p[0])**2+(o.p[1]-s.p[1])**2]).filter(([j])=>j!==i).sort((x,y)=>x[1]-y[1]);
@@ -64,15 +62,20 @@ function geometry(){
  const shapes={},centres={};
  for(const [k,polys] of Object.entries(regionCells)){shapes[k]=polys.map(poly=>'M'+poly.map(v=>v.x.toFixed(1)+','+v.y.toFixed(1)).join('L')+'Z').join('');centres[k]=centroid(polys)}
  // label anchors: prefer the seat for small territories
- for(const r of REGIONS){const seat=project([r.lon,r.lat]),c=centres[r.id];const d=Math.hypot(seat[0]-c[0],seat[1]-c[1]);centres[r.id]=d>60?[(seat[0]*2+c[0])/3,(seat[1]*2+c[1])/3]:c}
+ for(const r of REGIONS){const seat=P([r.lon,r.lat]),c=centres[r.id];const d=Math.hypot(seat[0]-c[0],seat[1]-c[1]);centres[r.id]=d>60?[(seat[0]*2+c[0])/3,(seat[1]*2+c[1])/3]:c}
  const groupCentre=(field,id)=>{const list=REGIONS.filter(r=>r[field]===id);const xs=list.map(r=>centres[r.id]);return [xs.reduce((a,p)=>a+p[0],0)/xs.length,xs.reduce((a,p)=>a+p[1],0)/xs.length]};
  const land=[];for(const f of LAND.features){const polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
-  for(const poly of polys){const ring=poly[0];if(!ring.some(([x,y])=>x>VIEW.lon0-10&&x<VIEW.lon1+10&&y>VIEW.lat1-10&&y<VIEW.lat0+10))continue;land.push(lonlatPath(ring))}}
- GEO={shapes,centres,segments,land:land.join(''),theaterCentre:Object.fromEntries(Object.keys(THEATERS).map(t=>[t,groupCentre('theater',t)])),zhouCentre:Object.fromEntries(Object.keys(ZHOU).filter(z=>z!=='waifan'&&REGIONS.some(r=>r.zhou===z)).map(z=>[z,groupCentre('zhou',z)])),
-  terrain:TERRAIN.map(t=>({...t,d:pathOf(smoothClosed(t.pts.map(project)))})),lakes:LAKES.map(l=>({...l,d:pathOf(smoothClosed(l.pts.map(project)))})),
-  rivers:Object.values(RIVERS).map(r=>({...r,d:pathOf(smooth(r.pts.map(project)),false)})),frontier:pathOf(FRONTIER.map(project),false)};
- return GEO;
+  for(const poly of polys){const ring=poly[0];if(!ring.some(([x,y])=>x>lonMin-10&&x<lonMax+10&&y>latMin-10&&y<latMax+10))continue;land.push(pathOf(ring.map(P)))}}
+ return {shapes,centres,segments,land:land.join(''),theaterCentre:Object.fromEntries(Object.keys(THEATERS).map(t=>[t,groupCentre('theater',t)])),zhouCentre:Object.fromEntries(Object.keys(ZHOU).filter(z=>z!=='waifan'&&REGIONS.some(r=>r.zhou===z)).map(z=>[z,groupCentre('zhou',z)])),
+  terrain:TERRAIN.map(t=>({...t,d:pathOf(smoothClosed(t.pts.map(P)))})),lakes:LAKES.map(l=>({...l,d:pathOf(smoothClosed(l.pts.map(P)))})),
+  rivers:Object.values(RIVERS).map(r=>({...r,d:pathOf(smooth(r.pts.map(P)),false)})),frontier:pathOf(FRONTIER.map(P),false)};
 }
+
+let GEO=null;
+function geometry(){return GEO||=buildGeometry(project,VIEW.W,VIEW.H,VIEW.lon0,VIEW.lon1,VIEW.lat1,VIEW.lat0)}
+const GEO_BY_KEY={};
+// Geometry in any equirectangular projection (used to draw the East inside the Roman map).
+export function geometryFor(key,P,{W,H,lonMin=VIEW.lon0,lonMax=VIEW.lon1,latMin=VIEW.lat1,latMax=VIEW.lat0}){return GEO_BY_KEY[key]||=buildGeometry(P,W,H,lonMin,lonMax,latMin,latMax)}
 export function regionPoint(id){const r=REGIONS.find(x=>x.id===id);return project([r.lon,r.lat])}
 export const territoryGeometry=()=>geometry();
 
@@ -162,4 +165,31 @@ export function drawMap(s,{lang=0,selected=null,selectedArmy=null,visibleArmy=()
 <path class="coast" d="${g.land}"/>
 <path class="frontier-wall" d="${g.frontier}"><title>${lang?'汉塞：长城、亭障与烽燧（示意）':'Han frontier: walls, forts and beacons (schematic)'}</title></path>
 ${terrainLabels}<g class="routes">${routes}</g>${groupLabels}${seats}${tradeMarkets}${armies}${tradeCaravans}</svg>`;
+}
+
+// ---------- the East inside the Roman campaign map ----------
+// Draws the eastern world in the Roman map's own projection so that the
+// Mediterranean and the East form one continuous map. Only territories east
+// of `minLon` are drawn: further west the Roman campaign's own theatres
+// (Syria, Armenia, Mesopotamia…) are authoritative. Ownership comes from the
+// caller — in the Roman campaign, the latest report that has reached Rome.
+export function drawEastLayer(view,{P,key,W,H,lang=0,colors={},mode='political',selected=null,minLon=51.5,clipId="landclip",fontSize=11}){
+ const g=geometryFor(key,P,{W,H,lonMin:minLon-6,lonMax:VIEW.lon1});
+ const L=v=>Array.isArray(v)?v[lang]:v,esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const reg=Object.fromEntries(view.regions.map(r=>[r.id,r]));
+ const shown=id=>id.startsWith('outside')||(reg[id]&&reg[id].lon>=minLon);
+ const [cutX]=P([minLon,0]);
+ const fill=id=>{if(id.startsWith('outside'))return 'url(#outside-hatch)';const r=reg[id];if(mode==='terrain')return 'transparent';return r.owner?(colors[r.owner]||'#9a9080'):'#a89e86'};
+ const territories=Object.entries(g.shapes).filter(([id])=>shown(id)).map(([id,d])=>{
+  if(id.startsWith('outside'))return `<path class="outside" d="${d}"><title>${esc(L(OUTSIDE[+id.split(':')[1]].name))}</title></path>`;
+  const r=reg[id];return `<path class="territory ${selected===id?'selected':''}" data-east-region="${id}" d="${d}" fill="${fill(id)}" fill-opacity="${mode==='terrain'?0:0.5}"><title>${esc(L(r.name))}</title></path>`}).join('');
+ const level=sg=>{if(sg.a.startsWith('outside')||sg.b.startsWith('outside'))return 'b-outside';const A=reg[sg.a],B=reg[sg.b];if(!A||!B)return 'b-outside';if(A.owner!==B.owner)return 'b-state';if(A.theater!==B.theater)return 'b-theater-soft';if(A.zhou!==B.zhou)return 'b-circuit-soft';return 'b-territory'};
+ const groups={};for(const sg of g.segments){if(!shown(sg.a)&&!shown(sg.b))continue;(groups[level(sg)]||=[]).push(sg.d)}
+ const borders=['b-territory','b-circuit-soft','b-theater-soft','b-outside','b-state'].filter(k=>groups[k]).map(k=>`<path class="border ${k}" d="${groups[k].join('')}"/>`).join('');
+ const terrain=g.terrain.map(t=>`<path class="terrain t-${t.kind}" d="${t.d}" fill="${TERRAIN_TINT[t.kind]}" fill-opacity="${mode==='terrain'?0.75:0.4}"/><path d="${t.d}" fill="${TERRAIN_FILL[t.kind]}" pointer-events="none"/>`).join('');
+ const lakes=g.lakes.map(l=>`<path class="lake" d="${l.d}"><title>${esc(L(l.name))}</title></path>`).join('');
+ const rivers=g.rivers.map(r=>`<path class="river ${r.major?'major':''}" d="${r.d}"><title>${esc(L(r.name))}</title></path>`).join('');
+ const labels=view.regions.filter(r=>r.lon>=minLon).map(r=>{const [x,y]=P([r.lon,r.lat]),[cx,cy]=g.centres[r.id]||[x,y];const cap=r.kind==='capital';return `<g class="seat-g" data-east-region="${r.id}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${cap?2.6:1.8}" class="seat ${cap?'capital':r.kind}"/><text class="region-label ${r.kind}" x="${cx.toFixed(1)}" y="${(cy+(Math.abs(cy-y)<6?7:0)).toFixed(1)}">${esc(L(r.name).split(/[（(]/)[0])}</text></g>`}).join('');
+ const frontier=g.frontier?`<path class="frontier-wall" d="${g.frontier}"/>`:'';
+ return `<g class="han-map han-east-layer mode-${mode==='terrain'?'terrain':'political'}" style="font-size:${fontSize}px">${defsFor(0.55)}<clipPath id="east-cut"><rect x="${cutX.toFixed(1)}" y="-50" width="${W}" height="${H+100}"/></clipPath><g clip-path="url(#east-cut)"><g clip-path="url(#${clipId})">${terrain}${territories}${borders}${lakes}${rivers}</g>${frontier}</g>${labels}</g>`;
 }

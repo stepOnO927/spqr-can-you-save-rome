@@ -126,7 +126,7 @@ function foldForce(s,m,installLeader,{inheritWars=false}={}){
   const pact=activeAgreement(s,parent,enemy,'non_aggression');if(pact)terminateAgreement(s,pact.id,parent);
   if(!war(s,parent,enemy))s.wars.push([parent,enemy]);
  }
- delete s.factions[id];delete s.world.leadership[id];delete s.world.governments?.[id];return true;
+ delete s.factions[id];delete s.world.leadership[id];delete s.world.governments?.[id];delete s.localDiscovery?.[id];return true;
 }
 export function respondToMovement(s,actor,id,action){
  initializeMovements(s);const m=s.world.movements.find(x=>x.id===id&&active(x));if(!m||m.parent!==actor||!s.factions[actor])return {ok:false,reason:'unavailable'};
