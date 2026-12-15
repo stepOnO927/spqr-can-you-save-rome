@@ -56,6 +56,26 @@ export function observeArrival(s,viewer,id){
  if(r&&s.controlKnowledge[viewer]){s.controlKnowledge[viewer][id]={owner:r.owner,year:s.year,month:s.month,source:'arrival'};observeFortification(s,viewer,id,'arrival');discoverLocalEntitiesInTheater(s,viewer,id,4,'arrival')}
 }
 
+// A closed border permits a sighting of its controller, not an interior survey.
+export function observeBorderControl(s,viewer,id){
+ initializeControlKnowledge(s);const r=s.regions.find(region=>region.id===id);
+ if(r&&s.controlKnowledge[viewer])s.controlKnowledge[viewer][id]={owner:r.owner,year:s.year,month:s.month,source:'border'};
+}
+
+// A person passing through a theater brings one local lead, rather than an
+// army's full field survey. A dedicated scholarly stay may survey one site.
+export function observePersonalArrival(s,viewer,id,scholarly=false){
+ observeBorderControl(s,viewer,id);
+ const r=s.regions.find(region=>region.id===id);
+ if(!r||!s.factions?.[viewer])return null;
+ const candidates=(r.localEntities||[]).map(entity=>({entity,level:scholarly?4:entity.type==='wilderness'?1:entity.type==='village'?2:3}))
+  .filter(({entity,level})=>localDiscoveryLevel(s,viewer,entity.id)<level);
+ if(!candidates.length)return null;
+ const chosen=candidates[Math.floor(random(s)*candidates.length)];
+ recordLocalDiscovery(s,viewer,chosen.entity.id,chosen.level,scholarly?'scholar_journey':'personal_travel');
+ return chosen.entity.id;
+}
+
 const random=s=>{s.world.intelSeed=(Math.imul(s.world.intelSeed,1664525)+1013904223)>>>0;return s.world.intelSeed/4294967296};
 const log=(s,en,zh)=>{s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.log.slice(0,80)};
 

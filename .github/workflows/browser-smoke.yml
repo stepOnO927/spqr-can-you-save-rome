@@ -94,6 +94,7 @@ jobs:
               node tools/procedural-portrait-smoke.mjs
               ;;
             2)
+              node tools/scholar-journey-smoke.mjs
               node tools/office-misdirection-privacy-smoke.mjs
               node tools/peace-changed-circumstances-smoke.mjs
               node tools/han-regional-administrator-smoke.mjs
