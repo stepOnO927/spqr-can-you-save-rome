@@ -23,6 +23,7 @@ assert.deepEqual(await page.evaluate(async()=>{const image=new Image();image.src
 let overviewRiverLength=0;
 await page.screenshot({path:path.join(root,'outputs','entry.png')});
 await page.locator('#entry-senate').click();await page.waitForURL('**/map-lab/');await page.locator('.grand-site').first().waitFor();assert.equal(await page.locator('.grand-site').count(),121);assert.equal(await page.locator('#start-overlay').isVisible(),false);
+assert.match(await page.locator('.brief > p').first().innerText(),/Defend Rome and Italy/);
 assert.equal(await page.locator('#language').innerText(),'中文','The atlas should inherit the fresh entrance language.');
 await page.locator('.grand-site[data-site="t106"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/Zama’s exact location is debated/);
 await page.locator('.grand-site[data-site="t049"]').evaluate(el=>el.click());assert.match(await page.locator('#command-detail').innerText(),/Forum Iulii’s founding date is debated/);
@@ -347,6 +348,16 @@ await page.locator('#new').click();await page.locator('#import-input').setInputF
 await page.waitForFunction(()=>document.querySelector('.campaign-name b')?.textContent.includes('48 BCE'));
 assert.match(await page.locator('.campaign-name b').innerText(),/48 BCE · Caesar’s Civil War/);
 await page.locator('#lang').click();assert.match(await page.locator('.campaign-name b').innerText(),/公元前48年 · 凯撒内战/);
+await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});await page.locator('.grand-site').first().waitFor();
+await page.locator('#upload-save-file').setInputFiles({name:'senate-48-bce.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(datedSenate))});
+assert.match(await page.locator('.brief > p').first().innerText(),/内战仍在继续。罗马目前由你方控制/);
+await page.locator('#language').click();assert.match(await page.locator('.brief > p').first().innerText(),/The civil war continues. Rome is held by your command/);
+const lateCaesar=newGrandGame('caesar');lateCaesar.year=-43;lateCaesar.month=1;
+await page.locator('#upload-save-file').setInputFiles({name:'caesar-43-bce.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(lateCaesar))});
+assert.match(await page.locator('.brief > p').first().innerText(),/Rome is held by the Senate/);
+await page.locator('#language').click();assert.match(await page.locator('.brief > p').first().innerText(),/罗马目前由元老院控制/);
+await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+await page.setViewportSize({width:1440,height:900});
 const lostFleetCampaign=newGrandGame('senate'),lostFleet=lostFleetCampaign.naval.fleets.find(f=>f.id==='senate-adriatic');lostFleet.ships={};lostFleet.hull=0;lostFleet.port=null;
 await page.evaluate(()=>localStorage.setItem('spqr-lang','en'));
 await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});await page.locator('.grand-site').first().waitFor();
