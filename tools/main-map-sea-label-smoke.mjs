@@ -60,6 +60,19 @@ try{
   await page.screenshot({path:resolve(root,`outputs/${capturePrefix}map-sea-terrain-${language}.png`)});
   await page.locator('#political').click();
  }
+ for(let zoom=0;zoom<2;zoom++)await page.locator('#zoom-in').click();
+ for(const language of ['zh','en']){
+  if(language==='en')await page.locator('#lang').click();
+  const visible=await page.locator('#map-svg').evaluate(svg=>{
+   const view=svg.viewBox.baseVal;
+   return [...svg.querySelectorAll('.sea-name')].map(label=>{
+    const box=label.getBBox();return {name:label.textContent,left:box.x,top:box.y,right:box.x+box.width,bottom:box.y+box.height,view:{left:view.x,top:view.y,right:view.x+view.width,bottom:view.y+view.height}};
+   });
+  });
+  for(const label of visible)assert.ok(label.left>=label.view.left&&label.top>=label.view.top&&label.right<=label.view.right&&label.bottom<=label.view.bottom,`${language} cropped sea caption: ${JSON.stringify(label)}`);
+  await page.screenshot({path:resolve(root,`outputs/${capturePrefix}map-sea-closer-${language}.png`)});
+ }
+ await page.locator('#lang').click();
  await page.setViewportSize({width:390,height:844});
  await page.waitForFunction(()=>document.querySelectorAll('#map-svg .sea-name').length===0);
  for(const language of ['zh','en']){
