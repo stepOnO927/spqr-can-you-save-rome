@@ -340,7 +340,13 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/Land supply route.*Narbonensis.*Hispania Citerior.*Hispania Ulterior.*2 food, 6 treasury\/month/s);
  await page.locator('#advance').click();await page.locator('#save-slot').selectOption('3');await page.locator('#save').click();
  const overland=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
- assert.equal(overland.armies.find(unit=>unit.id==='xiii').expeditionSupply.status,'land_supply');
+ assert.equal(overland.armies.find(unit=>unit.id==='xiii').expeditionSupply.status,'partial');
+ assert.equal(overland.armies.find(unit=>unit.id==='xiii').landSupplyCargo.shipments[0].leg,1);
+ assert.match(await page.locator('#map-mode-details').innerText(),/Land cargo in transit.*Hispania Citerior/s);
+ await page.locator('#load').click();await page.locator('#advance').click();await page.locator('#save').click();
+ const delivered=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
+ assert.equal(delivered.armies.find(unit=>unit.id==='xiii').expeditionSupply.status,'land_supply');
+ assert.ok(delivered.armies.find(unit=>unit.id==='xiii').landSupplyCargo.shipments.some(shipment=>shipment.leg===1),'a later paid batch remains in transit');
  assert.deepEqual(errors,[]);
  console.log('War Council routes, depot staging, guarded sea cargo, paid land corridors and finite frontier purchases advance and retain their paid state across saves.');
 }finally{await browser.close()}
