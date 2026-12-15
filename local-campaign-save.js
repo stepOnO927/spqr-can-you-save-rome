@@ -2,7 +2,7 @@ import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {validFootholdProjectMaterials} from './foothold.js';
 import {validVillageProjectMaterials} from './local-villages.js';
 import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan} from './expedition-supply.js';
-import {validControlScoutRoutes} from './control-intelligence.js';
+import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
 import {TRADITIONS} from './religious-demographics.js';

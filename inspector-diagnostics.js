@@ -3,7 +3,7 @@ import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
 import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan} from './expedition-supply.js';
-import {validControlScoutRoutes} from './control-intelligence.js';
+import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validVillageProjectMaterials} from './local-villages.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
