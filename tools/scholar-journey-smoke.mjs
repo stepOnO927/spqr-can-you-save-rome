@@ -25,6 +25,7 @@ try{
  const months=Number(quote.match(/Estimated (\d+) months/)?.[1]);assert.ok(months>4);
  await page.locator('#person-travel-feedback button').click();
  assert.match(await page.locator('#command-detail').innerText(),/Travelling/);
+ await page.locator('#save-slot').selectOption('2');
  await page.locator('#save').click();await page.locator('#load').click();
  for(let i=0;i<months-2;i++)await page.locator('#advance').click();
  await page.locator('#factions').click();await page.locator('[data-faction="senate"]').click();await page.locator('[data-character="cicero"]').click();
