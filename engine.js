@@ -26,7 +26,7 @@ import {advancePersonalPlans} from './personal-plans.js?v=world-main-merge-1';
 import {initializeInventions,advanceInventions,aiInnovation,activeModifiers as inventionModifiers,buildingModifiers} from './inventions.js?v=world-main-merge-1';
 import {initializeCivilization,advanceCivilization,settleRecruitmentTravel,aiCivilization} from './civilization.js';
 import {initializeMarkets,advanceMarkets,advanceMarketAI,advanceMarketDiplomacy,placeTradeOrder} from './trade-markets.js?v=world-main-merge-1';
-import {RATION_SOLDIER_MONTHS} from './market-goods.js?v=world-main-merge-1';
+import {RATION_SOLDIER_MONTHS,recoverShipmentSequence} from './market-goods.js?v=world-main-merge-1';
 import {advanceFocuses,focusModifiers} from './national-focus.js?v=world-main-merge-1';
 import {seedTemplates,formationCombatFactor,formationMarchDelta,formationSiegeReduction,formationUpkeepDelta,observeFormationRecon,advanceReorganizations,aiDesignFormations,aiRecruitFormation,aiReorganize,advanceCommandInfluence} from './legion-designer.js?v=world-main-merge-1';
 import {advanceBattlePlans,aiBattlePlans,planControlled} from './battle-plans.js?v=world-main-merge-1';
@@ -67,7 +67,7 @@ import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-m
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo} from './expedition-supply.js';
-import {advanceVillages,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject} from './local-villages.js';
+import {advanceVillages,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands} from './local-villages.js';
 import {planRoutes} from './route-planner.js';
 import {titleAssetQuote,settleTitleByTreaty} from './peace-titles.js';
 import {advanceLocalResistance} from './local-resistance.js';
@@ -258,6 +258,7 @@ export function upgradeSave(s){
  for(const event of s.log||[])if(event.en==='Personal audience: no contact.'&&event.zh==='未能见到对方；对方可能不在、无法会面或局势有变。'){event.en='Personal audience: no reply.';event.zh='个人会面请求没有收到答复。'}
  if(!s.chronicleVisibilityVersion){for(const event of s.log||[])event.legacyUnverified=true;s.chronicleVisibilityVersion=1}
   migrateRegionalPowers(s);migrateEasternTheaters(s);migratePicenumTheater(s);migrateHanFrontier(s);initializeTerritories(s);migrateVillageRecords(s);initializeLocalRulers(s);registerLocalCampaign(s);initializeBorderPolicies(s);initializeDynasties(s);ensureLocalCampaignRulerCharacter(s);reconcileLocalCampaignRuler(s);ensureLocalCampaignOfficers(s);reconcileLocalCampaignOfficers(s);seedOpeningCommanders(s);seedHanCommanders(s);seedHanCourt(s);seedHanFrontierPeople(s);initializeReligion(s);initializeMovements(s);initializeDiplomaticKnowledge(s);initializeControlKnowledge(s);initializeLocalDiscovery(s);initializeCoalitionCharters(s);initializeCommercialLeagues(s);initializeCulturalLeagues(s);initializeCulturalLeaguePolitics(s);initializeCommercialLeaguePolitics(s);initializeCoalitionAdmissions(s);initializeCoalitionMotions(s);initializeCoalitionAssistance(s);initializeChronicle(s);initializeAgreements(s);initializeTreatyObservations(s);initializeMarkets(s);initializeInventions(s);initializeCivilization(s);migrateImperium(s);migrateBattleIds(s);upgradeMissionIdentities(s);upgradeHanWorld(s);initializeMail(s);initializeWheels(s);syncBorderPolicyLetters(s);syncAgentReleaseLetters(s);syncPeaceLetters(s);syncOfficialInquiryLetters(s);syncStrategicOfferLetters(s);syncCoalitionLetters(s);syncCommercialLeagueLetters(s);syncCommercialLeagueAdmissionLetters(s);syncCommercialLeagueMotionLetters(s);syncCulturalLeagueLetters(s);syncCoalitionDefenseLetters(s);syncCoalitionAdmissionLetters(s);syncCoalitionMotionLetters(s);syncCoalitionAidLetters(s);if(s.world?.cursus)initializeCursus(s);
+  recoverShipmentSequence(s.markets,'shipment:');
   for(const a of s.armies){if(!validSeaSupplyCargo(s,a))throw new Error('Invalid sea supply cargo');a.provisions??=Math.ceil(a.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);a.fatigue??=0;a.journeyHistory||=[];if(a.move){a.move.elapsed??=0;a.move.pace||='normal';a.move.totalMonths??=a.move.remaining+a.move.elapsed;a.move.provisionCost??=Math.max(1,Math.ceil(a.men/1000*MARCH_CONFIG.provisionPerThousand*a.move.totalMonths));a.move.progress??=a.move.elapsed/Math.max(1,a.move.totalMonths)}}
   const upgraded=refreshReportConfidence(initializeGovernments(s));advanceLegend(upgraded);return upgraded;
  }catch(error){restoreFictionalCatalog(priorCatalog);throw error}
@@ -487,7 +488,7 @@ export function recruit(s,regionId,owner=s.player){
   // A delivered horse batch can equip one hundred mounted scouts in a new
   // Han force. Infantry recruitment remains available without horse stock.
   const horses=owner==='han'?s.markets?.regions?.[regionId]?.goods?.horses:null;
-  if(horses?.stock>=1){horses.stock--;army.mounted=100}
+  if(horses?.stock>=1){horses.stock--;horses.usedForRecruitment=(horses.usedForRecruitment||0)+1;army.mounted=100}
   assignFictionalFieldCommander(s,army);s.armies.push(army);
   r.loyalty=Math.max(0,r.loyalty-3);
   if(owner===s.player)log(s,`New forces were raised in ${r.name[0]}.${roman?' One local weapons batch equipped the levy.':''}${army.mounted?' A horse batch equipped 100 mounted scouts.':''}`,`在${r.name[1]}征召了新军队。${roman?'已消耗本地一批兵器。':''}${army.mounted?'一批马匹装备了100名骑乘侦察兵。':''}`);
@@ -1479,6 +1480,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
     try{aiTurn(s,owner,{autoplayPlayer});if(owner!=='rebels'){aiInnovation(s,owner);aiCivilization(s,owner)}}finally{if(hadDifficulty)s.difficulty=originalDifficulty;else delete s.difficulty}
   }
   advanceMarketDiplomacy(s,{autoplayPlayer});advanceMarketAI(s,{autoplayPlayer});observeDiplomacy(s);
+  reconcileCityHinterlands(s);
   warLetters(s,warsBefore);
   advanceRomanDefeat(s);if(!s.defeat){advanceRomanVictory(s);advancePeacefulSettlement(s)}
   advanceHanWorld(s);

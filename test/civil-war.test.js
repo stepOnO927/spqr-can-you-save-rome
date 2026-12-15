@@ -4,6 +4,7 @@ import {newGame,region,resolveBattle,upgradeSave,isWar,tick,sendInquiry} from '.
 import {contestLeadership,advanceDisputes,addReport,supportClaimant,advanceOperations,previewMission,queueMission} from '../character-system.js?v=world-main-merge-1';
 import {knownDynasticFactions,resolveDynasticWars,startDynasticWar} from '../civil-war.js?v=world-main-merge-1';
 import {reportedControl} from '../control-intelligence.js?v=world-main-merge-1';
+import {recordLocalDiscovery} from '../local-discovery.js?v=world-main-merge-1';
 
 const seedFor=(min,max)=>Array.from({length:100000},(_,i)=>i).find(i=>{const q=((Math.imul(i,1664525)+1013904223)>>>0)/4294967296;return q>=min&&q<max});
 function outbreak(parent='egypt'){
@@ -53,6 +54,18 @@ test('a claimant who wins the actual field battle takes the realm without instan
 test('the incumbent prevails when the claimant loses its land and forces',()=>{
  const s=outbreak();region(s,'egyptUpper').owner='egypt';s.armies=s.armies.filter(a=>a.owner!=='egypt_claimant');resolveDynasticWars(s);
  assert.equal(s.factions.egypt_claimant,undefined);assert.deepEqual(s.world.leadership.egypt,['ptolemy']);assert.deepEqual(s.world.claimants.egypt,[]);assert.equal(s.world.characters.cleopatra.faction,'egypt');assert.equal(isWar(s,'egypt','egypt_claimant'),false);
+});
+test('dissolving a claimant retires its own local discoveries and preserves other courts’ reports',()=>{
+ const s=outbreak();assert.ok(recordLocalDiscovery(s,'egypt_claimant','massilia',3,'army_sighting'));
+ const stale=structuredClone(s.localDiscovery.egypt_claimant),romanReports=structuredClone(s.localDiscovery.caesar);
+ region(s,'egyptUpper').owner='egypt';s.armies=s.armies.filter(a=>a.owner!=='egypt_claimant');
+ resolveDynasticWars(s);
+ assert.equal(s.localDiscovery.egypt_claimant,undefined);
+ assert.deepEqual(s.localDiscovery.caesar,romanReports);
+ s.localDiscovery.egypt_claimant=stale;
+ const loaded=upgradeSave(structuredClone(s));
+ assert.equal(loaded.localDiscovery.egypt_claimant,undefined);
+ assert.deepEqual(loaded.localDiscovery.caesar,romanReports);
 });
 test('a claimant death does not erase an army or its territory mid-war',()=>{
  const s=outbreak();s.world.characters.cleopatra.alive=false;s.world.characters.cleopatra.health='deceased';resolveDynasticWars(s);

@@ -65,6 +65,7 @@ export function discoverFrontierLocalities(state,viewer){
 
 export function initializeLocalDiscovery(state){
  state.localDiscovery||={};
+ for(const viewer of Object.keys(state.localDiscovery))if(!state.factions?.[viewer])delete state.localDiscovery[viewer];
  for(const viewer of Object.keys(state.factions||{})){
   state.localDiscovery[viewer]||={};
   discoverFrontierLocalities(state,viewer);

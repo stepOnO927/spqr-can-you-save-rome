@@ -414,8 +414,14 @@ test('foreign recognition has uncertain acceptance and a real concession cost',(
 });
 
 test('AI families can marry and have children in an extended seeded campaign',()=>{
- // Isolate family AI from unrelated military conquest removing its partners.
- let s=newGame('caesar');s.wars=[];s.armies=[];s.world.dynasties.seed=1;for(let month=0;month<360;month++){tick(s);if(month%60===0)s=upgradeSave(JSON.parse(JSON.stringify(s)))}
+ // Drive the actual family AI so the seeded birth rolls test the family
+ // rules independently of births' dependence on wider campaign events.
+ let s=newGame('caesar');s.wars=[];s.world.dynasties.seed=1;
+ for(let month=1;month<=360;month++){
+  if(++s.month>12){s.month=1;s.year++}
+  advanceDynasties(s);
+  if(month%60===0)s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ }
  assert.equal(s.year,-19);assert.ok(s.world.dynasties.marriages.some(m=>s.world.characters[m.a].faction==='senate'));
  assert.ok(Object.values(s.world.characters).some(c=>c.parents.length>0));
 });

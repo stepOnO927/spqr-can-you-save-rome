@@ -21,6 +21,12 @@ const region=(s,id)=>s.regions.find(r=>r.id===id);
 const openingOwner=new Map(REGIONS.map(r=>[r.id,r.owner]));
 const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 const tradeAccess=(s,a,b)=>!!activeAgreement(s,a,b,'trade')||commercialLeagueTradeAccess(s,a,b);
+// Domestic courts may dissolve before a shipment ordered under them settles.
+// Preserve the payment in the same ledger used for other absent payees.
+function creditShipmentPayment(s,owner,amount){
+ if(s.factions[owner])s.factions[owner].treasury+=amount;
+ else s.markets.transitTreasury[owner]=(s.markets.transitTreasury[owner]||0)+amount;
+}
 // Reuse the existing Han map's roads. Only the endpoints that denote the
 // campaign's broader economic theaters are aliased; all other kingdoms keep
 // their own transit identities and never become Han or Parthian provinces.
@@ -309,7 +315,7 @@ function settleBlockedShipment(s,shipment){
  const location=[...visited].reverse().find(id=>markets.regions[id])||shipment.origin;
  markets.regions[location].goods[shipment.commodity].stock+=shipment.quantity;
  const refund=shipment.price+shipment.tariffs.reduce((sum,t)=>sum+t.amount,0);
- s.factions[shipment.buyer].treasury+=refund;
+ creditShipmentPayment(s,shipment.buyer,refund);
  const merchant=shipment.merchantId&&s.world.characters[shipment.merchantId];
  const fee=merchant?.alive?Math.min(shipment.transport,Math.ceil(shipment.transport/4)):0;
  if(merchant?.alive){merchant.wealth=(merchant.wealth||0)+fee;releaseMerchant(s,shipment,location)}
@@ -382,8 +388,8 @@ export function advanceMarkets(s){
   const marketEffect={stockBefore:destinationGood.stock,priceBefore:marketPrice(destinationMarket,shipment.commodity)};
   destinationGood.stock+=shipment.quantity;destinationGood.price=marketPrice(destinationMarket,shipment.commodity);
   marketEffect.stockAfter=destinationGood.stock;marketEffect.priceAfter=destinationGood.price;
-  s.factions[shipment.seller].treasury+=shipment.price;
-  for(const tariff of shipment.tariffs)if(s.factions[tariff.owner])s.factions[tariff.owner].treasury+=tariff.amount;else markets.transitTreasury[tariff.owner]=(markets.transitTreasury[tariff.owner]||0)+tariff.amount;
+  creditShipmentPayment(s,shipment.seller,shipment.price);
+  for(const tariff of shipment.tariffs)creditShipmentPayment(s,tariff.owner,tariff.amount);
   const merchant=shipment.merchantId&&s.world.characters[shipment.merchantId],fee=merchant?.alive?Math.min(shipment.transport,Math.ceil(shipment.transport/4)):0;
   if(merchant?.alive){merchant.wealth=(merchant.wealth||0)+fee;merchant.marketRoutes||={};const key=merchantRouteKey(shipment.origin,shipment.destination);merchant.marketRoutes[key]=Math.min(3,merchantRouteExperience(merchant,shipment.origin,shipment.destination)+1);merchant.marketReputation=Math.min(100,(merchant.marketReputation||0)+1);releaseMerchant(s,shipment,shipment.destination);recordLifeEvent(s,merchant.id,`Delivered ${shipment.quantity} batches of ${shipment.commodity} to ${destination.name[0]}.`,`向${destination.name[1]}运抵${shipment.quantity}批${COMMODITIES[shipment.commodity].name[1]}。`)}
   markets.transportSpent+=shipment.transport-fee;markets.merchantFees+=fee;

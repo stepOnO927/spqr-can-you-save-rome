@@ -18,7 +18,7 @@ export function tutorialTurnProgress(state,side,selectedId){
 
 // Each transition below checks a real campaign action and the resulting state.
 // Locating a control never submits an order or completes a lesson.
-export function createTutorial({language,onReset,onMode,getState,getRoutes=()=>[],onFocus=()=>{},onCombatPractice=()=>{},skipInitial=false}){
+export function createTutorial({language,onReset,onMode,getState,getRoutes=()=>[],onFocus=()=>{},onCombatPractice=()=>{},onLoad=()=>false,skipInitial=false}){
  const $=selector=>document.querySelector(selector);
  const box=$('#guide'),pointer=$('#guide-pointer');
  let running=false,paused=false,step=0,phase='preview',faction='caesar',armyId='',turnBefore=null,direction='',result='',highlight=null,timer=null;
@@ -187,8 +187,8 @@ export function createTutorial({language,onReset,onMode,getState,getRoutes=()=>[
  $('#start-cancel').onclick=()=>{if(initialStart){location.assign('../');return}start.hidden=true};
  $('#start-game').onclick=()=>{const mode=$('#difficulty').value,side=$('#roman-faction').value;onReset(mode,side,$('#economic-handicap').checked);onMode(mode);initialStart=false;start.hidden=true;localStorage.setItem('spqr-onboarded','1');if($('#start-guide').checked)begin(side);else stop()};
  $('#start-training').onclick=()=>{const side=$('#roman-faction').value;onReset('beginner',side,false,true);onMode('beginner');initialStart=false;start.hidden=true;begin(side)};
- $('#start-free').onclick=()=>{const mode=$('#difficulty').value;onReset(mode,$('#roman-faction').value,$('#economic-handicap').checked);onMode(mode);start.hidden=true;localStorage.setItem('spqr-onboarded','1');stop()};
- $('#start-load').onclick=()=>{$('#save-slot').value=$('#start-save-slot').value;start.hidden=true;initialStart=false;$('#load').click()};
+ $('#start-free').onclick=()=>{const mode=$('#difficulty').value;onReset(mode,$('#roman-faction').value,$('#economic-handicap').checked);onMode(mode);initialStart=false;start.hidden=true;localStorage.setItem('spqr-onboarded','1');stop()};
+ $('#start-load').onclick=()=>{$('#save-slot').value=$('#start-save-slot').value;if(onLoad()){start.hidden=true;initialStart=false}else{$('#start-note').textContent=$('#status')?.textContent||(language()==='zh'?'读取失败，请选择有效存档。':'Load failed; choose a valid save.')}};
  $('#guide-restart').onclick=openStart;if(!skipInitial)openStart();
  function restore(saved){stop('load');if(!saved?.running)return;faction=saved.faction==='senate'?'senate':'caesar';running=true;paused=!!saved.paused;step=saved.version===2?Math.max(0,Math.min(8,saved.step|0)):0;phase=saved.version===2?saved.phase||'preview':'preview';armyId=saved.armyId||'';turnBefore=Number.isFinite(saved.turnBefore)?saved.turnBefore:null;direction=saved.direction||'';result=saved.result||'';persist();timer=setInterval(place,450);render()}
  return {refresh(){renderStart();if(running)render()},stop,restore,isRunning:()=>running,focus:showMe};
