@@ -18,7 +18,7 @@ try{
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
- await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:60000});
  await page.locator('#start-overlay').waitFor({state:'visible'});
  await page.locator('#start-free').click();
  await page.evaluate(async()=>{

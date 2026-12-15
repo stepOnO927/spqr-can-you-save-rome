@@ -8,6 +8,8 @@ A follow-up Archive audit found that the Chinese completed-campaign record still
 
 A later full-suite regression found that the Archive change also altered its established English date order. The English archive keeps `48 BCE · month 3` and `1 CE · month 1`; Chinese continues to use the corrected `公元1年1月`. The existing archive chronology checks now pass alongside the CE check.
 
+The corrected English and Chinese Archive route also passed against the public preview after its deployment; the Legacy Museum still retained earned achievements after reload without duplicating Laurel Coins.
+
 Verification:
 
 - A focused rule test crosses the exact 1 BCE / 1 CE month boundary. It checks the one-month duration, no premature twelve-month award, private unfinished milestones, dated scout evidence, both ending languages, a save upgrade, and one-time Laurel Coin claims.
