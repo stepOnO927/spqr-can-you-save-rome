@@ -6,6 +6,7 @@ import {proposeCommercialLeagueMotion,voteCommercialLeagueMotion,advanceCommerci
 import {syncCommercialLeagueMotionLetters,syncCommercialLeagueAdmissionLetters,receivedMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {commercialLeagueCouncilHtml} from '../commercial-league-council-ui.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js';
+import {initializeCursus} from '../cursus-honorum.js';
 
 const roll=()=>.5;
 const month=s=>{s.month++;if(s.month>12){s.month=1;s.year++}};
@@ -53,6 +54,19 @@ test('unanimous nomination sends a separate invitation and charges dues only on 
  for(let i=0;i<4;i++){month(s);advanceCommercialLeagueAdmissions(s,roll)}
  assert.equal(c.parties.includes('armenia'),true);assert.equal(s.factions.armenia.treasury,memberCash-3);assert.equal(c.reserve,12);
  assert.deepEqual(s.regions.map(r=>r.owner),owners);
+});
+
+test('a nominee court weighs its own named contact when answering a commercial invitation',()=>{
+ const answer=warm=>{
+  const {s,c}=council();
+  if(warm)initializeCursus(s).contacts.push({actor:'armenia',target:'caesar',id:'caesar',status:'open',trust:35,relationship:{diplomaticSympathy:24}});
+  assert.ok(proposeCommercialLeagueMotion(s,c.id,'caesar','admission','armenia').ok);
+  for(let i=0;i<4;i++){month(s);advanceCommercialLeagueMotions(s)}
+  for(let i=0;i<4;i++){month(s);advanceCommercialLeagueAdmissions(s,()=>.79)}
+  return s.world.commercialLeagueAdmissions[0].status;
+ };
+ assert.equal(answer(false),'refused');
+ assert.equal(answer(true),'accepted');
 });
 
 test('human member receives a ballot and a no vote blocks unanimous admission',()=>{

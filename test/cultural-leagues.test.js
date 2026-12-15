@@ -8,6 +8,7 @@ import {eligibleCulturalLeagueTargets,proposeCulturalLeagueMotion,voteCulturalLe
 import {culturalLeagueCouncilHtml} from '../cultural-league-council-ui.js';
 import {syncCulturalLeagueLetters} from '../cultural-league-mail.js';
 import {replyToLetter} from '../epistulae.js';
+import {initializeCursus} from '../cursus-honorum.js';
 
 function fixture(){
  const s=newGame('egypt');
@@ -203,6 +204,19 @@ test('unanimous member ballot sends a paid invitation and an AI court joins only
  assert.equal(upgradeSave(older).world.culturalLeagues[0].charter.leadership,'member_majority');
  const corrupt=structuredClone(s);corrupt.world.culturalLeagues[0].motions={};
  assert.equal(validPlayableCampaign(corrupt),false);
+});
+
+test('a recipient court can favor a cultural league invitation after a named social encounter',()=>{
+ const answer=warm=>{
+  const {s,c}=councilFixture();
+  if(warm)initializeCursus(s).contacts.push({actor:'senate',target:'egypt',id:'cleopatra',status:'open',trust:35,relationship:{diplomaticSympathy:16}});
+  assert.ok(proposeCulturalLeagueMotion(s,c.id,'egypt','admission','senate').ok);
+  for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueMotions(s)}
+  for(let i=0;i<4;i++){nextMonth(s);advanceCulturalLeagueAdmissions(s,()=>.89)}
+  return s.world.culturalLeagueAdmissions[0].status;
+ };
+ assert.equal(answer(false),'refused');
+ assert.equal(answer(true),'accepted');
 });
 
 test('expulsion requires two thirds and returns the departing member share',()=>{

@@ -1,6 +1,7 @@
 import {commercialContact} from './commercial-leagues.js?v=city-league-2';
 import {initializeCulturalLeagues,culturalTraditionShare,admitCulturalLeagueMember,expelCulturalLeagueMember,dissolveCulturalLeague} from './cultural-leagues.js';
 import {confirmLeagueCoordinator} from './league-leadership.js';
+import {organizationReplyChance} from './organization-social-influence.js';
 
 const now=s=>s.year*12+s.month;
 const date=s=>({year:s.year,month:s.month});
@@ -118,7 +119,7 @@ export function advanceCulturalLeagueAdmissions(s,roll,{autoplayPlayer=false}={}
    if(roll(s,x.leader,x.id*31)<.08){x.status='no_reply';concludeAdmission(s,x,autoplayPlayer);continue}
    if(x.humanRecipient&&!autoplayPlayer){x.phase='awaiting_player';x.remaining=6;continue}
    const possible=alive(s,x.target)&&s.factions[x.target].treasury>=3&&culturalTraditionShare(s,x.target,c.tradition)>=25&&relation(s,x.target,x.leader)>=10&&!c.parties.some(id=>war(s,id,x.target));
-   x.sealed=possible&&roll(s,x.target,x.id*31+1)<Math.min(.9,.55+Math.max(0,relation(s,x.target,x.leader))*.004)?'accepted':'refused';x.phase='return';x.remaining=2;continue;
+   x.sealed=possible&&roll(s,x.target,x.id*31+1)<organizationReplyChance(s,x.target,x.leader,Math.min(.9,.55+Math.max(0,relation(s,x.target,x.leader))*.004))?'accepted':'refused';x.phase='return';x.remaining=2;continue;
   }
   if(x.phase==='confirmation'){x.status=roll(s,x.leader,x.id*31+3)<.08?'no_reply':x.provisional;delete x.provisional;concludeAdmission(s,x,autoplayPlayer);continue}
   const outcome=roll(s,x.leader,x.id*31+2)<.08?'no_reply':x.playerDecision??x.sealed;
