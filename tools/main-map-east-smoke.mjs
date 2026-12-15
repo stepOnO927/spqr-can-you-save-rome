@@ -36,6 +36,10 @@ await page.route('http://spqr.test/**',async route=>{
 try{
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('#entry-continue').click();
+ const legendBounds=()=>page.evaluate(()=>{const key=document.querySelector('.map-cartouche').getBoundingClientRect(),panel=document.querySelector('.inspector').getBoundingClientRect(),tools=document.querySelector('.map-tools').getBoundingClientRect();return {key:{left:key.left,right:key.right,top:key.top,bottom:key.bottom},panel:{left:panel.left,right:panel.right,top:panel.top,bottom:panel.bottom},tools:{left:tools.left,right:tools.right,top:tools.top,bottom:tools.bottom}}});
+ const openingLegend=await legendBounds();
+ assert.ok(openingLegend.key.left>=openingLegend.panel.right+8,'Open desktop inspector must not cover the persistent map legend');
+ assert.ok(openingLegend.key.right<openingLegend.tools.left,'Legend must not cover map controls');
  const openingView=(await page.locator('#map-svg').getAttribute('viewBox')).split(' ').map(Number);
  assert.equal(openingView[0],0);
  assert.equal(openingView[1],0);
@@ -62,6 +66,19 @@ try{
  const click=await page.locator('#map-svg').evaluate((svg,point)=>{const sample=svg.createSVGPoint();sample.x=point.x;sample.y=point.y;const screen=sample.matrixTransform(svg.getScreenCTM());return {x:screen.x,y:screen.y}},rendered.point);
  await page.mouse.click(click.x,click.y);
  assert.equal(await page.locator('[data-map-group="t120"].grand-area').getAttribute('class').then(value=>value.includes('selected')),true,'Eastern territory must remain clickable');
+ const easternLegend=await legendBounds();
+ assert.ok(easternLegend.key.left>=easternLegend.panel.right+8,'The selected eastern territory must not hide the map legend');
+ assert.equal(await page.locator('.inspector').evaluate(element=>getComputedStyle(element).backgroundColor),'rgb(229, 220, 200)','The inspector must keep map labels from bleeding through its text');
+ await page.setViewportSize({width:900,height:900});
+ const narrowDesktopLegend=await legendBounds();
+ assert.ok(narrowDesktopLegend.key.left>=narrowDesktopLegend.panel.right+8,'The legend must remain beside the panel at the narrow desktop breakpoint');
+ assert.ok(narrowDesktopLegend.key.right<narrowDesktopLegend.tools.left,'The shifted legend must leave room for map controls');
+ await page.setViewportSize({width:720,height:900});
+ const tabletLegend=await legendBounds();
+ assert.ok(tabletLegend.key.left>=tabletLegend.panel.right+8,'The tablet legend must remain beside the open panel');
+ assert.ok(tabletLegend.key.top>=tabletLegend.tools.bottom+8,'The tablet legend must sit below map controls');
+ assert.ok(tabletLegend.key.right<=720,'The tablet legend must remain on screen');
+ await page.setViewportSize({width:1440,height:900});
  if(process.env.SPQR_MAIN_EAST_SCREENSHOT)await page.screenshot({path:`${process.env.SPQR_MAIN_EAST_SCREENSHOT}-political.png`});
  await page.locator('#terrain-map').click();
  const terrain=await page.locator('#map-svg image[href*="mediterranean-relief-ochre.webp"]').evaluate(async image=>{const raster=new Image();raster.src=image.href.baseVal;await raster.decode();return [raster.naturalWidth,raster.naturalHeight]});
@@ -69,6 +86,8 @@ try{
  if(process.env.SPQR_MAIN_EAST_SCREENSHOT)await page.screenshot({path:`${process.env.SPQR_MAIN_EAST_SCREENSHOT}-terrain.png`});
  await page.locator('#lang').click();
  assert.match(await page.locator('#map-east').innerText(),/西部/);
+ const chineseLegend=await legendBounds();
+ assert.ok(chineseLegend.key.left>=chineseLegend.panel.right+8,'The Chinese inspector must leave the full map legend visible');
  await page.locator('#map-east').click();
  assert.equal(Number((await page.locator('#map-svg').getAttribute('viewBox')).split(' ')[0]),0);
  await page.setViewportSize({width:390,height:844});
