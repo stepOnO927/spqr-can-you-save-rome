@@ -33,7 +33,9 @@ export function eligibleLocalLeagueAdmissionTargets(s,id,sponsor,{knownOnly=fals
  return sites(s).filter(site=>!c.members.includes(site.id)&&potentialLocalLeagueMember(site)&&(site.theater!==origin.theater||eligibleLocalLeagueMember(s,site.id))&&route(s,sponsor,site.id,true)&&relation(s,sponsor,site.id)>=-10&&(!knownOnly||(sponsor===s.player?localDiscoveryLevel(s,sponsor,site.id)>=LOCAL_DISCOVERY_LEVELS.identified:localCourtKnowsPeer(s,sponsor,site))));
 }
 function canAdmitNow(s,c,sponsor,target){
- return !!c&&!c.members.includes(target)&&c.members.length<5&&eligibleLocalLeagueMember(s,target)&&balance(s,target)>=2&&!(s.world.localLeagues||[]).some(other=>other.status==='active'&&other.members.includes(target))&&route(s,sponsor,target)&&relation(s,c.leader,target)>=-10;
+ // The charter requires a member majority and the invitee's consent. Its
+ // leader has no separate veto after the council has passed the motion.
+ return !!c&&!c.members.includes(target)&&c.members.length<5&&eligibleLocalLeagueMember(s,target)&&balance(s,target)>=2&&!(s.world.localLeagues||[]).some(other=>other.status==='active'&&other.members.includes(target))&&route(s,sponsor,target);
 }
 export function proposeLocalLeagueMotion(s,id,sponsor,kind,target,{dues=null}={}){
  const c=league(s,id);s.world.localLeagueMotions||=[];s.world.localLeagueAdmissions||=[];
