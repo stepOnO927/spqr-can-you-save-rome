@@ -41,8 +41,9 @@ try{
    assert.ok(Math.abs(cartouche.width-cartouche.declaredWidth)<1.5,`map scale bar was clipped: ${cartouche.declaredWidth} declared, ${cartouche.width} rendered`);
    assert.ok(cartouche.sea&&cartouche.land);
    const powers=await page.locator('.map-power-key span').allTextContents();
-   assert.deepEqual(powers,mode==='political'?(language==='zh'?['凯撒','元老院']:['Caesar','Senate']):[],'Political faction key must match the map mode and language');
-   if(mode==='political')assert.deepEqual(await page.locator('.map-power-key i').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('style'))),[`background:${identity('caesar').map}`,`background:${identity('senate').map}`],'Political key swatches must use the same colors as the map');
+   assert.deepEqual(powers,language==='zh'?['凯撒','元老院']:['Caesar','Senate'],'Faction key must remain visible in both map modes and languages');
+   assert.deepEqual(await page.locator('.map-power-key i').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('style'))),[`background:${identity('caesar').map}`,`background:${identity('senate').map}`],'Faction key swatches must use the same colors as the city dots');
+   assert.match(await page.locator('.map-site-key').innerText(),language==='zh'?/城点：当前控制方/:/City dots: current control/);
    const credit=await page.locator('.map-attribution').innerText();
    for(const source of ['Cliopatria/AWMC','GSHHG','Mapzen/AWS','Natural Earth'])assert.ok(credit.includes(source),`Missing mobile map credit: ${source}`);
    assert.match(credit,language==='zh'?/近似/:/approximate/,'The boundary caveat must remain visible');

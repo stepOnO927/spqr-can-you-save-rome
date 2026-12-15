@@ -50,6 +50,7 @@ const GRAND_PHYSICAL_RANGES=[
 const shapes=historical.features.map(f=>({...f,path:geoPath(f.geometry)}));
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const colors=Object.fromEntries(Object.entries(IDENTITIES).map(([id,kit])=>[id,kit.map]));
+const controlInk=Object.fromEntries(Object.entries(IDENTITIES).map(([id,kit])=>[id,'#'+[1,3,5].map(index=>Math.round(parseInt(kit.primary.slice(index,index+2),16)*.72).toString(16).padStart(2,'0')).join('')]));
 const terrain={plain:'#b8b292',hills:'#a59a7e',forest:'#879680',urban:'#c7bca1',desert:'#d4c29c'};
 
 export function drawMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable=[],recentChanges=[],banner='classic'}){
@@ -130,18 +131,25 @@ function drawGrandMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable,re
  const lines=origin&&reachable.length?GRAND_ROUTES.filter(([a,b])=>a===origin&&reachable.includes(b)||b===origin&&reachable.includes(a)).map(([a,b,kind])=>{const destination=a===origin?b:a,path=grandRouteCoordinates(origin,destination).map((point,i)=>`${i?'L':'M'}${project(point).join(' ')}`).join('');return `<path d="${path}" class="grand-route planned ${kind==='sea'?'sea':'land'}"/>`}).join(''):'';
  const visible=[...s.armies.filter(a=>a.owner===s.player&&a.men>0),...reportedArmies(s,s.player)];
  const placeLayout=grandPlaceLayout(visibleLabels,view,lang,selectedRegion,visible,s.year);
- const labels=visibleLabels.map(site=>{const [x,y]=mapPoint(site.id),placement=placeLayout.placements.get(site.id),name=historicalSiteName(site.id,s.year,lang,site.site);return `<g class="grand-place ${site.id===selectedRegion?'selected':''}" data-site="${site.id}" data-map-group="${site.id}" role="button" tabindex="0" aria-label="${lang==='zh'?'选择':'Inspect'} ${escape(name)}" transform="translate(${x} ${y}) scale(${placeLayout.scale})"><circle r="${site.terrain==='urban'?3.8:2.5}"/>${placement?`<text x="${placement.x}" y="${placement.y}" text-anchor="${placement.anchor}">${escape(name)}</text>`:''}<title>${escape(name)}</title></g>`}).join('');
+ const labels=visibleLabels.map(site=>{const [x,y]=mapPoint(site.id),placement=placeLayout.placements.get(site.id),name=historicalSiteName(site.id,s.year,lang,site.site),owner=byId[site.id]?.owner;return `<g class="grand-place ${site.id===selectedRegion?'selected':''}" data-site="${site.id}" data-map-group="${site.id}" role="button" tabindex="0" aria-label="${lang==='zh'?'选择':'Inspect'} ${escape(name)}" style="--site-ink:${colors[owner]||'#f9ebc7'}" transform="translate(${x} ${y}) scale(${placeLayout.scale})"><circle r="${site.terrain==='urban'?3.8:2.5}"/>${placement?`<text x="${placement.x}" y="${placement.y}" text-anchor="${placement.anchor}">${escape(name)}</text>`:''}<title>${escape(name)}</title></g>`}).join('');
  // Site averages can fall on straits or busy command markers. Place these
  // compact historic regions at a defensible landward center before collision
  // avoidance moves or hides the rendered name.
  const labelAnchors={achaia:[22.1,38.9],sicilia:[14.1,37.5]};
+ const controlMark=sites=>{
+  const owners=[...new Set(sites.map(site=>byId[site.id]?.owner).filter(Boolean))];
+  const owner=owners.length===1?owners[0]:null;
+  const label=owner?FACTIONS[owner]?.short?.[lang==='zh'?1:0]||owner:lang==='zh'?'多方控制':'Mixed control';
+  return {color:owner?controlInk[owner]||'#544a3a':'#544a3a',label};
+ };
  const groupLabels=view[2]>850?Object.values(Object.groupBy(GRAND_SITES,x=>x.macro)).map(sites=>{
   const macro=sites[0].macro,base=REGIONS.find(r=>r.id===macro),cluster=macro==='africa'?sites.filter(site=>site.id!=='t121'):sites;
   const lon=cluster.reduce((sum,site)=>sum+site.lon,0)/cluster.length,lat=cluster.reduce((sum,site)=>sum+site.lat,0)/cluster.length,[x,y]=project(labelAnchors[macro]||[lon,lat]);
   const fullName=base?.name[lang==='zh'?1:0]||macro;
   const label=lang==='zh'&&macro==='bosporus'?'博斯普鲁斯王国':lang==='en'&&macro==='italiaN'?'N. Italy':lang==='en'&&macro==='italiaS'?'S. Italy':fullName;
-  return `<text x="${x}" y="${y}" data-macro="${macro}" class="grand-region-label" pointer-events="none"><title>${escape(fullName)}</title>${escape(label)}</text>`;
- }).join('')+(()=>{const [x,y]=mapPoint('t121');return `<text x="${x}" y="${y+25}" class="grand-region-label" pointer-events="none">${lang==='zh'?'昔兰尼加':'Cyrenaica'}</text>`})():'';
+  const control=controlMark(sites);
+  return `<text x="${x}" y="${y}" data-macro="${macro}" class="grand-region-label" style="--control-ink:${control.color}" pointer-events="none"><title>${escape(fullName)} · ${escape(control.label)}</title>${escape(label)}</text>`;
+ }).join('')+(()=>{const [x,y]=mapPoint('t121'),control=controlMark(GRAND_SITES.filter(site=>site.id==='t121')),label=lang==='zh'?'昔兰尼加':'Cyrenaica';return `<text x="${x}" y="${y+25}" class="grand-region-label" style="--control-ink:${control.color}" pointer-events="none"><title>${label} · ${escape(control.label)}</title>${label}</text>`})():'';
  // Keep standards readable when the geographic viewBox zooms. The mobile
  // overview retains its normal size because it still spans the full height.
  const markerScale=Math.min(1,view[3]/650);

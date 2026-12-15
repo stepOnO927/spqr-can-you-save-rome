@@ -14,7 +14,7 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './a
 import {budgetHtml} from './budget-ui.js?v=20261215a';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=20261213';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=20261215d';
-import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=20261215g';
+import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=20261215h';
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=20261213';
 import {avoidGrandLabelCollisions,avoidGrandPlaceObstructions} from './map-label-layout.js?v=20261215';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=20261215a';
@@ -91,9 +91,10 @@ function mapCartouche(){
  const fitting=steps.filter(km=>Math.round(km*pxPerKm)<=limit);
  const distance=(fitting.length?fitting:steps).reduce((best,next)=>Math.abs(next*pxPerKm-target)<Math.abs(best*pxPerKm-target)?next:best);
  const width=Math.round(distance*pxPerKm),zh=lang==='zh';
- const romanKey=mapMode==='political'?`<div class="map-power-key"><span><i style="background:${identity('caesar').map}"></i>${FACTIONS.caesar.short[zh?1:0]}</span><span><i style="background:${identity('senate').map}"></i>${FACTIONS.senate.short[zh?1:0]}</span></div>`:'';
- const controlDescription=mapMode==='political'?(zh?'红色表示凯撒、蓝灰色表示元老院的近似控制区。':'Red marks approximate Caesarian control; blue gray marks Senate control.') : '';
- return `<div class="map-cartouche" aria-label="${zh?`地图方向：北在上。比例尺约${distance}公里。蓝色为海，浅色为陆地。${controlDescription}`:`Map orientation: north is up. Approximate scale ${distance} kilometres. Blue is sea; pale color is land. ${controlDescription}`}"><span class="map-compass" aria-hidden="true"><b>${zh?'北':'N'}</b><i></i></span><div class="map-cartouche-body"><div class="map-key"><span><i class="map-key-sea"></i>${zh?'海':'SEA'}</span><span><i class="map-key-land"></i>${zh?'陆':'LAND'}</span></div>${romanKey}<div class="map-distance"><i style="width:${width}px"></i><b>${zh?'约 ': '≈ '}${distance} km</b></div></div></div>`;
+ const romanKey=`<div class="map-power-key"><span><i style="background:${identity('caesar').map}"></i>${FACTIONS.caesar.short[zh?1:0]}</span><span><i style="background:${identity('senate').map}"></i>${FACTIONS.senate.short[zh?1:0]}</span></div>`;
+ const siteKey=`<div class="map-site-key">● ${zh?'城点：当前控制方':'City dots: current control'}</div>`;
+ const controlDescription=(zh?'城点颜色表示当前控制方。':'City dots show the current controller.')+(mapMode==='political'?(zh?'红色与蓝灰色区域仅表示近似控制范围。':'Red and blue-gray areas show approximate control only.'):'');
+ return `<div class="map-cartouche" aria-label="${zh?`地图方向：北在上。比例尺约${distance}公里。蓝色为海，浅色为陆地。${controlDescription}`:`Map orientation: north is up. Approximate scale ${distance} kilometres. Blue is sea; pale color is land. ${controlDescription}`}"><span class="map-compass" aria-hidden="true"><b>${zh?'北':'N'}</b><i></i></span><div class="map-cartouche-body"><div class="map-key"><span><i class="map-key-sea"></i>${zh?'海':'SEA'}</span><span><i class="map-key-land"></i>${zh?'陆':'LAND'}</span></div>${romanKey}${siteKey}<div class="map-distance"><i style="width:${width}px"></i><b>${zh?'约 ': '≈ '}${distance} km</b></div></div></div>`;
 }
 
 function stat(k,value){return `<div class="stat"><small>${t(k)}</small><strong>${value}</strong></div>`}
