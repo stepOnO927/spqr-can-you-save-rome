@@ -42,6 +42,7 @@ const worldActivity=s=>({
  localLeagueSiegeAid:(s.world.localLeagues||[]).reduce((count,row)=>count+(row.aidLedger||[]).length,0),
  stockedFootholds:entities(s).filter(entity=>entity.foothold?.level>=1&&entity.foothold.stockFood>0).length,
  discoveredCommunities:Object.values(s.localDiscovery||{}).reduce((total,records)=>total+Object.keys(records||{}).length,0),
+ autonomousCourtReports:Object.entries(s.localDiscovery||{}).filter(([viewer])=>!s.factions[viewer]).reduce((total,[,records])=>total+Object.values(records||{}).filter(row=>row.source==='local_court_scout').length,0),
  borderIncidents:(s.borderIncidents||[]).length,
  heldAiGatherings:(s.world.aiSocialGatherings||[]).filter(event=>event.status==='held').length
 });
@@ -150,4 +151,5 @@ assert.ok(report.roman.some(row=>row.localLeagueEvidence.duesCollected>0),'no lo
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.fundedSiegeAid>0),'no local league funded a real siege transfer');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.passedMotions>0),'no local league amended its charter in the long campaigns');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.renewedTerms>0),'no local league renewed its term in the long campaigns');
+assert.ok(report.roman.some(row=>row.activityPeaks.autonomousCourtReports>0),'no independent local court explored a neighboring theater');
 console.log(JSON.stringify(report,null,2));

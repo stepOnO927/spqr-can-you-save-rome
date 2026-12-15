@@ -6,6 +6,7 @@ import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan} from './exp
 import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
 import {validLocalGuideMissions} from './local-guides.js';
+import {validAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {validNeighborIntroductions} from './neighbor-introductions.js';
 import {validVillageProjectMaterials} from './local-villages.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
@@ -22,6 +23,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
  if(!validControlScoutRoutes(s))add('warning','invalid-control-scout-route','controlScouts','Invalid traveler route or timing');
  if(!validScholarlyJourneys(s))add('warning','invalid-scholar-journey','world.characters','Invalid scholarly journey');
  if(!validLocalGuideMissions(s))add('warning','invalid-local-guide-mission','world.localGuideMissions','Invalid local guide mission');
+ if(!validAutonomousLocalScouts(s))add('warning','invalid-local-court-scout','regions.localEntities','Invalid autonomous court scout');
  if(!validNeighborIntroductions(s))add('warning','invalid-neighbor-introduction','world.neighborIntroductions','Invalid neighbor introduction');
  const factionIds=new Set(Object.keys(s.factions)),regionIds=new Set(),armyIds=new Set();
  if(s.player!=null&&!factionIds.has(s.player))add('fatal','invalid-player','player',String(s.player));
@@ -243,7 +245,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
   if(generation&&(generation.nomadCount??0)!==generatedNomadCount)add('warning','invalid-generated-nomad-count','world.localGeneration',String(generatedNomadCount));
   if(generation&&(generation.wildernessCount??0)!==generatedWildernessCount)add('warning','invalid-generated-wilderness-count','world.localGeneration',String(generatedWildernessCount));
   for(const [viewer,records] of Object.entries(s.localDiscovery||{})){
-   if(!factionIds.has(viewer)||!records||typeof records!=='object'||Array.isArray(records)){add('warning','invalid-local-discovery',`localDiscovery.${viewer}`,'Invalid viewer or record list');continue}
+   if(!factionIds.has(viewer)&&!(localById.has(viewer)&&autonomousCourtCanPlan(localById.get(viewer)))||!records||typeof records!=='object'||Array.isArray(records)){add('warning','invalid-local-discovery',`localDiscovery.${viewer}`,'Invalid viewer or record list');continue}
    for(const [id,record] of Object.entries(records)){const entity=s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===id);if(!localIds.has(id)||!Number.isInteger(record?.level)||record.level<1||record.level>5||!Number.isInteger(record?.year)||!Number.isInteger(record?.month)||record.month<1||record.month>12||typeof record.source!=='string'||entity?.type==='nomadic'&&(!record.seenTheater||!entity.seasonalRange?.some(camp=>camp.theater===record.seenTheater)))add('warning','invalid-local-discovery',`localDiscovery.${viewer}.${id}`,String(record?.level))}
   }
   if(!s.world?.characters)add('fatal','missing-characters','world.characters','Roman character registry is missing');

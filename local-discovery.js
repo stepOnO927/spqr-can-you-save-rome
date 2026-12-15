@@ -14,7 +14,10 @@ export function localRulerKnown(state,viewer,entity){
 }
 
 export function recordLocalDiscovery(state,viewer,id,level,source){
- if(!state.factions?.[viewer]||!Number.isInteger(level)||level<1||level>5)return false;
+ const localViewer=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===viewer);
+ const independentCourt=localViewer&&['city_state','microstate','tribe'].includes(localViewer.type)&&
+  (localViewer.procedural||localViewer.historical)&&Number.isInteger(localViewer.population)&&Number.isInteger(localViewer.strategy);
+ if(!state.factions?.[viewer]&&!independentCourt||!Number.isInteger(level)||level<1||level>5)return false;
  const entity=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id===id);
  if(!entity)return false;
  state.localDiscovery||={};state.localDiscovery[viewer]||={};
