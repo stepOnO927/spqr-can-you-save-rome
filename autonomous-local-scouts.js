@@ -1,4 +1,4 @@
-import {ROUTES} from './data.js?v=world-main-merge-1';
+import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {autonomousCourtCanPlan} from './local-polities.js';
@@ -73,7 +73,8 @@ export function validAutonomousLocalScouts(s){
  const current=now(s);
  const sites=s.regions?.flatMap(region=>region.localEntities||[])||[],byId=new Map(sites.map(site=>[site.id,site]));
  for(const [viewer,records] of Object.entries(s.localDiscovery||{})){
-  if(s.factions?.[viewer])continue;
+  // A dissolved catalog faction may retain its old intelligence in a save.
+  if(s.factions?.[viewer]||Object.hasOwn(FACTIONS,viewer))continue;
   if(!byId.has(viewer)||!autonomousCourtCanPlan(byId.get(viewer))||!records||typeof records!=='object'||Array.isArray(records))return false;
   for(const [id,row] of Object.entries(records)){
    const date=row?.year*12+row?.month;
