@@ -159,6 +159,7 @@ jobs:
               node tools/roman-economy-forecast-smoke.mjs
               node tools/roman-rations-smoke.mjs
               node tools/market-smoke.mjs
+              node tools/merchant-route-discovery-smoke.mjs
               node tools/stone-construction-smoke.mjs
               node tools/han-smoke.mjs
               node tools/eastern-identity-smoke.mjs

@@ -50,6 +50,22 @@ export function discoverPoliticalRefugeeLead(state,viewer,theaterId){
  return recordLocalDiscovery(state,viewer,chosen.entity.id,chosen.level,'political_refugee')?chosen.entity.id:null;
 }
 
+// A delivered buyer-funded caravan can bring home one limited observation
+// from the theaters it actually traversed. Its route is saved on the cargo;
+// selecting from that route leaves unseen places elsewhere untouched.
+export function discoverMerchantRouteLead(state,viewer,route,shipmentId){
+ if(!state.factions?.[viewer]||!Array.isArray(route)||typeof shipmentId!=='string')return null;
+ const candidates=[...new Set(route)].flatMap(id=>state.regions.find(region=>region.id===id)?.localEntities||[])
+  .filter(entity=>entity.type!=='nomadic')
+  .map(entity=>({entity,level:entity.type==='wilderness'?1:2}))
+  .filter(({entity,level})=>localDiscoveryLevel(state,viewer,entity.id)<level);
+ if(!candidates.length)return null;
+ let hash=2166136261;
+ for(const character of `${viewer}:${shipmentId}`)hash=Math.imul(hash^character.charCodeAt(0),16777619)>>>0;
+ const {entity,level}=candidates[hash%candidates.length];
+ return recordLocalDiscovery(state,viewer,entity.id,level,'merchant_route')?entity.id:null;
+}
+
 // Only the viewer's own or directly adjacent theater establishes opening
 // local knowledge. A distant theater control assumption is not local contact.
 export function discoverFrontierLocalities(state,viewer){
