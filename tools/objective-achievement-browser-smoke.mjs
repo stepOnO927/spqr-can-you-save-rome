@@ -53,7 +53,7 @@ try{
  assert.match(await page.locator('.archive-list').innerText(),/公元1年1月/);
  assert.doesNotMatch(await page.locator('.archive-list').innerText(),/公元后1年/);
  await page.locator('#nav-lang').click();
- assert.match(await page.locator('.archive-list').innerText(),/1\/1 CE/);
+ assert.match(await page.locator('.archive-list').innerText(),/1 CE · month 1/);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log('Objective privacy, bilingual Museum reload, and CE Archive dates passed.');
 }finally{await browser.close()}

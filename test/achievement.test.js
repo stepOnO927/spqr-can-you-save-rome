@@ -31,7 +31,7 @@ test('achievements and ending records cross 1 BCE to 1 CE without a year zero',(
  assert.ok(earned.includes('first-recon'));assert.ok(!earned.includes('survive:12'));const coins=p.coins;
  assert.deepEqual(recordCampaign(p,upgradeSave(structuredClone(s))),[]);assert.equal(p.coins,coins);
  const archiveEn=archivePanelHtml(p,'en'),archiveZh=archivePanelHtml(p,'zh');
- assert.match(archiveEn,/1\/1 CE/);assert.match(archiveZh,/公元1年1月/);assert.doesNotMatch(archiveZh,/公元后|公元前1年1月/);
+ assert.match(archiveEn,/1 CE · month 1/);assert.match(archiveZh,/公元1年1月/);assert.doesNotMatch(archiveZh,/公元后|公元前1年1月/);
 });
 test('different completed objectives reveal distinct bilingual stories only after ending',()=>{
  const s=newGrandGame('caesar'),p=profile();s.year=-48;s.month=1;

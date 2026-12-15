@@ -6,6 +6,8 @@ Achievement duration, the ending Chronicle, revealed-achievement dates, and scou
 
 A follow-up Archive audit found that the Chinese completed-campaign record still said `公元后1年` for 1 CE, even though the Museum and ending were correct. Its campaign, battle, and Chronicle dates now share the canonical formatter. Invalid year zero and partial records render a neutral fallback instead of a fabricated date.
 
+A later full-suite regression found that the Archive change also altered its established English date order. The English archive keeps `48 BCE · month 3` and `1 CE · month 1`; Chinese continues to use the corrected `公元1年1月`. The existing archive chronology checks now pass alongside the CE check.
+
 Verification:
 
 - A focused rule test crosses the exact 1 BCE / 1 CE month boundary. It checks the one-month duration, no premature twelve-month award, private unfinished milestones, dated scout evidence, both ending languages, a save upgrade, and one-time Laurel Coin claims.

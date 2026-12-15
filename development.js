@@ -13,10 +13,10 @@ export const IDEA_SLOT_ADMIN_UPKEEP=1;
 export const PUBLIC_WORKS_BUILDINGS=new Set(['road','irrigation','drain','dam','reservoir','aqueduct','sewer','bridge','port','square','bath','administration']);
 const appianSource='https://www.parcoarcheologicoappiaantica.it/il-parco/storia/lappia-ieri/regina-viarum/';
 const gracchusMilestonesSource='https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Plutarch/Lives/Caius_Gracchus%2A.html';
-const miningSource='https://oxrep.classics.ox.ac.uk/databases/mines_database/';
-const quarrySource='https://oxrep.classics.ox.ac.uk/databases/stone_quarries_database/';
+const miningSource='https://oxrep.site.ox.ac.uk/mines-database';
+const quarrySource='https://oxrep.site.ox.ac.uk/stone-quarries-database';
 const alesiaSource='https://alesia.com/archeologie/';
-const numantiaSource='https://numanciasoria.es/en/divulgacion/the-archaeological-hall-of-garray';
+const numantiaSource='https://www.spain.info/en/places-of-interest/siege-numancia-archaeological-education-centre/';
 const siegeSource='https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/2A%2A.html';
 const massiliaSource='https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html';
 const militaryTransportSource='https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html';
@@ -95,7 +95,7 @@ IDEAS.push({id:'bosporan-grain-stewardship',category:'economy',origin:'bosporus'
 export const MATERIALS = [
   {id:'roadmaking',name:['Road Building','道路修筑'],cost:22,months:3,building:'road',context:['Roman roads predate 49 BCE; this node spreads and improves local technique.','罗马道路早于前49年；此项代表技术传播与改进。'],source:source(appianSource,'Parco Archeologico dell’Appia Antica, Regina Viarum')},
   {id:'water-control',name:['Water Management','水利管理'],cost:24,months:4,building:'irrigation',context:['Cato advises gentle irrigation of beds and maintenance of drainage ditches; local channels adapt these older practices.','加图建议温和引水灌溉苗床并维护排水沟；地方水渠改造这些已有做法。'],source:source(catoWaterSource,'Cato, On Agriculture 151, 155')},
-  {id:'barracks-design',name:['Barracks Planning','兵营规划'],cost:21,months:3,building:'barracks',context:['The Numantia archaeological hall reconstructs a barrack hut and one of Scipio’s siege camps. This model illustrates Republican camp planning; it is not an excavated barrack preserved in place.','努曼提亚考古展厅复原了一座兵营棚屋和西庇阿围城军营之一。该模型展示共和国时期的营地规划，并非原址保存的兵营实物。'],source:source(numantiaSource,'Numantia Archaeological Hall, Roman camp reconstruction')},
+  {id:'barracks-design',name:['Barracks Planning','兵营规划'],cost:21,months:3,building:'barracks',context:['The Garray archaeological centre presents a reconstruction of the Roman siege setting at Numantia. It is a teaching display, not an excavated Republican barrack; local shelter planning and the training bonus are game adaptations.','加赖考古展厅展示了努曼提亚罗马围城场景的复原。这是教学展陈，并非发掘出土的共和国兵营；地方营舍规划与训练加成属于游戏改编。'],source:source(numantiaSource,'Spain Tourism, Numantia siege centre')},
   {id:'stone-fortification',name:['Fortification Planning','防御工事规划'],cost:25,months:4,building:'fort',context:['Caesar’s works at Alesia show extensive field fortifications; materials and layouts varied by site.','凯撒在阿莱西亚修筑了大规模野战工事；材料和布局因地而异。'],source:source(alesiaSource,'MuséoParc Alésia, Archaeology of the Siege')},
   {id:'quarrying',name:['Quarrying','采石'],cost:20,months:3,building:'quarry',context:['Roman-period quarry sites are documented, though dating individual sites to 49 BCE is often uncertain.','罗马时期采石场有考古记录，但单个遗址是否活跃于前49年往往难以确定。'],source:source(quarrySource)},
   {id:'metal-extraction',name:['Metal Extraction','金属采掘'],cost:23,months:4,building:'mine',context:['Roman mining sites are documented, but this card does not date a particular deposit to 49 BCE.','罗马时期矿场有考古记录，但此卡不把某处矿藏断定为前49年已开采。'],source:source(miningSource)},

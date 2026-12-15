@@ -656,7 +656,7 @@ test('period engineering references name the checked source instead of only its 
  for(const [id,title] of [
   ['roadmaking','Parco Archeologico dell’Appia Antica, Regina Viarum'],
   ['bridge-engineering','Caesar, Civil Wars 1.40–41, 1.48–54'],
-  ['barracks-design','Numantia Archaeological Hall, Roman camp reconstruction'],
+  ['barracks-design','Spain Tourism, Numantia siege centre'],
   ['stone-fortification','MuséoParc Alésia, Archaeology of the Siege'],
   ['library-organization','Cicero, Letters to Atticus 4.4b (56 BCE)'],
   ['supply-organization','Caesar, Civil Wars 1.34–36, 1.40'],
@@ -674,14 +674,15 @@ test('period engineering references name the checked source instead of only its 
  assert.equal(road.source.url,'https://www.parcoarcheologicoappiaantica.it/il-parco/storia/lappia-ieri/regina-viarum/');
  assert.equal(MATERIALS.find(x=>x.id==='stone-fortification').source.url,'https://alesia.com/archeologie/');
  for(const [id,url] of [
-  ['quarrying','https://oxrep.classics.ox.ac.uk/databases/stone_quarries_database/'],
-  ['metal-extraction','https://oxrep.classics.ox.ac.uk/databases/mines_database/'],
+  ['barracks-design','https://www.spain.info/en/places-of-interest/siege-numancia-archaeological-education-centre/'],
+  ['quarrying','https://oxrep.site.ox.ac.uk/stone-quarries-database'],
+  ['metal-extraction','https://oxrep.site.ox.ac.uk/mines-database'],
   ['public-square-planning','https://www.pompeionline.net/en/buildings-and-places/regio-viii/basilica-viii-1-1'],
   ['administrative-building','https://www.pompeionline.net/en/buildings-and-places/regio-viii/basilica-viii-1-1'],
   ['supply-organization','https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html']
  ])assert.equal(MATERIALS.find(item=>item.id===id).source.url,url);
- assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[0],/not an excavated barrack/);
- assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[1],/并非原址保存/);
+ assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[0],/not an excavated Republican barrack/);
+ assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[1],/并非发掘出土的共和国兵营/);
  assert.match(bridge.context[0],/Sicoris.*simulation values/);
  assert.match(bridge.context[1],/西科里斯河.*模拟数值/);
  assert.equal(depot.source.url,'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html');

@@ -17,14 +17,14 @@ const queue=[...sources.values()],results=[];
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const context=await browser.newContext({viewport:{width:1280,height:800}});
 await context.route(/\.(?:png|jpg|jpeg|webp|gif|svg|woff2?|mp4)(?:\?|$)/i,route=>route.abort());
-const blockedPattern=/(?:just a moment|verify you are human|access denied|web page blocked|url you requested has been blocked|under construction|checking your browser|captcha|enable javascript to continue)/i;
+const blockedPattern=/(?:just a moment|verify you are human|access denied|web page blocked|url you requested has been blocked|checking your browser|captcha|enable javascript to continue)/i;
 async function check(source){
  const page=await context.newPage();
  try{
   const response=await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:22000});
   let body=await page.locator('body').innerText({timeout:4000}).catch(()=>''),title=await page.title();
   if(body.trim().length<200){await page.waitForTimeout(1200);body=await page.locator('body').innerText({timeout:4000}).catch(()=>body)}
-  const result={...source,status:response?.status()??null,contentType:response?.headers()['content-type']??'',finalUrl:page.url(),title,bodyLength:body.trim().length,blocked:blockedPattern.test(`${title}\n${body.slice(0,1600)}`),excerpt:body.trim().slice(0,220).replaceAll(/\s+/g,' ')};
+  const result={...source,status:response?.status()??null,contentType:response?.headers()['content-type']??'',finalUrl:page.url(),title,bodyLength:body.trim().length,blocked:blockedPattern.test(`${title}\n${body.slice(0,1600)}`)||/under construction/i.test(title)&&body.trim().length<300,excerpt:body.trim().slice(0,220).replaceAll(/\s+/g,' ')};
   return result;
  }catch(error){return {...source,status:null,finalUrl:page.url(),error:String(error?.message||error).split('\n')[0]}}
  finally{await page.close()}
@@ -32,7 +32,8 @@ async function check(source){
 try{
  await Promise.all(Array.from({length:3},async()=>{
   while(queue.length){
-   const source=queue.shift(),result=await check(source);
+   const source=queue.shift();let result=await check(source);
+   if(result.error){const retry=await check(source);result=retry.error?{...retry,firstError:result.error}:retry}
    results.push(result);
    const host=new URL(source.url).host;
    console.log(`${String(result.status??'ERR').padStart(3)} ${String(result.bodyLength??0).padStart(6)} ${result.blocked?'BLOCKED ':''}${host} · ${source.items.length} cards`);

@@ -9,7 +9,7 @@ const finite=value=>Number.isFinite(value)?Number(value).toLocaleString():'—';
 
 export function archivePanelHtml(profile,language='en'){
  const zh=language==='zh',t=(en,cn)=>zh?cn:en,name=value=>Array.isArray(value)?value[zh?1:0]||value[0]:value||'',faction=id=>name(FACTIONS[id]?.short)||id||'?',place=id=>name(labels.get(id))||id||'?';
- const dateOf=(year,month)=>Number.isInteger(year)&&year!==0?(Number.isInteger(month)&&month>=1&&month<=12?campaignDate(year,month,zh):campaignYear(year,zh)):'—';
+ const dateOf=(year,month)=>Number.isInteger(year)&&year!==0?(Number.isInteger(month)&&month>=1&&month<=12?(zh?campaignDate(year,month,true):`${campaignYear(year)} · month ${month}`):campaignYear(year,zh)):'—';
  const eventText=(event,own)=>{
   const location=escape(place(event.region));
   if(event.type==='control')return event.newOwner===own?t(`Captured ${location} from ${escape(faction(event.previousOwner))}`,`从${escape(faction(event.previousOwner))}夺取${location}`):t(`Lost ${location} to ${escape(faction(event.newOwner))}`,`${location}失守于${escape(faction(event.newOwner))}`);
