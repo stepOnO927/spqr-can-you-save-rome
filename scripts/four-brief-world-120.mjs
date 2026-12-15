@@ -149,6 +149,7 @@ assert.ok(organicLeague.commercialLeagueEvidence.deliveredCargo>0,'the AI commer
 assert.ok(organicLeague.commercialLeagueEvidence.passedMotions>0,'the AI commercial league passed no council motion');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.formed>0),'no local court formed a league in the long campaigns');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.duesCollected>0),'no local league collected real quarterly dues');
+console.error('LOCAL_LEAGUE_WORLD_EVIDENCE',JSON.stringify(report.roman.map(row=>({mode:row.mode,seed:row.seed,leagues:row.localLeagueEvidence,scouts:row.activityPeaks.autonomousCourtReports,contacts:row.activityPeaks.autonomousCourtContacts}))));
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.fundedSiegeAid>0),'no local league funded a real siege transfer');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.passedMotions>0),'no local league amended its charter in the long campaigns');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.renewedTerms>0),'no local league renewed its term in the long campaigns');

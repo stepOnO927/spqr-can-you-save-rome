@@ -36,8 +36,8 @@ try{
  assert.equal(state.localDiscovery.senate?.['generated:hispaniaN']?.level||0,playerLevel);
  for(let i=0;i<2;i++)await page.locator('#advance').click();
  await page.locator('#save').click();state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
- assert.equal(state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id==='massilia').lastNpcPeerTradeOutcome?.accepted,true);
+ assert.equal(state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id==='massilia').lastNpcPeerTradeOutcome?.accepted,false,'the city refilled its stores while the envoy traveled');
  assert.equal(state.localDiscovery['generated:hispaniaN']?.massilia?.source,'peer_envoy');
  assert.deepEqual(errors,[]);
- console.log('Local court contact: private scout, delayed AI trade, reciprocal envoy knowledge and save privacy passed');
+ console.log('Local court contact: private scout, delayed AI trade decision, reciprocal envoy knowledge and save privacy passed');
 }finally{await browser.close()}
