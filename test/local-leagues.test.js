@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,upgradeSave,region} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign} from '../local-campaign.js';
-import {recordLocalDiscovery} from '../local-discovery.js';
+import {localDiscoveryLevel,recordLocalDiscovery} from '../local-discovery.js';
 import {localEntity,besiegeLocalEntity,advanceLocalEntities} from '../local-polities.js';
 import {proposeLocalLeaguesAI,proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueDefensePartners,observeLocalLeagues,knownLocalLeagues,leaveLocalLeague} from '../local-leagues.js';
 import {syncLocalLeagueLetters,replyToLetter} from '../epistulae.js';
@@ -19,12 +19,19 @@ function advance(state,months,actions){
 }
 
 test('generated city courts autonomously form and fund a three-court league without a theater transfer',()=>{
- const state=hardSeed(),owner=region(state,'anatolia').owner;
+ const state=hardSeed(),owner=region(state,'anatolia').owner,openingReports=structuredClone(state.localDiscovery||{});
  advance(state,36,s=>{advanceLocalLeagues(s);advanceLocalLeagueOffers(s);proposeLocalLeaguesAI(s,{autoplayPlayer:true})});
  const league=state.world.localLeagues.find(item=>item.status==='active');
  assert.ok(league,'a regional league formed through AI proposals and courier replies');
  assert.equal(league.members.length,3);
  assert.ok(league.members.some(id=>id.startsWith('generated:')));
+ const newIntroductions=[];
+ for(const member of league.members)for(const peer of league.members)if(member!==peer){
+  assert.ok(localDiscoveryLevel(state,member,peer)>=3,'a charter signatory knows each other member');
+  if((openingReports[member]?.[peer]?.level||0)<3)newIntroductions.push([member,peer]);
+ }
+ assert.ok(newIntroductions.length>0,'the charter made a previously unknown member identifiable');
+ assert.deepEqual(state.localDiscovery.caesar,openingReports.caesar,'an outside player receives no private charter roster');
  assert.equal(league.reserve,30,'quarterly dues accumulate up to the charter cap');
  assert.equal(region(state,'anatolia').owner,owner);
  assert.equal(localEntity(state,league.founder).legalSovereign,league.founder);
@@ -48,6 +55,19 @@ test('a player city must discover peers, pays for invitations and can exit its o
  assert.equal(leaveLocalLeague(state,league.id,state.player).ok,true);
  assert.equal(league.status,'dissolved');
  assert.equal(localEntity(state,state.player).legalSovereign,state.player);
+});
+
+test('a failed founding invitation does not reveal the other invitee',()=>{
+ const state=hardSeed();startLocalCampaign(state,'generated:anatolia');
+ for(const id of ['commagene','chalcis'])recordLocalDiscovery(state,state.player,id,3,'council_contact');
+ const before=localDiscoveryLevel(state,'commagene','chalcis');
+ assert.equal(proposeLocalLeague(state,state.player,['commagene','chalcis']).ok,true);
+ advance(state,2,advanceLocalLeagueOffers);
+ localEntity(state,'chalcis').food=0;
+ advance(state,2,advanceLocalLeagueOffers);
+ assert.equal(state.world.localLeagues.length,0);
+ assert.equal(localDiscoveryLevel(state,'commagene','chalcis'),before);
+ assert.ok(localDiscoveryLevel(state,'commagene',state.player)>=3,'a delivered invitation still identifies its sender');
 });
 
 test('a local AI invitation reaches the player mailbox and needs a real reply',()=>{

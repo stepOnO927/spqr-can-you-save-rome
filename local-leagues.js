@@ -63,6 +63,9 @@ function conclude(s,o){
  const id=`local-league:${s.world.nextLocalLeague||1}`;s.world.nextLocalLeague=(s.world.nextLocalLeague||1)+1;
  const league={id,kind:'local_defensive',name:o.name,founder:o.founder,foundingMembers:[...members],members:[...members],memberNames:structuredClone(o.memberNames),memberTheaters:Object.fromEntries(members.map(id=>[id,entity(s,id).theater])),leader:o.founder,start:{year:s.year,month:s.month},expiresAt:now(s)+36,status:'active',charter:{purpose:'regional_mutual_defense',membershipRequirements:'autonomous_neighboring_local_court',militaryObligations:'finite_food_and_lawful_militia_for_sieged_member',diplomaticObligations:'none',admission:'member_majority_and_invitee_consent',expulsion:'two_thirds_member_vote',leadership:'member_majority',withdrawal:'any_member',dissolution:'fewer_than_three_members_or_term',quarterlyDues:1},goals:['preserve_local_autonomy','defend_member_settlements'],financialCommitments:Object.fromEntries(members.map((id,i)=>[id,i?2:3])),duesArrears:Object.fromEntries(members.map(id=>[id,0])),reserve:7,cohesion:70,disagreements:[],admissions:[],departures:[],lastDuesAt:null};
  s.world.localLeagues.push(league);o.status='formed';o.leagueId=id;o.ended={year:s.year,month:s.month};
+ // The signed charter names all founders to one another. An invitation that
+ // failed or lost its return courier does not disclose the other invitees.
+ for(const member of members)for(const peer of members)if(member!==peer)recordLocalDiscovery(s,member,peer,3,'league_charter');
 }
 export function advanceLocalLeagueOffers(s){
  for(const o of s.world?.localLeagueOffers||[]){
