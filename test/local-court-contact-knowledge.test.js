@@ -21,6 +21,7 @@ test('a private scout report enables a cross-theater AI food approach after a re
  assert.equal(localCourtKnowsPeer(s,city.id,peer),false);
  tick(s);
  assert.equal(city.lastNpcScoutOutcome.found,peer.id);
+ assert.equal(s.controlKnowledge[city.id].hispaniaN.owner,s.regions.find(region=>region.id==='hispaniaN').owner);
  assert.equal(localCourtKnowsPeer(s,city.id,peer),true);
  assert.equal(localDiscoveryLevel(s,'senate',peer.id),playerKnowledge);
  city.food=3;s.relations[[city.id,peer.id].sort().join(':')]=30;
@@ -41,9 +42,37 @@ test('AI dispatch does not read a newly identified foreign court’s live food',
   for(const month of [6,7]){s.month=month;advanceLocalEntities(s)}
   outcomes.push(buyer.lastNpcPeerTradeOutcome.accepted);
   assert.equal(s.localDiscovery[seller.id][buyer.id].source,'peer_envoy');
+  assert.equal(s.controlKnowledge[buyer.id][seller.theater].source,'peer_envoy');
   assert.equal(validPlayableCampaign(s),true);
  }
  assert.deepEqual(outcomes,[false,true]);
+});
+
+test('a local court plans from its own control report and checks the real border at delivery',()=>{
+ const base=campaign(137),city=localEntity(base,'massilia'),peer=localEntity(base,'generated:hispaniaN');
+ recordLocalDiscovery(base,city.id,peer.id,3,'local_court_scout');
+ city.food=3;base.month=5;base.relations[[city.id,peer.id].sort().join(':')]=30;
+ const destination=base.regions.find(region=>region.id===peer.theater);
+ destination.owner='egypt';base.borderPolicies.egypt.commercial='closed';
+ assert.equal(base.controlKnowledge?.[city.id]?.[peer.theater],undefined);
+
+ const unknown=structuredClone(base),buyer=localEntity(unknown,city.id);
+ advanceLocalEntities(unknown);
+ assert.equal(buyer.npcPeerTradeOffer?.host,peer.id,'an unreported border change cannot alter dispatch');
+ const open=structuredClone(base),openBuyer=localEntity(open,city.id);
+ open.regions.find(region=>region.id===peer.theater).owner='senate';
+ advanceLocalEntities(open);
+ assert.deepEqual(buyer.npcPeerTradeOffer,openBuyer.npcPeerTradeOffer,'the same private knowledge gives the same plan');
+ for(const month of [6,7]){unknown.month=month;advanceLocalEntities(unknown)}
+ assert.equal(buyer.lastNpcPeerTradeOutcome.accepted,false,'the actual closed border stops delivery');
+ assert.equal(localDiscoveryLevel(unknown,peer.id,city.id),0,'an undelivered envoy reveals no sender');
+
+ const informed=structuredClone(base),informedBuyer=localEntity(informed,city.id);
+ informed.controlKnowledge||={};informed.controlKnowledge[city.id]={[peer.theater]:{owner:'egypt',year:informed.year,month:informed.month,source:'local_court_scout'}};
+ advanceLocalEntities(informed);
+ assert.notEqual(informedBuyer.npcPeerTradeOffer?.host,peer.id,'a received control report changes the court plan');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(unknown))),true);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(informed))),true);
 });
 
 test('automatic local-league contacts exclude unknown generated neighbors until discovery',()=>{

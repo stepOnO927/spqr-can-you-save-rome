@@ -23,6 +23,7 @@ try{
  let state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
  const own=state.localDiscovery.massilia?.['generated:hispaniaN'];
  assert.equal(own?.source,'local_court_scout');
+ assert.equal(state.controlKnowledge.massilia?.hispaniaN?.source,'local_court_scout');
  const playerLevel=state.localDiscovery.senate?.['generated:hispaniaN']?.level||0;
  const city=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id==='massilia');
  city.food=3;
@@ -40,6 +41,7 @@ try{
  const returnContact=state.localDiscovery['generated:hispaniaN']?.massilia;
  assert.ok(returnContact?.level>=3,'a delivered AI envoy identifies its sending court');
  assert.ok(['peer_envoy','league_envoy'].includes(returnContact.source),'only an actual court envoy may provide this contact');
+ assert.equal(state.controlKnowledge.massilia?.hispaniaN?.source,'peer_envoy','a returned envoy updates only its own court report');
  assert.deepEqual(errors,[]);
  console.log('Local court contact: private scout, delayed AI trade decision, reciprocal envoy knowledge and save privacy passed');
 }finally{await browser.close()}

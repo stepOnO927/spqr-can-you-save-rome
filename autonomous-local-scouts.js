@@ -1,7 +1,7 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
-import {autonomousCourtCanPlan} from './local-polities.js';
+import {autonomousCourtCanPlan,observeLocalCourtControl} from './local-polities.js';
 
 const now=s=>s.year*12+s.month;
 const court=(s,id)=>s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===id);
@@ -46,6 +46,7 @@ export function advanceAutonomousLocalScouts(s){
     const arrived=autonomousCourtCanPlan(site)&&site.controller===site.id&&!site.siege&&target&&nonMilitaryAccessStatus(s,site.id,target.id,target.owner,'civilian').allowed;
     let status=arrived?'no_finding':'no_reply',found=null;
     if(arrived){
+     observeLocalCourtControl(s,site,target.id,'local_court_scout');
      const candidates=(target.localEntities||[]).filter(other=>other.id!==site.id&&other.type!=='nomadic'&&localDiscoveryLevel(s,site.id,other.id)<leadLevel(other));
      if(candidates.length){
       let hash=2166136261;
