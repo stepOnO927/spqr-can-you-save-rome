@@ -157,10 +157,14 @@ const edgeKey=(a,b)=>[a,b].sort().join(':');
 // Caesar, Civil Wars 1.40–41: Sicoris bridges near Ilerda (49 BCE).
 // Polybius, Histories 3.97.6: the Ebro crossing en route to Saguntum
 // (an earlier campaign, not evidence for a specific bridge in 49 BCE).
+// Nemausus lies west of the Rhône and Vienna's game anchor is on the east
+// bank. Ancient Vienna occupied both banks; this is an operational link, not
+// a claim that a specific 49 BCE road or bridge crossed at Vienna itself.
 const HISTORICAL_RIVER_CROSSINGS=new Map([
  [edgeKey('hispaniaN','t052'),['Sicoris','西科里斯河']],
  [edgeKey('t052','t060'),['Sicoris','西科里斯河']],
- [edgeKey('hispaniaN','t055'),['Ebro','埃布罗河']]
+ [edgeKey('hispaniaN','t055'),['Ebro','埃布罗河']],
+ [edgeKey('t045','t047'),['Rhône','罗讷河']]
 ]);
 // An approximate operational crossing, not a surveyed 49 BCE road trace.
 // Via Flaminia linked Rome and Ariminum through the Furlo gorge. The alignment

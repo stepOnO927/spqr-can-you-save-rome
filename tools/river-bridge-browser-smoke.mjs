@@ -7,7 +7,8 @@ import {newGrandGame} from '../engine.js';
 const root=resolve(import.meta.dirname,'..');
 const scenarios=[
  {name:'sicoris',faction:'caesar',army:'xiii',from:'t060',to:'t052',bridgeSite:'t052',english:'Ilerda',chinese:'伊莱尔达',riverEn:'Sicoris',riverZh:'西科里斯河',without:2,withBridge:1},
- {name:'ebro',faction:'senate',army:'italy',from:'hispaniaN',to:'t055',bridgeSite:'hispaniaN',english:'Saguntum',chinese:'萨贡图姆',riverEn:'Ebro',riverZh:'埃布罗河',without:3,withBridge:2}
+ {name:'ebro',faction:'senate',army:'italy',from:'hispaniaN',to:'t055',bridgeSite:'hispaniaN',english:'Saguntum',chinese:'萨贡图姆',riverEn:'Ebro',riverZh:'埃布罗河',without:3,withBridge:2},
+ {name:'rhone',faction:'senate',army:'italy',from:'t045',to:'t047',bridgeSite:'t045',english:'Vienna',chinese:'维恩纳',riverEn:'Rhône',riverZh:'罗讷河',without:3,withBridge:2}
 ];
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
@@ -32,7 +33,8 @@ try{
   await page.locator(`[data-army="${scenario.army}"]`).first().evaluate(element=>element.click());
   await page.locator('#lab-orders select').selectOption(scenario.to);
   const months=bridge?scenario.withBridge:scenario.without;
-  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`${scenario.english} · ${months} months`));
+  const routeText=await page.locator('.route-breakdown').innerText();
+  assert.ok(routeText.includes(`${scenario.english} · ${months} ${months===1?'month':'months'}`),`${scenario.name} bridge=${bridge}: ${routeText}`);
   assert.ok((await page.locator('.route-breakdown').innerText()).includes(`River crossing (${scenario.riverEn}): a bridge at either end can remove up to 1 month of delay`));
   await page.locator('#language').click();
   assert.ok((await page.locator('.route-breakdown').innerText()).includes(`${scenario.chinese} · ${months}月`));
@@ -43,8 +45,10 @@ try{
    if(width<700)await page.locator('#mobile-menu').click();
    await page.locator('#development').click();
    await page.locator('[data-dev-branch="material"]').click();
+   await page.locator('[data-tech-node="bridge-engineering"]').click();
    assert.match(await page.locator('[data-tech-node="bridge-engineering"]').innerText(),/河畔或相连的地图渡口/);
    await page.locator('#language').click();
+   await page.locator('[data-tech-node="bridge-engineering"]').click();
    assert.match(await page.locator('[data-tech-node="bridge-engineering"]').innerText(),/riverside or beside a mapped crossing/);
   }
   assert.deepEqual(errors,[]);

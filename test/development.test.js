@@ -771,6 +771,30 @@ test('an Ebro-side bridge can be built and changes the actual Tarraco–Saguntum
  assert.equal(marching.armies.find(a=>a.id===unit.id).region,'t055');
 });
 
+test('the Nemausus–Vienna corridor accounts for a Rhône crossing and a paid field bridge',()=>{
+ const link=GRAND_ROUTES.find(([from,to])=>[from,to].includes('t045')&&[from,to].includes('t047'));
+ assert.equal(link?.[3].river,true);
+ assert.deepEqual(link[3].riverName,['Rhône','罗讷河']);
+ const s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy');
+ unit.region='t045';
+ for(const id of ['t045','t047'])region(s,id).owner='senate';
+ assert.equal(region(s,'t045').river,false);
+ const before=previewMarch(s,unit.id,'t047');
+ assert.deepEqual(before.path.map(step=>step.id),['t047']);
+ assert.equal(before.months,3);
+ development(s,'senate').knownMaterial.push('bridge-engineering');
+ assert.equal(constructionCheck(s,'senate','t045','bridge').ok,true);
+ assert.equal(startConstruction(s,'senate','t045','bridge').ok,true);
+ for(let month=0;month<4;month++)tick(s);
+ assert.ok(region(s,'t045').buildings.includes('bridge'));
+ assert.equal(previewMarch(s,unit.id,'t047').months,2);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(previewMarch(saved,unit.id,'t047').months,2);
+ assert.equal(moveArmy(saved,unit.id,'t047').months,2);
+ tick(saved);tick(saved);
+ assert.equal(saved.armies.find(a=>a.id===unit.id).region,'t047');
+});
+
 test('naval training building cites the passages that describe its crew and commander',()=>{
  const building=BUILDINGS.find(item=>item.id==='naval-training');
  assert.equal(building.source.title,'Caesar, Civil Wars 1.36, 1.57–58');
