@@ -1,3 +1,5 @@
+import {campaignMonthsBetween} from './campaign-calendar.js';
+
 // Completed milestones stay in the campaign save until formal finalization.
 // This module never writes to the permanent Legacy profile or the campaign log.
 export const ACHIEVEMENTS=[
@@ -23,7 +25,7 @@ export const achievementDefinition=id=>{
  const title=id.startsWith('objective:')?OBJECTIVE_TITLES[id.slice('objective:'.length)]:null;
  return base&&title?{...base,...title}:base;
 };
-const turn=s=>Math.max(0,(s.year-(s.startYear??-49))*12+s.month-(s.startMonth??1));
+const turn=s=>Math.max(0,campaignMonthsBetween(s.startYear??-49,s.startMonth??1,s.year,s.month)??0);
 const stamp=s=>({year:s.year,month:s.month,turn:turn(s)});
 export function initializeAchievements(s){s.achievementState||={version:1,completed:{},finalized:false,result:null,endedAt:null};s.achievementState.completed||={};return s.achievementState}
 export function evaluateAchievements(s){

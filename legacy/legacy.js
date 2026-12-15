@@ -1,4 +1,4 @@
-import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261215b';
+import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261215c';
 import {eagleMark} from './banner-art.js';
 import {PETITIONS,decidePetition,availablePetitions} from './civic.js?v=20261213';
 import {GRAIN_MOTIONS,projectGrainVote,castGrainVote} from './senate-vote.js?v=20261215';
@@ -8,9 +8,9 @@ import {availableActivities,resolveActivity} from './activities.js?v=20261213';
 import {harborDossier,beginHarborDossier,corroborateHarborDossier,closeHarborDossier,HARBOR_COSTS} from './intelligence-case.js?v=20261213';
 import {boundaryCase,beginBoundaryCase,corroborateBoundaryCase,closeBoundaryCase,BOUNDARY_COSTS} from './legal-case.js?v=20261213';
 import {palaceCouncil,conveneCouncil,draftCharter,settleCouncil,COUNCIL_COST,COUNCIL_AUDIENCES,COUNCIL_CHARTERS,COUNCIL_RESPONSES} from './palace-council.js?v=20261213';
-import {newGrandGame} from '../engine.js?v=20261213';
+import {newGrandGame} from '../engine.js?v=20261215e';
 import {stageHandoff} from '../view-handoff.js';
-import {achievementDefinition} from '../achievement-system.js?v=20261213';
+import {achievementDefinition} from '../achievement-system.js?v=20261215a';
 import {archivePanelHtml} from './archive-ui.js?v=20261213';
 import {triumphalArchHtml} from './arch-ui.js?v=20261215';
 import {veteranHallHtml} from './veteran-hall.js?v=20261213';

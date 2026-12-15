@@ -23,6 +23,8 @@ try{
  await page.goto('http://spqr.test/');
  const labels=await page.evaluate(async()=>{
   const {newGrandGame}=await import('/engine.js');
+  const {evaluateAchievements,endCampaign}=await import('/achievement-system.js');
+  const {campaignEndingHtml}=await import('/achievement-ui.js');
   const {renderNavalPanel}=await import('/map-lab/naval-ui.js');
   const {drawMap}=await import('/map.js');
   const {constructionPanel}=await import('/development-ui.js');
@@ -36,7 +38,12 @@ try{
   const region=state.regions.find(r=>r.owner===state.player);
   region.inscriptions=[{text:'SPQR',year:1,month:1}];
   const inscription=lang=>constructionPanel(state,lang,region).match(/<blockquote class="dev-inscription">[^<]*<small>([^<]+)<\/small>/)?.[1];
-  return {en:render('en'),zh:render('zh'),mapEn:map('en').match(/aria-label="([^"]+)"/)?.[1],mapZh:map('zh').match(/aria-label="([^"]+)"/)?.[1],inscriptionEn:inscription('en'),inscriptionZh:inscription('zh')};
+  const campaign=newGrandGame('senate');campaign.startYear=-1;campaign.startMonth=12;campaign.year=1;campaign.month=1;campaign.militaryRecon=[{owner:'senate',source:'scouts'}];campaign.campaignEvents=[{type:'warContribution',year:1,month:1,regions:1,income:2}];
+  evaluateAchievements(campaign);
+  const premature=Boolean(campaign.achievementState.completed['survive:12']);
+  const privateEnding=campaignEndingHtml(campaign,'en');
+  endCampaign(campaign,'retired');
+  return {en:render('en'),zh:render('zh'),mapEn:map('en').match(/aria-label="([^"]+)"/)?.[1],mapZh:map('zh').match(/aria-label="([^"]+)"/)?.[1],inscriptionEn:inscription('en'),inscriptionZh:inscription('zh'),premature,privateEnding,duration:campaign.achievementState.summary.duration,endingEn:campaignEndingHtml(campaign,'en'),endingZh:campaignEndingHtml(campaign,'zh')};
  });
  assert.match(labels.en,/HARBOR CONGESTION · 1\/1 CE/);
  assert.doesNotMatch(labels.en,/1\/1 BCE/);
@@ -46,6 +53,12 @@ try{
  assert.match(labels.mapZh,/公元1年/);
  assert.equal(labels.inscriptionEn,'1/1 CE');
  assert.equal(labels.inscriptionZh,'公元1年1月');
+ assert.equal(labels.premature,false);
+ assert.equal(labels.privateEnding,'');
+ assert.equal(labels.duration,1);
+ assert.match(labels.endingEn,/Hidden · 1\/1 CE/);
+ assert.match(labels.endingZh,/隐藏 · 公元1年1月/);
+ assert.doesNotMatch(labels.endingEn,/1\/1 BCE/);
  assert.deepEqual(errors,[]);
  console.log('Cross-era naval reports rendered in English and Chinese.');
 }finally{await browser.close()}

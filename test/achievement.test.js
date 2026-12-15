@@ -4,9 +4,32 @@ import {newGrandGame,tick,upgradeSave} from '../engine.js';
 import {ACHIEVEMENTS,achievementDefinition,evaluateAchievements,endCampaign,revealedAchievements} from '../achievement-system.js';
 import {normalizeProfile,recordCampaign} from '../legacy/legacy-core.js';
 import {campaignEndingHtml} from '../achievement-ui.js';
-import {objectiveDefinitions} from '../campaign-reports.js';
+import {objectiveDefinitions,eventText} from '../campaign-reports.js';
 
 const profile=()=>normalizeProfile(null);
+test('achievements and ending records cross 1 BCE to 1 CE without a year zero',()=>{
+ const s=newGrandGame('senate'),p=profile();s.startYear=-1;s.startMonth=12;s.year=-1;s.month=12;
+ evaluateAchievements(s);
+ assert.equal(s.achievementState.completed['survive:12'],undefined);
+ s.year=1;s.month=1;s.militaryRecon=[{owner:'senate',source:'scouts'}];
+ s.campaignEvents=[{type:'warContribution',year:1,month:1,regions:1,income:2}];
+ evaluateAchievements(s);
+ assert.equal(s.achievementState.completed['survive:12'],undefined,'one real month must not award a year of survival');
+ assert.deepEqual({year:s.achievementState.completed['first-recon'].year,month:s.achievementState.completed['first-recon'].month,turn:s.achievementState.completed['first-recon'].turn},{year:1,month:1,turn:1});
+ assert.deepEqual(revealedAchievements(s),[]);
+ endCampaign(s,'retired');
+ assert.equal(s.achievementState.summary.duration,1);
+ const en=campaignEndingHtml(s,'en'),zh=campaignEndingHtml(s,'zh');
+ assert.match(en,/Hidden · 1\/1 CE/);assert.match(en,/REVIEW CHRONICLE/);assert.match(en,/1\/1 CE/);
+ assert.match(zh,/隐藏 · 公元1年1月/);assert.match(zh,/公元1年1月/);
+ assert.doesNotMatch(en,/1\/1 BCE/);assert.doesNotMatch(zh,/公元前1年1月/);
+ const scout={type:'scoutReturn',regionId:'roma',observationYear:1,observationMonth:1,reportConfidence:'unverified'};
+ assert.match(eventText(s,scout,'en').description,/Observed 1\/1 CE/);
+ assert.match(eventText(s,scout,'zh').description,/观察于公元1年1月/);
+ const earned=recordCampaign(p,upgradeSave(structuredClone(s)));
+ assert.ok(earned.includes('first-recon'));assert.ok(!earned.includes('survive:12'));const coins=p.coins;
+ assert.deepEqual(recordCampaign(p,upgradeSave(structuredClone(s))),[]);assert.equal(p.coins,coins);
+});
 test('different completed objectives reveal distinct bilingual stories only after ending',()=>{
  const s=newGrandGame('caesar'),p=profile();s.year=-48;s.month=1;
  for(const goal of ['frontier','rome','field'])s.objectiveProgress[goal]={status:'completed',changedTurn:1};

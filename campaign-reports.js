@@ -1,4 +1,5 @@
 import {FACTIONS} from './data.js';
+import {campaignDate} from './campaign-calendar.js';
 import {CHARACTER_CATALOG} from './characters.js';
 import {BUILDINGS,IDEAS,MATERIALS} from './development.js?v=20261213';
 export const campaignTurn=(year,month)=>(year<0?49+year:48+year)*12+month;
@@ -120,7 +121,7 @@ export function eventText(s,e,lang='en'){
   if(e.type==='control')return {title:z?`${r}${e.previousOwner===s.player?'失守':'易主'}`:`${r} ${e.previousOwner===s.player?'lost':'captured'}`,description:z?`${old}失去${r}；${a}取得控制权。${e.reason==='siege'?'围攻结束。':e.reason==='battle'?'战斗后控制权改变。':e.reason==='rebellion'?'地方叛乱。':'部队占领。'}`:`${old} lost ${r}; ${a} now controls it. ${e.reason==='siege'?'The siege ended.':e.reason==='battle'?'Control changed after battle.':e.reason==='rebellion'?'A rebellion occurred.':'The region was occupied.'}`};
   if(e.type==='battle')return {title:z?`${r}战斗：${e.outcome==='won'?'胜利':'失利'}`:`Battle at ${r}: ${e.outcome==='won'?'victory':'defeat'}`,description:z?`己方伤亡 ${e.ownCasualties?.toLocaleString()||0} 人。`:`Own casualties: ${e.ownCasualties?.toLocaleString()||0}.`};
   if(e.type==='scoutReturn'){
-    const observed=z?`公元${e.observationYear<0?'前':'后'}${Math.abs(e.observationYear)}年${e.observationMonth}月`:`${e.observationMonth}/${Math.abs(e.observationYear)} ${e.observationYear<0?'BCE':'CE'}`;
+    const observed=campaignDate(e.observationYear,e.observationMonth,z);
     const confidence=z?{rumor:'传闻',unverified:'未经核实',disputed:'存在争议',outdated:'已过时'}[e.reportConfidence]||'未确认':{rumor:'rumor',unverified:'unverified',disputed:'disputed',outdated:'outdated'}[e.reportConfidence]||'unconfirmed';
     return {title:z?`${r}斥候回报`:`Scouts returned from ${r}`,description:z?`观察于${observed}，本月送达；报告可信度：${confidence}。兵力估计和部署详情见军队的军事侦察记录。`:`Observed ${observed}, delivered this month; report confidence: ${confidence}. Review the army's military reconnaissance for estimated strength and positions.`};
   }
