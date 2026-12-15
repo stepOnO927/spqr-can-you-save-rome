@@ -2210,9 +2210,11 @@ test('merchant-learned foreign government practice still needs a supported local
 
 test('Egyptian multiscript decrees require adoption and affect only Egyptian-culture integration',()=>{
  const id='egyptian-multiscript-decrees',idea=IDEAS.find(x=>x.id===id),s=newGrandGame('egypt');
- assert.equal(idea.source.url,'https://www.attalus.org/egypt/rosettastone1.html');
+ assert.equal(idea.source.url,'https://ausstellungen.deutsche-digitale-bibliothek.de/rosetta-stone');
  assert.match(developmentPanel(s,'en','idea'),/Egyptian Multiscript Decrees/);
  assert.match(developmentPanel(s,'zh','idea'),/埃及多文字诏令/);
+ assert.match(developmentPanel(s,'en','idea'),/href="https:\/\/ausstellungen\.deutsche-digitale-bibliothek\.de\/rosetta-stone"[^>]*>Historical source:/);
+ assert.match(developmentPanel(s,'zh','idea'),/href="https:\/\/ausstellungen\.deutsche-digitale-bibliothek\.de\/rosetta-stone"[^>]*>史料来源:/);
  assert.match(developmentPanel(s,'en','idea'),/Egyptian-culture territories \/ month \+1/);
  assert.match(developmentPanel(s,'zh','idea'),/埃及文化领土行政融合度 \/ 月 \+1/);
  s.wars=[];s.factions.egypt.treasury=500;
