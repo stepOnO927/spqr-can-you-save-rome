@@ -75,7 +75,7 @@ test('a connected forward depot spends finite food on an oversized field army', 
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
 });
 
-test('a multi-theater land corridor consumes home food and distance-based transport funds', () => {
+test('a multi-theater land corridor charges at dispatch and feeds the army only after delivery', () => {
   const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
   state.wars=[];state.relations['caesar:senate']=70;
   assert.equal(proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok,true);
@@ -89,17 +89,65 @@ test('a multi-theater land corridor consumes home food and distance-based transp
     other.expeditionSupply = {status: 'full', strainMonths: 0, year: state.year, month: state.month};
   const before = {food: state.factions.caesar.food, treasury: state.factions.caesar.treasury};
   advanceExpeditionSupply(state);
-  assert.equal(army.expeditionSupply.status, 'land_supply');
+  assert.equal(army.expeditionSupply.status, 'partial');
   assert.equal(state.factions.caesar.food, before.food - quote.food);
   assert.equal(state.factions.caesar.treasury, before.treasury - quote.treasury);
+  assert.equal(army.landSupplyCargo.shipments[0].leg, 1);
+  assert.equal(army.landSupplyCargo.stockFood, 0);
   assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))), true);
   state.month++;
   state.factions.caesar.food = 0;
   assert.notEqual(armyExpeditionSupply(state, army).status, 'land_supply', 'passage alone cannot create rations');
   assert.notEqual(armyExpeditionSupply(state, army).status, 'full');
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'land_supply', 'previously paid cargo reaches the army without a second charge');
+  assert.equal(army.landSupplyCargo.shipments.length, 0);
+  assert.equal(army.landSupplyCargo.stockFood, 0);
   const passage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('senate'));
   assert.equal(terminateAgreement(state,passage.id,'senate',{mutual:true}).ok,true);
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off', 'the foreign corridor is checked again each month');
+});
+
+test('a cut land leg holds paid cargo, then records its loss after three blocked months', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
+  state.wars=[];state.relations['caesar:senate']=70;
+  assert.equal(proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok,true);
+  army.region='hispaniaS';
+  for(const other of state.armies)if(other!==army)other.expeditionSupply={status:'full',strainMonths:0,year:state.year,month:state.month};
+  const food=state.factions.caesar.food,treasury=state.factions.caesar.treasury;
+  advanceExpeditionSupply(state);
+  assert.equal(army.landSupplyCargo.shipments[0].leg,1);
+  const agreement=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('senate'));
+  assert.equal(terminateAgreement(state,agreement.id,'senate',{mutual:true}).ok,true);
+  for(let blocked=1;blocked<=2;blocked++){
+    state.month++;advanceExpeditionSupply(state);
+    assert.equal(army.landSupplyCargo.shipments[0].blockedMonths,blocked);
+    assert.equal(army.expeditionSupply.status,'cut_off');
+    assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+  }
+  state.month++;advanceExpeditionSupply(state);
+  assert.equal(army.landSupplyCargo.shipments.length,0);
+  assert.deepEqual(army.landSupplyCargo.lastLoss,{food:2,reason:'route_cut',year:state.year,month:state.month});
+  assert.equal(state.factions.caesar.food,food-2);
+  assert.equal(state.factions.caesar.treasury,treasury-6,'failed cargo is not refunded');
+  assert.equal(startupDiagnostics(state).warnings.length,0);
+});
+
+test('land cargo stays bound to its army and malformed imported shipments are rejected', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
+  state.wars=[];state.relations['caesar:senate']=70;
+  assert.equal(proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok,true);
+  army.region='hispaniaS';advanceExpeditionSupply(state);
+  assert.equal(army.landSupplyCargo.shipments.length,1);
+  const corrupt=structuredClone(state);
+  corrupt.armies.find(unit=>unit.id===army.id).landSupplyCargo.shipments[0].route=['narbo','roma','hispaniaS'];
+  assert.equal(validPlayableCampaign(corrupt),false);
+  assert.ok(startupDiagnostics(corrupt).warnings.some(item=>item.code==='invalid-land-supply-cargo'));
+  army.region='hispaniaN';
+  assert.equal(validPlayableCampaign(state),true,'a changed destination remains savable until the next monthly tick');
+  state.month++;advanceExpeditionSupply(state);
+  assert.equal(army.landSupplyCargo.shipments.length,0);
+  assert.equal(army.landSupplyCargo.lastLoss.reason,'army_moved');
 });
 
 test('a coastal expedition pays food and treasury for each month of sea supply', () => {

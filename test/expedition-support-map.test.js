@@ -16,8 +16,14 @@ test('a paid land route is visible in the campaign support ledger', () => {
  const view=expeditionSupportMap(state,coordinates);
  assert.ok(view.entries.some(item=>item.kind==='land_supply'&&item.id==='xiii'&&item.route.join(':')==='narbo:hispaniaN:hispaniaS'&&item.food===2&&item.treasury===6));
  assert.ok(view.lines.features.some(item=>item.properties.kind==='land_supply'&&item.geometry.coordinates.length===3));
+ advanceExpeditionSupply(state);
+ const cargo=expeditionSupportMap(state,coordinates);
+ assert.ok(cargo.entries.some(item=>item.kind==='land_cargo'&&item.id==='xiii'&&item.current==='hispaniaN'&&item.food===2));
+ assert.ok(cargo.lines.features.some(item=>item.properties.kind==='land_cargo'&&item.properties.id==='xiii'&&item.geometry.coordinates.length===2));
+ assert.deepEqual(expeditionSupportMap(upgradeSave(structuredClone(state)),coordinates).entries,cargo.entries);
  state.factions.caesar.food=0;
  assert.equal(expeditionSupportMap(state,coordinates).entries.some(item=>item.kind==='land_supply'&&item.id==='xiii'),false);
+ assert.ok(expeditionSupportMap(state,coordinates).entries.some(item=>item.kind==='land_cargo'&&item.id==='xiii'));
 });
 const coordinates={cisalpine:[11.6,44.75],narbo:[3.3,43.4],gaul:[4.5,47.54],egypt:[29.92,31.2],egyptUpper:[32.632,25.665],parthia:[44.5,33.1]};
 

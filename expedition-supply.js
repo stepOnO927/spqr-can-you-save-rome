@@ -131,6 +131,62 @@ export function validSeaSupplyCargo(state, army) {
   return loss === undefined || !!loss && ['army_moved', 'route_cut'].includes(loss.reason) && Number.isInteger(loss.food) && loss.food >= 1 && loss.food <= 100 && Number.isInteger(loss.year) && Number.isInteger(loss.month) && loss.month >= 1 && loss.month <= 12 && loss.year * 12 + loss.month <= state.year * 12 + state.month;
 }
 
+export function validLandSupplyCargo(state, army) {
+  const cargo = army?.landSupplyCargo;
+  if (cargo === undefined) return true;
+  if (!cargo || typeof cargo !== 'object' || Array.isArray(cargo) || !Number.isInteger(cargo.stockFood) || cargo.stockFood < 0 || cargo.stockFood > 100 || !Array.isArray(cargo.shipments) || cargo.shipments.length > 12) return false;
+  const ids = new Set(), regions = new Set(state.regions?.map(place => place.id));
+  for (const shipment of cargo.shipments) {
+    const route = shipment?.route;
+    if (!shipment || typeof shipment.id !== 'string' || shipment.id.length > 120 || !shipment.id.startsWith(`land-cargo:${army.id}:`) || ids.has(shipment.id) || shipment.owner !== army.owner || !Number.isInteger(shipment.food) || shipment.food < 1 || shipment.food > 100 || !Array.isArray(route) || route.length < 2 || route.length > state.regions.length || new Set(route).size !== route.length || route.at(-1) !== shipment.destination || route.some(id => !regions.has(id)) || route.some((id, index) => index > 0 && !neighbors.get(route[index - 1])?.includes(id)) || !Number.isInteger(shipment.leg) || shipment.leg < 0 || shipment.leg >= route.length - 1 || !Number.isInteger(shipment.blockedMonths) || shipment.blockedMonths < 0 || shipment.blockedMonths > 2 || !Number.isInteger(shipment.sent?.year) || !Number.isInteger(shipment.sent?.month) || shipment.sent.month < 1 || shipment.sent.month > 12 || shipment.sent.year * 12 + shipment.sent.month > state.year * 12 + state.month) return false;
+    ids.add(shipment.id);
+  }
+  if (cargo.stockFood + cargo.shipments.reduce((sum, shipment) => sum + shipment.food, 0) > 100) return false;
+  const loss = cargo.lastLoss;
+  return loss === undefined || !!loss && ['army_moved', 'route_cut'].includes(loss.reason) && Number.isInteger(loss.food) && loss.food >= 1 && loss.food <= 100 && Number.isInteger(loss.year) && Number.isInteger(loss.month) && loss.month >= 1 && loss.month <= 12 && loss.year * 12 + loss.month <= state.year * 12 + state.month;
+}
+
+function landCargoLegOpen(state, army, shipment) {
+  const {route, leg} = shipment;
+  if (army.move || route.at(-1) !== army.region || !neighbors.get(route[leg])?.includes(route[leg + 1])) return false;
+  for (const id of [route[leg], route[leg + 1]]) {
+    const place = state.regions.find(region => region.id === id);
+    if (!place) return false;
+    const access = militaryAccessStatus(state, army.owner, id, place.owner);
+    if (!access.allowed || ['war', 'unconfirmed', 'outpost_charter'].includes(access.basis)) return false;
+  }
+  return leg !== 0 || state.regions.some(place => place.id === route[0] && place.owner === army.owner && place.administrativeStatus === 'integrated');
+}
+
+function advanceLandCargo(state, army) {
+  const cargo = army.landSupplyCargo;
+  if (!cargo?.shipments) return;
+  const recordLoss = (shipment, reason) => {
+    const prior = cargo.lastLoss;
+    if (prior?.year === state.year && prior.month === state.month && prior.reason === reason) prior.food += shipment.food;
+    else cargo.lastLoss = {food: shipment.food, reason, year: state.year, month: state.month};
+  };
+  for (const shipment of [...cargo.shipments]) {
+    if (shipment.destination !== army.region) {
+      recordLoss(shipment, 'army_moved');
+      cargo.shipments.splice(cargo.shipments.indexOf(shipment), 1);
+      continue;
+    }
+    if (!landCargoLegOpen(state, army, shipment)) {
+      shipment.blockedMonths++;
+      if (shipment.blockedMonths < 3) continue;
+      recordLoss(shipment, 'route_cut');
+      cargo.shipments.splice(cargo.shipments.indexOf(shipment), 1);
+      continue;
+    }
+    shipment.blockedMonths = 0;
+    shipment.leg++;
+    if (shipment.leg < shipment.route.length - 1) continue;
+    cargo.stockFood += shipment.food;
+    cargo.shipments.splice(cargo.shipments.indexOf(shipment), 1);
+  }
+}
+
 function advanceSeaCargo(state, army, connected) {
   const cargo = army.seaSupplyCargo;
   if (!cargo || !Array.isArray(cargo.shipments)) return;
@@ -169,22 +225,25 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
   const capacity = Math.max(0, region.supply || 0) * 1000;
   if (region.owner === army.owner && region.administrativeStatus === 'integrated' && localLoad <= capacity) return {status: 'full'};
   const depot = (region.localEntities || []).find(entity => entity.foothold?.owner === army.owner && entity.foothold.level >= 1 && entity.foothold.stockFood >= Math.max(1, Math.ceil(army.men / 5000)) && footholdConnected(state, entity.id, army.owner));
+  const fieldRation = Math.max(1, Math.ceil(army.men / 5000));
   if (connected.has(region.id)) {
     // A controlled theater within its own carrying capacity can feed its
     // garrison locally. A foreign passage treaty supplies no such food.
     if (region.owner === army.owner && localLoad <= capacity) return {status: 'full'};
     if (localLoad <= capacity) {
       const route = landSupplyRoute(state, army.owner, region.id);
-      const food = Math.max(1, Math.ceil(army.men / 5000));
+      const food = fieldRation;
       const treasury = route ? Math.max(1, route.length - 1) * 2 + food : 0;
       if (route && faction.food >= food && faction.treasury >= treasury)
         return {status: 'land_supply', route, food, treasury};
     }
+    if (army.landSupplyCargo?.stockFood >= fieldRation) return {status: 'land_supply', route: [region.id], food: fieldRation, treasury: 0, basis: 'stock'};
     if (depot) return {status: 'depot', entityId: depot.id, food: Math.max(1, Math.ceil(army.men / 5000))};
     const village = (region.localEntities || []).find(entity => entity.type === 'village' && villageFoodQuote(state, entity.id, army.owner).ok);
     if (village) return {status: 'village_support', entityId: village.id};
     return {status: 'partial'};
   }
+  if (army.landSupplyCargo?.stockFood >= fieldRation) return {status: 'land_supply', route: [region.id], food: fieldRation, treasury: 0, basis: 'stock'};
   // A sea edge is not a free continuation of the land supply network. A
   // coastal expedition must fund a fresh shipment each month; an already
   // stocked local depot can instead feed the army from its finite reserve.
@@ -233,11 +292,24 @@ export function advanceExpeditionSupply(state) {
         cargo.shipments.push({id: `sea-cargo:${army.id}:${state.year}:${state.month}:${batch}`, owner: army.owner, food: assessment.food, route: [...assessment.seaRoute], leg: 0, blockedMonths: 0, sent: {year: state.year, month: state.month}});
       }
     }
+    if (assessment.status === 'land_supply' && assessment.treasury > 0 && assessment.route?.length > 1) {
+      const cargo = army.landSupplyCargo ||= {stockFood: 0, shipments: []};
+      const committed = cargo.stockFood + cargo.shipments.reduce((sum, shipment) => sum + shipment.food, 0);
+      const capacity = Math.min(100, assessment.food * assessment.route.length);
+      if (committed + assessment.food <= capacity && cargo.shipments.length < 12 && state.factions[army.owner].food >= assessment.food && state.factions[army.owner].treasury >= assessment.treasury) {
+        state.factions[army.owner].food -= assessment.food;
+        state.factions[army.owner].treasury -= assessment.treasury;
+        cargo.shipments.push({id: `land-cargo:${army.id}:${state.year}:${state.month}`, owner: army.owner, destination: army.region, food: assessment.food, route: [...assessment.route], leg: 0, blockedMonths: 0, sent: {year: state.year, month: state.month}});
+      }
+    }
+    advanceLandCargo(state, army);
     advanceSeaCargo(state, army, connected);
     const ration = Math.max(1, Math.ceil(army.men / 5000));
     const seaFed = army.seaSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support'].includes(assessment.status);
     if (seaFed) army.seaSupplyCargo.stockFood -= ration;
-    const status = seaFed ? 'maritime_supply' : assessment.status === 'maritime_supply' ? 'partial' : assessment.status;
+    const landFed = !seaFed && army.landSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support', 'local_purchase'].includes(assessment.status);
+    if (landFed) army.landSupplyCargo.stockFood -= ration;
+    const status = seaFed ? 'maritime_supply' : landFed ? 'land_supply' : ['maritime_supply', 'land_supply'].includes(assessment.status) ? 'partial' : assessment.status;
     const previous = army.expeditionSupply?.status;
     const strain = ['partial', 'cut_off'].includes(status);
     const months = strain ? (army.expeditionSupply?.strainMonths || 0) + 1 : 0;
@@ -253,13 +325,12 @@ export function advanceExpeditionSupply(state) {
       const rations = state.markets.regions[army.region].goods.provisions;
       rations.stock -= assessment.food;
       rations.usedForMilitary = (rations.usedForMilitary || 0) + assessment.food;
-    } else if (status === 'land_supply') {
-      state.factions[army.owner].food -= assessment.food;
-      state.factions[army.owner].treasury -= assessment.treasury;
     } else if (status === 'partial' || status === 'cut_off') {
       army.morale = Math.max(20, army.morale - (status === 'cut_off' ? 4 : 2));
       const awaitingSeaCargo = status === 'partial' && assessment.status === 'maritime_supply' && army.seaSupplyCargo?.shipments.length;
-      if (months >= 2 && !(awaitingSeaCargo && months <= assessment.seaRoute.length - 1)) army.men = Math.max(1, army.men - Math.max(1, Math.ceil(army.men * (status === 'cut_off' ? .01 : .004))));
+      const awaitingLandCargo = status === 'partial' && army.landSupplyCargo?.shipments.length && army.landSupplyCargo.shipments.some(shipment => shipment.blockedMonths === 0);
+      const inTransit = awaitingSeaCargo && months <= assessment.seaRoute.length - 1 || awaitingLandCargo && months <= Math.max(...army.landSupplyCargo.shipments.map(shipment => shipment.route.length - 1));
+      if (months >= 2 && !inTransit) army.men = Math.max(1, army.men - Math.max(1, Math.ceil(army.men * (status === 'cut_off' ? .01 : .004))));
     }
     if (previous !== status && [state.player, 'caesar', 'senate'].includes(army.owner)) events.push({armyId: army.id, owner: army.owner, status});
   }
