@@ -18,6 +18,7 @@ try{
  await page.locator('[data-city="UTICA"]').click({force:true});
  await page.locator('#city-region').click();
  assert.equal(await page.locator('#local-guide-source option[value="utica"]').count(),1);
+ await page.locator('#local-guide-source').selectOption('utica');
  await page.locator('#local-guide-destination').selectOption('numidia');
  assert.match(await page.locator('#local-guide-quote').innerText(),/Costs \d+ treasury and about \d+ months/);
  await page.locator('#local-guide-send').click();
