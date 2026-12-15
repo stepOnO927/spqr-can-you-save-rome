@@ -1,5 +1,5 @@
 import {FACTIONS,REGIONS} from '../data.js?v=20261213';
-import {GRAND_SITES} from '../grand-map-data.js?v=20261214c';
+import {GRAND_SITES} from '../grand-map-data.js?v=20261215j';
 import {achievementDefinition} from '../achievement-system.js?v=20261213';
 import {campaignDate,campaignYear} from '../campaign-calendar.js';
 

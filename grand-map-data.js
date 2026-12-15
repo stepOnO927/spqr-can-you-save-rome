@@ -160,11 +160,15 @@ const edgeKey=(a,b)=>[a,b].sort().join(':');
 // Nemausus lies west of the Rhône and Vienna's game anchor is on the east
 // bank. Ancient Vienna occupied both banks; this is an operational link, not
 // a claim that a specific 49 BCE road or bridge crossed at Vienna itself.
+// The Ravenna–Aquileia coastal corridor traverses the Po–Adige delta system.
+// Its waypoint path and crossing delay are abstractions: the ancient shoreline,
+// channel locations and army-scale crossing facilities are not established.
 const HISTORICAL_RIVER_CROSSINGS=new Map([
  [edgeKey('hispaniaN','t052'),['Sicoris','西科里斯河']],
  [edgeKey('t052','t060'),['Sicoris','西科里斯河']],
  [edgeKey('hispaniaN','t055'),['Ebro','埃布罗河']],
- [edgeKey('t045','t047'),['Rhône','罗讷河']]
+ [edgeKey('t045','t047'),['Rhône','罗讷河']],
+ [edgeKey('cisalpine','t003'),['Po–Adige delta','波河—阿迪杰河三角洲']]
 ]);
 // An approximate operational crossing, not a surveyed 49 BCE road trace.
 // Via Flaminia linked Rome and Ariminum through the Furlo gorge. The alignment

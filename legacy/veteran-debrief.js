@@ -1,6 +1,6 @@
 import {claimReward} from './legacy-core.js?v=20261213';
 import {FACTIONS,REGIONS} from '../data.js?v=20261213';
-import {GRAND_SITES} from '../grand-map-data.js?v=20261214c';
+import {GRAND_SITES} from '../grand-map-data.js?v=20261215j';
 
 const places=new Map([...REGIONS.map(region=>[region.id,region.name]),...GRAND_SITES.map(site=>[site.id,site.site])]);
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));

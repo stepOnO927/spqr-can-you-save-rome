@@ -8,7 +8,8 @@ const root=resolve(import.meta.dirname,'..');
 const scenarios=[
  {name:'sicoris',faction:'caesar',army:'xiii',from:'t060',to:'t052',bridgeSite:'t052',english:'Ilerda',chinese:'伊莱尔达',riverEn:'Sicoris',riverZh:'西科里斯河',without:2,withBridge:1},
  {name:'ebro',faction:'senate',army:'italy',from:'hispaniaN',to:'t055',bridgeSite:'hispaniaN',english:'Saguntum',chinese:'萨贡图姆',riverEn:'Ebro',riverZh:'埃布罗河',without:3,withBridge:2},
- {name:'rhone',faction:'senate',army:'italy',from:'t045',to:'t047',bridgeSite:'t045',english:'Vienna',chinese:'维恩纳',riverEn:'Rhône',riverZh:'罗讷河',without:3,withBridge:2}
+ {name:'rhone',faction:'senate',army:'italy',from:'t045',to:'t047',bridgeSite:'t045',english:'Vienna',chinese:'维恩纳',riverEn:'Rhône',riverZh:'罗讷河',without:3,withBridge:2},
+ {name:'north-adriatic-delta',faction:'senate',army:'italy',from:'t003',to:'cisalpine',bridgeSite:'t003',english:'Ravenna',chinese:'拉文纳',riverEn:'Po–Adige delta',riverZh:'波河—阿迪杰河三角洲',without:2,withBridge:1}
 ];
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
