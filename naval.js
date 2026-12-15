@@ -2,6 +2,7 @@ import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=20261214c';
 import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=20261213';
 import {officeOf} from './office-system.js';
 import {nationalBudget} from './national-budget.js?v=20261213';
+import {recordEvent} from './campaign-reports.js?v=20261213';
 
 // Sea areas and costs are game-scale approximations of the 49 BCE Mediterranean.
 export const SEA_ZONES=[
@@ -1345,11 +1346,13 @@ for(const q of [...n.queues]){
  for(const f of n.fleets){
   const lostHarbor=f.port&&s.regions.find(r=>r.id===f.port)?.owner!==f.owner;
   if(!lostHarbor&&(!f.reserve||f.port))continue;
-  const wasReserve=!!f.reserve,oldUpkeep=fleetUpkeepDue(f);
+  const formerPort=f.port,wasReserve=!!f.reserve,oldUpkeep=fleetUpkeepDue(f);
   f.reserve=false;f.mobilizing=0;f.port=null;
   if(wasReserve)f.hull=Math.max(20,f.hull-8);
   if(f.owner===s.player){
    const upkeep=fleetUpkeepDue(f);
+   report(s,{kind:'harbor-lost',owner:f.owner,fleetId:f.id,fleetName:f.name,port:formerPort,zone:f.zone,wasReserve,oldUpkeep,upkeep});
+   recordEvent(s,{type:'navalHarborLost',category:'military',severity:'major',factionId:f.owner,regionId:formerPort,fleetId:f.id,fleetName:f.name,wasReserve,oldUpkeep,upkeep});
    log(s,wasReserve?`The fleet lost its safe harbor and left reserve at reduced readiness. Monthly upkeep rose from ${oldUpkeep}¤ to ${upkeep}¤. If a friendly port is reachable, return and lay up to reduce the cost.`:'The fleet lost its harbor and sailed offshore.',wasReserve?`舰队失去安全港，仓促出港，船况受损。每月维护费从${oldUpkeep}¤升至${upkeep}¤；如有可抵达的友方港口，可返航并封存以降低开支。`:'舰队失去港口，驶往近海。');
   }
  }

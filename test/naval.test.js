@@ -10,6 +10,7 @@ import {nationalBudget} from '../national-budget.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {budgetHtml} from '../budget-ui.js';
 import {advanceMissingCommanders} from '../character-system.js';
+import {eventText} from '../campaign-reports.js';
 import {appointOffice} from '../office-system.js';
 import {GRAND_ROUTES,grandSeaDestinations} from '../grand-map-data.js';
 
@@ -699,6 +700,29 @@ test('reserved warships release their existing merchant hulls, and lost harbors 
  assert.equal(s.naval.fleets.filter(f=>f.owner==='egypt').reduce((sum,f)=>sum+(f.ships.merchant||0),0)+s.naval.voyages.filter(v=>v.vesselOwner==='egypt').length,3);
  assert.equal(mobilizeFleet(s,'egypt',egypt.id).ok,true);advanceNaval(s);assert.equal(egypt.reserve,true);advanceNaval(s);assert.equal(egypt.reserve,false);
  assert.equal(reserveFleet(s,'senate',senate.id).ok,true);s.regions.find(r=>r.id===senate.port).owner='caesar';s.naval.fleets.find(x=>x.owner==='caesar').zone='ligurian';advanceNaval(s);assert.equal(senate.reserve,false);assert.equal(senate.port,null);assert.ok(senate.hull<100);
+});
+test('a lost friendly harbor creates one bilingual actionable naval alert through save reload',()=>{
+ let s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.id==='senate-adriatic');
+ assert.equal(reserveFleet(s,'senate',f.id).ok,true);
+ const oldUpkeep=fleetUpkeepDue(f),formerPort=f.port;
+ s.regions.find(r=>r.id===formerPort).owner='caesar';
+ advanceNaval(s);
+ const event=s.campaignEvents.find(e=>e.type==='navalHarborLost'&&e.fleetId===f.id),navalReport=s.naval.reports.find(r=>r.kind==='harbor-lost'&&r.fleetId===f.id);
+ assert.ok(event);assert.ok(navalReport);assert.equal(event.regionId,formerPort);
+ assert.equal(event.oldUpkeep,oldUpkeep);assert.equal(event.upkeep,fleetUpkeepDue(f));
+ assert.ok(s.notifications.some(n=>n.eventId===event.id));
+ assert.match(eventText(s,event,'en').description,/order a return and lay up/);
+ assert.match(eventText(s,event,'zh').description,/返航.*封存/);
+ const screen=lang=>{const content={innerHTML:'',querySelectorAll:()=>[],insertAdjacentHTML(_position,html){this.innerHTML+=html}},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};renderNavalPanel({state:s,lang,root,section:'reports',onAction:()=>{},onZone:()=>{},onPort:()=>{}});return content.innerHTML};
+ assert.match(screen('en'),/FLEET LOST HARBOR/);
+ assert.match(screen('zh'),/舰队失去港口/);
+ s=upgradeSave(structuredClone(s));advanceNaval(s);
+ assert.equal(s.campaignEvents.filter(e=>e.type==='navalHarborLost'&&e.fleetId===f.id).length,1);
+ assert.equal(s.naval.reports.filter(r=>r.kind==='harbor-lost'&&r.fleetId===f.id).length,1);
+ const enemy=newGrandGame('senate'),foreign=enemy.naval.fleets.find(x=>x.id==='caesar-adriatic');
+ enemy.regions.find(r=>r.id===foreign.port).owner='senate';advanceNaval(enemy);
+ assert.equal(enemy.campaignEvents.some(e=>e.type==='navalHarborLost'),false);
+ assert.equal(enemy.naval.reports.some(r=>r.kind==='harbor-lost'),false);
 });
 test('fleet panel shows the real fiscal danger of laying up at an exposed harbor in both languages',()=>{
  const s=newGrandGame('caesar'),fleet=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
