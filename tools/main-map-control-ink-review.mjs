@@ -43,6 +43,18 @@ try{
   assert.equal(await page.locator('.grand-place[data-site="roma"] circle').evaluate(el=>getComputedStyle(el).fill),'rgb(115, 134, 140)');
   const terrain=width>700?await page.locator('[data-macro="cisalpine"].grand-region-label').evaluate(el=>getComputedStyle(el).fill):null;
   if(width>700)assert.equal(terrain,'rgb(48, 39, 28)');
+  if(width>700){
+   const changed=structuredClone(campaign);
+   changed.regions.find(region=>region.id==='cisalpine').owner='rebels';
+   for(const region of changed.regions.filter(region=>region.owner==='bosporus'))region.owner='senate';
+   assert.match(drawMap(changed,options),/data-site="cisalpine"[^>]*--site-ink:#887360/);
+   await page.addInitScript(raw=>localStorage.setItem('spqr-current-campaign-v1',raw),JSON.stringify(changed));
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#entry-continue').click();
+   await page.locator('#map-svg .grand-area').first().waitFor();
+   assert.equal(await page.locator('.map-power-key [data-owner="rebels"]').count(),1,'new rebel control must gain a legend entry after save load');
+   assert.equal(await page.locator('.map-power-key [data-owner="bosporus"]').count(),0,'a controller without sites must leave the legend');
+  }
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({language,width,political,terrain,errors}));
   await page.close();

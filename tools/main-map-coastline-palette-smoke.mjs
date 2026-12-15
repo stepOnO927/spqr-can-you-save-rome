@@ -4,8 +4,12 @@ import {chromium} from 'playwright';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {identity} from '../identity.js';
+import {FACTIONS} from '../data.js';
+import {newGrandGame} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test',output=resolve(root,'outputs',base==='http://spqr.test'?'main-map-coastline-palette':'main-map-coastline-palette-hosted');
+const initialOwners=new Set(newGrandGame('caesar').regions.map(region=>region.owner));
+const ownerOrder=['caesar','senate',...Object.keys(FACTIONS).filter(id=>!['caesar','senate'].includes(id))].filter(id=>initialOwners.has(id));
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
@@ -41,8 +45,9 @@ try{
    assert.ok(Math.abs(cartouche.width-cartouche.declaredWidth)<1.5,`map scale bar was clipped: ${cartouche.declaredWidth} declared, ${cartouche.width} rendered`);
    assert.ok(cartouche.sea&&cartouche.land);
    const powers=await page.locator('.map-power-key span').allTextContents();
-   assert.deepEqual(powers,language==='zh'?['凯撒','元老院']:['Caesar','Senate'],'Faction key must remain visible in both map modes and languages');
-   assert.deepEqual(await page.locator('.map-power-key i').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('style'))),[`background:${identity('caesar').map}`,`background:${identity('senate').map}`],'Faction key swatches must use the same colors as the city dots');
+   assert.deepEqual(await page.locator('.map-power-key span').evaluateAll(nodes=>nodes.map(node=>node.dataset.owner)),ownerOrder,'Every current controller must have a faction-key entry');
+   assert.deepEqual(powers,ownerOrder.map(id=>FACTIONS[id].short[language==='zh'?1:0]),'Faction key must remain localized in both map modes');
+   assert.deepEqual(await page.locator('.map-power-key i').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('style'))),ownerOrder.map(id=>`background:${identity(id).map}`),'Faction key swatches must use the same colors as the city dots');
    assert.match(await page.locator('.map-site-key').innerText(),language==='zh'?/城点：当前控制方/:/City dots: current control/);
    const credit=await page.locator('.map-attribution').innerText();
    for(const source of ['Cliopatria/AWMC','GSHHG','Mapzen/AWS','Natural Earth'])assert.ok(credit.includes(source),`Missing mobile map credit: ${source}`);
