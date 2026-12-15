@@ -47,6 +47,13 @@ try{
  await page.locator('#nav-museum').click();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')).coins),before);
  for(const name of ['北方战线','罗马与拉丁姆','野战军仍存'])assert.ok((await museum.innerText()).includes(name));
+ await page.evaluate(()=>{const p=JSON.parse(localStorage.getItem('spqr-legacy-profile-v1'));p.archive[0].year=1;p.archive[0].month=1;localStorage.setItem('spqr-legacy-profile-v1',JSON.stringify(p))});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#nav-archive').click();
+ assert.match(await page.locator('.archive-list').innerText(),/公元1年1月/);
+ assert.doesNotMatch(await page.locator('.archive-list').innerText(),/公元后1年/);
+ await page.locator('#nav-lang').click();
+ assert.match(await page.locator('.archive-list').innerText(),/1\/1 CE/);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log('Objective names stay private until ending and remain distinct in both languages and the Museum after reload.');
+ console.log('Objective privacy, bilingual Museum reload, and CE Archive dates passed.');
 }finally{await browser.close()}

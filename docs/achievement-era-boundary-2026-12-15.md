@@ -4,10 +4,13 @@ The campaign calendar advances from December 1 BCE directly to January 1 CE. Ach
 
 Achievement duration, the ending Chronicle, revealed-achievement dates, and scout-return text now use the existing canonical campaign calendar. The fix does not change combat, the achievement conditions, or the save format. It keeps earned evidence and reward claims in the campaign and Legacy profile as before.
 
+A follow-up Archive audit found that the Chinese completed-campaign record still said `公元后1年` for 1 CE, even though the Museum and ending were correct. Its campaign, battle, and Chronicle dates now share the canonical formatter. Invalid year zero and partial records render a neutral fallback instead of a fabricated date.
+
 Verification:
 
 - A focused rule test crosses the exact 1 BCE / 1 CE month boundary. It checks the one-month duration, no premature twelve-month award, private unfinished milestones, dated scout evidence, both ending languages, a save upgrade, and one-time Laurel Coin claims.
 - The browser era-date route renders the actual ending in both languages and verifies the same boundary and privacy behavior alongside map, inscription, and naval date labels.
 - The actual-interface objective and Museum browser route checks that unfinished milestones remain hidden, the ending reveals distinct names in both languages, and a reload does not duplicate coins.
+- The Archive's CE date is checked in the focused rule test and in the actual Legacy browser route after loading a CE record, in both languages.
 
 This is a synthetic boundary test, not a claim that a human played a 50-year campaign into the Common Era. Longer natural campaigns and the remaining art, geography, naval, and balance work stay open.

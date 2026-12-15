@@ -11,7 +11,7 @@ import {palaceCouncil,conveneCouncil,draftCharter,settleCouncil,COUNCIL_COST,COU
 import {newGrandGame} from '../engine.js?v=20261215e';
 import {stageHandoff} from '../view-handoff.js';
 import {achievementDefinition} from '../achievement-system.js?v=20261215a';
-import {archivePanelHtml} from './archive-ui.js?v=20261213';
+import {archivePanelHtml} from './archive-ui.js?v=20261215a';
 import {triumphalArchHtml} from './arch-ui.js?v=20261215';
 import {veteranHallHtml} from './veteran-hall.js?v=20261213';
 import {veteranDebriefHtml,completeDebrief} from './veteran-debrief.js?v=20261213';

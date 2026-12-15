@@ -1,6 +1,7 @@
 import {FACTIONS,REGIONS} from '../data.js?v=20261213';
 import {GRAND_SITES} from '../grand-map-data.js?v=20261214c';
 import {achievementDefinition} from '../achievement-system.js?v=20261213';
+import {campaignDate,campaignYear} from '../campaign-calendar.js';
 
 const labels=new Map([...REGIONS.map(r=>[r.id,r.name]),...GRAND_SITES.map(site=>[site.id,site.site])]);
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -8,7 +9,7 @@ const finite=value=>Number.isFinite(value)?Number(value).toLocaleString():'—';
 
 export function archivePanelHtml(profile,language='en'){
  const zh=language==='zh',t=(en,cn)=>zh?cn:en,name=value=>Array.isArray(value)?value[zh?1:0]||value[0]:value||'',faction=id=>name(FACTIONS[id]?.short)||id||'?',place=id=>name(labels.get(id))||id||'?';
- const dateOf=(year,month)=>Number.isFinite(year)?`${zh?`公元${year<0?'前':'后'}${Math.abs(year)}年`:`${Math.abs(year)} ${year<0?'BCE':'CE'}`}${Number.isFinite(month)?zh?`${month}月`:` · month ${month}`:''}`:'—';
+ const dateOf=(year,month)=>Number.isInteger(year)&&year!==0?(Number.isInteger(month)&&month>=1&&month<=12?campaignDate(year,month,zh):campaignYear(year,zh)):'—';
  const eventText=(event,own)=>{
   const location=escape(place(event.region));
   if(event.type==='control')return event.newOwner===own?t(`Captured ${location} from ${escape(faction(event.previousOwner))}`,`从${escape(faction(event.previousOwner))}夺取${location}`):t(`Lost ${location} to ${escape(faction(event.newOwner))}`,`${location}失守于${escape(faction(event.newOwner))}`);
