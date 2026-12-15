@@ -74,6 +74,34 @@ test('a connected forward depot spends finite food on an oversized field army', 
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
 });
 
+test('a multi-theater land corridor consumes home food and distance-based transport funds', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
+  for (const id of ['hispaniaN', 'hispaniaS']) {
+    const region = state.regions.find(place => place.id === id);
+    region.owner = 'caesar'; region.administrativeStatus = 'occupied';
+  }
+  army.region = 'hispaniaS';
+  const quote = armyExpeditionSupply(state, army);
+  assert.deepEqual(quote.route, ['narbo', 'hispaniaN', 'hispaniaS']);
+  assert.equal(quote.status, 'land_supply');
+  assert.equal(quote.food, 2);
+  assert.equal(quote.treasury, 6);
+  for (const other of state.armies) if (other !== army)
+    other.expeditionSupply = {status: 'full', strainMonths: 0, year: state.year, month: state.month};
+  const before = {food: state.factions.caesar.food, treasury: state.factions.caesar.treasury};
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'land_supply');
+  assert.equal(state.factions.caesar.food, before.food - quote.food);
+  assert.equal(state.factions.caesar.treasury, before.treasury - quote.treasury);
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))), true);
+  state.month++;
+  state.factions.caesar.food = 0;
+  assert.notEqual(armyExpeditionSupply(state, army).status, 'land_supply', 'passage alone cannot create rations');
+  assert.notEqual(armyExpeditionSupply(state, army).status, 'full');
+  for (const id of ['hispaniaN', 'hispaniaS']) state.regions.find(place => place.id === id).owner = 'senate';
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off', 'the occupied corridor is checked again each month');
+});
+
 test('a coastal expedition pays food and treasury for each month of sea supply', () => {
   const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'pompey');
   const island = state.regions.find(place => place.id === 'sicilia');

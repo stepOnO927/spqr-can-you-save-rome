@@ -64,6 +64,10 @@ export function expeditionSupportMap(state, coordinatesByTheater) {
     if (army.owner === viewer && army.men > 0) {
       const name = army.name?.en || army.name || army.id;
       const supply = armyExpeditionSupply(state, army);
+      if (supply.status === 'land_supply' && supply.route?.length > 1) {
+        addPath('land_supply', supply.route, name, {id: army.id, treasury: supply.treasury});
+        entries.push({kind: 'land_supply', id: army.id, theaterId: army.region, name, route: supply.route, food: supply.food, treasury: supply.treasury});
+      }
       if (supply.status === 'maritime_supply' && supply.seaRoute?.length > 1) {
         addPath('sea_supply', supply.seaRoute, name, {id: army.id, treasury: supply.treasury});
         entries.push({kind: 'sea_supply', id: army.id, theaterId: army.region, name, route: supply.seaRoute, food: supply.food, treasury: supply.treasury, seaLegTreasury: supply.seaLegTreasury, foodHandlingTreasury: supply.foodHandlingTreasury});
