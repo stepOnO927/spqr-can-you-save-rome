@@ -37,6 +37,19 @@ export function discoverLocalEntitiesInTheater(state,viewer,theaterId,level,sour
  return (theater.localEntities||[]).filter(entity=>recordLocalDiscovery(state,viewer,entity.id,level,source)).length;
 }
 
+// A person who actually reached a host court can describe one place in the
+// theater they left. A rejected offer or an undelivered letter has no witness.
+export function discoverPoliticalRefugeeLead(state,viewer,theaterId){
+ const theater=state.regions.find(region=>region.id===theaterId);
+ if(!theater||!state.factions?.[viewer])return null;
+ const candidates=(theater.localEntities||[]).map(entity=>({entity,level:entity.type==='wilderness'?1:2}))
+  .filter(({entity,level})=>localDiscoveryLevel(state,viewer,entity.id)<level);
+ if(!candidates.length)return null;
+ state.world.intelSeed=(Math.imul(state.world.intelSeed,1664525)+1013904223)>>>0;
+ const chosen=candidates[Math.floor(state.world.intelSeed/4294967296*candidates.length)];
+ return recordLocalDiscovery(state,viewer,chosen.entity.id,chosen.level,'political_refugee')?chosen.entity.id:null;
+}
+
 // Only the viewer's own or directly adjacent theater establishes opening
 // local knowledge. A distant theater control assumption is not local contact.
 export function discoverFrontierLocalities(state,viewer){
