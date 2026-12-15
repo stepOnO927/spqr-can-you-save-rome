@@ -3,22 +3,23 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
+import {identity} from '../identity.js';
 
-const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs','main-map-coastline-palette');
+const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test',output=resolve(root,'outputs',base==='http://spqr.test'?'main-map-coastline-palette':'main-map-coastline-palette-hosted');
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
  for(const [language,width] of [['en',1440],['zh',390],['en',320]]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')errors.push(`${response.status()} ${response.url()}`)});
-  await page.route('http://spqr.test/**',async route=>{
+  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)errors.push(`${response.status()} ${response.url()}`)});
+  if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
    const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
    if(!file.startsWith(root+sep))return route.abort();
    const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
    try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
-  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
+  await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.locator('#entry-continue').click();
   await page.locator('#map-svg .grand-area').first().waitFor();
   if(language==='zh')await page.locator('#lang').click();
@@ -39,6 +40,13 @@ try{
    assert.ok(cartouche.width>=25&&cartouche.width<=120,`map scale bar width ${cartouche.width}`);
    assert.ok(Math.abs(cartouche.width-cartouche.declaredWidth)<1.5,`map scale bar was clipped: ${cartouche.declaredWidth} declared, ${cartouche.width} rendered`);
    assert.ok(cartouche.sea&&cartouche.land);
+   const powers=await page.locator('.map-power-key span').allTextContents();
+   assert.deepEqual(powers,mode==='political'?(language==='zh'?['凯撒','元老院']:['Caesar','Senate']):[],'Political faction key must match the map mode and language');
+   if(mode==='political')assert.deepEqual(await page.locator('.map-power-key i').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('style'))),[`background:${identity('caesar').map}`,`background:${identity('senate').map}`],'Political key swatches must use the same colors as the map');
+   const credit=await page.locator('.map-attribution').innerText();
+   for(const source of ['Cliopatria/AWMC','GSHHG','Mapzen/AWS','Natural Earth'])assert.ok(credit.includes(source),`Missing mobile map credit: ${source}`);
+   assert.match(credit,language==='zh'?/近似/:/approximate/,'The boundary caveat must remain visible');
+   assert.equal(credit.includes(language==='zh'?'现代高程':'modern elevation'),width>700,'Narrow maps should use the compact source credit');
    const overlap=await page.evaluate(()=>{const a=document.querySelector('.map-cartouche').getBoundingClientRect(),b=document.querySelector('.map-tools').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>0&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>0});
    assert.equal(overlap,false,'map cartouche covers map mode or zoom controls');
    const obscuredCaptions=await page.evaluate(()=>{const card=document.querySelector('.map-cartouche').getBoundingClientRect();return [...document.querySelectorAll('.grand-place text')].filter(text=>getComputedStyle(text).display!=='none').filter(text=>{const box=text.getBoundingClientRect();return Math.min(box.right,card.right)-Math.max(box.left,card.left)>1&&Math.min(box.bottom,card.bottom)-Math.max(box.top,card.top)>1}).map(text=>text.textContent)});
