@@ -2,7 +2,7 @@
 // compare the next month with the same saved state without the active idea.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {upgradeSave,tick,nationalBudget,recruit} from '../engine.js';
 
@@ -45,6 +45,7 @@ try{
   page.once('dialog',dialog=>dialog.accept('1'));
   await page.locator('.setup-saves [data-slot="save"]').click();
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  if(process.env.SPQR_RESERVE_SAVE_PATH&&language==='en')await writeFile(resolve(root,process.env.SPQR_RESERVE_SAVE_PATH),JSON.stringify(saved));
   assert.equal(saved.player,'senate');
   assert.ok(saved.development.senate.knownIdeas.includes('legion-training'));
   assert.equal(saved.development.senate.slots.military[0],'reserve-mobilization');

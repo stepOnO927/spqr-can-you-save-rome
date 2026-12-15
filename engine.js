@@ -491,8 +491,12 @@ function divideBattleLosses(units,total){
 
 export function resolveBattle(s,attacker,defender,target,options={}){
   const meeting=options.meeting===true,battleFort=meeting||target.owner!==defender.owner?0:target.fort;
-  const attackers=meeting||attacker.move?.to!==target.id?[attacker]:[attacker,...s.armies.filter(unit=>unit!==attacker&&unit.owner===attacker.owner&&unit.men>0&&unit.move?.to===target.id&&unit.move.remaining<=1&&(!unit.move.transportFleetId||unit.move.transportReady))];
-  const defenders=meeting?[defender]:[defender,...s.armies.filter(unit=>unit!==attacker&&unit!==defender&&unit.owner===defender.owner&&unit.region===target.id&&unit.men>0&&!unit.move)];
+  // Opposing land columns meet before arrival. Every army marching alongside
+  // either lead unit is already committed to that crossing and fights in the
+  // same encounter; resolving only the two lead units stranded their peers.
+  const marchingColumn=(lead,destination)=>[lead,...s.armies.filter(unit=>unit!==lead&&unit.owner===lead.owner&&unit.region===lead.region&&unit.men>0&&unit.move&&!unit.move.sea&&unit.move.to===destination&&unit.move.remaining<=1)];
+  const attackers=meeting?marchingColumn(attacker,defender.region):attacker.move?.to!==target.id?[attacker]:[attacker,...s.armies.filter(unit=>unit!==attacker&&unit.owner===attacker.owner&&unit.men>0&&unit.move?.to===target.id&&unit.move.remaining<=1&&(!unit.move.transportFleetId||unit.move.transportReady))];
+  const defenders=meeting?marchingColumn(defender,attacker.region):[defender,...s.armies.filter(unit=>unit!==attacker&&unit!==defender&&unit.owner===defender.owner&&unit.region===target.id&&unit.men>0&&!unit.move)];
   const attackingMen=attackers.reduce((sum,unit)=>sum+unit.men,0);
   const defendingMen=defenders.reduce((sum,unit)=>sum+unit.men,0);
   const terrain=meeting?1:{plain:1,hills:1.2,forest:1.12,urban:1.25,desert:1.06}[target.terrain];
@@ -530,7 +534,7 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   report.attacker.remaining=Math.max(0,attackingMen-lossA);report.defender.remaining=Math.max(0,defendingMen-lossD);
   report.id=`battle-${initializeReports(s).nextBattle++}`;
   (s.battles ||= []).unshift(report);
-  for(const observer of [...attackers,...defenders]){const [min,max]=report.combatEstimate[observer.owner===attacker.owner?'defender':'attacker'];(s.militaryRecon||=[]).unshift({owner:observer.owner,armyId:observer.id,regionId:meeting&&observer===defender?options.from:target.id,year:s.year,month:s.month,observationYear:s.year,observationMonth:s.month,arrivalYear:s.year,arrivalMonth:s.month,source:'battle',min,max,confidence:'confirmed',reliability:'high',positions:meeting?'opposing march':'battlefield contact',defensive:{fort:battleFort},misinformationRisk:'low'});s.militaryRecon.length=Math.min(80,s.militaryRecon.length)}
+  for(const observer of [...attackers,...defenders]){const [min,max]=report.combatEstimate[observer.owner===attacker.owner?'defender':'attacker'];(s.militaryRecon||=[]).unshift({owner:observer.owner,armyId:observer.id,regionId:meeting&&observer.owner===defender.owner?options.from:target.id,year:s.year,month:s.month,observationYear:s.year,observationMonth:s.month,arrivalYear:s.year,arrivalMonth:s.month,source:'battle',min,max,confidence:'confirmed',reliability:'high',positions:meeting?'opposing march':'battlefield contact',defensive:{fort:battleFort},misinformationRisk:'low'});s.militaryRecon.length=Math.min(80,s.militaryRecon.length)}
   recordBattle(s,report,attacker,defender);
   const previousOwner=target.owner;
   for(let i=0;i<attackers.length;i++)attackers[i].men-=attackerLosses[i];for(let i=0;i<defenders.length;i++)defenders[i].men-=defenderLosses[i];for(const unit of [...attackers,...defenders]){const person=s.world.characters[unit.characterId];if(person?.alive)person.battlesCommanded=(Number.isFinite(person.battlesCommanded)?person.battlesCommanded:0)+1;battlefieldWound(s,unit)}
@@ -539,7 +543,7 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   if(meeting){
     // The armies met while marching in opposite directions. Both return to
     // their starting theaters; neither receives a free occupation.
-    attacker.move=null;defender.move=null;attacker.attackIntel=null;defender.attackIntel=null;
+    for(const unit of [...attackers,...defenders]){unit.move=null;unit.attackIntel=null}
   } else if(attackerWins){
     for(const unit of defenders){unit.siege=null;unit.region=defenderRetreat||target.id}
     const defenderIds=new Set(defenders.map(unit=>unit.id));

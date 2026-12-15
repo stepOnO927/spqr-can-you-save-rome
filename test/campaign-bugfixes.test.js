@@ -321,6 +321,34 @@ test('opposing marches meet without swapping theaters or taking a fort bonus',()
  assert.equal(upgradeSave(JSON.parse(JSON.stringify(s))).battles[0].meeting,true);
 });
 
+test('all co-marching armies join one meeting battle and receive the correct contact report',()=>{
+ const s=newGame('senate'),caesar=army(s,'xiii'),levies=army(s,'italy');
+ s.factions.senate.treasury=120;s.factions.senate.food=100;s.factions.senate.manpower=12000;
+ assert.equal(recruit(s,'italiaN'),true);const first=s.armies.at(-1);
+ assert.equal(recruit(s,'italiaN'),true);const second=s.armies.at(-1);
+ assert.equal(recruit(s,'cisalpine','caesar'),true);const caesarReserve=s.armies.at(-1);
+ for(const unit of [caesar,caesarReserve])assert.equal(moveArmy(s,unit.id,'italiaN').ok,true);
+ for(const unit of [levies,first,second])assert.equal(moveArmy(s,unit.id,'cisalpine').ok,true);
+ tick(s);
+ const meeting=s.battles.find(battle=>battle.meeting);
+ assert.ok(meeting);assert.equal(meeting.fort,0);
+ assert.deepEqual(new Set(meeting.attacker.formations.map(unit=>unit.id)),new Set([caesar.id,caesarReserve.id]));
+ assert.deepEqual(new Set(meeting.defender.formations.map(unit=>unit.id)),new Set([levies.id,first.id,second.id]));
+ assert.equal(meeting.defender.men,11200);
+ for(const unit of [caesar,caesarReserve]){
+  assert.notEqual(unit.move?.to,'italiaN','the intercepted advance was cancelled; AI may issue a later order');
+  assert.equal(unit.region,'cisalpine');
+  assert.ok(s.militaryRecon.some(report=>report.armyId===unit.id&&report.source==='battle'&&report.regionId==='italiaN'&&report.observationYear===s.year&&report.observationMonth===s.month&&report.arrivalMonth===s.month));
+ }
+ for(const unit of [levies,first,second]){
+  assert.equal(unit.move,null);
+  assert.equal(unit.region,'italiaN');
+  assert.ok(s.militaryRecon.some(report=>report.armyId===unit.id&&report.source==='battle'&&report.regionId==='cisalpine'&&report.observationYear===s.year&&report.observationMonth===s.month&&report.arrivalMonth===s.month));
+ }
+ assert.equal(region(s,'cisalpine').owner,'caesar');
+ assert.equal(region(s,'italiaN').owner,'senate');
+});
+
 test('AI uses fresh opening-battle intelligence before repeating an attack',()=>{
  const s=newGame('egypt');
  assert.equal(moveArmy(s,'xiii','italiaN').ok,true);
