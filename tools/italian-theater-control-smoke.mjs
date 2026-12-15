@@ -49,8 +49,9 @@ try{
  state=await save();
  assert.equal(state.regions.find(region=>region.id==='italiaN').administrationProject.owner,'caesar');
  await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('.city-marker').first().waitFor();
- await page.locator('#load').click();
+ await page.locator('#start-overlay:not([hidden])').waitFor();
+ await page.locator('#start-load').click();
+ await page.locator('#start-overlay').waitFor({state:'hidden'});
  for(let month=0;month<3;month++)await page.locator('#advance').click();
  state=await save();
  assert.equal(state.regions.find(region=>region.id==='italiaN').administrativeStatus,'administered');
