@@ -52,11 +52,13 @@ test('a player city must discover peers, pays for invitations and can exit its o
 
 test('a local AI invitation reaches the player mailbox and needs a real reply',()=>{
  const state=hardSeed();startLocalCampaign(state,'massilia');
+ delete state.localDiscovery.massilia['generated:narbo'];
  assert.equal(proposeLocalLeague(state,'generated:narbo',['massilia','bibracte']).ok,true);
  advance(state,2,advanceLocalLeagueOffers);
  syncLocalLeagueLetters(state);
  const letter=state.mail.messages.find(item=>item.context?.kind==='local_league_invitation');
  assert.ok(letter);assert.deepEqual(letter.senderName,localEntity(state,'generated:narbo').name);
+ assert.equal(state.localDiscovery.massilia['generated:narbo'].source,'league_envoy');
  assert.equal(letter.delivery,'received');
  assert.equal(state.world.localLeagues.length,0);
  assert.equal(replyToLetter(state,letter.id,'accept_local_league',{}).ok,true);
@@ -88,6 +90,7 @@ test('local league sends limited siege aid and its remote existence stays hidden
  assert.ok(league.aidLedger.every(item=>item.subsidy===1&&item.food===2));
  assert.equal(organizationMapColor(['caesar'],knownOrganizations(state,state.player).find(x=>x.type==='local_defensive')),'#65756d');
  const remote=hardSeed();advance(remote,36,s=>{advanceLocalLeagues(s);advanceLocalLeagueOffers(s);proposeLocalLeaguesAI(s,{autoplayPlayer:true})});
+ for(const league of remote.world.localLeagues)for(const id of league.foundingMembers)delete remote.localDiscovery.caesar[id];
  observeLocalLeagues(remote,'caesar');assert.equal(knownLocalLeagues(remote,'caesar').length,0);
  for(const id of remote.world.localLeagues[0].foundingMembers)recordLocalDiscovery(remote,'caesar',id,5,'diplomatic_report');
  observeLocalLeagues(remote,'caesar');assert.equal(knownLocalLeagues(remote,'caesar').length,1);

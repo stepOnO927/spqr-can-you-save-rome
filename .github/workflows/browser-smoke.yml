@@ -95,6 +95,7 @@ jobs:
               ;;
             2)
               node tools/autonomous-local-scouts-smoke.mjs
+              node tools/local-court-contact-smoke.mjs
               node tools/neighbor-introduction-smoke.mjs
               node tools/refugee-discovery-smoke.mjs
               node tools/local-guide-smoke.mjs

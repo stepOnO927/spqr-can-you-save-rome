@@ -1,6 +1,6 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
-import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
+import {localCourtKnowsPeer,localDiscoveryLevel,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 
 const now=s=>s.year*12+s.month;
 const entities=s=>s.regions.flatMap(region=>region.localEntities||[]);
@@ -27,7 +27,7 @@ function reachable(s,a,b){
 }
 export function localLeagueCandidates(s,founder,{knownOnly=false}={}){
  const e=entity(s,founder);if(!e||e.type!=='city_state'||!eligibleLocalLeagueMember(s,founder))return [];
- return entities(s).filter(peer=>peer.id!==founder&&eligibleLocalLeagueMember(s,peer.id)&&!active(s,peer.id)&&reachable(s,founder,peer.id)&&relation(s,founder,peer.id)>=-20&&(!knownOnly||localDiscoveryLevel(s,founder,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified));
+ return entities(s).filter(peer=>peer.id!==founder&&eligibleLocalLeagueMember(s,peer.id)&&!active(s,peer.id)&&reachable(s,founder,peer.id)&&relation(s,founder,peer.id)>=-20&&(!knownOnly||(playableCity(s,founder)?localDiscoveryLevel(s,founder,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified:localCourtKnowsPeer(s,founder,peer))));
 }
 const hash=value=>{let n=2166136261;for(const char of value)n=Math.imul(n^char.charCodeAt(0),16777619)>>>0;return n/4294967296};
 function courierLost(s,offer,member,leg){return hash(`${offer.courierSeed??s.seed??0}:${offer.id}:${member}:${leg}`)<.08}
@@ -74,9 +74,13 @@ export function advanceLocalLeagueOffers(s){
   }
   if(--o.remaining>0)continue;
   if(o.status==='outbound'){
-   for(const id of o.parties.slice(1))if(id!==o.humanRecipient)o.replies[id]=courierLost(s,o,id,'outbound')?'no_reply':willing(s,o,id)?'accepted':'refused';
+   for(const id of o.parties.slice(1)){
+    if(courierLost(s,o,id,'outbound')){o.replies[id]='no_reply';continue}
+    if(reachable(s,o.founder,id))recordLocalDiscovery(s,id,o.founder,3,'league_envoy');
+    if(id!==o.humanRecipient)o.replies[id]=willing(s,o,id)?'accepted':'refused';
+   }
    if(o.humanRecipient){
-    if(courierLost(s,o,o.humanRecipient,'outbound')){o.replies[o.humanRecipient]='no_reply';o.status='return';o.remaining=2}
+    if(o.replies[o.humanRecipient]==='no_reply'){o.status='return';o.remaining=2}
     else{o.status='awaiting_decision';o.arrivedAt=now(s)}
    }else{o.status='return';o.remaining=2}
    continue;
@@ -89,7 +93,7 @@ export function proposeLocalLeaguesAI(s,{autoplayPlayer=false}={}){
  if(s.month!==4)return;
  const founders=entities(s).filter(e=>e.type==='city_state'&&(autoplayPlayer||e.id!==s.player)).filter(e=>eligibleLocalLeagueMember(s,e.id)&&e.strategy>=3&&treasury(s,e.id)>=10&&!active(s,e.id)&&now(s)-(e.lastLocalLeagueAttemptAt??-Infinity)>=12).sort((a,b)=>b.strategy-a.strategy||b.treasury-a.treasury||a.id.localeCompare(b.id));
  for(const founder of founders){
-  const candidates=localLeagueCandidates(s,founder.id).filter(e=>e.food>=6&&e.militia>=200).sort((a,b)=>relation(s,founder.id,b.id)-relation(s,founder.id,a.id)||b.strategy-a.strategy||a.id.localeCompare(b.id));
+  const candidates=localLeagueCandidates(s,founder.id,{knownOnly:true}).filter(e=>e.theater!==founder.theater||e.food>=6&&e.militia>=200).sort((a,b)=>relation(s,founder.id,b.id)-relation(s,founder.id,a.id)||(a.theater===founder.theater&&b.theater===founder.theater?b.strategy-a.strategy:0)||a.id.localeCompare(b.id));
   if(candidates.length>=2)proposeLocalLeague(s,founder.id,candidates.slice(0,2).map(e=>e.id),{autoplayPlayer});
  }
 }

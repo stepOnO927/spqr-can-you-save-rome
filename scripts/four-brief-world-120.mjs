@@ -43,6 +43,7 @@ const worldActivity=s=>({
  stockedFootholds:entities(s).filter(entity=>entity.foothold?.level>=1&&entity.foothold.stockFood>0).length,
  discoveredCommunities:Object.values(s.localDiscovery||{}).reduce((total,records)=>total+Object.keys(records||{}).length,0),
  autonomousCourtReports:Object.entries(s.localDiscovery||{}).filter(([viewer])=>!s.factions[viewer]).reduce((total,[,records])=>total+Object.values(records||{}).filter(row=>row.source==='local_court_scout').length,0),
+ autonomousCourtContacts:Object.entries(s.localDiscovery||{}).filter(([viewer])=>!s.factions[viewer]).reduce((total,[,records])=>total+Object.values(records||{}).filter(row=>['peer_envoy','league_envoy'].includes(row.source)).length,0),
  borderIncidents:(s.borderIncidents||[]).length,
  heldAiGatherings:(s.world.aiSocialGatherings||[]).filter(event=>event.status==='held').length
 });

@@ -6,6 +6,17 @@ export function localDiscoveryLevel(state,viewer,id){
  return state.localDiscovery?.[viewer]?.[id]?.level??LOCAL_DISCOVERY_LEVELS.unknown;
 }
 
+// A court can approach a co-located neighbor or an attested court across a
+// neighboring land theater. Random foreign courts require an actual report.
+// This is identity/contact knowledge, not a current census or garrison report.
+export function localCourtKnowsPeer(state,viewer,peer){
+ const own=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===viewer);
+ if(!own||!peer?.id||peer.id===viewer)return false;
+ if(localDiscoveryLevel(state,viewer,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified)return true;
+ if(own.theater===peer.theater)return true;
+ return !!peer.historical&&ROUTES.some(([a,b,kind])=>kind!=='sea'&&(a===own.theater&&b===peer.theater||b===own.theater&&a===peer.theater));
+}
+
 export function localRulerKnown(state,viewer,entity){
  if(localDiscoveryLevel(state,viewer,entity.id)<LOCAL_DISCOVERY_LEVELS.identified)return false;
  if(!entity.lastSuccession)return true;
