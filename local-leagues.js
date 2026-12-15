@@ -33,7 +33,7 @@ function reachable(s,a,b,planning=false){
 }
 export function localLeagueCandidates(s,founder,{knownOnly=false}={}){
  const e=entity(s,founder);if(!e||e.type!=='city_state'||!eligibleLocalLeagueMember(s,founder))return [];
- return entities(s).filter(peer=>peer.id!==founder&&plausible(peer)&&reachable(s,founder,peer.id,true)&&relation(s,founder,peer.id)>=-20&&(!knownOnly||(playableCity(s,founder)?localDiscoveryLevel(s,founder,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified:localCourtKnowsPeer(s,founder,peer))));
+ return entities(s).filter(peer=>peer.id!==founder&&plausible(peer)&&(peer.theater!==e.theater||eligibleLocalLeagueMember(s,peer.id))&&reachable(s,founder,peer.id,true)&&relation(s,founder,peer.id)>=-20&&(!knownOnly||(playableCity(s,founder)?localDiscoveryLevel(s,founder,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified:localCourtKnowsPeer(s,founder,peer))));
 }
 const hash=value=>{let n=2166136261;for(const char of value)n=Math.imul(n^char.charCodeAt(0),16777619)>>>0;return n/4294967296};
 function courierLost(s,offer,member,leg){return hash(`${offer.courierSeed??s.seed??0}:${offer.id}:${member}:${leg}`)<.08}

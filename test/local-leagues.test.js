@@ -111,6 +111,8 @@ test('unknown occupation or poor reserves are discovered after invitations, not 
  advance(poor,4,advanceLocalLeagueOffers);
  assert.equal(poor.world.localLeagueOffers[0].status,'failed');
  assert.equal(poor.world.localLeagues.length,0);
+ const nearby=hardSeed();localEntity(nearby,'massilia').controller='senate';
+ assert.ok(!localLeagueCandidates(nearby,'generated:narbo',{knownOnly:true}).some(site=>site.id==='massilia'),'an occupied court in the same theater is directly observable');
 });
 
 test('a secret rival invitation does not suppress an independent court proposal',()=>{
