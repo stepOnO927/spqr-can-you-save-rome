@@ -26,6 +26,7 @@ export const AGREEMENT_TYPES = {
 const date=s=>s.year*12+s.month;
 const key=(a,b)=>[a,b].sort().join(':');
 const atWar=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
+const agreementKey=t=>`${t.type}:${key(...t.parties)}`;
 export function fullAllianceTerms(s,{legacy=false}={}){return {type:'full',start:legacy?null:{year:s.year,month:s.month},duration:null,obligations:['mutual_defense','mutual_offense','intelligence_exchange'],benefits:['military_support','reports'],termination:'until broken or a party ceases to exist',diplomaticCost:0,breachPenalty:20}}
 export function initializeAgreements(s){s.agreements||=[];s.tradeCargo||=[];s.nextTradeCargoId||=1;s.subjectAidShipments||=[];s.nextSubjectAidId||=1;const used=new Set([...s.agreements,...Object.values(s.world?.diplomaticKnowledge||{}).flatMap(r=>Object.values(r||{}))].map(t=>t.id).filter(Boolean));let next=Math.max(1,s.nextAgreementId||1);for(const t of s.agreements)if(!t.id){while(used.has('agreement:'+next))next++;t.id='agreement:'+next++;used.add(t.id)}while(used.has('agreement:'+next))next++;s.nextAgreementId=next;s.diplomaticCredibility||={};for(const pair of s.alliances||[])if(pair.length===2){pair.push(fullAllianceTerms(s,{legacy:true}));rememberTreatyCopy(s,treatyDocument(pair,'alliance'),pair.slice(0,2),{source:'legacy_copy'})}for(const t of s.agreements){const def=AGREEMENT_TYPES[t.type];if(!t.terms&&def)t.terms=SUBJECT_TYPES.includes(t.type)?{subject:subjectTerms(t.type,t.parties[0],t.parties[1],t.start||{year:s.year,month:s.month},s)}:['military_support','guarantee'].includes(t.type)?{provider:t.parties[0],recipient:t.parties[1]}:{kind:t.type,obligations:[...def.obligations],benefits:[...def.benefits]};if(t.type==='trade'){t.terms.marketAccess=true;t.terms.benefits=['market_access'];t.benefits=['market_access']}}return s}
 export function activeAgreement(s,a,b,type){
@@ -94,7 +95,8 @@ function advanceTradeCargo(s){
  for(const cargo of s.tradeCargo){
   if(cargo.status!=='transit')continue;
   const treaty=s.agreements.find(item=>item.id===cargo.agreementId);
-  if(!treaty||!s.factions[cargo.from]||!s.factions[cargo.to]||!activeAgreement(s,cargo.from,cargo.to,'trade')||treaty.status!=='active'){
+  const active=activeAgreement(s,cargo.from,cargo.to,'trade');
+  if(!treaty||!s.factions[cargo.from]||!s.factions[cargo.to]||!active||!(treaty.status==='active'&&date(s)<treaty.expiresAt||active.id===treaty.supersededBy)){
    cargo.status='lost';cargo.reason='treaty_ended';cargo.ended={year:s.year,month:s.month};continue;
   }
   if(cargo.remaining>0){cargo.remaining--;if(cargo.remaining>0)continue}
@@ -160,6 +162,8 @@ export function proposeAgreement(s,actor,target,type,{secret=false,priorConsent=
  // multiply held dependency. Ordinary ratifications still preserve sealed
  // consent when only the recipient's private opinion has changed.
  if(!check.ok&&(compensation>0||!ratification||SUBJECT_TYPES.includes(type)))return check;
+ const existing=activeAgreement(s,actor,target,type);
+ if(existing&&!ratification)return {ok:false,reason:'existing'};
  const def=AGREEMENT_TYPES[type];
  if(s.factions[actor].treasury<def.cost+compensation)return {ok:false,reason:'treasury'};
  s.factions[actor].treasury-=def.cost+compensation;
@@ -171,7 +175,14 @@ export function proposeAgreement(s,actor,target,type,{secret=false,priorConsent=
  if(compensation)t.terms.compensation={from:actor,to:target,treasury:compensation};
  if(SUBJECT_TYPES.includes(type))t.terms={subject:subjectTerms(type,actor,target,t.start,s)};
  s.nextAgreementId=(s.nextAgreementId||1)+1;
- if(ratification){t.reference=ratification.reference;t.paperSequence=ratification.sequence;const paper=treatyDocument(t);if(check.ok)s.agreements.push(t);rememberTreatyCopy(s,paper,[actor],{source:'own_ratification'});rememberPoliticalEvent(s,actor,target,'negotiated_agreement',2);return {ok:true,agreement:paper}}
+ if(ratification){
+  t.reference=ratification.reference;t.paperSequence=ratification.sequence;
+  const paper=treatyDocument(t);
+  // A returned acceptance still produces the same local paper. Crossing
+  // signatures do not create a second set of world-level obligations.
+  if(check.ok&&!existing)s.agreements.push(t);
+  rememberTreatyCopy(s,paper,[actor],{source:'own_ratification'});rememberPoliticalEvent(s,actor,target,'negotiated_agreement',2);return {ok:true,agreement:paper};
+ }
  s.agreements.push(t);rememberTreatyCopy(s,treatyDocument(t));rememberPoliticalEvent(s,target,actor,'negotiated_agreement',2);return {ok:true,agreement:t};
 }
 export function terminateAgreement(s,id,actor,{mutual=false}={}){
@@ -189,10 +200,14 @@ export function advanceAgreements(s){
  // This function is also used by previews and tests. A month settles once.
  const settleLogistics=s.tradeCargoLastAdvancedAt!==date(s);
  if(settleLogistics){s.tradeCargoLastAdvancedAt=date(s);advanceTradeCargo(s);advanceSubjectAidShipments(s)}
+ const activeKeys=new Map();
  for(const t of s.agreements){
   if(t.status!=='active')continue;
   if(date(s)>=t.expiresAt||t.parties.some(p=>!s.factions[p])){t.status='expired';t.ended={year:s.year,month:s.month};continue}
   if(atWar(s,t.parties[0],t.parties[1])){t.status='ended_by_war';t.ended={year:s.year,month:s.month};continue}
+  const treatyKey=agreementKey(t);
+  if(activeKeys.has(treatyKey)){t.status='superseded';t.supersededBy=activeKeys.get(treatyKey);t.ended={year:s.year,month:s.month};continue}
+  activeKeys.set(treatyKey,t.id);
   if(settleLogistics&&t.type==='trade')for(const [from,to] of [[t.parties[0],t.parties[1]],[t.parties[1],t.parties[0]]])dispatchTradeCargo(s,t,from,to);
   if(settleLogistics&&SUBJECT_TYPES.includes(t.type)){
    advanceSubjectTreaty(s,t);
@@ -202,20 +217,25 @@ export function advanceAgreements(s){
  // A court pays according to its own dated paper and reported wars. A remote
  // withdrawal or collapse cannot silently rewrite the decision before news arrives.
  s.world.agreementExecution||={};
- for(const actor of Object.keys(s.factions))for(const t of knownTreatyDocuments(s,actor,'agreement')){
+ for(const actor of Object.keys(s.factions)){
   const f=s.factions[actor];
-  const paidKey=`${t.id}:${actor}:${date(s)}`;
-  if(s.world.agreementExecution[paidKey])continue;
-  if(t.type==='military_support'&&s.month%3===0&&(t.terms?.provider||t.parties[0])===actor){
-   const destination=t.terms?.recipient||t.parties[1],recipient=s.factions[destination];
-   const knownWar=reportedDiplomacy(s,actor).some(r=>r.kind==='war'&&r.status==='active'&&r.parties.includes(destination)&&Number.isFinite(r.year*12+r.month)&&r.year*12+r.month<=date(s));
-   if(knownWar&&!neutralityBlocksAid(s,actor,destination)&&f.treasury>=12&&f.food>=12){f.treasury-=2;f.food-=2;s.world.agreementExecution[paidKey]=true;if(recipient){recipient.treasury+=2;recipient.food+=2;rememberPoliticalEvent(s,destination,actor,'military_aid',1)}}
+  const papers=knownTreatyDocuments(s,actor,'agreement');
+  const executionKey=t=>`${agreementKey(t)}:${actor}:${date(s)}`;
+  for(const t of papers)if(s.world.agreementExecution[`${t.id}:${actor}:${date(s)}`])s.world.agreementExecution[executionKey(t)]=true;
+  for(const t of papers){
+   const paidKey=executionKey(t);
+   if(s.world.agreementExecution[paidKey])continue;
+   if(t.type==='military_support'&&s.month%3===0&&(t.terms?.provider||t.parties[0])===actor){
+    const destination=t.terms?.recipient||t.parties[1],recipient=s.factions[destination];
+    const knownWar=reportedDiplomacy(s,actor).some(r=>r.kind==='war'&&r.status==='active'&&r.parties.includes(destination)&&Number.isFinite(r.year*12+r.month)&&r.year*12+r.month<=date(s));
+    if(knownWar&&!neutralityBlocksAid(s,actor,destination)&&f.treasury>=12&&f.food>=12){f.treasury-=2;f.food-=2;s.world.agreementExecution[paidKey]=true;if(recipient){recipient.treasury+=2;recipient.food+=2;rememberPoliticalEvent(s,destination,actor,'military_aid',1)}}
+   }
+   if(t.type==='political'&&s.month%6===0&&f.treasury>=10){f.treasury--;f.stability=Math.min(100,f.stability+1);s.world.agreementExecution[paidKey]=true}
   }
-  if(t.type==='political'&&s.month%6===0&&f.treasury>=10){f.treasury--;f.stability=Math.min(100,f.stability+1);s.world.agreementExecution[paidKey]=true}
  }
  if(Object.keys(s.world.agreementExecution).length>500){for(const key of Object.keys(s.world.agreementExecution))if(Number(key.split(':').at(-1))<date(s)-12)delete s.world.agreementExecution[key]}
  // Reputation fades slowly; a record of the actual breach remains in the treaty.
- if(s.month===1)for(const actor of Object.keys(s.diplomaticCredibility))s.diplomaticCredibility[actor]=Math.min(100,s.diplomaticCredibility[actor]+1);
+ if(settleLogistics&&s.month===1)for(const actor of Object.keys(s.diplomaticCredibility))s.diplomaticCredibility[actor]=Math.min(100,s.diplomaticCredibility[actor]+1);
 }
 
 

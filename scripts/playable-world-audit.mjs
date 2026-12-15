@@ -10,6 +10,7 @@ import {inspectState} from '../inspector-diagnostics.js';
 import {validPlayableCampaign} from '../local-campaign-save.js?v=world-main-merge-1';
 import {prepareRomanSave} from '../roman-save-load.js';
 import {prepareHanSave} from '../han/save-load.js';
+import {attachHanWorld,hanWorld} from '../han/world.js?v=world-main-merge-1';
 
 // Identical, reproducible openings from actual campaign setup. Exercise
 // monthly simulation, legal military commands, and the same save validators
@@ -95,6 +96,41 @@ function easternCampaign(actor){
  outcomes.push({actor,difficulty:'expert',mode:'han',year:state.year,month:state.month,ended:!!state.finalized});
 }
 
+function longCampaign(label,state,mode,advance,months,reload){
+ let roundTrips=0,elapsed=0;
+ const seenWars=new Set(),seenTreaties=new Set();
+ for(let i=1;i<=months;i++){
+  const before=state.year*12+state.month;
+  advance(state);elapsed++;
+  assert.equal(state.year*12+state.month,before+1,label+' lost a month');
+  inspect(state,mode,`${label} month ${i}`);
+  const active=(state.agreements||state.treaties||[]).filter(t=>t.status==null||t.status==='active');
+  const commitments=active.map(t=>`${t.type}:${[...t.parties].sort().join(':')}`);
+  assert.equal(new Set(commitments).size,commitments.length,label+' has duplicate active agreements');
+  for(const key of commitments)seenTreaties.add(key);
+  for(const war of state.wars)seenWars.add([...war].sort().join(':'));
+  const markets=state.markets||state.tradeMarkets;
+  assert.equal(new Set(markets.shipments.map(s=>s.id)).size,markets.shipments.length,label+' reused a shipment ID');
+  for(const shipment of markets.shipments){
+   assert.ok(Number.isFinite(shipment.escrow)&&shipment.escrow>=0,label+' invalid shipment escrow');
+   if(!['traveling','blocked'].includes(shipment.status))assert.equal(shipment.escrow,0,label+' settled shipment retained escrow');
+  }
+  if(hanWorld(state))assert.equal(hanWorld(state).state.year*12+hanWorld(state).state.month,before+1,label+' eastern clock drifted');
+  if(i%24===0||state.finalized){
+   const restored=reload(state);
+   assert.deepEqual([restored.year,restored.month,restored.player],[state.year,state.month,state.player]);
+   assert.deepEqual(restored.wars,state.wars,label+' wars changed on load');
+   assert.deepEqual(restored.armies.map(a=>[a.id,a.owner,a.region,a.men]),state.armies.map(a=>[a.id,a.owner,a.region,a.men]),label+' army state changed on load');
+   assert.deepEqual(restored.regions.map(r=>[r.id,r.owner]),state.regions.map(r=>[r.id,r.owner]),label+' ownership changed on load');
+   for(const [id,f] of Object.entries(state.factions))for(const key of ['treasury','food','grain','manpower'])assert.equal(restored.factions[id][key],f[key],label+' resources changed on load');
+   assert.deepEqual((restored.markets||restored.tradeMarkets).shipments,markets.shipments,label+' cargo changed on load');
+   state=restored;roundTrips++;
+  }
+  if(state.finalized)break;
+ }
+ return {label,months:elapsed,roundTrips,wars:seenWars.size,treaties:seenTreaties.size,ended:!!state.finalized};
+}
+
 for(const player of roman.PLAYABLE)romanCampaign(player,'standard');
 romanCampaign('caesar','expert');
 romanCampaign('senate','hard');
@@ -104,4 +140,20 @@ romanCampaign('caesar','standard',true);
 romanCampaign('caesar','expert',true);
 for(const actor of EASTERN_PLAYABLE)easternCampaign(actor);
 assert.ok(acceptedOrders>0&&restoredSaves>0);
-console.log(JSON.stringify({campaigns:outcomes.length,simulatedMonths,restoredSaves,acceptedOrders,outcomes},null,2));
+const reloadRoman=state=>{
+ const candidate=JSON.parse(JSON.stringify(state));
+ assert.ok(validPlayableCampaign(candidate));
+ return prepareRomanSave(candidate,roman.upgradeSave);
+};
+const longCampaigns=[];
+for(const [player,seed,embedded] of [['caesar',594,false],['senate',929,true]]){
+ const state=configureStartingDifficulty(roman.newGame(player),'expert',false,{localSeed:seed});state.seed=seed;
+ if(embedded)attachHanWorld(state,{seed});
+ longCampaigns.push(longCampaign(player,state,'roman',s=>roman.tick(s,{autoplayPlayer:true}),240,reloadRoman));
+}
+const local=configureStartingDifficulty(roman.newGame('caesar'),'expert',false,{localSeed:49});local.seed=49;
+startLocalCampaign(local,'massilia');
+longCampaigns.push(longCampaign('massilia',local,'roman',roman.tick,240,reloadRoman));
+for(const actor of ['han','zhizhi','parthia'])longCampaigns.push(longCampaign(actor,eastern.newHanGame(actor,{seed:829,difficulty:'expert'}),'han',eastern.tick,240,s=>prepareHanSave(eastern.serialize(s))));
+assert.ok(longCampaigns.every(run=>run.months===240||run.ended));
+console.log(JSON.stringify({campaigns:outcomes.length,simulatedMonths,restoredSaves,acceptedOrders,longCampaigns,outcomes},null,2));

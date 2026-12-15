@@ -19,6 +19,7 @@ export function setRelation(s,a,b,v){s.relations[key(a,b)]=Math.round(clamp(v,-1
 export const shiftRelation=(s,a,b,d)=>setRelation(s,a,b,relation(s,a,b)+d);
 export const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 export const treaty=(s,type,a,b)=>s.treaties.find(t=>t.type===type&&t.parties.includes(a)&&t.parties.includes(b));
+const activeCourt=(s,id)=>!!s.factions[id]&&!s.factions[id].defeated;
 // Access: may a's armies and caravans use b's territory?
 export function access(s,a,b){if(!b||a===b)return true;if(atWar(s,a,b))return false;
  if(treaty(s,'alliance',a,b)||treaty(s,'tributary',a,b)||treaty(s,'protection',a,b)||treaty(s,'caravan',a,b))return true;
@@ -91,10 +92,17 @@ export const TREATY_TYPES={
  peace:['Peace','和约'],alliance:['Alliance','结盟'],tributary:['Tributary submission','称臣朝贡'],marriage:['Marriage alliance (heqin)','和亲'],
  hostage:['Hostage exchange','遣质子'],caravan:['Caravan agreement','商队协议'],market:['Frontier markets','关市互市'],protection:['Protection','请求保护'],recognition:['Recognition of a ruler','承认君位']
 };
+function proposalProblem(s,from,to,type){
+ if(!Object.hasOwn(TREATY_TYPES,type)||from===to||!activeCourt(s,from)||!activeCourt(s,to))return 'invalid';
+ if(atWar(s,from,to)!==(type==='peace'))return 'unavailable';
+ if(treaty(s,type,from,to))return 'exists';
+}
+
 export function propose(s,from,to,type,{terms={}}={}){
  if(s.finalized)return {ok:false,reason:'finalized'};
- if(!TREATY_TYPES[type]||from===to)return {ok:false,reason:'invalid'};
- if(treaty(s,type,from,to))return {ok:false,reason:'exists'};
+ const reason=proposalProblem(s,from,to,type);
+ if(reason)return {ok:false,reason};
+ if(s.proposals.some(p=>p.status==='pending'&&p.type===type&&[p.from,p.to].includes(from)&&[p.from,p.to].includes(to)))return {ok:false,reason:'pending'};
  const p={id:s.nextProposal=(s.nextProposal||1)+1,from,to,type,terms,month:monthIndex(s),status:'pending'};s.proposals.push(p);
  if(to!==s.player)decideProposal(s,p);
  return {ok:true,proposal:p};
@@ -116,12 +124,16 @@ export function proposalScore(s,p){
  return Math.round(v);
 }
 export function decideProposal(s,p){
+ if(p.status!=='pending'||proposalProblem(s,p.from,p.to,p.type))return false;
  const score=proposalScore(s,p);p.score=score;
  if(score>=20){acceptProposal(s,p);return true}
  p.status='rejected';shiftRelation(s,p.from,p.to,-2);
  log(s,['%FACTION% declines the proposal ('+TREATY_TYPES[p.type][0]+').','%FACTION%拒绝提议（'+TREATY_TYPES[p.type][1]+'）。'],{faction:p.to,kind:'diplomacy'});return false;
 }
 export function acceptProposal(s,p){
+ if(p.status!=='pending')return {ok:false,reason:'unavailable'};
+ const reason=proposalProblem(s,p.from,p.to,p.type);
+ if(reason){p.status='expired';return {ok:false,reason}}
  p.status='accepted';
  if(p.type==='peace'){s.wars=s.wars.filter(w=>!(w.includes(p.from)&&w.includes(p.to)))}
  else s.treaties.push({type:p.type,parties:[p.from,p.to],since:monthIndex(s)});
@@ -129,9 +141,11 @@ export function acceptProposal(s,p){
  if(OASIS.includes(p.to)&&['han'].includes(p.from)){const st=s.protectorate.oasis[p.to];st.han=clamp(st.han+8)}
  if(OASIS.includes(p.from)&&p.to==='han'){const st=s.protectorate.oasis[p.from];st.han=clamp(st.han+10)}
  log(s,['%FACTION% accepts: '+TREATY_TYPES[p.type][0]+'.','%FACTION%接受：'+TREATY_TYPES[p.type][1]+'。'],{faction:p.to,kind:'diplomacy'});
+ return {ok:true};
 }
-export function answerProposal(s,id,accept){if(s.finalized)return {ok:false,reason:'finalized'};const p=s.proposals.find(x=>x.id===id&&x.status==='pending');if(!p)return {ok:false};if(accept)acceptProposal(s,p);else{p.status='rejected';shiftRelation(s,p.from,p.to,-3)}return {ok:true}}
-export function declareWar(s,a,b){if(s.finalized)return {ok:false,reason:'finalized'};if(atWar(s,a,b)||a===b)return {ok:false};s.wars.push([a,b]);s.treaties=s.treaties.filter(t=>!(t.parties.includes(a)&&t.parties.includes(b)));setRelation(s,a,b,Math.min(-40,relation(s,a,b)-40));
+export function answerProposal(s,id,accept){if(s.finalized)return {ok:false,reason:'finalized'};const p=s.proposals.find(x=>x.id===id&&x.status==='pending'&&x.to===s.player);if(!p)return {ok:false};if(accept)return acceptProposal(s,p);p.status='rejected';shiftRelation(s,p.from,p.to,-3);return {ok:true}}
+export function declareWar(s,a,b){if(s.finalized)return {ok:false,reason:'finalized'};if(atWar(s,a,b)||a===b||!activeCourt(s,a)||!activeCourt(s,b))return {ok:false};s.wars.push([a,b]);s.treaties=s.treaties.filter(t=>!(t.parties.includes(a)&&t.parties.includes(b)));setRelation(s,a,b,Math.min(-40,relation(s,a,b)-40));
+ for(const p of s.proposals)if(p.status==='pending'&&[p.from,p.to].includes(a)&&[p.from,p.to].includes(b))p.status='expired';
  // defensive coalitions: oasis states rally against an aggressor that attacks one of them
  if(OASIS.includes(b))for(const o of OASIS)if(o!==b&&o!==a&&relation(s,o,b)>20&&relation(s,o,a)<10&&roll(s,'coal'+o+a)<0.5){if(!s.coalitions.some(c=>c.against===a&&c.members.includes(o))){const c=s.coalitions.find(c=>c.against===a)||(s.coalitions.push({against:a,members:[b]}),s.coalitions[s.coalitions.length-1]);c.members.push(o);shiftRelation(s,o,a,-15)}}
  log(s,['%FACTION% declares war on %FACTION2%.','%FACTION%向%FACTION2%宣战。'],{faction:a,faction2:b,kind:'war'});return {ok:true}}
@@ -139,7 +153,8 @@ export function declareWar(s,a,b){if(s.finalized)return {ok:false,reason:'finali
 export function estimatedPower(s,viewer,target){
  // own forces are known; others only from intelligence
  if(viewer===target)return s.armies.filter(a=>a.owner===target&&a.men>0).reduce((x,a)=>x+a.men,0);
- return Object.values(s.intel[viewer]||{}).reduce((x,i)=>x+i.armies.filter(a=>a.owner===target).reduce((y,a)=>y+a.men,0),0);
+ const now=monthIndex(s);
+ return Object.values(s.intel[viewer]||{}).filter(report=>report.month<=now&&now-report.month<=6).reduce((x,i)=>x+i.armies.filter(a=>a.owner===target).reduce((y,a)=>y+a.men,0),0);
 }
 export function threatTo(s,f){
  let t=0;for(const r of s.regions.filter(x=>x.owner===f))for(const n of neighbours(r.id)){const k=knownStrength(s,f,n);if(k&&k.owner!==f&&relation(s,f,k.owner)<0)t+=k.men/1000}
@@ -246,7 +261,7 @@ export function advanceFrontier(s,{issueMove}){
  for(const f of STEPPE)steppeDecides(s,f);
  garrisonWatch(s);
  for(const q of [...s.pendingRequests])if(--q.deadline<=0)answerRequest(s,q.id,s.player!=='han'&&s.factions.han.grain>q.amount*2);
- for(const p of s.proposals.filter(x=>x.status==='pending'&&monthIndex(s)-x.month>=3)){p.status='expired'}
+ for(const p of s.proposals)if(p.status==='pending'&&(monthIndex(s)-p.month>=3||proposalProblem(s,p.from,p.to,p.type)))p.status='expired';
  for(const f of Object.keys(s.factions))if(f!==s.player&&!s.factions[f].defeated)aiMilitary(s,f,{issueMove});
 }
 export {FACTIONS,PLAYABLE};
