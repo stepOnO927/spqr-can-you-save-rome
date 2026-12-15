@@ -5,6 +5,7 @@ import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.
 import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan} from './expedition-supply.js';
 import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
+import {validLocalGuideMissions} from './local-guides.js';
 import {validVillageProjectMaterials} from './local-villages.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
@@ -19,6 +20,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
  if(findings.some(x=>x.severity==='fatal'))return findings;
  if(!validControlScoutRoutes(s))add('warning','invalid-control-scout-route','controlScouts','Invalid traveler route or timing');
  if(!validScholarlyJourneys(s))add('warning','invalid-scholar-journey','world.characters','Invalid scholarly journey');
+ if(!validLocalGuideMissions(s))add('warning','invalid-local-guide-mission','world.localGuideMissions','Invalid local guide mission');
  const factionIds=new Set(Object.keys(s.factions)),regionIds=new Set(),armyIds=new Set();
  if(s.player!=null&&!factionIds.has(s.player))add('fatal','invalid-player','player',String(s.player));
  for(const [i,r] of s.regions.entries()){
