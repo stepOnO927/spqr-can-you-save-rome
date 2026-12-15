@@ -118,11 +118,6 @@ export function advanceAgreementProposals(s,{checkAlliance=()=>false,autoplayPla
   if(letter.phase==='outbound'){
    if(roll(letter,0x349a61f3)<.1){letter.sealed={outcome:'no_reply',year:s.year,month:s.month};letter.phase='return';letter.remaining=2;continue}
    if(!autoplayPlayer&&letter.target===s.player&&letter.actor!==s.player){letter.phase='awaiting_player';letter.remaining=6;continue}
-   // Two AI courts can send offers simultaneously. An AI recipient may
-   // prefer its own outgoing offer without learning how that offer fared.
-   if(letter.target<letter.actor&&s.world.agreementLetters.some(own=>own.actor===letter.target&&own.target===letter.actor&&own.type===letter.type&&own.status==='pending')){
-    letter.sealed={outcome:'refused',year:s.year,month:s.month};letter.phase='return';letter.remaining=2;continue;
-   }
    const result=letter.type==='full_alliance'?{ok:checkAlliance(s,letter.actor,letter.target,{recipientReview:true}),reason:'declined'}:checkAgreement(s,letter.actor,letter.target,letter.type,{recipientReview:true,credentials:letter.credentials,access:letter.access,enemy:letter.enemy,compensation:letter.compensation||0});
    const outcome=!result.ok?(result.reason==='declined'?'refused':'unavailable'):roll(letter,0x92f03d41)<.15?'refused':'accepted';
    letter.sealed={outcome,year:s.year,month:s.month};letter.phase='return';letter.remaining=2;continue;
