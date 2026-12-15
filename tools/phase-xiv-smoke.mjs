@@ -82,6 +82,8 @@ try{
   const ideaText=id=>ideaCards[`tech-${id}`]?.text||'';
   const ideaLinks=Object.fromEntries(Object.entries(ideaCards).map(([id,card])=>[id,card.source]));
   assert.match(ideaText('sanctuary-protection'),/Provincial Sanctuary Protection/);
+  assert.match(ideaText('sanctuary-protection'),/Outside-tradition province with priesthood following its dominant rites and influence ≥35/);
+  assert.match(ideaText('ancestral-rites'),/Applies only where the local priesthood follows the dominant rites and has influence ≥35/);
   assert.match(ideaText('ancestral-rites'),/Own rites satisfaction \/ quarter \+1/);
   assert.match(ideaText('ancestral-rites'),/Other rites satisfaction \/ quarter −1/);
   assert.match(ideaText('public-legal-reference'),/Public Legal Reference/);
@@ -158,7 +160,9 @@ try{
   assert.match(await page.locator('#tech-military-transport-organization').innerText(),/前49年[\s\S]*庞培余部[\s\S]*游戏抽象[\s\S]*Civil Wars 1\.27–29/);
   await page.locator('[data-dev-branch="idea"]').click();
   assert.match(await page.locator('#tech-sanctuary-protection').innerText(),/行省圣所保护/);
+  assert.match(await page.locator('#tech-sanctuary-protection').innerText(),/异于本国习俗的领土，且当地祭司团主持主流祭仪、影响力≥35/);
   assert.match(await page.locator('#tech-ancestral-rites').innerText(),/传统祭仪扶持/);
+  assert.match(await page.locator('#tech-ancestral-rites').innerText(),/仅在当地祭司团主持主流祭仪、影响力≥35时生效/);
   assert.match(await page.locator('#tech-ancestral-rites').innerText(),/异地祭仪满意度 \/ 季 −1/);
   assert.match(await page.locator('#tech-public-legal-reference').innerText(),/公开法律参照/);
   assert.match(await page.locator('#tech-citizen-registration').innerText(),/盟邦公民登记/);

@@ -2745,11 +2745,13 @@ test('sanctuary protection helps only attended local rites and carries a monthly
   d.slots.culture[0]='sanctuary-protection';
   assert.equal(faithSatisfaction(s,province),0);
   assert.equal(nationalBudget(s,'caesar').ideaUpkeep,before+2);
-  province.priesthood.influence=20;assert.equal(faithSatisfaction(s,province),-1);
-  province.priesthood.influence=40;s.religion.caesar.policy='local-rites';assert.equal(faithSatisfaction(s,province),2);
+  province.priesthood.influence=34;assert.equal(faithSatisfaction(s,province),-1);
+  province.priesthood.influence=35;assert.equal(faithSatisfaction(s,province),0);
+  province.priesthood.tradition='roman-cults';assert.equal(faithSatisfaction(s,province),-1);
+  province.priesthood.tradition='egyptian-cults';province.priesthood.influence=40;s.religion.caesar.policy='local-rites';assert.equal(faithSatisfaction(s,province),2);
   const aligned=s.regions.find(r=>r.id==='roma');aligned.owner='caesar';assert.equal(faithSatisfaction(s,aligned),0);
   const idea=IDEAS.find(x=>x.id==='sanctuary-protection');assert.match(idea.source.url,/verres24_3/);
-  for(const [lang,label] of [['en','Provincial rites support'],['zh','地方祭仪支持']])assert.match(developmentPanel(s,lang,'idea'),new RegExp(label));
+  for(const [lang,condition] of [['en','Outside-tradition province with priesthood following its dominant rites and influence ≥35'],['zh','异于本国习俗的领土，且当地祭司团主持主流祭仪、影响力≥35']])assert.ok(developmentPanel(s,lang,'idea').includes(condition));
 });
 
 test('provincial rites accord needs an adopted idea, local rites, and a substantial minority',()=>{
@@ -2802,9 +2804,13 @@ test('ancestral rites patronage has a real provincial tradeoff, upkeep, and a pr
  assert.equal(faithSatisfaction(s,home),1);
  assert.equal(faithSatisfaction(s,foreign),-2);
  assert.equal(nationalBudget(s,'caesar').ideaUpkeep,before+3);
- foreign.priesthood.influence=20;
+ foreign.priesthood.influence=34;
  assert.equal(faithSatisfaction(s,foreign),-1);
- foreign.priesthood.influence=40;
+ foreign.priesthood.influence=35;
+ assert.equal(faithSatisfaction(s,foreign),-2);
+ foreign.priesthood.tradition='roman-cults';
+ assert.equal(faithSatisfaction(s,foreign),-1);
+ foreign.priesthood.tradition='egyptian-cults';foreign.priesthood.influence=40;
  assert.equal(ideaCompatibility(s,'caesar','provincial-rites-charter',0).ok,true);
  d.slots.culture.push(null);
  assert.equal(ideaCompatibility(s,'caesar','provincial-rites-charter',1).reason,'conflict');
@@ -2827,6 +2833,7 @@ test('ancestral rites patronage has a real provincial tradeoff, upkeep, and a pr
   const panel=developmentPanel(s,lang,'idea');
   assert.match(panel,new RegExp(label));
   assert.ok(panel.includes(risk));
+  assert.ok(panel.includes(lang==='zh'?'仅在当地祭司团主持主流祭仪、影响力≥35时生效':'Applies only where the local priesthood follows the dominant rites and has influence ≥35'));
  }
 });
 test('civic exercise trains recruits only in integrated towns and charges upkeep',()=>{
