@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,upgradeSave,region} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign} from '../local-campaign.js';
-import {localDiscoveryLevel,recordLocalDiscovery} from '../local-discovery.js';
+import {localCourtKnowsPeer,localDiscoveryLevel,recordLocalDiscovery} from '../local-discovery.js';
 import {localEntity,besiegeLocalEntity,advanceLocalEntities} from '../local-polities.js';
 import {proposeLocalLeaguesAI,proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueDefensePartners,observeLocalLeagues,knownLocalLeagues,leaveLocalLeague} from '../local-leagues.js';
 import {syncLocalLeagueLetters,replyToLetter} from '../epistulae.js';
@@ -68,6 +68,22 @@ test('a failed founding invitation does not reveal the other invitee',()=>{
  assert.equal(state.world.localLeagues.length,0);
  assert.equal(localDiscoveryLevel(state,'commagene','chalcis'),before);
  assert.ok(localDiscoveryLevel(state,'commagene',state.player)>=3,'a delivered invitation still identifies its sender');
+});
+
+test('an introduced league member can approach a formerly unknown neighboring court',()=>{
+ const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:5});state.seed=3;
+ const founder=localEntity(state,'generated:anatolia'),hungry=localEntity(state,'generated:galatia'),supplier=localEntity(state,'generated:armenia');
+ assert.equal(localCourtKnowsPeer(state,hungry.id,supplier),false);
+ for(const peer of [hungry,supplier])state.relations[[founder.id,peer.id].sort().join(':')]=80;
+ assert.equal(proposeLocalLeague(state,founder.id,[hungry.id,supplier.id]).ok,true);
+ advance(state,4,advanceLocalLeagueOffers);
+ assert.equal(state.world.localLeagues[0]?.status,'active',JSON.stringify(state.world.localLeagueOffers));
+ assert.equal(localCourtKnowsPeer(state,hungry.id,supplier),true);
+ hungry.food=3;hungry.treasury=20;
+ state.relations[[hungry.id,supplier.id].sort().join(':')]=90;
+ state.relations[[hungry.id,founder.id].sort().join(':')]=0;
+ advanceLocalEntities(state);
+ assert.equal(hungry.npcPeerTradeOffer?.host,supplier.id,'charter introduction enables a real AI trade envoy');
 });
 
 test('a local AI invitation reaches the player mailbox and needs a real reply',()=>{
