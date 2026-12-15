@@ -104,6 +104,9 @@ export function advanceLocalLeagueAdmissions(s){
   if(item.reply!=='accepted'||!eligibleLocalLeagueAdmissionTargets(s,c.id,item.sponsor).some(site=>site.id===item.target)||!pay(s,item.target,2)){item.status=item.reply==='refused'?'refused':'lapsed';item.ended=date(s);continue}
   const target=localLeagueEntity(s,item.target);
   c.members.push(target.id);c.memberNames[target.id]=[...target.name];c.memberTheaters[target.id]=target.theater;c.financialCommitments[target.id]=2;c.duesArrears[target.id]=0;c.reserve=Math.min(100,c.reserve+2);c.admissions.push({member:target.id,status:'accepted',year:s.year,month:s.month,motionId:item.motionId});c.cohesion=Math.min(100,c.cohesion+2);
+  // A completed admission shares the new member's identity with every
+  // signatory and gives the joining court the same charter roster.
+  for(const member of c.members)if(member!==target.id){recordLocalDiscovery(s,member,target.id,3,'league_admission');recordLocalDiscovery(s,target.id,member,3,'league_admission')}
   item.status='accepted';item.ended=date(s);
  }
 }

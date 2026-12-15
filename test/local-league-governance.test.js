@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,region} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign} from '../local-campaign.js';
-import {recordLocalDiscovery} from '../local-discovery.js';
+import {localDiscoveryLevel,recordLocalDiscovery} from '../local-discovery.js';
 import {proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueEntity,observeLocalLeagues,knownLocalLeagues} from '../local-leagues.js';
 import {eligibleLocalLeagueAdmissionTargets,proposeLocalLeagueMotion,advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from '../local-league-governance.js';
 import {syncLocalLeagueAdmissionLetters,syncLocalLeagueMotionLetters,replyToLetter} from '../epistulae.js';
@@ -22,12 +22,18 @@ function playerLeague(){
 
 test('member majority admits a consenting autonomous court after real votes and courier travel',()=>{
  const state=playerLeague(),c=state.world.localLeagues[0],owner=region(state,'armenia').owner;
+ assert.equal(localDiscoveryLevel(state,'chalcis','generated:armenia'),0,'a member has not met the proposed court yet');
  assert.deepEqual(eligibleLocalLeagueAdmissionTargets(state,c.id,state.player,{knownOnly:true}).map(x=>x.id),['generated:armenia']);
  assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'admission','generated:armenia').ok,true);
  for(let i=0;i<7;i++)tick(state);
  const motion=state.world.localLeagueMotions[0],invitation=state.world.localLeagueAdmissions[0];
  assert.equal(motion.status,'passed');assert.equal(motion.threshold,2);
  assert.equal(invitation.status,'accepted');assert.ok(c.members.includes('generated:armenia'));
+ for(const member of c.foundingMembers){
+  assert.ok(localDiscoveryLevel(state,member,'generated:armenia')>=3);
+  assert.ok(localDiscoveryLevel(state,'generated:armenia',member)>=3);
+ }
+ assert.equal(state.localDiscovery.chalcis['generated:armenia'].source,'league_admission');
  assert.equal(c.financialCommitments['generated:armenia'],2);
  assert.equal(localLeagueEntity(state,'generated:armenia').legalSovereign,'generated:armenia');
  assert.equal(region(state,'armenia').owner,owner);
@@ -52,12 +58,16 @@ test('an AI league invites a player city by mailbox and respects refusal or acce
  assert.ok(letter);assert.deepEqual(letter.senderName,localLeagueEntity(state,'generated:narbo').name);
  assert.equal(c.members.includes('massilia'),false);
  const refusal=structuredClone(state),refusalLetter=refusal.mail.messages.find(item=>item.id===letter.id),treasury=refusal.factions.massilia.treasury;
+ const outsiderBefore=localDiscoveryLevel(refusal,'massilia','bibracte');
  assert.equal(replyToLetter(refusal,refusalLetter.id,'refuse',{}).ok,true);
  step(refusal,2,advanceLocalLeagueAdmissions);
  assert.equal(refusal.world.localLeagueAdmissions[0].status,'refused');assert.equal(refusal.world.localLeagues[0].members.includes('massilia'),false);assert.equal(refusal.factions.massilia.treasury,treasury);
+ assert.equal(localDiscoveryLevel(refusal,'massilia','bibracte'),outsiderBefore,'refusal does not disclose the other signatories');
  assert.equal(replyToLetter(state,letter.id,'accept_local_league_admission',{}).ok,true);
  step(state,2,advanceLocalLeagueAdmissions);
  assert.equal(state.world.localLeagueAdmissions[0].status,'accepted');assert.ok(c.members.includes('massilia'));
+ assert.ok(localDiscoveryLevel(state,'massilia','bibracte')>=3,'the joining court receives its charter roster');
+ assert.ok(localDiscoveryLevel(state,'bibracte','massilia')>=3,'existing members learn the joining court');
  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 

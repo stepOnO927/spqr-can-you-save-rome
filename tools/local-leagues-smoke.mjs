@@ -48,6 +48,9 @@ try{
  assert.equal(governed.world.localLeagueMotions[0].status,'passed');
  assert.equal(governed.world.localLeagueAdmissions[0].status,'accepted');
  assert.ok(governed.world.localLeagues[0].members.includes('generated:armenia'));
+ assert.ok(governed.localDiscovery.commagene?.chalcis?.level>=3,'founding signatories learned the charter roster');
+ assert.ok(governed.localDiscovery.chalcis?.['generated:armenia']?.level>=3,'an existing member learned the admitted court');
+ assert.ok(governed.localDiscovery['generated:armenia']?.chalcis?.level>=3,'the admitted court received the charter roster');
  await page.locator('#map-mode-details label:has-text("Proposed quarterly dues") select').selectOption('0');
  await page.locator('#map-mode-details').getByText('PROPOSE DUES VOTE · 2 TREASURY').click();
  assert.match(await page.locator('#map-mode-details').innerText(),/Voting/);
