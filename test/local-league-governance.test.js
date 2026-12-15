@@ -29,6 +29,7 @@ test('member majority admits a consenting autonomous court after real votes and 
  const motion=state.world.localLeagueMotions[0],invitation=state.world.localLeagueAdmissions[0];
  assert.equal(motion.status,'passed');assert.equal(motion.threshold,2);
  assert.equal(invitation.status,'accepted');assert.ok(c.members.includes('generated:armenia'));
+ assert.equal(state.controlKnowledge[state.player].armenia.source,'league_admission_reply');
  for(const member of c.foundingMembers){
   assert.ok(localDiscoveryLevel(state,member,'generated:armenia')>=3);
   assert.ok(localDiscoveryLevel(state,'generated:armenia',member)>=3);
@@ -45,6 +46,69 @@ test('member majority admits a consenting autonomous court after real votes and 
  const forged=structuredClone(state);forged.world.localLeagueMotions[0].votes.caesar='yes';assert.equal(validPlayableCampaign(forged),false);
 });
 
+test('an admission vote uses the sponsor report, while a closed actual route stops the invitation',()=>{
+ const base=playerLeague(),founder=base.player,target='generated:armenia',c=base.world.localLeagues[0];
+ const open=structuredClone(base),closed=structuredClone(base);
+ region(closed,'armenia').owner='egypt';closed.borderPolicies.egypt.diplomatic='closed';
+ assert.equal(closed.controlKnowledge[founder].armenia.owner,'armenia','the founder still has its old opening report');
+ assert.deepEqual(eligibleLocalLeagueAdmissionTargets(closed,c.id,founder,{knownOnly:true}).map(site=>site.id),eligibleLocalLeagueAdmissionTargets(open,c.id,founder,{knownOnly:true}).map(site=>site.id));
+ assert.equal(proposeLocalLeagueMotion(closed,c.id,founder,'admission',target).ok,true);
+ step(closed,3,advanceLocalLeagueMotions);
+ assert.equal(closed.world.localLeagueMotions[0].status,'passed');
+ step(closed,2,advanceLocalLeagueAdmissions);
+ assert.equal(closed.world.localLeagueAdmissions[0].status,'no_reply');
+ assert.equal(localDiscoveryLevel(closed,target,founder),0,'a closed route cannot deliver the sponsor identity');
+
+ const informed=structuredClone(base);region(informed,'armenia').owner='egypt';informed.borderPolicies.egypt.diplomatic='closed';
+ informed.controlKnowledge[founder][region(informed,'armenia').id]={owner:'egypt',year:informed.year,month:informed.month,source:'local_court_scout'};
+ assert.ok(!eligibleLocalLeagueAdmissionTargets(informed,c.id,founder,{knownOnly:true}).some(site=>site.id===target));
+ assert.equal(proposeLocalLeagueMotion(informed,c.id,founder,'admission',target).ok,false);
+});
+
+test('members vote without secret invitee funds, then the invitee decides from its real reserves',()=>{
+ const base=playerLeague(),c=base.world.localLeagues[0],target='generated:armenia';
+ const funded=structuredClone(base),poor=structuredClone(base);localLeagueEntity(poor,target).treasury=0;
+ for(const s of [funded,poor]){
+  assert.ok(eligibleLocalLeagueAdmissionTargets(s,c.id,s.player,{knownOnly:true}).some(site=>site.id===target));
+  assert.equal(proposeLocalLeagueMotion(s,c.id,s.player,'admission',target).ok,true);
+  step(s,1,advanceLocalLeagueMotions);
+ }
+ assert.deepEqual(poor.world.localLeagueMotions[0].votes,funded.world.localLeagueMotions[0].votes);
+ step(poor,2,advanceLocalLeagueMotions);
+ step(poor,2,advanceLocalLeagueAdmissions);
+ assert.equal(poor.world.localLeagueAdmissions[0].reply,'refused');
+ step(poor,2,advanceLocalLeagueAdmissions);
+ assert.equal(poor.world.localLeagueAdmissions[0].status,'refused');
+ assert.equal(poor.world.localLeagues[0].members.includes(target),false);
+ assert.equal(poor.controlKnowledge[poor.player].armenia.source,'league_admission_reply');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(poor))),true);
+});
+
+test('a sponsor cannot infer a different leader’s private relationship from admission candidates',()=>{
+ const base=playerLeague(),target='generated:armenia';
+ base.world.localLeagues[0].leader='commagene';
+ const friendly=structuredClone(base),hostile=structuredClone(base);
+ friendly.relations[['commagene',target].sort().join(':')]=80;
+ hostile.relations[['commagene',target].sort().join(':')]=-80;
+ const id=base.world.localLeagues[0].id;
+ assert.deepEqual(eligibleLocalLeagueAdmissionTargets(hostile,id,hostile.player,{knownOnly:true}).map(site=>site.id),eligibleLocalLeagueAdmissionTargets(friendly,id,friendly.player,{knownOnly:true}).map(site=>site.id));
+ assert.equal(proposeLocalLeagueMotion(hostile,id,hostile.player,'admission',target).ok,true);
+});
+
+test('a border closed after an accepted admission reply prevents a phantom member',()=>{
+ const state=playerLeague(),c=state.world.localLeagues[0],target='generated:armenia';
+ assert.equal(proposeLocalLeagueMotion(state,c.id,state.player,'admission',target).ok,true);
+ step(state,3,advanceLocalLeagueMotions);
+ step(state,2,advanceLocalLeagueAdmissions);
+ assert.equal(state.world.localLeagueAdmissions[0].reply,'accepted');
+ const owner=region(state,'armenia').owner;state.borderPolicies[owner].diplomatic='closed';
+ step(state,2,advanceLocalLeagueAdmissions);
+ assert.equal(state.world.localLeagueAdmissions[0].status,'no_reply');
+ assert.equal(c.members.includes(target),false);
+ assert.equal(state.controlKnowledge[state.player].armenia.source,undefined,'a blocked return does not deliver a new report');
+ assert.ok(localDiscoveryLevel(state,target,state.player)>=3,'the outbound invitation reached the candidate');
+});
+
 test('an AI league invites a player city by mailbox and respects refusal or accepted reply',()=>{
  const state=prepared();startLocalCampaign(state,'massilia');state.seed=1;
  for(const x of ['generated:narbo','bibracte','generated:hispaniaN'])for(const y of ['generated:narbo','bibracte','generated:hispaniaN','massilia'])if(x!==y)state.relations[[x,y].sort().join(':')]=80;
@@ -53,11 +117,18 @@ test('an AI league invites a player city by mailbox and respects refusal or acce
  step(state,4,advanceLocalLeagueOffers);
  const c=state.world.localLeagues[0];assert.equal(c.status,'active');
  assert.equal(proposeLocalLeagueMotion(state,c.id,'generated:narbo','admission','massilia').ok,true);
+ const blocked=structuredClone(state);step(blocked,3,advanceLocalLeagueMotions);
+ blocked.borderPolicies[region(blocked,'narbo').owner].diplomatic='closed';
+ step(blocked,2,advanceLocalLeagueAdmissions);syncLocalLeagueAdmissionLetters(blocked);
+ assert.equal(blocked.world.localLeagueAdmissions[0].status,'no_reply');
+ assert.equal(blocked.mail.messages.some(item=>item.context?.kind==='local_league_admission'),false,'a stopped envoy creates no player letter');
  step(state,5,s=>{advanceLocalLeagueMotions(s);advanceLocalLeagueAdmissions(s)});
  syncLocalLeagueAdmissionLetters(state);
  const letter=state.mail.messages.find(item=>item.context?.kind==='local_league_admission');
  assert.ok(letter);assert.deepEqual(letter.senderName,localLeagueEntity(state,'generated:narbo').name);
  assert.equal(c.members.includes('massilia'),false);
+ const unanswered=structuredClone(state);step(unanswered,6,advanceLocalLeagueAdmissions);
+ assert.equal(unanswered.world.localLeagueAdmissions[0].status,'no_reply','a timed-out player letter cannot become a fictional refusal');
  const refusal=structuredClone(state),refusalLetter=refusal.mail.messages.find(item=>item.id===letter.id),treasury=refusal.factions.massilia.treasury;
  const outsiderBefore=localDiscoveryLevel(refusal,'massilia','bibracte');
  assert.equal(replyToLetter(refusal,refusalLetter.id,'refuse',{}).ok,true);
