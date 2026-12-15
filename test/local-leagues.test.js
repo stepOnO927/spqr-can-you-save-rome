@@ -5,12 +5,21 @@ import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign} from '../local-campaign.js';
 import {localCourtKnowsPeer,localDiscoveryLevel,recordLocalDiscovery} from '../local-discovery.js';
 import {localEntity,besiegeLocalEntity,advanceLocalEntities} from '../local-polities.js';
-import {proposeLocalLeaguesAI,proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueDefensePartners,observeLocalLeagues,knownLocalLeagues,leaveLocalLeague} from '../local-leagues.js';
+import {proposeLocalLeaguesAI,proposeLocalLeague,localLeagueCandidates,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueDefensePartners,observeLocalLeagues,knownLocalLeagues,leaveLocalLeague} from '../local-leagues.js';
 import {syncLocalLeagueLetters,replyToLetter} from '../epistulae.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {knownOrganizations,organizationMapColor} from '../map-lab/organization-map.js';
 
 const hardSeed=()=>configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:6});
+function easternInvitation(){
+ const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:5});state.seed=3;
+ const founder=localEntity(state,'generated:anatolia');
+ for(const id of ['generated:galatia','generated:armenia']){
+  recordLocalDiscovery(state,founder.id,id,3,'local_court_scout');
+  state.relations[[founder.id,id].sort().join(':')]=80;
+ }
+ return state;
+}
 function advance(state,months,actions){
  for(let i=0;i<months;i++){
   state.month++;if(state.month>12){state.month=1;state.year++}
@@ -70,10 +79,76 @@ test('a failed founding invitation does not reveal the other invitee',()=>{
  assert.ok(localDiscoveryLevel(state,'commagene',state.player)>=3,'a delivered invitation still identifies its sender');
 });
 
+test('a league founder plans from its own border report and delivery checks the changed controller',()=>{
+ const open=easternInvitation(),closed=easternInvitation(),founder='generated:anatolia',target='generated:galatia',members=[target,'generated:armenia'];
+ region(closed,'galatia').owner='egypt';closed.borderPolicies.egypt.diplomatic='closed';
+ assert.equal(closed.controlKnowledge?.[founder]?.galatia,undefined);
+ assert.equal(proposeLocalLeague(open,founder,members).ok,true);
+ assert.equal(proposeLocalLeague(closed,founder,members).ok,true,'an unreported controller cannot suppress the invitation');
+ assert.deepEqual(closed.world.localLeagueOffers[0],open.world.localLeagueOffers[0]);
+ advance(closed,2,advanceLocalLeagueOffers);
+ assert.equal(closed.world.localLeagueOffers[0].replies[target],'no_reply');
+ assert.equal(localDiscoveryLevel(closed,target,founder),0,'the closed border did not deliver the sender identity');
+ advance(closed,2,advanceLocalLeagueOffers);
+ assert.equal(closed.world.localLeagues.length,0);
+
+ const informed=easternInvitation();region(informed,'galatia').owner='egypt';informed.borderPolicies.egypt.diplomatic='closed';
+ informed.controlKnowledge[founder]={[region(informed,'galatia').id]:{owner:'egypt',year:informed.year,month:informed.month,source:'local_court_scout'}};
+ assert.ok(!localLeagueCandidates(informed,founder,{knownOnly:true}).some(site=>site.id===target));
+ assert.equal(proposeLocalLeague(informed,founder,members).ok,false,'a delivered control report changes the plan');
+ assert.equal(informed.world.localLeagueOffers.length,0);
+});
+
+test('unknown occupation or poor reserves are discovered after invitations, not at dispatch',()=>{
+ const founder='generated:anatolia',target='generated:galatia',members=[target,'generated:armenia'];
+ const occupied=easternInvitation();localEntity(occupied,target).controller='senate';
+ assert.equal(proposeLocalLeague(occupied,founder,members).ok,true);
+ advance(occupied,2,advanceLocalLeagueOffers);
+ assert.equal(occupied.world.localLeagueOffers[0].replies[target],'no_reply');
+ assert.equal(localDiscoveryLevel(occupied,target,founder),0);
+ const poor=easternInvitation();localEntity(poor,target).treasury=0;
+ assert.equal(proposeLocalLeague(poor,founder,members).ok,true);
+ advance(poor,4,advanceLocalLeagueOffers);
+ assert.equal(poor.world.localLeagueOffers[0].status,'failed');
+ assert.equal(poor.world.localLeagues.length,0);
+ const nearby=hardSeed();localEntity(nearby,'massilia').controller='senate';
+ assert.ok(!localLeagueCandidates(nearby,'generated:narbo',{knownOnly:true}).some(site=>site.id==='massilia'),'an occupied court in the same theater is directly observable');
+});
+
+test('a secret rival invitation does not suppress an independent court proposal',()=>{
+ const state=hardSeed();state.seed=1;
+ for(const [a,b] of [['generated:narbo','massilia'],['generated:narbo','bibracte'],['massilia','bibracte']])state.relations[[a,b].sort().join(':')]=80;
+ assert.equal(proposeLocalLeague(state,'generated:narbo',['massilia','bibracte']).ok,true);
+ assert.equal(proposeLocalLeague(state,'massilia',['generated:narbo','bibracte']).ok,true,'the second founder has not learned of the first letter');
+ advance(state,4,advanceLocalLeagueOffers);
+ assert.equal(state.world.localLeagues.filter(league=>league.status==='active').length,1,'only one actual charter can claim the members');
+ assert.equal(state.world.localLeagueOffers.filter(offer=>offer.status==='failed').length,1);
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
+test('a closed return corridor blocks charter formation while a successful reply teaches the founder',()=>{
+ const founder='generated:anatolia',target='generated:galatia',members=[target,'generated:armenia'];
+ const state=easternInvitation();assert.equal(proposeLocalLeague(state,founder,members).ok,true);
+ advance(state,2,advanceLocalLeagueOffers);
+ assert.equal(state.world.localLeagueOffers[0].replies[target],'accepted');
+ const closed=structuredClone(state),owner=region(closed,'galatia').owner;
+ closed.borderPolicies[owner].diplomatic='closed';
+ advance(closed,2,advanceLocalLeagueOffers);
+ assert.equal(closed.world.localLeagueOffers[0].replies[target],'no_reply');
+ assert.equal(closed.world.localLeagues.length,0);
+ assert.equal(closed.controlKnowledge?.[founder]?.galatia,undefined);
+ assert.ok(localDiscoveryLevel(closed,target,founder)>=3,'the outbound invitation was delivered before the return closed');
+ advance(state,2,advanceLocalLeagueOffers);
+ assert.equal(state.world.localLeagues[0]?.status,'active');
+ assert.equal(state.controlKnowledge[founder].galatia.source,'league_reply');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+});
+
 test('an introduced league member can approach a formerly unknown neighboring court',()=>{
  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:5});state.seed=3;
  const founder=localEntity(state,'generated:anatolia'),hungry=localEntity(state,'generated:galatia'),supplier=localEntity(state,'generated:armenia');
  assert.equal(localCourtKnowsPeer(state,hungry.id,supplier),false);
+ for(const peer of [hungry,supplier])recordLocalDiscovery(state,founder.id,peer.id,3,'local_court_scout');
  for(const peer of [hungry,supplier])state.relations[[founder.id,peer.id].sort().join(':')]=80;
  assert.equal(proposeLocalLeague(state,founder.id,[hungry.id,supplier.id]).ok,true);
  advance(state,4,advanceLocalLeagueOffers);

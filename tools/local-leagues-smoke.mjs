@@ -83,13 +83,16 @@ try{
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
   const {startLocalCampaign}=await import('/local-campaign.js?v=world-main-merge-1');
   const {proposeLocalLeague,advanceLocalLeagueOffers}=await import('/local-leagues.js');
+  const {recordLocalDiscovery}=await import('/local-discovery.js?v=world-main-merge-1');
   const {proposeLocalLeagueMotion,advanceLocalLeagueMotions,advanceLocalLeagueAdmissions}=await import('/local-league-governance.js');
   const {syncLocalLeagueAdmissionLetters}=await import('/epistulae.js?v=world-main-merge-1');
   const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:6});
   startLocalCampaign(state,'massilia');state.seed=1;
   for(const x of ['generated:narbo','bibracte','generated:hispaniaN'])for(const y of ['generated:narbo','bibracte','generated:hispaniaN','massilia'])if(x!==y)state.relations[[x,y].sort().join(':')]=80;
+  recordLocalDiscovery(state,'generated:narbo','generated:hispaniaN',3,'local_court_scout');
   if(!proposeLocalLeague(state,'generated:narbo',['bibracte','generated:hispaniaN']).ok)throw Error('League proposal failed');
   for(let i=0;i<4;i++){state.month++;advanceLocalLeagueOffers(state)}
+  if(state.controlKnowledge['generated:narbo']?.hispaniaN?.source!=='league_reply')throw Error('A returned charter courier did not update its own court report');
   const league=state.world.localLeagues[0];
   if(!proposeLocalLeagueMotion(state,league.id,'generated:narbo','admission','massilia').ok)throw Error('Membership ballot failed');
   for(let i=0;i<5;i++){state.month++;advanceLocalLeagueMotions(state);advanceLocalLeagueAdmissions(state)}
