@@ -354,6 +354,7 @@ assert.match(await page.locator('.brief > p').first().innerText(),/内战仍在�
 await page.locator('#language').click();assert.match(await page.locator('.brief > p').first().innerText(),/The civil war continues. Rome is held by your command/);
 const lateCaesar=newGrandGame('caesar');lateCaesar.year=-43;lateCaesar.month=1;
 await page.locator('#upload-save-file').setInputFiles({name:'caesar-43-bce.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(lateCaesar))});
+await page.waitForFunction(()=>document.querySelector('#turn-date')?.textContent.includes('43'));
 assert.match(await page.locator('.brief > p').first().innerText(),/Rome is held by the Senate/);
 await page.locator('#advance').click();assert.match(await page.locator('#status-report').innerText(),/Campaign Chronicle|View location/);
 await page.locator('#language').click();assert.match(await page.locator('.brief > p').first().innerText(),/罗马目前由元老院控制/);

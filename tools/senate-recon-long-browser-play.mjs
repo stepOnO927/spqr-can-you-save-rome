@@ -119,11 +119,13 @@ try{
     const canApproach=await page.locator('#lab-orders select option[value="t060"]').count()===1;
     if(canApproach){
      const review=await order('spain','t060');
-     if(/Confidence (?:Unverified|Outdated|Rumor)/.test(summary))assert.match(review,/Risk: High uncertainty/,'a weak report must not lower the pre-battle uncertainty warning');
-     if(summary.includes('No formation found'))assert.match(review,/Last reported presence\n(?:Unknown|[^\n]*BCE)/,'a failed scout observation must not become an undated enemy sighting');
+     const selectedSummary=await page.locator('.recon-actions').innerText();
+     assert.match(selectedSummary,/MILITARY RECON · NEARBY LAND TARGET: Emporiae/,'recon actions must follow the selected offensive target');
+     if(/Confidence (?:Unverified|Outdated|Rumor)/.test(selectedSummary))assert.match(review,/Risk: High uncertainty/,'a weak report must not lower the pre-battle uncertainty warning');
+     if(selectedSummary.includes('No formation found'))assert.match(review,/Last reported presence\n(?:Unknown|[^\n]*BCE)/,'a failed scout observation must not become an undated enemy sighting');
      const scouts=page.locator('#screen-scouts');
-     if(await scouts.isEnabled()){await scouts.click();extended.push({month:12+i,action:'scout',summary:summary.slice(0,240),review:review.slice(0,360)})}
-     else{await page.locator('#screen-cancel').click();extended.push({month:12+i,action:'no resources',summary:summary.slice(0,240)})}
+     if(await scouts.isEnabled()){await scouts.click();extended.push({month:12+i,action:'scout',summary:selectedSummary.slice(0,240),review:review.slice(0,360)})}
+     else{await page.locator('#screen-cancel').click();extended.push({month:12+i,action:'no resources',summary:selectedSummary.slice(0,240)})}
     }else extended.push({month:12+i,action:'front changed',summary:summary.slice(0,240)});
    }
    await advance();
