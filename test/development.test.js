@@ -1003,23 +1003,26 @@ test('a peaceful indebted AI retires a policy that fully repairs its budget',()=
  assert.equal(f.treasury,-3);
  assert.equal(f.legitimacy,55);
 });
-test('a peaceful AI avoids an uncompensated stability drain and can retire one from an older save',()=>{
+test('reserve mobilization supports new levies without a passive stability collapse',()=>{
  const fresh=newGrandGame('egypt'),court=fresh.factions.parthia,plans=development(fresh,'parthia');
+ fresh.wars=[];
  court.treasury=200;plans.knownIdeas.push('legion-training','reserve-mobilization');
  assert.equal(nationalBudget(fresh,'parthia').stability,0);
  aiTurn(fresh,'parthia');
- assert.notEqual(plans.adoption?.ideaId,'reserve-mobilization','positive cash flow must not excuse an unbounded peacetime stability loss');
+ assert.notEqual(plans.adoption?.ideaId,'reserve-mobilization','an AI at peace with ample levy manpower should avoid the reserve upkeep');
 
  const old=upgradeSave(JSON.parse(JSON.stringify(fresh))),oldPlans=development(old,'parthia'),oldCourt=old.factions.parthia;
  oldPlans.adoption=null;oldPlans.slots.military[0]='reserve-mobilization';
  oldCourt.stability=45;oldCourt.treasury=60;
- assert.equal(nationalBudget(old,'parthia').stability,-1);
- aiTurn(old,'parthia');
- assert.equal(oldPlans.adoption?.old,'reserve-mobilization');
- assert.equal(oldPlans.adoption?.ideaId,null);
- tick(old);tick(old);
- assert.equal(oldPlans.slots.military[0],null);
- assert.ok(nationalBudget(old,'parthia').stability>=0);
+ const baseline=structuredClone(old);baseline.development.parthia.slots.military[0]=null;
+ assert.equal(nationalBudget(old,'parthia').stability,nationalBudget(baseline,'parthia').stability);
+ assert.equal(nationalBudget(old,'parthia').manpowerNet-nationalBudget(baseline,'parthia').manpowerNet,120);
+ assert.equal(nationalBudget(old,'parthia').projectedNet-nationalBudget(baseline,'parthia').projectedNet,-2);
+ const raised=old.armies.length;
+ assert.equal(recruit(old,old.regions.find(r=>r.owner==='parthia').id,'parthia'),true);
+ assert.equal(old.armies[raised].morale,68);
+ tick(old);tick(baseline);
+ assert.equal(old.factions.parthia.stability,baseline.factions.parthia.stability);
 });
 test('central administration earns monthly income while its annual strain stays outside the home culture',()=>{
  const s=newGrandGame('senate'),d=development(s,'senate');

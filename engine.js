@@ -895,7 +895,7 @@ export function aiTurn(s,owner){
     const hasProductiveEstate=owned.some(productiveEstateRegion);
     const commutableHarvest=owned.filter(r=>r.food>=.5&&r.tax>0&&r.loyalty>=55&&(r.civicSatisfaction??r.loyalty)>=55).reduce((sum,r)=>sum+r.food,0);
     const commutationReady=f.food>=35&&budget.foodNet>0&&Math.floor(commutableHarvest)>0;
-    const locallyUseful=i=>i.id==='grain-dues-commutation'?commutationReady:i.id==='cultural-accommodation'?owned.some(r=>r.culture!==HOME_CULTURE[owner]&&(r.integration??60)>=45):hasProductiveEstate||!['estate-labor-control','negotiated-crop-shares','seasonal-labor-contracts'].includes(i.id);
+    const locallyUseful=i=>i.id==='reserve-mobilization'?atWar||f.manpower<3000:i.id==='grain-dues-commutation'?commutationReady:i.id==='cultural-accommodation'?owned.some(r=>r.culture!==HOME_CULTURE[owner]&&(r.integration??60)>=45):hasProductiveEstate||!['estate-labor-control','negotiated-crop-shares','seasonal-labor-contracts'].includes(i.id);
     const categoryHasRoom=category=>{
       const slots=d.slots[category],known=d.knownIdeas.filter(id=>IDEAS.find(i=>i.id===id)?.category===category).length;
       if(slots.some(v=>!v)){
