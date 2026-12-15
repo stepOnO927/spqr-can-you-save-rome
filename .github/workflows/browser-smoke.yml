@@ -230,6 +230,7 @@ jobs:
               node tools/city-hinterland-smoke.mjs
               node tools/village-petition-smoke.mjs
               node tools/italian-towns-smoke.mjs
+              node tools/italian-theater-control-smoke.mjs
               node tools/nomadic-camp-smoke.mjs
               node tools/wilderness-smoke.mjs
               node tools/expedition-brief-smoke.mjs

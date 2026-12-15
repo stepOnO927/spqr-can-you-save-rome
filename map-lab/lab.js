@@ -23,6 +23,7 @@ import {formatChronicleEntry} from '../chronicle.js?v=world-main-merge-1';
 import {recentPlayerTerritoryLosses} from '../territory-alert.js?v=world-main-merge-1';
 import {knownDynasticFactions} from '../civil-war.js?v=world-main-merge-1';
 import {reportedControl,reportedFortification,requestControlReport,quoteControlReport} from '../control-intelligence.js?v=world-main-merge-1';
+import {sharedOutlineTheaters,theaterControlBadge} from './theater-control-badges.js';
 import {renderLocalGovernor} from './local-governor-ui.js?v=world-main-merge-1';
 import {renderSecurity} from './security-ui.js?v=world-main-merge-1';
 import {renderOffices} from './offices-ui.js?v=world-main-merge-1';
@@ -241,8 +242,28 @@ function layoutLeaderLabels(){
 }
 if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(scheduleLeaderLayout);for(const el of document.querySelectorAll('.brief,.selection,.mast'))observer.observe(el)}
 const leaderObservedPanel=document.querySelector('.selection');if(leaderObservedPanel){if(typeof MutationObserver!=='undefined')new MutationObserver(scheduleLeaderLayout).observe(leaderObservedPanel,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});leaderObservedPanel.addEventListener('transitionend',scheduleLeaderLayout)}
-// These accessible theater markers do not assert geographic borders or exact capitals.
-for(const id of ['picenum','galatia','bosporus',...(state.player==='han'?['hanGuanzhong','hanHexi','shanshanOasis']:[])]){const el=document.createElement('button');el.className='outlying-theater';el.dataset.theater=id;el.textContent=n(region(state,id).name);el.title=(['galatia','bosporus'].includes(id)?(lang==='zh'?'战区锚点；另有来源界定的大致历史范围':'Theater anchor; a separate sourced historical outline is approximate'):(lang==='zh'?'模拟战区，历史边界未绘制':'Simulated theater; historical borders not drawn'));el.addEventListener('click',e=>{e.stopPropagation();renderArmies();showRegion(region(state,id))});marker(el,namedPoints[id],'top',id==='picenum'?[82,-30]:[-24,18])}
+// These accessible theater markers show game control without asserting exact borders.
+const sharedTheaterIds=sharedOutlineTheaters(historical,namedPoints);
+for(const id of new Set([...sharedTheaterIds,'galatia','bosporus',...(state.player==='han'?['hanGuanzhong','hanHexi','shanshanOasis']:[])])){
+ if(!region(state,id)||!namedPoints[id])continue;
+ const el=document.createElement('button');el.type='button';el.className='outlying-theater';
+ if(sharedTheaterIds.includes(id))el.classList.add('theater-control-anchor');
+ el.dataset.theater=id;el.addEventListener('click',e=>{e.stopPropagation();renderArmies();showRegion(region(state,id))});
+ marker(el,namedPoints[id],'top',id==='picenum'?[82,-30]:[-24,18]);
+}
+function updateTheaterBadges(){
+ document.body.classList.toggle('political-control-map',currentMapMode==='political');
+ document.querySelectorAll('.outlying-theater').forEach(el=>{
+  const id=el.dataset.theater,theater=region(state,id);if(!theater)return;
+  const report=theaterControlBadge(state,state.player,id),owner=report.owner;
+  const ownerName=owner?(n(FACTIONS[owner]?.short)||n(state.factions[owner]?.name)||owner):(lang==='zh'?'控制方未知':'controller unknown');
+  el.textContent=n(theater.name);el.dataset.reportedOwner=owner||'';
+  el.style.setProperty('--theater-control',identity(owner||'shared').map);
+  const scope=el.classList.contains('theater-control-anchor')?(lang==='zh'?'游戏战区锚点；不代表历史内部边界':'Game theater anchor; not a historical internal border'):(lang==='zh'?'战区锚点；不代表精确历史边界':'Theater anchor; not an exact historical border');
+  const age=owner&&!report.own&&report.year!==null?(lang==='zh'?` · 报告 ${report.year} 年 ${report.month} 月`:` · report ${report.month}/${report.year}`):'';
+  el.title=`${n(theater.name)} · ${ownerName}${age} · ${scope}`;el.setAttribute('aria-label',el.title);
+ });
+}
 let activeArmy=null, activeBattle=null, activeFaction=null, activeInfo=null, previewDestination='', armyMarkers=[],battleMarkers=[],reachMarkers=[];
 let tradeMarkers=[];
 const marketSelection={origin:'',destination:'',commodity:'grain',quantity:1,contractInterval:3,contractDuration:12,saleOrigin:'',saleCommodity:'grain'};
@@ -277,6 +298,7 @@ function renderTradeDetails(container){
  container.innerHTML=`<div class="trade-map-summary"><strong>${zh?'己方市场与商队':'OWN MARKETS & CARAVANS'}</strong>${markets||`<p>${zh?'暂无已绘制的己方市场。':'No mapped own markets.'}</p>`}<strong>${zh?'在途货运':'ACTIVE CARGO'}</strong>${cargo||`<p>${zh?'暂无己方在途商队。':'No own cargo in transit.'}</p>`}</div>`;
 }
 function updateControl(){const selectedOrganization=knownOrganizations(state,state.player).find(x=>x.id===currentOrganizationId&&x.status==='active'),frontiers=currentMapMode==='frontier'?frontierEntries(state,state.player):[],discoveries=currentMapMode==='exploration'?explorationEntries(state,state.player):[];
+ updateTheaterBadges();
  if(!map.getLayer('control'))return;
  const pairs=[];for(const f of historical.features){const ids=f.properties.regions||[];if(!ids.length)continue;const regions=ids.map(id=>state.regions.find(r=>r.id===id)).filter(Boolean),owners=[...new Set(regions.map(r=>reportedControl(state,state.player,r.id)?.owner||'shared'))],own=regions.filter(r=>r.owner===state.player);let color=identity(owners.length>1?'shared':owners[0]).map;
  if(currentMapMode==='terrain')color='#9f987a';
@@ -736,6 +758,7 @@ function renderHud(){
  alerts.innerHTML=losses.length?`<strong>${lang==='zh'?'失地警报':'TERRITORY LOST'}</strong>${losses.map(e=>`<button type="button" data-loss-region="${esc(e.region)}">${esc(n(e.place)||e.region)} · ${esc(n(FACTIONS[e.current]?.short)||(lang==='zh'?'控制方未知':'controller unknown'))}</button>`).join('')}<small>${lang==='zh'?'点击战区查看；外国控制报告可能过时。':'Select a theater to respond; foreign control reports may be outdated.'}</small>`:'';
  alerts.querySelectorAll('[data-loss-region]').forEach(button=>button.onclick=()=>{const id=button.dataset.lossRegion;if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:5.8});showRegion(region(state,id))});
  renderRomanHud();
+ updateTheaterBadges();
  if(currentMapMode==='suzerainty')document.querySelector('#map-mode-note').textContent=lang==='zh'?'按已报告的控制与条约着色：红色为本方，金色为直接附属国、浅金色为已知的间接附属国；蓝色为直接宗主、浅蓝色为已知的上级宗主；紫色为其他已报告的外国附属国。未知或过时消息不会变成领土所有权。':'Uses reported control and treaties: red is yours; gold is a direct subject and pale gold a known indirect subject; blue is your suzerain and pale blue a known higher suzerain; purple marks another reported foreign subject. Unknown or old reports do not change ownership.';
  socialButton.textContent=lang==='zh'?'社交关系':'SOCIAL NETWORK';
  refreshLocalCityMarkers();
