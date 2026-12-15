@@ -170,6 +170,9 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
   if (region.owner === army.owner && region.administrativeStatus === 'integrated' && localLoad <= capacity) return {status: 'full'};
   const depot = (region.localEntities || []).find(entity => entity.foothold?.owner === army.owner && entity.foothold.level >= 1 && entity.foothold.stockFood >= Math.max(1, Math.ceil(army.men / 5000)) && footholdConnected(state, entity.id, army.owner));
   if (connected.has(region.id)) {
+    // A controlled theater within its own carrying capacity can feed its
+    // garrison locally. A foreign passage treaty supplies no such food.
+    if (region.owner === army.owner && localLoad <= capacity) return {status: 'full'};
     if (localLoad <= capacity) {
       const route = landSupplyRoute(state, army.owner, region.id);
       const food = Math.max(1, Math.ceil(army.men / 5000));

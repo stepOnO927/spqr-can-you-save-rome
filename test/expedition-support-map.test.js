@@ -9,7 +9,8 @@ import {advanceExpeditionSupply} from '../expedition-supply.js';
 
 test('a paid land route is visible in the campaign support ledger', () => {
  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
- for(const id of ['hispaniaN','hispaniaS']){const place=state.regions.find(item=>item.id===id);place.owner='caesar';place.administrativeStatus='occupied'}
+ state.wars=[];state.relations['caesar:senate']=70;
+ assert.equal(proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok,true);
  army.region='hispaniaS';
  const coordinates={narbo:[2,43],hispaniaN:[0,40],hispaniaS:[-4,38]};
  const view=expeditionSupportMap(state,coordinates);

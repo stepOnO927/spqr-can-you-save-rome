@@ -324,13 +324,12 @@ try{
  assert.equal(depleted.markets.regions.italiaN.goods.provisions.usedForMilitary,2);
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
   const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
   state.wars=[];state.world.imperium={enabled:false};
   state.factions.caesar.food=100;state.factions.caesar.treasury=100;
-  for(const id of ['hispaniaN','hispaniaS']){
-   const place=state.regions.find(region=>region.id===id);
-   place.owner='caesar';place.administrativeStatus='occupied';
-  }
+  state.relations['caesar:senate']=70;
+  if(!proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok)throw Error('Hispanian passage fixture failed');
   army.region='hispaniaS';
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });

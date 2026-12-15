@@ -5,6 +5,7 @@ import {armyExpeditionSupply, advanceExpeditionSupply, setSeaSupplyPlan, validSe
 import {localEntity} from '../local-polities.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
+import {proposeAgreement,terminateAgreement} from '../agreements.js';
 
 test('a hostile border army buys limited local supply, while deeper isolation causes losses', () => {
   const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
@@ -76,10 +77,8 @@ test('a connected forward depot spends finite food on an oversized field army', 
 
 test('a multi-theater land corridor consumes home food and distance-based transport funds', () => {
   const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
-  for (const id of ['hispaniaN', 'hispaniaS']) {
-    const region = state.regions.find(place => place.id === id);
-    region.owner = 'caesar'; region.administrativeStatus = 'occupied';
-  }
+  state.wars=[];state.relations['caesar:senate']=70;
+  assert.equal(proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok,true);
   army.region = 'hispaniaS';
   const quote = armyExpeditionSupply(state, army);
   assert.deepEqual(quote.route, ['narbo', 'hispaniaN', 'hispaniaS']);
@@ -98,8 +97,9 @@ test('a multi-theater land corridor consumes home food and distance-based transp
   state.factions.caesar.food = 0;
   assert.notEqual(armyExpeditionSupply(state, army).status, 'land_supply', 'passage alone cannot create rations');
   assert.notEqual(armyExpeditionSupply(state, army).status, 'full');
-  for (const id of ['hispaniaN', 'hispaniaS']) state.regions.find(place => place.id === id).owner = 'senate';
-  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off', 'the occupied corridor is checked again each month');
+  const passage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('senate'));
+  assert.equal(terminateAgreement(state,passage.id,'senate',{mutual:true}).ok,true);
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off', 'the foreign corridor is checked again each month');
 });
 
 test('a coastal expedition pays food and treasury for each month of sea supply', () => {
