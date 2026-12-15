@@ -1,10 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,tick,queueMission,diplomacy,sendInquiry,moveArmy,researchInnovation,adoptIdea} from './engine.js';
+import {newGame,newGrandGame,upgradeSave,tick,queueMission,diplomacy,sendInquiry,moveArmy,researchInnovation,adoptIdea} from './engine.js';
 import {assignSuccession,knownLeaders,ageRange} from './characters.js';
-import {addReport,availableAgents,commandFactor,advanceCharacters,advanceOperations,contestLeadership,observeArmies,reportedArmies,missionDuration,previewMission} from './character-system.js';
+import {addReport,availableAgents,commandFactor,advanceCharacters,advanceMissingCommanders,advanceOperations,contestLeadership,observeArmies,reportedArmies,missionDuration,previewMission} from './character-system.js';
 import {IDEAS,development,activeEffects} from './development.js';
 import {developmentPanel} from './development-ui.js';
+
+test('a missing leader in a lost grand-map city can rejoin an adjacent friendly territory after a save',()=>{
+ let s=newGrandGame('senate');s.regions.find(r=>r.id==='t018').owner='caesar';
+ const pompey=s.world.characters.pompey;pompey.missing={origin:'t018',remaining:3,year:-49,month:1};
+ s.month=2;advanceMissingCommanders(s);assert.equal(pompey.missing.remaining,2);
+ s=upgradeSave(structuredClone(s));s.month=3;advanceMissingCommanders(s);assert.equal(s.world.characters.pompey.missing.remaining,1);
+ s.month=4;advanceMissingCommanders(s);
+ assert.equal(s.world.characters.pompey.missing,undefined);
+ assert.equal(s.regions.find(r=>r.id===s.world.characters.pompey.location).owner,'senate');
+ assert.ok(s.log.some(entry=>entry.en.includes('re-established contact')&&entry.zh.includes('重新取得联系')));
+ const returns=s.campaignEvents.filter(event=>event.type==='commanderReturn');
+ assert.equal(returns.length,1);assert.equal(returns[0].characterId,'pompey');assert.equal(returns[0].regionId,s.world.characters.pompey.location);
+ const enemy=newGrandGame('caesar');enemy.regions.find(r=>r.id==='t018').owner='caesar';enemy.world.characters.pompey.missing={origin:'t018',remaining:0,year:-49,month:1};enemy.month=2;
+ advanceMissingCommanders(enemy);
+ assert.equal(enemy.world.characters.pompey.missing,undefined);
+ assert.equal(enemy.campaignEvents.some(event=>event.type==='commanderReturn'),false);
+});
 
 test('foreign intelligence is independent from actual leadership and other observers',()=>{
  const s=newGame(),opening=knownLeaders(s,'caesar','egypt');

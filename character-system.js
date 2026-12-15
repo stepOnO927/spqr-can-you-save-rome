@@ -4,6 +4,7 @@ import {GRAND_ROUTES} from './grand-map-data.js?v=20261214c';
 import {deriveGovernment} from './governance.js?v=20261213';
 import {potentialConspirators} from './conspiracies.js?v=20261213';
 import {activeEffects,localBuildingEffects} from './development.js?v=20261213';
+import {recordEvent} from './campaign-reports.js?v=20261213';
 const names=(ids,lang)=>ids.map(id=>CHARACTER_CATALOG[id]?.name[lang]).filter(Boolean).join(lang?'、':', ');
 const claimantAvailable=c=>!!c?.alive&&!c.missing&&!c.travel&&!['seriously_ill','dying','deceased'].includes(c.health);
 const rand=s=>{s.world.intelSeed=(Math.imul(s.world.intelSeed,1664525)+1013904223)>>>0;return s.world.intelSeed/4294967296};
@@ -278,9 +279,13 @@ export function advanceMissingCommanders(s){
   if(s.year===missing.year&&s.month===missing.month)continue;
   missing.remaining=Math.max(0,missing.remaining-1);if(missing.remaining)continue;
   const queue=[missing.origin],seen=new Set(queue);let destination=null;
-  for(let i=0;i<queue.length;i++){const id=queue[i],r=s.regions.find(x=>x.id===id);if(r?.owner===person.faction){destination=r;break}for(const edge of ROUTES){const next=edge[0]===id?edge[1]:edge[1]===id?edge[0]:null;if(next&&!seen.has(next)){seen.add(next);queue.push(next)}}}
+  for(let i=0;i<queue.length;i++){const id=queue[i],r=s.regions.find(x=>x.id===id);if(r?.owner===person.faction){destination=r;break}for(const edge of s.grandMap?GRAND_ROUTES:ROUTES){const next=edge[0]===id?edge[1]:edge[1]===id?edge[0]:null;if(next&&!seen.has(next)){seen.add(next);queue.push(next)}}}
   if(!destination)continue;person.location=destination.id;delete person.missing;
-  if(person.faction===s.player)notify(s,`${CHARACTER_CATALOG[person.id].name[0]} re-established contact in ${destination.name[0]}.`,`${CHARACTER_CATALOG[person.id].name[1]}在${destination.name[1]}重新取得联系。`);
+  if(person.faction===s.player){
+   notify(s,`${CHARACTER_CATALOG[person.id].name[0]} re-established contact in ${destination.name[0]}.`,`${CHARACTER_CATALOG[person.id].name[1]}在${destination.name[1]}重新取得联系。`);
+   const leader=(s.world.leadership[person.faction]||[]).includes(person.id);
+   recordEvent(s,{type:'commanderReturn',category:leader?'political':'military',severity:leader?'major':'routine',factionId:person.faction,regionId:destination.id,characterId:person.id,notify:leader});
+  }
  }
 }
 
