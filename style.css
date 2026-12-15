@@ -25,10 +25,10 @@ body{min-width:0;background:#292d29}.top{height:54px;padding:0 12px;gap:15px;bac
 .operational-actions{border-top:1px solid #a5906b;margin-top:14px;padding-top:11px}.operational-actions h3{font:13px Georgia,serif;letter-spacing:2px;color:#744536}.operational-actions p{font:11px/1.5 Arial,sans-serif}.operational-actions button,.operational-actions select{padding:6px;margin:3px;background:#e3d4b8;border:1px solid #9e805c;color:#4d3a2b;font:10px Arial,sans-serif}.operational-actions button:hover{background:#8c4436;color:#fff0d4}
 .operational-actions .supply-risk{padding:7px 9px;background:#9b44351a;border-left:3px solid #a4513d;color:#71352c}
 .entry-foreign-label{grid-column:1/-1;color:#e4cf9f;font:700 10px Arial,sans-serif;letter-spacing:2px;align-self:end;margin-top:5px}.entry-actions select{min-width:0;background:#142425e8;color:#f3e6cb;border:1px solid #bda779;padding:10px;font:12px Arial,sans-serif}.entry-actions #entry-foreign{background:#67563b;font-weight:700}@media(max-width:620px){.entry-foreign-label{grid-column:auto}}
-.grand-region-label{font:italic small-caps 14px Georgia,"Noto Serif SC",serif;letter-spacing:1.1px;text-anchor:middle;fill:#3c3529;paint-order:stroke;stroke:#f0e5cc;stroke-width:2px;opacity:1}
-:lang(zh-CN) .grand-region-label{font-size:12px;letter-spacing:.3px;stroke-width:1.6px}
+.grand-region-label{font:italic small-caps 14px Georgia,"Noto Serif SC",serif;letter-spacing:1.1px;text-anchor:middle;fill:#322a20;paint-order:stroke;stroke:#f4ead4;stroke-width:.85px;opacity:1}
+:lang(zh-CN) .grand-region-label{font-size:12px;letter-spacing:.3px;stroke-width:1px}
 .grand-map .grand-place text{stroke-width:1.2px}
-@media(max-width:700px){.grand-map .grand-place text{font-size:12px;stroke-width:1.8px}}
+@media(max-width:700px){.grand-map .grand-place text{font-size:12px;stroke-width:1.15px}}
 .map-wrap.terrain-mode .grand-map .grand-region-label{font-weight:700;fill:#30271c;stroke:#efe0c1;stroke-width:.8px}
 .map-wrap.terrain-mode .grand-map .grand-place text{font-weight:600;fill:#2b2117;stroke:#efe0c1;stroke-width:.75px}
 .grand-map .sea-name.secondary{font-size:14px;letter-spacing:2px;opacity:.78}

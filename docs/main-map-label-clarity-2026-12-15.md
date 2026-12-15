@@ -1,0 +1,7 @@
+# Main campaign map label clarity — 15 December 2026
+
+The basin map's district names had a two-pixel pale outline, and phone-size settlement names had a 1.8-pixel outline. At their displayed size those strokes softened the letterforms. The shipped CSS narrows district outlines to 0.85 pixels (1 pixel for Chinese) and phone settlement outlines to 1.15 pixels; district ink is slightly darker. No place anchors, faction colors, coastlines, terrain images, map behavior or saved state changed. The stylesheet URL advances to `v=32` so returning players receive it.
+
+An intermediate trial added Latin names for the Tyrrhenian, Ionian and Aegean seas. The full-basin screenshot showed the Tyrrhenian caption crossing Sardinia and the Aegean caption crossing the island cluster, so those labels were removed. This trial did not change the shipped map.
+
+`node tools/main-map-coastline-palette-smoke.mjs` passed after the typography adjustment at 1440-pixel English desktop, 390-pixel Chinese phone and 320-pixel English phone widths. Each route checked Political and Terrain modes, two closer zoom steps, 121 selectable areas, map controls, scale-key clearance and page/asset errors. Current captures are in ignored `outputs/main-map-coastline-palette/`; the 1440-pixel Political overview and 390-pixel Chinese Political overview were inspected manually. The effect is a small readability improvement. The whole-basin art direction, historical geography and physical-device review remain open.
