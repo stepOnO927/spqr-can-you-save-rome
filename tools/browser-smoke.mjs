@@ -6,7 +6,7 @@ import roads from '../republican-roads.js?v=world-main-merge-1';
 const base=process.env.SPQR_TEST_URL||'http://127.0.0.1:5173';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
-const errors=[];page.on('pageerror',error=>errors.push(error.message));
+const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('BROWSER_PAGE_ERROR',error.stack||error.message)});
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
