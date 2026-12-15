@@ -5,6 +5,7 @@ import {generateOpeningLocalPolities,localContactQuote,offerLocalContact} from '
 import {proposeAgreement,terminateAgreement} from '../agreements.js';
 import {observeControl} from '../control-intelligence.js';
 import {planRoutes} from '../route-planner.js';
+import {armyExpeditionSupply} from '../expedition-supply.js';
 import {footholdConnected,footholdQuote,footholdShipmentQuote,footholdRationLoadQuote,loadArmyAtFoothold,startFoothold,stockFoothold,abandonFoothold,chooseAiFootholdShipment} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
@@ -30,8 +31,22 @@ function easternScenario(player='caesar',{prebuiltDepot=true,localSeed=3}={}){
  return {state,army,site};
 }
 
+test('a foreign passage treaty carries paid army food only while the corridor remains open',()=>{
+ const {state,army}=easternScenario('caesar',{prebuiltDepot:false});
+ state.factions.caesar.food=100;state.factions.caesar.treasury=100;
+ army.region='anatolia';
+ const funded=armyExpeditionSupply(state,army);
+ assert.deepEqual(funded.route,['syria','anatolia']);
+ assert.deepEqual([funded.status,funded.food,funded.treasury],['land_supply',2,4]);
+ const senatePassage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('senate'));
+ assert.equal(terminateAgreement(state,senatePassage.id,'senate',{mutual:true}).ok,true);
+ assert.notEqual(armyExpeditionSupply(state,army).status,'land_supply');
+});
+
 test('an earned Armenian lease funds a real camp and convoy before a multi-court expedition',()=>{
  const {state,army,site}=easternScenario('caesar',{prebuiltDepot:false});
+ state.factions.caesar.treasury=200;
+ state.factions.caesar.food=100;
  assert.equal(site.foothold==null,true);
  assert.equal(footholdQuote(state,site.id).reason,'no_rights');
  assert.equal(offerLocalContact(state,site.id,'caesar','access').reason,'no_contact');

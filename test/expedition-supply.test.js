@@ -5,6 +5,7 @@ import {armyExpeditionSupply, advanceExpeditionSupply, setSeaSupplyPlan, validSe
 import {localEntity} from '../local-polities.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
+import {proposeAgreement,terminateAgreement} from '../agreements.js';
 
 test('a hostile border army buys limited local supply, while deeper isolation causes losses', () => {
   const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
@@ -72,6 +73,33 @@ test('a connected forward depot spends finite food on an oversized field army', 
   assert.equal(armyExpeditionSupply(state, army).status, 'partial');
   state.regions.find(region => region.id === 'narbo').owner = 'senate';
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+});
+
+test('a multi-theater land corridor consumes home food and distance-based transport funds', () => {
+  const state = newGame('caesar'), army = state.armies.find(unit => unit.id === 'xiii');
+  state.wars=[];state.relations['caesar:senate']=70;
+  assert.equal(proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok,true);
+  army.region = 'hispaniaS';
+  const quote = armyExpeditionSupply(state, army);
+  assert.deepEqual(quote.route, ['narbo', 'hispaniaN', 'hispaniaS']);
+  assert.equal(quote.status, 'land_supply');
+  assert.equal(quote.food, 2);
+  assert.equal(quote.treasury, 6);
+  for (const other of state.armies) if (other !== army)
+    other.expeditionSupply = {status: 'full', strainMonths: 0, year: state.year, month: state.month};
+  const before = {food: state.factions.caesar.food, treasury: state.factions.caesar.treasury};
+  advanceExpeditionSupply(state);
+  assert.equal(army.expeditionSupply.status, 'land_supply');
+  assert.equal(state.factions.caesar.food, before.food - quote.food);
+  assert.equal(state.factions.caesar.treasury, before.treasury - quote.treasury);
+  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))), true);
+  state.month++;
+  state.factions.caesar.food = 0;
+  assert.notEqual(armyExpeditionSupply(state, army).status, 'land_supply', 'passage alone cannot create rations');
+  assert.notEqual(armyExpeditionSupply(state, army).status, 'full');
+  const passage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('senate'));
+  assert.equal(terminateAgreement(state,passage.id,'senate',{mutual:true}).ok,true);
+  assert.equal(armyExpeditionSupply(state, army).status, 'cut_off', 'the foreign corridor is checked again each month');
 });
 
 test('a coastal expedition pays food and treasury for each month of sea supply', () => {

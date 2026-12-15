@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const browser=await chromium.launch({headless:true,...(process.env.SPQR_BROWSER_EXECUTABLE?{executablePath:process.env.SPQR_BROWSER_EXECUTABLE}:{}),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
-page.on('pageerror',error=>errors.push(error.message));
+page.on('pageerror',error=>{errors.push(error.message);console.error('EXPEDITION_PAGE_ERROR',error.stack||error.message)});
 const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
@@ -322,6 +322,25 @@ try{
  assert.equal(depleted.armies.find(unit=>unit.id==='xiii').expeditionSupply.status,'cut_off');
  assert.equal(depleted.markets.regions.italiaN.goods.provisions.stock,0);
  assert.equal(depleted.markets.regions.italiaN.goods.provisions.usedForMilitary,2);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
+  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+  state.wars=[];state.world.imperium={enabled:false};
+  state.factions.caesar.food=100;state.factions.caesar.treasury=100;
+  state.relations['caesar:senate']=70;
+  if(!proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok)throw Error('Hispanian passage fixture failed');
+  army.region='hispaniaS';
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ assert.match(await page.locator('#command-detail').innerText(),/Land supply .*Narbonensis.*Hispania Citerior.*Hispania Ulterior.*2 food and 6 treasury each month/s);
+ await page.locator('#map-mode').selectOption('expedition');
+ assert.match(await page.locator('#map-mode-details').innerText(),/Land supply route.*Narbonensis.*Hispania Citerior.*Hispania Ulterior.*2 food, 6 treasury\/month/s);
+ await page.locator('#advance').click();await page.locator('#save-slot').selectOption('3');await page.locator('#save').click();
+ const overland=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
+ assert.equal(overland.armies.find(unit=>unit.id==='xiii').expeditionSupply.status,'land_supply');
  assert.deepEqual(errors,[]);
- console.log('War Council routes, depot staging, guarded sea cargo and finite frontier purchases advance and retain their paid state across saves.');
+ console.log('War Council routes, depot staging, guarded sea cargo, paid land corridors and finite frontier purchases advance and retain their paid state across saves.');
 }finally{await browser.close()}

@@ -32,6 +32,29 @@ export function supplyNetwork(state, owner) {
   return connected;
 }
 
+// Passage makes a land route possible; it does not fill a field army's
+// ration bags. Find the shortest legal path to a real integrated home before
+// quoting the food and handling cost of each monthly dispatch.
+function landSupplyRoute(state, owner, destination) {
+  const places = new Map(state.regions.map(region => [region.id, region]));
+  const homes = new Set(state.regions.filter(region => region.owner === owner && region.administrativeStatus === 'integrated').map(region => region.id));
+  const queue = [[destination]], seen = new Set([destination]);
+  for (let index = 0; index < queue.length; index++) {
+    const path = queue[index], here = path[0];
+    if (homes.has(here)) return path;
+    for (const id of neighbors.get(here) || []) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const region = places.get(id);
+      if (!region) continue;
+      const access = militaryAccessStatus(state, owner, id, region.owner);
+      if (!access.allowed || ['war', 'unconfirmed', 'outpost_charter'].includes(access.basis)) continue;
+      queue.push([id, ...path]);
+    }
+  }
+  return null;
+}
+
 // Trace each sea leg back to a connected departure coast. Every intermediate
 // port must be held, able to carry its own garrison and guarded by a stationary
 // force. A shortest valid chain is chosen; missing guards cannot be bypassed
@@ -147,7 +170,16 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
   if (region.owner === army.owner && region.administrativeStatus === 'integrated' && localLoad <= capacity) return {status: 'full'};
   const depot = (region.localEntities || []).find(entity => entity.foothold?.owner === army.owner && entity.foothold.level >= 1 && entity.foothold.stockFood >= Math.max(1, Math.ceil(army.men / 5000)) && footholdConnected(state, entity.id, army.owner));
   if (connected.has(region.id)) {
-    if (localLoad <= capacity) return {status: 'full'};
+    // A controlled theater within its own carrying capacity can feed its
+    // garrison locally. A foreign passage treaty supplies no such food.
+    if (region.owner === army.owner && localLoad <= capacity) return {status: 'full'};
+    if (localLoad <= capacity) {
+      const route = landSupplyRoute(state, army.owner, region.id);
+      const food = Math.max(1, Math.ceil(army.men / 5000));
+      const treasury = route ? Math.max(1, route.length - 1) * 2 + food : 0;
+      if (route && faction.food >= food && faction.treasury >= treasury)
+        return {status: 'land_supply', route, food, treasury};
+    }
     if (depot) return {status: 'depot', entityId: depot.id, food: Math.max(1, Math.ceil(army.men / 5000))};
     const village = (region.localEntities || []).find(entity => entity.type === 'village' && villageFoodQuote(state, entity.id, army.owner).ok);
     if (village) return {status: 'village_support', entityId: village.id};
@@ -221,6 +253,9 @@ export function advanceExpeditionSupply(state) {
       const rations = state.markets.regions[army.region].goods.provisions;
       rations.stock -= assessment.food;
       rations.usedForMilitary = (rations.usedForMilitary || 0) + assessment.food;
+    } else if (status === 'land_supply') {
+      state.factions[army.owner].food -= assessment.food;
+      state.factions[army.owner].treasury -= assessment.treasury;
     } else if (status === 'partial' || status === 'cut_off') {
       army.morale = Math.max(20, army.morale - (status === 'cut_off' ? 4 : 2));
       const awaitingSeaCargo = status === 'partial' && assessment.status === 'maritime_supply' && army.seaSupplyCargo?.shipments.length;
