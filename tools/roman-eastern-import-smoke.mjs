@@ -20,15 +20,15 @@ try{
  });
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="east"]').click();
- assert.match(await page.locator('.inspector').innerText(),/Merchant cargo at port/);
+ assert.match(await page.locator('.inspector').innerText(),/Merchant cargo at port/i);
  assert.doesNotMatch(await page.locator('.inspector').innerText(),/Rival court may buy/);
  assert.equal(await page.locator('[data-east-buy="eastern-shipment:browser-import"]').count(),1);
  assert.equal(await page.locator('.top-stats').innerText().then(x=>x.includes('100')),true);
  await page.locator('[data-east-import-port="eastern-shipment:browser-import"]').selectOption('syria');
  await page.locator('[data-east-buy="eastern-shipment:browser-import"]').click();
  assert.equal(await page.locator('[data-east-buy="eastern-shipment:browser-import"]').count(),0);
- assert.match(await page.locator('.inspector').innerText(),/Purchases at your ports/);
- assert.match(await page.locator('.inspector').innerText(),/Silk.*paid 7 treasury/s);
+ assert.match(await page.locator('.inspector').innerText(),/Purchases at your ports/i);
+ assert.match(await page.locator('.inspector').innerText(),/Silk.*paid 7 treasury/is);
  await page.evaluate(()=>document.querySelector('#save').click());
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.factions.caesar.treasury,93);
@@ -37,7 +37,7 @@ try{
  const stock=saved.markets.regions.syria.goods.silk.stock;
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-slot="load"]').click();
  await page.locator('[data-tab="east"]').click();
- assert.match(await page.locator('.inspector').innerText(),/Purchases at your ports/);
+ assert.match(await page.locator('.inspector').innerText(),/Purchases at your ports/i);
  assert.equal(await page.locator('[data-east-buy="eastern-shipment:browser-import"]').count(),0);
  await page.locator('#lang').click();
  assert.match(await page.locator('.inspector').innerText(),/本方港口购入/);
@@ -51,7 +51,7 @@ try{
  await select.selectOption('achaia');
  assert.match(await select.innerText(),/total 9.*4 months/s);
  await page.locator(`[data-east-buy="${achaia}"]`).click();
- assert.match(await page.locator('.inspector').innerText(),/Your cargo in transit/);
+ assert.match(await page.locator('.inspector').innerText(),/Your cargo in transit/i);
  await page.evaluate(()=>document.querySelector('#save').click());
  const travelling=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(travelling.world.hanWorld.bridge.settled[achaia].status,'in_transit');
@@ -59,7 +59,7 @@ try{
  assert.deepEqual(travelling.world.hanWorld.bridge.settled[achaia].legs.map(leg=>leg.network),['campaign','campaign']);
  assert.equal(travelling.factions.caesar.treasury,84);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-slot="load"]').click();await page.locator('[data-tab="east"]').click();
- assert.match(await page.locator('.inspector').innerText(),/Your cargo in transit/);
+ assert.match(await page.locator('.inspector').innerText(),/Your cargo in transit/i);
  await page.locator('#step').click();
  await page.evaluate(()=>document.querySelector('#save').click());
  const atAnatolia=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
@@ -67,7 +67,7 @@ try{
  assert.equal(atAnatolia.world.hanWorld.bridge.settled[achaia].remaining,3);
  for(let i=0;i<3;i++)await page.locator('#step').click();
  await page.locator('[data-tab="east"]').click();
- assert.doesNotMatch(await page.locator('.inspector').innerText(),/Your cargo in transit/);
+ assert.doesNotMatch(await page.locator('.inspector').innerText(),/Your cargo in transit/i);
  await page.evaluate(()=>document.querySelector('#save').click());
  const arrived=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(arrived.world.hanWorld.bridge.settled[achaia].status,'delivered');
