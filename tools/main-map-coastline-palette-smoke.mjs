@@ -36,8 +36,8 @@ try{
    });
    assert.equal(state.sea,'.3');assert.ok(state.land>100000);assert.ok(state.areas>=121);assert.equal(state.coast,'1.6');
    assert.match(state.reliefAsset,/mediterranean-relief-ochre/);
-   assert.equal(state.relief,mode==='political'?'.63':'.55');
-   if(mode==='political'){assert.match(state.reliefFilter,/contrast\(1\.35\)/);assert.ok(state.wash.some(value=>Number(value)===.3))}
+   assert.equal(state.relief,mode==='political'?'.22':'.55');
+   if(mode==='political'){assert.match(state.reliefFilter,/contrast\(1\.05\)/);assert.ok(state.wash.some(value=>Number(value)===.3))}
    assert.match(state.title,language==='zh'?/作战地图/:/Grand campaign operational map/);
    const cartouche=await page.locator('.map-cartouche').evaluate(element=>({label:element.getAttribute('aria-label'),distance:element.querySelector('.map-distance b')?.textContent,width:element.querySelector('.map-distance i')?.getBoundingClientRect().width,declaredWidth:parseFloat(element.querySelector('.map-distance i')?.style.width),sea:!!element.querySelector('.map-key-sea'),land:!!element.querySelector('.map-key-land')}));
    assert.match(cartouche.label,language==='zh'?/北在上.*约\d+公里.*蓝色为海/:/north is up.*Approximate scale \d+ kilometres.*Blue is sea/);
