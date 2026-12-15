@@ -7,6 +7,7 @@ import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
 
 const COURIER_COST=2;
 const proposalDefinition=type=>type==='full_alliance'?{cost:0}:AGREEMENT_TYPES[type];
+const knownCommitment=(s,viewer,other,type)=>type==='full_alliance'?knownAlliance(s,viewer,other):recordedAgreement(s,viewer,other,type);
 const passageOverlaps=(prior,next,actor)=>Array.isArray(prior?.permittedTerritories)&&prior.permittedTerritories.length&&(!next?.permittedParty||['both',actor].includes(next.permittedParty))&&(!Array.isArray(next?.permittedTerritories)||prior.permittedTerritories.some(id=>next.permittedTerritories.includes(id)));
 function roll(letter,salt){let h=((letter.seed??0)^salt)>>>0;for(const c of `${letter.id}:${letter.sent.year}:${letter.sent.month}:${letter.actor}:${letter.target}`)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h^=h>>>16;h=Math.imul(h,0x7feb352d)>>>0;h^=h>>>15;h=Math.imul(h,0x846ca68b)>>>0;h^=h>>>16;return (h>>>0)/4294967296}
 
@@ -25,7 +26,7 @@ export function sendAgreementProposal(s,actor,target,type,{secret=false,access=n
  if(type!=='full_alliance'){const check=checkAgreement(s,actor,target,type,{evaluateRecipient:false,access,enemy,senderOnly:true,compensation});if(!check.ok)return check}
  if(type==='military_access'&&(s.world?.agreementLetters||[]).some(x=>x.actor===actor&&x.target===target&&x.type===type&&x.status==='refused'&&Number.isInteger(x.abandonedUntil)&&x.abandonedUntil>s.year*12+s.month&&passageOverlaps(x.access,access,actor)))return {ok:false,reason:'abandoned'};
  if(!(type==='full_alliance'?hasDiplomaticSeat(s,actor)&&hasDiplomaticSeat(s,target):s.regions.some(r=>r.owner===actor))||s.wars.some(w=>w.includes(actor)&&w.includes(target)))return {ok:false,reason:'unavailable'};
- if(type==='full_alliance'?knownAlliance(s,actor,target):recordedAgreement(s,actor,target,type))return {ok:false,reason:'existing'};
+ if(knownCommitment(s,actor,target,type))return {ok:false,reason:'existing'};
  s.world.agreementLetters||=[];if(s.world.agreementLetters.some(x=>x.actor===actor&&x.target===target&&x.status==='pending'))return {ok:false,reason:'pending'};
  if(f.treasury<COURIER_COST+def.cost+compensation)return {ok:false,reason:'treasury'};
  if(type==='neutrality'){const reason=neutralityOfferProblem(s,actor,target,enemy);if(reason)return {ok:false,reason}}
@@ -42,6 +43,7 @@ export function sendAgreementProposal(s,actor,target,type,{secret=false,access=n
 export function answerAgreementProposal(s,id,decision){
  const letter=(s.world?.agreementLetters||[]).find(x=>x.id===id&&x.status==='pending'&&x.phase==='awaiting_player'&&x.target===s.player);
  if(!letter||!['accept_agreement','refuse','ignore'].includes(decision))return {ok:false,reason:'unavailable'};
+ if(decision==='accept_agreement'&&knownCommitment(s,letter.target,letter.actor,letter.type))return {ok:false,reason:'existing'};
  if(decision==='accept_agreement'&&letter.type==='neutrality'&&neutralityOfferProblem(s,letter.actor,letter.target,letter.enemy,{recipientReview:true}))return {ok:false,reason:'neutrality_offer'};
  if(decision==='accept_agreement'&&neutralityConflicts(s,letter.target,letter.actor,letter.type,{provider:letter.actor}))return {ok:false,reason:'neutrality'};
  const outcome=decision==='accept_agreement'?'accepted':decision==='refuse'?'refused':'no_reply';
@@ -54,14 +56,14 @@ function ratify(s,letter,checkAlliance){
  const {actor,target,type}=letter,def=proposalDefinition(type),f=s.factions[actor],compensation=letter.compensation||0;
  if(!def)return false;
  if(!f||!(type==='full_alliance'?hasDiplomaticSeat(s,actor)&&hasDiplomaticSeat(s,target):s.regions.some(r=>r.owner===actor))||s.wars.some(w=>w.includes(actor)&&w.includes(target))||f.treasury<def.cost+compensation)return false;
- if(type==='full_alliance'?knownAlliance(s,actor,target):recordedAgreement(s,actor,target,type))return false;
+ if(knownCommitment(s,actor,target,type))return false;
  if(neutralityConflicts(s,actor,target,type,{provider:actor}))return false;
  if(type==='neutrality'&&(neutralityOfferProblem(s,actor,target,letter.enemy)||(s.world.warGenerations?.[[actor,letter.enemy].sort().join(':')]||0)!==(letter.warGeneration||0)))return false;
  const reference='agreement-letter:'+letter.id;let document;
  if(type==='full_alliance'){
   const pact=[actor,target,{...fullAllianceTerms(s),reference}],legal=checkAlliance(s,actor,target,{priorConsent:true});
   document={...treatyDocument(pact,'alliance'),paperSequence:letter.id};
-  if(legal)s.alliances.push(pact);
+  if(legal&&!s.alliances.some(p=>p[0]!==p[1]&&p.slice(0,2).includes(actor)&&p.slice(0,2).includes(target)))s.alliances.push(pact);
   rememberTreatyCopy(s,document,[actor],{source:'own_ratification'});
   rememberPoliticalEvent(s,actor,target,'negotiated_agreement',2);
  }else{
@@ -116,6 +118,11 @@ export function advanceAgreementProposals(s,{checkAlliance=()=>false,autoplayPla
   if(letter.phase==='outbound'){
    if(roll(letter,0x349a61f3)<.1){letter.sealed={outcome:'no_reply',year:s.year,month:s.month};letter.phase='return';letter.remaining=2;continue}
    if(!autoplayPlayer&&letter.target===s.player&&letter.actor!==s.player){letter.phase='awaiting_player';letter.remaining=6;continue}
+   // Two AI courts can send offers simultaneously. An AI recipient may
+   // prefer its own outgoing offer without learning how that offer fared.
+   if(letter.target<letter.actor&&s.world.agreementLetters.some(own=>own.actor===letter.target&&own.target===letter.actor&&own.type===letter.type&&own.status==='pending')){
+    letter.sealed={outcome:'refused',year:s.year,month:s.month};letter.phase='return';letter.remaining=2;continue;
+   }
    const result=letter.type==='full_alliance'?{ok:checkAlliance(s,letter.actor,letter.target,{recipientReview:true}),reason:'declined'}:checkAgreement(s,letter.actor,letter.target,letter.type,{recipientReview:true,credentials:letter.credentials,access:letter.access,enemy:letter.enemy,compensation:letter.compensation||0});
    const outcome=!result.ok?(result.reason==='declined'?'refused':'unavailable'):roll(letter,0x92f03d41)<.15?'refused':'accepted';
    letter.sealed={outcome,year:s.year,month:s.month};letter.phase='return';letter.remaining=2;continue;

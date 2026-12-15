@@ -15,6 +15,22 @@ export const COMMODITIES={
  papyrus:{name:['Papyrus','纸草'],unit:['100 rolls','百卷'],basePrice:5}
 };
 export const RATION_SOLDIER_MONTHS=6000;
+
+// Some legacy saves lack the next shipment number. Retained receipts and
+// contract installments may still refer to cargo removed from the live list.
+export function recoverShipmentSequence(markets,prefix){
+ let next=Number.isSafeInteger(markets.nextShipment)&&markets.nextShipment>0?markets.nextShipment:1;
+ const reserve=id=>{
+  if(typeof id!=='string'||!id.startsWith(prefix))return;
+  const number=Number(id.slice(prefix.length));
+  if(Number.isSafeInteger(number)&&number>=next&&number<Number.MAX_SAFE_INTEGER)next=number+1;
+ };
+ for(const shipment of markets.shipments)reserve(shipment.id);
+ for(const receipt of markets.transactions)reserve(receipt.shipment);
+ for(const contract of markets.supplyContracts)for(const id of contract.shipments||[])reserve(id);
+ markets.nextShipment=next;
+}
+
 const clamp=(n,low,high)=>Math.min(high,Math.max(low,n));
 export function marketPrice(market,good){
  const item=market?.goods?.[good],base=COMMODITIES[good]?.basePrice;
