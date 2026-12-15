@@ -28,6 +28,39 @@ try{
  assert.match(await page.locator('.territory-alert').innerText(),/失地警报/);
  await page.locator('#lang').click();assert.match(await page.locator('.territory-alert').innerText(),/Territory lost/);
  assert.equal(await page.locator('#advance').isDisabled(),false);
+
+ // A corrupted save can pass JSON parsing and only fail deeper diagnostics.
+ // Keep the current real campaign playable even when the candidate is a different nation.
+ const beforeInvalid=await page.locator('#campaignTitle').innerText();
+ await page.locator('#save').click();
+ await page.evaluate(()=>{
+  const key='spqr-han-save-browser',s=JSON.parse(localStorage.getItem(key));
+  s.player='zhizhi';s.regions.push(structuredClone(s.regions[0]));
+  localStorage.setItem(key,JSON.stringify(s));
+ });
+ await page.locator('#load').click();
+ assert.match(await page.locator('#message').innerText(),/current campaign was preserved/);
+ assert.equal(await page.locator('#campaignTitle').innerText(),beforeInvalid);
+ await page.locator('#advance').click();await page.locator('#save').click();
+ const recovered=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ assert.equal(recovered.player,'han');
+ assert.equal(new Set(recovered.regions.map(r=>r.id)).size,recovered.regions.length);
+ // Resolve the three-court scenario through the real monthly action and inspect its saved Chronicle.
+ await page.evaluate(async()=>{
+  const {newHanGame}=await import('/han/engine.js?v=world-main-merge-1');
+  const s=newHanGame('han',{seed:123});
+  s.armies=['han','huhanye','zhizhi'].map((owner,i)=>({
+   ...structuredClone(s.armies.find(a=>a.owner===owner)),
+   id:'audit-'+owner,region:'changan',men:i?25000:1500,morale:80,supply:100,move:null,forming:0
+  }));
+  s.wars=[['han','huhanye'],['han','zhizhi']];
+  localStorage.setItem('spqr-han-save-browser',JSON.stringify(s));
+ });
+ await page.locator('#load').click();await page.locator('#advance').click();await page.locator('#save').click();
+ const battle=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ const engagements=battle.log.filter(e=>e.kind==='war'&&e.region==='changan'&&e.parties?.includes('han'));
+ assert.equal(engagements.length,1);
+ assert.notEqual(battle.armies.find(a=>a.id==='audit-han')?.region,'changan');
  assert.deepEqual(errors,[]);
  console.log('Han defeat browser smoke passed: army collapse, final summary, frozen date, save/load, both languages and territory-loss alert.');
 }finally{await browser.close()}

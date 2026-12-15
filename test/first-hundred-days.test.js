@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,setTax,moveArmy} from '../engine.js';
 import {treeFor as romanFocuses,canStartFocus,startFocus as startRomanFocus} from '../national-focus.js';
-import {initializeExperience,recordExperience,setDirection,setGuide,tutorialStep,recommendations,objectives} from '../experience.js';
+import {initializeExperience,recordExperience,setDirection,setGuide,tutorialStep,replayLesson,recommendations,objectives} from '../experience.js';
 import {advanceMail,receivedMail,replyToLetter} from '../epistulae.js';
 import {newHanGame,tick as hanTick,loadHanSave,serialize} from '../han/engine.js';
 import {init as initHan,act as hanAction,lesson as hanLesson,recommendations as hanRecommendations,objectives as hanObjectives} from '../han/experience.js';
@@ -20,6 +20,7 @@ test('Caesar and Senate first eight lessons follow real campaign actions and sav
   assert.equal(tutorialStep(s).key,'army');
   const unit=s.armies.find(a=>a.id===(side==='senate'?'italy':'xiii'));
   recordExperience(s,'army',unit.id);assert.equal(tutorialStep(s).key,'supply');
+  setGuide(s,'pause');assert.equal(s.experience.guide.paused,true);recordExperience(s,'supply',unit.id);assert.equal(tutorialStep(s).key,'supply','paused actions must not finish lessons');setGuide(s,'resume');
   recordExperience(s,'supply',unit.id);assert.equal(tutorialStep(s).key,'order');
   const safe=side==='senate'?'roma':'narbo';assert.equal(moveArmy(s,unit.id,safe).ok,true);
   recordExperience(s,'order',safe);assert.equal(tutorialStep(s).key,'advance');
@@ -27,13 +28,16 @@ test('Caesar and Senate first eight lessons follow real campaign actions and sav
   recordExperience(s,'chronicle');assert.equal(tutorialStep(s).key,'tax');
   assert.equal(setTax(s,side,'low'),true);recordExperience(s,'tax','low');
   assert.equal(tutorialStep(s).key,'direction');
-  setDirection(s,'political');assert.equal(tutorialStep(s),null);
+  setDirection(s,'political');assert.equal(tutorialStep(s),null);assert.equal(s.experience.guide.running,false);assert.equal(s.experience.guide.skipped,false);
   for(let i=0;i<8&&!receivedMail(s).some(m=>m.id===opening.id);i++)tick(s);
   assert.ok(receivedMail(s).some(m=>m.id===opening.id));
   assert.equal(opening.courierRisk,0);assert.equal(opening.arrival,s.experience.started+1);
   assert.equal(replyToLetter(s,opening.id,'acknowledge',{}).ok,true);
-  setGuide(s,'pause');assert.equal(s.experience.guide.paused,true);
-  const saved=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(saved.experience.direction,'political');assert.equal(saved.experience.guide.paused,true);
+  setGuide(s,'pause');assert.equal(s.experience.guide.paused,false);
+  const saved=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(saved.experience.direction,'political');assert.equal(saved.experience.guide.running,false);assert.equal(saved.experience.guide.step,8);
+  setGuide(saved,'resume');assert.equal(saved.experience.guide.running,false,'a completed guide cannot be resumed');
+  const actions=JSON.stringify(saved.experience.actions);setGuide(saved,'restart');assert.equal(tutorialStep(saved).key,'territory');assert.equal(JSON.stringify(saved.experience.actions),actions,'restarting the guide must preserve campaign history');
+  saved.experience.presentation='veteran';saved.experience.guide.hints=false;assert.ok(replayLesson(saved,2));assert.equal(tutorialStep(saved).key,'supply');assert.equal(saved.experience.presentation,'beginner');assert.equal(saved.experience.guide.hints,true);
   assert.equal(objectives(saved).long[0],'Build a durable political settlement');
   assert.ok(recommendations(saved).every(x=>!JSON.stringify(x).includes('enemyStrength')));
  }
@@ -77,4 +81,9 @@ test('guidance recommends only startable national focuses and supports peaceful 
  setTax(s,'senate','low');recordExperience(s,'tax','low');
  for(let i=0;i<60;i++){const advice=recommendations(s);assert.ok(advice.length>=2);assert.ok(advice.every(r=>['mail','army','region','direction','government','chronicle','focus','time'].includes(r.target.kind)));tick(s);if(i===23)assert.ok(objectives(s).months>=24)}
  const saved=upgradeSave(JSON.parse(JSON.stringify(s)));assert.ok(saved.experience);assert.ok(objectives(saved).months>=60);assert.ok(saved.experience.milestones.some(m=>m.id==='three_years'));
+});
+
+test('a skipped or compact Roman tutorial can be reopened with its visible hints',()=>{
+ const s=newGame('caesar');initializeExperience(s,{guided:false,presentation:'veteran'});s.experience.guide.hints=false;
+ setGuide(s,'resume');assert.equal(tutorialStep(s).key,'territory');assert.equal(s.experience.presentation,'beginner');assert.equal(s.experience.guide.hints,true);
 });

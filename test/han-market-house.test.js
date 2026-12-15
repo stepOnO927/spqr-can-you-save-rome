@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newHanGame,loadHanSave,serialize} from '../han/engine.js?v=world-main-merge-1';
 import {activeEasternMarketHouse,advanceEasternMarkets,fundEasternMarketHouse,MARKET_HOUSE_COST,MARKET_HOUSE_MONTHS,placeEasternTrade,quoteEasternTrade} from '../han/markets.js?v=world-main-merge-1';
 import {createMarketMerchant} from '../han/field-identities.js';
-import {roll} from '../han/util.js?v=world-main-merge-1';
+import {roll,advanceDate,monthIndex,usesContinuousHanCalendar} from '../han/util.js?v=world-main-merge-1';
 
 function setup(){
  const s=newHanGame('han',{seed:113});s.tradeMarkets.embeddedRoman=true;
@@ -87,4 +87,24 @@ test('a market house guards the last leg only while its owner still serves the d
  assert.equal(shipment.status,'delivered');
  assert.equal(defected.tradeMarkets.shipments.find(x=>x.id===shipment.id).status,'lost');
  assert.equal(defected.tradeMarkets.marketHouseRent,0);
+});
+
+test('a pre-CE legacy merchant house keeps all 24 paid months when the calendar crosses 1 CE',()=>{
+ let {s,id}=setup();
+ s.tradeMarkets.embeddedRoman=false;delete s.calendar;
+ s.year=-1;s.month=12;
+ assert.equal(fundEasternMarketHouse(s,id,'changan').ok,true);
+ const deadline=s.tradeMarkets.marketHouses.changan.expiresAt;
+ s=loadHanSave(serialize(s));
+ assert.equal(usesContinuousHanCalendar(s),true);
+ assert.equal(s.tradeMarkets.marketHouses.changan.expiresAt,deadline);
+ const before=monthIndex(s);
+ for(let i=1;i<MARKET_HOUSE_MONTHS;i++){
+  advanceDate(s);
+  assert.equal(monthIndex(s),before+i);
+  assert.equal(activeEasternMarketHouse(s,'changan','han')?.merchantId,id);
+ }
+ advanceDate(s);
+ assert.equal(monthIndex(s),deadline);
+ assert.equal(activeEasternMarketHouse(s,'changan','han'),null);
 });

@@ -67,7 +67,7 @@ import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-m
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo} from './expedition-supply.js';
-import {advanceVillages,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject} from './local-villages.js';
+import {advanceVillages,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands} from './local-villages.js';
 import {planRoutes} from './route-planner.js';
 import {titleAssetQuote,settleTitleByTreaty} from './peace-titles.js';
 import {advanceLocalResistance} from './local-resistance.js';
@@ -487,7 +487,7 @@ export function recruit(s,regionId,owner=s.player){
   // A delivered horse batch can equip one hundred mounted scouts in a new
   // Han force. Infantry recruitment remains available without horse stock.
   const horses=owner==='han'?s.markets?.regions?.[regionId]?.goods?.horses:null;
-  if(horses?.stock>=1){horses.stock--;army.mounted=100}
+  if(horses?.stock>=1){horses.stock--;horses.usedForRecruitment=(horses.usedForRecruitment||0)+1;army.mounted=100}
   assignFictionalFieldCommander(s,army);s.armies.push(army);
   r.loyalty=Math.max(0,r.loyalty-3);
   if(owner===s.player)log(s,`New forces were raised in ${r.name[0]}.${roman?' One local weapons batch equipped the levy.':''}${army.mounted?' A horse batch equipped 100 mounted scouts.':''}`,`在${r.name[1]}征召了新军队。${roman?'已消耗本地一批兵器。':''}${army.mounted?'一批马匹装备了100名骑乘侦察兵。':''}`);
@@ -1479,6 +1479,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
     try{aiTurn(s,owner,{autoplayPlayer});if(owner!=='rebels'){aiInnovation(s,owner);aiCivilization(s,owner)}}finally{if(hadDifficulty)s.difficulty=originalDifficulty;else delete s.difficulty}
   }
   advanceMarketDiplomacy(s,{autoplayPlayer});advanceMarketAI(s,{autoplayPlayer});observeDiplomacy(s);
+  reconcileCityHinterlands(s);
   warLetters(s,warsBefore);
   advanceRomanDefeat(s);if(!s.defeat){advanceRomanVictory(s);advancePeacefulSettlement(s)}
   advanceHanWorld(s);

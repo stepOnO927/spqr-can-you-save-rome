@@ -11,7 +11,7 @@ import {initIntel,initProtectorate,advanceFrontier,atWar,relation,setRelation,ac
 import {initSilk,advanceSilk} from './silk-road.js?v=world-main-merge-1';
 import {advanceFocus,focusState} from './focus.js?v=world-main-merge-1';
 import {PRESETS,marchMonths,routeBetween,supplyFor,resolveBattle,templateStats,cultureOf,recruit,recruitQuote,neighbours} from './military.js?v=world-main-merge-1';
-import {roll,clamp,log,advanceDate,monthIndex} from './util.js?v=world-main-merge-1';
+import {roll,clamp,log,advanceDate,monthIndex,usesContinuousHanCalendar} from './util.js?v=world-main-merge-1';
 import {initialize as initializeAmbition,advance as advanceAmbition} from './ambitions.js?v=world-main-merge-1';
 import {initializeEasternMarkets,advanceEasternMarkets} from './markets.js?v=world-main-merge-1';
 import {agriculturalProduction,grainProvisionFactor} from '../war-economy.js?v=world-main-merge-1';
@@ -47,7 +47,7 @@ const OPENING_ARMIES=[
 export function newHanGame(player='han',{scenario='historical',difficulty='standard',seed=null,start='roman'}={}){
  if(player!==null&&!PLAYABLE.includes(player))throw new Error('Unplayable faction '+player);
  const startYear=start==='roman'?-49:START.year,startMonth=start==='roman'?1:START.month;
- const s={dlc:DLC_ID,version:SAVE_VERSION,scenario,difficulty,player,seed:seed??(Date.now()%2147483647),year:startYear,month:startMonth,startMode:start,scheduled:[],
+ const s={dlc:DLC_ID,version:SAVE_VERSION,calendar:'continuous',scenario,difficulty,player,seed:seed??(Date.now()%2147483647),year:startYear,month:startMonth,startMode:start,scheduled:[],
   regions:REGIONS.map(r=>({...r,name:[...r.name]})),factions:{},armies:[],persons:{},genealogy:{},
   throne:{orthodox:null,lastOrthodox:'liu-xun',occupant:null,regent:null,deFacto:null,heir:null,puppet:null,claimants:[],deposed:[],support:{},history:[],dynasty:{id:'han',name:['Han','汉'],orthodox:true,founder:'liu-bang'},restorations:0,usurpations:0,displaced:false},
   relations:{},treaties:[],wars:[],proposals:[],pendingRequests:[],coalitions:[],focus:{},templates:{},log:[],taxLevel:'normal',militaryRecord:0,crises:[],stats:{provenAudits:0,battlesWon:0,startMonth:0},finalized:null,noArmyWarMonths:0,territorylessMonths:0};
@@ -190,7 +190,10 @@ function battles(s){
    const A=owners[i],B=owners[j];if(!atWar(s,A,B))continue;
    const region=s.regions.find(r=>r.id===rid);
    const defender=region.owner===B?B:region.owner===A?A:B,attacker=defender===A?B:A;
-   const att=here.filter(a=>a.owner===attacker&&a.men>0),def=here.filter(a=>a.owner===defender&&a.men>0);if(!att.length||!def.length)continue;
+   // A previous clash in this theater may have forced some of these armies to retreat.
+   const present=a=>a.region===rid&&a.men>0&&!a.move;
+   const att=here.filter(a=>a.owner===attacker&&present(a)),def=here.filter(a=>a.owner===defender&&present(a));
+   if(!att.length||!def.length)continue;
    const retreats=new Map([...att,...def].map(x=>[x.id,neighbourFor(s,x)]));
    const result=resolveBattle(s,att,def,rid,{skill:skill(s),rand:()=>roll(s,'battle'+rid+A+B),canRetreat:x=>!!retreats.get(x.id)});
    const winner=result.outcome==='attacker_won'||result.outcome==='defender_withdrew'?attacker:defender;
@@ -209,11 +212,14 @@ function neighbourFor(s,a){const opts=s.regions.filter(r=>routeBetween(a.region,
 function sieges(s){
  for(const r of s.regions){
   const occupiers=s.armies.filter(a=>a.region===r.id&&a.men>0&&!a.move&&r.owner&&a.owner!==r.owner&&atWar(s,a.owner,r.owner));
-  const defenders=s.armies.filter(a=>a.region===r.id&&a.owner===r.owner&&a.men>0);
+  const defenders=s.armies.filter(a=>a.region===r.id&&a.owner===r.owner&&a.men>0&&!a.move);
   if(!occupiers.length||defenders.length){r.siege=null;continue}
-  const siegeSkill=occupiers.reduce((x,a)=>x+templateStats(a.template).siege*a.men/1000,0);
+  // Keep an existing besieger in charge while its own forces are present.
+  // Other courts at war with the owner do not contribute siege power automatically.
+  const besieger=occupiers.some(a=>a.owner===r.siege?.by)?r.siege.by:occupiers[0].owner;
+  const siegeSkill=occupiers.filter(a=>a.owner===besieger).reduce((x,a)=>x+templateStats(a.template).siege*a.men/1000,0);
   const need=Math.max(1,Math.round(1+r.fort*1.5-siegeSkill*0.15));
-  r.siege=r.siege&&r.siege.by===occupiers[0].owner?{...r.siege,months:r.siege.months+1,need}:{by:occupiers[0].owner,months:1,need};
+  r.siege=r.siege&&r.siege.by===besieger?{...r.siege,months:r.siege.months+1,need}:{by:besieger,months:1,need};
   if(r.siege.months>=need){
    const prev=r.owner,taker=r.siege.by;r.owner=taker;r.loyalty=30;r.siege=null;
    if(OASIS.includes(prev)&&taker==='han'){for(const o of OASIS){const st=s.protectorate.oasis[o];st.concern=clamp(st.concern+20);st.han=clamp(st.han-8)}log(s,['Direct annexation of an oasis alarms every Western Regions ruler.','直接吞并城郭之国，令西域诸王震恐。'],{kind:'frontier'})}
@@ -237,7 +243,7 @@ function aiCourtCandidate(s,office){
 }
 function lives(s){
  for(const p of Object.values(s.persons).filter(p=>p.alive&&(p.birth!=null||p.simulatedAge!=null)&&!p.scheduledDeath)){
-  const age=p.birth!=null?yearsBetween(p.birth,s.year,s.tradeMarkets?.embeddedRoman):p.simulatedAge+s.year-p.ageBaseYear;
+  const age=p.birth!=null?yearsBetween(p.birth,s.year,usesContinuousHanCalendar(s)):p.simulatedAge+s.year-p.ageBaseYear;
   if(roll(s,'death'+p.id)<mortality(age,p.health??60)){
    p.alive=false;p.death=s.year;p.deathMonth=s.month;
    if(p.office&&s.court){s.court.offices[p.office]=null;p.office=null}
@@ -247,8 +253,8 @@ function lives(s){
   }
  }
  // births to the reigning emperor and his consorts (simulated, not historical)
- const e=s.throne.orthodox;if(e){const ep=s.persons[e],age=yearsBetween(ep.birth,s.year,s.tradeMarkets?.embeddedRoman);
-  const consort=Object.values(s.persons).find(p=>p.alive&&p.sex==='f'&&(p.spouse||[]).includes(e)&&yearsBetween(p.birth,s.year,s.tradeMarkets?.embeddedRoman)<42);
+ const e=s.throne.orthodox;if(e){const ep=s.persons[e],age=yearsBetween(ep.birth,s.year,usesContinuousHanCalendar(s));
+  const consort=Object.values(s.persons).find(p=>p.alive&&p.sex==='f'&&(p.spouse||[]).includes(e)&&yearsBetween(p.birth,s.year,usesContinuousHanCalendar(s))<42);
   if(consort&&age>=16&&age<=55&&roll(s,'birth'+e)<0.012){
    const sex=roll(s,'sex'+e)<0.5?'m':'f',given=GIVEN[Math.floor(roll(s,'gn'+e)*GIVEN.length)];
    const id=`sim-liu-${monthIndex(s)}-${Math.floor(roll(s,'id'+e)*1e6)}`;
@@ -344,6 +350,10 @@ export function serialize(s){return JSON.stringify(s)}
 export function loadHanSave(raw){
  const s=typeof raw==='string'?JSON.parse(raw):raw;
  if(!s||s.dlc!==DLC_ID)throw new Error('Not a Mandate of Heaven save');
+ // Before the boundary, legacy year numbers and all absolute month indices
+ // already match the continuous calendar. Positive legacy saves keep their
+ // saved dates and economic deadlines without shifting anything by a year.
+ if(!['continuous','legacy'].includes(s.calendar))s.calendar=s.tradeMarkets?.embeddedRoman||s.year<=0?'continuous':'legacy';
  // canonical historical birth records always come from the static record
  for(const p of PEOPLE){const rec=s.genealogy[p.id];if(rec&&(rec.father!==p.father||rec.birthSurname!==p.birthSurname||rec.sex!==p.sex||rec.birth!==p.birth)){delete s.genealogy[p.id];recordBirth(s,{id:p.id,father:p.father,mother:p.mother,birthSurname:p.birthSurname,birth:p.birth,sex:p.sex})}
   if(s.persons[p.id]){const person=s.persons[p.id];person.birthSurname=p.birthSurname;
