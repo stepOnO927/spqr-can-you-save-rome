@@ -110,6 +110,8 @@ try{
   assert.match(ideaLinks['tech-armenian-highland-provisioning'],/Crassus/);
   assert.match(ideaLinks['tech-galatian-auxiliary-muster'],/Civil_Wars\/3A/);
   assert.match(ideaText('philosophical-patronage'),/Philosophical and Scholarly Patronage[\s\S]*Cost of each national idea research project −3¤/);
+  assert.match(ideaText('harbor-regulation'),/route security \+8 points \(maximum 100\)[\s\S]*policy costs continue while routes are closed, lack vessels or have no demand/);
+  assert.match(ideaText('state-supported-trade'),/route security \+10 points \(maximum 100\)[\s\S]*policy costs continue while routes are closed, lack vessels or have no demand/);
   assert.match(ideaLinks['tech-philosophical-patronage'],/attalus\.org\/cicero\/atticus4\.html/);
   console.log('Phase XIV: idea card audit complete; starting research');
   assert.equal(await page.locator('[data-research="legion-training"]').isDisabled(),false);

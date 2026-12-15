@@ -68,8 +68,15 @@ test('trade security policies protect the destination buyer and stack within the
  assert.equal(sail(['harbor-regulation','state-supported-trade'],false,false,12),100,'security cannot exceed the stated cap');
  assert.equal(sail([],true),base,'the seller cannot grant the buyer its own route protection');
  assert.equal(sail(['harbor-regulation'],false,true),harbor,'a saved policy keeps its actual effect');
+ const paused=structuredClone(opening),paid=structuredClone(paused);
+ paused.naval.routes.find(route=>route.id==='egypt-italy').pausedBy.push('senate');
+ paid.naval.routes.find(route=>route.id==='egypt-italy').pausedBy.push('senate');
+ for(const id of ['harbor-regulation','state-supported-trade']){const d=paid.development.senate;d.knownIdeas.push(id);d.slots[id==='harbor-regulation'?'government':'economy'][0]=id}
+ assert.equal(nationalBudget(paid,'senate').projectedNet,nationalBudget(paused,'senate').projectedNet-3,'route closure must not waive monthly policy costs');
  assert.match(developmentPanel(opening,'en','idea'),/Merchant shipment into an owned port: route security \+8 points \(maximum 100\)/);
  assert.match(developmentPanel(opening,'zh','idea'),/驶往己方港口的商船：航线安全值 \+10 点（最高 100）/);
+ assert.match(developmentPanel(opening,'en','idea'),/policy costs continue while routes are closed, lack vessels or have no demand/);
+ assert.match(developmentPanel(opening,'zh','idea'),/航线停用、无船或无需求时仍照常支付政策费用/);
 });
 
 test('navigation trouble delays a real merchant delivery without losing cargo or double charging',()=>{
