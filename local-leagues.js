@@ -20,8 +20,8 @@ function spend(s,id,amount){
 }
 function grant(s,id,amount){const site=entity(s,id);if(!site)return;if(playableCity(s,id)){s.factions[id].treasury+=amount;site.treasury=s.factions[id].treasury}else site.treasury+=amount}
 export const localLeagueEntity=(s,id)=>entity(s,id);
-const plausible=e=>!!e&&['city_state','microstate','tribe'].includes(e.type)&&(e.procedural||e.historical)&&Number.isInteger(e.strategy)&&Number.isInteger(e.population);
-function autonomous(s,id){const e=entity(s,id);return plausible(e)&&e.controller===id&&e.legalSovereign===id&&!e.overlord}
+export const potentialLocalLeagueMember=e=>!!e&&['city_state','microstate','tribe'].includes(e.type)&&(e.procedural||e.historical)&&Number.isInteger(e.strategy)&&Number.isInteger(e.population);
+function autonomous(s,id){const e=entity(s,id);return potentialLocalLeagueMember(e)&&e.controller===id&&e.legalSovereign===id&&!e.overlord}
 export function eligibleLocalLeagueMember(s,id){return autonomous(s,id)&&!entity(s,id).siege}
 function reachable(s,a,b,planning=false){
  const x=entity(s,a),y=entity(s,b);if(!x||!y||!adjacent(x.theater,y.theater)||atWar(s,a,b))return false;
@@ -33,7 +33,7 @@ function reachable(s,a,b,planning=false){
 }
 export function localLeagueCandidates(s,founder,{knownOnly=false}={}){
  const e=entity(s,founder);if(!e||e.type!=='city_state'||!eligibleLocalLeagueMember(s,founder))return [];
- return entities(s).filter(peer=>peer.id!==founder&&plausible(peer)&&(peer.theater!==e.theater||eligibleLocalLeagueMember(s,peer.id))&&reachable(s,founder,peer.id,true)&&relation(s,founder,peer.id)>=-20&&(!knownOnly||(playableCity(s,founder)?localDiscoveryLevel(s,founder,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified:localCourtKnowsPeer(s,founder,peer))));
+ return entities(s).filter(peer=>peer.id!==founder&&potentialLocalLeagueMember(peer)&&(peer.theater!==e.theater||eligibleLocalLeagueMember(s,peer.id))&&reachable(s,founder,peer.id,true)&&relation(s,founder,peer.id)>=-20&&(!knownOnly||(playableCity(s,founder)?localDiscoveryLevel(s,founder,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified:localCourtKnowsPeer(s,founder,peer))));
 }
 const hash=value=>{let n=2166136261;for(const char of value)n=Math.imul(n^char.charCodeAt(0),16777619)>>>0;return n/4294967296};
 function courierLost(s,offer,member,leg){return hash(`${offer.courierSeed??s.seed??0}:${offer.id}:${member}:${leg}`)<.08}

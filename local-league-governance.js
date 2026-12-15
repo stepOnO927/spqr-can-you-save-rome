@@ -1,7 +1,8 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {localCourtKnowsPeer,localDiscoveryLevel,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
-import {eligibleLocalLeagueMember,localLeagueEntity,leaveLocalLeague} from './local-leagues.js';
+import {reportedControl,observeLocalCourtControl} from './control-intelligence.js?v=world-main-merge-1';
+import {potentialLocalLeagueMember,eligibleLocalLeagueMember,localLeagueEntity,leaveLocalLeague} from './local-leagues.js';
 
 const now=s=>s.year*12+s.month;
 const date=s=>({year:s.year,month:s.month});
@@ -10,9 +11,14 @@ const league=(s,id)=>s.world?.localLeagues?.find(x=>x.id===id&&x.status==='activ
 const relation=(s,a,b)=>s.relations?.[[a,b].sort().join(':')]??0;
 const war=(s,a,b)=>(s.wars||[]).some(pair=>pair.includes(a)&&pair.includes(b));
 const adjacent=(a,b)=>a===b||ROUTES.some(([x,y])=>x===a&&y===b||x===b&&y===a);
-function route(s,a,b){
+function route(s,a,b,planning=false){
  const x=localLeagueEntity(s,a),y=localLeagueEntity(s,b);
- return !!x&&!!y&&adjacent(x.theater,y.theater)&&!war(s,a,b)&&[x.theater,y.theater].every(theater=>nonMilitaryAccessStatus(s,a,theater,undefined,'diplomatic').allowed&&nonMilitaryAccessStatus(s,b,theater,undefined,'diplomatic').allowed);
+ if(!x||!y||!adjacent(x.theater,y.theater)||war(s,a,b))return false;
+ if(planning)return [x.theater,y.theater].every(theater=>{
+  const owner=theater===x.theater?s.regions.find(region=>region.id===theater)?.owner:reportedControl(s,a,theater)?.owner??null;
+  return nonMilitaryAccessStatus(s,a,theater,owner,'diplomatic').allowed;
+ });
+ return [x.theater,y.theater].every(theater=>nonMilitaryAccessStatus(s,a,theater,undefined,'diplomatic').allowed&&nonMilitaryAccessStatus(s,b,theater,undefined,'diplomatic').allowed);
 }
 function balance(s,id){return s.localCampaign?.id===id&&s.player===id?s.factions[id]?.treasury:localLeagueEntity(s,id)?.treasury}
 function pay(s,id,amount){const site=localLeagueEntity(s,id);if(!site||balance(s,id)<amount)return false;if(s.localCampaign?.id===id&&s.player===id){s.factions[id].treasury-=amount;site.treasury=s.factions[id].treasury}else site.treasury-=amount;return true}
@@ -22,13 +28,18 @@ const lost=(item,leg)=>hash(`${item.courierSeed}:${item.id}:${leg}`)<.08;
 
 export function eligibleLocalLeagueAdmissionTargets(s,id,sponsor,{knownOnly=false}={}){
  const c=league(s,id);if(!c||!c.members.includes(sponsor)||c.members.length>=5)return [];
- return sites(s).filter(site=>!c.members.includes(site.id)&&eligibleLocalLeagueMember(s,site.id)&&balance(s,site.id)>=2&&!(s.world.localLeagues||[]).some(other=>other.status==='active'&&other.members.includes(site.id))&&route(s,sponsor,site.id)&&relation(s,c.leader,site.id)>=-10&&(!knownOnly||(sponsor===s.player?localDiscoveryLevel(s,sponsor,site.id)>=LOCAL_DISCOVERY_LEVELS.identified:localCourtKnowsPeer(s,sponsor,site))));
+ const origin=localLeagueEntity(s,sponsor);
+ if(!origin)return [];
+ return sites(s).filter(site=>!c.members.includes(site.id)&&potentialLocalLeagueMember(site)&&(site.theater!==origin.theater||eligibleLocalLeagueMember(s,site.id))&&route(s,sponsor,site.id,true)&&relation(s,sponsor,site.id)>=-10&&(!knownOnly||(sponsor===s.player?localDiscoveryLevel(s,sponsor,site.id)>=LOCAL_DISCOVERY_LEVELS.identified:localCourtKnowsPeer(s,sponsor,site))));
+}
+function canAdmitNow(s,c,sponsor,target){
+ return !!c&&!c.members.includes(target)&&c.members.length<5&&eligibleLocalLeagueMember(s,target)&&balance(s,target)>=2&&!(s.world.localLeagues||[]).some(other=>other.status==='active'&&other.members.includes(target))&&route(s,sponsor,target)&&relation(s,c.leader,target)>=-10;
 }
 export function proposeLocalLeagueMotion(s,id,sponsor,kind,target,{dues=null}={}){
  const c=league(s,id);s.world.localLeagueMotions||=[];s.world.localLeagueAdmissions||=[];
  if(!c||!c.members.includes(sponsor)||!['admission','expulsion','leadership','dissolution','dues','renewal'].includes(kind))return {ok:false,reason:'membership'};
  if(s.world.localLeagueMotions.some(m=>m.leagueId===id&&m.status==='voting'))return {ok:false,reason:'pending'};
- if(kind==='admission'&&!eligibleLocalLeagueAdmissionTargets(s,id,sponsor,{knownOnly:sponsor===s.player}).some(site=>site.id===target))return {ok:false,reason:'target'};
+ if(kind==='admission'&&!eligibleLocalLeagueAdmissionTargets(s,id,sponsor,{knownOnly:true}).some(site=>site.id===target))return {ok:false,reason:'target'};
  if(kind==='expulsion'&&(target===sponsor||!c.members.includes(target)))return {ok:false,reason:'target'};
  if(kind==='leadership'&&(!c.members.includes(target)||target===c.leader))return {ok:false,reason:'target'};
  if(kind==='dissolution'&&target!==sponsor)return {ok:false,reason:'target'};
@@ -45,7 +56,7 @@ export function voteLocalLeagueMotion(s,id,voter,choice){
 }
 function aiVote(s,c,m,voter){
  if(m.kind==='expulsion'&&m.target===voter)return 'no';
- if(m.kind==='admission')return relation(s,voter,m.target)>=-10&&c.cohesion>=50&&balance(s,m.target)>=2?'yes':'no';
+ if(m.kind==='admission')return relation(s,voter,m.target)>=-10&&c.cohesion>=50?'yes':'no';
  if(m.kind==='leadership')return relation(s,voter,m.target)-relation(s,voter,c.leader)+(c.cohesion<45?15:0)>=10?'yes':'no';
  if(m.kind==='expulsion')return relation(s,voter,m.target)<-25&&c.cohesion<55?'yes':'no';
  if(m.kind==='dues')return m.dues<c.charter.quarterlyDues?balance(s,voter)<10||c.duesArrears[voter]>0||c.reserve>=18?'yes':'no':balance(s,voter)>=m.dues*3+4&&c.reserve<12?'yes':'no';
@@ -95,13 +106,16 @@ export function advanceLocalLeagueAdmissions(s){
   const c=league(s,item.leagueId);
   if(item.phase==='outbound'){
    if(!c||c.members.length>=5||c.members.includes(item.target)||lost(item,'outbound')){item.status='no_reply';item.ended=date(s);continue}
-   if(route(s,item.sponsor,item.target))recordLocalDiscovery(s,item.target,item.sponsor,3,'league_envoy');
+   if(!route(s,item.sponsor,item.target)||!eligibleLocalLeagueMember(s,item.target)){item.status='no_reply';item.ended=date(s);continue}
+   recordLocalDiscovery(s,item.target,item.sponsor,3,'league_envoy');
    if(item.humanRecipient){item.phase='awaiting_decision';item.arrivedAt=now(s)}
-   else{item.reply=eligibleLocalLeagueAdmissionTargets(s,c.id,item.sponsor).some(site=>site.id===item.target)&&relation(s,item.target,c.leader)>=10?'accepted':'refused';item.phase='return';item.remaining=2}
+   else{item.reply=canAdmitNow(s,c,item.sponsor,item.target)&&relation(s,item.target,c.leader)>=10?'accepted':'refused';item.phase='return';item.remaining=2}
    continue;
   }
-  if(!c||lost(item,'return')){item.status='no_reply';item.ended=date(s);continue}
-  if(item.reply!=='accepted'||!eligibleLocalLeagueAdmissionTargets(s,c.id,item.sponsor).some(site=>site.id===item.target)||!pay(s,item.target,2)){item.status=item.reply==='refused'?'refused':'lapsed';item.ended=date(s);continue}
+  if(item.reply==='no_reply'){item.status='no_reply';item.ended=date(s);continue}
+  if(!c||lost(item,'return')||!route(s,item.sponsor,item.target)||!eligibleLocalLeagueMember(s,item.target)){item.status='no_reply';item.ended=date(s);continue}
+  if(['accepted','refused'].includes(item.reply))observeLocalCourtControl(s,localLeagueEntity(s,item.sponsor),localLeagueEntity(s,item.target).theater,'league_admission_reply');
+  if(item.reply!=='accepted'||!canAdmitNow(s,c,item.sponsor,item.target)||!pay(s,item.target,2)){item.status=item.reply==='refused'?'refused':'lapsed';item.ended=date(s);continue}
   const target=localLeagueEntity(s,item.target);
   c.members.push(target.id);c.memberNames[target.id]=[...target.name];c.memberTheaters[target.id]=target.theater;c.financialCommitments[target.id]=2;c.duesArrears[target.id]=0;c.reserve=Math.min(100,c.reserve+2);c.admissions.push({member:target.id,status:'accepted',year:s.year,month:s.month,motionId:item.motionId});c.cohesion=Math.min(100,c.cohesion+2);
   // A completed admission shares the new member's identity with every
