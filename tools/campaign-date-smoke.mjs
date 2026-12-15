@@ -18,7 +18,7 @@ try{
  await page.evaluate(async()=>{
   const {newHanGame,serialize,SAVE_KEY}=await import('/han/engine.js?v=world-main-merge-1');
   const s=newHanGame('han');s.year=-1;s.month=12;
-  s.log.push({year:-1,month:12,text:['Calendar test entry','历法测试记录']});
+  s.log.push({year:-1,month:12,text:['Calendar test entry','历法测试记录'],kind:'warning',faction:'han'});
   localStorage.setItem(SAVE_KEY('browser'),serialize(s));
  });
  await page.locator('#load').click();
