@@ -93,7 +93,6 @@ body.han-campaign .spqr-version{left:auto;right:8px;bottom:6px;background:transp
   body.han-campaign #title{font-size:14px;letter-spacing:.1em}
   body.han-campaign #title::before{width:24px;height:24px;font-size:14px}
   body.han-campaign main{display:flex;flex-direction:column;height:auto}
-  body.han-campaign #map{height:56vh}
   body.han-campaign aside h2{position:static}
   body.han-campaign aside{max-height:65vh;padding-bottom:var(--iv-4)}
   body.han-campaign button,body.han-campaign select{min-height:44px}
