@@ -4,8 +4,10 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {newGrandGame} from '../engine.js';
 
-const root=resolve(import.meta.dirname,'..');
+const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const scenarios=[
+ {name:'mesopotamia',faction:'parthia',army:'parthiaarmy',from:'t119',to:'syria',bridgeSite:'t119',english:'Antioch',chinese:'安条克',riverEn:'Tigris and Euphrates',riverZh:'底格里斯河与幼发拉底河',without:5,withBridge:4,double:true},
+ {name:'tigris',faction:'parthia',army:'parthiaarmy',from:'parthia',to:'t119',bridgeSite:'t119',english:'Arbela',chinese:'阿尔贝拉',riverEn:'Tigris',riverZh:'底格里斯河',without:2,withBridge:1},
  {name:'sicoris',faction:'caesar',army:'xiii',from:'t060',to:'t052',bridgeSite:'t052',english:'Ilerda',chinese:'伊莱尔达',riverEn:'Sicoris',riverZh:'西科里斯河',without:2,withBridge:1},
  {name:'ebro',faction:'senate',army:'italy',from:'hispaniaN',to:'t055',bridgeSite:'hispaniaN',english:'Saguntum',chinese:'萨贡图姆',riverEn:'Ebro',riverZh:'埃布罗河',without:3,withBridge:2},
  {name:'rhone',faction:'senate',army:'italy',from:'t045',to:'t047',bridgeSite:'t045',english:'Vienna',chinese:'维恩纳',riverEn:'Rhône',riverZh:'罗讷河',without:3,withBridge:2},
@@ -13,11 +15,12 @@ const scenarios=[
 ];
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
- for(const width of [1440,390])for(const scenario of scenarios)for(const bridge of [false,true]){
+ for(const width of [1440,390])for(const scenario of scenarios)for(const bridge of (scenario.double?[0,1,2]:[0,1])){
+  if(process.env.SPQR_RIVER_CASE&&scenario.name!==process.env.SPQR_RIVER_CASE)continue;
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[],missing=[];
   page.on('pageerror',error=>errors.push(error.message));
-  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
-  await page.route('http://spqr.test/**',async route=>{
+  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
+  if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
    const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
    if(!file.startsWith(root+sep))return route.abort();
    const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
@@ -27,19 +30,20 @@ try{
   unit.region=scenario.from;
   for(const id of [scenario.from,scenario.to])game.regions.find(site=>site.id===id).owner=scenario.faction;
   if(bridge)game.regions.find(site=>site.id===scenario.bridgeSite).buildings.push('bridge');
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
-  await page.locator('#start-overlay').waitFor({state:'visible'});
+  if(bridge===2)game.regions.find(site=>site.id===scenario.to).buildings.push('bridge');
+  await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+  await page.locator('#start-overlay').waitFor({state:'visible',timeout:90000});
   await page.locator('#upload-save-file').setInputFiles({name:`${scenario.name}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(game))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   await page.locator(`[data-army="${scenario.army}"]`).first().evaluate(element=>element.click());
   await page.locator('#lab-orders select').selectOption(scenario.to);
-  const months=bridge?scenario.withBridge:scenario.without;
+  const months=scenario.double?scenario.without-bridge:bridge?scenario.withBridge:scenario.without;
   const routeText=await page.locator('.route-breakdown').innerText();
   assert.ok(routeText.includes(`${scenario.english} · ${months} ${months===1?'month':'months'}`),`${scenario.name} bridge=${bridge}: ${routeText}`);
-  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`River crossing (${scenario.riverEn}): a bridge at either end can remove up to 1 month of delay`));
+  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`River crossing (${scenario.riverEn}): ${scenario.double?'crossing delay '+(2-bridge):bridge?'bridged, no crossing delay':'a bridge at either end can remove up to 1 month of delay'}`));
   await page.locator('#language').click();
   assert.ok((await page.locator('.route-breakdown').innerText()).includes(`${scenario.chinese} · ${months}月`));
-  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`河道渡口（${scenario.riverZh}）：两端建桥可减少最多1个月延误`));
+  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`河道渡口（${scenario.riverZh}）：${scenario.double?'渡河延误 '+(2-bridge)+' 个月':bridge?'已有桥梁，渡河不再延误':'两端建桥可减少最多1个月延误'}`));
   await page.locator('#lab-orders button').click();
   assert.ok((await page.locator('#command-detail').innerText()).includes(scenario.chinese));
   if(scenario.name==='ebro'&&!bridge){

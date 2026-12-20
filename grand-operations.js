@@ -21,7 +21,12 @@ export function embarkationBlock(s,unit,destination,isWar){
  if(!ready.length&&docked.length)return {ok:false,reason:'transport-fleet',required:unit.men,available:0};
  return {ok:false,reason:'transport-capacity',required:unit.men,available};
 }
-export function edgeMonths(edge,destination,origin=null,fieldMarch=0){const base=edge.sea?2:1,travel=Math.max(0,Math.floor((edge.distance||0)/(edge.sea?270:180))),terrain=destination.terrain==='hills'||destination.terrain==='forest'?1:0,pass=edge.pass?1:0,road=!edge.sea&&(edge.road||origin?.buildings?.includes('road')||destination.buildings?.includes('road'))?1:0,bridge=!edge.sea&&edge.river&&(origin?.buildings?.includes('bridge')||destination.buildings?.includes('bridge')),river=!edge.sea&&edge.river&&!bridge?1:0,shipyard=edge.sea&&origin?Math.min(1,localBuildingEffects(origin).seaSpeed||0):0;return Math.max(1,base+travel+terrain+pass+river-road-shipyard-(edge.sea?0:Math.min(1,fieldMarch)))}
+function riverDelay(edge,destination,origin){
+ if(edge.sea||!edge.river)return 0;
+ const bridges=[origin,destination].filter(site=>site?.buildings?.includes('bridge')).length;
+ return Math.max(0,(edge.riverCount||1)-bridges);
+}
+export function edgeMonths(edge,destination,origin=null,fieldMarch=0){const base=edge.sea?2:1,travel=Math.max(0,Math.floor((edge.distance||0)/(edge.sea?270:180))),terrain=destination.terrain==='hills'||destination.terrain==='forest'?1:0,pass=edge.pass?1:0,road=!edge.sea&&(edge.road||origin?.buildings?.includes('road')||destination.buildings?.includes('road'))?1:0,river=riverDelay(edge,destination,origin),shipyard=edge.sea&&origin?Math.min(1,localBuildingEffects(origin).seaSpeed||0):0;return Math.max(1,base+travel+terrain+pass+river-road-shipyard-(edge.sea?0:Math.min(1,fieldMarch)))}
 export function grandRoute(s,unit,destination,isWar){
  const regions=byId(s),start=unit.region;if(!regions[start]||!regions[destination])return null;
  const fieldMarch=activeEffects(s,unit.owner).march||0;
@@ -43,7 +48,7 @@ export function grandRoute(s,unit,destination,isWar){
   }
  }
  if(!finalKey||!previous.has(finalKey))return null;
- const path=[];let nodeKey=finalKey;while(nodeKey!==startKey){const entry=previous.get(nodeKey),node=nodeKey.split('|')[0],from=entry.from.split('|')[0];path.unshift({id:node,sea:entry.edge.sea,months:edgeMonths(entry.edge,regions[node],regions[from],fieldMarch),distance:entry.edge.distance,road:entry.edge.road,river:entry.edge.river,riverName:entry.edge.riverName,mountain:entry.edge.mountain,pass:entry.edge.pass,...(entry.edge.ancientRiverApproach?{ancientRiverApproach:entry.edge.ancientRiverApproach}:{})});nodeKey=entry.from}
+ const path=[];let nodeKey=finalKey;while(nodeKey!==startKey){const entry=previous.get(nodeKey),node=nodeKey.split('|')[0],from=entry.from.split('|')[0];path.unshift({id:node,sea:entry.edge.sea,months:edgeMonths(entry.edge,regions[node],regions[from],fieldMarch),distance:entry.edge.distance,road:entry.edge.road,river:entry.edge.river,riverName:entry.edge.riverName,...(entry.edge.river?{riverCount:entry.edge.riverCount||1,riverDelay:riverDelay(entry.edge,regions[node],regions[from])}:{}),mountain:entry.edge.mountain,pass:entry.edge.pass,...(entry.edge.ancientRiverApproach?{ancientRiverApproach:entry.edge.ancientRiverApproach}:{})});nodeKey=entry.from}
  const seaLegs=path.filter(step=>step.sea).length;
  return {path,months:path.reduce((n,x)=>n+x.months,0),sea:seaLegs>0,seaLegs,transportCost:seaLegs*8,supplyConcern:path.some(x=>regions[x.id].supply<7),hostile:path.some(x=>regions[x.id].owner!==unit.owner)};
 }
