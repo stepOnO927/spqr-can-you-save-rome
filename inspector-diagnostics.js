@@ -2,7 +2,7 @@ import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
-import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan} from './expedition-supply.js';
+import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
 import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
 import {validLocalGuideMissions} from './local-guides.js';
@@ -41,6 +41,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
   if(!validSeaSupplyCargo(s,a))add('warning','invalid-sea-supply-cargo',`armies[${i}].seaSupplyCargo`,String(a?.id));
   if(!validLandSupplyCargo(s,a))add('warning','invalid-land-supply-cargo',`armies[${i}].landSupplyCargo`,String(a?.id));
   if(!validSeaSupplyPlan(a))add('warning','invalid-sea-supply-plan',`armies[${i}].seaSupplyPlan`,String(a?.id));
+  if(!validLandSupplyPlan(a))add('warning','invalid-land-supply-plan',`armies[${i}].landSupplyPlan`,String(a?.id));
   if(a.expedition){const order=a.expedition;if(!Array.isArray(order.nodes)||order.nodes.length<2||order.nodes.some(id=>!regionIds.has(id))||order.nodes.at(-1)!==order.destination||!Number.isInteger(order.nextIndex)||order.nextIndex<1||order.nextIndex>=order.nodes.length||!['active','paused','cancelled','completed'].includes(order.status)||order.stagingStops!==undefined&&(!Array.isArray(order.stagingStops)||new Set(order.stagingStops).size!==order.stagingStops.length||order.stagingStops.some(id=>!order.nodes.slice(1,-1).includes(id))))add('warning','invalid-expedition-order',`armies[${i}].expedition`,String(order.destination));if(order.localObjectiveId){const goal=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>entity.id===order.localObjectiveId);if(!goal||!['roman_town','city_state','tribe','microstate','strongman','village'].includes(goal.type)||goal.theater!==order.destination)add('warning','invalid-expedition-objective',`armies[${i}].expedition.localObjectiveId`,String(order.localObjectiveId))}}
   if(a.expedition?.stagingAutoLoad!==undefined){
     const order=a.expedition,stops=order.stagingAutoLoad;
