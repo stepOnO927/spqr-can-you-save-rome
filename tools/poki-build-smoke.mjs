@@ -45,7 +45,17 @@ try{
  await p.locator('#begin').tap();
  await p.waitForFunction(()=>window._pokiEvents?.includes('start'));
  assert.deepEqual(await p.evaluate(()=>_pokiEvents.slice(0,2)),['load','start'],'Han SDK lifecycle');
- await p.locator('#map path.territory[data-region="changan"]').tap({timeout:5000});
+ // At phone scale the capital marker can cover the centre of its own polygon.
+ const capital=p.locator('#map path.territory[data-region="changan"]');
+ await capital.scrollIntoViewIfNeeded();
+ const markerAtCentre=await capital.evaluate(path=>{
+  const box=path.getBoundingClientRect();
+  const hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+  return !!hit?.matches('.seat-g[data-region="changan"] .seat.capital');
+ });
+ const target=markerAtCentre?p.locator('#map .seat-g[data-region="changan"] .seat.capital'):capital;
+ await target.tap({timeout:5000});
+ await p.locator('#map path.territory.selected[data-region="changan"]').waitFor({timeout:5000});
  assert.ok((await p.locator('#inspector').textContent()).trim().length>20);
  assert.deepEqual(errors,[]);
  entryBytes.han=bytes.reduce((a,b)=>a+b,0)-entryBytes.roman-entryBytes.atlas;
