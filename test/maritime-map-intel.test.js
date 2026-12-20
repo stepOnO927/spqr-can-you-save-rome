@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame} from '../engine.js';
-import {portZone} from '../naval.js';
+import {portZone,orderFleet,reportedHostileFleets,maritimeReportAge} from '../naval.js';
 import {maritimeMapIntel} from '../map-lab/maritime-map-intel.js';
 
 test('maritime map shows observed hazards, own logistics and port closure without leaking hidden pirates',()=>{
@@ -35,4 +35,32 @@ test('trade lanes and danger status use only current player ports and their date
  assert.ok(data.hazards.some(item=>item.zone==='adriatic'));
  state.month+=4;
  assert.equal(maritimeMapIntel(state,'senate').routes.find(item=>item.id===route.id)?.status,'unknown');
+});
+
+test('fleet sightings, pursuit and sea hazards age without a fictitious year zero',()=>{
+ const s=newGrandGame('senate');
+ s.year=1;s.month=1;
+ const ship=s.naval.fleets.find(f=>f.owner==='senate');
+ const sighting={owner:'caesar',zone:'adriatic',year:-1,month:12};
+ s.naval.intel.senate={recent:sighting,future:{...sighting,year:1,month:2},bad:{...sighting,year:0}};
+ assert.equal(maritimeReportAge(s,sighting),1);
+ assert.deepEqual(reportedHostileFleets(s,'senate').map(x=>x.id),['recent']);
+ assert.ok(orderFleet(s,'senate',ship.id,'pursue','recent').ok);
+ ship.order=null;
+ const raid={kind:'pirate-raid',owner:'senate',zone:'adriatic',year:-1,month:12};
+ s.naval.reports=[{...raid,month:11},raid];
+ const route=s.naval.routes.find(r=>r.id==='egypt-italy');
+ route.last={buyer:'senate',seller:'egypt',reason:'piracy',zone:'adriatic',year:-1,month:10};
+ const info=()=>maritimeMapIntel(s,'senate');
+ assert.equal(info().hazards[0].month,12);
+ assert.equal(info().routes.find(r=>r.id===route.id).status,'piracy');
+ s.month=3;
+ assert.equal(orderFleet(s,'senate',ship.id,'pursue','recent').reason,'intelligence');
+ assert.ok(reportedHostileFleets(s,'senate').some(r=>r.id==='recent'));
+ assert.equal(info().routes.find(r=>r.id===route.id).status,'unknown');
+ assert.equal(info().hazards.length,1);
+ s.month=4;
+ assert.equal(info().hazards.length,0);
+ s.month=5;
+ assert.ok(!reportedHostileFleets(s,'senate').some(r=>r.id==='recent'));
 });

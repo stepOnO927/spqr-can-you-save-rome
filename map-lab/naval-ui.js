@@ -1,5 +1,5 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261213';
+import {maritimeReportAge,SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261213';
 import {grandSeaDestinations} from '../grand-map-data.js?v=20261215j';
 import {adjacent,previewMarch} from '../engine.js?v=20261213';
 import {CHARACTER_CATALOG} from '../characters.js';
@@ -153,7 +153,7 @@ const options=(items,zh)=>items.map(([id,label])=>`<option value="${esc(id)}">${
 function targetOptions(s,owner,kind,zh,origin=null){
  const controller=id=>s.regions.find(r=>r.id===id)?.owner;
  const hostile=id=>s.wars.some(w=>w.includes(owner)&&w.includes(controller(id)));
- if(kind==='pursue')return reportedHostileFleets(s,owner).filter(r=>s.year*12+s.month-(r.year*12+r.month)<=2).map(r=>[r.id,[`${n(FACTIONS[r.owner]?.short||[r.owner,r.owner],false)} · ${n(zone(r.zone)?.name,false)} · ${campaignDate(r.year,r.month,false)} · ${estimatedShips(r,false)}`,`${n(FACTIONS[r.owner]?.short||[r.owner,r.owner],true)} · ${n(zone(r.zone)?.name,true)} · ${campaignDate(r.year,r.month,true)} · ${estimatedShips(r,true)}`]]);
+ if(kind==='pursue')return reportedHostileFleets(s,owner).filter(r=>maritimeReportAge(s,r)<=2).map(r=>[r.id,[`${n(FACTIONS[r.owner]?.short||[r.owner,r.owner],false)} · ${n(zone(r.zone)?.name,false)} · ${campaignDate(r.year,r.month,false)} · ${estimatedShips(r,false)}`,`${n(FACTIONS[r.owner]?.short||[r.owner,r.owner],true)} · ${n(zone(r.zone)?.name,true)} · ${campaignDate(r.year,r.month,true)} · ${estimatedShips(r,true)}`]]);
  if(kind==='supply')return s.regions.filter(r=>r.port&&r.owner===owner&&r.id!==origin).map(r=>[r.id,r.name]);
  if(['return','blockade'].includes(kind))return s.regions.filter(r=>r.port&&(kind==='return'?r.owner===owner:hostile(r.id))).map(r=>[r.id,r.name]);
  if(['escort','raid','freight'].includes(kind))return s.naval.routes.filter(r=>kind==='freight'?[r.from,r.to].some(id=>controller(id)===owner):kind==='escort'?[r.from,r.to].some(id=>controller(id)===owner):[r.from,r.to].every(id=>controller(id)!==owner)&&(hostile(r.from)||hostile(r.to))).map(r=>{

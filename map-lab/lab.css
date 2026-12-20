@@ -231,3 +231,8 @@ body.grand-campaign.atlas-focus .grand-site:is(:hover,:focus-visible):before{con
 #map-initializing span{display:block;color:#d8bc80;font:700 10px Manrope,Arial,sans-serif;letter-spacing:2px}
 #map-initializing strong{display:block;margin-top:12px;font:700 21px/1.35 'Cormorant Garamond','Noto Serif SC',Georgia,serif}
 #map-initializing p{margin:12px 0 0;color:#eadfc8;font:12px/1.5 Manrope,'Microsoft YaHei',sans-serif}
+
+.sea-contacts{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;width:max-content;max-width:136px;pointer-events:none}
+.sea-contacts>button{position:static;pointer-events:auto;white-space:nowrap;min-height:26px;border-radius:5px}
+.sea-contacts>.maritime-alert{min-width:27px;border-radius:50%}
+.sea-contacts>button:focus-visible{outline:2px solid #fff4c9;outline-offset:1px}

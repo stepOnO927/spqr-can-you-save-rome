@@ -8,6 +8,11 @@ import {portZone} from '../naval.js';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const state=newGrandGame('senate'),own=state.naval.fleets.find(fleet=>fleet.owner==='senate'),enemy=state.naval.fleets.find(fleet=>fleet.owner==='caesar');
+state.naval.intel.senate={
+ sightingA:{owner:'caesar',zone:'adriatic',year:state.year,month:state.month},
+ sightingB:{owner:'caesar',zone:'adriatic',year:state.year-1,month:12},
+ stale:{owner:'caesar',zone:'adriatic',year:state.year-1,month:1}
+};
 own.order={kind:'supply',targetPort:'italiaS',cargo:12,path:[]};
 enemy.port=null;enemy.zone=portZone('italiaS');enemy.order={kind:'blockade',targetPort:'italiaS',path:[]};
 state.naval.reports.push({kind:'pirate-raid',owner:'senate',zone:'adriatic',year:state.year,month:state.month},{kind:'pirate-raid',owner:'caesar',zone:'eastern',year:state.year,month:state.month});
@@ -33,8 +38,38 @@ try{
  assert.equal(await page.locator('.sea-zone').filter({hasText:'Bay of Biscay'}).count(),1);
  assert.equal(await page.locator('.sea-zone').filter({hasText:'Iberian Atlantic and Gibraltar'}).count(),1);
  assert.equal(await page.locator('.physical-label-sea:not([hidden])').count(),0,'physical sea names should not repeat operational sea-zone labels');
- await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getSource('naval-lanes')?._data?.features?.length>0},null,{timeout:10000});
- const lanes=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src),layers=map.getStyle().layers;return {aboveSea:layers.findIndex(layer=>layer.id==='naval-lanes')>layers.findIndex(layer=>layer.id==='sea-final'),features:map.getSource('naval-lanes')._data.features}});
+ await page.waitForFunction(async()=>{
+  const {map}=await import(document.querySelector('script[type="module"]').src);
+  const source=map.getSource('naval-lanes');
+  if(!source||!map.isSourceLoaded('naval-lanes'))return false;
+  return (await source.getData()).features.length>0&&map.queryRenderedFeatures({layers:['naval-lanes']}).length>0;
+ },null,{timeout:30000});
+ const lanes=await page.evaluate(async()=>{
+  const {map}=await import(document.querySelector('script[type="module"]').src),layers=map.getStyle().layers;
+  return {aboveSea:layers.findIndex(layer=>layer.id==='naval-lanes')>layers.findIndex(layer=>layer.id==='sea-final'),
+   features:(await map.getSource('naval-lanes').getData()).features};
+ });
+ const checkBadges=async()=>{
+  const group=page.locator('.sea-contacts[data-zone="adriatic"]');
+  assert.equal(await group.locator('.reported').count(),2,'only recent hostile reports belong on the map');
+  assert.ok(await group.locator('.fleet-map-marker:not(.reported)').count());
+  const boxes=await group.locator('button').evaluateAll(elements=>elements.map(el=>el.getBoundingClientRect().toJSON()));
+  assert.ok(boxes.length>=5);
+  for(const [i,a] of boxes.entries()){
+   assert.ok(a.width>0&&a.height>0);
+   for(const b of boxes.slice(i+1))assert.ok(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,'sea contacts overlap');
+  }
+ };
+ await checkBadges();
+ if(!process.env.SPQR_MARITIME_ROUTE_FOCUS){
+  await page.waitForFunction(()=>{
+   const buttons=[...document.querySelectorAll('.sea-contacts[data-zone="adriatic"] button')];
+   return buttons.length>=5&&buttons.every(el=>{
+    const b=el.getBoundingClientRect();
+    return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===el;
+   });
+  },null,{timeout:12000});
+ }
  assert.equal(lanes.aboveSea,true,'trade lanes must be painted above the sea fill');
  assert.ok(lanes.features.length>0);
  assert.ok(lanes.features.every(feature=>feature.geometry.coordinates.length>2||feature.geometry.type==='MultiLineString'),'trade lanes follow a routed water polyline');
@@ -47,6 +82,7 @@ try{
  if(process.env.SPQR_MARITIME_ROUTE_FOCUS){await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[12.4,39],zoom:6.2})});await page.waitForFunction(()=>document.querySelector('#map-charting')?.hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99,null,{timeout:20000})}
  if(process.env.SPQR_MARITIME_SCREENSHOT)await page.screenshot({path:process.env.SPQR_MARITIME_SCREENSHOT});
  await page.locator('#language').click();
+ await checkBadges();
  assert.equal(await page.locator('.sea-zone').filter({hasText:'比斯开湾'}).count(),1);
  assert.equal(await page.locator('.sea-zone').filter({hasText:'伊比利亚大西洋与直布罗陀海峡'}).count(),1);
  assert.match(await page.locator('.legend').innerText(),/有日期的危险报告/);

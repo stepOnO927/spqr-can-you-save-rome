@@ -1,0 +1,9 @@
+# Maritime contacts and dated intelligence
+
+On the Standard Senate map a supply badge overlapped the friendly fleet counter. Every hostile report in the same sea zone had identical offsets. Hazards were displaced by the number of hazards across the entire map. Each sea zone now has a wrapping group of individually selectable contacts above its name. Port facilities and blockade badges remain at their ports. The navy button on narrow screens pans to the first friendly fleet when entering maritime mode. Section changes preserve the camera.
+
+The English and Chinese browser fixture in tools/maritime-map-smoke.mjs includes an Adriatic squadron, two current sightings, one stale sighting, a convoy and a piracy warning. At 1440 and 390 pixels it checks marker separation, a click target at each of the five expected centers on entry, hidden foreign hazards, 15 operational sea zones and restoration of political mode. The route test checks public GeoJSON data and actual rendered map features. An initial read of the private source field briefly returned an empty array. A diagnostic rerun found 12 route features and visible lines, so the original failure did not establish a persistent route outage.
+
+The calendar now measures report ages without a year zero. December 1 BCE to January 1 CE is one month. Reports dated in the future or on invalid dates do not authorize pursuit. Sighting display, pursuit, merchant risk and pirate activity retain separate existing expiration windows. Duplicate hazard reports for one zone and kind now use the newest known date.
+
+The 202 tests in test/naval.test.js and test/maritime-map-intel.test.js passed, including a calendar-boundary order and expiration check. The browser fixture checks one crowded zone and two viewport widths. Overlap between different zones at extreme zoom and the full set of human campaign strategies remain outside this check.

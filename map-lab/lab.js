@@ -459,7 +459,20 @@ function showNaval(section='fleets'){
  const handle=(action,id,value,target)=>{if(['fleets','yards','trade','reports','intelligence','jobs'].includes(action)){showNaval(action);return {ok:true}}let result;if(action==='order')result=orderFleet(state,state.player,id,value,target);else if(action==='merge')result=mergeFleets(state,state.player,id,value);else if(action==='reserve')result=reserveFleet(state,state.player,id);else if(action==='mobilize')result=mobilizeFleet(state,state.player,id);else if(action==='tactic')result=setFleetTactic(state,state.player,id,value);else if(action==='ransom')result=ransomFleetCommander(state,state.player,id);else if(action==='appoint')result=appointFleet(state,state.player,id,value);else if(action==='dismiss')result=dismissFleetCommander(state,state.player,id);else if(action==='appoint-job')result=appointNavalJob(state,state.player,id,value||null,target);else if(action==='dismiss-job')result=dismissNavalJob(state,state.player,id,value||null);else if(action==='build')result=queueShip(state,state.player,id,value);else if(action==='cancel-build')result=cancelShipConstruction(state,state.player,id);else if(action==='transport')result=moveArmy(state,id,value);else if(action==='support')result=supportPirates(state,state.player,id);else if(action==='wagon')result=dispatchWagonSupply(state,state.player,id,value);else if(action==='toggle-trade')result=toggleTradeRoute(state,state.player,id);else if(action==='settle-dispute')result=settleMerchantDispute(state,state.player,id);if(result?.ok){renderArmies();renderHud()}return result};
  renderNavalPanel({state,lang,root:document.querySelector('#command-detail'),section,onAction:handle,onPort:id=>{const r=region(state,id);if(r){map.flyTo({center:namedPoints[id],zoom:6});showRegion(r)}}});
 }
-navalButton.onclick=()=>showNaval();
+navalButton.onclick=()=>{
+ const enter=currentMapMode!=='maritime';
+ showNaval();
+ // A phone's bottom sheet obscures the default Italian map center. Pan only
+ // on entry, and leave player navigation alone on later panel changes.
+ if(!enter||innerWidth>600)return;
+ const ship=state.naval?.fleets.find(f=>f.owner===state.player&&Object.values(f.ships).some(Boolean));
+ const zone=ship&&SEA_ZONES.find(z=>z.id===ship.zone);
+ if(!zone)return;
+ const viewport=map.getContainer().getBoundingClientRect();
+ const panel=document.querySelector('#command-detail').getBoundingClientRect();
+ const y=Math.max(140,Math.min(viewport.height*.4,(panel.top-viewport.top)*.58));
+ map.easeTo({center:zone.point,offset:[0,y-viewport.height/2],duration:300});
+};
 const characterUI=createCharacterUI({getState:()=>state,getLanguage:()=>lang,inspect,onShowCharacter:id=>{activeInfo={type:"character",id};activeArmy=null;activeBattle=null;activeFaction=null;clearReach()},onGovernmentChanged:()=>{renderHud();showFaction(state.player)},onStateChanged:()=>renderHud()});
 function marker(element,coordinates,anchor='center',offset=[0,0]){return new maplibregl.Marker({element,anchor,offset}).setLngLat(coordinates).addTo(map)}
 function refreshGrandSiteElement(element,site){const owner=region(state,site.id)?.owner,name=historicalSiteName(site.id,state.year,lang,site.site);element.textContent=name;element.style.setProperty('--site-accent',identity(owner).map);element.title=document.body.classList.contains('atlas-focus')?name:name+' · '+n(FACTIONS[owner]?.short||['Unknown','未知']);element.setAttribute('aria-label',element.title)}
@@ -609,11 +622,28 @@ function renderMaritime(){
   maritimeMarkers.push(marker(el,point,anchor,offset));
  };
  for(const zone of SEA_ZONES){const el=document.createElement('button');el.className='sea-zone';el.textContent=n(zone.name);el.title=lang==='zh'?'海上作战区；航行按相邻海域逐月推进。':'Sea zone; fleets cross connected waters each month.';el.onclick=event=>{event.stopPropagation();map.flyTo({center:zone.point,zoom:6});showNaval('intelligence')};maritimeMarkers.push(marker(el,zone.point))}
- const counts={};for(const fleet of state.naval.fleets.filter(item=>item.owner===state.player&&Object.values(item.ships).some(Boolean))){
-  const stack=counts[fleet.zone]||0;counts[fleet.zone]=stack+1;
-  addBadge('fleet-map-marker',`⚓ ${Object.values(fleet.ships).reduce((sum,count)=>sum+count,0)}`,n(fleet.name),zonePoint(fleet.zone),'fleets','bottom',[stack*43,-18]);
+ // Lay out operational badges together so reports never cover a friendly count.
+ const groups=new Map();
+ const zoneBadge=(zone,className,label,title,section)=>{
+  if(!zonePoint(zone))return;
+  let group=groups.get(zone);
+  if(!group){
+   group=document.createElement('div');group.className='sea-contacts';group.dataset.zone=zone;
+   groups.set(zone,group);
+  }
+  const button=document.createElement('button');
+  button.className=className;button.textContent=label;button.title=title;
+  button.setAttribute('aria-label',title);
+  button.onclick=event=>{event.stopPropagation();showNaval(section)};
+  group.append(button);
+ };
+ for(const fleet of state.naval.fleets.filter(item=>item.owner===state.player&&Object.values(item.ships).some(Boolean))){
+  const count=Object.values(fleet.ships).reduce((sum,value)=>sum+value,0);
+  zoneBadge(fleet.zone,'fleet-map-marker','⚓ '+count,n(fleet.name)+' · '+count+(lang==='zh'?' 艘':' ships'),'fleets');
  }
- for(const sighting of reportedHostileFleets(state,state.player))addBadge('fleet-map-marker reported','? ⚓',`${campaignDate(sighting.year,sighting.month,lang)} · ${lang==='zh'?'敌舰旧目击':'Enemy fleet sighting'}`,zonePoint(sighting.zone),'intelligence','bottom',[58,-20]);
+ for(const sighting of reportedHostileFleets(state,state.player)){
+  zoneBadge(sighting.zone,'fleet-map-marker reported','? ⚓',campaignDate(sighting.year,sighting.month,lang)+' · '+(lang==='zh'?'敌舰目击记录':'Enemy fleet sighting'),'intelligence');
+ }
  const facilityNames={'shipyard':['Shipyard','造船厂'],'dockyard':['Dockyard','修船坞'],'naval-depot':['Naval depot','海军补给站'],'coastal-fort':['Coastal fort','海岸工事'],warehouse:['Warehouse','仓库'],'naval-training':['Naval training','海军训练场']};
  for(const port of intel.ports){
   const place=state.regions.find(region=>region.id===port.id),point=namedPoints[port.id];
@@ -624,8 +654,9 @@ function renderMaritime(){
   const place=state.regions.find(region=>region.id===blockade.port);
   if(place)addBadge('maritime-alert blockade','⊘',`${n(place.name)} · ${blockade.active?(lang==='zh'?'己方封锁生效':'Friendly blockade in force'):(lang==='zh'?'己方封锁命令尚未生效':'Friendly blockade not yet effective')}`,namedPoints[blockade.port],'fleets','top',[-23,23]);
  }
- intel.convoys.forEach((convoy,index)=>addBadge('maritime-alert convoy','▰',`${lang==='zh'?'己方海上补给':'Friendly maritime supply'} · ${convoy.cargo} ${lang==='zh'?'粮':'food'}`,zonePoint(convoy.zone),'reports','bottom',[-22-index*18,-28]));
- intel.hazards.forEach((hazard,index)=>addBadge('maritime-alert hazard','⚠',`${campaignDate(hazard.year,hazard.month,lang)} · ${hazard.kind==='raid'?(lang==='zh'?'商路遇袭报告':'Trade raid report'):(lang==='zh'?'海盗活动报告':'Piracy report')}`,zonePoint(hazard.zone),'reports','bottom',[90+index*18,-20]));
+ for(const convoy of intel.convoys)zoneBadge(convoy.zone,'maritime-alert convoy','▰',(lang==='zh'?'己方海上补给':'Friendly maritime supply')+' · '+convoy.cargo+(lang==='zh'?' 粮':' food'),'reports');
+ for(const hazard of intel.hazards)zoneBadge(hazard.zone,'maritime-alert hazard','⚠',campaignDate(hazard.year,hazard.month,lang)+' · '+(hazard.kind==='raid'?(lang==='zh'?'商路遇袭报告':'Trade raid report'):(lang==='zh'?'海盗活动报告':'Piracy report')),'reports');
+ for(const [zone,group] of groups)maritimeMarkers.push(marker(group,zonePoint(zone),'bottom',[0,-16]));
 }
 function armyDisplayPoint(unit){
  if(unit.owner!==state.player||!unit.move?.sea)return namedPoints[unit.region];

@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Maritime map.** [Sea-zone marker layout, mobile camera and cross-era report ages](docs/maritime-contact-layout.md). The Adriatic five-contact check passed at desktop and phone widths. Wider zoom and long-war human review remain open.
+
 - **AI wartime discharge.** [Rear-area safeguards and 24 matched campaign executions](docs/ai-wartime-payroll.md). The AI now uses the emergency release order in severe stress. All three seven-levy Caesar openings still ended in territorial collapse. Human wartime balance remains open.
 
 - **Recovery after arrears.** [Civic relief, emergency discharge and 24 paired ten-year campaigns](docs/civic-relief-recovery.md). Both treasury and stability finished positive in four of twelve discharge-enabled runs. Long-war human balance and AI discharge strategy remain open.
