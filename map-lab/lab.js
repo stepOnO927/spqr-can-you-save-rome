@@ -1,3 +1,4 @@
+import {installGuides,scenarioGuides,territoryChoices,territoryLayers} from './territory-interaction.js';
 import {isDeliveredReport,storedCorrespondentName} from '../person-knowledge.js?v=world-main-merge-1';
 import {sendAgreementProposal} from '../agreement-negotiations.js?v=world-main-merge-1';
 import {localStore as localStorage,sessionStore as sessionStorage} from '../safe-storage.js';
@@ -108,6 +109,7 @@ import {receivedMail,unreadCount} from '../epistulae.js?v=world-main-merge-1';
 
 const received=receiveHandoff(sessionStorage,'atlas',candidate=>prepareRomanSave(candidate,upgradeSave));
 let state = received || newGame();
+let guideRegions;
 const indexedCampaignDate=(index,language)=>{const year=Math.floor((index-1)/12);return campaignDate(index-year*12,year,language)};
 const identity=id=>factionIdentity(id,state),factionMark=(id,variant='insignia')=>renderFactionMark(id,variant,state);
 analytics.setContext({campaign:state.scenario||'roman',civilization:state.player,difficulty:state.difficulty||'standard'});
@@ -300,6 +302,10 @@ function renderTradeDetails(container){
 }
 function updateControl(){const selectedOrganization=knownOrganizations(state,state.player).find(x=>x.id===currentOrganizationId&&x.status==='active'),frontiers=currentMapMode==='frontier'?frontierEntries(state,state.player):[],discoveries=currentMapMode==='exploration'?explorationEntries(state,state.player):[];
  updateTheaterBadges();
+ const guides=map.getSource('contextAreas');
+ if(guides&&guideRegions!==state.regions){
+  guides.setData(scenarioGuides(state.regions));guideRegions=state.regions;
+ }
  if(!map.getLayer('control'))return;
  const pairs=[];for(const f of historical.features){const ids=f.properties.regions||[];if(!ids.length)continue;const regions=ids.map(id=>state.regions.find(r=>r.id===id)).filter(Boolean),owners=[...new Set(regions.map(r=>reportedControl(state,state.player,r.id)?.owner||'shared'))],own=regions.filter(r=>r.owner===state.player);let color=identity(owners.length>1?'shared':owners[0]).map;
  if(currentMapMode==='terrain')color='#9f987a';
@@ -801,7 +807,13 @@ function renderHud(){
 renderArmies();updateTerrainMarkers();
 {const rub=document.createElement('div');rub.className='rubicon-label';rub.textContent='RVBICO · ~';rub.title='Approximate area; ancient course disputed';marker(rub,[12.405,44.09],'right')}
 for(const label of [{text:'A L P E S',p:[9.3,46.2]},{text:'APENNINVS',p:[13.6,42.75]},{text:'MARE ADRIATICVM',p:[15.5,42.15],sea:true},{text:'MARE TYRRHENVM',p:[10.0,40.2],sea:true}]){const el=document.createElement('div');el.className=`geo-label ${label.sea?'sea-label':''}`;el.textContent=label.text;marker(el,label.p)}
-map.on('load',()=>{if(!reliefEnabled)map.setLayoutProperty('relief','visibility','none');status.style.display='none';map.addSource('preview',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'preview-line',type:'line',source:'preview',paint:{'line-color':'#ffdd8b','line-width':3,'line-dasharray':[2,2]}});map.addSource('marches',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'march-lines',type:'line',source:'marches',paint:{'line-color':'#f6df9d','line-width':3,'line-opacity':.9,'line-dasharray':[2,2]}});map.addSource('expedition-support-lines',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'expedition-support-line',type:'line',source:'expedition-support-lines',paint:{'line-color':['match',['get','kind'],'trade','#c9b88e','expedition','#e0bd72','land_supply','#a8d19a','sea_supply','#70c8c6','sea_cargo','#d8b47c','shipment','#b8b19e','#8eb79e'],'line-width':2,'line-opacity':.78,'line-dasharray':[2,2]}});map.addSource('expedition-support-points',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'expedition-support-point',type:'circle',source:'expedition-support-points',paint:{'circle-color':['match',['get','kind'],'isolated','#d78476','access','#9bb8c6','objective','#e0bd72','staging','#c8a7e0','#8eb79e'],'circle-radius':6,'circle-opacity':.86,'circle-stroke-color':'#162c30','circle-stroke-width':1.5}});renderArmies();map.addSource('route',{type:'geojson',data:republicanRoads});map.addLayer({id:'ancient-route',type:'line',source:'route',paint:{'line-color':'#f2d8a0','line-width':['interpolate',['linear'],['zoom'],3.6,.8,5.5,1.5,9,2.6],'line-opacity':.85,'line-dasharray':[3,2]}},'control');map.addLayer({id:'road-hit',type:'line',source:'route',paint:{'line-color':'#f2d8a0','line-width':12,'line-opacity':.01}});map.on('click','road-hit',e=>{if(marchPlanner.active)return;e.originalEvent.stopPropagation();showRoad(e.features[0].properties.name)});map.on('mouseenter','road-hit',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','road-hit',()=>map.getCanvas().style.cursor='');map.on('click','control',e=>{if(marchPlanner.active)return;if(map.queryRenderedFeatures(e.point,{layers:['road-hit']}).length)return;const p=e.features[0].properties;(()=>{const ids=Array.isArray(p.regions)?p.regions:JSON.parse(p.regions||'[]');if(ids.length===1){showRegion(region(state,ids[0]));emit('territory',ids[0]);return}activeArmy=null;clearReach();inspect(p.id.toUpperCase(),t('shared'));const controls=document.querySelector('#lab-orders');for(const id of ids){const r=region(state,id);if(!r)continue;const b=document.createElement('button');b.textContent=n(r.name);b.onclick=()=>showRegion(r);controls.append(b)}})()});map.on('mouseenter','control',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','control',()=>map.getCanvas().style.cursor='')});
+map.on('load',()=>{if(!reliefEnabled)map.setLayoutProperty('relief','visibility','none');status.style.display='none';map.addSource('preview',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'preview-line',type:'line',source:'preview',paint:{'line-color':'#ffdd8b','line-width':3,'line-dasharray':[2,2]}});map.addSource('marches',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'march-lines',type:'line',source:'marches',paint:{'line-color':'#f6df9d','line-width':3,'line-opacity':.9,'line-dasharray':[2,2]}});map.addSource('expedition-support-lines',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'expedition-support-line',type:'line',source:'expedition-support-lines',paint:{'line-color':['match',['get','kind'],'trade','#c9b88e','expedition','#e0bd72','land_supply','#a8d19a','sea_supply','#70c8c6','sea_cargo','#d8b47c','shipment','#b8b19e','#8eb79e'],'line-width':2,'line-opacity':.78,'line-dasharray':[2,2]}});map.addSource('expedition-support-points',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'expedition-support-point',type:'circle',source:'expedition-support-points',paint:{'circle-color':['match',['get','kind'],'isolated','#d78476','access','#9bb8c6','objective','#e0bd72','staging','#c8a7e0','#8eb79e'],'circle-radius':6,'circle-opacity':.86,'circle-stroke-color':'#162c30','circle-stroke-width':1.5}});renderArmies();map.addSource('route',{type:'geojson',data:republicanRoads});map.addLayer({id:'ancient-route',type:'line',source:'route',paint:{'line-color':'#f2d8a0','line-width':['interpolate',['linear'],['zoom'],3.6,.8,5.5,1.5,9,2.6],'line-opacity':.85,'line-dasharray':[3,2]}},'control');map.addLayer({id:'road-hit',type:'line',source:'route',paint:{'line-color':'#f2d8a0','line-width':12,'line-opacity':.01}});map.on('click','road-hit',e=>{if(marchPlanner.active)return;e.originalEvent.stopPropagation();showRoad(e.features[0].properties.name)});map.on('mouseenter','road-hit',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','road-hit',()=>map.getCanvas().style.cursor='');
+ installGuides(map,state.regions);guideRegions=state.regions;
+ for(const layer of territoryLayers){
+  map.on('mouseenter',layer,()=>map.getCanvas().style.cursor='pointer');
+  map.on('mouseleave',layer,()=>map.getCanvas().style.cursor='');
+ }
+});
 let tileErrors=0;map.on('error',e=>{if(++tileErrors===3){status.textContent='Some map data could not be loaded; check network access.';status.style.display='block'}console.warn('Map data error',e.error?.message||e.error)});
 // The broad Roman extent is a historical reference, not a selectable province.
 // Clicks outside modeled theaters identify the map's scope without assigning
@@ -809,7 +821,26 @@ let tileErrors=0;map.on('error',e=>{if(++tileErrors===3){status.textContent='Som
 map.on('load',()=>map.addLayer({id:'historical-reference-hit',type:'fill',source:'historical',filter:['==',['get','id'],'roman-extent'],paint:{'fill-color':'#000000','fill-opacity':0.005}},'control'));
 map.on('click',e=>{
   if(marchPlanner.active)return;
- if(map.queryRenderedFeatures(e.point,{layers:['control','road-hit']}).length)return;
+ if(!map.getLayer('road-hit')||map.queryRenderedFeatures(e.point,{layers:['road-hit']}).length)return;
+ const hits=map.queryRenderedFeatures(e.point,{layers:territoryLayers});
+ const choices=territoryChoices(hits,state.regions);
+ const select=id=>{
+  const place=region(state,id);
+  if(place){showRegion(place);emit('territory',id)}
+ };
+ if(choices.length===1)return select(choices[0]);
+ if(choices.length>1){
+  activeInfo=null;activeArmy=null;activeBattle=null;activeFaction=null;previewDestination='';clearReach();
+  const outlines=[...new Set(hits.map(hit=>hit.properties.id))];
+  inspect(outlines.length===1?outlines[0].toUpperCase():(lang==='zh'?'选择战区':'SELECT THEATER'),t('shared'));
+  const controls=document.querySelector('#lab-orders');
+  for(const id of choices){
+   const button=document.createElement('button');
+   button.dataset.theaterChoice=id;button.textContent=n(region(state,id).name);
+   button.onclick=()=>select(id);controls.append(button);
+  }
+  return;
+ }
  const reference=map.getLayer('historical-reference-hit')&&map.queryRenderedFeatures(e.point,{layers:['historical-reference-hit']}).length;
  activeInfo={type:'geography'};activeArmy=null;activeBattle=null;activeFaction=null;previewDestination='';clearReach();
  inspect(reference?(lang==='zh'?'罗马历史范围':'ROMAN HISTORICAL EXTENT'):(lang==='zh'?'战区范围以外':'OUTSIDE MODELED THEATERS'),reference?(lang==='zh'?'这片区域仅是约公元前60年的历史参考轮廓，不能代表公元前49年的精确归属；此处没有单独的可玩战区。':'This is an approximate historical reference for around 60 BCE, not a precise 49 BCE title or a separate playable theater.'):(lang==='zh'?'此处属于当前战役尚未建模的地理范围。地图图像不能证明无人居住、无人统治或可供扩张。':'This location is outside the modeled campaign theaters. The map image does not establish that it is uninhabited, ungoverned, or available for expansion.'));
