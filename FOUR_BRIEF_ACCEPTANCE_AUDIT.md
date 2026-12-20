@@ -1,6 +1,12 @@
 # Four-brief expansion acceptance audit
 
-## Integrated review against the living letters revision
+## Integrated review against classic field orders
+
+The review branch now includes the field orders from main `f4157cb0e071b47fe6c575c30ce19620f3c8e7ac` (#541). The campaign imports both the march preview and three-court restitution. All 49 focused tests for field orders, module versions, battle plans, border access, restitution, expeditions and living letters passed. This does not incorporate #539 or change production. See #543 for the exact hosted revision and its results.
+
+The earlier review `5fa76e98d4c0d1b8aaf7d444edb02a031edd33ce` preserved autonomous court reports after loading a save. It passed [2,384 tests and simulations](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50654850040), [all 27 browser jobs](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50654849940), [the Pages audit](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50654849969) and [live migration](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50654906970). The earlier #542 joint operations timeout also [passed on retry](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50652818107/job/156307269174).
+
+## Earlier review against the living letters revision
 
 This review applies the world expansion through draft #542 (`9325077c951a1811daad6926f8af95c9a77a2d3f`) to the public main revision `fedcaa5bfdf0502ee1726d5f49a52252a1a0e0d5`, including #206. It is a separate draft with a single main parent. It does not include the parallel context areas in #539 or field orders in #541. It changes no production configuration, repository visibility, domain or existing deployment.
 
