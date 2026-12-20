@@ -18,8 +18,14 @@ export const INDEPENDENT_VILLAGE_SITES=Object.freeze([
  {theater:'gaul',coordinates:[1.4,47.1]},{theater:'illyricum',coordinates:[17.8,44.2]},
  {theater:'epirus',coordinates:[20.5,39.6]},{theater:'achaia',coordinates:[22.5,38.0]},
  {theater:'anatolia',coordinates:[30.0,38.0]},{theater:'galatia',coordinates:[31.4,39.1]},
- {theater:'syria',coordinates:[36.0,34.5]},{theater:'numidia',coordinates:[6.4,35.0]},
- {theater:'egyptUpper',coordinates:[31.5,26.0]},{theater:'media',coordinates:[48.5,35.0]}
+ {theater:'syria',coordinates:[36.0,34.5]},{theater:'numidia',coordinates:[6.4,35.0],pastoral:true},
+ {theater:'egyptUpper',coordinates:[31.5,26.0]},{theater:'media',coordinates:[48.5,35.0],pastoral:true},
+ {theater:'hanHexi',coordinates:[94.52,40.08],
+  geographicContext:['The Han frontier gates near Dunhuang controlled caravan traffic. This fictional village is an approximate gameplay location in the oasis.','汉代敦煌附近的关塞管理商旅通行。本村为游戏生成的架空聚落，点位仅示意绿洲位置。'],
+  contextSource:'https://idp.bl.uk/learn/dunhuang/dunhuang-articles/introducing-dunhuang/a-timeline-of-dunhuang/'},
+ {theater:'shanshanOasis',coordinates:[88.21,39.04],pastoral:true,
+  geographicContext:['In sandy parts of Shanshan, herders traded for grain from farming oases. This fictional community and its herds are generated for this campaign. Its point is approximate.','鄯善沙地的牧民向农耕绿洲换取谷物。本村及牧群均为本局架空模拟，点位仅供示意。'],
+  contextSource:'https://en.unesco.org/silkroad/sites/default/files/knowledge-bank-article/vol_II%20silk%20road_the%20wester%20regions%20under%20the%20hsiung-nu%20and%20the%20han.pdf#page=4'}
 ]);
 export const NOMADIC_RANGES=Object.freeze([
  {id:'western-pasture',camps:[{theater:'numidia',coordinates:[6.5,34.2]},{theater:'mauretania',coordinates:[2.1,35.0]}]},
@@ -116,6 +122,12 @@ const STEMS=Object.freeze([
 // Fictional phonetic pools give each broad theater a local flavor without
 // asserting a historical settlement, language boundary or attested ruler.
 const REGIONAL_NAMES=Object.freeze({
+ hexi:Object.freeze([
+  ['Qingsha','青沙'],['Shiquan','石泉'],['Liuwan','柳湾'],['Bailu','白芦'],
+  ['Yuejing','月井'],['Huangtan','黄滩'],['Xiqu','西渠'],['Shuangjing','双井']]),
+ tarim:Object.freeze([
+  ['Azhan','阿展'],['Kerun','克伦'],['Miranak','弥兰那'],['Reshan','热珊'],
+  ['Suvak','苏瓦克'],['Veshan','维善'],['Atur','阿图尔'],['Nerak','尼拉克']]),
  western:Object.freeze([
   ['Arvion','阿尔维翁'],['Belaron','贝拉隆'],['Brigion','布里吉翁'],['Carvion','卡尔维翁'],
   ['Drunon','德鲁农'],['Elvion','埃尔维翁'],['Marvion','马尔维翁'],['Nertion','涅尔提翁'],
@@ -142,6 +154,7 @@ const REGIONAL_NAMES=Object.freeze({
   ['Nefaron','涅法隆'],['Pameret','帕梅雷特'],['Tameron','塔梅隆'],['Zekaron','泽卡隆']])
 });
 const REGION_GROUP=Object.freeze({
+ hanHexi:'hexi',shanshanOasis:'tarim',
  narbo:'western',gaul:'western',cisalpine:'western',italiaN:'western',illyricum:'western',
  hispaniaN:'iberian',hispaniaS:'iberian',
  sicilia:'hellenic',achaia:'hellenic',epirus:'hellenic',anatolia:'hellenic',galatia:'hellenic',bosporus:'hellenic',
@@ -150,6 +163,8 @@ const REGION_GROUP=Object.freeze({
  egypt:'nile',egyptUpper:'nile'
 });
 const LOCAL_RULER_CULTURES=Object.freeze({
+ hexi:['Hexi corridor (game reconstruction)','河西走廊地方文化（游戏复原）'],
+ tarim:['Tarim oasis (game reconstruction)','塔里木绿洲地方文化（游戏复原）'],
  western:['Western Mediterranean local (game reconstruction)','西地中海地方文化（游戏复原）'],
  iberian:['Iberian local (game reconstruction)','伊比利亚地方文化（游戏复原）'],
  hellenic:['Greek-speaking local (game reconstruction)','希腊语地方文化（游戏复原）'],
@@ -162,6 +177,8 @@ export const localRulerCulture=theater=>LOCAL_RULER_CULTURES[REGION_GROUP[theate
 // or borders. Sparse theaters can still be drawn, but have fewer candidates.
 const DEFAULT_GENERATION_PROFILE=Object.freeze({political:1,village:1,nomad:1,wilderness:1,population:1,food:1,trade:1,city_state:1,microstate:1,tribe:1,strongman:1});
 const REGIONAL_GENERATION_BASE=Object.freeze({
+ hexi:{village:.5,population:.85,food:.85,trade:1.2},
+ tarim:{village:.35,population:.7,food:.6,trade:1.1},
  western:{political:1.05,village:1,nomad:.7,wilderness:1,population:1,food:1,trade:1.05,tribe:1.1,strongman:1.1},
  iberian:{political:.85,village:.8,nomad:.7,wilderness:1.15,population:.9,food:.9,trade:.85,tribe:1.2,strongman:.8},
  hellenic:{political:1.35,village:1.2,nomad:.8,wilderness:.75,population:1.1,food:1,trade:1.25,city_state:1.4,microstate:.85,strongman:.75},
@@ -196,6 +213,8 @@ const RULER_NAMES=Object.freeze([
  ['Velira','维莉拉'],['Xeron','泽隆'],['Ylena','伊蕾娜'],['Zareon','扎雷翁'],['Mirena','米蕾娜']
 ]);
 const REGIONAL_RULERS=Object.freeze({
+ hexi:Object.freeze([['Du Ning','杜宁'],['Tian Xiu','田修'],['Wei Song','魏松'],['Han Yi','韩义'],['Zhao An','赵安'],['Zhou Qing','周庆'],['Lu Cheng','卢成'],['Xu Ping','徐平']]),
+ tarim:Object.freeze([['Armek','阿尔麦克'],['Vashir','瓦希尔'],['Nerat','尼拉特'],['Kezan','凯赞'],['Tiruk','提鲁克'],['Shavar','沙瓦尔'],['Mavik','马维克'],['Orsan','奥尔桑']]),
  western:Object.freeze([['Arovas','阿罗瓦斯'],['Belia','贝莉娅'],['Carvos','卡尔沃斯'],['Dervena','德尔维娜'],['Elvar','埃尔瓦尔'],['Maros','马罗斯'],['Nertara','涅尔塔拉'],['Talvion','塔尔维翁'],['Uxer','乌克塞尔'],['Virdessa','维尔德萨']]),
  iberian:Object.freeze([['Arbel','阿尔贝尔'],['Balsara','巴尔萨拉'],['Karet','卡雷特'],['Lurena','卢蕾娜'],['Oretan','奥雷坦'],['Saldira','萨尔迪拉'],['Tarsen','塔尔森'],['Turmara','图尔马拉'],['Veska','韦斯卡'],['Zaldar','扎尔达尔']]),
  hellenic:RULER_NAMES,
@@ -324,9 +343,9 @@ export function generatedIndependentVillages(seed,difficulty,availableTheaters,y
   const localSeed=integer(rng,0,0xffffffff);
   return {id:`generated-independent-village:${site.theater}`,type:'village',theater:site.theater,coordinates:[...site.coordinates],
    name,historical:false,procedural:true,proceduralVillage:true,proceduralIndependentVillage:true,spatialAccuracy:'fictional_approximate_point',
-   description:['Fictional village generated for this campaign. Its approximate point, people and production do not assert a historical settlement or independent territory.','本局生成的架空村落。地点、人口与生产均为模拟，不表示真实历史聚落或独立领土。'],
+   description:site.geographicContext||['Fictional village generated for this campaign. Its approximate point, people and production do not assert a historical settlement or independent territory.','本局生成的架空村落。地点、人口与生产均为模拟，不表示真实历史聚落或独立领土。'],
    militia:0,fort:0,treasury,food:storedFood,seed:localSeed,
-   village:{population,leader:[`Elder ${head[0]}`,`${head[1]}村长`],leaderBornYear:year-(50+(localSeed%18)),specialty:site.theater==='numidia'||site.theater==='media'?['pastoral food','畜牧食物']:['grain','谷物'],storedFood,
+   village:{population,leader:[`Elder ${head[0]}`,`${head[1]}村长`],leaderBornYear:year-(50+(localSeed%18)),specialty:site.pastoral?['pastoral food','畜牧食物']:['grain','谷物'],storedFood,
     foodProduction,foodNeed,granary:0,irrigation:0,market:0,well:0,road:0,wall:0,shrine:0,agriculture:0,workshop:0,
     satisfaction:integer(rng,55,75),security:integer(rng,50,70),marketAccess:integer(rng,35,65),project:null,localIssue:null}};
  });

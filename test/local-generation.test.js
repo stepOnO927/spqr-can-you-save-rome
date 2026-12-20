@@ -9,7 +9,7 @@ import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-m
 import {createFictionalPerson,proposeMarriage} from '../dynasties.js?v=world-main-merge-1';
 import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
 import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from '../local-discovery.js';
-import {advanceVillages} from '../local-villages.js';
+import {advanceVillages,takeVillageFood} from '../local-villages.js';
 import {advanceLocalResistance} from '../local-resistance.js';
 import {receivedMail,replyToLetter,advanceMail} from '../epistulae.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
@@ -228,6 +228,59 @@ test('one seeded microstate never weakens when difficulty rises',()=>{
    if(previous)for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(polity[key]>=previous[key],`${seed}: ${mode} ${key}`);
    previous=polity;
   }
+ }
+});
+
+test('Hexi and Shanshan villages vary independently within the existing village budget',()=>{
+ const theaters=new Set(INDEPENDENT_VILLAGE_SITES.map(site=>site.theater));
+ const samples={hanHexi:[],shanshanOasis:[]};
+ for(let seed=1;seed<=512;seed++){
+  const all=generatedIndependentVillages(seed,'expert',theaters);
+  const [min,max]=VILLAGE_GENERATION_BANDS.expert;
+  assert.ok(all.length>=min&&all.length<=max);
+  for(const entity of all)samples[entity.theater]?.push(entity);
+ }
+ for(const [theater,rows] of Object.entries(samples)){
+  assert.ok(rows.length>10&&rows.length<256);
+  assert.ok(new Set(rows.map(row=>row.name[0])).size>=8);
+  assert.ok(new Set(rows.map(row=>row.village.leader[0])).size>=5);
+  const site=INDEPENDENT_VILLAGE_SITES.find(candidate=>candidate.theater===theater);
+  assert.match(site.contextSource,/^https:\/\/(idp\.bl\.uk|en\.unesco\.org)\//);
+  for(const entity of rows){
+   assert.equal(entity.historical,false);
+   assert.equal(entity.spatialAccuracy,'fictional_approximate_point');
+   assert.deepEqual(entity.description,site.geographicContext);
+   assert.equal(entity.village.specialty[0],theater==='hanHexi'?'grain':'pastoral food');
+   assert.ok(entity.village.foodProduction>entity.village.foodNeed);
+  }
+ }
+});
+
+test('Han can buy only its own oasis surplus and retains an unidentified Shanshan frontier after reload',()=>{
+ const state=configureStartingDifficulty(newGame('han'),'expert',false,{localSeed:36});
+ const hexi=independentVillages(state).find(site=>site.theater==='hanHexi');
+ const shanshan=independentVillages(state).find(site=>site.theater==='shanshanOasis');
+ for(const [site,owner,level] of [[hexi,'han',5],[shanshan,'shanshan',1]]){
+  assert.equal(site.controller,owner);
+  assert.equal(site.legalSovereign,owner);
+  assert.equal(localDiscoveryLevel(state,'han',site.id),level);
+  assert.equal(localDiscoveryLevel(state,'caesar',site.id),0);
+ }
+ const before={...state.factions.han},stock=hexi.village.storedFood;
+ assert.equal(takeVillageFood(state,shanshan.id,'han').reason,'control');
+ const purchase=takeVillageFood(state,hexi.id,'han');
+ assert.ok(purchase.ok);
+ assert.equal(state.factions.han.food,before.food+purchase.food);
+ assert.equal(state.factions.han.treasury,before.treasury-purchase.treasury);
+ assert.equal(hexi.village.storedFood,stock-purchase.food);
+ assert.ok(hexi.village.storedFood>=2*hexi.village.foodNeed);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(localDiscoveryLevel(restored,'han',shanshan.id),1);
+ for(const site of [hexi,shanshan]){
+  const saved=independentVillages(restored).find(item=>item.id===site.id);
+  assert.deepEqual(saved.village,site.village);
+  assert.deepEqual(saved.name,site.name);
+  assert.equal(saved.legalSovereign,site.legalSovereign);
  }
 });
 

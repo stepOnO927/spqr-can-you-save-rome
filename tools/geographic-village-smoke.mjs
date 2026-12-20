@@ -11,7 +11,7 @@ async function handoff(level){
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
   const {recordLocalDiscovery}=await import('/local-discovery.js?v=world-main-merge-1');
-  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1});
+  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:3});
   const site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-independent-village:hispaniaN');
   if(!site||state.localDiscovery.caesar[site.id]?.level!==1)throw Error('geographic village fixture changed');
   if(level>1)recordLocalDiscovery(state,'caesar',site.id,level,'smoke_identification');
@@ -49,6 +49,38 @@ try{
  assert.equal(await named.locator('.name').innerText(),identified.name);
  await named.evaluate(element=>element.click());
  assert.match(await page.locator('#command-detail').innerText(),/VILLAGE/);
+ const oasis=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('han'),'expert',false,{localSeed:36});
+  const village=theater=>state.regions.find(r=>r.id===theater).localEntities.find(site=>site.proceduralIndependentVillage);
+  const hexi=village('hanHexi'),foreign=village('shanshanOasis');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {home:hexi.name[0].toUpperCase(),foreign:foreign.name[0].toUpperCase(),leader:foreign.village.leader[0],stock:hexi.village.storedFood,treasury:state.factions.han.treasury};
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ const visit=name=>page.locator(`.city-marker[data-city="${name}"]`).dispatchEvent('click');
+ await visit(oasis.foreign);
+ const frontier=await page.locator('#command-detail').innerText();
+ assert.ok(!frontier.includes(oasis.leader)&&!frontier.toUpperCase().includes(oasis.foreign));
+ assert.equal(await page.locator('#village-purchase').count(),0);
+ await visit(oasis.home);
+ assert.match(await page.locator('#command-detail').innerText(),/Dunhuang/);
+ assert.match(await page.getByRole('link',{name:'Regional history'}).getAttribute('href'),/^https:\/\/idp\.bl\.uk\//);
+ await page.locator('#village-purchase').click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();
+ const bought=await page.evaluate(()=>{
+  const state=JSON.parse(localStorage.getItem('spqr-save-2'));
+  const home=state.regions.find(r=>r.id==='hanHexi').localEntities.find(site=>site.proceduralIndependentVillage);
+  return {stock:home.village.storedFood,treasury:state.factions.han.treasury};
+ });
+ assert.deepEqual(bought,{stock:oasis.stock-2,treasury:oasis.treasury-4});
+ await page.locator('#load').click();
+ await visit(oasis.home);
+ await page.locator('#language').click();
+ assert.match(await page.locator('#command-detail').innerText(),/敦煌.*区域史料/s);
  assert.deepEqual(errors,[]);
+ console.log('A Han court bought finite Hexi surplus, retained it on reload and could not inspect a Shanshan village through a frontier rumor.');
  console.log('Map Lab distinguishes geographic, contacted and identified village knowledge while keeping unreliably reported names and leaders out of the panel in both languages.');
 }finally{await browser.close()}
