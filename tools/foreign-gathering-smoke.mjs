@@ -118,7 +118,7 @@ try{
   return {id,eventId:event.id,professional};
  });
  await page.reload();await page.locator('#social-network').click();
- assert.match(await page.locator('.social-calendar').innerText(),/商贸会面邀请.*商人涅弗鲁（到场）.*与具名商人商议贸易/s);
+ assert.match(await page.locator('.social-calendar').innerText(),/商贸会面邀请.*商人涅弗鲁（到场）.*与具名商人商议贸易.*商贸会谈已举行/s);
  await page.locator('#save').click();
  const merchantSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(merchantSave.mail.events.find(e=>e.id===merchant.eventId).gatheringKind,'merchant_audience');
@@ -231,6 +231,29 @@ try{
  await page.locator('#save').click();
  const provincialSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(provincialSave.mail.events.find(e=>e.id===provincial).completedProvincialVisit,true);
+ const ceremony=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-55;state.month=6;
+  initializeCursus(state).contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  const at=date=>{state.year=Math.floor((date-1)/12);state.month=date-state.year*12;advanceMail(state)};
+  advanceMail(state);
+  const letter=state.mail.messages.find(m=>m.context?.gatheringKind==='military_ceremony');
+  at(letter.arrival);
+  if(!replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('military delegate reply failed');
+  state.world.characters.lepidus.location='egypt';
+  state.armies.find(unit=>unit.id==='egyptguard').region='egyptUpper';
+  at(letter.context.date);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  if(event.status!=='held'||event.militaryCeremonyHeld!==false)throw Error('the audience and cancelled ceremony must be distinct');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:upgradeSave(structuredClone(state))}));
+  return event.id;
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/军中典礼邀请.*军中典礼取消/s);
+ await page.locator('#save').click();
+ const ceremonySave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(ceremonySave.mail.events.find(e=>e.id===ceremony).militaryCeremonyHeld,false);
  assert.deepEqual(errors,[]);
  console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');
 }finally{await browser.close()}

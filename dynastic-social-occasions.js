@@ -1,5 +1,21 @@
 import {closeKin} from './social-kinship.js';
 
+// A marching army retains its departure region until the next leg resolves.
+// It cannot host a ceremony there while in transit.
+export function militaryCeremonyAvailable(state, faction, venue) {
+ return state.armies.some(army=>army.owner===faction&&army.region===venue&&army.men>0&&!army.move);
+}
+
+// Only dated outcomes may be reported. Earlier saves contain no such record.
+export function gatheringActivityResult(event) {
+ if(event.status!=='held'||event.privateMeeting)return null;
+ if(event.gatheringKind==='military_ceremony'&&typeof event.militaryCeremonyHeld==='boolean')
+  return event.militaryCeremonyHeld?['Military introductions took place.','军中引见已举行。']:['The military ceremony was cancelled.','军中典礼取消。'];
+ if(event.gatheringKind==='merchant_audience'&&typeof event.tradeDiscussionHeld==='boolean')
+  return event.tradeDiscussionHeld?['The trade discussion took place.','商贸会谈已举行。']:['The trade discussion was cancelled.','商贸会谈取消。'];
+ return null;
+}
+
 const date=(year,month)=>year*12+month;
 const named=value=>Array.isArray(value)&&value.length===2&&value.every(part=>typeof part==='string'&&part.trim());
 const recent=(eventDate,year,month)=>Number.isInteger(year)&&Number.isInteger(month)&&month>=1&&month<=12&&eventDate-date(year,month)>=0&&eventDate-date(year,month)<=12;

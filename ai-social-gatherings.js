@@ -9,7 +9,7 @@ import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 import {closeKin} from './social-kinship.js';
 import {personalGrievance,recordBrokenVisit,reconcileVisit} from './social-obligations.js';
 import {localGovernor} from './office-system.js?v=world-main-merge-1';
-import {dynasticSocialOccasion,weddingStillValid,funeralStillValid} from './dynastic-social-occasions.js';
+import {dynasticSocialOccasion,weddingStillValid,funeralStillValid,militaryCeremonyAvailable} from './dynastic-social-occasions.js';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -39,7 +39,7 @@ const occasionFor=(s,target,venue,hostId,eventDate)=>{
  if(localGovernor(s,venue)===hostId)return provincialVisit;
  const chosen=occasions[Math.abs(s.year)%occasions.length];
  if(chosen.kind==='merchant_audience'&&!guests(s,target).some(id=>merchantAt(s,target,venue,id)))return occasions[0];
- if(chosen.kind==='military_ceremony'&&!s.armies.some(army=>army.owner===target&&army.region===venue&&army.men>0))return occasions[0];
+ if(chosen.kind==='military_ceremony'&&!militaryCeremonyAvailable(s,target,venue))return occasions[0];
  if(chosen.kind==='noble_gathering'&&guests(s,target).some(id=>id!==hostId&&present(s,id,venue,target)&&validName(name(s,id))&&adult(s,id)&&closeKin(s,hostId,id)))return familyIntroduction;
  if(chosen.kind==='civic_ceremony'){
   const appointeeId=localGovernor(s,venue);
@@ -138,7 +138,7 @@ function settle(s,event){
   activity==='memorial_observance'?funeralStillValid(s,event.honoreeId,event.hostId,event.venue,event.target):
   activity==='provincial_inspection'?localGovernor(s,event.venue)===event.hostId:
   activity==='office_introductions'?event.attendedCourtGuests.includes(event.appointeeId)&&localGovernor(s,event.venue)===event.appointeeId:
-  activity==='military_introductions'?s.armies.some(army=>army.owner===event.target&&army.region===event.venue&&army.men>0):true;
+  activity==='military_introductions'?militaryCeremonyAvailable(s,event.target,event.venue):true;
  const familyActivity=activity==='family_introductions'&&event.introducedFamilyGuests.length>0;
  event.completedActivities=['personal_audience',...((activity==='family_introductions'?familyActivity:activityHappened)?[activity]:[])];
  event.outcome={relationDelta:1,personalMeetings:1+event.attendedCourtGuests.length};
