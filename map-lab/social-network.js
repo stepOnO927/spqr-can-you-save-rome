@@ -1,4 +1,5 @@
 import {visiblePersonalRelationships} from './character-ui.js?v=world-main-merge-1';
+import {gatheringActivityResult} from '../dynastic-social-occasions.js';
 import {visiblePersonName,isDeliveredReport} from '../person-knowledge.js?v=world-main-merge-1';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
@@ -49,11 +50,14 @@ export function visibleGatherings(state){
  const letters=new Map((state.mail?.messages||[]).filter(m=>m.recipient===state.player&&m.delivery==='received').map(m=>[m.id,m]));
  return (state.mail?.events||[]).filter(e=>e.id===`invitation:${e.letterId}`&&['scheduled','held','missed'].includes(e.status)&&Number.isInteger(e.date)&&state.regions?.some(r=>r.id===e.venue)&&letters.has(e.letterId)).map(e=>{
   const letter=letters.get(e.letterId),year=Math.floor((e.date-1)/12),month=e.date-year*12;
-  const announced=Array.isArray(letter.context?.courtGuests)?letter.context.courtGuests:[];
+  const announced=!e.privateMeeting&&Array.isArray(letter.context?.courtGuests)?letter.context.courtGuests:[];
+  const heldPublic=e.status==='held'&&!e.privateMeeting;
   const courtGuests=announced.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name],attended:e.status==='held'&&(e.attendedCourtGuests||[]).includes(row.id)}));
   return {id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,gatheringKind:e.gatheringKind||letter.context?.gatheringKind||null,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,introducedFamilyGuests:Array.isArray(e.introducedFamilyGuests)?[...e.introducedFamilyGuests]:[],introducedOfficialId:e.status==='held'&&e.introducedOfficialId===letter.context?.appointeeId?e.introducedOfficialId:null,
    completedFamilyOccasion:e.status==='held'&&e.completedFamilyOccasion===letter.context?.gatheringKind?e.completedFamilyOccasion:null,
    completedProvincialVisit:e.status==='held'&&letter.context?.gatheringKind==='provincial_visit'&&e.completedProvincialVisit===true,
+   militaryCeremonyHeld:heldPublic&&letter.context?.gatheringKind==='military_ceremony'?e.militaryCeremonyHeld:undefined,
+   tradeDiscussionHeld:heldPublic&&letter.context?.gatheringKind==='merchant_audience'?e.tradeDiscussionHeld:undefined,
    honoreeName:letter.context?.gatheringKind==='funeral'&&Array.isArray(letter.context.honoreeName)?[...letter.context.honoreeName]:null,courtGuests};
  }).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month));
 }
@@ -113,6 +117,12 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
   const mode=document.createElement('p');mode.textContent=event.privateMeeting?(zh?'活动：私下会谈':'Activity: private conversation'):event.activity?(zh?'活动：':'Activity: ')+(event.activity[zh?1:0]||''):event.representative?(zh?'活动：代表出席与会面':'Activity: delegated attendance and meeting'):(zh?'活动：亲自出席与会面':'Activity: personal attendance and meeting');article.append(mode);
   if(event.completedFamilyOccasion){const result=document.createElement('p');result.textContent=event.completedFamilyOccasion==='wedding'?(zh?'婚礼致贺已举行。':'Wedding greetings took place.'):(zh?`为${event.honoreeName?.[1]||'逝者'}举行悼念。`:`A memorial for ${event.honoreeName?.[0]||'the deceased'} was held.`);article.append(result)}
   if(event.completedProvincialVisit){const result=document.createElement('p');result.textContent=zh?'与任职的地方行政官共同巡视已完成。':'The visit with the appointed theater administrator took place.';article.append(result)}
+  const outcome=gatheringActivityResult(event);
+  if(outcome){
+   const result=document.createElement('p');
+   result.textContent=outcome[zh?1:0];
+   article.append(result);
+  }
   if(event.status==='scheduled'){const travel=document.createElement('p');travel.textContent=zh?'出行要求：人物须在约定月份抵达该战区，且未失联、生病、旅行或随军行军；接受邀请不会自动移动人物。':'Travel: participants must reach this theater by the appointed month and be available; accepting does not move anyone automatically.';article.append(travel)}
   calendar.append(article);
  }

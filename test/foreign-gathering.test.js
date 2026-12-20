@@ -258,6 +258,55 @@ test('a private meeting changes reported alignment when the host and ruler meet'
  assert.ok(!(state.world.cursus.networks.caesar||[]).some(id=>letter.context.courtGuests.some(row=>row.id===id)));
 });
 
+test('a private visit replaces public activities and cannot report the attendance of other guests',()=>{
+ for(const year of [-50,-52,-53,-54,-55]){
+  const {state,letter}=invited(year);
+  assert.ok(letter.context.courtGuests.length);
+  assert.ok(replyToLetter(state,letter.id,'private_meeting',{}).ok);
+  state.world.characters.caesar.location='egypt';
+  state.armies.find(a=>a.characterId==='caesar').region='egypt';
+  at(state,letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(row=>row.letterId===letter.id);
+  assert.equal(event.status,'held');
+  assert.deepEqual(event.attendedCourtGuests,[]);
+  const report=state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship;
+  assert.equal(report.alignment,32);
+  assert.equal(report.familiarity,48);
+  assert.equal(report.respect,41);
+  assert.equal(report.professional,undefined);
+  assert.ok(!(state.world.legend?.evidence||[]).some(row=>row.reference?.startsWith(`gathering:${event.id}:`)&&row.kind==='scholarship'));
+  // A pre-fix save can have a stale attendance list even for a private audience.
+  event.attendedCourtGuests=event.courtGuests.map(row=>row.id);
+  assert.deepEqual(visibleGatherings(state).find(row=>row.id===event.id).courtGuests,[]);
+ }
+});
+
+test('military introductions depend on a stationary host army at the time of the visit',()=>{
+ for(const situation of ['present','departed','marching','disbanded']){
+  const {state,letter}=invited(-55);
+  assert.equal(letter.context.gatheringKind,'military_ceremony');
+  assert.ok(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok);
+  state.world.characters.lepidus.location='egypt';
+  const army=state.armies.find(unit=>unit.id==='egyptguard');
+  if(situation==='departed')army.region='egyptUpper';
+  if(situation==='marching')army.move={to:'egyptUpper',remaining:2};
+  if(situation==='disbanded')army.men=0;
+  at(state,letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(row=>row.letterId===letter.id);
+  const held=situation==='present';
+  assert.equal(event.status,'held');
+  assert.equal(event.militaryCeremonyHeld,held);
+  const report=state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship;
+  assert.equal(report.respect,held?43:41);
+  assert.equal(report.professional,held?22:undefined);
+  const result=state.mail.messages.find(row=>row.threadId===letter.threadId&&row.context?.kind==='invitation_result');
+  assert.match(result.body[0],held?/Military introductions took place/:/military ceremony was cancelled/);
+  army.region='egypt';army.move=null;army.men=4700;
+  const restored=upgradeSave(structuredClone(state));
+  assert.equal(visibleGatherings(restored).find(row=>row.id===event.id).militaryCeremonyHeld,held);
+ }
+});
+
 test('a held scholarly gathering improves professional cooperation',()=>{
  const {state,letter}=invited(-50);
  assert.match(letter.context.activity[0],/Scholarly/);
@@ -292,6 +341,7 @@ test('a merchant audience names a real merchant and improves professional cooper
  const event=state.mail.events.find(e=>e.letterId===letter.id);
  assert.equal(event.status,'held');assert.equal(event.gatheringKind,'merchant_audience');
  assert.ok(event.attendedCourtGuests.includes(merchantId));
+ assert.equal(event.tradeDiscussionHeld,true);
  assert.equal(contact.relationship.professional,before+4);
  assert.ok(state.meetings.some(m=>m.sourceEvent===event.id&&m.target===merchantId));
  state=upgradeSave(structuredClone(state));
@@ -308,6 +358,17 @@ test('a merchant audience names a real merchant and improves professional cooper
  at(departed.state,departed.letter.context.date);advanceMail(departed.state);
  assert.equal(departed.state.mail.events.find(e=>e.letterId===departed.letter.id).status,'held');
  assert.equal(departed.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional??20,20,'a merchant who left cannot grant trade cooperation');
+ assert.equal(visibleGatherings(departed.state).find(row=>row.id==='invitation:'+departed.letter.id).tradeDiscussionHeld,false);
+ const former=invited(-51,{merchant:true});
+ const trader=former.state.markets.merchants.egypt[0];
+ assert.ok(replyToLetter(former.state,former.letter.id,'representative',{},{representativeId:'lepidus'}).ok);
+ former.state.world.characters.lepidus.location='egypt';
+ former.state.world.characters[trader].profession='scholar';
+ at(former.state,former.letter.context.date);advanceMail(former.state);
+ const audience=former.state.mail.events.find(row=>row.letterId===former.letter.id);
+ assert.ok(audience.attendedCourtGuests.includes(trader));
+ assert.equal(audience.tradeDiscussionHeld,false,'an outdated merchant roster does not qualify a former trader');
+ assert.equal(former.state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional,undefined);
  const privateTalk=invited(-51,{merchant:true});
  assert.equal(replyToLetter(privateTalk.state,privateTalk.letter.id,'private_meeting',{}).ok,true);
  privateTalk.state.world.characters.caesar.location='egypt';
