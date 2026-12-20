@@ -1,8 +1,10 @@
-import {ROUTES,FACTIONS,REGIONS} from './data.js?v=phase-x-1';
-import {reportedControl} from './control-intelligence.js?v=fort-intel-1';
-import {reportedDiplomacy} from './diplomatic-knowledge.js?v=multipolar-2';
-import {activeAgreement} from './agreements.js?v=grand-chessboard-2';
-import {rememberPoliticalEvent,politicalMemoryAdjustment} from './political-memory.js?v=grand-chessboard-2';
+import {campaignYear,campaignDate} from './campaign-date.js?v=world-main-merge-1';
+import {ROUTES,FACTIONS,REGIONS} from './data.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
+import {knownAgreement as activeAgreement,knownAlliance,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
+import {rememberPoliticalEvent,politicalMemoryAdjustment} from './political-memory.js?v=world-main-merge-1';
+import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 
 // Scout-based strategic warnings between friendly courts.
 // A sender may only forward a dated sighting from its own knowledge. The letter
@@ -23,8 +25,8 @@ export const MAX_WARNING_AGE=6,FRESH_SIGHTING=1,REPEAT_WINDOW=6;
 
 // Partners are judged only from the sender's own treaties, alliances and relation.
 export function warningPartners(s,actor){
- return Object.keys(s.factions).filter(p=>p!==actor&&p!=='rebels'&&holds(s,p)&&!isWar(s,actor,p)).filter(p=>
-  (s.alliances||[]).some(a=>a.includes(actor)&&a.includes(p))||PARTNER_TYPES.some(t=>activeAgreement(s,actor,p,t))||(s.relations[pair(actor,p)]??0)>=35);
+ return Object.keys(FACTIONS).filter(p=>p!==actor&&p!=='rebels'&&!isWar(s,actor,p)).filter(p=>
+  knownAlliance(s,actor,p)||PARTNER_TYPES.some(t=>activeAgreement(s,actor,p,t))||knownRelation(s,actor,p)>=35);
 }
 // Candidates come from the sender's fresh sightings only. A threat counts when
 // the sender itself is at war with the sighted owner, or the sender has a dated
@@ -37,15 +39,15 @@ export function warningCandidates(s,actor){
   const partnerRegions=new Set(s.regions.map(r=>r.id).filter(id=>reportedControl(s,actor,id)?.owner===partner));
   if(!partnerRegions.size)continue;
   for(const [threat,knowledge] of Object.entries(k)){
-   if(threat===actor||threat===partner||threat==='rebels'||!s.factions[threat])continue;
+   if(threat===actor||threat===partner||threat==='rebels'||!FACTIONS[threat])continue;
    const hostile=isWar(s,actor,threat)||wars.some(d=>d.parties.includes(threat)&&d.parties.includes(partner));
    if(!hostile)continue;
    for(const x of Object.values(knowledge.sightings||{})){
-    const age=date(s)-(x.year*12+x.month);
-    if(x.source==='ally_warning'||age<0||age>FRESH_SIGHTING||!Array.isArray(x.strengthBand)||x.strengthBand[1]<3000)continue;
+    const year=x.observationYear??x.year,month=x.observationMonth??x.month,age=date(s)-(year*12+month);
+    if(!isDeliveredReport(s,x)||!Number.isFinite(age)||x.source==='ally_warning'||age<0||age>FRESH_SIGHTING||!Array.isArray(x.strengthBand)||x.strengthBand[1]<3000)continue;
     const near=partnerRegions.has(x.region)?x.region:neighbours(x.region).find(id=>partnerRegions.has(id));
     if(!near)continue;
-    out.push({partner,threat,near,sighting:{armyId:x.id,name:x.name?[...x.name]:null,region:x.region,strengthBand:[...x.strengthBand],year:x.year,month:x.month}});
+    out.push({partner,threat,near,sighting:{armyId:x.id,name:x.name?[...x.name]:null,region:x.region,strengthBand:[...x.strengthBand],year,month}});
    }
   }
  }
@@ -59,12 +61,12 @@ function composeWarnings(s,actor,letterMonths){
  if(sent.some(l=>l.sentYear*12+l.sentMonth===date(s)))return;
  const candidate=warningCandidates(s,actor).find(c=>!sent.some(l=>l.to===c.partner&&l.sighting.armyId===c.sighting.armyId&&date(s)-(l.sentYear*12+l.sentMonth)<REPEAT_WINDOW));
  if(!candidate)return;
- const allied=(s.alliances||[]).some(a=>a.includes(actor)&&a.includes(candidate.partner)),personality=s.world?.strategicPersonalities?.[actor]?.personality;
+ const allied=knownAlliance(s,actor,candidate.partner),personality=s.world?.strategicPersonalities?.[actor]?.personality;
  const chance=Math.min(.9,.45+(allied?.25:0)+(PARTNER_TYPES.some(t=>activeAgreement(s,actor,candidate.partner,t))?.15:0)-(personality==='schemer'?.2:0));
  if(roll(s,actor+candidate.partner,0x5a17)>=chance)return;
  f.treasury-=1;
  const duration=Math.max(1,Math.ceil((letterMonths?.[candidate.partner]||4)/2)),id=`warning:${s.nextWarningId||1}`;s.nextWarningId=(s.nextWarningId||1)+1;
- const letter={id,from:actor,to:candidate.partner,threat:candidate.threat,near:candidate.near,sighting:candidate.sighting,sentYear:s.year,sentMonth:s.month,duration,remaining:duration,status:'sent',history:[]};
+ const letter={id,from:actor,to:candidate.partner,threat:candidate.threat,near:candidate.near,sighting:candidate.sighting,sentYear:s.year,sentMonth:s.month,credentials:{credibility:s.diplomaticCredibility?.[actor]??100},duration,remaining:duration,status:'sent',history:[]};
  record(letter,'sent',s);s.warningLetters.unshift(letter);s.warningLetters=s.warningLetters.slice(0,120);
 }
 
@@ -75,9 +77,9 @@ export function judgeWarning(s,letter){
  const p=letter.to,local=new Set([letter.near,...neighbours(letter.near)]);
  const ownNearby=s.armies.filter(a=>a.owner===p&&a.men>0&&local.has(a.region)).reduce((n,a)=>n+a.men,0);
  const reported=(letter.sighting.strengthBand[0]+letter.sighting.strengthBand[1])/2;
- const trust=(s.relations[pair(p,letter.from)]??0)-(100-(s.diplomaticCredibility?.[letter.from]??100))*.4+politicalMemoryAdjustment(s,p,letter.from);
+ const trust=knownRelation(s,p,letter.from)-(100-(Number.isFinite(letter.credentials?.credibility)?Math.max(0,Math.min(100,letter.credentials.credibility)):100))*.4+politicalMemoryAdjustment(s,p,letter.from);
  if(trust<-10)return {kind:'dismissed',reason:'distrust',trust:Math.round(trust)};
- const pressure=reported/Math.max(1000,ownNearby),hostile=isWar(s,p,letter.threat)||(s.relations[pair(p,letter.threat)]??0)<=-20;
+ const pressure=reported/Math.max(1000,ownNearby),hostile=isWar(s,p,letter.threat)||knownRelation(s,p,letter.threat)<=-20;
  const chance=Math.min(.95,.25+(hostile?.3:0)+Math.min(.3,pressure*.15)+Math.max(0,trust)/200);
  if(roll(s,p+letter.id,0x7c31)<chance)return {kind:'heeded',reason:hostile?'known_hostility':'reported_pressure',trust:Math.round(trust)};
  return {kind:'noted',reason:'judged_low_threat',trust:Math.round(trust)};
@@ -92,7 +94,7 @@ function deliver(s,letter,{autoplayPlayer,issueOrder,log}){
   // kept as dated, second-hand evidence only.
   if(!old||old.year*12+old.month<letter.sighting.year*12+letter.sighting.month)(k.sightings||={})[letter.sighting.armyId]={id:letter.sighting.armyId,name:letter.sighting.name,owner:letter.threat,region:letter.sighting.region,year:letter.sighting.year,month:letter.sighting.month,strengthBand:[...letter.sighting.strengthBand],commanderId:null,source:'ally_warning',via:letter.from,receivedYear:s.year,receivedMonth:s.month}}
  letter.deliveredYear=s.year;letter.deliveredMonth=s.month;
- const band=`${letter.sighting.strengthBand[0]}–${letter.sighting.strengthBand[1]}`,y=letter.sighting.year,m=letter.sighting.month,whenEn=y<0?`month ${m}, ${-y} BCE`:`month ${m}, ${y} CE`,whenZh=y<0?`公元前${-y}年${m}月`:`公元${y}年${m}月`;
+ const band=`${letter.sighting.strengthBand[0]}–${letter.sighting.strengthBand[1]}`,y=letter.sighting.year,m=letter.sighting.month,whenEn=`month ${m}, ${campaignYear(y)}`,whenZh=campaignDate(m,y,'zh');
  if(letter.to===s.player&&!autoplayPlayer){
   record(letter,'unresponded',s,{reason:'player_discretion'});letter.decision={kind:'player_discretion'};
   log(s,`Warning from ${short(letter.from)[0]}: scouts sighted a force of ${short(letter.threat)[0]} near ${regionName(letter.near)[0]} (about ${band} men, observed ${whenEn}). This is a forwarded report; it says nothing about other frontiers.`,`${short(letter.from)[1]}来信预警：其斥候在${regionName(letter.near)[1]}附近发现${short(letter.threat)[1]}军队（约${band}人，观察于${whenZh}）。这是转交的侦察报告，不说明其他边境的情况。`,{kind:'ally_warning',warning:letter.id});
@@ -102,17 +104,18 @@ function deliver(s,letter,{autoplayPlayer,issueOrder,log}){
  if(decision.kind==='heeded'){
   let ordered=0;for(const a of s.armies.filter(x=>x.owner===letter.to&&x.region===letter.near&&!x.move&&!x.siege&&!x.order&&x.men>0))if(issueOrder?.(s,a.id,'defend',null,letter.to)?.ok)ordered++;
   decision.ordered=ordered;rememberPoliticalEvent(s,letter.to,letter.from,'shared_warning',2);
-  const k=pair(letter.to,letter.from);s.relations[k]=Math.min(100,(s.relations[k]??0)+2);
+  // Gratitude stays in the recipient's private political memory. A shared
+  // relation change would give the sender an unacknowledged delivery signal.
   record(letter,'responded',s,{decision:'heeded'});
  }else record(letter,'unresponded',s,{decision:decision.kind,reason:decision.reason});
- if(letter.from===s.player)log(s,`Your warning reached ${short(letter.to)[0]}.`,`你的预警已送达${short(letter.to)[1]}。`,{kind:'ally_warning',warning:letter.id});
+ // No return courier exists: the sender receives no delivery or decision notice.
 }
 
 export function advanceStrategicWarnings(s,{autoplayPlayer=false,letterMonths={},issueOrder=null,log=()=>{}}={}){
  s.warningLetters||=[];
  for(const letter of s.warningLetters){
   if(!['sent','delayed'].includes(letter.status))continue;
-  if(!s.factions[letter.from]||!s.factions[letter.to]||!holds(s,letter.to)){record(letter,'expired',s,{reason:'party_gone'});continue}
+  if(!s.factions[letter.to]||!holds(s,letter.to)){record(letter,'expired',s,{reason:'party_gone'});continue}
   if(isWar(s,letter.from,letter.to)){record(letter,'expired',s,{reason:'war_between'});continue}
   if(roll(s,letter.id,0x1057)<.06){record(letter,'lost',s,{reason:'courier_lost'});continue}
   if(!letter.wasDelayed&&roll(s,letter.id,0xde1a)<.15){letter.wasDelayed=true;letter.remaining+=1;record(letter,'delayed',s,{reason:'road_conditions'})}
@@ -121,4 +124,5 @@ export function advanceStrategicWarnings(s,{autoplayPlayer=false,letterMonths={}
  for(const actor of Object.keys(s.factions).filter(id=>id!=='rebels'&&(autoplayPlayer||id!==s.player)&&holds(s,id)))composeWarnings(s,actor,letterMonths);
  return s;
 }
+
 

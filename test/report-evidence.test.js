@@ -1,8 +1,9 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave} from '../engine.js?v=strategic-player-offer-1';
-import {addReport,reportEvidence,queueMission,advanceOperations,reportedHealthSubjects} from '../character-system.js?v=succession-ui-recovery-1';
-import {leadershipIntelligence} from '../map-lab/intelligence-summary.js';
+import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {addReport,reportEvidence,queueMission,advanceOperations,reportedHealthSubjects} from '../character-system.js?v=world-main-merge-1';
+import {leadershipIntelligence} from '../map-lab/intelligence-summary.js?v=world-main-merge-1';
 
 test('evidence identifies independent support and conflicts without counting forwarded duplicates',()=>{
  const s=newGame('caesar'),target='egypt';const initial=addReport(s,'caesar',target,{kind:'health',character:'cleopatra',value:'ill',source:'spy',confidence:'unverified'});
@@ -84,7 +85,7 @@ test('a partial matching list cannot independently verify an asserted complete r
  const again=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(again.knowledge.caesar.egypt.reports.find(r=>r.exhaustive).confidence,'unverified');
 });
 test('allied forwarding retains a source claim of completeness without treating it as truth',()=>{
- const s=newGame('caesar');s.alliances.push(['caesar','numidia']);addReport(s,'numidia','egypt',{kind:'leaders',leaders:['ptolemy'],exhaustive:true,source:'envoy',confidence:'unverified'});assert.equal(queueMission(s,'caesar','egypt','exchange','leaders','numidia').ok,true);s.world.intelSeed=1972+5000;for(let i=0;i<3;i++)advanceOperations(s);const copied=s.knowledge.caesar.egypt.reports[0];assert.equal(copied.exhaustive,true);assert.equal(copied.originSource,'court');assert.equal(copied.verified,false);
+ const s=newGame('caesar');s.alliances.push(['caesar','numidia']);startingTreaties(s);addReport(s,'numidia','egypt',{kind:'leaders',leaders:['ptolemy'],exhaustive:true,source:'envoy',confidence:'unverified'});assert.equal(queueMission(s,'caesar','egypt','exchange','leaders','numidia').ok,true);s.world.intelSeed=1972+5000;for(let i=0;i<3;i++)advanceOperations(s);const copied=s.knowledge.caesar.egypt.reports[0];assert.equal(copied.exhaustive,true);assert.equal(copied.originSource,'court');assert.equal(copied.verified,false);
 });
 
 test('names in older partial reports remain investigable leads, without becoming current leaders',()=>{
@@ -103,9 +104,10 @@ test('lead eligibility comes from the observer’s records, not the simulated co
  const s=newGame('caesar');s.knowledge.caesar.egypt.reportedLeaders=[];s.knowledge.senate.egypt.reportedLeaders=[];
  s.world.leadership.egypt=['cleopatra'];s.world.claimants.egypt=['ptolemy'];
  assert.deepEqual(reportedHealthSubjects(s,'caesar','egypt'),[]);
+ const priorSenateLeads=reportedHealthSubjects(s,'senate','egypt');assert.ok(!priorSenateLeads.includes('ptolemy'));
  addReport(s,'senate','egypt',{kind:'claimants',leaders:['ptolemy'],source:'travelers'});
  assert.deepEqual(reportedHealthSubjects(s,'caesar','egypt'),[]);
- assert.deepEqual(reportedHealthSubjects(s,'senate','egypt'),['ptolemy']);
+ assert.deepEqual(reportedHealthSubjects(s,'senate','egypt'),['ptolemy',...priorSenateLeads]);
  addReport(s,'caesar','egypt',{kind:'health',character:'cleopatra',value:'unknown',source:'spy'});
  assert.deepEqual(reportedHealthSubjects(s,'caesar','egypt'),['cleopatra']);
 });

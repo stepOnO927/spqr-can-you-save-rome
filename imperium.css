@@ -70,8 +70,10 @@
 .imp-events{list-style:none;margin:0;padding:0;font-size:12px;display:grid;gap:2px}.imp-plan .neg{color:var(--imp-seal)}
 /* map overlay */
 .imp-ov{pointer-events:none}.imp-arrow{stroke:#f2d58c;stroke-width:3.2;fill:none;stroke-linecap:round;filter:drop-shadow(0 1px 1px #000a)}.imp-ov.on.imp-arrow{stroke:#ffeab0;stroke-width:4}
+.imp-ov.imp-breach-arrow,.imp-ov.on.imp-breach-arrow{stroke:#d45b57;stroke-dasharray:7 4}
 .imp-head{fill:#f2d58c}.imp-dash{stroke:#e6d8b0;stroke-width:1.6;stroke-dasharray:4 4;fill:none}.imp-draft{stroke:#ffb36b;stroke-width:3;stroke-dasharray:7 4;fill:none}
 .imp-sym circle{fill:#2a2622;stroke:#f2d58c;stroke-width:1.4}.imp-sym path{fill:none;stroke:#f2d58c;stroke-width:1.4}.imp-ov.ps-needs_attention circle{stroke:#ff8b6b}
 .imp-reach{fill:none;stroke:#ffb36b;stroke-width:2;stroke-dasharray:3 3;pointer-events:none}
+.imp-reach.imp-breach-reach{stroke:#d45b57;stroke-width:3}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){.imp-focus-screen *{transition:none!important}}

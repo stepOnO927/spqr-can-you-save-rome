@@ -5,8 +5,8 @@ const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 async function setup(noDelegate=false){
  await page.evaluate(async noDelegate=>{
-  const {newGame}=await import('/engine.js?v=gathering-delegate-1');
-  const {advanceMail}=await import('/epistulae.js?v=gathering-delegate-1');
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {advanceMail}=await import('/epistulae.js?v=world-main-merge-1');
   const s=newGame('caesar');s.wars=[];s.month=8;
   const host=s.world.characters['fictional:1'];
   host.location=s.world.characters.caesar.location='cisalpine';
@@ -23,7 +23,7 @@ async function save(){
 }
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
- await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.goto(process.env.SPQR_TEST_URL||'http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
  await setup();
  const select=page.locator('#mail-representative'),send=page.locator('[data-mail-reply="representative"]');
  assert.equal(await send.isDisabled(),true);
@@ -36,7 +36,7 @@ try{
  assert.equal(event.participantId,'lepidus');
  assert.equal(event.representativeName[1],'马尔库斯·埃米利乌斯·雷必达');
  await page.evaluate(async state=>{
-  const {advanceMail}=await import('/epistulae.js?v=gathering-delegate-1');
+  const {advanceMail}=await import('/epistulae.js?v=world-main-merge-1');
   const event=state.mail.events.find(e=>e.id.startsWith('invitation:')),year=Math.floor((event.date-1)/12);
   state.year=year;state.month=event.date-year*12;advanceMail(state);
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
@@ -50,7 +50,7 @@ try{
  assert.equal(event.status,'completed');
  assert.equal(state.world.personalRelations[[event.hostId,'lepidus'].sort().join(':')].trust,2);
  assert.equal(state.world.personalRelations[[event.hostId,'caesar'].sort().join(':')],undefined);
- await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+ await page.goto(process.env.SPQR_TEST_URL||'http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
  await setup(true);
  assert.equal(await page.locator('[data-mail-reply="representative"]').isDisabled(),true);
  assert.match(await page.locator('#mail-representative').innerText(),/没有可用代表/);

@@ -8,9 +8,10 @@
 //
 // Every AI decision uses the deciding faction's own intelligence picture
 // (s.intel[faction]); nobody reads the true map.
-import {OASIS,STEPPE,FACTIONS,PLAYABLE} from './data.js?v=han-1';
-import {neighbours,templateStats,routeBetween,marchMonths} from './military.js?v=han-1';
-import {roll,clamp,log,monthIndex} from './util.js?v=han-1';
+import {OASIS,STEPPE,FACTIONS,PLAYABLE} from './data.js?v=world-main-merge-1';
+import {neighbours,templateStats,routeBetween,marchMonths,recruit,recruitQuote,provisionArmy} from './military.js?v=world-main-merge-1';
+import {roll,clamp,log,monthIndex} from './util.js?v=world-main-merge-1';
+import {rulerMilitaryJudgment} from './rulers.js';
 
 const key=(a,b)=>[a,b].sort().join(':');
 export const relation=(s,a,b)=>a===b?100:(s.relations[key(a,b)]??0);
@@ -18,6 +19,7 @@ export function setRelation(s,a,b,v){s.relations[key(a,b)]=Math.round(clamp(v,-1
 export const shiftRelation=(s,a,b,d)=>setRelation(s,a,b,relation(s,a,b)+d);
 export const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 export const treaty=(s,type,a,b)=>s.treaties.find(t=>t.type===type&&t.parties.includes(a)&&t.parties.includes(b));
+const activeCourt=(s,id)=>!!s.factions[id]&&!s.factions[id].defeated;
 // Access: may a's armies and caravans use b's territory?
 export function access(s,a,b){if(!b||a===b)return true;if(atWar(s,a,b))return false;
  if(treaty(s,'alliance',a,b)||treaty(s,'tributary',a,b)||treaty(s,'protection',a,b)||treaty(s,'caravan',a,b))return true;
@@ -90,9 +92,17 @@ export const TREATY_TYPES={
  peace:['Peace','和约'],alliance:['Alliance','结盟'],tributary:['Tributary submission','称臣朝贡'],marriage:['Marriage alliance (heqin)','和亲'],
  hostage:['Hostage exchange','遣质子'],caravan:['Caravan agreement','商队协议'],market:['Frontier markets','关市互市'],protection:['Protection','请求保护'],recognition:['Recognition of a ruler','承认君位']
 };
+function proposalProblem(s,from,to,type){
+ if(!Object.hasOwn(TREATY_TYPES,type)||from===to||!activeCourt(s,from)||!activeCourt(s,to))return 'invalid';
+ if(atWar(s,from,to)!==(type==='peace'))return 'unavailable';
+ if(treaty(s,type,from,to))return 'exists';
+}
+
 export function propose(s,from,to,type,{terms={}}={}){
- if(!TREATY_TYPES[type]||from===to)return {ok:false,reason:'invalid'};
- if(treaty(s,type,from,to))return {ok:false,reason:'exists'};
+ if(s.finalized)return {ok:false,reason:'finalized'};
+ const reason=proposalProblem(s,from,to,type);
+ if(reason)return {ok:false,reason};
+ if(s.proposals.some(p=>p.status==='pending'&&p.type===type&&[p.from,p.to].includes(from)&&[p.from,p.to].includes(to)))return {ok:false,reason:'pending'};
  const p={id:s.nextProposal=(s.nextProposal||1)+1,from,to,type,terms,month:monthIndex(s),status:'pending'};s.proposals.push(p);
  if(to!==s.player)decideProposal(s,p);
  return {ok:true,proposal:p};
@@ -114,12 +124,16 @@ export function proposalScore(s,p){
  return Math.round(v);
 }
 export function decideProposal(s,p){
+ if(p.status!=='pending'||proposalProblem(s,p.from,p.to,p.type))return false;
  const score=proposalScore(s,p);p.score=score;
  if(score>=20){acceptProposal(s,p);return true}
  p.status='rejected';shiftRelation(s,p.from,p.to,-2);
  log(s,['%FACTION% declines the proposal ('+TREATY_TYPES[p.type][0]+').','%FACTION%拒绝提议（'+TREATY_TYPES[p.type][1]+'）。'],{faction:p.to,kind:'diplomacy'});return false;
 }
 export function acceptProposal(s,p){
+ if(p.status!=='pending')return {ok:false,reason:'unavailable'};
+ const reason=proposalProblem(s,p.from,p.to,p.type);
+ if(reason){p.status='expired';return {ok:false,reason}}
  p.status='accepted';
  if(p.type==='peace'){s.wars=s.wars.filter(w=>!(w.includes(p.from)&&w.includes(p.to)))}
  else s.treaties.push({type:p.type,parties:[p.from,p.to],since:monthIndex(s)});
@@ -127,9 +141,11 @@ export function acceptProposal(s,p){
  if(OASIS.includes(p.to)&&['han'].includes(p.from)){const st=s.protectorate.oasis[p.to];st.han=clamp(st.han+8)}
  if(OASIS.includes(p.from)&&p.to==='han'){const st=s.protectorate.oasis[p.from];st.han=clamp(st.han+10)}
  log(s,['%FACTION% accepts: '+TREATY_TYPES[p.type][0]+'.','%FACTION%接受：'+TREATY_TYPES[p.type][1]+'。'],{faction:p.to,kind:'diplomacy'});
+ return {ok:true};
 }
-export function answerProposal(s,id,accept){const p=s.proposals.find(x=>x.id===id&&x.status==='pending');if(!p)return {ok:false};if(accept)acceptProposal(s,p);else{p.status='rejected';shiftRelation(s,p.from,p.to,-3)}return {ok:true}}
-export function declareWar(s,a,b){if(atWar(s,a,b)||a===b)return {ok:false};s.wars.push([a,b]);s.treaties=s.treaties.filter(t=>!(t.parties.includes(a)&&t.parties.includes(b)));setRelation(s,a,b,Math.min(-40,relation(s,a,b)-40));
+export function answerProposal(s,id,accept){if(s.finalized)return {ok:false,reason:'finalized'};const p=s.proposals.find(x=>x.id===id&&x.status==='pending'&&x.to===s.player);if(!p)return {ok:false};if(accept)return acceptProposal(s,p);p.status='rejected';shiftRelation(s,p.from,p.to,-3);return {ok:true}}
+export function declareWar(s,a,b){if(s.finalized)return {ok:false,reason:'finalized'};if(atWar(s,a,b)||a===b||!activeCourt(s,a)||!activeCourt(s,b))return {ok:false};s.wars.push([a,b]);s.treaties=s.treaties.filter(t=>!(t.parties.includes(a)&&t.parties.includes(b)));setRelation(s,a,b,Math.min(-40,relation(s,a,b)-40));
+ for(const p of s.proposals)if(p.status==='pending'&&[p.from,p.to].includes(a)&&[p.from,p.to].includes(b))p.status='expired';
  // defensive coalitions: oasis states rally against an aggressor that attacks one of them
  if(OASIS.includes(b))for(const o of OASIS)if(o!==b&&o!==a&&relation(s,o,b)>20&&relation(s,o,a)<10&&roll(s,'coal'+o+a)<0.5){if(!s.coalitions.some(c=>c.against===a&&c.members.includes(o))){const c=s.coalitions.find(c=>c.against===a)||(s.coalitions.push({against:a,members:[b]}),s.coalitions[s.coalitions.length-1]);c.members.push(o);shiftRelation(s,o,a,-15)}}
  log(s,['%FACTION% declares war on %FACTION2%.','%FACTION%向%FACTION2%宣战。'],{faction:a,faction2:b,kind:'war'});return {ok:true}}
@@ -137,7 +153,8 @@ export function declareWar(s,a,b){if(atWar(s,a,b)||a===b)return {ok:false};s.war
 export function estimatedPower(s,viewer,target){
  // own forces are known; others only from intelligence
  if(viewer===target)return s.armies.filter(a=>a.owner===target&&a.men>0).reduce((x,a)=>x+a.men,0);
- return Object.values(s.intel[viewer]||{}).reduce((x,i)=>x+i.armies.filter(a=>a.owner===target).reduce((y,a)=>y+a.men,0),0);
+ const now=monthIndex(s);
+ return Object.values(s.intel[viewer]||{}).filter(report=>report.month<=now&&now-report.month<=6).reduce((x,i)=>x+i.armies.filter(a=>a.owner===target).reduce((y,a)=>y+a.men,0),0);
 }
 export function threatTo(s,f){
  let t=0;for(const r of s.regions.filter(x=>x.owner===f))for(const n of neighbours(r.id)){const k=knownStrength(s,f,n);if(k&&k.owner!==f&&relation(s,f,k.owner)<0)t+=k.men/1000}
@@ -150,7 +167,7 @@ function steppeDecides(s,f){
  const r=roll(s,'steppe'+f);
  if(f==='huhanye'){
   // a dependent ally: needs grain; may ask Han for aid, may drift if neglected
-  if(s.factions.huhanye.grain<30&&r<0.2&&!s.pendingRequests.some(x=>x.from==='huhanye')){s.pendingRequests.push({id:s.nextProposal=(s.nextProposal||1)+1,from:'huhanye',to:'han',kind:'grain_aid',amount:40,deadline:3});log(s,['Huhanye asks the Han court for grain for his people.','呼韩邪请汉廷赐粮赈其部众。'],{faction:'huhanye',kind:'diplomacy'})}
+  if(s.factions.huhanye.grain<30&&r<0.2&&!s.pendingRequests.some(x=>x.from==='huhanye')){s.pendingRequests.push({id:s.nextProposal=(s.nextProposal||1)+1,from:'huhanye',to:'han',kind:'grain_aid',amount:40,deadline:3});const ruler=s.rulers?.huhanye?.name||['The allied chanyu','归附单于'];log(s,[`${ruler[0]} asks the Han court for grain.`,`${ruler[1]}请汉廷赐粮。`],{faction:'huhanye',kind:'diplomacy'})}
   if(relation(s,'huhanye','han')<20&&r<0.05)shiftRelation(s,'huhanye','zhizhi',5);
  }
  if(f==='zhizhi'){
@@ -159,7 +176,7 @@ function steppeDecides(s,f){
   if(target&&r<0.06)declareWar(s,'zhizhi',target);
   if(r>0.95&&!treaty(s,'alliance','zhizhi','kangju'))propose(s,'zhizhi','kangju','alliance');
   // court oasis kings who resent Han garrisons
-  for(const o of OASIS){const st=s.protectorate.oasis[o];if(st.concern>45&&roll(s,'zz'+o)<0.1){st.xiongnu=clamp(st.xiongnu+6);log(s,['Zhizhi offers support to %FACTION%.','郅支向%FACTION%示好，许以援助。'],{faction:o,kind:'frontier'});s.westernCrisis={oasis:o,month:monthIndex(s)}}}
+  for(const o of OASIS){const st=s.protectorate.oasis[o];if(st.concern>45&&roll(s,'zz'+o)<0.1){st.xiongnu=clamp(st.xiongnu+6);const ruler=s.rulers?.zhizhi?.name||['The northern chanyu','北部单于'];log(s,[`${ruler[0]} offers support to %FACTION%.`,`${ruler[1]}向%FACTION%示好，许以援助。`],{faction:o,kind:'frontier'});s.westernCrisis={oasis:o,month:monthIndex(s)}}}
  }
  if(f==='wusun'||f==='wusun_lesser'){
   // the kunmi weigh the balance between Han and the Xiongnu
@@ -170,6 +187,7 @@ function steppeDecides(s,f){
  if(f==='kangju'&&r<0.03&&relation(s,'kangju','wusun')<0)shiftRelation(s,'kangju','zhizhi',3);
 }
 export function answerRequest(s,id,accept){
+ if(s.finalized)return {ok:false,reason:'finalized'};
  const q=s.pendingRequests.find(x=>x.id===id);if(!q)return {ok:false};
  if(accept&&s.factions.han.grain>=q.amount){s.factions.han.grain-=q.amount;s.factions[q.from].grain+=q.amount;shiftRelation(s,q.from,'han',12)}else shiftRelation(s,q.from,'han',-8);
  s.pendingRequests=s.pendingRequests.filter(x=>x.id!==id);return {ok:true};
@@ -186,14 +204,53 @@ function garrisonWatch(s){
 }
 
 // ---------- AI military ----------
+function observedFronts(s,f){
+ return s.regions.filter(r=>r.owner===f).map(r=>{
+  // A hostile army remains a threat even while standing in neutral land.
+  // knownStrength already filters armies by actual wars in the dated report.
+  const reports=[r.id,...neighbours(r.id)].map(id=>knownStrength(s,f,id)).filter(k=>k&&k.age>=0&&k.age<=6&&k.men>0);
+  const enemy=Math.max(0,...reports.map(k=>k.men));
+  const defenders=s.armies.filter(a=>a.owner===f&&a.region===r.id&&a.men>0).reduce((n,a)=>n+a.men,0);
+  return {r,enemy,defenders,importance:(r.kind==='capital'?4:0)+(r.frontier||r.kind==='protectorate'?2:0)+(r.supply>=5?1:0)};
+ }).filter(x=>x.enemy>0);
+}
+function recruitHanReserve(s,fronts){
+ if(!fronts.length||s.month%3!==0)return;
+ const underDefended=fronts.some(x=>x.defenders+neighbours(x.r.id).reduce((n,id)=>n+s.armies.filter(a=>a.owner==='han'&&a.region===id&&a.men>0).reduce((sum,a)=>sum+a.men,0),0)<x.enemy*0.8);
+ if(!underDefended||monthIndex(s)-(s.aiHanDefense?.lastRecruitMonth??-Infinity)<6)return;
+ const home=s.regions.filter(r=>r.owner==='han'&&r.supply>=6).map(r=>({r,headroom:r.supply*2500-s.armies.filter(a=>a.owner==='han'&&a.region===r.id&&a.men>0).reduce((n,a)=>n+a.men,0)})).filter(x=>x.headroom>=5000).sort((a,b)=>b.headroom-a.headroom)[0]?.r;
+ if(!home)return;
+ (s.aiHanDefense||={}).reserveDepot=home.id;
+ const quote=recruitQuote(s,'han',home.id,'field',5000),f=s.factions.han;
+ if(!quote.ok||f.treasury<quote.quote.treasury+200||f.grain<quote.quote.grain+100)return;
+ const result=recruit(s,'han',home.id,'field',{men:5000,log:(msg,meta)=>{if(s.player==='han'||s.intel[s.player]?.[home.id]?.month===monthIndex(s))log(s,msg,{...meta,kind:'recruit'})}});
+ if(result.ok)(s.aiHanDefense||={}).lastRecruitMonth=monthIndex(s);
+}
 export function aiMilitary(s,f,{issueMove}){
  if(f===s.player)return;
+ const fronts=s.wars.some(w=>w.includes(f))?observedFronts(s,f):[],byRegion=new Map(fronts.map(x=>[x.r.id,x]));
+ if(f==='han'){
+  recruitHanReserve(s,fronts);
+  if(s.wars.some(w=>w.includes('han')))for(const a of s.armies.filter(x=>x.owner==='han'&&x.men>0&&!x.move&&(x.fieldRations||0)<x.men))provisionArmy(s,'han',a.id);
+ }
  for(const a of s.armies.filter(x=>x.owner===f&&x.men>0&&!x.move&&!x.forming)){
   if(a.withdrawing){const back=neighbours(a.region).find(n=>{const r=s.regions.find(x=>x.id===n);return r.owner===f||access(s,f,r.owner)});if(back)issueMove(a,back);a.withdrawing=false;continue}
+  const current=byRegion.get(a.region);
+  // Keep defenders at an observed threatened position. Adjacent reserves can
+  // join only where the local supply capacity can support their arrival.
+  if(current&&current.enemy>current.defenders*0.7)continue;
+  const relief=neighbours(a.region).map(id=>byRegion.get(id)).filter(x=>x&&x.defenders<x.enemy*0.9&&x.r.supply*2500>=x.defenders+a.men)
+   .sort((x,y)=>y.importance-x.importance||y.enemy-y.defenders-(x.enemy-x.defenders))[0];
+  if(relief&&(!current||current.defenders-a.men>=current.enemy*0.8)){
+   const order=issueMove(a,relief.r.id);
+   if(order?.ok){relief.defenders+=a.men;continue}
+  }
   const mine=a.men;
   const options=neighbours(a.region).map(n=>{const r=s.regions.find(x=>x.id===n),k=knownStrength(s,f,n);return {n,r,k}})
-   .filter(o=>o.r.owner&&atWar(s,f,o.r.owner)&&o.k&&o.k.age<=6);
-  const target=options.filter(o=>o.k.men<mine*0.8).sort((x,y)=>x.k.men-y.k.men)[0];
+   .filter(o=>o.k?.owner&&o.k.age>=0&&o.k.age<=6&&atWar(s,f,o.k.owner));
+  // The reigning ruler's military judgment changes risk tolerance. Only
+  // dated observations in knownStrength may inform the target choice.
+  const target=options.filter(o=>o.k.men<mine*rulerMilitaryJudgment(s,f)).sort((x,y)=>x.k.men-y.k.men)[0];
   if(target)issueMove(a,target.n);
  }
 }
@@ -204,7 +261,7 @@ export function advanceFrontier(s,{issueMove}){
  for(const f of STEPPE)steppeDecides(s,f);
  garrisonWatch(s);
  for(const q of [...s.pendingRequests])if(--q.deadline<=0)answerRequest(s,q.id,s.player!=='han'&&s.factions.han.grain>q.amount*2);
- for(const p of s.proposals.filter(x=>x.status==='pending'&&monthIndex(s)-x.month>=3)){p.status='expired'}
+ for(const p of s.proposals)if(p.status==='pending'&&(monthIndex(s)-p.month>=3||proposalProblem(s,p.from,p.to,p.type)))p.status='expired';
  for(const f of Object.keys(s.factions))if(f!==s.player&&!s.factions[f].defeated)aiMilitary(s,f,{issueMove});
 }
 export {FACTIONS,PLAYABLE};

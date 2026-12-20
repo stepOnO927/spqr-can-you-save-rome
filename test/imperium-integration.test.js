@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave,estimatedStrength} from '../engine.js?v=strategic-player-offer-1';
-import {startFocus,focusState,treeFor,scoreFocus,focusReportsFor} from '../national-focus.js?v=succession-ui-recovery-1';
-import {templatesFor,reorganizeArmy,commandConcentration} from '../legion-designer.js?v=succession-ui-recovery-1';
-import {createPlan,assignRole,approvePlan,planById} from '../battle-plans.js?v=succession-ui-recovery-1';
-import {assessOpportunities} from '../multipolar.js?v=multipolar-confidence-1';
-import {finalizeCampaign} from '../legacy.js?v=succession-ui-recovery-1';
+import {newGame,tick,upgradeSave,estimatedStrength} from '../engine.js?v=world-main-merge-1';
+import {startFocus,focusState,treeFor,scoreFocus,focusReportsFor} from '../national-focus.js?v=world-main-merge-1';
+import {templatesFor,reorganizeArmy,commandConcentration} from '../legion-designer.js?v=world-main-merge-1';
+import {createPlan,assignRole,approvePlan,planById} from '../battle-plans.js?v=world-main-merge-1';
+import {assessOpportunities} from '../multipolar.js?v=world-main-merge-1';
+import {finalizeCampaign} from '../legacy.js?v=world-main-merge-1';
 
 const run=(s,id,actor=s.player)=>{const f=treeFor(actor).find(x=>x.id===id);const r=startFocus(s,actor,id);assert.ok(r.ok,`${id}: ${r.reason}`);for(let i=0;i<f.months;i++)tick(s)};
 
@@ -53,10 +53,17 @@ test('IMPERIUM achievements stay hidden during play and appear only at finalizat
  assert.equal(a.archive.achievements.filter(x=>x.id==='national_will').length,1);assert.equal(finalizeCampaign(s).ok,false,'cannot finalize twice');
 });
 
-test('performance: 36 all-AI months with all three systems stay bounded',()=>{
- const s=newGame('caesar');s.difficulty='expert';const times=[];
- for(let i=0;i<36;i++){const t=performance.now();tick(s,{autoplayPlayer:true});times.push(performance.now()-t)}
- const size=JSON.stringify(s).length;assert.ok(Math.max(...times)<250,`slowest month ${Math.max(...times)}ms`);assert.ok(size<600000,`save ${size} bytes`);
+test('performance: 36 all-AI months with all three systems stay bounded',t=>{
+ const s=newGame('caesar');s.difficulty='expert';const times=[],processTimes=[],months=36,budget=250;
+ // Thread CPU measures synchronous simulation work; process CPU also includes
+ // compilation and garbage collection on other cores. Keep both diagnostics.
+ const cpuUsage=(process.threadCpuUsage??process.cpuUsage).bind(process);
+ for(let i=0;i<months;i++){const p=process.cpuUsage(),start=cpuUsage();tick(s,{autoplayPlayer:true});const {user,system}=cpuUsage(start),all=process.cpuUsage(p);times.push((user+system)/1000);processTimes.push((all.user+all.system)/1000)}
+ const slowest=Math.max(...times),total=processTimes.reduce((a,b)=>a+b,0);
+ t.diagnostic(`slowest month ${times.indexOf(slowest)+1}: ${slowest} simulation CPU ms; process peak ${Math.max(...processTimes)} ms; process total ${total} ms`);
+ assert.ok(slowest<budget,`slowest month ${slowest} simulation CPU ms`);
+ assert.ok(total<months*budget,`36-month process CPU ${total} ms`);
+ const size=JSON.stringify(s).length;assert.ok(size<600000,`save ${size} bytes`);
  assert.ok(s.world.battlePlans.length<=40);assert.ok(Object.keys(s.world.formations.templates).length<=80);
  const up=upgradeSave(JSON.parse(JSON.stringify(s)));tick(up,{autoplayPlayer:true});
 });

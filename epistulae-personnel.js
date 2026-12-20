@@ -1,5 +1,6 @@
-import {CHARACTER_CATALOG} from './characters.js?v=succession-ui-recovery-1';
-import {createFictionalPerson,recordLifeEvent} from './dynasties.js?v=succession-ui-recovery-1';
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {createFictionalPerson,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
+import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -48,7 +49,12 @@ function commissionedName(s,faction,kind){
 export function registerMissionPersonnel(s,operation){
   if(!['envoy','travelers'].includes(operation.type)||!s.factions[operation.actor]||!s.factions[operation.target])return null;
   const people=initializePersonnel(s),kind=operation.type==='envoy'?'envoy':'merchant',actor=operation.actor,target=operation.target;
-  let entry=people.find(p=>p.homeFaction===actor&&p.kind===kind&&p.status==='at_home'&&s.world.characters[p.characterId]?.alive);
+  let entry=operation.agentId&&people.find(p=>p.characterId===operation.agentId);
+  if(!entry&&operation.agentId&&s.world.characters[operation.agentId]?.alive){
+    entry={id:'personnel:'+s.mail.nextPersonnelId++,characterId:operation.agentId,kind,homeFaction:actor,status:'at_home',safeConduct:false,history:[]};
+    people.push(entry);
+  }
+  if(!entry)entry=people.find(p=>p.homeFaction===actor&&p.kind===kind&&p.status==='at_home'&&s.world.characters[p.characterId]?.alive);
   if(!entry){
     const role=kind==='envoy'?['Fictional diplomatic envoy','虚构外交使者']:['Fictional traveling merchant','虚构商旅'];
     const characterId=createFictionalPerson(s,{name:commissionedName(s,actor,kind),faction:actor,birthYear:s.year-35,location:home(s,actor),role,wealth:kind==='merchant'?12:5});
@@ -106,6 +112,7 @@ function incident(s,p,policy,eventId){
   }
   p.history.push({status:p.status,year:s.year,month:s.month,eventId});
   s.mail.personnelIncidents.push({eventId,characterId:p.characterId,kind:'envoy',policy,host,origin,year:s.year,month:s.month});
+  if(policy==='execute'){const ruler=(s.world.leadership[host]||[]).find(id=>s.world.characters[id]?.alive);if(ruler)recordLegendEvidence(s,ruler,'execution',{reference:`envoy:${eventId}:${p.characterId}`,audiences:[host,origin],detail:['An envoy was killed under the court’s harsh wartime policy.','一名使者在宫廷严厉战时政策下遇害。']})}
   if(host===s.player||origin===s.player){
     const who=CHARACTER_CATALOG[p.characterId]?.name||[p.characterId,p.characterId];
     const words=policy==='safe_departure'?[info=>`${info} received safe conduct to depart.`,info=>`${info}获准安全离境。`]

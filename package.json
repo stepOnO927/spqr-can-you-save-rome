@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
+    "build:pages": "node scripts/build-pages.mjs",
     "test": "node --test"
+  },
+  "dependencies": {
+    "maplibre-gl": "6.18.0"
   }
 }
-

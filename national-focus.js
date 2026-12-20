@@ -1,10 +1,12 @@
-import {FOCUS_TREES,TREE_ALIASES,BRANCHES,ICONS} from './imperium-focus-data.js?v=imperium-1';
-import {ROUTES,FACTIONS} from './data.js?v=phase-x-1';
-import {rememberPoliticalEvent} from './political-memory.js?v=grand-chessboard-2';
-import {proposeAgreement} from './agreements.js?v=grand-chessboard-2';
-import {politicalAmbition,improveLeaderTrust} from './conspiracies.js?v=succession-ui-recovery-1';
-import {successionCandidates} from './governance.js?v=succession-ui-recovery-1';
-import {reportedControl} from './control-intelligence.js?v=fort-intel-1';
+import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
+import {FOCUS_TREES,TREE_ALIASES,BRANCHES,ICONS} from './imperium-focus-data.js?v=world-main-merge-1';
+import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
+import {sendAgreementProposal} from './agreement-negotiations.js?v=world-main-merge-1';
+import {politicalAmbition,improveLeaderTrust} from './conspiracies.js?v=world-main-merge-1';
+import {successionCandidates} from './governance.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {isDeliveredReport,sightingAge} from './person-knowledge.js?v=world-main-merge-1';
 
 // IMPERIUM national focus engine. One primary focus per state progresses with
 // the monthly tick. Costs are paid when a focus starts and shown beforehand;
@@ -121,7 +123,7 @@ export function cancelFocus(s,actor,{log=()=>{},reason='cancelled'}={}){
 const factionCharacters=(s,actor)=>Object.values(s.world.characters).filter(c=>c.alive&&c.faction===actor);
 const frontier=(s,actor)=>s.regions.filter(r=>r.owner===actor&&ROUTES.some(([a,b])=>(a===r.id||b===r.id)&&s.regions.find(x=>x.id===(a===r.id?b:a))?.owner!==actor));
 const contacts=(s,actor)=>Object.keys(s.factions).filter(o=>o!==actor&&o!=='rebels'&&holds(s,o)&&(s.regions.some(r=>r.owner===o&&ROUTES.some(([a,b])=>(a===r.id||b===r.id)&&s.regions.find(x=>x.id===(a===r.id?b:a))?.owner===actor))||(s.agreements||[]).some(t=>t.status==='active'&&t.parties.includes(o)&&t.parties.includes(actor))));
-export function applyFocusEffects(s,actor,f,{log=()=>{},sendInquiry=null}={}){
+export function applyFocusEffects(s,actor,f,{log=()=>{},sendInquiry=null,autoplayPlayer=false}={}){
  const st=focusState(s,actor),fac=s.factions[actor],notes=[];
  for(const e of f.effects){
   if(e.res)for(const [k,v] of Object.entries(e.res)){if(k in fac)fac[k]=k==='stability'||k==='legitimacy'?Math.max(0,Math.min(100,fac[k]+v)):fac[k]+v}
@@ -146,7 +148,7 @@ export function applyFocusEffects(s,actor,f,{log=()=>{},sendInquiry=null}={}){
   if(e.foreignTrust){const leaders=new Set(s.world.leadership?.[e.foreignTrust.faction]||[]);for(const c of factionCharacters(s,e.foreignTrust.faction).filter(c=>!leaders.has(c.id)))c.loyalty=Math.max(0,Math.min(100,(c.loyalty??60)-Math.round(e.foreignTrust.n/2)));rememberPoliticalEvent(s,e.foreignTrust.faction,actor,'clemency',e.foreignTrust.n/2)}
   // Diplomatic effects open a proposal; the other court decides with existing rules.
   if(e.peaceLetter&&isWar(s,actor,e.peaceLetter)&&sendInquiry){const r=sendInquiry(s,actor,e.peaceLetter,'peace');notes.push(['peace_letter',e.peaceLetter,r.ok?'sent':r.reason])}
-  if(e.propose)for(const target of e.propose.targets){if(!holds(s,target)||isWar(s,actor,target))continue;const [from,to]=e.propose.reverse?[target,actor]:[actor,target];const r=proposeAgreement(s,from,to,e.propose.type);notes.push(['proposal',target,e.propose.type,r.ok?'accepted':r.reason])}
+  if(e.propose)for(const target of e.propose.targets){if(!holds(s,target)||isWar(s,actor,target))continue;const [from,to]=e.propose.reverse?[target,actor]:[actor,target];if(!autoplayPlayer&&from===s.player&&actor!==s.player){notes.push(['proposal',target,e.propose.type,'player_decision']);continue}const r=sendAgreementProposal(s,from,to,e.propose.type);notes.push(['proposal',target,e.propose.type,r.ok?'sent':r.reason])}
   if(e.perceive)for(const o of contacts(s,actor)){rememberPoliticalEvent(s,o,actor,'strategic_threat',-e.perceive);notes.push(['perceived',o])}
   if(e.succession&&leader){const heir=(successionCandidates(s,actor)||[]).find(id=>id&&id!==leader&&s.world.characters[id]?.alive);if(heir){s.world.successionPlans||={};s.world.successionPlans[actor]=heir;notes.push(['succession',heir])}else notes.push(['succession',null])}
  }
@@ -176,7 +178,7 @@ export function advanceFocuses(s,{autoplayPlayer=false,log=()=>{},sendInquiry=nu
    if(a.suspended){a.suspended=false;st.history.push({id:a.id,event:'resumed',year:s.year,month:s.month})}
    a.progress++;
    if(a.progress>=a.months){
-    st.completed.push(a.id);st.active=null;const notes=applyFocusEffects(s,actor,f,{log,sendInquiry});
+    st.completed.push(a.id);st.active=null;const notes=applyFocusEffects(s,actor,f,{log,sendInquiry,autoplayPlayer});
     st.history.push({id:a.id,event:'completed',year:s.year,month:s.month,notes});
     observeFocus(s,actor,f);generalsReact(s,actor,f,{log});
     if(actor===s.player)log(s,`National focus completed: ${f.name[0]}.`,`国家方针完成：${f.name[1]}。`,{kind:'focus',focus:f.id});
@@ -193,7 +195,7 @@ export function observeFocus(s,actor,f){
  s.world.focusReports||={};
  for(const o of contacts(s,actor)){const list=s.world.focusReports[o]||=[];list.unshift({actor,focus:f.id,branch:f.branch,year:s.year,month:s.month,threat:f.effects.some(e=>e.perceive)||f.branch==='military'});s.world.focusReports[o]=list.slice(0,40)}
 }
-export function focusReportsFor(s,viewer){return (s.world.focusReports?.[viewer]||[]).map(x=>({...x}))}
+export function focusReportsFor(s,viewer){return (s.world.focusReports?.[viewer]||[]).filter(x=>isDeliveredReport(s,x)).map(x=>({...x}))}
 
 // ---------- AI ----------
 // Scores use only the actor's own state, its leader's personality, its known
@@ -201,11 +203,11 @@ export function focusReportsFor(s,viewer){return (s.world.focusReports?.[viewer]
 // AIs weigh anticipated threats; nobody sees future random events.
 export function scoreFocus(s,actor,f){
  const fac=s.factions[actor],ai=f.ai||{},level=s.difficulty||'standard',personality=s.world.strategicPersonalities?.[actor]?.personality||'survivor';
- const atWar=s.wars.some(w=>w.includes(actor)),now=date(s);
- const sightings=Object.values(s.knowledge?.[actor]||{}).flatMap(k=>Object.values(k.sightings||{})).filter(x=>now-(x.year*12+x.month)<=6&&x.owner!==actor);
+ const atWar=s.wars.some(w=>w.includes(actor));
+ const sightings=Object.values(s.knowledge?.[actor]||{}).flatMap(k=>Object.values(k.sightings||{})).filter(x=>isDeliveredReport(s,x)&&sightingAge(s,x)>=0&&sightingAge(s,x)<=6&&x.owner!==actor);
  const ownRegions=new Set(s.regions.filter(r=>r.owner===actor).map(r=>r.id));
- const near=sightings.filter(x=>ownRegions.has(x.region)||ROUTES.some(([a,b])=>(a===x.region&&ownRegions.has(b))||(b===x.region&&ownRegions.has(a)))).filter(x=>isWar(s,actor,x.owner)||(s.relations[pair(actor,x.owner)]??0)<0).length;
- const reports=(s.world.focusReports?.[actor]||[]).filter(r=>r.threat&&now-(r.year*12+r.month)<=12).length;
+ const near=sightings.filter(x=>ownRegions.has(x.region)||ROUTES.some(([a,b])=>(a===x.region&&ownRegions.has(b))||(b===x.region&&ownRegions.has(a)))).filter(x=>isWar(s,actor,x.owner)||knownRelation(s,actor,x.owner)<0).length;
+ const reports=(s.world.focusReports?.[actor]||[]).filter(r=>r.threat&&isDeliveredReport(s,r)&&sightingAge(s,r)>=0&&sightingAge(s,r)<=12).length;
  let score=ai.base||10;
  if(atWar)score+=ai.war||0;else score+=ai.peace||0;
  if(fac.treasury<30)score+=ai.lowTreasury||0;
@@ -246,7 +248,7 @@ function canStartFocusIgnoringBusy(s,actor,id){if(focusStatus(s,actor,id)!=='ava
 export function legitimateFocusView(s,viewer,actor){
  // The player sees its own tree fully; a foreign tree shows only reported completions.
  if(viewer===actor)return {completed:[...focusState(s,actor).completed],active:focusState(s,actor).active?{...focusState(s,actor).active}:null};
- return {completed:(s.world.focusReports?.[viewer]||[]).filter(r=>r.actor===actor).map(r=>r.focus),active:null};
+ return {completed:(s.world.focusReports?.[viewer]||[]).filter(r=>r.actor===actor&&isDeliveredReport(s,r)).map(r=>r.focus),active:null};
 }
 
 // National vs personal strategy: when the government chooses negotiation, an
@@ -266,3 +268,5 @@ export function generalsReact(s,actor,f,{log=()=>{}}={}){
  }
  return out;
 }
+
+

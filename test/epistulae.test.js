@@ -1,35 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initializeMail,sendLetter,advanceMail,receivedMail,unreadCount,markRead,archiveLetter,replyToLetter,treatyLetter,warLetters,syncPeaceLetters,chronicleLetters} from '../epistulae.js?v=living-letters-2';
-import {newGame,diplomacy,tick,upgradeSave,answerPeaceOffer,queueMission} from '../engine.js?v=strategic-player-offer-1';
-import {setWartimePolicy} from '../epistulae-personnel.js?v=succession-ui-recovery-1';
-import {initializeMailReports,advanceMailReports} from '../mail-reports.js?v=strategic-player-offer-1';
-import {mailboxHtml} from '../mail-ui.js?v=living-letters-2';
+import {initializeMail,sendLetter,advanceMail,receivedMail,unreadCount,markRead,archiveLetter,replyToLetter,treatyLetter,syncAgreementLetters,warLetters,syncPeaceLetters,chronicleLetters} from '../epistulae.js?v=world-main-merge-1';
+import {newGame,diplomacy,tick,upgradeSave,answerPeaceOffer,queueMission,canFormAlliance} from '../engine.js?v=world-main-merge-1';
+import {setWartimePolicy} from '../epistulae-personnel.js?v=world-main-merge-1';
+import {initializeMailReports,advanceMailReports} from '../mail-reports.js?v=world-main-merge-1';
+import {mailboxHtml} from '../mail-ui.js?v=world-main-merge-1';
 
+
+import {advanceAgreementProposals} from '../agreement-negotiations.js?v=focus-agreement-consent-1';
+import {knownAgreement,knownAlliance,rememberTreatyCopy,treatyDocument} from '../treaty-observation.js?v=treaty-observation-1';
+// Native messages model in-flight letters retained by old saves.
+const legacyTreatyLetter=(s,senderFaction,recipient)=>sendLetter(s,{senderInstitution:senderFaction,senderFaction,recipient,category:'diplomatic',subject:['Treaty','条约'],body:['Dated proposal','有日期的提议'],options:['accept','reject','negotiate'],context:{kind:'treaty',treatyType:'non_aggression'}});
 const state = () => {
   const factions = Object.fromEntries(['caesar','senate','egypt','parthia'].map(id => [id,{treasury:100}]));
   const places = {caesar:'cisalpine',senate:'roma',egypt:'egypt',parthia:'parthia'};
   const characters = Object.fromEntries(Object.entries({caesar:'caesar',pompey:'senate',cleopatra:'egypt',orodes:'parthia'}).map(([id,faction]) => [id,{id,faction,alive:true,location:places[faction]}]));
-  return {year:-49,month:1,seed:57,player:'caesar',factions,regions:Object.entries(places).map(([owner,id])=>({id,owner})),wars:[['caesar','senate']],relations:{},world:{characters,leadership:{caesar:['caesar'],senate:['pompey'],egypt:['cleopatra'],parthia:['orodes']}}};
+  return {year:-49,month:1,seed:57,player:'caesar',factions,regions:Object.entries(places).map(([owner,id])=>({id,owner})),wars:[['caesar','senate']],relations:{},knowledge:{},alliances:[],log:[],world:{characters,leadership:{caesar:['caesar'],senate:['pompey'],egypt:['cleopatra'],parthia:['orodes']}}};
 };
-const advance = (s, months, actions={}) => {for(let i=0;i<months;i++){s.month++;if(s.month>12){s.month=1;s.year++}advanceMail(s,actions)}};
+const advance = (s, months, actions={}) => {for(let i=0;i<months;i++){s.month++;if(s.month>12){s.month=1;s.year++}advanceAgreementProposals(s,{checkAlliance:canFormAlliance});syncAgreementLetters(s);advanceMail(s,{checkAlliance:canFormAlliance,...actions})}};
 
 test('delayed treaty reaches inbox, reply changes state and persists with thread', () => {
-  const s=state(),sent=treatyLetter(s,'egypt','caesar');
+  const s=state(),sent=legacyTreatyLetter(s,'egypt','caesar');
   assert.equal(sent.ok,true);
   assert.equal(unreadCount(s),0);
   s.month=11; advanceMail(s);
   assert.equal(unreadCount(s),1);
   assert.equal(markRead(s,sent.letter.id),true);
   assert.equal(unreadCount(s),0);
-  const agreements=[];
-  const result=replyToLetter(s,sent.letter.id,'accept',{proposeAgreement:(_s,actor,target,type)=>{agreements.push([actor,target,type]);return {ok:true}}});
-  assert.equal(result.ok,true);
-  assert.equal(agreements.length,0);
-  advance(s,10,{proposeAgreement:(_s,actor,target,type)=>{agreements.push([actor,target,type]);return {ok:true}}});
-  assert.deepEqual(agreements,[['egypt','caesar','non_aggression']]);
-  assert.equal(s.mail.messages.filter(m=>m.threadId===sent.letter.threadId).length,3);
+  const result=replyToLetter(s,sent.letter.id,'accept',{});
+  assert.equal(result.ok,true);assert.equal(knownAgreement(s,'egypt','caesar','non_aggression'),undefined);
+  advance(s,10);
+  const packet=s.world.agreementLetters.find(x=>x.legacyMailId===sent.letter.id);
+  assert.equal(packet.status,'accepted');assert.ok(knownAgreement(s,'egypt','caesar','non_aggression'));
+  assert.equal(Boolean(knownAgreement(s,'caesar','egypt','non_aggression')),packet.signedCopy.status==='received');
   assert.ok(s.mail.messages.some(m=>m.context?.replyTo===sent.letter.id&&m.senderFaction===s.player));
+  if(packet.signedCopy.status==='received')assert.equal(s.mail.messages.find(m=>m.id===packet.confirmationMailId).threadId,sent.letter.threadId);
   assert.equal(receivedMail(JSON.parse(JSON.stringify(s))).find(m=>m.id===sent.letter.id).responses[0].choice,'accept');
   assert.equal(archiveLetter(s,sent.letter.id),true);
 });
@@ -50,12 +55,12 @@ test('unknown sender is rejected and AI correspondence resolves without player i
   s.world.characters.cleopatra.alive=false;
   assert.equal(sendLetter(s,{senderId:'cleopatra',senderFaction:'egypt',recipient:'caesar',subject:['x','x'],body:['x','x']}).ok,false);
   s.world.characters.cleopatra.alive=true;
-  const offered=treatyLetter(s,'egypt','parthia');
+  const offered=legacyTreatyLetter(s,'egypt','parthia');
   assert.equal(offered.ok,true);
-  const agreements=[];
-  advance(s,20,{proposeAgreement:(_s,a,b,t)=>{agreements.push([a,b,t]);return {ok:true}}});
+  advance(s,20);
   assert.equal(offered.letter.responses[0].ai,true);
-  assert.deepEqual(agreements.filter(([a,b])=>a==='egypt'&&b==='parthia'),[['egypt','parthia','non_aggression']]);
+  assert.equal(s.world.agreementLetters.find(x=>x.legacyMailId===offered.letter.id).status,'accepted');
+  assert.ok(knownAgreement(s,'egypt','parthia','non_aggression'));
   assert.equal(offered.letter.recipient,'parthia');
 });
 
@@ -225,8 +230,9 @@ test('alliance and aid requests resolve only after the reply courier returns',()
     subject:['Alliance','结盟'],body:['Join our court.','请与本朝结盟。'],options:['accept','reject'],context:{kind:'full_alliance'}}).letter;
   advance(s,10);
   assert.equal(replyToLetter(s,alliance.id,'accept',{}).ok,true);
-  let joined=0;advance(s,10,{diplomacy:()=>{joined++;return true}});
-  assert.equal(joined,1);
+  advance(s,10);
+  assert.ok(knownAlliance(s,'egypt','caesar'));
+  assert.ok(s.alliances.some(a=>a.includes('egypt')&&a.includes('caesar')));
   assert.equal(alliance.responses[0].outcome,'accept');
   const aid=sendLetter(s,{senderId:'cleopatra',senderFaction:'egypt',recipient:'caesar',category:'diplomatic',
     subject:['Aid','援助'],body:['Support requested.','请求援助。'],options:['send_aid','decline'],context:{kind:'aid_request'}}).letter;
@@ -235,7 +241,8 @@ test('alliance and aid requests resolve only after the reply courier returns',()
   assert.equal(replyToLetter(s,aid.id,'send_aid',{}).ok,true);
   assert.equal(s.factions.caesar.treasury,caesarBefore-5);
   assert.equal(s.factions.egypt.treasury,egyptBefore);
-  advance(s,10);assert.equal(s.factions.egypt.treasury,egyptBefore+5);
+  const arrival=aid.responses[0].arrival;s.year=Math.floor((arrival-1)/12);s.month=arrival-s.year*12;advanceMail(s,{checkAlliance:canFormAlliance});
+  assert.equal(s.factions.egypt.treasury,egyptBefore+5);
 });
 
 test('five-year campaign keeps message identities, categories and delivery state bounded',()=>{
@@ -254,3 +261,56 @@ test('five-year campaign keeps message identities, categories and delivery state
   assert.match(mailboxHtml(loaded,{lang:'zh'}),/帝国来信/);
 });
 
+test('an older active envoy keeps one person identity when mailbox personnel are migrated',()=>{
+  const s=newGame('caesar');
+  assert.equal(queueMission(s,'egypt','caesar','envoy','relations').ok,true);
+  const op=s.operations[0],agentId=op.agentId;
+  delete op.id;delete op.personnelId;delete s.nextOperationId;delete s.mail;
+  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+  const mission=restored.operations[0],personnel=restored.mail.personnel;
+  assert.ok(mission.id);assert.equal(mission.personnelId,agentId);
+  assert.equal(personnel.length,1);assert.equal(personnel[0].characterId,agentId);
+  const again=upgradeSave(JSON.parse(JSON.stringify(restored)));
+  assert.equal(again.operations[0].id,mission.id);assert.equal(again.mail.personnel.length,1);
+});
+
+test('an old native proposal checks only the receiving court on arrival',()=>{
+ const s=state(),sent=legacyTreatyLetter(s,'egypt','parthia');
+ assert.equal(sent.ok,true);sent.letter.courierRisk=0;sent.letter.arrival=s.year*12+s.month+1;
+ delete s.factions.parthia;advance(s,1);
+ assert.equal(sent.letter.delivery,'expired');assert.equal(sent.letter.responses.length,0);
+});
+
+test('new mailbox treaty offers use the canonical paid proposal queue',()=>{
+ const s=state(),before=s.factions.egypt.treasury,result=treatyLetter(s,'egypt','caesar');
+ assert.equal(result.ok,true);assert.equal(result.letter,undefined);
+ const packet=s.world.agreementLetters.find(x=>x.id===result.id);
+ assert.equal(packet.phase,'outbound');assert.equal(s.factions.egypt.treasury,before-2);
+ assert.equal(knownAgreement(s,'caesar','egypt','non_aggression'),undefined);
+});
+
+test('an allied support request expires if its receiving court disappears in transit',()=>{
+ const s=state(),sent=sendLetter(s,{senderInstitution:'caesar',senderFaction:'caesar',recipient:'egypt',
+  category:'diplomatic',subject:['Support','援助'],body:['Please send aid.','请提供援助。'],
+  context:{kind:'allied_support',enemy:'senate'}});
+ assert.equal(sent.ok,true);sent.letter.courierRisk=0;sent.letter.arrival=s.year*12+s.month+1;
+ delete s.factions.egypt;advance(s,1);
+ assert.equal(sent.letter.delivery,'expired');
+ assert.equal(s.mail.messages.filter(m=>m.context?.kind==='support_result').length,0);
+});
+
+function openingAlly(s){const pact=['caesar','egypt',{type:'full',reference:'alliance:test-ally'}];s.alliances.push(pact);rememberTreatyCopy(s,treatyDocument(pact,'alliance'));s.relations['caesar:egypt']=40;s.factions.egypt.treasury=100}
+test('a delivered support request is judged from the ally own records, not an unreported remote peace',()=>{
+ const base=newGame('caesar');base.month=2;openingAlly(base);
+ const m=sendLetter(base,{senderInstitution:'caesar',senderFaction:'caesar',recipient:'egypt',category:'diplomatic',subject:['Support','援助'],body:['Our war needs support','请求援助'],context:{kind:'allied_support',enemy:'senate'}}).letter;
+ m.courierRisk=0;m.arrival=base.year*12+base.month+1;
+ const altered=structuredClone(base);altered.wars=[];altered.factions.caesar.treasury=0;
+ for(const state of [base,altered])advance(state,1);
+ for(const state of [base,altered]){assert.equal(state.factions.egypt.treasury,95);const answer=state.mail.messages.find(x=>x.context?.kind==='support_result'&&x.threadId===m.threadId);assert.equal(answer.context.transfer,5);assert.equal(answer.delivery,'traveling')}
+});
+test('a player can post to a recorded ally without learning its hidden collapse at dispatch',()=>{
+ const base=newGame('caesar');openingAlly(base);
+ const war=sendLetter(base,{senderInstitution:'senate',senderFaction:'senate',recipient:'caesar',category:'diplomatic',subject:['War','战争'],body:['War declaration','宣战'],options:['seek_allies'],context:{kind:'war'}}).letter;war.delivery='received';
+ const altered=structuredClone(base);delete altered.factions.egypt;altered.alliances=[];for(const r of altered.regions)if(r.owner==='egypt')r.owner='parthia';
+ for(const state of [base,altered]){assert.ok(replyToLetter(state,war.id,'seek_allies',{}).ok);const request=state.mail.messages.find(x=>x.context?.kind==='allied_support');assert.equal(request.recipient,'egypt');assert.equal(request.delivery,'traveling')}
+});

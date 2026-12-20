@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave,resolveBattle,region,diplomacy} from '../engine.js?v=strategic-player-offer-1';
-import {captureCampaignState,recordCampaignTurn,filterChronicle,formatChronicleEntry,recordIntelligenceReports,syncChronicleDispatches} from '../chronicle.js?v=succession-ui-recovery-1';
+import {newGame,tick,upgradeSave,resolveBattle,region,diplomacy} from '../engine.js?v=world-main-merge-1';
+import {captureCampaignState,recordCampaignTurn,filterChronicle,formatChronicleEntry,recordIntelligenceReports,syncChronicleDispatches} from '../chronicle.js?v=world-main-merge-1';
+import {recentPlayerTerritoryLosses} from '../territory-alert.js?v=world-main-merge-1';
+
+test('territory alert uses confirmed recent own losses and clears on recapture or expiry',()=>{
+ const s=newGame('senate'),r=region(s,'roma'),before=captureCampaignState(s);
+ s.month=2;r.owner='caesar';recordCampaignTurn(s,before);
+ recordIntelligenceReports(s,[{region:'egypt',name:['Egypt','埃及'],owner:['Egypt','埃及'],year:-49,month:1,source:'travelers'}]);
+ assert.deepEqual(recentPlayerTerritoryLosses(s).map(e=>e.region),['roma']);
+ assert.equal(recentPlayerTerritoryLosses(upgradeSave(structuredClone(s)))[0].region,'roma');
+ s.month=6;assert.deepEqual(recentPlayerTerritoryLosses(s),[]);
+ s.month=3;r.owner='senate';assert.deepEqual(recentPlayerTerritoryLosses(s),[]);
+});
 
 test('between-turn dispatches appear once with their original dates without importing unverified legacy entries',()=>{
  const s=newGame('caesar');s.log.unshift({year:-49,month:2,en:'An offer arrived.',zh:'议和信已送达。'},{year:-49,month:1,en:'SECRET',zh:'秘密',legacyUnverified:true});
@@ -9,9 +20,9 @@ test('between-turn dispatches appear once with their original dates without impo
  const messages=s.chronicle.entries.filter(e=>e.en==='An offer arrived.');assert.equal(messages.length,1);assert.equal(messages[0].month,2);assert.ok(!s.chronicle.entries.some(e=>e.en==='SECRET'));
  const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));syncChronicleDispatches(loaded);assert.equal(loaded.chronicle.entries.filter(e=>e.en==='An offer arrived.').length,1);
 });
-import {finalizeCampaign} from '../legacy.js?v=succession-ui-recovery-1';
-import {appointCommander} from '../command-appointments.js?v=succession-ui-recovery-1';
-import {planSuccession} from '../governance.js?v=succession-ui-recovery-1';
+import {finalizeCampaign} from '../legacy.js?v=world-main-merge-1';
+import {appointCommander} from '../command-appointments.js?v=world-main-merge-1';
+import {planSuccession} from '../governance.js?v=world-main-merge-1';
 
 test('36 monthly turns preserve a full chronology and three evidence-based annual reviews',()=>{
  const s=newGame('caesar');s.wars=[];for(let i=0;i<36;i++)tick(s);
@@ -76,7 +87,7 @@ test('diplomatic decisions enter the Chronicle before month advance, save and fi
 });
 
 test('December decisions appear by name in the annual review without double counting',()=>{
- const s=newGame('caesar');for(let i=0;i<11;i++)tick(s);assert.equal(s.month,12);s.factions.caesar.treasury=Math.max(100,s.factions.caesar.treasury);region(s,'mauretania').owner='mauretania';region(s,'cisalpine').owner='caesar';s.wars=s.wars.filter(w=>!w.includes('mauretania'));assert.equal(diplomacy(s,'caesar','mauretania','improve'),true);syncChronicleDispatches(s);const report=s.chronicle.annual[0];assert.ok(report.diplomaticEvents.some(e=>/improved relations/.test(e.en)&&/关系/.test(e.zh)));assert.equal(report.diplomacy,report.diplomaticEvents.length);syncChronicleDispatches(s);assert.equal(report.diplomaticEvents.length,1);
+ const s=newGame('caesar');for(let i=0;i<11;i++)tick(s);assert.equal(s.month,12);s.factions.caesar.treasury=Math.max(100,s.factions.caesar.treasury);region(s,'mauretania').owner='mauretania';region(s,'cisalpine').owner='caesar';s.wars=s.wars.filter(w=>!w.includes('mauretania'));assert.equal(diplomacy(s,'caesar','mauretania','improve'),true);syncChronicleDispatches(s);const report=s.chronicle.annual[0];assert.ok(report.diplomaticEvents.some(e=>/improved relations/.test(e.en)&&/关系/.test(e.zh)));assert.equal(report.diplomacy,report.diplomaticEvents.length);const count=report.diplomaticEvents.length;syncChronicleDispatches(s);assert.equal(report.diplomaticEvents.length,count);assert.equal(report.diplomaticEvents.filter(e=>/improved relations/.test(e.en)).length,1);
 });
 
 test('new commander appointment can be found by character before advancing time',()=>{

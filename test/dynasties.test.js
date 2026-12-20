@@ -1,17 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,newDynastyScenario,upgradeSave,tick} from '../engine.js?v=strategic-player-offer-1';
-import {CHARACTER_CATALOG} from '../characters.js?v=succession-ui-recovery-1';
-import {assignSuccession,successionModel} from '../characters.js?v=succession-ui-recovery-1';
-import {deriveGovernment,advanceGovernments,secureRegency,reformRomanGovernment,appointCoEmperor,planSuccession,validSuccessionPlan} from '../governance.js?v=succession-ui-recovery-1';
-import {initializeDynasties,createFictionalPerson,proposeMarriage,reportedDynasticContacts,offerForeignMarriage,offerFamilyAccord,requestClaimantAsylum,adoptHeir,makeWill,settleInheritance,resolveInheritanceDispute,nominateGuardian,requestFamilyResources,advanceDynasties,decideDisputedHeir,personAge} from '../dynasties.js?v=succession-ui-recovery-1';
-import {canHoldOffice} from '../office-system.js?v=succession-ui-recovery-1';
-import {renderGenealogy} from '../genealogy-ui.js?v=succession-ui-recovery-1';
-import {finalizeCampaign} from '../legacy.js?v=succession-ui-recovery-1';
-import {startDynasticWar} from '../civil-war.js?v=succession-ui-recovery-1';
-import {fictionalPortraitKey} from '../portrait-registry.js?v=court-portraits-1';
+import {newGame,newDynastyScenario,upgradeSave,tick} from '../engine.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG,ageRange} from '../characters.js?v=world-main-merge-1';
+import {assignSuccession,successionModel} from '../characters.js?v=world-main-merge-1';
+import {deriveGovernment,advanceGovernments,secureRegency,reformRomanGovernment,appointCoEmperor,planSuccession,validSuccessionPlan} from '../governance.js?v=world-main-merge-1';
+import {initializeDynasties,createFictionalPerson,proposeMarriage,reportedDynasticContacts,offerForeignMarriage,offerFamilyAccord,requestClaimantAsylum,adoptHeir,makeWill,settleInheritance,resolveInheritanceDispute,nominateGuardian,requestFamilyResources,advanceDynasties,decideDisputedHeir,personAge} from '../dynasties.js?v=world-main-merge-1';
+import {canHoldOffice} from '../office-system.js?v=world-main-merge-1';
+import {renderGenealogy} from '../genealogy-ui.js?v=world-main-merge-1';
+import {finalizeCampaign} from '../legacy.js?v=world-main-merge-1';
+import {startDynasticWar} from '../civil-war.js?v=world-main-merge-1';
+import {fictionalPortraitKey} from '../portrait-registry.js?v=world-main-merge-1';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
+
+test('adoption requires an age gap supported by the full historical range',()=>{
+ const s=newGame('caesar'),range=ageRange('caesar',s.year);assert.ok(range&&range[1]>range[0]);
+ const uncertainAge=range[1]-16,confirmedAge=range[0]-16;
+ const uncertain=createFictionalPerson(s,{name:['Uncertain gap','年龄差不确定'],faction:'caesar',birthYear:s.year-uncertainAge});
+ const confirmed=createFictionalPerson(s,{name:['Confirmed gap','年龄差明确'],faction:'caesar',birthYear:s.year-confirmedAge});
+ assert.equal(adoptHeir(s,'caesar',uncertain).reason,'age');
+ assert.equal(adoptHeir(s,'caesar',confirmed).ok,true);
+});
 
 test('historical relationships do not invent missing parents or spouses',()=>{
  const s=newGame();assert.equal(s.world.characters.cleopatra.familyId,s.world.characters.arsinoe.familyId);
@@ -108,6 +117,7 @@ test('stale asylum lead gives a generic reply',()=>{
 test('a family guarantee costs treasury, waits for reply, and breaks on war',()=>{
  const s=newGame('caesar'),treasury=s.factions.caesar.treasury;
  assert.equal(offerFamilyAccord(s,'pledge','cleopatra','egypt').ok,true);
+ s.world.dynasties.familyAccords[0].courierSeed=1; // This scenario exercises a delivered answer.
  assert.equal(s.factions.caesar.treasury,treasury-6);
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
  for(const month of [2,3,4,5]){restored.month=month;if(month===5)restored.world.dynasties.seed=0;advanceDynasties(restored)}
@@ -124,6 +134,7 @@ test('a family guarantee costs treasury, waits for reply, and breaks on war',()=
 test('diplomatic wardship educates a minor without transferring custody or office',()=>{
  const s=newGame('caesar'),child=createFictionalPerson(s,{name:['Ward','受监护者'],faction:'caesar',birthYear:-57,location:'cisalpine'});
  assert.equal(offerFamilyAccord(s,'wardship','cleopatra','egypt',child).ok,true);
+ s.world.dynasties.familyAccords[0].courierSeed=1; // Keep courier failure separate from the acceptance test.
  for(const month of [2,3,4,5]){s.month=month;if(month===5)s.world.dynasties.seed=0;advanceDynasties(s)}
  assert.equal(s.world.dynasties.familyAccords[0].status,'active');
  assert.equal(s.world.characters[child].diplomaticGuardian,'cleopatra');
@@ -139,9 +150,9 @@ test('a foreign child may inherit private property through a negotiated court se
  const caseFile=s.world.dynasties.inheritanceDisputes.at(-1),before=s.relations['caesar:egypt']||0;
  assert.ok(caseFile.heirs.includes(domestic));
  assert.equal(resolveInheritanceDispute(s,caseFile.id,'compromise').ok,true);
- assert.equal(s.world.characters[foreign].wealth,15);
+ assert.equal(s.world.characters[foreign].wealth,0);assert.equal(s.world.dynasties.estateTransfers[0].amount,15);assert.equal(s.world.dynasties.estateTransfers[0].status,'pending');
  assert.equal(s.world.characters[domestic].wealth,15);
- assert.equal(s.relations['caesar:egypt'],before+2);
+ assert.equal(s.relations['caesar:egypt']||0,before);assert.equal(s.world.dynasties.estateRulingNotices.at(-1).status,'pending');
  assert.equal(s.world.leadership.egypt.includes(foreign),false);
 });
 
@@ -234,7 +245,7 @@ test('opening fictional portraits stay distinct and are not assigned to a reused
  const portrait=(html,id)=>html.match(new RegExp('data-gene-person="'+id+'"[^>]*><img src="([^"]+)"'))?.[1];
  for(const [side,expected] of [['caesar',['fictional-varenus','fictional-livia']],['senate',['fictional-cassianus','fictional-valeria']]]){
   const s=newGame(side),html=renderGenealogy(s,false),ids=side==='caesar'?['fictional:1','fictional:2']:['fictional:3','fictional:4'];
-  assert.ok(portrait(html,ids[0]).includes(expected[0]));assert.ok(portrait(html,ids[1]).includes(expected[1]));assert.notEqual(portrait(html,ids[0]),portrait(html,ids[1]));assert.match(html,/childhood and adult images/);
+  assert.ok(portrait(html,ids[0]).includes(expected[0]));assert.ok(portrait(html,ids[1]).includes(expected[1]));assert.notEqual(portrait(html,ids[0]),portrait(html,ids[1]));assert.match(html,/game artwork and age with the person/);
   const restored=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(portrait(renderGenealogy(restored,false),ids[0]),portrait(html,ids[0]));
   restored.world.dynasties.catalog[ids[0]].name=['A different person','另一人'];assert.match(portrait(renderGenealogy(restored,false),ids[0]),/^data:image\/svg\+xml/);
  }
@@ -242,20 +253,21 @@ test('opening fictional portraits stay distinct and are not assigned to a reused
 
 test('stale legacy counters cannot reuse identities referenced by the campaign',()=>{
  let s=newGame('caesar');const before=JSON.parse(JSON.stringify(s.world.characters['fictional:1'])),catalog=JSON.parse(JSON.stringify(s.world.dynasties.catalog['fictional:1']));
- s.meetings.push({actor:'caesar',target:'fictional:11',status:'met',portraitKey:'fictional-cassianus',year:s.year,month:s.month});
- s.world.dynasties.memories.push({person:'fictional:12',familyId:'family:fictional:11',kind:'legacy'});
+ const firstFree=s.world.dynasties.nextPerson,firstFamily=s.world.dynasties.nextFamily,reserved=`fictional:${firstFree}`;
+ s.meetings.push({actor:'caesar',target:reserved,status:'met',portraitKey:'fictional-cassianus',year:s.year,month:s.month});
+ s.world.dynasties.memories.push({person:`fictional:${firstFree+1}`,familyId:`family:fictional:${firstFamily}`,kind:'legacy'});
  delete s.world.dynasties.nextPerson;delete s.world.dynasties.nextFamily;s=upgradeSave(JSON.parse(JSON.stringify(s)));
  const id=createFictionalPerson(s,{name:['New person','新人物'],faction:'caesar',birthYear:-40,location:'roma'});
- assert.equal(id,'fictional:13');assert.equal(s.world.characters[id].familyId,'family:fictional:12');assert.deepEqual(s.world.characters['fictional:1'],before);assert.deepEqual(s.world.dynasties.catalog['fictional:1'],catalog);assert.equal(fictionalPortraitKey(s,'fictional:1'),'fictional-varenus');
- assert.equal(s.meetings[0].target,'fictional:11');assert.notEqual(id,s.meetings[0].target);
+ assert.equal(id,`fictional:${firstFree+2}`);assert.equal(s.world.characters[id].familyId,`family:fictional:${firstFamily+1}`);assert.deepEqual(s.world.characters['fictional:1'],before);assert.deepEqual(s.world.dynasties.catalog['fictional:1'],catalog);assert.equal(fictionalPortraitKey(s,'fictional:1'),'fictional-varenus');
+ assert.equal(s.meetings[0].target,reserved);assert.notEqual(id,s.meetings[0].target);
  s.world.dynasties.nextPerson=1;s.world.dynasties.nextFamily=1;
- const another=createFictionalPerson(s,{name:['Another person','另一人物'],faction:'caesar',birthYear:-40,parents:['fictional:14']});
- assert.equal(another,'fictional:15');assert.equal(s.world.characters[another].familyId,'family:fictional:13');assert.notEqual(another,s.world.characters[another].parents[0]);
+ const another=createFictionalPerson(s,{name:['Another person','另一人物'],faction:'caesar',birthYear:-40,parents:[`fictional:${firstFree+3}`]});
+ assert.equal(another,`fictional:${firstFree+4}`);assert.equal(s.world.characters[another].familyId,`family:fictional:${firstFamily+2}`);assert.notEqual(another,s.world.characters[another].parents[0]);
 });
 
 test('a new campaign does not import fictional people from a previously loaded campaign',()=>{
  const first=newGame('caesar'),id=createFictionalPerson(first,{name:['Previous campaign','前次战役人物'],faction:'caesar',birthYear:-70});
- const second=newGame('senate');assert.equal(second.world.characters[id],undefined);assert.deepEqual(Object.keys(second.world.dynasties.catalog),Array.from({length:10},(_,i)=>`fictional:${i+1}`));
+ const second=newGame('senate');assert.equal(second.world.characters[id],undefined);assert.deepEqual(Object.keys(second.world.dynasties.catalog),Array.from({length:second.world.dynasties.nextPerson-1},(_,i)=>`fictional:${i+1}`));
  assert.equal(second.world.dynasties.catalog['fictional:3'].name[0],'Aulus Cassianus');
  const restored=upgradeSave(JSON.parse(JSON.stringify(first)));assert.equal(restored.world.dynasties.catalog[id].name[0],'Previous campaign');assert.ok(restored.world.characters[id]);
 });
@@ -264,7 +276,7 @@ test('a legacy person with missing identity never inherits another save’s name
  const first=newGame('caesar'),id=createFictionalPerson(first,{name:['Other campaign person','另一战役人物'],faction:'caesar',birthYear:-70});
  const firstSave=JSON.parse(JSON.stringify(first));let legacy=newGame('caesar');legacy.world.characters[id]={id,faction:'caesar',alive:true,health:'healthy',birthYear:-80,location:'roma'};delete legacy.world.dynasties.catalog[id];
  legacy=upgradeSave(JSON.parse(JSON.stringify(legacy)));assert.equal(legacy.world.dynasties.catalog[id],undefined,'do not write invented details into the save');assert.deepEqual(CHARACTER_CATALOG[id].name,['Unknown simulated person','身份不明的模拟人物']);
- const view=renderGenealogy(legacy,true);assert.match(view,/身份不明的模拟人物/);assert.doesNotMatch(view,/另一战役人物/);assert.equal(fictionalPortraitKey(legacy,id),null);
+ const view=renderGenealogy(legacy,true),missingPortrait=view.match(new RegExp('data-gene-person="'+id+'"[^>]*><img src="([^"]+)"'))?.[1];assert.match(view,/身份不明的模拟人物/);assert.doesNotMatch(view,/另一战役人物/);assert.match(missingPortrait,/^data:image\/svg\+xml/);assert.doesNotMatch(missingPortrait,/portrait-procedural/);assert.equal(fictionalPortraitKey(legacy,id),null);
  const again=upgradeSave(firstSave);assert.equal(CHARACTER_CATALOG[id].name[0],'Other campaign person');assert.match(renderGenealogy(again,true),/另一战役人物/);
  const malformed=JSON.parse(JSON.stringify(legacy));malformed.world.dynasties.catalog[id]={fictional:true,name:[null,'错误']};CHARACTER_CATALOG[id]={name:['Leaked','错误姓名'],fictional:false};upgradeSave(malformed);assert.deepEqual(CHARACTER_CATALOG[id].name,['Unknown simulated person','身份不明的模拟人物']);
 });
@@ -402,8 +414,31 @@ test('foreign recognition has uncertain acceptance and a real concession cost',(
 });
 
 test('AI families can marry and have children in an extended seeded campaign',()=>{
- // Isolate family AI from unrelated military conquest removing its partners.
- let s=newGame('caesar');s.wars=[];s.armies=[];s.world.dynasties.seed=1;for(let month=0;month<360;month++){tick(s);if(month%60===0)s=upgradeSave(JSON.parse(JSON.stringify(s)))}
+ // Drive the actual family AI so the seeded birth rolls test the family
+ // rules independently of births' dependence on wider campaign events.
+ let s=newGame('caesar');s.wars=[];s.world.dynasties.seed=1;
+ for(let month=1;month<=360;month++){
+  if(++s.month>12){s.month=1;s.year++}
+  advanceDynasties(s);
+  if(month%60===0)s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ }
  assert.equal(s.year,-19);assert.ok(s.world.dynasties.marriages.some(m=>s.world.characters[m.a].faction==='senate'));
  assert.ok(Object.values(s.world.characters).some(c=>c.parents.length>0));
+});
+
+test('player cross-border marriage cannot bypass delayed correspondence',()=>{const s=newGame('caesar'),a=createFictionalPerson(s,{name:['A','甲'],faction:'caesar',birthYear:-80,sex:'male'}),b=createFictionalPerson(s,{name:['B','乙'],faction:'egypt',birthYear:-78,sex:'female'});for(const change of [()=>{},()=>{s.world.characters[b].alive=false},()=>{s.world.characters[b].spouse='cleopatra'}]){change();assert.equal(proposeMarriage(s,a,b).reason,'correspondence');assert.equal(s.world.characters[a].spouse,null)}});
+
+test('family finance respects zero loyalty, reputation and influence',()=>{const s=newGame('caesar'),leader=s.world.characters['fictional:1'],family=s.world.dynasties.families[leader.familyId];family.leader=leader.id;family.wealth=20;family.reputation=0;family.influence=0;leader.loyalty=0;const treasury=s.factions.caesar.treasury;assert.equal(requestFamilyResources(s,family.id,'loan').reason,'terms');assert.equal(s.factions.caesar.treasury,treasury);s.world.dynasties.seed=1;assert.ok(requestFamilyResources(s,family.id,'donation').ok);assert.equal(family.reputation,2);assert.equal(family.influence,3);assert.equal(leader.loyalty,2)});
+
+test('family leadership keeps stable ties and follows deaths and family changes on reinitialization',()=>{
+ const s=newGame('caesar');initializeDynasties(s);
+ const a=s.world.characters.caesar,b=s.world.characters.antony,c=s.world.characters.lepidus;
+ const family=s.world.dynasties.families[a.familyId];
+ b.familyId=a.familyId;c.familyId=a.familyId;a.influence=50;b.influence=50;c.influence=90;
+ c.alive=false;initializeDynasties(s);assert.equal(family.leader,a.id,'first living member wins a tie');
+ b.influence=80;initializeDynasties(s);assert.equal(family.leader,b.id,'changed influence is observed');
+ b.familyId='family:departed';initializeDynasties(s);assert.equal(family.leader,a.id);
+ assert.equal(s.world.dynasties.families[b.familyId].leader,b.id);
+ a.alive=false;initializeDynasties(s);assert.equal(family.leader,null,'no living member leaves no leader');
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(loaded.world.dynasties.families[family.id].leader,null);
 });

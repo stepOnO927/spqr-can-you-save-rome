@@ -10,7 +10,8 @@
 // and adoption never create lineage. Every write to s.throne.orthodox goes
 // through crown(), and enforceDynasticInvariants() re-validates the throne on
 // every tick and on every load, so a save edit cannot smuggle a non-Liu in.
-import {PERSON} from './people.js?v=han-1';
+import {PERSON} from './people.js?v=world-main-merge-1';
+import {usesContinuousHanCalendar} from './util.js?v=world-main-merge-1';
 
 export const STATUSES=['orthodox_han_emperor','disputed_liu_claimant','regent','de_facto_ruler','non_liu_usurper','new_dynasty_founder'];
 export const STATUS_NAMES={
@@ -59,8 +60,8 @@ export function isLiuClan(s,id){
 }
 export function isGaozuLine(s,id){return isLiuClan(s,id)&&agnaticChain(s,id).chain.includes(GAOZU)}
 const alive=(s,id)=>!!s.persons[id]&&s.persons[id].alive;
-const ageOf=(s,id)=>{const b=s.genealogy[id]?.birth??s.persons[id]?.birth;return b==null?0:yearsBetween(b,s.year)};
-export function yearsBetween(a,b){let d=b-a;if(a<0&&b>0)d-=1;return d} // no year zero
+const ageOf=(s,id)=>{const b=s.genealogy[id]?.birth??s.persons[id]?.birth;return b==null?0:yearsBetween(b,s.year,usesContinuousHanCalendar(s))};
+export function yearsBetween(a,b,embedded=false){return b-a-(!embedded&&a<0&&b>0?1:0)}
 
 // ---------- claims ----------
 // Strength of a Liu claim relative to the reigning (or last) orthodox line.

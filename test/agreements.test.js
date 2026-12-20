@@ -1,10 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,diplomacy,isWar,moveArmy,previewMarch,tick} from '../engine.js?v=strategic-player-offer-1';
-import {proposeAgreement,terminateAgreement,activeAgreement,advanceAgreements,visibleAgreements} from '../agreements.js?v=grand-chessboard-2';
-import {addReport,queueMission,advanceOperations} from '../character-system.js?v=succession-ui-recovery-1';
+import {newGame,upgradeSave,diplomacy,isWar,moveArmy,previewMarch,tick} from '../engine.js?v=world-main-merge-1';
+import {proposeAgreement,terminateAgreement,activeAgreement,advanceAgreements,visibleAgreements} from '../agreements.js?v=world-main-merge-1';
+import {addReport,queueMission,advanceOperations} from '../character-system.js?v=world-main-merge-1';
 
 function friendly(s,a,b){s.relations[[a,b].sort().join(':')]=60}
+test('a player declaration discloses every additional treaty enemy without duplicating the original declaration',()=>{
+ const s=newGame('caesar');s.wars=[];s.alliances=[];friendly(s,'egypt','parthia');
+ assert.ok(proposeAgreement(s,'egypt','parthia','defensive',{secret:true}).ok);
+ assert.ok(diplomacy(s,'caesar','egypt','war'));
+ assert.ok(isWar(s,'caesar','parthia'));
+ const notices=s.log.filter(e=>e.en.startsWith('Treaty obligations have brought'));
+ assert.equal(notices.length,1);assert.equal(notices[0].other,'parthia');
+ assert.match(notices[0].zh,/条约义务/);
+ assert.equal(visibleAgreements(s,'caesar').length,0);
+ assert.equal(s.log.filter(e=>e.en.includes('declared war on')).length,1);
+});
+test('an attack on the player also announces the third country joining against them',()=>{
+ const s=newGame('caesar');s.wars=[];s.alliances=[];friendly(s,'egypt','parthia');
+ assert.ok(proposeAgreement(s,'egypt','parthia','offensive').ok);
+ assert.ok(diplomacy(s,'egypt','caesar','war'));
+ assert.ok(isWar(s,'caesar','parthia'));
+ assert.deepEqual(s.log.filter(e=>e.en.startsWith('Treaty obligations have brought')).map(e=>e.other),['parthia']);
+});
 test('treaties cost resources, expire, survive saves and breaches affect credibility',()=>{
  let s=newGame('egypt');friendly(s,'egypt','parthia');const cash=s.factions.egypt.treasury;
  const result=proposeAgreement(s,'egypt','parthia','non_aggression',{secret:true});assert.ok(result.ok);assert.equal(s.factions.egypt.treasury,cash-4);
@@ -12,16 +30,16 @@ test('treaties cost resources, expire, survive saves and breaches affect credibi
  assert.equal(visibleAgreements(s,'caesar').length,0);assert.equal(diplomacy(s,'egypt','parthia','war'),false);
  s=upgradeSave(JSON.parse(JSON.stringify(s)));assert.ok(activeAgreement(s,'parthia','egypt','non_aggression'));
  assert.ok(terminateAgreement(s,result.agreement.id,'egypt').ok);assert.equal(s.diplomaticCredibility.egypt,80);assert.equal(s.relations['egypt:parthia'],40);assert.ok(diplomacy(s,'egypt','parthia','war'));
- const t=newGame('egypt');friendly(t,'egypt','parthia');const trade=proposeAgreement(t,'egypt','parthia','trade').agreement;const before=t.factions.egypt.treasury;advanceAgreements(t);assert.equal(t.factions.egypt.treasury,before+1);t.year+=3;advanceAgreements(t);assert.equal(trade.status,'expired');assert.equal(t.factions.egypt.treasury,before+1);
+ const t=newGame('egypt');friendly(t,'egypt','parthia');const trade=proposeAgreement(t,'egypt','parthia','trade').agreement;const before=t.factions.egypt.treasury;advanceAgreements(t);assert.equal(t.factions.egypt.treasury,before);assert.equal(t.tradeCargo.length,2);assert.equal(trade.terms.marketAccess,true);t.year+=3;advanceAgreements(t);assert.equal(trade.status,'expired');assert.equal(t.factions.egypt.treasury,before);
 });
 test('older treaties receive structured terms on save migration without changing the deal',()=>{
  const s=newGame('egypt');friendly(s,'egypt','parthia');const t=proposeAgreement(s,'egypt','parthia','trade').agreement;delete t.terms;const restored=upgradeSave(JSON.parse(JSON.stringify(s))),saved=restored.agreements.find(x=>x.id===t.id);
- assert.equal(saved.terms.kind,'trade');assert.equal(saved.start.year,t.start.year);assert.equal(saved.expiresAt,t.expiresAt);assert.equal(saved.status,'active');
+ assert.equal(saved.terms.kind,'trade');assert.equal(saved.terms.marketAccess,true);assert.deepEqual(saved.benefits,['market_access']);assert.equal(saved.start.year,t.start.year);assert.equal(saved.expiresAt,t.expiresAt);assert.equal(saved.status,'active');
 });
 test('legacy full alliances gain terms without an invented start and breaking one damages credibility',()=>{
  const old=newGame('egypt');old.alliances.push(['egypt','armenia']);let s=upgradeSave(JSON.parse(JSON.stringify(old)));
  assert.deepEqual(s.alliances[0].slice(0,2),['egypt','armenia']);assert.equal(s.alliances[0][2].start,null);assert.equal(s.alliances[0][2].duration,null);
- assert.ok(diplomacy(s,'egypt','armenia','break'));assert.equal(s.diplomaticCredibility.egypt,80);assert.equal(s.world.allianceHistory[0].outcome,'breached');assert.ok(s.world.politicalMemories.some(m=>m.subject==='egypt'&&m.kind==='broken_treaty'));
+ assert.ok(diplomacy(s,'egypt','armenia','break'));assert.equal(s.diplomaticCredibility.egypt,80);assert.equal(s.world.allianceHistory[0].outcome,'breached');assert.equal((s.world.politicalMemories||[]).some(m=>m.subject==='egypt'&&m.kind==='broken_treaty'),false);assert.ok(s.mail.events.some(e=>e.type==='treaty_notice'&&e.spec.recipient==='armenia'));
  s.relations['armenia:egypt']=60;assert.ok(diplomacy(s,'egypt','armenia','alliance'));assert.deepEqual(s.alliances[0][2].start,{year:s.year,month:s.month});
 });
 test('military access moves through a friendly territory without capturing it and ends on breach',()=>{
@@ -50,12 +68,14 @@ test('intelligence agreement enables existing delayed exchange, preserving repor
 test('hard AI can negotiate with another known neighbor without binding the player',()=>{
  const s=newGame('caesar');s.difficulty='hard';s.month=3;friendly(s,'senate','egypt');
  tick(s);
- assert.ok(s.agreements.some(t=>t.type==='trade'&&t.parties.includes('senate')&&t.parties.includes('egypt')));
+ assert.ok(s.world.agreementLetters.some(t=>t.type==='trade'&&t.actor==='senate'&&t.target==='egypt'&&t.status==='pending'));
+ assert.ok(!s.agreements.some(t=>t.type==='trade'&&t.parties.includes('senate')&&t.parties.includes('egypt')));
  assert.ok(s.agreements.every(t=>!t.parties.includes('caesar')));
 });
 test('a hard AI at war can seek a temporary neutral frontier without binding the player',()=>{
  const s=newGame('caesar');s.difficulty='hard';s.month=9;s.factions.senate.treasury=150;tick(s);
- assert.ok(s.agreements.some(t=>t.type==='non_aggression'&&t.parties.includes('senate')&&!t.parties.includes('caesar')));
+ assert.ok(s.world.agreementLetters.some(t=>t.type==='non_aggression'&&t.actor==='senate'&&t.target!=='caesar'&&t.status==='pending'));
+ assert.ok(!s.agreements.some(t=>t.type==='non_aggression'&&t.parties.includes('senate')&&!t.parties.includes('caesar')));
 });
 
 test('an independence guarantee binds its provider only when its recipient is attacked',()=>{
@@ -66,7 +86,9 @@ test('an independence guarantee binds its provider only when its recipient is at
 
 test('military aid transfers actual reserves and civic cooperation has a shared cost',()=>{
  let s=newGame('egypt');friendly(s,'egypt','armenia');const t=proposeAgreement(s,'egypt','armenia','military_support').agreement;s=upgradeSave(JSON.parse(JSON.stringify(s)));assert.deepEqual(s.agreements.find(x=>x.id===t.id).terms,{provider:'egypt',recipient:'armenia'});
- diplomacy(s,'parthia','armenia','war');s.month=3;const a={cash:s.factions.egypt.treasury,food:s.factions.egypt.food},b={cash:s.factions.armenia.treasury,food:s.factions.armenia.food};advanceAgreements(s);
+ diplomacy(s,'parthia','armenia','war');s.world.diplomaticKnowledge.egypt['support-war']={id:'support-war',kind:'war',parties:['parthia','armenia'],status:'active',year:s.year,month:s.month};s.month=3;const a={cash:s.factions.egypt.treasury,food:s.factions.egypt.food},b={cash:s.factions.armenia.treasury,food:s.factions.armenia.food};advanceAgreements(s);
  assert.equal(s.factions.egypt.treasury,a.cash-2);assert.equal(s.factions.egypt.food,a.food-2);assert.equal(s.factions.armenia.treasury,b.cash+2);assert.equal(s.factions.armenia.food,b.food+2);
  const q=newGame('egypt');friendly(q,'egypt','armenia');assert.ok(proposeAgreement(q,'egypt','armenia','political').ok);q.month=6;const before=q.factions.egypt.stability,cash=q.factions.egypt.treasury;advanceAgreements(q);assert.equal(q.factions.egypt.stability,before+1);assert.equal(q.factions.egypt.treasury,cash-1);
 });
+
+

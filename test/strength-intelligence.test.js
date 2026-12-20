@@ -1,7 +1,8 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,estimatedStrength} from '../engine.js?v=strategic-player-offer-1';
-import {queueMission,advanceOperations,addReport,reportEvidence} from '../character-system.js?v=succession-ui-recovery-1';
+import {newGame,upgradeSave,estimatedStrength} from '../engine.js?v=world-main-merge-1';
+import {queueMission,advanceOperations,addReport,reportEvidence} from '../character-system.js?v=world-main-merge-1';
 function makeReport(type,seed){const s=newGame('senate');for(const a of s.armies.filter(a=>a.owner==='egypt'))a.men=0;s.armies.find(a=>a.owner==='egypt').men=50000;assert.equal(queueMission(s,'senate','egypt',type,'strength').ok,true);s.operations[0].remaining=1;s.world.intelSeed=seed;advanceOperations(s);return s}
 test('strength intelligence is a source-dependent uncertain estimate, not exact hidden strength',()=>{
  const values=new Set();let spy,travelers;for(let i=1;i<300;i++){const seed=(i*7000013)>>>0,s=makeReport('spy',seed),r=s.knowledge.senate.egypt.reports[0];if(r){values.add(r.value);if(!spy)spy=r}const t=makeReport('travelers',seed),tr=t.knowledge.senate.egypt.reports[0];if(tr&&!travelers)travelers=tr}
@@ -12,7 +13,7 @@ test('overlapping strength estimates are compatible, disjoint estimates conflict
  const legacy=addReport(s,'senate','parthia',{kind:'strength',value:18000,source:'spy'});assert.equal(estimatedStrength(s,'senate','parthia'),18000);addReport(s,'senate','parthia',{kind:'strength',value:19000,range:[17000,21000],source:'envoy'});assert.equal(legacy.confidence,'unverified');assert.equal(reportEvidence(s,'senate','parthia',legacy).compatible.length,1);
 });
 test('allies forward the original strength interval and observation date, not hidden troops',()=>{
- const s=newGame('senate');s.alliances.push(['senate','parthia']);addReport(s,'parthia','egypt',{kind:'strength',value:12000,range:[9000,15000],source:'spy',observationYear:-50,observationMonth:8});assert.equal(queueMission(s,'senate','egypt','exchange','strength','parthia').ok,true);s.operations[0].remaining=1;s.world.intelSeed=1000;advanceOperations(s);const original=s.knowledge.parthia.egypt.reports[0],forwarded=s.knowledge.senate.egypt.reports[0];assert.deepEqual(forwarded.range,[9000,15000]);assert.notEqual(forwarded.range,original.range);assert.equal(forwarded.observationYear,-50);assert.equal(forwarded.originSource,'spy');assert.equal(forwarded.verified,false);
+ const s=newGame('senate');s.alliances.push(['senate','parthia']);startingTreaties(s);addReport(s,'parthia','egypt',{kind:'strength',value:12000,range:[9000,15000],source:'spy',observationYear:-50,observationMonth:8});assert.equal(queueMission(s,'senate','egypt','exchange','strength','parthia').ok,true);s.operations[0].remaining=1;s.world.intelSeed=1000;advanceOperations(s);const original=s.knowledge.parthia.egypt.reports[0],forwarded=s.knowledge.senate.egypt.reports[0];assert.deepEqual(forwarded.range,[9000,15000]);assert.notEqual(forwarded.range,original.range);assert.equal(forwarded.observationYear,-50);assert.equal(forwarded.originSource,'spy');assert.equal(forwarded.verified,false);
 });
 
 test('misleading wartime strength estimates can exclude the true strength',()=>{

@@ -1,16 +1,19 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=strategic-player-offer-1';
-import {createCharacterUI} from '../map-lab/character-ui.js?v=strategic-player-offer-1';
-import {addReport} from '../character-system.js?v=succession-ui-recovery-1';
-import {requestPersonalMeeting,advancePersonalDiplomacy} from '../personal-diplomacy.js?v=succession-ui-recovery-1';
-import {createFictionalPerson} from '../dynasties.js?v=succession-ui-recovery-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {createCharacterUI,historicalPortraitKey} from '../map-lab/character-ui.js?v=world-main-merge-1';
+import {addReport,queueMission} from '../character-system.js?v=world-main-merge-1';
+import {requestPersonalMeeting,advancePersonalDiplomacy} from '../personal-diplomacy.js?v=world-main-merge-1';
+import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
 
 // A small DOM stub exercises the real handler without requiring a network listener.
 // It does not replace a browser or layout test.
 class Element {
  constructor(tag='div'){this.tag=tag;this.children=[];this.elements={};this.textContent='';this.value='';this.className=''}
- set innerHTML(value){this.html=value;this.characters=[...value.matchAll(/data-character="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{character:m[1]}}));this.verify=[...value.matchAll(/data-verify-report="(\d+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{verifyReport:m[1]}}));this.focusTheaters=[...value.matchAll(/data-focus-theater="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{focusTheater:m[1]}}));if(value.includes('id="person-destination"')){this.elements['#person-destination']=Object.assign(new Element('select'),{value:'epirus'});this.elements['#person-travel']=new Element('button');this.elements['#person-travel-feedback']=new Element()}if(value.includes('id="mission-subject"')){this.elements['#mission-subject']=Object.assign(new Element('select'),{value:'health',options:[...value.matchAll(/<option value="([^"]+)"/g)].map(m=>({value:m[1]})),selectedOptions:[{textContent:'Health'}]});this.elements['#mission-ally']=Object.assign(new Element('select'),{value:''});this.elements['#mission-person']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#mission-feedback']=new Element();this.elements['#mission-records']=new Element();this.missions=['spy','envoy','travelers','audience','exchange'].map(type=>Object.assign(new Element('button'),{dataset:{mission:type},textContent:type}))}if(value.includes('id="release-feedback"')){this.elements['#release-feedback']=new Element();this.releases=[...value.matchAll(/data-release="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{release:m[1]}}))}if(value.includes('id="recognition-state"')){this.elements['#recognition-state']=new Element();this.elements['#recognize-claimant']=new Element('button');this.elements['#withdraw-recognition']=new Element('button');this.elements['#recognition-feedback']=new Element()}if(value.includes('id="claimant-choice"')){this.elements['#claimant-aid']=Object.assign(new Element('select'),{value:'political'});this.elements['#claimant-choice']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#claimant-representative']=Object.assign(new Element('select'),{value:''});this.elements['#claimant-support']=new Element('button');this.elements['#claimant-feedback']=new Element()}if(value.includes('id="meeting-person"')){this.elements['#meeting-person']=Object.assign(new Element('select'),{value:'cicero'});this.elements['#meeting-target']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#meeting-request']=new Element('button');this.elements['#meeting-feedback']=new Element();this.elements['#meeting-records']=new Element()}}
+ set innerHTML(value){this.html=value;this.characters=[...value.matchAll(/data-character="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{character:m[1]}}));this.verify=[...value.matchAll(/data-verify-report="(\d+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{verifyReport:m[1]}}));this.focusTheaters=[...value.matchAll(/data-focus-theater="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{focusTheater:m[1]}}));if(value.includes('id="person-destination"')){this.elements['#person-destination']=Object.assign(new Element('select'),{value:'epirus'});this.elements['#person-purpose']=Object.assign(new Element('select'),{value:'civilian'});this.elements['#person-travel']=new Element('button');this.elements['#person-travel-feedback']=new Element()}if(value.includes('id="mission-subject"')){this.elements['#mission-subject']=Object.assign(new Element('select'),{value:'health',options:[...value.matchAll(/<option value="([^"]+)"/g)].map(m=>({value:m[1]})),selectedOptions:[{textContent:'Health'}]});this.elements['#mission-ally']=Object.assign(new Element('select'),{value:''});this.elements['#mission-person']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#mission-feedback']=new Element();this.elements['#mission-records']=new Element();this.missions=['spy','envoy','travelers','audience','exchange'].map(type=>Object.assign(new Element('button'),{dataset:{mission:type},textContent:type}))}if(value.includes('id="release-feedback"')){this.elements['#release-feedback']=new Element();this.releases=[...value.matchAll(/data-release="([^"]+)"/g)].map(m=>Object.assign(new Element('button'),{dataset:{release:m[1]}}))}if(value.includes('id="recognition-state"')){this.elements['#recognition-state']=new Element();this.elements['#recognize-claimant']=new Element('button');this.elements['#withdraw-recognition']=new Element();this.elements['#recognition-feedback']=new Element()}if(value.includes('id="claimant-choice"')){this.elements['#claimant-aid']=Object.assign(new Element('select'),{value:'political'});this.elements['#claimant-choice']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#claimant-representative']=Object.assign(new Element('select'),{value:''});this.elements['#claimant-support']=new Element('button');this.elements['#claimant-feedback']=new Element()}if(value.includes('id="meeting-person"')){this.elements['#meeting-person']=Object.assign(new Element('select'),{value:'cicero'});this.elements['#meeting-target']=Object.assign(new Element('select'),{value:'cleopatra'});this.elements['#meeting-request']=new Element('button');this.elements['#meeting-feedback']=new Element();this.elements['#meeting-records']=new Element()}}
  get innerHTML(){return this.html||''}
  querySelector(selector){return this.elements[selector]||null}
  querySelectorAll(selector){return selector==='[data-character]'?this.characters||[]:selector==='[data-mission]'?this.missions||[]:selector==='[data-release]'?this.releases||[]:selector==='[data-verify-report]'?this.verify||[]:selector==='[data-focus-theater]'?this.focusTheaters||[]:[]}
@@ -18,14 +21,55 @@ class Element {
  prepend(...elements){this.children.unshift(...elements)}
  replaceChildren(...elements){this.children=elements}
 }
-test('fictional people without dedicated artwork use an explicit silhouette without revealing hidden foreign details',()=>{
+test('the recruited local chief has the same portrait in the character dossier',()=>{
+ const prior=globalThis.document,s=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:9}),panel=new Element();
+ const chief=s.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.type==='strongman'&&entity.procedural&&entity.ruler?.fictional);
+ assert.ok(chief);const id=createFictionalPerson(s,{name:[...chief.ruler.name],faction:'caesar',birthYear:chief.ruler.birthYear,role:['Local chief','地方首领']});
+ s.world.characters[id].localOrigin=chief.id;chief.careerPersonId=id;
+ globalThis.document={createElement:tag=>new Element(tag),querySelector:()=>panel};
+ try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}});ui.show(id);assert.ok(panel.innerHTML.includes(localRulerPortraitUrl(chief.ruler.id)));s.world.characters[id].faction='senate';panel.children=[];ui.show(id);assert.ok(!panel.innerHTML.includes(localRulerPortraitUrl(chief.ruler.id)))}
+ finally{globalThis.document=prior}
+});
+test('the integrated Han ruler and heir reuse their existing individual portraits',()=>{
+ assert.equal(historicalPortraitKey('han_xuan'),'han-liu-xun');
+ assert.equal(historicalPortraitKey('han_yuan'),'han-liu-shi');
+ assert.equal(historicalPortraitKey('varro'),'varro');
+ const prior=globalThis.document,s=newGame('han'),panel=new Element();
+ globalThis.document={createElement:tag=>new Element(tag),querySelector:()=>panel};
+ try{
+  const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}});
+  ui.show('han_xuan');assert.match(panel.innerHTML,/han-liu-xun-128\.jpg/);assert.match(panel.innerHTML,/肖像为艺术复原/);
+  panel.children=[];ui.show('han_yuan');assert.match(panel.innerHTML,/han-liu-shi-128\.jpg/);
+  s.player='caesar';s.knowledge.caesar.han.reportedLeaders=[];
+  panel.children=[];ui.show('han_yuan');assert.doesNotMatch(panel.innerHTML,/han-liu-shi-128\.jpg/);
+ }finally{globalThis.document=prior}
+});
+test('own fictional people receive saved procedural portraits while unobserved foreign people remain silhouettes',()=>{
  const prior=globalThis.document,s=newGame('caesar'),panel=new Element();globalThis.document={createElement:tag=>new Element(tag),querySelector:()=>panel};
  try{
   const id=createFictionalPerson(s,{name:['Test Person','测试人物'],faction:'caesar',birthYear:-70,location:'cisalpine'}),ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}});
-  ui.show(id);assert.match(panel.innerHTML,/暂无专属肖像/);assert.match(panel.innerHTML,/<svg class="portrait-unknown"/);assert.doesNotMatch(panel.innerHTML,/肖像为艺术复原|<img /);
+  ui.show(id);assert.match(panel.innerHTML,/肖像为游戏创作/);assert.match(panel.innerHTML,/<svg class="portrait-procedural"/);assert.doesNotMatch(panel.innerHTML,/肖像为艺术复原|<img /);
   const other='fictional:1';s.world.characters[other].faction='senate';addReport(s,'caesar','senate',{kind:'leaders',leaders:[other],source:'spy'});panel.children=[];ui.show(other);const first=panel.innerHTML;
   assert.match(first,/报告身份未经证实；肖像未取得/);assert.match(first,/<svg class="portrait-unknown"/);assert.doesNotMatch(first,/fictional-varenus-128/);
   s.world.characters[other].birthYear+=9;panel.children=[];ui.show(other);assert.equal(panel.innerHTML,first);
+ }finally{globalThis.document=prior}
+});
+test('a foreign procedural portrait is observed only after a meeting and keeps its saved appearance',()=>{
+ const prior=globalThis.document,s=newGame('caesar'),panel=new Element();globalThis.document={createElement:tag=>new Element(tag),querySelector:()=>panel};
+ try{
+  s.wars=[];s.world.characters.caesar.location='roma';
+  const id=createFictionalPerson(s,{name:['Theon of Alexandria','亚历山大里亚的提翁'],faction:'egypt',birthYear:-75,location:'roma'});
+  addReport(s,'caesar','egypt',{kind:'leaders',leaders:[id],source:'spy'});
+  const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}});
+  ui.show(id);assert.match(panel.innerHTML,/portrait-unknown/);assert.doesNotMatch(panel.innerHTML,/portrait-procedural/);
+  assert.equal(requestPersonalMeeting(s,'caesar',id,'egypt').ok,true);
+  s.world.intelSeed=1000;advancePersonalDiplomacy(s);advancePersonalDiplomacy(s);
+  const meeting=s.meetings.find(m=>m.target===id);assert.equal(meeting.status,'met');assert.equal(meeting.portraitSeed,s.world.characters[id].portraitSeed);
+  panel.children=[];ui.show(id);const observed=panel.innerHTML.match(/<svg class="portrait-procedural"[^]*?<\/svg>/)?.[0];assert.ok(observed);
+  s.world.characters[id].portraitSeed++;
+  panel.children=[];ui.show(id);assert.match(panel.innerHTML,/portrait-procedural/);assert.ok(panel.innerHTML.includes(observed));
+  const restored=upgradeSave(structuredClone(s));panel.children=[];createCharacterUI({getState:()=>restored,getLanguage:()=> 'zh',inspect:()=>{}}).show(id);assert.ok(panel.innerHTML.includes(observed));
+  restored.player='senate';panel.children=[];createCharacterUI({getState:()=>restored,getLanguage:()=> 'zh',inspect:()=>{}}).show(id);assert.doesNotMatch(panel.innerHTML,/portrait-procedural/);
  }finally{globalThis.document=prior}
 });
 test('a personal meeting records an observed foreign fictional portrait without tracking hidden changes',()=>{
@@ -77,7 +121,7 @@ test('intelligence and personal audience confirmations spend treasury and refres
 });
 test('health inquiry selection names only reported leaders and is captured at confirmation',()=>{
  const prior=globalThis.document,s=newGame('senate'),content=new Element();s.world.leadership.egypt=['ptolemy'];globalThis.document={createElement:tag=>new Element(tag)};
- try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[0];assert.match(box.innerHTML,/人物情报对象（已报告人物）/);assert.match(box.innerHTML,/克娄巴特拉七世/);box.querySelector('#mission-person').value='ptolemy';box.missions.find(x=>x.dataset.mission==='spy').onclick();assert.match(box.querySelector('#mission-feedback').textContent,/托勒密十三世/);box.querySelector('#mission-feedback').children[0].onclick();assert.equal(s.operations[0].subjectCharacter,'ptolemy')}finally{globalThis.document=prior}
+ try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[0];assert.match(box.innerHTML,/人物情报对象/);assert.match(box.innerHTML,/不指名调查/);assert.match(box.innerHTML,/克娄巴特拉七世/);box.querySelector('#mission-person').value='ptolemy';box.missions.find(x=>x.dataset.mission==='spy').onclick();assert.match(box.querySelector('#mission-feedback').textContent,/托勒密十三世/);box.querySelector('#mission-feedback').children[0].onclick();assert.equal(s.operations[0].subjectCharacter,'ptolemy')}finally{globalThis.document=prior}
 });
 test('health selection includes reported claimants without reading the real court',()=>{
  const prior=globalThis.document,s=newGame('senate');s.knowledge.senate.egypt.reportedLeaders=['cleopatra'];s.world.claimants.egypt=['ptolemy'];globalThis.document={createElement:tag=>new Element(tag)};
@@ -124,9 +168,28 @@ test('an unknown succession report does not reveal the actual candidate',()=>{
  const prior=globalThis.document,s=newGame('senate');s.world.leadership.egypt=['ptolemy'];s.world.successionPlans.egypt='cleopatra';addReport(s,'senate','egypt',{kind:'succession',value:'unknown',source:'envoy',confidence:'unverified',reliability:'moderate'});globalThis.document={createElement:tag=>new Element(tag)};
  try{for(const language of ['en','zh']){const content=new Element(),ui=createCharacterUI({getState:()=>s,getLanguage:()=>language,inspect:()=>{}});ui.addMissions(content,'egypt');const html=content.children[0].querySelector('#mission-records').innerHTML;assert.match(html,language==='zh'?/继任安排报告：没有可靠消息/:/Reported succession plan: No reliable information/);assert.doesNotMatch(html,/Cleopatra|克娄巴特拉/)}}finally{globalThis.document=prior}
 });
+test('a named succession report exposes its saved person card in both languages',()=>{
+ const prior=globalThis.document,s=newGame('caesar'),id=createFictionalPerson(s,{name:['Nikaia','尼凯娅'],faction:'egypt',birthYear:s.year-30,location:'egypt'});
+ s.world.successionPlans.egypt=null;
+ addReport(s,'caesar','egypt',{kind:'succession',value:id,source:'spy',confidence:'unverified',reliability:'moderate'});
+ globalThis.document={createElement:tag=>new Element(tag)};
+ try{for(const language of ['en','zh']){
+  const content=new Element();createCharacterUI({getState:()=>s,getLanguage:()=>language,inspect:()=>{}}).addMissions(content,'egypt');
+  const html=content.children[0].querySelector('#mission-records').innerHTML;
+  assert.match(html,new RegExp(`data-character="${id}"`));
+  assert.match(html,language==='zh'?/报告中的继任人/:/Reported successor/);
+  assert.match(html,language==='zh'?/尼凯娅/:/Nikaia/);
+ }}finally{globalThis.document=prior}
+});
 test('foreign character profiles show recorded claims without revealing actual health',()=>{
  const prior=globalThis.document,panel=new Element(),s=newGame('senate');s.world.characters.cleopatra.health='seriously_ill';addReport(s,'senate','egypt',{kind:'health',character:'cleopatra',value:'healthy',source:'envoy',confidence:'unverified'});globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};
  try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'en',inspect:()=>{}});ui.show('cleopatra');const dossier=panel.children.find(x=>x.className==='help-list');assert.match(dossier.innerHTML,/Healthy · Investigated court: Egypt · Envoy/);assert.match(dossier.innerHTML,/Unverified/);assert.doesNotMatch(dossier.innerHTML,/Seriously ill|battle wounds|Illness episodes/);assert.match(panel.innerHTML,/Simulated health<\/span><b>Unknown/);assert.match(dossier.innerHTML,/HISTORICAL ENCYCLOPEDIA \(NOT GAME INTELLIGENCE\)/)}finally{globalThis.document=prior}
+});
+test('an undated archived health claim is labeled unverified in the person dossier',()=>{
+ const prior=globalThis.document,panel=new Element(),s=newGame('senate');
+ s.knowledge.senate.egypt.reportArchive=[{kind:'health',character:'cleopatra',value:'ill',source:'spy'}];
+ globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};
+ try{createCharacterUI({getState:()=>s,getLanguage:()=> 'en',inspect:()=>{}}).show('cleopatra');const html=panel.children.find(x=>x.className==='help-list').innerHTML;assert.match(html,/Archived · undated, unverified/);assert.doesNotMatch(html,/NaN|Corroborated/)}finally{globalThis.document=prior}
 });
 test('historical reference is opt-in, sourced, and marks dates not yet verified',()=>{
  const prior=globalThis.document,panel=new Element(),s=newGame('senate');globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};
@@ -165,12 +228,18 @@ test('a reported claimant can be contacted through the diplomacy panel',()=>{
  try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{},onStateChanged:()=>refreshed++});ui.addMissions(content,'egypt');const box=content.children[2],cash=s.factions.senate.treasury;assert.match(box.innerHTML,/报告可能过时或错误/);box.querySelector('#claimant-support').onclick();box.querySelector('#claimant-feedback').children[0].onclick();assert.equal(s.factions.senate.treasury,cash-10);assert.equal(s.operations[0].type,'support');assert.equal(s.operations[0].remaining,4);assert.equal(refreshed,1)}finally{globalThis.document=prior}
 });
 test('claimant support exposes only the player’s established personal contacts',()=>{
- const prior=globalThis.document,s=newGame('senate'),content=new Element();addReport(s,'senate','egypt',{kind:'claimants',leaders:['cleopatra','ptolemy'],source:'spy',confidence:'unverified'});s.world.personalRelations['cicero:cleopatra']={trust:15,meetings:3};s.world.personalRelations['antony:cleopatra']={trust:50,meetings:1};globalThis.document={createElement:tag=>new Element(tag)};
- try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[2],choice=box.querySelector('#claimant-choice'),representative=box.querySelector('#claimant-representative');assert.match(representative.innerHTML,/西塞罗 · 信任 15/);assert.doesNotMatch(representative.innerHTML,/安东尼/);choice.value='ptolemy';choice.onchange();assert.doesNotMatch(representative.innerHTML,/西塞罗/);choice.value='cleopatra';choice.onchange();representative.value='cicero';box.querySelector('#claimant-support').onclick();box.querySelector('#claimant-feedback').children[0].onclick();assert.equal(s.operations[0].representative,'cicero');assert.equal(s.operations[0].remaining,4)}finally{globalThis.document=prior}
+ const prior=globalThis.document,s=newGame('senate'),content=new Element();addReport(s,'senate','egypt',{kind:'claimants',leaders:['cleopatra','ptolemy'],source:'spy',confidence:'unverified'});s.world.personalRelations['cicero:cleopatra']={trust:15,meetings:3};s.world.personalRelations['antony:cleopatra']={trust:50,meetings:1};s.meetings.push({actor:'senate',targetFaction:'egypt',person:'cicero',target:'cleopatra',status:'met',year:s.year,month:s.month,contactCredit:3});globalThis.document={createElement:tag=>new Element(tag)};
+ try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[2],choice=box.querySelector('#claimant-choice'),representative=box.querySelector('#claimant-representative');assert.match(representative.innerHTML,/西塞罗 · 已记录联系 3\/10/);assert.doesNotMatch(representative.innerHTML,/安东尼/);choice.value='ptolemy';choice.onchange();assert.doesNotMatch(representative.innerHTML,/西塞罗/);choice.value='cleopatra';choice.onchange();representative.value='cicero';box.querySelector('#claimant-support').onclick();box.querySelector('#claimant-feedback').children[0].onclick();assert.equal(s.operations[0].representative,'cicero');assert.equal(s.operations[0].remaining,4)}finally{globalThis.document=prior}
 });
 test('a held agent can be sent a release request from the diplomacy panel',()=>{
  const prior=globalThis.document,s=newGame('senate'),content=new Element();s.world.captives.push({id:'p1',owner:'senate',holder:'egypt',state:'held'});let refreshed=0;globalThis.document={createElement:tag=>new Element(tag)};
  try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{},onStateChanged:()=>refreshed++});ui.addMissions(content,'egypt');const box=content.children[3],cash=s.factions.senate.treasury;assert.match(box.innerHTML,/未具名被俘人员/);box.releases[0].onclick();box.querySelector('#release-feedback').children[0].onclick();assert.equal(s.factions.senate.treasury,cash-8);assert.equal(s.releaseRequests[0].remaining,4);assert.equal(refreshed,1)}finally{globalThis.document=prior}
+});
+test('mission and captive lists show the same saved agent name',()=>{
+ const prior=globalThis.document,s=newGame('senate'),content=new Element(),mission=queueMission(s,'senate','egypt','spy','health');
+ s.world.captives.push({id:'saved-captive',owner:'senate',holder:'egypt',personId:mission.agentId,state:'held'});
+ globalThis.document={createElement:tag=>new Element(tag)};
+ try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const name=s.world.dynasties.catalog[mission.agentId].name[1],missionBox=content.children.find(x=>x.querySelector('#mission-records')),captiveBox=content.children.find(x=>x.querySelector('#release-feedback'));assert.ok(missionBox);assert.ok(captiveBox);assert.match(missionBox.querySelector('#mission-records').innerHTML,new RegExp(name));assert.match(captiveBox.innerHTML,new RegExp(name))}finally{globalThis.document=prior}
 });
 test('foreign leadership cards use reported arrangements rather than hidden leadership',()=>{
  const prior=globalThis.document,s=newGame('caesar'),panel=new Element();globalThis.document={createElement:tag=>new Element(tag)};
@@ -200,14 +269,14 @@ test('foreign health dossiers show the investigated court, forwarded origin, and
 });
 
 test('allied exchanges confirm and remember the selected reported person',()=>{
- const prior=globalThis.document,s=newGame('senate'),content=new Element();s.alliances.push(['senate','parthia']);globalThis.document={createElement:tag=>new Element(tag)};
+ const prior=globalThis.document,s=newGame('senate'),content=new Element();s.alliances.push(['senate','parthia']);startingTreaties(s);globalThis.document={createElement:tag=>new Element(tag)};
  try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[0];box.querySelector('#mission-subject').value='age';box.querySelector('#mission-person').value='ptolemy';box.querySelector('#mission-ally').value='parthia';box.missions.find(x=>x.dataset.mission==='exchange').onclick();assert.match(box.querySelector('#mission-feedback').textContent,/托勒密十三世/);box.querySelector('#mission-feedback').children[0].onclick();assert.equal(s.operations[0].subjectCharacter,'ptolemy');assert.equal(s.operations[0].partner,'parthia')}finally{globalThis.document=prior}
 });
 
 test('intelligence agreement partners are selectable, deduplicated and named before dispatch',()=>{
- const prior=globalThis.document,s=newGame('senate'),content=new Element();s.alliances.push(['senate','numidia']);
+ const prior=globalThis.document,s=newGame('senate'),content=new Element();s.alliances.push(['senate','numidia']);startingTreaties(s);
  const expiresAt=s.year*12+s.month+12;
- s.agreements.push({type:'intelligence',status:'active',parties:['senate','parthia'],expiresAt},{type:'intelligence',status:'active',parties:['senate','numidia'],expiresAt},{type:'intelligence',status:'active',parties:['senate','egypt'],expiresAt},{type:'intelligence',status:'active',parties:['senate','galatia'],expiresAt:s.year*12+s.month});
+ s.agreements.push({type:'intelligence',status:'active',parties:['senate','parthia'],expiresAt},{type:'intelligence',status:'active',parties:['senate','numidia'],expiresAt},{type:'intelligence',status:'active',parties:['senate','egypt'],expiresAt},{type:'intelligence',status:'active',parties:['senate','galatia'],expiresAt:s.year*12+s.month});startingTreaties(s);
  globalThis.document={createElement:tag=>new Element(tag)};
  try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[0];
   const menu=box.innerHTML.match(/<select id="mission-ally">([\s\S]*?)<\/select>/)[1];assert.match(menu,/value="parthia"/);assert.equal((menu.match(/value="numidia"/g)||[]).length,1);assert.doesNotMatch(menu,/value="egypt"|value="galatia"/);
@@ -315,12 +384,28 @@ test('envoy relation missions explain the delayed diplomatic benefit before conf
  try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[0],subject=box.querySelector('#mission-subject');assert.match(box.innerHTML,/改善关系（仅使者）/);subject.value='relations';box.missions.find(x=>x.dataset.mission==='envoy').onclick();const feedback=box.querySelector('#mission-feedback');assert.match(feedback.textContent,/双方关系最多提高8/);assert.match(feedback.textContent,/可能拒绝/);feedback.children[0].onclick();assert.equal(s.operations[0].subject,'relations');assert.equal(s.operations[0].type,'envoy');assert.ok(s.operations[0].remaining>=3)}finally{globalThis.document=prior}
 });
 
-test('personal trust displays complete fictional IDs and hides foreign-only relationships after loading',()=>{
+test('character dossiers show own trust and dated foreign contact without hidden live trust',()=>{
  const prior=globalThis.document,panel=new Element();let s=newGame('caesar');
  s.world.personalRelations={'fictional:1:fictional:2':{trust:41,meetings:2},'fictional:1:fictional:3':{trust:23,meetings:1},'fictional:3:fictional:4':{trust:88,meetings:3}};
  s=upgradeSave(JSON.parse(JSON.stringify(s)));globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};
- try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}});ui.show('fictional:1');let html=panel.children.map(x=>x.innerHTML).join('');assert.match(html,/莉维娅·玛尔基娅: 41/);assert.match(html,/奥卢斯·卡西亚努斯: 23/);
-  panel.children=[];ui.show('fictional:3');html=panel.children.map(x=>x.innerHTML).join('');assert.match(html,/普布利乌斯·瓦雷努斯: 23/);assert.doesNotMatch(html,/: 88/);
+ try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}});ui.show('fictional:1');let html=panel.children.map(x=>x.innerHTML).join('');assert.match(html,/莉维娅·玛尔基娅: 41/);assert.doesNotMatch(html,/: 23/);
+  panel.children=[];ui.show('fictional:3');html=panel.children.map(x=>x.innerHTML).join('');assert.doesNotMatch(html,/: 23|: 88/);
+  s.meetings.push({actor:'caesar',targetFaction:'senate',person:'fictional:1',target:'fictional:3',status:'met',year:s.year,month:s.month,contactCredit:2});
+  panel.children=[];ui.show('fictional:3');const recorded=panel.children.map(x=>x.innerHTML).join('');assert.match(recorded,/普布利乌斯·瓦雷努斯/);assert.match(recorded,/联系加成 2\/10/);assert.doesNotMatch(recorded,/: 23|: 88/);
+  s.world.personalRelations['fictional:1:fictional:3']={trust:99,meetings:999};s.meetings.push({actor:'caesar',targetFaction:'senate',person:'fictional:1',target:'fictional:3',status:'met',year:s.year+1,month:s.month,contactCredit:9});
+  panel.children=[];ui.show('fictional:3');html=panel.children.map(x=>x.innerHTML).join('');assert.equal(html,recorded);
+ }finally{globalThis.document=prior}
+});
+
+test('foreign fictional names in map dossiers and intelligence come from delivered records',()=>{
+ const prior=globalThis.document,panel=new Element();let s=newGame('caesar');const id=createFictionalPerson(s,{name:['Reported name','报告姓名'],faction:'egypt',birthYear:-75,location:'egypt'});
+ addReport(s,'caesar','egypt',{kind:'leaders',leaders:[id],source:'spy'});s.world.dynasties.catalog[id].name=['Secret renamed','秘密改名'];s=upgradeSave(structuredClone(s));
+ let heading='';globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};
+ try{const ui=createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:title=>{heading=title}});ui.show(id);assert.equal(heading,'报告姓名');assert.match(panel.innerHTML,/报告姓名/);assert.doesNotMatch(panel.innerHTML,/秘密改名/);
+  const content=new Element();ui.addMissions(content,'egypt');const box=content.children[0],html=box.innerHTML+box.querySelector('#mission-records').innerHTML;assert.match(html,/报告姓名/);assert.doesNotMatch(html,/秘密改名/);
+  s.month++;addReport(s,'caesar','egypt',{kind:'leaders',leaders:[id],source:'exchange',peopleNames:{[id]:['Later name','后来报告的姓名']},observationYear:s.year,observationMonth:s.month});
+  const later=new Element();ui.addMissions(later,'egypt');const oldAndNew=later.children[0].querySelector('#mission-records').innerHTML;assert.match(oldAndNew,/报告姓名/);assert.match(oldAndNew,/后来报告的姓名/);assert.doesNotMatch(oldAndNew,/秘密改名/);
+  for(const report of s.knowledge.caesar.egypt.reports)delete report.peopleNames;ui.show(id);assert.equal(heading,'姓名未记录');assert.doesNotMatch(panel.innerHTML,/秘密改名/);
  }finally{globalThis.document=prior}
 });
 
@@ -337,6 +422,23 @@ test('claimant recognition requires confirmation and shows only the player’s s
 test('diplomatic statements display the source and warn they do not prove private intentions',()=>{
  const prior=globalThis.document,s=newGame('senate'),content=new Element();addReport(s,'senate','egypt',{kind:'stance',character:'cleopatra',value:'receptive',source:'meeting',confidence:'unverified'});globalThis.document={createElement:tag=>new Element(tag)};
  try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const box=content.children[0],html=box.querySelector('#mission-records').innerHTML;assert.match(box.innerHTML,/公开外交表态（使者或伙伴转交）/);assert.match(html,/公开外交表态：克娄巴特拉七世 · 愿意接触（不保证真实意图或未来行动）/);assert.match(html,/个人会面/);assert.match(html,/未经核实/)}finally{globalThis.document=prior}
+});
+
+test('a recorded diplomatic statement can preselect a follow-up investigation without spending resources',()=>{
+ const prior=globalThis.document,s=newGame('senate'),content=new Element();
+ addReport(s,'senate','egypt',{kind:'stance',character:'cleopatra',value:'receptive',source:'meeting',confidence:'unverified'});
+ globalThis.document={createElement:tag=>new Element(tag)};
+ try{
+  createCharacterUI({getState:()=>s,getLanguage:()=> 'en',inspect:()=>{}}).addMissions(content,'egypt');
+  const box=content.children[0],records=box.querySelector('#mission-records'),buttons=records.querySelectorAll('[data-verify-report]');
+  assert.equal(buttons.length,1);
+  const cash=s.factions.senate.treasury,missions=s.operations.length;
+  buttons[0].onclick();
+  assert.equal(box.querySelector('#mission-subject').value,'stance');
+  assert.match(box.querySelector('#mission-feedback').textContent,/Selected this report’s subject/);
+  assert.equal(s.factions.senate.treasury,cash);
+  assert.equal(s.operations.length,missions);
+ }finally{globalThis.document=prior}
 });
 
 test('foreign dossiers show only recorded statements, with date and uncertainty',()=>{
@@ -404,4 +506,9 @@ test('reported claimants can be opened directly from the intelligence report',()
 test('foreign character dossiers distinguish rumors from unverified reports and retain staleness',()=>{
  const prior=globalThis.document,s=newGame('senate');addReport(s,'senate','egypt',{kind:'location',character:'cleopatra',value:'egypt',source:'travelers',confidence:'rumor'});addReport(s,'senate','egypt',{kind:'stance',character:'cleopatra',value:'guarded',source:'meeting',confidence:'rumor'});
  try{for(const language of ['zh','en']){const panel=new Element();globalThis.document={querySelector:()=>panel,createElement:tag=>new Element(tag)};const ui=createCharacterUI({getState:()=>s,getLanguage:()=>language,inspect:()=>{}});ui.show('cleopatra');let html=panel.children.find(x=>x.className==='help-list').innerHTML;const label=language==='zh'?'传闻':'Rumor';assert.equal((html.match(new RegExp(label,'g'))||[]).length,2);assert.doesNotMatch(html,language==='zh'?/商旅 · [^<]*未经核实/:/Travelers · [^<]*Unverified/);s.year+=3;panel.children=[];ui.show('cleopatra');html=panel.children.find(x=>x.className==='help-list').innerHTML;assert.equal((html.match(new RegExp(language==='zh'?'情报过期':'Outdated','g'))||[]).length,2);s.year-=3}}finally{globalThis.document=prior}
+});
+
+test('mission history keeps active operations and reports visible while limiting older rows',()=>{
+ const prior=globalThis.document,s=newGame('caesar'),content=new Element();s.operations=Array.from({length:35},(_,i)=>({id:'old-'+i,actor:'caesar',target:'egypt',type:'spy',subject:'strength',status:'complete',resolvedYear:s.year,resolvedMonth:s.month}));s.operations.push({id:'active',actor:'caesar',target:'egypt',type:'envoy',subject:'leaders',status:'pending',remaining:2});addReport(s,'caesar','egypt',{kind:'stability',value:'stable',source:'spy'});globalThis.document={createElement:tag=>new Element(tag),querySelector:()=>new Element()};
+ try{createCharacterUI({getState:()=>s,getLanguage:()=> 'zh',inspect:()=>{}}).addMissions(content,'egypt');const html=content.children[0].querySelector('#mission-records').innerHTML;assert.match(html,/data-operation-id="active"/);assert.equal((html.match(/data-operation-status="complete"/g)||[]).length,10);assert.match(html,/显示更早行动 · 25/);assert.match(html,/政治稳定度估计/);assert.equal(s.operations.length,36)}finally{globalThis.document=prior}
 });

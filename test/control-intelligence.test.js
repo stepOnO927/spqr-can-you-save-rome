@@ -1,9 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,region,tick,upgradeSave,previewMarch,moveArmy} from '../engine.js?v=strategic-player-offer-1';
-import {observeControl,reportedControl,requestControlReport,advanceControlScouts} from '../control-intelligence.js?v=fort-intel-1';
-import {drawMap} from '../map.js?v=succession-ui-recovery-1';
-import {advanceMovements} from '../movements.js?v=succession-ui-recovery-1';
+import {newGame,region,tick,upgradeSave,previewMarch,moveArmy} from '../engine.js?v=world-main-merge-1';
+import {observeControl,reportedControl,requestControlReport,advanceControlScouts} from '../control-intelligence.js?v=world-main-merge-1';
+import {drawMap} from '../map.js?v=world-main-merge-1';
+import {advanceMovements} from '../movements.js?v=world-main-merge-1';
+import {buildChessboard} from '../chessboard.js?v=world-main-merge-1';
+import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
+import {observeBalanceOfPower} from '../coalitions.js?v=world-main-merge-1';
+
+test('undelivered frontier control cannot reveal contacts, chessboard threats or AI balance',()=>{
+ const base=newGame('caesar');delete base.controlKnowledge.caesar.italiaN;
+ base.relations['caesar:parthia']=-40;base.wars.push(['armenia','parthia']);
+ const future=structuredClone(base);future.controlKnowledge.caesar.italiaN={owner:'parthia',year:future.year,month:future.month,receivedYear:future.year+1,receivedMonth:future.month};
+ assert.equal(reportedControl(future,'caesar','italiaN'),null);
+ assert.deepEqual(buildChessboard(future),buildChessboard(base));
+ observeDiplomacy(base);observeDiplomacy(future);
+ assert.deepEqual(future.world.diplomaticKnowledge.caesar,base.world.diplomaticKnowledge.caesar);
+ observeBalanceOfPower(base);observeBalanceOfPower(future);
+ assert.deepEqual(future.world.balanceOfPower.caesar,base.world.balanceOfPower.caesar);
+ future.year++;assert.equal(reportedControl(future,'caesar','italiaN').owner,'parthia');
+ observeDiplomacy(future);assert.ok(Object.values(future.world.diplomaticKnowledge.caesar).some(x=>x.kind==='war'&&x.parties.includes('parthia')&&x.parties.includes('armenia')));
+});
+
+test('old undated control records remain available after save migration',()=>{
+ const s=newGame('caesar');s.controlKnowledge.caesar.parthia={owner:'egypt'};
+ const restored=upgradeSave(structuredClone(s));assert.deepEqual(reportedControl(restored,'caesar','parthia'),{owner:'egypt'});
+});
 
 test('remote control changes do not automatically change a faction’s map or turn knowledge',()=>{
  let s=newGame('caesar');const before=reportedControl(s,'caesar','parthia');
@@ -64,6 +86,10 @@ test('march previews and acceptance depend on the reported controller, not secre
  assert.equal(b.armies.find(x=>x.id==='xiii').move,null);
  assert.equal(reportedControl(b,'caesar','italiaN').owner,'egypt');
  assert.match(b.log.find(e=>e.en.includes('stopped:')).en,/no longer permitted/);
+});
+test('march preview does not expose a foreign theater’s hidden supply',()=>{
+ const a=newGame('caesar'),b=newGame('caesar');region(a,'italiaN').supply=1;region(b,'italiaN').supply=999;assert.deepEqual(previewMarch(a,'xiii','italiaN'),previewMarch(b,'xiii','italiaN'));assert.equal(previewMarch(a,'xiii','italiaN').supply,null);
+ assert.equal(previewMarch(a,'xiii','narbo').supply,region(a,'narbo').supply);
 });
 test('an unknown controller does not disclose a secret border before arrival',()=>{
  const a=newGame('caesar'),b=newGame('caesar');delete a.controlKnowledge.caesar.italiaN;delete b.controlKnowledge.caesar.italiaN;region(b,'italiaN').owner='egypt';

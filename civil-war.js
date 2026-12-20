@@ -1,5 +1,9 @@
-import {CHARACTER_CATALOG,ageRange,assignSuccession} from './characters.js?v=succession-ui-recovery-1';
-import {reportedControl} from './control-intelligence.js?v=fort-intel-1';
+import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG,ageRange,assignSuccession} from './characters.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+import {assignFictionalFieldCommander} from './dynasties.js?v=world-main-merge-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
+import {transferTerritory} from './territory.js';
 
 // Alternate-history claimant commands use real game theaters and armies.
 // The setup is a simulation, not a reconstruction of a historical campaign.
@@ -17,7 +21,7 @@ export function startPoliticalWar(s,parent,plot){
  s.factions[cfg.rival]={treasury:plot.funds,food,manpower:0,stability:45,legitimacy:35,tax:'normal',research:0};plot.funds=0;
  for(const a of defectors){a.owner=cfg.rival;a.order=null}
  for(const id of plot.participants){const c=s.world.characters[id],command=s.armies.find(a=>a.characterId===id);if(c&&(!command||defectors.includes(command)))c.faction=cfg.rival}
- home.owner=cfg.rival;home.loyalty=45;s.world.leadership[cfg.rival]=[plot.person];
+ transferTerritory(s,home.id,cfg.rival,'secession');home.loyalty=45;s.world.leadership[cfg.rival]=[plot.person];
  s.world.claimants[parent]||=[];if(!s.world.claimants[parent].includes(plot.person))s.world.claimants[parent].push(plot.person);
  s.world.disputes[parent]={months:0,war:{rival:cfg.rival,claimant:plot.person,startedYear:s.year,startedMonth:s.month,origin:'political_network'}};
  s.wars.push([parent,cfg.rival]);
@@ -31,26 +35,32 @@ export function startPoliticalWar(s,parent,plot){
 // A remembered control report or unit sighting is a lead, not proof the
 // government still exists. Do not inspect the live faction list here.
 export function knownDynasticFactions(s,viewer){
- return Object.values(CONFIG).map(x=>x.rival).filter(id=>s.regions.some(r=>reportedControl(s,viewer,r.id)?.owner===id)||Object.keys(s.knowledge[viewer]?.[id]?.sightings||{}).length>0||s.knowledge[viewer]?.[id]?.reportedLeaders?.length>0);
+ return Object.values(CONFIG).map(x=>x.rival).filter(id=>s.regions.some(r=>reportedControl(s,viewer,r.id)?.owner===id)||Object.values(s.knowledge[viewer]?.[id]?.sightings||{}).some(r=>isDeliveredReport(s,r))||s.knowledge[viewer]?.[id]?.reportedLeaders?.length>0);
 }
+// A diplomatic directory uses recorded identities, including stale ones, rather than live faction existence.
+export function knownDiplomaticTargets(s,viewer,opening){return [...new Set([...opening,...knownDynasticFactions(s,viewer)])].filter(id=>id!==viewer)}
 
 export function startDynasticWar(s,parent,claimant){
  const cfg=CONFIG[parent],dispute=s.world.disputes?.[parent],person=s.world.characters?.[claimant],base=s.factions[parent],home=cfg?.theater?s.regions.find(r=>r.id===cfg.theater):s.regions.find(r=>r.owner===parent&&r.id!=='roma'&&!s.armies.some(a=>a.region===r.id&&a.men>0));
  if(!cfg||!dispute||dispute.war||s.factions[cfg.rival]||!person?.alive||person.missing||person.travel||person.asylumHost||!base||!home||home.owner!==parent||!(s.world.claimants[parent]||[]).includes(claimant)||s.armies.some(a=>a.characterId===claimant)||s.armies.some(a=>a.region===home.id&&a.men>0))return false;
- const guard=s.armies.find(a=>a.owner===parent&&a.men>0&&!a.move&&!a.siege),defectors=guard?Math.min(1000,Math.floor(guard.men*.2)):0,recruits=Math.min(1000,Math.max(0,base.manpower));
- if(defectors+recruits<500)return false;
+ // Only a nearby land force can supply defectors; distant units stay intact.
+ const adjacent=new Set(ROUTES.filter(([a,b,kind])=>kind!=='sea'&&(a===home.id||b===home.id)).map(([a,b])=>a===home.id?b:a));
+ const guard=s.armies.filter(a=>a.owner===parent&&a.men>0&&!a.move&&!a.siege&&adjacent.has(a.region)&&s.regions.some(r=>r.id===a.region&&r.owner===parent)).sort((a,b)=>b.men-a.men||a.id.localeCompare(b.id))[0],defectors=guard?Math.min(1000,Math.floor(guard.men*.2)):0,recruits=Math.min(1000,Math.max(0,base.manpower));
+ const reserve=dispute.militaryAid?.[claimant],aid=Number.isFinite(reserve)?Math.max(0,reserve):0;
+ if(defectors+recruits+aid<500)return false;
  if(guard)guard.men-=defectors;base.manpower-=recruits;
  const treasury=Math.min(15,Math.max(0,base.treasury)),food=Math.min(12,Math.max(0,base.food));base.treasury-=treasury;base.food-=food;
  // A later rebellion reuses the public faction slot but is a different court.
  // Pending messages sent to an earlier incarnation must not reach the new one.
  s.world.dynasticGenerations||={};s.world.dynasticGenerations[cfg.rival]=(s.world.dynasticGenerations[cfg.rival]||0)+1;
  s.factions[cfg.rival]={treasury,food,manpower:0,stability:45,legitimacy:35,tax:'normal',research:0};
- person.faction=cfg.rival;person.location=home.id;home.owner=cfg.rival;home.loyalty=45;
+ person.faction=cfg.rival;person.location=home.id;transferTerritory(s,home.id,cfg.rival,'secession');home.loyalty=45;
  s.world.leadership[cfg.rival]=[claimant];
- const aid=dispute.militaryAid?.[claimant]||0;
  const age=ageRange(claimant,s.year),minor=age!==null&&age[0]<16;
- // A claimant who may be a minor is a political figurehead; an unnamed officer leads.
- s.armies.push({id:`${cfg.rival}_${s.nextArmy++}`,name:parent==='egypt'?['Egyptian claimant forces','埃及竞争者军队']:parent==='parthia'?['Parthian claimant forces','帕提亚竞争者军队']:['Rival imperial court forces','帝国竞争宫廷军队'],owner:cfg.rival,region:home.id,men:defectors+recruits+aid,morale:60,skill:2,experience:0,commander:minor?['Unnamed officer','未具名军官']:[...CHARACTER_CATALOG[claimant].name],characterId:minor?null:claimant,move:null,siege:null});
+ // A claimant who may be a minor remains the political figurehead; a saved
+ // fictional officer leads the army instead of implying the child commands it.
+ const army={id:`${cfg.rival}_${s.nextArmy++}`,name:parent==='egypt'?['Egyptian claimant forces','埃及竞争者军队']:parent==='parthia'?['Parthian claimant forces','帕提亚竞争者军队']:['Rival imperial court forces','帝国竞争宫廷军队'],owner:cfg.rival,region:home.id,men:defectors+recruits+aid,morale:60,skill:2,experience:0,commander:minor?['Unnamed officer','未具名军官']:[...CHARACTER_CATALOG[claimant].name],characterId:minor?null:claimant,move:null,siege:null};
+ if(minor)assignFictionalFieldCommander(s,army);s.armies.push(army);
  if(dispute.militaryAid)delete dispute.militaryAid[claimant];
  s.wars.push([parent,cfg.rival]);dispute.war={rival:cfg.rival,claimant,startedYear:s.year,startedMonth:s.month};
  // New diplomatic records contain no foreign reports; no uninvolved observer
@@ -81,20 +91,20 @@ export function resolveDynasticWars(s){
   const rivalWins=rivalAlive&&!baseAlive,oldLeaders=[...(s.world.leadership[parent]||[])];
   if(person){person.faction=parent;if(!person.alive)person.location=null}
   if(rivalWins){
-   for(const r of s.regions)if(r.owner===cfg.rival)r.owner=parent;
+   for(const r of s.regions)if(r.owner===cfg.rival)transferTerritory(s,r.id,parent,'command_merger');
    for(const a of s.armies)if(a.owner===cfg.rival)a.owner=parent;
    s.world.leadership[parent]=person?.alive?[war.claimant]:[];
    s.world.claimants[parent]=[...new Set([...(s.world.claimants[parent]||[]).filter(id=>id!==war.claimant),...oldLeaders.filter(id=>s.world.characters[id]?.alive&&id!==war.claimant)])];
    if(s.factions[cfg.rival]){s.factions[parent].treasury+=s.factions[cfg.rival].treasury;s.factions[parent].food+=s.factions[cfg.rival].food;s.factions[parent].manpower+=s.factions[cfg.rival].manpower}
   }else{
-   for(const r of s.regions)if(r.owner===cfg.rival)r.owner=parent;
+   for(const r of s.regions)if(r.owner===cfg.rival)transferTerritory(s,r.id,parent,'restoration');
    s.armies=s.armies.filter(a=>a.owner!==cfg.rival);
    s.world.claimants[parent]=(s.world.claimants[parent]||[]).filter(id=>id!==war.claimant);
   }
   const inherited=rivalWins?s.wars.filter(w=>w.includes(cfg.rival)).map(w=>w.find(id=>id!==cfg.rival)).filter(id=>id!==parent&&!s.alliances.some(a=>a.includes(parent)&&a.includes(id))):[];
   s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of inherited)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
   s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));
-  delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];
+  delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
   for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
   s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:rivalWins?'civil_war_victory':'civil_war_defeat',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);
   continueRemainingDispute(s,parent,dispute);
@@ -116,12 +126,13 @@ export function settleDynasticWar(s,parent){
   if(a.siege&&[parent,cfg.rival].includes(s.regions.find(r=>r.id===a.siege.region)?.owner))a.siege=null;
   if(a.owner===cfg.rival)a.owner=parent;
  }
- for(const r of s.regions)if(r.owner===cfg.rival)r.owner=parent;
+ for(const r of s.regions)if(r.owner===cfg.rival)transferTerritory(s,r.id,parent,'command_merger');
  if(person){person.faction=parent;if(person.alive&&(parent==='egypt'||!leaders.length))leaders.push(war.claimant)}
  s.world.leadership[parent]=[...new Set(leaders)];s.world.claimants[parent]=(s.world.claimants[parent]||[]).filter(id=>id!==war.claimant);
  const base=s.factions[parent],rival=s.factions[cfg.rival];base.treasury+=rival.treasury;base.food+=rival.food;base.manpower+=rival.manpower;
  s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of enemies)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
- s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];
+ s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
+ for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
  s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:'negotiated_settlement',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);
  continueRemainingDispute(s,parent,dispute);
  return true;
@@ -134,7 +145,7 @@ const log=(s,en,zh)=>{s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.l
 // on the sender's own leads, never on whether the hidden war is still active.
 export function canMediate(s,actor,parent){
  const cfg=CONFIG[parent];if(!cfg||!['caesar','senate'].includes(actor)||!s.factions[actor]||!s.regions.some(r=>r.owner===actor))return false;
- return knownDynasticFactions(s,actor).includes(cfg.rival)||(s.knowledge?.[actor]?.[parent]?.reports||[]).some(r=>r.kind==='clashes'&&r.value==='reported');
+ return knownDynasticFactions(s,actor).includes(cfg.rival)||(s.knowledge?.[actor]?.[parent]?.reports||[]).some(r=>isDeliveredReport(s,r)&&r.kind==='clashes'&&r.value==='reported');
 }
 export function requestMediation(s,actor,parent){
  if(!canMediate(s,actor,parent))return {ok:false,reason:'unavailable'};

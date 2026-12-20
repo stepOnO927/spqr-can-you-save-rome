@@ -1,4 +1,6 @@
-import {REGIONS,ROUTES} from './data.js?v=phase-x-1';
+import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
+import {discoverFrontierLocalities,discoverLocalEntitiesInTheater,localDiscoveryLevel,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
+import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 
 // Opening control is common campaign knowledge, not a reconstruction of the
 // current world in an old save. Later observations belong to each faction.
@@ -33,7 +35,8 @@ export function observeControl(s){
   for(const [a,b] of ROUTES){if(owned.has(a))observed.add(b);if(owned.has(b))observed.add(a)}
   // A lost friendly theater is known to have changed hands even when the last
   // neighboring friendly theater is lost in the same monthly resolution.
-  for(const r of s.regions)if(observed.has(r.id)||reports[r.id]?.owner===viewer){reports[r.id]={owner:r.owner,year:s.year,month:s.month};if(observed.has(r.id))observeFortification(s,viewer,r.id)}
+  for(const r of s.regions)if(observed.has(r.id)||(isDeliveredReport(s,reports[r.id])&&reports[r.id]?.owner===viewer)){reports[r.id]={owner:r.owner,year:s.year,month:s.month};if(observed.has(r.id))observeFortification(s,viewer,r.id)}
+  discoverFrontierLocalities(s,viewer);
  }
 }
 
@@ -41,14 +44,15 @@ export function reportedControl(s,viewer,id){
  initializeControlKnowledge(s);
  const r=s.regions.find(x=>x.id===id);if(!r)return null;
  if(r.owner===viewer)return {owner:viewer,year:s.year,month:s.month,own:true};
- return s.controlKnowledge[viewer]?.[id]||null;
+ const report=s.controlKnowledge[viewer]?.[id];
+ return isDeliveredReport(s,report)?report:null;
 }
 
 // The force arriving at a theater can observe its controller, even when the
 // location is outside the observer's normal monthly frontier observation.
 export function observeArrival(s,viewer,id){
  initializeControlKnowledge(s);const r=s.regions.find(x=>x.id===id);
- if(r&&s.controlKnowledge[viewer]){s.controlKnowledge[viewer][id]={owner:r.owner,year:s.year,month:s.month,source:'arrival'};observeFortification(s,viewer,id,'arrival')}
+ if(r&&s.controlKnowledge[viewer]){s.controlKnowledge[viewer][id]={owner:r.owner,year:s.year,month:s.month,source:'arrival'};observeFortification(s,viewer,id,'arrival');discoverLocalEntitiesInTheater(s,viewer,id,4,'arrival')}
 }
 
 const random=s=>{s.world.intelSeed=(Math.imul(s.world.intelSeed,1664525)+1013904223)>>>0;return s.world.intelSeed/4294967296};
@@ -72,17 +76,21 @@ export function advanceControlScouts(s){
   if(op.status!=='pending')continue;
   op.remaining--;
   if(op.remaining===2&&!op.sealed){
-   const r=s.regions.find(x=>x.id===op.region),q=random(s),old=s.controlKnowledge[op.actor]?.[op.region];
+   const r=s.regions.find(x=>x.id===op.region),q=random(s),old=reportedControl(s,op.actor,op.region);
    op.sealed=!r||q<.18?{lost:true}:{owner:q<.4&&old?old.owner:r.owner,year:s.year,month:s.month,source:'travelers'};
   }
   if(op.remaining>0)continue;
-  const sealed=op.sealed,report=s.controlKnowledge[op.actor]?.[op.region],r=s.regions.find(x=>x.id===op.region);
+  const sealed=op.sealed,report=reportedControl(s,op.actor,op.region),r=s.regions.find(x=>x.id===op.region);
   const lost=!sealed||sealed.lost||random(s)<.15;
   if(lost){op.status='no_reply';if(op.actor===s.player)log(s,'No traveler report arrived; the journey or return message may have been lost.','没有收到商旅报告；行程或回信可能遗失。')}
   else{
    op.status='complete';
    // Do not overwrite more recent frontier intelligence or current own control.
    if(r?.owner!==op.actor&&(!report||sealed.year*12+sealed.month>=report.year*12+report.month))s.controlKnowledge[op.actor][op.region]=sealed;
+   // A theater report carries one local sighting, not a full census of every
+   // court, village and wilderness site in the area.
+   const sightings=(r?.localEntities||[]).map(entity=>({entity,level:entity.type==='wilderness'?1:entity.type==='village'?(localDiscoveryLevel(s,op.actor,entity.id)<2?2:3):3})).filter(({entity,level})=>localDiscoveryLevel(s,op.actor,entity.id)<level);
+   if(sightings.length){const {entity,level}=sightings[Math.floor(random(s)*sightings.length)];recordLocalDiscovery(s,op.actor,entity.id,level,'travelers')}
    if(op.actor===s.player)log(s,'A traveler control report arrived; it is unverified and may be outdated.','收到一份商旅控制报告；未经核实，且可能过时。');
   }
   delete op.sealed;op.resolvedYear=s.year;op.resolvedMonth=s.month;

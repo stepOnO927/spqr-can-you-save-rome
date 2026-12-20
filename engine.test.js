@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave,tick,moveArmy,previewMarch,recruit,setTax,diplomacy,resolveBattle,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,sendInquiry,answerPeaceOffer} from './engine.js?v=strategic-player-offer-1';
-import historical from './historical-territories.js';
-import {REGIONS} from './data.js';
-import {identity,factionMark} from './identity.js';
+import {newGame,upgradeSave,tick,moveArmy,previewMarch,recruit,setTax,diplomacy,resolveBattle,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,sendInquiry,answerPeaceOffer} from './engine.js?v=world-main-merge-1';
+import historical from './historical-territories.js?v=world-main-merge-1';
+import {REGIONS} from './data.js?v=world-main-merge-1';
+import {identity,factionMark} from './identity.js?v=world-main-merge-1';
 // These tests pin pre-IMPERIUM subsystem behaviour with engineered random seeds;
 // they run with the expansion's AI layer switched off (world.imperium.enabled=false).
 const legacyIsolated=g=>{g.world.imperium={enabled:false};return g};
@@ -38,7 +38,7 @@ test('peace offers remain in transit across saves and only end war on delivery',
  const seed=Array.from({length:10000},(_,i)=>i).find(i=>{const q=((Math.imul(i,1664525)+1013904223)>>>0)/4294967296;return q>=.8&&q<.9});
  s.seed=seed;tick(s);assert.equal(s.inquiries[0].status,'pending');assert.equal(s.inquiries[0].sealed.status,'answered');assert.equal(s.inquiries[0].claim,undefined);assert.ok(isWar(s,'caesar','senate'));
  s=upgradeSave(JSON.parse(JSON.stringify(s)));for(const a of s.armies){a.move=null;a.siege=null}s.seed=seed;tick(s);
- assert.equal(s.inquiries[0].status,'answered');assert.equal(isWar(s,'caesar','senate'),false);assert.match(s.inquiries[0].claim[0],/war has ended/);
+ assert.equal(s.inquiries[0].status,'answered');assert.equal(isWar(s,'caesar','senate'),false);assert.match(s.inquiries[0].claim[0],/offer is accepted/);assert.equal(s.inquiries[0].peaceSettlement,'concluded');
  assert.equal(sendInquiry(s,'caesar','senate','peace').ok,false);
 });
 
@@ -75,10 +75,10 @@ test('major powers retain distinct, usable visual identities',()=>{
   assert.notEqual(identity('shared').primary,identity('caesar').primary);
 });
 
-test('historical polygons map known theaters and leave unmapped Illyricum explicit',()=>{
+test('historical polygons map Mediterranean theaters and leave unmapped theaters explicit',()=>{
   const groups=historical.features.flatMap(f=>f.properties.regions);
-  for(const r of REGIONS)assert.equal(groups.filter(x=>x===r.id).length,['illyricum','galatia','bosporus'].includes(r.id)?0:1,`${r.id} mapping must reflect available source coverage`);
-  for(const id of ['egypt','numidia','mauretania','armenia','parthia']){const f=historical.features.find(x=>x.properties.id===id);assert.ok(f.properties.period[0]<=-49&&f.properties.period[1]>=-49);assert.ok(f.geometry.coordinates.length)}
+  for(const r of REGIONS)assert.equal(groups.filter(x=>x===r.id).length,['illyricum','hanGuanzhong','hanHenan','hanShu','hanHexi','shanshanOasis'].includes(r.id)?0:1,`${r.id} mapping must reflect available source coverage`);
+  for(const id of ['egypt','numidia','mauretania','armenia','parthia','galatia','bosporus']){const f=historical.features.find(x=>x.properties.id===id);assert.ok(f.properties.period[0]<=-49&&f.properties.period[1]>=-49);assert.ok(f.geometry.coordinates.length)}
   assert.ok(adjacent('italiaS').find(e=>e.to==='illyricum').sea);
 });
 
@@ -113,6 +113,18 @@ test('battle reports preserve pre-battle evidence and calculated losses',()=>{
   assert.equal(army(s,'xiii').men,report.attacker.men-report.lossA);
   assert.ok(report.attacker.power>0&&report.defender.power>0);
   assert.deepEqual(JSON.parse(JSON.stringify(s)).battles,s.battles);
+});
+
+test('exceeding local supply capacity reduces actual battle power',()=>{
+ const battle=supply=>{
+  const s=newGame(),a=army(s,'xiii'),d=army(s,'italy');
+  a.men=20000;region(s,a.region).supply=supply;
+  resolveBattle(s,a,d,region(s,'italiaN'));
+  return s.battles[0].attacker;
+ };
+ const strained=battle(5),supplied=battle(30);
+ assert.ok(strained.supply<supplied.supply);
+ assert.ok(strained.power<supplied.power);
 });
 
 test('recruitment spends actual resources and creates an army',()=>{
@@ -241,7 +253,10 @@ test('a lost or refused inquiry remains indistinguishable from a pending one unt
   const start=newGame('caesar');sendInquiry(start,'caesar','egypt');tick(start);let s;
   for(let i=1;i<200&&!s;i++){const trial=upgradeSave(JSON.parse(JSON.stringify(start)));trial.seed=(i*7000013)>>>0;tick(trial);if(trial.inquiries[0].sealed?.status===outcome)s=trial}
   assert.ok(s,'expected a simulation with the selected outcome');assert.equal(s.inquiries[0].status,'pending');assert.equal(s.inquiries[0].claim,undefined);assert.equal(s.knowledge.caesar.egypt.reports.length,0);
-  s=upgradeSave(JSON.parse(JSON.stringify(s)));tick(s);assert.equal(s.inquiries[0].status,'pending');tick(s);assert.equal(s.inquiries[0].status,outcome);assert.equal(s.knowledge.caesar.egypt.reports.length,0);
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));tick(s);assert.equal(s.inquiries[0].status,'pending');tick(s);
+  // A sealed refusal may still be lost on the return journey; neither result
+  // reveals the court's response to the sender before delivery.
+  assert.ok(outcome==='refused'?['refused','no_reply'].includes(s.inquiries[0].status):s.inquiries[0].status==='no_reply');assert.equal(s.knowledge.caesar.egypt.reports.length,0);
  }
 });
 
@@ -263,11 +278,21 @@ test('letters are private, cost resources, and do not reveal a vanished court at
  const sent=s.inquiries[0];for(let i=0;i<sent.duration;i++)tick(s);assert.equal(sent.status,'no_reply');
 });
 test('succession letters can disclose an unverified plan or answer evasively after a delay',()=>{
- const seed=Array.from({length:10000},(_,i)=>i).find(i=>{const q=((Math.imul(i,1664525)+1013904223)>>>0)/4294967296;return q>=.8&&q<.9});
+ // Other theaters may consume campaign random draws before the courier arrives.
+ // Select a reproducible seed by observing the complete resolution tick.
+ const answeredSeed=(state,named=false)=>{
+  for(let sample=0;sample<200;sample++){
+   const seed=(Math.imul(sample,7000013))>>>0;
+   const trial=structuredClone(state);trial.seed=seed;tick(trial);
+   const letter=trial.inquiries.find(x=>x.actor==='caesar'&&x.subject==='successor');
+   if(letter?.status==='answered'&&(!named||/Pacorus/.test(letter.claim?.[0]||'')))return seed;
+  }
+  assert.fail('no answered courier outcome in the bounded seed sweep');
+ };
  const friendly=legacyIsolated(newGame('caesar'));friendly.world.successionPlans.parthia='pacorus';friendly.relations['caesar:parthia']=50;assert.equal(sendInquiry(friendly,'caesar','parthia','successor').ok,true);
- const saved=upgradeSave(JSON.parse(JSON.stringify(friendly)));for(let i=0;i<4;i++)tick(saved);assert.equal(saved.inquiries[0].status,'pending');for(const army of saved.armies){army.move=null;army.siege=null}saved.seed=seed;tick(saved);
- assert.equal(saved.inquiries[0].status,'answered');assert.match(saved.inquiries[0].claim[0],/Pacorus/);assert.equal(saved.knowledge.caesar.parthia.reports[0].value,'pacorus');assert.equal(saved.knowledge.caesar.parthia.reports[0].verified,false);
- const hostile=legacyIsolated(newGame('caesar'));hostile.world.successionPlans.senate='cato';assert.equal(sendInquiry(hostile,'caesar','senate','successor').ok,true);hostile.inquiries[0].remaining=1;hostile.seed=seed;tick(hostile);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(friendly))),sent=saved.inquiries.find(x=>x.actor==='caesar'&&x.target==='parthia'&&x.subject==='successor');assert.ok(sent.duration>1);assert.equal(sent.status,'pending');sent.remaining=1;for(const army of saved.armies){army.move=null;army.siege=null}saved.seed=answeredSeed(saved,true);tick(saved);
+ assert.equal(sent.status,'answered');assert.match(sent.claim[0],/Pacorus/);assert.equal(saved.knowledge.caesar.parthia.reports[0].value,'pacorus');assert.equal(saved.knowledge.caesar.parthia.reports[0].verified,false);
+ const hostile=legacyIsolated(newGame('caesar'));hostile.world.successionPlans.senate='cato';assert.equal(sendInquiry(hostile,'caesar','senate','successor').ok,true);hostile.inquiries[0].remaining=1;hostile.seed=answeredSeed(hostile);tick(hostile);
  assert.equal(hostile.inquiries[0].status,'answered');assert.match(hostile.inquiries[0].claim[0],/did not name/);assert.equal(hostile.knowledge.caesar.senate.reports[0].value,'unknown');assert.equal(hostile.world.successionPlans.senate,'cato');
 });
 test('a cooperative succession reply does not present a sheltered nominee as a valid plan',()=>{

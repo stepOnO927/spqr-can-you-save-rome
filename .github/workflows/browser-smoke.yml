@@ -1,5 +1,6 @@
 name: Browser smoke
 on:
+  workflow_dispatch:
   pull_request:
     paths-ignore:
       - '**.md'
@@ -7,14 +8,19 @@ permissions:
   contents: read
 jobs:
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm test
+      - run: node --test --test-concurrency=1
+        if: matrix.part == 1
       - run: npm install --no-save playwright@1.64.1
       # GitHub's Ubuntu image already contains Chromium's runtime libraries.
       # Avoid apt mirror failures while still letting Chromium itself fail the
@@ -23,63 +29,583 @@ jobs:
       - run: |
           node server.mjs > server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
-          node tools/travel-smoke.mjs
-          node tools/cursus-smoke.mjs
-          node tools/cursus-deep-smoke.mjs
-          node tools/cursus-applicant-smoke.mjs
-          node tools/han-court-smoke.mjs
-          node scripts/multipolar-sim.mjs > multipolar-simulation.json
-          node tools/multipolar-smoke.mjs
-          node tools/player-strategic-offer-smoke.mjs
-          node tools/imperium-smoke.mjs
-          node tools/fort-intelligence-smoke.mjs
-          node tools/warning-ledger-smoke.mjs
-          node tools/chronicle-person-smoke.mjs
-          node tools/unknown-person-smoke.mjs
-          node tools/separate-kingdom-succession-smoke.mjs
-          node tools/regional-court-vacancy-smoke.mjs
-          node tools/court-portrait-smoke.mjs
-          node tools/mail-privacy-smoke.mjs
-          node tools/gathering-presence-smoke.mjs
-          node tools/gathering-delegate-smoke.mjs
-          node tools/atlas-mail-alert-smoke.mjs
-          node scripts/imperium-sim.mjs > imperium-simulation.json
-          node tools/onboarding-smoke.mjs
-          node tools/systems-smoke.mjs
-          node tools/intelligence-partners-smoke.mjs
-          node tools/trade-intelligence-smoke.mjs
-          node tools/portrait-institutions-smoke.mjs
-          node tools/legacy-identity-smoke.mjs
-          node tools/safe-save-smoke.mjs
-          node tools/health-succession-smoke.mjs
-          node tools/succession-ui-recovery-smoke.mjs
-          node tools/newborn-age-smoke.mjs
-          node tools/born-portraits-smoke.mjs
-          node tools/inheritance-settlement-smoke.mjs
-          node tools/satisfaction-map-smoke.mjs
-          node tools/campaign-date-smoke.mjs
-          node tools/scenario-general-portrait-smoke.mjs
-          node tools/civic-portrait-smoke.mjs
-          node tools/dossier-rumor-smoke.mjs
-          node tools/captive-release-smoke.mjs
-          node tools/inquiry-price-smoke.mjs
-          node tools/mission-discount-smoke.mjs
-          node tools/merge-map-switch-smoke.mjs
-          node tools/scenario-systems-smoke.mjs
-          node tools/construction-smoke.mjs
-          node tools/browser-smoke.mjs
-          node tools/phase-v-smoke.mjs
-          node tools/capture-check.mjs
-          node tools/map-benchmark.mjs
+          node() { echo "BROWSER_CHECK: $*" >&2; local limit=240s; [[ "$1" == tools/territorial-peace-smoke.mjs ]] && limit=480s; [[ "$1" == tools/local-campaign-smoke.mjs ]] && limit=360s; command timeout "$limit" node "$@"; }
+          case "${{ matrix.part }}" in
+            1)
+              node tools/peace-war-identity-smoke.mjs
+              node tools/territorial-peace-smoke.mjs
+              node tools/imperium-visual-smoke.mjs
+              node tools/roman-conclusion-smoke.mjs
+              node tools/operation-notice-smoke.mjs
+              node tools/poki-mobile-smoke.mjs
+              node tools/short-screen-smoke.mjs
+              node tools/runtime-storage-failure-smoke.mjs
+              node tools/storage-fallback-smoke.mjs
+              node tools/inspector-smoke.mjs
+              node tools/hundred-days-smoke.mjs
+              node tools/roman-hundred-days-smoke.mjs
+              node tools/history-wheels-smoke.mjs
+              node tools/training-combat-smoke.mjs
+              node tools/field-recovery-smoke.mjs
+              node tools/save-transfer-controls-smoke.mjs
+              node tools/storage-denied-smoke.mjs
+              node tools/travel-smoke.mjs
+              node tools/cursus-smoke.mjs
+              node tools/election-results-smoke.mjs
+              node tools/cursus-deep-smoke.mjs
+              node tools/foreign-contact-courier-smoke.mjs
+              node tools/coalition-courier-smoke.mjs
+              node tools/commercial-league-smoke.mjs
+              node tools/cultural-league-smoke.mjs
+              node tools/coalition-separate-peace-smoke.mjs
+              node tools/coalition-defense-call-smoke.mjs
+              node tools/diplomatic-chronicle-smoke.mjs
+              node tools/ai-wartime-aid-smoke.mjs
+              node tools/frontier-response-smoke.mjs
+              node tools/player-aid-letter-smoke.mjs
+              node tools/player-coalition-mail-smoke.mjs
+              ;;
+            4)
+              node tools/family-courier-smoke.mjs
+              node tools/dynastic-intelligence-contact-smoke.mjs
+              node tools/commander-name-correspondence-smoke.mjs
+              node tools/family-reply-smoke.mjs
+              node tools/marriage-correspondence-smoke.mjs
+              node tools/asylum-courier-smoke.mjs
+              node tools/agreement-courier-smoke.mjs
+              node tools/all-agreement-types-smoke.mjs
+              node tools/military-access-effect-smoke.mjs
+              node tools/treaty-war-effects-smoke.mjs
+              node tools/alliance-courier-smoke.mjs
+              node tools/family-letter-name-privacy-smoke.mjs
+              node tools/future-family-reports-smoke.mjs
+              node tools/future-dossier-smoke.mjs
+              node tools/mission-inbox-smoke.mjs
+              node tools/mission-history-smoke.mjs
+              node tools/agent-release-mail-smoke.mjs
+              node tools/conspiracy-name-smoke.mjs
+              node tools/regency-tenure-smoke.mjs
+              node tools/inquiry-inbox-smoke.mjs
+              node tools/incoming-official-inquiry-smoke.mjs
+              node tools/meeting-observed-name-smoke.mjs
+              node tools/personal-audience-mail-smoke.mjs
+              node tools/player-request-aid-smoke.mjs
+              node tools/official-name-snapshots-smoke.mjs
+              node tools/procedural-portrait-smoke.mjs
+              ;;
+            2)
+              node tools/office-misdirection-privacy-smoke.mjs
+              node tools/peace-changed-circumstances-smoke.mjs
+              node tools/han-regional-administrator-smoke.mjs
+              node tools/han-princely-smoke.mjs
+              node tools/commander-age-uncertainty-smoke.mjs
+              node tools/cursus-applicant-smoke.mjs
+              node tools/han-court-smoke.mjs
+              node tools/han-court-alliance-smoke.mjs
+              node tools/han-court-autonomy-smoke.mjs
+              node tools/genealogy-dossier-smoke.mjs
+              node tools/legend-smoke.mjs
+              node tools/genealogy-personal-actions-smoke.mjs
+              node tools/guardianship-playability-smoke.mjs
+              node tools/fictional-family-age-smoke.mjs
+              node tools/family-loan-visibility-smoke.mjs
+              node tools/contact-credit-privacy-smoke.mjs
+              node tools/archived-political-contact-smoke.mjs
+              node tools/claimant-diplomatic-directory-smoke.mjs
+              node tools/mission-history-smoke.mjs
+              node tools/claimant-aid-forces-smoke.mjs
+              node tools/cross-border-estate-smoke.mjs
+              node tools/foreign-name-privacy-smoke.mjs
+              node tools/campaign-intelligence-privacy-smoke.mjs
+              node tools/strategy-board-name-privacy-smoke.mjs
+              node tools/authority-name-privacy-smoke.mjs
+              node tools/leader-layout-smoke.mjs
+              node tools/missing-leadership-smoke.mjs
+              node tools/missing-search-smoke.mjs
+              node tools/attack-preview-privacy-smoke.mjs
+              node scripts/multipolar-sim.mjs > multipolar-simulation.json
+              node scripts/market-120-sim.mjs > market-120-simulation.json
+              node tools/multipolar-smoke.mjs
+              node tools/player-strategic-offer-smoke.mjs
+              node tools/peace-mail-courier-smoke.mjs
+              node tools/imperium-smoke.mjs
+              node tools/battle-plan-border-breach-smoke.mjs
+              node tools/border-incident-mail-smoke.mjs
+              node tools/border-policy-mail-smoke.mjs
+              node tools/border-protest-mail-smoke.mjs
+              node tools/border-crisis-smoke.mjs
+              node tools/ai-passage-mail-smoke.mjs
+              node tools/passage-counteroffer-smoke.mjs
+              node tools/border-explanation-smoke.mjs
+              node tools/border-alternatives-smoke.mjs
+              node tools/fort-intelligence-smoke.mjs
+              node tools/control-delivery-smoke.mjs
+              node tools/secret-treaty-smoke.mjs
+              node tools/warning-ledger-smoke.mjs
+              node tools/chronicle-person-smoke.mjs
+              node tools/unknown-person-smoke.mjs
+              node tools/separate-kingdom-succession-smoke.mjs
+              node tools/regional-court-vacancy-smoke.mjs
+              node tools/court-portrait-smoke.mjs
+              node tools/senator-portraits-smoke.mjs
+              node tools/varro-profile-smoke.mjs
+              node tools/senate-record-privacy-smoke.mjs
+              node tools/roman-market-sales-smoke.mjs
+              node tools/roman-supply-contract-smoke.mjs
+              node tools/roman-economy-forecast-smoke.mjs
+              node tools/roman-rations-smoke.mjs
+              node tools/market-smoke.mjs
+              node tools/stone-construction-smoke.mjs
+              node tools/han-smoke.mjs
+              node tools/eastern-identity-smoke.mjs
+              node tools/han-market-smoke.mjs
+              node tools/han-merchant-venture-smoke.mjs
+              node tools/roman-eastern-import-smoke.mjs
+              node tools/roman-eastern-export-smoke.mjs
+              node tools/han-supply-contract-smoke.mjs
+              node tools/han-ruler-smoke.mjs
+              node tools/han-defeat-smoke.mjs
+              node tools/han-field-smoke.mjs
+              node tools/mailbox-smoke.mjs
+              node tools/mail-sender-identity-smoke.mjs
+              node tools/mail-privacy-smoke.mjs
+              node tools/gathering-presence-smoke.mjs
+              node tools/gathering-delegate-smoke.mjs
+              node tools/foreign-gathering-smoke.mjs
+              node tools/atlas-mail-alert-smoke.mjs
+              ;;
+            3)
+              node tools/onboarding-smoke.mjs
+              node tools/territory-alert-smoke.mjs
+              node tools/roman-vacancy-smoke.mjs
+              node tools/march-planner-smoke.mjs
+              node scripts/imperium-sim.mjs > imperium-simulation.json
+              node tools/systems-smoke.mjs
+              node tools/intelligence-partners-smoke.mjs
+              node tools/archived-dossier-smoke.mjs
+              node tools/archived-leadership-summary-smoke.mjs
+              node tools/archived-exchange-smoke.mjs
+              node tools/trade-intelligence-smoke.mjs
+              node tools/portrait-institutions-smoke.mjs
+              node tools/legacy-identity-smoke.mjs
+              node tools/safe-save-smoke.mjs
+              node tools/health-succession-smoke.mjs
+              node tools/succession-ui-recovery-smoke.mjs
+              node tools/newborn-age-smoke.mjs
+              node tools/born-portraits-smoke.mjs
+              node tools/born-portraits-six-smoke.mjs
+              node tools/born-portraits-eight-smoke.mjs
+              node tools/born-portraits-nine-smoke.mjs
+              node tools/born-portraits-eleven-smoke.mjs
+              node tools/born-portraits-thirteen-smoke.mjs
+              node tools/inheritance-settlement-smoke.mjs
+              node tools/inheritance-privacy-smoke.mjs
+              node tools/satisfaction-map-smoke.mjs
+              node tools/campaign-date-smoke.mjs
+              node tools/scenario-general-portrait-smoke.mjs
+              node tools/civic-portrait-smoke.mjs
+              node tools/dossier-rumor-smoke.mjs
+              node tools/captive-release-smoke.mjs
+              node tools/voluntary-agent-handover-smoke.mjs
+              node tools/inquiry-price-smoke.mjs
+              node tools/mission-discount-smoke.mjs
+              node tools/succession-intelligence-lead-smoke.mjs
+              node tools/reported-identity-snapshot-smoke.mjs
+              node tools/office-age-uncertainty-smoke.mjs
+              node tools/merge-map-switch-smoke.mjs
+              node tools/local-trade-smoke.mjs
+              node tools/local-administrator-smoke.mjs
+              node tools/generated-local-polities-smoke.mjs
+              node tools/local-campaign-smoke.mjs
+              node tools/city-alliance-smoke.mjs
+              node tools/city-incorporation-smoke.mjs
+              node tools/city-hinterland-smoke.mjs
+              node tools/village-petition-smoke.mjs
+              node tools/italian-towns-smoke.mjs
+              node tools/nomadic-camp-smoke.mjs
+              node tools/wilderness-smoke.mjs
+              node tools/expedition-brief-smoke.mjs
+              node tools/integrated-panel-smoke.mjs
+              node tools/scenario-systems-smoke.mjs
+              node tools/faction-save-transfer-smoke.mjs
+              node tools/breakaway-identity-smoke.mjs
+              node tools/construction-smoke.mjs
+              node tools/civic-construction-smoke.mjs
+              node tools/ritual-precinct-smoke.mjs
+              node tools/population-migration-smoke.mjs
+              node tools/civilization-smoke.mjs
+              ;;
+          esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-smoke-evidence
+          name: browser-smoke-evidence-${{ matrix.part }}
           path: |
             browser-smoke-1920x1080.png
+            first-command-*.png
+            capture-control-1920x1080.png
+            map-benchmark-1920x1080.png
+            leader-overview-1920x1080.png
+            map-benchmark.json
+            multipolar-simulation.json
+            market-120-simulation.json
+            server.log
+
+  expedition-supply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > expedition-supply-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/expedition-brief-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expedition-supply-browser-evidence
+          path: expedition-supply-server.log
+
+  commercial-league:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > commercial-league-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/commercial-league-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: commercial-league-browser-evidence
+          path: commercial-league-server.log
+
+  cultural-league:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > cultural-league-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/cultural-league-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cultural-league-browser-evidence
+          path: cultural-league-server.log
+
+  ai-foothold-logistics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > ai-foothold-logistics-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/ai-foothold-logistics-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-foothold-logistics-browser-evidence
+          path: ai-foothold-logistics-server.log
+
+  strongman-career:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > strongman-career-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/strongman-charter-smoke.mjs
+          timeout 240s node tools/strongman-independence-smoke.mjs
+          timeout 240s node tools/local-city-leader-smoke.mjs
+          timeout 240s node tools/local-city-gift-smoke.mjs
+          timeout 240s node tools/local-city-defense-smoke.mjs
+          timeout 240s node tools/local-city-ai-defense-smoke.mjs
+          timeout 240s node tools/local-city-ai-trade-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strongman-career-evidence
+          path: strongman-career-server.log
+
+  atlas-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > atlas-regression-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 900s node tools/browser-smoke.mjs
+          timeout 240s node tools/phase-v-smoke.mjs
+          timeout 240s node tools/capture-check.mjs
+          timeout 240s node tools/map-benchmark.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-regression-evidence
+          path: |
+            browser-smoke-1920x1080.png
+            first-command-*.png
             capture-control-1920x1080.png
             map-benchmark-1920x1080.png
             map-benchmark.json
-            multipolar-simulation.json
-            server.log
+            atlas-regression-server.log
+
+  typography:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > typography-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/typography-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chinese-typography-evidence
+          path: |
+            typography-*.png
+            typography-server.log
+
+  joint-operations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > joint-operations-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 600s node tools/joint-operations-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: joint-operations-evidence
+          path: |
+            joint-operations-*-1920x1080.png
+            joint-operations-server.log
+
+  roman-defeat-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > roman-defeat-mobile-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/roman-defeat-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: roman-defeat-mobile-evidence
+          path: roman-defeat-mobile-server.log
+
+  village-development:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > village-development-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/village-foothold-smoke.mjs
+          timeout 240s node tools/city-hinterland-governance-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: village-development-evidence
+          path: village-development-server.log
+
+  neutrality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > neutrality-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/neutrality-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neutrality-evidence
+          path: |
+            neutrality-*-1920x1080.png
+            neutrality-server.log
+
+  coalition-preparation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > coalition-preparation-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/coalition-courier-smoke.mjs
+          timeout 240s node tools/player-coalition-mail-smoke.mjs
+          timeout 240s node tools/coalition-defense-call-smoke.mjs
+          timeout 240s node tools/political-league-smoke.mjs
+          timeout 240s node tools/confederation-smoke.mjs
+          timeout 240s node tools/federation-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coalition-preparation-evidence
+          path: |
+            coalition-preparation*-1920x1080.png
+            coalition-preparation-server.log
+
+  treaty-observation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > treaty-observation-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/treaty-observation-smoke.mjs
+          timeout 120s node tools/subject-aid-privacy-smoke.mjs
+          timeout 120s node tools/puppet-suzerainty-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: treaty-observation-evidence
+          path: |
+            treaty-observation-*-1920x1080.png
+            treaty-observation-server.log
+
+  treaty-status-inquiry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > treaty-status-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/treaty-status-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: treaty-status-evidence
+          path: |
+            treaty-status-*-1920x1080.png
+            treaty-status-server.log
+
+  geographic-village:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > geographic-village-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/geographic-village-smoke.mjs
+          timeout 240s node tools/chalcis-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: geographic-village-evidence
+          path: geographic-village-server.log
+
+  social-network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > social-network-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/social-network-smoke.mjs
+          timeout 240s node tools/cursus-applicant-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: social-network-evidence
+          path: social-network-server.log
+
 

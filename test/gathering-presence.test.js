@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=strategic-player-offer-1';
-import {sendLetter,replyToLetter,advanceMail,receivedMail,gatheringPlan} from '../epistulae.js?v=living-letters-2';
-import {mailboxHtml} from '../mail-ui.js?v=living-letters-2';
-import {createFictionalPerson} from '../dynasties.js?v=succession-ui-recovery-1';
+import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {sendLetter,replyToLetter,advanceMail,receivedMail,gatheringPlan} from '../epistulae.js?v=world-main-merge-1';
+import {mailboxHtml} from '../mail-ui.js?v=world-main-merge-1';
+import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
 import {banquetInvitation} from '../living-letters.js?v=living-letters-1';
 
 function invitation(){
@@ -84,4 +84,3 @@ test('children and fictional people with unknown ages are not sent as political 
  const candidates=gatheringPlan(s,letter).candidates;assert.ok(!candidates.includes(child));assert.ok(!candidates.includes(unknown));assert.ok(candidates.includes('lepidus'),'a historical officer with no recorded birth year is not assigned a fictional age');
  assert.equal(replyToLetter(s,letter.id,'representative',{},{representativeId:child}).reason,'representative');
 });
-

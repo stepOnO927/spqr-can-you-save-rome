@@ -1,8 +1,11 @@
-import {sendLetter,initializeMail} from './epistulae.js?v=living-letters-2';
-import {reportedArmies} from './character-system.js?v=succession-ui-recovery-1';
-import {CHARACTER_CATALOG} from './characters.js?v=succession-ui-recovery-1';
-import {MATERIALS} from './inventions.js?v=mission-discount-1';
-import {ROUTES} from './data.js?v=phase-x-1';
+import {sendLetter,initializeMail} from './epistulae.js?v=world-main-merge-1';
+import {peaceTermsText} from './peace-terms.js?v=world-main-merge-1';
+import {reportedArmies} from './character-system.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {MATERIALS} from './inventions.js?v=world-main-merge-1';
+import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
+import {storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
 
 const month=s=>s.year*12+s.month;
 const owned=s=>s.regions.filter(r=>r.owner===s.player);
@@ -22,6 +25,57 @@ function report(s,eventId,category,priority,subject,body,{region=null,options=['
 }
 export function advanceMailReports(s){
  const mail=initializeMail(s),before=initializeMailReports(s),after=snapshot(s),now=month(s),f=s.factions[s.player];
+ // A completed audience is a local record; a refusal is a delivered reply.
+ // Silence and failed contact must not become invented correspondence.
+ for(const meeting of s.meetings||[]){
+  if(meeting.source==='gathering'||meeting.actor!==s.player||meeting.resultMailId||meeting.resolvedYear!==s.year||meeting.resolvedMonth!==s.month||!['met','declined'].includes(meeting.status))continue;
+  const met=meeting.status==='met',person=storedCorrespondentName(meeting.person,meeting.observedPersonName||meeting.personName),target=storedCorrespondentName(meeting.target,met?meeting.observedName:meeting.reportedName),place=s.regions.find(r=>r.id===meeting.location)?.name||['an unrecorded theater','未记录的战区'];
+  const subject=met?['Personal audience held','个人会面已举行']:['Personal audience declined','个人会面请求遭拒'];
+  const body=met?[`${person[0]} met ${target[0]} in ${place[0]}. The meeting records what was observed then; later circumstances may differ.`,`${person[1]}在${place[1]}与${target[1]}会面。会面记录只反映当时情况，之后可能发生变化。`]:[`The request addressed to ${target[0]} for an audience was declined.`,`寄给${target[1]}的个人会面请求遭到拒绝。`];
+  const sender=met?s.player:meeting.targetFaction;
+  const result=sendLetter(s,{senderInstitution:sender,senderFaction:sender,recipient:s.player,category:met?'government':'diplomatic',priority:'important',subject,body,options:['acknowledge'],context:{kind:'personal_audience_result'}});
+  if(result.ok){meeting.resultMailId=result.letter.id;if(!met)result.letter.sentDateKnown=false;result.letter.arrival=now;result.letter.delivery='received'}
+ }
+ // The diplomatic inquiry has already made its return trip. A lost reply is
+ // silence, while a received answer or explicit refusal becomes one letter.
+ for(const inquiry of s.inquiries||[]){
+  if(inquiry.actor!==s.player||inquiry.resultMailId||inquiry.resolvedYear!==s.year||inquiry.resolvedMonth!==s.month||!['answered','refused'].includes(inquiry.status))continue;
+  const court=FACTIONS[inquiry.target]?.short||['The court','对方宫廷'],peace=inquiry.subject==='peace',refused=inquiry.status==='refused';
+  const hasDate=Number.isInteger(inquiry.responseYear)&&Number.isInteger(inquiry.responseMonth)&&inquiry.responseMonth>=1&&inquiry.responseMonth<=12;
+  const when=hasDate?[campaignDate(inquiry.responseMonth,inquiry.responseYear,'en'),campaignDate(inquiry.responseMonth,inquiry.responseYear,'zh')]:['an unrecorded date','日期未记录'];
+  const claim=Array.isArray(inquiry.claim)&&inquiry.claim.length>=2&&inquiry.claim.slice(0,2).every(x=>typeof x==='string')?inquiry.claim:['The reply content was not recorded.','回信内容未记录。'];
+  const subject=peace?(refused?['Peace offer declined','议和提议遭拒']:['Peace reply received','议和回信已送达']):(refused?['Inquiry declined','询问信遭拒']:inquiry.subject==='treaty_status'?['Treaty record reply','条约记录核对回信']:['Court reply received','宫廷回信已送达']);
+  const settlement=inquiry.peaceSettlement==='not_concluded'?[' The reply arrived, but no new peace settlement took effect because circumstances changed.',' 回信已送达，但局势发生变化，新的和平协议未能生效。']:inquiry.peaceSettlement==='concluded'?[' The peace settlement took effect on delivery.',' 和平协议已在回信送达时生效。']:['',''];
+  const body=refused?(peace?[`${court[0]} declined the peace offer.`,`${court[1]}回信拒绝议和。`]:[`${court[0]} declined to answer the inquiry.`,`${court[1]}回信表示不愿回答询问。`]):[`${court[0]} replied on ${when[0]}: ${claim[0]}${peace?settlement[0]:' This official statement is unverified and may be outdated.'}`,`${court[1]}于${when[1]}回信：${claim[1]}${peace?settlement[1]:'此为未经独立核实的官方说法，可能已过时。'}`];
+  if(peace&&inquiry.peaceTerms){body[0]+=' '+peaceTermsText(inquiry,'en');body[1]+=' '+peaceTermsText(inquiry,'zh')}
+  const result=sendLetter(s,{senderInstitution:inquiry.target,senderFaction:inquiry.target,recipient:s.player,category:'diplomatic',priority:'important',subject,body,options:['acknowledge'],confidence:!refused&&!peace?'unverified':null,context:{kind:'inquiry_result',subject:inquiry.subject,target:inquiry.target}});
+  if(result.ok){inquiry.resultMailId=result.letter.id;if(hasDate)result.letter.created={year:inquiry.responseYear,month:inquiry.responseMonth};else result.letter.sentDateKnown=false;result.letter.arrival=now;result.letter.delivery='received'}
+ }
+ // These missions already include the return journey. Record only a result
+ // actually received this month; an unanswered mission produces no letter.
+ for(const op of s.operations||[]){
+  if(op.actor!==s.player||op.resultMailId||op.resolvedYear!==s.year||op.resolvedMonth!==s.month||!['complete','declined','captured','detected'].includes(op.status))continue;
+  const target=FACTIONS[op.target]?.short||[op.target,op.target];
+  let subject,body;
+  if(op.status==='declined'){
+   subject=['Request declined','请求遭拒'];body=[`The request concerning ${target[0]} was declined.`,`有关${target[1]}的请求遭到拒绝。`];
+  }else if(op.status==='captured'||op.status==='detected'){
+   const agent=CHARACTER_CATALOG[op.agentId]?.name;
+   subject=['Agent compromised','情报人员暴露'];body=op.status==='captured'?
+    [agent?`${agent[0]} was captured while operating against ${target[0]}.`:`An agent operating against ${target[0]} was captured.`,agent?`${agent[1]}在${target[1]}活动时被抓获。`:`在${target[1]}活动的一名情报人员被抓获。`]:
+    [agent?`${agent[0]} was detected while operating against ${target[0]}.`:`An agent operating against ${target[0]} was detected.`,agent?`${agent[1]}在${target[1]}活动时被发现。`:`在${target[1]}活动的一名情报人员被发现。`];
+  }else if(op.type==='support'){
+   subject=['Claimant accepted support','竞争者接受支持'];body=[`The claimant accepted support concerning ${target[0]}; relations with the court worsened.`,`有关${target[1]}的竞争者接受了支持；与宫廷的关系恶化。`];
+  }else if(op.type==='counter'&&op.subject==='counter_spies'){
+   subject=['Counterintelligence watch','反间谍警戒'];body=['The watch will operate for the next six months.','反间谍警戒将在接下来的六个月运行。'];
+  }else if(op.type==='envoy'&&op.subject==='relations'){
+   subject=['Envoy received','使者获接待'];body=[`The envoy was received by ${target[0]} and relations improved by up to 8.`,`使者获得${target[1]}接待，双方关系最多提高8。`];
+  }else{
+   subject=['Intelligence report received','情报报告已送达'];body=[`A report concerning ${target[0]} has arrived. Review the foreign court dossier for its dated contents and source; the information may be wrong or outdated.`,`有关${target[1]}的报告已送达。请查看外国宫廷档案中的报告内容、日期和来源；情报可能有误或已经过时。`];
+  }
+  const result=sendLetter(s,{senderInstitution:s.player,senderFaction:s.player,recipient:s.player,category:'government',priority:'important',subject,body,options:['acknowledge'],confidence:op.status==='complete'?'unverified':null,context:{kind:'mission_result',operationId:op.id||null,target:op.target}});
+  if(result.ok){op.resultMailId=result.letter.id;result.letter.arrival=now;result.letter.delivery='received'}
+ }
  if(before.tax!==after.tax)report(s,`tax:${now}`,'government','important',['Tax policy changed','税政变更报告'],
   [`The court's tax rate is now ${after.tax}.`,`本朝税率现为${({low:'低',normal:'标准',high:'高'})[after.tax]||after.tax}。`],{options:['review_budget','acknowledge']});
  if(before.food>=0&&after.food<0){

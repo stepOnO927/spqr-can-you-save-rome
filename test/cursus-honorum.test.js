@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave,forecastEconomy} from '../engine.js?v=cursus-strategic-1';
-import {appointOffice,officeEffects} from '../office-system.js?v=succession-ui-recovery-1';
-import {initializeCursus,officeEligibility,changeObedience,supportCandidate,investigateCandidate,resolveElection,advanceCursus,investigateGovernment,governmentReport,officialKnowledge,knownForeignOfficial,contactOfficial,cultivateOfficial,proposeCooperation,searchTalent,requestRecommendation,retainOfficial,reviewApplicant,appointmentApplicationStatus,offerEmployment,obedience,institutionalBalance,campaignPhase,campaignFor,campaignEstimate,senateAssessment,seekSenatorEndorsement,proposeMeasure} from '../cursus-honorum.js?v=cursus-strategic-1';
+import {newGame,tick,upgradeSave,forecastEconomy} from '../engine.js?v=world-main-merge-1';
+import {appointOffice,officeEffects} from '../office-system.js?v=world-main-merge-1';
+import {initializeCursus,officeEligibility,changeObedience,supportCandidate,investigateCandidate,resolveElection,advanceCursus,investigateGovernment,governmentReport,officialKnowledge,knownForeignOfficial,contactOfficial,cultivateOfficial,proposeCooperation,searchTalent,requestRecommendation,retainOfficial,reviewApplicant,appointmentApplicationStatus,offerEmployment,obedience,institutionalBalance,campaignPhase,campaignFor,campaignEstimate,senateAssessment,seekSenatorEndorsement,proposeMeasure} from '../cursus-honorum.js?v=world-main-merge-1';
+import {FACTION_NAME_CULTURE,NAME_POOLS} from '../fictional-names.js?v=world-main-merge-1';
+
+// Later contact scenarios need a delivered report; a failed inquiry is retried.
+function reachGovernmentStage(s,target,level,actor=s.player){
+ let attempts=0;while((governmentReport(s,target,actor)?.stage||0)<level){assert.ok(++attempts<=30,'investigations never reached the required stage');const plan=investigateGovernment(s,target,actor);assert.ok(plan.ok);for(let i=0;i<plan.months;i++)advanceCursus(s)}
+}
 
 test('fictional candidates are persistent people; Roman consuls require an assembly election',()=>{
  const s=newGame('senate'),c=initializeCursus(s),id=c.varroId;
@@ -43,12 +49,9 @@ test('obstructive competence differs from loyalty and institutional support',()=
  assert.equal(officeEligibility(s,id,'dictator').ok,false);
 });
 test('dated Parthian office reports, two contact routes and negotiated employment',()=>{
- const s=newGame('senate'),c=initializeCursus(s),target='parthia',official=c.foreignPosts.parthia.administration;
+ const s=newGame('senate'),c=initializeCursus(s),target='parthia',official=c.foreignPosts.parthia.administration;s.factions.senate.treasury=500;
  assert.equal(governmentReport(s,target),null);
- for(let stage=1;stage<=3;stage++){
-  assert.equal(investigateGovernment(s,target).ok,true);
-  for(let i=0;i<2+stage;i++)advanceCursus(s);
- }
+ reachGovernmentStage(s,target,3);
  const report=governmentReport(s,target);
  assert.equal(report.stage,3);assert.ok(report.reports.at(-1).people.includes(official));
  assert.equal(report.reports.at(-1).confidence,'estimate');
@@ -69,6 +72,19 @@ test('dated Parthian office reports, two contact routes and negotiated employmen
  const referred=c.referrals.senate?.[0];assert.ok(referred);assert.equal(s.world.characters[referred].faction,'parthia');
  assert.equal(contactOfficial(s,target,referred,'introduction').ok,true);
  const restored=upgradeSave(structuredClone(s));assert.equal(restored.world.cursus.offers.at(-1).status,'accepted');
+});
+test('a completed recommendation names both persistent people and keeps its reported name after save/load',()=>{
+ let s=newGame('senate');const c=initializeCursus(s),source=c.varroId,target=c.foreignPosts.parthia.administration;
+ const sourceName=[...s.world.dynasties.catalog[source].name],targetName=[...s.world.dynasties.catalog[target].name];
+ c.networks[source]=[target];assert.equal(requestRecommendation(s,source).ok,true);
+ advanceCursus(s);assert.equal(c.recommendations.at(-1).status,'delivered');
+ const message=s.log.find(entry=>entry.en?.includes('professional contact'));
+ assert.ok(message);assert.match(message.en,new RegExp(sourceName[0]));assert.match(message.en,new RegExp(targetName[0]));
+ assert.match(message.zh,new RegExp(sourceName[1]));assert.match(message.zh,new RegExp(targetName[1]));
+ assert.deepEqual(c.referralSources.senate.at(-1).nameSnapshot,targetName);
+ s.world.dynasties.catalog[target].name=['Changed secretly','秘密改名'];s=upgradeSave(structuredClone(s));
+ assert.deepEqual(s.world.cursus.referralSources.senate.at(-1).nameSnapshot,targetName);
+ assert.equal(s.log.find(entry=>entry.en?.includes('professional contact')).en,message.en);
 });
 test('Senate consultation, assembly voting and administration remain separate',()=>{
  const s=newGame('senate'),c=initializeCursus(s),id=c.varroId;
@@ -120,7 +136,7 @@ test('foreign contact routes have distinct access requirements and costs',()=>{
  const s=newGame('senate'),c=initializeCursus(s),target='numidia',official=c.foreignPosts.numidia.administration,scholar=c.foreignPosts.numidia.scholar;
  s.factions.senate.treasury=500;
  assert.equal(contactOfficial(s,target,official,'embassy').ok,false);
- for(let stage=1;stage<=4;stage++){assert.equal(investigateGovernment(s,target).ok,true);for(let i=0;i<2+stage;i++)advanceCursus(s)}
+ reachGovernmentStage(s,target,4);
  assert.equal(contactOfficial(s,target,official,'scholarly').reason,'intelligence');
  const embassy=contactOfficial(s,target,official,'embassy');assert.deepEqual({ok:embassy.ok,cost:embassy.cost,months:embassy.months},{ok:true,cost:12,months:2});
  const invitation=contactOfficial(s,target,scholar,'scholarly');assert.deepEqual({ok:invitation.ok,cost:invitation.cost,months:invitation.months},{ok:true,cost:6,months:4});
@@ -150,7 +166,7 @@ test('AI must discover a Roman officeholder before contact, and defection clears
  assert.equal(appointOffice(s,'finance',id).ok,true);
  assert.equal(knownForeignOfficial(s,'senate',id,actor),false);
  assert.equal(contactOfficial(s,'senate',id,'formal',actor).ok,false);
- for(let stage=1;stage<=3;stage++){assert.equal(investigateGovernment(s,'senate',actor).ok,true);for(let i=0;i<2+stage;i++)advanceCursus(s)}
+ reachGovernmentStage(s,'senate',3,actor);
  assert.equal(knownForeignOfficial(s,'senate',id,actor),true);
  assert.equal(governmentReport(s,'senate',actor).reports.at(-1).people.includes(id),true);
  assert.equal(contactOfficial(s,'senate',id,'formal',actor).ok,true);
@@ -183,12 +199,12 @@ test('named official relationships grow only through paid monthly contact',()=>{
  c.contacts.push({actor:'senate',target:'parthia',id,route:'formal',status:'open',trust:20});
  const before=s.factions.senate.treasury;
  const first=cultivateOfficial(s,'parthia',id,'senate');
- assert.equal(first.ok,true);assert.equal(first.cost,6);assert.ok(first.trust>20);
+ assert.equal(first.ok,true);assert.equal(first.cost,6);assert.equal(c.contacts.at(-1).trust,20);
  assert.equal(s.factions.senate.treasury,before-6);
  assert.equal(cultivateOfficial(s,'parthia',id,'senate').reason,'cooldown');
- s.month+=1;const next=cultivateOfficial(s,'parthia',id,'senate');
- assert.equal(next.ok,true);assert.ok(next.trust>first.trust);
- assert.equal(upgradeSave(structuredClone(s)).world.cursus.contacts.at(-1).trust,next.trust);
+ for(let i=0;i<3;i++){s.month++;s.world.intelSeed=1000;advanceCursus(s);if(i<2)assert.equal(c.contacts.at(-1).trust,20)}
+ assert.ok(c.contacts.at(-1).trust>20);
+ assert.equal(upgradeSave(structuredClone(s)).world.cursus.contacts.at(-1).trust,c.contacts.at(-1).trust);
 });
 
 test('named senators endorse candidates but collective century votes choose consuls',()=>{
@@ -233,14 +249,16 @@ test('campaign actions have a monthly limit while political candidates act indep
 test('foreign knowledge and relationship dimensions remain distinct',()=>{
  const s=newGame('senate'),c=initializeCursus(s),id=c.foreignPosts.parthia.administration;
  assert.equal(officialKnowledge(s,'parthia',id).level,'unknown');
- for(let stage=1;stage<=3;stage++){assert.equal(investigateGovernment(s,'parthia').ok,true);for(let i=0;i<2+stage;i++)advanceCursus(s)}
+ s.factions.senate.treasury=500;reachGovernmentStage(s,'parthia',3);
  assert.equal(officialKnowledge(s,'parthia',id).level,'identified');
  c.contacts.push({actor:'senate',target:'parthia',id,route:'formal',status:'open',trust:35,relationship:{familiarity:40,trust:35,respect:40,professional:20,alignment:30,obligation:0,rivalry:0,willingness:25}});
  assert.equal(officialKnowledge(s,'parthia',id).level,'connected');
  const before=c.contacts.at(-1).relationship;
  const result=cultivateOfficial(s,'parthia',id,'senate','professional');
- assert.equal(result.ok,true);assert.ok(before.professional>20);assert.equal(before.alignment,30);
+ assert.equal(result.ok,true);assert.equal(before.professional,20);assert.equal(before.alignment,30);
  assert.equal(cultivateOfficial(s,'parthia',id,'senate','political').reason,'cooldown');
+ for(let i=0;i<3;i++){s.month++;s.world.intelSeed=1000;advanceCursus(s)}
+ assert.ok(before.professional>20);
  assert.equal(upgradeSave(structuredClone(s)).world.cursus.contacts.at(-1).relationship.professional,before.professional);
 });
 test('regional talent search costs money, takes time and never repeats freely',()=>{
@@ -253,6 +271,21 @@ test('regional talent search costs money, takes time and never repeats freely',(
  const id=c.talentSearches.at(-1).id;assert.equal(s.world.characters[id].faction,'senate');
  assert.equal(c.talents.at(-1).id,id);
  assert.equal(upgradeSave(structuredClone(s)).world.cursus.talents.at(-1).id,id);
+});
+test('regional searches generate persistent talent names from each court’s cultural pool',()=>{
+ for(const [faction,region] of [['senate','roma'],['egypt','egypt'],['parthia','parthia'],['han','hanGuanzhong']]){
+  let s=newGame(faction),c=initializeCursus(s);
+  assert.equal(searchTalent(s,region,'provincial').ok,true);
+  s.world.intelSeed=0;for(let i=0;i<3;i++)advanceCursus(s);
+  const id=c.talentSearches.at(-1).id,profile=s.world.dynasties.catalog[id];
+  assert.equal(c.talentSearches.at(-1).status,'found');
+  assert.deepEqual(profile.culture,NAME_POOLS[FACTION_NAME_CULTURE[faction]].culture);
+  assert.equal(s.world.characters[id].faction,faction);
+  assert.equal(s.world.characters[id].homeland,region);
+  s=upgradeSave(structuredClone(s));
+  assert.deepEqual(s.world.dynasties.catalog[id].name,profile.name);
+  assert.deepEqual(s.world.dynasties.catalog[id].culture,profile.culture);
+ }
 });
 test('limited cooperation and competing offers preserve the official agency',()=>{
  const s=newGame('senate'),c=initializeCursus(s),id=c.foreignPosts.parthia.administration;

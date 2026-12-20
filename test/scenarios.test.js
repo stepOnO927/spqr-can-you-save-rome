@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newScenario} from '../scenarios.js?v=strategic-player-offer-1';
-import {tick,upgradeSave} from '../engine.js?v=strategic-player-offer-1';
-import {potentialConspirators} from '../conspiracies.js?v=succession-ui-recovery-1';
-import {leaveCoalition} from '../coalitions.js?v=fort-intel-1';
-import {fictionalPortraitKey,observedFictionalPortrait} from '../portrait-registry.js?v=court-portraits-1';
-import {advancePersonalPlans} from '../personal-plans.js?v=multipolar-2';
+import {newScenario} from '../scenarios.js?v=world-main-merge-1';
+import {tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {potentialConspirators} from '../conspiracies.js?v=world-main-merge-1';
+import {leaveCoalition} from '../coalitions.js?v=world-main-merge-1';
+import {fictionalPortraitKey,observedFictionalPortrait} from '../portrait-registry.js?v=world-main-merge-1';
+import {advancePersonalPlans} from '../personal-plans.js?v=world-main-merge-1';
 
 test('both Roman sides can start and reload each required scenario',()=>{
  for(const player of ['caesar','senate'])for(const kind of ['historical','ambitious_general','three_state_coalition','civic_movement','revolution']){

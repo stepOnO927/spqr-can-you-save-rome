@@ -1,7 +1,8 @@
+import {startingTreaties} from './helpers/starting-treaties.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,sendInquiry,tick,upgradeSave} from '../engine.js?v=strategic-player-offer-1';
-import {queueMission,advanceOperations,previewMission} from '../character-system.js?v=succession-ui-recovery-1';
+import {newGame,sendInquiry,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {queueMission,advanceOperations,previewMission} from '../character-system.js?v=world-main-merge-1';
 function prepared(available,wanted){
  const start=newGame('caesar');start.relations['caesar:egypt']=50;if(!available)start.world.characters.cleopatra.health='seriously_ill';assert.equal(sendInquiry(start,'caesar','egypt','availability').duration,4);tick(start);
  for(let i=1;i<500;i++){const s=upgradeSave(JSON.parse(JSON.stringify(start)));s.seed=(i*7000013)>>>0;tick(s);if(s.inquiries[0].sealed?.report?.value===wanted)return s}throw Error('No matching official response');
@@ -15,5 +16,5 @@ test('a court can defer, and a lost reply does not publish the sealed answer',()
  const start=prepared(true,'open');start.inquiries[0].remaining=1;let lost;for(let i=1;i<500&&!lost;i++){const s=upgradeSave(JSON.parse(JSON.stringify(start)));s.seed=(i*7000013)>>>0;tick(s);if(s.inquiries[0].status==='no_reply')lost=s}assert.ok(lost);assert.equal(lost.inquiries[0].claim,undefined);assert.equal(lost.knowledge.caesar.egypt.reports.length,0);
 });
 test('an ally can forward a dated audience statement but a spy cannot obtain an exact court response',()=>{
- const s=newGame('caesar');s.alliances.push(['caesar','parthia']);s.knowledge.parthia.egypt.reports.unshift({kind:'availability',value:'deferred',source:'official',year:-49,month:1,confidence:'unverified'});assert.equal(previewMission(s,'caesar','egypt','spy','availability').reason,'subject');assert.equal(queueMission(s,'caesar','egypt','exchange','availability','parthia').ok,true);s.world.intelSeed=1000;for(let i=0;i<3;i++)advanceOperations(s);const r=s.knowledge.caesar.egypt.reports[0];assert.equal(r.value,'deferred');assert.equal(r.source,'exchange');assert.equal(r.originSource,'court');assert.equal(r.observationYear,-49);assert.equal(r.verified,false);
+ const s=newGame('caesar');s.alliances.push(['caesar','parthia']);startingTreaties(s);s.knowledge.parthia.egypt.reports.unshift({kind:'availability',value:'deferred',source:'official',year:-49,month:1,confidence:'unverified'});assert.equal(previewMission(s,'caesar','egypt','spy','availability').reason,'subject');assert.equal(queueMission(s,'caesar','egypt','exchange','availability','parthia').ok,true);s.world.intelSeed=1000;for(let i=0;i<3;i++)advanceOperations(s);const r=s.knowledge.caesar.egypt.reports[0];assert.equal(r.value,'deferred');assert.equal(r.source,'exchange');assert.equal(r.originSource,'court');assert.equal(r.observationYear,-49);assert.equal(r.verified,false);
 });

@@ -1,6 +1,6 @@
-import {CHARACTER_CATALOG,ageRange} from './characters.js?v=succession-ui-recovery-1';
-import {FACTIONS} from './data.js?v=phase-x-1';
-import {campaignDate} from './campaign-date.js?v=calendar-1';
+import {CHARACTER_CATALOG,ageRange} from './characters.js?v=world-main-merge-1';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 
 const label=(id,language)=>CHARACTER_CATALOG[id]?.name?.[language]||FACTIONS[id]?.short?.[language]||id;
 const role=(id,language)=>CHARACTER_CATALOG[id]?.role?.[language]||'';
