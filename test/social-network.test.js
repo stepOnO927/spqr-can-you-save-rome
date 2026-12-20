@@ -1,9 +1,80 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
-import {visibleSocialLinks,visiblePoliticalLinks,visibleForeignPoliticalLinks,visibleGatherings} from '../map-lab/social-network.js';
+import {visibleSocialLinks,visiblePoliticalLinks,visibleForeignPoliticalLinks,visibleGatherings,visiblePublicWorks} from '../map-lab/social-network.js';
+import {advanceCursus,initializeCursus,proposeMeasure} from '../cursus-honorum.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
 import {rememberTreatyCopy} from '../treaty-observation.js?v=treaty-observation-1';
 import {sendLetter,replyToLetter,advanceMail} from '../epistulae.js?v=world-main-merge-1';
+
+function approvedWorks(){
+ const s=newGame('senate'),c=initializeCursus(s);
+ s.month=2;
+ for(const [office,id] of [['consul','cicero'],['aedile','cato']])
+  c.magistrates[office]=[{id,faction:'senate',startYear:s.year,endYear:s.year}];
+ c.senate.senate=75;c.assemblies.tribal=75;
+ const balance=s.factions.senate.treasury;
+ assert.ok(proposeMeasure(s,'public_works').ok);
+ assert.equal(s.factions.senate.treasury,balance-8);
+ s.month++;advanceCursus(s);
+ assert.equal(c.proposals.at(-1).status,'voting');
+ assert.equal(c.proposals.at(-1).workTeam,undefined);
+ s.month++;advanceCursus(s);
+ assert.equal(c.proposals.at(-1).status,'implementing');
+ assert.equal(c.proposals.at(-1).workTeam.administrator.id,'cato');
+ assert.deepEqual(visiblePublicWorks(s),[]);
+ return s;
+}
+
+test('a funded Roman project creates a professional link only on implementation and survives reload',()=>{
+ const s=upgradeSave(structuredClone(approvedWorks())),c=s.world.cursus;
+ s.month++;advanceCursus(s);
+ const event={from:'cicero',to:'cato',venue:'roma',year:s.year,month:s.month};
+ assert.deepEqual(visiblePublicWorks(s),[event]);
+ assert.equal(s.world.personalRelations['cato:cicero'].professional,2);
+ assert.equal(s.world.personalRelations['cato:cicero'].trust,0);
+ assert.ok(c.networks.cicero.includes('cato')&&c.networks.cato.includes('cicero'));
+ s.month++;advanceCursus(s);
+ assert.equal(s.world.personalRelations['cato:cicero'].meetings,1);
+ assert.equal(validPlayableCampaign(s),true);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(visiblePublicWorks(restored),[event]);
+ restored.player='caesar';
+ assert.deepEqual(visiblePublicWorks(restored),[]);
+ restored.player='senate';restored.world.characters.cato.missing=true;
+ assert.deepEqual(visiblePublicWorks(restored),[]);
+});
+
+test('loss of venue, post, health or attendance prevents a shared project record',()=>{
+ for(const change of [
+  s=>s.regions.find(row=>row.id==='roma').owner='caesar',
+  s=>s.world.cursus.magistrates.aedile=[],
+  s=>s.world.characters.cato.health='seriously_ill',
+  s=>s.world.characters.cicero.location='picenum',
+  s=>s.world.characters.cicero.travel={destination:'picenum'}
+ ]){
+  const s=approvedWorks();change(s);s.month++;advanceCursus(s);
+  assert.deepEqual(visiblePublicWorks(s),[]);
+  assert.equal(s.world.cursus.proposals.at(-1).workTeam,undefined);
+  assert.equal(s.world.personalRelations['cato:cicero']?.professional,undefined);
+ }
+});
+
+test('old proposals never infer collaborators and forged public works teams cannot load',()=>{
+ const original=approvedWorks();
+ for(const change of [team=>team.sponsor.id='unknown',team=>team.administrator.id=team.sponsor.id,
+  team=>team.venue='gaul',team=>team.administrator.office='consul']){
+  const s=structuredClone(original);
+  change(s.world.cursus.proposals.at(-1).workTeam);
+  assert.equal(validPlayableCampaign(s),false);
+  assert.throws(()=>upgradeSave(s),/Invalid public works team/);
+ }
+ delete original.world.cursus.proposals.at(-1).workTeam;
+ const legacy=upgradeSave(original);
+ legacy.month++;advanceCursus(legacy);
+ assert.equal(legacy.world.cursus.proposals.at(-1).status,'implemented');
+ assert.deepEqual(visiblePublicWorks(legacy),[]);
+});
 
 test('social overview exposes own trust and delivered personal contact without foreign private trust',()=>{
  let state=newGame('caesar');

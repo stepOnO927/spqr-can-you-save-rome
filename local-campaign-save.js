@@ -1,6 +1,7 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {validFootholdProjectMaterials} from './foothold.js';
 import {validVillageProjectMaterials} from './local-villages.js';
+import {validPublicWorksTeams} from './cursus-honorum.js?v=world-main-merge-1';
 import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
 import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
@@ -24,7 +25,7 @@ export function validPlayableCampaign(data){
    ||loads.length>data.regions.length||new Set(loads).size!==loads.length
    ||loads.some(id=>typeof id!=='string'||!order.stagingStops.includes(id)||!order.nodes.slice(1,-1).includes(id)));
  }))return false;
- if(!validRestitutionConferences(data)||!validLocalLeagues(data)||!validLocalLeagueGovernance(data))return false;
+ if(!validRestitutionConferences(data)||!validLocalLeagues(data)||!validLocalLeagueGovernance(data)||!validPublicWorksTeams(data))return false;
  if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
  const tradeSiteIds=new Set(sites.filter(site=>typeof site?.id==='string'&&(site.type==='city_state'||['microstate','tribe'].includes(site.type)&&(site.procedural||site.historical)&&Number.isInteger(site.population)&&Number.isInteger(site.strategy))).map(site=>site.id));

@@ -21,6 +21,20 @@ export function visibleSocialLinks(state){
  return links.sort((a,b)=>a.kind===b.kind?(a.kind==='contact'?(b.year*12+b.month)-(a.year*12+a.month):b.trust-a.trust):a.kind==='own'?-1:1);
 }
 
+export function visiblePublicWorks(state){
+ const viewer=state.player;
+ return (state.world?.cursus?.proposals||[]).filter(row=>{
+  if(row.actor!==viewer||row.kind!=='public_works'||row.status!=='implemented'||row.workTeam?.venue!=='roma'||!row.completed)return false;
+  return [row.workTeam.sponsor?.id,row.workTeam.administrator?.id].every(id=>{
+   const p=state.world.characters[id];
+   return p?.faction===viewer&&!p.missing&&visiblePersonName(state,viewer,id);
+  });
+ }).map(row=>({
+  from:row.workTeam.sponsor.id,to:row.workTeam.administrator.id,venue:row.workTeam.venue,
+  month:row.completed.month,year:row.completed.year
+ })).reverse();
+}
+
 export function visiblePoliticalLinks(state){
  return knownTreatyDocuments(state,state.player).filter(paper=>paper.parties?.includes(state.player)&&paper.parties.length>=2).map(paper=>({id:paper.id,kind:paper.kind,type:paper.type,parties:[...paper.parties],year:paper.year,month:paper.month}));
 }
@@ -64,6 +78,7 @@ export function visibleGatherings(state){
 
 export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVenue}){
  const zh=language==='zh',links=visibleSocialLinks(state),name=id=>visiblePersonName(state,state.player,id)?.[zh?1:0]||(zh?'姓名未记录':'Unrecorded name');
+ const projects=visiblePublicWorks(state);
  root.replaceChildren();
  const note=document.createElement('p');note.className='battle-note';note.textContent=zh?'本方人物间显示内部记录的信任；跨国连线只显示已送达的个人会面，不代表外国人物现在的立场。':'Own-court links show recorded trust. Foreign links show only delivered personal meetings, not a foreign person’s current stance.';root.append(note);
  for(const [kind,title,empty] of [['own',zh?'本方人物关系':'OWN COURT RELATIONSHIPS',zh?'暂无可见的本方个人关系。':'No own-court relationships are visible.'],['contact',zh?'跨国个人联系':'INTERNATIONAL PERSONAL CONTACTS',zh?'暂无已送达的跨国会面记录。':'No delivered international meetings are recorded.']]){
@@ -75,6 +90,17 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
    from.type=to.type='button';from.className=to.className='identity-focus-map';from.textContent=name(link.from);to.textContent=name(link.to);
    from.onclick=()=>onPerson(link.from);to.onclick=()=>onPerson(link.to);
    p.append(from,document.createTextNode(' ↔ '),to,document.createTextNode(kind==='own'?(zh?` · 内部信任 ${link.trust}`:` · recorded trust ${link.trust}`):(zh?` · 会面 ${link.month}/${campaignYear(link.year)} · 联系加成 ${link.credit}/10`:` · met ${link.month}/${campaignYear(link.year)} · contact credit ${link.credit}/10`)));
+   if(kind==='own'){
+    const project=projects.find(item=>(item.from===link.from&&item.to===link.to)||(item.to===link.from&&item.from===link.to));
+    if(project){
+     const cooperation=state.world.personalRelations[[link.from,link.to].sort().join(':')]?.professional||0;
+     const site=document.createElement('button');
+     site.type='button';site.className='identity-focus-map public-works-venue';
+     site.textContent=(zh?'罗马公共工程':'Public works in Rome')+' · '+campaignDate(project.month,project.year,language);
+     site.onclick=()=>onVenue?.(project.venue);
+     p.append(document.createTextNode(zh?` · 专业合作 ${cooperation} · `:` · professional cooperation ${cooperation} · `),site);
+    }
+   }
    section.append(p);
   }
   root.append(section);

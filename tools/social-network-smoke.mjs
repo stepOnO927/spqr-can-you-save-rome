@@ -72,6 +72,37 @@ try{
  await page.locator('#compact-menu #social-network').click();
  assert.match(await page.locator('#selection-title').innerText(),/社交关系/);
  assert.match(await page.locator('#command-detail').innerText(),/本方持有的政治协定/);
+ await page.setViewportSize({width:1600,height:1000});
+ await page.evaluate(async()=>{
+  const {newGame,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  const {initializeCursus,proposeMeasure,advanceCursus}=await import('/cursus-honorum.js?v=world-main-merge-1');
+  let state=newGame('senate');
+  const court=initializeCursus(state);state.month=2;
+  for(const [office,id] of [['consul','cicero'],['aedile','cato']])
+   court.magistrates[office]=[{id,faction:'senate',startYear:state.year,endYear:state.year}];
+  court.senate.senate=75;court.assemblies.tribal=75;
+  if(!proposeMeasure(state,'public_works').ok)throw Error('Public works proposal failed');
+  for(let turn=0;turn<3;turn++){
+   state.month++;advanceCursus(state);
+   if(turn===1)state=upgradeSave(structuredClone(state));
+  }
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#factions').click();
+ await page.locator('[data-faction="senate"]').click();
+ assert.match(await page.locator('.cursus-tree').innerText(),/Rome · .*Cicero.*Cato/);
+ await page.locator('#social-network').click();
+ const project=page.locator('.public-works-venue');
+ assert.match(await project.innerText(),/Public works in Rome/);
+ assert.match(await project.locator('..').innerText(),/Cato.*Cicero.*professional cooperation 2/);
+ await project.click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();await page.locator('#load').click();
+ await page.locator('#language').click();await page.locator('#social-network').click();
+ assert.match(await project.innerText(),/罗马公共工程/);
+ assert.match(await project.locator('..').innerText(),/小加图.*西塞罗.*专业合作 2/);
+ console.log('After a funded public works vote the serving officials met in Rome and their professional link survived a reload in both languages.');
  assert.deepEqual(errors,[]);
  console.log('Map Lab social overview shows own trust, dated delivered foreign contact and held political commitments in both languages and on mobile, hides foreign private ties, and opens the known dossier.');
 }finally{await browser.close()}
