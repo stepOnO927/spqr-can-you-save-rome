@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Prolonged army arrears.** [Twenty-four ten-year runs and bilingual briefing checks](docs/army-payroll-crisis.md) cover the warning, escalating payroll losses and reset. A balanced monthly budget can now end desertions, but all extreme mobilizations still finished in debt at zero stability.
+
 - **Arrears and morale.** [Monthly settlement, cross-system morale floors and 12 mobilization reruns](docs/arrears-morale-audit.md). Prolonged insolvency at zero stability remains a balance concern.
 
 - **Estate policy.** [Agricultural source review and paid migration regression](docs/estate-mobility-audit.md) covers three agricultural passages and repairs the restrictive policy below the migration cap. Long-war value and player access to the external pages remain open.

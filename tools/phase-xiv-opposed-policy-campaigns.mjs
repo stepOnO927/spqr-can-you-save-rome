@@ -52,7 +52,7 @@ function snapshot(s,month){
  const f=s.factions.senate,owned=s.regions.filter(r=>r.owner==='senate'),d=s.development.senate,b=nationalBudget(s,'senate');
  const total=key=>owned.reduce((n,r)=>n+(r[key]??0),0);
  const rural=owned.filter(productiveEstateRegion);
- const agriculture=estates?{capacity:b.foodCapacity,rural:rural.length,distressed:rural.filter(r=>r.civicSatisfaction<35).length,foodDelta:b.estateFood+b.seasonalFood-b.tenantFood,ruralPopulation:rural.reduce((n,r)=>n+r.population,0)}:{};
+ const agriculture=estates?{unpaidMonths:f.unpaidMonths||0,desertions:s.campaignEvents.filter(e=>e.type==='armyArrears').reduce((sum,e)=>sum+e.departed,0),capacity:b.foodCapacity,rural:rural.length,distressed:rural.filter(r=>r.civicSatisfaction<35).length,foodDelta:b.estateFood+b.seasonalFood-b.tenantFood,ruralPopulation:rural.reduce((n,r)=>n+r.population,0)}:{};
  return {month,...agriculture,treasury:f.treasury,food:f.food,manpower:f.manpower,stability:f.stability,legitimacy:f.legitimacy,budget:b.projectedNet,foodNet:b.foodNet,territories:owned.length,loyalty:Math.round(total('loyalty')/owned.length),satisfaction:Math.round(total('civicSatisfaction')/owned.length),lowLoyalty:owned.filter(r=>(r.loyalty??70)<40).length,armies:s.armies.filter(a=>a.owner==='senate').length,troops:s.armies.filter(a=>a.owner==='senate').reduce((n,a)=>n+a.men,0),battles:s.battles.length,known:d.knownIdeas.length,active:Object.values(d.slots).flat().filter(Boolean),civilWar:s.wars.some(w=>w.includes('senate')&&w.includes('caesar')),outcome:s.campaignOutcome?.kind||null};
 }
 for(const seed of seeds){

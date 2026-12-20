@@ -43,6 +43,7 @@ try{
    const key='spqr-save-1',saved=JSON.parse(localStorage.getItem(key));
    saved.wars=[];
    saved.factions.caesar.treasury=-100;
+   for(const route of saved.naval.routes)route.pausedBy=['caesar'];
    saved.armies.find(unit=>unit.id==='xiii').morale=10;
    localStorage.setItem(key,JSON.stringify(saved));
    return saved.month;
@@ -60,8 +61,24 @@ try{
   assert.notEqual(after.month,before);
   assert.ok(after.treasury<0);
   assert.equal(after.morale,low);
+  await headerClick('#load');
+  for(let i=0;i<2;i++)await page.locator('#advance').click();
+  await headerClick('#save');
+  const payroll=await page.evaluate(()=>{
+   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+   return {months:s.factions.caesar.unpaidMonths,men:s.armies.find(a=>a.id==='xiii').men,
+    notices:s.campaignEvents.filter(e=>e.type==='armyArrears').map(e=>e.departed)};
+  });
+  assert.equal(payroll.months,3);
+  assert.equal(payroll.men,7056);
+  assert.equal(payroll.notices.length,2);
+  assert.ok(payroll.notices[0]>0);
+  await headerClick('#chronicle');
+  const briefing=await page.locator('.monthly-briefing').innerText();
+  assert.ok(briefing.includes(language==='zh'?'军队因欠饷出现逃兵':'Troops desert over unpaid wages'));
+  assert.ok(briefing.includes(String(payroll.notices[0])));
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  console.log(JSON.stringify({language,width,morale:Number(morale),savedMorale,after,errors,missing}));
+  console.log(JSON.stringify({language,width,morale:Number(morale),savedMorale,after,payroll,errors,missing}));
   await page.close();
  }
 }finally{await browser.close()}

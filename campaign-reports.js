@@ -1,3 +1,4 @@
+import {DESERTION_MONTH,DESERTION_PERCENT} from './morale.js';
 import {FACTIONS} from './data.js';
 import {campaignDate} from './campaign-calendar.js';
 import {CHARACTER_CATALOG} from './characters.js';
@@ -139,6 +140,11 @@ export function eventText(s,e,lang='en'){
   if(e.type==='commanderReturn'){const name=CHARACTER_CATALOG[e.characterId]?.name?.[z?1:0]||e.characterId;return {title:z?`${name}重新取得联系`:`${name} re-established contact`,description:z?`已在己方控制的${r}归队；本月重新评估其军职与政治职权。`:`Returned in friendly ${r}; command and political availability are reassessed this month.`};}
   if(e.type==='navalHarborLost'){const name=e.fleetName?.[z?1:0]||e.fleetId||'';return {title:z?`${name}失去${r}港口`:`${name} lost its harbor at ${r}`,description:z?`舰队已驶至海上${e.wasReserve?'并解除封存；船况受损':''}。每月维护费从${e.oldUpkeep}¤变为${e.upkeep}¤。如有可抵达的友方港口，可下令返航并在抵港后封存。`:`The fleet sailed offshore${e.wasReserve?' and left reserve with hull damage':''}. Monthly upkeep changed from ${e.oldUpkeep}¤ to ${e.upkeep}¤. If a friendly harbor is reachable, order a return and lay up after docking.`};}
   if(e.type==='government'){const names=e.characterIds.map(id=>CHARACTER_CATALOG[id]?.name?.[z?1:0]||id).join(z?'、':', ');return {title:z?'政府领导层变更':'Government leadership changed',description:z?`现任：${names||'空缺'}`:`Current leadership: ${names||'vacant'}`};}
+  if(e.type==='armyArrears'){
+    if(!e.months)return {title:z?'逃兵风险解除':'Desertion risk lifted',description:z?'国库回升或收支已平衡。若仍负债，士气与稳定度仍受影响。':'The treasury rose above its floor or the budget balanced. Remaining debt still affects morale and stability.'};
+    if(e.departed)return {title:z?'军队因欠饷出现逃兵':'Troops desert over unpaid wages',description:z?`连续第 ${e.months} 个月财政触底且入不敷出。本月 ${e.departed} 人离队，不计入战损。`:`Month ${e.months} at the treasury floor with a deficit. ${e.departed} troops left this month. They are excluded from combat losses.`};
+    return {title:z?'陆军欠饷警告':'Army pay warning',description:z?`国库触底且收支为负。若持续至第 ${DESERTION_MONTH} 个月，每支陆军每月将有 ${DESERTION_PERCENT}% 的士兵逃离。可提高税率或封存闲置舰队以削减赤字。`:`The treasury is at its floor with a recurring deficit. From month ${DESERTION_MONTH}, ${DESERTION_PERCENT}% of each army will desert monthly. Consider raising taxes or laying up idle fleets.`};
+  }
   if(e.type==='economicCrisis')return {title:z?`${e.resource==='food'?'粮食':'国库'}出现危机`:`${e.resource==='food'?'Food':'Treasury'} crisis`,description:z?`当前数值：${e.value}`:`Current value: ${e.value}`};
   if(e.type==='intelligence')return {title:z?`收到关于${label(e.targetFactionId,lang)}的情报`:`Intelligence received concerning ${label(e.targetFactionId,lang)}`,description:z?'内容应以已收集的情报档案为准；详情可能未经核实。':'Consult the intelligence dossier; details may remain unverified.'};
   if(e.type==='diplomacy')return {title:z?`${a}与${label(e.targetFactionId,lang)}：${{war:'宣战',peace:'议和',settlement:'内战和议',alliance:'结盟',break:'解除同盟',improve:'改善关系'}[e.action]}`:`${a} and ${label(e.targetFactionId,lang)}: ${{war:'war declared',peace:'peace agreed',settlement:'civil settlement agreed',alliance:'alliance formed',break:'alliance ended',improve:'relations improved'}[e.action]}`,description:''};

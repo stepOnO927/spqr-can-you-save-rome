@@ -1,4 +1,4 @@
-import {moraleAfterLoss} from './morale.js';
+import {moraleAfterLoss,DESERTION_MONTH,DESERTION_PERCENT} from './morale.js';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
 import {initializeGovernments,advanceGovernments,deriveGovernment} from './governance.js?v=20261213';
 import {REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './data.js?v=20261213';
@@ -598,10 +598,28 @@ function arrive(s,a){
 // once after both, before supply attrition, training and land combat.
 function settleArrears(s){
   for(const [id,f] of Object.entries(s.factions)){
-    if(f.treasury>=0)continue;
-    f.stability=Math.max(0,f.stability-3);
-    for(const unit of s.armies)if(unit.owner===id&&unit.men>0)
-      unit.morale=moraleAfterLoss(unit.morale,4,20);
+    const prior=Number.isSafeInteger(f.unpaidMonths)&&f.unpaidMonths>0?f.unpaidMonths:0;
+    // A temporary overdraft or a balanced budget does not sustain a pay crisis.
+    const crisis=f.treasury<=-100&&nationalBudget(s,id).projectedNet<0;
+    const months=crisis?prior+1:0;
+    if(months)f.unpaidMonths=months;else delete f.unpaidMonths;
+    let departed=0;
+    if(f.treasury<0){
+      f.stability=Math.max(0,f.stability-3);
+      for(const unit of s.armies)if(unit.owner===id&&unit.men>0){
+        unit.morale=moraleAfterLoss(unit.morale,4,20);
+        if(months>=DESERTION_MONTH){
+          const loss=Math.floor(unit.men*DESERTION_PERCENT/100);
+          unit.men-=loss;
+          departed+=loss;
+        }
+      }
+    }
+    if(id===s.player&&(months===1||departed||(!months&&prior))){
+      const major=months===1||months===DESERTION_MONTH;
+      recordEvent(s,{type:'armyArrears',category:'economy',severity:major?'major':'routine',
+        factionId:id,months,departed,prior,treasury:f.treasury});
+    }
   }
 }
 
