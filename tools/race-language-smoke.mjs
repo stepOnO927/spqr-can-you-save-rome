@@ -22,7 +22,7 @@ try{
  });
  await page.addInitScript(()=>{
   if(!localStorage.getItem('spqr-lang'))localStorage.setItem('spqr-lang','zh');
-  if(!localStorage.getItem('spqr-legacy-profile-v1'))localStorage.setItem('spqr-legacy-profile-v1',JSON.stringify({buildings:['temple','circus'],race:{eliminated:['Lucius','Aurelia']}}));
+  if(!localStorage.getItem('spqr-legacy-profile-v1'))localStorage.setItem('spqr-legacy-profile-v1',JSON.stringify({buildings:['temple','circus'],purchases:['race-tight','race-festival'],race:{eliminated:['Lucius','Aurelia']}}));
   window.raceLabels=[];
   const old=CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText=function(label,...args){window.raceLabels.push(String(label));return old.call(this,label,...args)};
@@ -42,6 +42,9 @@ try{
   await page.waitForFunction(word=>document.querySelector('#race-hud')?.textContent.includes(word),hudWord);
   await page.waitForFunction(word=>window.raceLabels?.some(label=>label.includes(word)),canvasWord);
   const hud=await page.locator('#race-hud').textContent();
+  assert.match(hud,language==='zh'?/第 [1-5]\/5 名/:/[1-5]\/5 PLACE/);
+  assert.equal(await page.locator('#race-start:disabled,#race-driver:disabled,#race-track:disabled,#festival-class:disabled').count(),4);
+  if(language==='zh')await page.locator('#race-canvas').screenshot({path:resolve(root,'outputs','race-active.png')});
   assert.ok(hud.includes(hudWord),`${language} HUD did not use the selected language`);
   assert.ok(hud.includes(language==='zh'?'观众支持':'FAVOR'),`${language} HUD omitted crowd favor`);
   assert.match(await page.locator('.race-card small').last().textContent(),language==='zh'?/观众支持高时/:/Strong crowd favor/);
@@ -57,6 +60,9 @@ try{
  await page.evaluate(()=>{let virtualTime=performance.now();window.requestAnimationFrame=callback=>setTimeout(()=>callback(virtualTime+=50),0);window.cancelAnimationFrame=id=>clearTimeout(id)});
  await page.locator('#race-start').click();
  await page.waitForFunction(()=>document.querySelector('#race-result')?.textContent.includes('5/5'),null,{timeout:30000});
+ assert.equal(await page.locator('#race-result li').count(),5);
+ assert.match(await page.locator('#race-result li').last().textContent(),/Titus .*Retired|Titus .*Unfinished/);
+ assert.ok(await page.locator('#race-start').isEnabled());
  assert.equal((await page.locator('#race-driver option').allTextContents()).includes('Titus'),false,'last-place player must leave the current roster');
  assert.ok((await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')).race.eliminated)).includes('Titus'));
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#nav-race').click();
