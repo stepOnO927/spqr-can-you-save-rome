@@ -29,7 +29,7 @@ try{
   await page.locator('[data-army="'+(side==='caesar'?'xiii':'italy')+'"]').first().click();assert.match(await guide.innerText(),/3\/8/);
   await page.screenshot({path:`first-command-${side}-army.png`});
   await page.locator('#inspect-supply').click();assert.match(await guide.innerText(),/4\/8/);
-  await page.locator('#order').click();await page.locator('#march-destination').selectOption(side==='caesar'?'narbo':'roma');assert.match(await guide.innerText(),/5\/8/);
+  await page.locator('#order').click();await page.locator('#march-destination').selectOption(side==='caesar'?'narbo':'roma');await page.locator('#confirm-column').click();assert.match(await guide.innerText(),/5\/8/);
   await page.screenshot({path:`first-command-${side}-order.png`});
   await page.locator('#step').click();assert.match(await guide.innerText(),/6\/8/);
   await page.locator('[data-tab="chronicle"]').click();assert.match(await guide.innerText(),/7\/8/);

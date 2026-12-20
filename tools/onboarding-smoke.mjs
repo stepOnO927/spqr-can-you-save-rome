@@ -14,7 +14,7 @@ try{
  await page.locator('#region-choice').selectOption('roma');
  await page.locator('[data-army="italy"]').first().click();
  await page.locator('#inspect-supply').click();
- await page.locator('#order').click();await page.locator('#march-destination').selectOption('roma');
+ await page.locator('#order').click();await page.locator('#march-destination').selectOption('roma');await page.locator('#confirm-column').click();
  await page.locator('#step').click();await page.locator('[data-tab="chronicle"]').click();
  await page.locator('[data-tab="government"]').click();await page.locator('[data-tax="low"]').click();
  await page.locator('#campaign-progress').click();await page.locator('[data-direction="political"]').click();
