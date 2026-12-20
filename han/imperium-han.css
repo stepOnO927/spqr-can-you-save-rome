@@ -25,7 +25,7 @@ body.han-campaign #title{flex:1;display:flex;align-items:center;gap:var(--iv-3);
 /* A square cinnabar seal stands where a Roman screen would carry a laurel. */
 body.han-campaign #title::before{content:"漢";flex:none;display:grid;place-items:center;width:30px;height:30px;background:var(--han-cinnabar);color:#f6e7c9;font:700 18px/1 var(--han-serif);letter-spacing:0;box-shadow:inset 0 0 0 2px var(--han-cinnabar),inset 0 0 0 3px #f6e7c966}
 body.han-campaign>header div{flex-wrap:wrap;gap:0;border:1px solid var(--han-line)}
-body.han-campaign>header div button,body.han-campaign>header #save-transfer-open{border:0;border-right:1px solid var(--han-line);border-radius:0;background:transparent;color:var(--han-text-dim);font:600 11px/1 var(--iv-ui);letter-spacing:.1em;padding:0 var(--iv-3);min-height:34px;box-shadow:none}
+body.han-campaign>header div button,body.han-campaign>header #save-transfer-open{text-transform:none;border:0;border-right:1px solid var(--han-line);border-radius:0;background:transparent;color:var(--han-text-dim);font:600 11px/1 var(--iv-ui);letter-spacing:.1em;padding:0 var(--iv-3);min-height:34px;box-shadow:none}
 body.han-campaign>header div button:last-child{border-right:0}
 body.han-campaign main{grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px);height:calc(100vh - 58px);height:calc(100dvh - 58px)}
 body.han-campaign aside{padding:0 var(--iv-4) var(--iv-5);background:var(--han-lacquer-900);border-right:1px solid var(--han-line);scrollbar-width:thin;scrollbar-color:var(--han-line) transparent}
