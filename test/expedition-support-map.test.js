@@ -24,6 +24,8 @@ test('a paid land route is visible in the campaign support ledger', () => {
  state.factions.caesar.food=0;
  assert.equal(expeditionSupportMap(state,coordinates).entries.some(item=>item.kind==='land_supply'&&item.id==='xiii'),false);
  assert.ok(expeditionSupportMap(state,coordinates).entries.some(item=>item.kind==='land_cargo'&&item.id==='xiii'));
+ army.region='hispaniaN';
+ assert.equal(expeditionSupportMap(state,coordinates).entries.find(item=>item.kind==='land_cargo'&&item.id==='xiii').destination,'hispaniaS');
 });
 const coordinates={cisalpine:[11.6,44.75],narbo:[3.3,43.4],gaul:[4.5,47.54],egypt:[29.92,31.2],egyptUpper:[32.632,25.665],parthia:[44.5,33.1]};
 

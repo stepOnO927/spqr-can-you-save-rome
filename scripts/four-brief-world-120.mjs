@@ -8,6 +8,7 @@ import {isLiuClan,eligibility} from '../han/dynasty.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS} from '../local-generation.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js';
+import {validLandSupplyCargo,validLandSupplyPlan,validSeaSupplyCargo,validSeaSupplyPlan} from '../expedition-supply.js';
 import {ROUTES} from '../data.js?v=world-main-merge-1';
 
 const date=s=>s.year*12+s.month;
@@ -73,6 +74,10 @@ function roman(mode,seed){
   const before=date(s),start=performance.now();tick(s,{autoplayPlayer:true});const elapsed=performance.now()-start;peakTickMs=Math.max(peakTickMs,elapsed);totalTickMs+=elapsed;
   assert.equal(date(s),before+1,`${mode} month ${month} did not advance`);
   stableIds(openingRegions,s.regions.map(region=>region.id),'main theater IDs');
+  for(const army of s.armies){
+   assert.ok(validLandSupplyCargo(s,army)&&validLandSupplyPlan(army),`${mode} month ${month} invalid land supply for ${army.id}`);
+   assert.ok(validSeaSupplyCargo(s,army)&&validSeaSupplyPlan(army),`${mode} month ${month} invalid maritime supply for ${army.id}`);
+  }
   stableIds(openingPolities,polities(s).map(entity=>entity.id),'seeded small-polity IDs');
   assert.equal(s.world.localGeneration.count,openingPolities.length,'an autonomous turn regenerated small states');
   maxFactions=Math.max(maxFactions,Object.keys(s.factions).length);

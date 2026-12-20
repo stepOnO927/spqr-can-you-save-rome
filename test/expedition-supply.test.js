@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, upgradeSave, previewMarch, moveArmy, tick} from '../engine.js';
-import {armyExpeditionSupply, advanceExpeditionSupply, setSeaSupplyPlan, validSeaSupplyPlan} from '../expedition-supply.js';
+import {armyExpeditionSupply, advanceExpeditionSupply, setSeaSupplyPlan, validSeaSupplyPlan, setLandSupplyPlan} from '../expedition-supply.js';
 import {localEntity} from '../local-polities.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
@@ -73,6 +73,125 @@ test('a connected forward depot spends finite food on an oversized field army', 
   assert.equal(armyExpeditionSupply(state, army).status, 'partial');
   state.regions.find(region => region.id === 'narbo').owner = 'senate';
   assert.equal(armyExpeditionSupply(state, army).status, 'cut_off');
+});
+
+function landConvoyScenario(player='caesar') {
+  const state=newGame(player);
+  state.wars=[];state.relations['caesar:senate']=70;
+  const access={permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']};
+  assert.ok(proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access}).ok);
+  state.armies.find(unit=>unit.id==='xiii').region='hispaniaS';
+  Object.assign(state.factions.caesar,{food:100,treasury:100});
+  return state;
+}
+
+function supplyOneArmy(state,id='xiii'){
+  for(const other of state.armies)if(other.id!==id)
+    other.expeditionSupply={status:'full',strainMonths:0,year:state.year,month:state.month};
+  advanceExpeditionSupply(state);
+  return state.armies.find(unit=>unit.id===id);
+}
+
+test('land reserves spend per batch, survive a paused reload and feed only after delivery',()=>{
+  let state=landConvoyScenario();
+  assert.equal(setLandSupplyPlan(state,'pompey',3).ok,false);
+  assert.equal(setLandSupplyPlan(state,'xiii',0).ok,false);
+  assert.equal(setLandSupplyPlan(state,'xiii',2.5).ok,false);
+  assert.equal(setLandSupplyPlan(state,'xiii',3).ok,true);
+  const army=supplyOneArmy(state);
+  assert.equal(army.expeditionSupply.status,'partial');
+  assert.equal(army.landSupplyCargo.shipments.length,3);
+  assert.equal(new Set(army.landSupplyCargo.shipments.map(row=>row.id)).size,3);
+  assert.equal(army.landSupplyCargo.stockFood,0);
+  assert.equal(setLandSupplyPlan(state,'xiii',3,true).ok,true);
+  assert.ok(validPlayableCampaign(state));
+  state=upgradeSave(JSON.parse(JSON.stringify(state)));
+  for(const stock of [4,2,0]){
+    state.month++;
+    const fed=supplyOneArmy(state);
+    assert.equal(fed.expeditionSupply.status,'land_supply');
+    assert.equal(fed.landSupplyCargo.stockFood,stock);
+    assert.equal(fed.landSupplyCargo.shipments.length,0);
+    assert.deepEqual([state.factions.caesar.food,state.factions.caesar.treasury],[94,82]);
+  }
+  state.month++;
+  assert.equal(supplyOneArmy(state).expeditionSupply.status,'partial');
+  assert.equal(setLandSupplyPlan(state,'xiii',1).ok,true);
+  state.month++;
+  assert.equal(supplyOneArmy(state).landSupplyCargo.shipments.length,1);
+  assert.deepEqual([state.factions.caesar.food,state.factions.caesar.treasury],[92,76]);
+  const invalid=structuredClone(state);
+  invalid.armies.find(unit=>unit.id==='xiii').landSupplyPlan.reserveMonths=4;
+  assert.equal(validPlayableCampaign(invalid),false);
+  assert.ok(startupDiagnostics(invalid).warnings.some(row=>row.code==='invalid-land-supply-plan'));
+  assert.throws(()=>upgradeSave(invalid),/Invalid land supply plan/);
+});
+
+test('a march stops paid land and sea dispatch to the old station without erasing prior cargo',()=>{
+  const state=landConvoyScenario(),army=supplyOneArmy(state);
+  army.move={to:'hispaniaN',remaining:2};state.month++;
+  supplyOneArmy(state);
+  assert.equal(army.landSupplyCargo.shipments.length,1);
+  assert.equal(army.landSupplyCargo.shipments[0].blockedMonths,1);
+  assert.deepEqual([state.factions.caesar.food,state.factions.caesar.treasury],[98,94]);
+  army.move=null;army.region='hispaniaN';state.month++;
+  supplyOneArmy(state);
+  assert.equal(army.landSupplyCargo.lastLoss.reason,'army_moved');
+  assert.equal(army.landSupplyCargo.lastLoss.food,2);
+  assert.equal(army.expeditionSupply.status,'land_supply','a new one-leg route has its own capacity');
+  assert.deepEqual([state.factions.caesar.food,state.factions.caesar.treasury],[96,90]);
+  const sea=newGame('senate'),fleet=sea.armies.find(unit=>unit.id==='pompey');
+  fleet.region='sicilia';sea.regions.find(r=>r.id==='sicilia').administrativeStatus='occupied';
+  assert.equal(armyExpeditionSupply(sea,fleet).status,'maritime_supply');
+  fleet.move={to:'italiaS',remaining:2};
+  const {food,treasury}=sea.factions.senate;
+  supplyOneArmy(sea,'pompey');
+  assert.equal(fleet.seaSupplyCargo,undefined);
+  assert.deepEqual([sea.factions.senate.food,sea.factions.senate.treasury],[food,treasury]);
+});
+
+test('land dispatch respects available funds, AI difficulty and real cargo capacity',()=>{
+  for(const [mode,batches] of [['standard',1],['hard',2],['expert',3]]){
+    const state=landConvoyScenario('senate');state.difficulty=mode;
+    const army=supplyOneArmy(state);
+    assert.equal(army.landSupplyCargo.shipments.length,batches);
+    assert.equal(state.factions.caesar.treasury,100-6*batches);
+    assert.ok(validPlayableCampaign(state));
+  }
+  const state=landConvoyScenario();state.factions.caesar.treasury=13;
+  setLandSupplyPlan(state,'xiii',3);
+  assert.equal(supplyOneArmy(state).landSupplyCargo.shipments.length,2);
+  assert.deepEqual([state.factions.caesar.food,state.factions.caesar.treasury],[96,1]);
+});
+
+test('120 months of changing orders reconcile every paid ration with consumption, stock, transit or loss',()=>{
+  let state=landConvoyScenario(),consumed=0,lost=0;
+  Object.assign(state.factions.caesar,{food:400,treasury:1200});
+  const passage=state.agreements.find(row=>row.type==='military_access'&&row.parties.includes('senate'));
+  passage.duration=121;
+  passage.expiresAt=state.year*12+state.month+passage.duration;
+  for(let month=0;month<120;month++){
+    const army=state.armies.find(unit=>unit.id==='xiii');
+    const reserve=1+Math.floor(month/10)%3;
+    const paused=month%10===7||month%10===8;
+    setLandSupplyPlan(state,army.id,reserve,paused);
+    const marching=month%30>=2&&month%30<=4;
+    if(marching)army.move={to:'hispaniaN',remaining:5-month%30};
+    else army.move=null;
+    const before=state.factions.caesar.food;
+    const ration=Math.ceil(army.men/5000);
+    supplyOneArmy(state);
+    if(paused||marching)assert.equal(state.factions.caesar.food,before);
+    const {stockFood,shipments,lastLoss}=army.landSupplyCargo;
+    if(army.expeditionSupply.status==='land_supply')consumed+=ration;
+    if(lastLoss?.year===state.year&&lastLoss.month===state.month)lost+=lastLoss.food;
+    const paid=400-state.factions.caesar.food;
+    assert.equal(paid,consumed+lost+stockFood+shipments.reduce((sum,item)=>sum+item.food,0),`month ${month+1}`);
+    assert.equal(1200-state.factions.caesar.treasury,paid*3);
+    if(month===59)state=upgradeSave(JSON.parse(JSON.stringify(state)));
+    if(++state.month===13){state.month=1;state.year++}
+  }
+  assert.ok(lost>0&&consumed>180);
 });
 
 test('a multi-theater land corridor charges at dispatch and feeds the army only after delivery', () => {
