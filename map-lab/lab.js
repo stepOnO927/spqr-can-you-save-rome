@@ -1,3 +1,4 @@
+import {placeSeaMarkers} from './sea-layout.js';
 import {bindEmergencyRelease} from '../budget-ui.js?v=20261215b';
 import {fundCivicRelief} from '../civic-relief.js';
 import {campaignDate as historicalCampaignDate} from '../campaign-calendar.js';
@@ -482,7 +483,32 @@ let leaderMarkers=[];let factionSection='diplomacy';
 for(const id of ['galatia','bosporus']){const el=document.createElement('button');el.className='outlying-theater';el.dataset.theater=id;el.textContent=n(region(state,id).name);el.title=lang==='zh'?'模拟战区，历史边界未绘制':'Simulated theater; historical borders not drawn';el.addEventListener('click',e=>{e.stopPropagation();renderArmies();showRegion(region(state,id))});marker(el,namedPoints[id],'top',[-24,18])}
 let activeArmy=null, activeBattle=null, activeFaction=null, activeInfo=null, previewDestination='', armyMarkers=[],battleMarkers=[],reachMarkers=[],densityMarkers=[],maritimeMarkers=[];
 let syncSiteCrowding=()=>{};
+function layoutMaritime(){
+ if(currentMapMode!=='maritime'||typeof map.project!=='function')return;
+ const compact=map.getZoom()<4.9;
+ map.getContainer().classList.toggle('sea-overview',compact);
+ const items=[];
+ for(const mark of [...maritimeMarkers,...armyMarkers]){
+  if(!mark.unitRegion&&!mark.seaLayout)continue;
+  const el=mark.getElement?.();
+  if(!el?.offsetWidth||!mark.setOffset)continue;
+  const spec=mark.seaLayout||{kind:'army',point:mark.unitPoint,anchor:'bottom',offset:[0,0]};
+  const {x,y}=map.project(spec.point);
+  items.push({...spec,mark,el,x,y,width:el.offsetWidth,height:el.offsetHeight});
+ }
+ for(const [item,offset] of placeSeaMarkers(items)){
+  item.mark.setOffset(offset);
+  if(item.kind!=='army')continue;
+  const [x]=offset;
+  item.mark.currentOffset=x;item.mark.displayPoint={x:item.x+x,y:item.y};
+  item.el.classList.toggle('spaced-right',x>item.width/2);
+  item.el.classList.toggle('spaced-left',x< -item.width/2);
+  item.el.style.setProperty('--standard-displacement',Math.max(0,Math.abs(x)-item.width/2)+'px');
+ }
+}
 function layoutArmyStandards(){
+ if(currentMapMode==='maritime')return layoutMaritime();
+ map.getContainer?.()?.classList.remove('sea-overview');
  if(typeof map.project!=='function')return;
  const placed=[];
  for(const standard of armyMarkers.filter(mark=>mark.unitRegion)){
@@ -590,6 +616,11 @@ function clipLeaderLabels(){
 map.on('moveend',clipLeaderLabels);
 map.on('resize',clipLeaderLabels);
 let maritimeRetryPending=false,maritimeRouteKey=null;
+function seaMarker(el,point,kind,anchor='center',offset=[0,0]){
+ const mark=marker(el,point,anchor,offset);
+ mark.seaLayout={point,kind,anchor,offset};
+ maritimeMarkers.push(mark);
+}
 function renderMaritime(){
  maritimeMarkers.forEach(m=>m.remove());maritimeMarkers=[];
  const laneOpacity=currentMapMode==='maritime'?.7:0;
@@ -619,9 +650,9 @@ function renderMaritime(){
  const addBadge=(className,label,title,point,section,anchor='center',offset=[0,0])=>{
   if(!point)return;
   const el=document.createElement('button');el.className=className;el.textContent=label;el.title=title;el.onclick=event=>{event.stopPropagation();showNaval(section)};
-  maritimeMarkers.push(marker(el,point,anchor,offset));
+  seaMarker(el,point,'port',anchor,offset);
  };
- for(const zone of SEA_ZONES){const el=document.createElement('button');el.className='sea-zone';el.textContent=n(zone.name);el.title=lang==='zh'?'海上作战区；航行按相邻海域逐月推进。':'Sea zone; fleets cross connected waters each month.';el.onclick=event=>{event.stopPropagation();map.flyTo({center:zone.point,zoom:6});showNaval('intelligence')};maritimeMarkers.push(marker(el,zone.point))}
+ for(const zone of SEA_ZONES){const el=document.createElement('button');el.className='sea-zone';el.textContent=n(zone.name);el.title=lang==='zh'?'海上作战区；航行按相邻海域逐月推进。':'Sea zone; fleets cross connected waters each month.';el.onclick=event=>{event.stopPropagation();map.flyTo({center:zone.point,zoom:6});showNaval('intelligence')};seaMarker(el,zone.point,'zone')}
  // Lay out operational badges together so reports never cover a friendly count.
  const groups=new Map();
  const zoneBadge=(zone,className,label,title,section)=>{
@@ -656,7 +687,8 @@ function renderMaritime(){
  }
  for(const convoy of intel.convoys)zoneBadge(convoy.zone,'maritime-alert convoy','▰',(lang==='zh'?'己方海上补给':'Friendly maritime supply')+' · '+convoy.cargo+(lang==='zh'?' 粮':' food'),'reports');
  for(const hazard of intel.hazards)zoneBadge(hazard.zone,'maritime-alert hazard','⚠',campaignDate(hazard.year,hazard.month,lang)+' · '+(hazard.kind==='raid'?(lang==='zh'?'商路遇袭报告':'Trade raid report'):(lang==='zh'?'海盗活动报告':'Piracy report')),'reports');
- for(const [zone,group] of groups)maritimeMarkers.push(marker(group,zonePoint(zone),'bottom',[0,-16]));
+ for(const [zone,group] of groups)seaMarker(group,zonePoint(zone),'contact','bottom',[0,-16]);
+ layoutMaritime();
 }
 function armyDisplayPoint(unit){
  if(unit.owner!==state.player||!unit.move?.sea)return namedPoints[unit.region];
@@ -683,8 +715,9 @@ function renderArmies(){
  }
  for(const a of state.armies.filter(a=>a.owner===state.player&&a.move&&namedPoints[a.region]&&namedPoints[a.move.to])){const from=namedPoints[a.region],to=namedPoints[a.move.to],el=document.createElement('div');el.className='arrow-wrap';el.title=n(region(state,a.move.to).name);el.innerHTML=`<span class="destination-arrow" style="transform:rotate(${Math.atan2(to[0]-from[0],to[1]-from[1])*180/Math.PI}deg)"></span>`;armyMarkers.push(marker(el,to))}
  if(map.getSource('marches'))map.getSource('marches').setData({type:'FeatureCollection',features:state.armies.filter(a=>a.owner===state.player&&a.move&&namedPoints[a.region]&&namedPoints[a.move.to]).map(a=>({type:'Feature',properties:{owner:a.owner},geometry:{type:'LineString',coordinates:[namedPoints[a.region],namedPoints[a.move.to]]}}))});
- layoutArmyStandards();syncSiteCrowding();
  renderMaritime();
+ if(currentMapMode!=='maritime')layoutArmyStandards();
+ syncSiteCrowding();
 }
 function clearReach(){reachMarkers.forEach(m=>m.remove());reachMarkers=[];if(map.getSource('preview'))map.getSource('preview').setData({type:'FeatureCollection',features:[]})}
 const previewRouteFeature=(coordinates,mode='ordinary')=>({type:'Feature',properties:{mode},geometry:{type:'LineString',coordinates}});

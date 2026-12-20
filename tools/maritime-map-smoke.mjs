@@ -81,6 +81,20 @@ try{
  assert.match(await page.locator('.maritime-alert.convoy').first().getAttribute('title'),/12 food/);
  if(process.env.SPQR_MARITIME_ROUTE_FOCUS){await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[12.4,39],zoom:6.2})});await page.waitForFunction(()=>document.querySelector('#map-charting')?.hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99,null,{timeout:20000})}
  if(process.env.SPQR_MARITIME_SCREENSHOT)await page.screenshot({path:process.env.SPQR_MARITIME_SCREENSHOT});
+ const verifyOverview=async()=>{
+ if(page.viewportSize().width<1200)return;
+ for(const zoom of [3.6,4.25,5.45]){
+  await page.evaluate(async zoom=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[16,39],zoom})},zoom);
+  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))})
+  const collisions=await page.evaluate(()=>{
+   const all=[...document.querySelectorAll('.sea-zone,.sea-contacts button,.naval-port,.maritime-alert.blockade,.army')].map(el=>({name:el.classList.contains('sea-zone')?el.innerText:el.title||el.innerText,b:el.getBoundingClientRect()})).filter(o=>o.b.width&&o.b.height&&o.b.left<innerWidth&&o.b.top<innerHeight&&o.b.bottom>0&&o.b.right>0);
+   const hits=[];all.forEach(({b:a,name},i)=>all.slice(i+1).forEach(({b,name:n})=>{if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)hits.push([name.slice(0,22),n.slice(0,22)])}));
+   return hits;
+  });
+  assert.deepEqual(collisions,[],'marker collisions at zoom '+zoom);
+ }
+ };
+ await verifyOverview();
  await page.locator('#language').click();
  await checkBadges();
  assert.equal(await page.locator('.sea-zone').filter({hasText:'比斯开湾'}).count(),1);
@@ -89,8 +103,10 @@ try{
  assert.match(await page.locator('.maritime-alert.blockade').first().getAttribute('title'),/港口正受封锁/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'maritime map must not overflow a narrow viewport');
  if(page.viewportSize().width<=600&&!await page.locator('#map-mode').isVisible())await page.locator('#brief-toggle').click();
+ await verifyOverview();
  await page.locator('#map-mode').selectOption('political');
  assert.equal(await page.locator('.maritime-alert').count(),0);
+ assert.equal(await page.locator('#map.sea-overview').count(),0);
  assert.ok(await page.locator('.physical-label-sea:not([hidden])').count()>0,'geographic sea names return outside maritime mode');
  assert.equal(await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getPaintProperty('naval-lanes','line-opacity')}),0);
  assert.deepEqual(errors,[]);

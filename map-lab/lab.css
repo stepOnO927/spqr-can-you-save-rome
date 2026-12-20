@@ -236,3 +236,11 @@ body.grand-campaign.atlas-focus .grand-site:is(:hover,:focus-visible):before{con
 .sea-contacts>button{position:static;pointer-events:auto;white-space:nowrap;min-height:26px;border-radius:5px}
 .sea-contacts>.maritime-alert{min-width:27px;border-radius:50%}
 .sea-contacts>button:focus-visible{outline:2px solid #fff4c9;outline-offset:1px}
+
+.sea-overview .sea-zone{font-size:11px;padding:3px 5px}
+.sea-overview .army{min-width:0}
+.sea-overview .army .standard-pole{height:36px}
+.sea-overview .army .standard-field,.sea-overview .army .faction-standard{width:24px;height:28px}
+.sea-overview .army .counter-text{min-width:18px;margin:0 0 3px -3px;padding:2px 3px}
+.sea-overview .army .counter-text strong{display:none}
+.sea-overview .army .counter-text small{font-size:9px}

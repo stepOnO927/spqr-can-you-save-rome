@@ -1,6 +1,6 @@
 # SPQR — remaining work
 
-- **Maritime map.** [Sea-zone marker layout, mobile camera and cross-era report ages](docs/maritime-contact-layout.md). The Adriatic five-contact check passed at desktop and phone widths. Wider zoom and long-war human review remain open.
+- **Maritime map.** [Sea-zone marker layout, mobile camera and cross-era report ages](docs/maritime-contact-layout.md). The Adriatic five-contact check passed at desktop and phone widths. At 1440 by 900 the English and Chinese Senate fixture now shows zero overlapping pairs among visible army flags, sea labels, fleet and alert buttons, port facilities and blockade markers at zoom 3.6, 4.25 and 5.45 centered on 16 E, 39 N. Other cameras and long-war human review remain open.
 
 - **AI wartime discharge.** [Rear-area safeguards and 24 matched campaign executions](docs/ai-wartime-payroll.md). The AI now uses the emergency release order in severe stress. All three seven-levy Caesar openings still ended in territorial collapse. Human wartime balance remains open.
 
