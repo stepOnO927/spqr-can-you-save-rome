@@ -2939,6 +2939,45 @@ test('restrictive estate labor trades rural food for unrest and slower distresse
  assert.equal(upgradeSave(JSON.parse(JSON.stringify(fleeing))).development.egypt.slots.economy[0],idea.id);
 });
 
+test('estate mobility rules scale below the migration cap and survive paid adoption and reload',()=>{
+ const base=newGrandGame('egypt');
+ base.wars=[];base.factions.egypt.treasury=500;
+ const d=development(base,'egypt');
+ d.knownIdeas.push('estate-organization');
+ assert.ok(researchInnovation(base,'egypt','idea','estate-labor-control').ok);
+ months(base,4);
+ const known=structuredClone(base);
+ assert.ok(adoptIdea(base,'egypt','estate-labor-control',0).ok);
+ months(base,2);
+ function moved(save,count,terrain='plain'){
+  const s=upgradeSave(JSON.parse(JSON.stringify(save)));
+  const from=s.regions.find(r=>r.id==='t111'),to=s.regions.find(r=>r.id==='t112');
+  for(const r of s.regions)r.civicSatisfaction=50;
+  Object.assign(from,{population:count,civicSatisfaction:20,terrain,food:3});
+  Object.assign(to,{population:40000,civicSatisfaction:60,terrain:'plain'});
+  s.factions.egypt.food=100;
+  advanceDemography(s);
+  assert.equal(count-from.population,to.population-40000);
+  return count-from.population;
+ }
+ for(const count of [20000,20500,50000,74999,75000,100000]){
+  const ordinary=moved(known,count);
+  assert.equal(ordinary,Math.min(150,Math.floor(count*.002)));
+  assert.equal(moved(base,count),Math.floor(ordinary/2),String(count));
+ }
+ assert.equal(moved(base,20000,'forest'),40);
+ base.regions.find(r=>r.id==='t111').civicSatisfaction=30;
+ base.regions.find(r=>r.id==='t112').civicSatisfaction=50;
+ base.factions.egypt.food=nationalBudget(base,'egypt').foodCapacity;
+ for(const lang of ['en','zh']){
+  const html=developmentPanel(base,lang,'idea');
+  assert.match(html,lang==='en'?/Productive rural territories: 2 · Stores .*?Satisfaction below 35 in 1/ : /有产出乡村领土 2 处 · 储粮 .*?其中 1 处满意度低于 35/);
+  assert.ok(html.includes(lang==='en'?'Extra grain above capacity is lost':'超出容量的粮食无法留存'));
+ }
+ base.factions.egypt.food=1;
+ assert.doesNotMatch(developmentPanel(base,'en','idea'),/Extra grain above capacity is lost/);
+});
+
 test('seasonal free labor has paid adoption, rural output, migration and an estate conflict',()=>{
  const idea=IDEAS.find(x=>x.id==='seasonal-labor-contracts');
  assert.deepEqual(idea.prerequisites,['estate-organization']);

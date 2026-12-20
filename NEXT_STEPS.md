@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Estate policy.** [Agricultural source review and paid migration regression](docs/estate-mobility-audit.md) covers three agricultural passages and repairs the restrictive policy below the migration cap. Long-war value and player access to the external pages remain open.
+
 - **Circus pace and contact.** Rivals now accelerate by distance along each lane and brake for bends. Sustained contact counts as one hit until separation. Before this change a 165-speed controller won all eight of its trials. In `node tools/race-balance.mjs` the same controller places second in normal races and fifth at festivals across both tracks and both frame rates. The full-speed controller wins both classes. The 24 scripted runs and a Chrome finish (16.20 s versus 20.93 s for the nearest rival) measure automated driving only. Human keyboard and touch difficulty remain open.
 
 - **Legacy circus.** Corrected chariot heading and finish stripe, added a recovery ring for missed track sections, kept racers inside the arena, and excluded finishers from collisions. Race settings lock at the start. Bilingual live placement and five finish records distinguish retirement and timeout. Chrome tests covered three steered laps, wheel failure, elimination after reload and mobile layout. Race pace still needs human balancing.

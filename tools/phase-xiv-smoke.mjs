@@ -225,6 +225,7 @@ try{
     await page.locator('#entry-file').setInputFiles({name:`estate-${lang}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(estate))});
     await page.locator('[data-tab="ideas"]').click();
     await selectIdea('estate-labor-control');
+    assert.match(await page.locator('.inspector').innerText(),lang==='zh'?/有产出乡村领土 2 处 · 储粮/:/Productive rural territories: 2 · Stores/i);
     const button=page.locator('[data-adopt-idea="estate-labor-control"][data-slot="0"]');
     assert.equal(await button.isEnabled(),true,lang);
     await button.click();

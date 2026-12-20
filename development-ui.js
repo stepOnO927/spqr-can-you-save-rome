@@ -3,7 +3,7 @@ import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,develop
 import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js?v=20261213a';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
-import {religionPanel,urbanCapacity} from './local-society.js?v=20261215a';
+import {religionPanel,urbanCapacity,productiveEstateRegion} from './local-society.js?v=20261217c';
 import {techIllustration,buildingIllustration} from './tech-art.js?v=20261213c';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261215b';
 import {grandSeaDestinations} from './grand-map-data.js?v=20261215j';
@@ -146,6 +146,15 @@ function adoptionGateText(reason,zh){
 }
 function ideaEffectsText(idea,zh,s){
  const details=effectsText(idea.effects, zh, true);
+ if(idea.effects.estateLabor||idea.effects.tenantShares||idea.effects.seasonalLabor){
+  const farms=s.regions.filter(r=>r.owner===s.player&&productiveEstateRegion(r));
+  const distressed=farms.filter(r=>r.civicSatisfaction<35).length;
+  const food=s.factions[s.player].food,capacity=nationalBudget(s,s.player).foodCapacity;
+  const risk=s.grandMap?enzh(zh,` · Satisfaction below 35 in ${distressed}. Migration requires a suitable neighbor.`,` · 其中 ${distressed} 处满意度低于 35。迁出还需有合适的邻区。`):enzh(zh,' · Population migration requires the grand map.',' · 人口迁移仅在大战役地图生效。');
+  const full=food>=capacity&&!idea.effects.tenantShares?enzh(zh,' Extra grain above capacity is lost.',' 超出容量的粮食无法留存。'):'';
+  const note=enzh(zh,`Productive rural territories: ${farms.length} · Stores ${food}/${capacity}`,`有产出乡村领土 ${farms.length} 处 · 储粮 ${food}/${capacity}`);
+  return `${details}<span class="dev-effect caveat">${note}${risk}${full}</span>`;
+ }
  if(idea.id==='citizen-registration'){
   const count=s.regions.filter(r=>citizenRegistrationSite(r,s.player)).length;
   return `${details}<span class="dev-effect caveat">${zh?`按当前领土有 ${count} 处合格的意大利地区；${count?'兵源增益可在装配后生效。':'目前无可获得忠诚或兵源增益的地区。'}`:`At current holdings, ${count} eligible Italian ${count===1?'territory':'territories'}; ${count?'the manpower benefit can apply once equipped.':'neither benefit can currently apply.'}`}</span>`;

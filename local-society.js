@@ -86,7 +86,15 @@ export function advanceDemography(state){
  for(const r of state.regions){const faction=state.factions[r.owner];if(!faction||r.owner==='rebels')continue;const population=r.population||0;const shortage=foodShortageTier(faction.food);if(shortage){r.population=Math.max(1000,Math.round(population*([1,.9995,.999,.998][shortage])));if(shortage===3)r.civicSatisfaction=Math.max(0,r.civicSatisfaction-1)}else if(r.civicSatisfaction>65)r.population=Math.max(population,Math.min(urbanCapacity(r),Math.round(population*1.0003)));
   if(r.civicSatisfaction>=35)continue;
   const destination=grandAdjacent(r.id).map(e=>state.regions.find(x=>x.id===e.to)).filter(x=>x?.owner===r.owner&&x.civicSatisfaction>r.civicSatisfaction+20&&x.population<urbanCapacity(x)).sort((a,b)=>b.civicSatisfaction-a.civicSatisfaction)[0];
-  if(destination){const rural=productiveEstateRegion(r),seasonal=rural&&seasonalLaborActive(state,r.owner),limit=rural&&estateLaborActive(state,r.owner)?75:seasonal?300:rural&&tenantSharesActive(state,r.owner)?225:150;changes.push({from:r,to:destination,people:Math.min(limit,Math.floor(population*(seasonal?.003:.002)))})}
+  if(destination){
+   const rural=productiveEstateRegion(r);
+   const seasonal=rural&&seasonalLaborActive(state,r.owner);
+   const limit=seasonal?300:rural&&tenantSharesActive(state,r.owner)?225:150;
+   const leaving=Math.min(limit,Math.floor(population*(seasonal?.003:.002)));
+   // Restrict the actual departing group, including villages below the ordinary cap.
+   const people=rural&&estateLaborActive(state,r.owner)?Math.floor(leaving/2):leaving;
+   changes.push({from:r,to:destination,people});
+  }
  }
  for(const {from,to,people:planned} of changes){const previous=to.population,people=Math.min(planned,Math.max(0,urbanCapacity(to)-previous));if(!people||from.population-people<1000)continue;const total=previous+people,faiths=new Map();for(const item of to.faiths||[])faiths.set(item.id,(faiths.get(item.id)||0)+previous*item.share/100);for(const item of from.faiths||[])faiths.set(item.id,(faiths.get(item.id)||0)+people*item.share/100);to.faiths=[...faiths].map(([id,count])=>({id,share:Math.round(count/total*100)})).filter(x=>x.share>0).sort((a,b)=>b.share-a.share);from.population-=people;to.population=total}
 }
