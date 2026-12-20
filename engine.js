@@ -934,8 +934,12 @@ function arrive(s,a,arrivals=[a]){
   }
   const enemies=s.armies.filter(u=>u.men>0&&u.region===target.id&&u.owner!==a.owner&&isWar(s,a.owner,u.owner)&&!u.move).sort(leadFirst);
   if(enemies.length){
-    const defenders=enemies.filter(u=>u.owner===enemies[0].owner);
+    const available=enemies.filter(u=>u.owner===enemies[0].owner);
     const attackers=arrivals.filter(u=>u.men>0&&u.owner===a.owner&&u.move?.to===target.id).sort(leadFirst);
+    // A single assault engages the largest defending formation first.
+    // Other garrisons stay in reserve and prevent an immediate capture.
+    // A coordinated assault draws the whole defending force into one battle.
+    const defenders=attackers.length>1?available:available.slice(0,1);
     resolveBattle(s,attackers[0],defenders[0],target,attackers,defenders);
     return;
   }

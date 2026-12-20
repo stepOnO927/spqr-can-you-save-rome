@@ -78,3 +78,14 @@ test('paused troops neither contribute power nor take losses',()=>{
  assert.equal(army(s,id).men,2000);
  assert.ok(army(s,id).move.paused);
 });
+
+test('one assault draws the largest garrison, never the first array entry, and leaves the reserve in place',()=>{
+ for(const reverse of [false,true]){
+  const {b,s}=encounter(reverse,true);
+  assert.equal(b.defender.id,'italy');
+  assert.equal(b.defender.men,5200);
+  assert.equal(army(s,'guard').men,700);
+  assert.equal(army(s,'guard').region,'italiaN');
+  assert.equal(b.ownerAfter,'senate');
+ }
+});
