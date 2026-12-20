@@ -1,3 +1,4 @@
+import {contextById} from '../context-areas.js';
 import {REGIONS, ROUTES} from '../data.js?v=world-main-merge-1';
 import historical from '../historical-territories.js?v=world-main-merge-1';
 import {REGIONS as HAN_REGIONS, ROUTES as HAN_ROUTES} from '../han/data.js?v=world-main-merge-1';
@@ -18,6 +19,8 @@ const audit = {
   main: {
     playableTerritories: REGIONS.length,
     routes: ROUTES.length,
+    schematicAreas: [...contextById.keys()],
+    playableWithoutEither: REGIONS.filter(r=>!mapped.has(r.id)&&!contextById.has(r.id)).map(r=>r.id),
     historicalPolygons: historical.features.length,
     unassociatedHistoricalPolygons: historical.features.filter(feature => !(feature.properties.regions || []).length).map(feature => feature.properties.id),
     playableWithoutHistoricalPolygon: REGIONS.filter(region => !mapped.has(region.id)).map(region => region.id),
