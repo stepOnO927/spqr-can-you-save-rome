@@ -9,7 +9,10 @@ import {resolveBattle,orderFleet,advanceNaval,reserveFleet} from '../naval.js';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const s=newGrandGame('senate'),own=s.naval.fleets.find(f=>f.id==='senate-adriatic'),enemy=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
 own.port=null;own.ships={light:2,trireme:2};own.sailors=490;own.tactic='ramming';enemy.port=null;enemy.zone=own.zone;enemy.ships={quinquereme:2,transport:2};enemy.sailors=760;enemy.hull=50;enemy.order={kind:'intercept',target:enemy.zone,path:[]};s.seed=83;
+s.development.senate.slots.military[0]='fleet-coordination';
+s.development.caesar.slots.military[0]='naval-crew-training';
 resolveBattle(s,own,enemy,own.zone,()=>{});
+s.development.senate.slots.military[0]=null;
 const battle=s.naval.reports.find(r=>r.kind==='battle');assert.ok(battle?.maneuver?.[own.id]);
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'}),page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
 await page.route('**/*',async route=>{const url=new URL(route.request().url());if(url.hostname!=='spqr.test')return route.abort();if(url.pathname==='/')return route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><html><body><main id="root"></main></body></html>'});const target=path.resolve(root,url.pathname.slice(1));if(!target.startsWith(root+path.sep))return route.abort();try{const body=await readFile(target),type={'.js':'text/javascript','.json':'application/json'}[path.extname(target)]||'application/octet-stream';await route.fulfill({status:200,contentType:type,body})}catch{await route.fulfill({status:404,body:'Not found'})}});
@@ -25,6 +28,9 @@ for(const [language,effects,noRoute] of [['en',/remove 1 food\/month.*about 30%/
 for(const [lang,expected] of [['en',/Friendly warship maneuver/],['zh',/己方战船机动形势/]]){
  await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'reports',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},{state:s,language:lang});
  const text=await page.locator('.naval-content').innerText();assert.match(text,expected);assert.match(text,lang==='zh'?/敌舰损失目击估计/:/Observed enemy ship losses/);assert.doesNotMatch(text,/Enemy exact ship losses|敌方精确沉船数/);
+ assert.ok(text.includes((lang==='zh'?'己方天气系数':'Friendly weather factor')+': '+battle.weather+'%'));
+ assert.ok(text.includes((lang==='zh'?'己方政策战力加成':'Friendly policy power bonus')+' +6%'));
+ assert.doesNotMatch(text,/\+8%/);
  assert.match(text,lang==='zh'?/战前己方状态.*补给.*士气.*水手.*船况/:/Friendly condition before battle.*Supply.*Morale.*Crew.*Hull/);
  assert.match(text,lang==='zh'?/这些数值不能单独保证胜负/:/no single factor guarantees the result/);
 }
@@ -34,9 +40,19 @@ for(const [language,heading] of [['en',/NAVAL BATTLE/],['zh',/海战/]]){
  const text=await page.locator('.naval-content').innerText();assert.match(text,heading);
  assert.match(text,language==='zh'?/战前己方状态.*己方水手伤亡.*沉船/s:/Friendly condition before battle.*Friendly sailor casualties.*Ships sunk/s);
 }
-const old=structuredClone(s);delete old.naval.reports.find(r=>r.kind==='battle').maneuver;
+const reverse=structuredClone(s);reverse.player='caesar';
+await page.evaluate(async state=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:'en',root:document.querySelector('#root'),section:'reports'})},reverse);
+const reverseText=await page.locator('.naval-content').innerText();
+assert.match(reverseText,/Friendly weather factor: 100%/);
+assert.ok(reverseText.includes('Friendly chance factor: '+battle.factors.caesar.chance+'%'));
+assert.ok(reverseText.includes('Friendly policy power bonus +8%'));
+assert.doesNotMatch(reverseText,/\+6%/);
+const old=structuredClone(s);
+delete old.naval.reports.find(r=>r.kind==='battle').factors;delete old.naval.reports.find(r=>r.kind==='battle').maneuver;
+
 await page.evaluate(async state=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:'en',root:document.querySelector('#root'),section:'reports',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},old);
-assert.doesNotMatch(await page.locator('.naval-content').innerText(),/Friendly warship maneuver/);
+assert.doesNotMatch(await page.locator('.naval-content').innerText(),/Friendly warship maneuver|Friendly chance factor/);
+
 const exhausted=newGrandGame('senate'),exhaustedFleet=exhausted.naval.fleets.find(f=>f.id==='senate-adriatic');
 exhaustedFleet.port=null;exhaustedFleet.supply=0;exhaustedFleet.order={kind:'intercept',target:'adriatic',path:[]};
 for(const [lang,label] of [['en',/Offshore fleet supplies are below 25%/],['zh',/海上舰队补给低于25%/]]){

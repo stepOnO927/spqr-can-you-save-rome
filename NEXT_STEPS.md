@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Fleet Coordination.** The paid Senate test covers research (25), adoption (13), monthly upkeep (1), offshore supply savings (3) and a matched battle after reload. The encounter uses controlled fleets and seed 3. Both single and coordinated reports now preserve each side’s weather and chance factors and each fleet’s policy bonus. Older reports keep the original weather record. The [ancient account](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html) supports the episode in Civil Wars 1.36 and 1.57. The game assigns the numerical effects. Long-war return on this policy remains open.
+
 - **Maritime map.** [Sea-zone marker layout, mobile camera and cross-era report ages](docs/maritime-contact-layout.md). The Adriatic five-contact check passed at desktop and phone widths. At 1440 by 900 the English and Chinese Senate fixture now shows zero overlapping pairs among visible army flags, sea labels, fleet and alert buttons, port facilities and blockade markers at zoom 3.6, 4.25 and 5.45 centered on 16 E, 39 N. Other cameras and long-war human review remain open.
 
 - **AI wartime discharge.** [Rear-area safeguards and 24 matched campaign executions](docs/ai-wartime-payroll.md). The AI now uses the emergency release order in severe stress. All three seven-levy Caesar openings still ended in territorial collapse. Human wartime balance remains open.

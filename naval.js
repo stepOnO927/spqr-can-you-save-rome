@@ -697,7 +697,7 @@ function resolveReconOrder(s,f,avoided,log){
  }
  if(f.owner===s.player)log(s,confirmed?'Naval scouts reported a dated, approximate hostile sighting. The fleet remains at sea.':nonHostile?'Naval scouts sighted a non-hostile fleet. Its dated report is in Naval Intelligence; the fleet remains at sea.':'Naval scouts found no confirmed fleet; enemies may still be present. The fleet remains at sea.',confirmed?'海军斥候传回注明日期的敌舰概略目击报告。舰队仍在海上。':nonHostile?'海军斥候目击非交战舰队；注明日期的报告已列入海军情报，舰队仍在海上。':'海军斥候未能确认敌舰；敌人仍可能在附近。舰队仍在海上。');
 }
-const combatPower=(s,f)=>{const commander=s.world?.characters?.[f.commanderId],skill=commander?navalSkill(commander,'commander'):0,fullCrew=Object.entries(f.ships).reduce((n,[k,v])=>n+(SHIPS[k]?.crew||0)*v,0),crewFactor=fullCrew?Math.max(0,Math.min(1,f.sailors/fullCrew)):0,coastalFort=s.regions.find(r=>r.id===f.port&&r.owner===f.owner)?.buildings?.includes('coastal-fort')?4:0;return (Object.entries(f.ships).reduce((n,[k,v])=>n+(SHIPS[k]?.power||0)*v,0)+coastalFort)*(0.5+f.morale/180+f.experience/300+f.hull/400+f.supply/500+skill/200)*crewFactor*(f.reserve?.4:1)*(1+(activeEffects(s,f.owner).navalPower||0))};
+const combatPower=(s,f,bonus=activeEffects(s,f.owner).navalPower||0)=>{const commander=s.world?.characters?.[f.commanderId],skill=commander?navalSkill(commander,'commander'):0,fullCrew=Object.entries(f.ships).reduce((n,[k,v])=>n+(SHIPS[k]?.crew||0)*v,0),crewFactor=fullCrew?Math.max(0,Math.min(1,f.sailors/fullCrew)):0,coastalFort=s.regions.find(r=>r.id===f.port&&r.owner===f.owner)?.buildings?.includes('coastal-fort')?4:0;return (Object.entries(f.ships).reduce((n,[k,v])=>n+(SHIPS[k]?.power||0)*v,0)+coastalFort)*(0.5+f.morale/180+f.experience/300+f.hull/400+f.supply/500+skill/200)*crewFactor*(f.reserve?.4:1)*(1+bonus)};
 function battleScreenSpeed(f){const armed=Object.entries(f.ships).filter(([type,count])=>count>0&&['light','trireme','quadrireme','quinquereme'].includes(type));const count=armed.reduce((sum,[,n])=>sum+n,0);return count?armed.reduce((sum,[type,n])=>sum+SHIPS[type].speed*n,0)/count:1}
 function maneuverFactor(own,opponent,tactic){const weight=tactic==='ramming'?.08:tactic==='formation'?.035:.05;return Math.max(.88,Math.min(1.12,1+(battleScreenSpeed(own)-battleScreenSpeed(opponent))*weight))}
 function exposedShipType(target,attackerTactic='formation',defenderTactic='formation'){
@@ -831,16 +831,26 @@ function captureNavalCommander(s,loser,winner){
  loser.commanderId=null;s.naval.captives.push({characterId:id,owner:loser.owner,holder:winner.owner,status:'held',year:s.year,month:s.month});
  return {characterId:id,owner:loser.owner,holder:winner.owner};
 }
+const battleSnapshot=(s,f,tactics)=>({owner:f.owner,policyPower:activeEffects(s,f.owner).navalPower||0,name:[...f.name],commanderId:f.commanderId,ships:{...f.ships},sailors:f.sailors,morale:f.morale,hull:f.hull,supply:f.supply,reserve:!!f.reserve,tactic:tactics[f.id],coastalFort:!!s.regions.find(r=>r.id===f.port&&r.owner===f.owner)?.buildings?.includes('coastal-fort')});
+// Weather affects the first side only. Store both perspectives before fleets
+// disperse so later changes of command or policy cannot rewrite the account.
+function battleDecision(s,pa,pb,first,second){
+ const weather=1+(rng(s)-.5)*.24,roll=(rng(s)-.5)*.24;
+ const factors={
+  [first]:{weather:Math.round(weather*100),chance:Math.round((1+roll)*100)},
+  [second]:{weather:100,chance:Math.round((1-roll)*100)}
+ };
+ return {weather,firstWins:pa*weather*(1+roll)>=pb*(1-roll),factors};
+}
 export function resolveBattle(s,a,b,zone,log){
  const tactics={[a.id]:battleTactic(s,a),[b.id]:battleTactic(s,b)};
- const snapshot=f=>({owner:f.owner,name:[...f.name],commanderId:f.commanderId,ships:{...f.ships},sailors:f.sailors,morale:f.morale,hull:f.hull,supply:f.supply,reserve:!!f.reserve,tactic:tactics[f.id],coastalFort:!!s.regions.find(r=>r.id===f.port&&r.owner===f.owner)?.buildings?.includes('coastal-fort')});
- const beforeA=snapshot(a),beforeB=snapshot(b),transported={[a.id]:a.order?.armyId,[b.id]:b.order?.armyId};
+ const beforeA=battleSnapshot(s,a,tactics),beforeB=battleSnapshot(s,b,tactics),transported={[a.id]:a.order?.armyId,[b.id]:b.order?.armyId};
  const maneuver={[a.id]:maneuverFactor(a,b,tactics[a.id]),[b.id]:maneuverFactor(b,a,tactics[b.id])};
- const pa=combatPower(s,a)*tacticPower(a,tactics[a.id])*maneuver[a.id],pb=combatPower(s,b)*tacticPower(b,tactics[b.id])*maneuver[b.id];
+ const pa=combatPower(s,a,beforeA.policyPower)*tacticPower(a,tactics[a.id])*maneuver[a.id],pb=combatPower(s,b,beforeB.policyPower)*tacticPower(b,tactics[b.id])*maneuver[b.id];
  // Civilian hulls without any armed escort cannot damage another fleet or
  // manufacture a combat victory merely by sharing a sea zone.
  if(pa<=0&&pb<=0)return;
- const weather=1+(rng(s)-.5)*.24,roll=(rng(s)-.5)*.24,attackerWins=pa*weather*(1+roll)>=pb*(1-roll);
+ const {weather,firstWins:attackerWins,factors}=battleDecision(s,pa,pb,a.owner,b.owner);
  const aLoss=damageFleet(s,a,battleDamage(pb,pa,attackerWins,tactics[b.id],tactics[a.id]),tactics[b.id],tactics[a.id]);
  const bLoss=damageFleet(s,b,battleDamage(pa,pb,!attackerWins,tactics[a.id],tactics[b.id]),tactics[a.id],tactics[b.id]);
  adjustBattleSailors(a,aLoss,tactics[a.id],tactics[b.id]);adjustBattleSailors(b,bLoss,tactics[b.id],tactics[a.id]);
@@ -852,19 +862,19 @@ export function resolveBattle(s,a,b,zone,log){
  const transportDisruptions={};
  for(const f of [a,b]){if(f.hull<12&&f.commanderId){const person=s.world?.characters?.[f.commanderId];if(person?.health==='healthy')person.health='wounded'}if(f.commanderId){const person=s.world?.characters?.[f.commanderId];if(person?.alive){const skill=navalSkill(person,'commander');person.navalSkills.commander=Math.min(100,skill+2)}}const loss=f===a?aLoss:bLoss,before=f===a?beforeA:beforeB;const disruption=disruptTransport(s,f,transported[f.id],{defeated:f===defeated,hullDamage:before.hull-f.hull,sailorLoss:loss.sailors,originalSailors:before.sailors});if(disruption)transportDisruptions[f.id]=disruption}
  const withdrawal=withdrawDefeatedFleet(s,defeated),withdrawals=withdrawal?{[defeated.id]:withdrawal}:{};
- report(s,{kind:'battle',zone,participants:[a.id,b.id],snapshots:{[a.id]:beforeA,[b.id]:beforeB},winner:victor.owner,losses:{[a.id]:aLoss,[b.id]:bLoss},observedLosses:{[a.owner]:observedBattleLosses(bLoss),[b.owner]:observedBattleLosses(aLoss)},captured,capturedCommander,tactics,maneuver:{[a.id]:Math.round(maneuver[a.id]*100),[b.id]:Math.round(maneuver[b.id]*100)},weather:Math.round(weather*100),damage:{[a.id]:beforeA.hull-a.hull,[b.id]:beforeB.hull-b.hull},transportDisruptions,withdrawals});
+ report(s,{kind:'battle',zone,factors,participants:[a.id,b.id],snapshots:{[a.id]:beforeA,[b.id]:beforeB},winner:victor.owner,losses:{[a.id]:aLoss,[b.id]:bLoss},observedLosses:{[a.owner]:observedBattleLosses(bLoss),[b.owner]:observedBattleLosses(aLoss)},captured,capturedCommander,tactics,maneuver:{[a.id]:Math.round(maneuver[a.id]*100),[b.id]:Math.round(maneuver[b.id]*100)},weather:Math.round(weather*100),damage:{[a.id]:beforeA.hull-a.hull,[b.id]:beforeB.hull-b.hull},transportDisruptions,withdrawals});
  for(const owner of [a.owner,b.owner])observe(s,owner,owner===a.owner?b:a,'battle');
  finalizeDestroyedFleet(s,a,log);finalizeDestroyedFleet(s,b,log);
 }
 function resolveCoordinatedBattle(s,sideA,sideB,zone,log){
  const all=[...sideA,...sideB],tactics=Object.fromEntries(all.map(f=>[f.id,battleTactic(s,f)]));
- const snapshots=Object.fromEntries(all.map(f=>[f.id,{owner:f.owner,name:[...f.name],commanderId:f.commanderId,ships:{...f.ships},sailors:f.sailors,morale:f.morale,hull:f.hull,supply:f.supply,reserve:!!f.reserve,tactic:tactics[f.id],coastalFort:!!s.regions.find(r=>r.id===f.port&&r.owner===f.owner)?.buildings?.includes('coastal-fort')}]));
+ const snapshots=Object.fromEntries(all.map(f=>[f.id,battleSnapshot(s,f,tactics)]));
  const transported=Object.fromEntries(all.map(f=>[f.id,f.order?.armyId]));
  const maneuvers=Object.fromEntries(all.map(f=>[f.id,maneuverFactor(f,sideA.includes(f)?sideB[0]:sideA[0],tactics[f.id])]));
- const powers=Object.fromEntries(all.map(f=>[f.id,combatPower(s,f)*tacticPower(f,tactics[f.id])*maneuvers[f.id]]));
+ const powers=Object.fromEntries(all.map(f=>[f.id,combatPower(s,f,snapshots[f.id].policyPower)*tacticPower(f,tactics[f.id])*maneuvers[f.id]]));
  const pa=sideA.reduce((n,f)=>n+powers[f.id],0),pb=sideB.reduce((n,f)=>n+powers[f.id],0);
  if(pa<=0&&pb<=0)return;
- const weather=1+(rng(s)-.5)*.24,roll=(rng(s)-.5)*.24,aWins=pa*weather*(1+roll)>=pb*(1-roll);
+ const {weather,firstWins:aWins,factors}=battleDecision(s,pa,pb,sideA[0].owner,sideB[0].owner);
  const losses={};
  const damageSide=(side,opponentPower,ownPower,won,opponentTactic)=>{
   const total=battleDamage(opponentPower,ownPower,won,opponentTactic,tactics[side[0].id]);
@@ -897,7 +907,7 @@ function resolveCoordinatedBattle(s,sideA,sideB,zone,log){
  }
  const sumLoss=side=>side.reduce((sum,f)=>({sunk:sum.sunk+(losses[f.id].sunk||0),sailors:sum.sailors+(losses[f.id].sailors||0)}),{sunk:0,sailors:0});
  const withdrawals=Object.fromEntries(defeated.map(f=>[f.id,withdrawDefeatedFleet(s,f)]).filter(([,status])=>status));
- report(s,{kind:'battle',zone,participants:all.map(f=>f.id),snapshots,winner:winners[0].owner,losses,observedLosses:{[sideA[0].owner]:observedBattleLosses(sumLoss(sideB)),[sideB[0].owner]:observedBattleLosses(sumLoss(sideA))},captured,capturedCommander,tactics,maneuver:Object.fromEntries(all.map(f=>[f.id,Math.round(maneuvers[f.id]*100)])),weather:Math.round(weather*100),damage:Object.fromEntries(all.map(f=>[f.id,snapshots[f.id].hull-f.hull])),transportDisruptions,withdrawals,coordinated:true});
+ report(s,{kind:'battle',zone,factors,participants:all.map(f=>f.id),snapshots,winner:winners[0].owner,losses,observedLosses:{[sideA[0].owner]:observedBattleLosses(sumLoss(sideB)),[sideB[0].owner]:observedBattleLosses(sumLoss(sideA))},captured,capturedCommander,tactics,maneuver:Object.fromEntries(all.map(f=>[f.id,Math.round(maneuvers[f.id]*100)])),weather:Math.round(weather*100),damage:Object.fromEntries(all.map(f=>[f.id,snapshots[f.id].hull-f.hull])),transportDisruptions,withdrawals,coordinated:true});
  for(const observer of sideA)for(const seen of sideB)observe(s,observer.owner,seen,'battle');
  for(const observer of sideB)for(const seen of sideA)observe(s,observer.owner,seen,'battle');
  for(const f of all)finalizeDestroyedFleet(s,f,log);

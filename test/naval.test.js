@@ -2884,6 +2884,11 @@ test('two AI fleets coordinate against one larger reported fleet and fight toget
  advanceNaval(restored);
  const battles=restored.naval.reports.filter(r=>r.kind==='battle'&&r.zone==='aegean');
  assert.equal(battles.length,1,'the same enemy is engaged once by the combined force');
+ const factors=Object.values(battles[0].factors);
+ assert.equal(factors.length,2);
+ assert.equal(factors[0].chance+factors[1].chance,200);
+ assert.deepEqual(factors.map(side=>side.weather).sort(),[100,battles[0].weather].sort());
+ for(const id of battles[0].participants)assert.ok(Number.isFinite(battles[0].snapshots[id].policyPower));
  assert.equal(battles[0].coordinated,true);
  assert.deepEqual(new Set(battles[0].participants),new Set([first.id,second.id,enemy.id]));
  for(const id of [first.id,second.id,enemy.id])assert.ok(battles[0].losses[id]&&battles[0].snapshots[id]);

@@ -125,3 +125,42 @@ test('paid Parthian arrow trains aid a supplied home plain defense after adoptio
   assert.doesNotMatch(publicReport,/arrow supply trains|箭矢补给队/i);
  }
 });
+
+test('paid Fleet Coordination survives reload, reduces offshore attrition and records the actual battle modifiers',()=>{
+ const s=newGrandGame('senate'),id='fleet-coordination';
+ s.seed=101;
+ const cash=s.factions.senate.treasury;
+ assert.ok(researchInnovation(s,'senate','idea',id).ok);
+ assert.equal(s.factions.senate.treasury,cash-25);
+ for(let i=0;i<4;i++)tick(s);
+ const before=s.factions.senate.treasury;
+ assert.ok(adoptIdea(s,'senate',id).ok);
+ assert.equal(s.factions.senate.treasury,before-13);
+ assert.equal(activeEffects(s,'senate').navalPower,undefined);
+ for(let i=0;i<2;i++)tick(s);
+ const run=enabled=>{
+  const state=upgradeSave(JSON.parse(JSON.stringify(s)));
+  const slots=state.development.senate.slots.military;
+  assert.ok(slots.includes(id));
+  if(!enabled)slots[slots.indexOf(id)]=null;
+  const a=state.naval.fleets.find(f=>f.id==='senate-adriatic'),b=state.naval.fleets.find(f=>f.id==='caesar-adriatic');
+  state.naval.pirates=[];
+  Object.assign(a,{port:null,zone:'ionian',supply:60,order:null,reserve:false});
+  tick(state);
+  const cash=state.factions.senate.treasury,supply=a.supply;
+  for(const f of [a,b])Object.assign(f,{port:null,zone:'adriatic',ships:{trireme:2},sailors:360,morale:70,hull:100,supply:100,experience:0,tactic:'ramming',commanderId:null,order:{kind:'intercept',target:'adriatic',path:[]}});
+  state.seed=3;
+  resolveNavalBattle(state,a,b,'adriatic',()=>{});
+  const report=upgradeSave(JSON.parse(JSON.stringify(state))).naval.reports.find(r=>r.kind==='battle');
+  assert.equal(report.factors.senate.weather,report.weather);
+  assert.equal(report.factors.caesar.weather,100);
+  assert.equal(report.factors.senate.chance+report.factors.caesar.chance,200);
+  assert.equal(report.snapshots[a.id].policyPower,enabled?.06:0);
+  return {cash,supply,report};
+ };
+ const plain=run(false),trained=run(true);
+ assert.equal(trained.cash,plain.cash-1);
+ assert.equal(trained.supply,plain.supply+3);
+ assert.deepEqual(trained.report.factors,plain.report.factors);
+ assert.ok(trained.report.damage['senate-adriatic']<plain.report.damage['senate-adriatic']);
+});
