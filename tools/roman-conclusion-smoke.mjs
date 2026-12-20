@@ -17,7 +17,7 @@ try{
  await page.reload();
  async function save(){await page.locator('#new').click();await page.locator('[data-slot="save"]').click();return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))}
  async function load(){await page.locator('#new').click();await page.locator('[data-slot="load"]').click()}
- async function march(destination){await page.locator('[data-tab="map"]').click();await page.locator('[data-army="xiii"]').first().click();await page.locator('#order').click();await page.locator('#march-destination').selectOption(destination)}
+ async function march(destination){await page.locator('[data-tab="map"]').click();await page.locator('[data-army="xiii"]').first().click();await page.locator('#order').click();await page.locator('#march-destination').selectOption(destination);await page.locator('#confirm-column').click()}
  await page.locator('[data-tab="legacy"]').click();assert.equal(await page.locator('#finalize-campaign').count(),0);assert.doesNotMatch(await page.locator('body').innerText(),/外交谈判桌/);
  await march('italiaN');await page.locator('#step').click();let s=await save();assert.ok(s.battles.some(b=>b.region==='italiaN'&&b.attackerWins));assert.equal(s.regions.find(r=>r.id==='italiaN').owner,'caesar');assert.equal(s.victory,false);await load();
  await march('roma');for(let i=0;i<3;i++){await page.locator('#step').click();s=await save();if(s.armies.find(a=>a.id==='xiii').siege?.remaining>0)break;await load()}
