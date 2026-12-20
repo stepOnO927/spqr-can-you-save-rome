@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Recovery after arrears.** [Civic relief, emergency discharge and 24 paired ten-year campaigns](docs/civic-relief-recovery.md). Both treasury and stability finished positive in four of twelve discharge-enabled runs. Long-war human balance and AI discharge strategy remain open.
+
 - **Prolonged army arrears.** [Twenty-four ten-year runs and bilingual briefing checks](docs/army-payroll-crisis.md) cover the warning, escalating payroll losses and reset. A balanced monthly budget can now end desertions, but all extreme mobilizations still finished in debt at zero stability.
 
 - **Arrears and morale.** [Monthly settlement, cross-system morale floors and 12 mobilization reruns](docs/arrears-morale-audit.md). Prolonged insolvency at zero stability remains a balance concern.

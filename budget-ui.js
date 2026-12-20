@@ -1,11 +1,49 @@
+import {civicReliefPlan,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
 import {arrearsNotice} from './morale.js';
 import {nationalBudget} from './national-budget.js?v=20261215b';
 import {expensesThisMonth} from './expense-ledger.js?v=20261213';
 import {fleetUpkeepDue} from './naval.js?v=20261213';
 const number=x=>(Object.is(x,-0)?0:Number(x)).toLocaleString(undefined,{maximumFractionDigits:1});
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function releasePanel(s,zh){
+ const plan=emergencyReleasePlan(s);
+ if(!plan)return '';
+ const receipt=plan.receipt;
+ if(receipt)return `<p data-discharge-receipt>${zh?`本月已紧急遣散 ${number(receipt.released)} 人，其中 ${number(receipt.returned)} 人返回兵源池。`:`Emergency discharge this month: ${number(receipt.released)} soldiers. ${number(receipt.returned)} returned to the levy pool.`}</p>`;
+ const rows=plan.options.map(o=>{
+  const army=esc(o.name?.[zh?1:0]||o.id),site=esc(o.site?.[zh?1:0]||'');
+  const effects=zh?`遣散 ${number(o.released)} 人，剩余 ${number(o.remaining)} 人。兵源 +${number(o.returned)}，每月节省 ${number(o.saving)}¤，预计每月净收支 ${number(o.net)}¤。`:`Release ${number(o.released)}, leaving ${number(o.remaining)} soldiers. Levy pool +${number(o.returned)}. Monthly saving ${number(o.saving)}¤. Projected monthly balance ${number(o.net)}¤.`;
+  return `<p>${army} · ${site} · ${effects}</p><button class="action" data-discharge="${esc(o.id)}">${zh?'紧急遣散':'Emergency discharge'} · ${army}</button>`;
+ }).join('');
+ return `<details class="war-contribution-panel" data-emergency-release><summary>${zh?'战时紧急遣散':'Emergency wartime discharge'} (${plan.options.length})</summary>
+ <p>${zh?'负债且稳定度低于 45 时，每月可遣散一次。仅限己方领土上没有接敌、没有任务的军队。75% 返回兵源池，不立即退还军费。':'Once per month while in debt with stability below 45. Only idle armies on friendly ground without enemy contact qualify. 75% return to the levy pool. No immediate refund.'}</p>${rows}</details>`;
+}
+
+export function bindEmergencyRelease(root,s,lang,refresh){
+ root.querySelectorAll('[data-discharge]').forEach(button=>button.onclick=()=>{
+  const id=button.dataset.discharge;
+  const current=emergencyReleasePlan(s)?.options.find(o=>o.id===id);
+  if(!current)return refresh();
+  const name=current.name?.[lang==='zh'?1:0]||id;
+  if(!confirm(lang==='zh'?`确认从${name}遣散 ${current.released} 人？这支部队将剩下 ${current.remaining} 人。`:`Release ${current.released} from ${name}? Only ${current.remaining} soldiers will remain.`))return;
+  emergencyRelease(s,id);
+  refresh();
+ });
+}
 export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=null){
  const b=nationalBudget(s,s.player),spent=expensesThisMonth(s,s.player),zh=lang==='zh',row=(a,c,v)=>`<tr><td>${zh?c:a}</td><td>${typeof v==='string'?v:number(v)}</td></tr>`;
+ const relief=civicReliefPlan(s),f=s.factions[s.player];
+ const balance=f.treasury-relief.cost+b.projectedNet;
+ const guidance=relief.paid
+  ?(zh?'本月已拨款。':'Already funded this month.')
+  :!relief.ok?(zh?'国库不足，无法拨款。':'Insufficient treasury for relief.')
+  :zh?`拨款后国库 ${number(f.treasury-relief.cost)}，按当前收支估算，下月结算后为 ${number(balance)}。`
+     :`Treasury after payment ${number(f.treasury-relief.cost)}. Projected after next settlement at current rates: ${number(balance)}.`;
+ const risk=relief.ok&&balance<0?(zh?' 注意，预计下月会负债，稳定度将另减 3。':' Warning: projected debt would cost 3 stability next month.'):'';
+ const reliefPanel=relief.reason==='campaign'||relief.reason==='stable'?'':`<div class="war-contribution-panel" data-relief-panel>
+  <h3>${zh?'民生救济':'CIVIC RELIEF'} · ${zh?'稳定度':'Stability'} ${number(f.stability)}</h3>
+  <p>${zh?'稳定度低于 45 时，每月可拨款一次。':'Once a month while stability is below 45.'} ${guidance}${risk}</p>
+  <button class="action" id="civic-relief" ${relief.ok?'':'disabled'}>${zh?'拨款救济':'Fund relief'} · −${relief.cost}¤ · ${zh?'稳定度':'Stability'} +${relief.gain}</button></div>`;
  const rows=[
   row('Tax revenue','税收',b.tax),row('Army upkeep','陆军军费',-b.armyUpkeep),
   b.homeIncome?row('Home domain dues · game estimate','本土领地收入 · 游戏估算',b.homeIncome):'',
@@ -21,6 +59,7 @@ export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=nul
   b.templeExpense?row('Egyptian temple revenue guarantees','埃及神庙收入保障',-b.templeExpense):'',
   row('Religious patronage','地方祭仪资助',-b.religiousExpense),row('Projected treasury change','预计国库变化',b.projectedNet),
   row('Construction paid this month','本月已付建造费',-spent.construction),row('Research paid this month','本月已付研究费',-spent.research),row('Idea and slot changes paid this month','本月已付理念与槽位变更费',-spent.policy),row('Construction materials bought this month','本月已付建筑材料采购费',-spent.materials),
+  relief.paid?row('Civic relief paid this month','本月已付民生救济费',-f.lastCivicRelief.cost):'',
   b.tradeImportPaid?row('Maritime imports paid this month','本月已付海运进口费',-b.tradeImportPaid):'',
   s.aerariumSeizure?.year===s.year&&s.aerariumSeizure.month===s.month&&s.aerariumSeizure.owner===s.player?row('Roman public reserve taken this month','本月动用罗马公共金库',s.aerariumSeizure.income):'',
   row('Local food production','地方粮食产出',b.foodProduction),
@@ -63,5 +102,5 @@ export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=nul
  const supplyHtml=provisions?`<div class="war-contribution-panel"><h3>${zh?'紧急征集粮食':'EMERGENCY PROVISIONS'}</h3><p>${supplyStatus}</p><button class="action" id="emergency-provisions" ${provisions.ok?'':'disabled'}>${zh?'征集地方储粮':'GATHER LOCAL STORES'}</button><p>${zh?'每12个月最多一次。凯撒在《内战记》1.52记述从友好城镇紧急取得补给；数值和三个月的地方损失属于游戏设计。':'At most once every 12 months. Caesar describes seeking emergency supplies from friendly communities in Civil Wars 1.52; amounts and three-month local costs are game design.'} <a href="https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html" target="_blank" rel="noopener noreferrer">${zh?'查看原文':'Primary text'}</a></p></div>`:'';
  const reserveStatus=aerarium?.ok?(zh?`一次取得${aerarium.income}国库；合法性−${aerarium.legitimacyLoss}，罗马忠诚与满意度各−${aerarium.loyaltyLoss}。`:`Take ${aerarium.income} treasury once; legitimacy −${aerarium.legitimacyLoss}, Rome loyalty and satisfaction −${aerarium.loyaltyLoss} each.`):aerarium?.reason==='claimed'?(zh?'公共储备已动用；读档或重新占领罗马不会再次取得。':'The reserve has been taken; reloading or retaking Rome cannot pay it again.'):aerarium?.reason==='rome'?(zh?'须先控制罗马。':'Control Rome first.'):aerarium?.reason==='war'?(zh?'仅在与元老院交战时可动用。':'Available only during the war with the Senate.'):zh?'战役已结束。':'The campaign has ended.';
  const reserveHtml=aerarium?`<div class="war-contribution-panel"><h3>${zh?'罗马公共金库':'ROME PUBLIC RESERVE'}</h3><p>${reserveStatus}</p><button class="action" id="seize-aerarium" ${aerarium.ok?'':'disabled'}>${zh?'动用公共储备':'TAKE PUBLIC RESERVE'}</button><p>${zh?'这是可放弃的一次性政治决定。阿庇安《内战史》2.41记述凯撒在保民官反对下取走罗马公共金库；85国库及政治代价是游戏估算，不是史料金额。':'This optional political decision is available once. Appian, Civil Wars 2.41, describes Caesar taking Rome’s public reserve despite a tribune’s opposition. The 85 treasury and political costs are game estimates, not historical sums.'} <a href="https://scriptura.si/works/appian-civil-wars/10/" target="_blank" rel="noopener noreferrer">${zh?'查看原文':'Primary text'}</a></p></div>`:'';
- return `<section class="national-budget"><h3>${zh?'每月国家预算':'MONTHLY NATIONAL BUDGET'}</h3><table><tbody>${rows}</tbody></table>${budgetWarnings}<p>${zh?'建造、研究、理念／槽位变更与建筑材料采购在下令时一次付费；本月已付费用不包含在预计下月国库变化中，建成后的维持费列于上方。新征召3000人消耗12–24国库（取决于地方设施）、6粮食、3000兵源；增援消耗24国库、6粮食、3000兵源并等待一个月；训练消耗8国库、2粮食并等待一个月。贸易、战斗、修船与事件可能使实际结算偏离预计值。粮仓容量和债务下限也会截断变化。':'Construction, research, idea or slot changes, and construction-material purchases are paid once when ordered. This month’s paid costs are separate from the projected next-month treasury change; ongoing building upkeep appears above. Raising 3,000 troops costs 12–24 treasury (depending on local facilities), 6 food and 3,000 manpower. Reinforcing costs 24 treasury, 6 food and 3,000 manpower and one month; training costs 8 treasury, 2 food and one month. Trade, combat, repairs and events can change the actual result. Storage caps and debt limits can truncate it.'}</p><p>${zh?'粮食库存低于零会损害军队、稳定度与地方民心；缺口达到8或20时惩罚加重，严重缺粮也会加快人口流失。':'Food stores below zero harm armies, stability and local support. Losses worsen when the deficit reaches 8 or 20; severe shortages also accelerate population decline.'}</p>${contributionHtml}${supplyHtml}${reserveHtml}</section>`;
+ return `<section class="national-budget"><h3>${zh?'每月国家预算':'MONTHLY NATIONAL BUDGET'}</h3><table><tbody>${rows}</tbody></table>${budgetWarnings}${releasePanel(s,zh)}${reliefPanel}<p>${zh?'建造、研究、理念／槽位变更与建筑材料采购在下令时一次付费；本月已付费用不包含在预计下月国库变化中，建成后的维持费列于上方。新征召3000人消耗12–24国库（取决于地方设施）、6粮食、3000兵源；增援消耗24国库、6粮食、3000兵源并等待一个月；训练消耗8国库、2粮食并等待一个月。贸易、战斗、修船与事件可能使实际结算偏离预计值。粮仓容量和债务下限也会截断变化。':'Construction, research, idea or slot changes, and construction-material purchases are paid once when ordered. This month’s paid costs are separate from the projected next-month treasury change; ongoing building upkeep appears above. Raising 3,000 troops costs 12–24 treasury (depending on local facilities), 6 food and 3,000 manpower. Reinforcing costs 24 treasury, 6 food and 3,000 manpower and one month; training costs 8 treasury, 2 food and one month. Trade, combat, repairs and events can change the actual result. Storage caps and debt limits can truncate it.'}</p><p>${zh?'粮食库存低于零会损害军队、稳定度与地方民心；缺口达到8或20时惩罚加重，严重缺粮也会加快人口流失。':'Food stores below zero harm armies, stability and local support. Losses worsen when the deficit reaches 8 or 20; severe shortages also accelerate population decline.'}</p>${contributionHtml}${supplyHtml}${reserveHtml}</section>`;
 }

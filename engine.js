@@ -1,3 +1,4 @@
+import {fundCivicRelief} from './civic-relief.js';
 import {moraleAfterLoss,DESERTION_MONTH,DESERTION_PERCENT} from './morale.js';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
 import {initializeGovernments,advanceGovernments,deriveGovernment} from './governance.js?v=20261213';
@@ -1248,7 +1249,7 @@ export function aiTurn(s,owner){
       }
     }}
   }
-  if(f.stability<45&&f.treasury>25){f.treasury-=10;f.stability+=3}
+  if(f.stability<45&&f.treasury>25)fundCivicRelief(s,owner);
   if(owner!=='rebels' && s.month===8 && f.treasury>=25){const enemy=s.wars.find(w=>w.includes(owner))?.find(x=>x!==owner);if(enemy&&enemy!=='rebels')queueMission(s,owner,enemy,'spy','strength')}
   // Rival Roman commands investigate and act on their own reports, not on the
   // concealed state of the Egyptian court. An old report may lead nowhere.

@@ -1,3 +1,5 @@
+import {bindEmergencyRelease} from './budget-ui.js?v=20261215b';
+import {fundCivicRelief} from './civic-relief.js';
 import {campaignDate} from './campaign-calendar.js';
 import {stageHandoff,receiveHandoff} from './view-handoff.js?v=20261213';
 import {browserStorage,tryStore} from './browser-storage.js?v=20261213';
@@ -343,6 +345,8 @@ function bind(){
   document.querySelectorAll('[data-army]').forEach(el=>el.onclick=e=>{e.stopPropagation();const reportedRegion=el.dataset.region;if(ordering&&selectedArmy){requestMarch(reportedRegion);return}selectedArmy=el.dataset.army;selectedRegion=reportedRegion;tab='map';panelOpen=true;ordering=false;render()});
   document.querySelectorAll('[data-select-army]').forEach(el=>el.onclick=()=>{selectedArmy=el.dataset.selectArmy;selectedRegion=army(state,selectedArmy).region;tab='map';render()});
   document.querySelectorAll('[data-tax]').forEach(el=>el.onclick=()=>{setTax(state,state.player,el.dataset.tax);render()});
+  bindEmergencyRelease(document,state,lang,render);
+  document.querySelector('#civic-relief')?.addEventListener('click',()=>{if(fundCivicRelief(state).ok)render()});
   document.querySelector('#emergency-provisions')?.addEventListener('click',()=>{const result=collectEmergencyProvisions(state,state.player);if(result.ok)render();else flash(lang==='zh'?'当前无法征集地方储粮。':'Emergency provisions are unavailable.')});
   document.querySelector('#war-contribution')?.addEventListener('click',()=>{const result=collectWarContributions(state,state.player);if(result.ok)render();else flash(lang==='zh'?'当前无法筹集战时款项。':'War contributions are unavailable.')});
   document.querySelector('#seize-aerarium')?.addEventListener('click',()=>{const result=seizeAerarium(state,state.player);if(result.ok)render();else flash(lang==='zh'?'当前无法动用罗马公共金库。':'Rome’s public reserve is unavailable.')});

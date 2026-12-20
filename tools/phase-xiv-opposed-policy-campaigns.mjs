@@ -2,12 +2,47 @@
 // Military and diplomatic orders are left to the normal AI simulation; this
 // isolates the player's development choices, not a complete battle strategy.
 import {productiveEstateRegion} from '../local-society.js';
+import {fundCivicRelief,emergencyRelease,emergencyReleasePlan} from '../civic-relief.js';
+import {reserveFleet} from '../naval.js';
 import assert from 'node:assert/strict';
-import {newGrandGame,upgradeSave,tick,recruit,nationalBudget,researchInnovation,adoptIdea,respondCivilSettlement} from '../engine.js';
+import {newGrandGame,upgradeSave,tick,recruit,setTax,nationalBudget,researchInnovation,adoptIdea,respondCivilSettlement} from '../engine.js';
 import {IDEAS,researchTerms,ideaAdoptionPlan} from '../development.js';
 
 const estates=process.env.SPQR_POLICY_GROUP==='estates';
 const mobilize=estates&&process.env.SPQR_ESTATE_MOBILIZE==='1';
+const recovery=mobilize&&process.env.SPQR_ESTATE_RECOVERY==='1';
+const discharge=recovery&&process.env.SPQR_ESTATE_DISCHARGE==='1';
+function recover(s,month,orders){
+ const f=s.factions.senate;
+ if(month===49){
+  for(const fleet of [...s.naval.fleets].filter(v=>v.owner==='senate'&&v.port&&!v.order&&!v.reserve)){
+   const decision=reserveFleet(s,'senate',fleet.id);
+   if(decision.ok)orders.push({month,kind:'reserve',id:fleet.id,saving:decision.saving});
+  }
+  assert.ok(setTax(s,'senate','high'));
+  orders.push({month,kind:'high-tax'});
+ }
+ if(month===53){
+  assert.ok(setTax(s,'senate','normal'));
+  orders.push({month,kind:'normal-tax'});
+ }
+ if(discharge&&month>=53&&f.treasury<0&&nationalBudget(s,'senate').projectedNet<5){
+  const choices=emergencyReleasePlan(s)?.options||[];
+  const best=choices.sort((a,b)=>b.saving-a.saving||b.remaining-a.remaining)[0];
+  if(best?.saving>0){
+   const result=emergencyRelease(s,best.id);
+   assert.ok(result.ok);
+   assert.equal(nationalBudget(s,'senate').projectedNet,best.net);
+   orders.push({month,kind:'discharge',id:best.id,men:result.released,saving:result.saving});
+  }
+ }
+ if(f.stability<45&&f.treasury>=10&&f.treasury+nationalBudget(s,'senate').projectedNet>=10){
+  const before=f.stability,result=fundCivicRelief(s);
+  assert.ok(result.ok);
+  assert.equal(f.stability,before+3);
+  orders.push({month,kind:'relief',paid:result.cost});
+ }
+}
 const plans=estates?Object.fromEntries(['control','estate-labor-control','negotiated-crop-shares','seasonal-labor-contracts'].map(id=>[id,{
  research:['public-works','estate-organization',...(id==='control'?[]:[id])],
  adopt:id==='control'?[]:[id]
@@ -67,6 +102,7 @@ for(const seed of seeds){
    const ok=site&&recruit(s,site.id,'senate');
    run.orders.push({month,kind:ok?'levy':'unfunded',site:site?.id});
   }
+  if(recovery&&month>=49)recover(s,month,run.orders);
   tick(s);
   assert.ok(Number.isFinite(s.factions.senate.treasury)&&Number.isFinite(s.factions.senate.stability));
   if(month%24===0){const before=JSON.stringify(snapshot(s,month));s=upgradeSave(estates?JSON.parse(JSON.stringify(s)):structuredClone(s));run.state=s;assert.equal(JSON.stringify(snapshot(s,month)),before,`save upgrade changed policy campaign ${seed}/${run.name}/${month}`)}
