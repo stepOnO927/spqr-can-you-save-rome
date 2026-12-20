@@ -26,7 +26,20 @@ function riverDelay(edge,destination,origin){
  const bridges=[origin,destination].filter(site=>site?.buildings?.includes('bridge')).length;
  return Math.max(0,(edge.riverCount||1)-bridges);
 }
-export function edgeMonths(edge,destination,origin=null,fieldMarch=0){const base=edge.sea?2:1,travel=Math.max(0,Math.floor((edge.distance||0)/(edge.sea?270:180))),terrain=destination.terrain==='hills'||destination.terrain==='forest'?1:0,pass=edge.pass?1:0,road=!edge.sea&&(edge.road||origin?.buildings?.includes('road')||destination.buildings?.includes('road'))?1:0,river=riverDelay(edge,destination,origin),shipyard=edge.sea&&origin?Math.min(1,localBuildingEffects(origin).seaSpeed||0):0;return Math.max(1,base+travel+terrain+pass+river-road-shipyard-(edge.sea?0:Math.min(1,fieldMarch)))}
+export function edgeMonths(edge,destination,origin=null,fieldMarch=0){
+ const travel=Math.floor((edge.distance||0)/(edge.sea?270:180));
+ const terrain=destination.terrain==='hills'||destination.terrain==='forest'?1:0;
+ const pass=edge.pass?1:0;
+ if(edge.sea){
+  const shipyard=origin?Math.min(1,localBuildingEffects(origin).seaSpeed||0):0;
+  return Math.max(1,2+travel+terrain+pass-shipyard);
+ }
+ const road=edge.road||origin?.buildings?.includes('road')||destination.buildings?.includes('road')?1:0;
+ // A road cannot remove the crossing cost on an explicitly mapped game link.
+ // Retain legacy travel estimates for inferred river tags without a named crossing.
+ const overland=Math.max(edge.riverName?1:0,1+travel+terrain+pass-road);
+ return Math.max(1,overland+riverDelay(edge,destination,origin)-Math.min(1,fieldMarch));
+}
 export function grandRoute(s,unit,destination,isWar){
  const regions=byId(s),start=unit.region;if(!regions[start]||!regions[destination])return null;
  const fieldMarch=activeEffects(s,unit.owner).march||0;

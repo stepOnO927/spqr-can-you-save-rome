@@ -36,7 +36,11 @@ test('a march to friendly territory assesses the first hostile theater along its
  region(s,'italiaN').owner='caesar';
  plan=previewMarch(s,'xiii','t010');
  threat=firstHostileOnRoute(s,'xiii','t010',plan);
- assert.deepEqual(threat,{regionId:'t011',adjacent:false,travelMonths:2});
+ assert.equal(plan.path[1].riverDelay,1);
+ assert.deepEqual(threat,{regionId:'t011',adjacent:false,travelMonths:3});
+ region(s,'italiaN').buildings.push('bridge');
+ plan=previewMarch(s,'xiii','t010');
+ assert.deepEqual(firstHostileOnRoute(s,'xiii','t010',plan),{regionId:'t011',adjacent:false,travelMonths:2});
  assert.equal(sendScouts(s,'xiii',threat.regionId).ok,false,'distant enemy territory cannot be scouted from the origin');
  region(s,'t011').owner='caesar';
  plan=previewMarch(s,'xiii','t010');

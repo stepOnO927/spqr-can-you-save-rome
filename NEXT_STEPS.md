@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Italian crossings and remaining river inventory.** [Nine Italian river links, Ostia approaches and the remaining 44 diagnostic candidates](docs/italian-river-routes.md). Named short roads now retain a crossing delay. The Senate counter-march and paired Caesarian arrivals have separate tests. Twenty-one long links still need individual review.
+
 - **Eastern crossings.** [Double river approaches from Arbela and the Seleucia roads](docs/mesopotamian-river-routes.md) include paid construction and mid-march save checks. The updated diagnostic leaves 54 unmarked candidate links, 21 of them long.
 
 - **Legacy construction.** The city now displays worksites and prices, previews the completed district, shows the prerequisite and remaining balance, and focuses the new building after purchase. The museum still lists earned achievements before it is built. The city-art browser route checks direct Temple and Circus spending, a blocked Palace, reload and site hit areas from 320 to 1920 px. Both languages were tested on the complete city. These tests use isolated profiles with supplied Laurels and do not measure natural reward pacing. The backdrop is interpretive and the responsive layout does not reconstruct historical coordinates.

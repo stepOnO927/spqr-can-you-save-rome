@@ -23,4 +23,5 @@ const rows=GRAND_ROUTES.filter(route=>route[2]!=='sea').map(route=>{
  }
  return {from:route[0],to:route[1],names:[byId.get(route[0])?.site[0],byId.get(route[1])?.site[0]],distance:route[3].distance,road:route[3].road,river:route[3].river,hits};
 });
-console.log(JSON.stringify({marked:rows.filter(row=>row.river),unmarkedIntersections:rows.filter(row=>!row.river&&row.hits.length).length,unmarkedLongLinks:rows.filter(row=>!row.river&&row.distance>=180&&row.hits.length)},null,2));
+const candidates=rows.filter(row=>!row.river&&row.hits.length);
+console.log(JSON.stringify({unmarked:candidates,marked:rows.filter(row=>row.river),unmarkedIntersections:candidates.length,unmarkedLongLinks:candidates.filter(row=>row.distance>=180)},null,2));

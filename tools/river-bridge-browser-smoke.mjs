@@ -6,6 +6,8 @@ import {newGrandGame} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const scenarios=[
+ {name:'po',faction:'caesar',army:'xiii',from:'t004',to:'t002',bridgeSite:'t002',english:'Mediolanum',chinese:'梅迪奥拉努姆',riverEn:'Po',riverZh:'波河',without:2,withBridge:1},
+ {name:'upper-tiber',faction:'senate',army:'italy',from:'t012',to:'t014',bridgeSite:'t012',english:'Spoletium',chinese:'斯波莱提乌姆',riverEn:'Upper Tiber',riverZh:'台伯河上游',without:2,withBridge:1},
  {name:'mesopotamia',faction:'parthia',army:'parthiaarmy',from:'t119',to:'syria',bridgeSite:'t119',english:'Antioch',chinese:'安条克',riverEn:'Tigris and Euphrates',riverZh:'底格里斯河与幼发拉底河',without:5,withBridge:4,double:true},
  {name:'tigris',faction:'parthia',army:'parthiaarmy',from:'parthia',to:'t119',bridgeSite:'t119',english:'Arbela',chinese:'阿尔贝拉',riverEn:'Tigris',riverZh:'底格里斯河',without:2,withBridge:1},
  {name:'sicoris',faction:'caesar',army:'xiii',from:'t060',to:'t052',bridgeSite:'t052',english:'Ilerda',chinese:'伊莱尔达',riverEn:'Sicoris',riverZh:'西科里斯河',without:2,withBridge:1},
@@ -16,7 +18,7 @@ const scenarios=[
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
  for(const width of [1440,390])for(const scenario of scenarios)for(const bridge of (scenario.double?[0,1,2]:[0,1])){
-  if(process.env.SPQR_RIVER_CASE&&scenario.name!==process.env.SPQR_RIVER_CASE)continue;
+  if(process.env.SPQR_RIVER_CASE&&!process.env.SPQR_RIVER_CASE.split(',').includes(scenario.name))continue;
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[],missing=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});

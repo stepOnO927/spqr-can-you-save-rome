@@ -498,15 +498,24 @@ test('Caesar AI may claim Rome public reserves before a cash shortfall blocks no
  aiTurn(elsewhere,'caesar');assert.equal(elsewhere.aerariumSeizure,undefined,'the AI cannot raid Rome without controlling it');
 });
 
-test('AI actually orders its adjacent support into the same battle month',()=>{
- const s=newGrandGame('egypt');
+for(const bridged of [true,false])test('AI orders adjacent support into the same battle month, bridge='+bridged,()=>{
+ // Hold the Senate defenders in place on a two-month march.
+ const s=newGrandGame(bridged?'egypt':'senate');
+ if(bridged)region(s,'t014').buildings.push('bridge');
  for(const id of ['italiaN','t010','t011','t012','t013'])region(s,id).owner='caesar';
  const lead=army(s,'xiii'),support=army(s,'viii'),defender=army(s,'italy');
  lead.region='t012';support.region='t011';defender.region='t014';s.month=1;
  aiTurn(s,'caesar');
  assert.equal(lead.move?.to,'t014');assert.equal(support.move?.to,'t014');
  assert.equal(lead.move.remaining,support.move.remaining);
+ assert.equal(lead.move.remaining,bridged?1:2);
  const restored=upgradeSave(structuredClone(s));
+ if(!bridged){
+  tick(restored);
+  assert.equal(army(restored,'viii').move.remaining,1);
+  assert.equal(army(restored,'xiii').move.remaining,1);
+  assert.ok(!restored.battles?.some(b=>b.region==='t014'));
+ }
  assert.equal(army(restored,'viii').move?.to,'t014');
  tick(restored);
  const battle=restored.battles.find(b=>b.region==='t014'&&b.attacker.owner==='caesar');
