@@ -642,6 +642,68 @@ export function proposeMeasure(s,kind,actor=s.player){
  s.factions[actor].treasury-=option.cost;c.proposals.push({actor,kind,body:option.body,cost:option.cost,status:'consulting',remaining:1,year:s.year,month:s.month});
  return {ok:true,cost:option.cost};
 }
+const worksSponsors=['consul','tribune'];
+const worksOfficers=['aedile','plebeian_aedile','quaestor'];
+
+function attendsWorks(s,c,actor,office,id){
+ const p=person(s,id);
+ return factionOfRome(s)===actor&&p?.faction===actor&&p.location==='roma'&&present(s,id)&&p.health!=='incapacitated'&&
+  !s.armies.some(army=>army.characterId===id&&(army.move||army.region!=='roma'))&&
+  c.magistrates[office].some(term=>term.id===id&&term.faction===actor&&term.startYear<=s.year&&term.endYear>=s.year)&&
+  !!snapshotName(s,id);
+}
+
+function assignPublicWorks(s,c,proposal){
+ const select=(offices,exclude)=>{
+  for(const office of offices){
+   const term=c.magistrates[office].find(row=>row.id!==exclude&&attendsWorks(s,c,proposal.actor,office,row.id));
+   if(term)return {office,id:term.id};
+  }
+ };
+ const sponsor=select(worksSponsors);
+ const administrator=sponsor&&select(worksOfficers,sponsor.id);
+ if(administrator)proposal.workTeam={venue:'roma',sponsor,administrator};
+}
+
+export function validPublicWorksTeams(s){
+ const proposals=s.world?.cursus?.proposals;
+ if(proposals===undefined)return true;
+ if(!Array.isArray(proposals))return false;
+ return proposals.every(p=>{
+  if(!p||typeof p!=='object')return false;
+  if(p.workTeam===undefined)return true;
+  const {venue,sponsor,administrator}=p.workTeam||{};
+  const known=(member,offices)=>offices.includes(member?.office)&&typeof member.id==='string'&&Object.hasOwn(s.world.characters||{},member.id);
+  return p.kind==='public_works'&&ROMAN.has(p.actor)&&venue==='roma'&&s.regions.some(place=>place.id===venue)&&
+   known(sponsor,worksSponsors)&&known(administrator,worksOfficers)&&sponsor.id!==administrator.id&&
+   (p.status==='implementing'&&Number.isInteger(p.remaining)&&p.remaining>=1&&p.remaining<=2||
+    p.status==='implemented'&&Number.isInteger(p.completed?.year)&&Number.isInteger(p.completed.month)&&p.completed.month>=1&&p.completed.month<=12&&date(p.completed)<=date(s));
+ });
+}
+
+function finishPublicWorks(s,c,proposal){
+ if(!proposal.workTeam)return;
+ const {sponsor,administrator}=proposal.workTeam;
+ // Never substitute another official for a person who left during construction.
+ if(![sponsor,administrator].every(member=>attendsWorks(s,c,proposal.actor,member.office,member.id))){
+  delete proposal.workTeam;
+  return;
+ }
+ const a=sponsor.id,b=administrator.id,key=[a,b].sort().join(':');
+ const bond=s.world.personalRelations[key]||={trust:0,meetings:0};
+ bond.professional=clamp((bond.professional||0)+2);
+ bond.meetings=(bond.meetings||0)+1;
+ bond.lastYear=s.year;bond.lastMonth=s.month;
+ for(const [from,to] of [[a,b],[b,a]]){
+  const contacts=c.networks[from]||=[];
+  if(!contacts.includes(to))contacts.push(to);
+ }
+ if(proposal.actor===s.player){
+  const left=snapshotName(s,a),right=snapshotName(s,b);
+  note(s,`${left[0]} and ${right[0]} worked together on public works in Rome.`,`${left[1]}与${right[1]}在罗马共同经办公共工程。`);
+ }
+}
+
 function advanceMeasures(s,c){
  for(const p of c.proposals.filter(x=>['consulting','voting','implementing'].includes(x.status))){
   if(--p.remaining>0)continue;
@@ -653,9 +715,15 @@ function advanceMeasures(s,c){
    const tribuneVeto=c.magistrates.tribune.some(x=>present(s,x.id)&&x.faction!==p.actor&&obedience(s,x.id)<25);
    const support=c.assemblies[p.body]||0;
    if(tribuneVeto||support<45){p.status=tribuneVeto?'vetoed':'rejected';if(p.actor===s.player)note(s,tribuneVeto?'A tribune blocked the proposal within the assembly procedure.':'The assembly rejected the proposal.',tribuneVeto?'一名保民官在相应程序中阻止提案。':'公民大会否决了提案。');continue}
-   p.status='implementing';p.remaining=institutionalBalance(s,p.actor).magistrate<40?2:1;continue;
+   p.status='implementing';p.remaining=institutionalBalance(s,p.actor).magistrate<40?2:1;
+   if(p.kind==='public_works')assignPublicWorks(s,c,p);
+   continue;
   }
-  if(p.kind==='public_works'){for(const r of s.regions.filter(r=>r.owner===p.actor))r.loyalty=clamp(r.loyalty+2);s.factions[p.actor].stability=clamp(s.factions[p.actor].stability+2)}
+  if(p.kind==='public_works'){
+   for(const r of s.regions.filter(r=>r.owner===p.actor))r.loyalty=clamp(r.loyalty+2);
+   s.factions[p.actor].stability=clamp(s.factions[p.actor].stability+2);
+   finishPublicWorks(s,c,p);
+  }
   if(p.kind==='grain_relief'){s.factions[p.actor].food+=8;s.factions[p.actor].stability=clamp(s.factions[p.actor].stability+1)}
   p.status='implemented';p.completed={year:s.year,month:s.month};for(const application of c.applicants)if(application.faction===p.actor&&application.status==='elected')for(const promise of application.promises||[])if(promise.status==='pending'&&promise.requiredAction===p.kind){promise.status='fulfilled';promise.fulfilled={year:s.year,month:s.month};changeObedience(s,application.id,3,'fulfilled public promise')}if(p.actor===s.player)note(s,'A measure passed the Senate consultation and assembly vote, then entered administration.','一项提案经过元老院咨询与公民大会表决，现已落实。');
  }
