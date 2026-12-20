@@ -23,7 +23,7 @@ import {INQUIRY_STAGES,INQUIRY_SOURCE,beginLibraryInquiry,answerLibraryInquiry} 
 import {FESTIVAL_PLANS,FESTIVAL_COUNSELS,FESTIVAL_PRIORITIES,beginTempleFestival,counselTempleFestival,settleTempleFestival} from './temple-festival.js?v=20261213';
 import {MUSEUM_HALLS,museumHallFor,museumPrestige,curateArtifact,removeFeaturedArtifact} from './museum-curation.js?v=20261213';
 import {browserStorage,tryStore} from '../browser-storage.js?v=20261213';
-import {cityArchitecture} from './city-architecture.js?v=20261213';
+import {cityArchitecture,cityFoundation} from './city-architecture.js?v=3';
 
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
 let profile=loadProfile(),lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en',panel='city',selected='curia',filter='all',race=null,notice='',pendingMuseumBonus=0,storageFailure=false;
@@ -58,7 +58,7 @@ function achievementEvidence(a){
 function achievementMuseumHtml(){const earned=profile.achievements.filter(a=>achievementDefinition(a.id));if(!earned.length)return `<section class="museum-achievements"><h3>${t('Campaign achievements','战役成就')}</h3><p>${t('Completed campaigns will place their earned achievements here.','已结算的战役会在此陈列实际获得的成就。')}</p></section>`;const category={ordinary:['Ordinary','普通'],hidden:['Hidden','隐藏'],legendary:['Legendary','传奇']};return `<section class="museum-achievements"><h3>${t('Campaign achievements','战役成就')}</h3><div class="museum-grid">${earned.map(a=>{const def=achievementDefinition(a.id);return `<article class="artifact"><small>${esc(n(category[def.category]))} · ${esc(achievementDate(a))}</small><h3>${esc(n(def.name))}</h3><p>${esc(n(def.description))}</p>${achievementEvidence(a)}<em>${t('Laurel Coins claimed','已领取桂冠金币')} ${a.coins}</em></article>`}).join('')}</div></section>`}
 function artifactVisible(a){return a.kind!=='campaign'&&!['caesar-bust','pompey-coin'].includes(a.id)||profile.collectibles.includes(a.id)}
 function museumHtml(){
- if(!owned('museum'))return `<div class="panel-head"><span>MVSÆVM</span><h2>${t('Museum of the Republic','共和国博物馆')}</h2><p>${t('Build the Museum to open its galleries and curate your collection. Completed campaign achievements can be reviewed below.','建造博物馆后可开放展厅、陈列藏品。已结算战役的成就可在下方查阅。')}</p></div><button data-shop="1">${t('OPEN SHOP','打开商店')}</button>${achievementMuseumHtml()}`;
+ if(!owned('museum'))return `${constructionHtml('museum')}${achievementMuseumHtml()}`;
  const visible=ARTIFACTS.filter(artifactVisible),ownedArtifacts=visible.filter(a=>profile.collectibles.includes(a.id)),featured=(profile.featuredArtifacts||[]).map(id=>ownedArtifacts.find(a=>a.id===id)).filter(Boolean),standing=museumPrestige(profile);
  const nextMilestone=MUSEUM_MILESTONES.find(item=>!profile.rewards.includes(`museum:${item.id}`));
  const milestoneNote=nextMilestone?`${t('Next curator reward','下一项馆藏奖励')}: ${standing[nextMilestone.kind]}/${nextMilestone.threshold} ${nextMilestone.kind==='halls'?t('galleries','展厅'):t('objects','件藏品')} · +${nextMilestone.coins} ${t('Laurels','桂冠金币')}`:t('All curator rewards earned.','全部馆藏奖励已获得。');
@@ -158,11 +158,35 @@ function refreshRaceRoster(preferred){
  input.value=choice;
  document.querySelector('#race-opponents').textContent=`${t('Opponents','对手')}: ${raceRivals(choice,profile.race.eliminated).join(' · ')}`;
 }
-function buildingHtml(){if(selected==='museum')return museumHtml();if(!owned(selected))return `<div class="panel-head"><h2>${esc(n(BUILDINGS[selected].name))}</h2><p>${t('This district is still a foundation. Buy it in the shop to open its systems.','此城区仍在奠基。到商店购入即可开放。')}</p></div><button data-shop="1">${t('OPEN SHOP','打开商店')}</button>`;return (({curia:curiaHtml,archive:archiveHtml,arch:archHtml,camp:campHtml,museum:museumHtml,temple:templeHtml,circus:circusHtml,library:libraryHtml,harbor:harborHtml,court:courtHtml,intelligence:intelligenceHtml,palace:palaceHtml})[selected]?.()||'')+activityHtml(selected)+(selected==='palace'?scenarioButtons():'')}
+const districtUses={
+ camp:['Inspect veterans, choose standards and run drills.','检阅老兵、选择军旗，组织演练。'],
+ museum:['Build the Museum to open galleries and curate your collection. Earned achievements from completed campaigns are available below.','建造博物馆后可开放展厅、陈列藏品。已结算战役的成就可在下方查阅。'],
+ temple:['Plan a civic festival and decide how to fund it.','筹办城邦节庆，决定经费来源。'],
+ circus:['Race chariots in the Circus of Mars.','在战车赛马场参加竞速。'],
+ library:['Explore the codex and investigate historical questions.','查阅典籍，探究历史问题。'],
+ harbor:['Plan maritime trade from the harbor office.','在港务局规划海上贸易。'],
+ court:['Hear a legal dispute and publish your judgment.','审理纠纷，公布裁决。'],
+ intelligence:['Investigate discrepancies in the harbor records.','调查港口记录中的疑点。'],
+ palace:['Convene a council to hear a succession dispute.','召集议事会，听取继承争议。']
+};
+function constructionHtml(id){
+ const b=BUILDINGS[id],missing=b.requires&&!owned(b.requires),shortfall=Math.max(0,b.price-profile.coins);
+ const prerequisite=missing?n(BUILDINGS[b.requires].name):'';
+ return `<section class="city-plan">
+  <div class="plan-art">${cityArchitecture(id)}</div>
+  <div><small>${t('PERMANENT CITY BUILDING','永久城建')}</small>
+  <h2>${esc(n(b.name))}</h2><p>${esc(n(districtUses[id]))}</p>
+  <p class="plan-budget"><span>${t('Cost','造价')} ${b.price} ◉</span> <span>${shortfall?t('Still needed','还差'):t('Balance after purchase','购入后余额')} ${shortfall||profile.coins-b.price} ◉</span></p>
+  ${missing?`<p>${t('Build this district first','请先建造')} · ${esc(prerequisite)}</p><button data-building="${b.requires}">${t('View','查看')} ${esc(prerequisite)}</button>`:''}
+  <button data-buy="${id}" ${missing||shortfall?'disabled':''}>${t('BUILD','建造')} · ${b.price} ◉</button>
+  <button data-shop="1">${t('OPEN SHOP','打开商店')}</button></div>
+ </section>`;
+}
+function buildingHtml(){if(selected==='museum')return museumHtml();if(!owned(selected))return constructionHtml(selected);return (({curia:curiaHtml,archive:archiveHtml,arch:archHtml,camp:campHtml,museum:museumHtml,temple:templeHtml,circus:circusHtml,library:libraryHtml,harbor:harborHtml,court:courtHtml,intelligence:intelligenceHtml,palace:palaceHtml})[selected]?.()||'')+activityHtml(selected)+(selected==='palace'?scenarioButtons():'')}
 function cityHtml(){
  const sites=Object.entries(BUILDINGS).map(([id,b])=>{
   const built=owned(id);
-  return `<button class="city-building ${built?'built':'foundation'} ${id}" style="--x:${b.position[0]}%;--y:${b.position[1]}%" data-building="${id}" aria-label="${esc(n(b.name))}"><span class="building-icon" aria-hidden="true">${built?cityArchitecture(id):b.icon}</span><strong>${esc(n(b.name))}</strong><small>${built?t('OPEN','开放'):t('FOUNDATION','奠基')}</small></button>`;
+  return `<button class="city-building ${built?'built':'foundation'} ${id}" style="--x:${b.position[0]}%;--y:${b.position[1]}%" data-building="${id}" aria-label="${esc(n(b.name))}" aria-description="${built?t('Open','开放'):b.price+t(' Laurel Coins',' 桂冠金币')}"><span class="building-icon" aria-hidden="true">${built?cityArchitecture(id):cityFoundation(id)}</span><strong>${esc(n(b.name))}</strong><small>${built?t('OPEN','开放'):b.price+' ◉'}</small></button>`;
  }).join('');
  return `<div class="city-ground">${sites}<div class="city-watermark">SPQR · ${t('INTERPRETIVE CITY VIEW','罗马城想象图')}</div></div>`;
 }
@@ -174,7 +198,20 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  document.querySelector('#profile-export').onclick=()=>{const url=URL.createObjectURL(new Blob([exportProfile(profile)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='spqr-legacy-city.json';document.body.append(link);link.click();setTimeout(()=>{link.remove();URL.revokeObjectURL(url)},30000)};
  document.querySelector('#profile-import').onclick=()=>document.querySelector('#profile-file').click();document.querySelector('#profile-file').onchange=async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2_000_000)throw Error('size');profile=importProfile(await file.text());pendingMuseumBonus=0;persist();panel='city';notify(t('City profile imported.','城邦资料已导入。'));window.scrollTo(0,0)}catch{notify(t('Invalid city profile file.','城邦资料文件无效。'))}finally{event.target.value=''}};
  document.querySelector('#arch-dedicate')?.addEventListener('click',()=>{const result=dedicateTriumph(profile,document.querySelector('#arch-memorial-choice')?.value);if(result.ok){persist();notify(t('Victory dedicated at the Arch.','胜利已铭刻于凯旋门。'))}else notify(t('Choose a different completed victory.','请选择另一场已完成的胜利。'))});
- document.querySelectorAll('[data-building]').forEach(el=>el.onclick=()=>openBuilding(el.dataset.building));document.querySelectorAll('[data-shop]').forEach(el=>el.onclick=()=>navigateTo('shop'));document.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{const result=purchase(profile,el.dataset.buy);if(result.ok){persist();notify(t('Purchased. The city has grown.','已购入，城市壮大了。'))}else notify(t('Unavailable: ','无法购买：')+result.reason)});
+ document.querySelectorAll('[data-building]').forEach(el=>el.onclick=()=>openBuilding(el.dataset.building));document.querySelectorAll('[data-shop]').forEach(el=>el.onclick=()=>navigateTo('shop'));
+ document.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{
+  const id=el.dataset.buy,result=purchase(profile,id);
+  if(!result.ok)return notify(t('Unavailable: ','无法购买：')+result.reason);
+  persist();
+  const fromSite=panel==='building'&&BUILDINGS[id];
+  if(fromSite)panel='city';
+  notify(t('Purchased. The city has grown.','已购入，城市壮大了。'));
+  if(fromSite){
+   const site=document.querySelector('.city-building.'+id);
+   site.focus({preventScroll:true});
+   site.scrollIntoView({block:'center'});
+  }
+ });
  document.querySelectorAll('[data-apply]').forEach(el=>el.onclick=()=>{if(applyCosmetic(profile,el.dataset.apply)){persist();notify(t('Appearance applied.','外观已应用。'))}});document.querySelector('[data-apply-theme="default"]')?.addEventListener('click',()=>{profile.theme='default';persist();notify(t('Classic city applied.','已应用经典城邦外观。'))});
  document.querySelectorAll('[data-filter]').forEach(el=>el.onclick=()=>{filter=el.dataset.filter;render()});document.querySelectorAll('[data-select-petition]').forEach(el=>el.onclick=()=>{selectedPetitionId=el.dataset.selectPetition;render()});document.querySelectorAll('[data-grain-motion]').forEach(el=>el.onclick=()=>{const result=castGrainVote(profile,el.dataset.grainMotion);if(result.ok){persist();notify(result.passed?t(`Motion passed · +${result.coins} Laurels`,`议案通过 · +${result.coins}桂冠金币`):t('Motion rejected · the city record is updated.','议案未通过 · 城邦档案已更新。'))}});document.querySelectorAll('[data-petition]').forEach(el=>el.onclick=()=>{const result=decidePetition(profile,el.dataset.petition,Number(el.dataset.choice));if(result.ok){persist();notify(t(`Ruling recorded · +${result.gained} Laurels`,`裁决已记录 · +${result.gained}桂冠金币`))}});
  document.querySelectorAll('[data-feature]').forEach(el=>el.onclick=()=>{if(curateArtifact(profile,el.dataset.feature).ok){persist();notify(t('Object placed on display.','藏品已陈列。'))}});

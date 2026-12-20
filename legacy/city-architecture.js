@@ -26,3 +26,25 @@ export function cityArchitecture(id){
  if(!figure)return '';
  return `<svg class="city-miniature" viewBox="0 0 144 104" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><ellipse cx="73" cy="91" rx="62" ry="10" fill="#16241d" opacity=".45"/>${id==='circus'?figure:plinth+figure}</svg>`;
 }
+
+// Open sites show masonry and timber work, distinct from the finished elevation.
+export function cityFoundation(id){
+ const yard=id==='harbor'||id==='camp';
+ const wall=id==='circus'
+  ?`<ellipse cx="72" cy="74" rx="62" ry="20" fill="#926945" ${outline}/><ellipse cx="72" cy="70" rx="61" ry="18" fill="#c99557" stroke="#f5d7a1" stroke-width="6"/><path d="M42 70h60" stroke="#673e29" stroke-width="4"/>`
+  :`<path d="M9 65 68 48 135 64 76 88Z" fill="#a4774f" ${outline}/>
+    <path d="M9 65v12l67 21V86Zm67 21v12l59-22V64Z" fill="#926d4b" ${outline}/>
+    <path d="M10 65 68 48 134 64 76 86Z" fill="none" stroke="#f3d4a0" stroke-width="6"/>
+    <path d="M26 71v11m17-6v11m17-6v11m32-12v12m16-18v12m14-17v12" stroke="#543f2e" stroke-width="2"/>`;
+ const work=yard
+  ?'<path d="M21 66 43 28 71 35 90 59 57 72Z" fill="#ecd39d" stroke="#543520" stroke-width="3"/><path d="M43 28 57 72 90 59 71 35Z" fill="#bd854b"/><path d="M32 68 43 40 47 70Z" fill="#512e20"/>'
+  :'<path d="M25 66V36m26 28V29m26 33V23M20 46l63-15M24 66l54-35M26 46l50 17" fill="none" stroke="#53321f" stroke-width="6"/><path d="M24 66V36m26 28V29m26 33V23M20 45l63-15M24 65l54-35M26 45l50 17" stroke="#e6b26b" stroke-width="3"/>';
+ return `<svg class="city-foundation" viewBox="0 0 144 104" aria-hidden="true" focusable="false">
+ <ellipse cx="74" cy="85" rx="64" ry="14" fill="#1e1e14" opacity=".55"/>
+ ${wall}${work}
+ <path d="M95 69V12m-11 9 42-8m-30 26 21-24" fill="none" stroke="#47311f" stroke-width="7"/>
+ <path d="M94 69V12m-11 8 43-8m-30 26 21-24" fill="none" stroke="#edbf80" stroke-width="3"/>
+ <path d="M120 15v20l-11 9h20l-9-9" fill="none" stroke="#462f20" stroke-width="2"/>
+ <path d="M107 44h24v10h-24Z" fill="#fae4b9" ${outline}/><path d="M107 51h24v3h-24Z" fill="#a57d55"/>
+ </svg>`;
+}
