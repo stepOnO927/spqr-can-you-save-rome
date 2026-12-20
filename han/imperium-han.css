@@ -96,6 +96,9 @@ body.han-campaign .spqr-version{left:auto;right:8px;bottom:6px;background:transp
   body.han-campaign aside h2{position:static}
   body.han-campaign aside{max-height:65vh;padding-bottom:var(--iv-4)}
   body.han-campaign button,body.han-campaign select{min-height:44px}
+  /* Chang'an's capital square sits within its own territory. Let the map
+     receive taps through the symbol as it does through region labels. */
+  body.han-campaign #map .seat-g[data-region="changan"] .seat.capital{pointer-events:none}
   body.han-campaign .toolbar{flex-wrap:wrap}
   body.han-campaign .toolbar select{flex:1 1 135px;min-width:0;padding:0 var(--iv-2)}
   body.han-campaign #advance{min-width:110px}
