@@ -1,5 +1,14 @@
 # Four-brief expansion acceptance audit
 
+## Playable map interaction and coverage
+
+This draft follows #543, incorporates main through #544 and adapts the six approximate context areas from #539. The original guide work is credited to commit `bc5641bc6134831bafcf63f8e17d765a2ddbd2a2`. Only the guides for theaters present in the current campaign are selectable. They retain a dashed outline with no political fill. Clicking the interior opens the same theater record as a map marker. Shared and overlapping shapes offer each applicable theater once. Roads keep their own interaction, and an active march planner keeps control of the map.
+
+- TERRITORIUM §§7, 18, 22–23, 28. The campaign Inspector checks missing and unexpected theater IDs, label data, authority references, disconnected nodes and damaged march paths. The western 25 and eastern 5 theaters have independent military networks. Diplomatic links do not permit marches between those networks.
+- The hosted quality workflow writes `diagnostics/territory-coverage.json`. It reports geometry defects, label and target gaps, distinct polygon samples, overlapping areas, neutral opening courts and wilderness candidates. The reference-only Roman extent is explicitly excluded. Area estimates integrate longitude spans in 0.02° latitude strips on a sphere, removing holes and counting overlaps once. Small slivers may fall between rows. A share calculated within the modeled historical polygons cannot establish how much of all intended playable land is covered. No independent target mask is available, so the latter value remains null.
+- The hosted browser workflow clicks the rendered map, checks panel identity for every theater and records screen evidence. See the draft for the actual result. The six guides remain geographic approximations. Overlap is reported and disambiguated, without assigning new sovereignty or altering historic edges. No claim is made about exact ancient frontiers, all possible label collisions, or all campaign states.
+- 97 focused tests passed across nine suites including generation, module consistency, map facts, geometry, Inspector and route planning.
+
 ## Integrated review against classic field orders
 
 The review branch now includes the field orders from main `f4157cb0e071b47fe6c575c30ce19620f3c8e7ac` (#541). The campaign imports both the march preview and three-court restitution. All 49 focused tests for field orders, module versions, battle plans, border access, restitution, expeditions and living letters passed. This does not incorporate #539 or change production. See #543 for the exact hosted revision and its results.
@@ -36,6 +45,21 @@ This is a current-state audit of **TERRITORIUM**, **THE FORGOTTEN REALMS**, **MA
 ## Map coverage measured now
 
 `node scripts/audit-territories.mjs` reports 30 main playable theaters and 34 valid routes, with no isolated theater. Seventeen sourced historical polygon features exist, including one broad Roman extent that is intentionally not assigned as an exact theater. The six theater IDs without a sourced historical polygon are `illyricum`, `hanGuanzhong`, `hanHenan`, `hanShu`, `hanHexi`, and `shanshanOasis`. The Han atlas has 94 regions and 124 valid routes; 44 regions have custom geometry anchors and 50 use their region coordinate fallback. These figures measure coverage, not historical correctness.
+
+### Opening geography supplement
+
+Map Lab draws six dashed, unfilled context areas from [context-areas.js](context-areas.js). The audit keeps historical polygons separate. These six now have sketch coverage only. The text below describes the earlier fallback for unmapped areas.
+
+| Theater | Evidence and interpretation |
+|---|---|
+| Illyricum | [Caesar III.9](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/3A*.html) links Issa and Salona in the civil war. Dzino ch. 5 below limits extrapolation. The envelope includes water. |
+| Guanzhong | [Hanshu 28](https://zh.wikisource.org/wiki/漢書/卷028), Three Adjuncts. Yong to Huayin along the Wei. |
+| Henan | Same chapter, Henan commandery. The Luoyang–Xingyang axis excludes most of today's province. |
+| Shu | Same chapter, Shu commandery. Pi and Linqiong constrain the plain around Chengdu. |
+| Hexi | Same chapter, Wuwei, Zhangye, Jiuquan and Dunhuang. Modern names locate corridor sectors only. |
+| Shanshan | [Hanshu 96A](https://zh.wikisource.org/wiki/漢書/卷096上) distinguishes the former name and the royal seat. [Hill's later geographic commentary](https://depts.washington.edu/silkroad/texts/hhshu/notes1.html) suggests Charklik. Miran is a tentative eastern proxy. The northern game point does not identify the capital. |
+
+49 BCE is the scenario reference. The Han catalogue reflects later Western Han geography and cannot establish exact opening-year boundaries. Coordinates are hand-estimated modern locality proxies in longitude, latitude, not surveyed ancient sites. Each cluster uses the convex hull of quarter-degree display boxes. Precision of every edge is low. No simulation rules read these areas.
 
 The Map Lab's `map-lab/territory-facts.js` explicitly calls an unmapped theater a game navigation anchor. A dated source or defensible period-specific reconstruction must precede a new *historical* outline. Illyricum in 49 BCE in particular cannot be given a precise provincial line merely to remove visual whitespace; the scholarly record describes its borders as not strictly defined at that date. See [Dzino, *Illyricum in Roman Politics, 229 BC–AD 68*](https://www.cambridge.org/core/books/abs/illyricum-in-roman-politics-229-bcad-68/construction-of-illyricum-caesar-in-illyricum-and-the-civil-wars-5944-bc/8C06B68D9FE789689625316A7B7A4E5B).
 

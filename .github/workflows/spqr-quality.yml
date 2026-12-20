@@ -21,6 +21,11 @@ jobs:
         run: git ls-files '*.js' '*.mjs' '*.cjs' | xargs -r -n 1 node --check
       - name: Inventory source and import graph
         run: node scripts/audit-inventory.mjs
+      - name: Inspect routes, playable polygons and geographic guides
+        run: |
+          mkdir -p diagnostics
+          set -o pipefail
+          node scripts/audit-territories.mjs | tee diagnostics/territory-coverage.json
       - name: Run simulation and invariant tests
         run: |
           mkdir -p diagnostics

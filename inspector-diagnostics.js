@@ -1,4 +1,5 @@
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {campaignTerritoryIssues} from './territory-integrity.js';
 import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
@@ -31,6 +32,9 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
   if(!r?.id||regionIds.has(r.id))add('fatal','duplicate-region',`regions[${i}]`,String(r?.id));else regionIds.add(r.id);
   if(!(mode==='han'&&r.owner==null)&&!factionIds.has(r.owner))add('fatal','invalid-owner',`regions[${i}].owner`,String(r.owner));
   if(r?.ungarrisonedMonths!==undefined&&(!Number.isInteger(r.ungarrisonedMonths)||r.ungarrisonedMonths<0||r.ungarrisonedMonths>6))add('warning','invalid-occupation-absence',`regions[${i}].ungarrisonedMonths`,String(r.ungarrisonedMonths));
+ }
+ if(mode==='roman'){
+  for(const {code,path,detail} of campaignTerritoryIssues(s))add('warning',code,path,detail);
  }
  for(const [i,a] of s.armies.entries()){
   if(!a?.id||armyIds.has(a.id))add('fatal','duplicate-army',`armies[${i}]`,String(a?.id));else armyIds.add(a.id);
