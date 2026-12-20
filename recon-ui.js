@@ -1,3 +1,4 @@
+import {observationIndex as reportedAt,intelligenceAge} from './campaign-calendar.js';
 import {arrearsNotice} from './morale.js';
 import {reconReports} from './reconnaissance.js?v=20261213a';
 
@@ -67,8 +68,8 @@ export function intelligenceHtml(a,r,lang){
  if(!a)return '';
  const z=lang==='zh',report=a.report;
  const presence=(a.reports||[]).find(item=>item.source==='battle'||item.positions==='enemy formations suspected in theater');
- const reportTurn=presence?(presence.observationYear??presence.year)*12+(presence.observationMonth??presence.month):-Infinity;
- const sightingTurn=a.sighting?a.sighting.year*12+a.sighting.month:-Infinity;
+ const reportTurn=presence?reportedAt(presence):-Infinity;
+ const sightingTurn=a.sighting?reportedAt(a.sighting):-Infinity;
  const lastSeen=reportTurn>=sightingTurn&&presence?date(presence.observationYear??presence.year,presence.observationMonth??presence.month,z):a.sighting?date(a.sighting.year,a.sighting.month,z):null;
  const lastPresence=lastSeen?`${safe(r.name?.[z?1:0]??a.regionId)} · ${safe(lastSeen)}`:(z?'未知':'Unknown');
  const pressure=campaignPressure(a.campaignBudget,z);
@@ -87,7 +88,7 @@ export function intelligenceHtml(a,r,lang){
   [z?'最后目击地点':'Last reported presence',lastPresence],
   [z?'最新报告来源':'Latest report source',report?safe(local(report.source,z)):a.sighting?(z?'边境目击':'Frontier sighting'):(z?'无':'None')],
   [z?'最新报告观察／送达日期':'Latest report observed / arrived',report?date(report.observationYear??report.year,report.observationMonth??report.month,z)+' / '+date(report.arrivalYear??report.year,report.arrivalMonth??report.month,z):a.sighting?date(a.sighting.year,a.sighting.month,z):(z?'无':'None')],
-  [z?'可信度／时效':'Confidence / age',safe(local(report?.confidence??(a.sighting?'rumor':'unknown'),z))+' / '+(report?duration(report.age,z):(z?'未知':'unknown'))],
+  [z?'可信度／时效':'Confidence / age',safe(local(report?.confidence??(a.sighting?'rumor':'unknown'),z))+' / '+(report?duration(report.age,z):a.sighting?.age!=null?duration(a.sighting.age,z):(z?'未知':'unknown'))],
   [z?'来源可靠度／互证':'Reliability / corroboration',report?safe(local(report.reliability,z))+' / '+(report.corroborated?(z?'有':'Yes'):report.disputed?(z?'互相矛盾':'Conflicting'):(z?'无':'No')):(z?'未知':'Unknown')],
   [z?'部署／误报风险':'Positions / misinformation',safe(local(report?.positions??'positions unconfirmed',z))+' / '+safe(local(report?.misinformationRisk??'high',z))],
   [z?'行军时间／敌方增援':'Travel / enemy reinforcement',duration(a.travelMonths,z)+' / '+safe(local(a.reinforcementRisk,z))],
@@ -100,13 +101,12 @@ export function afterActionHtml(b,player,lang){
  if(b?.attacker?.owner!==player&&b?.defender?.owner!==player)return '';
  const z=lang==='zh',own=b.attacker.owner===player?'attacker':'defender',loss=own==='attacker'?b.lossA:b.lossD,intel=own==='attacker'?b.preBattleIntel:b.meeting?b.defenderPreBattleIntel:null;
  const known=intel?(intel.report?range(intel.report,z)+' · '+local(intel.report.confidence,z)+' · '+date(intel.report.observationYear??intel.report.year,intel.report.observationMonth??intel.report.month,z):intel.sighting?(z?'仅有旧目击':'old sighting only'):(z?'敌军兵力未知':'enemy strength unknown')):(b.meeting?(z?'遭遇敌军反向行军':'opposing march encountered'):(z?'防御作战':'defensive battle'));
- const reportedAt=r=>(r.observationYear??r.year)*12+(r.observationMonth??r.month);
  const opposingReports=intel?.report?.disputed?(intel.reports||[]).filter(r=>r!==intel.report&&r.source!==intel.report.source&&reportedAt(r)===reportedAt(intel.report)&&Number.isFinite(r.min)&&Number.isFinite(r.max)&&Math.max(r.min,intel.report.min)>Math.min(r.max,intel.report.max)):[];
  const reportText=r=>safe(local(r.source,z))+' '+range(r,z)+' ('+safe(date(r.observationYear??r.year,r.observationMonth??r.month,z))+')';
  const conflictNote=opposingReports.length?(z?' 出发时已有互相矛盾的同月报告：':' At departure, same-month reports conflicted: ')+[intel.report,...opposingReports].map(reportText).join(z?'；':'; ')+(z?'。这些估计都未经核实。':'. None of these estimates was verified.') : '';
  const incompleteIntel=intel&&(!intel.report||!Number.isFinite(intel.report.min)||!Number.isFinite(intel.report.max)||['rumor','unverified','disputed','outdated','unknown'].includes(intel.report.confidence));
  const estimate=b.combatEstimate?.[own==='attacker'?'defender':'attacker'];
- const age=intel?.report?Math.max(0,(b.year-(intel.report.observationYear??intel.report.year))*12+b.month-(intel.report.observationMonth??intel.report.month)):null;
+ const age=intel?.report?intelligenceAge(b,intel.report):null;
  const lessons=[];if(own==='attacker'&&['hills','forest','urban'].includes(b.terrain))lessons.push(z?'进攻受地形制约。':'The attack was constrained by terrain.');if(own==='attacker'&&b.fort>0)lessons.push(z?'敌方工事增加了防御优势。':'Enemy fortifications aided the defense.');if(b[own].supply/Math.min(1,Math.max(.65,b[own].food/20))<.6)lessons.push(intel?.landing&&own==='attacker'?(z?'登陆时舰队存粮不足削弱了作战准备。':'Low convoy stores weakened landing readiness.'):(z?'己方当地补给不足削弱了作战准备。':'Poor local supply weakened friendly readiness.'));if(b[own].food<20)lessons.push(z?'全国粮食不足削弱了作战准备。':'National food shortage weakened friendly readiness.');if(b[own].commandFactor<.85)lessons.push(z?'指挥效率偏低。':'Command effectiveness was low.');if(age!=null&&age>=3)lessons.push(z?'战前情报已过时，应降低判断把握。':'Prebattle intelligence was old and warranted caution.');if(b.arrowTrainFactor>0)lessons.push(own==='defender'?(z?'己方箭矢补给队在有补给的帕提亚平原增强了防御。':'Friendly arrow supply trains aided defense on a supplied Parthian plain.'):(z?'敌方箭矢补给队在有补给的帕提亚平原增强了防御。':'Enemy arrow supply trains aided defense on a supplied Parthian plain.'));if(b.fieldReserveFactor>0){const bonus=Math.round(b.fieldReserveFactor*100);lessons.push(own==='defender'?(z?`己方预备队在足够补给下加强了两军合防（防御战力 +${bonus}%）。`:`Friendly reserves strengthened the supplied joint defense (+${bonus}% defensive power).`):(z?`敌方预备队在足够补给下加强了两军合防（防御战力 +${bonus}%）。`:`Enemy reserves strengthened the supplied joint defense (+${bonus}% defensive power).`));}
  const ownSide=b[own],terrain=local(b.terrain,z),variation=b.roll<.95?(z?'不利':'unfavorable'):b.roll>1.05?(z?'有利':'favorable'):(z?'接近中性':'near neutral');
  if(Number.isFinite(ownSide.doctrineModifier)&&ownSide.doctrineModifier!==0){const modifier=signed(ownSide.doctrineModifier*100);lessons.push(z?`己方已采用的国家战法使${own==='attacker'?'进攻':'防御'}战力 ${modifier}%。`:`Adopted national policies changed friendly ${own==='attacker'?'attack':'defensive'} power by ${modifier}%.`);}

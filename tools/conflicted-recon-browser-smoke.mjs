@@ -9,10 +9,14 @@ import {probePositions,sendScouts,advanceRecon,reconReports} from '../reconnaiss
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const campaign=newGrandGame('senate');
 campaign.armies.find(unit=>unit.id==='pompey').region='italiaN';
+const crossEra=process.env.SPQR_RECON_CROSS_ERA==='1';
+if(crossEra)Object.assign(campaign,{year:-1,month:12});
 campaign.reconSeed=7;
 assert.equal(probePositions(campaign,'italy','cisalpine').ok,true);
 assert.equal(sendScouts(campaign,'pompey','cisalpine').ok,true);
-campaign.month=2;advanceRecon(campaign);
+if(crossEra)Object.assign(campaign,{year:1,month:1});
+else campaign.month=2;
+advanceRecon(campaign);
 assert.deepEqual(reconReports(campaign,'senate','cisalpine').map(report=>report.confidence),['disputed','disputed']);
 campaign.factions.senate.food=-3;campaign.factions.senate.treasury=-2;
 
@@ -42,12 +46,14 @@ try{
  assert.equal(await page.locator('.intel-comparison').getAttribute('open'),'','disputed reports should be expanded before an attack');
  const briefing=await page.locator('.prebattle-intel').innerText();
  assert.match(briefing,/1,500–6,500/);assert.match(briefing,/10,500–20,500/);
+ if(crossEra)assert.ok(briefing.includes('12/1 BCE / 1/1 CE')&&briefing.includes('1 month'),briefing);
  assert.match(briefing,/Conflicting/);assert.match(briefing,/High uncertainty/);
  assert.match(briefing,/Campaign supply warning/);assert.match(briefing,/food is already below zero/);assert.match(briefing,/Treasury is already below zero/);
  assert.match(briefing,/Commander \/ local supply\s+[^\n]+\/ 100%/);
  assert.match(briefing,/National food combat factor\s+65%/);
  await page.locator('#language').click();
  const chineseBriefing=await page.locator('.prebattle-intel').innerText();
+ if(crossEra)assert.ok(chineseBriefing.includes('公元前1年12月 / 公元1年1月')&&chineseBriefing.includes('1 月'),chineseBriefing);
  assert.match(chineseBriefing,/战役供给预警/);assert.match(chineseBriefing,/存粮已低于零/);assert.match(chineseBriefing,/国库已低于零/);
  assert.match(chineseBriefing,/指挥官／当地补给\s+[^\n]+\/ 100%/);
  assert.match(chineseBriefing,/全国粮食战力系数\s+65%/);
@@ -61,6 +67,7 @@ try{
  if(!await page.locator('#recent-battle').isVisible())await page.locator('#brief-toggle').click();
  await page.locator('#recent-battle').click();
  let review=await page.locator('.after-action').innerText();
+ if(crossEra)assert.doesNotMatch(review,/Prebattle intelligence was old/);
  assert.match(review,/same-month reports conflicted/);
  assert.match(review,/1,500–6,500/);assert.match(review,/10,500–20,500/);
  await page.locator('#mobile-menu').click();
@@ -81,5 +88,5 @@ try{
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  await mkdir(resolve(root,'outputs','conflicted-recon'),{recursive:true});
  await page.screenshot({path:resolve(root,'outputs','conflicted-recon','review-zh.png')});
- console.log(JSON.stringify({base,conflictingReports:2,battles:1,englishAndChinese:true,mobile:true,saveReload:true,errors,missing}));
+ console.log(JSON.stringify({base,crossEra,conflictingReports:2,battles:1,englishAndChinese:true,mobile:true,saveReload:true,errors,missing}));
 }finally{await browser.close()}

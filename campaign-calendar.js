@@ -21,3 +21,17 @@ export function campaignYear(year,zh=false){
  if(!Number.isInteger(y)||y===0)return '—';
  return zh?`${y<0?'公元前':'公元'}${Math.abs(y)}年`:`${Math.abs(y)} ${y<0?'BCE':'CE'}`;
 }
+
+// Reports in early saves only carry a single date. Observation determines
+// freshness, while delivery determines when a report can be used.
+export function observationIndex(report){
+ return campaignMonthIndex(report.observationYear??report.year,report.observationMonth??report.month);
+}
+export function arrivalIndex(report){
+ return campaignMonthIndex(report.arrivalYear??report.year,report.arrivalMonth??report.month);
+}
+export function intelligenceAge(state,report){
+ const now=campaignMonthIndex(state.year,state.month),seen=observationIndex(report),arrived=arrivalIndex(report);
+ if(now==null||seen==null||seen>now||arrived>now)return null;
+ return now-seen;
+}

@@ -1,3 +1,4 @@
+import {observationIndex as observedAt,arrivalIndex,intelligenceAge} from './campaign-calendar.js';
 import {moraleAfterLoss} from './morale.js';
 import {adjacent, army, region, isWar, nationalBudget} from './engine.js';
 import {activeEffects} from './development.js?v=20261213';
@@ -5,13 +6,12 @@ import {recordEvent} from './campaign-reports.js?v=20261213';
 import {armySupply,encircled} from './grand-operations.js?v=20261213';
 
 const draw=s=>{s.reconSeed??=((s.seed??1)^0x9e3779b9)>>>0;s.reconSeed=(Math.imul(s.reconSeed,1664525)+1013904223)>>>0;return s.reconSeed/4294967296};
-const turn=s=>s.year*12+s.month;
-const observedAt=r=>(r.observationYear??r.year)*12+(r.observationMonth??r.month);
 const scoutBonus=(s,owner)=>Math.min(.2,Math.max(0,activeEffects(s,owner).scoutReliability||0));
 export function reconReports(s,owner,regionId){
- const reports=(s.militaryRecon||[]).filter(r=>r.owner===owner&&r.regionId===regionId).sort((a,b)=>((b.arrivalYear??b.year)*12+(b.arrivalMonth??b.month))-((a.arrivalYear??a.year)*12+(a.arrivalMonth??a.month)));
+ const reports=(s.militaryRecon||[]).filter(r=>r.owner===owner&&r.regionId===regionId&&intelligenceAge(s,r)!=null)
+  .sort((a,b)=>observedAt(b)-observedAt(a)||arrivalIndex(b)-arrivalIndex(a));
  return reports.map(report=>{
-  const age=Math.max(0,turn(s)-observedAt(report));
+  const age=intelligenceAge(s,report);
   // Armies can move between monthly observations. Only a separately sourced
   // report from the same observed month can verify or contradict this one.
   const peers=reports.filter(r=>r!==report&&r.source!==report.source&&observedAt(r)===observedAt(report)&&r.min!=null&&report.min!=null);
@@ -44,14 +44,15 @@ export function assessment(s,armyId,regionId,plan=null){
  const unit=army(s,armyId),target=region(s,regionId);
  if(!unit||!target||unit.owner!==s.player)return null;
  const reports=reconReports(s,unit.owner,regionId),report=reports[0]||null;
- const sighting=Object.values(s.knowledge?.[unit.owner]?.[target.owner]?.sightings||{}).find(x=>x.region===regionId);
+ const sighting=Object.values(s.knowledge?.[unit.owner]?.[target.owner]?.sightings||{}).filter(x=>x.region===regionId&&intelligenceAge(s,x)!=null)
+  .sort((a,b)=>observedAt(b)-observedAt(a))[0];
  const confidence=report?.confidence||(sighting?'rumor':'unknown'),faction=s.factions[unit.owner],food=faction.food;
  const budget=s.grandMap?nationalBudget(s,unit.owner):null;
  const fortReport=reports.find(item=>item.defensive?.fort!=null)||null;
  const localSite=region(s,unit.region),localSupply=armySupply(s,unit),isolated=!!(s.grandMap&&encircled(s,unit));
  const reinforcementProjectedLoss=!unit.move?.sea&&localSupply<.5?Math.max(1,Math.round((unit.men+3000)*(isolated?.06:.02))):0;
  return {friendly:unit.men,morale:unit.morale,commander:[...unit.commander],doctrineAttack:activeEffects(s,unit.owner).combatAttack||0,terrain:target.terrain,fort:fortReport?.defensive.fort??null,fortReport,
-  regionId,owner:target.owner,report,sighting:sighting?{year:sighting.year,month:sighting.month,region:sighting.region}:null,
+  regionId,owner:target.owner,report,sighting:sighting?{year:sighting.observationYear??sighting.year,month:sighting.observationMonth??sighting.month,region:sighting.region,age:intelligenceAge(s,sighting)}:null,
   risk:!report||!['confirmed','highly credible'].includes(confidence)?'high uncertainty':report.max>unit.men?'high':'uncertain',
   food,campaignBudget:budget?{treasury:faction.treasury,unpaidMonths:faction.unpaidMonths||0,food,treasuryNet:budget.projectedNet,foodNet:budget.foodNet}:null,
   // Keep the local route factor separate from national food. The combat

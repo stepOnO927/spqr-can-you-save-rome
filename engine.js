@@ -1,4 +1,4 @@
-import {campaignMonthsBetween} from './campaign-calendar.js';
+import {campaignMonthsBetween,intelligenceAge,observationIndex} from './campaign-calendar.js';
 import {fundCivicRelief,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
 import {moraleAfterLoss,DESERTION_MONTH,DESERTION_PERCENT} from './morale.js';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
@@ -792,18 +792,17 @@ function rebelsBlockWarFront(s,owner,unit){
 // AI uses its own reports and approximate sightings, never the real enemy roster.
 // After two years, a numerical report fades gradually toward an uncertain prior.
 export function estimatedStrength(s,observer,target){
- const k=s.knowledge?.[observer]?.[target],now=s.year*12+s.month,age=x=>now-((x.observationYear??x.year)*12+(x.observationMonth??x.month));
+ const k=s.knowledge?.[observer]?.[target],age=x=>intelligenceAge(s,x)??NaN;
  const sightings=Object.values(k?.sightings||{}).filter(x=>age(x)>=0&&age(x)<=24).length,prior=4000+Math.min(5,sightings)*1000;
  const latest=(k?.reports||[]).filter(x=>x.kind==='strength'&&Number.isFinite(x.value)&&age(x)>=0).sort((a,b)=>age(a)-age(b))[0];
  if(!latest)return prior;const weight=Math.max(0,Math.min(1,1-(age(latest)-24)/24));return Math.round(prior+(latest.value-prior)*weight);
 }
 const INDEPENDENT_COMMANDS=new Set(['egypt','numidia','mauretania','armenia','parthia','galatia','bosporus']);
 function freshForeignStrength(s,observer,target){
- const now=s.year*12+s.month;
- return (s.knowledge?.[observer]?.[target]?.reports||[]).filter(report=>report.kind==='strength'&&Number.isFinite(report.value)&&report.confidence!=='rumor'&&report.confidence!=='disputed'&&['envoy','spy'].includes(report.source)).sort((a,b)=>((b.observationYear??b.year)*12+(b.observationMonth??b.month))-((a.observationYear??a.year)*12+(a.observationMonth??a.month))).find(report=>{
-  const observed=(report.observationYear??report.year)*12+(report.observationMonth??report.month),age=now-observed;
-  return Number.isFinite(age)&&age>=0&&age<=12;
- })||null;
+ return (s.knowledge?.[observer]?.[target]?.reports||[]).filter(report=>{
+  const age=intelligenceAge(s,report);
+  return report.kind==='strength'&&Number.isFinite(report.value)&&report.confidence!=='rumor'&&report.confidence!=='disputed'&&['envoy','spy'].includes(report.source)&&age!=null&&age<=12;
+ }).sort((a,b)=>observationIndex(b)-observationIndex(a))[0]||null;
 }
 function independentNeighbors(s,owner,owned){
  const ids=new Set();
@@ -857,7 +856,7 @@ export function aiEmergencyRelease(s,owner){
     const a=field.find(unit=>unit.id===choice.id),r=region(s,a.region);
     if(a.aiGarrisonRegion||a.stance==='hold'||a.characterId||current(a.lastStrategicRetreat)||current(a.lastSiegeCapture))return false;
     if(['roma','cisalpine',owner].includes(r.id)||r.loyalty<45||junctions.has(r.id))return false;
-    if(s.militaryAlerts?.some(e=>e.owner===owner&&e.regionId===r.id&&elapsed(e)<=1))return false;
+    if(s.militaryAlerts?.some(e=>e.owner===owner&&e.regionId===r.id&&(intelligenceAge(s,e)??Infinity)<=1))return false;
     if(s.battles?.some(b=>current(b)&&b.region===r.id))return false;
     return !adjacent(r.id,s).some(edge=>isWar(s,owner,region(s,edge.to)?.owner));
   });
@@ -870,7 +869,7 @@ export function aiEmergencyRelease(s,owner){
 export function aiTurn(s,owner){
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);
   if(!owned.length)return;
-  const alert=(s.militaryAlerts||[]).find(a=>a.owner===owner&&a.year*12+a.month>=s.year*12+s.month-1&&region(s,a.regionId)?.owner===owner);
+  const alert=(s.militaryAlerts||[]).find(a=>a.owner===owner&&(intelligenceAge(s,a)??Infinity)<=1&&region(s,a.regionId)?.owner===owner);
   const willingToRisk=(report,men)=>['scouts','probe'].includes(report?.source)&&report.age<=3&&report.min==null&&f.treasury<30&&men>=5000;
   const newlyRecruited=new Set(),recruitHere=(regionId,garrison=false)=>{if(garrison&&f.food+6*(nationalBudget(s,owner).foodNet-3)<12)return false;const before=s.armies.length;if(!recruit(s,regionId,owner))return false;const unit=s.armies[before];newlyRecruited.add(unit.id);if(garrison)unit.aiGarrisonRegion=regionId;return true};
   const raiseAt=regionId=>{
@@ -1172,12 +1171,11 @@ export function aiTurn(s,owner){
   const reportedThreat=Math.max(0,...s.wars.filter(w=>w.includes(owner)).map(w=>estimatedStrength(s,owner,w.find(id=>id!==owner))));
   const routineForceNeed=enemies.length>0&&fieldStrength<Math.max(6000,reportedThreat*1.25);
   const warBudget=nationalBudget(s,owner);
-  const now=s.year*12+s.month;
   const actionableReportedThreat=Math.max(0,...s.wars.filter(w=>w.includes(owner)).map(w=>{
     const enemy=w.find(id=>id!==owner);
-    const latest=(s.knowledge?.[owner]?.[enemy]?.reports||[]).filter(report=>report.kind==='strength'&&Number.isFinite(report.value)&&Number.isFinite((report.observationYear??report.year)*12+(report.observationMonth??report.month))).sort((a,b)=>((b.observationYear??b.year)*12+(b.observationMonth??b.month))-((a.observationYear??a.year)*12+(a.observationMonth??a.month)))[0];
-    const observed=(latest?.observationYear??latest?.year)*12+(latest?.observationMonth??latest?.month);
-    return latest&&latest.confidence!=='rumor'&&latest.confidence!=='disputed'&&['spy','envoy','official','exchange'].includes(latest.source)&&now-observed>=0&&now-observed<=24?estimatedStrength(s,owner,enemy):0;
+    const latest=(s.knowledge?.[owner]?.[enemy]?.reports||[]).filter(report=>report.kind==='strength'&&Number.isFinite(report.value)&&intelligenceAge(s,report)!=null)
+     .sort((a,b)=>observationIndex(b)-observationIndex(a))[0];
+    return latest&&latest.confidence!=='rumor'&&latest.confidence!=='disputed'&&['spy','envoy','official','exchange'].includes(latest.source)&&intelligenceAge(s,latest)<=24?estimatedStrength(s,owner,enemy):0;
   }));
   const sustainableReplacement=actionableReportedThreat>0&&fieldStrength<Math.min(18000,actionableReportedThreat*.7)&&warBudget.projectedNet>=0&&f.food+6*(warBudget.foodNet-3)>=12;
   const uncoveredFront=s.grandMap&&s.month%4===0&&f.treasury>65&&warBudget.projectedNet>=3&&f.food+6*(warBudget.foodNet-3)>=12?uncoveredLandWarFront(s,owner,owned):null;
@@ -1336,7 +1334,7 @@ export function tick(s){
   endExtinctRebelWars(s);
   observeArmies(s);
   for(const owner of Object.keys(s.factions).filter(id=>id!==s.player))aiTurn(s,owner);
-  s.militaryAlerts=(s.militaryAlerts||[]).filter(a=>a.year*12+a.month>=s.year*12+s.month);
+  s.militaryAlerts=(s.militaryAlerts||[]).filter(a=>intelligenceAge(s,a)===0);
   if(!s.campaignOutcome&&!s.civilWarOutcome&&isWar(s,'caesar','senate'))for(const faction of ['caesar','senate'].includes(s.player)?[s.player,s.player==='caesar'?'senate':'caesar']:['caesar','senate']){
     const outcome=militaryResult(s,faction);if(outcome&&setCampaignOutcome(s,outcome)){
       concludePeace(s,'caesar','senate');

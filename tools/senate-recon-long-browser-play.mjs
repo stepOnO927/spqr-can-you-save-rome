@@ -11,12 +11,22 @@ const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],m
 page.setDefaultTimeout(30000);
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
-const advance=async()=>{
+const continueWar=async()=>{
+ const decline=page.locator('#settlement-decline');
+ if(await decline.isVisible()){
+  const date=await page.locator('#turn-date').innerText();
+  await decline.click();
+  await decline.waitFor({state:'hidden'});
+  decisions.push({date,action:'decline-settlement'});
+ }
  if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
+};
+const advance=async()=>{
+ await continueWar();
  const before=await page.locator('#turn-date').innerText();
  await page.locator('#advance').click();
  await page.waitForFunction(previous=>document.querySelector('#turn-date')?.innerText!==previous,before);
- if(await page.locator('#victory-continue').isVisible())await page.locator('#victory-continue').click();
+ await continueWar();
 };
 const order=async(army,target)=>{
  await page.locator(`[data-army="${army}"]`).first().evaluate(element=>element.click());
