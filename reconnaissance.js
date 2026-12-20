@@ -1,3 +1,4 @@
+import {moraleAfterLoss} from './morale.js';
 import {adjacent, army, region, isWar, nationalBudget} from './engine.js';
 import {activeEffects} from './development.js?v=20261213';
 import {recordEvent} from './campaign-reports.js?v=20261213';
@@ -74,7 +75,7 @@ export function probePositions(s,armyId,regionId,actor=s.player){
  s.factions[unit.owner].food-=3;
  const enemy=s.armies.filter(a=>a.region===regionId&&a.owner!==unit.owner&&!a.move&&a.men>0),count=enemy.reduce((n,a)=>n+a.men,0);
  const bonus=scoutBonus(s,unit.owner),observed=draw(s)<(count?.72+bonus:.32+bonus),enemyDetected=count>0&&draw(s)<.55,loss=Math.min(unit.men-1,Math.round((count?unit.men*.012:unit.men*.003)*draw(s)));
- unit.men-=Math.max(0,loss);unit.morale=Math.max(20,unit.morale-(loss>0?2:0));
+ unit.men-=Math.max(0,loss);unit.morale=moraleAfterLoss(unit.morale,(loss>0?2:0),20);
  if(enemyDetected)(s.militaryAlerts||=[]).push({owner:target.owner,regionId,observedFrom:unit.region,year:s.year,month:s.month});
  // A probe is limited contact, not a full battle or free movement.
  unit.reconPending={regionId,remaining:1,kind:'probe'};

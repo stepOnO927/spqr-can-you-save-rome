@@ -1,3 +1,4 @@
+import {moraleAfterLoss} from './morale.js';
 import {GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {accessibleFleet,fleetCapacity,transportCrewReady,isPortBlockaded} from './naval.js?v=20261213';
 import {activeEffects,localBuildingEffects} from './development.js?v=20261213';
@@ -103,16 +104,16 @@ export function advanceOperationalState(s){if(!s.grandMap)return;for(const unit 
   // Naval combat, fleet stores and national food already resolve at sea.
   // Do not apply land-route isolation losses to a unit still on its convoy.
   if(unit.move?.sea)continue;
-  if(supply<.5){unit.men=Math.max(0,unit.men-Math.max(1,Math.round(unit.men*(unit.encircled?.06:.02))));unit.morale=Math.max(15,unit.morale-(unit.encircled?5:2))}
+  if(supply<.5){unit.men=Math.max(0,unit.men-Math.max(1,Math.round(unit.men*(unit.encircled?.06:.02))));unit.morale=moraleAfterLoss(unit.morale,(unit.encircled?5:2),15)}
  }}
 export function holdPosition(s,armyId){const unit=s.armies.find(a=>a.id===armyId);if(!s.grandMap||!unit||unit.owner!==s.player||unit.move||unit.siege)return {ok:false,reason:'unavailable'};if(unit.stance==='hold')return {ok:true};unit.stance='hold';unit.prepared=0;return {ok:true}}
 export function strategicRetreat(s,armyId,to,actor=s.player){
  const unit=s.armies.find(a=>a.id===armyId),target=s.regions.find(r=>r.id===to);
  if(!s.grandMap||!unit||unit.owner!==actor||unit.men<=0||unit.move||unit.siege||!target||target.owner!==unit.owner||!grandAdjacent(unit.region).some(e=>e.to===to&&!e.sea))return {ok:false,reason:'route'};
  if(unit.lastStrategicRetreat?.year===s.year&&unit.lastStrategicRetreat.month===s.month)return {ok:false,reason:'already-retreated'};
- const stillCutOff=encircled(s,{...unit,region:to}),moraleCost=stillCutOff?8:4;
- unit.region=to;unit.stance=null;unit.prepared=0;unit.morale=Math.max(15,unit.morale-moraleCost);
+ const stillCutOff=encircled(s,{...unit,region:to}),priorMorale=unit.morale;
+ unit.region=to;unit.stance=null;unit.prepared=0;unit.morale=moraleAfterLoss(priorMorale,stillCutOff?8:4,15);
  unit.lastStrategicRetreat={year:s.year,month:s.month};
- return {ok:true,moraleCost,stillCutOff};
+ return {ok:true,moraleCost:priorMorale-unit.morale,stillCutOff};
 }
 export function flankFactor(s,attacker,target){if(!s.grandMap||!attacker.coordinated||!grandAdjacent(attacker.region).some(e=>e.to===target.id&&!e.sea))return 1;const directions=new Set(s.armies.filter(a=>a.owner===attacker.owner&&a.id!==attacker.id&&a.region!==attacker.region&&a.men>=1000&&!a.move&&armySupply(s,a)>=.5&&grandAdjacent(a.region).some(e=>e.to===target.id&&!e.sea)).map(a=>a.region));return 1+Math.min(.12,directions.size*.06)}

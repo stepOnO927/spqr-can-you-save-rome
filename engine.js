@@ -1,3 +1,4 @@
+import {moraleAfterLoss} from './morale.js';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
 import {initializeGovernments,advanceGovernments,deriveGovernment} from './governance.js?v=20261213';
 import {REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './data.js?v=20261213';
@@ -538,8 +539,8 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   recordBattle(s,report,attacker,defender);
   const previousOwner=target.owner;
   for(let i=0;i<attackers.length;i++)attackers[i].men-=attackerLosses[i];for(let i=0;i<defenders.length;i++)defenders[i].men-=defenderLosses[i];for(const unit of [...attackers,...defenders]){const person=s.world.characters[unit.characterId];if(person?.alive)person.battlesCommanded=(Number.isFinite(person.battlesCommanded)?person.battlesCommanded:0)+1;battlefieldWound(s,unit)}
-  for(const unit of attackers)unit.morale=Math.min(100,Math.max(20,unit.morale+(attackerWins?7:-16)));
-  for(const unit of defenders)unit.morale=Math.min(100,Math.max(20,unit.morale+(attackerWins?-16:7)));
+  for(const unit of attackers)unit.morale=attackerWins?Math.min(100,unit.morale+7):moraleAfterLoss(unit.morale,16,20);
+  for(const unit of defenders)unit.morale=attackerWins?moraleAfterLoss(unit.morale,16,20):Math.min(100,unit.morale+7);
   if(meeting){
     // The armies met while marching in opposite directions. Both return to
     // their starting theaters; neither receives a free occupation.
@@ -593,6 +594,17 @@ function arrive(s,a){
   }
 }
 
+// Naval payroll and maintenance settle after the land budget. Check debt
+// once after both, before supply attrition, training and land combat.
+function settleArrears(s){
+  for(const [id,f] of Object.entries(s.factions)){
+    if(f.treasury>=0)continue;
+    f.stability=Math.max(0,f.stability-3);
+    for(const unit of s.armies)if(unit.owner===id&&unit.men>0)
+      unit.morale=moraleAfterLoss(unit.morale,4,20);
+  }
+}
+
 function economy(s){
   for(const [id,f] of Object.entries(s.factions)){
     const owned=s.regions.filter(r=>r.owner===id),effects=id==='rebels'?{}:activeEffects(s,id);
@@ -608,7 +620,6 @@ function economy(s){
     f.stability=Math.max(0,Math.min(100,f.stability+budget.stability));
     f.legitimacy=Math.max(0,Math.min(100,f.legitimacy+budget.legitimacy));
     f.manpower+=budget.manpowerNet;
-    if(f.treasury<0){f.stability=Math.max(0,f.stability-3);s.armies.filter(a=>a.owner===id).forEach(a=>a.morale=Math.max(20,a.morale-4))}
     if(shortage){f.stability=Math.max(0,f.stability-shortage);s.armies.filter(a=>a.owner===id&&a.men>0).forEach(a=>a.men=Math.max(0,a.men-Math.max(1,Math.round(a.men*(shortage===3?.04:shortage===2?.02:.01)))))}
     f.treasury=Math.max(-100,Math.round(f.treasury));
     f.foodCapacity=budget.foodCapacity;
@@ -1250,7 +1261,7 @@ export function tick(s){
   s.month++;if(s.month>12){s.month=1;s.year++;if(s.year===0)s.year=1}
   refreshReportConfidence(s);
   advanceRecon(s);advanceFigures(s,(en,zh)=>log(s,en,zh));
-  advanceOffices(s);advanceDevelopment(s,(en,zh)=>log(s,en,zh));advanceReligion(s);economy(s);removeDepletedArmies(s,'food');advanceNaval(s,log);seasonalWaterStress(s);advanceOperationalState(s);removeDepletedArmies(s,'supply');
+  advanceOffices(s);advanceDevelopment(s,(en,zh)=>log(s,en,zh));advanceReligion(s);economy(s);removeDepletedArmies(s,'food');advanceNaval(s,log);settleArrears(s);seasonalWaterStress(s);advanceOperationalState(s);removeDepletedArmies(s,'supply');
   const grainDemands=isolatedGrainDemands(s);
   for(const unit of s.armies.filter(a=>a.trainingRemaining>0)){unit.trainingRemaining--;if(unit.trainingRemaining===0&&unit.men>0){const veteran=unit.experience>=5;unit.experience=Math.min(5,unit.experience+1);unit.morale=Math.min(100,unit.morale+4);if(unit.owner===s.player)log(s,veteran?`${unit.name[0]} completed rest and drill.`:`${unit.name[0]} completed field training.`,veteran?`${unit.name[1]}完成休整训练。`:`${unit.name[1]}完成野战训练。`)}}
   const intercepted=new Set();

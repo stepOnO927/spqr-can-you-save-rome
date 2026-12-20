@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Arrears and morale.** [Monthly settlement, cross-system morale floors and 12 mobilization reruns](docs/arrears-morale-audit.md). Prolonged insolvency at zero stability remains a balance concern.
+
 - **Estate policy.** [Agricultural source review and paid migration regression](docs/estate-mobility-audit.md) covers three agricultural passages and repairs the restrictive policy below the migration cap. Long-war value and player access to the external pages remain open.
 
 - **Circus pace and contact.** Rivals now accelerate by distance along each lane and brake for bends. Sustained contact counts as one hit until separation. Before this change a 165-speed controller won all eight of its trials. In `node tools/race-balance.mjs` the same controller places second in normal races and fifth at festivals across both tracks and both frame rates. The full-speed controller wins both classes. The 24 scripted runs and a Chrome finish (16.20 s versus 20.93 s for the nearest rival) measure automated driving only. Human keyboard and touch difficulty remain open.

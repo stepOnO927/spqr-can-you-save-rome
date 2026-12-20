@@ -1,3 +1,4 @@
+import {arrearsNotice} from './morale.js';
 import {nationalBudget} from './national-budget.js?v=20261215b';
 import {expensesThisMonth} from './expense-ledger.js?v=20261213';
 import {fleetUpkeepDue} from './naval.js?v=20261213';
@@ -50,7 +51,7 @@ export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=nul
  const foodStores=s.factions[s.player].food,runway=b.foodNet<0&&foodStores>=0?Math.floor(foodStores/-b.foodNet)+1:null;
  const treasury=s.factions[s.player].treasury,cashRunway=b.projectedNet<0&&treasury>=0?Math.floor(treasury/-b.projectedNet)+1:null;
  const cashWarning=treasury<0
-  ?`<p class="budget-runway">${zh?'国库已经低于零；若月末结算后仍负债，国家稳定度每月另受3点惩罚、所有军队士气每月−4（最低20），即使当地补给充足也一样。':'Treasury is already below zero. If it remains negative at monthly settlement, national stability takes a 3-point penalty and every army loses 4 morale (floor 20), even with full local supply.'}</p>`
+  ?`<p class="budget-runway">${arrearsNotice(zh)}</p>`
   :cashRunway===null?'':`<p class="budget-runway">${zh?`若目前的每月收支不变，国库约${cashRunway}个月后会低于零；一次性支出、贸易、战事与领土变化可能使时间提前或推后。`:`At the current monthly rate, treasury may fall below zero in about ${cashRunway} month${cashRunway===1?'':'s'}; one-time spending, trade, war and territorial changes can move this date.`}</p>`;
  const fleetOptions=(s.naval?.fleets||[]).filter(f=>f.owner===s.player&&f.port&&s.regions.some(r=>r.id===f.port&&r.owner===s.player)&&!f.order&&!f.reserve&&!f.mobilizing&&f.hull>0&&(f.ships.light||f.ships.trireme||f.ships.quadrireme||f.ships.quinquereme)).map(f=>({name:esc(f.name?.[zh?1:0]||f.id),current:fleetUpkeepDue(f),reserved:fleetUpkeepDue({...f,reserve:true})})).filter(f=>f.current-f.reserved>=2).sort((a,b)=>(b.current-b.reserved)-(a.current-a.reserved));
  const candidate=fleetOptions[0],showFleetOption=!s.achievementState?.finalized&&b.projectedNet<0&&(treasury<0||cashRunway<=6)&&candidate;

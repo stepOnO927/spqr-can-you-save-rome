@@ -39,8 +39,29 @@ try{
   await headerClick('#save');
   const savedMorale=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).armies.find(unit=>unit.id==='xiii').morale);
   assert.equal(savedMorale,100);
+  const before=await page.evaluate(()=>{
+   const key='spqr-save-1',saved=JSON.parse(localStorage.getItem(key));
+   saved.wars=[];
+   saved.factions.caesar.treasury=-100;
+   saved.armies.find(unit=>unit.id==='xiii').morale=10;
+   localStorage.setItem(key,JSON.stringify(saved));
+   return saved.month;
+  });
+  await headerClick('#load');
+  await page.locator('#advance').click();
+  await page.locator('[data-army="xiii"]').first().evaluate(element=>element.click());
+  const low=Number(await page.locator('#command-detail .detail-grid b').nth(2).innerText());
+  assert.equal(low,10);
+  await headerClick('#save');
+  const after=await page.evaluate(()=>{
+   const saved=JSON.parse(localStorage.getItem('spqr-save-1'));
+   return {month:saved.month,treasury:saved.factions.caesar.treasury,morale:saved.armies.find(unit=>unit.id==='xiii').morale};
+  });
+  assert.notEqual(after.month,before);
+  assert.ok(after.treasury<0);
+  assert.equal(after.morale,low);
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  console.log(JSON.stringify({language,width,morale:Number(morale),savedMorale,errors,missing}));
+  console.log(JSON.stringify({language,width,morale:Number(morale),savedMorale,after,errors,missing}));
   await page.close();
  }
 }finally{await browser.close()}

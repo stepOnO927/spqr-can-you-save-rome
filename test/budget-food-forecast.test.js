@@ -58,8 +58,8 @@ test('the treasury budget dates debt risk and explains an existing deficit in bo
  assert.match(budgetHtml(state,'en'),new RegExp(`treasury may fall below zero in about ${months} month`));
  assert.match(budgetHtml(state,'zh'),new RegExp(`国库约${months}个月后会低于零`));
  f.treasury=-1;
- assert.match(budgetHtml(state,'en'),/stability takes a 3-point penalty and every army loses 4 morale \(floor 20\), even with full local supply/);
- assert.match(budgetHtml(state,'zh'),/稳定度每月另受3点惩罚、所有军队士气每月−4（最低20），即使当地补给充足/);
+ assert.match(budgetHtml(state,'en'),/after naval settlement.*stability falls by 3.*up to 4 morale.*Lower morale stays unchanged/);
+ assert.match(budgetHtml(state,'zh'),/海军结算后仍负债.*稳定度另减 3.*最多 4 点士气.*已低于 20 的部队保持原值/);
  assert.doesNotMatch(budgetHtml(state,'en'),/treasury may fall below zero in about/);
  f.treasury=28;
  state.armies.forEach(a=>{if(a.owner==='caesar')a.men=0});
