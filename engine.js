@@ -1,4 +1,5 @@
-import {fundCivicRelief} from './civic-relief.js';
+import {campaignMonthsBetween} from './campaign-calendar.js';
+import {fundCivicRelief,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
 import {moraleAfterLoss,DESERTION_MONTH,DESERTION_PERCENT} from './morale.js';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
 import {initializeGovernments,advanceGovernments,deriveGovernment} from './governance.js?v=20261213';
@@ -834,6 +835,38 @@ function independentPosture(s,owner,owned){
  if(partner){if(relation(s,owner,partner)>=30)diplomacy(s,owner,partner,'alliance');else if(f.treasury>=34)diplomacy(s,owner,partner,'improve');return}
  if(!atWar&&f.treasury>35){const neighbor=neighbors.find(id=>relation(s,owner,id)>=0&&!isAllied(s,owner,id));if(neighbor&&rnd(s)<.2)diplomacy(s,owner,neighbor,'improve')}
 }
+// Use friendly readiness and known territorial control only. A deficit does
+// not justify uncovering a border or abandoning a supply junction.
+export function aiEmergencyRelease(s,owner){
+  const f=s.factions[owner];
+  if(!s.grandMap||!f||owner===s.player||owner==='rebels'||f.treasury>=0||f.stability>=45)return;
+  const elapsed=e=>campaignMonthsBetween(e.year,e.month,s.year,s.month);
+  const last=f.lastEmergencyRelease;
+  if(last&&elapsed(last)<3)return;
+  if(nationalBudget(s,owner).projectedNet>0)return;
+  const choices=emergencyReleasePlan(s,owner)?.options;
+  if(!choices?.length)return;
+  const field=s.armies.filter(a=>a.owner===owner&&a.men>0);
+  if(field.length<2)return;
+  const total=field.reduce((n,a)=>n+a.men,0);
+  const minimum=Math.max(6000,Math.min(12000,s.regions.filter(r=>r.owner===owner).length*220));
+  const junctions=supplyBottlenecks(s,owner);
+  const current=event=>event?.year===s.year&&event?.month===s.month;
+  const eligible=choices.filter(choice=>{
+    if(choice.saving<=0||total-choice.released<minimum)return false;
+    const a=field.find(unit=>unit.id===choice.id),r=region(s,a.region);
+    if(a.aiGarrisonRegion||a.stance==='hold'||a.characterId||current(a.lastStrategicRetreat)||current(a.lastSiegeCapture))return false;
+    if(['roma','cisalpine',owner].includes(r.id)||r.loyalty<45||junctions.has(r.id))return false;
+    if(s.militaryAlerts?.some(e=>e.owner===owner&&e.regionId===r.id&&elapsed(e)<=1))return false;
+    if(s.battles?.some(b=>current(b)&&b.region===r.id))return false;
+    return !adjacent(r.id,s).some(edge=>isWar(s,owner,region(s,edge.to)?.owner));
+  });
+  // Prefer a small cut that actually returns the budget to surplus.
+  const best=eligible.sort((a,b)=>Number(b.net>0)-Number(a.net>0)||
+    (a.net>0?a.released-b.released:b.saving-a.saving)||b.remaining-a.remaining)[0];
+  if(best)return emergencyRelease(s,best.id,owner);
+}
+
 export function aiTurn(s,owner){
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);
   if(!owned.length)return;
@@ -854,6 +887,7 @@ export function aiTurn(s,owner){
   // garrison and reinforcement decisions for which the player can use it.
   if(owner==='caesar'&&f.treasury<24&&nationalBudget(s,owner).projectedNet<0)seizeAerarium(s,owner);
   if(owner!=='rebels'&&f.treasury<30&&nationalBudget(s,owner).projectedNet<0)collectWarContributions(s,owner);
+  aiEmergencyRelease(s,owner);
   if(s.grandMap&&owner!=='rebels'&&!s.wars.some(w=>w.includes(owner))&&f.treasury<80&&nationalBudget(s,owner).projectedNet<0){
     const field=s.armies.filter(a=>a.owner===owner&&a.men>0),men=field.reduce((total,a)=>total+a.men,0);
     const floor=Math.max(6000,Math.min(12000,owned.length*220));
