@@ -1,3 +1,4 @@
+import {leadFirst,distributeLosses} from './field-forces.js';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 import {advanceLegend} from './legend.js?v=world-main-merge-1';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=world-main-merge-1';
@@ -835,42 +836,75 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
  }
 }
 
-export function resolveBattle(s,attacker,defender,target){
+function combatStrength(s,attacker,defender,target){
   const terrain={plain:1,hills:1.2,forest:1.12,urban:1.25,desert:1.06}[target.terrain];
   const supplyA=Math.min(1,Math.max(.65,s.factions[attacker.owner].food/20))*Math.min(1,Math.max(.7,(region(s,attacker.region).supply+(buildingModifiers(region(s,attacker.region)).supply||0))*1000/Math.max(1,attacker.men)));
   const supplyD=Math.min(1,Math.max(.65,s.factions[defender.owner].food/20))*Math.min(1,Math.max(.7,(target.supply+(buildingModifiers(target).supply||0))*1000/Math.max(1,defender.men)));
   const stanceD=({defend:1.16,hold:1.09,guard:1.22})[defender.order?.kind]||1;
-  linkCommanders(s);relieveIncapacitatedCommanders(s);const commandA=commandFactor(s,attacker),commandD=commandFactor(s,defender);
+  const commandA=commandFactor(s,attacker),commandD=commandFactor(s,defender);
   let powerA=attacker.men*(.65+attacker.morale/200+attacker.skill*.055+attacker.experience*.025)*supplyA*commandA*(1+(activeModifiers(s,attacker.owner).battle||0)+(buildingModifiers(region(s,attacker.region)).battle||0)*.03);
   let powerD=defender.men*(.65+defender.morale/200+defender.skill*.055+defender.experience*.025)*terrain*(1+target.fort*.12)*supplyD*commandD*stanceD*(1+(activeModifiers(s,defender.owner).battle||0)+(activeModifiers(s,defender.owner).defense||0)+(buildingModifiers(target).battle||0)*.03);
   // IMPERIUM: formation composition, terrain fit, training and commander specialty.
   const formationA=formationCombatFactor(s,attacker,target.terrain,'attack'),formationD=formationCombatFactor(s,defender,target.terrain,'defend');
   const mountedFactor=unit=>1+Math.min(unit.men,unit.mounted||0)/Math.max(1,unit.men)*({plain:1,desert:.8,hills:.3,forest:.2,urban:.1}[target.terrain]||.3);
   powerA*=formationA*mountedFactor(attacker);powerD*=formationD*mountedFactor(defender);
+  return {powerA,powerD,supplyA,supplyD,commandA,commandD,stanceD};
+}
+
+export function resolveBattle(s,attacker,defender,target,attackers=[attacker],defenders=[defender]){
+  linkCommanders(s);relieveIncapacitatedCommanders(s);
+  const lead=combatStrength(s,attacker,defender,target);
+  const {supplyA,supplyD,commandA,commandD,stanceD}=lead;
+  // Each formation contributes its own equipment, commander and local supply.
+  const powerA=attackers.slice(1).reduce((v,a)=>v+combatStrength(s,a,defender,target).powerA,lead.powerA);
+  const powerD=defenders.slice(1).reduce((v,d)=>v+combatStrength(s,attacker,d,target).powerD,lead.powerD);
+  const count=units=>units.reduce((v,a)=>v+a.men,0);
+  const menA=count(attackers),menD=count(defenders);
   const roll=.85+rnd(s)*.3;
   const attackerWins=powerA*roll>powerD;
   if(attacker.characterId)recordLifeEvent(s,attacker.characterId,`${attackerWins?'Won':'Lost'} a battle at ${target.name[0]}.`,`在${target.name[1]}的战斗中${attackerWins?'获胜':'战败'}。`);
   if(defender.characterId)recordLifeEvent(s,defender.characterId,`${attackerWins?'Lost':'Won'} a battle at ${target.name[0]}.`,`在${target.name[1]}的战斗中${attackerWins?'战败':'获胜'}。`);
-  const lossA=Math.min(attacker.men,Math.round(defender.men*(attackerWins?.19:.31)*(powerD/powerA)**.25));
-  const lossD=Math.min(defender.men,Math.round(attacker.men*(attackerWins?.34:.19)*(powerA/powerD)**.25));
+  const lossA=Math.min(menA,Math.round(menD*(attackerWins?.19:.31)*(powerD/powerA)**.25));
+  const lossD=Math.min(menD,Math.round(menA*(attackerWins?.34:.19)*(powerA/powerD)**.25));
   s.nextBattle??=(s.battles?.length||0)+1;
-  const report={id:`battle:${s.nextBattle++}`,year:s.year,month:s.month,region:target.id,attacker:{id:attacker.id,name:[...attacker.name],commander:[...attacker.commander],characterId:attacker.characterId||null,owner:attacker.owner,men:attacker.men,morale:attacker.morale,food:s.factions[attacker.owner].food,power:Math.round(powerA),supply:supplyA,command:commandA},defender:{id:defender.id,name:[...defender.name],commander:[...defender.commander],characterId:defender.characterId||null,owner:defender.owner,men:defender.men,morale:defender.morale,food:s.factions[defender.owner].food,power:Math.round(powerD),supply:supplyD,command:commandD,stance:stanceD},terrain:target.terrain,fort:target.fort,roll,attackerWins,lossA,lossD};
+  const report={id:`battle:${s.nextBattle++}`,year:s.year,month:s.month,region:target.id,attacker:{id:attacker.id,name:[...attacker.name],commander:[...attacker.commander],characterId:attacker.characterId||null,owner:attacker.owner,men:menA,morale:attacker.morale,food:s.factions[attacker.owner].food,power:Math.round(powerA),supply:supplyA,command:commandA},defender:{id:defender.id,name:[...defender.name],commander:[...defender.commander],characterId:defender.characterId||null,owner:defender.owner,men:menD,morale:defender.morale,food:s.factions[defender.owner].food,power:Math.round(powerD),supply:supplyD,command:commandD,stance:stanceD},terrain:target.terrain,fort:target.fort,roll,attackerWins,lossA,lossD};
   (s.battles ||= []).unshift(report);
-  for(const [unit,loss] of [[attacker,lossA],[defender,lossD]]){const before=unit.men;unit.men-=loss;if(unit.mounted)unit.mounted=Math.round(unit.mounted*unit.men/before);const person=s.world.characters[unit.characterId];if(person?.alive)person.battlesCommanded=(Number.isFinite(person.battlesCommanded)?person.battlesCommanded:0)+1}
-  battlefieldWound(s,attacker);battlefieldWound(s,defender);
-  attacker.morale=Math.max(20,attacker.morale+(attackerWins?7:-16));
-  defender.morale=Math.max(20,defender.morale+(attackerWins?-16:7));
+  const settle=(units,loss,won,side)=>{
+    const shares=distributeLosses(units,loss);
+    if(units.length>1)side.units=shares.map(({unit,loss})=>({id:unit.id,men:unit.men,loss}));
+    for(const {unit,loss} of shares){
+      const before=unit.men;
+      unit.men-=loss;
+      if(unit.mounted)unit.mounted=Math.round(unit.mounted*unit.men/before);
+      const person=s.world.characters[unit.characterId];
+      if(person?.alive)person.battlesCommanded=(Number.isFinite(person.battlesCommanded)?person.battlesCommanded:0)+1;
+      battlefieldWound(s,unit);
+      unit.morale=Math.max(20,unit.morale+(won?7:-16));
+      unit.experience=Math.min(5,unit.experience+1);
+    }
+  };
+  settle(attackers,lossA,attackerWins,report.attacker);
+  settle(defenders,lossD,!attackerWins,report.defender);
+  const fallback=owner=>adjacent(target.id).map(e=>region(s,e.to)).find(r=>r.owner===owner)?.id;
   if(attackerWins){
-    defender.region=adjacent(target.id).map(e=>region(s,e.to)).find(r=>r.owner===defender.owner)?.id||target.id;
-    if(defender.region===target.id)defender.men=0;
-    const remaining=s.armies.some(other=>other.id!==attacker.id&&other.id!==defender.id&&other.men>0&&other.region===target.id&&!other.move&&isWar(s,attacker.owner,other.owner));
-    if(!remaining){attacker.region=target.id;if(isWar(s,attacker.owner,target.owner)){transferTerritory(s,target.id,attacker.owner);target.loyalty=38}}
-  } else {
-    attacker.region=adjacent(target.id).map(e=>region(s,e.to)).find(r=>r.owner===attacker.owner)?.id||attacker.region;
+    const retreat=fallback(defender.owner);
+    for(const d of defenders){
+      d.order=null;d.siege=null;
+      if(retreat)d.region=retreat;
+      else {report.dispersed=(report.dispersed||0)+d.men;d.men=0}
+    }
+    const remaining=s.armies.some(other=>other.men>0&&other.region===target.id&&!other.move&&isWar(s,attacker.owner,other.owner));
+    if(!remaining){
+      for(const a of attackers)a.region=target.id;
+      if(isWar(s,attacker.owner,target.owner)){transferTerritory(s,target.id,attacker.owner);target.loyalty=38}
+    }
+  }else{
+    for(const a of attackers){
+      if(region(s,a.region)?.owner!==a.owner)a.region=fallback(a.owner)||a.region;
+    }
   }
-  report.ownerAfter=target.owner;report.attackerRemaining=attacker.men;report.defenderRemaining=defender.men;
-  attacker.move=null;attacker.order=null;defender.order=defender.region===target.id?defender.order:null;attacker.experience=Math.min(5,attacker.experience+1);
-  defender.experience=Math.min(5,defender.experience+1);
+  for(const a of attackers){a.move=null;a.order=null}
+  report.ownerAfter=target.owner;report.attackerRemaining=count(attackers);report.defenderRemaining=count(defenders);
   if(attacker.owner===s.player||defender.owner===s.player){const ownLoss=attacker.owner===s.player?lossA:lossD,ownStart=attacker.owner===s.player?report.attacker.men:report.defender.men,capture=attackerWins&&target.owner===attacker.owner?` ${target.name[0]} is now under ${FACTIONS[target.owner].short[0]} control.`:'',estimate=enemyBattleLossEstimate(report,s.player),enemyEn=estimate?`estimated enemy losses ${estimate.low.toLocaleString()}–${estimate.high.toLocaleString()} (field estimate; exact count unverified)`:'enemy losses could not be estimated',enemyZh=estimate?`敌方伤亡估计${estimate.low.toLocaleString()}—${estimate.high.toLocaleString()}人（战场估算，确数未核实）`:'敌方伤亡无法估计';log(s,`${FACTIONS[attacker.owner].short[0]} ${attackerWins?'won':'lost'} at ${target.name[0]}. Casualties: own ${ownLoss.toLocaleString()}; ${enemyEn}.${capture}${ownLoss>ownStart*.3?' Severe friendly losses.':''}`,`${FACTIONS[attacker.owner].short[1]}在${target.name[1]}${attackerWins?'获胜':'战败'}。己方伤亡：${ownLoss.toLocaleString()}；${enemyZh}。${capture?` ${target.name[1]}现由${FACTIONS[target.owner].short[1]}控制。`:''}${ownLoss>ownStart*.3?' 己方伤亡惨重。':''}`)}
   for(const lost of s.armies.filter(a=>a.men<=0&&a.characterId)){
     const person=s.world.characters[lost.characterId];if(!person||!person.alive)continue;person.location=null;person.missing={origin:target.id,remaining:3,year:s.year,month:s.month};
@@ -880,7 +914,7 @@ export function resolveBattle(s,attacker,defender,target){
   return attackerWins;
 }
 
-function arrive(s,a){
+function arrive(s,a,arrivals=[a]){
   const journey=a.move;
   const target=region(s,a.move.to);
   observeArrival(s,a.owner,target.id);
@@ -898,8 +932,13 @@ function arrive(s,a){
     }return}
     if(a.owner===s.player)log(s,`${a.name[0]} stopped: entry into ${target.name[0]} is no longer permitted.`,`${a.name[1]}停止行军：当前不能进入${target.name[1]}。`);return
   }
-  const enemy=s.armies.find(other=>other.id!==a.id&&other.region===target.id&&other.owner!==a.owner&&isWar(s,a.owner,other.owner)&&!other.move);
-  if(enemy){resolveBattle(s,a,enemy,target);return}
+  const enemies=s.armies.filter(u=>u.men>0&&u.region===target.id&&u.owner!==a.owner&&isWar(s,a.owner,u.owner)&&!u.move).sort(leadFirst);
+  if(enemies.length){
+    const defenders=enemies.filter(u=>u.owner===enemies[0].owner);
+    const attackers=arrivals.filter(u=>u.men>0&&u.owner===a.owner&&u.move?.to===target.id).sort(leadFirst);
+    resolveBattle(s,attackers[0],defenders[0],target,attackers,defenders);
+    return;
+  }
   a.journeyHistory||=[];a.journeyHistory.push({year:s.year,month:s.month,from:a.region,to:target.id,kind:'arrival',km:journey.km||null});a.journeyHistory=a.journeyHistory.slice(-80);
   const siegeWorks=(buildingModifiers(region(s,a.region)).siege||0)+formationSiegeReduction(s,a)+(a.planSiegeWorks||0);
   a.region=target.id;a.move=null;a.order=null;
@@ -1437,11 +1476,19 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceInventions(s);advanceCivilization(s);advanceOffices(s,{autoplayPlayer});economy(s);advanceAgreements(s);advanceMarkets(s);advanceCoalitions(s);advanceCommercialLeagues(s);advanceCulturalLeagues(s);advanceReligion(s);
   const playerCity=localCampaignCity(s);if(playerCity){playerCity.treasury=s.factions[s.player].treasury;playerCity.food=s.factions[s.player].food}
   if(imperiumOn(s))advanceFocuses(s,{autoplayPlayer,log,sendInquiry});advanceReorganizations(s,{log});
-  // Travel and sieges resolve before new AI orders.
-  for(const a of [...s.armies]){
-    if(!s.armies.includes(a))continue;
-    if(a.move){advanceMarchConditions(s,a);if(a.move?.remaining<=0&&!a.move.paused)arrive(s,a)}
-    else if(a.siege&&!a.siege.localEntityId){a.siege.remaining--;if(a.siege.remaining<=0){const r=region(s,a.siege.region),witnessed=a.owner===s.player||r.owner===s.player;transferTerritory(s,r.id,a.owner);r.loyalty=36;a.siege=null;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}}
+  // Complete travel before contact. A delayed or paused legion cannot fight early.
+  const arrivals=[],besieging=[];
+  for(const a of s.armies){
+    if(a.move){
+      advanceMarchConditions(s,a);
+      if(a.move?.remaining<=0&&!a.move.paused&&!a.move.blocked)arrivals.push(a);
+    }else if(a.siege)besieging.push(a);
+  }
+  for(const a of arrivals){
+    if(a.move&&a.men>0&&s.armies.includes(a))arrive(s,a,arrivals);
+  }
+  for(const a of besieging){
+    if(a.men>0&&a.siege&&!a.siege.localEntityId){a.siege.remaining--;if(a.siege.remaining<=0){const r=region(s,a.siege.region),witnessed=a.owner===s.player||r.owner===s.player;transferTerritory(s,r.id,a.owner);r.loyalty=36;a.siege=null;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}}
   }
   advanceTerritories(s);
   advanceLocalCivicEconomy(s);
