@@ -18,6 +18,21 @@ This is a current-state audit of **TERRITORIUM**, **THE FORGOTTEN REALMS**, **MA
 
 `node scripts/audit-territories.mjs` reports 30 main playable theaters and 34 valid routes, with no isolated theater. Seventeen sourced historical polygon features exist, including one broad Roman extent that is intentionally not assigned as an exact theater. The six theater IDs without a sourced historical polygon are `illyricum`, `hanGuanzhong`, `hanHenan`, `hanShu`, `hanHexi`, and `shanshanOasis`. The Han atlas has 94 regions and 124 valid routes; 44 regions have custom geometry anchors and 50 use their region coordinate fallback. These figures measure coverage, not historical correctness.
 
+### Opening geography supplement
+
+Map Lab draws six dashed, unfilled context areas from [context-areas.js](context-areas.js). The audit keeps historical polygons separate. These six now have sketch coverage only. The text below describes the earlier fallback for unmapped areas.
+
+| Theater | Evidence and interpretation |
+|---|---|
+| Illyricum | [Caesar III.9](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/3A*.html) links Issa and Salona in the civil war. Dzino ch. 5 below limits extrapolation. The envelope includes water. |
+| Guanzhong | [Hanshu 28](https://zh.wikisource.org/wiki/漢書/卷028), Three Adjuncts. Yong to Huayin along the Wei. |
+| Henan | Same chapter, Henan commandery. The Luoyang–Xingyang axis excludes most of today's province. |
+| Shu | Same chapter, Shu commandery. Pi and Linqiong constrain the plain around Chengdu. |
+| Hexi | Same chapter, Wuwei, Zhangye, Jiuquan and Dunhuang. Modern names locate corridor sectors only. |
+| Shanshan | [Hanshu 96A](https://zh.wikisource.org/wiki/漢書/卷096上) distinguishes the former name and the royal seat. [Hill's later geographic commentary](https://depts.washington.edu/silkroad/texts/hhshu/notes1.html) suggests Charklik. Miran is a tentative eastern proxy. The northern game point does not identify the capital. |
+
+49 BCE is the scenario reference. The Han catalogue reflects later Western Han geography and cannot establish exact opening-year boundaries. Coordinates are hand-estimated modern locality proxies in longitude, latitude, not surveyed ancient sites. Each cluster uses the convex hull of quarter-degree display boxes. Precision of every edge is low. No simulation rules read these areas.
+
 The Map Lab's `map-lab/territory-facts.js` explicitly calls an unmapped theater a game navigation anchor. A dated source or defensible period-specific reconstruction must precede a new *historical* outline. Illyricum in 49 BCE in particular cannot be given a precise provincial line merely to remove visual whitespace; the scholarly record describes its borders as not strictly defined at that date. See [Dzino, *Illyricum in Roman Politics, 229 BC–AD 68*](https://www.cambridge.org/core/books/abs/illyricum-in-roman-politics-229-bcad-68/construction-of-illyricum-caesar-in-illyricum-and-the-civil-wars-5944-bc/8C06B68D9FE789689625316A7B7A4E5B).
 
 ## Acceptance still open

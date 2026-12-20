@@ -1,3 +1,4 @@
+import {contextById} from '../context-areas.js';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {MATERIALS} from '../inventions.js?v=world-main-merge-1';
 import {TRADITIONS} from '../religious-demographics.js';
@@ -30,7 +31,10 @@ export function renderTerritoryFacts({state, territory, language = 'en', sightin
  const occupier=own?(territory.militaryOccupier?escapeHtml(FACTIONS[territory.militaryOccupier]?.short?.[zh?1:0]||territory.militaryOccupier):(zh?'无':'None')):(zh?'未知':'Unknown');
  const administration=own?({integrated:zh?'已整合':'Integrated',occupied:zh?'军事占领':'Military occupation',administered:zh?'已设行政机构（仍为占领）':'Administered occupation',disputed:zh?'主权争议':'Disputed'}[territory.administrativeStatus]||escapeHtml(territory.administrativeStatus)):(zh?'未知':'Unknown');
  const sources=historicalByRegion.get(territory.id);
- const sourceNote=territory.id==='picenum'
+ const area=contextById.get(territory.id);
+ const sourceNote=area
+  ? escapeHtml((zh?'前49年参考虚线（非疆界） · '+area.zh:'49 BCE dashed guide (approximate, no frontier) · '+area.en)+' · '+area.source)
+  : territory.id==='picenum'
   ? (zh?'凯撒《内战记》I.15记载皮凯努姆各城及阿斯库卢姆；独立战区与其资源是游戏建模，边界未绘制。':'Caesar, Civil Wars I.15, records Picene towns and Asculum. The separate theater and its resources are gameplay abstractions; no Picene border is drawn.')
   : sources?.length
   ? `${zh?'历史轮廓来源':'Historical outline source'}: ${sources.map(ref=>escapeHtml(ref.source||ref.id)+(ref.period?.length===2?` · ${sourceYear(ref.period[0],zh)}${ref.period[0]===ref.period[1]?'':`–${sourceYear(ref.period[1],zh)}`}`:'')).join(zh?'；':'; ')}${zh?'。轮廓是有年代范围的近似参考，不定义精确战区边界或当前控制。':'. The dated outline is approximate and does not define an exact theater boundary or current control.'}`
