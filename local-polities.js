@@ -3,7 +3,7 @@ import {generatedLocalPolities,generatedIndependentVillages,generatedCityHinterl
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus,militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {reportedControl,observeLocalCourtControl} from './control-intelligence.js?v=world-main-merge-1';
-import {localDiscoveryLevel,localRulerKnown,localCourtKnowsPeer,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
+import {autonomousCourtCanPlan,localDiscoveryLevel,localRulerKnown,localCourtKnowsPeer,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
 import {observeOwnBilateralWar} from './treaty-observation.js?v=treaty-observation-1';
@@ -187,8 +187,7 @@ const localCityRelation=(state,a,b)=>state.relations?.[[a,b].sort().join(':')]??
 // Historical courts keep their attested identity, while opening difficulty
 // supplies only simulated population, resources and decision skill. Old saves
 // without that profile retain their previous behavior.
-export const autonomousCourtCanPlan=entity=>['city_state','microstate','tribe'].includes(entity.type)&&
-  (entity.procedural||entity.historical)&&Number.isInteger(entity.population)&&Number.isInteger(entity.strategy);
+export {autonomousCourtCanPlan};
 // A court plans with its own dated control report. A courier or shipment still
 // checks the actual controller when it reaches the border.
 const localCityRouteOpen=(state,city,peer,planning=false)=>{

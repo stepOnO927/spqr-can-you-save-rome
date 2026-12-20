@@ -2,6 +2,9 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 
 export const LOCAL_DISCOVERY_LEVELS=Object.freeze({unknown:0,geographic:1,contacted:2,identified:3,surveyed:4,documented:5});
 
+export const autonomousCourtCanPlan=entity=>['city_state','microstate','tribe'].includes(entity?.type)&&
+ (entity.procedural||entity.historical)&&Number.isInteger(entity.population)&&Number.isInteger(entity.strategy);
+
 export function localDiscoveryLevel(state,viewer,id){
  return state.localDiscovery?.[viewer]?.[id]?.level??LOCAL_DISCOVERY_LEVELS.unknown;
 }
@@ -26,8 +29,7 @@ export function localRulerKnown(state,viewer,entity){
 
 export function recordLocalDiscovery(state,viewer,id,level,source){
  const localViewer=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===viewer);
- const independentCourt=localViewer&&['city_state','microstate','tribe'].includes(localViewer.type)&&
-  (localViewer.procedural||localViewer.historical)&&Number.isInteger(localViewer.population)&&Number.isInteger(localViewer.strategy);
+ const independentCourt=autonomousCourtCanPlan(localViewer);
  if(!state.factions?.[viewer]&&!independentCourt||!Number.isInteger(level)||level<1||level>5)return false;
  const entity=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id===id);
  if(!entity)return false;
@@ -108,7 +110,11 @@ export function discoverFrontierLocalities(state,viewer){
 
 export function initializeLocalDiscovery(state){
  state.localDiscovery||={};
- for(const viewer of Object.keys(state.localDiscovery))if(!state.factions?.[viewer])delete state.localDiscovery[viewer];
+ // Local courts keep private scout and charter reports without a national
+ // faction entry. A dissolved claimant or removed site has neither identity.
+ const courts=new Set(state.regions.flatMap(region=>region.localEntities||[]).filter(autonomousCourtCanPlan).map(site=>site.id));
+ for(const viewer of Object.keys(state.localDiscovery))
+  if(!Object.hasOwn(state.factions||{},viewer)&&!courts.has(viewer))delete state.localDiscovery[viewer];
  for(const viewer of Object.keys(state.factions||{})){
   state.localDiscovery[viewer]||={};
   discoverFrontierLocalities(state,viewer);

@@ -40,11 +40,16 @@ test('generated city courts autonomously form and fund a three-court league with
   if((openingReports[member]?.[peer]?.level||0)<3)newIntroductions.push([member,peer]);
  }
  assert.ok(newIntroductions.length>0,'the charter made a previously unknown member identifiable');
+ const restored=upgradeSave(JSON.parse(JSON.stringify(state)));
+ for(const [member,peer] of newIntroductions){
+  assert.deepEqual(restored.localDiscovery[member]?.[peer],state.localDiscovery[member][peer],
+   'an autonomous court retains its own charter introductions through a save handoff');
+ }
  assert.deepEqual(state.localDiscovery.caesar,openingReports.caesar,'an outside player receives no private charter roster');
  assert.equal(league.reserve,30,'quarterly dues accumulate up to the charter cap');
  assert.equal(region(state,'anatolia').owner,owner);
  assert.equal(localEntity(state,league.founder).legalSovereign,league.founder);
- assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
+ assert.equal(validPlayableCampaign(restored),true);
 });
 
 test('a player city must discover peers, pays for invitations and can exit its own league',()=>{

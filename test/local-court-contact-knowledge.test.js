@@ -24,6 +24,15 @@ test('a private scout report enables a cross-theater AI food approach after a re
  assert.equal(s.controlKnowledge[city.id].hispaniaN.owner,s.regions.find(region=>region.id==='hispaniaN').owner);
  assert.equal(localCourtKnowsPeer(s,city.id,peer),true);
  assert.equal(localDiscoveryLevel(s,'senate',peer.id),playerKnowledge);
+ // The campaign-to-map handoff reloads after the scout reports, before the
+ // court chooses its trade partner. Preserve this court's report only.
+ const report=structuredClone(s.localDiscovery[city.id][peer.id]);
+ s.localDiscovery['removed-court']={[peer.id]:structuredClone(report)};
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ city=localEntity(s,'massilia');peer=localEntity(s,'generated:hispaniaN');
+ assert.deepEqual(s.localDiscovery[city.id][peer.id],report);
+ assert.equal(s.localDiscovery['removed-court'],undefined);
+ assert.equal(localDiscoveryLevel(s,'senate',peer.id),playerKnowledge);
  city.food=3;s.relations[[city.id,peer.id].sort().join(':')]=30;
  tick(s);
  assert.equal(city.npcPeerTradeOffer?.host,peer.id);
