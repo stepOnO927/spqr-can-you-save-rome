@@ -102,8 +102,28 @@ export function startRace(canvas,hud,driver,onFinish,festival=false,raceColor='g
     if(p.progress>=3*TAU)p.finished=elapsed;
     if(p.durability===0)p.retired=true;
    }
-  for(let i=1;i<racers.length;i++){const a=racers[i];if(a.finished)continue;const pace=[0,.50,.55,.60,.54][i]*(festival?1.2:1)*(1+Math.sin(elapsed*.7+i)*.045);a.progress+=pace*dt;a.x=cx+(rx+(i-2)*13)*Math.cos(a.progress);a.y=cy+(ry+(i-2)*9)*Math.sin(a.progress);a.heading=Math.atan2((ry+(i-2)*9)*Math.cos(a.progress),-(rx+(i-2)*13)*Math.sin(a.progress));if(a.progress>=3*TAU)a.finished=elapsed}
-  for(let i=1;i<racers.length;i++){const a=racers[i],distance=Math.hypot(p.x-a.x,p.y-a.y);if(!a.finished&&!p.finished&&!p.retired&&distance<20&&elapsed-p.lastCollision>.75){p.lastCollision=elapsed;p.speed*=.8;p.durability=Math.max(0,p.durability-8);p.favor=Math.max(0,p.favor-8);p.cleanLap=false;p.x+=distance?(p.x-a.x)/distance*13:13;p.y+=distance?(p.y-a.y)/distance*13:0;a.progress-=.015}}
+  for(let i=1;i<racers.length;i++){
+   const a=racers[i];
+   if(a.finished)continue;
+   const xRadius=rx+(i-2)*13,yRadius=ry+(i-2)*9;
+   // The length of an angular step varies around an ellipse. Use the
+   // tangent for distance and anticipate the curvature of the next turn.
+   const tangent=t=>Math.hypot(xRadius*Math.sin(t),yRadius*Math.cos(t));
+   const ahead=tangent(a.progress+.28);
+   const bendRadius=ahead**3/(xRadius*yRadius);
+   const pace=(festival?[0,197,228,266,253]:[0,140,173,211,190])[i];
+   const target=Math.min(pace*(1+.025*Math.sin(elapsed*.7+i)),bendRadius*(festival?3:2.65));
+   a.speed+=Math.max(-240*dt,Math.min(180*dt,target-a.speed));
+   const distance=a.speed*dt;
+   a.progress+=distance/tangent(a.progress+.5*distance/tangent(a.progress));
+   a.x=cx+xRadius*Math.cos(a.progress);
+   a.y=cy+yRadius*Math.sin(a.progress);
+   a.heading=Math.atan2(yRadius*Math.cos(a.progress),-xRadius*Math.sin(a.progress));
+   if(a.progress>=3*TAU)a.finished=elapsed;
+  }
+  for(let i=1;i<racers.length;i++){const a=racers[i],distance=Math.hypot(p.x-a.x,p.y-a.y);
+   if(distance>38)a.contact=false;
+   if(!a.contact&&!a.finished&&!p.finished&&!p.retired&&distance<20&&elapsed-p.lastCollision>.75){a.contact=true;p.lastCollision=elapsed;p.speed*=.8;p.durability=Math.max(0,p.durability-8);p.favor=Math.max(0,p.favor-8);p.cleanLap=false;p.x+=distance?(p.x-a.x)/distance*13:13;p.y+=distance?(p.y-a.y)/distance*13:0;a.progress-=.015}}
   if(p.durability===0)p.retired=true;
   const ranked=[...racers].sort((a,b)=>Number(!!a.retired)-Number(!!b.retired)||(a.finished??Infinity)-(b.finished??Infinity)||b.progress-a.progress);
   const place=ranked.indexOf(p)+1;

@@ -3,7 +3,7 @@ import {eagleMark} from './banner-art.js';
 import {PETITIONS,decidePetition,availablePetitions} from './civic.js?v=20261213';
 import {GRAIN_MOTIONS,projectGrainVote,castGrainVote} from './senate-vote.js?v=20261215';
 import {ARTIFACTS} from './museum.js?v=20261213b';
-import {selectableDrivers,raceRivals,startRace,settleRace} from './race.js?v=20261217a';
+import {selectableDrivers,raceRivals,startRace,settleRace} from './race.js?v=20261217b';
 import {availableActivities,resolveActivity} from './activities.js?v=20261213';
 import {harborDossier,beginHarborDossier,corroborateHarborDossier,closeHarborDossier,HARBOR_COSTS} from './intelligence-case.js?v=20261213';
 import {boundaryCase,beginBoundaryCase,corroborateBoundaryCase,closeBoundaryCase,BOUNDARY_COSTS} from './legal-case.js?v=20261213';
