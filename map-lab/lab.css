@@ -244,3 +244,6 @@ body.grand-campaign.atlas-focus .grand-site:is(:hover,:focus-visible):before{con
 .sea-overview .army .counter-text{min-width:18px;margin:0 0 3px -3px;padding:2px 3px}
 .sea-overview .army .counter-text strong{display:none}
 .sea-overview .army .counter-text small{font-size:9px}
+
+/* Offset the river lettering from its georeferenced point on the water. */
+.physical-label-river:is([data-physical-label="loire"],[data-physical-label="allier"]){translate:-64% 0}

@@ -5,7 +5,7 @@ import seaGraticuleFine from '../sea-graticule-fine.js?v=20261213';
 import caspian from '../caspian-sea.js?v=20261213';
 import {realCoastline} from '../coastline.js?v=20261213';
 import rivers from '../mediterranean-rivers.js';
-import {historicalWaterways} from '../historical-hydrography.js';
+import {campaignWaterways} from '../historical-hydrography.js';
 import poRiverDetail from '../po-river-detail.js';
 import centralItalyRivers from '../central-italy-rivers.js?v=20261213';
 import ariminumRivers from '../ariminum-rivers.js?v=20261213';
@@ -24,7 +24,7 @@ import italyContours from './italy-contours.js?v=20261213';
 // surveyed straight canal at local scale. The separately named Rosetta and
 // Damietta branches remain; no ancient channel course is asserted here.
 const coarseWesternDeltaLine=feature=>feature.properties.name===null&&feature.properties.rank===7&&feature.geometry.type==='LineString'&&feature.geometry.coordinates.length===7&&feature.geometry.coordinates[0][0]===30.75488&&feature.geometry.coordinates.at(-1)[0]===29.95825;
-const displayedRivers=historicalWaterways({...rivers,features:rivers.features.filter(feature=>!coarseWesternDeltaLine(feature))});
+const displayedRivers=campaignWaterways({...rivers,features:rivers.features.filter(feature=>!coarseWesternDeltaLine(feature))});
 const coastline=realCoastline(land);
 
 // An approximate alluvial plain between the two mapped Nile branches. The
@@ -86,7 +86,7 @@ export const physicalStyle={
   'elevation-egypt-higher':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:9,maxzoom:9,bounds:[24,28,36,34],attribution:terrainAttribution},
   ...Object.fromEntries(earlyTerrainRegions.map(({id,bounds})=>[`elevation-${id}-early`,{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:8,maxzoom:8,bounds,attribution:terrainAttribution}])),
   historical:{type:'geojson',data:historical},
-  rivers:{type:'geojson',data:displayedRivers,attribution:'Hydrography: Natural Earth 1:10m, public domain'},
+  rivers:{type:'geojson',data:displayedRivers,attribution:'Hydrography: Natural Earth 1:10m, public domain · Allier: IGN BD TOPO® 2026-09-11, Licence Ouverte 2.0'},
   'po-river-detail':{type:'geojson',data:poRiverDetail,attribution:euHydroAttribution},
   'central-italy-rivers':{type:'geojson',data:centralItalyRivers,attribution:euHydroAttribution},
   'ariminum-rivers':{type:'geojson',data:ariminumRivers,attribution:'Modern Marecchia and Savio: OpenStreetMap contributors, ODbL 1.0; adapted river centerlines'},

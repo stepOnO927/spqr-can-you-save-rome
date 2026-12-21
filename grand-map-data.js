@@ -166,7 +166,18 @@ const edgeKey=(a,b)=>[a,b].sort().join(':');
 // Arrian, Anabasis 3.7–8 supplies a parallel for crossing both major
 // rivers between Syria and the approaches to Arbela, not a 49 BCE itinerary.
 const TWO_RIVER_LINKS=new Set([edgeKey('syria','t119'),edgeKey('t115','t119')]);
+// Caesar, Gallic War 7.34–35 and 7.53–56. The Loire and Allier
+// obstruct the eastern approaches to the Gergovia game anchor independently.
+const LOIRE_ALLIER_LINKS=new Set(['t032','t033','t047'].map(id=>edgeKey(id,'t036')));
+const DOUBLE_CROSSINGS=new Set([...TWO_RIVER_LINKS,...LOIRE_ALLIER_LINKS,edgeKey('t040','t034')]);
 const HISTORICAL_RIVER_CROSSINGS=new Map([
+ ...[...LOIRE_ALLIER_LINKS].map(key=>[key,['Loire and Allier','卢瓦尔河与阿列河']]),
+ [edgeKey('t033','t034'),['Loire','卢瓦尔河']],
+ [edgeKey('t045','t046'),['Rhône','罗讷河']],
+ [edgeKey('t045','t050'),['Rhône','罗讷河']],
+ [edgeKey('t047','t050'),['Durance','迪朗斯河']],
+ [edgeKey('t036','t040'),['Garonne–Dordogne lowlands','加龙河—多尔多涅河低地']],
+ [edgeKey('t040','t034'),['Garonne–Dordogne lowlands and Vienne','加龙河—多尔多涅河低地与维埃纳河']],
  // Operational obstacles, not a count of modern channels. In the lower
  // plain the ancient Po and Adige network is treated as one crossing.
  [edgeKey('t004','t002'),['Po','波河']],
@@ -189,6 +200,14 @@ const HISTORICAL_RIVER_CROSSINGS=new Map([
 // via Spoletium is historically uncertain in 49 BCE; this does not depict
 // Vespasian's later tunnel.
 const OPERATIONAL_CORRIDORS={
+ // Schematic approaches. Keep east of the Rhône until the Durance,
+ // and north of the Marne bends on the road out of Lutetia.
+ 't047:t050':{waypoints:[[4.91,45.29],[4.96,45.05],[4.93,44.74],[4.84,44.39],[4.89,44.12],[4.92,43.96]]},
+ 't045:t046':{waypoints:[[4.52,43.764],[4.65,43.748]]},
+ 't037:t038':{waypoints:[[2.56,49.02],[2.87,49.12]]},
+ // Approach Burdigala from the north side of the lower Dordogne.
+ 't036:t040':{waypoints:[[2.63,45.72],[1.92,45.52],[.77,45.19],[-.24,44.98],[-.51,44.89]]},
+ 't034:t040':{waypoints:[[1.27,46.47],[.52,45.66],[-.24,44.98],[-.51,44.89]]},
  // Keep the Ostia approaches on the left bank of the Tiber.
  'roma:t016':{waypoints:[[12.483,41.866],[12.479,41.825],[12.403,41.79],[12.341,41.777]]},
  't016:t017':{waypoints:[[12.341,41.777],[12.403,41.79],[12.479,41.825],[12.515,41.876]]},
@@ -204,7 +223,7 @@ const OPERATIONAL_CORRIDORS={
  }
 };
 export function grandRoutes(){
- const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:OPERATIONAL_CORRIDORS[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&(HISTORICAL_RIVER_CROSSINGS.has(key)||a.tags.includes('river')&&b.tags.includes('river')),...(HISTORICAL_RIVER_CROSSINGS.has(key)?{riverName:HISTORICAL_RIVER_CROSSINGS.get(key),...(TWO_RIVER_LINKS.has(key)?{riverCount:2}:{})}:{}),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(sea&&key===edgeKey('epirus','t073')?{ancientRiverApproach:'Neretva'}:{}),...(sea&&key===edgeKey('t091','t112')?{ancientRiverApproach:'Pelusiac'}:{}),...(sea&&key===edgeKey('t062','t109')?{ancientRiverApproach:'Baetis'}:{}),...(sea&&key===edgeKey('t046','t060')?{ancientRiverApproach:'Fossa Mariana'}:{}),...(sea&&key===edgeKey('narbo','t044')?{ancientRiverApproach:'Atax lagoon'}:{}),...(waypoints.length?{waypoints}:{})}])};
+ const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:OPERATIONAL_CORRIDORS[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&(HISTORICAL_RIVER_CROSSINGS.has(key)||a.tags.includes('river')&&b.tags.includes('river')),...(HISTORICAL_RIVER_CROSSINGS.has(key)?{riverName:HISTORICAL_RIVER_CROSSINGS.get(key),...(DOUBLE_CROSSINGS.has(key)?{riverCount:2}:{})}:{}),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(sea&&key===edgeKey('epirus','t073')?{ancientRiverApproach:'Neretva'}:{}),...(sea&&key===edgeKey('t091','t112')?{ancientRiverApproach:'Pelusiac'}:{}),...(sea&&key===edgeKey('t062','t109')?{ancientRiverApproach:'Baetis'}:{}),...(sea&&key===edgeKey('t046','t060')?{ancientRiverApproach:'Fossa Mariana'}:{}),...(sea&&key===edgeKey('narbo','t044')?{ancientRiverApproach:'Atax lagoon'}:{}),...(waypoints.length?{waypoints}:{})}])};
  for(const sites of Object.values(GRAND_GROUPS)){
   const reached=[sites[0]],remaining=new Set(sites.slice(1));while(remaining.size){let best;for(const a of reached)for(const b of remaining)if(!best||km(a,b)<best.d)best={a,b,d:km(a,b)};add(best.a,best.b);reached.push(best.b);remaining.delete(best.b)}
   for(const a of sites)for(const b of sites.filter(x=>x!==a).sort((x,y)=>km(a,x)-km(a,y)).slice(0,2)){

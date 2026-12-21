@@ -6,6 +6,8 @@ import {newGrandGame} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const scenarios=[
+ {name:'allier',faction:'caesar',army:'xiii',from:'t033',to:'t036',bridgeSite:'t033',english:'Gergovia',chinese:'热尔戈维亚',riverEn:'Loire and Allier',riverZh:'卢瓦尔河与阿列河',without:3,withBridge:2,double:true},
+ {name:'durance',faction:'caesar',army:'xiii',from:'t047',to:'t050',bridgeSite:'t047',english:'Glanum',chinese:'格拉努姆',riverEn:'Durance',riverZh:'迪朗斯河',without:3,withBridge:2},
  {name:'po',faction:'caesar',army:'xiii',from:'t004',to:'t002',bridgeSite:'t002',english:'Mediolanum',chinese:'梅迪奥拉努姆',riverEn:'Po',riverZh:'波河',without:2,withBridge:1},
  {name:'upper-tiber',faction:'senate',army:'italy',from:'t012',to:'t014',bridgeSite:'t012',english:'Spoletium',chinese:'斯波莱提乌姆',riverEn:'Upper Tiber',riverZh:'台伯河上游',without:2,withBridge:1},
  {name:'mesopotamia',faction:'parthia',army:'parthiaarmy',from:'t119',to:'syria',bridgeSite:'t119',english:'Antioch',chinese:'安条克',riverEn:'Tigris and Euphrates',riverZh:'底格里斯河与幼发拉底河',without:5,withBridge:4,double:true},
@@ -37,6 +39,12 @@ try{
   await page.locator('#start-overlay').waitFor({state:'visible',timeout:90000});
   await page.locator('#upload-save-file').setInputFiles({name:`${scenario.name}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(game))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.querySelector('#selection-title')?.textContent==='Save imported');
+  await page.locator('#map-initializing').waitFor({state:'detached',timeout:90000});
+  await page.evaluate(async()=>{
+   const {map}=await import(document.querySelector('script[type="module"]').src);
+   if(!map.getSource('marches'))await map.once('load');
+  });
   await page.locator(`[data-army="${scenario.army}"]`).first().evaluate(element=>element.click());
   await page.locator('#lab-orders select').selectOption(scenario.to);
   const months=scenario.double?scenario.without-bridge:bridge?scenario.withBridge:scenario.without;
@@ -46,7 +54,21 @@ try{
   await page.locator('#language').click();
   assert.ok((await page.locator('.route-breakdown').innerText()).includes(`${scenario.chinese} · ${months}月`));
   assert.ok((await page.locator('.route-breakdown').innerText()).includes(`河道渡口（${scenario.riverZh}）：${scenario.double?'渡河延误 '+(2-bridge)+' 个月':bridge?'已有桥梁，渡河不再延误':'两端建桥可减少最多1个月延误'}`));
+  const lines=async source=>{
+   return page.evaluate(async({source,army})=>{
+    const {map}=await import(document.querySelector('script[type="module"]').src);
+    const layer=map.getSource(source);
+    if(!layer)return false;
+    const data=await layer.getData();
+    const legs=data.features.filter(f=>source==='preview'||f.properties.army===army);
+    return legs.map(f=>f.geometry.coordinates);
+   },{source,army:scenario.army});
+  };
+  const planned=await lines('preview');
+  assert.ok(planned.length,'expected a visible route preview');
+  if(scenario.name==='durance')assert.ok(planned[0].length>2);
   await page.locator('#lab-orders button').click();
+  assert.deepEqual(await lines('marches'),planned,'ordered leg must follow the preview');
   assert.ok((await page.locator('#command-detail').innerText()).includes(scenario.chinese));
   if(scenario.name==='ebro'&&!bridge){
    if(width<700)await page.locator('#mobile-menu').click();
@@ -57,6 +79,33 @@ try{
    await page.locator('#language').click();
    await page.locator('[data-tech-node="bridge-engineering"]').click();
    assert.match(await page.locator('[data-tech-node="bridge-engineering"]').innerText(),/riverside or beside a mapped crossing/);
+  }
+  if(scenario.name==='allier'&&width===1440&&bridge===0){
+   await page.locator('#map-mode').selectOption('terrain');
+   await page.evaluate(async()=>{
+    const {map}=await import(document.querySelector('script[type="module"]').src);
+    map.stop().jumpTo({center:[3.45,46.55],zoom:8.45});
+   });
+   await page.waitForFunction(async()=>{
+    const {map}=await import(document.querySelector('script[type="module"]').src);
+    return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&map.queryRenderedFeatures({layers:['waterways-major']}).some(f=>f.properties.name==='Allier');
+   },null,{timeout:60000});
+   const label=page.locator('.physical-label[data-physical-label="allier"]');
+   assert.equal(await label.innerText(),'埃拉维尔河（阿列河）');
+   assert.ok(await label.isVisible());
+   await page.locator('#language').click();
+   assert.equal(await label.innerText(),'Elaver (Allier)');
+   const curtain=page.locator('#map-charting');
+   if(await curtain.isVisible())assert.match(await curtain.textContent(),/CHARTING/);
+   await curtain.waitFor({state:'hidden'});
+   await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#map')).opacity)>.99);
+   assert.ok(await page.evaluate(async()=>{
+    const {map}=await import(document.querySelector('script[type="module"]').src);
+    const rivers=new Set(map.queryRenderedFeatures({layers:['waterways-major']}).map(feature=>feature.properties.name));
+    return rivers.has('Loire')&&rivers.has('Allier')&&map.queryRenderedFeatures({layers:['march-lines']}).length>0;
+   }),'both rivers and the ordered leg must render together');
+   assert.equal(await page.locator('[data-physical-label="loire"]').innerText(),'Liger (Loire)');
+   if(process.env.SPQR_ALLIER_SCREENSHOT)await page.screenshot({path:process.env.SPQR_ALLIER_SCREENSHOT});
   }
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);

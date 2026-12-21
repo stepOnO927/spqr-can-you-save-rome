@@ -1,3 +1,4 @@
+import allier from './allier-river.js';
 // Natural Earth describes present-day waterways. These named canals were
 // constructed long after the campaign's 49 BCE opening and must not appear
 // as Republican-era rivers or count as possible ancient route crossings.
@@ -16,3 +17,8 @@ export const historicalWaterways=collection=>({
  ...collection,
  features:collection.features.filter(feature=>!isModernCanal(feature))
 });
+
+export function campaignWaterways(collection){
+ const filtered=historicalWaterways(collection);
+ return {...filtered,features:[...filtered.features,allier]};
+}

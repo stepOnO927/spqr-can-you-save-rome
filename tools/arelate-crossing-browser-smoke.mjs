@@ -53,6 +53,8 @@ try{
  await page.setViewportSize({width:1440,height:900});
  await page.locator('#language').click();
  await page.locator('#lab-orders button').click();
+ const active=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getSource('marches')._data.features.filter(f=>f.properties.army==='viii').map(f=>f.properties.mode)});
+ assert.deepEqual(active,modes,'the ordered voyage retains its river and open sea legs');
  let current=await saved();
  assert.equal(current.armies.find(a=>a.id==='viii').move?.to,'t060');
  assert.equal(current.armies.find(a=>a.id==='viii').move?.sea,true);

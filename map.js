@@ -5,7 +5,7 @@ import land from './mediterranean-land.js?v=20261215a';
 import {realCoastline} from './coastline.js?v=20261213';
 import rivers from './rivers.js?v=20261213';
 import detailedRivers from './mediterranean-rivers.js';
-import {historicalWaterways} from './historical-hydrography.js';
+import {campaignWaterways} from './historical-hydrography.js';
 import lakes from './mediterranean-lakes.js';
 import caspian from './caspian-sea.js?v=20261213';
 import historical from './historical-territories.js?v=20261213';
@@ -27,7 +27,7 @@ export const mapPoint=id=>project(grandPoints[id]||locations[id]||[0,0]);
 function rings(geometry){if(geometry.type==='Polygon')return geometry.coordinates;if(geometry.type==='MultiPolygon')return geometry.coordinates.flat();return []}
 function landPath(){return land.features.flatMap(f=>rings(f.geometry)).map(r=>r.map((p,i)=>{const [x,y]=project(p);return `${i?'L':'M'}${x.toFixed(1)} ${y.toFixed(1)}`}).join('')+'Z').join('')}
 function riverPath(collection,rank=Infinity){return collection.features.filter(f=>(f.properties?.rank??0)<=rank).flatMap(f=>f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.type==='MultiLineString'?f.geometry.coordinates:[]).map(line=>line.map((p,i)=>{const [x,y]=project(p);return `${i?'L':'M'}${x.toFixed(1)} ${y.toFixed(1)}`}).join('')).join('')}
-const campaignRivers=historicalWaterways(detailedRivers);
+const campaignRivers=campaignWaterways(detailedRivers);
 const LAND=landPath(),COAST=riverPath(realCoastline(land)),RIVERS=riverPath(rivers),GRAND_RIVERS_LOCAL=riverPath(campaignRivers,6);
 // Natural Earth's overview rank omits several rivers that define the western
 // Mediterranean and the Cisalpine plain. Keep those named courses visible at

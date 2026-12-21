@@ -44,6 +44,8 @@ export const physicalLabels=[
  {id:'lake-urmia',kind:'lake',point:[45.47,37.75],en:'Lake Urmia',zh:'乌尔米耶湖',minZoom:8.0},
  // This anchor follows the named Ebro reach in the bundled Natural Earth
  // river line downstream of Salduie; it makes the close Iberian valley legible.
+ {id:'loire',kind:'river',point:[3.65789,46.68594],en:'Liger (Loire)',zh:'利格尔河（卢瓦尔河）',minZoom:8.1},
+ {id:'allier',kind:'river',point:[3.32677,46.49119],en:'Elaver (Allier)',zh:'埃拉维尔河（阿列河）',minZoom:8.1},
  {id:'ebro',kind:'river',point:[-0.55,41.52],en:'Ebro River',zh:'埃布罗河',minZoom:8.25},
  {id:'nile-delta',kind:'land',point:[30.45,31.05],en:'Nile Delta',zh:'尼罗河三角洲'},
  {id:'western-desert',kind:'land',point:[29.7,30.95],en:'Western Desert',zh:'西部沙漠'},

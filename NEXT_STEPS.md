@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Gaul.** [Allier reference layer, ten reviewed corridors and ordered march geometry](docs/gaul-crossings.md). The river diagnostic now lists 34 candidate roads including 18 long ones. The detailed channel is modern, with a schematic join to the Loire.
+
 - **Italian crossings and remaining river inventory.** [Nine Italian river links, Ostia approaches and the remaining 44 diagnostic candidates](docs/italian-river-routes.md). Named short roads now retain a crossing delay. The Senate counter-march and paired Caesarian arrivals have separate tests. Twenty-one long links still need individual review.
 
 - **Eastern crossings.** [Double river approaches from Arbela and the Seleucia roads](docs/mesopotamian-river-routes.md) include paid construction and mid-march save checks. The updated diagnostic leaves 54 unmarked candidate links, 21 of them long.

@@ -7,8 +7,9 @@ import {FULL_COAST_CROPS} from '../coastline.js';
 
 test('Nile close map omits the misleading delta line and post-Republican canals',()=>{
  const shown=physicalStyle.sources.rivers.data.features;
- assert.equal(rawRivers.features.length-shown.length,10);
+ assert.equal(shown.filter(f=>f.properties.name==='Allier').length,1);
  const omitted=rawRivers.features.filter(feature=>!shown.includes(feature));
+ assert.equal(omitted.length,10);
  const westernDelta=omitted.find(feature=>feature.properties.name===null);
  assert.deepEqual(westernDelta.geometry.coordinates[0],[30.75488,30.76435]);
  assert.deepEqual(westernDelta.geometry.coordinates.at(-1),[29.95825,31.24938]);
