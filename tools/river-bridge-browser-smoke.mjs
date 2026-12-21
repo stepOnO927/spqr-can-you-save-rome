@@ -6,6 +6,8 @@ import {newGrandGame} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const stall=process.env.SPQR_STALL_RELIEF==='1';
+const widths=process.env.SPQR_RIVER_WIDTH?[Number(process.env.SPQR_RIVER_WIDTH)]:[1440,390];
+assert.ok(widths.every(width=>Number.isInteger(width)&&width>0));
 const scenarios=[
  {name:'flaminia',faction:'senate',army:'italy',from:'roma',to:'t014',english:'Spoletium',chinese:'斯波莱提乌姆',riverEn:'Tiber at Rome and Ocriculum',riverZh:'罗马与奥克里库卢姆两处台伯河渡口',without:1,existing:true},
  {name:'drin',faction:'senate',army:'italy',from:'t074',to:'epirus',bridgeSite:'t074',english:'Dyrrhachium',chinese:'狄拉希乌姆',riverEn:'Drin',riverZh:'德林河',without:2,withBridge:1},
@@ -26,7 +28,7 @@ const scenarios=[
 ];
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
- for(const width of [1440,390])for(const scenario of scenarios)for(const bridge of (scenario.existing?[0]:scenario.double?[0,1,2]:[0,1])){
+ for(const width of widths)for(const scenario of scenarios)for(const bridge of (scenario.existing?[0]:scenario.double?[0,1,2]:[0,1])){
   if(stall&&(scenario.name!=='guadiana'||bridge!==1))continue;
   let held=false,release;
   const gate=new Promise(resolve=>{release=resolve});
@@ -53,7 +55,9 @@ try{
   for(const id of [scenario.from,scenario.to])game.regions.find(site=>site.id===id).owner=scenario.faction;
   if(bridge)game.regions.find(site=>site.id===scenario.bridgeSite).buildings.push('bridge');
   if(bridge===2)game.regions.find(site=>site.id===scenario.to).buildings.push('bridge');
-  await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+  const started=Date.now();
+  await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:90000});
+  if(process.env.SPQR_PREVIEW_URL)console.log({width,scenario:scenario.name,bridge,domReadyMs:Date.now()-started});
   await page.locator('#start-overlay').waitFor({state:'visible',timeout:90000});
   const fromSlot=stall&&width===390;
   if(fromSlot){
@@ -80,7 +84,7 @@ try{
   const months=scenario.double?scenario.without-bridge:bridge?scenario.withBridge:scenario.without;
   const routeText=await page.locator('.route-breakdown').innerText();
   assert.ok(routeText.includes(`${scenario.english} · ${months} ${months===1?'month':'months'}`),`${scenario.name} bridge=${bridge}: ${routeText}`);
-  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`River crossing (${scenario.riverEn}): ${scenario.existing?'two existing road bridges, no crossing delay':scenario.double?'crossing delay '+(2-bridge):bridge?'bridged, no crossing delay':'a bridge at either end can remove up to 1 month of delay'}`));
+  assert.ok(routeText.includes(`River crossing (${scenario.riverEn}): ${scenario.existing?'two existing road bridges, no crossing delay':scenario.double?'crossing delay '+(2-bridge):bridge?'bridged, no crossing delay':'a bridge at either end can remove up to 1 month of delay'}`),routeText);
   await page.locator('#language').click();
   assert.ok((await page.locator('.route-breakdown').innerText()).includes(`${scenario.chinese} · ${months}月`));
   assert.ok((await page.locator('.route-breakdown').innerText()).includes(`河道渡口（${scenario.riverZh}）：${scenario.existing?'古道已有两座桥梁，不额外延误':scenario.double?'渡河延误 '+(2-bridge)+' 个月':bridge?'已有桥梁，渡河不再延误':'两端建桥可减少最多1个月延误'}`));
