@@ -19,3 +19,27 @@ Run node tools/numidia-recon-long.mjs. Each Standard Numidian campaign starts wi
 | Numidian Mounted Scouts | 31 | 8 | −8 |
 
 These are passive fiscal controls. They show the pressure of ongoing upkeep on a small starting tax base. They cannot establish the value of avoiding a counterattack in a player-led war. Costs and the ordinary scout bonus are unchanged.
+
+## War and the garrison response
+
+Run node tools/numidia-recon-war.mjs with no options, then with --hold, then with --natural. Each command runs both campaign seeds and all three policies. Numidia pays for research and adoption before declaring war on Mauretania in July 49 BCE. After a single probe and a save round trip, the defender has one turn to act. Numidia attacks or holds and makes no further interventions. The comparison ends after 36 months or at terminal defeat. A second save round trip occurs in month 18.
+
+The first two runs set the recon stream to 2 before the probe. The exposure roll is about 0.46, deliberately between the thresholds. The final run leaves the stream untouched. The table shows outcomes for seeds 14 and 2027 respectively. Treasury at early defeat is not a full three-year closing balance.
+
+| Orders | Policy | Enemy alerted | Home retained | End treasury |
+| --- | --- | --- | --- | --- |
+| Attack | None | yes / yes | no / no | 26 / 26 |
+| Attack | Field coordination | yes / yes | no / no | −74 / −74 |
+| Attack | Mounted | no / no | no / no | −66 / −66 |
+| Hold | None | yes / yes | yes / yes | 85 / 85 |
+| Hold | Field coordination | yes / yes | yes / yes | −15 / −15 |
+| Hold | Mounted | no / no | yes / yes | −15 / −15 |
+| Natural attack | None | yes / yes | no / no | 26 / 26 |
+| Natural attack | Field coordination | yes / yes | no / no | −74 / −74 |
+| Natural attack | Mounted | no / yes | no / no | −66 / −78 |
+
+In this opening the alerted enemy held, while the unalerted enemy marched toward Numidia. In the three unalerted attack runs Numidia lost all territory before the horizon. In the alerted attacks it still held the enemy objective at the horizon. The fixed-roll sample isolates a decision branch. Two campaign seeds do not estimate a general win rate. Neither paid policy recovered its cost in these single-probe runs. A player choosing a different strategy or conducting repeated operations could see different returns.
+
+### Defender controls
+
+The AI now holds all distinct alerted sites still controlled, checking resources before each reinforcement. The defending player receives one dated contact per site per month, with no opposing unit identifier, source region, headcount or future order. A third party alone cannot spot an incursion for the territorial owner. The notifications, monthly briefing and chronicle use the same event. Run node tools/probe-alert-browser.mjs for a low-treasury AI probe in March 48 BCE in a controlled Senate save.

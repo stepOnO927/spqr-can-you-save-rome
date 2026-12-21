@@ -121,6 +121,10 @@ export function eventText(s,e,lang='en'){
   const z=lang==='zh',r=place(s,e.regionId,lang),a=label(e.factionId,lang),old=label(e.previousOwner,lang),u=e.armyName?.[z?1:0]||unit(s,e.armyId,lang);
   if(e.type==='control')return {title:z?`${r}${e.previousOwner===s.player?'失守':'易主'}`:`${r} ${e.previousOwner===s.player?'lost':'captured'}`,description:z?`${old}失去${r}；${a}取得控制权。${e.reason==='siege'?'围攻结束。':e.reason==='battle'?'战斗后控制权改变。':e.reason==='rebellion'?'地方叛乱。':'部队占领。'}`:`${old} lost ${r}; ${a} now controls it. ${e.reason==='siege'?'The siege ended.':e.reason==='battle'?'Control changed after battle.':e.reason==='rebellion'?'A rebellion occurred.':'The region was occupied.'}`};
   if(e.type==='battle')return {title:z?`${r}战斗：${e.outcome==='won'?'胜利':'失利'}`:`Battle at ${r}: ${e.outcome==='won'?'victory':'defeat'}`,description:z?`己方伤亡 ${e.ownCasualties?.toLocaleString()||0} 人。`:`Own casualties: ${e.ownCasualties?.toLocaleString()||0}.`};
+  if(e.type==='probeAlert')return {
+    title:z?`${r}发现敌方试探`:`Enemy probe detected at ${r}`,
+    description:z?'守军发现敌方侦察队。敌军主力规模与去向不明。可检查当地补给或调集增援，敌军未必会发动进攻。':'The garrison spotted an enemy patrol. The main force’s size and destination remain unknown. Check local supplies or reinforce the position. An attack is not certain.'
+  };
   if(e.type==='scoutReturn'){
     const observed=campaignDate(e.observationYear,e.observationMonth,z);
     const confidence=z?{rumor:'传闻',unverified:'未经核实',disputed:'存在争议',outdated:'已过时'}[e.reportConfidence]||'未确认':{rumor:'rumor',unverified:'unverified',disputed:'disputed',outdated:'outdated'}[e.reportConfidence]||'unconfirmed';

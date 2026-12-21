@@ -869,7 +869,10 @@ export function aiEmergencyRelease(s,owner){
 export function aiTurn(s,owner){
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);
   if(!owned.length)return;
-  const alert=(s.militaryAlerts||[]).find(a=>a.owner===owner&&(intelligenceAge(s,a)??Infinity)<=1&&region(s,a.regionId)?.owner===owner);
+  // Hold each alerted position once. Budget checks run again after each
+  // response so a second alarm cannot spend the first garrison's resources.
+  const alerted=new Set((s.militaryAlerts||[]).filter(a=>a.owner===owner&&
+    (intelligenceAge(s,a)??Infinity)<=1&&region(s,a.regionId)?.owner===owner).map(a=>a.regionId));
   const willingToRisk=(report,men)=>['scouts','probe'].includes(report?.source)&&report.age<=3&&report.min==null&&f.treasury<30&&men>=5000;
   const newlyRecruited=new Set(),recruitHere=(regionId,garrison=false)=>{if(garrison&&f.food+6*(nationalBudget(s,owner).foodNet-3)<12)return false;const before=s.armies.length;if(!recruit(s,regionId,owner))return false;const unit=s.armies[before];newlyRecruited.add(unit.id);if(garrison)unit.aiGarrisonRegion=regionId;return true};
   const raiseAt=regionId=>{
@@ -879,7 +882,10 @@ export function aiTurn(s,owner){
     const front=stationed.sort((a,b)=>b.men-a.men)[0];
     return front&&requestReinforcements(s,front.id,owner).ok||recruitHere(regionId);
   };
-  if(alert&&f.treasury>=40&&f.food>=6&&f.manpower>=3000)raiseAt(alert.regionId);
+  for(const site of alerted){
+    if(f.treasury<40||f.food<6||f.manpower<3000)break;
+    raiseAt(site);
+  }
   const outnumbered=s.wars.some(w=>w.includes(owner)&&s.regions.filter(r=>r.owner===w.find(id=>id!==owner)).length>owned.length*1.5);
   // Once Rome is held, the public reserve can fund a real field decision.
   // Waiting for deep debt made this one-time, costly option irrelevant to the
@@ -1219,7 +1225,7 @@ export function aiTurn(s,owner){
       }
     }
   }
-  const available=s.armies.filter(a=>a.owner===owner&&!newlyRecruited.has(a.id)&&!a.move&&!a.siege&&!a.reconPending&&a.men>0&&(!alert||a.region!==alert.regionId)).sort((a,b)=>b.men-a.men);
+  const available=s.armies.filter(a=>a.owner===owner&&!newlyRecruited.has(a.id)&&!a.move&&!a.siege&&!a.reconPending&&a.men>0&&!alerted.has(a.region)).sort((a,b)=>b.men-a.men);
   const protectedJunctions=s.grandMap?supplyBottlenecks(s,owner):new Set(),reservedSupport=new Set();
   for(const a of available){
     if(reservedSupport.has(a.id))continue;

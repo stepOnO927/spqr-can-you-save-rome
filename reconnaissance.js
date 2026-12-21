@@ -83,9 +83,18 @@ export function probePositions(s,armyId,regionId,actor=s.player){
  if(s.factions[unit.owner].food<3)return {ok:false,reason:'resources'};
  s.factions[unit.owner].food-=3;
  const enemy=s.armies.filter(a=>a.region===regionId&&a.owner!==unit.owner&&!a.move&&a.men>0),count=enemy.reduce((n,a)=>n+a.men,0);
- const bonus=scoutBonus(s,unit.owner),observed=draw(s)<(count?.72+bonus:.32+bonus),enemyDetected=count>0&&draw(s)<probeExposure(activeEffects(s,unit.owner),target)/100,loss=Math.min(unit.men-1,Math.round((count?unit.men*.012:unit.men*.003)*draw(s)));
+ const bonus=scoutBonus(s,unit.owner),observed=draw(s)<(count?.72+bonus:.32+bonus),enemyDetected=enemy.some(a=>a.owner===target.owner)&&draw(s)<probeExposure(activeEffects(s,unit.owner),target)/100,loss=Math.min(unit.men-1,Math.round((count?unit.men*.012:unit.men*.003)*draw(s)));
  unit.men-=Math.max(0,loss);unit.morale=moraleAfterLoss(unit.morale,(loss>0?2:0),20);
- if(enemyDetected)(s.militaryAlerts||=[]).push({owner:target.owner,regionId,observedFrom:unit.region,year:s.year,month:s.month});
+ if(enemyDetected){
+  const alerts=s.militaryAlerts||=[];
+  const duplicate=alerts.some(a=>a.owner===target.owner&&a.regionId===regionId&&a.year===s.year&&a.month===s.month);
+  if(!duplicate&&target.owner===s.player){
+   // The defenders know where they made contact, not which army sent it.
+   recordEvent(s,{type:'probeAlert',category:'military',severity:'major',notify:true,
+    factionId:s.player,regionId});
+  }
+  alerts.push({owner:target.owner,regionId,observedFrom:unit.region,year:s.year,month:s.month});
+ }
  // A probe is limited contact, not a full battle or free movement.
  unit.reconPending={regionId,remaining:1,kind:'probe'};
  const report=makeReport(s,unit,target,'probe',count,observed,enemy,{scoutBonus:bonus});
