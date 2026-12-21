@@ -67,7 +67,7 @@ export function assessment(s,armyId,regionId,plan=null){
   // simulation multiplies them once; the review must not imply a second loss.
   supply:Math.round(100*localSupply),reinforcementLocalLoyalty:localSite?.owner===unit.owner?localSite.loyalty:null,reinforcementIsolated:isolated,reinforcementProjectedLoss,reinforcementMoraleLoss:reinforcementProjectedLoss?(isolated?5:2):0,travelMonths:plan?.months??1,landing:!!(plan?.path?.at(-1)?.sea??plan?.sea),supplyExposure:supplyExposure(s,unit,target,plan),reinforcementRisk:'possible',reports:reports.slice(0,4)};
 }
-function available(s,unit,target){return !!(unit&&target&&!unit.move&&!unit.siege&&!unit.reconPending&&unit.men>0&&adjacent(unit.region,s).some(x=>x.to===target.id&&!x.sea)&&isWar(s,unit.owner,target.owner));}
+function available(s,unit,target){return !!(unit&&target&&!unit.move&&!unit.siege&&!unit.reconPending&&!unit.trainingRemaining&&unit.men>0&&adjacent(unit.region,s).some(x=>x.to===target.id&&!x.sea)&&isWar(s,unit.owner,target.owner));}
 export function sendScouts(s,armyId,regionId,actor=s.player){
  const unit=army(s,armyId),target=region(s,regionId);
  if(!unit||unit.owner!==actor||!available(s,unit,target))return {ok:false,reason:'unavailable'};
@@ -96,7 +96,7 @@ export function probePositions(s,armyId,regionId,actor=s.player){
   alerts.push({owner:target.owner,regionId,observedFrom:unit.region,year:s.year,month:s.month});
  }
  // A probe is limited contact, not a full battle or free movement.
- unit.reconPending={regionId,remaining:1,kind:'probe'};
+ unit.reconPending={regionId,remaining:1,kind:'probe',loss};
  const report=makeReport(s,unit,target,'probe',count,observed,enemy,{scoutBonus:bonus});
  return {ok:true,loss,enemyDetected,report};
 }
@@ -114,7 +114,7 @@ export function markReconRegion(s,armyId,regionId,actor=s.player){
 }
 export function requestReinforcements(s,armyId,actor=s.player){
  const unit=army(s,armyId),site=unit&&region(s,unit.region),f=unit&&s.factions[unit.owner];
- if(!unit||unit.owner!==actor||!site||site.owner!==unit.owner||unit.move||unit.siege||unit.reconPending||unit.men<=0)return {ok:false,reason:'unavailable'};
+ if(!unit||unit.owner!==actor||!site||site.owner!==unit.owner||unit.move||unit.siege||unit.reconPending||unit.trainingRemaining||unit.men<=0)return {ok:false,reason:'unavailable'};
  if(f.treasury<24||f.food<6||f.manpower<3000)return {ok:false,reason:'resources'};
  f.treasury-=24;f.food-=6;f.manpower-=3000;site.loyalty=Math.max(0,site.loyalty-3);
  unit.reconPending={kind:'reinforce',remaining:1,regionId:site.id};

@@ -43,3 +43,25 @@ In this opening the alerted enemy held, while the unalerted enemy marched toward
 ### Defender controls
 
 The AI now holds all distinct alerted sites still controlled, checking resources before each reinforcement. The defending player receives one dated contact per site per month, with no opposing unit identifier, source region, headcount or future order. A third party alone cannot spot an incursion for the territorial owner. The notifications, monthly briefing and chronicle use the same event. Run node tools/probe-alert-browser.mjs for a low-treasury AI probe in March 48 BCE in a controlled Senate save.
+
+## Repeated contact and counterattacks
+
+Run `node tools/repeated-contact.mjs` and repeat with `--timing`. Each comparison uses four seeds (14, 2027, 8301, 22381), each played with and without paid mounted scouts. These are eight paired openings per policy. The timing run repeats the single probe as its control. The player declares war after six months and makes no further economic interventions. All campaigns run to month 36. No contact rolls are forced.
+
+The first experiment schedules six monthly attempts or one initial probe and five months of waiting. Each army then attempts the same attack. A retry with either type of reconnaissance must fail without changing the serialized campaign. The third successful monthly order is reloaded when available. Costs below are totals for eight campaigns per row. Losses exclude battles and supply.
+
+| Policy | Orders accepted | Strength ranges | Food | Treasury | Probe losses | Defender alerts from probes | Held target at end | Held home at end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| One probe | 8 | 8 | 24 | 0 | 242 | 5 | 8 | 0 |
+| Monthly probes | 48 | 23 | 144 | 0 | 697 | 8 | 6 | 0 |
+| Monthly scouts | 40 | 20 | 80 | 160 | 0 | — | 8 | 0 |
+
+The four mounted scout campaigns completed four scout missions each. The other four campaigns completed six each. Estimates can describe an empty route. The sample measures whether a range arrived and remained uncertain, without scoring its accuracy.
+
+The timing control tests whether waiting alone explains the lost home region. Immediate attackers took the target by month 8 and lost home by month 10 in all eight runs. Five still held the target at the end. The single-probe force took its target at month 14 and lost home at month 18 or 20. A force ordered to hold at declaration kept home in six runs and lost it in month 36 in two. It never took the target. The player did not dispatch a second force, react to incoming troops or change plans after a report. The evidence warrants testing the timing of counterattacks and home defense before changing scout prices. It does not establish a general win rate.
+
+### Order and interface checks
+
+Training, scouting, probe recovery and reinforcement assembly exclude new field orders including strategic retreat. Waiting from a pending reconnaissance panel advances the normal simulation. A probe retains its friendly losses until recovery ends, including through save and reload. Older saves without a loss value display the recovery time alone. The panel does not disclose whether the enemy detected the probe.
+
+Run `node tools/reinforcement-status-browser-smoke.mjs` for the Senate and `node tools/mounted-probe-browser.mjs` for Numidia. Both use the actual map renderer.

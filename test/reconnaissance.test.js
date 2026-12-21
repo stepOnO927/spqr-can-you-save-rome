@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,newGrandGame,army,armySupply,moveArmy,previewMarch,region,tick,upgradeSave,aiTurn,resolveBattle,adoptIdea,researchInnovation,nationalBudget,reserveFleet} from '../engine.js';
+import {newGame,newGrandGame,army,armySupply,trainArmy,strategicRetreat,holdPosition,adjacent,moveArmy,previewMarch,region,tick,upgradeSave,aiTurn,resolveBattle,adoptIdea,researchInnovation,nationalBudget,reserveFleet} from '../engine.js';
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,latestRecon,reconReports,delayAttack,markReconRegion,advanceRecon,requestReinforcements} from '../reconnaissance.js';
 import {development,activeEffects,IDEAS,ideaAdoptionPlan} from '../development.js';
 import {developmentPanel} from '../development-ui.js';
@@ -413,4 +413,25 @@ test('amphibious attacks pay a combat readiness cost disclosed in the review',()
  assert.ok(landing.attacker.power<ground.attacker.power);assert.ok(landing.landingFactor<1);
  assert.match(afterActionHtml(landing,'caesar','en'),/landing factor/);
  assert.match(afterActionHtml(landing,'caesar','zh'),/登陆战力系数/);
+});
+
+test('training and probe recovery survive reload and exclude competing field orders without extra charges',()=>{
+ for(const order of ['training','probe']){
+  const s=newGrandGame('senate'),id='italy',target='cisalpine';
+  const first=order==='training'?trainArmy(s,id):probePositions(s,id,target);
+  assert.ok(first.ok);
+  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+  if(order==='probe')assert.equal(army(restored,id).reconPending.loss,first.loss);
+  const friendly=adjacent(army(restored,id).region,restored).find(e=>!e.sea&&region(restored,e.to).owner==='senate');
+  assert.ok(friendly);
+  const before=JSON.stringify(restored);
+  assert.equal(strategicRetreat(restored,id,friendly.to).ok,false);
+  assert.equal(holdPosition(restored,id).ok,false);
+  for(const action of [sendScouts,probePositions,delayAttack])assert.equal(action(restored,id,target).ok,false);
+  assert.equal(requestReinforcements(restored,id).ok,false);
+  assert.equal(trainArmy(restored,id).ok,false);
+  assert.equal(JSON.stringify(restored),before);
+  tick(restored);
+  assert.ok(!army(restored,id).trainingRemaining&&!army(restored,id).reconPending);
+ }
 });

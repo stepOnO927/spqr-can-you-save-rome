@@ -41,6 +41,16 @@ try{
   const report=saved.militaryRecon.find(r=>r.owner==='numidia'&&r.regionId==='mauretania');
   assert.equal(report.source,'probe');
   assert.ok(report.min==null||report.max>report.min);
+  const unit=saved.armies.find(a=>a.id==='numidiaarmy');
+  const loss=game.armies.find(a=>a.id===unit.id).men-unit.men;
+  assert.equal(unit.reconPending.loss,loss);
+  assert.ok((await page.locator('#lab-orders').innerText()).includes(lang==='zh'?'己方伤亡 '+loss:loss+' friendly casualties'));
+  assert.ok(await page.locator('[data-council-scout]').isDisabled());
+  await page.locator('#delay-attack').click();
+  await page.locator('#save').evaluate(element=>element.click());
+  const advanced=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(advanced.month,saved.month+1);
+  assert.ok(!advanced.armies.find(a=>a.id===unit.id).reconPending);
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
   console.log({width,lang,exposure:35,probe:report.source,foodPaid:3});
   await page.close();
