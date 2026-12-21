@@ -2,16 +2,17 @@
 import assert from 'node:assert/strict';
 
 export async function checkConsent(browser){
- const page=await browser.newPage({serviceWorkers:'block'});
+ const context=await browser.newContext({serviceWorkers:'block'});
+ const page=await context.newPage();
  try{
-  await page.route('**/*',route=>{
+  await context.route('**/*',route=>{
    const url=new URL(route.request().url());
    if(url.origin!=='https://consent-test.pages.dev')return route.abort();
    if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<html lang="en"><body><script type="module" src="/analytics.js"></script></body></html>'});
    if(/^\/analytics(?:-core|-settings)?\.js$/.test(url.pathname))return route.fulfill({path:url.pathname.slice(1),contentType:'text/javascript'});
    return route.fulfill({contentType:'application/json',body:'{}'});
   });
-  await page.addInitScript(()=>{
+  await context.addInitScript(()=>{
    window.posts=[];
    const original=window.fetch;
    window.fetch=(url,opts)=>{
@@ -64,6 +65,30 @@ export async function checkConsent(browser){
   await play();
   assert.deepEqual(await posts(),[]);
   assert.equal(await tags.count(),0);
+  const other=await context.newPage();
+  await other.goto(page.url());
+  const waitForChoice=value=>other.waitForFunction(expected=>window.__SPQR_ANALYTICS.snapshot().consent===expected,value,{polling:100});
+  await choose(0);
+  await waitForChoice('yes');
+  const prior=await other.evaluate(()=>window.posts[0].sessionId);
+  await choose(1);
+  await waitForChoice('no');
+  assert.equal(await other.evaluate(()=>{
+   window.__SPQR_ANALYTICS.track('game_start');
+   const id=window.dataLayer.find(e=>e[0]==='config')[1];
+   return window['ga-disable-'+id]===true&&window.posts.length===1;
+  }),true);
+  await choose(0);
+  await waitForChoice('yes');
+  assert.notEqual(await other.evaluate(()=>window.posts.at(-1).sessionId),prior);
+  await page.evaluate(()=>localStorage.clear());
+  await waitForChoice('unset');
+  await other.locator('.spqr-analytics-prompt').waitFor();
+  assert.equal(await other.evaluate(()=>{
+   window.__SPQR_ANALYTICS.track('game_start');
+   return window.posts.length;
+  }),2);
+  console.log('PASS: cross-tab opt-out, new consent period and storage reset');
   console.log('PASS: isolated analytics consent, withdrawal, regrant and reload');
- }finally{await page.close()}
+ }finally{await context.close()}
 }
