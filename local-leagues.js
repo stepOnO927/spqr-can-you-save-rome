@@ -110,10 +110,32 @@ export function proposeLocalLeaguesAI(s,{autoplayPlayer=false}={}){
   if(candidates.length>=2)proposeLocalLeague(s,founder.id,candidates.slice(0,2).map(e=>e.id),{autoplayPlayer});
  }
 }
+// Term, vote and membership collapse use the same settlement. Whole coins
+// left after equal shares go to the largest contributors, in roster tie order.
+export function settleLocalLeague(s,league,reason){
+ if(league.status!=='active'||!league.members.length)return false;
+ const recipients=[...league.members].sort((a,b)=>(league.financialCommitments?.[b]||0)-(league.financialCommitments?.[a]||0));
+ const share=Math.floor(league.reserve/recipients.length),extra=league.reserve%recipients.length;
+ for(const [i,id] of recipients.entries())grant(s,id,share+Number(i<extra));
+ league.reserve=0;
+ league.status=reason==='term'?'expired':'dissolved';
+ league.ended={year:s.year,month:s.month,reason};
+ lapseReliefBallots(s,league);
+ delete league.actingLeader;delete league.actingSince;
+ return true;
+}
+function lapseReliefBallots(s,league){
+ for(const m of s.world.localLeagueMotions||[]){
+  if(m.leagueId===league.id&&m.kind==='relief'&&m.status==='voting'){
+   m.status='lapsed';m.closed={year:s.year,month:s.month};
+  }
+ }
+}
 export function leaveLocalLeague(s,id,member,{reason='withdrawn'}={}){
  const league=s.world?.localLeagues?.find(x=>x.id===id&&x.status==='active'&&x.members.includes(member));if(!league)return {ok:false,reason:'membership'};
  league.members=league.members.filter(x=>x!==member);league.departures.push({member,year:s.year,month:s.month,reason});league.cohesion=Math.max(0,league.cohesion-15);
- if(league.members.length<3){league.status='dissolved';league.ended={year:s.year,month:s.month,reason:'fewer_than_three_members'};delete league.actingLeader;delete league.actingSince;for(const id of league.members)grant(s,id,Math.floor(league.reserve/league.members.length));league.reserve=0}
+ lapseReliefBallots(s,league);
+ if(league.members.length<3)settleLocalLeague(s,league,'fewer_than_three_members');
  else if(league.leader===member)appointActingCoordinator(s,league);
  return {ok:true};
 }
@@ -122,7 +144,7 @@ export function advanceLocalLeagues(s){
   if(league.status!=='active')continue;
   for(const id of [...league.members])if(!autonomous(s,id))leaveLocalLeague(s,league.id,id);
   if(league.status!=='active')continue;
-  if(now(s)>=league.expiresAt){league.status='expired';league.ended={year:s.year,month:s.month,reason:'term'};delete league.actingLeader;delete league.actingSince;for(const id of league.members)grant(s,id,Math.floor(league.reserve/league.members.length));league.reserve=0;continue}
+  if(now(s)>=league.expiresAt){settleLocalLeague(s,league,'term');continue}
   if(s.month%3!==0||league.lastDuesAt===now(s))continue;
   league.lastDuesAt=now(s);
   const dues=league.charter.quarterlyDues;

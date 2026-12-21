@@ -145,4 +145,48 @@ try{
  assert.ok(joined.world.localLeagues[0].members.includes('massilia'));
  assert.deepEqual(errors,[]);
  console.log('Regional league proposal, ballots, charter map and player mail passed in Chromium.');
+ // A second city has no cash at dues collection. It can petition the
+ // council without paying a filing fee or editing the public reserve.
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {startLocalCampaign}=await import('/local-campaign.js?v=world-main-merge-1');
+  const {recordLocalDiscovery}=await import('/local-discovery.js?v=world-main-merge-1');
+  const {proposeLocalLeague,advanceLocalLeagueOffers,advanceLocalLeagues,localLeagueEntity}=await import('/local-leagues.js');
+  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:6});
+  startLocalCampaign(state,'generated:anatolia');state.seed=1;
+  for(const id of ['commagene','chalcis']){
+   recordLocalDiscovery(state,state.player,id,3,'council_contact');
+   state.relations[[state.player,id].sort().join(':')]=80;
+  }
+  if(!proposeLocalLeague(state,state.player,['commagene','chalcis']).ok)throw Error('Charter failed');
+  for(let i=0;i<4;i++){state.month++;advanceLocalLeagueOffers(state)}
+  state.factions[state.player].treasury=0;
+  localLeagueEntity(state,state.player).treasury=0;
+  state.month=6;
+  advanceLocalLeagues(state);
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ const chooseLeague=async()=>{
+  await page.locator('#map-mode').selectOption('organization');
+  await page.locator('#map-mode-details select[aria-label="Select organization"]').selectOption('local-league:1');
+ };
+ await chooseLeague();
+ await page.locator('[data-request-relief]').click();
+ assert.match(await page.locator('#map-mode-details').innerText(),/Voting: league relief/);
+ assert.equal(await page.locator('[data-request-relief]').count(),0);
+ await page.locator('#save').click();
+ await page.locator('#load').click();
+ for(let i=0;i<3;i++)await page.locator('#advance').click();
+ await chooseLeague();
+ assert.match(await page.locator('[data-local-relief]').innerText(),/received 4¤/);
+ await page.locator('#save').click();
+ const aid=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).world.localLeagueMotions.find(m=>m.kind==='relief'));
+ assert.equal(aid.paid,4);assert.equal(aid.status,'passed');
+ await page.locator('#language').click();
+ assert.match(await page.locator('[data-local-relief]').innerText(),/获拨 4¤/);
+ assert.deepEqual(errors,[]);
+ console.log('A cashless city requested a grant, reloaded the pending vote and received one funded payment with a bilingual record.');
 }finally{await browser.close()}

@@ -40,6 +40,7 @@ import {knownOrganizations,organizationMapColor,organizationsForOwner} from './o
 import {leagueDossierRows,coalitionDossierRows,organizationDiplomacyRows} from './organization-dossier.js';
 import {leaveLocalLeague} from '../local-leagues.js';
 import {eligibleLocalLeagueAdmissionTargets,proposeLocalLeagueMotion,voteLocalLeagueMotion} from '../local-league-governance.js';
+import {renderLocalRelief} from './local-relief.js';
 import {frontierEntries,frontierOutlineColor} from './frontier-map.js?v=world-main-merge-1';
 import {explorationEntries,explorationOutlineColor} from './exploration-map.js?v=world-main-merge-1';
 import {renameCoalition,leaveCoalition,answerCoalitionDefenseCall} from '../coalitions.js?v=world-main-merge-1';
@@ -415,9 +416,10 @@ function renderOrganizationMapDetails(host){
   if(selected.own){
    const c=state.world.localLeagues.find(item=>item.id===selected.id),motion=(state.world.localLeagueMotions||[]).find(item=>item.leagueId===selected.id&&item.status==='voting'),invitation=(state.world.localLeagueAdmissions||[]).find(item=>item.leagueId===selected.id&&item.status==='pending'),council=document.createElement('div');council.className='help-list';
    const title=document.createElement('strong');title.textContent=zh?'成员议事会':'MEMBER COUNCIL';council.append(title);
+   renderLocalRelief(state,c,council,zh,memberName,point=>campaignDate(point.month,point.year,lang),()=>{renderHud();updateControl()});
    const choice=(label,ids)=>{const wrap=document.createElement('label'),select=document.createElement('select');wrap.textContent=label+' ';for(const id of ids){const option=document.createElement('option');option.value=id;option.textContent=memberName(id);select.append(option)}wrap.append(select);council.append(wrap);return select};
    const action=(label,kind,select)=>{const button=document.createElement('button');button.textContent=label;button.disabled=!select?.options.length;button.onclick=()=>{if(proposeLocalLeagueMotion(state,c.id,state.player,kind,select?.value||state.player).ok){renderHud();updateControl()}};council.append(button)};
-   if(motion){const p=document.createElement('p');p.textContent=`${zh?'表决中':'Voting'}: ${motion.kind} · ${memberName(motion.target)} · ${zh?'截止':'closes'} ${indexedCampaignDate(motion.closesAt,lang)}`;council.append(p);if(!motion.votes[state.player]&&state.year*12+state.month>=motion.noticeAt&&state.year*12+state.month<motion.closesAt)for(const vote of ['yes','no','abstain']){const button=document.createElement('button');button.textContent=zh?{yes:'赞成',no:'反对',abstain:'弃权'}[vote]:vote.toUpperCase();button.onclick=()=>{if(voteLocalLeagueMotion(state,motion.id,state.player,vote).ok){renderHud();updateControl()}};council.append(button)}}
+   if(motion){const p=document.createElement('p');p.textContent=`${zh?'表决中':'Voting'}: ${motion.kind==='relief'?(zh?'同盟援款':'league relief'):motion.kind} · ${memberName(motion.target)} · ${zh?'截止':'closes'} ${indexedCampaignDate(motion.closesAt,lang)}`;council.append(p);if(!motion.votes[state.player]&&state.year*12+state.month>=motion.noticeAt&&state.year*12+state.month<motion.closesAt)for(const vote of ['yes','no','abstain']){const button=document.createElement('button');button.textContent=zh?{yes:'赞成',no:'反对',abstain:'弃权'}[vote]:vote.toUpperCase();button.onclick=()=>{if(voteLocalLeagueMotion(state,motion.id,state.player,vote).ok){renderHud();updateControl()}};council.append(button)}}
    else{
     const candidates=eligibleLocalLeagueAdmissionTargets(state,c.id,state.player,{knownOnly:true}).map(site=>site.id);
     if(candidates.length&&!invitation){

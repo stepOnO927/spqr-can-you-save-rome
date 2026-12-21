@@ -1,5 +1,16 @@
 # Four-brief expansion acceptance audit
 
+## Local defense league relief and settlement
+
+World of Kings §§27, 29–30, 50 and 58. The local defense council now considers member petitions for treasury support. These are gameplay rules for alternate-history organizations.
+
+- A member in arrears may request four coins for itself without a fee once every twelve months. The existing council provides one month of notice and closes at three months. Two thirds of the electorate must support the request. Both filing and payment must leave three coins in the reserve for defense. Aid does not cancel dues, transfer sovereignty or create a loan.
+- A poor AI member can petition on its own initiative. Voters use their ruler's disposition, relations, war, cohesion and the public reserve. They do not inspect the applicant's private treasury. A voter can refuse. Loss of the roster, autonomy or funds can invalidate an approved payment. Only participating members receive the result through the map panel.
+- An expired charter, a dissolution vote and loss of the third member now settle the entire remaining reserve among current members. Equal whole-coin shares come first. The largest contributors get remaining coins in descending order with roster order breaking ties. Previously these coins disappeared.
+- Six targeted scenarios cover monthly execution through repeated saves, paid and refused votes, private budgets, depleted reserves, exits, forged records and final settlement. The browser scenario uses the member council in Map Lab for a city without enough funds to file an ordinary motion.
+
+The preceding [agricultural village draft](https://github.com/stepOnO927/spqr-can-you-save-rome/pull/548) passed [2,402 rules tests and long simulations](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50742796099), the [Han farm and frontier browser scenario](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50742796045/job/156581680137) and [cross-domain save migration](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50743011221).
+
 ## Han farming villages and regional density
 
 The Forgotten Realms §§4, 7–11, 22, 33 and 35. The main campaign with the Han court now includes optional farming communities in the Wei valley, Luo valley and Chengdu plain. Each has its own name and elder pools, village weight, population, agricultural and trade settings. They use the existing difficulty budget and never claim an independent theater. The [Hanshu geography](https://zh.wikisource.org/wiki/漢書/卷028) identifies the historical place groups. The estimated points, village names, families and game values are fictional. Later census numbers are not used as 49 BCE population counts.
