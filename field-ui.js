@@ -112,6 +112,7 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
  const dialog=showDialog(place+' · '+(won?say('胜利','Victory'):say('失利','Defeat')),`
   <div class="report-meta">${date(b.month,b.year,lang)} · ${attacking?say('进攻','Attacking'):say('防守','Defending')} · ${esc(terrainName(b.terrain)||b.terrain)} · ${say('工事','Fort')} ${b.fort}</div>
   <p class="report-meta">${b.siegeMonths?say('城墙未破。围城预计 '+b.siegeMonths+' 个月。','Walls held. Siege begins, '+b.siegeMonths+' months.'):b.reservesHeld?say('守军预备队保住了战区。','Reserves held the ground.'):''}
+  ${b.countered?say('敌军预判了连续使用的阵型，进攻战力额外 −10%','Enemy anticipated the repeated formation · additional −10% power'):''}
   ${b.flank?say('多路包抄 · 进攻 +12%','Converging attack · +12%'):''}
   ${b.tactic==='charge'?say('强攻 · 战力 +12%，伤亡 +25%','Charge · power +12%, losses +25%'):b.tactic==='cover'?say('盾阵 · 战力 −8%，伤亡 −20%','Shields · power −8%, losses −20%'):''}</p>
   <div class="battle-sketch ${won?'won':'lost'}">

@@ -1,0 +1,108 @@
+:root .setup-backdrop.dusk{
+ display:block;position:fixed;inset:0;padding:0;overflow:hidden;isolation:isolate;
+ background:linear-gradient(90deg,#090907df,#0e0a06a6 27%,transparent 63%),linear-gradient(0deg,#090706cc,transparent 26%),#14100d url(./roma-dusk.jpg) 65% center/cover no-repeat
+}
+/* The two focal planes overlap, so the blur fades away before the face. */
+.living-rome,.dusk:before,.dusk:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.living-rome{z-index:-2}
+.dusk:before,.dusk:after{content:"";z-index:-1}
+.dusk:before{backdrop-filter:blur(9px);mask-image:linear-gradient(90deg,#000 0%,#000d 20%,#0005 36%,transparent 52%)}
+.dusk:after{background:linear-gradient(90deg,#0a0705c4,#120b0680 34%,transparent 63%),linear-gradient(0deg,#0b060663,transparent 27%);backdrop-filter:blur(2.8px);mask-image:linear-gradient(90deg,#000 26%,#000b 42%,transparent 61%)}
+.creator-credit{display:flex;align-items:baseline;gap:14px;justify-content:center;color:#d4bb94;padding:14px 2px 10px;font:12px var(--iv-ui)}
+.creator-credit strong{font:italic 600 21px/1.2 Georgia,serif;letter-spacing:.035em;color:#ffe2a3}
+:root .dusk .setup-panel.capitol{display:flex;position:relative;z-index:1;max-height:none;inset:auto;margin:0;width:100%;height:100%;padding:clamp(26px,5vh,72px) 0;align-items:flex-start;flex-direction:column;border:0;box-shadow:none;outline:none;background:none;overflow:auto;transform:none;animation:none}
+.capitol>.eyebrow,.capitol>p,.capitol>h2{position:absolute!important;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+:root .capitol #setup-language{top:30px;right:32px;background:#110f0c73;color:#ffe6ae}
+.title-stack{width:clamp(364px,32vw,510px);margin:auto 0 auto 8%;text-align:center;flex:none;color:#f7e9cb;text-shadow:0 2px 5px #000;--gold:#e6c587}
+.title-stack .era{display:flex;align-items:center;justify-content:center;gap:16px;color:var(--gold);font:600 12px Georgia,serif;letter-spacing:.34em}
+.era i{display:inline-block;width:7px;height:7px;background:#e7c488;transform:rotate(45deg);box-shadow:0 0 0 3px #1d130e,0 0 0 4px #c1a269}
+.gold-type{font:normal clamp(96px,8.6vw,136px)/1.14 'Times New Roman',serif;letter-spacing:.08em;padding-left:.08em;background:linear-gradient(#ae7839 7%,#fff3ca 30%,#f4d486 56%,#a4682d 82%,#ffedb4);background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 4px 6px black)}
+.motto{display:flex;align-items:center;gap:12px;color:#edd29e;font:600 14px/1.4 Georgia,'SPQR CJK',serif;letter-spacing:.24em;white-space:nowrap;margin:0 0 clamp(14px,4vh,42px)}
+.motto:before,.motto:after{content:"";height:1px;background:#e4ba757a;flex:1}
+.title-stack .settings-row,.archive-row{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;align-items:end}
+:root .capitol .title-stack label{margin:0;text-align:left;min-width:0;color:#ebd6ab;font:600 12px/1.5 var(--iv-ui)}
+:root .capitol .title-stack select{min-width:0;min-height:42px;display:block;border:0;border-bottom:1px solid #dbbb7d70;background:#130f0966;color:#ffefcd;text-overflow:ellipsis;margin:4px 0 0;font-size:14px}
+:root .capitol .start-row button{display:block;width:100%;border-radius:1px;box-sizing:border-box;cursor:pointer}
+:root .capitol .start-row #start-campaign,:root .capitol .resume-game{min-height:52px;letter-spacing:.18em;font:700 18px var(--iv-display);color:#fff1c9;background:linear-gradient(100deg,#621812,#a53721 54%,#65150e);border:1px solid #d2a965;box-shadow:inset 0 0 0 3px #400c0a,inset 0 0 0 4px #cc9c645c,0 6px 17px #0008;margin:16px 0 10px;text-shadow:0 1px 2px #3d0803}
+:root .capitol .start-row #start-campaign:hover,:root .capitol .resume-game:hover{filter:brightness(1.25)}
+:root .capitol .resume-game{font:600 14px var(--iv-ui);letter-spacing:.02em;background:linear-gradient(90deg,#3d2915,#745431,#3d2915);margin-bottom:-6px}
+:root .capitol #quick-start{margin:0 0 16px;padding:9px 4px;border:0;background:transparent;color:#f1d293;text-align:center}
+:root .capitol #quick-start small{display:block;color:#c9baa2;margin-top:4px}
+:root .capitol #quick-start:hover{background:#3b3021}
+:root .capitol .archive-row{grid-template-columns:1fr auto}
+:root .capitol .setup-saves{display:flex;gap:6px;margin:0}
+:root .capitol .setup-saves button{background:#24190d66;color:#f0d59e;border:1px solid #b3945b88;min-height:42px;margin:0;white-space:nowrap;padding:0 10px}
+:root .capitol .setup-advanced{text-align:left;background:linear-gradient(90deg,transparent,#130f0970,transparent);padding:10px 14px;border:0;margin-top:12px}
+:root .capitol .setup-advanced summary{color:#f2d6a0;text-align:center;cursor:pointer}
+:root .capitol .storage-note{color:#ffdb9c;background:#33190f}
+@media(max-width:760px) and (orientation:portrait){
+ :root .setup-backdrop.dusk{background:linear-gradient(0deg,#0f0b08 12%,#0f0a07d9 48%,transparent 91%),#100c09 url(./roma-dusk.jpg) 78% top/auto 62% no-repeat}
+ .title-stack{width:min(420px,86%);margin:clamp(80px,23vh,230px) auto auto}
+ .gold-type{font-size:21vw}.motto{font-size:11px;margin-bottom:20px}
+ .living-rome{height:70%;mask-image:linear-gradient(#000 55%,transparent 100%)}
+ .dusk:before{mask-image:linear-gradient(transparent 21%,#0005 37%,#000 66%)}
+ .dusk:after{background:linear-gradient(transparent 10%,#100b08e6 70%,#100b08);mask-image:linear-gradient(transparent 13%,#000b 35%,#000 60%)}
+
+ :root .capitol #setup-language{top:16px;right:16px}
+ :root .capitol .setup-saves button{font-size:11px;padding:0 6px}
+}
+@media(max-height:650px) and (orientation:landscape){
+ :root .dusk .setup-panel.capitol{padding:18px 0}
+ .title-stack{width:clamp(300px,45vw,410px);margin-left:5%}.gold-type{font-size:clamp(52px,14vh,80px)}
+ .title-stack .era{display:none}.motto{font-size:10px;margin-bottom:6px}
+ :root .capitol .title-stack select,:root .capitol .setup-saves button{min-height:30px;font-size:12px;padding:3px}
+ :root .capitol .start-row #start-campaign,:root .capitol .resume-game{min-height:36px;margin:7px 0 5px;font-size:14px}
+ :root .capitol #quick-start{margin-bottom:4px;padding:5px}
+ :root .capitol #quick-start small{display:none}
+ :root .capitol .setup-advanced{margin-top:6px;padding:5px}
+}
+:root .top .top-stats{overflow-x:auto;scrollbar-width:none}
+:root .top .stat{flex-shrink:0}
+.court-rail,.seals{display:flex;align-items:center;gap:4px}
+.court-rail{flex:none;margin:0 4px 3px 0;max-width:34vw;min-width:0;--coin:40px}
+.seals{overflow:auto;scrollbar-width:none;padding:2px;overscroll-behavior:contain}
+.seal-face,.effigy{--rim:#c8a564;background:#211c15;border:2px solid var(--rim);border-radius:50%;box-shadow:0 0 0 1px #070604,0 2px 3px #0008;position:relative;padding:0}
+.seal-face{width:var(--coin);height:var(--coin);flex:none;cursor:pointer;box-sizing:border-box}
+.seal-face img,.effigy img,.effigy svg,.seal-face svg{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.seal-face span:not(:empty){position:absolute;bottom:-2px;right:-1px;background:#311810;border-radius:50%;color:var(--rim);font:700 13px/16px system-ui;width:16px}
+.hostile{--rim:#ff795c}.friend{--rim:#6fdbbd}
+.seal-face:hover,.seal-face:focus-visible{filter:brightness(1.3);border-color:#fff5ca}
+.more-seals{padding:0;width:20px;height:32px;flex:none;color:#e3c58a;background:#2a241c;border:1px solid #705738;font:22px Georgia;cursor:pointer}
+.fits .more-seals{display:none}
+.audience{padding:20px;width:min(560px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box;color:#ffeed3;border:1px solid #ac8756;background:radial-gradient(ellipse at 16% 25%,#493625,transparent 58%),#191611;box-shadow:inset 0 0 0 4px #191611,inset 0 0 0 5px #715631,0 25px 80px #000b}
+.audience::backdrop{background:#070808b9;backdrop-filter:blur(3px)}
+.audience-nav,.audience section{display:flex;align-items:center;gap:12px}
+.audience-nav strong{flex:1;font:600 12px var(--iv-ui);letter-spacing:.12em;color:#dfc18e}
+.audience button{background:#33291e;border:1px solid #8f734e;color:#ffe2b2;padding:10px;cursor:pointer;font:600 14px var(--iv-ui)}
+.audience button:enabled:hover{background:#6d442b}
+.audience-nav button{min-width:36px;font:20px/1 Georgia}
+.audience section{padding:28px 0;margin-bottom:16px;border-bottom:1px solid #ad93604a;gap:24px}
+.effigy{width:min(30vw,128px);aspect-ratio:1;flex:none;box-shadow:0 0 0 4px #160f0a,0 0 0 5px #886535}
+.audience-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+.audience-copy h2{font:500 clamp(22px,4vw,32px)/1.1 var(--iv-display);margin:8px 0 15px}
+.audience small,.audience footer{color:#cab58e;letter-spacing:.05em;font-size:12px}
+.court-status{color:var(--rim,#ecd39d)}
+.rapport{background:#090806;height:5px;margin:9px 0}
+.rapport i{display:block;height:100%;background:linear-gradient(to right,#984637,#dbb578,#91cdb2)}
+.court-actions{display:grid;gap:8px}
+.court-actions [data-treat=war],.court-actions [data-treat=break]{background:#612a22}
+.court-actions button:disabled{opacity:.65;cursor:default}
+.court-actions small{display:block}.audience footer{text-align:right;margin-top:14px}
+@media(max-width:1370px){.court-rail{--coin:36px;max-width:31vw}:root .top:has(.court-rail) .campaign-name{display:none}}
+@media(max-width:800px){.court-rail{--coin:32px;max-width:31vw}:root .top:has(.court-rail) .brand{display:none}.seals{gap:3px}.audience-nav{gap:6px}.audience section{gap:14px}}
+
+:root .capitol #quick-start strong{color:#f4d29b}
+:root .top:has(.court-rail) .stat{padding-inline:clamp(5px,.65vw,12px)}
+:root .top:has(.court-rail) .brand{padding-inline:12px}
+@media(max-width:1000px){.court-rail.fits .more-seals{display:block}}
+.honours{margin:8px 0;color:#e8c282;font-size:13px}
+.honours summary{cursor:pointer;padding:7px 0}
+.honours div{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid #554328}
+.honours small,.past-wars{color:#d7c19a;font-size:12px}
+@keyframes aftershock{from{stroke-width:5;opacity:1}to{stroke-width:1;opacity:.35}}
+@media(prefers-reduced-motion:no-preference){.field-pulse{animation:aftershock 1.5s ease-in-out alternate 3}}
+
+:root .capitol .setup-advanced[open]{background:linear-gradient(90deg,#110d09a6,#110d09dd 14%,#110d09dd 86%,#110d09a6)}
+:root .capitol .title-stack select option{background:#1f170f;color:#ffefcd}
+:root .capitol .title-stack select:hover,:root .capitol .setup-saves button:hover{background:#362615ba}
+:root .capitol .start-row #start-campaign{background:linear-gradient(98deg,#54140897,#9e301dc7 48%,#5d1309a8);box-shadow:inset 0 0 0 3px #3e110955,inset 0 0 0 4px #e4ac5d57,0 0 28px #8e300f24}
