@@ -2,8 +2,22 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 
 export const LOCAL_DISCOVERY_LEVELS=Object.freeze({unknown:0,geographic:1,contacted:2,identified:3,surveyed:4,documented:5});
 
+export const autonomousCourtCanPlan=entity=>['city_state','microstate','tribe'].includes(entity?.type)&&
+ (entity.procedural||entity.historical)&&Number.isInteger(entity.population)&&Number.isInteger(entity.strategy);
+
 export function localDiscoveryLevel(state,viewer,id){
  return state.localDiscovery?.[viewer]?.[id]?.level??LOCAL_DISCOVERY_LEVELS.unknown;
+}
+
+// A court can approach a co-located neighbor or an attested court across a
+// neighboring land theater. Random foreign courts require an actual report.
+// This is identity/contact knowledge, not a current census or garrison report.
+export function localCourtKnowsPeer(state,viewer,peer){
+ const own=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===viewer);
+ if(!own||!peer?.id||peer.id===viewer)return false;
+ if(localDiscoveryLevel(state,viewer,peer.id)>=LOCAL_DISCOVERY_LEVELS.identified)return true;
+ if(own.theater===peer.theater)return true;
+ return !!peer.historical&&ROUTES.some(([a,b,kind])=>kind!=='sea'&&(a===own.theater&&b===peer.theater||b===own.theater&&a===peer.theater));
 }
 
 export function localRulerKnown(state,viewer,entity){
@@ -14,7 +28,9 @@ export function localRulerKnown(state,viewer,entity){
 }
 
 export function recordLocalDiscovery(state,viewer,id,level,source){
- if(!state.factions?.[viewer]||!Number.isInteger(level)||level<1||level>5)return false;
+ const localViewer=state.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===viewer);
+ const independentCourt=autonomousCourtCanPlan(localViewer);
+ if(!state.factions?.[viewer]&&!independentCourt||!Number.isInteger(level)||level<1||level>5)return false;
  const entity=state.regions.flatMap(region=>region.localEntities||[]).find(item=>item.id===id);
  if(!entity)return false;
  state.localDiscovery||={};state.localDiscovery[viewer]||={};
@@ -35,6 +51,35 @@ export function discoverLocalEntitiesInTheater(state,viewer,theaterId,level,sour
  const theater=state.regions.find(region=>region.id===theaterId);
  if(!theater)return 0;
  return (theater.localEntities||[]).filter(entity=>recordLocalDiscovery(state,viewer,entity.id,level,source)).length;
+}
+
+// A person who actually reached a host court can describe one place in the
+// theater they left. A rejected offer or an undelivered letter has no witness.
+export function discoverPoliticalRefugeeLead(state,viewer,theaterId){
+ const theater=state.regions.find(region=>region.id===theaterId);
+ if(!theater||!state.factions?.[viewer])return null;
+ const candidates=(theater.localEntities||[]).map(entity=>({entity,level:entity.type==='wilderness'?1:2}))
+  .filter(({entity,level})=>localDiscoveryLevel(state,viewer,entity.id)<level);
+ if(!candidates.length)return null;
+ state.world.intelSeed=(Math.imul(state.world.intelSeed,1664525)+1013904223)>>>0;
+ const chosen=candidates[Math.floor(state.world.intelSeed/4294967296*candidates.length)];
+ return recordLocalDiscovery(state,viewer,chosen.entity.id,chosen.level,'political_refugee')?chosen.entity.id:null;
+}
+
+// A delivered buyer-funded caravan can bring home one limited observation
+// from the theaters it actually traversed. Its route is saved on the cargo;
+// selecting from that route leaves unseen places elsewhere untouched.
+export function discoverMerchantRouteLead(state,viewer,route,shipmentId){
+ if(!state.factions?.[viewer]||!Array.isArray(route)||typeof shipmentId!=='string')return null;
+ const candidates=[...new Set(route)].flatMap(id=>state.regions.find(region=>region.id===id)?.localEntities||[])
+  .filter(entity=>entity.type!=='nomadic')
+  .map(entity=>({entity,level:entity.type==='wilderness'?1:2}))
+  .filter(({entity,level})=>localDiscoveryLevel(state,viewer,entity.id)<level);
+ if(!candidates.length)return null;
+ let hash=2166136261;
+ for(const character of `${viewer}:${shipmentId}`)hash=Math.imul(hash^character.charCodeAt(0),16777619)>>>0;
+ const {entity,level}=candidates[hash%candidates.length];
+ return recordLocalDiscovery(state,viewer,entity.id,level,'merchant_route')?entity.id:null;
 }
 
 // Only the viewer's own or directly adjacent theater establishes opening
@@ -65,7 +110,11 @@ export function discoverFrontierLocalities(state,viewer){
 
 export function initializeLocalDiscovery(state){
  state.localDiscovery||={};
- for(const viewer of Object.keys(state.localDiscovery))if(!state.factions?.[viewer])delete state.localDiscovery[viewer];
+ // Local courts keep private scout and charter reports without a national
+ // faction entry. A dissolved claimant or removed site has neither identity.
+ const courts=new Set(state.regions.flatMap(region=>region.localEntities||[]).filter(autonomousCourtCanPlan).map(site=>site.id));
+ for(const viewer of Object.keys(state.localDiscovery))
+  if(!Object.hasOwn(state.factions||{},viewer)&&!courts.has(viewer))delete state.localDiscovery[viewer];
  for(const viewer of Object.keys(state.factions||{})){
   state.localDiscovery[viewer]||={};
   discoverFrontierLocalities(state,viewer);
