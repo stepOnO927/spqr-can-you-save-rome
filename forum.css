@@ -10,7 +10,7 @@
 .title-stack .era{display:flex;align-items:center;justify-content:center;gap:16px;color:var(--gold);font:600 12px Georgia,serif;letter-spacing:.34em}
 .era i{display:inline-block;width:7px;height:7px;background:#e7c488;transform:rotate(45deg);box-shadow:0 0 0 3px #1d130e,0 0 0 4px #c1a269}
 .gold-type{font:normal clamp(96px,8.6vw,136px)/1.14 'Times New Roman',serif;letter-spacing:.08em;padding-left:.08em;background:linear-gradient(#ae7839 7%,#fff3ca 30%,#f4d486 56%,#a4682d 82%,#ffedb4);background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 4px 6px black)}
-.motto{display:flex;align-items:center;gap:12px;color:#edd29e;font:600 14px/1.4 Georgia,serif;letter-spacing:.24em;white-space:nowrap;margin:0 0 clamp(14px,4vh,42px)}
+.motto{display:flex;align-items:center;gap:12px;color:#edd29e;font:600 14px/1.4 Georgia,'SPQR CJK',serif;letter-spacing:.24em;white-space:nowrap;margin:0 0 clamp(14px,4vh,42px)}
 .motto:before,.motto:after{content:"";height:1px;background:#e4ba757a;flex:1}
 .title-stack .settings-row,.archive-row{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;align-items:end}
 :root .capitol .title-stack label{margin:0;text-align:left;min-width:0;color:#ebd6ab;font:600 12px/1.5 var(--iv-ui)}
