@@ -1,4 +1,5 @@
 import {visiblePersonalRelationships} from './character-ui.js?v=world-main-merge-1';
+import {councilVisitResult,isCouncilInvite} from '../local-court-visits.js';
 import {gatheringActivityResult} from '../dynastic-social-occasions.js';
 import {visiblePersonName,isDeliveredReport} from '../person-knowledge.js?v=world-main-merge-1';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
@@ -66,8 +67,10 @@ export function visibleGatherings(state){
   const letter=letters.get(e.letterId),year=Math.floor((e.date-1)/12),month=e.date-year*12;
   const announced=!e.privateMeeting&&Array.isArray(letter.context?.courtGuests)?letter.context.courtGuests:[];
   const heldPublic=e.status==='held'&&!e.privateMeeting;
+  const seat=isCouncilInvite(letter)&&state.regions.find(r=>r.id===e.venue)?.localEntities?.find(site=>site.id===letter.senderFaction);
   const courtGuests=announced.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name],attended:e.status==='held'&&(e.attendedCourtGuests||[]).includes(row.id)}));
   return {id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,gatheringKind:e.gatheringKind||letter.context?.gatheringKind||null,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,introducedFamilyGuests:Array.isArray(e.introducedFamilyGuests)?[...e.introducedFamilyGuests]:[],introducedOfficialId:e.status==='held'&&e.introducedOfficialId===letter.context?.appointeeId?e.introducedOfficialId:null,
+   ...(seat?{localHost:letter.senderName,localVenue:letter.context.seatName,coordinates:[...seat.coordinates],councilChoice:e.councilChoice}:{}),
    completedFamilyOccasion:e.status==='held'&&e.completedFamilyOccasion===letter.context?.gatheringKind?e.completedFamilyOccasion:null,
    completedProvincialVisit:e.status==='held'&&letter.context?.gatheringKind==='provincial_visit'&&e.completedProvincialVisit===true,
    militaryCeremonyHeld:heldPublic&&letter.context?.gatheringKind==='military_ceremony'?e.militaryCeremonyHeld:undefined,
@@ -137,20 +140,20 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
  for(const event of gatherings){
   const article=document.createElement('article');article.className='social-gathering';article.dataset.gathering=event.id;
   const place=state.regions.find(r=>r.id===event.venue),person=id=>{const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=name(id);button.onclick=()=>onPerson(id);return button};
-  const heading=document.createElement('p');heading.append(document.createTextNode(`${campaignDate(event.month,event.year,language)} · ${zh?({scheduled:'已安排',held:'已举行',missed:'未能举行'})[event.status]:({scheduled:'Scheduled',held:'Held',missed:'Missed'})[event.status]} · `));const venue=document.createElement('button');venue.type='button';venue.className='identity-focus-map';venue.textContent=place?.name?.[zh?1:0]||event.venue;venue.onclick=()=>onVenue?.(event.venue);heading.append(venue);article.append(heading);
+  const heading=document.createElement('p');heading.append(document.createTextNode(`${campaignDate(event.month,event.year,language)} · ${zh?({scheduled:'已安排',held:'已举行',missed:'未能举行'})[event.status]:({scheduled:'Scheduled',held:'Held',missed:'Missed'})[event.status]} · `));const venue=document.createElement('button');venue.type='button';venue.className='identity-focus-map';venue.textContent=event.localVenue?.[zh?1:0]||place?.name?.[zh?1:0]||event.venue;venue.onclick=()=>onVenue?.(event.venue);heading.append(venue);article.append(heading);
   const reason=document.createElement('p');reason.textContent=(zh?'缘由：':'Reason: ')+(event.reason?.[zh?1:0]|| (zh?'邀请':'Invitation'));article.append(reason);
-  const attendees=document.createElement('p');attendees.append(document.createTextNode(zh?'主人：':'Host: '),person(event.hostId),document.createTextNode(zh?' · 受邀者：':' · Invited: '),person(event.guestId));if(event.representative&&event.participantId!==event.guestId)attendees.append(document.createTextNode(zh?' · 代表：':' · Delegate: '),person(event.participantId));article.append(attendees);
+  const attendees=document.createElement('p');attendees.append(document.createTextNode(zh?'主人：':'Host: '),event.localHost?document.createTextNode(event.localHost[zh?1:0]):person(event.hostId),document.createTextNode(zh?' · 受邀者：':' · Invited: '),person(event.guestId));if(event.representative&&event.participantId!==event.guestId)attendees.append(document.createTextNode(zh?' · 代表：':' · Delegate: '),person(event.participantId));article.append(attendees);
   if(event.courtGuests.length){const guests=document.createElement('p');guests.append(document.createTextNode(zh?'其他具名宾客：':'Other named guests: '));for(const [index,row] of event.courtGuests.entries()){if(index)guests.append(document.createTextNode(zh?'、':', '));guests.append(document.createTextNode(row.name[zh?1:0]));if(event.status!=='scheduled')guests.append(document.createTextNode(row.attended?(zh?'（到场）':' (attended)'):(zh?'（未到场）':' (absent)')));if(event.introducedFamilyGuests.includes(row.id))guests.append(document.createTextNode(zh?'（已引见亲属）':' (introduced relative)'));if(event.introducedOfficialId===row.id)guests.append(document.createTextNode(zh?'（已引见官员）':' (introduced official)'))}article.append(guests)}
   const mode=document.createElement('p');mode.textContent=event.privateMeeting?(zh?'活动：私下会谈':'Activity: private conversation'):event.activity?(zh?'活动：':'Activity: ')+(event.activity[zh?1:0]||''):event.representative?(zh?'活动：代表出席与会面':'Activity: delegated attendance and meeting'):(zh?'活动：亲自出席与会面':'Activity: personal attendance and meeting');article.append(mode);
   if(event.completedFamilyOccasion){const result=document.createElement('p');result.textContent=event.completedFamilyOccasion==='wedding'?(zh?'婚礼致贺已举行。':'Wedding greetings took place.'):(zh?`为${event.honoreeName?.[1]||'逝者'}举行悼念。`:`A memorial for ${event.honoreeName?.[0]||'the deceased'} was held.`);article.append(result)}
   if(event.completedProvincialVisit){const result=document.createElement('p');result.textContent=zh?'与任职的地方行政官共同巡视已完成。':'The visit with the appointed theater administrator took place.';article.append(result)}
-  const outcome=gatheringActivityResult(event);
+  const outcome=councilVisitResult(event)||gatheringActivityResult(event);
   if(outcome){
    const result=document.createElement('p');
    result.textContent=outcome[zh?1:0];
    article.append(result);
   }
-  if(event.status==='scheduled'){const travel=document.createElement('p');travel.textContent=zh?'出行要求：人物须在约定月份抵达该战区，且未失联、生病、旅行或随军行军；接受邀请不会自动移动人物。':'Travel: participants must reach this theater by the appointed month and be available; accepting does not move anyone automatically.';article.append(travel)}
+  if(event.status==='scheduled'){const travel=document.createElement('p');travel.textContent=event.localHost?(zh?'已安排旅程。来宾须在约定月份身处当地且能出席。':'Travel arranged. The visitor must be present and available in the appointed month.'):zh?'出行要求：人物须在约定月份抵达该战区，且未失联、生病、旅行或随军行军；接受邀请不会自动移动人物。':'Travel: participants must reach this theater by the appointed month and be available; accepting does not move anyone automatically.';article.append(travel)}
   calendar.append(article);
  }
  root.append(calendar);

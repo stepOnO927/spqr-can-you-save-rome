@@ -1,4 +1,5 @@
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {councilRecommendation} from './local-court-visits.js';
 import {generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus,militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
@@ -260,6 +261,10 @@ export function initializeLocalRulers(state){
  state.world ||= {};
  state.world.localRulers ||= {};
  for(const region of state.regions)for(const entity of region.localEntities||[]){
+  if(entity.id==='massilia')for(const role of ['steward','captain']){
+   const officer=entity.civicOfficers?.[role];
+   if(officer?.id===`local-officer:narbo:${role}`)officer.id=`local-officer:massilia:${role}`;
+  }
   if(entity.type==='strongman'&&entity.procedural&&entity.influence===undefined)entity.influence=strongmanNetwork(state,entity).influence;
   if(!entity.ruler?.id||state.world.localRulers[entity.ruler.id])continue;
   const {id,name,birthYear,personality,fictional,source}=entity.ruler;
@@ -834,12 +839,12 @@ export function localOfferChance(state,entity,actor,proposal){
   const trust=state.relations[[actor,entity.id].sort().join(':')]??0;
   return Math.max(.05,Math.min(.75,.18+(5-skill)*.035+Math.max(-.15,Math.min(.15,trust*.003))+(entity.tradeRights?.[actor]>now(state)?.12:0)+(entity.overlord===actor?.22:0)+(entity.food<8?.06:0)));
  }
- if(proposal==='access')return Math.max(.08,Math.min(.9,(actor==='senate'?.7:.45)+(pressure>=2?.025*skill:entity.treasury>=25?-.018*skill:0)));
+ if(proposal==='access')return Math.max(.08,Math.min(.9,(actor==='senate'?.7:.45)+(pressure>=2?.025*skill:entity.treasury>=25?-.018*skill:0)+councilRecommendation(state,entity,actor,proposal)));
  if(proposal==='service')return Math.max(.08,Math.min(.8,.4+(pressure>=2?.035*skill:-.02*skill)+(host(state,entity)?.owner===actor ? .1 : 0)+(entity.recognizedBy===actor ? .12 : 0)-(entity.treasury>=18 ? .05 : 0)-((strongmanNetwork(state,entity)?.influence||40)-40)*.0015));
  if(proposal==='recognition')return Math.max(.1,Math.min(.85,.58-.025*skill+(host(state,entity)?.owner===actor ? .12 : 0)+(entity.treasury<10 ? .06 : 0)));
  if(proposal==='pasture')return Math.max(.12,Math.min(.9,.65-.035*skill+(host(state,entity)?.owner===actor ? .1 : 0)+(entity.waterSecurity<60 ? .08 : 0)));
- if(proposal==='trade')return Math.max(.1,Math.min(.85,.6-(skill-2)*.025+(entity.food<8?-.18:0)+(host(state,entity)?.owner===actor ? .08 : 0)));
- if(proposal==='supplies')return Math.max(.08,Math.min(.85,.67-(skill-2)*.025+(host(state,entity)?.owner===actor ? .08 : 0)-(entity.food<16 ? .12 : 0)));
+ if(proposal==='trade')return Math.max(.1,Math.min(.85,.6-(skill-2)*.025+(entity.food<8?-.18:0)+(host(state,entity)?.owner===actor ? .08 : 0)+councilRecommendation(state,entity,actor,proposal)));
+ if(proposal==='supplies')return Math.max(.08,Math.min(.85,.67-(skill-2)*.025+(host(state,entity)?.owner===actor ? .08 : 0)-(entity.food<16 ? .12 : 0)+councilRecommendation(state,entity,actor,proposal)));
  return Math.max(.04,Math.min(.75,.22+(pressure>=2?.045*skill:-.028*skill)+(entity.food<8?.06:0)));
 }
 
