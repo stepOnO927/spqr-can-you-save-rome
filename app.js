@@ -1,3 +1,4 @@
+import {titleScreen,mountCourts,serviceRecord,honours} from './forum.js?v=1';
 import {fieldControls,organize,battleReview,lastBattleButton} from './field-ui.js';
 import {setLegendMode} from './legend.js?v=world-main-merge-1';
 import './version-ui.js';
@@ -17,7 +18,7 @@ import {reportedControl,reportedFortification} from './control-intelligence.js?v
 import {CHARACTER_CATALOG,snapshotFictionalCatalog,restoreFictionalCatalog} from './characters.js?v=world-main-merge-1';
 import {prepareRomanSave} from './roman-save-load.js';
 import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=world-main-merge-1';
-import {forecastEconomy,projectTaxPath,newGame,upgradeSave,tick,pressSiege,previewMarch,moveArmy,recruit,recruitEquipmentStock,provisionRomanArmy,setTax,diplomacy,sendInquiry, inquiryCost, answerPeaceOffer,answerOfficialInquiry,answerStrategicOffer,answerBorderIncident,replyToLetter,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,estimatedStrength,administrationQuote,startAdministration} from './engine.js?v=world-main-merge-1';
+import {forecastEconomy,projectTaxPath,newGame,upgradeSave,tick,pressSiege,supportsCourtInquiry,readFormation,previewMarch,moveArmy,recruit,recruitEquipmentStock,provisionRomanArmy,setTax,diplomacy,sendInquiry, inquiryCost, answerPeaceOffer,answerOfficialInquiry,answerStrategicOffer,answerBorderIncident,replyToLetter,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,estimatedStrength,administrationQuote,startAdministration} from './engine.js?v=world-main-merge-1';
 import {COMMODITIES,RATION_SOLDIER_MONTHS} from './market-goods.js?v=world-main-merge-1';
 import {startVillageProject} from './local-villages.js';
 import {appointLocalAdministrator} from './office-system.js?v=world-main-merge-1';
@@ -331,7 +332,7 @@ function columnQuote(to){
 function routesFor(a){
  return adjacent(a.region).filter(e=>columnQuote(e.to).ok).map(e=>e.to);
 }
-function marchDock(a,destinations){
+function marchDock(a,destinations,read=null){
  const z=lang==='zh',here=ownArmies().filter(b=>b.region===a.region&&b.men>0&&!b.move);
  const men=here.reduce((v,b)=>v+(column.includes(b.id)?b.men:0),0),total=here.reduce((v,b)=>v+b.men,0);
  const q=destination&&columnQuote(destination);
@@ -346,6 +347,7 @@ function marchDock(a,destinations){
  <div class="field-row"><select aria-label="${t('chooseDestination')}" id="march-destination"><option value="">${t('chooseDestination')}</option>${destinations.map(r=>{const p=columnQuote(r.id);return `<option value="${r.id}" ${destination===r.id?'selected':''} ${p.ok?'':'disabled'}>${esc(n(r.name))} · ${p.ok?p.months+(z?'月':' mo'):esc(marchReason(p.reason,lang))}</option>`}).join('')}</select>
  <button class="seal" id="confirm-column" ${q?.ok?'':'disabled'}>${z?'确认出发':'March'} →</button></div>
  ${q?.ok?`<div>${q.first===q.months?'':q.first+'–'}${q.months} ${z?'个月':'mo'} · ${z?'路粮':'Rations'} ${q.rations} · ${z?'国库':'Treasury'} ${q.gold?'−'+q.gold:'0'} · ${z?'粮仓':'Food'} ${q.food?'−'+q.food:'0'}</div>`:''}
+ ${read?`<div class="station">${z?'敌方已熟悉你的':'Enemy expects '}${read==='charge'?(z?'强攻':'a charge'):(z?'盾阵':'shields')} · ${z?'换阵或夹击可破':'Switch or flank'}</div>`:''}
  ${allied?`<div class="station">${esc(n(allied.name))} · ${allied.move.remaining}${z?'月':' mo'} · ${flank?(z?'预计夹击 +12% · 混合战术按稳步推进':'Flank +12% · mixed tactics hold line'):(z?'错峰抵达，无法夹击':'Staggered arrival · no flank')}</div>`:''}
  ${! (total-men)?`<strong>${z?'⚠ 无留守部队':'⚠ No troops left behind'}</strong>`:''}
  ${here.some(b=>column.includes(b.id)&&['active','paused'].includes(b.expedition?.status))?`<strong>${z?'⚠ 将取消原远征令':'⚠ Replaces expedition orders'}</strong>`:''}</section>`;
@@ -387,16 +389,26 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
   const a=army(state,selectedArmy),destinations=ordering&&a?adjacent(a.region).map(x=>region(state,x.to)):[];
   if(tab==='map'&&a?.owner===state.player&&a.region===selectedRegion){
     const zone=document.querySelector('#command-zone'),title=document.querySelector('.inspector .region-title');
+    if(zone&&a.owner===state.player)zone.querySelector('.selected-army')?.insertAdjacentHTML('afterend',honours(serviceRecord(state,a.id),lang==='zh',id=>esc(n(region(state,id)?.name)),campaignDate));
     if(zone&&title){zone.classList.add('command-first');title.after(zone)}
   }
   if(!ordering&&ready(a)&&a.region===selectedRegion&&tab==='map'){
     const flag=document.querySelector('#map-svg .unit.own.selected');
     if(flag)flag.insertAdjacentHTML('afterend',`<g role="button" tabindex="0" aria-label="${esc(t('order'))}" transform="${flag.getAttribute('transform')}" data-dispatch="${esc(a.id)}" style="cursor:pointer"><title>${t('order')}</title><circle cx="26" cy="-14" r="11" fill="#172b2b" stroke="#f8d489" stroke-width="2"/><path d="M20 -14h12m-5 -5 5 5-5 5" fill="none" stroke="#f8d489" stroke-width="2.5"/></g>`);
   }
+  if(tab==='map'){
+   const used=new Set();
+   for(const b of state.battles||[]){
+    if(b.month!==state.month||b.year!==state.year||![b.attacker.owner,b.defender.owner].includes(state.player)||used.has(b.region))continue;
+    used.add(b.region);
+    const [x,y]=mapPoint(b.region),color=(b.attackerWins?b.attacker:b.defender).owner===state.player?'#9fffbb':'#ff7557';
+    document.querySelector('#map-svg')?.insertAdjacentHTML('beforeend',`<g pointer-events="none" transform="translate(${x} ${y})"><circle class="field-pulse" r="19" fill="none" stroke="${color}" stroke-width="2"/><path d="M-7 -12l14 14M7 -12L-7 2" stroke="#372319" stroke-width="6"/><path d="M-7 -12l14 14M7 -12L-7 2" stroke="${color}" stroke-width="3"/></g>`);
+   }
+  }
   if(ordering&&a){
     document.querySelector('#map-svg')?.insertAdjacentHTML('beforeend',routeArt(a));
   }
-  document.querySelector('.map-wrap').insertAdjacentHTML('beforeend',`<div class="map-tools"><button id="political" class="${mapMode==='political'?'active':''}">${t('political')}</button><button id="terrain-map" class="${mapMode==='terrain'?'active':''}">${t('terrainMap')}</button><button id="zoom-in">+</button><button id="zoom-out">−</button></div>${!ordering&&tab==='map'&&!focusedMailLocation?lastBattleButton(state,lang,{esc,n}):''}${ordering?marchDock(a,destinations):''}<div class="map-attribution">${t('mapNote')}</div>`);
+  document.querySelector('.map-wrap').insertAdjacentHTML('beforeend',`<div class="map-tools"><button id="political" class="${mapMode==='political'?'active':''}">${t('political')}</button><button id="terrain-map" class="${mapMode==='terrain'?'active':''}">${t('terrainMap')}</button><button id="zoom-in">+</button><button id="zoom-out">−</button></div>${!ordering&&tab==='map'&&!focusedMailLocation?lastBattleButton(state,lang,{esc,n}):''}${ordering?marchDock(a,destinations,destination&&readFormation(state,state.player,reportedControl(state,state.player,destination)?.owner)):''}<div class="map-attribution">${t('mapNote')}</div>`);
   if(tab==='chessboard'){document.querySelector('.shell').classList.add('chessboard-active');const area=document.querySelector('.map-wrap');area.classList.add('chessboard-mode');area.insertAdjacentHTML('beforeend',renderChessboard(state,lang,boardSelected,boardView))}
   if(tab==='legions'){const area=document.querySelector('.map-wrap');area.classList.add('chessboard-mode');area.insertAdjacentHTML('beforeend',designerScreen(state,lang))}
   if(tab==='plans')document.querySelector('#map-svg')?.insertAdjacentHTML('beforeend',planOverlay(state,lang));
@@ -448,6 +460,18 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
    });
    document.querySelector('.map-toolbar .eyebrow').textContent=`${t('historical')} · ${labelFaction(state.player)}`;
   if(mailOpen && !setupOpen)document.querySelector('#app').insertAdjacentHTML('beforeend',mailboxHtml(state,{lang,filter:mailFilter,query:mailQuery,sort:mailSort,sender:mailSender,selected:selectedMail}));
+  if(setupRequired&&setupOpen){
+   let last=null;
+   try{const id=localStorage.getItem('spqr-last-slot');if(['1','2','3'].includes(id)&&localStorage.getItem('spqr-save-'+id))last=id}catch{}
+   titleScreen(document.querySelector('.setup-panel'),lang==='zh',last);
+  }
+  if(!setupOpen&&!mailOpen)mountCourts(document.querySelector('header.top'),{
+    s:state,zh:lang==='zh',esc,targets:knownDiplomaticTargets(state,state.player,PLAYABLE),
+    name:labelFaction,person:key=>key?n(visiblePersonName(state,state.player,key)):'',
+    mark:factionMark,war:id=>isWar(state,state.player,id),ally:id=>isAllied(state,state.player,id),
+    relation:id=>relation(state,state.player,id),orders:courtOrders,pause:pauseForDialog,act:deal,
+    offset:sealOffset,onScroll:value=>{sealOffset=value}
+  });
   bind();
   if(setupOpen){const panel=document.querySelector('.setup-panel'),restored=setupFocusId&&document.getElementById(setupFocusId);(restored&&panel?.contains(restored)?restored:panel)?.focus({preventScroll:true})}
   const leaderName=(state.world?.leadership?.[state.player]||[]).map(id=>n(CHARACTER_CATALOG[id]?.name)).filter(Boolean).join(lang==='zh'?'、':', ');
@@ -457,7 +481,7 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
 
 function stop(){playing=false;if(timer){clearInterval(timer);timer=null}}
 function pauseForDialog(){if(!playing)return;stop();const play=document.querySelector('#play');if(play)play.textContent=t('play')}
-function blockingDialogOpen(){return !!document.querySelector(".campaign-dialog[open]")||setupOpen||mailOpen||!!document.querySelector('.experience-backdrop,#save-transfer-dialog[open]')}
+function blockingDialogOpen(){return !!document.querySelector(".campaign-dialog[open],.audience[open]")||setupOpen||mailOpen||!!document.querySelector('.experience-backdrop,#save-transfer-dialog[open]')}
 document.addEventListener('click',event=>{if(event.target.closest?.('#save-transfer-open'))pauseForDialog()},true);
 function closeEmbeddedPanel(section=''){
  try{stop();stageHandoff(sessionStorage,state,'atlas');window.parent.postMessage({type:'spqr:panel-return',section,language:lang},location.origin)}
@@ -502,8 +526,30 @@ function saveSlotLabel(id){
   return prefix+faction+' · '+campaignDate(saved.month,saved.year,lang);
  }catch{return prefix+(zh?'无法读取的存档':'Unreadable save')}
 }
-function slot(action){const choice=chosenSlot;if(!['1','2','3'].includes(choice))return;const key=`spqr-save-${choice}`;if(action==='save'){try{syncChronicleDispatches(state);localStorage.setItem(key,JSON.stringify(state));analytics.track('game_saved');flash(localStorage.persistent?`${t('saved')} ${choice}`:(lang==='zh'?'已暂存至本次会话；刷新或关闭页面后会丢失。':'Temporarily saved for this session; reloading or closing the page will lose it.'),!localStorage.persistent);return true}catch{flash(lang==='zh'?'浏览器无法保存存档。':'The browser could not save this campaign.',setupOpen);return false}}else{let raw;try{raw=localStorage.getItem(key)}catch{flash(lang==='zh'?'浏览器无法读取存档，请检查存储权限。':'Could not access saves; check browser storage permissions.',setupOpen);return false}if(!raw){flash(t('empty'),setupOpen);return false}const priorCatalog=snapshotFictionalCatalog(),prior=[state,mailOpen,mailFilter,mailQuery,mailSort,mailSender,selectedMail,boardSelected,boardView,tab,panelOpen,eastSelected,view,lastTutorialState,chosenDifficulty,chosenHandicap,chosenFaction,selectedRegion,selectedArmy,ordering];try{const candidate=JSON.parse(raw);if(!['caesar','senate'].includes(candidate?.player)&&!validCampaignPlayer(candidate)){flash(t('oldFaction'),setupOpen);return false}if(!Array.isArray(candidate.regions)||!candidate.regions.length||!Array.isArray(candidate.armies)||!candidate.factions?.[candidate.player])throw Error('Invalid campaign');const loaded=prepareRomanSave(candidate,upgradeSave),differentFaction=state.player!==loaded.player;initializeExperience(loaded);state=loaded;mailOpen=false;mailFilter='inbox';mailQuery='';mailSort='newest';mailSender='';selectedMail=null;boardSelected=null;boardView='all';if(differentFaction){tab='map';panelOpen=!!localCampaignCity(state)||!!state.experience?.guide?.running&&innerWidth>1100;eastSelected=null;view=initialView()}lastTutorialState=state.experience?.guide?.running?'running':state.experience?.guide?.skipped?'skipped':'completed';closeExperience();chosenDifficulty=state.difficulty||'standard';chosenHandicap=!!state.economicHandicap;stop();if(state.world.dynasties?.scenario){tab='government';panelOpen=true}chosenFaction=state.player;selectedRegion=localCampaignCity(state)?.theater||state.regions.find(r=>r.owner===state.player)?.id||state.regions[0].id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;flash(`${t('loaded')} ${choice}`);return true}catch{[state,mailOpen,mailFilter,mailQuery,mailSort,mailSender,selectedMail,boardSelected,boardView,tab,panelOpen,eastSelected,view,lastTutorialState,chosenDifficulty,chosenHandicap,chosenFaction,selectedRegion,selectedArmy,ordering]=prior;restoreFictionalCatalog(priorCatalog);stop();flash(lang==='zh'?'存档无法读取；当前战役未改变。':'This save could not be read; the current campaign is unchanged.',setupOpen);return false}}}
+function slot(action){const choice=chosenSlot;if(!['1','2','3'].includes(choice))return;const key=`spqr-save-${choice}`;if(action==='save'){try{syncChronicleDispatches(state);localStorage.setItem(key,JSON.stringify(state));try{localStorage.setItem('spqr-last-slot',choice)}catch{}analytics.track('game_saved');flash(localStorage.persistent?`${t('saved')} ${choice}`:(lang==='zh'?'已暂存至本次会话；刷新或关闭页面后会丢失。':'Temporarily saved for this session; reloading or closing the page will lose it.'),!localStorage.persistent);return true}catch{flash(lang==='zh'?'浏览器无法保存存档。':'The browser could not save this campaign.',setupOpen);return false}}else{let raw;try{raw=localStorage.getItem(key)}catch{flash(lang==='zh'?'浏览器无法读取存档，请检查存储权限。':'Could not access saves; check browser storage permissions.',setupOpen);return false}if(!raw){flash(t('empty'),setupOpen);return false}const priorCatalog=snapshotFictionalCatalog(),prior=[state,mailOpen,mailFilter,mailQuery,mailSort,mailSender,selectedMail,boardSelected,boardView,tab,panelOpen,eastSelected,view,lastTutorialState,chosenDifficulty,chosenHandicap,chosenFaction,selectedRegion,selectedArmy,ordering];try{const candidate=JSON.parse(raw);if(!['caesar','senate'].includes(candidate?.player)&&!validCampaignPlayer(candidate)){flash(t('oldFaction'),setupOpen);return false}if(!Array.isArray(candidate.regions)||!candidate.regions.length||!Array.isArray(candidate.armies)||!candidate.factions?.[candidate.player])throw Error('Invalid campaign');const loaded=prepareRomanSave(candidate,upgradeSave),differentFaction=state.player!==loaded.player;initializeExperience(loaded);state=loaded;mailOpen=false;mailFilter='inbox';mailQuery='';mailSort='newest';mailSender='';selectedMail=null;boardSelected=null;boardView='all';if(differentFaction){tab='map';panelOpen=!!localCampaignCity(state)||!!state.experience?.guide?.running&&innerWidth>1100;eastSelected=null;view=initialView()}lastTutorialState=state.experience?.guide?.running?'running':state.experience?.guide?.skipped?'skipped':'completed';closeExperience();chosenDifficulty=state.difficulty||'standard';chosenHandicap=!!state.economicHandicap;stop();if(state.world.dynasties?.scenario){tab='government';panelOpen=true}chosenFaction=state.player;selectedRegion=localCampaignCity(state)?.theater||state.regions.find(r=>r.owner===state.player)?.id||state.regions[0].id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;flash(`${t('loaded')} ${choice}`);return true}catch{[state,mailOpen,mailFilter,mailQuery,mailSort,mailSender,selectedMail,boardSelected,boardView,tab,panelOpen,eastSelected,view,lastTutorialState,chosenDifficulty,chosenHandicap,chosenFaction,selectedRegion,selectedArmy,ordering]=prior;restoreFictionalCatalog(priorCatalog);stop();flash(lang==='zh'?'存档无法读取；当前战役未改变。':'This save could not be read; the current campaign is unchanged.',setupOpen);return false}}}
 const imperiumLog=(s,en,zh,meta={})=>{s.log.unshift({month:s.month,year:s.year,en,zh,...meta});s.log=s.log.slice(0,80)};
+function deal(id,action){
+  if(action==='leaders'){
+   const result=sendInquiry(state,state.player,id,'leaders');
+   return flash(result.ok?(lang==='zh'?'询问信已寄出':'Inquiry dispatched'):(lang==='zh'?'无法寄出，请检查待回复信件和国库':'Check pending letters and funds'));
+  }
+  if(action==='peace'){const result=sendInquiry(state,state.player,id,'peace');if(result.ok){recordExperience(state,'peace',id);analytics.track('diplomatic_action');render();flash(lang==='zh'?`议和书信已寄出，约需${result.duration}个月；可能遗失或被拒，战争继续。`:`Peace offer sent; about ${result.duration} months. It may be lost or rejected; the war continues.`)}else flash(lang==='zh'?'无法寄信：请检查国库及待回复信件。':'Cannot send; check treasury and pending letters.')}else if(action==='alliance'){const result=sendAgreementProposal(state,state.player,id,'full_alliance');if(result.ok){analytics.track('diplomatic_action');render();flash(lang==='zh'?'结盟书信已寄出，约4个月后可能收到回信。':'Alliance proposal sent; a reply may arrive in about 4 months.')}else flash(lang==='zh'?'无法寄信：检查国库、战争、同盟及待回复提议。':'Cannot send; check treasury, war, alliance and pending proposals.')}else if(!diplomacy(state,state.player,id,action))flash(t('rejected'));else{recordExperience(state,'agreement',action);analytics.track('diplomatic_action');render()}
+}
+let sealOffset=0;
+function courtOrders(id){
+ const z=lang==='zh',enemy=isWar(state,state.player,id),ally=isAllied(state,state.player,id);
+ const truce=knownAgreement(state,state.player,id,'non_aggression')||neutralityBlocksWar(state,state.player,id);
+ const money=state.factions[state.player].treasury,limit=amount=>money<amount?(z?'国库不足':'Insufficient funds'):'';
+ const price=inquiryCost(state,state.player);
+ if(state.defeat)return [];
+ if(enemy)return [{key:'peace',label:(z?'寄出议和书信':'Send peace offer')+' · '+price+' ¤',block:limit(price)}];
+ return [
+  ...supportsCourtInquiry(id)?[{key:'leaders',label:(z?'询问在任领袖':'Request ruler list')+' · '+price+' ¤',block:limit(price)}]:[],
+  {key:'improve',label:(z?'改善关系 +15':'Improve relations +15')+' · 10 ¤',block:limit(10)},
+  ally?{key:'break',label:t('breakAlliance')}:{key:'alliance',label:(z?'提议结盟':'Propose alliance')+' · 2 ¤',block:limit(2)},
+  ...ally?[]:[{key:'war',label:t('declare'),block:truce?(z?'条约限制':'Treaty in force'):''}]
+ ];
+}
 function bind(){
   document.querySelectorAll('[data-doctrine]').forEach(el=>el.onclick=()=>{
    doctrine=el.dataset.doctrine;
@@ -656,7 +702,16 @@ function bind(){
   document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>{endDraft();tab=el.dataset.tab;panelOpen=true;if(tab==='east'&&hanWorld(state))view=[romanProject([52,0])[0],40,1150,623];if(tab==='chronicle')recordExperience(state,'chronicle');if(tab==='government')recordExperience(state,'leadership');render()});
   document.querySelectorAll('[data-loss-region]').forEach(el=>el.onclick=()=>{selectedRegion=el.dataset.lossRegion;tab='map';panelOpen=true;render()});
   const chooseRegion=id=>{if(ordering&&selectedArmy){if(id===army(state,selectedArmy).region){endDraft();selectedRegion=id;panelOpen=true;render();return}const q=columnQuote(id);if(!q.ok)return flash(marchReason(q.reason,lang));destination=id;render();return}else{const known=reportedControl(state,state.player,id);if(known?.owner&&known.owner!==state.player)recordExperience(state,'threat',id);if(state.regions.some(r=>r.id===id&&r.owner===state.player))recordExperience(state,'territory',id);const local=ownArmies().filter(b=>b.region===id&&!b.move);if(local.length&&!local.some(b=>b.id===selectedArmy))selectedArmy=(local.find(ready)||local[0]).id}selectedRegion=id;tab='map';panelOpen=true;render()};
-  document.querySelectorAll('[data-map-group]').forEach(el=>el.onclick=e=>{const svg=document.querySelector('#map-svg'),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const p=point.matrixTransform(svg.getScreenCTM().inverse());let ids=el.dataset.mapGroup.split(',');if(ordering&&selectedArmy){const a=army(state,selectedArmy),links=routesFor(a),valid=ids.filter(id=>links.includes(id));if(valid.length)ids=valid}const id=ids.sort((x,y)=>{const a=mapPoint(x),b=mapPoint(y);return Math.hypot(p.x-a[0],p.y-a[1])-Math.hypot(p.x-b[0],p.y-b[1])})[0];chooseRegion(id)});
+  const nearestTheater=(el,e)=>{const svg=document.querySelector('#map-svg'),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const p=point.matrixTransform(svg.getScreenCTM().inverse());let ids=el.dataset.mapGroup.split(',');if(ordering&&selectedArmy){const a=army(state,selectedArmy),links=routesFor(a),valid=ids.filter(id=>links.includes(id));if(valid.length)ids=valid}const id=ids.sort((x,y)=>{const a=mapPoint(x),b=mapPoint(y);return Math.hypot(p.x-a[0],p.y-a[1])-Math.hypot(p.x-b[0],p.y-b[1])})[0];return id};
+  document.querySelectorAll('[data-map-group]').forEach(el=>el.onclick=e=>chooseRegion(nearestTheater(el,e)));
+  document.querySelector('#map-svg')?.addEventListener('contextmenu',e=>{
+   const el=e.target.closest('[data-map-group],[data-army],[data-route-stop]');
+   if(!el||tab!=='map'||!ready(army(state,selectedArmy)))return;
+   e.preventDefault();
+   const id=el.dataset.routeStop||el.dataset.region||nearestTheater(el,e);
+   if(!ordering)beginDraft(selectedArmy);
+   chooseRegion(id);
+  });
   document.querySelectorAll('[data-map-category]').forEach(el=>el.onclick=()=>flash(el.dataset.mapCategory==='historical-reference'?(lang==='zh'?'罗马历史范围仅供参考，不代表独立可占领战区。':'The Roman historical extent is a reference, not a separate conquerable theater.'):(lang==='zh'?'此地不在当前战役建模范围；地图空白不代表无主。':'This land is outside the modeled campaign theaters; blank map space does not mean unowned land.')));
   document.querySelectorAll('.evidence-command').forEach(el=>el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
   const regionChoice=document.querySelector('#region-choice');if(regionChoice)regionChoice.onchange=e=>chooseRegion(e.target.value);
@@ -674,7 +729,7 @@ function bind(){
   }tab='map';panelOpen=true;endDraft();render()});
   document.querySelectorAll('[data-select-army]').forEach(el=>el.onclick=()=>{endDraft();selectedArmy=el.dataset.selectArmy;selectedRegion=army(state,selectedArmy).region;recordExperience(state,'army',selectedArmy);tab='map';render()});
   document.querySelectorAll('[data-tax]').forEach(el=>el.onclick=()=>{const before=state.factions[state.player].tax;setTax(state,state.player,el.dataset.tax);if(before!==state.factions[state.player].tax)recordExperience(state,'tax',el.dataset.tax);flash(lang==='zh'?`税率 ${before} → ${state.factions[state.player].tax}；下月影响见预测。`:`Tax policy ${before} → ${state.factions[state.player].tax}; see next-month forecast.`)});
-  document.querySelectorAll('[data-dip]').forEach(el=>el.onclick=()=>{if(el.dataset.act==='peace'){const result=sendInquiry(state,state.player,el.dataset.dip,'peace');if(result.ok){recordExperience(state,'peace',el.dataset.dip);analytics.track('diplomatic_action');render();flash(lang==='zh'?`议和书信已寄出，约需${result.duration}个月；可能遗失或被拒，战争继续。`:`Peace offer sent; about ${result.duration} months. It may be lost or rejected; the war continues.`)}else flash(lang==='zh'?'无法寄信：请检查国库及待回复信件。':'Cannot send; check treasury and pending letters.')}else if(el.dataset.act==='alliance'){const result=sendAgreementProposal(state,state.player,el.dataset.dip,'full_alliance');if(result.ok){analytics.track('diplomatic_action');render();flash(lang==='zh'?'结盟书信已寄出，约4个月后可能收到回信。':'Alliance proposal sent; a reply may arrive in about 4 months.')}else flash(lang==='zh'?'无法寄信：检查国库、战争、同盟及待回复提议。':'Cannot send; check treasury, war, alliance and pending proposals.')}else if(!diplomacy(state,state.player,el.dataset.dip,el.dataset.act))flash(t('rejected'));else{recordExperience(state,'agreement',el.dataset.act);analytics.track('diplomatic_action');render()}});
+  document.querySelectorAll('[data-dip]').forEach(el=>el.onclick=()=>deal(el.dataset.dip,el.dataset.act));
   document.querySelectorAll('[data-answer-peace]').forEach(el=>el.onclick=()=>{if(answerPeaceOffer(state,el.dataset.answerPeace,el.dataset.decision).ok){render();flash(lang==='zh'?'答复已寄出；是否送达未知。':'Reply sent; delivery is unknown.')}else flash(lang==='zh'?'此来信已不可答复。':'This offer can no longer be answered.')});
   const rec=document.querySelector('#recruit');if(rec)rec.onclick=()=>{const f=state.factions[state.player],before={treasury:f.treasury,food:f.food,manpower:f.manpower};if(!recruit(state,selectedRegion))flash(t('recruitFail'));else{recordExperience(state,'recruit',selectedRegion);flash(lang==='zh'?`征募已启动：国库 ${before.treasury} → ${f.treasury}，粮食 ${before.food} → ${f.food}，兵源 ${before.manpower} → ${f.manpower}。`:`Recruitment begun: treasury ${before.treasury} → ${f.treasury}, food ${before.food} → ${f.food}, manpower ${before.manpower} → ${f.manpower}.`)}};
   const order=document.querySelector('#order');if(order)order.onclick=()=>{if(ordering){endDraft();render()}else beginDraft(selectedArmy)};
