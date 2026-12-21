@@ -2,7 +2,8 @@ import {PROFILE_KEY,BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loa
 import {eagleMark} from './banner-art.js';
 import {PETITIONS,decidePetition,availablePetitions} from './civic.js?v=20261213';
 import {GRAIN_MOTIONS,projectGrainVote,castGrainVote} from './senate-vote.js?v=20261215';
-import {ARTIFACTS} from './museum.js?v=20261213b';
+import {artifactProvenance} from './artifact-provenance.js';
+import {ARTIFACTS} from './museum.js?v=20261223d';
 import {selectableDrivers,raceRivals,startRace,settleRace} from './race.js?v=20261217b';
 import {availableActivities,resolveActivity} from './activities.js?v=20261213';
 import {harborDossier,beginHarborDossier,corroborateHarborDossier,closeHarborDossier,HARBOR_COSTS} from './intelligence-case.js?v=20261213';
@@ -83,6 +84,41 @@ function achievementEvidence(a){
 }
 function achievementMuseumHtml(){const earned=profile.achievements.filter(a=>achievementDefinition(a.id));if(!earned.length)return `<section class="museum-achievements"><h3>${t('Campaign achievements','战役成就')}</h3><p>${t('Completed campaigns will place their earned achievements here.','已结算的战役会在此陈列实际获得的成就。')}</p></section>`;const category={ordinary:['Ordinary','普通'],hidden:['Hidden','隐藏'],legendary:['Legendary','传奇']};return `<section class="museum-achievements"><h3>${t('Campaign achievements','战役成就')}</h3><div class="museum-grid">${earned.map(a=>{const def=achievementDefinition(a.id);return `<article class="artifact"><small>${esc(n(category[def.category]))} · ${esc(achievementDate(a))}</small><h3>${esc(n(def.name))}</h3><p>${esc(n(def.description))}</p>${achievementEvidence(a)}<em>${t('Laurel Coins claimed','已领取桂冠金币')} ${a.coins}</em></article>`}).join('')}</div></section>`}
 function artifactVisible(a){return a.kind!=='campaign'&&!['caesar-bust','pompey-coin'].includes(a.id)||profile.collectibles.includes(a.id)}
+function inspectArtifact(id){
+ if(!owned('museum'))return;
+ const items=ARTIFACTS.filter(a=>profile.collectibles.includes(a.id)&&artifactVisible(a)&&(filter==='all'||museumHallFor(a)===filter));
+ let index=items.findIndex(a=>a.id===id);
+ if(index<0)return;
+ const dialog=document.createElement('dialog');
+ dialog.className='artifact-viewer';
+ dialog.setAttribute('aria-labelledby','artifact-title');
+ dialog.innerHTML=`<header><span>MVSAEVM · SPQR</span><button data-dismiss autofocus>${t('Close','关闭')} ×</button></header>
+ <section aria-live="polite"></section>
+ <footer><button data-prev>← ${t('Previous','上一件')}</button><span></span><button data-next>${t('Next','下一件')} →</button></footer>`;
+ const show=step=>{
+  index=(index+step+items.length)%items.length;
+  const a=items[index],hall=MUSEUM_HALLS.find(h=>h.id===museumHallFor(a));
+  const records=artifactProvenance(profile,a.id,lang);
+  dialog.querySelector('section').innerHTML=`<img src="${a.image}" alt="${esc(n(a.name))}"><div><small>${esc(n(hall.name))} · ${a.kind==='history'?t('HISTORICAL EDUCATION','史实教育'):t('CAMPAIGN MEMORABILIA','战役纪念')}</small>
+  <h2 id="artifact-title">${esc(n(a.name))}</h2><p>${esc(n(a.desc))}</p>
+  ${records.length?`<h3>${t('Campaign records','战役记录')}</h3><ul class="accessions">${records.map(row=>`<li>${esc(row)}</li>`).join('')}</ul>`:''}
+  <h3>${t('Acquisition','收藏途径')}</h3><p>${esc(n(a.condition))}</p>
+  ${a.source?`<a href="${esc(a.source.url)}" target="_blank" rel="noopener noreferrer">${esc(n(a.source.name))} ↗</a>`:''}</div>`;
+  dialog.querySelector('footer span').textContent=(index+1)+' / '+items.length;
+  dialog.scrollTop=0;
+ };
+ dialog.querySelector('footer').hidden=items.length<2;
+ dialog.querySelector('[data-prev]').onclick=()=>show(-1);
+ dialog.querySelector('[data-next]').onclick=()=>show(1);
+ dialog.querySelector('[data-dismiss]').onclick=()=>dialog.close();
+ dialog.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(e.key==='ArrowLeft'?-1:1)}
+ };
+ dialog.onclose=()=>dialog.remove();
+ document.querySelector('#app').append(dialog);
+ show(0);
+ dialog.showModal();
+}
 function museumHtml(){
  if(!owned('museum'))return `${constructionHtml('museum')}${achievementMuseumHtml()}`;
  const visible=ARTIFACTS.filter(artifactVisible),ownedArtifacts=visible.filter(a=>profile.collectibles.includes(a.id)),featured=(profile.featuredArtifacts||[]).map(id=>ownedArtifacts.find(a=>a.id===id)).filter(Boolean),standing=museumPrestige(profile);
@@ -92,7 +128,7 @@ function museumHtml(){
  if(!halls.some(hall=>hall.id===filter))filter='all';
  const exhibits=visible.filter(a=>filter==='all'||museumHallFor(a)===filter);
  const display=`<section class="museum-showcase"><div><span class="museum-kicker">CVRATOR · MVSÆVM</span><h3>${t('Featured collection','精选陈列')}</h3><p>${t('Select up to three earned objects. The arrangement is saved with your Legacy city.','从已获得的藏品中选出至多三件陈列；布展会保存在遗产之城档案中。')}</p></div><div class="museum-pedestals">${Array.from({length:3},(_,index)=>{const a=featured[index];return a?`<div class="museum-pedestal"><img src="${a.image}" alt=""><strong>${esc(n(a.name))}</strong><button data-unfeature="${a.id}">${t('Remove from display','撤下陈列')}</button></div>`:`<div class="museum-pedestal empty"><span>✦</span><strong>${t('Unassigned plinth','尚未布展')}</strong></div>`}).join('')}</div></section>`;
- return `<div class="panel-head"><span>MVSÆVM</span><h2>${t('Museum of the Republic','共和国博物馆')}</h2><p>${t('Collected objects, historical teaching models and memories of completed campaigns.','陈列藏品、历史教学模型与已完成战役的纪念物。')}</p></div><div class="museum-standing"><strong>${standing.prestige}</strong><span>${t('Collection prestige','馆藏声望')} · ${standing.artifacts} ${t('objects','件藏品')} · ${standing.halls} / ${MUSEUM_HALLS.length} ${t('galleries represented','个展厅有藏品')}</span></div><p class="museum-progress">${milestoneNote}</p>${display}<div class="filter-bar museum-halls">${halls.map(hall=>`<button data-filter="${hall.id}" class="${filter===hall.id?'active':''}">${esc(n(hall.name))}</button>`).join('')}</div><div class="museum-grid">${exhibits.map(a=>{const has=profile.collectibles.includes(a.id),hall=MUSEUM_HALLS.find(h=>h.id===museumHallFor(a));return `<article class="artifact ${has?'':'locked'}"><img src="${a.image}" alt="${esc(n(a.name))}"><small>${a.kind==='history'?t('HISTORICAL EDUCATION','史实教育'):t('CAMPAIGN MEMORABILIA','战役纪念')} · ${esc(n(hall.name))}</small><h3>${esc(n(a.name))}</h3><p>${esc(n(a.desc))}</p>${a.source?`<a class="artifact-source" href="${esc(a.source.url)}" target="_blank" rel="noopener noreferrer">${t('Historical source','史料来源')}: ${esc(n(a.source.name))}</a>`:''}<em>${has?t('IN COLLECTION','已收藏'):esc(n(a.condition))}</em>${has?`<button data-feature="${a.id}" ${featured.some(item=>item.id===a.id)?'disabled':''}>${featured.some(item=>item.id===a.id)?t('ON DISPLAY','陈列中'):t('FEATURE OBJECT','精选陈列')}</button>`:''}</article>`}).join('')}</div>`+achievementMuseumHtml();
+ return `<div class="panel-head"><span>MVSÆVM</span><h2>${t('Museum of the Republic','共和国博物馆')}</h2><p>${t('Collected objects, historical teaching models and memories of completed campaigns.','陈列藏品、历史教学模型与已完成战役的纪念物。')}</p></div><div class="museum-standing"><strong>${standing.prestige}</strong><span>${t('Collection prestige','馆藏声望')} · ${standing.artifacts} ${t('objects','件藏品')} · ${standing.halls} / ${MUSEUM_HALLS.length} ${t('galleries represented','个展厅有藏品')}</span></div><p class="museum-progress">${milestoneNote}</p>${display}<div class="filter-bar museum-halls">${halls.map(hall=>`<button data-filter="${hall.id}" class="${filter===hall.id?'active':''}">${esc(n(hall.name))}</button>`).join('')}</div><div class="museum-grid">${exhibits.map(a=>{const has=profile.collectibles.includes(a.id),hall=MUSEUM_HALLS.find(h=>h.id===museumHallFor(a));return `<article class="artifact ${has?'':'locked'}">${has?`<button class="artifact-open" data-inspect="${a.id}" aria-label="${t('Inspect','查看')} ${esc(n(a.name))}"><img src="${a.image}" alt="${esc(n(a.name))}"><span>＋ ${t('Inspect','放大查看')}</span></button>`:`<img src="${a.image}" alt="${esc(n(a.name))}">`}<small>${a.kind==='history'?t('HISTORICAL EDUCATION','史实教育'):t('CAMPAIGN MEMORABILIA','战役纪念')} · ${esc(n(hall.name))}</small><h3>${esc(n(a.name))}</h3><p>${esc(n(a.desc))}</p>${a.source?`<a class="artifact-source" href="${esc(a.source.url)}" target="_blank" rel="noopener noreferrer">${t('Historical source','史料来源')}: ${esc(n(a.source.name))}</a>`:''}<em>${has?t('IN COLLECTION','已收藏'):esc(n(a.condition))}</em>${has?`<button data-feature="${a.id}" ${featured.some(item=>item.id===a.id)?'disabled':''}>${featured.some(item=>item.id===a.id)?t('ON DISPLAY','陈列中'):t('FEATURE OBJECT','精选陈列')}</button>`:''}</article>`}).join('')}</div>`+achievementMuseumHtml();
 }
 function curiaHtml(){
  const available=availablePetitions(profile),pending=available.filter(item=>!profile.decisions.some(decision=>decision.id===item.id));
@@ -240,6 +276,7 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  });
  document.querySelectorAll('[data-apply]').forEach(el=>el.onclick=()=>{if(applyCosmetic(profile,el.dataset.apply)){persist();notify(t('Appearance applied.','外观已应用。'))}});document.querySelector('[data-apply-theme="default"]')?.addEventListener('click',()=>{profile.theme='default';persist();notify(t('Classic city applied.','已应用经典城邦外观。'))});
  document.querySelectorAll('[data-filter]').forEach(el=>el.onclick=()=>{filter=el.dataset.filter;render()});document.querySelectorAll('[data-select-petition]').forEach(el=>el.onclick=()=>{selectedPetitionId=el.dataset.selectPetition;render()});document.querySelectorAll('[data-grain-motion]').forEach(el=>el.onclick=()=>{const result=castGrainVote(profile,el.dataset.grainMotion);if(result.ok){persist();notify(result.passed?t(`Motion passed · +${result.coins} Laurels`,`议案通过 · +${result.coins}桂冠金币`):t('Motion rejected · the city record is updated.','议案未通过 · 城邦档案已更新。'))}});document.querySelectorAll('[data-petition]').forEach(el=>el.onclick=()=>{const result=decidePetition(profile,el.dataset.petition,Number(el.dataset.choice));if(result.ok){persist();notify(t(`Ruling recorded · +${result.gained} Laurels`,`裁决已记录 · +${result.gained}桂冠金币`))}});
+ document.querySelectorAll('[data-inspect]').forEach(el=>el.onclick=()=>inspectArtifact(el.dataset.inspect));
  document.querySelectorAll('[data-feature]').forEach(el=>el.onclick=()=>{if(curateArtifact(profile,el.dataset.feature).ok){persist();notify(t('Object placed on display.','藏品已陈列。'))}});
  document.querySelectorAll('[data-unfeature]').forEach(el=>el.onclick=()=>{if(removeFeaturedArtifact(profile,el.dataset.unfeature).ok){persist();notify(t('Object returned to the collection.','藏品已归入馆藏。'))}});
  if(panel==='building'&&selected==='library')bindLibraryCodex(app,{onBranch:branch=>{libraryBranch=branch;librarySelection=branch==='material'?'roadmaking':'legion-training';render()},onSelect:id=>{librarySelection=id;render()}});

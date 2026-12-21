@@ -25,3 +25,7 @@ The following seven exhibit pictures are schematic game art, not photographs or 
 | Massilia siege tower | [Caesar, *Civil Wars* 2.8–10](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/2A%2A.html) describes a brick tower and covered timber approach built by his side during the siege of Massilia in 49 BCE. | This is Caesar's participant account of one siege. The game's original SVG is a schematic of the reported works, not a surviving ancient model or proof of a standard Roman tower design. |
 
 The Library's Massilia source dossier is a separate, original inline SVG icon unlocked by a three-step player reading exercise. Its choices distinguish Caesar's report of one brick tower, his participant-side perspective, and the modern Museum drawing. The dossier is explicitly a modern player record, not an excavated ancient document. The reward is tracked once per Legacy profile and has no campaign research effect.
+
+## Museum cases
+
+The 26 illustrations in artifact-art.js are original vector artwork for game rewards and teaching models. Tablet markings, seals, routes and trophy ornament are decorative. The victory map shows a symbolic route. Its record panel uses the actual finalized achievement evidence. Caesar and Cato use the existing full-size game portraits in assets/portraits. Both are interpretations. The original five object diagrams and their source notes remain in museum.js.

@@ -27,3 +27,24 @@
 .curia-docket-list small,.senate-motions span{display:block;margin-top:4px;font:11px Arial,sans-serif;color:#e6d6b9}
 .senate-motions strong{display:block}
 .senate-vote>small{display:block;margin-top:12px;line-height:1.45;color:#6b5b44}
+
+.museum-pedestal img[src^="data:image/svg+xml"]{object-fit:contain;background:#142721}
+.museum-grid .artifact .artifact-open{position:relative;display:block;width:100%;padding:0;margin:0;overflow:hidden;background:#152620;border:1px solid #a58248;cursor:zoom-in}
+.artifact-open span{position:absolute;right:0;bottom:0;background:#11201feb;color:#f7dea8;font:12px Georgia,serif;padding:4px 7px}
+.artifact-open:hover span,.artifact-open:focus-visible span{background:#824127;color:white}
+.artifact-viewer{width:min(850px,94vw);max-width:94vw;max-height:92dvh;padding:0;background:#13241f;color:#f3e5bf;border:1px solid #bc9657;box-shadow:0 24px 75px #0009;overscroll-behavior:contain}
+.artifact-viewer::backdrop{background:#06100de0}
+.artifact-viewer header,.artifact-viewer footer:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;background:#152720;color:#dcbc7e;font:13px Georgia,serif;letter-spacing:.1em}
+.artifact-viewer header{position:sticky;top:0;border-bottom:1px solid #866739}
+.artifact-viewer button{border:1px solid #a38650;color:#fae8bc;background:#273932;padding:8px 13px;min-height:40px;cursor:pointer}
+.artifact-viewer button:hover{background:#764327}
+.artifact-viewer section{display:grid;grid-template-columns:55% 45%;align-items:center}
+.artifact-viewer section>img{width:100%;max-height:57dvh;object-fit:contain}
+.artifact-viewer section>div{align-self:stretch;background:#f1e3c5;color:#392917;padding:clamp(16px,3vw,30px);line-height:1.5}
+.artifact-viewer h2{font:normal 1.65rem Georgia,serif;margin:.5em 0}
+.artifact-viewer h3,.artifact-viewer small{font:600 .8rem Georgia,serif;color:#803826;letter-spacing:.05em}
+.artifact-viewer h3{border-top:1px solid #be9b64;padding-top:1em;margin:1em 0 0}
+.artifact-viewer p{margin:.4em 0 1em}
+.artifact-viewer a{color:#34544a;font-size:.88em}
+@media(max-width:680px){.artifact-viewer section{grid-template-columns:100%}.artifact-viewer section>img{max-height:34dvh}.artifact-viewer h2{font-size:1.35rem}.artifact-viewer section>div{font-size:14px}.artifact-viewer header,.artifact-viewer footer:not([hidden]){padding:6px 10px}}
+.artifact-viewer .accessions{padding:0;list-style:none;font-size:.9rem;max-height:7em;overflow:auto}

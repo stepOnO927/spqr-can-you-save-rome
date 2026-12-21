@@ -681,3 +681,35 @@ test('grain proposal votes reflect earlier rulings and remain one-time after imp
  assert.equal(old.senateVotes[0].passed,false);
  assert.equal(castGrainVote(old,'public').ok,false);
 });
+
+test('museum exhibits have individual art, bilingual labels and acquisition notes',async()=>{
+ const {ARTIFACTS}=await import('./museum.js');
+ assert.equal(new Set(ARTIFACTS.map(a=>a.image)).size,ARTIFACTS.length);
+ for(const a of ARTIFACTS){
+  for(const field of ['name','desc','condition'])assert.ok(a[field][0]&&a[field][1],a.id);
+  if(a.image.startsWith('data:')){
+   const xml=decodeURIComponent(a.image.split(',').slice(1).join(','));
+   assert.match(xml,/<(path|rect|circle) /);
+   assert.doesNotMatch(xml,/<script|<foreignObject|onload=/i);
+   for(const [,id] of xml.matchAll(/url\(#([^)]+)\)/g))assert.ok(xml.includes('id="'+id+'"'),a.id);
+  }else assert.match(a.image,/portraits\/(caesar|cato)\.jpg$/);
+ }
+});
+
+test('accessions use completed milestones and their original evidence across reloads',async()=>{
+ const {artifactProvenance}=await import('./artifact-provenance.js');
+ const p=loadProfile(memory()),s=newGrandGame('senate');
+ for(const r of s.regions.slice(0,42))r.owner='senate';
+ const count=s.regions.filter(r=>r.owner==='senate').length;
+ evaluateAchievements(s);recordCampaign(p,s);
+ assert.deepEqual(artifactProvenance(p,'captured-standard','en'),[]);
+ s.regions[0].owner='caesar';
+ endCampaign(s,'retired');recordCampaign(p,s);
+ const restored=importProfile(exportProfile(p));
+ recordCampaign(restored,s);
+ const en=artifactProvenance(restored,'captured-standard','en');
+ assert.equal(en.length,1);
+ assert.ok(en[0].includes(count+' territories'));
+ assert.match(artifactProvenance(restored,'captured-standard','zh')[0],/公元前49年1月/);
+ assert.deepEqual(artifactProvenance(restored,'victory-map','zh'),[]);
+});

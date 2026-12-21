@@ -142,9 +142,16 @@ try{
   return {ended:racer.ended,...racer.snapshot()};
  });
  assert.ok(race.ended,`earned-profile Circus race did not finish: ${JSON.stringify(race)}`);
- assert.match(await page.locator('#race-result').innerText(),/Finished [1-4]\/5/);
+ const results=await page.locator('#race-result').innerText();
+ const podium=results.match(/^Place ([1-4])\/5 · \+(\d+) Laurels/);
+ assert.ok(podium,results);
+ const finishers=results.trim().split('\n').slice(1);
+ assert.equal(finishers.length,5);
+ assert.match(finishers[Number(podium[1])-1],/\(you\)/);
+ assert.match(results,/Last driver .+ is condemned and led away/);
  const raceProfile=await profile();
  assert.equal(raceProfile.race.runs,1);
+ assert.equal(raceProfile.coins-beforeRace,Number(podium[2]));
  assert.ok(raceProfile.coins>beforeRace,'the finished race must award earned Laurels');
  assert.equal(raceProfile.rewards.filter(key=>key.startsWith('race:')).length,1);
  }else assert.equal((await profile()).race.runs,0,'hosted route opens the real race without test-only steering');

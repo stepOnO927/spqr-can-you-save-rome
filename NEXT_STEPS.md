@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Legacy museum.** [All 33 illustrations, inspection and saved campaign evidence](docs/museum-inspection.md). Tested a 247-month Senate victory through formal retirement and bilingual exhibit review.
+
 - **Atlas review.** [Control edges, Roma labels and the Suez isthmus](docs/atlas-control-and-isthmus.md). Tested ownership changes on import and retained borders across map modes. Coastlines and control cells remain approximations.
 
 - **Phase XIV historical appointments.** [Seven specialist passages, travel and occupation checks](docs/specialist-transit.md). A paid appointment reserves one role per court, follows a civilian route and checks changing access. The seven expandable citations were checked individually. [All 117 development entries](docs/development-source-refresh.md) were checked in Chrome after replacing expired links. Historical art and effects require separate review.

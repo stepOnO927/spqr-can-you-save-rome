@@ -74,6 +74,17 @@ try{
  assert.equal(restored.coins,grown.coins);
  assert.deepEqual(restored.buildings,grown.buildings);
  assert.equal(restored.achievements.length,awards.length);
+ await page.locator('#nav-museum').click();
+ const viewer=page.locator('dialog.artifact-viewer');
+ await page.locator('[data-inspect="victory-map"]').click();
+ const victory=restored.achievements.find(a=>a.id==='victory');
+ assert.ok((await viewer.locator('.accessions').innerText()).includes(victory.evidence.territories+' 处领土'));
+ await viewer.screenshot({path:resolve(root,'outputs','museum-victory-zh.png')});
+ await viewer.locator('[data-dismiss]').click();
+ await page.locator('#nav-lang').click();
+ await page.locator('[data-inspect="pompey-coin"]').click();
+ assert.match(await viewer.locator('.accessions').innerText(),/Senate/);
+ assert.equal((await profile()).coins,restored.coins);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log(JSON.stringify({campaignMonths:campaign.achievementState.endedAt.turn,earnedCoins:initialCoins-150,firstCityCoins:initialCoins,citySites:restored.buildings.length,remainingCoins:restored.coins,achievements:restored.achievements.map(a=>({id:a.id,category:a.category,coins:a.coins})),errors,missing},null,2));
 }finally{await browser.close()}

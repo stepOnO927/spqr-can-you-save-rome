@@ -1,4 +1,4 @@
-import {ARTIFACTS} from './museum.js?v=20261213b';
+import {ARTIFACTS} from './museum.js?v=20261223d';
 
 export const MUSEUM_HALLS=[
  {id:'figures',name:['Hall of Great Figures','伟人展厅'],categories:['figures']},

@@ -1,3 +1,4 @@
+import {ARTIFACTS} from '../legacy/museum.js';
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -47,6 +48,23 @@ try{
  assert.match(await decree.innerText(),/早于本战役/);
  assert.equal(await decree.locator('.artifact-source').getAttribute('href'),'https://artsandculture.google.com/asset/senatus-consultum-de-bacchanalibus/zAEr3v_5qUsieA');
  assert.equal((await decree.locator('img').getAttribute('src')).startsWith('data:image/svg+xml'),true);
+ const viewer=page.locator('dialog.artifact-viewer');
+ const readProfile=()=>page.evaluate(()=>localStorage.getItem('spqr-legacy-profile-v1'));
+ const beforeInspection=await readProfile();
+ assert.equal(await page.locator('.locked [data-inspect]').count(),0);
+ assert.equal(await page.locator('[data-inspect="victory-map"]').count(),0);
+ await page.locator('[data-inspect="cato-bust"]').click();
+ assert.match(await viewer.innerText(),/小加图肖像模型/);
+ await viewer.locator('img').evaluate(img=>img.decode());
+ await viewer.screenshot({path:path.join(root,'outputs','museum-cato-zh.png')});
+ assert.ok(await viewer.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await page.keyboard.press('ArrowRight');
+ assert.doesNotMatch(await viewer.innerText(),/小加图肖像模型/);
+ await viewer.locator('[data-prev]').click();
+ assert.match(await viewer.innerText(),/小加图肖像模型/);
+ await page.keyboard.press('Escape');
+ await viewer.waitFor({state:'detached'});
+ assert.equal(await readProfile(),beforeInspection);
  await decree.screenshot({path:path.join(root,'outputs','legacy-bronze-decree-mobile.png')});
  assert.equal(await page.locator('[data-feature]').count(),5);
  assert.equal(await page.locator('.artifact h3').filter({hasText:'尤利乌斯·凯撒胸像'}).count(),0,'unearned campaign portrait stays undisclosed');
@@ -63,6 +81,9 @@ try{
  const lampZh=page.locator('.artifact').filter({has:page.locator('h3',{hasText:'圣所油灯模型'})});
  assert.match(await lampZh.innerText(),/不能证明每盏油灯都是祭品/);
  assert.equal(await lampZh.locator('.artifact-source').getAttribute('href'),'https://pure.uva.nl/ws/files/995020/76469_06.pdf');
+ await page.locator('[data-inspect="votive-lamp"]').click();
+ assert.ok(await viewer.locator('footer').isHidden());
+ await viewer.locator('[data-dismiss]').click();
  await page.locator('[data-filter="military"]').click();
  const towerZh=page.locator('.artifact').filter({has:page.locator('h3',{hasText:'马赛攻城塔模型'})});
  assert.match(await towerZh.innerText(),/前49年马赛砖砌攻城塔/);
@@ -112,6 +133,29 @@ try{
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.locator('.artifact').filter({hasText:'庞培派银币模型'}).screenshot({path:path.join(root,'outputs','legacy-pompey-coin-mobile.png')});
+ // Isolated fully collected fixture to exercise every image, never a campaign save.
+ await page.evaluate(ids=>{const key='spqr-legacy-profile-v1',p=JSON.parse(localStorage.getItem(key));p.collectibles=ids;localStorage.setItem(key,JSON.stringify(p))},ARTIFACTS.map(a=>a.id));
+ await page.setViewportSize({width:1440,height:900});
+ await page.reload();await page.locator('#nav-museum').click();
+ if(await page.evaluate(()=>document.documentElement.lang.startsWith('zh')))await page.locator('#nav-lang').click();
+ const plates=page.locator('.museum-grid [data-inspect] img');
+ assert.equal(await plates.count(),ARTIFACTS.length);
+ const images=await plates.evaluateAll(async all=>Promise.all(all.map(async img=>{await img.decode();return img.src})));
+ assert.equal(new Set(images).size,ARTIFACTS.length);
+ const initial=await readProfile();
+ await page.locator('[data-inspect="captured-standard"]').click();
+ assert.match(await viewer.innerText(),/Captured standard/);
+ await viewer.locator('img').evaluate(img=>img.decode());
+ await viewer.screenshot({path:path.join(root,'outputs','museum-standard-en.png')});
+ const names=[];
+ for(let i=0;i<ARTIFACTS.length;i++){
+  names.push(await viewer.locator('h2').innerText());
+  await viewer.locator('[data-next]').click();
+ }
+ assert.deepEqual(names.sort(),ARTIFACTS.map(a=>a.name[0]).sort());
+ assert.equal(await viewer.locator('h2').innerText(),'Captured standard');
+ await viewer.locator('[data-dismiss]').click();
+ assert.equal(await readProfile(),initial);
  assert.deepEqual(errors,[]);
  console.log('Museum gate, seven halls, saved curation, bilingual labels and mobile layout pass.');
 }finally{await browser.close()}
