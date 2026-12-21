@@ -77,6 +77,7 @@ export function intelligenceHtml(a,r,lang){
  const rows=[
   [z?'己方兵力／士气':'Friendly strength / morale',a.friendly.toLocaleString()+' / '+a.morale],
   [a.landing?(z?'指挥官／出发地补给':'Commander / departure supply'):(z?'指挥官／当地补给':'Commander / local supply'),safe(a.commander[z?1:0])+' / '+a.supply+'%'],
+  ...(Number.isFinite(a.probeAlertPercent)?[[z?'试探暴露风险':'Probe exposure',z?`若有敌军驻守，试探被察觉的概率为 ${a.probeAlertPercent}%。仍可能伤亡。`:`If troops are present, a probe has a ${a.probeAlertPercent}% chance of alerting them. Casualties remain possible.`]]:[]),
   ...(a.doctrineAttack?[[z?'己方进攻学说':'Friendly offensive doctrine',`${signed(a.doctrineAttack*100)}% ${z?'进攻战力；已采用的国家战法':'attack power from adopted national policies'}`]]:[]),
   ...(a.campaignBudget?.food<20?[[z?'全国粮食战力系数':'National food combat factor',`${Math.round(Math.min(1,Math.max(.65,a.campaignBudget.food/20))*100)}% · ${z?'另乘交战时的部队补给系数；缺粮仍会削弱战力。':'multiplies the army supply factor at battle; food shortage still weakens combat.'}`]]:[]),
   ...(a.campaignBudget?[[z?'当前国库／粮食与月度收支':'Treasury / food and monthly balance',z?`国库 ${a.campaignBudget.treasury}（约 ${signed(a.campaignBudget.treasuryNet)}/月）；粮食 ${a.campaignBudget.food}（约 ${signed(a.campaignBudget.foodNet)}/月）`:`Treasury ${a.campaignBudget.treasury} (about ${signed(a.campaignBudget.treasuryNet)}/month); food ${a.campaignBudget.food} (about ${signed(a.campaignBudget.foodNet)}/month)`]]:[]),

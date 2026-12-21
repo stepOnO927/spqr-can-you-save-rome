@@ -7,6 +7,12 @@ import {armySupply,encircled} from './grand-operations.js?v=20261213';
 
 const draw=s=>{s.reconSeed??=((s.seed??1)^0x9e3779b9)>>>0;s.reconSeed=(Math.imul(s.reconSeed,1664525)+1013904223)>>>0;return s.reconSeed/4294967296};
 const scoutBonus=(s,owner)=>Math.min(.2,Math.max(0,activeEffects(s,owner).scoutReliability||0));
+// Contact is conditional. Only the terrain and our own policy affect this
+// preview, so it cannot distinguish an empty plain from an occupied one.
+function probeExposure(effects,target){
+ const reduction=target.terrain==='plain'?(effects.plainProbeConcealment||0):0;
+ return Math.max(0,55-Math.round(reduction*100));
+}
 export function reconReports(s,owner,regionId){
  const reports=(s.militaryRecon||[]).filter(r=>r.owner===owner&&r.regionId===regionId&&intelligenceAge(s,r)!=null)
   .sort((a,b)=>observedAt(b)-observedAt(a)||arrivalIndex(b)-arrivalIndex(a));
@@ -51,7 +57,9 @@ export function assessment(s,armyId,regionId,plan=null){
  const fortReport=reports.find(item=>item.defensive?.fort!=null)||null;
  const localSite=region(s,unit.region),localSupply=armySupply(s,unit),isolated=!!(s.grandMap&&encircled(s,unit));
  const reinforcementProjectedLoss=!unit.move?.sea&&localSupply<.5?Math.max(1,Math.round((unit.men+3000)*(isolated?.06:.02))):0;
- return {friendly:unit.men,morale:unit.morale,commander:[...unit.commander],doctrineAttack:activeEffects(s,unit.owner).combatAttack||0,terrain:target.terrain,fort:fortReport?.defensive.fort??null,fortReport,
+ const effects=activeEffects(s,unit.owner);
+ const probeAlertPercent=available(s,unit,target)?probeExposure(effects,target):null;
+ return {friendly:unit.men,morale:unit.morale,commander:[...unit.commander],probeAlertPercent,doctrineAttack:effects.combatAttack||0,terrain:target.terrain,fort:fortReport?.defensive.fort??null,fortReport,
   regionId,owner:target.owner,report,sighting:sighting?{year:sighting.observationYear??sighting.year,month:sighting.observationMonth??sighting.month,region:sighting.region,age:intelligenceAge(s,sighting)}:null,
   risk:!report||!['confirmed','highly credible'].includes(confidence)?'high uncertainty':report.max>unit.men?'high':'uncertain',
   food,campaignBudget:budget?{treasury:faction.treasury,unpaidMonths:faction.unpaidMonths||0,food,treasuryNet:budget.projectedNet,foodNet:budget.foodNet}:null,
@@ -75,7 +83,7 @@ export function probePositions(s,armyId,regionId,actor=s.player){
  if(s.factions[unit.owner].food<3)return {ok:false,reason:'resources'};
  s.factions[unit.owner].food-=3;
  const enemy=s.armies.filter(a=>a.region===regionId&&a.owner!==unit.owner&&!a.move&&a.men>0),count=enemy.reduce((n,a)=>n+a.men,0);
- const bonus=scoutBonus(s,unit.owner),observed=draw(s)<(count?.72+bonus:.32+bonus),enemyDetected=count>0&&draw(s)<.55,loss=Math.min(unit.men-1,Math.round((count?unit.men*.012:unit.men*.003)*draw(s)));
+ const bonus=scoutBonus(s,unit.owner),observed=draw(s)<(count?.72+bonus:.32+bonus),enemyDetected=count>0&&draw(s)<probeExposure(activeEffects(s,unit.owner),target)/100,loss=Math.min(unit.men-1,Math.round((count?unit.men*.012:unit.men*.003)*draw(s)));
  unit.men-=Math.max(0,loss);unit.morale=moraleAfterLoss(unit.morale,(loss>0?2:0),20);
  if(enemyDetected)(s.militaryAlerts||=[]).push({owner:target.owner,regionId,observedFrom:unit.region,year:s.year,month:s.month});
  // A probe is limited contact, not a full battle or free movement.
