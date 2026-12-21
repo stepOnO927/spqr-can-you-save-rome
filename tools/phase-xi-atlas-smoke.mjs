@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {newGrandGame,army,region,armySupply,encircled} from '../engine.js';
+import {newGrandGame,previewMarch,army,region,armySupply,encircled} from '../engine.js';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:Number(process.env.SPQR_ATLAS_WIDTH||1440),height:Number(process.env.SPQR_ATLAS_HEIGHT||900)}}),errors=[];
 const clickHud=async selector=>{if(page.viewportSize().width<=600&&await page.locator('#mobile-actions').isHidden())await page.locator('#mobile-menu').click();await page.locator(selector).click()};
 await page.addInitScript(()=>{if(localStorage.getItem('spqr-lang')===null)localStorage.setItem('spqr-lang','zh')});
-page.on('pageerror',e=>errors.push(e.message));
+page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
 try{
- const mapMock=`window.maplibregl={Map:class{constructor(){this.sources={};this.layers=new Set(['control','relief']);this.canvas=document.createElement('canvas')}on(name,layer,callback){if(name==='load')setTimeout(typeof layer==='function'?layer:callback,0);return this}addSource(id,data){this.sources[id]={...data,setData(x){this.data=x}}}getSource(id){return this.sources[id]}addLayer(layer){this.layers.add(layer.id)}addImage(){}getLayer(id){return this.layers.has(id)}setPaintProperty(){}setLayoutProperty(){}getCanvas(){return this.canvas}getContainer(){return document.querySelector('#map')}getZoom(){return 5.45}flyTo(){}zoomIn(){}zoomOut(){}queryRenderedFeatures(){return []}},Marker:class{constructor({element}){this.element=element}setLngLat(){return this}addTo(){document.querySelector('#map').append(this.element);return this}remove(){this.element.remove()}}}`;
+ const mapMock=`window.maplibregl={Map:class{constructor(){this.sources={};this.layers=new Set(['control','relief']);this.canvas=document.createElement('canvas')}once(name,fn){return this.on(name,fn)}on(name,layer,callback){if(name==='load')setTimeout(typeof layer==='function'?layer:callback,0);return this}addSource(id,data){this.sources[id]={...data,setData(x){this.data=x}}}getSource(id){return this.sources[id]}addLayer(layer){this.layers.add(layer.id)}addImage(){}getLayer(id){return this.layers.has(id)}setPaintProperty(){}setLayoutProperty(){}getCanvas(){return this.canvas}getContainer(){return document.querySelector('#map')}getZoom(){return 5.45}flyTo(){}zoomIn(){}zoomOut(){}queryRenderedFeatures(){return []}},Marker:class{constructor({element}){this.element=element}setLngLat(){return this}addTo(){document.querySelector('#map').append(this.element);return this}remove(){this.element.remove()}}}`;
  await page.route('http://spqr.test/**',async route=>{const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));if(!file.startsWith(root))return route.abort();const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'}[extname(file)]||'application/octet-stream';try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}});
  await page.route('http://spqr.test/map-lab/vendor/maplibre-gl.js?v=5.9.0',route=>route.fulfill({status:200,contentType:'text/javascript',body:mapMock}));
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
@@ -100,6 +100,9 @@ try{
  // The named Flaminian crossing gives a second approach when Ariminum is held.
  // Keep it hostile so this browser route still has one genuinely exposed link.
  for(const id of ['t010','t013','t012'])region(corridor,id).owner='caesar';
+ // A bridge allows contact before Pompey's counter-march. The unbridged
+ // timing is covered separately in test/italian-river-routes.test.js.
+ region(corridor,'t012').buildings.push('bridge');
  army(corridor,'xiii').region='t012';army(corridor,'pompey').region='t014';army(corridor,'pompey').men=9000;
  await page.locator('#upload-save-file').setInputFiles({name:'corridor.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(corridor))});
  await page.locator('[data-army="xiii"]').click();await page.locator('#lab-orders select').selectOption('t014');await page.locator('#lab-orders button').click();
@@ -112,7 +115,12 @@ try{
  assert.match(firstCorridor+secondCorridor,/A scout report takes at least one month/);
  assert.match(firstCorridor+secondCorridor,/斥候回报至少要等一个月/);
  if(process.env.SPQR_CORRIDOR_SCREENSHOT)await page.screenshot({path:process.env.SPQR_CORRIDOR_SCREENSHOT});
- await page.locator('#attack-anyway').click();await page.locator('#advance').click();
+ const duration=previewMarch(corridor,'xiii','t014').months;
+ await page.locator('#attack-anyway').click();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-current-campaign-v1')));
+ assert.equal(army(saved,'xiii').move.to,'t014');
+ assert.equal(army(saved,'xiii').move.remaining,duration);
+ for(let month=0;month<duration;month++)await page.locator('#advance').click();
  if(!await page.locator('#recent-battle').isVisible())await page.locator('#brief-toggle').click();
  await page.locator('#recent-battle').click();
  assert.match(await page.locator('.after-action').innerText(),/Perusia|佩鲁西亚/);

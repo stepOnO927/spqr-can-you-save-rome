@@ -5,6 +5,7 @@ import {resolve,extname,sep} from 'node:path';
 import {newGrandGame} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const stall=process.env.SPQR_STALL_RELIEF==='1';
 const scenarios=[
  {name:'baetis',faction:'senate',army:'spain',from:'hispaniaS',to:'t065',bridgeSite:'hispaniaS',english:'Astigi',chinese:'阿斯提吉',riverEn:'Baetis',riverZh:'贝提斯河',without:2,withBridge:1},
  {name:'guadiana',faction:'senate',army:'spain',from:'t069',to:'t070',bridgeSite:'t069',english:'Olisipo',chinese:'奥利西波',riverEn:'Guadiana and Tagus',riverZh:'瓜迪亚纳河与塔霍河',without:3,withBridge:2,double:true},
@@ -22,13 +23,24 @@ const scenarios=[
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
  for(const width of [1440,390])for(const scenario of scenarios)for(const bridge of (scenario.double?[0,1,2]:[0,1])){
+  if(stall&&(scenario.name!=='guadiana'||bridge!==1))continue;
+  let held=false,release;
+  const gate=new Promise(resolve=>{release=resolve});
   if(process.env.SPQR_RIVER_CASE&&!process.env.SPQR_RIVER_CASE.split(',').includes(scenario.name))continue;
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[],missing=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
+  if(stall&&base!=='http://spqr.test')await page.route('**/terrain/**',async route=>{
+   if(!held){held=true;await gate}
+   await route.continue();
+  });
   if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
    const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
    if(!file.startsWith(root+sep))return route.abort();
+   if(stall&&!held&&pathname.includes('/terrain/')){
+    held=true;
+    await gate;
+   }
    const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
    try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
@@ -39,10 +51,22 @@ try{
   if(bridge===2)game.regions.find(site=>site.id===scenario.to).buildings.push('bridge');
   await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
   await page.locator('#start-overlay').waitFor({state:'visible',timeout:90000});
-  await page.locator('#upload-save-file').setInputFiles({name:`${scenario.name}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(game))});
+  const fromSlot=stall&&width===390;
+  if(fromSlot){
+   await page.evaluate(game=>{
+    localStorage.setItem('spqr-save-1',JSON.stringify(game));
+    document.querySelector('#save-slot').value='1';
+    document.querySelector('#load').click();
+   },game);
+  }else await page.locator('#upload-save-file').setInputFiles({name:`${scenario.name}.json`,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(game))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
-  await page.waitForFunction(()=>document.querySelector('#selection-title')?.textContent==='Save imported');
+  await page.waitForFunction(title=>document.querySelector('#selection-title')?.textContent===title,fromSlot?'Campaign loaded':'Save imported');
   await page.locator('#map-initializing').waitFor({state:'detached',timeout:90000});
+  if(stall){
+   assert.ok(held);
+   assert.match(await page.locator('#status').innerText(),/issue orders/);
+   assert.ok(await page.locator('.grand-site').count());
+  }
   await page.evaluate(async()=>{
    const {map}=await import(document.querySelector('script[type="module"]').src);
    if(!map.getSource('marches'))await map.once('load');
@@ -72,6 +96,22 @@ try{
   await page.locator('#lab-orders button').click();
   assert.deepEqual(await lines('marches'),planned,'ordered leg must follow the preview');
   assert.ok((await page.locator('#command-detail').innerText()).includes(scenario.chinese));
+  if(stall){
+   assert.equal(await page.locator('#map-initializing').count(),0);
+   const savedMove=await page.evaluate(army=>JSON.parse(localStorage.getItem('spqr-current-campaign-v1')).armies.find(a=>a.id===army).move,scenario.army);
+   assert.ok(savedMove,'order saved before terrain resumes');
+   release();
+   await page.waitForFunction(async()=>{
+    const {map}=await import(document.querySelector('script[type="module"]').src);
+    return map.loaded();
+   },null,{timeout:60000});
+   assert.deepEqual(await lines('marches'),planned);
+   const ids=await page.locator('.grand-site').evaluateAll(nodes=>nodes.map(n=>n.dataset.site));
+   assert.ok(ids.length&&ids.length===new Set(ids).size);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#map-initializing').waitFor({state:'detached',timeout:60000});
+   assert.deepEqual(await lines('marches'),planned,'reloaded march should follow the imported campaign order');
+  }
   if(scenario.name==='ebro'&&!bridge){
    if(width<700)await page.locator('#mobile-menu').click();
    await page.locator('#development').click();

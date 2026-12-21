@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Atlas startup and recovery.** After ten seconds the campaign layers can start with the land and ocean masks ready while a relief tile remains pending. Run tools/river-bridge-browser-smoke.mjs with SPQR_STALL_RELIEF=1 to hold the tile through an order, then release it and reload. The 1440 px case imports a file and the 390 px case restores a slot. Both check automatic recovery. This covers a reproduced failure mode. The original intermittent hosted delay is still unattributed, and stalled core modules or coast masks are outside this fallback.
+
 - **Iberia.** [River approaches, bridge costs and limitations](docs/iberian-crossings.md). 22 river candidates remain, 15 long.
 
 - **Gaul.** [Allier reference layer, ten reviewed corridors and ordered march geometry](docs/gaul-crossings.md). The river diagnostic then listed 34 candidate roads including 18 long ones. The detailed channel is modern, with a schematic join to the Loire.
