@@ -50,3 +50,21 @@ test('full-resolution crop edges are filled but never drawn as false coastlines'
  }
  assert.equal(physicalStyle.layers.find(layer=>layer.id==='coastline-finish').source,'coastline');
 });
+
+test('the atlas omits modern canal banks while preserving lake basins and the gulf',async()=>{
+ const {cuts}=await import('../map-lab/isthmus.js');
+ const {sources,layers}=physicalStyle;
+ const overlay=sources['isthmus-cuts'].data.geometry.coordinates;
+ const shore=sources.coastline.data.features.flatMap(f=>f.geometry.coordinates.filter(([x,y])=>x>32.2&&x<32.7&&y>29.75&&y<31.3));
+ for(const [w,s,e,n] of cuts){
+  const inside=([x,y])=>x>w&&x<e&&y>s&&y<n;
+  assert.equal(shore.some(inside),false);
+  assert.ok(overlay.some(poly=>poly[0].some(inside)));
+ }
+ for(const [s,n] of [[29.8,29.95],[30.2,30.4],[30.56,30.58],[31.2,31.29]]){
+  assert.ok(shore.some(([,lat])=>lat>s&&lat<n));
+  assert.ok(overlay.every(poly=>poly[0].every(([,lat])=>lat<=s)||poly[0].every(([,lat])=>lat>=n)));
+ }
+ const order=id=>layers.findIndex(layer=>layer.id===id);
+ assert.ok(order('sea-depth-close')<order('isthmus-land')&&order('isthmus-land')<order('coastline-finish'));
+});

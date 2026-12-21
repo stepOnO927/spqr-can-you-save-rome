@@ -250,3 +250,7 @@ body.grand-campaign.atlas-focus .grand-site:is(:hover,:focus-visible):before{con
 
 .naval-card .fleet-action{border-inline-start:2px solid #b89a61;background:#b89a6110;padding:8px 10px;margin:8px 0;overflow-wrap:anywhere}
 .naval-card .fleet-action p{margin:4px 0}
+
+/* Mirror only the name plate. The diamond stays on the city coordinate. */
+.grand-campaign .grand-site.name-west:not(.near-site){translate:-100% 0;border-left-width:1px;border-right:4px solid var(--site-accent,#eac985);padding-inline:6px 8px}
+.grand-campaign .grand-site.name-west:not(.near-site):before{left:auto;right:-8px}

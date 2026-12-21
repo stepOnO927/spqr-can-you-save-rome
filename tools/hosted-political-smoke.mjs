@@ -18,11 +18,19 @@ try{
   const map=window.__spqrMap;
   return !!map?.getLayer('grand-political-land-wash')&&!!map.getSource('grand-political-land-wash')&&map.areTilesLoaded();
  },null,{timeout:60000});
- const result=await page.evaluate(()=>{
+ const result=await page.evaluate(async()=>{
   const map=window.__spqrMap,source=map.getSource('grand-political-land-wash');
-  return {layer:!!map.getLayer('grand-political-land-wash'),sourceBytes:source.serialize().url.length,mode:document.querySelector('#map-mode').value};
+  const fronts=(await map.getSource('control-fronts').getData()).features;
+  return {fronts:fronts.length,coast:!!map.getLayer('shore-ink'),layer:!!map.getLayer('grand-political-land-wash'),sourceBytes:source.serialize().url.length,mode:document.querySelector('#map-mode').value};
  });
  assert.equal(result.layer,true);
+ assert.ok(result.fronts>0&&result.fronts%2===0);
+ assert.equal(result.coast,true);
+ for(const mode of ['terrain','military','political']){
+  await page.locator('#map-mode').selectOption(mode);
+  const visible=await page.evaluate(()=>window.__spqrMap.getLayoutProperty('control-fronts','visibility')!=='none');
+  assert.ok(visible,'control lines must survive '+mode);
+ }
  assert.ok(result.sourceBytes>1000);
  assert.deepEqual(errors,[]);assert.deepEqual(mapWarnings,[]);assert.deepEqual(missing,[]);
  const resources=await page.evaluate(()=>{

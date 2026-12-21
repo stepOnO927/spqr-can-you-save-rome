@@ -27,6 +27,12 @@ try{
    if(language==='zh')await page.locator('#language').click();
    await page.evaluate(async()=>{window.__spqrMap=(await import(document.querySelector('script[type="module"]').src)).map});
    await page.waitForFunction(()=>!!window.__spqrMap?.getLayer('grand-political-land-wash')&&!!window.__spqrMap.getSource('grand-political-land-wash')&&window.__spqrMap.areTilesLoaded()&&document.querySelector('#map-charting').hidden,null,{timeout:90000});
+   const frontier=async()=>page.evaluate(async()=>{
+    const map=window.__spqrMap,lines=(await map.getSource('control-fronts').getData()).features;
+    return {count:lines.length,owners:[...new Set(lines.map(line=>line.properties.owner))],mode:map.getLayoutProperty('control-fronts','visibility')||'visible'};
+   });
+   const opening=await frontier();
+   assert.ok(opening.count>0&&opening.owners.includes('senate')&&opening.owners.includes('caesar'));
    const initial=await page.evaluate(async()=>{
     const {map}=await import(document.querySelector('script[type="module"]').src);
     const url=map.getSource('grand-political-land-wash').serialize().url;
@@ -45,18 +51,20 @@ try{
    await page.waitForFunction(()=>window.__spqrMap.getSource('grand-political-land-wash')?.serialize().url!==window.__previousPoliticalWash,null,{timeout:15000});
    const changedRome=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src),image=new Image();image.src=map.getSource('grand-political-land-wash').serialize().url;await image.decode();const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024;const context=canvas.getContext('2d');context.drawImage(image,0,0);const mercator=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));return Array.from(context.getImageData(Math.round((12.5+20)/90*2048),Math.round((mercator(58)-mercator(41.9))/(mercator(58)-mercator(18))*1024),1,1).data)});
    assert.ok(changedRome[0]>initial.rome[0]+4&&changedRome[1]<initial.rome[1]-5,'captured Roma must turn toward Caesar red');
+   assert.notEqual((await frontier()).count,opening.count,'capturing Rome redraws the shared borders');
    const importedRepaint=true;
    if(width<700)await page.locator('#brief-toggle').click();
    await page.locator('#map-mode').selectOption('terrain');
    const terrain=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getPaintProperty('grand-political-land-wash','raster-opacity')});
    assert.equal(terrain,0);
+   assert.equal((await frontier()).mode,'visible');
    await page.screenshot({path:resolve(output,`${language}-${width}-terrain.png`)});
    await page.locator('#map-mode').selectOption('political');
    await page.locator('#advance').click();
    const updated=await page.evaluate(async()=>{
     const {map}=await import(document.querySelector('script[type="module"]').src);
     const {newGrandGame}=await import('../engine.js');
-    const {updatePoliticalWash}=await import('./political-wash.js?v=20261215c');
+    const {updatePoliticalWash}=await import('./political-wash.js?v=20261223a');
     const source=map.getSource('grand-political-land-wash'),before=source.serialize().url;
     const state=newGrandGame('caesar');state.regions.find(r=>r.id==='cisalpine').owner='senate';
     assertUpdate(updatePoliticalWash(map,state,'political'));

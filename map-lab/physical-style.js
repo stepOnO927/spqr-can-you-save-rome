@@ -1,3 +1,5 @@
+import {omitCanalBanks} from './isthmus.js';
+import isthmusCuts from './isthmus-cuts.js';
 import land from '../mediterranean-land.js?v=20261215a';
 import ocean from '../mediterranean-ocean.js?v=20261215a';
 import seaGraticule from '../sea-graticule.js?v=20261213';
@@ -25,7 +27,7 @@ import italyContours from './italy-contours.js?v=20261213';
 // Damietta branches remain; no ancient channel course is asserted here.
 const coarseWesternDeltaLine=feature=>feature.properties.name===null&&feature.properties.rank===7&&feature.geometry.type==='LineString'&&feature.geometry.coordinates.length===7&&feature.geometry.coordinates[0][0]===30.75488&&feature.geometry.coordinates.at(-1)[0]===29.95825;
 const displayedRivers=campaignWaterways({...rivers,features:rivers.features.filter(feature=>!coarseWesternDeltaLine(feature))});
-const coastline=realCoastline(land);
+const coastline=omitCanalBanks(realCoastline(land));
 
 // An approximate alluvial plain between the two mapped Nile branches. The
 // matched sea mask clips its northern edge to the GSHHG shoreline.
@@ -70,6 +72,7 @@ export const physicalStyle={
   'sea-graticule-fine':{type:'geojson',data:seaGraticuleFine,attribution:'Modern one-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
   'sea-depth-close':{type:'raster',tiles:['./sea-depth/{z}/{x}/{y}.webp'],tileSize:256,minzoom:7,maxzoom:7,bounds:[-20,18,70,58],attribution:'Modern seabed reference: Mapzen Terrain Tiles / NOAA ETOPO1; GSHHG 2.3.7 sea mask'},
   caspian:{type:'geojson',data:caspian,attribution:'Caspian Sea: Natural Earth 1:10m marine geography polygons v5.1.2, public domain'},
+  'isthmus-cuts':{type:'geojson',data:isthmusCuts,tolerance:0,maxzoom:12},
   coastline:{type:'geojson',data:coastline},
   elevation:{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:4,maxzoom:5,bounds:[-20,18,70,58],attribution:terrainAttribution},
   'elevation-detail':{type:'raster-dem',tiles:['./terrain/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,minzoom:6,maxzoom:6,bounds:[-20,18,70,58],attribution:terrainAttribution},
@@ -173,7 +176,7 @@ export const physicalStyle={
   {id:'waterways-po-overview',type:'line',source:'rivers',maxzoom:8.1,filter:['==',['get','name'],'Po'],paint:{'line-color':'#5c9293','line-opacity':.88,'line-width':['interpolate',['linear'],['zoom'],4,.65,7,1.15,8.1,1.4]}},
   {id:'waterways-po-close',type:'line',source:'po-river-detail',minzoom:8.1,paint:{'line-color':'#5c9293','line-opacity':.78,'line-width':['interpolate',['linear'],['zoom'],8.1,1,8.6,1.2,9.2,1.55]}},
   {id:'waterways-minor',type:'line',source:'rivers',minzoom:7,filter:['all',['>',['get','rank'],6],['!=',['get','name'],'Tevere']],paint:{'line-color':'#67999a','line-opacity':.72,'line-width':['interpolate',['linear'],['zoom'],7,.55,9,1.05]}},
-  {id:'waterways-tiber-overview',type:'line',source:'rivers',minzoom:7,maxzoom:8.1,filter:['==',['get','name'],'Tevere'],paint:{'line-color':'#67999a','line-opacity':.72,'line-width':['interpolate',['linear'],['zoom'],7,.55,8.1,.95]}},
+  {id:'waterways-tiber-overview',type:'line',source:'rivers',minzoom:5.1,maxzoom:8.1,filter:['==',['get','name'],'Tevere'],paint:{'line-color':'#377780','line-opacity':.72,'line-width':['interpolate',['linear'],['zoom'],5.1,.7,7,1.1,8.1,1.25]}},
   {id:'waterways-central-italy',type:'line',source:'central-italy-rivers',minzoom:8.1,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#5c9293','line-opacity':.78,'line-width':['interpolate',['linear'],['zoom'],8.1,.85,9.2,1.45]}},
   {id:'waterways-ariminum',type:'line',source:'ariminum-rivers',minzoom:8.1,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#5c9293','line-opacity':.78,'line-width':['interpolate',['linear'],['zoom'],8.1,.85,9.2,1.45]}},
   // These broad historical polygons orient the overview, but their straight
@@ -198,8 +201,13 @@ export const physicalStyle={
   {id:'caspian-shore',type:'line',source:'caspian',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,.8,8,1.6,9,1.2],'line-opacity':.82}},
   // Draw the coastal glow above the final ocean fill; otherwise the sea mask
   // erases its seaward half. It follows shoreline geometry, not a depth claim.
-  {id:'coastal-halo',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#a6c9c0','line-width':['interpolate',['linear'],['zoom'],4,2,8,5,9,6],'line-blur':['interpolate',['linear'],['zoom'],4,1.2,9,1.4],'line-opacity':['interpolate',['linear'],['zoom'],4,.12,7,.17,9,.16]}},
-  {id:'coastline-finish',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,1,8,2,9,1.3],'line-opacity':['interpolate',['linear'],['zoom'],4,.9,8,.82,9,.87]}},
+  // Feather over the antialiasing and seabed pixels extending beyond the
+  // modern canal banks. The water mask and the basins elsewhere stay intact.
+  {id:'isthmus-edge',type:'line',source:'isthmus-cuts',layout:{'line-join':'round'},paint:{'line-color':'#e7d8b7','line-width':['interpolate',['linear'],['zoom'],4,1,6,3,8,8,10,17],'line-blur':['interpolate',['linear'],['zoom'],4,.6,6,1.4,8,3,10,6]}},
+  {id:'isthmus-land',type:'fill',source:'isthmus-cuts',paint:{'fill-color':'#e7d8b7','fill-antialias':false}},
+  {id:'coastal-halo',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#9ad8cd','line-width':['interpolate',['linear'],['zoom'],4,3,6,7,8,10,9,11],'line-blur':['interpolate',['linear'],['zoom'],4,1.2,9,1.4],'line-opacity':['interpolate',['linear'],['zoom'],4,.15,7,.28,9,.26]}},
+  {id:'shore-ink',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#284e51','line-width':['interpolate',['linear'],['zoom'],4,1.4,6,2.25,9,3],'line-opacity':.45}},
+  {id:'coastline-finish',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,.8,6,1.35,9,1.8],'line-opacity':['interpolate',['linear'],['zoom'],4,.9,8,.82,9,.87]}},
   // This visual band follows an undated reference line, not an ancient land mask.
   {id:'po-historic-band',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none','line-join':'round','line-cap':'round'},paint:{'line-color':'#a5b599','line-width':['interpolate',['linear'],['zoom'],8.2,9,9,22],'line-blur':['interpolate',['linear'],['zoom'],8.2,3,9,6],'line-opacity':.26}},
   {id:'po-historic-shore',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none'},paint:{'line-color':'#84694d','line-width':['interpolate',['linear'],['zoom'],8.2,1,9,1.6],'line-opacity':.78,'line-dasharray':[3,2]}}
@@ -230,7 +238,7 @@ for(let row=0;row<2;row++)for(let col=0;col<5;col++){
  // determines the coastline; this modern relief does not redraw it.
  const shadeId=`overview-shade-${row}-${col}`;
  physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.webp?v=2`,coordinates};
- physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.3,5.45,.18,6.5,.12,7.2,0],'raster-fade-duration':0}});
+ physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.38,5.45,.32,6.5,.25,7.2,0],'raster-fade-duration':0}});
  for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.webp?v=8`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);
