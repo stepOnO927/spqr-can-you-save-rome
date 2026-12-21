@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Public religious festivals
+
+World of Kings §§41–43 and 46. During a court festival year, a local institution with followers, two coins, a willing council and a named adult leader present can arrange rites and a public meal. The dates and effects are simulated. No historical festival calendar is implied.
+
+- The invitation names the institution and officiant. Player and AI visitors must reach the venue. A private meeting or a missed visit creates no festival outcome. A public audience can still take place if the institution loses its funding, the named leader is replaced or absent, or the host loses the region.
+- A completed festival spends two institutional coins, raises local satisfaction by one and adds two points to the institution's relationship with the visiting faction. The host and visitor gain a point of respect. None of this grants a treaty or office. The dated follow-up and map calendar use the recorded outcome, without revealing the institution's live accounts.
+- Focused tests cover arrival by ordinary travel, cancellations, saving before and after the event, repeated settlement, invalid AI records and privacy. The browser scenario follows a delegate to Upper Egypt and checks the displayed calendar and saved ledger. Other encounters and long-run balancing remain subject to the acceptance list below.
+
 ## Local defense league relief and settlement
 
 World of Kings §§27, 29–30, 50 and 58. The local defense council now considers member petitions for treasury support. These are gameplay rules for alternate-history organizations.

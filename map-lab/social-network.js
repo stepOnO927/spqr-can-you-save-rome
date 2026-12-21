@@ -71,6 +71,7 @@ export function visibleGatherings(state){
    completedFamilyOccasion:e.status==='held'&&e.completedFamilyOccasion===letter.context?.gatheringKind?e.completedFamilyOccasion:null,
    completedProvincialVisit:e.status==='held'&&letter.context?.gatheringKind==='provincial_visit'&&e.completedProvincialVisit===true,
    militaryCeremonyHeld:heldPublic&&letter.context?.gatheringKind==='military_ceremony'?e.militaryCeremonyHeld:undefined,
+   festivalHeld:heldPublic&&letter.context?.gatheringKind==='religious_festival'?e.festivalHeld:undefined,
    tradeDiscussionHeld:heldPublic&&letter.context?.gatheringKind==='merchant_audience'?e.tradeDiscussionHeld:undefined,
    honoreeName:letter.context?.gatheringKind==='funeral'&&Array.isArray(letter.context.honoreeName)?[...letter.context.honoreeName]:null,courtGuests};
  }).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month));

@@ -281,6 +281,47 @@ test('a private visit replaces public activities and cannot report the attendanc
  }
 });
 
+test('a Theban festival requires the announced officiant, local authority and a funded public meal',()=>{
+ for(const scenario of ['held','departed','replaced','unfunded','occupation','private','missed']){
+  let s=newGame('caesar');s.year=-46;s.month=6;s.wars=[];
+  s.world.characters.cleopatra.location='egyptUpper';
+  initializeCursus(s).contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,relationship:{trust:35}});
+  advanceMail(s);
+  const letter=s.mail.messages.find(m=>m.context?.gatheringKind==='religious_festival');
+  assert.ok(letter);assert.match(letter.subject[0],/Theban temple network/);
+  const {officiantId,institutionId}=letter.context.festival;
+  assert.equal(letter.context.courtGuests[0].id,officiantId);
+  at(s,letter.arrival);advanceMail(s);
+  assert.ok(replyToLetter(s,letter.id,scenario==='private'?'private_meeting':'representative',{},{representativeId:'lepidus'}).ok);
+  s=upgradeSave(structuredClone(s));
+  const event=s.mail.events.find(row=>row.letterId===letter.id);
+  const o=s.world.religiousInstitutions.find(row=>row.id===institutionId),region=s.regions.find(row=>row.id===event.venue);
+  if(scenario==='held'){
+   const trip=startPersonTravel(s,event.participantId,event.venue,{purpose:'diplomatic'});
+   assert.ok(trip.ok&&trip.months<=event.date-letter.arrival);
+   for(let i=1;i<=trip.months;i++){at(s,letter.arrival+i);advancePersonalDiplomacy(s);advanceMail(s)}
+   assert.equal(s.world.characters[event.participantId].location,event.venue);
+  }else if(scenario!=='missed')s.world.characters[event.participantId].location=event.venue;
+  if(scenario==='departed')s.world.characters[officiantId].location='egypt';
+  if(scenario==='replaced')o.leader=o.council[1];
+  if(scenario==='unfunded')o.wealth=1;
+  if(scenario==='occupation')region.owner='senate';
+  const wealth=o.wealth,satisfaction=region.population.satisfaction;
+  at(s,event.date);advanceMail(s);advanceMail(s);
+  const held=scenario==='held',observed=!['private','missed'].includes(scenario);
+  assert.equal(event.status,scenario==='missed'?'missed':'held',scenario);
+  assert.equal(event.festivalHeld,observed?held:undefined,scenario);
+  assert.equal(o.wealth,wealth-(held?2:0));assert.equal(o.relations.caesar||0,held?2:0);
+  assert.equal(region.population.satisfaction,satisfaction+Number(held));
+  assert.equal(o.history.filter(row=>row.festivalId===event.id).length,Number(held));
+  const report=s.mail.messages.find(row=>row.threadId===letter.threadId&&row.context?.kind==='invitation_result');
+  if(observed)assert.match(report.body[0],held?/officiant led/:/meal were cancelled/);
+  else assert.doesNotMatch(report.body[0],/officiant|meal/);
+  o.wealth=20;o.leader=o.council[0];
+  assert.equal(visibleGatherings(upgradeSave(structuredClone(s))).find(e=>e.id===event.id).festivalHeld,event.festivalHeld);
+ }
+});
+
 test('military introductions depend on a stationary host army at the time of the visit',()=>{
  for(const situation of ['present','departed','marching','disbanded']){
   const {state,letter}=invited(-55);

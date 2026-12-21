@@ -254,6 +254,33 @@ try{
  await page.locator('#save').click();
  const ceremonySave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(ceremonySave.mail.events.find(e=>e.id===ceremony).militaryCeremonyHeld,false);
+ const festival=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{advanceMail,replyToLetter},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-46;state.month=6;
+  state.world.characters.cleopatra.location='egyptUpper';
+  initializeCursus(state).contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,relationship:{trust:35}});
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  advanceMail(state);
+  const letter=state.mail.messages.find(m=>m.context?.gatheringKind==='religious_festival');
+  at(letter.arrival);advanceMail(state);
+  if(!replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('festival delegate reply failed');
+  const trip=startPersonTravel(state,'lepidus',letter.context.region,{purpose:'diplomatic'});
+  if(!trip.ok||trip.months>letter.context.date-letter.arrival)throw Error('festival travel failed');
+  for(let i=1;i<=trip.months;i++){at(letter.arrival+i);advancePersonalDiplomacy(state);advanceMail(state)}
+  at(letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  if(!event.festivalHeld||!event.attendedCourtGuests.includes(event.festival.officiantId))throw Error('festival officiant absent');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:upgradeSave(structuredClone(state))}));
+  return event.id;
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/底比斯神庙网络.*主祭主持了仪式，民众共享节宴/s);
+ await page.locator('#save').click();
+ const festivalSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(festivalSave.mail.events.find(e=>e.id===festival).festivalHeld,true);
+ assert.equal(festivalSave.world.religiousInstitutions.find(o=>o.id==='theban_temples').history.filter(h=>h.festivalId===festival).length,1);
+ console.log('Theban festival passed with a travelling delegate, named officiant, calendar and saved accounts.');
  assert.deepEqual(errors,[]);
  console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');
 }finally{await browser.close()}

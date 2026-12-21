@@ -77,6 +77,27 @@ test('only court guests physically present gain an encounter and memory',()=>{
  assert.ok(!s.world.politicalMemories.some(memory=>memory.person==='pacorus'&&memory.kind==='shared_gathering'));
 });
 
+test('AI festival invitations retain the named council leader without exposing the visit to a third court',()=>{
+ for(const attended of [true,false]){
+  const {s}=fixture();s.year=-36;
+  const o=s.world.religiousInstitutions.find(row=>row.id==='syrian_association');
+  o.region='parthia';const leader=s.world.characters[o.leader];leader.location=o.region;leader.faction='parthia';
+  advanceAiSocialGatherings(s);
+  const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt'&&row.target==='parthia');
+  assert.equal(event.kind,'religious_festival');assert.equal(event.courtGuests[0].id,leader.id);
+  const forged=structuredClone(s);forged.world.aiSocialGatherings.find(row=>row.id===event.id).festival.officiantId=event.hostId;
+  assert.throws(()=>upgradeSave(forged),/Invalid AI gathering ledger/);
+  if(!attended)leader.location='syria';
+  const before=o.wealth;
+  while(date(s)<event.date)next(s);
+  assert.equal(event.status,'held');
+  assert.equal(event.completedActivities.includes('festival_rites'),attended);
+  assert.equal(o.wealth,before-(attended?2:0));assert.equal(event.outcome.respectDelta,attended?1:undefined);
+  assert.ok(!s.mail.messages.some(m=>m.context?.festival?.institutionId===o.id));
+  assert.deepEqual(upgradeSave(structuredClone(s)).world.aiSocialGatherings.find(row=>row.id===event.id),event);
+ }
+});
+
 test('a merchant audience needs a named local trader and rewards only a real discussion',()=>{
  for(const merchantStays of [true,false]){
   const {s,hostId}=fixture();s.year=-45;

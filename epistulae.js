@@ -29,7 +29,7 @@ import {personTravelRoute} from './person-travel-route.js';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {recordBrokenVisit,reconcileVisit} from './social-obligations.js';
 import {officeCandidates,officeOf,appointOffice,localGovernor} from './office-system.js?v=world-main-merge-1';
-import {dynasticSocialOccasion,weddingStillValid,funeralStillValid,militaryCeremonyAvailable,gatheringActivityResult} from './dynastic-social-occasions.js';
+import {dynasticSocialOccasion,weddingStillValid,funeralStillValid,militaryCeremonyAvailable,gatheringActivityResult,festivalInvitation,holdFestival} from './dynastic-social-occasions.js';
 import {banquetInvitation,composeLetter,composeReply} from './living-letters.js?v=living-letters-1';
 import {previewPersonTravel,startPersonTravel} from './personal-diplomacy.js?v=world-main-merge-1';
 
@@ -571,6 +571,7 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       s.mail.events.push({id:'invitation:'+m.id,letterId:m.id,hostId:m.senderId,guestId:m.context.leader,
         participantId:participant.id,hostFaction:m.senderFaction,representative:choice === 'representative',representativeName:selectedRepresentative?.name||null,privateMeeting:choice==='private_meeting',date,status:'scheduled',venue:plan.venue,
         gatheringKind:foreign?m.context.gatheringKind||null:null,appointeeId:foreign&&m.context.gatheringKind==='official_appointment'?m.context.appointeeId||null:null,
+        ...(foreign&&m.context.gatheringKind==='religious_festival'&&choice!=='private_meeting'?{festival:{...m.context.festival}}:{}),
         coupleIds:foreign&&m.context.gatheringKind==='wedding'?[...(m.context.coupleIds||[])]:null,
         honoreeId:foreign&&m.context.gatheringKind==='funeral'?m.context.honoreeId||null:null,
         courtGuests:foreign&&Array.isArray(m.context.courtGuests)?m.context.courtGuests.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name]})):[],attendedCourtGuests:[],introducedFamilyGuests:[]});
@@ -1010,8 +1011,13 @@ function foreignGatheringInvitation(s){
     appointeeId=chosenOccasion.kind==='civic_ceremony'?localGovernor(s,venue.id):null,
     appointmentAvailable=appointeeId&&appointeeId!==host.id&&presentAtGathering(s,s.world.characters[appointeeId],venue.id,contact.target),
     provincialVisitAvailable=localGovernor(s,venue.id)===host.id,
+    localName=id=>s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name,
+    festival=chosenOccasion.kind==='court_festival'&&festivalInvitation(s,contact.target,venue.id,host.id,
+      id=>presentAtGathering(s,s.world.characters[id],venue.id,contact.target),localName),
+    officiant=festival&&localName(festival.festival.officiantId),
     dynastyOccasion=dynasticSocialOccasion(s,contact.target,venue.id,host.id,date,id=>presentAtGathering(s,s.world.characters[id],venue.id,contact.target),id=>s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name),
     occasion=dynastyOccasion?{...dynastyOccasion,subject:dynastyOccasion.kind==='wedding'?['Invitation to a wedding','婚礼邀请']:[...dynastyOccasion.reason],activity:dynastyOccasion.kind==='wedding'?['Wedding greetings with the named couple','向具名新婚夫妇致贺']:['Memorial observance with the host family','与主人家族共同悼念']}:
+      festival?{...festival,subject:festival.reason,activity:[`Public rites led by ${officiant[0]} and a community meal`,`由${officiant[1]}主祭，民众共享节宴`]}:
       provincialVisitAvailable?{kind:'provincial_visit',subject:['Invitation to visit a local administration','地方行政巡视邀请'],activity:['Inspection with the assigned theater administrator','与任职战区的地方行政官共同巡视']}:
       appointmentAvailable?{kind:'official_appointment',subject:['Invitation to meet a local administrator','会见地方行政官的邀请'],activity:['Introduction to the appointed administrator','引见获任命的地方行政官']}:
       chosenOccasion.available===false?occasions[0]:chosenOccasion.kind==='noble_gathering'&&familyAvailable?
@@ -1026,11 +1032,13 @@ function foreignGatheringInvitation(s){
     }).filter(Boolean).sort((a,b)=>(occasion.kind==='merchant_audience'?Number(merchantIds.includes(b.id))-Number(merchantIds.includes(a.id)):0)||
       (occasion.kind==='family_introduction'?Number(closeKin(s,host.id,b.id))-Number(closeKin(s,host.id,a.id)):0)||
       (occasion.kind==='official_appointment'?Number(b.id===appointeeId)-Number(a.id===appointeeId):0)||
+      (occasion.festival?Number(b.id===occasion.festival.officiantId)-Number(a.id===occasion.festival.officiantId):0)||
       (occasion.kind==='wedding'?Number(occasion.coupleIds.includes(b.id))-Number(occasion.coupleIds.includes(a.id)):0)||a.id.localeCompare(b.id)).slice(0,3);
   const namedGuests=courtGuests.map(row=>row.name[0]).join(', '),namedGuestsZh=courtGuests.map(row=>row.name[1]).join('、');
   const result=sendLetter(s,{senderId:host.id,senderFaction:contact.target,recipient:s.player,category:'invitations',priority:'routine',source:host.location,destination:guest.location,
     subject:occasion.subject,body:[`${hostName[0]} invites ${guestName[0]} to ${venue.name[0]} on ${campaignDate(eventMonth,eventYear,'en')}. Guests: the host${namedGuests?`, ${namedGuests}`:''} and your ruler, or one named delegate. Activity: ${occasion.activity[0]}. Travel must be arranged separately.`,`${hostName[1]}邀请${guestName[1]}于${campaignDate(eventMonth,eventYear,'zh')}到${venue.name[1]}。宾客：主人${namedGuestsZh?`、${namedGuestsZh}`:''}与贵方统治者，或一名具名代表。活动：${occasion.activity[1]}。行程须另行安排。`],
     options:['accept','representative','private_meeting','decline','ignore'],expires:arrival+3,context:{kind:'banquet',foreign:true,leader:guest.id,region:venue.id,date,gatheringKind:occasion.kind,appointeeId:occasion.kind==='official_appointment'?appointeeId:null,
+      ...(occasion.festival?{festival:occasion.festival}:{}),
       coupleIds:occasion.coupleIds?[...occasion.coupleIds]:null,honoreeId:occasion.honoreeId||null,honoreeName:occasion.honoreeName?[...occasion.honoreeName]:null,activity:occasion.activity,courtGuests}});
   if(result.ok)mail.generated[key]=true;
 }
@@ -1284,6 +1292,12 @@ export function advanceMail(s, actions = {}) {
         ? event.gatheringKind||(original?.context?.activity?.[0]?.startsWith('Scholarly')?'scholarly_exchange':null)
         : null;
       if(publicKind==='military_ceremony')event.militaryCeremonyHeld=militaryCeremonyAvailable(s,hostFaction,event.venue);
+      if(publicKind==='religious_festival'){
+        const announced=original?.context?.festival;
+        event.festivalHeld=!!announced&&announced.institutionId===event.festival?.institutionId&&announced.officiantId===event.festival?.officiantId&&
+          original.context.courtGuests?.some(row=>row.id===announced.officiantId)&&holdFestival(s,event,hostFaction,s.player);
+        if(event.festivalHeld)bond.respect=Math.min(100,(bond.respect||0)+1);
+      }
       if(publicKind==='merchant_audience')event.tradeDiscussionHeld=event.attendedCourtGuests.some(id=>
         (s.markets?.merchants?.[hostFaction]||[]).includes(id)&&s.world.characters[id]?.profession==='merchant');
       event.introducedFamilyGuests=foreign&&event.gatheringKind==='family_introduction'&&!event.privateMeeting?
@@ -1367,6 +1381,7 @@ export function advanceMail(s, actions = {}) {
             if(kind==='funeral'&&event.completedFamilyOccasion==='funeral')reported.respect=gain(reported.respect,40,1);
             if(kind==='noble_gathering'||kind==='court_festival')reported.familiarity=gain(reported.familiarity,previousTrust+13,2);
             if(kind==='court_hunt')reported.respect=gain(reported.respect,41,3);
+            if(kind==='religious_festival'&&event.festivalHeld)reported.respect=gain(reported.respect,41,1);
             if(kind==='military_ceremony'&&event.militaryCeremonyHeld){reported.respect=gain(reported.respect,41,2);reported.professional=gain(reported.professional,20,2)}
             if(kind==='family_introduction'&&event.introducedFamilyGuests.length){reported.familiarity=gain(reported.familiarity,previousTrust+13,3);reported.obligation=gain(reported.obligation,0,2);reported.familyObligation=gain(reported.familyObligation,0,2)}
           }

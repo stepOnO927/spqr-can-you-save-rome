@@ -9,7 +9,7 @@ import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 import {closeKin} from './social-kinship.js';
 import {personalGrievance,recordBrokenVisit,reconcileVisit} from './social-obligations.js';
 import {localGovernor} from './office-system.js?v=world-main-merge-1';
-import {dynasticSocialOccasion,weddingStillValid,funeralStillValid,militaryCeremonyAvailable} from './dynastic-social-occasions.js';
+import {dynasticSocialOccasion,weddingStillValid,funeralStillValid,militaryCeremonyAvailable,festivalInvitation,holdFestival} from './dynastic-social-occasions.js';
 
 const date=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -31,13 +31,18 @@ const occasions=[
 const familyIntroduction={kind:'family_introduction',reason:['Introduction to named host relatives','引见主人具名近亲'],activity:'family_introductions'};
 const officialAppointment={kind:'official_appointment',reason:['Introduction of the appointed local administrator','引见获任命的地方行政官'],activity:'office_introductions'};
 const provincialVisit={kind:'provincial_visit',reason:['Visit to the host administrator at their assigned theater','拜访任职战区的地方行政官'],activity:'provincial_inspection'};
-const receptionActivities=['personal_audience',...new Set(occasions.map(row=>row.activity)),familyIntroduction.activity,officialAppointment.activity,provincialVisit.activity,'wedding_greetings','memorial_observance'];
+const receptionActivities=['personal_audience',...new Set(occasions.map(row=>row.activity)),familyIntroduction.activity,officialAppointment.activity,provincialVisit.activity,'wedding_greetings','memorial_observance','festival_rites'];
 const merchantAt=(s,target,venue,id)=>(s.markets?.merchants?.[target]||[]).includes(id)&&s.world.characters[id]?.profession==='merchant'&&present(s,id,venue,target);
 const occasionFor=(s,target,venue,hostId,eventDate)=>{
  const familyOccasion=dynasticSocialOccasion(s,target,venue,hostId,eventDate,id=>present(s,id,venue,target),id=>name(s,id));
  if(familyOccasion)return familyOccasion;
- if(localGovernor(s,venue)===hostId)return provincialVisit;
+
  const chosen=occasions[Math.abs(s.year)%occasions.length];
+ if(chosen.kind==='court_festival'){
+  const festival=festivalInvitation(s,target,venue,hostId,id=>present(s,id,venue,target),id=>name(s,id));
+  if(festival)return festival;
+ }
+ if(localGovernor(s,venue)===hostId)return provincialVisit;
  if(chosen.kind==='merchant_audience'&&!guests(s,target).some(id=>merchantAt(s,target,venue,id)))return occasions[0];
  if(chosen.kind==='military_ceremony'&&!militaryCeremonyAvailable(s,target,venue))return occasions[0];
  if(chosen.kind==='noble_gathering'&&guests(s,target).some(id=>id!==hostId&&present(s,id,venue,target)&&validName(name(s,id))&&adult(s,id)&&closeKin(s,hostId,id)))return familyIntroduction;
@@ -47,7 +52,7 @@ const occasionFor=(s,target,venue,hostId,eventDate)=>{
  }
  return chosen;
 };
-const courtGuests=(s,target,venue,hostId,guestId,kind,appointeeId,coupleIds)=>guests(s,target).filter(id=>id!==hostId&&id!==guestId&&present(s,id,venue,target)&&validName(name(s,id)))
+const courtGuests=(s,target,venue,hostId,guestId,{kind,appointeeId,coupleIds,festival})=>[...new Set([...(festival?[festival.officiantId]:[]),...guests(s,target)])].filter(id=>id!==hostId&&id!==guestId&&present(s,id,venue,target)&&validName(name(s,id)))
  .sort((a,b)=>(kind==='merchant_audience'?Number(merchantAt(s,target,venue,b))-Number(merchantAt(s,target,venue,a)):0)||
   (kind==='family_introduction'?Number(closeKin(s,hostId,b))-Number(closeKin(s,hostId,a)):0)||
   (kind==='official_appointment'?Number(b===appointeeId)-Number(a===appointeeId):0)||
@@ -73,7 +78,12 @@ export function initializeAiSocialGatherings(s){
   (event.status==='inviting'&&(!Number.isInteger(event.replyAt)||event.replyAt<=event.sentYear*12+event.sentMonth||event.replyAt>=event.date||event.travelCost!==0))||
   (event.invitationCost!=null&&(!Number.isFinite(event.invitationCost)||event.invitationCost<0))||
   (event.noShow!=null&&(event.noShow!=='guest'||event.status!=='missed'||!(event.invitationCost>0)))||
-  (event.kind!=null&&![...occasions,familyIntroduction,officialAppointment,provincialVisit].some(row=>row.kind===event.kind)&&!['wedding','funeral'].includes(event.kind))||
+  (event.kind!=null&&![...occasions,familyIntroduction,officialAppointment,provincialVisit].some(row=>row.kind===event.kind)&&!['wedding','funeral','religious_festival'].includes(event.kind))||
+  (event.kind==='religious_festival'?(!event.festival||!s.world.religiousInstitutions?.some(o=>o.id===event.festival.institutionId)||event.activities?.[1]!=='festival_rites'||
+   !Array.isArray(event.courtGuests)||!event.courtGuests.some(row=>row?.id===event.festival.officiantId)||
+   event.festival.officiantId===event.hostId||event.festival.officiantId===event.guestId||
+   (event.completedActivities?.includes('festival_rites')&&(event.status!=='held'||!event.attendedCourtGuests?.includes(event.festival.officiantId)))):
+   (event.festival!=null||event.activities?.includes('festival_rites')||event.completedActivities?.includes('festival_rites')))||
   (event.appointeeId!=null&&(event.kind!=='official_appointment'||!s.world.characters[event.appointeeId]||!event.courtGuests?.some(row=>row.id===event.appointeeId)))||
   (event.kind==='official_appointment'&&!event.appointeeId)||
   (event.coupleIds!=null&&(event.kind!=='wedding'||!Array.isArray(event.coupleIds)||event.coupleIds.length!==2||event.coupleIds[0]===event.coupleIds[1]||event.coupleIds.some(id=>!s.world.characters[id]||id!==event.hostId&&!event.courtGuests?.some(row=>row.id===id))))||
@@ -133,6 +143,7 @@ function settle(s,event){
  event.introducedFamilyGuests=event.kind==='family_introduction'?event.attendedCourtGuests.filter(id=>adult(s,id)&&closeKin(s,event.hostId,id)):[];
  const activity=event.activities?.[1]||'court_introductions';
  const activityHappened=activity==='court_introductions'?event.attendedCourtGuests.length>0:
+  activity==='festival_rites'?holdFestival(s,event,event.target,event.actor):
   activity==='trade_discussion'?event.attendedCourtGuests.some(id=>merchantAt(s,event.target,event.venue,id)):
   activity==='wedding_greetings'?weddingStillValid(s,event.coupleIds,event.target,id=>present(s,id,event.venue,event.target)):
   activity==='memorial_observance'?funeralStillValid(s,event.honoreeId,event.hostId,event.venue,event.target):
@@ -144,7 +155,7 @@ function settle(s,event){
  event.outcome={relationDelta:1,personalMeetings:1+event.attendedCourtGuests.length};
  if(activityHappened&&['trade_discussion','scholarly_exchange','office_introductions','provincial_inspection'].includes(activity))event.outcome.professionalDelta=2;
  if(activityHappened&&['military_introductions','court_hunt'].includes(activity))event.outcome.respectDelta=2;
- if(activityHappened&&['wedding_greetings','memorial_observance'].includes(activity))event.outcome.respectDelta=1;
+ if(activityHappened&&['wedding_greetings','memorial_observance','festival_rites'].includes(activity))event.outcome.respectDelta=1;
  if(familyActivity)event.outcome.familyObligationDelta=2;
  const key=pair(event.hostId,event.guestId),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
  bond.trust=Math.max(-100,Math.min(100,(bond.trust||0)+2));bond.meetings=(bond.meetings||0)+1;
@@ -197,7 +208,8 @@ function plan(s,events,actor){
     const eventDate=date(s)+sent.months+2,occasion=occasionFor(s,contact.target,venue,contact.id,eventDate);
     events.push({id:`ai-gathering:${s.year}:${actor}:${contact.target}:${contact.id}`,actor,target:contact.target,hostId:contact.id,guestId,
      hostName:[...hostName],guestName:[...guestName],
-     venue,mapMarker:venue,kind:occasion.kind,reason:[...occasion.reason],activities:['personal_audience',occasion.activity],courtGuests:courtGuests(s,contact.target,venue,contact.id,guestId,occasion.kind,occasion.appointeeId,occasion.coupleIds),
+     venue,mapMarker:venue,kind:occasion.kind,reason:[...occasion.reason],activities:['personal_audience',occasion.activity],courtGuests:courtGuests(s,contact.target,venue,contact.id,guestId,occasion),
+     ...(occasion.festival?{festival:occasion.festival}:{}),
      ...(occasion.appointeeId?{appointeeId:occasion.appointeeId}:{}),
      ...(occasion.coupleIds?{coupleIds:[...occasion.coupleIds]}:{}),
      ...(occasion.honoreeId?{honoreeId:occasion.honoreeId,honoreeName:[...occasion.honoreeName]}:{}),
@@ -248,7 +260,8 @@ function resolveInvitation(s,event){
  const sent=startPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
  if(!sent.ok){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
  const eventDate=date(s)+sent.months+2,occasion=occasionFor(s,event.target,venue,event.hostId,eventDate);
- event.status='scheduled';event.venue=venue;event.mapMarker=venue;event.kind=occasion.kind;event.reason=[...occasion.reason];event.activities=['personal_audience',occasion.activity];event.courtGuests=courtGuests(s,event.target,venue,event.hostId,event.guestId,occasion.kind,occasion.appointeeId,occasion.coupleIds);
+ event.status='scheduled';event.venue=venue;event.mapMarker=venue;event.kind=occasion.kind;event.reason=[...occasion.reason];event.activities=['personal_audience',occasion.activity];event.courtGuests=courtGuests(s,event.target,venue,event.hostId,event.guestId,occasion);
+ if(occasion.festival)event.festival=occasion.festival;else delete event.festival;
  if(occasion.appointeeId)event.appointeeId=occasion.appointeeId;else delete event.appointeeId;
  if(occasion.coupleIds)event.coupleIds=[...occasion.coupleIds];else delete event.coupleIds;
  if(occasion.honoreeId){event.honoreeId=occasion.honoreeId;event.honoreeName=[...occasion.honoreeName]}else{delete event.honoreeId;delete event.honoreeName}
