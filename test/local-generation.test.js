@@ -257,7 +257,8 @@ test('Hexi and Shanshan villages vary independently within the existing village 
 });
 
 test('Han can buy only its own oasis surplus and retains an unidentified Shanshan frontier after reload',()=>{
- const state=configureStartingDifficulty(newGame('han'),'expert',false,{localSeed:36});
+ // Seed 69 draws both oases from the expanded pool and leaves two units for purchase.
+ const state=configureStartingDifficulty(newGame('han'),'expert',false,{localSeed:69});
  const hexi=independentVillages(state).find(site=>site.theater==='hanHexi');
  const shanshan=independentVillages(state).find(site=>site.theater==='shanshanOasis');
  for(const [site,owner,level] of [[hexi,'han',5],[shanshan,'shanshan',1]]){

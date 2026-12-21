@@ -13,6 +13,9 @@ export const VILLAGE_GENERATION_BANDS=Object.freeze({travel:[0,1],beginner:[1,2]
 // Two possible rural dependencies per city. A fixed draw for each slot keeps
 // an existing village present when a campaign uses a harder difficulty.
 export const CITY_HINTERLAND_CHANCES=Object.freeze({travel:[.15,0],beginner:[.35,0],standard:[.6,.15],hard:[.8,.4],expert:[1,.7]});
+// The commandery lists are geographic anchors. Their census figures belong
+// to a later period and are not opening population estimates for 49 BCE.
+const HAN_GEOGRAPHY='https://zh.wikisource.org/wiki/漢書/卷028';
 export const INDEPENDENT_VILLAGE_SITES=Object.freeze([
  {theater:'hispaniaN',coordinates:[-3.7,42.3]},{theater:'hispaniaS',coordinates:[-4.7,37.2]},
  {theater:'gaul',coordinates:[1.4,47.1]},{theater:'illyricum',coordinates:[17.8,44.2]},
@@ -20,6 +23,12 @@ export const INDEPENDENT_VILLAGE_SITES=Object.freeze([
  {theater:'anatolia',coordinates:[30.0,38.0]},{theater:'galatia',coordinates:[31.4,39.1]},
  {theater:'syria',coordinates:[36.0,34.5]},{theater:'numidia',coordinates:[6.4,35.0],pastoral:true},
  {theater:'egyptUpper',coordinates:[31.5,26.0]},{theater:'media',coordinates:[48.5,35.0],pastoral:true},
+ {theater:'hanGuanzhong',coordinates:[109.24,34.39],contextSource:HAN_GEOGRAPHY,
+  geographicContext:['The Hanshu geography lists Chang’an and Xinfeng in Jingzhao. This fictional farming village in the Wei valley has an approximate location and a simulated harvest.','《汉书·地理志》在京兆尹下列有长安、新丰。此处渭河谷地村落为本局架空模拟，点位和收成均为游戏设定。']},
+ {theater:'hanHenan',coordinates:[112.91,34.67],contextSource:HAN_GEOGRAPHY,
+  geographicContext:['The Hanshu geography lists Luoyang and Yanshi in Henan. The village, its position in the Luo valley and its grain supply are fictional.','《汉书·地理志》在河南郡下列有雒阳、偃师。此处洛水谷地村落为本局架空模拟，点位及粮食储量均为游戏设定。']},
+ {theater:'hanShu',coordinates:[103.88,30.68],contextSource:HAN_GEOGRAPHY,
+  geographicContext:['The Hanshu geography lists Chengdu and Pi in Shu. This fictional farming community on the Chengdu plain has an approximate location and simulated fields.','《汉书·地理志》在蜀郡下列有成都、郫。此处成都平原村落为本局架空模拟，点位和农田均为游戏设定。']},
  {theater:'hanHexi',coordinates:[94.52,40.08],
   geographicContext:['The Han frontier gates near Dunhuang controlled caravan traffic. This fictional village is an approximate gameplay location in the oasis.','汉代敦煌附近的关塞管理商旅通行。本村为游戏生成的架空聚落，点位仅示意绿洲位置。'],
   contextSource:'https://idp.bl.uk/learn/dunhuang/dunhuang-articles/introducing-dunhuang/a-timeline-of-dunhuang/'},
@@ -122,6 +131,15 @@ const STEMS=Object.freeze([
 // Fictional phonetic pools give each broad theater a local flavor without
 // asserting a historical settlement, language boundary or attested ruler.
 const REGIONAL_NAMES=Object.freeze({
+ weiValley:Object.freeze([
+  ['Weiliu','渭柳'],['Shangqu','上渠'],['Xingyuan','杏原'],['Qingmai','青麦'],
+  ['Lutai','芦台'],['Sangwan','桑湾'],['Xiatian','下田'],['Zaopo','枣坡']]),
+ luoValley:Object.freeze([
+  ['Luobei','洛北'],['Hejian','禾涧'],['Shiliang','石梁'],['Xidu','西渡'],
+  ['Dongmo','东陌'],['Qiumai','秋麦'],['Liudi','柳堤'],['Xintang','新塘']]),
+ shuPlain:Object.freeze([
+  ['Zhuwan','竹湾'],['Shuitian','水田'],['Canxi','蚕溪'],['Taopu','桃浦'],
+  ['Xiqiao','溪桥'],['Baiqu','白渠'],['Shuangzhu','双竹'],['Daoxiang','稻香']]),
  hexi:Object.freeze([
   ['Qingsha','青沙'],['Shiquan','石泉'],['Liuwan','柳湾'],['Bailu','白芦'],
   ['Yuejing','月井'],['Huangtan','黄滩'],['Xiqu','西渠'],['Shuangjing','双井']]),
@@ -154,6 +172,7 @@ const REGIONAL_NAMES=Object.freeze({
   ['Nefaron','涅法隆'],['Pameret','帕梅雷特'],['Tameron','塔梅隆'],['Zekaron','泽卡隆']])
 });
 const REGION_GROUP=Object.freeze({
+ hanGuanzhong:'weiValley',hanHenan:'luoValley',hanShu:'shuPlain',
  hanHexi:'hexi',shanshanOasis:'tarim',
  narbo:'western',gaul:'western',cisalpine:'western',italiaN:'western',illyricum:'western',
  hispaniaN:'iberian',hispaniaS:'iberian',
@@ -163,6 +182,9 @@ const REGION_GROUP=Object.freeze({
  egypt:'nile',egyptUpper:'nile'
 });
 const LOCAL_RULER_CULTURES=Object.freeze({
+ weiValley:['Wei valley (game reconstruction)','渭河谷地地方文化（游戏复原）'],
+ luoValley:['Luo valley (game reconstruction)','洛水谷地地方文化（游戏复原）'],
+ shuPlain:['Chengdu plain (game reconstruction)','成都平原地方文化（游戏复原）'],
  hexi:['Hexi corridor (game reconstruction)','河西走廊地方文化（游戏复原）'],
  tarim:['Tarim oasis (game reconstruction)','塔里木绿洲地方文化（游戏复原）'],
  western:['Western Mediterranean local (game reconstruction)','西地中海地方文化（游戏复原）'],
@@ -177,6 +199,9 @@ export const localRulerCulture=theater=>LOCAL_RULER_CULTURES[REGION_GROUP[theate
 // or borders. Sparse theaters can still be drawn, but have fewer candidates.
 const DEFAULT_GENERATION_PROFILE=Object.freeze({political:1,village:1,nomad:1,wilderness:1,population:1,food:1,trade:1,city_state:1,microstate:1,tribe:1,strongman:1});
 const REGIONAL_GENERATION_BASE=Object.freeze({
+ weiValley:{village:1.45,population:1.15,food:1.2,trade:1.15},
+ luoValley:{village:1.55,population:1.2,food:1.15,trade:1.25},
+ shuPlain:{village:1.35,population:1.1,food:1.35,trade:1.05},
  hexi:{village:.5,population:.85,food:.85,trade:1.2},
  tarim:{village:.35,population:.7,food:.6,trade:1.1},
  western:{political:1.05,village:1,nomad:.7,wilderness:1,population:1,food:1,trade:1.05,tribe:1.1,strongman:1.1},
@@ -213,6 +238,9 @@ const RULER_NAMES=Object.freeze([
  ['Velira','维莉拉'],['Xeron','泽隆'],['Ylena','伊蕾娜'],['Zareon','扎雷翁'],['Mirena','米蕾娜']
 ]);
 const REGIONAL_RULERS=Object.freeze({
+ weiValley:Object.freeze([['Dou Liang','窦良'],['Su Yu','苏羽'],['Wei Xin','卫信'],['Tian Zhi','田直'],['Gong An','龚安'],['Lu Sheng','陆生'],['Feng Qian','冯谦'],['Duan Jing','段敬']]),
+ luoValley:Object.freeze([['Zheng Tong','郑通'],['Yin Ping','尹平'],['Zhang Yun','张允'],['Shen Yi','申益'],['Gao He','高和'],['Meng Xuan','孟宣'],['Fan Jian','樊简'],['Xu Du','徐度']]),
+ shuPlain:Object.freeze([['Yan Mu','严牧'],['Ren Bo','任伯'],['Deng Xiu','邓修'],['Wen Chun','文淳'],['Luo Chang','罗昌'],['Yang Rong','杨荣'],['Fan Shou','范寿'],['Jiang Xin','姜信']]),
  hexi:Object.freeze([['Du Ning','杜宁'],['Tian Xiu','田修'],['Wei Song','魏松'],['Han Yi','韩义'],['Zhao An','赵安'],['Zhou Qing','周庆'],['Lu Cheng','卢成'],['Xu Ping','徐平']]),
  tarim:Object.freeze([['Armek','阿尔麦克'],['Vashir','瓦希尔'],['Nerat','尼拉特'],['Kezan','凯赞'],['Tiruk','提鲁克'],['Shavar','沙瓦尔'],['Mavik','马维克'],['Orsan','奥尔桑']]),
  western:Object.freeze([['Arovas','阿罗瓦斯'],['Belia','贝莉娅'],['Carvos','卡尔沃斯'],['Dervena','德尔维娜'],['Elvar','埃尔瓦尔'],['Maros','马罗斯'],['Nertara','涅尔塔拉'],['Talvion','塔尔维翁'],['Uxer','乌克塞尔'],['Virdessa','维尔德萨']]),
