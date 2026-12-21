@@ -6,6 +6,8 @@ import {grandRouteCoordinates,GRAND_ROUTES} from '../grand-map-data.js';
 import {edgeMonths} from '../grand-operations.js';
 
 const links=[
+ ['anatolia','t089',['Büyük Menderes'],1],
+ ['anatolia','t091',['Büyük Menderes'],1],
  ['roma','t014',['Tevere','Tevere'],0],
  ['t025','t023',['Ofanto'],1],
  ['t074','epirus',['Drin'],1],
@@ -13,7 +15,7 @@ const links=[
  ['t049','t002',['Po','Ticino'],2],
  ['t049','t004',[],0]
 ];
-test('central Mediterranean road geometry crosses the intended channels in either direction',()=>{
+test('Mediterranean road geometry crosses the intended channels in either direction',()=>{
  const audit=JSON.parse(execFileSync(process.execPath,['tools/river-link-audit.mjs'],{encoding:'utf8'}));
  for(const [a,b,rivers] of links){
   const path=grandRouteCoordinates(a,b);
@@ -47,4 +49,24 @@ test('the two Tiber passages are usable without new construction after save rest
  s=upgradeSave(JSON.parse(JSON.stringify(s)));
  tick(s);
  assert.equal(army(s,'pompey').region,'t014');
+});
+
+test('Carian marches turn south east of the gulf and retain the crossing after a reload',()=>{
+ for(const id of ['t089','t091']){
+  let s=newGrandGame('senate');
+  army(s,'italy').region='anatolia';
+  for(const site of ['anatolia',id])region(s,site).owner='senate';
+  const points=grandRouteCoordinates('anatolia',id);
+  assert.ok(points.some(([x,y])=>x>27.7&&y<37.55));
+  assert.ok(points.filter(([x])=>x<27.5).every(([,y])=>y>37.85||y<37.54));
+  const [leg]=previewMarch(s,'italy',id).path;
+  assert.deepEqual(leg.riverName,['Maeander','迈安德河']);
+  assert.equal(leg.riverDelay,1);
+  assert.equal(moveArmy(s,'italy',id).months,2);
+  tick(s);
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  assert.notEqual(army(s,'italy').region,id);
+  tick(s);
+  assert.equal(army(s,'italy').region,id);
+ }
 });

@@ -1,6 +1,6 @@
 # SPQR — remaining work
 
-- **Central crossings.** [Six roads in Italy, Liguria and the western Balkans](docs/central-crossings.md). The two Tiber passages carry existing road bridges in the simulation. Seventeen river candidates remain elsewhere.
+- **Central crossings.** [Six roads in Italy, Liguria and the western Balkans](docs/central-crossings.md). The two Tiber passages carry existing road bridges in the simulation. [The two Carian approaches](docs/central-crossings.md#carian-approaches) now cross the Maeander upstream. Fifteen river candidates remain elsewhere.
 
 - **Mounted scouts.** [Paired contact trials and six 36-month Numidian fiscal runs](docs/numidian-probe-balance.md). The terrain bonus is specific to probes. The same audit now includes 18 war runs comparing a single probe followed by attack or defense, plus bilingual defender alerts and simultaneous AI responses. Broader repeated-probe tactics remain untested.
 

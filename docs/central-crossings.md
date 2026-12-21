@@ -23,3 +23,11 @@ The two roads south to Dyrrhachium and Apollonia share the same single crossing 
 ## Checks
 
 Run node tools/river-link-audit.mjs, node tools/audit-land-routes.mjs and node --test test/central-crossings.test.js. The first screen leaves 17 candidate roads elsewhere. All 190 land links passed the modern coastline check. For the atlas set SPQR_RIVER_CASE to flaminia,drin,aufidus,ticino and run node tools/river-bridge-browser-smoke.mjs. The test uses controlled ownership and project configurations, checks both languages, submits the march and compares the actual order geometry with the preview.
+
+## Carian approaches
+
+[Strabo, Geography 14.1.8–10](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Strabo/14A%2A.html) describes the Latmian Gulf, the shallows and marshes at the Maeander mouth and boat access inland to Myus. The 46 km straight link between Ephesus and Miletus used modern dry ground where an army could have encountered the gulf. A modern land mask alone cannot check this.
+
+The game now takes both columns inland, crosses the Maeander once, then turns south around the eastern end of the gulf. The Miletus road turns back west (122 km in the simulation), while the Halicarnassus road continues south (138 km). The shared crossing, turns, distances and one-month unbridged delay are design estimates. No particular ford, permanent bridge or exact shoreline is claimed for 49 BCE. The coastal artwork still uses the modern mask.
+
+Run the river browser smoke with SPQR_RIVER_CASE=maeander,caria for both directions of bridge placement across the two scenarios. The rules tests cover both march directions on each link and reload in transit.

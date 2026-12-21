@@ -174,6 +174,7 @@ const DOUBLE_CROSSINGS=new Set([edgeKey('roma','t014'),edgeKey('t049','t002'),..
 const HISTORICAL_RIVER_CROSSINGS=new Map([
  [edgeKey('roma','t014'),['Tiber at Rome and Ocriculum','罗马与奥克里库卢姆两处台伯河渡口']],
  [edgeKey('t049','t002'),['Po and Ticino','波河与提契诺河']],
+ ...['t089','t091'].map(id=>[edgeKey('anatolia',id),['Maeander','迈安德河']]),
  [edgeKey('t023','t025'),['Aufidus','奥菲杜斯河']],
  ...['epirus','t077'].map(id=>[edgeKey('t074',id),['Drin','德林河']]),
  ...[...LUSITANIAN_LINKS].map(key=>[key,['Guadiana and Tagus','瓜迪亚纳河与塔霍河']]),
@@ -212,11 +213,15 @@ const HISTORICAL_RIVER_CROSSINGS=new Map([
 // Shared coastal approach and Apennine crossing toward Dertona. These
 // bends model a route, not the later Augustan pavement of the Riviera.
 const ligurianApproach=[[6.96,43.61],[7.24,43.75],[7.55,43.83],[7.81,43.9],[8.06,43.99],[8.24,44.18],[8.41,44.34],[8.72,44.46],[8.92,44.44],[8.91,44.56],[8.86,44.72],[8.86,44.91]];
+// Inland approach east of the ancient Latmian Gulf, not across the modern delta.
+const carianApproach=[[27.43,37.92],[27.53,37.85],[27.63,37.77],[27.68,37.71],[27.73,37.64],[27.78,37.54],[27.75,37.43],[27.68,37.38]];
 const drinApproach=[[19.5,42.05],[19.52,41.94],[19.54,41.84],[19.61,41.78],[19.66,41.74],[19.68,41.65]];
 const OPERATIONAL_CORRIDORS={
  'roma:t014':{existingBridges:2,waypoints:[[12.479,41.92],[12.46,41.945],[12.46,42.015],[12.49,42.14],[12.43,42.25],[12.416,42.384],[12.49,42.413],[12.52,42.52],[12.65,42.565]]},
  't023:t025':{waypoints:[[14.96,41.19],[15.18,41.24],[15.36,41.31],[15.63,41.31],[15.98,41.26],[16.046,41.239]]},
  'epirus:t074':{waypoints:[...drinApproach,[19.65,41.5],[19.5,41.37]].reverse()},
+ 'anatolia:t089':{waypoints:[...carianApproach,[27.58,37.4],[27.48,37.43],[27.39,37.45],[27.32,37.48]]},
+ 'anatolia:t091':{waypoints:[...carianApproach,[27.78,37.31],[27.7,37.23],[27.58,37.15],[27.45,37.05]]},
  't074:t077':{waypoints:[...drinApproach,[19.62,41.34],[19.55,40.9],[19.45,40.75]]},
  't002:t049':{waypoints:[...ligurianApproach,[9.02,45.01],[9.126,45.151],[9.17,45.21],[9.16,45.3]].reverse()},
  't004:t049':{waypoints:[...ligurianApproach,[9.12,44.99],[9.38,45.005],[9.59,45.025]].reverse()},

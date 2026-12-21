@@ -9,6 +9,8 @@ const stall=process.env.SPQR_STALL_RELIEF==='1';
 const widths=process.env.SPQR_RIVER_WIDTH?[Number(process.env.SPQR_RIVER_WIDTH)]:[1440,390];
 assert.ok(widths.every(width=>Number.isInteger(width)&&width>0));
 const scenarios=[
+ {name:'maeander',faction:'senate',army:'italy',from:'anatolia',to:'t089',bridgeSite:'anatolia',english:'Miletus',chinese:'米利都',riverEn:'Maeander',riverZh:'迈安德河',without:2,withBridge:1},
+ {name:'caria',faction:'senate',army:'italy',from:'anatolia',to:'t091',bridgeSite:'t091',english:'Halicarnassus',chinese:'哈利卡纳苏斯',riverEn:'Maeander',riverZh:'迈安德河',without:2,withBridge:1},
  {name:'flaminia',faction:'senate',army:'italy',from:'roma',to:'t014',english:'Spoletium',chinese:'斯波莱提乌姆',riverEn:'Tiber at Rome and Ocriculum',riverZh:'罗马与奥克里库卢姆两处台伯河渡口',without:1,existing:true},
  {name:'drin',faction:'senate',army:'italy',from:'t074',to:'epirus',bridgeSite:'t074',english:'Dyrrhachium',chinese:'狄拉希乌姆',riverEn:'Drin',riverZh:'德林河',without:2,withBridge:1},
  {name:'aufidus',faction:'senate',army:'italy',from:'t025',to:'t023',bridgeSite:'t025',english:'Beneventum',chinese:'贝内文图姆',riverEn:'Aufidus',riverZh:'奥菲杜斯河',without:2,withBridge:1},
