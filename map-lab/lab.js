@@ -186,7 +186,7 @@ function syncGatheringMarkers(){
  for(const item of gatheringMarkers)item.remove();gatheringMarkers.length=0;
  for(const event of visibleGatherings(state).filter(e=>e.status==='scheduled'&&namedPoints[e.venue])){
   const el=document.createElement('button');el.type='button';el.className='gathering-map-marker';el.dataset.gathering=event.id;el.textContent='✦';el.setAttribute('aria-label',lang==='zh'?'查看已安排的聚会':'View scheduled gathering');el.onclick=e=>{e.stopPropagation();showSocialNetwork()};
-  gatheringMarkers.push(marker(el,namedPoints[event.venue],'bottom',[0,-18]));
+  gatheringMarkers.push(marker(el,event.coordinates||namedPoints[event.venue],'bottom',[0,-18]));
  }
 }
 for(const city of cities){const el=document.createElement('button');el.className=`city-marker ${city.kind}`;el.dataset.city=city.name;el.setAttribute('aria-label',`${t('inspect')} ${city.name}`);const icon=city.kind.includes('fort')?'<path d="M3 11V5h2v2h2V5h2v2h2V5h2v6H3zm3 0V9h4v2"/>':city.kind.includes('port')?'<circle cx="8" cy="4" r="1.4"/><path d="M8 5.5v7M4 9c0 4 8 4 8 0M3 9h2m6 0h2"/>':'<path d="M2 12h12M4 11V7l4-3 4 3v4M7 11V8h2v3"/>';el.innerHTML=`<span class="city-icon"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg></span><span class="name">${esc(city.name)}</span>`;el.addEventListener('click',e=>{e.stopPropagation();activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();renderArmies();showCity(city);emit('city',city.name);emit('territory',cityTheater[city.name])});cityMarkers.push(marker(el,city.p,'left'))}
@@ -902,6 +902,7 @@ document.querySelector('#return-campaign').onclick=e=>{e.preventDefault();openCl
 const mailButton=document.createElement('button');mailButton.id='atlas-mail';mailButton.className='hud-button';mailButton.textContent=lang==='zh'?'书信':'MAIL';mailButton.title=lang==='zh'?'切换到战役视图查看书信':'Open correspondence in the campaign view';document.querySelector('#return-campaign').before(mailButton);mailButton.onclick=()=>openCampaign('mail');
 function updateMailButton(){const button=document.querySelector('#atlas-mail');if(!button)return;const count=unreadCount(state);button.textContent=(lang==='zh'?'书信':'MAIL')+(count?' · '+count:'');button.setAttribute('aria-label',lang==='zh'?`书信，${count}封未读；切换到战役视图`:`Mail, ${count} unread; open campaign view`);button.title=lang==='zh'?`书信：${count}封未读；切换到战役视图查看`:`Mail: ${count} unread; open campaign view`;const menu=document.querySelector('#compact-menu-toggle');if(menu){menu.textContent='☰'+(count?' · '+count:'');menu.setAttribute('aria-label',lang==='zh'?`更多操作，${count}封未读来信`:`More actions, ${count} unread letters`)}}
 function announceMail(previous){
+ if(playing&&receivedMail(state).some(m=>!previous.has(m.id)&&m.context?.kind==='council_visit_scene'))setPlaying(false);
  const fresh=receivedMail(state).filter(m=>!previous.has(m.id)&&!m.archived),critical=fresh.some(m=>m.priority==='critical'),important=fresh.some(m=>m.priority==='important');
  if(critical&&playing&&state.mail.preferences.pauseCritical)setPlaying(false);
  if(critical||important||(fresh.length&&!state.mail.preferences.muteRoutine)){

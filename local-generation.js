@@ -287,13 +287,13 @@ function profile(rng,type,scale,band,regional=DEFAULT_GENERATION_PROFILE){
  return {population,militia,treasury,food,fort,strategy:integer(rng,...band.skill)};
 }
 
-function civicOfficers(seed,theater,band,rulerName,names=rulersFor(theater),key=theater){
+function civicOfficers(seed,theater,band,rulerName,names=rulersFor(theater),key=theater,identity=key){
  const rng={value:siteSeed(seed,`${key}:council`)},chosen=new Set();
  const appoint=role=>{
   let index=integer(rng,0,names.length-1);
   while(chosen.has(index)||rulerName[0].endsWith(` ${names[index][0]}`))index=(index+1)%names.length;
   chosen.add(index);
-  return {id:`local-officer:${key}:${role}`,name:[...names[index]],skill:integer(rng,...band.skill),fictional:true};
+  return {id:`local-officer:${identity}:${role}`,name:[...names[index]],skill:integer(rng,...band.skill),fictional:true};
  };
  return {steward:appoint('steward'),captain:appoint('captain')};
 }
@@ -308,7 +308,9 @@ export function historicalCivicLeadership(seed,difficulty,startYear=-49){
  const name=[`Council Speaker ${person[0]}`,`${person[1]}议事会发言人`];
  return {ruler:{id:'local-ruler:massilia',name,birthYear:startYear-integer(rng,28,64),
   personality:PERSONALITIES[integer(rng,0,PERSONALITIES.length-1)],fictional:true},
-  civicOfficers:civicOfficers(seed,'narbo',band,name,names),civicCouncil:civicCouncil(seed,'massilia')};
+  // Preserve the original name and skill rolls while distinguishing the
+  // historic city from a generated court in the same theater.
+  civicOfficers:civicOfficers(seed,'narbo',band,name,names,'narbo','massilia'),civicCouncil:civicCouncil(seed,'massilia')};
 }
 
 function civicCouncil(seed,key){

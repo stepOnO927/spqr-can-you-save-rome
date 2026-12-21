@@ -1,4 +1,5 @@
 import {REGIONS,ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {isCouncilInvite,councilEnvelope,inviteToCouncil,resolveCouncilVisit,closeCouncilVisit} from './local-court-visits.js';
 import {COMMODITIES} from './market-goods.js?v=world-main-merge-1';
 import {sendAgreementProposal,adoptReturnedAgreement} from './agreement-negotiations.js?v=world-main-merge-1';
 import {knownRelation,knownAlliance,knownTreatyDocuments,recordedAgreement} from './treaty-observation.js?v=treaty-observation-1';
@@ -108,16 +109,17 @@ export function gatheringPlan(s,m){
   const venue=foreign?m.context.region:host.location;
   if(!s.regions.some(r=>r.id===venue))return null;
   const date=foreign?m.context.date:m.context.eventDate??monthIndex(s.year,s.month)+courierMonths(s,guest.location,venue);
-  const interactive=!foreign&&Number.isFinite(m.context.eventDate);
-  const travelFor=p=>p.location===venue?{ok:true,months:0,cost:0}:previewPersonTravel(s,p.id,venue);
+  const council=isCouncilInvite(m),interactive=council||!foreign&&Number.isFinite(m.context.eventDate);
+  const travelFor=p=>p.location===venue?{ok:!council||presentAtGathering(s,p,venue),months:0,cost:0}:previewPersonTravel(s,p.id,venue,{purpose:council?'diplomatic':'civilian'});
   const travel=travelFor(guest),available=date-monthIndex(s.year,s.month)-1;
   const identified=p=>{const id=p?.id,entry=CHARACTER_CATALOG[id],saved=s.world?.dynasties?.catalog?.[id];return typeof id==='string'&&Array.isArray(entry?.name)&&entry.name.length>=2&&entry.name.every(x=>typeof x==='string'&&x.trim())&&(!id.startsWith('fictional:')||(saved?.fictional&&Array.isArray(saved.name)&&JSON.stringify(saved.name)===JSON.stringify(entry.name)))};
   const oldEnough=p=>{if(p.id.startsWith('fictional:')){const birth=s.world.dynasties?.catalog?.[p.id]?.birth;return Number.isFinite(p.birthYear)&&Array.isArray(birth)&&birth.length===2&&birth.every(Number.isFinite)&&s.year-Math.max(...birth)-1>=16}const age=ageRange(p.id,s.year);return age?age[0]>=16:true};
   const candidates=Object.values(s.world.characters).filter(p=>p.id!==guest.id&&p.id!==m.senderId&&identified(p)&&oldEnough(p)&&presentAtGathering(s,p,guest.location)&&(!interactive||(travelFor(p).ok&&travelFor(p).months<=available))&&
     !(s.mail?.events||[]).some(e=>e.status==='scheduled'&&e.date===date&&e.participantId===p.id)).map(p=>p.id);
-  const canAttend=!interactive||(travel.ok&&travel.months<=available);
+  const canAttend=!interactive||(travel.ok&&travel.months<=available&&(!council||presentAtGathering(s,guest,guest.location)));
   if(interactive&&(available<0||(!canAttend&&!candidates.length)))return null;
-  return {date,venue,candidates,canAttend,travel:interactive&&canAttend?{months:travel.months,cost:travel.cost}:null};
+  const delegateTrips=council?Object.fromEntries(candidates.map(id=>{const {cost,months}=travelFor(s.world.characters[id]);return [id,{cost,months}]})):null;
+  return {date,venue,candidates,canAttend,...(council?{delegateTrips}:{}),travel:interactive&&canAttend?{months:travel.months,cost:travel.cost}:null};
 }
 
 export function sendLetter(s, spec) {
@@ -129,7 +131,7 @@ export function sendLetter(s, spec) {
   // must not disclose a later, undiscovered disappearance.
   const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','border_protest','territorial_claim_notice','territorial_claim_protest','territorial_claim_result','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
   const localLeagueSender=['local_league_invitation','local_league_admission','local_league_motion'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&localLeagueEntity(s,senderFaction)?.controller===senderFaction;
-  if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender&&!localLeagueSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
+  if (((!s.factions?.[senderFaction]&&!formerInstitutionalSender&&!localLeagueSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])))&&!councilEnvelope(s,spec) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
   if (senderId && (!s.world?.characters?.[senderId]||!s.world.characters[senderId].alive||s.world.characters[senderId].faction!==senderFaction)) return {ok:false, reason:'sender'};
   if (!senderId && senderInstitution !== senderFaction) return {ok:false, reason:'sender'};
   if(spec.context?.kind==='war'&&!atWar(s,senderFaction,recipient))return {ok:false,reason:'war'};
@@ -288,7 +290,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     return {ok:true,open:choice==='war_council'?'military':choice==='review_budget'?'government':m.context?.region};
   }
   let ok = true,selectedRepresentative=null;
-  if (m.context?.kind === 'wheels_finance') {
+  if(m.context?.kind==='council_visit_scene'){
+    const event=s.mail.events.find(e=>e.id===m.context.eventId&&e.sceneId===m.id);
+    if(!closeCouncilVisit(s,event,choice,sendLetter))return {ok:false,reason:'unavailable'};
+  }else if (m.context?.kind === 'wheels_finance') {
     const chain=s.historyWheels?.chains?.find(c=>c.id===m.context.chainId&&c.status==='active');
     if(!chain)return {ok:false,reason:'changed_state'};
     const beforeTax=s.factions[s.player].tax;
@@ -561,6 +566,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       if(!participant)return {ok:false,reason:'representative'};
       const date=plan.date;
       if((s.mail.events||[]).some(e=>e.status==='scheduled'&&e.date===date&&e.participantId===participant.id))return {ok:false,reason:'commitment'};
+      if(isCouncilInvite(m)&&participant.location!==plan.venue){
+        const trip=startPersonTravel(s,participant.id,plan.venue,{purpose:'diplomatic'});
+        if(!trip.ok)return {ok:false,reason:'travel'};
+      }
       if(!foreign&&m.context.venueId&&participant.location!==host.location){
         const journey=previewPersonTravel(s,participant.id,host.location);
         if(!journey.ok||journey.months>date-monthIndex(s.year,s.month)-1)return {ok:false,reason:'travel'};
@@ -568,7 +577,8 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       }
       selectedRepresentative=choice==='representative'?{id:participant.id,name:[...CHARACTER_CATALOG[participant.id].name]}:null;
       if(foreign||!m.context.venueId){
-      s.mail.events.push({id:'invitation:'+m.id,letterId:m.id,hostId:m.senderId,guestId:m.context.leader,
+      s.mail.events.push({id:'invitation:'+m.id,letterId:m.id,hostId:isCouncilInvite(m)?m.context.rulerId:m.senderId,guestId:m.context.leader,
+        ...(isCouncilInvite(m)?{visitingFaction:s.player}:{}),
         participantId:participant.id,hostFaction:m.senderFaction,representative:choice === 'representative',representativeName:selectedRepresentative?.name||null,privateMeeting:choice==='private_meeting',date,status:'scheduled',venue:plan.venue,
         gatheringKind:foreign?m.context.gatheringKind||null:null,appointeeId:foreign&&m.context.gatheringKind==='official_appointment'?m.context.appointeeId||null:null,
         ...(foreign&&m.context.gatheringKind==='religious_festival'&&choice!=='private_meeting'?{festival:{...m.context.festival}}:{}),
@@ -1217,6 +1227,13 @@ export function advanceMail(s, actions = {}) {
     if(place&&officer){const result=sendLetter(s,{senderId:officer.id,senderFaction:s.player,recipient:s.player,category:'government',priority:place.loyalty<35?'important':'routine',source:place.id,subject:[`Relief request from ${place.name[0]}`,`${place.name[1]}赈济请求`],body:[`Local loyalty is ${place.loyalty}. I ask for provincial relief: full aid costs 12 treasury, limited aid costs 5; alternatively request a report or decline.`,`当地忠诚度为 ${place.loyalty}。请考虑赈济：全额花费12国库，有限援助花费5；亦可索取报告或拒绝。`],options:['full_relief','limited_relief','request_report','decline'],context:{kind:'provincial_relief',region:place.id}});if(result.ok)mail.generated.lastReliefMonth=now}
   }
   for (const event of mail.events) {
+    if(event.gatheringKind==='council_visit'){
+      if(event.status==='scheduled'&&event.date<=now){
+        const letter=mail.messages.find(m=>m.id===event.letterId);
+        resolveCouncilVisit(s,event,letter,presentAtGathering(s,s.world.characters[event.participantId],event.venue),sendLetter);
+      }else if(event.status==='held'&&!event.councilChoice&&event.date<now)closeCouncilVisit(s,event,'no_reply',sendLetter);
+      continue;
+    }
     if(event.status==='invited'&&event.date<=now){event.status='expired';continue}
     if(event.status==='awaiting_choice'&&now>event.date+2){event.status='completed';event.choice='no_reply';event.outcome={trust:0};continue}
     if (event.status !== 'scheduled' || event.date > now) continue;
@@ -1529,6 +1546,10 @@ export function advanceMail(s, actions = {}) {
   }
   localCorrespondence(s);
   foreignGatheringInvitation(s);
+  if(s.month===9){
+    const leader=senderFor(s,s.player);
+    if(leader)inviteToCouncil(s,s.world.characters[leader],name(leader),courierMonths,sendLetter);
+  }
   foreignCourtNotes(s);
   return mail;
 }

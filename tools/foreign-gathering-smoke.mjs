@@ -281,6 +281,56 @@ try{
  assert.equal(festivalSave.mail.events.find(e=>e.id===festival).festivalHeld,true);
  assert.equal(festivalSave.world.religiousInstitutions.find(o=>o.id==='theban_temples').history.filter(h=>h.festivalId===festival).length,1);
  console.log('Theban festival passed with a travelling delegate, named officiant, calendar and saved accounts.');
+ // A real local accord drives an invitation. Move between the campaign and
+ // the atlas twice so a lost local ruler ID or a second charge fails the test.
+ const council=await page.evaluate(async()=>{
+  const [{newGame,tick},{configureStartingDifficulty},{offerLocalContact}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/difficulty.js?v=world-main-merge-1'),import('/local-polities.js')]);
+  const state=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:1});
+  state.wars=[];state.month=6;
+  if(!offerLocalContact(state,'massilia','caesar','access').ok)throw Error('council contact unavailable');
+  for(let i=0;i<4;i++)tick(state);
+  const m=state.mail.messages.find(m=>m.context?.gatheringKind==='council_visit');
+  if(m?.delivery!=='received')throw Error('council letter did not arrive');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+  return {host:m.senderName[1],venue:m.context.seatName[1],funds:state.factions.caesar.treasury,id:m.id};
+ });
+ await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
+ await page.locator('#mail-open').click();
+ await page.locator('[data-mail-select]').filter({hasText:'议事会晚宴'}).click();
+ assert.ok((await page.locator('.mail-letter').innerText()).includes(council.host));
+ assert.match(await page.locator('#mail-representative option[value="lepidus"]').textContent(),/雷必达.*旅费/);
+ await page.locator('#mail-representative').selectOption('lepidus');
+ await page.locator('[data-mail-reply="representative"]').click();
+ await page.locator('#mail-close').click();await page.locator('#open-atlas').click();
+ await page.locator('#social-network').click();
+ const scheduled=page.locator('.social-gathering').filter({hasText:'议事会晚宴'});
+ assert.ok((await scheduled.innerText()).includes(council.host));
+ assert.ok((await scheduled.innerText()).includes(council.venue));
+ assert.equal(await page.locator('.gathering-map-marker[data-gathering="invitation:'+council.id+'"]').count(),1);
+ await page.locator('#save').click();
+ await page.evaluate(async council=>{
+  const {tick,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  const state=upgradeSave(JSON.parse(localStorage.getItem('spqr-save-1')));
+  const event=state.mail.events.find(e=>e.letterId===council.id);
+  if(state.factions.caesar.treasury>=council.funds||state.world.characters.lepidus.travel?.destination!=='narbo')throw Error('travel payment missing');
+  for(let i=state.year*12+state.month;i<event.date;i++)tick(state);
+  if(event.status!=='held'||!event.sceneId)throw Error('supper absent');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+ },council);
+ await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
+ await page.locator('#mail-open').click();
+ await page.locator('[data-mail-select]').filter({hasText:'的宴席'}).click();
+ await page.locator('[data-mail-reply="market_talk"]').click();
+ assert.match(await page.locator('.mail-letter').innerText(),/财务官/);
+ await page.locator('#mail-close').click();await page.locator('#open-atlas').click();
+ await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/财务官将在十二个月内/);
+ await page.locator('#save').click();
+ const result=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(result.mail.events.find(e=>e.letterId===council.id).councilChoice,'market_talk');
+ assert.ok(result.mail.messages.some(m=>m.context?.kind==='council_visit_result'&&m.threadId===council.id));
+ console.log('Massilia council visit passed from paid agreement to letter, travel, map marker, topic choice, saved recommendation and reply.');
  assert.deepEqual(errors,[]);
  console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');
 }finally{await browser.close()}

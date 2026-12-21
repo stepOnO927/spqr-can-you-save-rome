@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Local ruler invitations and council visits
+
+World of Kings §§41–44, 46 and 70. In September a known autonomous local partner with a current trade or passage pact, named ruler, available civic officer, food and funds can invite the player to a council supper. One invitation per year at most. A delivered refusal delays the next invitation. The meeting dates, agenda and values are game rules.
+
+- The player can attend or send an eligible named delegate. The mailbox quotes travel time and cost. Accepting starts normal diplomatic travel when necessary. The scheduled marker uses the settlement coordinates. War, occupation, siege, succession, shortage or failed arrival can prevent a meeting.
+- At a held supper the council spends two coins and one food. The player has the meeting month to speak with one attending officer or leave. The map pauses on the decision. The steward can recommend trade and supply proposals, the captain passage. A recommendation contributes at most eight percentage points for twelve months, cannot stack and grants no treaty. The normal proposal requirements, price, delay and probability caps still apply. The outcome is mailed separately.
+- Massilia's original officers used the same identifiers as a generated neighbor in Narbo. Their identity keys now use Massilia while seeded names and skill rolls remain unchanged. Loading a previous save converts only the two original Massilia keys. The council visit tests exercise a generated neighbor, lost replies, actual turn progression, expiry, changed officeholders and malformed records. The browser scenario follows a paid Massilia pact through the mailbox, atlas, travel and a subsequent saved discussion.
+
 ## Public religious festivals
 
 World of Kings §§41–43 and 46. During a court festival year, a local institution with followers, two coins, a willing council and a named adult leader present can arrange rites and a public meal. The dates and effects are simulated. No historical festival calendar is implied.
