@@ -18,7 +18,7 @@ function createBrowserAnalytics(){
  const collectable=!testMode&&!poki&&['production','staging'].includes(channel);
  const hasSink=collectable&&(validGa(measurementId)||!!endpoint);
  const meter=new SessionMeter({visible:!document.hidden,focused:document.hasFocus()});
- const id=globalThis.crypto?.randomUUID?.()||null;
+ let id=null;
  const context={campaign:'',civilization:'',difficulty:'',tutorial_state:''};
  let releaseVersion='unversioned',consent='unset',baseline={pageMs:0,foregroundMs:0,activeMs:0,actions:0};
  let pageViewSent=false,gaReady=false,sequence=0,events=[],lastCheckpointAt=0,lastCheckpointActions=0,lastCheckpointActive=0;
@@ -78,10 +78,25 @@ function createBrowserAnalytics(){
  function setGameRunning(value){meter.setRunning(value)}
  function consentChoice(value){
   if(gpc&&value==='yes')return;
+  if(value===consent){privacyDialog?.close();return}
   consent=value;
   try{localStorage.setItem(analyticsSettings.consentStorageKey,value)}catch{}
-  if(value==='yes'){baseline=meter.snapshot();events=[];lastCheckpointActions=0;lastCheckpointActive=0;activateGa();pageView();checkpoint(true)}
-  else{events=[];if(gaReady){window.gtag?.('consent','update',{analytics_storage:'denied'});window['ga-disable-'+measurementId]=true}}
+  if(value==='yes'){
+   // A new consent period must never replay activity from a denied interval.
+   id=globalThis.crypto?.randomUUID?.()||null;
+   sequence=0;events=[];lastCheckpointActions=0;lastCheckpointActive=0;
+   gameStarted=false;tutorialCompleted=false;turns=0;lastGaEvent.clear();
+   baseline=meter.snapshot();meter.lastActivity=-Infinity;
+   if(gaReady){
+    window['ga-disable-'+measurementId]=false;
+    window.gtag('consent','update',{analytics_storage:'granted'});
+   }else activateGa();
+   pageView();checkpoint(true);
+  }
+  else{
+   events=[];id=null;
+   if(gaReady){window['ga-disable-'+measurementId]=true;window.gtag?.('consent','update',{analytics_storage:'denied'})}
+  }
   privacyDialog?.close();renderPrivacyButton();
  }
  function openPrivacy(){
@@ -96,6 +111,7 @@ function createBrowserAnalytics(){
   const close=document.createElement('button');close.type='button';close.textContent=zh?'关闭':'Close';close.onclick=()=>privacyDialog.close();
   privacyDialog.append(h,p,state,allow,deny,close);privacyDialog.showModal();
  }
+ if(consent==='yes'&&hasSink){id=globalThis.crypto?.randomUUID?.()||null;activateGa();pageView();checkpoint(true)}
  let privacyButton;
  function renderPrivacyButton(){if(!hasSink||consent!=='unset'||gpc){privacyButton?.remove();return}if(privacyButton)return;privacyButton=document.createElement('button');privacyButton.type='button';privacyButton.className='spqr-analytics-prompt';privacyButton.textContent=document.documentElement.lang.toLowerCase().startsWith('zh')?'是否允许匿名游戏统计？ 选择':'Allow anonymous gameplay analytics? Choose';privacyButton.onclick=()=>{privacyButton.remove();openPrivacy()};document.body.append(privacyButton)}
  const css=document.createElement('style');css.textContent='.spqr-analytics-prompt{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9500;max-width:calc(100vw - 24px);border:1px solid #a68e60;background:#1b2525;color:#ecdcb7;padding:8px 12px;font:13px Georgia,"SPQR CJK",serif;cursor:pointer;box-shadow:0 3px 16px #0008}.spqr-analytics-privacy{max-width:min(480px,calc(100vw - 28px));border:1px solid #a68e60;background:#192322;color:#efe2c6;padding:20px;font:15px/1.5 Georgia,"SPQR CJK",serif}.spqr-analytics-privacy::backdrop{background:#080d0dc9}.spqr-analytics-privacy button{margin:6px 6px 0 0;border:1px solid #a68e60;background:#2b3734;color:#efe2c6;padding:6px 9px;cursor:pointer}.spqr-analytics-privacy button:disabled{opacity:.5;cursor:not-allowed}';document.head.append(css);
