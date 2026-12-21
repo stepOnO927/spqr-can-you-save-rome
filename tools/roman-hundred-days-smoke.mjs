@@ -17,6 +17,59 @@ try{
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));assert.equal(saved.player,'caesar');assert.equal(saved.difficulty,'beginner');assert.equal(saved.experience.guide.running,true);assert.deepEqual(errors,[]);
   await page.close();
  }
+ // Real save/load, command and combat regression. No injected game state.
+ {
+ const p=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(base+'/',{waitUntil:'domcontentloaded'});
+ const el=s=>p.locator(s).first(),click=s=>el(s).click()
+ await click('#setup-language')
+ await click('#start-campaign')
+
+ await click('#mail-open')
+ await click('#mail-close')
+ assert.equal(await p.locator('.mail-backdrop').count(),0)
+ await click('[data-army="xiii"]')
+
+
+ await click('#field-manage')
+ await click('[data-number="keep"]')
+ assert.equal(await el('#field-count').inputValue(),'6200')
+
+ await click('#field-apply')
+ assert.equal(await p.locator('[data-army=det1]').count(),1)
+ await click('#new');await click('[data-slot="save"]')
+ const saved=async()=>p.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))
+ let s=await saved()
+ assert.equal(s.armies.find(a=>a.id==='det1').men,6200)
+ await click('#new');await click('[data-slot="load"]')
+ await click('[data-army="det1"]')
+ await click('#field-manage');await el('#field-target').selectOption('xiii')
+ await click('[data-number="all"]');await click('#field-apply')
+ assert.equal(await p.locator('[data-army=det1]').count(),0)
+ await click('#field-manage');await click('[data-number="half"]');await click('#field-apply')
+ await click('#order')
+ await click('[data-column=xiii]')
+ await click('[data-route-stop=italiaN]')
+
+ await click('#confirm-column')
+ await click('#new');await click('[data-slot="save"]')
+ s=await saved()
+ let force=s.armies.filter(a=>a.move?.to==='italiaN'&&a.owner==='caesar')
+
+ assert.equal(force.length,2)
+ for(let i=0;i<5&&!(await p.locator('#review-battle').count());i++)await click('#step')
+ await click('#review-battle')
+
+ if(await el('#skip-battle').isVisible())await click('#skip-battle');await click('[data-dismiss]')
+ await click('#new');await click('[data-slot="save"]')
+ s=await saved()
+
+ assert.equal(s.battles.find(b=>b.region==='italiaN').attacker.units.length,2)
+
+ assert.deepEqual(errors,[]);
+ await p.close();
+ }
  for(const side of ['caesar','senate']){
   const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/',{waitUntil:'domcontentloaded'});await page.locator('.setup-panel').waitFor();

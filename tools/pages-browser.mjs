@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs/promises';
+import {checkConsent} from './analytics-consent-browser.mjs';
 import {chromium} from 'playwright';
 
 const base='http://127.0.0.1:5174',other='http://localhost:5174',failures=[];
@@ -31,6 +32,7 @@ async function assertTransferLanguage(page){
   await page.locator('#save-transfer-dialog .transfer-close').click();
 }
 try{
+  await checkConsent(browser);
   const main=await open(base+'/');
   await assertTransferLanguage(main);
   const font=await main.request.get(base+'/assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2');

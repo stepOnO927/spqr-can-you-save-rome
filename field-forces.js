@@ -1,0 +1,77 @@
+import {assignFictionalFieldCommander} from './dynasties.js?v=world-main-merge-1';
+import {planControlled} from './battle-plans.js?v=world-main-merge-1';
+import {MARCH_CONFIG} from './march-geography.js';
+
+// Keep both command identities when transferring forces. Only an explicit
+// full transfer disbands the donor. An in-flight convoy stays with its unit.
+export function canRestructure(s,unit){
+ return !!unit && unit.owner===s.player && !s.defeat && unit.men>0 &&
+  !unit.move && !unit.siege && !unit.reorg && !unit.training &&
+  !['active','paused'].includes(unit.expedition?.status) &&
+  !planControlled(s,unit.id);
+}
+export function restructure(s,sourceId,count,targetId=null){
+ const source=s.armies.find(a=>a.id===sourceId);
+ if(!canRestructure(s,source)||!Number.isSafeInteger(count)||count<=0||count>source.men)
+  return {ok:false,reason:'unavailable'};
+ const remaining=source.men-count,joining=targetId!==null;
+ let target=joining?s.armies.find(a=>a.id===targetId):null;
+ if(joining&&(!canRestructure(s,target)||target===source||source.region!==target.region))
+  return {ok:false,reason:'location'};
+ if(joining&&target.men+count>15000)return {ok:false,reason:'capacity'};
+ if(!joining&&(!remaining||count<100||remaining<100))return {ok:false,reason:'size'};
+ if(remaining>0&&remaining<100)return {ok:false,reason:'size'};
+ if(!remaining&&(source.seaSupplyCargo?.stockFood||source.seaSupplyCargo?.shipments?.length))
+  return {ok:false,reason:'cargo'};
+ // Support companies and their equipment must not be cloned into a detachment.
+ const before=source.men;
+ if(!joining){
+  let id;
+  do{id='det'+s.nextArmy++}while(s.armies.some(a=>a.id===id));
+  target={id,owner:source.owner,region:source.region,men:0,
+   name:['Detachment '+id.slice(3),'第'+id.slice(3)+'分队'],
+   commander:['Officer','军官'],move:null,siege:null,journeyHistory:[],provisions:0};
+ }
+ const combined=target.men+count;
+ for(const key of ['morale','experience','skill','fatigue']){
+  const value=((target[key]||0)*target.men+(source[key]||0)*count)/combined;
+  target[key]=Number.isInteger(value)?value:Math.round(value*100)/100;
+ }
+ const capacity=a=>Math.ceil(a.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
+ source.provisions??=capacity(source);
+ target.provisions??=capacity(target);
+ for(const key of ['provisions','fieldRations','mounted']){
+  if(source[key]==null)continue;
+  const part=Math.floor(source[key]*count/before);
+  source[key]-=part;target[key]=(target[key]||0)+part;
+ }
+ if(!remaining&&source.equipmentMaterials){
+  target.equipmentMaterials??={};
+  for(const [key,value] of Object.entries(source.equipmentMaterials))
+   target.equipmentMaterials[key]=(target.equipmentMaterials[key]||0)+value;
+ }
+ target.men=combined;
+ source.men=remaining;
+ if(source.lastReinforcedAt!=null)target.lastReinforcedAt=Math.max(target.lastReinforcedAt??-Infinity,source.lastReinforcedAt);
+ if(!joining){
+  assignFictionalFieldCommander(s,target);
+  s.armies.push(target);
+ }
+ if(!remaining)s.armies.splice(s.armies.indexOf(source),1);
+ return {ok:true,id:target.id,remaining,men:combined};
+}
+
+// Largest force leads. Break ties by stable ID, never the order of the save file.
+export function leadFirst(a,b){return b.men-a.men||(a.id<b.id?-1:a.id>b.id?1:0)}
+export function distributeLosses(units,loss){
+ const total=units.reduce((n,a)=>n+a.men,0);
+ let allocated=0;
+ // Round the cumulative share once so the sum is always the exact reported loss.
+ let strength=0;
+ return units.map(a=>{
+  strength+=a.men;
+  const share=Math.round(strength*loss/total)-allocated;
+  allocated+=share;
+  return {unit:a,loss:share};
+ });
+}
