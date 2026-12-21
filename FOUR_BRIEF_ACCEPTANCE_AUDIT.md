@@ -1,5 +1,15 @@
 # Four-brief expansion acceptance audit
 
+## Han farming villages and regional density
+
+The Forgotten Realms §§4, 7–11, 22, 33 and 35. The main campaign with the Han court now includes optional farming communities in the Wei valley, Luo valley and Chengdu plain. Each has its own name and elder pools, village weight, population, agricultural and trade settings. They use the existing difficulty budget and never claim an independent theater. The [Hanshu geography](https://zh.wikisource.org/wiki/漢書/卷028) identifies the historical place groups. The estimated points, village names, families and game values are fictional. Later census numbers are not used as 49 BCE population counts.
+
+The [regional audit](scripts/audit-regional-density.mjs) checks 2,048 seeds at five levels in two scenarios. It fails if every theater receives a fictional settlement, power or opening camp. Historical places and wilderness are counted separately from random settlement occupancy. The expert sample left at least eight of 25 western theaters and 13 of 30 Han campaign theaters without these additions. The coverage unit is a theater, not a percentage of land. The three new regions occurred 817, 821 and 734 times respectively in the 2,048 expert Han draws.
+
+Saved villages retain their identity. A new campaign using an older seed may draw different sites. Seed 36 now draws Shu and Guanzhong in place of some earlier options. Seed 69 exercises both oases and seed 48 exercises all three agricultural zones. Forty older Han saves generated in memory by revision `9325077c9` reloaded with all 95 independent villages unchanged. This sample covers names, leaders, village data, food, treasury, legal title and control. The new tests check the full three-month irrigation cycle across reloads.
+
+The earlier integrated map revision [#546](https://github.com/stepOnO927/spqr-can-you-save-rome/pull/546) passed [2,399 tests](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50663974072), [28 browser jobs](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50663974046), [real cross-domain migration](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50664011324) and [map selections](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/50663974046/job/156332831786).
+
 ## Playable map interaction and coverage
 
 This draft follows #543, incorporates main through #544 and adapts the six approximate context areas from #539. The original guide work is credited to commit `bc5641bc6134831bafcf63f8e17d765a2ddbd2a2`. Only the guides for theaters present in the current campaign are selectable. They retain a dashed outline with no political fill. Clicking the interior opens the same theater record as a map marker. Shared and overlapping shapes offer each applicable theater once. Roads keep their own interaction, and an active march planner keeps control of the map.

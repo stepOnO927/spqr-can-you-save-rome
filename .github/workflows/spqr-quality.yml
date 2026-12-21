@@ -26,6 +26,7 @@ jobs:
           mkdir -p diagnostics
           set -o pipefail
           node scripts/audit-territories.mjs | tee diagnostics/territory-coverage.json
+          node scripts/audit-regional-density.mjs | tee diagnostics/regional-density.json
       - name: Run simulation and invariant tests
         run: |
           mkdir -p diagnostics
