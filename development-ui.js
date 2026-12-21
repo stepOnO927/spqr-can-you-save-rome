@@ -1,6 +1,6 @@
 import {campaignDate} from './campaign-calendar.js';
-import {IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261215u';
-import {FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js?v=20261213a';
+import {adoptionSpecialist,IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261215u';
+import {FIGURE_EVIDENCE,VARRO_RESEARCH_EXPERTISE,FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js?v=20261213a';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity,productiveEstateRegion} from './local-society.js?v=20261217c';
@@ -88,20 +88,36 @@ function effectsText(e,zh,national=false,buildingId=null){return Object.entries(
  return `<span class="dev-effect ${(key==='upkeep'||key==='decisionDelay'||key==='healthRisk'?value>0:value<0)?'negative':'positive'}">${esc(key==='loyalty'&&national?(zh?'各辖区忠诚 / 季':'Loyalty in each owned territory / quarter'):effectNames[key]?.[zh?1:0]||key)} ${value>0?'+':value<0?'−':''}${Math.abs(value)<1?(Math.abs(value)*100).toFixed(Math.abs(value)<.01?1:0)+'%':Math.abs(value)}</span>`;
  }).join('')}
 function sourceLink(item,zh){return `<a href="${esc(item.source.url)}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source','史料来源')}: ${esc(item.source.title)} ↗</a>`}
+function specialistDetails(id,role,zh){
+ const evidence=FIGURE_EVIDENCE[id],lang=zh?1:0;
+ const names=items=>items.map(item=>esc(item.name[lang])).join(zh?'、':', ');
+ const policies=IDEAS.filter(item=>adoptionSpecialist(item)===role);
+ const benefits=[];
+ if(id==='varro'){
+  const research=[...MATERIALS.filter(item=>VARRO_RESEARCH_EXPERTISE.material.has(item.id)),...IDEAS.filter(item=>VARRO_RESEARCH_EXPERTISE.idea.has(item.id))];
+  benefits.push(enzh(zh,'Research saves up to 3¤ and one month on ','研究最多节省3国库和1个月，适用项目为')+names(research));
+ }
+ if(role==='engineer')benefits.push(enzh(zh,'Construction saves up to 3¤ and one month','建造最多节省3国库和1个月'));
+ if(policies.length)benefits.push(enzh(zh,'Adoption saves up to one month on ','推行下列理念最多节省1个月，适用项目为')+names(policies));
+ return `<details class="dev-specialty"><summary>${enzh(zh,'Expertise and evidence','专长与史料')}</summary>${benefits.map(b=>'<p>'+b+'</p>').join('')}<p>${esc(evidence[3+lang])} <a href="${esc(evidence[0])}" target="_blank" rel="noopener noreferrer">${esc(evidence[1+lang])} ↗</a></p></details>`;
+}
 function figurePanel(s,zh){
  const figures=initializeFigures(s),owner=s.player;
  const rows=Object.entries(FIGURE_ROLES).map(([role,data])=>{
   const people=data.candidates.map(id=>{
    const c=CHARACTER_CATALOG[id],status=figureStatus(s,owner,id),invite=figures.invitations.find(x=>x.id===id),journey=figures.journeys.find(x=>x.id===id);
    const foreign=s.world.characters[id]?.faction!==owner;
-   const reasons={assigned:['Already appointed','已任命'],unavailable:['Unavailable','不可用'],'in-office':['Serving in another office','已有公职'],diplomacy:['Diplomatic access unavailable','外交条件不足'],treasury:['Insufficient treasury','国库不足'],territory:['No home territory','无己方领土'],unknown:['Unavailable','不可用']};
-   const condition=invite?`${invite.remaining}${enzh(zh,'m until reply','个月后答复')}`:journey?`${journey.remaining}${enzh(zh,'m travel','个月行程')}`:status.ok?enzh(zh,foreign?'Foreign invitation possible':'Available for appointment',foreign?'可邀请外国人物':'可任命'):enzh(zh,...(reasons[status.reason]||[status.reason,status.reason]));
+   const reasons={access:['No civilian route','无可用民间通行路线'],reserved:['Post reserved pending reply or arrival','职位已预留，等待答复或到任'],assigned:['Already appointed','已任命'],unavailable:['Unavailable','不可用'],'in-office':['Serving in another office','已有公职'],diplomacy:['Diplomatic access unavailable','外交条件不足'],treasury:['Insufficient treasury','国库不足'],territory:['No home territory','无己方领土'],unknown:['Unavailable','不可用']};
+   const place=site=>s.regions.find(r=>r.id===site)?.name?.[zh?1:0];
+   const leg=journey?.owner===owner&&place(journey.currentRegion)&&place(journey.destination)?` · ${place(journey.currentRegion)} → ${place(journey.destination)}`:'';
+   const suspended=figures.assignments[owner]?.[role]===id&&!figureActive(s,owner,role);
+   const condition=suspended?enzh(zh,'Appointment retained · adviser unavailable','保留职位 · 顾问暂不可用'):invite?`${invite.remaining}${enzh(zh,'m until reply','个月后答复')}`:journey?`${journey.remaining}${enzh(zh,'m travel','个月行程')}${leg}`:status.ok?enzh(zh,foreign?'Foreign invitation possible':'Available for appointment',foreign?'可邀请外国人物':'可任命'):enzh(zh,...(reasons[status.reason]||[status.reason,status.reason]));
    const price=foreign?enzh(zh,'5¤ now + 30¤ on acceptance','先付5国库；接受后付30国库'):`${status.cost||20}¤`;
    return {id,name:esc(c.name[zh?1:0]),source:esc(c.source),condition,price,foreign,enabled:status.ok};
   });
-  return `<div class="dev-figure-role"><h4>${esc(data.name[zh?1:0])}${figureActive(s,owner,role)?' ✓':''}</h4>${people.map(p=>`<div class="dev-figure-person"><div class="dev-figure-bio"><strong>${p.name}</strong><span>${esc(p.condition)}</span><a href="${p.source}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source ↗','史料来源 ↗')}</a></div><button class="action" data-recruit-figure="${p.id}" ${p.enabled?'':'disabled'}>${enzh(zh,p.foreign?'Invite':'Appoint',p.foreign?'邀请':'任命')} · ${p.price}</button></div>`).join('')}</div>`;
+  return `<div class="dev-figure-role"><h4>${esc(data.name[zh?1:0])}${figureActive(s,owner,role)?' ✓':''}</h4>${people.map(p=>`<div class="dev-figure-person"><div class="dev-figure-bio"><strong>${p.name}</strong><span>${esc(p.condition)}</span><a href="${p.source}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source ↗','史料来源 ↗')}</a>${specialistDetails(p.id,role,zh)}</div><button class="action" data-recruit-figure="${p.id}" ${p.enabled?'':'disabled'}>${enzh(zh,p.foreign?'Invite':'Appoint',p.foreign?'邀请':'任命')} · ${p.price}</button></div>`).join('')}</div>`;
  }).join('');
- return `<section class="dev-category dev-figures"><h3>${enzh(zh,'Historical specialists','历史人物与专长')}</h3><p class="hint">${enzh(zh,'Domestic appointments require travel. A foreign invitation costs 5 treasury now; the person may decline after one month. Only acceptance charges the remaining 30 treasury and starts a real journey. Historical identities are sourced; assignments and bonuses are game models.','本国任命需要行程。外国邀请现在花费5国库，人物可能在一个月后拒绝；只有接受时才再付30国库并开始实际行程。人物身份有史料来源；任命与加成为游戏模拟。')}</p>${rows}</section>`;
+ return `<section class="dev-category dev-figures"><h3>${enzh(zh,'Historical specialists','历史人物与专长')}</h3><p class="hint">${enzh(zh,'Domestic appointments require travel. A foreign invitation costs 5 treasury now; the person may decline after one month. Only acceptance charges the remaining 30 treasury and starts a real journey. War between courts or loss of all routes can interrupt travel. Paid fees are not returned. Other duties suspend advice. Appointments and bonuses are simulated.','本国任命需要行程。外国邀请现在花费5国库，人物可能在一个月后拒绝；只有接受时才再付30国库并开始实际行程。双方开战或无路可走会中断行程，已付费用不退。另任公职期间暂停顾问加成。任命与加成均属游戏模拟。')}</p>${rows}</section>`;
 }
 function card(item,zh,body,extra=''){
  const previous=(item.prerequisites||[]).map(id=>({id,name:(IDEAS.find(x=>x.id===id)||MATERIALS.find(x=>x.id===id))?.name[zh?1:0]||id}));

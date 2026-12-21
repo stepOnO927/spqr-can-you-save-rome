@@ -29,17 +29,41 @@ try{
  await page.locator('#start-overlay').waitFor({state:'hidden'});
  await page.locator('#mobile-menu').click();
  await page.locator('#development').click();
+ async function checkDetails(zh){
+  const details=page.locator('.dev-specialty');
+  assert.equal(await details.count(),7);
+  for(const card of await details.all()){
+   await card.locator('summary').click();
+   assert.ok(await card.locator('a').isVisible());
+   assert.match(await card.locator('a').getAttribute('href'),/^https:\/\//);
+   assert.match(await card.innerText(),zh?/最多节省/:/saves up to/);
+   assert.equal(await card.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+  }
+  const scholar=page.locator('.dev-figure-person').filter({has:page.locator('[data-recruit-figure="varro"]')});
+  assert.match(await scholar.innerText(),zh?/谷物加工/:/Grain Processing/);
+  assert.doesNotMatch(await scholar.innerText(),/道路修筑|Road Building/);
+ }
+ await checkDetails(false);
+ const military=page.locator('[data-recruit-figure="labienus"]');
+ const alternate=page.locator('.dev-figure-person').filter({has:page.locator('[data-recruit-figure="antony"]')});
+ await military.click();
+ assert.equal(await alternate.locator('button').isDisabled(),true);
+ assert.match(await alternate.innerText(),/Post reserved/);
  const replacement=page.locator('.dev-figure-person').filter({has:page.locator('[data-recruit-figure="lepidus"]')});
  assert.match(await replacement.innerText(),/Available for appointment/);
  assert.equal(await replacement.locator('button').isEnabled(),true);
  await page.locator('#language').click();
+ await checkDetails(true);
  assert.match(await replacement.innerText(),/可任命/);
+ assert.match(await alternate.innerText(),/职位已预留/);
+ assert.match(await page.locator('.dev-figure-person').filter({has:military}).innerText(),/个月行程.*→/);
  const before=state.factions.senate.treasury;
  await replacement.locator('button').click();
  await page.locator('#mobile-menu').click();
  await page.locator('#save').click();
  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
- assert.equal(before-after.factions.senate.treasury,20);
+ assert.equal(before-after.factions.senate.treasury,40);
+ assert.equal(after.greatFigures.journeys.length,2);
  assert.equal(after.greatFigures.assignments.senate.statesman,undefined);
  assert.equal(after.greatFigures.journeys.filter(j=>j.id==='lepidus').length,1);
  await page.reload({waitUntil:'domcontentloaded'});

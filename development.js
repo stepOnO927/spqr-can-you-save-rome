@@ -377,7 +377,7 @@ export function ideaCompatibility(s,owner,ideaId,slot){
   return conflict?{ok:false,reason:'conflict',with:conflict}:{ok:true};
 }
 const religiousAdoptionIdeas=new Set(['sanctuary-protection','ancestral-rites','provincial-rites-charter','egyptian-temple-revenues']);
-function adoptionSpecialist(idea){
+export function adoptionSpecialist(idea){
  if(idea.category==='military'||idea.id==='civic-exercise')return 'military';
  if(idea.category==='government'||idea.id==='cultural-accommodation')return 'statesman';
  if(idea.id==='public-works')return 'engineer';
@@ -658,29 +658,7 @@ export function scholarVisitTopics(s,host,partner){
  if(!hd||!pd)return [];
  return [...MATERIALS.map(item=>({branch:'material',item})),...IDEAS.map(item=>({branch:'idea',item}))].filter(({branch,item})=>{const key=branch==='material'?'knownMaterial':'knownIdeas';return !strategicKnowledge.has(item.id)&&pd[key].includes(item.id)&&!hd[key].includes(item.id)&&!hd.trade.some(t=>t.branch===branch&&t.id===item.id)&&!(hd.research?.branch===branch&&hd.research.id===item.id)&&item.prerequisites.every(id=>hd[key].includes(id))});
 }
-const atWarWith=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
-function scholarRoute(s,origin,destination,partner){
- const regions=new Map(s.regions.map(r=>[r.id,r])),links=s.grandMap?GRAND_ROUTES:ROUTES,neighbors=new Map();
- for(const [a,b,kind,detail] of links){
-  if(!regions.has(a)||!regions.has(b))continue;
-  const from=regions.get(a),to=regions.get(b),distance=detail?.distance||Math.hypot(from.x-to.x,from.y-to.y),cost=Math.max(1,distance)*(kind==='sea'?1.1:1);
-  for(const [start,end] of [[a,b],[b,a]]){if(!neighbors.has(start))neighbors.set(start,[]);neighbors.get(start).push({id:end,cost})}
- }
- const queue=[{id:origin,weight:0,path:[origin]}],best=new Map([[origin,0]]);
- while(queue.length){
-  queue.sort((a,b)=>a.weight-b.weight);const current=queue.shift();if(current.weight!==best.get(current.id))continue;
-  if(current.id===destination)return current.path;
-  for(const next of neighbors.get(current.id)||[]){
-   const ruler=regions.get(next.id)?.owner;
-   // Civilian passage follows the sending court's relations, not the host's
-   // military access. A war involving the sender closes that transit route.
-   if(next.id!==destination&&(ruler==='rebels'||atWarWith(s,partner,ruler)))continue;
-   const weight=current.weight+next.cost;if(weight>= (best.get(next.id)??Infinity))continue;
-   best.set(next.id,weight);queue.push({id:next.id,weight,path:[...current.path,next.id]});
-  }
- }
- return null;
-}
+import {atWarWith,civilianRoute as scholarRoute} from './civilian-route.js';
 export function scholarVisitCheck(s,host,partner,branch,id,ignoreRequest=false){
  initializeDevelopment(s);const hd=s.development[host],pd=s.development[partner],relation=s.relations[[host,partner].sort().join(':')]??0;
  if(!hd||!pd||host===partner||!s.regions.some(r=>r.owner===host)||!s.regions.some(r=>r.owner===partner)||s.wars.some(w=>w.includes(host)&&w.includes(partner)))return {ok:false,reason:'partner'};

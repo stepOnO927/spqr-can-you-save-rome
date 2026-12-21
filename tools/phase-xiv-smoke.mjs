@@ -38,6 +38,8 @@ try{
   });
   await goTo('http://spqr.test/',{waitUntil:'domcontentloaded'});
   console.log('Phase XIV: campaign loaded');
+  const fromFigures=process.env.SPQR_XIV_FROM_FIGURES==='1';
+  if(!fromFigures){
   await page.locator('#entry-continue').click();
   await page.locator('[data-tab="development"]').click();
   assert.match(await page.locator('.inspector h2').innerText(),/Development/);
@@ -389,6 +391,10 @@ try{
     assert.match(await subject.innerText(),language==='zh'?/水利管理/:/Water Management/);
     assert.match(await subject.innerText(),language==='zh'?/采石/:/Quarrying/);
     await subject.selectOption('material:quarrying');
+    const evidence=page.locator('.dev-figure-person').filter({has:invite}).locator('.dev-specialty');
+    await evidence.locator('summary').click();
+    assert.match(await evidence.innerText(),language==='zh'?/谷物加工/:/Grain Processing/);
+    assert.match(await evidence.locator('a').getAttribute('href'),/Roman_Farm_Management/);
     assert.match(await invite.innerText(),language==='zh'?/委托指导/:/Commission instruction/);
     await invite.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
     await invite.click();
@@ -443,6 +449,7 @@ try{
   await page.locator('[data-dev-branch="idea"]').click();
   assert.match(await page.locator('#tech-court-informant-patronage').innerText(),/宫廷情报人员扶持/);
   assert.match(await page.locator('#tech-achaean-assembly-practice').innerText(),/亚该亚议事传统[\s\S]*希腊文化领土且融合度≥45/);
+  }
   for(const language of ['en','zh']){
     const figureCampaign=newGrandGame('egypt');figureCampaign.relations['egypt:senate']=60;figureCampaign.factions.egypt.treasury=300;figureCampaign.seed=1;
     await page.evaluate(value=>localStorage.setItem('spqr-lang',value),language);
@@ -451,7 +458,7 @@ try{
     await page.locator('[data-tab="development"]').click();
     const invite=page.locator('[data-recruit-figure="varro"]');
     assert.equal(await invite.isEnabled(),true);
-    assert.match(await page.locator('.dev-figure-person').filter({has:invite}).locator('a').getAttribute('href'),/oxford|academic\.oup\.com/i);
+    assert.match(await page.locator('.dev-figure-person').filter({has:invite}).locator('.dev-figure-bio > a').getAttribute('href'),/oxford|academic\.oup\.com/i);
     assert.match(await invite.innerText(),language==='zh'?/先付5国库；接受后付30国库/:/5¤ now \+ 30¤ on acceptance/);
     await invite.click();
     assert.match(await page.locator('.inspector').innerText(),language==='zh'?/1个月后答复/:/1m until reply/);
@@ -507,5 +514,5 @@ try{
   await openAtlasDevelopment();
   assert.equal(await page.locator('[data-trade-seller="egypt"][data-trade-id="water-control"]').isDisabled(),true);
   assert.deepEqual(errors,[]);
-  console.log('Phase XIV browser smoke passed: research, adoption, construction, knowledge agreements and consent-based trades in both languages.');
+  console.log(fromFigures?'Phase XIV specialist and trade transit browser checks passed.':'Phase XIV browser smoke passed: research, adoption, construction, knowledge agreements and consent-based trades in both languages.');
 }catch(error){console.error(error);throw error}finally{await browser.close()}

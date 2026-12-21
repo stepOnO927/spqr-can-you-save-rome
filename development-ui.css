@@ -102,3 +102,7 @@
 .religion-choice{display:grid;gap:4px;padding:8px 9px;background:#f4ead4;border:1px solid #b8a98b}
 .religion-choice button{justify-self:start;max-width:100%;white-space:normal;text-align:left}
 .religion-choice small{display:block;color:#574934;font:11px/1.45 Arial,'Microsoft YaHei',sans-serif}
+
+.dev-figure-bio .dev-specialty{flex-basis:100%;min-width:0;overflow-wrap:anywhere}
+.dev-specialty summary{cursor:pointer;color:#694224;font-weight:700;padding:5px 0}
+.dev-specialty p{margin:4px 0 8px;line-height:1.55}
