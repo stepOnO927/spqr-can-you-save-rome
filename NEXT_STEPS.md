@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Central crossings.** [Six roads in Italy, Liguria and the western Balkans](docs/central-crossings.md). The two Tiber passages carry existing road bridges in the simulation. Seventeen river candidates remain elsewhere.
+
 - **Mounted scouts.** [Paired contact trials and six 36-month Numidian fiscal runs](docs/numidian-probe-balance.md). The terrain bonus is specific to probes. The same audit now includes 18 war runs comparing a single probe followed by attack or defense, plus bilingual defender alerts and simultaneous AI responses. Broader repeated-probe tactics remain untested.
 
 - **Repair planning and seven-year replay.** The return order now previews travel and full hull work at the selected friendly port. The current-port estimate deducts this fleet's upkeep before pricing the next repair. Other bills, combat, new engineers or lost ports can still alter the result. The 84-month Senate UI run (seed 14, Caesar treasury 250, extended pressure policy) issued five blockades, two patrols and six returns with 51 cargo delivered. No natural repair diversion occurred. In a separate damaged-fleet browser fixture the player transferred to Brundisium, reloaded at 66 hull and reached 74, 82, 90, 98 and 100 over five months. A second fixture rebuilt a lost yard and resumed repairs. Run tools/naval-shipyard-recovery-browser-smoke.mjs and test/naval-repair-plan.test.js.

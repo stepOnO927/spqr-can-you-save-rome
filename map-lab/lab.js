@@ -780,6 +780,7 @@ function riverBreakdown(path){
  return path.filter(step=>step.river).map(step=>{
   const zh=lang==='zh',name=step.riverName?.[zh?1:0];
   const heading=zh?'河道渡口'+(name?'（'+name+'）':''):'River crossing'+(name?' ('+name+')':'');
+  if(step.existingBridges>=step.riverCount)return zh?` · ${heading}：古道已有两座桥梁，不额外延误。`:` · ${heading}: two existing road bridges, no crossing delay.`;
   if(step.riverCount===2){
    const delay=step.riverDelay;
    return zh?` · ${heading}：渡河延误 ${delay} 个月。路线两端的桥梁工程各抵消一处渡河延误。`:

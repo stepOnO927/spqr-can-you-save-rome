@@ -170,8 +170,12 @@ const TWO_RIVER_LINKS=new Set([edgeKey('syria','t119'),edgeKey('t115','t119')]);
 // obstruct the eastern approaches to the Gergovia game anchor independently.
 const LOIRE_ALLIER_LINKS=new Set(['t032','t033','t047'].map(id=>edgeKey(id,'t036')));
 const LUSITANIAN_LINKS=new Set([edgeKey("t069","t070"),edgeKey("t064","t070")]);
-const DOUBLE_CROSSINGS=new Set([...LUSITANIAN_LINKS,...TWO_RIVER_LINKS,...LOIRE_ALLIER_LINKS,edgeKey('t040','t034')]);
+const DOUBLE_CROSSINGS=new Set([edgeKey('roma','t014'),edgeKey('t049','t002'),...LUSITANIAN_LINKS,...TWO_RIVER_LINKS,...LOIRE_ALLIER_LINKS,edgeKey('t040','t034')]);
 const HISTORICAL_RIVER_CROSSINGS=new Map([
+ [edgeKey('roma','t014'),['Tiber at Rome and Ocriculum','罗马与奥克里库卢姆两处台伯河渡口']],
+ [edgeKey('t049','t002'),['Po and Ticino','波河与提契诺河']],
+ [edgeKey('t023','t025'),['Aufidus','奥菲杜斯河']],
+ ...['epirus','t077'].map(id=>[edgeKey('t074',id),['Drin','德林河']]),
  ...[...LUSITANIAN_LINKS].map(key=>[key,['Guadiana and Tagus','瓜迪亚纳河与塔霍河']]),
  [edgeKey('t053','t054'),['Ebro','埃布罗河']],
  [edgeKey('hispaniaN','t053'),['Sicoris','西科里斯河']],
@@ -205,7 +209,17 @@ const HISTORICAL_RIVER_CROSSINGS=new Map([
 // Via Flaminia linked Rome and Ariminum through the Furlo gorge. The alignment
 // via Spoletium is historically uncertain in 49 BCE; this does not depict
 // Vespasian's later tunnel.
+// Shared coastal approach and Apennine crossing toward Dertona. These
+// bends model a route, not the later Augustan pavement of the Riviera.
+const ligurianApproach=[[6.96,43.61],[7.24,43.75],[7.55,43.83],[7.81,43.9],[8.06,43.99],[8.24,44.18],[8.41,44.34],[8.72,44.46],[8.92,44.44],[8.91,44.56],[8.86,44.72],[8.86,44.91]];
+const drinApproach=[[19.5,42.05],[19.52,41.94],[19.54,41.84],[19.61,41.78],[19.66,41.74],[19.68,41.65]];
 const OPERATIONAL_CORRIDORS={
+ 'roma:t014':{existingBridges:2,waypoints:[[12.479,41.92],[12.46,41.945],[12.46,42.015],[12.49,42.14],[12.43,42.25],[12.416,42.384],[12.49,42.413],[12.52,42.52],[12.65,42.565]]},
+ 't023:t025':{waypoints:[[14.96,41.19],[15.18,41.24],[15.36,41.31],[15.63,41.31],[15.98,41.26],[16.046,41.239]]},
+ 'epirus:t074':{waypoints:[...drinApproach,[19.65,41.5],[19.5,41.37]].reverse()},
+ 't074:t077':{waypoints:[...drinApproach,[19.62,41.34],[19.55,40.9],[19.45,40.75]]},
+ 't002:t049':{waypoints:[...ligurianApproach,[9.02,45.01],[9.126,45.151],[9.17,45.21],[9.16,45.3]].reverse()},
+ 't004:t049':{waypoints:[...ligurianApproach,[9.12,44.99],[9.38,45.005],[9.59,45.025]].reverse()},
  // Schematic river-bank approaches, not surveyed Republican roads.
  'hispaniaS:t068':{waypoints:[[-4.779,37.854]]},
  'hispaniaS:t067':{waypoints:[[-4.71,37.975],[-4.38,38.081],[-4.13,38.105],[-3.89,38.09]]},
@@ -235,7 +249,7 @@ const OPERATIONAL_CORRIDORS={
  }
 };
 export function grandRoutes(){
- const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:OPERATIONAL_CORRIDORS[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&(HISTORICAL_RIVER_CROSSINGS.has(key)||a.tags.includes('river')&&b.tags.includes('river')),...(HISTORICAL_RIVER_CROSSINGS.has(key)?{riverName:HISTORICAL_RIVER_CROSSINGS.get(key),...(DOUBLE_CROSSINGS.has(key)?{riverCount:2}:{})}:{}),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(sea&&key===edgeKey('epirus','t073')?{ancientRiverApproach:'Neretva'}:{}),...(sea&&key===edgeKey('t091','t112')?{ancientRiverApproach:'Pelusiac'}:{}),...(sea&&key===edgeKey('t062','t109')?{ancientRiverApproach:'Baetis'}:{}),...(sea&&key===edgeKey('t046','t060')?{ancientRiverApproach:'Fossa Mariana'}:{}),...(sea&&key===edgeKey('narbo','t044')?{ancientRiverApproach:'Atax lagoon'}:{}),...(waypoints.length?{waypoints}:{})}])};
+ const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:OPERATIONAL_CORRIDORS[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&(HISTORICAL_RIVER_CROSSINGS.has(key)||a.tags.includes('river')&&b.tags.includes('river')),...(HISTORICAL_RIVER_CROSSINGS.has(key)?{riverName:HISTORICAL_RIVER_CROSSINGS.get(key),...(DOUBLE_CROSSINGS.has(key)?{riverCount:2}:{})}:{}),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(source?.existingBridges?{existingBridges:source.existingBridges}:{}),...(sea&&key===edgeKey('epirus','t073')?{ancientRiverApproach:'Neretva'}:{}),...(sea&&key===edgeKey('t091','t112')?{ancientRiverApproach:'Pelusiac'}:{}),...(sea&&key===edgeKey('t062','t109')?{ancientRiverApproach:'Baetis'}:{}),...(sea&&key===edgeKey('t046','t060')?{ancientRiverApproach:'Fossa Mariana'}:{}),...(sea&&key===edgeKey('narbo','t044')?{ancientRiverApproach:'Atax lagoon'}:{}),...(waypoints.length?{waypoints}:{})}])};
  for(const sites of Object.values(GRAND_GROUPS)){
   const reached=[sites[0]],remaining=new Set(sites.slice(1));while(remaining.size){let best;for(const a of reached)for(const b of remaining)if(!best||km(a,b)<best.d)best={a,b,d:km(a,b)};add(best.a,best.b);reached.push(best.b);remaining.delete(best.b)}
   for(const a of sites)for(const b of sites.filter(x=>x!==a).sort((x,y)=>km(a,x)-km(a,y)).slice(0,2)){
