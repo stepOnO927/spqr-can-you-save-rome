@@ -5,6 +5,7 @@ import {incorporatedMusterQuote,musterIncorporatedGuard} from '../local-campaign
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {LOCAL_DISCOVERY_LEVELS,localDiscoveryLevel,localRulerKnown} from '../local-discovery.js?v=world-main-merge-1';
 import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
+import {renderNeighborIntroduction} from './neighbor-introduction-ui.js';
 
 const historySourceLabel=(url,zh)=>url.includes('iranicaonline.org')
   ?(zh?'史料：伊朗百科全书':'Source: Encyclopaedia Iranica')
@@ -65,6 +66,12 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   if(remaining){const right=document.createElement('p');right.textContent=zh?`地方通行已获准 · 剩余 ${remaining} 个月。`:`Local access granted · ${remaining} months remaining.`;section.append(right)}
   const tradeRemaining=Math.max(0,(entity.tradeRights?.[actor]||0)-(state.year*12+state.month));
   if(tradeRemaining){const compact=document.createElement('p');compact.textContent=zh?`地方贸易协定有效 · 剩余 ${tradeRemaining} 个月；每季度可在粮食有余且商路开放时用3国库购买2粮食，不授予军队通行。`:`Local trade compact active · ${tradeRemaining} months. Each quarter, 3 treasury buys 2 food only if local reserves and the commercial route allow it; no army passage is granted.`;section.append(compact)}
+  if(['city_state','microstate','tribe'].includes(entity.type)&&(host?.owner===actor||entity.controller===actor||entity.overlord===actor)){
+    const active=Object.values(entity.peerTradeRights||{}).filter(until=>Number.isInteger(until)&&until>state.year*12+state.month).length;
+    if(active){const compact=document.createElement('p');compact.textContent=zh?`该地方政权有 ${active} 项邻近粮食协定；每季度仍须有余粮、开放商路和 3 国库才会交割，不授予军队通行或改变主权。`:`This local polity has ${active} neighboring food compact${active===1?'':'s'}. Each quarterly shipment still needs surplus, an open commercial route and 3 treasury; it grants no army passage or sovereignty.`;section.append(compact)}
+    const defense=Object.values(entity.peerDefenseRights||{}).filter(until=>Number.isInteger(until)&&until>state.year*12+state.month).length;
+    if(defense){const compact=document.createElement('p');compact.textContent=zh?`该地方政权有 ${defense} 项邻近防务协定；援军仅在真实围城、双方自治且通行合法时到达，不改变主权。`:`This local polity has ${defense} neighboring defense compact${defense===1?'':'s'}. Aid arrives only during a real siege while both courts remain autonomous and passage is lawful; sovereignty does not change.`;section.append(compact)}
+  }
   if(entity.tradePetitionReply?.host===actor){const reply=document.createElement('p');reply.textContent=zh?`本方${entity.tradePetitionReply.accepted?'同意':'拒绝'}书仍在途中 · 约需 ${entity.tradePetitionReply.remaining} 个月；地方贸易权利尚未生效。`:`Our ${entity.tradePetitionReply.accepted?'acceptance':'refusal'} is traveling for about ${entity.tradePetitionReply.remaining} more months; local trade rights have not begun.`;section.append(reply)}
   if(entity.lastTrade?.actor===actor){const trade=document.createElement('p');trade.textContent=zh?`最近一次地方贸易：${entity.lastTrade.month}/${entity.lastTrade.year} · 2粮食 / 3国库。`:`Latest local trade: ${entity.lastTrade.month}/${entity.lastTrade.year} · 2 food for 3 treasury.`;section.append(trade)}
   if(entity.lastCivicBudget&&['city_state','microstate','tribe'].includes(entity.type)){const budget=entity.lastCivicBudget,note=document.createElement('p');note.textContent=zh?`模拟地方账簿 ${budget.month}/${budget.year}：产粮 ${budget.production+budget.harvest}，居民与守军耗粮 ${budget.civilianNeed+budget.guardNeed}；税入 ${budget.tax}，守军开支 ${budget.upkeep}。${budget.spoilage?`仓储上限 ${budget.storageCap}，损耗 ${budget.spoilage}。`:''}账目只属于该地方政权。`:`Simulated local accounts ${budget.month}/${budget.year}: ${budget.production+budget.harvest} food produced, ${budget.civilianNeed+budget.guardNeed} consumed by residents and guards; ${budget.tax} tax, ${budget.upkeep} guard upkeep. ${budget.spoilage?`Storage limit ${budget.storageCap}; ${budget.spoilage} food spoiled. `:''}These accounts belong to the local polity alone.`;section.append(note)}
@@ -98,5 +105,6 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   if (entity.controller === actor && entity.administrativeStatus === 'occupied') { const quote = localAdministrationQuote(state, id, actor), button = document.createElement('button'); button.id = 'tribal-administer'; button.disabled = !quote.ok; button.textContent = zh ? '整顿地方行政 · 12国库 / 3粮食' : 'ADMINISTER TOWN · 12 TREASURY / 3 FOOD'; button.onclick = () => { if (startLocalAdministration(state, id, actor).ok) refresh(); }; section.append(button); }
   if(entity.incorporatedAt?.actor===actor){const quote=incorporatedMusterQuote(state,id),button=document.createElement('button');button.id='tribal-muster';button.disabled=!quote.ok;button.textContent=zh?'动员地方民兵 100 人 · 4国库 / 当地2粮食':'MUSTER 100 LOCAL MILITIA · 4 TREASURY / 2 LOCAL FOOD';button.onclick=()=>{if(musterIncorporatedGuard(state,id).ok)refresh()};section.append(button)}
   panel.append(section);
+  renderNeighborIntroduction({state,sourceId:id,actor,language,panel:section,refresh});
   if(entity.type!=='nomadic')renderFootholdPanel({state, entity, actor, language, panel: section, refresh});
 }

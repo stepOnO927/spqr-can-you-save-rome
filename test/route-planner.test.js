@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame} from '../engine.js';
+import {newGame,upgradeSave} from '../engine.js';
 import {proposeAgreement} from '../agreements.js';
 import {planRoutes} from '../route-planner.js';
 import {estimateMarchEdge,MARCH_CONFIG} from '../march-geography.js';
@@ -52,6 +52,43 @@ test('expedition brief ties objective and staging to the real route and own stor
  assert.equal(route.brief.seaCost,route.seaCost);
 });
 
+test('route threat advice uses delivered dated sightings, not live foreign armies',()=>{
+ let state=newGame('caesar');
+ const route=()=>planRoutes(state,'xiii','roma').routes.find(item=>item.nodes.join(',')==='cisalpine,italiaN,roma');
+ const initial=route(),force=initial.brief.knownForces.find(item=>item.id==='italy');
+ assert.deepEqual([force.theater,force.owner,force.hostile,force.month,force.strengthBand],['italiaN','senate',true,1,[3000,7000]]);
+ assert.ok(initial.brief.risk.some(item=>item.kind==='reported_hostile_force'&&item.theater==='italiaN'));
+ const report=state.knowledge.caesar.senate.sightings.italy;
+ report.receivedYear=-48;report.receivedMonth=1;
+ const undelivered=route();
+ assert.equal(undelivered.brief.knownForces.length,0);
+ assert.equal(initial.score-undelivered.score,4);
+ delete report.receivedYear;delete report.receivedMonth;
+ const enemy=state.armies.find(item=>item.id==='italy');
+ enemy.region='egypt';enemy.men=50000;
+ assert.deepEqual(route().brief.knownForces,initial.brief.knownForces,'unobserved live changes cannot alter the dated report');
+ state.month=8;
+ const older=route();
+ assert.equal(older.brief.knownForces[0].age,7);
+ assert.equal(older.brief.risk.some(item=>item.kind==='reported_hostile_force'),false);
+ assert.equal(older.score,undelivered.score,'an old report no longer adds a pathfinding penalty');
+ state=upgradeSave(structuredClone(state));
+ assert.deepEqual(route().brief.knownForces,older.brief.knownForces);
+});
+
+test('expedition brief identifies modeled roads, river crossings, passes and sea legs',()=>{
+ const state=newGame('caesar');
+ const italy=planRoutes(state,'xiii','roma').routes.find(route=>route.nodes.join(',')==='cisalpine,italiaN,roma');
+ assert.ok(italy);
+ const crossing=italy.brief.marchSupply.legs[0],road=italy.brief.marchSupply.legs[1];
+ assert.equal(crossing.river,'Rubicon');assert.equal(crossing.bridge,true);
+ assert.equal(road.road,'Via Flaminia');assert.equal(road.river,'Tiber');assert.equal(road.bridge,true);
+ const alpine=planRoutes(state,'xiii','narbo').routes.find(route=>route.nodes.join(',')==='cisalpine,narbo');
+ assert.equal(alpine.brief.marchSupply.legs[0].pass,'Alpine approaches');
+ const sea=planRoutes(state,'xiii','sicilia').routes.find(route=>route.legs.some(leg=>leg.sea));
+ assert.ok(sea.brief.marchSupply.legs.some(leg=>leg.sea));
+});
+
 test('expedition brief forecasts real march food without inventing a supply refill',()=>{
  const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
  const first=planRoutes(state,army.id,'gaul').recommended;
@@ -69,6 +106,27 @@ test('expedition brief forecasts real march food without inventing a supply refi
  assert.equal(state.factions.caesar.food,newGame('caesar').factions.caesar.food,'a forecast must not spend faction food');
 });
 
+test('a foreign leased depot changes the full-route ration exposure only while it has usable stock',()=>{
+ const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+ state.wars=[];army.men=6000;army.provisions=17;
+ const narbo=state.regions.find(region=>region.id==='narbo');
+ narbo.owner='senate';narbo.legalSovereign='senate';narbo.administrativeStatus='integrated';
+ state.relations['caesar:senate']=70;
+ assert.equal(proposeAgreement(state,'caesar','senate','military_access',{access:{permittedParty:'caesar',permittedTerritories:['narbo']}}).ok,true);
+ const town=narbo.localEntities.find(entity=>entity.id==='massilia');
+ town.access.caesar=state.year*12+state.month+20;
+ town.foothold={owner:'caesar',level:1,stockFood:12,project:null};
+ const compare=()=>planRoutes(state,army.id,'gaul').routes.find(route=>route.nodes.join(':')==='cisalpine:narbo:gaul').brief;
+ const foodBefore=state.factions.caesar.food,stockBefore=town.foothold.stockFood;
+ const stocked=compare();
+ assert.equal(stocked.staging.find(point=>point.theater==='narbo').currentCapacity,null,'foreign host capacity stays hidden');
+ assert.deepEqual([stocked.marchSupply.knownRations.status,stocked.marchSupply.knownRations.depotLoaded,stocked.marchSupply.knownRations.remaining],['covered',12,2]);
+ assert.equal(state.factions.caesar.food,foodBefore);assert.equal(town.foothold.stockFood,stockBefore,'a route estimate reserves no food');
+ town.foothold.stockFood=0;
+ const empty=compare().marchSupply.knownRations;
+ assert.deepEqual([empty.status,empty.firstShortage,empty.shortfall],['strained','gaul',10]);
+});
+
 test('staging brief checks the army against current own capacity and recomputes after a change',()=>{
  const state=newGame('caesar'),narbo=state.regions.find(region=>region.id==='narbo');
  narbo.owner='caesar';narbo.administrativeStatus='integrated';narbo.supply=1;
@@ -82,6 +140,42 @@ test('staging brief checks the army against current own capacity and recomputes 
  const supplied=revised.brief.staging.find(point=>point.theater==='narbo');
  assert.equal(supplied.currentCapacity,13000);
  assert.equal(supplied.currentSupply,'full');
+});
+
+test('an isolated store is not offered as a staging supply point',()=>{
+ const state=newGame('caesar'),narbo=state.regions.find(region=>region.id==='narbo');
+ narbo.administrativeStatus='occupied';
+ const massilia=narbo.localEntities.find(entity=>entity.id==='massilia');
+ massilia.foothold={owner:'caesar',level:1,stockFood:4,project:null};
+ const route=planRoutes(state,'xiii','gaul').routes.find(item=>item.nodes.includes('narbo'));
+ assert.ok(route);
+ assert.ok(route.brief.outposts.some(post=>post.entityId==='massilia'&&post.storedFood===4));
+ assert.equal(route.brief.staging.some(point=>point.theater==='narbo'),false);
+ massilia.access.caesar=state.year*12+state.month+12;
+ const connected=planRoutes(state,'xiii','gaul').routes.find(item=>item.nodes.includes('narbo'));
+ assert.ok(connected.brief.staging.some(point=>point.theater==='narbo'&&point.depotId==='massilia'));
+});
+
+test('an occupied starting point traces an own rear base without treating the destination as home',()=>{
+ const state=newGame('caesar'),army=state.armies.find(unit=>unit.id==='xiii');
+ army.region='narbo';
+ state.regions.find(region=>region.id==='narbo').administrativeStatus='occupied';
+ const route=planRoutes(state,army.id,'gaul').routes.find(item=>item.nodes.join(',')==='narbo,gaul');
+ assert.ok(route);
+ assert.equal(route.brief.homeBase,'cisalpine');
+ for(const region of state.regions)if(region.owner==='caesar')region.administrativeStatus='occupied';
+ state.regions.find(region=>region.id==='gaul').owner='caesar';
+ state.regions.find(region=>region.id==='gaul').administrativeStatus='integrated';
+ const forward=planRoutes(state,army.id,'gaul').routes.find(item=>item.nodes.join(',')==='narbo,gaul');
+ assert.equal(forward.brief.homeBase,null);
+});
+
+test('a sea link alone does not turn a distant integrated theater into a land home base',()=>{
+ const state=newGame('senate'),army=state.armies.find(unit=>unit.id==='pompey');
+ army.region='sicilia';
+ state.regions.find(region=>region.id==='sicilia').administrativeStatus='occupied';
+ const route=planRoutes(state,army.id,'africa').recommended;
+ assert.equal(route.brief.homeBase,null);
 });
 
 test('foreign current supply changes do not leak into distant route briefs',()=>{
