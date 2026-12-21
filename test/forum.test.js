@@ -30,3 +30,11 @@ test('hard defenders adapt to recent repeated charges but forget old tactics',()
  s.year+=2;
  assert.equal(readFormation(s,a.owner,d.owner),null);
 });
+
+import {publicPathname} from '../server.mjs';
+
+test('serve the campaign key art but keep developer screenshots private',()=>{
+ assert.equal(publicPathname('/roma-dusk.jpg'),'/roma-dusk.jpg');
+ assert.equal(publicPathname('/docs/screens/home.jpg'),null);
+ assert.equal(publicPathname('/another-image.jpg'),null);
+});
