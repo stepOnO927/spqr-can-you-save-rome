@@ -76,11 +76,11 @@ function createBrowserAnalytics(){
  }
  function setContext(patch){for(const [key,value] of Object.entries(patch||{}))if(allowedContext.has(key))context[key]=clampText(value)}
  function setGameRunning(value){meter.setRunning(value)}
- function consentChoice(value){
+ function consentChoice(value,persist=true){
   if(gpc&&value==='yes')return;
   if(value===consent){privacyDialog?.close();return}
   consent=value;
-  try{localStorage.setItem(analyticsSettings.consentStorageKey,value)}catch{}
+  if(persist){try{localStorage.setItem(analyticsSettings.consentStorageKey,value)}catch{}}
   if(value==='yes'){
    // A new consent period must never replay activity from a denied interval.
    id=globalThis.crypto?.randomUUID?.()||null;
@@ -113,8 +113,18 @@ function createBrowserAnalytics(){
  }
  if(consent==='yes'&&hasSink){id=globalThis.crypto?.randomUUID?.()||null;activateGa();pageView();checkpoint(true)}
  let privacyButton;
- function renderPrivacyButton(){if(!hasSink||consent!=='unset'||gpc){privacyButton?.remove();return}if(privacyButton)return;privacyButton=document.createElement('button');privacyButton.type='button';privacyButton.className='spqr-analytics-prompt';privacyButton.textContent=document.documentElement.lang.toLowerCase().startsWith('zh')?'是否允许匿名游戏统计？ 选择':'Allow anonymous gameplay analytics? Choose';privacyButton.onclick=()=>{privacyButton.remove();openPrivacy()};document.body.append(privacyButton)}
+ function renderPrivacyButton(){if(!hasSink||consent!=='unset'||gpc){privacyButton?.remove();privacyButton=null;return}if(privacyButton?.isConnected)return;privacyButton=document.createElement('button');privacyButton.type='button';privacyButton.className='spqr-analytics-prompt';privacyButton.textContent=document.documentElement.lang.toLowerCase().startsWith('zh')?'是否允许匿名游戏统计？ 选择':'Allow anonymous gameplay analytics? Choose';privacyButton.onclick=()=>{privacyButton.remove();openPrivacy()};document.body.append(privacyButton)}
  const css=document.createElement('style');css.textContent='.spqr-analytics-prompt{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9500;max-width:calc(100vw - 24px);border:1px solid #a68e60;background:#1b2525;color:#ecdcb7;padding:8px 12px;font:13px Georgia,"SPQR CJK",serif;cursor:pointer;box-shadow:0 3px 16px #0008}.spqr-analytics-privacy{max-width:min(480px,calc(100vw - 28px));border:1px solid #a68e60;background:#192322;color:#efe2c6;padding:20px;font:15px/1.5 Georgia,"SPQR CJK",serif}.spqr-analytics-privacy::backdrop{background:#080d0dc9}.spqr-analytics-privacy button{margin:6px 6px 0 0;border:1px solid #a68e60;background:#2b3734;color:#efe2c6;padding:6px 9px;cursor:pointer}.spqr-analytics-privacy button:disabled{opacity:.5;cursor:not-allowed}';document.head.append(css);
+ // Re-read the current choice rather than echoing stale queued changes between tabs.
+ window.addEventListener('storage',event=>{
+  if(!hasSink||gpc||(event.key!==null&&event.key!==analyticsSettings.consentStorageKey))return;
+  let saved;
+  try{
+   if(event.storageArea!==localStorage)return;
+   saved=localStorage.getItem(analyticsSettings.consentStorageKey);
+  }catch{return}
+  consentChoice(saved==='yes'||saved==='no'?saved:'unset',false);
+ });
  window.addEventListener('spqr:privacy',openPrivacy);
  window.addEventListener('focus',()=>meter.setForeground(!document.hidden,true));
  window.addEventListener('blur',()=>meter.setForeground(!document.hidden,false));
