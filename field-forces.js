@@ -10,6 +10,11 @@ export function canRestructure(s,unit){
   !['active','paused'].includes(unit.expedition?.status) &&
   !planControlled(s,unit.id);
 }
+export function staffLimit(s){
+ const own=s.armies.filter(a=>a.owner===s.player&&a.men>0);
+ const cap=Math.max(2,Math.min(8,Math.floor(own.reduce((n,a)=>n+a.men,0)/3000)));
+ return {cap,used:own.filter(a=>a.detachment).length,raised:s.fieldStaff?.period===s.year*12+s.month?s.fieldStaff.raised:0};
+}
 export function restructure(s,sourceId,count,targetId=null){
  const source=s.armies.find(a=>a.id===sourceId);
  if(!canRestructure(s,source)||!Number.isSafeInteger(count)||count<=0||count>source.men)
@@ -24,11 +29,13 @@ export function restructure(s,sourceId,count,targetId=null){
  if(!remaining&&(source.seaSupplyCargo?.stockFood||source.seaSupplyCargo?.shipments?.length))
   return {ok:false,reason:'cargo'};
  // Support companies and their equipment must not be cloned into a detachment.
+ const staff=staffLimit(s);
+ if(!joining&&(staff.used>=staff.cap||staff.raised>=2))return {ok:false,reason:'staff'};
  const before=source.men;
  if(!joining){
   let id;
   do{id='det'+s.nextArmy++}while(s.armies.some(a=>a.id===id));
-  target={id,owner:source.owner,region:source.region,men:0,
+  target={id,detachment:true,owner:source.owner,region:source.region,men:0,
    name:['Detachment '+id.slice(3),'第'+id.slice(3)+'分队'],
    commander:['Officer','军官'],move:null,siege:null,journeyHistory:[],provisions:0};
  }
@@ -54,8 +61,14 @@ export function restructure(s,sourceId,count,targetId=null){
  source.men=remaining;
  if(source.lastReinforcedAt!=null)target.lastReinforcedAt=Math.max(target.lastReinforcedAt??-Infinity,source.lastReinforcedAt);
  if(!joining){
+  s.fieldStaff={period:s.year*12+s.month,raised:staff.raised+1};
   assignFictionalFieldCommander(s,target);
   s.armies.push(target);
+ }
+ // Re-forming a line costs readiness even if the troops rejoin immediately.
+ for(const unit of [source,target]){
+  unit.fatigue=Math.min(100,(unit.fatigue||0)+8);
+  unit.morale=Math.max(0,unit.morale-3);
  }
  if(!remaining)s.armies.splice(s.armies.indexOf(source),1);
  return {ok:true,id:target.id,remaining,men:combined};
