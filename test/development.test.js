@@ -756,7 +756,8 @@ test('an Ebro-side bridge can be built and changes the actual Tarraco–Saguntum
  development(s,'senate').knownMaterial.push('bridge-engineering');
  assert.equal(constructionCheck(s,'senate','hispaniaN','bridge').ok,true);
  assert.equal(constructionCheck(s,'senate','t055','bridge').ok,true);
- assert.equal(constructionCheck(s,'senate','t053','bridge').reason,'water');
+ assert.equal(constructionCheck(s,'senate','t053','bridge').ok,true); // Osca now has two crossings.
+ assert.equal(constructionCheck(s,'senate','t058','bridge').reason,'water');
  assert.match(developmentPanel(s,'en','material'),/riverside or beside a mapped crossing/);
  assert.match(developmentPanel(s,'zh','material'),/河畔或相连的地图渡口/);
  assert.equal(startConstruction(s,'senate','hispaniaN','bridge').ok,true);

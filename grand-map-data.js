@@ -169,8 +169,14 @@ const TWO_RIVER_LINKS=new Set([edgeKey('syria','t119'),edgeKey('t115','t119')]);
 // Caesar, Gallic War 7.34–35 and 7.53–56. The Loire and Allier
 // obstruct the eastern approaches to the Gergovia game anchor independently.
 const LOIRE_ALLIER_LINKS=new Set(['t032','t033','t047'].map(id=>edgeKey(id,'t036')));
-const DOUBLE_CROSSINGS=new Set([...TWO_RIVER_LINKS,...LOIRE_ALLIER_LINKS,edgeKey('t040','t034')]);
+const LUSITANIAN_LINKS=new Set([edgeKey("t069","t070"),edgeKey("t064","t070")]);
+const DOUBLE_CROSSINGS=new Set([...LUSITANIAN_LINKS,...TWO_RIVER_LINKS,...LOIRE_ALLIER_LINKS,edgeKey('t040','t034')]);
 const HISTORICAL_RIVER_CROSSINGS=new Map([
+ ...[...LUSITANIAN_LINKS].map(key=>[key,['Guadiana and Tagus','瓜迪亚纳河与塔霍河']]),
+ [edgeKey('t053','t054'),['Ebro','埃布罗河']],
+ [edgeKey('hispaniaN','t053'),['Sicoris','西科里斯河']],
+ ...[['hispaniaS','t065'],['hispaniaS','t068'],['t062','t064'],['t063','t064'],
+     ['t064','t065'],['t067','t068'],['t057','t067']].map(([a,b])=>[edgeKey(a,b),['Baetis','贝提斯河']]),
  ...[...LOIRE_ALLIER_LINKS].map(key=>[key,['Loire and Allier','卢瓦尔河与阿列河']]),
  [edgeKey('t033','t034'),['Loire','卢瓦尔河']],
  [edgeKey('t045','t046'),['Rhône','罗讷河']],
@@ -200,6 +206,12 @@ const HISTORICAL_RIVER_CROSSINGS=new Map([
 // via Spoletium is historically uncertain in 49 BCE; this does not depict
 // Vespasian's later tunnel.
 const OPERATIONAL_CORRIDORS={
+ // Schematic river-bank approaches, not surveyed Republican roads.
+ 'hispaniaS:t068':{waypoints:[[-4.779,37.854]]},
+ 'hispaniaS:t067':{waypoints:[[-4.71,37.975],[-4.38,38.081],[-4.13,38.105],[-3.89,38.09]]},
+ 't062:t063':{waypoints:[[-5.94,37.24],[-5.99,36.92],[-6.15,36.6],[-6.2,36.4]]},
+ 't069:t070':{waypoints:[[-6.09,39.04],[-6.69,39.015],[-7.18,39.02],[-8.53,39.19],[-8.72,39.24],[-9,38.95]]},
+ 't064:t070':{waypoints:[[-6.58,37.98],[-7.2,38.34],[-7.92,38.6],[-8.53,39.19],[-8.72,39.24],[-9,38.95]]},
  // Schematic approaches. Keep east of the Rhône until the Durance,
  // and north of the Marne bends on the road out of Lutetia.
  't047:t050':{waypoints:[[4.91,45.29],[4.96,45.05],[4.93,44.74],[4.84,44.39],[4.89,44.12],[4.92,43.96]]},

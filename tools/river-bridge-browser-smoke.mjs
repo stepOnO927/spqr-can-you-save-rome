@@ -6,6 +6,8 @@ import {newGrandGame} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const scenarios=[
+ {name:'baetis',faction:'senate',army:'spain',from:'hispaniaS',to:'t065',bridgeSite:'hispaniaS',english:'Astigi',chinese:'阿斯提吉',riverEn:'Baetis',riverZh:'贝提斯河',without:2,withBridge:1},
+ {name:'guadiana',faction:'senate',army:'spain',from:'t069',to:'t070',bridgeSite:'t069',english:'Olisipo',chinese:'奥利西波',riverEn:'Guadiana and Tagus',riverZh:'瓜迪亚纳河与塔霍河',without:3,withBridge:2,double:true},
  {name:'allier',faction:'caesar',army:'xiii',from:'t033',to:'t036',bridgeSite:'t033',english:'Gergovia',chinese:'热尔戈维亚',riverEn:'Loire and Allier',riverZh:'卢瓦尔河与阿列河',without:3,withBridge:2,double:true},
  {name:'durance',faction:'caesar',army:'xiii',from:'t047',to:'t050',bridgeSite:'t047',english:'Glanum',chinese:'格拉努姆',riverEn:'Durance',riverZh:'迪朗斯河',without:3,withBridge:2},
  {name:'po',faction:'caesar',army:'xiii',from:'t004',to:'t002',bridgeSite:'t002',english:'Mediolanum',chinese:'梅迪奥拉努姆',riverEn:'Po',riverZh:'波河',without:2,withBridge:1},
