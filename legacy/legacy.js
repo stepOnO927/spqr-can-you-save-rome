@@ -1,4 +1,4 @@
-import {BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261215c';
+import {PROFILE_KEY,BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261215c';
 import {eagleMark} from './banner-art.js';
 import {PETITIONS,decidePetition,availablePetitions} from './civic.js?v=20261213';
 import {GRAIN_MOTIONS,projectGrainVote,castGrainVote} from './senate-vote.js?v=20261215';
@@ -26,8 +26,34 @@ import {browserStorage,tryStore} from '../browser-storage.js?v=20261213';
 import {cityArchitecture,cityFoundation} from './city-architecture.js?v=3';
 
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
-let profile=loadProfile(),lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en',panel='city',selected='curia',filter='all',race=null,notice='',pendingMuseumBonus=0,storageFailure=false;
-if(settleMuseumMilestones(profile).length)storageFailure=!saveProfile(profile);
+// Remember the exact bytes we read or wrote. A second read could already
+// belong to another tab, causing us to miss its update.
+let lastCity=null;
+const cityStorage={
+ getItem(key){lastCity=localStorage.getItem(key);return lastCity},
+ setItem(key,value){localStorage.setItem(key,value);lastCity=value}
+};
+let profile=loadProfile(cityStorage),lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en',panel='city',selected='curia',filter='all',race=null,notice='',pendingMuseumBonus=0,storageFailure=false;
+// Read and compare the stored snapshot before acting on an old view. A
+// campaign can finish in another tab, or this page can return from BFCache.
+function writeCity(){storageFailure=!saveProfile(profile,cityStorage)}
+function adoptCity(){
+ const snapshot=localStorage.getItem(PROFILE_KEY);
+ if(snapshot===lastCity)return false;
+ profile=loadProfile(cityStorage);
+ pendingMuseumBonus=0;
+ storageFailure=false;
+ selectedPetitionId=null;
+ if(settleMuseumMilestones(profile).length)writeCity();
+ return true;
+}
+function refreshCity(){
+ // Rendering would stop the live race. Rebase its result at the finish line.
+ if(race||!adoptCity())return false;
+ notify(t('City updated from another tab. Check the new balance before spending.','另一页面已更新城邦，请核对余额后再消费。'));
+ return true;
+}
+if(settleMuseumMilestones(profile).length)writeCity();
 let libraryBranch='material',librarySelection='roadmaking',selectedPetitionId=null;
 const n=value=>value?.[lang==='zh'?1:0]||'';
 const t=(en,zh)=>lang==='zh'?zh:en;
@@ -35,7 +61,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const shopTypeNames={building:['Building','建筑'],cosmetic:['Cosmetic','外观'],scenario:['Scenario','剧本'],perk:['Legacy perk','遗产加成'],collection:['Collection','展厅'],minigame:['Minigame','小游戏'],utility:['Utility','功能']};
 const politicsNames={people:['Popular support','民众支持'],senate:['Senatorial support','元老院支持'],aristocrats:['Aristocratic support','贵族支持'],corruption:['Corruption','腐败'],reputation:['Reputation','声望']};
 const owned=id=>profile.buildings.includes(id);
-const persist=()=>{pendingMuseumBonus+=settleMuseumMilestones(profile).reduce((sum,item)=>sum+item.coins,0);storageFailure=!saveProfile(profile)};
+const persist=()=>{pendingMuseumBonus+=settleMuseumMilestones(profile).reduce((sum,item)=>sum+item.coins,0);writeCity()};
 function notify(message){notice=message+(pendingMuseumBonus?t(` Museum collection +${pendingMuseumBonus} Laurels.`,` 馆藏里程碑 +${pendingMuseumBonus}桂冠金币。`):'')+(storageFailure?t(' Browser storage is unavailable; these city changes will not survive a reload.',' 浏览器存储不可用；这些城市变化在刷新后不会保留。'):'');pendingMuseumBonus=0;render()}
 function openBuilding(id){selected=id;panel='building';render();window.scrollTo(0,0)}
 function navigateTo(destination){panel=destination;render();window.scrollTo(0,0)}
@@ -196,7 +222,7 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  document.body.classList.toggle('senate-theme',profile.theme==='senate');document.body.classList.toggle('harbor-theme',profile.theme==='harbor');document.body.classList.toggle('gilded-chronicle',profile.purchases.includes('chronicle-gold'));
  document.querySelector('#nav-city').onclick=()=>navigateTo('city');document.querySelector('#nav-shop').onclick=()=>navigateTo('shop');document.querySelector('#nav-archive').onclick=()=>openBuilding('archive');document.querySelector('#nav-museum').onclick=()=>openBuilding('museum');document.querySelector('#nav-race').onclick=()=>openBuilding('circus');document.querySelector('#nav-lang').onclick=()=>{lang=lang==='zh'?'en':'zh';tryStore(localStorage,'spqr-lang',lang);notice='';render()};document.querySelector('#new-campaign').onclick=()=>beginScenario(null);document.querySelector('#back-city')?.addEventListener('click',()=>navigateTo('city'));
  document.querySelector('#profile-export').onclick=()=>{const url=URL.createObjectURL(new Blob([exportProfile(profile)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='spqr-legacy-city.json';document.body.append(link);link.click();setTimeout(()=>{link.remove();URL.revokeObjectURL(url)},30000)};
- document.querySelector('#profile-import').onclick=()=>document.querySelector('#profile-file').click();document.querySelector('#profile-file').onchange=async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2_000_000)throw Error('size');profile=importProfile(await file.text());pendingMuseumBonus=0;persist();panel='city';notify(t('City profile imported.','城邦资料已导入。'));window.scrollTo(0,0)}catch{notify(t('Invalid city profile file.','城邦资料文件无效。'))}finally{event.target.value=''}};
+ document.querySelector('#profile-import').onclick=()=>document.querySelector('#profile-file').click();document.querySelector('#profile-file').onchange=async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2_000_000)throw Error('size');const imported=importProfile(await file.text());if(refreshCity())return;profile=imported;pendingMuseumBonus=0;persist();panel='city';notify(t('City profile imported.','城邦资料已导入。'));window.scrollTo(0,0)}catch{notify(t('Invalid city profile file.','城邦资料文件无效。'))}finally{event.target.value=''}};
  document.querySelector('#arch-dedicate')?.addEventListener('click',()=>{const result=dedicateTriumph(profile,document.querySelector('#arch-memorial-choice')?.value);if(result.ok){persist();notify(t('Victory dedicated at the Arch.','胜利已铭刻于凯旋门。'))}else notify(t('Choose a different completed victory.','请选择另一场已完成的胜利。'))});
  document.querySelectorAll('[data-building]').forEach(el=>el.onclick=()=>openBuilding(el.dataset.building));document.querySelectorAll('[data-shop]').forEach(el=>el.onclick=()=>navigateTo('shop'));
  document.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{
@@ -238,7 +264,11 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  document.querySelector('#race-driver')?.addEventListener('change',()=>refreshRaceRoster());
  document.querySelector('#race-start')?.addEventListener('click',()=>{if(race)return;const driver=document.querySelector('#race-driver').value,canvas=document.querySelector('#race-canvas'),hud=document.querySelector('#race-hud'),festival=!!document.querySelector('#festival-class')?.checked;const settings=document.querySelectorAll('#race-start,#race-track,#race-driver,#festival-class');
 settings.forEach(el=>el.disabled=true);
-document.querySelector('#race-result').replaceChildren();race=startRace(canvas,hud,driver,result=>{race=null;const earned=settleRace(profile,result);persist();refreshRaceRoster(driver);const message=result.retired?t(`Chariot retired after wheel failure · 5/5 · +0 Laurels · Favor ${result.favor}. ${result.lastDriver} is led away.`,`车轮毁坏，战车退赛 · 第5名 · +0桂冠金币 · 观众支持 ${result.favor}。${result.lastDriver} 被带离。`):t(`Place ${result.place}/5 · +${earned.payout} Laurels · Favor ${result.favor}. Last driver ${result.lastDriver} is condemned and led away.`,`排名 ${result.place}/5 · +${earned.payout}桂冠金币 · 观众支持 ${result.favor}。末位车手 ${result.lastDriver} 被判罚并带离。`);document.querySelector('#race-result').textContent=message;const table=document.createElement('ol');
+document.querySelector('#race-result').replaceChildren();race=startRace(canvas,hud,driver,result=>{race=null;adoptCity();const earned=settleRace(profile,result);persist();refreshRaceRoster(driver);
+const metrics=document.querySelectorAll('.hub-metrics span');
+metrics[0].firstChild.nodeValue='◉ '+profile.coins.toLocaleString()+' ';
+metrics[1].firstChild.nodeValue='⌂ '+profile.buildings.length+' / '+Object.keys(BUILDINGS).length+' ';
+const message=result.retired?t(`Chariot retired after wheel failure · 5/5 · +0 Laurels · Favor ${result.favor}. ${result.lastDriver} is led away.`,`车轮毁坏，战车退赛 · 第5名 · +0桂冠金币 · 观众支持 ${result.favor}。${result.lastDriver} 被带离。`):t(`Place ${result.place}/5 · +${earned.payout} Laurels · Favor ${result.favor}. Last driver ${result.lastDriver} is condemned and led away.`,`排名 ${result.place}/5 · +${earned.payout}桂冠金币 · 观众支持 ${result.favor}。末位车手 ${result.lastDriver} 被判罚并带离。`);document.querySelector('#race-result').textContent=message;const table=document.createElement('ol');
 for(const entry of result.standings){
  const row=document.createElement('li');
  const time=entry.time!=null?entry.time.toFixed(2)+'s':entry.retired?t('Retired','退赛'):t('Unfinished','未完赛');
@@ -248,4 +278,13 @@ for(const entry of result.standings){
 document.querySelector('#race-result').append(table);
 settings.forEach(el=>el.disabled=false);document.querySelectorAll('.race-controls button').forEach(b=>b.disabled=true)},festival,profile.raceColor,chosenTrack(),lang,profile.race.eliminated);document.querySelectorAll('.race-controls button').forEach(b=>{b.disabled=false;b.onpointerdown=e=>{e.preventDefault();race?.control(b.dataset.key,true)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>race?.control(b.dataset.key,false)})});
 }
+window.addEventListener('storage',event=>{
+ if(event.key===PROFILE_KEY||event.key===null)refreshCity();
+});
+window.addEventListener('pageshow',refreshCity);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCity()});
+document.addEventListener('click',event=>{
+ if(race&&event.target.closest?.('.hub-header'))adoptCity();
+ if(refreshCity()){event.preventDefault();event.stopImmediatePropagation()}
+},true);
 render();

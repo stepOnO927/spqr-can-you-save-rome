@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Legacy in multiple tabs.** Run node tools/legacy-two-tabs.mjs to check two purchases, stale-click rejection, a Senate victory recorded during a live race, and a reload. This tests sequential changes in one browser. Separate simultaneous writes are not a transactional database, and importing a profile still intentionally replaces the current city.
+
 - **Atlas startup and recovery.** After ten seconds the campaign layers can start with the land and ocean masks ready while a relief tile remains pending. Run tools/river-bridge-browser-smoke.mjs with SPQR_STALL_RELIEF=1 to hold the tile through an order, then release it and reload. The 1440 px case imports a file and the 390 px case restores a slot. Both check automatic recovery. This covers a reproduced failure mode. The original intermittent hosted delay is still unattributed, and stalled core modules or coast masks are outside this fallback.
 
 - **Iberia.** [River approaches, bridge costs and limitations](docs/iberian-crossings.md). 22 river candidates remain, 15 long.
