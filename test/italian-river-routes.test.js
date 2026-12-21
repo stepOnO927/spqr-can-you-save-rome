@@ -59,7 +59,7 @@ test('both routes to Ostia keep their left-bank bends in either direction',()=>{
  }
 });
 
-test('an unbridged crossing leaves a month for an AI counter-march without splitting the two incoming legions',()=>{
+test('an unbridged crossing lets a counter-march intercept only the legion using that road',()=>{
  const s=newGrandGame('egypt');
  for(const id of ['italiaN','t010','t011','t012','t013'])region(s,id).owner='caesar';
  army(s,'xiii').region='t012';
@@ -70,8 +70,16 @@ test('an unbridged crossing leaves a month for an AI counter-march without split
  assert.equal(army(s,'italy').move.to,'t012');
  const restored=upgradeSave(structuredClone(s));
  tick(restored);
- const engagement=restored.battles.find(b=>b.region==='t014');
- assert.equal(engagement.attacker.owner,'senate');
- assert.equal(engagement.defender.men,12600);
- assert.deepEqual(engagement.defender.formations.map(f=>f.id).sort(),['viii','xiii']);
+ const road=restored.battles.find(b=>b.meeting&&b.meetingFrom==='t012'&&b.region==='t014');
+ assert.equal(road.attacker.men,7200);
+ assert.equal(road.defender.men,5200);
+ const arrival=restored.battles.find(b=>!b.meeting&&b.region==='t014'&&b.attacker.owner==='caesar');
+ assert.equal(arrival.attacker.men,5400);
+ assert.equal(arrival.defender.men,5200-road.lossD);
+ // With the levy staying in place both legions still arrive together.
+ army(s,'italy').move=null;
+ tick(s);
+ const joint=s.battles.find(b=>!b.meeting&&b.region==='t014'&&b.attacker.owner==='caesar');
+ assert.equal(joint.attacker.men,12600);
+ assert.deepEqual(joint.attacker.formations.map(f=>f.id).sort(),['viii','xiii']);
 });

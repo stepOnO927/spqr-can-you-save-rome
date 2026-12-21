@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
-import {newGrandGame,tick,researchInnovation,adoptIdea} from '../engine.js';
+import {newGrandGame,tick,diplomacy,researchInnovation,adoptIdea} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..');
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
@@ -53,6 +53,20 @@ try{
   assert.ok(!advanced.armies.find(a=>a.id===unit.id).reconPending);
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
   console.log({width,lang,exposure:35,probe:report.source,foodPaid:3});
+  const clash=newGrandGame('numidia');clash.seed=14;
+  for(let i=0;i<6;i++)tick(clash);
+  assert.ok(diplomacy(clash,'numidia','mauretania','war'));
+  await page.locator('#upload-save-file').setInputFiles({name:'road.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(clash))});
+  await page.waitForFunction(()=>!document.querySelector('#upload-save-file').value);
+  await page.locator('[data-army="numidiaarmy"]').first().evaluate(el=>el.click());
+  await page.locator('#lab-orders select').selectOption('mauretania');
+  await page.locator('#lab-orders button').click();
+  await page.locator('#attack-anyway').click();
+  for(let i=0;i<2;i++)await page.locator('#advance').evaluate(el=>el.click());
+  await page.locator('.battle-indicator[data-meeting]').first().evaluate(el=>el.click(),null,{timeout:8000});
+  assert.match(await page.locator('#command-detail').innerText(),lang==='zh'?/行军遭遇战/:/Meeting engagement/);
+  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+  console.log({width,lang,meeting:true});
   await page.close();
  }
 }finally{await browser.close()}

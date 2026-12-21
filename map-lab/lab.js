@@ -15,6 +15,7 @@ import historical from '../historical-territories.js';
 import grandTerritories from '../grand-territory-polygons.js?v=20261213';
 import {GRAND_SITES,grandRouteCoordinates,grandRouteRiverApproachLegs} from '../grand-map-data.js?v=20261215j';
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from '../historical-site-chronology.js?v=20261213';
+import {meetingPoint} from './meeting-point.js';
 import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=20261223b';
 import {importCampaign,downloadCampaign} from '../save-files.js?v=20261213';
 import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=20261215c';
@@ -31,7 +32,7 @@ import {physicalStyle,earlyTerrainRegions} from './physical-style.js?v=20261223a
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=20261213a';
 import {physicalLabels} from './physical-labels.js?v=20261213d';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
-import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=20261222d';
+import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=20261223c';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=20261222c';
 import {FACTIONS} from '../data.js?v=20261213';
 import {cultureLabel} from '../culture-labels.js?v=20261213';
@@ -52,7 +53,7 @@ import {renderNavalPanel} from './naval-ui.js?v=20261222b';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=20261213';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=20261213';
 import tradeCorridors from '../trade-corridors.js?v=20261213';
-import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=20261222d';
+import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=20261223c';
 
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
 const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);
@@ -1113,7 +1114,10 @@ function advanceTurn(){
  for(const event of currentEvents.filter(e=>e.type==='battle'&&e.regionId&&namedPoints[e.regionId])){
   const icon=document.createElement('button');icon.className='battle-indicator';icon.title=reportLabel('battle',lang);icon.setAttribute('aria-label',icon.title);icon.textContent='⚔';
   icon.onclick=e=>{e.stopPropagation();showBattle(state.battles.find(b=>b.id===event.battleId))};
-  const m=marker(icon,namedPoints[event.regionId]);battleMarkers.push(m);setTimeout(()=>{m.remove();battleMarkers=battleMarkers.filter(x=>x!==m)},10000);
+  const battle=state.battles.find(b=>b.id===event.battleId);
+  const contact=battle?.meeting&&battle.meetingFrom&&state.grandMap?meetingPoint(grandRouteCoordinates(battle.meetingFrom,battle.region),battle.meetingFraction):null;
+  if(contact){icon.dataset.meeting='true';icon.title=lang==='zh'?'行军遭遇战':'Meeting engagement';icon.setAttribute('aria-label',icon.title)}
+  const m=marker(icon,contact||namedPoints[event.regionId]);battleMarkers.push(m);setTimeout(()=>{m.remove();battleMarkers=battleMarkers.filter(x=>x!==m)},10000);
  }
  for(const event of currentEvents.filter(e=>e.type==='control'&&namedPoints[e.regionId])){
   const icon=document.createElement('button');icon.className='territory-change-marker';icon.innerHTML=factionMark(event.newOwner,'insignia');icon.title=eventText(state,event,lang).title;

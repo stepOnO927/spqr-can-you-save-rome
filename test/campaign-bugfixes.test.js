@@ -803,3 +803,45 @@ test('AI does not stack another levy on an already assembled border force',()=>{
  assert.equal(levies.reconPending?.kind,undefined);
  assert.equal(f.manpower,10000);
 });
+
+test('asymmetric marches meet on the road before either capital falls, even after reloading',()=>{
+ let s=newGrandGame('numidia');s.seed=14;
+ for(let i=0;i<6;i++)tick(s);
+ assert.ok(diplomacy(s,'numidia','mauretania','war'));
+ assert.equal(moveArmy(s,'numidiaarmy','mauretania').months,2);
+ tick(s);
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ const a=army(s,'numidiaarmy'),b=army(s,'mauretaniaarmy');
+ assert.equal(a.move.remaining,1);assert.equal(b.move.remaining,3);
+ tick(s);
+ const encounters=s.battles.filter(x=>x.meeting&&[x.attacker.owner,x.defender.owner].includes('numidia'));
+ assert.equal(encounters.length,1);
+ assert.equal(encounters[0].meetingFraction,encounters[0].meetingFrom==='numidia'?.8:.2);
+ assert.ok(encounters[0].lossA>0&&encounters[0].lossD>0);
+ for(const u of [a,b]){assert.equal(u.region,u.owner);assert.equal(region(s,u.region).owner,u.owner)}
+});
+
+test('opposite columns meet at the midpoint, not on departure or only at arrival',()=>{
+ let s=newGrandGame('numidia');s.seed=14;
+ assert.ok(diplomacy(s,'numidia','mauretania','war'));
+ for(const owner of ['numidia','mauretania']){
+  const dest=owner==='numidia'?'mauretania':'numidia';
+  assert.ok(moveArmy(s,owner+'army',dest).ok);
+  army(s,owner+'army').move.remaining=4;
+ }
+ tick(s);
+ assert.equal(army(s,'numidiaarmy').move.remaining,3);
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ tick(s);
+ assert.ok(s.battles.some(x=>x.meeting&&[x.attacker.owner,x.defender.owner].includes('numidia')));
+ assert.equal(army(s,'numidiaarmy').move,null);
+});
+
+test('a meeting pin follows road bends and reverses with the marching direction',async()=>{
+ const {meetingPoint}=await import('../map-lab/meeting-point.js');
+ const road=[[0,0],[1,0],[1,3]];
+ assert.deepEqual(meetingPoint(road,.75),[1,2]);
+ assert.deepEqual(meetingPoint([...road].reverse(),.25),[1,2]);
+ assert.deepEqual(meetingPoint(road,null),[1,1]);
+ assert.equal(meetingPoint([],0.5),null);
+});
