@@ -9,7 +9,7 @@ import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-m
 import {createFictionalPerson,proposeMarriage} from '../dynasties.js?v=world-main-merge-1';
 import {initializeCursus} from '../cursus-honorum.js?v=world-main-merge-1';
 import {localDiscoveryLevel,localRulerKnown,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from '../local-discovery.js';
-import {advanceVillages} from '../local-villages.js';
+import {advanceVillages,takeVillageFood} from '../local-villages.js';
 import {advanceLocalResistance} from '../local-resistance.js';
 import {receivedMail,replyToLetter,advanceMail} from '../epistulae.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
@@ -20,6 +20,61 @@ const generated=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(en
 const villages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralVillage&&!entity.proceduralIndependentVillage&&!entity.proceduralCityVillage);
 const cityVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralCityVillage);
 const independentVillages=s=>s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.proceduralIndependentVillage);
+
+test('Hispanian generated frontier uses attested place and river only as geographic anchors',()=>{
+ const wilderness=generatedWildernessSites(31,new Set(['hispaniaN']))[0];
+ assert.equal(wilderness.contextSource,'https://assets.press.princeton.edu/B_ATLAS/BATL025_.pdf');
+ assert.match(wilderness.description[0],/Hiberus.*gameplay estimates/);
+ assert.equal(wilderness.historical,false);
+ const theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ let selected=null,absent=null;
+ for(let seed=1;seed<=512;seed++){
+  const polity=generatedLocalPolities(seed,'expert',theaters).find(entity=>entity.id==='generated:hispaniaN');
+  if(polity)selected??={seed,polity};else absent??=seed;
+  if(selected&&absent)break;
+ }
+ assert.ok(selected&&absent,'a historical anchor must not force a fictional polity into every campaign');
+ assert.equal(selected.polity.contextSource,'https://academic.oup.com/edited-volume/61673/chapter-abstract/548932028');
+ assert.match(selected.polity.description[0],/Ilerda.*fictional.*do not depict the Ilergetes/);
+ assert.equal(selected.polity.historical,false);
+ assert.deepEqual(generatedLocalPolities(selected.seed,'expert',theaters).find(entity=>entity.id===selected.polity.id),selected.polity);
+});
+
+test('sourced regional anchors remain optional fictional powers across seeds and saves',()=>{
+ const expected={
+  narbo:['Narbo Martius','academic.oup.com'],
+  africa:['Utica','Civil_Wars/2B'],
+  illyricum:['Salona','Civil_Wars/3A'],
+  syria:['Samosata','iranicaonline.org'],
+  italiaN:['Ariminum','Civil_Wars/1A'],
+  media:['Ecbatana','iranicaonline.org/articles/ecbatana'],
+  parthia:['Hecatompylos','iranicaonline.org/articles/achaemenid-satrapies']
+ },theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ const selected={},absent={};
+ for(let seed=1;seed<=512;seed++){
+  const powers=generatedLocalPolities(seed,'expert',theaters);
+  for(const theater of Object.keys(expected)){
+   const power=powers.find(entity=>entity.id===`generated:${theater}`);
+   if(power)selected[theater]??={seed,power};else absent[theater]??=seed;
+  }
+  if(Object.keys(selected).length===Object.keys(expected).length&&Object.keys(absent).length===Object.keys(expected).length)break;
+ }
+ for(const [theater,[landmark,source]] of Object.entries(expected)){
+  assert.ok(selected[theater]&&absent[theater],`${theater} must be seed-selected, not fixed`);
+  const {seed,power}=selected[theater];
+  assert.equal(power.historical,false);assert.equal(power.procedural,true);
+  assert.equal(power.spatialAccuracy,'fictional_approximate_point');
+  assert.match(power.description[0],new RegExp(landmark));
+  assert.match(power.description[0],/fictional/);
+  assert.match(power.description[1],/架空/);
+  assert.ok(power.contextSource.includes(source));
+  assert.deepEqual(generatedLocalPolities(seed,'expert',theaters).find(entity=>entity.id===power.id),power);
+  const saved=upgradeSave(structuredClone(start('expert',seed)));
+  const restored=generated(saved).find(entity=>entity.id===power.id);
+  assert.ok(restored);
+  for(const key of ['id','type','name','ruler','coordinates','description','contextSource','population','militia','treasury','food'])assert.deepEqual(restored[key],power[key],`${theater} ${key}`);
+ }
+});
 
 test('Edessa vicinity is a seeded fictional candidate with distinct authority and sourced regional context',()=>{
  const id='generated:syria:edessa-vicinity',theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
@@ -47,6 +102,58 @@ test('Edessa vicinity is a seeded fictional candidate with distinct authority an
   previous=power;
  }
  assert.ok(previous);
+});
+
+test('Emesa vicinity can draw a fictional microstate or strongman without pre-setting its existence',()=>{
+ const id='generated:syria:emesa-vicinity',theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ const selected={microstate:null,strongman:null};let absent=null,both=null;
+ for(let seed=1;seed<=2048;seed++){
+  const powers=generatedLocalPolities(seed,'hard',theaters),nearby=powers.find(power=>power.id===id);
+  if(nearby)selected[nearby.type]??=seed;else absent??=seed;
+  if(nearby&&powers.some(power=>power.id==='generated:syria'))both??=seed;
+  if(selected.microstate&&selected.strongman&&absent&&both)break;
+ }
+ assert.ok(selected.microstate&&selected.strongman&&absent&&both,'both forms and absence must occur across seeds');
+ const state=start('hard',both),nearby=generated(state).find(power=>power.id===id),other=generated(state).find(power=>power.id==='generated:syria');
+ assert.ok(nearby&&other);assert.equal(nearby.historical,false);assert.equal(nearby.procedural,true);
+ assert.equal(nearby.spatialAccuracy,'fictional_approximate_point');
+ assert.equal(nearby.contextSource,'https://academic.oup.com/edited-volume/61673/chapter-abstract/548723349');
+ assert.match(nearby.description[0],/Emesa.*fictional.*do not depict Sampsigeramus/);
+ assert.notEqual(nearby.name[0],other.name[0]);assert.notEqual(nearby.ruler.id,other.ruler.id);
+ assert.equal(state.regions.find(region=>region.id==='syria').owner,'senate');
+ assert.deepEqual(generated(upgradeSave(structuredClone(state))).find(power=>power.id===id),nearby);
+ for(const mode of ['travel','beginner','standard'])assert.equal(generatedLocalPolities(both,mode,theaters).some(power=>power.id===id),false);
+ const hard=generatedLocalPolities(both,'hard',theaters).find(power=>power.id===id);
+ const expert=generatedLocalPolities(both,'expert',theaters).find(power=>power.id===id);
+ assert.ok(hard&&expert);assert.equal(hard.type,expert.type);assert.deepEqual(hard.name,expert.name);
+ for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(expert[key]>=hard[key],key);
+});
+
+test('Cirta hinterland is an optional seeded tribe or strongman distinct from Juba and stronger on Expert',()=>{
+ const id='generated:numidia:cirta-hinterland',theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
+ const selected={tribe:null,strongman:null};let absent=null,both=null;
+ for(let seed=1;seed<=2048;seed++){
+  const powers=generatedLocalPolities(seed,'hard',theaters),nearby=powers.find(power=>power.id===id);
+  if(nearby)selected[nearby.type]??=seed;else absent??=seed;
+  if(nearby&&powers.some(power=>power.id==='generated:numidia'))both??=seed;
+  if(selected.tribe&&selected.strongman&&absent&&both)break;
+ }
+ assert.ok(selected.tribe&&selected.strongman&&absent&&both,'both forms, coexistence and absence must occur across seeds');
+ const state=start('hard',both),nearby=generated(state).find(power=>power.id===id),other=generated(state).find(power=>power.id==='generated:numidia');
+ assert.ok(nearby&&other);assert.equal(nearby.historical,false);assert.equal(nearby.procedural,true);
+ assert.equal(nearby.spatialAccuracy,'fictional_approximate_point');
+ assert.equal(nearby.contextSource,'https://pleiades.stoa.org/places/305064');
+ assert.match(nearby.description[0],/Cirta.*fictional.*do not depict Juba/);
+ assert.notEqual(nearby.name[0],other.name[0]);assert.notEqual(nearby.ruler.id,other.ruler.id);
+ assert.deepEqual(generated(upgradeSave(structuredClone(state))).find(power=>power.id===id),nearby);
+ const home=configureStartingDifficulty(newGame('numidia'),'hard',false,{localSeed:both});
+ assert.ok(localDiscoveryLevel(home,'numidia',id)>=3,'the home court can see its generated neighbor');
+ assert.ok(localDiscoveryLevel(state,'caesar',id)<3,'a distant Caesarian court cannot see it without a report');
+ for(const mode of ['travel','beginner','standard'])assert.equal(generatedLocalPolities(both,mode,theaters).some(power=>power.id===id),false);
+ const hard=generatedLocalPolities(both,'hard',theaters).find(power=>power.id===id);
+ const expert=generatedLocalPolities(both,'expert',theaters).find(power=>power.id===id);
+ assert.ok(hard&&expert);assert.equal(hard.type,expert.type);assert.deepEqual(hard.name,expert.name);
+ for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(expert[key]>=hard[key],key);
 });
 
 test('Illyricum and Media wilderness retain sourced regional anchors without claiming historical terrain',()=>{
@@ -84,7 +191,7 @@ test('regional weights vary seeded polity, village, and wilderness density witho
 });
 
 test('plausible local power types vary by seed and stay stable across difficulty and saves',()=>{
- for(const candidate of LOCAL_GENERATION_SITES.filter(site=>site.eligibleTypes)){
+ for(const candidate of LOCAL_GENERATION_SITES.filter(site=>site.eligibleTypes&&!site.minDifficulty)){
   const seen=new Set(),available=new Set([candidate.theater]);
   for(let seed=1;seed<=128;seed++){
    const first=generatedLocalPolities(seed,'travel',available)[0],harder=generatedLocalPolities(seed,'expert',available)[0];
@@ -121,6 +228,60 @@ test('one seeded microstate never weakens when difficulty rises',()=>{
    if(previous)for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(polity[key]>=previous[key],`${seed}: ${mode} ${key}`);
    previous=polity;
   }
+ }
+});
+
+test('Hexi and Shanshan villages vary independently within the existing village budget',()=>{
+ const theaters=new Set(INDEPENDENT_VILLAGE_SITES.map(site=>site.theater));
+ const samples={hanHexi:[],shanshanOasis:[]};
+ for(let seed=1;seed<=512;seed++){
+  const all=generatedIndependentVillages(seed,'expert',theaters);
+  const [min,max]=VILLAGE_GENERATION_BANDS.expert;
+  assert.ok(all.length>=min&&all.length<=max);
+  for(const entity of all)samples[entity.theater]?.push(entity);
+ }
+ for(const [theater,rows] of Object.entries(samples)){
+  assert.ok(rows.length>10&&rows.length<256);
+  assert.ok(new Set(rows.map(row=>row.name[0])).size>=8);
+  assert.ok(new Set(rows.map(row=>row.village.leader[0])).size>=5);
+  const site=INDEPENDENT_VILLAGE_SITES.find(candidate=>candidate.theater===theater);
+  assert.match(site.contextSource,/^https:\/\/(idp\.bl\.uk|en\.unesco\.org)\//);
+  for(const entity of rows){
+   assert.equal(entity.historical,false);
+   assert.equal(entity.spatialAccuracy,'fictional_approximate_point');
+   assert.deepEqual(entity.description,site.geographicContext);
+   assert.equal(entity.village.specialty[0],theater==='hanHexi'?'grain':'pastoral food');
+   assert.ok(entity.village.foodProduction>entity.village.foodNeed);
+  }
+ }
+});
+
+test('Han can buy only its own oasis surplus and retains an unidentified Shanshan frontier after reload',()=>{
+ // Seed 69 draws both oases from the expanded pool and leaves two units for purchase.
+ const state=configureStartingDifficulty(newGame('han'),'expert',false,{localSeed:69});
+ const hexi=independentVillages(state).find(site=>site.theater==='hanHexi');
+ const shanshan=independentVillages(state).find(site=>site.theater==='shanshanOasis');
+ for(const [site,owner,level] of [[hexi,'han',5],[shanshan,'shanshan',1]]){
+  assert.equal(site.controller,owner);
+  assert.equal(site.legalSovereign,owner);
+  assert.equal(localDiscoveryLevel(state,'han',site.id),level);
+  assert.equal(localDiscoveryLevel(state,'caesar',site.id),0);
+ }
+ const before={...state.factions.han},stock=hexi.village.storedFood;
+ assert.equal(takeVillageFood(state,shanshan.id,'han').reason,'control');
+ const purchase=takeVillageFood(state,hexi.id,'han');
+ assert.ok(purchase.ok);
+ assert.equal(state.factions.han.food,before.food+purchase.food);
+ assert.equal(state.factions.han.treasury,before.treasury-purchase.treasury);
+ assert.equal(hexi.village.storedFood,stock-purchase.food);
+ assert.ok(hexi.village.storedFood>=2*hexi.village.foodNeed);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(state)));
+ assert.equal(localDiscoveryLevel(restored,'han',shanshan.id),1);
+ for(const site of [hexi,shanshan]){
+  const saved=independentVillages(restored).find(item=>item.id===site.id);
+  assert.deepEqual(saved.village,site.village);
+  assert.deepEqual(saved.name,site.name);
+  assert.equal(saved.legalSovereign,site.legalSovereign);
  }
 });
 
