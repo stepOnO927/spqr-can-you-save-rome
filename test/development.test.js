@@ -8,7 +8,7 @@ import {renderNavalPanel,tradeCard} from '../map-lab/naval-ui.js';
 test('road milestone encyclopedia attributes its ancient account to Plutarch',()=>{
  const milestone=MATERIALS.find(item=>item.id==='road-milestones');
  assert.equal(milestone.source.title,'Plutarch, Life of Caius Gracchus 7.2');
- assert.match(milestone.source.url,/Plutarch\/Lives\/Caius_Gracchus/);
+ assert.match(milestone.source.url,/Plutarch\/gracchus\.html#203/);
 });
 import {developmentPanel,ideasPanel,constructionPanel} from '../development-ui.js';
 import {edgeMonths,grandRoute,armySupply} from '../grand-operations.js';
@@ -679,13 +679,13 @@ test('period engineering references name the checked source instead of only its 
   ['metal-extraction','https://oxrep.site.ox.ac.uk/mines-database'],
   ['public-square-planning','https://www.pompeionline.net/en/buildings-and-places/regio-viii/basilica-viii-1-1'],
   ['administrative-building','https://www.pompeionline.net/en/buildings-and-places/regio-viii/basilica-viii-1-1'],
-  ['supply-organization','https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html']
+  ['supply-organization','https://adfonteslibrary.org/work-caesar-civil-war#par-e4-p4']
  ])assert.equal(MATERIALS.find(item=>item.id===id).source.url,url);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[0],/not an excavated Republican barrack/);
  assert.match(MATERIALS.find(x=>x.id==='barracks-design').context[1],/并非发掘出土的共和国兵营/);
  assert.match(bridge.context[0],/Sicoris.*simulation values/);
  assert.match(bridge.context[1],/西科里斯河.*模拟数值/);
- assert.equal(depot.source.url,'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1B%2A.html');
+ assert.equal(depot.source.url,'https://adfonteslibrary.org/work-caesar-civil-war#par-e5-p8');
  assert.match(depot.context[0],/Afranius gathering grain at Ilerda.*not a standardized permanent depot/);
  assert.match(depot.context[1],/阿弗拉尼乌斯在伊莱尔达集中储粮.*不能证明存在统一的永久军需仓/);
  assert.doesNotMatch(depot.context.join(' '),/archaeolog|考古/);
@@ -1241,7 +1241,7 @@ test('road milestones need a built road and yield their stated income after cons
  const s=newGrandGame('senate'),r=s.regions.find(site=>site.id==='roma'),d=development(s,'senate');
  s.wars=[];s.factions.senate.treasury=500;d.materials.stone=30;d.materials.timber=30;
  const invention=MATERIALS.find(item=>item.id==='road-milestones');
- assert.match(invention.source.url,/Plutarch\/Lives\/Caius_Gracchus/);
+ assert.match(invention.source.url,/Plutarch\/gracchus\.html#203/);
  assert.equal(researchInnovation(s,'senate','material',invention.id).ok,true);
  months(s,invention.months);
  assert.equal(constructionCheck(s,'senate',r.id,'milestone').reason,'road');
@@ -1372,7 +1372,7 @@ test('civic education gives bounded quarterly stability while retaining its paid
 
 test('Parthian arrow trains need adoption and supplied local plains to affect real combat',()=>{
  const id='parthian-arrow-trains',idea=IDEAS.find(item=>item.id===id);
- assert.match(idea.source.url,/Crassus/);
+ assert.match(idea.source.url,/crassus\.html#782/);
  assert.match(techIllustration(idea),/<svg/);
  const s=newGrandGame('parthia');s.wars=[];s.factions.parthia.treasury=500;
  assert.match(ideasPanel(s,'en'),/Parthian Arrow Supply Trains/);
@@ -1417,7 +1417,7 @@ test('Parthian arrow trains need adoption and supplied local plains to affect re
 
 test('Armenian highland provisioning needs adoption and a reachable owned hill',()=>{
  const id='armenian-highland-provisioning',idea=IDEAS.find(item=>item.id===id);
- assert.match(idea.source.url,/Crassus/);
+ assert.match(idea.source.url,/crassus\.html#590/);
  assert.match(techIllustration(idea),/<svg/);
  const s=newGrandGame('armenia');s.wars=[];s.factions.armenia.treasury=500;
  const unit=s.armies.find(a=>a.owner==='armenia'),hill=s.regions.find(r=>r.id==='t099');
@@ -1464,7 +1464,7 @@ test('Armenian highland provisioning needs adoption and a reachable owned hill',
 
 test('Galatian auxiliaries require research and adoption and affect only supported local recruits',()=>{
  const id='galatian-auxiliary-muster',idea=IDEAS.find(item=>item.id===id);
- assert.match(idea.source.url,/Civil_Wars\/3A/);
+ assert.match(idea.source.url,/work-caesar-civil-war#par-e19-p4/);
  assert.match(idea.context[0],/among the cavalry/);
  assert.match(idea.context[1],/骑兵之中/);
  assert.match(idea.context[0],/all newly raised forces/);
@@ -2284,7 +2284,7 @@ test('Egyptian multiscript decrees require adoption and affect only Egyptian-cul
 
 test('Bosporan grain stewardship requires adoption, a productive local port, and monthly upkeep',()=>{
  const id='bosporan-grain-stewardship',idea=IDEAS.find(x=>x.id===id),s=newGrandGame('bosporus');
- assert.match(idea.source.url,/Strabo\/7D/);
+ assert.match(idea.source.url,/topostext\.org\/work\/144#7\.4\.6/);
  assert.ok(techIllustration(idea).includes('<svg'));
  assert.match(developmentPanel(s,'en','idea'),/Bosporan Grain Stewardship/);
  assert.match(developmentPanel(s,'zh','idea'),/博斯普鲁斯谷物统筹/);
@@ -2357,7 +2357,7 @@ test('foreign multiscript policy needs an Egyptian community willing to receive 
 
 test('Achaean assembly practice is local, paid, slow to adopt and culturally gated abroad',()=>{
  const id='achaean-assembly-practice',idea=IDEAS.find(x=>x.id===id),s=newGrandGame('senate');
- assert.match(idea.source.url,/Polybius\/4/);
+ assert.match(idea.source.url,/tlg0543\.tlg001\.perseus-eng2%3A4\//);
  assert.ok(techIllustration(idea).includes('<svg'));
  assert.match(developmentPanel(s,'en','idea'),/Achaean Assembly Practice/);
  assert.match(developmentPanel(s,'zh','idea'),/亚该亚议事传统/);
@@ -2514,7 +2514,7 @@ test('Republican-era source corrections retain save IDs and avoid later public-l
  assert.equal(MATERIALS.find(x=>x.id==='grain-processing').source.title,'Cato, On Agriculture 10–11');
  const ideaEvidence={
   'tax-farming':['In Verrem','verres23.html'],
-  'estate-organization':['Cato, On Agriculture','De_Agricultura/A%2A.html'],
+  'estate-organization':['Cato, On Agriculture','cato/cato.agri.html'],
   'rhetorical-education':['De Oratore','deoratore1B.html']
  };
  for(const [id,[title,url]] of Object.entries(ideaEvidence)){
@@ -2546,7 +2546,7 @@ test('idea tradeoffs show their negative sign in both languages',()=>{
 
 test('public law and allied registration are sourced, bilingual policies with paid active effects',()=>{
  const law=IDEAS.find(x=>x.id==='public-legal-reference'),registry=IDEAS.find(x=>x.id==='citizen-registration');
- assert.match(law.source.url,/Diodorus_Siculus/);assert.match(registry.source.url,/phi016/);
+ assert.match(law.source.url,/topostext\.org\/work\/134#12\.26\.1/);assert.match(registry.source.url,/phi016/);
  assert.match(developmentPanel(newGame('senate'),'en','idea'),/Public Legal Reference/);
  assert.match(developmentPanel(newGame('senate'),'zh','idea'),/盟邦公民登记/);
  const s=newGame('senate');s.wars=[];s.factions.senate.treasury=500;
@@ -2896,7 +2896,7 @@ test('civic exercise trains recruits only in integrated towns and charges upkeep
 test('restrictive estate labor trades rural food for unrest and slower distressed migration',()=>{
  const idea=IDEAS.find(x=>x.id==='estate-labor-control');
  assert.deepEqual(idea.prerequisites,['estate-organization']);
- assert.match(idea.source.url,/De_Agricultura\/A%2A.html/);
+ assert.match(idea.source.url,/cato\/cato\.agri\.html/);
  assert.match(idea.context[0],/not the late Roman bound colonate/);
  for(const [lang,label] of [['en','Restrictive Estate Labor'],['zh','庄园劳役约束']]){
   const html=developmentPanel(newGrandGame('egypt'),lang,'idea');
@@ -2983,7 +2983,7 @@ test('seasonal free labor has paid adoption, rural output, migration and an esta
  const idea=IDEAS.find(x=>x.id==='seasonal-labor-contracts');
  assert.deepEqual(idea.prerequisites,['estate-organization']);
  assert.ok(idea.conflicts.includes('estate-labor-control'));
- assert.match(idea.source.url,/Varro\/de_Re_Rustica/);
+ assert.match(idea.source.url,/Roman_Farm_Management\/Varro\/Book_1/);
  assert.ok(techIllustration(idea).includes('<svg'));
  for(const [lang,name,migration] of [['en','Seasonal Free-Labor Contracts','distressed outmigration cap 300'],['zh','季节性自由劳工契约','不满人口迁出上限 300']]){
   const html=developmentPanel(newGrandGame('egypt'),lang,'idea');
@@ -3039,7 +3039,7 @@ test('AI waits for a productive rural province before funding estate-only labor 
 test('negotiated crop shares trade state grain for rural consent and greater mobility',()=>{
  const idea=IDEAS.find(x=>x.id==='negotiated-crop-shares');
  assert.deepEqual(idea.prerequisites,['estate-organization']);
- assert.match(idea.source.url,/De_Agricultura\/I%2A.html/);
+ assert.match(idea.source.url,/cato\/cato\.agri\.html/);
  assert.match(idea.context[0],/not proof of universal tenant freedom/);
  assert.ok(idea.conflicts.includes('estate-labor-control'));
  for(const [lang,name,food] of [['en','Share Tenancy Arrangements','State-available food'],['zh','分成佃作安排','国库可用粮食']]){

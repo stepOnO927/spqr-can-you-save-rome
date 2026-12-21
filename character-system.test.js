@@ -96,7 +96,7 @@ test('spies cost resources and resolve by month with isolated records',()=>{
  assert.notEqual(loaded.operations[0].status,'pending');assert.equal(loaded.knowledge.senate.egypt.reports.length,0);
 });
 test('informant patronage funds a fourth real mission without disclosing a foreign court',()=>{
- const idea=IDEAS.find(x=>x.id==='court-informant-patronage');assert.match(idea.source.url,/Frontinus\/Strategemata/);
+ const idea=IDEAS.find(x=>x.id==='court-informant-patronage');assert.match(idea.source.url,/Stratagems\/Book_1/);
  const s=newGame('senate');s.wars=[];s.factions.senate.treasury=500;
  const d=development(s,'senate');
  assert.match(developmentPanel(s,'en','idea'),/Court Informant Patronage/);

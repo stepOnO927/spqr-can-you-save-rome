@@ -10,8 +10,14 @@ const sources=new Map();
 for(const item of [...MATERIALS,...IDEAS,...BUILDINGS]){
  const source=item.source||MATERIALS.find(material=>material.id===item.tech)?.source;
  if(!source?.url)throw Error(`Missing historical source: ${item.id}`);
- if(!sources.has(source.url))sources.set(source.url,{url:source.url,items:[]});
- sources.get(source.url).items.push(item.id);
+ if(!sources.has(source.url))sources.set(source.url,{url:source.url,items:[],sections:[]});
+ const record=sources.get(source.url);
+ record.items.push(item.id);
+ if(new URL(source.url).hostname==='adfonteslibrary.org'){
+  const section=source.title.match(/\d+\.\d+/)?.[0];
+  if(!section||!new URL(source.url).hash)throw Error('No passage locator for '+item.id);
+  if(!record.sections.includes(section))record.sections.push(section);
+ }
 }
 const queue=[...sources.values()],results=[];
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -24,7 +30,15 @@ async function check(source){
   const response=await page.goto(source.url,{waitUntil:'domcontentloaded',timeout:22000});
   let body=await page.locator('body').innerText({timeout:4000}).catch(()=>''),title=await page.title();
   if(body.trim().length<200){await page.waitForTimeout(1200);body=await page.locator('body').innerText({timeout:4000}).catch(()=>body)}
-  const result={...source,status:response?.status()??null,contentType:response?.headers()['content-type']??'',finalUrl:page.url(),title,bodyLength:body.trim().length,blocked:blockedPattern.test(`${title}\n${body.slice(0,1600)}`)||/under construction/i.test(title)&&body.trim().length<300,excerpt:body.trim().slice(0,220).replaceAll(/\s+/g,' ')};
+  const anchor=new URL(source.url).hash.slice(1);
+  const target=anchor&&!anchor.startsWith('page=')?await page.evaluate(({id,sections})=>{
+   const element=document.getElementById(id)||document.getElementsByName(id)[0];
+   if(!element)return 'missing';
+   if(!element.getClientRects().length||getComputedStyle(element).visibility==='hidden')return 'hidden';
+   const reference=element.querySelector('.ref')?.textContent?.trim();
+   return sections.every(section=>section===reference)?'visible':'wrong section';
+  },{id:anchor,sections:source.sections}):null;
+  const result={...source,target,status:response?.status()??null,contentType:response?.headers()['content-type']??'',finalUrl:page.url(),title,bodyLength:body.trim().length,blocked:blockedPattern.test(`${title}\n${body.slice(0,1600)}`)||/under construction/i.test(title)&&body.trim().length<300,excerpt:body.trim().slice(0,220).replaceAll(/\s+/g,' ')};
   return result;
  }catch(error){return {...source,status:null,finalUrl:page.url(),error:String(error?.message||error).split('\n')[0]}}
  finally{await page.close()}
@@ -41,8 +55,9 @@ try{
  }));
 }finally{await browser.close()}
 results.sort((a,b)=>a.url.localeCompare(b.url));
-const readable=r=>r.status>=200&&r.status<400&&!r.blocked&&(r.bodyLength>=200||r.contentType?.includes('application/pdf'));
-const summary={total:results.length,opened:results.filter(readable).length,blocked:results.filter(r=>r.blocked).length,failed:results.filter(r=>!readable(r)).length};
+const readable=r=>(!r.target||r.target==='visible')&&r.status>=200&&r.status<400&&!r.blocked&&(r.bodyLength>=200||r.contentType?.includes('application/pdf'));
+const summary={cards:results.reduce((n,r)=>n+r.items.length,0),visibleTargets:results.filter(r=>r.target==='visible').length,total:results.length,opened:results.filter(readable).length,blocked:results.filter(r=>r.blocked).length,failed:results.filter(r=>!readable(r)).length};
 await mkdir(path.join(root,'outputs'),{recursive:true});
 await writeFile(path.join(root,'outputs','development-source-player-network.json'),JSON.stringify({checkedAt:new Date().toISOString(),summary,results},null,2));
 console.log(JSON.stringify(summary));
+if(summary.failed)process.exitCode=1;

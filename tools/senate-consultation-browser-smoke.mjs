@@ -22,7 +22,7 @@ try{
  await page.locator('[data-dev-branch="idea"]').click();
  const card=page.locator('#tech-senatorial-consultation');
  assert.match(await card.innerText(),/Caesar says he convened the Senate in Rome in 49 BCE[\s\S]*no one agreed to go/);
- assert.match(await card.locator('a[target="_blank"]').getAttribute('href'),/Civil_Wars\/1B/);
+ assert.match(await card.locator('a[target="_blank"]').getAttribute('href'),/work-caesar-civil-war#par-e4-p2/);
  assert.match(await page.locator('#tech-ancestral-rites').innerText(),/Below 30 satisfaction, loyalty also falls each month/);
  for(const id of ['rhetorical-education','civic-education'])assert.match(await page.locator(`#tech-${id}`).innerText(),/Crassus, speaking in Cicero’s dialogue/);
  await page.locator('#lang').click();

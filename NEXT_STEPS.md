@@ -1,6 +1,6 @@
 # SPQR — remaining work
 
-- **Phase XIV historical appointments.** [Seven specialist passages, travel and occupation checks](docs/specialist-transit.md). A paid appointment reserves one role per court, follows a civilian route and checks changing access. The seven expandable citations were checked individually. The rest of the encyclopedia still needs a fresh external access review.
+- **Phase XIV historical appointments.** [Seven specialist passages, travel and occupation checks](docs/specialist-transit.md). A paid appointment reserves one role per court, follows a civilian route and checks changing access. The seven expandable citations were checked individually. [All 117 development entries](docs/development-source-refresh.md) were checked in Chrome after replacing expired links. Historical art and effects require separate review.
 
 - **Central crossings.** [Six roads in Italy, Liguria and the western Balkans](docs/central-crossings.md). The two Tiber passages carry existing road bridges in the simulation. [The two Carian approaches](docs/central-crossings.md#carian-approaches) now cross the Maeander upstream. [Eastern and African routes](docs/eastern-crossings.md) complete the 15 remaining candidates and two adjoining roads. Zero unmarked intersections in the bundled river layer. Older counts below are historical snapshots. Exact ancient courses, shoreline artwork and campaign balance still need separate review.
 

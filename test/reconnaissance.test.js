@@ -160,7 +160,7 @@ test('enemy fortification remains hidden until a dated military report is availa
 test('field scout coordination improves reports without revealing exact troops',()=>{
  const base=newGame('senate');
  const idea=IDEAS.find(x=>x.id==='field-reconnaissance');
- assert.match(idea.source.url,/Gallic_War\/2%2A/);
+ assert.match(idea.source.url,/work-caesar-gallic-war#par-e12-p3/);
  for(const [lang,label] of [['en','Field Scout Coordination'],['zh','战场斥候编组']])assert.match(developmentPanel(base,lang,'idea'),new RegExp(label));
  assert.match(developmentPanel(base,'en','idea'),/Scouts and probes: detection chance \+12 percentage points/);
  assert.match(developmentPanel(base,'en','idea'),/Strength estimates and misinformation risk also improve; reports can still miss/);
@@ -206,7 +206,7 @@ test('field scout coordination also improves limited-contact probes without cert
 });
 test('Numidian mounted scouts require a supportive local base and improve uncertain field reports only after adoption',()=>{
  const s=newGrandGame('numidia'),idea=IDEAS.find(x=>x.id==='numidian-mounted-scouts');
- assert.match(idea.source.url,/Civil_Wars\/2B%2A/);
+ assert.match(idea.source.url,/work-caesar-civil-war#par-e14-p5/);
  for(const [lang,label] of [['en','Numidian Mounted Scouts'],['zh','努米底亚骑马斥候']])assert.match(developmentPanel(s,lang,'idea'),new RegExp(label));
  const original=s.factions.numidia.treasury;
  assert.equal(researchInnovation(s,'numidia','idea',idea.id).ok,true);

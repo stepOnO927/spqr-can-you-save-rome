@@ -23,9 +23,9 @@ try{
  const card=page.locator('#tech-galatian-auxiliary-muster');
  const parthian=page.locator('#tech-parthian-arrow-trains');
  assert.match(await card.innerText(),/Galatian Auxiliary Muster[\s\S]*integration and satisfaction ≥45 \+6/);
- assert.match(await card.locator('a[target="_blank"]').getAttribute('href'),/Civil_Wars\/3A/);
+ assert.match(await card.locator('a[target="_blank"]').getAttribute('href'),/work-caesar-civil-war#par-e19-p4/);
  assert.match(await parthian.innerText(),/Parthian Arrow Supply Trains[\s\S]*Parthian plain \+6%/);
- assert.match(await parthian.locator('a[target="_blank"]').getAttribute('href'),/Crassus/);
+ assert.match(await parthian.locator('a[target="_blank"]').getAttribute('href'),/crassus\.html#782/);
  await page.locator('#lang').click();
  await page.locator('[data-tab="development"]').click();
  await page.locator('[data-dev-branch="idea"]').click();

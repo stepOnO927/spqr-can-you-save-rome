@@ -20,7 +20,7 @@ export const INQUIRY_STAGES=[
  ]}
 ];
 export const INQUIRY_REWARD=50;
-export const INQUIRY_SOURCE={url:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/2A%2A.html',name:['Caesar, Civil Wars 2.8–10','凯撒《内战记》2.8—10']};
+export const INQUIRY_SOURCE={url:'https://adfonteslibrary.org/work-caesar-civil-war#par-e11-p3',name:['Caesar, Civil Wars 2.8–10','凯撒《内战记》2.8—10']};
 const stamp=()=>new Date().toISOString();
 export function inquiryScore(answers){return answers.reduce((score,choice,index)=>score+(INQUIRY_STAGES[index]?.choices[choice]?.score||0),0)}
 export function beginLibraryInquiry(profile){

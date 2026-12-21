@@ -66,7 +66,7 @@ try{
  await page.locator('[data-filter="military"]').click();
  const towerZh=page.locator('.artifact').filter({has:page.locator('h3',{hasText:'马赛攻城塔模型'})});
  assert.match(await towerZh.innerText(),/前49年马赛砖砌攻城塔/);
- assert.equal(await towerZh.locator('.artifact-source').getAttribute('href'),'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/2A%2A.html');
+ assert.equal(await towerZh.locator('.artifact-source').getAttribute('href'),'https://adfonteslibrary.org/work-caesar-civil-war#par-e11-p3');
  await towerZh.screenshot({path:path.join(root,'outputs','legacy-massilia-tower-mobile.png')});
  await page.locator('#nav-lang').click();
  assert.match(await page.locator('.museum-showcase').innerText(),/Featured collection/);
