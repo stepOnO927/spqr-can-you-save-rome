@@ -1,5 +1,5 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {maritimeReportAge,SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261213';
+import {hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261222b';
 import {grandSeaDestinations} from '../grand-map-data.js?v=20261215j';
 import {adjacent,previewMarch} from '../engine.js?v=20261213';
 import {CHARACTER_CATALOG} from '../characters.js';
@@ -21,18 +21,35 @@ function availableFleetOrders(f){
 }
 const goods={grain:['Grain','谷物'],timber:['Timber','木材'],wine:['Wine','葡萄酒'],oil:['Olive oil','橄榄油'],metal:['Metals','金属'],stone:['Stone','石材'],textiles:['Textiles','纺织品'],papyrus:['Papyrus','纸草'],luxury:['Luxury goods','奢侈品'],horses:['Horses','马匹']};
 const siteName=(s,id,zh)=>n(s.regions.find(r=>r.id===id)?.name||[id,id],zh);
+function repairEstimate(plan,zh){
+ const {months,rate,cost,timber}=plan;
+ return zh?`预计每月恢复${rate}点船况，连续维修${months}个月可修满，共需${months*cost}¤和${months*timber}份木材（不含维护费）。`:`Estimated +${rate} hull/month. Full repair in ${months} uninterrupted month${months===1?'':'s'} for ${months*cost}¤ and ${months*timber} timber, excluding upkeep.`;
+}
+function returnRepairNote(s,f,value,zh){
+ if(!f||f.hull>=100||!value)return '';
+ const plan=hullRepairPlan(s,f,value);
+ if(plan.reason==='yard')return zh?'目的港没有造船厂，抵港后无法修复船体。':'No shipyard at destination. Hull repairs are unavailable there.';
+ if(!plan.rate)return '';
+ const travel=seaRoute(f.zone,portZone(value));
+ if(!travel)return '';
+ const months=Math.max(1,Math.ceil(travel.length/fleetSpeed(f)));
+ return (zh?`预计航程${months}个月。抵港后按当前条件估算：`:`Estimated passage: ${months} month${months===1?'':'s'}. At destination under current conditions: `)+repairEstimate(plan,zh)+(plan.ready?'':zh?' 现有资源扣除本舰队维护费后不足首月维修。':' Current stocks after this fleet’s upkeep cannot cover the first repair.');
+}
 function hullRepairNote(s,f,zh){
  if(!f.port||f.hull>=100)return '';
- const port=s.regions.find(r=>r.id===f.port);
- if(!port?.buildings?.includes('shipyard')){
+ const plan=hullRepairPlan(s,f);
+ if(plan.reason==='port')return zh?'此港不受己方控制，无法维修。':'This port is not under friendly control. Repairs are unavailable.';
+ if(plan.reason==='yard'){
   const friendlyYard=s.regions.some(r=>r.owner===f.owner&&r.port&&r.buildings?.includes('shipyard'));
   if(!friendlyYard)return zh?'此港没有造船厂，船体不会在这里修复。己方已无造船厂；请在友方沿海领土先建港口设施（若尚未建成），再建造船厂。':'This port has no shipyard, so the hull will not repair here. No friendly shipyard remains; build port facilities first if needed, then a shipyard in a friendly coastal territory.';
   return zh?'此港没有造船厂，船体不会在这里修复。请命舰队返回己方有造船厂的港口。':'This port has no shipyard, so the hull will not repair here. Order the fleet to a friendly port with a shipyard.';
  }
  if(f.reserve)return zh?'封存中的舰队不会修复船体；请先重新整备。':'A fleet in reserve cannot repair its hull. Mobilize it first.';
  const budget=s.factions[f.owner],timber=s.development?.[f.owner]?.materials?.timber||0;
- if(budget.treasury<3||timber<1)return zh?`船体修复暂停：每月需要3¤与1份木材；当前国库${quantity(budget.treasury)}¤、木材${quantity(timber)}。`:`Hull repairs are paused: each month needs 3¤ and 1 timber. Current treasury: ${quantity(budget.treasury)}¤; timber: ${quantity(timber)}.`;
- return zh?'船体正在此港修复，每月消耗3¤与1份木材。':'The hull is repairing here for 3¤ and 1 timber each month.';
+ if(!plan.rate)return '';
+ const balance=budget.treasury-fleetUpkeepDue(f);
+ const status=!plan.ready?(zh?`船体修复暂停：每月需要3¤与1份木材，扣除本舰队维护费后余${quantity(balance)}¤，木材${quantity(timber)}。`:`Hull repairs are paused. Each month needs 3¤ and 1 timber. After this fleet’s upkeep, ${quantity(balance)}¤ and ${quantity(timber)} timber remain.`):(zh?'若资源足够，船体将在此港修复。':'If supplies hold, the fleet will be repairing here.');
+ return status+' '+repairEstimate(plan,zh);
 }
 function reserveHarborNote(s,f,zh){
  if(!f.port||!Object.values(f.ships||{}).some(Boolean))return '';
@@ -76,7 +93,7 @@ function bindSeaRisk(s,owner,zh,root,own){
    const destination=['return','blockade','supply'].includes(order)?portZone(value):['escort','raid','freight'].includes(order)?portZone(route?.from):order==='pursue'?sighting?.zone:value;
    const risk=fleet&&destination?seaRiskText(s,owner,fleet.zone,destination,zh,order==='supply'):'';
    const blockade=order==='blockade'?blockadeOrderAssessment(s,value,zh):'';
-   note.textContent=[blockade,risk].filter(Boolean).join(' ');
+   note.textContent=[blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
    note.hidden=!note.textContent;
   };
   const previous=kind.onchange;kind.onchange=event=>{previous?.call(kind,event);refresh()};target.addEventListener('change',refresh);

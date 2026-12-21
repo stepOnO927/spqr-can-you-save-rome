@@ -6,12 +6,13 @@ import {chromium} from 'playwright';
 import {newGrandGame} from '../engine.js';
 
 const root=resolve(import.meta.dirname,'..');
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 page.setDefaultTimeout(30000);
 const errors=[],missing=[],timeline=[];
 page.on('pageerror',error=>errors.push(error.message));
-page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
+page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 const save=async()=>{await page.locator('#save').click();return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')))};
 const port=s=>s.regions.find(region=>region.id==='t075');
 const squadron=s=>s.naval.fleets.find(fleet=>fleet.id==='senate-adriatic');
@@ -23,14 +24,38 @@ const advance=async()=>{
 };
 const selectPort=()=>page.locator('.grand-site[data-site="t075"]').evaluate(element=>element.click());
 try{
- await page.route('http://spqr.test/**',async route=>{
+ if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
   const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
   if(!file.startsWith(root+sep)){await route.abort();return}
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
- await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
  await page.locator('#start-overlay').waitFor({state:'visible'});
+ const transfer=newGrandGame('senate');transfer.seed=14;
+ Object.assign(squadron(transfer),{port:'t075',zone:'adriatic',order:null,hull:66});
+ await page.locator('#upload-save-file').setInputFiles({name:'transfer.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(transfer))});
+ await page.locator('#start-overlay').waitFor({state:'hidden'});
+ await page.locator('#naval').click();
+ for(const lang of ['en','zh']){
+  await page.locator('[data-order-kind="senate-adriatic"]').selectOption('return');
+  const choices=page.locator('[data-order-target="senate-adriatic"]'),note=page.locator('[data-sea-risk="senate-adriatic"]');
+  await choices.selectOption('t013');
+  assert.match(await note.innerText(),lang==='en'?/No shipyard at destination/:/目的港没有造船厂/);
+  await choices.selectOption('italiaS');
+  assert.match(await note.innerText(),lang==='en'?/passage: 1 month.*[+]8 hull.*5 uninterrupted months.*15¤ and 5 timber/:/航程1个月.*8点船况.*5个月.*15¤和5份木材/);
+  if(lang==='en')await page.locator('#language').click();
+ }
+ await page.locator('[data-order="senate-adriatic"]').click();
+ await advance();
+ const arrival=await save();
+ assert.equal(squadron(arrival).port,'italiaS');assert.equal(squadron(arrival).hull,66);
+ await page.locator('#load').click();
+ const hulls=[];
+ for(let i=0;i<5;i++){await advance();hulls.push(squadron(await save()).hull)}
+ assert.deepEqual(hulls,[74,82,90,98,100]);
+ timeline.push({event:'transferred to Brundisium, reloaded, repaired',hulls});
+ await page.locator('#language').click();
  const fixture=newGrandGame('senate');fixture.seed=14;fixture.difficulty='standard';
  fixture.regions.find(region=>region.id==='italiaS').buildings=fixture.regions.find(region=>region.id==='italiaS').buildings.filter(id=>id!=='shipyard');
  const damaged=squadron(fixture);damaged.port='t075';damaged.zone='adriatic';damaged.order=null;damaged.hull=66;
