@@ -1,4 +1,4 @@
-import {canRestructure,restructure} from './field-forces.js';
+import {canRestructure,restructure,staffLimit} from './field-forces.js';
 import {enemyBattleLossEstimate} from './battle-estimate.js';
 
 function showDialog(title,markup){
@@ -21,9 +21,11 @@ export function fieldControls(state,a,lang){
 export function organize(state,unit,lang,{n,esc,fmt,onChange}){
  if(!canRestructure(state,unit))return;
  const z=lang==='zh',say=(cn,en)=>z?cn:en;
+ const staff=staffLimit(state);
  const neighbors=state.armies.filter(a=>a!==unit&&a.region===unit.region&&canRestructure(state,a));
  const d=showDialog(say('军团整编','Organize troops'),`
   <p class="field-origin">${esc(n(unit.name))} · ${fmt(unit.men)}</p>
+  <small>${say('独立分队','Detachments')} ${staff.used}/${staff.cap} · ${say('本月新建','Raised this month')} ${staff.raised}/2 · ${say('士气 −3，疲劳 +8','Morale −3, fatigue +8')}</small>
   <label>${say('调往','Send to')}
    <select id="field-target"><option value="">${say('新建分队','New detachment')}</option>
     ${neighbors.map(a=>`<option value="${esc(a.id)}">${esc(n(a.name))} · ${fmt(a.men)}</option>`).join('')}
@@ -56,7 +58,7 @@ export function organize(state,unit,lang,{n,esc,fmt,onChange}){
   pick('[data-number=keep]').disabled=unit.men<1100;
   pick('[data-number="500"]').disabled=unit.men<600;
   const cargo=unit.seaSupplyCargo;
-  const reason=!valid?say('请输入有效人数。','Choose a valid number of soldiers.'):
+  const reason=!to&&(staff.used>=staff.cap||staff.raised>=2)?say('分队名额或本月新建次数已用完，可向现有军团调拨。','Detachment limit reached. Transfer to an existing unit instead.'):!valid?say('请输入有效人数。','Choose a valid number of soldiers.'):
    (!to&&count<100||left<100&&(!to||!full))?say('新分队和原军团各至少保留 100 人。','Keep at least 100 in each separate force.'):
    to&&total>15000?say('合编后最多 15,000 人。','A combined army can hold up to 15,000.'):
    full&&(cargo?.stockFood||cargo?.shipments?.length)?say('还有海运补给，暂时不能撤编。','Finish sea deliveries before disbanding this unit.'):'';
@@ -92,13 +94,26 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
  const attacking=b.attacker.owner===s.player,own=attacking?b.attacker:b.defender;
  const won=attacking?b.attackerWins:!b.attackerWins,loss=attacking?b.lossA:b.lossD;
  const estimate=enemyBattleLossEstimate(b,s.player);
+ const scattered=attacking?0:b.dispersed||0;
  const left=attacking?b.attackerRemaining:b.defenderRemaining;
  const say=(cn,en)=>lang==='zh'?cn:en;
  const place=esc(n(s.regions.find(r=>r.id===b.region).name));
- const ranks=(side)=>Array.from({length:3},(_,r)=>Array.from({length:7},(_,i)=>`<rect x="${side*(48+r*13)-4}" y="${-42+i*14}" width="8" height="11" rx="2"/>`).join('')).join('');
+ const ranks=side=>{
+  const forward=side===(attacking?-1:1),rush=forward&&b.tactic==='charge',wall=forward&&b.tactic==='cover';
+  const files=wall?9:7,spacing=wall?11:14;
+  return Array.from({length:3},(_,r)=>Array.from({length:files},(_,i)=>{
+   const offset=i-(files-1)/2;
+   const x=side*(48+r*(wall?10:13)+(rush?Math.abs(offset)*9:0)),y=offset*spacing;
+   return `<rect x="${x-4}" y="${y-5}" width="8" height="10" rx="2"/>`+
+    (r===0&&wall?`<path stroke="#ffe29a" stroke-width="3" d="M${x-side*6} ${y-5}v10"/>`:'');
+  }).join('')).join('');
+ };
  const units=own.units||[{id:own.id,men:own.men,loss}];
  const dialog=showDialog(place+' · '+(won?say('胜利','Victory'):say('失利','Defeat')),`
   <div class="report-meta">${date(b.month,b.year,lang)} · ${attacking?say('进攻','Attacking'):say('防守','Defending')} · ${esc(terrainName(b.terrain)||b.terrain)} · ${say('工事','Fort')} ${b.fort}</div>
+  <p class="report-meta">${b.siegeMonths?say('城墙未破。围城预计 '+b.siegeMonths+' 个月。','Walls held. Siege begins, '+b.siegeMonths+' months.'):b.reservesHeld?say('守军预备队保住了战区。','Reserves held the ground.'):''}
+  ${b.flank?say('多路包抄 · 进攻 +12%','Converging attack · +12%'):''}
+  ${b.tactic==='charge'?say('强攻 · 战力 +12%，伤亡 +25%','Charge · power +12%, losses +25%'):b.tactic==='cover'?say('盾阵 · 战力 −8%，伤亡 −20%','Shields · power −8%, losses −20%'):''}</p>
   <div class="battle-sketch ${won?'won':'lost'}">
    <div><b>${say('我军','Your force')}</b><small>${say('交战示意','Schematic')}</small><b>${say('敌军','Enemy')}</b></div>
    <svg viewBox="-190 -60 380 120" aria-hidden="true">
@@ -110,9 +125,10 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
   </div>
   <div class="field-counts"><span>${say('己方伤亡','Own casualties')} <b>${fmt(loss)}</b></span><span>${say('敌军伤亡估计','Estimated enemy losses')} <b>${estimate?fmt(estimate.low)+'–'+fmt(estimate.high):'?'}</b></span></div>
   <div class="report-meta">${say('参战','Committed')} ${fmt(own.men)} · ${say('战后留队','Remaining')} ${fmt(left??(own.men-loss))}</div>
+  ${scattered?`<div class="field-feedback">${say('退路被切断，溃散','Cut off and dispersed')} ${fmt(scattered)}</div>`:''}
   ${units.map(row=>{
    const name=s.armies.find(a=>a.id===row.id&&a.owner===s.player)?.name;
-   return `<div class="field-breakdown"><span>${esc(name?n(name):row.id===own.id?n(own.name):row.id)}</span><meter min="0" max="${row.men}" value="${row.men-row.loss}"></meter><b>−${fmt(row.loss)}</b></div>`;
+   return `<div class="field-breakdown"><span>${esc(name?n(name):row.id===own.id?n(own.name):row.id)}</span><meter min="0" max="${row.men}" value="${scattered?0:row.men-row.loss}"></meter><b>${scattered?say('溃散','Routed'):'−'+fmt(row.loss)}</b></div>`;
   }).join('')}
   <p class="field-feedback">${say('主力士气','Lead morale')} ${Math.round(own.morale)} · ${say('主力补给系数','Lead supply')} ${Math.round(own.supply*100)}% · ${say('指挥系数','Command')} ×${Number(own.command).toFixed(2)}</p>`);
  const skip=dialog.querySelector('#skip-battle');

@@ -889,7 +889,10 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const lead=combatStrength(s,attacker,defender,target);
   const {supplyA,supplyD,commandA,commandD,stanceD}=lead;
   // Each formation contributes its own equipment, commander and local supply.
-  const powerA=attackers.slice(1).reduce((v,a)=>v+combatStrength(s,a,defender,target).powerA,lead.powerA);
+  const tactic=attackers.every(a=>a.move?.tactic===attacker.move?.tactic)?attacker.move?.tactic:'line';
+  const flank=new Set(attackers.map(a=>a.region)).size>1;
+  const assault=tactic==='charge',shield=tactic==='cover';
+  const powerA=(flank?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+combatStrength(s,a,defender,target).powerA,lead.powerA);
   const powerD=defenders.slice(1).reduce((v,d)=>v+combatStrength(s,attacker,d,target).powerD,lead.powerD);
   const count=units=>units.reduce((v,a)=>v+a.men,0);
   const menA=count(attackers),menD=count(defenders);
@@ -897,10 +900,11 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const attackerWins=powerA*roll>powerD;
   if(attacker.characterId)recordLifeEvent(s,attacker.characterId,`${attackerWins?'Won':'Lost'} a battle at ${target.name[0]}.`,`在${target.name[1]}的战斗中${attackerWins?'获胜':'战败'}。`);
   if(defender.characterId)recordLifeEvent(s,defender.characterId,`${attackerWins?'Lost':'Won'} a battle at ${target.name[0]}.`,`在${target.name[1]}的战斗中${attackerWins?'战败':'获胜'}。`);
-  const lossA=Math.min(menA,Math.round(menD*(attackerWins?.19:.31)*(powerD/powerA)**.25));
+  const lossA=Math.min(menA,Math.round(menD*(assault?1.25:shield ? .8 : 1)*(attackerWins?.19:.31)*(powerD/powerA)**.25));
   const lossD=Math.min(menD,Math.round(menA*(attackerWins?.34:.19)*(powerA/powerD)**.25));
   s.nextBattle??=(s.battles?.length||0)+1;
   const report={id:`battle:${s.nextBattle++}`,year:s.year,month:s.month,region:target.id,attacker:{id:attacker.id,name:[...attacker.name],commander:[...attacker.commander],characterId:attacker.characterId||null,owner:attacker.owner,men:menA,morale:attacker.morale,food:s.factions[attacker.owner].food,power:Math.round(powerA),supply:supplyA,command:commandA},defender:{id:defender.id,name:[...defender.name],commander:[...defender.commander],characterId:defender.characterId||null,owner:defender.owner,men:menD,morale:defender.morale,food:s.factions[defender.owner].food,power:Math.round(powerD),supply:supplyD,command:commandD,stance:stanceD},terrain:target.terrain,fort:target.fort,roll,attackerWins,lossA,lossD};
+  report.tactic=tactic||'line';report.flank=flank;
   (s.battles ||= []).unshift(report);
   const settle=(units,loss,won,side)=>{
     const shares=distributeLosses(units,loss);
@@ -912,6 +916,7 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
       const person=s.world.characters[unit.characterId];
       if(person?.alive)person.battlesCommanded=(Number.isFinite(person.battlesCommanded)?person.battlesCommanded:0)+1;
       battlefieldWound(s,unit);
+      if(won)unit.victories=(unit.victories||0)+1;
       unit.morale=Math.max(20,unit.morale+(won?7:-16));
       unit.experience=Math.min(5,unit.experience+1);
     }
@@ -927,9 +932,21 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
       else {report.dispersed=(report.dispersed||0)+d.men;d.men=0}
     }
     const remaining=s.armies.some(other=>other.men>0&&other.region===target.id&&!other.move&&isWar(s,attacker.owner,other.owner));
+    report.reservesHeld=remaining;
     if(!remaining){
+      const approachWorks=Math.max(...attackers.map(a=>siegeWorksFor(s,a)));
       for(const a of attackers)a.region=target.id;
-      if(isWar(s,attacker.owner,target.owner)){transferTerritory(s,target.id,attacker.owner);target.loyalty=38}
+      if(isWar(s,attacker.owner,target.owner)){
+        // A civil claimant inherits the last stronghold when the dynasty has no army left.
+        const succession=attacker.owner===target.owner+'_claimant' && s.world.disputes?.[target.owner]?.war &&
+          !s.armies.some(b=>b.owner===target.owner&&b.men>0) &&
+          !s.regions.some(r=>r.owner===target.owner&&r.id!==target.id);
+        if(target.fort>0&&!succession){
+          const works=approachWorks;
+          for(const a of attackers)startSiege(s,a,target,works);
+          report.siegeMonths=attacker.siege.remaining;
+        }else{transferTerritory(s,target.id,attacker.owner);target.loyalty=38}
+      }
     }
   }else{
     for(const a of attackers){
@@ -947,6 +964,40 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   return attackerWins;
 }
 
+// A breach gains one extra month of progress in exchange for men or stores.
+export function pressSiege(s,id,action='quote'){
+ const a=army(s,id),place=a&&region(s,a.region),period=s.year*12+s.month;
+ if(!a||a.owner!==s.player||s.defeat||!a.siege||a.siege.localEntityId||
+    !place||place.id!==a.siege.region||!isWar(s,a.owner,place.owner))return {ok:false};
+ const group=s.armies.filter(b=>b.owner===a.owner&&b.siege?.region===place.id&&!b.siege.localEntityId);
+ const men=group.reduce((n,b)=>n+b.men,0),loss=Math.ceil(men*.08);
+ const cost=8+place.fort*4;
+ const ready=a.siege.remaining>1&&place.breachTurn!==period;
+ const options={ok:true,loss,cost,months:a.siege.remaining,storm:ready&&group.every(b=>b.men>=20),engineers:ready&&s.factions[a.owner].treasury>=cost};
+ if(action==='quote')return options;
+ if(!['storm','engineers'].includes(action)||!options[action])return {ok:false};
+ if(action==='engineers')s.factions[a.owner].treasury-=cost;
+ else for(const {unit,loss:n} of distributeLosses(group.sort(leadFirst),loss)){
+  unit.men-=n;unit.mounted=Math.min(unit.mounted||0,unit.men);unit.morale=Math.max(0,unit.morale-4);
+ }
+ place.breachTurn=period;
+ for(const b of group)b.siege.remaining=options.months-1;
+ log(s,`${place.name[0]}: breach advanced by one month. ${action==='storm'?loss+' casualties':cost+' spent'}.`,`${place.name[1]}围城缩短一个月，${action==='storm'?'损失 '+loss+' 人':'耗资 '+cost}。`);
+ return {ok:true,months:options.months-1};
+}
+function siegeWorksFor(s,a){
+ return (buildingModifiers(region(s,a.region)).siege||0)+formationSiegeReduction(s,a)+(a.planSiegeWorks||0);
+}
+function startSiege(s,a,target,works){
+ const existing=s.armies.find(b=>b.owner===a.owner&&b.siege?.region===target.id&&!b.siege.localEntityId);
+ a.siege={region:target.id,remaining:existing?.siege.remaining??Math.max(1,target.fort*2-works)};
+ delete a.planSiegeWorks;
+ if(!existing&&(a.owner===s.player||target.owner===s.player))log(s,`${a.name[0]} began a siege at ${target.name[0]}.`,`${a.name[1]}开始围攻${target.name[1]}。`);
+ if(!existing&&target.owner===s.player)sendLetter(s,{senderInstitution:s.player,senderFaction:s.player,recipient:s.player,category:'military',priority:'critical',
+      subject:[`${target.name[0]} under siege`,`${target.name[1]}遭到围攻`],
+      body:[`An enemy force has begun a siege at ${target.name[0]}. This report records the situation when dispatched.`,`敌军已开始围攻${target.name[1]}。本报告记载发信时的局势。`],
+      source:target.id,options:['view_location','war_council','acknowledge'],context:{kind:'siege',region:target.id}});
+}
 function arrive(s,a,arrivals=[a]){
   const journey=a.move;
   const target=region(s,a.move.to);
@@ -969,23 +1020,21 @@ function arrive(s,a,arrivals=[a]){
   if(enemies.length){
     const available=enemies.filter(u=>u.owner===enemies[0].owner);
     const attackers=arrivals.filter(u=>u.men>0&&u.owner===a.owner&&u.move?.to===target.id).sort(leadFirst);
-    // A single assault engages the largest defending formation first.
-    // Other garrisons stay in reserve and prevent an immediate capture.
-    // A coordinated assault draws the whole defending force into one battle.
-    const defenders=attackers.length>1?available:available.slice(0,1);
+    // Commit reserves to a breakthrough or an attack from several directions.
+    const frontage=attackers.reduce((n,u)=>n+u.men,0);
+    const flanked=new Set(attackers.map(u=>u.region)).size>1;
+    // An explicit guard order keeps a second line to prevent a rout opening the province.
+    const defenders=flanked?available:available.filter((u,i)=>i===0||
+      (frontage>=available[0].men*1.25&&u.order?.kind!=='guard'));
     resolveBattle(s,attackers[0],defenders[0],target,attackers,defenders);
     return;
   }
   a.journeyHistory||=[];a.journeyHistory.push({year:s.year,month:s.month,from:a.region,to:target.id,kind:'arrival',km:journey.km||null});a.journeyHistory=a.journeyHistory.slice(-80);
-  const siegeWorks=(buildingModifiers(region(s,a.region)).siege||0)+formationSiegeReduction(s,a)+(a.planSiegeWorks||0);
+  const siegeWorks=siegeWorksFor(s,a);
   a.region=target.id;a.move=null;a.order=null;
   if(target.owner!==a.owner&&isWar(s,a.owner,target.owner)){
-    if(target.fort>0){a.siege={region:target.id,remaining:Math.max(1,target.fort*2-siegeWorks)};delete a.planSiegeWorks;if(a.owner===s.player||target.owner===s.player)log(s,`${a.name[0]} began a siege at ${target.name[0]}.`,`${a.name[1]}开始围攻${target.name[1]}。`)}
+    if(target.fort>0)startSiege(s,a,target,siegeWorks);
     else {const witnessed=a.owner===s.player||target.owner===s.player;transferTerritory(s,target.id,a.owner);target.loyalty=38;if(witnessed)log(s,`${FACTIONS[a.owner].short[0]} occupied ${target.name[0]}.`,`${FACTIONS[a.owner].short[1]}占领了${target.name[1]}。`)}
-    if(target.fort>0&&target.owner===s.player)sendLetter(s,{senderInstitution:s.player,senderFaction:s.player,recipient:s.player,category:'military',priority:'critical',
-      subject:[`${target.name[0]} under siege`,`${target.name[1]}遭到围攻`],
-      body:[`An enemy force has begun a siege at ${target.name[0]}. This report records the situation when dispatched.`,`敌军已开始围攻${target.name[1]}。本报告记载发信时的局势。`],
-      source:target.id,options:['view_location','war_council','acknowledge'],context:{kind:'siege',region:target.id}});
   }
   if(!a.siege&&journey&&!journey.cancelAfterLeg){
     if(journey.pendingRoute){const requested=journey.pendingRoute;const result=issueRouteOrder(s,a.id,requested.waypoints,requested);if(!result.ok&&a.owner===s.player)log(s,`${a.name[0]} halted: its revised route is unavailable.`,`${a.name[1]}停止行军：修订路线目前不可通行。`)}
@@ -1611,8 +1660,16 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   for(const a of arrivals){
     if(a.move&&a.men>0&&s.armies.includes(a))arrive(s,a,arrivals);
   }
+  const resolved=new Set();
   for(const a of besieging){
-    if(a.men>0&&a.siege&&!a.siege.localEntityId){a.siege.remaining--;if(a.siege.remaining<=0){const r=region(s,a.siege.region),witnessed=a.owner===s.player||r.owner===s.player;transferTerritory(s,r.id,a.owner);r.loyalty=36;a.siege=null;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}}
+    if(a.men<=0||!a.siege||a.siege.localEntityId||resolved.has(a.siege.region))continue;
+    const r=region(s,a.siege.region);
+    resolved.add(r.id);
+    const group=s.armies.filter(b=>b.siege?.region===r.id&&!b.siege.localEntityId&&b.owner===a.owner);
+    if(!isWar(s,a.owner,r.owner)){for(const b of group)b.siege=null;continue}
+    const left=a.siege.remaining-1;
+    for(const b of group)b.siege=left>0?{...b.siege,remaining:left}:null;
+    if(left<=0){const witnessed=a.owner===s.player||r.owner===s.player;transferTerritory(s,r.id,a.owner);r.loyalty=36;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}
   }
   advanceTerritories(s);
   advanceLocalCivicEconomy(s);
