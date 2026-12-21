@@ -1,6 +1,6 @@
 # SPQR — remaining work
 
-- **Central crossings.** [Six roads in Italy, Liguria and the western Balkans](docs/central-crossings.md). The two Tiber passages carry existing road bridges in the simulation. [The two Carian approaches](docs/central-crossings.md#carian-approaches) now cross the Maeander upstream. Fifteen river candidates remain elsewhere.
+- **Central crossings.** [Six roads in Italy, Liguria and the western Balkans](docs/central-crossings.md). The two Tiber passages carry existing road bridges in the simulation. [The two Carian approaches](docs/central-crossings.md#carian-approaches) now cross the Maeander upstream. [Eastern and African routes](docs/eastern-crossings.md) complete the 15 remaining candidates and two adjoining roads. Zero unmarked intersections in the bundled river layer. Older counts below are historical snapshots. Exact ancient courses, shoreline artwork and campaign balance still need separate review.
 
 - **Mounted scouts.** [Paired contact trials and six 36-month Numidian fiscal runs](docs/numidian-probe-balance.md). The terrain bonus is specific to probes. The same audit now includes 18 war runs comparing a single probe followed by attack or defense, plus bilingual defender alerts and simultaneous AI responses. Broader repeated-probe tactics remain untested.
 
@@ -12,7 +12,7 @@
 
 - **Atlas startup and recovery.** After ten seconds the campaign layers can start with the land and ocean masks ready while a relief tile remains pending. Run tools/river-bridge-browser-smoke.mjs with SPQR_STALL_RELIEF=1 to hold the tile through an order, then release it and reload. The 1440 px case imports a file and the 390 px case restores a slot. Both check automatic recovery. This covers a reproduced failure mode. The original intermittent hosted delay is still unattributed, and stalled core modules or coast masks are outside this fallback.
 
-- **Iberia.** [River approaches, bridge costs and limitations](docs/iberian-crossings.md). 22 river candidates remain, 15 long.
+- **Iberia.** [River approaches, bridge costs and limitations](docs/iberian-crossings.md). The audit at that stage found 22 candidates, 15 long.
 
 - **Gaul.** [Allier reference layer, ten reviewed corridors and ordered march geometry](docs/gaul-crossings.md). The river diagnostic then listed 34 candidate roads including 18 long ones. The detailed channel is modern, with a schematic join to the Loire.
 

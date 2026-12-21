@@ -171,7 +171,23 @@ const TWO_RIVER_LINKS=new Set([edgeKey('syria','t119'),edgeKey('t115','t119')]);
 const LOIRE_ALLIER_LINKS=new Set(['t032','t033','t047'].map(id=>edgeKey(id,'t036')));
 const LUSITANIAN_LINKS=new Set([edgeKey("t069","t070"),edgeKey("t064","t070")]);
 const DOUBLE_CROSSINGS=new Set([edgeKey('roma','t014'),edgeKey('t049','t002'),...LUSITANIAN_LINKS,...TWO_RIVER_LINKS,...LOIRE_ALLIER_LINKS,edgeKey('t040','t034')]);
+const easternCrossings={
+ 'armenia:t099':[1,'Araxes','阿拉斯河'],
+ 't090:t092':[2,'Sangarius twice','两渡桑加里奥斯河'],
+ 't088:t092':[2,'Sangarius and Macestus','桑加里奥斯河与马刻斯托斯河'],
+ 't099:t100':[2,'Araxes and Arsanias','阿拉斯河与阿尔萨尼亚斯河'],
+ 'mauretania:t109':[1,'Moulouya','穆卢耶河'],
+ 't111:t112':[1,'Nile at Memphis','孟菲斯附近的尼罗河'],
+ 'egypt:t112':[2,'Western and eastern Nile Delta','尼罗河三角洲西部与东部水道'],
+ 't118:t120':[1,'Choaspes','科阿斯佩斯河'],
+ ...Object.fromEntries(['syria:t092','t092:t114'].map(key=>[key,[2,'Sarus and Pyramus','萨罗斯河与皮拉莫斯河']])),
+ 't112:t116':[1,'Jordan','约旦河'],
+ ...Object.fromEntries(['t092:t099','t094:t099','galatia:t099'].map(key=>[key,[4,'Halys twice, Euphrates and Tigris','两渡哈吕斯河、幼发拉底河与底格里斯河']])),
+ 't092:t100':[4,'Halys, Iris, upper Euphrates and Araxes','哈吕斯河、伊里斯河、幼发拉底河上游与阿拉斯河'],
+ 't099:t119':[3,'Tigris twice and Great Zab','两渡底格里斯河与大扎卜河']
+};
 const HISTORICAL_RIVER_CROSSINGS=new Map([
+ ...Object.entries(easternCrossings).map(([key,[,en,zh]])=>[key,[en,zh]]),
  [edgeKey('roma','t014'),['Tiber at Rome and Ocriculum','罗马与奥克里库卢姆两处台伯河渡口']],
  [edgeKey('t049','t002'),['Po and Ticino','波河与提契诺河']],
  ...['t089','t091'].map(id=>[edgeKey('anatolia',id),['Maeander','迈安德河']]),
@@ -216,7 +232,32 @@ const ligurianApproach=[[6.96,43.61],[7.24,43.75],[7.55,43.83],[7.81,43.9],[8.06
 // Inland approach east of the ancient Latmian Gulf, not across the modern delta.
 const carianApproach=[[27.43,37.92],[27.53,37.85],[27.63,37.77],[27.68,37.71],[27.73,37.64],[27.78,37.54],[27.75,37.43],[27.68,37.38]];
 const drinApproach=[[19.5,42.05],[19.52,41.94],[19.54,41.84],[19.61,41.78],[19.66,41.74],[19.68,41.65]];
+// Schematic eastern and African march corridors. See docs/eastern-crossings.md.
+const ponticDescent=[[35.05,41.95],[34.87,41.63],[34.27,41.14],[33.8,40.58]];
+const cilicianRoad=[...ponticDescent,[33.28,39.92],[33.08,39.4],[34.05,38.4],[34.57,37.54],[34.79,37.28],[34.9,36.93],[35.32,37],[35.84,36.97],[36.24,37.07],[36.36,36.83],[36.29,36.58],[36.39,36.48],[36.34,36.3],[36.16,36.2]];
+const melitene=[[35.5,38.74],[36.49,38.72],[37.22,38.86],[38.36,38.42],[38.77,38.37],[39.21,38.35],[39.95,37.94],[40.24,38.04],[40.62,38.09]];
+const amanus=[[36.05,35.85],[35.96,35.61]];
+const easternRoads={
+ 'armenia:t099':{waypoints:[[44.44,39.74],[44.23,39.48],[44.05,39.05],[43.55,38.55],[43.35,38.36],[42.96,38.26],[42.5,38.29],[42.03,38.35],[41.7,38.1],[41.32,38.01]]},
+ 't090:t092':{waypoints:[...ponticDescent.slice(0,2),[33.77,41.38],[32.61,41.2],[31.58,40.73],[30.41,40.69],[30.05,40.53],[30.12,39.81],[29.99,39.42],[29.42,38.92],[28.65,38.53]].reverse()},
+ 't088:t092':{waypoints:[...ponticDescent.slice(0,2),[33.77,41.38],[32.61,41.2],[31.58,40.73],[30.41,40.69],[30.05,40.53],[29.53,40.38],[28.84,40.14],[28.2,39.84],[27.88,39.65],[27.49,39.31]].reverse()},
+ 'armenia:t100':{waypoints:[[44.56,39.98],[44.39,40.12],[44.24,40.16]]},
+ 't099:t100':{waypoints:[[43.98,40.04],[43.7,39.82],[43.46,39.41],[42.84,39.18],[42.12,38.96],[42.03,38.55],[41.99,38.4],[41.7,38.1],[41.32,38.01]].reverse()},
+ 'mauretania:t109':{waypoints:[[1.35,36.27],[0.39,35.97],[-0.63,35.53],[-1.47,35.03],[-1.95,35.05],[-2.38,34.96],[-3.01,34.93],[-4,34.91],[-4.75,35.15],[-5.47,35.38]]},
+ 't111:t112':{waypoints:[[31.36,29.91],[31.31,30.13],[31.52,30.52],[31.97,30.62],[32.15,30.81]]},
+ 'egypt:t112':{waypoints:[[30.11,31.11],[30.48,30.93],[30.8,30.79],[31.04,30.69],[31.52,30.52],[31.97,30.62],[32.15,30.81]]},
+ 't118:t120':{waypoints:[[48.38,34.21],[48.32,33.91],[48.35,33.48],[48.1,33.13],[48.23,32.78],[48.35,32.47]]},
+ 'syria:t092':{waypoints:cilicianRoad.slice(0,-1).reverse()},
+ 't092:t114':{waypoints:[...cilicianRoad,...amanus]},
+ 't112:t116':{waypoints:[[36.08,33.33],[35.84,33.13],[35.63,33.01],[35.52,32.91],[35.3,32.7],[35.19,32.58],[34.94,32.46],[34.81,32.06],[34.65,31.72],[34.45,31.48],[34.3,31.35],[33.95,31.15],[32.9,31]].reverse()},
+ 't092:t099':{waypoints:[...ponticDescent,[35.83,40.25],[36.55,39.99],[37.22,39.91],[37.38,39.24],...melitene.slice(3)]},
+ 't092:t100':{waypoints:[...ponticDescent.slice(0,2),[35.68,41.39],[36.32,41.16],[36.9,41.12],[37.58,40.86],[38.34,40.71],[39.44,40.76],[39.68,40.86],[39.56,40.46],[40.21,40.25],[41.28,39.91],[41.87,39.98],[42.72,40.55],[43.1,40.6],[43.65,40.18]]},
+ 't099:t119':{waypoints:[[41.2,37.55],[41.28,37.21],[41.88,37.08],[42.24,36.76],[42.63,36.45],[43.06,36.32],[43.28,36.38],[43.68,36.32]]},
+ 't094:t099':{waypoints:[[33.42,39.84],[33.96,39.56],[34.52,39.13],...melitene]},
+ 'galatia:t099':{waypoints:[[32.37,39.58],[33.23,39.44],[33.98,39.37],[34.52,39.13],...melitene]}
+};
 const OPERATIONAL_CORRIDORS={
+ ...easternRoads,
  'roma:t014':{existingBridges:2,waypoints:[[12.479,41.92],[12.46,41.945],[12.46,42.015],[12.49,42.14],[12.43,42.25],[12.416,42.384],[12.49,42.413],[12.52,42.52],[12.65,42.565]]},
  't023:t025':{waypoints:[[14.96,41.19],[15.18,41.24],[15.36,41.31],[15.63,41.31],[15.98,41.26],[16.046,41.239]]},
  'epirus:t074':{waypoints:[...drinApproach,[19.65,41.5],[19.5,41.37]].reverse()},
@@ -254,7 +295,7 @@ const OPERATIONAL_CORRIDORS={
  }
 };
 export function grandRoutes(){
- const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:OPERATIONAL_CORRIDORS[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&(HISTORICAL_RIVER_CROSSINGS.has(key)||a.tags.includes('river')&&b.tags.includes('river')),...(HISTORICAL_RIVER_CROSSINGS.has(key)?{riverName:HISTORICAL_RIVER_CROSSINGS.get(key),...(DOUBLE_CROSSINGS.has(key)?{riverCount:2}:{})}:{}),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(source?.existingBridges?{existingBridges:source.existingBridges}:{}),...(sea&&key===edgeKey('epirus','t073')?{ancientRiverApproach:'Neretva'}:{}),...(sea&&key===edgeKey('t091','t112')?{ancientRiverApproach:'Pelusiac'}:{}),...(sea&&key===edgeKey('t062','t109')?{ancientRiverApproach:'Baetis'}:{}),...(sea&&key===edgeKey('t046','t060')?{ancientRiverApproach:'Fossa Mariana'}:{}),...(sea&&key===edgeKey('narbo','t044')?{ancientRiverApproach:'Atax lagoon'}:{}),...(waypoints.length?{waypoints}:{})}])};
+ const links=new Map(),add=(a,b,kind='land')=>{if(a===b)return;const key=edgeKey(a.id,b.id);if(links.has(key))return;const sea=kind==='sea'||key===edgeKey('bosporus','t097'),source=sea?SEA_CORRIDORS[key]:OPERATIONAL_CORRIDORS[key]||LAND_CORRIDORS[key],waypoints=source?.waypoints?(a.id===key.split(':')[0]?source.waypoints:[...source.waypoints].reverse()):[],points=[a,...waypoints.map(([lon,lat])=>({lon,lat})),b];links.set(key,[a.id,b.id,sea?'sea':undefined,{distance:source?.distance??Math.round(points.slice(1).reduce((sum,p,i)=>sum+km(points[i],p),0)*111),river:!sea&&(HISTORICAL_RIVER_CROSSINGS.has(key)||a.tags.includes('river')&&b.tags.includes('river')),...(HISTORICAL_RIVER_CROSSINGS.has(key)?{riverName:HISTORICAL_RIVER_CROSSINGS.get(key),...(easternCrossings[key]?{riverCount:easternCrossings[key][0]}:DOUBLE_CROSSINGS.has(key)?{riverCount:2}:{})}:{}),road:!sea&&a.tags.includes('road')&&b.tags.includes('road'),mountain:!sea&&(!!source?.pass||a.terrain==='hills'&&b.terrain==='hills'),...(source?.pass?{pass:source.pass}:{}),...(source?.existingBridges?{existingBridges:source.existingBridges}:{}),...(sea&&key===edgeKey('epirus','t073')?{ancientRiverApproach:'Neretva'}:{}),...(sea&&key===edgeKey('t091','t112')?{ancientRiverApproach:'Pelusiac'}:{}),...(sea&&key===edgeKey('t062','t109')?{ancientRiverApproach:'Baetis'}:{}),...(sea&&key===edgeKey('t046','t060')?{ancientRiverApproach:'Fossa Mariana'}:{}),...(sea&&key===edgeKey('narbo','t044')?{ancientRiverApproach:'Atax lagoon'}:{}),...(waypoints.length?{waypoints}:{})}])};
  for(const sites of Object.values(GRAND_GROUPS)){
   const reached=[sites[0]],remaining=new Set(sites.slice(1));while(remaining.size){let best;for(const a of reached)for(const b of remaining)if(!best||km(a,b)<best.d)best={a,b,d:km(a,b)};add(best.a,best.b);reached.push(best.b);remaining.delete(best.b)}
   for(const a of sites)for(const b of sites.filter(x=>x!==a).sort((x,y)=>km(a,x)-km(a,y)).slice(0,2)){

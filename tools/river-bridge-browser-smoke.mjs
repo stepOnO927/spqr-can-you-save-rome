@@ -9,6 +9,9 @@ const stall=process.env.SPQR_STALL_RELIEF==='1';
 const widths=process.env.SPQR_RIVER_WIDTH?[Number(process.env.SPQR_RIVER_WIDTH)]:[1440,390];
 assert.ok(widths.every(width=>Number.isInteger(width)&&width>0));
 const scenarios=[
+ {name:'melitene',faction:'senate',army:'italy',from:'t094',to:'t099',bridgeSite:'t094',english:'Tigranocerta',chinese:'提格拉诺刻尔塔',riverEn:'Halys twice, Euphrates and Tigris',riverZh:'两渡哈吕斯河、幼发拉底河与底格里斯河',without:9,crossings:4},
+ {name:'delta',faction:'senate',army:'italy',from:'egypt',to:'t112',bridgeSite:'egypt',english:'Pelusium',chinese:'佩卢西乌姆',riverEn:'Western and eastern Nile Delta',riverZh:'尼罗河三角洲西部与东部水道',without:3,double:true},
+ {name:'jordan',faction:'senate',army:'italy',from:'t116',to:'t112',bridgeSite:'t116',english:'Pelusium',chinese:'佩卢西乌姆',riverEn:'Jordan',riverZh:'约旦河',without:3,withBridge:2},
  {name:'maeander',faction:'senate',army:'italy',from:'anatolia',to:'t089',bridgeSite:'anatolia',english:'Miletus',chinese:'米利都',riverEn:'Maeander',riverZh:'迈安德河',without:2,withBridge:1},
  {name:'caria',faction:'senate',army:'italy',from:'anatolia',to:'t091',bridgeSite:'t091',english:'Halicarnassus',chinese:'哈利卡纳苏斯',riverEn:'Maeander',riverZh:'迈安德河',without:2,withBridge:1},
  {name:'flaminia',faction:'senate',army:'italy',from:'roma',to:'t014',english:'Spoletium',chinese:'斯波莱提乌姆',riverEn:'Tiber at Rome and Ocriculum',riverZh:'罗马与奥克里库卢姆两处台伯河渡口',without:1,existing:true},
@@ -30,7 +33,7 @@ const scenarios=[
 ];
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
- for(const width of widths)for(const scenario of scenarios)for(const bridge of (scenario.existing?[0]:scenario.double?[0,1,2]:[0,1])){
+ for(const width of widths)for(const scenario of scenarios)for(const bridge of (scenario.existing?[0]:(scenario.double||scenario.crossings>1)?[0,1,2]:[0,1])){
   if(stall&&(scenario.name!=='guadiana'||bridge!==1))continue;
   let held=false,release;
   const gate=new Promise(resolve=>{release=resolve});
@@ -83,13 +86,15 @@ try{
   });
   await page.locator(`[data-army="${scenario.army}"]`).first().evaluate(element=>element.click());
   await page.locator('#lab-orders select').selectOption(scenario.to);
-  const months=scenario.double?scenario.without-bridge:bridge?scenario.withBridge:scenario.without;
+  const months=(scenario.double||scenario.crossings>1)?scenario.without-bridge:bridge?scenario.withBridge:scenario.without;
   const routeText=await page.locator('.route-breakdown').innerText();
   assert.ok(routeText.includes(`${scenario.english} · ${months} ${months===1?'month':'months'}`),`${scenario.name} bridge=${bridge}: ${routeText}`);
-  assert.ok(routeText.includes(`River crossing (${scenario.riverEn}): ${scenario.existing?'two existing road bridges, no crossing delay':scenario.double?'crossing delay '+(2-bridge):bridge?'bridged, no crossing delay':'a bridge at either end can remove up to 1 month of delay'}`),routeText);
+  assert.ok(routeText.includes(`River crossing (${scenario.riverEn}): ${scenario.existing?'two existing road bridges, no crossing delay':(scenario.double||scenario.crossings>1)?'crossing delay '+((scenario.crossings||2)-bridge):bridge?'bridged, no crossing delay':'a bridge at either end can remove up to 1 month of delay'}`),routeText);
+  if(scenario.crossings===4)assert.match(routeText,/At least 2 months remain/);
   await page.locator('#language').click();
+  if(scenario.crossings===4)assert.match(await page.locator('.route-breakdown').innerText(),/仍需 2 个月渡河/);
   assert.ok((await page.locator('.route-breakdown').innerText()).includes(`${scenario.chinese} · ${months}月`));
-  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`河道渡口（${scenario.riverZh}）：${scenario.existing?'古道已有两座桥梁，不额外延误':scenario.double?'渡河延误 '+(2-bridge)+' 个月':bridge?'已有桥梁，渡河不再延误':'两端建桥可减少最多1个月延误'}`));
+  assert.ok((await page.locator('.route-breakdown').innerText()).includes(`河道渡口（${scenario.riverZh}）：${scenario.existing?'古道已有两座桥梁，不额外延误':(scenario.double||scenario.crossings>1)?'渡河延误 '+((scenario.crossings||2)-bridge)+' 个月':bridge?'已有桥梁，渡河不再延误':'两端建桥可减少最多1个月延误'}`));
   const lines=async source=>{
    return page.evaluate(async({source,army})=>{
     const {map}=await import(document.querySelector('script[type="module"]').src);
