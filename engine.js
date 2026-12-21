@@ -990,7 +990,9 @@ function arrive(s,a,arrivals=[a]){
     // Commit reserves to a breakthrough or an attack from several directions.
     const frontage=attackers.reduce((n,u)=>n+u.men,0);
     const flanked=new Set(attackers.map(u=>u.region)).size>1;
-    const defenders=flanked||frontage>=available[0].men*1.25?available:available.slice(0,1);
+    // An explicit guard order keeps a second line to prevent a rout opening the province.
+    const defenders=flanked?available:available.filter((u,i)=>i===0||
+      (frontage>=available[0].men*1.25&&u.order?.kind!=='guard'));
     resolveBattle(s,attackers[0],defenders[0],target,attackers,defenders);
     return;
   }

@@ -335,6 +335,8 @@ function marchDock(a,destinations){
  const z=lang==='zh',here=ownArmies().filter(b=>b.region===a.region&&b.men>0&&!b.move);
  const men=here.reduce((v,b)=>v+(column.includes(b.id)?b.men:0),0),total=here.reduce((v,b)=>v+b.men,0);
  const q=destination&&columnQuote(destination);
+ const allied=q?.ok&&ownArmies().find(b=>b.region!==a.region&&b.move?.to===destination&&!b.move.paused);
+ const flank=allied&&column.some(id=>previewMarch(state,id,destination).months===allied.move.remaining);
  return `<section class="field-orders">
  <div><b>${esc(n(region(state,a.region).name))}</b> → <strong>${fmt(men)}</strong> · ${z?'留守':'Stay'} ${fmt(total-men)}
  <button id="cancel-march">${t('cancel')}</button></div>
@@ -344,6 +346,7 @@ function marchDock(a,destinations){
  <div class="field-row"><select aria-label="${t('chooseDestination')}" id="march-destination"><option value="">${t('chooseDestination')}</option>${destinations.map(r=>{const p=columnQuote(r.id);return `<option value="${r.id}" ${destination===r.id?'selected':''} ${p.ok?'':'disabled'}>${esc(n(r.name))} · ${p.ok?p.months+(z?'月':' mo'):esc(marchReason(p.reason,lang))}</option>`}).join('')}</select>
  <button class="seal" id="confirm-column" ${q?.ok?'':'disabled'}>${z?'确认出发':'March'} →</button></div>
  ${q?.ok?`<div>${q.first===q.months?'':q.first+'–'}${q.months} ${z?'个月':'mo'} · ${z?'路粮':'Rations'} ${q.rations} · ${z?'国库':'Treasury'} ${q.gold?'−'+q.gold:'0'} · ${z?'粮仓':'Food'} ${q.food?'−'+q.food:'0'}</div>`:''}
+ ${allied?`<div class="station">${esc(n(allied.name))} · ${allied.move.remaining}${z?'月':' mo'} · ${flank?(z?'预计夹击 +12% · 混合战术按稳步推进':'Flank +12% · mixed tactics hold line'):(z?'错峰抵达，无法夹击':'Staggered arrival · no flank')}</div>`:''}
  ${! (total-men)?`<strong>${z?'⚠ 无留守部队':'⚠ No troops left behind'}</strong>`:''}
  ${here.some(b=>column.includes(b.id)&&['active','paused'].includes(b.expedition?.status))?`<strong>${z?'⚠ 将取消原远征令':'⚠ Replaces expedition orders'}</strong>`:''}</section>`;
 }

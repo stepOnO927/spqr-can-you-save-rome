@@ -98,7 +98,16 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
  const left=attacking?b.attackerRemaining:b.defenderRemaining;
  const say=(cn,en)=>lang==='zh'?cn:en;
  const place=esc(n(s.regions.find(r=>r.id===b.region).name));
- const ranks=(side)=>Array.from({length:3},(_,r)=>Array.from({length:7},(_,i)=>`<rect x="${side*(48+r*13)-4}" y="${-42+i*14}" width="8" height="11" rx="2"/>`).join('')).join('');
+ const ranks=side=>{
+  const forward=side===(attacking?-1:1),rush=forward&&b.tactic==='charge',wall=forward&&b.tactic==='cover';
+  const files=wall?9:7,spacing=wall?11:14;
+  return Array.from({length:3},(_,r)=>Array.from({length:files},(_,i)=>{
+   const offset=i-(files-1)/2;
+   const x=side*(48+r*(wall?10:13)+(rush?Math.abs(offset)*9:0)),y=offset*spacing;
+   return `<rect x="${x-4}" y="${y-5}" width="8" height="10" rx="2"/>`+
+    (r===0&&wall?`<path stroke="#ffe29a" stroke-width="3" d="M${x-side*6} ${y-5}v10"/>`:'');
+  }).join('')).join('');
+ };
  const units=own.units||[{id:own.id,men:own.men,loss}];
  const dialog=showDialog(place+' · '+(won?say('胜利','Victory'):say('失利','Defeat')),`
   <div class="report-meta">${date(b.month,b.year,lang)} · ${attacking?say('进攻','Attacking'):say('防守','Defending')} · ${esc(terrainName(b.terrain)||b.terrain)} · ${say('工事','Fort')} ${b.fort}</div>
