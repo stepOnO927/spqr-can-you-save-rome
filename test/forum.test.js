@@ -34,7 +34,27 @@ test('hard defenders adapt to recent repeated charges but forget old tactics',()
 import {publicPathname} from '../server.mjs';
 
 test('serve the campaign key art but keep developer screenshots private',()=>{
+ assert.equal(publicPathname('/roma-ranks.jpg'),'/roma-ranks.jpg');
  assert.equal(publicPathname('/roma-dusk.jpg'),'/roma-dusk.jpg');
  assert.equal(publicPathname('/docs/screens/home.jpg'),null);
  assert.equal(publicPathname('/another-image.jpg'),null);
+});
+
+import {hemJoint} from '../dusk.js';
+
+test('cape joints rotate with a delayed gust without stretching the fabric',()=>{
+ for(const side of [-1,1]){
+  const length=(side<0?590:494)/8;
+  for(let time=0;time<20;time+=.125){
+   let lift=0;
+   for(let i=0;i<8;i++){
+    const segment=hemJoint(side,i,time);
+    assert.ok(Math.abs(Math.hypot(...segment)-length)<1e-8);
+    lift+=segment[1];
+   }
+   assert.ok(Math.abs(lift)<55);
+  }
+  assert.notDeepEqual(hemJoint(side,0,1),hemJoint(side,6,1));
+  assert.notDeepEqual(hemJoint(side,0,1),hemJoint(side,0,2));
+ }
 });

@@ -18,7 +18,7 @@ export function publicPathname(requestUrl){
   const parts=pathname.split('/').slice(1);
   if(parts.some(part=>!part||part==='.'||part==='..'||part.startsWith('.')||/[\\\0]/.test(part)))return null;
   const relative=parts.join('/');
-  if(publicDocuments.has(relative)||publicBundles.has(relative)||['index.html','inspector.html','release.json','roma-dusk.jpg'].includes(relative))return pathname;
+  if(publicDocuments.has(relative)||publicBundles.has(relative)||['index.html','inspector.html','release.json','roma-dusk.jpg','roma-ranks.jpg'].includes(relative))return pathname;
   if(parts.length===1&&publicModule(parts[0]))return pathname;
   if(parts.length===2&&['han','map-lab'].includes(parts[0])&&(parts[1]==='index.html'||publicModule(parts[1])))return pathname;
   if(parts.length===3&&parts[0]==='assets'&&parts[1]==='portraits'&&/^[a-z0-9-]+-(?:64|128)\.jpg$/.test(parts[2]))return pathname;

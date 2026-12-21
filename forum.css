@@ -2,10 +2,17 @@
  display:block;position:fixed;inset:0;padding:0;overflow:hidden;isolation:isolate;
  background:linear-gradient(90deg,#090907df,#0e0a06a6 27%,transparent 63%),linear-gradient(0deg,#090706cc,transparent 26%),#14100d url(./roma-dusk.jpg) 65% center/cover no-repeat
 }
-.dusk:after{content:"";position:absolute;inset:14px;pointer-events:none;border:1px solid #e3c18159;box-shadow:inset 0 0 0 4px #100c081f,0 0 0 4px #100c082f}
+/* The two focal planes overlap, so the blur fades away before the face. */
+.living-rome,.dusk:before,.dusk:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.living-rome{z-index:-2}
+.dusk:before,.dusk:after{content:"";z-index:-1}
+.dusk:before{backdrop-filter:blur(9px);mask-image:linear-gradient(90deg,#000 0%,#000d 20%,#0005 36%,transparent 52%)}
+.dusk:after{background:linear-gradient(90deg,#0a0705c4,#120b0680 34%,transparent 63%),linear-gradient(0deg,#0b060663,transparent 27%);backdrop-filter:blur(2.8px);mask-image:linear-gradient(90deg,#000 26%,#000b 42%,transparent 61%)}
+.creator-credit{display:flex;align-items:baseline;gap:14px;justify-content:center;color:#d4bb94;padding:14px 2px 10px;font:12px var(--iv-ui)}
+.creator-credit strong{font:italic 600 21px/1.2 Georgia,serif;letter-spacing:.035em;color:#ffe2a3}
 :root .dusk .setup-panel.capitol{display:flex;position:relative;z-index:1;max-height:none;inset:auto;margin:0;width:100%;height:100%;padding:clamp(26px,5vh,72px) 0;align-items:flex-start;flex-direction:column;border:0;box-shadow:none;outline:none;background:none;overflow:auto;transform:none;animation:none}
 .capitol>.eyebrow,.capitol>p,.capitol>h2{position:absolute!important;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
-:root .capitol #setup-language{top:30px;right:32px;background:#110f0cd9;color:#ffe6ae}
+:root .capitol #setup-language{top:30px;right:32px;background:#110f0c73;color:#ffe6ae}
 .title-stack{width:clamp(364px,32vw,510px);margin:auto 0 auto 8%;text-align:center;flex:none;color:#f7e9cb;text-shadow:0 2px 5px #000;--gold:#e6c587}
 .title-stack .era{display:flex;align-items:center;justify-content:center;gap:16px;color:var(--gold);font:600 12px Georgia,serif;letter-spacing:.34em}
 .era i{display:inline-block;width:7px;height:7px;background:#e7c488;transform:rotate(45deg);box-shadow:0 0 0 3px #1d130e,0 0 0 4px #c1a269}
@@ -14,28 +21,28 @@
 .motto:before,.motto:after{content:"";height:1px;background:#e4ba757a;flex:1}
 .title-stack .settings-row,.archive-row{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;align-items:end}
 :root .capitol .title-stack label{margin:0;text-align:left;min-width:0;color:#ebd6ab;font:600 12px/1.5 var(--iv-ui)}
-:root .capitol .title-stack select{min-width:0;min-height:42px;display:block;border:1px solid #dbbb7d70;background:#15120ee6;color:#ffefcd;text-overflow:ellipsis;margin:4px 0 0;font-size:14px}
+:root .capitol .title-stack select{min-width:0;min-height:42px;display:block;border:0;border-bottom:1px solid #dbbb7d70;background:#130f0966;color:#ffefcd;text-overflow:ellipsis;margin:4px 0 0;font-size:14px}
 :root .capitol .start-row button{display:block;width:100%;border-radius:1px;box-sizing:border-box;cursor:pointer}
 :root .capitol .start-row #start-campaign,:root .capitol .resume-game{min-height:52px;letter-spacing:.18em;font:700 18px var(--iv-display);color:#fff1c9;background:linear-gradient(100deg,#621812,#a53721 54%,#65150e);border:1px solid #d2a965;box-shadow:inset 0 0 0 3px #400c0a,inset 0 0 0 4px #cc9c645c,0 6px 17px #0008;margin:16px 0 10px;text-shadow:0 1px 2px #3d0803}
 :root .capitol .start-row #start-campaign:hover,:root .capitol .resume-game:hover{filter:brightness(1.25)}
 :root .capitol .resume-game{font:600 14px var(--iv-ui);letter-spacing:.02em;background:linear-gradient(90deg,#3d2915,#745431,#3d2915);margin-bottom:-6px}
-:root .capitol #quick-start{margin:0 0 16px;padding:9px 4px;border:0;background:#100d09a8;color:#f1d293;text-align:center}
+:root .capitol #quick-start{margin:0 0 16px;padding:9px 4px;border:0;background:transparent;color:#f1d293;text-align:center}
 :root .capitol #quick-start small{display:block;color:#c9baa2;margin-top:4px}
 :root .capitol #quick-start:hover{background:#3b3021}
 :root .capitol .archive-row{grid-template-columns:1fr auto}
 :root .capitol .setup-saves{display:flex;gap:6px;margin:0}
-:root .capitol .setup-saves button{background:#221b12ed;color:#f0d59e;border:1px solid #b3945b88;min-height:42px;margin:0;white-space:nowrap;padding:0 10px}
-:root .capitol .setup-advanced{text-align:left;background:#17130ee6;padding:10px 14px;border:1px solid #b3945b55;margin-top:12px}
+:root .capitol .setup-saves button{background:#24190d66;color:#f0d59e;border:1px solid #b3945b88;min-height:42px;margin:0;white-space:nowrap;padding:0 10px}
+:root .capitol .setup-advanced{text-align:left;background:linear-gradient(90deg,transparent,#130f0970,transparent);padding:10px 14px;border:0;margin-top:12px}
 :root .capitol .setup-advanced summary{color:#f2d6a0;text-align:center;cursor:pointer}
 :root .capitol .storage-note{color:#ffdb9c;background:#33190f}
-.embers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.embers i{position:absolute;bottom:-10px;border-radius:50%;background:#ffe996;width:3px;height:3px;box-shadow:0 0 7px 2px #e76921;opacity:0;animation:embers 9s linear infinite}
-@keyframes embers{12%,55%{opacity:.7}to{transform:translate(8vw,-54vh);opacity:0}}
-@media(prefers-reduced-motion:reduce){.embers{display:none}}
 @media(max-width:760px) and (orientation:portrait){
  :root .setup-backdrop.dusk{background:linear-gradient(0deg,#0f0b08 12%,#0f0a07d9 48%,transparent 91%),#100c09 url(./roma-dusk.jpg) 78% top/auto 62% no-repeat}
  .title-stack{width:min(420px,86%);margin:clamp(80px,23vh,230px) auto auto}
- .gold-type{font-size:21vw}.motto{font-size:11px;margin-bottom:20px}.dusk:after{inset:7px}
+ .gold-type{font-size:21vw}.motto{font-size:11px;margin-bottom:20px}
+ .living-rome{height:70%;mask-image:linear-gradient(#000 55%,transparent 100%)}
+ .dusk:before{mask-image:linear-gradient(transparent 21%,#0005 37%,#000 66%)}
+ .dusk:after{background:linear-gradient(transparent 10%,#100b08e6 70%,#100b08);mask-image:linear-gradient(transparent 13%,#000b 35%,#000 60%)}
+
  :root .capitol #setup-language{top:16px;right:16px}
  :root .capitol .setup-saves button{font-size:11px;padding:0 6px}
 }
@@ -94,3 +101,8 @@
 .honours small,.past-wars{color:#d7c19a;font-size:12px}
 @keyframes aftershock{from{stroke-width:5;opacity:1}to{stroke-width:1;opacity:.35}}
 @media(prefers-reduced-motion:no-preference){.field-pulse{animation:aftershock 1.5s ease-in-out alternate 3}}
+
+:root .capitol .setup-advanced[open]{background:linear-gradient(90deg,#110d09a6,#110d09dd 14%,#110d09dd 86%,#110d09a6)}
+:root .capitol .title-stack select option{background:#1f170f;color:#ffefcd}
+:root .capitol .title-stack select:hover,:root .capitol .setup-saves button:hover{background:#362615ba}
+:root .capitol .start-row #start-campaign{background:linear-gradient(98deg,#54140897,#9e301dc7 48%,#5d1309a8);box-shadow:inset 0 0 0 3px #3e110955,inset 0 0 0 4px #e4ac5d57,0 0 28px #8e300f24}

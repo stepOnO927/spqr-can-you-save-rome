@@ -1,3 +1,4 @@
+import {stageDusk} from './dusk.js';
 // Keep the original setup controls, validation, transfer and storage handlers.
 export function titleScreen(panel,zh,last){
  const get=q=>panel.querySelector(q),pick=q=>get(q).closest('label');
@@ -25,10 +26,7 @@ export function titleScreen(panel,zh,last){
  main.append(get('.setup-advanced'));
  for(const hint of [get('.setup-feedback'),get('.storage-note')])if(hint)actions.before(hint);
  panel.append(main);
- const sparks=document.createElement('div');
- sparks.className='embers';sparks.setAttribute('aria-hidden','true');
- sparks.innerHTML=Array.from({length:22},(_,i)=>`<i style="left:${28+i*47%72}%;animation-delay:-${i*1.3}s;animation-duration:${7+i%6}s"></i>`).join('');
- panel.parentElement.prepend(sparks);
+ stageDusk(panel.parentElement);
 }
 
 const art=new Set('caesar pompey cleopatra ptolemy orodes artavasdes juba bocchus bogud deiotarus pharnaces antony cicero cato lepidus scipio labienus arsinoe pacorus'.split(' '));
