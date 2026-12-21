@@ -23,6 +23,16 @@ try{
  const download=await promise,report=JSON.parse(await readFile(await download.path(),'utf8'));
  assert.equal(report.schema,'spqr-inspector-v1');
  assert.equal(report.results.length,11);
+ const evidence=Object.fromEntries(report.results.map(row=>[row.id,row.evidence]));
+ assert.equal(evidence.military.outcomes.occupation.sovereign,'chalcis');
+ assert.deepEqual(evidence.military.outcomes.dispatches.map(d=>d.victor),['caesar','senate']);
+ assert.equal(evidence.government.transitions.consuls.length,2);
+ assert.equal(evidence.economy.production.food,2);
+ assert.equal(evidence.economy.production.shipment,'delivered');
+ assert.equal(evidence.han.appointment.office,'dasinong');
+ await page.locator('#language').click();
+ assert.match(await page.locator('#results').textContent(),/粮仓产粮/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('spqr-save-1')),'inspector-must-not-touch-this');
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({categories:report.results.map(x=>({id:x.id,status:x.status})),saveUntouched:true}));
  await context.close();
