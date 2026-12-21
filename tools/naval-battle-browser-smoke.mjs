@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {newGrandGame,moveArmy} from '../engine.js';
+import {newGrandGame,moveArmy,upgradeSave} from '../engine.js';
 import {resolveBattle,orderFleet,advanceNaval,reserveFleet} from '../naval.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -11,7 +11,13 @@ const s=newGrandGame('senate'),own=s.naval.fleets.find(f=>f.id==='senate-adriati
 own.port=null;own.ships={light:2,trireme:2};own.sailors=490;own.tactic='ramming';enemy.port=null;enemy.zone=own.zone;enemy.ships={quinquereme:2,transport:2};enemy.sailors=760;enemy.hull=50;enemy.order={kind:'intercept',target:enemy.zone,path:[]};s.seed=83;
 s.development.senate.slots.military[0]='fleet-coordination';
 s.development.caesar.slots.military[0]='naval-crew-training';
+own.commanderId='pompey';
+own.experience=37;
+s.world.characters.pompey.navalSkills={commander:61};
 resolveBattle(s,own,enemy,own.zone,()=>{});
+own.commanderId=null;
+own.experience=99;
+s.world.characters.pompey.navalSkills.commander=94;
 s.development.senate.slots.military[0]=null;
 const battle=s.naval.reports.find(r=>r.kind==='battle');assert.ok(battle?.maneuver?.[own.id]);
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'}),page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -33,6 +39,24 @@ for(const [lang,expected] of [['en',/Friendly warship maneuver/],['zh',/己方�
  assert.doesNotMatch(text,/\+8%/);
  assert.match(text,lang==='zh'?/战前己方状态.*补给.*士气.*水手.*船况/:/Friendly condition before battle.*Supply.*Morale.*Crew.*Hull/);
  assert.match(text,lang==='zh'?/这些数值不能单独保证胜负/:/no single factor guarantees the result/);
+}
+const combined=upgradeSave(JSON.parse(JSON.stringify(s)));
+const action=combined.naval.reports.find(r=>r.kind==='battle');
+action.coordinated=true;
+action.participants.push('support');
+action.snapshots.support={...action.snapshots[own.id],name:['Support squadron','支援舰队'],commanderId:null,commanderSkill:null,experience:12,hull:88,tactic:'formation',tacticPercent:104};
+action.tactics.support='formation';
+action.damage.support=16;
+action.losses.support={sailors:72,sunk:0};
+action.snapshots[enemy.id].name=['SECRET FLEET','保密舰队'];
+action.snapshots[enemy.id].commanderSkill=97;
+for(const language of ['en','zh']){
+ await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'reports'})},{state:combined,language});
+ const rows=await page.locator('.fleet-action').allInnerTexts();
+ assert.equal(rows.length,2);
+ assert.match(rows[0],language==='zh'?/冲撞.*132%.*船员经验 37.*舰长指挥能力 61/s:/Ram.*132%.*Crew experience 37.*Command skill 61/s);
+ assert.match(rows[1],language==='zh'?/支援舰队.*保持阵型.*104%.*船体损伤: 16%.*88% → 72%/s:/Support squadron.*Keep formation.*104%.*Hull damage: 16%.*88% → 72%/s);
+ assert.doesNotMatch(await page.locator('.naval-content').innerText(),/SECRET FLEET|保密舰队|(?:Command skill|舰长指挥能力) (?:94|97)/);
 }
 const retired=structuredClone(s);retired.naval.fleets=retired.naval.fleets.filter(f=>f.id!==own.id);
 for(const [language,heading] of [['en',/NAVAL BATTLE/],['zh',/海战/]]){

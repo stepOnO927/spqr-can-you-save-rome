@@ -124,6 +124,26 @@ function battleWithdrawalHtml(report,ownIds,zh){
  if(report.winner===report.snapshots?.[ownIds[0]]?.owner&&Object.keys(report.withdrawals||{}).length)return `<p>${zh?'敌方幸存舰队已脱离战斗；目的港未获证实。':'Surviving enemy fleets broke off combat; their destination is unconfirmed.'}</p>`;
  return '';
 }
+// Percent damage is relative to each fleet's own hull rating. Only
+// casualties and counts of ships can be added across the whole command.
+function fleetActionHtml(report,id,zh){
+ const fleet=report.snapshots?.[id],loss=report.losses?.[id];
+ const tactic=(typeof report.tactics==='object'?report.tactics?.[id]:report.tactics)||fleet?.tactic;
+ const condition=[];
+ if(report.coordinated&&fleet?.ships){
+  const classes=Object.entries(fleet.ships).filter(([type,count])=>SHIPS[type]&&count>0);
+  if(classes.length)condition.push(classes.map(([type,count])=>esc(n(SHIPS[type].name,zh))+' ×'+quantity(count)).join(' · '));
+ }
+ if(Number.isFinite(fleet?.experience))condition.push((zh?'船员经验 ':'Crew experience ')+quantity(fleet.experience));
+ if(Number.isFinite(fleet?.commanderSkill))condition.push((zh?'舰长指挥能力 ':'Command skill ')+quantity(fleet.commanderSkill));
+ if(fleet?.coastalFort)condition.push(zh?'岸防支援 +4 基础战力':'Coastal fort +4 base power');
+ if(fleet?.reserve)condition.push(zh?'封存或整备中，战力为正常的40%':'In reserve or mobilizing, 40% of normal combat readiness');
+ const damage=report.damage?.[id];
+ const hull=Number.isFinite(damage)?quantity(damage)+'%'+(Number.isFinite(fleet?.hull)?' ('+quantity(fleet.hull)+'% → '+quantity(Math.max(0,fleet.hull-damage))+'%)':''):'—';
+ const factor=Number.isFinite(fleet?.tacticPercent)?' ('+(zh?'战力系数 ':'power factor ')+quantity(fleet.tacticPercent)+'%)':'';
+ const command=fleet?.commanderId?esc(n(CHARACTER_CATALOG[fleet.commanderId]?.name,zh)):fleet?(zh?'未任命':'Unassigned'):'—';
+ return `<section class="fleet-action"><strong>${esc(n(fleet?.name,zh))||'—'}</strong><p>${zh?'舰长':'Commander'}: ${command} · ${zh?'战术':'Tactic'}: ${esc(n(NAVAL_TACTICS[tactic]?.name,zh))||'—'}${factor}</p>${condition.length?'<p>'+condition.join(' · ')+'</p>':''}<p>${zh?'船体损伤':'Hull damage'}: ${hull} · ${zh?'己方水手伤亡':'Friendly sailor casualties'}: ${quantity(loss?.sailors)} · ${zh?'沉船':'Ships sunk'}: ${quantity(loss?.sunk)}</p></section>`;
+}
 function battleFleetHtml(report,ownIds,zh){
  const fleets=ownIds.map(id=>report.snapshots?.[id]).filter(Boolean);
  const names=fleets.map(f=>esc(n(f.name,zh))).join(' · ')||'—';
@@ -135,7 +155,7 @@ function battleFleetHtml(report,ownIds,zh){
   const label=fleets.length>1?`${esc(n(f.name,zh))}: `:'';
   return `${label}${zh?'补给':'Supply'} ${quantity(f.supply)}% · ${zh?'士气':'Morale'} ${quantity(f.morale)} · ${zh?'水手':'Crew'} ${quantity(f.sailors)}/${quantity(required)} · ${zh?'船况':'Hull'} ${quantity(f.hull)}%`;
  }).join('<br>');
- return `<p>${names} · ${ships}</p><p>${zh?'舰长':'Commander'}: ${commanders||'—'}</p>${readiness?`<p>${zh?'战前己方状态':'Friendly condition before battle'}: ${readiness}. ${zh?'补给、士气、水手配备及船况都会影响战力；这些数值不能单独保证胜负。':'Supply, morale, crew and hull condition affect fighting strength; no single factor guarantees the result.'}</p>`:''}`;
+ return `<p>${names} · ${ships}</p>${readiness?`<p>${zh?'战前己方状态':'Friendly condition before battle'}: ${readiness}. ${zh?'补给、士气、水手配备及船况都会影响战力；这些数值不能单独保证胜负。':'Supply, morale, crew and hull condition affect fighting strength; no single factor guarantees the result.'}</p>`:''}`;
 }
 function transportDisruptionHtml(s,report,ownIds,zh){
  return ownIds.map(id=>report.transportDisruptions?.[id]).filter(Boolean).map(outcome=>{
@@ -296,8 +316,9 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
    if(r.kind==='harbor-lost')return `<article class="naval-card"><h3>${zh?'舰队失去港口':'FLEET LOST HARBOR'} · ${campaignDate(r.year,r.month,zh)}</h3><p>${esc(n(r.fleetName,zh))} · ${esc(siteName(s,r.port,zh))}. ${zh?`每月维护费从${quantity(r.oldUpkeep)}¤变为${quantity(r.upkeep)}¤。如有可达友港，可下令返航，抵港后封存。`:`Monthly upkeep changed from ${quantity(r.oldUpkeep)}¤ to ${quantity(r.upkeep)}¤. If a friendly harbor is reachable, order a return and lay up after docking.`}</p></article>`;
    if(r.kind!=='battle')return `<article class="naval-card"><h3>${esc(n(({ 'pirate-raid':['Pirate raid','海盗袭击'],'trade-raid':['Trade raid','商路袭扰'],'trade-incident':['Neutral cargo incident','中立货物外交事件'],'pirate-clash':['Pirate clash','海盗交战'],scandal:['Diplomatic scandal','外交丑闻'],storm:['Storm damage','风暴损伤'],mutiny:['Naval mutiny','海军哗变'],'supply-delivery':['Army supplies delivered','陆军补给抵港'],'supply-blocked':['Supply convoy blocked','补给船受阻'],'supply-loss':['Supply cargo lost','补给货物损失'],'supply-return':['Supply cargo returned','补给货物返航'],'wagon-delivery':['Wagon supplies delivered','粮车补给送达'],'wagon-loss':['Wagon supplies lost','粮车补给损失']})[r.kind]||[r.kind,r.kind],zh))} · ${campaignDate(r.year,r.month,zh)}</h3><p>${esc(n(zone(r.zone)?.name,zh))}${r.port?` · ${esc(siteName(s,r.port,zh))}`:''}${r.to?` → ${esc(siteName(s,r.to,zh))}`:''}${r.cargo!=null?` · ${zh?'粮食':'Food'} ${quantity(r.cargo)}`:''}${['trade-raid','pirate-raid','trade-incident'].includes(r.kind)?` · ${zh?'夺得货物':'Cargo seized'} ${quantity(r.captured)} ${esc(n(goods[r.good]||[r.good,r.good],zh))}`:''}${r.recovered?` · ${zh?'收回货物':'Cargo recovered'} ${quantity(r.recovered.amount)} ${esc(n(goods[r.recovered.good]||[r.recovered.good,r.recovered.good],zh))}`:''}</p>${pirateClashHtml(r,zh)}${r.transportDisruptions?transportDisruptionHtml(s,r,Object.keys(r.transportDisruptions).filter(id=>own.some(f=>f.id===id)),zh):''}</article>`;
    const factors=r.factors?.[s.player];
-   const ownIds=ownBattleIds(r,s.player,own),snapshot=ownIds.map(id=>r.snapshots?.[id]).find(Boolean),ownLoss=ownIds.reduce((v,id)=>v+(r.losses[id]?.sailors||0),0),ownShips=ownIds.reduce((v,id)=>v+(r.losses[id]?.sunk||0),0);
-   return `<article class="naval-card"><h3>${r.coordinated?(zh?'协同海战':'COORDINATED NAVAL BATTLE'):(zh?'海战':'NAVAL BATTLE')} · ${campaignDate(r.year,r.month,zh)}</h3><p>${esc(n(zone(r.zone)?.name,zh))} · ${r.winner===s.player?(zh?'己方获胜':'Friendly victory'):(zh?'己方失利':'Friendly defeat')}</p>${battleFleetHtml(r,ownIds,zh)}<p>${zh?'己方水手伤亡':'Friendly sailor casualties'}: ${ownLoss} · ${zh?'沉船':'Ships sunk'}: ${ownShips} · ${zh?'船体损伤':'Hull damage'}: ${ownIds.reduce((v,id)=>v+(r.damage?.[id]||0),0)}%</p><p>${zh?'战术':'Tactic'}: ${esc(n(NAVAL_TACTICS[(typeof r.tactics==='object'?r.tactics?.[ownIds[0]]:r.tactics)||snapshot?.tactic]?.name,zh))} · ${factors?(zh?'己方天气系数':'Friendly weather factor')+': '+factors.weather+'% · '+(zh?'己方随机系数':'Friendly chance factor')+': '+factors.chance+'%':(zh?'原始天气记录':'Recorded weather')+': '+r.weather+'%'} · ${r.captured>0?(r.winner===s.player?(zh?'俘获敌舰':'Enemy ships captured'):(zh?'己舰被俘':'Friendly ships captured')):(zh?'俘获舰船':'Ships captured')}: ${r.captured||0}</p>${battleFactorsHtml(r,ownIds,zh)}${battleWithdrawalHtml(r,ownIds,zh)}${transportDisruptionHtml(s,r,ownIds,zh)}${snapshot?.reserve?`<p>${zh?'己方舰队遭遇袭击时仍处于封存或整备状态，战力只有正常水平的40%。':'Our fleet was still in reserve or mobilizing when attacked, with only 40% of normal combat readiness.'}</p>`:''}${r.capturedCommander?.owner===s.player?`<p>${zh?'己方舰长被俘，可在舰队页赎回。':'Our fleet commander was captured. Ransom is available on the Fleets tab.'}</p>`:r.capturedCommander?.holder===s.player?`<p>${zh?'敌方舰长被俘。':'An enemy fleet commander was captured.'}</p>`:''}${enemyLossHtml(r,s.player,zh)}</article>`;
+   const ownIds=ownBattleIds(r,s.player,own),total=field=>ownIds.every(id=>Number.isFinite(r.losses?.[id]?.[field]))?ownIds.reduce((v,id)=>v+r.losses[id][field],0):'—';
+   const ownLoss=total('sailors'),ownShips=total('sunk');
+   return `<article class="naval-card"><h3>${r.coordinated?(zh?'协同海战':'COORDINATED NAVAL BATTLE'):(zh?'海战':'NAVAL BATTLE')} · ${campaignDate(r.year,r.month,zh)}</h3><p>${esc(n(zone(r.zone)?.name,zh))} · ${r.winner===s.player?(zh?'己方获胜':'Friendly victory'):(zh?'己方失利':'Friendly defeat')}</p>${battleFleetHtml(r,ownIds,zh)}${ownIds.map(id=>fleetActionHtml(r,id,zh)).join('')}${ownIds.length>1?`<p>${zh?'己方合计':'Friendly total'} · ${zh?'己方水手伤亡':'Friendly sailor casualties'}: ${ownLoss} · ${zh?'沉船':'Ships sunk'}: ${ownShips}</p>`:''}<p>${factors?(zh?'己方天气系数':'Friendly weather factor')+': '+factors.weather+'% · '+(zh?'己方随机系数':'Friendly chance factor')+': '+factors.chance+'%':(zh?'原始天气记录':'Recorded weather')+': '+r.weather+'%'} · ${r.captured>0?(r.winner===s.player?(zh?'俘获敌舰':'Enemy ships captured'):(zh?'己舰被俘':'Friendly ships captured')):(zh?'俘获舰船':'Ships captured')}: ${r.captured||0}</p>${battleFactorsHtml(r,ownIds,zh)}${battleWithdrawalHtml(r,ownIds,zh)}${transportDisruptionHtml(s,r,ownIds,zh)}${r.capturedCommander?.owner===s.player?`<p>${zh?'己方舰长被俘，可在舰队页赎回。':'Our fleet commander was captured. Ransom is available on the Fleets tab.'}</p>`:r.capturedCommander?.holder===s.player?`<p>${zh?'敌方舰长被俘。':'An enemy fleet commander was captured.'}</p>`:''}${enemyLossHtml(r,s.player,zh)}</article>`;
   }).join('')||`<p>${zh?'尚无海上报告。':'No naval reports yet.'}</p>`;
  }
  if(selected==='intelligence'){

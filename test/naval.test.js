@@ -2890,6 +2890,23 @@ test('two AI fleets coordinate against one larger reported fleet and fight toget
  assert.deepEqual(factors.map(side=>side.weather).sort(),[100,battles[0].weather].sort());
  for(const id of battles[0].participants)assert.ok(Number.isFinite(battles[0].snapshots[id].policyPower));
  assert.equal(battles[0].coordinated,true);
+ for(const id of battles[0].participants){
+  const before=battles[0].snapshots[id];
+  assert.ok(Number.isFinite(before.experience));
+  assert.ok(before.tacticPercent>0);
+ }
+ const reviewed=upgradeSave(JSON.parse(JSON.stringify(restored)));
+ reviewed.player='senate';
+ for(const lang of ['en','zh']){
+  const content={innerHTML:''},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};
+  renderNavalPanel({state:reviewed,lang,root,section:'reports'});
+  const rows=content.innerHTML.match(/<section class="fleet-action">.*?<\/section>/g);
+  assert.equal(rows.length,2);
+  for(const [i,id] of battles[0].participants.filter(id=>id!==enemy.id).entries()){
+   const damage=battles[0].damage[id],hull=battles[0].snapshots[id].hull;
+   assert.ok(rows[i].includes(damage+'% ('+hull+'% → '+(hull-damage)+'%)'));
+  }
+ }
  assert.deepEqual(new Set(battles[0].participants),new Set([first.id,second.id,enemy.id]));
  for(const id of [first.id,second.id,enemy.id])assert.ok(battles[0].losses[id]&&battles[0].snapshots[id]);
  for(const id of battles[0].participants.filter(id=>battles[0].snapshots[id].owner!==battles[0].winner)){

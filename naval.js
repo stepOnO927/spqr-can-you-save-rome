@@ -831,7 +831,11 @@ function captureNavalCommander(s,loser,winner){
  loser.commanderId=null;s.naval.captives.push({characterId:id,owner:loser.owner,holder:winner.owner,status:'held',year:s.year,month:s.month});
  return {characterId:id,owner:loser.owner,holder:winner.owner};
 }
-const battleSnapshot=(s,f,tactics)=>({owner:f.owner,policyPower:activeEffects(s,f.owner).navalPower||0,name:[...f.name],commanderId:f.commanderId,ships:{...f.ships},sailors:f.sailors,morale:f.morale,hull:f.hull,supply:f.supply,reserve:!!f.reserve,tactic:tactics[f.id],coastalFort:!!s.regions.find(r=>r.id===f.port&&r.owner===f.owner)?.buildings?.includes('coastal-fort')});
+const battleSnapshot=(s,f,tactics)=>({
+ experience:f.experience,
+ commanderSkill:s.world?.characters?.[f.commanderId]?navalCommanderAptitude(s.world.characters[f.commanderId]):null,
+ tacticPercent:Math.round(tacticPower(f,tactics[f.id])*100),
+ owner:f.owner,policyPower:activeEffects(s,f.owner).navalPower||0,name:[...f.name],commanderId:f.commanderId,ships:{...f.ships},sailors:f.sailors,morale:f.morale,hull:f.hull,supply:f.supply,reserve:!!f.reserve,tactic:tactics[f.id],coastalFort:!!s.regions.find(r=>r.id===f.port&&r.owner===f.owner)?.buildings?.includes('coastal-fort')});
 // Weather affects the first side only. Store both perspectives before fleets
 // disperse so later changes of command or policy cannot rewrite the account.
 function battleDecision(s,pa,pb,first,second){

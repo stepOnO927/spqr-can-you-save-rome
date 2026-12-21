@@ -48,7 +48,7 @@ import {availableCommanders,appointCommander,releaseCommander} from '../command-
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements,latestRecon} from '../reconnaissance.js?v=20261213a';
 import {readCurrentCampaign,writeCurrentCampaign} from '../current-campaign.js?v=20261213';
 import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText} from '../recon-ui.js?v=20261213c';
-import {renderNavalPanel} from './naval-ui.js?v=20261213a';
+import {renderNavalPanel} from './naval-ui.js?v=20261222a';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=20261213';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=20261213';
 import tradeCorridors from '../trade-corridors.js?v=20261213';

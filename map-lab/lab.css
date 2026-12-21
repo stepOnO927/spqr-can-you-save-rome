@@ -247,3 +247,6 @@ body.grand-campaign.atlas-focus .grand-site:is(:hover,:focus-visible):before{con
 
 /* Offset the river lettering from its georeferenced point on the water. */
 .physical-label-river:is([data-physical-label="loire"],[data-physical-label="allier"]){translate:-64% 0}
+
+.naval-card .fleet-action{border-inline-start:2px solid #b89a61;background:#b89a6110;padding:8px 10px;margin:8px 0;overflow-wrap:anywhere}
+.naval-card .fleet-action p{margin:4px 0}

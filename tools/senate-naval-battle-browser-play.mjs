@@ -68,15 +68,23 @@ try{
    const report=await page.locator('.naval-content').innerText();
    assert.match(report,/NAVAL BATTLE|COORDINATED NAVAL BATTLE/);
    assert.match(report,/Friendly sailor casualties/);
+   assert.match(report,/power factor.*Crew experience.*Hull damage: .*% → .*%/s);
    assert.match(report,/sailing back to a friendly harbor/);
    await page.screenshot({path:resolve(output,'naval-battle-en.png')});
    await page.locator('#language').click();
    assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
    assert.match(await page.locator('.naval-content').innerText(),/海战|协同海战/);
    assert.match(await page.locator('.naval-content').innerText(),/返往友方港口/);
+   assert.match(await page.locator('.fleet-action').first().innerText(),/战力系数.*船员经验.*船体损伤: .*% → .*%/s);
    await page.screenshot({path:resolve(output,'naval-battle-zh.png')});
    await page.setViewportSize({width:390,height:844});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'the mobile battle report must fit the screen width');
+   const damageLine=page.locator('.fleet-action p').filter({hasText:'船体损伤'}).first();
+   await damageLine.scrollIntoViewIfNeeded();
+   assert.ok(await damageLine.evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    return box.left>=0&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1&&el.contains(document.elementFromPoint(box.left+8,box.top+6));
+   }),'a player can scroll to the friendly hull damage without obstruction');
    await page.screenshot({path:resolve(output,'naval-battle-zh-mobile.png')});
    await page.setViewportSize({width:1440,height:900});
    await page.locator('#language').click();
