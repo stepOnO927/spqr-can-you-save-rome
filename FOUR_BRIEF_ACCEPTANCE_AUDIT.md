@@ -1,5 +1,15 @@
 # Four-brief expansion acceptance audit
 
+## Joint frontier settlements
+
+Territorium §§11, 16–17, March to the East §§3, 11 and World of Kings §§47–49. A belligerent can propose a single peace restoring multiple held frontier theaters to their distinct legal claimants. The offer must leave the proposer a seat. The enemy and each claimant receive the entire list, with one courier and a two-treasury charge per recipient. These are game rules. A claimant can refuse even when it stands to regain land.
+
+The government and Map Lab panels share the quote, selection, confirmation and reply controls. A recipient cannot see the draft in the panel before delivery. The proposer cannot see sealed decisions. Every acceptance has to return. A changed war, court, legal title or control invalidates the package. Even a same-month recapture invalidates newly dispatched terms. Old single-theater saves without control revisions retain their earlier checks. Armies do not teleport. Direct village control is reconciled without a harvest. Sponsored settlements and foreign occupations are not awarded as part of a theater transfer.
+
+The [rule cases](test/frontier-settlement.test.js) check ratification, a fourth court's veto, a common claimant, lost responses, funding, AI initiative, late succession and saved references. The [browser exercise](tools/three-court-settlement-smoke.mjs) uses alternate-history setups. These are controlled examples of restitution. They do not establish how often several disputed claims arise naturally, or enable unrestricted exchanges of territory.
+
+This branch integrates the estate contracts, wage and fatigue choices from main at 54568d638f813a69eb976a54a289f46ad6c734e9 with the earlier map, expedition and settlement changes. The Pages package audit also checks for the estate and play-surface dependencies.
+
 ## Blocked land convoys and village rations
 
 The seeded Senate campaign with the eastern world enabled exposed a stale Upper Egypt village controller in month 106. A claimant command had won and been folded into Egypt after the village economy ran. Retiring a command now settles village control before removing the faction, without a second production tick. A foreign occupier retains actual control and does not acquire legal sovereignty. The save upgrade repairs missing claimant controllers only after a recorded settlement or conclusion. Merged armies retain paid cargo under their successor. Defectors retain supplies on hand but cannot redirect the previous court's in-transit cargo. See [civil war regression tests](test/civil-war.test.js).

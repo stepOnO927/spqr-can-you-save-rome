@@ -254,6 +254,15 @@ function changeVillageControl(state, entity, controller) {
   village.localIssue = 'occupation';
 }
 
+// A treaty settles the host's directly administered farms on ratification.
+// Client settlements and third-party occupations require separate authority.
+export function restoreHostVillages(state, region, formerHost) {
+  for (const entity of region.localEntities || []) {
+    if (entity.type !== 'village' || !entity.village || entity.sponsor || entity.controller !== formerHost) continue;
+    changeVillageControl(state, entity, region.owner);
+  }
+}
+
 // A temporary command may disappear after this month's village tick.
 // Settle its holdings now, without another harvest or a second project tick.
 export function retireVillageCommand(state, retired, successor) {

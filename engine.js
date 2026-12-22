@@ -40,7 +40,7 @@ import {advanceBattlePlans,aiBattlePlans,exposedFronts,planControlled} from './b
 import {shareAiOperation} from './operation-intelligence.js?v=world-main-merge-1';
 import {advanceJointOperations,proposeAiJointOperation,hasJointCommitment,jointReservedArmies,jointReservedObjectives} from './joint-operations.js?v=world-main-merge-1';
 import {makePeaceTerms,peaceOfferRegions,peaceConcessionCredit,canSettlePeaceTerms,applyPeaceTransfer,peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
-import {advanceRestitutions,syncRestitutionLetters,proposeRestitutionsAI} from './three-court-settlement.js';
+import {advanceRestitutions,syncRestitutionLetters,proposeRestitutionsAI,validRestitutionConferences,lapseChangedRestitutions} from './three-court-settlement.js';
 export {restitutionOptions,proposeRestitution,answerRestitution} from './three-court-settlement.js';
 // IMPERIUM systems are on by default. A scenario or an isolated legacy test may set
 // world.imperium.enabled=false to run the pre-expansion AI unchanged.
@@ -272,6 +272,7 @@ export function upgradeSave(s){
   recoverShipmentSequence(s.markets,'shipment:');
   initializeAiSocialGatherings(s);
   if(!validCouncilVisits(s))throw new Error('Invalid local council visit');
+  if(!validRestitutionConferences(s))throw new Error('Invalid territorial conference');
   if(!validPublicWorksTeams(s))throw new Error('Invalid public works team');
   for(const a of s.armies){
     if(!validLandSupplyCargo(s,a))throw new Error('Invalid land supply cargo');
@@ -1793,6 +1794,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   }
   advanceMarketDiplomacy(s,{autoplayPlayer});advanceMarketAI(s,{autoplayPlayer});observeDiplomacy(s);observeLocalLeagues(s,s.player);
   reconcileCityHinterlands(s);
+  lapseChangedRestitutions(s);
   warLetters(s,warsBefore);
   advanceRomanDefeat(s);if(!s.defeat){advanceRomanVictory(s);advancePeacefulSettlement(s)}
   advanceHanWorld(s);
