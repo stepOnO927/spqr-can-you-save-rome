@@ -24,7 +24,12 @@ try{
   const s=newGrandGame('senate');
   s.wars=[];
   s.month=2;
-  s.factions.parthia.treasury=50;
+  const recovered=process.env.SPQR_RECOVERED==='1';
+  s.factions.parthia.treasury=recovered?60:50;
+  if(recovered){
+    const home=s.regions.find(r=>r.id==='parthia');
+    home.tax+=400/home.loyalty;
+  }
   const d=s.development.parthia;
   if(!d.knownMaterial.includes('craft-workshops'))d.knownMaterial.push('craft-workshops');
   await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
@@ -47,7 +52,7 @@ try{
   assert.ok(last.regions.find(r=>r.id===site.id).buildings.includes('workshop'));
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
-  console.log({lang,width,site:site.id,month:last.month});
+  console.log({lang,width,recovered,site:site.id,month:last.month});
   // Replay the same quiet harbor and a known piracy emergency in the same client.
   for(const pressure of [0,38]){
     const coast=newGrandGame('parthia');

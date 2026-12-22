@@ -9,14 +9,15 @@ const duration=Number(process.env.SPQR_MONTHS||120);
 assert.ok(Number.isInteger(duration)&&duration>(fork?48:0));
 const oldNavy=process.argv.includes('--old-navy');
 const beforeWatch=process.argv.includes('--before-watch');
-if([baseline,oldNavy,beforeWatch].filter(Boolean).length>1)throw Error('Choose one historical version');
-if(baseline||oldNavy||beforeWatch){
+const beforeInvestment=process.argv.includes('--before-investment');
+if([baseline,oldNavy,beforeWatch,beforeInvestment].filter(Boolean).length>1)throw Error('Choose one historical version');
+if(baseline||oldNavy||beforeWatch||beforeInvestment){
  if(baseline&&fork)throw Error('Choose either --baseline or --fork');
  mkdirSync('outputs',{recursive:true});
  // Keep old construction runs reproducible when naval policy changes.
  const sources=new Map();
- for(const file of baseline?['engine.js','naval.js']:['naval.js']){
-  const revision=baseline?'5138a8f2':beforeWatch?'65aedefa':'bab37d6d';
+ for(const file of baseline||beforeInvestment?['engine.js','naval.js']:['naval.js']){
+  const revision=beforeInvestment?'abb04ced':baseline?'5138a8f2':beforeWatch?'65aedefa':'bab37d6d';
   const source=execFileSync('git',['show',revision+':'+file],{encoding:'utf8',maxBuffer:4*1024*1024});
   sources.set(new URL('../'+file,import.meta.url).href,source);
  }

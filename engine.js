@@ -1031,10 +1031,13 @@ export function aiTurn(s,owner){
       // that consumes its last monthly surplus requires a substantial reserve.
       return monthlyNet>=1||f.treasury-plan.cost>=80-120*monthlyNet;
     };
-    // If a quarter of surplus cannot pay for one ordinary workshop,
-    // prioritize a known workshop below the ordinary infrastructure threshold.
+    // Keep investing between emergency funding and the general construction
+    // threshold. A recovering court retains the ordinary buffer plus one
+    // replacement project, and waits for the current workshop to finish.
     const workshopType=BUILDINGS.find(b=>b.id==='workshop');
-    const workshopGap=s.grandMap&&!atWar&&f.treasury<=120&&budget.projectedNet*workshopType.months<workshopType.cost&&d.materials.timber>=workshopType.materials.timber&&budget.foodNet>=0&&f.food>=35&&
+    const slowRecovery=budget.projectedNet*workshopType.months<workshopType.cost;
+    const workshopReserve=24+(slowRecovery?0:workshopType.cost);
+    const workshopGap=s.grandMap&&!atWar&&f.treasury<=120&&d.materials.timber>=workshopType.materials.timber&&budget.foodNet>=0&&f.food>=35&&
       !owned.some(r=>r.construction?.buildingId==='workshop')&&owned.some(r=>!r.construction&&!r.buildings.includes('workshop')&&workshopType.terrain.includes(r.terrain));
     const fundedFirstIdea=s.grandMap&&!atWar&&d.knownIdeas.length===0&&d.knownMaterial.length>=8&&budget.projectedNet>=2&&f.treasury>40+civilianReserve;
     if(!d.research&&(f.treasury>55+civilianReserve||fundedFirstIdea)&&s.month%4===0){
@@ -1102,7 +1105,7 @@ export function aiTurn(s,owner){
       .sort((a,b)=>(b.b.effects.food||0)-(a.b.effects.food||0)||adjacent(b.site.id,s).filter(link=>region(s,link.to)?.owner===owner).length-adjacent(a.site.id,s).filter(link=>region(s,link.to)?.owner===owner).length):[];
     const foodProject=foodProjects.find(project=>f.treasury>=project.check.cost+(atWar?Math.max(24,6*Math.max(0,-budget.projectedNet)):12));
     const workshop=!atWar&&(budget.projectedNet<=1||workshopGap)&&workshopSlots<WORKSHOP_FULL_RETURN_LIMIT&&d.knownMaterial.includes('craft-workshops')&&f.treasury>=42
-      ?owned.map(site=>({site,check:constructionCheck(s,owner,site.id,'workshop')})).find(project=>project.check.ok&&f.treasury>=project.check.cost+24):null;
+      ?owned.map(site=>({site,check:constructionCheck(s,owner,site.id,'workshop')})).find(project=>project.check.ok&&f.treasury>=project.check.cost+workshopReserve):null;
     if(foodProject)startConstruction(s,owner,foodProject.site.id,foodProject.b.id);
     else if(workshop)startConstruction(s,owner,workshop.site.id,'workshop');
     else if(!foodProjects.length&&!(foodPressure&&['water-control','grain-processing'].includes(d.research?.id))&&f.treasury>120+infrastructureReserve){

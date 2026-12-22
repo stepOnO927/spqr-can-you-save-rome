@@ -41,3 +41,21 @@ for(const [reason,change] of Object.entries({
   aiTurn(s,'parthia');
   assert.equal(projects(s).length,0);
 });
+
+test('a recovered court invests at six net while retaining a second project reserve',()=>{
+  const s=court(),home=s.regions.find(r=>r.id==='parthia');
+  home.tax+=400/home.loyalty;
+  assert.equal(nationalBudget(s,'parthia').projectedNet,6);
+  const f=s.factions.parthia;
+  f.treasury=59;
+  aiTurn(s,'parthia');
+  assert.equal(projects(s).length,0);
+  f.treasury=60;
+  aiTurn(s,'parthia');
+  assert.equal(projects(s).length,1);
+  assert.equal(f.treasury,42);
+  f.treasury=60;
+  aiTurn(s,'parthia');
+  assert.equal(projects(s).length,1);
+  assert.equal(f.treasury,60);
+});

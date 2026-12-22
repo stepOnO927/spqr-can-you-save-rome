@@ -71,3 +71,23 @@ Run `node tools/player-naval-blockade-campaign.mjs` with SPQR_BLOCKADE_POLICY se
 | 2027 | 2 | 11 | 2 | 937 / 1073 | 41 / 18 |
 
 No-order runs had zero blockaded months and zero observed sea battles. The active policy costs money across all seeds and only reduces Caesar's final treasury in one. The other courts and combat rolls can change as play diverges.
+
+## Investment after recovery
+
+At a net of six, three months cover the nominal workshop price. The AI previously stopped prioritizing workshops there, even though general construction requires more than 120 cash. In seed 101 Caesar ended 52 of the first 120 months with at least six projected net and 42 cash. End-of-month balances alone cannot establish affordability at order time.
+
+The new peacetime policy applies to all grand campaign AI courts. From six net onwards, the workshop order must leave 24 plus the 18 nominal price of a replacement project. Only one priority workshop can be in progress. The old low-income reserve, hunger checks, market cap, site and material costs still apply. The policy changes no player prices, revenues or opening resources.
+
+Set SPQR_MONTHS=240 and run `node tools/construction-gap.mjs --before-investment` and `node tools/construction-gap.mjs`. The control loads the engine and naval rules at abb04ced. The same idle Parthian player, seeds and 24-month save upgrades apply to both runs. Each pair shows control → revised at month 240.
+
+| Seed | Caesar cash | Caesar projected net | Caesar workshops | Senate cash | Senate projected net |
+| --- | --- | --- | --- | --- | --- |
+| 101 | 53 → 265 | 6 → 25 | 8 → 30 | 3850 → 3691 | 26 → 25 |
+| 503 | 69 → 155 | 6 → 25 | 12 → 30 | 4317 → 4383 | 29 → 29 |
+| 2027 | 88 → 126 | 6 → 25 | 3 → 30 | 5022 → 4877 | 30 → 30 |
+
+Caesar held 43, 41 and 42 sites respectively under both policies. Each observed 22 months at war. Seed 503 had less cash at month 120 (45 versus 58) and fewer material discoveries at month 180 (25 versus 30). All six ended with 34. Monthly operating budgets converged but accumulated cash did not. All three revised courts reached the full-return limit. Check whether they overinvest under renewed military pressure.
+
+With SPQR_RECOVERED=1, `node tools/workshop-browser.mjs` gives Parthia the prerequisite, an increased local tax base and 60 cash. It checks workshop construction, load and completion in June on English desktop and Chinese mobile, followed by the quiet and threatened harbor scenarios.
+
+With --fork and SPQR_SEEDS=101, the month 48 save starts at 5 cash while still at war. At month 120 both versions held −28 and at month 240 both held 32 with 23 territories and no workshops. The treasury never exceeded 50 from month 144 onward and the missing craft technology prevented construction.
