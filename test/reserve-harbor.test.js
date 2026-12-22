@@ -8,6 +8,10 @@ function evacuation(){
  // Seed 503 still loses its harbor after the new emergency rally.
  const s=newGrandGame('parthia');s.seed=503;
  for(let i=0;i<6;i++)tick(s);
+ // Isolate unopposed evacuation. The ordinary Adriatic patrol now engages
+ // this reserve on departure, covered separately in relay-staging.test.js.
+ const patrol=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ Object.assign(patrol,{zone:'western',port:null,order:{kind:'patrol',target:'western',path:[]}});
  assert.equal(fleet(s).reserve,true);
  assert.equal(s.regions.find(r=>r.id===fleet(s).port).owner,'senate');
  return s;

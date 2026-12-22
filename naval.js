@@ -1204,7 +1204,7 @@ function ownedLandApproach(s,owner,origin,destination,maxLegs=8){
  }
  return false;
 }
-function friendlySeaRelayToWarFront(s,owner,origin){
+function friendlySeaRelayToWarFront(s,owner,origin,allowLeg=null){
  const sites=new Map(s.regions.map(r=>[r.id,r])),seen=new Set([origin]),queue=[[origin,0]];
  for(let i=0;i<queue.length;i++){
   const [id,legs]=queue[i];
@@ -1214,6 +1214,7 @@ function friendlySeaRelayToWarFront(s,owner,origin){
    if(kind!=='sea')continue;
    const next=from===id?to:to===id?from:null;
    if(!next||seen.has(next)||sites.get(next)?.owner!==owner||!sites.get(next)?.port)continue;
+   if(allowLeg&&!allowLeg(id,next,legs+1))continue;
    seen.add(next);queue.push([next,legs+1]);
   }
  }
@@ -1228,17 +1229,54 @@ function seaLiftNeedsNewShips(s,owner,origin){
   return !!target?.port&&atWar(s,owner,target.owner)&&!shortLandApproach(s,owner,origin,other);
  });
 }
+function transportAvailableAt(s,owner,port,men,except){
+ return s.naval.fleets.some(other=>other.id!==except&&other.owner===owner&&!other.reserve&&!other.mobilizing&&
+  !other.order?.armyId&&fleetCapacity(other,s)>=men&&transportCrewReady(other)&&other.hull>=40&&other.supply>=20&&
+  (other.port===port||other.order?.kind==='return'&&other.order.targetPort===port));
+}
+function armyHasLandFront(s,owner,origin){
+ const sites=new Map(s.regions.map(r=>[r.id,r.owner])),seen=new Set([origin]);
+ for(const here of seen)for(const next of LAND_APPROACHES.get(here)||[]){
+  if(atWar(s,owner,sites.get(next)))return true;
+  if(sites.get(next)===owner)seen.add(next);
+ }
+ return false;
+}
 function aiTransportStagingPort(s,owner,f){
- if(fleetCapacity(f,s)<1200||s.factions[owner].treasury<35)return null;
- const capacity=fleetCapacity(f,s),risk=reportedSeaRisk(s,owner),escortStrength=warshipCount(f);
- return s.armies.filter(a=>a.owner===owner&&!a.move&&!a.siege&&a.men>=1200&&a.men<=capacity&&a.region!==f.port).map(a=>{
+ const capacity=fleetCapacity(f,s);
+ if(capacity<1200||!transportCrewReady(f)||f.hull<40||f.supply<20||s.factions[owner].treasury<35||!s.wars.some(w=>w.includes(owner)))return null;
+ const risk=reportedSeaRisk(s,owner),escortStrength=warshipCount(f);
+ const routeSafe=(from,to)=>{
+  const path=seaRoute(from,to);
+  return path&&!risk.exceeds(new Set([from,...path]),escortStrength);
+ };
+ return s.armies.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reconPending&&!a.trainingRemaining&&a.aiGarrisonRegion!==a.region&&a.men>=1200&&a.men<=capacity&&a.region!==f.port).map(a=>{
   const origin=s.regions.find(r=>r.id===a.region&&r.owner===owner&&r.port);
-  if(!origin||s.naval.fleets.some(other=>other.id!==f.id&&other.owner===owner&&other.port===origin.id&&!other.reserve&&!other.mobilizing&&!other.order?.armyId&&fleetCapacity(other,s)>=a.men&&other.hull>=40&&other.supply>=20))return null;
-  if(!hostileSeaLanding(s,owner,origin.id))return null;
-  const path=seaRoute(f.zone,portZone(origin.id));if(!path)return null;
-  const zones=new Set([f.zone,...path]);
-  if(risk.exceeds(zones,escortStrength))return null;
-  return {origin,score:a.men/1000-path.length*2};
+  if(!origin||transportAvailableAt(s,owner,origin.id,a.men,f.id))return null;
+  const zone=portZone(origin.id);
+  const pickup=seaRoute(f.zone,zone);
+  if(!pickup||risk.exceeds(new Set([f.zone,...pickup]),escortStrength))return null;
+  const travel=interceptionTurns(f,pickup);
+  // A disconnected field army may need friendly ports before it can reach
+  // the front. Reserve the cost of every leg but charge only at embarkation.
+  if(hostileSeaLanding(s,owner,origin.id)){
+   // A remote diversion can take longer than an overland approach. Compare
+   // only public routes and reported hazards, never the garrison behind them.
+   const useful=GRAND_ROUTES.some(([from,to,kind])=>{
+    if(kind!=='sea'||from!==origin.id&&to!==origin.id)return false;
+    const dest=s.regions.find(r=>r.id===(from===origin.id?to:from));
+    if(!dest?.port||!atWar(s,owner,dest.owner)||!routeSafe(zone,portZone(dest.id)))return false;
+    const sailing=interceptionTurns(f,seaRoute(zone,portZone(dest.id)));
+    return travel<3||!shortLandApproach(s,owner,origin.id,dest.id,Math.min(5,travel+sailing));
+   });
+   if(!useful)return null;
+  }else{
+   if(armyHasLandFront(s,owner,origin.id))return null;
+   const cash=s.factions[owner].treasury;
+   if(!friendlySeaRelayToWarFront(s,owner,origin.id,(from,to,legs)=>
+    cash>=24+8*legs&&routeSafe(portZone(from),portZone(to))))return null;
+  }
+  return {origin,score:a.men/1000-travel*2};
  }).filter(Boolean).sort((a,b)=>b.score-a.score)[0]?.origin||null;
 }
 function aiEscortTarget(s,owner,f){
