@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGame,tick,upgradeSave,recruit} from '../engine.js?v=world-main-merge-1';
+import {join,advanceLiving,order,votes} from '../living.js';
+import {plots,names} from '../provinces.js';
+
+const month=s=>{if(++s.month>12){s.month=1;s.year++}advanceLiving(s)};
+test('regional economy is optional and covers distinct production sites',()=>{
+ const s=newGame('han'),areas=s.regions.flatMap(r=>plots(r.id));
+ assert.equal(areas.length,240);
+ assert.equal(new Set(areas.map(x=>x.good)).size,names.length);
+ assert.equal(order(s,'work',{id:'gaul',g:24}),false);
+ assert.equal(s.living,undefined);
+ assert.ok(order(s,'work',{id:'hanHexi',g:10}));
+ const n=s.factions.han.manpower;tick(s);
+ assert.ok(s.factions.han.manpower>n);assert.ok(s.living.stock[10]>0);
+});
+test('two crews leave, persist, return once and equip real recruits',()=>{
+ const s=newGame(),f=s.factions.caesar;
+ const work=g=>order(s,'work',{id:'gaul',g});
+ assert.ok(work(24));assert.ok(!work(16));assert.ok(f.manpower<22000);
+ month(s);assert.ok(work(16));
+ const copy=JSON.parse(JSON.stringify(s));upgradeSave(copy);month(copy);
+ const w=copy.living,stock=copy.markets.regions.gaul.goods.weapons;
+ assert.equal(copy.factions.caesar.manpower,22000);
+ const amounts=JSON.stringify(w.stock);advanceLiving(copy);assert.equal(JSON.stringify(w.stock),amounts);
+ stock.stock=0;assert.ok(!recruit(copy,'gaul'));
+ assert.ok(order(copy,'craft',{id:'gaul',i:1}));assert.equal(stock.stock,1);
+ assert.ok(recruit(copy,'gaul'));assert.equal(stock.stock,0);
+});
+test('occupation interrupts harvest and suspends works until recapture',()=>{
+ const s=newGame(),r=s.regions.find(r=>r.id==='cisalpine');
+ assert.ok(order(s,'build',{id:r.id,i:0}));
+ assert.ok(!order(s,'build',{id:r.id,i:1}));
+ assert.ok(order(s,'work',{id:r.id,g:0}));
+ r.owner='senate';month(s);
+ assert.equal(s.living.works[0].left,4);assert.equal(s.living.stock[0],undefined);
+ r.owner=s.player;for(let i=0;i<4;i++)month(s);
+ assert.equal(s.living.works[0].left,0);assert.equal(s.factions.caesar.food,69);
+});
+test('envoys exchange existing resources once and remember refusals',()=>{
+ const s=newGame();join(s);month(s);
+ const d=s.living.deal,f=s.factions[s.player],other=s.factions[d.actor],sum=k=>f[k]+other[k];
+ const food=sum('food'),gold=sum('treasury');
+ assert.ok(order(s,'deal'));assert.ok(!order(s,'deal'));
+ assert.equal(sum('food'),food);assert.equal(sum('treasury'),gold);
+ assert.equal(s.living.trust[d.actor],1);
+ for(let i=0;i<3;i++)month(s);
+ const id=s.living.deal.actor;
+ assert.ok(order(s,'reject'));assert.equal(s.living.trust[id],-1);
+ assert.ok(order(s,'police'));assert.ok(!order(s,'tolerate'));
+});
+test('one opening and one law per month; mobilisation cannot duplicate',()=>{
+ const s=newGame('senate');assert.ok(order(s,'rally'));assert.ok(!order(s,'supply'));
+ assert.ok(votes(s,0)>=51);assert.ok(order(s,'law',{i:0}));
+ assert.ok(!order(s,'law',{i:1}));month(s);assert.equal(s.factions.senate.food,103);
+ assert.equal(order(s,'build',{id:'roma',i:4}),false);
+ assert.equal(order(s,'sell',{g:999}),false);
+});
+test('grade of a vintage improves with age and sale consumes it',()=>{
+ const s=newGame(),w=join(s);w.stock[2]=2;w.stock[32]=1;
+ assert.ok(order(s,'craft',{id:'narbo',i:3}));
+ assert.ok(!order(s,'craft',{id:'narbo',i:3}));
+ for(let i=0;i<12;i++)month(s);
+ assert.ok(order(s,'uncork'));assert.equal(s.factions.caesar.treasury,106);
+ assert.ok(!order(s,'uncork'));
+});
+
+test('local market transfer moves one stock without duplicating it',()=>{
+ const s=newGame(),local=s.markets.regions.gaul.goods.iron;
+ local.stock=10;
+ assert.ok(order(s,'collect',{id:'gaul',g:24}));assert.equal(local.stock,7);
+ assert.equal(s.living.stock[24],3);
+ assert.ok(order(s,'deposit',{id:'gaul',g:24}));assert.equal(local.stock,10);
+ assert.equal(s.living.stock[24],0);
+ assert.ok(!order(s,'collect',{id:'roma',g:24}));
+});
+test('Han convoy pays at delivery and can return without profit after a blockade',()=>{
+ const s=newGame('han'),w=join(s);
+ w.stock[21]=6;s.factions.parthia.treasury=90;
+ assert.ok(order(s,'caravan'));assert.ok(!order(s,'caravan'));
+ for(let i=0;i<6;i++)month(s);
+ assert.equal(w.stock[40],1);assert.equal(s.factions.parthia.treasury,66);
+ assert.ok(order(s,'caravan'));s.wars.push(['han','parthia']);
+ for(let i=0;i<3;i++)month(s);
+ assert.equal(w.stock[21],3);assert.equal(s.factions.parthia.treasury,66);
+ assert.equal(w.caravan,null);
+});
+
+test('a malformed work order is rejected on load',()=>{
+ const s=newGame();join(s).jobs=[{id:'gaul',crew:'broken'}];
+ assert.throws(()=>upgradeSave(s),/provincial ledger/);
+});

@@ -1,0 +1,203 @@
+import {sharedGoods,caravanQuote,eligible,affairs,home,principal,turn,join,order,projects,laws,groups,votes,yieldQuote,salePrice} from './living.js';
+import {names,plots,workshops} from './provinces.js';
+import {panorama} from './living-art.js';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {mapPoint,LAND,RIVERS} from './map.js?v=world-main-merge-1';
+import {hanWorld,romanView} from './han/world.js?v=world-main-merge-1';
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+
+const labels={
+ field:['Resources','产地'],mill:['Workshops','工坊'],works:['Projects','工程'],council:['Council','议政'],bulletin:['Dispatches','要闻'],war:['Battle','战况'],road:['Silk Road','丝路']
+};
+const units={food:['food','粮食'],manpower:['levies','兵源'],treasury:['gold','国库'],stability:['stability','稳定'],legitimacy:['legitimacy','合法性'],weapons:['arms','兵器'],provisions:['rations','口粮'],wine:['wine','酒']};
+const signed=v=>v>0?'+'+v:v;
+const folded=new WeakSet();
+const offsets={cisalpine:[-46,-35],italiaN:[27,-38],roma:[-35,26],picenum:[66,0],italiaS:[19,34],sicilia:[-25,48],narbo:[-24,20],hispaniaN:[-45,-40],illyricum:[12,-25],epirus:[30,-22],hanGuanzhong:[-20,0],hanHenan:[18,0]};
+export function mountLiving(s,lang,api){
+ if(!eligible(s))return;
+ const zh=lang==='zh',T=(en,cn)=>zh?cn:en,txt=v=>v?.[+zh]||'',esc=api.esc;
+ const f=s.factions[s.player],han=s.player==='han',red=s.player==='caesar',rival=red?'senate':'caesar';
+ const own=s.regions.filter(r=>r.owner===s.player&&plots(r.id).length);
+ if(!own.length)return;
+ const primary=principal(s),army=s.armies.find(a=>a.id===primary&&a.owner===s.player);
+ const to=han?'hanHexi':'italiaN',march=army&&api.preview(primary,to)?.ok;
+ const initial=affairs(s),battle=(s.battles||[]).find(b=>[b.attacker.owner,b.defender.owner].includes(s.player));
+ const debut=!initial.jobs.length&&!initial.works.length&&!initial.opening&&s.year===-49&&s.month===1&&!s.estates?.pending?.length;
+ const region=id=>esc(txt(s.regions.find(r=>r.id===id)?.name)||id);
+ const country=id=>esc(txt(FACTIONS[id]?.short)||id);
+ const head=han?T('Guard the Hexi corridor','守住河西走廊'):red?T('Cross the Rubicon?','渡过卢比孔河？'):T('Hold the road to Rome','扼守罗马门户');
+ const lead=han?T('Send the capital guard west or build up supplies?','京师卫军西援，还是先屯粮？'):red?T('Legion XIII awaits your order at the river.','第十三军团在河畔等候你的命令。'):T('Caesar is close. Send Pompey north?','凯撒逼近，要让庞培北上吗？');
+ const btn=(cmd,title,extra='',off=false,kind='')=>`<button type="button" class="${kind}" data-lv="${esc(cmd)}" ${off?'disabled':''}>${title}${extra?`<small>${extra}</small>`:''}</button>`;
+ const marchButton=()=>btn('march',han?T('Reinforce Hexi','增援河西'):red?T('Cross the Rubicon','渡河进军'):T('Reinforce Ariminum','北上增援'),march?T('Preview','预览军令')+' · '+army.men:T('Not available','当前不可行'),!march,'lv-primary');
+ const card=document.createElement('section');card.className='lv-card';
+ const recent=initial.news.find(a=>a.at===turn(s)),armyOnRoad=s.armies.find(a=>a.owner===s.player&&a.move);
+ const latestBattle=battle?.month===s.month&&battle?.year===s.year;
+ const message=latestBattle?T('Battle at ','战斗 · ')+region(battle.region):initial.issue?initial.issue.pirates?T('Pirates offshore','海盗来袭'):T('Smuggling exposed','发现走私'):initial.deal?country(initial.deal.actor)+T(' sent an offer','派来使团'):armyOnRoad?region(armyOnRoad.move.to)+' · '+armyOnRoad.move.remaining+T(' mo',' 个月'):recent?esc(zh?recent.zh:recent.en):T('Manage your realm','经营领土');
+ const headline=debut?head:message;
+ const full=debut&&!folded.has(s);
+ card.innerHTML=`<div class="lv-large ${full?'lv-first':''}">${full?panorama(s):''}
+ <div class="lv-line"><button data-lv="open">${headline}</button>${full?btn('fold','−'):''}</div>
+ ${full?`<p>${lead}</p><div class="lv-actions">${marchButton()}${btn('open',T('More paths','其他路线'),T('Talk · build','谈判 · 建设'))}</div>`:''}
+ <div class="lv-links">${btn('field',T('Gather','采集'))}${btn('works',T('Build','建设'))}${btn('council',T('Council','议政'))}${btn('bulletin',T('News','要闻'))}</div></div>
+ <button class="lv-compact" data-lv="open">${headline} ›</button>`;
+ document.querySelector('.map-wrap').append(card);
+ let district=own.find(r=>r.id===api.selectedRegion)?.id||own.find(r=>r.id===home(s))?.id||own[0].id;
+ let good=plots(district)[0].good,wage=2,page='open',dialog=null,feedback='';
+ const tab=id=>btn(id,txt(labels[id]),'',false,page===id?'current':'');
+ function opening(w){
+  return `${panorama(s)}<h2>${head}</h2><p>${lead}</p><div class="lv-grid">
+  ${marchButton()}
+  ${btn('supply',T('Buy provisions','整备粮仓'),T('−9 gold · +14 food','国库 −9 · 粮食 +14'),f.treasury<9)}
+  ${btn('rally',han?T('Summon the court','召集朝议'):T('Address the people','广场演说'),T('−6 gold · legitimacy +5 · nobles −6','国库 −6 · 合法性 +5 · 贵族 −6'),f.treasury<6)}
+  ${han?btn('works',T('Build beacons','兴建烽燧'),T('Plan your frontier','规划边塞工程')):btn('peace',T('Seek terms','秘密议和'),T('Send a real envoy · ','寄出议和信 · ')+api.cost+' ¤',f.treasury<api.cost)}
+  ${btn('estate',T('Take a contract','接商人订单'),T('Earn a second crew','解锁第二支工队'))}
+  ${btn('field',T('Explore resources','勘察产地'),T('Hire workers · craft goods','雇工 · 加工'))}
+  </div>`;
+ }
+ const selectRegion=()=>`<label>${T('District','战区')} <select data-district>${own.map(r=>`<option value="${r.id}" ${r.id===district?'selected':''}>${region(r.id)}</option>`).join('')}</select></label>`;
+ function atlas(){
+  const view=han?'1960 220 554 348':'-16 40 1310 548';
+  return `<svg class="lv-atlas" viewBox="${view}" aria-label="${T('Production map','产地地图')}"><path d="${LAND}" fill="#b4a478" fill-rule="evenodd" stroke="#ebd19a" stroke-width="2"/><path d="${RIVERS}" fill="none" stroke="#5e8082" stroke-width="2"/>
+  ${s.regions.filter(r=>plots(r.id).length&&han===/^(han|shanshan)/.test(r.id)).map(r=>{
+   const [x,y]=mapPoint(r.id),[dx,dy]=offsets[r.id]||[0,0],mine=r.owner===s.player,first=plots(r.id)[0].good;
+   return `<g transform="translate(${x+dx} ${y+dy})" role="button" tabindex="0" data-lv="loc:${r.id}" aria-label="${region(r.id)}"><title>${region(r.id)} · ${txt(names[first])}</title><path d="M0 0l${-dx} ${-dy}" stroke="#33231c" stroke-width="3"/><circle r="28" fill="${r.id===district?'#832621':mine?'#184336':'#403731'}" stroke="${mine?'#ffdb75':'#827353'}" stroke-width="4"/><text text-anchor="middle" y="7" font-size="20" fill="#ffedbd">${txt(names[first]).slice(0,zh?2:3)}</text></g>`;
+  }).join('')}</svg>`;
+ }
+ function field(w){
+  const q=yieldQuote(s,district,good,wage),mine=own.some(r=>r.id===district);
+  return `${atlas()}<div class="lv-line"><h3>${region(district)}</h3>${selectRegion()}</div>
+   <div class="lv-plots">${plots(district).map(p=>btn('plot:'+p.good,txt(names[p.good]),'◆'.repeat(p.grade),false,p.good===good?'current':'')).join('')}</div>
+   ${!mine?`<p>${T('Take this district to access these resources.','控制此地后才可采集。')}</p>`:!q?T('Under siege','围攻期间停工'):`<div class="lv-line">${[1,2,3].map(v=>btn('wage:'+v,T('Wage ','月薪 ')+v+' ¤','',false,wage===v?'current':'')).join('')}</div>
+   <p>${T('Willing','意愿')} ${q.morale}% · ${q.teams*200} ${T('workers','人')} · ${q.peak?T('Peak season','旺季'):T('Normal season','平季')} · ${T('Next month','下月')} +${q.qty} ${txt(names[good])}</p>
+   ${btn('work',q.busy?T('Crews out · advance a month','已派工，推进月份结算'):T('Dispatch','派工')+' · −'+q.cost+' ¤','',q.busy||!q.qty||f.treasury<q.cost,'lv-primary')}`}
+   ${btn('mill',T('Warehouse & recipes','仓库与加工'))}${btn('focus',T('View on map','地图定位'))}`;
+ }
+ function mill(w){
+  const stock=Object.entries(w.stock).filter(([g,n])=>n>0);
+  return `<h3>${T('Warehouse · tap to sell up to 3','仓库 · 点击出售，单次最多 3 批')}</h3><div class="lv-grid">
+  ${stock.map(([g,n])=>btn('sell:'+g,txt(names[g])+' × '+n,T('Unit price ','单价 ')+salePrice(s,+g)+' ¤')).join('')||btn('field',T('Gather materials','前往采集'))}
+  ${w.vintages.length?btn('uncork',T('Sell oldest vintage','出售最老一批酒'),(turn(s)-w.vintages[0].at)+T(' mo · up to 12',' 个月 · 12 个月封顶')):''}</div>
+  <h3>${T('Deliver to','成品送至')} · ${selectRegion()}</h3>
+  <details><summary>${T('Transfer to / from local depot','地方仓库调拨')} · ${region(district)}</summary><p>${T('Keep two months of consumption locally. Move up to three batches at a time.','地方保留两月消耗，每次调拨至多三批。')}</p>
+  ${Object.entries(sharedGoods).map(([g,k])=>{
+   const item=s.markets?.regions?.[district]?.goods?.[k];if(!item)return '';
+   return `<div class="lv-line">${txt(names[g])} · ${item.stock} ⇄ ${w.stock[g]||0}<div>${btn('collect:'+g,T('Collect','取出'),'',item.stock<=item.consumption*2)}${btn('deposit:'+g,T('Deposit','存入'),'',!w.stock[g])}</div></div>`;
+  }).join('')}</details>
+  <div class="lv-grid">${workshops.map((b,i)=>btn('craft:'+i,txt(b)+' → '+b[4]+' '+txt(units[b[3]]),b[2].map(([g,n])=>txt(names[g])+' '+(w.stock[g]||0)+'/'+n).join(' · '),b[2].some(([g,n])=>(w.stock[g]||0)<n))).join('')}</div>`;
+ }
+ function works(w){
+  return `${selectRegion()}<p>${T('Materials on hand replace imports at 6 gold per batch. One project per district.','每批自备原料可省 6 金进口费。每区限一项工程。')}</p>
+   <div class="lv-grid">${projects.map((p,i)=>{
+    if(han&&i===3||!han&&i>=4)return '';
+    const a=w.works.find(x=>x.i===i),price=p[2]+((w.stock[p[4]]||0)>=p[5]?0:p[5]*6);
+    const reward=' +'+p[7]+' '+txt(units[p[6]])+T('/mo','/月');
+    return a?btn('site:'+a.id,txt(p)+' · '+region(a.id),a.halted?T('Suspended','停摆'):a.left?('◆'.repeat(p[3]-a.left)+'◇'.repeat(a.left)+' '+a.left+T(' mo',' 月')):reward):btn('build:'+i,txt(p)+' · '+price+' ¤',p[3]+T(' mo · ',' 月 · ')+txt(names[p[4]])+' × '+p[5]+' →'+reward,w.works.some(x=>x.id===district)||f.treasury<price)
+   }).join('')}</div>
+   <h3>${T('Appoint a supervisor · 8 gold','任命工程监工 · 8 金')}</h3><p>${T('Extra progress every other month · nobles +7, citizens −3','每隔一个月加快 1 期 · 贵族 +7，自由民 −3')}</p>
+   ${Object.entries(s.world.characters).filter(([id,c])=>c.alive&&c.faction===s.player&&!c.missing&&CHARACTER_CATALOG[id]).slice(0,6).map(([id,c])=>btn('patron:'+id,esc(txt(CHARACTER_CATALOG[id].name)),T('Family appointments ','家族任命 ')+(w.houses[c.familyId||id]||0),w.patron===id||f.treasury<8||w.appointed===turn(s))).join('')}`;
+ }
+ function council(w){
+  return `<h3>${han?T('Imperial court','汉廷'):T('Republican blocs','共和派系')} · ${T('51% support needed','支持率需达 51%')}</h3><div class="lv-opinion">${groups.map((g,i)=>`<div>${txt(g)} ${w.factions[i]}<meter min="0" max="100" low="30" high="60" optimum="85" value="${w.factions[i]}"></meter></div>`).join('')}</div>
+  <p>${T('Only one policy applies. Below 30 support, the group disrupts the state.','新法取代现行法。派系支持低于 30 会引发抵制。')}</p>
+  ${laws.map((b,i)=>`<div class="lv-bill"><div><b>${txt(b)} · ${votes(s,i)}%</b> · +${b[5]} ${txt(units[b[4]])}/${T('mo','月')}<small>${b[3].map((v,k)=>v?txt(groups[k])+signed(v):'').filter(Boolean).join(' · ')}</small></div>
+  ${btn('lobby:'+i,T('Lobby','游说')+' 4 ¤','',w.lobby!=null||f.treasury<4||w.law===i||w.session===turn(s))}
+  ${btn('law:'+i,w.law===i?T('Active','现行'):T('Pass ','表决 ')+b[2]+' ¤','',w.law===i||votes(s,i)<51||f.treasury<b[2]||w.session===turn(s))}</div>`).join('')}
+  ${btn('government',T('Government & succession','政府与继承'))}`;
+ }
+ function bulletin(w){
+  const d=w.deal,b=w.issue;
+  const target=han?'hanHexi':red?'italiaN':'roma';
+  return `<article><h3>${T('First year · milestones','首年挑战')} · ${w.achieved?.length||0}/3</h3><div class="lv-line">${[['front',T('Hold ','守住')+region(target)],['trade',T('Earn 36 gold','贸易收入 36 金')],['works',T('Finish construction','完成一项工程')]].map(([key,title])=>btn(key==='front'?'site:'+target:key==='trade'?'mill':'works',(w.achieved?.includes(key)?'✓ ':'◇ ')+title,key==='trade'?Math.min(w.trade,36)+'/36':key==='front'?T('Month 3','第三个月核算'):T('By month 12','十二个月内'))).join('')}</div>
+  <small>${T('Each milestone grants 8 gold and 2 legitimacy.','每项奖励 8 金和 2 合法性。')} · ${Math.min(12,turn(s)-w.start)}/12</small></article>
+   ${d?`<article><h3>${country(d.actor)} · ${T('Trade envoy','使团来访')} · ${T('Trust','信任')} ${w.trust[d.actor]||0}</h3>
+   <p>${T('Give','交出')} ${d.cost} ${txt(units[d.give])} → ${T('Receive','换取')} ${d.returned} ${txt(units[d.get])} · ${d.until===turn(s)?T('Final month','本月截止'):T('Until next month','下月截止')}</p>
+   ${btn('deal',T('Accept +5','接受 +5'),'',f[d.give]<d.cost)}${btn('reject',T('Decline −3','拒绝 −3'))}</article>`:''}
+   ${b?`<article><h3>${b.pirates?T('Raiders offshore','海盗截船'):T('Smugglers at the gates','关隘走私')} · ${b.until-turn(s)} ${T('mo','月')}</h3>
+   ${btn('police',T('Patrol −7 ¤','派兵 −7 ¤'),T('Disorder −21','治安风险 −21'),f.treasury<7)}
+   ${btn('tolerate',T('Tolerate +6 ¤','默许 +6 ¤'),T('Disorder +13','治安风险 +13'))}</article>`:''}
+   <h3>${T('Dispatches','各地要闻')} · ${T('Disorder','治安风险')} ${w.disorder}/100</h3>
+   ${w.jobs.map(j=>`<p>${region(j.id)} → ${txt(names[j.g])} +${j.qty} · ${T('next month','下月')}</p>`).join('')}
+   ${w.news.slice(0,10).map(a=>`<div class="lv-line"><small>${turn(s)-a.at?turn(s)-a.at+T(' mo ago',' 月前'):T('Now','本月')}</small><b>${esc(zh?a.zh:a.en)}</b>${a.region?btn('site:'+a.region,region(a.region)+' ›'):''}</div>`).join('')}
+   ${!w.news.length?`<p>${T('Advance to meet the first envoy.','推进一个月，等候首批使团。')}</p>`:''}
+   ${btn('chronicle',T('Full chronicle','完整战报'))}`;
+ }
+ function war(){
+  return `${battle?`<h3>${region(battle.region)} · ${battle.attackerWins===(battle.attacker.owner===s.player)?T('Victory','胜利'):T('Defeat','失利')}</h3>
+   ${panorama(s,battle)}
+   <div class="lv-line">${[battle.attacker,battle.defender].map((a,i)=>`<b>${country(a.owner)} · ${a.men} <small>−${i?battle.lossD:battle.lossA}</small></b>`).join('')}</div>
+   <p>${T('Schematic replay · actual losses','战况示意 · 实际伤亡')} · ${esc(({charge:T('Charge','强攻'),cover:T('Shield','盾阵'),line:T('Line','稳步推进'),reserve:T('Reserve','预备队'),ride:T('Cavalry','骑兵突袭')})[battle.tactic]||'—')} ${battle.flank?T('Flanked','两翼合击'):''}</p>${btn('war',T('Replay','重播'))}`:T('No battles yet.','本局尚未交战。')}
+   <div class="lv-grid">${s.armies.filter(a=>a.owner===s.player&&a.men>0).map(a=>btn('army:'+a.id,esc(txt(a.name))+' · '+a.men,a.move?'→ '+region(a.move.to)+' · '+a.move.remaining+T(' mo',' 个月'):region(a.region)+' · '+T('Morale ','士气 ')+Math.round(a.morale))).join('')}</div>`;
+ }
+ function road(w){
+  const east=hanWorld(s)&&romanView(s),q=caravanQuote(s);
+  return `<h3>${T('The Silk Road','丝绸之路')}</h3>
+  <article><b>${han?'河西 · Hexi':'Mare Internum'} → ${T('Parthia','安息')} · ${txt(names[q.commodity])} ${w.stock[q.commodity]||0}/3</b>
+   <p>${T('6 months · 24 gold on delivery + ','6 个月 · 送达收 24 金和一批 ')}${txt(names[han?40:21])}${T('. War or occupation delays the convoy. Three delays return the goods.','。交战、失地或货款不足会延误，三次受阻退货。')}</p>
+   ${w.caravan?T('Months left ','剩余月数 ')+w.caravan.left:btn('caravan',T('Send caravan −8 gold','派遣商队 −8 金'),'',!q.ready,'lv-primary')}
+   ${btn('field',T('Gather','去采集'))}</article>
+  ${east?`<p>${T('Merchant reports travel with a delay. Import cargoes through the eastern panel.','商报需要时间送达。可在东方界面购买实际到港的货物。')}</p>
+  <div class="lv-line">${T('Available','到港')} ${east.availableImports.length} · ${T('En route','在途')} ${east.pendingImports.length} · ${T('Imported','已交付')} ${east.imports.length}</div>
+  ${btn('east',T('East & embassies','东方与使节 →'),'','', 'lv-primary')}`:T('Independent Silk Road campaign uses its own save.','独立丝路战役使用单独存档。')}
+  <a href="./han/" target="_blank" rel="noopener">${T('Open the independent campaign ↗','打开独立丝路战役 ↗')}</a>`;
+ }
+ function paint(){
+  const w=affairs(s),body={open:opening,field,mill,works,council,bulletin,war,road};
+  dialog.innerHTML=`<header><div><small>SPQR · ${T('LIVING WORLD','生息万国')}</small><b>${Math.round(f.treasury)} ¤　${T('Grain','粮')} ${Math.round(f.food)}　${T('Pool','兵源')} ${f.manpower}</b></div>${btn('close','✕')}</header>
+  <nav>${debut&&!w.opening?btn('open',T('Opening','开局')):''}${Object.keys(labels).map(tab).join('')}</nav>
+  <section>${body[page](w)}</section>
+  <footer><span role="status">${feedback||T('Orders are saved with your campaign.','指令随战役存档。')}</span>${btn('next',T('Next month','推进一月')+' →','','','lv-primary')}</footer>`;
+ }
+ function open(p){
+  api.pause();page=p;
+  if(!dialog){
+   dialog=document.createElement('dialog');dialog.className='lv-dialog';dialog.setAttribute('aria-label',T('Living World','生息万国'));
+   document.body.append(dialog);
+   dialog.oncancel=e=>{e.preventDefault();exit()};
+   dialog.onclick=handle;
+   dialog.onkeydown=e=>{e.stopPropagation();if(e.target.matches('g[data-lv]')&&['Enter',' '].includes(e.key)){e.preventDefault();handle(e)}};
+   dialog.onchange=e=>{if(e.target.matches('[data-district]')){district=e.target.value;good=plots(district)[0].good;paint()}};
+   paint();dialog.showModal();
+  }else {paint();dialog.scrollTop=0}
+ }
+ function exit(fn=api.render){if(dialog){dialog.close();dialog.remove();dialog=null}fn()}
+ function handle(e){
+  const el=e.target.closest('[data-lv]');if(!el||el.disabled)return;
+  const [action,...rest]=el.dataset.lv.split(':'),v=rest.join(':'),i=Number(v);
+  feedback='';
+  if(action==='fold'){folded.add(s);return api.render()}
+  if(action==='close')return exit();
+  if(action==='open')return open(debut&&!affairs(s).opening?'open':latestBattle?'war':'bulletin');
+  if(Object.hasOwn(labels,action))return open(action);
+  if(action==='next'){join(s);return exit(api.next)}
+  if(action==='march'){if(!march)return;return exit(()=>api.march(primary,to))}
+  if(action==='estate')return exit(()=>document.querySelector('#estate-open')?.click());
+  if(action==='peace'){
+   const result=api.peace(rival);
+   if(result.ok)join(s).opening='peace';
+   return exit(()=>api.flash(result.ok?T('Envoy sent. War continues pending a reply.','议和信已发出，答复前战事继续。'):T('Check treasury and pending requests.','请检查国库和在途信件。')));
+  }
+  if(action==='army')return exit(()=>api.army(v));
+  if(action==='site'||action==='focus')return exit(()=>api.go(v||district));
+  if(['government','east','chronicle'].includes(action))return exit(()=>api.go(action));
+  if(action==='loc'){district=v;good=plots(v)[0].good}
+  else if(action==='wage')wage=i;
+  else if(action==='plot')good=i;
+  else{
+   const ok=order(s,action,{id:district,i,g:['sell','collect','deposit'].includes(action)?i:good,wage,actor:v});
+   const top=s.living?.news?.[0];
+   feedback=!ok?T('Blocked. Check control, costs and available workers.','无法执行，请检查控制权、库存和人手。'):action==='lobby'?T('Lobbying cost 4 gold.','已游说，花费 4 金。'):top?esc(zh?top.zh:top.en):'✓';
+   if(ok&&['supply','rally'].includes(action))return exit(()=>api.flash(feedback));
+  }
+  paint();
+ }
+ const picker=document.querySelector('.theater-picker');
+ const selected=plots(api.selectedRegion);
+ if(picker&&selected.length){
+  const shortcut=document.createElement('button');
+  shortcut.className='lv-produce';
+  shortcut.textContent=selected.slice(0,3).map(p=>txt(names[p.good])).join(' · ')+T('   View all 8 ›','   查看 8 处产地 ›');
+  shortcut.onclick=()=>{district=api.selectedRegion;good=selected[0].good;open('field')};
+  picker.insertAdjacentElement('afterend',shortcut);
+ }
+ card.onclick=handle;
+}

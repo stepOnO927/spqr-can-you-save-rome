@@ -1,3 +1,6 @@
+import {join as joinLiving} from './living.js';
+import {mountLiving} from './living-ui.js';
+import {join} from './living.js';
 import {mountEstates} from './estates-ui.js';
 import {hanCamera,hanSeat} from './han-front.js';
 import {titleScreen,mountCourts,serviceRecord,honours} from './forum.js?v=dusk2';
@@ -308,14 +311,17 @@ function navigateExperience(kind,id){
 // Draft orders are UI state only. Revalidate the whole column before charging anyone.
 let column=[],doctrine='line',destination='',draftState;
 function ready(a){return !state.defeat&&a&&a.owner===state.player&&a.men>0&&!a.move&&!a.siege&&!a.reorg}
-function endDraft(){doctrine='line';ordering=false;column=[];destination='';draftState=null}
-function beginDraft(id){
+let openingTarget=null;
+function endDraft(){openingTarget=null;doctrine='line';ordering=false;column=[];destination='';draftState=null}
+function beginDraft(id,to=''){
  const a=army(state,id);
  if(!ready(a))return;
  if(state.experience?.guide?.step===0&&region(state,a.region)?.owner===state.player)recordExperience(state,'territory',a.region);
  if(state.experience?.guide?.step===1)recordExperience(state,'army',a.id);
  stop();clearTimeout(toastTimer);toast='';selectedArmy=id;selectedRegion=a.region;tab='map';panelOpen=false;
  draftState=state;column=[id];destination='';ordering=true;
+ openingTarget=null;
+ if(to&&columnQuote(to).ok){destination=to;openingTarget=to}
  const [x,y]=mapPoint(a.region);
  view=state.player==='han'&&hanSeat(a.region)?initialView():[Math.max(0,Math.min(mapWorldW()-view[2],x-view[2]/2)),Math.max(0,Math.min(MAP_H-view[3],y-view[3]*.43)),view[2],view[3]];
  render();
@@ -352,7 +358,7 @@ function marchDock(a,destinations,read=null){
  <button id="cancel-march">${t('cancel')}</button></div>
  <div class="force-meter"><i style="width:${100*men/total}%"></i></div>
  <div class="field-row forces">${here.map(b=>`<button data-column="${esc(b.id)}" aria-pressed="${column.includes(b.id)}" ${!ready(b)||b.id===selectedArmy?'disabled':''}>${column.includes(b.id)?'✓':ready(b)?'＋':'×'} ${esc(n(b.name))} · ${fmt(b.men)}</button>`).join('')}</div>
- <div class="battle-options">${[['line',z?'稳步推进':'Hold line','—'],['charge',z?'强攻':'Charge',z?'战力 +12% · 伤亡 +25%':'+12% power · +25% losses'],['cover',z?'盾阵':'Shields',z?'战力 −8% · 伤亡 −20%':'−8% power · −20% losses']].map(([key,name,price])=>`<button data-doctrine="${key}" aria-pressed="${key===doctrine}">${name}<small>${price}</small></button>`).join('')}</div>
+ <div class="battle-options">${[['line',z?'稳步推进':'Hold line','—'],['charge',z?'强攻':'Charge',z?'战力 +12% · 伤亡 +25%':'+12% power · +25% losses'],['cover',z?'盾阵':'Shields',z?'战力 −8% · 伤亡 −20%':'−8% power · −20% losses'],['reserve',z?'预备队':'Reserve',z?'战力 −6% · 败退伤亡 −35%':'−6% power · retreat losses −35%'],...(here.some(b=>column.includes(b.id)&&b.mounted>0)?[['ride',z?'骑兵突袭':'Ride',z?'平原 +18% · 他处 −9% · 伤亡 +18%':'Plain +18% · else −9% · losses +18%']]:[])].map(([key,name,price])=>`<button data-doctrine="${key}" aria-pressed="${key===doctrine}">${name}<small>${price}</small></button>`).join('')}</div>
  <div class="field-row"><select aria-label="${t('chooseDestination')}" id="march-destination"><option value="">${t('chooseDestination')}</option>${destinations.map(r=>{const p=columnQuote(r.id);return `<option value="${r.id}" ${destination===r.id?'selected':''} ${p.ok?'':'disabled'}>${esc(n(r.name))} · ${p.ok?p.months+(z?'月':' mo'):esc(marchReason(p.reason,lang))}</option>`}).join('')}</select>
  <button class="seal" id="confirm-column" ${q?.ok?'':'disabled'}>${z?'确认出发':'March'} →</button></div>
  ${q?.ok?`<div>${q.first===q.months?'':q.first+'–'}${q.months} ${z?'个月':'mo'} · ${z?'路粮':'Rations'} ${q.rations} · ${z?'国库':'Treasury'} ${q.gold?'−'+q.gold:'0'} · ${z?'粮仓':'Food'} ${q.food?'−'+q.food:'0'}</div>`:''}
@@ -376,6 +382,7 @@ function issueColumn(){
   if(result.ok&&army(state,id)?.move)army(state,id).move.tactic=doctrine;
   if(!result.ok){endDraft();return flash(marchReason(result.reason,lang))}
  }
+ if(openingTarget===to&&!state.living?.opening){const w=joinLiving(state);if(w)w.opening='march'}
  endDraft();selectedRegion=to;panelOpen=false;tab='map';
  recordExperience(state,'order',to);analytics.track('army_order_issued');
  flash(fmt(q.men)+' → '+n(region(state,to).name));
@@ -487,13 +494,23 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
   renderExperienceUi(state,{lang,date:date(),factionName:labelFaction(state.player),leaderName,selectedArmy,navigate:navigateExperience,render,flash,pause:pauseForDialog});
   if(!setupOpen&&!ordering&&!mailOpen&&tab==='map'&&!state.defeat&&!localCampaignCity(state)){
     mountEstates(state,lang,pauseForDialog,()=>{if(innerWidth<=1100)panelOpen=false;render()});
+    mountLiving(state,lang,{pause:pauseForDialog,render,esc,selectedRegion,flash,
+     march:(id,to)=>beginDraft(id,to),
+     preview:(id,to)=>previewMarch(state,id,to),
+     peace:id=>sendInquiry(state,state.player,id,'peace'),
+     cost:inquiryCost(state,state.player),
+     army:id=>navigateExperience('army',id),
+     go:id=>{if(id==='east'||id==='government'||id==='chronicle'){document.querySelector('[data-tab="'+id+'"]')?.click();return}
+      const r=region(state,id);if(!r)return;
+      const [x,y]=mapPoint(id);view=[Math.max(0,Math.min(mapWorldW()-600,x-390)),Math.max(0,Math.min(250,y-200)),600,400];selectedRegion=id;panelOpen=innerWidth>1000;render()},
+     next:advanceMonth});
   }
   playEntrances({panelKey:tab,toastKey:toast});
 }
 
 function stop(){playing=false;if(timer){clearInterval(timer);timer=null}}
 function pauseForDialog(){if(!playing)return;stop();const play=document.querySelector('#play');if(play)play.textContent=t('play')}
-function blockingDialogOpen(){return !!document.querySelector(".estate-dialog[open],.campaign-dialog[open],.audience[open]")||setupOpen||mailOpen||!!document.querySelector('.experience-backdrop,#save-transfer-dialog[open]')}
+function blockingDialogOpen(){return !!document.querySelector(".lv-dialog[open],.estate-dialog[open],.campaign-dialog[open],.audience[open]")||setupOpen||mailOpen||!!document.querySelector('.experience-backdrop,#save-transfer-dialog[open]')}
 document.addEventListener('click',event=>{if(event.target.closest?.('#save-transfer-open'))pauseForDialog()},true);
 function closeEmbeddedPanel(section=''){
  try{stop();stageHandoff(sessionStorage,state,'atlas');window.parent.postMessage({type:'spqr:panel-return',section,language:lang},location.origin)}

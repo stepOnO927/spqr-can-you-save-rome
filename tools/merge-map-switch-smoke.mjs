@@ -7,6 +7,12 @@ const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle
  await checkWork(production)
  assert.deepEqual(errors,[])
  await production.close()
+ const living=await b.newPage({viewport:{width:1440,height:900},locale:'en-US'})
+ living.on('pageerror',err=>errors.push(err.message))
+ await living.goto('http://127.0.0.1:5173/?embedded=1')
+ await checkLiving(living)
+ assert.deepEqual(errors,[])
+ await living.close()
 }finally{await b.close()}
 
 async function checkHan(browser){
@@ -77,4 +83,47 @@ async function checkWork(p){
  await click('#estate-open')
  assert.equal(await p.locator('.estate-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true)
  console.log('estate ok')
+}
+
+async function checkLiving(p){
+ const click=s=>p.locator(s).first().click(),act=async id=>click((await p.locator('dialog.lv-dialog').count()?'.lv-dialog ':'.lv-card ')+'[data-lv="'+id+'"]:visible')
+ await click('#setup-language')
+ await click('#start-campaign')
+ 
+ await act('open')
+ 
+ await act('march')
+ assert.equal(await p.locator('#march-destination').inputValue(),'italiaN')
+ await click('[data-doctrine=reserve]')
+ await click('#confirm-column')
+ await click('#step')
+ await act('bulletin')
+ 
+ await act('war')
+ 
+ await act('field')
+ 
+ await p.selectOption('[data-district]','narbo')
+ await act('work')
+ await act('next')
+ await act('works')
+ await act('build:0')
+ await act('council')
+ 
+ await act('law:0')
+ await act('road');assert.equal(await p.locator('[data-lv=caravan]').count(),1)
+ await act('mill')
+ 
+ await act('close')
+ await click('#new');await click('[data-slot=save]');await p.reload();await click('.resume-game')
+ await act('works')
+ assert.match(await p.locator('.lv-dialog section').innerText(),/◇◇◇◇/)
+ await act('close')
+ await p.setViewportSize({width:390,height:844})
+ 
+ await click('.lv-compact')
+ await act('field')
+ 
+ assert.ok(await p.locator('.lv-dialog').evaluate(x=>x.scrollWidth<=x.clientWidth+1))
+ console.log('living world smoke passed')
 }
