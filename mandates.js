@@ -12,6 +12,7 @@ const over=s=>s.defeat||s.victory||s.peacefulVictory;
 const label=(s,id,z)=>s.regions.find(r=>r.id===id)?.name?.[z?1:0]||'—';
 const titles={
  bread:['Open the granaries','开仓安民'],levy:['Veterans’ oath','老兵宣誓'],
+ link:['Reopen the Via Flaminia','打通弗拉米尼亚大道'],relief:['Relief column','机动救援'],rally:['Recall the stragglers','收拢溃兵'],
  hold:['Hold the line','保卫前线'],drill:['Rebuild the legion','休整补员'],
  drive:['Break the cordon','突破封锁'],strike:['Seize the initiative','夺取主动'],
  granary:['Winter provisions','冬粮储备'],rescue:['Relieve the garrison','驰援守军']
@@ -32,6 +33,10 @@ function finish(s,ok){
   if(m.kind==='drill'){
    const a=station(s,m.id).find(a=>a.id===m.unit);
    a.men+=m.reserve;a.morale=cap(a.morale+18);
+  }else if(m.kind==='link'){f.food+=14;f.treasury+=12}
+  else if(m.kind==='relief'||m.kind==='rally'){
+   for(const a of station(s,m.id))a.morale=cap(a.morale+15);
+   f.stability=cap(f.stability+5);
   }else if(m.kind==='granary'){f.treasury+=16;f.stability=cap(f.stability+3)}
   else if(m.kind==='hold'||m.kind==='rescue'){f.food+=10;f.legitimacy=cap(f.legitimacy+3)}
   else {f.treasury+=18;f.legitimacy=cap(f.legitimacy+5)}
@@ -51,6 +56,12 @@ export function advanceCouncil(s,hadRome){
   if(over(s)||!atWar(s)){
    if(m.reserve)s.factions[s.player].manpower+=m.reserve;
    note(s,m.kind,m.id,'closed');w.mission=null;w.due=t+3;
+  }else if(m.kind==='link'){
+   const joined=['roma','italiaN'].every(id=>held(s,id)&&strength(station(s,id))>=800);
+   if(joined||left<=0)finish(s,joined);
+  }else if(m.kind==='relief'||m.kind==='rally'){
+   const joined=held(s,m.id)&&present.some(a=>a.id===m.unit);
+   if(joined||!held(s,m.id)||left<=0)finish(s,joined);
   }else if(m.kind==='drive'||m.kind==='strike'){
    const won=m.kind==='drive'?held(s,m.id):s.battles?.some(b=>now(b)>m.begin&&b.attacker.owner===s.player&&b.attackerWins);
    if(won||left<=0)finish(s,!!won);
@@ -66,9 +77,9 @@ export function advanceCouncil(s,hadRome){
  if(hadRome!==held(s,'roma')){
   const taken=!hadRome;
   note(s,taken?'capture':'fall','roma','history');
-  w.rome=taken&&!w.decree&&!over(s)?t+3:0;
+  w.rome=taken&&!w.decree&&!over(s)?t+3:null;
  }
- if(w.rome&&t>=w.rome){w.rome=0;note(s,'delay','roma','history')}
+ if(Number.isFinite(w.rome)&&t>=w.rome){w.rome=null;note(s,'delay','roma','history')}
  if(!over(s)&&atWar(s)&&!w.mission&&t>=w.due){
   w.due=t+5;w.offer=t+4;w.serial++;w.notice=true;
  }
@@ -78,15 +89,22 @@ export function choices(s,adjacent){
  if(!w||over(s)||!roman(s)||w.owner!==s.player)return [];
  const add=(kind,id,months,gold,food,extra={})=>options.push({kind,id,months,gold,food,...extra,
   available:(!gold||f.treasury>=gold)&&(!food||f.food>=food)&&(!extra.reserve||f.manpower>=extra.reserve)});
- if(w.rome>t&&held(s,'roma')){
+ if(Number.isFinite(w.rome)&&w.rome>t&&held(s,'roma')){
   add('bread','roma',0,0,8);add('levy','roma',0,0,0);
  }
- if(!atWar(s)||w.mission||!(w.offer>t))return options;
+ if(!atWar(s)||w.mission||!Number.isFinite(w.offer)||w.offer<=t)return options;
  const bases=own(s).sort((a,b)=>strength(station(s,b.id))-strength(station(s,a.id)));
  const base=bases[0];if(!base)return options;
  const unit=station(s,base.id).sort((a,b)=>a.morale-b.morale)[0];
  const borders=bases.filter(r=>adjacent(r.id).some(e=>!held(s,e.to)));
  const weak=borders.find(r=>strength(station(s,r.id))<1500);
+ const road=['roma','italiaN'];
+ if(road.some(id=>held(s,id))&&road.some(id=>!held(s,id))&&w.last!=='link')
+  add('link',road.find(id=>!held(s,id)),8,0,3);
+ const hurt=troops(s).filter(a=>!a.move&&a.morale<50&&a.region!==base.id&&adjacent(a.region).some(e=>e.to===base.id))[0];
+ if(hurt&&w.last!=='rally')add('rally',base.id,5,0,0,{unit:hurt.id});
+ else if(unit&&weak&&weak!==base&&adjacent(base.id).some(e=>e.to===weak.id)&&w.last!=='relief')
+  add('relief',weak.id,5,0,0,{unit:unit.id});
  if(weak)add('rescue',weak.id,4,0,0,{target:1500});
  if(unit&&w.last!=='drill')add('drill',base.id,3,9,4,{reserve:900,unit:unit.id});
  if(unit&&w.last!=='hold')add('hold',base.id,4,4,0,{target:Math.max(1,Math.min(2500,Math.floor(strength(station(s,base.id))*.75)))});
@@ -101,7 +119,7 @@ export function accept(s,kind,adjacent){
  const f=s.factions[s.player],w=s.fieldCouncil;
  f.food-=m.food;f.treasury-=m.gold;w.notice=false;
  if(!m.months){
-  w.decree=kind;w.rome=0;
+  w.decree=kind;w.rome=null;
   if(kind==='bread'){f.legitimacy=cap(f.legitimacy+6);f.stability=cap(f.stability+4)}
   else {f.manpower+=1800;f.stability=cap(f.stability-5);for(const a of station(s,'roma'))a.morale=cap(a.morale+12)}
   note(s,kind,m.id,'decree');
@@ -115,6 +133,9 @@ export function accept(s,kind,adjacent){
 function brief(m,z){
  const d=(a,b)=>z?b:a,N=m.target;
  return ({
+  link:d('Garrison both Rome and Northern Italy with 800 each → +14 grain, +12 ¤','罗马与意北各留驻至少 800 人 → 粮食 +14、国库 +12'),
+  rally:d('Return this legion to base → garrison morale +15, stability +5','将疲军撤回此地 → 驻军士气 +15、稳定 +5'),
+  relief:d('Move this legion to the frontier → garrison morale +15, stability +5','将指定军团调往此地 → 驻军士气 +15、稳定 +5'),
   bread:d('−8 grain · +6 legitimacy · +4 stability','粮食 −8 · 合法性 +6 · 稳定 +4'),
   levy:d('−5 stability · +1,800 manpower · Rome garrison morale +12','稳定 −5 · 兵源 +1,800 · 罗马驻军士气 +12'),
   hold:d('Keep '+N+' stationed every month → +10 grain, +3 legitimacy','每月留守至少 '+N+' 人 → 粮食 +10、合法性 +3'),
@@ -134,10 +155,11 @@ export function mountCouncil(s,z,adjacent,pause,render,esc){
  if(!w||!card||over(s)||w.owner!==s.player)return;
  const d=(a,b)=>z?b:a,t=now(s),m=w.mission,opts=choices(s,adjacent);
  if(!opts.length&&!m&&!w.log.length)return;
+ const recent=w.log[0];
  const btn=document.createElement('button');
  btn.id='field-council';
  const left=n=>Math.max(0,n-t)+d(' mo',' 月');
- btn.textContent=(w.notice?'◆ ':'')+(w.rome>t?d('Rome • Decree','罗马 · 颁令')+' '+left(w.rome):m?titles[m.kind]?.[+z]+' · '+left(m.end):opts.length?d('War council','军议择策')+' · '+left(w.offer):d('Council record','军议回执'))+' ›';
+ btn.textContent=(w.notice?'◆ ':'')+(Number.isFinite(w.rome)&&w.rome>t?d('Rome • Decree','罗马 · 颁令')+' '+left(w.rome):m?titles[m.kind]?.[+z]+' · '+left(m.end):opts.length?d('War council','军议择策')+' · '+left(w.offer):(recent?.result==='lost'?d('Failed · −2 legitimacy','失约 · 合法性 −2'):recent?.result==='won'?d('Objective fulfilled','军议达成'):d('Council record','军议回执')))+' ›';
  card.prepend(btn);
  btn.onclick=()=>{
   pause();w.notice=false;
@@ -149,7 +171,7 @@ export function mountCouncil(s,z,adjacent,pause,render,esc){
    '<small>'+esc(brief(o,z))+'</small>';
   const f=s.factions[s.player];
   dialog.innerHTML='<button class="leave">×</button><b>SENATVS · '+esc(f.treasury)+' ¤　'+d('Grain ','粮 ')+esc(f.food)+'</b>'+
-   '<h2>'+ (w.rome>t?d('The Forum awaits your decree','罗马广场，万众静候')+' · '+left(w.rome):d('Council of war','军团会议'))+'</h2>'+
+   '<h2>'+ (Number.isFinite(w.rome)&&w.rome>t?d('The Forum awaits your decree','罗马广场，万众静候')+' · '+left(w.rome):d('Council of war','军团会议'))+'</h2>'+
    (m?'<section>'+describe(m)+'<progress max="'+Number(m.months)+'" value="'+(t-m.begin)+'"></progress>'+left(m.end)+' · '+d('Garrison ','驻军 ')+strength(station(s,m.id))+'</section>':'')+
    opts.map(o=>'<button data-pact="'+o.kind+'" '+(o.available?'':'disabled')+'>'+describe(o)+
     (o.months?'<em>'+o.months+d(' months',' 个月')+(o.gold?' · −'+o.gold+' ¤':'')+(o.food?d(' · Grain −',' · 粮 −')+o.food:'')+'</em>':'')+

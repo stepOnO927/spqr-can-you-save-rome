@@ -1,3 +1,4 @@
+import {roman,createCouncil,advanceCouncil} from './mandates.js';
 import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
 import {advanceLiving,validateLiving} from './living.js';
 import {settleEstates} from './estates.js';
@@ -1546,6 +1547,9 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   if(s.defeat&&!autoplayPlayer)return s;
   initializeWorld(s);initializeMail(s);initializeMailReports(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
   const chronicleBefore=captureCampaignState(s);
+  const councilActive=!autoplayPlayer&&roman(s)&&!!s.experience;
+  if(councilActive&&s.fieldCouncil?.owner!==s.player)s.fieldCouncil=createCouncil(s);
+  const hadRome=councilActive&&region(s,'roma')?.owner===s.player;
   const warsBefore=s.wars.map(w=>w.slice());
   s.month++;if(s.month>12){s.month=1;s.year++}
   advanceAutomaticBorderPolicies(s);
@@ -1618,6 +1622,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceHanWorld(s);
   if(!autoplayPlayer&&s.experience)advanceCourts(s,diplomacy);
   advanceLiving(s);
+  if(councilActive)advanceCouncil(s,hadRome);
   advanceWheels(s,{forecast:forecastEconomy});
   advanceLegend(s);
   chronicleLetters(s,recordCampaignTurn(s,chronicleBefore));

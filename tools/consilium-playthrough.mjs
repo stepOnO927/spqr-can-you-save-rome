@@ -8,7 +8,7 @@ try{
  page.setDefaultTimeout(4500);
  const el=s=>page.locator(s),visible=s=>el(s).isVisible(),click=s=>el(s).click();
  await page.goto('http://127.0.0.1:5173/');
- await click('#setup-language');
+ if((await el('#setup-language').innerText()).includes('中文'))await click('#setup-language');
  await click('#start-campaign');
  const report=async()=>console.log('ROMA',await el('main h2').first().innerText(),await el('#field-council,#review-battle,.field-risk,#review-outcome').allTextContents());
  const next=async()=>{await click('#step');await report()};
@@ -31,7 +31,7 @@ try{
  await click('[data-pact=bread]');
  console.log('ROMA decree enacted');
  let accepted=0,prior='';
- for(let i=0;i<115&&!await visible('#review-outcome');i++){
+ for(let i=0;i<180&&!await visible('#review-outcome');i++){
   if(await visible('#field-council')){
    const title=await el('#field-council').innerText();
    if(title.includes('择策')){
@@ -46,15 +46,16 @@ try{
     if(await visible('.consilium[open]'))await click('.consilium[open] .leave');
    }
   }
-  if(i===15||i===32||i===55||i===78||i===94){
-   const marker=el('[data-army="xiii"]');
+  if([15,32,55,78,94].includes(i)||i>94&&i%6===0){
+   const marker=el('[data-army].own');
    if(await marker.count()&&await marker.first().isVisible()){
-    await click('[data-tab=military]');await click('[data-select-army=xiii]');
+    await click('[data-tab=military]');await el('[data-select-army]').first().click();
     if(await visible('#order')&&await el('#order').isEnabled()){
      await click('#order');
      const options=await el('#march-destination option:enabled').evaluateAll(a=>a.map(o=>o.value));
      const dest=['italiaN','roma','picenum'].find(id=>options.includes(id));
-     if(dest){await el('#march-destination').selectOption(dest);await click('#confirm-column')}
+     if(dest){if(i>=55)for(const extra of await el('[data-column]:enabled').all())await extra.click();
+     await el('#march-destination').selectOption(dest);await click('#confirm-column')}
      else await click('#cancel-march');
     }
    }
@@ -67,6 +68,6 @@ try{
   console.log('ROMA final',await el('.fasti').first().innerText());
   await click('#finalize-campaign');
   assert.ok(await visible('.legacy-entry .fasti'));
- }else console.log('ROMA still campaigning at turn limit');
+ }else assert.fail('Campaign still in progress after 184 months');
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}

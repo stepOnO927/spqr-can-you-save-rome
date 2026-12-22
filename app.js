@@ -1,4 +1,4 @@
-import {createCouncil,roman,advanceCouncil,mountCouncil,history as fieldHistory,epitaph,risk} from './mandates.js';
+import {roman,mountCouncil,history as fieldHistory,epitaph,risk} from './mandates.js';
 import {reportedArmies} from './character-system.js?v=world-main-merge-1';
 import {join as joinLiving,principal,eligible as livingCampaign} from './living.js';
 import {mountLiving} from './living-ui.js';
@@ -540,11 +540,9 @@ function advanceMonth(){
  const lastPetition=state.courtsAI?.serial||0;
  const convoy=state.living?.convoy,leg=convoy?.stage;
  const pool=state.factions[state.player].manpower;
- if(roman(state)&&state.fieldCouncil?.owner!==state.player)state.fieldCouncil=createCouncil(state);
- const prior=state.fieldCouncil?.serial,hadRome=region(state,'roma')?.owner===state.player;
+ const prior=state.fieldCouncil?.serial||0;
  tick(state);
- advanceCouncil(state,hadRome);
- if(state.fieldCouncil?.serial!==prior)stop();
+ if((state.fieldCouncil?.serial||0)!==prior)stop();
  if(state.living){
   const nation=state.factions[state.player];
   state.living.change=[nation.treasury-before.treasury,nation.food-before.food,nation.manpower-pool].map(Math.round);
