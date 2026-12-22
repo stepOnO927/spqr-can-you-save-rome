@@ -115,16 +115,27 @@ try{
  const before=await snapshot(),town=s=>s.regions.find(r=>r.id==='italiaN').localEntities.find(t=>t.id==='ariminum');
  assert.equal(town(before).relief.status,'pending');
  assert.equal(before.living.jobs[0].id,'italiaN');
+ const verifyMonth=(a,b)=>{
+  assert.equal(b.year*12+b.month,a.year*12+a.month+1);
+  const delta=['treasury','food','manpower'].map(key=>Math.round(b.factions[b.player][key]-a.factions[a.player][key]));
+  assert.deepEqual(b.living.change,delta);
+ };
+ await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const inAtlas=await snapshot();
+ verifyMonth(before,inAtlas);
+ assert.equal(town(inAtlas).relief.status,'pending');
  await page.locator('#return-campaign').click();
+ await page.locator('.lv-card .lv-change').waitFor({state:'visible'});
  await page.locator('.lv-card [data-lv=field]').click();
  await dialog.locator('[data-district]').selectOption('italiaN');
  assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Negotiating/);
  await dialog.locator('[data-lv=close]').click();
  await page.locator('#step').click();
- await page.locator('#step').click();
  await page.locator('#new').click();
  await page.locator('[data-slot=save]').click();
  const after=await snapshot();
+ verifyMonth(inAtlas,after);
  assert.equal(town(after).relief.status,'active');
  assert.equal(town(after).controller,'senate');
  assert.equal(after.living.jobs.length,0);
@@ -135,7 +146,7 @@ try{
  assert.match(await dialog.innerText(),/600 workers/);
  assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Truce/);
  await page.screenshot({path:'theater-relief.png'});
- console.log('District economy passed. Han touch, Italian map relief, crew dispatch, campaign handoff, two turns and saved municipal truce.');
+ console.log('District economy passed. Han touch, Italian map relief, crew dispatch, one monthly ledger in each view and saved municipal truce.');
  assert.deepEqual(errors,[]);
  console.log('All 30 territory panels opened through map polygons, including a touch selection and Chinese guide.');
 }catch(error){

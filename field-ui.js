@@ -1,3 +1,4 @@
+import {replay} from './field-replay.js';
 import {canRestructure,restructure,staffLimit} from './field-forces.js';
 import {enemyBattleLossEstimate} from './battle-estimate.js';
 
@@ -98,16 +99,6 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
  const left=attacking?b.attackerRemaining:b.defenderRemaining;
  const say=(cn,en)=>lang==='zh'?cn:en;
  const place=esc(n(s.regions.find(r=>r.id===b.region).name));
- const ranks=side=>{
-  const forward=side===(attacking?-1:1),rush=forward&&b.tactic==='charge',wall=forward&&b.tactic==='cover';
-  const files=wall?9:7,spacing=wall?11:14;
-  return Array.from({length:3},(_,r)=>Array.from({length:files},(_,i)=>{
-   const offset=i-(files-1)/2;
-   const x=side*(48+r*(wall?10:13)+(rush?Math.abs(offset)*9:0)),y=offset*spacing;
-   return `<rect x="${x-4}" y="${y-5}" width="8" height="10" rx="2"/>`+
-    (r===0&&wall?`<path stroke="#ffe29a" stroke-width="3" d="M${x-side*6} ${y-5}v10"/>`:'');
-  }).join('')).join('');
- };
  const units=own.units||[{id:own.id,men:own.men,loss}];
  const dialog=showDialog(place+' · '+(won?say('胜利','Victory'):say('失利','Defeat')),`
   <div class="report-meta">${date(b.month,b.year,lang)} · ${attacking?say('进攻','Attacking'):say('防守','Defending')} · ${esc(terrainName(b.terrain)||b.terrain)} · ${say('工事','Fort')} ${b.fort}</div>
@@ -115,13 +106,7 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
   ${b.countered?say('敌军预判了连续使用的阵型，进攻战力额外 −10%','Enemy anticipated the repeated formation · additional −10% power'):''}
   ${b.flank?say('多路包抄 · 进攻 +12%','Converging attack · +12%'):''}
   ${b.tactic==='charge'?say('强攻 · 战力 +12%，伤亡 +25%','Charge · power +12%, losses +25%'):b.tactic==='cover'?say('盾阵 · 战力 −8%，伤亡 −20%','Shields · power −8%, losses −20%'):''}</p>
-  <div class="battle-sketch ${won?'won':'lost'}">
-   <div><b>${say('我军','Your force')}</b><small>${say('交战示意','Schematic')}</small><b>${say('敌军','Enemy')}</b></div>
-   <svg viewBox="-190 -60 380 120" aria-hidden="true">
-    <path d="M-186 -24 Q-88 -68 -16 -12T183 12 M-180 28Q-83 -10 -10 33T176 34" fill="none" stroke="#d4bf81" stroke-opacity=".2" stroke-width="2"/>
-    <path d="M0 -60V60" stroke="#ddcda5" stroke-dasharray="3 6" opacity=".5"/>
-    <g class="friendly" fill="#95d0b1">${ranks(-1)}</g><g class="opponent" fill="#d57453">${ranks(1)}</g>
-   </svg>
+  <div class="battle-sketch film-host">
    <button id="skip-battle">${say('跳过动画','Skip animation')}</button>
   </div>
   <div class="field-counts"><span>${say('己方伤亡','Own casualties')} <b>${fmt(loss)}</b></span><span>${say('敌军伤亡估计','Estimated enemy losses')} <b>${estimate?fmt(estimate.low)+'–'+fmt(estimate.high):'?'}</b></span></div>
@@ -133,8 +118,8 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
   }).join('')}
   <p class="field-feedback">${say('主力士气','Lead morale')} ${Math.round(own.morale)} · ${say('主力补给系数','Lead supply')} ${Math.round(own.supply*100)}% · ${say('指挥系数','Command')} ×${Number(own.command).toFixed(2)}</p>`);
  const skip=dialog.querySelector('#skip-battle');
- const finish=()=>{dialog.querySelector('.battle-sketch').classList.add('settled');skip.hidden=true};
+ const settle=replay(dialog.querySelector('.film-host'),b,s.player,lang==='zh');
+ const finish=()=>{settle();dialog.querySelector('.battle-sketch').classList.add('settled');skip.hidden=true};
  skip.onclick=finish;
- dialog.querySelector('.friendly').addEventListener('animationend',finish,{once:true});
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();
 }

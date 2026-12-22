@@ -5,6 +5,27 @@ import {join,advanceLiving,order,votes} from '../living.js';
 import {plots,names} from '../provinces.js';
 
 const month=s=>{if(++s.month>12){s.month=1;s.year++}advanceLiving(s)};
+test('shared monthly ledger follows the last turn through the atlas and campaign save boundary',()=>{
+ for(const player of ['caesar','senate','han']){
+  let s=newGame(player);
+  tick(s);
+  assert.equal(s.living,undefined,'turns do not enroll players in production');
+  join(s);
+  const balances=()=>['treasury','food','manpower'].map(k=>s.factions[player][k]);
+  for(let i=0;i<2;i++){
+   const before=balances();
+   tick(s);
+   const expected=balances().map((v,k)=>Math.round(v-before[k]));
+   assert.deepEqual(s.living.change,expected);
+   s=upgradeSave(JSON.parse(JSON.stringify(s)));
+   assert.deepEqual(s.living.change,expected);
+  }
+  const last=s.living.change.slice();
+  s.defeat=true;
+  tick(s);
+  assert.deepEqual(s.living.change,last,'a frozen campaign retains the last completed month');
+ }
+});
 test('regional economy is optional and covers distinct production sites',()=>{
  const s=newGame('han'),areas=s.regions.flatMap(r=>plots(r.id));
  assert.equal(areas.length,240);
@@ -90,4 +111,40 @@ test('Han convoy pays at delivery and can return without profit after a blockade
 test('a malformed work order is rejected on load',()=>{
  const s=newGame();join(s).jobs=[{id:'gaul',crew:'broken'}];
  assert.throws(()=>upgradeSave(s),/provincial ledger/);
+});
+
+test('second-year mandate survives saves, settles once and opens a new choice',()=>{
+ const s=newGame('han'),w=join(s);
+ assert.equal(order(s,'pledge',{i:1}),false);
+ for(let j=0;j<12;j++)month(s);
+ assert.ok(order(s,'pledge',{i:1}));
+ assert.equal(order(s,'pledge',{i:2}),false);
+ month(s);
+ const restored=JSON.parse(JSON.stringify(s));upgradeSave(restored);
+ const pool=restored.factions.han.manpower;
+ for(let j=0;j<5;j++)month(restored);
+ assert.equal(restored.factions.han.manpower,pool+1600);
+ assert.equal(restored.living.honors,1);
+ assert.ok(order(restored,'pledge',{i:0}));
+ const legitimacy=restored.factions.han.legitimacy;
+ for(let j=0;j<6;j++)month(restored);
+ assert.equal(restored.factions.han.legitimacy,legitimacy-2);
+ assert.equal(w.mandate.progress,1);
+});
+test('negotiation is binding only on confirmation, cannot stack or create goods',()=>{
+ const s=newGame('caesar'),w=join(s);
+ month(s);
+ const d=w.deal,k=[s.player,d.actor].sort().join(':'),other=s.factions[d.actor];
+ s.relations[k]=20;other[d.get]=60;
+ const qty=d.returned;
+ assert.ok(order(s,'counter'));
+ assert.ok(d.returned>qty);
+ assert.equal(other[d.get],60);
+ assert.equal(order(s,'counter'),false);
+ assert.ok(order(s,'deal'));
+ assert.equal(other[d.get],60-d.returned);
+ assert.equal(s.relations[k],25);
+ w.deal={...d,counter:false};s.relations[k]=-10;
+ assert.ok(order(s,'counter'));assert.equal(w.deal,null);
+ assert.equal(s.relations[k],-12);
 });

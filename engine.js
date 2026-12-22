@@ -1725,6 +1725,10 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   // A human campaign ends in defeat. An explicitly requested AI-only run
   // continues so the surviving countries can still make their own decisions.
   if(s.defeat&&!autoplayPlayer)return s;
+  // Both the campaign and Map Lab can advance a saved district economy.
+  // Count the whole turn, including orders and events outside production.
+  const ledger=s.living&&s.factions[s.player];
+  const balances=ledger&&[ledger.treasury,ledger.food,ledger.manpower];
   initializeWorld(s);initializeMail(s);initializeMailReports(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
   const chronicleBefore=captureCampaignState(s);
   const warsBefore=s.wars.map(w=>w.slice());
@@ -1813,6 +1817,9 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceLegend(s);
   chronicleLetters(s,recordCampaignTurn(s,chronicleBefore));
   advanceMailReports(s);
+  if(balances&&s.living&&ledger===s.factions[s.player]){
+    s.living.change=[ledger.treasury,ledger.food,ledger.manpower].map((value,i)=>Math.round(value-balances[i]));
+  }
   return s;
 }
 
