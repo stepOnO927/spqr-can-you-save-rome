@@ -100,6 +100,23 @@ test('a threatened guard buys actual local surplus and respects village needs, c
   }
 });
 
+test('a garrison anticipates combat penalties but protects two months of wages on preventive purchases',()=>{
+  for(const available of [true,false]){
+    const s=opening(),f=s.factions.caesar,site=localEntity(s,'ravenna-farms');
+    site.village.storedFood=30;
+    const budget=forecastEconomy(s,'caesar');
+    assert.ok(budget.food<0&&budget.treasury<0);
+    f.food=19-3*budget.food;
+    const quote=villageFoodQuote(s,site.id,'caesar');
+    f.treasury=quote.treasury-2*budget.treasury-(available?0:1);
+    const before={...f};
+    defendReportedFronts(s,'caesar');
+    assert.equal(f.food,before.food+(available?quote.food:0));
+    assert.equal(f.treasury,before.treasury-(available?quote.treasury:0));
+    assert.equal(f.manpower,before.manpower);
+  }
+});
+
 test('deficit forecast protects a levy and three months of upkeep from optional spending',()=>{
   const s=opening(),f=s.factions.caesar;
   s.world.strategicPlans={caesar:{goal:'defend'}};

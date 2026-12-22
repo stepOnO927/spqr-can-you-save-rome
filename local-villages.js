@@ -186,16 +186,22 @@ export function advanceAICityHinterlands(state) {
   }
 }
 
-export function villageFoodQuote(state, id, actor = state.player, {emergency = false} = {}) {
+export function villageFoodQuote(state, id, actor = state.player, {emergency = false, fieldDemand} = {}) {
   const entity = localEntity(state, id), village = entity?.village;
   if (entity?.type !== 'village' || !village) return {ok: false, reason: 'unavailable'};
   if (!villageAuthority(state,entity,actor)) return {ok: false, reason: 'control'};
   const reserve = Math.max(village.foodNeed, Math.ceil(village.population / 350)) * 2;
   const development=villageDevelopment(village);
-  const food = emergency ? 2 : Math.min(development.tradingPost ? 5 : development.marketTown ? 4 : village.marketAccess >= 70 ? 3 : 2, Math.max(0, village.storedFood - reserve));
-  if (food < 1 || village.storedFood < food) return {ok: false, reason: 'local_need'};
-  const treasury = emergency ? 0 : food * (village.market > 0 ? 1 : 2);
+  const field = fieldDemand !== undefined;
+  if (field && (emergency || !Number.isSafeInteger(fieldDemand) || fieldDemand < 1)) return {ok: false, reason: 'unavailable'};
   const budget=villageBudget(state,entity,actor);
+  const price = village.market > 0 ? 1 : 2;
+  const limit = development.tradingPost ? 5 : development.marketTown ? 4 : village.marketAccess >= 70 ? 3 : 2;
+  const available = Math.min(limit, Math.max(0, village.storedFood - reserve));
+  if (field && available && !(budget?.treasury >= price)) return {ok: false, reason: 'resources'};
+  const food = emergency ? 2 : field && available ? Math.min(available, fieldDemand, Math.floor(budget.treasury / price)) : available;
+  if (food < 1 || village.storedFood < food) return {ok: false, reason: 'local_need'};
+  const treasury = emergency ? 0 : food * price;
   if (!budget || !emergency && budget.treasury < treasury) return {ok: false, reason: 'resources'};
   return {ok: true, food, treasury, emergency};
 }
@@ -207,7 +213,9 @@ export function takeVillageFood(state, id, actor = state.player, options = {}) {
   village.storedFood -= quote.food;
   const budget=villageBudget(state,entity,actor);
   budget.treasury -= quote.treasury;
-  budget.food += quote.food;
+  // Field contracts feed the soldiers directly. National and city stores
+  // never receive a second copy of the ration.
+  if (options.fieldDemand === undefined) budget.food += quote.food;
   syncCityBudget(state,entity,actor);
   if (quote.emergency) {
     village.satisfaction = clamp(village.satisfaction - 18);

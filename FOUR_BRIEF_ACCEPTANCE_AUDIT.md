@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Blocked land convoys and village rations
+
+Gameplay addendum §§7–8, 22, World of Kings §24 and Territorium §16. A blocked land shipment in the atlas army panel offers an alternate land route using reported control and passage rights. A new order checks actual access before payment. Reloading costs two treasury plus two per extra leg. The paid prefix, load, destination and original departure date stay intact. Travel continues one leg per month. Pausing new dispatches does not prevent diverting existing cargo. An army that leaves its destination still forfeits its shipment. A blocked convoy with no intervention still expires after three months. Hard and expert AI may reroute one shipment per army per month while retaining ten treasury. This does not enable sea diversions or create new roads.
+
+Village field contracts spend real treasury in ascending unit price order. They stop at one ration per 5,000 troops rounded up, each village's saleable stock and the buyer's available money. Partial purchases leave the army under strain, with morale and attrition effects scaled by the missing fraction. The army panel displays the current quote. A defensive court considers the combat supply threshold of twenty grain three months ahead and protects two months of projected treasury losses on precautionary purchases. These prices, thresholds and decisions are game rules.
+
+The [controlled scenarios](test/expedition-diversion.test.js) include closure beyond Syria, missing and stale reports, insufficient funds, saved cargo, AI responses, competing sellers and limited rations. The [browser scenario](tools/eastern-expedition-smoke.mjs) checks the player controls and saved journey. This is an alternate-history test corridor and does not measure how often it forms naturally.
+
 ## Local ruler invitations and council visits
 
 World of Kings §§41–44, 46 and 70. In September a known autonomous local partner with a current trade or passage pact, named ruler, available civic officer, food and funds can invite the player to a council supper. One invitation per year at most. A delivered refusal delays the next invitation. The meeting dates, agenda and values are game rules.

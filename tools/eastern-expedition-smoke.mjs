@@ -73,4 +73,63 @@ try{
  assert.equal(stopped.regions.find(region=>region.id==='armenia').owner,'armenia');
  assert.deepEqual(errors,[]);
  console.log('A Syrian Roman expedition used scoped passage across three courts, paused at a leased Armenian depot, loaded only eight stored food, preserved foreign sovereignty, and stopped when onward passage was revoked in a browser save.');
+ const initial = await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
+  const {advanceExpeditionSupply,setLandSupplyPlan}=await import('/expedition-supply.js');
+  function blockedConvoy() {
+    const state = newGame('caesar');
+    state.wars = [];
+    state.difficulty = 'expert';
+    const army = state.armies.find(a => a.id === 'xiii');
+    army.region = 'galatia';
+    const base = state.regions.find(r => r.id === 'egypt');
+    Object.assign(base, {owner: 'caesar', legalSovereign: 'caesar', administrativeStatus: 'integrated'});
+    for (const [host, territories] of [['senate',['syria','anatolia']], ['galatia',['galatia']], ['parthia',['parthia']], ['armenia',['armenia']]]) {
+      state.relations[['caesar', host].sort().join(':')] = 70;
+      const access = {permittedParty: 'caesar', permittedTerritories: territories};
+      if (!proposeAgreement(state, 'caesar', host, 'military_access', {priorConsent: true, access}).ok) throw Error('Passage refused by ' + host);
+    }
+    advanceExpeditionSupply(state);
+    setLandSupplyPlan(state, army.id, 1, true);
+    state.agreements.find(a => a.type === 'military_access' && a.parties.includes('senate')).terms.access.permittedTerritories = ['syria'];
+    state.month++;
+    advanceExpeditionSupply(state);
+    return state;
+  }
+  const state=blockedConvoy();
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {treasury:state.factions.caesar.treasury,food:state.factions.caesar.food};
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ const diversion=page.locator('#command-detail .land-detour');
+ assert.match(await diversion.innerText(),/2 food stranded at Syria.*Syria → Mesopotamian theater → Armenia → Western Galatia/s);
+ await diversion.getByRole('button',{name:'DIVERT · 4 treasury · 3 months'}).click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();
+ const diverted=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ const convoy=diverted.armies.find(unit=>unit.id==='xiii').landSupplyCargo.shipments[0];
+ assert.deepEqual(convoy.route,['egypt','syria','parthia','armenia','galatia']);
+ assert.deepEqual([convoy.leg,convoy.food,convoy.blockedMonths],[1,2,0]);
+ assert.equal(diverted.factions.caesar.treasury,initial.treasury-4);
+ assert.equal(diverted.factions.caesar.food,initial.food);
+ await page.locator('#load').click();
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ assert.equal(await diversion.count(),0);
+ assert.match(await page.locator('#command-detail .land-cargo-route').innerText(),/2 food in transit · Syria → Mesopotamian theater → Armenia → Western Galatia/);
+ await page.locator('#map-mode').selectOption('expedition');
+ assert.match(await page.locator('#map-mode-details').innerText(),/Land cargo in transit.*Syria → Western Galatia/s);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('caesar');
+  state.regions.find(r=>r.id==='cisalpine').supply=1;
+  state.armies.find(a=>a.id==='xiii').men=20000;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ assert.match(await page.locator('#command-detail .field-rations').innerText(),/2\/4 rations for 4 treasury.*Short by 2/);
+ assert.deepEqual(errors,[]);
+ console.log('Paid land detour at Syria retained its current leg and ration after reload. A village offered only two of four required rations.');
 }finally{await browser.close()}

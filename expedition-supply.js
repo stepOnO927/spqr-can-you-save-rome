@@ -1,5 +1,6 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {footholdConnected} from './foothold.js';
 import {villageFoodQuote, takeVillageFood} from './local-villages.js';
 
@@ -161,6 +162,70 @@ function landCargoLegOpen(state, army, shipment) {
   return leg !== 0 || state.regions.some(place => place.id === route[0] && place.owner === army.owner && place.administrativeStatus === 'integrated');
 }
 
+// The convoy has reported a blocked leg. Only use delivered control reports
+// to quote a detour. Never restart at home or backtrack over paid legs.
+export function landDetourQuote(state, armyId, shipmentId, owner = state.player) {
+  const army = state.armies.find(unit => unit.id === armyId && unit.owner === owner && unit.men > 0);
+  const shipment = army?.landSupplyCargo?.shipments?.find(item => item.id === shipmentId);
+  if (state.dlc || !shipment || !state.factions[owner] || army.move || !shipment.blockedMonths ||
+      shipment.destination !== army.region || !validLandSupplyCargo(state, army)) return {ok: false, reason: 'unavailable'};
+  const {route, leg} = shipment;
+  const allowed = id => {
+    const controller = reportedControl(state, owner, id)?.owner;
+    if (!controller || controller === 'shared') return false;
+    const access = militaryAccessStatus(state, owner, id, controller);
+    return access.allowed && !['war', 'unconfirmed', 'outpost_charter', 'local_home'].includes(access.basis);
+  };
+  const current = route[leg];
+  if (!allowed(current)) return {ok: false, reason: 'no_route'};
+  const seen = new Set([...route.slice(0, leg + 1), route[leg + 1]]);
+  const queue = [[current]];
+  for (let i = 0; i < queue.length; i++) {
+    const path = queue[i];
+    for (const next of neighbors.get(path.at(-1)) || []) {
+      if (seen.has(next) || !allowed(next)) continue;
+      seen.add(next);
+      const remaining = [...path, next];
+      if (next === army.region) {
+        // Two coins for reloading, plus the normal two per additional leg.
+        const treasury = 2 + 2 * Math.max(0, remaining.length - (route.length - leg));
+        const affordable = state.factions[owner].treasury >= treasury;
+        return {ok: affordable, ...(!affordable ? {reason: 'resources'} : {}),
+          remaining, treasury, food: shipment.food, months: remaining.length - 1};
+      }
+      queue.push(remaining);
+    }
+  }
+  return {ok: false, reason: 'no_route'};
+}
+
+export function rerouteLandCargo(state, armyId, shipmentId, owner = state.player) {
+  const quote = landDetourQuote(state, armyId, shipmentId, owner);
+  if (!quote.ok) return quote;
+  const army = state.armies.find(unit => unit.id === armyId && unit.owner === owner);
+  const shipment = army.landSupplyCargo.shipments.find(item => item.id === shipmentId);
+  const route = [...shipment.route.slice(0, shipment.leg), ...quote.remaining];
+  // Recheck every remaining edge against actual transit rights. A refusal
+  // does not identify the hidden controller or spend the cargo owner's gold.
+  for (let leg = shipment.leg; leg < route.length - 1; leg++) {
+    if (!landCargoLegOpen(state, army, {route, leg})) return {ok: false, reason: 'closed'};
+  }
+  state.factions[owner].treasury -= quote.treasury;
+  shipment.route = route;
+  shipment.blockedMonths = 0;
+  return quote;
+}
+
+function divertAIConvoy(state, army) {
+  if (army.owner === state.player || !['hard','expert'].includes(state.difficulty)) return;
+  for (const shipment of army.landSupplyCargo?.shipments || []) {
+    if (!shipment.blockedMonths || landCargoLegOpen(state, army, shipment)) continue;
+    const quote = landDetourQuote(state, army.id, shipment.id, army.owner);
+    if (quote.ok && state.factions[army.owner].treasury >= quote.treasury + 10 &&
+        rerouteLandCargo(state, army.id, shipment.id, army.owner).ok) break;
+  }
+}
+
 function recordCargoLoss(state, cargo, shipment, reason) {
   const prior = cargo.lastLoss;
   if (prior?.year === state.year && prior.month === state.month && prior.reason === reason) prior.food += shipment.food;
@@ -216,8 +281,23 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
     }
     if (army.landSupplyCargo?.stockFood >= fieldRation) return {status: 'land_supply', route: [region.id], food: fieldRation, treasury: 0, basis: 'stock'};
     if (depot) return {status: 'depot', entityId: depot.id, food: Math.max(1, Math.ceil(army.men / 5000))};
-    const village = (region.localEntities || []).find(entity => entity.type === 'village' && villageFoodQuote(state, entity.id, army.owner).ok);
-    if (village) return {status: 'village_support', entityId: village.id};
+    const sellers = (region.localEntities || []).filter(entity => entity.type === 'village' && entity.controller === army.owner)
+      .map(({id}) => ({id, ...villageFoodQuote(state, id, army.owner, {fieldDemand: fieldRation})}))
+      .filter(offer => offer.ok)
+      .sort((a, b) => a.treasury / a.food - b.treasury / b.food || b.food - a.food || a.id.localeCompare(b.id));
+    const orders = [];
+    let needed = fieldRation, treasury = 0;
+    for (const seller of sellers) {
+      const price = seller.treasury / seller.food;
+      const food = Math.min(needed, seller.food, Math.floor((faction.treasury - treasury) / price));
+      if (!food) break;
+      orders.push({id: seller.id, food});
+      treasury += food * price;
+      needed -= food;
+      if (!needed) break;
+    }
+    if (orders.length) return {status: 'village_support', entityId: orders[0].id, orders,
+      food: fieldRation - needed, required: fieldRation, treasury, shortfall: needed};
     return {status: 'partial'};
   }
   if (army.landSupplyCargo?.stockFood >= fieldRation) return {status: 'land_supply', route: [region.id], food: fieldRation, treasury: 0, basis: 'stock'};
@@ -288,15 +368,28 @@ export function advanceExpeditionSupply(state) {
     // Old destinations cannot reserve capacity at a newly reached station.
     releaseOldDestination(state, army, army.landSupplyCargo);
     releaseOldDestination(state, army, army.seaSupplyCargo);
+    divertAIConvoy(state, army);
     dispatchFieldCargo(state, army, assessment);
     advanceFieldCargo(state, army, army.landSupplyCargo, landCargoLegOpen, connected);
     advanceFieldCargo(state, army, army.seaSupplyCargo, seaCargoLegOpen, connected);
     const ration = Math.max(1, Math.ceil(army.men / 5000));
-    const seaFed = army.seaSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support'].includes(assessment.status);
+    const seaFed = army.seaSupplyCargo?.stockFood >= ration && !['full', 'depot'].includes(assessment.status);
     if (seaFed) army.seaSupplyCargo.stockFood -= ration;
     const landFed = !seaFed && army.landSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support', 'local_purchase'].includes(assessment.status);
     if (landFed) army.landSupplyCargo.stockFood -= ration;
-    const status = seaFed ? 'maritime_supply' : landFed ? 'land_supply' : ['maritime_supply', 'land_supply'].includes(assessment.status) ? 'partial' : assessment.status;
+    let status = seaFed ? 'maritime_supply' : landFed ? 'land_supply' : ['maritime_supply', 'land_supply'].includes(assessment.status) ? 'partial' : assessment.status;
+    let unmetShare = 1;
+    if (status === 'village_support') {
+      let received = 0;
+      for (const order of assessment.orders) {
+        const result = takeVillageFood(state, order.id, army.owner, {fieldDemand: order.food});
+        if (result.ok) received += result.food;
+      }
+      if (received < ration) {
+        status = 'partial';
+        unmetShare = (ration - received) / ration;
+      }
+    }
     const previous = army.expeditionSupply?.status;
     const strain = ['partial', 'cut_off'].includes(status);
     const months = strain ? (army.expeditionSupply?.strainMonths || 0) + 1 : 0;
@@ -304,20 +397,17 @@ export function advanceExpeditionSupply(state) {
     if (status === 'depot') {
       const depot = state.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === assessment.entityId);
       depot.foothold.stockFood -= assessment.food;
-    } else if (status === 'village_support') {
-      const result = takeVillageFood(state, assessment.entityId, army.owner);
-      if (result.ok) state.factions[army.owner].food -= result.food;
     } else if (status === 'local_purchase') {
       state.factions[army.owner].treasury -= assessment.treasury;
       const rations = state.markets.regions[army.region].goods.provisions;
       rations.stock -= assessment.food;
       rations.usedForMilitary = (rations.usedForMilitary || 0) + assessment.food;
     } else if (status === 'partial' || status === 'cut_off') {
-      army.morale = Math.max(20, army.morale - (status === 'cut_off' ? 4 : 2));
+      army.morale = Math.max(20, army.morale - (status === 'cut_off' ? 4 : Math.ceil(2 * unmetShare)));
       const awaitingSeaCargo = status === 'partial' && assessment.status === 'maritime_supply' && army.seaSupplyCargo?.shipments.length;
       const awaitingLandCargo = status === 'partial' && army.landSupplyCargo?.shipments.length && army.landSupplyCargo.shipments.some(shipment => shipment.blockedMonths === 0);
       const inTransit = awaitingSeaCargo && months <= assessment.seaRoute.length - 1 || awaitingLandCargo && months <= Math.max(...army.landSupplyCargo.shipments.map(shipment => shipment.route.length - 1));
-      if (months >= 2 && !inTransit) army.men = Math.max(1, army.men - Math.max(1, Math.ceil(army.men * (status === 'cut_off' ? .01 : .004))));
+      if (months >= 2 && !inTransit) army.men = Math.max(1, army.men - Math.max(1, Math.ceil(army.men * (status === 'cut_off' ? .01 : .004 * unmetShare))));
     }
     if (previous !== status && [state.player, 'caesar', 'senate'].includes(army.owner)) events.push({armyId: army.id, owner: army.owner, status});
   }

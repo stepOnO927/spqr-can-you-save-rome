@@ -1244,7 +1244,11 @@ export function defendReportedFronts(s,owner){
   if(!fronts.length)return watch;
   const f=s.factions[owner],budget=forecastEconomy(s,owner);
   const lastHome=s.regions.filter(r=>r.owner===owner).length===1;
-  const needFood=f.food<20&&f.food+3*budget.food<10;
+  // The combat supply multiplier already falls below one at 19 grain.
+  // Start looking before losing a producing frontier, but do not drive the
+  // garrison into debt for precautionary purchases.
+  const urgent=f.food<20&&f.food+3*budget.food<10;
+  const needFood=urgent||f.food+3*Math.min(0,budget.food)<20;
   let purchased=false,reinforced=false;
   for(const {guards,place,risk,men} of fronts){
     const kind=place.fort||lastHome?'guard':'defend';
@@ -1259,7 +1263,8 @@ export function defendReportedFronts(s,owner){
       // already debited this month have reduced the available surplus.
       const seller=(place.localEntities||[]).filter(e=>e.type==='village'&&e.controller===owner
         &&localDiscoveryLevel(s,owner,e.id)>=3)
-        .map(e=>({id:e.id,quote:villageFoodQuote(s,e.id,owner)})).filter(x=>x.quote.ok)
+        .map(e=>({id:e.id,quote:villageFoodQuote(s,e.id,owner)}))
+        .filter(x=>x.quote.ok&&(urgent||f.treasury-x.quote.treasury+2*Math.min(0,budget.treasury)>=0))
         .sort((a,b)=>a.quote.treasury/a.quote.food-b.quote.treasury/b.quote.food
           ||b.quote.food-a.quote.food||a.id.localeCompare(b.id))[0];
       if(seller)purchased=takeVillageFood(s,seller.id,owner).ok;
@@ -1269,7 +1274,7 @@ export function defendReportedFronts(s,owner){
     const stationed=s.armies.filter(a=>a.owner===owner&&a.region===place.id&&!a.move).reduce((sum,a)=>sum+a.men,0);
     // Allow for the extra troops' upkeep as well as the immediate order.
     if(!quote.ok||stationed+quote.men>place.supply*1000||
-      f.food-quote.food+Math.min(0,budget.food-1)*3<6||
+      f.food-quote.food+Math.min(0,budget.food-1)*3<20||
       f.treasury-quote.treasury+Math.min(0,budget.treasury-1)*3<10)continue;
     reinforced=issueMilitaryOrder(s,unit.id,'reinforce',null,owner).ok;
   }

@@ -1,9 +1,51 @@
-import {setSeaSupplyPlan, setLandSupplyPlan} from '../expedition-supply.js';
+import {setSeaSupplyPlan, setLandSupplyPlan, landDetourQuote, rerouteLandCargo} from '../expedition-supply.js';
 import {campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 
 export function renderSupplyPlans(options) {
   if (options.army.owner !== options.state.player) return;
+  const {quote, language, container} = options;
+  if (quote.status === 'village_support') {
+    const note = document.createElement('p');
+    note.className = 'battle-note field-rations';
+    note.textContent = language === 'zh'
+      ? `村庄可供 ${quote.food}/${quote.required} 份军粮，合计 ${quote.treasury} 金。` +
+        (quote.shortfall ? `仍缺 ${quote.shortfall} 份，持续缺粮将减员。` : '本月可满足需求。')
+      : `Villages can supply ${quote.food}/${quote.required} rations for ${quote.treasury} treasury. ` +
+        (quote.shortfall ? `Short by ${quote.shortfall}. Prolonged shortages cause losses.` : 'Enough for this month.');
+    container.append(note);
+  }
   for (const mode of ['land','sea']) renderPlan(mode, options);
+}
+
+function renderDetour(box, shipment, {state, army, language, refresh}) {
+  const zh = language === 'zh', offer = landDetourQuote(state, army.id, shipment.id);
+  const name = id => state.regions.find(region => region.id === id)?.name?.[zh ? 1 : 0] || id;
+  const point = name(shipment.route[shipment.leg]);
+  const row = document.createElement('div'), note = document.createElement('p');
+  row.className = 'land-detour';
+  note.textContent = zh
+    ? `${shipment.food} 粮滞留于${point}，已受阻 ${shipment.blockedMonths} 个月。连续受阻 3 个月将损失。`
+    : `${shipment.food} food stranded at ${point} for ${shipment.blockedMonths} month(s). Lost after three consecutive blocked months.`;
+  row.append(note);
+  if (offer.remaining) {
+    const route = document.createElement('p'), button = document.createElement('button');
+    route.textContent = (zh ? '按已知通行权绕行 · ' : 'Reported detour · ') + offer.remaining.map(name).join(' → ');
+    row.append(route);
+    button.type = 'button';
+    button.className = 'action';
+    button.textContent = zh ? `改道 · ${offer.treasury} 金 · ${offer.months} 个月` : `DIVERT · ${offer.treasury} treasury · ${offer.months} months`;
+    button.disabled = !offer.ok;
+    if (!offer.ok) note.textContent += zh ? ' 国库不足。' : ' Insufficient funds.';
+    button.onclick = () => {
+      const result = rerouteLandCargo(state, army.id, shipment.id);
+      if (result.ok) return refresh();
+      note.textContent = zh ? '改道未获准，未扣款。' : 'Detour declined. No funds spent.';
+    };
+    row.append(button);
+  } else {
+    note.textContent += zh ? ' 暂无已知可用绕行路线。' : ' No known detour available.';
+  }
+  box.append(row);
 }
 
 function renderPlan(mode, {state,army,quote,language,container,refresh}) {
@@ -22,6 +64,19 @@ function renderPlan(mode, {state,army,quote,language,container,refresh}) {
     ? '每批供应一个月。选择预备月数，同时设定每月发货批次上限。暂停发货后，在途粮食仍将继续运送。'
     : 'Each shipment feeds the army for one month. Reserve months also set the monthly shipment limit. Pausing leaves paid cargo in transit.';
   box.append(note);
+  if (!sea) for (const shipment of cargo?.shipments || []) {
+    if (shipment.destination !== army.region || army.move) continue;
+    if (shipment.blockedMonths) {
+      renderDetour(box, shipment, {state, army, language, refresh});
+    } else {
+      const line = document.createElement('p');
+      const path = shipment.route.slice(shipment.leg).map(id =>
+        state.regions.find(region => region.id === id)?.name?.[zh ? 1 : 0] || id);
+      line.className = 'land-cargo-route';
+      line.textContent = (zh ? `在途 ${shipment.food} 粮 · ` : `${shipment.food} food in transit · `) + path.join(' → ');
+      box.append(line);
+    }
+  }
   if (army.move || plan.paused) {
     const hold = document.createElement('p');
     hold.textContent = plan.paused ? (zh ? '已暂停新发运。' : 'New dispatches paused.') :
