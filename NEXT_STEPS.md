@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Phase XIV specialist appointments.** A retained post can be released from either development screen. Temporary absence alone still reserves the post. The app distinguishes another incumbent from an actual appointment and never refunds travel or recalls a missing adviser. Run `node tools/adviser-policy-play.mjs` for three Standard Senate paths with monthly reloads. Senatorial Consultation took effect in April with Cato retained or released after payment and in May when released before payment. All three paths finished the first year at 284 treasury and 60 stability. This verifies timing, not a general balance advantage. `tools/adviser-release-browser.mjs` checks confirmation, cancellation and saves across both views. Its atlas case uses a simulated absence.
+
 - **Paid replacements at the victory check.** When a surviving column has already paid for next month's reinforcements at a friendly site, the civil-war field-collapse check waits for that muster. Actual field strength is reassessed after delivery and combat. Territorial rout and total elimination still apply. `test/pending-levy.test.js` covers both commands, actual monthly AI orders, save migration, failed assembly and a subsequent defeat. All 15 normal starts in `tools/early-front-cohort.mjs` reproduced the e0421c23 results.
 
 - **[Regrouping after a heavy assault loss](docs/early-front-cohort.md).** Fifteen paired openings show fewer immediate retries and no improvement in the two-year win split. The Senate advantage remains open.

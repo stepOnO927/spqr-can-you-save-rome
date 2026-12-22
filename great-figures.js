@@ -28,7 +28,7 @@ export function initializeFigures(state){
   records.assignments[owner]||={};
   if(state.world?.characters)for(const [role,id] of Object.entries(records.assignments[owner])){
    const person=state.world.characters[id];
-   if(!person||person.alive===false||person.faction!==owner)delete records.assignments[owner][role];
+   if(roleFor(id)!==role||!person||person.alive===false||person.faction!==owner)delete records.assignments[owner][role];
   }
  }
  return records;
@@ -47,6 +47,7 @@ function startJourney(state,owner,id,role,destination,route){
 export function figureStatus(state,owner,id){
  const entry=CHARACTER_CATALOG[id],person=state.world?.characters?.[id],role=roleFor(id);if(!entry||!person||!role)return {ok:false,reason:'unknown'};
  const records=initializeFigures(state);
+ if(records.assignments[owner][role]&&records.assignments[owner][role]!==id)return {ok:false,reason:'assigned',postFilled:true};
  if(records.assignments[owner][role]||records.journeys.some(j=>j.id===id)||records.invitations.some(i=>i.id===id)||Object.values(records.assignments).some(a=>Object.values(a).includes(id)))return {ok:false,reason:'assigned'};
  if([...records.journeys,...records.invitations].some(x=>x.owner===owner&&x.role===role))return {ok:false,reason:'reserved'};
  if(!person.alive||person.missing||person.travel||person.specialistJourney||person.health==='dying'||person.loyalty<55)return {ok:false,reason:'unavailable'};
@@ -59,6 +60,14 @@ export function figureStatus(state,owner,id){
  const route=civilianRoute(state,person.location,destination.id,person.faction);
  if(!route)return {ok:false,reason:'access'};
  return {ok:true,role,foreign,cost:foreign?35:20,route};
+}
+export function releaseFigure(state,owner,id){
+ const role=roleFor(id);
+ if(!role||!state.factions[owner]||initializeFigures(state).assignments[owner]?.[role]!==id)return {ok:false,reason:'unassigned'};
+ // Only the specialist appointment ends. In-flight projects retain the
+ // price and schedule agreed on when work began.
+ delete state.greatFigures.assignments[owner][role];
+ return {ok:true,role};
 }
 export function recruitFigure(state,owner,id){
  const status=figureStatus(state,owner,id);if(!status.ok)return status;

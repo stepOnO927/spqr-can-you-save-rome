@@ -1,6 +1,6 @@
 import {campaignDate} from './campaign-calendar.js';
 import {adoptionSpecialist,IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,constructionSites,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgeBuyerReserve,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261225a';
-import {FIGURE_EVIDENCE,VARRO_RESEARCH_EXPERTISE,FIGURE_ROLES,initializeFigures,figureStatus,figureActive} from './great-figures.js?v=20261213a';
+import {FIGURE_EVIDENCE,VARRO_RESEARCH_EXPERTISE,FIGURE_ROLES,initializeFigures,releaseFigure,figureStatus,figureActive} from './great-figures.js?v=20261225i';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
 import {religionPanel,urbanCapacity,productiveEstateRegion} from './local-society.js?v=20261217c';
@@ -101,21 +101,29 @@ function specialistDetails(id,role,zh){
  if(policies.length)benefits.push(enzh(zh,'Adoption saves up to one month on ','推行下列理念最多节省1个月，适用项目为')+names(policies));
  return `<details class="dev-specialty"><summary>${enzh(zh,'Expertise and evidence','专长与史料')}</summary>${benefits.map(b=>'<p>'+b+'</p>').join('')}<p>${esc(evidence[3+lang])} <a href="${esc(evidence[0])}" target="_blank" rel="noopener noreferrer">${esc(evidence[1+lang])} ↗</a></p></details>`;
 }
+export function bindFigureRelease(s,lang,refresh){
+ const zh=lang==='zh';
+ document.querySelectorAll('[data-release-figure]').forEach(button=>button.onclick=()=>{
+  const id=button.dataset.releaseFigure,name=CHARACTER_CATALOG[id].name[zh?1:0];
+  if(!confirm(zh?`解除${name}的顾问任命？已付费用不退，已开工项目不变。重新任命需要再次付费并等待到任。`:`Release ${name} from this advisory post? Fees are nonrefundable. Existing projects keep their terms. Reappointment requires payment and travel.`))return;
+  if(releaseFigure(s,s.player,id).ok)refresh();
+ });
+}
 function figurePanel(s,zh){
  const figures=initializeFigures(s),owner=s.player;
  const rows=Object.entries(FIGURE_ROLES).map(([role,data])=>{
   const people=data.candidates.map(id=>{
    const c=CHARACTER_CATALOG[id],status=figureStatus(s,owner,id),invite=figures.invitations.find(x=>x.id===id),journey=figures.journeys.find(x=>x.id===id);
    const foreign=s.world.characters[id]?.faction!==owner;
-   const reasons={access:['No civilian route','无可用民间通行路线'],reserved:['Post reserved pending reply or arrival','职位已预留，等待答复或到任'],assigned:['Already appointed','已任命'],unavailable:['Unavailable','不可用'],'in-office':['Serving in another office','已有公职'],diplomacy:['Diplomatic access unavailable','外交条件不足'],treasury:['Insufficient treasury','国库不足'],territory:['No home territory','无己方领土'],unknown:['Unavailable','不可用']};
+   const reasons={filled:['Post held by another adviser','该职位已有其他顾问'],access:['No civilian route','无可用民间通行路线'],reserved:['Post reserved pending reply or arrival','职位已预留，等待答复或到任'],assigned:['Already appointed','已任命'],unavailable:['Unavailable','不可用'],'in-office':['Serving in another office','已有公职'],diplomacy:['Diplomatic access unavailable','外交条件不足'],treasury:['Insufficient treasury','国库不足'],territory:['No home territory','无己方领土'],unknown:['Unavailable','不可用']};
    const place=site=>s.regions.find(r=>r.id===site)?.name?.[zh?1:0];
    const leg=journey?.owner===owner&&place(journey.currentRegion)&&place(journey.destination)?` · ${place(journey.currentRegion)} → ${place(journey.destination)}`:'';
    const suspended=figures.assignments[owner]?.[role]===id&&!figureActive(s,owner,role);
-   const condition=suspended?enzh(zh,'Appointment retained · adviser unavailable','保留职位 · 顾问暂不可用'):invite?`${invite.remaining}${enzh(zh,'m until reply','个月后答复')}`:journey?`${journey.remaining}${enzh(zh,'m travel','个月行程')}${leg}`:status.ok?enzh(zh,foreign?'Foreign invitation possible':'Available for appointment',foreign?'可邀请外国人物':'可任命'):enzh(zh,...(reasons[status.reason]||[status.reason,status.reason]));
+   const condition=suspended?enzh(zh,'Appointment retained · adviser unavailable','保留职位 · 顾问暂不可用'):invite?`${invite.remaining}${enzh(zh,'m until reply','个月后答复')}`:journey?`${journey.remaining}${enzh(zh,'m travel','个月行程')}${leg}`:status.ok?enzh(zh,foreign?'Foreign invitation possible':'Available for appointment',foreign?'可邀请外国人物':'可任命'):enzh(zh,...(reasons[status.postFilled?"filled":status.reason]||[status.reason,status.reason]));
    const price=foreign?enzh(zh,'5¤ now + 30¤ on acceptance','先付5国库；接受后付30国库'):`${status.cost||20}¤`;
-   return {id,name:esc(c.name[zh?1:0]),source:esc(c.source),condition,price,foreign,enabled:status.ok};
+   return {id,name:esc(c.name[zh?1:0]),appointed:figures.assignments[owner]?.[role]===id,source:esc(c.source),condition,price,foreign,enabled:status.ok};
   });
-  return `<div class="dev-figure-role"><h4>${esc(data.name[zh?1:0])}${figureActive(s,owner,role)?' ✓':''}</h4>${people.map(p=>`<div class="dev-figure-person"><div class="dev-figure-bio"><strong>${p.name}</strong><span>${esc(p.condition)}</span><a href="${p.source}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source ↗','史料来源 ↗')}</a>${specialistDetails(p.id,role,zh)}</div><button class="action" data-recruit-figure="${p.id}" ${p.enabled?'':'disabled'}>${enzh(zh,p.foreign?'Invite':'Appoint',p.foreign?'邀请':'任命')} · ${p.price}</button></div>`).join('')}</div>`;
+  return `<div class="dev-figure-role"><h4>${esc(data.name[zh?1:0])}${figureActive(s,owner,role)?' ✓':''}</h4>${people.map(p=>`<div class="dev-figure-person"><div class="dev-figure-bio"><strong>${p.name}</strong><span>${esc(p.condition)}</span><a href="${p.source}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source ↗','史料来源 ↗')}</a>${specialistDetails(p.id,role,zh)}</div>${p.appointed?`<button class="action" data-release-figure="${p.id}">${enzh(zh,"Release adviser","解除任命")}</button>`:`<button class="action" data-recruit-figure="${p.id}" ${p.enabled?'':'disabled'}>${enzh(zh,p.foreign?'Invite':'Appoint',p.foreign?'邀请':'任命')} · ${p.price}</button>`}</div>`).join('')}</div>`;
  }).join('');
  return `<section class="dev-category dev-figures"><h3>${enzh(zh,'Historical specialists','历史人物与专长')}</h3><p class="hint">${enzh(zh,'Domestic appointments require travel. A foreign invitation costs 5 treasury now; the person may decline after one month. Only acceptance charges the remaining 30 treasury and starts a real journey. War between courts or loss of all routes can interrupt travel. Paid fees are not returned. Other duties suspend advice. Appointments and bonuses are simulated.','本国任命需要行程。外国邀请现在花费5国库，人物可能在一个月后拒绝；只有接受时才再付30国库并开始实际行程。双方开战或无路可走会中断行程，已付费用不退。另任公职期间暂停顾问加成。任命与加成均属游戏模拟。')}</p>${rows}</section>`;
 }
