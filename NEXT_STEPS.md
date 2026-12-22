@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Harbor defense.** [Five-year single and split blockade trials](docs/paired-blockade.md) compare three naval rulesets. The harbor no longer detects distant orders. Holding the fleet back increased debt in seed 29.
+
 - **Naval reconnaissance.** [Shared estimate intervals](docs/naval-estimates.md) prevent midpoint disclosure on new sightings and ship loss reports. Long-term AI response to wider upper bounds remains under review.
 
 - **Maritime Cultural Exchange.** [Quarterly costs and save compatibility](docs/exchange-review.md) cover retirement, changes of ownership and the bilingual budget notice.

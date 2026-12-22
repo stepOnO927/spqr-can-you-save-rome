@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,upgradeSave,tick} from '../engine.js';
-import {advanceNaval,orderFleet,seaRoute,fleetSpeed} from '../naval.js';
+import {advanceNaval,orderFleet,seaRoute,fleetSpeed,reportedTransportDanger} from '../naval.js';
 
 function setup({station=false,zone='aegean',age=0,upper=5,actual='western'}={}){
  const s=newGrandGame('caesar');
@@ -142,4 +142,72 @@ test('Standard Senate seed 211 can avoid contact by docking after reconnaissance
    r.participants.includes(fleet)&&r.participants.includes('caesar-adriatic'));
   assert.equal(engaged,kind==='patrol');
  }
+});
+
+function secondReport(s,enemy,changes={}){
+ s.naval.intel.senate.wing={...s.naval.intel.senate[enemy.id],warshipRange:[1,3],...changes};
+}
+
+test('two contemporary sightings can deter a lone ship group without inspecting either hidden position',()=>{
+ for(const actual of ['western','aegean']){
+  const {s,hunter,enemy}=setup({station:true,actual});
+  secondReport(s,enemy);
+  advanceNaval(s);
+  assert.equal(hunter.order?.kind,'patrol');
+ }
+});
+
+test('a fresh second contact can abort an existing interception after reload',()=>{
+ const {s,hunter,enemy}=setup();
+ advanceNaval(s);
+ assert.equal(hunter.order?.reportId,enemy.id);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ restored.month++;
+ secondReport(restored,enemy);
+ advanceNaval(restored);
+ const own=restored.naval.fleets.find(f=>f.id===hunter.id);
+ assert.equal(own.zone,'adriatic');
+ assert.notEqual(own.order?.kind,'intercept');
+});
+
+test('simultaneous sightings prompt a joint interception against the same report',()=>{
+ const {s,hunter,enemy}=setup();
+ secondReport(s,enemy);
+ const partner={...structuredClone(hunter),id:'relief'};
+ s.naval.fleets.push(partner);
+ advanceNaval(s);
+ assert.ok(hunter.order?.reportId);
+ assert.equal(partner.order?.reportId,hunter.order.reportId);
+});
+
+test('reports in different months, different waters or from neutral fleets do not add to the same contact',()=>{
+ for(const changes of [{month:4},{zone:'biscay'},{owner:'egypt'}]){
+  const {s,hunter,enemy}=setup();
+  secondReport(s,enemy,changes);
+  advanceNaval(s);
+  assert.equal(hunter.order?.reportId,enemy.id);
+ }
+});
+
+test('two local reports affect a transport crossing without adding unrelated waters',()=>{
+ const s=newGrandGame('senate'),unit=s.armies.find(a=>a.id==='italy');
+ unit.region='italiaS';unit.men=1200;
+ const destination=s.regions.find(r=>r.id==='epirus');
+ const contact={owner:'caesar',zone:'adriatic',year:s.year,month:s.month,source:'recon',range:[7,12],warshipRange:[0,3]};
+ s.naval.intel.senate={lead:contact,wing:{...contact,zone:'western'}};
+ assert.equal(reportedTransportDanger(s,unit,destination),false);
+ s.naval.intel.senate.wing.zone='adriatic';
+ assert.equal(reportedTransportDanger(s,unit,destination),true);
+});
+
+test('a harbor sees only ships actually enforcing the blockade, not distant orders',()=>{
+ const s=newGrandGame('senate');
+ const lead=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+ const relief={...structuredClone(lead),id:'distant-wing',port:null,zone:'biscay',commanderId:null};
+ s.naval.fleets.push(relief);
+ for(const f of [lead,relief])assert.ok(orderFleet(s,'senate',f.id,'blockade','cisalpine').ok);
+ advanceNaval(s);
+ assert.notEqual(relief.zone,'adriatic');
+ assert.equal(s.naval.intel.caesar[lead.id]?.source,'harbor');
+ assert.equal(s.naval.intel.caesar[relief.id],undefined);
 });

@@ -1,3 +1,4 @@
+import {blockadeOpening} from './blockade-opening.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
@@ -23,7 +24,7 @@ try{
    try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
   await page.addInitScript(language=>localStorage.setItem('spqr-lang',language),lang);
-  const s=newGrandGame('senate');
+  const s=process.env.SPQR_BLOCKADE_PAIR?blockadeOpening(29,true):newGrandGame('senate');
   if(process.env.SPQR_FOG){
    const scout=s.naval.fleets.find(f=>f.id==='senate-adriatic');
    scout.ships={light:3};scout.sailors=240;
@@ -41,7 +42,7 @@ try{
    advanceNaval(s);
    assert.equal(s.naval.routes[0].lastExchangeCargoUse?.buyer,'senate');
    assert.equal(removeIdea(s,'senate','culture').months,2);
-  }else{
+  }else if(!process.env.SPQR_BLOCKADE_PAIR){
    const attackers=s.armies.find(a=>a.id==='xiii'),guards=s.armies.find(a=>a.id==='italy');
    attackers.men=9000;
    guards.men=6000;
@@ -55,6 +56,25 @@ try{
   await page.locator('#upload-save-file').setInputFiles({name:'guard.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(process.env.SPQR_RALLY?opening:s))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   const click=sel=>page.locator(sel).evaluate(el=>el.click());
+  if(process.env.SPQR_BLOCKADE_PAIR){
+   for(let month=1;month<=3;month++){
+    await click('#advance');
+    await click('#save');
+    const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));
+    const defense=state.naval.fleets.find(f=>f.id==='caesar-adriatic');
+    assert.equal(defense.port,'cisalpine');
+    for(const id of ['senate-adriatic','second-squadron']){
+     const r=state.naval.intel.caesar[id];
+     assert.equal(r.source,'harbor');
+     assert.equal(r.month,state.month);
+    }
+    if(month===1)await click('#load');
+    console.log({lang,width,month,defense: defense.port});
+   }
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   await page.close();
+   continue;
+  }
   if(process.env.SPQR_FOG){
    await click('#naval');
    await page.locator('[data-order-kind="senate-adriatic"]').selectOption('recon');
