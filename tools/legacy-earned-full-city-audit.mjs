@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import {newGrandGame,tick} from '../engine.js';
 import {endCampaign} from '../achievement-system.js';
 import {loadProfile,recordCampaign,purchase,BUILDINGS,exportProfile,importProfile,settleMuseumMilestones} from '../legacy/legacy-core.js';
+import {castGrainVote} from '../legacy/senate-vote.js';
 import {decidePetition} from '../legacy/civic.js';
 
 let profile=loadProfile({getItem:()=>null});
+const grain=process.argv.includes('--grain');
 const prices=Object.entries(BUILDINGS).filter(([,site])=>site.price>0).map(([id])=>id);
 const purchaseOrder=['camp','museum','temple','circus','library','harbor','court','intelligence','palace'];
 assert.deepEqual(prices.sort(),[...purchaseOrder].sort());
@@ -20,6 +22,9 @@ for(let run=0;run<20&&profile.buildings.length<12;run++){
  assert.ok(earned.length>0,`campaign ${run+1} must earn a real milestone`);
  assert.deepEqual(recordCampaign(profile,campaign),[],'a repeated settlement must not pay again');
  if(run===0){assert.equal(decidePetition(profile,'doorway',0).ok,true);assert.equal(decidePetition(profile,'grain',0).ok,true)}
+ if(grain&&run===0)assert.ok(castGrainVote(profile,'public').passed);
+ if(grain&&run===1)assert.ok(decidePetition(profile,'grain-public',0).ok);
+ if(grain&&run===2)assert.ok(decidePetition(profile,'grain-witnesses',0).ok);
  const opened=[];
  for(const id of purchaseOrder){
   if(profile.buildings.includes(id))continue;

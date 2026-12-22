@@ -2,14 +2,18 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
+import {newGrandGame} from '../engine.js';
+import {endCampaign} from '../achievement-system.js';
+import {recordCampaign} from '../legacy/legacy-core.js';
 import {chromium} from 'playwright';
 
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const root=resolve(import.meta.dirname,'..');
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
 page.on('pageerror',error=>errors.push(error.message));
-page.on('response',response=>{if(response.status()>=400&&response.url().startsWith('http://spqr.test/'))missing.push(`${response.status()} ${response.url()}`)});
-await page.route('http://spqr.test/**',async route=>{
+page.on('response',response=>{if(response.status()>=400&&response.url().startsWith(base+'/'))missing.push(`${response.status()} ${response.url()}`)});
+if(!process.env.SPQR_PREVIEW_URL)await page.route('http://spqr.test/**',async route=>{
  const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
  if(!file.startsWith(root+sep)){await route.abort();return}
  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
@@ -17,7 +21,7 @@ await page.route('http://spqr.test/**',async route=>{
 });
 const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
 try{
- await page.goto('http://spqr.test/legacy/');
+ await page.goto(base+'/legacy/');
  await page.locator('[data-building="curia"]').click();
  assert.equal(await page.locator('[data-select-petition]').count(),7);
  await page.locator('[data-select-petition="grain"]').click();
@@ -42,6 +46,43 @@ try{
  assert.equal(await page.locator('[data-select-petition="villa"]').isVisible(),true);
  await page.locator('[data-select-petition="villa"]').click();
  assert.match(await page.locator('.petition h3').textContent(),/庄园/);
+ assert.match(await page.locator('.grain-wait').innerText(),/2 件/);
+ await page.locator('[data-petition="villa"][data-choice="0"]').click();
+ assert.match(await page.locator('.grain-wait').innerText(),/1 件/);
+ await page.locator('[data-select-petition="doorway"]').click();
+ await page.locator('[data-petition="doorway"][data-choice="0"]').click();
+ assert.match(await page.locator('.petition h3').innerText(),/末班粮车/);
+ await page.locator('[data-petition="grain-public"][data-choice="0"]').click();
+ await page.reload();
+ await page.locator('[data-building="curia"]').click();
+ await page.locator('[data-select-petition="bridge"]').click();
+ await page.locator('[data-petition="bridge"][data-choice="0"]').click();
+ assert.match(await page.locator('.petition h3').innerText(),/见证人归来/);
+ await page.locator('[data-petition="grain-witnesses"][data-choice="0"]').click();
+ const settled=await stored();
+ assert.equal(settled.coins,voted.coins+5*70);
+ assert.match(await page.locator('.decision-log p').first().innerText(),/桂冠金币 \+70/);
+ await page.locator('#nav-lang').click();
+ assert.match(await page.locator('.decision-log p').first().innerText(),/The witnesses return/);
+ await page.reload();
+ await page.locator('[data-building="curia"]').click();
+ assert.equal((await stored()).coins,settled.coins);
+ assert.equal(await page.locator('[data-select-petition^="grain-"]').count(),0);
+ const loss=newGrandGame('senate');
+ endCampaign(loss,'defeat');
+ const afterLoss=await stored();
+ recordCampaign(afterLoss,loss);
+ await page.evaluate(state=>localStorage.setItem('spqr-legacy-profile-v1',JSON.stringify(state)),afterLoss);
+ await page.reload();
+ await page.locator('[data-building="curia"]').click();
+ await page.locator('[data-petition="routed-levies"][data-choice="1"]').click();
+ assert.match(await page.locator('.decree-wait').innerText(),/review/);
+ await page.locator('[data-select-petition="inheritance"]').click();
+ await page.locator('[data-petition="inheritance"][data-choice="0"]').click();
+ await page.locator('#nav-lang').click();
+ assert.match(await page.locator('.petition h3').innerText(),/六张床/);
+ await page.locator('[data-petition="inn-claims"][data-choice="0"]').click();
+ assert.equal((await stored()).decisions.at(-1).runId,loss.legacyRunId);
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
  assert.ok(overflow<=2,`390px page overflows by ${overflow}px`);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
