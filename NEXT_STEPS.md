@@ -1,6 +1,6 @@
 # SPQR — remaining work
 
-- **Phase XIV research sites.** [Pre-research location checks, five historical notes and three ten-year comparisons](docs/research-sites.md). Follow up on the Roman construction gap, particularly Caesar at zero stability in seed 101.
+- **Phase XIV research sites.** [Pre-research location checks, five historical notes and three ten-year comparisons](docs/research-sites.md). [Matched saves and 20-year recovery check](docs/construction-gap.md) show additional workshops in two forks. Fleet expenses and the Senate construction lead remain open.
 
 - **Phase XVIII troop escort.** [Separate warship screens, AI response and paired Adriatic trials](docs/troop-escort.md). Follow an embarked army, join combat only on arrival and review the friendly convoy in the report. Broader AI balance remains open.
 

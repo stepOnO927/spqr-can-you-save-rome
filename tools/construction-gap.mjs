@@ -1,0 +1,45 @@
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {registerHooks} from 'node:module';
+import {execFileSync} from 'node:child_process';
+import {constructionCheck} from '../development.js';
+import assert from 'node:assert/strict';
+
+const fork=process.argv.includes('--fork'), baseline=process.argv.includes('--baseline');
+const duration=Number(process.env.SPQR_MONTHS||120);
+assert.ok(Number.isInteger(duration)&&duration>(fork?48:0));
+if(baseline){
+ if(fork)throw Error('Choose either --baseline or --fork');
+ mkdirSync('outputs',{recursive:true});
+ // Hold every other module fixed and replace only the decision engine.
+ const source=execFileSync('git',['show','5138a8f2:engine.js'],{encoding:'utf8'});
+ const target=new URL('../engine.js',import.meta.url).href;
+ registerHooks({load(url,ctx,next){
+  if(url.split('?')[0]===target)return {format:'module',source,shortCircuit:true};
+  return next(url,ctx);
+ }});
+}
+const {newGrandGame,tick,upgradeSave,nationalBudget}=await import('../engine.js');
+for(const seed of (process.env.SPQR_SEEDS||'101,503,2027').split(',').map(Number)){
+ const file='outputs/oldgap-'+seed+'-48.json';
+ let s=fork?JSON.parse(readFileSync(file,'utf8')):newGrandGame('parthia');
+ if(fork)assert.equal((s.year-s.startYear)*12+s.month-s.startMonth,48);else s.seed=seed;
+ const rows=[];
+ for(let month=fork?49:1;month<=duration;month++){
+  tick(s);
+  if(month%24===0)s=upgradeSave(structuredClone(s));
+  if(baseline&&month===48)writeFileSync(file,JSON.stringify(s));
+  for(const id of ['caesar','senate']){
+   const d=s.development[id],b=nationalBudget(s,id),f=s.factions[id],sites=s.regions.filter(r=>r.owner===id);
+   const checks=sites.map(r=>constructionCheck(s,id,r.id,'workshop'));
+   const row={seed,id,month,war:s.wars.some(w=>w.includes(id)),sites:sites.length,cash:f.treasury,net:b.projectedNet,tax:b.tax,army:b.armyUpkeep,navy:b.navyUpkeep,stability:f.stability,food:f.food,foodNet:b.foodNet,
+    fleet:s.naval.fleets.filter(x=>x.owner===id&&Object.keys(x.ships).some(k=>k!=='merchant'&&x.ships[k])).map(x=>[x.id,x.port,x.zone,x.reserve,x.mobilizing,x.order?.kind,x.order?.targetPort,x.hull]),
+    buildings:sites.reduce((n,r)=>n+r.buildings.length,0),workshops:b.workshopCount,
+    timber:d.materials.timber,stone:d.materials.stone,metal:d.materials.metal,
+    workshop:checks.some(c=>c.ok)?'ready':checks.find(c=>c.reason!=='terrain'&&c.reason!=='queue')?.reason||'no-site',
+    research:d.research?.id,known:d.knownMaterial.length,projects:sites.filter(r=>r.construction).map(r=>r.construction.buildingId)};
+   assert.ok(Number.isFinite(row.net)&&Number.isFinite(row.cash));
+   rows.push(row);
+  }
+ }
+ console.log(JSON.stringify(rows));
+}

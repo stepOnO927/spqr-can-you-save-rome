@@ -1,0 +1,29 @@
+# Can a small monthly surplus fund reconstruction?
+
+The grand campaign AI now prioritizes construction of an already researched workshop during peace with at most 120 cash when saving its projected surplus for the three construction months would raise less than the 18 cost. The extra priority needs adequate food (35 and no projected shortfall), timber, an eligible site and no pending workshop. It extends the old emergency rule for net income of 1 or less. Normal research, construction, the 24 cash buffer and market saturation still apply. No income or stability is granted on selection.
+
+## Paired campaigns
+
+Run from the repository root with Node 24 and Git history available. The baseline substitutes the engine from 5138a8f2 while retaining this revision's other modules. The player is idle Parthia. Both Roman factions use AI. Every 24 months the state passes through save migration. Each output line contains one campaign's monthly observations. Baseline writes the month 48 saves in outputs. Fork reads those same files. All AI courts use the new rule after the split.
+
+```
+node tools/construction-gap.mjs --baseline
+node tools/construction-gap.mjs --fork
+node tools/construction-gap.mjs
+```
+
+Caesar at month 120. Values are **treasury / projected monthly net / stability / completed workshops**.
+
+| Seed | Old engine | Changed after month 48 | New from start |
+| --- | --- | --- | --- |
+| 101 | −28 / 2 / 0 / 0 | −28 / 2 / 0 / 0 | 10 / 2 / 91 / 2 |
+| 503 | 60 / 6 / 89 / 0 | 29 / 4 / 89 / 4 | 35 / 5 / 88 / 10 |
+| 2027 | 44 / 3 / 89 / 1 | 72 / 7 / 89 / 2 | 58 / 9 / 89 / 6 |
+
+All three forks retained the baseline territorial counts (23, 43, 42). The new campaigns held 43, 41 and 51 territories. Changes in wars and other courts' choices limit causal comparisons across fresh starts.
+
+In 503, fleet upkeep rose from 2 to 10 between the baseline and fork, outweighing new workshop income. In 101, the fleet repeatedly lost harbors and had to sail while the army was retreating. At month 84 Caesar had −100 cash and a surplus of 2. A court unable to pay cannot use the new construction priority. Extending this fork with SPQR_SEEDS=101 and SPQR_MONTHS=240 showed cash 10 and stability 4 by month 144, then 32 and 63 at month 240, still with zero workshops.
+
+The Senate still finished the fresh runs with 90–103 buildings against Caesar's 5–13. Future comparisons should separate active fleet costs, relief spending and loss of developed ports. These samples establish that the construction rule can activate in modest economies. They do not establish overall faction parity.
+
+Run `node tools/workshop-browser.mjs` to upload a Senate campaign, observe an AI Parthian workshop in progress, reload it and verify completion in June. The fixture supplies the prerequisite technology. It checks English desktop and Chinese mobile widths.
