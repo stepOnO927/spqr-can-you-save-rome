@@ -319,3 +319,23 @@ body.grand-campaign.leader-overview:not(.atlas-focus) .grand-site:is(:hover,:foc
  .grand-campaign .maplibregl-map:not(.sea-overview) .army .standard-field,
  .grand-campaign .maplibregl-map:not(.sea-overview) .army .standard-field .faction-standard{height:31px}
 }
+
+/* A close-up standard offsets its label by the label width plus 14px
+   west and 30px south. Its diamond still identifies the actual site. */
+body.grand-campaign:not(.atlas-focus) .grand-site.beside-army::before{
+ content:"";box-sizing:border-box;width:8px;height:8px;left:calc(100% + 15px);top:calc(50% - 30px);
+ transform:translate(-50%,-50%) rotate(45deg);
+ background:var(--site-accent);border:1px solid #ffefc4;
+ box-shadow:0 0 0 1px #382f23,0 0 4px #fff4cf;
+}
+body.grand-campaign:not(.atlas-focus) .grand-site.beside-army::after{
+ content:"";position:absolute;pointer-events:none;left:calc(100% + 1px);top:50%;
+ width:27px;border-top:1px solid #573f27;box-shadow:0 1px #fff1cb;
+ transform-origin:left center;transform:rotate(-65deg);
+}
+#command-detail [data-adriatic-port]{border-block:1px solid #c9af704f;padding:8px 0;margin-bottom:10px}
+#command-detail [data-adriatic-port] summary{cursor:pointer;font:600 15px/1.35 Georgia,"Noto Serif SC",serif;color:#f2d599}
+#command-detail [data-adriatic-port] p{margin:8px 0;line-height:1.55}
+#command-detail .battle-note a{color:#f3d497;text-underline-offset:3px}
+#command-detail [data-adriatic-port] a{display:block;margin-top:6px}
+#command-detail .battle-note a:is(:hover,:focus-visible){color:#fff6de}

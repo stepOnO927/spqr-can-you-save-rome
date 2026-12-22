@@ -1,3 +1,4 @@
+import {adriaticNote,inAtlasView} from './historical-waters.js';
 import {musterForecast} from '../recruitment-ui.js?v=20261224a';
 import {placeSeaMarkers} from './sea-layout.js';
 import {bindEmergencyRelease} from '../budget-ui.js?v=20261224i';
@@ -89,6 +90,7 @@ function showRegion(r){
     const grid=document.querySelector('#command-detail .detail-grid');
     if(grid)grid.insertAdjacentHTML('beforeend',`<span>${lang==='zh'?'基础粮产 / 月':'Base harvest / month'}</span><b>${r.owner===state.player?Number(r.food.toFixed(2)):lang==='zh'?'未知':'Unknown'}</b>`);
   }
+  if(r&&state.grandMap)document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',adriaticNote(r.id,lang));
   if(r?.id==='t032'){
     document.querySelector('#selection-title').textContent=historicalSiteName(r.id,state.year,lang,r.name);
     document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${historicalSiteNote(r.id,state.year,lang)} <a href="${LUGDUNUM_SOURCE}" target="_blank" rel="noopener noreferrer">${lang==='zh'?'博物馆史料':'Museum source'} ↗</a></p>`);
@@ -911,10 +913,14 @@ function renderTerrainLegend(){
  for(const id of ['po-historic-band','po-historic-shore','ravenna-ridge-fill','ravenna-ridge-edge','po-roman-drainage-line'])if(map.getLayer(id)&&(map.getLayoutProperty(id,'visibility')||'visible')!==historicalVisibility)map.setLayoutProperty(id,'visibility',historicalVisibility);
  if(currentMapMode!=='terrain'){document.querySelector('.brief').classList.remove('po-history');return}
  const close=map.getZoom()>=8.5;
- const center=map.getCenter(),poNearby=map.getZoom()>=8.2&&center.lng>=11.8&&center.lng<=13.1&&center.lat>=44.5&&center.lat<=45.4;
- const ravennaNearby=map.getZoom()>=8.2&&center.lng>=11.5&&center.lng<=12.65&&center.lat>=44.0&&center.lat<=44.8;
- const poRomanNearby=map.getZoom()>=8.2&&center.lng>=10.2&&center.lng<=11.1&&center.lat>=44.5&&center.lat<=45.1;
- const fucinoNearby=map.getZoom()>=8.2&&center.lng>=13.2&&center.lng<=13.9&&center.lat>=41.7&&center.lat<=42.3;
+ const center=map.getCenter(),bounds=map.getBounds?.();
+ const view=bounds?[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()]:[center.lng,center.lat,center.lng,center.lat];
+ const nearby=(source,kind)=>map.getZoom()>=8.2&&inAtlasView(physicalStyle.sources[source],view,kind);
+ const poNearby=nearby('po-historic-coast');
+ const beach=nearby('ravenna-paleolandforms','beach-ridge'),river=nearby('ravenna-paleolandforms','fluvial-ridge');
+ const ravennaNearby=beach||river;
+ const poRomanNearby=nearby('po-roman-drainage');
+ const fucinoNearby=map.getZoom()>=6.2&&inAtlasView(physicalStyle.sources['fucino-lake'],view);
  const egyptNearby=map.getZoom()>=8.25&&center.lng>=28&&center.lng<=34&&center.lat>=29&&center.lat<=33;
  document.querySelector('.brief').classList.toggle('po-history',poNearby);
  document.querySelector('#map-mode-note').textContent=(lang==='zh'?'地图采用现代高程、河湖与海岸。区域视角的海色来自现代海深分区；近景海色来自已有高程瓦片的现代海底数值，并按同一海岸线裁切。海色不表示精确测深或古代航海情报；细波纹只是装饰，岸边柔光仅标示海岸。可单独开启山体光影。':'The atlas uses modern elevation, rivers, lakes and shoreline. Regional sea colors suggest modern depth zones; close sea colors use bundled modern seabed elevations clipped to the same shoreline. Neither color represents exact soundings or ancient naval intelligence. Fine wave marks are decorative, and the shore glow only marks the coast. Hill shading can be toggled separately.')+(lang==='zh'?' 淡虚线：全景现代5°、近景现代1°海上经纬网，非古航线。':' Faint dashes: modern 5° sea grid at overview and 1° grid close up, not ancient routes.')+(poNearby?(lang==='zh'?' 波河口虚线与柔光仅标示年代未定的海岸参考位置；局部圆顺的现代海岸仍决定海陆，并非前49年海岸复原。':' Po: the dashed line and soft band mark an undated shore reference; the locally rounded modern coast still determines land and sea, not a reconstructed 49 BCE shoreline.'):'' );
@@ -930,7 +936,8 @@ function renderTerrainLegend(){
  if(bandedLocal)items[0]=[terrainSwatches.local,lang==='zh'?'现代高程色带 · 低地、山地、浅色高峰':'Modern elevation bands · lowland, ridge, pale summit'];
  if(egyptNearby)items[0]=[terrainSwatches.egypt,lang==='zh'?'现代高程色带 · 尼罗河低地至高地':'Modern elevation bands · Nile lowlands to uplands'];
  if(poNearby)items.splice(1,0,['#a5b599',lang==='zh'?'古海岸参考带（示意）':'Historic shore band (schematic)'],['#84694d',lang==='zh'?'古海岸参考线（年代未定）':'Historic shore (undated)',true]);
- if(ravennaNearby)items.splice(1,0,['#b38d65',lang==='zh'?'拉文纳古海滩脊（约公元100年）':'Ravenna ancient beach ridge (~100 CE)'],['#758975',lang==='zh'?'拉文纳古河岸脊（约公元100年）':'Ravenna ancient river ridge (~100 CE)']);
+ if(beach)items.splice(1,0,['#b38d65',lang==='zh'?'拉文纳古海滩脊（约公元100年）':'Ravenna ancient beach ridge (~100 CE)']);
+ if(river)items.splice(1,0,['#758975',lang==='zh'?'拉文纳古河岸脊（约公元100年）':'Ravenna ancient river ridge (~100 CE)']);
  if(poRomanNearby)items.splice(1,0,['#587d78',lang==='zh'?'罗马时期排水痕迹（年代范围较宽）':'Roman drainage traces (broad date)',true]);
  if(fucinoNearby)items.splice(1,0,['#5b9093',lang==='zh'?'富奇诺湖（排干前示意）':'Fucino Lake (pre-drainage model)'],['#e3e2c8',lang==='zh'?'古湖岸参考线（不确定）':'Approximate ancient lakeshore',true]);
  if(egyptNearby)items.splice(1,0,['#829a72',lang==='zh'?'尼罗河三角洲低地（示意）':'Nile Delta lowland (schematic)'],['#785f49',lang==='zh'?'现代高程等高线（10–200米）':'Modern elevation contours (10–200 m)']);

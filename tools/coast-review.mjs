@@ -13,7 +13,7 @@ try{
  const reliefSites=(process.env.SPQR_RELIEF_SITES||'').split(',').filter(Boolean).map(id=>{
   const site=GRAND_SITES.find(item=>item.id===id);
   assert.ok(site,'Unknown site '+id);
-  return ['political',[site.lon,site.lat],6.45,site];
+  return [process.env.SPQR_WATERS?'terrain':'political',[site.lon,site.lat],process.env.SPQR_WATERS?9.05:6.45,site];
  });
  const merchants=!!process.env.SPQR_MERCHANTS;
  const mountains=merchants?[
@@ -45,6 +45,19 @@ try{
   await page.locator('#start-free').click();
   if(process.env.SPQR_ZH)await page.locator('#language').click();
   await page.locator('#map-initializing').waitFor({state:'detached',timeout:90000});
+  if(process.env.SPQR_WATERS){
+   await page.locator('#map-mode').selectOption('terrain',{force:true});
+   for(const [center,expected] of [[[12.22,44.4],true],[[14.3,44.4],false]]){
+    await page.evaluate(async center=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom:9.15})},center);
+    await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&!map.isMoving()&&document.querySelector('#map-charting').hidden},null,{timeout:90000});
+    const actual=await page.evaluate(async()=>{
+     const {map}=await import(document.querySelector('script[type="module"]').src);
+     const legend=document.querySelector('.legend').textContent;
+     return [map.queryRenderedFeatures({layers:['po-historic-shore']}).length>0,/Historic shore band|古海岸参考带/.test(legend),/Ravenna ancient|拉文纳古/.test(legend)];
+    });
+    assert.deepEqual(actual,[expected,expected,expected],JSON.stringify({actual,center,width}));
+   }
+  }
   for(const [mode,center,zoom,focus] of mountains?mountains:reliefSites.length?reliefSites:friuli?[['political',[13.33,45.91],6.65]]:process.env.SPQR_SUEZ?[['terrain',[32.35,30.84],8.1],['military',[32.5,30.23],8.1],['political',[31.1,30.8],5.7]]:[['political'],['terrain',[12.4,42.4],6.2],['military',[14.4,40.7],8.1],['political',[30.8,30.9],5.7]]){
    await page.locator('#map-mode').selectOption(mode,{force:true});
    if(center)await page.evaluate(async ({center,zoom})=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom})},{center,zoom});
@@ -58,7 +71,7 @@ try{
      const {map}=await import(document.querySelector('script[type="module"]').src);
      const frame=map.getContainer().getBoundingClientRect();
      const counts={compact:0,named:0,west:0,south:0},errors=[];
-     for(const el of document.querySelectorAll('.grand-site:not(.beside-army)')){
+     for(const el of document.querySelectorAll('.grand-site')){
       const box=el.getBoundingClientRect();
       if(!box.width||box.right<0||box.left>innerWidth||box.bottom<0||box.top>innerHeight)continue;
       const id=el.dataset.site,point=map.project(sites[id]);
@@ -69,8 +82,8 @@ try{
        counts.named++;
        if(el.classList.contains('name-west'))counts.west++;
        if(el.classList.contains('name-south'))counts.south++;
-       x=box.left+parseFloat(ink.left);
-       y=box.top+parseFloat(ink.top);
+       x=box.left+parseFloat(getComputedStyle(el).borderLeftWidth)+parseFloat(ink.left);
+       y=box.top+parseFloat(getComputedStyle(el).borderTopWidth)+parseFloat(ink.top);
        if(ink.width!=='8px'||ink.backgroundColor==='rgba(0, 0, 0, 0)')errors.push([id,'diamond',ink.width,ink.backgroundColor]);
       }
       const dx=x-frame.left-point.x,dy=y-frame.top-point.y;
@@ -102,7 +115,7 @@ try{
     console.log(name);
     continue;
    }
-   if(mode==='terrain'&&!process.env.SPQR_SUEZ){
+   if(!focus&&mode==='terrain'&&!process.env.SPQR_SUEZ){
     const overlap=await page.evaluate(()=>{
      const rome=document.querySelector('[data-site="roma"].grand-site').getBoundingClientRect();
      return [...document.querySelectorAll('.grand-site.near-site')].some(el=>{
@@ -112,7 +125,7 @@ try{
     });
     assert.equal(overlap,false,'compact settlement hides part of the Rome label');
    }
-   if(!process.env.SPQR_SUEZ&&(mode==='terrain'||!center&&width===1366)){
+   if(!focus&&!process.env.SPQR_SUEZ&&(mode==='terrain'||!center&&width===1366)){
     const id=mode==='terrain'?'italiaN':'italiaS';
     const result=await page.locator('.grand-site[data-site="'+id+'"]').evaluate(el=>{
      const b=el.getBoundingClientRect();
@@ -136,6 +149,15 @@ try{
     await site.click({timeout:8000});
     const title=await page.locator('#selection-title').textContent();
     assert.ok(focus.site.some(name=>title.includes(name)),focus.id+' selected '+title);
+    if(process.env.SPQR_WATERS){
+     const note=page.locator('[data-adriatic-port="'+focus.id+'"]');
+     await note.locator('summary').click({timeout:6000});
+     const text=await note.innerText();
+     assert.match(text,focus.id==='t003'?/Natisone|纳蒂索内/:/ferries|渡船/);
+     assert.match(text,/49 BCE|公元前49年/);
+     assert.ok((await note.locator('a').getAttribute('href')).includes(focus.id==='t003'?'5.1.8':'5.1.7'));
+     await page.screenshot({path:resolve(out,[process.env.SPQR_REVIEW||'waters',focus.id,width,'open'].join('-')+'.png')});
+    }
     console.log(width,focus.id,title);
     continue;
    }

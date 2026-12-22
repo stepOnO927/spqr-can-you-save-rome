@@ -8,6 +8,8 @@
 
 - **Italian front.** [Emergency rallies and twelve five-year runs](docs/italian-rally.md) delayed two losses of Cisalpine Gaul. In the [next six matched trials](docs/roman-approach.md), Caesar took Rome in month 25 in one campaign. The Senate recovered it by year five. Early losses in the north remain open.
 
+- **Northern Adriatic.** [Harbor accounts, viewport keys and close-up anchors](docs/northern-adriatic.md) cover Ravenna and Aquileia. The exact ancient shoreline remains uncertain.
+
 - **Atlas legibility.** [Settlement lettering and anchor checks](docs/atlas-control-and-isthmus.md#settlement-lettering) cover 1366 and 390 px, including the Rubicon. [Merchant lanes](docs/merchant-lanes.md) now avoid coastline crossings in both geographic and projected coordinates. [Regional relief and bilingual elevation keys](docs/basin-relief.md) use the bundled modern height grid. [City labels and political edges](docs/atlas-control-and-isthmus.md#city-labels-and-political-edges) cover the opening orders panel, Rubicon standards and reduced tint feathering. [Aquileia](docs/atlas-control-and-isthmus.md#aquileia-and-the-alpine-foothills) now uses local relief to limit the extra patch. [Fourteen further cells](docs/atlas-control-and-isthmus.md#relative-relief-across-14-cells) use local relief while preserving all existing neighbor pairs. Small coastal supplements and the ancient lagoon remain approximate.
 
 - **Legacy city.** [Grain hearings, emergency decrees and two earned city progressions](docs/curia-followups.md). [Twelve projected landmark miniatures](legacy/ART_CREDITS.md#landmark-miniatures) and keyboard visibility at narrow widths. The full-city browser route opens each site and checks a profile round trip.
