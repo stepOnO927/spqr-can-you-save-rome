@@ -443,7 +443,38 @@ export function ransomFleetCommander(s,owner,characterId){initializeNaval(s);con
 export function reserveFleet(s,owner,id){initializeNaval(s);const f=fleet(s,id),dock=s.regions.find(r=>r.id===f?.port);if(!f||!ships(f)||f.hull<=0||f.owner!==owner||!dock||dock.owner!==owner||f.order||f.reserve||f.mobilizing)return {ok:false,reason:'fleet'};const prior=fleetUpkeepDue(f);f.reserve=true;f.morale=moraleAfterLoss(f.morale,5,10);const detached=detachReservedMerchants(s,f);return {ok:true,saving:prior-fleetUpkeepDue(f),detached:detached?.id}}
 export function mobilizeFleet(s,owner,id){initializeNaval(s);const f=fleet(s,id),dock=s.regions.find(r=>r.id===f?.port),budget=s.factions[owner];if(!f||!ships(f)||f.hull<=0||f.owner!==owner||!f.reserve||f.mobilizing||!dock||dock.owner!==owner)return {ok:false,reason:'fleet'};if(budget.treasury<6||budget.food<2)return {ok:false,reason:'resources'};budget.treasury-=6;budget.food-=2;f.mobilizing=2;return {ok:true,months:2,cost:6}}
 export function accessibleFleet(s,owner,port,men){initializeNaval(s);return s.naval.fleets.find(f=>f.owner===owner&&f.port===port&&!f.reserve&&!f.mobilizing&&!f.order?.armyId&&fleetCapacity(f,s)>=men&&transportCrewReady(f)&&f.hull>=40&&f.supply>=20)}
-export function queueShip(s,owner,port,type){initializeNaval(s);const r=s.regions.find(x=>x.id===port),ship=SHIPS[type],d=s.development?.[owner],f=s.factions[owner];if(!r?.port||r.owner!==owner||!r.buildings?.includes('shipyard')||!d?.knownMaterial?.includes('shipyard-craft'))return {ok:false,reason:'shipyard'};if(!ship||['quadrireme','quinquereme'].includes(type)&&!d.knownMaterial.includes('naval-equipment'))return {ok:false,reason:'technology'};if(s.naval.queues.some(q=>q.port===port)||s.naval.queues.filter(q=>q.owner===owner).length>=3)return {ok:false,reason:'capacity'};if(shipyardWorkers(r)<SHIPYARD_MIN_WORKERS)return {ok:false,reason:'workers'};if(f.treasury<ship.cost||f.manpower<ship.crew)return {ok:false,reason:'resources'};if(Object.entries(ship.materials).some(([k,v])=>(d.materials[k]||0)<v))return {ok:false,reason:'materials'};f.treasury-=ship.cost;f.manpower-=ship.crew;for(const [k,v] of Object.entries(ship.materials))d.materials[k]-=v;const months=Math.max(1,ship.months-(d.knownMaterial.includes('improved-shipbuilding')?1:0)-navalJobEffect(s,owner,'supervisor',port));s.naval.queues.push({owner,port,type,remaining:months,stalledReason:null});return {ok:true,months}}
+export function shipConstructionPlan(s,owner,port,type){
+ const yard=s.regions.find(r=>r.id===port),d=s.development?.[owner],f=s.factions[owner];
+ if(!Object.hasOwn(SHIPS,type))return {ok:false,reason:'technology'};
+ const ship=SHIPS[type],known=id=>d?.knownMaterial?.includes(id);
+ const heavy=type==='quadrireme'||type==='quinquereme';
+ const technology=heavy&&!known('naval-equipment')?'naval-equipment':null;
+ const supervisor=navalJobEffect(s,owner,'supervisor',port);
+ const baseMonths=ship.months,improved=!!known('improved-shipbuilding');
+ const months=Math.max(1,baseMonths-supervisor-Number(improved));
+ const missing={};
+ for(const [key,amount] of Object.entries({treasury:ship.cost,manpower:ship.crew,...ship.materials})){
+  const stock=key==='treasury'||key==='manpower'?f?.[key]:d?.materials?.[key];
+  if(!(stock>=amount))missing[key]=amount-(stock||0);
+ }
+ const queues=s.naval?.queues||[];
+ const occupied=queues.some(q=>q.port===port);
+ const reason=!yard?.port||yard.owner!==owner||!yard.buildings?.includes('shipyard')||!known('shipyard-craft')?'shipyard':
+  technology?'technology':occupied||queues.filter(q=>q.owner===owner).length>=3?'capacity':
+  shipyardWorkers(yard)<SHIPYARD_MIN_WORKERS?'workers':missing.treasury||missing.manpower?'resources':Object.keys(missing).length?'materials':null;
+ return {ok:!reason,reason,occupied,technology,months,baseMonths,supervisor,improved,missing,cost:ship.cost,crew:ship.crew,materials:{...ship.materials}};
+}
+export function queueShip(s,owner,port,type){
+ initializeNaval(s);
+ const plan=shipConstructionPlan(s,owner,port,type);
+ if(!plan.ok)return {ok:false,reason:plan.reason};
+ const f=s.factions[owner],d=s.development[owner];
+ f.treasury-=plan.cost;
+ f.manpower-=plan.crew;
+ for(const [k,v] of Object.entries(plan.materials))d.materials[k]-=v;
+ s.naval.queues.push({owner,port,type,remaining:plan.months,stalledReason:null});
+ return {ok:true,months:plan.months};
+}
 export function cancelShipConstruction(s,owner,port){initializeNaval(s);const q=s.naval.queues.find(q=>q.owner===owner&&q.port===port),f=s.factions[owner];if(!q||!f)return {ok:false,reason:'queue'};s.naval.queues.splice(s.naval.queues.indexOf(q),1);const crew=SHIPS[q.type]?.crew||0;f.manpower+=crew;return {ok:true,crewReturned:crew}}
 export function appointFleet(s,owner,id,characterId){const f=fleet(s,id),person=s.world?.characters?.[characterId];if(!f||!ships(f)||f.hull<=0)return {ok:false,reason:'fleet'};if(f.owner!==owner||f.commanderId||f.pendingCommanderId||!person?.alive||person.faction!==owner||person.missing||person.travel||person.specialistJourney||person.loyalty<35||officeOf(s,owner,characterId)||s.armies.some(a=>a.characterId===characterId))return {ok:false,reason:'character'};if(s.naval.fleets.some(x=>x.id!==id&&(x.commanderId===characterId||x.pendingCommanderId===characterId))||s.naval.jobs.some(j=>j.characterId===characterId))return {ok:false,reason:'assigned'};if(s.factions[owner].treasury<5)return {ok:false,reason:'treasury'};s.factions[owner].treasury-=5;navalSkill(person,'commander');f.pendingCommanderId=characterId;f.pendingMonths=person.location===s.regions.find(r=>r.id===f.port)?.macro?1:2;return {ok:true,months:f.pendingMonths,cost:5}}
 export function dismissFleetCommander(s,owner,id){const f=fleet(s,id);if(!f||f.owner!==owner||!(f.commanderId||f.pendingCommanderId))return {ok:false,reason:'commander'};const person=s.world?.characters?.[f.commanderId||f.pendingCommanderId];if(person)person.loyalty=Math.max(0,person.loyalty-2);f.commanderId=null;f.pendingCommanderId=null;f.pendingMonths=0;return {ok:true}}

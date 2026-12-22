@@ -7,7 +7,7 @@ import {religionPanel,urbanCapacity,productiveEstateRegion} from './local-societ
 import {techIllustration,buildingIllustration} from './tech-art.js?v=20261213c';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261215b';
 import {grandSeaDestinations} from './grand-map-data.js?v=20261215j';
-import {merchantShipmentCapacity} from './naval.js?v=20261213';
+import {merchantShipmentCapacity,shipConstructionPlan,fleetCapacity,SHIPS} from './naval.js?v=20261223v';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},
  {id:'military',name:['Military Infrastructure','军事设施'],items:['barracks-design','stone-fortification','training-ground','supply-organization','armory-craft','siege-machinery']},
@@ -145,11 +145,37 @@ function sitePreview(s,b,zh){
  ${rejected?`<p>${zh?'其余领土的首项限制':'First restriction elsewhere'} · ${rejected}</p>`:''}
  <small>${zh?'按当前己方领土、设施与施工状态统计。开工仍需技术、资金和材料。':'Based on your current holdings, infrastructure and active projects. Starting construction still requires knowledge, funds and materials.'}</small></details>`;
 }
+function navalResearchImpact(s,id,zh){
+ if(!s.naval||!s.grandMap)return '';
+ const owner=s.player,d=s.development[owner],known=d.knownMaterial.includes(id);
+ // Compare the same fleet, contracts and officers with only this discovery changed.
+ const alternate={...s,development:{...s.development,[owner]:{...d,knownMaterial:known?d.knownMaterial.filter(k=>k!==id):[...d.knownMaterial,id]}}};
+ const [before,after]=known?[alternate,s]:[s,alternate];
+ if(id==='military-transport-organization'){
+  const fleets=s.naval.fleets.filter(f=>f.owner===owner);
+  const total=state=>fleets.reduce((sum,f)=>sum+fleetCapacity(f,state),0).toLocaleString('en-US');
+  return enzh(zh,'Nominal troop capacity across your fleets without and with this research: ','现有舰队理论总运力（未掌握 → 已掌握）：')+total(before)+' → '+total(after)+enzh(zh,'. Actual lift depends on location, crews and orders.',' 人。实际运力取决于位置、船员和任务。');
+ }
+ if(id==='maritime-warehousing'){
+  const routes=merchantPatronageRoutes(s,owner);
+  const improved=routes.filter(r=>merchantShipmentCapacity(after,r)>merchantShipmentCapacity(before,r)).length;
+  return zh?'当前 '+routes.length+' 条未暂停的抵港商路中，有 '+improved+' 条可提高计划装载量。实际送达仍受供需和航行风险影响。':improved+' of '+routes.length+' unpaused inbound routes gain planned cargo capacity. Delivery depends on supply, demand and sea risk.';
+ }
+ const yards=s.regions.filter(r=>r.owner===owner&&r.port&&r.buildings?.includes('shipyard'));
+ if(!yards.length)return enzh(zh,'No shipyard under your control. Build one at an owned port to use this research.','目前没有己方船厂。需在己方港口建造船厂才能使用此技术。');
+ if(id==='naval-equipment'){
+  const ready=yards.filter(r=>shipConstructionPlan(after,owner,r.id,'quadrireme').ok).length;
+  return zh?'按当前资源和船台状态，掌握技术后有 '+ready+' / '+yards.length+' 处船厂可单独开建四列桨战船。未扣研究费。':'With this knowledge, '+ready+' of '+yards.length+' yards could each start a quadrireme using current resources before research costs.';
+ }
+ const options=yards.flatMap(r=>Object.keys(SHIPS).map(type=>[r.id,type]));
+ const faster=options.filter(([port,type])=>shipConstructionPlan(after,owner,port,type).months<shipConstructionPlan(before,owner,port,type).months).length;
+ return zh?'计入现任监工后，现有船厂的 '+options.length+' 种船型与船厂组合中，'+faster+' 种工期缩短。仅影响新订单，含尚未解锁的船型。':'With current supervisors, '+faster+' of '+options.length+' yard and ship combinations save time. Includes locked classes. Only new orders benefit.';
+}
 function materialDetails(s,item,zh){
  const buildings=BUILDINGS.filter(b=>b.tech===item.id),terrain={plain:['Plains','平原'],hills:['Hills','丘陵'],forest:['Forest','森林'],urban:['Urban','城市'],desert:['Desert','沙漠']},sites={coast:['coast','海岸'],water:['river or water source','河流或水源'],urban:['large settlement','大型聚落']},materials={stone:['stone','石材'],timber:['timber','木材'],metal:['metal','金属']};
 	 if(buildings.length)return `<div class="dev-material-details">${buildings.map(b=>{const place=[b.terrain.map(t=>terrain[t]?.[zh?1:0]||t).join(' / '),b.id==='bridge'?enzh(zh,'riverside or beside a mapped crossing','河畔或相连的地图渡口'):b.site?sites[b.site]?.[zh?1:0]:null,b.id==='mine'?(s.grandMap?enzh(zh,'metal deposit · at least 6,000 people','金属矿藏 · 至少6,000人口'):enzh(zh,'metal deposit','金属矿藏')):null,b.id==='grain-mill'?enzh(zh,'local grain harvest','当地有粮食收成'):null,b.id==='shipyard'?enzh(zh,'existing port','已有港口'):null,b.id==='milestone'?enzh(zh,'existing local road','当地已建道路'):null].filter(Boolean).join(' · ');return `<div class="dev-material-unlock"><strong>${esc(b.name[zh?1:0])}</strong><div class="dev-effects">${effectsText(b.effects,zh,false,b.id)}</div><small>${enzh(zh,'Base build cost','基础建造费')} ${b.cost}¤ · ${b.months}${enzh(zh,' months','个月')} · ${enzh(zh,'Upkeep','维护')} ${b.upkeep}¤/${enzh(zh,'month','月')}</small><small>${enzh(zh,'Materials','材料')}: ${Object.entries(b.materials).map(([k,v])=>`${v} ${materials[k]?.[zh?1:0]||k}`).join(' · ')}</small><small>${enzh(zh,'Location','地点')}: ${esc(place)}</small>${sitePreview(s,b,zh)}</div>`}).join('')}</div>`;
  const direct={'improved-shipbuilding':['Ship construction −1 month (minimum 1 month)','造船时间 −1 月（至少 1 月）'],'naval-equipment':['Quadriremes and quinqueremes become available at a shipyard','船厂可建造四列桨与五列桨战船'],'maritime-warehousing':['Planned cargo into owned ports +1 per shipment (maximum 4 per merchant ship)','驶往己方港口的商船计划货量每航次 +1（每艘商船最多 4）'],'military-transport-organization':['Military transport capacity +600 soldiers per transport','每艘军用运输船增载 600 名士兵']}[item.id];
- return direct?`<p class="dev-material-direct">${esc(direct[zh?1:0])}</p>`:'';
+ return direct?`<p class="dev-material-direct">${esc(direct[zh?1:0])}</p><p class="dev-material-impact">${esc(navalResearchImpact(s,item.id,zh))}</p>`:'';
 }
 function researchTreasuryNotice(s,zh){
  const cash=s.factions[s.player].treasury,monthly=nationalBudget(s,s.player).projectedNet;
@@ -190,7 +216,7 @@ function ideaEffectsText(idea,zh,s){
  if(idea.effects.navalTrade){
   const routes=merchantPatronageRoutes(s,s.player),ports=new Set(routes.map(route=>route.to)),active=Object.values(development(s,s.player).slots).flat().includes(idea.id);
   const useful=routes.filter(route=>merchantShipmentCapacity(s,route,active?0:1)>merchantShipmentCapacity(s,route,active?-1:0)).length;
-  const cost=idea.id==='maritime-cultural-exchange'?enzh(zh,' 只有额外货物实际启航，下一次季度结算才付出稳定度代价。',' Stability is charged at the next quarterly review only after an extra load actually departs.'):'';
+  const cost=idea.id==='maritime-cultural-exchange'?enzh(zh,' Stability is charged at the next quarterly review only after an extra load actually departs.',' 只有额外货物实际启航，下一次季度结算才付出稳定度代价。'):'';
   const note=(zh?`当前有 ${ports.size} 处目的港参与未暂停海路；${routes.length} 条抵港航线中，${useful} 条的计划装载量还能增加。每船最多 4 份；实际送达仍取决于货源、需求、商船、战争及海上风险。`:`At present, ${ports.size} destination ${ports.size===1?'port':'ports'} on unpaused routes; the policy can raise planned loading on ${useful} of ${routes.length} inbound ${routes.length===1?'route':'routes'}. Each vessel holds at most 4; actual delivery still depends on stock, demand, ships, war and sea risk.`)+cost;
   return `${details}<span class="dev-effect caveat">${note}</span>`;
  }

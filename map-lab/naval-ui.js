@@ -1,7 +1,7 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {rendezvousZone,troopConvoys,hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261223i';
+import {rendezvousZone,troopConvoys,hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,shipConstructionPlan,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261223v';
 import {grandSeaDestinations} from '../grand-map-data.js?v=20261215j';
-import {adjacent,previewMarch} from '../engine.js?v=20261223u';
+import {adjacent,previewMarch} from '../engine.js?v=20261223v';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
 import {FACTIONS} from '../data.js?v=20261213';
@@ -190,6 +190,19 @@ function pirateClashHtml(report,zh){
  const names=(report.participants||[]).map(id=>esc(n(report.snapshots?.[id]?.name,zh))).filter(Boolean).join(' · ');
  return `<p>${outcome}${names?` · ${names}`:''} · ${zh?'己方水手伤亡':'Friendly sailor casualties'} ${quantity(report.sailors)} · ${zh?'海盗船损失':'Pirate ships lost'} ${quantity(report.pirateShipsLost)}</p>`;
 }
+function shipOrderText(plan,zh){
+ const labels=zh?{treasury:'国库',manpower:'人力',timber:'木材',metal:'金属'}:{treasury:'Treasury',manpower:'Manpower',timber:'Timber',metal:'Metal'};
+ const list=items=>Object.entries(items).map(([k,v])=>labels[k]+' '+quantity(v)).join(' · ');
+ const timing=plan.months+(zh?' 个月':' mo')+' · '+(zh?'基础工期 ':'Base ')+plan.baseMonths+
+  (plan.improved?(zh?' · 改良造船 −1':' · Improved shipbuilding −1'):'')+
+  (plan.supervisor?(zh?' · 监工 −':' · Supervisor −')+plan.supervisor:'')+
+  (plan.months===1?(zh?' · 最短 1 个月':' · Minimum 1 month'):'');
+ const lines=[timing,list({treasury:plan.cost,manpower:plan.crew,...plan.materials})];
+ const blocked={technology:zh?'需要重型海军装备':'Requires Heavy Naval Equipment',shipyard:zh?'需要造船厂和造船技术':'Requires a shipyard and shipyard craft',capacity:plan.occupied?(zh?'船台占用中':'Berth occupied'):(zh?'全国已有三艘在建':'Three ships already under construction'),workers:zh?'当地劳动力不足':'Too few local workers'};
+ if(blocked[plan.reason])lines.push(blocked[plan.reason]);
+ if(Object.keys(plan.missing).length)lines.push((zh?'尚缺 · ':'Shortfall · ')+list(plan.missing));
+ return lines.join('\n');
+}
 const options=(items,zh)=>items.map(([id,label])=>`<option value="${esc(id)}">${esc(n(label,zh))}</option>`).join('');
 function targetOptions(s,owner,kind,zh,origin=null){
  if(kind==='screen')return troopConvoys(s,owner).map(c=>{
@@ -290,10 +303,13 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
   const inland=Object.entries(s.naval.inlandProvisions||{}).filter(([,store])=>store.owner===s.player&&store.food>0).map(([id,store])=>`<p>${esc(siteName(s,id,zh))} · ${quantity(store.food)} ${zh?'粮在内陆库存':'food in inland store'}</p>`).join('');
   content.insertAdjacentHTML('beforeend',`<article class="naval-card"><h3>${zh?'内陆粮车':'INLAND SUPPLY WAGONS'}</h3><p>${zh?'从有海运存粮的己方港口，向相隔4—8段友方陆路的军队运粮。每月行进至多两段并消耗1粮；路线失守会损失余粮。到达后的有限库存支援当地和相邻战区。':'Cart food from a stocked friendly port to an army four to eight friendly land links away. Wagons cover up to two links and consume one food each month; a captured route loses the remaining cargo. The finite inland store supports the destination and adjacent theaters.'}</p>${dispatches||`<p>${zh?'没有可行的远程转运。':'No distant wagon route is currently available.'}</p>`}${wagons}${inland}</article>`);
  }
- if(selected==='yards')content.innerHTML=`<p class="naval-note">${zh?'造船消耗国库、木材、金属和水手，需数个月完成；船厂至少需要600名当地居民维持施工。每个港口只有一个船台。':'Shipbuilding spends treasury, timber, metal and crew over several months. A yard needs at least 600 local residents to keep working; each port has one berth.'}</p>`+yards.map(r=>{
+ if(selected==='yards')content.innerHTML=`<p class="naval-note">${zh?'下单时即扣除国库、材料和船员人力；船厂至少需要600名当地居民维持施工。每个港口只有一个船台。':'Construction costs and crew are committed when you place the order. A yard needs at least 600 local residents to keep working; each port has one berth.'}</p>`+yards.map(r=>{
   const q=s.naval.queues.find(q=>q.owner===s.player&&q.port===r.id),workers=shipyardWorkers(r),paused=!!q&&workers<SHIPYARD_MIN_WORKERS;
   const progress=q?`${paused?(zh?'劳动力不足，建造暂停':'Paused: too few workers'):(zh?'建造中':'Building')}: ${esc(n(SHIPS[q.type]?.name||[q.type,q.type],zh))} · ${q.remaining}${zh?'个月':' month(s)'}`:(zh?'船台空闲':'Berth available');
-  return `<article class="naval-card"><h3>${esc(n(r.name,zh))}</h3><p>${zh?'当地居民':'Local residents'} ${quantity(workers)} / ${SHIPYARD_MIN_WORKERS} ${zh?'最低要求':'required'}</p><p>${progress}</p><div class="naval-action"><select data-ship-type="${r.id}">${options(Object.entries(SHIPS).map(([id,v])=>[id,[`${v.name[0]} · ${v.cost}¤ / ${v.months}m`,`${v.name[1]} · ${v.cost}¤ / ${v.months}月`]]),zh)}</select><button data-build-ship="${r.id}" ${q||workers<SHIPYARD_MIN_WORKERS?'disabled':''}>${zh?'建造':'BUILD'}</button><button data-port="${r.id}">${zh?'港口建设':'PORT WORKS'}</button>${q?`<button data-cancel-build="${r.id}">${zh?'取消造船':'CANCEL BUILD'}</button>`:''}</div>${q?`<p class="naval-note">${zh?'取消将归还已预留的水手兵源；已支付的国库与材料不返还。':'Canceling returns reserved crew manpower; spent treasury and materials are not refunded.'}</p>`:''}</article>`;
+  return `<article class="naval-card"><h3>${esc(n(r.name,zh))}</h3><p>${zh?'当地居民':'Local residents'} ${quantity(workers)} / ${SHIPYARD_MIN_WORKERS} ${zh?'最低要求':'required'}</p><p>${progress}</p><div class="naval-action"><select data-ship-type="${r.id}">${options(Object.entries(SHIPS).map(([id,v])=>{
+   const {months}=shipConstructionPlan(s,s.player,r.id,id);
+   return [id,[v.name[0]+' · '+v.cost+'¤ / '+months+'m',v.name[1]+' · '+v.cost+'¤ / '+months+'月']];
+  }),zh)}</select><button data-build-ship="${r.id}" ${q||workers<SHIPYARD_MIN_WORKERS?'disabled':''}>${zh?'建造':'BUILD'}</button><button data-port="${r.id}">${zh?'港口建设':'PORT WORKS'}</button>${q?`<button data-cancel-build="${r.id}">${zh?'取消造船':'CANCEL BUILD'}</button>`:''}</div><p class="naval-note" style="white-space:pre-line" aria-live="polite" data-ship-quote="${r.id}"></p>${q?`<p class="naval-note">${zh?'取消将归还已预留的水手兵源；已支付的国库与材料不返还。':'Canceling returns reserved crew manpower; spent treasury and materials are not refunded.'}</p>`:''}</article>`;
   }).join('');
   if(selected==='yards'&&s.grandMap){
    const inlandYards=yards.filter(r=>!grandSeaDestinations(r.id).length);
@@ -363,6 +379,16 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
  }
  if(selected==='fleets')root.querySelectorAll('[data-appoint]').forEach(b=>{const f=own.find(x=>x.id===b.dataset.appoint);if(!f)return;const stats=b.closest('.naval-card').querySelector('.naval-stats');for(const value of [zh?`速度 ${fleetSpeed(f)} 海区/月`:`Speed ${fleetSpeed(f)} zones/month`,zh?`商货舱 ${fleetCargoCapacity(f)}`:`Trade cargo ${fleetCargoCapacity(f)}`,zh?`军需载量 ${(f.ships.transport||0)*3+(f.ships.merchant||0)*4}粮`:`Army supply capacity ${(f.ships.transport||0)*3+(f.ships.merchant||0)*4} food`,zh?`维护 ${fleetUpkeepDue(f)}¤/月`:`Upkeep ${fleetUpkeepDue(f)}¤/month`]){const item=document.createElement('span');item.textContent=value;stats.append(item)}if(f.pendingCommanderId){const note=document.createElement('small');note.textContent=zh?`舰长赴任中 · 约余${f.pendingMonths}个月`:`Commander traveling · ${f.pendingMonths} month(s) remaining`;b.parentElement.before(note)}if(f.commanderId||f.pendingCommanderId){const dismiss=document.createElement('button');dismiss.textContent=zh?'解除舰长':'DISMISS';dismiss.onclick=()=>act(()=>onAction('dismiss',f.id));b.parentElement.append(dismiss)}});
  root.querySelectorAll('[data-merge]').forEach(button=>button.onclick=()=>act(()=>onAction('merge',button.dataset.merge,root.querySelector(`[data-merge-donor="${button.dataset.merge}"]`).value)));
+ root.querySelectorAll('[data-ship-type]').forEach(select=>{
+  const id=select.dataset.shipType,card=select.closest('article');
+  const refresh=()=>{
+   const plan=shipConstructionPlan(s,s.player,id,select.value);
+   card.querySelector('[data-ship-quote]').textContent=shipOrderText(plan,zh);
+   card.querySelector('[data-build-ship]').disabled=!plan.ok;
+  };
+  select.onchange=refresh;
+  refresh();
+ });
  root.querySelectorAll('[data-set-tactic]').forEach(b=>b.onclick=()=>act(()=>onAction('tactic',b.dataset.setTactic,root.querySelector(`[data-fleet-tactic="${b.dataset.setTactic}"]`).value)));root.querySelectorAll('[data-ransom]').forEach(b=>b.onclick=()=>act(()=>onAction('ransom',b.dataset.ransom)));root.querySelectorAll('[data-reserve]').forEach(b=>b.onclick=()=>act(()=>onAction('reserve',b.dataset.reserve)));root.querySelectorAll('[data-mobilize]').forEach(b=>b.onclick=()=>act(()=>onAction('mobilize',b.dataset.mobilize)));root.querySelectorAll('[data-toggle-trade]').forEach(b=>b.onclick=()=>act(()=>onAction('toggle-trade',b.dataset.toggleTrade)));root.querySelectorAll('[data-naval-tab]').forEach(b=>b.onclick=()=>onAction(b.dataset.navalTab));root.querySelectorAll('[data-order-kind]').forEach(sel=>sel.onchange=()=>{const target=root.querySelector(`[data-order-target="${sel.dataset.orderKind}"]`);target.innerHTML=options(targetOptions(s,s.player,sel.value,zh,own.find(f=>f.id===sel.dataset.orderKind)?.port),zh);const note=root.querySelector('[data-recon-risk="'+sel.dataset.orderKind+'"]');if(note)note.hidden=sel.value!=='recon';const vessel=own.find(f=>f.id===sel.dataset.orderKind),button=root.querySelector(`[data-order="${sel.dataset.orderKind}"]`);button.disabled=!target.options.length||vessel?.reserve||vessel?.mobilizing;root.querySelector('#naval-feedback').textContent=target.options.length?'':sel.value==='raid'?(zh?'没有涉及交战敌方的商路。':'No wartime enemy trade route is available.'):(zh?'这项命令目前没有合法目标。':'No legal target is available for this order.');});root.querySelectorAll('[data-order]').forEach(b=>b.onclick=()=>act(()=>onAction('order',b.dataset.order,root.querySelector(`[data-order-kind="${b.dataset.order}"]`).value,root.querySelector(`[data-order-target="${b.dataset.order}"]`).value)));root.querySelectorAll('[data-appoint]').forEach(b=>b.onclick=()=>act(()=>onAction('appoint',b.dataset.appoint,root.querySelector(`[data-commander="${b.dataset.appoint}"]`).value)));root.querySelectorAll('[data-build-ship]').forEach(b=>b.onclick=()=>act(()=>onAction('build',b.dataset.buildShip,root.querySelector(`[data-ship-type="${b.dataset.buildShip}"]`).value)));root.querySelectorAll('[data-transport]').forEach(b=>b.onclick=()=>act(()=>onAction('transport',b.dataset.transport,root.querySelector(`[data-transport-target="${b.dataset.transport}"]`).value)));root.querySelectorAll('[data-support-pirates]').forEach(b=>b.onclick=()=>act(()=>onAction('support',b.dataset.supportPirates)));root.querySelectorAll('[data-port]').forEach(b=>b.onclick=()=>onPort(b.dataset.port));
  root.querySelectorAll('[data-wagon-port]').forEach(b=>b.onclick=()=>act(()=>onAction('wagon',b.dataset.wagonPort,root.querySelector(`[data-wagon-target="${b.dataset.wagonPort}"]`).value)));
  root.querySelectorAll('[data-settle-dispute]').forEach(b=>b.onclick=()=>act(()=>onAction('settle-dispute',b.dataset.settleDispute)));
