@@ -1,4 +1,4 @@
-import {PROFILE_KEY,BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261224k';
+import {PROFILE_KEY,BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261224s';
 import {eagleMark} from './banner-art.js';
 import {grainDocket,emergencyDocket} from './grain-docket.js?v=20261224k';
 import {PETITIONS,decidePetition,availablePetitions,villaDocket} from './civic.js?v=20261224k';

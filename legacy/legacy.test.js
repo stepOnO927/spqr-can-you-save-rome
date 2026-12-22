@@ -17,7 +17,7 @@ import {palaceCouncil,conveneCouncil,draftCharter,settleCouncil,COUNCIL_COST} fr
 import {beginCampDrill,answerCampDrill} from './camp-drill.js';
 import {beginLibraryInquiry,answerLibraryInquiry,inquiryScore} from './library-inquiry.js';
 import {beginTempleFestival,counselTempleFestival,settleTempleFestival} from './temple-festival.js';
-import {newGrandGame,tick,upgradeSave,moveArmy} from '../engine.js';
+import {newGrandGame,tick,upgradeSave,moveArmy,army,region,resolveBattle} from '../engine.js';
 import {sendScouts} from '../reconnaissance.js';
 import {objectiveDefinitions} from '../campaign-reports.js';
 import {achievementDefinition,evaluateAchievements,endCampaign} from '../achievement-system.js';
@@ -454,19 +454,44 @@ test('completed campaign chronicle keeps only witnessed events and restores olde
  assert.deepEqual(restored.archive[0].chronicle,chronicle);
  assert.equal(restored.coins,coins);
 });
+test('a different ending from a previous save cannot replace a settled campaign',()=>{
+ const p=loadProfile(memory()),first=newGrandGame('egypt'),alternate=structuredClone(first);
+ endCampaign(first,'defeat');recordCampaign(p,first);
+ const archive=structuredClone(p.archive);
+ alternate.year++;alternate.victory=true;
+ alternate.battles=[{region:'roma',attacker:{owner:'egypt'},defender:{owner:'caesar'},attackerWins:true}];
+ endCampaign(alternate,'retired');
+ assert.deepEqual(recordCampaign(p,alternate),[]);
+ assert.deepEqual(p.archive,archive);
+ assert.equal(p.triumphs?.length||0,0);
+});
+test('a fresh engine battle survives the museum limit and a save round trip',()=>{
+ const p=loadProfile(memory()),s=newGrandGame('senate');
+ s.battles=Array.from({length:80},()=>({year:-49,month:1,region:'roma',attacker:{owner:'caesar'},defender:{owner:'senate'},attackerWins:true,lossD:1,lossA:5}));
+ s.month=2;
+ resolveBattle(s,army(s,'xiii'),army(s,'italy'),region(s,'italiaN'));
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ endCampaign(restored,'retired');recordCampaign(p,restored);
+ const entry=importProfile(exportProfile(p)).archive[0];
+ assert.equal(entry.battles,81);
+ assert.equal(entry.battleHistory[0].region,'italiaN');
+ assert.equal(entry.battleHistory[0].casualties,s.battles[0].lossD);
+ assert.equal(entry.notable[0].region,'italiaN');
+});
 test('long campaign keeps the latest 80 battles and the camp reads only finalized service',()=>{
  const storage=memory(),profile=loadProfile(storage),campaign=newGrandGame('caesar');
- campaign.battles=Array.from({length:81},(_,index)=>({year:-49,month:1,region:'roma',attacker:{owner:'caesar',commander:index%2?['Labienus','拉比埃努斯']:['Caesar','凯撒']},defender:{owner:'senate'},attackerWins:index%2===0,lossA:index+1,lossD:8}));
+ campaign.battles=Array.from({length:81},(_,index)=>({year:-42-Math.floor(index/12),month:12-index%12,region:'roma',attacker:{owner:'caesar',commander:index%2?['Labienus','拉比埃努斯']:['Caesar','凯撒']},defender:{owner:'senate'},attackerWins:index%2===0,lossA:index+1,lossD:8}));
  assert.equal(veteranService(profile).length,0);
  assert.deepEqual(recordCampaign(profile,campaign),[]);
  endCampaign(campaign,'retired');recordCampaign(profile,campaign);
  const history=profile.archive[0].battleHistory;
- assert.equal(history.length,80);assert.equal(history[0].casualties,2);assert.equal(history.at(-1).casualties,81);
+ assert.equal(history.length,80);assert.equal(history[0].casualties,1);assert.equal(history.at(-1).casualties,80);
+ assert.equal(profile.archive[0].notable[0].winner,'caesar');
  const veterans=veteranService(profile);assert.equal(veterans.length,2);
  assert.deepEqual(veterans.map(v=>[v.battles,v.wins,v.losses]),[[40,40,0],[40,0,40]]);
  assert.match(veteranHallHtml(profile,'en'),/Labienus/);assert.match(veteranHallHtml(profile,'zh'),/拉比埃努斯/);
- const coins=profile.coins;profile.archive[0].battleHistory=campaign.battles.slice(0,80).map(b=>({...history[0],casualties:b.lossA}));
- recordCampaign(profile,campaign);assert.equal(profile.archive[0].battleHistory[0].casualties,2);assert.equal(profile.coins,coins);
+ const coins=profile.coins;profile.archive[0].battleHistory=campaign.battles.slice(-80).map(b=>({...history[0],casualties:b.lossA}));
+ recordCampaign(profile,campaign);assert.equal(profile.archive[0].battleHistory[0].casualties,1);assert.equal(profile.coins,coins);
  saveProfile(profile,storage);const restored=loadProfile(storage);
  assert.deepEqual(veteranService(restored),veteranService(profile));
  restored.archive[0].battleHistory[0].commander=['<script>','伪装'];

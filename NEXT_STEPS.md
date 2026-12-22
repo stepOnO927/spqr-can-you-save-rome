@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Legacy battle chronology.** The museum now retains the most recent 80 player battles and four recent highlights in engine order. Reopening the original completed save repairs a reversed selection. Replaying a different ending date, faction or result cannot overwrite an existing archive entry or issue a conflicting triumph.
+
 - **Close political borders.** [Inward shading and independent border loading](docs/close-political-borders.md) cover 205 shared contacts, political changes and unavailable map assets.
 
 - **Roads and coastlines.** [Via Appia shoreline gap and bilingual map key](docs/atlas-road-shore.md) cover the three named roads, land clipping, road selection and sidebar clearance.

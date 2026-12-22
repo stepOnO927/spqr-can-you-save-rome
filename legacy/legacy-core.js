@@ -106,6 +106,13 @@ export function recordCampaign(profile,state){
   ...profile.achievements.map(a=>a.runId),
   ...(profile.triumphs||[]).map(t=>t.id)
  ].filter(Boolean));
+ const existing=profile.archive.find(a=>a.id===id);
+ const {endedAt,result}=state.achievementState;
+ // Reloading a different ending must not mix two campaigns in one museum entry.
+ if(existing&&((existing.faction&&existing.faction!==state.player)||
+    (existing.result&&existing.result!==result)||
+    (existing.year!=null&&existing.year!==endedAt.year)||
+    (existing.month!=null&&existing.month!==endedAt.month)))return [];
  const firstSettlement=!settled.has(id);
  settled.add(id);
  profile.settledRunIds=[...settled];
@@ -122,7 +129,8 @@ export function recordCampaign(profile,state){
   if(achievementId==='challenge')profile.titles.push(state.legacyScenario==='scenario-pharsalus'?'Thessaly Victor':'Rubicon Survivor');
  }
  const ownBattles=(state.battles||[]).filter(b=>b.attacker?.owner===state.player||b.defender?.owner===state.player);
- const battleHistory=ownBattles.slice(-80).map(b=>{
+ const notable=ownBattles.slice(0,4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}));
+ const battleHistory=ownBattles.slice(0,80).map(b=>{
   const attacking=b.attacker?.owner===state.player;
   return {year:Number.isFinite(b.year)?b.year:null,month:Number.isFinite(b.month)?b.month:null,region:b.region??null,attacker:b.attacker?.owner??null,defender:b.defender?.owner??null,winner:(b.attackerWins?b.attacker?.owner:b.defender?.owner)??null,casualties:Math.max(0,Number(attacking?b.lossA:b.lossD)||0),commander:(attacking?b.attacker?.commander:b.defender?.commander)??null};
  });
@@ -130,14 +138,14 @@ export function recordCampaign(profile,state){
  const savedSummary=state.achievementState.summary;
  const highlights=savedSummary&&(savedSummary.conquests===undefined||savedSummary.worstBattle===undefined)?campaignSummary(state):null;
  const summary=savedSummary?JSON.parse(JSON.stringify({...savedSummary,conquests:savedSummary.conquests??highlights?.conquests,worstBattle:savedSummary.worstBattle===undefined?highlights?.worstBattle:savedSummary.worstBattle})):null;
- const existing=profile.archive.find(a=>a.id===id);
  if(firstSettlement&&summary?.duration>=12)profile.civicTerms=(Number.isSafeInteger(profile.civicTerms)?profile.civicTerms:0)+1;
- if(!existing&&firstSettlement){profile.archive.unshift({id,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable:ownBattles.slice(-4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}))});profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
+ if(!existing&&firstSettlement){profile.archive.unshift({id,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable});profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
  else if(existing&&summary&&(!['caesar','senate'].includes(state.player)||existing.summary?.conquests===undefined)){
   existing.summary=summary;
   existing.battles=ownBattles.length;
-  existing.notable=ownBattles.slice(-4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}));
+  existing.notable=notable;
  }
+ if(existing&&ownBattles.length>4)existing.notable=notable;
  if(existing&&(!Array.isArray(existing.battleHistory)||ownBattles.length>80&&existing.battleHistory.length===80&&JSON.stringify(existing.battleHistory)!==JSON.stringify(battleHistory)))existing.battleHistory=battleHistory;
  if(existing&&chronicle.length&&(!Array.isArray(existing.chronicle)||JSON.stringify(existing.chronicle)!==JSON.stringify(chronicle)))existing.chronicle=chronicle;
  if(state.achievementState.result==='victory'){
