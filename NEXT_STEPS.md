@@ -1,5 +1,13 @@
 # SPQR — remaining work
 
+- **Paid replacements at the victory check.** When a surviving column has already paid for next month's reinforcements at a friendly site, the civil-war field-collapse check waits for that muster. Actual field strength is reassessed after delivery and combat. Territorial rout and total elimination still apply. `test/pending-levy.test.js` covers both commands, actual monthly AI orders, save migration, failed assembly and a subsequent defeat. All 15 normal starts in `tools/early-front-cohort.mjs` reproduced the e0421c23 results.
+
+- **[Regrouping after a heavy assault loss](docs/early-front-cohort.md).** Fifteen paired openings show fewer immediate retries and no improvement in the two-year win split. The Senate advantage remains open.
+
+- **Contested troop landings.** Naval movement now finishes before new troop convoys check friendly harbor access. A blockade leaves troops exposed to naval combat. Breaking it permits same-phase docking. A save reload cannot dock a waiting offshore army through a blockade. See `test/blockaded-landing.test.js`. In three counterfactual Adriatic campaigns (`node tools/ai-amphibious-campaign-audit.mjs --seeds=3 --months=120 --hostile-sea`) 63 reloads preserved vessel assignments and reports. The Senate won all three civil wars. This deliberately altered front does not estimate normal campaign balance.
+
+- **Field policy passage review and paid march.** The bilingual training, border defense, mobilization and march cards distinguish field events from standing game policies. [Civil Wars 1.37](https://adfonteslibrary.org/work-caesar-civil-war#par-e4-p7) describes Fabius advancing toward his opponent. The earlier friendly rendezvous was unsupported. Run `node tools/field-march-paid-play.mjs` to compare Senate forces after normal research and a 15-treasury adoption. On the same route from t011 via t014 to Rome the untreated force took three months and the trained force took two. Both orders matched their forecasts through monthly save reloads.
+
 - **Legacy battle chronology.** The museum now retains the most recent 80 player battles and four recent highlights in engine order. Reopening the original completed save repairs a reversed selection. Replaying a different ending date, faction or result cannot overwrite an existing archive entry or issue a conflicting triumph.
 
 - **Close political borders.** [Inward shading and independent border loading](docs/close-political-borders.md) cover 205 shared contacts, political changes and unavailable map assets.

@@ -96,3 +96,21 @@ test('a small operating loss triggers reserve only if the levy buffer is at risk
   assert.equal(nationalBudget(s,'caesar').projectedNet,cash===45?6:-2);
  }
 });
+
+test('a debtor can lay up against a sighting but must still contest a blockade at home',()=>{
+ for(const blockade of [false,true]){
+  const s=newGrandGame('parthia'),f=fleet(s);
+  s.armies=s.armies.filter(a=>a.owner!=='caesar');
+  s.naval.routes=[];s.naval.pirates=[];
+  s.factions.caesar.treasury=-10;
+  s.naval.intel.caesar={'senate-adriatic':{owner:'senate',zone:f.zone,year:s.year,month:s.month,range:[1,2],source:'sighting'}};
+  if(blockade){
+   const enemy=s.naval.fleets.find(x=>x.id==='senate-adriatic');
+   enemy.zone=f.zone;enemy.port=null;enemy.reserve=false;
+   enemy.order={kind:'blockade',target:f.port,targetPort:f.port,path:[]};
+  }
+  advanceNaval(s);
+  assert.equal(!!f.reserve,!blockade);
+  if(blockade)assert.equal(f.order?.kind,'intercept');
+ }
+});

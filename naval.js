@@ -751,7 +751,7 @@ export function reconcileActiveTransports(s){
   if(!zone){unit.move=null;unit.attackIntel=null;continue}
   const path=seaRoute(convoy.zone,zone);
   if(!path){unit.move=null;unit.attackIntel=null;continue}
-  const arrived=path.length===0;
+  const arrived=path.length===0&&!(destination.owner===convoy.owner&&convoy.port!==destination.id&&isPortBlockaded(s,destination.id));
   convoy.order={kind:'transport',target:destination.id,targetPort:destination.id,path,armyId:unit.id,departed:true,...(arrived?{arrived:true}:{})};
   convoy.port=arrived&&destination.owner===convoy.owner?destination.id:null;
   if(!arrived){movement.transportReady=false;movement.remaining=0}
@@ -1412,7 +1412,11 @@ function aiNavalOrders(s,owner,f,evacuated){
  // Small deficits can also exhaust the land reserve. If laying up this
  // squadron balances the budget, keep the ordinary levy and six months of
  // operations funded instead of immediately resuming an optional blockade.
- const preventDebt=landReserveAtRisk&&!nearbyThreat&&cashflow<0&&
+ // A docked fleet already in debt would cancel a discretionary intercept
+ // next month. Keep it in reserve if that balances the books. A blockade
+ // at this harbor still calls for a sortie.
+ const insolventDock=!!f.port&&treasury<0&&!ownPortUnderBlockade;
+ const preventDebt=landReserveAtRisk&&(!nearbyThreat||insolventDock)&&cashflow<0&&
   cashflow+fleetUpkeepDue(f)-fleetUpkeepDue({...f,reserve:true})>=0;
  const resettle=evacuated&&!nearbyThreat&&cashflow<0;
  const retireOptionalFleet=resettle||preventDebt||cashflow< -6&&(!nearbyThreat||landReserveAtRisk)&&(treasury<110||outnumbered&&treasury<=landWarFloor)||treasury<24&&!nearbyThreat;
@@ -1543,10 +1547,14 @@ function settleAIMerchantDisputes(s){
 }
 function markTransportArrival(s,f,order){
  const army=s.armies.find(a=>a.id===order.armyId);
- if(!army?.move?.sea||army.move.transportFleetId!==f.id||army.move.returning){f.port=null;f.order=null;return}
+ if(!army?.move?.sea||army.move.transportFleetId!==f.id||army.move.returning){f.port=null;f.order=null;return true}
+ const friendly=s.regions.find(r=>r.id===order.targetPort)?.owner===f.owner;
+ if(friendly&&isPortBlockaded(s,order.targetPort)){f.port=null;army.move.transportReady=false;return false}
+ delete order.blocked;
  army.move.transportReady=true;order.arrived=true;
  // The convoy may dock at a friendly harbor, but a hostile harbor remains closed.
- f.port=s.regions.find(r=>r.id===order.targetPort)?.owner===f.owner?order.targetPort:null;
+ f.port=friendly?order.targetPort:null;
+ return true;
 }
 function reviewPirateSponsorship(s,p,patrol,log){
  const sponsor=p.backer;if(!sponsor||!s.factions[sponsor])return;
@@ -1574,7 +1582,7 @@ function reviewPirateSponsorship(s,p,patrol,log){
  if(sponsor===s.player)log(s,'Secret pirate support was exposed; legitimacy and foreign relations fell.','秘密资助海盗曝光，合法性及对外关系下降。');
  else if(victims.includes(s.player))log(s,'Evidence linked a foreign court to pirates in your waters; relations fell.','证据显示外国宫廷资助了本国海域的海盗；双方关系下降。');
 }
-export function advanceNaval(s,log=()=>{}){initializeNaval(s);if(!s.naval)return;const n=s.naval,avoidedNavalBattles=new Set(),blockadedReturns=new Set();reportInterruptedGrainShortages(s,log);advanceWagons(s,log);consumeMaritimeProvisions(s);expireMarketSupport(s);produceGoods(s);for(const j of [...n.jobs]){const p=s.world?.characters?.[j.characterId],budget=s.factions[j.owner];if(!p?.alive||p.faction!==j.owner||j.port&&s.regions.find(r=>r.id===j.port)?.owner!==j.owner){n.jobs.splice(n.jobs.indexOf(j),1);continue}if(j.remaining>0){j.remaining--;continue}budget.treasury=Math.max(-100,budget.treasury-1);if(budget.treasury<0)p.loyalty=Math.max(0,p.loyalty-1);j.experience=(j.experience||0)+1;if(j.experience%12===0){const skill=navalSkill(p,j.kind);p.navalSkills[j.kind]=Math.min(100,skill+2)}}
+export function advanceNaval(s,log=()=>{}){initializeNaval(s);if(!s.naval)return;const n=s.naval,avoidedNavalBattles=new Set(),blockadedReturns=new Set(),transportArrivals=[];reportInterruptedGrainShortages(s,log);advanceWagons(s,log);consumeMaritimeProvisions(s);expireMarketSupport(s);produceGoods(s);for(const j of [...n.jobs]){const p=s.world?.characters?.[j.characterId],budget=s.factions[j.owner];if(!p?.alive||p.faction!==j.owner||j.port&&s.regions.find(r=>r.id===j.port)?.owner!==j.owner){n.jobs.splice(n.jobs.indexOf(j),1);continue}if(j.remaining>0){j.remaining--;continue}budget.treasury=Math.max(-100,budget.treasury-1);if(budget.treasury<0)p.loyalty=Math.max(0,p.loyalty-1);j.experience=(j.experience||0)+1;if(j.experience%12===0){const skill=navalSkill(p,j.kind);p.navalSkills[j.kind]=Math.min(100,skill+2)}}
  for(const f of n.fleets)finalizeDestroyedFleet(s,f,log);
 for(const q of [...n.queues]){
  const yard=s.regions.find(r=>r.id===q.port);
@@ -1639,8 +1647,15 @@ for(const q of [...n.queues]){
    f.hull=repair.nextHull;
   }
  }
- const crewNeeded=Object.entries(f.ships).reduce((n,[type,count])=>n+(SHIPS[type]?.crew||0)*count,0)-f.sailors;if(!f.reserve&&crewNeeded>0&&budget.treasury>=2&&budget.manpower>0){const recruited=Math.min(30,crewNeeded,budget.manpower);budget.treasury-=2;budget.manpower-=recruited;f.sailors+=recruited}const training=dock?localBuildingEffects(dock).navalExperience||0:0;if(!f.reserve&&training>0&&transportCrewReady(f))f.experience=Math.min(100,f.experience+training)}else{f.supply=Math.max(0,f.supply-8+(activeEffects(s,f.owner).navalSupply||0));if(f.supply===0)f.morale=moraleAfterLoss(f.morale,3,10)}maritimeHazards(s,f,log);rerouteCargoReturn(s,f);const order=f.order;if(!order||order.kind==='transport'&&order.arrived)continue;if(order.path.length){for(let step=0;step<fleetSpeed(f)&&order.path.length;step++){f.zone=order.path.shift();if(order.kind==='transport')order.departed=true}f.port=null}else if(order.targetPort){f.zone=portZone(order.targetPort);if(order.kind==='return'){if(!dockReturningFleet(s,f,order,log)&&isPortBlockaded(s,order.targetPort))blockadedReturns.add(f.id)}else if(order.kind==='transport')markTransportArrival(s,f,order)}if(order.kind==='recon'&&!order.path.length){resolveReconOrder(s,f,avoidedNavalBattles,log);f.order=null}}
+ const crewNeeded=Object.entries(f.ships).reduce((n,[type,count])=>n+(SHIPS[type]?.crew||0)*count,0)-f.sailors;if(!f.reserve&&crewNeeded>0&&budget.treasury>=2&&budget.manpower>0){const recruited=Math.min(30,crewNeeded,budget.manpower);budget.treasury-=2;budget.manpower-=recruited;f.sailors+=recruited}const training=dock?localBuildingEffects(dock).navalExperience||0:0;if(!f.reserve&&training>0&&transportCrewReady(f))f.experience=Math.min(100,f.experience+training)}else{f.supply=Math.max(0,f.supply-8+(activeEffects(s,f.owner).navalSupply||0));if(f.supply===0)f.morale=moraleAfterLoss(f.morale,3,10)}maritimeHazards(s,f,log);rerouteCargoReturn(s,f);const order=f.order;if(!order||order.kind==='transport'&&order.arrived)continue;if(order.path.length){for(let step=0;step<fleetSpeed(f)&&order.path.length;step++){f.zone=order.path.shift();if(order.kind==='transport')order.departed=true}f.port=null}else if(order.targetPort){f.zone=portZone(order.targetPort);if(order.kind==='return'){if(!dockReturningFleet(s,f,order,log)&&isPortBlockaded(s,order.targetPort))blockadedReturns.add(f.id)}else if(order.kind==='transport')transportArrivals.push([f,order])}if(order.kind==='recon'&&!order.path.length){resolveReconOrder(s,f,avoidedNavalBattles,log);f.order=null}}
  for(const f of n.fleets)finalizeDestroyedFleet(s,f,log);
+ // Resolve docking after every fleet has moved, so fleet array order cannot
+ // let an inbound transport slip past a newly established blockade.
+ const waitingTransports=[];
+ for(const [ship,order] of transportArrivals){
+  if(ship.order!==order||!ships(ship)||ship.hull<=0)continue;
+  if(!markTransportArrival(s,ship,order))waitingTransports.push([ship,order]);
+ }
   // Sharing a sea zone does not expose a fleet sheltered in harbor to an
   // open-water encounter. It must sortie before a patrol can engage it.
   const resolvedEncounters=new Set();
@@ -1653,6 +1668,14 @@ for(const q of [...n.queues]){
     for(const own of sideA)for(const enemy of sideB)resolvedEncounters.add(encounterKey(own.id,enemy.id));
    }else resolveBattle(s,a,b,a.zone,log);
   }
+ // A successful escort may have opened the harbor during this very encounter.
+ for(const [ship,order] of waitingTransports){
+  if(ship.order!==order||!ships(ship)||ship.hull<=0||ship.zone!==portZone(order.targetPort))continue;
+  if(!markTransportArrival(s,ship,order)&&!order.blocked){
+   order.blocked=true;
+   if(ship.owner===s.player)log(s,'The harbor is blockaded. Reinforcements remain aboard until the sea approach clears.','港口遭封锁，增援部队须留船等待航道恢复。');
+  }
+ }
  // A returning squadron must clear an active blockade in open water before
  // docking. Keep its cargo and embarked army aboard while the harbor is closed.
  for(const f of n.fleets){

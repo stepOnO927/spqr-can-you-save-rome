@@ -13,6 +13,16 @@ const troops=(s,id)=>s.armies.filter(a=>a.owner===id&&a.men>0).reduce((n,a)=>n+a
 const strategic=(s,id)=>s.regions.some(r=>r.id===(id==='caesar'?'roma':'cisalpine')&&r.owner===id);
 const battleWon=(s,id)=>s.battles?.some(b=>(b.attackerWins?b.attacker?.owner:b.defender?.owner)===id&&[b.attacker?.owner,b.defender?.owner].includes(rival(id)));
 
+// A paid column joins at the start of the next month, before another
+// victory check. Its owner need not fund a second levy in the meantime.
+function reinforcementDue(s,id){
+ return s.armies.some(a=>{
+  const order=a.reconPending;
+  return a.owner===id&&a.men>0&&order?.kind==='reinforce'&&order.remaining===1&&
+   s.regions.some(r=>r.id===order.regionId&&r.owner===id);
+ });
+}
+
 export function militaryResult(s,id){
  if(!roman(id)||!s.factions[id])return null;
  const enemy=rival(id),base=opening(s,enemy),remaining=holdings(s,enemy),field=troops(s,enemy);
@@ -24,7 +34,7 @@ export function militaryResult(s,id){
  // Breaking the named field army is not a final military collapse if its
  // government can immediately pay, feed and man another ordinary levy.
  const levy=fieldBroken&&coreBroken&&!territorialRout?replacementLevy(s,enemy):null;
- const decisive=strategic(s,id)&&(id!=='senate'||s.regions.find(r=>r.id==='roma')?.owner==='senate')&&battleWon(s,id)&&fieldBroken&&(territorialRout||coreBroken&&!levy?.ok)&&troops(s,id)>=1000;
+ const decisive=strategic(s,id)&&(id!=='senate'||s.regions.find(r=>r.id==='roma')?.owner==='senate')&&battleWon(s,id)&&fieldBroken&&(territorialRout||coreBroken&&!levy?.ok&&!reinforcementDue(s,enemy))&&troops(s,id)>=1000;
  if(!collapsed&&!decisive)return null;
  const f=s.factions[enemy];
  const replacement=enemy===s.player&&levy&&!collapsed?{cost:levy.cost,food:levy.food,manpower:levy.manpower,treasury:f.treasury,stock:f.food,available:f.manpower}:null;

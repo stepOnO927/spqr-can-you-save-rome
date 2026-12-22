@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame,aiTurn,tick,upgradeSave,army,region} from '../engine.js';
+import {newGrandGame,aiTurn,tick,upgradeSave,army,region,moveArmy} from '../engine.js';
 import {advanceRecon} from '../reconnaissance.js';
 
 function retreat(){
@@ -75,10 +75,28 @@ test('the Italian opening holds the supplied port for combat after a mid-rally s
  assert.ok(!army(s,'xiii').move);
 });
 
+test('a shaken column falls back on its own upper estimate and probes before attacking elsewhere',()=>{
+ let s=newGrandGame('parthia');s.seed=503;
+ for(let i=0;i<7;i++)tick(s);
+ const unit=army(s,'viii'),contact=s.militaryRecon.find(r=>r.armyId===unit.id&&r.regionId==='t048'&&r.source==='battle');
+ assert.ok(contact.min<unit.men&&contact.max>unit.men);
+ assert.equal(unit.move?.to,'narbo');
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ tick(s);
+ assert.equal(army(s,'viii').region,'narbo');
+ assert.equal(army(s,'viii').reconPending?.kind,'probe');
+ assert.equal(s.battles.filter(b=>b.region==='t048'&&b.attacker.owner==='caesar').length,1);
+ assert.ok(army(s,'viii').men>3600);
+ tick(s);
+ assert.equal(army(s,'viii').move?.to,'t060');
+});
+
 test('a depleted column withdraws to a friendly port after two failed solo assaults',()=>{
  let s=newGrandGame('parthia');s.seed=503;
  for(let i=0;i<7;i++)tick(s);
- assert.equal(army(s,'viii').move?.to,'t048');
+ // Force a second assault to exercise the older consecutive-loss fallback.
+ army(s,'viii').move=null;
+ assert.ok(moveArmy(s,'viii','t048').ok);
  s=upgradeSave(JSON.parse(JSON.stringify(s)));
  tick(s);
  const failures=s.battles.filter(b=>b.region==='t048'&&b.attacker.owner==='caesar'&&!b.attackerWins);
@@ -88,4 +106,20 @@ test('a depleted column withdraws to a friendly port after two failed solo assau
  tick(s);
  assert.equal(army(s,'viii').region,'narbo');
  assert.ok(army(s,'viii').men<=2740);
+});
+test('a fresh battle estimate governs the retry even if hidden defenders change',()=>{
+ const state=newGrandGame('parthia');state.seed=503;
+ for(let i=0;i<7;i++)tick(state);
+ function replay(max,hidden){
+  const s=structuredClone(state),unit=army(s,'viii');
+  unit.move=null;
+  const report=s.militaryRecon.find(r=>r.armyId===unit.id&&r.regionId==='t048'&&r.source==='battle');
+  report.max=max;
+  army(s,'spain').men=hidden;
+  aiTurn(s,'caesar');
+  return unit.move?.to;
+ }
+ assert.equal(replay(5000,500),'narbo');
+ assert.equal(replay(5000,15000),'narbo');
+ assert.equal(replay(3500,15000),'t048');
 });
