@@ -539,7 +539,8 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   const powerA=attackerStats.reduce((sum,{unit,supply,command,landing})=>sum+unit.men*(.65+unit.morale/200+unit.skill*.055+unit.experience*.025)*supply*command*flankFactor(s,unit,target)*landing*(1+doctrineAttack),0);
   const arrowTrainFactor=!meeting&&target.owner===defender.owner&&target.culture==='parthia'&&target.terrain==='plain'&&supplyD>=.8?activeEffects(s,defender.owner).parthianArrowTrains||0:0;
   const fieldReserveFactor=!meeting&&target.owner===defender.owner&&defenders.length>1&&supplyD>=.65?activeEffects(s,defender.owner).combinedDefense||0:0;
-  const powerD=defenderStats.reduce((sum,{unit,supply,command})=>sum+unit.men*(.65+unit.morale/200+unit.skill*.055+unit.experience*.025)*terrain*(1+battleFort*.12)*supply*command*(1+(meeting?0:unit.prepared||0)*.06)*(1+doctrineDefense)*(1+arrowTrainFactor)*(1+fieldReserveFactor),0);
+  const preparation=unit=>meeting?0:(unit.prepared||0)*.06;
+  const powerD=defenderStats.reduce((sum,{unit,supply,command})=>sum+unit.men*(.65+unit.morale/200+unit.skill*.055+unit.experience*.025)*terrain*(1+battleFort*.12)*supply*command*(1+preparation(unit))*(1+doctrineDefense)*(1+arrowTrainFactor)*(1+fieldReserveFactor),0);
   const roll=.85+rnd(s)*.3;
   const attackerWins=powerA*roll>powerD;
   const defenderRetreat=attackerWins&&!meeting?adjacent(target.id,s).map(e=>region(s,e.to)).find(r=>r.owner===defender.owner)?.id:null;
@@ -552,6 +553,7 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   const snapshot=(units,losses)=>units.length>1?units.map((unit,i)=>({id:unit.id,name:[...unit.name],commander:[...unit.commander],men:unit.men,casualties:losses[i],remaining:unit.men-losses[i]})):undefined;
   const attackFormations=snapshot(attackers,attackerLosses),defenseFormations=snapshot(defenders,defenderLosses);
   const report={year:s.year,month:s.month,region:target.id,meeting,meetingFrom:meeting?options.from:null,...(meeting?{meetingFraction:contactFraction(attacker,defender)}:{}),preBattleIntel:attacker.attackIntel||null,defenderPreBattleIntel:meeting?defender.attackIntel||null:null,landingFactor,arrowTrainFactor,fieldReserveFactor,attacker:{name:attackFormations?[`Joint assault (${attackers.length} armies)`,`联合进攻（${attackers.length}支部队）`]:[...attacker.name],commander:attackFormations?['Joint command','联合指挥']:[...attacker.commander],owner:attacker.owner,men:attackingMen,morale:Math.round(weighted(attackerStats,attackingMen,entry=>entry.unit.morale)),experience:weighted(attackerStats,attackingMen,entry=>entry.unit.experience),supply:supplyA,commandFactor:commandA,food:s.factions[attacker.owner].food,power:Math.round(powerA),doctrineModifier:doctrineAttack,...(attackFormations?{formations:attackFormations}:{})},defender:{name:defenseFormations?[`Combined defense (${defenders.length} armies)`,`联合防御（${defenders.length}支部队）`]:[...defender.name],commander:defenseFormations?['Joint command','联合指挥']:[...defender.commander],owner:defender.owner,men:defendingMen,morale:Math.round(weighted(defenderStats,defendingMen,entry=>entry.unit.morale)),experience:weighted(defenderStats,defendingMen,entry=>entry.unit.experience),supply:supplyD,commandFactor:commandD,food:s.factions[defender.owner].food,power:Math.round(powerD),doctrineModifier:doctrineDefense,...(defenseFormations?{formations:defenseFormations}:{})},terrain:meeting?'plain':target.terrain,fort:battleFort,roll,attackerWins,lossA,lossD};
+  if(!meeting&&defenders.some(preparation))report.defender.preparationPercent=defenders.map(unit=>Math.round(100*preparation(unit)));
   report.combatEstimate={attacker:[Math.max(0,Math.floor(attackingMen*.7/500)*500),Math.ceil(attackingMen*1.3/500)*500],defender:[Math.max(0,Math.floor(defendingMen*.7/500)*500),Math.ceil(defendingMen*1.3/500)*500]};
   report.attacker.remaining=Math.max(0,attackingMen-lossA);report.defender.remaining=Math.max(0,defendingMen-lossD);
   report.id=`battle-${initializeReports(s).nextBattle++}`;
@@ -567,7 +569,12 @@ export function resolveBattle(s,attacker,defender,target,options={}){
     // their starting theaters; neither receives a free occupation.
     for(const unit of [...attackers,...defenders]){unit.move=null;unit.attackIntel=null}
   } else if(attackerWins){
-    for(const unit of defenders){unit.siege=null;unit.region=defenderRetreat||target.id}
+    for(const unit of defenders){
+      unit.siege=null;
+      unit.stance=null;
+      unit.prepared=0;
+      unit.region=defenderRetreat||target.id;
+    }
     const defenderIds=new Set(defenders.map(unit=>unit.id));
     const remaining=s.armies.some(other=>other.id!==attacker.id&&!defenderIds.has(other.id)&&other.men>0&&other.region===target.id&&!other.move&&isWar(s,attacker.owner,other.owner));
     if(!remaining){for(const unit of attackers)unit.region=target.id;target.owner=attacker.owner;target.loyalty=38;recordControl(s,target,previousOwner,'battle',{armyId:attacker.id,battleId:report.id,attacker:attacker.owner,defender:defender.owner})}
@@ -900,6 +907,13 @@ export function aiEmergencyRelease(s,owner){
   const best=eligible.sort((a,b)=>Number(b.net>0)-Number(a.net>0)||
     (a.net>0?a.released-b.released:b.saving-a.saving)||b.remaining-a.remaining)[0];
   if(best)return emergencyRelease(s,best.id,owner);
+}
+
+// Both sides earn preparation only during monthly operational settlement.
+function orderHold(unit){
+  if(unit.stance==='hold')return;
+  unit.stance='hold';
+  unit.prepared=0;
 }
 
 export function aiTurn(s,owner){
@@ -1295,10 +1309,10 @@ export function aiTurn(s,owner){
     if(reservedSupport.has(a.id))continue;
     const justCaptured=s.grandMap&&((s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&b.attacker.owner===owner&&b.attackerWins&&b.region===a.region)||(a.lastSiegeCapture?.regionId===a.region&&a.lastSiegeCapture.year===s.year&&a.lastSiegeCapture.month===s.month));
     if(justCaptured){
-      a.stance='hold';a.prepared=Math.min(3,(a.prepared||0)+1);continue;
+      orderHold(a);continue;
     }
     if(s.grandMap&&a.aiGarrisonRegion===a.region&&region(s,a.region)?.owner===owner&&s.wars.some(w=>w.includes(owner))&&armySupply(s,a)>=.45){
-      a.stance='hold';a.prepared=Math.min(3,(a.prepared||0)+1);continue;
+      orderHold(a);continue;
     }
     if(a.men<1200){
       if(s.grandMap){const threat=id=>adjacent(id,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner)).length,here=threat(a.region),retreat=adjacent(a.region,s).filter(e=>!e.sea&&region(s,e.to)?.owner===owner).map(e=>({id:e.to,risk:threat(e.to),supply:armySupply(s,{...a,region:e.to})})).filter(e=>e.risk<here&&e.supply>=armySupply(s,a)-.1).sort((x,y)=>x.risk-y.risk||y.supply-x.supply)[0];if(retreat)moveArmy(s,a.id,retreat.id)}
@@ -1314,7 +1328,7 @@ export function aiTurn(s,owner){
       // transport operation. Naval threat response is handled by the fleets.
       const borders=adjacent(a.region,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner));
       if((local.port||local.terrain==='urban'||protectedJunctions.has(local.id))&&borders.length){
-        a.stance='hold';a.prepared=Math.min(3,(a.prepared||0)+1);
+        orderHold(a);
         const opponent=s.wars.find(w=>w.includes(owner))?.find(id=>id!==owner);
         if(a.men<estimatedStrength(s,owner,opponent)*.75){
           const safe=borders.some(e=>{const report=latestRecon(s,owner,e.to);return (report?.min!=null&&report.age<=5&&report.max<=a.men*1.15)||willingToRisk(report,a.men)});
