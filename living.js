@@ -67,13 +67,49 @@ export function caravanQuote(s){
  return {start,commodity,ready:!!(start&&owned(s,start)&&!besieged(s,start)&&!hostile(s,'parthia')&&
   s.factions.parthia&&s.factions[s.player].treasury>=8&&amount(w,commodity)>=3&&!w.caravan)};
 }
+// Diplomacy follows the last known relationship and completed exchanges.
+export function bargaining(s){
+ const w=affairs(s),d=w.deal;
+ if(!d)return null;
+ const trust=w.trust[d.actor]||0,relation=s.relations[pair(s,d.actor)]||0;
+ const bonus=d.actor==='egypt'||d.actor==='shanshan'?5:3;
+ return {bonus,accept:relation+trust*8>=5&&s.factions[d.actor]?.[d.get]>=d.returned+bonus};
+}
+const goals=cycle=>[Math.min(60,30+cycle*5),3,4];
+export function mandate(s){
+ const w=affairs(s),elapsed=turn(s)-w.start;
+ if(elapsed<12)return null;
+ const cycle=Math.floor((elapsed-12)/6),m=w.mandate?.cycle===cycle?w.mandate:null;
+ const goal=goals(cycle);
+ return {cycle,left:6-elapsed%6,goal,m};
+}
 export function order(s,action,{id,g,i,wage=2,actor}={}){
  if(!eligible(s)||s.defeat)return false;
  const w=affairs(s),f=s.factions[s.player],r=owned(s,id),now=turn(s);
  const start=()=>{s.living=w};
  const spend=n=>Number.isFinite(n)&&n>=0&&f.treasury>=n;
  const validGood=Number.isInteger(g)&&g>=0&&g<names.length;
- if(action==='work'){
+ if(action==='pledge'){
+  const term=mandate(s);
+  if(!term||term.m||![0,1,2].includes(i)||!spend(6))return false;
+  start();f.treasury-=6;
+  w.mandate={cycle:term.cycle,i,base:w.trade,progress:0,done:false};
+  opinions(w,[[0,7,0,-3],[3,-4,0,0,0,7],[-5,0,6,6,0,-2]][i]);
+  news(s,'Mandate funded · −6 gold','新政拨款 · 国库 −6');
+ }else if(action==='counter'){
+  const d=w.deal;
+  if(!d||d.counter||d.until<now||hostile(s,d.actor))return false;
+  const offer=bargaining(s);
+  start();
+  if(offer.accept){
+   d.returned+=offer.bonus;d.counter=true;
+   news(s,'Revised offer · confirm before expiry','对方让步 · 到期前确认成交',null,'diplomacy');
+  }else{
+   const k=pair(s,d.actor);s.relations[k]=Math.max(-100,(s.relations[k]||0)-2);
+   w.trust[d.actor]=(w.trust[d.actor]||0)-1;w.deal=null;
+   news(s,'Talks broke down · relations −2','使团离席 · 关系 −2',null,'diplomacy');
+  }
+ }else if(action==='work'){
   const q=yieldQuote(s,id,g,wage);
   if(!q||!q.qty||q.busy||!spend(q.cost))return false;
   start();f.treasury-=q.cost;f.manpower-=q.teams*200;
@@ -130,10 +166,11 @@ export function order(s,action,{id,g,i,wage=2,actor}={}){
   news(s,'Passed · '+b[0],'议案通过 · '+b[1]);
  }else if(action==='patron'){
   const p=s.world?.characters?.[actor];
-  if(!p||p.alive===false||p.faction!==s.player||!spend(8)||w.patron===actor||w.appointed===now)return false;
+  if(!p||p.alive===false||p.missing||p.faction!==s.player||!spend(8)||w.patron===actor||w.appointed===now)return false;
   start();f.treasury-=8;w.appointed=now;w.patron=actor;
   const family=p.familyId||actor;w.houses[family]=(w.houses[family]||0)+1;
-  opinions(w,[7,0,-3]);news(s,'A household gains influence.','新任监工的家族影响力上升。');
+  const penalty=Math.min(9,w.houses[family]*3);
+  opinions(w,[7,0,-penalty]);news(s,'Family influence · citizens −'+penalty,'家族势力扩大 · 自由民 −'+penalty);
  }else if(action==='deal'||action==='reject'){
   const d=w.deal;if(!d||d.until<now||hostile(s,d.actor))return false;
   const other=s.factions[d.actor],accept=action==='deal';
@@ -238,6 +275,23 @@ export function advanceLiving(s){
    }
   }
  }
+ // Settle the previous half-year before offering the next one.
+ const m=w.mandate;
+ if(m&&!m.done&&elapsed>12+m.cycle*6&&elapsed<=18+m.cycle*6){
+  const target=s.player==='han'?'hanHexi':s.player==='caesar'?'italiaN':'roma';
+  const secure=owned(s,target)&&!besieged(s,target);
+  const goal=goals(m.cycle)[m.i];
+  m.progress=[w.trade-m.base,secure?m.progress+1:0,m.progress+Number(f.food>=30&&w.disorder<=45)][m.i];
+  if(m.progress>=goal){
+   m.done=true;
+   const [key,n]=[['treasury',24],['manpower',1600],['stability',8]][m.i];
+   add(f,key,n);add(f,'legitimacy',3);w.honors=(w.honors||0)+1;
+   news(s,['Guilds · +24 gold','Veterans · +1600 levies','Relief · +8 stability'][m.i]+' / +3 legitimacy',
+    ['商会 · 国库 +24','老兵归队 · 兵源 +1600','赈济 · 稳定 +8'][m.i]+' / 合法性 +3');
+  }else if(elapsed===18+m.cycle*6){
+   add(f,'legitimacy',-2);news(s,'Pledge missed · legitimacy −2','失信 · 合法性 −2');
+  }
+ }
  if(elapsed<=12){
   const target=s.player==='han'?'hanHexi':s.player==='caesar'?'italiaN':'roma';
   w.achieved||=[];
@@ -275,6 +329,9 @@ export function validateLiving(s){
   &&w.local&&typeof w.local==='object'&&Object.values(w.local).every(a=>a&&count(a.fatigue))
   &&items(w.news)&&w.news.every(n=>n&&Number.isSafeInteger(n.at)&&typeof n.en==='string'&&typeof n.zh==='string'&&(!n.region||known(n.region)))
   &&(w.law==null||count(w.law)&&laws[w.law])
+  &&(w.honors==null||count(w.honors))
+  &&(w.change==null||items(w.change)&&w.change.length===3&&w.change.every(Number.isSafeInteger))
+  &&(!w.mandate||count(w.mandate.cycle)&&[0,1,2].includes(w.mandate.i)&&count(w.mandate.base)&&w.mandate.base<=w.trade&&count(w.mandate.progress)&&typeof w.mandate.done==='boolean')
   &&(!w.achieved||items(w.achieved))
   &&(!w.issue||Number.isSafeInteger(w.issue.until))
   &&(!w.caravan||known(w.caravan.start)&&count(w.caravan.left)&&count(w.caravan.delays)&&[2,21].includes(w.caravan.g))

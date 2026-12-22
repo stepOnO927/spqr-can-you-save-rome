@@ -104,3 +104,16 @@ dialog.lv-dialog{padding:0;margin:auto;width:min(740px,96vw);max-height:92dvh;ma
 @keyframes lv-wing{50%,100%{transform:translate(71px,7px)}}
 @keyframes lv-release{60%{transform:translateX(-37px)}100%{transform:translateX(67px)}}
 @keyframes lv-loss{0%,43%{opacity:1}62%,100%{opacity:0;transform:translateY(8px)}}
+
+.battle-sketch.film-host{display:block;height:auto;max-height:none;padding:0;overflow:visible}
+.field-film{background:#191718;color:#ffdea0;border:1px solid #886440;font:14px/1.4 "SPQR CJK",system-ui,sans-serif}
+.field-film canvas{display:block;width:100%;height:auto}
+.field-film>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;flex-wrap:wrap}
+.field-film input{flex:1;min-width:60px;width:80px;accent-color:#dda855;cursor:pointer}
+.field-film output{display:block;padding:4px 10px 9px;color:#eedec8}
+.field-film button,.film-host #skip-battle{position:static;min-width:50px;padding:6px;background:#382d28;color:#ffe6b0;border:1px solid #987442;cursor:pointer}
+.lv-change{display:flex;flex-wrap:wrap;justify-content:space-between;color:#aed9a6;font-size:12px;margin:7px auto;gap:3px}
+.lv-change .down{color:#ffa288}
+.battle-sketch.film-host>.field-film{display:block;padding:0}
+.battle-sketch.film-host .field-film button{position:static;font-size:14px}
+.film-host .field-film>.film-tally{display:none}

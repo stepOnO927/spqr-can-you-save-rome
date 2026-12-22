@@ -91,3 +91,39 @@ test('a malformed work order is rejected on load',()=>{
  const s=newGame();join(s).jobs=[{id:'gaul',crew:'broken'}];
  assert.throws(()=>upgradeSave(s),/provincial ledger/);
 });
+
+test('second-year mandate survives saves, settles once and opens a new choice',()=>{
+ const s=newGame('han'),w=join(s);
+ assert.equal(order(s,'pledge',{i:1}),false);
+ for(let j=0;j<12;j++)month(s);
+ assert.ok(order(s,'pledge',{i:1}));
+ assert.equal(order(s,'pledge',{i:2}),false);
+ month(s);
+ const restored=JSON.parse(JSON.stringify(s));upgradeSave(restored);
+ const pool=restored.factions.han.manpower;
+ for(let j=0;j<5;j++)month(restored);
+ assert.equal(restored.factions.han.manpower,pool+1600);
+ assert.equal(restored.living.honors,1);
+ assert.ok(order(restored,'pledge',{i:0}));
+ const legitimacy=restored.factions.han.legitimacy;
+ for(let j=0;j<6;j++)month(restored);
+ assert.equal(restored.factions.han.legitimacy,legitimacy-2);
+ assert.equal(w.mandate.progress,1);
+});
+test('negotiation is binding only on confirmation, cannot stack or create goods',()=>{
+ const s=newGame('caesar'),w=join(s);
+ month(s);
+ const d=w.deal,k=[s.player,d.actor].sort().join(':'),other=s.factions[d.actor];
+ s.relations[k]=20;other[d.get]=60;
+ const qty=d.returned;
+ assert.ok(order(s,'counter'));
+ assert.ok(d.returned>qty);
+ assert.equal(other[d.get],60);
+ assert.equal(order(s,'counter'),false);
+ assert.ok(order(s,'deal'));
+ assert.equal(other[d.get],60-d.returned);
+ assert.equal(s.relations[k],25);
+ w.deal={...d,counter:false};s.relations[k]=-10;
+ assert.ok(order(s,'counter'));assert.equal(w.deal,null);
+ assert.equal(s.relations[k],-12);
+});
