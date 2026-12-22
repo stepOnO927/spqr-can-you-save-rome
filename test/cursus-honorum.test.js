@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,forecastEconomy} from '../engine.js?v=world-main-merge-1';
 import {appointOffice,officeEffects} from '../office-system.js?v=world-main-merge-1';
-import {initializeCursus,officeEligibility,changeObedience,supportCandidate,investigateCandidate,resolveElection,advanceCursus,investigateGovernment,governmentReport,officialKnowledge,knownForeignOfficial,contactOfficial,cultivateOfficial,proposeCooperation,searchTalent,requestRecommendation,retainOfficial,reviewApplicant,appointmentApplicationStatus,offerEmployment,obedience,institutionalBalance,campaignPhase,campaignFor,campaignEstimate,senateAssessment,seekSenatorEndorsement,proposeMeasure} from '../cursus-honorum.js?v=world-main-merge-1';
+import {initializeCursus,officeEligibility,changeObedience,supportCandidate,investigateCandidate,resolveElection,advanceCursus,investigateGovernment,governmentReport,officialKnowledge,knownForeignOfficial,contactOfficial,cultivateOfficial,proposeCooperation,cooperationReplyChance,searchTalent,requestRecommendation,retainOfficial,reviewApplicant,appointmentApplicationStatus,offerEmployment,obedience,institutionalBalance,campaignPhase,campaignFor,campaignEstimate,senateAssessment,seekSenatorEndorsement,proposeMeasure} from '../cursus-honorum.js?v=world-main-merge-1';
 import {FACTION_NAME_CULTURE,NAME_POOLS} from '../fictional-names.js?v=world-main-merge-1';
 
 // Later contact scenarios need a delivered report; a failed inquiry is retried.
@@ -300,6 +300,26 @@ test('limited cooperation and competing offers preserve the official agency',()=
  assert.equal(c.offers.filter(x=>x.id===id&&x.status==='accepted').length,1);
  assert.equal(s.armies.length,armies);assert.equal(s.regions.length,regions);
  assert.ok(['senate','egypt'].includes(s.world.characters[id].faction));
+});
+test('remembered foreign meetings and missed promises can change a later diplomatic cooperation reply',()=>{
+ const setup=()=>{const s=newGame('senate'),c=initializeCursus(s),id=c.foreignPosts.parthia.administration;s.month=6;c.contacts.push({actor:'senate',target:'parthia',id,status:'open',trust:35,relationship:{trust:35,respect:40,diplomaticSympathy:0,grievances:0}});return {s,c,id}};
+ const {s:sample,id}=setup(),loyalty=sample.world.characters[id].loyalty;
+ const base=cooperationReplyChance({respect:40},'diplomatic',loyalty),warm=cooperationReplyChance({respect:40,diplomaticSympathy:6},'diplomatic',loyalty),strained=cooperationReplyChance({respect:40,grievances:8},'diplomatic',loyalty);
+ const seedBetween=(low,high)=>{for(let seed=0;seed<10000;seed++){const next=(Math.imul(seed,1664525)+1013904223)>>>0,q=next/4294967296,q2=((Math.imul(next,1664525)+1013904223)>>>0)/4294967296;if(q>=.12+.88*low&&q<.12+.88*high&&q2>.08)return seed}throw Error('No reproducible reply seed')};
+ const resolve=(sympathy,grievances,seed)=>{const {s,c,id}=setup();c.contacts.at(-1).relationship.diplomaticSympathy=sympathy;c.contacts.at(-1).relationship.grievances=grievances;c.cooperations.push({actor:'senate',target:'parthia',id,kind:'diplomatic',cost:8,remaining:1,duration:2,status:'pending',year:s.year,month:s.month});s.world.intelSeed=seed;advanceCursus(s);return c.cooperations.at(-1).status};
+ const warmSeed=seedBetween(base,warm),strainSeed=seedBetween(strained,base);
+ assert.equal(resolve(0,0,warmSeed),'refused');assert.equal(resolve(6,0,warmSeed),'active');
+ assert.equal(resolve(0,0,strainSeed),'active');assert.equal(resolve(0,8,strainSeed),'refused');
+});
+test('older contact saves gain neutral, bounded diplomatic memory without inventing an encounter',()=>{
+ const s=newGame('senate'),c=initializeCursus(s),id=c.foreignPosts.parthia.administration;
+ c.contacts.push({actor:'senate',target:'parthia',id,status:'open',trust:35,relationship:{trust:35,respect:40}});
+ let restored=upgradeSave(structuredClone(s));
+ let record=restored.world.cursus.contacts.at(-1).relationship;
+ assert.equal(record.diplomaticSympathy,0);assert.equal(record.grievances,0);
+ record.diplomaticSympathy=900;record.grievances=-8;
+ restored=upgradeSave(structuredClone(restored));record=restored.world.cursus.contacts.at(-1).relationship;
+ assert.equal(record.diplomaticSympathy,100);assert.equal(record.grievances,0);
 });
 test('a recruited commander changes allegiance personally without transferring an army',()=>{
  const s=newGame('senate'),c=initializeCursus(s),id=c.foreignPosts.parthia.administration,army=s.armies.find(a=>a.owner==='parthia');
