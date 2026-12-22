@@ -36,10 +36,11 @@ try{
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   const click=sel=>page.locator(sel).evaluate(el=>el.click());
   if(process.env.SPQR_RALLY){
-   const inspect=async()=>{
+   const inspect=async(expectedRome)=>{
     await click('#save');
     const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));
     assert.equal(state.player,'parthia');
+    if(expectedRome)assert.equal(state.regions.find(r=>r.id==='roma').owner,expectedRome);
     return state.armies.find(a=>a.id==='xiii');
    };
    for(let i=0;i<4;i++)await click('#advance');
@@ -55,6 +56,20 @@ try{
    const defended=await inspect();
    assert.equal(defended.region,'cisalpine');
    assert.ok(defended.men<joined.men);
+   if(process.env.SPQR_APPROACH){
+    for(let i=7;i<=25;i++){
+     await click('#advance');
+     if(![12,17,20,21,22,23,25].includes(i))continue;
+     const unit=await inspect(i===25?'caesar':i===23?'senate':null);
+     if(i===12||i===21)await click('#load');
+     if(i===17)assert.equal(unit.move?.to,'t014');
+     if(i===20||i===21)assert.equal(unit.reconPending?.regionId,'roma');
+     if(i===22)assert.equal(unit.move?.to,'roma');
+     if(i===23)assert.equal(unit.region,'roma');
+     console.log(lang,i,unit.region,unit.move?.to,unit.reconPending?.kind);
+    }
+   }
+
    assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
    console.log({lang,width,men:[pending.men,joined.men,defended.men]});
    await page.close();

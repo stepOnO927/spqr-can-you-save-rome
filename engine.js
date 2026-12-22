@@ -779,6 +779,21 @@ function shortestStep(s,start,goal,owner,unit){
   return null;
 }
 
+// A column already in central Italy can contest Rome one leg at a time.
+// Use the march planner's terrain and river costs, then reassess after arrival.
+function romanApproach(s,unit){
+  const owner=unit.owner;
+  if(!s.grandMap||!['senate','caesar'].includes(owner)||unit.men<3000||unit.morale<50)return;
+  const capital=region(s,'roma'),home=region(s,unit.region);
+  if(!capital||!isWar(s,owner,capital.owner)||home?.owner!==owner||
+     !['italiaN','roma'].includes(home.macro)||armySupply(s,unit)<.6)return;
+  const route=grandRoute(s,unit,capital.id,isWar);
+  if(!route?.path.length||route.path.some(step=>step.sea))return;
+  const first=route.path[0];
+  if(first.months>1&&s.factions[owner].food<6)return;
+  return first.id;
+}
+
 function peaceForceFloor(owned){
   return Math.max(6000,Math.min(12000,owned.length*220));
 }
@@ -1454,6 +1469,8 @@ export function aiTurn(s,owner){
       }
     }
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y)-(s.grandMap?(r.port?12:0)+(r.terrain==='urban'?15:0)+(r.road?4:0):0)})).sort((x,y)=>x.d-y.d);
+    const approach=romanApproach(s,a);
+    if(approach)targets.unshift({r:region(s,approach)});
     for(const {r} of targets){const step=shortestStep(s,a.region,r.id,owner,a);if(step&&step!==a.region){const destination=region(s,step),defenderOwner=destination.owner,report=destination.owner!==owner?latestRecon(s,owner,step):null;
       if(s.grandMap&&adjacent(a.region,s).some(edge=>edge.to===step&&edge.sea)&&reportedTransportDanger(s,a,destination))continue;
       // After two consecutive failed assaults, regroup rather than
@@ -1485,6 +1502,16 @@ export function aiTurn(s,owner){
           .find(r=>r?.owner===owner&&(r.port||r.terrain==='urban')&&armySupply(s,{...a,region:r.id})>=.6);
         if(!refuge||!moveArmy(s,a.id,refuge.id).ok)orderHold(a);
         break;
+      }
+      // Before abandoning the last approach, allow one follow-up to a blind contact.
+      if(step===approach&&step==='roma'&&defenders>(a.men+(support?.men||0))*1.35&&
+         report?.age<=1&&report.min==null&&['probe','scouts'].includes(report.source)){
+        const recent=s.militaryRecon.filter(r=>r.owner===owner&&r.regionId===step&&
+          ['probe','scouts'].includes(r.source)&&(intelligenceAge(s,r)??Infinity)<=3);
+        if(recent.length<2){
+          if(canFundScouts(4)&&sendScouts(s,a.id,step,owner).ok)break;
+          if(canFundProbe()&&probePositions(s,a.id,step,owner).ok)break;
+        }
       }
       if(defenders>(a.men+(support?.men||0))*1.35||f.food<0||s.grandMap&&destination.owner===owner&&armySupply(s,{...a,region:step})<.45)continue;
       const ordered=moveArmy(s,a.id,step);if(ordered.ok){
