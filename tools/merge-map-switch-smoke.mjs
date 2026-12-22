@@ -84,6 +84,10 @@ async function checkWork(p){
  await resume.waitFor({state:'visible'})
  assert.match(await resume.innerText(),/元老院/)
  console.log('Senate save found after reload in %d ms',Date.now()-started)
+ // A visible label precedes the first painted title frame on software renderers.
+ await p.waitForFunction(()=>document.fonts.status==='loaded'&&document.querySelector('.living-rome')?.width>300,
+  null,{timeout:60000})
+ console.log('Title canvas and type ready in %d ms',Date.now()-started)
  await resume.click()
  await p.locator('#step').waitFor({state:'visible'})
  console.log('Estate campaign resumed with turn controls in %d ms',Date.now()-started)
