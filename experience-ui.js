@@ -39,7 +39,7 @@ export function renderExperienceUi(s,{lang,date,factionName,leaderName,selectedA
   const supply=unit?.move?zone(unit.move.to)+' · '+unit.move.remaining+D(' mo left',' 月后抵达'):D('Stationed ','驻军 ')+men+' / '+limit;
   const result=report?zone(report.region)+' · '+(report.attackerWins===(report.attacker.owner===s.player)?D('Victory','胜利'):D('Defeat','失利')):moving?zone(moving.move.to)+' · '+moving.move.remaining+D(' mo left',' 月后抵达'):D('See what changed','检查本月变化');
   const actions={
-   territory:[D('Find your base','认清自己的地盘'),D('Start where your troops are. The gold border marks your selection.','先找到驻军。选中战区后，金色边线会标出范围。'),D('Select ','选中')+zone(origin?.id)],
+   territory:[D('Find your theater','认清自己的战区'),D('Start where your troops are. The gold border marks your selection.','先找到驻军。选中战区后，金色边线会标出范围。'),D('Select ','选中')+zone(origin?.id)],
    army:[D('Who can move?','谁能出征？'),D('A banner is a field army. Its number is troop strength.','军旗代表一支野战军，旗上的数字是兵力。'),D('Select ','点选')+name(choose)],
    supply:[D('Can they eat?','粮够不够？'),D('Compare local troops with the supply limit before concentrating forces.','先看驻军有没有超过当地补给上限，再决定要不要集结。'),D('Inspect ','核查')+name(unit)],
    order:[drafting?D('Review orders','核对军令'):D('Practice a march','试一次行军'),drafting?D('Check rations and troops left behind. A hostile destination may trigger combat.','看路粮和留守兵力。进入敌区可能开战，确认才会出发。'):plan?D('Friendly route · ','己方路线 · ')+plan.q.months+D(' mo · rations ',' 月 · 路粮 ')+plan.q.provisionCost:D('No friendly route available. Inspect routes or wait for a unit to return.','当前没有可用的友军路线。查看其他路线或等部队归来。'),drafting?realDraft?D('Find March','定位确认键'):D('Pick destination','选择目的地'):plan?D('Preview → ','预览 → ')+zone(plan.q.to):D('View armies','查看部队')],
