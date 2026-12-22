@@ -2,6 +2,7 @@ import {writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import polygonClipping from 'polygon-clipping';
+import {limitStandaloneCells} from './relief-cells.mjs';
 import {terrainCatchment} from './terrain-catchment.mjs';
 import historical from '../historical-territories.js';
 import modernLand from '../mediterranean-land.js';
@@ -109,7 +110,26 @@ for(const [id,radius] of documentedCatchments){
  if(target.geometry.coordinates.some(polygon=>insideRing(point,polygon[0])&&!polygon.slice(1).some(hole=>insideRing(point,hole))))continue;
  const circle=Array.from({length:24},(_,i)=>{const angle=i*2*Math.PI/24;return [site.lon+Math.cos(angle)*radius/xScale,site.lat+Math.sin(angle)*radius]});
  const extent=[Math.min(...circle.map(p=>p[0])),Math.min(...circle.map(p=>p[1])),Math.max(...circle.map(p=>p[0])),Math.max(...circle.map(p=>p[1]))];
- const patch=id==='t003'?polygonClipping.intersection([circle],[terrainCatchment(site,radius,xScale)]):[circle];
+ let patch=[circle];
+ if(['t003','t069','t116'].includes(id)){
+  const reach=terrainCatchment(site,radius,xScale,id!=='t003');
+  // The supplementary area must stay joined to its source outline.
+  // Reduce the terrain adjustment when a mountain range cuts the join.
+  const source=target.geometry.coordinates;
+  const maxParts=polygonClipping.union(source,[circle]).length;
+  for(const weight of [1,.75,.5,.25,0]){
+   const envelope=reach.map(([x,y],i)=>{
+    const a=i*2*Math.PI/reach.length;
+    return [weight*x+(1-weight)*(site.lon+Math.cos(a)*radius/xScale),
+     weight*y+(1-weight)*(site.lat+Math.sin(a)*radius)];
+   });
+   patch=weight===1?polygonClipping.intersection([circle],[reach]):weight?polygonClipping.intersection([circle],[envelope]):[circle];
+   if(polygonClipping.union(source,patch).length<=maxParts){
+    console.log('Relief weight',id,weight);
+    break;
+   }
+  }
+ }
  const nearby=GRAND_SITES.filter(other=>Math.hypot((other.lon-site.lon)*xScale,other.lat-site.lat)<radius*2.5);
  const patches=[];
  for(const land of landFeatures){
@@ -131,7 +151,7 @@ for(const [id,radius] of documentedCatchments){
  if(!landPieces.length)throw new Error(`Modern coast excludes ${id}`);
  target.geometry.coordinates=landPieces;
  target.properties.source+='; GSHHG land-clipped settlement catchment';
- if(id==='t003')target.properties.source+='; Mapzen Terrarium relief limits the supplementary area';
+ if(['t003','t069','t116'].includes(id))target.properties.source+='; Mapzen Terrarium relief limits the supplementary area';
  for(const feature of features.filter(feature=>feature!==target))feature.geometry.coordinates=polygonClipping.difference(feature.geometry.coordinates,patches);
 }
 // The source outlines predate the high-resolution GSHHG coast used by both
@@ -204,6 +224,7 @@ function cleanRing(ring){
  return points;
 }
 const output={type:'FeatureCollection',features:rounded.map(feature=>({...feature,geometry:{...feature.geometry,coordinates:feature.geometry.coordinates.map(polygon=>polygon.map(cleanRing))}}))};
+limitStandaloneCells(output.features);
 const destination=resolve(root,process.env.SPQR_GRAND_POLYGON_OUTPUT||'grand-territory-polygons.js');
 await writeFile(destination,`// Derived from the existing AWMC / Cliopatria historical outlines.\n// Internal lines are approximate gameplay partitions from settlement anchors.\nexport default ${JSON.stringify(output)};\n`);
 console.log('territory polygons',rounded.length,'bytes',JSON.stringify(output).length,destination);

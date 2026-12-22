@@ -3,7 +3,7 @@ import {decodePng} from './terrarium.mjs';
 
 // Only the supplementary gameplay area is adjusted. The historical outline,
 // geographic anchor and land mask remain independent inputs.
-export function terrainCatchment(site,radius,xScale){
+export function terrainCatchment(site,radius,xScale,relative=false){
  const tiles=new Map(),size=256*2**9;
  function height(lon,lat){
   const x=Math.floor((lon+180)/360*size);
@@ -24,13 +24,17 @@ export function terrainCatchment(site,radius,xScale){
   const angle=i*2*Math.PI/bearings;
   return [Math.cos(angle)/xScale,Math.sin(angle)];
  });
+ const origin=relative?elevation(site.lon,site.lat):0;
  const distances=offsets.map(([dx,dy])=>{
   // The cost is a visual modeling rule, not an army movement calculation.
   // A high ridge consumes the remaining radius faster than flat lowlands.
-  let remaining=radius,d=0;
+  let remaining=radius,d=0,prior=origin;
   while(remaining>0){
    const z=elevation(site.lon+dx*d,site.lat+dy*d);
-   const weight=1+Math.max(0,z-120)/100;
+   // Highland towns can reach their own plateau. Penalize ascents and
+   // broken ground, without treating absolute altitude as a barrier.
+   const weight=relative?1+Math.max(0,z-origin-80)/380+Math.min(2,Math.abs(z-prior)/65):1+Math.max(0,z-120)/100;
+   prior=z;
    d+=Math.min(step,remaining/weight);
    remaining-=step*weight;
   }

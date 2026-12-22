@@ -11,7 +11,7 @@ import caspian from './caspian-sea.js?v=20261213';
 import historical from './historical-territories.js?v=20261213';
 import {FACTIONS,REGIONS} from './data.js?v=20261213';
 import {reportedArmies} from './character-system.js?v=20261213';
-import grandTerritories from './grand-territory-polygons.js?v=20261223m';
+import grandTerritories from './grand-territory-polygons.js?v=20261223n';
 import {GRAND_SITES,GRAND_ROUTES,grandRouteCoordinates} from './grand-map-data.js?v=20261215j';
 import {historicalSiteName} from './historical-site-chronology.js?v=20261213';
 

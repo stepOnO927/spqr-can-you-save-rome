@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {GRAND_SITES} from '../grand-map-data.js';
 import {chromium} from 'playwright';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
@@ -8,6 +9,11 @@ await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 try{
  const cold=Number(process.env.SPQR_COLD_STARTS||0);
+ const reliefSites=(process.env.SPQR_RELIEF_SITES||'').split(',').filter(Boolean).map(id=>{
+  const site=GRAND_SITES.find(item=>item.id===id);
+  assert.ok(site,'Unknown site '+id);
+  return ['political',[site.lon,site.lat],6.45,site];
+ });
  const friuli=!!process.env.SPQR_AQUILEIA;
  for(const width of cold?Array(cold).fill(1366):[1366,390]){
   const page=await browser.newPage({viewport:{width,height:width===390?844:768}}),errors=[];
@@ -22,7 +28,7 @@ try{
   await page.locator('#start-free').click();
   if(process.env.SPQR_ZH)await page.locator('#language').click();
   await page.locator('#map-initializing').waitFor({state:'detached',timeout:90000});
-  for(const [mode,center,zoom] of friuli?[['political',[13.33,45.91],6.65]]:process.env.SPQR_SUEZ?[['terrain',[32.35,30.84],8.1],['military',[32.5,30.23],8.1],['political',[31.1,30.8],5.7]]:[['political'],['terrain',[12.4,42.4],6.2],['military',[14.4,40.7],8.1],['political',[30.8,30.9],5.7]]){
+  for(const [mode,center,zoom,focus] of reliefSites.length?reliefSites:friuli?[['political',[13.33,45.91],6.65]]:process.env.SPQR_SUEZ?[['terrain',[32.35,30.84],8.1],['military',[32.5,30.23],8.1],['political',[31.1,30.8],5.7]]:[['political'],['terrain',[12.4,42.4],6.2],['military',[14.4,40.7],8.1],['political',[30.8,30.9],5.7]]){
    await page.locator('#map-mode').selectOption(mode,{force:true});
    if(center)await page.evaluate(async ({center,zoom})=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom})},{center,zoom});
    await page.waitForTimeout(1100);
@@ -56,6 +62,16 @@ try{
      await page.screenshot({path:resolve(out,'obstructed-'+width+'.png')});
     }
     assert.deepEqual(result,{overlap:[],named:true,hit:true},id+' at '+width+'px '+JSON.stringify(result));
+   }
+   if(focus){
+    const site=page.locator('.grand-site[data-site="'+focus.id+'"]');
+    await site.waitFor({state:'visible'});
+    await page.screenshot({path:resolve(out,[process.env.SPQR_REVIEW||'relief',focus.id,width].join('-')+'.png')});
+    await site.click({timeout:8000});
+    const title=await page.locator('#selection-title').textContent();
+    assert.ok(focus.site.some(name=>title.includes(name)),focus.id+' selected '+title);
+    console.log(width,focus.id,title);
+    continue;
    }
    if(friuli){
     const site=page.locator('.grand-site[data-site="t003"]');
