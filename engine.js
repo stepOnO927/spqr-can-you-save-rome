@@ -246,6 +246,7 @@ export function releaseLevies(s,armyId,owner=s.player){
 
 export function setTax(s,owner,level){
   if(!['low','normal','high'].includes(level)||!s.factions[owner])return false;
+  delete s.factions[owner].aiPeaceRelief;
   s.factions[owner].tax=level;
   log(s,`${FACTIONS[owner].short[0]} set ${level} taxation.`,`${FACTIONS[owner].short[1]}实行${{low:'低',normal:'标准',high:'高'}[level]}税率。`);
   return true;
@@ -1006,9 +1007,29 @@ function planningRecon(s,owner,regionId){
  const largest=current.reduce((a,b)=>a.min+a.max>=b.min+b.max?a:b);
  return {...latest,min:largest.min,max:largest.max,disputed:true,upperBound:Math.max(...current.map(r=>r.max))};
 }
+// Let prosperous courts return a sustained peace dividend to households.
+// Use the actual reduced-rate forecast, including suspended tax contracts.
+// Separate entry and exit thresholds keep one purchase from flipping policy.
+function reviewPeaceTaxes(s,owner){
+ if(!s.grandMap||owner===s.player||owner==='rebels')return;
+ const f=s.factions[owner],war=s.wars.some(w=>w.includes(owner));
+ if(f.aiPeaceRelief){
+  if(f.tax==='low'&&!war&&f.treasury>=300&&nationalBudget(s,owner).projectedNet>=3)return;
+  if(f.tax==='low')f.tax='normal';
+  delete f.aiPeaceRelief;
+  return;
+ }
+ if(war||s.month!==1||f.tax!=='normal'||f.treasury<600)return;
+ const forecast={...s,factions:{...s.factions,[owner]:{...f,tax:'low'}}};
+ if(nationalBudget(forecast,owner).projectedNet>=10){
+  f.tax='low';
+  f.aiPeaceRelief=true;
+ }
+}
 export function aiTurn(s,owner){
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);
   if(!owned.length)return;
+  reviewPeaceTaxes(s,owner);
   // Hold each alerted position once. Budget checks run again after each
   // response so a second alarm cannot spend the first garrison's resources.
   const alerted=new Set((s.militaryAlerts||[]).filter(a=>a.owner===owner&&
