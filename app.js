@@ -349,7 +349,12 @@ function columnQuote(to){
 function routesFor(a){
  return adjacent(a.region).filter(e=>columnQuote(e.to).ok).map(e=>e.to);
 }
-function marchDock(a,destinations,read=null){
+function marchRisk(units,q,read,flank){
+ if(reportedControl(state,state.player,destination)?.owner===state.player)return '';
+ return risk(state,units,q,region(state,destination),doctrine,read,flank,
+  reportedFortification(state,state.player,destination),reportedArmies(state,state.player),lang==='zh');
+}
+function marchDock(a,destinations,read=null,forecast=null){
  const z=lang==='zh',here=ownArmies().filter(b=>b.region===a.region&&b.men>0&&!b.move);
  const men=here.reduce((v,b)=>v+(column.includes(b.id)?b.men:0),0),total=here.reduce((v,b)=>v+b.men,0);
  const q=destination&&columnQuote(destination);
@@ -364,7 +369,7 @@ function marchDock(a,destinations,read=null){
  <div class="field-row"><select aria-label="${t('chooseDestination')}" id="march-destination"><option value="">${t('chooseDestination')}</option>${destinations.map(r=>{const p=columnQuote(r.id);return `<option value="${r.id}" ${destination===r.id?'selected':''} ${p.ok?'':'disabled'}>${esc(n(r.name))} · ${p.ok?p.months+(z?'月':' mo'):esc(marchReason(p.reason,lang))}</option>`}).join('')}</select>
  <button class="seal" id="confirm-column" ${q?.ok?'':'disabled'}>${z?'确认出发':'March'} →</button></div>
  ${q?.ok?`<div>${q.first===q.months?'':q.first+'–'}${q.months} ${z?'个月':'mo'} · ${z?'路粮':'Rations'} ${q.rations} · ${z?'国库':'Treasury'} ${q.gold?'−'+q.gold:'0'} · ${z?'粮仓':'Food'} ${q.food?'−'+q.food:'0'}</div>`:''}
- ${q?.ok&&reportedControl(state,state.player,destination)?.owner!==state.player?risk(state,here.filter(b=>column.includes(b.id)),q,region(state,destination),doctrine,read,flank,reportedFortification(state,state.player,destination),reportedArmies(state,state.player),z):''}
+ ${q?.ok&&forecast?forecast(here.filter(b=>column.includes(b.id)),q,read,flank):''}
  ${read?`<div class="station">${z?'敌方已熟悉你的':'Enemy expects '}${read==='charge'?(z?'强攻':'a charge'):(z?'盾阵':'shields')} · ${z?'换阵或夹击可破':'Switch or flank'}</div>`:''}
  ${allied?`<div class="station">${esc(n(allied.name))} · ${allied.move.remaining}${z?'月':' mo'} · ${flank?(z?'预计夹击 +12% · 混合战术按稳步推进':'Flank +12% · mixed tactics hold line'):(z?'错峰抵达，无法夹击':'Staggered arrival · no flank')}</div>`:''}
  ${! (total-men)?`<strong>${z?'⚠ 无留守部队':'⚠ No troops left behind'}</strong>`:''}
@@ -431,7 +436,7 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
   if(ordering&&a){
     document.querySelector('#map-svg')?.insertAdjacentHTML('beforeend',routeArt(a));
   }
-  document.querySelector('.map-wrap').insertAdjacentHTML('beforeend',`<div class="map-tools">${state.player==='han'?`<button id="han-home">${lang==='zh'?'全境':'Center'}</button>`:''}<button id="political" class="${mapMode==='political'?'active':''}">${t('political')}</button><button id="terrain-map" class="${mapMode==='terrain'?'active':''}">${t('terrainMap')}</button><button id="zoom-in">+</button><button id="zoom-out">−</button></div>${!ordering&&tab==='map'&&!focusedMailLocation?lastBattleButton(state,lang,{esc,n}):''}${ordering?marchDock(a,destinations,destination&&readFormation(state,state.player,reportedControl(state,state.player,destination)?.owner)):''}<div class="map-attribution">${state.player==='han'?(lang==='zh'?'西汉 · 战区据点与行军路线，非精确疆界':'Western Han · theater seats and march routes, not exact borders'):t('mapNote')}</div>`);
+  document.querySelector('.map-wrap').insertAdjacentHTML('beforeend',`<div class="map-tools">${state.player==='han'?`<button id="han-home">${lang==='zh'?'全境':'Center'}</button>`:''}<button id="political" class="${mapMode==='political'?'active':''}">${t('political')}</button><button id="terrain-map" class="${mapMode==='terrain'?'active':''}">${t('terrainMap')}</button><button id="zoom-in">+</button><button id="zoom-out">−</button></div>${!ordering&&tab==='map'&&!focusedMailLocation?lastBattleButton(state,lang,{esc,n}):''}${ordering?marchDock(a,destinations,destination&&readFormation(state,state.player,reportedControl(state,state.player,destination)?.owner),marchRisk):''}<div class="map-attribution">${state.player==='han'?(lang==='zh'?'西汉 · 战区据点与行军路线，非精确疆界':'Western Han · theater seats and march routes, not exact borders'):t('mapNote')}</div>`);
   if(tab==='chessboard'){document.querySelector('.shell').classList.add('chessboard-active');const area=document.querySelector('.map-wrap');area.classList.add('chessboard-mode');area.insertAdjacentHTML('beforeend',renderChessboard(state,lang,boardSelected,boardView))}
   if(tab==='legions'){const area=document.querySelector('.map-wrap');area.classList.add('chessboard-mode');area.insertAdjacentHTML('beforeend',designerScreen(state,lang))}
   if(tab==='plans')document.querySelector('#map-svg')?.insertAdjacentHTML('beforeend',planOverlay(state,lang));
@@ -515,7 +520,11 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
       const [x,y]=mapPoint(id);view=[Math.max(0,Math.min(mapWorldW()-600,x-390)),Math.max(0,Math.min(250,y-200)),600,400];selectedRegion=id;panelOpen=innerWidth>1000;render()},
      next:()=>{if(innerWidth<=1100)panelOpen=false;advanceMonth()}});
   }
-  if(!setupOpen&&!ordering&&!mailOpen&&tab==='map'&&roman(state))mountCouncil(state,lang==='zh',adjacent,pauseForDialog,render,esc);
+  if(!setupOpen&&!ordering&&!mailOpen&&tab==='map'&&roman(state))mountCouncil(state,lang==='zh',adjacent,pauseForDialog,render,esc,id=>{
+    if(!region(state,id))return;
+    selectedRegion=id;selectedArmy=ownArmies().find(a=>a.region===id)?.id||null;
+    revealSeat(id);panelOpen=true;render();
+  });
   playEntrances({panelKey:tab,toastKey:toast});
 }
 

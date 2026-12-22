@@ -150,7 +150,7 @@ const events={...titles,capture:['Rome taken','占领罗马'],fall:['Rome lost',
 const results={won:['Fulfilled','达成'],lost:['Failed · −2 legitimacy','失败 · 合法性 −2'],closed:['Ended','终止'],decree:['Enacted','颁行']};
 const when=(a,z)=>a.month+'/'+(a.year<0?-a.year:a.year+1)+(a.year<0?(z?' 前':' BCE'):(z?' 公元':' CE'));
 const entry=(e,z)=>[when(e,z),events[e.kind]?.[+z],results[e.result]?.[+z]].filter(Boolean).join(' · ');
-export function mountCouncil(s,z,adjacent,pause,render,esc){
+export function mountCouncil(s,z,adjacent,pause,render,esc,focus){
  const w=s.fieldCouncil,card=document.querySelector('.lv-card');
  if(!w||!card||over(s)||w.owner!==s.player)return;
  const d=(a,b)=>z?b:a,t=now(s),m=w.mission,opts=choices(s,adjacent);
@@ -170,9 +170,18 @@ export function mountCouncil(s,z,adjacent,pause,render,esc){
    (o.unit?' · '+esc(troops(s).find(a=>a.id===o.unit)?.name?.[+z]||'—'):'')+
    '<small>'+esc(brief(o,z))+'</small>';
   const f=s.factions[s.player];
-  dialog.innerHTML='<button class="leave">×</button><b>SENATVS · '+esc(f.treasury)+' ¤　'+d('Grain ','粮 ')+esc(f.food)+'</b>'+
+  const ceremony=Number.isFinite(w.rome)&&w.rome>t;
+  const forum=ceremony?`<svg class="rostra" viewBox="0 0 420 98" aria-hidden="true">
+  <circle cx="210" cy="64" r="61" fill="#d99251"/>
+  <path fill="#472725" d="M0 84V47L53 30 104 53V84H307V45L369 25 420 49V90Z"/>
+  <path fill="#231918" d="M0 89H90V78H115V36L210 6 305 36V78H330V89H420V99H0Z"/>
+  <path stroke="#eace94" stroke-width="3" fill="none" d="M109 36L210 4 311 36H109M112 41H308M108 79H312M98 84H322M91 89H329"/>
+  <path stroke="#ceac74" stroke-width="8" d="M125 43V76M146 43V76M167 43V76M188 43V76M232 43V76M253 43V76M274 43V76M295 43V76"/>
+  <path fill="#9e3024" stroke="#eac68a" d="M197 40H223V65L210 73 197 65Z"/></svg>`:'';
+  dialog.innerHTML='<button class="leave">×</button><b>SENATVS · '+esc(f.treasury)+' ¤　'+d('Grain ','粮 ')+esc(f.food)+'</b>'+forum+
    '<h2>'+ (Number.isFinite(w.rome)&&w.rome>t?d('The Forum awaits your decree','罗马广场，万众静候')+' · '+left(w.rome):d('Council of war','军团会议'))+'</h2>'+
-   (m?'<section>'+describe(m)+'<progress max="'+Number(m.months)+'" value="'+(t-m.begin)+'"></progress>'+left(m.end)+' · '+d('Garrison ','驻军 ')+strength(station(s,m.id))+'</section>':'')+
+   (ceremony?'<p>'+d('The grain queue reaches the Forum. Open the stores or summon the veterans before the city turns on you.','领粮的队伍已排到广场。开仓能稳住人心，召回老兵能稳住城防。三个月内决定，逾期两项都放弃。')+'</p>':'')+
+   (m?'<section>'+describe(m)+'<progress max="'+Number(m.months)+'" value="'+(t-m.begin)+'"></progress>'+left(m.end)+' · '+(m.kind==='link'?['roma','italiaN'].map(id=>place(id)+' '+strength(station(s,id))+'/800').join(' · '):m.kind==='granary'?d('Grain ','粮食 ')+Number(f.food)+'/'+Number(m.target):d('Garrison ','驻军 ')+strength(station(s,m.id)))+'<button data-focus>'+d('Locate on map','前往战区')+' ›</button></section>':'')+
    opts.map(o=>'<button data-pact="'+o.kind+'" '+(o.available?'':'disabled')+'>'+describe(o)+
     (o.months?'<em>'+o.months+d(' months',' 个月')+(o.gold?' · −'+o.gold+' ¤':'')+(o.food?d(' · Grain −',' · 粮 −')+o.food:'')+'</em>':'')+
     (o.available?'':d(' · Insufficient reserves',' · 资源不足'))+'</button>').join('')+
@@ -181,6 +190,7 @@ export function mountCouncil(s,z,adjacent,pause,render,esc){
   document.body.append(dialog);
   dialog.onclose=()=>dialog.remove();
   dialog.querySelector('.leave').onclick=()=>dialog.close();
+  dialog.querySelector('[data-focus]')?.addEventListener('click',()=>{dialog.close();focus(m.id)});
   for(const b of dialog.querySelectorAll('[data-pact]'))b.onclick=()=>{
    if(accept(s,b.dataset.pact,adjacent)){dialog.close();render()}
   };
