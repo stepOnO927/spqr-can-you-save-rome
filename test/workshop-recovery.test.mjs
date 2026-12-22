@@ -59,3 +59,35 @@ test('a recovered court invests at six net while retaining a second project rese
   assert.equal(projects(s).length,1);
   assert.equal(f.treasury,60);
 });
+
+function rebuilding(){
+  const s=newGrandGame('senate');
+  s.wars=[];
+  s.month=4;
+  s.factions.parthia.treasury=42;
+  return s;
+}
+test('a court without infrastructure pays for craft research before rebuilding',()=>{
+  let s=rebuilding();
+  aiTurn(s,'parthia');
+  assert.equal(s.factions.parthia.treasury,24);
+  assert.equal(s.development.parthia.research.id,'craft-workshops');
+  assert.equal(s.development.parthia.research.remaining,3);
+  assert.equal(projects(s).length,0);
+  s=upgradeSave(structuredClone(s));
+  for(let i=0;i<3;i++)tick(s);
+  assert.ok(s.development.parthia.knownMaterial.includes('craft-workshops'));
+});
+for(const [reason,change] of Object.entries({
+  war:s=>s.wars=[['parthia','armenia']],
+  cash:s=>s.factions.parthia.treasury=41,
+  relief:s=>s.factions.parthia.stability=44,
+  food:s=>s.factions.parthia.food=50,
+  buildings:s=>s.regions.find(r=>r.id==='parthia').buildings.push('road'),
+  timber:s=>s.development.parthia.materials.timber=1
+}))test('rebuilding research respects '+reason,()=>{
+  const s=rebuilding();
+  change(s);
+  aiTurn(s,'parthia');
+  assert.notEqual(s.development.parthia.research?.id,'craft-workshops');
+});

@@ -91,3 +91,13 @@ Caesar held 43, 41 and 42 sites respectively under both policies. Each observed 
 With SPQR_RECOVERED=1, `node tools/workshop-browser.mjs` gives Parthia the prerequisite, an increased local tax base and 60 cash. It checks workshop construction, load and completion in June on English desktop and Chinese mobile, followed by the quiet and threatened harbor scenarios.
 
 With --fork and SPQR_SEEDS=101, the month 48 save starts at 5 cash while still at war. At month 120 both versions held −28 and at month 240 both held 32 with 23 territories and no workshops. The treasury never exceeded 50 from month 144 onward and the missing craft technology prevented construction.
+
+## Rebuilding without craft knowledge
+
+The preceding investment results describe a87b8c7e. A second rule now allows a peaceful court with no buildings or active sites to pay for craft research in a regular four-month research window even at 55 cash or less. It must have a positive surplus below six, stability of at least 45, no food pressure, a suitable site and timber, and retain 24 after the quoted research cost. The standard research and construction orders still charge separately.
+
+Replaying the same seed 101 month 48 fork, the court learned the technology at month 214. Construction began at 219 and finished at 222. Month 240 ended at 43 cash, six projected net, four workshops and stability 63. The new policy did not prevent the earlier debt or recover the lost territories.
+
+Repeated fresh 240-month campaigns under both rules (same seed order as above) ended at Caesar cash 155, 139, 110 and net 24, 25, 25. Senate cash was 4385, 4344, 5092 and net 28, 30, 30. Caesar still had 30 workshops and 34 material discoveries in each. Other courts can also use the new research rule, so the fresh campaigns are not isolated changes to one faction. The Senate cash advantage remains substantial.
+
+The browser test also imports a March campaign with a 42 cash Parthian treasury and no workshop knowledge. The April balance of 26 includes two income and 18 spent on research. Both languages load the April save and complete research in July.

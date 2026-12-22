@@ -1039,6 +1039,14 @@ export function aiTurn(s,owner){
     const workshopReserve=24+(slowRecovery?0:workshopType.cost);
     const workshopGap=s.grandMap&&!atWar&&f.treasury<=120&&d.materials.timber>=workshopType.materials.timber&&budget.foodNet>=0&&f.food>=35&&
       !owned.some(r=>r.construction?.buildingId==='workshop')&&owned.some(r=>!r.construction&&!r.buildings.includes('workshop')&&workshopType.terrain.includes(r.terrain));
+    // A court left without infrastructure can afford specific rebuilding
+    // research before it can afford the general research programme.
+    if(s.month%4===0&&!d.research&&workshopGap&&slowRecovery&&budget.projectedNet>0&&
+       !foodPressure&&f.stability>=45&&f.treasury<=55&&!d.knownMaterial.includes('craft-workshops')&&
+       !owned.some(r=>r.buildings.length||r.construction)&&
+       f.treasury>=24+researchTerms(s,owner,'material','craft-workshops').cost){
+      researchInnovation(s,owner,'material','craft-workshops');
+    }
     const fundedFirstIdea=s.grandMap&&!atWar&&d.knownIdeas.length===0&&d.knownMaterial.length>=8&&budget.projectedNet>=2&&f.treasury>40+civilianReserve;
     if(!d.research&&(f.treasury>55+civilianReserve||fundedFirstIdea)&&s.month%4===0){
       const ideaTurn=s.month%8===4;

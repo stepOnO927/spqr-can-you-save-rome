@@ -53,6 +53,21 @@ try{
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
   console.log({lang,width,recovered,site:site.id,month:last.month});
+  const rebuilding=newGrandGame('senate');
+  rebuilding.wars=[];
+  rebuilding.month=3;
+  rebuilding.factions.parthia.treasury=42;
+  await page.locator('#upload-save-file').setInputFiles({name:'research.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(rebuilding))});
+  await page.waitForFunction(()=>!document.querySelector('#upload-save-file').value);
+  await click('#advance');
+  const paid=await snapshot();
+  assert.equal(paid.development.parthia.research?.id,'craft-workshops');
+  assert.equal(paid.factions.parthia.treasury,26);
+  await click('#load');
+  for(let i=0;i<3;i++)await click('#advance');
+  const learned=await snapshot();
+  assert.ok(learned.development.parthia.knownMaterial.includes('craft-workshops'));
+  console.log({lang,learned:learned.month});
   // Replay the same quiet harbor and a known piracy emergency in the same client.
   for(const pressure of [0,38]){
     const coast=newGrandGame('parthia');
