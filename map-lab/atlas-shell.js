@@ -262,7 +262,7 @@ export function layoutDossier(panel,meta={}){
  }
 
  // Historical record: the encyclopaedia entry, kept whole and clearly separate.
- if(groups.history){groups.history.open=true;add('history',groups.history)}
+ if(groups.history)add('history',groups.history);
  if(source)add('history',source);
 
  // At a glance: one tile per part of the record that has something in it, so the first screen
