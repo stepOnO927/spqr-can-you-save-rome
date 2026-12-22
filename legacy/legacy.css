@@ -48,3 +48,11 @@
 .artifact-viewer a{color:#34544a;font-size:.88em}
 @media(max-width:680px){.artifact-viewer section{grid-template-columns:100%}.artifact-viewer section>img{max-height:34dvh}.artifact-viewer h2{font-size:1.35rem}.artifact-viewer section>div{font-size:14px}.artifact-viewer header,.artifact-viewer footer:not([hidden]){padding:6px 10px}}
 .artifact-viewer .accessions{padding:0;list-style:none;font-size:.9rem;max-height:7em;overflow:auto}
+
+.stone-gallery{margin:14px 0;padding:12px 15px;border:1px solid #a68049;background:#30251d;color:#f1dfba}
+.stone-gallery summary{cursor:pointer;font:bold 16px Georgia,serif;color:#ffe3a2}
+.stone-gallery>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;max-height:55vh;overflow:auto}
+.stone-gallery figure{margin:0;padding:16px;background:linear-gradient(128deg,#f4e6ca,#cab48b);color:#352419;border:4px double #8a714a;overflow-wrap:anywhere}
+.stone-gallery figcaption{display:grid;gap:3px;padding-bottom:8px;border-bottom:1px solid #947a4c;font:13px Georgia,serif}
+.stone-gallery figcaption strong{font-size:17px}
+.stone-gallery blockquote{margin:16px 0 6px;text-align:center;white-space:pre-wrap;font:600 16px/1.6 Georgia,serif;letter-spacing:.045em;text-shadow:0 1px #fff3d4}

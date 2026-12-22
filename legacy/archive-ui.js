@@ -38,3 +38,15 @@ export function archivePanelHtml(profile,language='en'){
  }).join('');
  return `<div class="panel-head"><span>TABVLARIVM</span><h2>${t('Archive of campaigns','战役档案馆')}</h2><p>${t('Completed campaign records and earned milestones.','已结束战役的记录与实际获得的成就。')}</p></div>${victories.length?`<section class="archive-victories"><h3>${t('Faction victories','阵营胜绩')}</h3><p>${factionWins}</p><h3>${t('Victory timeline','胜利年表')}</h3><ol>${victoryTimeline}</ol></section>`:''}<div class="archive-list">${rows||`<p class="empty">${t('Complete a campaign to fill the archive.','完成战役后，档案会在此出现。')}</p>`}</div>`;
 }
+
+export function stoneGalleryHtml(profile,language='en'){
+ const stones=profile.museumStones;
+ if(!stones?.length)return '';
+ const zh=language==='zh',pick=pair=>pair?.[zh?1:0]||pair?.[0];
+ const items=stones.slice().reverse().map(r=>{
+  const place=pick(labels.get(r.region))||r.region;
+  const patron=pick(FACTIONS[r.owner]?.short)||r.owner;
+  return `<figure><figcaption><strong>${escape(place)}</strong><span>${escape(patron)} · ${campaignDate(r.year,r.month,zh)}</span></figcaption><blockquote dir="auto">${escape(r.text)}</blockquote></figure>`;
+ }).join('');
+ return `<details class="stone-gallery"><summary>${zh?'战役铭文拓本':'Campaign inscription rubbings'} · ${stones.length}</summary><p>${zh?'战役结束后收录你题写并建成的石碑。以下保留原文、立碑地点与日期。':'These player dedications were completed before the campaign ended. Each rubbing preserves the original text, place and date.'}</p><div>${items}</div></details>`;
+}
