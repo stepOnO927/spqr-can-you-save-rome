@@ -1,3 +1,4 @@
+import {standardTownBox,standardPoints,standardLeader,standardOffset} from './standard-town.js';
 import {adriaticNote,inAtlasView} from './historical-waters.js';
 import {musterForecast} from '../recruitment-ui.js?v=20261224a';
 import {placeSeaMarkers} from './sea-layout.js';
@@ -530,7 +531,11 @@ function placeMapKey(){
 }
 narrowKey.addEventListener('change',placeMapKey);
 placeMapKey();
-function refreshGrandSiteElement(element,site){const owner=region(state,site.id)?.owner,name=historicalSiteName(site.id,state.year,lang,site.site);element.textContent=name;element.style.setProperty('--site-accent',identity(owner).map);element.title=document.body.classList.contains('atlas-focus')?name:name+' · '+n(FACTIONS[owner]?.short||['Unknown','未知']);element.setAttribute('aria-label',element.title)}
+function refreshGrandSiteElement(element,site){const owner=region(state,site.id)?.owner,name=historicalSiteName(site.id,state.year,lang,site.site);if(element.matches('.major,.landmark')){
+ const label=element.querySelector('.standard-town')||document.createElement('span');
+ label.classList.add('standard-town');if(label.textContent!==name)label.textContent=name;
+ if(!label.parentNode)element.append(label);
+ }else element.textContent=name;element.style.setProperty('--site-accent',identity(owner).map);element.title=document.body.classList.contains('atlas-focus')?name:name+' · '+n(FACTIONS[owner]?.short||['Unknown','未知']);element.setAttribute('aria-label',element.title)}
 for(const city of cities){const el=document.createElement('button');el.className=`city-marker ${city.kind}`;el.dataset.city=city.name;el.setAttribute('aria-label',`${t('inspect')} ${city.name}`);const icon=city.kind.includes('fort')?'<path d="M3 11V5h2v2h2V5h2v2h2V5h2v6H3zm3 0V9h4v2"/>':city.kind.includes('port')?'<circle cx="8" cy="4" r="1.4"/><path d="M8 5.5v7M4 9c0 4 8 4 8 0M3 9h2m6 0h2"/>':'<path d="M2 12h12M4 11V7l4-3 4 3v4M7 11V8h2v3"/>';el.innerHTML=`<span class="city-icon"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg></span><span class="name">${esc(city.name)}</span>`;el.addEventListener('click',e=>{e.stopPropagation();activeFaction=null;activeArmy=null;activeBattle=null;previewDestination='';clearReach();renderArmies();showCity(city);emit('city',city.name)});marker(el,city.p,'left')}
 let leaderMarkers=[];let factionSection='diplomacy';
 // These accessible theater markers do not assert geographic borders or exact capitals.
@@ -564,15 +569,19 @@ function layoutArmyStandards(){
  if(currentMapMode==='maritime')return layoutMaritime();
  map.getContainer?.()?.classList.remove('sea-overview');
  if(typeof map.project!=='function')return;
- const placed=[];
- for(const standard of armyMarkers.filter(mark=>mark.unitRegion)){
-  const point=map.project(standard.unitPoint||namedPoints[standard.unitRegion]),base=standard.baseOffset||0;
-  const offsets=[base,base+72,base-72,base+144,base-144];
-  const offset=offsets.find(x=>placed.every(other=>Math.abs(point.x+x-other.x)>=65||Math.abs(point.y-other.y)>=54))??base;
+ const placed=[],standards=armyMarkers.filter(mark=>mark.unitRegion);
+ const anchors=standards.map(standard=>map.project(standard.unitPoint||namedPoints[standard.unitRegion]));
+ for(const [i,standard] of standards.entries()){
+  const point=anchors[i],offset=standardOffset(point,standard.baseOffset||0,anchors,placed);
   standard.currentOffset=offset;standard.displayPoint={x:point.x+offset,y:point.y};
   if(typeof standard.setOffset==='function')standard.setOffset([offset,0]);
   const element=standard.getElement?.();
-  if(element){element.classList.toggle('spaced-right',offset>32);element.classList.toggle('spaced-left',offset< -32);element.style.setProperty('--standard-displacement',`${Math.max(0,Math.abs(offset)-28)}px`)}
+  if(element){
+   const half=element.offsetWidth/2;
+   element.classList.toggle('spaced-right',offset>half);
+   element.classList.toggle('spaced-left',offset< -half);
+   element.style.setProperty('--standard-displacement',Math.max(0,Math.abs(offset)-half)+'px');
+  }
   placed.push(standard.displayPoint);
  }
 }
@@ -760,7 +769,7 @@ function renderArmies(){
  if(state.grandMap&&currentMapMode==='supply')for(const r of supplySources(state,state.player)){if(!namedPoints[r.id])continue;const badge=document.createElement('div');badge.className='supply-source';badge.textContent=r.port?'⚓':'✚';badge.title=(lang==='zh'?'己方补给源：':'Friendly supply source: ')+n(r.name);densityMarkers.push(marker(badge,namedPoints[r.id],'top',[0,20]))}
  if(state.grandMap&&currentMapMode==='supply')for(const id of supplyBottlenecks(state,state.player)){if(!namedPoints[id])continue;const site=region(state,id),badge=document.createElement('div');badge.className='supply-bottleneck';badge.textContent='◆';badge.title=(lang==='zh'?'关键补给节点：失去此地将切断至少一支当前已连通己军的陆上补给线。地方储粮或运输仍可能提供部分补给。':'Critical supply node: losing it would cut the mapped land route of at least one currently connected friendly army. Local stores or transport may still provide some supply.')+' '+n(site.name);densityMarkers.push(marker(badge,namedPoints[id],'top',[19,15]))}
  if(state.grandMap&&currentMapMode==='supply')for(const a of state.armies.filter(x=>x.owner===state.player&&x.men>0&&encircled(state,x))){const badge=document.createElement('div');badge.className='supply-isolated';badge.textContent='!';badge.title=lang==='zh'?'军队被切断补给':'Army supply cut off';densityMarkers.push(marker(badge,namedPoints[a.region],'top',[15,28]))}
- if(currentMapMode==='military')for(const r of state.regions){const stationed=state.armies.filter(a=>a.owner===state.player&&a.region===r.id&&!a.move?.sea&&a.men>0).reduce((v,a)=>v+a.men,0);if(!stationed||!namedPoints[r.id])continue;const badge=document.createElement('div');badge.className='density-counter';badge.textContent=`◎ ${(stationed/1000).toFixed(1)}k`;badge.title=(lang==='zh'?'己方驻军：':'Friendly troops: ')+stationed.toLocaleString();densityMarkers.push(marker(badge,namedPoints[r.id],'top',[0,28]))}
+ if(currentMapMode==='military')for(const r of state.regions){const stationed=state.armies.filter(a=>a.owner===state.player&&a.region===r.id&&!a.move?.sea&&a.men>0).reduce((v,a)=>v+a.men,0);if(!stationed||!namedPoints[r.id])continue;const badge=document.createElement('div');badge.className='density-counter';badge.textContent=`◎ ${(stationed/1000).toFixed(1)}k`;badge.title=(lang==='zh'?'己方驻军：':'Friendly troops: ')+stationed.toLocaleString();densityMarkers.push(marker(badge,namedPoints[r.id],'top',[0,36]))}
  armyMarkers.forEach(m=>m.remove());armyMarkers=[];
  const stacks={};const legacyEagle=loadProfile().banner==='eagle'&&['caesar','senate'].includes(state.player);const visible=[...state.armies.filter(a=>a.owner===state.player&&a.men>0),...reportedArmies(state,state.player)];for(const unit of visible.filter(a=>armyDisplayPoint(a))){const point=armyDisplayPoint(unit),convoy=unit.owner===state.player&&unit.move?.sea&&state.naval?.fleets.find(f=>f.id===unit.move.transportFleetId),stackKey=convoy?.zone?`sea:${convoy.zone}`:unit.region,stack=stacks[stackKey]||0;stacks[stackKey]=stack+1;
   const el=document.createElement('button');const eagle=legacyEagle&&unit.owner===state.player;el.className=`army ${unit.owner} ${activeArmy===unit.id?'selected':''} ${eagle?'legacy-eagle':''}`;el.dataset.army=unit.id;el.setAttribute('aria-label',`${t('inspect')} ${n(unit.name)}`);el.title=`${n(unit.name)} · ${n(FACTIONS[unit.owner].short)} · ${unit.owner===state.player?unit.men.toLocaleString():(lang==='zh'?'兵力未知':'strength unknown')} · ${unit.reported?(lang==='zh'?'报告于':'Reported ')+campaignDate(unit.year,unit.month,lang):unit.move?t('marching'):unit.siege?t('siege'):t('ready')}`;
@@ -1060,7 +1069,7 @@ onCampaignReady(()=>{
  };
  syncSiteCrowding=()=>{
   const zoom=map.getZoom?.(),canProject=typeof map.project==='function';
-  const candidates=state.grandMap&&canProject&&zoom>=4.8?armyMarkers.filter(mark=>mark.unitRegion&&mark.displayPoint).map(mark=>mark.displayPoint):[];
+  const candidates=state.grandMap&&canProject&&zoom>=4.8?standardPoints(armyMarkers,point=>map.project(point)):[];
   for(const {site,element,marker,attached} of siteMarkers){
    const point=attached&&candidates.length?map.project([site.lon,site.lat]):null;
    const nearArmy=!!point&&candidates.some(flag=>Math.abs(point.x-flag.x)<52&&Math.abs(point.y-flag.y)<38);
@@ -1069,6 +1078,7 @@ onCampaignReady(()=>{
    const besideArmy=nearArmy&&zoom>=8&&(element.classList.contains('major')||element.classList.contains('landmark'));
    element.classList.toggle('near-army',nearArmy&&!besideArmy);
    element.classList.toggle('beside-army',besideArmy);
+   element.querySelector('.standard-town')?.classList.remove('legible');
    element.classList.remove('near-site','name-west','name-south');
    // Overview banners and major city names share a geographical anchor.
    const besideOverviewBanner=site.id==='egypt'&&zoom<4.8&&document.body.classList.contains('atlas-focus');
@@ -1081,8 +1091,15 @@ onCampaignReady(()=>{
   const labelBudget=Math.max(6,Math.floor(6+(zoom-6.2)*15));
   const priority=entry=>entry.element.classList.contains('major')?0:entry.element.classList.contains('landmark')?1:2;
   // Only rendered symbols obstruct names. Never query hidden units.
-  const obstacles=[...document.querySelectorAll('.army .standard-pole,.army .standard-field,.army .counter-text,.rubicon-label,.selection,.map-controls,.map-key,.file-transfer,.brief:not(.collapsed),.mast,.credits')]
+  const obstacles=[...document.querySelectorAll('.army .standard-pole,.army .standard-field,.army .counter-text,.density-counter,.rubicon-label,.selection,.map-controls,.map-key,.file-transfer,.brief:not(.collapsed),.mast,.credits')]
    .map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0);
+  for(const mark of armyMarkers){
+   if(!mark.currentOffset)continue;
+   const rect=mark.getElement?.()?.getBoundingClientRect();
+   if(!rect?.width)continue;
+   const line=standardLeader({x:rect.left+rect.width/2,y:rect.bottom},mark.currentOffset,rect.width);
+   if(line)obstacles.push(line);
+  }
   const overlap=(box,other)=>box.left<other.right+4&&box.right+4>other.left&&box.top<other.bottom+4&&box.bottom+4>other.top;
   const visible=siteMarkers.filter(e=>e.attached&&getComputedStyle(e.element).display!=='none')
    .map(e=>({element:e.element,box:e.element.getBoundingClientRect()}));
@@ -1104,6 +1121,19 @@ onCampaignReady(()=>{
     placed.push(candidate);found=true;break;
    }
    if(!found&&!fixed)element.classList.add('near-site');
+  }
+  // Keep the selectable dot at the surveyed point. Place the settlement
+  // name in free space without changing the army marker or its hit area.
+  for(const {element,box} of visible){
+   const label=element.querySelector('.standard-town');
+   if(!label||!element.classList.contains('near-army')||box.width>18||!box.width)continue;
+   const dots=visible.filter(site=>site.element!==element&&site.box.width<=18).map(site=>site.box);
+   const position=standardTownBox(box,label.offsetWidth,label.offsetHeight,viewport,[...obstacles,...placed,...dots]);
+   if(!position)continue;
+   label.style.setProperty('--town-x',position.dx+'px');
+   label.style.setProperty('--town-y',position.dy+'px');
+   label.classList.add('legible');
+   placed.push(position);
   }
  };
  // Markers attach before their final screen transforms on a cold load.

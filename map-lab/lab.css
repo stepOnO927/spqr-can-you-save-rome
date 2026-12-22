@@ -363,3 +363,14 @@ body.grand-campaign:not(.atlas-focus) .grand-site.beside-army::after{
 #command-detail a[href]{color:#f0cf88;text-underline-offset:3px;text-decoration-thickness:1px}
 #command-detail a[href]:is(:hover,:focus-visible){color:#fff2ce}
 #command-detail a[href]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+/* Political place names beside standards, anchored to the city, not the offset flag. */
+body.grand-campaign:not(.atlas-focus,.leader-overview) .grand-site.near-army:not(:hover,:focus) .standard-town{
+ position:absolute;left:50%;top:50%;transform:translate(var(--town-x,0px),var(--town-y,0px));
+ width:max-content;padding:1px 3px;pointer-events:none;visibility:hidden;
+ color:#37291b;font:700 12px/16px Georgia,"Noto Serif SC",serif;letter-spacing:.025em;
+ text-shadow:-1px -1px #fff2d1,1px -1px #fff2d1,-1px 1px #fff2d1,1px 1px #fff2d1,0 0 4px #fff2d1;
+}
+body.grand-campaign:not(.atlas-focus,.leader-overview) .grand-site.near-army:not(:hover,:focus) .standard-town.legible{visibility:visible}
+.grand-campaign .rubicon-label{translate:-12px 13px}
+.grand-campaign .rubicon-label::after{content:"";position:absolute;left:100%;top:50%;width:14px;border-top:1px dashed #31575b;transform-origin:left;transform:rotate(-40deg)}

@@ -28,6 +28,50 @@ try{
  await page.locator('#start-free').click();
  await page.locator('.maplibregl-canvas').waitFor();
  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !!map.getLayer('grand-control')},null,{timeout:30000});
+ await page.locator('#map-initializing').waitFor({state:'hidden',timeout:90000});
+ await page.locator('.grand-site[data-site="italiaN"]').waitFor({state:'visible',timeout:30000});
+ for(const [width,language] of [[1440,'en'],[390,'zh']]){
+  await page.setViewportSize({width,height:900});
+  if(language==='zh')await page.locator('#language').click();
+  await page.waitForFunction(async()=>{
+   const {map}=await import(document.querySelector('script[type="module"]').src);
+   return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden;
+  },null,{timeout:60000});
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  await page.mouse.move(1,1);
+  const labels=await page.evaluate(()=>{
+   const rect=el=>el.getBoundingClientRect();
+   const obstacles=[...document.querySelectorAll('.army .standard-field,.army .counter-text,.army .standard-pole,.rubicon-label')].map(rect);
+   for(const flag of document.querySelectorAll('.army.spaced-right,.army.spaced-left')){
+    const b=rect(flag),length=parseFloat(getComputedStyle(flag,'::after').width);
+    const left=flag.classList.contains('spaced-right')?b.left-length:b.right;
+    obstacles.push({left,right:left+length,top:b.bottom-1,bottom:b.bottom+1});
+   }
+   return ['cisalpine','italiaN'].map(id=>{
+    const el=document.querySelector('[data-site="'+id+'"] .standard-town.legible');
+    if(!el)return null;
+    const b=rect(el);
+    return {name:el.textContent,clear:b.width>20&&b.left>=0&&b.right<=innerWidth&&getComputedStyle(el).visibility==='visible'&&!obstacles.some(o=>o.left<b.right&&b.left<o.right&&o.top<b.bottom&&b.top<o.bottom)};
+   });
+  });
+  console.log({width,labels,sites:await page.locator('.grand-site[data-site=cisalpine],.grand-site[data-site=italiaN]').evaluateAll(els=>els.map(el=>[el.className,el.textContent,el.offsetWidth,el.firstElementChild?.className]))});
+  await page.screenshot({path:resolve(root,'outputs/standard-towns-'+width+'.png')});
+  assert.ok(labels.every(l=>l?.clear),JSON.stringify(labels));
+  assert.deepEqual(labels.map(x=>x.name),language==='zh'?['拉文纳','阿里米努姆']:['Ravenna','Ariminum']);
+  for(const mode of ['military','political']){
+   const toggle=page.locator('#brief-toggle');
+   if(!await page.locator('#map-mode').isVisible())await toggle.click();
+   await page.locator('#map-mode').selectOption(mode);
+   if(width<600&&await page.locator('#map-mode').isVisible())await toggle.click();
+   await page.waitForFunction(()=>['cisalpine','italiaN'].every(id=>document.querySelector('.grand-site[data-site="'+id+'"] .standard-town.legible')),null,{timeout:8000});
+   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+   await page.screenshot({path:resolve(root,'outputs/standard-towns-'+width+'-'+mode+'.png')});
+   await page.waitForFunction(()=>['cisalpine','italiaN'].every(id=>document.querySelector('.grand-site[data-site="'+id+'"] .standard-town.legible')),null,{timeout:5000});
+  }
+ }
+ await page.setViewportSize({width:1440,height:900});
+ await page.locator('#language').click();
+ if(!await page.locator('#map-mode').isVisible())await page.locator('#brief-toggle').click();
  await page.locator('#map-mode').selectOption('terrain');
  await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[12.6,44.1],zoom:9.05})});
  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&map.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&document.querySelector('.grand-site[data-site="italiaN"]')?.classList.contains('beside-army')},null,{timeout:30000});
