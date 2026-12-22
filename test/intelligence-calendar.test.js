@@ -56,3 +56,22 @@ test('foreign intelligence and AI strength estimates use the same 24-month windo
  assert.equal(leadershipIntelligence(s,'caesar','egypt').confidence,'outdated');
  assert.ok(estimatedStrength(s,'caesar','egypt')<22000);
 });
+
+test('impossible delivery dates cannot expose strength or forts after import',()=>{
+ const s=newGame('senate'),regionId='cisalpine';
+ Object.assign(s,{year:1,month:3});
+ const base={owner:'senate',regionId,year:1,month:1,source:'scouts',min:10000,max:12000,defensive:{fort:9}};
+ s.militaryRecon=[
+  {...base,arrivalYear:0,arrivalMonth:1},
+  {...base,arrivalYear:1,arrivalMonth:13},
+  {...base,arrivalYear:-1,arrivalMonth:12},
+  {owner:'senate',regionId,source:'battle',year:-1,month:12,min:1000,max:2000}
+ ];
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s)));
+ const reports=reconReports(saved,'senate',regionId);
+ assert.equal(reports.length,1);
+ assert.equal(reports[0].age,3);
+ const view=assessment(saved,'italy',regionId);
+ assert.equal(view.fort,null);
+ assert.equal(view.report.max,2000);
+});

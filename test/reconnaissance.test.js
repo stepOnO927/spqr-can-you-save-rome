@@ -331,6 +331,7 @@ test('military reports from different observation months do not invent a dispute
  assert.match(intelligenceHtml(assessment(s,'italy','cisalpine'),region(s,'cisalpine'),'en'),/Compare intelligence reports[\s\S]*Only separate sources observing the same month/);
  assert.match(intelligenceHtml(assessment(s,'italy','cisalpine'),region(s,'cisalpine'),'zh'),/比较情报报告[\s\S]*只有同月观察、来源不同的报告/);
  s.militaryRecon[0].observationMonth=3;
+ s.militaryRecon[0].arrivalMonth=4;
  reports=reconReports(s,'senate','cisalpine');
  assert.ok(reports.every(r=>r.disputed&&r.confidence==='disputed'),'same-month independent estimates that cannot overlap are conflicting');
  s.militaryRecon[0].min=8500;s.militaryRecon[0].max=9500;

@@ -32,6 +32,6 @@ export function arrivalIndex(report){
 }
 export function intelligenceAge(state,report){
  const now=campaignMonthIndex(state.year,state.month),seen=observationIndex(report),arrived=arrivalIndex(report);
- if(now==null||seen==null||seen>now||arrived>now)return null;
+ if(now==null||seen==null||arrived==null||arrived<seen||arrived>now)return null;
  return now-seen;
 }
