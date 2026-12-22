@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -47,6 +47,8 @@ jobs:
               node tools/training-combat-smoke.mjs
               node tools/field-recovery-smoke.mjs
               node tools/save-transfer-controls-smoke.mjs
+              ;;
+            6)
               node tools/storage-denied-smoke.mjs
               node tools/travel-smoke.mjs
               node tools/cursus-smoke.mjs
@@ -70,6 +72,8 @@ jobs:
                 node tools/roman-hundred-days-smoke.mjs "$scenario"
               done
               node tools/learn-by-playing-smoke.mjs
+              node tools/convoy-smoke.mjs
+              node tools/court-actions-smoke.mjs
               ;;
             4)
               node tools/family-courier-smoke.mjs
@@ -85,6 +89,8 @@ jobs:
               node tools/alliance-courier-smoke.mjs
               node tools/family-letter-name-privacy-smoke.mjs
               node tools/future-family-reports-smoke.mjs
+              ;;
+            7)
               node tools/future-dossier-smoke.mjs
               node tools/mission-inbox-smoke.mjs
               node tools/mission-history-smoke.mjs
@@ -117,6 +123,8 @@ jobs:
               node tools/family-loan-visibility-smoke.mjs
               node tools/contact-credit-privacy-smoke.mjs
               node tools/archived-political-contact-smoke.mjs
+              ;;
+            8)
               node tools/claimant-diplomatic-directory-smoke.mjs
               node tools/mission-history-smoke.mjs
               node tools/claimant-aid-forces-smoke.mjs
@@ -134,6 +142,8 @@ jobs:
               node tools/multipolar-smoke.mjs
               node tools/player-strategic-offer-smoke.mjs
               node tools/peace-mail-courier-smoke.mjs
+              ;;
+            9)
               node tools/imperium-smoke.mjs
               node tools/battle-plan-border-breach-smoke.mjs
               node tools/border-incident-mail-smoke.mjs
@@ -150,6 +160,8 @@ jobs:
               node tools/warning-ledger-smoke.mjs
               node tools/chronicle-person-smoke.mjs
               node tools/unknown-person-smoke.mjs
+              ;;
+            10)
               node tools/separate-kingdom-succession-smoke.mjs
               node tools/regional-court-vacancy-smoke.mjs
               node tools/court-portrait-smoke.mjs
@@ -166,6 +178,8 @@ jobs:
               node tools/eastern-identity-smoke.mjs
               node tools/han-market-smoke.mjs
               node tools/han-merchant-venture-smoke.mjs
+              ;;
+            11)
               node tools/roman-eastern-import-smoke.mjs
               node tools/roman-eastern-export-smoke.mjs
               node tools/han-supply-contract-smoke.mjs
@@ -195,6 +209,8 @@ jobs:
               node tools/portrait-institutions-smoke.mjs
               node tools/legacy-identity-smoke.mjs
               node tools/safe-save-smoke.mjs
+              ;;
+            12)
               node tools/health-succession-smoke.mjs
               node tools/succession-ui-recovery-smoke.mjs
               node tools/newborn-age-smoke.mjs
@@ -210,6 +226,8 @@ jobs:
               node tools/campaign-date-smoke.mjs
               node tools/scenario-general-portrait-smoke.mjs
               node tools/civic-portrait-smoke.mjs
+              ;;
+            13)
               node tools/dossier-rumor-smoke.mjs
               node tools/captive-release-smoke.mjs
               node tools/voluntary-agent-handover-smoke.mjs
@@ -218,13 +236,17 @@ jobs:
               node tools/succession-intelligence-lead-smoke.mjs
               node tools/reported-identity-snapshot-smoke.mjs
               node tools/office-age-uncertainty-smoke.mjs
-              node tools/merge-map-switch-smoke.mjs
+              for stage in map han estate living; do
+                node tools/merge-map-switch-smoke.mjs "$stage"
+              done
               node tools/local-trade-smoke.mjs
               node tools/local-administrator-smoke.mjs
               node tools/generated-local-polities-smoke.mjs
               node tools/local-campaign-smoke.mjs
               node tools/city-alliance-smoke.mjs
               node tools/city-incorporation-smoke.mjs
+              ;;
+            14)
               node tools/city-hinterland-smoke.mjs
               node tools/village-petition-smoke.mjs
               node tools/italian-towns-smoke.mjs

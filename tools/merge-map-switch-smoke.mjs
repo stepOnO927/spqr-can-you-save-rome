@@ -1,20 +1,29 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';
-const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage({viewport:{width:1600,height:1000}}),errors=[];p.on('pageerror',e=>errors.push(e.message));try{await p.goto('http://127.0.0.1:5173/');await p.locator('.setup-advanced').evaluate(el=>el.open=true);await p.locator('#campaign-guide').uncheck();await p.locator('.setup-advanced').evaluate(el=>el.open=true);await p.locator('#campaign-mandate').check();await p.locator('#start-campaign').click();assert.equal(await p.locator('[data-tab="east"]').count(),1);await p.locator('[data-tab="east"]').click();await p.locator('#new').click();await p.locator('[data-slot="save"]').click();assert.equal(await p.locator('.setup-panel').count(),0);assert.deepEqual(errors,[]);console.log('Optional world map and campaign save work without script errors.')
- await checkHan(b)
- const production=await b.newPage({viewport:{width:1440,height:900},locale:'en-US'})
- production.on('pageerror',err=>errors.push(err.message))
- await production.goto('http://127.0.0.1:5173/?embedded=1')
- await checkWork(production)
- assert.deepEqual(errors,[])
- await production.close()
- const living=await b.newPage({viewport:{width:1440,height:900},locale:'en-US'})
- living.on('pageerror',err=>errors.push(err.message))
- await living.goto('http://127.0.0.1:5173/?embedded=1')
- await checkLiving(living)
- assert.deepEqual(errors,[])
- await living.close()
-}finally{await b.close()}
-
+const part=process.argv[2]||'all';
+const stages=['map','han','estate','living'];
+assert.ok(part==='all'||stages.includes(part));
+for(const stage of stages){
+ if(part!=='all'&&part!==stage)continue;
+ const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ try{
+  if(stage==='han'){
+   await checkHan(b);
+   continue;
+  }
+  const errors=[];
+  const p=await b.newPage(stage==='map'?{viewport:{width:1600,height:1000}}:{viewport:{width:1440,height:900},locale:'en-US'});
+  p.on('pageerror',e=>errors.push(e.message));
+  if(stage==='map'){
+   await p.goto('http://127.0.0.1:5173/');await p.locator('.setup-advanced').evaluate(el=>el.open=true);await p.locator('#campaign-guide').uncheck();await p.locator('.setup-advanced').evaluate(el=>el.open=true);await p.locator('#campaign-mandate').check();await p.locator('#start-campaign').click();assert.equal(await p.locator('[data-tab="east"]').count(),1);await p.locator('[data-tab="east"]').click();await p.locator('#new').click();await p.locator('[data-slot="save"]').click();assert.equal(await p.locator('.setup-panel').count(),0);assert.deepEqual(errors,[]);console.log('Optional world map and campaign save work without script errors.')
+  }else{
+   await p.goto('http://127.0.0.1:5173/?embedded=1');
+   if(stage==='estate')await checkWork(p);
+   else await checkLiving(p);
+  }
+  assert.deepEqual(errors,[]);
+  await p.close();
+ }finally{await b.close()}
+}
 async function checkHan(browser){
  const p=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'})
  const errors=[]
