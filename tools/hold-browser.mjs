@@ -12,6 +12,7 @@ const browser=await chromium.launch({headless:true,executablePath:'C:/Program Fi
 try{
  for(const {width,lang} of [{width:1440,lang:'en'},{width:390,lang:'zh'}]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[],missing=[];
+  page.setDefaultTimeout(90000);
   page.on('pageerror',error=>errors.push(error.message));
   page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
   if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
@@ -28,11 +29,37 @@ try{
   guards.stance='hold';
   guards.prepared=2;
   attackers.move={to:guards.region,remaining:1,sea:false};
+  const opening=newGrandGame('parthia');opening.seed=29;
   await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
   await page.locator('#start-overlay').waitFor({state:'visible'});
-  await page.locator('#upload-save-file').setInputFiles({name:'guard.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s))});
+  await page.locator('#upload-save-file').setInputFiles({name:'guard.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(process.env.SPQR_RALLY?opening:s))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   const click=sel=>page.locator(sel).evaluate(el=>el.click());
+  if(process.env.SPQR_RALLY){
+   const inspect=async()=>{
+    await click('#save');
+    const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));
+    assert.equal(state.player,'parthia');
+    return state.armies.find(a=>a.id==='xiii');
+   };
+   for(let i=0;i<4;i++)await click('#advance');
+   const pending=await inspect();
+   assert.equal(pending.reconPending?.kind,'reinforce');
+   assert.equal(pending.aiRally?.home,'cisalpine');
+   await click('#load');
+   await click('#advance');
+   const joined=await inspect();
+   assert.equal(joined.men,pending.men+3000);
+   assert.equal(joined.prepared,1);
+   await click('#advance');
+   const defended=await inspect();
+   assert.equal(defended.region,'cisalpine');
+   assert.ok(defended.men<joined.men);
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log({lang,width,men:[pending.men,joined.men,defended.men]});
+   await page.close();
+   continue;
+  }
   await click('#advance');
   await click('#save');
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));

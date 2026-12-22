@@ -957,6 +957,35 @@ function orderHold(unit){
   unit.prepared=0;
 }
 
+// A defeated army can request replacements before the next regular levy.
+// Use its own dated contact, never an enemy unit's current position.
+function reinforceRetreat(s,owner){
+ const losses=(s.battles||[]).filter(b=>b.year===s.year&&b.month===s.month&&!b.meeting&&
+  b.attackerWins&&b.defender?.owner===owner&&b.lossD>=b.defender.men/2&&isWar(s,owner,region(s,b.region)?.owner));
+ if(!losses.length)return;
+ const f=s.factions[owner],budget=nationalBudget(s,owner);
+ if(f.manpower<6000||f.treasury<48+6*Math.max(0,3-budget.projectedNet)||
+    f.food<18+6*Math.max(0,3-budget.foodNet))return;
+ const field=s.armies.filter(a=>a.owner===owner&&a.men>0);
+ if(field.some(a=>a.reconPending?.kind==='reinforce'))return;
+ for(const battle of losses){
+  const report=latestRecon(s,owner,battle.region);
+  if(report?.source!=='battle'||report.age!==0||report.disputed||!Number.isFinite(report.min))continue;
+  const unit=field.find(a=>a.id===report.armyId);
+  if(!unit||unit.men<1200||unit.men>=6000||unit.move||unit.siege||unit.reconPending||unit.trainingRemaining)continue;
+  const home=region(s,unit.region);
+  if(home?.owner!==owner||(!home.port&&home.terrain!=='urban')||home.loyalty<55||armySupply(s,unit)<.6)continue;
+  if(!adjacent(home.id,s).some(edge=>!edge.sea&&edge.to===battle.region))continue;
+  const defenders=field.filter(a=>(a.region===home.id&&!a.move)||(a.move?.to===home.id&&a.move.remaining<=1));
+  if(defenders.reduce((n,a)=>n+a.men,0)>=report.min)continue;
+  if(requestReinforcements(s,unit.id,owner).ok){
+   unit.aiRally={year:s.year,month:s.month,home:home.id,front:battle.region};
+   orderHold(unit);
+   return;
+  }
+ }
+}
+
 export function aiTurn(s,owner){
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);
   if(!owned.length)return;
@@ -984,6 +1013,7 @@ export function aiTurn(s,owner){
   if(owner==='caesar'&&f.treasury<24&&nationalBudget(s,owner).projectedNet<0)seizeAerarium(s,owner);
   if(owner!=='rebels'&&f.treasury<30&&nationalBudget(s,owner).projectedNet<0)collectWarContributions(s,owner);
   aiEmergencyRelease(s,owner);
+  if(s.grandMap&&owner!==s.player&&owner!=='rebels'&&!newlyRecruited.size)reinforceRetreat(s,owner);
   const peaceful=s.grandMap&&owner!=='rebels'&&!s.wars.some(w=>w.includes(owner));
   if(peaceful){
     const now=s.year*12+s.month,last=s.aiLevyReleaseDates?.[owner]??-Infinity;
@@ -1375,6 +1405,20 @@ export function aiTurn(s,owner){
   const protectedJunctions=s.grandMap?supplyBottlenecks(s,owner):new Set(),reservedSupport=new Set();
   for(const a of available){
     if(reservedSupport.has(a.id))continue;
+    if(a.aiRally){
+      const rally=a.aiRally,age=intelligenceAge(s,rally);
+      // Hold for the arrival turn. Keep the last defender on station
+      // through a counterattack and one more month to secure the base.
+      const repelled=age>1&&(s.battles||[]).some(b=>!b.meeting&&!b.attackerWins&&
+        b.defender?.owner===owner&&b.region===rally.home&&(intelligenceAge(s,b)??Infinity)<=1);
+      const alone=!s.armies.some(x=>x!==a&&x.owner===owner&&x.region===a.region&&!x.move&&x.men>=1200);
+      if((age===1||repelled&&alone)&&a.region===rally.home&&region(s,a.region)?.owner===owner&&
+         isWar(s,owner,region(s,rally.front)?.owner)&&armySupply(s,a)>=.6){
+        orderHold(a);
+        continue;
+      }
+      delete a.aiRally;
+    }
     const justCaptured=s.grandMap&&((s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&b.attacker.owner===owner&&b.attackerWins&&b.region===a.region)||(a.lastSiegeCapture?.regionId===a.region&&a.lastSiegeCapture.year===s.year&&a.lastSiegeCapture.month===s.month));
     if(justCaptured){
       orderHold(a);continue;
@@ -1412,6 +1456,15 @@ export function aiTurn(s,owner){
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y)-(s.grandMap?(r.port?12:0)+(r.terrain==='urban'?15:0)+(r.road?4:0):0)})).sort((x,y)=>x.d-y.d);
     for(const {r} of targets){const step=shortestStep(s,a.region,r.id,owner,a);if(step&&step!==a.region){const destination=region(s,step),defenderOwner=destination.owner,report=destination.owner!==owner?latestRecon(s,owner,step):null;
       if(s.grandMap&&adjacent(a.region,s).some(edge=>edge.to===step&&edge.sea)&&reportedTransportDanger(s,a,destination))continue;
+      // After two consecutive failed assaults, regroup rather than
+      // ordering a third unsupported attempt with the depleted column.
+      const repulse=s.grandMap&&report?.source==='battle'&&report.age===0&&report.armyId===a.id&&
+        (s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&b.region===step&&
+          !b.meeting&&!b.attackerWins&&b.attacker?.owner===owner&&b.lossA>=b.attacker.men*.2)&&
+        (s.militaryRecon||[]).some(r=>r.owner===owner&&r.armyId===a.id&&r.regionId===step&&
+          r.source==='battle'&&intelligenceAge(s,r)===1)&&
+        (s.battles||[]).some(b=>b.region===step&&!b.meeting&&!b.attackerWins&&
+          b.attacker?.owner===owner&&intelligenceAge(s,b)===1);
       const reconWindow=s.year>=-48&&s.month%3===0,investigate=((s.seed+owner.length+a.id.length+s.month)%5)!==0;
       const prior=isWar(s,owner,defenderOwner)?estimatedStrength(s,owner,defenderOwner)/(s.grandMap?1:Math.max(1,s.regions.filter(x=>x.owner===defenderOwner).length)):0;
       if(destination.owner!==owner&&(!report||report.age>5)&&reconWindow&&investigate){
@@ -1421,10 +1474,18 @@ export function aiTurn(s,owner){
       const defenders=report?.min!=null&&report.age<=5?Math.round((report.min+report.max)/2):willingToRisk(report,a.men)?a.men:prior;
       const leadPlan=s.grandMap&&destination.owner!==owner?previewMarch(s,a.id,step):null;
       const support=leadPlan?.ok&&leadPlan.path?.length===1&&!leadPlan.path[0].sea?available.find(other=>{
-        if(other.id===a.id||reservedSupport.has(other.id)||other.move||other.men<=1200||other.aiGarrisonRegion===other.region||protectedJunctions.has(other.region)||armySupply(s,other)<.5)return false;
+        if(other.id===a.id||other.aiRally||reservedSupport.has(other.id)||other.move||other.men<=1200||other.aiGarrisonRegion===other.region||protectedJunctions.has(other.region)||armySupply(s,other)<.5)return false;
         const plan=previewMarch(s,other.id,step);
         return plan.ok&&plan.path?.length===1&&!plan.path[0].sea&&plan.months===leadPlan.months;
       }):null;
+      if(repulse&&!support){
+        const home=region(s,a.region);
+        const refuge=a.morale<45&&!home.port&&home.terrain!=='urban'&&adjacent(home.id,s)
+          .filter(e=>!e.sea).map(e=>region(s,e.to))
+          .find(r=>r?.owner===owner&&(r.port||r.terrain==='urban')&&armySupply(s,{...a,region:r.id})>=.6);
+        if(!refuge||!moveArmy(s,a.id,refuge.id).ok)orderHold(a);
+        break;
+      }
       if(defenders>(a.men+(support?.men||0))*1.35||f.food<0||s.grandMap&&destination.owner===owner&&armySupply(s,{...a,region:step})<.45)continue;
       const ordered=moveArmy(s,a.id,step);if(ordered.ok){
         a.coordinated=false;

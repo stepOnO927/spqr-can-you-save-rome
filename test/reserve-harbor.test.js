@@ -5,7 +5,8 @@ import {advanceNaval,reserveFleet,fleetUpkeepDue} from '../naval.js';
 
 const fleet=s=>s.naval.fleets.find(f=>f.id==='caesar-adriatic');
 function evacuation(){
- const s=newGrandGame('parthia');s.seed=29;
+ // Seed 503 still loses its harbor after the new emergency rally.
+ const s=newGrandGame('parthia');s.seed=503;
  for(let i=0;i<6;i++)tick(s);
  assert.equal(fleet(s).reserve,true);
  assert.equal(s.regions.find(r=>r.id===fleet(s).port).owner,'senate');
@@ -48,6 +49,14 @@ test('a short voyage takes priority when cash or stores are low or a friendly ga
 test('a hostile sighting overrides optional relocation and a human retains command',()=>{
  const s=evacuation(),human=structuredClone(s);
  s.naval.intel.caesar={'senate-adriatic':{owner:'senate',zone:fleet(s).zone,year:s.year,month:s.month,range:[1,2]}};
+ const poor=structuredClone(s);
+ tick(poor);
+ assert.equal(fleet(poor).order.kind,'return');
+ // Match the former seed 29 budget so a sortie is affordable.
+ s.factions.caesar.treasury=79;
+ const quiet=structuredClone(s);quiet.naval.intel.caesar={};
+ tick(quiet);
+ assert.equal(fleet(quiet).order.kind,'return');
  tick(s);
  assert.equal(fleet(s).order.kind,'intercept');
  human.player='caesar';tick(human);
