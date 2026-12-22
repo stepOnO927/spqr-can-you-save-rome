@@ -1231,6 +1231,10 @@ function aiMerchantRelocation(s,owner){
  }
 }
 function aiNavalOrders(s,owner,f){
+ const idle=f.aiHarborWatch;
+ delete f.aiHarborWatch;
+ const peaceful=!s.wars.some(w=>w.includes(owner));
+ if(peaceful&&f.order?.kind==='intercept'&&!f.order.armyId)f.order=null;
  if(f.port&&!f.order&&s.naval.queues.some(q=>q.owner===owner&&q.aiFleetId===f.id))return;
  // Civilian freight has no state upkeep to save. Older AI saves may already
  // have laid up a merchant-only flotilla; release it without a paid refit.
@@ -1347,6 +1351,20 @@ function aiNavalOrders(s,owner,f){
  const pursuit=aiPursuitTarget(s,owner,f);if(pursuit){const order=orderFleet(s,owner,f.id,'intercept',pursuit.zone);if(order.ok)f.order.reportId=pursuit.id;return order}
  if(treasury>=wartimeReserve&&!landReserveAtRisk&&blockadePower(f)>0){const commerce=aiRaidTarget(s,owner,f);if(commerce)return orderFleet(s,owner,f.id,'raid',commerce.id)}
  const known=reportedHostileFleets(s,owner),enemyPort=s.regions.find(r=>r.port&&atWar(s,owner,r.owner)&&seaRoute(f.zone,portZone(r.id))?.length<=1&&!known.some(x=>x.zone===portZone(r.id)&&reportedWarshipUpper(x)>warshipCount(f)*1.5));if(enemyPort&&blockadePower(f)>0&&combatPower(s,f)>4)return orderFleet(s,owner,f.id,'blockade',enemyPort.id);
+ // Review only after all useful orders and requests for transport.
+ // Returning and entering reserve are separate actions at a real friendly port.
+ if(!peaceful||f.ships.merchant||!warshipCount(f)||f.order||ownPortUnderBlockade)return;
+ if(!f.port){
+  const home=s.regions.filter(r=>r.owner===owner&&r.port)
+   .map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path)
+   .sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id))[0];
+  if(home)return orderFleet(s,owner,f.id,'return',home.id);
+  return;
+ }
+ const elapsed=idle?.port===f.port?maritimeReportAge(s,idle):Infinity;
+ const count=elapsed===1?idle.count+1:elapsed===0?idle.count:1;
+ if(count>=3)reserveFleet(s,owner,f.id);
+ else f.aiHarborWatch={port:f.port,year:s.year,month:s.month,count};
 }
 function updatePursuitOrders(s,log){
  for(const f of s.naval.fleets){

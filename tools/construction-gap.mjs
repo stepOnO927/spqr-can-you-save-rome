@@ -8,13 +8,15 @@ const fork=process.argv.includes('--fork'), baseline=process.argv.includes('--ba
 const duration=Number(process.env.SPQR_MONTHS||120);
 assert.ok(Number.isInteger(duration)&&duration>(fork?48:0));
 const oldNavy=process.argv.includes('--old-navy');
-if(baseline||oldNavy){
+const beforeWatch=process.argv.includes('--before-watch');
+if([baseline,oldNavy,beforeWatch].filter(Boolean).length>1)throw Error('Choose one historical version');
+if(baseline||oldNavy||beforeWatch){
  if(baseline&&fork)throw Error('Choose either --baseline or --fork');
  mkdirSync('outputs',{recursive:true});
  // Keep old construction runs reproducible when naval policy changes.
  const sources=new Map();
  for(const file of baseline?['engine.js','naval.js']:['naval.js']){
-  const revision=baseline?'5138a8f2':'bab37d6d';
+  const revision=baseline?'5138a8f2':beforeWatch?'65aedefa':'bab37d6d';
   const source=execFileSync('git',['show',revision+':'+file],{encoding:'utf8',maxBuffer:4*1024*1024});
   sources.set(new URL('../'+file,import.meta.url).href,source);
  }

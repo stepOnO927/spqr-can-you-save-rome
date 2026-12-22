@@ -2179,12 +2179,15 @@ test('two paid foreign shipments create a dated research lead, not free knowledg
  assert.equal(researchTerms(expiring,'senate','material','water-control').merchant,null);
 });
 test('repeated paid voyages can teach a civilian idea without granting or equipping it',()=>{
+ let older;
  let s=newGrandGame('senate');s.wars=[];s.factions.senate.treasury=1000;s.factions.senate.food=100;
  s.development.egypt.knownIdeas=['legion-training','merchant-patronage'];
  for(const route of s.naval.routes)if(route.id!=='egypt-papyrus')route.pausedBy=[s.regions.find(r=>r.id===route.from).owner];
  for(let turn=0;turn<18&&!s.development.senate.merchantLeads.some(lead=>lead.branch==='idea');turn++){
   s.year=-49+Math.floor(turn/12);s.month=turn%12+1;
   advanceNaval(s);
+  // A later voyage may arrive after the first merchant lead expires.
+  if(!older&&s.development.senate.merchantLeads.some(l=>l.branch==='material'))older=structuredClone(s);
   if(turn===6)s=upgradeSave(structuredClone(s));
  }
  const material=s.naval.reports.find(report=>report.kind==='merchant-expedition'&&report.leadBranch==='material');
@@ -2195,7 +2198,8 @@ test('repeated paid voyages can teach a civilian idea without granting or equipp
  assert.ok(!s.development.senate.merchantLeads.some(lead=>lead.id==='legion-training'),'merchants do not reveal military methods');
  assert.ok(!s.development.senate.knownIdeas.includes(idea.leadId));
  assert.equal(recordMerchantContact(s,s.naval.routes.find(route=>route.id==='egypt-papyrus')),null,'the same arrival cannot create another lead');
- const older=structuredClone(s),oldLead=older.development.senate.merchantLeads.find(lead=>lead.branch==='material');
+ assert.ok(older);
+ const oldLead=older.development.senate.merchantLeads.find(lead=>lead.branch==='material');
  assert.ok(oldLead);delete oldLead.branch;
  assert.ok(researchTerms(upgradeSave(older),'senate','material',oldLead.id).merchant,'old material leads survive save migration');
  const baseline=upgradeSave(structuredClone(s));baseline.development.senate.merchantLeads=[];

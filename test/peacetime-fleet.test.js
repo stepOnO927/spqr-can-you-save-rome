@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame,upgradeSave,nationalBudget} from '../engine.js';
+import {newGrandGame,upgradeSave,nationalBudget,tick} from '../engine.js';
 import {advanceNaval,reserveFleet,fleetUpkeepDue} from '../naval.js';
 
 const squadron=s=>s.naval.fleets.find(f=>f.id==='caesar-adriatic');
@@ -62,4 +62,64 @@ test('a second squadron waits while a peacetime refit is underway',()=>{
  advanceNaval(s);
  assert.ok(!f.mobilizing);
  assert.equal(s.naval.fleets.find(x=>x.id==='second-squadron').mobilizing,1);
+});
+
+function returningPatrol(){
+ const s=peace(75);
+ s.factions.caesar.treasury=240;
+ for(let i=0;i<3;i++)tick(s);
+ assert.equal(squadron(s).order?.kind,'patrol');
+ s.naval.pirates[0].pressure=0;
+ tick(s);
+ assert.equal(squadron(s).order?.kind,'return');
+ assert.equal(squadron(s).reserve,false);
+ tick(s);
+ assert.equal(squadron(s).port,'cisalpine');
+ assert.equal(squadron(s).aiHarborWatch.count,1);
+ tick(s);
+ assert.equal(squadron(s).aiHarborWatch.count,2);
+ return upgradeSave(JSON.parse(JSON.stringify(s)));
+}
+
+test('peaceful patrol sails home before three quiet harbor reviews and reserve across reload',()=>{
+ const s=returningPatrol();
+ assert.equal(fleetUpkeepDue(squadron(s)),10);
+ tick(s);
+ assert.ok(squadron(s).reserve);
+ assert.equal(squadron(s).aiHarborWatch,undefined);
+ assert.equal(fleetUpkeepDue(squadron(s)),2);
+});
+
+test('renewed piracy breaks a harbor watch immediately',()=>{
+ const s=returningPatrol();
+ s.naval.pirates[0].pressure=40;
+ tick(s);
+ assert.equal(squadron(s).order?.kind,'patrol');
+ assert.equal(squadron(s).reserve,false);
+ assert.equal(squadron(s).aiHarborWatch,undefined);
+});
+
+test('a declaration of war breaks the quiet harbor sequence',()=>{
+ const s=returningPatrol();
+ s.wars=[['caesar','senate']];
+ advanceNaval(s);
+ assert.equal(squadron(s).reserve,false);
+ assert.equal(squadron(s).aiHarborWatch,undefined);
+});
+
+test('same-month review cannot count twice and a skipped review resets the watch',()=>{
+ const s=returningPatrol();
+ advanceNaval(s);
+ assert.equal(squadron(s).aiHarborWatch.count,2);
+ s.month+=2;
+ advanceNaval(s);
+ assert.equal(squadron(s).aiHarborWatch.count,1);
+});
+
+test('a quiet harbor review crosses from December 1 BC to January AD 1',()=>{
+ const s=returningPatrol(),f=squadron(s);
+ Object.assign(f.aiHarborWatch,{year:-1,month:12});
+ s.year=1;s.month=1;
+ advanceNaval(s);
+ assert.ok(f.reserve);
 });

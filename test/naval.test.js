@@ -1632,7 +1632,9 @@ test('a neutral fleet cannot raid commerce, and a saved raid stops when war ends
  assert.equal(orderFleet(s,'caesar',hostile.id,'raid','egypt-italy').ok,true);
  const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));loaded.wars=[];
  advanceNaval(loaded);
- assert.equal(loaded.naval.fleets.find(f=>f.id===hostile.id).order,null);
+ const recall=loaded.naval.fleets.find(f=>f.id===hostile.id).order;
+ assert.equal(recall.kind,'return');
+ assert.ok(loaded.regions.some(r=>r.id===recall.targetPort&&r.port&&r.owner==='caesar'));
  assert.notEqual(loaded.naval.routes.find(r=>r.id==='egypt-italy').last.reason,'raid');
  assert.equal(loaded.naval.reports.some(r=>r.kind==='trade-raid'),false);
 });

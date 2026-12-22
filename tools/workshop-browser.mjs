@@ -49,13 +49,13 @@ try{
   assert.deepEqual(missing,[]);
   console.log({lang,width,site:site.id,month:last.month});
   // Replay the same quiet harbor and a known piracy emergency in the same client.
-  for(const pressure of [0,75]){
+  for(const pressure of [0,38]){
     const coast=newGrandGame('parthia');
     coast.wars=[];
     coast.armies=coast.armies.filter(a=>a.owner!=='caesar');
     coast.naval.routes=[];
     coast.naval.pirates=[{zone:'adriatic',pressure}];
-    coast.factions.caesar.treasury=180;
+    coast.factions.caesar.treasury=240;
     const fleet=state=>state.naval.fleets.find(f=>f.id==='caesar-adriatic');
     assert.ok(reserveFleet(coast,'caesar',fleet(coast).id).ok);
     await page.locator('#upload-save-file').setInputFiles({name:'harbor.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(coast))});
@@ -73,6 +73,25 @@ try{
     assert.deepEqual(errors,[]);
     assert.deepEqual(missing,[]);
     console.log({lang,width,pressure,reserve:ship.reserve,mission:ship.order?.kind});
+    if(pressure){
+      for(let i=0;i<2;i++)await click('#advance');
+      const recall=fleet(await snapshot());
+      assert.equal(recall.order?.kind,'return');
+      assert.equal(recall.reserve,false);
+      for(let i=0;i<2;i++)await click('#advance');
+      const waiting=fleet(await snapshot());
+      assert.equal(waiting.aiHarborWatch?.count,2);
+      assert.equal(waiting.port,recall.order.targetPort);
+      await click('#load');
+      await click('#advance');
+      const after=await snapshot();
+      assert.equal(after.month,9);
+      assert.ok(fleet(after).reserve);
+      assert.equal(fleet(after).aiHarborWatch,undefined);
+      assert.deepEqual(errors,[]);
+      assert.deepEqual(missing,[]);
+      console.log({lang,harbor:waiting.port,laidUp:after.month});
+    }
   }
   await page.close();
  }

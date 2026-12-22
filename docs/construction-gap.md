@@ -30,7 +30,7 @@ Run `node tools/workshop-browser.mjs` to upload a Senate campaign, observe an AI
 
 ## Peacetime naval orders
 
-With the same baseline saves, omit `--old-navy` to compare the new naval decision against bab37d6d. The same 75 cash and surplus above 3 are required for elective refits. A fleet also needs an actual provisioning destination, a threatened trade route eligible for escort or local piracy above the patrol threshold. The AI budgets 6 for refit, 24 in reserve and a year of projected losses at active upkeep. Only one voluntary refit starts at a time in peace. Wartime and blockade responses use the existing readiness checks. Player orders are unchanged.
+With the same baseline saves, replace `--old-navy` with `--before-watch` to compare the new naval decision against bab37d6d. The same 75 cash and surplus above 3 are required for elective refits. A fleet also needs an actual provisioning destination, a threatened trade route eligible for escort or local piracy above the patrol threshold. The AI budgets 6 for refit, 24 in reserve and a year of projected losses at active upkeep. Only one voluntary refit starts at a time in peace. Wartime and blockade responses use the existing readiness checks. Player orders are unchanged.
 
 Month 120 results, Caesar. Each cell gives **cash / projected net / completed workshops / material discoveries**.
 
@@ -43,3 +43,31 @@ Month 120 results, Caesar. Each cell gives **cash / projected net / completed wo
 In the 503 fork, the Adriatic squadron stayed in reserve at month 120, costing 2 instead of 10. A larger surplus reduced the incentive to prioritize workshops. The 101 wartime retreat and the Senate's advantage in construction remain unresolved. An existing active squadron can still stay on duty after a threat disappears. The rule governs recommissioning only.
 
 The browser check additionally imports quiet and pirate-threatened Adriatic scenarios, saves after one month, reloads and checks the actual April fleet order. The paired scenarios remove Caesar's armies and trade routes to isolate the patrol decision.
+
+## Returning after a sea threat
+
+The AI now recalls idle warships to a reachable friendly harbor when at peace. After three consecutive monthly reviews at the same harbor with no mission, it uses the ordinary reserve action. War or assignment interrupts the sequence. The count uses the campaign calendar, including December 1 BC to January AD 1. Mixed merchant groups and transport-only fleets remain outside this new rule. Emergency economies can still force earlier reserve. A canceled raid can now produce a return order in the same month without a further attack.
+
+The browser scenario starts with pressure 38. Two fleets suppress it in the Adriatic. The Caesarian squadron patrols in April, heads home in June and reaches Cisalpine Gaul in July. A save after the second harbor review is loaded before September layup. Tests also cover renewed piracy, war, missing and repeated reviews.
+
+Use `node tools/construction-gap.mjs --fork --before-watch` for the previous navy (65aedefa) and omit `--before-watch` for the new rule. The baseline snapshots must exist. The following comparisons use the same month 48 saves through month 120.
+
+| Seed | Caesar cash before → after | Senate cash before → after | Senate sum of monthly projected fleet costs before → after |
+| --- | --- | --- | --- |
+| 101 | −28 → −28 | 405 → 357 | 313 → 313 |
+| 503 | 44 → 70 | 1450 → 1997 | 1038 → 484 |
+| 2027 | 78 → 67 | 1624 → 2166 | 1038 → 478 |
+
+The wealthier Senate benefits most in the two peaceful forks. Fresh campaigns ended with Caesar on 62, 58 and 62 cash against 1532, 1816 and 2067. Releasing idle ships does not resolve the disparity. The wartime debt in 101 persists.
+
+### Four-year Senate orders
+
+Run `node tools/player-naval-blockade-campaign.mjs` with SPQR_BLOCKADE_POLICY set to blockade and none. The player policy includes returning and laying up depleted vessels. All six campaigns reached month 48.
+
+| Seed | Sorties | Months blockaded | Sea battles | Senate cash with orders / without | Caesar cash with orders / without |
+| --- | --- | --- | --- | --- | --- |
+| 29 | 3 | 14 | 3 | 1047 / 1150 | 17 / 0 |
+| 503 | 3 | 16 | 3 | 1040 / 1058 | 36 / 48 |
+| 2027 | 2 | 11 | 2 | 937 / 1073 | 41 / 18 |
+
+No-order runs had zero blockaded months and zero observed sea battles. The active policy costs money across all seeds and only reduces Caesar's final treasury in one. The other courts and combat rolls can change as play diverges.
