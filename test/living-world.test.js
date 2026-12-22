@@ -5,6 +5,27 @@ import {join,advanceLiving,order,votes} from '../living.js';
 import {plots,names} from '../provinces.js';
 
 const month=s=>{if(++s.month>12){s.month=1;s.year++}advanceLiving(s)};
+test('shared monthly ledger follows the last turn through the atlas and campaign save boundary',()=>{
+ for(const player of ['caesar','senate','han']){
+  let s=newGame(player);
+  tick(s);
+  assert.equal(s.living,undefined,'turns do not enroll players in production');
+  join(s);
+  const balances=()=>['treasury','food','manpower'].map(k=>s.factions[player][k]);
+  for(let i=0;i<2;i++){
+   const before=balances();
+   tick(s);
+   const expected=balances().map((v,k)=>Math.round(v-before[k]));
+   assert.deepEqual(s.living.change,expected);
+   s=upgradeSave(JSON.parse(JSON.stringify(s)));
+   assert.deepEqual(s.living.change,expected);
+  }
+  const last=s.living.change.slice();
+  s.defeat=true;
+  tick(s);
+  assert.deepEqual(s.living.change,last,'a frozen campaign retains the last completed month');
+ }
+});
 test('regional economy is optional and covers distinct production sites',()=>{
  const s=newGame('han'),areas=s.regions.flatMap(r=>plots(r.id));
  assert.equal(areas.length,240);

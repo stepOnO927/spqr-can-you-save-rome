@@ -2,11 +2,57 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,region,resolveBattle,upgradeSave,isWar,tick,sendInquiry} from '../engine.js?v=world-main-merge-1';
 import {contestLeadership,advanceDisputes,addReport,supportClaimant,advanceOperations,previewMission,queueMission} from '../character-system.js?v=world-main-merge-1';
-import {knownDynasticFactions,resolveDynasticWars,startDynasticWar} from '../civil-war.js?v=world-main-merge-1';
+import {knownDynasticFactions,resolveDynasticWars,startDynasticWar,settleDynasticWar} from '../civil-war.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {advanceVillages,retireVillageCommand} from '../local-villages.js';
+import {inspectState} from '../inspector-diagnostics.js';
+import {transferTerritory} from '../territory.js';
+import {prepareRomanSave} from '../roman-save-load.js';
 import {reportedControl} from '../control-intelligence.js?v=world-main-merge-1';
 import {recordLocalDiscovery} from '../local-discovery.js?v=world-main-merge-1';
 
 const seedFor=(min,max)=>Array.from({length:100000},(_,i)=>i).find(i=>{const q=((Math.imul(i,1664525)+1013904223)>>>0)/4294967296;return q>=min&&q<max});
+test('an Egyptian command retires before saving, without a second harvest or a free transfer from a third power',()=>{
+ for(const outcome of ['settlement','victory','foreign']){
+  const s=configureStartingDifficulty(newGame('senate'),'expert',false,{localSeed:929});
+  assert.ok(contestLeadership(s,'egypt','cleopatra'));
+  assert.ok(startDynasticWar(s,'egypt','cleopatra'));
+  const site=region(s,'egyptUpper').localEntities.find(e=>e.proceduralIndependentVillage);
+  advanceVillages(s);
+  assert.equal(site.controller,'egypt_claimant');
+  const stock=site.village.storedFood,population=site.village.population;
+  if(outcome==='settlement')assert.ok(settleDynasticWar(s,'egypt'));
+  else{
+   if(outcome==='victory'){
+    assert.ok(transferTerritory(s,'egypt','egypt_claimant','military').ok);
+    s.armies=s.armies.filter(a=>a.owner!=='egypt');
+   }else{
+    assert.ok(transferTerritory(s,'egyptUpper','senate','military').ok);
+    s.armies=s.armies.filter(a=>a.owner!=='egypt_claimant');
+   }
+   resolveDynasticWars(s);
+  }
+  assert.equal(s.factions.egypt_claimant,undefined);
+  assert.equal(site.controller,outcome==='foreign'?'senate':'egypt');
+  assert.equal(site.militaryOccupier,outcome==='foreign'?'senate':null);
+  assert.equal(site.legalSovereign,'egypt');
+  assert.equal(site.administrativeStatus,outcome==='foreign'?'occupied':'integrated');
+  assert.deepEqual([site.village.storedFood,site.village.population],[stock,population]);
+  const snapshot=structuredClone(site);
+  retireVillageCommand(s,'egypt_claimant','egypt');
+  assert.deepEqual(site,snapshot);
+  assert.deepEqual(inspectState(s).filter(x=>x.path.includes('localEntities')),[]);
+  const saved=prepareRomanSave(JSON.parse(JSON.stringify(s)),upgradeSave);
+  const loaded=region(saved,'egyptUpper').localEntities.find(e=>e.id===site.id);
+  assert.deepEqual([loaded.controller,loaded.legalSovereign,loaded.village.storedFood],[site.controller,'egypt',stock]);
+  const legacy=structuredClone(s);
+  Object.assign(region(legacy,'egyptUpper').localEntities.find(e=>e.id===site.id),
+    {controller:'egypt_claimant',militaryOccupier:'egypt_claimant',administrativeStatus:'occupied'});
+  const repaired=prepareRomanSave(legacy,upgradeSave);
+  assert.equal(region(repaired,'egyptUpper').localEntities.find(e=>e.id===site.id).controller,site.controller);
+ }
+});
+
 function outbreak(parent='egypt'){
  const s=newGame('caesar'),claimant=parent==='egypt'?'cleopatra':'pacorus';if(parent==='parthia')s.world.characters.pacorus.loyalty=20;
  assert.equal(contestLeadership(s,parent,claimant),true);s.factions[parent].stability=30;s.world.disputes[parent].months=5;s.world.disputes[parent].duration=11;s.world.intelSeed=seedFor(.7,.8);advanceDisputes(s);return s;
