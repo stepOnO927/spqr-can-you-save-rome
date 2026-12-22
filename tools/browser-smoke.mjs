@@ -30,6 +30,15 @@ try{
  await page.locator('#guide-restart').click();await page.locator('#roman-faction').selectOption('senate');await page.locator('#start-free').click();
  await page.locator('[data-army="xiii"]').click({force:true});assert.match(await page.locator('#command-detail').innerText(),/上次报告的指挥官：盖乌斯·尤利乌斯·凯撒（可能过时）/);
  await page.locator('#command-detail button').click();assert.match(await page.locator('#command-detail').innerText(),/指挥官目击记录/);assert.match(await page.locator('#command-detail').innerText(),/不证明目前的职务或位置/);await page.locator('.historical-entry summary').click();assert.match(await page.locator('.historical-entry').innerText(),/公元前100年较常用/);assert.match(await page.locator('.historical-entry').innerText(),/公元前102年/);assert.match(await page.locator('.historical-entry').innerText(),/庞培于前59年迎娶凯撒之女朱莉娅/);assert.match(await page.locator('.historical-entry').innerText(),/前54年去世/);
+ async function returnToAtlas(){
+  // Closing a dossier can return to its court before the map is available.
+  for(const kind of ['dossier','diplomacy']){
+   const close=page.locator('body[data-workspace="'+kind+'"] #workspace-close');
+   if(await close.isVisible())await close.click();
+  }
+  await page.locator('body[data-workspace="compact"]').waitFor();
+ }
+ await returnToAtlas();
  const road=roads.features.find(f=>f.properties.id===1550).geometry.coordinates[0][85],mercY=lat=>.5-Math.log((1+Math.sin(lat*Math.PI/180))/(1-Math.sin(lat*Math.PI/180)))/(4*Math.PI);
  const romeBox=await page.locator('[data-city="ROMA"]').boundingBox(),narboBox=await page.locator('[data-city="NARBO"]').boundingBox(),world=(romeBox.x-narboBox.x)*360/(12.4964-3.003);
  const roadPoint={x:romeBox.x+world*(road[0]-12.4964)/360,y:romeBox.y+romeBox.height/2+world*(mercY(road[1])-mercY(41.9028))};
@@ -66,7 +75,7 @@ try{
  await page.locator('#person-travel-feedback button').click();
  assert.match(await page.locator('#command-detail').innerText(),/正在旅行/);assert.match(await page.locator('#command-detail').innerText(),/旅途中；最后记录战区：拉丁姆/);
  await page.locator('#person-halt').click();assert.match(await page.locator('#command-detail').innerText(),/已下令抵达下一战区后停下/);assert.match(await page.locator('#command-detail').innerText(),/已付旅费不退还/);await page.locator('#person-halt').click();assert.match(await page.locator('#command-detail').innerText(),/行程按原计划继续/);
- await page.locator('[data-city="ROMA"]').click({force:true});await page.locator('#city-region').click();await page.locator('#recruit-region').click();
+ await returnToAtlas();await page.locator('[data-city="ROMA"]').click();await page.locator('#city-region').click();await page.locator('#recruit-region').click();
  await page.locator('[data-army="levy1"]').click({force:true});await page.locator('#commander-choice').selectOption('cato');await page.locator('#commander-appoint').click();
  await page.locator('#commander-feedback button').click();assert.match(await page.locator('#selection-detail').innerText(),/小加图/);
  await page.locator('#commander-choice').selectOption('scipio');await page.locator('#commander-appoint').click();await page.locator('#commander-feedback button').click();assert.match(await page.locator('#selection-detail').innerText(),/西庇阿/);
@@ -94,10 +103,10 @@ try{
  assert.match(await page.locator('#command-detail').innerText(),/间谍/);
  // The open city and theater must reflect monthly changes, not a stale snapshot.
  await page.locator('[data-help="treasury"]').click();await page.locator('[data-tax="high"]').click();
- await page.locator('[data-city="ROMA"]').click({force:true});
+ await returnToAtlas();await page.locator('[data-city="ROMA"]').click();
  const localPeople=await page.locator('#city-personnel').innerText();assert.match(localPeople,/己方人物（同一战区）/);assert.match(localPeople,/小加图/);assert.doesNotMatch(localPeople,/西塞罗|克娄巴特拉/);
  await page.locator('[data-local-person="cato"]').click();assert.match(await page.locator('#selection-title').innerText(),/小加图/);
- await page.locator('[data-city="ROMA"]').click({force:true});
+ await returnToAtlas();await page.locator('[data-city="ROMA"]').click();
  const cityBefore=await page.locator('#command-detail').innerText();assert.match(cityBefore,/政治领导（公开报告）/);
  await page.locator('#advance').click();const cityAfter=await page.locator('#command-detail').innerText();
  assert.match(cityAfter,/政治领导（公开报告）/);assert.notEqual(cityAfter,cityBefore,'city loyalty must refresh on the next month');
@@ -142,7 +151,7 @@ try{
  assert.equal(await page.locator('[data-army="egyptguard"]').count(),0,'both map views use the same limited intelligence');
  await page.locator('[data-city="THEBAI"]').dispatchEvent('click');assert.match(await page.locator('#command-detail').innerText(),/上埃及战区/);assert.match(await page.locator('#theater-authority').innerText(),/暂无代行政务报告/);assert.match(await page.locator('#theater-authority').innerText(),/不代表相关人物身在这座城市/);await page.locator('#city-region').click();assert.match(await page.locator('#selection-title').innerText(),/上埃及战区/);
  await page.locator('[data-city="ECBATANA"]').dispatchEvent('click');assert.match(await page.locator('#command-detail').innerText(),/米底亚战区/);
- await page.locator('[data-city="ROMA"]').click({force:true});
+ await returnToAtlas();await page.locator('[data-city="ROMA"]').click();
  assert.match(await page.locator('#command-detail').innerText(),/战区控制报告/);
  await page.locator('#control-scout').click();assert.match(await page.locator('#control-scout-feedback').innerText(),/5国库/);
  await page.locator('#control-scout-feedback button').click();assert.match(await page.locator('#control-scout').innerText(),/调查进行中/);
