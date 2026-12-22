@@ -29,7 +29,18 @@ try{
   await build.click();
   const editor=page.locator('.dev-inscription-editor');
   assert.match(await editor.innerText(),lang==='zh'?/撰写石刻铭文/:/Draft the inscription/);
+  const style=editor.locator('[data-inscription-style]');
+  assert.equal(await style.inputValue(),'works');
+  assert.match(await editor.locator('.dev-inscription-note a').getAttribute('href'),/Pons_Fabricius_Rome/);
+  assert.match(await editor.locator('textarea').inputValue(),/FACIVNDVM/);
+  await style.selectOption('custom');
+  assert.equal(await editor.locator('textarea').inputValue(),'');
   await editor.locator('textarea').fill('LVCIVS · CIVIBVS ROMANIS');
+  await style.selectOption('memory');
+  assert.match(await editor.locator('.dev-inscription-note a').getAttribute('href'),/museivaticani/);
+  assert.match(await editor.locator('textarea').inputValue(),/MARCVM/);
+  await style.selectOption('custom');
+  assert.equal(await editor.locator('textarea').inputValue(),'LVCIVS · CIVIBVS ROMANIS');
   assert.match(await editor.locator('blockquote').innerText(),/LVCIVS · CIVIBVS ROMANIS/);
   if(lang==='en')await editor.screenshot({path:'outputs/inscription-editor-en.png'});
   await editor.locator('[data-inscription-cancel]').click();
@@ -69,6 +80,8 @@ try{
  await page.locator('#command-detail [data-build="monument"]').click();
  const atlasEditor=page.locator('#command-detail .dev-inscription-editor');
  assert.match(await atlasEditor.innerText(),/撰写石刻铭文/);
+ await atlasEditor.locator('[data-inscription-style]').selectOption('civic');
+ assert.match(await atlasEditor.locator('textarea').inputValue(),/守卫城门/);
  await atlasEditor.locator('textarea').fill('ROMA · CIVITAS');
  await atlasEditor.locator('button[type="submit"]').click();
  assert.match(await page.locator('#command-detail').innerText(),/建造中/);

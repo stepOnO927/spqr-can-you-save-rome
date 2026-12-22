@@ -329,17 +329,100 @@ function constructionPanelBase(s,lang,r,extra=''){
   if(!grainRouteOpen)extra=`<p class="dev-status">${zh?'本地未连通己方城市或港口；新建粮仓、仓库和军需仓不会从全国粮库自动入库，已有地方存粮也无法出库到全国。':'No friendly land route to a town or port: a new granary, warehouse or depot will not receive national food, and existing local grain cannot be withdrawn into the national pool.'}</p>`+extra;
   return `<section class="dev-construction"><div class="separator"></div><span class="eyebrow">AEDIFICIA</span><h3>${enzh(zh,'Material Construction','物质建造')}</h3><p class="hint">${enzh(zh,'Local terrain, knowledge, funds and materials determine availability.','可建项目取决于当地地形、知识、资金和材料。')}</p><p class="dev-meta">${enzh(zh,'Materials','材料')}: ${d.materials.stone} ${enzh(zh,'stone','石')} · ${d.materials.timber} ${enzh(zh,'timber','木')} · ${d.materials.metal} ${enzh(zh,'metal','金属')}</p><p class="dev-meta">${enzh(zh,'Monthly material collection (storage limit 100)','每月材料采集（库存上限100）')}: +${production.total.stone} ${enzh(zh,'stone','石材')} · +${production.total.timber} ${enzh(zh,'timber','木材')} · +${production.total.metal} ${enzh(zh,'metal','金属')}</p><p class="hint">${enzh(zh,'Hills supply stone; forests and mapped timber sites supply timber. Unworked collection is limited to 4 of each per month. Quarries and mines add their full output.','丘陵提供石材，森林及标注木材资源的地区提供木材；未经开采的全国自然采集每类每月最多4份。采石场和矿场的产量另计。')}</p>${local.localFoodCapacity?`<p class="dev-status">${enzh(zh,'Provincial grain reserve','地方粮仓储备')}: ${Math.max(0,Math.min(local.localFoodCapacity,Math.floor(Number(r.grainReserve)||0)))}/${local.localFoodCapacity} · ${grainReserveNote(zh,grainRouteOpen,r.buildings?.some(id=>id==='granary'||id==='supply-depot'))}</p>`:''}${r.construction?`<p class="dev-status">${enzh(zh,'Building','建造中')} ${esc(BUILDINGS.find(b=>b.id===r.construction.buildingId)?.name[zh?1:0]||r.construction.buildingId)} · ${r.construction.remaining}${enzh(zh,'m','月')}</p>`:''}<div class="dev-effects">${effectsText(local,zh,false,r.buildings?.includes("bridge")?"bridge":null)}</div>${extra}${BUILDINGS.map(b=>{const check=constructionCheck(s,s.player,r.id,b.id),done=r.buildings.includes(b.id);return `<div class="dev-build-row"><div><b>${esc(b.name[zh?1:0])}</b><small>${done?enzh(zh,'Built','已建成'):!check.ok?enzh(zh,check.reason==='labor'?'Unavailable: local population below 6,000':check.reason==='road'?'Unavailable: build a local road first':check.reason==='harvest'?'Unavailable: no local grain harvest':`Unavailable: ${check.reason}`,`不可建：${({technology:'缺少技术',terrain:'地形不适合',deposit:'缺少矿藏',labor:'当地劳力不足',queue:'队列占用或已建成',treasury:'国库不足',materials:'材料不足',coast:'需要海岸',water:'需要水源',settlement:'需要大型聚落',port:'需要港口',road:'需要当地已建道路',harvest:'当地没有粮食收成'})[check.reason]||check.reason}`):`${b.months}${enzh(zh,' months','个月')} · ${Object.entries(b.materials).map(([k,v])=>`${buildingMaterialNames[k]?.[zh?1:0]||k} ${v}`).join(zh?' · ':', ')}`}</small>${buildingRunningCost(b,zh,s)}${constructionBudgetForecast(s,zh,r,b,check,currentNet)}</div><button class="action" data-build="${b.id}" ${check.ok?'':'disabled'}>${enzh(zh,'Build','建造')} · ${check.cost||b.cost}¤</button></div>`}).join('')}</section>`;
 }
+// The examples are original campaign drafts. Only the final text goes into
+// the existing construction order, so switching languages cannot rewrite it.
+export function inscriptionModels(owner,lang){
+  const zh=lang==='zh',t=(en,cn)=>enzh(zh,en,cn);
+  const models=[];
+  if(['senate','caesar'].includes(owner)){
+    models.push({
+      id:'works',label:t('Public works','公共工程'),text:'LVCIVS · MARCI · F · FACIVNDVM · COERAVIT',
+      note:t('“Lucius, son of Marcus, had this made.” Substitute a patron of your choice. The formula follows the building inscription on the Pons Fabricius (62 BCE).','“马库斯之子卢基乌斯主持兴建。”可替换出资者姓名。措辞参考公元前62年的法布里奇奥桥营建铭文。'),
+      source:'CIL VI 1305',url:'https://commons.wikimedia.org/wiki/File:Pons_Fabricius_Rome.jpg'
+    },{
+      id:'memory',label:t('Commemoration','纪念先人'),text:'FILII · MARCVM · PATREM · HONORAVERVNT',
+      note:t('“His sons honour Marcus, their father.” The Scipio family tomb illustrates family commemoration. Its surviving eulogy is later than the sarcophagus.','“众子谨向父亲马库斯致敬。”西庇阿家族墓保留了纪念先人的实例，现存颂词晚于石棺本身。'),
+      source:t('Vatican Museums · Scipio Barbatus','梵蒂冈博物馆 · 西庇阿·巴尔巴图斯'),url:MATERIALS.find(x=>x.id==='stone-inscription').source.url
+    });
+  }else if(owner==='egypt'){
+    models.push({
+      id:'priests',label:t('Temple honours','神庙颂辞'),text:t('The priests assembled here honour the benefactors of this sanctuary.','祭司集会于此，向襄助本神庙者致敬。'),
+      note:t('The Memphis decree of 196 BCE records priestly honours for Ptolemy V in three scripts. This draft leaves the recipient to you.','公元前196年的孟斐斯法令以三种文字记录祭司对托勒密五世的褒扬。这里的受颂者由你指定。'),
+      source:t('British Museum · EA24, p. 43','大英博物馆 · EA24，第43页'),url:'https://www.britishmuseum.org/sites/default/files/2022-10/Hieroglyphs_unlocking_ancient_Egypt_large_print_guide_The_British_Museum_2.pdf#page=43'
+    });
+  }else if(['numidia','mauretania'].includes(owner)){
+    models.push({
+      id:'family',label:t('Family memorial','家族纪念'),text:t('In memory of our father, his children raised this stone.','众子女为纪念父亲，敬立此石。'),
+      note:t('The bilingual dedication at Dougga offers a North African comparison. This draft does not reconstruct either ancient text.','北非杜加的双语铭文可供参照。这段拟文未尝试还原任何一种古代文字。'),
+      source:t('Thugga · Bilingual inscription','杜加 · 双语铭文摹本'),url:'https://commons.wikimedia.org/wiki/File:Inscription_bilingue_de_Thugga.jpg'
+    });
+  }else if(owner==='armenia'){
+    models.push({
+      id:'boundary',label:t('Boundary marker','田界碑'),text:t('By order of the king this stone marks the boundary between the town and the estate.','奉王命立此石，以定城邑与田庄之界。'),
+      note:t('Aramaic boundary stones bear the name of Artaxias I. This draft marks a fictional boundary and leaves the campaign borders unchanged.','阿拉米文界碑留有阿尔塔克西亚斯一世之名。拟文所指为虚构田界，不改变战役版图。'),
+      source:t('History Museum of Armenia · Antiquity','亚美尼亚历史博物馆 · 古代展'),url:'https://historymuseum.am/en/exhibitions_type/armenia-4th-c-bc-3rd-c-ad/'
+    });
+  }else if(owner==='parthia'){
+    models.push({
+      id:'court',label:t('Royal homage','王廷礼赞'),text:t('Before the king stand the lords of the provinces, bearing the honours of their lands.','各地贵人列于王前，谨代表乡邦致敬。'),
+      note:t('A relief at Bisotun shows four dignitaries honouring Mithridates II. This draft imagines a caption for a similar scene.','贝希斯敦的一处浮雕描绘四位显贵向米特里达梯二世致敬。此处为类似场面拟写题辞。'),
+      source:t('Pascal Coste · Lower panel','帕斯卡尔·科斯特摹图 · 下部'),url:'https://commons.wikimedia.org/wiki/File:Behistun_by_Pascal_Coste.jpg'
+    });
+  }else if(owner==='galatia'){
+    models.push({
+      id:'letter',label:t('Sanctuary letter','圣所书信'),text:t('To the priest and the keepers of the sanctuary, greetings. Let our pledge of friendship stand.','致祭司及圣所守护者，敬问安好。愿友盟长存。'),
+      note:t('Inscriptions from Pessinous record letters from Eumenes II to the priest Attis in the second century BCE. This draft borrows the letter form.','佩西努斯的铭文记录了公元前2世纪欧迈尼斯二世致祭司阿提斯的书信。拟文只借用书信体例。'),
+      source:t('Oxford · Pessinous 6.91','牛津大学 · 佩西努斯 6.91'),url:'https://change.csad.ox.ac.uk/inscriptions/item/item-6.91'
+    });
+  }else if(owner==='bosporus'){
+    models.push({
+      id:'grain',label:t('Grain benefaction','赠粮颂辞'),text:t('May the city remember the generosity of those who supplied grain to its people.','愿城邦长念慷慨赠粮济民之人。'),
+      note:t('An Athenian decree of 285/4 BCE honours Spartokos III for a gift of grain. It records the recipients’ perspective in Athens.','公元前285/284年的雅典法令褒奖斯帕尔托科斯三世赠粮之举，记录的是雅典受赠方的视角。'),
+      source:t('Attic Inscriptions · IG II³ 1, 870','阿提卡铭文 · IG II³ 1, 870'),url:'https://atticinscriptions.com/inscription/IGII31/870'
+    });
+  }
+  models.push({
+    id:'civic',label:t('Community dedication','乡邦献辞'),text:t('The people of this town honour those who kept watch at its gates.','本城民众谨向守卫城门者致敬。'),
+    note:t('A fictional dedication in the language of the game. Name the town and those you wish to honour.','游戏语言拟写的献辞，可加上城名及受颂者的姓名。')
+  },{id:'custom',label:t('Free writing','自由撰写'),text:'',note:t('Write your own dedication.','请自拟铭文。')});
+  return models;
+}
+
 export function openInscriptionEditor(button,lang,owner,onSubmit){
   const row=button.closest('.dev-build-row');
   if(!row||row.querySelector('.dev-inscription-editor'))return;
-  const zh=lang==='zh',roman=['caesar','senate'].includes(owner);
+  const zh=lang==='zh';
   const form=document.createElement('form');
   form.className='dev-inscription-editor';
   form.innerHTML=`<label>${enzh(zh,'Draft the inscription','撰写石刻铭文')}<textarea maxlength="120" rows="3" required aria-label="${enzh(zh,'Inscription text','铭文正文')}" placeholder="${enzh(zh,'Write a civic dedication in a form suited to this culture and era.','写下符合本国文化与时代的公共纪念文字。')}"></textarea></label><p class="hint">${enzh(zh,'A civic dedication is part of this monument’s record. Avoid modern titles or claims about events that have not happened. Maximum 120 characters.','这段公共纪念文字会保存在石碑记录中。避免现代头衔或尚未发生的事件。最多120字。')}</p><blockquote class="dev-inscription" aria-live="polite"></blockquote><small class="dev-inscription-count">0 / 120</small><div class="dev-inscription-actions"><button class="action" type="submit">${enzh(zh,'Begin construction','开始建造')}</button><button class="action" type="button" data-inscription-cancel>${enzh(zh,'Cancel','取消')}</button></div>`;
   const input=form.querySelector('textarea'),preview=form.querySelector('blockquote'),count=form.querySelector('.dev-inscription-count');
-  if(roman)input.value='SENATVS POPVLVSQVE ROMANVS';
+  const models=inscriptionModels(owner,lang);
+  const drafts=new Map(models.map(model=>[model.id,model.text]));
+  const label=document.createElement('label'),select=document.createElement('select'),note=document.createElement('p');
+  label.textContent=enzh(zh,'Inscription style · fictional drafts','铭文体例 · 游戏拟文');
+  select.dataset.inscriptionStyle='';
+  for(const model of models)select.add(new Option(model.label,model.id));
+  note.className='dev-inscription-note';
+  label.append(select);
+  form.prepend(label,note);
+  let current=models[0];
+  const showDraft=()=>{
+    input.value=drafts.get(current.id);
+    note.textContent=current.note;
+    if(current.url){
+      const link=document.createElement('a');
+      link.href=current.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=current.source;
+      note.append(' ',link);
+    }
+    update();
+  };
+  select.onchange=()=>{
+    drafts.set(current.id,input.value);
+    current=models.find(model=>model.id===select.value);
+    showDraft();
+  };
   const update=()=>{preview.textContent=input.value.trim()||enzh(zh,'Your inscription will appear here.','铭文将在这里预览。');count.textContent=`${input.value.length} / 120`};
-  input.addEventListener('input',update);update();
+  input.addEventListener('input',update);showDraft();
   form.querySelector('[data-inscription-cancel]').onclick=()=>{row.classList.remove('editor-open');button.hidden=false;form.remove();button.focus()};
   form.onsubmit=event=>{event.preventDefault();const text=input.value.trim();if(!text){input.focus();return}onSubmit(text)};
   row.classList.add('editor-open');button.hidden=true;row.append(form);input.focus();

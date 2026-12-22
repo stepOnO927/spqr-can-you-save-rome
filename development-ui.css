@@ -119,3 +119,7 @@
  .dev-card-material .dev-card-body>p:first-of-type{padding-top:5px}
  .dev-card-material .dev-material-unlock small{font-size:11px}
 }
+
+.dev-inscription-editor select{width:100%;min-width:0;padding:8px;border:1px solid #9c8566;background:#f8efd9;color:#31271e;font:inherit}
+.dev-inscription-editor .dev-inscription-note{color:#59442e;font:13px/1.5 Georgia,serif;margin:8px 0 12px;overflow-wrap:anywhere}
+.dev-inscription-note a{color:#73361c;text-decoration:underline;text-underline-offset:2px}
