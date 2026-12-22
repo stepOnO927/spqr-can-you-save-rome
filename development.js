@@ -1,3 +1,4 @@
+import {nationalBudget} from './national-budget.js?v=20261224i';
 import {recordExpense} from './expense-ledger.js?v=20261213';
 
 // Phase XIV. All numbers below are game balance values, not historical measurements.
@@ -604,6 +605,18 @@ export function knowledgePurchaseTerms(item,relation){
  const negotiated=relation>=0&&relation<15;
  return {price:Math.max(negotiated?20:16,Math.round(item.cost*(negotiated?1.6:1.3))),months:negotiated?3:2,negotiated};
 }
+// Apply the same three-month operating buffer used for other discretionary
+// expenses. A human buyer may deliberately spend the last levy.
+export function knowledgeBuyerReserve(s,buyer){
+ if(buyer===s.player)return 0;
+ const recipient=s.development[buyer];
+ const study=recipient.knownIdeas.length===0&&recipient.knownMaterial.length>=8?55:24;
+ if(!s.grandMap||!s.wars.some(w=>w.includes(buyer)))return study;
+ const owned=s.regions.filter(r=>r.owner===buyer).length;
+ const outnumbered=s.wars.some(w=>w.includes(buyer)&&s.regions.filter(r=>r.owner===w.find(id=>id!==buyer)).length>owned*1.5);
+ if(!outnumbered)return study;
+ return Math.max(study,24+3*Math.max(0,-nationalBudget(s,buyer).projectedNet));
+}
 export function knowledgeTrade(s,buyer,seller,branch,id){
   initializeDevelopment(s);
   if(seller===s.player&&buyer!==s.player)return {ok:false,reason:'consent'};
@@ -617,7 +630,7 @@ export function knowledgeTrade(s,buyer,seller,branch,id){
   if(relation<0)return {ok:false,reason:'relations'};
   if(strategicKnowledge.has(id)&&relation<30)return {ok:false,reason:'strategic'};
   const {price,months,negotiated}=knowledgePurchaseTerms(item,relation);
-  if(buyerFaction.treasury<price)return {ok:false,reason:'treasury'};
+  if(buyerFaction.treasury<price+knowledgeBuyerReserve(s,buyer))return {ok:false,reason:'treasury'};
   buyerFaction.treasury-=price;sellerFaction.treasury+=Math.round(price*.7);
   bd.trade.push({seller,branch,id,remaining:months});return {ok:true,price,months,negotiated};
 }
@@ -632,7 +645,7 @@ export function sellKnowledge(s,seller,buyer,branch,id){
  // An AI buyer keeps its levy reserve. If it already knows many engineering
  // practices but no institution, a larger reserve preserves a first idea
  // study from an endless stream of unsolicited knowledge sales.
- const reserve=buyer===s.player?0:recipient.knownIdeas.length===0&&recipient.knownMaterial.length>=8?55:24;
+ const reserve=knowledgeBuyerReserve(s,buyer);
  if(s.factions[buyer].treasury<price+reserve)return {ok:false,reason:'buyer treasury'};
  s.factions[buyer].treasury-=price;s.factions[seller].treasury+=price;
  recipient.trade.push({seller,branch,id,remaining:2,method:'sale'});return {ok:true,price};
@@ -663,7 +676,7 @@ export function proposeKnowledgePurchase(s,buyer,seller,branch,id){
  if(relation<15)return {ok:false,reason:'relations'};
  if(strategicKnowledge.has(id)&&relation<30)return {ok:false,reason:'strategic'};
  const price=Math.max(12,Math.round(item.cost*.9));
- if(s.factions[buyer].treasury<price+24)return {ok:false,reason:'buyer treasury'};
+ if(s.factions[buyer].treasury<price+knowledgeBuyerReserve(s,buyer))return {ok:false,reason:'buyer treasury'};
  source.purchaseRequests.push({buyer,branch,id,price,remaining:4});return {ok:true,price,months:4};
 }
 export function acceptKnowledgePurchase(s,seller,buyer,branch,id){

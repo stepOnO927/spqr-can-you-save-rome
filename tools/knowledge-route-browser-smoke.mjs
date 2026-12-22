@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {knowledgeBuyerReserve} from '../development.js';
 import {newGrandGame} from '../engine.js';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
@@ -48,6 +49,15 @@ try{
   assert.doesNotMatch(await page.locator(restoredSelector).innerText(),language==='en'?/No civilian route/:/民间通道中断/);
   for(const button of ['[data-trade-seller="egypt"][data-trade-id="water-control"]',"[data-exchange-partner='egypt'][data-exchange-id='water-control']",'[data-sell-buyer="egypt"][data-sell-id="roadmaking"]'])
    assert.equal(await page.locator(button).isDisabled(),false,`${view} ${language}: ${button}`);
+ }
+ const pressured=newGrandGame('egypt');
+ pressured.relations['caesar:egypt']=50;
+ const threshold=knowledgeBuyerReserve(pressured,'caesar')+22;
+ for(const view of ['main','atlas'])for(const language of ['en','zh'])for(const disabled of [true,false]){
+  pressured.factions.caesar.treasury=threshold-Number(disabled);
+  await openPanel(pressured,view,language);
+  const sale=page.locator('[data-sell-buyer="caesar"][data-sell-id="water-control"]');
+  assert.equal(await sale.isDisabled(),disabled,view+' '+language+' war reserve');
  }
  assert.deepEqual(errors,[]);
  console.log('Knowledge route browser smoke passed in both views and languages.');

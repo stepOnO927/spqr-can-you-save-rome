@@ -1412,11 +1412,11 @@ function aiNavalOrders(s,owner,f,evacuated){
  // Small deficits can also exhaust the land reserve. If laying up this
  // squadron balances the budget, keep the ordinary levy and six months of
  // operations funded instead of immediately resuming an optional blockade.
- // A docked fleet already in debt would cancel a discretionary intercept
+ // A fleet unable to finance the outward leg and return would cancel an intercept
  // next month. Keep it in reserve if that balances the books. A blockade
  // at this harbor still calls for a sortie.
- const insolventDock=!!f.port&&treasury<0&&!ownPortUnderBlockade;
- const preventDebt=landReserveAtRisk&&(!nearbyThreat||insolventDock)&&cashflow<0&&
+ const cannotFundReturn=!!f.port&&treasury+2*cashflow<0&&!ownPortUnderBlockade;
+ const preventDebt=landReserveAtRisk&&(!nearbyThreat||cannotFundReturn)&&cashflow<0&&
   cashflow+fleetUpkeepDue(f)-fleetUpkeepDue({...f,reserve:true})>=0;
  const resettle=evacuated&&!nearbyThreat&&cashflow<0;
  const retireOptionalFleet=resettle||preventDebt||cashflow< -6&&(!nearbyThreat||landReserveAtRisk)&&(treasury<110||outnumbered&&treasury<=landWarFloor)||treasury<24&&!nearbyThreat;
