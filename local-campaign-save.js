@@ -1,21 +1,46 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {validFootholdProjectMaterials} from './foothold.js';
 import {validVillageProjectMaterials} from './local-villages.js';
-import {validSeaSupplyCargo} from './expedition-supply.js';
+import {validPublicWorksTeams} from './cursus-honorum.js?v=world-main-merge-1';
+import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
+import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
+import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
+import {validLocalGuideMissions} from './local-guides.js';
+import {validAutonomousLocalScouts} from './autonomous-local-scouts.js';
+import {validNeighborIntroductions} from './neighbor-introductions.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
 import {TRADITIONS} from './religious-demographics.js';
+import {validateRelief} from './town-relief.js';
+import {validateLiving} from './living.js';
+import {validRestitutionConferences} from './three-court-settlement.js';
+import {validLocalLeagues} from './local-leagues.js';
+import {validLocalLeagueGovernance} from './local-league-governance.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
- if(data.armies.some(army=>!validSeaSupplyCargo(data,army)))return false;
+ if(data.armies.some(army=>!validLandSupplyCargo(data,army)||!validSeaSupplyCargo(data,army)||!validSeaSupplyPlan(army)||!validLandSupplyPlan(army)))return false;
+ if(!validControlScoutRoutes(data)||!validScholarlyJourneys(data)||!validLocalGuideMissions(data)||!validAutonomousLocalScouts(data)||!validNeighborIntroductions(data))return false;
+ if(data.armies.some(army=>{
+  const order=army?.expedition,loads=order?.stagingAutoLoad;
+  return loads!==undefined&&(!Array.isArray(loads)||!Array.isArray(order.nodes)||!Array.isArray(order.stagingStops)
+   ||loads.length>data.regions.length||new Set(loads).size!==loads.length
+   ||loads.some(id=>typeof id!=='string'||!order.stagingStops.includes(id)||!order.nodes.slice(1,-1).includes(id)));
+ }))return false;
+ try{validateLiving(data);if(!validateRelief(data))return false}catch{return false}
+ if(!validRestitutionConferences(data)||!validLocalLeagues(data)||!validLocalLeagueGovernance(data)||!validPublicWorksTeams(data))return false;
  if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));
+ const tradeSiteIds=new Set(sites.filter(site=>typeof site?.id==='string'&&(site.type==='city_state'||['microstate','tribe'].includes(site.type)&&(site.procedural||site.historical)&&Number.isInteger(site.population)&&Number.isInteger(site.strategy))).map(site=>site.id));
  const current=data.year*12+data.month;
+ const validActingCoordinator=league=>league.actingLeader===undefined&&league.actingSince===undefined||league.actingLeader===true&&Number.isInteger(league.actingSince?.year)&&Number.isInteger(league.actingSince?.month)&&league.actingSince.month>=1&&league.actingSince.month<=12&&league.actingSince.year*12+league.actingSince.month<=current&&(league.status!=='active'||league.parties?.includes(league.leader));
  if(sites.some(site=>site?.marketGoods!==undefined&&(site.type!=='city_state'||!validLocalCityMarket(site.marketGoods,current))))return false;
  if(sites.some(site=>{
-  return [site?.npcPeerDefenseOffer,site?.npcPeerTradeOffer,site?.npcPeerFactionOffer].some(npc=>npc!=null&&(site.type!=='city_state'||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!siteIds.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current||npc===site.npcPeerFactionOffer&&(!['merchants','guards'].includes(npc.kind)||npc.escrow!==4)));
+  return [[site?.npcPeerDefenseOffer,tradeSiteIds],[site?.npcPeerTradeOffer,tradeSiteIds],[site?.npcPeerFactionOffer,siteIds]].some(([npc,allowed])=>npc!=null&&(!allowed.has(site.id)||Array.isArray(npc)||typeof npc!=='object'||typeof npc.host!=='string'||npc.host===site.id||!allowed.has(npc.host)||!Number.isInteger(npc.remaining)||npc.remaining<1||npc.remaining>2||!Number.isInteger(npc.lastAdvancedAt)||!Number.isInteger(data.year)||!Number.isInteger(data.month)||data.month<1||data.month>12||npc.lastAdvancedAt<current-2||npc.lastAdvancedAt>current||npc===site.npcPeerFactionOffer&&(!['merchants','guards'].includes(npc.kind)||npc.escrow!==4)));
  }))return false;
+ if(sites.some(site=>{const rights=site?.peerDefenseRights;return rights!=null&&(!tradeSiteIds.has(site.id)||Array.isArray(rights)||typeof rights!=='object'||Object.entries(rights).length>30||Object.entries(rights).some(([id,until])=>id===site.id||!tradeSiteIds.has(id)||!Number.isInteger(until)||until>current+24))}))return false;
+ if(sites.some(site=>{const aid=site?.siege?.defenseAidFrom;return aid!=null&&(!Array.isArray(aid)||aid.length>30||new Set(aid).size!==aid.length||aid.some(id=>typeof id!=='string'||!tradeSiteIds.has(id)))}))return false;
+ if(sites.some(site=>{const recent=site?.lastDefenseAid;return recent!=null&&(Array.isArray(recent)||typeof recent!=='object'||!tradeSiteIds.has(recent.peerId)||recent.peerId===site.id||recent.food!==2||!Number.isInteger(recent.soldiers)||recent.soldiers<0||recent.soldiers>200||!Number.isInteger(recent.year)||!Number.isInteger(recent.month)||recent.month<1||recent.month>12||recent.year*12+recent.month>current)}))return false;
  if(sites.some(site=>site?.npcPeerFactionOffer&&[site.npcPeerDefenseOffer,site.npcPeerTradeOffer].some(Boolean)))return false;
  if(sites.some(site=>site?.lastNpcFactionAt!==undefined&&(site.type!=='city_state'||!Number.isInteger(site.lastNpcFactionAt)||site.lastNpcFactionAt>current)))return false;
  if(sites.some(site=>{const outcome=site?.lastNpcFactionOutcome;return outcome!==undefined&&(site.type!=='city_state'||!outcome||!siteIds.has(outcome.host)||outcome.host===site.id||!['merchants','guards'].includes(outcome.kind)||typeof outcome.accepted!=='boolean'||outcome.amount!==(outcome.accepted?4:0)||!Number.isInteger(outcome.year)||!Number.isInteger(outcome.month)||outcome.month<1||outcome.month>12||outcome.year*12+outcome.month>current)}))return false;
@@ -36,9 +61,14 @@ export function validPlayableCampaign(data){
    if(!Array.isArray(route)||!route.length||route.length>data.regions.length||route.at(-1)!==site.theater||route.some(id=>!regionIds.has(id))||route.some((id,i)=>i>0&&!ROUTES.some(([a,b])=>a===id&&b===route[i-1]||b===id&&a===route[i-1]))||shipment.owner!==site.foothold.owner||!Number.isInteger(shipment.food)||shipment.food<1||shipment.food>48||!Number.isInteger(shipment.remaining)||shipment.remaining<1||!Number.isInteger(shipment.blockedMonths)||shipment.blockedMonths<0||shipment.blockedMonths>2||!Number.isInteger(shipment.leg)||shipment.leg<0||shipment.leg>=route.length||route.length>1&&shipment.leg>=route.length-1||!Number.isInteger(shipment.legRemaining)||shipment.legRemaining<1||shipment.legRemaining>5)return false;
   }
  }
+ if(Array.isArray(data.coalitions)&&data.coalitions.some(c=>c?.kind==='confederal'&&c.charter?.quarterlyDues!==undefined&&(!Number.isInteger(c.charter.quarterlyDues)||c.charter.quarterlyDues<0||c.charter.quarterlyDues>3)))return false;
+ if(Array.isArray(data.world?.coalitionMotions)&&data.world.coalitionMotions.some(m=>m?.kind==='dues'&&(!Number.isInteger(m.quarterlyDues)||m.quarterlyDues<0||m.quarterlyDues>3||!Number.isInteger(m.previousQuarterlyDues)||m.previousQuarterlyDues<0||m.previousQuarterlyDues>3)))return false;
  if(data.world?.commercialLeagues!==undefined){
   if(!Array.isArray(data.world.commercialLeagues))return false;
   for(const league of data.world.commercialLeagues){
+   if(!league||!validActingCoordinator(league))return false;
+   if(league?.charter?.quarterlyDues!==undefined&&(!Number.isInteger(league.charter.quarterlyDues)||league.charter.quarterlyDues<0||league.charter.quarterlyDues>3))return false;
+   if(league?.duesArrears!==undefined&&(typeof league.duesArrears!=='object'||league.duesArrears===null||Array.isArray(league.duesArrears)||Object.entries(league.duesArrears).some(([id,amount])=>!league.parties?.includes(id)||!Number.isInteger(amount)||amount<0||amount>24)))return false;
    if(league?.importFocus!==undefined&&(typeof league.importFocus!=='object'||league.importFocus===null||Array.isArray(league.importFocus)||Object.entries(league.importFocus).some(([member,focus])=>!league.parties?.includes(member)||!COMMERCIAL_IMPORT_FOCI.includes(focus))))return false;
    if(league?.transfers==null)continue;
    if(!Array.isArray(league.transfers)||league.transfers.length>80)return false;
@@ -54,12 +84,19 @@ export function validPlayableCampaign(data){
    }
   }
  }
+ if(data.world?.commercialLeagueMotions!==undefined){
+  if(!Array.isArray(data.world.commercialLeagueMotions)||data.world.commercialLeagueMotions.length>80)return false;
+  for(const m of data.world.commercialLeagueMotions)if(!m||!Number.isInteger(m.id)||typeof m.leagueId!=='string'||!['admission','leadership','expulsion','dissolution','dues'].includes(m.kind)||!['voting','passed','rejected','lapsed'].includes(m.status)||!Object.hasOwn(data.factions,m.sponsor)||!Object.hasOwn(data.factions,m.target)||!Array.isArray(m.electorate)||m.electorate.length<3||m.electorate.length>5||new Set(m.electorate).size!==m.electorate.length||m.electorate.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(m.noticeAt)||!Number.isInteger(m.closesAt)||m.closesAt!==m.noticeAt+3||m.kind==='dues'&&(m.target!==m.sponsor||!Number.isInteger(m.quarterlyDues)||m.quarterlyDues<0||m.quarterlyDues>3||!Number.isInteger(m.previousQuarterlyDues)||m.previousQuarterlyDues<0||m.previousQuarterlyDues>3))return false;
+ }
  if(data.world?.culturalLeagues!==undefined){
   if(!Array.isArray(data.world.culturalLeagues)||data.world.culturalLeagues.length>100)return false;
   for(const c of data.world.culturalLeagues){
+   if(!c||!validActingCoordinator(c))return false;
    if(!c||typeof c.id!=='string'||!c.id.startsWith('cultural:')||typeof c.name!=='string'||c.name.length>48||!Object.hasOwn(TRADITIONS,c.tradition)||!Array.isArray(c.parties)||c.parties.length<2||c.parties.length>5||new Set(c.parties).size!==c.parties.length||c.parties.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(c.reserve)||c.reserve<0||c.reserve>1000||!Number.isInteger(c.cohesion)||c.cohesion<0||c.cohesion>100||!['active','dissolved'].includes(c.status))return false;
    for(const [key,max] of [['motions',30],['admissions',100],['departures',100],['disagreements',100],['exchanges',24]])if(c[key]!==undefined&&(!Array.isArray(c[key])||c[key].length>max))return false;
    if(c.financialCommitments!==undefined&&(typeof c.financialCommitments!=='object'||c.financialCommitments===null||Array.isArray(c.financialCommitments)||Object.entries(c.financialCommitments).some(([id,amount])=>!c.parties.includes(id)||!Number.isInteger(amount)||amount<0||amount>100)))return false;
+   if(c.duesArrears!==undefined&&(typeof c.duesArrears!=='object'||c.duesArrears===null||Array.isArray(c.duesArrears)||Object.entries(c.duesArrears).some(([id,amount])=>!c.parties.includes(id)||!Number.isInteger(amount)||amount<0||amount>24)))return false;
+   if(c.charter?.dues!==undefined&&(!Number.isInteger(c.charter.dues)||c.charter.dues<0||c.charter.dues>3))return false;
   }
  }
  if(data.world?.culturalLeagueOffers!==undefined){
@@ -68,7 +105,7 @@ export function validPlayableCampaign(data){
  }
  if(data.world?.culturalLeagueMotions!==undefined){
   if(!Array.isArray(data.world.culturalLeagueMotions)||data.world.culturalLeagueMotions.length>80)return false;
-  for(const m of data.world.culturalLeagueMotions)if(!m||!Number.isInteger(m.id)||typeof m.leagueId!=='string'||!['admission','leadership','expulsion','dissolution'].includes(m.kind)||!['voting','passed','rejected','lapsed'].includes(m.status)||!Object.hasOwn(data.factions,m.sponsor)||!Object.hasOwn(data.factions,m.target)||!Array.isArray(m.electorate)||m.electorate.length<3||m.electorate.length>5||new Set(m.electorate).size!==m.electorate.length||m.electorate.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(m.noticeAt)||!Number.isInteger(m.closesAt)||m.closesAt!==m.noticeAt+3)return false;
+  for(const m of data.world.culturalLeagueMotions)if(!m||!Number.isInteger(m.id)||typeof m.leagueId!=='string'||!['admission','leadership','expulsion','dissolution','dues'].includes(m.kind)||!['voting','passed','rejected','lapsed'].includes(m.status)||!Object.hasOwn(data.factions,m.sponsor)||!Object.hasOwn(data.factions,m.target)||!Array.isArray(m.electorate)||m.electorate.length<3||m.electorate.length>5||new Set(m.electorate).size!==m.electorate.length||m.electorate.some(id=>!Object.hasOwn(data.factions,id))||!Number.isInteger(m.noticeAt)||!Number.isInteger(m.closesAt)||m.closesAt!==m.noticeAt+3||m.kind==='dues'&&(m.target!==m.sponsor||!Number.isInteger(m.dues)||m.dues<0||m.dues>3||!Number.isInteger(m.previousDues)||m.previousDues<0||m.previousDues>3))return false;
  }
  if(data.world?.culturalLeagueAdmissions!==undefined){
   if(!Array.isArray(data.world.culturalLeagueAdmissions)||data.world.culturalLeagueAdmissions.length>100)return false;
@@ -102,11 +139,11 @@ export function validPlayableCampaign(data){
  });
  const validRights=sites.every(site=>{
   const rights=site.peerDefenseRights;
-  if(rights!=null&&(Array.isArray(rights)||typeof rights!=='object'||Object.entries(rights).length>30||Object.entries(rights).some(([id,until])=>id===site.id||!siteIds.has(id)||!Number.isInteger(until)||until<data.localCampaign.startedAt||until>data.year*12+data.month+24)))return false;
+  if(rights!=null&&(Array.isArray(rights)||typeof rights!=='object'||Object.entries(rights).length>30||Object.entries(rights).some(([id,until])=>id===site.id||!tradeSiteIds.has(id)||!Number.isInteger(until)||until>data.year*12+data.month+24)))return false;
   const aid=site.siege?.defenseAidFrom;
-  if(aid!=null&&(!Array.isArray(aid)||aid.length>30||new Set(aid).size!==aid.length||aid.some(id=>typeof id!=='string'||!siteIds.has(id))))return false;
+  if(aid!=null&&(!Array.isArray(aid)||aid.length>30||new Set(aid).size!==aid.length||aid.some(id=>typeof id!=='string'||!tradeSiteIds.has(id))))return false;
   const recent=site.lastDefenseAid;
-  return recent==null||!Array.isArray(recent)&&typeof recent==='object'&&siteIds.has(recent.peerId)&&recent.peerId!==site.id&&recent.food===2&&Number.isInteger(recent.soldiers)&&recent.soldiers>=0&&recent.soldiers<=200&&Number.isInteger(recent.year)&&Number.isInteger(recent.month)&&recent.month>=1&&recent.month<=12&&recent.year*12+recent.month<=data.year*12+data.month;
+  return recent==null||!Array.isArray(recent)&&typeof recent==='object'&&tradeSiteIds.has(recent.peerId)&&recent.peerId!==site.id&&recent.food===2&&Number.isInteger(recent.soldiers)&&recent.soldiers>=0&&recent.soldiers<=200&&Number.isInteger(recent.year)&&Number.isInteger(recent.month)&&recent.month>=1&&recent.month<=12&&recent.year*12+recent.month<=data.year*12+data.month;
  });
  const offers=[data.localCampaign.tradeOffer,peerOffer,aidOffer,giftOffer,defenseOffer,factionOffer,data.localCampaign.protectionOffer,data.localCampaign.independenceOffer];
  return validOffer(offers[0],2)&&validPeer&&validAid&&validGift&&validDefense&&validFaction&&validCooldown&&validGiftCooldown&&validContacts&&validRights&&validOffer(offers[6],3)&&validOffer(offers[7],2)&&offers.filter(Boolean).length<=1;

@@ -1,8 +1,14 @@
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {campaignTerritoryIssues} from './territory-integrity.js';
 import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
-import {validSeaSupplyCargo} from './expedition-supply.js';
+import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
+import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
+import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
+import {validLocalGuideMissions} from './local-guides.js';
+import {validAutonomousLocalScouts} from './autonomous-local-scouts.js';
+import {validNeighborIntroductions} from './neighbor-introductions.js';
 import {validVillageProjectMaterials} from './local-villages.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
@@ -15,6 +21,11 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
  if(!Array.isArray(s.regions)||!s.regions.length)add('fatal','missing-regions','regions','No playable territories');
  if(!Array.isArray(s.armies))add('fatal','missing-armies','armies','Army list is unavailable');
  if(findings.some(x=>x.severity==='fatal'))return findings;
+ if(!validControlScoutRoutes(s))add('warning','invalid-control-scout-route','controlScouts','Invalid traveler route or timing');
+ if(!validScholarlyJourneys(s))add('warning','invalid-scholar-journey','world.characters','Invalid scholarly journey');
+ if(!validLocalGuideMissions(s))add('warning','invalid-local-guide-mission','world.localGuideMissions','Invalid local guide mission');
+ if(!validAutonomousLocalScouts(s))add('warning','invalid-local-court-scout','regions.localEntities','Invalid autonomous court scout');
+ if(!validNeighborIntroductions(s))add('warning','invalid-neighbor-introduction','world.neighborIntroductions','Invalid neighbor introduction');
  const factionIds=new Set(Object.keys(s.factions)),regionIds=new Set(),armyIds=new Set();
  if(s.player!=null&&!factionIds.has(s.player))add('fatal','invalid-player','player',String(s.player));
  for(const [i,r] of s.regions.entries()){
@@ -22,14 +33,25 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
   if(!(mode==='han'&&r.owner==null)&&!factionIds.has(r.owner))add('fatal','invalid-owner',`regions[${i}].owner`,String(r.owner));
   if(r?.ungarrisonedMonths!==undefined&&(!Number.isInteger(r.ungarrisonedMonths)||r.ungarrisonedMonths<0||r.ungarrisonedMonths>6))add('warning','invalid-occupation-absence',`regions[${i}].ungarrisonedMonths`,String(r.ungarrisonedMonths));
  }
+ if(mode==='roman'){
+  for(const {code,path,detail} of campaignTerritoryIssues(s))add('warning',code,path,detail);
+ }
  for(const [i,a] of s.armies.entries()){
   if(!a?.id||armyIds.has(a.id))add('fatal','duplicate-army',`armies[${i}]`,String(a?.id));else armyIds.add(a.id);
   if(!factionIds.has(a.owner))add('fatal','invalid-army-owner',`armies[${i}].owner`,String(a.owner));
   if(!regionIds.has(a.region))add('warning','invalid-army-location',`armies[${i}].region`,String(a.region));
   if(!Number.isFinite(a.men)||a.men<0)add('fatal','invalid-troops',`armies[${i}].men`,String(a.men));
-  if(a.expeditionSupply&&(!['full','partial','depot','village_support','local_purchase','maritime_supply','cut_off'].includes(a.expeditionSupply.status)||!Number.isInteger(a.expeditionSupply.strainMonths)||a.expeditionSupply.strainMonths<0))add('warning','invalid-expedition-supply',`armies[${i}].expeditionSupply`,String(a.expeditionSupply.status));
+  if(a.expeditionSupply&&(!['full','partial','depot','village_support','local_purchase','land_supply','maritime_supply','cut_off'].includes(a.expeditionSupply.status)||!Number.isInteger(a.expeditionSupply.strainMonths)||a.expeditionSupply.strainMonths<0))add('warning','invalid-expedition-supply',`armies[${i}].expeditionSupply`,String(a.expeditionSupply.status));
   if(!validSeaSupplyCargo(s,a))add('warning','invalid-sea-supply-cargo',`armies[${i}].seaSupplyCargo`,String(a?.id));
+  if(!validLandSupplyCargo(s,a))add('warning','invalid-land-supply-cargo',`armies[${i}].landSupplyCargo`,String(a?.id));
+  if(!validSeaSupplyPlan(a))add('warning','invalid-sea-supply-plan',`armies[${i}].seaSupplyPlan`,String(a?.id));
+  if(!validLandSupplyPlan(a))add('warning','invalid-land-supply-plan',`armies[${i}].landSupplyPlan`,String(a?.id));
   if(a.expedition){const order=a.expedition;if(!Array.isArray(order.nodes)||order.nodes.length<2||order.nodes.some(id=>!regionIds.has(id))||order.nodes.at(-1)!==order.destination||!Number.isInteger(order.nextIndex)||order.nextIndex<1||order.nextIndex>=order.nodes.length||!['active','paused','cancelled','completed'].includes(order.status)||order.stagingStops!==undefined&&(!Array.isArray(order.stagingStops)||new Set(order.stagingStops).size!==order.stagingStops.length||order.stagingStops.some(id=>!order.nodes.slice(1,-1).includes(id))))add('warning','invalid-expedition-order',`armies[${i}].expedition`,String(order.destination));if(order.localObjectiveId){const goal=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>entity.id===order.localObjectiveId);if(!goal||!['roman_town','city_state','tribe','microstate','strongman','village'].includes(goal.type)||goal.theater!==order.destination)add('warning','invalid-expedition-objective',`armies[${i}].expedition.localObjectiveId`,String(order.localObjectiveId))}}
+  if(a.expedition?.stagingAutoLoad!==undefined){
+    const order=a.expedition,stops=order.stagingAutoLoad;
+    if(!Array.isArray(stops)||new Set(stops).size!==stops.length||stops.some(id=>!order.stagingStops?.includes(id)))
+      add('warning','invalid-expedition-auto-load',`armies[${i}].expedition.stagingAutoLoad`,String(order.destination));
+  }
  }
  for(const [id,f] of Object.entries(s.factions))for(const key of ['treasury',mode==='han'?'grain':'food','manpower']){
   if(f[key]!==undefined&&!Number.isFinite(f[key]))add('fatal','invalid-resource',`factions.${id}.${key}`,String(f[key]));
@@ -64,7 +86,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
   for(const [i,motion] of (s.world?.coalitionMotions||[]).entries()){
    const base=`world.coalitionMotions[${i}]`,coalition=(s.coalitions||[]).find(c=>c.id===motion?.coalitionId),electorate=motion?.electorate;
    if(!Number.isInteger(motion?.id)||motionIds.has(motion.id))add('warning','invalid-coalition-motion',base,String(motion?.id));else motionIds.add(motion.id);
-   if(!coalition||!['leadership','expulsion','admission','contribution','dissolution','position','grant'].includes(motion?.kind)||!['voting','passed','rejected','lapsed'].includes(motion?.status)||!factionIds.has(motion?.sponsor)||!factionIds.has(motion?.target)||motion?.kind==='contribution'&&!['military','funding','supplies','diplomacy'].includes(motion.policy)||motion?.kind==='position'&&(!['political','confederal','federal'].includes(coalition.kind)||motion.target!==coalition.target||!['oppose','conciliate'].includes(motion.policy))||motion?.kind==='grant'&&(coalition.kind!=='confederal'||!coalition.parties.includes(motion.target)||motion.amount!==6)||motion?.kind==='admission'&&(!Number.isInteger(motion.courierEscrow)||motion.courierEscrow<0||motion.courierEscrow>3)||!Array.isArray(electorate)||electorate.length<3||new Set(electorate).size!==electorate.length||electorate.some(id=>!factionIds.has(id))||!motion?.votes||Object.entries(motion.votes).some(([id,vote])=>!electorate.includes(id)||!['yes','no','abstain'].includes(vote))||!Number.isInteger(motion?.noticeAt)||!Number.isInteger(motion?.closesAt)||motion.closesAt<=motion.noticeAt)add('warning','invalid-coalition-motion',base,String(motion?.coalitionId));
+   if(!coalition||!['leadership','expulsion','admission','contribution','dissolution','position','grant','dues'].includes(motion?.kind)||!['voting','passed','rejected','lapsed'].includes(motion?.status)||!factionIds.has(motion?.sponsor)||!factionIds.has(motion?.target)||motion?.kind==='contribution'&&!['military','funding','supplies','diplomacy'].includes(motion.policy)||motion?.kind==='position'&&(!['political','confederal','federal'].includes(coalition.kind)||motion.target!==coalition.target||!['oppose','conciliate'].includes(motion.policy))||motion?.kind==='grant'&&(coalition.kind!=='confederal'||!coalition.parties.includes(motion.target)||motion.amount!==6)||motion?.kind==='dues'&&(coalition.kind!=='confederal'||motion.target!==motion.sponsor||!Number.isInteger(motion.quarterlyDues)||motion.quarterlyDues<0||motion.quarterlyDues>3||!Number.isInteger(motion.previousQuarterlyDues)||motion.previousQuarterlyDues<0||motion.previousQuarterlyDues>3)||motion?.kind==='admission'&&(!Number.isInteger(motion.courierEscrow)||motion.courierEscrow<0||motion.courierEscrow>3)||!Array.isArray(electorate)||electorate.length<3||new Set(electorate).size!==electorate.length||electorate.some(id=>!factionIds.has(id))||!motion?.votes||Object.entries(motion.votes).some(([id,vote])=>!electorate.includes(id)||!['yes','no','abstain'].includes(vote))||!Number.isInteger(motion?.noticeAt)||!Number.isInteger(motion?.closesAt)||motion.closesAt<=motion.noticeAt)add('warning','invalid-coalition-motion',base,String(motion?.coalitionId));
   }
   const coalitionAidIds=new Set();
   for(const [i,request] of (s.world?.coalitionAidRequests||[]).entries()){
@@ -135,14 +157,14 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(s.localCampaign?.id===entity?.id)for(const role of ['steward','captain']){const office=entity.civicOfficers?.[role];if(office?.active===true&&(!office.personId||!s.world?.characters?.[office.personId]||s.world.characters[office.personId].faction!==entity.id))add('warning','invalid-local-city-officer-character',`${base}.civicOfficers.${role}.personId`,String(entity.id))}
    for(const [peerId,until] of Object.entries(entity.peerDefenseRights||{})){
     const peer=localById.get(peerId),active=Number.isInteger(until)&&until>s.year*12+s.month;
-    if(entity.type!=='city_state'||!peer||peer.type!=='city_state'||peerId===entity.id||!Number.isInteger(until)||until>s.year*12+s.month+24)add('warning','invalid-local-defense-compact',`${base}.peerDefenseRights.${peerId}`,String(entity.id));
+    if(!(entity.type==='city_state'||autonomousCourtCanPlan(entity))||!peer||!(peer.type==='city_state'||autonomousCourtCanPlan(peer))||peerId===entity.id||!Number.isInteger(until)||until>s.year*12+s.month+24)add('warning','invalid-local-defense-compact',`${base}.peerDefenseRights.${peerId}`,String(entity.id));
     else if(active&&(entity.controller!==entity.id||peer.controller!==peer.id||peer.peerDefenseRights?.[entity.id]!==until))add('warning','broken-local-defense-compact',`${base}.peerDefenseRights.${peerId}`,String(entity.id));
    }
    const defenseOffer=entity.npcPeerDefenseOffer;
-   if(defenseOffer&&(entity.type!=='city_state'||localById.get(defenseOffer.host)?.type!=='city_state'||defenseOffer.host===entity.id||!Number.isInteger(defenseOffer.remaining)||defenseOffer.remaining<1||defenseOffer.remaining>2||!Number.isInteger(defenseOffer.lastAdvancedAt)||defenseOffer.lastAdvancedAt<s.year*12+s.month-2||defenseOffer.lastAdvancedAt>s.year*12+s.month))add('warning','invalid-local-defense-envoy',`${base}.npcPeerDefenseOffer`,String(entity.id));
+   if(defenseOffer&&(!(entity.type==='city_state'||autonomousCourtCanPlan(entity))||!(localById.get(defenseOffer.host)?.type==='city_state'||autonomousCourtCanPlan(localById.get(defenseOffer.host)||{}))||defenseOffer.host===entity.id||!Number.isInteger(defenseOffer.remaining)||defenseOffer.remaining<1||defenseOffer.remaining>2||!Number.isInteger(defenseOffer.lastAdvancedAt)||defenseOffer.lastAdvancedAt<s.year*12+s.month-2||defenseOffer.lastAdvancedAt>s.year*12+s.month))add('warning','invalid-local-defense-envoy',`${base}.npcPeerDefenseOffer`,String(entity.id));
    if(entity.lastNpcDefenseAt!=null&&(!Number.isInteger(entity.lastNpcDefenseAt)||entity.lastNpcDefenseAt>s.year*12+s.month))add('warning','invalid-local-defense-envoy-date',`${base}.lastNpcDefenseAt`,String(entity.id));
    const tradeOffer=entity.npcPeerTradeOffer;
-   if(tradeOffer&&(entity.type!=='city_state'||localById.get(tradeOffer.host)?.type!=='city_state'||tradeOffer.host===entity.id||!Number.isInteger(tradeOffer.remaining)||tradeOffer.remaining<1||tradeOffer.remaining>2||!Number.isInteger(tradeOffer.lastAdvancedAt)||tradeOffer.lastAdvancedAt<s.year*12+s.month-2||tradeOffer.lastAdvancedAt>s.year*12+s.month))add('warning','invalid-local-peer-trade-envoy',`${base}.npcPeerTradeOffer`,String(entity.id));
+   if(tradeOffer&&(!(entity.type==='city_state'||autonomousCourtCanPlan(entity))||!localById.has(tradeOffer.host)||!(localById.get(tradeOffer.host).type==='city_state'||autonomousCourtCanPlan(localById.get(tradeOffer.host)))||tradeOffer.host===entity.id||!Number.isInteger(tradeOffer.remaining)||tradeOffer.remaining<1||tradeOffer.remaining>2||!Number.isInteger(tradeOffer.lastAdvancedAt)||tradeOffer.lastAdvancedAt<s.year*12+s.month-2||tradeOffer.lastAdvancedAt>s.year*12+s.month))add('warning','invalid-local-peer-trade-envoy',`${base}.npcPeerTradeOffer`,String(entity.id));
    const factionOffer=entity.npcPeerFactionOffer;
    if(factionOffer&&(entity.type!=='city_state'||localById.get(factionOffer.host)?.type!=='city_state'||factionOffer.host===entity.id||!['merchants','guards'].includes(factionOffer.kind)||factionOffer.escrow!==4||!Number.isInteger(factionOffer.remaining)||factionOffer.remaining<1||factionOffer.remaining>2||!Number.isInteger(factionOffer.lastAdvancedAt)||factionOffer.lastAdvancedAt<s.year*12+s.month-2||factionOffer.lastAdvancedAt>s.year*12+s.month||defenseOffer||tradeOffer))add('warning','invalid-local-faction-envoy',`${base}.npcPeerFactionOffer`,String(entity.id));
    if(entity.lastNpcFactionAt!==undefined&&(!Number.isInteger(entity.lastNpcFactionAt)||entity.lastNpcFactionAt>s.year*12+s.month))add('warning','invalid-local-faction-envoy-date',`${base}.lastNpcFactionAt`,String(entity.id));
@@ -192,7 +214,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(entity.lastTrade&&(!factionIds.has(entity.lastTrade.actor)||!Number.isInteger(entity.lastTrade.year)||!Number.isInteger(entity.lastTrade.month)||entity.lastTrade.month<1||entity.lastTrade.month>12||!Number.isInteger(entity.lastTrade.food)||entity.lastTrade.food<1||!Number.isInteger(entity.lastTrade.price)||entity.lastTrade.price<1))add('warning','invalid-local-trade',`${base}.lastTrade`,String(entity.id));
    if(entity.lastCivicBudget&&(!Number.isInteger(entity.lastCivicBudget.year)||!Number.isInteger(entity.lastCivicBudget.month)||entity.lastCivicBudget.month<1||entity.lastCivicBudget.month>12||['production','harvest','civilianNeed','guardNeed','tax','upkeep','storageCap','spoilage','foodShortfall','payShortfall'].some(key=>!Number.isInteger(entity.lastCivicBudget[key])||entity.lastCivicBudget[key]<0)))add('warning','invalid-local-civic-budget',`${base}.lastCivicBudget`,String(entity.id));
    if(entity.civicOfficers&&(['steward','captain'].some(role=>{
-      const officer=entity.civicOfficers[role],key=entity.procedural&&entity.id?.startsWith('generated:')?entity.id.slice('generated:'.length):entity.theater;
+      const officer=entity.civicOfficers[role],key=entity.id==='massilia'?'massilia':entity.procedural&&entity.id?.startsWith('generated:')?entity.id.slice('generated:'.length):entity.theater;
       return !officer||officer.id!==`local-officer:${key}:${role}`||!Array.isArray(officer.name)||officer.name.length!==2||officer.name.some(name=>typeof name!=='string'||!name.trim())||!Number.isInteger(officer.skill)||officer.skill<1||officer.skill>5||officer.fictional!==true;
    })||entity.civicOfficers.steward?.name?.[0]===entity.civicOfficers.captain?.name?.[0]))add('warning','invalid-local-civic-officers',`${base}.civicOfficers`,String(entity.id));
    if(entity.lastCivicBudget&&['stewardBenefit','captainBenefit'].some(key=>entity.lastCivicBudget[key]!=null&&(!Number.isInteger(entity.lastCivicBudget[key])||entity.lastCivicBudget[key]<0||entity.lastCivicBudget[key]>2)))add('warning','invalid-local-civic-budget',`${base}.lastCivicBudget`,String(entity.id));
@@ -228,7 +250,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
   if(generation&&(generation.nomadCount??0)!==generatedNomadCount)add('warning','invalid-generated-nomad-count','world.localGeneration',String(generatedNomadCount));
   if(generation&&(generation.wildernessCount??0)!==generatedWildernessCount)add('warning','invalid-generated-wilderness-count','world.localGeneration',String(generatedWildernessCount));
   for(const [viewer,records] of Object.entries(s.localDiscovery||{})){
-   if(!factionIds.has(viewer)||!records||typeof records!=='object'||Array.isArray(records)){add('warning','invalid-local-discovery',`localDiscovery.${viewer}`,'Invalid viewer or record list');continue}
+   if(!factionIds.has(viewer)&&!Object.hasOwn(FACTIONS,viewer)&&!(localById.has(viewer)&&autonomousCourtCanPlan(localById.get(viewer)))||!records||typeof records!=='object'||Array.isArray(records)){add('warning','invalid-local-discovery',`localDiscovery.${viewer}`,'Invalid viewer or record list');continue}
    for(const [id,record] of Object.entries(records)){const entity=s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===id);if(!localIds.has(id)||!Number.isInteger(record?.level)||record.level<1||record.level>5||!Number.isInteger(record?.year)||!Number.isInteger(record?.month)||record.month<1||record.month>12||typeof record.source!=='string'||entity?.type==='nomadic'&&(!record.seenTheater||!entity.seasonalRange?.some(camp=>camp.theater===record.seenTheater)))add('warning','invalid-local-discovery',`localDiscovery.${viewer}.${id}`,String(record?.level))}
   }
   if(!s.world?.characters)add('fatal','missing-characters','world.characters','Roman character registry is missing');
