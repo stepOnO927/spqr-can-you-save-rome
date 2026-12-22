@@ -1,9 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave} from '../engine.js';
+import {newGame,tick,upgradeSave,startExpedition,cancelExpedition} from '../engine.js';
 import {localEntity} from '../local-polities.js';
 import {advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdShipment,footholdQuote,footholdSupplyRoute,resupplyAiAtFoothold,stockFoothold} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
+
+test('standard AI chooses a legal depot for its strained army instead of map order', () => {
+  const state = newGame('senate');
+  state.difficulty = 'standard';
+  const date = state.year * 12 + state.month;
+  for (const id of ['massilia', 'bibracte']) localEntity(state, id).access.caesar = date + 24;
+  const gaul = state.armies.find(army => army.id === 'xiii');
+  const narbo = state.armies.find(army => army.id === 'viii');
+  gaul.region = 'gaul';
+  gaul.morale = 95;
+  narbo.morale = 0;
+  assert.equal(footholdQuote(state, 'bibracte', 'caesar').ok, true);
+  assert.equal(footholdQuote(state, 'massilia', 'caesar').ok, true);
+  assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'massilia', 'Bibracte appears first in map order, but the Narbonensis army needs the depot');
+});
 
 test('expert AI funds a legal depot where its strained field army needs it', () => {
   const state = newGame('senate');
@@ -23,15 +38,25 @@ test('expert AI funds a legal depot where its strained field army needs it', () 
 
   delete localEntity(state, 'massilia').access.caesar;
   assert.equal(footholdQuote(state, 'massilia', 'caesar').ok, false);
-  assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'narbo-martius');
+  assert.equal(footholdQuote(state, 'narbo-martius', 'caesar').ok, true);
+  assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'narbo-martius', 'use the owned colony for the strained army after Massilia closes');
 
-  gaul.morale = 30;
-  narbo.morale = 90;
-  state.month = 3;
-  state.factions.caesar.treasury = 100;
-  tick(state);
-  assert.equal(localEntity(state, 'bibracte').foothold?.project?.targetLevel, 1);
-  assert.equal(localEntity(state, 'massilia').foothold, undefined);
+  // Advance both deployments from the same closed Massilia corridor.
+  for(const [gallicMorale,narboMorale,target,other] of [
+    [90,20,'narbo-martius','bibracte'],
+    [30,90,'bibracte','narbo-martius']
+  ]){
+    const scenario=structuredClone(state);
+    scenario.armies.find(unit=>unit.id===gaul.id).morale=gallicMorale;
+    scenario.armies.find(unit=>unit.id===narbo.id).morale=narboMorale;
+    scenario.month=3;
+    scenario.factions.caesar.treasury=100;
+    assert.equal(chooseAiFoothold(scenario,'caesar')?.id,target);
+    tick(scenario);
+    assert.equal(localEntity(scenario,target).foothold?.project?.targetLevel,1);
+    assert.equal(localEntity(scenario,other).foothold,undefined);
+    assert.equal(localEntity(scenario,'massilia').foothold,undefined);
+  }
 });
 
 test('expert AI sends finite food toward the strained garrison and consumes it at the depot', () => {
@@ -64,6 +89,37 @@ test('expert AI sends finite food toward the strained garrison and consumes it a
   assert.equal(resupplyAiAtFoothold(state, 'caesar').ok, true);
   assert.equal(localEntity(state, 'bibracte').foothold.stockFood, 0);
   assert.equal(resupplyAiAtFoothold(state, 'caesar').ok, false);
+});
+
+test('an active AI expedition funds forward depot food before its arriving army can consume it',()=>{
+ const state=newGame('senate');state.wars=[];state.difficulty='expert';
+ const army=state.armies.find(unit=>unit.id==='xiii');
+ state.armies.find(unit=>unit.id==='viii').region='cisalpine';
+ const depot=localEntity(state,'massilia');
+ depot.access.caesar=state.year*12+state.month+20;
+ depot.foothold={owner:'caesar',level:1,stockFood:4,project:null,shipments:[]};
+ assert.equal(chooseAiFootholdShipment(state,'caesar'),null);
+ const route=['cisalpine','narbo','gaul'];
+ assert.equal(startExpedition(state,army.id,route,'caesar',{stagingStops:['narbo'],stagingAutoLoad:['narbo']}).ok,true);
+ const revoked=upgradeSave(structuredClone(state));
+ localEntity(revoked,'massilia').access.caesar=revoked.year*12+revoked.month;
+ assert.equal(chooseAiFootholdShipment(revoked,'caesar'),null,'an expired depot lease prevents advance cargo');
+ const cancelled=upgradeSave(structuredClone(state));
+ assert.equal(cancelExpedition(cancelled,army.id,'caesar').ok,true);
+ assert.equal(chooseAiFootholdShipment(cancelled,'caesar'),null,'a cancelled route does not justify advance cargo');
+ const food=state.factions.caesar.food,treasury=state.factions.caesar.treasury;
+ tick(state);
+ assert.equal(depot.foothold.stockFood,4);
+ assert.deepEqual(depot.foothold.shipments.map(shipment=>shipment.food),[4]);
+ assert.equal(state.factions.caesar.food<food,true);
+ assert.equal(state.factions.caesar.treasury<treasury,true);
+ tick(state);
+ assert.equal(depot.foothold.stockFood,8,'paid cargo reaches the depot before the army');
+ tick(state);
+ assert.equal(army.region,'narbo');
+ assert.equal(depot.foothold.stockFood,0,'the arriving army auto-loads the stored eight food');
+ assert.equal(army.expedition.status,'active');
+ assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 
 test('a normal AI campaign turn spends stocked depot food on its field army', () => {

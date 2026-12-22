@@ -200,11 +200,6 @@ export function militaryAccessStatus(state, actor, theaterId, reportedOwner) {
   if (!owner) return {allowed: true, basis: 'unconfirmed', owner: null};
   if (owner === actor) return {allowed: true, basis: 'own', owner};
   if (atWar(state, actor, owner)) return {allowed: true, basis: 'war', owner};
-  // A host may charter a specific frontier site to a city militia. At this
-  // theater resolution the charter admits the militia to that site's theater,
-  // but grants no title or onward passage through a different theater.
-  if (owner === target.owner && target.localEntities?.some(entity => activeWildernessCharter(state, entity, actor)))
-    return {allowed: true, basis: 'outpost_charter', owner};
   const treaty = activeAgreement(state, actor, owner, 'military_access');
   if (treaty) {
     const access = treaty.terms?.access;
@@ -216,7 +211,19 @@ export function militaryAccessStatus(state, actor, theaterId, reportedOwner) {
     }
   }
   if (subjectRelation(state, owner)?.terms.subject.suzerain === actor && subjectRelation(state, owner).terms.subject.militaryAccess === 'suzerain_into_subject') return {allowed: true, basis: 'suzerainty', owner};
+  // A charter only admits the city militia to its own frontier theater.
+  // A separate treaty or subject right takes precedence when one exists.
+  if (owner === target.owner && target.localEntities?.some(entity => activeWildernessCharter(state, entity, actor)))
+    return {allowed: true, basis: 'outpost_charter', owner};
   return {allowed: false, reason: 'peace', basis: 'closed', owner};
+}
+
+export function charterExitAllowed(state, actor, fromId, toId) {
+  const from = state.regions.find(region => region.id === fromId);
+  if (!from || militaryAccessStatus(state, actor, fromId, from.owner).basis !== 'outpost_charter') return true;
+  // A site charter permits the journey home, never transit to a third theater.
+  return state.regions.find(region => region.id === toId)?.localEntities
+    ?.some(entity => entity.id === actor && entity.type === 'city_state' && entity.controller === actor) === true;
 }
 
 export function activeWildernessCharter(state, entity, actor) {

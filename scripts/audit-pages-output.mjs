@@ -8,10 +8,14 @@ const manifest=path.join(root,'pages-output-manifest.txt');
 const publicDocs=new Set(['MAP_SOURCES.md','map-lab/SOURCES.md','assets/portraits/SOURCES.md']);
 const required=new Set([
  'index.html','map-lab/index.html','han/index.html',
+ 'forum.js','forum.css','dusk.js','roma-dusk.jpg','roma-ranks.jpg','han-front.js',
+ 'estates.js','estates-ui.js','estates.css','play-surface.js','play-surface.css',
+ 'living.js','living-ui.js','living-art.js','living.css','provinces.js','town-relief.js','rival-courts.js','field-replay.js','mandates.js',
+ 'local-court-visits.js','three-court-settlement.js','three-court-settlement-ui.js',
  'fonts.css','assets/fonts/LICENSE.html',
  'assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2'
 ]);
-const forbiddenDirectories=new Set(['.git','.github','node_modules','test','tests','tools','scripts','analytics-worker']);
+const forbiddenDirectories=new Set(['.git','.github','node_modules','test','tests','tools','scripts','analytics-worker','docs']);
 const files=[];
 
 function walk(directory){

@@ -7,7 +7,7 @@ try{
  p.on('pageerror',error=>errors.push(error.message));
  const snap=name=>p.screenshot({path:'first-command-'+name+'.png'});
  await p.goto((process.env.SPQR_TEST_URL||'http://127.0.0.1:5173')+'/?embedded=1');
- 
+
  const c=s=>p.locator(s).first().click(),act=id=>c('.lv-dialog [data-lv="'+id+'"]'),open=()=>c('.trail-enter')
  await c('#setup-language');await c('#quick-start')
  await snap('voymap')

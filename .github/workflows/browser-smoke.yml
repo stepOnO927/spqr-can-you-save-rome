@@ -121,6 +121,12 @@ jobs:
               node tools/procedural-portrait-smoke.mjs
               ;;
             2)
+              node tools/autonomous-local-scouts-smoke.mjs
+              node tools/local-court-contact-smoke.mjs
+              node tools/neighbor-introduction-smoke.mjs
+              node tools/refugee-discovery-smoke.mjs
+              node tools/local-guide-smoke.mjs
+              node tools/scholar-journey-smoke.mjs
               node tools/office-misdirection-privacy-smoke.mjs
               node tools/peace-changed-circumstances-smoke.mjs
               node tools/han-regional-administrator-smoke.mjs
@@ -188,6 +194,7 @@ jobs:
               node tools/roman-economy-forecast-smoke.mjs
               node tools/roman-rations-smoke.mjs
               node tools/market-smoke.mjs
+              node tools/merchant-route-discovery-smoke.mjs
               node tools/stone-construction-smoke.mjs
               node tools/han-smoke.mjs
               node tools/eastern-identity-smoke.mjs
@@ -199,6 +206,7 @@ jobs:
               node tools/roman-eastern-export-smoke.mjs
               node tools/han-supply-contract-smoke.mjs
               node tools/han-ruler-smoke.mjs
+              node tools/han-frontier-contact-smoke.mjs
               node tools/han-defeat-smoke.mjs
               node tools/han-field-smoke.mjs
               node tools/mailbox-smoke.mjs
@@ -207,11 +215,13 @@ jobs:
               node tools/gathering-presence-smoke.mjs
               node tools/gathering-delegate-smoke.mjs
               node tools/foreign-gathering-smoke.mjs
+              node tools/ai-social-gatherings-smoke.mjs
               node tools/atlas-mail-alert-smoke.mjs
               ;;
             3)
               node tools/onboarding-smoke.mjs
               node tools/territory-alert-smoke.mjs
+              node tools/four-court-territory-smoke.mjs
               node tools/roman-vacancy-smoke.mjs
               node tools/march-planner-smoke.mjs
               node scripts/imperium-sim.mjs > imperium-simulation.json
@@ -265,6 +275,7 @@ jobs:
               node tools/city-hinterland-smoke.mjs
               node tools/village-petition-smoke.mjs
               node tools/italian-towns-smoke.mjs
+              node tools/italian-theater-control-smoke.mjs
               node tools/nomadic-camp-smoke.mjs
               node tools/wilderness-smoke.mjs
               node tools/expedition-brief-smoke.mjs
@@ -308,6 +319,8 @@ jobs:
           node server.mjs > expedition-supply-server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
           timeout 240s node tools/expedition-brief-smoke.mjs
+          timeout 180s node tools/eastern-expedition-smoke.mjs
+          timeout 180s node tools/isolated-base-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -508,6 +521,7 @@ jobs:
           for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
           timeout 240s node tools/village-foothold-smoke.mjs
           timeout 240s node tools/city-hinterland-governance-smoke.mjs
+          timeout 240s node tools/sponsor-village-foothold-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -609,6 +623,29 @@ jobs:
             treaty-status-*-1920x1080.png
             treaty-status-server.log
 
+  territory-interaction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > theater-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 480s node tools/territory-interaction-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: theater-interaction-evidence
+          path: |
+            theater-*.png
+            theater-*.json
+            theater-server.log
+
   geographic-village:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -629,6 +666,148 @@ jobs:
         with:
           name: geographic-village-evidence
           path: geographic-village-server.log
+
+  generated-local-polities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > generated-local-polities-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/generated-local-polities-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generated-local-polities-evidence
+          path: generated-local-polities-server.log
+
+  local-leagues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > local-leagues-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/local-leagues-smoke.mjs
+          timeout 240s node tools/local-league-funded-defense-smoke.mjs
+          timeout 240s node tools/local-league-renewal-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-leagues-evidence
+          path: local-leagues-server.log
+
+  three-court-settlement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > three-court-settlement-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/three-court-settlement-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: three-court-settlement-evidence
+          path: three-court-settlement-server.log
+
+  utica-port:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > utica-port-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/utica-port-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: utica-port-evidence
+          path: utica-port-server.log
+
+  autonomous-peer-trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > autonomous-peer-trade-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/autonomous-peer-trade-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autonomous-peer-trade-evidence
+          path: autonomous-peer-trade-server.log
+
+  autonomous-peer-defense:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > autonomous-peer-defense-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/autonomous-peer-defense-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autonomous-peer-defense-evidence
+          path: autonomous-peer-defense-server.log
+
+  portrait-nine-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > portrait-nine-server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          timeout 240s node tools/born-portraits-nine-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portrait-nine-evidence
+          path: portrait-nine-server.log
 
   social-network:
     runs-on: ubuntu-latest

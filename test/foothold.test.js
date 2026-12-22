@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, tick, upgradeSave, region} from '../engine.js';
 import {localEntity, offerLocalContact, advanceLocalEntities, besiegeLocalEntity} from '../local-polities.js';
-import {footholdConnected, footholdQuote, footholdShipmentQuote, chooseAiFootholdMaterialOrder, startFoothold, stockFoothold, resupplyAtFoothold, advanceFootholds} from '../foothold.js';
+import {footholdConnected, footholdQuote, footholdShipmentQuote, footholdRationLoadQuote, loadArmyAtFoothold, chooseAiFootholdMaterialOrder, startFoothold, stockFoothold, resupplyAtFoothold, advanceFootholds} from '../foothold.js';
 import {startupDiagnostics} from '../inspector-diagnostics.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 
@@ -40,6 +40,17 @@ test('a negotiated port can become a funded camp with bounded stored food and re
   assert.ok(army.morale > morale);
   assert.equal(city.foothold.stockFood, 4);
   assert.equal(upgradeSave(JSON.parse(JSON.stringify(state))).regions.find(place => place.id === 'narbo').localEntities[0].foothold.stockFood, 4);
+  army.provisions = 1;
+  assert.equal(footholdRationLoadQuote(state, city.id, army.id, 'caesar').max, 4);
+  assert.equal(loadArmyAtFoothold(state, city.id, army.id, 5, 'caesar').reason, 'invalid_amount');
+  assert.equal(loadArmyAtFoothold(state, city.id, army.id, 1, 'senate').reason, 'unavailable');
+  assert.equal(city.foothold.stockFood, 4);
+  assert.equal(loadArmyAtFoothold(state, city.id, army.id, 4, 'caesar').ok, true);
+  assert.equal(army.provisions, 5);
+  assert.equal(city.foothold.stockFood, 0);
+  const loaded = upgradeSave(structuredClone(state));
+  assert.equal(loaded.armies.find(unit => unit.id === army.id).provisions, 5);
+  assert.equal(localEntity(loaded, city.id).foothold.stockFood, 0);
 });
 
 test('a blocked convoy delays and eventually loses its finite cargo', () => {

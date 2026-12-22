@@ -1,7 +1,10 @@
 import {visiblePersonalRelationships} from './character-ui.js?v=world-main-merge-1';
-import {visiblePersonName} from '../person-knowledge.js?v=world-main-merge-1';
+import {councilVisitResult,isCouncilInvite} from '../local-court-visits.js';
+import {gatheringActivityResult} from '../dynastic-social-occasions.js';
+import {visiblePersonName,isDeliveredReport} from '../person-knowledge.js?v=world-main-merge-1';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
+import {reportedDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 
 // Build the overview from the same viewer-filtered records as person dossiers.
@@ -19,8 +22,40 @@ export function visibleSocialLinks(state){
  return links.sort((a,b)=>a.kind===b.kind?(a.kind==='contact'?(b.year*12+b.month)-(a.year*12+a.month):b.trust-a.trust):a.kind==='own'?-1:1);
 }
 
+export function visiblePublicWorks(state){
+ const viewer=state.player;
+ return (state.world?.cursus?.proposals||[]).filter(row=>{
+  if(row.actor!==viewer||row.kind!=='public_works'||row.status!=='implemented'||row.workTeam?.venue!=='roma'||!row.completed)return false;
+  return [row.workTeam.sponsor?.id,row.workTeam.administrator?.id].every(id=>{
+   const p=state.world.characters[id];
+   return p?.faction===viewer&&!p.missing&&visiblePersonName(state,viewer,id);
+  });
+ }).map(row=>({
+  from:row.workTeam.sponsor.id,to:row.workTeam.administrator.id,venue:row.workTeam.venue,
+  month:row.completed.month,year:row.completed.year
+ })).reverse();
+}
+
 export function visiblePoliticalLinks(state){
  return knownTreatyDocuments(state,state.player).filter(paper=>paper.parties?.includes(state.player)&&paper.parties.length>=2).map(paper=>({id:paper.id,kind:paper.kind,type:paper.type,parties:[...paper.parties],year:paper.year,month:paper.month}));
+}
+
+// A foreign tie is only a dated report in the viewer's own knowledge ledger.
+export function visibleForeignPoliticalLinks(state){
+ return reportedDiplomacy(state,state.player).filter(report=>!report.participantCopy&&['war','alliance','coalition','agreement','organization'].includes(report.kind)&&['active','ended'].includes(report.status)&&report.parties.length>=2&&!report.parties.includes(state.player)&&report.parties.every(id=>!!FACTIONS[id])&&Number.isInteger(report.year)&&Number.isInteger(report.month)&&isDeliveredReport(state,report)).map(report=>({id:report.id,kind:report.kind,type:report.type,parties:[...report.parties],status:report.status,year:report.year,month:report.month})).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month)||String(a.id).localeCompare(String(b.id)));
+}
+
+export function visibleContactExperiences(state){
+ const viewer=state.player;
+ const recorded=value=>Number.isFinite(value)?Math.max(0,Math.min(100,Math.round(value))):null;
+ return (state.world?.cursus?.contacts||[]).filter(contact=>contact.actor===viewer&&contact.status==='open'&&visiblePersonName(state,viewer,contact.id)).map(contact=>{
+  const relationship=contact.relationship||{},metrics={
+   familiarity:recorded(relationship.familiarity),trust:recorded(relationship.trust??contact.trust),respect:recorded(relationship.respect),
+   rivalry:recorded(relationship.rivalry),professional:recorded(relationship.professional),alignment:recorded(relationship.alignment),
+   obligation:recorded(relationship.obligation),familyObligation:recorded(relationship.familyObligation),sympathy:recorded(relationship.diplomaticSympathy),strain:recorded(relationship.grievances)
+  };
+  return {id:contact.id,target:contact.target,metrics,sympathy:metrics.sympathy??0,strain:metrics.strain??0};
+ }).filter(row=>Object.values(row.metrics).some(value=>value!==null));
 }
 
 // Only invitations received by this court can appear on its social calendar.
@@ -30,14 +65,24 @@ export function visibleGatherings(state){
  const letters=new Map((state.mail?.messages||[]).filter(m=>m.recipient===state.player&&m.delivery==='received').map(m=>[m.id,m]));
  return (state.mail?.events||[]).filter(e=>e.id===`invitation:${e.letterId}`&&['scheduled','held','missed'].includes(e.status)&&Number.isInteger(e.date)&&state.regions?.some(r=>r.id===e.venue)&&letters.has(e.letterId)).map(e=>{
   const letter=letters.get(e.letterId),year=Math.floor((e.date-1)/12),month=e.date-year*12;
-  const announced=Array.isArray(letter.context?.courtGuests)?letter.context.courtGuests:[];
+  const announced=!e.privateMeeting&&Array.isArray(letter.context?.courtGuests)?letter.context.courtGuests:[];
+  const heldPublic=e.status==='held'&&!e.privateMeeting;
+  const seat=isCouncilInvite(letter)&&state.regions.find(r=>r.id===e.venue)?.localEntities?.find(site=>site.id===letter.senderFaction);
   const courtGuests=announced.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name],attended:e.status==='held'&&(e.attendedCourtGuests||[]).includes(row.id)}));
-  return {id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,courtGuests};
+  return {id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,gatheringKind:e.gatheringKind||letter.context?.gatheringKind||null,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,introducedFamilyGuests:Array.isArray(e.introducedFamilyGuests)?[...e.introducedFamilyGuests]:[],introducedOfficialId:e.status==='held'&&e.introducedOfficialId===letter.context?.appointeeId?e.introducedOfficialId:null,
+   ...(seat?{localHost:letter.senderName,localVenue:letter.context.seatName,coordinates:[...seat.coordinates],councilChoice:e.councilChoice}:{}),
+   completedFamilyOccasion:e.status==='held'&&e.completedFamilyOccasion===letter.context?.gatheringKind?e.completedFamilyOccasion:null,
+   completedProvincialVisit:e.status==='held'&&letter.context?.gatheringKind==='provincial_visit'&&e.completedProvincialVisit===true,
+   militaryCeremonyHeld:heldPublic&&letter.context?.gatheringKind==='military_ceremony'?e.militaryCeremonyHeld:undefined,
+   festivalHeld:heldPublic&&letter.context?.gatheringKind==='religious_festival'?e.festivalHeld:undefined,
+   tradeDiscussionHeld:heldPublic&&letter.context?.gatheringKind==='merchant_audience'?e.tradeDiscussionHeld:undefined,
+   honoreeName:letter.context?.gatheringKind==='funeral'&&Array.isArray(letter.context.honoreeName)?[...letter.context.honoreeName]:null,courtGuests};
  }).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month));
 }
 
 export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVenue}){
  const zh=language==='zh',links=visibleSocialLinks(state),name=id=>visiblePersonName(state,state.player,id)?.[zh?1:0]||(zh?'姓名未记录':'Unrecorded name');
+ const projects=visiblePublicWorks(state);
  root.replaceChildren();
  const note=document.createElement('p');note.className='battle-note';note.textContent=zh?'本方人物间显示内部记录的信任；跨国连线只显示已送达的个人会面，不代表外国人物现在的立场。':'Own-court links show recorded trust. Foreign links show only delivered personal meetings, not a foreign person’s current stance.';root.append(note);
  for(const [kind,title,empty] of [['own',zh?'本方人物关系':'OWN COURT RELATIONSHIPS',zh?'暂无可见的本方个人关系。':'No own-court relationships are visible.'],['contact',zh?'跨国个人联系':'INTERNATIONAL PERSONAL CONTACTS',zh?'暂无已送达的跨国会面记录。':'No delivered international meetings are recorded.']]){
@@ -49,15 +94,45 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
    from.type=to.type='button';from.className=to.className='identity-focus-map';from.textContent=name(link.from);to.textContent=name(link.to);
    from.onclick=()=>onPerson(link.from);to.onclick=()=>onPerson(link.to);
    p.append(from,document.createTextNode(' ↔ '),to,document.createTextNode(kind==='own'?(zh?` · 内部信任 ${link.trust}`:` · recorded trust ${link.trust}`):(zh?` · 会面 ${link.month}/${campaignYear(link.year)} · 联系加成 ${link.credit}/10`:` · met ${link.month}/${campaignYear(link.year)} · contact credit ${link.credit}/10`)));
+   if(kind==='own'){
+    const project=projects.find(item=>(item.from===link.from&&item.to===link.to)||(item.to===link.from&&item.from===link.to));
+    if(project){
+     const cooperation=state.world.personalRelations[[link.from,link.to].sort().join(':')]?.professional||0;
+     const site=document.createElement('button');
+     site.type='button';site.className='identity-focus-map public-works-venue';
+     site.textContent=(zh?'罗马公共工程':'Public works in Rome')+' · '+campaignDate(project.month,project.year,language);
+     site.onclick=()=>onVenue?.(project.venue);
+     p.append(document.createTextNode(zh?` · 专业合作 ${cooperation} · `:` · professional cooperation ${cooperation} · `),site);
+    }
+   }
    section.append(p);
   }
   root.append(section);
  }
+ const experiences=visibleContactExperiences(state);
+ if(experiences.length){
+  const section=document.createElement('section');section.className='help-list social-network-group';
+  const heading=document.createElement('strong');heading.textContent=zh?'有记录的跨国交往':'RECORDED FOREIGN CONTACT EXPERIENCES';section.append(heading);
+  const explanation=document.createElement('p');explanation.textContent=zh?'这是本方留存的联系档案，来自已建立的接触、回信、会面和失约；可能过时，不代表对方当前的秘密想法。':'This is our recorded contact profile from established contact, replies, meetings and missed promises. It may be stale and does not reveal the other court’s present private thoughts.';section.append(explanation);
+  const dimensions=[['familiarity','familiarity','熟悉度'],['trust','trust','信任'],['respect','respect','尊重'],['rivalry','rivalry','竞争'],['professional','professional cooperation','专业合作'],['alignment','political alignment','政治立场'],['obligation','personal obligation','个人义务'],['familyObligation','family obligation','家族义务'],['sympathy','diplomatic sympathy','外交好感'],['strain','missed-promise strain','失约压力']];
+  for(const row of experiences){
+   const line=document.createElement('p'),button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=name(row.id);button.onclick=()=>onPerson(row.id);
+   line.append(button,document.createTextNode(dimensions.filter(([key])=>row.metrics[key]!==null).map(([key,en,cn])=>` · ${zh?cn:en} ${row.metrics[key]}`).join('')));section.append(line);
+  }
+  root.append(section);
+ }
  const political=document.createElement('section');political.className='help-list social-network-group';const politicalHeading=document.createElement('strong');politicalHeading.textContent=zh?'本方持有的政治协定':'POLITICAL COMMITMENTS HELD BY YOUR COURT';political.append(politicalHeading);
- const commitments=visiblePoliticalLinks(state),types={alliance:['Alliance','同盟'],coalition:['Coalition','联盟'],trade:['Trade agreement','贸易条约'],non_aggression:['Non-aggression agreement','互不侵犯条约'],military_access:['Military access','军事通行'],protectorate:['Protectorate','保护关系'],client_kingdom:['Client kingdom','附属王国'],puppet_government:['Puppet court charter','傀儡宫廷特许状']};
+ const commitments=visiblePoliticalLinks(state),types={war:['War','战争'],alliance:['Alliance','同盟'],coalition:['Coalition','联盟'],commercial:['Commercial league','商业联盟'],cultural:['Cultural league','文化联盟'],organization:['Organization','组织'],trade:['Trade agreement','贸易条约'],non_aggression:['Non-aggression agreement','互不侵犯条约'],military_access:['Military access','军事通行'],protectorate:['Protectorate','保护关系'],client_kingdom:['Client kingdom','附属王国'],puppet_government:['Puppet court charter','傀儡宫廷特许状']};
  if(!commitments.length){const p=document.createElement('p');p.textContent=zh?'暂无本方持有的有效政治协定副本。':'No active political commitment is held by your court.';political.append(p)}
  for(const paper of commitments){const p=document.createElement('p'),label=types[paper.type]||types[paper.kind]||[paper.type||paper.kind,paper.type||paper.kind];p.append(document.createTextNode((zh?label[1]:label[0])+' · '));for(const [index,id] of paper.parties.entries()){if(index)p.append(document.createTextNode(' ↔ '));const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=FACTIONS[id]?.short?.[zh?1:0]||id;button.onclick=()=>onFaction(id);p.append(button)}if(Number.isInteger(paper.year)&&Number.isInteger(paper.month))p.append(document.createTextNode(` · ${paper.month}/${campaignYear(paper.year)}`));political.append(p)}
  root.append(political);
+
+ const foreign=document.createElement('section');foreign.className='help-list social-network-group';const foreignHeading=document.createElement('strong');foreignHeading.textContent=zh?'已报告的外国政治关系':'REPORTED FOREIGN POLITICAL TIES';foreign.append(foreignHeading);
+ const caution=document.createElement('p');caution.textContent=zh?'以下仅为本方收到报告时的情况，可能已经变化；未报告的关系仍未知。':'These are dated reports held by our court, not proof of current foreign commitments. Unreported ties remain unknown.';foreign.append(caution);
+ const reported=visibleForeignPoliticalLinks(state);
+ if(!reported.length){const p=document.createElement('p');p.textContent=zh?'暂无第三方政治关系报告。':'No third-party political ties have been reported.';foreign.append(p)}
+ for(const link of reported){const p=document.createElement('p'),label=types[link.type]||types[link.kind]||[link.type||link.kind,link.type||link.kind];p.append(document.createTextNode(`${label[zh?1:0]} · ${link.status==='active'?(zh?'报告为有效':'reported active'):(zh?'报告已结束':'reported ended')} · ${link.month}/${campaignYear(link.year)} · `));for(const [index,id] of link.parties.entries()){if(index)p.append(document.createTextNode(' ↔ '));const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=FACTIONS[id].short[zh?1:0];button.onclick=()=>onFaction(id);p.append(button)}foreign.append(p)}
+ root.append(foreign);
 
  const calendar=document.createElement('section');calendar.className='help-list social-network-group social-calendar';const calendarHeading=document.createElement('strong');calendarHeading.textContent=zh?'聚会日程与记录':'GATHERING CALENDAR';calendar.append(calendarHeading);
  const gatherings=visibleGatherings(state);
@@ -65,12 +140,20 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
  for(const event of gatherings){
   const article=document.createElement('article');article.className='social-gathering';article.dataset.gathering=event.id;
   const place=state.regions.find(r=>r.id===event.venue),person=id=>{const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=name(id);button.onclick=()=>onPerson(id);return button};
-  const heading=document.createElement('p');heading.append(document.createTextNode(`${campaignDate(event.month,event.year,language)} · ${zh?({scheduled:'已安排',held:'已举行',missed:'未能举行'})[event.status]:({scheduled:'Scheduled',held:'Held',missed:'Missed'})[event.status]} · `));const venue=document.createElement('button');venue.type='button';venue.className='identity-focus-map';venue.textContent=place?.name?.[zh?1:0]||event.venue;venue.onclick=()=>onVenue?.(event.venue);heading.append(venue);article.append(heading);
+  const heading=document.createElement('p');heading.append(document.createTextNode(`${campaignDate(event.month,event.year,language)} · ${zh?({scheduled:'已安排',held:'已举行',missed:'未能举行'})[event.status]:({scheduled:'Scheduled',held:'Held',missed:'Missed'})[event.status]} · `));const venue=document.createElement('button');venue.type='button';venue.className='identity-focus-map';venue.textContent=event.localVenue?.[zh?1:0]||place?.name?.[zh?1:0]||event.venue;venue.onclick=()=>onVenue?.(event.venue);heading.append(venue);article.append(heading);
   const reason=document.createElement('p');reason.textContent=(zh?'缘由：':'Reason: ')+(event.reason?.[zh?1:0]|| (zh?'邀请':'Invitation'));article.append(reason);
-  const attendees=document.createElement('p');attendees.append(document.createTextNode(zh?'主人：':'Host: '),person(event.hostId),document.createTextNode(zh?' · 受邀者：':' · Invited: '),person(event.guestId));if(event.representative&&event.participantId!==event.guestId)attendees.append(document.createTextNode(zh?' · 代表：':' · Delegate: '),person(event.participantId));article.append(attendees);
-  if(event.courtGuests.length){const guests=document.createElement('p');guests.append(document.createTextNode(zh?'其他具名宾客：':'Other named guests: '));for(const [index,row] of event.courtGuests.entries()){if(index)guests.append(document.createTextNode(zh?'、':', '));guests.append(document.createTextNode(row.name[zh?1:0]));if(event.status!=='scheduled')guests.append(document.createTextNode(row.attended?(zh?'（到场）':' (attended)'):(zh?'（未到场）':' (absent)')))}article.append(guests)}
+  const attendees=document.createElement('p');attendees.append(document.createTextNode(zh?'主人：':'Host: '),event.localHost?document.createTextNode(event.localHost[zh?1:0]):person(event.hostId),document.createTextNode(zh?' · 受邀者：':' · Invited: '),person(event.guestId));if(event.representative&&event.participantId!==event.guestId)attendees.append(document.createTextNode(zh?' · 代表：':' · Delegate: '),person(event.participantId));article.append(attendees);
+  if(event.courtGuests.length){const guests=document.createElement('p');guests.append(document.createTextNode(zh?'其他具名宾客：':'Other named guests: '));for(const [index,row] of event.courtGuests.entries()){if(index)guests.append(document.createTextNode(zh?'、':', '));guests.append(document.createTextNode(row.name[zh?1:0]));if(event.status!=='scheduled')guests.append(document.createTextNode(row.attended?(zh?'（到场）':' (attended)'):(zh?'（未到场）':' (absent)')));if(event.introducedFamilyGuests.includes(row.id))guests.append(document.createTextNode(zh?'（已引见亲属）':' (introduced relative)'));if(event.introducedOfficialId===row.id)guests.append(document.createTextNode(zh?'（已引见官员）':' (introduced official)'))}article.append(guests)}
   const mode=document.createElement('p');mode.textContent=event.privateMeeting?(zh?'活动：私下会谈':'Activity: private conversation'):event.activity?(zh?'活动：':'Activity: ')+(event.activity[zh?1:0]||''):event.representative?(zh?'活动：代表出席与会面':'Activity: delegated attendance and meeting'):(zh?'活动：亲自出席与会面':'Activity: personal attendance and meeting');article.append(mode);
-  if(event.status==='scheduled'){const travel=document.createElement('p');travel.textContent=zh?'出行要求：人物须在约定月份抵达该战区，且未失联、生病、旅行或随军行军；接受邀请不会自动移动人物。':'Travel: participants must reach this theater by the appointed month and be available; accepting does not move anyone automatically.';article.append(travel)}
+  if(event.completedFamilyOccasion){const result=document.createElement('p');result.textContent=event.completedFamilyOccasion==='wedding'?(zh?'婚礼致贺已举行。':'Wedding greetings took place.'):(zh?`为${event.honoreeName?.[1]||'逝者'}举行悼念。`:`A memorial for ${event.honoreeName?.[0]||'the deceased'} was held.`);article.append(result)}
+  if(event.completedProvincialVisit){const result=document.createElement('p');result.textContent=zh?'与任职的地方行政官共同巡视已完成。':'The visit with the appointed theater administrator took place.';article.append(result)}
+  const outcome=councilVisitResult(event)||gatheringActivityResult(event);
+  if(outcome){
+   const result=document.createElement('p');
+   result.textContent=outcome[zh?1:0];
+   article.append(result);
+  }
+  if(event.status==='scheduled'){const travel=document.createElement('p');travel.textContent=event.localHost?(zh?'已安排旅程。来宾须在约定月份身处当地且能出席。':'Travel arranged. The visitor must be present and available in the appointed month.'):zh?'出行要求：人物须在约定月份抵达该战区，且未失联、生病、旅行或随军行军；接受邀请不会自动移动人物。':'Travel: participants must reach this theater by the appointed month and be available; accepting does not move anyone automatically.';article.append(travel)}
   calendar.append(article);
  }
  root.append(calendar);

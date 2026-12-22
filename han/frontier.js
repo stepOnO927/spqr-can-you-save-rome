@@ -27,7 +27,16 @@ export function access(s,a,b){if(!b||a===b)return true;if(atWar(s,a,b))return fa
  return relation(s,a,b)>=40}
 
 // ---------- intelligence & fog of war ----------
-export function initIntel(s){s.intel={};for(const f of Object.keys(s.factions))s.intel[f]={};observe(s)}
+const rulerReport=(s,owner)=>{const ruler=s.rulers?.[owner];return ruler?{personId:ruler.personId,name:[...ruler.name],title:[...ruler.title],record:ruler.record,portraitSeed:ruler.portraitSeed}:null};
+export function initIntel(s){
+ s.intel={};for(const f of Object.keys(s.factions))s.intel[f]={};
+ // A border court can be named at the opening without revealing its troops.
+ for(const f of Object.keys(s.factions))for(const r of s.regions){
+  if(r.owner===f||!s.regions.some(own=>own.owner===f&&neighbours(own.id).includes(r.id)))continue;
+  s.intel[f][r.id]={month:monthIndex(s),owner:r.owner,armies:[],leader:r.id===r.owner?rulerReport(s,r.owner):null};
+ }
+ observe(s)
+}
 export function observe(s){
  const m=monthIndex(s);
  for(const f of Object.keys(s.factions)){
@@ -37,7 +46,7 @@ export function observe(s){
   for(const a of s.armies)if(a.owner===f&&a.men>0){seen.add(a.region);const recon=templateStats(a.template).recon;if(recon>0.2)for(const n of neighbours(a.region))seen.add(n)}
   // the Protectorate watches oases that stand with Han
   if(f==='han')for(const o of OASIS)if((s.protectorate.oasis[o]?.han||0)>=60)for(const r of s.regions.filter(x=>x.owner===o))seen.add(r.id);
-  for(const id of seen){const r=s.regions.find(x=>x.id===id);intel[id]={month:m,owner:r.owner,armies:s.armies.filter(a=>a.region===id&&a.men>0).map(a=>({owner:a.owner,men:Math.round(a.men/500)*500}))}}
+  for(const id of seen){const r=s.regions.find(x=>x.id===id);intel[id]={month:m,owner:r.owner,armies:s.armies.filter(a=>a.region===id&&a.men>0).map(a=>({owner:a.owner,men:Math.round(a.men/500)*500})),leader:r.id===r.owner?rulerReport(s,r.owner):null}}
  }
 }
 const fortWatch=(s,r)=>r.fort>=2||r.frontier||r.kind==='capital';
@@ -66,7 +75,7 @@ export function protectorateAction(s,oasis,action,{owner='han'}={}){
  const protector=s.court.offices.duhu&&s.persons[s.court.offices.duhu]?.alive?s.persons[s.court.offices.duhu]:null;
  const before=st.han;a.effect(st);st.han+=protector?Math.round((protector.competence||50)/25):-2;
  st.han=clamp(st.han);st.autonomy=clamp(st.autonomy);st.concern=clamp(st.concern);
- log(s,[a.name[0]+' — %REGION%.',a.name[1]+'——%REGION%。'],{region:s.regions.find(r=>r.owner===oasis)?.id,kind:'frontier'});
+ log(s,[a.name[0]+' — %REGION%.',a.name[1]+'——%REGION%。'],{region:s.regions.find(r=>r.owner===oasis)?.id,faction:owner,kind:'frontier'});
  return {ok:true,change:st.han-before};
 }
 // An oasis ruler decides on his own each month.
@@ -128,7 +137,7 @@ export function decideProposal(s,p){
  const score=proposalScore(s,p);p.score=score;
  if(score>=20){acceptProposal(s,p);return true}
  p.status='rejected';shiftRelation(s,p.from,p.to,-2);
- log(s,['%FACTION% declines the proposal ('+TREATY_TYPES[p.type][0]+').','%FACTION%拒绝提议（'+TREATY_TYPES[p.type][1]+'）。'],{faction:p.to,kind:'diplomacy'});return false;
+ log(s,['%FACTION% declines the proposal ('+TREATY_TYPES[p.type][0]+').','%FACTION%拒绝提议（'+TREATY_TYPES[p.type][1]+'）。'],{faction:p.to,parties:[p.from,p.to],kind:'diplomacy'});return false;
 }
 export function acceptProposal(s,p){
  if(p.status!=='pending')return {ok:false,reason:'unavailable'};
@@ -140,7 +149,7 @@ export function acceptProposal(s,p){
  shiftRelation(s,p.from,p.to,p.type==='marriage'?20:10);
  if(OASIS.includes(p.to)&&['han'].includes(p.from)){const st=s.protectorate.oasis[p.to];st.han=clamp(st.han+8)}
  if(OASIS.includes(p.from)&&p.to==='han'){const st=s.protectorate.oasis[p.from];st.han=clamp(st.han+10)}
- log(s,['%FACTION% accepts: '+TREATY_TYPES[p.type][0]+'.','%FACTION%接受：'+TREATY_TYPES[p.type][1]+'。'],{faction:p.to,kind:'diplomacy'});
+ log(s,['%FACTION% accepts: '+TREATY_TYPES[p.type][0]+'.','%FACTION%接受：'+TREATY_TYPES[p.type][1]+'。'],{faction:p.to,parties:[p.from,p.to],kind:'diplomacy'});
  return {ok:true};
 }
 export function answerProposal(s,id,accept){if(s.finalized)return {ok:false,reason:'finalized'};const p=s.proposals.find(x=>x.id===id&&x.status==='pending'&&x.to===s.player);if(!p)return {ok:false};if(accept)return acceptProposal(s,p);p.status='rejected';shiftRelation(s,p.from,p.to,-3);return {ok:true}}

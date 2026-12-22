@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,sendInquiry,inquiryCost,upgradeSave,diplomacy,isWar,answerPeaceOffer,previewMarch,forecastEconomy} from '../engine.js?v=world-main-merge-1';
 import {peaceOfferRegions,makePeaceTerms,peaceConcessionCredit,canSettlePeaceTerms,peaceTermsText,applyPeaceTransfer} from '../peace-terms.js?v=world-main-merge-1';
-import {syncPeaceLetters,receivedMail} from '../epistulae.js?v=world-main-merge-1';
+import {syncPeaceLetters,receivedMail,advanceMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {addReport} from '../character-system.js?v=world-main-merge-1';
 
 function setup(seed=1000003){
@@ -42,6 +42,38 @@ test('a bilateral peace transfer leaves a third party legal claim intact',()=>{
  assert.equal(applyPeaceTransfer(s,letter),r);
  assert.equal(r.owner,'parthia');assert.equal(r.legalSovereign,'senate');assert.equal(r.administrativeStatus,'disputed');
  assert.equal(letter.peaceTransfer.titleTransferred,false);assert.equal(r.titleTreaty,undefined);
+ assert.equal(s.world.territorialClaimNotices.length,1);
+ assert.equal(s.world.territorialControlSettlements[0].claimant,'senate');
+});
+test('a third-party claimant learns by courier, protests, and the controller can restore control',()=>{
+ const s=newGame('senate'),r=s.regions.find(r=>r.id==='syria');r.owner='egypt';r.legalSovereign='senate';
+ assert.equal(applyPeaceTransfer(s,{peaceTerms:{region:'syria',from:'egypt',to:'parthia'}}),r);
+ const claim=s.world.territorialClaimNotices[0];advanceMail(s);
+ const notice=s.mail.messages.find(m=>m.id===claim.noticeMailId);assert.equal(notice.delivery,'traveling');
+ assert.equal(receivedMail(s).some(m=>m.id===notice.id),false);
+ notice.courierRisk=0;
+ const arrive=notice.arrival;s.year=Math.floor((arrive-1)/12);s.month=arrive-s.year*12;advanceMail(s);
+ assert.equal(claim.status,'notified');assert.equal(receivedMail(s).some(m=>m.id===notice.id),true);
+ assert.ok(replyToLetter(s,notice.id,'claim_protest',{}).ok);
+ assert.equal(claim.status,'protested');assert.equal(r.legalSovereign,'senate');
+ const protest=s.mail.messages.find(m=>m.id===claim.protestMailId);assert.equal(protest.delivery,'traveling');
+ s.player='parthia';protest.courierRisk=0;
+ const protestArrival=protest.arrival;s.year=Math.floor((protestArrival-1)/12);s.month=protestArrival-s.year*12;advanceMail(s);
+ assert.equal(claim.protestReceived.month,s.month);
+ assert.ok(replyToLetter(s,protest.id,'claim_restore',{}).ok);
+ assert.equal(r.owner,'senate');assert.equal(r.legalSovereign,'senate');assert.equal(r.administrativeStatus,'integrated');
+ assert.equal(claim.status,'restored');assert.equal(s.world.territorialControlSettlements.at(-1).kind,'claim_restoration');
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));assert.equal(loaded.world.territorialClaimNotices[0].status,'restored');
+});
+test('AI courts independently contest a third-party claim; a lost notice produces no reaction',()=>{
+ const make=()=>{const s=newGame('caesar'),r=s.regions.find(x=>x.id==='syria');r.owner='egypt';r.legalSovereign='senate';applyPeaceTransfer(s,{peaceTerms:{region:'syria',from:'egypt',to:'parthia'}});advanceMail(s);return s};
+ const advanceTo=(s,mail)=>{const date=mail.arrival;s.year=Math.floor((date-1)/12);s.month=date-s.year*12;advanceMail(s)};
+ const lost=make(),lostClaim=lost.world.territorialClaimNotices[0],lostMail=lost.mail.messages.find(m=>m.id===lostClaim.noticeMailId);lostMail.courierRisk=1;advanceTo(lost,lostMail);
+ assert.equal(lostMail.delivery,'lost');assert.equal(lostClaim.status,'pending');assert.equal(lostClaim.protestMailId,null);
+ const s=make(),claim=s.world.territorialClaimNotices[0],notice=s.mail.messages.find(m=>m.id===claim.noticeMailId);notice.courierRisk=0;advanceTo(s,notice);
+ assert.equal(claim.status,'protested');assert.ok(claim.protestMailId);assert.equal(s.regions.find(r=>r.id==='syria').legalSovereign,'senate');
+ const protest=s.mail.messages.find(m=>m.id===claim.protestMailId);protest.courierRisk=0;advanceTo(s,protest);
+ assert.equal(claim.status,'rejected');assert.equal(claim.protestReceived.month,s.month);assert.equal(s.regions.find(r=>r.id==='syria').owner,'parthia');
 });
 test('recipient assessment does not inspect undisclosed foreign ownership or forces',()=>{
  const s=setup(),letter=offer(s),copy=structuredClone(s),other=copy.inquiries[0];

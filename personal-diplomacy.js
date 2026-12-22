@@ -1,5 +1,7 @@
 import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
-import {observeArrival} from './control-intelligence.js?v=world-main-merge-1';
+import {ROUTES} from './data.js?v=world-main-merge-1';
+import {observeBorderControl,observePersonalArrival} from './control-intelligence.js?v=world-main-merge-1';
+import {specialistRoles} from './civilization.js';
 import {initializeWorld, CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 import {personTravelRoute} from './person-travel-route.js';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
@@ -7,6 +9,7 @@ import {addReport,reportedHealthSubjects,reportedPersonName,apparentAgeRange} fr
 import {officeOf} from './office-system.js?v=world-main-merge-1';
 import {fictionalPortraitKey,portraitSeedFor,portraitStation} from './portrait-registry.js?v=world-main-merge-1';
 import {isCompletedMeeting,isDeliveredReport,storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
+import {personalGrievance} from './social-obligations.js';
 
 const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 // A commander in transit has not arrived in a theater where an audience can occur.
@@ -42,14 +45,32 @@ export function personalDiplomaticCredit(s,actor,target){
 }
 
 // Civilian journeys use the campaign theater graph, not precise historical roads.
-export function previewPersonTravel(s,id,destination,{purpose='civilian'}={}){
- initializeWorld(s);const c=s.world.characters[id],owner=s.player;
- if(!['civilian','diplomatic'].includes(purpose))return {ok:false,reason:'purpose'};
- if(!c||c.faction!==owner||!c.alive||c.missing||!c.location||c.travel||officeOf(s,owner,id)||['seriously_ill','dying','deceased'].includes(c.health)||s.armies.some(a=>a.characterId===id)||s.markets?.shipments?.some(x=>x.merchantId===id&&['traveling','blocked'].includes(x.status)))return {ok:false,reason:'unavailable'};
+export function previewPersonTravel(s,id,destination,{purpose='civilian',actor=s.player}={}){
+ initializeWorld(s);const c=s.world.characters[id],owner=actor;
+ if(!['civilian','diplomatic','scholarly'].includes(purpose))return {ok:false,reason:'purpose'};
+ if(!s.factions[owner]||!c||c.faction!==owner||!c.alive||c.missing||!c.location||c.travel||officeOf(s,owner,id)||['seriously_ill','dying','deceased'].includes(c.health)||s.armies.some(a=>a.characterId===id)||s.markets?.shipments?.some(x=>x.merchantId===id&&['traveling','blocked'].includes(x.status)))return {ok:false,reason:'unavailable'};
+ if(purpose==='scholarly'&&!specialistRoles(s,id).includes('scholar'))return {ok:false,reason:'scholar'};
  if(c.location===destination||!s.regions.some(r=>r.id===destination))return {ok:false,reason:'destination'};
- const route=personTravelRoute(s,c,owner,destination,purpose);if(!route)return {ok:false,reason:'route'};if(s.factions[owner].treasury<route.cost)return {ok:false,reason:'treasury'};return {ok:true,...route,purpose};
+ const route=personTravelRoute(s,c,owner,destination,purpose==='scholarly'?'civilian':purpose);if(!route)return {ok:false,reason:'route'};
+ const cost=route.cost+(purpose==='scholarly'?6:0),months=route.months+(purpose==='scholarly'?2:0);
+ if(s.factions[owner].treasury<cost)return {ok:false,reason:'treasury'};return {ok:true,...route,cost,months,purpose};
 }
-export function startPersonTravel(s,id,destination,{purpose='civilian'}={}){const p=previewPersonTravel(s,id,destination,{purpose});if(!p.ok)return p;s.factions[s.player].treasury-=p.cost;s.world.characters[id].travel={destination,legs:p.legs,remaining:p.legs[0].months,purpose};return p}
+export function startPersonTravel(s,id,destination,{purpose='civilian',actor=s.player}={}){const p=previewPersonTravel(s,id,destination,{purpose,actor});if(!p.ok)return p;s.factions[actor].treasury-=p.cost;s.world.characters[id].travel={destination,legs:p.legs,remaining:p.legs[0].months,purpose,...(purpose==='scholarly'?{studyRemaining:2}:{})};return p}
+export function validScholarlyJourneys(s){
+ const regions=new Set(s.regions?.map(region=>region.id));
+ for(const person of Object.values(s.world?.characters||{})){
+  const journey=person?.travel;if(journey?.purpose!=='scholarly'&&journey?.studyRemaining===undefined)continue;
+  if(journey?.purpose!=='scholarly'||!regions.has(journey.destination)||!regions.has(person.location)||!Array.isArray(journey.legs)||journey.legs.length>regions.size||!Number.isInteger(journey.studyRemaining)||journey.studyRemaining<1||journey.studyRemaining>2||!Number.isInteger(journey.remaining)||journey.remaining<0||journey.remaining>5)return false;
+  if(journey.legs.length===0&&journey.remaining!==0||journey.legs.length>0&&journey.remaining<1)return false;
+  let from=person.location;
+  for(const leg of journey.legs){
+   if(!regions.has(leg?.to)||!Number.isInteger(leg.months)||leg.months<1||leg.months>5||typeof leg.sea!=='boolean'||!ROUTES.some(([a,b,kind])=>((a===from&&b===leg.to)||(b===from&&a===leg.to))&&(kind==='sea')===leg.sea))return false;
+   from=leg.to;
+  }
+  if(from!==journey.destination)return false;
+ }
+ return true;
+}
 // An order cannot teleport a traveler back to the last recorded theater. They
 // finish the current leg, then halt, unless its controller prevents entry.
 export function setJourneyHalt(s,id,halt){
@@ -81,10 +102,40 @@ function interruptJourney(s,c){
  else log(s,`${name[0]}'s journey was interrupted by serious illness; the last recorded theater does not establish their exact location.`,`${name[1]}因重病中止行程；最后记录的战区不代表其确切位置。`);
 }
 export function advancePersonalDiplomacy(s){
- initializeWorld(s);for(const c of Object.values(s.world.characters)){const t=c.travel;if(!t)continue;if(!c.alive||c.missing||['seriously_ill','dying','deceased'].includes(c.health)){interruptJourney(s,c);continue}const next=t.legs[0],r=s.regions.find(x=>x.id===next?.to);if(!r){delete c.travel;continue}if(--t.remaining>0)continue;observeArrival(s,c.faction,next.to);if(!nonMilitaryAccessStatus(s,c.faction,next.to,r.owner,t.purpose||'civilian').allowed){delete c.travel;if(c.faction===s.player)log(s,'A personal journey stopped on arrival: entry is no longer permitted.','人物抵达途中核实了战区控制与边境政策；因无法安全进入而中止行程。');continue}c.location=next.to;t.legs.shift();if(t.haltAfterLeg){delete c.travel;if(c.faction===s.player)log(s,`${CHARACTER_CATALOG[c.id].name[0]} stopped in ${r.name[0]} as ordered.`,`${CHARACTER_CATALOG[c.id].name[1]}按命令在${r.name[1]}停下。`)}else if(t.legs.length)t.remaining=t.legs[0].months;else{delete c.travel;if(c.faction===s.player)log(s,`${CHARACTER_CATALOG[c.id].name[0]} arrived in ${r.name[0]}.`,`${CHARACTER_CATALOG[c.id].name[1]}抵达${r.name[1]}。`)}}
+ initializeWorld(s);
+ for(const c of Object.values(s.world.characters)){
+  const t=c.travel;if(!t)continue;
+  if(!c.alive||c.missing||['seriously_ill','dying','deceased'].includes(c.health)){interruptJourney(s,c);continue}
+  if(t.purpose==='scholarly'&&t.legs?.length===0){
+   const host=s.regions.find(region=>region.id===c.location);
+   if(!host||!nonMilitaryAccessStatus(s,c.faction,c.location,host.owner,'civilian').allowed){
+    delete c.travel;
+    if(c.faction===s.player)log(s,'A scholarly study ended when local access was lost.','因当地通行权发生变化，学者考察中止。');
+    continue;
+   }
+   if(--t.studyRemaining>0)continue;
+   const site=observePersonalArrival(s,c.faction,c.location,true);
+   delete c.travel;
+   if(c.faction===s.player)log(s,site?'A scholarly journey documented one local site.':'A scholarly journey ended without a new local finding.',site?'学者考察记录了一处地方地点。':'学者考察结束，没有发现新的地方地点。');
+   continue;
+  }
+  const next=t.legs?.[0],r=s.regions.find(x=>x.id===next?.to);
+  if(!r){delete c.travel;continue}
+  if(--t.remaining>0)continue;
+  if(!nonMilitaryAccessStatus(s,c.faction,next.to,r.owner,t.purpose==='scholarly'?'civilian':t.purpose||'civilian').allowed){
+   observeBorderControl(s,c.faction,next.to);delete c.travel;
+   if(c.faction===s.player)log(s,'A personal journey stopped on arrival: entry is no longer permitted.','人物抵达途中核实了战区控制与边境政策；因无法安全进入而中止行程。');
+   continue;
+  }
+  c.location=next.to;observePersonalArrival(s,c.faction,next.to);t.legs.shift();
+  if(t.haltAfterLeg){delete c.travel;if(c.faction===s.player)log(s,`${CHARACTER_CATALOG[c.id].name[0]} stopped in ${r.name[0]} as ordered.`,`${CHARACTER_CATALOG[c.id].name[1]}按命令在${r.name[1]}停下。`)}
+  else if(t.legs.length)t.remaining=t.legs[0].months;
+  else if(t.purpose==='scholarly'){t.remaining=0;if(c.faction===s.player)log(s,`${CHARACTER_CATALOG[c.id].name[0]} arrived in ${r.name[0]} and began a two-month study.`,`${CHARACTER_CATALOG[c.id].name[1]}抵达${r.name[1]}，开始为期两个月的考察。`)}
+  else{delete c.travel;if(c.faction===s.player)log(s,`${CHARACTER_CATALOG[c.id].name[0]} arrived in ${r.name[0]}.`,`${CHARACTER_CATALOG[c.id].name[1]}抵达${r.name[1]}。`)}
+ }
  for(const m of s.meetings){
   if(m.status!=='pending'||--m.remaining>0)continue;
-  const a=s.world.characters[m.person],b=s.world.characters[m.target],q=random(s),personKey=[m.person,m.target].sort().join(':'),factionKey=[m.actor,m.targetFaction].sort().join(':'),trust=s.world.personalRelations[personKey]?.trust||0,relations=knownRelation(s,m.targetFaction,m.actor),declineLimit=Math.max(.25,Math.min(.7,.45-trust*.002-relations*.001));
+  const a=s.world.characters[m.person],b=s.world.characters[m.target],q=random(s),personKey=[m.person,m.target].sort().join(':'),factionKey=[m.actor,m.targetFaction].sort().join(':'),trust=s.world.personalRelations[personKey]?.trust||0,relations=knownRelation(s,m.targetFaction,m.actor),grievance=personalGrievance(s,m.target,m.person),declineLimit=Math.max(.25,Math.min(.7,.45-trust*.002-relations*.001+grievance*.006));
   // Silence is possible regardless of the recipient's hidden condition.
 
   if(q<.2)m.status='no_reply';

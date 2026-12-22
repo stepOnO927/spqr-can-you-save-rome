@@ -37,14 +37,33 @@ export function estimateMarchEdge(s,a,from,to,{pace='normal',roadBonus=0,doctrin
  const risk=Math.min(.12,(season.risk+(harsh ? .004 : 0)+(pace==='forced' ? .008 : 0))*(pace==='cautious'?cfg.cautiousRisk:1));
  return {...edge,terrain,season,months:time,food,risk,road,pass};
 }
-// A bounded Dijkstra search over the 24 validated theaters; no map polygon or
+// A bounded Dijkstra search over the validated theaters. No map polygon or
 // arbitrary click position can become a movement node.
-export function findMarchPath(s,a,start,goal,{priority='balanced',pace='normal',canEnter=()=>true,estimateOptions={}}={}){
+export function findMarchPath(s,a,start,goal,{priority='balanced',pace='normal',canEnter=()=>true,canArrive=null,elapsed=0,estimateOptions={}}={}){
  if(!MARCH_POINTS[start]||!MARCH_POINTS[goal])return {ok:false,reason:'unknown_terrain'};
  const score={fastest:e=>e.months,safest:e=>e.months+e.risk*300+e.food*.18,balanced:e=>e.months+e.risk*140+e.food*.09}[priority]||((e)=>e.months+e.risk*140+e.food*.09);
  const pending=new Set(Object.keys(MARCH_POINTS)),dist=new Map([[start,0]]),prev=new Map(),reason=new Map();
+ const monthsTo=new Map([[start,elapsed]]);
  while(pending.size){let current=null;for(const id of pending)if(dist.has(id)&&(current===null||dist.get(id)<dist.get(current)))current=id;if(current===null)break;if(current===goal)break;pending.delete(current);
-  for(const edge of marchNeighbors(current)){if(!pending.has(edge.to))continue;const access=canEnter(edge.to,edge);if(access!==true){reason.set(edge.to,access||'access');continue}const modifiers=typeof estimateOptions==='function'?estimateOptions(current,edge):estimateOptions;const estimate=estimateMarchEdge(s,a,current,edge.to,{...modifiers,pace});if(!estimate||estimate.blocked){reason.set(edge.to,estimate?.blocked||'blocked');continue}const next=dist.get(current)+score(estimate);if(next<(dist.get(edge.to)??Infinity)){dist.set(edge.to,next);prev.set(edge.to,{from:current,estimate})}}
+  const departure=monthsTo.get(current),month=(s.month-1+departure)%12+1;
+  for(const edge of marchNeighbors(current)){
+   if(!pending.has(edge.to))continue;
+   const access=canEnter(edge.to,edge);
+   if(access!==true){reason.set(edge.to,access||'access');continue}
+   const modifiers=typeof estimateOptions==='function'?estimateOptions(current,edge):estimateOptions;
+   const estimate=estimateMarchEdge({month},a,current,edge.to,{...modifiers,pace});
+   if(!estimate||estimate.blocked){reason.set(edge.to,estimate?.blocked||'blocked');continue}
+   if(modifiers?.delay){
+    estimate.months+=modifiers.delay;
+    estimate.food+=Math.ceil(a.men/1000*MARCH_CONFIG.provisionPerThousand*modifiers.delay);
+   }
+   const arrival=departure+estimate.months;
+   if(canArrive&&!canArrive(edge.to,arrival)){reason.set(edge.to,'peace');continue}
+   const next=dist.get(current)+score(estimate);
+   if(next<(dist.get(edge.to)??Infinity)){
+    dist.set(edge.to,next);monthsTo.set(edge.to,arrival);prev.set(edge.to,{from:current,estimate});
+   }
+  }
  }
  if(!dist.has(goal))return {ok:false,reason:reason.get(goal)||'no_route'};
  const segments=[];for(let id=goal;id!==start;){const step=prev.get(id);if(!step)return {ok:false,reason:'no_route'};segments.unshift(step.estimate);id=step.from}

@@ -9,6 +9,7 @@ import {COMMODITIES,marketPrice,produceMarketGood} from './market-goods.js?v=wor
 import {agriculturalDisruption,agriculturalProduction} from './war-economy.js?v=world-main-merge-1';
 import {merchantMarketObservation} from './trade-intelligence.js?v=world-main-merge-1';
 import {commercialLeagueTradeAccess} from './commercial-leagues.js?v=city-league-2';
+import {discoverMerchantRouteLead} from './local-discovery.js?v=world-main-merge-1';
 export {COMMODITIES,marketPrice};
 export const TARIFF_POLICIES=Object.freeze({low:.02,standard:.05,high:.15});
 
@@ -394,9 +395,10 @@ export function advanceMarkets(s){
   if(merchant?.alive){merchant.wealth=(merchant.wealth||0)+fee;merchant.marketRoutes||={};const key=merchantRouteKey(shipment.origin,shipment.destination);merchant.marketRoutes[key]=Math.min(3,merchantRouteExperience(merchant,shipment.origin,shipment.destination)+1);merchant.marketReputation=Math.min(100,(merchant.marketReputation||0)+1);releaseMerchant(s,shipment,shipment.destination);recordLifeEvent(s,merchant.id,`Delivered ${shipment.quantity} batches of ${shipment.commodity} to ${destination.name[0]}.`,`向${destination.name[1]}运抵${shipment.quantity}批${COMMODITIES[shipment.commodity].name[1]}。`)}
   markets.transportSpent+=shipment.transport-fee;markets.merchantFees+=fee;
   shipment.escrow=0;shipment.status='delivered';shipment.deliveredYear=s.year;shipment.deliveredMonth=s.month;
+  const localLead=discoverMerchantRouteLead(s,shipment.buyer,shipment.route,shipment.id);
   markets.transactions.push({shipment:shipment.id,seller:shipment.seller,buyer:shipment.buyer,origin:shipment.origin,destination:shipment.destination,merchantId:shipment.merchantId||null,merchantFee:fee,commodity:shipment.commodity,quantity:shipment.quantity,price:shipment.price,transport:shipment.transport,tariffs:shipment.tariffs,marketEffect,year:s.year,month:s.month});
   if(markets.transactions.length>200)markets.transactions.shift();
-  if(shipment.seller===s.player||shipment.buyer===s.player){const item=COMMODITIES[shipment.commodity].name;s.log.unshift({year:s.year,month:s.month,en:`${shipment.quantity} ${item[0]} trade batches reached ${destination.name[0]}.`,zh:`${shipment.quantity}批${item[1]}运抵${destination.name[1]}。`});s.log=s.log.slice(0,80)}
+  if(shipment.seller===s.player||shipment.buyer===s.player){const item=COMMODITIES[shipment.commodity].name;s.log.unshift({year:s.year,month:s.month,en:`${shipment.quantity} ${item[0]} trade batches reached ${destination.name[0]}.${localLead&&shipment.buyer===s.player?' The returning caravan brought one local lead from its route.':''}`,zh:`${shipment.quantity}批${item[1]}运抵${destination.name[1]}。${localLead&&shipment.buyer===s.player?'返程商队带回一条沿途地方线索。':''}`});s.log=s.log.slice(0,80)}
  }
  if(markets.shipments.length>300){const completed=markets.shipments.filter(x=>x.status==='delivered');const excess=markets.shipments.length-300;const remove=new Set(completed.slice(0,excess).map(x=>x.id));markets.shipments=markets.shipments.filter(x=>!remove.has(x.id))}
  advanceSupplyContracts(s,current);

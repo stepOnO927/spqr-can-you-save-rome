@@ -1,6 +1,7 @@
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {discoverFrontierLocalities,discoverLocalEntitiesInTheater,localDiscoveryLevel,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
+import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 
 // Opening control is common campaign knowledge, not a reconstruction of the
 // current world in an old save. Later observations belong to each faction.
@@ -48,6 +49,16 @@ export function reportedControl(s,viewer,id){
  return isDeliveredReport(s,report)?report:null;
 }
 
+// A returned local court scout or envoy carries a dated observation for that
+// court alone. It does not refresh faction or player reports.
+export function observeLocalCourtControl(s,city,theater,source){
+ const region=s.regions.find(item=>item.id===theater);
+ if(!city?.id||!region)return false;
+ s.controlKnowledge||={};s.controlKnowledge[city.id]||={};
+ s.controlKnowledge[city.id][theater]={owner:region.owner,year:s.year,month:s.month,source};
+ return true;
+}
+
 // The force arriving at a theater can observe its controller, even when the
 // location is outside the observer's normal monthly frontier observation.
 export function observeArrival(s,viewer,id){
@@ -55,8 +66,79 @@ export function observeArrival(s,viewer,id){
  if(r&&s.controlKnowledge[viewer]){s.controlKnowledge[viewer][id]={owner:r.owner,year:s.year,month:s.month,source:'arrival'};observeFortification(s,viewer,id,'arrival');discoverLocalEntitiesInTheater(s,viewer,id,4,'arrival')}
 }
 
+// A closed border permits a sighting of its controller, not an interior survey.
+export function observeBorderControl(s,viewer,id){
+ initializeControlKnowledge(s);const r=s.regions.find(region=>region.id===id);
+ if(r&&s.controlKnowledge[viewer])s.controlKnowledge[viewer][id]={owner:r.owner,year:s.year,month:s.month,source:'border'};
+}
+
+// A person passing through a theater brings one local lead, rather than an
+// army's full field survey. A dedicated scholarly stay may survey one site.
+export function observePersonalArrival(s,viewer,id,scholarly=false){
+ observeBorderControl(s,viewer,id);
+ const r=s.regions.find(region=>region.id===id);
+ if(!r||!s.factions?.[viewer])return null;
+ const candidates=(r.localEntities||[]).map(entity=>({entity,level:scholarly?4:entity.type==='wilderness'?1:entity.type==='village'?2:3}))
+  .filter(({entity,level})=>localDiscoveryLevel(s,viewer,entity.id)<level);
+ if(!candidates.length)return null;
+ const chosen=candidates[Math.floor(random(s)*candidates.length)];
+ recordLocalDiscovery(s,viewer,chosen.entity.id,chosen.level,scholarly?'scholar_journey':'personal_travel');
+ return chosen.entity.id;
+}
+
 const random=s=>{s.world.intelSeed=(Math.imul(s.world.intelSeed,1664525)+1013904223)>>>0;return s.world.intelSeed/4294967296};
 const log=(s,en,zh)=>{s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.log.slice(0,80)};
+
+// Anonymous merchants leave from an actual owned theater. The court plans
+// with dated control reports; each leg checks real control when reached.
+export function quoteControlReport(s,destination,actor=s.player){
+ initializeControlKnowledge(s);
+ if(!s.factions?.[actor]||!s.regions.some(region=>region.id===destination&&region.owner!==actor))return {ok:false,reason:'unavailable'};
+ const origins=s.regions.filter(region=>region.owner===actor).map(region=>region.id).sort();
+ if(!origins.length)return {ok:false,reason:'origin'};
+ const best=new Map(origins.map(id=>[id,{months:0,route:[id],legMonths:[],seaLegs:0}])),pending=new Set(s.regions.map(region=>region.id));
+ while(pending.size){
+  const here=[...pending].filter(id=>best.has(id)).sort((a,b)=>best.get(a).months-best.get(b).months||a.localeCompare(b))[0];
+  if(!here)break;
+  pending.delete(here);
+  if(here===destination)break;
+  for(const [from,to,kind] of ROUTES){
+   const next=from===here?to:to===here?from:null;
+   if(!next||!pending.has(next))continue;
+   const region=s.regions.find(item=>item.id===next);
+   if(!region)continue;
+   const access=nonMilitaryAccessStatus(s,actor,next,reportedControl(s,actor,next)?.owner??null,'commercial');
+   // Wartime traders can attempt a risky covert journey; a peacetime closed
+   // border without a trade right is not an open civilian route.
+   if(!access.allowed&&access.reason!=='war')continue;
+   const months=(kind==='sea'?3:1)+(['hills','desert'].includes(region.terrain)?1:0),previous=best.get(here),total=previous.months+months;
+   if(!best.has(next)||total<best.get(next).months)best.set(next,{months:total,route:[...previous.route,next],legMonths:[...previous.legMonths,months],seaLegs:previous.seaLegs+(kind==='sea'?1:0)});
+  }
+ }
+ const route=best.get(destination);
+ if(!route)return {ok:false,reason:'route'};
+ return {ok:true,origin:route.route[0],route:route.route,legMonths:route.legMonths,months:route.months*2+2,cost:3+route.months*2+route.seaLegs*6};
+}
+
+export function validControlScoutRoutes(s){
+ const regions=new Set(s.regions?.map(region=>region.id));
+ if(s.controlScouts!==undefined&&(!Array.isArray(s.controlScouts)||s.controlScouts.length>100))return false;
+ for(const op of s.controlScouts||[]){
+  if(!op||typeof op!=='object'||Array.isArray(op))return false;
+  if(op.route===undefined)continue; // Historical saves had four-month reports.
+  const nodes=op.route,legs=op.legMonths;
+  if(!Array.isArray(nodes)||nodes.length<2||nodes.length>regions.size||new Set(nodes).size!==nodes.length||nodes[0]!==op.origin||nodes.at(-1)!==op.region||nodes.some(id=>!regions.has(id))||!Array.isArray(legs)||legs.length!==nodes.length-1||legs.some(months=>!Number.isInteger(months)||months<1||months>5)||nodes.some((id,index)=>index>0&&!ROUTES.some(([a,b])=>a===id&&b===nodes[index-1]||b===id&&a===nodes[index-1]))||!s.factions?.[op.actor]||!['pending','complete','no_reply'].includes(op.status)||!['outbound','return','returned'].includes(op.phase)||!Number.isInteger(op.legIndex)||op.legIndex<0||op.legIndex>=nodes.length||!Number.isInteger(op.legRemaining)||op.legRemaining<1||op.legRemaining>5||!Number.isInteger(op.preparation)||op.preparation<0||op.preparation>2||!Number.isInteger(op.remaining)||op.remaining<0||op.remaining>200||!Number.isInteger(op.cost)||op.cost<5||op.cost>500||!Number.isInteger(op.year)||!Number.isInteger(op.month)||op.month<1||op.month>12||op.year*12+op.month>s.year*12+s.month)return false;
+  let oneWay=0,seaLegs=0;
+  for(let index=0;index<legs.length;index++){
+   const edge=ROUTES.find(([a,b])=>a===nodes[index]&&b===nodes[index+1]||b===nodes[index]&&a===nodes[index+1]);
+   const expected=(edge[2]==='sea'?3:1)+(['hills','desert'].includes(s.regions.find(region=>region.id===nodes[index+1])?.terrain)?1:0);
+   if(legs[index]!==expected)return false;
+   oneWay+=expected;if(edge[2]==='sea')seaLegs++;
+  }
+  if(op.cost!==3+oneWay*2+seaLegs*6||op.remaining>oneWay*2+2)return false;
+ }
+ return true;
+}
 
 // An unnamed traveler observes a specified theater halfway through a round trip.
 // Its sealed observation stays private until the return journey succeeds.
@@ -65,21 +147,16 @@ export function requestControlReport(s,id){
  const actor=s.player,r=s.regions.find(x=>x.id===id),f=s.factions[actor];
  if(!r||!f||!s.regions.some(x=>x.owner===actor)||r.owner===actor)return {ok:false,reason:'unavailable'};
  if(s.controlScouts.some(x=>x.actor===actor&&x.region===id&&x.status==='pending'))return {ok:false,reason:'pending'};
- if(f.treasury<5)return {ok:false,reason:'treasury'};
- f.treasury-=5;s.controlScouts.unshift({actor,region:id,status:'pending',remaining:4,year:s.year,month:s.month});
- log(s,'Travelers set out to investigate a theater; a report may take four months.','商旅已出发调查战区；报告可能需要四个月。');return {ok:true};
+ const quote=quoteControlReport(s,id,actor);
+ if(!quote.ok)return quote;
+ if(f.treasury<quote.cost)return {ok:false,reason:'treasury'};
+ f.treasury-=quote.cost;
+ s.controlScouts.unshift({actor,region:id,status:'pending',remaining:quote.months,year:s.year,month:s.month,origin:quote.origin,route:quote.route,legMonths:quote.legMonths,legIndex:0,legRemaining:quote.legMonths[0],phase:'outbound',preparation:0,cost:quote.cost});
+ log(s,`Travelers set out on a ${quote.months}-month round trip to investigate a theater.`,`商旅已出发调查战区，预计往返${quote.months}个月。`);
+ return {ok:true,cost:quote.cost,months:quote.months,route:quote.route};
 }
 
-export function advanceControlScouts(s){
- initializeControlKnowledge(s);s.controlScouts||=[];
- for(const op of s.controlScouts){
-  if(op.status!=='pending')continue;
-  op.remaining--;
-  if(op.remaining===2&&!op.sealed){
-   const r=s.regions.find(x=>x.id===op.region),q=random(s),old=reportedControl(s,op.actor,op.region);
-   op.sealed=!r||q<.18?{lost:true}:{owner:q<.4&&old?old.owner:r.owner,year:s.year,month:s.month,source:'travelers'};
-  }
-  if(op.remaining>0)continue;
+function finishControlScout(s,op){
   const sealed=op.sealed,report=reportedControl(s,op.actor,op.region),r=s.regions.find(x=>x.id===op.region);
   const lost=!sealed||sealed.lost||random(s)<.15;
   if(lost){op.status='no_reply';if(op.actor===s.player)log(s,'No traveler report arrived; the journey or return message may have been lost.','没有收到商旅报告；行程或回信可能遗失。')}
@@ -94,5 +171,41 @@ export function advanceControlScouts(s){
    if(op.actor===s.player)log(s,'A traveler control report arrived; it is unverified and may be outdated.','收到一份商旅控制报告；未经核实，且可能过时。');
   }
   delete op.sealed;op.resolvedYear=s.year;op.resolvedMonth=s.month;
+}
+
+function advanceRoutedScout(s,op){
+ op.remaining=Math.max(0,op.remaining-1);
+ if(op.preparation>0){op.preparation--;return}
+ if(--op.legRemaining>0)return;
+ const next=op.phase==='outbound'?op.route[op.legIndex+1]:op.route[op.legIndex-1];
+ const region=s.regions.find(item=>item.id===next);
+ const access=region&&nonMilitaryAccessStatus(s,op.actor,next,region.owner,'commercial');
+ if(!access||!access.allowed&&access.reason!=='war'){
+  op.status='no_reply';delete op.sealed;op.resolvedYear=s.year;op.resolvedMonth=s.month;
+  if(op.actor===s.player)log(s,'No traveler report arrived; a border or return route may have interrupted the journey.','没有收到商旅报告；边境或返程路线可能阻断了行程。');
+  return;
+ }
+ op.legIndex+=op.phase==='outbound'?1:-1;
+ if(op.phase==='outbound'&&op.legIndex===op.route.length-1){
+  const q=random(s),old=reportedControl(s,op.actor,op.region);
+  op.sealed=q<.18?{lost:true}:{owner:q<.4&&old?old.owner:region.owner,year:s.year,month:s.month,source:'travelers'};
+  op.phase='return';op.preparation=2;op.legRemaining=op.legMonths[op.legIndex-1];
+ }else if(op.phase==='return'&&op.legIndex===0){op.phase='returned';finishControlScout(s,op)}
+ else op.legRemaining=op.phase==='outbound'?op.legMonths[op.legIndex]:op.legMonths[op.legIndex-1];
+}
+
+export function advanceControlScouts(s){
+ initializeControlKnowledge(s);s.controlScouts||=[];
+ for(const op of s.controlScouts){
+  if(op.status!=='pending')continue;
+  if(Array.isArray(op.route)){advanceRoutedScout(s,op);continue}
+  // Pre-migration missions keep their original four-month resolution.
+  op.remaining--;
+  if(op.remaining===2&&!op.sealed){
+   const r=s.regions.find(x=>x.id===op.region),q=random(s),old=reportedControl(s,op.actor,op.region);
+   op.sealed=!r||q<.18?{lost:true}:{owner:q<.4&&old?old.owner:r.owner,year:s.year,month:s.month,source:'travelers'};
+  }
+  if(op.remaining>0)continue;
+  finishControlScout(s,op);
  }
 }

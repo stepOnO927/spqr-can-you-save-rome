@@ -156,7 +156,7 @@ export function applyFocusEffects(s,actor,f,{log=()=>{},sendInquiry=null,autopla
 }
 
 // ---------- monthly progression ----------
-export function advanceFocuses(s,{autoplayPlayer=false,log=()=>{},sendInquiry=null}={}){
+export function advanceFocuses(s,{autoplayPlayer=false,log=()=>{},sendInquiry=null,reserveFor=()=>0}={}){
  s.world.nationalFocus||={};
  for(const actor of Object.keys(s.factions)){
   if(actor==='rebels'||!treeFor(actor))continue;
@@ -186,7 +186,7 @@ export function advanceFocuses(s,{autoplayPlayer=false,log=()=>{},sendInquiry=nu
   }
   const automated=autoplayPlayer||actor!==s.player;
   if(automated&&st.active&&s.month%3===0)reviewAIFocus(s,actor,{log});
-  if(!st.active&&automated)chooseFocus(s,actor,{log});
+  if(!st.active&&automated)chooseFocus(s,actor,{log,reserve:reserveFor(s,actor)});
  }
 }
 
@@ -224,11 +224,16 @@ export function scoreFocus(s,actor,f){
  if(level==='beginner')score+=roll(s,actor+f.id,0x91)*14;else if(level==='standard')score+=roll(s,actor+f.id,0x91)*8;else score+=roll(s,actor+f.id,0x91)*3;
  return Math.round(score*10)/10;
 }
-export function chooseFocus(s,actor,{log=()=>{}}={}){
+export function chooseFocus(s,actor,{log=()=>{},reserve=0}={}){
  const st=focusState(s,actor),tree=treeFor(actor);if(!tree||st.active||!holds(s,actor))return null;
  // Keep a treasury reserve: the AI does not spend itself into insolvency on a focus.
  const fac=s.factions[actor];
- const options=tree.filter(f=>canStartFocus(s,actor,f.id)===null&&(fac.treasury-(f.cost.treasury||0)>=15||fac.treasury-(f.cost.treasury||0)>=3&&f.effects.some(e=>e.mod&&(e.mod.treasury>0||e.mod.tax>0)))).map(f=>({f,score:scoreFocus(s,actor,f)})).sort((a,b)=>b.score-a.score||a.f.id.localeCompare(b.f.id));
+ const options=tree.filter(f=>{
+  if(canStartFocus(s,actor,f.id)!==null)return false;
+  const cost=f.cost.treasury||0,remaining=fac.treasury-cost;
+  if(cost>0&&remaining<reserve)return false;
+  return remaining>=15||remaining>=3&&f.effects.some(e=>e.mod&&(e.mod.treasury>0||e.mod.tax>0));
+ }).map(f=>({f,score:scoreFocus(s,actor,f)})).sort((a,b)=>b.score-a.score||a.f.id.localeCompare(b.f.id));
  st.priorities={date:date(s),top:options.slice(0,3).map(x=>({id:x.f.id,score:x.score}))};
  const pick=options.find(x=>x.score>=4);if(!pick)return null;
  const r=startFocus(s,actor,pick.f.id,{log});return r.ok?pick.f.id:null;
