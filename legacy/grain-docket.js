@@ -28,13 +28,13 @@ export const GRAIN_CASES=[
 ];
 
 export function docketCheckpoint(profile){
- return {rulingCount:profile.decisions.length,archivedIds:(profile.archive||[]).map(entry=>entry.id)};
+ return {rulingCount:profile.decisions.length,civicTerms:profile.civicTerms||0};
 }
 export function hearingDelay(profile,start,required){
  // Legacy votes predate checkpoints. Let those players open the first hearing.
  if(!Number.isInteger(start.rulingCount))return 0;
  const elapsed=profile.decisions.length-start.rulingCount;
- const later=Array.isArray(start.archivedIds)&&profile.archive?.some(entry=>
+ const later=Number.isInteger(start.civicTerms)?(profile.civicTerms||0)>start.civicTerms:Array.isArray(start.archivedIds)&&profile.archive?.some(entry=>
   entry.summary?.duration>=12&&!start.archivedIds.includes(entry.id));
  return later?0:Math.max(0,required-elapsed);
 }

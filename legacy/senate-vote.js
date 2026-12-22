@@ -2,7 +2,7 @@ import {claimReward} from './legacy-core.js?v=20261215b';
 
 // Abstract 36-seat civic vote. These are game blocs, not a reconstruction of
 // the historical Senate's membership or voting procedure.
-import {docketCheckpoint} from './grain-docket.js';
+import {docketCheckpoint} from './grain-docket.js?v=20261224k';
 export const GRAIN_MOTIONS={
  public:{name:['Public grain reserve','公共粮食储备'],weights:{senate:16,people:12,reputation:8},effects:{people:5,senate:2,corruption:-1}},
  contract:{name:['Private grain contract','私人粮食合同'],weights:{senate:16,aristocrats:14,corruption:6},effects:{aristocrats:5,corruption:3,people:-2}},

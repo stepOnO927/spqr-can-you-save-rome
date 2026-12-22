@@ -98,6 +98,17 @@ function campaignChronicle(state){
 export function recordCampaign(profile,state){
  if(!state?.achievementState?.finalized||!state.factions?.[state.player])return [];
  const id=state.legacyRunId||`legacy-${state.player}-${state.startYear??-49}-${state.startMonth??1}`;profile.achievements||=[];const done=[];
+ // The visible archive is bounded. Keep the identity of a settled run
+ // after its summary rolls out so an old save cannot reopen a civic hearing.
+ const settled=new Set([
+  ...(Array.isArray(profile.settledRunIds)?profile.settledRunIds:[]),
+  ...profile.archive.map(a=>a.id),
+  ...profile.achievements.map(a=>a.runId),
+  ...(profile.triumphs||[]).map(t=>t.id)
+ ].filter(Boolean));
+ const firstSettlement=!settled.has(id);
+ settled.add(id);
+ profile.settledRunIds=[...settled];
  for(const [achievementId,record] of Object.entries(state.achievementState.completed)){
   const definition=achievementDefinition(achievementId);if(!definition)continue;
   const key=`campaign:${id}:${achievementId}`,already=profile.achievements.some(a=>a.key===key);
@@ -120,8 +131,9 @@ export function recordCampaign(profile,state){
  const highlights=savedSummary&&(savedSummary.conquests===undefined||savedSummary.worstBattle===undefined)?campaignSummary(state):null;
  const summary=savedSummary?JSON.parse(JSON.stringify({...savedSummary,conquests:savedSummary.conquests??highlights?.conquests,worstBattle:savedSummary.worstBattle===undefined?highlights?.worstBattle:savedSummary.worstBattle})):null;
  const existing=profile.archive.find(a=>a.id===id);
- if(!existing){profile.archive.unshift({id,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable:ownBattles.slice(-4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}))});profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
- else if(summary&&(!['caesar','senate'].includes(state.player)||existing.summary?.conquests===undefined)){
+ if(firstSettlement&&summary?.duration>=12)profile.civicTerms=(Number.isSafeInteger(profile.civicTerms)?profile.civicTerms:0)+1;
+ if(!existing&&firstSettlement){profile.archive.unshift({id,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable:ownBattles.slice(-4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}))});profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
+ else if(existing&&summary&&(!['caesar','senate'].includes(state.player)||existing.summary?.conquests===undefined)){
   existing.summary=summary;
   existing.battles=ownBattles.length;
   existing.notable=ownBattles.slice(-4).map(b=>({region:b.region,winner:b.attackerWins?b.attacker?.owner:b.defender?.owner}));

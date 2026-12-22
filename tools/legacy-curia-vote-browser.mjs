@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
-import {newGrandGame} from '../engine.js';
+import {newGrandGame,tick} from '../engine.js';
 import {endCampaign} from '../achievement-system.js';
-import {recordCampaign} from '../legacy/legacy-core.js';
+import {decidePetition} from '../legacy/civic.js';
+import {recordCampaign,exportProfile,loadProfile} from '../legacy/legacy-core.js';
 import {chromium} from 'playwright';
 
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
@@ -83,6 +84,43 @@ try{
  assert.match(await page.locator('.petition h3').innerText(),/六张床/);
  await page.locator('[data-petition="inn-claims"][data-choice="0"]').click();
  assert.equal((await stored()).decisions.at(-1).runId,loss.legacyRunId);
+ // Resolve the villa last, then resume through actual city file imports.
+ const loadCity=async p=>{
+  await page.locator('#profile-file').setInputFiles({name:'estate.json',mimeType:'application/json',buffer:Buffer.from(exportProfile(p))});
+  await page.waitForFunction(({decisions,archive})=>{
+   const saved=JSON.parse(localStorage.getItem('spqr-legacy-profile-v1'));
+   return saved.decisions.length===decisions&&saved.archive.length===archive;
+  },{decisions:p.decisions.length,archive:p.archive.length});
+  await page.locator('[data-building="curia"]').click();
+ };
+ const estate=loadProfile({getItem:()=>null});
+ for(const id of ['doorway','grain','inheritance','bridge','festival','veteran'])assert.ok(decidePetition(estate,id,0).ok);
+ await loadCity(estate);
+ await page.locator('[data-petition="villa"][data-choice="2"]').click();
+ assert.match(await page.locator('.villa-wait').innerText(),/再审理 3 件/);
+ assert.match(await page.locator('.petition h3').innerText(),/暂时休会/);
+ await page.locator('#nav-lang').click();
+ assert.match(await page.locator('.villa-wait').innerText(),/3 more rulings/);
+ const campaign=newGrandGame('senate');campaign.seed=14;
+ for(let i=0;i<12;i++)tick(campaign);
+ endCampaign(campaign,'retired');
+ const city=await stored();
+ recordCampaign(city,campaign);
+ await loadCity(city);
+ assert.match(await page.locator('.petition h3').innerText(),/price of a seal/);
+ await page.locator('#nav-lang').click();
+ assert.match(await page.locator('.petition h3').innerText(),/一枚印章/);
+ const prior=await stored();
+ await page.locator('[data-petition="villa-contract"][data-choice="0"]').click();
+ const paid=await stored();
+ assert.equal(paid.coins,prior.coins+70);
+ assert.equal(paid.politics.people,prior.politics.people+6);
+ await page.reload();
+ await page.locator('[data-building="curia"]').click();
+ assert.equal(await page.locator('[data-petition="villa-contract"]').count(),0);
+ assert.equal((await stored()).coins,paid.coins);
+ assert.match(await page.locator('.decision-log').innerText(),/一枚印章/);
+ console.log('Estate reopened after retirement, claim paid once',paid.coins);
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
  assert.ok(overflow<=2,`390px page overflows by ${overflow}px`);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);

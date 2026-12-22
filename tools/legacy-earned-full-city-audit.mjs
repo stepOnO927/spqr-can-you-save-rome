@@ -8,7 +8,7 @@ import {castGrainVote} from '../legacy/senate-vote.js';
 import {decidePetition} from '../legacy/civic.js';
 
 let profile=loadProfile({getItem:()=>null});
-const grain=process.argv.includes('--grain');
+const grain=process.argv.includes('--grain'),estate=process.argv.includes('--estate');
 const prices=Object.entries(BUILDINGS).filter(([,site])=>site.price>0).map(([id])=>id);
 const purchaseOrder=['camp','museum','temple','circus','library','harbor','court','intelligence','palace'];
 assert.deepEqual(prices.sort(),[...purchaseOrder].sort());
@@ -25,6 +25,19 @@ for(let run=0;run<20&&profile.buildings.length<12;run++){
  if(grain&&run===0)assert.ok(castGrainVote(profile,'public').passed);
  if(grain&&run===1)assert.ok(decidePetition(profile,'grain-public',0).ok);
  if(grain&&run===2)assert.ok(decidePetition(profile,'grain-witnesses',0).ok);
+ if(estate){
+  assert.equal(profile.settledRunIds.length,run+1);
+  assert.equal(profile.civicTerms,run+1);
+  assert.equal(profile.coins,before+(run===0?140+(grain?50:0):grain&&run<=2?70:0));
+  if(run===0){
+   assert.equal(decidePetition(profile,'villa',2).gained,70);
+   assert.equal(decidePetition(profile,'villa-contract',0).ok,false);
+  }else{
+   const ruling=decidePetition(profile,'villa-contract',0);
+   assert.equal(ruling.ok,run===1);
+   if(run===1)assert.equal(ruling.gained,70);
+  }
+ }
  const opened=[];
  for(const id of purchaseOrder){
   if(profile.buildings.includes(id))continue;
