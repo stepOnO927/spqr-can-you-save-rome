@@ -1,3 +1,4 @@
+import {guardAt,answerCourt} from './rival-courts.js';
 import {replay} from './field-replay.js';
 import {purse,roadLoss,convoyQuote,contracts,incidents,destinations,cargo,toll,mandate,bargaining,sharedGoods,caravanQuote,eligible,affairs,home,principal,turn,join,order,projects,laws,groups,votes,yieldQuote,salePrice} from './living.js';
 import {names,plots,workshops} from './provinces.js';
@@ -8,6 +9,7 @@ import {hanWorld,romanView} from './han/world.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 
 const labels={
+ envoys:['Dispatch desk','急报'], 
  voyage:['Convoys','护送'], 
  field:['Resources','产地'],mill:['Workshops','工坊'],works:['Projects','工程'],council:['Council','议政'],bulletin:['Dispatches','要闻'],war:['Battle','战况'],road:['Silk Road','丝路']
 };
@@ -31,6 +33,50 @@ export function mountLiving(s,lang,api){
  const lead=han?T('Send the capital guard west or build up supplies?','京师卫军西援，还是先屯粮？'):red?T('Legion XIII awaits your order at the river.','第十三军团在河畔等候你的命令。'):T('Caesar is close. Send Pompey north?','凯撒逼近，要让庞培北上吗？');
  const btn=(cmd,title,extra='',off=false,kind='')=>`<button type="button" class="${kind}" data-lv="${esc(cmd)}" ${off?'disabled':''}>${title}${extra?`<small>${extra}</small>`:''}</button>`;
  const marchButton=()=>btn('march',han?T('Reinforce Hexi','增援河西'):red?T('Cross the Rubicon','渡河进军'):T('Reinforce Ariminum','北上增援'),march?route.months+T(' mo',' 月')+' · '+T('rations ','口粮 ')+route.provisionCost:T('Not available','当前不可行'),!march,'lv-primary');
+ const affairsAI=s.courtsAI;
+ const alerts=()=>[...(affairsAI?.pending||[])].sort((a,b)=>a.until-b.until);
+ const urgentItem=alerts()[0];
+ const titles={aid:T('A grain loan','借粮解围'),officer:T('An officer wants a post','请命出仕'),raid:T('Supply raid','敌军截粮'),ally:T('Alliance at risk','盟约告急')};
+ const namesake=item=>item.kind==='officer'?esc(txt(CHARACTER_CATALOG[item.actor]?.name)):country(item.actor);
+ const portrait=item=>{
+  const key=item.kind==='officer'?item.actor:s.knowledge?.[s.player]?.[item.actor]?.reportedLeaders?.[0];
+  const face=['caesar','pompey','cleopatra','ptolemy','orodes','artavasdes','juba','bocchus','bogud','deiotarus','pharnaces','antony','cicero','cato','lepidus','scipio','labienus'].includes(key);
+  return face?`<img class="envoy-face" alt="" src="./assets/portraits/${key}-128.jpg">`:`<span class="envoy-face">${({aid:'⚖',officer:'♜',raid:'⚔',ally:'⚑'})[item.kind]}</span>`;
+ };
+ function envoys(){
+  const w=s.courtsAI;
+  const notices=alerts().map(item=>{
+   const id=item.id,who=namesake(item),ttl=item.until-turn(s);
+   const button=(choice,title,cost,off=false)=>btn('respond:'+id+':'+choice,title,cost,off,'lv-primary');
+   let line='',choices='';
+   if(item.kind==='aid'){
+    line=(han?T('The Hexi corridor needs supplies. ','河西路远，鄯善愿意接济。'):T('An Egyptian shipment is ready. ','埃及粮船已备妥。'))+T('Take 18 grain now. In three months 8 gold will be collected automatically. Repay for +6 relations, default for −12.','现在收下 18 粮，三个月后自动还 8 金。按期偿付关系 +6，国库不足则违约，关系 −12。');
+    choices=button('accept',T('Take grain','接受粮援'),'+18')+btn('respond:'+id+':pass',T('Decline','婉拒'));
+   }else if(item.kind==='raid'){
+    line=region(item.place)+' · '+T('Raiders threaten up to 9 grain and 18% of cargo on this road. Station 2,000 ready troops here by next month or hire patrols.','敌军将夺走最多 9 粮，途经此地的运输队还会损失 18% 货物。下次月结时在此驻守 2,000 名待命士兵，或雇用巡逻队。');
+    choices=btn('site:'+item.place,T('Locate','前往战区'),guardAt(s,item.place)?T('Guard present','已有驻军'):T('Guard needed','缺少驻军'))+button('patrol',T('Hire patrol','雇用巡逻队'),'−5 ¤',f.treasury<5);
+   }else if(item.kind==='ally'){
+    line=T('Our ally is considering a break. Restore relations above 10 before the deadline. If talks fail they may join our enemy.','盟友正考虑毁约。期限前将关系修复至 10 以上，否则对方可能投向敌营。');
+    choices=button('repair',T('Send tribute','赠送礼金'),T('−12 gold · relations +25','−12 金 · 关系 +25'),f.treasury<12);
+   }else{
+    const person=s.world.characters[item.actor];
+    line=T('Loyalty ','忠诚 ')+Math.round(person?.loyalty||0)+T(' · still without a post at expiry costs 20 loyalty. At 20 or below, this officer may defect.',' · 到期仍被闲置将失去 20 忠诚，降至 20 或以下可能叛逃。');
+    choices=button('appoint',T('Appoint quartermaster','任命粮官'),T('−7 gold · loyalty +15 · +3 grain × 3 months','−7 金 · 忠诚 +15 · 三个月每月 +3 粮'),f.treasury<7||!!w.steward)+btn('works',T('Consider for public works','考虑任命监工'));
+   }
+   return `<article class="envoy-case"><div>${portrait(item)}<b>${who} · ${titles[item.kind]}</b><small>${ttl===1?T('Last chance','本月截止'):ttl+T(' months',' 个月')}</small></div><p>${line}</p><div class="lv-grid">${choices}</div></article>`;
+  }).join('');
+  const results={
+   expired:T('Offer expired','提议过期'),ended:T('Circumstances changed','局势已变'),held:T('Crisis averted','危机解除'),raided:T('Grain lost','损失粮食'),
+   awaitNotice:T('Await a formal treaty notice','等待正式盟约通知'),defected:T('Changed sides','转投敌营'),snub:T('Passed over · loyalty','未获任用 · 忠诚'),
+   repaid:T('Loan settled · relations +6','已还款 · 关系 +6'),default:T('Default · relations −12','违约 · 关系 −12'),
+   declined:T('Offer declined','婉拒援助'),accepted:T('Grain received +18','收到粮援 +18'),patrolled:T('Patrol secured the road','巡逻队保住粮道'),
+   renewed:T('Gift sent · relations +25','礼金送达 · 关系 +25'),appointed:T('Quartermaster appointed','粮官就任')
+  };
+  return `${notices||`<p>${T('No urgent decisions. Watch the frontier and keep allies close.','暂无急报。留意边防和盟友关系。')}</p>`}
+   ${w?.loan?`<p>${country(w.loan.actor)} · ${T('8 gold due in ','8 金还款倒计时 ')}${w.loan.due-turn(s)} ${T('mo','月')}</p>`:''}
+   ${w?.steward?`<p>${esc(txt(CHARACTER_CATALOG[w.steward.actor]?.name))} · ${T('Quartermaster','粮官')} +3 ${T('grain','粮')} × ${w.steward.left}</p>`:''}
+   ${(w?.history||[]).slice(0,6).map(row=>`<div class="lv-line"><b>${namesake(row)}</b><span>${esc(results[row.outcome])} ${['snub','raided'].includes(row.outcome)?row.value:''}</span></div>`).join('')}`;
+ }
  const card=document.createElement('section');card.className='lv-card';
  const recent=initial.news.find(a=>a.at===turn(s)),armyOnRoad=s.armies.find(a=>a.owner===s.player&&a.move);
  const latestBattle=battle?.month===s.month&&battle?.year===s.year;
@@ -54,8 +100,10 @@ export function mountLiving(s,lang,api){
  <div class="lv-line"><button data-lv="open">${headline}</button>${full?btn('fold','−'):''}</div>
  ${full?`<p>${stakes}</p><div class="lv-actions">${marchButton()}${btn('open',T('More paths','其他路线'),T('Talk · build','谈判 · 建设'))}</div>`:''}
  ${!debut?`${changes}<div class="lv-actions">${btn('bulletin',goal)}${btn(cmd,hint+' ›','','','lv-primary')}</div>`:''}
+ ${urgentItem?`<button class="envoy-prompt" data-lv="envoys">${portrait(urgentItem)}<b>${titles[urgentItem.kind]} · ${alerts().length}</b><span>›</span></button>`:''}
  <button class="trail-enter" data-lv="voyage"><span>${event?'!':'◆'}　${story}</span> <b>${relay?relay.stage+1+'/3':(initial.trips||0)+' ★'} ›</b></button>
  <div class="lv-links">${btn('field',T('Gather','采集'))}${btn('works',T('Build','建设'))}${btn('council',T('Council','议政'))}${btn('bulletin',T('News','要闻'))}</div></div>
+ ${urgentItem?btn('envoys',titles[urgentItem.kind]+' ›','',false,'envoy-mini'):''}
  <button class="lv-compact" data-lv="${relay||delivery?'voyage':'open'}">${relay||delivery?story:headline} ›</button>`;
  document.querySelector('.map-wrap').append(card);
  let district=own.find(r=>r.id===api.selectedRegion)?.id||own.find(r=>r.id===home(s))?.id||own[0].id;
@@ -226,7 +274,7 @@ export function mountLiving(s,lang,api){
    ${btn('recall',T('Recall crew','召回人手'),T('Costs are lost','启程费用不退'))}${seals}`;
  }
  function paint(){
-  const w=affairs(s),body={voyage,open:opening,field,mill,works,council,bulletin,war,road};
+  const w=affairs(s),body={envoys,voyage,open:opening,field,mill,works,council,bulletin,war,road};
   dialog.innerHTML=`<header><div><small>SPQR · ${T('LIVING WORLD','生息万国')}</small><b>${Math.round(f.treasury)} ¤　${T('Grain','粮')} ${Math.round(f.food)}　${T('Pool','兵源')} ${f.manpower}</b></div>${btn('close','✕')}</header>
   <nav>${debut&&!w.opening?btn('open',T('Opening','开局')):''}${Object.keys(labels).map(tab).join('')}</nav>
   <section>${tradeTutor(w)}${page==="bulletin"?changes:""}${body[page](w)}</section>
@@ -254,6 +302,11 @@ export function mountLiving(s,lang,api){
   const el=e.target.closest('[data-lv]');if(!el||el.disabled)return;
   const [action,...rest]=el.dataset.lv.split(':'),v=rest.join(':'),i=Number(v);
   feedback='';
+  if(action==='respond'){
+   const ok=answerCourt(s,Number(rest[0]),rest[1]);
+   feedback=ok?T('Decision recorded','已处理'):T('No longer available. Check funds and current circumstances.','当前无法执行，请检查国库和局势。');
+   paint();return;
+  }
   if(action==='path'){path=i;return paint()}
   if(action==='begin'){join(s);return paint()}
   if(action==='fold'){folded.add(s);return api.render()}
