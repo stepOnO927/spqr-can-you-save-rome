@@ -1270,7 +1270,28 @@ function aiMerchantRelocation(s,owner){
   for(const {f} of idle)if(orderFleet(s,owner,f.id,'freight',route.id).ok)break;
  }
 }
-function aiNavalOrders(s,owner,f){
+// A laid-up squadron loses hull and returns to full upkeep if its port
+// falls. Prefer a rear harbor only if stores and cash cover the voyage.
+function reserveHarbor(s,f,cashflow){
+ const nearest=nearestFriendlyPort(s,f);
+ if(!nearest||!s.grandMap||f.hull<40)return nearest?.port;
+ const owner=f.owner,ports=new Map(s.regions.map(r=>[r.id,r]));
+ const exposed=id=>GRAND_ROUTES.some(([a,b,kind])=>{
+  if(kind==='sea'||a!==id&&b!==id)return false;
+  const neighbor=ports.get(a===id?b:a);
+  return neighbor&&atWar(s,owner,neighbor.owner);
+ });
+ if(!exposed(nearest.port)||s.armies.some(a=>a.owner===owner&&a.region===nearest.port&&!a.move&&a.men>=1200))return nearest.port;
+ const candidates=s.regions.filter(r=>r.owner===owner&&r.port&&!isPortBlockaded(s,r.id)&&!exposed(r.id))
+  .map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))}))
+  .filter(({path})=>{
+   if(!path)return false;
+   const turns=1+Math.ceil(path.length/fleetSpeed(f)); // Dock on the turn after reaching the zone.
+   return f.supply-8*turns>=40&&s.factions[owner].treasury+turns*cashflow>=0;
+  }).sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id));
+ return candidates[0]?.id||nearest.port;
+}
+function aiNavalOrders(s,owner,f,evacuated){
  const idle=f.aiHarborWatch;
  delete f.aiHarborWatch;
  const peaceful=!s.wars.some(w=>w.includes(owner));
@@ -1330,7 +1351,13 @@ function aiNavalOrders(s,owner,f){
  // operating deficit. Preserve that reserve before paying for optional patrols.
  // The fleet can still sail when a nearby hostile fleet is actually reported.
  const landWarFloor=24+12*Math.max(0,-cashflow);
- const retireOptionalFleet=cashflow< -6&&(!nearbyThreat||landReserveAtRisk)&&(treasury<110||outnumbered&&treasury<=landWarFloor)||treasury<24&&!nearbyThreat;
+ // Small deficits can also exhaust the land reserve. If laying up this
+ // squadron balances the budget, keep the ordinary levy and six months of
+ // operations funded instead of immediately resuming an optional blockade.
+ const preventDebt=landReserveAtRisk&&!nearbyThreat&&cashflow<0&&
+  cashflow+fleetUpkeepDue(f)-fleetUpkeepDue({...f,reserve:true})>=0;
+ const resettle=evacuated&&!nearbyThreat&&cashflow<0;
+ const retireOptionalFleet=resettle||preventDebt||cashflow< -6&&(!nearbyThreat||landReserveAtRisk)&&(treasury<110||outnumbered&&treasury<=landWarFloor)||treasury<24&&!nearbyThreat;
  if(f.reserve){
   const activeCashflow=cashflow-fleetUpkeepDue({...f,reserve:false})+fleetUpkeepDue(f);
   const reserveFloor=cashflow< -6&&(!nearbyThreat||outnumbered)?116:0;
@@ -1351,8 +1378,8 @@ function aiNavalOrders(s,owner,f){
   return;
  }
  if(f.order&&cashflow<0&&treasury<wartimeReserve&&(!nearbyThreat||landReserveAtRisk)&&!f.order.armyId&&!['return','supply','freight'].includes(f.order.kind)){
-  const home=s.regions.filter(r=>r.owner===owner&&r.port).sort((a,b)=>(seaRoute(f.zone,portZone(a.id))?.length??99)-(seaRoute(f.zone,portZone(b.id))?.length??99))[0];
-  if(home)orderFleet(s,owner,f.id,'return',home.id);
+  const home=reserveHarbor(s,f,cashflow);
+  if(home)orderFleet(s,owner,f.id,'return',home);
   return;
  }
  if(f.order||f.mobilizing)return;
@@ -1375,7 +1402,7 @@ function aiNavalOrders(s,owner,f){
   if(!s.naval.queues.some(q=>q.owner===owner&&q.port===f.port)&&treasury>=Math.max(100,SHIPS.trireme.cost+12*Math.max(0,-cashflow)))queueShip(s,owner,f.port,'trireme');
   return;
  }
- if(!f.port&&retireOptionalFleet){const home=s.regions.filter(r=>r.owner===owner&&r.port).map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>a.path.length-b.path.length)[0];if(home)return orderFleet(s,owner,f.id,'return',home.id)}
+ if(!f.port&&retireOptionalFleet){const home=reserveHarbor(s,f,cashflow);if(home)return orderFleet(s,owner,f.id,'return',home)}
  const transportBudget=treasury>=Math.max(35,26+3*Math.max(0,-cashflow));
  if(transportBudget&&f.port&&s.armies.some(a=>a.owner===owner&&a.region===f.port&&!a.move&&!a.siege&&a.men>=1200&&a.men<=fleetCapacity(f,s)&&hostileSeaLanding(s,owner,f.port)))return;
  // Keep usable lift at an embarkation harbor when an army can reach it over
@@ -1513,13 +1540,14 @@ for(const q of [...n.queues]){
  f.sailors+=SHIPS[q.type].crew;
  if(q.owner===s.player)log(s,`A ${SHIPS[q.type].name[0]} was launched at ${site(q.port)?.site[0]}.`,`${SHIPS[q.type].name[1]}在${site(q.port)?.site[1]}下水。`);
 }
+ const evacuated=new Set();
  updatePursuitOrders(s,log);updateEscortOrders(s);updateScreens(s,log);
  for(const f of n.fleets){
   const lostHarbor=f.port&&s.regions.find(r=>r.id===f.port)?.owner!==f.owner;
   if(!lostHarbor&&(!f.reserve||f.port))continue;
   const formerPort=f.port,wasReserve=!!f.reserve,oldUpkeep=fleetUpkeepDue(f);
   f.reserve=false;f.mobilizing=0;f.port=null;
-  if(wasReserve)f.hull=Math.max(20,f.hull-8);
+  if(wasReserve){evacuated.add(f.id);f.hull=Math.max(20,f.hull-8)}
   if(f.owner===s.player){
    const upkeep=fleetUpkeepDue(f);
    report(s,{kind:'harbor-lost',owner:f.owner,fleetId:f.id,fleetName:f.name,port:formerPort,zone:f.zone,wasReserve,oldUpkeep,upkeep});
@@ -1628,7 +1656,19 @@ for(const q of [...n.queues]){
   observe(s,harbor.owner,f,'harbor');
  }
  for(const f of n.fleets){if(f.mobilizing){f.mobilizing--;if(f.mobilizing<=0){f.mobilizing=0;f.reserve=false;f.morale=Math.min(100,f.morale+2);if(f.owner===s.player)log(s,'The fleet has completed mobilization and can receive orders.','舰队完成整备，可以接受命令。')}}}
- for(const owner of Object.keys(s.factions).filter(x=>x!==s.player&&x!=='rebels')){const transportQueued=aiTransportShipbuilding(s,owner);aiMerchantRelocation(s,owner);for(const f of n.fleets.filter(x=>x.owner===owner&&ships(x)))aiNavalOrders(s,owner,f);if(!transportQueued&&s.month===1&&s.factions[owner].treasury>90&&aiNavalCashflow(s,owner)>0){const dock=s.regions.find(r=>r.owner===owner&&r.buildings?.includes('shipyard'));if(dock)queueShip(s,owner,dock.id,'light')}}
+ for(const owner of Object.keys(s.factions).filter(x=>x!==s.player&&x!=='rebels')){
+  const transportQueued=aiTransportShipbuilding(s,owner);
+  aiMerchantRelocation(s,owner);
+  for(const f of n.fleets.filter(x=>x.owner===owner&&ships(x)))aiNavalOrders(s,owner,f,evacuated.has(f.id));
+  if(transportQueued||s.month!==1||s.factions[owner].treasury<=90||aiNavalCashflow(s,owner)<=0)continue;
+  // A quiet dock with a reserve used to launch a new light squadron every
+  // January. Use the existing hulls before ordering another routine build.
+  const atPeace=!s.wars.some(w=>w.includes(owner));
+  if(atPeace&&n.fleets.some(f=>f.owner===owner&&warshipCount(f)>0&&(f.reserve||f.mobilizing||!f.order)))continue;
+  if(n.queues.some(q=>q.owner===owner&&BLOCKADE_WARSHIPS.includes(q.type)))continue;
+  const dock=s.regions.find(r=>r.owner===owner&&r.buildings?.includes('shipyard'));
+  if(dock)queueShip(s,owner,dock.id,'light');
+ }
  for(const owner of Object.keys(s.factions).filter(x=>x!==s.player&&x!=='rebels'))aiWagonOrders(s,owner);
  advanceNavalCaptives(s,log);
 }
