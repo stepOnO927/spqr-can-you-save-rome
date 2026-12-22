@@ -35,7 +35,7 @@ import {physicalStyle,earlyTerrainRegions,terrainSwatches} from './physical-styl
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=20261213a';
 import {physicalLabels} from './physical-labels.js?v=20261213d';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
-import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, levyReleaseQuote, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=20261225c';
+import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, levyReleaseQuote, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=20261225g';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=20261225e';
 import {FACTIONS} from '../data.js?v=20261213';
 import {cultureLabel} from '../culture-labels.js?v=20261213';
@@ -52,11 +52,11 @@ import {availableCommanders,appointCommander,releaseCommander} from '../command-
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements,latestRecon} from '../reconnaissance.js?v=20261223u';
 import {readCurrentCampaign,writeCurrentCampaign} from '../current-campaign.js?v=20261224p';
 import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText,pendingReconText} from '../recon-ui.js?v=20261225d';
-import {renderNavalPanel} from './naval-ui.js?v=20261224p';
-import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=20261225a';
+import {renderNavalPanel} from './naval-ui.js?v=20261225g';
+import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=20261225g';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=20261213';
 import tradeCorridors from '../trade-corridors.js?v=20261223x';
-import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=20261225c';
+import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=20261225g';
 
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
 const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);

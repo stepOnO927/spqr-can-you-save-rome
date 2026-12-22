@@ -374,3 +374,5 @@ body.grand-campaign:not(.atlas-focus,.leader-overview) .grand-site.near-army:not
 body.grand-campaign:not(.atlas-focus,.leader-overview) .grand-site.near-army:not(:hover,:focus) .standard-town.legible{visibility:visible}
 .grand-campaign .rubicon-label{translate:-12px 13px}
 .grand-campaign .rubicon-label::after{content:"";position:absolute;left:100%;top:50%;width:14px;border-top:1px dashed #31575b;transform-origin:left;transform:rotate(-40deg)}
+
+.naval-note[data-sea-risk],.naval-note[data-transport-risk]{white-space:pre-line;line-height:1.55;border-inline-start:2px solid #cba562;padding-inline-start:9px;overflow-wrap:anywhere}

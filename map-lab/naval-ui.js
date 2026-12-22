@@ -1,14 +1,14 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {rendezvousZone,troopConvoys,hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,shipConstructionPlan,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261224i';
+import {pursuitWindow,reportedSeaRisk,validFleetBand,routeZones,rendezvousZone,troopConvoys,hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,shipConstructionPlan,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261225g';
 import {grandSeaDestinations} from '../grand-map-data.js?v=20261215j';
-import {adjacent,previewMarch} from '../engine.js?v=20261224p';
+import {adjacent,previewMarch} from '../engine.js?v=20261225g';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
 import {FACTIONS} from '../data.js?v=20261213';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const quantity=value=>value==null||value===''||!Number.isFinite(Number(value))?'—':Math.round(Number(value)).toLocaleString();
-const estimatedShips=(report,zh)=>Array.isArray(report?.range)&&report.range.length===2&&report.range.every(value=>Number.isFinite(value)&&value>=0)?zh?`估计${report.range[0]}–${report.range[1]}艘`:`${report.range[0]}–${report.range[1]} estimated ships`:zh?'船数未知':'ship count unknown';
+const estimatedShips=(report,zh)=>validFleetBand(report?.range)?zh?`估计${report.range[0]}–${report.range[1]}艘`:`${report.range[0]}–${report.range[1]} estimated ships`:zh?'船数未知':'ship count unknown';
 const n=(value,zh)=>Array.isArray(value)?value[zh?1:0]:String(value??'');
 const zone=id=>SEA_ZONES.find(z=>z.id===id);
 const labels={fleets:['Fleets','舰队'],yards:['Shipyards','造船厂'],trade:['Trade','贸易'],jobs:['Officers','官员'],reports:['Reports','战报'],intelligence:['Intelligence','情报']};
@@ -64,14 +64,28 @@ function reserveHarborNote(s,f,zh){
  const warning=exposed?(zh?' 此港与交战敌方接壤；请留意陆上战线。':' This harbor borders a wartime enemy; watch the land front.'):'';
  return (f.reserve?cost:future)+(zh?' 封存舰队失港后会仓促出海，不能继续享受封存维护费。':' A reserved fleet forced out by harbor loss no longer receives the reserve discount.')+warning;
 }
-function seaRiskText(s,owner,from,to,zh,cargo=false){
+function freshness(age,zh,hostile=true){
+ if(age===0)return zh?'本月':'this month';
+ const elapsed=zh?`${age}个月前`:`${age} month${age===1?'':'s'} ago`;
+ if(hostile&&age===2)return elapsed+(zh?'，下次移动前失效':', expires before next movement');
+ return !hostile||age<2?elapsed:elapsed+(zh?'，已过追击时限':', pursuit expired');
+}
+export function seaRiskText(s,owner,from,to,zh,cargo=false,onward=[]){
  const path=seaRoute(from,to);if(!path)return '';
- const zones=new Set([from,...path]),reports=reportedHostileFleets(s,owner).filter(report=>zones.has(report.zone));
- const report=reports.sort((a,b)=>(b.year*12+b.month)-(a.year*12+a.month))[0];
- if(!report)return cargo?(zh?'这条航线没有近期敌舰目击报告，但敌舰位置仍不确定；运兵船或粮船可能遭截击。':'No recent hostile sighting on this route. Enemy positions remain uncertain; transports or food cargo can be intercepted.'):'';
- const where=n(zone(report.zone)?.name||[report.zone,report.zone],zh),confidence=zh?({high:'高',medium:'中',low:'低'}[report.confidence]||'低'):({high:'high',medium:'medium',low:'low'}[report.confidence]||'low');
- const estimate=estimatedShips(report,zh),date=campaignDate(report.year,report.month,zh);
- return zh?`敌舰上次目击：${where} · ${date} · ${estimate} · 可信度${confidence}。舰队可能已转移；${cargo?'粮船或运兵船可能遭截击，货物也可能损失。':'此次出航仍可能遭遇敌舰。'}`:`Last hostile sighting: ${where} · ${date} · ${estimate} · ${confidence} confidence. The fleet may have moved; ${cargo?'transports or food cargo may be intercepted and lost.':'this order may still encounter hostile ships.'}`;
+ const zones=new Set([from,...path,...onward]);
+ const groups=reportedSeaRisk(s,owner).groups.filter(r=>zones.has(r.zone)).sort((a,b)=>a.age-b.age);
+ if(!groups.length)return cargo?(zh?'这条航线没有近期敌舰目击报告，但敌舰位置仍不确定；运兵船或粮船可能遭截击。':'No recent hostile sighting on this route. Enemy positions remain uncertain; transports or food cargo can be intercepted.'):'';
+ const observations=groups.map(r=>{
+  const where=n(zone(r.zone)?.name||[r.zone,r.zone],zh),date=campaignDate(r.year,r.month,zh);
+  const confidence=zh?({high:'高',medium:'中',low:'低'}[r.confidence]):r.confidence;
+  const fleetCount=r.count>1?(zh?` · ${r.count}支舰队合计`:` · ${r.count} fleets combined`):'';
+  const warships=r.warshipRange?(zh?'估计战船 ':'estimated warships ')+r.warshipRange.join('–'):(zh?'战船数未知':'warship count unknown');
+  const trust=zh?'可信度'+confidence:confidence+' confidence';
+  return `${where} · ${date} (${freshness(r.age,zh)})${fleetCount} · ${estimatedShips(r,zh)} · ${warships} · ${trust}`;
+ }).join('\n\n');
+ const heading=groups.length>1?(zh?'沿途敌舰目击记录':'Hostile sightings along the route'):(zh?'敌舰上次目击':'Last hostile sighting');
+ const lines=groups.length>1?'\n'+observations+'\n':observations+(zh?'。':'. ');
+ return zh?`${heading}：${lines}舰队可能已转移；${cargo?'粮船或运兵船可能遭截击，货物也可能损失。':'此次出航仍可能遭遇敌舰。'}`:`${heading}: ${lines}Sighted fleets may have moved. ${cargo?'Transports or food cargo may be intercepted and lost.':'This order may still encounter hostile ships.'}`;
 }
 export function blockadeOrderAssessment(s,portId,zh){
  const port=s.regions.find(r=>r.id===portId);
@@ -91,11 +105,14 @@ function bindSeaRisk(s,owner,zh,root,own){
   const refresh=()=>{
    const fleet=own.find(f=>f.id===id),value=target.value,order=kind.value,route=s.naval.routes.find(r=>r.id===value),sighting=reportedHostileFleets(s,owner).find(r=>r.id===value);
    const convoy=order==='screen'&&troopConvoys(s,owner).find(c=>c.id===value);
-   const destination=convoy?rendezvousZone(convoy):['return','blockade','supply'].includes(order)?portZone(value):['escort','raid','freight'].includes(order)?portZone(route?.from):order==='pursue'?sighting?.zone:value;
-   const risk=fleet&&destination?seaRiskText(s,owner,fleet.zone,destination,zh,order==='supply'):'';
+   const destination=convoy?rendezvousZone(convoy):['return','blockade','supply'].includes(order)?portZone(value):order==='raid'&&route&&fleet&&routeZones(route).includes(fleet.zone)?fleet.zone:['escort','raid','freight'].includes(order)?portZone(route?.from):order==='pursue'?sighting?.zone:value;
+   const risk=fleet&&destination?seaRiskText(s,owner,fleet.zone,destination,zh,order==='supply'||!!convoy,convoy?convoy.order.path:[]):'';
+   const chase=order==='pursue'&&fleet&&sighting?seaRoute(fleet.zone,sighting.zone):null;
+   const shortfall=chase&&Math.ceil(chase.length/fleetSpeed(fleet))>pursuitWindow(s,sighting);
+   const pursuit=shortfall?(zh?'按当前航速，目击报告会在抵达前失效。若没有新情报，舰队将在途中结束追击。':'At current speed this sighting will expire before arrival. Without a new sighting, pursuit will end en route.'):'';
    const blockade=order==='blockade'?blockadeOrderAssessment(s,value,zh):'';
    const meeting=convoy?(zh?'预计会合海区：':'Planned rendezvous: ')+n(zone(destination)?.name,zh)+(fleet.supply<28?(zh?' · 补给偏低，下月可能低于护航所需的20点。':' · Low stores. Next month may fall below the 20 required for protection.'):''):'';
-   note.textContent=[meeting,order==='screen'?(zh?'跟随运兵舰队。只有同海区且补给充足的战舰能共同迎战，不能保证登陆成功。':'Follow troop transports. Only supplied warships in the same zone join the fight. Landings remain at risk.'):'',blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
+   note.textContent=[meeting,pursuit,order==='screen'?(zh?'跟随运兵舰队。只有同海区且补给充足的战舰能共同迎战，不能保证登陆成功。':'Follow troop transports. Only supplied warships in the same zone join the fight. Landings remain at risk.'):'',blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
    note.hidden=!note.textContent;
   };
   const previous=kind.onchange;kind.onchange=event=>{previous?.call(kind,event);refresh()};target.addEventListener('change',refresh);
@@ -211,7 +228,7 @@ function targetOptions(s,owner,kind,zh,origin=null){
  });
  const controller=id=>s.regions.find(r=>r.id===id)?.owner;
  const hostile=id=>s.wars.some(w=>w.includes(owner)&&w.includes(controller(id)));
- if(kind==='pursue')return reportedHostileFleets(s,owner).filter(r=>maritimeReportAge(s,r)<=2).map(r=>[r.id,[`${n(FACTIONS[r.owner]?.short||[r.owner,r.owner],false)} · ${n(zone(r.zone)?.name,false)} · ${campaignDate(r.year,r.month,false)} · ${estimatedShips(r,false)}`,`${n(FACTIONS[r.owner]?.short||[r.owner,r.owner],true)} · ${n(zone(r.zone)?.name,true)} · ${campaignDate(r.year,r.month,true)} · ${estimatedShips(r,true)}`]]);
+ if(kind==='pursue')return reportedHostileFleets(s,owner).filter(r=>pursuitWindow(s,r)>0).map(r=>[r.id,[`${n(FACTIONS[r.owner]?.short||[r.owner,r.owner],false)} · ${n(zone(r.zone)?.name,false)} · ${campaignDate(r.year,r.month,false)} · ${estimatedShips(r,false)}`,`${n(FACTIONS[r.owner]?.short||[r.owner,r.owner],true)} · ${n(zone(r.zone)?.name,true)} · ${campaignDate(r.year,r.month,true)} · ${estimatedShips(r,true)}`]]);
  if(kind==='supply')return s.regions.filter(r=>r.port&&r.owner===owner&&r.id!==origin).map(r=>[r.id,r.name]);
  if(['return','blockade'].includes(kind))return s.regions.filter(r=>r.port&&(kind==='return'?r.owner===owner:hostile(r.id))).map(r=>[r.id,r.name]);
  if(['escort','raid','freight'].includes(kind))return s.naval.routes.filter(r=>kind==='freight'?[r.from,r.to].some(id=>controller(id)===owner):kind==='escort'?[r.from,r.to].some(id=>controller(id)===owner):[r.from,r.to].every(id=>controller(id)!==owner)&&(hostile(r.from)||hostile(r.to))).map(r=>{
@@ -278,7 +295,7 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
   note.textContent=blocked.reason==='transport-capacity'?(zh?`军队 ${quantity(blocked.required)} 人；本港最大可用运输舰队仅能搭载 ${quantity(blocked.available)} 人。需要在同一舰队增加运输船；若本港没有船厂，先建设港口和船厂。`:`Army ${quantity(blocked.required)}; the largest ready fleet here carries ${quantity(blocked.available)}. Add transports to that fleet; build a port and shipyard here first if needed.`):blocked.reason==='transport-fleet'?(zh?'本港舰队缺少水手、补给或船况不足，或正被封存、整备、占用。':'Docked transports need crews, supplies and sound hulls, and cannot be reserved, mobilizing or already committed.'):(zh?'渡海还需要8国库。':'A crossing needs 8 treasury.');
   row.after(note);
  }
- if(selected==='fleets')content.insertAdjacentHTML('afterbegin',`<p class="naval-note">${zh?'追击只依据已收到的敌舰目击报告改航；新报告可改变航线，情报超过两个月便停止。':'Pursuit follows received enemy sightings only. A new report can change the route; the order ends when the report is more than two months old.'}</p>`);
+ if(selected==='fleets')content.insertAdjacentHTML('afterbegin',`<p class="naval-note">${zh?'只能根据本月或上月的敌舰目击发起追击。新报告可改变航线，情报超过两个月便停止追击。':'Start pursuit using sightings from this month or last month. New sightings can redirect the fleet. Pursuit ends once the sighting is over two months old.'}</p>`);
  if(selected==='fleets')own.forEach((f,index)=>{if(!f.order?.reportId)return;const sighting=s.naval.intel?.[s.player]?.[f.order.reportId],note=document.createElement('p');note.className='naval-note';note.textContent=sighting?zh?`上次目击：${n(zone(sighting.zone)?.name,true)} · ${campaignDate(sighting.year,sighting.month,true)} · ${estimatedShips(sighting,true)}；舰队可能已经转移。`:`Last sighting: ${n(zone(sighting.zone)?.name,false)} · ${campaignDate(sighting.year,sighting.month,false)} · ${estimatedShips(sighting,false)}; the fleet may have moved.`:zh?'上次目击报告已不可用。':'The last sighting is no longer available.';content.querySelectorAll('.naval-card')[index]?.append(note)});
  if(selected==='fleets'&&(s.naval.captives||[]).some(c=>c.owner===s.player&&['held','returning'].includes(c.status)))content.insertAdjacentHTML('beforeend',(s.naval.captives||[]).filter(c=>c.owner===s.player&&['held','returning'].includes(c.status)).map(c=>`<article class="naval-card"><h3>${zh?'被俘舰长':'CAPTURED COMMANDER'}</h3><p>${esc(n(CHARACTER_CATALOG[c.characterId]?.name,zh))} · ${c.status==='held'?(zh?'被敌方扣押':'Held by enemy'):(zh?`获释途中 · ${c.remaining}个月`:`Returning · ${c.remaining} month(s)`)}</p>${c.status==='held'?`<button data-ransom="${esc(c.characterId)}" ${s.factions[s.player].treasury<18?'disabled':''}>${zh?'支付赎金 · 18¤ / 2个月':'PAY RANSOM · 18¤ / 2 months'}</button>`:''}</article>`).join(''));
  if(selected==='fleets'){
@@ -373,7 +390,7 @@ export function renderNavalPanel({state:s,lang,root,section='fleets',onAction,on
  if(selected==='intelligence'){
   const confidence={high:['High','高'],medium:['Medium','中'],low:['Low','低']};
   const source={harbor:['Harbor watch','港口瞭望'],recon:['Naval scouts','海军斥候'],sighting:['Sea sighting','海上目击'],battle:['Battle contact','海战接触']};
-  const sightingCard=r=>`<article class="naval-card"><p>${esc(n(FACTIONS[r.owner]?.short||[r.owner,r.owner],zh))} · ${esc(n(zone(r.zone)?.name,zh))} · ${campaignDate(r.year,r.month,zh)}</p><p>${zh?'来源':'Source'} ${esc(n(source[r.source]||['Unspecified','未注明'],zh))} · ${zh?'估计船数':'Estimated ships'} ${r.range[0]}–${r.range[1]}${Array.isArray(r.warshipRange)&&r.warshipRange.length===2?` · ${zh?'估计战船':'Estimated warships'} ${r.warshipRange[0]}–${r.warshipRange[1]}`:''} · ${zh?'可信度':'Confidence'} ${esc(n(confidence[r.confidence]||[r.confidence,r.confidence],zh))}</p></article>`;
+  const sightingCard=r=>`<article class="naval-card"><p>${esc(n(FACTIONS[r.owner]?.short||[r.owner,r.owner],zh))} · ${esc(n(zone(r.zone)?.name,zh))} · ${campaignDate(r.year,r.month,zh)} · ${freshness(maritimeReportAge(s,r),zh,hostile.includes(r))}</p><p>${zh?'来源':'Source'} ${esc(n(source[r.source]||['Unspecified','未注明'],zh))} · ${zh?'估计船数':'Estimated ships'} ${validFleetBand(r.range)?r.range.join('–'):(zh?'未知':'unknown')}${validFleetBand(r.warshipRange)?` · ${zh?'估计战船':'Estimated warships'} ${r.warshipRange[0]}–${r.warshipRange[1]}`:''} · ${zh?'可信度':'Confidence'} ${esc(n(confidence[r.confidence]||[r.confidence,r.confidence],zh))}</p></article>`;
   const hostile=reportedHostileFleets(s,s.player),other=reportedNonHostileFleets(s,s.player);
   content.innerHTML=`<h3>${zh?'敌方舰队目击':'HOSTILE FLEET SIGHTINGS'}</h3>${hostile.map(sightingCard).join('')||`<p>${zh?'暂无可靠的敌舰目击。':'No current hostile fleet sightings.'}</p>`}<h3>${zh?'非交战舰队目击':'NON-HOSTILE FLEET SIGHTINGS'}</h3>${other.map(sightingCard).join('')||`<p>${zh?'暂无近期非交战舰队目击。':'No recent non-hostile fleet sightings.'}</p>`}<h3>${zh?'海盗风险':'PIRATE RISK'}</h3><p>${zh?'商路安全度反映近期海盗与护航影响。巡逻舰可能遇到更强的海盗，交战前无法得知其确切船数。':'Route security reflects recent piracy and escort coverage. Patrols can meet stronger pirate groups; their exact ship count is unknown before combat.'}</p><p>${zh?'秘密资助海盗可能伤及自己的商路。外国巡逻、商船或海岸情报官可能发现资助关系；一旦曝光，合法性与对外关系会下降。':'Secretly funded pirates may still raid your own trade. Foreign patrols, merchants or coastal intelligence officers may expose the link; exposure harms legitimacy and foreign relations.'}</p>`+s.naval.pirates.map(p=>`<div class="naval-action"><span>${esc(p.id.replaceAll('-',' '))}</span><button data-support-pirates="${p.id}" ${p.backer===s.player||s.factions[s.player].treasury<12?'disabled':''}>${p.backer===s.player?(zh?'已经资助':'ALREADY FUNDED'):(zh?'秘密资助 · 12¤':'SECRET SUPPORT · 12¤')}</button></div>`).join('');
  }

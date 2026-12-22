@@ -560,7 +560,7 @@ export function orderFleet(s,owner,id,kind,target){
  const convoy=kind==='screen'?troopConvoys(s,owner).find(c=>c.id===target):null;
  if(kind==='screen'&&!convoy)return {ok:false,reason:'convoy'};
  if(kind==='pursue'){
-  const sighting=reportedHostileFleets(s,owner).find(report=>report.id===target&&maritimeReportAge(s,report)<=2);
+  const sighting=reportedHostileFleets(s,owner).find(report=>report.id===target&&pursuitWindow(s,report)>0);
   if(!sighting)return {ok:false,reason:'intelligence'};
   targetZone=sighting.zone;reportId=sighting.id;
  }
@@ -770,24 +770,39 @@ export function maritimeReportAge(s,report){
  const age=campaignMonthsBetween(report?.year,report?.month,s.year,s.month);
  return age==null||age<0?Infinity:age;
 }
-function recentFleetReports(s,owner){initializeNaval(s);return Object.entries(s.naval.intel[owner]||{}).filter(([,report])=>{const age=maritimeReportAge(s,report);return age>=0&&age<=4}).map(([id,report])=>({id,...report}))}
+export function pursuitWindow(s,report){return Math.max(0,2-maritimeReportAge(s,report))}
+function recentFleetReports(s,owner){initializeNaval(s);return Object.entries(s.naval.intel[owner]||{}).filter(([,report])=>{const age=maritimeReportAge(s,report);return age>=0&&age<=4}).map(([id,report])=>({...report,id}))}
 export function reportedHostileFleets(s,owner){return recentFleetReports(s,owner).filter(report=>atWar(s,owner,report.owner))}
 export function reportedNonHostileFleets(s,owner){return recentFleetReports(s,owner).filter(report=>report.owner!==owner&&!atWar(s,owner,report.owner))}
-const reportedWarshipUpper=report=>Number.isFinite(report.warshipRange?.[1])?report.warshipRange[1]:report.range?.[1];
+const reportedWarshipUpper=report=>validFleetBand(report.warshipRange)?report.warshipRange[1]:validFleetBand(report.range)?report.range[1]:undefined;
 // Count distinct hostile contacts seen together. Never add sightings from
 // different months or sea zones, or consult the live destination fleets.
-function reportedSeaRisk(s,owner,maxAge=4){
+export function validFleetBand(range){
+ return Array.isArray(range)&&range.length===2&&range.every(v=>Number.isSafeInteger(v)&&v>=0)&&range[1]>range[0];
+}
+function addBand(sum,band){
+ return sum&&validFleetBand(band)?[sum[0]+band[0],sum[1]+band[1]]:null;
+}
+// The same observation groups drive fleet decisions and route warnings.
+// Unknown composition may justify caution but is never displayed as warships.
+export function reportedSeaRisk(s,owner,maxAge=4){
  const reports=reportedHostileFleets(s,owner).filter(r=>maritimeReportAge(s,r)<=maxAge);
- const totals=new Map(),peak=new Map();
+ const groups=new Map(),peak=new Map();
  for(const r of reports){
+  const age=maritimeReportAge(s,r),key=r.zone+':'+age;
+  const group=groups.get(key)||{zone:r.zone,year:r.year,month:r.month,age,count:0,range:[0,0],warshipRange:[0,0],upper:0,confidence:'high'};
+  group.count++;
+  group.range=addBand(group.range,r.range);
+  group.warshipRange=addBand(group.warshipRange,r.warshipRange);
+  if(!['high','medium'].includes(r.confidence))group.confidence='low';
+  else if(r.confidence==='medium'&&group.confidence==='high')group.confidence='medium';
+  groups.set(key,group);
   const upper=reportedWarshipUpper(r);
   if(!Number.isFinite(upper)||upper<0)continue;
-  const key=r.zone+':'+maritimeReportAge(s,r);
-  const sum=(totals.get(key)||0)+upper;
-  totals.set(key,sum);
-  peak.set(r.zone,Math.max(peak.get(r.zone)||0,sum));
+  group.upper+=upper;
+  peak.set(r.zone,Math.max(peak.get(r.zone)||0,group.upper));
  }
- return {reports,at:zone=>peak.get(zone)||0,exceeds:(zones,strength)=>
+ return {reports,groups:[...groups.values()],at:zone=>peak.get(zone)||0,exceeds:(zones,strength)=>
   [...zones].some(zone=>(peak.get(zone)||0)>strength*1.5)};
 }
 export function reportedTransportDanger(s,unit,destination){
@@ -1102,7 +1117,7 @@ function advanceNavalCaptives(s,log){
   if(captive.owner===s.player)log(s,'A captured fleet commander returned from captivity.','被俘舰长已获释归来。');
  }
 }
-const routeZones=route=>{const from=portZone(route.from),to=portZone(route.to);return [from,...(seaRoute(from,to)||[])]};
+export const routeZones=route=>{const from=portZone(route.from),to=portZone(route.to);return [from,...(seaRoute(from,to)||[])]};
 const hostileTradeRoute=(s,owner,route)=>{const controllers=[route?.from,route?.to].map(id=>s.regions.find(r=>r.id===id)?.owner);return controllers.every(faction=>faction&&faction!==owner)&&controllers.some(faction=>atWar(s,owner,faction))};
 function aiNavalCashflow(s,owner){
  return nationalBudget(s,owner).projectedNet;

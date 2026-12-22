@@ -1,0 +1,53 @@
+import {newGrandGame} from '../engine.js';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {readFile,mkdir} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+
+const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs','naval-route-intel');
+await mkdir(output,{recursive:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('response',response=>{if(response.status()>=400&&response.url().startsWith(process.env.SPQR_PREVIEW_URL||'http://spqr.test/'))missing.push(response.url())});
+try{
+ await page.route('http://spqr.test/**',async route=>{
+  const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
+  if(!file.startsWith(root+sep))return route.abort();
+  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
+  try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
+ });
+ const s=newGrandGame('senate');s.month=6;
+ const r={owner:'caesar',zone:'adriatic',year:s.year,month:6,source:'recon',range:[7,9],warshipRange:[4,6],confidence:'high'};
+ s.naval.intel.senate={
+  'caesar-adriatic':r,second:{...r,source:'harbor',range:[1,6],warshipRange:[0,3],confidence:'low'},
+  old:{...r,month:3},expiring:{...r,month:4},distant:{...r,zone:'western',month:5},partial:{owner:'egypt',zone:'alexandrian',year:s.year,month:6,source:'sighting',confidence:'low'}
+ };
+ await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
+ await page.goto(new URL('/map-lab/',process.env.SPQR_PREVIEW_URL||'http://spqr.test/').href,{waitUntil:'domcontentloaded',timeout:65000});
+ await page.locator('#upload-save-file').setInputFiles({name:'contacts.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s))});
+ await page.locator('#start-overlay').waitFor({state:'hidden'});
+ for(const lang of ['en','zh']){
+  if(lang==='zh'){
+   await page.locator('#language').click();
+   await page.setViewportSize({width:390,height:844});
+  }
+  if(!await page.locator('[data-naval-tab="fleets"]').isVisible())await page.locator('#naval').click();
+  await page.locator('[data-naval-tab="fleets"]').click();
+  const kind=page.locator('[data-order-kind="senate-adriatic"]');
+  await kind.selectOption('pursue');
+  const targets=page.locator('[data-order-target="senate-adriatic"]');
+  assert.equal(await targets.locator('option[value="old"]').count(),0);
+  assert.equal(await targets.locator('option[value="expiring"]').count(),0);
+  await targets.selectOption('distant');
+  assert.match(await page.locator('[data-sea-risk="senate-adriatic"]').innerText(),lang==='zh'?/抵达前失效/:/expire before arrival/);
+  await targets.selectOption('caesar-adriatic');
+  const note=page.locator('[data-sea-risk="senate-adriatic"]');
+  assert.match(await note.innerText(),lang==='zh'?/2支舰队合计.*8–15.*4–9[\s\S]*已过追击时限/:/2 fleets combined.*8–15.*4–9[\s\S]*pursuit expired/);
+  await note.screenshot({path:resolve(output,lang+'.png')});
+  await page.locator('[data-naval-tab="intelligence"]').click();
+  assert.match(await page.locator('.naval-content').innerText(),lang==='zh'?/估计船数 未知/:/Estimated ships unknown/);
+ }
+ assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+ console.log('Atlas fleet warnings and intelligence passed desktop English and mobile Chinese.');
+}finally{await browser.close()}
