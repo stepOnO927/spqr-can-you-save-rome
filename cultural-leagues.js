@@ -1,4 +1,5 @@
 import {TRADITIONS} from './religious-demographics.js';
+import {organizationReplyChance} from './organization-social-influence.js';
 import {commercialContact} from './commercial-leagues.js?v=city-league-2';
 import {normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
 import {appointActingCoordinator,repairLeagueCoordinator} from './league-leadership.js';
@@ -72,7 +73,8 @@ export function advanceCulturalLeagueOffers(s,roll,{autoplayPlayer=false}={}){
     if(roll(s,id,o.id*23+i)<.08)return 'no_reply';
     if(!autoplayPlayer&&id===o.humanRecipient)return 'awaiting_player';
     if(!alive(s,id)||s.factions[id].treasury<3||war(s,id,o.leader)||relation(s,id,o.leader)<0)return 'refused';
-    return roll(s,id,o.id*23+i+50)<Math.min(.9,.5+Math.max(0,relation(s,id,o.leader))*.005)?'accepted':'refused';
+    const chance=Math.min(.9,.5+Math.max(0,relation(s,id,o.leader))*.005);
+    return roll(s,id,o.id*23+i+50)<organizationReplyChance(s,id,o.leader,chance)?'accepted':'refused';
    });
    o.phase=o.replies.includes('awaiting_player')?'awaiting_player':'return';o.remaining=o.phase==='awaiting_player'?6:2;continue;
   }

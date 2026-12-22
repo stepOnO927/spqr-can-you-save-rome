@@ -1,4 +1,5 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
+import {organizationReplyChance} from './organization-social-influence.js';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {knownAgreement,knownTreatyDocuments} from './treaty-observation.js?v=treaty-observation-1';
@@ -237,7 +238,7 @@ export function advanceCommercialLeagueOffers(s,roll,{autoplayPlayer=false}={}){
     if(!alive(s,id)||f.treasury<3||atWar(s,id,o.leader)||relation(s,id,o.leader)<10)return 'refused';
     const familiar=strategicTrade(s)&&knownAgreement(s,id,o.leader,'trade');
     const chance=Math.min(.88,.55+Math.max(0,relation(s,id,o.leader))*.004+(familiar ? .1 : 0));
-    return roll(s,id,o.id*17+i+50)<chance?'accepted':'refused';
+    return roll(s,id,o.id*17+i+50)<Math.min(.88,organizationReplyChance(s,id,o.leader,chance))?'accepted':'refused';
    });
    o.sealed={replies};o.phase=replies.includes('awaiting_player')?'awaiting_player':'return';o.remaining=o.phase==='awaiting_player'?6:2;continue;
   }
