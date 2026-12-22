@@ -1,9 +1,114 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js';
+import {newGame,upgradeSave,startExpedition,previewMarch,previewRoute,issueRouteOrder} from '../engine.js';
+import {observeControl} from '../control-intelligence.js';
+import {focusState} from '../national-focus.js';
 import {proposeAgreement} from '../agreements.js';
 import {planRoutes} from '../route-planner.js';
 import {estimateMarchEdge,MARCH_CONFIG} from '../march-geography.js';
+
+test('a summer march can reach the Armenian pass in winter while the alternative stays open',()=>{
+ const s=newGame('caesar');s.month=7;
+ const a=s.armies.find(a=>a.id==='xiii');a.region='syria';
+ Object.assign(s.regions.find(r=>r.id==='syria'),{owner:'caesar',legalSovereign:'caesar',administrativeStatus:'integrated'});
+ s.wars.push(['caesar','armenia'],['caesar','parthia']);observeControl(s);
+ const plan=planRoutes(s,a.id,'armenia');
+ const pass=plan.routes.find(r=>r.nodes.join('/')==='syria/parthia/armenia');
+ assert.equal(pass.status,'blocked');
+ assert.notEqual(plan.recommended.status,'blocked');
+ assert.ok(pass.brief.risk.some(r=>r.kind==='season_blocked'&&r.theater==='armenia'));
+ assert.equal(startExpedition(s,a.id,pass.nodes).ok,false);
+ assert.equal(previewRoute(s,a.id,['parthia','armenia']).segments?.some(e=>e.from==='parthia'&&e.to==='armenia')??false,false);
+ s.month=12;
+ assert.equal(previewRoute(s,a.id,['parthia','armenia']).segments.at(-1).from,'parthia');
+});
+
+test('the eastern detour needs passage through arrival, even over a year boundary',()=>{
+ const s=newGame('caesar');s.wars=[];s.month=12;
+ const unit=s.armies.find(a=>a.id==='xiii');unit.region='syria';
+ Object.assign(s.regions.find(r=>r.id==='syria'),{owner:'caesar',legalSovereign:'caesar',administrativeStatus:'integrated'});
+ observeControl(s);
+ let permit;
+ for(const [host,theaters] of [['senate',['anatolia']],['armenia',['armenia']],['parthia',['parthia','media']]]){
+  s.relations[['caesar',host].sort().join(':')]=70;
+  const grant=proposeAgreement(s,'caesar',host,'military_access',{access:{permittedParty:'caesar',permittedTerritories:theaters}});
+  assert.ok(grant.ok);
+  if(host==='armenia')permit=grant.agreement;
+ }
+ const routes=state=>planRoutes(state,unit.id,'media');
+ const detour=state=>routes(state).routes.find(r=>r.nodes.join('/')==='syria/anatolia/armenia/parthia/media');
+ const initial=detour(s),[first,second]=initial.legs,months=first.months+second.months;
+ assert.equal(first.months,previewMarch(s,unit.id,'anatolia').months);
+ assert.equal(initial.legs.reduce((n,l)=>n+l.months,0),initial.months);
+ const date=s.year*12+s.month+months;
+ permit.expiresAt=date;
+ const before=structuredClone(s),late=detour(s);
+ assert.equal(late.status,'expiring');
+ assert.equal(late.legs[1].status,'expiring');
+ const warning=late.brief.risk.find(r=>r.kind==='expiring');
+ assert.equal(warning.theater,'armenia');
+ assert.equal(warning.arrivalYear*12+warning.arrivalMonth,date);
+ assert.ok(warning.arrivalYear>s.year);
+ assert.equal(startExpedition(s,unit.id,late.nodes).ok,false);
+ assert.deepEqual(s,before,'no funds spent or orders changed while comparing or rejecting the detour');
+ assert.deepEqual(routes(s).recommended.nodes,['syria','parthia','media']);
+ assert.equal(detour(upgradeSave(structuredClone(s))).status,'expiring');
+ permit.expiresAt++;
+ assert.equal(detour(s).status,'treaty');
+ assert.ok(startExpedition(s,unit.id,late.nodes).ok);
+});
+
+test('a separate subject right keeps a corridor open after passage expires',()=>{
+ const s=newGame('senate');s.relations['egypt:senate']=70;
+ const a=s.armies.find(a=>a.id==='pompey');a.region='syria';
+ const client=proposeAgreement(s,'senate','egypt','client_kingdom').agreement;
+ const passage=proposeAgreement(s,'senate','egypt','military_access').agreement;
+ const route=()=>planRoutes(s,a.id,'egypt').recommended;
+ passage.expiresAt=s.year*12+s.month+1;
+ assert.equal(route().status,'treaty');
+ assert.ok(previewRoute(s,a.id,['egypt']).ok);
+ a.expeditionSupply={year:s.year,month:s.month,status:'partial'};
+ const eta=previewMarch(s,a.id,'egypt').months;
+ assert.equal(route().months,eta);
+ assert.equal(previewRoute(s,a.id,['egypt']).months,eta);
+ client.expiresAt=s.year*12+s.month+eta;
+ assert.equal(route().status,'expiring');
+ assert.equal(previewRoute(s,a.id,['egypt']).ok,false);
+ client.expiresAt=passage.expiresAt;
+ assert.equal(route().status,'expiring');
+ assert.equal(issueRouteOrder(s,a.id,['egypt']).ok,false);
+ assert.ok(!a.move);
+});
+
+test('Han frontier fees are reserved once and underfunded crossings cannot be recommended as funded',()=>{
+ const s=newGame('han'),id='hanHexiGarrison',to='shanshanOasis';
+ s.wars.push(['han','shanshan']);
+ const route=()=>planRoutes(s,id,to).recommended;
+ const f=s.factions.han;f.food=7;f.treasury=6;
+ assert.equal(route().status,'requires_stores');
+ assert.equal(startExpedition(s,id,route().nodes).ok,false);
+ f.food=8;f.treasury=5;
+ assert.equal(route().status,'requires_transport');
+ f.treasury=6;
+ const funded=route();
+ assert.deepEqual(funded.frontierCost,previewRoute(s,id,[to]).frontierCost);
+ assert.deepEqual(funded.frontierCost,{food:8,treasury:6});
+ assert.equal(funded.months,previewMarch(s,id,to).months);
+ assert.ok(startExpedition(s,id,funded.nodes).ok);
+ assert.deepEqual([f.food,f.treasury],[0,0]);
+});
+
+test('an active sea transport modifier changes the affordable route and actual payment together',()=>{
+ const s=newGame('caesar'),a=s.armies.find(a=>a.id==='xiii');
+ a.region='italiaS';s.factions.caesar.treasury=6;
+ const direct=()=>planRoutes(s,a.id,'sicilia').routes.find(r=>r.nodes.length===2);
+ assert.equal(direct().status,'requires_transport');
+ focusState(s,'caesar').modifiers.seaCost=-2;
+ assert.equal(direct().seaCost,6);
+ assert.equal(previewMarch(s,a.id,'sicilia').seaCost,6);
+ assert.ok(startExpedition(s,a.id,direct().nodes).ok);
+ assert.equal(s.factions.caesar.treasury,0);
+});
 
 test('route planner distinguishes legal passage from trade and scoped army access', () => {
   const state = newGame('numidia');

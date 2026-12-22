@@ -5,16 +5,52 @@ import {armyExpeditionSupply} from './expedition-supply.js';
 import {footholdConnected} from './foothold.js';
 import {estimateMarchEdge,marchEdge,MARCH_CONFIG} from './march-geography.js';
 import {reportedArmies} from './character-system.js?v=world-main-merge-1';
+import {activeModifiers as inventionModifiers,buildingModifiers} from './inventions.js?v=world-main-merge-1';
+import {focusModifiers} from './national-focus.js?v=world-main-merge-1';
+import {formationMarchDelta} from './legion-designer.js?v=world-main-merge-1';
+
+// Completed national focuses add to the same modifier table as policies.
+export function activeModifiers(s,id){
+ const out={...inventionModifiers(s,id)};
+ for(const [k,v] of Object.entries(focusModifiers(s,id)))out[k]=(out[k]||0)+v;
+ return out;
+}
+// The live march and both route comparisons must quote the same tariffs.
+export function marchBudget(state,actor){
+ const modifiers=activeModifiers(state,actor);
+ return {seaCost:Math.max(2,8+(modifiers.seaCost||0)),frontierCost:{food:8,treasury:6},doctrine:modifiers.march||0};
+}
+
+export function departureDelay(state,army,{forecast=false}={}){
+ const supply=army.expeditionSupply;
+ if(supply?.year===state.year&&supply?.month===state.month){
+  return supply.status==='cut_off'?2:supply.status==='partial'?1:0;
+ }
+ // An estimate outside friendly territory may use a delivered supply
+ // report, but cannot discover the condition of a foreign depot.
+ if(forecast&&!state.regions.some(r=>r.id===army.region&&r.owner===army.owner))return 0;
+ const {status}=armyExpeditionSupply(state,army);
+ return status==='cut_off'?2:status==='partial'?1:0;
+}
+
+// Re-evaluate access using the same reported owner, with the calendar
+// advanced but no new intelligence. Another grant may outlast this one.
+export function arrivalAccess(state,actor,id,owner,elapsed,terminal){
+ const offset=state.month-1+elapsed;
+ const month=offset%12+1,year=state.year+Math.floor(offset/12);
+ const access=militaryAccessStatus({...state,month,year},actor,id,owner??null);
+ return {month,year,allowed:access.allowed&&(terminal||access.basis!=='outpost_charter')};
+}
 
 const graph = new Map();
 for (const [from, to, type] of ROUTES) {
   for (const [a, b] of [[from, to], [to, from]]) {
     if (!graph.has(a)) graph.set(a, []);
-    graph.get(a).push({to: b, sea: type === 'sea'});
+    graph.get(a).push({to: b, sea: type === 'sea', frontier:type==='frontier'});
   }
 }
 
-const rank = {legal: 0, treaty: 1, supply_risk: 2, unconfirmed: 3, requires_transport: 4, requires_permission: 5};
+const rank = {legal: 0, treaty: 1, supply_risk: 2, unconfirmed: 3, requires_transport: 4, requires_stores: 4, expiring: 5, requires_permission: 6, blocked: 7};
 const openingSupply=new Map(REGIONS.map(region=>[region.id,region.supply]));
 
 // Route warnings use the observer's delivered, dated army sightings. A report
@@ -35,7 +71,7 @@ function knownRouteForces(state,actor,nodes){
 function knownRationProjection(state,army,route,staging,legs,carried,capacity){
  const actor=army.owner,interior=new Set(route.nodes.slice(1,-1));
  const depots=new Map(staging.filter(point=>interior.has(point.theater)&&point.depotId).map(point=>[point.theater,point.storedFood]));
- let provisions=carried,factionFood=Math.max(0,Math.floor(state.factions[actor].food)),depotLoaded=0,homeLoaded=0,shortfall=0,firstShortage=null;
+ let provisions=carried,factionFood=Math.max(0,Math.floor(state.factions[actor].food)-(route.frontierCost?.food||0)),depotLoaded=0,homeLoaded=0,shortfall=0,firstShortage=null;
  for(let index=0;index<legs.length;index++){
   const leg=legs[index],source=state.regions.find(region=>region.id===route.nodes[index]);
   if(source?.owner===actor&&provisions<capacity&&factionFood>0){
@@ -83,10 +119,10 @@ function legFor(state, actor, army, fromId, theaterId, destination, edge) {
   const supplyRisk = state.factions[actor].food < 10 || army.men > (openingSupply.get(theaterId) || 0) * 1000;
   const months = (edge.sea ? 3 : 1) + (['hills', 'desert'].includes(theater.terrain) ? 1 : 0);
   return {
-    from: fromId, to: theaterId, sea: edge.sea, months,
+    from: fromId, to: theaterId, sea: edge.sea, frontier:edge.frontier, months,
     reportedOwner: knownOwner, status: !access.allowed || charterBoundary ? 'requires_permission' :
       access.basis === 'unconfirmed' ? 'unconfirmed' :
-      ['treaty', 'limited_treaty'].includes(access.basis) ? 'treaty' : 'legal',
+      ['treaty', 'limited_treaty','suzerainty','outpost_charter'].includes(access.basis) ? 'treaty' : 'legal',
     supplyRisk, supportUnconfirmed:knownOwner!==actor
   };
 }
@@ -94,9 +130,10 @@ function legFor(state, actor, army, fromId, theaterId, destination, edge) {
 // Every item in this brief is either the player's own state, a dated control
 // report, or the public route graph. It is recomputed from the same route that
 // startExpedition validates and orders, so the preview cannot invent a depot.
-export function expeditionBrief(state,armyId,route){
+export function expeditionBrief(state,armyId,route,budget=null,firstDelay=null){
  const army=state.armies.find(unit=>unit.id===armyId),actor=army?.owner;
  if(!army||!state.factions[actor]||!route?.nodes?.length||route.nodes[0]!==army.region)return null;
+ budget??=marchBudget(state,actor);
  const own=id=>state.regions.find(region=>region.id===id&&region.owner===actor);
  const reported=id=>reportedControl(state,actor,id)?.owner||null;
  const home=connectedHomeBase(state,actor,route.nodes);
@@ -132,15 +169,31 @@ export function expeditionBrief(state,armyId,route){
  // battles and road improvements can change this estimate; no foreign stores
  // or hidden control are inspected. The army's carried food is saved state.
  let elapsed=0,projectedFood=0,uncertainFood=false;
- const marchLegs=(route.legs||[]).map(leg=>{
+ const marchLegs=(route.legs||[]).map((leg,index)=>{
   const month=(state.month-1+elapsed)%12+1;
-  const estimate=estimateMarchEdge({...state,month},army,leg.from,leg.to);
+  const source=own(leg.from),target=state.regions.find(r=>r.id===leg.to);
+  const estimate=estimateMarchEdge({month},army,leg.from,leg.to,{
+   roadBonus:source?buildingModifiers(source).march||0:0,doctrine:budget.doctrine,
+   formation:formationMarchDelta(state,army,leg,target?.terrain)
+  });
   const geography=marchEdge(leg.from,leg.to);
-  const months=estimate?.months??leg.months;
+  // The unit's own dated supply report can delay departure. Never look up
+  // unreported stocks in future hosts to guess their delays.
+  const delay=index===0?(firstDelay??departureDelay(state,army,{forecast:true})):0;
+  const months=(estimate?.months??leg.months)+delay;
   elapsed+=months;
-  if(estimate?.food)projectedFood+=estimate.food;
+  const food=estimate?.food?estimate.food+Math.ceil(army.men/1000*MARCH_CONFIG.provisionPerThousand*delay):null;
+  if(food)projectedFood+=food;
   else uncertainFood=true;
-  return {theater:leg.to,months,food:estimate?.food??null,km:estimate?.km??null,weather:estimate?.season?.warning||null,blocked:estimate?.blocked||null,
+  // Agreements expire before arrivals are resolved. Recheck all possible
+  // rights at that date, including overlapping subject and transit rights.
+  if(leg.status==='treaty'){
+   const atArrival=arrivalAccess(state,actor,leg.to,leg.reportedOwner,elapsed,leg.to===route.nodes.at(-1));
+   if(!atArrival.allowed){
+    risk.push({theater:leg.to,kind:'expiring',arrivalMonth:atArrival.month,arrivalYear:atArrival.year});
+   }
+  }
+  return {theater:leg.to,months,food,km:estimate?.km??null,weather:estimate?.season?.warning||null,blocked:estimate?.blocked||null,
    road:geography?.road||null,river:geography?.river||null,bridge:!!geography?.bridge,riverCorridor:!!geography?.riverCorridor,pass:geography?.pass||null,sea:!!geography?.sea};
  });
  const carryingCapacity=Math.ceil(army.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
@@ -156,23 +209,28 @@ export function expeditionBrief(state,armyId,route){
   if(leg.supportUnconfirmed)risk.push({theater:leg.to,kind:'support_unconfirmed'});
   if(leg.sea)risk.push({theater:leg.to,kind:'sea'});
  }
- if(route.seaCost>state.factions[actor].treasury)risk.push({theater:null,kind:'transport'});
+ if(route.seaCost+(route.frontierCost?.treasury||0)>state.factions[actor].treasury)risk.push({theater:null,kind:'transport'});
+ if((route.frontierCost?.food||0)>state.factions[actor].food)risk.push({theater:null,kind:'requires_stores'});
  const objective=route.nodes.at(-1);
  const destinationSupply=own(objective)?armyExpeditionSupply(state,{...army,region:objective}):null;
  if(['partial','cut_off'].includes(destinationSupply?.status))risk.push({theater:objective,kind:'destination_supply'});
  return {objective:route.nodes.at(-1),homeBase:home,staging,outposts,administration,
-  stops:(route.legs||[]).map(leg=>({theater:leg.to,months:leg.months,sea:leg.sea,reportedOwner:reported(leg.to),baselineSupply:(openingSupply.get(leg.to)||0)*1000})),
+  stops:(route.legs||[]).map((leg,i)=>({theater:leg.to,months:marchLegs[i].months,sea:leg.sea,reportedOwner:reported(leg.to),baselineSupply:(openingSupply.get(leg.to)||0)*1000})),
   monthlyDepotFood:Math.max(1,Math.ceil(army.men/5000)),armyMen:army.men,marchSupply,
   factionFood:state.factions[actor].food,seaCost:route.seaCost,destinationSupply,
-  politicalAccess:(route.legs||[]).map(leg=>({theater:leg.to,reportedOwner:reported(leg.to),status:leg.status})),
+  politicalAccess:(route.legs||[]).map(leg=>({theater:leg.to,reportedOwner:reported(leg.to),status:risk.some(r=>r.kind==='expiring'&&r.theater===leg.to)?'expiring':leg.status})),
   knownForces,risk};
 }
 
-function classify(legs, treasury) {
+function classify(legs, brief) {
+  const risks=new Set(brief.risk.map(r=>r.kind));
+  if (risks.has('season_blocked')) return 'blocked';
   if (legs.some(leg => leg.status === 'requires_permission')) return 'requires_permission';
-  if (legs.filter(leg => leg.sea).length * 8 > treasury) return 'requires_transport';
+  if (risks.has('expiring')) return 'expiring';
+  if (risks.has('transport')) return 'requires_transport';
+  if (risks.has('requires_stores')) return 'requires_stores';
   if (legs.some(leg => leg.status === 'unconfirmed')) return 'unconfirmed';
-  if (legs.some(leg => leg.supplyRisk)) return 'supply_risk';
+  if (legs.some(leg => leg.supplyRisk)||risks.has('destination_supply')) return 'supply_risk';
   if (legs.some(leg => leg.status === 'treaty')) return 'treaty';
   return 'legal';
 }
@@ -202,11 +260,16 @@ export function planRoutes(state, armyId, destination, {maxSteps = 24, limit = 3
     }
   }
   if (!found.length) return {ok: false, reason: 'no_route', routes: []};
+  const budget=marchBudget(state,army.owner),firstDelay=departureDelay(state,army,{forecast:true});
   const ordered = found.map(path => {
-    const status = classify(path.legs, state.factions[army.owner].treasury);
-    const route={nodes: path.nodes, legs: path.legs, status, months: path.legs.reduce((sum, leg) => sum + leg.months, 0), seaCost: path.legs.filter(leg => leg.sea).length * 8, firstStep: path.nodes[1], score: path.score};
-    route.brief=expeditionBrief(state,armyId,route);
-    if (['legal','treaty'].includes(route.status) && route.brief?.risk.some(item => item.kind === 'destination_supply')) route.status='supply_risk';
+    const crossings=path.legs.filter(leg=>leg.frontier).length;
+    const frontierCost={food:crossings*budget.frontierCost.food,treasury:crossings*budget.frontierCost.treasury};
+    const route={nodes: path.nodes, legs: path.legs, frontierCost, seaCost: path.legs.filter(leg => leg.sea).length * budget.seaCost, firstStep: path.nodes[1], score: path.score};
+    route.brief=expeditionBrief(state,armyId,route,budget,firstDelay);
+    route.months=route.brief.marchSupply.projectedMonths;
+    route.legs=path.legs.map((leg,i)=>({...leg,months:route.brief.stops[i].months,status:route.brief.politicalAccess[i].status}));
+    route.score+=route.months-path.legs.reduce((sum,leg)=>sum+leg.months,0);
+    route.status=classify(path.legs,route.brief);
     return route;
   }).sort((a, b) => rank[a.status] - rank[b.status] || a.score - b.score || a.nodes.join('|').localeCompare(b.nodes.join('|')));
   const alternatives = [];

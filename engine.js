@@ -33,11 +33,11 @@ import {initializeChronicle,captureCampaignState,recordCampaignTurn} from './chr
 import {advanceHanWorld,upgradeHanWorld} from './han/world.js?v=world-main-merge-1';
 import {evaluateStrategicPlan,assessAttack,strategicPersonality,observeAttackPattern} from './strategic-planning.js?v=world-main-merge-1';
 import {advancePersonalPlans} from './personal-plans.js?v=world-main-merge-1';
-import {initializeInventions,advanceInventions,aiInnovation,activeModifiers as inventionModifiers,buildingModifiers} from './inventions.js?v=world-main-merge-1';
+import {initializeInventions,advanceInventions,aiInnovation,buildingModifiers} from './inventions.js?v=world-main-merge-1';
 import {initializeCivilization,advanceCivilization,settleRecruitmentTravel,aiCivilization} from './civilization.js';
 import {initializeMarkets,advanceMarkets,advanceMarketAI,advanceMarketDiplomacy,placeTradeOrder} from './trade-markets.js?v=world-main-merge-1';
 import {RATION_SOLDIER_MONTHS,recoverShipmentSequence} from './market-goods.js?v=world-main-merge-1';
-import {advanceFocuses,focusModifiers} from './national-focus.js?v=world-main-merge-1';
+import {advanceFocuses} from './national-focus.js?v=world-main-merge-1';
 import {seedTemplates,formationCombatFactor,formationMarchDelta,formationSiegeReduction,formationUpkeepDelta,observeFormationRecon,advanceReorganizations,aiDesignFormations,aiRecruitFormation,aiReorganize,advanceCommandInfluence} from './legion-designer.js?v=world-main-merge-1';
 import {advanceBattlePlans,aiBattlePlans,exposedFronts,planControlled} from './battle-plans.js?v=world-main-merge-1';
 import {shareAiOperation} from './operation-intelligence.js?v=world-main-merge-1';
@@ -48,8 +48,6 @@ export {restitutionOptions,proposeRestitution,answerRestitution} from './three-c
 // IMPERIUM systems are on by default. A scenario or an isolated legacy test may set
 // world.imperium.enabled=false to run the pre-expansion AI unchanged.
 const imperiumOn=s=>s.world?.imperium?.enabled!==false;
-// IMPERIUM: completed national focuses add to the same modifier table as policies.
-const activeModifiers=(s,id)=>{const out={...inventionModifiers(s,id)};for(const [k,v] of Object.entries(focusModifiers(s,id)))out[k]=(out[k]||0)+v;return out};
 import {initializeAgreements,neutralityBlocksWar,neutralityBlocksAid,neutralityConflicts,advanceAgreements,proposeAgreement,terminateAgreement,fullAllianceTerms} from './agreements.js?v=world-main-merge-1';
 import {initializeLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {SUBJECT_TYPES,subjectRelation} from './suzerainty.js?v=world-main-merge-1';
@@ -82,7 +80,7 @@ import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessSt
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
-import {planRoutes} from './route-planner.js';
+import {planRoutes,activeModifiers,marchBudget,arrivalAccess,departureDelay} from './route-planner.js';
 import {titleAssetQuote,settleTitleByTreaty} from './peace-titles.js';
 import {advanceLocalResistance} from './local-resistance.js';
 import {advanceLocalCampaign,registerLocalCampaign,ensureLocalCampaignRulerCharacter,reconcileLocalCampaignRuler,ensureLocalCampaignOfficers,reconcileLocalCampaignOfficers,localCampaignCity} from './local-campaign.js?v=world-main-merge-1';
@@ -311,14 +309,13 @@ export function previewMarch(s,armyId,destination,{unauthorized=false,pace='norm
   if(!access.allowed&&!unauthorized)return {ok:false,reason:'peace'};
   if(unauthorized&&(access.allowed||!reportedOwner))return {ok:false,reason:'target'};
   const faction=s.factions[a.owner];
-  const seaCost=Math.max(2,8+(activeModifiers(s,a.owner).seaCost||0));
+  const {seaCost,frontierCost:tariff,doctrine}=marchBudget(s,a.owner);
   if(link.sea&&faction.treasury<seaCost)return {ok:false,reason:'transport'};
-  const frontierCost=link.frontier?{food:8,treasury:6}:{food:0,treasury:0};
+  const frontierCost=link.frontier?tariff:{food:0,treasury:0};
   if(link.frontier&&faction.food<frontierCost.food)return {ok:false,reason:'supply'};
   if(faction.treasury<frontierCost.treasury)return {ok:false,reason:'transport'};
-  const routeWorks=buildingModifiers(region(s,a.region)).march||0,doctrine=activeModifiers(s,a.owner).march||0;
-  const supplyStatus=a.expeditionSupply?.year===s.year&&a.expeditionSupply?.month===s.month?a.expeditionSupply.status:armyExpeditionSupply(s,a).status;
-  const supplyDelay=supplyStatus==='cut_off'?2:supplyStatus==='partial'?1:0;
+  const routeWorks=buildingModifiers(region(s,a.region)).march||0;
+  const supplyDelay=departureDelay(s,a);
    const estimate=estimateMarchEdge(s,a,a.region,destination,{pace,roadBonus:routeWorks,doctrine,formation:formationMarchDelta(s,a,link,target.terrain)});
    if(estimate?.blocked)return {ok:false,reason:estimate.blocked};
    if(!estimate)return {ok:false,reason:'adjacent'};
@@ -329,10 +326,29 @@ export function previewMarch(s,armyId,destination,{unauthorized=false,pace='norm
 export function previewRoute(s,armyId,waypoints,{priority='balanced',pace='normal'}={}){
  const a=army(s,armyId),start=a?.move?.to||a?.region,stops=Array.isArray(waypoints)?waypoints:[waypoints];
  if(!a||a.men<=0||a.siege||a.reorg||!stops.length||stops.length>12||!['normal','forced','cautious'].includes(pace))return {ok:false,reason:'unavailable'};
- let at=start;const segments=[];const seaCost=Math.max(2,8+(activeModifiers(s,a.owner).seaCost||0));
- for(const stop of stops){if(stop===at)continue;const path=findMarchPath(s,a,at,stop,{priority,pace,canEnter:(id,edge)=>{const reported=reportedControl(s,a.owner,id)?.owner,access=militaryAccessStatus(s,a.owner,id,reported??null);return charterExitAllowed(s,a.owner,edge.from,id)&&access.allowed&&(access.basis!=='outpost_charter'||id===stop)?true:'peace'},estimateOptions:(from,edge)=>({roadBonus:buildingModifiers(region(s,from)).march||0,doctrine:activeModifiers(s,a.owner).march||0,formation:formationMarchDelta(s,a,edge,region(s,edge.to)?.terrain)})});if(!path.ok)return {...path,invalidFrom:at,invalidTo:stop};segments.push(...path.segments);at=stop}
+ let at=start,elapsed=a.move?.remaining||0;
+ const segments=[],{seaCost,frontierCost:tariff,doctrine}=marchBudget(s,a.owner);
+ const reported=id=>reportedControl(s,a.owner,id)?.owner??null;
+ const firstDelay=a.move?0:departureDelay(s,a,{forecast:true});
+ for(const stop of stops){
+  if(stop===at)continue;
+  const path=findMarchPath(s,a,at,stop,{priority,pace,elapsed,
+   canEnter:(id,edge)=>{
+    const access=militaryAccessStatus(s,a.owner,id,reported(id));
+    return charterExitAllowed(s,a.owner,edge.from,id)&&access.allowed&&(access.basis!=='outpost_charter'||id===stop)?true:'peace';
+   },
+   canArrive:(id,months)=>arrivalAccess(s,a.owner,id,reported(id),months,id===stop).allowed,
+   estimateOptions:(from,edge)=>{
+    const source=region(s,from);
+    return {delay:!segments.length&&from===start?firstDelay:0,roadBonus:source.owner===a.owner?buildingModifiers(source).march||0:0,doctrine,formation:formationMarchDelta(s,a,edge,region(s,edge.to)?.terrain)};
+   }
+  });
+  if(!path.ok)return {...path,invalidFrom:at,invalidTo:stop};
+  segments.push(...path.segments);elapsed+=path.months;at=stop;
+ }
  if(!segments.length)return {ok:false,reason:'no_route'};
- const cost=segments.filter(e=>e.sea).length*seaCost,frontierCost={treasury:segments.filter(e=>e.frontier).length*6,food:segments.filter(e=>e.frontier).length*8};
+ const crossings=segments.filter(e=>e.frontier).length;
+ const cost=segments.filter(e=>e.sea).length*seaCost,frontierCost={treasury:crossings*tariff.treasury,food:crossings*tariff.food};
  if(s.factions[a.owner]?.treasury<cost+frontierCost.treasury)return {ok:false,reason:'transport'};
  if(frontierCost.food&&s.factions[a.owner]?.food<frontierCost.food)return {ok:false,reason:'supply'};
  return {ok:true,army:armyId,start,destination:at,segments,nodes:[start,...segments.map(e=>e.to)],km:segments.reduce((n,e)=>n+e.km,0),months:segments.reduce((n,e)=>n+e.months,0),provisionCost:segments.reduce((n,e)=>n+e.food,0),risk:Math.min(1,segments.reduce((n,e)=>n+e.risk,0)),seaCost:cost,frontierCost,priority,pace,waypoints:stops};

@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Passage at the expected time of arrival
+
+World of Kings §§20–21, 63 and 65, March to the East §29. Compare routes to Media from Syria with military passage through Anatolia, Armenia, Mesopotamia and Media. A two-month Armenian grant cannot cover the detour. Map Lab names the affected theater and expected arrival date. The direct corridor through Mesopotamia remains available. With a longer grant the expedition can use the leased Armenian depot. This exercise uses an alternate-history setup. See the [browser steps](tools/eastern-expedition-smoke.mjs) and [rules](test/route-planner.test.js).
+
+The campaign settles expiring agreements before resolving arrivals. The planner checks permission again at the estimated arrival of each leg using the same control report. A second valid right can keep a route open. The forecast accounts for the season at each departure, current sea charges and the separate frontier fee of eight food and six treasury per crossing. Waiting at a warehouse, battle delays, a new ruler or a later revocation can still change the outcome. March resolution retains its own live checks. No additional military edges are inferred from caravan links.
+
 ## Agreements with towns inside occupied districts
 
 Territorium §§11, 13, 16 and 17, March to the East §§11–12 and World of Kings §§25, 47 and 56. A surviving town can negotiate for its own people even after the parent state loses its last theater. The council has no authority to restore a state or end the wider war. The example that prompted this work was Aquileia remaining loyal to Caesar after the Senate took Cisalpine Gaul.

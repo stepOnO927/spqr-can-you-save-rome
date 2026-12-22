@@ -8,31 +8,44 @@ try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('.city-marker').first().waitFor();
- await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=world-main-merge-1');
-  const {generateOpeningLocalPolities}=await import('/local-polities.js');
-  const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
-  const {observeControl}=await import('/control-intelligence.js?v=world-main-merge-1');
-  const state=newGame('caesar');state.wars=[];state.difficulty='expert';
-  generateOpeningLocalPolities(state,'expert',3);
-  const army=state.armies.find(unit=>unit.id==='xiii');army.region='syria';army.move=null;army.provisions=1;
-  const home=state.regions.find(region=>region.id==='syria');home.owner='caesar';home.legalSovereign='caesar';home.administrativeStatus='integrated';
-  observeControl(state);
-  for(const [host,theaters] of [['senate',['anatolia']],['armenia',['armenia']],['parthia',['parthia','media']]]){
-   state.relations[['caesar',host].sort().join(':')]=70;
-   if(!proposeAgreement(state,'caesar',host,'military_access',{access:{permittedParty:'caesar',permittedTerritories:theaters}}).ok)throw Error(`Treaty setup failed: ${host}`);
-  }
-  const site=state.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id==='generated:armenia');
-  site.access.caesar=state.year*12+state.month+20;
-  site.foothold={owner:'caesar',level:1,stockFood:8,project:null};
-  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
- });
- await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('.city-marker').first().waitFor();
- await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
- await page.locator('.route-planner select').selectOption('media');
- await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+ const compareCorridors=async shortPermit=>{
+  await page.evaluate(async shortPermit=>{
+   const {newGame}=await import('/engine.js?v=world-main-merge-1');
+   const {generateOpeningLocalPolities}=await import('/local-polities.js');
+   const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
+   const {observeControl}=await import('/control-intelligence.js?v=world-main-merge-1');
+   const state=newGame('caesar');state.wars=[];state.difficulty='expert';
+   generateOpeningLocalPolities(state,'expert',3);
+   const army=state.armies.find(unit=>unit.id==='xiii');army.region='syria';army.move=null;army.provisions=1;
+   const home=state.regions.find(region=>region.id==='syria');home.owner='caesar';home.legalSovereign='caesar';home.administrativeStatus='integrated';
+   observeControl(state);
+   for(const [host,theaters] of [['senate',['anatolia']],['armenia',['armenia']],['parthia',['parthia','media']]]){
+    state.relations[['caesar',host].sort().join(':')]=70;
+    const result=proposeAgreement(state,'caesar',host,'military_access',{access:{permittedParty:'caesar',permittedTerritories:theaters}});
+    if(!result.ok)throw Error(`Treaty setup failed: ${host}`);
+    if(shortPermit&&host==='armenia')result.agreement.expiresAt=state.year*12+state.month+2;
+   }
+   const site=state.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id==='generated:armenia');
+   site.access.caesar=state.year*12+state.month+20;
+   site.foothold={owner:'caesar',level:1,stockFood:8,project:null};
+   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  },shortPermit);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('.city-marker').first().waitFor();
+  await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+  await page.locator('.route-planner select').selectOption('media');
+  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+ };
  const route=page.locator('.route-choice').filter({has:page.locator('strong', {hasText:'Armenia'})}).first();
+ await compareCorridors(true);
+ assert.match(await route.locator('.route-expiry').innerText(),/Expected at .*Armenia.*Renew passage/);
+ assert.ok(await route.getByRole('button',{name:'START EXPEDITION'}).isDisabled());
+ const alternative=page.locator('.route-choice').first();
+ assert.match(await alternative.locator('strong').first().innerText(),/RECOMMENDED.*Median/);
+ assert.ok(await alternative.getByRole('button',{name:'START EXPEDITION'}).isEnabled());
+ console.log('Short Armenian passage disables the detour and leaves the direct route to Media available.');
+ await compareCorridors(false);
+ assert.equal(await route.locator('.route-expiry').count(),0);
  await route.locator('.route-brief summary').click();
  const brief=await route.locator('.route-brief').innerText();
  assert.match(brief,/Armenia.*own depot has food.*current capacity unreported.*depot food 8/s);

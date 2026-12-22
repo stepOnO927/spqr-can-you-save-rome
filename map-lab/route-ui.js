@@ -1,6 +1,6 @@
 import {planRoutes} from '../route-planner.js';
 import {footholdShipmentQuote,stockFoothold} from '../foothold.js';
-import {campaignYear} from '../campaign-date.js?v=world-main-merge-1';
+import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 
 export function renderRoutePlanner({state, army, language, panel, onFirstStep, onStartExpedition, onSupplyDispatch, initialDestination=null}) {
   const zh = language === 'zh';
@@ -18,20 +18,38 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
     treaty: zh ? '依现有条约通行' : 'Passage uses an existing treaty',
     supply_risk: zh ? '补给吃紧；行军或战斗有风险' : 'Supply risk on this route',
     unconfirmed: zh ? '部分控制权未知；不能保证合法通行' : 'Some control is unknown; legal access is unconfirmed',
-    requires_transport: zh ? '现有国库不足以支付全部海运' : 'Current treasury does not cover all sea transport',
+    requires_transport: zh ? '现有国库不足以支付全程运费' : 'Insufficient treasury for the full journey',
+    requires_stores: zh ? '国库储粮不足以穿越边疆' : 'Insufficient food for the frontier crossing',
+    expiring: zh ? '预计抵达时通行许可已失效' : 'Passage expires by the expected arrival',
+    blocked: zh ? '预计山口封闭，请改道或推迟出发' : 'Pass closure expected. Reroute or delay departure.',
     requires_permission: zh ? '至少一段需要军事通行权或明确的非法越境命令' : 'At least one leg needs military access or an explicit unauthorized order'
   };
   button.onclick = () => {
     results.replaceChildren();
     if (!select.value) return;
     const plan = planRoutes(state, army.id, select.value);
-    if (!plan.ok) { results.textContent = zh ? '没有已建模的可达路线；目的地可能不在本剧本。' : 'No modeled route reaches that destination in this scenario.'; return; }
+    if (!plan.ok) {
+      results.textContent = plan.reason==='no_route'
+        ? (zh ? '当前路网没有通往该战区的军用路线。商队路线和外交通信不能用于调兵。' : 'No military route connects these theaters. Caravan routes and diplomatic links cannot carry armies.')
+        : (zh ? '该军队或目的地当前不可用。' : 'Army or destination unavailable.');
+      return;
+    }
     for (const [index, route] of plan.routes.entries()) {
       const row = document.createElement('div'); row.className = 'route-choice';
       const recommended = index === 0 && ['legal', 'treaty', 'supply_risk'].includes(route.status);
       const label = document.createElement('strong'); label.textContent = `${recommended ? (zh ? '推荐 · ' : 'RECOMMENDED · ') : ''}${route.nodes.map(name).join(' → ')}`; row.append(label);
       const detail = document.createElement('p'); detail.textContent = `${statusText[route.status]} · ${zh ? '约' : 'about '}${route.brief?.marchSupply?.projectedMonths??route.months}${zh ? '个月' : ' months'}${route.seaCost ? ` · ${zh ? '预计海运' : 'estimated sea transport'} ${route.seaCost}` : ''}`; row.append(detail);
       const brief=route.brief;
+      if(route.frontierCost.food){
+        const cost=route.frontierCost;
+        detail.textContent+=zh?` · 边疆运输另需 ${cost.food} 粮、${cost.treasury} 金`:` · Frontier crossing adds ${cost.food} food and ${cost.treasury} treasury`;
+      }
+      for(const item of brief.risk.filter(r=>r.kind==='expiring')){
+        const notice=document.createElement('p'),arrival=campaignDate(item.arrivalMonth,item.arrivalYear,language);
+        notice.className='route-expiry';
+        notice.textContent=zh?`预计${arrival}抵达${name(item.theater)}。请先续约或改道。`:`Expected at ${name(item.theater)} in ${arrival}. Renew passage or choose another route.`;
+        row.append(notice);
+      }
       const stagingInputs=[],autoLoadInputs=[];
       if(brief){
         const dossier=document.createElement('details');dossier.className='route-brief';
@@ -102,10 +120,11 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
           line(zh?'当前己控目的地补给':'Current own destination supply',zh?`${route}；每批 ${destinationSupply.food} 粮、${seaLegs} 段海运各 ${destinationSupply.seaLegTreasury} 国库，粮食装卸 ${destinationSupply.foodHandlingTreasury} 国库，共 ${destinationSupply.treasury} 国库；逐段运输，抵达后才能供军`:`${route}; each dispatch carries ${destinationSupply.food} food and pays ${seaLegs} sea ${seaLegs===1?'leg':'legs'} at ${destinationSupply.seaLegTreasury} treasury plus ${destinationSupply.foodHandlingTreasury} handling, ${destinationSupply.treasury} total; cargo advances by leg and feeds the army after arrival`);
         }
         else if(['partial','cut_off'].includes(destinationSupply?.status))line(zh?'当前己控目的地补给':'Current own destination supply',destinationSupply.status==='cut_off'?(zh?'补给线当前中断':'Supply line currently cut'):(zh?'当前补给不足':'Supply currently strained'));
-        const accessLabel={legal:zh?'按报告可通行':'reported legal',treaty:zh?'依条约通行':'treaty',unconfirmed:zh?'控制未知':'unconfirmed',requires_permission:zh?'需取得通行权':'permission needed'};
+        const accessLabel={legal:zh?'按报告可通行':'reported legal',treaty:zh?'依条约通行':'treaty',unconfirmed:zh?'控制未知':'unconfirmed',requires_permission:zh?'需取得通行权':'permission needed',expiring:statusText.expiring};
         line(zh?'逐段政治通行':'Political access by leg',brief.politicalAccess.map(leg=>`${name(leg.theater)} · ${accessLabel[leg.status]||leg.status}`).join(' → '));
         line(zh?'沿途已送达的军队目击报告':'Delivered force sightings along route',brief.knownForces.length?brief.knownForces.map(force=>`${name(force.theater)} · ${force.name[zh?1:0]} · ${force.month}/${campaignYear(force.year)}${force.strengthBand?` · ${zh?'约':'about '}${force.strengthBand[0].toLocaleString()}–${force.strengthBand[1].toLocaleString()} ${zh?'人':'troops'}`:''}${force.hostile?zh?' · 交战方':' · at war':''}${force.age>6?zh?' · 旧报告':' · older report':''}`).join('；'):(zh?'没有该路线的已送达军队目击报告；不能据此认定沿途安全。':'No delivered force sighting for this route; absence of a report does not mean it is safe.'));
         const riskLabel={requires_permission:zh?'通行权不足':'access required',unconfirmed:zh?'控制报告不足':'control unconfirmed',supply:zh?'基准补给容量可能不足':'baseline supply may be strained',destination_supply:zh?'己控目的地当前补给不足或中断':'own destination supply currently strained or cut off',support_unconfirmed:zh?'外国地方补给未经核实':'foreign local support unconfirmed',sea:zh?'海运耗时并收费':'sea travel takes time and funds',transport:zh?'现有国库不足海运':'treasury below estimated sea cost',carried_provisions:zh?'现有随军口粮不足第一段，出发时须补粮':'carried provisions below first-leg estimate; resupply before departure',season_blocked:zh?'预计季节可能封闭山口':'projected season may close the pass',reported_hostile_force:zh?'最近有交战方军队目击报告；位置可能已变化':'recent sighting of a force at war; its position may have changed'};
+        Object.assign(riskLabel,{expiring:statusText.expiring,transport:statusText.requires_transport,requires_stores:statusText.requires_stores});
         line(zh?'已知风险':'Known risks',brief.risk.length?brief.risk.map(item=>`${item.theater?name(item.theater)+' · ':''}${riskLabel[item.kind]||item.kind}`).join('；'):(zh?'当前报告未显示特殊风险；途中仍须重新核实':'No special risk in current reports; each leg is checked again en route'));
         row.append(dossier);
       }
