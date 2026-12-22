@@ -1193,13 +1193,22 @@ function aiRaidTarget(s,owner,f){
   return {route,score:(route.good==='grain'?6:0)+route.volume*3-path.length*4-age*2};
  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.route.id.localeCompare(b.route.id))[0]?.route||null;
 }
+function interceptionTurns(f,path){
+ return path?Math.max(1,Math.ceil(path.length/fleetSpeed(f))):Infinity;
+}
+// AI orders are issued after sailing. A two-month sighting expires before
+// the next movement, even if the squadron is already in the reported zone.
+function canReachSighting(f,path,age,movingNow=false){
+ const turns=2-age+Number(movingNow);
+ return age>=0&&interceptionTurns(f,path)<=turns;
+}
 function aiPursuitTarget(s,owner,f){
  const warships=warshipCount(f);
  if(!warships||f.hull<45||f.supply<30)return null;
  const assigned=new Set(s.naval.fleets.filter(other=>other.id!==f.id&&other.owner===owner&&other.order?.kind==='intercept'&&other.order.reportId).map(other=>other.order.reportId));
  return reportedHostileFleets(s,owner).map(report=>{
   const age=maritimeReportAge(s,report),path=seaRoute(f.zone,report.zone);
-  if(age>2||!path||assigned.has(report.id)||!Number.isFinite(reportedWarshipUpper(report))||reportedWarshipUpper(report)>warships*1.5)return null;
+  if(!canReachSighting(f,path,age)||assigned.has(report.id)||!Number.isFinite(reportedWarshipUpper(report))||reportedWarshipUpper(report)>warships*1.5)return null;
   return {report,age,distance:path.length};
  }).filter(Boolean).sort((a,b)=>a.age-b.age||a.distance-b.distance||a.report.id.localeCompare(b.report.id))[0]?.report||null;
 }
@@ -1210,10 +1219,10 @@ function aiCoordinatedPursuitTarget(s,owner,lead){
  const assigned=new Set(s.naval.fleets.filter(f=>f.owner===owner&&f.order?.kind==='intercept'&&f.order.reportId).map(f=>f.order.reportId));
  const candidates=reportedHostileFleets(s,owner).map(report=>{
   const age=maritimeReportAge(s,report),upper=reportedWarshipUpper(report),path=seaRoute(lead.zone,report.zone);
-  if(age<0||age>1||!Number.isFinite(upper)||!path||path.length>(2-age)*fleetSpeed(lead)||assigned.has(report.id)||upper<=warships(lead)*1.5)return null;
+  if(!Number.isFinite(upper)||!canReachSighting(lead,path,age)||assigned.has(report.id)||upper<=warships(lead)*1.5)return null;
   const others=s.naval.fleets.filter(f=>f.id!==lead.id&&ready(f)&&!aiEscortTarget(s,owner,f))
    .map(f=>({fleet:f,path:seaRoute(f.zone,report.zone)}))
-   .filter(x=>x.path&&x.path.length<=(2-age)*fleetSpeed(x.fleet))
+   .filter(x=>interceptionTurns(x.fleet,x.path)===interceptionTurns(lead,path))
    .sort((a,b)=>a.path.length-b.path.length||a.fleet.id.localeCompare(b.fleet.id));
   if(others.some(x=>warships(x.fleet)*1.5>=upper))return null;
   const team=[lead];let strength=warships(lead);
@@ -1281,11 +1290,11 @@ function aiNavalOrders(s,owner,f){
   return;
  }
  // A quiet wartime patrol still watches its station. Reassign it only when a
- // waiting army needs staging or a dated merchant loss calls for escort.
+ // waiting army, merchant loss or reachable hostile sighting needs attention.
  // In peace it can return instead of consuming stores offshore, unless a
  // recent loss on its own merchant route calls for an escort.
  if(f.order?.kind==='patrol'&&!s.naval.pirates.some(p=>p.zone===f.zone&&p.pressure>=12)){
-  if(aiTransportStagingPort(s,owner,f)||aiEscortTarget(s,owner,f))f.order=null;
+  if(aiTransportStagingPort(s,owner,f)||aiEscortTarget(s,owner,f)||aiPursuitTarget(s,owner,f))f.order=null;
   else if(!s.wars.some(w=>w.includes(owner))){
    const home=s.regions.filter(r=>r.owner===owner&&r.port).map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id))[0];
    if(home)return orderFleet(s,owner,f.id,'return',home.id);
@@ -1402,6 +1411,20 @@ function updatePursuitOrders(s,log){
   const order=f.order;if(order?.kind!=='intercept'||!order.reportId)continue;
   const sighting=reportedHostileFleets(s,f.owner).find(report=>report.id===order.reportId&&maritimeReportAge(s,report)<=2);
   if(!sighting){f.order=null;if(f.owner===s.player)log(s,'Fleet pursuit ended: the sighting expired or the target is no longer hostile.','舰队追击结束：目击情报过期，或目标已不再交战。');continue}
+  if(f.owner!==s.player){
+   const path=seaRoute(f.zone,sighting.zone),eta=interceptionTurns(f,path);
+   const upper=reportedWarshipUpper(sighting);
+   // Only friendly ships pursuing the same report on the same arrival
+   // turn can support this engagement. Recheck after a sighting changes.
+   const strength=s.naval.fleets.filter(x=>x.owner===f.owner&&x.order?.kind==='intercept'&&
+    x.order.reportId===order.reportId&&!x.reserve&&!x.mobilizing&&
+    interceptionTurns(x,seaRoute(x.zone,sighting.zone))===eta)
+    .reduce((n,x)=>n+warshipCount(x),0);
+   if(!canReachSighting(f,path,maritimeReportAge(s,sighting),true)||!Number.isFinite(upper)||upper>strength*1.5){
+    f.order=null;
+    continue;
+   }
+  }
   if(sighting.zone===order.target)continue;
   const path=seaRoute(f.zone,sighting.zone);
   if(!path){f.order=null;continue}

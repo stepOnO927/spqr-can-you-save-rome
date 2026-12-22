@@ -12,13 +12,13 @@ const root=resolve(import.meta.dirname,'..'),output=resolve(root,'outputs/natura
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const months=Number(process.env.SPQR_NAVAL_MONTHS||120);
 const policy=process.env.SPQR_NAVAL_POLICY||'merchant-route';
-const contest=policy==='contest-adriatic'||policy==='contest-cautious';
+const contest=['contest-adriatic','contest-cautious','contest-late'].includes(policy);
 const testSeed=process.env.SPQR_NAVAL_TEST_SEED?Number(process.env.SPQR_NAVAL_TEST_SEED):null;
-// The old seed-49049 combat fixture predates later economic changes. On the
-// current build, repeated player patrols with seed 211 reproduce combat.
+// Contest the opening after recon instead of automatically docking.
+// The late-only comparison retains the previous first three turns.
 const expectBattle=process.env.SPQR_NAVAL_EXPECT_BATTLE==='1'||policy==='contest-adriatic'&&testSeed===211&&months>=120;
 assert.ok(Number.isInteger(months)&&months>=36&&months<=144);
-assert.ok(['merchant-route','defend-adriatic','contest-adriatic','contest-cautious'].includes(policy));
+assert.ok(['merchant-route','defend-adriatic','contest-adriatic','contest-cautious','contest-late'].includes(policy));
 assert.ok(testSeed===null||Number.isInteger(testSeed)&&testSeed>0&&testSeed<=0xffffffff);
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -75,6 +75,7 @@ try{
   if(await page.locator('.ending-achievements').count()){terminal=true;break}
   // A real fleet is reassigned from Italian reconnaissance to protection of
   // the Egyptian grain route, then rotates through eastern and Adriatic seas.
+  if(policy==='contest-adriatic'&&turn===2)assert.ok(await order('senate-adriatic','patrol','adriatic',turn));
   if(turn===4)await order('senate-adriatic','escort','egypt-italy',turn);
   if(turn===16)await order('senate-adriatic','return','t114',turn);
   if(turn===24)await order('senate-adriatic','patrol','eastern',turn);
