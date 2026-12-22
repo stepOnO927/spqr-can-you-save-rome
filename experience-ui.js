@@ -30,7 +30,7 @@ export function renderExperienceUi(s,{lang,date,factionName,leaderName,selectedA
   const moving=last&&troops.find(a=>a.move&&a.move.to===last.detail);
   const report=s.battles?.find(b=>b.month===s.month&&b.year===s.year&&[b.attacker.owner,b.defender.owner].includes(s.player));
   const account=s.factions[s.player],tax=account.tax;
-  const chapter=index<3?D('Muster','点兵'):index<6?D('First orders','行军'):D('Statecraft','治国');
+  const chapter=index<3?D('Muster','点兵'):key==='chronicle'?D('After action','复盘战报'):index<6?D('First orders','行军'):D('Statecraft','治国');
   const plan=key==='order'&&!drafting?[unit,...troops.filter(a=>a!==unit)].filter(ready).map(a=>({a,q:routes(a)[0]})).find(p=>p.q):null;
   const strategic=s.player==='han'?'hanHexi':'italiaN';
   const alternative=plan&&plan.q.to!==strategic&&strategic!==plan.a.region&&['caesar','senate','han'].includes(s.player)&&s.scenario!=='revolution'&&s.regions.some(r=>r.id===strategic)&&preview(plan.a.id,strategic)?.ok;

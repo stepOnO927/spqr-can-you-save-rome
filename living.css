@@ -159,3 +159,23 @@ dialog.lv-dialog{padding:0;margin:auto;width:min(740px,96vw);max-height:92dvh;ma
 @media(min-width:1161px) and (max-height:820px){
  .lv-large:has(.envoy-prompt) .trail-art{display:none}
 }
+
+.lv-card #field-council{width:100%;margin-bottom:4px;background:linear-gradient(115deg,#822e20,#43201b);border:1px solid #e1bc75;color:#ffdf9d;min-height:35px;font-weight:700}
+.lv-card:has(#field-council) .trail-art{display:none}
+dialog.consilium{width:min(460px,94vw);max-height:86dvh;overflow:auto;padding:22px;color:#f9ebcb;background:radial-gradient(ellipse at top,#553226,#181713 65%);border:1px solid #d4ae67;box-shadow:0 24px 60px #0009;text-align:left}
+.consilium::backdrop{background:#100d0ab3}
+.consilium h2,.consilium b,.fasti b{color:#f5cc83}
+.consilium button,.consilium section{display:block;width:100%;text-align:left;padding:12px;margin:9px 0;background:#241e19;color:#ffedcd;border:1px solid #896940;white-space:normal;line-height:1.5}
+.consilium button.leave{float:right;width:36px;margin:0;padding:4px;text-align:center}
+.consilium button:hover{background:#603126;border-color:#ffcc79}
+.consilium button:disabled{opacity:.55}
+.consilium small,.consilium em,.field-risk small{display:block;font-size:12px;color:#efd09a}
+.consilium progress{display:block;accent-color:#dcac59;width:100%}
+.fasti,.field-risk{border-left:3px solid #e0ae58;background:#211c18;color:#fff1d8;padding:8px 10px;line-height:1.45;white-space:normal;font-size:13px}
+.fasti p{margin:5px 0}
+@media(max-width:1160px),(max-height:700px){.lv-card #field-council{font-size:12px;max-width:155px;display:block}}
+@media(prefers-reduced-motion:no-preference){.consilium[open]{animation:edict .32s ease-out}@keyframes edict{from{opacity:0;transform:translateY(18px)}}}
+
+:root .map-wrap .field-orders{overflow-y:auto}
+
+.consilium .rostra{width:100%;display:block;margin:18px 0 0;background:linear-gradient(#392929,#aa5639)}

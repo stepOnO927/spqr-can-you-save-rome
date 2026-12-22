@@ -110,6 +110,7 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
    <button id="skip-battle">${say('跳过动画','Skip animation')}</button>
   </div>
   <div class="field-counts"><span>${say('己方伤亡','Own casualties')} <b>${fmt(loss)}</b></span><span>${say('敌军伤亡估计','Estimated enemy losses')} <b>${estimate?fmt(estimate.low)+'–'+fmt(estimate.high):'?'}</b></span></div>
+  <div class="field-risk">${say('损失率','Loss rate')} ${Math.round(loss*100/Math.max(1,own.men))}% · ${own.supply<.99?say('补给不足，下次先补粮','Supply penalty · provision before marching'):attacking&&b.countered?say('阵形被识破，换阵或夹击','Formation read · switch or flank'):attacking&&b.tactic==='charge'?say('强攻将己方伤亡放大了25%','Charge increased casualties by 25%'):own.morale<50?say('士气低迷，先休整','Low morale · regroup'):say('留意后方驻防','Check the rear garrison')}</div>
   <div class="report-meta">${say('参战','Committed')} ${fmt(own.men)} · ${say('战后留队','Remaining')} ${fmt(left??(own.men-loss))}</div>
   ${scattered?`<div class="field-feedback">${say('退路被切断，溃散','Cut off and dispersed')} ${fmt(scattered)}</div>`:''}
   ${units.map(row=>{
