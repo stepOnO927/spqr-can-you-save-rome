@@ -510,7 +510,7 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
      go:id=>{if(id==='east'||id==='government'||id==='chronicle'){document.querySelector('[data-tab="'+id+'"]')?.click();return}
       const r=region(state,id);if(!r)return;
       const [x,y]=mapPoint(id);view=[Math.max(0,Math.min(mapWorldW()-600,x-390)),Math.max(0,Math.min(250,y-200)),600,400];selectedRegion=id;panelOpen=innerWidth>1000;render()},
-     next:advanceMonth});
+     next:()=>{if(innerWidth<=1100)panelOpen=false;advanceMonth()}});
   }
   playEntrances({panelKey:tab,toastKey:toast});
 }
@@ -533,6 +533,7 @@ function advanceMonth(){
  const battleCount=state.battles?.length||0,wasVictorious=!!(state.victory||state.peacefulVictory),wasDefeated=!!state.defeat;
  const before={treasury:state.factions[state.player].treasury,food:state.factions[state.player].food};
  if(ordering)endDraft();
+ const convoy=state.living?.convoy,leg=convoy?.stage;
  const pool=state.factions[state.player].manpower;
  tick(state);
  if(state.living){
@@ -545,10 +546,13 @@ function advanceMonth(){
  if(!wasVictorious&&(state.victory||state.peacefulVictory)){stop();analytics.track('campaign_victory',{}, {humanAction:false})}
  if(!wasDefeated&&state.defeat){stop();analytics.track('campaign_defeat',{}, {humanAction:false});analytics.setGameRunning(false)}
  const fresh=receivedMail(state).filter(m=>!mailBefore.has(m.id)),criticalMail=fresh.find(m=>m.priority==='critical');
+ const roadNotice=convoy&&(convoy.delay||leg===0&&convoy.stage===1||!state.living?.convoy);
+ if(playing&&roadNotice)stop();
  if(criticalMail&&playing&&state.mail.preferences.pauseCritical)stop();
  const critical=state.chronicle?.entries.find(e=>e.id>=previous&&e.priority==='critical');
  if(critical){if(playing&&localStorage.getItem('spqr-auto-pause-critical')==='on')stop();flash((lang==='zh'?'紧急事件：':'CRITICAL: ')+formatChronicleEntry(critical,lang))}
  else if(criticalMail)flash(lang==='zh'?'紧急来信已送达。':'A critical letter has arrived.');
+ else if(roadNotice)flash(state.living?.convoy?(lang==='zh'?'运输队来报 · 打开护送查看':'Convoy needs orders · open Convoys'):(lang==='zh'?'运输队已结算 · 查看护送结果':'Convoy finished · see result'));
  else if(fresh.some(m=>m.priority==='important'))flash(lang==='zh'?'重要来信已送达。':'An important letter has arrived.');
  else if(fresh.length&&!state.mail.preferences.muteRoutine)flash(lang==='zh'?'新来信已送达。':'New correspondence has arrived.');
  else if(!playing){const f=state.factions[state.player];flash(lang==='zh'?`本月结算：国库 ${before.treasury} → ${f.treasury}；粮食 ${before.food} → ${f.food}。`:`Month settled: treasury ${before.treasury} → ${f.treasury}; food ${before.food} → ${f.food}.`)}

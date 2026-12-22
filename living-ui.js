@@ -1,13 +1,14 @@
 import {replay} from './field-replay.js';
-import {mandate,bargaining,sharedGoods,caravanQuote,eligible,affairs,home,principal,turn,join,order,projects,laws,groups,votes,yieldQuote,salePrice} from './living.js';
+import {purse,roadLoss,convoyQuote,contracts,incidents,destinations,cargo,toll,mandate,bargaining,sharedGoods,caravanQuote,eligible,affairs,home,principal,turn,join,order,projects,laws,groups,votes,yieldQuote,salePrice} from './living.js';
 import {names,plots,workshops} from './provinces.js';
-import {panorama} from './living-art.js';
+import {panorama,vista} from './living-art.js';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {mapPoint,LAND,RIVERS} from './map.js?v=world-main-merge-1';
 import {hanWorld,romanView} from './han/world.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 
 const labels={
+ voyage:['Convoys','护送'], 
  field:['Resources','产地'],mill:['Workshops','工坊'],works:['Projects','工程'],council:['Council','议政'],bulletin:['Dispatches','要闻'],war:['Battle','战况'],road:['Silk Road','丝路']
 };
 const units={food:['food','粮食'],manpower:['levies','兵源'],treasury:['gold','国库'],stability:['stability','稳定'],legitimacy:['legitimacy','合法性'],weapons:['arms','兵器'],provisions:['rations','口粮'],wine:['wine','酒']};
@@ -38,6 +39,9 @@ export function mountLiving(s,lang,api){
  const training=s.experience?.presentation==='beginner'&&s.experience?.guide?.hints&&!s.experience.guide.skipped&&!s.experience.guide.paused;
  const tradeStep=w=>w.lesson?.stage==='stock'&&!w.stock[w.lesson.g]?'used':w.lesson?.stage;
  const tradeOpen=training&&tradeStep(initial)==='stock'&&!latestBattle;
+ const relay=initial.convoy,delivery=initial.arrival?.at===turn(s)&&!relay;
+ const event=relay?.stage===1;
+ const story=delivery?initial.arrival.status==='delivered'?T('Convoy arrived','运输队抵达'):T('Crew returned','人员已撤回'):relay?.delay?T('Route blocked','道路中断'):event?txt(incidents[relay.event]):relay?region(relay.to)+' · '+relay.health+'%':T('Take an escort contract','接下护送委托');
  const headline=tradeOpen?T('Cargo ready · sell','货物已入库 · 去出售'):debut?head:message;
  const target=han?'hanHexi':red?'italiaN':'roma';
  const goal=!s.living?T('Start goals','开启挑战'):term?term.m?term.m.done?T('Mandate fulfilled','新政达成'):term.m.progress+'/'+term.goal[term.m.i]+T(' · months left ',' · 剩余月数 ')+term.left:T('Choose a mandate','定下半年目标'):T('Year I','首年')+' · '+(initial.achieved?.length||0)+'/3';
@@ -45,16 +49,18 @@ export function mountLiving(s,lang,api){
  const [cmd,hint]=latestBattle?['war',T('Review battle','战斗回放')]:urgent?['bulletin',T('Reply now','处理要闻')]:f.food<18?['mill',T('Provision troops','加工补给')]:term&&!term.m?['bulletin',T('Pledge','立誓')]:elapsed<3?['site:'+target,T('Front','前线')+' · '+region(target)]:initial.factions.some(n=>n<30)?['council',T('Dissent','派系抵制')]:Object.values(initial.stock).some(n=>n>0)?['mill',T('Sell goods','出售库存')]:['field',T('Send workers','派遣工队')];
  const changes=initial.change?`<div class="lv-change">${initial.change.map((n,i)=>`<span class="${n<0?'down':''}">${txt(units[['treasury','food','manpower'][i]])} ${signed(n)}</span>`).join('')}</div>`:'';
  const stakes=han?T('Hexi must hold until month 3. The guard needs eight months.','第三个月核算河西。援军八个月才到，先靠守军。'):T('Hold ','第三个月守住')+region(target)+T(' in month 3.','。');
- const full=debut&&!folded.has(s);
- card.innerHTML=`<div class="lv-large ${full?'lv-first':''}">${full?panorama(s):''}
+ const full=debut&&!relay&&!delivery&&!folded.has(s);
+ card.innerHTML=`<div class="lv-large ${full?'lv-first':''}">${full?panorama(s):vista(s,relay||initial.arrival,'trailMini')}
  <div class="lv-line"><button data-lv="open">${headline}</button>${full?btn('fold','−'):''}</div>
  ${full?`<p>${stakes}</p><div class="lv-actions">${marchButton()}${btn('open',T('More paths','其他路线'),T('Talk · build','谈判 · 建设'))}</div>`:''}
  ${!debut?`${changes}<div class="lv-actions">${btn('bulletin',goal)}${btn(cmd,hint+' ›','','','lv-primary')}</div>`:''}
+ <button class="trail-enter" data-lv="voyage"><span>${event?'!':'◆'}　${story}</span> <b>${relay?relay.stage+1+'/3':(initial.trips||0)+' ★'} ›</b></button>
  <div class="lv-links">${btn('field',T('Gather','采集'))}${btn('works',T('Build','建设'))}${btn('council',T('Council','议政'))}${btn('bulletin',T('News','要闻'))}</div></div>
- <button class="lv-compact" data-lv="open">${headline} ›</button>`;
+ <button class="lv-compact" data-lv="${relay||delivery?'voyage':'open'}">${relay||delivery?story:headline} ›</button>`;
  document.querySelector('.map-wrap').append(card);
  let district=own.find(r=>r.id===api.selectedRegion)?.id||own.find(r=>r.id===home(s))?.id||own[0].id;
  let good=plots(district)[0].good,wage=2,page='open',dialog=null,feedback='';
+ let path=Math.max(0,destinations(s).findIndex(line=>line.open));
  const tab=id=>btn(id,txt(labels[id]),'',false,page===id?'current':'');
  function opening(w){
   return `${panorama(s)}<h2>${head}</h2><p>${lead} ${stakes} ${T("Reward","奖励")} +8 ¤</p><div class="lv-grid">
@@ -178,8 +184,49 @@ export function mountLiving(s,lang,api){
   ${btn('east',T('East & embassies','东方与使节 →'),'','', 'lv-primary')}`:T('Independent Silk Road campaign uses its own save.','独立丝路战役使用单独存档。')}
   <a href="./han/" target="_blank" rel="noopener">${T('Open the independent campaign ↗','打开独立丝路战役 ↗')}</a>`;
  }
+ function voyage(w){
+  const c=w.convoy,a=w.arrival;
+  const rewards=(c)=>{
+   const value=cargo(c);
+   return [T('Grain +','粮食 +')+value*2+T(' · local morale +',' · 当地驻军士气 +')+value,
+     T('Treasury +','国库 +')+value,T('Stability +','稳定 +')+value+T(' · levies +',' · 兵源 +')+value*100][c.type];
+  };
+  const scenery=vista(s,c||a,'trailScene');
+  const risk=`<div class="trail-purse"><b>${T('Full loads','满载连胜')} ${w.streak||0}/3</b>
+  ${[3,9,18].map((v,i)=>`<span class="${i<(w.streak||0)?'earned':''}">${v} ¤</span>`).join('')}
+  ${!c&&purse(w)?btn('collectBonus',T('Take ','收下 ')+purse(w)+' ¤'):''}</div>
+  <small>${T('Take the bonus between runs or risk it for 18 gold. Damage, recall or route loss resets the streak.','可提前收取并清零，三连满载自动领 18 金。货损、召回或断路撤回会失去累计奖金。')}</small>`;
+  const seals=`${risk}<div class="trail-seals">${contracts.map((job,i)=>`<span class="${(w.seals||0)&(1<<i)?'earned':''}">${(w.seals||0)&(1<<i)?'★':'☆'} ${txt(job)}</span>`).join('')}</div>
+  <small>${w.seals===7?T('Veteran drivers · cargo damage −12','老练车夫 · 货损减免 12 点'):T('Complete all three to reduce future cargo damage by 12.','集齐三枚勋章，今后每次货损减免 12 点。')}</small>`;
+  if(!c){
+   const lines=destinations(s);
+   return `${scenery}
+   ${a?`<article><b>${region(a.to)} · ${a.status==='delivered'?rewards(a)+(a.health===100?T(' · legitimacy +1',' · 合法性 +1'):''):a.status==='blocked'?T('Route lost','道路中断'):T('Recalled','已召回')}</b>
+   <small>${T('Last run · workers returned ','上次护送 · 人员归队 ')}${a.crew}${a.jackpot?T(' · bonus +18 gold',' · 奖金 +18 金'):a.lost?T(' · bonus lost ',' · 损失奖金 ')+a.lost:''}</small></article>`:''}
+   <h3>${T('Select a route','选一条路')} · ${T('2 months with a prompt reply','及时答复，两个月抵达')}</h3>
+   <div class="trail-lines">${lines.map((line,i)=>btn('path:'+i,region(line.from)+' → '+region(line.to),line.open?'':T('Lost or besieged','失守或被围'),!line.open,i===path?'current':'')).join('')}</div>
+   <div class="trail-lines">${contracts.map((job,i)=>{
+    const q=convoyQuote(s,i,path);
+    return btn('escort:'+i,txt(job),`−${q.gold} ¤ · −${q.food} ${T('grain','粮')} · ${q.crew} ${T('crew','人')}<br>↳ ${rewards({type:i,path,health:100})}`,!q.ok,'trail-hire');
+   }).join('')}</div>
+   <small>${T('Full delivery grants +1 legitimacy. Crew returns after the trip.','满载抵达额外获得 1 合法性，结束后归还人手。')}</small>${seals}`;
+  }
+  const blocked=!destinations(s)[c.path].open,choice=c.stage===1&&!blocked;
+  const encounter=choice?incidents[c.event]:null,t=choice?toll(c):null;
+  const loss=choice?roadLoss(s,c):0;
+  return `${scenery}<h3>${txt(contracts[c.type])} · ${region(c.from)} → ${region(c.to)}</h3>
+   <div class="trail-dots">${[T('Depart','出发'),T('Encounter','途中'),T('Final leg','最后一程')].map((v,i)=>`<span class="${i<=c.stage?'lit':''}">${v}</span>`).join('')}</div>
+   <p>${T('Cargo','载荷')} ${c.health}% · ${T('Expected','预计')} ${rewards(c)}</p>
+   ${blocked?`<article>${T('Restore control and lift sieges at both ends. Two blocked settlements end this run.','恢复两端控制并解除围困，连续两次月结受阻会撤回。')} ${c.delay}/2</article>`:
+    choice?`<article><h3>${txt(encounter)}</h3><div class="lv-grid">
+    ${btn('detour',encounter[zh?3:2],txt(units[t.key])+' −'+t.cost+(c.event===2?T(' · legitimacy +2 · farmers +6',' · 合法性 +2 · 农民 +6'):T(' · cargo intact',' · 保全货物')),f[t.key]<t.cost,'lv-primary')}
+    ${btn('pushOn',encounter[zh?5:4],c.event===2?T('Farmers −5','农民 −5'):T('Damage ','货损 ')+loss+'% → '+rewards({...c,health:c.health-loss}))}</div>
+    <small>${t.damage?T('2,000 idle troops at the destination cut damage by 8. ','终点驻守 2,000 名待命士兵可减免 8 点货损。'):''}${c.waited?T('No answer this month means taking the free option.','本月不答复将自动采用免费方案。'):T('No answer delays departure by one month.','不答复会耽搁一个月。')}</small></article>`:
+    `<p>${c.stage===0?T('Advance a month to meet the convoy en route.','推进一月，听取途中来报。'):T('Due next month if the route stays open.','若道路畅通，下月抵达。')}</p>`}
+   ${btn('recall',T('Recall crew','召回人手'),T('Costs are lost','启程费用不退'))}${seals}`;
+ }
  function paint(){
-  const w=affairs(s),body={open:opening,field,mill,works,council,bulletin,war,road};
+  const w=affairs(s),body={voyage,open:opening,field,mill,works,council,bulletin,war,road};
   dialog.innerHTML=`<header><div><small>SPQR · ${T('LIVING WORLD','生息万国')}</small><b>${Math.round(f.treasury)} ¤　${T('Grain','粮')} ${Math.round(f.food)}　${T('Pool','兵源')} ${f.manpower}</b></div>${btn('close','✕')}</header>
   <nav>${debut&&!w.opening?btn('open',T('Opening','开局')):''}${Object.keys(labels).map(tab).join('')}</nav>
   <section>${tradeTutor(w)}${page==="bulletin"?changes:""}${body[page](w)}</section>
@@ -207,6 +254,7 @@ export function mountLiving(s,lang,api){
   const el=e.target.closest('[data-lv]');if(!el||el.disabled)return;
   const [action,...rest]=el.dataset.lv.split(':'),v=rest.join(':'),i=Number(v);
   feedback='';
+  if(action==='path'){path=i;return paint()}
   if(action==='begin'){join(s);return paint()}
   if(action==='fold'){folded.add(s);return api.render()}
   if(action==='close')return exit();
@@ -227,7 +275,7 @@ export function mountLiving(s,lang,api){
   else if(action==='wage')wage=i;
   else if(action==='plot')good=i;
   else{
-   const ok=order(s,action,{id:district,i,g:['sell','collect','deposit'].includes(action)?i:good,wage,actor:v});
+   const ok=order(s,action,{id:district,i,g:action==='escort'?path:['sell','collect','deposit'].includes(action)?i:good,wage,actor:v});
    const top=s.living?.news?.[0];
    feedback=!ok?T('Blocked. Check control, costs and available workers.','无法执行，请检查控制权、库存和人手。'):action==='lobby'?T('Lobbying cost 4 gold.','已游说，花费 4 金。'):top?esc(zh?top.zh:top.en):'✓';
    if(ok&&['supply','rally'].includes(action))return exit(()=>api.flash(feedback));

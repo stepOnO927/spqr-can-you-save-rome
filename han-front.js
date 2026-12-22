@@ -17,7 +17,7 @@ export function hanCamera(width){
  return width<=800?[1880,131,610,519]:width>1100&&width<1320?[1580,94,1000,556]:[1664,94,969,556];
 }
 const colors={plateau:'#a39678',steppe:'#929e77',mountain:'#877958',hills:'#889371',desert:'#dab578',marsh:'#77a294'};
-function geography(P,terrain,zh){
+function geography(P,terrain,zh,winter){
  const points=pts=>pts.map(p=>P(p).map(Math.round).join(',')).join(' ');
  const ridges=[];
  const zones=TERRAIN.filter(r=>r.pts.some(p=>p[0]>=78)).map(r=>{
@@ -27,24 +27,32 @@ function geography(P,terrain,zh){
     if(a<=x)continue;
     const count=Math.ceil((a-x)/15);
     for(let j=0;j<count;j++){
-     const h=6+((i+j)*7%6);
-     ridges.push(`<path transform="translate(${Math.round(x+(a-x)*j/count)} ${Math.round(y+(b-y)*j/count)})" d="M-9 4L0 -${h} 9 4 0 1Z" stroke="#67583c" stroke-width=".8" fill="#d1be93"/>`);
+     const h=7+((i+j)*7%14);
+     ridges.push(`<g transform="translate(${Math.round(x+(a-x)*j/count)} ${Math.round(y+(b-y)*j/count+4*Math.sin(j*7+i))})">
+      <path d="M-13 6L0 -${h}L12 6L-1 3Z" stroke="#574630" fill="#caa370"/>
+      <path d="M0 -${h}L12 6L0 3L3 -1L-1 -3Z" fill="#4a493e"/>
+      <path d="M-7 -${h*.35}L0 -${h}L7 -${h*.32}L1 -${h*.58}L-1 -${h*.4}L-3 -${h*.53}Z" fill="#fffae3" opacity="${winter?1:.55}"/></g>`);
     }
    }
   }
   return `<polygon points="${points(r.pts)}" fill="${colors[r.kind]}" opacity="${terrain ? .84 : .46}"/>`;
  }).join('');
+ const sands=[];
+ for(const pos of [[90,43],[100,44],[104,45],[87,41],[96,42],[101,42]]){
+  const [x,y]=P(pos);
+  for(let k=0;k<8;k++)sands.push(`M${Math.round(x+(k*17)%55-30)} ${Math.round(y+k*5-22)}q11-8 24 0q-10-4-24 0Z`);
+ }
  const lakes=LAKES.map(r=>`<polygon points="${points(r.pts)}" fill="#557e84"/>`).join('');
  const rivers=Object.values(RIVERS).filter(r=>r.pts.some(p=>p[0]>=79)).map(r=>`<polyline points="${points(r.pts)}" fill="none" stroke="#477989" stroke-width="${r.major?2.3:1.1}"/>`).join('');
  const names=[[96,44.4,'GOBI','戈 壁'],[93,32,'TIBETAN PLATEAU','青 藏 高 原'],[104,46,'STEPPE','北 方 草 原'],[100,36.6,'QILIAN','祁 连 山'],[118,37.9,'BOHAI','渤 海'],[106.7,32.8,'QINLING','秦 岭'],[110,29.1,'YANGTZE','长 江'],[107,41.5,'YELLOW RIVER','黄 河']];
- return `<g pointer-events="none" class="han-geography"><g clip-path="url(#landclip)">${zones}${lakes}${rivers}<g opacity=".65">${ridges.join('')}</g>
+ return `<g pointer-events="none" class="han-geography"><g clip-path="url(#landclip)">${zones}<path d="${sands.join('')}" fill="#9b6b39" opacity=".55"/>${lakes}${rivers}<g opacity=".65">${ridges.join('')}</g>
  <polyline points="${points(FRONTIER)}" fill="none" stroke="#584a34" stroke-dasharray="4 3" stroke-width="1.7"/></g>
  ${names.map(([lon,lat,en,cn])=>{const [x,y]=P([lon,lat]);return `<text x="${x}" y="${y}" fill="#382e1e" opacity=".68" text-anchor="middle" font-size="11" letter-spacing="1">${zh?cn:en}</text>`}).join('')}</g>`;
 }
 const landscapes=new Map();
 export function westernHan(s,P,point,lang,mode,selected,reachable){
- const zh=lang==='zh',terrain=mode==='terrain',key=lang+mode;
- if(!landscapes.has(key))landscapes.set(key,geography(P,terrain,zh));
+ const zh=lang==='zh',terrain=mode==='terrain',winter=[1,2,12].includes(s.month),key=lang+mode+winter;
+ if(!landscapes.has(key))landscapes.set(key,geography(P,terrain,zh,winter));
  const regions=s.regions.filter(r=>hanSeat(r.id)),visible=new Set(regions.map(r=>r.id));
  const links=ROUTES.filter(([from,to])=>visible.has(from)&&visible.has(to)).map(([from,to,type])=>{
   const [x,y]=point(from),[u,v]=point(to);
@@ -60,9 +68,12 @@ export function westernHan(s,P,point,lang,mode,selected,reachable){
   <title>${name} · ${label}</title>
   <path d="M0 0L${dx} ${dy-5}" stroke="#544634" fill="none"/>
   <rect x="-19" y="-19" width="38" height="38" fill="transparent"/>
-  <rect x="-13" y="-13" width="26" height="26" rx="4" fill="${color}" stroke="#382515" stroke-width="3"/>
-  <rect x="-12" y="-12" width="24" height="24" rx="3" fill="none" stroke="${ring}" stroke-width="${selected===r.id?3:1.4}"/>
-  <path fill="#ffefc4" d="M-10 -3L0 -9 10 -3H7V0H9V7H2V3H-2V7H-9V0H-7V-3Z"/>
+  <ellipse cy="4" rx="20" ry="7" fill="#271c19" opacity=".45"/>
+  <path d="M-17 5V-8H17V5L0 9Z" fill="${color}" stroke="#34221d" stroke-width="2"/>
+  <path d="M-16 4V-9H16V4L0 8Z" fill="none" stroke="${ring}" stroke-width="${selected===r.id?2.6:1.4}"/>
+  <path fill="#5a3725" d="M-4 6V0A4 4 0 0 1 4 0V6Z"/>
+  <path fill="#294b4b" stroke="#f1cc8d" d="M-22-12Q-11-8 0-21Q11-8 22-12L17-6H-17Z"/>
+  ${r.id==='hanGuanzhong'?'<path fill="#1b3c46" stroke="#f8cd7f" d="M-15-21Q-4-18 0-30Q4-18 15-21L10-16H-10Z"/>':''}
   <rect x="${dx-36}" y="${dy-13}" width="72" height="20" rx="3" fill="#211c17" stroke="${ring}"/>
   <text x="${dx}" y="${dy+1}" fill="#ffe7b7" text-anchor="middle" font-size="12" font-weight="bold">${label}</text>
   </g>`;

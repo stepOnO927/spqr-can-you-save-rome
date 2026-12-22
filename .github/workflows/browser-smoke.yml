@@ -70,6 +70,7 @@ jobs:
                 node tools/roman-hundred-days-smoke.mjs "$scenario"
               done
               node tools/learn-by-playing-smoke.mjs
+              node tools/convoy-smoke.mjs
               ;;
             4)
               node tools/family-courier-smoke.mjs
