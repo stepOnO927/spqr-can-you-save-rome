@@ -10,7 +10,7 @@ import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-syste
 import {advanceConspiracies} from './conspiracies.js?v=20261213';
 import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,policyEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261224a';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
-import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261223u';
+import {advanceRecon,assessment,sendScouts,probePositions,reconReports,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261223u';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
@@ -1001,6 +1001,16 @@ function reinforceRetreat(s,owner){
  }
 }
 
+// For planning only. Keep each report intact for the historical record.
+// Budget for the largest credible estimate when same-month sources disagree.
+function planningRecon(s,owner,regionId){
+ const reports=reconReports(s,owner,regionId),latest=reports[0];
+ if(!latest)return null;
+ const current=reports.filter(r=>r.age===latest.age&&Number.isFinite(r.min)&&Number.isFinite(r.max));
+ if(!current.some(r=>r.disputed))return latest;
+ const largest=current.reduce((a,b)=>a.min+a.max>=b.min+b.max?a:b);
+ return {...latest,min:largest.min,max:largest.max,disputed:true,upperBound:Math.max(...current.map(r=>r.max))};
+}
 export function aiTurn(s,owner){
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);
   if(!owned.length)return;
@@ -1388,7 +1398,7 @@ export function aiTurn(s,owner){
   // Use only the Senate's dated local report and its own nearby troops when
   // deciding whether a solvent court can pay for a recapture reserve.
   if(owner==='senate'&&s.grandMap&&s.month%4===0&&isWar(s,owner,'caesar')&&region(s,'roma')?.owner==='caesar'&&f.treasury>=90&&f.food>=24&&f.manpower>=3000&&warBudget.projectedNet>=3&&f.food+6*(warBudget.foodNet-3)>=12){
-    const report=latestRecon(s,owner,'roma');
+    const report=planningRecon(s,owner,'roma');
     if(Number.isFinite(report?.min)&&Number.isFinite(report?.max)&&report.age<=5){
       const approaches=adjacent('roma',s).filter(edge=>!edge.sea&&region(s,edge.to)?.owner===owner)
         .map(edge=>({id:edge.to,units:s.armies.filter(a=>a.owner===owner&&a.region===edge.to&&a.men>=1200&&!a.move&&!a.siege&&!a.aiGarrisonRegion)}))
@@ -1458,7 +1468,7 @@ export function aiTurn(s,owner){
         orderHold(a);
         const opponent=s.wars.find(w=>w.includes(owner))?.find(id=>id!==owner);
         if(a.men<estimatedStrength(s,owner,opponent)*.75){
-          const safe=borders.some(e=>{const report=latestRecon(s,owner,e.to);return (report?.min!=null&&report.age<=5&&report.max<=a.men*1.15)||willingToRisk(report,a.men)});
+          const safe=borders.some(e=>{const report=planningRecon(s,owner,e.to);return (report?.min!=null&&report.age<=5&&(report.upperBound??report.max)<=a.men*1.15)||willingToRisk(report,a.men)});
           if(!safe){
             const scout=borders.find(e=>{const report=latestRecon(s,owner,e.to);return !report||report.age>5||report.min==null&&report.age>=4});
             if(scout&&canFundScouts(4))sendScouts(s,a.id,scout.to,owner);
@@ -1471,7 +1481,7 @@ export function aiTurn(s,owner){
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y)-(s.grandMap?(r.port?12:0)+(r.terrain==='urban'?15:0)+(r.road?4:0):0)})).sort((x,y)=>x.d-y.d);
     const approach=romanApproach(s,a);
     if(approach)targets.unshift({r:region(s,approach)});
-    for(const {r} of targets){const step=shortestStep(s,a.region,r.id,owner,a);if(step&&step!==a.region){const destination=region(s,step),defenderOwner=destination.owner,report=destination.owner!==owner?latestRecon(s,owner,step):null;
+    for(const {r} of targets){const step=shortestStep(s,a.region,r.id,owner,a);if(step&&step!==a.region){const destination=region(s,step),defenderOwner=destination.owner,report=destination.owner!==owner?planningRecon(s,owner,step):null;
       if(s.grandMap&&adjacent(a.region,s).some(edge=>edge.to===step&&edge.sea)&&reportedTransportDanger(s,a,destination))continue;
       // After two consecutive failed assaults, regroup rather than
       // ordering a third unsupported attempt with the depleted column.

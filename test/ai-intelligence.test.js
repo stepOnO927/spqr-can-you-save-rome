@@ -70,3 +70,22 @@ test('a funded Senate prepares the occupied Rome front from dated local intellig
  assert.equal(reinforcement(peace),false);
  assert.ok(reported.factions.senate.treasury<unknown.factions.senate.treasury);
 });
+
+test('conflicting observations of Rome prompt the same preparations in either arrival order',()=>{
+ const base=newGrandGame('caesar');base.month=4;
+ region(base,'roma').owner='caesar';region(base,'t016').owner='senate';
+ Object.assign(base.factions.senate,{treasury:200,food:200});
+ for(const unit of base.armies.filter(a=>['italy','pompey'].includes(a.id))){unit.region='t016';unit.men=2500}
+ const low={owner:'senate',armyId:'italy',regionId:'roma',source:'scouts',year:base.year,month:4,min:500,max:1500};
+ const high={...low,source:'probe',min:6000,max:12000};
+ function reinforced(...reports){
+  const state=structuredClone(base);state.militaryRecon=structuredClone(reports);
+  aiTurn(state,'senate');
+  return state.armies.some(a=>a.owner==='senate'&&a.region==='t016'&&a.reconPending?.kind==='reinforce');
+ }
+ assert.equal(reinforced(low),false);
+ assert.equal(reinforced(low,high),true);
+ assert.equal(reinforced(high,low),true);
+ assert.equal(reinforced(low,{...high,month:3}),false);
+ assert.equal(reinforced(low,{...high,owner:'caesar'}),false);
+});
