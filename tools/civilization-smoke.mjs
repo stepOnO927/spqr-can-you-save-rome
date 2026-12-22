@@ -7,6 +7,7 @@ page.on('pageerror',error=>errors.push(error.message));
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1'),{createFictionalPerson}=await import('/dynasties.js?v=world-main-merge-1'),state=newGame('caesar');
   state.wars=[];state.relations['caesar:senate']=80;state.factions.caesar.treasury=300;
@@ -18,6 +19,8 @@ try{
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
  await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#inventions')?.onclick==='function'&&document.querySelector('#start-overlay')?.hidden);
+ await page.locator('#spqr-preview-loading').waitFor({state:'hidden',timeout:60000});
  await page.locator('#inventions').click();
  assert.match(await page.locator('#invention-screen').innerText(),/文化声望与人才/);
  assert.match(await page.locator('#invention-screen').innerText(),/文化声望: 12/);

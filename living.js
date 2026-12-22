@@ -1,3 +1,4 @@
+import {localTruce} from './town-relief.js';
 import {plots,names,valueOf,workshops} from './provinces.js';
 const clamp=n=>Math.min(100,Math.max(0,n));
 export const turn=s=>s.year*12+s.month;
@@ -47,14 +48,25 @@ function opinions(w,delta){w.factions=w.factions.map((v,k)=>clamp(v+(delta[k]||0
 const amount=(w,g)=>w.stock[g]||0;
 function pay(w,items){for(const [g,n] of items)w.stock[g]-=n}
 function canPay(w,items){return items.every(([g,n])=>amount(w,g)>=n)}
+// Production and access to the local reserve follow effective administration.
+export function districtPolicy(s,id){
+ const r=owned(s,id);
+ if(!r)return null;
+ const status=r.administrativeStatus||'integrated';
+ const truce=(r.localEntities||[]).some(t=>localTruce(s,r,t));
+ const base={occupied:2,disputed:1,administered:3,integrated:4}[status]??1;
+ return {status,truce,limit:Math.min(4,base+Number(truce&&base<3)),reserve:6-base,
+  build:base>=3,blocked:besieged(s,id)};
+}
 export function yieldQuote(s,id,g,wage=2){
  const w=affairs(s),r=owned(s,id),p=plots(id).find(p=>p.good===g),f=s.factions[s.player];
  if(!r||!p||![1,2,3].includes(wage)||besieged(s,id))return null;
  const site=w.local[id]||{},morale=clamp(Math.round((r.loyalty+f.stability+w.factions[3])/3+(wage-2)*18-(site.fatigue||0)-(f.tax==='high'?14:0)));
- const teams=Math.max(0,Math.min(4,Math.floor(morale/16),Math.floor(f.manpower/200)));
+ const policy=districtPolicy(s,id);
+ const teams=Math.max(0,Math.min(policy.limit,Math.floor(morale/16),Math.floor(f.manpower/200)));
  const peak=(g<8?[6,7,9]:g<16?[4,5]:[3,10]).includes(s.month);
  const qty=Math.floor(teams*(p.grade+(peak?1:0))/3);
- return {teams,qty,wage,peak,morale,cost:teams*wage,busy:w.jobs.some(x=>x.id===id)||w.jobs.length>=(s.estates?.expanded?3:2)};
+ return {teams,qty,wage,peak,morale,policy,cost:teams*wage,busy:w.jobs.some(x=>x.id===id)||w.jobs.length>=(s.estates?.expanded?3:2)};
 }
 export function salePrice(s,g){
  const w=affairs(s);return Math.max(1,valueOf(g)+(w.law===1?1:0)-(w.prices[g]||0));
@@ -239,7 +251,7 @@ export function order(s,action,{id,g,i,wage=2,actor}={}){
   const q=yieldQuote(s,id,g,wage);
   if(!q||!q.qty||q.busy||!spend(q.cost))return false;
   start();f.treasury-=q.cost;f.manpower-=q.teams*200;
-  w.jobs.push({id,g,qty:q.qty,crew:q.teams*200,wage});
+  w.jobs.push({id,g,qty:q.qty,crew:q.teams*200,wage,revision:r.controlRevision||0});
   if(!w.lesson||w.lesson.stage==='lost'||(w.lesson.stage==='stock'&&!amount(w,w.lesson.g))){
    w.lesson={stage:'crew',id,g,cost:q.cost,qty:q.qty};
   }
@@ -253,7 +265,7 @@ export function order(s,action,{id,g,i,wage=2,actor}={}){
  }else if(action==='collect'||action==='deposit'){
   const item=s.markets?.regions?.[id]?.goods?.[sharedGoods[g]];
   if(!r||!validGood||!item||besieged(s,id))return false;
-  const qty=action==='deposit'?Math.min(3,amount(w,g)):-Math.min(3,Math.max(0,item.stock-item.consumption*2));
+  const qty=action==='deposit'?Math.min(3,amount(w,g)):-Math.min(3,Math.max(0,item.stock-item.consumption*districtPolicy(s,id).reserve));
   if(!qty||qty>0&&item.stock+qty>Math.max(80,item.production*24)+(r.buildings?.includes('market_halls')?20:0))return false;
   start();item.stock+=qty;w.stock[g]=amount(w,g)-qty;
   news(s,'Local depot · '+names[g][0]+' '+qty,'地方仓储 · '+names[g][1]+' '+qty,id,'goods');
@@ -281,7 +293,7 @@ export function order(s,action,{id,g,i,wage=2,actor}={}){
   f.treasury+=price;w.trade+=price;news(s,'Vintage sold · +'+price+' ¤','酒窖出货 · +'+price+' ¤',null,'goods');
  }else if(action==='build'){
   const p=Number.isInteger(i)&&projects[i];
-  if(!p||!r||besieged(s,id)||(i===3&&s.player==='han')||(i>=4&&s.player!=='han')||w.works.some(a=>a.id===id||a.i===i))return false;
+  if(!p||!r||!districtPolicy(s,id).build||besieged(s,id)||(i===3&&s.player==='han')||(i>=4&&s.player!=='han')||w.works.some(a=>a.id===id||a.i===i))return false;
   const local=amount(w,p[4])>=p[5],cost=p[2]+(local?0:p[5]*6);
   if(!spend(cost))return false;
   start();if(local)w.stock[p[4]]-=p[5];f.treasury-=cost;w.works.push({id,i,left:p[3]});
@@ -337,7 +349,8 @@ export function advanceLiving(s){
  for(const job of w.jobs.splice(0)){
   f.manpower+=job.crew;
   const tracked=w.lesson?.stage==='crew'&&w.lesson.id===job.id&&w.lesson.g===job.g;
-  if(!owned(s,job.id)||besieged(s,job.id)){
+  const site=owned(s,job.id);
+  if(!site||besieged(s,job.id)||job.revision!=null&&(site.controlRevision||0)!==job.revision){
    if(tracked)w.lesson.stage='lost';
    news(s,'Work interrupted · crews returned','战事中断生产，工队撤回',job.id);continue;
   }
@@ -364,7 +377,7 @@ export function advanceLiving(s){
  }
  for(const work of w.works){
   const p=projects[work.i];
-  if(!owned(s,work.id)||besieged(s,work.id)){
+  if(!districtPolicy(s,work.id)?.build||besieged(s,work.id)){
    if(!work.halted)news(s,'Works suspended · '+p[0],'工程停摆 · '+p[1],work.id);
    work.halted=true;continue;
   }
@@ -457,8 +470,12 @@ export function validateLiving(s){
  const known=id=>s.regions.some(r=>r.id===id);
  const valid=w.owner===s.player&&Number.isSafeInteger(w.start)&&count(w.disorder)&&count(w.trade)
   &&items(w.factions)&&w.factions.length===groups.length&&w.factions.every(count)
-  &&items(w.jobs)&&w.jobs.every(j=>j&&known(j.id)&&count(j.crew)&&count(j.qty)&&count(j.g)&&names[j.g])
-  &&items(w.works)&&w.works.every(p=>p&&known(p.id)&&count(p.i)&&projects[p.i]&&count(p.left))
+  &&items(w.jobs)&&w.jobs.length<=3&&new Set(w.jobs.map(j=>j?.id)).size===w.jobs.length
+  &&w.jobs.every(j=>j&&known(j.id)&&[200,400,600,800].includes(j.crew)&&count(j.qty)&&j.qty>0&&count(j.g)
+   &&plots(j.id).some(p=>p.good===j.g&&j.qty<=Math.floor((j.crew/200)*(p.grade+1)/3))
+   &&[1,2,3].includes(j.wage)&&(j.revision===undefined||count(j.revision)))
+  &&items(w.works)&&new Set(w.works.map(p=>p?.id)).size===w.works.length&&new Set(w.works.map(p=>p?.i)).size===w.works.length
+  &&w.works.every(p=>p&&known(p.id)&&count(p.i)&&projects[p.i]&&count(p.left)&&p.left<=projects[p.i][3])
   &&items(w.vintages)&&w.vintages.every(v=>v&&count(v.n)&&Number.isSafeInteger(v.at))
   &&numeric(w.stock)&&numeric(w.houses)&&numeric(w.prices)&&numeric(w.trust)
   &&Object.keys(w.stock).every(g=>String(Number(g))===g&&names[g]&&count(w.stock[g]))

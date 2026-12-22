@@ -14,6 +14,7 @@ import {configureStartingDifficulty} from '../difficulty.js';
 import {startLocalCampaign,localCampaignCity} from '../local-campaign.js';
 import {commercialContact} from '../commercial-leagues.js?v=city-league-2';
 import {localCityMarket} from '../local-city-markets.js';
+import {rememberTreatyCopy} from '../treaty-observation.js?v=treaty-observation-1';
 
 const roll=()=>.5;
 function arrange(leader='caesar'){
@@ -454,4 +455,83 @@ test('AI courts can initiate a league but cannot enroll a human without consent'
  advance(s,2);
  assert.equal(offer.status,'refused');
  assert.equal(s.world.commercialLeagues.some(c=>c.parties.includes('caesar')),false);
+});
+
+function tradePaper(s,a,b,viewers){
+ const paper={id:'trade:'+a+':'+b,parties:[a,b],kind:'agreement',type:'trade',status:'active'};
+ rememberTreatyCopy(s,paper,viewers);
+ return paper.id;
+}
+
+test('a successful expired charter prompts a paid invitation, never automatic renewal',()=>{
+ const {s,members}=arrange();s.difficulty='expert';s.wars=[];
+ assert.ok(proposeCommercialLeague(s,'caesar',members).ok);
+ advance(s,4);
+ const c=s.world.commercialLeagues[0];
+ s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
+ advanceTrade(s,36);
+ assert.equal(c.status,'dissolved');
+ assert.ok(c.transfers.some(t=>t.status==='delivered'));
+ assert.equal(s.month,5);
+ const proposals=state=>state.world.commercialLeagueOffers.filter(x=>x.leader==='caesar'&&x.status==='pending');
+ const review=state=>proposeCommercialLeaguesAI(state,()=>.99,{autoplayPlayer:true});
+ for(const change of ['no cargo','vote','year','war','ordinary']){
+  const copy=structuredClone(s),old=copy.world.commercialLeagues[0];
+  if(change==='no cargo')old.transfers=[];
+  if(change==='vote')old.dissolution={reason:'council_vote'};
+  if(change==='year')copy.year++;
+  if(change==='war')copy.wars.push(['caesar','egypt']);
+  if(change==='ordinary')copy.difficulty='standard';
+  review(copy);assert.equal(proposals(copy).length,0,change);
+ }
+ const before=s.factions.caesar.treasury;
+ review(s);review(s);
+ assert.equal(proposals(s).length,1);
+ assert.deepEqual(proposals(s)[0].members.slice().sort(),members.slice().sort());
+ assert.equal(s.factions.caesar.treasury,before-3);
+ assert.equal(c.status,'dissolved');
+ assert.equal(s.world.commercialLeagues.length,1);
+});
+
+test('a trading court needs two known active partners to initiate outside July and pays its own courier',()=>{
+ const {s}=arrange('egypt');s.month=3;s.difficulty='expert';
+ const propose=()=>proposeCommercialLeaguesAI(s,()=>.99);
+ const offers=()=>s.world.commercialLeagueOffers.filter(o=>o.leader==='egypt');
+ tradePaper(s,'egypt','numidia',['egypt']);
+ tradePaper(s,'egypt','caesar',['caesar']);
+ propose();assert.equal(offers().length,0,'another court’s copy grants no knowledge');
+ const id=tradePaper(s,'egypt','caesar',['egypt']);
+ const paper=s.world.diplomaticKnowledge.egypt[id];
+ paper.receivedMonth=4;propose();assert.equal(offers().length,0);
+ paper.receivedMonth=3;paper.expiresAt=s.year*12+s.month;propose();assert.equal(offers().length,0);
+ delete paper.expiresAt;
+ s.difficulty='standard';
+ proposeCommercialLeaguesAI(s,()=>0);
+ assert.equal(offers().length,0,'ordinary courts review their trade plans in July');
+ s.difficulty='expert';
+ const funds=s.factions.egypt.treasury;
+ propose();propose();
+ assert.equal(offers().length,1);
+ assert.equal(s.factions.egypt.treasury,funds-3);
+ advance(s,2);
+ assert.equal(offers()[0].phase,'awaiting_player');
+ assert.ok(answerCommercialLeagueOffer(s,offers()[0].id,'refuse').ok);
+ advance(s,2);
+ assert.equal(offers()[0].status,'refused');
+ advance(s,8);propose();assert.equal(offers().length,1,'refusal reached the leader only eight months ago');
+ advance(s,4);propose();assert.equal(offers().length,2);
+ assert.equal(s.factions.egypt.treasury,funds-6);
+ assert.equal(s.world.commercialLeagues.length,0);
+});
+
+test('a recipient weighs its own trade agreement without guaranteeing acceptance or bypassing dues',()=>{
+ for(const [recipientCopy,draw,funds,expected] of [[false,.73,50,'refused'],[true,.73,50,'accepted'],[true,.95,50,'refused'],[true,.73,2,'refused']]){
+  const {s,members}=arrange();s.difficulty='hard';
+  tradePaper(s,'caesar','egypt',recipientCopy?['caesar','egypt']:['caesar']);
+  s.factions.egypt.treasury=funds;
+  const offer=proposeCommercialLeague(s,'caesar',members).offer;
+  for(let i=0;i<4;i++){s.month++;advanceCommercialLeagueOffers(s,(_s,id)=>id==='egypt'?draw:.5)}
+  assert.equal(offer.status,expected);
+  assert.equal(s.factions.egypt.treasury,expected==='accepted'?funds-3:funds);
+ }
 });
