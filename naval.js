@@ -461,10 +461,51 @@ export function hullRepairPlan(s,f,portId=f.port,available=s.factions[f.owner].t
  const ready=available>=cost&&(s.development?.[f.owner]?.materials?.timber||0)>=timber;
  return {ready,reason:ready?null:'resources',rate,cost,timber,months,nextHull:Math.min(100,f.hull+rate)};
 }
+export function troopConvoys(s,owner){
+ return s.naval.fleets.filter(f=>f.owner===owner&&f.order?.armyId&&['transport','return'].includes(f.order.kind)&&
+  !f.port&&ships(f)>0&&f.hull>0&&s.armies.some(a=>a.id===f.order.armyId&&a.owner===owner&&a.men>0&&a.move?.sea&&a.move.transportFleetId===f.id));
+}
+export function rendezvousZone(convoy){
+ const path=convoy.order.path;
+ return path.length?path[Math.min(path.length,fleetSpeed(convoy))-1]:convoy.zone;
+}
+function screenRoute(escort,convoy){
+ return seaRoute(escort.zone,rendezvousZone(convoy));
+}
+function releaseScreens(s,id){
+ for(const escort of s.naval.fleets)if(escort.order?.kind==='screen'&&escort.order.target===id)escort.order=null;
+}
+function updateScreens(s,log,after=false){
+ for(const f of s.naval.fleets){
+  const order=f.order;if(order?.kind!=='screen')continue;
+  const convoy=troopConvoys(s,f.owner).find(c=>c.id===order.target&&c.order.armyId===order.protecting);
+  if(convoy&&blockadePower(f)){
+   if(!after)order.path=screenRoute(f,convoy);
+   if(order.path)continue;
+  }
+  if(f.supply<20&&!f.port)continue; // station exhaustion routes the squadron home
+  f.order=null;
+  if(f.owner===s.player)log(s,'The troop escort ended. The squadron awaits orders offshore.','运兵护航已结束，战舰在近海待命。');
+ }
+}
+function battleGroup(s,lead){
+ const nearby=s.naval.fleets.filter(f=>f.owner===lead.owner&&f.zone===lead.zone&&!f.port&&ships(f)&&f.hull>0);
+ if(lead.order?.kind==='intercept'&&lead.order.reportId)
+  return nearby.filter(f=>f.order?.kind==='intercept'&&f.order.reportId===lead.order.reportId);
+ if(!lead.order?.armyId&&lead.order?.kind!=='screen')return [lead];
+ const convoy=nearby.find(f=>f.order?.armyId&&(f===lead||f.id===lead.order.target&&f.order.armyId===lead.order.protecting));
+ if(!convoy)return [lead];
+ const escorts=nearby.filter(f=>f.order?.kind==='screen'&&f.order.target===convoy.id&&f.order.protecting===convoy.order.armyId&&blockadePower(f));
+ if(lead!==convoy&&!escorts.includes(lead))return [lead];
+ // The warships lead the line and take their share of damage before the transports.
+ return [...escorts,convoy];
+}
 export function orderFleet(s,owner,id,kind,target){
  const f=fleet(s,id);
- if(!f||f.owner!==owner||f.order?.armyId||f.reserve||f.mobilizing||!['patrol','escort','intercept','pursue','blockade','raid','return','recon','supply','freight'].includes(kind))return {ok:false,reason:'fleet'};
+ if(!f||f.owner!==owner||f.order?.armyId||f.reserve||f.mobilizing||!['patrol','escort','screen','intercept','pursue','blockade','raid','return','recon','supply','freight'].includes(kind))return {ok:false,reason:'fleet'};
  let targetZone=target,targetPort=null,cargo=0,reportId=null;
+ const convoy=kind==='screen'?troopConvoys(s,owner).find(c=>c.id===target):null;
+ if(kind==='screen'&&!convoy)return {ok:false,reason:'convoy'};
  if(kind==='pursue'){
   const sighting=reportedHostileFleets(s,owner).find(report=>report.id===target&&maritimeReportAge(s,report)<=2);
   if(!sighting)return {ok:false,reason:'intelligence'};
@@ -497,16 +538,16 @@ export function orderFleet(s,owner,id,kind,target){
   targetPort=route.from;targetZone=portZone(route.from);
   if(f.zone===targetZone&&(!f.port||f.port===targetPort))return {ok:false,reason:'departure'};
  }
- const path=seaRoute(f.zone,targetZone);
+ const path=convoy?screenRoute(f,convoy):seaRoute(f.zone,targetZone);
  if(!path)return {ok:false,reason:'sea'};
  if(!ships(f)||f.hull<=0||kind!=='return'&&(f.supply<15||f.hull<25))return {ok:false,reason:'condition'};
  if(kind==='freight'&&f.supply<Math.max(25,8*(path.length+1)))return {ok:false,reason:'condition'};
- if(['patrol','escort','raid'].includes(kind)&&!blockadePower(f))return {ok:false,reason:'operational-warships'};
+ if(['patrol','escort','screen','raid'].includes(kind)&&!blockadePower(f))return {ok:false,reason:'operational-warships'};
  const returning=kind==='return'?f.order?.cargo||0:0;
  if(f.order?.kind==='supply'&&kind!=='return')report(s,{kind:'supply-loss',owner,port:f.order.targetPort,cargo:f.order.cargo,reason:'cancelled'});
  if(kind==='supply')s.factions[owner].food-=cargo;
  const originPort=kind==='supply'?f.port:null;
- f.port=null;f.order={kind:kind==='pursue'?'intercept':kind,target:reportId?targetZone:target,targetPort,path,...(reportId?{reportId}:{}),...(cargo?{cargo,originPort}:{}),...(returning?{cargo:returning}: {})};
+ f.port=null;f.order={kind:kind==='pursue'?'intercept':kind,target:reportId?targetZone:target,targetPort,path,...(convoy?{protecting:convoy.order.armyId}:{}),...(reportId?{reportId}:{}),...(cargo?{cargo,originPort}:{}),...(returning?{cargo:returning}: {})};
  return {ok:true,months:Math.max(1,Math.ceil(path.length/fleetSpeed(f))),...(cargo?{cargo}: {})};
 }
 function freightRouteOpen(s,owner,route){
@@ -634,7 +675,7 @@ export function finishArmyTransport(s,unit,{defeated=false}={}){
  if(!convoy||convoy.owner!==unit.owner||convoy.order?.kind!=='transport'||convoy.order.armyId!==unit.id)return;
  const destination=s.regions.find(r=>r.id===movement.to);
  if(destination?.owner===convoy.owner&&destination.port&&convoy.zone===portZone(destination.id)){
-  convoy.port=destination.id;convoy.order=null;return;
+  convoy.port=destination.id;convoy.order=null;releaseScreens(s,convoy.id);return;
  }
  const home=s.regions.filter(r=>r.owner===convoy.owner&&r.port).map(r=>({r,path:seaRoute(convoy.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>Number(b.r.id===unit.region)-Number(a.r.id===unit.region)||a.path.length-b.path.length)[0];
  convoy.port=null;
@@ -643,7 +684,7 @@ export function finishArmyTransport(s,unit,{defeated=false}={}){
   // until their actual ships carry them back to a friendly harbor.
   Object.assign(movement,{to:home?.r.id||null,remaining:0,path:[],final:home?.r.id||null,transportReady:false,returning:true});
   convoy.order={kind:'return',target:home?.r.id||null,targetPort:home?.r.id||null,path:home?.path||[],armyId:unit.id};
- }else convoy.order=home?{kind:'return',target:home.r.id,targetPort:home.r.id,path:home.path}:null;
+ }else {releaseScreens(s,convoy.id);convoy.order=home?{kind:'return',target:home.r.id,targetPort:home.r.id,path:home.path}:null;}
 }
 // Older saves could free a convoy as soon as it entered an enemy harbor,
 // while the army was still at sea. Reattach those ships on import.
@@ -668,7 +709,7 @@ export function cancelArmyTransport(s,unit){
  if(!movement?.transportFleetId)return {ok:true};
  // A boarded army cannot appear back at its departure port once the ship has sailed.
  if(!origin?.port||!convoy||convoy.owner!==unit.owner||convoy.order?.kind!=='transport'||convoy.order.armyId!==unit.id||convoy.order.departed!==false||movement.transportReady||convoy.zone!==portZone(origin.id))return {ok:false,reason:'departed'};
- convoy.order=null;convoy.port=origin.id;
+ convoy.order=null;convoy.port=origin.id;releaseScreens(s,convoy.id);
  return {ok:true};
 }
 // Missing, future or impossible dates are never actionable reports.
@@ -815,7 +856,7 @@ function maritimeHazards(s,f,log){
 }
 function battleTactic(s,f){
  if(f.owner===s.player)return NAVAL_TACTICS[f.tactic]?f.tactic:'formation';
- if(f.order?.armyId||['escort','transport','patrol'].includes(f.order?.kind))return 'formation';
+ if(f.order?.armyId||['escort','screen','transport','patrol'].includes(f.order?.kind))return 'formation';
  if(f.hull<40||f.order?.kind==='raid')return 'missile';
  if(f.order?.kind==='blockade')return 'boarding';
  return (f.ships.trireme||0)+(f.ships.quadrireme||0)+(f.ships.quinquereme||0)>1?'ramming':'formation';
@@ -851,6 +892,7 @@ function captureNavalCommander(s,loser,winner){
  return {characterId:id,owner:loser.owner,holder:winner.owner};
 }
 const battleSnapshot=(s,f,tactics)=>({
+ ...(f.order?.kind==='screen'?{screenFor:f.order.target}:{}),
  experience:f.experience,
  commanderSkill:s.world?.characters?.[f.commanderId]?navalCommanderAptitude(s.world.characters[f.commanderId]):null,
  tacticPercent:Math.round(tacticPower(f,tactics[f.id])*100),
@@ -1259,6 +1301,13 @@ function aiNavalOrders(s,owner,f){
  }
  if(f.order||f.mobilizing)return;
  if(f.supply<25||f.hull<35){if(f.port){if(retireOptionalFleet&&!civilianOnly)reserveFleet(s,owner,f.id);return}const home=s.regions.filter(r=>r.owner===owner&&r.port).sort((a,b)=>(seaRoute(f.zone,portZone(a.id))?.length??99)-(seaRoute(f.zone,portZone(b.id))?.length??99))[0];if(home)orderFleet(s,owner,f.id,'return',home.id);return}
+ // Support a troop crossing only on a recent sighting on its remaining route.
+ if(!ownPortUnderBlockade&&blockadePower(f)&&!landReserveAtRisk){
+  const screens=s.naval.fleets.filter(x=>x.owner===owner&&x.order?.kind==='screen');
+  const convoy=troopConvoys(s,owner).find(c=>!screens.some(x=>x.order.target===c.id)&&
+   screenRoute(f,c)?.length<=fleetSpeed(f)&&reportedHostileFleets(s,owner).some(r=>maritimeReportAge(s,r)<=2&&[c.zone,...c.order.path].includes(r.zone)));
+  if(convoy)return orderFleet(s,owner,f.id,'screen',convoy.id);
+ }
  // A squadron in its own blockaded harbor can see the blockade itself. It
  // sorties on that evidence, without consulting hidden enemy fleet strength.
  if(ownPortUnderBlockade&&blockadePower(f)>0&&combatPower(s,f)>4){
@@ -1380,7 +1429,7 @@ for(const q of [...n.queues]){
  f.sailors+=SHIPS[q.type].crew;
  if(q.owner===s.player)log(s,`A ${SHIPS[q.type].name[0]} was launched at ${site(q.port)?.site[0]}.`,`${SHIPS[q.type].name[1]}在${site(q.port)?.site[1]}下水。`);
 }
- updatePursuitOrders(s,log);updateEscortOrders(s);
+ updatePursuitOrders(s,log);updateEscortOrders(s);updateScreens(s,log);
  for(const f of n.fleets){
   const lostHarbor=f.port&&s.regions.find(r=>r.id===f.port)?.owner!==f.owner;
   if(!lostHarbor&&(!f.reserve||f.port))continue;
@@ -1425,13 +1474,10 @@ for(const q of [...n.queues]){
   // Sharing a sea zone does not expose a fleet sheltered in harbor to an
   // open-water encounter. It must sortie before a patrol can engage it.
   const resolvedEncounters=new Set();
-  const pursuitGroup=lead=>lead.order?.kind==='intercept'&&lead.order.reportId
-   ?n.fleets.filter(f=>f.owner===lead.owner&&f.zone===lead.zone&&!f.port&&ships(f)&&f.order?.kind==='intercept'&&f.order.reportId===lead.order.reportId)
-   :[lead];
   for(const a of n.fleets)for(const b of n.fleets){
    const key=encounterKey(a.id,b.id);
    if(a.id>=b.id||!ships(a)||!ships(b)||a.zone!==b.zone||!atWar(s,a.owner,b.owner)||avoidedNavalBattles.has(key)||resolvedEncounters.has(key)||a.port||b.port)continue;
-   const sideA=pursuitGroup(a),sideB=pursuitGroup(b);
+   const sideA=battleGroup(s,a),sideB=battleGroup(s,b);
    if(sideA.length>1||sideB.length>1){
     resolveCoordinatedBattle(s,sideA,sideB,a.zone,log);
     for(const own of sideA)for(const enemy of sideB)resolvedEncounters.add(encounterKey(own.id,enemy.id));
@@ -1462,13 +1508,14 @@ for(const q of [...n.queues]){
    if(f.owner===s.player)log(s,'Merchant staging ended because the trade harbor or contract changed; the vessels are returning if a friendly port is reachable.','商船调动因出发港或合同变化而终止；若有可达的己方港口，船队正在返航。');
   }
  }
+ updateScreens(s,log,true);
  finishMaritimeSupply(s,log);
  for(const p of n.pirates){const patrol=n.fleets.filter(f=>f.zone===p.zone&&!f.port&&!f.reserve&&!f.mobilizing&&f.hull>0&&f.sailors>0&&warshipCount(f)>0&&['patrol','escort','intercept'].includes(f.order?.kind));if(patrol.length){if(p.ships>0&&p.pressure>=24){for(const owner of new Set(patrol.map(f=>f.owner))){if(p.ships<=0||p.pressure<24)break;resolvePirateClash(s,p,patrol.filter(f=>f.owner===owner),log)}}else p.pressure=Math.max(0,p.pressure-patrol.length*5)}else p.pressure=p.ships>0?Math.min(70,p.pressure+1):Math.max(0,p.pressure-2);reviewPirateSponsorship(s,p,patrol,log)}
  advanceTradeVoyages(s,log);for(const route of [...n.routes].sort((a,b)=>(a.lastDispatch?a.lastDispatch.year*12+a.lastDispatch.month:-Infinity)-(b.lastDispatch?b.lastDispatch.year*12+b.lastDispatch.month:-Infinity)))dispatchTradeVoyage(s,route,log);
  settleAIMerchantDisputes(s);
  for(const f of n.fleets){
   const mission=f.order?.kind,endedBlockade=mission==='blockade'&&!blockadePower(f);
-  const exhaustedStation=!f.port&&f.supply<20&&['patrol','escort','intercept','raid'].includes(mission);
+  const exhaustedStation=!f.port&&f.supply<20&&['patrol','escort','screen','intercept','raid'].includes(mission);
   if(!endedBlockade&&!exhaustedStation)continue;
   // A long station no longer has operational effect without stores. Route its
   // squadron home instead of silently consuming morale offshore forever.

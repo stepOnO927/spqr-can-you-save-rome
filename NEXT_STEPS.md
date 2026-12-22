@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Phase XVIII troop escort.** [Separate warship screens, AI response and paired Adriatic trials](docs/troop-escort.md). Follow an embarked army, join combat only on arrival and review the friendly convoy in the report. Broader AI balance remains open.
+
 - **Legacy museum.** [All 33 illustrations, inspection and saved campaign evidence](docs/museum-inspection.md). Tested a 247-month Senate victory through formal retirement and bilingual exhibit review.
 
 - **Atlas review.** [Control edges, Roma labels and the Suez isthmus](docs/atlas-control-and-isthmus.md). Tested ownership changes on import and retained borders across map modes. Coastlines and control cells remain approximations.
