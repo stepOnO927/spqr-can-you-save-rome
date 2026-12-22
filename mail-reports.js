@@ -2,7 +2,7 @@ import {sendLetter,initializeMail} from './epistulae.js?v=world-main-merge-1';
 import {peaceTermsText} from './peace-terms.js?v=world-main-merge-1';
 import {reportedArmies} from './character-system.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
-import {MATERIALS} from './inventions.js?v=world-main-merge-1';
+import {MATERIALS,PROJECTS} from './inventions.js?v=world-main-merge-1';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 import {storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
@@ -92,7 +92,7 @@ export function advanceMailReports(s){
   const old=before.regions[r.id];if(!old)continue;
   if(old.loyalty>=30&&r.loyalty<30)report(s,`unrest:${now}:${r.id}`,'government','critical',['Provincial unrest','行省动荡'],
    [`${r.name[0]} has fallen to ${r.loyalty} loyalty.`,` ${r.name[1]}的忠诚度已降至 ${r.loyalty}。`],{region:r.id,options:['view_location','acknowledge']});
-  for(const id of (r.buildings||[]).filter(id=>!old.buildings.includes(id))){const item=MATERIALS.find(x=>x.id===id),label=item?.name||[id,id];
+  for(const id of (r.buildings||[]).filter(id=>!old.buildings.includes(id))){const item=[...MATERIALS,...PROJECTS].find(x=>x.id===id),label=item?.name||[id,id];
    report(s,`construction:${now}:${r.id}:${id}`,'government','routine',['Construction completed','建设竣工'],
     [`${label[0]} was completed in ${r.name[0]}.`,` ${r.name[1]}的${label[1]}已竣工。`],{region:r.id,options:['view_location','acknowledge']});
   }
