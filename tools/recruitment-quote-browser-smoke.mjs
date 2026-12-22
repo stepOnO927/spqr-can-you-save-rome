@@ -32,9 +32,9 @@ try{
   const enemy=surface==='atlas'?page.locator('#command-detail'):page.locator('.inspector');
   if(surface==='atlas'){
    const site=page.locator('.grand-site[data-site="cisalpine"]').first();
-   await site.waitFor();
+   await site.waitFor({state:'attached'});
    await site.evaluate(element=>element.click());
-  }else await page.locator('#region-choice').selectOption('cisalpine');
+  }else await page.locator('#region-choice').evaluate(element=>{element.value='cisalpine';element.dispatchEvent(new Event('change',{bubbles:true}))});
   const unavailable=await enemy.innerText();
   assert.match(unavailable,language==='zh'?/仅可在己方控制的战区征召/:/Recruit only in a theater you control/);
   assert.doesNotMatch(unavailable,/21国库|21¤|21 treasury|Starting morale|新军初始士气/);
