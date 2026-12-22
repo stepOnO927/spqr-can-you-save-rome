@@ -8,7 +8,7 @@ const manifest=path.join(root,'pages-output-manifest.txt');
 const publicDocs=new Set(['MAP_SOURCES.md','map-lab/SOURCES.md','assets/portraits/SOURCES.md']);
 const required=new Set([
  'index.html','map-lab/index.html','han/index.html',
- 'forum.js','forum.css','dusk.js','roma-dusk.jpg','roma-ranks.jpg',
+ 'forum.js','forum.css','dusk.js','roma-dusk.jpg','roma-ranks.jpg','han-front.js',
  'local-court-visits.js','three-court-settlement.js','three-court-settlement-ui.js',
  'fonts.css','assets/fonts/LICENSE.html',
  'assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2'
