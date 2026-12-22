@@ -47,3 +47,30 @@ test('campaign borders update without mutating geometry or showing unit informat
  owners.set('roma','senate');
  assert.deepEqual(borderLines(edges,owners),before);
 });
+
+test('every generated strip follows a current shared edge and changes sides with ownership',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {frontierInk}=await import('../map-lab/control-borders.js');
+ const strips=JSON.parse(await readFile(new URL('../map-lab/frontier-ink.json',import.meta.url)));
+ const expected=new Set(sharedEdges(territories.features).map(e=>e.id+'|'+e.other));
+ assert.equal(strips.length,expected.size);
+ for(const [id,other,layers] of strips){
+  assert.ok(expected.delete(id+'|'+other));
+  const pair=[[id,other,layers]],owners=new Map([[id,'senate']]);
+  assert.equal(frontierInk(pair,owners).features.length,0);
+  owners.set(other,'senate');
+  assert.equal(frontierInk(pair,owners).features.length,0);
+  for(const [a,b] of [['senate','caesar'],['caesar','senate']]){
+   owners.set(id,a);owners.set(other,b);
+   const result=frontierInk(pair,owners).features;
+   assert.equal(result.length,2*layers.length);
+   result.forEach(({properties:p,geometry:g},i)=>{
+    assert.equal(p.owner,i%2?b:a);
+    assert.equal(p.color,identity(p.owner).map);
+    assert.ok(p.weight>0&&p.weight<.1);
+    assert.equal(g.coordinates,layers[Math.floor(i/2)][i%2]);
+   });
+  }
+ }
+ assert.equal(expected.size,0);
+});

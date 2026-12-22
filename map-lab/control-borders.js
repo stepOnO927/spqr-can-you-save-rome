@@ -33,3 +33,22 @@ export function borderLines(edges,owners){
  }
  return {type:'FeatureCollection',features};
 }
+
+// Only opposing control on a real, shared edge receives an inward tint.
+// Coordinates are pre-clipped to the two cells, so lines cannot fan out
+// across an inlet or fill the gap between a port and today's shoreline.
+const weights=[.092,.084,.074,.062,.049,.037,.025,.014];
+export function frontierInk(strips,owners){
+ const features=[];
+ for(const [id,other,layers] of strips){
+  const sides=[owners.get(id),owners.get(other)];
+  if(!sides[0]||!sides[1]||sides[0]===sides[1])continue;
+  layers.forEach((pair,index)=>pair.forEach((coordinates,side)=>{
+   if(!coordinates.length)return;
+   const owner=sides[side];
+   features.push({type:'Feature',properties:{owner,color:identity(owner).map,weight:weights[index]},
+    geometry:{type:'MultiPolygon',coordinates}});
+  }));
+ }
+ return {type:'FeatureCollection',features};
+}

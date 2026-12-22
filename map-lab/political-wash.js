@@ -1,8 +1,20 @@
-import {sharedEdges,borderLines} from './control-borders.js';
+import {sharedEdges,borderLines,frontierInk} from './control-borders.js?v=20261224r';
 import territories from '../grand-territory-polygons.js?v=20261223n';
 import {GRAND_SITES} from '../grand-map-data.js';
 import {identity} from '../identity.js';
 
+let strips,latestOwners;
+async function addFrontierInk(map){
+ const response=await fetch(new URL('./frontier-ink.json?v=20261224r',import.meta.url));
+ if(!response.ok)throw Error('Frontier ink '+response.status);
+ strips=await response.json();
+ map.addSource('frontier-ink',{type:'geojson',data:frontierInk(strips,latestOwners),tolerance:0});
+ map.addLayer({id:'frontier-ink',source:'frontier-ink',type:'fill',minzoom:5,
+  layout:{visibility:showInk?'visible':'none'},
+  paint:{'fill-antialias':false,'fill-color':['get','color'],
+   'fill-opacity':['interpolate',['linear'],['zoom'],5,0,6.5,['*',.85,['get','weight']],7.5,['get','weight'],9.5,['*',.7,['get','weight']]]}},'control-fronts');
+}
+let showInk=false;
 const width=2048,height=1024,bounds=[-20,18,70,58];
 const mercator=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));
 const top=mercator(bounds[3]),bottom=mercator(bounds[1]);
@@ -33,9 +45,16 @@ function paint(state){
  const owners=new Map(state.regions.map(region=>[region.id,region.owner]));
  const key=GRAND_SITES.map(site=>owners.get(site.id)||'shared').join('|');
  if(key===lastOwners)return false;
- cells??=prepareCells();
+
  edges??=sharedEdges(territories.features);
+ latestOwners=owners;
  frontiers=borderLines(edges,owners);
+ lastOwners=key;
+ if(landMask)drawRaster(owners);
+ return true;
+}
+function drawRaster(owners){
+ cells??=prepareCells();
  ink.clearRect(0,0,width,height);
  ink.lineWidth=.75;ink.lineJoin='round';
  for(const {id,path} of cells){
@@ -54,15 +73,9 @@ function paint(state){
  context.globalCompositeOperation='destination-in';
  context.drawImage(landMask,0,0);
  context.globalCompositeOperation='source-over';
- lastOwners=key;
- return true;
 }
 export async function addPoliticalWash(map,state){
- const image=new Image();image.src='./political-land-mask.png?v=20261215';
- await image.decode();landMask=image;
  paint(state);
- map.addSource(layer,{type:'image',url:canvas.toDataURL('image/png'),coordinates:[[bounds[0],bounds[3]],[bounds[2],bounds[3]],[bounds[2],bounds[1]],[bounds[0],bounds[1]]]});
- map.addLayer({id:layer,type:'raster',source:layer,paint:{'raster-opacity':0,'raster-fade-duration':0}},'control');
  map.addSource('control-fronts',{type:'geojson',data:frontiers,tolerance:0});
  map.addLayer({id:'control-fronts',source:'control-fronts',type:'line',
   layout:{'line-cap':'round','line-join':'round'},
@@ -70,16 +83,26 @@ export async function addPoliticalWash(map,state){
    'line-width':['interpolate',['linear'],['zoom'],4,1.2,6,2.1,9,2.7],
    'line-offset':['interpolate',['linear'],['zoom'],4,.72,6,1.27,9,1.62]}},'control');
  ready=true;
+ addFrontierInk(map).catch(error=>console.warn('Frontier shading unavailable',error));
+ const image=new Image();image.src='./political-land-mask.png?v=20261215';
+ try{await image.decode()}catch{return}
+ landMask=image;
+ drawRaster(latestOwners);
+ map.addSource(layer,{type:'image',url:canvas.toDataURL('image/png'),coordinates:[[bounds[0],bounds[3]],[bounds[2],bounds[3]],[bounds[2],bounds[1]],[bounds[0],bounds[1]]]});
+ map.addLayer({id:layer,type:'raster',source:layer,paint:{'raster-opacity':0,'raster-fade-duration':0}},map.getLayer('frontier-ink')?'frontier-ink':'control-fronts');
 }
 
 export function updatePoliticalWash(map,state,mode){
- if(!ready||!map.getLayer(layer))return false;
+ showInk=political(mode);
+ if(!ready)return false;
  const source=map.getSource(layer);
- if(typeof source?.updateImage!=='function')return false;
+ const raster=!!map.getLayer(layer)&&typeof source?.updateImage==='function';
  if(paint(state)){
-  source.updateImage({url:canvas.toDataURL('image/png')});
+  if(raster)source.updateImage({url:canvas.toDataURL('image/png')});
   map.getSource('control-fronts').setData(frontiers);
+  if(strips&&map.getSource('frontier-ink'))map.getSource('frontier-ink').setData(frontierInk(strips,latestOwners));
  }
- map.setPaintProperty(layer,'raster-opacity',political(mode)?['interpolate',['linear'],['zoom'],4,1,5.8,1,7.4,0]:0);
- return true;
+ if(map.getLayer('frontier-ink'))map.setLayoutProperty('frontier-ink','visibility',showInk?'visible':'none');
+ if(raster)map.setPaintProperty(layer,'raster-opacity',political(mode)?['interpolate',['linear'],['zoom'],4,1,5.45,1,6.4,.43,7.15,0]:0);
+ return raster;
 }

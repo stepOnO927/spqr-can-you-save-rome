@@ -4,7 +4,7 @@ import {placeSeaMarkers} from './sea-layout.js';
 import {bindEmergencyRelease} from '../budget-ui.js?v=20261224i';
 import {fundCivicRelief} from '../civic-relief.js';
 import {campaignDate as historicalCampaignDate} from '../campaign-calendar.js';
-import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261223n';
+import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261224r';
 import {renderLocalGovernor} from './local-governor-ui.js?v=20261213';
 import {renderSecurity} from './security-ui.js?v=20261213';
 import {renderOffices} from './offices-ui.js?v=20261213';
@@ -595,8 +595,10 @@ function updateControl(){
   // dynamic, so retaining that wash would show obsolete faction ownership.
   map.setPaintProperty('control','fill-opacity',0);
   const clippedWash=updatePoliticalWash(map,state,currentMapMode);
-  map.setPaintProperty('grand-political-aura','circle-opacity',clippedWash?0:political?['interpolate',['linear'],['zoom'],4,.14,5.8,.28,6.6,.19,7.4,0]:0);
-  map.setPaintProperty('grand-control','fill-opacity',currentMapMode==='terrain'||political?0:['interpolate',['linear'],['zoom'],5.5,.22,6.6,.16,7.4,0]);
+  // The clipped operational cells provide an immediate, land-only fallback
+  // during mask decoding or offline play. Point halos can tint open water.
+  map.setPaintProperty('grand-political-aura','circle-opacity',0);
+  map.setPaintProperty('grand-control','fill-opacity',currentMapMode==='terrain'?0:political?(clippedWash?0:['interpolate',['linear'],['zoom'],4,.34,5.45,.32,6.4,.16,7.15,0]):['interpolate',['linear'],['zoom'],5.5,.22,6.6,.16,7.4,0]);
   map.setPaintProperty('grand-border','line-color',['match',['get','id'],...borders,'#72604f']);
   // Settlement catchment lines are synthetic gameplay partitions. Selection
   // highlights a cell when needed; the base atlas uses the broader outlines.
