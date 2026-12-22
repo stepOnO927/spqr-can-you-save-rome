@@ -236,7 +236,9 @@ jobs:
               node tools/succession-intelligence-lead-smoke.mjs
               node tools/reported-identity-snapshot-smoke.mjs
               node tools/office-age-uncertainty-smoke.mjs
-              node tools/merge-map-switch-smoke.mjs
+              for stage in map han estate living; do
+                node tools/merge-map-switch-smoke.mjs "$stage"
+              done
               node tools/local-trade-smoke.mjs
               node tools/local-administrator-smoke.mjs
               node tools/generated-local-polities-smoke.mjs
