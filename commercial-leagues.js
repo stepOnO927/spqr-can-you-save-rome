@@ -15,6 +15,7 @@ export {COMMERCIAL_IMPORT_FOCI};
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
 const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
+const strategicTrade=s=>['hard','expert'].includes(s.difficulty);
 export const commercialImportFocus=(league,member)=>COMMERCIAL_IMPORT_FOCI.includes(league?.importFocus?.[member])?league.importFocus[member]:'auto';
 export function setCommercialImportFocus(s,id,member,focus){
  const league=s.world?.commercialLeagues?.find(c=>c.id===id&&c.status==='active'&&c.parties.includes(member));
@@ -234,7 +235,7 @@ export function advanceCommercialLeagueOffers(s,roll,{autoplayPlayer=false}={}){
     if(!autoplayPlayer&&id===o.humanRecipient)return 'awaiting_player';
     const f=s.factions[id];
     if(!alive(s,id)||f.treasury<3||atWar(s,id,o.leader)||relation(s,id,o.leader)<10)return 'refused';
-    const familiar=knownAgreement(s,id,o.leader,'trade');
+    const familiar=strategicTrade(s)&&knownAgreement(s,id,o.leader,'trade');
     const chance=Math.min(.88,.55+Math.max(0,relation(s,id,o.leader))*.004+(familiar ? .1 : 0));
     return roll(s,id,o.id*17+i+50)<chance?'accepted':'refused';
    });
@@ -389,7 +390,8 @@ export function settleCommercialLeagueArrears(s,id,member){
 }
 
 export function proposeCommercialLeaguesAI(s,roll,{autoplayPlayer=false}={}){
- if(!['standard','hard','expert'].includes(s.difficulty))return;
+ const proactive=strategicTrade(s);
+ if(!proactive&&(s.difficulty!=='standard'||s.month!==7))return;
  for(const leader of Object.keys(s.factions).filter(id=>id!=='rebels'&&(autoplayPlayer||id!==s.player))){
   if(s.factions[leader].treasury<30)continue;
   if(s.world.commercialLeagues?.some(c=>c.status==='active'&&c.parties.includes(leader)))continue;
@@ -397,7 +399,7 @@ export function proposeCommercialLeaguesAI(s,roll,{autoplayPlayer=false}={}){
   if(history.some(o=>o.status==='pending'||o.sent&&now(s)-(o.sent.year*12+o.sent.month)<12))continue;
   // A trading hub can propose a common charter to two existing partners.
   // Only signed copies held by this court count, never another court's files.
-  const partners=new Set(knownTreatyDocuments(s,leader,'agreement').filter(c=>c.type==='trade')
+  const partners=new Set((proactive?knownTreatyDocuments(s,leader,'agreement'):[]).filter(c=>c.type==='trade')
    .flatMap(c=>c.parties.filter(id=>id!==leader)));
   if(partners.size<2&&s.month!==7)continue;
   const candidates=Object.keys(s.factions).filter(id=>id!==leader&&id!=='rebels'&&commercialContact(s,leader,id)

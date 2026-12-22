@@ -475,6 +475,10 @@ test('a trading court needs two known active partners to initiate outside July a
  paper.receivedMonth=4;propose();assert.equal(offers().length,0);
  paper.receivedMonth=3;paper.expiresAt=s.year*12+s.month;propose();assert.equal(offers().length,0);
  delete paper.expiresAt;
+ s.difficulty='standard';
+ proposeCommercialLeaguesAI(s,()=>0);
+ assert.equal(offers().length,0,'ordinary courts review their trade plans in July');
+ s.difficulty='expert';
  const funds=s.factions.egypt.treasury;
  propose();propose();
  assert.equal(offers().length,1);
@@ -492,7 +496,7 @@ test('a trading court needs two known active partners to initiate outside July a
 
 test('a recipient weighs its own trade agreement without guaranteeing acceptance or bypassing dues',()=>{
  for(const [recipientCopy,draw,funds,expected] of [[false,.73,50,'refused'],[true,.73,50,'accepted'],[true,.95,50,'refused'],[true,.73,2,'refused']]){
-  const {s,members}=arrange();
+  const {s,members}=arrange();s.difficulty='hard';
   tradePaper(s,'caesar','egypt',recipientCopy?['caesar','egypt']:['caesar']);
   s.factions.egypt.treasury=funds;
   const offer=proposeCommercialLeague(s,'caesar',members).offer;
