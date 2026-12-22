@@ -116,8 +116,8 @@ try{
  assert.equal(town(before).relief.status,'pending');
  assert.equal(before.living.jobs[0].id,'italiaN');
  await page.locator('#return-campaign').click();
- await page.locator('#region-choice').selectOption('italiaN');
  await page.locator('.lv-card [data-lv=field]').click();
+ await dialog.locator('[data-district]').selectOption('italiaN');
  assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Negotiating/);
  await dialog.locator('[data-lv=close]').click();
  await page.locator('#step').click();
@@ -130,8 +130,8 @@ try{
  assert.equal(after.living.jobs.length,0);
  assert.equal(after.living.stock[24],before.living.jobs[0].qty);
  await page.reload();await page.locator('.resume-game').click();
- await page.locator('#region-choice').selectOption('italiaN');
  await page.locator('.lv-card [data-lv=field]').click();
+ await dialog.locator('[data-district]').selectOption('italiaN');
  assert.match(await dialog.innerText(),/600 workers/);
  assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Truce/);
  await page.screenshot({path:'theater-relief.png'});

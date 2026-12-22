@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave,tick,isWar,diplomacy} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {localEntity,advanceLocalEntities,localSubmissionQuote,localSiegeQuote,localEntityRevenue} from '../local-polities.js?v=world-main-merge-1';
 import {offerRelief,localTruce,considerRelief,reliefQuote} from '../town-relief.js';
 import {transferTerritory} from '../territory.js';
@@ -20,6 +21,17 @@ function month(s){
  advanceLocalEntities(s);
 }
 const restore=s=>upgradeSave(JSON.parse(JSON.stringify(s)));
+test('an unpopulated theater below 60 loyalty never corrupts next month tax revenue',()=>{
+ const s=configureStartingDifficulty(newGame('caesar'),'travel',false,{localSeed:137});
+ s.seed=137;s.world.intelSeed=137;
+ const r=s.regions.find(r=>r.id==='hispaniaN');
+ delete r.localEntities;r.loyalty=38;
+ for(let i=0;i<16;i++){
+  tick(s,{autoplayPlayer:true});
+  for(const territory of s.regions)assert.ok(Number.isFinite(territory.loyalty),territory.id);
+  for(const [id,f] of Object.entries(s.factions))assert.ok(Number.isFinite(f.treasury),id);
+ }
+});
 test('a council accepts relief without ending a war, disarming, transferring title, or giving up control',()=>{
  const {s,r,t,f}=occupation(),treasury=f.treasury,food=f.food,stores=t.food,men=t.militia;
  const revenue=localEntityRevenue(s,'caesar'),army=s.armies.find(a=>a.id==='xiii');
