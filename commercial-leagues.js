@@ -1,6 +1,7 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
+import {knownAgreement,knownTreatyDocuments} from './treaty-observation.js?v=treaty-observation-1';
 import {normalizeCoalitionName} from './coalitions.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus,commercialLeagueTradeAccess} from './border-access.js?v=world-main-merge-1';
 import {localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
@@ -233,7 +234,9 @@ export function advanceCommercialLeagueOffers(s,roll,{autoplayPlayer=false}={}){
     if(!autoplayPlayer&&id===o.humanRecipient)return 'awaiting_player';
     const f=s.factions[id];
     if(!alive(s,id)||f.treasury<3||atWar(s,id,o.leader)||relation(s,id,o.leader)<10)return 'refused';
-    return roll(s,id,o.id*17+i+50)<Math.min(.88,.55+Math.max(0,relation(s,id,o.leader))*.004)?'accepted':'refused';
+    const familiar=knownAgreement(s,id,o.leader,'trade');
+    const chance=Math.min(.88,.55+Math.max(0,relation(s,id,o.leader))*.004+(familiar ? .1 : 0));
+    return roll(s,id,o.id*17+i+50)<chance?'accepted':'refused';
    });
    o.sealed={replies};o.phase=replies.includes('awaiting_player')?'awaiting_player':'return';o.remaining=o.phase==='awaiting_player'?6:2;continue;
   }
@@ -386,10 +389,27 @@ export function settleCommercialLeagueArrears(s,id,member){
 }
 
 export function proposeCommercialLeaguesAI(s,roll,{autoplayPlayer=false}={}){
- if(s.month!==7||!['standard','hard','expert'].includes(s.difficulty))return;
+ if(!['standard','hard','expert'].includes(s.difficulty))return;
  for(const leader of Object.keys(s.factions).filter(id=>id!=='rebels'&&(autoplayPlayer||id!==s.player))){
-  if(s.factions[leader].treasury<30||roll(s,leader,701)>.3)continue;
-  const members=Object.keys(s.factions).filter(id=>id!==leader&&id!=='rebels'&&commercialContact(s,leader,id)&&!atWar(s,leader,id)&&relation(s,leader,id)>=10).sort((a,b)=>relation(s,leader,b)-relation(s,leader,a)||a.localeCompare(b)).slice(0,2);
-  if(members.length===2)proposeCommercialLeague(s,leader,members,{autoplayPlayer});
+  if(s.factions[leader].treasury<30)continue;
+  if(s.world.commercialLeagues?.some(c=>c.status==='active'&&c.parties.includes(leader)))continue;
+  const history=(s.world.commercialLeagueOffers||[]).filter(o=>o.leader===leader);
+  if(history.some(o=>o.status==='pending'||o.sent&&now(s)-(o.sent.year*12+o.sent.month)<12))continue;
+  // A trading hub can propose a common charter to two existing partners.
+  // Only signed copies held by this court count, never another court's files.
+  const partners=new Set(knownTreatyDocuments(s,leader,'agreement').filter(c=>c.type==='trade')
+   .flatMap(c=>c.parties.filter(id=>id!==leader)));
+  if(partners.size<2&&s.month!==7)continue;
+  const candidates=Object.keys(s.factions).filter(id=>id!==leader&&id!=='rebels'&&commercialContact(s,leader,id)
+   &&!atWar(s,leader,id)&&relation(s,leader,id)>=10);
+  if(candidates.filter(id=>partners.has(id)).length<2&&(s.month!==7||roll(s,leader,701)>.3))continue;
+  const members=candidates.sort((a,b)=>Number(partners.has(b))-Number(partners.has(a))
+   ||relation(s,leader,b)-relation(s,leader,a)||a.localeCompare(b)).slice(0,2);
+  if(members.length!==2)continue;
+  // Respect a delivered refusal for one year. A lost reply says nothing
+  // about consent. A new proposal always pays for a fresh courier.
+  const recent=history.some(o=>o.status==='refused'
+   &&o.delivered&&now(s)-(o.delivered.year*12+o.delivered.month)<12&&members.every(id=>o.members.includes(id)));
+  if(!recent)proposeCommercialLeague(s,leader,members,{autoplayPlayer});
  }
 }
