@@ -95,13 +95,139 @@ export function mandate(s){
  const goal=goals(cycle);
  return {cycle,left:6-elapsed%6,goal,m};
 }
+// Civilian traffic uses the same contiguous home districts as the field map.
+// A convoy reserves people, never armies. Completion is settled only by the clock.
+const corridors={
+ caesar:[['narbo','cisalpine'],['gaul','narbo'],['cisalpine','italiaN']],
+ senate:[['roma','italiaN'],['roma','picenum'],['italiaS','roma']],
+ han:[['hanGuanzhong','hanHexi'],['hanShu','hanGuanzhong'],['hanHenan','hanGuanzhong']]
+};
+export const contracts=[
+ ['Feed the garrison','运粮济军',6,10,200],
+ ['Merchant escort','护送商队',10,3,400],
+ ['Bring families home','接回流民',4,8,200]
+];
+export const incidents=[
+ ['A bridge washed away','洪水冲断木桥','Hire boatmen','雇船渡河','Ford the river','涉水抢渡'],
+ ['Raiders on the ridge','山脊上的伏兵','Buy a safe passage','请向导带路','Break through','冒险突围'],
+ ['A village without grain','沿途村落断粮','Open the stores','开仓分粮','Keep moving','继续赶路'],
+ ['Snow on the pass','大雪封山','Buy firewood','购置柴薪','Push on','顶风赶路']
+];
+export function destinations(s){
+ return (corridors[s.player]||[]).map(([from,to])=>({from,to,open:[from,to].every(id=>owned(s,id)&&!besieged(s,id))}));
+}
+export function convoyQuote(s,type,path){
+ const w=affairs(s),line=destinations(s)[path],job=contracts[type],f=s.factions[s.player];
+ if(!line||!job)return null;
+ const gold=job[2]+path*2,food=job[3],crew=job[4];
+ return {...line,gold,food,crew,ok:line.open&&!w.convoy&&f.treasury>=gold&&f.food>=food&&f.manpower>=crew};
+}
+export function toll(c){
+ const grain=c.event===2;
+ return {key:grain?'food':'treasury',cost:[4,6,5,3][c.event],damage:[24,38,0,30][c.event]};
+}
+export function roadLoss(s,c){
+ const w=affairs(s);
+ const escort=s.armies.some(a=>a.region===c.to&&a.owner===s.player&&a.men>=2000&&!a.move&&!a.siege);
+ return Math.max(0,toll(c).damage-(w.seals===7?12:0)-(w.law===2?8:0)-(escort?8:0));
+}
+export function cargo(c){
+ const scale=c.health/100;
+ return Math.floor(([7,26,6][c.type]+c.path*2)*scale);
+}
+// Full deliveries bank a rising bonus. Collecting early ends the streak.
+export const purse=w=>[0,3,9][w.streak||0];
+function releaseCrew(s,c,status){
+ const w=s.living,f=s.factions[s.player];
+ f.manpower+=c.crew;
+ const perfect=status==='delivered'&&c.health===100;
+ const lost=perfect?0:purse(w);
+ w.streak=perfect?(w.streak||0)+1:0;
+ const jackpot=w.streak===3;
+ if(jackpot){
+  f.treasury+=18;w.streak=0;
+  news(s,'Three perfect runs · +18 gold','连续三次满载 · 奖金 +18');
+ }
+ w.arrival={...c,at:turn(s),status,lost,jackpot};
+ w.convoy=null;
+}
+function travel(s,w,f){
+ const c=w.convoy;
+ if(!c||c.depart>=turn(s))return;
+ if(!destinations(s)[c.path].open){
+  if(++c.delay<2){news(s,'Convoy blocked · one month to reopen the route','运输队受阻 · 一个月内恢复通行',c.to);return}
+  releaseCrew(s,c,'blocked');news(s,'Route lost · crew returned without cargo','道路中断 · 人员撤回，货物损失',c.to);return;
+ }
+ c.delay=0;
+ if(c.stage===0){
+  c.stage=1;
+  c.event=w.disorder>=55?1:[12,1,2].includes(s.month)?3:(s.month+c.type+c.path+2*(w.trips||0)+Math.abs(s.year))%3;
+  news(s,incidents[c.event][0],incidents[c.event][1],c.to);return;
+ }
+ if(c.stage===1){
+  // No response means a delay followed by the free option. No automatic spending.
+  if(!c.waited){c.waited=true;news(s,'Waiting for orders · departing next month','运输队等待命令 · 下月自行出发',c.to);return}
+  resolvePass(s,c,false);return;
+ }
+ const full=c.health===100,worth=cargo(c);
+ w.trips=(w.trips||0)+1;
+ w.seals=(w.seals||0)|(1<<c.type);
+ if(c.type===0){
+  for(const a of s.armies)if(a.region===c.to&&a.owner===s.player&&a.men>0&&!a.move)add(a,'morale',worth);
+  f.food+=worth*2;
+ }else if(c.type===1){f.treasury+=worth;w.trade+=worth}
+ else {add(f,'stability',worth);f.manpower+=worth*100}
+ if(full)add(f,'legitimacy',1);
+ releaseCrew(s,c,'delivered');
+ news(s,contracts[c.type][0]+' · arrived',contracts[c.type][1]+' · 抵达',c.to,'goods');
+}
+function resolvePass(s,c,paid){
+ const t=toll(c),w=s.living;
+ if(paid){
+  s.factions[s.player][t.key]-=t.cost;
+  if(c.event===2){add(s.factions[s.player],'legitimacy',2);opinions(w,[0,0,0,6])}
+ }else if(c.event===2)opinions(w,[0,0,0,-5]);
+ else c.health-=roadLoss(s,c);
+ c.stage=2;
+ news(s,'Convoy moving · cargo '+c.health+'%','运输队启程 · 载荷 '+c.health+'%',c.to);
+}
+function validConvoy(s,c){
+ if(!c)return false;
+ const line=destinations(s)[c.path];
+ return [0,1,2].includes(c.path)&&[0,1,2].includes(c.type)&&line&&c.from===line.from&&c.to===line.to&&
+  c.crew===contracts[c.type][4]&&[0,1,2].includes(c.stage)&&(c.stage===0||[0,1,2,3].includes(c.event))&&
+  Number.isSafeInteger(c.depart)&&c.depart<=turn(s)&&Number.isInteger(c.health)&&c.health>=0&&c.health<=100&&[0,1,2].includes(c.delay);
+}
 export function order(s,action,{id,g,i,wage=2,actor}={}){
  if(!eligible(s)||s.defeat)return false;
  const w=affairs(s),f=s.factions[s.player],r=owned(s,id),now=turn(s);
  const start=()=>{s.living=w};
  const spend=n=>Number.isFinite(n)&&n>=0&&f.treasury>=n;
  const validGood=Number.isInteger(g)&&g>=0&&g<names.length;
- if(action==='pledge'){
+ if(action==='collectBonus'){
+  if(w.convoy||!purse(w))return false;
+  const amount=purse(w);
+  f.treasury+=amount;w.streak=0;
+  news(s,'Bonus collected · +'+amount+' gold','已收取奖金 · 国库 +'+amount);
+ }else if(action==='escort'){
+  if(![0,1,2].includes(i)||![0,1,2].includes(g))return false;
+  const q=convoyQuote(s,i,g);
+  if(!q?.ok)return false;
+  start();f.treasury-=q.gold;f.food-=q.food;f.manpower-=q.crew;
+  w.convoy={type:i,path:g,from:q.from,to:q.to,crew:q.crew,health:100,stage:0,delay:0,depart:now};
+  news(s,'Convoy departed','运输队出发',q.from);
+ }else if(action==='detour'||action==='pushOn'||action==='recall'){
+  const c=w.convoy;
+  if(!c)return false;
+  if(action==='recall'){
+   releaseCrew(s,c,'recalled');news(s,'Crew recalled · departure costs lost','人员已召回 · 启程开支不退',c.from);
+  }else{
+   if(c.stage!==1||!destinations(s)[c.path].open)return false;
+   const t=toll(c);
+   if(action==='detour'&&f[t.key]<t.cost)return false;
+   resolvePass(s,c,action==='detour');
+  }
+ }else if(action==='pledge'){
   const term=mandate(s);
   if(!term||term.m||![0,1,2].includes(i)||!spend(6))return false;
   start();f.treasury-=6;
@@ -217,6 +343,7 @@ export function advanceLiving(s){
  if(!w||w.owner!==s.player||!eligible(s)||w.last===now)return;
  w.last=now;
  const f=s.factions[s.player],elapsed=now-w.start;
+ travel(s,w,f);
  for(const a of Object.values(w.local))a.fatigue=Math.max(0,a.fatigue-9);
  for(const g in w.prices)w.prices[g]=Math.max(0,w.prices[g]-1);
  for(const job of w.jobs.splice(0)){
@@ -355,6 +482,11 @@ export function validateLiving(s){
   &&w.local&&typeof w.local==='object'&&Object.values(w.local).every(a=>a&&count(a.fatigue))
   &&items(w.news)&&w.news.every(n=>n&&Number.isSafeInteger(n.at)&&typeof n.en==='string'&&typeof n.zh==='string'&&(!n.region||known(n.region)))
   &&(w.law==null||count(w.law)&&laws[w.law])
+  &&(w.convoy==null||validConvoy(s,w.convoy)&&w.convoy.delay<2)
+  &&(w.arrival==null||validConvoy(s,w.arrival)&&Number.isSafeInteger(w.arrival.at)&&['blocked','recalled','delivered'].includes(w.arrival.status))
+  &&(w.streak==null||[0,1,2].includes(w.streak))
+  &&(w.arrival?.lost==null||[0,3,9].includes(w.arrival.lost))
+  &&(w.seals==null||count(w.seals)&&w.seals<=7)&&(w.trips==null||count(w.trips))
   &&(w.lesson==null||known(w.lesson.id)&&count(w.lesson.g)&&names[w.lesson.g]&&count(w.lesson.cost)&&count(w.lesson.qty)
    &&(['crew','lost','stock'].includes(w.lesson.stage)||w.lesson.stage==='sold'&&count(w.lesson.cash)&&count(w.lesson.sold)))
   &&(w.honors==null||count(w.honors))

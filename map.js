@@ -31,7 +31,9 @@ const colorFor=(s,id)=>identity(id,s).map;
 const terrain={plain:'#b8b292',hills:'#a59a7e',forest:'#879680',urban:'#c7bca1',desert:'#d4c29c'};
 
 // Small relief strokes are ornamental. They never define borders or access.
-function reliefInk(){
+function reliefInk(month){
+ const winter=[12,1,2].includes(month);
+ const leaves=winter?'#546c66':month>=9?'#a05729':'#395b42';
  const ranges=[[[5.7,44.5],[6.5,45.5],[7.7,46.2],[9.6,46.6],[11.4,46.8],[13.4,46.5]],
  [[-1.5,42.9],[.3,42.75],[1.8,42.7],[2.9,42.54]],[[35.4,40.7],[37,40.6],[39.6,40.5],[41.5,41.2]],
  [[-6.8,32],[-5.1,32.6],[-3.4,33.3],[-2.2,33.6]],[[19,43.6],[20,42.4],[20.8,41],[21.5,39.6]]];
@@ -40,11 +42,20 @@ function reliefInk(){
   const [x,y]=project(range[j-1]),[u,v]=project(range[j]);
   const count=Math.ceil(Math.hypot(x-u,y-v)/12);
   for(let i=0;i<count;i++){
-   const h=5+(j*3+i*7)%6;
-   strokes.push(`<g transform="translate(${Math.round(x+(u-x)*i/count)} ${Math.round(y+(v-y)*i/count)+(i%2)*3})"><path d="M-8 3L0 -${h}L8 3" fill="#dfcea5" stroke="#5c523d" stroke-width="1"/><path d="M0 -${h}L-2 1L7 3Z" fill="#6e6145"/></g>`);
+   const h=8+(j*3+i*7)%9;
+   strokes.push(`<g transform="translate(${Math.round(x+(u-x)*i/count)} ${Math.round(y+(v-y)*i/count)+(i%2)*3})"><path d="M-12 4L0 -${h}L11 4Z" fill="#d9bf8d" stroke="#655537" stroke-width=".7"/><path d="M0 -${h}L-2 1L11 4Z" fill="#605947"/><path d="M-6 -${h*.42}L0 -${h}L6 -${h*.4}L1 -${h*.59}L0 -${h*.4}L-2 -${h*.61}Z" fill="#fff5da" opacity="${winter?1:.54}"/></g>`);
   }
  }
- return `<g opacity=".55" pointer-events="none">${strokes.join('')}</g>`;
+ const forest=[];
+ for(const pos of [[1,47],[5,46],[8,48],[12,48],[16,48],[21,47],[26,46],[23,44],[-6,41],[15.7,44],[24,42],[30,41],[33,40],[3.4,45.4]]){
+  const [x,y]=project(pos);
+  for(let i=0;i<12;i++){
+   const a=Math.round(x+i*13%51-23),b=Math.round(y+i*7%27-12);
+   forest.push(`M${a} ${b}l3-5h-2l3-4h-1l3-5 3 5h-1l3 4h-2l3 5-5-1v3h-2v-3Z`);
+  }
+ }
+ const trees=forest.join('');
+ return `<g opacity=".77" pointer-events="none"><path d="${trees}" fill="${leaves}" stroke="${winter?'#fff9d8':'#2c4537'}" stroke-width=".7" opacity=".8"/>${strokes.join('')}</g>`;
 }
 
 export function drawMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable=[],eastLayer='',worldW=1200}){
@@ -62,7 +73,7 @@ export function drawMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable=
  const illyricumMarker=`<g data-map-group="illyricum" class="evidence-command ${selectedRegion==='illyricum'?'selected':''}" transform="translate(${ix} ${iy})" role="button" tabindex="0" aria-label="${lang==='zh'?'选择伊利里库姆战区，边界不确定':'Select Illyricum theater, boundary uncertain'}"><circle r="9"/><circle r="5"/><title>${lang==='zh'?'伊利里库姆：点击选择；实际管辖边界未确定':'Illyricum: click to select; historical boundary uncertain'}</title></g>`;
  const [px,py]=mapPoint('picenum');
  const picenumMarker=`<g data-map-group="picenum" class="evidence-command ${selectedRegion==='picenum'?'selected':''}" transform="translate(${px} ${py})" role="button" tabindex="0" aria-label="${lang==='zh'?'选择皮凯努姆战区，边界未绘制':'Select Picenum theater, boundary unmapped'}"><circle r="9"/><circle r="5"/><title>${lang==='zh'?'皮凯努姆：点击选择；战区边界仅为游戏近似':'Picenum: click to select; theater boundary is a game approximation'}</title></g>`;
- const relief=reliefInk();
+ const relief=reliefInk(s.month);
  const front=s.player==='han'?westernHan(s,project,mapPoint,lang,mode,selectedRegion,reachable):'';
  const moves=s.armies.filter(a=>a.move&&a.owner===s.player).map(a=>{const [x,y]=mapPoint(a.region),[u,v]=mapPoint(a.move.to);const done=Math.max(0,Math.min(1,a.move.progress??0));
  const tx=x+(u-x)*done,ty=y+(v-y)*done;
@@ -72,5 +83,5 @@ export function drawMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable=
  const row=Math.floor(idx/2),offsetX=dx+(idx%2)*56,offsetY=dy+(a.region==='cisalpine'||hanSeat(a.region)?-1:1)*row*(peers.some(b=>b.move||b.siege)?46:34);
  const pace=a.owner===s.player&&a.siege?`<g class="time-flag"><rect y="27" width="52" height="14" rx="2" fill="#762e1c"/><path fill="#ffe49a" d="M4 30h3v3h2v-3h3v3h2v-3h3v9h-5v-3H9v3H4z"/><text x="34" y="38">${a.siege.remaining}${lang==='zh'?'月':' mo'}</text></g>`:a.owner===s.player&&a.move?`<g class="time-flag"><rect x="0" y="27" width="52" height="13" rx="2" fill="#132225"/><text x="26" y="37">${a.move.paused?'Ⅱ':a.move.remaining+(lang==='zh'?'月':' mo')}</text></g>`:'';
  return `<g data-army="${a.id}" data-region="${a.region}" class="unit ${selectedArmy===a.id?'selected':''} ${a.owner===s.player?'own':'reported'}" transform="translate(${x+offsetX} ${y+offsetY})"><path class="unit-pole" d="M-2.5 -6V31M-6 -3.5h7"/><circle class="unit-finial" cx="-2.5" cy="-7.5" r="2.2"/><rect width="52" height="22" rx="1" fill="${colorFor(s,a.owner)}"/><path d="M2 2h48v18H2z"/><path class="unit-fringe" d="M0 22l4.3 4 4.4-4 4.3 4 4.3-4 4.4 4 4.3-4 4.3 4 4.4-4 4.3 4 4.3-4 4.4 4 4.3-4" fill="${colorFor(s,a.owner)}"/>${factionMark(a.owner,'insignia',s).replace('<svg ','<svg x="3" y="2" width="18" height="18" ')}<text x="36" y="15">${a.owner===s.player?(a.men<1000?a.men:Math.round(a.men/100)/10+'k'):'?'}</text>${pace}<title>${escape(a.name[lang==='zh'?1:0])} · ${a.owner===s.player?escape(a.commander[lang==='zh'?1:0])+' · '+a.men:(lang==='zh'?'兵力未知；报告于 ':'strength unknown; reported ')+a.month+'/'+campaignYear(a.year)}</title></g>`}).join('');
- return `<svg id="map-svg" class="${view[2]>500?'overview':''}" viewBox="${view.join(' ')}" role="img" aria-label="${s.player==='han'?(lang==='zh'?'西汉战役地图':'Western Han campaign map'):lang==='zh'?'约公元前49年历史政体地图':'Historical polity map around 49 BCE'}"><defs><radialGradient id="inner-sea" cx="45%" cy="54%" r="70%"><stop offset="0%" stop-color="#3a6168"/><stop offset="100%" stop-color="#182d38"/></radialGradient><clipPath id="landclip"><path d="${LAND}" fill-rule="evenodd"/></clipPath>${patterns.join('')}<pattern id="grain" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 1l3 2M5 7l2 -1" stroke="#eee2bd" stroke-opacity=".13"/></pattern><pattern id="seawave" width="46" height="18" patternUnits="userSpaceOnUse"><path d="M0 9c6-4 11-4 17 0s11 4 17 0" fill="none" stroke="#dfe7de" stroke-opacity=".05"/></pattern><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#f7e6ba"/></marker></defs><rect class="map-sea" width="${worldW}" height="650" fill="#485f69"/><rect class="map-sea-grain" width="${worldW}" height="650" fill="url(#seawave)" pointer-events="none"/><path class="map-coast-wash" d="${LAND}" fill="none" fill-rule="evenodd" pointer-events="none"/><path class="map-coast-wash near" d="${LAND}" fill="none" fill-rule="evenodd" pointer-events="none"/><path class="map-land" data-map-category="outside" d="${LAND}" fill="#b3ad91" stroke="#323e3a" stroke-width="1.2" fill-rule="evenodd"/><g clip-path="url(#landclip)">${areas}${relief}<rect width="${worldW}" height="650" fill="url(#grain)" pointer-events="none"/><path d="${RIVERS}" fill="none" stroke="#788e91" stroke-width="1" opacity=".75" pointer-events="none"/></g><text x="400" y="465" class="sea-name">MARE INTERNVM</text><g pointer-events="none">${labels}</g>${eastLayer}${front}${evidence}${illyricumMarker}${picenumMarker}${moves}${mapLife(s,mapPoint)}${markers}</svg>`;
+ return `<svg id="map-svg" class="${view[2]>500?'overview':''}" viewBox="${view.join(' ')}" role="img" aria-label="${s.player==='han'?(lang==='zh'?'西汉战役地图':'Western Han campaign map'):lang==='zh'?'约公元前49年历史政体地图':'Historical polity map around 49 BCE'}"><defs><radialGradient id="inner-sea" cx="45%" cy="54%" r="70%"><stop offset="0%" stop-color="#397978"/><stop offset="100%" stop-color="#102d42"/></radialGradient><clipPath id="landclip"><path d="${LAND}" fill-rule="evenodd"/></clipPath>${patterns.join('')}<pattern id="grain" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 1l3 2M5 7l2 -1" stroke="#eee2bd" stroke-opacity=".13"/></pattern><pattern id="seawave" width="46" height="18" patternUnits="userSpaceOnUse"><path d="M0 9c6-4 11-4 17 0s11 4 17 0" fill="none" stroke="#dfe7de" stroke-opacity=".12"/></pattern><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#f7e6ba"/></marker></defs><rect class="map-sea" width="${worldW}" height="650" fill="#485f69"/><rect class="map-sea-grain" width="${worldW}" height="650" fill="url(#seawave)" pointer-events="none"/><path class="map-coast-wash" d="${LAND}" fill="none" fill-rule="evenodd" pointer-events="none"/><path class="map-coast-wash near" d="${LAND}" fill="none" fill-rule="evenodd" pointer-events="none"/><path class="map-land" data-map-category="outside" d="${LAND}" fill="#b3ad91" stroke="#323e3a" stroke-width="1.2" fill-rule="evenodd"/><g clip-path="url(#landclip)">${areas}${relief}<rect width="${worldW}" height="650" fill="url(#grain)" pointer-events="none"/><path d="${RIVERS}" fill="none" stroke="#788e91" stroke-width="1" opacity=".75" pointer-events="none"/></g><text x="400" y="465" class="sea-name">MARE INTERNVM</text><g pointer-events="none">${labels}</g>${eastLayer}${front}${evidence}${illyricumMarker}${picenumMarker}${moves}${mapLife(s,mapPoint)}${markers}</svg>`;
 }

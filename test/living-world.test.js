@@ -148,3 +148,68 @@ test('negotiation is binding only on confirmation, cannot stack or create goods'
  assert.ok(order(s,'counter'));assert.equal(w.deal,null);
  assert.equal(s.relations[k],-12);
 });
+
+test('convoy choices survive reload and grant one permanent seal per contract',()=>{
+ const s=newGame('han');join(s);
+ const f=s.factions.han,pool=f.manpower;
+ for(let i=0;i<3;i++){
+  assert.ok(order(s,'escort',{i,g:0}));
+  assert.equal(order(s,'escort',{i,g:0}),false);
+  assert.equal(order(s,'detour'),false);
+  month(s);
+  const saved=JSON.parse(JSON.stringify(s));upgradeSave(saved);
+  assert.equal(saved.living.convoy.stage,1);
+  assert.ok(order(s,'detour'));
+  assert.equal(order(s,'pushOn'),false);
+  month(s);
+  const before=f.manpower;
+  advanceLiving(s);
+  assert.equal(f.manpower,before);
+  assert.equal(s.living.trips,i+1);
+  assert.equal(s.living.arrival.status,'delivered');
+ }
+ assert.equal(s.living.seals,7);
+ assert.equal(s.living.arrival.jackpot,true);assert.equal(s.living.streak,0);
+ assert.equal(order(s,'collectBonus'),false);
+ assert.equal(f.manpower,pool+600);
+ assert.equal(s.living.trade,26);
+});
+test('a blocked road offers one turn for relief then returns only the crew',()=>{
+ const s=newGame('caesar'),w=join(s),f=s.factions.caesar;
+ const pool=f.manpower;
+ assert.ok(order(s,'escort',{i:1,g:0}));
+ s.regions.find(r=>r.id==='cisalpine').owner='senate';
+ month(s);assert.equal(w.convoy.delay,1);assert.equal(f.manpower,pool-400);
+ month(s);assert.equal(w.convoy,null);assert.equal(w.arrival.status,'blocked');
+ assert.equal(f.manpower,pool);assert.equal(w.trade,0);
+ assert.equal(order(s,'escort',{i:0,g:0}),false);
+ assert.equal(order(s,'recall'),false);
+});
+test('convoy carry limits, recall and free fallback cannot mint manpower or money',()=>{
+ const s=newGame('senate'),w=join(s),f=s.factions.senate,pool=f.manpower;
+ assert.ok(order(s,'escort',{i:0,g:0}));
+ const copy=JSON.parse(JSON.stringify(s));copy.living.convoy.crew=90000;
+ assert.throws(()=>upgradeSave(copy),/provincial ledger/);
+ assert.ok(order(s,'recall'));assert.equal(f.manpower,pool);
+ assert.ok(order(s,'escort',{i:0,g:0}));
+ const paid=f.treasury;
+ month(s);month(s);assert.equal(w.convoy.waited,true);
+ month(s);assert.equal(w.convoy.stage,2);
+ assert.ok(w.achieved.includes('front'));
+ assert.equal(f.treasury,paid+8,'only the month-three front reward changes treasury');
+ month(s);assert.equal(w.arrival.status,'delivered');assert.equal(f.manpower,pool);
+});
+
+test('banking a streak pays once, while risking it locks the purse until return',()=>{
+ const s=newGame('han'),w=join(s),f=s.factions.han;
+ for(let i=0;i<2;i++){
+  assert.ok(order(s,'escort',{i,g:0}));
+  month(s);assert.ok(order(s,'detour'));month(s);
+ }
+ const before=f.treasury;
+ assert.ok(order(s,'collectBonus'));assert.equal(f.treasury,before+9);
+ assert.equal(order(s,'collectBonus'),false);
+ assert.ok(order(s,'escort',{i:0,g:0}));month(s);assert.ok(order(s,'detour'));month(s);
+ assert.ok(order(s,'escort',{i:0,g:0}));assert.equal(order(s,'collectBonus'),false);
+ assert.ok(order(s,'recall'));assert.equal(w.streak,0);assert.equal(w.arrival.lost,3);
+});

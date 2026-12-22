@@ -1,4 +1,5 @@
 import {considerRelief,validateRelief,localTruce,reconcileRelief} from './town-relief.js';
+import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
 import {advanceLiving,validateLiving} from './living.js';
 import {settleEstates} from './estates.js';
 import {leadFirst,distributeLosses} from './field-forces.js';
@@ -267,7 +268,7 @@ export function upgradeSave(s){
  try{
  if(s.version===2){const old=s.relations||{},oldAllies=s.alliances||[];s.relations=Object.fromEntries(Object.entries(old).map(([id,value])=>[pair('caesar',id),value]));s.alliances=oldAllies.map(id=>['caesar',id]);s.version=3}
  if(s.version!==3)throw new Error('Unsupported save');
- validateLiving(s);
+ validateLiving(s);validateCourts(s);
  if(!validateRelief(s))throw new Error('Invalid municipal truce');
  // Older audience entries distinguished hidden absence from unanswered mail.
  for(const event of s.log||[])if(event.en==='Personal audience: no contact.'&&event.zh==='未能见到对方；对方可能不在、无法会面或局势有变。'){event.en='Personal audience: no reply.';event.zh='个人会面请求没有收到答复。'}
@@ -1455,6 +1456,9 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       const alternate=neighbors.find(r=>r.owner===owner&&r.supply*1000>=a.men&&adjacent(r.id).some(e=>e.to!==a.region&&isWar(s,owner,reportedControl(s,owner,e.to)?.owner)));
       if(alternate&&issueMilitaryOrder(s,a.id,'move',alternate.id,owner).ok){s.world.aiFeints||={};s.world.lastFeint||={};s.world.aiFeints[owner]={army:a.id,origin:here.id,destination:alternate.id,returnAt:now+(a.move?.totalMonths||1)};s.world.lastFeint[owner]=now;continue}
     }
+    if(!autoplayPlayer&&s.courtsAI&&!reservedArmies.has(a.id)&&here.owner===owner&&
+       !['recover','stabilize'].includes(strategy?.goal)&&
+       tryInterdiction(s,a,threatened.filter(r=>reportedControl(s,owner,r.id)?.owner===s.player&&!reservedObjectives.has(r.id))))continue;
     const sharedTarget=coalitionMilitaryObjective(s,owner);
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y),shared:sharedTarget&&reportedControl(s,owner,r.id)?.owner===sharedTarget})).sort((x,y)=>Number(!!y.shared)-Number(!!x.shared)||x.d-y.d);
     // A distant AI offensive can commit to the public route graph when it
@@ -1812,6 +1816,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   warLetters(s,warsBefore);
   advanceRomanDefeat(s);if(!s.defeat){advanceRomanVictory(s);advancePeacefulSettlement(s)}
   advanceHanWorld(s);
+  if(!autoplayPlayer&&s.experience)advanceCourts(s,diplomacy);
   advanceLiving(s);
   advanceWheels(s,{forecast:forecastEconomy});
   advanceLegend(s);
