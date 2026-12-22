@@ -56,7 +56,11 @@ function facet(ctx,cloth,a,b,c){
  ctx.drawImage(cloth,x,y,w,h,x,y,w,h);ctx.restore();
 }
 function puppet(source,ranks){
- const fabric=surface(W+70,H),ink=fabric.getContext('2d');
+ // Each pose samples the same cloth in 680 small clipped triangles.
+ // Keep both ends of that operation in CPU-friendly canvases. The visible
+ // canvas can composite one finished layer instead of replaying every clip.
+ const raster={willReadFrequently:true};
+ const fabric=surface(W+70,H),ink=fabric.getContext('2d',raster);
  const cut=new Path2D('M420 1011 Q501 835 557 786 L596 742 L651 721 L695 682 Q776 630 852 620 L943 606 L981 600 L1017 544 L1037 501 L1143 501 L1197 594 L1237 634 L1289 721 Q1380 713 1434 723 Q1517 735 1663 811 L1742 798 L1742 1011 Z');
  ink.clip(cut);ink.drawImage(source,0,0,W,H);
  // Reflect a narrow margin around the right seam during a gust.
@@ -72,7 +76,7 @@ function puppet(source,ranks){
  fade.addColorStop(0,'transparent');fade.addColorStop(1,'black');
  under.globalCompositeOperation='destination-in';under.fillStyle=fade;
  under.fillRect(0,0,W,H);base.drawImage(hem,0,0);
- const layer=surface(1252,440),ctx=layer.getContext('2d');
+ const layer=surface(1252,440),ctx=layer.getContext('2d',raster);
  ctx.translate(-420,-501);
  return {backing,layer,pose(t){
   ctx.clearRect(420,501,1252,440);
