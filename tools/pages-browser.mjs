@@ -34,6 +34,14 @@ async function assertTransferLanguage(page){
 try{
   await checkConsent(browser);
   const main=await open(base+'/');
+  await main.locator('.setup-panel.capitol .title-stack').waitFor();
+  const artwork=await main.evaluate(async()=>Promise.all(['roma-ranks.jpg','roma-dusk.jpg'].map(async src=>{
+    const image=new Image();
+    image.src=src;
+    await image.decode();
+    return [image.naturalWidth,image.naturalHeight];
+  })));
+  assert.ok(artwork.every(([width,height])=>width>0&&height>0),'both campaign title images must decode from dist');
   await assertTransferLanguage(main);
   const font=await main.request.get(base+'/assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2');
   assert.equal(font.status(),200);
@@ -47,6 +55,20 @@ try{
   await main.locator('#campaign-guide').uncheck();
   await main.locator('#start-campaign').click();
   assert.equal(await main.locator('#save-transfer-open').evaluate(button=>button.parentElement.classList.contains('controls')),true);
+  const seals=main.locator('.court-rail [data-court]');
+  assert.ok(await seals.count()>1,'multiple reported courts in the Roman opening');
+  await seals.first().click();
+  const audience=main.locator('dialog.audience[open]');
+  const heading=audience.locator('.audience-nav strong');
+  const initial=await heading.innerText();
+  assert.ok((await audience.locator('#audience-title').innerText()).trim());
+  await audience.locator('[data-next]').click();
+  assert.notEqual(await heading.innerText(),initial);
+  await main.keyboard.press('ArrowLeft');
+  assert.equal(await heading.innerText(),initial);
+  await audience.locator('[data-exit]').click();
+  assert.equal(await audience.count(),0);
+  console.log('PASS: packaged title artwork and court audience navigation by mouse and keyboard');
   await main.locator('#step').click();
   await main.locator('#save').evaluate(button=>button.click());
   const campaign=await main.evaluate(()=>localStorage.getItem('spqr-save-1'));

@@ -1,4 +1,4 @@
-import {footholdConnected, footholdQuote, footholdShipmentQuote, footholdShipmentRouteOpen, footholdStorageCapacity, startFoothold, stockFoothold, resupplyAtFoothold, abandonFoothold} from '../foothold.js';
+import {footholdConnected, footholdQuote, footholdShipmentQuote, footholdShipmentRouteOpen, footholdStorageCapacity, footholdRationLoadQuote, loadArmyAtFoothold, startFoothold, stockFoothold, resupplyAtFoothold, abandonFoothold} from '../foothold.js';
 import {renderLocalAdministratorPanel} from './local-administrator-ui.js';
 
 export function renderFootholdPanel({state, entity, actor, language, panel, refresh}) {
@@ -31,7 +31,18 @@ export function renderFootholdPanel({state, entity, actor, language, panel, refr
     const shipment = [4,3,2,1].map(food => footholdShipmentQuote(state, entity.id, actor, food)).find(quote => quote.ok) || footholdShipmentQuote(state, entity.id, actor, 4), stock = document.createElement('button'); stock.id = 'foothold-stock'; stock.textContent = shipment.ok ? (zh ? `发运${shipment.food}粮食 · ${shipment.route.treasury}国库 / ${shipment.route.months}个月` : `Dispatch ${shipment.food} food · ${shipment.route.treasury} treasury / ${shipment.route.months} months`) : (zh ? '当前无法发运粮食' : 'Food shipment unavailable'); stock.disabled = !shipment.ok; stock.onclick = () => { if (stockFoothold(state, entity.id, actor, shipment.food).ok) refresh(); }; section.append(stock);
     if (!shipment.ok) { const reason = document.createElement('p'); reason.textContent = ({route_cut: zh ? '运输线路已中断。' : 'Transport route is cut.', capacity: zh ? '仓库容量已由现有和途中货物占满。' : 'Stored and in-transit food fill the depot.', resources: zh ? '粮食或运输国库不足。' : 'Not enough food or treasury for transport.'})[shipment.reason] || ''; section.append(reason); }
     const armies = state.armies.filter(army => army.owner === actor && army.region === entity.theater && army.men > 0 && !army.move);
-    if (armies.length) { const select = document.createElement('select'); select.setAttribute('aria-label', zh ? '据点补给军队' : 'Army to rest at foothold'); for (const army of armies) { const option = document.createElement('option'); option.value = army.id; option.textContent = army.name[zh ? 1 : 0]; select.append(option); } const rest = document.createElement('button'); rest.id = 'foothold-rest'; rest.textContent = zh ? '消耗2储粮休整军队' : 'Rest army using 2 stored food'; rest.disabled = own.stockFood < 2; rest.onclick = () => { if (resupplyAtFoothold(state, entity.id, select.value, actor).ok) refresh(); }; section.append(select, rest); }
+    if (armies.length) {
+      const select = document.createElement('select'); select.setAttribute('aria-label', zh ? '据点补给军队' : 'Army to supply at foothold');
+      for (const army of armies) { const option = document.createElement('option'); option.value = army.id; option.textContent = army.name[zh ? 1 : 0]; select.append(option); }
+      const rest = document.createElement('button'); rest.id = 'foothold-rest'; rest.textContent = zh ? '消耗2储粮休整军队' : 'Rest army using 2 stored food'; rest.disabled = own.stockFood < 2;
+      rest.onclick = () => { if (resupplyAtFoothold(state, entity.id, select.value, actor).ok) refresh(); };
+      const loadAmount = document.createElement('select'); loadAmount.id = 'foothold-load-amount'; loadAmount.setAttribute('aria-label', zh ? '装载粮食数量' : 'Food to load');
+      const load = document.createElement('button'); load.id = 'foothold-load';
+      const updateLoad = () => { const amount = footholdRationLoadQuote(state, entity.id, select.value, actor).max || 0; loadAmount.replaceChildren(); for (let food = 1; food <= amount; food++) { const option = document.createElement('option'); option.value = String(food); option.textContent = String(food); loadAmount.append(option); } if (amount) loadAmount.value = String(amount); loadAmount.disabled = !amount; load.disabled = !amount; load.textContent = zh ? '从据点装载粮食' : 'Load food for expedition'; };
+      select.onchange = updateLoad;
+      load.onclick = () => { if (loadArmyAtFoothold(state, entity.id, select.value, Number(loadAmount.value), actor).ok) refresh(); };
+      updateLoad(); section.append(select, rest, loadAmount, load);
+    }
   }
   if (own) {
     const abandon = document.createElement('button'); abandon.id = 'foothold-abandon'; abandon.textContent = zh ? '撤弃据点（不返还资源）' : 'ABANDON FOOTHOLD · NO REFUND';

@@ -64,6 +64,43 @@ function ensureHouseholdOfficers(s,entry,site){
 }
 
 const COMMUNITY_NAMES=[['East-field Hamlet','东田里'],['Riverbank Hamlet','河滨里'],['Market-road Hamlet','市道里'],['South-field Hamlet','南田里'],['Hill-foot Hamlet','山麓里']];
+const satelliteBands={travel:[0,0],beginner:[0,0],standard:[0,1],hard:[1,2],expert:[2,2]};
+export function princelyCommunities(entry){
+ return [entry?.dependentCommunity,entry?.dependentOutpost,...(Array.isArray(entry?.dependentSatellites)?entry.dependentSatellites:[])].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));
+}
+function satelliteCount(s,region){
+ const [low,high]=satelliteBands[s.difficulty]||satelliteBands.standard;
+ return low+Math.floor(roll({seed:s.seed,year:0,month:1},`princely-community:${region}:count`)*(high-low+1));
+}
+function ensureSatellites(s,entry,site,created=false){
+ if(created&&s.princelyCommunityVersion===1)entry.dependentSatellites=Array.from({length:satelliteCount(s,site.id)},()=>({}));
+ if(!Array.isArray(entry.dependentSatellites))return;
+ entry.dependentSatellites=entry.dependentSatellites.slice(0,2);
+ const names=new Set([entry.dependentCommunity.name[0],entry.dependentOutpost.name[0]]);
+ entry.dependentSatellites=entry.dependentSatellites.map((value,index)=>{
+  const suffix=`:satellite-${index+1}`,id=`royal-community:${site.id}${suffix}`;
+  const seeded=key=>roll({seed:s.seed,year:0,month:1},`princely-community:${site.id}${suffix}:${key}`);
+  const choices=COMMUNITY_NAMES.filter(name=>!names.has(name[0]));
+  const chosen=choices[Math.floor(seeded('name')*choices.length)%choices.length];names.add(chosen[0]);
+  const initial={population:Math.min(850,Math.max(350,Math.round(site.pop*12+seeded('pop')*180))),foodStock:3+Math.floor(seeded('food')*6),satisfaction:50+Math.floor(seeded('satisfaction')*21),security:45+Math.floor(seeded('security')*26)};
+  const community=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+  community.id=id;community.parentRegion=site.id;community.affiliation='han';community.name=chosen;community.record='fictional';
+  community.population=Math.min(850,Math.max(350,Number.isFinite(community.population)?Math.round(community.population):initial.population));
+  community.foodStock=Math.min(12,Math.max(0,Number.isFinite(community.foodStock)?Math.round(community.foodStock):initial.foodStock));
+  community.satisfaction=clamp(Number.isFinite(community.satisfaction)?Math.round(community.satisfaction):initial.satisfaction);
+  community.security=clamp(Number.isFinite(community.security)?Math.round(community.security):initial.security);
+  community.watchPost=community.watchPost===true;
+  community.irrigation=community.irrigation===true;
+  const work=community.irrigationWork;
+  community.irrigationWork=!community.irrigation&&validDate(s,work?.started)&&validDate(s,work?.lastProgress)&&monthNumber(work.lastProgress)>=monthNumber(work.started)&&Number.isInteger(work.remaining)&&work.remaining>=1&&work.remaining<=2?{started:{year:work.started.year,month:work.started.month},lastProgress:{year:work.lastProgress.year,month:work.lastProgress.month},remaining:work.remaining}:null;
+  community.poorHarvestMonths=Math.min(12,Math.max(0,Number.isFinite(community.poorHarvestMonths)?Math.round(community.poorHarvestMonths):0));
+  const pending=community.pendingPetition;
+  community.pendingPetition=['watch','food','irrigation'].includes(pending?.kind)&&(pending.kind!=='watch'||!community.watchPost)&&(pending.kind!=='irrigation'||!community.irrigation&&!community.irrigationWork)&&validDate(s,pending.requested)?{kind:pending.kind,requested:{year:pending.requested.year,month:pending.requested.month}}:null;
+  const decided=community.lastPetitionDecision;
+  community.lastPetitionDecision=['fund','decline'].includes(decided?.decision)&&validDate(s,decided)?{year:decided.year,month:decided.month,decision:decided.decision,...(['watch','food','irrigation'].includes(decided.kind)?{kind:decided.kind}:{})}:null;
+  return community;
+ });
+}
 function ensureDependentCommunity(s,entry,site,outer=false){
  const suffix=outer?':outer':'',field=outer?'dependentOutpost':'dependentCommunity';
  const seeded=key=>roll({seed:s.seed,year:0,month:1},`princely-community:${site.id}${suffix}:${key}`);
@@ -87,13 +124,38 @@ function ensureDependentCommunity(s,entry,site,outer=false){
  return community;
 }
 
+function ensureVillageElder(s,community,site){
+ // Legacy saves retain their existing village economy and personnel roster.
+ if(s.princelyCommunityVersion!==1)return;
+ let serial=Number.isSafeInteger(community.elderSerial)?Math.min(10000,Math.max(0,community.elderSerial)):0;
+ const elderId=n=>`royal-elder:${community.id}:${n}`;
+ const current=s.persons[elderId(serial)];
+ if(current?.alive&&current.record==='fictional'&&current.faction==='han'&&current.role==='village_elder'&&current.villageId===community.id&&current.homeland===site.id){
+  const [surname,,name]=householdName(s,current.id);
+  current.name=name;current.surname=surname[0];current.birthSurname=surname[0];
+  current.competence=clamp(Number.isFinite(current.competence)?Math.round(current.competence):55);
+  current.loyalty=clamp(Number.isFinite(current.loyalty)?Math.round(current.loyalty):60);
+  community.elderSerial=serial;community.elderId=current.id;ensureHanPortraitSeed(current);return;
+ }
+ if(current||community.elderId||s.genealogy?.[elderId(serial)])serial++;
+ while(serial<10000&&(s.persons[elderId(serial)]||s.genealogy?.[elderId(serial)]))serial++;
+ if(serial>=10000){community.elderId=null;return}
+ const id=elderId(serial),seeded=key=>roll({seed:s.seed,year:0,month:1},`${id}:${key}`);
+ const [surname,,name]=householdName(s,id),sex=seeded('sex')<0.35?'f':'m';
+ const birth=s.year-35-Math.floor(seeded('age')*26);
+ const person={id,name,surname:surname[0],birthSurname:surname[0],sex,birth,death:null,alive:true,record:'fictional',culture:['Han Chinese','汉'],faction:'han',role:'village_elder',profession:'village elder',title:['Village elder','村社耆老'],villageId:community.id,homeland:site.id,location:site.id,competence:45+Math.floor(seeded('competence')*36),loyalty:45+Math.floor(seeded('loyalty')*36),ambition:20+Math.floor(seeded('ambition')*31),spouse:[],career:[{year:s.year,month:s.month,kind:'village_service',region:site.id,village:community.id}]};
+ if(!recordBirth(s,{id,birthSurname:person.birthSurname,birth,sex}).ok){community.elderId=null;return}
+ s.persons[id]=person;ensureHanPortraitSeed(person);
+ community.elderSerial=serial;community.elderId=id;
+}
+
 export function ensurePrincelyKingdoms(s){
  s.princelyKingdoms||={};
  for(const entry of Object.values(s.princelyKingdoms)){
   const site=s.regions.find(region=>region.id===entry.region);
   if(!site||site.kind!=='kingdom'||site.owner!=='han'){
    entry.pendingSuccession=null;
-   for(const community of [entry.dependentCommunity,entry.dependentOutpost])if(community)community.pendingPetition=null;
+   for(const community of princelyCommunities(entry))community.pendingPetition=null;
   }
   else if(entry.pendingSuccession){const date=entry.pendingSuccession.requested;
    if(!date||!Number.isInteger(date.year)||!Number.isInteger(date.month)||date.month<1||date.month>12||monthNumber(s)<date.year*12+date.month)entry.pendingSuccession=null;
@@ -104,7 +166,7 @@ export function ensurePrincelyKingdoms(s){
  }
  for(const site of s.regions.filter(region=>region.kind==='kingdom'&&region.owner==='han')){
   const known=courtPrince(s,site.id),entry=s.princelyKingdoms[site.id];
-  if(!entry){const created={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,recorded:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};s.princelyKingdoms[site.id]=created;ensureHouseholdFactions(s,created);ensureHouseholdOfficers(s,created,site);ensureDependentCommunity(s,created,site);ensureDependentCommunity(s,created,site,true);continue}
+  if(!entry){const created={region:site.id,princeId:known,imperialCourt:'han',householdTreasury:0,loyalty:known?clamp(s.persons[known].loyalty??site.loyalty):null,recorded:{year:s.year,month:s.month},militaryCommand:'imperial',foreignRelations:'imperial'};s.princelyKingdoms[site.id]=created;ensureHouseholdFactions(s,created);ensureHouseholdOfficers(s,created,site);ensureDependentCommunity(s,created,site);ensureDependentCommunity(s,created,site,true);ensureSatellites(s,created,site,true);for(const village of princelyCommunities(created))ensureVillageElder(s,village,site);continue}
   if(entry.princeId&&!eligiblePrince(s,entry.princeId,site.id)){entry.previousPrinceId=entry.princeId;entry.princeId=null;entry.vacantSince||={year:s.year,month:s.month}}
   entry.princeId=entry.princeId||known;
   entry.imperialCourt='han';entry.militaryCommand='imperial';entry.foreignRelations='imperial';
@@ -114,6 +176,8 @@ export function ensurePrincelyKingdoms(s){
   ensureHouseholdOfficers(s,entry,site);
   ensureDependentCommunity(s,entry,site);
   ensureDependentCommunity(s,entry,site,true);
+  ensureSatellites(s,entry,site);
+  for(const village of princelyCommunities(entry))ensureVillageElder(s,village,site);
  }
  return s.princelyKingdoms;
 }
@@ -137,34 +201,42 @@ export function advancePrincelyKingdoms(s){
     }else log(s,['The succession petition for %REGION% lapses; the throne remains vacant.','%REGION%的请封未成，王位继续空缺。'],{region:site.id,kind:'court'});
    }
   }
-  for(const outer of [false,true]){
-   const community=ensureDependentCommunity(s,entry,site,outer),need=community.population>=800?2:1;
+  for(const [index,community] of princelyCommunities(entry).entries()){
+   const outer=index>0,need=community.population>=800?2:1;
+   if(index>1&&community.irrigationWork&&!site.siege&&monthNumber(s)>monthNumber(community.irrigationWork.lastProgress)){
+    community.irrigationWork.lastProgress={year:s.year,month:s.month};
+    community.irrigationWork.remaining--;
+    if(community.irrigationWork.remaining===0){community.irrigationWork=null;community.irrigation=true;community.poorHarvestMonths=0;if(s.player==='han')log(s,['Irrigation channels in %REGION% are complete and now support local harvests.','%REGION%的灌溉沟渠竣工，开始改善当地收成。'],{region:site.id,kind:'court'})}
+   }
    community.security=clamp(community.security+(site.siege?-3:site.unrest>30?-1:site.loyalty>70?1:0)+(community.watchPost?1:0));
    // Each village retains its own subsistence; the imperial taxable share is
    // settled separately by economy() and cannot withdraw this food.
-   const harvest=Math.max(0,Math.max(1,Math.min(3,Math.floor(site.grain/(outer?4:3))))-(community.security<30?1:0));
+   const elder=s.persons[community.elderId];
+   const harvest=Math.max(0,Math.min(3,Math.max(1,Math.floor(site.grain/(outer?4:3)))+(index>1&&elder?.alive&&elder.competence>=70?1:0)+(index>1&&community.irrigation?1:0))-(community.security<30?1:0));
    community.foodStock=Math.min(12,community.foodStock+harvest);
    const eaten=Math.min(need,community.foodStock);community.foodStock-=eaten;
    community.lastBalance={year:s.year,month:s.month,harvest,eaten,need};
+   if(index>1)community.poorHarvestMonths=community.irrigation||harvest>need?0:Math.min(12,community.poorHarvestMonths+1);
    if(eaten<need){community.satisfaction=clamp(community.satisfaction-3);site.loyalty=clamp(site.loyalty-1)}
    else if(community.foodStock>=3)community.satisfaction=clamp(community.satisfaction+1);
    if(community.security<30)community.satisfaction=clamp(community.satisfaction-1);
+   if(elder?.alive)elder.loyalty=clamp(elder.loyalty+(community.satisfaction>=75?1:community.satisfaction<35?-1:0));
    const petitionReady=!community.pendingPetition&&(!community.lastPetitionDecision||monthNumber(s)-community.lastPetitionDecision.year*12-community.lastPetitionDecision.month>=12);
-   if(petitionReady&&(eaten<need||!community.watchPost&&community.security<=50)){
-    const kind=eaten<need?'food':'watch';
+   if(petitionReady&&(eaten<need||!community.watchPost&&community.security<=50||index>1&&!community.irrigation&&!community.irrigationWork&&community.poorHarvestMonths>=3)){
+    const kind=eaten<need?'food':!community.watchPost&&community.security<=50?'watch':'irrigation';
     community.pendingPetition={kind,requested:{year:s.year,month:s.month}};
-    if(s.player==='han')log(s,kind==='food'?['Hungry village elders in %REGION% petition the Han court for grain relief.','%REGION%村社缺粮，耆老奏请汉廷赈粮。']:['Village elders in %REGION% petition the Han court for a watch post.','%REGION%村社耆老奏请汉廷设置守望设施。'],{region:site.id,kind:'court'});
+    if(s.player==='han')log(s,kind==='food'?['Hungry village elders in %REGION% petition the Han court for grain relief.','%REGION%村社缺粮，耆老奏请汉廷赈粮。']:kind==='watch'?['Village elders in %REGION% petition the Han court for a watch post.','%REGION%村社耆老奏请汉廷设置守望设施。']:['Village elders in %REGION% petition the Han court to build irrigation channels.','%REGION%村社耆老奏请汉廷修建灌溉沟渠。'],{region:site.id,kind:'court'});
    }
   }
   if(s.player!=='han'){
-   const request=[entry.dependentCommunity,entry.dependentOutpost].find(community=>community.pendingPetition?.kind==='food')||[entry.dependentCommunity,entry.dependentOutpost].find(community=>community.pendingPetition?.kind==='watch'&&community.security<=45);
+   const request=princelyCommunities(entry).find(community=>community.pendingPetition?.kind==='food')||princelyCommunities(entry).find(community=>community.pendingPetition?.kind==='watch'&&community.security<=45)||princelyCommunities(entry).find(community=>community.pendingPetition?.kind==='irrigation'&&community.poorHarvestMonths>=3);
    if(request)applyCommunityPetition(s,site.id,request.id,'fund');
   }
   if(!entry.princeId)continue;
   const grant=Math.min(2,Math.max(0,Math.round(site.tax*(0.4+site.loyalty/150)*0.12)));
   if(grant>0&&s.factions.han.treasury>=grant){s.factions.han.treasury-=grant;entry.householdTreasury+=grant}
   if(s.player!=='han'){
-   const hungry=[entry.dependentCommunity,entry.dependentOutpost].find(community=>community.foodStock<(community.population>=800?2:1));
+   const hungry=princelyCommunities(entry).find(community=>community.foodStock<(community.population>=800?2:1));
    if(hungry)applyCommunityProvision(s,site.id,hungry.id);
   }
   // Royal loyalty responds to the health of its own fief, independently of
@@ -203,7 +275,7 @@ function applyCommunityProvision(s,regionId,communityId){
  if(s.finalized)return {ok:false,reason:'authority'};
  const entry=princelyKingdom(s,regionId),site=s.regions.find(region=>region.id===regionId);
  if(!entry?.princeId||!s.persons[entry.princeId]?.alive)return {ok:false,reason:'vacant'};
- const community=communityId===`royal-community:${regionId}:outer`?ensureDependentCommunity(s,entry,site,true):communityId==null||communityId===`royal-community:${regionId}`?ensureDependentCommunity(s,entry,site):null;
+ const community=princelyCommunities(entry).find(item=>item.id===(communityId||`royal-community:${regionId}`));
  if(!community)return {ok:false,reason:'community'};
  if(entry.lastCommunityProvision&&monthNumber(s)-entry.lastCommunityProvision.year*12-entry.lastCommunityProvision.month<3)return {ok:false,reason:'recent'};
  if(community.foodStock>10)return {ok:false,reason:'capacity'};
@@ -223,8 +295,8 @@ function applyCommunityPetition(s,regionId,communityId,decision){
  if(s.finalized)return {ok:false,reason:'authority'};
  const entry=princelyKingdom(s,regionId),site=s.regions.find(region=>region.id===regionId);
  if(!entry)return {ok:false,reason:'kingdom'};
- const community=[entry.dependentCommunity,entry.dependentOutpost].find(item=>item?.id===communityId);
- if(!community?.pendingPetition||!['watch','food'].includes(community.pendingPetition.kind))return {ok:false,reason:'petition'};
+ const community=princelyCommunities(entry).find(item=>item.id===communityId);
+ if(!community?.pendingPetition||!['watch','food','irrigation'].includes(community.pendingPetition.kind)||community.pendingPetition.kind==='irrigation'&&!entry.dependentSatellites?.includes(community))return {ok:false,reason:'petition'};
  if(!['fund','decline'].includes(decision))return {ok:false,reason:'decision'};
  const kind=community.pendingPetition.kind;
  if(decision==='fund'){
@@ -234,14 +306,19 @@ function applyCommunityPetition(s,regionId,communityId,decision){
    if(s.factions.han.treasury<4)return {ok:false,reason:'treasury'};
    if(s.factions.han.grain<2)return {ok:false,reason:'grain'};
    s.factions.han.treasury-=4;s.factions.han.grain-=2;community.foodStock+=2;community.satisfaction=clamp(community.satisfaction+5);site.loyalty=clamp(site.loyalty+1);
+  }else if(kind==='irrigation'){
+   if(community.irrigation||community.irrigationWork)return {ok:false,reason:'already_built'};
+   if(s.factions.han.treasury<10)return {ok:false,reason:'treasury'};
+   if(s.factions.han.grain<2)return {ok:false,reason:'grain'};
+   s.factions.han.treasury-=10;s.factions.han.grain-=2;community.irrigationWork={started:{year:s.year,month:s.month},lastProgress:{year:s.year,month:s.month},remaining:2};community.satisfaction=clamp(community.satisfaction+3);site.loyalty=clamp(site.loyalty+1);
   }else{
    if(s.factions.han.treasury<8)return {ok:false,reason:'treasury'};
    s.factions.han.treasury-=8;community.watchPost=true;community.security=clamp(community.security+12);community.satisfaction=clamp(community.satisfaction+3);site.loyalty=clamp(site.loyalty+1);
   }
  }else{community.satisfaction=clamp(community.satisfaction-(kind==='food'?4:3));if(kind==='food')site.loyalty=clamp(site.loyalty-1)}
  community.pendingPetition=null;community.lastPetitionDecision={year:s.year,month:s.month,decision,kind};
- if(s.player==='han')log(s,kind==='food'?(decision==='fund'?['The Han court sends two grain batches from its own stores to a hungry village in %REGION%.','汉廷从实有粮仓拨两批粮，赈济%REGION%的缺粮村社。']:['The Han court declines a grain-relief petition in %REGION%.','汉廷驳回%REGION%村社的赈粮奏请。']):(decision==='fund'?['The Han court funds a local watch post in %REGION% from its treasury.','汉廷拨国库为%REGION%村社设置守望设施。']:['The Han court declines a village watch-post petition in %REGION%.','汉廷驳回%REGION%村社守望设施奏请。']),{region:regionId,kind:'court'});
- return {ok:true,decision,kind,cost:decision==='fund'?(kind==='food'?4:8):0,grainCost:decision==='fund'&&kind==='food'?2:0,communityId};
+ if(s.player==='han')log(s,kind==='food'?(decision==='fund'?['The Han court sends two grain batches from its own stores to a hungry village in %REGION%.','汉廷从实有粮仓拨两批粮，赈济%REGION%的缺粮村社。']:['The Han court declines a grain-relief petition in %REGION%.','汉廷驳回%REGION%村社的赈粮奏请。']):kind==='irrigation'?(decision==='fund'?['The Han court starts two months of irrigation work in %REGION% using its real treasury and grain.','汉廷动用实有国库与粮食，在%REGION%启动为期两个月的灌溉工程。']:['The Han court declines an irrigation petition in %REGION%.','汉廷驳回%REGION%村社的灌溉奏请。']):(decision==='fund'?['The Han court funds a local watch post in %REGION% from its treasury.','汉廷拨国库为%REGION%村社设置守望设施。']:['The Han court declines a village watch-post petition in %REGION%.','汉廷驳回%REGION%村社守望设施奏请。']),{region:regionId,kind:'court'});
+ return {ok:true,decision,kind,cost:decision==='fund'?(kind==='food'?4:kind==='irrigation'?10:8):0,grainCost:decision==='fund'&&['food','irrigation'].includes(kind)?2:0,communityId};
 }
 
 export function respondPrincelyCommunityPetition(s,regionId,communityId,decision){

@@ -41,19 +41,40 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/Aegean Civic League/);
  assert.match(await page.locator('#map-mode-details').innerText(),/文化共同体/);
  assert.match(await page.locator('#map-mode-details').innerText(),/公库/);
+ await page.locator('#map-mode-details summary').filter({hasText:'同盟章程与成员账目'}).click();
+ const charterPanel=await page.locator('#map-mode-details').innerText();
+ for(const fact of ['创始政权','共同目标','入盟条件','交流义务','成员缴费与欠费','近期分歧'])assert.match(charterPanel,new RegExp(fact));
  await page.locator('#save').click();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.culturalLeagues[0].exchanges.length,1);
  assert.equal(saved.world.culturalLeagues[0].parties.length,3);
+ await page.locator('#map-mode-details select[id^="cultural-dues-"]').selectOption('2');
+ await page.locator('#map-mode-details [data-cultural-motion][data-motion-kind="dues"]').click();
+ await page.locator('#save').click();
+ const duesVote=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(duesVote.world.culturalLeagues[0].charter.dues,1);
+ assert.equal(duesVote.world.culturalLeagueMotions.at(-1).dues,2);
+ await page.evaluate(async()=>{
+  const politics=await import('/cultural-league-politics.js'),core=await import('/cultural-leagues.js'),s=JSON.parse(localStorage.getItem('spqr-save-1'));
+  for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueMotions(s)}
+  if(s.world.culturalLeagueMotions.at(-1).status!=='passed'||s.world.culturalLeagues[0].charter.dues!==2)throw Error('Dues amendment did not pass');
+  s.month=12;const before=s.factions.egypt.treasury;core.advanceCulturalLeagues(s);
+  if(s.factions.egypt.treasury!==before-2)throw Error('New dues were not collected');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+ });
+ await page.reload();await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
+ assert.match(await page.locator('#map-mode-details').innerText(),/当前每季每国会费 · 2/);
+ await page.locator('#save').click();
  await page.locator('#map-mode-details [data-cultural-motion][data-motion-kind="admission"]').click();
  assert.match(await page.locator('#map-mode-details').innerText(),/待表决/);
  await page.locator('#save').click();
  const ballot=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
- assert.equal(ballot.world.culturalLeagueMotions[0].status,'voting');
+ assert.equal(ballot.world.culturalLeagueMotions.at(-1).status,'voting');
  await page.evaluate(async()=>{
   const politics=await import('/cultural-league-politics.js'),s=JSON.parse(localStorage.getItem('spqr-save-1'));
   for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueMotions(s)}
-  if(s.world.culturalLeagueMotions[0].status!=='passed'||s.world.culturalLeagueAdmissions.length!==1)throw Error('Admission vote did not pass');
+  if(s.world.culturalLeagueMotions.at(-1).status!=='passed'||s.world.culturalLeagueAdmissions.length!==1)throw Error('Admission vote did not pass');
   for(let i=0;i<4;i++){if(++s.month>12){s.month=1;s.year++}politics.advanceCulturalLeagueAdmissions(s,()=>.5)}
   if(!s.world.culturalLeagues[0].parties.includes('senate'))throw Error('Member did not join after courier reply');
   for(const member of ['galatia','bosporus'])s.relations[['senate',member].sort().join(':')]=-80;
@@ -132,6 +153,30 @@ try{
  assert.equal(charter.world.culturalLeagueOffers[0].playerDecision,'accepted');
  assert.equal(charter.world.culturalLeagues.length,0);
  assert.equal(charter.mail.messages.find(m=>m.id===charter.world.culturalLeagueOffers[0].mailId).responses[0].choice,'accept_cultural_league');
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),core=await import('/cultural-leagues.js');
+  const s=newGame('egypt');
+  s.world.diplomaticKnowledge.galatia||={};
+  for(const id of ['egypt','bosporus']){
+   s.world.diplomaticKnowledge.galatia[`contact:${id}`]={id:`contact:${id}`,kind:'agreement',status:'active',parties:['galatia',id],year:s.year,month:s.month};
+   s.relations[['galatia',id].sort().join(':')]=80;
+  }
+  for(const id of ['egypt','bosporus','galatia'])s.relations[[id,'senate'].sort().join(':')]=80;
+  if(!core.proposeCulturalLeague(s,'galatia',['egypt','bosporus'],'greek',{autoplayPlayer:true}).ok)throw Error('Cannot prepare cultural succession league');
+  for(let i=0;i<4;i++){s.month++;core.advanceCulturalLeagueOffers(s,()=>.5,{autoplayPlayer:true})}
+  const c=s.world.culturalLeagues[0];
+  if(!core.admitCulturalLeagueMember(s,c.id,'senate').ok||!core.leaveCulturalLeague(s,c.id,'galatia').ok||c.leader!=='egypt'||!c.actingLeader)throw Error('Cultural founder withdrawal did not appoint a member as acting coordinator');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});await page.locator('[data-tab="government"]').click();
+ const successionCouncil=page.locator('.rule-block').filter({hasText:'临时召集者'}).last();
+ assert.match(await successionCouncil.innerText(),/临时召集者.*埃及.*等待成员过半表决确认/s);
+ const mandate=successionCouncil.locator('[data-cultural-motion][data-motion-kind="leadership"]');
+ assert.equal(await mandate.isDisabled(),false);assert.match(await mandate.innerText(),/请求正式任命/);
+ await mandate.click();await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const successionSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(successionSave.world.culturalLeagues[0].actingLeader,true);
+ assert.equal(successionSave.world.culturalLeagueMotions.at(-1).sponsor,'egypt');
  assert.equal(errors.length,0,errors.join('\n'));
- console.log('Cultural league: campaign invitation, save, formation, dues, council admission and expulsion, map, withdrawal, Government answer and two-step mailbox reply passed');
+ console.log('Cultural league: charter, dues, admission, expulsion, map, mailbox and a founder-withdrawal acting coordinator with a player mandate ballot passed in the browser');
 }finally{await browser.close()}
