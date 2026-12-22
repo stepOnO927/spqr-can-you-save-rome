@@ -42,7 +42,12 @@ export function panorama(s,battle=null){
  ${many(14,i=>`<circle class="lv-spark" cx="${i*43}" cy="${160+i%5*4}" r="1.8" fill="#ffc05d" style="animation-delay:-${i*.61}s"/>`)}
  </svg>`;
 }
-function town(han,large){
+function town(han,large,capital){
+ if(capital)return `<g stroke-linejoin="round"><ellipse rx="23" ry="7" opacity=".4"/>
+ <path fill="#cca365" stroke="#57341d" d="M-19 1v-14h38V1l-20 4Z"/>
+ ${many(5,i=>`<path stroke="#ffde9b" stroke-width="3" d="M${i*7-14} -13v13"/>`)}
+ <path fill="#46271e" d="M-4 3v-10q4-7 8 0V3"/>
+ ${han?'<path fill="#295151" stroke="#d6a34d" d="M-23-11Q-9-12 0-24Q9-12 23-11ZM-15-20Q-4-23 0-31Q4-23 15-20Z"/>':'<path fill="#973e26" stroke="#ffdb8c" stroke-width="2" d="M-22-13L0-25 22-13Z"/><circle cy="-17" r="3" fill="#ebc458"/>'}</g>`;
  return `<g transform="scale(${large?1.25:.88})"><ellipse rx="17" ry="5" fill="#33281d" opacity=".5"/>
  <path fill="#e1bd80" stroke="#563824" d="M-12 -3V-12H11V-3L0 2Z"/>
  <path fill="#674632" d="M0 2V-9L11 -12V-3Z"/>
@@ -54,7 +59,7 @@ export function mapLife(s,point){
  const home=s.regions.filter(r=>r.owner===s.player);
  const towns=home.map(r=>{
   const [x,y]=point(r.id),p=s.living?.works.find(a=>a.id===r.id);
-  return `<g transform="translate(${x-18} ${y+4})">${town(s.player==='han',p&&!p.left)}
+  return `<g transform="translate(${x-18} ${y+4})">${town(s.player==='han',p&&!p.left,['roma','hanGuanzhong','cisalpine'].includes(r.id))}
   ${p?.left?`<path stroke="#513827" stroke-width="2" d="M-10 -5V-27H13M-11 -23L3 -10M11 -5V-26"/><rect x="-11" y="3" width="${23-p.left*3}" height="3" fill="#ffdf80"/>`:''}</g>`;
  }).join('');
  const actors=s.armies.filter(a=>a.owner===s.player&&a.men>0&&(a.move||a.siege)).map(a=>{

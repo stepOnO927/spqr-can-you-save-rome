@@ -1,4 +1,5 @@
-import {sharedGoods,caravanQuote,eligible,affairs,home,principal,turn,join,order,projects,laws,groups,votes,yieldQuote,salePrice} from './living.js';
+import {replay} from './field-replay.js';
+import {mandate,bargaining,sharedGoods,caravanQuote,eligible,affairs,home,principal,turn,join,order,projects,laws,groups,votes,yieldQuote,salePrice} from './living.js';
 import {names,plots,workshops} from './provinces.js';
 import {panorama} from './living-art.js';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
@@ -20,7 +21,7 @@ export function mountLiving(s,lang,api){
  const own=s.regions.filter(r=>r.owner===s.player&&plots(r.id).length);
  if(!own.length)return;
  const primary=principal(s),army=s.armies.find(a=>a.id===primary&&a.owner===s.player);
- const to=han?'hanHexi':'italiaN',march=army&&api.preview(primary,to)?.ok;
+ const to=han?'hanHexi':'italiaN',route=army&&api.preview(primary,to),march=route?.ok;
  const initial=affairs(s),battle=(s.battles||[]).find(b=>[b.attacker.owner,b.defender.owner].includes(s.player));
  const debut=!initial.jobs.length&&!initial.works.length&&!initial.opening&&s.year===-49&&s.month===1&&!s.estates?.pending?.length;
  const region=id=>esc(txt(s.regions.find(r=>r.id===id)?.name)||id);
@@ -28,16 +29,24 @@ export function mountLiving(s,lang,api){
  const head=han?T('Guard the Hexi corridor','守住河西走廊'):red?T('Cross the Rubicon?','渡过卢比孔河？'):T('Hold the road to Rome','扼守罗马门户');
  const lead=han?T('Send the capital guard west or build up supplies?','京师卫军西援，还是先屯粮？'):red?T('Legion XIII awaits your order at the river.','第十三军团在河畔等候你的命令。'):T('Caesar is close. Send Pompey north?','凯撒逼近，要让庞培北上吗？');
  const btn=(cmd,title,extra='',off=false,kind='')=>`<button type="button" class="${kind}" data-lv="${esc(cmd)}" ${off?'disabled':''}>${title}${extra?`<small>${extra}</small>`:''}</button>`;
- const marchButton=()=>btn('march',han?T('Reinforce Hexi','增援河西'):red?T('Cross the Rubicon','渡河进军'):T('Reinforce Ariminum','北上增援'),march?T('Preview','预览军令')+' · '+army.men:T('Not available','当前不可行'),!march,'lv-primary');
+ const marchButton=()=>btn('march',han?T('Reinforce Hexi','增援河西'):red?T('Cross the Rubicon','渡河进军'):T('Reinforce Ariminum','北上增援'),march?route.months+T(' mo',' 月')+' · '+T('rations ','口粮 ')+route.provisionCost:T('Not available','当前不可行'),!march,'lv-primary');
  const card=document.createElement('section');card.className='lv-card';
  const recent=initial.news.find(a=>a.at===turn(s)),armyOnRoad=s.armies.find(a=>a.owner===s.player&&a.move);
  const latestBattle=battle?.month===s.month&&battle?.year===s.year;
  const message=latestBattle?T('Battle at ','战斗 · ')+region(battle.region):initial.issue?initial.issue.pirates?T('Pirates offshore','海盗来袭'):T('Smuggling exposed','发现走私'):initial.deal?country(initial.deal.actor)+T(' sent an offer','派来使团'):armyOnRoad?region(armyOnRoad.move.to)+' · '+armyOnRoad.move.remaining+T(' mo',' 个月'):recent?esc(zh?recent.zh:recent.en):T('Manage your realm','经营领土');
+ const term=mandate(s),elapsed=turn(s)-initial.start;
  const headline=debut?head:message;
+ const target=han?'hanHexi':red?'italiaN':'roma';
+ const goal=!s.living?T('Start goals','开启挑战'):term?term.m?term.m.done?T('Mandate fulfilled','新政达成'):term.m.progress+'/'+term.goal[term.m.i]+T(' · months left ',' · 剩余月数 ')+term.left:T('Choose a mandate','定下半年目标'):T('Year I','首年')+' · '+(initial.achieved?.length||0)+'/3';
+ const urgent=initial.issue||initial.deal;
+ const [cmd,hint]=latestBattle?['war',T('Review battle','战斗回放')]:urgent?['bulletin',T('Reply now','处理要闻')]:f.food<18?['mill',T('Provision troops','加工补给')]:term&&!term.m?['bulletin',T('Pledge','立誓')]:elapsed<3?['site:'+target,T('Front','前线')+' · '+region(target)]:initial.factions.some(n=>n<30)?['council',T('Dissent','派系抵制')]:Object.values(initial.stock).some(n=>n>0)?['mill',T('Sell goods','出售库存')]:['field',T('Send workers','派遣工队')];
+ const changes=initial.change?`<div class="lv-change">${initial.change.map((n,i)=>`<span class="${n<0?'down':''}">${txt(units[['treasury','food','manpower'][i]])} ${signed(n)}</span>`).join('')}</div>`:'';
+ const stakes=han?T('Hexi must hold until month 3. The guard needs eight months.','第三个月核算河西。援军八个月才到，先靠守军。'):T('Hold ','第三个月守住')+region(target)+T(' in month 3.','。');
  const full=debut&&!folded.has(s);
  card.innerHTML=`<div class="lv-large ${full?'lv-first':''}">${full?panorama(s):''}
  <div class="lv-line"><button data-lv="open">${headline}</button>${full?btn('fold','−'):''}</div>
- ${full?`<p>${lead}</p><div class="lv-actions">${marchButton()}${btn('open',T('More paths','其他路线'),T('Talk · build','谈判 · 建设'))}</div>`:''}
+ ${full?`<p>${stakes}</p><div class="lv-actions">${marchButton()}${btn('open',T('More paths','其他路线'),T('Talk · build','谈判 · 建设'))}</div>`:''}
+ ${!debut?`${changes}<div class="lv-actions">${btn('bulletin',goal)}${btn(cmd,hint+' ›','','','lv-primary')}</div>`:''}
  <div class="lv-links">${btn('field',T('Gather','采集'))}${btn('works',T('Build','建设'))}${btn('council',T('Council','议政'))}${btn('bulletin',T('News','要闻'))}</div></div>
  <button class="lv-compact" data-lv="open">${headline} ›</button>`;
  document.querySelector('.map-wrap').append(card);
@@ -45,7 +54,7 @@ export function mountLiving(s,lang,api){
  let good=plots(district)[0].good,wage=2,page='open',dialog=null,feedback='';
  const tab=id=>btn(id,txt(labels[id]),'',false,page===id?'current':'');
  function opening(w){
-  return `${panorama(s)}<h2>${head}</h2><p>${lead}</p><div class="lv-grid">
+  return `${panorama(s)}<h2>${head}</h2><p>${lead} ${stakes} ${T("Reward","奖励")} +8 ¤</p><div class="lv-grid">
   ${marchButton()}
   ${btn('supply',T('Buy provisions','整备粮仓'),T('−9 gold · +14 food','国库 −9 · 粮食 +14'),f.treasury<9)}
   ${btn('rally',han?T('Summon the court','召集朝议'):T('Address the people','广场演说'),T('−6 gold · legitimacy +5 · nobles −6','国库 −6 · 合法性 +5 · 贵族 −6'),f.treasury<6)}
@@ -93,8 +102,8 @@ export function mountLiving(s,lang,api){
     const reward=' +'+p[7]+' '+txt(units[p[6]])+T('/mo','/月');
     return a?btn('site:'+a.id,txt(p)+' · '+region(a.id),a.halted?T('Suspended','停摆'):a.left?('◆'.repeat(p[3]-a.left)+'◇'.repeat(a.left)+' '+a.left+T(' mo',' 月')):reward):btn('build:'+i,txt(p)+' · '+price+' ¤',p[3]+T(' mo · ',' 月 · ')+txt(names[p[4]])+' × '+p[5]+' →'+reward,w.works.some(x=>x.id===district)||f.treasury<price)
    }).join('')}</div>
-   <h3>${T('Appoint a supervisor · 8 gold','任命工程监工 · 8 金')}</h3><p>${T('Extra progress every other month · nobles +7, citizens −3','每隔一个月加快 1 期 · 贵族 +7，自由民 −3')}</p>
-   ${Object.entries(s.world.characters).filter(([id,c])=>c.alive&&c.faction===s.player&&!c.missing&&CHARACTER_CATALOG[id]).slice(0,6).map(([id,c])=>btn('patron:'+id,esc(txt(CHARACTER_CATALOG[id].name)),T('Family appointments ','家族任命 ')+(w.houses[c.familyId||id]||0),w.patron===id||f.treasury<8||w.appointed===turn(s))).join('')}`;
+   <h3>${T('Appoint a supervisor · 8 gold','任命工程监工 · 8 金')}</h3><p>${T('Extra progress every other month · nobles +7, repeat appointments cost support','每隔一个月加快 1 期 · 贵族 +7，同族连任损失更多民心')}</p>
+   ${Object.entries(s.world.characters).filter(([id,c])=>c.alive&&c.faction===s.player&&!c.missing&&CHARACTER_CATALOG[id]).slice(0,6).map(([id,c])=>btn('patron:'+id,esc(txt(CHARACTER_CATALOG[id].name)),esc(txt(CHARACTER_CATALOG[id].role))+' · '+(w.patron===id?T('Serving','在任'):T('Citizens −','自由民 −')+Math.min(9,3+3*(w.houses[c.familyId||id]||0))),w.patron===id||f.treasury<8||w.appointed===turn(s))).join('')}`;
  }
  function council(w){
   return `<h3>${han?T('Imperial court','汉廷'):T('Republican blocs','共和派系')} · ${T('51% support needed','支持率需达 51%')}</h3><div class="lv-opinion">${groups.map((g,i)=>`<div>${txt(g)} ${w.factions[i]}<meter min="0" max="100" low="30" high="60" optimum="85" value="${w.factions[i]}"></meter></div>`).join('')}</div>
@@ -106,12 +115,22 @@ export function mountLiving(s,lang,api){
  }
  function bulletin(w){
   const d=w.deal,b=w.issue;
-  const target=han?'hanHexi':red?'italiaN':'roma';
-  return `<article><h3>${T('First year · milestones','首年挑战')} · ${w.achieved?.length||0}/3</h3><div class="lv-line">${[['front',T('Hold ','守住')+region(target)],['trade',T('Earn 36 gold','贸易收入 36 金')],['works',T('Finish construction','完成一项工程')]].map(([key,title])=>btn(key==='front'?'site:'+target:key==='trade'?'mill':'works',(w.achieved?.includes(key)?'✓ ':'◇ ')+title,key==='trade'?Math.min(w.trade,36)+'/36':key==='front'?T('Month 3','第三个月核算'):T('By month 12','十二个月内'))).join('')}</div>
-  <small>${T('Each milestone grants 8 gold and 2 legitimacy.','每项奖励 8 金和 2 合法性。')} · ${Math.min(12,turn(s)-w.start)}/12</small></article>
-   ${d?`<article><h3>${country(d.actor)} · ${T('Trade envoy','使团来访')} · ${T('Trust','信任')} ${w.trust[d.actor]||0}</h3>
+  if(!s.living)return `<article><h3>${T('First year','第一年')}</h3><p>${T('Begin now to unlock envoys, civic risks and rewards for securing the front, trade and construction.','从本月开始计算守土、贸易和建设奖励，同时开启使团来访和治安事件。')}</p>${btn('begin',T('Begin year one','开始首年挑战'))}</article>${btn('chronicle',T('Full chronicle','完整战报'))}`;
+  const envoy=d?s.knowledge?.[s.player]?.[d.actor]?.reportedLeaders?.[0]:null,offer=bargaining(s);
+  const m=mandate(s)?.m;
+  const plans=term?[
+   [han?T('Silk merchants','丝路通商'):T('Port guilds','港口商会'),T('New sales ','新增贸易 ')+term.goal[0]+' ¤ → +24 ¤',T('Merchants +7 · farmers −3','商人 +7 · 农民 −3'),'mill'],
+   [han?T('Frontier watch','镇守河西'):T('Veteran watch','老兵守土'),region(target)+T(' · 3 consecutive months free of siege → +1600 levies',' · 连守 3 月无围城 → 兵源 +1600'),T('Nobles +3 · military +7 · merchants −4','贵族 +3 · 军人 +7 · 商人 −4'),'site:'+target],
+   [T('Bread dole','平粜济民'),T('4 months · grain ≥30, disorder ≤45 → stability +8','累计 4 月粮 ≥30、风险 ≤45 → 稳定 +8'),T('Nobles −5 · citizens & farmers +6 · military −2','贵族 −5 · 自由民与农民 +6 · 军人 −2'),'council']
+  ]:[];
+  return `${term?`<article><h3>${T('Mandate','半年新政')} · ${term.left} ${T('mo left','个月剩余')} · ★ ${w.honors||0}</h3>
+  <p>${T('Pick one · 6 gold. Legitimacy +3 on success, −2 if missed.','任选一项拨款 6 金。达成合法性 +3，失约 −2。')}</p>
+  <div class="lv-grid">${plans.map(([title,desc,cost,link],i)=>m?m.i===i?btn(link,title+' · '+(m.done?'✓':m.progress+'/'+term.goal[i]),desc):'':btn('pledge:'+i,title,desc+' · '+cost,f.treasury<6||term.left<[1,3,4][i])).join('')}</div></article>`:`<article><h3>${T('First year · milestones','首年挑战')} · ${w.achieved?.length||0}/3</h3><div class="lv-line">${[['front',T('Hold ','守住')+region(target)],['trade',T('Earn 36 gold','贸易收入 36 金')],['works',T('Finish construction','完成一项工程')]].map(([key,title])=>btn(key==='front'?'site:'+target:key==='trade'?'mill':'works',(w.achieved?.includes(key)?'✓ ':key==='front'&&elapsed>=3?'× ':'◇ ')+title,key==='trade'?Math.min(w.trade,36)+'/36':key==='front'?T('Month 3','第三个月核算'):T('By month 12','十二个月内'))).join('')}</div>
+  <small>${T('Each milestone grants 8 gold and 2 legitimacy.','每项奖励 8 金和 2 合法性。')} · ${Math.min(12,turn(s)-w.start)}/12</small></article>`}
+   ${d?`<article><h3>${country(d.actor)} ${esc(txt(CHARACTER_CATALOG[envoy]?.name))} · ${T('Trade envoy','使团来访')} · ${T('Trust','信任')} ${w.trust[d.actor]||0}</h3>
    <p>${T('Give','交出')} ${d.cost} ${txt(units[d.give])} → ${T('Receive','换取')} ${d.returned} ${txt(units[d.get])} · ${d.until===turn(s)?T('Final month','本月截止'):T('Until next month','下月截止')}</p>
-   ${btn('deal',T('Accept +5','接受 +5'),'',f[d.give]<d.cost)}${btn('reject',T('Decline −3','拒绝 −3'))}</article>`:''}
+   ${btn('deal',T('Accept +5','接受 +5'),'',f[d.give]<d.cost)}${btn('reject',T('Decline −3','拒绝 −3'))}
+   ${!d.counter?btn('counter',T('Ask for +','加价 +')+offer.bonus+' '+txt(units[d.get]),offer.accept?T('Ready to concede','愿意让步'):T('Would leave · relations −2','将离席 · 关系 −2')):''}</article>`:''}
    ${b?`<article><h3>${b.pirates?T('Raiders offshore','海盗截船'):T('Smugglers at the gates','关隘走私')} · ${b.until-turn(s)} ${T('mo','月')}</h3>
    ${btn('police',T('Patrol −7 ¤','派兵 −7 ¤'),T('Disorder −21','治安风险 −21'),f.treasury<7)}
    ${btn('tolerate',T('Tolerate +6 ¤','默许 +6 ¤'),T('Disorder +13','治安风险 +13'))}</article>`:''}
@@ -123,9 +142,7 @@ export function mountLiving(s,lang,api){
  }
  function war(){
   return `${battle?`<h3>${region(battle.region)} · ${battle.attackerWins===(battle.attacker.owner===s.player)?T('Victory','胜利'):T('Defeat','失利')}</h3>
-   ${panorama(s,battle)}
-   <div class="lv-line">${[battle.attacker,battle.defender].map((a,i)=>`<b>${country(a.owner)} · ${a.men} <small>−${i?battle.lossD:battle.lossA}</small></b>`).join('')}</div>
-   <p>${T('Schematic replay · actual losses','战况示意 · 实际伤亡')} · ${esc(({charge:T('Charge','强攻'),cover:T('Shield','盾阵'),line:T('Line','稳步推进'),reserve:T('Reserve','预备队'),ride:T('Cavalry','骑兵突袭')})[battle.tactic]||'—')} ${battle.flank?T('Flanked','两翼合击'):''}</p>${btn('war',T('Replay','重播'))}`:T('No battles yet.','本局尚未交战。')}
+   <div class="lv-replay"></div>`:T('No battles yet.','本局尚未交战。')}
    <div class="lv-grid">${s.armies.filter(a=>a.owner===s.player&&a.men>0).map(a=>btn('army:'+a.id,esc(txt(a.name))+' · '+a.men,a.move?'→ '+region(a.move.to)+' · '+a.move.remaining+T(' mo',' 个月'):region(a.region)+' · '+T('Morale ','士气 ')+Math.round(a.morale))).join('')}</div>`;
  }
  function road(w){
@@ -144,8 +161,9 @@ export function mountLiving(s,lang,api){
   const w=affairs(s),body={open:opening,field,mill,works,council,bulletin,war,road};
   dialog.innerHTML=`<header><div><small>SPQR · ${T('LIVING WORLD','生息万国')}</small><b>${Math.round(f.treasury)} ¤　${T('Grain','粮')} ${Math.round(f.food)}　${T('Pool','兵源')} ${f.manpower}</b></div>${btn('close','✕')}</header>
   <nav>${debut&&!w.opening?btn('open',T('Opening','开局')):''}${Object.keys(labels).map(tab).join('')}</nav>
-  <section>${body[page](w)}</section>
+  <section>${page==="bulletin"?changes:""}${body[page](w)}</section>
   <footer><span role="status">${feedback||T('Orders are saved with your campaign.','指令随战役存档。')}</span>${btn('next',T('Next month','推进一月')+' →','','','lv-primary')}</footer>`;
+  if(page==='war'&&battle)replay(dialog.querySelector('.lv-replay'),battle,s.player,zh);
  }
  function open(p){
   api.pause();page=p;
@@ -164,6 +182,7 @@ export function mountLiving(s,lang,api){
   const el=e.target.closest('[data-lv]');if(!el||el.disabled)return;
   const [action,...rest]=el.dataset.lv.split(':'),v=rest.join(':'),i=Number(v);
   feedback='';
+  if(action==='begin'){join(s);return paint()}
   if(action==='fold'){folded.add(s);return api.render()}
   if(action==='close')return exit();
   if(action==='open')return open(debut&&!affairs(s).opening?'open':latestBattle?'war':'bulletin');
