@@ -1308,6 +1308,49 @@ export function defendReportedFronts(s,owner){
   return watch;
 }
 
+// An idle court can negotiate a one-theater patrol in response to reported
+// mobilization. The courier is the durable decision record across save/load.
+function considerFrontierPatrol(s,a,review,now){
+  const owner=a.owner,f=s.factions[owner];
+  if(!review||a.men<3000||a.morale<60||f.food<25||f.treasury<10||f.stability<50||
+     s.wars.some(w=>w.includes(owner))||(s.world.lastUnauthorizedAttempt?.[owner]??-Infinity)+24>now||
+     (s.borderIncidents||[]).some(i=>[i.attacker,i.defender].includes(owner)&&['open','protested'].includes(i.status)))return;
+  const letters=s.world.agreementLetters||[];
+  const last=letters.findLast(x=>x.actor===owner&&x.patrol);
+  const recent=last&&now-(last.sent.year*12+last.sent.month)<36;
+  if(recent){
+    if(last.status!=='refused'||last.patrol.army!==a.id||last.patrol.origin!==a.region||
+       last.patrol.reviewed||last.phase!=='delivered'||!last.delivered||now-(last.delivered.year*12+last.delivered.month)>2)return;
+    last.patrol.reviewed=true;
+  }else if(s.month%3!==0||strategicRoll(s,owner,903)>.35)return;
+  for(const edge of adjacent(a.region)){
+    if(edge.sea||edge.frontier||!charterExitAllowed(s,owner,a.region,edge.to))continue;
+    const target=reportedControl(s,owner,edge.to)?.owner;
+    const view=review.opportunities.find(x=>x.target===target);
+    if(!view?.border||!PLAYABLE.includes(target)||view.relation>0||relation(s,owner,target)>0||view.allied||view.treaty||
+       (!view.frontierSightings&&!view.knownWars)||militaryAccessStatus(s,owner,edge.to,target).allowed||
+       isAllied(s,owner,target)||activeAgreement(s,owner,target,'non_aggression')||neutralityBlocksWar(s,owner,target))continue;
+    const prior=letters.findLast(x=>x.type==='military_access'&&x.actor===owner&&x.target===target);
+    if(recent){
+      if(prior!==last||!last.access?.permittedTerritories?.includes(edge.to))continue;
+      // One decision per reply. Friendly shifts or a newly signed pact cancel it.
+      const risk=(s.difficulty==='expert' ? 0.42 : 0.22)
+        +(view.relation<0 ? 0.15 : 0)+(view.personality==='conqueror' ? 0.1 : 0);
+      if(strategicRoll(s,owner,904)<risk&&issueMilitaryOrder(s,a.id,'unauthorized_entry',edge.to,owner).ok){
+        (s.world.lastUnauthorizedAttempt||={})[owner]=now;
+        return true;
+      }
+      return;
+    }
+    if(prior&&(prior.status==='pending'||now-(prior.sent?.year*12+prior.sent?.month)<12))continue;
+    const request=sendAgreementProposal(s,owner,target,'military_access',{access:{permittedParty:owner,permittedTerritories:[edge.to]}});
+    if(request.ok){
+      s.world.agreementLetters.find(x=>x.id===request.id).patrol={army:a.id,origin:a.region};
+      return;
+    }
+  }
+}
+
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   const occupation=s.regions.find(r=>r.owner===owner&&r.administrativeStatus==='occupied'&&s.factions[owner]?.treasury>=45&&administrationQuote(s,r.id,owner).ok);
@@ -1475,6 +1518,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(!autoplayPlayer&&s.courtsAI&&!reservedArmies.has(a.id)&&here.owner===owner&&
        !['recover','stabilize'].includes(strategy?.goal)&&
        tryInterdiction(s,a,threatened.filter(r=>reportedControl(s,owner,r.id)?.owner===s.player&&!reservedObjectives.has(r.id))))continue;
+    if(strongPlanning&&strategy?.goal==='diplomacy'&&here.owner===owner&&!reservedArmies.has(a.id)&&
+       considerFrontierPatrol(s,a,review,now))continue;
     const sharedTarget=coalitionMilitaryObjective(s,owner);
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y),shared:sharedTarget&&reportedControl(s,owner,r.id)?.owner===sharedTarget})).sort((x,y)=>Number(!!y.shared)-Number(!!x.shared)||x.d-y.d);
     // A distant AI offensive can commit to the public route graph when it
@@ -1538,10 +1583,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
           // Seek scoped passage before a deliberate breach. A pending answer
           // holds the army; a refusal can still lead to a later risky order.
           const borderOwner=proposed.step===proposed.breach&&reportedControl(s,owner,proposed.breach)?.owner;
+          let confirmedRefusal=false;
           if(borderOwner&&borderOwner!==owner&&s.factions[borderOwner]&&!isWar(s,owner,borderOwner)&&!access.allowed){
             const prior=(s.world.agreementLetters||[]).findLast(x=>x.actor===owner&&x.target===borderOwner&&x.type==='military_access'&&x.access?.permittedTerritories?.includes(proposed.breach));
             if(prior?.status==='pending'){heldForPreparation=true;break}
             const lastSent=prior?.sent?.year*12+prior?.sent?.month;
+            confirmedRefusal=prior?.status==='refused'&&prior.phase==='delivered'&&!prior.patrol&&now-lastSent<12;
             if(!Number.isFinite(lastSent)||now-lastSent>=12){
               const request=sendAgreementProposal(s,owner,borderOwner,'military_access',{access:{permittedParty:owner,permittedTerritories:[proposed.breach]}});
               if(request.ok||request.reason==='pending'){heldForPreparation=true;break}
@@ -1549,7 +1596,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
           }
           if(access.allowed&&['own','treaty','limited_treaty'].includes(access.basis)){
             if(issueMilitaryOrder(s,a.id,'move',proposed.step,owner).ok)break;
-          }else if(!access.allowed&&!(s.borderIncidents||[]).some(incident=>incident.attacker===owner&&incident.defender===reported&&['open','protested'].includes(incident.status))){
+          }else if(!access.allowed&&borderOwner&&confirmedRefusal&&!(s.borderIncidents||[]).some(incident=>incident.attacker===owner&&incident.defender===reported&&['open','protested'].includes(incident.status))){
             if(issueMilitaryOrder(s,a.id,'unauthorized_entry',proposed.step,owner).ok){
               s.world.lastUnauthorizedAttempt||={};s.world.lastUnauthorizedAttempt[owner]=now;break;
             }
