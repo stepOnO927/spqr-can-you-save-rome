@@ -247,6 +247,7 @@ jobs:
               node tools/city-incorporation-smoke.mjs
               ;;
             14)
+              node tools/consilium-playthrough.mjs
               node tools/city-hinterland-smoke.mjs
               node tools/village-petition-smoke.mjs
               node tools/italian-towns-smoke.mjs

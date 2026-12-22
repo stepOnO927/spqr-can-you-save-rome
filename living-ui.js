@@ -1,3 +1,4 @@
+import {recordExperience} from './experience.js?v=first-play-polish-4';
 import {guardAt,answerCourt} from './rival-courts.js';
 import {replay} from './field-replay.js';
 import {purse,roadLoss,convoyQuote,contracts,incidents,destinations,cargo,toll,mandate,bargaining,sharedGoods,caravanQuote,eligible,affairs,home,principal,turn,join,order,projects,laws,groups,votes,yieldQuote,salePrice} from './living.js';
@@ -283,7 +284,10 @@ export function mountLiving(s,lang,api){
    const focus=tradeStep(w)==='stock'?'sell:'+w.lesson.g:tradeStep(w)==='crew'?'next':page==='field'?'work':null;
    if(focus&&['field','mill'].includes(page))dialog.querySelector('[data-lv="'+focus+'"]')?.classList.add('apprentice-focus');
   }
-  if(page==='war'&&battle)replay(dialog.querySelector('.lv-replay'),battle,s.player,zh);
+  if(page==='war'&&battle){
+   if(s.experience?.guide?.running&&!s.experience.guide.completed?.chronicle)recordExperience(s,'chronicle');
+   replay(dialog.querySelector('.lv-replay'),battle,s.player,zh);
+  }
  }
  function open(p){
   api.pause();page=p;
