@@ -28,6 +28,15 @@ export function initializeExperience(s,{guided=false,presentation='beginner',ope
 export function recordExperience(s,action,detail=''){
  const x=initializeExperience(s);x.actions[action]=(x.actions[action]||0)+1;
  if(x.guide.running&&!x.guide.paused&&!x.guide.skipped&&(paths[s.player]||paths.caesar)[x.guide.step]?.[0]===action)x.guide.completed[action]=true;
+ const g=x.guide;
+ if(g.running&&!g.paused&&g.pendingMarch){
+  if(action==='advance')g.pendingMarch.advanced=true;
+  if(action==='supply'&&g.completed.supply){
+   g.completed.order=true;
+   if(g.pendingMarch.advanced)g.completed.advance=true;
+   delete g.pendingMarch;
+  }
+ }
  if(['order','peace','tax','recruit','agreement','appointment','reply'].includes(action))x.actions.course=(x.actions.course||0)+1;
  if(['direction','order','peace','tax','focus','reply','recruit','appointment','agreement'].includes(action)){
   x.decisions.unshift({year:s.year,month:s.month,action,detail:String(detail).slice(0,100)});x.decisions=x.decisions.slice(0,16);
@@ -40,7 +49,7 @@ export function setGuide(s,command){const g=initializeExperience(s).guide;
  if(command==='pause'&&g.running)g.paused=true;
  if(command==='resume'&&tutorialStep(s)){if(g.skipped){s.experience.presentation='beginner';g.hints=true}g.running=true;g.paused=false;g.skipped=false}
  if(command==='skip'&&tutorialStep(s)){g.running=false;g.paused=false;g.skipped=true}
- if(command==='restart'){g.running=true;g.paused=false;g.skipped=false;g.step=0;g.completed={};g.hints=true;s.experience.presentation='beginner'}
+ if(command==='restart'){g.running=true;g.paused=false;g.skipped=false;g.step=0;g.completed={};delete g.pendingMarch;g.hints=true;s.experience.presentation='beginner'}
  if(command==='hints')g.hints=!g.hints;
  return g;
 }
@@ -57,7 +66,7 @@ export function tutorialStep(s){const x=initializeExperience(s),steps=tutorialLe
  const target=steps[index][0]==='order'?'army':steps[index][3];
  return {index,total:steps.length,key:steps[index][0],title:label(steps[index][1],steps[index][2]),target};
 }
-export function replayLesson(s,index){const x=initializeExperience(s),steps=tutorialLessons(s);if(index<0||index>=steps.length)return false;x.guide={...x.guide,running:true,paused:false,skipped:false,hints:true,step:index};x.presentation='beginner';delete x.guide.completed[steps[index][0]];return true}
+export function replayLesson(s,index){const x=initializeExperience(s),steps=tutorialLessons(s);if(index<0||index>=steps.length)return false;x.guide={...x.guide,running:true,paused:false,skipped:false,hints:true,step:index};x.presentation='beginner';delete x.guide.pendingMarch;delete x.guide.completed[steps[index][0]];return true}
 
 export function refreshExperience(s){const x=initializeExperience(s),add=(id,en,zh)=>{if(!x.milestones.some(m=>m.id===id))x.milestones.push({id,year:s.year,month:s.month,title:label(en,zh)})};
  if(x.actions.army)add('first_army','Inspected a field army','检查了野战军');

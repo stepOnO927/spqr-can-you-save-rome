@@ -35,7 +35,10 @@ export function mountLiving(s,lang,api){
  const latestBattle=battle?.month===s.month&&battle?.year===s.year;
  const message=latestBattle?T('Battle at ','战斗 · ')+region(battle.region):initial.issue?initial.issue.pirates?T('Pirates offshore','海盗来袭'):T('Smuggling exposed','发现走私'):initial.deal?country(initial.deal.actor)+T(' sent an offer','派来使团'):armyOnRoad?region(armyOnRoad.move.to)+' · '+armyOnRoad.move.remaining+T(' mo',' 个月'):recent?esc(zh?recent.zh:recent.en):T('Manage your realm','经营领土');
  const term=mandate(s),elapsed=turn(s)-initial.start;
- const headline=debut?head:message;
+ const training=s.experience?.presentation==='beginner'&&s.experience?.guide?.hints&&!s.experience.guide.skipped&&!s.experience.guide.paused;
+ const tradeStep=w=>w.lesson?.stage==='stock'&&!w.stock[w.lesson.g]?'used':w.lesson?.stage;
+ const tradeOpen=training&&tradeStep(initial)==='stock'&&!latestBattle;
+ const headline=tradeOpen?T('Cargo ready · sell','货物已入库 · 去出售'):debut?head:message;
  const target=han?'hanHexi':red?'italiaN':'roma';
  const goal=!s.living?T('Start goals','开启挑战'):term?term.m?term.m.done?T('Mandate fulfilled','新政达成'):term.m.progress+'/'+term.goal[term.m.i]+T(' · months left ',' · 剩余月数 ')+term.left:T('Choose a mandate','定下半年目标'):T('Year I','首年')+' · '+(initial.achieved?.length||0)+'/3';
  const urgent=initial.issue||initial.deal;
@@ -72,14 +75,32 @@ export function mountLiving(s,lang,api){
    return `<g transform="translate(${x+dx} ${y+dy})" role="button" tabindex="0" data-lv="loc:${r.id}" aria-label="${region(r.id)}"><title>${region(r.id)} · ${txt(names[first])}</title><path d="M0 0l${-dx} ${-dy}" stroke="#33231c" stroke-width="3"/><circle r="28" fill="${r.id===district?'#832621':mine?'#184336':'#403731'}" stroke="${mine?'#ffdb75':'#827353'}" stroke-width="4"/><text text-anchor="middle" y="7" font-size="20" fill="#ffedbd">${txt(names[first]).slice(0,zh?2:3)}</text></g>`;
   }).join('')}</svg>`;
  }
+ function tradeTutor(w){
+  if(!training||!['field','mill'].includes(page))return '';
+  const l=w.lesson,stage=tradeStep(w),g=l?.g;
+  const step=stage==='sold'?3:stage==='stock'?2:stage==='crew'?1:0;
+  const steps=[T('Hire','派工'),T('Settle','结算'),T('Sell','出售')];
+  const line=stage==='crew'?region(l.id)+' · '+txt(names[g])+' × '+l.qty+T(' due next month. Wages paid ',' 下月入库，已付工资 ')+l.cost+' ¤':
+   stage==='stock'?txt(names[g])+' × '+w.stock[g]+T(' in stock · sell up to three or keep for crafting.',' 已入库，可卖出最多三批，也能留给工坊。'):
+   stage==='sold'?txt(names[g])+' × '+l.sold+T(' sold for ',' 售得 ')+l.cash+' ¤ · '+T('First crew cost ','首支工队工资 ')+l.cost+' ¤':
+   stage==='lost'?T('Interrupted by war. Workers returned. Pick another district.','战事中断，工队已返回。换个战区再试。'):
+   stage==='used'?T('Cargo used elsewhere. Dispatch another crew to practice selling.','货物另有用途，重新派工即可练习出售。'):
+   T('Compare pay, workers and output. Workers return next month.','对比工资、人手和产量。派出的工人下月归队。');
+  return `<aside class="apprentice"><b>${step===3?T('First sale complete','首单成交'):T('First sale','第一笔买卖')}</b>
+  ${steps.map((v,i)=>`<span class="${i===step?'now':''}">${i<step?'✓ ':''}${v}</span>`).join('')}
+  <p>${line}</p>${step===2&&page==='field'?btn('mill',T('Go to warehouse','去仓库')):''}</aside>`;
+ }
  function field(w){
   const q=yieldQuote(s,district,good,wage),mine=own.some(r=>r.id===district);
-  return `${atlas()}<div class="lv-line"><h3>${region(district)}</h3>${selectRegion()}</div>
+  return `${training?'':atlas()}<div class="lv-line"><h3>${region(district)}</h3>${selectRegion()}</div>
    <div class="lv-plots">${plots(district).map(p=>btn('plot:'+p.good,txt(names[p.good]),'◆'.repeat(p.grade),false,p.good===good?'current':'')).join('')}</div>
-   ${!mine?`<p>${T('Take this district to access these resources.','控制此地后才可采集。')}</p>`:!q?T('Under siege','围攻期间停工'):`<div class="lv-line">${[1,2,3].map(v=>btn('wage:'+v,T('Wage ','月薪 ')+v+' ¤','',false,wage===v?'current':'')).join('')}</div>
+   ${!mine?`<p>${T('Take this district to access these resources.','控制此地后才可采集。')}</p>`:!q?T('Under siege','围攻期间停工'):`<div class="lv-line">${[1,2,3].map(v=>{
+     const option=yieldQuote(s,district,good,v);
+     return btn('wage:'+v,T('Wage ','月薪 ')+v+' ¤',training?T('Cost ','花费 ')+option.cost+' ¤ → '+option.qty+T(' lots',' 批'):'',false,wage===v?'current':'');
+    }).join('')}</div>
    <p>${T('Willing','意愿')} ${q.morale}% · ${q.teams*200} ${T('workers','人')} · ${q.peak?T('Peak season','旺季'):T('Normal season','平季')} · ${T('Next month','下月')} +${q.qty} ${txt(names[good])}</p>
    ${btn('work',q.busy?T('Crews out · advance a month','已派工，推进月份结算'):T('Dispatch','派工')+' · −'+q.cost+' ¤','',q.busy||!q.qty||f.treasury<q.cost,'lv-primary')}`}
-   ${btn('mill',T('Warehouse & recipes','仓库与加工'))}${btn('focus',T('View on map','地图定位'))}`;
+   ${btn('mill',T('Warehouse & recipes','仓库与加工'))}${btn('focus',T('View on map','地图定位'))}${training?atlas():''}`;
  }
  function mill(w){
   const stock=Object.entries(w.stock).filter(([g,n])=>n>0);
@@ -161,8 +182,12 @@ export function mountLiving(s,lang,api){
   const w=affairs(s),body={open:opening,field,mill,works,council,bulletin,war,road};
   dialog.innerHTML=`<header><div><small>SPQR · ${T('LIVING WORLD','生息万国')}</small><b>${Math.round(f.treasury)} ¤　${T('Grain','粮')} ${Math.round(f.food)}　${T('Pool','兵源')} ${f.manpower}</b></div>${btn('close','✕')}</header>
   <nav>${debut&&!w.opening?btn('open',T('Opening','开局')):''}${Object.keys(labels).map(tab).join('')}</nav>
-  <section>${page==="bulletin"?changes:""}${body[page](w)}</section>
+  <section>${tradeTutor(w)}${page==="bulletin"?changes:""}${body[page](w)}</section>
   <footer><span role="status">${feedback||T('Orders are saved with your campaign.','指令随战役存档。')}</span>${btn('next',T('Next month','推进一月')+' →','','','lv-primary')}</footer>`;
+  if(training){
+   const focus=tradeStep(w)==='stock'?'sell:'+w.lesson.g:tradeStep(w)==='crew'?'next':page==='field'?'work':null;
+   if(focus&&['field','mill'].includes(page))dialog.querySelector('[data-lv="'+focus+'"]')?.classList.add('apprentice-focus');
+  }
   if(page==='war'&&battle)replay(dialog.querySelector('.lv-replay'),battle,s.player,zh);
  }
  function open(p){
@@ -185,7 +210,7 @@ export function mountLiving(s,lang,api){
   if(action==='begin'){join(s);return paint()}
   if(action==='fold'){folded.add(s);return api.render()}
   if(action==='close')return exit();
-  if(action==='open')return open(debut&&!affairs(s).opening?'open':latestBattle?'war':'bulletin');
+  if(action==='open')return open(tradeOpen?'mill':debut&&!affairs(s).opening?'open':latestBattle?'war':'bulletin');
   if(Object.hasOwn(labels,action))return open(action);
   if(action==='next'){join(s);return exit(api.next)}
   if(action==='march'){if(!march)return;return exit(()=>api.march(primary,to))}
