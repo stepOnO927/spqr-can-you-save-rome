@@ -1291,7 +1291,19 @@ function aiNavalOrders(s,owner,f){
   const activeCashflow=cashflow-fleetUpkeepDue({...f,reserve:false})+fleetUpkeepDue(f);
   const reserveFloor=cashflow< -6&&(!nearbyThreat||outnumbered)?116:0;
   const canSustain=treasury>=Math.max(35,26+(outnumbered?6:3)*Math.max(0,-activeCashflow),reserveFloor);
-  if(canSustain&&(nearbyThreat||cashflow>3&&treasury>=75))mobilizeFleet(s,owner,f.id);
+  if(f.mobilizing||!canSustain)return;
+  if(!nearbyThreat){
+   if(cashflow<=3||treasury<75)return;
+   if(!s.wars.some(w=>w.includes(owner))){
+    // A good month is not a mission. Pay for a peacetime refit only
+    // for a supply run, a threatened trade route or local piracy.
+    if(treasury<6+24+12*Math.max(0,-activeCashflow))return;
+    if(s.naval.fleets.some(other=>other.owner===owner&&other.mobilizing))return;
+    const patrol=warshipCount(f)>0&&(s.naval.pirates.some(p=>p.zone===f.zone&&p.pressure>18)||aiEscortTarget(s,owner,f));
+    if(!patrol&&!aiSupplyDestination(s,owner,f))return;
+   }
+  }
+  mobilizeFleet(s,owner,f.id);
   return;
  }
  if(f.order&&cashflow<0&&treasury<wartimeReserve&&(!nearbyThreat||landReserveAtRisk)&&!f.order.armyId&&!['return','supply','freight'].includes(f.order.kind)){

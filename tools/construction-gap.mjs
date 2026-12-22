@@ -7,14 +7,20 @@ import assert from 'node:assert/strict';
 const fork=process.argv.includes('--fork'), baseline=process.argv.includes('--baseline');
 const duration=Number(process.env.SPQR_MONTHS||120);
 assert.ok(Number.isInteger(duration)&&duration>(fork?48:0));
-if(baseline){
- if(fork)throw Error('Choose either --baseline or --fork');
+const oldNavy=process.argv.includes('--old-navy');
+if(baseline||oldNavy){
+ if(baseline&&fork)throw Error('Choose either --baseline or --fork');
  mkdirSync('outputs',{recursive:true});
- // Hold every other module fixed and replace only the decision engine.
- const source=execFileSync('git',['show','5138a8f2:engine.js'],{encoding:'utf8'});
- const target=new URL('../engine.js',import.meta.url).href;
+ // Keep old construction runs reproducible when naval policy changes.
+ const sources=new Map();
+ for(const file of baseline?['engine.js','naval.js']:['naval.js']){
+  const revision=baseline?'5138a8f2':'bab37d6d';
+  const source=execFileSync('git',['show',revision+':'+file],{encoding:'utf8',maxBuffer:4*1024*1024});
+  sources.set(new URL('../'+file,import.meta.url).href,source);
+ }
  registerHooks({load(url,ctx,next){
-  if(url.split('?')[0]===target)return {format:'module',source,shortCircuit:true};
+  const source=sources.get(url.split('?')[0]);
+  if(source)return {format:'module',source,shortCircuit:true};
   return next(url,ctx);
  }});
 }

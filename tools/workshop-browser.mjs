@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {newGrandGame} from '../engine.js';
 
+import {reserveFleet} from '../naval.js';
+
 const root=resolve(import.meta.dirname,'..');
 const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
@@ -46,6 +48,32 @@ try{
   assert.deepEqual(errors,[]);
   assert.deepEqual(missing,[]);
   console.log({lang,width,site:site.id,month:last.month});
+  // Replay the same quiet harbor and a known piracy emergency in the same client.
+  for(const pressure of [0,75]){
+    const coast=newGrandGame('parthia');
+    coast.wars=[];
+    coast.armies=coast.armies.filter(a=>a.owner!=='caesar');
+    coast.naval.routes=[];
+    coast.naval.pirates=[{zone:'adriatic',pressure}];
+    coast.factions.caesar.treasury=180;
+    const fleet=state=>state.naval.fleets.find(f=>f.id==='caesar-adriatic');
+    assert.ok(reserveFleet(coast,'caesar',fleet(coast).id).ok);
+    await page.locator('#upload-save-file').setInputFiles({name:'harbor.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(coast))});
+    await page.waitForFunction(()=>!document.querySelector('#upload-save-file').value);
+    assert.equal((await snapshot()).player,'parthia');
+    await click('#advance');
+    assert.equal(fleet(await snapshot()).mobilizing||0,pressure?2:0);
+    await click('#load');
+    await click('#advance');
+    await click('#advance');
+    const end=await snapshot(),ship=fleet(end);
+    assert.equal(end.month,4);
+    assert.equal(ship.reserve,!pressure);
+    assert.equal(ship.order?.kind,pressure?'patrol':undefined);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(missing,[]);
+    console.log({lang,width,pressure,reserve:ship.reserve,mission:ship.order?.kind});
+  }
   await page.close();
  }
 }finally{await browser.close()}

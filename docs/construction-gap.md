@@ -4,12 +4,12 @@ The grand campaign AI now prioritizes construction of an already researched work
 
 ## Paired campaigns
 
-Run from the repository root with Node 24 and Git history available. The baseline substitutes the engine from 5138a8f2 while retaining this revision's other modules. The player is idle Parthia. Both Roman factions use AI. Every 24 months the state passes through save migration. Each output line contains one campaign's monthly observations. Baseline writes the month 48 saves in outputs. Fork reads those same files. All AI courts use the new rule after the split.
+Run from the repository root with Node 24 and Git history available. The baseline substitutes the engine and naval rules from 5138a8f2 while retaining this revision's other modules. The player is idle Parthia. Both Roman factions use AI. Every 24 months the state passes through save migration. Each output line contains one campaign's monthly observations. Baseline writes the month 48 saves in outputs. Fork reads those same files. All AI courts use the new rule after the split.
 
 ```
 node tools/construction-gap.mjs --baseline
-node tools/construction-gap.mjs --fork
-node tools/construction-gap.mjs
+node tools/construction-gap.mjs --fork --old-navy
+node tools/construction-gap.mjs --old-navy
 ```
 
 Caesar at month 120. Values are **treasury / projected monthly net / stability / completed workshops**.
@@ -27,3 +27,19 @@ In 503, fleet upkeep rose from 2 to 10 between the baseline and fork, outweighin
 The Senate still finished the fresh runs with 90–103 buildings against Caesar's 5–13. Future comparisons should separate active fleet costs, relief spending and loss of developed ports. These samples establish that the construction rule can activate in modest economies. They do not establish overall faction parity.
 
 Run `node tools/workshop-browser.mjs` to upload a Senate campaign, observe an AI Parthian workshop in progress, reload it and verify completion in June. The fixture supplies the prerequisite technology. It checks English desktop and Chinese mobile widths.
+
+## Peacetime naval orders
+
+With the same baseline saves, omit `--old-navy` to compare the new naval decision against bab37d6d. The same 75 cash and surplus above 3 are required for elective refits. A fleet also needs an actual provisioning destination, a threatened trade route eligible for escort or local piracy above the patrol threshold. The AI budgets 6 for refit, 24 in reserve and a year of projected losses at active upkeep. Only one voluntary refit starts at a time in peace. Wartime and blockade responses use the existing readiness checks. Player orders are unchanged.
+
+Month 120 results, Caesar. Each cell gives **cash / projected net / completed workshops / material discoveries**.
+
+| Seed | Previous navy from month 48 | New navy from month 48 | New navy from start |
+| --- | --- | --- | --- |
+| 101 | −28 / 2 / 0 / 5 | −28 / 2 / 0 / 5 | 10 / 2 / 2 / 8 |
+| 503 | 29 / 4 / 4 / 10 | 44 / 7 / 1 / 15 | 49 / 7 / 7 / 14 |
+| 2027 | 72 / 7 / 2 / 10 | 78 / 7 / 2 / 10 | 79 / 10 / 2 / 16 |
+
+In the 503 fork, the Adriatic squadron stayed in reserve at month 120, costing 2 instead of 10. A larger surplus reduced the incentive to prioritize workshops. The 101 wartime retreat and the Senate's advantage in construction remain unresolved. An existing active squadron can still stay on duty after a threat disappears. The rule governs recommissioning only.
+
+The browser check additionally imports quiet and pirate-threatened Adriatic scenarios, saves after one month, reloads and checks the actual April fleet order. The paired scenarios remove Caesar's armies and trade routes to isolate the patrol decision.
