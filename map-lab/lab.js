@@ -519,7 +519,7 @@ let leaderMarkers=[];let factionSection='diplomacy';
 // These accessible theater markers do not assert geographic borders or exact capitals.
 for(const id of ['galatia','bosporus']){const el=document.createElement('button');el.className='outlying-theater';el.dataset.theater=id;el.textContent=n(region(state,id).name);el.title=lang==='zh'?'模拟战区，历史边界未绘制':'Simulated theater; historical borders not drawn';el.addEventListener('click',e=>{e.stopPropagation();renderArmies();showRegion(region(state,id))});marker(el,namedPoints[id],'top',[-24,18])}
 let activeArmy=null, activeBattle=null, activeFaction=null, activeInfo=null, previewDestination='', armyMarkers=[],battleMarkers=[],reachMarkers=[],densityMarkers=[],maritimeMarkers=[];
-let syncSiteCrowding=()=>{};
+let syncSiteCrowding=()=>{},reviewSettledSites=()=>{};
 function layoutMaritime(){
  if(currentMapMode!=='maritime'||typeof map.project!=='function')return;
  const compact=map.getZoom()<4.9;
@@ -761,7 +761,7 @@ function renderArmies(){
  }
  renderMaritime();
  if(currentMapMode!=='maritime')layoutArmyStandards();
- syncSiteCrowding();
+ syncSiteCrowding();reviewSettledSites();
 }
 function clearReach(){reachMarkers.forEach(m=>m.remove());reachMarkers=[];if(map.getSource('preview'))map.getSource('preview').setData({type:'FeatureCollection',features:[]})}
 const previewRouteFeature=(coordinates,mode='ordinary')=>({type:'Feature',properties:{mode},geometry:{type:'LineString',coordinates}});
@@ -1079,12 +1079,26 @@ onCampaignReady(()=>{
    if(!found&&!fixed)element.classList.add('near-site');
   }
  };
- const reviewLabels=()=>requestAnimationFrame(syncSiteCrowding);
+ // Markers attach before their final screen transforms on a cold load.
+ // Recheck once when the map settles, never on every idle event.
+ let pending=false,frame=0;
+ const reviewLabels=()=>{
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;syncSiteCrowding()});
+ };
+ reviewSettledSites=()=>{
+  reviewLabels();
+  if(pending)return;
+  pending=true;
+  map.once('idle',()=>{pending=false;reviewLabels()});
+ };
+ document.fonts?.ready.then(reviewLabels);
+ document.fonts?.addEventListener('loadingdone',reviewLabels);
  if(typeof ResizeObserver!=='undefined'){
   const panels=new ResizeObserver(reviewLabels);
   for(const node of document.querySelectorAll('.selection,.map-key,.brief,.mast'))panels.observe(node);
  }
- map.on('moveend',reviewLabels);
+ map.on('moveend',reviewSettledSites);
+ reviewSettledSites();
  syncSiteMarkers();map.on('moveend',syncSiteMarkers);map.on('resize',syncSiteMarkers);map.on('zoomend',syncSiteCrowding);
 });
 function routeCasing(source){

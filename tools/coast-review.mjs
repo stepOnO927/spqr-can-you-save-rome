@@ -7,7 +7,8 @@ const root=resolve(import.meta.dirname,'..'),out=resolve(root,'outputs','coast-r
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 try{
- for(const width of [1366,390]){
+ const cold=Number(process.env.SPQR_COLD_STARTS||0);
+ for(const width of cold?Array(cold).fill(1366):[1366,390]){
   const page=await browser.newPage({viewport:{width,height:width===390?844:768}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
   if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
@@ -49,11 +50,16 @@ try{
      }).map(o=>o.className);
      return {overlap,named:b.width>18,hit:document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('.grand-site')===el};
     });
+    if(result.overlap.length||!result.named||!result.hit){
+     console.log(await page.locator('.grand-site[data-site="'+id+'"]').evaluate(el=>[el.className,el.getBoundingClientRect().toJSON(),document.querySelector('.selection').getBoundingClientRect().toJSON(),document.body.className]));
+     await page.screenshot({path:resolve(out,'obstructed-'+width+'.png')});
+    }
     assert.deepEqual(result,{overlap:[],named:true,hit:true},id+' at '+width+'px '+JSON.stringify(result));
    }
    const name=[process.env.SPQR_SUEZ?'isthmus':process.env.SPQR_REVIEW||'after',width,center?.[0]===30.8?'egypt':mode].join('-');
    await page.screenshot({path:resolve(out,name+'.png')});
    console.log(name);
+   if(cold)break;
   }
   assert.deepEqual(errors,[]);
   await page.close();
