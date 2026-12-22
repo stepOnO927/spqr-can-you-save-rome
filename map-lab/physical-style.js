@@ -1,3 +1,4 @@
+import {regionalElevationPalette,elevationSwatch} from './relief-key.js';
 import {omitCanalBanks} from './isthmus.js';
 import isthmusCuts from './isthmus-cuts.js';
 import land from '../mediterranean-land.js?v=20261215a';
@@ -39,12 +40,12 @@ const nileDelta={type:'Feature',properties:{name:'Nile Delta (approximate)'},geo
 // without the artificial bands that appeared in the old stepped palette.
 // The regional key remains distinct: its stronger high-altitude contrast
 // reads better at the lower-resolution Alpine overview camera.
-const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#efe1c4',0,'#efe1c4',200,'#e8d9b8',500,'#d8c4a0',900,'#c0a985',1400,'#a18d6e',2000,'#8e806e',3000,'#c6c0ad'];
+const closeElevationPalette=['interpolate',['linear'],['elevation'],-100,'#efe1c4',0,'#efe1c4',200,'#e8d9b8',500,'#c2bd91',900,'#a3a478',1400,'#968260',2000,'#8e7057',2500,'#ac947b',3000,'#d3c3a7',3500,'#f8f2de'];
 const localElevationPalette=closeElevationPalette;
 // Around the Nile Delta the local DEM changes mostly within 0–50 m. Use
 // narrower earth-tone intervals there so real low relief remains legible.
 const egyptElevationPalette=['interpolate',['linear'],['elevation'],-100,'#e8ddb9',0,'#e3d9b6',10,'#dfd0aa',25,'#d7c399',50,'#cbb288',100,'#bea178',300,'#aa8d6c',700,'#887866',1200,'#69796f',1800,'#8b9384',2600,'#b9b8a5',3500,'#e4dfcc'];
-const regionalElevationPalette=['interpolate',['linear'],['elevation'],-100,'#eee4cc',0,'#eee4cc',200,'#eee4cc',260,'#e6ddc0',500,'#e6ddc0',560,'#c9c8aa',900,'#c9c8aa',960,'#a6aa94',1400,'#a6aa94',1460,'#8c917d',2000,'#8c917d',2060,'#c9c1aa',3000,'#c9c1aa'];
+export const terrainSwatches={regional:elevationSwatch(regionalElevationPalette),local:elevationSwatch(closeElevationPalette),egypt:elevationSwatch(egyptElevationPalette)};
 const terrainAttribution='Elevation: Mapzen Terrain Tiles; EU-funded Copernicus EU-DEM; NOAA NCEI ETOPO1; USGS SRTM and GMTED2010';
 const euHydroAttribution="Modern Po, Tiber, Arno and Garda: European Union's Copernicus Land Monitoring Service information, EU-Hydro v1.3, DOI 10.2909/393359a7-7ebd-4a52-80ac-1a18d5f3db9c; adapted crops";
 
@@ -109,7 +110,7 @@ export const physicalStyle={
  layers:[
   {id:'sea',type:'background',paint:{'background-color':'#2b626d'}},
   {id:'land-base',type:'fill',source:'land',paint:{'fill-color':'#efe1c4','fill-opacity':1}},
-  // The Natural Earth overview shade already conveys relief at campaign scale.
+  // The basin mosaic already conveys relief at campaign scale.
   // A second low-resolution DEM color wash made the land look wrinkled and blurred.
   {id:'land-elevation',type:'color-relief',source:'elevation',maxzoom:6.5,paint:{'color-relief-opacity':0,'color-relief-color':regionalElevationPalette}},
   {id:'relief',type:'hillshade',source:'elevation',paint:{'hillshade-exaggeration':.07,'hillshade-shadow-color':'#a39e86','hillshade-highlight-color':'#f2eddc','hillshade-accent-color':'#c4baa0'}},
@@ -233,12 +234,11 @@ function insertOverviewLayer(before,id,source){
 for(let row=0;row<2;row++)for(let col=0;col<5;col++){
  const west=-20+col*20,east=Math.min(70,west+20),north=coastLat(coastTop+(coastBottom-coastTop)*row/2),south=coastLat(coastTop+(coastBottom-coastTop)*(row+1)/2);
  const coordinates=[[west,north],[east,north],[east,south],[west,south]];
- // Public-domain Natural Earth relief supplies crisp, low-cost landform
- // shading at regional scale. The separately sourced final sea fill still
- // determines the coastline; this modern relief does not redraw it.
+ // The Mapzen elevation mosaic is shaded on a continuous Mercator grid.
+ // The independent sea and lake layers above it define water.
  const shadeId=`overview-shade-${row}-${col}`;
- physicalStyle.sources[shadeId]={type:'image',url:`./shaded-relief/relief-${row}-${col}.webp?v=2`,coordinates};
- physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.38,5.45,.32,6.5,.25,7.2,0],'raster-fade-duration':0}});
+ physicalStyle.sources[shadeId]={type:'image',url:`./basin-relief/basin-${row}-${col}.webp?v=1`,coordinates};
+ physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.72,5.45,.8,6.5,.8,7,.52,7.9,0],'raster-fade-duration':0}});
  for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.webp?v=8`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);

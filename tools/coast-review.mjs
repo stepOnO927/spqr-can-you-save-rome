@@ -14,9 +14,19 @@ try{
   assert.ok(site,'Unknown site '+id);
   return ['political',[site.lon,site.lat],6.45,site];
  });
+ const mountains=process.env.SPQR_MOUNTAINS?[
+  ['terrain',[9.6,46.3],6.5,'alps'],
+  ['political',[16.49,43.54],6.45,'salona'],
+  ['terrain',[12.6,42.1],7.15,'apennines'],
+  ['terrain',[11.1,46.3],8.85,'dolomites'],
+  ['terrain',[30.8,30.9],8.2,'delta']
+ ]:null;
  const friuli=!!process.env.SPQR_AQUILEIA;
  for(const width of cold?Array(cold).fill(1366):[1366,390]){
   const page=await browser.newPage({viewport:{width,height:width===390?844:768}}),errors=[];
+  if(mountains)page.on('response',response=>{
+   if(response.url().includes('/basin-relief/')&&!response.ok())errors.push(response.status()+' '+response.url());
+  });
   page.on('pageerror',err=>errors.push(err.message));
   if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
    const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
@@ -28,7 +38,7 @@ try{
   await page.locator('#start-free').click();
   if(process.env.SPQR_ZH)await page.locator('#language').click();
   await page.locator('#map-initializing').waitFor({state:'detached',timeout:90000});
-  for(const [mode,center,zoom,focus] of reliefSites.length?reliefSites:friuli?[['political',[13.33,45.91],6.65]]:process.env.SPQR_SUEZ?[['terrain',[32.35,30.84],8.1],['military',[32.5,30.23],8.1],['political',[31.1,30.8],5.7]]:[['political'],['terrain',[12.4,42.4],6.2],['military',[14.4,40.7],8.1],['political',[30.8,30.9],5.7]]){
+  for(const [mode,center,zoom,focus] of mountains?mountains:reliefSites.length?reliefSites:friuli?[['political',[13.33,45.91],6.65]]:process.env.SPQR_SUEZ?[['terrain',[32.35,30.84],8.1],['military',[32.5,30.23],8.1],['political',[31.1,30.8],5.7]]:[['political'],['terrain',[12.4,42.4],6.2],['military',[14.4,40.7],8.1],['political',[30.8,30.9],5.7]]){
    await page.locator('#map-mode').selectOption(mode,{force:true});
    if(center)await page.evaluate(async ({center,zoom})=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom})},{center,zoom});
    await page.waitForTimeout(1100);
@@ -36,6 +46,12 @@ try{
    await page.waitForTimeout(650);
    await page.locator('#map-charting').waitFor({state:'hidden',timeout:90000});
    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#map')).opacity)>.99);
+   if(mountains){
+    const name=[process.env.SPQR_REVIEW||'mountain',focus,width].join('-');
+    await page.screenshot({path:resolve(out,name+'.png')});
+    console.log(name);
+    continue;
+   }
    if(mode==='terrain'&&!process.env.SPQR_SUEZ){
     const overlap=await page.evaluate(()=>{
      const rome=document.querySelector('[data-site="roma"].grand-site').getBoundingClientRect();
