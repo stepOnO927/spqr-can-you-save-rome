@@ -20,6 +20,10 @@ const titles={
 function note(s,kind,id,result){
  const w=s.fieldCouncil;
  w.log.unshift({kind,id,result,year:s.year,month:s.month});
+ if(['capture','fall','bread','levy'].includes(kind)){
+  w.capitals||={};
+  w.capitals[kind]=w.log[0];
+ }
  w.log.length=Math.min(24,w.log.length);
  w.serial++;w.notice=true;
 }
@@ -45,6 +49,7 @@ function finish(s,ok){
   f.legitimacy=cap(f.legitimacy-2);
  }
  note(s,m.kind,m.id,ok?'won':'lost');
+ w.recent=[m.kind,...(w.recent||[])].slice(0,2);
  w.last=m.kind;w.mission=null;w.due=now(s)+2;
 }
 export function advanceCouncil(s,hadRome){
@@ -98,19 +103,20 @@ export function choices(s,adjacent){
  const unit=station(s,base.id).sort((a,b)=>a.morale-b.morale)[0];
  const borders=bases.filter(r=>adjacent(r.id).some(e=>!held(s,e.to)));
  const weak=borders.find(r=>strength(station(s,r.id))<1500);
+ const fresh=kind=>!(w.recent||[w.last]).includes(kind);
  const road=['roma','italiaN'];
- if(road.some(id=>held(s,id))&&road.some(id=>!held(s,id))&&w.last!=='link')
+ if(road.some(id=>held(s,id))&&road.some(id=>!held(s,id))&&fresh('link'))
   add('link',road.find(id=>!held(s,id)),8,0,3);
  const hurt=troops(s).filter(a=>!a.move&&a.morale<50&&a.region!==base.id&&adjacent(a.region).some(e=>e.to===base.id))[0];
- if(hurt&&w.last!=='rally')add('rally',base.id,5,0,0,{unit:hurt.id});
- else if(unit&&weak&&weak!==base&&adjacent(base.id).some(e=>e.to===weak.id)&&w.last!=='relief')
+ if(hurt&&fresh('rally'))add('rally',base.id,5,0,0,{unit:hurt.id});
+ else if(unit&&weak&&weak!==base&&adjacent(base.id).some(e=>e.to===weak.id)&&fresh('relief'))
   add('relief',weak.id,5,0,0,{unit:unit.id});
- if(weak)add('rescue',weak.id,4,0,0,{target:1500});
- if(unit&&w.last!=='drill')add('drill',base.id,3,9,4,{reserve:900,unit:unit.id});
- if(unit&&w.last!=='hold')add('hold',base.id,4,4,0,{target:Math.max(1,Math.min(2500,Math.floor(strength(station(s,base.id))*.75)))});
- if(!held(s,'roma'))add('drive','roma',7,0,0);
+ if(weak&&fresh('rescue'))add('rescue',weak.id,4,0,0,{target:1500});
+ if(unit&&fresh('drill'))add('drill',base.id,3,9,4,{reserve:900,unit:unit.id});
+ if(unit&&fresh('hold'))add('hold',base.id,4,4,0,{target:Math.max(1,Math.min(2500,Math.floor(strength(station(s,base.id))*.75)))});
+ if(!held(s,'roma')&&fresh('drive'))add('drive','roma',7,0,0);
  else add('strike',base.id,6,0,0);
- if(w.last!=='granary')add('granary',base.id,4,0,0,{target:Math.max(10,Math.ceil(f.food)+6)});
+ if(fresh('granary'))add('granary',base.id,4,0,0,{target:Math.max(10,Math.ceil(f.food)+6)});
  return options;
 }
 export function accept(s,kind,adjacent){
@@ -148,7 +154,7 @@ function brief(m,z){
 }
 const events={...titles,capture:['Rome taken','占领罗马'],fall:['Rome lost','罗马失守'],delay:['Decree expired','敕令逾期']};
 const results={won:['Fulfilled','达成'],lost:['Failed · −2 legitimacy','失败 · 合法性 −2'],closed:['Ended','终止'],decree:['Enacted','颁行']};
-const when=(a,z)=>a.month+'/'+(a.year<0?-a.year:a.year+1)+(a.year<0?(z?' 前':' BCE'):(z?' 公元':' CE'));
+const when=(a,z)=>z?(a.year<0?'前':'公元')+(a.year<0?-a.year:a.year+1)+'年'+a.month+'月':a.month+'/'+(a.year<0?-a.year:a.year+1)+(a.year<0?' BCE':' CE');
 const entry=(e,z)=>[when(e,z),events[e.kind]?.[+z],results[e.result]?.[+z]].filter(Boolean).join(' · ');
 export function mountCouncil(s,z,adjacent,pause,render,esc,focus){
  const w=s.fieldCouncil,card=document.querySelector('.lv-card');
@@ -204,16 +210,18 @@ export function history(s){
  });
  const peak=rows.slice().sort((a,b)=>b.loss-a.loss)[0];
  const w=s.fieldCouncil;
+ const log=[...(w?.log||[]).slice(0,8),...Object.values(w?.capitals||{})]
+  .filter((e,i,all)=>all.findIndex(a=>a.kind===e.kind&&now(a)===now(e))===i);
  return {count:rows.length,wins:rows.filter(b=>b.win).length,loss:rows.reduce((n,b)=>n+b.loss,0),
-  moments:[...new Set([rows.at(-1),rows.find(b=>b.win),peak,rows[0]])].filter(Boolean),
-  operations:[w?.wins||0,w?.tries||0],log:w?.log?.slice(0,8)||[],remaining:strength(troops(s)),lands:own(s).length};
+  moments:[...new Set([rows.at(-1),rows.find(b=>b.region==='roma'),rows.find(b=>b.win),peak,rows[0]])].filter(Boolean),
+  operations:[w?.wins||0,w?.tries||0],log,remaining:strength(troops(s)),lands:own(s).length};
 }
 export function epitaph(s,h,z,esc){
  if(!h||!Array.isArray(h.moments)||!Array.isArray(h.log))return '';
  const d=(a,b)=>z?b:a;
  return '<section class="fasti"><b>'+esc(h.wins)+d(' wins / ',' 胜 / ')+esc(h.count-h.wins)+d(' losses',' 败')+' · '+d('Casualties ','伤亡 ')+esc(h.loss)+'</b>'+
  '<p>'+d('Theaters ','战区 ')+esc(h.lands)+d(' · Troops ',' · 余兵 ')+esc(h.remaining)+d(' · Operations ',' · 军议 ')+esc(h.operations?.[0])+'/'+esc(h.operations?.[1])+'</p>'+
- [...h.moments,...h.log].filter(Boolean).sort((a,b)=>now(a)-now(b)).map(b=>'<p>'+esc(b.kind?entry(b,z):when(b,z)+' · '+label(s,b.region,z)+' · '+(b.win?d('Won','胜'):d('Lost','败'))+' −'+b.loss)+'</p>').join('')+'</section>';
+ [...h.moments,...h.log].filter(Boolean).sort((a,b)=>now(a)-now(b)).map(b=>'<p>'+esc(b.kind?entry(b,z)+' · '+label(s,b.id,z):when(b,z)+' · '+label(s,b.region,z)+' · '+(b.win?d('Won','胜'):d('Lost','败'))+' −'+b.loss)+'</p>').join('')+'</section>';
 }
 
 export function risk(s,units,q,dest,tactic,read,flank,fort,sightings,z){

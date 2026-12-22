@@ -57,3 +57,18 @@ test('road objective needs both garrisons, including across the year boundary',(
  s.armies.push({id:'new',owner:'caesar',men:800,region:'roma'});step(s);
  assert.equal(s.fieldCouncil.wins,1);assert.equal(s.factions.caesar.food,61);
 });
+test('two completed orders rotate out and early decrees survive the recent log',()=>{
+ const s=fixture();s.regions[0].owner=s.player;
+ advanceCouncil(s,false);accept(s,'bread',roads);
+ step(s,6);accept(s,'drill',roads);step(s,5);accept(s,'hold',roads);step(s,6);
+ const menu=choices(s,roads);
+ assert.ok(menu.every(o=>!['drill','hold'].includes(o.kind)));
+ assert.ok(menu.some(o=>o.kind==='granary'));
+ step(s,1);
+ for(let i=0;i<100;i++){
+  if(choices(s,roads).length)accept(s,'strike',roads);
+  step(s);
+ }
+ assert.ok(history(s).log.some(e=>e.kind==='capture'));
+ assert.ok(history(s).log.some(e=>e.kind==='bread'));
+});

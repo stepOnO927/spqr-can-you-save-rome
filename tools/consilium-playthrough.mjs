@@ -30,17 +30,17 @@ try{
  await click('#field-council');
  await click('[data-pact=bread]');
  console.log('ROMA decree enacted');
- let accepted=0,prior='';
+ const played=new Set();let accepted=0,prior='';
  for(let i=0;i<180&&!await visible('#review-outcome');i++){
   if(await visible('#field-council')){
    const title=await el('#field-council').innerText();
    if(title.includes('择策')){
     await click('#field-council');
-    for(const key of ['drill','hold','rescue','granary','strike','drive']){
+    for(const key of ['drill','hold','link','relief','rally','rescue','granary','strike','drive']){
      if(key===prior)continue;
      const selector='[data-pact="'+key+'"]:enabled';
      if(await visible(selector)){
-      console.log('ROMA accepted',await el(selector).innerText());await click(selector);accepted++;prior=key;break;
+      console.log('ROMA accepted',await el(selector).innerText());await click(selector);accepted++;played.add(key);prior=key;break;
      }
     }
     if(await visible('.consilium[open]'))await click('.consilium[open] .leave');
@@ -62,12 +62,15 @@ try{
   }
   await next();
  }
- assert.ok(accepted>=2);
+ assert.ok(accepted>=2);assert.ok(played.size>=Math.min(3,accepted));
+ console.log('ROMA distinct goals',...played);
  if(await visible('#review-outcome')){
   await click('#review-outcome');
   console.log('ROMA final',await el('.fasti').first().innerText());
   await click('#finalize-campaign');
   assert.ok(await visible('.legacy-entry .fasti'));
+  const final=await el('.legacy-entry .fasti').innerText();
+  assert.match(final,/占领罗马/);assert.match(final,/开仓安民/);
  }else assert.fail('Campaign still in progress after 184 months');
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}
