@@ -23,7 +23,7 @@ import {avoidGrandLabelCollisions,avoidGrandPlaceObstructions} from './map-label
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=20261222d';
 import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=20261215a';
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,requestReinforcements} from './reconnaissance.js?v=20261223u';
-import {intelligenceHtml,fortificationText,reconFailureText,pendingReconText} from './recon-ui.js?v=20261223u';
+import {intelligenceHtml,fortificationText,reconFailureText,pendingReconText} from './recon-ui.js?v=20261225d';
 import {cultureLabel} from './culture-labels.js?v=20261213';
 import {settlementAdvice} from './settlement-ui.js?v=20261213';
 import {courtMediationHtml} from './court-mediation-ui.js?v=20261213';

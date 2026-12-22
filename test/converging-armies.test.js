@@ -1,3 +1,4 @@
+import {afterActionHtml} from '../recon-ui.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,army,region,tick,upgradeSave} from '../engine.js';
@@ -50,4 +51,21 @@ test('a column with two months left cannot join this month by ticking first',()=
  assert.equal(late.move.remaining,1);
  assert.equal(late.region,'t004');
  assert.ok(!s.militaryRecon.some(r=>r.armyId===late.id&&r.source==='battle'&&r.regionId==='t006'&&r.month===s.month));
+});
+
+test('reviews separate an unplanned attack from defense and explain the roll for each side',()=>{
+ const s=crossing();tick(s);
+ const [b]=battles(s);
+ assert.equal(b.preBattleIntel,null);
+ for(const lang of ['en','zh']){
+  const zh=lang==='zh';
+  const view=(side,roll)=>afterActionHtml({...b,roll},side,lang);
+  assert.match(view('caesar',1),zh?/己方进攻，未记录战前评估/:/Friendly attack, no prebattle assessment recorded/);
+  assert.match(view('senate',1),zh?/防御作战/:/defensive battle/);
+  for(const [roll,favored,other] of [[1.1,'caesar','senate'],[.9,'senate','caesar']]){
+   assert.match(view(favored,roll),zh?/战场变数 有利/:/battlefield variation favorable/);
+   assert.match(view(other,roll),zh?/战场变数 不利/:/battlefield variation unfavorable/);
+  }
+  assert.match(view('senate',1),zh?/战场变数 接近中性/:/battlefield variation near neutral/);
+ }
 });
