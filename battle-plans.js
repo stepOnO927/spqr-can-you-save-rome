@@ -249,7 +249,16 @@ export function advanceBattlePlans(s,{autoplayPlayer=false,issueOrder,estimatedS
   if(plan.status==='paused'||plan.status==='needs_attention')continue;
   if(plan.status==='preparing'){
    const cost={treasury:2+plan.roles.length,food:plan.roles.length};
-   if(f.treasury<cost.treasury||f.food<cost.food){if(!plan.stalledAt||plan.stalledAt<date(s)-2){event(s,plan,'stalled',{},log);plan.stalledAt=date(s)}continue}
+   if(f.treasury<cost.treasury||f.food<cost.food){
+    // A cash-starved offensive must not lock a court's last troops forever.
+    // Player plans and negotiated joint operations retain their own controls.
+    if(automatedOwner&&plan.ai&&!plan.coordination&&Number.isFinite(plan.stalledAt)&&date(s)-plan.stalledAt>=2){
+     cancelPlan(s,plan.owner,plan.id,{reason:'unfunded_preparation'});continue;
+    }
+    if(plan.stalledAt==null||plan.stalledAt<date(s)-2){event(s,plan,'stalled',{},log);plan.stalledAt=date(s)}
+    continue;
+   }
+   delete plan.stalledAt;
    f.treasury-=cost.treasury;f.food-=cost.food;plan.preparation.spent.treasury+=cost.treasury;plan.preparation.spent.food+=cost.food;plan.preparation.progress++;
    for(const r of plan.roles){const a=army(s,r.armyId);if(!a)continue;if(!a.move&&!a.siege)a.morale=Math.min(85,a.morale+3);
     if(r.role==='siege'){const st=armyStats(a);if((st?.siege||0)>=1)a.planSiegeWorks=Math.min(2,(a.planSiegeWorks||0)+1)}
@@ -305,15 +314,47 @@ function endSupply(s,plan){for(const b of plan.supplyBoost){const r=region(s,b.r
 export function approveRecommendation(s,owner,planId,index,{issueOrder}){const plan=planById(s,planId);const rec=plan?.recommendations?.[index];if(!plan||plan.owner!==owner||!rec)return {ok:false};const r=issueOrder(s,rec.armyId,rec.kind,rec.target,owner);if(r.ok){if(rec.kind==='unauthorized_entry'){const role=plan.roles.find(item=>item.armyId===rec.armyId);if(role)role.state.pendingBreach={territory:rec.target,issuedAt:date(s)}}plan.recommendations.splice(index,1)}return r}
 
 // ---------- AI ----------
+// Reconsider a thin line every month. The upper end of a recent, delivered
+// sighting is a risk estimate, not a read of the opposing army or its orders.
+export function exposedFronts(s,owner){
+ const reports=freshSightings(s,owner).filter(x=>isWar(s,owner,x.owner)&&sightingAge(s,x)<=3
+  &&Number.isFinite(x.strengthBand?.[1])&&x.strengthBand[1]>0);
+ if(!reports.length)return [];
+ const home=s.regions.filter(r=>r.owner===owner);
+ const busy=new Set(plansFor(s,owner).filter(p=>LIVE.includes(p.status)).flatMap(p=>p.roles.map(r=>r.armyId)));
+ const available=s.armies.filter(a=>a.owner===owner&&a.men>0&&!a.move&&!a.siege&&!a.reorg
+  &&!busy.has(a.id)&&!['active','paused'].includes(a.expedition?.status)&&a.order?.source!=='frontier_ai'
+  &&!['partial','cut_off'].includes(a.expeditionSupply?.status)&&a.morale>=40);
+ const fronts=[];
+ for(const place of home){
+  const approaches=new Set(adjacentIds(place.id));
+  const risk=reports.filter(x=>approaches.has(x.region)).reduce((sum,x)=>sum+x.strengthBand[1],0);
+  if(!risk)continue;
+  const troops=available.filter(a=>a.region===place.id).sort((a,b)=>b.men-a.men||a.id.localeCompare(b.id));
+  if(!troops.length||troops[0].men>risk*1.25)continue;
+  // Keep enough nearby units to meet the reported force. Spare units may
+  // still join an operation, even when they share a theater with a guard.
+  const guards=[];
+  let men=0;
+  for(const unit of troops){
+   guards.push(unit);men+=unit.men;
+   if(men>=risk)break;
+  }
+  fronts.push({guards,place,risk,men});
+ }
+ return fronts.sort((a,b)=>b.risk/b.men-a.risk/a.men||b.place.tax-a.place.tax||a.place.id.localeCompare(b.place.id));
+}
+
 // Hard and expert courts build multi-army operations from their own reports;
 // standard courts set defensive lines only. Impossible plans are abandoned.
-export function aiBattlePlans(s,owner,{estimatedStrength,log=()=>{}}={}){
+export function aiBattlePlans(s,owner,{estimatedStrength,log=()=>{},exclude=new Set()}={}){
  const level=s.difficulty||'standard';if(owner==='rebels'||level==='beginner')return null;
  const mine=plansFor(s,owner).filter(p=>LIVE.includes(p.status));
  for(const p of mine)if(p.status==='needs_attention'||p.status==='paused')cancelPlan(s,owner,p.id,{reason:'abandoned'});
  const enemies=s.wars.filter(w=>w.includes(owner)).map(w=>w.find(x=>x!==owner));if(!enemies.length)return null;
  const own=s.regions.filter(r=>r.owner===owner),ownIds=new Set(own.map(r=>r.id)),sightings=freshSightings(s,owner);
  const busy=new Set(plansFor(s,owner).filter(p=>LIVE.includes(p.status)).flatMap(p=>p.roles.map(r=>r.armyId)));
+ for(const id of exclude)busy.add(id);
  const free=s.armies.filter(a=>a.owner===owner&&a.men>1200&&!a.move&&!a.siege&&!a.reorg&&!busy.has(a.id)&&ownIds.has(a.region)&&!(owner==='han'&&a.id==='hanCapitalGuard'&&s.regions.find(r=>r.id==='hanHexi')?.owner==='han')).sort((a,b)=>b.men-a.men||a.id.localeCompare(b.id));
  if(!free.length)return null;
  const threatened=own.filter(r=>adjacentIds(r.id).some(id=>sightings.some(x=>x.region===id&&enemies.includes(x.owner)))).map(r=>r.id);
@@ -328,6 +369,9 @@ export function aiBattlePlans(s,owner,{estimatedStrength,log=()=>{}}={}){
  const candidates=[];
  for(const id of new Set(own.flatMap(r=>adjacentIds(r.id)))){const rep=reportedControl(s,owner,id)?.owner;if(!enemies.includes(rep)||ownIds.has(id))continue;const seen=sightings.filter(x=>x.region===id&&x.owner===rep&&Array.isArray(x.strengthBand)&&x.strengthBand.length===2&&x.strengthBand.every(Number.isFinite));const est=seen.length?seen.reduce((n,x)=>n+(x.strengthBand[0]+x.strengthBand[1])/2,0):perRegion(rep);const reg=region(s,id),baseline=REGIONS.find(r=>r.id===id),observation=reportedFortification(s,owner,id),fort=observation&&!observation.stale?(observation.band[0]+observation.band[1])/2:1;candidates.push({id,rep,est:est*(1+fort*.25),value:(baseline?.tax||0)+(baseline?.food||0)+(reg.terrain==='urban'?4:0)+(allied.has(id)?6:0),coordinated:allied.has(id)})}
  candidates.sort((a,b)=>(b.value/Math.max(1,b.est/1000))-(a.value/Math.max(1,a.est/1000))||a.id.localeCompare(b.id));
+ // A prepared operation needs at least one paid role for every prep month.
+ const months=level==='expert'?Math.max(1,3-(focusModifiers(s,owner).planPrep||0)):0;
+ if(months&&(s.factions[owner].treasury<3*months||s.factions[owner].food<months))return null;
  const margin=level==='expert'?1.4:1.25;
  for(const c of candidates){
   const strike=free.find(a=>a.men>c.est*margin&&a.morale>=55&&findRoute(s,owner,a.region,c.id));if(!strike)continue;

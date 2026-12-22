@@ -56,6 +56,7 @@ try{
  await page.reload();await page.locator('#social-network').click();
  assert.match(await page.locator('.social-calendar').innerText(),/其他具名宾客：.+（到场）/);
  assert.ok((await page.locator('.social-network-group').filter({hasText:'跨国个人联系'}).innerText()).includes(metGuest.name));
+ assert.match(await page.locator('.social-network-group').filter({hasText:'有记录的跨国交往'}).innerText(),/克娄巴特拉.*外交好感 6.*失约压力 0/s);
  await page.locator('#factions').click();await page.locator('[data-faction="caesar"]').click();
  await page.locator('[data-cursus-foreign]').selectOption('egypt');
  const guestRow=page.locator('.cursus-foreign-list article').filter({hasText:metGuest.name});
@@ -68,6 +69,7 @@ try{
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(saved.world.cursus.recommendations.at(-1).sourceId,'lepidus');
  assert.equal(saved.world.cursus.recommendations.at(-1).status,'pending');
+ assert.equal(saved.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.diplomaticSympathy,6);
  assert.equal(saved.world.legend.evidence.filter(e=>e.kind==='kept_commitment'&&e.characterId==='lepidus').length,1);
  const missed=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail,replyToLetter}]=await Promise.all([
@@ -88,11 +90,247 @@ try{
  assert.deepEqual(missed,{status:'missed',noShow:'guest',memories:1});
  await page.reload();await page.locator('#social-network').click();
  assert.match(await page.locator('.social-calendar').innerText(),/未能举行/);
+ assert.match(await page.locator('.social-network-group').filter({hasText:'有记录的跨国交往'}).innerText(),/克娄巴特拉.*外交好感 0.*失约压力 8/s);
  await page.locator('#save').click();
  const missedSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(missedSave.mail.events.find(e=>e.noShow==='guest').status,'missed');
  assert.equal(missedSave.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
+ assert.equal(missedSave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.grievances,8);
  assert.equal(missedSave.world.legend.evidence.filter(e=>e.kind==='kept_commitment').length,0);
+ const merchant=await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{createFictionalPerson},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/dynasties.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-51;state.month=6;initializeCursus(state);
+  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  const id=createFictionalPerson(state,{name:['Nefru the Trader','商人涅弗鲁'],faction:'egypt',birthYear:-86,location:'egypt',origin:'market_merchant'});
+  state.world.characters[id].profession='merchant';(state.markets.merchants.egypt||=[]).push(id);
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
+  if(invitation?.context?.gatheringKind!=='merchant_audience'||!invitation.context.courtGuests.some(row=>row.id===id))throw Error('named merchant audience absent');
+  at(invitation.arrival);advanceMail(state);
+  if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('merchant delegate reply failed');
+  const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});if(!trip.ok)throw Error('merchant delegate travel failed');
+  for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+  at(invitation.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===invitation.id),professional=state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional;
+  if(event?.status!=='held'||!event.attendedCourtGuests.includes(id)||professional!==24)throw Error('merchant audience did not settle as a held meeting');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {id,eventId:event.id,professional};
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/商贸会面邀请.*商人涅弗鲁（到场）.*与具名商人商议贸易.*商贸会谈已举行/s);
+ await page.locator('#save').click();
+ const merchantSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(merchantSave.mail.events.find(e=>e.id===merchant.eventId).gatheringKind,'merchant_audience');
+ assert.equal(merchantSave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.professional,merchant.professional);
+ const family=await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-44;state.month=6;initializeCursus(state);
+  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
+  if(invitation?.context?.gatheringKind!=='family_introduction'||!invitation.context.courtGuests.some(row=>row.id==='ptolemy'))throw Error('named family invitation absent');
+  at(invitation.arrival);advanceMail(state);
+  if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('family delegate reply failed');
+  const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});if(!trip.ok)throw Error('family delegate travel failed');
+  for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+  at(invitation.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===invitation.id);
+  if(event?.status!=='held'||!event.introducedFamilyGuests.includes('ptolemy')||state.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.obligation!==2)throw Error('family introduction did not settle');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {eventId:event.id};
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/拜会主人家族的邀请.*托勒密十三世（到场）（已引见亲属）/s);
+ await page.locator('#save').click();
+ const familySave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.ok(familySave.mail.events.find(e=>e.id===family.eventId).introducedFamilyGuests.includes('ptolemy'));
+ assert.equal(familySave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.obligation,2);
+ const office=await page.evaluate(async()=>{
+  const [{newGame},{initializeCursus},{initializeOffices},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/office-system.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+  initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'pompey',status:'open',trust:35,nameSnapshot:['Pompey','庞培'],relationship:{trust:35}});
+  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
+  if(invitation?.context?.gatheringKind!=='official_appointment'||invitation.context.appointeeId!=='cicero')throw Error('named appointment invitation absent');
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  at(invitation.arrival);advanceMail(state);
+  if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('appointment delegate reply failed');
+  state.world.characters.lepidus.location='roma';
+  at(invitation.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===invitation.id);
+  if(event?.status!=='held'||event.introducedOfficialId!=='cicero'||state.world.cursus.contacts.find(c=>c.id==='pompey').relationship.professional!==22)throw Error('appointed official was not introduced');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {eventId:event.id};
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/会见地方行政官的邀请.*西塞罗（到场）（已引见官员）/s);
+ await page.locator('#save').click();
+ const officeSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(officeSave.mail.events.find(e=>e.id===office.eventId).introducedOfficialId,'cicero');
+ const dynastic=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{createFictionalPerson},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/dynasties.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  const held=[];
+  for(const kind of ['wedding','funeral']){
+   let state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+   if(kind==='wedding'){
+    const a=createFictionalPerson(state,{name:['Dama of Latium','拉丁姆的达玛'],faction:'senate',birthYear:-81,location:'roma',sex:'male'});
+    const b=createFictionalPerson(state,{name:['Nysa of Latium','拉丁姆的妮萨'],faction:'senate',birthYear:-80,location:'roma',sex:'female'});
+    state.world.characters[a].spouse=b;state.world.characters[b].spouse=a;
+    state.world.dynasties.marriages.push({a,b,reportedNames:[[...state.world.dynasties.catalog[a].name],[...state.world.dynasties.catalog[b].name]],year:state.year,month:state.month,simulated:true});
+   }else{
+    const id=createFictionalPerson(state,{name:['Lost Roman spouse','已故罗马配偶'],faction:'senate',birthYear:-81,location:'roma',sex:'female'});
+    state.world.characters.pompey.spouse=id;state.world.characters[id].spouse='pompey';
+    Object.assign(state.world.characters[id],{alive:false,health:'deceased',deathYear:state.year,deathMonth:state.month});
+   }
+   initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'pompey',status:'open',trust:35,nameSnapshot:['Pompey','庞培'],relationship:{trust:35}});
+   advanceMail(state);const letter=state.mail.messages.find(m=>m.context?.foreign===true);
+   if(letter?.context?.gatheringKind!==kind)throw Error(`${kind} invitation absent`);
+   const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+   at(letter.arrival);advanceMail(state);
+   if(!replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error(`${kind} delegate reply failed`);
+   state.world.characters.lepidus.location='roma';at(letter.context.date);advanceMail(state);
+   const event=state.mail.events.find(e=>e.letterId===letter.id);
+   if(event?.completedFamilyOccasion!==kind)throw Error(`${kind} ceremony did not settle`);
+   state=upgradeSave(structuredClone(state));held.push(kind);
+   if(kind==='funeral')sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  }
+  return held;
+ });
+ assert.deepEqual(dynastic,['wedding','funeral']);
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/葬礼.*为已故罗马配偶举行悼念/s);
+ await page.locator('#save').click();
+ const dynasticSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(dynasticSave.mail.events.find(e=>e.gatheringKind==='funeral').completedFamilyOccasion,'funeral');
+ const provincial=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{initializeOffices},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),
+   import('/office-system.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  let state=newGame('caesar');state.wars=[];state.year=-49;state.month=6;
+  initializeOffices(state);state.world.localGovernors.roma={faction:'senate',person:'cicero'};
+  initializeCursus(state).contacts.push({actor:'caesar',target:'senate',id:'cicero',status:'open',trust:35,nameSnapshot:['Marcus Tullius Cicero','马库斯·图利乌斯·西塞罗'],relationship:{trust:35}});
+  advanceMail(state);const letter=state.mail.messages.find(m=>m.context?.foreign===true);
+  if(letter?.context?.gatheringKind!=='provincial_visit')throw Error('player provincial visit invitation absent');
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  at(letter.arrival);advanceMail(state);
+  if(!replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('provincial visit delegate reply failed');
+  state.world.characters.lepidus.location='roma';at(letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  if(event?.completedProvincialVisit!==true)throw Error('player provincial visit did not settle');
+  state=upgradeSave(structuredClone(state));sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return event.id;
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/地方行政巡视邀请.*与任职的地方行政官共同巡视已完成/s);
+ await page.locator('#save').click();
+ const provincialSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(provincialSave.mail.events.find(e=>e.id===provincial).completedProvincialVisit,true);
+ const ceremony=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{advanceMail,replyToLetter}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-55;state.month=6;
+  initializeCursus(state).contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  const at=date=>{state.year=Math.floor((date-1)/12);state.month=date-state.year*12;advanceMail(state)};
+  advanceMail(state);
+  const letter=state.mail.messages.find(m=>m.context?.gatheringKind==='military_ceremony');
+  at(letter.arrival);
+  if(!replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('military delegate reply failed');
+  state.world.characters.lepidus.location='egypt';
+  state.armies.find(unit=>unit.id==='egyptguard').region='egyptUpper';
+  at(letter.context.date);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  if(event.status!=='held'||event.militaryCeremonyHeld!==false)throw Error('the audience and cancelled ceremony must be distinct');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:upgradeSave(structuredClone(state))}));
+  return event.id;
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/军中典礼邀请.*军中典礼取消/s);
+ await page.locator('#save').click();
+ const ceremonySave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(ceremonySave.mail.events.find(e=>e.id===ceremony).militaryCeremonyHeld,false);
+ const festival=await page.evaluate(async()=>{
+  const [{newGame,upgradeSave},{initializeCursus},{advanceMail,replyToLetter},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
+  const state=newGame('caesar');state.wars=[];state.year=-46;state.month=6;
+  state.world.characters.cleopatra.location='egyptUpper';
+  initializeCursus(state).contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,relationship:{trust:35}});
+  const at=index=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
+  advanceMail(state);
+  const letter=state.mail.messages.find(m=>m.context?.gatheringKind==='religious_festival');
+  at(letter.arrival);advanceMail(state);
+  if(!replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('festival delegate reply failed');
+  const trip=startPersonTravel(state,'lepidus',letter.context.region,{purpose:'diplomatic'});
+  if(!trip.ok||trip.months>letter.context.date-letter.arrival)throw Error('festival travel failed');
+  for(let i=1;i<=trip.months;i++){at(letter.arrival+i);advancePersonalDiplomacy(state);advanceMail(state)}
+  at(letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  if(!event.festivalHeld||!event.attendedCourtGuests.includes(event.festival.officiantId))throw Error('festival officiant absent');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:upgradeSave(structuredClone(state))}));
+  return event.id;
+ });
+ await page.reload();await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/底比斯神庙网络.*主祭主持了仪式，民众共享节宴/s);
+ await page.locator('#save').click();
+ const festivalSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(festivalSave.mail.events.find(e=>e.id===festival).festivalHeld,true);
+ assert.equal(festivalSave.world.religiousInstitutions.find(o=>o.id==='theban_temples').history.filter(h=>h.festivalId===festival).length,1);
+ console.log('Theban festival passed with a travelling delegate, named officiant, calendar and saved accounts.');
+ // A real local accord drives an invitation. Move between the campaign and
+ // the atlas twice so a lost local ruler ID or a second charge fails the test.
+ const council=await page.evaluate(async()=>{
+  const [{newGame,tick},{configureStartingDifficulty},{offerLocalContact}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/difficulty.js?v=world-main-merge-1'),import('/local-polities.js')]);
+  const state=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:1});
+  state.wars=[];state.month=6;
+  if(!offerLocalContact(state,'massilia','caesar','access').ok)throw Error('council contact unavailable');
+  for(let i=0;i<4;i++)tick(state);
+  const m=state.mail.messages.find(m=>m.context?.gatheringKind==='council_visit');
+  if(m?.delivery!=='received')throw Error('council letter did not arrive');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+  return {host:m.senderName[1],venue:m.context.seatName[1],funds:state.factions.caesar.treasury,id:m.id};
+ });
+ await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
+ await page.locator('#mail-open').click();
+ await page.locator('[data-mail-select]').filter({hasText:'议事会晚宴'}).click();
+ assert.ok((await page.locator('.mail-letter').innerText()).includes(council.host));
+ assert.match(await page.locator('#mail-representative option[value="lepidus"]').textContent(),/雷必达.*旅费/);
+ await page.locator('#mail-representative').selectOption('lepidus');
+ await page.locator('[data-mail-reply="representative"]').click();
+ await page.locator('#mail-close').click();await page.locator('#open-atlas').click();
+ await page.locator('#social-network').click();
+ const scheduled=page.locator('.social-gathering').filter({hasText:'议事会晚宴'});
+ assert.ok((await scheduled.innerText()).includes(council.host));
+ assert.ok((await scheduled.innerText()).includes(council.venue));
+ assert.equal(await page.locator('.gathering-map-marker[data-gathering="invitation:'+council.id+'"]').count(),1);
+ await page.locator('#save').click();
+ await page.evaluate(async council=>{
+  const {tick,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  const state=upgradeSave(JSON.parse(localStorage.getItem('spqr-save-1')));
+  const event=state.mail.events.find(e=>e.letterId===council.id);
+  if(state.factions.caesar.treasury>=council.funds||state.world.characters.lepidus.travel?.destination!=='narbo')throw Error('travel payment missing');
+  for(let i=state.year*12+state.month;i<event.date;i++)tick(state);
+  if(event.status!=='held'||!event.sceneId)throw Error('supper absent');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+ },council);
+ await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
+ await page.locator('#mail-open').click();
+ await page.locator('[data-mail-select]').filter({hasText:'的宴席'}).click();
+ await page.locator('[data-mail-reply="market_talk"]').click();
+ assert.match(await page.locator('.mail-letter').innerText(),/财务官/);
+ await page.locator('#mail-close').click();await page.locator('#open-atlas').click();
+ await page.locator('#social-network').click();
+ assert.match(await page.locator('.social-calendar').innerText(),/财务官将在十二个月内/);
+ await page.locator('#save').click();
+ const result=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(result.mail.events.find(e=>e.letterId===council.id).councilChoice,'market_talk');
+ assert.ok(result.mail.messages.some(m=>m.context?.kind==='council_visit_result'&&m.threadId===council.id));
+ console.log('Massilia council visit passed from paid agreement to letter, travel, map marker, topic choice, saved recommendation and reply.');
  assert.deepEqual(errors,[]);
- console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals, a witnessed kept promise and a delivered but unmet promise.');
+ console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');
 }finally{await browser.close()}

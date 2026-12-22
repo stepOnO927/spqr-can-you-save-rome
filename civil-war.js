@@ -4,6 +4,8 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {assignFictionalFieldCommander} from './dynasties.js?v=world-main-merge-1';
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {transferTerritory} from './territory.js';
+import {retireVillageCommand} from './local-villages.js';
+import {transferFieldCommand} from './expedition-supply.js';
 
 // Alternate-history claimant commands use real game theaters and armies.
 // The setup is a simulation, not a reconstruction of a historical campaign.
@@ -19,7 +21,7 @@ export function startPoliticalWar(s,parent,plot){
  const food=Math.min(12,Math.max(0,base.food));base.food-=food;
  s.world.dynasticGenerations||={};s.world.dynasticGenerations[cfg.rival]=(s.world.dynasticGenerations[cfg.rival]||0)+1;
  s.factions[cfg.rival]={treasury:plot.funds,food,manpower:0,stability:45,legitimacy:35,tax:'normal',research:0};plot.funds=0;
- for(const a of defectors){a.owner=cfg.rival;a.order=null}
+ for(const a of defectors){transferFieldCommand(a,cfg.rival,{defection:true});a.order=null}
  for(const id of plot.participants){const c=s.world.characters[id],command=s.armies.find(a=>a.characterId===id);if(c&&(!command||defectors.includes(command)))c.faction=cfg.rival}
  transferTerritory(s,home.id,cfg.rival,'secession');home.loyalty=45;s.world.leadership[cfg.rival]=[plot.person];
  s.world.claimants[parent]||=[];if(!s.world.claimants[parent].includes(plot.person))s.world.claimants[parent].push(plot.person);
@@ -92,7 +94,7 @@ export function resolveDynasticWars(s){
   if(person){person.faction=parent;if(!person.alive)person.location=null}
   if(rivalWins){
    for(const r of s.regions)if(r.owner===cfg.rival)transferTerritory(s,r.id,parent,'command_merger');
-   for(const a of s.armies)if(a.owner===cfg.rival)a.owner=parent;
+   for(const a of s.armies)if(a.owner===cfg.rival)transferFieldCommand(a,parent);
    s.world.leadership[parent]=person?.alive?[war.claimant]:[];
    s.world.claimants[parent]=[...new Set([...(s.world.claimants[parent]||[]).filter(id=>id!==war.claimant),...oldLeaders.filter(id=>s.world.characters[id]?.alive&&id!==war.claimant)])];
    if(s.factions[cfg.rival]){s.factions[parent].treasury+=s.factions[cfg.rival].treasury;s.factions[parent].food+=s.factions[cfg.rival].food;s.factions[parent].manpower+=s.factions[cfg.rival].manpower}
@@ -104,6 +106,7 @@ export function resolveDynasticWars(s){
   const inherited=rivalWins?s.wars.filter(w=>w.includes(cfg.rival)).map(w=>w.find(id=>id!==cfg.rival)).filter(id=>id!==parent&&!s.alliances.some(a=>a.includes(parent)&&a.includes(id))):[];
   s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of inherited)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
   s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));
+  retireVillageCommand(s,cfg.rival,parent);
   delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
   for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
   s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:rivalWins?'civil_war_victory':'civil_war_defeat',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);
@@ -124,13 +127,14 @@ export function settleDynasticWar(s,parent){
  for(const a of s.armies.filter(a=>[parent,cfg.rival].includes(a.owner))){
   if(a.move&&[parent,cfg.rival].includes(s.regions.find(r=>r.id===a.move.to)?.owner))a.move=null;
   if(a.siege&&[parent,cfg.rival].includes(s.regions.find(r=>r.id===a.siege.region)?.owner))a.siege=null;
-  if(a.owner===cfg.rival)a.owner=parent;
+  if(a.owner===cfg.rival)transferFieldCommand(a,parent);
  }
  for(const r of s.regions)if(r.owner===cfg.rival)transferTerritory(s,r.id,parent,'command_merger');
  if(person){person.faction=parent;if(person.alive&&(parent==='egypt'||!leaders.length))leaders.push(war.claimant)}
  s.world.leadership[parent]=[...new Set(leaders)];s.world.claimants[parent]=(s.world.claimants[parent]||[]).filter(id=>id!==war.claimant);
  const base=s.factions[parent],rival=s.factions[cfg.rival];base.treasury+=rival.treasury;base.food+=rival.food;base.manpower+=rival.manpower;
  s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of enemies)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
+ retireVillageCommand(s,cfg.rival,parent);
  s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
  for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
  s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:'negotiated_settlement',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);

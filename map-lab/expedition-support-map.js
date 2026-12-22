@@ -64,6 +64,15 @@ export function expeditionSupportMap(state, coordinatesByTheater) {
     if (army.owner === viewer && army.men > 0) {
       const name = army.name?.en || army.name || army.id;
       const supply = armyExpeditionSupply(state, army);
+      if (supply.status === 'land_supply' && supply.route?.length > 1) {
+        addPath('land_supply', supply.route, name, {id: army.id, treasury: supply.treasury});
+        entries.push({kind: 'land_supply', id: army.id, theaterId: army.region, name, route: supply.route, food: supply.food, treasury: supply.treasury});
+      }
+      for (const shipment of army.landSupplyCargo?.shipments || []) {
+        if (shipment.owner !== viewer || !Array.isArray(shipment.route)) continue;
+        addPath('land_cargo', shipment.route.slice(shipment.leg), name, {id: army.id, shipmentId: shipment.id, food: shipment.food});
+        entries.push({kind: 'land_cargo', id: army.id, theaterId: army.region, name, shipmentId: shipment.id, food: shipment.food, current: shipment.route[shipment.leg], destination: shipment.destination, blockedMonths: shipment.blockedMonths});
+      }
       if (supply.status === 'maritime_supply' && supply.seaRoute?.length > 1) {
         addPath('sea_supply', supply.seaRoute, name, {id: army.id, treasury: supply.treasury});
         entries.push({kind: 'sea_supply', id: army.id, theaterId: army.region, name, route: supply.seaRoute, food: supply.food, treasury: supply.treasury, seaLegTreasury: supply.seaLegTreasury, foodHandlingTreasury: supply.foodHandlingTreasury});
@@ -72,7 +81,7 @@ export function expeditionSupportMap(state, coordinatesByTheater) {
         if (shipment.owner !== viewer || !Array.isArray(shipment.route)) continue;
         const remaining = shipment.route.slice(shipment.leg);
         addPath('sea_cargo', remaining, name, {id: army.id, shipmentId: shipment.id, food: shipment.food});
-        entries.push({kind: 'sea_cargo', id: army.id, theaterId: army.region, name, shipmentId: shipment.id, food: shipment.food, current: shipment.route[shipment.leg], destination: army.region, blockedMonths: shipment.blockedMonths});
+        entries.push({kind: 'sea_cargo', id: army.id, theaterId: army.region, name, shipmentId: shipment.id, food: shipment.food, current: shipment.route[shipment.leg], destination: shipment.route.at(-1), blockedMonths: shipment.blockedMonths});
       }
     }
     const order = army.expedition;

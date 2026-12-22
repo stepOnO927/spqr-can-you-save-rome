@@ -1,0 +1,133 @@
+import {restitutionOptions,restitutionQuote,proposeRestitution,answerRestitution,
+ restitutionTerms,signatories,visibleRestitution} from './three-court-settlement.js';
+import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
+import {replyToLetter} from './epistulae.js?v=world-main-merge-1';
+
+function add(parent,tag,label){
+ const element=document.createElement(tag);
+ if(label!==undefined)element.textContent=label;
+ if(tag==='button')element.type='button';
+ parent.append(element);
+ return element;
+}
+
+export function renderRestitutionConference({panel,state,language,target,refresh}){
+ const me=state.player,zh=language==='zh',lang=zh?1:0;
+ const name=id=>FACTIONS[id]?.short?.[lang]||id;
+ const term=({region,claimant})=>(state.regions.find(r=>r.id===region)?.name?.[lang]||region)+' → '+name(claimant);
+ const options=restitutionOptions(state,me,target);
+ const records=(state.world?.restitutionConferences||[]).filter(c=>
+  visibleRestitution(c,me)&&signatories(c).includes(target)).slice(0,5);
+ if(!options.length&&!records.length)return;
+ const box=add(panel,'section');
+ box.className='rule-block';
+ box.id='three-court-restitution-'+target;
+ const multi=options.length>1||records.some(c=>c.extraTerms?.length);
+ const title=multi?(zh?'多方领土归还会议':'FRONTIER PEACE CONFERENCE'):(zh?'三方领土归还会议':'THREE-COURT RESTITUTION');
+ add(box,'h3',title+' · '+name(target));
+ add(box,'p',zh?'交战对手与每个法理归属方分别收到完整条款。所有同意回信送达后才会同时停战和归还领土。任何一处易手、条款失效或回信遗失，整份和约都不会执行。驻军留在原地。':
+  'The enemy and each claimant receive the full treaty. Peace and all transfers require every acceptance to arrive. A lost reply or a change of control voids the settlement. Armies stay in place.');
+ if(options.length){
+  const label=add(box,'label',zh?'归还战区 ':'Restore theater ');
+  const primary=add(label,'select');
+  primary.dataset.restitutionRegion='';
+  const extra=options.length>1?add(box,'fieldset'):null;
+  if(extra)add(extra,'legend',zh?'一并归还（可选）':'Include in the same treaty');
+  const checkboxes=[];
+  for(const r of options){
+   const text=term({region:r.id,claimant:r.legalSovereign});
+   add(primary,'option',text).value=r.id;
+   if(!extra)continue;
+   const row=add(extra,'label'),check=add(row,'input');
+   check.type='checkbox';check.value=r.id;check.dataset.restitutionExtra=r.id;
+   row.append(' '+text);
+   checkboxes.push(check);
+  }
+  const summary=add(box,'p'),send=add(box,'button'),feedback=add(box,'p');
+  summary.dataset.restitutionSummary='';
+  send.dataset.restitutionSend='';
+  feedback.dataset.restitutionFeedback='';
+  feedback.setAttribute('role','status');
+  const reason=code=>({
+   treasury:zh?'国库不足，无法支付信使费用。':'Insufficient treasury for the couriers.',
+   last_seat:zh?'必须至少保留一个战区。':'Keep at least one theater.',
+   hostile_claimants:zh?'归属方之间仍在交战，请调整条款。':'The claimants are at war with each other.',
+   pending:zh?'已有一方正在等待另一场会议的结果。':'A participant already has a pending conference.'
+  }[code]||(zh?'当前局势已不允许寄出这份和约。':'These terms are no longer available.'));
+  const selected=()=>checkboxes.filter(el=>el.checked&&el.value!==primary.value).map(el=>el.value);
+  const quote=()=>restitutionQuote(state,me,target,primary.value,selected());
+  let confirmed=null;
+  function review(){
+   confirmed=null;
+   for(const el of checkboxes){
+    el.parentElement.hidden=el.value===primary.value;
+    if(el.parentElement.hidden)el.checked=false;
+   }
+   const q=quote(),places=selected().length+1;
+   send.disabled=!q.ok;
+   feedback.textContent=q.ok?'':reason(q.reason);
+   summary.textContent=q.ok?(zh?`${places} 个战区 · ${q.parties.length-1} 封信 · 共 ${q.fee} 金。每个收信方只需一封信。`:
+    `${places} theater(s) · ${q.parties.length-1} couriers · ${q.fee} treasury. Each court receives one letter.`):'';
+   send.textContent=zh?'寄出归还提议':'Send restitution offer';
+  }
+  primary.onchange=review;
+  for(const check of checkboxes)check.onchange=review;
+  review();
+  send.onclick=()=>{
+   const q=quote();
+   if(!q.ok){review();return}
+   const terms=JSON.stringify(q);
+   if(confirmed!==terms){
+    confirmed=terms;
+    send.textContent=zh?'确认寄出 · '+q.fee+' 金':'Confirm dispatch · '+q.fee+' treasury';
+    feedback.textContent=q.terms.map(term).join(zh?'、':', ')+(zh?'。寄出即付费，送达前不移交。':'. Pay on dispatch. No immediate transfers.');
+    return;
+   }
+   const result=proposeRestitution(state,me,target,primary.value,selected());
+   if(result.ok)refresh();else review();
+  };
+ }
+ for(const c of records){
+  const record=add(box,'article');
+  record.dataset.restitutionRecord=c.id;
+  add(record,'strong',campaignDate(c.sent.month,c.sent.year,language)+' · '+signatories(c).map(name).join(' / '));
+  const list=add(record,'ul');
+  for(const t of restitutionTerms(c))add(list,'li',term(t));
+  const status={
+   pending:zh?'等待独立答复':'Awaiting independent replies',
+   concluded:zh?'各方批准，已生效':'All courts ratified',
+   refused:zh?'一方拒绝，未生效':'Refused by a court',
+   no_reply:zh?'答复未送达，未生效':'Missing replies',
+   lapsed:zh?'局势变更，提议失效':'Lapsed after circumstances changed'
+  };
+  add(record,'p',status[c.status]);
+  if(c.status!=='pending')continue;
+  if(c.proposer===me){
+   // Never display another court's decision while its reply is sealed.
+   for(const id of signatories(c).slice(1)){
+    const response=c.responses[id];
+    const delivered=response.phase==='done'&&response.decision!=='no_reply';
+    const text=delivered?(response.decision==='accept'?(zh?'同意':'Accepted'):(zh?'拒绝':'Refused')):(zh?'尚未收到回信':'Awaiting reply');
+    add(record,'div',name(id)+' · '+text);
+   }
+  }
+  const own=c.responses[me];
+  if(own?.phase!=='awaiting_decision')continue;
+  const out=add(record,'p');
+  out.setAttribute('role','status');
+  for(const choice of ['accept','refuse']){
+   const text=choice==='accept'?(zh?'同意':'ACCEPT'):(zh?'拒绝':'REFUSE');
+   const button=add(record,'button',text);
+   button.dataset.restitutionAnswer=c.id+':'+choice;
+   button.onclick=()=>{
+    out.textContent=zh?'确认对整份和约作出答复？':'Confirm this decision on the entire treaty?';
+    const confirm=add(out,'button',zh?'确认':'CONFIRM');
+    confirm.onclick=()=>{
+     const result=own.mailId?replyToLetter(state,own.mailId,choice,{answerRestitution}):answerRestitution(state,c.id,me,choice);
+     if(result.ok)refresh();else out.textContent=zh?'此提议已不能答复。':'This proposal can no longer be answered.';
+    };
+   };
+  }
+ }
+}

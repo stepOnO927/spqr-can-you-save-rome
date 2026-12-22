@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,region,tick,upgradeSave,previewMarch,moveArmy} from '../engine.js?v=world-main-merge-1';
-import {observeControl,reportedControl,requestControlReport,advanceControlScouts} from '../control-intelligence.js?v=world-main-merge-1';
+import {observeControl,reportedControl,quoteControlReport,requestControlReport,advanceControlScouts} from '../control-intelligence.js?v=world-main-merge-1';
+import {setBorderPolicy} from '../border-access.js?v=world-main-merge-1';
+import {validPlayableCampaign} from '../local-campaign-save.js';
+import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 import {drawMap} from '../map.js?v=world-main-merge-1';
 import {advanceMovements} from '../movements.js?v=world-main-merge-1';
 import {buildChessboard} from '../chessboard.js?v=world-main-merge-1';
 import {observeDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
 import {observeBalanceOfPower} from '../coalitions.js?v=world-main-merge-1';
+
+function advanceScoutMonths(state,months){for(let i=0;i<months;i++){if(++state.month>12){state.month=1;state.year++}advanceControlScouts(state)}}
 
 test('undelivered frontier control cannot reveal contacts, chessboard threats or AI balance',()=>{
  const base=newGame('caesar');delete base.controlKnowledge.caesar.italiaN;
@@ -60,23 +65,64 @@ test('a remote uprising is not instantly published in the player chronicle',()=>
 });
 test('a traveler report observes halfway through a round trip and arrives only for its sender',()=>{
  let s=newGame('caesar');region(s,'parthia').owner='egypt';const treasury=s.factions.caesar.treasury;
- assert.equal(requestControlReport(s,'parthia').ok,true);assert.equal(s.factions.caesar.treasury,treasury-5);assert.equal(requestControlReport(s,'parthia').reason,'pending');
- s.world.intelSeed=1000;s.month=2;advanceControlScouts(s);s.month=3;advanceControlScouts(s);
+ const trip=requestControlReport(s,'parthia');assert.equal(trip.ok,true);assert.equal(s.factions.caesar.treasury,treasury-trip.cost);assert.equal(requestControlReport(s,'parthia').reason,'pending');
+ assert.ok(trip.months>4&&trip.route.length>2);
+ s.world.intelSeed=1000;const outward=(trip.months-2)/2;advanceScoutMonths(s,outward);
  assert.equal(reportedControl(s,'caesar','parthia').owner,'parthia');
- s=upgradeSave(JSON.parse(JSON.stringify(s)));region(s,'parthia').owner='rebels';s.month=4;advanceControlScouts(s);s.month=5;advanceControlScouts(s);
- assert.deepEqual(reportedControl(s,'caesar','parthia'),{owner:'egypt',year:-49,month:3,source:'travelers'});
+ const observed=structuredClone(s.controlScouts[0].sealed);
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));region(s,'parthia').owner='rebels';advanceScoutMonths(s,trip.months-outward);
+ assert.deepEqual(reportedControl(s,'caesar','parthia'),observed);
  assert.equal(reportedControl(s,'senate','parthia').owner,'parthia');
 });
 test('travelers may bring old or no information and a later frontier observation takes precedence',()=>{
  for(const [seed,status,owner] of [[0,'complete','parthia'],[1972,'no_reply','parthia']]){
-  const s=newGame('caesar');region(s,'parthia').owner='egypt';requestControlReport(s,'parthia');s.world.intelSeed=seed;
-  for(let m=2;m<=5;m++){s.month=m;advanceControlScouts(s)}
+  const s=newGame('caesar');region(s,'parthia').owner='egypt';const trip=requestControlReport(s,'parthia');s.world.intelSeed=seed;
+  advanceScoutMonths(s,trip.months);
   assert.equal(s.controlScouts[0].status,status);assert.equal(reportedControl(s,'caesar','parthia').owner,owner);
  }
- const s=newGame('caesar');region(s,'parthia').owner='egypt';requestControlReport(s,'parthia');s.world.intelSeed=1000;
- s.month=2;advanceControlScouts(s);s.month=3;advanceControlScouts(s);s.month=4;
- s.controlKnowledge.caesar.parthia={owner:'rebels',year:-49,month:4};advanceControlScouts(s);s.month=5;advanceControlScouts(s);
+ const s=newGame('caesar');region(s,'parthia').owner='egypt';const trip=requestControlReport(s,'parthia');s.world.intelSeed=1000;
+ advanceScoutMonths(s,(trip.months-2)/2+1);
+ s.controlKnowledge.caesar.parthia={owner:'rebels',year:s.year,month:s.month};advanceScoutMonths(s,(trip.months-2)/2+1);
  assert.equal(reportedControl(s,'caesar','parthia').owner,'rebels');
+});
+test('merchant routes scale by distance and honor peacetime commercial closure',()=>{
+ const s=newGame('caesar');s.wars=[];
+ const near=quoteControlReport(s,'roma'),far=quoteControlReport(s,'parthia');
+ assert.equal(near.ok,true);assert.equal(far.ok,true);
+ assert.ok(far.cost>near.cost&&far.months>near.months);
+ const before=s.factions.caesar.treasury;
+ assert.equal(setBorderPolicy(s,'senate','commercial','closed').ok,true);
+ assert.equal(quoteControlReport(s,'italiaN').reason,'route');
+ assert.equal(requestControlReport(s,'italiaN').reason,'route');
+ assert.equal(s.factions.caesar.treasury,before);
+});
+test('planning a traveler route does not use a secret controller',()=>{
+ const a=newGame('caesar'),b=newGame('caesar');
+ delete a.controlKnowledge.caesar.parthia;delete b.controlKnowledge.caesar.parthia;
+ region(b,'parthia').owner='egypt';
+ assert.deepEqual(quoteControlReport(a,'parthia'),quoteControlReport(b,'parthia'));
+});
+test('a newly closed actual border interrupts a routed traveler without revealing the far court',()=>{
+ const s=newGame('caesar');s.wars=[];
+ const trip=requestControlReport(s,'roma');assert.equal(trip.ok,true);
+ const old=structuredClone(reportedControl(s,'caesar','roma'));
+ advanceScoutMonths(s,1);
+ assert.equal(setBorderPolicy(s,'senate','commercial','closed').ok,true);
+ advanceScoutMonths(s,trip.months);
+ assert.equal(s.controlScouts[0].status,'no_reply');
+ assert.deepEqual(reportedControl(s,'caesar','roma'),old);
+});
+test('old four-month traveler missions finish after save upgrade; malformed new routes are rejected',()=>{
+ let s=newGame('caesar');region(s,'parthia').owner='egypt';
+ s.controlScouts=[{actor:'caesar',region:'parthia',status:'pending',remaining:4,year:s.year,month:s.month}];
+ assert.equal(validPlayableCampaign(s),true);
+ s=upgradeSave(structuredClone(s));s.world.intelSeed=1000;
+ advanceScoutMonths(s,4);
+ assert.equal(s.controlScouts[0].status,'complete');
+ const next=newGame('caesar');assert.equal(requestControlReport(next,'roma').ok,true);
+ next.controlScouts[0].route[1]='parthia';
+ assert.equal(validPlayableCampaign(next),false);
+ assert.ok(inspectState(next).some(item=>item.code==='invalid-control-scout-route'));
 });
 test('march previews and acceptance depend on the reported controller, not secret control',()=>{
  const a=newGame('caesar'),b=newGame('caesar');region(b,'italiaN').owner='egypt';

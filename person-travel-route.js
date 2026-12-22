@@ -12,7 +12,7 @@ export function personTravelRoute(s,person,owner,destination,purpose='civilian')
   if(!current)break;unvisited.delete(current);if(current===destination)break;
   for(const edge of ROUTES.filter(x=>x[0]===current||x[1]===current)){
    const next=edge[0]===current?edge[1]:edge[0],region=s.regions.find(r=>r.id===next);
-   if(!region||!unvisited.has(next)||!nonMilitaryAccessStatus(s,owner,next,reportedControl(s,owner,next)?.owner,purpose).allowed)continue;
+   if(!region||!unvisited.has(next)||!nonMilitaryAccessStatus(s,owner,next,reportedControl(s,owner,next)?.owner??null,purpose).allowed)continue;
    const months=(edge[2]==='sea'?3:1)+(['hills','desert'].includes(region.terrain)?1:0)+(['frail','wounded'].includes(person.health)?1:0),distance=distances[current]+months;
    if(distances[next]===undefined||distance<distances[next]){distances[next]=distance;paths[next]=[...paths[current],{to:next,months,sea:edge[2]==='sea'}]}
   }
