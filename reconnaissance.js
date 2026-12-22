@@ -23,7 +23,7 @@ export function reconReports(s,owner,regionId){
   const peers=reports.filter(r=>r!==report&&r.source!==report.source&&observedAt(r)===observedAt(report)&&r.min!=null&&report.min!=null);
   const corroborated=peers.some(r=>Math.max(report.min,r.min)<=Math.min(report.max,r.max));
   const disputed=peers.some(r=>Math.max(report.min,r.min)>Math.min(report.max,r.max));
-  const confidence=age>6?'outdated':report.source==='battle'?(age<=1?'confirmed':'highly credible'):disputed?'disputed':report.min==null?'rumor':corroborated?'highly credible':'unverified';
+  const confidence=age>6?'outdated':disputed?'disputed':report.source==='battle'?(age<=1?'confirmed':'highly credible'):report.min==null?'rumor':corroborated?'highly credible':'unverified';
   return {...report,observationYear:report.observationYear??report.year,observationMonth:report.observationMonth??report.month,arrivalYear:report.arrivalYear??report.year,arrivalMonth:report.arrivalMonth??report.month,age,confidence,corroborated,disputed,reliability:report.reliability??(report.source==='probe'?'medium':'low')};
  });
 }
@@ -46,6 +46,16 @@ function supplyExposure(s,unit,target,plan){
  if(!hostileFlanks)return null;
  return {approachId:approach.id,approachName:[...approach.name],hostileFlanks};
 }
+// A stack of reports from a single source must not push the contrary
+// estimate out of the four entries carried into battle and the review.
+function briefingReports(reports){
+ const shown=reports.slice(0,4),lead=shown[0];
+ if(!lead?.disputed||reports.length<=4)return shown;
+ const contrary=reports.find(r=>r.source!==lead.source&&observedAt(r)===observedAt(lead)&&
+  Number.isFinite(r.min)&&Number.isFinite(r.max)&&Math.max(r.min,lead.min)>Math.min(r.max,lead.max));
+ if(contrary&&!shown.includes(contrary))shown[3]=contrary;
+ return shown;
+}
 export function assessment(s,armyId,regionId,plan=null){
  const unit=army(s,armyId),target=region(s,regionId);
  if(!unit||!target||unit.owner!==s.player)return null;
@@ -61,11 +71,11 @@ export function assessment(s,armyId,regionId,plan=null){
  const probeAlertPercent=available(s,unit,target)?probeExposure(effects,target):null;
  return {friendly:unit.men,morale:unit.morale,commander:[...unit.commander],probeAlertPercent,doctrineAttack:effects.combatAttack||0,terrain:target.terrain,fort:fortReport?.defensive.fort??null,fortReport,
   regionId,owner:target.owner,report,sighting:sighting?{year:sighting.observationYear??sighting.year,month:sighting.observationMonth??sighting.month,region:sighting.region,age:intelligenceAge(s,sighting)}:null,
-  risk:!report||!['confirmed','highly credible'].includes(confidence)?'high uncertainty':report.max>unit.men?'high':'uncertain',
+  risk:!report||report.age+(plan?.months??1)>6||!['confirmed','highly credible'].includes(confidence)?'high uncertainty':report.max>unit.men?'high':'uncertain',
   food,campaignBudget:budget?{treasury:faction.treasury,unpaidMonths:faction.unpaidMonths||0,food,treasuryNet:budget.projectedNet,foodNet:budget.foodNet}:null,
   // Keep the local route factor separate from national food. The combat
   // simulation multiplies them once; the review must not imply a second loss.
-  supply:Math.round(100*localSupply),reinforcementLocalLoyalty:localSite?.owner===unit.owner?localSite.loyalty:null,reinforcementIsolated:isolated,reinforcementProjectedLoss,reinforcementMoraleLoss:reinforcementProjectedLoss?(isolated?5:2):0,travelMonths:plan?.months??1,landing:!!(plan?.path?.at(-1)?.sea??plan?.sea),supplyExposure:supplyExposure(s,unit,target,plan),reinforcementRisk:'possible',reports:reports.slice(0,4)};
+  supply:Math.round(100*localSupply),reinforcementLocalLoyalty:localSite?.owner===unit.owner?localSite.loyalty:null,reinforcementIsolated:isolated,reinforcementProjectedLoss,reinforcementMoraleLoss:reinforcementProjectedLoss?(isolated?5:2):0,travelMonths:plan?.months??1,landing:!!(plan?.path?.at(-1)?.sea??plan?.sea),supplyExposure:supplyExposure(s,unit,target,plan),reinforcementRisk:'possible',reports:briefingReports(reports)};
 }
 function available(s,unit,target){return !!(unit&&target&&!unit.move&&!unit.siege&&!unit.reconPending&&!unit.trainingRemaining&&unit.men>0&&adjacent(unit.region,s).some(x=>x.to===target.id&&!x.sea)&&isWar(s,unit.owner,target.owner));}
 export function sendScouts(s,armyId,regionId,actor=s.player){

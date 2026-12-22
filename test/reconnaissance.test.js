@@ -436,3 +436,44 @@ test('training and probe recovery survive reload and exclude competing field ord
   assert.ok(!army(restored,id).trainingRemaining&&!army(restored,id).reconPending);
  }
 });
+
+test('the council retains dissent even behind four same-month battle and scout reports',()=>{
+ const s=newGrandGame('senate');
+ const base={owner:'senate',armyId:'italy',regionId:'cisalpine',year:s.year,month:s.month,min:2000,max:4000,source:'battle',reliability:'high'};
+ s.militaryRecon=[base,...Array.from({length:3},()=>({...base,source:'scouts'})),{...base,source:'probe',min:9500,max:14000}];
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ const review=()=>assessment(loaded,'italy','cisalpine');
+ const a=review();
+ assert.equal(a.report.corroborated,true);
+ assert.equal(a.report.confidence,'disputed');
+ assert.equal(a.risk,'high uncertainty');
+ assert.equal(a.reports.length,4);
+ assert.equal(a.reports.at(-1).source,'probe');
+ for(const lang of ['en','zh']){
+  const text=intelligenceHtml(a,region(loaded,'cisalpine'),lang);
+  assert.match(text,/9,500–14,000/);
+  assert.match(text,lang==='zh'?/军议建议.*同月报告互相矛盾/:/War Council advice.*Reports from the same month conflict/);
+  assert.match(text,lang==='zh'?/来源可靠度／互证.*互相矛盾/:/Reliability \/ corroboration.*Conflicting/);
+ }
+ army(loaded,'xiii').men=99;
+ assert.deepEqual(review(),a);
+ assert.ok(moveArmy(loaded,'italy','cisalpine').ok);
+ const saved=upgradeSave(JSON.parse(JSON.stringify(loaded)));
+ const snapshot=army(saved,'italy').attackIntel;
+ assert.equal(snapshot.report.confidence,'disputed');
+ assert.equal(snapshot.reports.at(-1).max,14000);
+});
+test('the adviser considers intelligence age at arrival without consulting undelivered estimates',()=>{
+ const s=newGrandGame('senate');s.month=6;
+ const base={owner:'senate',armyId:'italy',regionId:'cisalpine',year:s.year,month:1,min:2000,max:4000,source:'battle'};
+ s.militaryRecon=[base,{...base,arrivalMonth:7,source:'probe',min:10500,max:13000}];
+ const near=assessment(s,'italy','cisalpine',{months:1}),far=assessment(s,'italy','cisalpine',{months:2});
+ assert.equal(near.risk,'uncertain');
+ assert.equal(far.risk,'high uncertainty');
+ assert.equal(far.reports.length,1);
+ for(const lang of ['en','zh']){
+  const text=intelligenceHtml(far,region(s,'cisalpine'),lang);
+  assert.match(text,lang==='zh'?/抵达时这份情报将过时/:/outdated on arrival/);
+  assert.doesNotMatch(text,/10,500|13,000/);
+ }
+});

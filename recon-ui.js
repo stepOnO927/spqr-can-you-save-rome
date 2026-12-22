@@ -70,6 +70,17 @@ export function fortificationText(s,observer,regionId,lang){
  const observed=safe(date(report.observationYear,report.observationMonth,z));
  return `≈${Math.round(fort)} · ${observed}${report.age>2?(z?' · 可能过时':' · may be outdated'):''}`;
 }
+export function adviserAssessment(a,lang){
+ const zh=lang==='zh',r=a.report,notes=[];
+ if(r?.disputed)notes.push(zh?'同月报告互相矛盾。比较各方估计，勿把较低数字当成定论。':'Reports from the same month conflict. Compare estimates before relying on the lower figure.');
+ if(!Number.isFinite(r?.min)||!Number.isFinite(r?.max))notes.push(zh?'敌军兵力未明。可在相邻陆地派斥候，或暂缓进攻。':'Enemy strength is unknown. Consider scouting from adjacent land or delaying the attack.');
+ else if(r.max>a.friendly)notes.push(zh?'估计上限超过己方兵力，可考虑增援。':'The upper estimate exceeds this army’s strength. Consider reinforcements.');
+ else if(!r.disputed)notes.push(zh?'估计上限未超过己方兵力，仍须考虑地形和敌方增援。':'The upper estimate is within your strength. Terrain and enemy reinforcements still matter.');
+ if(r?.age>6)notes.push(zh?'情报已过时，建议重新侦察。':'The report is outdated. Consider scouting again.');
+ else if(r&&a.travelMonths>0&&r.age+a.travelMonths>6)notes.push(zh?'按预计行程，抵达时这份情报将过时。':'At the planned pace this report will be outdated on arrival.');
+ return notes.join(' ');
+}
+
 export function intelligenceHtml(a,r,lang){
  if(!a)return '';
  const z=lang==='zh',report=a.report;
@@ -92,11 +103,12 @@ export function intelligenceHtml(a,r,lang){
   ...(a.reinforcementLocalLoyalty!=null?[[z?'本地征募代价':'Local reinforcement tradeoff',z?`请求增援将消耗 24 国库、6 粮食、3,000 兵源及 1 个月；当地忠诚 ${a.reinforcementLocalLoyalty} → ${Math.max(0,a.reinforcementLocalLoyalty-3)}（−${Math.min(3,a.reinforcementLocalLoyalty)}）。${reinforcementRisk}`:`Reinforcements cost 24 treasury, 6 food, 3,000 manpower and 1 month; local loyalty ${a.reinforcementLocalLoyalty} → ${Math.max(0,a.reinforcementLocalLoyalty-3)} (−${Math.min(3,a.reinforcementLocalLoyalty)}). ${reinforcementRisk}`]]:[]),
   [z?'已知地形／敌方工事':'Known terrain / enemy works',safe(local(a.terrain,z))+' / '+(a.fort==null?(z?'未知':'Unknown'):`≈${safe(a.fort)} (${safe(date(a.fortReport?.observationYear,a.fortReport?.observationMonth,z))})`)],
   [z?'敌军估计':'Enemy estimate',range(report,z)],
+  [z?'军议建议':'War Council advice',safe(adviserAssessment(a,lang))],
   [z?'最后目击地点':'Last reported presence',lastPresence],
   [z?'最新报告来源':'Latest report source',report?safe(local(report.source,z)):a.sighting?(z?'边境目击':'Frontier sighting'):(z?'无':'None')],
   [z?'最新报告观察／送达日期':'Latest report observed / arrived',report?date(report.observationYear??report.year,report.observationMonth??report.month,z)+' / '+date(report.arrivalYear??report.year,report.arrivalMonth??report.month,z):a.sighting?date(a.sighting.year,a.sighting.month,z):(z?'无':'None')],
   [z?'可信度／时效':'Confidence / age',safe(local(report?.confidence??(a.sighting?'rumor':'unknown'),z))+' / '+(report?duration(report.age,z):a.sighting?.age!=null?duration(a.sighting.age,z):(z?'未知':'unknown'))],
-  [z?'来源可靠度／互证':'Reliability / corroboration',report?safe(local(report.reliability,z))+' / '+(report.corroborated?(z?'有':'Yes'):report.disputed?(z?'互相矛盾':'Conflicting'):(z?'无':'No')):(z?'未知':'Unknown')],
+  [z?'来源可靠度／互证':'Reliability / corroboration',report?safe(local(report.reliability,z))+' / '+(report.disputed?(z?'互相矛盾':'Conflicting'):report.corroborated?(z?'有':'Yes'):(z?'无':'No')):(z?'未知':'Unknown')],
   [z?'部署／误报风险':'Positions / misinformation',safe(local(report?.positions??'positions unconfirmed',z))+' / '+safe(local(report?.misinformationRisk??'high',z))+' '+roadWarning(report,z)],
   [z?'行军时间／敌方增援':'Travel / enemy reinforcement',duration(a.travelMonths,z)+' / '+safe(local(a.reinforcementRisk,z))],
   [z?'登陆风险':'Landing risk',a.landing?(z?'海上登陆会削弱进攻准备；沿岸防御未知。航行期间使用舰队存粮，登陆时的存粮可能与上方出发地补给不同。':'Seaborne landing reduces attack readiness; coastal defenses may be unknown. The army uses convoy stores at sea, which may differ from departure supply when it lands.'):(z?'无海上登陆':'No seaborne landing')]
@@ -111,7 +123,7 @@ export function afterActionHtml(b,player,lang){
  const opposingReports=intel?.report?.disputed?(intel.reports||[]).filter(r=>r!==intel.report&&r.source!==intel.report.source&&reportedAt(r)===reportedAt(intel.report)&&Number.isFinite(r.min)&&Number.isFinite(r.max)&&Math.max(r.min,intel.report.min)>Math.min(r.max,intel.report.max)):[];
  const reportText=r=>safe(local(r.source,z))+' '+range(r,z)+' ('+safe(date(r.observationYear??r.year,r.observationMonth??r.month,z))+')';
  const conflictNote=opposingReports.length?(z?' 出发时已有互相矛盾的同月报告：':' At departure, same-month reports conflicted: ')+[intel.report,...opposingReports].map(reportText).join(z?'；':'; ')+(z?'。这些估计都未经核实。':'. None of these estimates was verified.') : '';
- const incompleteIntel=intel&&(!intel.report||!Number.isFinite(intel.report.min)||!Number.isFinite(intel.report.max)||['rumor','unverified','disputed','outdated','unknown'].includes(intel.report.confidence));
+ const incompleteIntel=intel&&(intel.report?.disputed||!intel.report||!Number.isFinite(intel.report.min)||!Number.isFinite(intel.report.max)||['rumor','unverified','disputed','outdated','unknown'].includes(intel.report.confidence));
  const estimate=b.combatEstimate?.[own==='attacker'?'defender':'attacker'];
  const age=intel?.report?intelligenceAge(b,intel.report):null;
  const lessons=[];if(own==='attacker'&&['hills','forest','urban'].includes(b.terrain))lessons.push(z?'进攻受地形制约。':'The attack was constrained by terrain.');if(own==='attacker'&&b.fort>0)lessons.push(z?'敌方工事增加了防御优势。':'Enemy fortifications aided the defense.');if(b[own].supply/Math.min(1,Math.max(.65,b[own].food/20))<.6)lessons.push(intel?.landing&&own==='attacker'?(z?'登陆时舰队存粮不足削弱了作战准备。':'Low convoy stores weakened landing readiness.'):(z?'己方当地补给不足削弱了作战准备。':'Poor local supply weakened friendly readiness.'));if(b[own].food<20)lessons.push(z?'全国粮食不足削弱了作战准备。':'National food shortage weakened friendly readiness.');if(b[own].commandFactor<.85)lessons.push(z?'指挥效率偏低。':'Command effectiveness was low.');if(age!=null&&age>=3)lessons.push(z?'战前情报已过时，应降低判断把握。':'Prebattle intelligence was old and warranted caution.');if(b.arrowTrainFactor>0)lessons.push(own==='defender'?(z?'己方箭矢补给队在有补给的帕提亚平原增强了防御。':'Friendly arrow supply trains aided defense on a supplied Parthian plain.'):(z?'敌方箭矢补给队在有补给的帕提亚平原增强了防御。':'Enemy arrow supply trains aided defense on a supplied Parthian plain.'));if(b.fieldReserveFactor>0){const bonus=Math.round(b.fieldReserveFactor*100);lessons.push(own==='defender'?(z?`己方预备队在足够补给下加强了两军合防（防御战力 +${bonus}%）。`:`Friendly reserves strengthened the supplied joint defense (+${bonus}% defensive power).`):(z?`敌方预备队在足够补给下加强了两军合防（防御战力 +${bonus}%）。`:`Enemy reserves strengthened the supplied joint defense (+${bonus}% defensive power).`));}
