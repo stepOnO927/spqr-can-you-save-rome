@@ -1483,7 +1483,12 @@ test('Galatian auxiliaries require research and adoption and affect only support
  assert.equal(nationalBudget(s,'galatia').ideaUpkeep,2);
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
  assert.equal(nationalBudget(restored,'galatia').ideaUpkeep,2);
- const recruitMorale=state=>{const before=state.armies.length;assert.equal(recruit(state,'galatia','galatia'),true);return state.armies[before].morale};
+ const recruitMorale=state=>{
+  const before=state.armies.length,quote=recruitmentQuote(state,'galatia');
+  assert.equal(recruit(state,'galatia','galatia'),true);
+  assert.equal(state.armies[before].morale,quote.morale);
+  return quote.morale;
+ };
  restored.factions.galatia.treasury=500;restored.factions.galatia.manpower=9000;restored.factions.galatia.food=100;
  assert.equal(recruitMorale(restored),64);
  const lowIntegration=upgradeSave(JSON.parse(JSON.stringify(restored)));lowIntegration.regions.find(r=>r.id==='galatia').integration=44;
@@ -2886,6 +2891,8 @@ test('civic exercise trains recruits only in integrated towns and charges upkeep
  const integrated=upgradeSave(JSON.parse(JSON.stringify(base)));
  development(integrated,'egypt').slots.culture[0]=idea.id;
  integrated.regions.find(r=>r.id==='egypt').integration=65;
+ assert.equal(recruitmentQuote(integrated,'egypt').training.civicExercise,4);
+ assert.equal(recruitmentQuote(active,'egypt').training.civicExercise,0);
  assert.equal(recruit(integrated,'egypt'),true);
  assert.equal(integrated.armies.at(-1).morale,inactive.armies.at(-1).morale+4);
   const rural=upgradeSave(JSON.parse(JSON.stringify(base)));
@@ -3956,4 +3963,30 @@ test('paid court informant patronage opens a fourth real mission and survives re
  assert.equal(restored.operations.filter(op=>op.actor==='senate'&&op.status==='pending').length,0);
  const held=restored.world.captives.filter(captive=>captive.owner==='senate'&&captive.state==='held').length;
  assert.equal(availableAgents(restored,'senate')+held,4,'finished missions release slots; captured agents still occupy capacity');
+});
+
+test('foreign recruitment gives no local building, policy or loyalty hints',()=>{
+ const s=newGrandGame('senate'),r=s.regions.find(site=>site.owner==='caesar');
+ const hidden={ok:false,reason:'territory'};
+ assert.deepEqual(recruitmentQuote(s,r.id),hidden);
+ r.buildings.push('barracks','armory');r.loyalty=1;
+ assert.deepEqual(recruitmentQuote(s,r.id),hidden);
+ assert.equal(recruit(s,r.id),false);
+ assert.equal(recruitmentQuote(s,r.id,'caesar').cost,21);
+});
+
+test('saved local training stacks with adopted policy and loyalty loss stops at zero',()=>{
+ const s=newGrandGame('senate'),r=region(s,'roma'),d=development(s,'senate');
+ r.buildings.push('barracks','training-camp');r.loyalty=1;
+ d.knownIdeas.push('legion-training');
+ assert.equal(recruitmentQuote(s,r.id).morale,67);
+ d.slots.military[0]='legion-training';
+ const saved=upgradeSave(JSON.parse(JSON.stringify(s))),before=structuredClone(saved);
+ const quote=recruitmentQuote(saved,r.id);
+ assert.deepEqual(saved,before);
+ assert.deepEqual([quote.training.local,quote.training.national,quote.morale,quote.loyalty],[9,6,73,1]);
+ assert.equal(recruit(saved,r.id),true);
+ assert.equal(saved.armies.at(-1).morale,quote.morale);
+ assert.equal(region(saved,r.id).loyalty,0);
+ assert.equal(recruitmentQuote(saved,r.id).loyalty,0);
 });

@@ -4,12 +4,14 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {newGrandGame} from '../engine.js';
 
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const root=resolve(import.meta.dirname,'..');
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
  for(const width of [1440,390])for(const language of ['en','zh'])for(const surface of ['campaign','atlas']){
   const state=newGrandGame('senate');
   state.regions.find(site=>site.id==='roma').buildings.push('armory','training-camp');
+  state.regions.find(site=>site.id==='cisalpine').buildings.push('armory','training-camp');
   state.factions.senate.treasury=21;
   const context=await browser.newContext({viewport:{width,height:900}}),errors=[],missing=[];
   await context.addInitScript(({state,language,surface})=>{
@@ -23,9 +25,19 @@ try{
    try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
   const page=await context.newPage();
+  page.setDefaultTimeout(90000);
   page.on('pageerror',error=>errors.push(error.message));
-  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
-  await page.goto(surface==='atlas'?'http://spqr.test/map-lab/':'http://spqr.test/',{waitUntil:'domcontentloaded'});
+  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).origin===base)missing.push(`${response.status()} ${response.url()}`)});
+  await page.goto(base+(surface==='atlas'?'/map-lab/':'/'),{waitUntil:'domcontentloaded'});
+  const enemy=surface==='atlas'?page.locator('#command-detail'):page.locator('.inspector');
+  if(surface==='atlas'){
+   const site=page.locator('.grand-site[data-site="cisalpine"]').first();
+   await site.waitFor();
+   await site.evaluate(element=>element.click());
+  }else await page.locator('#region-choice').selectOption('cisalpine');
+  const unavailable=await enemy.innerText();
+  assert.match(unavailable,language==='zh'?/仅可在己方控制的战区征召/:/Recruit only in a theater you control/);
+  assert.doesNotMatch(unavailable,/21国库|21¤|21 treasury|Starting morale|新军初始士气/);
   if(surface==='atlas'){
    const site=page.locator('.grand-site[data-site="roma"]').first();await site.waitFor();await site.evaluate(element=>element.click());
   }else{
@@ -38,6 +50,7 @@ try{
   const price=surface==='atlas'?await page.locator('#command-detail .battle-note').first().innerText():await button.innerText();
   assert.match(price,language==='zh'?/21国库|21¤/:/21 treasury|21¤/);
   const before=await detail.innerText();
+  assert.match(before,language==='zh'?/新军初始士气 62 .*当地训练 \+4/:/Starting morale 62 .*local training \+4/);
   assert.match(before,language==='zh'?/2\.5粮食消耗/:/2\.5 food consumption/);
   assert.doesNotMatch(before,/\$\{quote\./);
   await button.click();

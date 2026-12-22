@@ -131,7 +131,7 @@ const additionalMaterials=[
  ['reservoir-design',['Reservoir Design','蓄水池设计'],'reservoir',apteraCisternSource,['Greek heritage authorities describe public cisterns at Aptera with Hellenistic origins and later alterations. This card adapts site-dependent water storage; it does not assert that the preserved structures had the same form or output in 49 BCE.','希腊文保机构记述阿普特拉公共蓄水池起源于希腊化时期，后来又有改建。本卡改编依地点条件设置的储水设施；不声称留存建筑在前49年具有同样形态或产量。'],22,3,['water-control']],
  ['aqueduct-refinement',['Aqueduct Refinement','渡槽改进'],'aqueduct',marciaSource,['Rome’s Aqua Marcia was built in 144 BCE; this node refines water distribution rather than inventing aqueducts.','罗马的马尔基亚水道建于前144年；此项改进配水，而非发明渡槽。'],27,4,['water-control']],
  ['sewer-improvement',['Sewer Improvement','下水道改进'],'sewer',cloacaSource,['Rome adapted the Cloaca Maxima over centuries for flood control and wastewater. This upgrade represents local improvements to an existing system. The illness modifier is a simulation estimate.','罗马人历经数世纪改造大下水道，使其兼具排涝和排污功能。此项模拟地方对既有系统的改进，患病概率变化为游戏估算。'],29,5,['urban-drainage']],
- ['training-ground',['Training Ground','训练场'],'training-camp',ciceroTrainingSource,['Cicero recalls exercises on the Campus Martius and in camp before 49 BCE; the building represents a designated practice area.','西塞罗回忆前49年已在战神广场和军营操练；建筑代表划定的训练场地。'],20,3,['barracks-design']],
+ ['training-ground',['Training Ground','训练场'],'training-camp',ciceroTrainingSource,['Cicero recalls youths exercising on the Campus Martius and similar discipline on entering military service. The dedicated training ground is a game adaptation.','西塞罗回忆青年在战神广场锻炼，入伍后在军营中也要遵守类似的纪律。专设训练场是游戏改编。'],20,3,['barracks-design']],
  ['supply-organization',['Supply Organization','军需组织'],'supply-depot',massiliaSource,['Caesar says Massilia gathered grain from nearby districts and reserved other provisions for a possible blockade. Near Ilerda, both armies sent supplies across bridges as their local stores ran low. This local depot is a game adaptation of such preparations, not a claim that every 49 BCE camp had a permanent stone granary.','凯撒记述马赛从周边收集粮食，并为可能发生的围城储备其他物资；在伊莱尔达附近，双方因本地粮草渐尽而经桥梁运送补给。游戏中的地方军需仓改编了这类筹备，并不表示前49年每座军营都有永久石砌粮仓。'],22,3,['barracks-design']],
  ['armory-craft',['Armory Craft','军械制造'],'armory',massiliaSource,['Caesar reports that Massilia set up arms workshops in 49 BCE; a local armory adapts that wartime practice.','凯撒记载马赛在前49年设立兵器作坊；地方军械库代表这种战时做法的改造。'],24,4,['metal-extraction']],
  ['siege-machinery',['Siege Machinery','攻城器械'],'siege-workshop',siegeSource,['Caesar describes earthworks, covered galleries and towers at the siege of Massilia in 49 BCE.','凯撒记载了前49年马赛围城中的土垒、带顶通道与攻城塔。'],25,4,['armory-craft']],
@@ -229,7 +229,7 @@ const buildingEntries={
  reservoir:['The public cisterns at Aptera have Hellenistic origins and later alterations. A completed game reservoir at a water site adds food output and national storage capacity and reduces local seasonal dry-month loss, with paid upkeep. These values are simulation proxies, not measured ancient cistern yields or an exact 49 BCE form.','阿普特拉的公共蓄水池起源于希腊化时期，后来又有改建。游戏蓄水池在有水的地点建成后，以维护费换取粮食产出、全国储粮容量，并减少当地季节性干旱月份的损失。这些数值是模拟指标，不是古代蓄水池的实测产量，也不代表前49年的确切形态。'],
  aqueduct:['Aqua Marcia predates Caesar’s civil war. This local aqueduct improvement requires an actual water site and construction materials, then adds food and loyalty; it is an adaptation of existing engineering.','马尔基亚水道早于凯撒内战。此项地方渡槽改进须有水源并投入建筑材料，建成后增加粮食和忠诚；它是已有工程的地方改造。'],
  sewer:['The Cloaca Maxima was altered across many periods. A costly urban sewer here offers modest civic and character-health effects and room for more residents, with maintenance. The capacity bonus is a game value, not evidence of a measured ancient population limit or modern sanitation.','罗马大下水道在不同时期多次改造。这里昂贵的城市下水道带来有限的城市、人物健康和居民容纳效果，并需维护。容量加成是游戏数值，不代表古代城市有实测人口上限，也不能等同于现代卫生系统。'],
- 'training-camp':['Cicero recalls exercise on the Campus Martius and in camps. A designated local practice ground improves the morale of recruits trained there, but its recurring expense and numerical gain are game choices.','西塞罗回忆战神广场和军营中的操练。划定的地方训练场提高在当地招募者的士气，但持续费用和具体增益属于游戏设定。'],
+ 'training-camp':['Cicero describes exercise on the Campus Martius and discipline in camp. A designated local practice ground improves the morale of recruits trained there, but its recurring expense and numerical gain are game choices.','西塞罗提到战神广场上的锻炼和军营中的纪律。划定的地方训练场提高在当地招募者的士气，但持续费用和具体增益属于游戏设定。'],
  'supply-depot':['Caesar describes Afranius gathering grain at Ilerda while floods broke Caesar’s bridges and disrupted his supplies. This passage documents wartime provisioning, not a standardized permanent depot. A paid game depot transfers real food into a finite local reserve and supports the land supply network only while stocked; its rates are game values.','凯撒记载阿弗拉尼乌斯在伊莱尔达集中储粮，洪水冲断凯撒军的桥梁并阻碍其补给。这段史料记述了战时筹粮，不能证明存在统一的永久军需仓。游戏中付费建造的军需仓把真实粮食转入有限的地方储备，只有存粮时才支持陆路补给网；转存数值属于游戏设定。'],
  armory:['Caesar reports wartime arms workshops at Massilia. This maintained local armory lowers recruitment cost in the game; the saving is a designed logistical effect, not a documented citywide rate.','凯撒记载马赛在战时设立兵器作坊。此处需维护的地方军械库在游戏中降低征兵费用；节省幅度是设计的后勤效果，不是史料记载的全城比例。'],
  'siege-workshop':['Massilia’s siege involved constructed galleries and towers. A local workshop shortens a siege only through the game’s actual siege calculation, at a material and upkeep cost; the source gives no universal timetable.','马赛围城中修筑了带顶通道和高塔。地方攻城作坊投入材料并支付维护费，通过游戏的真实围攻计算缩短时间；史料没有给出通用工期。'],
@@ -341,9 +341,15 @@ export function researchTerms(s,owner,branch,id){
  const effects=activeEffects(s,owner);
  return {cost:Math.max(8,item.cost-(effects.researchDiscount||0)-(branch==='idea'?(effects.ideaResearchDiscount||0):0)-(scholar?3:0)-(visitor?3:0)-(merchant?3:0)),months:Math.max(1,item.months-(scholar?1:0)-(visitor?1:0)-(merchant?1:0)),merchant,scholar};
 }
+export function policyEffects(slots={}){
+  const result={};
+  for(const ideaId of Object.values(slots).flat().filter(Boolean))for(const [key,value] of Object.entries(IDEAS.find(i=>i.id===ideaId)?.effects||{}))result[key]=(result[key]||0)+value;
+  return result;
+}
 export function activeEffects(s,id){
-  const d=development(s,id),result={};if(!d)return result;
-  for(const ideaId of Object.values(d.slots).flat().filter(Boolean))for(const [key,value] of Object.entries(IDEAS.find(i=>i.id===ideaId)?.effects||{}))result[key]=(result[key]||0)+value;
+  const d=development(s,id);
+  if(!d)return {};
+  const result=policyEffects(d.slots);
   for(const r of s.regions.filter(x=>x.owner===id))for(const buildingId of r.buildings){const e=BUILDINGS.find(x=>x.id===buildingId)?.effects||{};for(const key of ['researchDiscount','constructionDiscount'])if(e[key])result[key]=(result[key]||0)+e[key]}
   return result;
 }

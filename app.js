@@ -1,3 +1,4 @@
+import {musterForecast} from './recruitment-ui.js?v=20261224a';
 import {bindEmergencyRelease} from './budget-ui.js?v=20261215b';
 import {fundCivicRelief} from './civic-relief.js';
 import {campaignDate} from './campaign-calendar.js';
@@ -8,14 +9,14 @@ import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=20261213';
 import {identity,factionMark} from './identity.js?v=20261213';
 import {CHARACTER_CATALOG} from './characters.js?v=20261213';
 import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=20261213';
-import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261223v';
+import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261224a';
 import {importCampaign,downloadCampaign} from './save-files.js?v=20261213';
 import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=20261215c';
 import {endCampaign} from './achievement-system.js?v=20261215a';
 import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './achievement-ui.js?v=20261215a';
 import {budgetHtml} from './budget-ui.js?v=20261215b';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=20261223b';
-import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=20261223v';
+import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from './development-ui.js?v=20261224a';
 import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=20261223n';
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=20261213';
 import {avoidGrandLabelCollisions,avoidGrandPlaceObstructions} from './map-label-layout.js?v=20261215';
@@ -117,11 +118,12 @@ function warOverview(){
 function mapLegendFactions(){return [...new Set([state.player,'caesar','senate'])].map(id=>[id,FACTIONS[id]])}
 function recruitmentControl(quote){
  const zh=lang==='zh';
+ if(!quote.training)return '<p class="hint">'+(zh?'仅可在己方控制的战区征召。':'Recruit only in a theater you control.')+'</p>';
  const monthlyTreasury=Math.round(quote.monthlyTreasury),monthlyFood=quote.monthlyFood.toFixed(1);
  const label=zh?`征召军队 · ${quote.cost}¤ / 3,000人 / 6粮`:`Raise forces · ${quote.cost}¤ / 3,000 men / 6 food`;
  const reason={territory:zh?'只能在己方战区征兵。':'Recruit only in a theater you control.',faction:zh?'此势力无法征兵。':'This command cannot recruit.',treasury:zh?`需要${quote.cost}国库。`:`Requires ${quote.cost} treasury.`,manpower:zh?'需要3,000兵源。':'Requires 3,000 manpower.',food:zh?'需要6粮食。':'Requires 6 food.'}[quote.reason]||'';
- const upkeep=zh?`新军团每月约增加${monthlyTreasury}国库军费和${monthlyFood}粮食消耗；地方忠诚减少3。`:`The new legion adds about ${monthlyTreasury} treasury upkeep and ${monthlyFood} food consumption each month; local loyalty falls by 3.`;
- return `<button class="action" id="recruit" ${quote.ok?'':'disabled'}>${label}</button><p class="hint">${upkeep}</p>${reason?`<p class="hint">${reason}</p>`:''}`;
+ const upkeep=zh?`新军团每月约增加${monthlyTreasury}国库军费和${monthlyFood}粮食消耗；地方忠诚减少${quote.loyalty}。`:`The new legion adds about ${monthlyTreasury} treasury upkeep and ${monthlyFood} food consumption each month; local loyalty falls by ${quote.loyalty}.`;
+ return `<button class="action" id="recruit" ${quote.ok?'':'disabled'}>${label}</button><p class="hint">${musterForecast(quote,zh)} ${upkeep}</p>${reason?`<p class="hint">${reason}</p>`:''}`;
 }
 function panel(){
   const r=region(state,selectedRegion),a=visibleArmyForPlayer(state,state.player,selectedArmy),recruitQuote=r?recruitmentQuote(state,r.id):null;

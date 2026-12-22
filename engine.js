@@ -8,7 +8,7 @@ import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG} from './characters.js
 import {queueMission,advanceOperations,advanceAgentRequests,advanceCharacters,advanceMissingCommanders,advanceDisputes,battlefieldWound,commandFactor,linkCommanders,relieveIncapacitatedCommanders,publicLeaderClaim,addReport,observeArmies,reportedClaimants,supportClaimant,refreshReportConfidence} from './character-system.js?v=20261213';
 import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=20261213';
 import {advanceConspiracies} from './conspiracies.js?v=20261213';
-import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261215u';
+import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,policyEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261224a';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
 import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261223u';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
@@ -193,23 +193,28 @@ export function cancelMarch(s,armyId){
 }
 
 export function recruitmentQuote(s,regionId,owner=s.player){
-  const r=region(s,regionId),f=s.factions?.[owner],local=r?localBuildingEffects(r):{};
+  const r=region(s,regionId),f=s.factions?.[owner];
+  if(!r||r.owner!==owner)return {ok:false,reason:'territory'};
+  if(!f)return {ok:false,reason:'faction'};
+  const local=localBuildingEffects(r),effects=policyEffects(s.development?.[owner]?.slots);
+  const civicExercise=r.terrain==='urban'&&(r.integration??(s.grandMap?55:65))>=65?effects.civicExercise||0:0;
+  const galatianMuster=r.culture==='galatia'&&(r.integration??60)>=45&&(r.civicSatisfaction??r.loyalty??0)>=45?effects.galatianMuster||0:0;
+  const training={base:58,local:local.recruitMorale||0,national:effects.recruitMorale||0,civicExercise,galatianMuster};
+  const morale=Math.min(100,Object.values(training).reduce((sum,value)=>sum+value,0));
   const cost=Math.max(12,24-(local.recruitCost||0));
-  const reason=!r||r.owner!==owner?'territory':!f?'faction':f.treasury<cost?'treasury':f.manpower<3000?'manpower':f.food<6?'food':null;
-  return {ok:reason===null,reason,cost,manpower:3000,food:6,men:3000,loyalty:3,monthlyTreasury:3000/1100,monthlyFood:3000/1200};
+  const reason=f.treasury<cost?'treasury':f.manpower<3000?'manpower':f.food<6?'food':null;
+  return {ok:reason===null,reason,cost,manpower:3000,food:6,men:3000,morale,training,loyalty:Math.min(3,r.loyalty),monthlyTreasury:3000/1100,monthlyFood:3000/1200};
 }
 
 export function recruit(s,regionId,owner=s.player){
   const quote=recruitmentQuote(s,regionId,owner);
   if(!quote.ok)return false;
-  const r=region(s,regionId),f=s.factions[owner],effects=activeEffects(s,owner),local=localBuildingEffects(r);
+  const r=region(s,regionId),f=s.factions[owner];
   f.treasury-=quote.cost;f.manpower-=quote.manpower;f.food-=quote.food;
   const id=`levy${s.nextArmy++}`;
   const roman=owner==='caesar'||owner==='senate';
-  const civicExercise=r.terrain==='urban'&&(r.integration??(s.grandMap?55:65))>=65?effects.civicExercise||0:0;
-  const galatianMuster=r.culture==='galatia'&&(r.integration??60)>=45&&(r.civicSatisfaction??r.loyalty??0)>=45?effects.galatianMuster||0:0;
-  s.armies.push({id,name:roman?['Newly raised legion','新编军团']:['Newly raised forces','新征召军队'],owner,region:regionId,men:3000,morale:Math.min(100,58+(effects.recruitMorale||0)+(local.recruitMorale||0)+civicExercise+galatianMuster),skill:1,experience:0,commander:['Unnamed officer','未具名军官'],move:null,siege:null});
-  r.loyalty=Math.max(0,r.loyalty-3);
+  s.armies.push({id,name:roman?['Newly raised legion','新编军团']:['Newly raised forces','新征召军队'],owner,region:regionId,men:quote.men,morale:quote.morale,skill:1,experience:0,commander:['Unnamed officer','未具名军官'],move:null,siege:null});
+  r.loyalty-=quote.loyalty;
   if(owner===s.player){log(s,`New forces were raised in ${r.name[0]}.`,`在${r.name[1]}征召了新军队。`);recordEvent(s,{type:'recruitment',category:'military',severity:'routine',factionId:owner,regionId:r.id,armyId:id})}
   if(owner===s.player)updateObjectives(s);
   return true;
