@@ -48,13 +48,23 @@ try{
   if(process.env.SPQR_WATERS){
    await page.locator('#map-mode').selectOption('terrain',{force:true});
    for(const [center,expected] of [[[12.22,44.4],true],[[14.3,44.4],false]]){
-    await page.evaluate(async center=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom:9.15})},center);
+    await page.evaluate(async center=>{
+     const {map}=await import(document.querySelector('script[type="module"]').src);
+     // A style change can briefly report loaded before the new tiles render.
+     await new Promise((done,fail)=>{
+      const timer=setTimeout(()=>fail(Error('Terrain camera did not settle')),90000);
+      map.once('idle',()=>{clearTimeout(timer);done()});
+      map.jumpTo({center,zoom:9.15});
+     });
+    },center);
     await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&!map.isMoving()&&document.querySelector('#map-charting').hidden},null,{timeout:90000});
-    const actual=await page.evaluate(async()=>{
+    const actual=await page.evaluate(async expectedCenter=>{
      const {map}=await import(document.querySelector('script[type="module"]').src);
      const legend=document.querySelector('.legend').textContent;
+     const pos=map.getCenter();
+     if(Math.abs(pos.lng-expectedCenter[0])>.001||Math.abs(pos.lat-expectedCenter[1])>.001||Math.abs(map.getZoom()-9.15)>.01)throw Error('Unexpected terrain camera '+JSON.stringify(pos));
      return [map.queryRenderedFeatures({layers:['po-historic-shore']}).length>0,/Historic shore band|古海岸参考带/.test(legend),/Ravenna ancient|拉文纳古/.test(legend)];
-    });
+    },center);
     assert.deepEqual(actual,[expected,expected,expected],JSON.stringify({actual,center,width}));
    }
   }
