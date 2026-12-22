@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Roads and coastlines.** [Via Appia shoreline gap and bilingual map key](docs/atlas-road-shore.md) cover the three named roads, land clipping, road selection and sidebar clearance.
+
 - **National ideas.** [Save recovery and two paid five-category campaigns](docs/idea-save-recovery.md) cover invalid policy orders, monthly reloads, slot expansion and emergency repeal.
 
 - **Armory and field collapse.** [Three paid development routes](docs/armory-collapse.md) verify that a completed armory can prevent premature defeat and that losing the site removes its discount.

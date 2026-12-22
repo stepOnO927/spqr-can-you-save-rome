@@ -165,7 +165,8 @@ body:has(.selection:not(.idle)) #locator{display:none}
 .brief .legend{font-size:11px;line-height:1.4;letter-spacing:.03em}
 .brief .legend .swatch{width:32px;height:11px;vertical-align:-1px;margin-right:9px}
 .brief .caveat{font-size:11px;line-height:1.5}
-.brief{max-height:calc(100vh - 124px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#aa956a #1b2927}
+@media(min-width:801px){.brief{max-height:calc(100vh - 139px)}}
+.brief{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#aa956a #1b2927}
 @media(max-width:600px){.brief{max-height:45vh}}
 .maritime-alert{min-width:23px;height:23px;border:1px solid #d9c89e;border-radius:50%;background:#243d3b;color:#f2e7c8;font:bold 13px Arial,sans-serif;box-shadow:0 2px 7px #091c25ab;cursor:pointer}
 .maritime-alert.blockade{border-color:#d8a293;background:#6a3932}
@@ -339,3 +340,26 @@ body.grand-campaign:not(.atlas-focus) .grand-site.beside-army::after{
 #command-detail .battle-note a{color:#f3d497;text-underline-offset:3px}
 #command-detail [data-adriatic-port] a{display:block;margin-top:6px}
 #command-detail .battle-note a:is(:hover,:focus-visible){color:#fff6de}
+
+/* Keep the cartographic key in the free space between the two command panels. */
+.map-key{align-items:center;line-height:1.35;letter-spacing:.025em;gap:16px;font-size:10px}
+.map-key span{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.map-key span b{display:inline-block;flex:none;width:24px;text-align:center;font-size:12px}
+.map-key .front-key{height:6px;background:linear-gradient(#b45a4c 42%,transparent 42% 58%,#8ba7b3 58%)}
+.map-key .road-key{height:4px;background:repeating-linear-gradient(90deg,#f8e2b1 0 6px,transparent 6px 10px) center/100% 2px no-repeat,#805737}
+@media(min-width:1001px){
+ .selection:not(.idle) + .map-key{left:calc(50% - 12px);max-width:calc(100vw - 752px)}
+ .selection:has(.dev-tree,.dev-idea-browser) + .map-key{display:none}
+ .map-key{left:calc(50% + 11px);width:max-content;max-width:calc(100vw - 722px);justify-content:center;flex-wrap:wrap;row-gap:6px;padding:9px 14px;border-radius:3px}
+}
+@media(min-width:1001px) and (max-width:1399px){
+ .map-key{flex-direction:column;align-items:flex-start}
+}
+@media(max-width:1000px){
+ .brief .map-key{position:static;display:grid;transform:none;margin-top:14px;padding:12px 0 0;border:0;border-top:1px solid #bda77766;box-shadow:none;background:none;gap:8px;text-shadow:none}
+ .brief .map-key span{white-space:normal}
+}
+
+#command-detail a[href]{color:#f0cf88;text-underline-offset:3px;text-decoration-thickness:1px}
+#command-detail a[href]:is(:hover,:focus-visible){color:#fff2ce}
+#command-detail a[href]:focus-visible{outline:2px solid currentColor;outline-offset:3px}

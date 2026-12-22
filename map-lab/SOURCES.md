@@ -225,3 +225,5 @@ The Gaul mine was subsequently moved from Vesontio to Bibracte using [Bibracte m
 ### Close-relief display, 15 December 2026
 
 At local zoom the same modern DEM now uses a continuous ochre color key. It is a visual treatment, not a reconstruction of ancient ground cover. The lower-resolution regional Alps keep the older higher-contrast key, and the Nile Delta retains its narrow 0–50 m ramp. The GSHHG coast and historical overlays did not change. [Fixed-camera visual audit](../docs/atlas-close-ochre-relief-2026-12-15.md).
+
+The atlas draws and selects roads from `land-roads.js`. Rebuild with `node tools/clip-atlas-roads.mjs --write` at the repository root. This display copy clips AWMC / OpenStreetMap routes to the GSHHG modern land mask and leaves the underlying reconstruction unchanged. The gap on Via Appia indicates disagreement with the modern coast. No ancient shoreline or inland detour is inferred.

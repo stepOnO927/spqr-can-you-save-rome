@@ -15,3 +15,13 @@ test('named routes reach their documented approximate terminal areas',()=>{
  assert.ok(near(points('Via Aemilia'),12.5683,44.0678));assert.ok(near(points('Via Aemilia'),9.69,45.05));
  assert.ok(near(points('Via Appia'),12.4964,41.9028));assert.ok(near(points('Via Appia'),14.2,41.12));
 });
+
+test('the atlas display clips the Via Appia shoreline mismatch while preserving the other three source features',async()=>{
+ await import('../tools/clip-atlas-roads.mjs');
+ const display=(await import('../map-lab/land-roads.js')).default;
+ assert.deepEqual(display.features.slice(1),roads.features.slice(1));
+ const [appia]=display.features;
+ assert.deepEqual(appia.properties,roads.features[0].properties);
+ assert.equal(appia.geometry.coordinates.length,2);
+ assert.equal(roads.features[0].geometry.coordinates.length,1);
+});
