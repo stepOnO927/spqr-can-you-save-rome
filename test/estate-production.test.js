@@ -53,3 +53,12 @@ test('lost district returns workers without revenue',()=>{
  next(s);assert.equal(s.factions.senate.manpower,34000);assert.equal(s.factions.senate.treasury,129);
  assert.equal(commission(s).done,0);
 });
+test('Narbo fatigue can be overcome by raising the second wage',()=>{
+ const s=newGame();
+ assert.ok(dispatchWorkers(s,'narbo'));next(s);
+ const base=estateQuote(s,'narbo'),raise=estateQuote(s,'narbo',{wage:3});
+ assert.equal(base.output,4);
+ assert.equal(raise.output,6);
+ assert.ok(dispatchWorkers(s,'narbo',{wage:3}));next(s);
+ assert.ok(commission(s).expanded);
+});
