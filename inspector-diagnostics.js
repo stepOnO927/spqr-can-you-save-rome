@@ -2,7 +2,7 @@ import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {campaignTerritoryIssues} from './territory-integrity.js';
 import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
-import {footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
+import {maxFootholdLevel,footholdStorageCapacity,validFootholdProjectMaterials} from './foothold.js';
 import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
 import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
@@ -142,7 +142,24 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
   for(const [i,r] of s.regions.entries())for(const [j,entity] of (r.localEntities||[]).entries()){
    const base=`regions[${i}].localEntities[${j}]`;
    if(!entity?.id||localIds.has(entity.id))add('fatal','duplicate-local-entity',base,String(entity?.id));else localIds.add(entity.id);
-   if(entity?.theater!==r.id||!Array.isArray(entity.coordinates)||entity.coordinates.length!==2||entity.coordinates.some(value=>!Number.isFinite(value)))add('fatal','invalid-local-geography',base,String(entity?.theater));
+   const point=entity.coordinates;
+   if(entity.theater!==r.id||!Array.isArray(point)||point.length!==2||
+      !Number.isFinite(point[0])||Math.abs(point[0])>180||!Number.isFinite(point[1])||Math.abs(point[1])>90)
+    add('fatal','invalid-local-geography',base,String(entity.theater));
+   // Occupation changes control, not title. The original court or a village's
+   // local sponsor may still hold title, even during a war.
+   const title=entity.legalSovereign;
+   const sponsor=entity.proceduralCityVillage&&localById.get(entity.sponsor);
+   const sponsored=sponsor?.type==='city_state'&&sponsor.theater===r.id&&title===sponsor.id;
+   if(!factionIds.has(title)&&title!==entity.id&&!sponsored)
+    add('warning','invalid-local-sovereign',`${base}.legalSovereign`,String(title));
+   // A missing garrison or a cut route pauses administration. Neither
+   // makes a previously paid project invalid.
+   const administration=entity.administrationProject;
+   if(administration!=null&&(!factionIds.has(administration.actor)||administration.actor!==entity.controller||
+      entity.administrativeStatus!=='occupied'||!Number.isInteger(administration.remaining)||
+      administration.remaining<1||administration.remaining>2))
+    add('warning','invalid-local-administration-project',`${base}.administrationProject`,String(entity.id));
    if(!['city_state','roman_town','microstate','tribe','strongman','village','wilderness','nomadic'].includes(entity?.type))add('fatal','invalid-local-type',base,String(entity?.type));
    if(entity?.marketGoods!==undefined&&(entity.type!=='city_state'||!validLocalCityMarket(entity.marketGoods,s.year*12+s.month)))add('warning','invalid-local-city-market',`${base}.marketGoods`,String(entity.id));
    if(entity?.ruler&&(!entity.ruler.id||!Array.isArray(entity.ruler.name)||entity.ruler.name.length!==2||entity.ruler.name.some(name=>typeof name!=='string'||!name)))add('warning','invalid-local-ruler',`${base}.ruler`,String(entity.ruler?.id));
@@ -228,7 +245,17 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    }
    if(entity?.siege&&(!armyIds.has(entity.siege.armyId)||!factionIds.has(entity.siege.actor)))add('warning','invalid-local-siege',`${base}.siege`,String(entity.siege.armyId));
    if(entity?.siege?.armyMarked&&s.armies.find(army=>army.id===entity.siege.armyId)?.siege?.localEntityId!==entity.id)add('warning','invalid-local-siege-army-link',`${base}.siege`,String(entity.id));
-   if(entity?.foothold){const foothold=entity.foothold;if(!factionIds.has(foothold.owner)||!Number.isInteger(foothold.level)||foothold.level<0||foothold.level>4||!Number.isFinite(foothold.stockFood)||foothold.stockFood<0||foothold.stockFood>footholdStorageCapacity(entity))add('warning','invalid-foothold',`${base}.foothold`,String(foothold.level));if(foothold.project&&(foothold.project.actor!==foothold.owner||!Number.isInteger(foothold.project.targetLevel)||foothold.project.targetLevel<=foothold.level||!Number.isFinite(foothold.project.remaining)||foothold.project.remaining<1))add('warning','invalid-foothold-project',`${base}.foothold.project`,String(foothold.project.targetLevel))}
+   if(entity.foothold){
+    const {owner,level,stockFood,project}=entity.foothold;
+    const blocked=entity.type==='wilderness'&&(entity.wilderness?.passability==='impassable'||entity.wilderness?.settlement==='none');
+    const limit=blocked?0:maxFootholdLevel(entity);
+    if(!factionIds.has(owner)||!Number.isInteger(limit)||limit<0||limit>4||!Number.isInteger(level)||level<0||level>limit||
+       !Number.isFinite(stockFood)||stockFood<0||stockFood>footholdStorageCapacity(entity))
+     add('warning','invalid-foothold',`${base}.foothold`,String(level));
+    if(project&&(project.actor!==owner||!Number.isInteger(project.targetLevel)||project.targetLevel!==level+1||
+       project.targetLevel>limit||!Number.isInteger(project.remaining)||project.remaining<1))
+     add('warning','invalid-foothold-project',`${base}.foothold.project`,String(project.targetLevel));
+   }
    if(entity?.foothold?.project&&!validFootholdProjectMaterials(entity.foothold.project))add('warning','invalid-foothold-materials',`${base}.foothold.project.materials`,String(entity.foothold.project.targetLevel));
    if(entity?.foothold?.shipments){const shipments=entity.foothold.shipments;if(!Array.isArray(shipments))add('warning','invalid-foothold-shipments',`${base}.foothold.shipments`,'Not a shipment list');else{let committed=0;for(const [k,shipment] of shipments.entries()){const path=`${base}.foothold.shipments[${k}]`,route=shipment?.route,legged=shipment?.leg!==undefined||shipment?.legRemaining!==undefined;const invalidLeg=legged&&(!Array.isArray(route)||!Number.isInteger(shipment.leg)||shipment.leg<0||shipment.leg>=route.length||route.length>1&&shipment.leg>=route.length-1||!Number.isInteger(shipment.legRemaining)||shipment.legRemaining<1||shipment.legRemaining>5);if(shipment?.owner!==entity.foothold.owner||!Number.isInteger(shipment.food)||shipment.food<1||!Number.isInteger(shipment.remaining)||shipment.remaining<1||!Array.isArray(route)||!route.length||route.at(-1)!==entity.theater||route.some(id=>!regionIds.has(id))||!Number.isInteger(shipment.blockedMonths)||shipment.blockedMonths<0||shipment.blockedMonths>2||invalidLeg)add('warning','invalid-foothold-shipment',path,String(shipment?.id));committed+=Number.isFinite(shipment?.food)?shipment.food:0}if(entity.foothold.stockFood+committed>footholdStorageCapacity(entity))add('warning','foothold-overcommitted',`${base}.foothold.shipments`,String(committed))}}
   }
