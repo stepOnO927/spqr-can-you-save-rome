@@ -38,7 +38,7 @@ export function panorama(s,battle=null){
  <path d="M0 108L253 143 182 182H0ZM560 111L398 132 505 182H560Z" fill="#201b23"/>
  ${battle?band(false,Math.min(27,Math.max(5,Math.ceil(battle.attacker.men/350))),battle.attackerWins)+band(true,Math.min(27,Math.max(5,Math.ceil(battle.defender.men/350))),!battle.attackerWins):
  many(20,i=>soldier(22+i*11,112+(i%4)*5,.62,blue,han))+many(9,i=>soldier(13+i*21,157+(i%3)*9,1.18,blue,han))+soldier(216,171,1.96,blue,han)+
- `<path stroke="#eeb856" stroke-width="4" d="M83 151V16"/><path d="M77 18L83 5 90 18Z" fill="#ffdf83"/><g class="lv-standard"><path fill="${blue?'#274c59':'#88211b'}" d="M85 21Q116 13 146 23T214 17L196 43 214 64Q190 77 156 66T85 70Z" stroke="#f4b755"/><text x="143" y="52" font-size="23" font-family="serif" text-anchor="middle" fill="#ffdb8b">${han?'漢':blue?'SPQR':'XIII'}</text></g>`}
+ `<path stroke="#eeb856" stroke-width="4" d="M83 151V16"/><path d="M77 18L83 5 90 18Z" fill="#ffdf83"/><g class="lv-standard"><path fill="${blue?'#274c59':'#88211b'}" d="M85 21Q116 13 146 23T214 17L196 43 214 64Q190 77 156 66T85 70Z" stroke="#f4b755"/><text x="143" y="52" font-size="23" font-family="Georgia, 'SPQR CJK', serif" text-anchor="middle" fill="#ffdb8b">${han?'漢':blue?'SPQR':'XIII'}</text></g>`}
  ${many(14,i=>`<circle class="lv-spark" cx="${i*43}" cy="${160+i%5*4}" r="1.8" fill="#ffc05d" style="animation-delay:-${i*.61}s"/>`)}
  </svg>`;
 }

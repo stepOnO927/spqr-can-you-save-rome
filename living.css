@@ -1,4 +1,4 @@
-.lv-card,.lv-dialog{--gold:#e8bf78;--ivory:#f9ead0;--ink:#171513;color:var(--ivory);font:14px/1.45 system-ui,sans-serif;text-align:left}
+.lv-card,.lv-dialog{--gold:#e8bf78;--ivory:#f9ead0;--ink:#171513;color:var(--ivory);font:14px/1.45 "SPQR CJK",system-ui,sans-serif;text-align:left}
 .lv-card{position:absolute;right:14px;top:141px;width:274px;z-index:3;filter:drop-shadow(0 6px 15px #0005)}
 .lv-card button,.lv-dialog button,.lv-dialog select{font:inherit;line-height:1.35;color:var(--ivory);background:#372e25;border:1px solid #725638;padding:8px;cursor:pointer;min-height:34px}
 .lv-card button:hover,.lv-dialog button:hover,.lv-dialog button.current{border-color:#edca81;background:#61442e}
@@ -8,7 +8,7 @@
 .lv-large{background:linear-gradient(125deg,#30251ff7,#171311f7);border:1px solid #947346;padding:10px;overflow:hidden}
 .lv-line,.lv-links,.lv-actions,.lv-bill{display:flex;align-items:center;justify-content:space-between;gap:5px}
 .lv-line{margin:5px 0}
-.lv-card .lv-line button:first-child{background:none;border:0;color:#ffe2ab;text-align:left;padding:0;font:600 18px Georgia,serif;flex:1}
+.lv-card .lv-line button:first-child{background:none;border:0;color:#ffe2ab;text-align:left;padding:0;font:600 18px Georgia,"SPQR CJK",serif;flex:1}
 .lv-card p{margin:3px 0 10px;font-size:13px;color:#ead8bb}
 .lv-links{margin-top:6px}
 .lv-links button,.lv-actions button{flex:1;padding:6px 2px;font-size:12px}
@@ -27,7 +27,7 @@ dialog.lv-dialog{padding:0;margin:auto;width:min(740px,96vw);max-height:92dvh;ma
 .lv-dialog button{margin:2px}
 .lv-dialog nav{display:flex;padding:6px;flex-wrap:wrap;background:#241d18}
 .lv-dialog nav button{flex:auto;padding:6px;font-size:13px}
-.lv-dialog h2,.lv-dialog h3{font:600 21px Georgia,serif;color:#f4d7a6;margin:12px 0}
+.lv-dialog h2,.lv-dialog h3{font:600 21px Georgia,"SPQR CJK",serif;color:#f4d7a6;margin:12px 0}
 .lv-dialog h3{font-size:17px}
 .lv-dialog p{margin:8px 0;color:#ecdac0}
 .lv-dialog a{color:var(--gold);display:inline-block;padding:10px}
