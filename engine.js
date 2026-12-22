@@ -17,13 +17,13 @@ import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261225i';
-import {initializeNaval,advanceNaval,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261225g';
+import {initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261225j';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261215a';
 import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261224w';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261224i';
 export {nationalBudget} from './national-budget.js?v=20261224i';
 export {endCampaign,revealedAchievements} from './achievement-system.js?v=20261215a';
-export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261225g';
+export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261225j';
 export {recruitFigure,figureStatus,figureActive} from './great-figures.js?v=20261225i';
 export {holdPosition,strategicRetreat,armySupply,encircled,supplyNetwork,navalCapacity,availableNavalLift,supplyBottlenecks} from './grand-operations.js?v=20261213';
 export {knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials};
@@ -526,10 +526,11 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   linkCommanders(s);relieveIncapacitatedCommanders(s);
   const attackerStats=attackers.map(unit=>{
    const supply=Math.min(1,Math.max(.65,s.factions[unit.owner].food/20))*(s.grandMap?armySupply(s,unit):1);
-   const command=commandFactor(s,unit),transport=s.naval?.fleets.find(f=>f.id===unit.move?.transportFleetId);
-   const escort=transport&&Object.entries(transport.ships).some(([kind,count])=>['light','trireme','quadrireme','quinquereme'].includes(kind)&&count>0)?.05:0;
-   const landing=unit.move?.sea&&target.owner!==unit.owner?Math.max(.65,.88-target.fort*.03+escort):1;
-   return {unit,supply,command,landing};
+   const command=commandFactor(s,unit);
+   const amphibious=!!unit.move?.sea&&target.owner!==unit.owner;
+   const covered=amphibious&&landingCover(s,unit,target);
+   const landing=amphibious?Math.max(.65,.88-target.fort*.03)+(covered ? .05 : 0):1;
+   return {unit,supply,command,landing,amphibious,covered};
   });
   const defenderStats=defenders.map(unit=>({unit,supply:Math.min(1,Math.max(.65,s.factions[unit.owner].food/20))*(s.grandMap?armySupply(s,unit):1),command:commandFactor(s,unit)}));
   const weighted=(stats,men,value)=>stats.reduce((sum,entry)=>sum+entry.unit.men*value(entry),0)/men;
@@ -554,6 +555,8 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   const snapshot=(units,losses)=>units.length>1?units.map((unit,i)=>({id:unit.id,name:[...unit.name],commander:[...unit.commander],men:unit.men,casualties:losses[i],remaining:unit.men-losses[i]})):undefined;
   const attackFormations=snapshot(attackers,attackerLosses),defenseFormations=snapshot(defenders,defenderLosses);
   const report={year:s.year,month:s.month,region:target.id,meeting,meetingFrom:meeting?options.from:null,...(meeting?{meetingFraction:contactFraction(attacker,defender)}:{}),preBattleIntel:attacker.attackIntel||null,defenderPreBattleIntel:meeting?defender.attackIntel||null:null,landingFactor,arrowTrainFactor,fieldReserveFactor,attacker:{name:attackFormations?[`Joint assault (${attackers.length} armies)`,`联合进攻（${attackers.length}支部队）`]:[...attacker.name],commander:attackFormations?['Joint command','联合指挥']:[...attacker.commander],owner:attacker.owner,men:attackingMen,morale:Math.round(weighted(attackerStats,attackingMen,entry=>entry.unit.morale)),experience:weighted(attackerStats,attackingMen,entry=>entry.unit.experience),supply:supplyA,commandFactor:commandA,food:s.factions[attacker.owner].food,power:Math.round(powerA),doctrineModifier:doctrineAttack,...(attackFormations?{formations:attackFormations}:{})},defender:{name:defenseFormations?[`Combined defense (${defenders.length} armies)`,`联合防御（${defenders.length}支部队）`]:[...defender.name],commander:defenseFormations?['Joint command','联合指挥']:[...defender.commander],owner:defender.owner,men:defendingMen,morale:Math.round(weighted(defenderStats,defendingMen,entry=>entry.unit.morale)),experience:weighted(defenderStats,defendingMen,entry=>entry.unit.experience),supply:supplyD,commandFactor:commandD,food:s.factions[defender.owner].food,power:Math.round(powerD),doctrineModifier:doctrineDefense,...(defenseFormations?{formations:defenseFormations}:{})},terrain:meeting?'plain':target.terrain,fort:battleFort,roll,attackerWins,lossA,lossD};
+  const landings=attackerStats.filter(x=>x.amphibious);
+  if(landings.length)report.landingSupport={total:landings.length,covered:landings.filter(x=>x.covered).length};
   if(!meeting&&defenders.some(preparation))report.defender.preparationPercent=defenders.map(unit=>Math.round(100*preparation(unit)));
   report.combatEstimate={attacker:[Math.max(0,Math.floor(attackingMen*.7/500)*500),Math.ceil(attackingMen*1.3/500)*500],defender:[Math.max(0,Math.floor(defendingMen*.7/500)*500),Math.ceil(defendingMen*1.3/500)*500]};
   report.attacker.remaining=Math.max(0,attackingMen-lossA);report.defender.remaining=Math.max(0,defendingMen-lossD);
@@ -597,14 +600,24 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   return attackerWins;
 }
 
+function abortLanding(s,a,target){
+  const aboard=!!a.move?.transportFleetId;
+  finishArmyTransport(s,a,{defeated:true});
+  if(!a.move?.returning)a.move=null;
+  else if(aboard&&a.owner===s.player)log(s,
+    `${a.name[0]} cannot land at ${target.name[0]}. Troops remain aboard until the convoy reaches a friendly harbor.`,
+    `${a.name[1]}无法在${target.name[1]}登陆。部队须随船返回己方港口后才能下船。`);
+  a.attackIntel=null;
+  a.coordinated=false;
+}
 function arrive(s,a,dueMoves){
   if(a.move.transportFleetId&&!a.move.transportReady){a.move.remaining=0;return}
   const target=region(s,a.move.to);
   const remainingPath=a.move.path||[];
-  if(target.owner!==a.owner&&!isWar(s,a.owner,target.owner)){finishArmyTransport(s,a);a.move=null;a.attackIntel=null;return}
+  if(target.owner!==a.owner&&!isWar(s,a.owner,target.owner)){abortLanding(s,a,target);return}
   const enemy=s.armies.find(other=>other.id!==a.id&&other.region===target.id&&other.owner!==a.owner&&isWar(s,a.owner,other.owner)&&!other.move);
   if(enemy){resolveBattle(s,a,enemy,target,{dueMoves});return}
-  if(target.owner!==a.owner&&a.men<500){finishArmyTransport(s,a);a.move=null;a.attackIntel=null;if(a.owner===s.player)log(s,`${a.name[0]} lacks the force to occupy ${target.name[0]}.`,`${a.name[1]}兵力不足，无法占领${target.name[1]}。`);return}
+  if(target.owner!==a.owner&&a.men<500){abortLanding(s,a,target);if(a.owner===s.player)log(s,`${a.name[0]} lacks the force to occupy ${target.name[0]}.`,`${a.name[1]}兵力不足，无法占领${target.name[1]}。`);return}
   const siegeReduction=localBuildingEffects(region(s,a.region)).siegeReduction||0;
   const from=a.region,movement=a.move;a.region=target.id;a.move=null;a.coordinated=false;a.attackIntel=null;recordMovement(s,a,from);
   if(target.owner!==a.owner){

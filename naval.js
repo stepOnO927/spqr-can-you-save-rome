@@ -541,6 +541,15 @@ function updateScreens(s,log,after=false){
   if(f.owner===s.player)log(s,'The troop escort ended. The squadron awaits orders offshore.','运兵护航已结束，战舰在近海待命。');
  }
 }
+// Assess support at contact, after interception and supply expenditure.
+// Use the same group as naval combat. Nearby patrols have no escort orders.
+export function landingCover(s,unit,target){
+ const f=s.naval?.fleets.find(x=>x.id===unit.move?.transportFleetId);
+ if(!f||f.owner!==unit.owner||f.port||f.reserve||f.mobilizing||f.zone!==portZone(target.id)||
+    f.order?.kind!=='transport'||f.order.armyId!==unit.id||f.order.targetPort!==target.id||
+    f.order.path?.length||!f.ships.transport||f.hull<=0)return false;
+ return battleGroup(s,f).some(v=>!v.reserve&&!v.mobilizing&&blockadePower(v)>0);
+}
 function battleGroup(s,lead){
  const nearby=s.naval.fleets.filter(f=>f.owner===lead.owner&&f.zone===lead.zone&&!f.port&&ships(f)&&f.hull>0);
  if(lead.order?.kind==='intercept'&&lead.order.reportId)

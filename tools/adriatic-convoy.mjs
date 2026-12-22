@@ -24,3 +24,22 @@ export function intercept(s){
  enemy.reserve=false;enemy.mobilizing=0;
  assert.ok(orderFleet(s,'caesar',enemy.id,'intercept','adriatic').ok);
 }
+
+// Controlled landing drill. Start with paid ships and troops. Remove the
+// convoy's organic triremes to isolate the separately ordered light escort.
+// Change ownership after departure to exercise the arrival-time checks.
+export function landingDrill({screen=true,organic=false,scenario='battle'}={}){
+ const setup=adriaticConvoy(),{s,armyId,convoy,escort}=setup;
+ if(!organic)s.naval.fleets.find(f=>f.id===convoy).ships.trireme=0;
+ if(screen)assert.ok(orderFleet(s,'senate',escort,'screen',convoy).ok);
+ tick(s);
+ const target=s.regions.find(r=>r.id==='epirus');
+ target.owner=scenario==='neutral'?'egypt':'caesar';
+ const unit=s.armies.find(a=>a.id===armyId);
+ if(scenario==='weak')unit.men=450;
+ if(scenario==='battle'){
+  const defender=s.armies.find(a=>a.owner==='caesar');
+  Object.assign(defender,{region:target.id,move:null,siege:null});
+ }
+ return {...setup,target,unit};
+}

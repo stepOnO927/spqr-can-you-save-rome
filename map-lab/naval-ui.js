@@ -112,7 +112,7 @@ function bindSeaRisk(s,owner,zh,root,own){
    const pursuit=shortfall?(zh?'按当前航速，目击报告会在抵达前失效。若没有新情报，舰队将在途中结束追击。':'At current speed this sighting will expire before arrival. Without a new sighting, pursuit will end en route.'):'';
    const blockade=order==='blockade'?blockadeOrderAssessment(s,value,zh):'';
    const meeting=convoy?(zh?'预计会合海区：':'Planned rendezvous: ')+n(zone(destination)?.name,zh)+(fleet.supply<28?(zh?' · 补给偏低，下月可能低于护航所需的20点。':' · Low stores. Next month may fall below the 20 required for protection.'):''):'';
-   note.textContent=[meeting,pursuit,order==='screen'?(zh?'跟随运兵舰队。只有同海区且补给充足的战舰能共同迎战，不能保证登陆成功。':'Follow troop transports. Only supplied warships in the same zone join the fight. Landings remain at risk.'):'',blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
+   note.textContent=[meeting,pursuit,order==='screen'?(zh?'跟随运兵舰队。同海区可作战的护航舰能共同迎战。登陆时若有战舰掩护，登陆系数提高 5 个百分点，与运输队自带战舰的掩护不叠加。':'Follow troop transports. Operational escorts in the same zone join the fight. Warship cover adds five percentage points to landing strength, once per formation including any warships in the convoy.'):'',blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
    note.hidden=!note.textContent;
   };
   const previous=kind.onchange;kind.onchange=event=>{previous?.call(kind,event);refresh()};target.addEventListener('change',refresh);
