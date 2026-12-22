@@ -10,6 +10,9 @@ import {createFictionalPerson} from '../dynasties.js';
 import {earnedEpithets} from '../legend.js';
 import {personalGrievance} from '../social-obligations.js';
 import {initializeOffices} from '../office-system.js';
+import {organizationContactBias} from '../organization-social-influence.js';
+import {advanceCommercialLeagueOffers} from '../commercial-leagues.js?v=city-league-2';
+import {advanceCulturalLeagueOffers} from '../cultural-leagues.js';
 
 const date=s=>s.year*12+s.month;
 const next=s=>{if(++s.month>12){s.month=1;s.year++}advancePersonalDiplomacy(s);advanceAiSocialGatherings(s)};
@@ -320,6 +323,60 @@ test('a reported foreign ruler receives a paid invitation before an AI visitor t
  assert.ok(!promise.knownBy.includes(s.player));
  assert.deepEqual(earnedEpithets(s,event.guestId,s.player),[]);
  assert.ok(upgradeSave(structuredClone(s)).world.legend.evidence.some(row=>row.id===promise.id));
+});
+
+test('only an attended audience gives the two courts a short, private and non-stacking introduction',()=>{
+ const {s,event}=acceptedInvitation();
+ const bias=state=>organizationContactBias(state,event.target,event.actor);
+ assert.equal(bias(s),0);
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,'held');
+ const copy=upgradeSave(structuredClone(s));
+ assert.equal(bias(copy),2);
+ assert.equal(organizationContactBias(copy,event.actor,event.target),2);
+ assert.equal(organizationContactBias(copy,'egypt',event.actor),0);
+ assert.equal(organizationContactBias(copy,'caesar',event.target),0);
+ assert.equal(copy.world.cursus?.contacts?.length||0,0);
+ for(const change of [
+  x=>x.world.aiSocialGatherings[0].status='missed',
+  x=>x.world.aiSocialGatherings[0].resolved.year++,
+  x=>x.world.aiSocialGatherings[0].completedActivities=[],
+  x=>x.world.personalRelations={},
+  x=>x.world.characters[event.guestId].alive=false,
+  x=>x.world.characters[event.hostId].faction='egypt',
+  x=>x.year++
+ ]){
+  const stale=structuredClone(copy);change(stale);assert.equal(bias(stale),0);
+ }
+ copy.world.aiSocialGatherings.push(structuredClone(event));
+ assert.equal(bias(copy),2);
+ initializeCursus(copy).contacts.push({actor:event.target,target:event.actor,id:event.guestId,status:'open',relationship:{grievances:16}});
+ assert.equal(bias(copy),-4);
+});
+
+test('founding replies can reflect a recent audience but still require funds, peace and a delivered offer',()=>{
+ const {s,event}=acceptedInvitation();
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,'held');
+ for(const [kind,advance,threshold] of [['commercial',advanceCommercialLeagueOffers,.64],['cultural',advanceCulturalLeagueOffers,.61]]){
+  // Isolate the decision on delivery. Formation and eligibility are checked by the league suites.
+  function reply(change=()=>{},draw=threshold){
+   const copy=structuredClone(s);
+   copy.relations['numidia:senate']=20;copy.factions.numidia.treasury=20;
+   const offer={id:1,leader:'senate',members:['numidia','egypt'],phase:'outbound',status:'pending',remaining:1};
+   copy.world[kind+'LeagueOffers']=[offer];
+   change(copy);advance(copy,()=>draw);
+   assert.equal(offer.phase,'return');assert.equal(offer.status,'pending');
+   return (offer.sealed||offer).replies[0];
+  }
+  assert.equal(reply(),'accepted');
+  assert.equal(reply(x=>x.world.aiSocialGatherings=[]),'refused');
+  assert.equal(reply(x=>x.factions.numidia.treasury=2),'refused');
+  assert.equal(reply(x=>x.wars.push(['senate','numidia'])),'refused');
+  assert.equal(reply(x=>x.relations['numidia:senate']=-10),'refused');
+  assert.equal(reply(undefined,.01),'no_reply');
+  assert.equal(reply(x=>x.relations['numidia:senate']=100,kind==='commercial'?.88:.9),'refused');
+ }
 });
 
 test('an accepted AI invitation abandoned by a healthy visitor leaves only the host with a broken-promise memory',()=>{

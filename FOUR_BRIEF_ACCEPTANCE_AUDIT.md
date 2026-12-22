@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Personal audiences and founding invitations
+
+World of Kings §§26, 41–46, 49 and 71. A diplomatic audience can be held between two AI courts even without an open correspondence channel. For twelve months including the meeting month, either court can take the introduction into account when considering an organization invitation. The two named participants must still be alive, present in their factions and linked by a recorded meeting. Only a completed personal audience counts. A planned, missed or expired visit gives no benefit. Multiple audiences cannot stack. A recipient's own qualifying open correspondence takes precedence, including an unfavorable relationship.
+
+The introduction adds two percentage points. The original commercial founding cap of 88 percent and cultural cap of 90 percent remain in force. Both founding decisions now use the same private relationship calculation as later admissions. No free direct correspondence, automatic votes or new save fields are introduced. The tests cover a paid Senate visit to Numidia, a reload and controlled delivery rolls for each league type. They do not establish how often an introduction changes a final vote during normal play.
+
 ## Passage at the expected time of arrival
 
 World of Kings §§20–21, 63 and 65, March to the East §29. Compare routes to Media from Syria with military passage through Anatolia, Armenia, Mesopotamia and Media. A two-month Armenian grant cannot cover the detour. Map Lab names the affected theater and expected arrival date. The direct corridor through Mesopotamia remains available. With a longer grant the expedition can use the leased Armenian depot. This exercise uses an alternate-history setup. See the [browser steps](tools/eastern-expedition-smoke.mjs) and [rules](test/route-planner.test.js).
