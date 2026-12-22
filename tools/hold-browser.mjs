@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
-import {newGrandGame} from '../engine.js';
+import {advanceNaval} from '../naval.js';
+import {newGrandGame,removeIdea} from '../engine.js';
 
 
 
@@ -23,18 +24,54 @@ try{
   });
   await page.addInitScript(language=>localStorage.setItem('spqr-lang',language),lang);
   const s=newGrandGame('senate');
-  const attackers=s.armies.find(a=>a.id==='xiii'),guards=s.armies.find(a=>a.id==='italy');
-  attackers.men=9000;
-  guards.men=6000;
-  guards.stance='hold';
-  guards.prepared=2;
-  attackers.move={to:guards.region,remaining:1,sea:false};
+  if(process.env.SPQR_EXCHANGE){
+   s.wars=[];s.naval.pirates=[];
+   s.naval.routes=s.naval.routes.filter(r=>r.id==='african-oil');
+   s.naval.fleets=s.naval.fleets.filter(f=>f.id==='market-africa');
+   const d=s.development.senate;
+   d.knownIdeas.push('maritime-cultural-exchange');
+   d.slots.culture[0]='maritime-cultural-exchange';
+   advanceNaval(s);
+   assert.equal(s.naval.routes[0].lastExchangeCargoUse?.buyer,'senate');
+   assert.equal(removeIdea(s,'senate','culture').months,2);
+  }else{
+   const attackers=s.armies.find(a=>a.id==='xiii'),guards=s.armies.find(a=>a.id==='italy');
+   attackers.men=9000;
+   guards.men=6000;
+   guards.stance='hold';
+   guards.prepared=2;
+   attackers.move={to:guards.region,remaining:1,sea:false};
+  }
   const opening=newGrandGame('parthia');opening.seed=29;
   await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
   await page.locator('#start-overlay').waitFor({state:'visible'});
   await page.locator('#upload-save-file').setInputFiles({name:'guard.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(process.env.SPQR_RALLY?opening:s))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   const click=sel=>page.locator(sel).evaluate(el=>el.click());
+  if(process.env.SPQR_EXCHANGE){
+   const check=async pending=>{
+    await click('#resources-help');
+    const panel=page.locator('.national-budget').last();
+    await panel.waitFor({state:'visible',timeout:12000});
+    if(pending)assert.match(await panel.innerText(),lang==='zh'?/海上文化交流.*−1/:/Maritime Cultural Exchange.*−1/);
+    else assert.equal(await panel.locator('[data-exchange-due]').count(),0);
+   };
+   await check(true);
+   await click('#advance');
+   await click('#save');await click('#load');
+   await check(true);
+   await click('#advance');
+   await check(false);
+   await click('#save');
+   const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));
+   assert.equal(state.month,3);
+   assert.equal(state.factions.senate.stability,56);
+   assert.ok(!state.development.senate.slots.culture.includes('maritime-cultural-exchange'));
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log({lang,width,stability:state.factions.senate.stability});
+   await page.close();
+   continue;
+  }
   if(process.env.SPQR_RALLY){
    const inspect=async(expectedRome)=>{
     await click('#save');

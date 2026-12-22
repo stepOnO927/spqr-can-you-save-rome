@@ -3,7 +3,7 @@ import {moraleAfterLoss} from './morale.js';
 import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=20261213';
 import {officeOf} from './office-system.js';
-import {nationalBudget} from './national-budget.js?v=20261213';
+import {nationalBudget} from './national-budget.js?v=20261224g';
 import {recordEvent} from './campaign-reports.js?v=20261213';
 
 // Sea areas and costs are game-scale approximations of the 49 BCE Mediterranean.
@@ -357,15 +357,32 @@ export function merchantShipmentCapacity(s,route,tradeAdjustment=0){
  const buyer=destination.owner;
  return Math.min(SHIPS.merchant.capacity,route.volume+(activeEffects(s,buyer).navalTrade||0)+tradeAdjustment+(s.development?.[buyer]?.knownMaterial?.includes('maritime-warehousing')?1:0)+navalJobEffect(s,buyer,'trade')+(destination.buildings?.includes('warehouse')?1:0));
 }
-export function maritimeExchangePriorQuarterRoutes(s,owner){
- if(s.month%3!==0)return [];
- const now=calendarMonth(s);
+// Review happens before this month's departures. A March sailing belongs to June.
+function exchangeDue(use){
+ return calendarMonth(use)+3-use.month%3;
+}
+function exchangeAtReview(s,owner,review){
  return (s.naval?.routes||[]).filter(route=>{
-  const to=s.regions.find(r=>r.id===route.to),use=route.lastExchangeCargoUse;
-  if(to?.owner!==owner||use?.buyer!==owner)return false;
-  const age=now-((use.year>0?use.year-1:use.year)*12+use.month);
-  return age>=1&&age<=3;
+  const use=route.lastExchangeCargoUse;
+  return use?.buyer===owner&&exchangeDue(use)===review||
+   route.otherExchangeBuyers?.some(record=>record.buyer===owner&&exchangeDue(record)===review);
  });
+}
+function recordExchangeDeparture(s,route,buyer){
+ const previous=route.lastExchangeCargoUse;
+ const use={buyer,year:s.year,month:s.month};
+ // Preserve earlier buyers on a contested route for this review only.
+ const others=(route.otherExchangeBuyers||[]).filter(r=>r.buyer!==buyer&&exchangeDue(r)===exchangeDue(use));
+ if(previous&&previous.buyer!==buyer&&exchangeDue(previous)===exchangeDue(use))others.push(previous);
+ if(others.length)route.otherExchangeBuyers=others;
+ else delete route.otherExchangeBuyers;
+ route.lastExchangeCargoUse=use;
+}
+export function maritimeExchangePriorQuarterRoutes(s,owner){
+ return s.month%3===0?exchangeAtReview(s,owner,calendarMonth(s)):[];
+}
+export function maritimeExchangePending(s,owner){
+ return exchangeAtReview(s,owner,exchangeDue(s)).length>0;
 }
 function dispatchTradeVoyage(s,route,log){
  const n=s.naval,from=s.regions.find(r=>r.id===route.from),to=s.regions.find(r=>r.id===route.to);if(!from||!to)return;
@@ -389,7 +406,7 @@ function dispatchTradeVoyage(s,route,log){
  if(raiders.length&&security<75){const raider=raiders[0],captured=transferGood(s,from.owner,raider.owner,route.good,Math.min(planned,affordable,Math.max(1,Math.floor(combatPower(s,raider)/3))));raider.supply=Math.max(0,raider.supply-3);report(s,{kind:'trade-raid',zone:originZone,owner:to.owner,raider:raider.owner,good:route.good,captured});if(captured&&!atWar(s,raider.owner,from.owner)){const key=[raider.owner,from.owner].sort().join(':');s.relations[key]=Math.max(-100,(s.relations[key]??0)-6);report(s,{kind:'trade-incident',zone:originZone,owner:from.owner,raider:raider.owner,good:route.good,captured})}tradeRecord(s,route,to.owner,from.owner,'raid',security,price,{captured,zone:originZone});if([to.owner,from.owner,raider.owner].includes(s.player))log(s,'A hostile fleet seized cargo from a maritime shipment.','敌方舰队夺走海上货运的货物。');return}
  if(piracy>0&&security<50&&rng(s)>=security/50){const pirate=pirates[0];let captured=0;if(pirate&&rng(s)<piracy/100){captured=pirateSeize(s,pirate,from.owner,route.good,Math.min(planned,affordable));pirate.wealth+=captured;pirate.pressure=Math.min(70,pirate.pressure+2);report(s,{kind:'pirate-raid',zone:originZone,owner:vessel.owner,good:route.good,captured})}tradeRecord(s,route,to.owner,from.owner,'piracy',security,price,{captured,zone:originZone});if(vessel.owner===s.player)log(s,'Pirates struck a merchant vessel and seized cargo.','海盗袭击商船并夺走货物。');return}
  const cargo=tradeAccountMove(s,from.owner,route.good,Math.min(planned,affordable),false);if(!cargo){tradeRecord(s,route,to.owner,from.owner,'capacity',security,price);return}
- if(activeEffects(s,to.owner).maritimeExchangeStrain&&cargo>merchantShipmentCapacity(s,route,-1))route.lastExchangeCargoUse={buyer:to.owner,year:s.year,month:s.month};
+ if(activeEffects(s,to.owner).maritimeExchangeStrain&&cargo>merchantShipmentCapacity(s,route,-1))recordExchangeDeparture(s,route,to.owner);
  vessel.ships.merchant--;vessel.sailors=Math.max(0,vessel.sailors-SHIPS.merchant.crew);const path=seaRoute(originZone,portZone(route.to))||[];
  n.voyages.push({id:`voyage-${n.nextVoyage++}`,routeId:route.id,from:route.from,to:route.to,seller:from.owner,buyer:to.owner,good:route.good,cargo,price,vesselOwner:vessel.owner,fleetId:vessel.id,crew:SHIPS.merchant.crew,zone:originZone,path,phase:'outbound'});
  route.lastDispatch={year:s.year,month:s.month};

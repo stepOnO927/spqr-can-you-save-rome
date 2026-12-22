@@ -1,6 +1,6 @@
 import {officeEffects} from './office-system.js';
 import {activeEffects,citizenRegistrationSite,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=20261215u';
-import {fleetUpkeepDue,isPortBlockaded,maritimeExchangePriorQuarterRoutes} from './naval.js?v=20261213';
+import {fleetUpkeepDue,isPortBlockaded,maritimeExchangePriorQuarterRoutes} from './naval.js?v=20261224g';
 import {HOME_CULTURE,productiveEstateRegion} from './local-society.js?v=20261213';
 
 // These six small playable kingdoms have a home-domain reserve outside the
@@ -50,7 +50,7 @@ export function nationalBudget(s,id){
  const foodNet=foodNetBeforeCommutation-grainCommutation;
  const citizenRegistrationManpower=effects.citizenRegistrationManpower&&owned.some(r=>citizenRegistrationSite(r,id))?effects.citizenRegistrationManpower:0;
  const manpowerNet=Math.round(units*170*(s.grandMap?Math.max(.6,Math.min(1.2,owned.reduce((n,r)=>n+(r.civicSatisfaction??60),0)/Math.max(1,owned.length)/60)):1))+(effects.manpower||0)+citizenRegistrationManpower;
- const exchangeStrain=effects.maritimeExchangeStrain&&maritimeExchangePriorQuarterRoutes(s,id).length?effects.maritimeExchangeStrain:0;
+ const exchangeStrain=maritimeExchangePriorQuarterRoutes(s,id).length?1:0;
  const consultationStability=effects.consultationStability&&s.month%3===0&&f.stability<80?effects.consultationStability:0;
  const civicEducationStability=effects.civicEducationStability&&s.month%3===0&&f.stability<80?effects.civicEducationStability:0;
  const accommodationStability=effects.accommodationStability&&s.grandMap&&s.month%3===0&&f.stability<80&&HOME_CULTURE[id]&&owned.some(r=>r.culture!==HOME_CULTURE[id]&&(r.integration??60)>=45)?effects.accommodationStability:0;
