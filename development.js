@@ -105,14 +105,14 @@ IDEAS.push({id:'achaean-assembly-practice',category:'government',origin:'helleni
 IDEAS.push({id:'egyptian-temple-revenues',category:'culture',origin:'egypt',name:['Egyptian Temple Revenue Guarantees','埃及神庙收入保障'],cost:28,months:4,adopt:14,effects:{templeGuarantees:1,upkeep:2},context:['A royal decree of 118 BCE guaranteed Egyptian temples existing land revenues and treasury payments. This optional 49 BCE policy models a renewed guarantee, not an uninterrupted historical law. It needs a supportive Egyptian priesthood; where that cult remains locally dominant, continued funding gradually strengthens its priests and local satisfaction. Monthly treasury costs and quarterly local effects are game values.','前118年的王室诏令保障埃及神庙原有的土地收入与国库拨款。本可选前49年政策模拟重新确认保障，不宣称该诏令一直连续有效。它需要当地埃及祭司团支持；在该信仰仍占主导的地方，持续资助逐步增强祭司影响与民众满意度。每月财政成本和每季地方效果均为游戏设计值。'],source:source('https://www.attalus.org/egypt/ptolemy_viii_decrees.html','Ptolemy VIII, Royal Decrees of 118 BCE, §§50–72')});
 IDEAS.push({id:'bosporan-grain-stewardship',category:'economy',origin:'bosporus',name:['Bosporan Grain Stewardship','博斯普鲁斯谷物统筹'],cost:25,months:4,adopt:13,effects:{bosporanGrainStewardship:1,upkeep:2},context:['Strabo, writing later, describes fertile grain country near Theodosia and an earlier large shipment to Athens under Leucon. This optional policy imagines coordinated grain handling in owned, productive Bosporan-culture ports. Each qualifying port adds one state food per month, at most two, while the policy costs two treasury per month. Strabo does not attest a permanent grain office in 49 BCE; the administrative practice and numbers are game interpretations.','后世的斯特拉波记述狄奥多西亚附近的肥沃产粮地，以及较早时留孔治下向雅典运送大批谷物。本可选政策设想在己方有产出的博斯普鲁斯文化港口统筹谷物。每处合格港口每月增加1份国库粮食，最多两处；政策每月花费2国库。史料不证明前49年存在常设谷物官署，行政做法与数值均属游戏诠释。'],source:source('https://topostext.org/work/144#7.4.6','Strabo, Geography 7.4.6')});
 export const MATERIALS = [
-  {id:'roadmaking',name:['Road Building','道路修筑'],cost:22,months:3,building:'road',context:['Roman roads predate 49 BCE; this node spreads and improves local technique.','罗马道路早于前49年；此项代表技术传播与改进。'],source:source(appianSource,'Parco Archeologico dell’Appia Antica, Regina Viarum')},
+  {id:'roadmaking',name:['Road Building','道路修筑'],cost:22,months:3,building:'road',context:['In 312 BCE the censor Appius Claudius Caecus commissioned a road from Rome to Capua to speed troop movements during the Second Samnite War. This project spreads existing roadbuilding skills. Its revenue is a game estimate.','前312年，监察官阿庇乌斯·克劳狄乌斯·凯库斯主持修筑从罗马通往卡普阿的道路，以便在第二次萨莫奈战争期间快速调兵。此项推广已有的筑路技术，收入为游戏估算。'],source:source(appianSource,'Parco Archeologico dell’Appia Antica, Regina Viarum')},
   {id:'water-control',name:['Water Management','水利管理'],cost:24,months:4,building:'irrigation',context:['Cato advises gentle irrigation of beds and maintenance of drainage ditches; local channels adapt these older practices.','加图建议温和引水灌溉苗床并维护排水沟；地方水渠改造这些已有做法。'],source:source(catoWaterSource,'Cato, On Agriculture 151, 155')},
   {id:'barracks-design',name:['Barracks Planning','兵营规划'],cost:21,months:3,building:'barracks',context:['The Garray archaeological centre presents a reconstruction of the Roman siege setting at Numantia. It is a teaching display, not an excavated Republican barrack; local shelter planning and the training bonus are game adaptations.','加赖考古展厅展示了努曼提亚罗马围城场景的复原。这是教学展陈，并非发掘出土的共和国兵营；地方营舍规划与训练加成属于游戏改编。'],source:source(numantiaSource,'Spain Tourism, Numantia siege centre')},
   {id:'stone-fortification',name:['Fortification Planning','防御工事规划'],cost:25,months:4,building:'fort',context:['Caesar’s works at Alesia show extensive field fortifications; materials and layouts varied by site.','凯撒在阿莱西亚修筑了大规模野战工事；材料和布局因地而异。'],source:source(alesiaSource,'MuséoParc Alésia, Archaeology of the Siege')},
-  {id:'quarrying',name:['Quarrying','采石'],cost:20,months:3,building:'quarry',context:['Roman-period quarry sites are documented, though dating individual sites to 49 BCE is often uncertain.','罗马时期采石场有考古记录，但单个遗址是否活跃于前49年往往难以确定。'],source:source(quarrySource)},
-  {id:'metal-extraction',name:['Metal Extraction','金属采掘'],cost:23,months:4,building:'mine',context:['Roman mining sites are documented, but this card does not date a particular deposit to 49 BCE.','罗马时期矿场有考古记录，但此卡不把某处矿藏断定为前49年已开采。'],source:source(miningSource)},
+  {id:'quarrying',name:['Quarrying','采石'],cost:20,months:3,building:'quarry',context:['The Oxford inventory includes confirmed and suspected Roman quarries. Locations can be uncertain by several kilometres and working dates are often unknown. Allowing quarrying in hill territories is a game rule, not evidence that each supplied stone in 49 BCE.','牛津的目录同时收录已确认和疑似罗马时期的采石场。遗址位置可能相差数公里，具体开采年代也常难确定。丘陵可建采石场是游戏规则，不能据此认定各地在前49年都曾供石。'],source:source(quarrySource)},
+  {id:'metal-extraction',name:['Metal Extraction','金属采掘'],cost:23,months:4,building:'mine',context:['The Oxford inventory focuses on gold, silver, copper and lead. Its coverage of iron mines is incomplete and most sites are hard to date. The map groups metals together. Its deposit markers and local population threshold of 6,000 are simulation choices.','牛津的矿场目录主要收录金、银、铜和铅矿，铁矿记录并不完整，多数遗址难以断代。地图将各类金属合并计算，矿藏标记和当地人口达到6,000的要求属于游戏设定。'],source:source(miningSource)},
   {id:'grain-storage',name:['Grain Storage','谷物储藏'],cost:20,months:3,building:'granary',context:['Cato describes protecting stored grain against weevils and mice; a granary still must be built.','加图记载了防止谷仓中的谷物受象鼻虫与老鼠侵害的方法；研究后仍需建造粮仓。'],source:source(catoGranarySource,'Cato, On Agriculture 92')},
-  {id:'urban-drainage',name:['Urban Drainage Improvement','城市排水改进'],cost:27,months:4,building:'drain',context:['Rome’s Cloaca Maxima began as drainage for a flood-prone valley long before 49 BCE; this node represents local maintenance and adaptation, not modern sanitation.','罗马大下水道在前49年很久以前已用于排除低洼地积水；此项代表地方维护与改造，并非现代卫生。'],source:source(cloacaSource)}
+  {id:'urban-drainage',name:['Urban Drainage Improvement','城市排水改进'],cost:27,months:4,building:'drain',context:['In archaic Rome, the Cloaca Maxima channelled a stream through the Velabrum, a low area prone to flooding from the Tiber. Draining the valley helped make space for the Forum. This project adapts that older practice to another city.','早在罗马古风时期，大下水道就用于疏导流经维拉布鲁姆低地的溪水。当地常受台伯河洪水侵袭，排水工程为罗马广场的发展创造了条件。此项因地制宜地沿用早期排水技术。'],source:source(cloacaSource)}
 ];
 export const BUILDINGS = [
   {id:'road',name:['Road','道路'],tech:'roadmaking',cost:18,months:3,materials:{stone:2,timber:1},upkeep:1,effects:{treasury:1},terrain:['plain','hills','forest','urban','desert']},
@@ -130,7 +130,7 @@ const additionalMaterials=[
  ['dam-engineering',['Dam Engineering','堤坝工程'],'dam',alyziaDamSource,['A stone dam survives near Alyzia in western Greece. Its construction date is disputed across published studies. Its reservoir filled with sediment, and researchers disagree whether it stored water or controlled floods and sediment. This card adapts an older local work, not a Roman invention in 49 BCE or proof of reliable crop gains.','希腊西部阿利齐亚附近保存有古代石坝。不同研究对其建造年代有争议。坝后蓄水区已被泥沙填满；研究者对其蓄水、控洪或拦沙用途有不同解释。本卡改编较早的地方工程，并非前49年的罗马新发明，也不能证明堤坝一定增产。'],31,5,['water-control']],
  ['reservoir-design',['Reservoir Design','蓄水池设计'],'reservoir',apteraCisternSource,['Greek heritage authorities describe public cisterns at Aptera with Hellenistic origins and later alterations. This card adapts site-dependent water storage; it does not assert that the preserved structures had the same form or output in 49 BCE.','希腊文保机构记述阿普特拉公共蓄水池起源于希腊化时期，后来又有改建。本卡改编依地点条件设置的储水设施；不声称留存建筑在前49年具有同样形态或产量。'],22,3,['water-control']],
  ['aqueduct-refinement',['Aqueduct Refinement','渡槽改进'],'aqueduct',marciaSource,['Rome’s Aqua Marcia was built in 144 BCE; this node refines water distribution rather than inventing aqueducts.','罗马的马尔基亚水道建于前144年；此项改进配水，而非发明渡槽。'],27,4,['water-control']],
- ['sewer-improvement',['Sewer Improvement','下水道改进'],'sewer',cloacaSource,['The Cloaca Maxima combined drainage with later sewer functions; this is an improvement of existing works, not a claim of modern hygiene.','罗马大下水道兼有排涝和后来的排污功能；此项改进旧有工程，不宣称现代卫生效果。'],29,5,['urban-drainage']],
+ ['sewer-improvement',['Sewer Improvement','下水道改进'],'sewer',cloacaSource,['Rome adapted the Cloaca Maxima over centuries for flood control and wastewater. This upgrade represents local improvements to an existing system. The illness modifier is a simulation estimate.','罗马人历经数世纪改造大下水道，使其兼具排涝和排污功能。此项模拟地方对既有系统的改进，患病概率变化为游戏估算。'],29,5,['urban-drainage']],
  ['training-ground',['Training Ground','训练场'],'training-camp',ciceroTrainingSource,['Cicero recalls exercises on the Campus Martius and in camp before 49 BCE; the building represents a designated practice area.','西塞罗回忆前49年已在战神广场和军营操练；建筑代表划定的训练场地。'],20,3,['barracks-design']],
  ['supply-organization',['Supply Organization','军需组织'],'supply-depot',massiliaSource,['Caesar says Massilia gathered grain from nearby districts and reserved other provisions for a possible blockade. Near Ilerda, both armies sent supplies across bridges as their local stores ran low. This local depot is a game adaptation of such preparations, not a claim that every 49 BCE camp had a permanent stone granary.','凯撒记述马赛从周边收集粮食，并为可能发生的围城储备其他物资；在伊莱尔达附近，双方因本地粮草渐尽而经桥梁运送补给。游戏中的地方军需仓改编了这类筹备，并不表示前49年每座军营都有永久石砌粮仓。'],22,3,['barracks-design']],
  ['armory-craft',['Armory Craft','军械制造'],'armory',massiliaSource,['Caesar reports that Massilia set up arms workshops in 49 BCE; a local armory adapts that wartime practice.','凯撒记载马赛在前49年设立兵器作坊；地方军械库代表这种战时做法的改造。'],24,4,['metal-extraction']],
@@ -474,10 +474,7 @@ export function mineDepositAvailable(s,r){
  // worked deposit. Older grand-map saves used the single resource field.
  return s.grandMap?(r.metalDeposit===true||(r.metalDeposit==null&&r.resource==='metal')):metalDeposits.has(r.id);
 }
-export function constructionCheck(s,owner,regionId,buildingId){
-  const d=development(s,owner),r=s.regions.find(x=>x.id===regionId),b=BUILDINGS.find(x=>x.id===buildingId),f=s.factions[owner];
-  if(!r||!b||r.owner!==owner)return {ok:false,reason:'owner'};
-  if(!d.knownMaterial.includes(b.tech))return {ok:false,reason:'technology'};
+function siteSuitability(s,r,b){
   if(!b.terrain.includes(r.terrain))return {ok:false,reason:'terrain'};
   if(b.id==='grain-mill'&&!(Number(r.food)>0))return {ok:false,reason:'harvest'};
   if(b.id==='mine'&&!mineDepositAvailable(s,r))return {ok:false,reason:'deposit'};
@@ -490,6 +487,24 @@ export function constructionCheck(s,owner,regionId,buildingId){
   if(b.site==='urban'&&!(s.grandMap?r.terrain==='urban':urbanSites.has(r.id)))return {ok:false,reason:'settlement'};
   if(b.id==='shipyard'&&!r.buildings.includes('port'))return {ok:false,reason:'port'};
   if(b.id==='milestone'&&!r.buildings.includes('road'))return {ok:false,reason:'road'};
+  return {ok:true};
+}
+// Forecast only local requirements. Keep knowledge and affordability in the actual order.
+export function constructionSites(s,owner,b){
+ const sites=[],blocked={};
+ for(const r of s.regions){
+  if(r.owner!==owner)continue;
+  const reason=r.buildings?.includes(b.id)?'built':r.construction?'busy':siteSuitability(s,r,b).reason;
+  if(reason)blocked[reason]=(blocked[reason]||0)+1;
+  else sites.push(r);
+ }
+ return {sites,blocked};
+}
+export function constructionCheck(s,owner,regionId,buildingId){
+  const d=development(s,owner),r=s.regions.find(x=>x.id===regionId),b=BUILDINGS.find(x=>x.id===buildingId),f=s.factions[owner];
+  if(!r||!b||r.owner!==owner)return {ok:false,reason:'owner'};
+  if(!d.knownMaterial.includes(b.tech))return {ok:false,reason:'technology'};
+  const suitability=siteSuitability(s,r,b);if(!suitability.ok)return suitability;
   if(r.buildings.includes(buildingId)||r.construction)return {ok:false,reason:'queue'};
   const cost=Math.max(5,b.cost-(activeEffects(s,owner).constructionDiscount||0)-(figureActive(s,owner,'engineer')?3:0));
   if(f.treasury<cost)return {ok:false,reason:'treasury'};

@@ -106,3 +106,16 @@
 .dev-figure-bio .dev-specialty{flex-basis:100%;min-width:0;overflow-wrap:anywhere}
 .dev-specialty summary{cursor:pointer;color:#694224;font-weight:700;padding:5px 0}
 .dev-specialty p{margin:4px 0 8px;line-height:1.55}
+
+.dev-sites{border-top:1px solid #b9a37a;margin-top:6px;padding-top:4px;font:12px/1.45 Arial,sans-serif;color:#4d3926;overflow-wrap:anywhere}
+.dev-sites summary{color:#235749;cursor:pointer;font-weight:bold;padding:4px 0}
+.dev-sites[open] p{font:12px/1.5 Arial,sans-serif;margin:6px 0;max-height:9em;overflow:auto;color:#453520}
+.dev-sites[open] p+p{color:#73502e}
+
+@media(min-width:701px){
+ .dev-tree-tier>.dev-card-material{display:flow-root;scroll-margin-top:120px}
+ .dev-card-material>.dev-illustration{float:left;margin:0 10px 8px 0}
+ .dev-card-material .dev-card-body>p:first-of-type,.dev-card-material .dev-material-details{clear:both}
+ .dev-card-material .dev-card-body>p:first-of-type{padding-top:5px}
+ .dev-card-material .dev-material-unlock small{font-size:11px}
+}

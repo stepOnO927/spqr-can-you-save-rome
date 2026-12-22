@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Phase XIV research sites.** [Pre-research location checks, five historical notes and three ten-year comparisons](docs/research-sites.md). Follow up on the Roman construction gap, particularly Caesar at zero stability in seed 101.
+
 - **Phase XVIII troop escort.** [Separate warship screens, AI response and paired Adriatic trials](docs/troop-escort.md). Follow an embarked army, join combat only on arrival and review the friendly convoy in the report. Broader AI balance remains open.
 
 - **Legacy museum.** [All 33 illustrations, inspection and saved campaign evidence](docs/museum-inspection.md). Tested a 247-month Senate victory through formal retirement and bilingual exhibit review.
