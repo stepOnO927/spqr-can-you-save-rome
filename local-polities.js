@@ -638,7 +638,7 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
   const region=host(state,template);if(!region)continue;
   region.localEntities||=[];
   if(region.localEntities.some(entity=>entity.id===template.id))continue;
-  region.localEntities.push({...template,controller:template.id,legalSovereign:region.owner,claimedSovereignty:false,militaryOccupier:null,administrativeStatus:'seasonal_camp',overlord:null,allegiance:null,access:{},pending:null,siege:null,administrationProject:null,resistance:0,lastOfferAt:{}});
+  region.localEntities.push({...template,controller:template.id,legalSovereign:region.legalSovereign??region.owner,claimedSovereignty:false,militaryOccupier:null,administrativeStatus:'seasonal_camp',overlord:null,allegiance:null,access:{},pending:null,siege:null,administrationProject:null,resistance:0,lastOfferAt:{}});
  }
  const wilds=generatedWildernessSites(number,new Set(state.regions.map(region=>region.id)));
  for(const template of wilds){

@@ -1,4 +1,4 @@
-import {newGame,tick,PLAYABLE} from '../engine.js';
+import {newGame,tick,PLAYABLE} from '../engine.js?v=world-main-merge-1';
 import {Worker,isMainThread,workerData,parentPort} from 'node:worker_threads';
 if(isMainThread){
  // Pass 1 for a quick pass. The default covers all ten perspectives and four seeds.

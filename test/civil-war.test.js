@@ -10,6 +10,40 @@ import {transferTerritory} from '../territory.js';
 import {prepareRomanSave} from '../roman-save-load.js';
 import {reportedControl} from '../control-intelligence.js?v=world-main-merge-1';
 import {recordLocalDiscovery} from '../local-discovery.js?v=world-main-merge-1';
+import {advanceNomadicCommunities} from '../nomadic-communities.js';
+
+test('Nile migration respects pasture control without granting a claimant legal title',()=>{
+ for(const outcome of ['settlement','foreign']){
+  const s=configureStartingDifficulty(newGame('senate'),'expert',false,{localSeed:271});
+  const id='generated-nomad:nile-fringe',camp=region(s,'egypt').localEntities.find(e=>e.id===id);
+  assert.ok(contestLeadership(s,'egypt','cleopatra'));
+  assert.ok(startDynasticWar(s,'egypt','cleopatra'));
+  assert.equal(region(s,'egyptUpper').owner,'egypt_claimant');
+  s.month=4;camp.pastureRights={egypt_claimant:s.year*12+s.month+6};
+  assert.ok(advanceNomadicCommunities(s).some(m=>m.id===id&&m.to==='egyptUpper'));
+  assert.equal(camp.legalSovereign,'egypt');
+  const expected=structuredClone(camp);
+  // Reproduce a camp that moved before this correction.
+  camp.legalSovereign='egypt_claimant';
+  if(outcome==='settlement')assert.ok(settleDynasticWar(s,'egypt'));
+  else{
+   assert.ok(transferTerritory(s,'egyptUpper','senate','military').ok);
+   s.armies=s.armies.filter(a=>a.owner!=='egypt_claimant');
+   resolveDynasticWars(s);
+  }
+  assert.equal(s.factions.egypt_claimant,undefined);
+  assert.deepEqual(camp,expected);
+  assert.equal(region(s,'egyptUpper').owner,outcome==='foreign'?'senate':'egypt');
+  const legacy=structuredClone(s);
+  const find=state=>region(state,'egyptUpper').localEntities.find(e=>e.id===id);
+  find(legacy).legalSovereign='egypt_claimant';
+  const restored=upgradeSave(legacy);
+  assert.deepEqual(find(restored),expected);
+  assert.deepEqual(inspectState(restored).filter(x=>['invalid-generated-nomad','invalid-local-sovereign'].includes(x.code)),[]);
+  find(restored).legalSovereign='unknown_claimant';
+  assert.ok(inspectState(upgradeSave(restored)).some(x=>x.code==='invalid-local-sovereign'));
+ }
+});
 
 const seedFor=(min,max)=>Array.from({length:100000},(_,i)=>i).find(i=>{const q=((Math.imul(i,1664525)+1013904223)>>>0)/4294967296;return q>=min&&q<max});
 test('an Egyptian command retires before saving, without a second harvest or a free transfer from a third power',()=>{

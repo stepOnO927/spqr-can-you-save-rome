@@ -401,6 +401,14 @@ export function proposeCommercialLeaguesAI(s,roll,{autoplayPlayer=false}={}){
   // Only signed copies held by this court count, never another court's files.
   const partners=new Set((proactive?knownTreatyDocuments(s,leader,'agreement'):[]).filter(c=>c.type==='trade')
    .flatMap(c=>c.parties.filter(id=>id!==leader)));
+  // A trading court may invite proven partners back after a normal expiry.
+  // This conveys no current trade rights. A fresh courier, cost, consent
+  // and checks against the present diplomatic situation are still required.
+  const previous=proactive&&(s.world.commercialLeagues||[]).findLast(c=>
+   c.leader===leader&&c.status==='dissolved'&&c.ended&&!c.dissolution&&
+   c.ended.year*12+c.ended.month===c.expiresAt&&now(s)>=c.expiresAt&&now(s)-c.expiresAt<12&&
+   c.transfers?.some(cargo=>cargo.status==='delivered'));
+  for(const id of previous?.parties||[])if(id!==leader)partners.add(id);
   if(partners.size<2&&s.month!==7)continue;
   const candidates=Object.keys(s.factions).filter(id=>id!==leader&&id!=='rebels'&&commercialContact(s,leader,id)
    &&!atWar(s,leader,id)&&relation(s,leader,id)>=10);

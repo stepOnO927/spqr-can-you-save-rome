@@ -463,6 +463,36 @@ function tradePaper(s,a,b,viewers){
  return paper.id;
 }
 
+test('a successful expired charter prompts a paid invitation, never automatic renewal',()=>{
+ const {s,members}=arrange();s.difficulty='expert';s.wars=[];
+ assert.ok(proposeCommercialLeague(s,'caesar',members).ok);
+ advance(s,4);
+ const c=s.world.commercialLeagues[0];
+ s.factions.caesar.food=40;s.factions.egypt.food=20;s.factions.numidia.food=28;
+ advanceTrade(s,36);
+ assert.equal(c.status,'dissolved');
+ assert.ok(c.transfers.some(t=>t.status==='delivered'));
+ assert.equal(s.month,5);
+ const proposals=state=>state.world.commercialLeagueOffers.filter(x=>x.leader==='caesar'&&x.status==='pending');
+ const review=state=>proposeCommercialLeaguesAI(state,()=>.99,{autoplayPlayer:true});
+ for(const change of ['no cargo','vote','year','war','ordinary']){
+  const copy=structuredClone(s),old=copy.world.commercialLeagues[0];
+  if(change==='no cargo')old.transfers=[];
+  if(change==='vote')old.dissolution={reason:'council_vote'};
+  if(change==='year')copy.year++;
+  if(change==='war')copy.wars.push(['caesar','egypt']);
+  if(change==='ordinary')copy.difficulty='standard';
+  review(copy);assert.equal(proposals(copy).length,0,change);
+ }
+ const before=s.factions.caesar.treasury;
+ review(s);review(s);
+ assert.equal(proposals(s).length,1);
+ assert.deepEqual(proposals(s)[0].members.slice().sort(),members.slice().sort());
+ assert.equal(s.factions.caesar.treasury,before-3);
+ assert.equal(c.status,'dissolved');
+ assert.equal(s.world.commercialLeagues.length,1);
+});
+
 test('a trading court needs two known active partners to initiate outside July and pays its own courier',()=>{
  const {s}=arrange('egypt');s.month=3;s.difficulty='expert';
  const propose=()=>proposeCommercialLeaguesAI(s,()=>.99);

@@ -22,7 +22,9 @@ export function advanceNomadicCommunities(state){
   const index=current.localEntities.indexOf(entity);if(index<0)continue;
   current.localEntities.splice(index,1);
   next.localEntities||=[];next.localEntities.push(entity);
-  entity.theater=next.id;entity.coordinates=[...destination.coordinates];entity.rangeIndex=nextIndex;entity.legalSovereign=next.owner;
+  // The occupying army controls grazing access, not the underlying title.
+  entity.theater=next.id;entity.coordinates=[...destination.coordinates];entity.rangeIndex=nextIndex;
+  entity.legalSovereign=next.legalSovereign??next.owner;
   entity.herds=Math.min(Math.ceil(entity.population/200),entity.herds+1);
   entity.waterSecurity=Math.min(100,entity.waterSecurity+(next.terrain==='desert'?2:5));
   moves.push({id:entity.id,from:current.id,to:next.id});

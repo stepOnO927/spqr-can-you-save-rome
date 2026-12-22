@@ -11,6 +11,21 @@ import {transferFieldCommand} from './expedition-supply.js';
 // The setup is a simulation, not a reconstruction of a historical campaign.
 const CONFIG={egypt:{rival:'egypt_claimant',theater:'egyptUpper'},parthia:{rival:'parthia_claimant',theater:'media'},caesar:{rival:'caesar_claimant'},senate:{rival:'senate_claimant'}};
 
+// Older seasonal migrations copied the occupying command into a camp's
+// title. Repair only known, retired commands. A third army may hold the
+// pasture without succeeding to it or taking control of the community.
+const claimantCommands=new Set(Object.values(CONFIG).map(entry=>entry.rival));
+export function reconcileRetiredCampTitles(s){
+ for(const region of s.regions){
+  if(!s.factions[region.legalSovereign])continue;
+  for(const camp of region.localEntities||[]){
+   if(camp.type==='nomadic'&&camp.proceduralNomad&&claimantCommands.has(camp.legalSovereign)&&!s.factions[camp.legalSovereign]){
+    camp.legalSovereign=region.legalSovereign;
+   }
+  }
+ }
+}
+
 // A political commander's uprising transfers an existing army and theater;
 // unlike a generated event it cannot fabricate troops or replace a live war.
 export function startPoliticalWar(s,parent,plot){
@@ -108,6 +123,7 @@ export function resolveDynasticWars(s){
   s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));
   retireVillageCommand(s,cfg.rival,parent);
   delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
+  reconcileRetiredCampTitles(s);
   for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
   s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:rivalWins?'civil_war_victory':'civil_war_defeat',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);
   continueRemainingDispute(s,parent,dispute);
@@ -136,6 +152,7 @@ export function settleDynasticWar(s,parent){
  s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of enemies)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
  retireVillageCommand(s,cfg.rival,parent);
  s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
+ reconcileRetiredCampTitles(s);
  for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
  s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:'negotiated_settlement',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);
  continueRemainingDispute(s,parent,dispute);
