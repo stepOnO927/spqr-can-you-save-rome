@@ -10,7 +10,7 @@ import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-syste
 import {advanceConspiracies} from './conspiracies.js?v=20261213';
 import {recruitmentQuote,replacementLevy} from './recruitment.js?v=20261224n';
 export {recruitmentQuote};
-import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261224a';
+import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,restoreIdeaSlots,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261224p';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
 import {advanceRecon,assessment,sendScouts,probePositions,reconReports,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261223u';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
@@ -116,6 +116,13 @@ export function upgradeSave(s){
  if(s.year===0)s.year=1;
  if(s.version===2){const old=s.relations||{},oldAllies=s.alliances||[];s.relations=Object.fromEntries(Object.entries(old).map(([id,value])=>[pair('caesar',id),value]));s.alliances=oldAllies.map(id=>['caesar',id]);s.version=3}
  if(s.version!==3)throw new Error('Unsupported save');
+ for(const [owner,d] of Object.entries(s.development||{})){
+  if(!d||typeof d!=='object'||!s.factions[owner])continue;
+  if(restoreIdeaSlots(d)&&owner===s.player){
+   s.log??=[];
+   log(s,'Save recovery removed invalid national idea slots or orders. Review National Ideas before advancing.','读档时已清理无效的理念栏位或指令，请在推进月份前检查国家理念。');
+  }
+ }
  if(!['caesar','senate'].includes(s.player)&&['caesar','senate'].includes(s.campaignOutcome?.winner)&&['caesar','senate'].includes(s.campaignOutcome?.loser)){
   s.civilWarOutcome ||= s.campaignOutcome;delete s.campaignOutcome;s.victory=false;
   const completed=s.achievementState;

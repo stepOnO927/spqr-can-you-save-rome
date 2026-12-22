@@ -279,6 +279,50 @@ const coastalSites=new Set(['narbo','hispaniaN','hispaniaS','italiaS','sicilia',
 const waterSites=new Set(['gaul','cisalpine','narbo','hispaniaN','hispaniaS','italiaN','roma','italiaS','anatolia','syria','egypt','armenia']);
 const urbanSites=new Set(['roma','egypt','anatolia','syria','achaia','sicilia']);
 const fresh = faction => ({knownMaterial:faction==='egypt'?['water-control','grain-storage']:['roadmaking','grain-storage'],knownIdeas:[],foreignOrigins:{},slots:Object.fromEntries(IDEA_CATEGORIES.map(c=>[c.id,[null]])),research:null,adoption:null,expansion:null,trade:[],offers:[],purchaseRequests:[],exchangeRequests:[],agreementRequests:[],materials:{stone:6,timber:7,metal:3}});
+// Imported campaigns may predate the current categories or contain a
+// partially written transition. Preserve slot indices and paid project time.
+// Never run this during a temporary AI policy or budget forecast.
+export function restoreIdeaSlots(d){
+  let repaired=false;
+  const saved=d.slots;
+  const active=[],slots={};
+  const compatible=(idea,others)=>!others.some(other=>other.id===idea.id||
+    other.conflicts?.includes(idea.id)||idea.conflicts?.includes(other.id));
+  for(const {id} of IDEA_CATEGORIES){
+    const row=saved?.[id];
+    if(row!=null&&(!Array.isArray(row)||!row.length||row.length>3))repaired=true;
+    slots[id]=Array.isArray(row)&&row.length?Array.from(row.slice(0,3),value=>{
+      if(value==null)return null;
+      const idea=IDEAS.find(item=>item.id===value);
+      if(!idea||idea.category!==id||!compatible(idea,active)){
+        repaired=true;
+        return null;
+      }
+      active.push(idea);
+      return value;
+    }):[null];
+  }
+  if(saved&&Object.keys(saved).some(id=>!Object.hasOwn(slots,id)))repaired=true;
+  d.slots=slots;
+  // Older records without a research list still document enacted policies.
+  if(!Array.isArray(d.knownIdeas))d.knownIdeas=active.map(item=>item.id);
+  const validProject=p=>Object.hasOwn(slots,p.category)&&Number.isInteger(p.remaining)&&p.remaining>0;
+  const expansion=d.expansion;
+  if(expansion&&(!validProject(expansion)||slots[expansion.category].length>=3)){
+    d.expansion=null;repaired=true;
+  }
+  const p=d.adoption;
+  if(p){
+    const current=slots[p.category]?.[p.slot],idea=IDEAS.find(item=>item.id===p.ideaId);
+    const valid=validProject(p)&&Number.isInteger(p.slot)&&current!==undefined&&
+      (p.old===undefined||p.old===current)&&(p.ideaId===null?!!current:
+      idea&&idea.category===p.category&&idea.id!==current&&d.knownIdeas.includes(idea.id)&&
+      idea.prerequisites.every(id=>d.knownIdeas.includes(id))&&compatible(idea,active.filter(i=>i.id!==current)));
+    if(!valid){d.adoption=null;repaired=true}
+  }
+  return repaired;
+}
+
 const normalizedDevelopments=new WeakSet();
 export function initializeDevelopment(s){
   s.development ||= {};

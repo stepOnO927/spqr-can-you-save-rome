@@ -25,7 +25,14 @@ try{
   });
   await page.addInitScript(language=>localStorage.setItem('spqr-lang',language),lang);
   const s=process.env.SPQR_BLOCKADE_PAIR?blockadeOpening(29,true):newGrandGame('senate');
-  if(process.env.SPQR_CAPTURE){
+  if(process.env.SPQR_SLOT_REPAIR){
+  const d=s.development.senate;
+  d.knownIdeas.push('legion-training','frontier-defense');
+  d.slots.military=['legion-training','legion-training'];
+  d.slots.culture=['legion-training'];
+  d.expansion={category:'retired',remaining:1};
+  d.adoption={category:'culture',slot:0,remaining:1,ideaId:'frontier-defense',old:null};
+  }else if(process.env.SPQR_CAPTURE){
    const guard=s.armies.find(a=>a.id==='viii');
    guard.region='t005';guard.men=4000;guard.siege={region:'t005',remaining:1};
    s.regions.find(r=>r.id==='t005').owner='senate';
@@ -61,6 +68,34 @@ try{
   await page.locator('#upload-save-file').setInputFiles({name:'guard.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(process.env.SPQR_RALLY?opening:s))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   const click=sel=>page.locator(sel).evaluate(el=>el.click());
+  if(process.env.SPQR_SLOT_REPAIR){
+   const inspect=async()=>{
+    await click('#save');
+    const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));
+    const d=state.development.senate;
+    assert.deepEqual(d.slots.military,['legion-training',null]);
+    assert.deepEqual(d.slots.culture,[null]);
+    assert.equal(d.adoption,null);
+    assert.equal(d.expansion,null);
+    assert.equal(state.log.filter(row=>row.en.includes('Save recovery')).length,1);
+    return state;
+   };
+   const first=await inspect();
+   await click('#load');await click('#advance');
+   const second=await inspect();
+   assert.equal(second.month,first.month+1);
+   if(width<=700)await page.locator('#mobile-menu').click();
+   await page.locator('#development').click();
+   await page.locator('[data-dev-page="ideas"]').click();
+   await page.locator('[data-remove-idea="military"][data-slot="0"]').waitFor();
+   assert.equal(await page.locator('[data-remove-idea="military"]').count(),1);
+   assert.equal(await page.locator('[data-remove-idea="culture"]').count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log({lang,width,oneActive:true,advanced:second.month});
+   await page.close();
+   continue;
+  }
   if(process.env.SPQR_CAPTURE){
    const inspect=async()=>{
     await click('#advance');await click('#save');

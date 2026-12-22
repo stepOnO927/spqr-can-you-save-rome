@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **National ideas.** [Save recovery and two paid five-category campaigns](docs/idea-save-recovery.md) cover invalid policy orders, monthly reloads, slot expansion and emergency repeal.
+
 - **Armory and field collapse.** [Three paid development routes](docs/armory-collapse.md) verify that a completed armory can prevent premature defeat and that losing the site removes its discount.
 
 - **Capture-month defense.** [Garrison orders and five-year comparisons](docs/capture-hold.md) cover supporting armies, three military victories, two settlements and one ongoing war. Long-run Roman balance remains open.

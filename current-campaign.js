@@ -1,6 +1,6 @@
 // The current campaign is a browser-local recovery copy. Manual save slots
 // remain independent and are never changed by this module.
-import {importCampaign} from './save-files.js';
+import {importCampaign} from './save-files.js?v=20261224p';
 
 export const CURRENT_CAMPAIGN_KEY='spqr-current-campaign-v1';
 
