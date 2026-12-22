@@ -11,6 +11,7 @@ import {inspectState} from '../inspector-diagnostics.js';
 import {validLandSupplyCargo,validLandSupplyPlan,validSeaSupplyCargo,validSeaSupplyPlan} from '../expedition-supply.js';
 import {ROUTES} from '../data.js?v=world-main-merge-1';
 
+import {validateRelief,localTruce} from '../town-relief.js';
 const date=s=>s.year*12+s.month;
 const entities=s=>s.regions.flatMap(region=>region.localEntities||[]);
 const polities=s=>entities(s).filter(entity=>entity.procedural&&['city_state','microstate','tribe','strongman'].includes(entity.type));
@@ -68,12 +69,27 @@ function roman(mode,seed){
  assert.equal(openingPolities.length,s.world.localGeneration.count);
  checkRouteGraph(s);seriousFindingFree(s);
  let maxFactions=openingFactions.length,ownerChanges=0,peakTickMs=0,totalTickMs=0;
- const activeLeagueSieges=new Set();
+ const activeLeagueSieges=new Set(),municipalOffers=new Set(),municipalTruces=new Set();
+ let activeTownMonths=0;
  const activityPeaks=Object.fromEntries(Object.keys(worldActivity(s)).map(key=>[key,0]));
  for(let month=1;month<=120;month++){
   const before=date(s),start=performance.now();tick(s,{autoplayPlayer:true});const elapsed=performance.now()-start;peakTickMs=Math.max(peakTickMs,elapsed);totalTickMs+=elapsed;
   assert.equal(date(s),before+1,`${mode} month ${month} did not advance`);
   stableIds(openingRegions,s.regions.map(region=>region.id),'main theater IDs');
+  assert.ok(validateRelief(s),'invalid municipal negotiation');
+  for(const region of s.regions)for(const town of region.localEntities||[]){
+   const c=town.relief;
+   if(!c)continue;
+   const key=[town.id,c.actor,c.sent].join('/');
+   municipalOffers.add(key);
+   if(c.status!=='active')continue;
+   assert.ok(localTruce(s,region,town));
+   assert.equal(town.controller,c.controller);
+   assert.equal(town.legalSovereign,c.controller);
+   assert.equal(region.owner,c.actor);
+   assert.ok(s.wars.some(w=>w.includes(c.actor)&&w.includes(c.controller)));
+   municipalTruces.add(key);activeTownMonths++;
+  }
   for(const army of s.armies){
    assert.ok(validLandSupplyCargo(s,army)&&validLandSupplyPlan(army),`${mode} month ${month} invalid land supply for ${army.id}`);
    assert.ok(validSeaSupplyCargo(s,army)&&validSeaSupplyPlan(army),`${mode} month ${month} invalid maritime supply for ${army.id}`);
@@ -120,6 +136,7 @@ function roman(mode,seed){
  const activityGains=Object.fromEntries(Object.entries(activityPeaks).map(([key,peak])=>[key,peak-openingActivity[key]]));
  return {mode,seed,months:120,generatedPolities:openingPolities.length,openingFactions:openingFactions.length,maxFactions,
   villages:openingVillagePopulation.size,changedVillages,ownerChanges,courtsReviewed:courtReviews.size,strategicActions:[...actions].sort(),
+  municipalRelief:{offers:municipalOffers.size,accepted:municipalTruces.size,activeTownMonths},
   openingActivity,activityPeaks,activityGains,organizationOutcomes,commercialLeagueEvidence,localLeagueEvidence,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
 }
 

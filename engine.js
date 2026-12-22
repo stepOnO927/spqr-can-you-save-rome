@@ -1,3 +1,4 @@
+import {considerRelief,validateRelief,localTruce,reconcileRelief} from './town-relief.js';
 import {advanceLiving,validateLiving} from './living.js';
 import {settleEstates} from './estates.js';
 import {leadFirst,distributeLosses} from './field-forces.js';
@@ -267,6 +268,7 @@ export function upgradeSave(s){
  if(s.version===2){const old=s.relations||{},oldAllies=s.alliances||[];s.relations=Object.fromEntries(Object.entries(old).map(([id,value])=>[pair('caesar',id),value]));s.alliances=oldAllies.map(id=>['caesar',id]);s.version=3}
  if(s.version!==3)throw new Error('Unsupported save');
  validateLiving(s);
+ if(!validateRelief(s))throw new Error('Invalid municipal truce');
  // Older audience entries distinguished hidden absence from unanswered mail.
  for(const event of s.log||[])if(event.en==='Personal audience: no contact.'&&event.zh==='未能见到对方；对方可能不在、无法会面或局势有变。'){event.en='Personal audience: no reply.';event.zh='个人会面请求没有收到答复。'}
  if(!s.chronicleVisibilityVersion){for(const event of s.log||[])event.legacyUnverified=true;s.chronicleVisibilityVersion=1}
@@ -617,6 +619,7 @@ export function diplomacy(s, actor, target, action, options={}){
     if(!options.acceptedByPlayer&&!options.acceptedTerms && estimatedStrength(s,target,actor)<strength(s,target)*Math.max(.35,.6-(activeModifiers(s,actor).pressure||0)/100) && s.factions[target].stability>35)return false;
     if(options.titleAsset&&!settleTitleByTreaty(s,actor,target,options.titleAsset).ok)return false;
     s.wars=s.wars.filter(w=>!(w.includes(actor)&&w.includes(target)));
+    reconcileRelief(s,sendLetter);
     recordCoalitionSeparatePeace(s,actor,target);
     recordCoalitionSeparatePeace(s,target,actor);
     reconcilePeacePersonnel(s);
@@ -1136,7 +1139,7 @@ function economy(s){
     if(f.treasury>-50&&id===s.player)delete s.world.debtCrisisNotified;
     if(f.food>-50&&id===s.player)delete s.world.famineNotified;
     f.treasury=Math.max(-100,Math.round(f.treasury));f.food=Math.max(-100,Math.round(f.food));
-    owned.forEach(r=>{r.loyalty=Math.max(0,Math.min(100,r.loyalty+({low:1,normal:0,high:-2}[f.tax])+(f.food<0?-2:0)+governorLoyaltyEffect(s,r.id)+(ideas.loyalty||0)+(buildingModifiers(r).loyalty||0)))});
+    owned.forEach(r=>{r.loyalty=Math.max(0,Math.min(100,r.loyalty+Number(r.loyalty<60&&r.localEntities?.some(t=>localTruce(s,r,t)))+({low:1,normal:0,high:-2}[f.tax])+(f.food<0?-2:0)+governorLoyaltyEffect(s,r.id)+(ideas.loyalty||0)+(buildingModifiers(r).loyalty||0)))});
     if(ideas.relations)for(const other of Object.keys(s.factions))if(other!==id&&other!=='rebels'){const key=[id,other].sort().join(':');s.relations[key]=Math.max(-100,Math.min(100,(s.relations[key]||0)+ideas.relations))}
   }
 }
@@ -1292,6 +1295,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   const occupation=s.regions.find(r=>r.owner===owner&&r.administrativeStatus==='occupied'&&s.factions[owner]?.treasury>=45&&administrationQuote(s,r.id,owner).ok);
   if(occupation)startAdministration(s,occupation.id,owner);
+  considerRelief(s,owner);
   if(owner!=='rebels'){
     const withdrawal=chooseAiOccupationWithdrawal(s,owner);
     if(withdrawal){
@@ -1800,6 +1804,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceMarketDiplomacy(s,{autoplayPlayer});advanceMarketAI(s,{autoplayPlayer});observeDiplomacy(s);observeLocalLeagues(s,s.player);
   reconcileCityHinterlands(s);
   lapseChangedRestitutions(s);
+  reconcileRelief(s,sendLetter);
   warLetters(s,warsBefore);
   advanceRomanDefeat(s);if(!s.defeat){advanceRomanVictory(s);advancePeacefulSettlement(s)}
   advanceHanWorld(s);

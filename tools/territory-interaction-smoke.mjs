@@ -18,13 +18,23 @@ await page.route('**/map-lab/lab.js*',async route=>{
  const response=await route.fetch();
  await route.fulfill({response,body:(await response.text())+'\nwindow.__atlasCamera=map;'});
 });
-async function handoff(player){
+async function handoff(player,occupation=false){
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
- await page.evaluate(async player=>{
+ await page.evaluate(async ({player,occupation})=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   localStorage.setItem('spqr-lang','en');
-  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:newGame(player)}));
- },player);
+  const state=newGame(player);
+  if(occupation){
+   const {transferTerritory}=await import('/territory.js');
+   transferTerritory(state,'italiaN','caesar');
+   const r=state.regions.find(r=>r.id==='italiaN');
+   r.loyalty=38;r.localEntities.find(t=>t.id==='ariminum').seed=1;
+   // Keep the field armies on a separate front for this controlled municipal decision.
+   // The rules suite separately checks recapture and the resulting refund.
+   for(const a of state.armies)if(a.owner==='senate')a.region='hispaniaS';
+  }
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ },{player,occupation});
  await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__atlasCamera?.getLayer('context-hit')&&window.__atlasCamera.getLayer('road-hit'));
 }
@@ -79,6 +89,53 @@ try{
  await page.locator('#language').click();
  await page.waitForFunction(()=>document.querySelector('[data-region-facts="hanGuanzhong"]')?.textContent.includes('虚线'));
  await page.screenshot({path:'theater-mobile.png'});
+ await page.locator('#atlas-production').tap();
+ const dialog=page.locator('dialog.lv-dialog');
+ assert.equal(await dialog.locator('[data-district]').inputValue(),'hanGuanzhong');
+ assert.match(await dialog.innerText(),/工人上限/);
+ assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+2));
+ await dialog.locator('[data-lv=close]').tap();
+ await page.setViewportSize({width:1600,height:1000});
+ await handoff('caesar',true);
+ const italy=historical.features.find(f=>f.properties.regions.includes('italiaN'));
+ assert.ok(italy);
+ await hit(italy.properties.id);
+ if(italy.properties.regions.length>1)await page.locator('[data-theater-choice="italiaN"]').click();
+ await page.locator('#atlas-production').click();
+ assert.equal(await dialog.locator('[data-district]').inputValue(),'italiaN');
+ assert.match(await dialog.innerText(),/400 workers/);
+ await dialog.locator('[data-lv="relief:ariminum"]').click();
+ assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Negotiating/);
+ await dialog.locator('[data-lv=work]').click();
+ await dialog.locator('[data-lv=works]').click();
+ assert.ok(await dialog.locator('[data-lv="build:0"]').isDisabled());
+ await dialog.locator('[data-lv=close]').click();
+ await page.locator('#save').click();
+ const snapshot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const before=await snapshot(),town=s=>s.regions.find(r=>r.id==='italiaN').localEntities.find(t=>t.id==='ariminum');
+ assert.equal(town(before).relief.status,'pending');
+ assert.equal(before.living.jobs[0].id,'italiaN');
+ await page.locator('#return-campaign').click();
+ await page.locator('#region-choice').selectOption('italiaN');
+ await page.locator('.lv-card [data-lv=field]').click();
+ assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Negotiating/);
+ await dialog.locator('[data-lv=close]').click();
+ await page.locator('#step').click();
+ await page.locator('#step').click();
+ await page.locator('#new').click();
+ await page.locator('[data-slot=save]').click();
+ const after=await snapshot();
+ assert.equal(town(after).relief.status,'active');
+ assert.equal(town(after).controller,'senate');
+ assert.equal(after.living.jobs.length,0);
+ assert.equal(after.living.stock[24],before.living.jobs[0].qty);
+ await page.reload();await page.locator('.resume-game').click();
+ await page.locator('#region-choice').selectOption('italiaN');
+ await page.locator('.lv-card [data-lv=field]').click();
+ assert.match(await dialog.innerText(),/600 workers/);
+ assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Truce/);
+ await page.screenshot({path:'theater-relief.png'});
+ console.log('District economy passed. Han touch, Italian map relief, crew dispatch, campaign handoff, two turns and saved municipal truce.');
  assert.deepEqual(errors,[]);
  console.log('All 30 territory panels opened through map polygons, including a touch selection and Chinese guide.');
 }catch(error){

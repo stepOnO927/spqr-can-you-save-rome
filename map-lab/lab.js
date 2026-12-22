@@ -1,4 +1,5 @@
 import {installGuides,scenarioGuides,territoryChoices,territoryLayers} from './territory-interaction.js';
+import {mountLiving} from '../living-ui.js';
 import {mountEstates} from '../estates-ui.js';
 import {isDeliveredReport,storedCorrespondentName} from '../person-knowledge.js?v=world-main-merge-1';
 import {sendAgreementProposal} from '../agreement-negotiations.js?v=world-main-merge-1';
@@ -1020,7 +1021,27 @@ document.querySelector('#compact-menu-close').onclick=()=>{compactMenu.hidden=tr
 compactMenu.addEventListener('click',event=>{if(event.target.closest('button,a')&&!event.target.closest('#compact-menu-close')){compactMenu.hidden=true;compactToggle.setAttribute('aria-expanded','false')}});
 selectionToggle.onclick=()=>{selectionPanel.classList.toggle('collapsed');selectionToggle.setAttribute('aria-expanded',String(!selectionPanel.classList.contains('collapsed')));selectionToggle.textContent=selectionPanel.classList.contains('collapsed')?'⌃':'⌄'};
 
+function mountDistrictEconomy(territory){
+ if(state.defeat||territory.owner!==state.player)return;
+ const atlas=document.createElement('section');
+ atlas.className='theater-facts';
+ const refresh=()=>{renderHud();showRegion(territory)};
+ mountLiving(state,lang,{atlas,selectedRegion:territory.id,esc,pause:()=>setPlaying(false),
+  render:refresh,next:advanceTurn,flash:message=>{refresh();status.textContent=message},
+  army:id=>{renderHud();const a=state.armies.find(a=>a.id===id&&a.owner===state.player);if(a)showArmy(a)},
+  go:id=>{
+   renderHud();
+   if(id==='chronicle')return openChronicle();
+   if(id==='government')return showFaction(state.player);
+   const target=region(state,id);if(!target)return;
+   if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:6,essential:true});
+   showRegion(target);
+  }
+ });
+ if(atlas.childElementCount)document.querySelector('#recruit-feedback').after(atlas);
+}
 function renderAdministrationAction(territory){
+ mountDistrictEconomy(territory);
  if(territory.owner!==state.player||territory.administrativeStatus!=='occupied')return;
  const panel=document.querySelector('#command-detail'),quote=administrationQuote(state,territory.id),zh=lang==='zh';
  const section=document.createElement('section');section.className='theater-facts';

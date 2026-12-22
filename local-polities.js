@@ -1,3 +1,4 @@
+import {localTruce,advanceRelief} from './town-relief.js';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {councilRecommendation} from './local-court-visits.js';
 import {generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
@@ -521,7 +522,7 @@ function settleStrongmanReconciliation(state,entity,region){
 export function localEntityRevenue(state, actor) {
   let revenue = 0;
   for (const region of state.regions.filter(item => item.owner === actor)) for (const entity of region.localEntities || []) {
-    if (entity.type === 'roman_town') revenue += (entity.fiscalWeight ?? 1) * (entity.controller === actor ? entity.resistance >= 60 ? 0 : 1 : -1);
+    if (entity.type === 'roman_town' && !localTruce(state,region,entity)) revenue += (entity.fiscalWeight ?? 1) * (entity.controller === actor ? entity.resistance >= 60 ? 0 : 1 : -1);
     if (['city_state','microstate','tribe','strongman'].includes(entity.type)) {
       if (entity.controller === actor && entity.resistance < 60) revenue += entity.administrativeStatus === 'administered' ? entity.type === 'city_state' ? 3 : 2 : entity.type === 'city_state' ? 2 : 1;
       else if (entity.controller === entity.id && (entity.access[actor] > now(state) || entity.overlord === actor)) revenue++;
@@ -768,6 +769,7 @@ export function localSubmissionQuote(state, id, actor = state.player) {
   if (!entity || entity.type !== 'roman_town' || !faction || entity.controller === actor || !state.factions[entity.controller]) return {ok: false, reason: 'unavailable'};
   if (!state.wars.some(pair => pair.includes(actor) && pair.includes(entity.controller))) return {ok: false, reason: 'not_at_war'};
   if (host(state, entity)?.owner !== actor) return {ok: false, reason: 'host_control'};
+  if (localTruce(state,host(state,entity),entity)||entity.relief?.status==='pending') return {ok:false,reason:'municipal_truce'};
   if (entity.pending || entity.siege) return {ok: false, reason: 'busy'};
   if (entity.lastOfferAt[actor] != null && now(state) - entity.lastOfferAt[actor] < 6) return {ok: false, reason: 'cooldown'};
   if (!state.armies.some(army => army.owner === actor && army.region === entity.theater && !army.move && army.men >= Math.max(1000, entity.militia))) return {ok: false, reason: 'garrison'};
@@ -788,6 +790,7 @@ export function offerLocalSubmission(state, id, actor = state.player) {
 export function localSiegeQuote(state, id, armyId, actor = state.player) {
   const entity = localEntity(state, id), army = state.armies.find(unit => unit.id === armyId);
   if(entity?.type==='nomadic')return {ok:false,reason:'mobile_camp'};
+  if(entity?.relief?.actor===actor&&(entity.relief.status==='pending'||localTruce(state,host(state,entity),entity)))return {ok:false,reason:'municipal_truce'};
   if(entity?.independentFactionId&&!state.wars.some(war=>war.includes(actor)&&war.includes(entity.id)))return {ok:false,reason:'not_at_war'};
   if (entity?.overlord === actor) return {ok: false, reason: 'own_subject'};
   const eligible = entity?.controller === entity?.id || entity?.type === 'roman_town' && state.wars.some(pair => pair.includes(actor) && pair.includes(entity.controller));
@@ -920,6 +923,7 @@ export function advanceLocalCivicEconomy(state){
 
 export function advanceLocalEntities(state) {
   for (const region of state.regions) for (const entity of region.localEntities || []) {
+    if(entity.relief)advanceRelief(state,region,entity,sendLetter);
     if(entity.controller!==entity.id&&Object.keys(entity.peerDefenseRights||{}).length){
       for(const peerId of Object.keys(entity.peerDefenseRights)){const peer=localEntity(state,peerId);if(peer?.peerDefenseRights)delete peer.peerDefenseRights[entity.id]}
       entity.peerDefenseRights={};

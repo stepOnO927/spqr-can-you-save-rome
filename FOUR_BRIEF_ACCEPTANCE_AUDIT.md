@@ -1,5 +1,17 @@
 # Four-brief expansion acceptance audit
 
+## Agreements with towns inside occupied districts
+
+Territorium §§11, 13, 16 and 17, March to the East §§11–12 and World of Kings §§25, 47 and 56. A surviving town can negotiate for its own people even after the parent state loses its last theater. The council has no authority to restore a state or end the wider war. The example that prompted this work was Aquileia remaining loyal to Caesar after the Senate took Cisalpine Gaul.
+
+For Caesar and the Senate, open a controlled theater and select its production panel. A hostile Roman town still governed by its legal side can consider a two-month offer for four food plus a two-treasury courier. A refusal or invalidated offer returns the grain once. Acceptance transfers it into local stores. For twelve months the occupier cannot demand submission or besiege the town. Its negative tax adjustment pauses. District loyalty below 60 receives one point per month, once per district. The local militia, controller, legal title and national war are unchanged. The campaign inbox records the council outcome. Hard and expert AI can use the same terms in districts with low loyalty and no strong local garrison.
+
+The two views share workers, fatigue, depot reserves, projects and active orders. Disputed, occupied, administered and integrated districts allow at most one, two, three and four crews respectively. A truce can allow one more crew up to three in an unadministered district. Local depots retain five, four, three and two months of consumption respectively. Major construction waits for administration. A loss and recapture of a site interrupts a newly dispatched work order even in the same month. Earlier unversioned jobs remain readable.
+
+See [rules and save cases](test/town-relief.test.js), [the map, campaign and reload exercise](tools/territory-interaction-smoke.mjs) and [per-campaign monthly counts](scripts/four-brief-world-120.mjs). The browser exercise moves the Senate field armies away to isolate a council decision. The long simulations use unforced openings. Neither test guarantees that a displaced national court can receive a territorial settlement. The ordinary seat and consent checks still apply.
+
+The review combines the previous frontier work with main through 35204efd7, including archive recovery, the Living World economy and campaign openings. The economy panel is available for the supported Caesar, Senate and Han theater campaigns. The standalone Han game keeps its separate ledger.
+
 ## Joint frontier settlements
 
 Territorium §§11, 16–17, March to the East §§3, 11 and World of Kings §§47–49. A belligerent can propose a single peace restoring multiple held frontier theaters to their distinct legal claimants. The offer must leave the proposer a seat. The enemy and each claimant receive the entire list, with one courier and a two-treasury charge per recipient. These are game rules. A claimant can refuse even when it stands to regain land.
