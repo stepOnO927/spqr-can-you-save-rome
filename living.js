@@ -126,6 +126,9 @@ export function order(s,action,{id,g,i,wage=2,actor}={}){
   if(!q||!q.qty||q.busy||!spend(q.cost))return false;
   start();f.treasury-=q.cost;f.manpower-=q.teams*200;
   w.jobs.push({id,g,qty:q.qty,crew:q.teams*200,wage,revision:r.controlRevision||0});
+  if(!w.lesson||w.lesson.stage==='lost'||(w.lesson.stage==='stock'&&!amount(w,w.lesson.g))){
+   w.lesson={stage:'crew',id,g,cost:q.cost,qty:q.qty};
+  }
   opinions(w,[0,0,wage-2,(wage-2)*3]);
   news(s,'Work crews sent · '+names[g][0],'已派工 · '+names[g][1],id,'goods');
  }else if(action==='caravan'){
@@ -143,6 +146,9 @@ export function order(s,action,{id,g,i,wage=2,actor}={}){
  }else if(action==='sell'){
   if(!validGood||!amount(w,g))return false;
   const n=Math.min(3,amount(w,g)),cash=n*salePrice(s,g);start();
+  if(w.lesson?.stage==='stock'&&w.lesson.g===g){
+   w.lesson.stage='sold';w.lesson.cash=cash;w.lesson.sold=n;
+  }
   w.stock[g]-=n;f.treasury+=cash;w.prices[g]=Math.min(4,(w.prices[g]||0)+2);w.trade+=cash;
   news(s,n+' '+names[g][0]+' · +'+cash+' ¤',names[g][1]+' × '+n+' · +'+cash+' ¤',null,'goods');
  }else if(action==='craft'){
@@ -215,12 +221,15 @@ export function advanceLiving(s){
  for(const g in w.prices)w.prices[g]=Math.max(0,w.prices[g]-1);
  for(const job of w.jobs.splice(0)){
   f.manpower+=job.crew;
+  const tracked=w.lesson?.stage==='crew'&&w.lesson.id===job.id&&w.lesson.g===job.g;
   const site=owned(s,job.id);
   if(!site||besieged(s,job.id)||job.revision!=null&&(site.controlRevision||0)!==job.revision){
+   if(tracked)w.lesson.stage='lost';
    news(s,'Work interrupted · crews returned','战事中断生产，工队撤回',job.id);continue;
   }
   const a=w.local[job.id]||={fatigue:0};a.fatigue=Math.min(45,a.fatigue+14);
   w.stock[job.g]=amount(w,job.g)+job.qty;
+  if(tracked)w.lesson.stage='stock';
   news(s,names[job.g][0]+' +'+job.qty,names[job.g][1]+'入库 +'+job.qty,job.id,'goods');
  }
  if(w.caravan){
@@ -346,6 +355,8 @@ export function validateLiving(s){
   &&w.local&&typeof w.local==='object'&&Object.values(w.local).every(a=>a&&count(a.fatigue))
   &&items(w.news)&&w.news.every(n=>n&&Number.isSafeInteger(n.at)&&typeof n.en==='string'&&typeof n.zh==='string'&&(!n.region||known(n.region)))
   &&(w.law==null||count(w.law)&&laws[w.law])
+  &&(w.lesson==null||known(w.lesson.id)&&count(w.lesson.g)&&names[w.lesson.g]&&count(w.lesson.cost)&&count(w.lesson.qty)
+   &&(['crew','lost','stock'].includes(w.lesson.stage)||w.lesson.stage==='sold'&&count(w.lesson.cash)&&count(w.lesson.sold)))
   &&(w.honors==null||count(w.honors))
   &&(w.change==null||items(w.change)&&w.change.length===3&&w.change.every(Number.isSafeInteger))
   &&(!w.mandate||count(w.mandate.cycle)&&[0,1,2].includes(w.mandate.i)&&count(w.mandate.base)&&w.mandate.base<=w.trade&&count(w.mandate.progress)&&typeof w.mandate.done==='boolean')

@@ -383,6 +383,10 @@ function issueColumn(){
   if(result.ok&&army(state,id)?.move)army(state,id).move.tactic=doctrine;
   if(!result.ok){endDraft();return flash(marchReason(result.reason,lang))}
  }
+ // A confirmed route already shows the column's ration cost. Keep the
+ // inspection lesson available without ever demanding a second march.
+ const guide=state.experience?.guide;
+ if(guide?.running&&!guide.paused&&guide.step===2)guide.pendingMarch={id:selectedArmy,to};
  if(openingTarget===to&&!state.living?.opening){const w=joinLiving(state);if(w)w.opening='march'}
  endDraft();selectedRegion=to;panelOpen=false;tab='map';
  recordExperience(state,'order',to);analytics.track('army_order_issued');
@@ -492,7 +496,10 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
   bind();
   if(setupOpen){const panel=document.querySelector('.setup-panel'),restored=setupFocusId&&document.getElementById(setupFocusId);(restored&&panel?.contains(restored)?restored:panel)?.focus({preventScroll:true})}
   const leaderName=(state.world?.leadership?.[state.player]||[]).map(id=>n(CHARACTER_CATALOG[id]?.name)).filter(Boolean).join(lang==='zh'?'、':', ');
-  renderExperienceUi(state,{lang,date:date(),factionName:labelFaction(state.player),leaderName,selectedArmy,navigate:navigateExperience,render,flash,pause:pauseForDialog});
+  renderExperienceUi(state,{lang,date:date(),factionName:labelFaction(state.player),leaderName,selectedArmy,selectedRegion,drafting:ordering,ready,
+   routes:a=>adjacent(a.region).filter(e=>region(state,e.to)?.owner===state.player)
+    .map(e=>({to:e.to,...previewMarch(state,a.id,e.to)})).filter(q=>q.ok).sort((a,b)=>a.months-b.months),
+   draft:beginDraft,preview:(id,to)=>previewMarch(state,id,to),navigate:navigateExperience,render,flash,pause:pauseForDialog});
   if(!setupOpen&&!ordering&&!mailOpen&&tab==='map'&&!state.defeat&&!localCampaignCity(state)){
     mountEstates(state,lang,pauseForDialog,()=>{if(innerWidth<=1100)panelOpen=false;render()});
     mountLiving(state,lang,{pause:pauseForDialog,render,esc,selectedRegion,flash,

@@ -112,7 +112,25 @@ test('a same-month recapture interrupts booked production, old unversioned jobs 
   const copy=restore(s);month(copy);advanceLiving(copy);advanceLiving(copy);
   assert.equal(copy.factions.caesar.manpower,start);
   assert.equal((copy.living.stock[24]||0)>0,legacy);
+  assert.equal(copy.living.lesson.stage,legacy?'stock':'lost');
  }
+});
+test('a lost tutorial shipment can be retried and sold after recapture and reload',()=>{
+ const s=newGame();
+ assert.ok(order(s,'work',{id:'gaul',g:24}));
+ for(const owner of ['senate','caesar'])transferTerritory(s,'gaul',owner);
+ month(s);advanceLiving(s);
+ assert.equal(s.living.lesson.stage,'lost');
+ assert.ok(order(s,'work',{id:'gaul',g:24}));
+ const copy=restore(s);
+ assert.equal(copy.living.lesson.stage,'crew');
+ month(copy);advanceLiving(copy);
+ assert.equal(copy.living.lesson.stage,'stock');
+ const before=copy.factions.caesar.treasury;
+ assert.ok(order(copy,'sell',{g:24}));
+ assert.equal(copy.living.lesson.stage,'sold');
+ assert.equal(copy.living.lesson.cash,copy.factions.caesar.treasury-before);
+ assert.equal(restore(copy).living.lesson.stage,'sold');
 });
 test('AI offers only funded terms, respects player turns and avoids duplicating a mission',()=>{
  const {s,r,t,f}=occupation();

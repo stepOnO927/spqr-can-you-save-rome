@@ -10,3 +10,25 @@ main{position:relative}
 .experience-highlight{outline:3px solid #e6bd5c!important;outline-offset:3px;box-shadow:0 0 0 5px #e6bd5c55!important}
 @media(max-width:700px){.experience-strip .experience-lesson{display:block;font-size:12px;line-height:1.4}.experience-strip .experience-lesson button,.experience-actions button{min-height:34px;font-size:11px}.experience-strip{max-height:min(38dvh,210px);overflow:auto}}
 #tutorial-own-region{display:inline-block;min-height:38px;padding:7px 10px;margin-left:6px;background:#846b3f;color:#fff0cf;border:1px solid #dbc18b;font-size:13px}
+
+:root .shell main .experience-strip:has(.cadet-track) .experience-summary{display:none}
+:root .shell main .experience-strip .experience-lesson:has(.cadet-track){border-top:0;margin:5px 0 0;padding:0;pointer-events:auto;max-height:none}
+.cadet-track,.cadet-row,.cadet-title{display:flex;align-items:center;gap:5px}
+.cadet-track{margin:7px 0}
+.cadet-track i{height:3px;flex:1;background:#77674d}
+.cadet-track .done{background:#96bc90}
+.cadet-track .active{background:#ffca69;box-shadow:0 0 7px #ffa32c}
+.cadet-title{font-size:14px;flex-wrap:wrap;color:#fff3da}
+.cadet-title b,.cadet-title small{color:#e1b672;font-size:12px}
+.cadet-title small{margin-left:auto}
+:root .shell .experience-lesson .cadet-row button{margin:5px 0 0;min-height:34px;line-height:1.25;padding:5px 8px}
+:root .shell .experience-lesson .cadet-row [data-practice]{flex:1;background:linear-gradient(#963d2a,#6e211a);color:#fff2d3;border:1px solid #d19958}
+.cadet-why:not([hidden]){display:block;max-width:310px;color:#ecdab9;font-size:13px;line-height:1.45;padding-top:6px}
+@media(max-width:700px){
+ :root .shell main .experience-strip .experience-lesson:has(.cadet-track){padding:5px}
+ .cadet-title{font-size:12px}
+ .cadet-track{margin:2px 0 5px}
+}
+
+:root .shell .experience-lesson button.cadet-front{margin:4px 0 0;width:100%;min-height:26px;color:#ffda98;background:#332619}
+.cadet-pass{color:#bcda9b;border:1px solid #74985d;padding:10px}
