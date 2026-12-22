@@ -1,6 +1,6 @@
 import {observationIndex as reportedAt,intelligenceAge} from './campaign-calendar.js';
 import {arrearsNotice} from './morale.js';
-import {reconReports} from './reconnaissance.js?v=20261213a';
+import {reconReports} from './reconnaissance.js?v=20261223u';
 
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=(y,m,z)=>y==null?'—':z?`${y<0?'公元前':'公元'}${Math.abs(y)}年${m}月`:`${m}/${Math.abs(y)} ${y<0?'BCE':'CE'}`;
@@ -12,6 +12,7 @@ const labels={
  'high uncertainty':['High uncertainty','高度不确定'],uncertain:['Uncertain','不确定'],
  'enemy formations suspected in theater':['Enemy formations suspected','疑似敌军在战区内'],
  'no formation found on observed route':['No formation found on observed route','观察路线未发现敌军'],
+ 'no stationary formation sighted':['No stationary formation sighted','未发现驻守部队'],
  'positions unconfirmed':['Positions unconfirmed','部署未确认']
  ,'battlefield contact':['Battlefield contact','战场接触']
 };
@@ -44,6 +45,11 @@ function campaignPressure(b,z){
  else if(cash!==null&&cash<=6)notes.push(z?`按当前收支，国库约${cash}个月后跌破零。`:`At the current rate, treasury may fall below zero in about ${cash} month${cash===1?'':'s'}.`);
  return notes.length?notes.join(' ')+(z?' 侦察、等待、增援和行军都要花时间；战事与季节可能改变预测。':' Scouting, waiting, reinforcements and marching take time; war and seasons can change this forecast.'):null;
 }
+function roadWarning(report,z){
+ const name=report?.roadWarning?.name?.[z?1:0];
+ if(!name)return '';
+ return safe(z?'斥候在通往'+name+'的道路上发现疑似行军迹象。驻军估计不含行军队伍，人数和抵达时间未知。':'Scouts saw signs of a possible column moving toward '+name+'. The garrison estimate excludes marching troops. Strength and arrival time unknown.');
+}
 export function reconSummaryHtml(report,lang){
  const z=lang==='zh';
  if(!report)return `<p>${z?'没有该战区的军事侦察报告。':'No military reconnaissance report for this theater.'}</p>`;
@@ -51,7 +57,7 @@ export function reconSummaryHtml(report,lang){
  const arrived=date(report.arrivalYear??report.year,report.arrivalMonth??report.month,z);
  return `<p>${z?'观察':'Observed'} ${safe(observed)} · ${z?'送达':'Arrived'} ${safe(arrived)} · ${safe(local(report.source,z))}</p>`+
   `<p>${z?'敌军估计':'Enemy estimate'} ${range(report,z)} · ${z?'可信度':'Confidence'} ${safe(local(report.confidence,z))} · ${z?'时效':'Age'} ${duration(Math.max(0,Number(report.age)||0),z)}</p>`+
-  `<p>${z?'部署':'Positions'} ${safe(local(report.positions??'positions unconfirmed',z))} · ${z?'误报风险':'Misinformation risk'} ${safe(local(report.misinformationRisk??'high',z))}</p>`;
+  `<p>${z?'部署':'Positions'} ${safe(local(report.positions??'positions unconfirmed',z))} · ${z?'误报风险':'Misinformation risk'} ${safe(local(report.misinformationRisk??'high',z))} ${roadWarning(report,z)}</p>`;
 }
 export function fortificationText(s,observer,regionId,lang){
  const site=s.regions.find(r=>r.id===regionId),z=lang==='zh';
@@ -91,7 +97,7 @@ export function intelligenceHtml(a,r,lang){
   [z?'最新报告观察／送达日期':'Latest report observed / arrived',report?date(report.observationYear??report.year,report.observationMonth??report.month,z)+' / '+date(report.arrivalYear??report.year,report.arrivalMonth??report.month,z):a.sighting?date(a.sighting.year,a.sighting.month,z):(z?'无':'None')],
   [z?'可信度／时效':'Confidence / age',safe(local(report?.confidence??(a.sighting?'rumor':'unknown'),z))+' / '+(report?duration(report.age,z):a.sighting?.age!=null?duration(a.sighting.age,z):(z?'未知':'unknown'))],
   [z?'来源可靠度／互证':'Reliability / corroboration',report?safe(local(report.reliability,z))+' / '+(report.corroborated?(z?'有':'Yes'):report.disputed?(z?'互相矛盾':'Conflicting'):(z?'无':'No')):(z?'未知':'Unknown')],
-  [z?'部署／误报风险':'Positions / misinformation',safe(local(report?.positions??'positions unconfirmed',z))+' / '+safe(local(report?.misinformationRisk??'high',z))],
+  [z?'部署／误报风险':'Positions / misinformation',safe(local(report?.positions??'positions unconfirmed',z))+' / '+safe(local(report?.misinformationRisk??'high',z))+' '+roadWarning(report,z)],
   [z?'行军时间／敌方增援':'Travel / enemy reinforcement',duration(a.travelMonths,z)+' / '+safe(local(a.reinforcementRisk,z))],
   [z?'登陆风险':'Landing risk',a.landing?(z?'海上登陆会削弱进攻准备；沿岸防御未知。航行期间使用舰队存粮，登陆时的存粮可能与上方出发地补给不同。':'Seaborne landing reduces attack readiness; coastal defenses may be unknown. The army uses convoy stores at sea, which may differ from departure supply when it lands.'):(z?'无海上登陆':'No seaborne landing')]
  ];

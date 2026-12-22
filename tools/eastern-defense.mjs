@@ -1,15 +1,15 @@
 import {registerHooks} from 'node:module';
 import {execFileSync} from 'node:child_process';
-const control=process.argv.includes('--before');
+const control=process.argv.includes('--before'),reserve=process.argv.includes('--reserve');
 if(control||process.argv.includes('--prepare')){
- const engine=new URL('../engine.js',import.meta.url).href;
- const source=execFileSync('git',['show','0b2e2d1b:engine.js'],{encoding:'utf8'});
+ const sources=new Map(['engine.js','reconnaissance.js'].map(file=>[new URL('../'+file,import.meta.url).href,execFileSync('git',['show','0b2e2d1b:'+file],{encoding:'utf8'})]));
  registerHooks({load(url,ctx,next){
-  return url.split('?')[0]===engine?{format:'module',source,shortCircuit:true}:next(url,ctx);
+  const source=sources.get(url.split('?')[0]);
+  return source?{format:'module',source,shortCircuit:true}:next(url,ctx);
  }});
 }
 const {newGrandGame,tick,upgradeSave,adjacent,holdPosition,moveArmy,nationalBudget,armySupply}=await import('../engine.js');
-import {sendScouts,latestRecon,requestReinforcements} from '../reconnaissance.js';
+const {sendScouts,latestRecon,requestReinforcements}=await import('../reconnaissance.js');
 import {writeFileSync,readFileSync,mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const owner='parthia',enemy='senate';
@@ -34,7 +34,7 @@ for(const seed of (process.env.SPQR_SEEDS||'503,101').split(',').map(Number)){
   continue;
  }
 
- for(const policy of ['idle','hold','scout']){
+ for(const policy of (process.env.SPQR_POLICY?[process.env.SPQR_POLICY]:['idle','hold','scout'])){
   let {s,month}=JSON.parse(readFileSync(file,'utf8'));
   const start=month,rows=[],orders=[],battles=[];
   const front=owns(s,owner).find(r=>land(s,r.id,enemy).length);
@@ -52,7 +52,7 @@ for(const seed of (process.env.SPQR_SEEDS||'503,101').split(',').map(Number)){
      if(policy==='hold')continue;
      const borders=land(s,a.region,enemy),reports=borders.map(id=>latestRecon(s,owner,id));
      const cost=nationalBudget(s,owner),court=s.factions[owner];
-     if(a.men<6000&&reports.some(r=>r&&r.age<=4&&r.max>=a.men*.65)&&court.food>=40&&court.treasury>=60&&court.food+12*(cost.foodNet-3)>=12&&requestReinforcements(s,a.id).ok){
+     if(a.men<6000&&reports.some(r=>r&&r.age<=4&&(r.max>=a.men*.65||r.roadWarning?.to===a.region))&&court.food>=40&&court.treasury>=60&&court.food+12*(cost.foodNet-3)>=12&&requestReinforcements(s,a.id).ok){
       orders.push([month,'reinforce']);continue;
      }
      const target=borders.find((id,i)=>!reports[i]||reports[i].age>=6);
@@ -67,11 +67,11 @@ for(const seed of (process.env.SPQR_SEEDS||'503,101').split(',').map(Number)){
     units:troops.map(a=>[a.region,a.men,armySupply(s,a),a.stance]),
     // Diagnostics only. Orders above read no opposing units.
     senate:field(s,enemy).map(a=>[a.id,a.region,a.men,a.move?.to,a.reconPending?.kind]),
-    report:latestRecon(s,enemy,front.id)?.age});
+    report:latestRecon(s,enemy,front.id)?.age,road:land(s,front.id,enemy).some(id=>latestRecon(s,owner,id)?.roadWarning?.to===front.id)});
    if(!home.length)break;
   }
   const last=rows.at(-1);
-  writeFileSync('outputs/east-'+(control?'before-':'after-')+seed+'-'+policy+'.json',JSON.stringify({orders,battles,rows}));
+  writeFileSync('outputs/east-'+(control?'before-':reserve?'reserve-':'after-')+seed+'-'+policy+'.json',JSON.stringify({orders,battles,rows}));
   console.log({seed,policy,start,month,sites:last.sites,cash:last.cash,food:last.food,orders:orders.length,reinforced:orders.filter(o=>o[1]==='reinforce').length,battles:battles.length,war:rows.filter(r=>r.war).length});
  }
 }

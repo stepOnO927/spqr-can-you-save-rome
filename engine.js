@@ -10,7 +10,7 @@ import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-syste
 import {advanceConspiracies} from './conspiracies.js?v=20261213';
 import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261215u';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
-import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261213';
+import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261223u';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
@@ -909,6 +909,37 @@ export function aiEmergencyRelease(s,owner){
   if(best)return emergencyRelease(s,best.id,owner);
 }
 
+// Count only formations able to join the same land attack on the same
+// month. A national strength estimate cannot tell us who can cross a river.
+function reportedFrontReserve(s,owner){
+  const ready=s.armies.filter(a=>a.owner===owner&&a.men>=1200&&!a.move&&!a.siege&&!a.trainingRemaining&&!a.reconPending&&!a.aiGarrisonRegion);
+  const fronts=[];
+  for(const unit of ready){
+    const home=region(s,unit.region);
+    if(home?.owner!==owner||home.loyalty<55||unit.men>6000)continue;
+    for(const edge of adjacent(home.id,s)){
+      const target=region(s,edge.to);
+      if(edge.sea||!target||!isWar(s,owner,target.owner))continue;
+      const report=latestRecon(s,owner,target.id);
+      if(!report||report.age>3||report.disputed||!Number.isFinite(report.min)||!Number.isFinite(report.max)||report.min<=0)continue;
+      const estimate=(report.min+report.max)/2;
+      if(unit.men>=estimate||armySupply(s,unit)<.6)continue;
+      const march=previewMarch(s,unit.id,target.id);
+      if(!march.ok||march.path.length!==1||march.path[0].sea)continue;
+      const partner=ready.filter(other=>{
+        if(other===unit||other.men<=1200||!adjacent(other.region,s).some(e=>!e.sea&&e.to===target.id))return false;
+        const plan=previewMarch(s,other.id,target.id);
+        return plan.ok&&plan.path.length===1&&!plan.path[0].sea&&plan.months===march.months&&armySupply(s,other)>=.5;
+      }).sort((a,b)=>b.men-a.men)[0];
+      const local=unit.men+(partner?.men||0);
+      if(local>=estimate||local>=9000)continue;
+      if(s.armies.some(a=>a.owner===owner&&(a.move?.to===target.id||a.reconPending?.kind==='reinforce'&&a.region===home.id)))continue;
+      fronts.push({unit,shortfall:estimate-local});
+    }
+  }
+  return fronts.sort((a,b)=>b.shortfall-a.shortfall)[0]?.unit;
+}
+
 // Both sides earn preparation only during monthly operational settlement.
 function orderHold(unit){
   if(unit.stance==='hold')return;
@@ -1290,6 +1321,13 @@ export function aiTurn(s,owner){
       const front=approaches[0],local=front?.units.reduce((n,unit)=>n+unit.men,0)||0;
       if(front&&local<Math.min(12000,(report.min+report.max)*.55))raiseAt(front.id);
     }
+  }
+  // Fund at most one local reinforcement after regular national musters.
+  if(s.grandMap&&enemies.length&&s.month%4===0&&!newlyRecruited.size&&f.treasury>=150&&
+     f.manpower>=6000&&f.food>=40&&warBudget.foodNet>=3&&warBudget.projectedNet>=6&&
+     !s.armies.some(a=>a.owner===owner&&a.reconPending?.kind==='reinforce')){
+    const unit=reportedFrontReserve(s,owner);
+    if(unit)requestReinforcements(s,unit.id,owner);
   }
   // Holding a political center matters after territorial parity, too. A
   // successful advance must not disable its own garrison decision.

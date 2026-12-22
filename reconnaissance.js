@@ -74,7 +74,10 @@ export function sendScouts(s,armyId,regionId,actor=s.player){
  if(s.factions[unit.owner].treasury<4||s.factions[unit.owner].food<2)return {ok:false,reason:'resources'};
  s.factions[unit.owner].treasury-=4;s.factions[unit.owner].food-=2;
  const observedEnemy=s.armies.filter(a=>a.region===regionId&&a.owner!==unit.owner&&!a.move&&a.men>0);
- unit.reconPending={regionId,remaining:1,kind:'scouts',observationYear:s.year,observationMonth:s.month,observedCount:observedEnemy.reduce((n,a)=>n+a.men,0),observedPresence:observedEnemy.length>0,observedFort:target.fort,scoutBonus:scoutBonus(s,unit.owner)};
+ // Patrols can encounter a column on their own road. Keep it out of the
+ // stationary estimate, and snapshot the route before either army moves.
+ const approaching=s.armies.some(a=>a.region===regionId&&a.owner===target.owner&&a.men>0&&a.move?.to===unit.region&&!a.move.sea);
+ unit.reconPending={regionId,remaining:1,kind:'scouts',...(approaching?{observedApproach:unit.region}:{}),observationYear:s.year,observationMonth:s.month,observedCount:observedEnemy.reduce((n,a)=>n+a.men,0),observedPresence:observedEnemy.length>0,observedFort:target.fort,scoutBonus:scoutBonus(s,unit.owner)};
  return {ok:true,months:1};
 }
 export function probePositions(s,armyId,regionId,actor=s.player){
@@ -138,16 +141,23 @@ function makeReport(s,unit,target,source,count,detected,enemy,observed=null){
 export function advanceRecon(s){
  for(const unit of s.armies){if(!unit.reconPending)continue;unit.reconPending.remaining--;
   if(unit.reconPending.remaining>0)continue;
-  const {kind,regionId,observationYear,observationMonth,observedCount,observedPresence,observedFort,scoutBonus=0}=unit.reconPending;unit.reconPending=null;
+  const {kind,regionId,observationYear,observationMonth,observedCount,observedPresence,observedFort,observedApproach,scoutBonus=0}=unit.reconPending;unit.reconPending=null;
   if(kind==='reinforce'){if(region(s,regionId)?.owner===unit.owner){unit.men+=3000;unit.morale=Math.round((unit.morale*(unit.men-3000)+58*3000)/unit.men);if(unit.owner===s.player)s.log.unshift({year:s.year,month:s.month,en:`Reinforcements joined ${unit.name[0]}.`,zh:`增援已加入${unit.name[1]}。`})}continue}
   if(kind!=='scouts')continue;
   const target=region(s,regionId);if(!target)continue;
   const enemy=observedCount==null?s.armies.filter(a=>a.region===regionId&&a.owner!==unit.owner&&!a.move&&a.men>0):observedPresence?[{}]:[];
-  const count=observedCount??enemy.reduce((n,a)=>n+a.men,0),detected=draw(s)<(count?.65+scoutBonus:.42+scoutBonus);
+  const count=observedCount??enemy.reduce((n,a)=>n+a.men,0),detectionRoll=draw(s),detected=detectionRoll<(count?.65+scoutBonus:.42+scoutBonus);
   const report=makeReport(s,unit,target,'scouts',count,detected,enemy,{observationYear,observationMonth,observedFort,scoutBonus});
+  if(observedApproach&&detectionRoll<.65+scoutBonus){
+   const home=region(s,observedApproach);
+   if(home){
+    report.roadWarning={to:home.id,name:[...home.name]};
+    if(!enemy.length&&detected)report.positions='no stationary formation sighted';
+   }
+  }
   if(unit.owner===s.player){
    recordEvent(s,{type:'scoutReturn',category:'intelligence',severity:'routine',factionId:unit.owner,regionId:target.id,armyId:unit.id,observationYear,observationMonth,reportConfidence:report.confidence});
-   s.log.unshift({year:s.year,month:s.month,en:`Scouts returned from ${target.name[0]}; their estimate is uncertain.`,zh:`斥候从${target.name[1]}返回；估计仍有不确定性。`});
+   s.log.unshift({year:s.year,month:s.month,en:`Scouts returned from ${target.name[0]}; their estimate is uncertain.${report.roadWarning?' Possible column on the road to '+report.roadWarning.name[0]+'.':''}`,zh:`斥候从${target.name[1]}返回；估计仍有不确定性。${report.roadWarning?'通往'+report.roadWarning.name[1]+'的道路上疑有行军队伍。':''}`});
   }
  }
 }
