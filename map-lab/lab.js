@@ -23,7 +23,7 @@ import {importCampaign,downloadCampaign} from '../save-files.js?v=20261213';
 import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=20261224k';
 import {eagleMark} from '../legacy/banner-art.js';
 import {endCampaign} from '../achievement-system.js?v=20261215a';
-import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../achievement-ui.js?v=20261215a';
+import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../achievement-ui.js?v=20261224n';
 import {settlementAdvice} from '../settlement-ui.js?v=20261213';
 import {courtMediationHtml} from '../court-mediation-ui.js?v=20261213';
 import {mediateCourtDispute} from '../character-system.js?v=20261213';
@@ -34,7 +34,7 @@ import {physicalStyle,earlyTerrainRegions,terrainSwatches} from './physical-styl
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=20261213a';
 import {physicalLabels} from './physical-labels.js?v=20261213d';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
-import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, levyReleaseQuote, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=20261224m';
+import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, levyReleaseQuote, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=20261224n';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor} from '../development-ui.js?v=20261224i';
 import {FACTIONS} from '../data.js?v=20261213';
 import {cultureLabel} from '../culture-labels.js?v=20261213';
@@ -51,11 +51,11 @@ import {availableCommanders,appointCommander,releaseCommander} from '../command-
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements,latestRecon} from '../reconnaissance.js?v=20261223u';
 import {readCurrentCampaign,writeCurrentCampaign} from '../current-campaign.js?v=20261213';
 import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText,pendingReconText} from '../recon-ui.js?v=20261223u';
-import {renderNavalPanel} from './naval-ui.js?v=20261224m';
+import {renderNavalPanel} from './naval-ui.js?v=20261224n';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=20261224i';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=20261213';
 import tradeCorridors from '../trade-corridors.js?v=20261223x';
-import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=20261224m';
+import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=20261224n';
 
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
 const received=receiveHandoff(sessionStorage,'atlas',upgradeSave);

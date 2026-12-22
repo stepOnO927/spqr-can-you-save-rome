@@ -1,3 +1,13 @@
+function levyReview(outcome,zh){
+ const q=outcome.replacement;
+ if(outcome.basis!=='field-collapse'||!q||![q.cost,q.food,q.manpower,q.treasury,q.stock,q.available].every(Number.isFinite))return '';
+ const shortages=[[q.cost-q.treasury,'treasury','金'],[q.food-q.stock,'food','粮食'],[q.manpower-q.available,'manpower','兵源']]
+  .filter(([gap])=>gap>0).map(([gap,en,cn])=>zh?gap+cn:gap+' '+en);
+ if(!shortages.length)return '';
+ return '<p class="ending-result-reason">'+(zh?
+  `战败当月，现有据点征召新军最低需要 ${q.cost} 金、${q.food} 粮食和 ${q.manpower} 兵源。尚缺${shortages.join('、')}。`:
+  `At defeat, the cheapest levy in your remaining territory required ${q.cost} treasury, ${q.food} food and ${q.manpower} manpower. You were short of ${shortages.join(', ')}.`)+'</p>';
+}
 import {revealedAchievements,campaignSummary} from './achievement-system.js?v=20261215a';
 import {campaignDate} from './campaign-calendar.js';
 import {FACTIONS} from './data.js';
@@ -29,7 +39,7 @@ function defeatReason(state,zh,summary){
  const field=(state.armies||[]).filter(a=>a.owner===state.player&&a.men>0).reduce((n,a)=>n+a.men,0).toLocaleString();
  const cause=outcome.basis==='field-collapse'?(zh?'核心军队已无足够兵力，己方野战主力低于维持战局所需；对方控制决定性目标。仍持有领土和储备，不能代替有效的野战兵力。':'Your core army was no longer strong enough and the remaining field force fell below the campaign threshold while the rival held its decisive objective. Territory and reserves could not replace an effective field force.'):outcome.basis==='territorial-rout'?(zh?'关键领土与野战兵力同时失守，对方控制决定性目标。':'Strategic territory and field strength were lost while the rival held its decisive objective.'):outcome.basis==='collapse'?(zh?'己方已失去全部领土，野战兵力不足以维持指挥。':'Your command lost all territory and had too few field troops to continue.'):(zh?'对方已取得军事胜利；该存档没有保留更详细的判定依据。':'The rival won the military campaign; this save has no further basis recorded.');
  const battleContext=Number(summary?.wins)>Number(summary?.losses)?`<p class="ending-result-reason">${zh?`你赢得了 ${summary.wins} 场战斗，输掉 ${summary.losses} 场；但战役结局还取决于最终控制的目标、领土和存活的野战兵力。`:`You won ${summary.wins} battles and lost ${summary.losses}, but the campaign also depends on the objectives, territory and field troops held at its end.`}</p>`:'';
- return `<p class="ending-result-reason">${zh?'结局依据 · 残存己方野战兵力':'Why the campaign ended · surviving field troops'}: ${field}. ${cause}</p>${battleContext}${defeatEconomyReview(state,zh)}`;
+ return `<p class="ending-result-reason">${zh?'结局依据 · 残存己方野战兵力':'Why the campaign ended · surviving field troops'}: ${field}. ${cause}</p>${levyReview(outcome,zh)}${battleContext}${defeatEconomyReview(state,zh)}`;
 }
 export function campaignSettlementHtml(state,lang){
  const offer=state.pendingCivilSettlement;

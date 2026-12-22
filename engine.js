@@ -8,7 +8,9 @@ import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG} from './characters.js
 import {queueMission,advanceOperations,advanceAgentRequests,advanceCharacters,advanceMissingCommanders,advanceDisputes,battlefieldWound,commandFactor,linkCommanders,relieveIncapacitatedCommanders,publicLeaderClaim,addReport,observeArmies,reportedClaimants,supportClaimant,refreshReportConfidence} from './character-system.js?v=20261213';
 import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=20261213';
 import {advanceConspiracies} from './conspiracies.js?v=20261213';
-import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,policyEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261224a';
+import {recruitmentQuote,replacementLevy} from './recruitment.js?v=20261224n';
+export {recruitmentQuote};
+import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261224a';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
 import {advanceRecon,assessment,sendScouts,probePositions,reconReports,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261223u';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
@@ -17,7 +19,7 @@ import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261213a';
 import {initializeNaval,advanceNaval,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261224i';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261215a';
-import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261213';
+import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261224n';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261224i';
 export {nationalBudget} from './national-budget.js?v=20261224i';
 export {endCampaign,revealedAchievements} from './achievement-system.js?v=20261215a';
@@ -190,20 +192,6 @@ export function cancelMarch(s,armyId){
  unit.move=null;unit.attackIntel=null;
  if(unit.owner===s.player)log(s,`${unit.name[0]}'s march was cancelled.`,`${unit.name[1]}的行军已取消。`);
  return {ok:true};
-}
-
-export function recruitmentQuote(s,regionId,owner=s.player){
-  const r=region(s,regionId),f=s.factions?.[owner];
-  if(!r||r.owner!==owner)return {ok:false,reason:'territory'};
-  if(!f)return {ok:false,reason:'faction'};
-  const local=localBuildingEffects(r),effects=policyEffects(s.development?.[owner]?.slots);
-  const civicExercise=r.terrain==='urban'&&(r.integration??(s.grandMap?55:65))>=65?effects.civicExercise||0:0;
-  const galatianMuster=r.culture==='galatia'&&(r.integration??60)>=45&&(r.civicSatisfaction??r.loyalty??0)>=45?effects.galatianMuster||0:0;
-  const training={base:58,local:local.recruitMorale||0,national:effects.recruitMorale||0,civicExercise,galatianMuster};
-  const morale=Math.min(100,Object.values(training).reduce((sum,value)=>sum+value,0));
-  const cost=Math.max(12,24-(local.recruitCost||0));
-  const reason=f.treasury<cost?'treasury':f.manpower<3000?'manpower':f.food<6?'food':null;
-  return {ok:reason===null,reason,cost,manpower:3000,food:6,men:3000,morale,training,loyalty:Math.min(3,r.loyalty),monthlyTreasury:3000/1100,monthlyFood:3000/1200};
 }
 
 export function recruit(s,regionId,owner=s.player){
@@ -1379,7 +1367,7 @@ export function aiTurn(s,owner){
   }));
   const sustainableReplacement=actionableReportedThreat>0&&fieldStrength<Math.min(18000,actionableReportedThreat*.7)&&warBudget.projectedNet>=0&&f.food+6*(warBudget.foodNet-3)>=12;
   const uncoveredFront=s.grandMap&&s.month%4===0&&f.treasury>65&&warBudget.projectedNet>=3&&f.food+6*(warBudget.foodNet-3)>=12?uncoveredLandWarFront(s,owner,owned):null;
-  if((emergency||s.month%4===0&&f.manpower>5500&&(f.treasury>65&&routineForceNeed||stretched||sustainableReplacement||uncoveredFront))&&f.treasury>=24&&f.manpower>=3000&&f.food>=6){
+  if((emergency||s.month%4===0&&f.manpower>5500&&(f.treasury>65&&routineForceNeed||stretched||sustainableReplacement||uncoveredFront))&&(emergency||f.treasury>=24)&&f.manpower>=3000&&f.food>=6){
     const landFrontier=owned.filter(r=>adjacent(r.id,s).some(e=>!e.sea&&isWar(s,owner,region(s,e.to).owner)));
     const frontier=landFrontier.length?landFrontier:owned.filter(r=>adjacent(r.id,s).some(e=>isWar(s,owner,region(s,e.to).owner)));
     // When a smaller command has troops on one front but none on another,
@@ -1392,7 +1380,10 @@ export function aiTurn(s,owner){
     }
     const border=uncoveredFront||(stretched||sustainableReplacement?frontier.map(r=>({r,coverage:coverage.get(r.macro)||0,pressure:adjacent(r.id,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to).owner)).length})).sort((a,b)=>a.coverage-b.coverage||b.pressure-a.pressure||b.r.supply-a.r.supply)[0]?.r:frontier[0]);
     const rally=emergency?owned.find(r=>r.port||r.terrain==='urban')||border||owned[0]:border;
-    if(rally)raiseAt(rally.id);
+    if(emergency&&!recruitmentQuote(s,rally.id,owner).ok){
+      const levy=replacementLevy(s,owner);
+      if(levy?.ok)recruitHere(levy.regionId);
+    }else if(rally)raiseAt(rally.id);
   }
   // National strength can hide an under-manned approach to occupied Rome.
   // Use only the Senate's dated local report and its own nearby troops when

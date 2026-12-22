@@ -1,3 +1,4 @@
+import {replacementLevy} from './recruitment.js?v=20261224n';
 import {REGIONS,INITIAL_ARMIES} from './data.js';
 import {GRAND_GROUPS} from './grand-map-data.js?v=20261215j';
 
@@ -22,9 +23,12 @@ export function militaryResult(s,id){
  const territorialRout=remaining<=Math.floor(base.territories*.35);
  // Breaking the named field army is not a final military collapse if its
  // government can immediately pay, feed and man another ordinary levy.
- const reserves=s.factions[enemy],canRaiseArmy=remaining>0&&reserves?.treasury>=24&&reserves?.food>=6&&reserves?.manpower>=3000;
- const decisive=strategic(s,id)&&(id!=='senate'||s.regions.find(r=>r.id==='roma')?.owner==='senate')&&battleWon(s,id)&&fieldBroken&&(territorialRout||coreBroken&&!canRaiseArmy)&&troops(s,id)>=1000;
- return collapsed||decisive?{kind:'military',winner:id,loser:enemy,year:s.year,month:s.month,enemyTerritories:remaining,enemyFieldStrength:field,basis:collapsed?'collapse':territorialRout?'territorial-rout':'field-collapse'}:null;
+ const levy=fieldBroken&&coreBroken&&!territorialRout?replacementLevy(s,enemy):null;
+ const decisive=strategic(s,id)&&(id!=='senate'||s.regions.find(r=>r.id==='roma')?.owner==='senate')&&battleWon(s,id)&&fieldBroken&&(territorialRout||coreBroken&&!levy?.ok)&&troops(s,id)>=1000;
+ if(!collapsed&&!decisive)return null;
+ const f=s.factions[enemy];
+ const replacement=enemy===s.player&&levy&&!collapsed?{cost:levy.cost,food:levy.food,manpower:levy.manpower,treasury:f.treasury,stock:f.food,available:f.manpower}:null;
+ return {...(replacement?{replacement}:{}),kind:'military',winner:id,loser:enemy,year:s.year,month:s.month,enemyTerritories:remaining,enemyFieldStrength:field,basis:collapsed?'collapse':territorialRout?'territorial-rout':'field-collapse'};
 }
 
 // This is a proposal to end the Roman civil war, distinct from an ordinary peace.
