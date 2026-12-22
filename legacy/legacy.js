@@ -24,7 +24,7 @@ import {INQUIRY_STAGES,INQUIRY_SOURCE,beginLibraryInquiry,answerLibraryInquiry} 
 import {FESTIVAL_PLANS,FESTIVAL_COUNSELS,FESTIVAL_PRIORITIES,beginTempleFestival,counselTempleFestival,settleTempleFestival} from './temple-festival.js?v=20261213';
 import {MUSEUM_HALLS,museumHallFor,museumPrestige,curateArtifact,removeFeaturedArtifact} from './museum-curation.js?v=20261213';
 import {browserStorage,tryStore} from '../browser-storage.js?v=20261213';
-import {cityArchitecture,cityFoundation} from './city-architecture.js?v=3';
+import {cityArchitecture,cityFoundation} from './city-architecture.js?v=4';
 
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
 // Remember the exact bytes we read or wrote. A second read could already
@@ -260,6 +260,13 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  document.querySelector('#profile-export').onclick=()=>{const url=URL.createObjectURL(new Blob([exportProfile(profile)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='spqr-legacy-city.json';document.body.append(link);link.click();setTimeout(()=>{link.remove();URL.revokeObjectURL(url)},30000)};
  document.querySelector('#profile-import').onclick=()=>document.querySelector('#profile-file').click();document.querySelector('#profile-file').onchange=async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2_000_000)throw Error('size');const imported=importProfile(await file.text());if(refreshCity())return;profile=imported;pendingMuseumBonus=0;persist();panel='city';notify(t('City profile imported.','城邦资料已导入。'));window.scrollTo(0,0)}catch{notify(t('Invalid city profile file.','城邦资料文件无效。'))}finally{event.target.value=''}};
  document.querySelector('#arch-dedicate')?.addEventListener('click',()=>{const result=dedicateTriumph(profile,document.querySelector('#arch-memorial-choice')?.value);if(result.ok){persist();notify(t('Victory dedicated at the Arch.','胜利已铭刻于凯旋门。'))}else notify(t('Choose a different completed victory.','请选择另一场已完成的胜利。'))});
+ document.querySelector('.city-ground')?.addEventListener('focusin',event=>{
+  const site=event.target.closest('.city-building');
+  if(!site?.matches(':focus-visible'))return;
+  const head=document.querySelector('.hub-header').getBoundingClientRect();
+  const box=site.getBoundingClientRect();
+  if(box.top<head.bottom+8||box.bottom>innerHeight-8)site.scrollIntoView({block:'center'});
+ });
  document.querySelectorAll('[data-building]').forEach(el=>el.onclick=()=>openBuilding(el.dataset.building));document.querySelectorAll('[data-shop]').forEach(el=>el.onclick=()=>navigateTo('shop'));
  document.querySelectorAll('[data-buy]').forEach(el=>el.onclick=()=>{
   const id=el.dataset.buy,result=purchase(profile,id);

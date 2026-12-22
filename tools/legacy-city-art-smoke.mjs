@@ -112,6 +112,7 @@ try{
   assert.deepEqual(layout.overlaps,[]);
   layouts.push(layout);
  }
+ await page.evaluate(()=>scrollTo(0,0));
  await page.screenshot({path:resolve(output,'mobile-320-grown-zh.png'),fullPage:true});
  await inspectSites();
  await page.setViewportSize({width:320,height:844});
@@ -159,6 +160,28 @@ try{
  await inspectSites();
  await page.locator('#nav-lang').click();
  await inspectSites();
+ await page.setViewportSize({width:320,height:620});
+ await page.mouse.move(1,1);
+ await page.evaluate(()=>scrollTo(0,0));
+ await page.screenshot({path:resolve(output,'city-complete-mobile-zh.png'),fullPage:true});
+ const models=await page.locator('.city-miniature').evaluateAll(nodes=>nodes.map(el=>el.innerHTML));
+ assert.equal(new Set(models).size,12);
+ assert.ok(models.every(svg=>!svg.includes('NaN')&&!svg.includes('undefined')));
+ await page.locator('#nav-city').focus();
+ const visited=new Set();
+ for(let i=0;i<24;i++){
+  await page.keyboard.press('Tab');
+  const result=await page.evaluate(()=>{
+   const el=document.activeElement;
+   if(!el.matches('.city-building'))return null;
+   const box=el.getBoundingClientRect(),head=document.querySelector('.hub-header').getBoundingClientRect();
+   return {id:el.dataset.building,visible:box.top>=head.bottom&&box.bottom<=innerHeight};
+  });
+  if(result)visited.add(result.id);
+  if(result)assert.ok(result.visible,'Hidden keyboard focus on '+result.id);
+ }
+ assert.equal(visited.size,12);
+ await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)});
  await page.setViewportSize({width:1440,height:900});
  await page.mouse.move(1,1);
  await page.screenshot({path:resolve(output,'city-complete-zh.png'),fullPage:true});

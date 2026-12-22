@@ -29,3 +29,9 @@ The Library's Massilia source dossier is a separate, original inline SVG icon un
 ## Museum cases
 
 The 26 illustrations in artifact-art.js are original vector artwork for game rewards and teaching models. Tablet markings, seals, routes and trophy ornament are decorative. The victory map shows a symbolic route. Its record panel uses the actual finalized achievement evidence. Caesar and Cato use the existing full-size game portraits in assets/portraits. Both are interpretations. The original five object diagrams and their source notes remain in museum.js.
+
+## Landmark miniatures
+
+The twelve completed sites in `city-architecture.js` are original SVG game art. The common projection draws roofs, arcades, podiums and shaded facades from local coordinates. The harbor uses a sail and quay, the camp uses tents and standards, and the circus uses an elongated track. These symbols distinguish game activities. Their architecture, locations, scale and coexistence are illustrative. The city is a permanent gallery spanning campaigns.
+
+Run `node tools/legacy-city-art-smoke.mjs` for the bilingual layout and keyboard checks, including all twelve keyboard targets at 320 × 620. Run `node tools/legacy-complete-city-browser-play.mjs` to visit every purchased site and check profile export, import and reward retention. These layout fixtures supply a test purse in a temporary browser.
