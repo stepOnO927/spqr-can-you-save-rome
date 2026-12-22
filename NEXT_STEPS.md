@@ -1,6 +1,6 @@
 # SPQR — remaining work
 
-- **Atlas legibility.** [City labels and political edges](docs/atlas-control-and-isthmus.md#city-labels-and-political-edges) cover the opening orders panel, Rubicon standards and reduced tint feathering. Northern control cells still use approximate extents.
+- **Atlas legibility.** [City labels and political edges](docs/atlas-control-and-isthmus.md#city-labels-and-political-edges) cover the opening orders panel, Rubicon standards and reduced tint feathering. [Aquileia](docs/atlas-control-and-isthmus.md#aquileia-and-the-alpine-foothills) now uses local relief to limit the extra patch. Other supplementary areas and the ancient lagoon remain approximate.
 
 - **Legacy city.** [Twelve projected landmark miniatures](legacy/ART_CREDITS.md#landmark-miniatures) and keyboard visibility at narrow widths. The full-city browser route opens each site and checks a profile round trip.
 

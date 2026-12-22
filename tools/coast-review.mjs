@@ -8,6 +8,7 @@ await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 try{
  const cold=Number(process.env.SPQR_COLD_STARTS||0);
+ const friuli=!!process.env.SPQR_AQUILEIA;
  for(const width of cold?Array(cold).fill(1366):[1366,390]){
   const page=await browser.newPage({viewport:{width,height:width===390?844:768}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -21,7 +22,7 @@ try{
   await page.locator('#start-free').click();
   if(process.env.SPQR_ZH)await page.locator('#language').click();
   await page.locator('#map-initializing').waitFor({state:'detached',timeout:90000});
-  for(const [mode,center,zoom] of process.env.SPQR_SUEZ?[['terrain',[32.35,30.84],8.1],['military',[32.5,30.23],8.1],['political',[31.1,30.8],5.7]]:[['political'],['terrain',[12.4,42.4],6.2],['military',[14.4,40.7],8.1],['political',[30.8,30.9],5.7]]){
+  for(const [mode,center,zoom] of friuli?[['political',[13.33,45.91],6.65]]:process.env.SPQR_SUEZ?[['terrain',[32.35,30.84],8.1],['military',[32.5,30.23],8.1],['political',[31.1,30.8],5.7]]:[['political'],['terrain',[12.4,42.4],6.2],['military',[14.4,40.7],8.1],['political',[30.8,30.9],5.7]]){
    await page.locator('#map-mode').selectOption(mode,{force:true});
    if(center)await page.evaluate(async ({center,zoom})=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom})},{center,zoom});
    await page.waitForTimeout(1100);
@@ -55,6 +56,15 @@ try{
      await page.screenshot({path:resolve(out,'obstructed-'+width+'.png')});
     }
     assert.deepEqual(result,{overlap:[],named:true,hit:true},id+' at '+width+'px '+JSON.stringify(result));
+   }
+   if(friuli){
+    const site=page.locator('.grand-site[data-site="t003"]');
+    await site.waitFor({state:'visible'});
+    await page.screenshot({path:resolve(out,(process.env.SPQR_REVIEW||'friuli')+'-'+width+'.png')});
+    await site.click();
+    assert.match(await page.locator('#selection-title').textContent(),/Aquileia|阿奎莱亚/);
+    console.log('Aquileia selected',width);
+    continue;
    }
    const name=[process.env.SPQR_SUEZ?'isthmus':process.env.SPQR_REVIEW||'after',width,center?.[0]===30.8?'egypt':mode].join('-');
    await page.screenshot({path:resolve(out,name+'.png')});

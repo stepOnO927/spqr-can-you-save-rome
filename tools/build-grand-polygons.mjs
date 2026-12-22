@@ -2,6 +2,7 @@ import {writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import polygonClipping from 'polygon-clipping';
+import {terrainCatchment} from './terrain-catchment.mjs';
 import historical from '../historical-territories.js';
 import modernLand from '../mediterranean-land.js';
 import {GRAND_SITES} from '../grand-map-data.js';
@@ -108,11 +109,12 @@ for(const [id,radius] of documentedCatchments){
  if(target.geometry.coordinates.some(polygon=>insideRing(point,polygon[0])&&!polygon.slice(1).some(hole=>insideRing(point,hole))))continue;
  const circle=Array.from({length:24},(_,i)=>{const angle=i*2*Math.PI/24;return [site.lon+Math.cos(angle)*radius/xScale,site.lat+Math.sin(angle)*radius]});
  const extent=[Math.min(...circle.map(p=>p[0])),Math.min(...circle.map(p=>p[1])),Math.max(...circle.map(p=>p[0])),Math.max(...circle.map(p=>p[1]))];
+ const patch=id==='t003'?polygonClipping.intersection([circle],[terrainCatchment(site,radius,xScale)]):[circle];
  const nearby=GRAND_SITES.filter(other=>Math.hypot((other.lon-site.lon)*xScale,other.lat-site.lat)<radius*2.5);
  const patches=[];
  for(const land of landFeatures){
   const b=land.bounds;if(b[2]<extent[0]||b[0]>extent[2]||b[3]<extent[1]||b[1]>extent[3])continue;
-  const clipped=polygonClipping.intersection(land.polygons,[circle]);
+  const clipped=polygonClipping.intersection(land.polygons,patch);
   if(clipped.length)patches.push(...partition(clipped,site,nearby));
  }
  if(!patches.some(polygon=>insideRing(point,polygon[0])&&!polygon.slice(1).some(hole=>insideRing(point,hole))))throw new Error(`Land catchment misses ${id}`);
@@ -129,6 +131,7 @@ for(const [id,radius] of documentedCatchments){
  if(!landPieces.length)throw new Error(`Modern coast excludes ${id}`);
  target.geometry.coordinates=landPieces;
  target.properties.source+='; GSHHG land-clipped settlement catchment';
+ if(id==='t003')target.properties.source+='; Mapzen Terrarium relief limits the supplementary area';
  for(const feature of features.filter(feature=>feature!==target))feature.geometry.coordinates=polygonClipping.difference(feature.geometry.coordinates,patches);
 }
 // The source outlines predate the high-resolution GSHHG coast used by both

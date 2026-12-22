@@ -1,5 +1,5 @@
 import {sharedEdges,borderLines} from './control-borders.js';
-import territories from '../grand-territory-polygons.js?v=20261213';
+import territories from '../grand-territory-polygons.js?v=20261223m';
 import {GRAND_SITES} from '../grand-map-data.js';
 import {identity} from '../identity.js';
 
