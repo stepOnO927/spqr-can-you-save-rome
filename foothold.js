@@ -20,7 +20,7 @@ export function validFootholdProjectMaterials(project) {
     && Object.entries(expected).every(([good, amount]) => actual[good] === amount);
 }
 const now = state => state.year * 12 + state.month;
-const maxLevel = entity => entity.maxFootholdLevel ?? (({city_state: 4, microstate: 3, strongman: 2, village: 2, tribe: 1, wilderness: 1, nomadic: 1})[entity.type] || 0);
+export const maxFootholdLevel = entity => entity.maxFootholdLevel ?? (({city_state: 4, microstate: 3, strongman: 2, village: 2, tribe: 1, wilderness: 1, nomadic: 1})[entity.type] || 0);
 const host = (state, entity) => state.regions.find(region => region.id === entity.theater);
 const garrison = (state, entity, actor, minimum) => state.armies.some(army => army.owner === actor && army.region === entity.theater && army.men >= minimum && !army.move);
 export function footholdStorageCapacity(entity) {
@@ -123,7 +123,7 @@ export function footholdQuote(state, entityId, actor = state.player) {
   if (!entity || !faction) return {ok: false, reason: 'unavailable'};
   if (entity.foothold && entity.foothold.owner !== actor) return {ok: false, reason: 'foreign_foothold'};
   const level = entity.foothold?.owner === actor ? entity.foothold.level : 0, next = level + 1;
-  if (next > maxLevel(entity)) return {ok: false, reason: 'maximum'};
+  if (next > maxFootholdLevel(entity)) return {ok: false, reason: 'maximum'};
   if (entity.foothold?.project) return {ok: false, reason: 'in_progress'};
   if (!hasLocalRight(state, entity, actor)) return {ok: false, reason: 'no_rights'};
   if (next >= 2 && entity.controller !== actor) return {ok: false, reason: 'control'};
