@@ -53,6 +53,42 @@ try{
    await page.waitForTimeout(650);
    await page.locator('#map-charting').waitFor({state:'hidden',timeout:90000});
    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#map')).opacity)>.99);
+   if(process.env.SPQR_ANCHORS){
+    const checked=await page.evaluate(async sites=>{
+     const {map}=await import(document.querySelector('script[type="module"]').src);
+     const frame=map.getContainer().getBoundingClientRect();
+     const counts={compact:0,named:0,west:0,south:0},errors=[];
+     for(const el of document.querySelectorAll('.grand-site:not(.beside-army)')){
+      const box=el.getBoundingClientRect();
+      if(!box.width||box.right<0||box.left>innerWidth||box.bottom<0||box.top>innerHeight)continue;
+      const id=el.dataset.site,point=map.project(sites[id]);
+      let x=box.left+box.width/2,y=box.top+box.height/2;
+      if(box.width<=18)counts.compact++;
+      else{
+       const ink=getComputedStyle(el,'::before');
+       counts.named++;
+       if(el.classList.contains('name-west'))counts.west++;
+       if(el.classList.contains('name-south'))counts.south++;
+       x=box.left+parseFloat(ink.left);
+       y=box.top+parseFloat(ink.top);
+       if(ink.width!=='8px'||ink.backgroundColor==='rgba(0, 0, 0, 0)')errors.push([id,'diamond',ink.width,ink.backgroundColor]);
+      }
+      const dx=x-frame.left-point.x,dy=y-frame.top-point.y;
+      if(!Number.isFinite(dx+dy)||Math.abs(dx)>1.1||Math.abs(dy)>1.1)errors.push([id,dx,dy,el.className]);
+     }
+     if(innerWidth===390&&map.getZoom()===6.2){
+      const bar=document.querySelector('.file-transfer').getBoundingClientRect();
+      const standard=document.querySelector('.army[data-army="xiii"]');
+      for(const el of standard.querySelectorAll('.standard-pole,.standard-field,.counter-text')){
+       const r=el.getBoundingClientRect();
+       if(r.right>bar.left&&r.left<bar.right&&r.bottom>bar.top&&r.top<bar.bottom)errors.push(['standard under save controls',el.className]);
+      }
+     }
+     return {counts,errors};
+    },Object.fromEntries(GRAND_SITES.map(site=>[site.id,[site.lon,site.lat]])));
+    console.log(width,mode,checked.counts);
+    assert.deepEqual(checked.errors,[]);
+   }
    if(merchants){
     const routes=await page.evaluate(async()=>{
      const {map}=await import(document.querySelector('script[type="module"]').src);
@@ -116,6 +152,25 @@ try{
    await page.screenshot({path:resolve(out,name+'.png')});
    console.log(name);
    if(cold)break;
+  }
+  if(process.env.SPQR_ANCHORS&&!cold&&!mountains&&!reliefSites.length&&!friuli&&!process.env.SPQR_SUEZ){
+   await page.mouse.move(1,1);
+   await page.locator('#map-mode').selectOption('terrain',{force:true});
+   await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[12.4,42.4],zoom:6.2})});
+   await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.loaded()&&!map.isMoving()&&document.querySelector('#map-charting').hidden});
+   await page.waitForTimeout(650);
+   const dot=await page.evaluate(()=>[...document.querySelectorAll('.grand-site.near-site')].map(el=>{
+    const b=el.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+    if(b.width>0&&b.width<18&&x>30&&x<innerWidth-120&&y>130&&y<innerHeight-200&&document.elementFromPoint(x,y)===el)
+     return {id:el.dataset.site,x,y,name:el.textContent};
+   }).find(Boolean));
+   assert.ok(dot,'Expected a compact city in open map space');
+   await page.mouse.move(dot.x,dot.y);
+   const label=page.locator('.grand-site[data-site="'+dot.id+'"]');
+   assert.ok((await label.boundingBox()).width>18);
+   await page.mouse.click(dot.x,dot.y);
+   assert.equal(await page.locator('#selection-title').textContent(),dot.name);
+   console.log(width,'selected at original dot',dot.name);
   }
   assert.deepEqual(errors,[]);
   await page.close();
