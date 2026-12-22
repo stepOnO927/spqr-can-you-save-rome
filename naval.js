@@ -3,7 +3,7 @@ import {moraleAfterLoss} from './morale.js';
 import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {activeEffects,localBuildingEffects,recordMerchantContact} from './development.js?v=20261213';
 import {officeOf} from './office-system.js';
-import {nationalBudget} from './national-budget.js?v=20261224g';
+import {nationalBudget} from './national-budget.js?v=20261224h';
 import {recordEvent} from './campaign-reports.js?v=20261213';
 
 // Sea areas and costs are game-scale approximations of the 49 BCE Mediterranean.
@@ -775,7 +775,24 @@ export function reportedTransportDanger(s,unit,destination){
  const zones=new Set([convoy.zone,...path]),escortStrength=warshipCount(convoy);
  return reportedHostileFleets(s,unit.owner).some(report=>zones.has(report.zone)&&Number.isFinite(reportedWarshipUpper(report))&&reportedWarshipUpper(report)>escortStrength*1.5);
 }
-const observe=(s,observer,seen,source)=>{if(observer===seen.owner)return;s.naval.intel[observer]||={};const count=ships(seen),warships=warshipCount(seen),trained=source==='recon'&&(activeEffects(s,observer).navalIntel||navalJobEffect(s,observer,'intelligence')),error=trained?1:2,warshipError=source==='harbor'?1:error;s.naval.intel[observer][seen.id]={owner:seen.owner,zone:seen.zone,year:s.year,month:s.month,source,range:[Math.max(1,count-error),count+error],warshipRange:[Math.max(0,warships-warshipError),warships+warshipError],confidence:source==='recon'?(trained?'high':'medium'):'low'}};
+// Nest the trained bands inside the ordinary bands. A second observation
+// of an unchanged fleet cannot reveal the count by intersecting offsets.
+function sightingBand(count,precise,includeZero=false){
+ const width=precise?3:6;
+ const start=Math.floor(Math.max(0,count-1)/width)*width;
+ return [includeZero&&start===0?0:start+1,start+width];
+}
+function observe(s,observer,seen,source){
+ if(observer===seen.owner)return;
+ s.naval.intel[observer]||={};
+ const trained=source==='recon'&&(activeEffects(s,observer).navalIntel||navalJobEffect(s,observer,'intelligence'));
+ s.naval.intel[observer][seen.id]={
+  owner:seen.owner,zone:seen.zone,year:s.year,month:s.month,source,
+  range:sightingBand(ships(seen),trained),
+  warshipRange:sightingBand(warshipCount(seen),trained||source==='harbor',true),
+  confidence:source==='recon'?(trained?'high':'medium'):'low'
+ };
+}
 function normalizeNavalReportIds(naval){
  const reports=naval.reports;
  const greatest=reports.reduce((max,entry)=>{const match=/^naval-r(\d+)$/.exec(entry?.id||'');return match?Math.max(max,Number(match[1])||0):max},0);
@@ -925,7 +942,8 @@ function battleDamage(opponentPower,ownPower,won,opponentTactic,ownTactic){
 }
 function observedBattleLosses(loss){
  const sailors=Math.max(0,loss.sailors||0),sunk=Math.max(0,loss.sunk||0);
- return {ships:[Math.max(0,sunk-1),sunk+1],sailors:[Math.max(0,Math.floor(Math.max(0,sailors*.6-15)/25)*25),Math.max(25,Math.ceil((sailors*1.4+15)/25)*25)]};
+ const lower=3*Math.floor(sunk/3);
+ return {ships:[lower,lower+2],sailors:[Math.max(0,Math.floor(Math.max(0,sailors*.6-15)/25)*25),Math.max(25,Math.ceil((sailors*1.4+15)/25)*25)]};
 }
 function adjustBattleSailors(f,loss,ownTactic,opponentTactic){
  if(ownTactic==='missile'){const spared=Math.round(loss.sailors*.25);f.sailors+=spared;loss.sailors-=spared}

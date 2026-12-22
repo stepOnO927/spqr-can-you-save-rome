@@ -1,8 +1,8 @@
 import {civicReliefPlan,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
 import {arrearsNotice} from './morale.js';
-import {nationalBudget} from './national-budget.js?v=20261224g';
+import {nationalBudget} from './national-budget.js?v=20261224h';
 import {expensesThisMonth} from './expense-ledger.js?v=20261213';
-import {fleetUpkeepDue,maritimeExchangePending} from './naval.js?v=20261224g';
+import {fleetUpkeepDue,maritimeExchangePending} from './naval.js?v=20261224h';
 const number=x=>(Object.is(x,-0)?0:Number(x)).toLocaleString(undefined,{maximumFractionDigits:1});
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function releasePanel(s,zh){

@@ -1066,11 +1066,11 @@ test('blockaded AI fleet uses dated hostile range before a sortie and reinforces
  const cautious=reported.naval.fleets.find(f=>f.id==='caesar-adriatic');
  assert.equal(cautious.port,'cisalpine');assert.equal(cautious.order,null);
  const harborReport=reported.naval.intel.caesar['senate-adriatic'];
- assert.deepEqual([harborReport.source,harborReport.year,harborReport.month,harborReport.confidence,harborReport.range,harborReport.warshipRange],['harbor',reported.year,reported.month,'low',[8,12],[7,9]]);
+ assert.deepEqual([harborReport.source,harborReport.year,harborReport.month,harborReport.confidence,harborReport.range,harborReport.warshipRange],['harbor',reported.year,reported.month,'low',[7,12],[7,9]]);
  assert.deepEqual(reported.naval.queues.filter(q=>q.owner==='caesar').map(q=>[q.port,q.type]),[['cisalpine','trireme']]);
  const screen=lang=>{reported.player='caesar';const content={innerHTML:'',insertAdjacentHTML(_position,html){this.innerHTML+=html}},root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};renderNavalPanel({state:reported,lang,root,section:'intelligence',onAction:()=>{},onZone:()=>{},onPort:()=>{}});return content.innerHTML};
- assert.match(screen('en'),/Harbor watch.*Estimated ships 8–12.*Estimated warships 7–9.*Confidence Low/);
- assert.match(screen('zh'),/港口瞭望.*估计船数 8–12.*估计战船 7–9.*可信度 低/);
+ assert.match(screen('en'),/Harbor watch.*Estimated ships 7–12.*Estimated warships 7–9.*Confidence Low/);
+ assert.match(screen('zh'),/港口瞭望.*估计船数 7–12.*估计战船 7–9.*可信度 低/);
  reported.player='senate';
  const restored=upgradeSave(structuredClone(reported));
  advanceNaval(restored);
@@ -1081,9 +1081,9 @@ test('blockaded AI fleet uses dated hostile range before a sortie and reinforces
  merchantBlockader.ships.trireme=1;merchantBlockader.ships.merchant=12;merchantBlockader.sailors=1000;
  assert.equal(isPortBlockaded(merchantHeavy,'cisalpine'),true);
  advanceNaval(merchantHeavy);
- assert.deepEqual(merchantHeavy.naval.intel.caesar[merchantBlockader.id].warshipRange,[0,2]);
+ assert.deepEqual(merchantHeavy.naval.intel.caesar[merchantBlockader.id].warshipRange,[0,3]);
  assert.equal(merchantHeavy.naval.fleets.find(f=>f.id==='caesar-adriatic').order?.kind,'intercept','merchant hulls must not be mistaken for warships');
- assert.deepEqual(upgradeSave(structuredClone(merchantHeavy)).naval.intel.caesar[merchantBlockader.id].warshipRange,[0,2],'the estimated warship range survives a save reload');
+ assert.deepEqual(upgradeSave(structuredClone(merchantHeavy)).naval.intel.caesar[merchantBlockader.id].warshipRange,[0,3],'the estimated warship range survives a save reload');
  const stale=prepare();stale.month=6;
  stale.naval.intel.caesar={'senate-adriatic':{owner:'senate',zone:'adriatic',year:stale.year,month:1,source:'recon',range:[8,12]}};
  advanceNaval(stale);
@@ -1105,7 +1105,7 @@ test('a stronger blockade produces current harbor estimates across eight campaig
   tick(s);
   assert.equal(isPortBlockaded(s,'cisalpine'),true);
   const intel=s.naval.intel.caesar[blockader.id];
-  assert.deepEqual([intel.year,intel.month,intel.source,intel.confidence,intel.range,intel.warshipRange],[s.year,s.month,'harbor','low',[8,12],[7,9]]);
+  assert.deepEqual([intel.year,intel.month,intel.source,intel.confidence,intel.range,intel.warshipRange],[s.year,s.month,'harbor','low',[7,12],[7,9]]);
   const defender=s.naval.fleets.find(f=>f.id==='caesar-adriatic');
   assert.equal(defender.port,'cisalpine','an outmatched AI fleet should not make a blind sortie while the blockade is observed');
   assert.equal(defender.order,null);
@@ -1214,7 +1214,7 @@ test('maritime intelligence policy improves real fleet scouting without revealin
  assert.ok(outcomes.narrower>0,'a detected fleet should receive a narrower approximate range');
  assert.ok(outcomes.policyMisses>0,'the policy must not guarantee detection');
  const s=newGrandGame('senate');
- for(const language of ['en','zh'])assert.match(developmentPanel(s,language,'idea'),language==='en'?/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); sighting error narrows from ±2 to ±1 ships/:/舰队海上侦察：发现目标概率 \+15 个百分点（最高 90%）；目击舰数误差从 ±2 缩至 ±1/);
+ for(const language of ['en','zh'])assert.match(developmentPanel(s,language,'idea'),language==='en'?/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); ship estimates narrow from groups of 6 to groups of 3/:/舰队海上侦察：发现目标概率 \+15 个百分点（最高 90%）；目击舰数估计由每档 6 艘细化至每档 3 艘/);
 });
 test('neutral fleet sightings stay private to intelligence until a current war makes them hostile',()=>{
  const s=newGrandGame('senate');s.naval.intel.senate={'egypt-grain':{owner:'egypt',zone:'alexandrian',year:s.year,month:s.month,source:'recon',range:[2,5],confidence:'medium'}};
@@ -2235,7 +2235,7 @@ test('an AI war fleet sorties from its own blockaded harbor without secret enemy
  tick(s);
  assert.equal(isPortBlockaded(s,'cisalpine'),true);
  const harbor=reportedHostileFleets(s,'caesar');
- assert.equal(harbor.length,1);assert.equal(harbor[0].source,'harbor');assert.deepEqual(harbor[0].range,[2,6]);
+ assert.equal(harbor.length,1);assert.equal(harbor[0].source,'harbor');assert.deepEqual(harbor[0].range,[1,6]);
  assert.equal(s.naval.fleets.find(f=>f.id==='caesar-adriatic').order?.kind,'intercept');
  tick(s);
  assert.ok(s.naval.reports.some(report=>report.kind==='battle'&&report.participants.includes('senate-adriatic')&&report.participants.includes('caesar-adriatic')));

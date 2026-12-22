@@ -24,7 +24,14 @@ try{
   });
   await page.addInitScript(language=>localStorage.setItem('spqr-lang',language),lang);
   const s=newGrandGame('senate');
-  if(process.env.SPQR_EXCHANGE){
+  if(process.env.SPQR_FOG){
+   const scout=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+   scout.ships={light:3};scout.sailors=240;
+   s.naval.fleets.find(f=>f.id==='caesar-adriatic').port=null;
+   s.seed=1;
+   const d=s.development.senate;
+   d.knownIdeas.push('maritime-intelligence');d.slots.diplomacy[0]='maritime-intelligence';
+  }else if(process.env.SPQR_EXCHANGE){
    s.wars=[];s.naval.pirates=[];
    s.naval.routes=s.naval.routes.filter(r=>r.id==='african-oil');
    s.naval.fleets=s.naval.fleets.filter(f=>f.id==='market-africa');
@@ -48,6 +55,24 @@ try{
   await page.locator('#upload-save-file').setInputFiles({name:'guard.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(process.env.SPQR_RALLY?opening:s))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   const click=sel=>page.locator(sel).evaluate(el=>el.click());
+  if(process.env.SPQR_FOG){
+   await click('#naval');
+   await page.locator('[data-order-kind="senate-adriatic"]').selectOption('recon');
+   await page.locator('[data-order-target="senate-adriatic"]').selectOption('adriatic');
+   await click('[data-order="senate-adriatic"]');
+   await click('#advance');
+   await click('#save');await click('#load');
+   await click('#naval');
+   await click('[data-naval-tab="intelligence"]');
+   const panel=page.locator('.naval-content').last();
+   await panel.waitFor({state:'visible',timeout:12000});
+   const message=await panel.innerText();
+   assert.match(message,lang==='zh'?/估计船数 4–6.*估计战船 4–6.*可信度 高/:/Estimated ships 4–6.*Estimated warships 4–6.*Confidence High/);
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log({lang,width,report:message.slice(0,170)});
+   await page.close();
+   continue;
+  }
   if(process.env.SPQR_EXCHANGE){
    const check=async pending=>{
     await click('#resources-help');

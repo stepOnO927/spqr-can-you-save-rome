@@ -83,7 +83,7 @@ try{
   assert.match(await refitCard.textContent(),/建造新船并修缮旧舰/);
   assert.match(await refitCard.textContent(),/现役舰队在船厂修理，且有3国库与1木材时/);
   assert.match(await page.locator('.dev-tree').textContent(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
-  assert.match(await page.locator('.dev-tree').textContent(),/舰队海上侦察：发现目标概率 \+15 个百分点（最高 90%）；目击舰数误差从 ±2 缩至 ±1/);
+  assert.match(await page.locator('.dev-tree').textContent(),/舰队海上侦察：发现目标概率 \+15 个百分点（最高 90%）；目击舰数估计由每档 6 艘细化至每档 3 艘/);
   assert.match(await page.locator('.dev-tree').textContent(),/驶往己方港口的商船：航线安全值 \+8 点（最高 100）/);
   assert.match(await page.locator('.dev-tree').textContent(),/驶往己方港口的商船：航线安全值 \+10 点（最高 100）/);
   assert.match(await page.locator('.dev-tree').textContent(),/全国新征军队的初始士气 \+6/);
@@ -97,7 +97,7 @@ try{
   assert.match(await page.locator('.dev-tree').textContent(),/Planned merchant cargo into an owned port \+1 per shipment \(maximum 4 per merchant ship\)/);
   assert.match(await page.locator('#tech-cultural-accommodation').textContent(),/With an owned different-culture territory at integration ≥45 and stability below 80: stability \/ quarter \+1/);
   assert.match(await page.locator('#tech-civic-education').textContent(),/When national stability is below 80: stability \/ quarter \+1/);
-  assert.match(await page.locator('.dev-tree').textContent(),/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); sighting error narrows from ±2 to ±1 ships/);
+  assert.match(await page.locator('.dev-tree').textContent(),/Fleet reconnaissance at sea: \+15 percentage points to detection \(maximum 90%\); ship estimates narrow from groups of 6 to groups of 3/);
   assert.match(await page.locator('.dev-tree').textContent(),/Merchant shipment into an owned port: route security \+8 points \(maximum 100\)/);
   assert.match(await page.locator('.dev-tree').textContent(),/Merchant shipment into an owned port: route security \+10 points \(maximum 100\)/);
   assert.match(await page.locator('.dev-tree').textContent(),/Starting morale for newly raised armies nationwide \+6/);

@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Naval reconnaissance.** [Shared estimate intervals](docs/naval-estimates.md) prevent midpoint disclosure on new sightings and ship loss reports. Long-term AI response to wider upper bounds remains under review.
+
 - **Maritime Cultural Exchange.** [Quarterly costs and save compatibility](docs/exchange-review.md) cover retirement, changes of ownership and the bilingual budget notice.
 
 - **Italian front.** [Emergency rallies and twelve five-year runs](docs/italian-rally.md) delayed two losses of Cisalpine Gaul. In the [next six matched trials](docs/roman-approach.md), Caesar took Rome in month 25 in one campaign. The Senate recovered it by year five. Early losses in the north remain open.
