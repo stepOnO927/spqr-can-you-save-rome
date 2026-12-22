@@ -1,3 +1,4 @@
+import corridors from '../trade-corridors.js';
 import assert from 'node:assert/strict';
 import {GRAND_SITES} from '../grand-map-data.js';
 import {chromium} from 'playwright';
@@ -14,7 +15,12 @@ try{
   assert.ok(site,'Unknown site '+id);
   return ['political',[site.lon,site.lat],6.45,site];
  });
- const mountains=process.env.SPQR_MOUNTAINS?[
+ const merchants=!!process.env.SPQR_MERCHANTS;
+ const mountains=merchants?[
+  ['maritime',[14.27,35.96],8.65,'malta'],
+  ['maritime',[9.96,42.95],8.1,'tuscany'],
+  ['maritime',[25.58,37.15],7.7,'aegean']
+ ]:process.env.SPQR_MOUNTAINS?[
   ['terrain',[9.6,46.3],6.5,'alps'],
   ['political',[16.49,43.54],6.45,'salona'],
   ['terrain',[12.6,42.1],7.15,'apennines'],
@@ -35,6 +41,7 @@ try{
    try{await route.fulfill({status:200,contentType:mime[extname(file)]||'application/octet-stream',body:await readFile(file)})}catch{errors.push(pathname);await route.fulfill({status:404,body:'Missing'})}
   });
   await page.goto(new URL('/map-lab/',base).href);
+  if(merchants)await page.locator('#roman-faction').selectOption('senate');
   await page.locator('#start-free').click();
   if(process.env.SPQR_ZH)await page.locator('#language').click();
   await page.locator('#map-initializing').waitFor({state:'detached',timeout:90000});
@@ -46,6 +53,13 @@ try{
    await page.waitForTimeout(650);
    await page.locator('#map-charting').waitFor({state:'hidden',timeout:90000});
    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#map')).opacity)>.99);
+   if(merchants){
+    const routes=await page.evaluate(async()=>{
+     const {map}=await import(document.querySelector('script[type="module"]').src);
+     return Object.fromEntries(map.getStyle().sources['naval-lanes'].data.features.map(f=>[f.properties.routeId,f.geometry.coordinates]));
+    });
+    assert.deepEqual(routes,corridors,'Opening Senate routes should match the audited geography');
+   }
    if(mountains){
     const name=[process.env.SPQR_REVIEW||'mountain',focus,width].join('-');
     await page.screenshot({path:resolve(out,name+'.png')});

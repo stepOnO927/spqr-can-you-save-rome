@@ -52,7 +52,7 @@ import {intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reco
 import {renderNavalPanel} from './naval-ui.js?v=20261223v';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=20261223v';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=20261213';
-import tradeCorridors from '../trade-corridors.js?v=20261213';
+import tradeCorridors from '../trade-corridors.js?v=20261223x';
 import {queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,supportPirates,dispatchWagonSupply,settleMerchantDispute} from '../engine.js?v=20261223v';
 
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
@@ -671,7 +671,7 @@ function renderMaritime(){
   return;
  }
  if(!map.getSource('naval-lanes')){
-  map.addSource('naval-lanes',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addSource('naval-lanes',{type:'geojson',tolerance:0,data:{type:'FeatureCollection',features:[]}});
   map.addLayer({id:'naval-lanes',type:'line',source:'naval-lanes',paint:{'line-color':['match',['get','status'],'blockade','#bd6553','raid','#bd6553','piracy','#bd9c63','#afd5d5'],'line-width':2,'line-opacity':0,'line-dasharray':[3,2]}},'po-historic-band');
   maritimeRouteKey=null;
  }
