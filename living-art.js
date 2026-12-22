@@ -74,7 +74,7 @@ export function mapLife(s,point){
   if(y>365||!winter&&s.month%3)return '';
   return `<g transform="translate(${x-58} ${y-72})" opacity=".55"><g class="lv-cloud">
   <path d="M0 1Q-6 -8 9 -10Q16 -26 30 -14Q47 -17 47 -6Q57 -5 54 2Z" fill="#fbf6dd" opacity=".46"/>
-  ${many(9,i=>`<path d="M${i*6} 5l${winter?'1 1':'-3 7'}" stroke="#fffee8" stroke-linecap="round" stroke-width="${winter?2.5:1.5}" class="lv-drip" style="animation-delay:-${i*.41}s"/>`).join('')}</g></g>`
+  ${many(9,i=>`<path d="M${i*6} 5l${winter?'1 1':'-3 7'}" stroke="#fffee8" stroke-linecap="round" stroke-width="${winter?2.5:1.5}" class="lv-drip" style="animation-delay:-${i*.41}s"/>`)}</g></g>`
  }).join('');
  return `<g class="lv-life" pointer-events="none">${skies}${towns}${actors}${ships}</g>`;
 }
