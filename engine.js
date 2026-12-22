@@ -1,3 +1,4 @@
+import {advanceLiving,validateLiving} from './living.js';
 import {settleEstates} from './estates.js';
 import {leadFirst,distributeLosses} from './field-forces.js';
 import {validCouncilVisits} from './local-court-visits.js';
@@ -265,6 +266,7 @@ export function upgradeSave(s){
  try{
  if(s.version===2){const old=s.relations||{},oldAllies=s.alliances||[];s.relations=Object.fromEntries(Object.entries(old).map(([id,value])=>[pair('caesar',id),value]));s.alliances=oldAllies.map(id=>['caesar',id]);s.version=3}
  if(s.version!==3)throw new Error('Unsupported save');
+ validateLiving(s);
  // Older audience entries distinguished hidden absence from unanswered mail.
  for(const event of s.log||[])if(event.en==='Personal audience: no contact.'&&event.zh==='未能见到对方；对方可能不在、无法会面或局势有变。'){event.en='Personal audience: no reply.';event.zh='个人会面请求没有收到答复。'}
  if(!s.chronicleVisibilityVersion){for(const event of s.log||[])event.legacyUnverified=true;s.chronicleVisibilityVersion=1}
@@ -909,8 +911,11 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const tactic=attackers.every(a=>a.move?.tactic===attacker.move?.tactic)?attacker.move?.tactic:'line';
   const flank=new Set(attackers.map(a=>a.region)).size>1;
   const assault=tactic==='charge',shield=tactic==='cover';
+  const horse=tactic==='ride'&&attackers.some(a=>a.mounted>0);
+  const ride=horse?(target.terrain==='plain'?1.18:.91):1;
+  const reserve=tactic==='reserve';
   const countered=!flank&&(assault||shield)&&readFormation(s,attacker.owner,defender.owner)===tactic;
-  const powerA=(countered ? .9 : 1)*(flank?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+combatStrength(s,a,defender,target).powerA,lead.powerA);
+  const powerA=ride*(reserve?.94:1)*(countered ? .9 : 1)*(flank?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+combatStrength(s,a,defender,target).powerA,lead.powerA);
   const powerD=defenders.slice(1).reduce((v,d)=>v+combatStrength(s,attacker,d,target).powerD,lead.powerD);
   const count=units=>units.reduce((v,a)=>v+a.men,0);
   const menA=count(attackers),menD=count(defenders);
@@ -918,7 +923,7 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const attackerWins=powerA*roll>powerD;
   if(attacker.characterId)recordLifeEvent(s,attacker.characterId,`${attackerWins?'Won':'Lost'} a battle at ${target.name[0]}.`,`在${target.name[1]}的战斗中${attackerWins?'获胜':'战败'}。`);
   if(defender.characterId)recordLifeEvent(s,defender.characterId,`${attackerWins?'Lost':'Won'} a battle at ${target.name[0]}.`,`在${target.name[1]}的战斗中${attackerWins?'战败':'获胜'}。`);
-  const lossA=Math.min(menA,Math.round(menD*(assault?1.25:shield ? .8 : 1)*(attackerWins?.19:.31)*(powerD/powerA)**.25));
+  const lossA=Math.min(menA,Math.round(menD*(horse?1.18:reserve&&!attackerWins?.65:assault?1.25:shield ? .8 : 1)*(attackerWins?.19:.31)*(powerD/powerA)**.25));
   const lossD=Math.min(menD,Math.round(menA*(attackerWins?.34:.19)*(powerA/powerD)**.25));
   s.nextBattle??=(s.battles?.length||0)+1;
   const report={id:`battle:${s.nextBattle++}`,year:s.year,month:s.month,region:target.id,attacker:{id:attacker.id,name:[...attacker.name],commander:[...attacker.commander],characterId:attacker.characterId||null,owner:attacker.owner,men:menA,morale:attacker.morale,food:s.factions[attacker.owner].food,power:Math.round(powerA),supply:supplyA,command:commandA},defender:{id:defender.id,name:[...defender.name],commander:[...defender.commander],characterId:defender.characterId||null,owner:defender.owner,men:menD,morale:defender.morale,food:s.factions[defender.owner].food,power:Math.round(powerD),supply:supplyD,command:commandD,stance:stanceD},terrain:target.terrain,fort:target.fort,roll,attackerWins,lossA,lossD};
@@ -1798,6 +1803,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   warLetters(s,warsBefore);
   advanceRomanDefeat(s);if(!s.defeat){advanceRomanVictory(s);advancePeacefulSettlement(s)}
   advanceHanWorld(s);
+  advanceLiving(s);
   advanceWheels(s,{forecast:forecastEconomy});
   advanceLegend(s);
   chronicleLetters(s,recordCampaignTurn(s,chronicleBefore));
