@@ -1,6 +1,12 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';
 const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage({viewport:{width:1600,height:1000}}),errors=[];p.on('pageerror',e=>errors.push(e.message));try{await p.goto('http://127.0.0.1:5173/');await p.locator('.setup-advanced').evaluate(el=>el.open=true);await p.locator('#campaign-guide').uncheck();await p.locator('.setup-advanced').evaluate(el=>el.open=true);await p.locator('#campaign-mandate').check();await p.locator('#start-campaign').click();assert.equal(await p.locator('[data-tab="east"]').count(),1);await p.locator('[data-tab="east"]').click();await p.locator('#new').click();await p.locator('[data-slot="save"]').click();assert.equal(await p.locator('.setup-panel').count(),0);assert.deepEqual(errors,[]);console.log('Optional world map and campaign save work without script errors.')
  await checkHan(b)
+ const production=await b.newPage({viewport:{width:1440,height:900},locale:'en-US'})
+ production.on('pageerror',err=>errors.push(err.message))
+ await production.goto('http://127.0.0.1:5173/?embedded=1')
+ await checkWork(production)
+ assert.deepEqual(errors,[])
+ await production.close()
 }finally{await b.close()}
 
 async function checkHan(browser){
@@ -35,3 +41,40 @@ async function checkHan(browser){
  await p.close()
 }
 
+
+async function checkWork(p){
+ const click=s=>p.locator(s).first().click()
+ await click('#setup-language')
+ await p.locator('.setup-advanced').evaluate(e=>e.open=true)
+ await p.selectOption('#faction-choice','senate')
+ await click('#start-campaign')
+ 
+ await click('#estate-open')
+ await click('.estate-atlas [data-site=italiaS]');
+ await p.locator('.estate-dialog h2').dblclick()
+ assert.equal(await p.evaluate(()=>window.getSelection().toString()),'')
+ await click('[data-value="estate"]')
+ await click('[data-value="free"]')
+ await click('[data-value="hire"]')
+ await click('[data-field=wage][data-value="3"]')
+ assert.match(await p.locator('.estate-order').innerText(),/佳酿/)
+ assert.equal(await p.locator('.estate-dialog h2').evaluate(el=>el.dispatchEvent(new Event('copy',{bubbles:true,cancelable:true}))),false)
+ await click('[data-work]')
+ await click('#new');await click('[data-slot=save]');await p.reload();await click('.resume-game')
+ await click('#step')
+ await click('#estate-open')
+ console.log(await p.locator('.estate-dialog header').innerText())
+ assert.match(await p.locator('.estate-dialog header').innerText(),/7\/12/)
+ await click('[data-close]')
+ await p.setViewportSize({width:390,height:844})
+ 
+ await click('#estate-open')
+ 
+ await click('.estate-sites [data-site=italiaN]')
+ await click('[data-value=keep]')
+ await click('[data-work]')
+ await click('#step')
+ await click('#estate-open')
+ assert.equal(await p.locator('.estate-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true)
+ console.log('estate ok')
+}

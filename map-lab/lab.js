@@ -1,4 +1,5 @@
 import {installGuides,scenarioGuides,territoryChoices,territoryLayers} from './territory-interaction.js';
+import {mountEstates} from '../estates-ui.js';
 import {isDeliveredReport,storedCorrespondentName} from '../person-knowledge.js?v=world-main-merge-1';
 import {sendAgreementProposal} from '../agreement-negotiations.js?v=world-main-merge-1';
 import {localStore as localStorage,sessionStore as sessionStorage} from '../safe-storage.js';
@@ -272,7 +273,7 @@ let activeArmy=null, activeBattle=null, activeFaction=null, activeInfo=null, pre
 let tradeMarkers=[];
 const marketSelection={origin:'',destination:'',commodity:'grain',quantity:1,contractInterval:3,contractDuration:12,saleOrigin:'',saleCommodity:'grain'};
 function refreshMarketMap(){renderHud();renderTradeMap()}
-function showMarkets(){currentMapMode='trade';document.querySelector('#map-mode').value='trade';updateControl();renderHud();activeInfo={type:'markets'};activeArmy=null;activeBattle=null;activeFaction=null;previewDestination='';clearReach();inspect(lang==='zh'?'市场与商队':'MARKETS & CARAVANS',lang==='zh'?'购买或出售实际库存，沿开放路线运输。':'Buy or sell measured goods over open routes.');renderMarketPanel({root:document.querySelector('#command-detail'),state,language:lang,selection:marketSelection,knownOwner:id=>reportedControl(state,state.player,id)?.owner,onOrder:refreshMarketMap,onSale:refreshMarketMap,onPolicy:refreshMarketMap,onContract:refreshMarketMap,onPerson:id=>characterUI.show(id)})}
+function showMarkets(){currentMapMode='trade';document.querySelector('#map-mode').value='trade';updateControl();renderHud();activeInfo={type:'markets'};activeArmy=null;activeBattle=null;activeFaction=null;previewDestination='';clearReach();inspect(lang==='zh'?'市场与商队':'MARKETS & CARAVANS',lang==='zh'?'购买或出售实际库存，沿开放路线运输。':'Buy or sell measured goods over open routes.');renderMarketPanel({root:document.querySelector('#command-detail'),state,language:lang,selection:marketSelection,knownOwner:id=>reportedControl(state,state.player,id)?.owner,onOrder:refreshMarketMap,onSale:refreshMarketMap,onPolicy:refreshMarketMap,onContract:refreshMarketMap,onPerson:id=>characterUI.show(id)});if(!state.defeat&&!localCampaignCity(state))mountEstates(state,lang,()=>setPlaying(false),showMarkets,document.querySelector('#command-detail'))}
 function renderTradeMap(){
  tradeMarkers.forEach(item=>item.remove());tradeMarkers=[];
  const visible=currentMapMode==='trade'&&map.getSource('trade-corridors');

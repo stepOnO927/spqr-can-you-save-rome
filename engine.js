@@ -1,3 +1,4 @@
+import {settleEstates} from './estates.js';
 import {leadFirst,distributeLosses} from './field-forces.js';
 import {validCouncilVisits} from './local-court-visits.js';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
@@ -1720,7 +1721,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   s.month++;if(s.month>12){s.month=1;s.year++}
   advanceAutomaticBorderPolicies(s);
   refreshReportConfidence(s);
-  advanceInventions(s);advanceCivilization(s);advanceOffices(s,{autoplayPlayer});economy(s);advanceAgreements(s);advanceMarkets(s);advanceCoalitions(s);advanceCommercialLeagues(s);advanceCulturalLeagues(s);advanceReligion(s);
+  advanceInventions(s);advanceCivilization(s);advanceOffices(s,{autoplayPlayer});economy(s);advanceAgreements(s);advanceMarkets(s);settleEstates(s,log);advanceCoalitions(s);advanceCommercialLeagues(s);advanceCulturalLeagues(s);advanceReligion(s);
   const playerCity=localCampaignCity(s);if(playerCity){playerCity.treasury=s.factions[s.player].treasury;playerCity.food=s.factions[s.player].food}
   if(imperiumOn(s))advanceFocuses(s,{autoplayPlayer,log,sendInquiry,reserveFor:frontierReserve});advanceReorganizations(s,{log});
   // Complete travel before contact. A delayed or paused legion cannot fight early.
