@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
+const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const root=resolve(import.meta.dirname,'..'),out=resolve(root,'outputs','coast-review');
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -9,14 +10,15 @@ try{
  for(const width of [1366,390]){
   const page=await browser.newPage({viewport:{width,height:width===390?844:768}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
-  await page.route('http://spqr.test/**',async route=>{
+  if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
    const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
    if(!file.startsWith(root+sep))return route.abort();
    const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'};
    try{await route.fulfill({status:200,contentType:mime[extname(file)]||'application/octet-stream',body:await readFile(file)})}catch{errors.push(pathname);await route.fulfill({status:404,body:'Missing'})}
   });
-  await page.goto('http://spqr.test/map-lab/');
+  await page.goto(new URL('/map-lab/',base).href);
   await page.locator('#start-free').click();
+  if(process.env.SPQR_ZH)await page.locator('#language').click();
   await page.locator('#map-initializing').waitFor({state:'detached',timeout:90000});
   for(const [mode,center,zoom] of process.env.SPQR_SUEZ?[['terrain',[32.35,30.84],8.1],['military',[32.5,30.23],8.1],['political',[31.1,30.8],5.7]]:[['political'],['terrain',[12.4,42.4],6.2],['military',[14.4,40.7],8.1],['political',[30.8,30.9],5.7]]){
    await page.locator('#map-mode').selectOption(mode,{force:true});
@@ -35,6 +37,19 @@ try{
      });
     });
     assert.equal(overlap,false,'compact settlement hides part of the Rome label');
+   }
+   if(!process.env.SPQR_SUEZ&&(mode==='terrain'||!center&&width===1366)){
+    const id=mode==='terrain'?'italiaN':'italiaS';
+    const result=await page.locator('.grand-site[data-site="'+id+'"]').evaluate(el=>{
+     const b=el.getBoundingClientRect();
+     const obstacles=[...document.querySelectorAll('.army .standard-pole,.army .counter-text,.army .standard-field,.selection,.rubicon-label')];
+     const overlap=obstacles.filter(o=>{
+      const r=o.getBoundingClientRect();
+      return r.width&&r.height&&b.left<r.right&&b.right>r.left&&b.top<r.bottom&&b.bottom>r.top;
+     }).map(o=>o.className);
+     return {overlap,named:b.width>18,hit:document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('.grand-site')===el};
+    });
+    assert.deepEqual(result,{overlap:[],named:true,hit:true},id+' at '+width+'px '+JSON.stringify(result));
    }
    const name=[process.env.SPQR_SUEZ?'isthmus':process.env.SPQR_REVIEW||'after',width,center?.[0]===30.8?'egypt':mode].join('-');
    await page.screenshot({path:resolve(out,name+'.png')});

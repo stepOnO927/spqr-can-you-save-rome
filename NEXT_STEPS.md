@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Atlas legibility.** [City labels and political edges](docs/atlas-control-and-isthmus.md#city-labels-and-political-edges) cover the opening orders panel, Rubicon standards and reduced tint feathering. Northern control cells still use approximate extents.
+
 - **Legacy city.** [Twelve projected landmark miniatures](legacy/ART_CREDITS.md#landmark-miniatures) and keyboard visibility at narrow widths. The full-city browser route opens each site and checks a profile round trip.
 
 - **Phase XIV research sites.** [Pre-research location checks, five historical notes and three ten-year comparisons](docs/research-sites.md). [Matched saves and 20-year recovery check](docs/construction-gap.md) show additional workshops in two forks. [Peacetime refits](docs/construction-gap.md#peacetime-naval-orders) now require a mission. [Post-patrol recall and four-year blockade comparisons](docs/construction-gap.md#returning-after-a-sea-threat) show that peaceful Senate savings widen the fiscal gap. Construction and wartime recovery remain open.

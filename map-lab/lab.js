@@ -2,7 +2,7 @@ import {placeSeaMarkers} from './sea-layout.js';
 import {bindEmergencyRelease} from '../budget-ui.js?v=20261215b';
 import {fundCivicRelief} from '../civic-relief.js';
 import {campaignDate as historicalCampaignDate} from '../campaign-calendar.js';
-import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261223a';
+import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261223k';
 import {renderLocalGovernor} from './local-governor-ui.js?v=20261213';
 import {renderSecurity} from './security-ui.js?v=20261213';
 import {renderOffices} from './offices-ui.js?v=20261213';
@@ -1042,35 +1042,49 @@ onCampaignReady(()=>{
    const besideArmy=nearArmy&&zoom>=8&&(element.classList.contains('major')||element.classList.contains('landmark'));
    element.classList.toggle('near-army',nearArmy&&!besideArmy);
    element.classList.toggle('beside-army',besideArmy);
-   element.classList.remove('near-site','name-west');
+   element.classList.remove('near-site','name-west','name-south');
    // Overview banners and major city names share a geographical anchor.
    const besideOverviewBanner=site.id==='egypt'&&zoom<4.8&&document.body.classList.contains('atlas-focus');
    const besideRomanBanner=['roma','cisalpine'].includes(site.id)&&zoom<4.8&&document.body.classList.contains('atlas-focus');
    if(typeof marker.setOffset==='function')marker.setOffset(besideArmy?[-element.offsetWidth-14,30]:besideOverviewBanner?[12,18]:besideRomanBanner?[22,0]:[0,0]);
   }
-  if(!state.grandMap||zoom<6.2)return;
+  if(!state.grandMap||zoom<4.8)return;
   const viewport=map.getContainer().getBoundingClientRect(),placed=[];
-  // Reveal names steadily as scale grows, then compact any remaining collisions.
+  const detailed=zoom>=6.2;
   const labelBudget=Math.max(6,Math.floor(6+(zoom-6.2)*15));
   const priority=entry=>entry.element.classList.contains('major')?0:entry.element.classList.contains('landmark')?1:2;
-  // A compact site still has a selectable dot. Keep major names clear of
-  // these anchors without moving the geographic point itself.
-  const anchors=siteMarkers.filter(e=>e.attached&&getComputedStyle(e.element).display!=='none').map(e=>({element:e.element,box:e.element.getBoundingClientRect()}));
-  for(const {element,attached} of [...siteMarkers].sort((a,b)=>priority(a)-priority(b))){
-   if(!attached||element.classList.contains('near-army')||getComputedStyle(element).display==='none')continue;
-   let box=element.getBoundingClientRect();
+  // Only rendered symbols obstruct names. Never query hidden units.
+  const obstacles=[...document.querySelectorAll('.army .standard-pole,.army .standard-field,.army .counter-text,.rubicon-label,.selection,.map-controls,.map-key,.file-transfer,.brief:not(.collapsed),.mast,.credits')]
+   .map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0);
+  const overlap=(box,other)=>box.left<other.right+4&&box.right+4>other.left&&box.top<other.bottom+4&&box.bottom+4>other.top;
+  const visible=siteMarkers.filter(e=>e.attached&&getComputedStyle(e.element).display!=='none')
+   .map(e=>({element:e.element,box:e.element.getBoundingClientRect()}));
+  for(const {element,box} of [...visible].sort((a,b)=>priority(a)-priority(b))){
    if(box.width<=18||box.right<=viewport.left||box.left>=viewport.right||box.bottom<=viewport.top||box.top>=viewport.bottom)continue;
-   if(element.classList.contains('major')&&!element.classList.contains('beside-army')){
-    const covered=(left,right)=>anchors.some(a=>a.element!==element&&a.box.left>left-6&&a.box.left<right+6&&a.box.top+a.box.height/2>box.top-6&&a.box.top+a.box.height/2<box.bottom+6);
-    if(box.left-box.width>viewport.left+8&&covered(box.left,box.right)&&!covered(box.left-box.width,box.left)){
-     element.classList.add('name-west');
-     box=element.getBoundingClientRect();
-    }
+   const major=element.classList.contains('major');
+   if(detailed&&placed.length>=labelBudget&&!major){element.classList.add('near-site');continue}
+   const clear=b=>b.left>=viewport.left+3&&b.right<=viewport.right-3&&b.top>=viewport.top&&b.bottom<=viewport.bottom&&
+    !obstacles.some(o=>overlap(b,o))&&!placed.some(o=>overlap(b,o))&&
+    !(major&&visible.some(a=>a.element!==element&&a.box.left>b.left-6&&a.box.left<b.right+6&&a.box.top+a.box.height/2>b.top-6&&a.box.top+a.box.height/2<b.bottom+6));
+   const fixed=element.classList.contains('beside-army');
+   const options=fixed?[[0,0]]:[[0,0],[-box.width,0],[0,24],[-box.width,24]];
+   let found=false;
+   for(const [dx,dy] of options){
+    const candidate={left:box.left+dx,right:box.right+dx,top:box.top+dy,bottom:box.bottom+dy};
+    if(!clear(candidate))continue;
+    element.classList.toggle('name-west',dx!==0);
+    element.classList.toggle('name-south',dy!==0);
+    placed.push(candidate);found=true;break;
    }
-   if((placed.length>=labelBudget&&!element.classList.contains('major'))||placed.some(other=>box.left<other.right+4&&box.right+4>other.left&&box.top<other.bottom+4&&box.bottom+4>other.top))element.classList.add('near-site');
-   else placed.push(box);
+   if(!found&&!fixed)element.classList.add('near-site');
   }
  };
+ const reviewLabels=()=>requestAnimationFrame(syncSiteCrowding);
+ if(typeof ResizeObserver!=='undefined'){
+  const panels=new ResizeObserver(reviewLabels);
+  for(const node of document.querySelectorAll('.selection,.map-key,.brief,.mast'))panels.observe(node);
+ }
+ map.on('moveend',reviewLabels);
  syncSiteMarkers();map.on('moveend',syncSiteMarkers);map.on('resize',syncSiteMarkers);map.on('zoomend',syncSiteCrowding);
 });
 function routeCasing(source){

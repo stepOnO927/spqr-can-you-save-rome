@@ -12,3 +12,13 @@ The [Suez Canal Authority](https://www.suezcanal.gov.eg/English/About/SuezCanal/
 - Run node tools/coast-review.mjs against the local preview at desktop and phone widths. Repeat with SPQR_SUEZ=1 for six views of the isthmus.
 - Run node tools/political-land-wash-browser-smoke.mjs for English desktop and Chinese phone. At 14° E, 40° N the sampled sea alpha stayed zero. Importing a changed owner at Rome changed the sampled tint and the stroke count from 192 to 204. Advance a month and check for errors.
 - Run node tools/hosted-political-smoke.mjs after deployment to check the live map layers and mode switching.
+
+## City labels and political edges
+
+At regional and closer scales the atlas checks the visible standards, Rubicon caption, command panel, legend and other controls before placing a settlement name. It can move the name west, put it below the anchor on a short leader, or retain a compact dot. Cities next to their own army at close scale keep the existing dedicated offset. The layout uses rendered objects only. No unit intelligence or geographical coordinates change.
+
+The old political tint combined two blurred coats at 21% and 22% opacity. A single 38.4% coat with 0.55 pixel smoothing now limits the fringe at control edges. The 2048 × 1024 land mask and control polygons are unchanged. The coarse extent of playable territory is still apparent north of Italy. This is a visual change, not an ancient shoreline reconstruction.
+
+- `node tools/coast-review.mjs` checks Brundisium against the desktop orders panel and Ariminum against the standard on desktop and mobile. Set SPQR_ZH=1 for Chinese and SPQR_PREVIEW_URL for a deployment. Both pins must remain named and hit-testable.
+- `node tools/site-standard-review.mjs` selects Ariminum and the Italian levies separately on Senate Standard in three modes and two languages.
+- `node tools/political-land-wash-browser-smoke.mjs` samples Rome before and after changing ownership, imports a save, verifies the open-water sample at 14° E, 40° N has zero tint and checks that terrain retains the frontier lines. This is a spot check, not an exhaustive audit of every coast.

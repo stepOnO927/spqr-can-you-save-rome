@@ -23,6 +23,8 @@ try{
   catch{await route.fulfill({status:404,body:'Not found'})}
  });
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.locator('#roman-faction').selectOption('senate');
+ await page.locator('#difficulty').selectOption('standard');
  await page.locator('#start-free').click();
  await page.locator('.maplibregl-canvas').waitFor();
  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !!map.getLayer('grand-control')},null,{timeout:30000});
@@ -33,6 +35,9 @@ try{
  const site=page.locator('.grand-site[data-site="italiaN"]');
  const flag=page.locator('.army[data-army="italy"]');
  const check=async()=>{
+  await site.waitFor({state:'visible',timeout:8000});
+  await flag.waitFor({state:'visible',timeout:8000});
+  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()&&document.querySelector('#map-charting').hidden});
   const positions=await page.evaluate(()=>{
    const city=document.querySelector('.grand-site[data-site="italiaN"]'),army=document.querySelector('.army[data-army="italy"]');
    const a=city.getBoundingClientRect(),b=army.getBoundingClientRect();

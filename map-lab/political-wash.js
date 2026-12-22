@@ -44,13 +44,11 @@ function paint(state){
  }
  context.clearRect(0,0,width,height);
  context.save();
- // A light feather on the game partitions keeps long, artificial straight
- // cuts out of the close map. The coast itself is masked after this pass.
- context.filter='blur(3.6px)';
- context.globalAlpha=.21;
- context.drawImage(field,0,0);
- context.filter='blur(0.6px)';
- context.globalAlpha=.22;
+ // Preserve the interior opacity of the two former coats (0.21 and
+ // 0.22). Limit antialiasing to a fraction of a mask pixel, so color
+ // does not spread several kilometres away from the control line.
+ context.filter='blur(0.55px)';
+ context.globalAlpha=.384;
  context.drawImage(field,0,0);
  context.restore();
  context.globalCompositeOperation='destination-in';

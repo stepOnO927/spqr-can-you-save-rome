@@ -254,3 +254,10 @@ body.grand-campaign.atlas-focus .grand-site:is(:hover,:focus-visible):before{con
 /* Mirror only the name plate. The diamond stays on the city coordinate. */
 .grand-campaign .grand-site.name-west:not(.near-site){translate:-100% 0;border-left-width:1px;border-right:4px solid var(--site-accent,#eac985);padding-inline:6px 8px}
 .grand-campaign .grand-site.name-west:not(.near-site):before{left:auto;right:-8px}
+
+/* Keep the diamond at its settlement when a standard occupies the label row. */
+.grand-campaign .grand-site.name-south{translate:0 24px}
+.grand-campaign .grand-site.name-south.name-west:not(.near-site){translate:-100% 24px}
+.grand-campaign .grand-site.name-south:before{top:-24px}
+.grand-campaign .grand-site.name-south:after{content:"";position:absolute;height:11px;top:-12px;left:-2px;border-left:1px solid #f8e4bc;box-shadow:1px 0 1px #382715;pointer-events:none}
+.grand-campaign .grand-site.name-south.name-west:after{left:auto;right:-2px}
