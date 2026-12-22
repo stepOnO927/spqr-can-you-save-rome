@@ -68,6 +68,42 @@ try{
   const learned=await snapshot();
   assert.ok(learned.development.parthia.knownMaterial.includes('craft-workshops'));
   console.log({lang,learned:learned.month});
+  // A wealthy but undefended court must pay for a supplied December levy.
+  const guard=newGrandGame('parthia');
+  guard.wars=[];
+  guard.month=11;
+  guard.factions.senate.treasury=600;
+  guard.armies=guard.armies.filter(a=>a.owner!=='senate');
+  await page.locator('#upload-save-file').setInputFiles({name:'peace.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(guard))});
+  await page.waitForFunction(()=>!document.querySelector('#upload-save-file').value);
+  await click('#advance');
+  const december=await snapshot(),units=december.armies.filter(a=>a.owner==='senate');
+  assert.equal(units.length,1);
+  assert.equal(units[0].men,3000);
+  await click('#load');
+  await click('#advance');
+  const january=await snapshot(),survivors=january.armies.filter(a=>a.owner==='senate');
+  assert.equal(survivors.length,1);
+  assert.equal(survivors[0].id,units[0].id);
+  assert.equal(survivors[0].men,3000);
+  assert.ok(survivors[0].operationalSupply>=.8);
+  console.log({lang,base:units[0].region,men:survivors[0].men});
+  const discharge=newGrandGame('caesar');
+  discharge.wars=[];
+  const cohort=discharge.armies.find(a=>a.owner==='caesar');
+  cohort.men=3001;
+  await page.locator('#upload-save-file').setInputFiles({name:'levies.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(discharge))});
+  await page.waitForFunction(()=>!document.querySelector('#upload-save-file').value);
+  await page.locator('[data-army="'+cohort.id+'"]').first().evaluate(element=>element.click());
+  await click('#release-levies');
+  const message=await page.locator('#release-feedback').innerText();
+  assert.match(message,/1,501.*1,500.*1,125/s);
+  assert.match(message,lang==='zh'?/征兵人力/:/return to manpower/);
+  await click('#release-feedback button');
+  const afterRelease=await snapshot();
+  assert.equal(afterRelease.armies.find(a=>a.id===cohort.id).men,1500);
+  assert.equal(afterRelease.factions.caesar.manpower,discharge.factions.caesar.manpower+1125);
+  console.log({lang,returned:1125});
   // Replay the same quiet harbor and a known piracy emergency in the same client.
   for(const pressure of [0,38]){
     const coast=newGrandGame('parthia');

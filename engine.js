@@ -228,14 +228,20 @@ export function trainArmy(s,armyId){
 
 // Retiring levies lowers ongoing pay but leaves a smaller field force. Most
 // men return to the levy pool; remobilizing still costs time, food and cash.
-export function releaseLevies(s,armyId,owner=s.player){
+export function levyReleaseQuote(s,armyId,owner=s.player){
  const unit=army(s,armyId),home=unit&&region(s,unit.region),f=s.factions[owner];
  if(!s.grandMap||!unit||unit.owner!==owner||!home||home.owner!==owner||!f||s.wars.some(w=>w.includes(owner))||unit.move||unit.siege||unit.reconPending||unit.trainingRemaining||unit.men<=1500)return {ok:false,reason:'unavailable'};
  const released=Math.min(3000,unit.men-1500);
- unit.men-=released;
- f.manpower+=Math.floor(released*.75);
+ return {ok:true,released,remaining:unit.men-released,returned:Math.floor(released*.75)};
+}
+export function releaseLevies(s,armyId,owner=s.player){
+ const quote=levyReleaseQuote(s,armyId,owner);
+ if(!quote.ok)return quote;
+ const {released}=quote,unit=army(s,armyId);
+ unit.men=quote.remaining;
+ s.factions[owner].manpower+=quote.returned;
  if(owner===s.player)log(s,`${released.toLocaleString('en-US')} men retired from ${unit.name[0]}; remobilization will require a new levy.`,`${released.toLocaleString('en-US')}名士兵从${unit.name[1]}退役；重新动员仍须征召。`);
- return {ok:true,released,remaining:unit.men};
+ return quote;
 }
 
 export function setTax(s,owner,level){
@@ -761,6 +767,23 @@ function shortestStep(s,start,goal,owner,unit){
   return null;
 }
 
+function peaceForceFloor(owned){
+  return Math.max(6000,Math.min(12000,owned.length*220));
+}
+
+// Review only friendly positions and public land control. A new levy must
+// have a local supply base, and a theater already defended can wait.
+function peacefulMusterSite(s,owner,owned){
+  const field=s.armies.filter(a=>a.owner===owner&&a.men>0);
+  if(field.reduce((n,a)=>n+a.men,0)>=peaceForceFloor(owned))return null;
+  const guarded=new Set(field.filter(a=>a.men>=1200).map(a=>region(s,a.region)?.macro));
+  const candidates=owned.filter(r=>(r.terrain==='urban'||r.port)&&r.loyalty>=55&&!guarded.has(r.macro)&&
+    !field.some(a=>a.region===r.id)&&armySupply(s,{owner,region:r.id})>=.8);
+  const score=r=>owned.filter(other=>other.macro===r.macro).length+
+    (r.terrain==='urban'?3:0)+adjacent(r.id,s).filter(e=>!e.sea&&region(s,e.to)?.owner!==owner).length;
+  return candidates.sort((a,b)=>score(b)-score(a))[0];
+}
+
 // A national army total can mask an empty war theater when neutral land or
 // water separates it from the court's other holdings. Inspect owned land
 // components; do not use concealed enemy troop counts to choose a frontier.
@@ -906,14 +929,21 @@ export function aiTurn(s,owner){
   if(owner==='caesar'&&f.treasury<24&&nationalBudget(s,owner).projectedNet<0)seizeAerarium(s,owner);
   if(owner!=='rebels'&&f.treasury<30&&nationalBudget(s,owner).projectedNet<0)collectWarContributions(s,owner);
   aiEmergencyRelease(s,owner);
-  if(s.grandMap&&owner!=='rebels'&&!s.wars.some(w=>w.includes(owner))&&f.treasury<80&&nationalBudget(s,owner).projectedNet<0){
-    const field=s.armies.filter(a=>a.owner===owner&&a.men>0),men=field.reduce((total,a)=>total+a.men,0);
-    const floor=Math.max(6000,Math.min(12000,owned.length*220));
-    const now=s.year*12+s.month;
-    const last=s.aiLevyReleaseDates?.[owner]??-Infinity;
-    if(men>floor+1500&&now-last>=3){
-      const candidate=field.filter(a=>!a.aiGarrisonRegion&&a.men>3000&&!a.move&&!a.siege&&!a.reconPending&&region(s,a.region)?.owner===owner).sort((a,b)=>b.men-a.men)[0];
-      if(candidate){const outcome=releaseLevies(s,candidate.id,owner);if(outcome.ok){s.aiLevyReleaseDates??={};s.aiLevyReleaseDates[owner]=now}}
+  const peaceful=s.grandMap&&owner!=='rebels'&&!s.wars.some(w=>w.includes(owner));
+  if(peaceful){
+    const now=s.year*12+s.month,last=s.aiLevyReleaseDates?.[owner]??-Infinity;
+    if(now-last>=3){
+      const field=s.armies.filter(a=>a.owner===owner&&a.men>0);
+      const eligible=field.filter(a=>!a.aiGarrisonRegion&&a.men>1500&&!a.move&&!a.siege&&!a.reconPending&&!a.trainingRemaining&&region(s,a.region)?.owner===owner).sort((a,b)=>b.men-a.men);
+      // Save part of a stranded levy before attrition destroys it. A unit
+      // with a functioning port or stocked local store is not isolated.
+      const stranded=eligible.find(a=>encircled(s,a)&&armySupply(s,a)<.5);
+      const surplus=field.reduce((n,a)=>n+a.men,0)>peaceForceFloor(owned)+1500;
+      const candidate=stranded||(surplus&&f.treasury<80&&nationalBudget(s,owner).projectedNet<0&&eligible.find(a=>a.men>3000));
+      if(candidate&&releaseLevies(s,candidate.id,owner).ok){
+        s.aiLevyReleaseDates??={};
+        s.aiLevyReleaseDates[owner]=now;
+      }
     }
   }
   const emergencyProvisionsUsed=owner!=='rebels'&&f.food<24&&nationalBudget(s,owner).foodNet<0&&collectEmergencyProvisions(s,owner).ok;
@@ -1206,6 +1236,11 @@ export function aiTurn(s,owner){
   const reportedThreat=Math.max(0,...s.wars.filter(w=>w.includes(owner)).map(w=>estimatedStrength(s,owner,w.find(id=>id!==owner))));
   const routineForceNeed=enemies.length>0&&fieldStrength<Math.max(6000,reportedThreat*1.25);
   const warBudget=nationalBudget(s,owner);
+  if(peaceful&&s.month===12&&!newlyRecruited.size&&f.treasury>=300&&f.manpower>=6000&&
+     f.food>=60&&warBudget.foodNet>=4&&warBudget.projectedNet>=6&&f.stability>=45){
+    const base=peacefulMusterSite(s,owner,owned);
+    if(base)recruitHere(base.id);
+  }
   const actionableReportedThreat=Math.max(0,...s.wars.filter(w=>w.includes(owner)).map(w=>{
     const enemy=w.find(id=>id!==owner);
     const latest=(s.knowledge?.[owner]?.[enemy]?.reports||[]).filter(report=>report.kind==='strength'&&Number.isFinite(report.value)&&intelligenceAge(s,report)!=null)

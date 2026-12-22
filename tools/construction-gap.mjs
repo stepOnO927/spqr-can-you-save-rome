@@ -10,14 +10,15 @@ assert.ok(Number.isInteger(duration)&&duration>(fork?48:0));
 const oldNavy=process.argv.includes('--old-navy');
 const beforeWatch=process.argv.includes('--before-watch');
 const beforeInvestment=process.argv.includes('--before-investment');
-if([baseline,oldNavy,beforeWatch,beforeInvestment].filter(Boolean).length>1)throw Error('Choose one historical version');
-if(baseline||oldNavy||beforeWatch||beforeInvestment){
+const beforeGuard=process.argv.includes('--before-guard');
+if([baseline,oldNavy,beforeWatch,beforeInvestment,beforeGuard].filter(Boolean).length>1)throw Error('Choose one historical version');
+if(baseline||oldNavy||beforeWatch||beforeInvestment||beforeGuard){
  if(baseline&&fork)throw Error('Choose either --baseline or --fork');
  mkdirSync('outputs',{recursive:true});
  // Keep old construction runs reproducible when naval policy changes.
  const sources=new Map();
- for(const file of baseline||beforeInvestment?['engine.js','naval.js']:['naval.js']){
-  const revision=beforeInvestment?'abb04ced':baseline?'5138a8f2':beforeWatch?'65aedefa':'bab37d6d';
+ for(const file of baseline||beforeInvestment||beforeGuard?['engine.js','naval.js']:['naval.js']){
+  const revision=beforeGuard?'079aa2a3':beforeInvestment?'abb04ced':baseline?'5138a8f2':beforeWatch?'65aedefa':'bab37d6d';
   const source=execFileSync('git',['show',revision+':'+file],{encoding:'utf8',maxBuffer:4*1024*1024});
   sources.set(new URL('../'+file,import.meta.url).href,source);
  }
@@ -40,7 +41,7 @@ for(const seed of (process.env.SPQR_SEEDS||'101,503,2027').split(',').map(Number
   for(const id of ['caesar','senate']){
    const d=s.development[id],b=nationalBudget(s,id),f=s.factions[id],sites=s.regions.filter(r=>r.owner===id);
    const checks=sites.map(r=>constructionCheck(s,id,r.id,'workshop'));
-   const row={seed,id,month,war:s.wars.some(w=>w.includes(id)),sites:sites.length,cash:f.treasury,net:b.projectedNet,tax:b.tax,army:b.armyUpkeep,navy:b.navyUpkeep,stability:f.stability,food:f.food,foodNet:b.foodNet,
+   const row={seed,id,month,men:s.armies.filter(a=>a.owner===id).reduce((total,a)=>total+a.men,0),enemies:s.wars.filter(w=>w.includes(id)).flat().filter(k=>k!==id),war:s.wars.some(w=>w.includes(id)),sites:sites.length,cash:f.treasury,net:b.projectedNet,tax:b.tax,army:b.armyUpkeep,navy:b.navyUpkeep,stability:f.stability,food:f.food,foodNet:b.foodNet,
     fleet:s.naval.fleets.filter(x=>x.owner===id&&Object.keys(x.ships).some(k=>k!=='merchant'&&x.ships[k])).map(x=>[x.id,x.port,x.zone,x.reserve,x.mobilizing,x.order?.kind,x.order?.targetPort,x.hull]),
     buildings:sites.reduce((n,r)=>n+r.buildings.length,0),workshops:b.workshopCount,
     timber:d.materials.timber,stone:d.materials.stone,metal:d.materials.metal,
