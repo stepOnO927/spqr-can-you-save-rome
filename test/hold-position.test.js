@@ -59,3 +59,26 @@ test('shared defense records individual preparation and old battle reports remai
  delete b.defender.preparationPercent;
  assert.doesNotMatch(afterActionHtml(b,'senate','en'),/Defense bonuses by formation/);
 });
+
+test('a fresh capture cannot be stripped by a supporting march in either command order',()=>{
+ for(const men of [4000,8500])for(const source of ['siege','battle'])for(const age of [0,1]){
+  const s=newGrandGame('parthia'),unit=army(s,'viii');
+  s.month=2;s.factions.caesar.manpower=0;unit.region='t005';unit.men=men;
+  const date={year:s.year,month:s.month-age};
+  if(source==='siege')unit.lastSiegeCapture={...date,regionId:unit.region};
+  else (s.battles??=[]).unshift({...date,attacker:{owner:'caesar'},defender:{owner:'senate'},attackerWins:true,region:unit.region});
+  const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+  aiTurn(loaded,'caesar');
+  const guard=army(loaded,'viii'),lead=army(loaded,'xiii');
+  assert.equal(lead.move?.to,'italiaN');
+  if(age===0){
+   assert.ok(!guard.move);
+   assert.equal(guard.stance,'hold');
+   assert.equal(guard.prepared,0);
+   assert.ok(!lead.coordinated);
+  }else{
+   assert.equal(guard.move?.to,'italiaN');
+   assert.ok(guard.coordinated&&lead.coordinated);
+  }
+ }
+});

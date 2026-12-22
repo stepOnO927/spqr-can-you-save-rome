@@ -3,11 +3,15 @@ const seeds=(process.env.SPQR_SEEDS||'29,503,2027,211,101,8191').split(',').map(
 const turns=Number(process.env.SPQR_MONTHS||60);
 for(const seed of seeds){
  let s=newGrandGame('parthia');s.seed=seed;
- let war=0,firstLoss=null,firstRome=null,debts=0;
+ let conclusion=null,war=0,firstLoss=null,firstRome=null,debts=0;
  const snapshots=[],rallies=[];
  for(let turn=1;turn<=turns;turn++){
   tick(s);
   if(turn%12===0)s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  if(!conclusion&&s.civilWarOutcome){
+   const {kind,winner,basis}=s.civilWarOutcome;
+   conclusion={turn,kind,winner,basis};
+  }
   const owner=id=>s.regions.find(r=>r.id===id).owner;
   if(s.wars.some(w=>w.includes('caesar')&&w.includes('senate')))war++;
   if(owner('cisalpine')!=='caesar')firstLoss??=turn;
@@ -19,5 +23,5 @@ for(const seed of seeds){
    snapshots.push({turn,rome:owner('roma'),north:owner('cisalpine'),caesar:court('caesar'),senate:court('senate')});
   }
  }
- console.log(JSON.stringify({seed,war,firstLoss,firstRome,debts,rallies,snapshots}));
+ console.log(JSON.stringify({seed,war,conclusion,atWar:s.wars.some(w=>w.includes("senate")&&w.includes("caesar")),firstLoss,firstRome,debts,rallies,snapshots}));
 }

@@ -25,7 +25,12 @@ try{
   });
   await page.addInitScript(language=>localStorage.setItem('spqr-lang',language),lang);
   const s=process.env.SPQR_BLOCKADE_PAIR?blockadeOpening(29,true):newGrandGame('senate');
-  if(process.env.SPQR_FOG){
+  if(process.env.SPQR_CAPTURE){
+   const guard=s.armies.find(a=>a.id==='viii');
+   guard.region='t005';guard.men=4000;guard.siege={region:'t005',remaining:1};
+   s.regions.find(r=>r.id==='t005').owner='senate';
+   s.factions.caesar.manpower=0;
+  }else if(process.env.SPQR_FOG){
    const scout=s.naval.fleets.find(f=>f.id==='senate-adriatic');
    scout.ships={light:3};scout.sailors=240;
    s.naval.fleets.find(f=>f.id==='caesar-adriatic').port=null;
@@ -56,6 +61,26 @@ try{
   await page.locator('#upload-save-file').setInputFiles({name:'guard.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(process.env.SPQR_RALLY?opening:s))});
   await page.locator('#start-overlay').waitFor({state:'hidden'});
   const click=sel=>page.locator(sel).evaluate(el=>el.click());
+  if(process.env.SPQR_CAPTURE){
+   const inspect=async()=>{
+    await click('#advance');await click('#save');
+    return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));
+   };
+   const first=await inspect(),guard=first.armies.find(a=>a.id==='viii');
+   assert.equal(first.regions.find(r=>r.id==='t005').owner,'caesar');
+   assert.equal(guard.lastSiegeCapture.regionId,'t005');
+   assert.equal(guard.stance,'hold');assert.ok(!guard.move);
+   assert.equal(guard.prepared,0);
+   const lead=first.armies.find(a=>a.id==='xiii');
+   assert.equal(lead.move.to,'italiaN');assert.ok(!lead.coordinated);
+   await click('#load');
+   const next=await inspect();
+   assert.equal(next.armies.find(a=>a.id==='viii').move?.to,'italiaN');
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log({lang,width,capture:guard.region,held:true,marchAfterReload:true});
+   await page.close();
+   continue;
+  }
   if(process.env.SPQR_BLOCKADE_PAIR){
    for(let month=1;month<=3;month++){
     await click('#advance');
@@ -161,7 +186,7 @@ try{
   await click('#save');
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));
   const retreated=saved.armies.find(a=>a.id==='italy');
-  assert.notEqual(retreated.region,guards.region);
+  assert.notEqual(retreated.region,s.armies.find(a=>a.id==='italy').region);
   assert.equal(retreated.prepared,0);
   assert.deepEqual(saved.battles[0].defender.preparationPercent,[18]);
   await click('#load');

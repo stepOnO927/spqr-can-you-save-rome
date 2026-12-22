@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Capture-month defense.** [Garrison orders and five-year comparisons](docs/capture-hold.md) cover supporting armies, three military victories, two settlements and one ongoing war. Long-run Roman balance remains open.
+
 - **Land reconnaissance.** [Contradictory estimates](docs/disputed-land-reports.md) now inform AI recruitment and march decisions. All six five-year trials ended with the Senate holding Rome and Cisalpine Gaul. Long-term balance remains open.
 
 - **Harbor defense.** [Five-year single and split blockade trials](docs/paired-blockade.md) compare three naval rulesets. The harbor no longer detects distant orders. Holding the fleet back increased debt in seed 29.

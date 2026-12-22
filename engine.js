@@ -1362,10 +1362,10 @@ export function aiTurn(s,owner){
   // A smaller command can lose its field army while remaining below the
   // peacetime cash threshold. Replace losses at the ordinary player cost;
   // political control and its own current force are enough to judge pressure.
+  const warBudget=nationalBudget(s,owner);
   const stretched=s.grandMap&&outnumbered&&enemies.length>0&&fieldStrength<Math.max(6000,owned.length*350);
   const reportedThreat=Math.max(0,...s.wars.filter(w=>w.includes(owner)).map(w=>estimatedStrength(s,owner,w.find(id=>id!==owner))));
   const routineForceNeed=enemies.length>0&&fieldStrength<Math.max(6000,reportedThreat*1.25);
-  const warBudget=nationalBudget(s,owner);
   if(peaceful&&s.month===12&&!newlyRecruited.size&&f.treasury>=300&&f.manpower>=6000&&
      f.food>=60&&warBudget.foodNet>=4&&warBudget.projectedNet>=6&&f.stability>=45){
     const base=peacefulMusterSite(s,owner,owned);
@@ -1414,6 +1414,8 @@ export function aiTurn(s,owner){
     const unit=reportedFrontReserve(s,owner);
     if(unit)requestReinforcements(s,unit.id,owner);
   }
+  // Check before assigning relief or support, even if this unit has not acted yet.
+  const consolidating=a=>s.grandMap&&((s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&b.attacker?.owner===owner&&b.attackerWins&&b.region===a.region)||(a.lastSiegeCapture?.regionId===a.region&&a.lastSiegeCapture.year===s.year&&a.lastSiegeCapture.month===s.month));
   // Holding a political center matters after territorial parity, too. A
   // successful advance must not disable its own garrison decision.
   const strategicCity=s.grandMap&&['caesar','senate'].includes(owner)?region(s,owner==='caesar'?'roma':'cisalpine'):null;
@@ -1421,7 +1423,7 @@ export function aiTurn(s,owner){
     const defenders=s.armies.filter(a=>a.owner===owner&&a.region===strategicCity.id&&a.men>0&&!a.move);
     if(defenders.length===1&&defenders[0].men>=3000&&defenders[0].aiGarrisonRegion!==strategicCity.id){
       if(!recruitHere(strategicCity.id,true)){
-        const relief=s.armies.filter(a=>a.owner===owner&&a.id!==defenders[0].id&&a.men>=1500&&!a.move&&!a.siege&&!a.reconPending&&!newlyRecruited.has(a.id)&&!a.aiGarrisonRegion).map(a=>({unit:a,route:grandRoute(s,a,strategicCity.id,isWar)})).filter(x=>x.route?.months<=3&&x.route.path.every(step=>!step.sea&&region(s,step.id)?.owner===owner)).sort((a,b)=>a.route.months-b.route.months||b.unit.men-a.unit.men)[0];
+        const relief=s.armies.filter(a=>a.owner===owner&&a.id!==defenders[0].id&&!consolidating(a)&&a.men>=1500&&!a.move&&!a.siege&&!a.reconPending&&!newlyRecruited.has(a.id)&&!a.aiGarrisonRegion).map(a=>({unit:a,route:grandRoute(s,a,strategicCity.id,isWar)})).filter(x=>x.route?.months<=3&&x.route.path.every(step=>!step.sea&&region(s,step.id)?.owner===owner)).sort((a,b)=>a.route.months-b.route.months||b.unit.men-a.unit.men)[0];
         if(relief&&moveArmy(s,relief.unit.id,strategicCity.id).ok)relief.unit.aiGarrisonRegion=strategicCity.id;
       }
     }
@@ -1444,8 +1446,7 @@ export function aiTurn(s,owner){
       }
       delete a.aiRally;
     }
-    const justCaptured=s.grandMap&&((s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&b.attacker.owner===owner&&b.attackerWins&&b.region===a.region)||(a.lastSiegeCapture?.regionId===a.region&&a.lastSiegeCapture.year===s.year&&a.lastSiegeCapture.month===s.month));
-    if(justCaptured){
+    if(consolidating(a)){
       orderHold(a);continue;
     }
     if(s.grandMap&&a.aiGarrisonRegion===a.region&&region(s,a.region)?.owner===owner&&s.wars.some(w=>w.includes(owner))&&armySupply(s,a)>=.45){
@@ -1501,7 +1502,7 @@ export function aiTurn(s,owner){
       const defenders=report?.min!=null&&report.age<=5?Math.round((report.min+report.max)/2):willingToRisk(report,a.men)?a.men:prior;
       const leadPlan=s.grandMap&&destination.owner!==owner?previewMarch(s,a.id,step):null;
       const support=leadPlan?.ok&&leadPlan.path?.length===1&&!leadPlan.path[0].sea?available.find(other=>{
-        if(other.id===a.id||other.aiRally||reservedSupport.has(other.id)||other.move||other.men<=1200||other.aiGarrisonRegion===other.region||protectedJunctions.has(other.region)||armySupply(s,other)<.5)return false;
+        if(other.id===a.id||consolidating(other)||other.aiRally||reservedSupport.has(other.id)||other.move||other.men<=1200||other.aiGarrisonRegion===other.region||protectedJunctions.has(other.region)||armySupply(s,other)<.5)return false;
         const plan=previewMarch(s,other.id,step);
         return plan.ok&&plan.path?.length===1&&!plan.path[0].sea&&plan.months===leadPlan.months;
       }):null;
