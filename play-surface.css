@@ -1,0 +1,4 @@
+/* Keep pointer gestures on the game. Forms and save codes stay editable. */
+html,body,body *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none}
+body :is(input,textarea,[contenteditable]:not([contenteditable="false"]),[contenteditable="true"] *,[data-copyable],[data-copyable] *){-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default}
+img,svg{-webkit-user-drag:none}

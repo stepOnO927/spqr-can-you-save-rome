@@ -1,3 +1,4 @@
+import {mountEstates} from './estates-ui.js';
 import {hanCamera,hanSeat} from './han-front.js';
 import {titleScreen,mountCourts,serviceRecord,honours} from './forum.js?v=dusk2';
 import {fieldControls,organize,battleReview,lastBattleButton} from './field-ui.js';
@@ -484,12 +485,15 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
   if(setupOpen){const panel=document.querySelector('.setup-panel'),restored=setupFocusId&&document.getElementById(setupFocusId);(restored&&panel?.contains(restored)?restored:panel)?.focus({preventScroll:true})}
   const leaderName=(state.world?.leadership?.[state.player]||[]).map(id=>n(CHARACTER_CATALOG[id]?.name)).filter(Boolean).join(lang==='zh'?'、':', ');
   renderExperienceUi(state,{lang,date:date(),factionName:labelFaction(state.player),leaderName,selectedArmy,navigate:navigateExperience,render,flash,pause:pauseForDialog});
+  if(!setupOpen&&!ordering&&!mailOpen&&tab==='map'&&!state.defeat&&!localCampaignCity(state)){
+    mountEstates(state,lang,pauseForDialog,()=>{if(innerWidth<=1100)panelOpen=false;render()});
+  }
   playEntrances({panelKey:tab,toastKey:toast});
 }
 
 function stop(){playing=false;if(timer){clearInterval(timer);timer=null}}
 function pauseForDialog(){if(!playing)return;stop();const play=document.querySelector('#play');if(play)play.textContent=t('play')}
-function blockingDialogOpen(){return !!document.querySelector(".campaign-dialog[open],.audience[open]")||setupOpen||mailOpen||!!document.querySelector('.experience-backdrop,#save-transfer-dialog[open]')}
+function blockingDialogOpen(){return !!document.querySelector(".estate-dialog[open],.campaign-dialog[open],.audience[open]")||setupOpen||mailOpen||!!document.querySelector('.experience-backdrop,#save-transfer-dialog[open]')}
 document.addEventListener('click',event=>{if(event.target.closest?.('#save-transfer-open'))pauseForDialog()},true);
 function closeEmbeddedPanel(section=''){
  try{stop();stageHandoff(sessionStorage,state,'atlas');window.parent.postMessage({type:'spqr:panel-return',section,language:lang},location.origin)}
