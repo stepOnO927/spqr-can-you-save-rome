@@ -12,7 +12,7 @@ import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,initializeDevelopment,a
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
 import {advanceRecon,assessment,sendScouts,probePositions,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261223u';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
-import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
+import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261213a';
 import {initializeNaval,advanceNaval,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261224c';
@@ -785,12 +785,17 @@ function peaceForceFloor(owned){
 
 // Review only friendly positions and public land control. A new levy must
 // have a local supply base, and a theater already defended can wait.
-function peacefulMusterSite(s,owner,owned){
+function peacefulMusterSite(s,owner,owned,mode='general'){
+  const prepare=mode==='prepare';
   const field=s.armies.filter(a=>a.owner===owner&&a.men>0);
   if(field.reduce((n,a)=>n+a.men,0)>=peaceForceFloor(owned))return null;
   const guarded=new Set(field.filter(a=>a.men>=1200).map(a=>region(s,a.region)?.macro));
+  const established=prepare?supplyNetwork(s,owner,true):null;
   const candidates=owned.filter(r=>(r.terrain==='urban'||r.port)&&r.loyalty>=55&&!guarded.has(r.macro)&&
-    !field.some(a=>a.region===r.id)&&armySupply(s,{owner,region:r.id})>=.8);
+    !field.some(a=>a.region===r.id)&&
+    (mode!=='guard'||r.port&&r.grainReserve>0&&r.buildings.some(id=>id==='granary'||id==='supply-depot'))&&
+    (prepare?r.port&&!established.has(r.id)&&armySupply(s,{owner,region:r.id})>=.68&&
+      constructionCheck(s,owner,r.id,'granary').ok:armySupply(s,{owner,region:r.id})>=.8));
   const score=r=>owned.filter(other=>other.macro===r.macro).length+
     (r.terrain==='urban'?3:0)+adjacent(r.id,s).filter(e=>!e.sea&&region(s,e.to)?.owner!==owner).length;
   return candidates.sort((a,b)=>score(b)-score(a))[0];
@@ -996,6 +1001,16 @@ export function aiTurn(s,owner){
       }
     }
   }
+  // Protect a stocked port before discretionary December purchases. Budget
+  // for one levy, two further levy costs and a year of rounded upkeep.
+  if(peaceful&&s.month===12&&!newlyRecruited.size&&f.treasury>=24+48+36&&
+     f.food>=60&&f.manpower>=6000&&f.stability>=45){
+    const guardBudget=nationalBudget(s,owner);
+    if(guardBudget.foodNet>=4&&guardBudget.projectedNet>=6){
+      const base=peacefulMusterSite(s,owner,owned,'guard');
+      if(base)recruitHere(base.id);
+    }
+  }
   const emergencyProvisionsUsed=owner!=='rebels'&&f.food<24&&nationalBudget(s,owner).foodNet<0&&collectEmergencyProvisions(s,owner).ok;
   const civilianReserve=outnumbered?24+3*Math.max(0,-nationalBudget(s,owner).projectedNet):0;
   const reconFoodReserve=outnumbered?9+3*Math.max(0,-nationalBudget(s,owner).foodNet):0;
@@ -1194,7 +1209,17 @@ export function aiTurn(s,owner){
     const foodProject=foodProjects.find(project=>f.treasury>=project.check.cost+(atWar?Math.max(24,6*Math.max(0,-budget.projectedNet)):12));
     const workshop=!atWar&&(budget.projectedNet<=1||workshopGap)&&workshopSlots<WORKSHOP_FULL_RETURN_LIMIT&&d.knownMaterial.includes('craft-workshops')&&f.treasury>=42
       ?owned.map(site=>({site,check:constructionCheck(s,owner,site.id,'workshop')})).find(project=>project.check.ok&&f.treasury>=project.check.cost+workshopReserve):null;
+    // A full national stockpile does not supply a remote coastal theater.
+    // Buy one local store only when the normal December muster lacks a base.
+    let store=null;
+    if(peaceful&&f.stability>=45&&f.food>=60&&f.manpower>=6000&&f.treasury>=66&&
+       budget.projectedNet>=7&&budget.foodNet>=4&&d.knownMaterial.includes('grain-storage')&&
+       !owned.some(r=>r.construction?.buildingId==='granary'||r.construction?.buildingId==='supply-depot')&&
+       !peacefulMusterSite(s,owner,owned)){
+      store=peacefulMusterSite(s,owner,owned,'prepare');
+    }
     if(foodProject)startConstruction(s,owner,foodProject.site.id,foodProject.b.id);
+    else if(store)startConstruction(s,owner,store.id,'granary');
     else if(workshop)startConstruction(s,owner,workshop.site.id,'workshop');
     else if(!foodProjects.length&&!(foodPressure&&['water-control','grain-processing'].includes(d.research?.id))&&f.treasury>120+infrastructureReserve){
       for(const kind of ['stone','timber','metal'])if(d.materials[kind]<5)purchaseMaterials(s,owner,kind,5);

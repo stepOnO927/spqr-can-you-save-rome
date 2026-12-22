@@ -1,5 +1,5 @@
 // Use the ordinary Roman AI budgets and orders. The observer gives no orders.
-import {newGrandGame,tick,upgradeSave,nationalBudget} from '../engine.js';
+import {newGrandGame,tick,upgradeSave,nationalBudget,armySupply} from '../engine.js';
 const seeds=(process.env.SPQR_SEEDS||'29,503,2027').split(',').map(Number);
 for(const seed of seeds){
  let s=newGrandGame('parthia');s.seed=seed;
@@ -17,7 +17,8 @@ for(const seed of seeds){
   if(i%60===0){
    const stats=id=>{
     const owned=s.regions.filter(r=>r.owner===id),b=nationalBudget(s,id);
-    return {cash:s.factions[id].treasury,net:b.projectedNet,tax:b.tax,army:b.armyUpkeep,navy:b.navyUpkeep,sites:owned.length,buildings:owned.flatMap(r=>r.buildings).length,stability:s.factions[id].stability,men:s.armies.filter(a=>a.owner===id).reduce((n,a)=>n+a.men,0)};
+    const stores=owned.filter(r=>r.port&&r.grainReserve>0).map(r=>({site:r.id,stock:r.grainReserve,supply:armySupply(s,{owner:id,region:r.id}),guard:s.armies.filter(a=>a.region===r.id&&a.owner===id&&!a.move).reduce((n,a)=>n+a.men,0)}));
+    return {stores,cash:s.factions[id].treasury,net:b.projectedNet,tax:b.tax,army:b.armyUpkeep,navy:b.navyUpkeep,sites:owned.length,buildings:owned.flatMap(r=>r.buildings).length,stability:s.factions[id].stability,men:s.armies.filter(a=>a.owner===id).reduce((n,a)=>n+a.men,0)};
    };
    history.push({month:i,reserveMonths,caesar:stats('caesar'),senate:stats('senate'),trough,debt});
   }

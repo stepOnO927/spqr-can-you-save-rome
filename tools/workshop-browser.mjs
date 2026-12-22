@@ -41,6 +41,31 @@ try{
     await click('#save');
     return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-'+document.querySelector('#save-slot').value)));
   };
+  if(process.env.SPQR_PORT_GUARD){
+   const s=newGrandGame('senate');
+   s.month=4;s.wars=[];
+   s.armies=s.armies.filter(a=>a.owner!=='caesar');
+   s.naval.fleets=s.naval.fleets.filter(f=>f.owner!=='caesar');
+   for(const r of s.regions)if(r.owner==='caesar'&&r.macro==='cisalpine')r.owner='senate';
+   for(const r of s.regions.filter(r=>r.owner==='caesar').slice(0,3))r.buildings.push('workshop');
+   Object.assign(s.factions.caesar,{treasury:155,food:120,manpower:12000});
+
+   await page.locator('#upload-save-file').setInputFiles({name:'guard.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s))});
+   await page.waitForFunction(()=>document.querySelector('#turn-date').textContent.match(/4\/49|4月/));
+   await click('#advance');
+   const first=await snapshot(),site=state=>state.regions.find(r=>r.id==='t040');
+   assert.equal(site(first).construction?.buildingId,'granary');
+   await click('#load');
+   for(let i=0;i<7;i++)await click('#advance');
+   const result=await snapshot();
+   assert.equal(result.month,12);
+   assert.equal(site(result).grainReserve,10);
+   assert.ok(result.armies.some(a=>a.owner==='caesar'&&a.region==='t040'&&a.men===3000));
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log({lang,width,month:result.month,stock:site(result).grainReserve,men:3000});
+   await page.close();
+   continue;
+  }
   await click('#advance');
   const first=await snapshot();
   const site=first.regions.find(r=>r.owner==='parthia'&&r.construction?.buildingId==='workshop');
