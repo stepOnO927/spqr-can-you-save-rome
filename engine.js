@@ -518,7 +518,7 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   // either lead unit is already committed to that crossing and fights in the
   // same encounter; resolving only the two lead units stranded their peers.
   const marchingColumn=(lead,opponent)=>[lead,...s.armies.filter(unit=>unit!==lead&&unit.owner===lead.owner&&unit.region===lead.region&&unit.men>0&&contactFraction(unit,opponent)!=null)];
-  const attackers=meeting?marchingColumn(attacker,defender):attacker.move?.to!==target.id?[attacker]:[attacker,...s.armies.filter(unit=>unit!==attacker&&unit.owner===attacker.owner&&unit.men>0&&unit.move?.to===target.id&&unit.move.remaining<=1&&(!unit.move.transportFleetId||unit.move.transportReady))];
+  const attackers=meeting?marchingColumn(attacker,defender):attacker.move?.to!==target.id?[attacker]:[attacker,...s.armies.filter(unit=>unit!==attacker&&unit.owner===attacker.owner&&unit.men>0&&unit.move?.to===target.id&&(options.dueMoves?options.dueMoves.has(unit.move):unit.move.remaining<=1)&&(!unit.move.transportFleetId||unit.move.transportReady))];
   const defenders=meeting?marchingColumn(defender,attacker):[defender,...s.armies.filter(unit=>unit!==attacker&&unit!==defender&&unit.owner===defender.owner&&unit.region===target.id&&unit.men>0&&!unit.move)];
   const attackingMen=attackers.reduce((sum,unit)=>sum+unit.men,0);
   const defendingMen=defenders.reduce((sum,unit)=>sum+unit.men,0);
@@ -597,13 +597,13 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   return attackerWins;
 }
 
-function arrive(s,a){
+function arrive(s,a,dueMoves){
   if(a.move.transportFleetId&&!a.move.transportReady){a.move.remaining=0;return}
   const target=region(s,a.move.to);
   const remainingPath=a.move.path||[];
   if(target.owner!==a.owner&&!isWar(s,a.owner,target.owner)){finishArmyTransport(s,a);a.move=null;a.attackIntel=null;return}
   const enemy=s.armies.find(other=>other.id!==a.id&&other.region===target.id&&other.owner!==a.owner&&isWar(s,a.owner,other.owner)&&!other.move);
-  if(enemy){resolveBattle(s,a,enemy,target);return}
+  if(enemy){resolveBattle(s,a,enemy,target,{dueMoves});return}
   if(target.owner!==a.owner&&a.men<500){finishArmyTransport(s,a);a.move=null;a.attackIntel=null;if(a.owner===s.player)log(s,`${a.name[0]} lacks the force to occupy ${target.name[0]}.`,`${a.name[1]}兵力不足，无法占领${target.name[1]}。`);return}
   const siegeReduction=localBuildingEffects(region(s,a.region)).siegeReduction||0;
   const from=a.region,movement=a.move;a.region=target.id;a.move=null;a.coordinated=false;a.attackIntel=null;recordMovement(s,a,from);
@@ -1576,6 +1576,43 @@ export function aiTurn(s,owner){
   }
 }
 
+function arrivalSchedule(s){
+  // Freeze this month's arrivals before decrementing any travel clocks.
+  // A longer march or a newly started second leg cannot join an assault yet.
+  const dueMoves=new Set(s.armies.map(a=>a.move).filter(m=>m&&m.remaining<=1&&(!m.transportFleetId||m.transportReady)));
+  const arrivals=new Map();
+  for(const unit of s.armies){
+    const m=unit.move;
+    if(!dueMoves.has(m))continue;
+    if(!arrivals.has(m.to))arrivals.set(m.to,[]);
+    arrivals.get(m.to).push(unit);
+  }
+  const schedule=new Set();
+  for(const unit of s.armies){
+    const group=dueMoves.has(unit.move)&&arrivals.get(unit.move.to);
+    if(!group||group.length<2||group.some(a=>a.move.sea)||!group.some(other=>isWar(s,unit.owner,other.owner))){
+      schedule.add(unit);continue;
+    }
+    const target=region(s,unit.move.to);
+    // Relief joins an existing defense. At an open, empty destination,
+    // compare route distance per travel month to break simultaneous arrivals.
+    // Keep formations together so an intervening enemy cannot split a column.
+    const defended=target.fort>0||s.armies.some(a=>a.region===target.id&&!a.move&&a.men>0);
+    const rank=a=>{
+      if(a.owner===target.owner&&defended)return -1;
+      const road=adjacent(a.region,s).find(e=>e.to===target.id&&!e.sea);
+      return (road?.distance||0)/(1+(a.move.elapsed||0));
+    };
+    const ranks=new Map(group.map(a=>[a,rank(a)]));
+    group.sort((a,b)=>ranks.get(a)-ranks.get(b)||Number(b.owner===target.owner)-Number(a.owner===target.owner)||(a.id<b.id?-1:a.id>b.id?1:0));
+    for(const owner of new Set(group.map(a=>a.owner))){
+      for(const a of group)if(a.owner===owner)schedule.add(a);
+    }
+    arrivals.delete(target.id);
+  }
+  return {schedule,dueMoves};
+}
+
 export function tick(s){
   if(initializeAchievements(s).finalized)return s;
   initializeWorld(s);initializeDevelopment(s);initializeFigures(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
@@ -1595,10 +1632,10 @@ export function tick(s){
     intercepted.add(a.id);intercepted.add(b.id);
     resolveBattle(s,a,b,region(s,b.region),{meeting:true,from:a.region});
   }
-  // Travel and sieges resolve before new AI orders.
-  for(const a of [...s.armies]){
+  const {schedule,dueMoves}=arrivalSchedule(s);
+  for(const a of schedule){
     if(!s.armies.includes(a))continue;
-    if(a.move){a.move.remaining--;if(a.move.remaining<=0)arrive(s,a);else if(!a.move.sea)a.move.elapsed=(a.move.elapsed||0)+1}
+    if(a.move){a.move.remaining--;if(a.move.remaining<=0)arrive(s,a,dueMoves);else if(!a.move.sea)a.move.elapsed=(a.move.elapsed||0)+1}
     else if(a.siege){const siegeRegion=region(s,a.siege.region);if(!siegeRegion||a.region!==siegeRegion.id||a.men<500||!isWar(s,a.owner,siegeRegion.owner)){a.siege=null;continue}a.siege.remaining--;if(a.siege.remaining<=0){const r=siegeRegion,previousOwner=r.owner,witnessed=a.owner===s.player||r.owner===s.player;r.owner=a.owner;r.loyalty=36;a.siege=null;a.lastSiegeCapture={regionId:r.id,year:s.year,month:s.month};recordSiege(s,r,a,'completed');recordControl(s,r,previousOwner,'siege',{armyId:a.id,attacker:a.owner});if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}}
   }
   rebellion(s);

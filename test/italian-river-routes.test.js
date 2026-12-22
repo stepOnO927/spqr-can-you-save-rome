@@ -75,7 +75,10 @@ test('an unbridged crossing lets a counter-march intercept only the legion using
  assert.equal(road.defender.men,5200);
  const arrival=restored.battles.find(b=>!b.meeting&&b.region==='t014'&&b.attacker.owner==='caesar');
  assert.equal(arrival.attacker.men,5400);
- assert.equal(arrival.defender.men,5200-road.lossD);
+ // Pompey reaches the defended position this month. The levy has already
+ // fought on the road, so only its survivors join the relief force.
+ assert.deepEqual(Object.fromEntries(arrival.defender.formations.map(f=>[f.id,f.men])),{italy:5200-road.lossD,pompey:8800});
+ assert.equal(arrival.defender.men,5200-road.lossD+8800);
  // With the levy staying in place both legions still arrive together.
  army(s,'italy').move=null;
  tick(s);
