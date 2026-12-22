@@ -87,12 +87,15 @@ try{
   const migrated=await open(other+'/');
   await migrated.locator('#save-transfer-open').click();
   await migrated.locator('#save-transfer-file').setInputFiles({name:'spqr-saves.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))});
-  await migrated.locator('#save-transfer-status').filter({hasText:/Imported 1/}).waitFor();
+  const status=migrated.locator('#save-transfer-status');
+  const chinese=await migrated.evaluate(()=>document.documentElement.lang.toLowerCase().startsWith('zh'));
+  await status.filter({hasText:/\S/}).waitFor();
+  const summary=await status.innerText();
+  assert.match(summary,chinese?/^已导入 1 项，已有 0 项，跳过 0 项/:/^Imported 1; already present 0; skipped 0/);
   assert.equal(await migrated.evaluate(()=>localStorage.getItem('spqr-save-1')),campaign);
-  assert.match(await migrated.locator('#save-transfer-status').innerText(),/Imported 1/);
   const bad={format:'spqr-save-transfer',version:1,saves:{'evil-key':'value'}};
   await migrated.locator('#save-transfer-file').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bad))});
-  await migrated.locator('#save-transfer-status').filter({hasText:/Imported 0/}).waitFor();
+  await status.filter({hasText:chinese?/^已导入 0 项/:/^Imported 0;/}).waitFor();
   assert.equal(await migrated.evaluate(()=>localStorage.getItem('evil-key')),null);
   await migrated.close();
   assert.deepEqual(failures,[]);
