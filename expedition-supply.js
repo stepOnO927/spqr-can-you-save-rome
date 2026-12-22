@@ -13,6 +13,24 @@ for (const [from, to, kind] of ROUTES) {
   graph.get(to).push(from);
 }
 
+// Cargo in transit belongs to the paying command. An agreed merger passes
+// it to the successor without changing its route. A defector takes only
+// provisions already on hand and cannot order more on the old budget.
+export function transferFieldCommand(army, owner, {defection = false} = {}) {
+  for (const mode of ['land', 'sea']) {
+    const cargo = army[mode + 'SupplyCargo'];
+    if (defection) {
+      delete army[mode + 'SupplyPlan'];
+      if (cargo) cargo.shipments = [];
+    } else {
+      for (const shipment of cargo?.shipments || []) {
+        if (shipment.owner === army.owner) shipment.owner = owner;
+      }
+    }
+  }
+  army.owner = owner;
+}
+
 export function supplyNetwork(state, owner) {
   const places = new Map(state.regions.map(region => [region.id, region]));
   const connected = new Set(state.regions.filter(region => region.owner === owner && region.administrativeStatus === 'integrated').map(region => region.id));

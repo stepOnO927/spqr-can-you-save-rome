@@ -7,6 +7,7 @@ import {expeditionSupportMap} from '../map-lab/expedition-support-map.js';
 import {localEntity} from '../local-polities.js';
 import {villageFoodQuote} from '../local-villages.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
+import {transferFieldCommand,validLandSupplyCargo,validSeaSupplyCargo} from '../expedition-supply.js';
 
 function blockedConvoy() {
   const state = newGame('caesar');
@@ -109,6 +110,23 @@ test('only funded high difficulty AI diverts a blocked convoy and an unrescued o
     if (rescued) assert.equal(batch(state).leg, 3);
     else assert.equal(legion(state).landSupplyCargo.lastLoss.food, 2);
   }
+});
+
+test('merging armies preserve paid supplies, defectors cannot redirect their old command’s shipments', () => {
+  const state = blockedConvoy(), army = legion(state);
+  army.seaSupplyCargo = {stockFood: 1, shipments: [{
+    id:'sea-cargo:xiii:1', owner:army.owner, route:['italiaS','sicilia'], leg:0,
+    blockedMonths:0, sent:{month:1,year:state.year}, food:2
+  }]};
+  const before = structuredClone(batch(state));
+  transferFieldCommand(army,'egypt');
+  assert.deepEqual(batch(state), {...before,owner:'egypt'});
+  assert.ok(validLandSupplyCargo(state,army) && validSeaSupplyCargo(state,army));
+  assert.equal(army.seaSupplyCargo.shipments[0].owner,'egypt');
+  transferFieldCommand(army,'egypt_claimant',{defection:true});
+  assert.deepEqual(army.seaSupplyCargo,{stockFood:1,shipments:[]});
+  assert.deepEqual(army.landSupplyCargo,{stockFood:0,shipments:[]});
+  assert.equal(army.landSupplyPlan,undefined);
 });
 
 function overloaded(men) {
