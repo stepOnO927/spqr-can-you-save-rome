@@ -1,12 +1,16 @@
 import {afterActionHtml} from '../recon-ui.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame,army,region,tick,upgradeSave} from '../engine.js';
+import {newGrandGame,army,region,tick,moveArmy,upgradeSave} from '../engine.js';
 
 function crossing(){
  const s=newGrandGame('parthia');
  s.seed=503;
- for(let i=0;i<9;i++)tick(s);
+ for(let i=0;i<8;i++)tick(s);
+ // Recreate the original counter-march explicitly. The field AI now
+ // regroups instead of sending these two remnants straight back.
+ for(const id of ['xiii','levy2'])assert.ok(moveArmy(s,id,'t004').ok);
+ tick(s);
  return upgradeSave(JSON.parse(JSON.stringify(s)));
 }
 const battles=s=>s.battles.filter(b=>b.region==='t006'&&b.year===s.year&&b.month===s.month);

@@ -1392,7 +1392,11 @@ export function aiTurn(s,owner){
   // peacetime cash threshold. Replace losses at the ordinary player cost;
   // political control and its own current force are enough to judge pressure.
   const warBudget=nationalBudget(s,owner);
-  const stretched=s.grandMap&&outnumbered&&enemies.length>0&&fieldStrength<Math.max(6000,owned.length*350);
+  // When more than a full levy remains, do not spend the last
+  // payroll on another 3,000 men. Emergency musters remain available.
+  const inContact=(s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&(b.attacker?.owner===owner||b.defender?.owner===owner));
+  const fundedMuster=f.treasury>65||fieldStrength<=3000||inContact||f.treasury>=24+6*Math.max(0,3-warBudget.projectedNet);
+  const stretched=s.grandMap&&outnumbered&&enemies.length>0&&fieldStrength<Math.max(6000,owned.length*350)&&fundedMuster;
   const reportedThreat=Math.max(0,...s.wars.filter(w=>w.includes(owner)).map(w=>estimatedStrength(s,owner,w.find(id=>id!==owner))));
   const routineForceNeed=enemies.length>0&&fieldStrength<Math.max(6000,reportedThreat*1.25);
   if(peaceful&&s.month===12&&!newlyRecruited.size&&f.treasury>=300&&f.manpower>=6000&&
@@ -1461,9 +1465,26 @@ export function aiTurn(s,owner){
     }
   }
   const available=s.armies.filter(a=>a.owner===owner&&!newlyRecruited.has(a.id)&&!a.move&&!a.siege&&!a.reconPending&&a.men>0&&!alerted.has(a.region)).sort((a,b)=>b.men-a.men);
+  // After losing a defended position, shattered formations can secure their
+  // retreat together. Use their own contact reports, never current enemy orders.
+  const regroup=new Set();
+  if(s.grandMap)for(const b of s.battles||[]){
+    if(b.year!==s.year||b.month!==s.month||b.meeting||!b.attackerWins||b.defender?.owner!==owner||
+       b.lossD<b.defender.men*.35||!isWar(s,owner,region(s,b.region)?.owner))continue;
+    const reports=(s.militaryRecon||[]).filter(r=>r.owner===owner&&r.regionId===b.region&&r.source==='battle'&&intelligenceAge(s,r)===0);
+    for(const r of reports){
+      const unit=available.find(a=>a.id===r.armyId);
+      if(!unit||unit.morale>45||unit.aiRally||unit.trainingRemaining||unit.men<500||
+         region(s,unit.region)?.owner!==owner||armySupply(s,unit)<.6)continue;
+      if(b.defender.formations&&!b.defender.formations.some(x=>x.id===unit.id))continue;
+      if(!adjacent(unit.region,s).some(e=>!e.sea&&e.to===b.region))continue;
+      const strength=available.filter(a=>a.region===unit.region).reduce((n,a)=>n+a.men,0);
+      if(Number.isFinite(r.min)&&r.min>strength){regroup.add(unit.id);orderHold(unit)}
+    }
+  }
   const protectedJunctions=s.grandMap?supplyBottlenecks(s,owner):new Set(),reservedSupport=new Set();
   for(const a of available){
-    if(reservedSupport.has(a.id))continue;
+    if(regroup.has(a.id)||reservedSupport.has(a.id))continue;
     if(a.aiRally){
       const rally=a.aiRally,age=intelligenceAge(s,rally);
       // Hold for the arrival turn. Keep the last defender on station
@@ -1516,6 +1537,14 @@ export function aiTurn(s,owner){
     if(approach)targets.unshift({r:region(s,approach)});
     for(const {r} of targets){const step=shortestStep(s,a.region,r.id,owner,a);if(step&&step!==a.region){const destination=region(s,step),defenderOwner=destination.owner,report=destination.owner!==owner?planningRecon(s,owner,step):null;
       if(s.grandMap&&adjacent(a.region,s).some(edge=>edge.to===step&&edge.sea)&&reportedTransportDanger(s,a,destination))continue;
+      // Allow an immediate change of plan, but do not order a third
+      // consecutive crossing of the same friendly road. Retreat, relief
+      // and direct assaults are resolved independently of this preference.
+      const last=a.aiRoad,elapsed=last&&intelligenceAge(s,last);
+      const friendlyRoad=s.grandMap&&destination.owner===owner&&adjacent(a.region,s).some(e=>!e.sea&&e.to===step);
+      const reversal=friendlyRoad&&last?.owner===owner&&last.to===a.region&&last.from===step&&
+        elapsed>0&&elapsed<=last.months+(last.reversed?3:0);
+      if(reversal&&last.reversed){orderHold(a);continue}
       const heavyLoss=s.grandMap&&report?.source==='battle'&&report.age===0&&report.armyId===a.id&&
         (s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&b.region===step&&
           !b.meeting&&!b.attackerWins&&b.attacker?.owner===owner&&b.lossA>=b.attacker.men*.2);
@@ -1536,7 +1565,7 @@ export function aiTurn(s,owner){
       const defenders=report?.min!=null&&report.age<=5?Math.round((report.min+report.max)/2):willingToRisk(report,a.men)?a.men:prior;
       const leadPlan=s.grandMap&&destination.owner!==owner?previewMarch(s,a.id,step):null;
       const support=leadPlan?.ok&&leadPlan.path?.length===1&&!leadPlan.path[0].sea?available.find(other=>{
-        if(other.id===a.id||consolidating(other)||other.aiRally||reservedSupport.has(other.id)||other.move||other.men<=1200||other.aiGarrisonRegion===other.region||protectedJunctions.has(other.region)||armySupply(s,other)<.5)return false;
+        if(other.id===a.id||regroup.has(other.id)||consolidating(other)||other.aiRally||reservedSupport.has(other.id)||other.move||other.men<=1200||other.aiGarrisonRegion===other.region||protectedJunctions.has(other.region)||armySupply(s,other)<.5)return false;
         const plan=previewMarch(s,other.id,step);
         return plan.ok&&plan.path?.length===1&&!plan.path[0].sea&&plan.months===leadPlan.months;
       }):null;
@@ -1560,6 +1589,8 @@ export function aiTurn(s,owner){
       }
       if(defenders>(a.men+(support?.men||0))*1.35||f.food<0||s.grandMap&&destination.owner===owner&&armySupply(s,{...a,region:step})<.45)continue;
       const ordered=moveArmy(s,a.id,step);if(ordered.ok){
+        if(friendlyRoad&&!a.move.sea)a.aiRoad={owner,from:a.region,to:step,year:s.year,month:s.month,months:a.move.remaining,reversed:!!reversal};
+        else delete a.aiRoad;
         a.coordinated=false;
         if(support&&moveArmy(s,support.id,step).ok){reservedSupport.add(support.id);a.coordinated=true;support.coordinated=true}
         break;
