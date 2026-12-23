@@ -11,7 +11,7 @@ const [group,slot,count]=process.argv.slice(2);
 if(group.startsWith('tune-')||process.env.CALIBRATION_INDEX!==undefined){
  const idx=Number(process.env.CALIBRATION_INDEX??group.slice(5));
  if(!Number.isInteger(idx)||idx<0||idx>3)throw Error('calibration settings');
- Object.assign(balance,{levyTerm:[0,2,4,6][idx]});
+ Object.assign(balance,{pursuit:!!(idx&1),sortieMargin:idx&2?1.25:1.1});
  console.log('RULES',group,JSON.stringify(balance));
 }
 function snapshot(s){

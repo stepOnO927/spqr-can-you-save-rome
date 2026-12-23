@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,levyTerm:4};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,levyTerm:4,pursuit:true,sortieMargin:1.1};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -869,13 +869,17 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  if(!s.front||!civil(s,'caesar','senate')||s.factions[owner]?.food<10||site(s,'narbo')?.owner!==owner)return;
  const pursuing=owner==='senate';
  if(pursuing&&!['hard','expert'].includes(s.difficulty))return;
- if(!pursuing&&site(s,'cisalpine')?.owner===owner)return;
+ const regained=!pursuing&&site(s,'cisalpine')?.owner===owner;
+ const origin=regained?'cisalpine':'narbo';
+ if(regained&&(!balance.pursuit||site(s,'italiaN')?.owner===owner||
+    !s.armies.some(a=>a.owner===owner&&a.region===origin&&a.journeyHistory?.some(j=>
+     ['arrival','departure'].includes(j.kind)&&j.to===origin&&j.from==='narbo'&&time(s)>=time(j)&&time(s)-time(j)<=6))))return;
  // Two formations must replenish from the same magazine. Do not
  // exhaust the station to intercept the same convoy a second time.
  if(!pursuing&&s.factions[owner].food<balance.sortieFood)return;
- const target=pursuing?'gaul':'cisalpine',report=scout(target);
+ const target=pursuing?'gaul':regained?'italiaN':'cisalpine',report=scout(target);
  if(report?.owner!==(pursuing?'caesar':'senate')||!(report.estimate>0))return;
- const force=s.armies.filter(a=>a.owner===owner&&a.region==='narbo'&&!a.move&&!a.siege&&!a.reorg&&a.men>0);
+ const force=s.armies.filter(a=>a.owner===owner&&a.region===origin&&!a.move&&!a.siege&&!a.reorg&&a.men>0);
  const ready=force.filter(a=>!blocked(a.id)&&a.men>=1400&&a.morale>=55&&(a.organization??85)>=55)
   .sort((a,b)=>b.men*b.morale-a.men*a.morale);
  if(force.length<2||ready.length<2)return;
@@ -896,7 +900,7 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  if(!group)return;
  // A depleted column needs a larger margin to risk leaving the pass.
  const strength=group.reduce((n,a)=>n+powerOf(a)*Math.min(1,a.morale/65,(a.organization??85)/70),0);
- if(strength<Math.max(report.estimate,report.local||0)*1.1||recentSetback(s,owner,target)>=2)return;
+ if(strength<Math.max(report.estimate,report.local||0)*(pursuing?1.1:balance.sortieMargin)||recentSetback(s,owner,target)>=2)return;
  const fast=!pursuing&&balance.rapidSortie&&group.every(a=>(a.fatigue||0)<=25&&a.morale>=65);
  const forced=fast?group.map(a=>preview(a.id,target,{pace:'forced'})):[];
  const rush=fast&&forced.every(x=>x?.ok&&x.hostile&&x.months===forced[0].months&&
