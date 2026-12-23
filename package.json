@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:preview": "node tools/build-preview.mjs",
     "start": "node server.mjs",
     "test": "node --test"
   },
   "devDependencies": {
+    "esbuild": "0.25.12",
     "playwright": "^1.65.0",
     "polygon-clipping": "^0.15.7",
     "proj4": "^2.23.0",
