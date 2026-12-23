@@ -200,16 +200,20 @@ export function stageDusk(host){
  }
  function loop(now){
   if(!host.isConnected){clean();return}
-  if(now-last>=1000/26){
+  // Keep the last painted frame while a native dialog owns input.
+  if(document.querySelector('dialog[open]')){
+   then=0;
+  }else if(now-last>=1000/26){
    elapsed+=then?Math.min(100,now-then):0;
    last=then=now;draw();
   }
   frame=requestAnimationFrame(loop);
  }
  function refresh(){
+  if(!stage)return;
   cancelAnimationFrame(frame);then=0;
   if(!host.isConnected){clean();return}
-  if(!stage||document.hidden)return;
+  if(document.hidden)return;
   draw();
   if(!reduced.matches)frame=requestAnimationFrame(loop);
  }
@@ -225,6 +229,13 @@ export function stageDusk(host){
  reduced.addEventListener('change',refresh);
  Promise.all([source.decode(),ranks.decode()]).then(()=>{
   if(!host.isConnected)return;
-  stage=puppet(source,ranks);refresh();
+  // Let the menu paint before composing the decorative layers on a warm reload.
+  frame=requestAnimationFrame(()=>{
+   if(!host.isConnected)return;
+   frame=requestAnimationFrame(()=>{
+    if(!host.isConnected)return;
+    try{stage=puppet(source,ranks);refresh()}catch{clean();canvas.remove()}
+   });
+  });
  }).catch(()=>{clean();canvas.remove()});
 }
