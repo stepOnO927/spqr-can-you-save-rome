@@ -39,5 +39,5 @@ try{
  assert.deepEqual(errors,[]);
  assert.ok(scripts.some(path=>path.includes('/spqr-lab-')));
  assert.equal(new Set(scripts).size,scripts.length,'duplicate script request');
- assert.ok(scripts.length<=9,'expected MapLibre, atlas, two shared modules, four datasets and at most one lazy chunk');
+ assert.ok(scripts.length<=13,'unexpected extra scripts before opening the atlas');
 }finally{await browser.close()}

@@ -19,7 +19,26 @@ import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './a
 import {budgetHtml} from './budget-ui.js?v=20261226j';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=20261223b';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor,bindFigureRelease} from './development-ui.js?v=20261227c';
-import {drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT} from './map.js?v=20261223n';
+// Atlas and Legacy starts do not need the classic SVG geography.
+let drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT,classicLoading;
+function loadClassicMap(){
+ if(classicLoading)return;
+ const root=document.getElementById('app');
+ root.innerHTML='<div class="entry-screen"><div class="entry-art"></div><section class="entry-content"><p role="status"></p></section></div>';
+ const message=root.querySelector('[role="status"]');
+ message.textContent=lang==='zh'?'正在加载经典地图…':'Loading the classic map…';
+ classicLoading=import('./map.js?v=20261223n').then(module=>{
+  ({drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT}=module);
+  render();
+ },()=>{
+  classicLoading=null;
+  message.textContent=lang==='zh'?'经典地图加载失败。请检查网络后重新打开。':'The classic map could not load. Check your connection and reopen the map.';
+  const back=document.createElement('button');
+  back.textContent=lang==='zh'?'返回主菜单':'Return to main menu';
+  back.onclick=()=>{entryOpen=true;render()};
+  message.after(back);
+ });
+}
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=20261213';
 import {avoidGrandLabelCollisions,avoidGrandPlaceObstructions} from './map-label-layout.js?v=20261215';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=20261227f';
@@ -68,13 +87,13 @@ const initialView=(centerId='cisalpine',grand=true)=>{
  const width=Math.max(200,Math.min(580,Math.round(650*stageWidth/stageHeight))),[center]=mapPoint(centerId);
  return [Math.max(0,Math.min(widthBound-width,center-width/2)),0,width,650];
 };
-let state=newGrandGame(),selectedRegion='cisalpine',selectedArmy='xiii',selectedBattle=null,reportFilters={},dismissedAlert=null,tab='map',devBranch='material',treeZoom=1,ordering=false,speed=1,playing=false,timer=null,toast='',chosenFaction='caesar',setupOpen=false,panelOpen=false,mapMode='political',view=initialView('cisalpine');
+let state=newGrandGame(),selectedRegion='cisalpine',selectedArmy='xiii',selectedBattle=null,reportFilters={},dismissedAlert=null,tab='map',devBranch='material',treeZoom=1,ordering=false,speed=1,playing=false,timer=null,toast='',chosenFaction='caesar',setupOpen=false,panelOpen=false,mapMode='political',view=null;
 const mapSpan=()=>state.grandMap?GRAND_MAP_WIDTH:1200;
 const mapHeight=()=>state.grandMap?GRAND_MAP_HEIGHT:650;
 const received=receiveHandoff(sessionStorage,'campaign',upgradeSave);
 const current=received?null:readCurrentCampaign(localStorage);
 let entryOpen=!received;
-if(received||current){state=received||current;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0]?.id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;chosenFaction=state.player;view=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap)}
+if(received||current){state=received||current;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0]?.id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;chosenFaction=state.player;view=null}
 const t=k=>ui[lang][k]; const n=a=>a?.[lang==='zh'?1:0]||'';
 const labelFaction=id=>n(FACTIONS[id]?.short)||id;
 const fmt=x=>Math.round(x).toLocaleString(lang==='zh'?'zh-CN':'en-US');
@@ -178,6 +197,8 @@ function render(){
   document.documentElement.lang=lang==='zh'?'zh-CN':'en';
   if(entryOpen){document.getElementById('app').innerHTML=entryScreenHtml();bindEntry();return}
   writeCurrentCampaign(localStorage,state);
+  if(!drawMap){loadClassicMap();return}
+  view??=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap);
   const f=state.factions[state.player],strength=ownArmies().reduce((n,a)=>n+a.men,0);
   const yearLabel=lang==='zh'?`公元${state.year<0?'前':''}${Math.abs(state.year)}年`:`${Math.abs(state.year)} ${state.year<0?'BCE':'CE'}`;
   const romanCampaign=['caesar','senate'].includes(state.player);
@@ -258,7 +279,7 @@ function render(){
   bind();
 }
 
-function acceptCampaign(loaded){state=loaded;stop();syncFinalizedProfile();chosenFaction=state.player;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0].id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;entryOpen=false;setupOpen=false;view=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap);render()}
+function acceptCampaign(loaded){state=loaded;stop();syncFinalizedProfile();chosenFaction=state.player;selectedRegion=state.regions.find(r=>r.owner===state.player)?.id||state.regions[0].id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;entryOpen=false;setupOpen=false;view=null;render()}
 function offerMigration(loaded){
  if(loaded.grandMap){acceptCampaign(loaded);return}
  const oldCount=loaded.regions.length;
@@ -346,7 +367,7 @@ function bind(){
   const closeSetup=document.querySelector('#close-setup');if(closeSetup)closeSetup.onclick=()=>{setupOpen=false;render()};
   document.querySelectorAll('.setup-saves [data-slot]').forEach(el=>el.onclick=()=>{setupOpen=false;slot(el.dataset.slot);render()});
   const exportFile=document.querySelector('#export-file');if(exportFile)exportFile.onclick=()=>downloadCampaign(state);const importFile=document.querySelector('#import-file');if(importFile)importFile.onclick=()=>document.querySelector('#import-input').click();const importInput=document.querySelector('#import-input');if(importInput)importInput.onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>5_000_000)throw Error('size');setupOpen=false;offerMigration(importCampaign(await file.text()))}catch{flash(lang==='zh'?'存档文件无法读取。':'Could not import this save file.')}};
-  const start=document.querySelector('#start-campaign');if(start)start.onclick=()=>{state=newGrandGame(chosenFaction);state.legacyScoutNote=loadProfile().purchases.includes('advisor-note');selectedRegion=state.regions.find(r=>r.owner===state.player).id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;tab='map';panelOpen=false;setupOpen=false;view=initialView(army(state,selectedArmy)?.region||selectedRegion,state.grandMap);render()};
+  const start=document.querySelector('#start-campaign');if(start)start.onclick=()=>{state=newGrandGame(chosenFaction);state.legacyScoutNote=loadProfile().purchases.includes('advisor-note');selectedRegion=state.regions.find(r=>r.owner===state.player).id;selectedArmy=state.armies.find(a=>a.owner===state.player)?.id||null;ordering=false;tab='map';panelOpen=false;setupOpen=false;view=null;render()};
   document.querySelector('#save').onclick=()=>slot('save');document.querySelector('#load').onclick=()=>slot('load');
   document.querySelector('#play').onclick=()=>setPlaying(!playing);
   document.querySelector('#end-campaign').onclick=()=>finalizeCampaign('retired');

@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {CURRENT_CAMPAIGN_KEY} from '../current-campaign.js';
 
-const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
+const root=resolve(import.meta.dirname,process.argv.includes('--built')?'../dist':'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
 page.setDefaultTimeout(30000);
@@ -38,7 +38,7 @@ try{
  const after=await current();
  assert.equal(after.player,'senate');
  assert.notEqual(`${after.year}:${after.month}`,`${ordered.year}:${ordered.month}`);
- assert.equal(await page.locator('.brief .kicker span').innerText(),`${String(after.month).padStart(2,'0')} / ${Math.abs(after.year)} BC`,'the atlas mast must advance with the campaign date');
+ assert.equal(await page.locator('.brief .kicker span').innerText(),`${after.month}/${Math.abs(after.year)} BCE`,'the atlas mast must advance with the campaign date');
  await page.locator('#notifications').click();
  const pauseCritical=page.locator('#pause-critical'),newPreference=!await pauseCritical.isChecked();
  await pauseCritical.setChecked(newPreference);
@@ -48,11 +48,13 @@ try{
  assert.equal((await current()).year,after.year);
  assert.equal((await current()).reportPreferences.pauseCritical,newPreference,'page exit must preserve a preference even without a panel refresh');
  await page.locator('#language').click();
- assert.match(await page.locator('.brief > p').first().innerText(),/元老院/);
+ assert.equal((await current()).player,'senate');
+ assert.match(await page.locator('.brief > p').first().innerText(),/内战仍在继续。罗马目前由你方控制/);
  assert.equal(await page.locator('.brief .kicker span').innerText(),`公元前${Math.abs(after.year)}年${after.month}月`,'the Chinese atlas mast must use the saved campaign date');
  await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
  assert.match(await page.locator('#entry-continue').innerText(),/继续当前战役/);
  await page.locator('#entry-continue').click();
+ await page.locator('#map-svg').waitFor({state:'visible'});
  assert.equal(await page.locator('#entry-continue').count(),0);
  assert.equal((await current()).player,'senate');
  assert.equal((await current()).month,after.month);
