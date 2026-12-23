@@ -8,10 +8,12 @@ for(const seed of seeds){
  let s=newGrandGame('parthia');s.seed=seed;
  const stats={};
  for(const owner of ['senate','caesar'])stats[owner]={grainSales:0,shortages:0,minCash:Infinity,minStability:Infinity,warTaxMonths:0,lowCash:0,debt:0,doubleOrders:0,unfunded:0,embarked:0};
- let n=0;
+ let n=0,settlementMonth=null;
  const long=process.argv.includes('--long');
  while(n<months&&(long||!s.civilWarOutcome)){
   tick(s);n++;
+  // A quicker defeat can lower debt merely by shortening the war.
+  if(s.civilWarOutcome&&settlementMonth===null)settlementMonth=n;
   if(n%6===0)s=upgradeSave(JSON.parse(JSON.stringify(s)));
   for(const [owner,row] of Object.entries(stats)){
    const units=s.armies.filter(a=>a.owner===owner);
@@ -33,5 +35,5 @@ for(const seed of seeds){
    }
   }
  }
- console.log(JSON.stringify({seed,n,result:s.civilWarOutcome?.winner||'open',...stats}));
+ console.log(JSON.stringify({seed,n,settlementMonth,result:s.civilWarOutcome?.winner||'open',...stats}));
 }

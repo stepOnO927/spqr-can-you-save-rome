@@ -18,7 +18,7 @@ export function fundCivicRelief(s,owner=s.player){
  return {...plan,treasury:f.treasury,stability:f.stability};
 }
 
-export function emergencyReleasePlan(s,owner=s.player){
+export function emergencyReleasePlan(s,owner=s.player,limited=false){
  const f=s.factions[owner],last=f?.lastEmergencyRelease;
  if(!s.grandMap||!f||s.achievementState?.finalized||!s.wars.some(w=>w.includes(owner)))return null;
  if(last?.year===s.year&&last.month===s.month)return {receipt:last,options:[]};
@@ -29,7 +29,11 @@ export function emergencyReleasePlan(s,owner=s.player){
   if(a.owner!==owner||a.men<=1500||a.move||a.siege||a.reconPending||a.trainingRemaining)continue;
   const site=s.regions.find(r=>r.id===a.region);
   if(site?.owner!==owner||s.armies.some(b=>b.owner!==owner&&b.region===site.id&&b.men>0&&!b.move&&s.wars.some(w=>w.includes(owner)&&w.includes(b.owner))))continue;
-  const released=Math.min(a.men-1500,3000),remaining=a.men-released;
+  // A smaller discharge keeps at least 4,000 in the field. Both orders
+  // consume the same monthly authorization and return no cash up front.
+  const released=limited?Math.min(a.men-4000,1500):Math.min(a.men-1500,3000);
+  if(released<=0)continue;
+  const remaining=a.men-released;
   const armies=s.armies.map(b=>b===a?{...b,men:remaining}:b);
   const next=nationalBudget({...s,armies},owner);
   options.push({id:a.id,name:a.name,site:site.name,released,remaining,returned:Math.floor(released*.75),
@@ -38,8 +42,8 @@ export function emergencyReleasePlan(s,owner=s.player){
  return {options};
 }
 
-export function emergencyRelease(s,armyId,owner=s.player){
- const option=emergencyReleasePlan(s,owner)?.options.find(o=>o.id===armyId);
+export function emergencyRelease(s,armyId,owner=s.player,limited=false){
+ const option=emergencyReleasePlan(s,owner,limited)?.options.find(o=>o.id===armyId);
  if(!option)return {ok:false};
  const f=s.factions[owner],unit=s.armies.find(a=>a.id===armyId&&a.owner===owner);
  unit.men=option.remaining;

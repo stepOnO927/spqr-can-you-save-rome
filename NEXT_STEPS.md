@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Limited wartime discharge](docs/limited-discharge.md).** The budget offers a smaller cut. AI use on a last army is reserved for imminent desertion. A discarded early-cut rule shortened two losing campaigns by 10 and 24 months. The final sample matches the previous 117 debt months. Track settlement timing alongside fiscal totals.
+
 - **[Reserve berths](docs/coastal-relief.md#choosing-a-reserve-berth).** A same-zone retreat behind a friendly buffer reduced Caesarian debt from 134 to 117 months in fifteen ten-year starts. Seed 4109 reached −11 instead of −27 but spent one more month in debt. The remaining wartime payroll gap and three stability collapses are open.
 
 - **[Coastal relief](docs/coastal-relief.md).** Four of fifteen ten-year starts now show Senate troops at sea. No Caesarian crossing or hostile landing was observed. Caesar debt months rose from 100 to 134 and stability collapsed in three campaigns, up from two. Follow up on wartime fleet evacuation costs, especially seed 4109.

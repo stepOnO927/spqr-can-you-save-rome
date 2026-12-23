@@ -1,6 +1,6 @@
 import {campaignMonthIndex,campaignMonthsBetween,intelligenceAge,observationIndex} from './campaign-calendar.js';
 import {sellReserveGrain} from './reserve-grain.js?v=20261226h';
-import {fundCivicRelief,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
+import {fundCivicRelief,emergencyReleasePlan,emergencyRelease} from './civic-relief.js?v=20261226j';
 import {moraleAfterLoss,DESERTION_MONTH,DESERTION_PERCENT} from './morale.js';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
 import {initializeGovernments,advanceGovernments,deriveGovernment} from './governance.js?v=20261213';
@@ -18,13 +18,13 @@ import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261225i';
-import {fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261226i';
+import {fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261226j';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261215a';
 import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261224w';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261224i';
 export {nationalBudget} from './national-budget.js?v=20261224i';
 export {endCampaign,revealedAchievements} from './achievement-system.js?v=20261215a';
-export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261226i';
+export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261226j';
 export {recruitFigure,figureStatus,figureActive} from './great-figures.js?v=20261225i';
 export {holdPosition,strategicRetreat,armySupply,encircled,supplyNetwork,navalCapacity,availableNavalLift,supplyBottlenecks} from './grand-operations.js?v=20261213';
 export {knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials};
@@ -931,10 +931,22 @@ export function aiEmergencyRelease(s,owner){
   const elapsed=e=>campaignMonthsBetween(e.year,e.month,s.year,s.month);
   const last=f.lastEmergencyRelease;
   if(last&&elapsed(last)<3)return;
-  if(nationalBudget(s,owner).projectedNet>0)return;
+  const net=nationalBudget(s,owner).projectedNet;
+  if(net>0)return;
   const choices=emergencyReleasePlan(s,owner)?.options;
   if(!choices?.length)return;
   const field=s.armies.filter(a=>a.owner===owner&&a.men>0);
+  if(field.length===1){
+    // Keep the last army intact unless desertion is imminent and a smaller
+    // discharge can remove its recurring cause before the next settlement.
+    if(net>=0||f.treasury> -100||!Number.isSafeInteger(f.unpaidMonths)||f.unpaidMonths<DESERTION_MONTH-1)return;
+    const a=field[0];
+    if(a.aiGarrisonRegion||a.aiCoastalGuard||a.aiCoastalRelief||a.stance==='hold'||
+       s.battles?.some(b=>b.region===a.region&&b.year===s.year&&b.month===s.month))return;
+    const cut=emergencyReleasePlan(s,owner,true)?.options.find(o=>o.id===a.id);
+    if(cut?.net>=0&&cut.saving>0)return emergencyRelease(s,a.id,owner,true);
+    return;
+  }
   if(field.length<2)return;
   const total=field.reduce((n,a)=>n+a.men,0);
   const minimum=Math.max(6000,Math.min(12000,s.regions.filter(r=>r.owner===owner).length*220));

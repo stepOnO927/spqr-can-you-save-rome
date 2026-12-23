@@ -1,5 +1,5 @@
 import {grainSalePlan} from './reserve-grain.js?v=20261226h';
-import {civicReliefPlan,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
+import {civicReliefPlan,emergencyReleasePlan,emergencyRelease} from './civic-relief.js?v=20261226j';
 import {arrearsNotice} from './morale.js';
 import {nationalBudget} from './national-budget.js?v=20261224i';
 import {expensesThisMonth} from './expense-ledger.js?v=20261213';
@@ -22,23 +22,26 @@ function releasePanel(s,zh){
  if(!plan)return '';
  const receipt=plan.receipt;
  if(receipt)return `<p data-discharge-receipt>${zh?`本月已紧急遣散 ${number(receipt.released)} 人，其中 ${number(receipt.returned)} 人返回兵源池。`:`Emergency discharge this month: ${number(receipt.released)} soldiers. ${number(receipt.returned)} returned to the levy pool.`}</p>`;
- const rows=plan.options.map(o=>{
+ const smaller=emergencyReleasePlan(s,s.player,true).options;
+ const rows=plan.options.flatMap(full=>[full,...smaller.filter(o=>o.id===full.id)]).map(o=>{
+  const limited=smaller.includes(o);
   const army=esc(o.name?.[zh?1:0]||o.id),site=esc(o.site?.[zh?1:0]||'');
   const effects=zh?`遣散 ${number(o.released)} 人，剩余 ${number(o.remaining)} 人。兵源 +${number(o.returned)}，每月节省 ${number(o.saving)}¤，预计每月净收支 ${number(o.net)}¤。`:`Release ${number(o.released)}, leaving ${number(o.remaining)} soldiers. Levy pool +${number(o.returned)}. Monthly saving ${number(o.saving)}¤. Projected monthly balance ${number(o.net)}¤.`;
-  return `<p>${army} · ${site} · ${effects}</p><button class="action" data-discharge="${esc(o.id)}">${zh?'紧急遣散':'Emergency discharge'} · ${army}</button>`;
+  return `<p>${army} · ${site} · ${effects}</p><button class="action" ${limited?'data-limited-discharge':'data-discharge'}="${esc(o.id)}">${limited?(zh?'部分遣散':'Limited discharge'):(zh?'紧急遣散':'Emergency discharge')} · ${army}</button>`;
  }).join('');
  return `<details class="war-contribution-panel" data-emergency-release><summary>${zh?'战时紧急遣散':'Emergency wartime discharge'} (${plan.options.length})</summary>
  <p>${zh?'负债且稳定度低于 45 时，每月可遣散一次。仅限己方领土上没有接敌、没有任务的军队。75% 返回兵源池，不立即退还军费。':'Once per month while in debt with stability below 45. Only idle armies on friendly ground without enemy contact qualify. 75% return to the levy pool. No immediate refund.'}</p>${rows}</details>`;
 }
 
 export function bindEmergencyRelease(root,s,lang,refresh){
- root.querySelectorAll('[data-discharge]').forEach(button=>button.onclick=()=>{
-  const id=button.dataset.discharge;
-  const current=emergencyReleasePlan(s)?.options.find(o=>o.id===id);
+ root.querySelectorAll('[data-discharge],[data-limited-discharge]').forEach(button=>button.onclick=()=>{
+  const limited=button.hasAttribute('data-limited-discharge');
+  const id=limited?button.dataset.limitedDischarge:button.dataset.discharge;
+  const current=emergencyReleasePlan(s,s.player,limited)?.options.find(o=>o.id===id);
   if(!current)return refresh();
   const name=current.name?.[lang==='zh'?1:0]||id;
   if(!confirm(lang==='zh'?`确认从${name}遣散 ${current.released} 人？这支部队将剩下 ${current.remaining} 人。`:`Release ${current.released} from ${name}? Only ${current.remaining} soldiers will remain.`))return;
-  emergencyRelease(s,id);
+  emergencyRelease(s,id,s.player,limited);
   refresh();
  });
 }
