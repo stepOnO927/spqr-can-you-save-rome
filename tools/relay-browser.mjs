@@ -22,8 +22,15 @@ try{
  const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test/';
  const el=q=>page.locator(q);
  const pickup=process.argv.includes('--pickup'),build=!pickup&&process.argv.includes('--build');
- const s=pickup?newGrandGame('parthia'):easternRelay(),months=pickup?6:build?11:36;
+ const harbor=!pickup&&!build&&process.argv.includes('--harbor');
+ const s=pickup?newGrandGame('parthia'):easternRelay(),months=harbor?8:pickup?6:build?11:36;
  if(pickup){s.seed=29;for(let i=0;i<24;i++)tick(s)}
+ if(harbor){
+  const f=s.naval.fleets.find(x=>x.id==='senate-adriatic');
+  f.port='italiaS';f.zone='adriatic';
+  s.naval.fleets.unshift({...structuredClone(f),id:'unescorted',ships:{transport:2},sailors:140,commanderId:null});
+  s.naval.intel.senate={raider:{owner:'egypt',zone:'adriatic',year:s.year,month:s.month,source:'recon',range:[1,2],confidence:'high'}};
+ }
  if(build){
   const f=s.naval.fleets.find(x=>x.id==='senate-adriatic');
   f.port='italiaS';f.zone='adriatic';f.ships.transport=1;f.sailors-=70;
@@ -32,7 +39,7 @@ try{
  await page.goto(new URL('map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:75000});
  await el('#upload-save-file').setInputFiles({name:'relay.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s))});
  await el('#start-overlay').waitFor({state:'hidden'});
- const legs=new Set(),reloads=pickup?[2,4]:build?[1,3,5,9]:[5,9,12,24];
+ const legs=new Set(),reloads=harbor?[1,3,6]:pickup?[2,4]:build?[1,3,5,9]:[5,9,12,24];
  let returned=false,arrived=false;
  for(let i=1;i<=months;i++){
   if(i===7||i===19||pickup&&i===3)await el('#language').click();
@@ -51,7 +58,10 @@ try{
    if(reloads.includes(i))await el('#load').click();
    continue;
   }
-  if(build){
+  if(harbor){
+   if(i===1)assert.equal(snapshot.move?.transportFleetId,'senate-adriatic');
+   if(i===months){assert.equal(snapshot.region,'t087');arrived=true}
+  }else if(build){
    assert.equal(snapshot.transport,i<=3?1:2);
    if(i<=3)assert.equal(snapshot.assigned,snapshot.ships);
    if(i===months){assert.equal(snapshot.region,'t087');arrived=true}
@@ -66,7 +76,7 @@ try{
   if(reloads.includes(i))await el('#load').click();
  }
  if(!pickup)assert.ok(legs.has('t082')&&legs.has('t087'));
- if(!pickup&&!build)assert.ok(returned&&arrived);
+ if(!pickup&&!build&&!harbor)assert.ok(returned&&arrived);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({base,pickup,...(pickup?{}:{legs:[...legs],build,returned,arrived}),months,reloads:reloads.length,errors,missing}));
+ console.log(JSON.stringify({base,pickup,harbor,...(pickup?{}:{legs:[...legs],build,returned,arrived}),months,reloads:reloads.length,errors,missing}));
 }finally{await browser.close()}

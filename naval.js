@@ -465,7 +465,24 @@ export function setFleetTactic(s,owner,id,tactic){initializeNaval(s);const f=fle
 export function ransomFleetCommander(s,owner,characterId){initializeNaval(s);const captive=s.naval?.captives?.find(c=>c.characterId===characterId&&c.owner===owner&&c.status==='held'),payer=s.factions[owner],holder=captive&&s.factions[captive.holder];if(!captive||!payer||!holder)return {ok:false,reason:'captive'};if(payer.treasury<18)return {ok:false,reason:'treasury'};payer.treasury-=18;holder.treasury+=18;captive.status='returning';captive.remaining=2;return {ok:true,months:2,cost:18}}
 export function reserveFleet(s,owner,id){initializeNaval(s);const f=fleet(s,id),dock=s.regions.find(r=>r.id===f?.port);if(!f||!ships(f)||f.hull<=0||f.owner!==owner||!dock||dock.owner!==owner||f.order||f.reserve||f.mobilizing)return {ok:false,reason:'fleet'};const prior=fleetUpkeepDue(f);f.reserve=true;f.morale=moraleAfterLoss(f.morale,5,10);const detached=detachReservedMerchants(s,f);return {ok:true,saving:prior-fleetUpkeepDue(f),detached:detached?.id}}
 export function mobilizeFleet(s,owner,id){initializeNaval(s);const f=fleet(s,id),dock=s.regions.find(r=>r.id===f?.port),budget=s.factions[owner];if(!f||!ships(f)||f.hull<=0||f.owner!==owner||!f.reserve||f.mobilizing||!dock||dock.owner!==owner)return {ok:false,reason:'fleet'};if(budget.treasury<6||budget.food<2)return {ok:false,reason:'resources'};budget.treasury-=6;budget.food-=2;f.mobilizing=2;return {ok:true,months:2,cost:6}}
-export function accessibleFleet(s,owner,port,men){initializeNaval(s);return s.naval.fleets.find(f=>f.owner===owner&&f.port===port&&!f.reserve&&!f.mobilizing&&!f.order?.armyId&&fleetCapacity(f,s)>=men&&transportCrewReady(f)&&f.hull>=40&&f.supply>=20)}
+function readyLift(s,f,owner,port,men){
+ return f.owner===owner&&f.port===port&&!f.reserve&&!f.mobilizing&&!f.order?.armyId&&
+  fleetCapacity(f,s)>=men&&transportCrewReady(f)&&f.hull>=40&&f.supply>=20;
+}
+export function accessibleFleet(s,owner,port,men){
+ initializeNaval(s);
+ return s.naval.fleets.find(f=>readyLift(s,f,owner,port,men));
+}
+function convoyAt(s,owner,port,men,destination){
+ const first=accessibleFleet(s,owner,port,men);
+ if(!first||owner===s.player)return first;
+ const path=seaRoute(first.zone,portZone(destination.id));
+ if(!path)return first;
+ const risk=reportedSeaRisk(s,owner),zones=new Set([first.zone,...path]);
+ if(!risk.exceeds(zones,warshipCount(first)))return first;
+ // Use the same convoy for the AI's risk check and its actual embarkation.
+ return s.naval.fleets.find(f=>readyLift(s,f,owner,port,men)&&!risk.exceeds(zones,warshipCount(f)))||first;
+}
 export function shipConstructionPlan(s,owner,port,type){
  const yard=s.regions.find(r=>r.id===port),d=s.development?.[owner],f=s.factions[owner];
  if(!Object.hasOwn(SHIPS,type))return {ok:false,reason:'technology'};
@@ -723,7 +740,7 @@ function finishMaritimeSupply(s,log){
   if(f.owner===s.player)log(s,`Supply ships delivered ${delivered} food to ${target.name[0]}.`,`补给舰向${target.name[1]}运抵${delivered}份粮食。`);
  }
 }
-export function commitArmyTransport(s,unit,from,to){const f=accessibleFleet(s,unit.owner,from.id,unit.men),path=f&&seaRoute(f.zone,portZone(to.id));if(!f||!to.port||!path)return {ok:false,reason:'vessels'};
+export function commitArmyTransport(s,unit,from,to){const f=convoyAt(s,unit.owner,from.id,unit.men,to),path=f&&seaRoute(f.zone,portZone(to.id));if(!f||!to.port||!path)return {ok:false,reason:'vessels'};
  // Two ports can share one broad sea zone. The crossing still spends a naval
  // phase offshore, where a hostile fleet can intercept the transport.
  const voyage=path.length?path:[portZone(to.id)];
@@ -816,7 +833,7 @@ export function reportedSeaRisk(s,owner,maxAge=4){
   [...zones].some(zone=>(peak.get(zone)||0)>strength*1.5)};
 }
 export function reportedTransportDanger(s,unit,destination){
- const convoy=accessibleFleet(s,unit.owner,unit.region,unit.men),path=convoy&&seaRoute(convoy.zone,portZone(destination.id));
+ const convoy=convoyAt(s,unit.owner,unit.region,unit.men,destination),path=convoy&&seaRoute(convoy.zone,portZone(destination.id));
  if(!path)return false;
  const zones=new Set([convoy.zone,...path]),escortStrength=warshipCount(convoy);
  return reportedSeaRisk(s,unit.owner).exceeds(zones,escortStrength);
@@ -1255,6 +1272,35 @@ function armyHasLandFront(s,owner,origin){
  }
  return false;
 }
+function fieldTransportCandidate(a,owner){
+ return a.owner===owner&&!a.siege&&!a.reconPending&&!a.trainingRemaining&&
+  a.aiGarrisonRegion!==a.region&&a.men>=1200;
+}
+function neededAtHarbor(s,owner,f){
+ if(!f.port||!readyLift(s,f,owner,f.port,1200))return false;
+ const direct=hostileSeaLanding(s,owner,f.port);
+ const relay=friendlySeaRelayToWarFront(s,owner,f.port);
+ if(!direct&&!relay)return false;
+ // Match at most one squadron per command, in the army planner's order.
+ // An idle garrison cannot reserve the entire harbor's escort force.
+ const units=s.armies.filter(a=>fieldTransportCandidate(a,owner)&&!a.move?.sea&&
+  (a.region===f.port?!a.move:relay&&s.regions.find(r=>r.id===a.region)?.owner===owner&&ownedLandApproach(s,owner,a.region,f.port)))
+  .sort((a,b)=>Number(b.region===f.port)-Number(a.region===f.port)||b.men-a.men);
+ if(!units.length)return false;
+ const taken=new Set(),risk=reportedSeaRisk(s,owner);
+ const shores=GRAND_ROUTES.filter(([x,y,kind])=>kind==='sea'&&(x===f.port||y===f.port))
+  .map(([x,y])=>s.regions.find(r=>r.id===(x===f.port?y:x)))
+  .filter(r=>r?.port&&(atWar(s,owner,r.owner)||relay&&r.owner===owner));
+ for(const unit of units){
+  const lift=s.naval.fleets.find(other=>!taken.has(other.id)&&readyLift(s,other,owner,f.port,unit.men)&&shores.some(r=>{
+   const path=seaRoute(other.zone,portZone(r.id));
+   return path&&!risk.exceeds(new Set([other.zone,...path]),warshipCount(other));
+  }));
+  if(lift===f)return true;
+  if(lift)taken.add(lift.id);
+ }
+ return false;
+}
 function stagingStores(s,f,path){
  // Sailing and the final docking phase each consume stores before landfall.
  const burn=Math.max(0,8-(activeEffects(s,f.owner).navalSupply||0));
@@ -1277,7 +1323,7 @@ function aiTransportStagingPort(s,owner,f,onlyPort=null){
   const path=seaRoute(from,to);
   return path&&!risk.exceeds(new Set([from,...path]),escortStrength);
  };
- return s.armies.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reconPending&&!a.trainingRemaining&&a.aiGarrisonRegion!==a.region&&a.men>=1200&&a.men<=capacity&&a.region!==f.port).map(a=>{
+ return s.armies.filter(a=>fieldTransportCandidate(a,owner)&&!a.move&&a.men<=capacity&&a.region!==f.port).map(a=>{
   const origin=s.regions.find(r=>r.id===a.region&&r.owner===owner&&r.port);
   if(!origin||onlyPort&&origin.id!==onlyPort||transportAvailableAt(s,owner,origin.id,a.men,f.id))return null;
   const zone=portZone(origin.id);
@@ -1388,7 +1434,7 @@ function aiTransportShipbuilding(s,owner){
  const treasury=s.factions[owner].treasury,cashflow=aiNavalCashflow(s,owner);
  if(treasury<100||cashflow<=0||!s.wars.some(w=>w.includes(owner)))return false;
  const fleets=s.naval.fleets.filter(f=>f.owner===owner&&ships(f));
- const coastalArmies=s.armies.filter(a=>a.owner===owner&&a.men>=1200&&!a.move&&!a.siege&&!a.trainingRemaining&&!a.reconPending&&a.aiGarrisonRegion!==a.region&&s.regions.some(r=>r.id===a.region&&r.owner===owner&&r.port)).sort((a,b)=>b.men-a.men);
+ const coastalArmies=s.armies.filter(a=>fieldTransportCandidate(a,owner)&&!a.move&&s.regions.some(r=>r.id===a.region&&r.owner===owner&&r.port)).sort((a,b)=>b.men-a.men);
  for(const army of coastalArmies){
   if(fleets.some(f=>fleetCapacity(f,s)>=army.men))continue;
   const candidate=fleets.filter(f=>f.port&&!f.reserve&&!f.mobilizing&&!f.order&&fleetCapacity(f,s)>0&&s.regions.some(r=>r.id===f.port&&r.owner===owner&&r.buildings?.includes('shipyard'))&&!s.naval.queues.some(q=>q.port===f.port)).sort((a,b)=>fleetCapacity(b,s)-fleetCapacity(a,s))[0];
@@ -1561,11 +1607,7 @@ function aiNavalOrders(s,owner,f,evacuated){
  }
  if(!f.port&&retireOptionalFleet){const home=reserveHarbor(s,f,cashflow);if(home)return orderFleet(s,owner,f.id,'return',home)}
  const transportBudget=treasury>=Math.max(35,26+3*Math.max(0,-cashflow));
- if(transportBudget&&f.port&&s.armies.some(a=>a.owner===owner&&a.region===f.port&&!a.move&&!a.siege&&a.men>=1200&&a.men<=fleetCapacity(f,s)&&hostileSeaLanding(s,owner,f.port)))return;
- // Keep usable lift at an embarkation harbor when an army can reach it over
- // friendly land and a friendly sea relay leads to a separate land-war front.
- // The army still pays for and survives each crossing under the ordinary rules.
- if(transportBudget&&f.port&&f.hull>=40&&transportCrewReady(f)&&fleetCapacity(f,s)>=1200&&s.armies.some(a=>a.owner===owner&&!a.move?.sea&&!a.siege&&a.men>=1200&&a.men<=fleetCapacity(f,s)&&s.regions.find(r=>r.id===a.region)?.owner===owner&&ownedLandApproach(s,owner,a.region,f.port))&&friendlySeaRelayToWarFront(s,owner,f.port))return;
+ if(transportBudget&&neededAtHarbor(s,owner,f))return;
  if(f.port&&retireOptionalFleet&&!civilianOnly){reserveFleet(s,owner,f.id);return}
  if(treasury>=40){const destination=aiSupplyDestination(s,owner,f);if(destination)return orderFleet(s,owner,f.id,'supply',destination.id)}
  if(transportBudget){
