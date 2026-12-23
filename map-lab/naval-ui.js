@@ -1,7 +1,7 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {pursuitWindow,reportedSeaRisk,validFleetBand,routeZones,rendezvousZone,troopConvoys,hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,shipConstructionPlan,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261225g';
+import {fleetSupplyBurn,freightSupplyPlan,pursuitWindow,reportedSeaRisk,validFleetBand,routeZones,rendezvousZone,troopConvoys,hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,shipConstructionPlan,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261226n';
 import {grandSeaDestinations} from '../grand-map-data.js?v=20261215j';
-import {adjacent,previewMarch} from '../engine.js?v=20261225g';
+import {adjacent,previewMarch} from '../engine.js?v=20261226n';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
 import {FACTIONS} from '../data.js?v=20261213';
@@ -111,11 +111,23 @@ function bindSeaRisk(s,owner,zh,root,own){
    const shortfall=chase&&Math.ceil(chase.length/fleetSpeed(fleet))>pursuitWindow(s,sighting);
    const pursuit=shortfall?(zh?'按当前航速，目击报告会在抵达前失效。若没有新情报，舰队将在途中结束追击。':'At current speed this sighting will expire before arrival. Without a new sighting, pursuit will end en route.'):'';
    const blockade=order==='blockade'?blockadeOrderAssessment(s,value,zh):'';
-   const meeting=convoy?(zh?'预计会合海区：':'Planned rendezvous: ')+n(zone(destination)?.name,zh)+(fleet.supply<28?(zh?' · 补给偏低，下月可能低于护航所需的20点。':' · Low stores. Next month may fall below the 20 required for protection.'):''):'';
-   note.textContent=[meeting,pursuit,order==='screen'?(zh?'跟随运兵舰队。同海区可作战的护航舰能共同迎战。登陆时若有战舰掩护，登陆系数提高 5 个百分点，与运输队自带战舰的掩护不叠加。':'Follow troop transports. Operational escorts in the same zone join the fight. Warship cover adds five percentage points to landing strength, once per formation including any warships in the convoy.'):'',blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
+   const meeting=convoy?(zh?'预计会合海区：':'Planned rendezvous: ')+n(zone(destination)?.name,zh)+(fleet.supply-fleetSupplyBurn(s,fleet)<20?(zh?' · 补给偏低，下月可能低于护航所需的20点。':' · Low stores. Next month may fall below the 20 required for protection.'):''):'';
+   let stores='';
+   if(order==='freight'&&fleet&&destination){
+    const path=seaRoute(fleet.zone,destination);
+    if(fleet.zone===destination&&(!fleet.port||fleet.port===route?.from)){
+     stores=zh?'已在商路起点，无需调遣。':'Already at the departure point. No staging needed.';
+    }else if(path){
+     const {monthly,required,shortfall}=freightSupplyPlan(s,fleet,path);
+     stores=zh?'调遣补给 '+fleet.supply+' / 最低 '+required+'，每月消耗 '+monthly+'。'+(shortfall?'还缺 '+shortfall+' 点。':'')
+      :'Staging stores '+fleet.supply+' / minimum '+required+', monthly use '+monthly+'.'+(shortfall?' Short by '+shortfall+'.':'');
+    }
+   }
+   note.textContent=[stores,meeting,pursuit,order==='screen'?(zh?'跟随运兵舰队。同海区可作战的护航舰能共同迎战。登陆时若有战舰掩护，登陆系数提高 5 个百分点，与运输队自带战舰的掩护不叠加。':'Follow troop transports. Operational escorts in the same zone join the fight. Warship cover adds five percentage points to landing strength, once per formation including any warships in the convoy.'):'',blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
    note.hidden=!note.textContent;
   };
   const previous=kind.onchange;kind.onchange=event=>{previous?.call(kind,event);refresh()};target.addEventListener('change',refresh);
+  if(kind.value==='freight')refresh();
  }
  for(const target of root.querySelectorAll('[data-transport-target]')){
   const unit=s.armies.find(a=>a.id===target.dataset.transportTarget),row=target.closest('.naval-action');if(!unit||!row)continue;

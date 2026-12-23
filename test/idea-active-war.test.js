@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,army,region,resolveBattle,recruit,tick,upgradeSave} from '../engine.js';
-import {resolveBattle as resolveNavalBattle} from '../naval.js';
+import {orderFleet,resolveBattle as resolveNavalBattle} from '../naval.js';
 import {activeEffects,researchInnovation,adoptIdea} from '../development.js';
 import {afterActionHtml} from '../recon-ui.js';
 import {battleReportHtml} from '../reports-ui.js';
@@ -138,6 +138,24 @@ test('paid Fleet Coordination survives reload, reduces offshore attrition and re
  assert.equal(s.factions.senate.treasury,before-13);
  assert.equal(activeEffects(s,'senate').navalPower,undefined);
  for(let i=0;i<2;i++)tick(s);
+ // Restore a merchant already leased out during research to isolate the departure threshold.
+ for(const [enabled,supply,allowed] of [[false,31,false],[false,32,true],[true,24,false],[true,25,true]]){
+  let state=upgradeSave(JSON.parse(JSON.stringify(s)));
+  if(!enabled)state.development.senate.slots.military[0]=null;
+  state.naval.pirates=[];state.wars=[];
+  const merchant=()=>state.naval.fleets.find(f=>f.id==='market-africa');
+  Object.assign(merchant(),{ships:{merchant:1},sailors:60,order:null,port:'africa',zone:'african',supply});
+  const order=orderFleet(state,'senate',merchant().id,'freight','aegean-textiles');
+  assert.equal(order.ok,allowed);
+  if(!allowed){assert.equal(order.reason,'condition');assert.equal(merchant().port,'africa');continue}
+  assert.equal(order.months,3);
+  for(let i=1;i<=3;i++){
+   tick(state);
+   assert.equal(merchant().supply,supply-i*(enabled?5:8));
+   if(i===1)state=upgradeSave(JSON.parse(JSON.stringify(state)));
+  }
+  assert.equal(merchant().port,'egypt');
+ }
  const run=enabled=>{
   const state=upgradeSave(JSON.parse(JSON.stringify(s)));
   const slots=state.development.senate.slots.military;

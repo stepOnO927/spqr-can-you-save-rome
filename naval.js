@@ -583,6 +583,14 @@ function battleGroup(s,lead){
  // The warships lead the line and take their share of damage before the transports.
  return [...escorts,convoy];
 }
+export const fleetSupplyBurn=(s,f)=>Math.max(0,8-(activeEffects(s,f.owner).navalSupply||0));
+export function freightSupplyPlan(s,f,path){
+ const monthly=fleetSupplyBurn(s,f);
+ const months=Math.max(1,Math.ceil(path.length/fleetSpeed(f)));
+ // Keep one extra month in reserve and retain the commercial departure floor.
+ const required=Math.max(25,monthly*(months+1));
+ return {monthly,months,required,shortfall:Math.max(0,required-f.supply)};
+}
 export function orderFleet(s,owner,id,kind,target){
  const f=fleet(s,id);
  if(!f||f.owner!==owner||f.order?.armyId||f.reserve||f.mobilizing||!['patrol','escort','screen','intercept','pursue','blockade','raid','return','recon','supply','freight'].includes(kind))return {ok:false,reason:'fleet'};
@@ -624,7 +632,7 @@ export function orderFleet(s,owner,id,kind,target){
  const path=convoy?screenRoute(f,convoy):seaRoute(f.zone,targetZone);
  if(!path)return {ok:false,reason:'sea'};
  if(!ships(f)||f.hull<=0||kind!=='return'&&(f.supply<15||f.hull<25))return {ok:false,reason:'condition'};
- if(kind==='freight'&&f.supply<Math.max(25,8*(path.length+1)))return {ok:false,reason:'condition'};
+ if(kind==='freight'&&freightSupplyPlan(s,f,path).shortfall>0)return {ok:false,reason:'condition'};
  if(['patrol','escort','screen','raid'].includes(kind)&&!blockadePower(f))return {ok:false,reason:'operational-warships'};
  const returning=kind==='return'?f.order?.cargo||0:0;
  if(f.order?.kind==='supply'&&kind!=='return')report(s,{kind:'supply-loss',owner,port:f.order.targetPort,cargo:f.order.cargo,reason:'cancelled'});
@@ -1331,7 +1339,7 @@ function neededAtHarbor(s,owner,f){
 }
 function stagingStores(s,f,path){
  // Sailing and the final docking phase each consume stores before landfall.
- const burn=Math.max(0,8-(activeEffects(s,f.owner).navalSupply||0));
+ const burn=fleetSupplyBurn(s,f);
  return 20+burn*(1+Math.ceil(path.length/fleetSpeed(f)));
 }
 function reviewPickup(s,f){
@@ -1528,7 +1536,7 @@ function reserveHarbor(s,f,cashflow){
   .filter(({path})=>{
    if(!path)return false;
    const turns=1+Math.ceil(path.length/fleetSpeed(f)); // Dock on the turn after reaching the zone.
-   return f.supply-8*turns>=40&&s.factions[owner].treasury+turns*cashflow>=0;
+   return f.supply-fleetSupplyBurn(s,f)*turns>=40&&s.factions[owner].treasury+turns*cashflow>=0;
   }).sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id));
  return candidates[0]?.id||nearest.port;
 }
@@ -1849,7 +1857,7 @@ for(const q of [...n.queues]){
    f.hull=repair.nextHull;
   }
  }
- const crewNeeded=Object.entries(f.ships).reduce((n,[type,count])=>n+(SHIPS[type]?.crew||0)*count,0)-f.sailors;if(!f.reserve&&crewNeeded>0&&budget.treasury>=2&&budget.manpower>0){const recruited=Math.min(30,crewNeeded,budget.manpower);budget.treasury-=2;budget.manpower-=recruited;f.sailors+=recruited}const training=dock?localBuildingEffects(dock).navalExperience||0:0;if(!f.reserve&&training>0&&transportCrewReady(f))f.experience=Math.min(100,f.experience+training)}else{f.supply=Math.max(0,f.supply-8+(activeEffects(s,f.owner).navalSupply||0));if(f.supply===0)f.morale=moraleAfterLoss(f.morale,3,10)}maritimeHazards(s,f,log);rerouteCargoReturn(s,f);const order=f.order;if(!order||order.kind==='transport'&&order.arrived)continue;if(order.path.length){for(let step=0;step<fleetSpeed(f)&&order.path.length;step++){f.zone=order.path.shift();if(order.kind==='transport')order.departed=true}f.port=null}else if(order.targetPort){f.zone=portZone(order.targetPort);if(order.kind==='return'){if(!dockReturningFleet(s,f,order,log)&&isPortBlockaded(s,order.targetPort))blockadedReturns.add(f.id)}else if(order.kind==='transport')transportArrivals.push([f,order])}if(order.kind==='recon'&&!order.path.length){resolveReconOrder(s,f,avoidedNavalBattles,log);f.order=null}}
+ const crewNeeded=Object.entries(f.ships).reduce((n,[type,count])=>n+(SHIPS[type]?.crew||0)*count,0)-f.sailors;if(!f.reserve&&crewNeeded>0&&budget.treasury>=2&&budget.manpower>0){const recruited=Math.min(30,crewNeeded,budget.manpower);budget.treasury-=2;budget.manpower-=recruited;f.sailors+=recruited}const training=dock?localBuildingEffects(dock).navalExperience||0:0;if(!f.reserve&&training>0&&transportCrewReady(f))f.experience=Math.min(100,f.experience+training)}else{f.supply=Math.max(0,f.supply-fleetSupplyBurn(s,f));if(f.supply===0)f.morale=moraleAfterLoss(f.morale,3,10)}maritimeHazards(s,f,log);rerouteCargoReturn(s,f);const order=f.order;if(!order||order.kind==='transport'&&order.arrived)continue;if(order.path.length){for(let step=0;step<fleetSpeed(f)&&order.path.length;step++){f.zone=order.path.shift();if(order.kind==='transport')order.departed=true}f.port=null}else if(order.targetPort){f.zone=portZone(order.targetPort);if(order.kind==='return'){if(!dockReturningFleet(s,f,order,log)&&isPortBlockaded(s,order.targetPort))blockadedReturns.add(f.id)}else if(order.kind==='transport')transportArrivals.push([f,order])}if(order.kind==='recon'&&!order.path.length){resolveReconOrder(s,f,avoidedNavalBattles,log);f.order=null}}
  for(const f of n.fleets)finalizeDestroyedFleet(s,f,log);
  // Resolve docking after every fleet has moved, so fleet array order cannot
  // let an inbound transport slip past a newly established blockade.

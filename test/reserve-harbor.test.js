@@ -118,3 +118,14 @@ test('a debtor can lay up against a sighting but must still contest a blockade a
   if(blockade)assert.equal(f.order?.kind,'intercept');
  }
 });
+
+test('reserve routing accounts for Fleet Coordination through the docking turn',()=>{
+ const initial=evacuation();
+ for(const [active,stores,port] of [[false,70,'t003'],[true,69,'t003'],[true,70,'t044']]){
+  const s=structuredClone(initial);
+  if(active)s.development.caesar.slots.military[0]='fleet-coordination';
+  fleet(s).supply=stores;
+  tick(s);
+  assert.equal(fleet(s).order.targetPort,port);
+ }
+});
