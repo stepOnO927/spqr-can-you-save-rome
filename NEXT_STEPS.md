@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Fleet payroll and relief](docs/return-payroll.md).** Debt fell from 78 to 51 months in fifteen ten-year campaigns. Only seed 12345 changed, including an earlier Senate victory. Seed 402 still loses stability after a forced four-zone evacuation. Caesarian transport and early settlement variety remain open.
+
 - **[Peacetime grain and levy release](docs/peace-rations.md).** In fifteen ten-year runs the 25 shortage months after defeat fell to zero. Debt, stability collapse in two starts, sea transport and victory timing still need work.
 
 - **[Fleet Coordination and stores](docs/fleet-coordination-stores.md).** Dispatch, escort warnings and reserve diversion now account for the active policy. Controlled merchant trips verify the thresholds and cargo departure. Autonomous fleet usage still needs observation.

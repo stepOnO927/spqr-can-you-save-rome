@@ -18,7 +18,7 @@ import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261225i';
-import {fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261226n';
+import {fleetSpeed,fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261226n';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261215a';
 import {militaryResult,settlementEligible,settlementAge,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261226l';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261224i';
@@ -254,14 +254,19 @@ export function setTax(s,owner,level){
   return true;
 }
 
+// Legacy fiscal timestamps encode December 1 BCE as zero and January 1 CE as 13.
+function fiscalAge(s,stamp){
+ return s.year*12+s.month-stamp-(stamp<=0&&s.year>0?12:0);
+}
+
 // Caesar alleges that municipal contributions were demanded during the opening
 // mobilization (Civil War 1.6.8). The amount, loyalty cost and cooldown here
 // are game balance values. Only established, willing taxpayers can contribute.
 export function warContributionPlan(s,owner){
- const f=s.factions?.[owner],now=s.year*12+s.month,last=s.lastWarContribution?.[owner];
+ const f=s.factions?.[owner],last=s.lastWarContribution?.[owner];
  if(s.achievementState?.finalized)return {ok:false,reason:'campaign'};
  if(!s.grandMap||!f||owner==='rebels'||!s.wars.some(pair=>pair.includes(owner)&&pair.some(id=>id!==owner&&id!=='rebels')))return {ok:false,reason:'war'};
- if(Number.isFinite(last)&&now-last<12)return {ok:false,reason:'cooldown',remaining:12-(now-last)};
+ if(Number.isFinite(last)&&fiscalAge(s,last)<12)return {ok:false,reason:'cooldown',remaining:12-fiscalAge(s,last)};
  if(f.stability<40)return {ok:false,reason:'stability'};
  const candidates=s.regions.filter(r=>r.owner===owner&&r.loyalty>=65&&(r.civicSatisfaction??r.loyalty)>=55&&r.tax>0).sort((a,b)=>b.tax-a.tax||a.id.localeCompare(b.id));
  const sites=[];let taxable=0;
@@ -284,10 +289,10 @@ export function collectWarContributions(s,owner){
 // the Ilerda shortage (Civil Wars 1.52). Stored food, local strain and timing
 // below are bounded game values, not quantities reported in that passage.
 export function emergencyProvisionsPlan(s,owner){
- const f=s.factions?.[owner],now=s.year*12+s.month,last=s.lastEmergencyProvisions?.[owner];
+ const f=s.factions?.[owner],last=s.lastEmergencyProvisions?.[owner];
  if(s.achievementState?.finalized)return {ok:false,reason:'campaign'};
  if(!s.grandMap||!f||owner==='rebels'||!s.wars.some(w=>w.includes(owner)&&w.some(id=>id!==owner&&id!=='rebels')))return {ok:false,reason:'war'};
- if(Number.isFinite(last)&&now-last<12)return {ok:false,reason:'cooldown',remaining:12-(now-last)};
+ if(Number.isFinite(last)&&fiscalAge(s,last)<12)return {ok:false,reason:'cooldown',remaining:12-fiscalAge(s,last)};
  if(f.stability<40)return {ok:false,reason:'stability'};
  const candidates=s.regions.filter(r=>r.owner===owner&&r.food>=.5&&r.loyalty>=60&&(r.civicSatisfaction??r.loyalty)>=55&&!(r.foodRequisitionRemaining>0)).sort((a,b)=>b.food-a.food||a.id.localeCompare(b.id)).slice(0,4);
  const capacity=Math.max(0,nationalBudget(s,owner).foodCapacity-f.food);
@@ -1093,6 +1098,16 @@ function reviewPeaceTaxes(s,owner){
   f.aiPeaceRelief=true;
  }
 }
+function fleetReturnMonths(s,owner){
+ // Upkeep is charged before docking. Reassess when the first paid
+ // squadron can lay up instead of projecting full pay indefinitely.
+ let months=Infinity;
+ for(const f of s.naval?.fleets||[]){
+  if(f.owner!==owner||f.port||f.reserve||f.order?.kind!=='return'||!Array.isArray(f.order.path)||!fleetUpkeepDue(f))continue;
+  months=Math.min(months,1+Math.ceil(f.order.path.length/fleetSpeed(f)));
+ }
+ return Number.isFinite(months)?months:0;
+}
 // A court that already called on its towns can cover a payroll crisis
 // for one quarter. High taxation uses the ordinary civic and loyalty costs.
 function reviewWarTaxes(s,owner,owned){
@@ -1102,7 +1117,8 @@ function reviewWarTaxes(s,owner,owned){
  const now=campaignMonthIndex(s.year,s.month),last=s.aiWarTaxDates?.[owner];
  if(!active){
   // Contributions use the original save's year*12+month clock.
-  const sinceCall=s.year*12+s.month-s.lastWarContribution?.[owner];
+  const stamp=s.lastWarContribution?.[owner];
+  const sinceCall=fiscalAge(s,stamp);
   if(f.tax!=='normal'||f.treasury>0||!Number.isFinite(sinceCall)||sinceCall<0||sinceCall>=12||
      Number.isFinite(last)&&now-last<12)return;
  }
@@ -1193,6 +1209,16 @@ export function aiTurn(s,owner){
     const stationed=s.grandMap?s.armies.filter(a=>a.owner===owner&&a.region===regionId&&a.men>0&&!a.move&&!a.siege&&!a.reconPending):[];
     if(stationed.some(a=>a.men>=6000))return false;
     const front=stationed.sort((a,b)=>b.men-a.men)[0];
+    if(front?.men>=3000){
+      // Reserve payroll through docking on multi-month returns. A squadron
+      // already in port waters leaves the immediate relief decision alone.
+      const months=fleetReturnMonths(s,owner);
+      if(months>1){
+        const pending=s.armies.filter(a=>a.owner===owner&&a.reconPending?.kind==='reinforce').length;
+        const forecast=nationalBudget({...s,armies:[...s.armies,{owner,men:3000*(pending+1)}]},owner);
+        if(f.treasury-24+months*forecast.projectedNet<0)return false;
+      }
+    }
     if(front&&raiseAcrossWater(region(s,regionId),front))return true;
     return front&&requestReinforcements(s,front.id,owner).ok||recruitHere(regionId);
   };
@@ -1213,7 +1239,7 @@ export function aiTurn(s,owner){
   if(peaceful){
     const now=s.year*12+s.month,last=s.aiLevyReleaseDates?.[owner]??-Infinity;
     // Older saves store a raw year * 12 + month stamp. Skip year zero.
-    const elapsed=now-last-(last<=0&&s.year>0?12:0);
+    const elapsed=fiscalAge(s,last);
     if(owner!==s.player&&elapsed>=3){
       const field=s.armies.filter(a=>a.owner===owner&&a.men>0);
       const eligible=field.filter(a=>!a.aiGarrisonRegion&&a.men>1500&&!a.move&&!a.siege&&!a.reconPending&&!a.trainingRemaining&&region(s,a.region)?.owner===owner).sort((a,b)=>b.men-a.men);
