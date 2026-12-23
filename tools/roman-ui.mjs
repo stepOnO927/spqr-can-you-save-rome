@@ -54,10 +54,16 @@ async function service(order){
    await click('[data-cmd=levy-'+town+']');entry('levy',town,await el('.front-service [role=status]').innerText());
   }
  }
+ if(month>0&&await exists('[data-cmd=sell]')&&month%6===0){
+  await click('[data-cmd=sell]');entry('grain auction',await el('.front-service [role=status]').innerText());
+ }
  if(await exists('[data-cmd=yes]'))await click('[data-cmd=yes]');
  if(await exists('[data-cmd='+order+']')){
   await click('[data-cmd='+order+']');
-  entry(order,await el('.front-service [role=status]').innerText());
+  const result=await el('.front-service [role=status]').innerText();entry(order,result);
+  if(order==='draft'&&result!=='Done'&&await exists('[data-cmd=levyGrain]')){
+   await click('[data-cmd=levyGrain]');entry('grain levy',await el('.front-service [role=status]').innerText());
+  }
  }
  await click('.front-service [data-close]');
  await el('.front-service').waitFor({state:'detached'});
@@ -74,7 +80,7 @@ async function march(){
   await click('.army-list [data-dispatch="'+id+'"]');
   if(n===0||n===5)await el('#march-pace').selectOption('forced');
   const choices=await page.locator('#march-destination option:enabled').evaluateAll(nodes=>nodes.map(o=>o.value).filter(Boolean));
-  const target=month<8?targets.find(k=>choices.includes(k)):nextRoad(choices)||choices.find(k=>!home.includes(k));
+  const target=month<8&&!(n===4&&month>=3)?targets.find(k=>choices.includes(k)):nextRoad(choices)||choices.find(k=>!home.includes(k));
   if(target){
    if(month>=8)for(const btn of await page.locator('[data-column]:enabled').all())await btn.click();
    await el('#march-destination').selectOption(target);

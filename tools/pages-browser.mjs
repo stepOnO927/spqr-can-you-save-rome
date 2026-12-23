@@ -6,7 +6,7 @@ import {checkConsent} from './analytics-consent-browser.mjs';
 import {chromium} from 'playwright';
 
 const base='http://127.0.0.1:5174',other='http://localhost:5174',failures=[];
-const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader']});
 async function open(url){
   const page=await browser.newPage({acceptDownloads:true,viewport:{width:1920,height:1080}});
   await page.route(/cloudflareinsights\.com|googletagmanager\.com/,route=>route.abort());
@@ -54,10 +54,14 @@ try{
   await main.locator('#load').evaluate(button=>button.click());
   await main.locator('#save-transfer-open').click();
   await main.locator('#save-transfer-dialog[open]').waitFor();
+  const ready=main.locator('#save-transfer-dialog[open] #save-transfer-export[download][href^="blob:"]');
+  await ready.click({trial:true});
+  console.log('Prepared local archive, export enabled');
   const [download]=await Promise.all([
     main.waitForEvent('download'),
-    main.locator('#save-transfer-export').click().then(async()=>{
+    ready.click().then(async()=>{
       const message=await main.locator('#save-transfer-status').innerText();
+      console.log('Export clicked',message);
       assert.match(message,/Save file exported|存档文件已导出/);
     })
   ]);

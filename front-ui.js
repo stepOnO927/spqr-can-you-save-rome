@@ -1,4 +1,4 @@
-import {settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
+import {accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
 import {recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
@@ -57,6 +57,8 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     <button style="float:right" data-close>× ${say('关闭','Close')}</button>
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
     <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
+    ${accounts(s,id,places).inKind?'<p>'+say('军饷以粮折付，每节省1金消耗3粮。预计下月节省 ','Pay in grain at 3 food per gold. Forecast savings ')+accounts(s,id,places).inKind+'</p>':''}
+    ${f.treasury<0?'<p>'+say('欠饷月数 ','Arrears in months ')+(w?.wages?.[id]?.months||0)+say(' · 累计逃兵 ',' · Total deserters ')+(w?.wages?.[id]?.left||0)+say('，第四个月起稳定低于40且士气低于50将出现逃兵。',' · Desertion from month 4 when stability <40 and morale <50.')+'</p>':''}
     ${w?.bonds?.[id]?say('战债尚欠 ','War debt ')+w.bonds[id].due+say(' · 每月偿还3，违约稳定−1',' · 3 per month, arrears −1 stability'):cmd('bonds',say('发行战债 +30 · 偿还36 合法性−3','Issue bonds +30 · repay 36, −3 legitimacy'))}
     <details><summary>${say('征召与战区情报','Levies and reports')}</summary>
     <p>${say('征召三千人 · 金24 粮6 兵器1 忠诚−3','Raise 3000 · 24 gold 6 food 1 weapons −3 loyalty')}</p>
@@ -74,7 +76,9 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
      <div>${a.move?cmd('cancel',say('取消后续行军','Cancel remaining legs'))+cmd(a.move.paused?'resume':'halt',a.move.paused?say('继续','Resume'):say('暂停','Halt')):cmd('guard',say('驻防','Guard'))}
      ${adjacent(a.move?.to||a.region).filter(e=>place(e.to)?.owner===id).map(e=>cmd('to-'+e.to,(a.move?say('改道','Reroute'):say('撤往','Withdraw'))+' '+name(e.to))).join('')}</div>
      <p>${say('在己方战区停驻后可补充与训练','Rest on home soil to replenish and train')}</p>
+     ${cmd('sell',say('出售余粮 · 每批4粮，按市价八成结算','Sell up to 3 lots of 4 food at 80% market price'))}
      ${cmd('grain',say('当地采购 +4 粮 · 金','Buy 4 food · gold ')+(s.markets?.regions?.[a.region]?.goods?.grain?.price??'—'))}
+     ${cmd('levyGrain',say('以粮募兵600 · 粮16 稳定−2 每季一次','Grain levy 600 · 16 food −2 stability quarterly'))}
      ${cmd('draft',say('补员 600 · 金8 粮4','600 recruits · 8 gold 4 food'))}
      ${cmd('train',say('军官训练 3 月 · 金12','School 3 mo · 12 gold'))}
      ${cmd('depot',say('前进仓库 · 金14 粮6','Depot · 14 gold 6 food'))}
@@ -106,7 +110,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    box.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
     const c=b.dataset.cmd;
     if(c==='map'){showSupply=!showSupply;box.close();return}
-    const ok=c.startsWith('levy-')?!s.defeat&&recruit(s,c.slice(5)):['senatus','dictator'].includes(c)?settlement(s,c):c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
+    const ok=c==='sell'?consign(s,id,a.region):c.startsWith('levy-')?!s.defeat&&recruit(s,c.slice(5)):['senatus','dictator'].includes(c)?settlement(s,c):c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
      (a.move?issueRouteOrder(s,k,[c.slice(3)]):issueMilitaryOrder(s,k,'retreat',c.slice(3))).ok:
      ['cancel','guard','resume','halt'].includes(c)?issueMilitaryOrder(s,k,c).ok:fieldAction(s,k,c);
     draw(ok?say('已执行','Done'):say('条件不足，请核对驻地、资源和可用人员','Check station, resources and eligible personnel'));

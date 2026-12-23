@@ -83,24 +83,32 @@ if(typeof document!=='undefined'){
   const refresh=()=>{dialog.querySelector('.transfer-close').setAttribute('aria-label',label('Close','关闭'));trigger.textContent=label('Transfer saves','迁移存档');dialog.querySelector('h2').textContent=label('Transfer saves to another site','跨网站迁移存档');dialog.querySelector('.transfer-help').textContent=label('Save your current campaign first. Export on the old site, then import the file on the new site. Existing slots are never overwritten.','请先保存当前战役。在旧网站导出文件，再到新网站导入。已有栏位不会被覆盖。');dialog.querySelector('#save-transfer-export').textContent=label('Export saves','导出存档');dialog.querySelector('#save-transfer-import-label').textContent=label('Import saves','导入存档')};
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   refresh();
-  trigger.onclick=()=>{refresh();dialog.showModal()};
   const link=dialog.querySelector('#save-transfer-export');
-  link.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();link.click()}};
-  link.onclick=event=>{
-    const status=dialog.querySelector('#save-transfer-status');
+  const message=dialog.querySelector('#save-transfer-status');
+  let blobUrl;
+  function release(){
+    if(blobUrl)URL.revokeObjectURL(blobUrl);
+    blobUrl=null;link.removeAttribute('href');
+  }
+  function prepare(){
+    release();
     try{
       const bundle=exportSaves(localStorage);
-      if(!Object.keys(bundle.saves).length){
-        event.preventDefault();status.textContent=label('No saved campaigns found on this site.','此网站没有找到已保存的战役。');return;
-      }
-      const url=URL.createObjectURL(new Blob([JSON.stringify(bundle)],{type:'application/json'}));
+      if(!Object.keys(bundle.saves).length)return;
+      blobUrl=URL.createObjectURL(new Blob([JSON.stringify(bundle)],{type:'application/json'}));
       link.download='spqr-saves-'+new Date().toISOString().slice(0,10)+'.json';
-      link.href=url;
-      setTimeout(()=>{if(link.href===url)link.removeAttribute('href');URL.revokeObjectURL(url)},60000);
-      status.textContent=label('Save file exported. Keep it private.','存档文件已导出，请妥善保管。');
-    }catch{
-      event.preventDefault();status.textContent=label('Could not read browser saves.','无法读取浏览器存档。');
+      link.href=blobUrl;
+    }catch{message.textContent=label('Could not read browser saves.','无法读取浏览器存档。')}
+  }
+  trigger.onclick=()=>{refresh();message.textContent='';prepare();dialog.showModal()};
+  dialog.addEventListener('close',release);
+  window.addEventListener('storage',()=>{if(dialog.open)prepare()});
+  link.onkeydown=e=>{if(e.key===' '){e.preventDefault();link.click()}};
+  link.onclick=event=>{
+    if(!blobUrl){
+      event.preventDefault();message.textContent=label('No saved campaigns found on this site.','此网站没有找到已保存的战役。');return;
     }
+    message.textContent=label('Save file exported. Keep it private.','存档文件已导出，请妥善保管。');
   };
-  dialog.querySelector('#save-transfer-file').onchange=async event=>{const status=dialog.querySelector('#save-transfer-status'),file=event.target.files?.[0];if(!file)return;try{if(file.size>50*1024*1024)throw Error('File too large');const result=importSaves(JSON.parse(await file.text()),localStorage);status.textContent=label(`Imported ${result.imported.length}; already present ${result.unchanged.length}; skipped ${result.skipped.length}. Reload to see imported saves.`,`已导入 ${result.imported.length} 项，已有 ${result.unchanged.length} 项，跳过 ${result.skipped.length} 项。刷新页面后即可读取。`)+(result.skipped.length?' '+result.skipped.map(issue=>transferIssue(issue,zh())).join(label('; ','；')):'')+(!localStorage.persistent?' '+label('Browser storage is restricted; export a file before closing.','浏览器存储受限；关闭前请导出文件。'):'')}catch(error){status.textContent=label('Import failed: '+error.message,'导入失败：'+(error.message==='File too large'?'文件超过 50 MB。':error instanceof SyntaxError||error.message==='Invalid SPQR transfer file'?'请选择有效的 SPQR 迁移文件。':'请检查文件是否可读，以及浏览器是否有足够的存储空间。'))}event.target.value=''};
+  dialog.querySelector('#save-transfer-file').onchange=async event=>{const status=dialog.querySelector('#save-transfer-status'),file=event.target.files?.[0];if(!file)return;try{if(file.size>50*1024*1024)throw Error('File too large');const result=importSaves(JSON.parse(await file.text()),localStorage);if(dialog.open)prepare();status.textContent=label(`Imported ${result.imported.length}; already present ${result.unchanged.length}; skipped ${result.skipped.length}. Reload to see imported saves.`,`已导入 ${result.imported.length} 项，已有 ${result.unchanged.length} 项，跳过 ${result.skipped.length} 项。刷新页面后即可读取。`)+(result.skipped.length?' '+result.skipped.map(issue=>transferIssue(issue,zh())).join(label('; ','；')):'')+(!localStorage.persistent?' '+label('Browser storage is restricted; export a file before closing.','浏览器存储受限；关闭前请导出文件。'):'')}catch(error){status.textContent=label('Import failed: '+error.message,'导入失败：'+(error.message==='File too large'?'文件超过 50 MB。':error instanceof SyntaxError||error.message==='Invalid SPQR transfer file'?'请选择有效的 SPQR 迁移文件。':'请检查文件是否可读，以及浏览器是否有足够的存储空间。'))}event.target.value=''};
 }

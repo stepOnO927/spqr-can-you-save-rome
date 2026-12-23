@@ -1,4 +1,4 @@
-import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {newGame,tick,upgradeSave,diplomacy} from '../engine.js?v=world-main-merge-1';
 import {appendFileSync,readFileSync,readdirSync} from 'node:fs';
 const sides=['caesar','senate'];
 const sum=a=>a.reduce((n,v)=>n+v,0);
@@ -59,6 +59,14 @@ function run(i){
  }catch(e){r.error=String(e.stack);process.exitCode=1}
  r.winner??='open';r.recovered=s.front?.returned||0;
  return r;
+}
+if(process.env.TRACE){
+ const t=newGame('caesar');t.seed=103;t.world.intelSeed=(103^0x53a2)>>>0;t.world.dynasties.seed=(103^0xd3c1)>>>0;t.difficulty='expert';
+ diplomacy(t,'caesar','egypt','war');
+ for(let i=1;i<=96&&!t.defeat;i++){
+  tick(t);
+  if(i%6===0||t.defeat)console.log('MULTI',i,t.defeat||false,t.factions.caesar.treasury,t.armies.filter(a=>sides.includes(a.owner)).map(a=>[a.id,a.region,a.men,a.move?.to||a.order?.kind].join('/')).join(' '));
+ }
 }
 if(group==='report'){
  const data=readdirSync('trials').filter(x=>x.endsWith('.ndjson')).flatMap(x=>readFileSync('trials/'+x,'utf8').trim().split('\n').map(JSON.parse));

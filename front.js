@@ -3,7 +3,7 @@ const roman=id=>id==='caesar'||id==='senate';
 const time=s=>s.year*12+s.month;
 const site=(s,id)=>s.regions.find(r=>r.id===id);
 const cap=x=>Math.max(0,Math.min(100,x));
-export const civil=(s,a,b)=>s.scenario!=='revolution'&&!s.localCampaign&&roman(a)&&roman(b)&&a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
+export const civil=(s,a,b)=>roman(s.player)&&s.scenario!=='revolution'&&!s.localCampaign&&roman(a)&&roman(b)&&a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 export function ledger(s){
  return s.front??={care:[],captives:[],returned:0,history:[],operations:{},routes:{},levies:{},tradition:{},exchanges:0,opened:time(s)};
 }
@@ -51,6 +51,10 @@ export function fieldAction(s,id,kind,owner=s.player){
   s.factions[other.owner].manpower+=Math.ceil(other.count/2);other.count=0;
  }else if(kind==='depot'&&home&&f.treasury>=14&&f.food>=6&&site(s,a.region).depot!==owner){
   f.treasury-=14;f.food-=6;site(s,a.region).depot=owner;
+ }else if(kind==='levyGrain'&&home&&f.food>=24&&f.manpower>=600&&f.stability>=12&&a.men<=13400&&a.lastReinforcedAt!==time(s)&&time(s)-(a.lastLevy??-Infinity)>=3){
+  f.food-=16;f.manpower-=600;f.stability-=2;
+  a.experience=Math.round(a.men*a.experience*100/(a.men+600))/100;
+  a.men+=600;a.lastLevy=a.lastReinforcedAt=time(s);a.organization=cap((a.organization??80)-12);
  }else if(kind==='draft'&&home&&f.treasury>=8&&f.food>=4&&f.manpower>=600&&a.men<=13400&&a.lastDraft!==time(s)&&a.lastReinforcedAt!==time(s)){
   f.treasury-=8;f.food-=4;f.manpower-=600;
   a.experience=Math.round(100*a.experience*a.men/(a.men+600))/100;a.men+=600;
@@ -91,7 +95,7 @@ export function recover(s){
   if(rest){
    a.organization=cap((a.organization??85)+(a.owner==='caesar'?10:7));
    a.fatigue=Math.max(0,(a.fatigue||0)-9);
-   if(a.morale<65)a.morale=Math.min(65,a.morale+3);
+   if(a.morale<65&&s.factions[a.owner].treasury>=0)a.morale=Math.min(65,a.morale+3);
    if(a.school&&!--a.school){a.skill=Math.min(5,a.skill+1);w.graduates??={};w.graduates[a.owner]=(w.graduates[a.owner]||0)+1}
   }else a.organization=Math.max(30,(a.organization??85)-3);
  }
@@ -193,6 +197,7 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(f.food<10&&f.treasury>12&&fieldAction(s,a.id,'grain',a.owner))return true;
  if(f.treasury<10&&f.stability>=50&&f.food>=10&&fieldAction(s,a.id,'bonds',a.owner))return true;
  const alone=!s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&b.men>0&&b.region===a.region);
+ if(a.men<4500&&f.treasury<15&&f.food>=48&&f.stability>=35&&fieldAction(s,a.id,'levyGrain',a.owner))return true;
  const pressure=threats.reduce((m,r)=>Math.max(m,estimate(r)),0);
  const vulnerable=pressure>0&&alone&&here.id===plan.base;
  const name=a.commander?.join(' ')||'';
@@ -203,7 +208,7 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
     site(s,'italiaS')?.owner===a.owner&&!a.fellBack&&f.food>18&&
     !s.armies.some(b=>b.owner===a.owner&&b.region==='italiaN'&&!b.move&&b.men>0)&&
     issue(s,a.id,'retreat','italiaS',a.owner).ok){a.fellBack=true;return true}
- if(rapid&&here.id==='roma'&&a.men<7300&&threats.length&&f.food>=6){
+ if(rapid&&alone&&here.id==='roma'&&a.men<7300&&threats.length&&f.food>=6){
   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
   return true;
  }
@@ -223,7 +228,9 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  }
  // Secure the open southern road before pressing a fortified capital alone.
  const wing=threats.find(r=>r.id==='picenum'&&here.id==='italiaN'&&rapid&&alone);
- const target=wing||threats.find(r=>r.id===plan.target)||threats.find(r=>rapid&&r.id==='roma')||threats.find(r=>rapid&&r.id==='italiaN');
+ const local=threats.filter(r=>a.men>estimate(r)*.95&&a.morale>=60&&a.men>=5500&&a.organization>=65)
+  .sort((x,y)=>y.tax+y.food-x.tax-x.food)[0];
+ const target=wing||threats.find(r=>r.id===plan.target)||threats.find(r=>rapid&&r.id==='roma')||threats.find(r=>rapid&&r.id==='italiaN')||local;
  if(!target||f.food<5||a.men<estimate(target)*(rapid?.75:1.2))return false;
  if(a.lastFront&&a.lastFront.origin===target.id&&time(s)-a.lastFront.at<3&&a.morale<75){
   issue(s,a.id,'guard',null,a.owner);return true;
@@ -251,9 +258,13 @@ export function accounts(s,id,owned){
  const veterans=corps.filter(a=>a.experience>=2).reduce((n,a)=>n+a.men,0);
  const distance=corps.reduce((n,a)=>n+Math.max(0,(s.front.routes[a.id]?.length||0)-2),0);
  const administration=owned.reduce((n,r)=>n+(r.administrativeStatus==='occupied'?1:r.loyalty<55?.75:.35),0);
- const local=owned.reduce((n,r)=>n+(r.loyalty>=65&&r.food>=4?1:0),0);
- return {food:Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3),
- pay:Math.round(administration+distance/2)-Math.floor(veterans/3600)};
+ const local=owned.reduce((n,r)=>n+(r.loyalty>=65&&r.food>=4&&corps.some(a=>a.region===r.id&&!a.move)?1:0),0);
+ // Pay part of wages in kind from the previous month's surplus. Keep
+ // a 40-unit safety stock, with a hard ceiling of half of base payroll.
+ const payroll=corps.reduce((n,a)=>n+a.men,0)/1100;
+ const inKind=s.factions[id].treasury<35?Math.min(Math.floor(payroll/2),Math.max(0,Math.floor((s.factions[id].food-40)/3))):0;
+ return {food:Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-inKind*3,
+ pay:Math.round(administration+distance/2)-Math.floor(veterans/3600)-inKind,inKind};
 }
 export function allegiance(s,transfer,adjacent,log){
  if(!s.front||!civil(s,'caesar','senate'))return;
@@ -279,8 +290,8 @@ export function allegiance(s,transfer,adjacent,log){
    w.pressure[r.id]=(w.pressure[r.id]||0)+1;
    r.loyalty=cap(r.loyalty-5);
    if(w.pressure[r.id]===1)log(s,r.name[0]+' asks for a garrison after repeated defeats.',r.name[1]+'因连败动摇，请派驻军稳定局势。');
-   if(w.pressure[r.id]>=4&&r.loyalty<55&&transfer(s,r.id,rival).ok){
-    delete w.pressure[r.id];r.loyalty=40;
+   if(w.pressure[r.id]>=4&&r.loyalty<55&&transfer(s,r.id,rival,'peaceful').ok){
+    delete w.pressure[r.id];r.loyalty=55;
     log(s,r.name[0]+' opened its gates.',r.name[1]+'守军无援，地方议会开城。');
    }
   }
@@ -396,7 +407,12 @@ export function theatreOrders(s,owner,issue,blocked){
   return;
  }
  const spear=corps.find(a=>a.id==='xiii');
- if(!available(spear)||!core.includes(spear.region))return;
+ if(!available(spear))return;
+ if(ours('roma')&&f.treasury>=28&&f.food>=18){
+  const west=corps.find(a=>a.id==='viii');
+  if(available(west)&&west.men<6800&&issue(s,west.id,'reinforce',null,owner).ok)west.trainingMonth=time(s);
+ }
+ if(!core.includes(spear.region))return;
  if(f.treasury<18&&f.stability>=45)fieldAction(s,null,'bonds',owner);
  // At a secure bridgehead, send recruits to the field before committing
  // treasury to civil projects. Preserve experienced cadres and their pay.
@@ -438,4 +454,48 @@ export function remobilize(s,id,recruit,blocked){
  const recruited=owned.filter(r=>!blocked(r.id)&&!s.armies.some(a=>a.siege?.region===r.id)).sort((a,b)=>value(b)-value(a)).some(r=>recruit(s,r.id,id));
  if(recruited)(s.front.mobilized??={})[id]=time(s);
  return recruited;
+}
+
+// Local public auctions use existing grain; buying a batch costs at least
+// the same unit price, so buying and reselling provisions cannot mint gold.
+export function consign(s,owner,where){
+ const f=s.factions[owner],r=site(s,where),g=s.markets?.regions?.[where]?.goods?.grain;
+ if(!roman(owner)||s.defeat||r?.owner!==owner||!g||g.price<1||!Number.isFinite(g.price)||
+    r.lastAuction===time(s)||f.food<12||r.loyalty<35||s.armies.some(a=>a.siege?.region===where))return false;
+ const batches=Math.min(3,Math.max(0,Math.floor(2*g.consumption+g.production-g.stock)),Math.floor((f.food-8)/4));
+ if(!Number.isInteger(batches)||batches<1)return false;
+ const proceeds=Math.floor(batches*g.price*.8);
+ if(proceeds<=0)return false;
+ f.food-=batches*4;g.stock+=batches;f.treasury+=proceeds;r.lastAuction=time(s);
+ return true;
+}
+export function payArrears(s,id,log){
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return;
+ const f=s.factions[id],w=s.front;
+ const wages=(w.wages??={})[id]??={months:0,left:0};
+ const now=time(s);
+ if(wages.date===now)return;
+ wages.date=now;
+ if(f.treasury>=0){wages.months=0;return}
+ wages.months++;
+ if(wages.months<4||f.stability>=40)return;
+ const units=s.armies.filter(a=>a.owner===id&&a.men>0);
+ let loss=0;
+ for(const a of units){
+  if(a.morale>=50||a.men<=0)continue;
+  const n=Math.ceil(a.men*(f.treasury<=-50?.045:.015));
+  if(a.mounted)a.mounted=Math.floor(a.mounted*(a.men-n)/a.men);
+  a.men-=n;loss+=n;
+  if(!a.men){
+   w.tradition[a.id]={owner:id,name:a.name,experience:a.experience};
+   const person=s.world?.characters?.[a.characterId];
+   if(person?.alive)person.location=a.region;
+  }
+ }
+ wages.left+=loss;
+ if(loss){
+  s.armies=s.armies.filter(a=>a.owner!==id||a.men>0);
+  if(id===s.player&&(wages.months===4||wages.months%3===0||!s.armies.some(a=>a.owner===id)))
+   log(s,'Arrears cost '+loss+' deserters this month. Sell surplus grain or issue war bonds.','欠饷导致本月 '+loss+' 人离队。可在军务面板出售余粮或发行战债。');
+ }
 }

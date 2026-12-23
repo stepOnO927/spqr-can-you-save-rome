@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -52,4 +52,24 @@ ledger(s);s.regions[1].owner='caesar';a.region=b.region;b.region='roma';b.morale
 test('captured stores cannot duplicate and levies require manpower',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);s.regions[0].tax=7;s.regions[0].name=['C','山'];for(let i=0;i<2;i++)takeStores(s,s.regions[0],'senate',()=>{});check(f.treasury===92&&f.food===44&&s.factions.senate.treasury===68&&s.factions.senate.food===36);s.armies.shift();check(!remobilize(s,'caesar',()=>true,()=>false));f.manpower=5000;check(remobilize(s,'caesar',()=>true,()=>false))
+});
+
+test('arrears accumulate once, grain supply is finite',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.morale=30;f.stability=30;f.treasury=-90;const g={price:3,stock:1,consumption:2,production:2};s.markets={regions:{cisalpine:{goods:{grain:g}}}};check(consign(s,a.owner,a.region)&&!consign(s,a.owner,a.region));check(g.stock===4&&f.treasury===-83&&f.food===28);for(let i=0;i<4;i++){s.month++;payArrears(s,a.owner,()=>{});payArrears(s,a.owner,()=>{})}check(a.men===5730&&s.front.wages.caesar.left===270);f.treasury=5;s.month++;payArrears(s,a.owner,()=>{});check(s.front.wages.caesar.months===0)
+});
+
+test('wages in kind conserve the minimum food reserve',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);const owned=s.regions.slice(0,1);f.treasury=0;f.food=70;const q=accounts(s,a.owner,owned);check(q.inKind===2&&q.food===-5&&q.pay===-3);check(f.food===70&&f.treasury===0)
+});
+
+test('grain levy uses men, timing and political capital',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);f.stability=60;check(fieldAction(s,a.id,'levyGrain'));check(!fieldAction(s,a.id,'draft'));s.month++;check(!fieldAction(s,a.id,'levyGrain'));check(a.men===6600&&f.food===24&&f.manpower===1400&&a.experience<4)
+});
+
+test('Roman background battles do not enable field service in Han campaigns',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+s.player='han';const side={};losses(s,a,400,false,b.owner,side);check(!s.front&&!side.casualties)
 });
