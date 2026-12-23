@@ -75,3 +75,58 @@ test('the patrol left on station can fight the displaced reserve before it sails
  assert.equal(f.order.kind,'return');
  assert.equal(f.order.targetPort,'t044');
 });
+
+function shortConvoy(){
+ const s=setup(),f=ship(s);
+ f.port='italiaS';f.zone='adriatic';f.ships.transport=1;f.sailors-=70;
+ return s;
+}
+test('a relay can pay for its missing hull and sail both friendly legs after repeated reloads',()=>{
+ let s=shortConvoy();
+ const legs=new Set();
+ for(let i=0;i<11;i++){
+  tick(s);
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  const f=ship(s),a=army(s,'italy');
+  if(i<3){
+   const q=s.naval.queues.find(x=>x.port==='italiaS');
+   assert.equal(q.type,'transport');
+   assert.equal(q.aiFleetId,f.id);
+   assert.equal(f.ships.transport,1);
+   assert.equal(a.move,null);
+  }
+  if(a.move?.sea){
+   assert.equal(a.move.transportFleetId,f.id);
+   assert.equal(f.ships.transport,2);
+   legs.add(a.move.to);
+  }
+ }
+ assert.deepEqual([...legs],['t082','t087']);
+ assert.equal(army(s,'italy').region,'t087');
+});
+test('a relay does not order a hull for a garrison, a land front, peace or an unsafe passage',()=>{
+ for(const change of [
+  s=>army(s,'italy').aiGarrisonRegion='italiaS',
+  s=>region(s,'roma').owner='egypt',
+  s=>s.wars=[],
+  s=>s.naval.intel.senate={enemy:{owner:'egypt',zone:'adriatic',year:s.year,month:s.month,source:'recon',range:[7,11],confidence:'high'}}
+ ]){
+  const s=shortConvoy();change(s);advanceNaval(s);
+  assert.ok(!s.naval.queues.some(q=>q.owner==='senate'&&q.type==='transport'));
+ }
+});
+test('delivery follows the assigned squadron at a shared shipyard and falls back locally if it leaves',()=>{
+ for(const departed of [false,true]){
+  const s=shortConvoy(),f=ship(s);
+  advanceNaval(s);
+  const q=s.naval.queues.find(q=>q.aiFleetId===f.id);
+  assert.equal(q.type,'transport');
+  while(q.remaining>1){s.month++;advanceNaval(s)}
+  const visitor={...structuredClone(f),id:'visitor',ships:{light:1},order:null};
+  s.naval.fleets.unshift(visitor);
+  if(departed){f.port='sicilia';f.zone='ionian'}
+  s.month++;advanceNaval(s);
+  assert.equal(f.ships.transport,departed?1:2);
+  assert.equal(visitor.ships.transport||0,departed?1:0);
+ }
+});

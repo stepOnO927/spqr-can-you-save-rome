@@ -1,4 +1,25 @@
-import {newGrandGame,tick,upgradeSave,nationalBudget} from '../engine.js';
+import {newGrandGame,tick,upgradeSave,nationalBudget,isWar} from '../engine.js';
+
+import {grandAdjacent,canEmbark} from '../grand-operations.js';
+import {reportedTransportDanger} from '../naval.js';
+// End-of-month opportunities, not a reconstruction of decisions made earlier
+// in the turn. Count a command once even when several beaches are available.
+function observePorts(state,owner,item){
+ if(!state.wars.some(w=>w.includes(owner)))return;
+ for(const a of state.armies){
+  if(a.owner!==owner||a.men<1200||a.move||a.siege||a.reconPending||a.trainingRemaining||a.aiGarrisonRegion===a.region)continue;
+  const from=state.regions.find(r=>r.id===a.region);
+  if(!from?.port||from.owner!==owner)continue;
+  item.readyPortMonths++;
+  const targets=grandAdjacent(from.id).filter(e=>e.sea).map(e=>state.regions.find(r=>r.id===e.to)).filter(r=>r?.port&&isWar(state,owner,r.owner));
+  if(!targets.length)continue;
+  item.hostileCoastMonths++;
+  if(state.factions[owner].treasury<8){item.cashBlocked++;continue}
+  if(!targets.some(r=>canEmbark(state,a,from,r))){item.liftBlocked++;continue}
+  if(targets.every(r=>reportedTransportDanger(state,a,r))){item.dangerBlocked++;continue}
+  item.openLandingMonths++;
+ }
+}
 
 // Ordinary-resource AI-versus-AI futures: observe orders and finances without
 // changing either court's rules, ships, treasury or available information.
@@ -12,7 +33,7 @@ if(selectedSeeds.some(seed=>!seeds.includes(seed)))throw Error('Unknown cohort s
 for(const seed of selectedSeeds){
  let state=newGrandGame('parthia');state.seed=seed;
  const owners=['senate','caesar'];
- const stats=Object.fromEntries(owners.map(owner=>[owner,{combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,orders:{},shipsAtEnd:0}]));
+ const stats=Object.fromEntries(owners.map(owner=>[owner,{readyPortMonths:0,hostileCoastMonths:0,cashBlocked:0,liftBlocked:0,dangerBlocked:0,openLandingMonths:0,combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,orders:{},shipsAtEnd:0}]));
  const priorOrder=new Map(),seenReports=new Set();
  const navalBattles=[],transportDisruptions=[],caesarActive=[];let sameZoneWarMonths=0;
  for(let month=1;month<=months;month++){
@@ -29,8 +50,12 @@ for(const seed of selectedSeeds){
    item.negativeCashMonths+=Number(budget.projectedNet<0);
    item.treasuryMin=Math.min(item.treasuryMin,court.treasury);item.treasuryMax=Math.max(item.treasuryMax,court.treasury);
    item.reportedEnemyMonths+=Number(Object.values(state.naval.intel?.[owner]||{}).some(report=>report.owner!==owner&&state.wars.some(w=>w.includes(owner)&&w.includes(report.owner))));
+   observePorts(state,owner,item);
    for(const fleet of combatFleets){
     const kind=fleet.order?.kind||'idle';item.orders[kind]=(item.orders[kind]||0)+1;
+   }
+   for(const fleet of fleets){
+    const kind=fleet.order?.kind||'idle';
     if(kind==='transport'&&priorOrder.get(fleet.id)!=='transport')item.transportStarts++;
     priorOrder.set(fleet.id,kind);
    }

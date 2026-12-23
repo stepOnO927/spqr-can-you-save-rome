@@ -1227,6 +1227,12 @@ function friendlySeaRelayToWarFront(s,owner,origin,allowLeg=null){
  }
  return false;
 }
+function fundedRelay(s,owner,origin,routeSafe){
+ if(armyHasLandFront(s,owner,origin))return false;
+ const cash=s.factions[owner].treasury;
+ return friendlySeaRelayToWarFront(s,owner,origin,(from,to,legs)=>
+  cash>=24+8*legs&&routeSafe(portZone(from),portZone(to)));
+}
 function seaLiftNeedsNewShips(s,owner,origin){
  // A new hull takes months, and a distant dock adds a staging voyage. Do not
  // purchase it for a nearby enemy coast already reachable by the same army on land.
@@ -1278,10 +1284,7 @@ function aiTransportStagingPort(s,owner,f){
    });
    if(!useful)return null;
   }else{
-   if(armyHasLandFront(s,owner,origin.id))return null;
-   const cash=s.factions[owner].treasury;
-   if(!friendlySeaRelayToWarFront(s,owner,origin.id,(from,to,legs)=>
-    cash>=24+8*legs&&routeSafe(portZone(from),portZone(to))))return null;
+   if(!fundedRelay(s,owner,origin.id,routeSafe))return null;
   }
   return {origin,score:a.men/1000-travel*2};
  }).filter(Boolean).sort((a,b)=>b.score-a.score)[0]?.origin||null;
@@ -1369,15 +1372,24 @@ function issueCoordinatedPursuit(s,owner,plan){
 }
 function aiTransportShipbuilding(s,owner){
  const treasury=s.factions[owner].treasury,cashflow=aiNavalCashflow(s,owner);
- if(treasury<100||cashflow<=0)return false;
+ if(treasury<100||cashflow<=0||!s.wars.some(w=>w.includes(owner)))return false;
  const fleets=s.naval.fleets.filter(f=>f.owner===owner&&ships(f));
- const coastalArmies=s.armies.filter(a=>a.owner===owner&&a.men>=1200&&!a.move&&!a.siege&&s.regions.some(r=>r.id===a.region&&r.owner===owner&&r.port)&&seaLiftNeedsNewShips(s,owner,a.region)).sort((a,b)=>b.men-a.men);
+ const coastalArmies=s.armies.filter(a=>a.owner===owner&&a.men>=1200&&!a.move&&!a.siege&&!a.trainingRemaining&&!a.reconPending&&a.aiGarrisonRegion!==a.region&&s.regions.some(r=>r.id===a.region&&r.owner===owner&&r.port)).sort((a,b)=>b.men-a.men);
  for(const army of coastalArmies){
   if(fleets.some(f=>fleetCapacity(f,s)>=army.men))continue;
   const candidate=fleets.filter(f=>f.port&&!f.reserve&&!f.mobilizing&&!f.order&&fleetCapacity(f,s)>0&&s.regions.some(r=>r.id===f.port&&r.owner===owner&&r.buildings?.includes('shipyard'))&&!s.naval.queues.some(q=>q.port===f.port)).sort((a,b)=>fleetCapacity(b,s)-fleetCapacity(a,s))[0];
   if(candidate&&aiSupplyDestination(s,owner,candidate))continue;
   const dock=candidate?.port||(!fleets.some(f=>fleetCapacity(f,s)>0)&&s.regions.find(r=>r.id===army.region&&r.buildings?.includes('shipyard'))?.id);
   if(!dock)continue;
+  if(!seaLiftNeedsNewShips(s,owner,army.region)){
+   if(hostileSeaLanding(s,owner,army.region))continue;
+   const risk=reportedSeaRisk(s,owner),escort=candidate?warshipCount(candidate):0;
+   const safe=(from,to)=>{
+    const path=seaRoute(from,to);
+    return path&&!risk.exceeds(new Set([from,...path]),escort);
+   };
+   if(!safe(portZone(dock),portZone(army.region))||!fundedRelay(s,owner,army.region,safe))continue;
+  }
   const queued=queueShip(s,owner,dock,'transport');
   if(queued.ok){if(candidate)s.naval.queues.at(-1).aiFleetId=candidate.id;return true}
  }
@@ -1668,7 +1680,9 @@ for(const q of [...n.queues]){
  q.stalledReason=null;q.remaining--;
  if(q.remaining>0)continue;
  n.queues.splice(n.queues.indexOf(q),1);
- let f=n.fleets.find(x=>x.owner===q.owner&&x.port===q.port&&!x.order&&!x.reserve);
+ const available=x=>x.owner===q.owner&&x.port===q.port&&!x.order&&!x.reserve;
+ // A named squadron waited in port for this hull. Never deliver it remotely.
+ let f=(q.aiFleetId&&n.fleets.find(x=>x.id===q.aiFleetId&&available(x)))||n.fleets.find(available);
  if(!f){f=makeFleet(`fleet-${n.nextFleet++}`,[`Fleet at ${site(q.port)?.site[0]||q.port}`,`${site(q.port)?.site[1]||q.port}舰队`],q.owner,q.port,{});n.fleets.push(f)}
  const existingShips=ships(f);f.ships[q.type]=(f.ships[q.type]||0)+1;
  f.hull=existingShips?Math.round((f.hull*existingShips+100)/(existingShips+1)):100;
