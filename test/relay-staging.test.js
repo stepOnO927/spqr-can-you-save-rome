@@ -130,3 +130,54 @@ test('delivery follows the assigned squadron at a shared shipyard and falls back
   assert.equal(visitor.ships.transport||0,departed?1:0);
  }
 });
+
+function lowStores(){
+ const s=setup(),f=ship(s);
+ f.port='anatolia';f.zone='aegean';f.supply=12;
+ return s;
+}
+test('an empty pickup loads stores for the sailing and docking phases plus usable lift at arrival',()=>{
+ let s=lowStores();
+ for(const [i,stores] of [37,62,54,46,38].entries()){
+  advanceNaval(s);
+  s.month++;
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  const f=ship(s);
+  assert.equal(f.supply,stores);
+  if(i===0)assert.equal(f.port,'anatolia');
+  else if(i===4)assert.equal(f.port,'italiaS');
+  else{
+   assert.equal(f.order.aiPickup,true);
+   assert.equal(f.order.targetPort,'italiaS');
+  }
+ }
+});
+test('only an empty AI pickup diverts when the waiting army leaves after a reload',()=>{
+ for(const ordinary of [false,true]){
+  let s=lowStores();
+  advanceNaval(s);s.month++;advanceNaval(s);s.month++;
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  const f=ship(s);
+  assert.ok(f.order.aiPickup);
+  if(ordinary)delete f.order.aiPickup;
+  army(s,'italy').region='roma';
+  advanceNaval(s);
+  assert.equal(f.zone,ordinary?'ionian':'aegean');
+  assert.equal(f.order?.targetPort==='italiaS',ordinary);
+ }
+});
+test('a natural relief fleet in seed 29 does not exhaust stores chasing a levy that moved inland',()=>{
+ let s=newGrandGame('parthia');s.seed=29;
+ for(let i=1;i<=30;i++){
+  tick(s);
+  if(i===24||i===26)s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  const f=ship(s);
+  if(i===25){assert.equal(f.port,'anatolia');assert.equal(f.supply,37)}
+  if(i===26){assert.equal(f.order.targetPort,'t010');assert.ok(f.order.aiPickup)}
+  if(i>=28){
+   assert.notEqual(army(s,'levy4').region,'t010');
+   assert.notEqual(f.order?.targetPort,'t010');
+   assert.ok(f.supply>0);
+  }
+ }
+});

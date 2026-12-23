@@ -1255,7 +1255,21 @@ function armyHasLandFront(s,owner,origin){
  }
  return false;
 }
-function aiTransportStagingPort(s,owner,f){
+function stagingStores(s,f,path){
+ // Sailing and the final docking phase each consume stores before landfall.
+ const burn=Math.max(0,8-(activeEffects(s,f.owner).navalSupply||0));
+ return 20+burn*(1+Math.ceil(path.length/fleetSpeed(f)));
+}
+function reviewPickup(s,f){
+ const order=f.order;
+ if(!order?.aiPickup||order.kind!=='return'||order.armyId||order.cargo||f.owner===s.player)return;
+ if(aiTransportStagingPort(s,f.owner,f,order.targetPort)&&f.supply>=stagingStores(s,f,order.path))return;
+ // Never cancel a troop or cargo return. This squadron is still empty.
+ const home=nearestFriendlyPort(s,f);
+ if(home)f.order={kind:'return',target:home.port,targetPort:home.port,path:home.path};
+ else delete order.aiPickup;
+}
+function aiTransportStagingPort(s,owner,f,onlyPort=null){
  const capacity=fleetCapacity(f,s);
  if(capacity<1200||!transportCrewReady(f)||f.hull<40||f.supply<20||s.factions[owner].treasury<35||!s.wars.some(w=>w.includes(owner)))return null;
  const risk=reportedSeaRisk(s,owner),escortStrength=warshipCount(f);
@@ -1265,7 +1279,7 @@ function aiTransportStagingPort(s,owner,f){
  };
  return s.armies.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reconPending&&!a.trainingRemaining&&a.aiGarrisonRegion!==a.region&&a.men>=1200&&a.men<=capacity&&a.region!==f.port).map(a=>{
   const origin=s.regions.find(r=>r.id===a.region&&r.owner===owner&&r.port);
-  if(!origin||transportAvailableAt(s,owner,origin.id,a.men,f.id))return null;
+  if(!origin||onlyPort&&origin.id!==onlyPort||transportAvailableAt(s,owner,origin.id,a.men,f.id))return null;
   const zone=portZone(origin.id);
   const pickup=seaRoute(f.zone,zone);
   if(!pickup||risk.exceeds(new Set([f.zone,...pickup]),escortStrength))return null;
@@ -1554,7 +1568,21 @@ function aiNavalOrders(s,owner,f,evacuated){
  if(transportBudget&&f.port&&f.hull>=40&&transportCrewReady(f)&&fleetCapacity(f,s)>=1200&&s.armies.some(a=>a.owner===owner&&!a.move?.sea&&!a.siege&&a.men>=1200&&a.men<=fleetCapacity(f,s)&&s.regions.find(r=>r.id===a.region)?.owner===owner&&ownedLandApproach(s,owner,a.region,f.port))&&friendlySeaRelayToWarFront(s,owner,f.port))return;
  if(f.port&&retireOptionalFleet&&!civilianOnly){reserveFleet(s,owner,f.id);return}
  if(treasury>=40){const destination=aiSupplyDestination(s,owner,f);if(destination)return orderFleet(s,owner,f.id,'supply',destination.id)}
- if(transportBudget){const embarkation=aiTransportStagingPort(s,owner,f);if(embarkation)return orderFleet(s,owner,f.id,'return',embarkation.id)}
+ if(transportBudget){
+  const embarkation=aiTransportStagingPort(s,owner,f);
+  if(embarkation){
+   const path=seaRoute(f.zone,portZone(embarkation.id));
+   if(f.supply<stagingStores(s,f,path)){
+    if(f.port)return;
+    const home=nearestFriendlyPort(s,f);
+    if(home)return orderFleet(s,owner,f.id,'return',home.port);
+   }else{
+    const result=orderFleet(s,owner,f.id,'return',embarkation.id);
+    if(result.ok)f.order.aiPickup=true;
+    return result;
+   }
+  }
+ }
  const threatened=(f.ships.trireme||f.ships.light||f.ships.quadrireme||f.ships.quinquereme)&&aiEscortTarget(s,owner,f);if(threatened)return orderFleet(s,owner,f.id,'escort',threatened.id);
  if(treasury>=wartimeReserve){const group=aiCoordinatedPursuitTarget(s,owner,f);if(group){const sent=issueCoordinatedPursuit(s,owner,group);if(sent.ok)return sent}}
  const pirate=s.naval.pirates.find(p=>p.zone===f.zone&&p.pressure>18);if(pirate&&(f.ships.trireme||f.ships.light||f.ships.quadrireme||f.ships.quinquereme))return orderFleet(s,owner,f.id,'patrol',f.zone);
@@ -1706,6 +1734,7 @@ for(const q of [...n.queues]){
  }
  for(const f of n.fleets)if(f.order?.kind==='raid'&&!hostileTradeRoute(s,f.owner,n.routes.find(r=>r.id===f.order.target))){f.order=null;if(f.owner===s.player)log(s,'The trade raid ended because its route no longer serves an enemy.','商路不再涉及敌方，袭扰命令已结束。')}
  for(const f of n.fleets){
+  reviewPickup(s,f);
   const order=f.order;
   if(order?.kind!=='return'||order.targetPort&&s.regions.find(r=>r.id===order.targetPort)?.owner===f.owner)continue;
   const oldPort=order.targetPort;

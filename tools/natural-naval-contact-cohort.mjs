@@ -1,7 +1,27 @@
 import {newGrandGame,tick,upgradeSave,nationalBudget,isWar} from '../engine.js';
 
 import {grandAdjacent,canEmbark} from '../grand-operations.js';
-import {reportedTransportDanger} from '../naval.js';
+import {reportedTransportDanger,fleetCapacity} from '../naval.js';
+// Classify by the first binding constraint. Short land approaches are a
+// separate measure and can overlap any of the fleet categories.
+function blockedLift(state,owner,army,targets,item){
+ const capable=state.naval.fleets.filter(f=>f.owner===owner&&fleetCapacity(f,state)>=army.men);
+ const active=capable.filter(f=>!f.reserve&&!f.mobilizing);
+ const local=active.filter(f=>f.port===army.region);
+ const key=!capable.length?'capacity':!active.length?'reserve':local.length?'localUnavailable':
+  active.some(f=>f.order?.kind==='return'&&f.order.targetPort===army.region)?'inbound':'elsewhere';
+ item.liftReasons[key]++;
+ const sites=new Map(state.regions.map(r=>[r.id,r.owner]));
+ const seen=new Set([army.region]),queue=[[army.region,0]];
+ for(const [here,steps] of queue){
+  if(targets.some(t=>t.id===here)){item.shortLandMonths++;break}
+  if(steps>=5)continue;
+  for(const {sea,to} of grandAdjacent(here)){
+   if(sea||seen.has(to)||sites.get(to)!==owner&&!isWar(state,owner,sites.get(to)))continue;
+   seen.add(to);queue.push([to,steps+1]);
+  }
+ }
+}
 // End-of-month opportunities, not a reconstruction of decisions made earlier
 // in the turn. Count a command once even when several beaches are available.
 function observePorts(state,owner,item){
@@ -15,7 +35,7 @@ function observePorts(state,owner,item){
   if(!targets.length)continue;
   item.hostileCoastMonths++;
   if(state.factions[owner].treasury<8){item.cashBlocked++;continue}
-  if(!targets.some(r=>canEmbark(state,a,from,r))){item.liftBlocked++;continue}
+  if(!targets.some(r=>canEmbark(state,a,from,r))){item.liftBlocked++;blockedLift(state,owner,a,targets,item);continue}
   if(targets.every(r=>reportedTransportDanger(state,a,r))){item.dangerBlocked++;continue}
   item.openLandingMonths++;
  }
@@ -33,7 +53,7 @@ if(selectedSeeds.some(seed=>!seeds.includes(seed)))throw Error('Unknown cohort s
 for(const seed of selectedSeeds){
  let state=newGrandGame('parthia');state.seed=seed;
  const owners=['senate','caesar'];
- const stats=Object.fromEntries(owners.map(owner=>[owner,{readyPortMonths:0,hostileCoastMonths:0,cashBlocked:0,liftBlocked:0,dangerBlocked:0,openLandingMonths:0,combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,orders:{},shipsAtEnd:0}]));
+ const stats=Object.fromEntries(owners.map(owner=>[owner,{readyPortMonths:0,hostileCoastMonths:0,cashBlocked:0,liftBlocked:0,liftReasons:{capacity:0,reserve:0,localUnavailable:0,inbound:0,elsewhere:0},shortLandMonths:0,dangerBlocked:0,openLandingMonths:0,combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,orders:{},shipsAtEnd:0}]));
  const priorOrder=new Map(),seenReports=new Set();
  const navalBattles=[],transportDisruptions=[],caesarActive=[];let sameZoneWarMonths=0;
  for(let month=1;month<=months;month++){
