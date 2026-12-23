@@ -1,4 +1,4 @@
-import {rebuild,fieldAction,phase,zone} from './front.js';
+import {settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
 import {recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
@@ -39,6 +39,12 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
   document.body.append(box);
   box.onclose=()=>{box.remove();render()};
   let unit=selected;
+  const legends={
+   cross:['渡过卢比孔河','Across the Rubicon','≋'],take:['占领罗马','Rome taken','⚑'],fall:['罗马失守','Rome lost','↓'],recover:['收复罗马','Rome recovered','↑'],
+   battle:['首次万人会战','First 10,000-man battle','⚔'],rival:['敌方主力战败','Opposing field command beaten','✦'],rout:['军团溃散','Formation lost','×'],
+   civil:['内部分裂','Internal conflict','◇'],empire:['帝制改革','Imperial reform','♛'],senatus:['权归元老院','Senatorial settlement','SPQR'],
+   dictator:['任命独裁官','Dictatorship','✧'],end:['战局落定','Campaign outcome','◆']
+  };
   function draw(note=''){
    const a=troops.find(t=>t.id===unit)||troops[0],f=s.factions[id],k=a?.id;
    const route=w?.routes[k],time=12*s.year+s.month,open=w?.politics?.[id]?.open;
@@ -46,10 +52,12 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    const prisoners=w?.captives||[],own=prisoners.find(p=>p.owner===id);
    const total=list=>list.reduce((n,p)=>n+p.count,0);
    const cmd=(v,t)=>'<button style="margin:3px;padding:6px 9px;white-space:normal" data-cmd="'+v+'">'+t+'</button>';
+   const review=campaignReview(s);
    box.innerHTML=`
     <button style="float:right" data-close>× ${say('关闭','Close')}</button>
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
     <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
+    ${w?.bonds?.[id]?say('战债尚欠 ','War debt ')+w.bonds[id].due+say(' · 每月偿还3，违约稳定−1',' · 3 per month, arrears −1 stability'):cmd('bonds',say('发行战债 +30 · 偿还36 合法性−3','Issue bonds +30 · repay 36, −3 legitimacy'))}
     <div role="status" style="color:#ffd58e">${note}</div>
     ${row?`<fieldset><legend>${row[z?0:1]} · ${name(open.region)} · ${open.expiry-time} ${say('月内','mo left')}</legend>
      ${cmd('yes',say('支付 ','Spend ')+describe(row[3],z)+' → '+describe(row[4],z))}
@@ -61,6 +69,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
      <div>${a.move?cmd('cancel',say('取消后续行军','Cancel remaining legs'))+cmd(a.move.paused?'resume':'halt',a.move.paused?say('继续','Resume'):say('暂停','Halt')):cmd('guard',say('驻防','Guard'))}
      ${adjacent(a.move?.to||a.region).filter(e=>place(e.to)?.owner===id).map(e=>cmd('to-'+e.to,(a.move?say('改道','Reroute'):say('撤往','Withdraw'))+' '+name(e.to))).join('')}</div>
      <p>${say('在己方战区停驻后可补充与训练','Rest on home soil to replenish and train')}</p>
+     ${cmd('grain',say('当地采购 +4 粮 · 金','Buy 4 food · gold ')+(s.markets?.regions?.[a.region]?.goods?.grain?.price??'—'))}
      ${cmd('draft',say('补员 600 · 金8 粮4','600 recruits · 8 gold 4 food'))}
      ${cmd('train',say('军官训练 3 月 · 金12','School 3 mo · 12 gold'))}
      ${cmd('depot',say('前进仓库 · 金14 粮6','Depot · 14 gold 6 food'))}
@@ -70,8 +79,14 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     <hr>${say('已归队或转预备役','Recovered')} ${w?.restored?.[id]||0} · ${say('被俘','Held abroad')} ${total(prisoners.filter(p=>p.owner===id))} · ${say('扣押','Held here')} ${total(prisoners.filter(p=>p.captor===id))}
     <div>${cmd('exchange',say('等额换俘','Swap'))} ${own?cmd('ransom',say('赎回','Ransom')+' '+own.count+' · '+Math.ceil(own.count/120)+say(' 金',' gold')):''}
     ${cmd('enlist',say('招降半数 · 金6 粮3 合法性−2','Enlist half · 6 gold 3 food −2 legitimacy'))}</div>
+    ${s.victory&&!w?.settlement&&places.some(r=>r.id==='roma')&&!s.world?.romanRegimes?.[id]?'<hr>'+cmd('senatus',say('还政元老院 · 金−18 合法性+8 各地忠诚+5','Senate · −18 gold +8 legitimacy +5 loyalty'))+cmd('dictator',say('独裁官 · 合法性−12 稳定+9 老兵士气+12','Dictator · −12 legitimacy +9 stability +12 veteran morale')):''}
     ${history.length?`<hr><b>${say('领土回放','Territorial history')}</b>
-     <input aria-label="Timeline" type="range" min="0" max="${history.length-1}" value="${history.length-1}" style="width:100%"><div data-frame></div>`:''}`;
+     <input aria-label="Timeline" type="range" min="0" max="${history.length-1}" value="${history.length-1}" style="width:100%"><div data-frame></div>
+     <div>${say('己方战损','Battle losses')} ${review.loss} · ${say('罗马得失','Rome changed hands')} ${review.capitalChanges}</div>
+     <details ${legacy?'open':''}><summary>${say('大事记与将领战绩','Milestones and commanders')}</summary>
+     ${review.events.map(d=>`<div style="border-left:3px solid #b68b49;padding-left:10px;margin-top:6px"><b style="color:#e6b96a">${legends[d.type][2]} ${legends[d.type][z?0:1]}</b> · ${d.year}/${d.month} ${d.place?name(d.place):''}</div>`).join('')}
+     ${review.leaders.map(c=>'<div>'+esc(c.name?.[z?1:0]||'—')+' · '+c.wins+say(' 胜 ',' W ')+c.losses+say(' 败',' L')+'</div>').join('')}
+     ${(s.experience?.decisions||[]).map(d=>'<div>'+d.year+'/'+d.month+' · '+esc(d.action)+' '+esc(d.detail)+'</div>').join('')}</details>`:''}`;
    box.querySelector('[data-close]').onclick=()=>box.close();
    const pick=box.querySelector('select');
    if(pick)pick.onchange=()=>{unit=pick.value;draw()};
@@ -86,7 +101,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    box.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
     const c=b.dataset.cmd;
     if(c==='map'){showSupply=!showSupply;box.close();return}
-    const ok=c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
+    const ok=['senatus','dictator'].includes(c)?settlement(s,c):c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
      (a.move?issueRouteOrder(s,k,[c.slice(3)]):issueMilitaryOrder(s,k,'retreat',c.slice(3))).ok:
      ['cancel','guard','resume','halt'].includes(c)?issueMilitaryOrder(s,k,c).ok:fieldAction(s,k,c);
     draw(ok?say('已执行','Done'):say('条件不足，请核对驻地、资源和可用人员','Check station, resources and eligible personnel'));

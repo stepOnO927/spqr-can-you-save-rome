@@ -710,7 +710,11 @@ export function sendInquiry(s,actor,target,subject='leaders',options={}){
  if(s.factions[actor].treasury<cost)return {ok:false,reason:'treasury'};
  if(hasPendingInquiry(s,actor,target))return {ok:false,reason:'pending'};
  const duration=inquiryDuration(target);s.factions[actor].treasury-=cost;const city=diplomaticCitySite(s,actor);if(city)city.treasury=s.factions[actor].treasury;
- (s.inquiries||=[]).unshift({actor,target,sentYear:s.year,sentMonth:s.month,remaining:duration,duration,subject,...(subject==='treaty_status'?{treatyReference:options.treatyReference}:{}),...(passage?{proposalId:passage.id,theaterId:passage.access.permittedTerritories[0],sourceMailId:options.sourceMailId||null}:{}),status:'pending',source:'official court',confidence:'unverified',...(options.titleAsset?{titleAsset:{kind:options.titleAsset.kind,id:options.titleAsset.id}}:{}),...(peaceTerms?{peaceTerms}:subject==='peace'?{peaceWarGeneration:s.world.warGenerations?.[pair(actor,target)]||0}:{}),...(target.endsWith('_claimant')?{targetGeneration:s.world.dynasticGenerations?.[target]||0}:{})});
+ // Keep outgoing court correspondence ahead of unrelated AI exchanges.
+ const inbox=s.inquiries||=[];
+ let index=0;
+ if(actor!==s.player)while(index<inbox.length&&inbox[index].actor===s.player)index++;
+ inbox.splice(index,0,{actor,target,sentYear:s.year,sentMonth:s.month,remaining:duration,duration,subject,...(subject==='treaty_status'?{treatyReference:options.treatyReference}:{}),...(passage?{proposalId:passage.id,theaterId:passage.access.permittedTerritories[0],sourceMailId:options.sourceMailId||null}:{}),status:'pending',source:'official court',confidence:'unverified',...(options.titleAsset?{titleAsset:{kind:options.titleAsset.kind,id:options.titleAsset.id}}:{}),...(peaceTerms?{peaceTerms}:subject==='peace'?{peaceWarGeneration:s.world.warGenerations?.[pair(actor,target)]||0}:{}),...(target.endsWith('_claimant')?{targetGeneration:s.world.dynasticGenerations?.[target]||0}:{})});
  if(actor===s.player)log(s,`A letter was sent to ${FACTIONS[target].short[0]}; a reply may take ${duration} months.`,`已向${FACTIONS[target].short[1]}寄信；等待回信约需${duration}个月。`);
  return {ok:true,duration};
 }
@@ -1206,8 +1210,12 @@ function aiSupplyReliefStep(s,army,owner){
 
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
+  if(s.front&&imperiumOn(s)&&['senate','caesar'].includes(owner)){
+   const committed=jointReservedArmies(s,owner);
+   front.theatreOrders(s,owner,issueMilitaryOrder,k=>committed.has(k)||planControlled(s,k));
+  }
   const occupation=s.regions.find(r=>r.owner===owner&&r.administrativeStatus==='occupied'&&s.factions[owner]?.treasury>=45&&administrationQuote(s,r.id,owner).ok);
-  if(occupation)startAdministration(s,occupation.id,owner);
+  if(occupation&&(!s.front||!["caesar","senate"].includes(owner)||s.factions[owner].treasury>=70))startAdministration(s,occupation.id,owner);
   if(owner!=='rebels'){
     const withdrawal=chooseAiOccupationWithdrawal(s,owner);
     if(withdrawal){
@@ -1309,6 +1317,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     }
     const threatened=neighbors.filter(r=>isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
     const estimate=r=>{const rival=reportedControl(s,owner,r.id)?.owner;return rival&&isWar(s,owner,rival)?estimatedStrength(s,owner,rival)/Math.max(1,s.regions.filter(x=>reportedControl(s,owner,x.id)?.owner===rival).length):0};
+    if(a.trainingMonth===now)continue;
     if(!reservedArmies.has(a.id)&&front.fieldOrders(s,a,objective,threatened,estimate,issueMilitaryOrder))continue;
     const ownSupport=neighbors.filter(r=>r.owner===owner).reduce((sum,r)=>sum+s.armies.filter(b=>b.owner===owner&&b.region===r.id&&!b.move&&b.id!==a.id).reduce((n,b)=>n+b.men,0),0);
     // Keep a real capital reserve while the Hexi garrison conducts frontier

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -33,4 +33,19 @@ s.alliances=[];recordFront(s);recordFront(s);check(s.front.history.length===1);c
 test('restore a lost standard without duplicating veterans',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);s.front.tradition.old={owner:'caesar',name:['X','十']};s.front.care=[{id:'old',owner:'caesar'}];let calls=0;const levy=()=>{calls++;s.armies.push({id:'new'});return true};check(!rebuild(s,'old',b.region,levy));check(rebuild(s,'old',a.region,levy));check(!rebuild(s,'old',a.region,levy));check(calls===1&&s.front.care[0].id==='new')
+});
+
+test('one loan installment per month and finite grain stock',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);f.stability=70;s.regions[0].tax=7;check(fieldAction(s,null,'bonds'));check(f.treasury===110&&!fieldAction(s,null,'bonds'));for(let i=0;i<12;i++){s.month++;recover(s);recover(s)}check(!s.front.bonds.caesar&&f.treasury===74);const grain={stock:1,price:3};s.markets={regions:{cisalpine:{goods:{grain}}}};check(fieldAction(s,a.id,'grain')&&!fieldAction(s,a.id,'grain'));check(f.food===44&&f.treasury===71&&grain.stock===0)
+});
+
+test('one settlement, real casualties and command record',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+s.alliances=[];recordFront(s);s.regions.push({id:'roma',owner:a.owner});s.month++;s.victory=true;recordFront(s);check(settlement(s,'senatus'));check(!settlement(s,'dictator'));check(f.treasury===62&&f.legitimacy===58);s.battles=[{attacker:a,defender:b,lossA:300,lossD:900,attackerWins:true,month:2,year:s.year}];let m=campaignReview(s);check(m.loss===300&&m.events.length===5&&m.leaders[0].wins===1)
+});
+
+test('depleted armies prepare before discretionary spending',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.regions[1].owner='caesar';a.region=b.region;b.region='roma';b.morale=59;s.regions.push({id:'roma',owner:b.owner},{id:'italiaS',owner:b.owner});let calls=[];for(let side of ['senate','caesar'])theatreOrders(s,side,(_,id,cmd)=>{calls.push(cmd);return {ok:true}},()=>false);check(calls.join()==='retreat,reinforce');check(a.trainingMonth===-587);
 });

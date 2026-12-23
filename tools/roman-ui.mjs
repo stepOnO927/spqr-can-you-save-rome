@@ -11,14 +11,24 @@ const [width,height,style,targets]=[
  [1920,1080,'attack',['cisalpine','narbo','italiaN']]
 ][n];
 const actor=n<3?'caesar':'senate',difficulty=n%3===2?'hard':'standard';
-const browser=await chromium.launch({args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-const page=await browser.newPage({viewport:{width,height},isMobile:width<900,hasTouch:width<900});
+const browser=await chromium.launch({args:['--no-sandbox']});
+const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce',isMobile:width<900,hasTouch:width<900});
 page.setDefaultTimeout(8000);
 const errors=[];
 page.on('pageerror',err=>{errors.push(err.message);console.error(err)});
 mkdirSync('war-ui',{recursive:true});
 let month=0;
-const snap=key=>page.screenshot({path:'war-ui/'+style+'-'+month+'-'+key+'.png'});
+const shots=[];
+async function snap(key){
+ const path='war-ui/'+style+'-'+month+'-'+key+'.png';
+ try{
+  await page.screenshot({animations:'disabled',scale:'css',path});
+  shots.push(key);
+ }catch(err){
+  entry('screenshot-error',key,String(err));
+  errors.push(String(err)); // Keep playing to capture the outcome. Fail at the end.
+ }
+}
 const entry=(...parts)=>{console.log('CAMPAIGN',month,...parts);appendFileSync('war-ui/chronicle.jsonl',JSON.stringify([month,...parts])+'\n')};
 const el=k=>page.locator(k).first(),exists=k=>el(k).isVisible(),click=k=>el(k).click();
 async function service(order){
@@ -38,7 +48,7 @@ async function march(){
  const buttons=page.locator('.army-list [data-dispatch]');
  const ids=await buttons.evaluateAll(nodes=>nodes.map(b=>b.dataset.dispatch));
  for(const id of ids){
-  if(n===3&&id==='pompey'||n===2&&month<8||n===1&&month<4)continue;
+  if(n===3&&(id==='pompey'||id==='italy'&&month<7)||n===2&&month<8||n===1&&month<4)continue;
   await click('.army-list [data-dispatch="'+id+'"]');
   if(n===0||n===5)await el('#march-pace').selectOption('forced');
   const choices=await page.locator('#march-destination option:enabled').evaluateAll(nodes=>nodes.map(o=>o.value).filter(Boolean));
@@ -46,7 +56,7 @@ async function march(){
   if(target){
    await el('#march-destination').selectOption(target);
    await click('[data-doctrine='+(n===0||n===5?'charge':n===2?'reserve':'cover')+']');
-   if(month<3)await snap('orders');
+   if(month===0)await snap('orders');
    entry(id,target,await el('.field-orders').innerText());
    await click('#confirm-column');return;
   }
@@ -61,11 +71,12 @@ try{
  await el('#campaign-difficulty').selectOption(difficulty);
  if(!await exists('#campaign-guide'))await click('.setup-advanced summary');
  await el('#campaign-guide').uncheck();
+ await page.evaluate(()=>document.fonts.ready.then(()=>true));
  await click('#start-campaign');
  entry(style,actor,difficulty,width,height);
  let last='';
  for(;month<480&&!await exists('#review-outcome');month++){
-  if(month%6===0)await snap('campaign');
+  if(month%12===0)await snap('campaign');
   if(await exists('#field-service')&&(month%6===0||(await el('#field-service').innerText()).includes('◆')))
    await service(month===0?['draft','depot','guard','guard','train','draft'][n]:month%12?'exchange':'draft');
   if(month<4||month%3===0)await march();
@@ -73,16 +84,18 @@ try{
   await click('#step');
   const date=await el('.map-toolbar h2').innerText();assert.notEqual(date,before);
   entry(date,await el('.victory-progress').innerText());
-  if(await exists('#review-battle')){
+  if(await exists('#review-battle')&&await el('#review-battle').getAttribute('data-battle-id')!==last){
+   last=await el('#review-battle').getAttribute('data-battle-id');
    await click('#review-battle');
    const battle=await el('.campaign-dialog[open]').innerText();
-   if(battle!==last){entry('battle',battle);last=battle;await snap('battle')}
+   entry('battle',battle);if(month<8||month%6===0)await snap('battle')
    await click('[data-dismiss]');
   }
  }
  assert.ok(await exists('#review-outcome'),'campaign unresolved after 480 months');
  entry('OUTCOME',await el('.victory-progress').innerText());
  await snap('end');await click('#review-outcome');await snap('legacy');
+ assert.ok(shots.includes('campaign')&&shots.includes('end')&&shots.includes('legacy'));
  assert.deepEqual(errors,[]);
-}catch(e){await snap('failure');entry('failure',String(e),(await page.locator('body').innerText()).slice(0,1300));throw e}
+}catch(e){entry('failure',String(e),(await page.locator('body').innerText()).slice(0,1300));await snap('failure').catch(err=>console.error(err));throw e}
 finally{await browser.close()}

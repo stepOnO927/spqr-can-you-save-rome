@@ -1,5 +1,10 @@
 function inheritSettlements(s,rival,parent){
  for(const r of s.regions)for(const town of r.localEntities||[]){
+  if(town.legalSovereign===rival)town.legalSovereign=parent;
+  if(town.pastureRights?.[rival]!=null){
+   town.pastureRights[parent]=Math.max(town.pastureRights[parent]??-Infinity,town.pastureRights[rival]);
+   delete town.pastureRights[rival];
+  }
   if(town.controller===rival)town.controller=parent;
   if(town.foothold?.owner===rival)town.foothold.owner=parent;
  }

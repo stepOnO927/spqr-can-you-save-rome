@@ -87,7 +87,7 @@ export function lastBattleButton(s,lang,{esc,n}){
  if(!b)return '';
  const won=b.attacker.owner===s.player?b.attackerWins:!b.attackerWins;
  const title=esc(n(s.regions.find(r=>r.id===b.region).name));
- return `<button id="review-battle" class="${won?'won':'lost'}">${lang==='zh'?'战报':'Battle'} · ${title} ${lang==='zh'?(won?'胜':'败'):(won?'✓':'×')}</button>`;
+ return `<button id="review-battle" data-battle-id="${esc(b.id||b.year+'-'+b.month+'-'+b.region)}" class="${won?'won':'lost'}">${lang==='zh'?'战报':'Battle'} · ${title} ${lang==='zh'?(won?'胜':'败'):(won?'✓':'×')}</button>`;
 }
 export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
  const b=ownBattle(s);

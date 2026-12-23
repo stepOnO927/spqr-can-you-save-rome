@@ -6,6 +6,20 @@ on:
 permissions:
   contents: read
 jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test front.test.js mandates.test.js
+      - run: TRACE=1 node tools/roman-trials.mjs standard 0 100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opening-trace
+          path: '*.ndjson'
   play:
     strategy:
       fail-fast: false
@@ -19,8 +33,6 @@ jobs:
         with:
           node-version: '22'
       - run: node --test mandates.test.js
-      - if: matrix.scenario == 0
-        run: TRACE=1 node tools/roman-trials.mjs standard 0 40
       - run: npm install --no-save playwright@1.64.1
       - run: npx playwright install chromium
       - run: |

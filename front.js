@@ -30,7 +30,15 @@ export function fieldAction(s,id,kind,owner=s.player){
  if(!roman(owner)||s.defeat||!f)return false;
  const home=a&&!a.move&&!a.siege&&!a.reorg&&site(s,a.region)?.owner===owner;
  const own=w.captives.find(p=>p.owner===owner),other=w.captives.find(p=>p.captor===owner);
- if(kind==='exchange'&&own&&other){
+ const market=a&&s.markets?.regions?.[a.region]?.goods?.grain;
+ if(kind==='grain'&&home&&market?.stock>=1&&market.price>0&&f.treasury>=market.price){
+  market.stock--;market.consumed=(market.consumed||0)+1;
+  f.treasury-=market.price;f.food+=4;
+ }else if(kind==='bonds'&&!w.bonds?.[owner]&&f.stability>=35&&f.legitimacy>=35&&f.treasury>=-24&&
+  s.regions.filter(r=>r.owner===owner&&r.loyalty>=50).reduce((n,r)=>n+r.tax,0)>=6){
+  w.bonds??={};w.bonds[owner]={due:36,start:time(s)};
+  f.treasury+=30;f.legitimacy-=3;
+ }else if(kind==='exchange'&&own&&other){
   const n=Math.min(own.count,other.count);
   for(const p of [own,other]){s.factions[p.owner].manpower+=n;p.count-=n}
   w.exchanges+=n;
@@ -58,6 +66,15 @@ export function fieldAction(s,id,kind,owner=s.player){
 }
 export function recover(s){
  const w=s.front;if(!w)return;
+ for(const [id,debt] of Object.entries(w.bonds||{})){
+  const f=s.factions[id],today=time(s);
+  if(today<=debt.start||today===debt.last)continue;
+  debt.last=today;
+  const charge=Math.min(3,debt.due,Math.max(0,f.treasury));
+  if(charge<Math.min(3,debt.due))f.stability=cap(f.stability-1);
+  debt.due-=charge;f.treasury-=charge;
+  if(!debt.due)delete w.bonds[id];
+ }
  w.care=w.care.filter(p=>{
   if(time(s)<p.due)return true;
   const f=s.factions[p.owner],a=s.armies.find(u=>u.owner===p.owner&&u.id===p.id&&u.men>0);
@@ -173,6 +190,8 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(!plan)return false;
  const f=s.factions[a.owner],here=site(s,a.region);
  if(here?.owner!==a.owner)return false;
+ if(f.food<10&&f.treasury>12&&fieldAction(s,a.id,'grain',a.owner))return true;
+ if(f.treasury<10&&f.stability>=50&&f.food>=10&&fieldAction(s,a.id,'bonds',a.owner))return true;
  const alone=!s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&b.men>0&&b.region===a.region);
  const pressure=threats.reduce((m,r)=>Math.max(m,estimate(r)),0);
  const vulnerable=pressure>0&&alone&&here.id===plan.base;
@@ -184,12 +203,16 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
     site(s,'italiaS')?.owner===a.owner&&!a.fellBack&&f.food>18&&
     !s.armies.some(b=>b.owner===a.owner&&b.region==='italiaN'&&!b.move&&b.men>0)&&
     issue(s,a.id,'retreat','italiaS',a.owner).ok){a.fellBack=true;return true}
+ if(rapid&&here.id==='roma'&&a.men<7300&&threats.length&&f.food>=6){
+  if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
+  return true;
+ }
  if(rapid&&here.id==='italiaN'&&a.men>=5300&&threats.some(r=>r.id==='roma')&&a.morale>=70&&
     issue(s,a.id,'attack','roma',a.owner).ok){if(a.move)a.move.tactic='charge';return true}
  if(rapid&&a.experience>=2&&a.men<8400&&f.treasury>=24&&f.food>=14&&
     (here.id==='italiaN'||a.men<4800)&&fieldAction(s,a.id,'draft',a.owner))return true;
- if(a.owner==='caesar'&&here.id==='narbo'&&a.men<7200&&threats.some(r=>r.id==='hispaniaN')&&f.food>8){
-  if(f.treasury>=24&&fieldAction(s,a.id,'draft',a.owner))return true;
+ if(a.owner==='caesar'&&here.id==='narbo'&&a.men<5700&&threats.some(r=>r.id==='hispaniaN')&&f.food>8){
+  if(f.treasury>=50&&fieldAction(s,a.id,'draft',a.owner))return true;
   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
   return true;
  }
@@ -311,4 +334,75 @@ export function rebuild(s,old,where,recruit){
  force.name=reg.name.slice();force.predecessor=old;reg.rebuilt=force.id;
  for(const batch of w.care)if(batch.id===old&&batch.owner===s.player)batch.id=force.id;
  return true;
+}
+
+// Political settlement is a player choice with persistent fiscal consequences.
+// It never declares victory. A Principate still requires the existing reform.
+export function settlement(s,kind){
+ const id=s.player,w=s.front,f=s.factions[id];
+ if(!w||w.settlement||!s.victory||s.defeat||site(s,'roma')?.owner!==id||
+    s.world?.romanRegimes?.[id]||!['senatus','dictator'].includes(kind))return false;
+ const veterans=s.armies.filter(a=>a.owner===id&&a.experience>=2);
+ if(kind==='senatus'){
+  if(f.treasury<18)return false;
+  f.treasury-=18;f.legitimacy=cap(f.legitimacy+8);
+  for(const r of s.regions.filter(r=>r.owner===id))r.loyalty=cap(r.loyalty+5);
+ }else{
+  if(!veterans.length||f.legitimacy<12)return false;
+  f.legitimacy-=12;f.stability=cap(f.stability+9);
+  for(const a of veterans)a.morale=cap(a.morale+12);
+ }
+ w.settlement={kind,year:s.year,month:s.month};return true;
+}
+export function campaignReview(s){
+ const id=s.player,w=s.front,history=w?.history||[],events=[],leaders=new Map();
+ let first=true,rome=history[0]?.land.includes('roma'),held=rome,loss=0,big=false,capitalChanges=0;
+ const record=(h,type,place)=>events.push({year:h.year,month:h.month,type,place});
+ for(const h of history){
+  if(first&&id==='caesar'&&h.land.includes('italiaN')){record(h,'cross','italiaN');first=false}
+  const control=h.land.includes('roma');
+  if(control!==rome){record(h,control?(held?'recover':'take'):'fall','roma');rome=control;held||=control;capitalChanges++}
+ }
+ for(const b of [...(s.battles||[])].reverse()){
+  const attack=b.attacker.owner===id;
+  if(!attack&&b.defender.owner!==id)continue;
+  const a=attack?b.attacker:b.defender,other=attack?b.defender:b.attacker;
+  const won=attack===b.attackerWins;
+  const key=a.characterId||a.id;
+  if(!leaders.has(key))leaders.set(key,{name:a.commander,wins:0,losses:0});
+  const commander=leaders.get(key);commander[won?'wins':'losses']++;
+  loss+=attack?b.lossA:b.lossD;
+  if(!big&&a.men+other.men>=10000){record(b,'battle',b.region);big=true}
+  if(won&&['pompey','xiii'].includes(other.id))record(b,'rival',b.region);
+  if((attack?b.attackerRemaining:b.defenderRemaining)===0)record(b,'rout',b.region);
+ }
+ for(const d of s.world?.disputeHistory||[])if(d.faction===id&&d.outcome?.includes('civil_war'))record(d,'civil');
+ for(const d of s.world?.romanReforms||[])if(d.faction===id)record(d,'empire','roma');
+ if(w?.settlement)record(w.settlement,w.settlement.kind,'roma');
+ if(s.victory||s.defeat||s.peacefulVictory)record(history.find(h=>h.stage===6)||s,'end');
+ return {events:events.sort((a,b)=>time(a)-time(b)),leaders:[...leaders.values()].sort((a,b)=>b.wins-a.wins||a.losses-b.losses),loss,capitalChanges};
+}
+
+export function theatreOrders(s,owner,issue,blocked){
+ if(!s.front||!roman(owner)||!civil(s,'caesar','senate'))return;
+ const f=s.factions[owner],core=['italiaN','roma','italiaS'],ours=k=>site(s,k)?.owner===owner;
+ const corps=s.armies.filter(a=>a.owner===owner&&a.men>0);
+ const available=a=>a&&!a.move&&!a.siege&&!a.reorg&&!blocked(a.id)&&ours(a.region);
+ if(owner==='senate'){
+  const commander=corps.find(a=>a.id==='pompey');
+  if(!available(commander)||commander.fellBack||commander.region!=='roma'||!ours('italiaS')||ours('italiaN')||f.food<15)return;
+  // The northern front was lost. A damaged command can fall back on the port,
+  // leaving retreating levies to defend the city. No enemy orders are read.
+  if((commander.morale<72||commander.men<8000||!ours('picenum'))&&
+     issue(s,commander.id,'retreat','italiaS',owner).ok)commander.fellBack=true;
+  return;
+ }
+ const spear=corps.find(a=>a.id==='xiii');
+ if(!available(spear)||!core.includes(spear.region))return;
+ if(f.treasury<18&&f.stability>=45)fieldAction(s,null,'bonds',owner);
+ // At a secure bridgehead, send recruits to the field before committing
+ // treasury to civil projects. Preserve experienced cadres and their pay.
+ if(spear.men<8200&&f.treasury>=15&&f.food>=10&&spear.morale>=45){
+  if(issue(s,spear.id,'reinforce',null,owner).ok)spear.trainingMonth=time(s);
+ }
 }
