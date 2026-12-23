@@ -11,7 +11,7 @@ const [group,slot,count]=process.argv.slice(2);
 if(group.startsWith('tune-')||process.env.CALIBRATION_INDEX!==undefined){
  const idx=Number(process.env.CALIBRATION_INDEX??group.slice(5));
  if(!Number.isInteger(idx)||idx<0||idx>3)throw Error('calibration settings');
- Object.assign(balance,{sortieFood:idx&1?18:10,rapidSortie:!!(idx&2)});
+ Object.assign(balance,{loanFloor:[10,12,18,22][idx]});
  console.log('RULES',group,JSON.stringify(balance));
 }
 function snapshot(s){
@@ -108,7 +108,8 @@ function run(i){
    if(s.victory||s.defeat||s.peacefulVictory){r.winner=s.victor||'peace';break}
   }
  }catch(e){r.error=String(e.stack);process.exitCode=1}
- r.winner??='open';if(!r.winner)console.log('UNRESOLVED',group,i,s.wars.filter(w=>w.includes(player)).map(w=>w.join('/')).join(','),JSON.stringify(sides.map(id=>{const f=s.factions[id];return [id,f.treasury,f.food,f.stability,f.legitimacy,men(s,id),s.front?.chamber?.[id]]})),r.quietChoices);
+ r.winner??='open';
+ if(r.winner==='open')console.log('UNRESOLVED',group,i,s.wars.filter(w=>w.includes(player)).map(w=>w.join('/')).join(','),JSON.stringify(sides.map(id=>{const f=s.factions[id];return [id,f.treasury,f.food,f.stability,f.legitimacy,men(s,id),s.front?.chamber?.[id]]})),r.quietChoices);
  r.italianPlan=s.front?.italianPlan;r.fieldPeace=s.front?.fieldPeace?.id||null;r.mandate=s.front?.chamber?.ratified||null;r.votes=s.front?.chamber;r.recovered=s.front?.returned||0;
  return r;
 }

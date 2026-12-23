@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -218,12 +218,29 @@ export function convene(s,automatic,settle,log){
  }
 }
 
+// A town funds returning households and restores civil administration.
+// Peace qualification still requires twelve consecutive secure months.
+export function civilRelief(s,id,commit=false){
+ const w=s.front,f=s.factions[id];
+ if(!w||!roman(id)||s.defeat||s.victory||s.peacefulVictory||s.wars.some(pair=>pair.includes(id))||
+    !f||f.treasury<22||f.food<18||time(s)-(w.reliefDate?.[id]??-Infinity)<6||
+    !(f.stability<55||f.legitimacy<40))return;
+ const town=s.regions.filter(r=>r.owner===id&&!s.armies.some(a=>a.siege?.region===r.id)).sort((a,b)=>a.loyalty-b.loyalty)[0];
+ if(!town)return;
+ if(commit){
+  (w.reliefDate??={})[id]=time(s);
+  f.treasury-=10;f.food-=8;
+  town.loyalty=cap(town.loyalty+6);f.stability=cap(f.stability+5);f.legitimacy=cap(f.legitimacy+3);
+ }
+ return town.id;
+}
 export function fieldAction(s,id,kind,owner=s.player){
  const w=ledger(s),f=s.factions[owner],a=s.armies.find(u=>u.id===id&&u.owner===owner&&u.men>0);
  if(!roman(owner)||s.defeat||!f)return false;
  const home=a&&!a.move&&!a.siege&&!a.reorg&&site(s,a.region)?.owner===owner;
  const own=w.captives.find(p=>p.owner===owner),other=w.captives.find(p=>p.captor===owner);
  const market=a&&s.markets?.regions?.[a.region]?.goods?.grain;
+ if(kind==='recoverTown')return !!civilRelief(s,owner,true);
  if(kind==='petition')return petition(s,owner);
  if(kind==='amnestyPolicy'&&owner==='caesar'){w.noAmnesty=!w.noAmnesty;return true}
  if(kind==='payPolicy'){
@@ -958,7 +975,10 @@ export function theatreOrders(s,owner,issue,blocked){
   if(available(west)&&west.men<6800&&issue(s,west.id,'reinforce',null,owner).ok)west.trainingMonth=time(s);
  }
  if(!core.includes(spear.region))return;
- if(f.treasury<18&&f.stability>=45)fieldAction(s,null,'bonds',owner);
+ // Experienced treasurers avoid borrowing while the spearhead is at
+ // establishment. Leave room for a replacement order when depleted.
+ const floor=s.difficulty==='expert'&&spear.men>=8200?balance.loanFloor:18;
+ if(f.treasury<floor&&f.stability>=45)fieldAction(s,null,'bonds',owner);
  // At a secure bridgehead, send recruits to the field before committing
  // treasury to civil projects. Preserve experienced cadres and their pay.
  if(spear.men<8200&&f.treasury>=15&&f.food>=10&&spear.morale>=45){

@@ -2,7 +2,7 @@ import {caesarPlayerStrategy} from './roman-opening.mjs';
 import {balance} from '../front.js';
 import {writeFileSync} from 'node:fs';
 const idx=Number(process.argv[2]);
-Object.assign(balance,{sortieFood:idx&1?18:10,rapidSortie:!!(idx&2)});
+Object.assign(balance,{loanFloor:[10,12,18,22][idx]});
 const result={};
 const entries=[];
 for(const plan of ['guard','levy_guard','replenish_guard','replenish_levy_guard','push','push_levy','feint_guard','travel_guard']){
