@@ -237,17 +237,18 @@ if(group==='report'){
   // Separate from the official samples. Replay the first 100 paired
   // retreats with the same fiscal policy and different recovery orders.
   const variant=Number(process.env.CALIBRATION_INDEX);
-  Object.assign(balance,{levyTerm:4,taxBuffer:48,peaceReserve:true,rallyPass:!!(variant&1),defendPass:!!(variant&2)});
+  Object.assign(balance,{levyTerm:4,taxBuffer:48,peaceReserve:true,passMorale:variant&1?38:50,passReserve:variant&2?16:24});
   for(let i=0;i<200;i++){
    const r=run(i,'reverse');
    appendFileSync('retreat-probe.ndjson',JSON.stringify(r)+'\n');
    console.log('RETREAT_PROBE',variant,i,r.player,r.winner,r.months);
   }
-  balance.refitReserve=[0,10,15,30][variant];
+  balance.passMorale=38;balance.passReserve=16;
+  balance.bridgeReserve=[0,14,22,32][variant];
   for(let i=2;i<200;i+=4){
    const r=run(i,'hard');
    appendFileSync('refit-probe.ndjson',JSON.stringify(r)+'\n');
-   console.log('REFIT_PROBE',balance.refitReserve,i,r.player,r.winner,r.months);
+   console.log('REFIT_PROBE',balance.bridgeReserve,i,r.player,r.winner,r.months);
   }
  }
 }

@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,refitReserve:15,rallyPass:true,defendPass:false,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,refitReserve:0,rallyPass:true,passMorale:38,passReserve:16,bridgeReserve:22,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -512,7 +512,7 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(a.men<4500&&f.treasury<15&&f.food>=48&&f.stability>=35&&fieldAction(s,a.id,'levyGrain',a.owner))return true;
  // At an isolated pass a second guard would sit out the engagement.
  // Commit rested line units when an enemy is reported on the approach.
- if(a.owner==='caesar'&&here.id==='narbo'&&!alone&&a.men>=1400&&a.morale>=50&&
+ if(a.owner==='caesar'&&here.id==='narbo'&&!alone&&a.men>=1400&&a.morale>=balance.passMorale&&
     (a.organization??85)>=60&&threats.some(r=>r.id==='cisalpine')&&
     s.armies.some(b=>b!==a&&b.owner===a.owner&&b.region===here.id&&b.men>=1400&&!b.move&&!b.reorg&&!b.siege)){
   return a.order?.kind==='defend'||issue(s,a.id,'defend',null,a.owner).ok;
@@ -549,6 +549,11 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(rapid&&a.id==='xiii'&&['roma','italiaS','picenum','italiaN'].includes(here.id)&&site(s,'roma')?.owner===a.owner){
   const corridor=['italiaN','roma','picenum','italiaS'];
   const breach=threats.find(r=>corridor.includes(r.id)&&a.men>estimate(r)*.8);
+  // On expert, retain provisions for the Rome garrison and a return march.
+  if(breach&&s.difficulty==='expert'&&here.id==='roma'&&f.food<balance.bridgeReserve&&alone){
+   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
+   return true;
+  }
   if(breach&&a.morale>=62&&a.organization>=60&&a.men>=5300&&f.food>=8&&issue(s,a.id,'attack',breach.id,a.owner).ok){
    if(a.move)a.move.tactic='cover';
    return true;
@@ -853,9 +858,9 @@ export function westWing(s,a){
 export function regroupTarget(s,owner,blocked=()=>false){
  if(!s.front||!roman(owner)||s.defeat||s.victory||!civil(s,'caesar','senate'))return;
  const f=s.factions[owner],now=time(s);
- if(f.treasury<24||f.food<22||f.manpower<600)return;
  const own=k=>site(s,k)?.owner===owner;
  const pass=owner==='caesar'&&!own('cisalpine')&&own('narbo');
+ if(f.treasury<(pass?balance.passReserve:24)||f.food<22||f.manpower<600)return;
  if(!pass&&own('roma'))return;
  const stations=pass?['narbo']:['italiaN','picenum','italiaS'];
  const candidates=s.armies.filter(a=>a.owner===owner&&stations.includes(a.region)&&own(a.region)&&
@@ -1036,7 +1041,7 @@ export function theatreOrders(s,owner,issue,blocked){
  if(spear.region==='cisalpine'&&spear.men<3600&&available(rear)&&rear.region==='narbo'&&rear.men<3600&&f.food>=18){
   // Don't let weak cadres get separated north and south of the pass.
   // The veteran column withdraws while the paid home watch buys time.
-  if(!balance.defendPass&&issue(s,spear.id,'retreat','narbo',owner).ok)return;
+  if(issue(s,spear.id,'retreat','narbo',owner).ok)return;
  }
  // Rebuild the northern column before trying another crossing. Rally and
  // replacement are separate paid orders, never a free morale reset.
