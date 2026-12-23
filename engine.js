@@ -1253,7 +1253,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const rival=reportedControl(s,owner,id)?.owner;
     if(!rival||rival===owner||reserved.has(id)||!isWar(s,owner,rival))return;
     const count=s.regions.filter(r=>reportedControl(s,owner,r.id)?.owner===rival).length;
-    return {owner:rival,estimate:estimatedStrength(s,owner,rival)/Math.max(1,count)};
+    const prior=estimatedStrength(s,owner,rival)/Math.max(1,count);
+    const local=Object.values(s.knowledge?.[owner]?.[rival]?.sightings||{}).filter(x=>{
+     const age=12*(s.year-(x.observationYear??x.year))+s.month-(x.observationMonth??x.month);
+     return x.region===id&&isDeliveredReport(s,x)&&age>=0&&age<=3&&x.strengthBand?.length===2;
+    }).reduce((sum,x)=>sum+(x.strengthBand[0]+x.strengthBand[1])/2,0);
+    return {owner:rival,estimate:prior,local};
    };
    const preview=(id,to,options)=>previewMarch(s,id,to,options);
    front.breakout(s,owner,fieldCommand,unavailable,scout,preview);

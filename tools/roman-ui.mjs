@@ -33,6 +33,7 @@ const entry=(...parts)=>{console.log('CAMPAIGN',month,...parts);appendFileSync('
 const el=k=>page.locator(k).first(),exists=k=>el(k).isVisible(),click=k=>el(k).click();
 let front=[],home=[];
 const lastOrders=new Map(),regroup=new Map();
+let highSince=-12;
 let mostRecent;
 const roads='gaul-narbo narbo-cisalpine narbo-hispaniaN hispaniaN-hispaniaS hispaniaS-africa africa-sicilia sicilia-italiaS italiaS-roma italiaS-epirus italiaS-illyricum epirus-illyricum epirus-achaia achaia-anatolia anatolia-syria roma-italiaN roma-picenum picenum-italiaN italiaN-cisalpine'.split(' ').map(x=>x.split('-'));
 function nextRoad(choices){
@@ -51,6 +52,16 @@ async function service(order){
  front=await page.locator('[data-reported]').evaluateAll(nodes=>nodes.map(b=>b.dataset.reported));
  home=await page.locator('[data-cmd^="levy-"]').evaluateAll(nodes=>nodes.map(b=>b.dataset.cmd.slice(5)));
  const budget=async()=>el('[data-cash]').evaluate(p=>[Number(p.dataset.cash),Number(p.dataset.granary)]);
+ const net=Number(await el('[data-net]').getAttribute('data-net'));
+ const [openingGold,openingFood]=await budget();
+ if(openingGold>=40&&openingFood>=22&&await exists('[data-cmd=govern-roma]')){
+  await click('[data-cmd=govern-roma]');entry('administer Rome',await el('.front-service [role=status]').innerText());
+ }
+ if(actor==='caesar'&&openingGold<32&&net<0&&month-highSince>=12&&await exists('[data-cmd=warTax]')){
+  await click('[data-cmd=warTax]');highSince=month;entry('temporary tax',net)
+ }else if((month-highSince>=4||openingGold>=48)&&await exists('[data-cmd=standardTax]')){
+  await click('[data-cmd=standardTax]');entry('normal tax',net);
+ }
  const [cash,food]=await budget();
  entry('ledger',cash,food,await page.locator('.front-service select option').allTextContents());
  if(cash<12&&food>=18&&await exists('[data-cmd=bonds]')){await click('[data-cmd=bonds]');entry('bonds',await el('.front-service [role=status]').innerText())}
@@ -86,7 +97,7 @@ async function march(){
   return men(b)-men(a);
  }).map(b=>b.dataset.dispatch));
  for(const id of ids){
-  if(n===3&&(id==='pompey'&&month<18||id==='italy'&&month<7)||n===2&&month<8||n===1&&month<4)continue;
+  if(n===3&&(id==='pompey'&&month<18||id==='italy'&&month<7)||n===2&&month<8||n===1&&month<2)continue;
   await click('.army-list [data-dispatch="'+id+'"]');
   if(n===0||n===5)await el('#march-pace').selectOption('forced');
   const choices=await page.locator('#march-destination option:enabled').evaluateAll(nodes=>nodes.map(o=>o.value).filter(Boolean));

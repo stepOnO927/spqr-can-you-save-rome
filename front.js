@@ -278,12 +278,17 @@ export function lines(s,adjacent){
   }
  }
 }
+// Diluting a veteran core below two experience points should gradually
+// erode its advantage instead of wiping out all training at once.
+export function cadre(u){
+ return u.owner==='caesar'?Math.max(0,Math.min(1,(u.experience||0)-1)):0;
+}
 export function power(s,u,r){
  if(!s.front||!roman(u.owner)||!civil(s,'caesar','senate'))return 1;
  const local=s.front.routes[u.id];
  const quality=(u.organization??85)/500+.83;
  const defending=u.region===r.id;
- const veteran=u.owner==='caesar'&&u.experience>=2?(defending?balance.defence:balance.veteran):1;
+ const veteran=1+cadre(u)*((defending?balance.defence:balance.veteran)-1);
  const alert=defending&&s.armies.some(b=>b!==u&&b.owner===u.owner&&b.region===u.region&&!b.move&&!b.siege&&!b.reorg&&b.men>=1600&&b.morale>=50&&(b.organization??85)>=60);
  const prepared=alert&&r.owner===u.owner&&u.morale>=50?balance.screen:1;
  const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
@@ -685,8 +690,9 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  const group=ready.slice(0,2);
  const eta=group.map(a=>preview(a.id,target));
  if(!eta.every(x=>x?.ok&&x.hostile&&x.months===eta[0].months))return;
- const strength=group.reduce((n,a)=>n+a.men*(a.experience>=2&&!pursuing?balance.veteran:1),0);
- if(strength<report.estimate*1.1||recentSetback(s,owner,target)>=2)return;
+ const strength=group.reduce((n,a)=>n+a.men*(1+cadre(a)*(balance.veteran-1)),0);
+ if(strength<Math.max(report.estimate,report.local||0)*1.1||recentSetback(s,owner,target)>=2)return;
+ if(!pursuing&&group.some(a=>a.morale<65||a.organization<70))return;
  for(const a of group)if(issue(s,a.id,'attack',target,owner).ok&&a.move)a.move.tactic=group.every(x=>x.morale>=65)?'charge':'line';
 }
 export function envelop(s,owner,issue,blocked,scout,preview){

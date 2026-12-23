@@ -309,3 +309,13 @@ test("Breakouts obey reported strength, route timing and joint reservations",()=
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);s.regions[0].owner=b.owner;s.regions.push({id:'narbo',owner:a.owner});a.region='narbo';s.armies.push({...a,id:'viii'});let count=0,strength=25000;const go=blocked=>breakout(s,a.owner,()=>{count++;return {ok:true}},k=>k===blocked,()=>({owner:b.owner,estimate:strength}),()=>({ok:true,hostile:true,months:2}));go();strength=10000;go('viii');check(!count);go();check(count===2)
 });
+
+test("Delivered local bands can veto an attack against a concentrated army",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.regions[0].owner=b.owner;s.regions.push({id:'narbo',owner:a.owner});a.region='narbo';s.armies.push({...a,id:'viii'});let count=0;breakout(s,a.owner,()=>{count++;return {ok:true}},()=>false,()=>({owner:b.owner,estimate:1000,local:24000}),()=>({ok:true,hostile:true,months:2}));check(!count)
+});
+
+test("Retained veteran experience degrades continuously through replacements",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);const target=s.regions[1];a.experience=2;const elite=power(s,a,target);a.experience=1.5;const mixed=power(s,a,target);a.experience=1;const green=power(s,a,target);check(green<mixed&&mixed<elite&&Math.abs(mixed-(green+elite)/2)<1e-7)
+});

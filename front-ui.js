@@ -1,6 +1,6 @@
-import {convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
+import {civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
-import {levyForecast,recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
+import {administrationQuote,startAdministration,forecastEconomy,setTax,levyForecast,recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
 let showSupply=false;
 export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports,legacy,known}){
@@ -60,10 +60,23 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    const total=list=>list.reduce((n,p)=>n+p.count,0);
    const cmd=(v,t)=>'<button style="margin:3px;padding:6px 9px;white-space:normal" data-cmd="'+v+'">'+t+'</button>';
    const review=campaignReview(s);
+   const forecastState=structuredClone(s);
+   if(civil(forecastState,'caesar','senate')&&s.world?.imperium?.enabled!==false)ledger(forecastState);
+   const income=forecastEconomy(forecastState,id);
+   const signs=x=>x>0?'+'+x:String(x);
+   const projects=places.filter(r=>r.administrativeStatus==='occupied').sort((a,b)=>Number(b.id==='roma')-Number(a.id==='roma'));
    box.innerHTML=`
     <button style="float:right" data-close>× ${say('关闭','Close')}</button>
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
     <p data-cash="${f.treasury}" data-granary="${f.food}">${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
+    <div data-net="${income.treasury}" data-food-net="${income.food}">${say('月度预计 · 金 ','Monthly forecast · gold ')}${signs(income.treasury)}${say(' 粮 ',' food ')}${signs(income.food)} · ${f.tax==='high'?cmd('standardTax',say('恢复标准税率','Restore normal tax')):cmd('warTax',say('高税 · 每月忠诚−2','High tax · −2 loyalty/mo'))}</div>
+    ${projects.map(r=>{
+     const q=administrationQuote(s,r.id,id);
+     if(q.ok)return cmd('govern-'+r.id,say('接管 ','Administer ')+name(r.id)+' · '+q.treasury+say('金 ',' gold ')+q.food+say('粮 ',' food ')+q.months+say('个月',' mo'));
+     if(r.administrationProject)return '<small>'+name(r.id)+say(' · 接管剩余 ',' · administration ')+r.administrationProject.remaining+say(' 月',' mo')+'</small>';
+     return '';
+    }).join(' ')}
+    ${projects.length?'<p>'+say('占领地暂不轮值。接管需留守一支千人部队、忠诚达35。','Occupation suspends local rotation. Keep 1,000 troops and 35 loyalty to administer.')+'</p>':''}
     ${places.filter(r=>w?.pressure?.[r.id]).map(r=>'<p style="color:#ffc17d">'+name(r.id)+' · '+say('倒戈风险，动摇月数 ','Defection risk, months under pressure ')+w.pressure[r.id]+say('。持续4个月且忠诚低于55时可能开城。援军在途可暂缓开城，驻军可解除。','. At 4 months and loyalty below 55 the gates can open. Relief en route postpones surrender. Garrison to clear.')+'</p>').join('')}
     ${chamber?.ratified?'<strong>'+say('大会授予统帅权 · ','Assembly mandate · ')+(chamber.ratified==='caesar'?say('凯撒','Caesar'):say('元老院','Senate'))+'</strong>':''}
     ${vote.active?`<section style="border-left:3px solid #d9a745;padding:5px 12px;margin:8px 0;background:#111e20">
@@ -148,6 +161,10 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    box.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
     const c=b.dataset.cmd;
     if(c==='map'){showSupply=!showSupply;box.close();return}
+    if(c.startsWith('govern-')||c==='warTax'||c==='standardTax'){
+     const ok=!s.defeat&&(c.startsWith('govern-')?startAdministration(s,c.slice(7),id).ok:setTax(s,id,c==='warTax'?'high':'normal'));
+     draw(ok?say('已执行','Done'):say('无法执行','Unavailable'));return;
+    }
     const ok=c==='sell'?consign(s,id,a.region):c.startsWith('levy-')?!s.defeat&&recruit(s,c.slice(5)):['senatus','dictator'].includes(c)?settlement(s,c):c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
      (a.move?issueRouteOrder(s,k,[c.slice(3)]):issueMilitaryOrder(s,k,'retreat',c.slice(3))).ok:
      ['cancel','guard','resume','halt'].includes(c)?issueMilitaryOrder(s,k,c).ok:fieldAction(s,k,c);

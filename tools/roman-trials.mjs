@@ -39,7 +39,7 @@ function run(i){
  r.checkpoints=[];r.rules={...balance};r.styles=s.doctrines;r.routeOptions=0;r.decisions=0;r.factionDebt={};r.samples=[];
  const horizon=group==='long'?480:241;
  let silence=0,quiet=0;
- r.counters={};r.quietChoices=0;r.petitions=0;r.recruits={};
+ r.counters={};r.returnReasons={};r.quietChoices=0;r.petitions=0;r.recruits={};
  const known=new Set(s.armies.map(a=>a.id));
  try{
   for(let t=1;t<=horizon;t++){
@@ -80,6 +80,15 @@ function run(i){
      r.marches++;active=true;ownOrder||=a.owner===player;
      if(last?.from===a.move.to&&last.to===a.region&&t-last.t<=4){
        r.reversals++;
+       // Keep the raw four-month count unchanged. Publish the order and
+       // route context separately, without assuming every return was useful.
+       const end=s.regions.find(v=>v.id===a.move.to);
+       const reason=a.move.intent==='retreat'?'retreat':
+        end?.owner!==a.owner?'hostileDestination':
+        s.armies.some(b=>b.siege?.region===end.id)?'siege':
+        s.world.lastSupplyRecovery?.[a.id]===s.year*12+s.month?'supply':
+        a.morale<50?'lowMorale':end.administrativeStatus==='occupied'?'occupation':'other';
+       r.returnReasons[reason]=(r.returnReasons[reason]||0)+1;
        const pair=[a.owner,a.region,a.move.to,a.order?.kind||'unclassified'].join('/');
        r.counters[pair]=(r.counters[pair]||0)+1;
       }
@@ -184,7 +193,8 @@ if(group==='report'){
    const key=[capital,sender,c+v>=2?'contest':'opening'].join('/');
    stateAtPeace[key]=(stateAtPeace[key]||0)+1;
   }
-  const routes={};
+  const routes={},returnReasons={};
+  for(const x of a)for(const [k,n] of Object.entries(x.returnReasons||{}))returnReasons[k]=(returnReasons[k]||0)+n;
   for(const x of a)for(const [key,count] of Object.entries(x.counters||{}))routes[key]=(routes[key]||0)+count;
   const breakdown=Object.fromEntries(sides.map(id=>{
    const subset=a.filter(x=>x.player===id);
@@ -192,7 +202,7 @@ if(group==='report'){
    return [id,{wins:subset.filter(x=>x.winner===id).length,n:subset.length,drafted:drafts.length,
     debtAfterFirst:drafts.filter(x=>x.factionDebt[id]>x.recruits[id][0][0]).length}];
   }));
-  console.log('BALANCE',JSON.stringify({g,n,stateAtPeace,breakdown,frequentReturns:Object.entries(routes).sort((x,y)=>y[1]-x[1]).slice(0,6),
+  console.log('BALANCE',JSON.stringify({g,n,stateAtPeace,breakdown,returnReasons,marches:total('marches'),frequentReturns:Object.entries(routes).sort((x,y)=>y[1]-x[1]).slice(0,6),
    quietChoices:Math.max(...a.map(x=>x.quietChoices||0)),petitionsPerYear:12*total('petitions')/total('months'),checkpoints:sum(a.map(x=>x.checkpoints?.length||0)),mandates:Object.fromEntries(sides.map(id=>[id,a.filter(x=>x.mandate===id).length])),seeds:bySeed.size,paired95:{caesar:paired95(x=>x.winner==='caesar'),senate:paired95(x=>x.winner==='senate'),early:paired95(x=>x.winner!=='open'&&x.months<=12),playerWin:paired95(x=>x.winner===x.player)},unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
  }
 }else{
