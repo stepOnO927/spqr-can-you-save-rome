@@ -29,7 +29,7 @@ function checkSave(s,r,t){
     JSON.stringify(snapshot(restored))!==JSON.stringify(before))throw Error('save changed resources at '+t);
  r.checkpoints.push(t);r.loaded=true;
 }
-function run(i){
+function run(i,group=process.argv[2]){
  const player=sides[i%2],seed=4904901+Math.floor(i/2)*113;
  const s=newGame(player);s.seed=seed;
  s.difficulty=group==='hard'?['hard','expert'][Math.floor(i/2)%2]:'standard';
@@ -232,5 +232,16 @@ if(group==='report'){
  for(let i=Number(slot)*Number(count);i<(+slot+1)*count;i++){
   const r=run(i);if(r.hunger)shortages++;if(r.bankrupt)debts++;appendFileSync(group+'-'+slot+'.ndjson',JSON.stringify(r)+'\n');console.log('TRIAL',i,r.months,r.winner,group,r.capital,r.mandate||(r.fieldPeace?'field-'+r.fieldPeace:'-'),r.votes?.caesar||0,r.votes?.senate||0,r.error||'');
  }
- if(process.env.CALIBRATION_INDEX!==undefined)console.log('FISCAL',count,shortages,debts);
+ if(process.env.CALIBRATION_INDEX!==undefined){
+  console.log('FISCAL',count,shortages,debts);
+  // Separate from the official samples. Replay the first 100 paired
+  // retreats with the same fiscal policy and different prepared lines.
+  const entrench=[1.18,1.35,1.55,1.8][Number(process.env.CALIBRATION_INDEX)];
+  Object.assign(balance,{levyTerm:4,taxBuffer:48,peaceReserve:true,entrench});
+  for(let i=0;i<200;i++){
+   const r=run(i,'reverse');
+   appendFileSync('retreat-probe.ndjson',JSON.stringify(r)+'\n');
+   console.log('RETREAT_PROBE',entrench,i,r.player,r.winner,r.months);
+  }
+ }
 }
