@@ -253,14 +253,23 @@ if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(schedu
 const leaderObservedPanel=document.querySelector('.selection');if(leaderObservedPanel){if(typeof MutationObserver!=='undefined')new MutationObserver(scheduleLeaderLayout).observe(leaderObservedPanel,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});leaderObservedPanel.addEventListener('transitionend',scheduleLeaderLayout)}
 // These accessible theater markers show game control without asserting exact borders.
 const sharedTheaterIds=sharedOutlineTheaters(historical,namedPoints);
-for(const id of new Set([...sharedTheaterIds,'galatia','bosporus',...(state.factions.han?['hanGuanzhong','hanHexi','shanshanOasis']:[]),...(state.eurasia?SOUTHERN_COURTS.map(c=>c.seat):[])])){
- if(!region(state,id)||!namedPoints[id])continue;
- const el=document.createElement('button');el.type='button';el.className='outlying-theater';
- if(sharedTheaterIds.includes(id))el.classList.add('theater-control-anchor');
- el.dataset.theater=id;el.addEventListener('click',e=>{e.stopPropagation();renderArmies();showRegion(region(state,id))});
- marker(el,namedPoints[id],'top',id==='picenum'?[82,-30]:[-24,18]);
-}
+const theaterMarkers=new Map();
+let markerRegions;
 function updateTheaterBadges(){
+ if(markerRegions!==state.regions){
+  markerRegions=state.regions;
+  const active=new Set(state.regions.map(r=>r.id));
+  for(const [id,item] of theaterMarkers){
+   if(!active.has(id)){item.remove();theaterMarkers.delete(id)}
+  }
+  for(const id of new Set([...sharedTheaterIds,'galatia','bosporus','hanGuanzhong','hanHexi','shanshanOasis',...SOUTHERN_COURTS.map(c=>c.seat)])){
+   if(!active.has(id)||!namedPoints[id]||theaterMarkers.has(id))continue;
+   const el=document.createElement('button');el.type='button';el.className='outlying-theater';
+   if(sharedTheaterIds.includes(id))el.classList.add('theater-control-anchor');
+   el.dataset.theater=id;el.addEventListener('click',e=>{e.stopPropagation();renderArmies();showRegion(region(state,id))});
+   theaterMarkers.set(id,marker(el,namedPoints[id],'top',id==='picenum'?[82,-30]:[-24,18]));
+  }
+ }
  document.body.classList.toggle('political-control-map',currentMapMode==='political');
  document.querySelectorAll('.outlying-theater').forEach(el=>{
   const id=el.dataset.theater,theater=region(state,id);if(!theater)return;

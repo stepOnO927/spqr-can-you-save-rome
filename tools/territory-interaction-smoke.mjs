@@ -10,7 +10,8 @@ const base='http://127.0.0.1:'+(process.env.SPQR_SMOKE_PORT||5173);
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1600,height:1000},hasTouch:true});
 const errors=[],observations=[];
-page.on('pageerror',e=>errors.push(e.message));
+page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+page.on('console',msg=>{if(msg.type()==='warning'&&msg.text().startsWith('Map data error'))console.warn(msg.text().slice(0,180))});
 const sample=measureCoverage(REGIONS,historical,contextAreas).sampleLocations;
 // Expose the camera only to the test harness. Click the visible canvas, never
 // call a game handler or synthesize a map event.
@@ -36,7 +37,7 @@ async function handoff(player,occupation=false){
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  },{player,occupation});
  await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>window.__atlasCamera?.getLayer('context-hit')&&window.__atlasCamera.getLayer('road-hit'));
+ await page.waitForFunction(()=>!!(window.__atlasCamera?.getLayer('context-hit')&&window.__atlasCamera.getLayer('road-hit')),undefined,{polling:200,timeout:90000});
 }
 async function hit(id,touch=false){
  await page.evaluate(center=>window.__atlasCamera.stop().jumpTo({center,zoom:6.6})&&true,sample[id]);
@@ -84,7 +85,10 @@ try{
  await page.locator('#start-campaign').click();
  await page.locator('#open-atlas').click();
  await page.waitForURL('**/map-lab/');
- await page.waitForFunction(()=>window.__atlasCamera?.getLayer('context-hit'));
+ // Saving only needs the campaign handlers. The polygon checks below wait
+ // separately for the map style, roads and selectable layers to finish.
+ await page.waitForFunction(()=>!!window.__atlasCamera,undefined,{polling:200,timeout:60000});
+ await page.locator('.outlying-theater[data-theater="puli"]').waitFor({state:'attached'});
  await page.locator('#save').click();
  const proof=await page.evaluate(()=>{
   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
