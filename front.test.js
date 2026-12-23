@@ -442,3 +442,8 @@ test("Both rested lines must be under defensive orders to screen the flanks",()=
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);a.order={kind:'defend'};const west={...a,id:'viii',order:{kind:'guard'}};const covered=()=>coverFlanks(s,[a,west],s.regions[0]);check(covered());west.fatigue=40;check(!covered());west.fatigue=0;west.order=null;check(!covered())
 });
+
+test("Italian reserve policy releases the gateway after loss of control",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.difficulty='hard';s.regions.push({id:'roma',owner:b.owner});s.armies.push({...b,id:'italy'});b.region='roma';s.front.italianPlan='campaign';check(!localCommand(s,b));s.front.italianPlan='hold';check(localCommand(s,b));s.regions[1].owner=a.owner;check(!localCommand(s,b))
+});

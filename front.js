@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:true,centralReserve:true};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -157,11 +157,11 @@ function negotiate(s,automatic,settle,log){
  const w=s.front;
  if(!w.parley){
   for(const id of ['caesar','senate']){
-   // Fund a first demand while keeping a reserve for one levy. If
+   // Fund a first demand while retaining a reserve for replacements. If
    // rejected, reconsider only after securing the entire peninsula.
    const f=s.factions[id],q=convention(s,id);
-   if((automatic||id!==s.player)&&q.held&&q.votes<10&&f.treasury>=30&&f.food>=20&&
-      (!w.lastTerms?.[id]||q.italian===4)&&offerTerms(s,id)){
+   if((automatic||id!==s.player)&&q.held&&q.votes<10&&f.treasury>=18&&f.food>=16&&
+      (w.lastTerms?.[id]==null||q.italian===4)&&offerTerms(s,id)){
     log(s,'Field terms offered. Retake Rome or contest Italy within four months.','前线提出议降。四个月内反攻罗马或夺回意大利地区可中断。');
     break;
    }
@@ -419,7 +419,7 @@ export function localCommand(s,a){
     (a.owner==='caesar'||['hard','expert'].includes(s.difficulty))&&
     s.armies.some(b=>b!==a&&b.owner===a.owner&&b.region===a.region&&!b.move&&!b.siege&&b.men>=1400))return true;
  if(westWing(s,a)&&s.factions.senate.food>=18&&s.armies.some(b=>westWing(s,b)&&b.region!==a.region))return true;
- if(a.owner==='senate'&&(balance.centralReserve&&s.difficulty==='hard'||!['hard','expert'].includes(s.difficulty))&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
+ if(a.owner==='senate'&&((balance.centralReserve??(s.front.italianPlan==='hold'))&&s.difficulty==='hard'||!['hard','expert'].includes(s.difficulty))&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
   return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
  if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&a.men>=1800&&
    !s.armies.some(b=>b!==a&&b.owner===a.owner&&italy.has(b.region)&&b.men>=1800&&!b.move&&!b.siege))return true;

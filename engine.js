@@ -1626,7 +1626,16 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   // continues so the surviving countries can still make their own decisions.
   if(s.defeat&&!autoplayPlayer)return s;
   initializeWorld(s);initializeMail(s);initializeMailReports(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
-  if(imperiumOn(s)&&roman(s)&&front.civil(s,'caesar','senate'))front.recordFront(s);
+  if(imperiumOn(s)&&roman(s)&&front.civil(s,'caesar','senate')){
+   front.recordFront(s);
+   // Two standing Senate orders: protect the Italian gateway together
+   // or delegate the legions to the campaign planner. The saved choice
+   // uses no combat roll, player orders or information from the opponent.
+   if(s.difficulty==='hard'&&(autoplayPlayer||s.player!=='senate')&&!s.front.italianPlan){
+    const doctrine=s.doctrines?.senate;
+    s.front.italianPlan=(doctrine?doctrine==='guard':strategicRoll(s,'senate',317)<.5)?'hold':'campaign';
+   }
+  }
   const chronicleBefore=captureCampaignState(s);
   const councilActive=!autoplayPlayer&&roman(s)&&!!s.experience;
   if(councilActive&&s.fieldCouncil?.owner!==s.player)s.fieldCouncil=createCouncil(s);
