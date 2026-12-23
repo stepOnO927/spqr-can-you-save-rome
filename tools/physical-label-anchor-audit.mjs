@@ -19,7 +19,8 @@ function inRing(ring,lon,lat){
 }
 const contains=(polygons,lon,lat)=>polygons.some(p=>lon>=p.west&&lon<=p.east&&lat>=p.south&&lat<=p.north&&inRing(p.rings[0],lon,lat)&&!p.rings.slice(1).some(r=>inRing(r,lon,lat)));
 const landPolygons=prepared(land),oceanPolygons=prepared(ocean);
-const result=physicalLabels.map(label=>({id:label.id,kind:label.kind,point:label.point,land:contains(landPolygons,...label.point),sea:contains(oceanPolygons,...label.point)}));
+const anchors=physicalLabels.flatMap(label=>label.inset?[label,{...label,id:label.id+"-inset",point:label.inset}]:[label]);
+const result=anchors.map(label=>({id:label.id,kind:label.kind,point:label.point,land:contains(landPolygons,...label.point),sea:contains(oceanPolygons,...label.point)}));
 const lakeNames={'lake-van':'Lake Van','lake-urmia':'Lake Urmia'};
 const lakeIssues=result.filter(item=>lakeNames[item.id]&&!contains(prepared({features:lakes.features.filter(f=>f.properties.name===lakeNames[item.id])}),...item.point));
 const mismatches=result.filter(item=>item.id==='caspian-sea'?!contains(prepared(caspian),...item.point):item.kind==='sea'?!item.sea:item.kind==='lake'?item.sea:!item.land);

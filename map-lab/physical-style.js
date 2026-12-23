@@ -206,9 +206,11 @@ export const physicalStyle={
   // modern canal banks. The water mask and the basins elsewhere stay intact.
   {id:'isthmus-edge',type:'line',source:'isthmus-cuts',layout:{'line-join':'round'},paint:{'line-color':'#e7d8b7','line-width':['interpolate',['linear'],['zoom'],4,1,6,3,8,8,10,17],'line-blur':['interpolate',['linear'],['zoom'],4,.6,6,1.4,8,3,10,6]}},
   {id:'isthmus-land',type:'fill',source:'isthmus-cuts',paint:{'fill-color':'#e7d8b7','fill-antialias':false}},
-  {id:'coastal-halo',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#9ad8cd','line-width':['interpolate',['linear'],['zoom'],4,3,6,7,8,10,9,11],'line-blur':['interpolate',['linear'],['zoom'],4,1.2,9,1.4],'line-opacity':['interpolate',['linear'],['zoom'],4,.15,7,.28,9,.26]}},
-  {id:'shore-ink',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#284e51','line-width':['interpolate',['linear'],['zoom'],4,1.4,6,2.25,9,3],'line-opacity':.45}},
-  {id:'coastline-finish',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,.8,6,1.35,9,1.8],'line-opacity':['interpolate',['linear'],['zoom'],4,.9,8,.82,9,.87]}},
+  // Keep narrow channels open at regional scale. A dark hairline carries
+  // the silhouette. The warm inner stroke resolves only as the coast grows.
+  {id:'coastal-halo',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#98d7ca','line-width':['interpolate',['linear'],['zoom'],4,2,5.5,4,7,7,9,12],'line-blur':['interpolate',['linear'],['zoom'],4,1,7,3,9,5],'line-opacity':['interpolate',['linear'],['zoom'],4,.08,6,.19,9,.24]}},
+  {id:'shore-ink',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#214047','line-width':['interpolate',['linear'],['zoom'],4,1,5.5,1.6,7,2,9,2.9],'line-opacity':['interpolate',['linear'],['zoom'],4,.58,6,.7,9,.6]}},
+  {id:'coastline-finish',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f4e4bb','line-width':['interpolate',['linear'],['zoom'],4,.4,5.5,.7,7,1,9,1.5],'line-opacity':['interpolate',['linear'],['zoom'],4,.32,5.5,.58,7,.76,9,.87]}},
   // This visual band follows an undated reference line, not an ancient land mask.
   {id:'po-historic-band',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none','line-join':'round','line-cap':'round'},paint:{'line-color':'#a5b599','line-width':['interpolate',['linear'],['zoom'],8.2,9,9,22],'line-blur':['interpolate',['linear'],['zoom'],8.2,3,9,6],'line-opacity':.26}},
   {id:'po-historic-shore',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none'},paint:{'line-color':'#84694d','line-width':['interpolate',['linear'],['zoom'],8.2,1,9,1.6],'line-opacity':.78,'line-dasharray':[3,2]}}
@@ -229,7 +231,7 @@ function insertOverviewLayer(before,id,source){
  const index=physicalStyle.layers.findIndex(layer=>layer.id===before);
  // Retain the image beneath incoming vectors for a short overlap; otherwise
  // a fast zoom can expose an empty land/ocean tile while GeoJSON prepares.
- physicalStyle.layers.splice(index,0,{id,type:'raster',source,maxzoom:id.startsWith('overview-sea')?7.5:6.5,paint:{'raster-opacity':1,'raster-fade-duration':0}});
+ physicalStyle.layers.splice(index,0,{id,type:'raster',source,maxzoom:id.startsWith('overview-sea')?7.5:6.5,paint:{'raster-opacity':1,'raster-fade-duration':0,...(id.startsWith('overview-sea')?{'raster-saturation':.13,'raster-brightness-max':.93}:{})}});
 }
 for(let row=0;row<2;row++)for(let col=0;col<5;col++){
  const west=-20+col*20,east=Math.min(70,west+20),north=coastLat(coastTop+(coastBottom-coastTop)*row/2),south=coastLat(coastTop+(coastBottom-coastTop)*(row+1)/2);
@@ -238,7 +240,7 @@ for(let row=0;row<2;row++)for(let col=0;col<5;col++){
  // The independent sea and lake layers above it define water.
  const shadeId=`overview-shade-${row}-${col}`;
  physicalStyle.sources[shadeId]={type:'image',url:`./basin-relief/basin-${row}-${col}.webp?v=1`,coordinates};
- physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.72,5.45,.8,6.5,.8,7,.52,7.9,0],'raster-fade-duration':0}});
+ physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.64,5.45,.67,6.5,.73,7,.52,7.9,0],'raster-fade-duration':0}});
  for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.webp?v=8`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);

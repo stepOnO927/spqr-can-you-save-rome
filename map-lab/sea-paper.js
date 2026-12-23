@@ -55,6 +55,6 @@ export function addSeaEngraving(map){
  map.addImage('sea-engraving',{width:size,height:size,data},{pixelRatio:1});
  map.addLayer({
   id:'sea-engraving',type:'fill',source:'ocean',minzoom:3.6,maxzoom:7,
-  paint:{'fill-pattern':'sea-engraving','fill-opacity':['interpolate',['linear'],['zoom'],3.6,.95,6,.85,7,0]}
+  paint:{'fill-pattern':'sea-engraving','fill-opacity':['interpolate',['linear'],['zoom'],3.6,.42,6,.34,7,0]}
  },'coastal-halo');
 }

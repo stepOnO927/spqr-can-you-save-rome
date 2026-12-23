@@ -4,7 +4,7 @@ export const physicalLabels=[
  {id:'mediterranean-overview',kind:'sea',point:[17.5,34.3],en:'Mediterranean Sea',zh:'地中海',overviewEn:'MARE INTERNVM',overviewSubtitle:true,minZoom:3.6,maxZoom:5.25},
  {id:'mediterranean',kind:'sea',point:[30,31.45],en:'Mediterranean Sea',zh:'地中海'},
  {id:'tyrrhenian',kind:'sea',point:[11.3,40.5],en:'Tyrrhenian Sea',zh:'第勒尼安海',overviewEn:'MARE TYRRHENVM',minZoom:4.25},
- {id:'adriatic',kind:'sea',point:[16.2,42.4],en:'Adriatic Sea',zh:'亚得里亚海',overviewEn:'MARE ADRIATICVM',minZoom:4.8,maxZoom:8.3},
+ {id:'adriatic',kind:'sea',point:[16.2,42.4],inset:[14.25,43.5],shortEn:'Adriatic',en:'Adriatic Sea',zh:'亚得里亚海',overviewEn:'MARE ADRIATICVM',minZoom:4.8,maxZoom:8.3},
  {id:'northern-adriatic',kind:'sea',point:[13.0,44.3],en:'Northern Adriatic',zh:'北亚得里亚海',minZoom:8.3},
  {id:'ligurian',kind:'sea',point:[8.6,43.75],en:'Ligurian Sea',zh:'利古里亚海',minZoom:8.3},
  {id:'ionian',kind:'sea',point:[19.1,37.2],en:'Ionian Sea',zh:'爱奥尼亚海',overviewEn:'IONIVM MARE',minZoom:5.1},

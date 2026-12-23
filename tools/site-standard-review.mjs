@@ -11,7 +11,8 @@ const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 try{
- await page.route('**/*',async route=>{
+ const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test/';
+ if(!process.env.SPQR_PREVIEW_URL)await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.protocol==='blob:')return route.continue();
   if(url.hostname!=='spqr.test')return route.abort();
@@ -22,7 +23,7 @@ try{
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}
   catch{await route.fulfill({status:404,body:'Not found'})}
  });
- await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:90000});
  await page.locator('#roman-faction').selectOption('senate');
  await page.locator('#difficulty').selectOption('standard');
  await page.locator('#start-free').click();
@@ -54,6 +55,15 @@ try{
     return {name:el.textContent,clear:b.width>20&&b.left>=0&&b.right<=innerWidth&&getComputedStyle(el).visibility==='visible'&&!obstacles.some(o=>o.left<b.right&&b.left<o.right&&o.top<b.bottom&&b.top<o.bottom)};
    });
   });
+  const coast=await page.locator('[data-physical-label="adriatic"]').evaluate(el=>{
+   const b=el.getBoundingClientRect(),style=getComputedStyle(el);
+   return {text:el.textContent,visible:style.visibility==='visible'&&!el.hidden,italic:style.fontStyle==='italic',left:b.left,right:b.right};
+  });
+  assert.ok(coast.visible&&coast.left>=0&&coast.right<=width,JSON.stringify(coast));
+  if(language==='zh'){
+   assert.equal(coast.text,'亚得里亚海');
+   assert.equal(coast.italic,false);
+  }else assert.equal(coast.text,'MARE ADRIATICVM');
   console.log({width,labels,sites:await page.locator('.grand-site[data-site=cisalpine],.grand-site[data-site=italiaN]').evaluateAll(els=>els.map(el=>[el.className,el.textContent,el.offsetWidth,el.firstElementChild?.className]))});
   await page.screenshot({path:resolve(root,'outputs/standard-towns-'+width+'.png')});
   assert.ok(labels.every(l=>l?.clear),JSON.stringify(labels));

@@ -376,3 +376,27 @@ body.grand-campaign:not(.atlas-focus,.leader-overview) .grand-site.near-army:not
 .grand-campaign .rubicon-label::after{content:"";position:absolute;left:100%;top:50%;width:14px;border-top:1px dashed #31575b;transform-origin:left;transform:rotate(-40deg)}
 
 .naval-note[data-sea-risk],.naval-note[data-transport-risk]{white-space:pre-line;line-height:1.55;border-inline-start:2px solid #cba562;padding-inline-start:9px;overflow-wrap:anywhere}
+/* Use upright CJK glyphs at print scale. Synthetic slant blurs the strokes
+   of place names and the short Rubicon note on low density displays. */
+#map:lang(zh) .physical-label,
+#map:lang(zh) .rubicon-label,
+#map:lang(zh) .ancient-place-label{
+ font-family:"Noto Serif SC","Songti SC","Microsoft YaHei",serif;
+ font-style:normal;
+ font-synthesis:none;
+ letter-spacing:.055em;
+ line-height:1.45;
+}
+#map:lang(zh) .physical-label-sea{
+ color:#f0f5e7;
+ font-size:16px;
+ letter-spacing:.16em;
+ text-shadow:0 1px 2px #0a3847,0 0 5px #153e49;
+}
+#map:lang(zh) .physical-label-mountain,
+#map:lang(zh) .physical-label-island{
+ color:#594331;
+ text-shadow:0 1px 1px #f7edcf,0 0 3px #fff2cb;
+}
+#map:lang(zh) .rubicon-label{font-size:12px;letter-spacing:0}
+#map .physical-label-sea.sea-inset{font-size:12px;letter-spacing:.045em}

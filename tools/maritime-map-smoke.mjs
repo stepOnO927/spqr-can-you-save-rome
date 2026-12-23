@@ -30,7 +30,10 @@ try{
  });
  await page.addInitScript(value=>{localStorage.setItem('spqr-lang','en');sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:value}))},state);
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',null,{timeout:60000});
+ await page.locator('#map-initializing').waitFor({state:'hidden',timeout:90000});
+ await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !!map.getLayer('grand-control')&&map.areTilesLoaded()&&!map.isMoving()},null,{timeout:60000});
+ // CSS may hide the notification before any inline style is assigned.
+ await page.locator('#status').waitFor({state:'hidden',timeout:10000});
  if(page.viewportSize().width<=600)await page.locator('#mobile-menu').click();
  await page.locator('#naval').click();
  try{await page.locator('.maritime-alert.blockade').first().waitFor({state:'attached'})}catch(error){const status=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return {style:map.isStyleLoaded(),loaded:map.loaded(),tiles:map.areTilesLoaded(),unloaded:Object.keys(map.getStyle().sources).filter(id=>!map.isSourceLoaded(id))}});throw Error(`Maritime markers missing: ${JSON.stringify(status)}; ${error.message}`)}

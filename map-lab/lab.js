@@ -31,9 +31,9 @@ import {mediateCourtDispute} from '../character-system.js?v=20261213';
 import {nationalBudget} from '../national-budget.js?v=20261224i';
 import {budgetHtml} from '../budget-ui.js?v=20261224i';
 import republicanRoads from './land-roads.js?v=20261224q';
-import {physicalStyle,earlyTerrainRegions,terrainSwatches} from './physical-style.js?v=20261223p';
-import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=20261213a';
-import {physicalLabels} from './physical-labels.js?v=20261213d';
+import {physicalStyle,earlyTerrainRegions,terrainSwatches} from './physical-style.js?v=20261225m';
+import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=20261225m';
+import {physicalLabels} from './physical-labels.js?v=20261225m';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
 import {newGame,newGrandGame, moveArmy, cancelMarch, previewMarch, tick, adjacent, region, isWar, isAllied, relation, upgradeSave, recruit, recruitmentQuote, trainArmy, levyReleaseQuote, releaseLevies, diplomacy, respondCivilSettlement, sendInquiry, queueMission, setTax, warContributionPlan,collectWarContributions, emergencyProvisionsPlan, collectEmergencyProvisions, aerariumPlan, seizeAerarium, personalDiplomaticCredit,royalCourtCredit,provincialRitesCredit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from '../engine.js?v=20261225l';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor,bindFigureRelease} from '../development-ui.js?v=20261225i';
@@ -340,8 +340,8 @@ map.on('moveend',()=>{
 const physicalLabelMarkers=physicalLabels.map(label=>{
  const element=document.createElement('span');element.className=`physical-label physical-label-${label.kind}`;
  element.dataset.physicalLabel=label.id;element.textContent=label[lang];element.setAttribute('aria-hidden','true');
- new maplibregl.Marker({element,anchor:'center'}).setLngLat(label.point).addTo(map);
- return {label,element};
+ const marker=new maplibregl.Marker({element,anchor:'center'}).setLngLat(label.point).addTo(map);
+ return {label,element,marker};
 });
 const ancientPlaceMarkers=ancientPlaceLabels.map(label=>{
  const element=document.createElement('span');element.className='ancient-place-label';
@@ -362,11 +362,30 @@ function refreshPhysicalLabels(){
  for(const {label,element} of ancientPlaceMarkers){element.textContent=label[lang];element.hidden=zoom<label.minZoom}
  clipPhysicalLabels();
 }
+function placeSeaName(entry,view,occluders,overlaps){
+ const {label,marker,element}=entry;
+ if(!label.inset)return;
+ const z=map.getZoom();
+ const fits=(point,w,h)=>{
+  const p=map.project(point),x=p.x+view.left,y=p.y+view.top;
+  const box={left:x-w/2,right:x+w/2,top:y-h/2,bottom:y+h/2};
+  return box.left>=view.left+4&&box.right<=view.right-4&&box.top>=view.top+76&&box.bottom<=view.bottom-20&&!occluders.some(o=>overlaps(box,o));
+ };
+ const inset=z>=5.35&&z<7.4&&!fits(label.point,lang==='zh'?100:190,24)&&fits(label.inset,70,20);
+ if(entry.inset!==inset){
+  entry.inset=inset;
+  marker.setLngLat(inset?label.inset:label.point);
+  element.classList.toggle('sea-inset',inset);
+ }
+ element.textContent=inset?(lang==='zh'?label.zh:label.shortEn):(lang==='en'&&z<7.4?label.overviewEn:label[lang]);
+}
 function clipPhysicalLabels(){
  const view=map.getContainer().getBoundingClientRect();
  const occluders=[document.querySelector('.map-controls'),document.querySelector('#atlas-caption'),document.querySelector('#locator')].filter(el=>el&&!el.hidden&&getComputedStyle(el).display!=='none').map(el=>el.getBoundingClientRect());
  const overlaps=(a,b)=>a.left<b.right+3&&a.right+3>b.left&&a.top<b.bottom+3&&a.bottom+3>b.top;
- for(const {element} of physicalLabelMarkers){
+ for(const entry of physicalLabelMarkers){
+  const {element}=entry;
+  if(!element.hidden)placeSeaName(entry,view,occluders,overlaps);
   if(element.hidden)continue;
   const box=element.getBoundingClientRect();
   const inView=box.left>=view.left+4&&box.right<=view.right-4&&box.top>=view.top+76&&box.bottom<=view.bottom-20;
