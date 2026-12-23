@@ -23,7 +23,7 @@ import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from '../historic
 import {meetingPoint} from './meeting-point.js';
 import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=20261223b';
 import {importCampaign,downloadCampaign} from '../save-files.js?v=20261224p';
-import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=20261225t';
+import {loadProfile,saveProfile,recordCampaign} from '../legacy/legacy-core.js?v=20261227a';
 import {eagleMark} from '../legacy/banner-art.js';
 import {endCampaign} from '../achievement-system.js?v=20261215a';
 import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from '../achievement-ui.js?v=20261224n';

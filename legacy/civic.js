@@ -1,5 +1,6 @@
+import {LAND_CASES,landDocket} from './land-docket.js?v=20261227a';
 import {claimReward} from './legacy-core.js?v=20261213';
-import {EMERGENCY_CASES,emergencyDocket,GRAIN_CASES,grainDocket,docketCheckpoint} from './grain-docket.js?v=20261224k';
+import {EMERGENCY_CASES,emergencyDocket,GRAIN_CASES,grainDocket,docketCheckpoint} from './grain-docket.js?v=20261227a';
 export const PETITIONS=[
  {id:'doorway',title:['The offended doorway','受辱的门口'],text:['Atlas Catinius claims his neighbor relieved himself at his doorway. His sandals are ruined.','阿特拉斯·卡提尼乌斯控诉邻居在他门前小便，毁了他的凉鞋。'],choices:[['Order restitution','命令赔偿'],['Dismiss the complaint','驳回诉状'],['Fine both men for wasting the Senate’s time','两人皆罚：浪费元老院时间']],effects:[{people:6,reputation:4},{people:-5,aristocrats:2},{senate:4,people:-7,corruption:2}],relic:'catinius-scroll'},
  {id:'grain',title:['A hungry district','饥饿的街区'],text:['The Aventine asks for emergency grain while a wealthy contractor offers a costly private delivery.','阿文提诺山居民请求紧急粮食，富商提出高价私人运输。'],choices:[['Open public stores','开放公粮仓'],['Accept the contractor','接受富商提议'],['Delay for an audit','先审计再决定']],effects:[{people:9,senate:-3},{people:3,corruption:8,aristocrats:5},{people:-5,senate:4,corruption:-3}],relic:'grain-tablet'},
@@ -17,7 +18,7 @@ export const PETITIONS=[
   text:['Your contractor presents two copies of the same claim. One charges the tenant for grain, the other for the privilege of disputing the charge. Both carry the city seal. The clerk asks which fee he should collect first.','承包商拿来同一笔追索权的两份副本。一份向佃户收粮款，另一份收取质疑粮款的费用。两份都盖着城邦印章。书记员请示该先收哪一笔。'],
   choices:[['Void the second fee and publish both tablets','撤销申诉费，公开两份账牍'],['Suspend collection until the clerks testify','暂停征收，传唤书记员作证'],['Confirm both fees and renew the contract','认可两笔费用并续约']],
   effects:[{people:6,reputation:4,aristocrats:-6},{senate:4,corruption:-5,people:-2},{aristocrats:6,corruption:6,people:-8}]},
- ...GRAIN_CASES,...EMERGENCY_CASES
+ ...GRAIN_CASES,...EMERGENCY_CASES,...LAND_CASES
 ];
 const clamp=x=>Math.max(0,Math.min(100,x));
 function prerequisiteMet(decisions,requires){if(!requires)return true;const index=decisions.findIndex(d=>d.id===requires.id&&d.choice===requires.choice);return index>=0&&decisions.length-index-1>=(requires.afterDecisions||0)}
@@ -34,8 +35,9 @@ export function villaDocket(profile){
  return {next,remaining:passed?0:Math.max(0,next.requires.afterDecisions-elapsed)};
 }
 export function availablePetitions(profile){
- const docket=grainDocket(profile),emergency=emergencyDocket(profile),villa=villaDocket(profile);
+ const land=landDocket(profile),docket=grainDocket(profile),emergency=emergencyDocket(profile),villa=villaDocket(profile);
  return PETITIONS.filter(p=>{
+  if(LAND_CASES.includes(p))return land?.next===p&&!land.remaining;
   if(p.requires?.id==='villa')return villa?.next===p&&!villa.remaining;
   if(EMERGENCY_CASES.includes(p))return emergency?.next===p&&!emergency.remaining;
   if(GRAIN_CASES.includes(p))return docket?.next===p&&!docket.remaining;
@@ -53,9 +55,10 @@ export function decidePetition(profile,id,choice){
  }
  const gained=claimReward(profile,`petition:${id}`,70)?70:0;
  const ruling={id,choice,at:new Date().toISOString(),effects,coinsClaimed:gained};
+ if(LAND_CASES.includes(caseFile))ruling.runId=landDocket(profile).runId;
  if(EMERGENCY_CASES.includes(caseFile))ruling.runId=emergencyDocket(profile).runId;
  profile.decisions.push(ruling);
- if(id==='villa'||caseFile.emergency||caseFile.requires?.motion)Object.assign(ruling,docketCheckpoint(profile));
+ if(caseFile.allotment!=null||id==='villa'||caseFile.emergency||caseFile.requires?.motion)Object.assign(ruling,docketCheckpoint(profile));
  if(gained&&caseFile.relic&&!profile.collectibles.includes(caseFile.relic))profile.collectibles.push(caseFile.relic);
  return {ok:true,gained,effects};
 }

@@ -68,7 +68,8 @@ export function emergencyDocket(profile){
  const decree=profile.decisions.find(d=>d.id==='routed-levies');
  if(!decree){
   const defeat=profile.archive?.find(entry=>entry.result==='defeat'&&entry.id);
-  return defeat?{next:EMERGENCY_CASES[0],remaining:0,runId:defeat.id}:null;
+  const runId=defeat?.id||profile.lastDefeatId;
+  return runId?{next:EMERGENCY_CASES[0],remaining:0,runId}:null;
  }
  const next=EMERGENCY_CASES.find(c=>c.requires?.decree===decree.choice);
  if(!next||profile.decisions.some(d=>d.id===next.id))return null;

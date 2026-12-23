@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Veteran land appeals](docs/veteran-appeal.md).** Five fictional hearings tie a formally archived Roman victory to the Curia. Defeat decrees and final-result exceptions survive archive turnover. A legacy defeat already erased from every surviving record remains unrecoverable.
+
 - **[Fleet payroll and relief](docs/return-payroll.md).** Debt fell from 78 to 51 months in fifteen ten-year campaigns. Only seed 12345 changed, including an earlier Senate victory. Seed 402 still loses stability after a forced four-zone evacuation. Caesarian transport and early settlement variety remain open.
 
 - **[Peacetime grain and levy release](docs/peace-rations.md).** In fifteen ten-year runs the 25 shortage months after defeat fell to zero. Debt, stability collapse in two starts, sea transport and victory timing still need work.

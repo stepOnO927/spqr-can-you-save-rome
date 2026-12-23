@@ -29,10 +29,28 @@ function normalizeLibraryInquiry(value){
  const answers=[...value.answers],score=answers.reduce((sum,answer,index)=>sum+(answer===[1,0,2][index]?2:0),0);
  return {...value,answers,...(value.status==='complete'?{score,coinsClaimed:value.coinsClaimed===50?50:0}:{})};
 }
-function normalizeTriumphs(profile){
+// A victory milestone can precede a different final result. Retain only the
+// exceptions needed by the old award fallback and one outstanding defeat.
+function outcomeEvidence(profile){
+ const archive=Array.isArray(profile.archive)?profile.archive:[];
+ const awards=new Set((Array.isArray(profile.achievements)?profile.achievements:[])
+  .filter(a=>a?.id==='victory').map(a=>a.runId));
+ const excluded=new Set((Array.isArray(profile.nonTriumphIds)?profile.nonTriumphIds:[])
+  .filter(id=>typeof id==='string'&&awards.has(id)));
+ for(const entry of archive){
+  if(entry?.result==='victory')excluded.delete(entry.id);
+  else if(entry?.id&&awards.has(entry.id))excluded.add(entry.id);
+ }
+ const defeat=archive.find(a=>a?.result==='defeat'&&typeof a.id==='string'&&a.id);
+ const prior=profile.lastDefeatId;
+ const remembered=typeof prior==='string'&&!archive.some(a=>a?.id===prior&&a.result!=='defeat')?prior:null;
+ return {nonTriumphIds:[...excluded],lastDefeatId:defeat?.id||remembered};
+}
+function normalizeTriumphs(profile,evidence){
  const records=[],seen=new Map();
  const archivedResult=new Map((Array.isArray(profile.archive)?profile.archive:[]).filter(record=>typeof record?.id==='string').map(record=>[record.id,record.result]));
- const contradicted=id=>archivedResult.has(id)&&archivedResult.get(id)!=='victory';
+ const excluded=new Set(evidence.nonTriumphIds);
+ const contradicted=id=>excluded.has(id)||archivedResult.has(id)&&archivedResult.get(id)!=='victory';
  const add=(record,fallback=false)=>{
   if(!record||typeof record.id!=='string'||!record.id)return;
   if(contradicted(record.id))return;
@@ -65,7 +83,7 @@ function cleanStones(records){
  return stones;
 }
 
-export function normalizeProfile(value){const base=initial(),p=value&&typeof value==='object'?value:{},triumphs=normalizeTriumphs(p);return {...base,...p,museumStones:cleanStones(p.museumStones),version:2,coins:Math.max(0,Number(p.coins??base.coins)||0),buildings:[...new Set([...base.buildings,...(Array.isArray(p.buildings)?p.buildings:[])])].filter(x=>BUILDINGS[x]),purchases:[...new Set(Array.isArray(p.purchases)?p.purchases:[])].filter(x=>GOODS[x]),rewards:[...new Set([...base.rewards,...(Array.isArray(p.rewards)?p.rewards:[])])],achievements:Array.isArray(p.achievements)?p.achievements:[],collectibles:[...new Set(Array.isArray(p.collectibles)?p.collectibles:[])],featuredArtifacts:[...new Set(Array.isArray(p.featuredArtifacts)?p.featuredArtifacts:[])].filter(id=>Array.isArray(p.collectibles)&&p.collectibles.includes(id)&&ARTIFACTS.some(item=>item.id===id)).slice(0,3),archive:Array.isArray(p.archive)?p.archive:[],triumphs,memorialRunId:typeof p.memorialRunId==='string'&&triumphs.some(record=>record.id===p.memorialRunId)?p.memorialRunId:null,titles:Array.isArray(p.titles)?p.titles:[],decisions:Array.isArray(p.decisions)?p.decisions:[],senateVotes:Array.isArray(p.senateVotes)?p.senateVotes:[],activities:Array.isArray(p.activities)?p.activities:[],veteranDebriefs:Array.isArray(p.veteranDebriefs)?p.veteranDebriefs.filter(item=>typeof item?.runId==='string'&&Number.isInteger(item.choice)&&item.choice>=0&&item.choice<3):[],campDrill:normalizeCampDrill(p.campDrill),campDrillBest:Number.isInteger(p.campDrillBest)?Math.max(0,Math.min(6,p.campDrillBest)):0,campDrillRuns:Number.isInteger(p.campDrillRuns)?Math.max(0,p.campDrillRuns):0,libraryInquiry:normalizeLibraryInquiry(p.libraryInquiry),libraryInquiryBest:Number.isInteger(p.libraryInquiryBest)?Math.max(0,Math.min(6,p.libraryInquiryBest)):0,libraryInquiryRuns:Number.isInteger(p.libraryInquiryRuns)?Math.max(0,p.libraryInquiryRuns):0,intelligenceDossiers:Array.isArray(p.intelligenceDossiers)?p.intelligenceDossiers:[],legalCases:Array.isArray(p.legalCases)?p.legalCases:[],palaceCouncils:Array.isArray(p.palaceCouncils)?p.palaceCouncils:[],harborTradeReports:Array.isArray(p.harborTradeReports)?p.harborTradeReports:[],harborEvents:Array.isArray(p.harborEvents)?p.harborEvents:[],banner:p.banner==='eagle'&&Array.isArray(p.purchases)&&p.purchases.includes('banner-eagle')?'eagle':'classic',raceColor:p.raceColor==='blue'&&Array.isArray(p.purchases)&&p.purchases.includes('race-blue')?'blue':'gold',politics:{...base.politics,...p.politics},race:{...base.race,...p.race,eliminated:Array.isArray(p.race?.eliminated)?p.race.eliminated:[],champions:Array.isArray(p.race?.champions)?p.race.champions:[]}}}
+export function normalizeProfile(value){const base=initial(),p=value&&typeof value==='object'?value:{},evidence=outcomeEvidence(p),triumphs=normalizeTriumphs(p,evidence);return {...base,...p,...evidence,museumStones:cleanStones(p.museumStones),version:2,coins:Math.max(0,Number(p.coins??base.coins)||0),buildings:[...new Set([...base.buildings,...(Array.isArray(p.buildings)?p.buildings:[])])].filter(x=>BUILDINGS[x]),purchases:[...new Set(Array.isArray(p.purchases)?p.purchases:[])].filter(x=>GOODS[x]),rewards:[...new Set([...base.rewards,...(Array.isArray(p.rewards)?p.rewards:[])])],achievements:Array.isArray(p.achievements)?p.achievements:[],collectibles:[...new Set(Array.isArray(p.collectibles)?p.collectibles:[])],featuredArtifacts:[...new Set(Array.isArray(p.featuredArtifacts)?p.featuredArtifacts:[])].filter(id=>Array.isArray(p.collectibles)&&p.collectibles.includes(id)&&ARTIFACTS.some(item=>item.id===id)).slice(0,3),archive:Array.isArray(p.archive)?p.archive:[],triumphs,memorialRunId:typeof p.memorialRunId==='string'&&triumphs.some(record=>record.id===p.memorialRunId)?p.memorialRunId:null,titles:Array.isArray(p.titles)?p.titles:[],decisions:Array.isArray(p.decisions)?p.decisions:[],senateVotes:Array.isArray(p.senateVotes)?p.senateVotes:[],activities:Array.isArray(p.activities)?p.activities:[],veteranDebriefs:Array.isArray(p.veteranDebriefs)?p.veteranDebriefs.filter(item=>typeof item?.runId==='string'&&Number.isInteger(item.choice)&&item.choice>=0&&item.choice<3):[],campDrill:normalizeCampDrill(p.campDrill),campDrillBest:Number.isInteger(p.campDrillBest)?Math.max(0,Math.min(6,p.campDrillBest)):0,campDrillRuns:Number.isInteger(p.campDrillRuns)?Math.max(0,p.campDrillRuns):0,libraryInquiry:normalizeLibraryInquiry(p.libraryInquiry),libraryInquiryBest:Number.isInteger(p.libraryInquiryBest)?Math.max(0,Math.min(6,p.libraryInquiryBest)):0,libraryInquiryRuns:Number.isInteger(p.libraryInquiryRuns)?Math.max(0,p.libraryInquiryRuns):0,intelligenceDossiers:Array.isArray(p.intelligenceDossiers)?p.intelligenceDossiers:[],legalCases:Array.isArray(p.legalCases)?p.legalCases:[],palaceCouncils:Array.isArray(p.palaceCouncils)?p.palaceCouncils:[],harborTradeReports:Array.isArray(p.harborTradeReports)?p.harborTradeReports:[],harborEvents:Array.isArray(p.harborEvents)?p.harborEvents:[],banner:p.banner==='eagle'&&Array.isArray(p.purchases)&&p.purchases.includes('banner-eagle')?'eagle':'classic',raceColor:p.raceColor==='blue'&&Array.isArray(p.purchases)&&p.purchases.includes('race-blue')?'blue':'gold',politics:{...base.politics,...p.politics},race:{...base.race,...p.race,eliminated:Array.isArray(p.race?.eliminated)?p.race.eliminated:[],champions:Array.isArray(p.race?.champions)?p.race.champions:[]}}}
 export function loadProfile(storage){try{return normalizeProfile(JSON.parse((storage??globalThis.localStorage).getItem(PROFILE_KEY)))}catch{return initial()}}
 export function saveProfile(profile,storage){try{(storage??globalThis.localStorage).setItem(PROFILE_KEY,JSON.stringify(normalizeProfile(profile)));return true}catch{return false}}
 // Allow older indented exports of expanded archives as well as compact files.
@@ -169,7 +187,9 @@ export function recordCampaign(profile,state){
  const highlights=savedSummary&&(savedSummary.conquests===undefined||savedSummary.worstBattle===undefined)?campaignSummary(state):null;
  const summary=savedSummary?JSON.parse(JSON.stringify({...savedSummary,conquests:savedSummary.conquests??highlights?.conquests,worstBattle:savedSummary.worstBattle===undefined?highlights?.worstBattle:savedSummary.worstBattle})):null;
  if(firstSettlement&&summary?.duration>=12)profile.civicTerms=(Number.isSafeInteger(profile.civicTerms)?profile.civicTerms:0)+1;
- if(!existing&&firstSettlement){profile.archive.unshift({id,stonesRecorded:true,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable});profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
+ if(!existing&&firstSettlement){profile.archive.unshift({id,stonesRecorded:true,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable});
+  Object.assign(profile,outcomeEvidence(profile));
+  profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
  else if(existing&&summary&&(!['caesar','senate'].includes(state.player)||existing.summary?.conquests===undefined)){
   existing.summary=summary;
   existing.battles=ownBattles.length;

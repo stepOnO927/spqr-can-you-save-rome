@@ -1,8 +1,10 @@
-import {PROFILE_FILE_BYTES,PROFILE_KEY,BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261225t';
+import {campaignDate} from '../campaign-calendar.js';
+import {landDocket} from './land-docket.js?v=20261227a';
+import {PROFILE_FILE_BYTES,PROFILE_KEY,BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261227a';
 import {eagleMark} from './banner-art.js';
-import {grainDocket,emergencyDocket} from './grain-docket.js?v=20261224k';
-import {PETITIONS,decidePetition,availablePetitions,villaDocket} from './civic.js?v=20261224k';
-import {GRAIN_MOTIONS,projectGrainVote,castGrainVote} from './senate-vote.js?v=20261224k';
+import {grainDocket,emergencyDocket} from './grain-docket.js?v=20261227a';
+import {PETITIONS,decidePetition,availablePetitions,villaDocket} from './civic.js?v=20261227a';
+import {GRAIN_MOTIONS,projectGrainVote,castGrainVote} from './senate-vote.js?v=20261227a';
 import {artifactProvenance} from './artifact-provenance.js';
 import {ARTIFACTS} from './museum.js?v=20261223d';
 import {raceInvitations,selectableDrivers,raceRivals,startRace,settleRace} from './race.js?v=20261226b';
@@ -131,18 +133,32 @@ function museumHtml(){
  const display=`<section class="museum-showcase"><div><span class="museum-kicker">CVRATOR · MVSÆVM</span><h3>${t('Featured collection','精选陈列')}</h3><p>${t('Select up to three earned objects. The arrangement is saved with your Legacy city.','从已获得的藏品中选出至多三件陈列；布展会保存在遗产之城档案中。')}</p></div><div class="museum-pedestals">${Array.from({length:3},(_,index)=>{const a=featured[index];return a?`<div class="museum-pedestal"><img src="${a.image}" alt=""><strong>${esc(n(a.name))}</strong><button data-unfeature="${a.id}">${t('Remove from display','撤下陈列')}</button></div>`:`<div class="museum-pedestal empty"><span>✦</span><strong>${t('Unassigned plinth','尚未布展')}</strong></div>`}).join('')}</div></section>`;
  return `<div class="panel-head"><span>MVSÆVM</span><h2>${t('Museum of the Republic','共和国博物馆')}</h2><p>${t('Collected objects, historical teaching models and memories of completed campaigns.','陈列藏品、历史教学模型与已完成战役的纪念物。')}</p></div><div class="museum-standing"><strong>${standing.prestige}</strong><span>${t('Collection prestige','馆藏声望')} · ${standing.artifacts} ${t('objects','件藏品')} · ${standing.halls} / ${MUSEUM_HALLS.length} ${t('galleries represented','个展厅有藏品')}</span></div><p class="museum-progress">${milestoneNote}</p>${display}<div class="filter-bar museum-halls">${halls.map(hall=>`<button data-filter="${hall.id}" class="${filter===hall.id?'active':''}">${esc(n(hall.name))}</button>`).join('')}</div><div class="museum-grid">${exhibits.map(a=>{const has=profile.collectibles.includes(a.id),hall=MUSEUM_HALLS.find(h=>h.id===museumHallFor(a));return `<article class="artifact ${has?'':'locked'}">${has?`<button class="artifact-open" data-inspect="${a.id}" aria-label="${t('Inspect','查看')} ${esc(n(a.name))}"><img src="${a.image}" alt="${esc(n(a.name))}"><span>＋ ${t('Inspect','放大查看')}</span></button>`:`<img src="${a.image}" alt="${esc(n(a.name))}">`}<small>${a.kind==='history'?t('HISTORICAL EDUCATION','史实教育'):t('CAMPAIGN MEMORABILIA','战役纪念')} · ${esc(n(hall.name))}</small><h3>${esc(n(a.name))}</h3><p>${esc(n(a.desc))}</p>${a.source?`<a class="artifact-source" href="${esc(a.source.url)}" target="_blank" rel="noopener noreferrer">${t('Historical source','史料来源')}: ${esc(n(a.source.name))}</a>`:''}<em>${has?t('IN COLLECTION','已收藏'):esc(n(a.condition))}</em>${has?`<button data-feature="${a.id}" ${featured.some(item=>item.id===a.id)?'disabled':''}>${featured.some(item=>item.id===a.id)?t('ON DISPLAY','陈列中'):t('FEATURE OBJECT','精选陈列')}</button>`:''}</article>`}).join('')}</div>`+achievementMuseumHtml();
 }
+function returningArmy(runId){
+ const record=profile.triumphs?.find(r=>r.id===runId);
+ if(!record||!['senate','caesar'].includes(record.faction))return '';
+ const victor=record.faction==='caesar'?t('Caesar','凯撒'):t('Senate','元老院');
+ return t('Veterans of the victorious army','凯旋归来的老兵')+' · '+victor+' · '+campaignDate(record.year,record.month,lang==='zh');
+}
 function civicRecord(d){
  const item=PETITIONS.find(x=>x.id===d.id);
  if(!item||!Number.isInteger(d.choice)||!item.choices[d.choice])return '';
  const changes=Object.entries(d.effects||{}).filter(([key,value])=>Object.hasOwn(politicsNames,key)&&Number.isFinite(value))
   .map(([key,value])=>esc(n(politicsNames[key]))+' '+(value>0?'+':'')+value);
+ if(item.allotment!=null||item.review!=null){
+  const source=returningArmy(d.runId);
+  if(source)changes.push(esc(source));
+ }
  if(Number.isFinite(d.coinsClaimed))changes.push(t('Laurels','桂冠金币')+' +'+d.coinsClaimed);
  const date=typeof d.at==='string'?esc(d.at.slice(0,10)):'';
  return '<p>§ '+esc(n(item.title))+' — '+esc(n(item.choices[d.choice]))+'<br><small>'+[date,...changes].filter(Boolean).join(' · ')+'</small></p>';
 }
 function curiaHtml(){
  const follow=grainDocket(profile),emergency=emergencyDocket(profile),villa=villaDocket(profile);
- const waiting=villa?.remaining||follow?.remaining||emergency?.remaining;
+ const land=landDocket(profile);
+ const landWait=land?.remaining?'<p class="land-wait">'+t(
+  'The land appeal returns after '+land.remaining+' more ruling'+(land.remaining===1?'':'s')+' or another archived campaign of at least 12 months.',
+  '再裁决 '+land.remaining+' 案或新归档一场至少 12 个月的战役后，元老院将复审分地案。')+'</p>':'';
+ const waiting=land?.remaining||villa?.remaining||follow?.remaining||emergency?.remaining;
  const estateWait=villa?.remaining?'<p class="villa-wait">'+t(
   'The estate case returns after '+villa.remaining+' more ruling'+(villa.remaining===1?'':'s')+' or a new campaign of at least 12 months is archived.',
   '庄园案将在再审理 '+villa.remaining+' 件诉状后复议。新归档一场持续至少 12 个月的战役也可推进。')+'</p>':'';
@@ -154,7 +170,7 @@ function curiaHtml(){
  const docket=pending.length>1?`<section class="curia-docket"><h3>${t('Pending docket','待审案卷')} · ${pending.length}</h3><div class="curia-docket-list">${pending.map(item=>`<button data-select-petition="${item.id}" aria-pressed="${petition?.id===item.id}">${esc(n(item.title))}${item.requires?` <small>${t('Follow-up','后续案')}</small>`:''}</button>`).join('')}</div></section>`:'';
  const vote=profile.senateVotes?.find(item=>item.id==='grain'),grainHeard=profile.decisions.some(item=>item.id==='grain');
  const motionHtml=!grainHeard?'':vote?`<section class="feature-card senate-vote"><h3>${t('Grain motion · recorded','粮食议案 · 已入档')}</h3><p>${esc(n(GRAIN_MOTIONS[vote.motion]?.name))} · ${vote.yes} ${t('for','赞成')} / ${vote.no} ${t('against','反对')} · ${vote.passed?t('Passed','通过'):t('Rejected','否决')}</p><small>${t('Laurels claimed','已领取桂冠')} ${Number(vote.coinsClaimed)||0} · ${esc(typeof vote.at==='string'?vote.at.slice(0,10):'—')}</small></section>`:`<section class="feature-card senate-vote"><h3>${t('Vote on the grain motion','表决粮食议案')}</h3><p>${t('After hearing the grain petition, propose one measure. The 36-seat game vote uses current civic support; 19 votes pass.','粮食诉状审理后可提出一项措施。36席的游戏化表决依据当前城邦支持度；19票通过。')}</p><div class="senate-motions">${Object.entries(GRAIN_MOTIONS).map(([id,motion])=>{const count=projectGrainVote(profile,id);return `<button data-grain-motion="${id}"><strong>${esc(n(motion.name))}</strong><span>${count.yes} ${t('for','赞成')} / ${count.no} ${t('against','反对')} · ${count.passed?t('Projected to pass','预计通过'):t('Projected to fail','预计未通过')}</span></button>`}).join('')}</div><small>${t('One formal vote per city profile. Prior rulings change the count; this is an abstract game model, not a reconstruction of the historical Senate.','每份城邦档案只有一次正式表决。先前裁决会改变票数；这是抽象游戏模型，并非历史元老院程序的复原。')}</small></section>`;
- return `<div class="panel-head"><span>CVRIA IVLIA</span><h2>${t('The Senate sits','元老院开议')}</h2><p>${t('Choose a case from the docket. Your rulings change support and may return as a legacy of their own.','从案卷中选择要审理的案件。裁决会改变支持率，也可能在未来留下后果。')}</p></div><div class="politics">${Object.entries(profile.politics).map(([key,value])=>`<div><span>${esc(n(politicsNames[key]||[key,key]))}</span><b>${value}</b><i style="--amount:${value}%"></i></div>`).join('')}</div>${docket}${petition?`<article class="petition"><span>${t('PENDING PETITION','待审呈请')} · ${pending.length} ${t('remaining','待处理')}</span><h3>${esc(n(petition.title))}</h3><p>${esc(n(petition.text))}</p><div class="petition-choices">${petition.choices.map((choice,i)=>`<button data-petition="${petition.id}" data-choice="${i}">${esc(n(choice))}</button>`).join('')}</div></article>`:`<article class="petition"><h3>${waiting?t('The Senate adjourns','元老院暂时休会'):t('The docket is closed','案卷已结')}</h3><p>${t('All available petitions have been heard. The rulings are recorded below.','目前可审的诉状均已处理，裁决记录见下方。')}</p></article>`}${estateWait}${motionHtml}${pause}${emergency?.remaining?'<p class="decree-wait">'+t('The decree returns for review after one other ruling or a newly archived campaign of at least 12 months.','再审理一案或新归档一场至少 12 个月的战役后，元老院将复议紧急法令。')+'</p>':''}<div class="decision-log">${profile.decisions.slice().reverse().map(civicRecord).join('')}</div>`;
+ return `<div class="panel-head"><span>CVRIA IVLIA</span><h2>${t('The Senate sits','元老院开议')}</h2><p>${t('Choose a case from the docket. Your rulings change support and may return as a legacy of their own.','从案卷中选择要审理的案件。裁决会改变支持率，也可能在未来留下后果。')}</p></div><div class="politics">${Object.entries(profile.politics).map(([key,value])=>`<div><span>${esc(n(politicsNames[key]||[key,key]))}</span><b>${value}</b><i style="--amount:${value}%"></i></div>`).join('')}</div>${docket}${petition?`<article class="petition"><span>${t('PENDING PETITION','待审呈请')} · ${pending.length} ${t('remaining','待处理')}</span><h3>${esc(n(petition.title))}</h3>${petition===land?.next?'<small class="returning-army">'+esc(returningArmy(land.runId))+'</small>':''}<p>${esc(n(petition.text))}</p><div class="petition-choices">${petition.choices.map((choice,i)=>`<button data-petition="${petition.id}" data-choice="${i}">${esc(n(choice))}</button>`).join('')}</div></article>`:`<article class="petition"><h3>${waiting?t('The Senate adjourns','元老院暂时休会'):t('The docket is closed','案卷已结')}</h3><p>${t('All available petitions have been heard. The rulings are recorded below.','目前可审的诉状均已处理，裁决记录见下方。')}</p></article>`}${landWait}${estateWait}${motionHtml}${pause}${emergency?.remaining?'<p class="decree-wait">'+t('The decree returns for review after one other ruling or a newly archived campaign of at least 12 months.','再审理一案或新归档一场至少 12 个月的战役后，元老院将复议紧急法令。')+'</p>':''}<div class="decision-log">${profile.decisions.slice().reverse().map(civicRecord).join('')}</div>`;
 }
 function archiveHtml(){return archivePanelHtml(profile,lang)}
 function archHtml(){return triumphalArchHtml(profile,lang)}
