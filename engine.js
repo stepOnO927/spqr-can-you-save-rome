@@ -20,7 +20,7 @@ import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261225i';
 import {fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261226j';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261215a';
-import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261224w';
+import {militaryResult,settlementEligible,settlementAge,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261226l';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261224i';
 export {nationalBudget} from './national-budget.js?v=20261224i';
 export {endCampaign,revealedAchievements} from './achievement-system.js?v=20261215a';
@@ -355,8 +355,7 @@ const royalCourts=new Set(['egypt','numidia','mauretania','armenia','parthia','g
 export function royalCourtCredit(s,actor,target){return royalCourts.has(target)?activeEffects(s,actor).royalCourtCredit||0:0}
 
 const civilConcession=(s,actor,target)=>s.regions.find(r=>r.owner===target&&adjacent(r.id,s).some(link=>region(s,link.to)?.owner===actor));
-function concludeCivilSettlement(s,actor,target,playerAccepted=false){
- const concession=civilConcession(s,actor,target);
+function concludeCivilSettlement(s,actor,target,playerAccepted=false,concession=civilConcession(s,actor,target)){
  if(concession){const previousOwner=concession.owner;concession.owner=actor;concession.loyalty=Math.max(35,concession.loyalty);recordControl(s,concession,previousOwner,'settlement',{attacker:actor,defender:target})}
  concludePeace(s,actor,target);
  s.factions[actor].legitimacy=Math.min(100,s.factions[actor].legitimacy+8);
@@ -375,7 +374,13 @@ export function respondCivilSettlement(s,accept){
  delete s.pendingCivilSettlement;
  if(!accept){(s.lastSettlementDecline||={})[pair(offer.actor,offer.target)]=s.year*12+s.month;log(s,'You rejected the civil settlement. The war continues.','你拒绝了内战和议，战争继续。');return {ok:true,accepted:false}}
  if(s.campaignOutcome||!settlementEligible(s,offer.actor,offer.target))return {ok:false,reason:'terms-changed'};
- concludeCivilSettlement(s,offer.actor,offer.target,true);
+ // A save upgrade or a changed border must never substitute a different
+ // province for the one shown in the offer. No named concession means none.
+ const promised=offer.territory==null?null:region(s,offer.territory);
+ if(offer.territory!=null&&(promised?.owner!==offer.target||
+    !adjacent(promised.id,s).some(edge=>region(s,edge.to)?.owner===offer.actor)))
+   return {ok:false,reason:'terms-changed'};
+ concludeCivilSettlement(s,offer.actor,offer.target,true,promised);
  endCampaign(s,'defeat');
  return {ok:true,accepted:true};
 }
@@ -388,7 +393,7 @@ export function diplomacy(s, actor, target, action){
     if(resolvedRomanPair)return false;
     if(s.pendingCivilSettlement)return false;
     const offerKey=pair(actor,target),now=s.year*12+s.month,last=s.lastSettlementOffer?.[offerKey]??-Infinity,declined=s.lastSettlementDecline?.[offerKey];
-    if(s.factions[actor].treasury<4||now-last<3||target===s.player&&Number.isFinite(declined)&&now-declined<24)return false;
+    if(s.factions[actor].treasury<4||settlementAge(s,last)<3||target===s.player&&settlementAge(s,declined)<24)return false;
     s.factions[actor].treasury-=4;(s.lastSettlementOffer||={})[offerKey]=now;
     if(!settlementEligible(s,actor,target)){
       if(actor===s.player)log(s,`${FACTIONS[target].short[0]} rejected the civil settlement proposal. The diplomatic mission cost 4 treasury.`,`${FACTIONS[target].short[1]}拒绝内战和议。外交使团消耗4国库。`);
@@ -1773,13 +1778,27 @@ export function aiTurn(s,owner){
   if(['caesar','senate'].includes(owner)&&s.month===6&&f.treasury>45)queueMission(s,owner,'egypt','spy','claimants');
   if(['caesar','senate'].includes(owner)&&s.month===9&&f.treasury>45)queueMission(s,owner,'parthia','spy','claimants');
   if(['caesar','senate'].includes(owner)&&s.month===12){for(const court of ['egypt','parthia']){if(f.treasury<=35)break;const claimant=reportedClaimants(s,owner,court)[0];if(claimant)supportClaimant(s,owner,court,claimant)}}
+  // A costly campaign can make a battlefield victory a useful opening
+  // for negotiations. Never inspect the rival's private acceptance test.
+  // Record the opening of this diplomacy phase. Signing peace should not
+  // also trigger a fresh peacetime diplomatic action on the same turn.
+  const decemberEnemy=s.month===12?s.wars.find(w=>w.includes(owner))?.find(x=>x!==owner):null;
+  const rival=owner==='caesar'?'senate':owner==='senate'?'caesar':null;
+  if(rival&&isWar(s,owner,rival)&&!s.pendingCivilSettlement){
+    const urgent=(f.treasury<24||f.food<12)&&
+      (s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&
+        (b.attackerWins?b.attacker?.owner:b.defender?.owner)===owner&&
+        (b.attackerWins?b.defender?.owner:b.attacker?.owner)===rival);
+    if(s.month===12||urgent){
+      const terms=publicSettlementTerms(s,owner,rival);
+      if(terms?.strategicReady&&!terms.waitMonths&&terms.initial-terms.held>=terms.requiredLosses&&
+         f.treasury>=4&&f.stability>=30&&f.legitimacy>=35&&strength(s,owner)>=estimatedStrength(s,owner,rival)*1.4)
+        diplomacy(s,owner,rival,'settlement');
+    }
+  }
   if(owner!=='rebels' && s.month===12){
-    const enemy=s.wars.find(w=>w.includes(owner))?.find(x=>x!==owner);
-    if(enemy && ['caesar','senate'].includes(owner)&&enemy===(owner==='caesar'?'senate':'caesar')){
-      const publicTerms=publicSettlementTerms(s,owner,enemy);
-      const visibleCase=publicTerms?.strategicReady&&publicTerms.initial-publicTerms.held>=publicTerms.requiredLosses;
-      if(visibleCase&&f.treasury>=4&&f.stability>=30&&f.legitimacy>=35&&strength(s,owner)>=estimatedStrength(s,owner,enemy)*1.4)diplomacy(s,owner,enemy,'settlement');
-    }else if(enemy && (f.food<0||f.treasury<0||f.stability<35) && strength(s,owner)>=estimatedStrength(s,owner,enemy)*.6)diplomacy(s,owner,enemy,'peace');
+    const enemy=decemberEnemy;
+    if(enemy&&enemy!==rival && (f.food<0||f.treasury<0||f.stability<35) && strength(s,owner)>=estimatedStrength(s,owner,enemy)*.6)diplomacy(s,owner,enemy,'peace');
     if(!INDEPENDENT_COMMANDS.has(owner)&&!enemy && f.treasury>35){const neighbor=owned.flatMap(r=>adjacent(r.id,s).map(e=>region(s,e.to))).find(r=>r.owner!==owner&&r.owner!=='rebels'&&relation(s,owner,r.owner)>=0&&!isAllied(s,owner,r.owner));if(neighbor && rnd(s)<.2)diplomacy(s,owner,neighbor.owner,'improve')}
   }
   if(INDEPENDENT_COMMANDS.has(owner))independentPosture(s,owner,owned);

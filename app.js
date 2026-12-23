@@ -10,7 +10,7 @@ import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=20261213';
 import {identity,factionMark} from './identity.js?v=20261213';
 import {CHARACTER_CATALOG} from './characters.js?v=20261213';
 import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=20261213';
-import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261226k';
+import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261226l';
 import {importCampaign,downloadCampaign} from './save-files.js?v=20261224p';
 import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=20261225t';
 import {endCampaign} from './achievement-system.js?v=20261215a';
@@ -26,7 +26,7 @@ import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campa
 import {assessment,firstHostileOnRoute,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements} from './reconnaissance.js?v=20261225h';
 import {intelligenceHtml,fortificationText,reconFailureText,pendingReconText} from './recon-ui.js?v=20261225j';
 import {cultureLabel} from './culture-labels.js?v=20261213';
-import {settlementAdvice} from './settlement-ui.js?v=20261213';
+import {settlementAdvice} from './settlement-ui.js?v=20261226l';
 import {courtMediationHtml} from './court-mediation-ui.js?v=20261213';
 import {mediateCourtDispute} from './character-system.js?v=20261213';
 
