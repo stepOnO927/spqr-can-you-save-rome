@@ -415,9 +415,9 @@ for(const id of ['roma','picenum','italiaS'])s.regions.push({id,owner:a.owner});
 s.battles=[1,2,3].map(i=>({year:-49,month:1,attacker:a,defender:b,attackerWins:true,lossD:2000}));
 const run=ok=>convene(s,false,()=>ok,()=>{});
 s.front.chamber={caesar:9,session:Math.floor((s.year*12+s.month)/3)};f.stability=55;
-check(peaceInterest(s,a.owner,b.owner)==='contest');s.year+=2;
+check(peaceInterest(s,a.owner,b.owner)==='contest');s.year+=3;check(!stalledAssembly(s));a.morale=20;
 check(stalledAssembly(s)&&peaceInterest(s,a.owner,b.owner)==='normal');
-check(petition(s,a.owner)&&!stalledAssembly(s));
+a.morale=70;check(petition(s,a.owner)&&!stalledAssembly(s));
 });
 
 test("War-weary veterans can pursue an exposed route, not a fresh concentration",()=>{

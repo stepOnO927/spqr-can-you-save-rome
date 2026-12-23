@@ -8,10 +8,10 @@ const sides=['caesar','senate'];
 const sum=a=>a.reduce((n,v)=>n+v,0);
 const men=(s,id)=>sum(s.armies.filter(a=>a.owner===id).map(a=>a.men));
 const [group,slot,count]=process.argv.slice(2);
-if(group.startsWith('tune-')){
- const idx=+group.slice(5);
- if(!Number.isInteger(idx)||idx<0||idx>15)throw Error('calibration settings');
- Object.assign(balance,{reliefMonths:[2,4,6,8][idx&3],occupationRisk:[0,35,45,55][idx>>2]});
+if(group.startsWith('tune-')||process.env.CALIBRATION_INDEX!==undefined){
+ const idx=Number(process.env.CALIBRATION_INDEX??group.slice(5));
+ if(!Number.isInteger(idx)||idx<0||idx>3)throw Error('calibration settings');
+ Object.assign(balance,{coastal:!!(idx&1),centralReserve:!!(idx&2)});
  console.log('RULES',group,JSON.stringify(balance));
 }
 function snapshot(s){

@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:true,centralReserve:true};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -91,7 +91,11 @@ export function reconcile(s,actor,target,before,after,log){
 }
 export function stalledAssembly(s){
  const c=s.front?.chamber;
- return Number.isInteger(c?.session)&&!c.candidate&&Math.floor(time(s)/3)-c.session>=6;
+ if(!Number.isInteger(c?.session)||c.candidate)return false;
+ // A solvent command which can still convene has a credible alternative
+ // to a truce. Stale seats alone must never bar an armistice indefinitely.
+ if(['caesar','senate'].some(id=>convention(s,id).held&&convention(s,id).cost))return false;
+ return Math.floor(time(s)/3)-c.session>=10;
 }
 export function peaceInterest(s,id,other){
  if(!s.front||!civil(s,id,other))return 'normal';
@@ -153,9 +157,11 @@ function negotiate(s,automatic,settle,log){
  const w=s.front;
  if(!w.parley){
   for(const id of ['caesar','senate']){
-   // Do not dissipate the grain reserve or abandon a viable theatre
-   // to pursue terms on one front. Secure the entire peninsula first.
-   if((automatic||id!==s.player)&&convention(s,id).italian===4&&offerTerms(s,id)){
+   // Fund a first demand while keeping a reserve for one levy. If
+   // rejected, reconsider only after securing the entire peninsula.
+   const f=s.factions[id],q=convention(s,id);
+   if((automatic||id!==s.player)&&q.held&&q.votes<10&&f.treasury>=30&&f.food>=20&&
+      (!w.lastTerms?.[id]||q.italian===4)&&offerTerms(s,id)){
     log(s,'Field terms offered. Retake Rome or contest Italy within four months.','前线提出议降。四个月内反攻罗马或夺回意大利地区可中断。');
     break;
    }
@@ -413,7 +419,7 @@ export function localCommand(s,a){
     (a.owner==='caesar'||['hard','expert'].includes(s.difficulty))&&
     s.armies.some(b=>b!==a&&b.owner===a.owner&&b.region===a.region&&!b.move&&!b.siege&&b.men>=1400))return true;
  if(westWing(s,a)&&s.factions.senate.food>=18&&s.armies.some(b=>westWing(s,b)&&b.region!==a.region))return true;
- if(a.owner==='senate'&&!['hard','expert'].includes(s.difficulty)&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
+ if(a.owner==='senate'&&(balance.centralReserve&&s.difficulty==='hard'||!['hard','expert'].includes(s.difficulty))&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
   return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
  if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&a.men>=1800&&
    !s.armies.some(b=>b!==a&&b.owner===a.owner&&italy.has(b.region)&&b.men>=1800&&!b.move&&!b.siege))return true;
@@ -523,7 +529,7 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  // After a repulse, open the alternate approach instead of repeating
  // the same unsupported assault against a fortified capital.
  if(rapid&&alone&&here.id==='italiaN'&&['hard','expert'].includes(s.difficulty)&&
-    recentSetback(s,a.owner,'roma')&&a.men>=4200&&a.morale>=60&&f.food>=14){
+    (recentSetback(s,a.owner,'roma')||balance.coastal&&site(s,'picenum')?.owner!==a.owner)&&a.men>=4200&&a.morale>=60&&f.food>=14){
   const coast=threats.find(r=>r.id==='picenum');
   if(coast&&a.men>estimate(coast)&&issue(s,a.id,'attack',coast.id,a.owner).ok){
    if(a.move)a.move.tactic='cover';
