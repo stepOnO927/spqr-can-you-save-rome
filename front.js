@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.55,sortieFood:18,rapidSortie:true,loanFloor:15,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,refitReserve:15,rallyPass:true,defendPass:false,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -1012,6 +1012,17 @@ export function theatreOrders(s,owner,issue,blocked){
      issue(s,commander.id,'retreat','italiaS',owner).ok)commander.fellBack=true;
   return;
  }
+ // Re-form a shaken line at the pass before attempting a sortie.
+ // Pay for one rally each month, leaving enough for the next cohort.
+ if(balance.rallyPass&&!ours('cisalpine')&&ours('narbo')&&f.treasury>=15&&f.food>=14&&
+    corps.filter(a=>available(a)&&a.region==='narbo'&&a.men>=1200).length>=2){
+  const shaken=corps.filter(a=>available(a)&&a.region==='narbo'&&a.men>=1200&&a.morale<55&&a.trainingMonth!==time(s))
+    .sort((a,b)=>b.men-a.men)[0];
+  if(shaken&&issue(s,shaken.id,'rally',null,owner).ok){
+   shaken.trainingMonth=time(s);
+   return;
+  }
+ }
  const column=regroupTarget(s,owner,blocked);
  if(column?.region==='narbo'){
   // Use the regular reinforcement order first. A full cohort costs less
@@ -1025,7 +1036,7 @@ export function theatreOrders(s,owner,issue,blocked){
  if(spear.region==='cisalpine'&&spear.men<3600&&available(rear)&&rear.region==='narbo'&&rear.men<3600&&f.food>=18){
   // Don't let weak cadres get separated north and south of the pass.
   // The veteran column withdraws while the paid home watch buys time.
-  if(issue(s,spear.id,'retreat','narbo',owner).ok)return;
+  if(!balance.defendPass&&issue(s,spear.id,'retreat','narbo',owner).ok)return;
  }
  // Rebuild the northern column before trying another crossing. Rally and
  // replacement are separate paid orders, never a free morale reset.

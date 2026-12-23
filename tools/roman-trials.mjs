@@ -235,13 +235,19 @@ if(group==='report'){
  if(process.env.CALIBRATION_INDEX!==undefined){
   console.log('FISCAL',count,shortages,debts);
   // Separate from the official samples. Replay the first 100 paired
-  // retreats with the same fiscal policy and different prepared lines.
-  const entrench=[1.18,1.35,1.55,1.8][Number(process.env.CALIBRATION_INDEX)];
-  Object.assign(balance,{levyTerm:4,taxBuffer:48,peaceReserve:true,entrench});
+  // retreats with the same fiscal policy and different recovery orders.
+  const variant=Number(process.env.CALIBRATION_INDEX);
+  Object.assign(balance,{levyTerm:4,taxBuffer:48,peaceReserve:true,rallyPass:!!(variant&1),defendPass:!!(variant&2)});
   for(let i=0;i<200;i++){
    const r=run(i,'reverse');
    appendFileSync('retreat-probe.ndjson',JSON.stringify(r)+'\n');
-   console.log('RETREAT_PROBE',entrench,i,r.player,r.winner,r.months);
+   console.log('RETREAT_PROBE',variant,i,r.player,r.winner,r.months);
+  }
+  balance.refitReserve=[0,10,15,30][variant];
+  for(let i=2;i<200;i+=4){
+   const r=run(i,'hard');
+   appendFileSync('refit-probe.ndjson',JSON.stringify(r)+'\n');
+   console.log('REFIT_PROBE',balance.refitReserve,i,r.player,r.winner,r.months);
   }
  }
 }
