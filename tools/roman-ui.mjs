@@ -52,10 +52,11 @@ async function service(order){
  home=await page.locator('[data-cmd^="levy-"]').evaluateAll(nodes=>nodes.map(b=>b.dataset.cmd.slice(5)));
  const budget=async()=>el('[data-cash]').evaluate(p=>[Number(p.dataset.cash),Number(p.dataset.granary)]);
  const [cash,food]=await budget();
+ entry('ledger',cash,food,await page.locator('.front-service select option').allTextContents());
  if(cash<12&&food>=18&&await exists('[data-cmd=bonds]')){await click('[data-cmd=bonds]');entry('bonds',await el('.front-service [role=status]').innerText())}
  if(food<22&&cash>=12&&await exists('[data-cmd=grain]')){await click('[data-cmd=grain]');entry('buy grain',await el('.front-service [role=status]').innerText())}
- if((month>0&&month%6===0||month===0&&[1,2].includes(n))&&await page.locator('.front-service select option').count()<5){
-  const ready=await page.locator('[data-after-gold]:enabled').evaluateAll(nodes=>nodes.filter(b=>Number(b.dataset.afterGold)>=16&&Number(b.dataset.afterFood)>=22).map(b=>b.dataset.cmd.slice(5)));
+ if((month>0&&month%6===0||month===0&&[1,2].includes(n))&&await page.locator('.front-service select option').count()<(actor==='caesar'?3:5)){
+  const ready=await page.locator('[data-after-gold]:enabled:not([data-shared])').evaluateAll(nodes=>nodes.filter(b=>Number(b.dataset.afterGold)>=16&&Number(b.dataset.afterFood)>=22).map(b=>b.dataset.cmd.slice(5)));
   const towns=ready.filter(k=>roads.some(r=>r.includes(k)&&r.some(t=>front.includes(t))));
   if(towns.length){
    const town=towns.find(k=>k===(month===0?'cisalpine':'roma'))||towns[Math.floor(month/6)%towns.length];
@@ -67,10 +68,10 @@ async function service(order){
  }
  if(await exists('[data-cmd=petition]')){await click('[data-cmd=petition]');entry('petition',await el('.front-service [role=status]').innerText())}
  if(await exists('[data-cmd=yes]'))await click(cash>=18&&food>=18?'[data-cmd=yes]':'[data-cmd=no]');
- if(await exists('[data-cmd='+order+']')){
+ if((order!=='draft'||month===0||cash>=24&&food>=24)&&await exists('[data-cmd='+order+']')){
   await click('[data-cmd='+order+']');
   const result=await el('.front-service [role=status]').innerText();entry(order,result);
-  if(order==='draft'&&result!=='Done'&&await exists('[data-cmd=levyGrain]')){
+  if(order==='draft'&&food>=48&&result!=='Done'&&await exists('[data-cmd=levyGrain]')){
    await click('[data-cmd=levyGrain]');entry('grain levy',await el('.front-service [role=status]').innerText());
   }
  }

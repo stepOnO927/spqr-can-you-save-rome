@@ -365,7 +365,7 @@ function marchDock(a,destinations,read=null,forecast=null){
  const allied=q?.ok&&ownArmies().find(b=>b.region!==a.region&&b.move?.to===destination&&!b.move.paused);
  const flank=allied&&column.some(id=>previewMarch(state,id,destination,{pace:fieldPace}).months===allied.move.remaining);
  const assembly=state.front&&['caesar','senate'].includes(state.player)&&romanAssembly(state,state.player);
- const defeats=destination&&recentSetback(state,state.player,destination);
+ const defeats=destination&&state.battles?.length&&recentSetback(state,state.player,destination);
  const leaving=assembly?.active&&assembly.held&&!romanAssembly(state,state.player,column).army;
  return `<section class="field-orders">
  <div><b>${esc(n(region(state,a.region).name))}</b> → <strong>${fmt(men)}</strong> · ${z?'留守':'Stay'} ${fmt(total-men)}

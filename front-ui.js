@@ -93,7 +93,8 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
       const q=levyForecast(s,r.id),short={gold:say('缺金','Need gold'),food:say('缺粮','Need food'),manpower:say('缺兵源','Need reserves'),weapons:say('缺兵器','Need weapons')};
       const risk=q.gold<0||q.food<0;
       const detail=q.reason?short[q.reason]||'—':(risk?'⚠ ':'')+say('金 ','Gold ')+q.gold+say(' 粮 ',' Food ')+q.food;
-      return '<button style="margin:3px;padding:6px 9px;white-space:normal" data-cmd="levy-'+esc(r.id)+'" '+(q.reason?'disabled':'data-after-gold="'+q.gold+'" data-after-food="'+q.food+'"')+'>'+name(r.id)+'<br>'+detail+'</button>';
+      const shared=troops.some(t=>t.musterRegion===r.id&&t.region===r.id&&!t.move&&t.men>0);
+      return '<button style="margin:3px;padding:6px 9px;white-space:normal" '+(shared?'data-shared ':'')+'data-cmd="levy-'+esc(r.id)+'" '+(q.reason?'disabled':'data-after-gold="'+q.gold+'" data-after-food="'+q.food+'"')+'>'+name(r.id)+(shared?say(' · 共用轮值',' · shared watch'):'')+'<br>'+detail+'</button>';
     }).join(''):''}
     <p>${say('敌方控制报告，可能已过时','Reported enemy control, possibly outdated')}</p>
     ${s.regions.filter(r=>known(r.id)===(id==='caesar'?'senate':'caesar')&&r.owner!==id).map(r=>'<span data-reported="'+esc(r.id)+'">'+name(r.id)+'</span>').join(' · ')}</details>

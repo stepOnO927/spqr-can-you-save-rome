@@ -1249,12 +1249,15 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     s.regions.some(r=>r.owner===owner&&front.consign(s,owner,r.id));
    const unavailable=k=>committed.has(k)||planControlled(s,k);
    const reserved=jointReservedObjectives(s,owner);
-   if(!reserved.has('narbo'))front.envelop(s,owner,fieldCommand,unavailable,id=>{
+   const scout=id=>{
     const rival=reportedControl(s,owner,id)?.owner;
-    if(rival!=='caesar')return;
+    if(!rival||rival===owner||reserved.has(id)||!isWar(s,owner,rival))return;
     const count=s.regions.filter(r=>reportedControl(s,owner,r.id)?.owner===rival).length;
     return {owner:rival,estimate:estimatedStrength(s,owner,rival)/Math.max(1,count)};
-   },(id,to,options)=>previewMarch(s,id,to,options));
+   };
+   const preview=(id,to,options)=>previewMarch(s,id,to,options);
+   front.breakout(s,owner,fieldCommand,unavailable,scout,preview);
+   if(!reserved.has('narbo'))front.envelop(s,owner,fieldCommand,unavailable,scout,preview);
    front.theatreOrders(s,owner,fieldCommand,unavailable);
    front.remobilize(s,owner,recruit,k=>reserved.has(k));
   }
@@ -1673,7 +1676,17 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceMovements(s,{autoplayPlayer});
   resolveInquiries(s,{autoplayPlayer});syncPeaceLetters(s);if(!autoplayPlayer)syncOfficialInquiryLetters(s);reconcilePeacePersonnel(s);advancePersonnel(s);advanceOperations(s);advanceAgentRequests(s,{autoplayPlayer});if(!autoplayPlayer)syncAgentReleaseLetters(s);advanceCharacters(s);advanceDynasties(s);reconcileLocalCareers(s);reconcileLocalCampaignRuler(s);reconcileLocalCampaignOfficers(s);syncFamilyReplies(s);relieveIncapacitatedCommanders(s);advanceMissingCommanders(s);resolveDynasticWars(s);advanceMediations(s);advanceDisputes(s);advancePersonalPlans(s);advanceConspiracies(s);advancePoliticalContacts(s,addReport);advanceGovernments(s,{autoplayPlayer});if(s.world?.cursus)advanceCursus(s);linkCommanders(s);advancePersonalDiplomacy(s);settleRecruitmentTravel(s);
   advanceControlScouts(s);observeArmies(s);observeFormationRecon(s);observeControl(s);if(s.month%6===0)observeBalanceOfPower(s);
-  if(imperiumOn(s)){advanceBattlePlans(s,{autoplayPlayer,issueOrder:issueMilitaryOrder,estimatedStrength,log});advanceCommandInfluence(s,{log})}
+  if(imperiumOn(s)){
+    const planOrder=(state,id,kind,to,owner,...options)=>{
+      const unit=army(state,id);
+      if(kind==='move'&&unit&&front.backtrack(state,unit,to)&&
+        state.world.battlePlans?.some(p=>p.ai&&p.owner===owner&&p.status==='active'&&p.roles.some(r=>r.armyId===id)))
+        return {ok:false,reason:'recent_march'};
+      return issueMilitaryOrder(state,id,kind,to,owner,...options);
+    };
+    advanceBattlePlans(s,{autoplayPlayer,issueOrder:planOrder,estimatedStrength,log});
+    advanceCommandInfluence(s,{log});
+  }
   // Friendly courts may forward fresh scout sightings; recipients judge them on their own.
   advanceStrategicWarnings(s,{autoplayPlayer,letterMonths,issueOrder:issueMilitaryOrder,log});
   advanceStrategicOffers(s,{autoplayPlayer});

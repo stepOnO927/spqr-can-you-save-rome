@@ -309,6 +309,9 @@ export function strategy(s,owner,targets,owned){
 // while there is a separate reserve. Existing approved plans keep their units.
 export function localCommand(s,a){
  if(!s.front||!civil(s,'caesar','senate'))return false;
+ if(a.region==='narbo'&&site(s,'narbo')?.owner===a.owner&&site(s,'cisalpine')?.owner==='senate'&&
+    (a.owner==='caesar'||['hard','expert'].includes(s.difficulty))&&
+    s.armies.some(b=>b!==a&&b.owner===a.owner&&b.region===a.region&&!b.move&&!b.siege&&b.men>=1400))return true;
  if(westWing(s,a)&&s.factions.senate.food>=18&&s.armies.some(b=>westWing(s,b)&&b.region!==a.region))return true;
  if(a.owner==='senate'&&!['hard','expert'].includes(s.difficulty)&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
   return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
@@ -665,6 +668,26 @@ export function westWing(s,a){
  return ['hard','expert'].includes(s.difficulty)&&a.owner==='senate'&&
   ['hispaniaN','cisalpine'].includes(a.region)&&a.men>=3600&&a.morale>=55&&!a.move&&!a.siege&&!a.reorg&&
   site(s,a.region)?.owner===a.owner;
+}
+// Exploit a bridgehead without stripping the line behind it. This also
+// gives a force driven back to Narbo a way to reopen the Cisalpine road.
+export function breakout(s,owner,issue,blocked,scout,preview){
+ if(!s.front||!civil(s,'caesar','senate')||s.factions[owner]?.food<10||site(s,'narbo')?.owner!==owner)return;
+ const pursuing=owner==='senate';
+ if(pursuing&&!['hard','expert'].includes(s.difficulty))return;
+ if(!pursuing&&site(s,'cisalpine')?.owner===owner)return;
+ const target=pursuing?'gaul':'cisalpine',report=scout(target);
+ if(report?.owner!==(pursuing?'caesar':'senate')||!(report.estimate>0))return;
+ const force=s.armies.filter(a=>a.owner===owner&&a.region==='narbo'&&!a.move&&!a.siege&&!a.reorg&&a.men>0);
+ const ready=force.filter(a=>!blocked(a.id)&&a.men>=1400&&a.morale>=55&&(a.organization??85)>=55)
+  .sort((a,b)=>b.men*b.morale-a.men*a.morale);
+ if(force.length<2||ready.length<2)return;
+ const group=ready.slice(0,2);
+ const eta=group.map(a=>preview(a.id,target));
+ if(!eta.every(x=>x?.ok&&x.hostile&&x.months===eta[0].months))return;
+ const strength=group.reduce((n,a)=>n+a.men*(a.experience>=2&&!pursuing?balance.veteran:1),0);
+ if(strength<report.estimate*1.1||recentSetback(s,owner,target)>=2)return;
+ for(const a of group)if(issue(s,a.id,'attack',target,owner).ok&&a.move)a.move.tactic=group.every(x=>x.morale>=65)?'charge':'line';
 }
 export function envelop(s,owner,issue,blocked,scout,preview){
  if(!s.front||owner!=='senate'||!civil(s,owner,'caesar')||s.factions[owner].food<18)return;
