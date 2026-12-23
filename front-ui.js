@@ -84,7 +84,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     ${w?.bonds?.[id]?say('战债尚欠 ','War debt ')+w.bonds[id].due+say(' · 每月偿还3，违约稳定−1',' · 3 per month, arrears −1 stability'):cmd('bonds',say('发行战债 +30 · 偿还36 合法性−3','Issue bonds +30 · repay 36, −3 legitimacy'))}
     <details data-levies><summary>${say('征召与战区情报','Levies and reports')}</summary>
     <p>${say('征召三千人 · 金24 粮6 兵器1 忠诚−3','Raise 3000 · 24 gold 6 food 1 weapons −3 loyalty')}</p>
-    <p>${say('忠诚达40且未被占领或围困的本乡可供3000人轮值。出征恢复全额开支。若预计缺粮，未受围的驻军每月可紧急购买一批本地现粮，保留至少16金。','Before starvation, an unbesieged station buys one local grain lot if 16 gold will remain. Up to 3,000 recruits can serve locally in their unoccupied home district at 40 loyalty. March or siege restores full upkeep.')}</p>
+    <p>${say('忠诚达40且未被占领或围困的本乡可供3000人轮值。出征恢复全额开支。若预计缺粮，未受围的驻军每月可紧急购买一批本地现粮，保留至少8金。家乡失陷后在忠诚达55的未占领友城休整两月可改籍。','Before starvation, an unbesieged station buys one local grain lot if 8 gold will remain. Displaced levies register after two months at a friendly, unoccupied station with 55 loyalty. Up to 3,000 recruits can serve locally in their unoccupied home district at 40 loyalty. March or siege restores full upkeep.')}</p>
     ${places.map(r=>cmd('levy-'+esc(r.id),name(r.id))).join('')}
     <p>${say('敌方控制报告，可能已过时','Reported enemy control, possibly outdated')}</p>
     ${s.regions.filter(r=>known(r.id)===(id==='caesar'?'senate':'caesar')&&r.owner!==id).map(r=>'<span data-reported="'+esc(r.id)+'">'+name(r.id)+'</span>').join(' · ')}</details>

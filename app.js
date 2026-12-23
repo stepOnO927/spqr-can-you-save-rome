@@ -5,6 +5,7 @@ import {join as joinLiving,principal,eligible as livingCampaign} from './living.
 import {mountLiving} from './living-ui.js';
 import {join} from './living.js';
 import {mountEstates} from './estates-ui.js';
+import {convention as romanAssembly} from './front.js';
 import {hanCamera,hanSeat} from './han-front.js';
 import {titleScreen,mountCourts,serviceRecord,honours} from './forum.js?v=dusk2';
 import {fieldControls,organize,battleReview,lastBattleButton} from './field-ui.js';
@@ -363,6 +364,8 @@ function marchDock(a,destinations,read=null,forecast=null){
  const q=destination&&columnQuote(destination);
  const allied=q?.ok&&ownArmies().find(b=>b.region!==a.region&&b.move?.to===destination&&!b.move.paused);
  const flank=allied&&column.some(id=>previewMarch(state,id,destination,{pace:fieldPace}).months===allied.move.remaining);
+ const assembly=state.front&&['caesar','senate'].includes(state.player)&&romanAssembly(state,state.player);
+ const leaving=assembly?.active&&assembly.held&&!romanAssembly(state,state.player,column).army;
  return `<section class="field-orders">
  <div><b>${esc(n(region(state,a.region).name))}</b> → <strong>${fmt(men)}</strong> · ${z?'留守':'Stay'} ${fmt(total-men)}
  <select id="march-pace" aria-label="${z?'行军速度':'March pace'}">${['normal','forced','cautious'].map((p,i)=>`<option value="${p}" ${fieldPace===p?'selected':''}>${z?['常速','强行军','谨慎'][i]:p}</option>`).join('')}</select>
@@ -376,6 +379,7 @@ function marchDock(a,destinations,read=null,forecast=null){
  ${q?.ok&&forecast?forecast(here.filter(b=>column.includes(b.id)),q,read,flank):''}
  ${read?`<div class="station">${z?'敌方已熟悉你的':'Enemy expects '}${read==='charge'?(z?'强攻':'a charge'):(z?'盾阵':'shields')} · ${z?'换阵或夹击可破':'Switch or flank'}</div>`:''}
  ${allied?`<div class="station">${esc(n(allied.name))} · ${allied.move.remaining}${z?'月':' mo'} · ${flank?(z?'预计夹击 +12% · 混合战术按稳步推进':'Flank +12% · mixed tactics hold line'):(z?'错峰抵达，无法夹击':'Staggered arrival · no flank')}</div>`:''}
+ ${leaving?`<strong data-vote-risk>${z?'⚠ 会中断议会资格。意大利须留一支至少 1,800 人、士气 40 的驻军。':'⚠ Assembly at risk. Keep one Italian garrison of 1,800 at 40 morale.'} (${assembly.votes})</strong>`:''}
  ${! (total-men)?`<strong>${z?'⚠ 无留守部队':'⚠ No troops left behind'}</strong>`:''}
  ${here.some(b=>column.includes(b.id)&&['active','paused'].includes(b.expedition?.status))?`<strong>${z?'⚠ 将取消原远征令':'⚠ Replaces expedition orders'}</strong>`:''}</section>`;
 }

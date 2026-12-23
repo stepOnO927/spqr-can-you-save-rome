@@ -32,6 +32,7 @@ async function snap(key){
 const entry=(...parts)=>{console.log('CAMPAIGN',month,...parts);appendFileSync('war-ui/chronicle.jsonl',JSON.stringify([month,...parts])+'\n')};
 const el=k=>page.locator(k).first(),exists=k=>el(k).isVisible(),click=k=>el(k).click();
 let front=[],home=[];
+const lastOrders=new Map();
 const roads='gaul-narbo narbo-cisalpine narbo-hispaniaN hispaniaN-hispaniaS hispaniaS-africa africa-sicilia sicilia-italiaS italiaS-roma italiaS-epirus italiaS-illyricum epirus-illyricum epirus-achaia achaia-anatolia anatolia-syria roma-italiaN roma-picenum picenum-italiaN italiaN-cisalpine'.split(' ').map(x=>x.split('-'));
 function nextRoad(choices){
  const queue=[...new Set([...targets.filter(k=>front.includes(k)),...front])];
@@ -81,7 +82,9 @@ async function march(){
   await click('.army-list [data-dispatch="'+id+'"]');
   if(n===0||n===5)await el('#march-pace').selectOption('forced');
   const choices=await page.locator('#march-destination option:enabled').evaluateAll(nodes=>nodes.map(o=>o.value).filter(Boolean));
-  const target=month<8&&!(n===4&&month>=3)?targets.find(k=>choices.includes(k)):nextRoad(choices)||choices.find(k=>!home.includes(k));
+  const last=lastOrders.get(id);
+  const forward=choices.filter(k=>!last||last.from!==k||month-last.month>4||front.includes(k));
+  const target=month<8&&!(n===4&&month>=3)?targets.find(k=>choices.includes(k)):nextRoad(forward)||forward.find(k=>!home.includes(k));
   if(target){
    // Each added unit changes capacity, sea costs and shared destinations.
    // Undo only the selection that makes this order unavailable.
@@ -97,10 +100,16 @@ async function march(){
     }
    }
    await el('#march-destination').selectOption(target);
+   if(await exists('[data-vote-risk]')&&!['roma','italiaN','italiaS','picenum'].includes(target)&&n!==4){
+    entry('hold',id,target,await el('[data-vote-risk]').innerText());
+    await click('#cancel-march');await click('[data-tab=military]');continue;
+   }
    await click('[data-doctrine='+(n===0||n===5?'charge':n===2?'reserve':'cover')+']');
    if(month===0)await snap('orders');
    entry(id,target,await el('.field-orders').innerText());
-   await click('#confirm-column');return;
+   const origin=await el('.field-orders b').innerText();
+   const names={'Cisalpine Gaul':'cisalpine','Northern Italy':'italiaN','Latium':'roma','Southern Italy':'italiaS','Picenum':'picenum','Hispania Citerior':'hispaniaN','Hispania Ulterior':'hispaniaS','Narbonensis':'narbo','Epirus':'epirus','Illyricum':'illyricum'};
+   await click('#confirm-column');lastOrders.set(id,{from:names[origin],month});return;
   }
   await click('#cancel-march');await click('[data-tab=military]');
  }

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {relief,peaceInterest,convention,petition,quorum,convene,quarters,localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {envelop,resettle,reconcile,relief,peaceInterest,convention,petition,quorum,convene,quarters,localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -225,7 +225,7 @@ ledger(s);s.regions.push({id:'roma',owner:'senate'});s.armies.push({...b,id:'ita
 test("Emergency grain is priced, physically debited and unavailable during blockade",()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);const g={price:3.1,stock:1};s.markets={regions:{cisalpine:{goods:{grain:g}}}};
-check(!relief(s,a.owner,-1,19));check(!relief(s,a.owner,0,22));check(relief(s,a.owner,-1,20).cost===4&&g.stock===1);
+check(!relief(s,a.owner,-1,11));check(!relief(s,a.owner,0,22));check(relief(s,a.owner,-1,12).cost===4&&g.stock===1);
 b.siege={region:a.region};check(!relief(s,a.owner,-1,20,true));b.siege=null;
 check(relief(s,a.owner,-1,20,true)&&g.consumed===1&&!g.stock&&!relief(s,a.owner,-1,20,true))
 });
@@ -234,4 +234,31 @@ test("A routed or reorganizing formation cannot screen a second line",()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);const d=s.regions[0],base=power(s,a,d),wing={...a,id:'wing',morale:41};s.armies.push(wing);check(power(s,a,d)===base);
 wing.morale=70;wing.organization=45;check(power(s,a,d)===base);wing.organization=80;wing.reorg={};check(power(s,a,d)===base);delete wing.reorg;check(power(s,a,d)>base)
+});
+
+test("March forecast considers the entire departing column before the vote",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.regions.push({id:'roma',owner:a.owner},{id:'picenum',owner:a.owner});a.region='roma';check(convention(s,a.owner).held&&!convention(s,a.owner,[a.id]).held);s.armies.push({...a,id:'rear',region:'picenum'});check(convention(s,a.owner,[a.id]).held&&!convention(s,a.owner,[a.id,'rear']).held)
+});
+
+test("Funded reconciliation needs peace, normal relations and cannot be farmed",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);f.stability=50;const go=(before,after)=>reconcile(s,a.owner,b.owner,before,after,()=>{});go(-5,10);check(f.stability===50);s.wars=[];go(-20,-5);check(f.stability===50);go(-5,10);go(-5,10);check(f.stability===58)
+});
+
+test("Displaced troops must actually settle and share the district cap",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.musterRegion=b.region;a.name=['x','x'];s.regions[0].name=a.name;const step=()=>resettle(s,()=>{});step();step();s.month++;a.move={};step();delete a.move;s.month++;step();s.month++;step();check(a.musterRegion===b.region);s.month++;step();check(a.musterRegion===a.region&&quarters(s,a.owner,[s.regions[0]]).men===3000)
+});
+
+test("Two pass assault requires an actual report, free commands and matched arrivals",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.difficulty='expert';b.region='cisalpine';s.regions[0].owner='senate';s.regions.push({id:'hispaniaN',owner:'senate'});s.armies.push({...b,region:'hispaniaN',id:'west'});
+let orders=[],intel,months=2,held=true;const go=()=>envelop(s,'senate',(_,id)=>{orders.push(id);return {ok:true}},id=>held&&id==='west',()=>intel,id=>({ok:true,hostile:true,months:id==='west'?months:1}));
+go();intel={owner:'caesar',estimate:8200};go();held=false;go();check(!orders.length);months=1;go();check(orders.join()==='pompey,west')
+});
+
+test("A battered northern column pays for morale before adding fresh manpower",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.men=2400;a.morale=40;let calls=[];const go=()=>theatreOrders(s,a.owner,(_,id,k)=>{calls.push(k);return {ok:true}},()=>false);go();check(calls.join()==='rally'&&a.morale===40);a.morale=60;s.month++;go();check(calls[1]==='reinforce');f.treasury=4;go();check(calls.length===2)
 });

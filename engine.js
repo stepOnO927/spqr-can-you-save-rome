@@ -550,7 +550,7 @@ export function diplomacy(s, actor, target, action, options={}){
   }
   if(actor===target || !s.factions[actor] || !s.factions[target] || target==='rebels'||actor==='rebels' || !hasDiplomaticSeat(s,actor) || !hasDiplomaticSeat(s,target))return false;
   const key=pair(actor,target);
-  if(action==='improve' && !isWar(s,actor,target) && s.factions[actor].treasury>=10){s.factions[actor].treasury-=10;const city=diplomaticCitySite(s,actor);if(city)city.treasury=s.factions[actor].treasury;s.relations[key]=Math.min(100,(s.relations[key]??0)+15);if(actor===s.player||target===s.player)log(s,`${FACTIONS[actor].short[0]} improved relations with ${FACTIONS[target].short[0]}.`,`${FACTIONS[actor].short[1]}改善了与${FACTIONS[target].short[1]}的关系。`,{other:actor===s.player?target:actor});return true}
+  if(action==='improve' && !isWar(s,actor,target) && s.factions[actor].treasury>=10){s.factions[actor].treasury-=10;const city=diplomaticCitySite(s,actor);if(city)city.treasury=s.factions[actor].treasury;const before=s.relations[key]??0;s.relations[key]=Math.min(100,before+15);front.reconcile(s,actor,target,before,s.relations[key],log);if(actor===s.player||target===s.player)log(s,`${FACTIONS[actor].short[0]} improved relations with ${FACTIONS[target].short[0]}.`,`${FACTIONS[actor].short[1]}改善了与${FACTIONS[target].short[1]}的关系。`,{other:actor===s.player?target:actor});return true}
   if(action==='alliance' && canFormAlliance(s,actor,target,{priorConsent:!!options.priorConsent})){const pact=[actor,target,fullAllianceTerms(s)];s.alliances.push(pact);rememberTreatyCopy(s,treatyDocument(pact,'alliance'));rememberPoliticalEvent(s,target,actor,'negotiated_agreement',2);if(actor===s.player||target===s.player)log(s,`${FACTIONS[actor].short[0]} allied with ${FACTIONS[target].short[0]}.`,`${FACTIONS[actor].short[1]}与${FACTIONS[target].short[1]}结盟。`,{other:actor===s.player?target:actor});return true}
   if(action==='war' && !isWar(s,actor,target)){
     if(['limited','supervised'].includes(subjectRelation(s,actor)?.terms.subject.diplomaticAutonomy)&&subjectRelation(s,actor).terms.subject.suzerain!==target)return false;
@@ -1216,13 +1216,29 @@ function aiSupplyReliefStep(s,army,owner){
 }
 
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
+  // Do not send a rested column back along a secure route just because a
+  // different planner takes over. Explicit retreats and hostile targets remain legal.
+  const fieldCommand=(state,id,kind,target,...rest)=>{
+    if(kind==='move'&&state.front&&['caesar','senate'].includes(owner)){
+      const unit=army(state,id);
+      if(unit&&front.backtrack(state,unit,target))return {ok:false,reason:'recent_march'};
+    }
+    return issueMilitaryOrder(state,id,kind,target,...rest);
+  };
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   if(s.front&&imperiumOn(s)&&['senate','caesar'].includes(owner)){
    const committed=jointReservedArmies(s,owner);
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
     s.regions.some(r=>r.owner===owner&&front.consign(s,owner,r.id));
-   front.theatreOrders(s,owner,issueMilitaryOrder,k=>committed.has(k)||planControlled(s,k));
+   const unavailable=k=>committed.has(k)||planControlled(s,k);
    const reserved=jointReservedObjectives(s,owner);
+   if(!reserved.has('narbo'))front.envelop(s,owner,fieldCommand,unavailable,id=>{
+    const rival=reportedControl(s,owner,id)?.owner;
+    if(rival!=='caesar')return;
+    const count=s.regions.filter(r=>reportedControl(s,owner,r.id)?.owner===rival).length;
+    return {owner:rival,estimate:estimatedStrength(s,owner,rival)/Math.max(1,count)};
+   },(id,to)=>previewMarch(s,id,to));
+   front.theatreOrders(s,owner,fieldCommand,unavailable);
    front.remobilize(s,owner,recruit,k=>reserved.has(k));
   }
   const occupation=s.regions.find(r=>r.owner===owner&&r.administrativeStatus==='occupied'&&s.factions[owner]?.treasury>=45&&administrationQuote(s,r.id,owner).ok);
@@ -1306,7 +1322,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   }
   const reservedObjectives=jointReservedObjectives(s,owner),reservedArmies=jointReservedArmies(s,owner);
   const enemies=s.regions.filter(r=>!reservedObjectives.has(r.id)&&isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
-  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:issueMilitaryOrder,canCommand:a=>!planControlled(s,a.id)});
+  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!planControlled(s,a.id)});
   // IMPERIUM: armies under an automatic operational plan or reorganizing follow that plan.
   const available=s.armies.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&!planControlled(s,a.id));
   const objective=front.strategy(s,owner,enemies,owned);
@@ -1329,35 +1345,35 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const threatened=neighbors.filter(r=>isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
     const estimate=r=>{const rival=reportedControl(s,owner,r.id)?.owner;return rival&&isWar(s,owner,rival)?estimatedStrength(s,owner,rival)/Math.max(1,s.regions.filter(x=>reportedControl(s,owner,x.id)?.owner===rival).length):0};
     if(a.trainingMonth===now)continue;
-    if(!reservedArmies.has(a.id)&&front.fieldOrders(s,a,objective,threatened,estimate,issueMilitaryOrder))continue;
+    if(!reservedArmies.has(a.id)&&front.fieldOrders(s,a,objective,threatened,estimate,fieldCommand))continue;
     const ownSupport=neighbors.filter(r=>r.owner===owner).reduce((sum,r)=>sum+s.armies.filter(b=>b.owner===owner&&b.region===r.id&&!b.move&&b.id!==a.id).reduce((n,b)=>n+b.men,0),0);
     // Keep a real capital reserve while the Hexi garrison conducts frontier
     // operations. A recorded loss of Hexi releases it for a counterattack.
     if(owner==='han'&&a.id==='hanCapitalGuard'&&here.id==='hanGuanzhong'&&region(s,'hanHexi')?.owner==='han'){
-      if(a.order?.kind!=='guard')issueMilitaryOrder(s,a.id,'guard',null,owner);continue;
+      if(a.order?.kind!=='guard')fieldCommand(s,a.id,'guard',null,owner);continue;
     }
     // An oasis court defends its own approach when its *reported* opponent is
     // stronger; it does not gain hidden access to Han army strength.
     if(owner==='shanshan'&&here.owner===owner&&threatened.length&&estimatedStrength(s,owner,'han')>strength(s,owner)*1.25){
-      if(a.order?.kind!=='guard')issueMilitaryOrder(s,a.id,'guard',null,owner);continue;
+      if(a.order?.kind!=='guard')fieldCommand(s,a.id,'guard',null,owner);continue;
     }
-    if(['caesar','senate'].includes(owner)&&threatened.some(r=>estimate(r)>a.men*1.7)&&a.morale<48){const safe=neighbors.filter(r=>r.owner===owner).sort((x,y)=>y.supply-x.supply)[0];if(safe&&issueMilitaryOrder(s,a.id,'retreat',safe.id,owner).ok)continue}
-    if(['caesar','senate'].includes(owner)&&here.owner===owner&&threatened.length&&here.supply*1000<a.men*.75){const safe=neighbors.filter(r=>r.owner===owner&&r.supply>here.supply).sort((x,y)=>y.supply-x.supply)[0];if(safe&&issueMilitaryOrder(s,a.id,'move',safe.id,owner).ok)continue}
-    if(observedPressure===here.id&&here.owner===owner&&threatened.length&&(a.morale<65||f.food<30)){issueMilitaryOrder(s,a.id,here.fort?'guard':'defend',null,owner);continue}
+    if(['caesar','senate'].includes(owner)&&threatened.some(r=>estimate(r)>a.men*1.7)&&a.morale<48){const safe=neighbors.filter(r=>r.owner===owner).sort((x,y)=>y.supply-x.supply)[0];if(safe&&fieldCommand(s,a.id,'retreat',safe.id,owner).ok)continue}
+    if(['caesar','senate'].includes(owner)&&here.owner===owner&&threatened.length&&here.supply*1000<a.men*.75){const safe=neighbors.filter(r=>r.owner===owner&&r.supply>here.supply).sort((x,y)=>y.supply-x.supply)[0];if(safe&&fieldCommand(s,a.id,'move',safe.id,owner).ok)continue}
+    if(observedPressure===here.id&&here.owner===owner&&threatened.length&&(a.morale<65||f.food<30)){fieldCommand(s,a.id,here.fort?'guard':'defend',null,owner);continue}
     if(['caesar','senate'].includes(owner)&&here.owner===owner&&threatened.length&&threatened.every(r=>estimate(r)>a.men*1.25)){
       // Only move toward a materially stronger nearby force. Sending similarly
       // sized armies toward one another makes them exchange positions forever.
       const support=neighbors.find(r=>r.owner===owner&&r.supply*1000>=a.men*.75&&s.armies.filter(b=>b.owner===owner&&b.region===r.id&&b.id!==a.id&&!b.move).reduce((n,b)=>n+b.men,0)>a.men*1.25);
-      if(support&&issueMilitaryOrder(s,a.id,'move',support.id,owner).ok)continue;
-      issueMilitaryOrder(s,a.id,here.fort||here.tax>=7?'guard':'defend',null,owner);continue;
+      if(support&&fieldCommand(s,a.id,'move',support.id,owner).ok)continue;
+      fieldCommand(s,a.id,here.fort||here.tax>=7?'guard':'defend',null,owner);continue;
     }
-    if(strategy && ['recover','stabilize'].includes(strategy.goal) && here.owner===owner && threatened.length){issueMilitaryOrder(s,a.id,'defend',null,owner);continue}
+    if(strategy && ['recover','stabilize'].includes(strategy.goal) && here.owner===owner && threatened.length){fieldCommand(s,a.id,'defend',null,owner);continue}
     // A limited feint uses an existing smaller force and an actual movement to
     // another known frontier. Observers may see and interpret that movement;
     // the force returns on a later turn if its original position is still safe.
     if(strongPlanning&&strategy&&s.month===10&&here.owner===owner&&threatened.length&&!s.world.aiFeints?.[owner]&&(s.world.lastFeint?.[owner]??-Infinity)+24<=now&&s.armies.some(b=>b!==a&&b.owner===owner&&b.region===a.region&&!b.move&&!b.siege&&b.men>=a.men)){
       const alternate=neighbors.find(r=>r.owner===owner&&r.supply*1000>=a.men&&adjacent(r.id).some(e=>e.to!==a.region&&isWar(s,owner,reportedControl(s,owner,e.to)?.owner)));
-      if(alternate&&issueMilitaryOrder(s,a.id,'move',alternate.id,owner).ok){s.world.aiFeints||={};s.world.lastFeint||={};s.world.aiFeints[owner]={army:a.id,origin:here.id,destination:alternate.id,returnAt:now+(a.move?.totalMonths||1)};s.world.lastFeint[owner]=now;continue}
+      if(alternate&&fieldCommand(s,a.id,'move',alternate.id,owner).ok){s.world.aiFeints||={};s.world.lastFeint||={};s.world.aiFeints[owner]={army:a.id,origin:here.id,destination:alternate.id,returnAt:now+(a.move?.totalMonths||1)};s.world.lastFeint[owner]=now;continue}
     }
     if(!autoplayPlayer&&s.courtsAI&&!reservedArmies.has(a.id)&&here.owner===owner&&
        !['recover','stabilize'].includes(strategy?.goal)&&
@@ -1385,9 +1401,9 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
             }
           }
           if(access.allowed&&['own','treaty','limited_treaty'].includes(access.basis)){
-            if(issueMilitaryOrder(s,a.id,'move',proposed.step,owner).ok)break;
+            if(fieldCommand(s,a.id,'move',proposed.step,owner).ok)break;
           }else if(!access.allowed&&!(s.borderIncidents||[]).some(incident=>incident.attacker===owner&&incident.defender===reported&&['open','protested'].includes(incident.status))){
-            if(issueMilitaryOrder(s,a.id,'unauthorized_entry',proposed.step,owner).ok){
+            if(fieldCommand(s,a.id,'unauthorized_entry',proposed.step,owner).ok){
               s.world.lastUnauthorizedAttempt||={};s.world.lastUnauthorizedAttempt[owner]=now;break;
             }
           }
@@ -1408,12 +1424,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
        }
        if(!assessment(a).favorable){heldForPreparation=true;if(here.owner===owner)break;continue}
       }
-      issueMilitaryOrder(s,a.id,defenders?'attack':'move',step,owner);break}}
+      fieldCommand(s,a.id,defenders?'attack':'move',step,owner);break}}
     // A cautious force can prepare for a later offensive using real manpower,
     // money and food. It never receives fabricated troops or enemy numbers.
     const period=s.year*12+s.month;s.world.lastPreparation||={};
     if(heldForPreparation&&!a.move&&!a.siege&&here.owner===owner&&f.treasury>80&&f.food>40&&f.manpower>6000&&a.men+1000<=here.supply*1000&&s.world.lastPreparation[owner]!==period){
-      const prepared=issueMilitaryOrder(s,a.id,a.morale<65?'rally':'reinforce',null,owner);
+      const prepared=fieldCommand(s,a.id,a.morale<65?'rally':'reinforce',null,owner);
       if(prepared.ok)s.world.lastPreparation[owner]=period;
     }
   }
@@ -1468,7 +1484,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const enemy=s.wars.find(w=>w.includes(owner))?.find(x=>x!==owner);
     const internal=internalOpponent(enemy);
     const campaignVote=s.front&&front.civil(s,owner,enemy)&&front.convention(s,owner);
-    const contest=campaignVote&&(campaignVote.held||campaignVote.votes>=4||campaignVote.opposition>=4)&&
+    const contest=campaignVote&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
       (f.stability>=25||f.food>=0||f.treasury>=0);
     if(enemy && !internal && !contest && (f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
       const concession=estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
@@ -1597,7 +1613,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   const war=imperiumOn(s)&&roman(s)&&front.civil(s,'senate','caesar');
   const previous=new Map();
   if(war){
-   front.lines(s,adjacent);front.recover(s);
+   front.lines(s,adjacent);front.recover(s);front.resettle(s,log);
    for(const id of ['caesar','senate'])front.payArrears(s,id,log);
    for(const u of s.armies)if(u.move)previous.set(u,u.move.progress||0);
   }

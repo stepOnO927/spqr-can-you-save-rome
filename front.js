@@ -55,12 +55,12 @@ export function surrender(s,u,captor,report){
 // delegation. There is no elapsed-time award: the sponsor must fund the
 // session, keep an army in Italy and secure the capital through the vote.
 export const quorum=14;
-export function convention(s,owner){
+export function convention(s,owner,departing=[]){
  const rival=owner==='caesar'?'senate':'caesar',f=s.factions[owner],w=s.front;
  const chamber=w?.chamber||{},votes=chamber[owner]||0,opposition=chamber[rival]||0;
  const capital=site(s,'roma')?.owner===owner;
  const italian=s.regions.filter(r=>italy.has(r.id)&&r.owner===owner).length;
- const army=s.armies.some(a=>a.owner===owner&&a.men>=1800&&a.morale>=40&&italy.has(a.region)&&!a.move&&!a.siege&&site(s,a.region)?.owner===owner);
+ const army=s.armies.some(a=>!departing.includes(a.id)&&a.owner===owner&&a.men>=1800&&a.morale>=40&&italy.has(a.region)&&!a.move&&!a.siege&&site(s,a.region)?.owner===owner);
  const held=capital&&italian>=2&&army&&!s.armies.some(a=>a.siege?.region==='roma');
  const cost=f?.food>=12?'grain':f?.treasury>=5?'cash':f?.manpower>=1400?'service':null;
  const session=Math.floor(time(s)/3);
@@ -71,6 +71,16 @@ export function convention(s,owner){
 // A government close to ratification has a reason to reject a status-quo
 // truce. An army that just secured disputed land can instead accept its
 // recognition to protect gains. Only own holdings and public seats matter.
+// Paid embassies can rebuild trust once after the civil war. Repeated
+// gifts or a new declaration of war cannot farm the reconciliation bonus.
+export function reconcile(s,actor,target,before,after,log){
+ if(!s.front||!roman(actor)||!roman(target)||actor===target||before>=0||after<0||
+    s.wars.some(w=>w.includes(actor))||s.front.reconciled?.[actor])return;
+ (s.front.reconciled??={})[actor]=time(s);
+ const f=s.factions[actor],gain=Math.min(8,100-f.stability);
+ f.stability+=gain;
+ if(actor===s.player)log(s,'Relations normalized after the civil war · stability +'+gain,'内战双方恢复正常往来 · 稳定 +'+gain);
+}
 export function peaceInterest(s,id,other){
  if(!s.front||!civil(s,id,other))return 'normal';
  const q=convention(s,id);
@@ -439,6 +449,25 @@ export function stores(s,id,owned,commit=false){
 // A settled district has one rotation of citizen watchmen. These men
 // already left the manpower pool on recruitment. Their households keep
 // supplying them locally at the cost of the district's next enlistments.
+// Displaced citizen soldiers can register at a loyal rear district after
+// two months at rest. The new levy replaces the old roll, never duplicates it.
+export function resettle(s,log){
+ if(!s.front||!civil(s,'caesar','senate'))return;
+ for(const a of s.armies){
+  if(!roman(a.owner)||!a.musterRegion)continue;
+  const r=site(s,a.region),home=site(s,a.musterRegion);
+  if(!r||!home||home.owner===a.owner||r.owner!==a.owner||a.men<=0||a.move||a.siege||a.reorg||
+     r.loyalty<55||r.administrativeStatus==='occupied'||s.armies.some(u=>u.siege?.region===a.region)){
+   delete a.billeting;continue;
+  }
+  const now=time(s);
+  if(a.billeting?.place!==r.id||a.billeting.last<now-1)a.billeting={place:r.id,start:now};
+  a.billeting.last=now;
+  if(now-a.billeting.start<2)continue;
+  a.musterRegion=r.id;delete a.billeting;
+  if(a.owner===s.player)log(s,a.name[0]+' joined the local watch at '+r.name[0],a.name[1]+'已在'+r.name[1]+'重新登记，参与当地轮值');
+ }
+}
 export function quarters(s,id,owned){
  const result={men:0,labour:0,pay:0,food:0,detail:0};
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return result;
@@ -608,6 +637,29 @@ export function campaignReview(s){
  return {events:events.sort((a,b)=>time(a)-time(b)),leaders:[...leaders.values()].sort((a,b)=>b.wins-a.wins||a.losses-b.losses),loss,capitalChanges};
 }
 
+// Coordinate the pass from Spain and Cisalpine Gaul on the same
+// arrival date. Use the commander's report, never stationed enemy units.
+export function westWing(s,a){
+ return ['hard','expert'].includes(s.difficulty)&&a.owner==='senate'&&
+  ['hispaniaN','cisalpine'].includes(a.region)&&a.men>=3600&&a.morale>=55&&!a.move&&!a.siege&&!a.reorg&&
+  site(s,a.region)?.owner===a.owner;
+}
+export function envelop(s,owner,issue,blocked,scout,preview){
+ if(!s.front||owner!=='senate'||!civil(s,owner,'caesar')||s.factions[owner].food<18)return;
+ const report=scout('narbo');
+ if(report?.owner!=='caesar'||!(report.estimate>0))return;
+ const wings=s.armies.filter(a=>westWing(s,a)&&!blocked(a.id));
+ for(const east of wings.filter(a=>a.region==='cisalpine')){
+  const left=preview(east.id,'narbo');
+  if(!left?.ok||!left.hostile)continue;
+  for(const west of wings.filter(a=>a.region==='hispaniaN')){
+   const right=preview(west.id,'narbo');
+   if(!right?.ok||!right.hostile||left.months!==right.months||east.men+west.men<report.estimate*1.2)continue;
+   for(const a of [east,west])if(issue(s,a.id,'attack','narbo',owner).ok&&a.move)a.move.tactic='line';
+   return;
+  }
+ }
+}
 export function theatreOrders(s,owner,issue,blocked){
  if(!s.front||!roman(owner)||!civil(s,'caesar','senate'))return;
  const f=s.factions[owner],core=['italiaN','roma','italiaS'],ours=k=>site(s,k)?.owner===owner;
@@ -644,6 +696,12 @@ export function theatreOrders(s,owner,issue,blocked){
  }
  const spear=corps.find(a=>a.id==='xiii');
  if(!available(spear))return;
+ // Rebuild the northern column before trying another crossing. Rally and
+ // replacement are separate paid orders, never a free morale reset.
+ if(spear.region==='cisalpine'&&(spear.men<5000||spear.morale<60)&&f.food>=10&&f.treasury>=15){
+  const action=spear.morale<55?'rally':'reinforce';
+  if(issue(s,spear.id,action,null,owner).ok){spear.trainingMonth=time(s);return}
+ }
  if(ours('roma')&&f.treasury>=28&&f.food>=18){
   const west=corps.find(a=>a.id==='viii');
   if(available(west)&&west.men<6800&&issue(s,west.id,'reinforce',null,owner).ok)west.trainingMonth=time(s);
@@ -713,9 +771,9 @@ export function consign(s,owner,where){
  return true;
 }
 // Consume a single local lot before starvation. The treasury must still
-// cover normal reinforcement. Never reserve stock during a forecast.
+// cover a normal sea crossing. Never reserve stock during a forecast.
 export function relief(s,id,food,gold,commit=false){
- if(!s.front||!roman(id)||!civil(s,'caesar','senate')||food>=0||gold<=16)return null;
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate')||food>=0||gold<=8)return null;
  const markets=s.markets?.regions;
  const sites=s.regions.filter(r=>r.owner===id&&r.loyalty>=35&&
   s.armies.some(a=>a.owner===id&&a.region===r.id&&a.men>0&&!a.move&&!a.siege)&&
@@ -725,7 +783,7 @@ export function relief(s,id,food,gold,commit=false){
   const g=markets?.[r.id]?.goods?.grain;
   if(!g||!(g.stock>=1)||!(g.price>0)||!Number.isFinite(g.price))continue;
   const cost=Math.ceil(g.price);
-  if(cost<=gold-16&&(!best||cost<best.cost))best={cost,where:r.id};
+  if(cost<=gold-8&&(!best||cost<best.cost))best={cost,where:r.id};
  }
  if(commit&&best){
   const g=markets[best.where].goods.grain;

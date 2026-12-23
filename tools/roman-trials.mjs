@@ -97,6 +97,25 @@ function run(i){
  r.winner??='open';r.mandate=s.front?.chamber?.ratified||null;r.votes=s.front?.chamber;r.recovered=s.front?.returned||0;
  return r;
 }
+if(process.env.TRACE){
+ const {attachHanWorld}=await import('../han/world.js?v=world-main-merge-1');
+ const {placeEasternTrade}=await import('../han/markets.js?v=world-main-merge-1');
+ const {recruit,issueMilitaryOrder}=await import('../engine.js?v=world-main-merge-1');
+ for(const station of [null,'italiaN','roma','achaia']){
+  const campaign=newGame('senate');
+  const east=attachHanWorld(campaign,{seed:49});
+  const silk=placeEasternTrade(east.state,{seller:'han',buyer:'external',origin:'changan',destination:'mediterranean_gate',commodity:'silk',quantity:1});
+  if(station&&recruit(campaign,station)){
+   for(const u of campaign.armies.filter(u=>u.owner==='senate'))issueMilitaryOrder(campaign,u.id,'guard');
+  }
+  for(let m=1;m<=120;m++){
+   tick(campaign);
+   if(m%12===0||campaign.defeat||m===silk.quote.months)console.log('CARAVAN',station,m,campaign.factions.senate.treasury,campaign.defeat||false,
+    ['roma','italiaN','achaia','anatolia','syria'].map(id=>campaign.regions.find(r=>r.id===id)?.owner).join('/'));
+   if(campaign.defeat)break;
+  }
+ }
+}
 if(process.env.TRACE||group.startsWith('tune-')){
  const senate=newGame('senate');senate.seed=(Math.imul(7,2654435761)>>>0);
  for(let i=0;i<12;i++)tick(senate);
