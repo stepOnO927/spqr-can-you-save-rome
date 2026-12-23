@@ -653,7 +653,7 @@ export function knowledgeTrade(s,buyer,seller,branch,id){
   buyerFaction.treasury-=price;sellerFaction.treasury+=Math.round(price*.7);
   bd.trade.push({seller,branch,id,remaining:months});return {ok:true,price,months,negotiated};
 }
-export function sellKnowledge(s,seller,buyer,branch,id){
+export function sellKnowledge(s,seller,buyer,branch,id,minimumPrice=0){
  initializeDevelopment(s);const source=s.development[seller],recipient=s.development[buyer],key=branch==='material'?'knownMaterial':branch==='idea'?'knownIdeas':null,item=(branch==='material'?MATERIALS:branch==='idea'?IDEAS:[]).find(x=>x.id===id);
  if(!source||!recipient||!key||!item||!source[key].includes(id)||recipient[key].includes(id)||knowledgeInProgress(recipient,branch,id))return {ok:false,reason:'knowledge'};
  if(s.wars.some(w=>w.includes(seller)&&w.includes(buyer)))return {ok:false,reason:'war'};
@@ -661,6 +661,7 @@ export function sellKnowledge(s,seller,buyer,branch,id){
  const relation=s.relations[[seller,buyer].sort().join(':')]??0,price=Math.max(12,Math.round(item.cost*.9));
  if(relation<15)return {ok:false,reason:'relations'};
  if(strategicKnowledge.has(id)&&relation<30)return {ok:false,reason:'strategic'};
+ if(price<minimumPrice)return {ok:false,reason:'price'};
  // An AI buyer keeps its levy reserve. If it already knows many engineering
  // practices but no institution, a larger reserve preserves a first idea
  // study from an endless stream of unsolicited knowledge sales.

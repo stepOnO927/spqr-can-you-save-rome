@@ -11,7 +11,7 @@ import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-syste
 import {advanceConspiracies} from './conspiracies.js?v=20261213';
 import {recruitmentQuote,replacementLevy} from './recruitment.js?v=20261224n';
 export {recruitmentQuote};
-import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,restoreIdeaSlots,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261227c';
+import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,restoreIdeaSlots,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261228c';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
 import {advanceRecon,assessment,marchAssessment,intelAtContact,sendScouts,probePositions,reconReports,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261227f';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
@@ -1581,14 +1581,25 @@ export function aiTurn(s,owner){
       const result=seller===s.player?proposeKnowledgePurchase(s,owner,seller,'material',item):knowledgeTrade(s,owner,seller,'material',item);
       if(result.ok){if(seller===s.player){const title=MATERIALS.find(x=>x.id===item)?.name||[item,item];log(s,`${FACTIONS[owner].short[0]} requests ${title[0]} knowledge for ${result.price} treasury. Open Development to accept or decline.`,`${FACTIONS[owner].short[1]}请求以${result.price}国库购买${title[1]}知识。请在“发展”界面接受或拒绝。`)}break}
     }}
-    if(s.month%12===9){
+    // Review arrears at the start of a quarter. The ordinary September
+    // market and player-facing offers keep their own schedule.
+    const debtSale=s.grandMap&&owner!==s.player&&atWar&&f.treasury<0&&f.stability<50&&
+      budget.projectedNet<0&&s.month%3===1&&
+      !(f.lastDebtSale?.year===s.year&&f.lastDebtSale.month===s.month);
+    if(s.month%12===9||debtSale){
+      // Keep the knowledge for the normal market unless payment clears
+      // arrears and covers the next projected settlement.
+      const minimumPrice=debtSale?-f.treasury-budget.projectedNet:0;
       let sold=false;
       for(const buyer of Object.keys(s.development)){
         if(buyer===owner||buyer===s.player||buyer==='rebels'||isWar(s,owner,buyer)||relation(s,owner,buyer)<15||s.factions[buyer].treasury<12)continue;
         const recipient=s.development[buyer];
         const offers=[...d.knownMaterial.filter(id=>!recipient.knownMaterial.includes(id)&&!learningKnowledge(recipient,'material',id)).map(id=>['material',id]),...d.knownIdeas.filter(id=>!recipient.knownIdeas.includes(id)&&!learningKnowledge(recipient,'idea',id)).map(id=>['idea',id])];
-        for(const [branch,id] of offers)if(sellKnowledge(s,owner,buyer,branch,id).ok){sold=true;break}
-        if(sold)break;
+        for(const [branch,id] of offers)if(sellKnowledge(s,owner,buyer,branch,id,minimumPrice).ok){sold=true;break}
+        if(sold){
+          if(debtSale)f.lastDebtSale={year:s.year,month:s.month};
+          break;
+        }
       }
     }
     if(s.month%12===9&&s.player!=='rebels'){

@@ -5,21 +5,26 @@ import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {newGrandGame,tick,upgradeSave} from '../engine.js';
 
-const policy=process.argv.includes('--policy');
-const docking=process.argv.includes('--docking');
-const replay=docking||policy||process.argv.includes('--return');
+const scenarios={
+ '--sale':{seed:2433814801,months:26,start:-2,cash:[20,17,14,10,-2],reload:0},
+ '--docking':{seed:3865470566,months:20,start:36,cash:[27,18,51,42,41],reload:0},
+ '--policy':{seed:402,months:5,start:87,cash:[59,10,36,25,14],reload:0},
+ '--return':{seed:12345,months:48,start:31,cash:[24,18,12,6,1],reload:1}
+};
+const mode=Object.keys(scenarios).find(key=>process.argv.includes(key));
+const replay=scenarios[mode];
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const browser=await chromium.launch({headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"],executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 try{
  for(const language of (replay?['en']:['en','zh'])){
   let state=newGrandGame(replay?'parthia':'caesar');
   if(replay){
-   state.seed=docking?3865470566:policy?402:12345;
-   for(let i=1;i<=(docking?20:policy?5:48);i++){
+   state.seed=replay.seed;
+   for(let i=1;i<=replay.months;i++){
     tick(state);
     if(i%6===0)state=upgradeSave(JSON.parse(JSON.stringify(state)));
    }
-   assert.equal(state.factions.caesar.treasury,docking?36:policy?87:31);
+   assert.equal(state.factions.caesar.treasury,replay.start);
   }else{state.year=-1;state.month=12}
 
   const context=await browser.newContext({viewport:{width:1440,height:900}}),errors=[];
@@ -45,7 +50,14 @@ try{
     const run=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
     const fleet=run.naval.fleets.find(v=>v.id==='caesar-adriatic');
     cash.push(run.factions.caesar.treasury);
-    if(docking){
+    if(mode==='--sale'){
+     assert.deepEqual(run.factions.caesar.lastDebtSale,{year:-47,month:4});
+     const buyer=run.development.mauretania;
+     assert.equal(run.factions.mauretania.treasury,25+3*i);
+     assert.equal(buyer.knownMaterial.includes('shipyard-craft'),i>=2);
+     const pending=buyer.trade.filter(t=>t.seller==='caesar'&&t.id==='shipyard-craft');
+     assert.deepEqual(pending.map(t=>t.remaining),i<2?[2-i]:[]);
+    }else if(mode==='--docking'){
      const legion=run.armies.find(a=>a.id==='xiii');
      assert.equal(legion.region,'roma');
      assert.equal(legion.men,3810);
@@ -58,7 +70,7 @@ try{
       assert.equal(fleet.port,'t003');
       assert.ok(fleet.reserve);
      }
-    }else if(policy){
+    }else if(mode==='--policy'){
      const d=run.development.caesar;
      assert.ok(d.knownIdeas.includes('public-works'));
      assert.notEqual(d.adoption?.ideaId,'public-works');
@@ -71,12 +83,12 @@ try{
      assert.equal(fleet.port,'narbo');
      assert.ok(fleet.reserve);
     }
-    if(i===(policy||docking?0:1)){await el('#load').click();await el('#language').click()}
+    if(i===replay.reload){await el('#load').click();await el('#language').click()}
    }
-   assert.deepEqual(cash,docking?[27,18,51,42,41]:policy?[59,10,36,25,14]:[24,18,12,6,1]);
+   assert.deepEqual(cash,replay.cash);
    assert.deepEqual(errors,[]);
    await context.close();
-   console.log(docking?'Rome held during the final return payroll and reload.':policy?'Deferred public works during reinforcement after reload.':'Adriatic squadron laid up in Narbo after a bilingual mid-voyage reload.',cash);
+   console.log(mode,'bilingual five-month replay passed',cash);
    continue;
   }
   const budget=async()=>{if(!await el('#war-contribution').isVisible())await el('#resources-help').click()};
