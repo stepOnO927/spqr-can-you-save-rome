@@ -7,6 +7,7 @@ import {MATERIALS,IDEAS,BUILDINGS} from '../development.js';
 const root=resolve(import.meta.dirname,'..');
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 const scenarios=[];
+const readings=item=>{const entry=item.source?item:MATERIALS.find(m=>m.id===item.tech);return [entry.source,...(entry.additionalSources||[])]};
 try{
  for(const surface of ['campaign','atlas'])for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:900}});
@@ -38,15 +39,16 @@ try{
     await page.locator(`[data-dev-branch="${branch}"]`).click();
     const actual=await page.locator('.dev-tree [data-tech-node]').evaluateAll(cards=>cards.map(card=>{
      const anchor=card.querySelector('.dev-card-body > a[target="_blank"]');
-     return {id:card.dataset.techNode,href:anchor?.getAttribute('href'),label:anchor?.textContent?.trim(),rel:anchor?.getAttribute('rel'),context:card.querySelector('.dev-card-body > p:not(.dev-prerequisite)')?.textContent?.trim()};
+     return {id:card.dataset.techNode,urls:[...card.querySelectorAll('.dev-card-body > a[target="_blank"]')].map(a=>a.href),href:anchor?.getAttribute('href'),label:anchor?.textContent?.trim(),rel:anchor?.getAttribute('rel'),context:card.querySelector('.dev-card-body > p:not(.dev-prerequisite)')?.textContent?.trim()};
     }));
     assert.equal(actual.length,items.length,`${surface}/${width}/${lang}/${branch}: catalog size`);
     assert.equal(new Set(actual.map(card=>card.id)).size,items.length,'duplicate development card');
     for(const item of items){
      const card=actual.find(card=>card.id===item.id);
      assert.ok(card,`${item.id} missing`);
+     assert.deepEqual(card.urls,readings(item).map(r=>r.url),item.id);
      assert.equal(card.href,item.source.url,`${item.id}: rendered source URL`);
-     assert.ok(card.label?.includes(item.source.title),`${item.id}: source title missing`);
+     assert.ok(card.label?.includes(lang==='zh'&&item.source.titleZh||item.source.title),`${item.id}: source title missing`);
      assert.match(card.label,lang==='zh'?/^史料来源/:/^Historical source/);
      assert.match(card.rel,/noopener/);assert.match(card.rel,/noreferrer/);
      assert.equal(card.context,item.context[lang==='zh'?1:0],`${item.id}: bilingual context`);
@@ -55,16 +57,16 @@ try{
      const toggle=page.locator(`#tech-${item.id} .dev-node-toggle`);
      await toggle.click();
      assert.equal(await toggle.getAttribute('aria-expanded'),'true',`${item.id}: phone detail did not open`);
-     assert.equal(await page.locator(`#tech-${item.id} .dev-card-body > a[target="_blank"]`).isVisible(),true,`${item.id}: phone source not reachable`);
+     assert.equal(await page.locator(`#tech-${item.id} .dev-card-body > a[target="_blank"]:visible`).count(),readings(item).length,`${item.id}: phone source not reachable`);
      await toggle.click();
     }
     if(branch==='material'){
-     const references=await page.locator('[data-building-reference]').evaluateAll(rows=>rows.map(row=>({id:row.dataset.buildingReference,href:row.querySelector('a[target="_blank"]')?.getAttribute('href'),label:row.querySelector('a[target="_blank"]')?.textContent?.trim()})));
+     const references=await page.locator('[data-building-reference]').evaluateAll(rows=>rows.map(row=>({id:row.dataset.buildingReference,urls:[...row.querySelectorAll('a[target="_blank"]')].map(a=>a.href),href:row.querySelector('a[target="_blank"]')?.getAttribute('href'),label:row.querySelector('a[target="_blank"]')?.textContent?.trim()})));
      assert.equal(references.length,BUILDINGS.length,`${surface}/${width}/${lang}: building reference count`);
-     for(const building of BUILDINGS){const row=references.find(x=>x.id===building.id),source=building.source||MATERIALS.find(x=>x.id===building.tech).source;assert.ok(row,`${building.id} missing`);assert.equal(row.href,source.url,`${building.id}: source URL`);assert.ok(row.label?.includes(source.title),`${building.id}: source title`)}
+     for(const building of BUILDINGS){const row=references.find(x=>x.id===building.id),source=building.source||MATERIALS.find(x=>x.id===building.tech).source;assert.ok(row,`${building.id} missing`);assert.deepEqual(row.urls,readings(building).map(r=>r.url),building.id);assert.equal(row.href,source.url,`${building.id}: source URL`);assert.ok(row.label?.includes(source.title),`${building.id}: source title`)}
      await page.locator('.dev-reference summary').click();
      const visible=await page.locator('[data-building-reference] a[target="_blank"]').evaluateAll(links=>links.filter(link=>link.getClientRects().length>0).length);
-     assert.equal(visible,BUILDINGS.length,`${surface}/${width}/${lang}: building sources not visible after opening reference`);
+     assert.equal(visible,BUILDINGS.flatMap(readings).length,`${surface}/${width}/${lang}: building sources not visible after opening reference`);
     }
    }
    // Use the visible tree controls to prove the recently corrected links can be followed.

@@ -1,15 +1,18 @@
 // Check transport-level reachability of the cited development catalog pages.
 // A successful HTTP response does not verify that a page supports its card.
-import {MATERIALS,IDEAS} from '../development.js';
+import {MATERIALS,IDEAS,BUILDINGS} from '../development.js';
 import {writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 
 const references=new Map();
-for(const item of [...MATERIALS,...IDEAS]){
- const url=item.source?.url;
- if(!url)throw Error(`Missing source URL for ${item.id}`);
- if(!references.has(url))references.set(url,[]);
- references.get(url).push(item.id);
+for(const item of [...MATERIALS,...IDEAS,...BUILDINGS]){
+ const card=item.source?item:MATERIALS.find(material=>material.id===item.tech);
+ for(const source of [card?.source,...(card?.additionalSources||[])]){
+  const url=source?.url;
+  if(!url)throw Error(`Missing source URL for ${item.id}`);
+  if(!references.has(url))references.set(url,[]);
+  references.get(url).push(item.id);
+ }
 }
 const work=[...references].map(([url,ids])=>({url,ids})),results=[];
 async function check({url,ids}){

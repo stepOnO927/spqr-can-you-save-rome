@@ -37,8 +37,22 @@ for(const [technology,expected] of [
  await page.locator(`[data-library-entry="${technology}"]`).click();
  assert.match(await page.locator('#library-detail .library-related').last().innerText(),expected,`${technology} lists both structures unlocked by the same research`);
 }
+const anchors=()=>page.locator('#library-detail .library-source').evaluateAll(nodes=>nodes.map(a=>a.hash));
+await page.locator('[data-library-entry="stone-inscription"]').click();
+assert.deepEqual((await anchors()).slice(1),['#658','#801']);
+await page.locator('[data-library-entry="supply-organization"]').click();
+assert.deepEqual(await anchors(),['#par-e4-p4','#par-e4-p6','#par-e4-p10']);
+assert.match(await page.locator('#library-detail').innerText(),/采集饲料/);
+await page.locator('[data-library-entry="bridge-engineering"]').click();
+assert.deepEqual(await anchors(),['#par-e4-p10','#par-e5-p8','#par-e6-p4']);
 await page.locator('[data-library-branch="idea"]').click();assert.equal(await page.locator('[data-library-entry]').count(),50);assert.match(await page.locator('#library-detail h3').innerText(),/军团战场训练/);
 await page.locator('[data-library-entry="grain-dues-commutation"]').click();assert.match(await page.locator('#library-detail h3').innerText(),/征粮折现协定/);
+await page.locator('[data-library-entry="fleet-coordination"]').click();
+assert.deepEqual(await anchors(),['#par-e4-p6','#par-e6-p7']);
+assert.match(await page.locator('#library-detail').innerText(),/拨给布鲁图斯的军团士兵/);
+await page.locator('#nav-lang').click();
+assert.match(await page.locator('#library-detail').innerText(),/The soldiers assigned to Brutus/);
+await page.locator('#nav-lang').click();
 await page.locator('[data-library-entry="egyptian-multiscript-decrees"]').click();assert.match(await page.locator('#library-detail').innerText(),/埃及/);
 await page.locator('[data-library-entry="achaean-assembly-practice"]').click();assert.match(await page.locator('#library-detail').innerText(),/亚该亚议事传统/);
 await page.locator('[data-library-entry="egyptian-temple-revenues"]').click();assert.match(await page.locator('#library-detail').innerText(),/前118年/);

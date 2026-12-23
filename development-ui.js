@@ -1,5 +1,5 @@
 import {campaignDate} from './campaign-calendar.js';
-import {adoptionSpecialist,IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,constructionSites,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgeBuyerReserve,canFundKnowledgeExchange,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261226g';
+import {adoptionSpecialist,IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,constructionSites,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgeBuyerReserve,canFundKnowledgeExchange,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261227c';
 import {FIGURE_EVIDENCE,VARRO_RESEARCH_EXPERTISE,FIGURE_ROLES,initializeFigures,releaseFigure,figureStatus,figureActive} from './great-figures.js?v=20261225i';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
@@ -88,7 +88,7 @@ function effectsText(e,zh,national=false,buildingId=null){return Object.entries(
  return `<span class="dev-effect ${(key==='upkeep'||key==='decisionDelay'||key==='healthRisk'?value>0:value<0)?'negative':'positive'}">${esc(key==='loyalty'&&national?(zh?'各辖区忠诚 / 季':'Loyalty in each owned territory / quarter'):effectNames[key]?.[zh?1:0]||key)} ${value>0?'+':value<0?'−':''}${Math.abs(value)<1?(Math.abs(value)*100).toFixed(Math.abs(value)<.01?1:0)+'%':Math.abs(value)}</span>`;
  }).join('')}
 function sourceLink(item,zh){
- return [item.source,...(item.additionalSources||[])].map(ref=>`<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source','史料来源')}: ${esc(ref.title)} ↗</a>`).join(' ');
+ return [item.source,...(item.additionalSources||[])].map(ref=>`<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source','史料来源')}: ${esc(zh&&ref.titleZh||ref.title)} ↗</a>`).join(' ');
 }
 function specialistDetails(id,role,zh){
  const evidence=FIGURE_EVIDENCE[id],lang=zh?1:0;

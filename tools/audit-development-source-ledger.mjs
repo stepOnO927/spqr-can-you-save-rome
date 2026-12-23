@@ -16,6 +16,11 @@ for(const line of ledger.split(/\r?\n/)){
 }
 const missing=catalog.filter(card=>!rows.has(card.id)).map(card=>card.id);
 const stale=catalog.filter(card=>rows.has(card.id)&&!rows.get(card.id).includes(`](${card.source.url})`)).map(card=>({id:card.id,current:card.source.url}));
+for(const building of BUILDINGS.filter(item=>item.additionalSources?.length)){
+ for(const ref of [building.source,...building.additionalSources]){
+  assert.ok(rows.get(building.id)?.includes(']('+ref.url+')'),building.id+' missing '+ref.url);
+ }
+}
 const buildingIds=new Set(BUILDINGS.map(building=>building.id));
 const orphan=[...rows.keys()].filter(id=>!catalog.some(card=>card.id===id)&&!buildingIds.has(id));
 assert.deepEqual({missing,stale,orphan},{missing:[],stale:[],orphan:[]});

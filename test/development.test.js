@@ -2515,8 +2515,8 @@ test('Republican-era source corrections retain save IDs and avoid later public-l
  const inscription=MATERIALS.find(x=>x.id==='stone-inscription'),depot=MATERIALS.find(x=>x.id==='supply-organization');
  assert.match(inscription.context[0],/280–270 BCE.*early second century BCE/);
  assert.match(inscription.context[1],/前280—270年.*前2世纪初/);
- assert.match(depot.context[0],/Massilia gathered grain.*Ilerda.*local depot is a game adaptation/);
- assert.match(depot.context[1],/马赛从周边收集粮食.*伊莱尔达.*地方军需仓改编/);
+ assert.match(depot.context[0],/Massilia gathered grain.*Ilerda.*Sicoris to gather fodder.*local supply depot is a game adaptation/);
+ assert.match(depot.context[1],/马西利亚从周边征集粮食.*伊莱尔达.*西科里斯河采集饲料.*地方军需仓是游戏对这些措施的改编/);
  for(const id of ['roadmaking','road-milestones','bridge-engineering','barracks-design','stone-fortification','quarrying','metal-extraction','siege-machinery','library-organization','grain-storage','supply-organization','grain-processing']){
   const item=MATERIALS.find(x=>x.id===id);assert.ok(item?.source.url.startsWith('https://'),id);assert.notEqual(item.source.title,'World History Encyclopedia',id);
  }

@@ -4,20 +4,21 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {newGrandGame} from '../engine.js';
 
+const origin=new URL(process.env.SPQR_PREVIEW_URL||'http://spqr.test').origin;
 const root=resolve(import.meta.dirname,'..');
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
 try{
  for(const width of [1440,390]){
   const page=await browser.newPage({viewport:{width,height:900}}),errors=[],missing=[];
   page.on('pageerror',error=>errors.push(error.message));
-  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host==='spqr.test')missing.push(`${response.status()} ${response.url()}`)});
+  page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).origin===origin)missing.push(`${response.status()} ${response.url()}`)});
   await page.route('http://spqr.test/**',async route=>{
    const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
    if(!file.startsWith(root+sep))return route.abort();
    const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
    try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
-  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/map-lab/',{waitUntil:'domcontentloaded'});
   await page.locator('#start-overlay').waitFor({state:'visible'});
   const game=newGrandGame('senate'),millSite=game.regions.find(site=>site.owner==='senate');
   millSite.food=1;millSite.buildings.push('grain-mill');
@@ -30,9 +31,14 @@ try{
   await page.locator('#language').click();
   if(width<700)await page.locator('#mobile-menu').click();
   await page.locator('#development').click();
+  const references=id=>page.locator('#tech-'+id+' a[href*="work-caesar-civil-war"]').evaluateAll(nodes=>nodes.map(a=>a.hash));
+  assert.deepEqual(await references('bridge-engineering'),['#par-e4-p10','#par-e5-p8','#par-e6-p4']);
+  assert.deepEqual(await references('supply-organization'),['#par-e4-p4','#par-e4-p6','#par-e4-p10']);
+  assert.match(await page.locator('#tech-supply-organization').textContent(),/gather fodder/);
   const reference=page.locator('.dev-reference');
   await reference.locator('summary').click();
   assert.ok(await reference.evaluate(element=>element.open));
+  assert.equal(await reference.locator('[data-building-reference="naval-training"] a[href*="work-caesar-civil-war"]').count(),3);
   assert.match(await reference.innerText(),/Connected river crossing: up to 1 month less march delay/);
   assert.match(await reference.innerText(),/Army sea crossing departing this shipyard: up to 1 month less travel/);
   assert.match(await reference.innerText(),/Caesar, Civil Wars 1\.36, 1\.57–58/);
@@ -69,7 +75,10 @@ try{
   assert.match(await reference.innerText(),/坝后蓄水区已被泥沙填满/);
   assert.match(await page.locator('.dev-tree').textContent(),/希腊西部阿利齐亚附近保存有古代石坝.*建造年代有争议/s);
   assert.match(await page.locator('.dev-tree').textContent(),/驶往己方港口的商船计划货量每航次 \+1（每艘商船最多 4）/);
+  assert.match(await page.locator('#tech-bridge-engineering').textContent(),/渡船与新桥/);
   await page.locator('[data-dev-branch="idea"]').click();
+  assert.deepEqual(await references('fleet-coordination'),['#par-e4-p6','#par-e6-p7']);
+  assert.match(await page.locator('#tech-fleet-coordination').textContent(),/拨给布鲁图斯的军团士兵/);
   assert.match(await page.locator('#tech-cultural-accommodation').textContent(),/有融合度≥45的己方异文化领土，且国家稳定度低于80时：稳定度 \/ 季 \+1/);
   assert.match(await page.locator('#tech-civic-education').textContent(),/国家稳定度低于 80 时：稳定度 \/ 季 \+1/);
   assert.match(await page.locator('#tech-ancestral-rites .dev-card-body').textContent(),/限制未经公认的新神或外来神的私人崇拜/);
