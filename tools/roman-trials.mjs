@@ -1,4 +1,4 @@
-import {newGame,tick,upgradeSave,diplomacy} from '../engine.js?v=world-main-merge-1';
+import {newGame,tick,upgradeSave,diplomacy,sendInquiry,isWar} from '../engine.js?v=world-main-merge-1';
 import {balance} from '../front.js';
 import {appendFileSync,readFileSync,readdirSync} from 'node:fs';
 const sides=['caesar','senate'];
@@ -68,6 +68,15 @@ function run(i){
  return r;
 }
 if(process.env.TRACE){
+ const senate=newGame('senate');senate.seed=(Math.imul(7,2654435761)>>>0);
+ for(let i=0;i<12;i++)tick(senate);
+ senate.seed=1587;
+ const request=sendInquiry(senate,'senate','caesar','peace');
+ for(let i=0;i<6&&isWar(senate,'caesar','senate');i++){
+  tick(senate);
+  const letter=senate.inquiries.find(x=>x.actor==='senate'&&x.target==='caesar'&&x.subject==='peace');
+  console.log('EMBASSY',i,request.ok,letter?.status,letter?.sealed?.status,isWar(senate,'caesar','senate'));
+ }
  const t=newGame('caesar');t.seed=103;t.world.intelSeed=(103^0x53a2)>>>0;t.world.dynasties.seed=(103^0xd3c1)>>>0;t.difficulty='expert';
  diplomacy(t,'caesar','egypt','war');
  for(let i=1;i<=96&&!t.defeat;i++){

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -113,4 +113,22 @@ test('starvation relief retains priority over market purchases on embassy dates'
  check(f.food===0&&f.treasury===80);
  s.month=4;theatreOrders(s,a.owner,()=>({ok:false}),()=>false);
  check(f.food===12&&f.treasury===71&&s.markets.regions.cisalpine.goods.grain.stock===1)
+});
+test('auction and purchase conserve market lots, treasury spread and rations',()=>{
+ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ ledger(s);const g={price:3,stock:1,produced:8,consumed:7,consumption:2,production:2};
+ s.markets={regions:{cisalpine:{goods:{grain:g}}}};
+ check(consign(s,a.owner,a.region)&&g.stock+g.consumed===g.produced&&g.packedFromRations===3);
+ check(!consign(s,a.owner,a.region)&&g.produced===11&&f.food===28);
+ for(let i=0;i<3;i++)check(fieldAction(s,a.id,'grain'));
+ check(g.stock===1&&g.stock+g.consumed===g.produced&&f.food===40&&f.treasury===78);
+});
+
+test('Italian field command and reversal checks respect real reserve strength',()=>{
+ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ ledger(s);check(localCommand(s,a));b.owner='caesar';b.move={to:'roma'};check(localCommand(s,a));
+ b.move=null;check(!localCommand(s,a));s.regions[1].owner='caesar';
+ a.journeyHistory=[{kind:'departure',from:'italiaN',to:a.region,month:1,year:-49}];
+ s.month=4;check(backtrack(s,a,'italiaN'));a.morale=37;check(!backtrack(s,a,'italiaN'));
+ a.morale=77;s.month=6;check(!backtrack(s,a,'italiaN'));
 });

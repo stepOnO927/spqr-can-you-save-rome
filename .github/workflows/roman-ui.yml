@@ -33,6 +33,7 @@ jobs:
           node-version: '22'
       - run: node --test front.test.js mandates.test.js front-budget.test.js
       - run: TRACE=1 node tools/roman-trials.mjs standard 0 100
+      - run: node tools/roman-trials.mjs hard 0 100
       - uses: actions/upload-artifact@v4
         if: always()
         with:

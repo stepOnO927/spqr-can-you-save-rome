@@ -214,6 +214,23 @@ export function strategy(s,owner,targets,owned){
  const target=targets.slice().sort((a,b)=>score(b)-score(a))[0];
  return w.operations[owner]={base:base?.id,target:target.id,posture,end:now+(posture==='rush'?6:12)};
 }
+// Give the operational planner the first call on the field command only
+// while there is a separate reserve. Existing approved plans keep their units.
+export function localCommand(s,a){
+ if(!s.front||!civil(s,'caesar','senate')||a.owner!=='caesar'||a.id!=='xiii')return false;
+ if(!italy.has(a.region)&&a.region!=='cisalpine')return false;
+ return !s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&!b.siege&&b.men>=3000&&(italy.has(b.region)||b.region==='cisalpine'));
+}
+export function backtrack(s,a,to){
+ if(!s.front||!roman(a.owner)||!civil(s,'caesar','senate'))return false;
+ const last=a.journeyHistory?.findLast(j=>j.kind==='departure');
+ if(!last||last.from!==to||last.to!==a.region||time(s)-time(last)>4)return false;
+ const here=site(s,a.region),end=site(s,to);
+ // Never strand a retreat, cut a relief column off or prevent recapture.
+ return here?.owner===a.owner&&end?.owner===a.owner&&a.morale>=50&&
+  !s.armies.some(b=>b.owner===a.owner&&b.region===to&&b.men>0&&b.morale<50)&&
+  !s.regions.some(r=>r.id===to&&r.administrativeStatus==='occupied');
+}
 export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(!plan)return false;
  const f=s.factions[a.owner],here=site(s,a.region);
@@ -243,6 +260,7 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
   // route north is broken or there is no reserve capable of relieving Rome.
   const reserve=s.armies.some(b=>b!==a&&b.owner===a.owner&&b.men>=3000&&!b.move&&corridor.includes(b.region));
   if(!reserve&&(!corridor.every(k=>site(s,k)?.owner===a.owner)||f.food<30)){
+   if(here.id==='roma'&&a.men<6800&&f.treasury>=12&&f.food>=16&&fieldAction(s,a.id,'draft',a.owner))return true;
    if(!breach&&here.id!=='roma'&&issue(s,a.id,'move','roma',a.owner).ok)return true;
    if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
    return true;
@@ -256,6 +274,13 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
     issue(s,a.id,'attack','roma',a.owner).ok){if(a.move)a.move.tactic='charge';return true}
  if(rapid&&a.experience>=2&&a.men<8400&&f.treasury>=24&&f.food>=14&&
     (here.id==='italiaN'||a.men<4800)&&fieldAction(s,a.id,'draft',a.owner))return true;
+ if(a.owner==='caesar'&&here.id==='narbo'&&site(s,'roma')?.owner===a.owner&&a.experience>=2&&a.morale>=75&&a.organization>=70&&f.food>=20){
+  const west=threats.find(r=>r.id==='hispaniaN');
+  if(west&&a.men>=4800&&a.men*1.12>estimate(west)&&issue(s,a.id,'attack',west.id,a.owner).ok){
+   if(a.move)a.move.tactic='cover';
+   return true;
+  }
+ }
  if(a.owner==='caesar'&&here.id==='narbo'&&a.men<5700&&threats.some(r=>r.id==='hispaniaN')&&f.food>8){
   if(f.treasury>=50&&fieldAction(s,a.id,'draft',a.owner))return true;
   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
@@ -539,7 +564,13 @@ export function consign(s,owner,where){
  if(!Number.isInteger(batches)||batches<1)return false;
  const proceeds=Math.floor(batches*g.price*.8);
  if(proceeds<=0)return false;
- f.food-=batches*4;g.stock+=batches;f.treasury+=proceeds;r.lastAuction=time(s);
+ // The physical market counts sealed lots, not the army's loose provisions.
+ // As in manufacturing, debit the input and record new lots on the market
+ // ledger. Track the subset packed from rations separately from harvest.
+ f.food-=batches*4;
+ g.stock+=batches;g.produced=(g.produced||0)+batches;
+ g.packedFromRations=(g.packedFromRations||0)+batches;
+ f.treasury+=proceeds;r.lastAuction=time(s);
  return true;
 }
 export function payArrears(s,id,log){
