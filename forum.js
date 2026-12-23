@@ -83,8 +83,9 @@ export function mountCourts(host,ctx){
     <small>${say('据我方最新情报','Last reported identity')}</small></div></section>
     ${battles.length?`<p class="past-wars">${say('交战记录','Head to head')} · ${wins}${say('胜',' won')} / ${battles.length-wins}${say('负',' lost')}</p>`:''}
     <div class="court-actions">${choices.map(({key,label,block})=>`<button data-treat="${key}" ${block?'disabled':''}>${esc(label)}${block?`<small>${esc(block)}</small>`:''}</button>`).join('')}</div>
-    <footer>${say('国库','Treasury')} · ${s.factions[s.player].treasury} ¤</footer>`;
+    ${s.paths?.nations[id]&&ctx.pathsDialog?`<button data-imm-diplomacy>${say('宗教外交','Faith diplomacy')}</button>`:''}<footer>${say('国库','Treasury')} · ${s.factions[s.player].treasury} ¤</footer>`;
    d.querySelector('[data-exit]').onclick=close;
+   d.querySelector('[data-imm-diplomacy]')?.addEventListener('click',()=>{close();ctx.pathsDialog(id)});
    const shift=n=>{i=(i+n+list.length)%list.length;draw();d.querySelector(n>0?'[data-next]':'[data-prev]').focus()};
    d.querySelector('[data-prev]').onclick=()=>shift(-1);
    d.querySelector('[data-next]').onclick=()=>shift(1);
