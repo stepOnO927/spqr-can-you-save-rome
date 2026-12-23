@@ -27,8 +27,9 @@ try{
  const coastal=process.argv.includes('--coastal');
  let reliefId;
  const berth=process.argv.includes('--berth');
- const bridgehead=process.argv.includes('--bridgehead');
- let s=bridgehead||berth||pickup||coastal?newGrandGame('parthia'):easternRelay(),months=bridgehead?10:berth?12:coastal?10:refit?15:harbor?8:pickup?6:build?11:36;
+ const roads=process.argv.includes('--roads');
+ const bridgehead=roads||process.argv.includes('--bridgehead');
+ let s=bridgehead||berth||pickup||coastal?newGrandGame('parthia'):easternRelay(),months=roads?16:bridgehead?10:berth?12:coastal?10:refit?15:harbor?8:pickup?6:build?11:36;
  if(bridgehead)s.seed=503;
  if(coastal)s.seed=29;
  if(berth){
@@ -58,7 +59,7 @@ try{
  await page.goto(new URL('map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:75000});
  await el('#upload-save-file').setInputFiles({name:'relay.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s))});
  await el('#start-overlay').waitFor({state:'hidden'});
- const legs=new Set(),reloads=bridgehead?[3,6,8,9]:berth?[6,8,9]:coastal?[6,7,8,9]:refit?[1,3,7,11]:harbor?[1,3,6]:pickup?[2,4]:build?[1,3,5,9]:[5,9,12,24];
+ const legs=new Set(),reloads=roads?[6,12,13,15]:bridgehead?[3,6,8,9]:berth?[6,8,9]:coastal?[6,7,8,9]:refit?[1,3,7,11]:harbor?[1,3,6]:pickup?[2,4]:build?[1,3,5,9]:[5,9,12,24];
  let returned=false,arrived=false;
  for(let i=1;i<=months;i++){
   if(i===7||i===19||pickup&&i===3)await el('#language').click();
@@ -74,7 +75,7 @@ try{
    const roman=await page.evaluate(()=>{
     const s=JSON.parse(localStorage.getItem('spqr-save-1'));
     const a=s.armies.find(x=>x.id==='xiii');
-    return {unit:a,rome:s.regions.find(r=>r.id==='roma').owner,
+    return {west:s.armies.find(x=>x.id==='viii'),intel:s.militaryRecon?.find(r=>r.armyId==='viii'&&r.regionId==='t053'&&r.source==='scouts'),unit:a,rome:s.regions.find(r=>r.id==='roma').owner,
      contact:s.battles?.find(b=>b.year===s.year&&b.month===s.month&&b.attacker.owner==='senate'&&['italiaN','roma'].includes(b.region))};
    });
    if(i===3){
@@ -82,13 +83,30 @@ try{
     assert.equal(roman.unit.reconPending.kind,'reinforce');
    }
    if(i===4)assert.equal(roman.contact.defender.men,9002);
-   if(i>=8){
+   if(i>=8&&i<=10){
     assert.equal(roman.rome,'caesar');
     assert.equal(roman.unit.region,'roma');
     assert.equal(roman.unit.stance,'hold');
     assert.ok(!roman.unit.move);
    }
    if(i===10)assert.equal(roman.contact.defender.men,6980);
+   if(roads&&i===12){
+    assert.equal(roman.west.region,'hispaniaN');
+    assert.equal(roman.west.reconPending.kind,'scouts');
+    assert.equal(roman.west.reconPending.regionId,'t053');
+    assert.ok(!roman.intel);
+   }
+   if(roads&&i===13){
+    assert.equal(roman.intel.observationMonth,1);
+    assert.equal(roman.intel.arrivalMonth,2);
+    assert.deepEqual([roman.intel.min,roman.intel.max],[0,500]);
+    assert.equal(roman.west.move.to,'t053');
+   }
+   if(roads&&i===15){
+    assert.equal(roman.west.region,'t053');
+    assert.equal(roman.west.move.to,'t052');
+   }
+   if(roads&&i===16)assert.equal(roman.west.region,'t052');
    if(reloads.includes(i))await el('#load').click();
    continue;
   }
@@ -167,5 +185,5 @@ try{
  if(!bridgehead&&!berth&&!coastal&&!pickup)assert.ok(legs.has('t082')&&legs.has('t087'));
  if(!bridgehead&&!berth&&!coastal&&!pickup&&!build&&!harbor)assert.ok(returned&&arrived);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({base,bridgehead,berth,pickup,harbor,refit,coastal,reliefId,...(bridgehead||berth||pickup||coastal?{}:{legs:[...legs],build,returned,arrived}),months,reloads:reloads.length,errors,missing}));
+ console.log(JSON.stringify({base,roads,bridgehead,berth,pickup,harbor,refit,coastal,reliefId,...(bridgehead||berth||pickup||coastal?{}:{legs:[...legs],build,returned,arrived}),months,reloads:reloads.length,errors,missing}));
 }finally{await browser.close()}

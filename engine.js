@@ -805,6 +805,31 @@ function shortestStep(s,start,goal,owner,unit){
   return null;
 }
 
+// A field army consolidating a secondary theater can investigate another
+// road before committing to the closest inland target. Port status and
+// road connections are public. A longer coastal march must leave stores
+// for the first follow-up levy and a further three months of operations.
+function frontierAlternative(s,unit){
+ if(!s.grandMap||unit.men<5000||unit.morale<65||unit.reconPending)return;
+ const home=region(s,unit.region);
+ if(!home?.port||home.owner!==unit.owner||region(s,'roma')?.owner!==unit.owner||['roma','italiaN','cisalpine'].includes(home.macro)||armySupply(s,unit)<.65)return;
+ const borders=adjacent(home.id,s).filter(e=>!e.sea&&isWar(s,unit.owner,region(s,e.to)?.owner));
+ if(borders.length<3||!borders.some(e=>!region(s,e.to).port))return;
+ const roads=borders.filter(e=>e.road).map(e=>({site:region(s,e.to),distance:e.distance,plan:previewMarch(s,unit.id,e.to)}))
+   .filter(x=>x.plan.ok&&x.plan.path.length===1&&!x.plan.sea&&x.plan.months<=3)
+   .sort((a,b)=>a.plan.months-b.plan.months||a.distance-b.distance);
+ if(roads.length<2)return;
+ const budget=nationalBudget(s,unit.owner);
+ const coastal=roads.slice(1).find(x=>x.site.port&&x.site.supply>=5&&
+   s.factions[unit.owner].food>=20+(x.plan.months+3)*Math.max(0,-budget.foodNet));
+ if(coastal)return coastal.site;
+ // A road of equal duration can cut behind a frontier position. Only
+ // investigate it if it continues into hostile territory beyond the fork.
+ return roads.slice(1).find(x=>x.plan.months===roads[0].plan.months&&
+   adjacent(x.site.id,s).some(e=>!e.sea&&e.road&&!borders.some(b=>b.to===e.to)&&
+     isWar(s,unit.owner,region(s,e.to)?.owner)))?.site;
+}
+
 // A column already in central Italy can contest Rome one leg at a time.
 // Use the march planner's terrain and river costs, then reassess after arrival.
 function romanApproach(s,unit){
@@ -1656,6 +1681,12 @@ export function aiTurn(s,owner){
         if(cash>=0&&grain>=0&&cover>=6&&(cover>=12||roll<(cover-6)/6))
           requestReinforcements(s,a.id,owner);
       }
+      const alternative=frontierAlternative(s,a);
+      if(alternative&&!a.reconPending&&canFundScouts(4)&&f.treasury>=28&&
+         f.food>=14+4*Math.max(0,-warBudget.foodNet)){
+        const report=planningRecon(s,owner,alternative.id);
+        if(!report||report.age>5)sendScouts(s,a.id,alternative.id,owner);
+      }
       continue;
     }
     if(s.grandMap&&a.aiGarrisonRegion===a.region&&region(s,a.region)?.owner===owner&&s.wars.some(w=>w.includes(owner))&&armySupply(s,a)>=.45){
@@ -1698,6 +1729,28 @@ export function aiTurn(s,owner){
       (s.militaryRecon||[]).some(r=>r.owner===owner&&r.regionId===a.region&&r.source==='battle'&&(intelligenceAge(s,r)??Infinity)<=3)&&
       f.treasury+2*(nationalBudget(s,owner).projectedNet-laidUp.reduce((n,v)=>n+fleetUpkeepDue({...v,reserve:false})-fleetUpkeepDue(v),0))<=0;
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y)-(s.grandMap?(r.port?12:0)+(r.terrain==='urban'?15:0)+(r.road?4:0):0)})).sort((x,y)=>x.d-y.d);
+    const alternative=frontierAlternative(s,a);
+    if(alternative){
+      const intel=planningRecon(s,owner,alternative.id);
+      if(intel?.age<=1&&!intel.disputed&&Number.isFinite(intel.max)&&intel.max<=a.men*.5)
+        targets.unshift({r:alternative});
+    }
+    // A rapid bypass can leave a hostile pocket behind the column.
+    // Close it while it is one march away, before lengthening the supply line.
+    if(s.grandMap&&a.men>=5000&&a.morale>=65&&region(s,'roma')?.owner===owner&&
+       region(s,a.region).owner===owner&&!region(s,a.region).port&&armySupply(s,a)>=.65&&
+       (s.militaryRecon||[]).some(r=>r.owner===owner&&r.armyId===a.id&&r.source==='scouts'&&
+         r.regionId===a.region&&(intelligenceAge(s,r)??Infinity)<=4)){
+      const pocket=adjacent(a.region,s).filter(e=>!e.sea&&e.road&&isWar(s,owner,region(s,e.to)?.owner))
+       .map(e=>region(s,e.to)).find(site=>{
+         if(site.port||!site.road)return false;
+         const exits=adjacent(site.id,s).filter(e=>!e.sea);
+         if(exits.length<3||!exits.every(e=>region(s,e.to)?.owner===owner))return false;
+         const plan=previewMarch(s,a.id,site.id);
+         return plan.ok&&plan.path.length===1&&plan.months===1;
+       });
+      if(pocket)targets.unshift({r:pocket});
+    }
     const approach=romanApproach(s,a);
     if(approach)targets.unshift({r:region(s,approach)});
     for(const {r} of targets){const step=shortestStep(s,a.region,r.id,owner,a);if(step&&step!==a.region){const destination=region(s,step),defenderOwner=destination.owner,report=destination.owner!==owner?planningRecon(s,owner,step):null;

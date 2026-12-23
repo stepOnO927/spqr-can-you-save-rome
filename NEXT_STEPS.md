@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Scouting a second road](docs/frontier-roads.md).** Four of the thirteen prior winning starts now take Osca before Ilerda. The dominant capture sequence fell from twelve to eight. All fourteen current Caesarian wins in thirty starts came in month 22. Senate embarked months in the ten-year sample fell from ten to two. Keep checking strategic variety, naval lift and end dates.
+
 - **[Civil settlement timing](docs/settlement-windows.md).** A recent victory can open early talks for a financially strained Roman court. In 30 matched starts 12 of 13 Caesarian wins moved to month 22. The same twelve shared the same capture sequence through Tibur and Bilbilis. Further variety depends on field strategy. The three-month mission interval and 24-month refusal now cross 1 BCE correctly.
 
 - **[Italian bridgehead and Roman defense](docs/italian-bridgehead.md).** Caesar won six of fifteen ten-year starts and seven of fifteen additional starts. All thirteen wins came in month 23. Review the annual settlement cadence and late-war alternatives. Months with risky outstanding Caesarian payroll rose from 11 to 20 despite debt falling from 117 to 87.
