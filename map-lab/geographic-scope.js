@@ -1,5 +1,5 @@
 import land from '../land.js?v=world-main-merge-1';
-import {MARCH_POINTS} from '../march-geography.js?v=world-main-merge-1';
+import {MARCH_POINTS} from '../march-geography.js';
 import {contextAreas} from '../context-areas.js';
 
 // Repeatable inspection windows in WGS84, not political or scenario borders.

@@ -1,3 +1,4 @@
+import {justSettled} from './turn-peace.js';
 import {knownTreatyDocuments,knownAgreement,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange} from './treaty-observation.js?v=treaty-observation-1';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
@@ -230,7 +231,7 @@ export function queueCoalitionOffenseCalls(s,leader,target,onlyMember=null){
 }
 const validDefenseCall=(s,call)=>{
  const c=(s.coalitions||[]).find(item=>item.id===call.coalitionId);
- return !!(c&&c.status==='active'&&now(s)<c.expiresAt&&!coalitionPeaceExemption(s,c,call.member,call.aggressor)&&c.parties.includes(call.defender)&&c.parties.includes(call.member)&&c.target===call.aggressor&&s.factions[call.member]&&s.factions[call.aggressor]&&war(s,call.defender,call.aggressor)&&(call.kind==='offensive'?c.kind==='offensive'&&c.leader===call.defender:c.kind==='defensive'));
+ return !!(c&&c.status==='active'&&now(s)<c.expiresAt&&!justSettled(s,call.member,call.aggressor)&&!coalitionPeaceExemption(s,c,call.member,call.aggressor)&&c.parties.includes(call.defender)&&c.parties.includes(call.member)&&c.target===call.aggressor&&s.factions[call.member]&&s.factions[call.aggressor]&&war(s,call.defender,call.aggressor)&&(call.kind==='offensive'?c.kind==='offensive'&&c.leader===call.defender:c.kind==='defensive'));
 };
 function decideDefenseCall(s,call,accept){
  const c=(s.coalitions||[]).find(item=>item.id===call.coalitionId);

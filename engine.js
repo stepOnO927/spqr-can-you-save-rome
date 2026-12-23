@@ -1,3 +1,4 @@
+import {resolveWithPeaceRecords,notePeace,justSettled} from './turn-peace.js';
 import {roman,createCouncil,advanceCouncil} from './mandates.js';
 import {considerRelief,validateRelief,localTruce,reconcileRelief} from './town-relief.js';
 import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
@@ -606,6 +607,7 @@ export function diplomacy(s, actor, target, action, options={}){
   if(action==='improve' && !isWar(s,actor,target) && s.factions[actor].treasury>=10){s.factions[actor].treasury-=10;const city=diplomaticCitySite(s,actor);if(city)city.treasury=s.factions[actor].treasury;s.relations[key]=Math.min(100,(s.relations[key]??0)+15);if(actor===s.player||target===s.player)log(s,`${FACTIONS[actor].short[0]} improved relations with ${FACTIONS[target].short[0]}.`,`${FACTIONS[actor].short[1]}改善了与${FACTIONS[target].short[1]}的关系。`,{other:actor===s.player?target:actor});return true}
   if(action==='alliance' && canFormAlliance(s,actor,target,{priorConsent:!!options.priorConsent})){const pact=[actor,target,fullAllianceTerms(s)];s.alliances.push(pact);rememberTreatyCopy(s,treatyDocument(pact,'alliance'));rememberPoliticalEvent(s,target,actor,'negotiated_agreement',2);if(actor===s.player||target===s.player)log(s,`${FACTIONS[actor].short[0]} allied with ${FACTIONS[target].short[0]}.`,`${FACTIONS[actor].short[1]}与${FACTIONS[target].short[1]}结盟。`,{other:actor===s.player?target:actor});return true}
   if(action==='war' && !isWar(s,actor,target)){
+    if(justSettled(s,actor,target))return false;
     if(['limited','supervised'].includes(subjectRelation(s,actor)?.terms.subject.diplomaticAutonomy)&&subjectRelation(s,actor).terms.subject.suzerain!==target)return false;
     if(isAllied(s,actor,target)||activeAgreement(s,actor,target,'non_aggression')||neutralityBlocksWar(s,actor,target))return false;
     const warsBefore=s.wars.map(w=>w.slice());
@@ -616,7 +618,7 @@ export function diplomacy(s, actor, target, action, options={}){
       const defense=own.some(t=>t.parties?.includes(target)&&(t.kind==='alliance'||t.kind==='agreement'&&(t.type==='defensive'||t.type==='guarantee'&&(t.terms?.recipient||t.parties[1])===target||SUBJECT_TYPES.includes(t.type)&&t.terms?.subject?.subject===target)));
       const offense=own.some(t=>t.parties?.includes(actor)&&(t.kind==='alliance'||t.kind==='agreement'&&t.type==='offensive'));
       const opponent=defense?actor:offense?target:null;
-      if(opponent&&!isWar(s,ally,opponent)&&!isAllied(s,ally,opponent)&&!activeAgreement(s,ally,opponent,'non_aggression')&&!neutralityBlocksWar(s,ally,opponent)){s.wars.push([ally,opponent]);observeOwnBilateralWar(s,ally,opponent)}
+      if(opponent&&!justSettled(s,ally,opponent)&&!isWar(s,ally,opponent)&&!isAllied(s,ally,opponent)&&!activeAgreement(s,ally,opponent,'non_aggression')&&!neutralityBlocksWar(s,ally,opponent)){s.wars.push([ally,opponent]);observeOwnBilateralWar(s,ally,opponent)}
     }
     queueCoalitionDefenseCalls(s,target,actor);
     queueCoalitionOffenseCalls(s,actor,target);
@@ -638,6 +640,7 @@ export function diplomacy(s, actor, target, action, options={}){
     if(!options.acceptedByPlayer&&!options.acceptedTerms && estimatedStrength(s,target,actor)<strength(s,target)*Math.max(.35,.6-(activeModifiers(s,actor).pressure||0)/100) && s.factions[target].stability>35)return false;
     if(options.titleAsset&&!settleTitleByTreaty(s,actor,target,options.titleAsset).ok)return false;
     s.wars=s.wars.filter(w=>!(w.includes(actor)&&w.includes(target)));
+    notePeace(s,actor,target);
     reconcileRelief(s,sendLetter);
     recordCoalitionSeparatePeace(s,actor,target);
     recordCoalitionSeparatePeace(s,target,actor);
@@ -1790,7 +1793,10 @@ export function advancePeacefulSettlement(s){
  if(s.world.peacefulSettlementMonths>=12&&!s.peacefulVictory){s.peacefulVictory=true;log(s,'A year of peace and stable government has established a durable settlement. The campaign may be finalized or continued.','一年和平与稳定治理建立了持久的政治和解；可以封存战役或继续游玩。')}
 }
 
-export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
+export function tick(s,options={}){
+  return resolveWithPeaceRecords(s,()=>advanceMonth(s,options));
+}
+function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   // A human campaign ends in defeat. An explicitly requested AI-only run
   // continues so the surviving countries can still make their own decisions.
   if(s.defeat&&!autoplayPlayer)return s;

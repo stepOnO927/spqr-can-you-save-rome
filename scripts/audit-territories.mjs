@@ -1,6 +1,6 @@
 import {contextAreas,contextById} from '../context-areas.js';
 import {militaryNetwork,validTheaterLabel} from '../territory-integrity.js';
-import land from '../land.js';
+import land from '../land.js?v=world-main-merge-1';
 import {windows} from '../map-lab/geographic-scope.js';
 import {measureCoverage,auditLandWindows} from './territory-coverage.mjs';
 import {MARCH_POINTS} from '../march-geography.js';
