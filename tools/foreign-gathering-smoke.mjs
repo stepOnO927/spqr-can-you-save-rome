@@ -97,7 +97,8 @@ try{
  await page.locator('#agreement-propose').click();
  assert.match(await page.locator('[data-agreement-letter]').first().innerText(),/联署人.*雷必达/);
  console.log('A delivered promise and a completed visit enabled the named delegate in campaign and atlas treaty proposals.');
- await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+ // Stage on the campaign page so exactly one atlas startup can see the
+ // transfer. Check the real menu and storage before opening the calendar.
  const missed=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail,replyToLetter}]=await Promise.all([
    import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
@@ -115,7 +116,14 @@ try{
   return {status:event.status,noShow:event.noShow,memories:state.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length};
  });
  assert.deepEqual(missed,{status:'missed',noShow:'guest',memories:1});
- await page.reload();await page.locator('#social-network').click();
+ assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('spqr-view-handoff-v1'))?.target),'atlas');
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'load',timeout:60000});
+ await page.locator('#social-network').waitFor({state:'visible',timeout:60000});
+ assert.deepEqual(await page.evaluate(()=>({
+   consumed:sessionStorage.getItem('spqr-view-handoff-v1')===null,
+   playing:document.querySelector('#start-overlay')?.hidden
+ })),{consumed:true,playing:true},'Atlas must consume the campaign handoff exactly once and skip the menu');
+ await page.locator('#social-network').click();
  assert.match(await page.locator('.social-calendar').innerText(),/未能举行/);
  assert.match(await page.locator('.social-network-group').filter({hasText:'有记录的跨国交往'}).innerText(),/克娄巴特拉.*外交好感 0.*失约压力 8/s);
  await page.locator('#save').click();
@@ -124,6 +132,7 @@ try{
  assert.equal(missedSave.world.politicalMemories.filter(m=>m.kind==='unmet_gathering_commitment').length,1);
  assert.equal(missedSave.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.grievances,8);
  assert.equal(missedSave.world.legend.evidence.filter(e=>e.kind==='kept_commitment').length,0);
+ console.log('Campaign to atlas handoff consumed once. The missed guest, diplomatic grievance and one political memory survived the save.');
  const merchant=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{createFictionalPerson},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
    import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/dynasties.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
