@@ -3,35 +3,46 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {newGrandGame} from '../engine.js';
+import {newGrandGame,nationalBudget} from '../engine.js';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
-const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
-const mapMock=`window.maplibregl={Map:class{constructor(){this.sources={};this.layers=new Set(['control','relief','sea','landcover','province-outline']);this.canvas=document.createElement('canvas')}on(name,layer,callback){if(name==='load')setTimeout(typeof layer==='function'?layer:callback,0);return this}addSource(id,data){this.sources[id]={...data,setData(x){this.data=x}}}getSource(id){return this.sources[id]}addLayer(layer){this.layers.add(layer.id)}addImage(){}getLayer(id){return this.layers.has(id)}setFilter(){}getPaintProperty(){return null}setPaintProperty(){}setLayoutProperty(){}getCanvas(){return this.canvas}getContainer(){return document.querySelector('#map')}getZoom(){return 5.45}flyTo(){}zoomIn(){}zoomOut(){}queryRenderedFeatures(){return []}},Marker:class{constructor({element}){this.element=element}setLngLat(){return this}addTo(){document.querySelector('#map').append(this.element);return this}remove(){this.element.remove()}}}`;
+const browser=await chromium.launch({headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"],executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 try{
  for(const language of ['en','zh']){
   const state=newGrandGame('caesar');state.wars=[];
   const unit=state.armies.find(a=>a.owner==='caesar');
   const context=await browser.newContext({viewport:{width:1440,height:900}}),errors=[];
-  await context.addInitScript(({state,language})=>{localStorage.setItem('spqr-lang',language);sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}))},{state,language});
-  await context.route('**/*',async route=>{
+  if(!process.env.SPQR_PREVIEW_URL)await context.route('**/*',async route=>{
    const url=new URL(route.request().url());if(url.protocol==='blob:')return route.continue();if(url.hostname!=='spqr.test')return route.abort();
-   if(url.pathname==='/map-lab/vendor/maplibre-gl.js')return route.fulfill({status:200,contentType:'text/javascript',body:mapMock});
    const filename=url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname,file=resolve(root,'.'+filename);
    if(!file.startsWith(root+sep))return route.abort();
    const type={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream';
    try{await route.fulfill({status:200,contentType:type,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('http://spqr.test/map-lab/');
+  await page.goto(new URL('map-lab/',process.env.SPQR_PREVIEW_URL||'http://spqr.test/').href,{waitUntil:'domcontentloaded',timeout:90000});
+  await page.locator('#upload-save-file').setInputFiles({name:'peace.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(state))});
+  if(language==='zh')await page.locator('#language').click();
   await page.locator(`[data-army="${unit.id}"]`).first().evaluate(element=>element.click());
   const release=page.locator('#release-levies');
   await release.waitFor();
   assert.match(await release.innerText(),language==='zh'?/退役部分兵员/:/RELEASE LEVIES/);
   await release.click();
   assert.match(await page.locator('#release-feedback').innerText(),language==='zh'?/重新征召/:/remobilization/);
+  assert.match(await page.locator('#release-feedback').innerText(),language==='zh'?/国库净收支 -?\d+ → -?\d+，粮食净收支 -?\d+ → -?\d+/:/treasury -?\d+ → -?\d+, food -?\d+ → -?\d+/);
+  const preview=await page.locator('#release-feedback').innerText();
   await page.locator('#release-feedback button').click();
-  assert.match(await page.locator('#selection-detail').innerText(),new RegExp((unit.men-3000).toLocaleString('en-US')));
+  const remaining=(unit.men-3000).toLocaleString('en-US');
+  await page.locator('#selection-detail').filter({hasText:remaining}).waitFor();
+  assert.deepEqual(errors,[]);
+  await page.locator('#save').click();
+  await page.locator('#load').click();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  const before=nationalBudget(state,state.player),after=nationalBudget(saved,saved.player);
+  for(const key of ['projectedNet','foodNet'])assert.ok(preview.includes(before[key]+' → '+after[key]),key);
+  await page.locator(`[data-army="${unit.id}"]`).first().evaluate(element=>element.click());
+  await page.locator('#selection-detail').filter({hasText:remaining}).waitFor();
+  assert.equal(saved.armies.find(a=>a.id===unit.id).men,unit.men-3000);
   assert.deepEqual(errors,[]);
   await context.close();
  }

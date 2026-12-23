@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Peacetime grain and levy release](docs/peace-rations.md).** In fifteen ten-year runs the 25 shortage months after defeat fell to zero. Debt, stability collapse in two starts, sea transport and victory timing still need work.
+
 - **[Fleet Coordination and stores](docs/fleet-coordination-stores.md).** Dispatch, escort warnings and reserve diversion now account for the active policy. Controlled merchant trips verify the thresholds and cargo departure. Autonomous fleet usage still needs observation.
 
 - **[Scouting a second road](docs/frontier-roads.md).** Four of the thirteen prior winning starts now take Osca before Ilerda. The dominant capture sequence fell from twelve to eight. All fourteen current Caesarian wins in thirty starts came in month 22. Senate embarked months in the ten-year sample fell from ten to two. Keep checking strategic variety, naval lift and end dates.

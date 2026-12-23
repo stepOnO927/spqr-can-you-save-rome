@@ -1212,7 +1212,9 @@ export function aiTurn(s,owner){
   const peaceful=s.grandMap&&owner!=='rebels'&&!s.wars.some(w=>w.includes(owner));
   if(peaceful){
     const now=s.year*12+s.month,last=s.aiLevyReleaseDates?.[owner]??-Infinity;
-    if(now-last>=3){
+    // Older saves store a raw year * 12 + month stamp. Skip year zero.
+    const elapsed=now-last-(last<=0&&s.year>0?12:0);
+    if(owner!==s.player&&elapsed>=3){
       const field=s.armies.filter(a=>a.owner===owner&&a.men>0);
       const eligible=field.filter(a=>!a.aiGarrisonRegion&&a.men>1500&&!a.move&&!a.siege&&!a.reconPending&&!a.trainingRemaining&&region(s,a.region)?.owner===owner).sort((a,b)=>b.men-a.men);
       // Save part of a stranded levy before attrition destroys it. A unit
@@ -1223,10 +1225,23 @@ export function aiTurn(s,owner){
       // peacetime force. Keep a field detachment, and only make a paid-down
       // levy decision when the next quarter cannot cover the current deficit.
       const defeated=s.civilWarOutcome?.loser===owner;
-      const net=f.treasury<80&&(surplus||defeated)?nationalBudget(s,owner).projectedNet:0;
+      const budget=(surplus||defeated)&&(f.treasury<80||f.food<24)?nationalBudget(s,owner):null;
+      const net=f.treasury<80&&budget?budget.projectedNet:0;
       // A balanced month cannot repay an existing debt.
       const retreatBudget=defeated&&((net<0&&f.treasury+3*net<=0)||(net===0&&f.treasury<0));
-      const candidate=stranded||((surplus&&net<0||retreatBudget)&&eligible.find(a=>a.men>3000));
+      // A defeated court can balance the payroll and still run out of food.
+      // Keep the last command and all garrisons. Retire the smallest levy
+      // that actually improves the rounded ration balance before starvation.
+      const rationRisk=budget&&field.length>1&&f.food<24&&
+        (budget.foodNet<0&&f.food+3*budget.foodNet<=6||budget.foodNet===0&&f.food<0);
+      const relief=rationRisk&&eligible.slice().reverse().find(a=>{
+        if(a.aiCoastalGuard||a.aiCoastalRelief||a.characterId)return false;
+        const quote=levyReleaseQuote(s,a.id,owner);
+        if(!quote.ok)return false;
+        const armies=s.armies.map(b=>b===a?{...b,men:quote.remaining}:b);
+        return nationalBudget({...s,armies},owner).foodNet>budget.foodNet;
+      });
+      const candidate=stranded||relief||((surplus&&net<0||retreatBudget)&&eligible.find(a=>a.men>3000));
       if(candidate&&releaseLevies(s,candidate.id,owner).ok){
         s.aiLevyReleaseDates??={};
         s.aiLevyReleaseDates[owner]=now;
