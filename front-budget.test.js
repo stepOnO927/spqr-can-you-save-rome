@@ -113,6 +113,7 @@ test('the Narbo reserve requests a full cohort unless already committed',()=>tes
 import {issueMilitaryOrder} from './engine.js?v=world-main-merge-1';
 test('Narbo regular cohort pays full costs only once and dilutes veteran experience',()=>{
  const s=newGame('caesar'),f=s.factions.caesar,a=s.armies.find(x=>x.id==='xiii');
+ ledger(s);
  s.regions.find(x=>x.id==='cisalpine').owner='senate';
  Object.assign(a,{region:'narbo',men:2800,morale:75,experience:2,organization:80});
  Object.assign(f,{treasury:80,food:40,manpower:2000});
@@ -124,4 +125,17 @@ test('Narbo regular cohort pays full costs only once and dilutes veteran experie
  assert.ok(a.experience<2);
  s.month++;a.morale=30;run(false);
  assert.equal(a.men,3800);
+});
+
+test('expert opening treaty initiative and treasury do not depend on the observer seat',()=>{
+ const seats=['caesar','senate'];
+ const results=seats.map(player=>{
+  const s=newGame(player);s.seed=4905014;s.difficulty='expert';
+  tick(s,{autoplayPlayer:true});
+  return seats.map(id=>[s.factions[id].treasury,!!s.mail.generated['accord-sender:'+s.year+':'+id]]);
+ });
+ assert.deepEqual(results[0],results[1]);
+ assert.ok(results[0].every(([,sent])=>sent));
+ const human=newGame('caesar');human.difficulty='expert';tick(human);
+ assert.ok(!human.mail.generated['accord-sender:'+human.year+':caesar']);
 });

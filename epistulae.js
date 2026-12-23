@@ -1298,9 +1298,10 @@ export function advanceMail(s, actions = {}) {
   }
   // One distinct proposal per foreign court each year, bounded for long campaigns.
   const factions = Object.keys(s.factions).filter(id => id !== 'rebels' && s.regions.some(r => r.owner === id));
-  if (s.month === 2) for (const sender of factions.filter(id=>id!==s.player)) {
+  // A simulated player court has the same proposal budget as its peers.
+  if (s.month === 2) for (const sender of factions.filter(id=>actions.autoplayPlayer||id!==s.player)) {
     const senderKey='accord-sender:'+s.year+':'+sender;if(mail.generated[senderKey])continue;
-    const candidates=knownDiplomaticTargets(s,sender,[...new Set(REGIONS.map(r=>r.owner))]).filter(id=>id!=='rebels'&&!atWar(s,sender,id)).sort((a,b)=>knownRelation(s,sender,b)-knownRelation(s,sender,a)||(a===s.player?-1:b===s.player?1:0));
+    const candidates=knownDiplomaticTargets(s,sender,[...new Set(REGIONS.map(r=>r.owner))]).filter(id=>id!=='rebels'&&!atWar(s,sender,id)).sort((a,b)=>knownRelation(s,sender,b)-knownRelation(s,sender,a)||(actions.autoplayPlayer?0:a===s.player?-1:b===s.player?1:0));
     for(const target of candidates){
       const relation=knownRelation(s,sender,target);
       const types=relation>=35?['defensive','trade','military_access','non_aggression']:relation>=20?['trade','military_access','non_aggression']:['non_aggression'];
