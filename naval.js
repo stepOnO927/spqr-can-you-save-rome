@@ -469,6 +469,9 @@ function readyLift(s,f,owner,port,men){
  return f.owner===owner&&f.port===port&&!f.reserve&&!f.mobilizing&&!f.order?.armyId&&
   fleetCapacity(f,s)>=men&&transportCrewReady(f)&&f.hull>=40&&f.supply>=20;
 }
+export function portLiftCapacity(s,owner,port){
+ return s.naval.fleets.reduce((best,f)=>readyLift(s,f,owner,port,1)?Math.max(best,fleetCapacity(f,s)):best,0);
+}
 export function accessibleFleet(s,owner,port,men){
  initializeNaval(s);
  return s.naval.fleets.find(f=>readyLift(s,f,owner,port,men));

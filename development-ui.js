@@ -1,5 +1,5 @@
 import {campaignDate} from './campaign-calendar.js';
-import {adoptionSpecialist,IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,constructionSites,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgeBuyerReserve,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261225a';
+import {adoptionSpecialist,IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,constructionSites,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgeBuyerReserve,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261226a';
 import {FIGURE_EVIDENCE,VARRO_RESEARCH_EXPERTISE,FIGURE_ROLES,initializeFigures,releaseFigure,figureStatus,figureActive} from './great-figures.js?v=20261225i';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
@@ -7,7 +7,7 @@ import {religionPanel,urbanCapacity,productiveEstateRegion} from './local-societ
 import {techIllustration,buildingIllustration} from './tech-art.js?v=20261213c';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261215b';
 import {grandSeaDestinations} from './grand-map-data.js?v=20261215j';
-import {merchantShipmentCapacity,shipConstructionPlan,fleetCapacity,SHIPS} from './naval.js?v=20261224i';
+import {merchantShipmentCapacity,shipConstructionPlan,fleetCapacity,portLiftCapacity,SHIPS} from './naval.js?v=20261226a';
 const materialFamilies=[
  {id:'water',name:['Water Management','水利管理'],items:['water-control','dam-engineering','reservoir-design','aqueduct-refinement','urban-drainage','sewer-improvement']},
  {id:'military',name:['Military Infrastructure','军事设施'],items:['barracks-design','stone-fortification','training-ground','supply-organization','armory-craft','siege-machinery']},
@@ -153,6 +153,37 @@ function sitePreview(s,b,zh){
  ${rejected?`<p>${zh?'其余领土的首项限制':'First restriction elsewhere'} · ${rejected}</p>`:''}
  <small>${zh?'按当前己方领土、设施与施工状态统计。开工仍需技术、资金和材料。':'Based on your current holdings, infrastructure and active projects. Starting construction still requires knowledge, funds and materials.'}</small></details>`;
 }
+function transportReadiness(s,zh){
+ if(!s.naval||!s.grandMap)return '';
+ const owner=s.player,d=s.development[owner],id='military-transport-organization';
+ const alternate=known=>({...s,development:{...s.development,[owner]:{...d,knownMaterial:known}}});
+ const before=alternate(d.knownMaterial.filter(k=>k!==id)),after=alternate([...before.development[owner].knownMaterial,id]);
+ const format=n=>n.toLocaleString('en-US'),label=x=>esc(x.name?.[zh?1:0]||x.id);
+ const sites=new Map(s.regions.map(r=>[r.id,r]));
+ const ports=s.regions.filter(r=>r.owner===owner&&r.port&&s.naval.fleets.some(f=>f.owner===owner&&f.port===r.id&&fleetCapacity(f,s)>0));
+ const rows=ports.map(r=>{
+  const base=portLiftCapacity(before,owner,r.id),improved=portLiftCapacity(after,owner,r.id);
+  const units=s.armies.filter(a=>a.owner===owner&&a.region===r.id&&a.men>0&&!a.move&&!a.siege&&!a.trainingRemaining&&!a.reconPending);
+  const destinations=grandSeaDestinations(r.id).map(key=>sites.get(key)).filter(t=>t?.port&&(t.owner===owner||s.wars.some(w=>w.includes(owner)&&w.includes(t.owner))));
+  const heading='<b>'+label(r)+'</b> · '+format(base)+' → '+format(improved);
+  if(!improved)return heading+'<small>'+enzh(zh,'No squadron ready. Check reserve, crews, orders, hulls and stores.','暂无可用舰队。请检查封存、船员、命令、船况和补给。')+'</small>';
+  if(!units.length)return heading+'<small>'+enzh(zh,'No available field army here.','本港暂无可登船的部队。')+'</small>';
+  const lines=units.map(a=>{
+   let note;
+   if(a.men>improved)note=zh?'研发后仍缺 '+format(a.men-improved)+' 个船位':'Still short by '+format(a.men-improved)+' after research';
+   else if(a.men<=base)note=enzh(zh,'Already fits','现有基础运力足够');
+   else note=enzh(zh,'Fits with research','掌握后可整军登船');
+   return '<small>'+label(a)+' · '+format(a.men)+' · '+note+'</small>';
+  }).join('');
+  const route=!units.some(a=>a.men<=improved)?'':!destinations.length?enzh(zh,'No legal direct crossing.','当前无合法直达航线。'):
+   s.factions[owner].treasury<8?enzh(zh,'Insufficient treasury for the 8¤ fare.','国库不足，无法支付 8 的船费。'):
+   enzh(zh,'Direct sea links · ','直达海路 · ')+destinations.map(label).join(zh?'、':', ');
+  return heading+lines+(route?'<small>'+route+'</small>':'');
+ });
+ return '<details class="dev-lift"><summary>'+enzh(zh,'Largest ready convoy by port','各港单支舰队最大可用运力')+'</summary>'+
+  (rows.map(row=>'<div>'+row+'</div>').join('')||'<small>'+enzh(zh,'No military transports docked at your ports.','己方港口没有停靠军用运输船。')+'</small>')+
+  '<small>'+enzh(zh,'Current positions, before and after research. Each army is assessed separately. A sea leg costs 8¤. Orders and threats may change.','按当前驻地比较研发前后运力，每支军团单独计算。每段海运花费 8 国库。命令与敌情可能变化。')+'</small></details>';
+}
 function navalResearchImpact(s,id,zh){
  if(!s.naval||!s.grandMap)return '';
  const owner=s.player,d=s.development[owner],known=d.knownMaterial.includes(id);
@@ -183,7 +214,7 @@ function materialDetails(s,item,zh){
  const buildings=BUILDINGS.filter(b=>b.tech===item.id),terrain={plain:['Plains','平原'],hills:['Hills','丘陵'],forest:['Forest','森林'],urban:['Urban','城市'],desert:['Desert','沙漠']},sites={coast:['coast','海岸'],water:['river or water source','河流或水源'],urban:['large settlement','大型聚落']},materials={stone:['stone','石材'],timber:['timber','木材'],metal:['metal','金属']};
 	 if(buildings.length)return `<div class="dev-material-details">${buildings.map(b=>{const place=[b.terrain.map(t=>terrain[t]?.[zh?1:0]||t).join(' / '),b.id==='bridge'?enzh(zh,'riverside or beside a mapped crossing','河畔或相连的地图渡口'):b.site?sites[b.site]?.[zh?1:0]:null,b.id==='mine'?(s.grandMap?enzh(zh,'metal deposit · at least 6,000 people','金属矿藏 · 至少6,000人口'):enzh(zh,'metal deposit','金属矿藏')):null,b.id==='grain-mill'?enzh(zh,'local grain harvest','当地有粮食收成'):null,b.id==='shipyard'?enzh(zh,'existing port','已有港口'):null,b.id==='milestone'?enzh(zh,'existing local road','当地已建道路'):null].filter(Boolean).join(' · ');return `<div class="dev-material-unlock"><strong>${esc(b.name[zh?1:0])}</strong><div class="dev-effects">${effectsText(b.effects,zh,false,b.id)}</div><small>${enzh(zh,'Base build cost','基础建造费')} ${b.cost}¤ · ${b.months}${enzh(zh,' months','个月')} · ${enzh(zh,'Upkeep','维护')} ${b.upkeep}¤/${enzh(zh,'month','月')}</small><small>${enzh(zh,'Materials','材料')}: ${Object.entries(b.materials).map(([k,v])=>`${v} ${materials[k]?.[zh?1:0]||k}`).join(' · ')}</small><small>${enzh(zh,'Location','地点')}: ${esc(place)}</small>${sitePreview(s,b,zh)}</div>`}).join('')}</div>`;
  const direct={'improved-shipbuilding':['Ship construction −1 month (minimum 1 month)','造船时间 −1 月（至少 1 月）'],'naval-equipment':['Quadriremes and quinqueremes become available at a shipyard','船厂可建造四列桨与五列桨战船'],'maritime-warehousing':['Planned cargo into owned ports +1 per shipment (maximum 4 per merchant ship)','驶往己方港口的商船计划货量每航次 +1（每艘商船最多 4）'],'military-transport-organization':['Military transport capacity +600 soldiers per transport','每艘军用运输船增载 600 名士兵']}[item.id];
- return direct?`<p class="dev-material-direct">${esc(direct[zh?1:0])}</p><p class="dev-material-impact">${esc(navalResearchImpact(s,item.id,zh))}</p>`:'';
+ return direct?`<p class="dev-material-direct">${esc(direct[zh?1:0])}</p><p class="dev-material-impact">${esc(navalResearchImpact(s,item.id,zh))}</p>${item.id==='military-transport-organization'?transportReadiness(s,zh):''}`:'';
 }
 function researchTreasuryNotice(s,zh){
  const cash=s.factions[s.player].treasury,monthly=nationalBudget(s,s.player).projectedNet;

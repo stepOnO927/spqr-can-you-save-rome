@@ -123,3 +123,9 @@
 .dev-inscription-editor select{width:100%;min-width:0;padding:8px;border:1px solid #9c8566;background:#f8efd9;color:#31271e;font:inherit}
 .dev-inscription-editor .dev-inscription-note{color:#59442e;font:13px/1.5 Georgia,serif;margin:8px 0 12px;overflow-wrap:anywhere}
 .dev-inscription-note a{color:#73361c;text-decoration:underline;text-underline-offset:2px}
+
+.dev-card-material .dev-lift{clear:both;margin:8px 0;padding:7px 9px;background:#f4e8cdbf;border:1px solid #a4895e;color:#372919;overflow-wrap:anywhere;font-size:13px;line-height:1.45}
+.dev-card-material .dev-lift summary{cursor:pointer;font-weight:700;color:#583b1b}
+.dev-card-material .dev-lift>div{border-top:1px solid #b89e71;margin-top:6px;padding:6px 0;font-variant-numeric:tabular-nums}
+.dev-card-material .dev-lift small{display:block;font-size:12px;line-height:1.5;color:#483822}
+.dev-card-material .dev-lift>small{margin-top:5px;color:#615037}
