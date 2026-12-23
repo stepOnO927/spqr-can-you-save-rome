@@ -156,6 +156,11 @@ function talent(w,id,n,role,r){
  if(rival){person.rivals.push(rival.id);rival.rivals.push(person.id)}
  n.people.push(person);
 }
+function workSite(s,rs,p){
+ const sculpture=p.role==='artist'||p.role==='architect';
+ const supply=r=>{const g=goods(s,r);return sculpture?g.stone?.stock||0:Math.max(g.papyrus?.stock||0,g.timber?.stock||0)};
+ return rs.filter(r=>supply(r)>=1).sort((a,b)=>supply(b)-supply(a))[0];
+}
 function publish(s,id,n,r,p,memoir=null){
  const w=s.paths,stock=goods(s,r),sculpt=p.role==='artist'||p.role==='architect';
  const key=sculpt?'stone':stock.papyrus?.stock?'papyrus':'timber';
@@ -427,7 +432,7 @@ function circulation(s,w,a){
   const r=idx(s,key);if(!r)continue;
   const country=w.nations[r.owner];
   if(country?.bans[a.origin]>w.time)continue;
-  if(a.reach[key]<95)a.reach[key]=clamp(a.reach[key]+(site(r,'library')?5:2));
+  if(a.reach[key]<95)a.reach[key]=clamp(a.reach[key]+(site(r,'library')?5:2)+(a.translations?.includes(r.owner)?1:0));
   for(const k of links(s,key)){
    const dest=idx(s,k);
    if(a.reach[k]||war(s,r.owner,dest.owner)||w.nations[dest.owner]?.bans[a.origin]>w.time)continue;
@@ -437,7 +442,7 @@ function circulation(s,w,a){
  if(!candidates.length||!a.copies)return;
  const [from,to]=choose(w,candidates);
  const foreign=from.owner!==to.owner;
- const rate=30+a.quality*8+(has(from,'ports')||has(from,'market_halls')?12:0)+(site(from,'translation')?18:0)+(source?.levels[5]||0)*4+(s.relations[pair(a.origin,to.owner)]||0)/3-(foreign?14:0)-(w.nations[to.owner]?.policy==='unity'?10:0);
+ const rate=30+a.quality*8+(a.translations?.includes(to.owner)?15:0)+(has(from,'ports')||has(from,'market_halls')?12:0)+(site(from,'translation')?18:0)+(source?.levels[5]||0)*4+(s.relations[pair(a.origin,to.owner)]||0)/3-(foreign?14:0)-(w.nations[to.owner]?.policy==='unity'?10:0);
  if(rand(w)*100>rate)return;
  a.reach[to.id]=a.quality*6;a.routes.push([from.id,to.id]);
  if(foreign&&!a.translations.includes(to.owner))a.translations.push(to.owner);
@@ -460,7 +465,11 @@ function advanceCountry(s,w,id,n,rs,ai){
   }
   if(j.kind==='commission'){
    const person=n.people.find(p=>p.id===Number(j.key));
-   if(person&&!publish(s,id,n,r,person)){j.left=1;continue}
+   if(person&&!publish(s,id,n,r,person)){
+    // Move an already paid AI commission if its materials were spent during production.
+    if(ai)j.place=workSite(s,rs,person)?.id||j.place;
+    j.left=1;continue
+   }
   }
   if(j.kind==='discipline')n.levels[schools.indexOf(j.key)]++;
   if(j.kind==='milestone'){n.labs[j.key]=r.id;record(w,'built',id,null,j.key)}
@@ -530,7 +539,8 @@ function advanceCountry(s,w,id,n,rs,ai){
  if(ai&&s.world?.imperium?.enabled!==false){
   const strategy=s.world?.strategicPlans?.[id];
   // Do not spend the diplomatic reserve on a new commission before a council vote.
-  if(strategy?.goal!=='diplomacy'||f.treasury>90)plan(s,w,id,n,rs,active);
+  const ministry=n.goal===1&&known(s,id,'ritual_precinct')&&rs.some(r=>has(r,'ritual_precinct'));
+  if(strategy?.goal!=='diplomacy'||f.treasury>90||ministry)plan(s,w,id,n,rs,active);
  }
 }
 function plan(s,w,id,n,rs,active){
@@ -546,7 +556,12 @@ function plan(s,w,id,n,rs,active){
   const threat=candidates.filter(([a])=>rs.some(r=>links(s,r.id).some(k=>idx(s,k).owner===a))).sort((a,b)=>b[1].stage-a[1].stage)[0];
   if(threat&&threat[1].stage>=70&&(s.relations[pair(id,threat[0])]||0)<20){
    if(threat[1].publicPath===0&&(!n.bans[threat[0]]||w.time-n.bans[threat[0]]>=18))act('ban',null,home,threat[0]);
-   if(threat[1].publicPath===1&&!pact(w,threat[0],id))act('treaty','mutual',home,threat[0]);
+   // Leave a diplomatic window after a 24-month mutual moratorium.
+   const rival=threat[0];
+   if(threat[1].publicPath===1&&!pact(w,rival,id)&&!(n.renewAfter?.[rival]>w.time)
+      &&act('treaty','mutual',home,rival)==='ok'){
+    (n.renewAfter||={})[rival]=w.time+42;
+   }
   }
   if(n.goal===2&&!s.armies.some(a=>a.owner===id&&a.men>0))n.goal=id==='senate'?3:0;
   if(n.goal===3&&rs.length===1&&!n.labs.academy&&f.treasury<0)n.goal=0;
@@ -554,43 +569,72 @@ function plan(s,w,id,n,rs,active){
  if(f.treasury<9&&n.goal!==1)return;
  const study=k=>!known(s,id,k)&&!x.research&&act('study',k)==='ok';
  if(n.goal===0){
-  if(w.time%4===0&&f.treasury>24){
-   const book=w.works.find(a=>a.origin===id&&a.copies&&!a.tour&&a.quality>=4&&!a.lost);
-   const dest=book&&choose(w,Object.keys(w.nations).filter(k=>k!==id&&alive(s,k)&&!(w.nations[k].bans[id]>w.time)&&!land(s,k).some(a=>book.reach[a.id])));
-   if(dest)act('tour',book.id,home,dest);
+  const books=w.works.filter(a=>a.origin===id&&!a.lost),epics=books.filter(a=>a.quality>=4);
+  const genres=new Set(epics.map(a=>a.role));
+  if(w.time%4===0&&f.treasury>12&&epics.length){
+   // Send spare copies to countries with the smallest readership first.
+   const readers=r=>Math.max(0,...books.map(a=>a.reach[r.id]||0));
+   const hosts=Object.keys(w.nations).filter(k=>k!==id&&alive(s,k)&&!war(s,id,k)&&!(w.nations[k].bans[id]>w.time))
+    .map(k=>{const regions=land(s,k);return {k,reach:total(regions,r=>readers(r)*r.population.total)/(total(regions,r=>r.population.total)||1)}});
+   const book=epics.filter(a=>!a.tour&&!a.destroyed&&a.holder===id).sort((a,b)=>Number(b.copies>1)-Number(a.copies>1)||b.quality-a.quality)[0];
+   if(book)for(const host of hosts.filter(a=>a.reach<25).sort((a,b)=>a.reach-b.reach)){
+    if(book.copies<2&&act('copy',book.id)!=='ok')break;
+    if(act('tour',book.id,home,host.k)==='ok')break;
+   }
   }
-  if(!n.artist){
-   const author=n.people.slice().sort((a,b)=>a.career.length-b.career.length||b.skill-a.skill)[0];
-   if(n.people.length<4)act('train',arts[n.people.length]);
-   else act('commission',author.id,rs.find(r=>goods(s,r).timber?.stock||goods(s,r).papyrus?.stock)||home);
+  if(!n.artist&&(epics.length<12||genres.size<4||epics.filter(a=>a.quality===5).length<3)){
+   const roster=['author','philosopher','musician',workSite(s,rs,{role:'artist'})?'artist':'historian'];
+   const missing=roster.find(role=>!n.people.some(p=>p.role===role));
+   if(missing&&n.people.length<12)act('train',missing);
+   else{
+    const priority=p=>(genres.size<4&&!genres.has(p.role)?200:0)+p.skill;
+    for(const p of [...n.people].sort((a,b)=>priority(b)-priority(a))){
+     const city=workSite(s,rs,p);
+     if(city){act('commission',p.id,city);break}
+    }
+   }
   }
   if(f.treasury>44)study('archives');
  }else if(n.goal===1){
   if(study('ritual_precinct'))return;
   const base=rs.find(r=>has(r,'ritual_precinct'));
-  if(!base){if(known(s,id,'ritual_precinct'))for(const r of rs)if(act('build','ritual_precinct',r)==='ok')break;return}
+  if(!base){if(known(s,id,'ritual_precinct')&&!rs.some(r=>r.construction?.id==='ritual_precinct'))for(const r of rs)if(act('build','ritual_precinct',r)==='ok')break;return}
   if(!faithOf(w,n)){
    if(!active.some(u=>u.role==='prophet'))act('recruit','prophet',base);
    else act('found',rs.length>1?'tithe':'mission',base);
    return;
   }
-  if(active.length<(f.treasury>=18?5:1))act('recruit',active.length%2?'missionary':'apostle',base);
+  if(active.length<(f.treasury>=18?5:f.treasury>=0?2:1))act('recruit',active.length%2?'missionary':'apostle',base);
   for(const u of active){
    if(u.route.length)continue;
    const r=idx(s,u.place);
+   if(u.level===1&&u.xp>=3)act('promote',u.id,r,'voice');
    if(!u.uses){w.units=w.units.filter(a=>a!==u);continue}
    const enemy=w.units.find(a=>a.owner!==id&&!a.prison&&a.place===u.place&&a.faith!==u.faith);
    if(enemy&&u.role==='apostle'&&act('debate',u.id,r,enemy.id)==='ok')continue;
    if(share(r,u.faith)<80&&(!pact(w,id,r.owner)||rand(w)<.08))act('spread',u.id,r);
    else{
-    const targets=s.regions.filter(t=>share(t,u.faith)<75&&!pact(w,id,t.owner));
-    const target=targets.sort((a,b)=>b.population.total*(80-share(b,u.faith))-a.population.total*(80-share(a,u.faith)))[0];
+    const targets=s.regions.filter(t=>share(t,u.faith)<75&&!pact(w,id,t.owner)&&!active.some(v=>v!==u&&v.route.at(-1)===t.id));
+    // Once the global majority is close, seek the remaining national majorities.
+    const priority=new Set();
+    if(n.progress[1]>=75){
+     for(const country of Object.keys(w.nations)){
+      const residents=land(s,country);
+      const threshold=w.extreme?90:50;
+      if(total(residents,t=>t.population.total*(share(t,u.faith)-threshold))<=0)priority.add(country);
+     }
+    }
+    const target=targets.sort((a,b)=>Number(priority.has(b.owner))-Number(priority.has(a.owner))||
+     b.population.total*(80-share(b,u.faith))-a.population.total*(80-share(a,u.faith)))[0];
     if(target)act('travel',u.id,target);
    }
   }
  }else if(n.goal===3){
   if(n.damage)act('repair');
-  if(!n.artist&&n.people.length<3)act('train',n.people.length<2?'scientist':'architect');
+  if(!n.artist&&n.people.length<12){
+   if(n.people.filter(p=>p.role==='scientist').length<2)act('train','scientist');
+   else if(!n.people.some(p=>p.role==='architect'))act('train','architect');
+  }
   if(n.project)return;
   if(!n.artist&&n.people.length>=3&&n.levels[5]>=1&&!w.works.some(a=>a.origin===id)){
    act('commission',n.people[0].id);
@@ -601,7 +645,7 @@ function plan(s,w,id,n,rs,active){
   for(const k of ['lyceum','college','library','translation'])if(!site(home,k)){act('institute',k);return}
   const next=milestones.find(k=>!n.labs[k]);
   if(next)for(const r of rs)if(act('milestone',next,r)==='ok')break;
-  if(n.labs.engine)for(const r of rs)if(!n.machines.includes(r.id)){act('machine',null,r);break}
+  if(n.labs.engine&&n.core.filter(k=>n.machines.includes(k)).length<Math.ceil(n.core.length*.6))for(const r of rs)if(n.core.includes(r.id)&&!n.machines.includes(r.id)){act('machine',null,r);break}
  }
 }
 export function advancePaths(s,auto){
