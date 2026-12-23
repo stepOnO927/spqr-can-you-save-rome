@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Grain sales and wartime exchanges](docs/grain-sale.md).** The revised 15 ten-year runs reduced Caesarian debt months from 157 to 100 with the same 25 food shortage months. No extra revenue was created by exchanging technology. A court in crisis can protect the cash it raised by selling real grain. Seeds 12345 and 402 still reach zero stability. The Senate still won fourteen of fifteen and there were no Roman embarked army months.
+
 - **[Wartime payroll](docs/war-tax.md).** An AI court can use temporary high taxation when cash is exhausted and municipal contributions are on cooldown. The 15 short trials went from seven Caesarian months in debt to three. Seed 49049 went from 44 to 21 in ten years, but stability still reached zero. Seven Senate wins, one Caesar win and seven open wars at 24 months leave early balance and naval mobility unresolved.
 
 - **Refitting a relief convoy.** A commander can mobilize below the ordinary patrol threshold when full operating expenses are sustainable, the refit leaves the staging budget and a levy plus the crossing fares, and a safe field mission is available. Run `node tools/relay-browser.mjs --refit` for a controlled 15-month Sicily pickup, two legs, repulse and evacuation with four reloads and a language change.

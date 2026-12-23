@@ -1,13 +1,13 @@
 import {newGrandGame,tick,upgradeSave,nationalBudget} from '../engine.js';
 const months=Number(process.argv[2]||24);
 const seeds=[503,2027,29,211,49049,8191,12345,83,7321,9191,101,17,402,914,4109];
-const seedFilter=Number(process.argv[3]);
-if(!Number.isInteger(months)||months<1||months>360||process.argv[3]&&!seeds.includes(seedFilter))throw Error('Use months 1-360 and optionally a cohort seed');
+const seedFilter=process.argv[3]==='--long'?undefined:Number(process.argv[3]);
+if(!Number.isInteger(months)||months<1||months>360||process.argv[3]&&process.argv[3]!=='--long'&&!seeds.includes(seedFilter))throw Error('Use months 1-360 and optionally a cohort seed');
 for(const seed of seeds){
  if(seedFilter&&seed!==seedFilter)continue;
  let s=newGrandGame('parthia');s.seed=seed;
  const stats={};
- for(const owner of ['senate','caesar'])stats[owner]={minCash:Infinity,minStability:Infinity,warTaxMonths:0,lowCash:0,debt:0,doubleOrders:0,unfunded:0,embarked:0};
+ for(const owner of ['senate','caesar'])stats[owner]={grainSales:0,shortages:0,minCash:Infinity,minStability:Infinity,warTaxMonths:0,lowCash:0,debt:0,doubleOrders:0,unfunded:0,embarked:0};
  let n=0;
  const long=process.argv.includes('--long');
  while(n<months&&(long||!s.civilWarOutcome)){
@@ -17,6 +17,9 @@ for(const seed of seeds){
    const units=s.armies.filter(a=>a.owner===owner);
    const cash=s.factions[owner].treasury;
    const orders=units.filter(a=>a.reconPending?.kind==='reinforce').length;
+   const sale=s.factions[owner].lastGrainSale;
+   row.grainSales+=Number(sale?.year===s.year&&sale.month===s.month);
+   row.shortages+=Number(!!s.factions[owner].lastFoodShortage);
    row.minCash=Math.min(row.minCash,cash);
    row.minStability=Math.min(row.minStability,s.factions[owner].stability);
    row.warTaxMonths+=Number(s.factions[owner].aiWarTax===true);

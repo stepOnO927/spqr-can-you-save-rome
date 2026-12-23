@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGrandGame,upgradeSave,nationalBudget} from '../engine.js';
+import {grainSalePlan,sellReserveGrain} from '../reserve-grain.js';
+import {budgetHtml} from '../budget-ui.js';
+import {knowledgeBuyerReserve,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange} from '../development.js';
+import {developmentPanel} from '../development-ui.js';
+
+function deficit(){
+ const s=newGrandGame('caesar');
+ Object.assign(s.factions.caesar,{treasury:-16,food:150});
+ return s;
+}
+test('public grain actually leaves stores, with a cap and a twelve-month receipt',()=>{
+ const s=deficit(),before=nationalBudget(s,'caesar');
+ assert.ok(grainSalePlan(s).reserve===45+6*Math.max(0,-before.foodNet));
+ assert.match(budgetHtml(s,'en'),/Sell 64 grain/);
+ assert.match(budgetHtml(s,'zh'),/出售 64 粮食/);
+ assert.ok(sellReserveGrain(s));
+ assert.equal(s.factions.caesar.food,86);
+ assert.equal(s.factions.caesar.treasury,16);
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.match(budgetHtml(loaded,'zh'),/本月已售出 64/);
+ assert.ok(!sellReserveGrain(loaded));
+ loaded.factions.caesar.treasury=-1;loaded.month=12;
+ assert.equal(grainSalePlan(loaded).remaining,1);
+ assert.equal(sellReserveGrain(loaded),false);
+ loaded.year++;loaded.month=1;
+ assert.ok(sellReserveGrain(loaded));
+ assert.ok(loaded.factions.caesar.food>=45);
+});
+test('protect a six-month deficit and reject invalid, solvent, peaceful or ended campaigns',()=>{
+ for(const change of [s=>s.wars=[],s=>s.factions.caesar.treasury=0,
+  s=>s.factions.caesar.food=NaN,s=>s.factions.caesar.food=grainSalePlan(s).reserve+1,
+  s=>s.achievementState={finalized:true},s=>s.grandMap=false]){
+  const s=deficit();change(s);
+  assert.equal(sellReserveGrain(s),false);
+ }
+ const s=deficit(),reserve=grainSalePlan(s).reserve;
+ s.factions.caesar.food=reserve+11;
+ assert.equal(grainSalePlan(s).income,5);
+ sellReserveGrain(s);
+ assert.equal(s.factions.caesar.food,reserve+1);
+});
+test('the wartime exchange fee preserves AI reserves on both sides of the deal',()=>{
+ const s=newGrandGame('egypt');s.relations['caesar:egypt']=60;
+ const ask=['material','roadmaking','material','water-control'];
+ s.factions.caesar.stability=40;
+ const reserve=knowledgeBuyerReserve(s,'caesar');
+ s.factions.caesar.treasury=reserve+7;
+ assert.equal(proposeKnowledgeExchange(s,'caesar','egypt',...ask).reason,'treasury');
+ assert.equal(exchangeKnowledge(s,'egypt','caesar',...ask.slice(2),...ask.slice(0,2)).reason,'treasury');
+ s.factions.caesar.treasury++;
+ assert.ok(proposeKnowledgeExchange(s,'caesar','egypt',...ask).ok);
+ const saved=upgradeSave(structuredClone(s));
+ saved.factions.caesar.treasury--;
+ for(const lang of ['en','zh'])assert.match(developmentPanel(saved,lang,'material'),/data-accept-exchange-request [^>]*disabled/);
+ assert.equal(acceptKnowledgeExchange(saved,'egypt','caesar',...ask).reason,'treasury');
+ saved.factions.caesar.treasury++;
+ saved.factions.egypt.treasury=8;
+ assert.ok(acceptKnowledgeExchange(saved,'egypt','caesar',...ask).ok);
+ assert.equal(saved.factions.caesar.treasury,reserve);
+ assert.equal(saved.factions.egypt.treasury,0);
+});
+
+test('a malformed same-month receipt cannot be rendered or paid twice',()=>{
+ const s=deficit();
+ s.factions.caesar.lastGrainSale={year:s.year,month:s.month,food:'invalid quantity',income:32};
+ assert.equal(sellReserveGrain(s),false);
+ assert.doesNotMatch(budgetHtml(s,'en'),/invalid quantity/);
+ assert.equal(s.factions.caesar.treasury,-16);
+});

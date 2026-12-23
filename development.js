@@ -703,6 +703,9 @@ export function declineKnowledgeOffer(s,buyer,seller,branch,id){
  if(!offer||buyer!==s.player)return {ok:false,reason:'offer'};
  recipient.offers.splice(recipient.offers.indexOf(offer),1);return {ok:true};
 }
+export function canFundKnowledgeExchange(s,a,b){
+ return [a,b].every(id=>s.factions[id].treasury>=8+(s.grandMap&&s.factions[id].stability<45&&s.wars.some(w=>w.includes(id))?knowledgeBuyerReserve(s,id):0));
+}
 export function exchangeKnowledge(s,a,b,offerBranch,offerId,wantBranch,wantId){
  initializeDevelopment(s);const ad=s.development[a],bd=s.development[b],ak=offerBranch==='material'?'knownMaterial':offerBranch==='idea'?'knownIdeas':null,bk=wantBranch==='material'?'knownMaterial':wantBranch==='idea'?'knownIdeas':null;
  if(b===s.player&&a!==s.player)return {ok:false,reason:'consent'};
@@ -712,7 +715,7 @@ export function exchangeKnowledge(s,a,b,offerBranch,offerId,wantBranch,wantId){
  if(!knowledgeCorridor(s,a,b))return {ok:false,reason:'access'};
  if((s.relations[[a,b].sort().join(':')]??0)<20)return {ok:false,reason:'relations'};
  if((strategicKnowledge.has(offerId)||strategicKnowledge.has(wantId))&&(s.relations[[a,b].sort().join(':')]??0)<30)return {ok:false,reason:'strategic'};
- if(s.factions[a].treasury<8||s.factions[b].treasury<8)return {ok:false,reason:'treasury'};
+ if(!canFundKnowledgeExchange(s,a,b))return {ok:false,reason:'treasury'};
  s.factions[a].treasury-=8;s.factions[b].treasury-=8;
  ad.trade.push({seller:b,branch:wantBranch,id:wantId,remaining:3,method:'exchange'});
  bd.trade.push({seller:a,branch:offerBranch,id:offerId,remaining:3,method:'exchange'});
@@ -728,7 +731,7 @@ export function proposeKnowledgeExchange(s,partner,player,offerBranch,offerId,wa
  const relation=s.relations[[partner,player].sort().join(':')]??0;
  if(relation<20)return {ok:false,reason:'relations'};
  if((strategicKnowledge.has(offerId)||strategicKnowledge.has(wantId))&&relation<30)return {ok:false,reason:'strategic'};
- if(s.factions[partner].treasury<8||s.factions[player].treasury<8)return {ok:false,reason:'treasury'};
+ if(!canFundKnowledgeExchange(s,partner,player))return {ok:false,reason:'treasury'};
  recipient.exchangeRequests.push({partner,offerBranch,offerId,wantBranch,wantId,remaining:4});return {ok:true,months:4};
 }
 export function acceptKnowledgeExchange(s,player,partner,offerBranch,offerId,wantBranch,wantId){
