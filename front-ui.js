@@ -89,7 +89,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
       ${talk?say(' · 距议降 ',' · Talks end in ')+Math.max(0,talk.due-time)+say('月，失去罗马、驻军或战绩即中断。',' mo. Losing Rome, its field command or the required record interrupts talks.')+
        (talk.id!==id&&talk.answer===undefined?cmd('rejectTerms',say('继续抵抗','Fight on'))+cmd('acceptTerms',say('接受战败并停战','Accept defeat and cease fire')):''):
        terms.ready?cmd('fieldTerms',say('提出议降 · 6金6粮 · 对方可拒绝','Offer terms · 6 gold 6 food · may be refused')):
-       say(' · 须驻守罗马及意大利，备12金12粮，间隔12个月。',' · Hold Rome and an Italian command. Reserve 12 gold and food. Retry after 12 months.')}</div>
+       say(' · 须驻守罗马及意大利，备12金12粮，间隔12个月，须新增敌损或扩大控制，终审表决期间不可提。',' · Hold Rome and an Italian command. Reserve 12 gold and food. Retry after 12 months with greater losses inflicted or more Italian districts, before the final vote.')}</div>
       ${column?cmd('regroup',say('重整 ','Rebuild ')+esc(column.name[z?1:0])+' · '+name(column.region)+' · '+column.men+' → '+(column.men+600)+say(' · 8金 4粮 600兵源 · 组织−10，稀释经验',' · 8 gold 4 food 600 reserves · −10 organization, diluted experience')):''}
       ${until!=null?'<b style="color:#ffcd77">'+say('距表决还剩 ','Vote in ')+until+say(' 个月，围攻罗马可中断。',' mo. Besiege Rome to interrupt.')+'</b>':''}
       ${vote.open?cmd('petition',say('争取一席 · ','Sponsor one seat · ')+({cash:say('3金','3 gold'),grain:say('4粮','4 food'),service:say('300兵源','300 reserves')})[vote.cost]):''}

@@ -907,7 +907,8 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const ride=horse?(target.terrain==='plain'?1.18:.91):1;
   const reserve=tactic==='reserve';
   const countered=!flank&&(assault||shield)&&readFormation(s,attacker.owner,defender.owner)===tactic;
-  const powerA=ride*(reserve?.94:1)*(countered ? .9 : 1)*(flank?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+front.power(s,a,target)*combatStrength(s,a,defender,target).powerA,front.power(s,attacker,target)*lead.powerA);
+  const screened=flank&&front.coverFlanks(s,defenders,target);
+  const powerA=ride*(reserve?.94:1)*(countered ? .9 : 1)*(flank&&!screened?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+front.power(s,a,target)*combatStrength(s,a,defender,target).powerA,front.power(s,attacker,target)*lead.powerA);
   const powerD=defenders.reduce((v,d)=>v+front.power(s,d,target)*(d===defender?lead.powerD:combatStrength(s,attacker,d,target).powerD),0);
   const count=units=>units.reduce((v,a)=>v+a.men,0);
   const menA=count(attackers),menD=count(defenders);
@@ -919,6 +920,7 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const lossA=Math.min(ordinary&&supplyA>=.8&&attacker.morale>35?Math.ceil(menA*.48):menA,Math.round(menD*(horse?1.18:reserve&&!attackerWins?.65:assault?1.25:shield ? .8 : 1)*(attackerWins?.19:.31)*(powerD/powerA)**.25));
   const lossD=Math.min(ordinary&&supplyD>=.8&&defender.morale>35?Math.ceil(menD*.48):menD,Math.round(menA*(attackerWins?.34:.19)*(powerA/powerD)**.25));
   s.nextBattle??=(s.battles?.length||0)+1;
+  if(screened&&[attacker.owner,defender.owner].includes(s.player))log(s,'Two rested defensive lines screened the flanks. No flanking bonus.','两支完成防御部署的军团护住侧翼，夹击加成取消。');
   const report={id:`battle:${s.nextBattle++}`,year:s.year,month:s.month,region:target.id,attacker:{id:attacker.id,name:[...attacker.name],commander:[...attacker.commander],characterId:attacker.characterId||null,owner:attacker.owner,men:menA,morale:attacker.morale,food:s.factions[attacker.owner].food,power:Math.round(powerA),supply:supplyA,command:commandA},defender:{id:defender.id,name:[...defender.name],commander:[...defender.commander],characterId:defender.characterId||null,owner:defender.owner,men:menD,morale:defender.morale,food:s.factions[defender.owner].food,power:Math.round(powerD),supply:supplyD,command:commandD,stance:stanceD},terrain:target.terrain,fort:target.fort,roll,attackerWins,lossA,lossD};
   report.tactic=tactic||'line';report.flank=flank;if(countered)report.countered=true;
   (s.battles ||= []).unshift(report);

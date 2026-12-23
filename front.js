@@ -129,11 +129,16 @@ export function fieldTerms(s,id){
   else margin--;
  }
  const eligible=q.active&&q.held&&q.italian>=3&&margin>=3&&loss>=5500;
- return {margin,loss,eligible,ready:eligible&&f.treasury>=12&&f.food>=12&&
+ const last=s.front?.lastTerms?.[id];
+ const advanced=last==null||loss>(s.front.lastClaims?.[id]||0)||q.italian>(s.front.lastControl?.[id]||0);
+ return {margin,loss,eligible,ready:eligible&&advanced&&!s.front.chamber?.candidate&&f.treasury>=12&&f.food>=12&&
   !s.front.parley&&time(s)-(s.front.lastTerms?.[id]??-Infinity)>=12};
 }
 export function offerTerms(s,id){
- if(!fieldTerms(s,id).ready)return false;
+ const claim=fieldTerms(s,id);
+ if(!claim.ready)return false;
+ (s.front.lastClaims??={})[id]=claim.loss;
+ (s.front.lastControl??={})[id]=convention(s,id).italian;
  const f=s.factions[id];f.treasury-=6;f.food-=6;
  (s.front.lastTerms??={})[id]=time(s);
  s.front.parley={id,due:time(s)+4};
@@ -148,7 +153,9 @@ function negotiate(s,automatic,settle,log){
  const w=s.front;
  if(!w.parley){
   for(const id of ['caesar','senate']){
-   if((automatic||id!==s.player)&&offerTerms(s,id)){
+   // Do not dissipate the grain reserve or abandon a viable theatre
+   // to pursue terms on one front. Secure the entire peninsula first.
+   if((automatic||id!==s.player)&&convention(s,id).italian===4&&offerTerms(s,id)){
     log(s,'Field terms offered. Retake Rome or contest Italy within four months.','前线提出议降。四个月内反攻罗马或夺回意大利地区可中断。');
     break;
    }
@@ -356,6 +363,14 @@ export function lines(s,adjacent){
 export function cadre(u){
  return u.owner==='caesar'?Math.max(0,Math.min(1,(u.experience||0)-1)):0;
 }
+// A prepared second line can face a second approach. Detached, shaken
+// and exhausted formations do not count towards the screen.
+export function coverFlanks(s,defenders,target){
+ if(!s.front||!civil(s,'caesar','senate'))return false;
+ return defenders.filter(a=>a.owner===target.owner&&a.region===target.id&&
+  !a.move&&!a.siege&&!a.reorg&&a.men>=1400&&a.morale>=55&&
+  (a.organization??85)>=65&&(a.fatigue||0)<=35&&['guard','defend'].includes(a.order?.kind)).length>=2;
+}
 export function power(s,u,r){
  if(!s.front||!roman(u.owner)||!civil(s,'caesar','senate'))return 1;
  const local=s.front.routes[u.id];
@@ -504,6 +519,16 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(rapid&&alone&&here.id==='roma'&&a.men<7300&&threats.length&&f.food>=6){
   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
   return true;
+ }
+ // After a repulse, open the alternate approach instead of repeating
+ // the same unsupported assault against a fortified capital.
+ if(rapid&&alone&&here.id==='italiaN'&&['hard','expert'].includes(s.difficulty)&&
+    recentSetback(s,a.owner,'roma')&&a.men>=4200&&a.morale>=60&&f.food>=14){
+  const coast=threats.find(r=>r.id==='picenum');
+  if(coast&&a.men>estimate(coast)&&issue(s,a.id,'attack',coast.id,a.owner).ok){
+   if(a.move)a.move.tactic='cover';
+   return true;
+  }
  }
  if(rapid&&here.id==='italiaN'&&a.men>=5300&&threats.some(r=>r.id==='roma')&&a.morale>=70&&
     issue(s,a.id,'attack','roma',a.owner).ok){if(a.move)a.move.tactic='charge';return true}
