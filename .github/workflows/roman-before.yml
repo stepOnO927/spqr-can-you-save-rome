@@ -1,0 +1,63 @@
+name: Roman baseline
+on:
+  pull_request:
+    types: [opened]
+    paths: ['.github/workflows/roman-before.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {group: baseline, slot: 0}
+          - {group: baseline, slot: 1}
+          - {group: baseline, slot: 2}
+          - {group: baseline, slot: 3}
+          - {group: baseline, slot: 4}
+          - {group: baseline, slot: 5}
+          - {group: baseline, slot: 6}
+          - {group: baseline, slot: 7}
+          - {group: baseline, slot: 8}
+          - {group: baseline, slot: 9}
+          - {group: baseline, slot: 10}
+          - {group: baseline, slot: 11}
+          - {group: baseline, slot: 12}
+          - {group: baseline, slot: 13}
+          - {group: baseline, slot: 14}
+          - {group: baseline, slot: 15}
+          - {group: baseline, slot: 16}
+          - {group: baseline, slot: 17}
+          - {group: baseline, slot: 18}
+          - {group: baseline, slot: 19}
+          - {group: baseline, slot: 20}
+          - {group: baseline, slot: 21}
+          - {group: baseline, slot: 22}
+          - {group: baseline, slot: 23}
+          - {group: baseline, slot: 24}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/roman-trials.mjs ${{ matrix.group }} ${{ matrix.slot }} 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trials-${{ matrix.group }}-${{ matrix.slot }}
+          path: '*.ndjson'
+  report:
+    needs: trial
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: trials
+          pattern: 'trials-*'
+          merge-multiple: true
+      - run: node tools/roman-trials.mjs report
