@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## AI relief through negotiated transit
+
+Territorium §§16 and 27, March to the East §§8, 22 and 31, World of Kings §§24, 49 and 71. A stationary AI army reported cut off this month can ask for a land supply corridor after movement choices. Own integrated territory and lawful host permission anchor the two ends. The search uses delivered control reports, treaty copies, dated permits, carrying capacity, field freight costs, military reserves, winter closures and the time needed to exchange letters. Standard, hard and expert planning consider one, two and three missing governments respectively. The planning limits are seven links and 256 search entries per stranded army. No new treaty is required for snow alone.
+
+Each request covers only the chosen districts of one government and grants transit in one direction. The government closest to the stranded force is approached first. A modest offer can bridge up to ten points of reported standing. The sender estimates a budget including the other requests, postage, a possible witness, ratification and one shipment. Funds are not escrowed. A later shortage, expired grant, refusal or lost message can defeat the plan. A pending military request prevents another one. Unsuccessful contacts have a one-year cooldown measured from sending. A new request is considered only if the need persists. No new save fields or AI-only access permissions are used.
+
+[Rule scenarios](test/supply-diplomacy.test.js) include a funded Parthian march from its opening station to Merv and onward to Shache. The fixture supplies initial access, relations and march orders. Transit expires on the road, leaving the AI to obtain each new grant and pay for deliveries through the existing system. [Atlas coverage](tools/ai-foothold-logistics-smoke.mjs) uses a smaller fixture starting at the destination. [Player mail](tools/ai-passage-mail-smoke.mjs) checks the five districts on a Great Yuezhi request to the Parthian player and the saved refusal. These cases demonstrate autonomous relief after a shortage. They do not establish how often courts choose to launch a long expedition on their own.
+
 ## Winter supply across the Pamirs
 
 The eastern expedition rules now apply the December to February closures on both sides of Puli to field and depot shipments in either direction. A closed pass cannot fund a new crossing. An already paid column can approach the pass and then wait without losing work, food or the right to resume in March. Revoked transit still counts toward the existing three-month loss rule. Loss of local hosting rights still removes a depot. A snowbound garrison can use finite stores. Temporary snow alone cannot cause an AI to abandon a base.

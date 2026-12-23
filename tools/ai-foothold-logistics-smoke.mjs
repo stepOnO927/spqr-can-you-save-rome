@@ -295,6 +295,42 @@ try {
   assert.equal(recovered.move?.to, 'armenia');
   assert.equal(saved.regions.find(place => place.id === 'galatia').owner, 'galatia');
   assert.equal(saved.regions.find(place => place.id === 'galatia').localEntities.find(entity => entity.id === 'generated:galatia').foothold.stockFood, 0);
+  // A detached Parthian garrison has permission to stay in Shache. Its AI
+  // must earn each intermediate permit and pay for the military shipments.
+  await page.evaluate(async () => {
+    const {newGame, tick} = await import('/engine.js?v=world-main-merge-1');
+    const {configureStartingDifficulty} = await import('/difficulty.js?v=world-main-merge-1');
+    const {proposeAgreement} = await import('/agreements.js?v=world-main-merge-1');
+    const state = configureStartingDifficulty(newGame('senate',{eurasia:true,seed:49}), 'expert', false, {localSeed:49});
+    for (const partner of ['shache','puli','yuezhi']) state.relations[['parthia',partner].sort().join(':')] = 26;
+    const access = {permittedParty:'parthia',permittedTerritories:['shache']};
+    if (!proposeAgreement(state,'parthia','shache','military_access',{access}).ok) throw Error('Host permit unavailable');
+    Object.assign(state.armies.find(a=>a.id==='parthiaarmy'), {region:'shache',men:3000});
+    Object.assign(state.factions.parthia, {food:130,treasury:160});
+    for (let month=0; month<14; month++) tick(state);
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target:'atlas',state}));
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  const readColumn = async () => {
+    await page.locator('#save').click();
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+    const permits = state.world.agreementLetters.filter(l=>l.actor==='parthia' && l.type==='military_access');
+    assert.deepEqual(permits.map(l=>[l.target,l.status,l.access.permittedTerritories]),
+      [['puli','accepted',['puli']],['yuezhi','accepted',['bactra']]]);
+    return state.armies.find(a=>a.id==='parthiaarmy');
+  };
+  const column = (await readColumn()).landSupplyCargo.shipments[0];
+  assert.deepEqual(column.route,['merv','bactra','puli','shache']);
+  assert.equal(column.leg,1);
+  await page.locator('#load').click();
+  await page.locator('#advance').click();
+  const crossing = (await readColumn()).landSupplyCargo.shipments.find(c=>c.id===column.id);
+  assert.equal(crossing.leg,2);
+  await page.locator('#advance').click();
+  const supplied = await readColumn();
+  assert.equal(supplied.expeditionSupply.status,'land_supply');
+  assert.ok(!supplied.landSupplyCargo.shipments.some(c=>c.id===column.id));
+  console.log('Parthia obtained separate Puli and Bactra permits. Cargo continued across the pass after an atlas reload and supplied Shache.');
   assert.deepEqual(errors, []);
   console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan, an earned hidden village depot, a paid 9-food AI departure load, a forward depot stocked before army arrival, and a cut-off eastern expedition that resumes only after its supply corridor is repaired.');
 } finally { await browser.close(); }
