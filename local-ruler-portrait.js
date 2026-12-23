@@ -44,6 +44,8 @@ export function localCareerPortraitUrl(state, personId, viewer = state.player) {
   const city = state.regions?.flatMap(region => region.localEntities || [])
     .find(entity => entity.id === person.localOrigin);
   if (!city) return null;
+  if (city.marketHire?.personId===personId && city.marketHire.actor===viewer)
+    return localRulerPortraitUrl('clerk:'+city.id+':'+city.marketHire.clerk.seed);
   if ((city.careerPersonId === personId || city.rulerPersonId === personId) && city.ruler?.fictional && city.ruler.id)
     return localRulerPortraitUrl(city.ruler.id);
   const current = Object.values(city.civicOfficers || {}).some(office => office?.personId === personId);

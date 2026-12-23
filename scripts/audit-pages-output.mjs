@@ -9,6 +9,7 @@ const publicDocs=new Set(['MAP_SOURCES.md','map-lab/SOURCES.md','assets/portrait
 const required=new Set([
  'index.html','map-lab/index.html','han/index.html',
  'map-lab/geographic-scope.js','map-lab/march-destinations.js','turn-peace.js',
+ 'southern-route.js','local-market-hire.js','map-lab/market-hire-ui.js',
  'forum.js','forum.css','dusk.js','roma-dusk.jpg','roma-ranks.jpg','han-front.js',
  'estates.js','estates-ui.js','estates.css','play-surface.js','play-surface.css',
  'living.js','living-ui.js','living-art.js','living.css','provinces.js','town-relief.js','rival-courts.js','field-replay.js','mandates.js',

@@ -5,6 +5,7 @@ import {incorporatedMusterQuote,musterIncorporatedGuard} from '../local-campaign
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {LOCAL_DISCOVERY_LEVELS,localDiscoveryLevel,localRulerKnown} from '../local-discovery.js?v=world-main-merge-1';
 import {localRulerPortraitUrl} from '../local-ruler-portrait.js';
+import {renderMarketHire} from './market-hire-ui.js';
 import {renderNeighborIntroduction} from './neighbor-introduction-ui.js';
 
 const historySourceLabel=(url,zh)=>url.includes('iranicaonline.org')
@@ -39,6 +40,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   if(entity.source){const source = document.createElement('a'); source.href = entity.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = historySourceLabel(entity.source,zh); section.append(source)}
   if(entity.contextSource){const context = document.createElement('a'); context.href = entity.contextSource; context.target = '_blank'; context.rel = 'noopener noreferrer'; context.textContent = zh ? '地区史料（不证明本局政权）' : 'Regional history (not evidence for this generated polity)'; section.append(context)}
   if(entity.coordinateSource){const point=document.createElement('a');point.href=entity.coordinateSource;point.target='_blank';point.rel='noopener noreferrer';point.textContent=siteSourceLabel(entity.coordinateSource,zh);section.append(point)}
+  if (!visible) renderMarketHire({state,entity,actor,language,panel:section,refresh,onShowCharacter});
   if (!visible) { const unknown = document.createElement('p'); unknown.textContent = zh ? '目前没有可靠的地方控制报告。' : 'No reliable local control report yet.'; section.append(unknown); panel.append(section); return; }
   const status = document.createElement('p');
   const factionName = id => FACTIONS[id]?.short?.[zh ? 1 : 0] || id;
@@ -73,7 +75,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
     if(defense){const compact=document.createElement('p');compact.textContent=zh?`该地方政权有 ${defense} 项邻近防务协定；援军仅在真实围城、双方自治且通行合法时到达，不改变主权。`:`This local polity has ${defense} neighboring defense compact${defense===1?'':'s'}. Aid arrives only during a real siege while both courts remain autonomous and passage is lawful; sovereignty does not change.`;section.append(compact)}
   }
   if(entity.tradePetitionReply?.host===actor){const reply=document.createElement('p');reply.textContent=zh?`本方${entity.tradePetitionReply.accepted?'同意':'拒绝'}书仍在途中 · 约需 ${entity.tradePetitionReply.remaining} 个月；地方贸易权利尚未生效。`:`Our ${entity.tradePetitionReply.accepted?'acceptance':'refusal'} is traveling for about ${entity.tradePetitionReply.remaining} more months; local trade rights have not begun.`;section.append(reply)}
-  if(entity.lastTrade?.actor===actor){const trade=document.createElement('p');trade.textContent=zh?`最近一次地方贸易：${entity.lastTrade.month}/${entity.lastTrade.year} · 2粮食 / 3国库。`:`Latest local trade: ${entity.lastTrade.month}/${entity.lastTrade.year} · 2 food for 3 treasury.`;section.append(trade)}
+  if(entity.lastTrade?.actor===actor){const trade=document.createElement('p');trade.textContent=zh?`最近一次地方贸易：${entity.lastTrade.month}/${entity.lastTrade.year} · 2粮食 / 3国库。`:`Latest local trade: ${entity.lastTrade.month}/${entity.lastTrade.year} · 2 food for 3 treasury.`;if(entity.lastTrade.armyId)trade.textContent+=zh?' 已直接交付驻军，未进入国库。':' Delivered directly to the field army. National food stores unchanged.';section.append(trade)}
   if(entity.lastCivicBudget&&['city_state','microstate','tribe'].includes(entity.type)){const budget=entity.lastCivicBudget,note=document.createElement('p');note.textContent=zh?`模拟地方账簿 ${budget.month}/${budget.year}：产粮 ${budget.production+budget.harvest}，居民与守军耗粮 ${budget.civilianNeed+budget.guardNeed}；税入 ${budget.tax}，守军开支 ${budget.upkeep}。${budget.spoilage?`仓储上限 ${budget.storageCap}，损耗 ${budget.spoilage}。`:''}账目只属于该地方政权。`:`Simulated local accounts ${budget.month}/${budget.year}: ${budget.production+budget.harvest} food produced, ${budget.civilianNeed+budget.guardNeed} consumed by residents and guards; ${budget.tax} tax, ${budget.upkeep} guard upkeep. ${budget.spoilage?`Storage limit ${budget.storageCap}; ${budget.spoilage} food spoiled. `:''}These accounts belong to the local polity alone.`;section.append(note)}
   if(entity.overlord){const relation=document.createElement('p');relation.textContent=entity.overlord===actor?(zh?'本方为自治宗主；地方仍保有自己的法理归属。':'We are the autonomous overlord; local legal title remains separate.'):(zh?`自治附属：${factionName(entity.overlord)}；地方控制与法理归属仍独立。`:`Autonomous subject of ${factionName(entity.overlord)}; local control and legal title remain separate.`);section.append(relation)}
   if(entity.allegiance===actor){const relation=document.createElement('p');relation.textContent=zh?'首领已向本方个人效忠；其部曲和村落仍由地方掌管，法理归属未变。':'The chief has entered our personal service; the retinue and village remain locally controlled, and legal title is unchanged.';section.append(relation)}
@@ -105,6 +107,7 @@ export function renderTribalEntity({state, id, actor, language, panel, refresh, 
   if (entity.controller === actor && entity.administrativeStatus === 'occupied') { const quote = localAdministrationQuote(state, id, actor), button = document.createElement('button'); button.id = 'tribal-administer'; button.disabled = !quote.ok; button.textContent = zh ? '整顿地方行政 · 12国库 / 3粮食' : 'ADMINISTER TOWN · 12 TREASURY / 3 FOOD'; button.onclick = () => { if (startLocalAdministration(state, id, actor).ok) refresh(); }; section.append(button); }
   if(entity.incorporatedAt?.actor===actor){const quote=incorporatedMusterQuote(state,id),button=document.createElement('button');button.id='tribal-muster';button.disabled=!quote.ok;button.textContent=zh?'动员地方民兵 100 人 · 4国库 / 当地2粮食':'MUSTER 100 LOCAL MILITIA · 4 TREASURY / 2 LOCAL FOOD';button.onclick=()=>{if(musterIncorporatedGuard(state,id).ok)refresh()};section.append(button)}
   panel.append(section);
+  if(visible)renderMarketHire({state,entity,actor,language,panel:section,refresh,onShowCharacter});
   renderNeighborIntroduction({state,sourceId:id,actor,language,panel:section,refresh});
   if(entity.type!=='nomadic')renderFootholdPanel({state, entity, actor, language, panel: section, refresh});
 }

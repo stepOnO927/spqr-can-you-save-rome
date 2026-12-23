@@ -1,5 +1,15 @@
 # Four-brief expansion acceptance audit
 
+## Discovery, recruitment and field markets
+
+Forgotten Realms §§11–13 and 36, World of Kings §§38–39 and 68. In [the regional replay](test/local-market-hire.test.js) the Senate starts with a column staged in Roman Syria and favorable relations with Parthia. The tribe in Media exists before departure. Its local knowledge level rises from unknown to surveyed on physical arrival. The column negotiates trade and access, waits for an actual quarterly delivery, then pays 12 treasury for a six-month escort via Mesopotamia to Syria. The clerk joins the ordinary talent pool, receives an administrative appointment and retains the same portrait and identity over saves. No local office, garrison or territory changes hands.
+
+A second seed yields a microstate that declines the invitation. A separate Han expedition travels from Hexi to Merv, renewing treaty rights on the way. The community there sells grain but refuses passage and protection. Its refusal prevents recruitment. The scenarios set opening diplomatic conditions with the transit states. Local choices use normal decision rolls. These replays demonstrate possible outcomes rather than probabilities.
+
+A remote compact requires a stationary column with legal military and commercial access. Two provisions must fit in its packs. Each delivery deducts actual surplus and 3 treasury and credits the column alone. It does not open emergency shipments to the capital. Normal domestic and adjacent markets retain their existing behavior. A nominee requires a completed purchase and either local passage or protection. Home escorts cost 8 treasury and take two months. Foreign escorts also pay for the return route. Interruptions and refusals spend the fee, followed by a twelve-month wait. Older saves earn a first introduction on the next qualifying delivery.
+
+[Map Lab browser coverage](tools/generated-local-polities-smoke.mjs) uses a seeded commercial relationship in Narbonensis. It exercises the invitation, mid-escort save and reload, character link and continued autonomy. The generated clerk is explicitly fictional. The historical status of the community is independent of that reconstruction.
+
 ## Personal audiences and founding invitations
 
 World of Kings §§26, 41–46, 49 and 71. A diplomatic audience can be held between two AI courts even without an open correspondence channel. For twelve months including the meeting month, either court can take the introduction into account when considering an organization invitation. The two named participants must still be alive, present in their factions and linked by a recorded meeting. Only a completed personal audience counts. A planned, missed or expired visit gives no benefit. Multiple audiences cannot stack. A recipient's own qualifying open correspondence takes precedence, including an unfavorable relationship.

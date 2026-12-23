@@ -152,6 +152,52 @@ try{
  assert.match(await cirtaPanel.innerText(),/Near historical Cirta.*fictional.*do not depict Juba/);
  assert.match(await cirtaPanel.innerText(),/Regional history \(not evidence for this generated polity\)/);
  assert.equal(await cirtaPanel.locator('a[href="https://pleiades.stoa.org/places/305064"]').count(),1);
+ // Prepare a paid commercial relationship through real monthly decisions.
+ // Only the initial seed is fixed. No contact ledger or nominee is injected.
+ const market=await page.evaluate(async()=>{
+  const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {localEntity,localContactQuote,offerLocalContact}=await import('/local-polities.js');
+  const s=configureStartingDifficulty(newGame('caesar',{eurasia:true,seed:1}),'expert',false,{localSeed:1});
+  const id='generated:narbo',e=localEntity(s,id);
+  for(const action of ['trade','access']){
+   for(let i=0;i<7&&localContactQuote(s,id,s.player,action).reason==='cooldown';i++)tick(s);
+   if(!offerLocalContact(s,id,s.player,action).ok)throw Error('Missing agreement '+action);
+   for(let n=0;n<5&&e.pending;n++)tick(s);
+   if(!e.lastOutcome.accepted)throw Error('Unexpected local refusal '+action);
+  }
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+  return {name:e.name[0].toUpperCase(),clerk:e.marketHire.clerk.name[0],treasury:s.factions.caesar.treasury};
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await waitForLab(page);
+ const marketMarker=page.locator('.city-marker[data-city="'+market.name+'"]');
+ await marketMarker.waitFor({state:'attached'});
+ await marketMarker.evaluate(m=>m.click());
+ const hire=page.locator('#command-detail [data-market-hire]');
+ assert.match(await hire.innerText(),/Aptitude/);
+ assert.ok((await hire.innerText()).includes(market.clerk));
+ await hire.getByRole('button',{name:/INVITE CLERK/}).click();
+ assert.match(await hire.innerText(),/Reply in 2 months/);
+ const saveHire=async()=>{
+  await page.locator('#save').click();
+  return page.evaluate(()=>{
+   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+   const e=s.regions.flatMap(r=>r.localEntities||[]).find(e=>e.id==='generated:narbo');
+   return {treasury:s.factions.caesar.treasury,remaining:e.marketHire.mission?.remaining,person:e.marketHire.personId,controller:e.controller};
+  });
+ };
+ assert.equal((await saveHire()).treasury,market.treasury-8);
+ await page.locator('#advance').click();
+ assert.equal((await saveHire()).remaining,1);
+ await page.locator('#load').click();
+ await page.locator('#advance').click();
+ await marketMarker.evaluate(m=>m.click());
+ await hire.getByRole('button',{name:'VIEW CHARACTER'}).waitFor();
+ const result=await saveHire();
+ assert.match(result.person,/^fictional:/);
+ assert.equal(result.controller,'generated:narbo');
+ console.log('Market nomination passed. Paid escort, saved during travel, one clerk recruited, city stayed autonomous.');
  assert.deepEqual(errors,[]);
  console.log('Built Map Lab displays generated city, chief and villages, plus seeded fictional powers near historical Edessa, Emesa and Cirta with distinct regional-history sources.');
 }finally{await browser.close()}

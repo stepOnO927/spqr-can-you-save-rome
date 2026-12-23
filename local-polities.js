@@ -1,3 +1,5 @@
+import {MARCH_CONFIG} from './march-geography.js';
+import {advanceMarketHire,recordMarketIntroduction} from './local-market-hire.js';
 import {localTruce,advanceRelief} from './town-relief.js';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {councilRecommendation} from './local-court-visits.js';
@@ -257,6 +259,20 @@ export function localTradeOpen(state,entity,actor){
  const theater=host(state,entity),neighbors=ROUTES.filter(([a,b])=>a===entity.theater||b===entity.theater).map(([a,b])=>a===entity.theater?b:a);
  const cityCouncil=neighboringCityCouncil(state,entity,actor),city=cityCouncil?localEntity(state,actor):null;
  return !!(theater&&state.factions[actor]&&(theater.owner===actor||state.regions.some(region=>neighbors.includes(region.id)&&region.owner===actor)||cityCouncil)&&nonMilitaryAccessStatus(state,actor,entity.theater,theater.owner,'commercial').allowed&&(!city||nonMilitaryAccessStatus(state,actor,city.theater,undefined,'commercial').allowed));
+}
+// A remote column may buy at its own camp. It does not establish a
+// commercial route to the capital or authorize emergency national purchases.
+function fieldBuyer(state,entity,actor,loading=false){
+ const province=host(state,entity);
+ if(!province||!state.factions[actor]||!nonMilitaryAccessStatus(state,actor,province.id,province.owner,'commercial').allowed)return null;
+ const access=militaryAccessStatus(state,actor,province.id,province.owner);
+ if(!access.allowed||['war','unconfirmed','outpost_charter'].includes(access.basis))return null;
+ const room=a=>Math.ceil(a.men/1000*MARCH_CONFIG.provisionCapacityPerThousand)-(a.provisions??0);
+ return state.armies.filter(a=>a.owner===actor&&a.region===entity.theater&&a.men>0&&!a.move&&!a.siege&&(!loading||room(a)>=2))
+  .sort((a,b)=>room(b)-room(a)||a.id.localeCompare(b.id))[0]||null;
+}
+function localMarketReach(state,entity,actor){
+ return localTradeOpen(state,entity,actor)||!!fieldBuyer(state,entity,actor);
 }
 export function initializeLocalRulers(state){
  state.world ||= {};
@@ -694,7 +710,7 @@ export function localContactQuote(state, id, actor = state.player, proposal = 'a
   });
   if (theater.owner !== actor && !state.regions.some(region => neighbors.includes(region.id) && region.owner === actor) && !neighboringCityCouncil(state,entity,actor) && !frontierEnvoy) return {ok: false, reason: 'no_contact'};
   if(proposal==='incorporation'&&!canIncorporateLocalPolity(state,entity,actor))return {ok:false,reason:'not_eligible'};
-  if(['trade','supplies'].includes(proposal)&&!localTradeOpen(state,entity,actor))return {ok:false,reason:'trade_route_closed'};
+  if(proposal==='trade'&&!localMarketReach(state,entity,actor)||proposal==='supplies'&&!localTradeOpen(state,entity,actor))return {ok:false,reason:'trade_route_closed'};
   if(proposal==='trade'&&entity.food-2<Math.max(4,Math.ceil((entity.population||3000)/3000)))return {ok:false,reason:'no_surplus'};
   if(proposal==='supplies'&&entity.food-SUPPLY_FOOD<Math.max(4,Math.ceil((entity.population||3000)/3000)))return {ok:false,reason:'no_surplus'};
   if(proposal==='supplies'&&faction.food>=20)return {ok:false,reason:'no_need'};
@@ -861,11 +877,19 @@ export function advanceLocalTrade(state){
   if(entity.controller!==entity.id||!['city_state','microstate','tribe'].includes(entity.type))continue;
   for(const [actor,until] of Object.entries(entity.tradeRights||{})){
    const reserve=Math.max(4,Math.ceil((entity.population||3000)/3000));
-   if(until<=now(state)||entity.food-2<reserve||state.factions[actor]?.treasury<3||!localTradeOpen(state,entity,actor))continue;
-   entity.food-=2;entity.treasury+=3;state.factions[actor].treasury-=3;state.factions[actor].food+=2;
+   const buyer=state.factions[actor];
+   if(!buyer||entity.siege||until<=now(state)||entity.food-2<reserve||buyer.treasury<3)continue;
+   const domestic=localTradeOpen(state,entity,actor);
+   const column=domestic?null:fieldBuyer(state,entity,actor,true);
+   if(!domestic&&!column)continue;
+   entity.food-=2;entity.treasury+=3;buyer.treasury-=3;
+   if(column)column.provisions=(column.provisions??0)+2;
+   else buyer.food+=2;
    const count=entity.lastTrade?.year===state.year&&entity.lastTrade?.month===state.month?(entity.lastTrade.count||1)+1:1;
-   entity.lastTrade={actor,year:state.year,month:state.month,food:2,price:3,count};
-   if(actor===state.player)state.log.unshift({year:state.year,month:state.month,en:`A commercial compact brought 2 food from ${entity.name[0]} for 3 treasury.`,zh:`地方贸易协定从${entity.name[1]}购得2粮食，支付3国库。`});
+   entity.lastTrade={actor,year:state.year,month:state.month,food:2,price:3,count,...(column?{armyId:column.id}:{})};
+   recordMarketIntroduction(state,entity,actor);
+   if(column&&actor===state.player)state.log.unshift({year:state.year,month:state.month,en:`${column.name[0]} bought 2 field rations from ${entity.name[0]} for 3 treasury.`,zh:`${column.name[1]}在${entity.name[1]}就地购买 2 份口粮，花费 3 金。`});
+   else if(actor===state.player)state.log.unshift({year:state.year,month:state.month,en:`A commercial compact brought 2 food from ${entity.name[0]} for 3 treasury.`,zh:`地方贸易协定从${entity.name[1]}购得2粮食，支付3国库。`});
   }
  }
  state.log=state.log.slice(0,80);return state;
@@ -923,6 +947,7 @@ export function advanceLocalCivicEconomy(state){
 
 export function advanceLocalEntities(state) {
   for (const region of state.regions) for (const entity of region.localEntities || []) {
+    if(entity.marketHire?.mission)advanceMarketHire(state,entity,region,localMarketReach,roll);
     if(entity.relief)advanceRelief(state,region,entity,sendLetter);
     if(entity.controller!==entity.id&&Object.keys(entity.peerDefenseRights||{}).length){
       for(const peerId of Object.keys(entity.peerDefenseRights)){const peer=localEntity(state,peerId);if(peer?.peerDefenseRights)delete peer.peerDefenseRights[entity.id]}

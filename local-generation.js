@@ -305,6 +305,15 @@ function profile(rng,type,scale,band,regional=DEFAULT_GENERATION_PROFILE){
  return {population,militia,treasury,food,fort,strategy:integer(rng,...band.skill)};
 }
 
+export function localClerkProfile(seed,entity,year){
+ const key=mixedSeed(seed,entity.id+':market-clerk');
+ const rng={value:key};
+ const council=[entity.ruler,...Object.values(entity.civicOfficers||{})];
+ const names=rulersFor(entity.theater).filter(([name])=>!council.some(p=>p?.name?.[0]===name||p?.name?.[0]?.endsWith(' '+name)));
+ const name=names[integer(rng,0,names.length-1)];
+ return {name:[...name],seed:key,birthYear:year-integer(rng,25,39),skill:integer(rng,1,5),ambition:integer(rng,25,80)};
+}
+
 function civicOfficers(seed,theater,band,rulerName,names=rulersFor(theater),key=theater,identity=key){
  const rng={value:siteSeed(seed,`${key}:council`)},chosen=new Set();
  const appoint=role=>{
