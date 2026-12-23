@@ -90,16 +90,23 @@ export function politics(s,id,auto,adjacent,log){
   w.pending=null;
  }
  if(w.open&&w.open.expiry<=t)decide(s,id,false);
+ const civilian=!s.wars.some(pair=>pair.includes('senate')&&pair.includes('caesar'));
+ if(civilian){
+  w.armistice??=t;
+  if(t-w.armistice<12)return;
+ }else delete w.armistice;
  if(w.pending||w.open||t<w.next||s.defeat)return;
  const units=s.armies.filter(a=>a.owner===id&&a.men>0).sort((x,y)=>x.morale-y.morale);
  const places=s.regions.filter(r=>r.owner===id).sort((a,b)=>a.loyalty-b.loyalty);
- if(!units.length||!places.length)return;
+ if(!places.length||!units.length&&!civilian)return;
  const port=places.find(r=>adjacent(r.id).some(e=>e.sea)),rome=places.find(r=>r.id==='roma');
- const ok={short:f.food<24,poor:f.treasury<35,weak:units[0].morale<55,coast:port,capital:rome,restive:places[0].loyalty<50,prison:s.front.captives.some(p=>p.owner===id||p.captor===id),winter:[12,1,2].includes(s.month),summer:[6,7,8].includes(s.month),war:s.wars.some(a=>a.includes(id))};
- const pool=dispatches.map((row,i)=>i).filter(i=>ok[dispatches[i][2]]&&(w.cool[i]??-Infinity)<=t);
+ const ok={short:f.food<24,poor:f.treasury<35,weak:units[0]?.morale<55,coast:port,capital:rome,restive:places[0].loyalty<50,prison:s.front.captives.some(p=>p.owner===id||p.captor===id),winter:[12,1,2].includes(s.month),summer:[6,7,8].includes(s.month),war:s.wars.some(a=>a.includes(id))};
+ const pool=dispatches.map((row,i)=>i).filter(i=>ok[dispatches[i][2]]&&
+  (!civilian||!['war','weak','prison'].includes(dispatches[i][2])&&!dispatches[i].slice(3).some(x=>x.startsWith('r')))&&
+  (w.cool[i]??-Infinity)<=t);
  if(!pool.length)return;
  const index=pool[Math.abs(s.seed+t)%pool.length],k=dispatches[index][2];
- w.open={index,unit:units[0].id,region:(k==='coast'?port:k==='capital'?rome:places[0]).id,expiry:t+3};
+ w.open={index,unit:units[0]?.id??null,region:(k==='coast'?port:k==='capital'?rome:places[0]).id,expiry:t+3};
  w.cool[index]=t+36;w.next=t+6;
  if(auto){if(!decide(s,id,true))decide(s,id,false)}
  else if(id===s.player)log(s,dispatches[index][1]+' · Field council decision due in three months.',dispatches[index][0]+' · 请于三个月内在军务面板答复。');

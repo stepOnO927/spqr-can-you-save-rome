@@ -61,6 +61,7 @@ jobs:
           node server.mjs > server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
           node tools/roman-ui.mjs ${{ matrix.scenario }}
+          if [ "${{ matrix.scenario }}" = "0" ]; then node tools/roman-conclusion-smoke.mjs; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

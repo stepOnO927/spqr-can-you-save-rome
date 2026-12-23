@@ -55,6 +55,11 @@ export function surrender(s,u,captor,report){
 // delegation. There is no elapsed-time award: the sponsor must fund the
 // session, keep an army in Italy and secure the capital through the vote.
 export const quorum=14;
+export function resistingSiege(s,owner){
+ if(!s.front||!civil(s,'caesar','senate'))return false;
+ return s.armies.some(a=>a.owner!==owner&&roman(a.owner)&&a.men>0&&a.siege?.remaining>0&&
+  !a.siege.localEntityId&&site(s,a.siege.region)?.owner===owner);
+}
 export function convention(s,owner,departing=[]){
  const rival=owner==='caesar'?'senate':'caesar',f=s.factions[owner],w=s.front;
  const chamber=w?.chamber||{},votes=chamber[owner]||0,opposition=chamber[rival]||0;
@@ -335,6 +340,17 @@ export function recentSetback(s,owner,to){
   if(b.attacker.owner===owner)losses++;
  }
  return losses;
+}
+// Remember a supply withdrawal until the previous station can support
+// the column again. This only affects discretionary friendly transfers.
+export function overloadedReturn(s,a,to){
+ const previous=a.lastRelief;
+ if(!previous||previous.from!==to||time(s)-previous.at>8||!s.front||!civil(s,'caesar','senate'))return false;
+ const district=site(s,to);
+ if(district?.owner!==a.owner||s.armies.some(b=>b.siege?.region===to))return false;
+ const load=s.armies.filter(b=>b!==a&&b.owner===a.owner&&b.men>0&&
+  (b.move?b.move.to===to:b.region===to)).reduce((n,b)=>n+b.men,a.men);
+ return load>district.supply*1000||district.administrativeStatus==='occupied'&&!district.depot;
 }
 export function backtrack(s,a,to){
  if(!s.front||!roman(a.owner)||!civil(s,'caesar','senate'))return false;

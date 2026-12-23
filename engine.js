@@ -1238,7 +1238,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   const fieldCommand=(state,id,kind,target,...rest)=>{
     if(kind==='move'&&state.front&&['caesar','senate'].includes(owner)){
       const unit=army(state,id);
-      if(unit&&front.backtrack(state,unit,target))return {ok:false,reason:'recent_march'};
+      if(unit&&(front.backtrack(state,unit,target)||front.overloadedReturn(state,unit,target)))return {ok:false,reason:'recent_march'};
     }
     return issueMilitaryOrder(state,id,kind,target,...rest);
   };
@@ -1361,7 +1361,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const strained=['partial','cut_off'].includes(a.expeditionSupply?.status)&&a.expeditionSupply?.strainMonths>=(a.expeditionSupply.status==='cut_off'?1:2);
     if(strained&&(s.world.lastSupplyRecovery?.[a.id]??-Infinity)+1<=now){
       const relief=aiSupplyReliefStep(s,a,owner);
-      if(relief&&issueMilitaryOrder(s,a.id,'move',relief,owner).ok){s.world.lastSupplyRecovery||={};s.world.lastSupplyRecovery[a.id]=now;continue}
+      if(relief&&issueMilitaryOrder(s,a.id,'move',relief,owner).ok){s.world.lastSupplyRecovery||={};s.world.lastSupplyRecovery[a.id]=now;if(s.front&&['caesar','senate'].includes(owner))a.lastRelief={from:a.region,at:now};continue}
     }
     if(feint?.army===a.id){
       if(a.region===feint.destination&&now>=feint.returnAt&&region(s,feint.origin)?.owner===owner){delete s.world.aiFeints[owner];if(issueMilitaryOrder(s,a.id,'move',feint.origin,owner).ok)continue}
@@ -1583,7 +1583,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
 // simulated outcome is not announced until a courier has had time to arrive.
 export function advanceRomanVictory(s){
  if(!['caesar','senate'].includes(s.player)||s.victory)return;
- const opponent=s.player==='caesar'?'senate':'caesar',survives=(!s.front&&s.regions.some(r=>r.owner===opponent))||s.armies.some(a=>a.owner===opponent&&a.men>0),ownSurvives=s.regions.some(r=>r.owner===s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0);
+ const opponent=s.player==='caesar'?'senate':'caesar',survives=front.resistingSiege(s,opponent)||(!s.front&&s.regions.some(r=>r.owner===opponent))||s.armies.some(a=>a.owner===opponent&&a.men>0),ownSurvives=s.regions.some(r=>r.owner===s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0);
  if(survives||!ownSurvives||!isWar(s,s.player,opponent)){delete s.world.romanVictoryNotice;return}
  let notice=s.world.romanVictoryNotice;if(!notice||notice.opponent!==opponent){s.world.romanVictoryNotice={opponent,remaining:3};return}
  if(--notice.remaining>0)return;delete s.world.romanVictoryNotice;s.victory=true;s.victor=s.player;
@@ -1596,7 +1596,7 @@ export function advanceRomanVictory(s){
 export function advanceRomanDefeat(s){
  if(!['caesar','senate'].includes(s.player)||s.victory||s.defeat)return;
  const opponent=s.player==='caesar'?'senate':'caesar';
- if(!isWar(s,s.player,opponent)||s.armies.some(a=>a.owner===s.player&&a.men>0)){delete s.world.romanDefeatNotice;return}
+ if(!isWar(s,s.player,opponent)||front.resistingSiege(s,s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0)){delete s.world.romanDefeatNotice;return}
  const territory=s.regions.some(r=>r.owner===s.player);
  if(!territory){delete s.world.romanDefeatNotice;s.defeat=true;s.victor=opponent;s.defeatDate={year:s.year,month:s.month};log(s,'The last Roman field army and remaining territory are lost. The campaign has ended in defeat.','最后一支罗马野战军和余下战区均已失去。战役以失败告终。');return}
  let notice=s.world.romanDefeatNotice;
@@ -1684,7 +1684,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   if(imperiumOn(s)){
     const planOrder=(state,id,kind,to,owner,...options)=>{
       const unit=army(state,id);
-      if(kind==='move'&&unit&&front.backtrack(state,unit,to)&&
+      if(kind==='move'&&unit&&(front.backtrack(state,unit,to)||front.overloadedReturn(state,unit,to))&&
         state.world.battlePlans?.some(p=>p.ai&&p.owner===owner&&p.status==='active'&&p.roles.some(r=>r.armyId===id)))
         return {ok:false,reason:'recent_march'};
       return issueMilitaryOrder(state,id,kind,to,owner,...options);
@@ -1722,7 +1722,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceHanWorld(s);
   if(!autoplayPlayer&&s.experience)advanceCourts(s,diplomacy);
   advanceLiving(s);
-  if(war)for(const id of ['caesar','senate'])fieldPolitics(s,id,autoplayPlayer||id!==s.player,adjacent,log);
+  if(s.front&&roman(s)&&imperiumOn(s))for(const id of ['caesar','senate'])fieldPolitics(s,id,autoplayPlayer||id!==s.player,adjacent,log);
   if(s.front&&!war)front.recover(s);
   if(s.front&&roman(s))front.recordFront(s);
   if(councilActive)advanceCouncil(s,hadRome);

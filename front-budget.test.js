@@ -1,7 +1,7 @@
 import {ledger} from './front.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recruit,forecastEconomy,levyForecast,newGame,previewMarch,previewRoute,moveArmy} from './engine.js?v=world-main-merge-1';
+import {advanceRomanDefeat,advanceRomanVictory,recruit,forecastEconomy,levyForecast,newGame,previewMarch,previewRoute,moveArmy} from './engine.js?v=world-main-merge-1';
 
 test('a deficit does not charge a nonexistent road toll',()=>{
  const s=newGame('caesar');s.factions.caesar.treasury=-45;
@@ -25,4 +25,16 @@ test('Levy preview does not recruit or advance the RNG and matches home upkeep',
  assert.deepEqual(q,{gold:f.treasury+delta.treasury,food:f.food+delta.food});
  f.treasury=23;
  assert.equal(levyForecast(s,id).reason,'gold');
+});
+
+test('A resisting city outlasts the siege, then the courier starts on the capture date',()=>{
+ for(const player of ['caesar','senate']){
+  const s=newGame(player);ledger(s);
+  const army=s.armies.find(a=>a.id==='xiii');
+  s.armies=[army];army.siege={region:'roma',remaining:6};
+  const advance=player==='caesar'?advanceRomanVictory:advanceRomanDefeat;
+  for(let i=0;i<6;i++){advance(s);assert.ok(!s.victory&&!s.defeat);army.siege.remaining--}
+  delete army.siege;s.regions.find(x=>x.id==='roma').owner='caesar';advance(s);
+  assert.equal((s.world.romanVictoryNotice||s.world.romanDefeatNotice).remaining,3);
+ }
 });
