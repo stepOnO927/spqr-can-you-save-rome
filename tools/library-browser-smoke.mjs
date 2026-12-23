@@ -47,6 +47,15 @@ await page.locator('[data-library-entry="bridge-engineering"]').click();
 assert.deepEqual(await anchors(),['#par-e4-p10','#par-e5-p8','#par-e6-p4']);
 await page.locator('[data-library-branch="idea"]').click();assert.equal(await page.locator('[data-library-entry]').count(),50);assert.match(await page.locator('#library-detail h3').innerText(),/军团战场训练/);
 await page.locator('[data-library-entry="grain-dues-commutation"]').click();assert.match(await page.locator('#library-detail h3').innerText(),/征粮折现协定/);
+assert.deepEqual(await anchors(),['#188','#214']);
+assert.match(await page.locator('#library-detail .library-source').last().innerText(),/西塞罗《控维勒斯》2[.]3[.]214/);
+await page.locator('#nav-lang').click();
+assert.match(await page.locator('#library-detail .library-source').last().innerText(),/Cicero, In Verrem 2[.]3[.]214/);
+for(const [id,sections] of [['royal-court-liaison',['#1','#2']],['merchant-patronage',['#32','#11']],['tax-farming',['#17','#32']]]){
+ await page.locator('[data-library-entry="'+id+'"]').click();
+ assert.deepEqual(await anchors(),sections);
+}
+await page.locator('#nav-lang').click();
 await page.locator('[data-library-entry="fleet-coordination"]').click();
 assert.deepEqual(await anchors(),['#par-e4-p6','#par-e6-p7']);
 assert.match(await page.locator('#library-detail').innerText(),/拨给布鲁图斯的军团士兵/);

@@ -11,14 +11,14 @@ import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=20261213';
 import {identity,factionMark} from './identity.js?v=20261213';
 import {CHARACTER_CATALOG} from './characters.js?v=20261213';
 import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=20261213';
-import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,levyReleaseQuote,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261228c';
+import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,levyReleaseQuote,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261228d';
 import {importCampaign,downloadCampaign} from './save-files.js?v=20261224p';
 import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=20261227a';
 import {endCampaign} from './achievement-system.js?v=20261227h';
 import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './achievement-ui.js?v=20261224n';
 import {budgetHtml} from './budget-ui.js?v=20261226j';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=20261223b';
-import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor,bindFigureRelease} from './development-ui.js?v=20261227c';
+import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor,bindFigureRelease} from './development-ui.js?v=20261228d';
 // Atlas and Legacy starts do not need the classic SVG geography.
 let drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT,classicLoading;
 function loadClassicMap(){

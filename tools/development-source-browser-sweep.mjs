@@ -63,7 +63,7 @@ try{
     if(branch==='material'){
      const references=await page.locator('[data-building-reference]').evaluateAll(rows=>rows.map(row=>({id:row.dataset.buildingReference,urls:[...row.querySelectorAll('a[target="_blank"]')].map(a=>a.href),href:row.querySelector('a[target="_blank"]')?.getAttribute('href'),label:row.querySelector('a[target="_blank"]')?.textContent?.trim()})));
      assert.equal(references.length,BUILDINGS.length,`${surface}/${width}/${lang}: building reference count`);
-     for(const building of BUILDINGS){const row=references.find(x=>x.id===building.id),source=building.source||MATERIALS.find(x=>x.id===building.tech).source;assert.ok(row,`${building.id} missing`);assert.deepEqual(row.urls,readings(building).map(r=>r.url),building.id);assert.equal(row.href,source.url,`${building.id}: source URL`);assert.ok(row.label?.includes(source.title),`${building.id}: source title`)}
+     for(const building of BUILDINGS){const row=references.find(x=>x.id===building.id),source=building.source||MATERIALS.find(x=>x.id===building.tech).source;assert.ok(row,`${building.id} missing`);assert.deepEqual(row.urls,readings(building).map(r=>r.url),building.id);assert.equal(row.href,source.url,`${building.id}: source URL`);assert.ok(row.label?.includes(lang==='zh'&&source.titleZh||source.title),`${building.id}: source title`)}
      await page.locator('.dev-reference summary').click();
      const visible=await page.locator('[data-building-reference] a[target="_blank"]').evaluateAll(links=>links.filter(link=>link.getClientRects().length>0).length);
      assert.equal(visible,BUILDINGS.flatMap(readings).length,`${surface}/${width}/${lang}: building sources not visible after opening reference`);

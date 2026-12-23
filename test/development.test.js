@@ -2522,9 +2522,9 @@ test('Republican-era source corrections retain save IDs and avoid later public-l
  }
  assert.equal(MATERIALS.find(x=>x.id==='grain-processing').source.title,'Cato, On Agriculture 10–11');
  const ideaEvidence={
-  'tax-farming':['In Verrem','verres23.html'],
+  'tax-farming':['In Verrem','verres23.html#17'],
   'estate-organization':['Cato, On Agriculture','cato/cato.agri.html'],
-  'rhetorical-education':['De Oratore','deoratore1B.html']
+  'rhetorical-education':['De Oratore','deoratore1B.html#155']
  };
  for(const [id,[title,url]] of Object.entries(ideaEvidence)){
   const item=IDEAS.find(x=>x.id===id);

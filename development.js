@@ -285,6 +285,33 @@ for(const card of [...MATERIALS,...IDEAS,...BUILDINGS]){
   titleZh:'凯撒《内战记》'+section+' · '+zh
  }));
 }
+// Attalus numbers speeches by section and correspondence by letter.
+// The two letter references still give the paragraph numbers in the title.
+const ciceroPassages={
+ 'training-ground':[11,'为凯利乌斯辩护','11'],
+ 'provincial-tax-review':[17,'控维勒斯','2.3.17–21'],
+ 'tax-farming':[17,'控维勒斯','2.3.17–22',[32,'2.3.32–37']],
+ 'grain-dues-commutation':[188,'控维勒斯','2.3.188–190',[214,'2.3.214']],
+ 'rhetorical-education':[155,'论演说家','1.155'],
+ 'civic-education':[159,'论演说家','1.159'],
+ 'cultural-accommodation':[25,'为巴尔布斯辩护','25–27'],
+ 'sanctuary-protection':[110,'控维勒斯','2.4.110–115'],
+ 'provincial-rites-charter':[113,'控维勒斯','2.4.113–115'],
+ 'philosophical-patronage':[8,'致阿提库斯书','4.8'],
+ 'royal-court-liaison':[1,'致友人书','15.1.5–6',[2,'15.2.2–4']],
+ 'merchant-patronage':[32,'论曼尼利乌斯法','32–34',[11,'11–12']],
+ 'state-supported-trade':[34,'论曼尼利乌斯法','34–35']
+};
+for(const card of [...MATERIALS,...IDEAS]){
+ const reading=ciceroPassages[card.id];
+ if(!reading)continue;
+ const [anchor,work,section,second]=reading;
+ const {url,title}=card.source;
+ const book=title.slice(0,title.search(/\d/)).trim();
+ const cite=(number,location)=>({url:url+'#'+number,title:book+' '+location,titleZh:'西塞罗《'+work+'》'+location});
+ card.source=cite(anchor,section);
+ if(second)card.additionalSources=[cite(...second)];
+}
 const materialPrerequisites={'stone-fortification':['barracks-design'],'metal-extraction':['quarrying'],'urban-drainage':['water-control']};
 const ideaPrerequisites={'reserve-mobilization':['legion-training'],'field-march-coordination':['legion-training'],'field-reserve-command':['frontier-defense'],'provincial-autonomy':['senatorial-consultation'],'commercial-agreements':['diplomatic-accommodation'],'estate-organization':['public-works'],'estate-labor-control':['estate-organization'],'negotiated-crop-shares':['estate-organization'],'seasonal-labor-contracts':['estate-organization'],'civic-education':['rhetorical-education']};
 for(const item of MATERIALS)item.prerequisites=materialPrerequisites[item.id]||item.prerequisites||[];

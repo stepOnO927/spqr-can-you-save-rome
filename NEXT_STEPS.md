@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Cicero readings](TECH_SOURCE_AUDIT.md).** Thirteen research cards now give bilingual passage links. Four have separate secondary readings. Other authors and archaeological references remain under review.
+
 - **[Wartime knowledge sales](docs/quarterly-sale.md).** A quarterly sale lowered Caesarian debt across 30 runs from 176 to 151 months. The twelve additional starts went from 145 to 144. Five stability collapses across both groups remain open.
 
 - **[Last payroll before docking](docs/docking-payroll.md).** The siege follow-up checks active pay through arrival. Seed 3865470566 avoided 18 shortage months. Both stability collapses remain open.

@@ -24,7 +24,9 @@ for(const item of [...MATERIALS,...IDEAS,...BUILDINGS]){
 // Static passages share a document. Verify each fragment in the same DOM.
 const documents=new Map(),results=[];
 for(const record of sources.values()){
- const key=record.sections.length?record.url.split('#')[0]:record.url;
+ const url=new URL(record.url);
+ const shared=record.sections.length||url.hostname==='www.attalus.org'&&url.pathname.startsWith('/cicero/')&&url.hash;
+ const key=shared?record.url.split('#')[0]:record.url;
  if(!documents.has(key))documents.set(key,[]);
  documents.get(key).push(record);
 }
@@ -33,12 +35,15 @@ const browser=await chromium.launch({headless:true,executablePath:'C:/Program Fi
 const context=await browser.newContext({viewport:{width:1280,height:800}});
 await context.route(/\.(?:png|jpg|jpeg|webp|gif|svg|woff2?|mp4)(?:\?|$)/i,route=>route.abort());
 const blockedPattern=/(?:just a moment|verify you are human|access denied|web page blocked|url you requested has been blocked|checking your browser|captcha|enable javascript to continue)/i;
-async function check(group){
+async function check(group,timeout=22000){
  const page=await context.newPage();
  try{
-  const response=await page.goto(group[0].url,{waitUntil:'domcontentloaded',timeout:22000});
+  const response=await page.goto(group[0].url,{waitUntil:'domcontentloaded',timeout});
   let body=await page.locator('body').innerText({timeout:4000}).catch(()=>''),title=await page.title();
-  if(body.trim().length<200){await page.waitForTimeout(1200);body=await page.locator('body').innerText({timeout:4000}).catch(()=>body)}
+  if(body.trim().length<200&&!response?.headers()['content-type']?.includes('application/pdf')){
+   await page.waitForFunction(()=>document.body?.innerText.trim().length>=200,null,{timeout:12000}).catch(()=>{});
+   body=await page.locator('body').innerText({timeout:4000}).catch(()=>body);
+  }
   const finalUrl=page.url().split("#")[0];
   return await Promise.all(group.map(async source=>{
    const anchor=new URL(source.url).hash.slice(1);
@@ -49,7 +54,7 @@ async function check(group){
     const reference=element.querySelector('.ref')?.textContent?.trim();
     return sections.every(section=>section===reference)?'visible':'wrong section';
    },{id:anchor,sections:source.sections}):null;
-   const result={...source,target,status:response?.status()??null,contentType:response?.headers()['content-type']??'',finalUrl:source.sections.length?finalUrl+new URL(source.url).hash:page.url(),title,bodyLength:body.trim().length,blocked:blockedPattern.test(`${title}\n${body.slice(0,1600)}`)||/under construction/i.test(title)&&body.trim().length<300,excerpt:body.trim().slice(0,220).replaceAll(/\s+/g,' ')};
+   const result={...source,target,status:response?.status()??null,contentType:response?.headers()['content-type']??'',finalUrl:group.length>1||source.sections.length?finalUrl+new URL(source.url).hash:page.url(),title,bodyLength:body.trim().length,blocked:blockedPattern.test(`${title}\n${body.slice(0,1600)}`)||/under construction/i.test(title)&&body.trim().length<300,excerpt:body.trim().slice(0,220).replaceAll(/\s+/g,' ')};
    return result;
   }));
  }catch(error){return group.map(source=>({...source,status:null,finalUrl:page.url(),error:String(error?.message||error).split('\n')[0]}))}
@@ -61,7 +66,7 @@ try{
    const group=queue.shift();let batch=await check(group);
    if(batch[0].error){
     const firstError=batch[0].error;
-    batch=await check(group);
+    batch=await check(group,90000);
     for(const result of batch)if(result.error)result.firstError=firstError;
    }
    results.push(...batch);

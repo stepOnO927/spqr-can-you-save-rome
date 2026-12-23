@@ -15,7 +15,9 @@ for(const line of ledger.split(/\r?\n/)){
  rows.set(id,line);
 }
 const missing=catalog.filter(card=>!rows.has(card.id)).map(card=>card.id);
-const stale=catalog.filter(card=>rows.has(card.id)&&!rows.get(card.id).includes(`](${card.source.url})`)).map(card=>({id:card.id,current:card.source.url}));
+const stale=catalog.flatMap(card=>[card.source,...(card.additionalSources||[])]
+ .filter(ref=>!rows.get(card.id)?.includes(']('+ref.url+')'))
+ .map(ref=>({id:card.id,current:ref.url})));
 for(const building of BUILDINGS.filter(item=>item.additionalSources?.length)){
  for(const ref of [building.source,...building.additionalSources]){
   assert.ok(rows.get(building.id)?.includes(']('+ref.url+')'),building.id+' missing '+ref.url);
