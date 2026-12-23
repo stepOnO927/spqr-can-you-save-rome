@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Provincial service and promotion
+
+The Forgotten Realms §§21 and 37 and March to the East §15. A governor may transfer into a central assignment after twelve continuous months. Select a marked transfer in the faction's administrative panel. The confirmation names the theater losing its quarterly loyalty bonus and any officer being replaced. The five-treasury appointment checks the original appointment, eligibility, budget and application decision before releasing the post. Only a displaced incumbent receives a dismissal memory. The promoted character retains their identity, household and physical location. Older saves start the service clock when the undated post is first observed.
+
+In January the AI can review serving provincial recruits for the administration seat. It keeps the existing budget and urgent local priorities, requires at least 25 treasury, 60 loyalty and 60 education, and leaves besieged or disloyal theaters staffed. Replacing an incumbent requires two years of service, theater loyalty of 75 or more, no more than a ten-point loyalty deficit and a ten-point advantage in combined loyalty and education. Unknown or untrained incumbents use a conservative education baseline of 60 in this comparison. These are gameplay thresholds. No promotion is predetermined.
+
+[Rule tests](test/governor-promotion.test.js) exercise term dates, stale or blocked transfers, a save round trip, military and financial constraints and the retained incumbent. The [browser scenario](tools/strongman-charter-smoke.mjs) sets up a one-year term after recruitment, selects that same person through the atlas and checks the saved central assignment and vacated post.
+
 ## Household investment, public office and wartime loyalty
 
 The Forgotten Realms §§3, 20, 21 and 37, The World of Kings §4 and March to the East §15. Unoccupied generated strongmen can invest quarterly rents in their own villages. A functioning settlement needs a two-month food reserve, production, security and public support. Rents range from zero to three per quarter and stop accumulating at a population-based reserve. Irrigation, walls, roads, markets and other works use normal village costs and construction time. Local food levies stop at low satisfaction or a full household store. The host does not pay the bill. A known chief's dated accounts appear in the host's atlas.
