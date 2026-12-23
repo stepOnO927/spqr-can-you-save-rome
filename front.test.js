@@ -454,3 +454,10 @@ ledger(s);const d=s.regions[0];s.armies.push({...a,id:'wing'});a.order={kind:'de
 s.front.routes[a.id]=[d.id];const ready=power(s,a,d);a.order.kind='hold';check(power(s,a,d)<ready);a.order.kind='defend';
 s.front.routes[a.id]=[];check(power(s,a,d)<ready);a.provisions=1;check(power(s,a,d)===ready);
 });
+
+test("A breakout can accelerate only when both columns can arrive together and the station is supplied",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.regions[0].owner=b.owner;s.regions.push({id:'narbo',owner:a.owner});a.region='narbo';s.armies.push({...a,id:'viii'});const orders=[];
+const go=()=>breakout(s,a.owner,(_,id,k)=>{orders.push(k);return {ok:true}},()=>false,()=>({owner:b.owner,estimate:4000}),(_,to,o)=>({ok:true,hostile:true,months:o?.pace==='forced'?1:2}));
+f.food=11;go();check(!orders.length);f.food=32;go();check(orders.join()==='forced,forced');a.fatigue=55;go();check(orders.slice(-2).join()==='attack,attack')
+});
