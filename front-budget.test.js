@@ -109,3 +109,19 @@ function testCohort(orders){
  if(n!==1||a.trainingMonth!==-584)throw Error('missing reinforcement');
 }
 test('the Narbo reserve requests a full cohort unless already committed',()=>testCohort(theatreOrders));
+
+import {issueMilitaryOrder} from './engine.js?v=world-main-merge-1';
+test('Narbo regular cohort pays full costs only once and dilutes veteran experience',()=>{
+ const s=newGame('caesar'),f=s.factions.caesar,a=s.armies.find(x=>x.id==='xiii');
+ s.regions.find(x=>x.id==='cisalpine').owner='senate';
+ Object.assign(a,{region:'narbo',men:2800,morale:75,experience:2,organization:80});
+ Object.assign(f,{treasury:80,food:40,manpower:2000});
+ const run=blocked=>theatreOrders(s,'caesar',issueMilitaryOrder,k=>blocked||k!==a.id);
+ run(true);
+ assert.equal(a.men,2800);
+ run(false);run(false);
+ assert.deepEqual([a.men,f.treasury,f.food,f.manpower],[3800,70,37,1000]);
+ assert.ok(a.experience<2);
+ s.month++;a.morale=30;run(false);
+ assert.equal(a.men,3800);
+});

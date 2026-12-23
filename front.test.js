@@ -354,6 +354,8 @@ f.food=30;a.organization=60;check(!regroupTarget(s,a.owner));a.organization=75;a
 
 test("A paid reserve order at Narbo respects allied commitments, morale and the monthly limit",()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+// With only 900 reserves the emergency draft is the only affordable cohort.
+f.manpower=900;
 ledger(s);a.region='narbo';a.men=2800;s.regions[0].owner=b.owner;s.regions.push({id:a.region,owner:a.owner});
 const issue=()=>{throw Error('unexpected march')};
 theatreOrders(s,a.owner,issue,()=>true);check(a.men===2800);
