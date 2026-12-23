@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:2,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
+export const balance={veteran:1.99,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -664,7 +664,19 @@ export function envelop(s,owner,issue,blocked,scout,preview){
     const quick=preview(rush.id,'narbo',{pace:'forced'});
     if(!quick?.ok||!quick.hostile||quick.months!==Math.min(left.months,right.months))continue;
    }
-   for(const a of [east,west])if(issue(s,a.id,a===rush?'forced':'attack','narbo',owner).ok&&a.move)a.move.tactic='line';
+   const column=[east,west];
+   // Commit a fresh second echelon only when it can enter on time,
+   // leaving the remaining formation to protect the pass.
+   const support=wings.filter(a=>a!==east&&a.region===east.region&&a.morale>=65);
+   if(support.length>=2){
+    const reinforcement=support.find(a=>{
+     const eta=preview(a.id,'narbo');
+     return eta?.ok&&eta.hostile&&eta.months===Math.min(left.months,right.months);
+    });
+    if(reinforcement)column.push(reinforcement);
+   }
+   const tactic=column.every(a=>a.morale>=65&&(a.organization??85)>=65)?'charge':'line';
+   for(const a of column)if(issue(s,a.id,a===rush?'forced':'attack','narbo',owner).ok&&a.move)a.move.tactic=tactic;
    return;
   }
  }
@@ -705,6 +717,12 @@ export function theatreOrders(s,owner,issue,blocked){
  }
  const spear=corps.find(a=>a.id==='xiii');
  if(!available(spear))return;
+ const rear=corps.find(a=>a.id==='viii');
+ if(spear.region==='cisalpine'&&spear.men<3600&&available(rear)&&rear.region==='narbo'&&rear.men<3600&&f.food>=18){
+  // Don't let weak cadres get separated north and south of the pass.
+  // The veteran column withdraws while the paid home watch buys time.
+  if(issue(s,spear.id,'retreat','narbo',owner).ok)return;
+ }
  // Rebuild the northern column before trying another crossing. Rally and
  // replacement are separate paid orders, never a free morale reset.
  if(spear.region==='cisalpine'&&(spear.men<5000||spear.morale<60)&&f.food>=10&&f.treasury>=15){

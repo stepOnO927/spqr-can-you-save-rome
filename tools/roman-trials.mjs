@@ -142,6 +142,7 @@ if(process.env.TRACE||group.startsWith('tune-')){
  diplomacy(t,'caesar','egypt','war');
  for(let i=1;i<=96&&!t.defeat;i++){
   tick(t);
+  if(i<=24)console.log('ALPINE',i,t.factions.senate.food,t.armies.filter(a=>a.owner==='senate').map(a=>[a.id,a.region,a.move?.to,a.move?.tactic,a.morale,a.men].join('/')).join(' '));
   if(i%6===0||t.defeat)console.log('MULTI',i,t.defeat||false,t.factions.caesar.treasury,t.armies.filter(a=>sides.includes(a.owner)).map(a=>[a.id,a.region,a.men,a.move?.to||a.order?.kind].join('/')).join(' '));
  }
 }

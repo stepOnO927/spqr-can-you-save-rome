@@ -46,6 +46,7 @@ async function service(order){
  await el('.front-service[open]').waitFor();
  if(month===0)await snap('service');
  await click('.front-service details[data-levies] > summary');
+ await el('.front-service details[data-levies][open][data-ready]').waitFor({state:'visible'});
  front=await page.locator('[data-reported]').evaluateAll(nodes=>nodes.map(b=>b.dataset.reported));
  home=await page.locator('[data-cmd^="levy-"]').evaluateAll(nodes=>nodes.map(b=>b.dataset.cmd.slice(5)));
  const budget=async()=>el('[data-cash]').evaluate(p=>[Number(p.dataset.cash),Number(p.dataset.granary)]);

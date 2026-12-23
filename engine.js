@@ -490,13 +490,12 @@ export function levyForecast(s,regionId,owner=s.player){
  if(f.food<6)return {reason:'food'};
  if(f.manpower<3000)return {reason:'manpower'};
  if(!(s.markets?.regions?.[regionId]?.goods?.weapons?.stock>=1))return {reason:'weapons'};
- // Same ledger and loyalty loss as recruit(). No live orders or random
- // calls in this forecast. Keep the projection local to the current station.
- const province={...r,loyalty:Math.max(0,r.loyalty-3)};
- const unit={owner,id:'levy'+s.nextArmy,region:regionId,musterRegion:regionId,men:3000,experience:0,skill:1,morale:58};
- const after={...f,treasury:f.treasury-24,food:f.food-6,manpower:f.manpower-3000};
- const model={...s,regions:s.regions.map(x=>x===r?province:x),armies:[...s.armies,unit],factions:{...s.factions,[owner]:after}};
+ // A forecast may initialize nested government or market records.
+ // Run both operations on a detached state, including the RNG and logs.
+ const model=structuredClone(s);
+ if(!recruit(model,regionId,owner))return {reason:'control'};
  if(imperiumOn(model)&&front.civil(model,'caesar','senate'))front.ledger(model);
+ const after=model.factions[owner];
  const delta=forecastEconomy(model,owner);
  return {gold:after.treasury+delta.treasury,food:after.food+delta.food};
 }

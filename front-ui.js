@@ -49,6 +49,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    dictator:['任命独裁官','Dictatorship','✧'],end:['战局落定','Campaign outcome','◆']
   };
   function draw(note=''){
+   const expanded=box.querySelector('[data-levies]')?.open;
    const w=s.front;
    troops=s.armies.filter(a=>a.owner===id&&a.men>0);
    const budget=accounts(s,id,places),vote=convention(s,id);
@@ -83,16 +84,16 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     ${accounts(s,id,places).inKind?'<p>'+say('军饷以粮折付，每节省1金消耗3粮。预计下月节省 ','Pay in grain at 3 food per gold. Forecast savings ')+accounts(s,id,places).inKind+'</p>':''}
     ${f.treasury<0?'<p>'+say('欠饷月数 ','Arrears in months ')+(w?.wages?.[id]?.months||0)+say(' · 累计逃兵 ',' · Total deserters ')+(w?.wages?.[id]?.left||0)+say('，第四个月起稳定低于40且士气低于50将出现逃兵。',' · Desertion from month 4 when stability <40 and morale <50.')+'</p>':''}
     ${w?.bonds?.[id]?say('战债尚欠 ','War debt ')+w.bonds[id].due+say(' · 每月偿还3，违约稳定−1',' · 3 per month, arrears −1 stability'):cmd('bonds',say('发行战债 +30 · 偿还36 合法性−3','Issue bonds +30 · repay 36, −3 legitimacy'))}
-    <details data-levies><summary>${say('征召与战区情报','Levies and reports')}</summary>
+    <details data-levies ${expanded?'open data-ready':''}><summary>${say('征召与战区情报','Levies and reports')}</summary>
     <p>${say('征召三千人 · 金24 粮6 兵器1 忠诚−3','Raise 3000 · 24 gold 6 food 1 weapons −3 loyalty')}</p>
     <p>${say('忠诚达40且未被占领或围困的本乡可供3000人轮值。出征恢复全额开支。若预计缺粮，未受围的驻军每月可紧急购买一批本地现粮，保留至少8金。家乡失陷后在忠诚达55的未占领友城休整两月可改籍。','Before starvation, an unbesieged station buys one local grain lot if 8 gold will remain. Displaced levies register after two months at a friendly, unoccupied station with 55 loyalty. Up to 3,000 recruits can serve locally in their unoccupied home district at 40 loyalty. March or siege restores full upkeep.')}</p>
     <p>${say('下月预计余额 · 按原地驻防，不含战损与事件','Next month · if stationed here, before battles and events')}</p>
-    ${places.map(r=>{
+    ${expanded?places.map(r=>{
       const q=levyForecast(s,r.id),short={gold:say('缺金','Need gold'),food:say('缺粮','Need food'),manpower:say('缺兵源','Need reserves'),weapons:say('缺兵器','Need weapons')};
       const risk=q.gold<0||q.food<0;
       const detail=q.reason?short[q.reason]||'—':(risk?'⚠ ':'')+say('金 ','Gold ')+q.gold+say(' 粮 ',' Food ')+q.food;
       return '<button style="margin:3px;padding:6px 9px;white-space:normal" data-cmd="levy-'+esc(r.id)+'" '+(q.reason?'disabled':'data-after-gold="'+q.gold+'" data-after-food="'+q.food+'"')+'>'+name(r.id)+'<br>'+detail+'</button>';
-    }).join('')}
+    }).join(''):''}
     <p>${say('敌方控制报告，可能已过时','Reported enemy control, possibly outdated')}</p>
     ${s.regions.filter(r=>known(r.id)===(id==='caesar'?'senate':'caesar')&&r.owner!==id).map(r=>'<span data-reported="'+esc(r.id)+'">'+name(r.id)+'</span>').join(' · ')}</details>
     <div role="status" style="color:#ffd58e">${note}</div>
@@ -126,6 +127,11 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
      ${review.events.map(d=>`<div style="border-left:3px solid #b68b49;padding-left:10px;margin-top:6px"><b style="color:#e6b96a">${legends[d.type][2]} ${legends[d.type][z?0:1]}</b> · ${d.year}/${d.month} ${d.place?name(d.place):''}</div>`).join('')}
      ${review.leaders.map(c=>'<div>'+esc(c.name?.[z?1:0]||'—')+' · '+c.wins+say(' 胜 ',' W ')+c.losses+say(' 败',' L')+'</div>').join('')}
      ${(s.experience?.decisions||[]).map(d=>'<div>'+d.year+'/'+d.month+' · '+esc(d.action)+' '+esc(d.detail)+'</div>').join('')}</details>`:''}`;
+   const levies=box.querySelector('[data-levies]');
+   if(levies&&!expanded)levies.ontoggle=()=>{
+    if(!levies.open||!box.contains(levies))return;
+    const y=box.scrollTop;draw(note);box.scrollTop=y;
+   };
    box.querySelector('[data-close]').onclick=()=>box.close();
    const pick=box.querySelector('select');
    if(pick)pick.onchange=()=>{unit=pick.value;draw()};

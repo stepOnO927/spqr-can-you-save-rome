@@ -279,3 +279,8 @@ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,moral
 ledger(s);a.men=2050;s.armies.push({...a,id:'viii'});f.manpower=3400;const calls=[];const recruit=(_,id)=>{calls.push(id);return true};
 check(!remobilize(s,a.owner,recruit,()=>true));check(remobilize(s,a.owner,recruit,()=>false));check(!remobilize(s,a.owner,recruit,()=>false));check(calls.join()==='cisalpine')
 });
+
+test("Two depleted commands may regroup at Narbo before their route is cut",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.men=2300;s.regions.push({id:'narbo',owner:a.owner});const west={...a,region:'narbo',id:'viii'};s.armies.push(west);const orders=[];const go=k=>theatreOrders(s,a.owner,(_,id,kind,to)=>{orders.push([id,kind,to]);return {ok:true}},id=>id===k);go(west.id);check(orders[0][1]==='reinforce');go('');check(orders[1].join()==='xiii,retreat,narbo')
+});
