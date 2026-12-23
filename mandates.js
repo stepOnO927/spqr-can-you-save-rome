@@ -1,3 +1,4 @@
+import {balance} from './front.js';
 // Roman field council. Only player actions spend resources. No enemy orders are read.
 const now=s=>12*s.year+s.month;
 export const roman=s=>['caesar','senate'].includes(s.player)&&!s.localCampaign&&s.scenario!=='revolution';
@@ -286,7 +287,7 @@ export function risk(s,units,q,dest,tactic,read,flank,fort,sightings,z){
  const terrain=({urban:1.25,hills:1.2,forest:1.12,desert:1.06})[dest.terrain]||1;
  const wall=fort&&!fort.stale?fort.band[1]:0;
  const counter=!flank&&read===tactic;
- const readiness=s.front?units.reduce((v,a)=>v+a.men*((a.organization??85)/500+.83)*(a.owner==='caesar'&&a.experience>=2?1.48:1)*(1-Math.min(.16,(a.fatigue||0)/600)),0)/q.men:1;
+ const readiness=s.front?units.reduce((v,a)=>v+a.men*((a.organization??85)/500+.83)*(a.owner==='caesar'&&a.experience>=2?balance.veteran:1)*(1-Math.min(.16,(a.fatigue||0)/600)),0)/q.men:1;
  const power=readiness*q.men*factor*(flank?1.12:counter?.9:1)*food*(.65+morale/200);
  const resistance=terrain*(1+.12*wall);
  const parity=Math.max(1,Math.round(power/resistance));

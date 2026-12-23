@@ -1,3 +1,15 @@
+// Shared rules are read by the engine and its UI forecast. The calibration
+// tool runs a fresh Node process for each setting with paired campaign seeds.
+export const balance={veteran:1.48,shipping:1,clemency:18};
+const italy=new Set(['italiaN','picenum','roma','italiaS']);
+const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
+export function occupation(s,r){
+ if(!s.front||!civil(s,'caesar','senate')||r.owner!=='caesar'||!italy.has(r.id))return;
+ const f=s.factions.caesar;
+ if(s.front.noAmnesty||f.legitimacy<35||f.food<10||time(s)-(r.lastAmnesty??-Infinity)<24)return;
+ f.food-=4;f.legitimacy-=2;r.lastAmnesty=time(s);
+ r.loyalty=cap(r.loyalty+balance.clemency);
+}
 // Per-campaign field service. A casualty is debited by resolveBattle only.
 const roman=id=>id==='caesar'||id==='senate';
 const time=s=>s.year*12+s.month;
@@ -31,6 +43,10 @@ export function fieldAction(s,id,kind,owner=s.player){
  const home=a&&!a.move&&!a.siege&&!a.reorg&&site(s,a.region)?.owner===owner;
  const own=w.captives.find(p=>p.owner===owner),other=w.captives.find(p=>p.captor===owner);
  const market=a&&s.markets?.regions?.[a.region]?.goods?.grain;
+ if(kind==='amnestyPolicy'&&owner==='caesar'){w.noAmnesty=!w.noAmnesty;return true}
+ if(kind==='payPolicy'){
+  const policy=w.inKind??={};policy[owner]=!policy[owner];return true;
+ }
  if(kind==='grain'&&home&&market?.stock>=1&&market.price>0&&f.treasury>=market.price){
   market.stock--;market.consumed=(market.consumed||0)+1;
   f.treasury-=market.price;f.food+=4;
@@ -170,7 +186,7 @@ export function power(s,u,r){
  if(!s.front||!roman(u.owner)||!civil(s,'caesar','senate'))return 1;
  const local=s.front.routes[u.id];
  const quality=(u.organization??85)/500+.83;
- const veteran=u.owner==='caesar'&&u.experience>=2?1.48:1;
+ const veteran=u.owner==='caesar'&&u.experience>=2?balance.veteran:1;
  const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
  const width=['hills','forest'].includes(r.terrain)?6000:12000;
  return veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
@@ -258,13 +274,15 @@ export function accounts(s,id,owned){
  const veterans=corps.filter(a=>a.experience>=2).reduce((n,a)=>n+a.men,0);
  const distance=corps.reduce((n,a)=>n+Math.max(0,(s.front.routes[a.id]?.length||0)-2),0);
  const administration=owned.reduce((n,r)=>n+(r.administrativeStatus==='occupied'?1:r.loyalty<55?.75:.35),0);
+ const fleets=owned.filter(r=>overseas.has(r.id)&&r.depot!==id).length;
+ const shipping=owned.some(r=>italy.has(r.id)||r.id==='cisalpine')?Math.round(fleets*balance.shipping):0;
  const local=owned.reduce((n,r)=>n+(r.loyalty>=65&&r.food>=4&&corps.some(a=>a.region===r.id&&!a.move)?1:0),0);
  // Pay part of wages in kind from the previous month's surplus. Keep
  // a 40-unit safety stock, with a hard ceiling of half of base payroll.
  const payroll=corps.reduce((n,a)=>n+a.men,0)/1100;
- const inKind=s.factions[id].treasury<35?Math.min(Math.floor(payroll/2),Math.max(0,Math.floor((s.factions[id].food-40)/3))):0;
- return {food:Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-inKind*3,
- pay:Math.round(administration+distance/2)-Math.floor(veterans/3600)-inKind,inKind};
+ const inKind=s.front.inKind?.[id]&&s.factions[id].treasury<35?Math.min(Math.floor(payroll/2),Math.max(0,Math.floor((s.factions[id].food-40)/3))):0;
+ return {food:Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-Math.floor(shipping/2)-inKind*3,
+ shipping,pay:shipping+Math.round(administration+distance/2)-Math.floor(veterans/3600)-inKind,inKind};
 }
 export function allegiance(s,transfer,adjacent,log){
  if(!s.front||!civil(s,'caesar','senate'))return;
@@ -395,6 +413,7 @@ export function campaignReview(s){
 export function theatreOrders(s,owner,issue,blocked){
  if(!s.front||!roman(owner)||!civil(s,'caesar','senate'))return;
  const f=s.factions[owner],core=['italiaN','roma','italiaS'],ours=k=>site(s,k)?.owner===owner;
+ if(f.food>=95&&f.treasury<30&&!s.front.inKind?.[owner]||f.food<70&&s.front.inKind?.[owner])fieldAction(s,null,'payPolicy',owner);
  const corps=s.armies.filter(a=>a.owner===owner&&a.men>0);
  const available=a=>a&&!a.move&&!a.siege&&!a.reorg&&!blocked(a.id)&&ours(a.region);
  if(owner==='senate'){

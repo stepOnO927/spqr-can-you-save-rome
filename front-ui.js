@@ -1,4 +1,4 @@
-import {accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
+import {balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
 import {recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
@@ -57,6 +57,9 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     <button style="float:right" data-close>× ${say('关闭','Close')}</button>
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
     <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
+    ${accounts(s,id,places).shipping?say('跨海行政及运输费 · 每月金 ','Overseas administration and freight · gold per month ')+accounts(s,id,places).shipping+'<br>':''}
+    ${id==='caesar'?cmd('amnestyPolicy',(w?.noAmnesty?'○ ':'✓ ')+say('意大利宽赦 · 占领时粮−4 合法性−2 忠诚+'+balance.clemency,'Italian clemency · −4 food −2 legitimacy +'+balance.clemency+' loyalty on capture')):''}
+    ${cmd('payPolicy',w?.inKind?.[id]?say('恢复现金军饷','Cash payroll'):say('允许折粮付饷 · 保留40粮','Allow pay in grain · reserve 40 food'))}
     ${accounts(s,id,places).inKind?'<p>'+say('军饷以粮折付，每节省1金消耗3粮。预计下月节省 ','Pay in grain at 3 food per gold. Forecast savings ')+accounts(s,id,places).inKind+'</p>':''}
     ${f.treasury<0?'<p>'+say('欠饷月数 ','Arrears in months ')+(w?.wages?.[id]?.months||0)+say(' · 累计逃兵 ',' · Total deserters ')+(w?.wages?.[id]?.left||0)+say('，第四个月起稳定低于40且士气低于50将出现逃兵。',' · Desertion from month 4 when stability <40 and morale <50.')+'</p>':''}
     ${w?.bonds?.[id]?say('战债尚欠 ','War debt ')+w.bonds[id].due+say(' · 每月偿还3，违约稳定−1',' · 3 per month, arrears −1 stability'):cmd('bonds',say('发行战债 +30 · 偿还36 合法性−3','Issue bonds +30 · repay 36, −3 legitimacy'))}

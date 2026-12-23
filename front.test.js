@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -61,7 +61,7 @@ ledger(s);a.morale=30;f.stability=30;f.treasury=-90;const g={price:3,stock:1,con
 
 test('wages in kind conserve the minimum food reserve',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
-ledger(s);const owned=s.regions.slice(0,1);f.treasury=0;f.food=70;const q=accounts(s,a.owner,owned);check(q.inKind===2&&q.food===-5&&q.pay===-3);check(f.food===70&&f.treasury===0)
+ledger(s);const owned=s.regions.slice(0,1);f.treasury=0;f.food=70;check(!accounts(s,a.owner,owned).inKind);check(fieldAction(s,null,"payPolicy"));const q=accounts(s,a.owner,owned);check(q.inKind===2&&q.food===-5&&q.pay===-3);check(f.food===70&&f.treasury===0)
 });
 
 test('grain levy uses men, timing and political capital',()=>{
@@ -72,4 +72,9 @@ ledger(s);f.stability=60;check(fieldAction(s,a.id,'levyGrain'));check(!fieldActi
 test('Roman background battles do not enable field service in Han campaigns',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 s.player='han';const side={};losses(s,a,400,false,b.owner,side);check(!s.front&&!side.casualties)
+});
+
+test('Italian amnesty window and depot savings',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);const r={owner:'caesar',id:'roma',loyalty:36};occupation(s,r);occupation(s,r);check(r.loyalty===54&&f.legitimacy===48&&f.food===36);const port={owner:'caesar',id:'epirus',loyalty:57};check(accounts(s,'caesar',[r,port]).shipping===1);port.depot='caesar';check(accounts(s,'caesar',[r,port]).shipping===0)
 });

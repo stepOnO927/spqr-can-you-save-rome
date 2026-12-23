@@ -1,9 +1,16 @@
 import {newGame,tick,upgradeSave,diplomacy} from '../engine.js?v=world-main-merge-1';
+import {balance} from '../front.js';
 import {appendFileSync,readFileSync,readdirSync} from 'node:fs';
 const sides=['caesar','senate'];
 const sum=a=>a.reduce((n,v)=>n+v,0);
 const men=(s,id)=>sum(s.armies.filter(a=>a.owner===id).map(a=>a.men));
 const [group,slot,count]=process.argv.slice(2);
+if(group.startsWith('tune-')){
+ const idx=+group.slice(5);
+ if(!Number.isInteger(idx)||idx<0||idx>7)throw Error('calibration settings');
+ Object.assign(balance,{shipping:idx&1?1.7:1,clemency:idx&2?32:18,veteran:idx&4?1.68:1.48});
+ console.log('RULES',group,JSON.stringify(balance));
+}
 function run(i){
  const player=sides[i%2],seed=4904901+Math.floor(i/2)*113;
  const s=newGame(player);s.seed=seed;
@@ -14,7 +21,7 @@ function run(i){
  }
  let prior=s.regions.find(r=>r.id==='roma').owner;
  const tracks=new Map(),r={group,i,seed,player,difficulty:s.difficulty,first:null,months:0,capital:0,loss:0,wipes:0,units:0,bankrupt:false,hunger:false,marches:0,reversals:0,idle:0,events:0,loaded:false};
- r.styles=s.doctrines;r.routeOptions=0;r.decisions=0;r.factionDebt={};r.samples=[];
+ r.rules={...balance};r.styles=s.doctrines;r.routeOptions=0;r.decisions=0;r.factionDebt={};r.samples=[];
  const horizon=group==='long'?480:241;
  let silence=0;
  try{

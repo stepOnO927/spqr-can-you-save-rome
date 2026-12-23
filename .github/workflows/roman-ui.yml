@@ -6,6 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
+  calibration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/roman-trials.mjs tune-${{ matrix.variant }} 0 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calibration-${{ matrix.variant }}
+          path: '*.ndjson'
   diagnose:
     runs-on: ubuntu-latest
     steps:
@@ -13,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test front.test.js mandates.test.js
+      - run: node --test front.test.js mandates.test.js front-budget.test.js
       - run: TRACE=1 node tools/roman-trials.mjs standard 0 100
       - uses: actions/upload-artifact@v4
         if: always()

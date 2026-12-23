@@ -296,7 +296,7 @@ export function previewMarch(s,armyId,destination,{unauthorized=false,pace='norm
   if(link.sea&&faction.treasury<seaCost)return {ok:false,reason:'transport'};
   const frontierCost=link.frontier?{food:8,treasury:6}:{food:0,treasury:0};
   if(link.frontier&&faction.food<frontierCost.food)return {ok:false,reason:'supply'};
-  if(faction.treasury<frontierCost.treasury)return {ok:false,reason:'transport'};
+  if(frontierCost.treasury>0&&faction.treasury<frontierCost.treasury)return {ok:false,reason:'transport'};
   const routeWorks=buildingModifiers(region(s,a.region)).march||0,doctrine=activeModifiers(s,a.owner).march||0;
   const supplyStatus=a.expeditionSupply?.year===s.year&&a.expeditionSupply?.month===s.month?a.expeditionSupply.status:armyExpeditionSupply(s,a).status;
   const supplyDelay=supplyStatus==='cut_off'?2:supplyStatus==='partial'?1:0;
@@ -314,7 +314,7 @@ export function previewRoute(s,armyId,waypoints,{priority='balanced',pace='norma
  for(const stop of stops){if(stop===at)continue;const path=findMarchPath(s,a,at,stop,{priority,pace,canEnter:id=>{const reported=reportedControl(s,a.owner,id)?.owner,access=militaryAccessStatus(s,a.owner,id,reported??null);return access.allowed?true:'peace'},estimateOptions:(from,edge)=>({roadBonus:buildingModifiers(region(s,from)).march||0,doctrine:activeModifiers(s,a.owner).march||0,formation:formationMarchDelta(s,a,edge,region(s,edge.to)?.terrain)})});if(!path.ok)return {...path,invalidFrom:at,invalidTo:stop};segments.push(...path.segments);at=stop}
  if(!segments.length)return {ok:false,reason:'no_route'};
  const cost=segments.filter(e=>e.sea).length*seaCost,frontierCost={treasury:segments.filter(e=>e.frontier).length*6,food:segments.filter(e=>e.frontier).length*8};
- if(s.factions[a.owner]?.treasury<cost+frontierCost.treasury)return {ok:false,reason:'transport'};
+ if(cost+frontierCost.treasury>0&&s.factions[a.owner]?.treasury<cost+frontierCost.treasury)return {ok:false,reason:'transport'};
  if(frontierCost.food&&s.factions[a.owner]?.food<frontierCost.food)return {ok:false,reason:'supply'};
  return {ok:true,army:armyId,start,destination:at,segments,nodes:[start,...segments.map(e=>e.to)],km:segments.reduce((n,e)=>n+e.km,0),months:segments.reduce((n,e)=>n+e.months,0),provisionCost:segments.reduce((n,e)=>n+e.food,0),risk:Math.min(1,segments.reduce((n,e)=>n+e.risk,0)),seaCost:cost,frontierCost,priority,pace,waypoints:stops};
 }
@@ -942,7 +942,7 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
           const works=approachWorks;
           for(const a of attackers)startSiege(s,a,target,works);
           report.siegeMonths=attacker.siege.remaining;
-        }else{front.takeStores(s,target,transferTerritory(s,target.id,attacker.owner).previous,log);target.loyalty=38}
+        }else{front.takeStores(s,target,transferTerritory(s,target.id,attacker.owner).previous,log);target.loyalty=38;front.occupation(s,target)}
       }
     }
   }else{
@@ -1031,7 +1031,7 @@ function arrive(s,a,arrivals=[a]){
   a.region=target.id;a.move=null;a.order=null;
   if(target.owner!==a.owner&&isWar(s,a.owner,target.owner)){
     if(target.fort>0||front.militia(s,a,target))startSiege(s,a,target,siegeWorks);
-    else {const witnessed=a.owner===s.player||target.owner===s.player;front.takeStores(s,target,transferTerritory(s,target.id,a.owner).previous,log);target.loyalty=38;if(witnessed)log(s,`${FACTIONS[a.owner].short[0]} occupied ${target.name[0]}.`,`${FACTIONS[a.owner].short[1]}占领了${target.name[1]}。`)}
+    else {const witnessed=a.owner===s.player||target.owner===s.player;front.takeStores(s,target,transferTerritory(s,target.id,a.owner).previous,log);target.loyalty=38;front.occupation(s,target);if(witnessed)log(s,`${FACTIONS[a.owner].short[0]} occupied ${target.name[0]}.`,`${FACTIONS[a.owner].short[1]}占领了${target.name[1]}。`)}
   }
   if(!a.siege&&journey&&!journey.cancelAfterLeg){
     if(journey.pendingRoute){const requested=journey.pendingRoute;const result=issueRouteOrder(s,a.id,requested.waypoints,requested);if(!result.ok&&a.owner===s.player)log(s,`${a.name[0]} halted: its revised route is unavailable.`,`${a.name[1]}停止行军：修订路线目前不可通行。`)}
@@ -1610,7 +1610,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
     if(!isWar(s,a.owner,r.owner)){for(const b of group)b.siege=null;continue}
     const left=a.siege.remaining-1;
     for(const b of group)b.siege=left>0?{...b.siege,remaining:left}:null;
-    if(left<=0){const witnessed=a.owner===s.player||r.owner===s.player;front.takeStores(s,r,transferTerritory(s,r.id,a.owner).previous,log);r.loyalty=36;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}
+    if(left<=0){const witnessed=a.owner===s.player||r.owner===s.player;front.takeStores(s,r,transferTerritory(s,r.id,a.owner).previous,log);r.loyalty=36;front.occupation(s,r);if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}
   }
   if(war)front.allegiance(s,transferTerritory,adjacent,log);
   advanceTerritories(s);
