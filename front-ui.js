@@ -74,6 +74,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
       ${vote.open?cmd('petition',say('争取一席 · ','Sponsor one seat · ')+({cash:say('3金','3 gold'),grain:say('4粮','4 food'),service:say('300兵源','300 reserves')})[vote.cost]):''}
       <small>${say('每季一席，须驻有至少1800人且士气达40的军团。集齐14席后维持条件6个月可赢得统帅权，双方停战保留属地。中断表决损失两席。','Each quarter station a legion of 1,800+ with 40 morale in Italy. Maintain 14 seats for six months to win command and conclude a truce. Interruption costs two seats.')}</small>
     </section>`:''}
+    ${budget.external?'<p>'+say('对外战线信使与运输 · 每月金 −','External couriers and supply · monthly gold −')+(2*budget.external)+say(' 粮 −',' food −')+budget.external+'</p>':''}
     ${budget.watch?.men?'<p>'+say('驻乡轮值 ','Local rotation ')+budget.watch.men+say(' · 轮休屯田 ',' · rotation detail ')+budget.watch.detail+say(' 人 · 每月节省金 ',' · monthly gold saved ')+budget.watch.pay+say('、粮 ',' and food ')+budget.watch.food+say(' · 新增兵源减少 ',' · fewer replacements ')+budget.watch.labour+'</p>':''}
     ${budget.held||budget.issued||places.some(r=>r.fieldStock)?`<details><summary>${say('地方粮仓 · 留存','Stores · retaining')} ${budget.held||0} · ${say('调出','issuing')} ${budget.issued||0}</summary>
      ${say('海外未设仓库的产区每月留粮至多2，最多36。驻军每月可取4，前进仓库可外运2。围城中暂停调出。','Overseas districts retain up to 2 per month (limit 36). Station troops to draw 4 or build a depot to ship 2. Siege stops release.')}<br>

@@ -5,7 +5,7 @@ import {join as joinLiving,principal,eligible as livingCampaign} from './living.
 import {mountLiving} from './living-ui.js';
 import {join} from './living.js';
 import {mountEstates} from './estates-ui.js';
-import {convention as romanAssembly} from './front.js';
+import {recentSetback,convention as romanAssembly} from './front.js';
 import {hanCamera,hanSeat} from './han-front.js';
 import {titleScreen,mountCourts,serviceRecord,honours} from './forum.js?v=dusk2';
 import {fieldControls,organize,battleReview,lastBattleButton} from './field-ui.js';
@@ -365,6 +365,7 @@ function marchDock(a,destinations,read=null,forecast=null){
  const allied=q?.ok&&ownArmies().find(b=>b.region!==a.region&&b.move?.to===destination&&!b.move.paused);
  const flank=allied&&column.some(id=>previewMarch(state,id,destination,{pace:fieldPace}).months===allied.move.remaining);
  const assembly=state.front&&['caesar','senate'].includes(state.player)&&romanAssembly(state,state.player);
+ const defeats=destination&&recentSetback(state,state.player,destination);
  const leaving=assembly?.active&&assembly.held&&!romanAssembly(state,state.player,column).army;
  return `<section class="field-orders">
  <div><b>${esc(n(region(state,a.region).name))}</b> → <strong>${fmt(men)}</strong> · ${z?'留守':'Stay'} ${fmt(total-men)}
@@ -379,6 +380,7 @@ function marchDock(a,destinations,read=null,forecast=null){
  ${q?.ok&&forecast?forecast(here.filter(b=>column.includes(b.id)),q,read,flank):''}
  ${read?`<div class="station">${z?'敌方已熟悉你的':'Enemy expects '}${read==='charge'?(z?'强攻':'a charge'):(z?'盾阵':'shields')} · ${z?'换阵或夹击可破':'Switch or flank'}</div>`:''}
  ${allied?`<div class="station">${esc(n(allied.name))} · ${allied.move.remaining}${z?'月':' mo'} · ${flank?(z?'预计夹击 +12% · 混合战术按稳步推进':'Flank +12% · mixed tactics hold line'):(z?'错峰抵达，无法夹击':'Staggered arrival · no flank')}</div>`:''}
+ ${defeats?`<strong data-setback>${z?'近半年在此进攻失利 '+defeats+' 次。可先整编，或从另一条路夹击。':defeats+' recent failed attacks here. Regroup or approach from two roads.'}</strong>`:''}
  ${leaving?`<strong data-vote-risk>${z?'⚠ 会中断议会资格。意大利须留一支至少 1,800 人、士气 40 的驻军。':'⚠ Assembly at risk. Keep one Italian garrison of 1,800 at 40 morale.'} (${assembly.votes})</strong>`:''}
  ${! (total-men)?`<strong>${z?'⚠ 无留守部队':'⚠ No troops left behind'}</strong>`:''}
  ${here.some(b=>column.includes(b.id)&&['active','paused'].includes(b.expedition?.status))?`<strong>${z?'⚠ 将取消原远征令':'⚠ Replaces expedition orders'}</strong>`:''}</section>`;

@@ -48,6 +48,8 @@ function run(i){
    tick(s,{autoplayPlayer:true});r.months=t;
    if((process.env.TRACE&&i===0&&t<60)||(group==='reverse'&&i<=1&&t<=24))console.log(group==='reverse'?'RETREAT'+i:'FRONT',t,sides.map(id=>[id,s.factions[id].treasury,s.factions[id].food,s.regions.filter(r=>r.owner===id).length].join('/')).join(' '),s.armies.filter(a=>sides.includes(a.owner)).map(a=>[a.id,a.region,a.men,a.morale,a.move?.to||a.order?.kind||'idle'].join('/')).join(' '));
    const owner=s.regions.find(p=>p.id==='roma').owner;
+   if(!r.peaceStart&&!isWar(s,'caesar','senate'))r.peaceStart=[t,owner,s.front?.chamber?.caesar||0,s.front?.chamber?.senate||0,
+    (s.inquiries||[]).find(x=>x.subject==='peace'&&sides.includes(x.target)&&sides.includes(x.actor))?.actor||'other'];
    if(prior!==owner){r.capital++;prior=owner}
    let active=false;
    const event=s.front?.politics?.[player]?.next!==beforeEvents&&beforeEvents!=null;
@@ -176,6 +178,12 @@ if(group==='report'){
    return se?[m,Math.max(0,m-1.96*se),Math.min(1,m+1.96*se)]:null;
   };
   const complete=a.filter(x=>x.winner!=='open').map(x=>x.months).sort((a,b)=>a-b);
+  const stateAtPeace={};
+  for(const x of a.filter(r=>r.winner==='peace'&&r.peaceStart)){
+   const [,capital,c,v,sender]=x.peaceStart;
+   const key=[capital,sender,c+v>=2?'contest':'opening'].join('/');
+   stateAtPeace[key]=(stateAtPeace[key]||0)+1;
+  }
   const routes={};
   for(const x of a)for(const [key,count] of Object.entries(x.counters||{}))routes[key]=(routes[key]||0)+count;
   const breakdown=Object.fromEntries(sides.map(id=>{
@@ -184,7 +192,7 @@ if(group==='report'){
    return [id,{wins:subset.filter(x=>x.winner===id).length,n:subset.length,drafted:drafts.length,
     debtAfterFirst:drafts.filter(x=>x.factionDebt[id]>x.recruits[id][0][0]).length}];
   }));
-  console.log('BALANCE',JSON.stringify({g,n,breakdown,frequentReturns:Object.entries(routes).sort((x,y)=>y[1]-x[1]).slice(0,6),
+  console.log('BALANCE',JSON.stringify({g,n,stateAtPeace,breakdown,frequentReturns:Object.entries(routes).sort((x,y)=>y[1]-x[1]).slice(0,6),
    quietChoices:Math.max(...a.map(x=>x.quietChoices||0)),petitionsPerYear:12*total('petitions')/total('months'),checkpoints:sum(a.map(x=>x.checkpoints?.length||0)),mandates:Object.fromEntries(sides.map(id=>[id,a.filter(x=>x.mandate===id).length])),seeds:bySeed.size,paired95:{caesar:paired95(x=>x.winner==='caesar'),senate:paired95(x=>x.winner==='senate'),early:paired95(x=>x.winner!=='open'&&x.months<=12),playerWin:paired95(x=>x.winner===x.player)},unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
  }
 }else{

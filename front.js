@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.99,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -86,7 +86,7 @@ export function peaceInterest(s,id,other){
  const q=convention(s,id);
  const own=s.regions.filter(r=>r.owner===id);
  const f=s.factions[id];
- if(q.votes>=6&&q.votes>=q.opposition&&f.stability>=25&&s.armies.some(a=>a.owner===id&&a.men>=1800))return 'contest';
+ if((q.votes>=6||q.held&&q.votes>=3&&f.food>=25&&f.treasury>=40)&&q.votes>=q.opposition&&f.stability>=25&&s.armies.some(a=>a.owner===id&&a.men>=1800))return 'contest';
  const gains=own.filter(r=>r.administrativeStatus==='occupied'||Number.isInteger(r.lastChest)&&time(s)-r.lastChest<18);
  if(q.votes<6&&gains.length&&q.capital&&(f.treasury<40||f.food<25||gains.length>=2))return 'secure';
  return 'normal';
@@ -318,6 +318,16 @@ export function localCommand(s,a){
  if(!italy.has(a.region)&&a.region!=='cisalpine')return false;
  return !s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&!b.siege&&b.men>=3000&&(italy.has(b.region)||b.region==='cisalpine'));
 }
+export function recentSetback(s,owner,to){
+ const seen=(s.battles||[]).filter(b=>b.region===to&&time(s)>=time(b)&&time(s)-time(b)<=6&&
+  (b.attacker.owner===owner||b.defender.owner===owner));
+ let losses=0;
+ for(const b of seen){
+  if((b.attackerWins?b.attacker.owner:b.defender.owner)===owner)break;
+  if(b.attacker.owner===owner)losses++;
+ }
+ return losses;
+}
 export function backtrack(s,a,to){
  if(!s.front||!roman(a.owner)||!civil(s,'caesar','senate'))return false;
  const last=a.journeyHistory?.findLast(j=>j.kind==='departure');
@@ -337,6 +347,13 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(f.treasury<10&&f.stability>=50&&f.food>=10&&fieldAction(s,a.id,'bonds',a.owner))return true;
  const alone=!s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&b.men>0&&b.region===a.region);
  if(a.men<4500&&f.treasury<15&&f.food>=48&&f.stability>=35&&fieldAction(s,a.id,'levyGrain',a.owner))return true;
+ // Keep a port watch rather than moving the same army back and forth
+ // across the strait when neither station reports hostile access.
+ if(['africa','sicilia'].includes(here.id)&&a.owner==='senate'&&!threats.length&&alone&&f.treasury<35&&
+    s.armies.some(b=>b.owner===a.owner&&b!==a&&['roma','italiaN','italiaS'].includes(b.region)&&b.men>=3000)){
+  if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
+  return true;
+ }
  const pressure=threats.reduce((m,r)=>Math.max(m,estimate(r)),0);
  const vulnerable=pressure>0&&alone&&here.id===plan.base;
  const name=a.commander?.join(' ')||'';
@@ -497,6 +514,9 @@ export function accounts(s,id,owned,commit=false){
  const corps=s.armies.filter(a=>a.owner===id&&a.men>0);
  const veterans=corps.filter(a=>a.experience>=2).reduce((n,a)=>n+a.men,0);
  const distance=corps.reduce((n,a)=>n+Math.max(0,(s.front.routes[a.id]?.length||0)-2),0);
+ // Each additional independent enemy requires a separate courier and
+ // supply detail. Domestic rebels and duplicate war records do not count.
+ const external=new Set(s.wars.filter(w=>w.includes(id)).flatMap(w=>w.filter(k=>!roman(k)&&k!=='rebels'&&s.factions[k]))).size;
  const administration=owned.reduce((n,r)=>n+(r.administrativeStatus==='occupied'?1:r.loyalty<55?.75:.35),0);
  const fleets=owned.filter(r=>overseas.has(r.id)&&r.depot!==id).length;
  const shipping=fleets&&owned.some(r=>italy.has(r.id)||r.id==='cisalpine')?Math.max(2,Math.round(fleets*balance.shipping)):0;
@@ -507,8 +527,8 @@ export function accounts(s,id,owned,commit=false){
  const {held,issued}=stores(s,id,owned,commit),watch=quarters(s,id,owned);
  const saving=Math.min(Math.floor(veterans/3600),Math.floor(Math.max(0,payroll-watch.pay)));
  const inKind=s.front.inKind?.[id]&&s.factions[id].treasury<35?Math.min(Math.floor(payroll/2),Math.max(0,Math.floor(payroll-watch.pay-saving)),Math.max(0,Math.floor((s.factions[id].food-40)/3))):0;
- return {held,issued,watch,food:watch.food+issued-held+Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-Math.floor(shipping/2)-inKind*3,
- shipping,pay:shipping-watch.pay+Math.round(administration+distance/2)-saving-inKind,inKind};
+ return {held,issued,watch,external,food:watch.food+issued-held-external+Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-Math.floor(shipping/2)-inKind*3,
+ shipping,pay:shipping+2*external-watch.pay+Math.round(administration+distance/2)-saving-inKind,inKind};
 }
 export function allegiance(s,transfer,adjacent,log){
  if(!s.front||!civil(s,'caesar','senate'))return;
@@ -650,7 +670,7 @@ export function envelop(s,owner,issue,blocked,scout,preview){
  if(!s.front||owner!=='senate'||!civil(s,owner,'caesar')||s.factions[owner].food<18)return;
  const report=scout('narbo');
  if(report?.owner!=='caesar'||!(report.estimate>0))return;
- const wings=s.armies.filter(a=>westWing(s,a)&&!blocked(a.id));
+ const wings=s.armies.filter(a=>westWing(s,a)&&!blocked(a.id)).sort((a,b)=>b.men*b.morale-a.men*a.morale);
  for(const east of wings.filter(a=>a.region==='cisalpine')){
   const left=preview(east.id,'narbo');
   if(!left?.ok||!left.hostile)continue;
@@ -668,14 +688,15 @@ export function envelop(s,owner,issue,blocked,scout,preview){
    // Commit a fresh second echelon only when it can enter on time,
    // leaving the remaining formation to protect the pass.
    const support=wings.filter(a=>a!==east&&a.region===east.region&&a.morale>=65);
-   if(support.length>=2){
+   const relief=s.armies.some(a=>a.owner===owner&&a.move?.to===east.region&&!a.move.paused&&a.men>=2500);
+   if(support.length>=2||support.length&&relief){
     const reinforcement=support.find(a=>{
      const eta=preview(a.id,'narbo');
      return eta?.ok&&eta.hostile&&eta.months===Math.min(left.months,right.months);
     });
     if(reinforcement)column.push(reinforcement);
    }
-   const tactic=column.every(a=>a.morale>=65&&(a.organization??85)>=65)?'charge':'line';
+   const tactic=column.every(a=>a.morale>=65&&a.men>=4000)?'charge':'line';
    for(const a of column)if(issue(s,a.id,a===rush?'forced':'attack','narbo',owner).ok&&a.move)a.move.tactic=tactic;
    return;
   }
@@ -772,7 +793,8 @@ export function remobilize(s,id,recruit,blocked){
  // Two exhausted cadres do not constitute a full-strength field army.
  // A threatened home district may mobilize a citizen watch from its own
  // equipment and treasury, subject to the same district and hiring rules.
- const home=owned.find(r=>r.id===(id==='caesar'?'cisalpine':'roma'));
+ const refuge=id==='caesar'&&corps.some(a=>a.move?.intent==='retreat'&&a.move.to==='narbo');
+ const home=owned.find(r=>r.id===(id==='caesar'?(refuge?'narbo':'cisalpine'):'roma'));
  if(home&&home.loyalty>=55&&!blocked(home.id)&&corps.length&&corps.reduce((n,a)=>n+a.men,0)<7200&&
     f.food>=25&&f.treasury>=42&&f.manpower>=3000&&time(s)-(s.front.mobilized?.[id]??-Infinity)>=6&&
     !s.armies.some(a=>a.siege?.region===home.id||a.owner===id&&a.musterRegion===home.id&&a.men>0)&&

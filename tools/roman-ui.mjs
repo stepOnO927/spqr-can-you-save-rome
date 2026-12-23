@@ -32,7 +32,8 @@ async function snap(key){
 const entry=(...parts)=>{console.log('CAMPAIGN',month,...parts);appendFileSync('war-ui/chronicle.jsonl',JSON.stringify([month,...parts])+'\n')};
 const el=k=>page.locator(k).first(),exists=k=>el(k).isVisible(),click=k=>el(k).click();
 let front=[],home=[];
-const lastOrders=new Map();
+const lastOrders=new Map(),regroup=new Map();
+let mostRecent;
 const roads='gaul-narbo narbo-cisalpine narbo-hispaniaN hispaniaN-hispaniaS hispaniaS-africa africa-sicilia sicilia-italiaS italiaS-roma italiaS-epirus italiaS-illyricum epirus-illyricum epirus-achaia achaia-anatolia anatolia-syria roma-italiaN roma-picenum picenum-italiaN italiaN-cisalpine'.split(' ').map(x=>x.split('-'));
 function nextRoad(choices){
  const queue=[...new Set([...targets.filter(k=>front.includes(k)),...front])];
@@ -89,8 +90,8 @@ async function march(){
   if(n===0||n===5)await el('#march-pace').selectOption('forced');
   const choices=await page.locator('#march-destination option:enabled').evaluateAll(nodes=>nodes.map(o=>o.value).filter(Boolean));
   const last=lastOrders.get(id);
-  const forward=choices.filter(k=>!last||last.from!==k||month-last.month>4||front.includes(k));
-  const target=month<8&&!(n===4&&month>=3)?targets.find(k=>choices.includes(k)):nextRoad(forward)||forward.find(k=>!home.includes(k));
+  const forward=choices.filter(k=>(regroup.get(k)??-1)<=month&&(!last||last.from!==k||month-last.month>4||front.includes(k)));
+  const target=month<8&&!(n===4&&month>=3)?targets.find(k=>forward.includes(k)):nextRoad(forward)||forward.find(k=>!home.includes(k));
   if(target){
    // Each added unit changes capacity, sea costs and shared destinations.
    // Undo only the selection that makes this order unavailable.
@@ -115,7 +116,12 @@ async function march(){
    entry(id,target,await el('.field-orders').innerText());
    const origin=await el('.field-orders b').innerText();
    const names={'Cisalpine Gaul':'cisalpine','Northern Italy':'italiaN','Latium':'roma','Southern Italy':'italiaS','Picenum':'picenum','Hispania Citerior':'hispaniaN','Hispania Ulterior':'hispaniaS','Narbonensis':'narbo','Epirus':'epirus','Illyricum':'illyricum'};
-   await click('#confirm-column');lastOrders.set(id,{from:names[origin],month});return;
+   const departure=await el('.field-orders').innerText();
+   const sent=Number(departure.match(/→ ([\d,]+)/)?.[1]?.replaceAll(',',''));
+   if(actor==='caesar'&&home.includes('roma')&&(sent<4800||origin==='Latium'&&target!=='italiaN'&&!front.includes('roma')&&home.includes('italiaN'))){
+    entry('protect capital',id,target,sent);await click('#cancel-march');await click('[data-tab=military]');continue;
+   }
+   await click('#confirm-column');mostRecent={target,month};lastOrders.set(id,{from:names[origin],month});return;
   }
   await click('#cancel-march');await click('[data-tab=military]');
  }
@@ -145,6 +151,10 @@ try{
    last=await el('#review-battle').getAttribute('data-battle-id');
    await click('#review-battle');
    const battle=await el('.campaign-dialog[open]').innerText();
+   if(mostRecent&&month-mostRecent.month<=2&&battle.split('\n')[0].includes('Defeat')){
+    const names={italiaS:'Southern Italy',hispaniaN:'Hispania Citerior',roma:'Latium',italiaN:'Northern Italy',narbo:'Narbonensis',cisalpine:'Cisalpine Gaul',picenum:'Picenum'};
+    if(battle.startsWith(names[mostRecent.target]||'—')){regroup.set(mostRecent.target,month+7);entry('regroup',mostRecent.target)}
+   }
    entry('battle',battle);if(month<8||month%6===0)await snap('battle')
    await click('[data-dismiss]');
   }
