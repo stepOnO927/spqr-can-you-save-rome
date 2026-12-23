@@ -1520,12 +1520,14 @@ export function advanceMail(s, actions = {}) {
   // One distinct proposal per foreign court each year, bounded for long campaigns.
   const factions = Object.keys(s.factions).filter(id => id !== 'rebels' && s.regions.some(r => r.owner === id));
   if (s.month === 2) for (const sender of factions.filter(id=>id!==s.player)) {
+    // Leave funds for a court's planned expedition before routine outreach.
+    const reserve=actions.courtReserve?.(sender)||0;
     const senderKey='accord-sender:'+s.year+':'+sender;if(mail.generated[senderKey])continue;
     const candidates=knownDiplomaticTargets(s,sender,[...new Set(REGIONS.map(r=>r.owner))]).filter(id=>id!=='rebels'&&!atWar(s,sender,id)).sort((a,b)=>knownRelation(s,sender,b)-knownRelation(s,sender,a)||(a===s.player?-1:b===s.player?1:0));
     for(const target of candidates){
       const relation=knownRelation(s,sender,target);
       const types=relation>=35?['defensive','trade','military_access','non_aggression']:relation>=20?['trade','military_access','non_aggression']:['non_aggression'];
-      const type=types.find(t=>relation>=AGREEMENT_TYPES[t].threshold&&s.factions[sender].treasury>=2+AGREEMENT_TYPES[t].cost&&!recordedAgreement(s,sender,target,t));
+      const type=types.find(t=>relation>=AGREEMENT_TYPES[t].threshold&&s.factions[sender].treasury>=reserve+2+AGREEMENT_TYPES[t].cost&&!recordedAgreement(s,sender,target,t));
       if(type&&treatyLetter(s,sender,target,type).ok){mail.generated[`accord:${s.year}:${sender}:${target}`]=true;mail.generated[senderKey]=true;break}
     }
   }

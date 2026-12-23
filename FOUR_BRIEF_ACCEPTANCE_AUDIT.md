@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Southern Route communities and AI outposts
+
+The Forgotten Realms §§7–11 and March to the East §§22 and 31. Five candidate locations compete in two sparse regional draws within the existing difficulty bands. Historical seats remain distinct. The [Western Regions account](https://zh.wikisource.org/wiki/漢書/卷096上) provides regional context only. The additional rulers, names, populations, map points and forces are simulation choices.
+
+On hard and expert difficulty, a southern court can seek a neighboring community's invitation and negotiate military access with its host. An eligible guard retains at least 300 soldiers at home. The 1,250-person detachment shares personnel, provisions and command limits with its parent court. A winter closure prevents departure. Camp construction and shipments cost resources. The army can consume its own depot stock while the route is closed and withdraw when the commitment becomes too costly.
+
+In the [expert seed 314 replay](test/southern-post.test.js), Puli occupies the local tribe on turn 18. The tribe governs itself again by turn 36. Shache has an invitation on turn 38, receives the separate permit on turn 42, and pays for four rations on turn 45. The [atlas browser check](tools/ai-foothold-logistics-smoke.mjs) reloads at that point and advances November through February. The rule test also follows withdrawal and return on turn 55. This covers one neighboring pass. The eastern Roman multi-jurisdiction expedition needs separate evidence.
+
 ## Provincial service and promotion
 
 The Forgotten Realms §§21 and 37 and March to the East §15. A governor may transfer into a central assignment after twelve continuous months. Select a marked transfer in the faction's administrative panel. The confirmation names the theater losing its quarterly loyalty bonus and any officer being replaced. The five-treasury appointment checks the original appointment, eligibility, budget and application decision before releasing the post. Only a displaced incumbent receives a dismissal memory. The promoted character retains their identity, household and physical location. Older saves start the service clock when the undated post is first observed.

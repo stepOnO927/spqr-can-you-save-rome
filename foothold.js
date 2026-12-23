@@ -284,8 +284,18 @@ export function chooseAiFootholdShipment(state, actor) {
 export function resupplyAiAtFoothold(state, actor) {
   const choices = state.regions.flatMap(region => region.localEntities || []).flatMap(entity => {
     if (entity.foothold?.owner !== actor || entity.foothold.level < 1 || entity.foothold.stockFood < 2 || !hasLocalRight(state, entity, actor)) return [];
-    return state.armies.filter(army => army.owner === actor && army.region === entity.theater && !army.move && army.men > 0 && army.morale < 85)
-      .map(army => ({entity, army}));
+    const present = state.armies.filter(army => army.owner === actor && army.region === entity.theater && !army.move && army.men > 0);
+    if (!present.length) return [];
+    // Today's ration has already been consumed. Keep enough for the next
+    // three possible snow months before spending two on a morale boost.
+    const road = footholdSupplyRoute(state, entity.id, actor, {ignoreSnow:true})?.nodes;
+    if (road && road.length > 1) {
+      const closed = [1,2,3].filter(delay => road.some((id,i) => i &&
+        passClosed(convoyDate(state,delay).month, road[i-1], id))).length;
+      const ration = present.reduce((total,army) => total + Math.ceil(army.men / 5000), 0);
+      if (entity.foothold.stockFood < 2 + closed * ration) return [];
+    }
+    return present.filter(army => army.morale < 85).map(army => ({entity, army}));
   });
   choices.sort((a, b) => a.army.morale - b.army.morale || b.army.men - a.army.men || a.army.id.localeCompare(b.army.id));
   const chosen = choices[0];

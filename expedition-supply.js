@@ -29,6 +29,7 @@ export function transferFieldCommand(army, owner, {defection = false} = {}) {
       }
     }
   }
+  if (army.owner !== owner && army.expedition?.southernPost) delete army.expedition.southernPost;
   army.owner = owner;
 }
 
@@ -295,6 +296,11 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
   if (region.owner === army.owner && region.administrativeStatus === 'integrated' && localLoad <= capacity) return {status: 'full'};
   const depot = (region.localEntities || []).find(entity => entity.foothold?.owner === army.owner && entity.foothold.level >= 1 && entity.foothold.stockFood >= Math.max(1, Math.ceil(army.men / 5000)) && footholdSupplyRoute(state, entity.id, army.owner, {ignoreSnow: true}));
   const fieldRation = Math.max(1, Math.ceil(army.men / 5000));
+  // Use an expedition's own delivered objective stock before ordering
+  // another paid field convoy. Incoming supplies are not edible yet.
+  if (depot && !army.move && army.expedition?.localObjectiveId === depot.id &&
+      army.expedition.status === 'completed' && !army.landSupplyCargo?.stockFood)
+    return {status: 'depot', entityId: depot.id, food: fieldRation};
   if (connected.has(region.id)) {
     // A controlled theater within its own carrying capacity can feed its
     // garrison locally. A foreign passage treaty supplies no such food.

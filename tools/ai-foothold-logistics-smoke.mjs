@@ -333,6 +333,46 @@ try {
   assert.equal(supplied.expeditionSupply.status,'land_supply');
   assert.ok(!supplied.landSupplyCargo.shipments.some(c=>c.id===column.id));
   console.log('Parthia obtained separate Puli and Bactra permits. Cargo continued across the pass after an atlas reload and supplied Shache.');
+  // The first 45 turns use ordinary AI decisions, starting from a new
+  // campaign. No army, treasury, local consent or treaty is pre-positioned.
+  await page.evaluate(async()=>{
+    const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
+    const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+    const state=configureStartingDifficulty(newGame('senate',{eurasia:true,seed:314}),'expert',false,{localSeed:314});
+    for(let t=0;t<45;t++)tick(state,{autoplayPlayer:true});
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  });
+  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded',timeout:60000});
+  const readCamp=async()=>{
+    await page.locator('#save-slot').selectOption('1');
+    await page.locator('#save').click();
+    return page.evaluate(()=>{
+      const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+      const region=s.regions.find(r=>r.id==='puli');
+      const site=region.localEntities.find(e=>e.id==='generated:puli');
+      const unit=s.armies.find(a=>a.expedition?.southernPost);
+      return {host:region.owner,controller:site.controller,base:site.foothold,unit,month:s.month};
+    });
+  };
+  const staged=await readCamp();
+  assert.equal(staged.month,10);
+  assert.equal(staged.base.owner,'shache');
+  assert.equal(staged.base.stockFood,0);
+  assert.equal(staged.base.shipments[0].food,4);
+  assert.deepEqual(staged.base.shipments[0].route,['shache','puli']);
+  assert.deepEqual(staged.unit.expedition.nodes,['shache','puli']);
+  await page.locator('#load').click();
+  for(const [month,stock] of [[11,3],[12,2],[1,1],[2,0]]){
+    await page.locator('#advance').click();
+    const current=await readCamp();
+    assert.equal(current.month,month);
+    assert.equal(current.host,'puli');
+    assert.equal(current.controller,'generated:puli');
+    assert.equal(current.unit.men,1250);
+    assert.equal(current.unit.expeditionSupply.status,'depot');
+    assert.equal(current.base.stockFood,stock);
+  }
+  console.log('Shache secured independent access, built a Puli post and fed 1250 troops through February from four paid rations across an atlas save and reload.');
   assert.deepEqual(errors, []);
   console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan, an earned hidden village depot, a paid 10-food AI departure load, a forward depot stocked before army arrival, and a cut-off eastern expedition that resumes only after its supply corridor is repaired.');
 } finally { await browser.close(); }

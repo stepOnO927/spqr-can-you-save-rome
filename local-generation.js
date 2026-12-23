@@ -124,6 +124,19 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {theater:'merv',drawGroup:'parthia',type:'tribe',eligibleTypes:['tribe','microstate'],coordinates:[62.04,37.53],scale:.75,
   geographicContext:['Near the Murghab oasis of ancient Merv. This fictional community is separate from the attested city. Its point implies no territorial border.','位于木鹿古城附近的穆尔加布河绿洲。本局架空社群与史实古城分开表示，该点不划定边界。'],
   contextSource:'https://whc.unesco.org/en/list/886/'},
+ // The historical courts keep their seats. Two sparse draws compete with
+ // every other opening site, and either can be absent from a campaign.
+ ...[
+  ['bactra','pamir',[67.31,36.81],.86,'Bactra','巴克特拉',['tribe','strongman']],
+  ['puli','pamir',[75.46,37.65],.44,'Puli valley','蒲犁谷',['strongman','tribe']],
+  ['shache','pamir',[77.43,38.21],.58,'Shache','莎车',['strongman','microstate']],
+  ['yutian','southern-oases',[79.68,37.16],.65,'Yutian','于阗',['microstate','strongman']],
+  ['qiemo','southern-oases',[85.36,38.21],.39,'Qiemo','且末',['tribe','strongman']]
+ ].map(([theater,drawGroup,coordinates,scale,en,zh,eligibleTypes])=>({
+  theater,drawGroup,coordinates,scale,eligibleTypes,type:eligibleTypes[0],weight:.52,
+  geographicContext:[`Southern Route near ${en}. The local community and ruler are fictional. The map point is approximate and gives no title over the host court.`,`南道${zh}附近。地方社群与首领均为本局架空模拟，点位仅供示意，不改变所在战区的法理归属。`],
+  contextSource:'https://zh.wikisource.org/wiki/漢書/卷096上'
+ })),
  {theater:'epirus',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[20.3,39.7],scale:.75}
 ]);
 
@@ -185,6 +198,7 @@ const REGION_GROUP=Object.freeze({
  hecatompylos:'iranian',aria:'iranian',merv:'iranian',
  hanGuanzhong:'weiValley',hanHenan:'luoValley',hanShu:'shuPlain',
  hanHexi:'hexi',shanshanOasis:'tarim',
+ bactra:'iranian',puli:'tarim',shache:'tarim',yutian:'tarim',qiemo:'tarim',
  narbo:'western',gaul:'western',cisalpine:'western',italiaN:'western',illyricum:'western',
  hispaniaN:'iberian',hispaniaS:'iberian',
  sicilia:'hellenic',achaia:'hellenic',epirus:'hellenic',anatolia:'hellenic',galatia:'hellenic',bosporus:'hellenic',
@@ -225,6 +239,7 @@ const REGIONAL_GENERATION_BASE=Object.freeze({
  nile:{political:.8,village:1.25,nomad:.8,wilderness:1.2,population:1.15,food:1.3,trade:1.05,microstate:.7,strongman:1.2}
 });
 const THEATER_GENERATION_ADJUSTMENTS=Object.freeze({
+ puli:{political:.35,food:.5},qiemo:{political:.3,food:.5},shache:{political:.7},yutian:{political:.75},
  aria:{food:1.15,trade:1.1},merv:{population:.85,food:.95,trade:1.2},
  cisalpine:{political:.7,village:1.3},italiaN:{political:.5,village:1.6,population:1.15,food:1.15,trade:1.2},
  gaul:{political:1.1,wilderness:1.45},illyricum:{village:.75,wilderness:1.5},
@@ -297,7 +312,7 @@ function generatedType(site,seed){
 
 function profile(rng,type,scale,band,regional=DEFAULT_GENERATION_PROFILE){
  const [low,high,wealth,foodValue]=BASE[type];
- const population=Math.round(integer(rng,low,high)*scale*band.population*regional.population/100)*100;
+ const population=Math.max(400,Math.round(integer(rng,low,high)*scale*band.population*regional.population/100)*100);
  const militia=Math.max(100,Math.round(population*range(rng,...band.militia)/50)*50);
  const treasury=Math.max(3,Math.round(population/450*wealth*band.wealth*regional.trade*range(rng,.8,1.2)));
  const food=Math.max(4,Math.round(population/650*foodValue*band.wealth*regional.food*range(rng,.8,1.2)));

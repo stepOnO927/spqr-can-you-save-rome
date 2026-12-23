@@ -1,4 +1,5 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
+import {validSouthernPost} from './southern-route.js';
 import {validFootholdProjectMaterials} from './foothold.js';
 import {validVillageProjectMaterials,validEstateBudget} from './local-villages.js';
 import {validPublicWorksTeams} from './cursus-honorum.js?v=world-main-merge-1';
@@ -22,6 +23,7 @@ export function validPlayableCampaign(data){
  if(data.armies.some(army=>!validLandSupplyCargo(data,army)||!validSeaSupplyCargo(data,army)||!validSeaSupplyPlan(army)||!validLandSupplyPlan(army)))return false;
  if(!validControlScoutRoutes(data)||!validScholarlyJourneys(data)||!validLocalGuideMissions(data)||!validAutonomousLocalScouts(data)||!validNeighborIntroductions(data))return false;
  if(data.armies.some(army=>{
+  if(!validSouthernPost(data,army))return true;
   const order=army?.expedition,loads=order?.stagingAutoLoad;
   if(order?.homeRoadTarget!==undefined&&(typeof order.homeRoadTarget!=='string'||
     !Object.hasOwn(data.factions,order.homeRoadTarget)||!Array.isArray(order.nodes)||

@@ -10,6 +10,19 @@ export const SOUTHERN_COURTS=[
 ];
 export const southernSeat=id=>SOUTHERN_COURTS.some(c=>c.seat===id);
 export const SOUTHERN_ROAD=['merv',...SOUTHERN_COURTS.map(c=>c.seat),'shanshanOasis'];
+
+// The mission designates a neighboring local objective. It carries no
+// permission, supply, or ownership data of its own.
+export function validSouthernPost(s,unit){
+ const order=unit?.expedition;
+ if(order?.southernPost===undefined)return true;
+ if(!s.eurasia||!unit.detachment||order.southernPost!==true||typeof order.localObjectiveId!=='string'||!Array.isArray(order.nodes)||
+    order.nodes.length!==2||order.nodes[1]!==order.destination||!southernSeat(order.nodes[0])||
+    !southernSeat(order.destination)||Math.abs(SOUTHERN_ROAD.indexOf(order.nodes[0])-SOUTHERN_ROAD.indexOf(order.destination))!==1)return false;
+ const region=s.regions?.find(r=>r?.id===order.destination);
+ return !!(Array.isArray(region?.localEntities)&&region.localEntities.some(e=>e?.id===order.localObjectiveId&&
+   e.procedural&&['tribe','strongman','microstate'].includes(e.type)));
+}
 export const southernFactions=()=>Object.fromEntries(SOUTHERN_COURTS.map(c=>[c.id,{
  treasury:20+c.tax*6,food:22+c.food*5,manpower:c.guard*2,stability:65,legitimacy:60,tax:'normal',research:0
 }]));
