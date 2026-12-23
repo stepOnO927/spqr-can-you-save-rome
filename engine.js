@@ -333,7 +333,17 @@ function concludePeace(s,actor,target){
  s.relations[pair(actor,target)]=-20;
  for(const a of s.armies.filter(a=>a.owner===actor||a.owner===target)){
    const other=a.owner===actor?target:actor;
-   if(a.move&&region(s,a.move.to)?.owner===other)a.move=null;
+   const destination=a.move&&region(s,a.move.to);
+   if(a.move?.transportFleetId){
+    // A command at sea still carries its port of departure as its region.
+    // A concession there cannot relocate the embarked army over land.
+    if(a.move.returning||destination?.owner!==other)continue;
+    if(region(s,a.region)?.owner!==a.owner||!cancelArmyTransport(s,a).ok){
+     abortLanding(s,a,destination);
+     continue;
+    }
+   }
+   if(destination?.owner===other){a.move=null;a.attackIntel=null;a.coordinated=false}
    if(a.siege&&region(s,a.siege.region)?.owner===other)a.siege=null;
    if(region(s,a.region)?.owner===other){const here=region(s,a.region),destination=s.regions.filter(r=>r.owner===a.owner).sort((x,y)=>Math.hypot(x.x-here.x,x.y-here.y)-Math.hypot(y.x-here.x,y.y-here.y))[0];if(destination){a.region=destination.id;a.move=null;a.siege=null;a.attackIntel=null}}
  }
@@ -1545,6 +1555,14 @@ export function aiTurn(s,owner){
       const reversal=friendlyRoad&&last?.owner===owner&&last.to===a.region&&last.from===step&&
         elapsed>0&&elapsed<=last.months+(last.reversed?3:0);
       if(reversal&&last.reversed){orderHold(a);continue}
+      // Once a shaken column has dug in after a counter-march, a stale or
+      // inconclusive contact is not a reason to repeat the same rearward loop.
+      // Keep considering direct attacks and alternate roads. Genuine supply
+      // withdrawals and relief orders have already been considered above.
+      if(friendlyRoad&&last?.reversed&&last.owner===owner&&last.to===a.region&&last.from===step&&
+         elapsed>0&&elapsed<=last.months+6&&a.stance==='hold'&&a.prepared>=2&&a.morale<=45&&
+         armySupply(s,a)>=.6&&adjacent(a.region,s).some(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner))&&
+         !adjacent(step,s).some(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner)))continue;
       const heavyLoss=s.grandMap&&report?.source==='battle'&&report.age===0&&report.armyId===a.id&&
         (s.battles||[]).some(b=>b.year===s.year&&b.month===s.month&&b.region===step&&
           !b.meeting&&!b.attackerWins&&b.attacker?.owner===owner&&b.lossA>=b.attacker.men*.2);

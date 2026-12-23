@@ -71,3 +71,22 @@ test('a quiet underfunded frontier skips a discretionary muster without blocking
  assert.equal(army(emergency,'levy2').men,3000);
  assert.equal(emergency.factions.caesar.treasury,20);
 });
+
+test('shaken defenders keep prepared positions through an inconclusive probe instead of repeating the rearward circuit',()=>{
+ let s=reload(campaign(15));
+ for(let month=16;month<=18;month++){
+  tick(s);
+  for(const id of ['xiii','levy2']){
+   const a=army(s,id);
+   assert.equal(a.region,'t004');
+   assert.equal(a.stance,'hold');
+   assert.ok(a.prepared>=2);
+   assert.ok(!a.move);
+  }
+ }
+ tick(s);
+ const b=s.battles.find(b=>b.region==='t004'&&b.year===s.year&&b.month===s.month);
+ assert.equal(b.defender.men,3731);
+ assert.ok(b.attackerWins);
+ assert.ok(b.lossD<2193);
+});
