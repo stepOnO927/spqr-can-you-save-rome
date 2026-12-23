@@ -376,6 +376,13 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(f.treasury<10&&f.stability>=50&&f.food>=10&&fieldAction(s,a.id,'bonds',a.owner))return true;
  const alone=!s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&b.men>0&&b.region===a.region);
  if(a.men<4500&&f.treasury<15&&f.food>=48&&f.stability>=35&&fieldAction(s,a.id,'levyGrain',a.owner))return true;
+ // At an isolated pass a second guard would sit out the engagement.
+ // Commit rested line units when an enemy is reported on the approach.
+ if(a.owner==='caesar'&&here.id==='narbo'&&!alone&&a.men>=1400&&a.morale>=50&&
+    (a.organization??85)>=60&&threats.some(r=>r.id==='cisalpine')&&
+    s.armies.some(b=>b!==a&&b.owner===a.owner&&b.region===here.id&&b.men>=1400&&!b.move&&!b.reorg&&!b.siege)){
+  return a.order?.kind==='defend'||issue(s,a.id,'defend',null,a.owner).ok;
+ }
  // Keep a port watch rather than moving the same army back and forth
  // across the strait when neither station reports hostile access.
  if(['africa','sicilia'].includes(here.id)&&a.owner==='senate'&&!threats.length&&alone&&f.treasury<35&&
@@ -725,12 +732,23 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  const ready=force.filter(a=>!blocked(a.id)&&a.men>=1400&&a.morale>=55&&(a.organization??85)>=55)
   .sort((a,b)=>b.men*b.morale-a.men*a.morale);
  if(force.length<2||ready.length<2)return;
- const group=ready.slice(0,2);
- const eta=group.map(a=>preview(a.id,target));
- if(!eta.every(x=>x?.ok&&x.hostile&&x.months===eta[0].months))return;
- const strength=group.reduce((n,a)=>n+a.men*(1+cadre(a)*(balance.veteran-1)),0);
+ // A slower levy must not prevent two ready legions from marching
+ // together. Compare compatible pairs using only their own route previews.
+ const waves=new Map();
+ for(const a of ready){
+  if(!pursuing&&(a.morale<65||(a.organization??85)<70))continue;
+  const eta=preview(a.id,target);
+  if(!eta?.ok||!eta.hostile||!(eta.months>0))continue;
+  if(!waves.has(eta.months))waves.set(eta.months,[]);
+  waves.get(eta.months).push(a);
+ }
+ const powerOf=a=>a.men*(1+cadre(a)*(balance.veteran-1));
+ const groups=[...waves.values()].filter(g=>g.length>=2).map(g=>g.sort((a,b)=>powerOf(b)-powerOf(a)).slice(0,2));
+ const total=g=>powerOf(g[0])+powerOf(g[1]);
+ const group=groups.sort((a,b)=>total(b)-total(a))[0];
+ if(!group)return;
+ const strength=total(group);
  if(strength<Math.max(report.estimate,report.local||0)*1.1||recentSetback(s,owner,target)>=2)return;
- if(!pursuing&&group.some(a=>a.morale<65||a.organization<70))return;
  for(const a of group)if(issue(s,a.id,'attack',target,owner).ok&&a.move)a.move.tactic=group.every(x=>x.morale>=65)?'charge':'line';
 }
 export function envelop(s,owner,issue,blocked,scout,preview){

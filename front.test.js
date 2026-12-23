@@ -361,3 +361,18 @@ theatreOrders(s,a.owner,issue,()=>false);check(a.men===3400&&f.treasury===72);
 theatreOrders(s,a.owner,issue,()=>false);check(a.men===3400&&f.treasury===72);
 s.month++;a.morale=30;theatreOrders(s,a.owner,issue,()=>false);check(a.men===3400)
 });
+
+test("Reported loss of the pass commits a rested second line without peeking at marches",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.region='narbo';a.men=2600;s.regions[0].owner=b.owner;s.regions.push({id:'narbo',owner:a.owner});s.armies.push({...a,id:'viii'});
+const orders=[];const go=threats=>fieldOrders(s,a,{posture:'guard'},threats,()=>0,(_,id,kind)=>{orders.push(kind);return {ok:true}});
+go([{id:'hispaniaN'}]);check(!orders.includes('defend'));go([s.regions[0]]);check(orders.at(-1)==='defend');
+});
+
+test("A slower column can stay behind while two compatible legions counterattack",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.regions[0].owner=b.owner;s.regions.push({id:'narbo',owner:a.owner});a.region='narbo';
+s.armies.push({...a,id:'viii'},{...a,id:'watch',men:7000,experience:0});const sent=[];
+breakout(s,a.owner,(_,id)=>{sent.push(id);return {ok:true}},()=>false,()=>({owner:b.owner,estimate:10000}),id=>({ok:true,hostile:true,months:id==='watch'?3:2}));
+check(sent.join()==='xiii,viii');
+});
