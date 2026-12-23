@@ -17,7 +17,7 @@ import {initializeGovernments,advanceGovernments,deriveGovernment,validSuccessio
 import {regionalManpower, REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './data.js?v=world-main-merge-1';
 import {initializeTreatyObservations,canInquireTreaty,knownAgreement as activeAgreement,knownAlliance,knownTreatyDocuments,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange,composeTreatyStatusReply,receiveTreatyStatusReply,observeOwnBilateralWar,receiveTreatyNotice} from './treaty-observation.js?v=treaty-observation-1';
 import {enemyBattleLossEstimate} from './battle-estimate.js';
-import {MARCH_CONFIG,estimateMarchEdge,findMarchPath} from './march-geography.js';
+import {MARCH_CONFIG,estimateMarchEdge,findMarchPath,monthlyMarchRations} from './march-geography.js';
 import {localDiscoveryLevel} from './local-discovery.js?v=world-main-merge-1';
 import {agriculturalProduction,grainProvisionFactor} from './war-economy.js?v=world-main-merge-1';
 import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG,snapshotFictionalCatalog,restoreFictionalCatalog} from './characters.js?v=world-main-merge-1';
@@ -361,8 +361,8 @@ export function previewMarch(s,armyId,destination,{unauthorized=false,pace='norm
    const estimate=estimateMarchEdge(s,a,a.region,destination,{pace,delay:supplyDelay,roadBonus:routeWorks,doctrine,formation:formationMarchDelta(s,a,link,target.terrain)});
    if(estimate?.blocked)return {ok:false,reason:estimate.blocked};
    if(!estimate)return {ok:false,reason:'adjacent'};
-   const months=estimate.months+supplyDelay;
-   return {ok:true,months,...(estimate.winterWait?{winterWait:estimate.winterWait}:{}),km:estimate.km,provisionCost:estimate.food+Math.ceil(a.men/1000*MARCH_CONFIG.provisionPerThousand*supplyDelay),risk:estimate.risk,season:estimate.season.warning,road:estimate.road,pass:estimate.pass,supplyDelay,seaCost,frontierCost,sea:!!link.sea,frontier:!!link.frontier,terrain:estimate.terrain,hostile:!!reportedOwner&&isWar(s,a.owner,reportedOwner),unauthorized:!access.allowed,reportedOwner:reportedOwner||null,controlReport:report,food:faction.food,supply:report?.own?target.supply:null,vacatedTheater:vacatedTheaterRisk(s,armyId)};
+   const months=estimate.months;
+   return {ok:true,months,...(estimate.winterWait?{winterWait:estimate.winterWait}:{}),km:estimate.km,provisionCost:estimate.food,risk:estimate.risk,season:estimate.season.warning,road:estimate.road,pass:estimate.pass,supplyDelay,seaCost,frontierCost,sea:!!link.sea,frontier:!!link.frontier,terrain:estimate.terrain,hostile:!!reportedOwner&&isWar(s,a.owner,reportedOwner),unauthorized:!access.allowed,reportedOwner:reportedOwner||null,controlReport:report,food:faction.food,supply:report?.own?target.supply:null,vacatedTheater:vacatedTheaterRisk(s,armyId)};
 }
 
 export function previewRoute(s,armyId,waypoints,{priority='balanced',pace='normal'}={}){
@@ -562,9 +562,23 @@ function advanceExpeditionOrders(s,units=s.armies,{ignoreRecentBattle=false}={})
     }
     const next=order.nodes[order.nextIndex],report=reportedControl(s,unit.owner,next),access=militaryAccessStatus(s,unit.owner,next,report?.owner??null);
     if(!report?.owner||!access.allowed||access.basis==='unconfirmed'||!charterExitAllowed(s,unit.owner,unit.region,next)||access.basis==='outpost_charter'&&order.nextIndex<order.nodes.length-1){stop('permission');continue}
+    // This AI attack relied on the actor's own land corridor. Do not
+    // turn a change of control into an attack on a different court.
+    if(order.homeRoadTarget){
+      const target=reportedControl(s,unit.owner,order.destination)?.owner;
+      if(target!==order.homeRoadTarget||!isWar(s,unit.owner,target)||
+        next!==order.destination&&report.owner!==unit.owner){stop('permission');continue}
+    }
     if(unit.expeditionSupply?.status==='cut_off'){stop('supply');continue}
     const march=previewMarch(s,unit.id,next);
     if(!march.ok||march.unauthorized){stop(march.reason||'permission');continue}
+    if(order.homeRoadTarget){
+      const here=region(s,unit.region),cap=Math.ceil(unit.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
+      const carried=unit.provisions??cap;
+      const food=Math.max(0,Math.floor(s.factions[unit.owner].food)-march.frontierCost.food);
+      const loading=Math.max(0,Math.min(cap-carried,food,Math.max(1,here?.supply||1)));
+      if(here?.owner!==unit.owner||carried+loading<march.provisionCost){stop('supply');continue}
+    }
     // Earlier shortages can invalidate a treaty that covered the original forecast.
     // Recheck the latest reported controller before committing stores to this leg.
     if(!march.hostile&&!arrivalAccess(s,unit.owner,next,report.owner,march.months,order.nextIndex===order.nodes.length-1).allowed){stop('permission');continue}
@@ -1138,7 +1152,7 @@ function advanceMarchConditions(s,a){
  a.provisions??=cap;a.fatigue??=0;a.journeyHistory||=[];
  if(move.paused)return;
  if(move.elapsed===0&&place?.owner===a.owner&&f?.food>0&&a.provisions<cap){const gathered=Math.min(cap-a.provisions,Math.max(0,Math.floor(f.food)),Math.max(1,place.supply||1));a.provisions+=gathered;f.food-=gathered}
- const needed=Math.max(1,Math.ceil((move.provisionCost||a.men/1000*cfg.provisionPerThousand)/(move.totalMonths||move.remaining||1)));
+ const needed=monthlyMarchRations(move.provisionCost||a.men/1000*cfg.provisionPerThousand,move.totalMonths||move.remaining||1);
  const consumed=Math.min(a.provisions,needed);a.provisions-=consumed;const shortage=needed-consumed;
  a.fatigue=Math.min(100,Math.max(0,a.fatigue+(move.pace==='forced'?12:move.pace==='cautious'?3:6)+(shortage?8:0)));
  const losses=[];if(shortage&&strategicRoll(s,a.id,1101)<.65)losses.push({kind:'desertion',men:Math.min(a.men-1,Math.max(1,Math.round(a.men*cfg.shortageLossRate*shortage/needed)))});
@@ -1574,13 +1588,11 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
        considerFrontierPatrol(s,a,review,now))continue;
     const sharedTarget=coalitionMilitaryObjective(s,owner);
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y),shared:sharedTarget&&reportedControl(s,owner,r.id)?.owner===sharedTarget})).sort((x,y)=>Number(!!y.shared)-Number(!!x.shared)||x.d-y.d);
-    // A distant AI offensive can commit to the public route graph when it
-    // has a real connected home and a stocked depot on a lawful corridor.
-    // This saves an actual multi-leg order, not a decorative strategic arrow.
+    // A column can use a stocked depot or live entirely off its own
+    // connected land corridor if it can fund the whole march.
     const lastExpeditionEnd=a.expedition?.finished?.year*12+a.expedition?.finished?.month;
     if(strongPlanning&&owner!=='rebels'&&s.month%3===2&&!['recover','stabilize'].includes(strategy?.goal)&&here.owner===owner&&!threatened.length
       &&a.men>=3000&&a.morale>=60&&f.food>=25&&f.treasury>=20
-      &&s.regions.some(region=>(region.localEntities||[]).some(entity=>entity.foothold?.owner===owner&&entity.foothold.stockFood>=2))
       &&(!Number.isFinite(lastExpeditionEnd)||now-lastExpeditionEnd>=3)){
       let ordered=false;
       for(const {r} of targets.slice(0,4)){
@@ -1596,7 +1608,15 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
           if(first?.food==null||route.brief.risk.some(item=>item.kind==='season_blocked'))continue;
           const interior=new Set(route.nodes.slice(1,-1));
           const depots=route.brief.staging.filter(point=>interior.has(point.theater)&&point.depotId&&point.storedFood>=route.brief.monthlyDepotFood);
-          if(!depots.length)continue;
+          if(!depots.length){
+            const cover=route.brief.marchSupply.knownRations;
+            // Never count a foreign granary or a prospective conquest. The
+            // normal monthly march still debits only food actually on hand.
+            if(cover.status!=='covered'||cover.depotLoaded||route.legs.some(leg=>leg.sea)
+              ||route.nodes.slice(0,-1).some(id=>region(s,id)?.owner!==owner)
+              ||f.food-cover.homeLoaded-(route.frontierCost?.food||0)<8
+              ||a.provisions<first.food||estimate(r)>a.men*1.05)continue;
+          }
           // The planning estimate may count a home depot, but the actual
           // expedition must carry enough paid rations for its first leg.
           const missing=Math.max(0,first.food-(a.provisions||0));
@@ -1618,7 +1638,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
             if(stillMissing)continue;
           }
           const stops=route.nodes.filter(id=>depots.some(point=>point.theater===id));
-          if(startExpedition(s,a.id,route.nodes,owner,{stagingStops:stops,stagingAutoLoad:stops}).ok){ordered=true;break}
+          if(startExpedition(s,a.id,route.nodes,owner,{stagingStops:stops,stagingAutoLoad:stops}).ok){
+            if(!depots.length)a.expedition.homeRoadTarget=route.legs.at(-1).reportedOwner;
+            ordered=true;break
+          }
         }
         if(ordered)break;
       }

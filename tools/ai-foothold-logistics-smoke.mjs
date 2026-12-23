@@ -220,8 +220,10 @@ try {
   const departureArmy = saved.armies.find(unit => unit.id === 'xiii');
   assert.deepEqual(departureArmy.expedition?.nodes, ['anatolia', 'galatia', 'armenia', 'parthia']);
   assert.deepEqual(departureArmy.expedition.stagingAutoLoad, ['galatia', 'armenia']);
-  assert.equal(departureArmy.provisions, 11);
-  for (const [theater, food] of [['anatolia', 1], ['galatia', 10], ['armenia', 8]]) {
+  assert.equal(departureArmy.move.totalMonths, 2);
+  assert.equal(departureArmy.move.provisionCost, 12);
+  assert.equal(departureArmy.provisions, 12);
+  for (const [theater, food] of [['anatolia', 0], ['galatia', 10], ['armenia', 8]]) {
     const site = saved.regions.find(region => region.id === theater).localEntities.find(entity => entity.id === `generated:${theater}`);
     assert.equal(site.foothold.stockFood, food);
   }
@@ -332,5 +334,5 @@ try {
   assert.ok(!supplied.landSupplyCargo.shipments.some(c=>c.id===column.id));
   console.log('Parthia obtained separate Puli and Bactra permits. Cargo continued across the pass after an atlas reload and supplied Shache.');
   assert.deepEqual(errors, []);
-  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan, an earned hidden village depot, a paid 9-food AI departure load, a forward depot stocked before army arrival, and a cut-off eastern expedition that resumes only after its supply corridor is repaired.');
+  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan, an earned hidden village depot, a paid 10-food AI departure load, a forward depot stocked before army arrival, and a cut-off eastern expedition that resumes only after its supply corridor is repaired.');
 } finally { await browser.close(); }

@@ -23,6 +23,9 @@ export function validPlayableCampaign(data){
  if(!validControlScoutRoutes(data)||!validScholarlyJourneys(data)||!validLocalGuideMissions(data)||!validAutonomousLocalScouts(data)||!validNeighborIntroductions(data))return false;
  if(data.armies.some(army=>{
   const order=army?.expedition,loads=order?.stagingAutoLoad;
+  if(order?.homeRoadTarget!==undefined&&(typeof order.homeRoadTarget!=='string'||
+    !Object.hasOwn(data.factions,order.homeRoadTarget)||!Array.isArray(order.nodes)||
+    order.nodes.length<3||order.nodes.at(-1)!==order.destination))return true;
   return loads!==undefined&&(!Array.isArray(loads)||!Array.isArray(order.nodes)||!Array.isArray(order.stagingStops)
    ||loads.length>data.regions.length||new Set(loads).size!==loads.length
    ||loads.some(id=>typeof id!=='string'||!order.stagingStops.includes(id)||!order.nodes.slice(1,-1).includes(id)));

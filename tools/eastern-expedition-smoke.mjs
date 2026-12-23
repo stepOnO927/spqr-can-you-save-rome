@@ -172,6 +172,44 @@ try{
  await winterLedger.dispatchEvent('click');
  assert.match(await page.locator('#command-detail .land-cargo-route').innerText(),thaw);
  console.log('December Pamir wait and three-month ETA agreed in the atlas ledger and army panel after handoff.');
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('caesar');
+  state.wars=[];state.month=3;
+  Object.assign(state.armies.find(a=>a.id==='xiii'),{men:1500,provisions:5});
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ await page.locator('.route-planner select').selectOption('narbo');
+ await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+ const alpine=page.locator('.route-choice').first();
+ await alpine.locator('.route-brief summary').click();
+ const estimate=await alpine.locator('.route-brief').innerText();
+ assert.match(estimate,/suggest 6 food over 3 months/);
+ assert.match(estimate,/Leg-by-leg ration gap.*about 1 food short/s);
+ console.log('The atlas shows six whole rations over three months and the one-unit shortage of a five-ration column.');
+ await page.evaluate(async()=>{
+  const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('senate',{eurasia:true,seed:1}),'expert',false,{localSeed:1});
+  for(let m=0;m<12;m++)tick(state,{autoplayPlayer:true});
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#save-slot').selectOption('1');
+ await page.locator('#save').click();
+ const senateOrder=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).armies.find(a=>a.id==='italy').expedition);
+ assert.deepEqual(senateOrder.nodes,['cisalpine','narbo','gaul']);
+ assert.equal(senateOrder.homeRoadTarget,'caesar');
+ await page.locator('#load').click();
+ await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const secondLeg=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).armies.find(a=>a.id==='italy'));
+ assert.equal(secondLeg.region,'narbo');
+ assert.equal(secondLeg.move.to,'gaul');
+ assert.equal(secondLeg.move.provisionCost,15);
+ console.log('The autonomous Senate order survived atlas save and reload and continued to Gaul with a 15-ration second leg.');
  assert.deepEqual(errors,[]);
  console.log('Paid land detour at Syria retained its current leg and ration after reload. A village offered only two of four required rations.');
 }finally{await browser.close()}

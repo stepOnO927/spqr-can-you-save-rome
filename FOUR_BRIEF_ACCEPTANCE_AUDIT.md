@@ -1,5 +1,15 @@
 # Four-brief expansion acceptance audit
 
+## Autonomous marches on connected home territory
+
+Territorium §§16 and 27, March to the East §§8, 10 and 31. Previously the AI required an intermediate food depot even for a fully funded land march over its own territory. Hard and expert planning can now use an uninterrupted home road to reach an existing war objective. The column must already carry the first leg, cover the remaining legs under the same finite food projection as the player, retain eight food and face no overwhelming reported force. Foreign or sea routes still follow the existing depot policy. The ordinary movement system debits each refill when the leg actually begins.
+
+A home-road order remembers the original opponent in the optional homeRoadTarget field. An existing expedition without this field retains its previous behavior. A change of reported opponent, peace or inadequate local loading capacity pauses the follow-up. No new storage key or save version is required.
+
+[The campaign replay](test/home-road.test.js) starts the 38-theater campaign with seed 1 on expert and all courts automated. It covers an uninterrupted Senate order, two reloads, a separate interrupted supply case, a peace and a reported third-party takeover. [Atlas checks](tools/eastern-expedition-smoke.mjs) load a live order at the intermediate approach. The itinerary is a seeded Roman case and does not establish independent launches across the Pamirs.
+
+Order previews, route comparisons and the war council now count the whole rations consumed each month. For a three-month crossing requiring four nominal rations, the column consumes two per month. A five-ration pack is one short. Movement still consumes the same amount as before, including for saved orders with the old nominal cost. The geographic path scorer retains its existing terrain weights.
+
 ## AI relief through negotiated transit
 
 Territorium §§16 and 27, March to the East §§8, 22 and 31, World of Kings §§24, 49 and 71. A stationary AI army reported cut off this month can ask for a land supply corridor after movement choices. Own integrated territory and lawful host permission anchor the two ends. The search uses delivered control reports, treaty copies, dated permits, carrying capacity, field freight costs, military reserves, winter closures and the time needed to exchange letters. Standard, hard and expert planning consider one, two and three missing governments respectively. The planning limits are seven links and 256 search entries per stranded army. No new treaty is required for snow alone.

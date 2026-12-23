@@ -78,16 +78,21 @@ export function estimateMarchEdge(s,a,from,to,{pace='normal',roadBonus=0,doctrin
  const terrainFactor=cfg.terrainTime[terrain]||1,paceTime=pace==='forced'?cfg.forcedTime:pace==='cautious'?cfg.cautiousTime:1;
  const moving=Math.max(1,Math.ceil(Math.max(1,edge.km)/cfg.kmPerMonth*terrainFactor*season.time*(road?cfg.roadTime:1)*paceTime-Math.max(0,roadBonus)-Math.max(0,doctrine)+formation))+(edge.frontier?2:0);
  const winterWait=edge.winterClosure?winterDelay(s.month,moving+delay):0,time=moving+winterWait;
- const food=Math.max(1,Math.ceil(a.men/1000*cfg.provisionPerThousand*time*season.food*(road?cfg.roadFood:1)*(pace==='forced'?cfg.forcedFood:1)));
+ const travelFood=Math.max(1,Math.ceil(a.men/1000*cfg.provisionPerThousand*time*season.food*(road?cfg.roadFood:1)*(pace==='forced'?cfg.forcedFood:1)));
  const harsh=['desert','high_mountains','marsh'].includes(terrain);
  const risk=Math.min(.12,(season.risk+(harsh ? .004 : 0)+(pace==='forced' ? .008 : 0))*(pace==='cautious'?cfg.cautiousRisk:1));
- return {...edge,terrain,season,months:time,food,risk,road,pass,...(winterWait?{winterWait}:{})};
+ const months=time+delay,demand=travelFood+Math.ceil(a.men/1000*cfg.provisionPerThousand*delay);
+ return {...edge,terrain,season,months,food:monthlyMarchRations(demand,months)*months,demand,risk,road,pass,...(winterWait?{winterWait}:{})};
 }
+// The game consumes whole rations each month, including the months a
+// column waits to depart. Legacy moves can still hold an unrounded total.
+export const monthlyMarchRations=(demand,months)=>Math.max(1,Math.ceil(demand/months));
+
 // A bounded Dijkstra search over the validated theaters. No map polygon or
 // arbitrary click position can become a movement node.
 export function findMarchPath(s,a,start,goal,{priority='balanced',pace='normal',canEnter=()=>true,canArrive=null,elapsed=0,estimateOptions={}}={}){
  if(!MARCH_POINTS[start]||!MARCH_POINTS[goal])return {ok:false,reason:'unknown_terrain'};
- const score={fastest:e=>e.months,safest:e=>e.months+e.risk*300+e.food*.18,balanced:e=>e.months+e.risk*140+e.food*.09}[priority]||((e)=>e.months+e.risk*140+e.food*.09);
+ const score={fastest:e=>e.months,safest:e=>e.months+e.risk*300+e.demand*.18,balanced:e=>e.months+e.risk*140+e.demand*.09}[priority]||((e)=>e.months+e.risk*140+e.demand*.09);
  const pending=new Set(s.regions?s.regions.map(r=>r.id):Object.keys(MARCH_POINTS)),dist=new Map([[start,0]]),prev=new Map(),reason=new Map();
  const monthsTo=new Map([[start,elapsed]]);
  while(pending.size){let current=null;for(const id of pending)if(dist.has(id)&&(current===null||dist.get(id)<dist.get(current)))current=id;if(current===null)break;if(current===goal)break;pending.delete(current);
@@ -99,10 +104,6 @@ export function findMarchPath(s,a,start,goal,{priority='balanced',pace='normal',
    const modifiers=typeof estimateOptions==='function'?estimateOptions(current,edge):estimateOptions;
    const estimate=estimateMarchEdge({month},a,current,edge.to,{...modifiers,pace});
    if(!estimate||estimate.blocked){reason.set(edge.to,estimate?.blocked||'blocked');continue}
-   if(modifiers?.delay){
-    estimate.months+=modifiers.delay;
-    estimate.food+=Math.ceil(a.men/1000*MARCH_CONFIG.provisionPerThousand*modifiers.delay);
-   }
    const arrival=departure+estimate.months;
    if(canArrive&&!canArrive(edge.to,arrival)){reason.set(edge.to,'peace');continue}
    const next=dist.get(current)+score(estimate);

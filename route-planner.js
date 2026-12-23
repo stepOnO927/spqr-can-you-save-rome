@@ -180,9 +180,9 @@ export function expeditionBrief(state,armyId,route,budget=null,firstDelay=null){
    formation:formationMarchDelta(state,army,leg,target?.terrain)
   });
   const geography=marchEdge(leg.from,leg.to);
-  const months=(estimate?.months??leg.months)+delay;
+  const months=estimate?.months??(leg.months+delay);
   elapsed+=months;
-  const food=estimate?.food?estimate.food+Math.ceil(army.men/1000*MARCH_CONFIG.provisionPerThousand*delay):null;
+  const food=estimate?.food??null;
   if(food)projectedFood+=food;
   else uncertainFood=true;
   // Agreements expire before arrivals are resolved. Recheck all possible

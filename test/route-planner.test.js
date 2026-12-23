@@ -225,11 +225,19 @@ test('a foreign leased depot changes the full-route ration exposure only while i
  const foodBefore=state.factions.caesar.food,stockBefore=town.foothold.stockFood;
  const stocked=compare();
  assert.equal(stocked.staging.find(point=>point.theater==='narbo').currentCapacity,null,'foreign host capacity stays hidden');
- assert.deepEqual([stocked.marchSupply.knownRations.status,stocked.marchSupply.knownRations.depotLoaded,stocked.marchSupply.knownRations.remaining],['covered',12,2]);
+ // Both three-month legs consume five whole rations each month. Even
+ // loading the full twelve-unit depot leaves this 6,000-man army one short.
+ assert.deepEqual(stocked.marchSupply.legs.map(l=>l.food),[15,15]);
+ assert.deepEqual([stocked.marchSupply.knownRations.status,stocked.marchSupply.knownRations.depotLoaded,stocked.marchSupply.knownRations.shortfall],['strained',12,1]);
  assert.equal(state.factions.caesar.food,foodBefore);assert.equal(town.foothold.stockFood,stockBefore,'a route estimate reserves no food');
  town.foothold.stockFood=0;
  const empty=compare().marchSupply.knownRations;
- assert.deepEqual([empty.status,empty.firstShortage,empty.shortfall],['strained','gaul',10]);
+ assert.deepEqual([empty.status,empty.firstShortage,empty.shortfall],['strained','gaul',13]);
+ army.men=5000;army.provisions=14;
+ assert.equal(compare().marchSupply.knownRations.shortfall,10);
+ town.foothold.stockFood=12;
+ const covered=compare().marchSupply.knownRations;
+ assert.deepEqual([covered.status,covered.depotLoaded,covered.remaining],['covered',12,2]);
 });
 
 test('staging brief checks the army against current own capacity and recomputes after a change',()=>{
