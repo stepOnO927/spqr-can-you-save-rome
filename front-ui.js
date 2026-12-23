@@ -5,7 +5,7 @@ import {recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-ma
 let showSupply=false;
 export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports,legacy,known}){
  const say=(zh,en)=>z?zh:en,id=s.player,w=s.front;
- const troops=s.armies.filter(a=>a.owner===id&&a.men>0);
+ let troops=s.armies.filter(a=>a.owner===id&&a.men>0);
  const places=s.regions.filter(r=>r.owner===id);
  const place=k=>s.regions.find(r=>r.id===k);
  const name=k=>esc(place(k)?.name?.[z?1:0]||'—');
@@ -46,6 +46,8 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    dictator:['任命独裁官','Dictatorship','✧'],end:['战局落定','Campaign outcome','◆']
   };
   function draw(note=''){
+   troops=s.armies.filter(a=>a.owner===id&&a.men>0);
+   const budget=accounts(s,id,places);
    const a=troops.find(t=>t.id===unit)||troops[0],f=s.factions[id],k=a?.id;
    const route=w?.routes[k],time=12*s.year+s.month,open=w?.politics?.[id]?.open;
    const row=open&&dispatches[open.index],history=w?.history||[];
@@ -57,6 +59,9 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     <button style="float:right" data-close>× ${say('关闭','Close')}</button>
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
     <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
+    ${budget.held||budget.issued||places.some(r=>r.fieldStock)?`<details><summary>${say('地方粮仓 · 留存','Stores · retaining')} ${budget.held||0} · ${say('调出','issuing')} ${budget.issued||0}</summary>
+     ${say('海外未设仓库的产区每月留粮至多2，最多36。驻军每月可取4，前进仓库可外运2。围城中暂停调出。','Overseas districts retain up to 2 per month (limit 36). Station troops to draw 4 or build a depot to ship 2. Siege stops release.')}<br>
+     ${places.filter(r=>r.fieldStock).map(r=>name(r.id)+' '+r.fieldStock).join(' · ')}</details>`:''}
     ${accounts(s,id,places).shipping?say('跨海行政及运输费 · 每月金 ','Overseas administration and freight · gold per month ')+accounts(s,id,places).shipping+'<br>':''}
     ${id==='caesar'?cmd('amnestyPolicy',(w?.noAmnesty?'○ ':'✓ ')+say('意大利宽赦 · 占领时粮−4 合法性−2 忠诚+'+balance.clemency,'Italian clemency · −4 food −2 legitimacy +'+balance.clemency+' loyalty on capture')):''}
     ${cmd('payPolicy',w?.inKind?.[id]?say('恢复现金军饷','Cash payroll'):say('允许折粮付饷 · 保留40粮','Allow pay in grain · reserve 40 food'))}

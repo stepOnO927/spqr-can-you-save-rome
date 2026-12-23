@@ -67,19 +67,32 @@ try{
     if(await visible('.consilium[open]'))await click('.consilium[open] .leave');
    }
   }
-  if([15,32,55,78,94].includes(i)||i>94&&i%6===0){
-   const marker=el('[data-army].own');
-   if(await marker.count()&&await marker.first().isVisible()){
-    await click('[data-tab=military]');await el('[data-select-army]').first().click();
-    if(await visible('#order')&&await el('#order').isEnabled()){
-     await click('#order');
-     const options=await el('#march-destination option:enabled').evaluateAll(a=>a.map(o=>o.value));
-     const dest=['italiaN','roma','picenum'].find(id=>options.includes(id));
-     if(dest){if(i>=55)for(const extra of await el('[data-column]:enabled').all())await extra.click();
-     await el('#march-destination').selectOption(dest);await click('#confirm-column')}
-     else await click('#cancel-march');
+  // Read the same reports a player can see. Do not keep ordering the
+  // legions back to Rome once the fight has moved on.
+  if(i%3===0&&await visible('#field-service')){
+   await click('#field-service');await click('.front-service details summary');
+   const reports=await el('[data-reported]').evaluateAll(nodes=>nodes.map(b=>b.dataset.reported));
+   const home=await el('[data-cmd^="levy-"]').evaluateAll(nodes=>nodes.map(b=>b.dataset.cmd.slice(5)));
+   if(await visible('[data-cmd=yes]'))await click('[data-cmd=yes]');
+   if(await visible('[data-cmd=exchange]'))await click('[data-cmd=exchange]');
+   if(i%12===0&&await visible('[data-cmd=draft]'))await click('[data-cmd=draft]');
+   await click('.front-service [data-close]');await el('.front-service').waitFor({state:'detached'});
+   await click('[data-tab=military]');
+   const ids=await el('.army-list [data-dispatch]').evaluateAll(nodes=>nodes.map(b=>b.dataset.dispatch));
+   let sent=false;
+   for(const id of ids){
+    await click('.army-list [data-dispatch="'+id+'"]');
+    const options=await el('#march-destination option:enabled').evaluateAll(a=>a.map(o=>o.value).filter(Boolean));
+    const dest=['roma','italiaN','italiaS','picenum',...reports].find(k=>reports.includes(k)&&options.includes(k))||options.find(k=>!home.includes(k));
+    if(dest){
+     for(const extra of await el('[data-column]:enabled').all())await extra.click();
+     await el('#march-destination').selectOption(dest);
+     await click('[data-doctrine=cover]');await click('#confirm-column');
+     console.log('ROMA dispatched',i,id,dest);sent=true;break;
     }
+    await click('#cancel-march');await click('[data-tab=military]');
    }
+   if(!sent)await click('[data-tab=map]');
   }
   await next();
  }

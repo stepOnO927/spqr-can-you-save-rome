@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.48,shipping:1,clemency:18};
+export const balance={veteran:1.48,shipping:1.7,clemency:18};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -36,6 +36,14 @@ export function losses(s,a,n,won,captor,side){
   if(count)w.care.push({...batch,kind,count,due:batch.due+delay});
  w.tradition[a.id]={name:a.name,experience:a.experience,owner:a.owner};
  a.organization=cap((a.organization??85)-(won?9:26));
+}
+// Survivors with no friendly retreat are interned, separate from casualties
+// sustained in the battle. Their later exchange cannot pay out twice.
+export function surrender(s,u,captor,report){
+ if(!s.front||u.men<=0||!civil(s,u.owner,captor))return;
+ s.front.captives.push({owner:u.owner,id:u.id,count:u.men,captor,due:time(s)+2,experience:u.experience});
+ report.interned=(report.interned||0)+u.men;
+ u.men=0;
 }
 export function fieldAction(s,id,kind,owner=s.player){
  const w=ledger(s),f=s.factions[owner],a=s.armies.find(u=>u.id===id&&u.owner===owner&&u.men>0);
@@ -224,6 +232,22 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
     site(s,'italiaS')?.owner===a.owner&&!a.fellBack&&f.food>18&&
     !s.armies.some(b=>b.owner===a.owner&&b.region==='italiaN'&&!b.move&&b.men>0)&&
     issue(s,a.id,'retreat','italiaS',a.owner).ok){a.fellBack=true;return true}
+ if(rapid&&a.id==='xiii'&&['roma','italiaS','picenum','italiaN'].includes(here.id)&&site(s,'roma')?.owner===a.owner){
+  const corridor=['italiaN','roma','picenum','italiaS'];
+  const breach=threats.find(r=>corridor.includes(r.id)&&a.men>estimate(r)*.8);
+  if(breach&&a.morale>=62&&a.organization>=60&&a.men>=5300&&f.food>=8&&issue(s,a.id,'attack',breach.id,a.owner).ok){
+   if(a.move)a.move.tactic='cover';
+   return true;
+  }
+  // The last Italian field force should not board ship while the land
+  // route north is broken or there is no reserve capable of relieving Rome.
+  const reserve=s.armies.some(b=>b!==a&&b.owner===a.owner&&b.men>=3000&&!b.move&&corridor.includes(b.region));
+  if(!reserve&&(!corridor.every(k=>site(s,k)?.owner===a.owner)||f.food<30)){
+   if(!breach&&here.id!=='roma'&&issue(s,a.id,'move','roma',a.owner).ok)return true;
+   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
+   return true;
+  }
+ }
  if(rapid&&alone&&here.id==='roma'&&a.men<7300&&threats.length&&f.food>=6){
   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
   return true;
@@ -268,7 +292,28 @@ export function allowRecruit(s,owner,owned){
 
 // Grain and pay consumed by men on external campaigns, in place of a flat share
 // of civilian subsistence. Local inhabitants retain subsistence production.
-export function accounts(s,id,owned){
+// Food retained locally is subtracted from this month's national credit.
+// A garrison can release it at its station. A depot also enables forwarding.
+// Stores remain with the province after conquest.
+export function stores(s,id,owned,commit=false){
+ let held=0,issued=0;
+ const home=owned.some(r=>italy.has(r.id)||r.id==='cisalpine');
+ for(const r of owned){
+  const local=s.armies.some(a=>a.owner===id&&a.men>0&&!a.move&&a.region===r.id);
+  const besieged=s.armies.some(a=>a.siege?.region===r.id);
+  const previous=r.fieldStock||0;
+  let amount=0;
+  if(!besieged&&(local||r.depot===id)){
+   amount=-Math.min(previous,local?4:2);
+  }else if(home&&overseas.has(r.id)&&r.depot!==id){
+   amount=Math.min(Math.max(0,Math.floor(r.food)-2),2,Math.max(0,36-previous));
+  }
+  if(commit&&amount)r.fieldStock=previous+amount;
+  if(amount>0)held+=amount;else issued-=amount;
+ }
+ return {held,issued};
+}
+export function accounts(s,id,owned,commit=false){
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return {food:0,pay:0};
  const corps=s.armies.filter(a=>a.owner===id&&a.men>0);
  const veterans=corps.filter(a=>a.experience>=2).reduce((n,a)=>n+a.men,0);
@@ -281,7 +326,8 @@ export function accounts(s,id,owned){
  // a 40-unit safety stock, with a hard ceiling of half of base payroll.
  const payroll=corps.reduce((n,a)=>n+a.men,0)/1100;
  const inKind=s.front.inKind?.[id]&&s.factions[id].treasury<35?Math.min(Math.floor(payroll/2),Math.max(0,Math.floor((s.factions[id].food-40)/3))):0;
- return {food:Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-Math.floor(shipping/2)-inKind*3,
+ const {held,issued}=stores(s,id,owned,commit);
+ return {held,issued,food:issued-held+Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-Math.floor(shipping/2)-inKind*3,
  shipping,pay:shipping+Math.round(administration+distance/2)-Math.floor(veterans/3600)-inKind,inKind};
 }
 export function allegiance(s,transfer,adjacent,log){
@@ -398,7 +444,7 @@ export function campaignReview(s){
   const key=a.characterId||a.id;
   if(!leaders.has(key))leaders.set(key,{name:a.commander,wins:0,losses:0});
   const commander=leaders.get(key);commander[won?'wins':'losses']++;
-  loss+=attack?b.lossA:b.lossD;
+  loss+=attack?b.lossA:b.lossD+(b.dispersed||0);
   if(!big&&a.men+other.men>=10000){record(b,'battle',b.region);big=true}
   if(won&&['pompey','xiii'].includes(other.id))record(b,'rival',b.region);
   if((attack?b.attackerRemaining:b.defenderRemaining)===0)record(b,'rout',b.region);
@@ -415,6 +461,12 @@ export function theatreOrders(s,owner,issue,blocked){
  const f=s.factions[owner],core=['italiaN','roma','italiaS'],ours=k=>site(s,k)?.owner===owner;
  if(f.food>=95&&f.treasury<30&&!s.front.inKind?.[owner]||f.food<70&&s.front.inKind?.[owner])fieldAction(s,null,'payPolicy',owner);
  const corps=s.armies.filter(a=>a.owner===owner&&a.men>0);
+ // Purchase existing stocks close to the front before discretionary spending.
+ if(f.food<22&&f.treasury>=8){
+  const depots=corps.filter(a=>!a.move&&!a.siege&&!a.reorg&&ours(a.region)&&!blocked(a.id));
+  depots.sort((a,b)=>(s.markets?.regions?.[a.region]?.goods?.grain?.price??Infinity)-(s.markets?.regions?.[b.region]?.goods?.grain?.price??Infinity));
+  for(let i=0;i<3&&f.food<22&&f.treasury>=8;i++)if(!depots.some(a=>fieldAction(s,a.id,'grain',owner)))break;
+ }
  const available=a=>a&&!a.move&&!a.siege&&!a.reorg&&!blocked(a.id)&&ours(a.region);
  if(owner==='senate'){
   const commander=corps.find(a=>a.id==='pompey');
@@ -468,7 +520,8 @@ export function remobilize(s,id,recruit,blocked){
  const f=s.factions[id],corps=s.armies.filter(a=>a.owner===id&&a.men>0);
  const owned=s.regions.filter(r=>r.owner===id);
  if(corps.length&&(s.month%3!==0||!allowRecruit(s,id,owned)||f.treasury<35||f.food<18))return false;
- if(corps.length>=Math.ceil(owned.length/3)||f.treasury<24||f.manpower<3000)return false;
+ const capitalReserve=owned.some(r=>r.id==='roma')&&owned.length>=4&&corps.filter(a=>italy.has(a.region)&&!a.move).length<2;
+ if(corps.length>=Math.max(capitalReserve?3:0,Math.ceil(owned.length/3))||f.treasury<24||f.manpower<3000)return false;
  const value=r=>(r.id==='roma'?10:0)+r.tax+r.food-12*Number(corps.some(a=>a.region===r.id&&!a.move));
  const recruited=owned.filter(r=>!blocked(r.id)&&!s.armies.some(a=>a.siege?.region===r.id)).sort((a,b)=>value(b)-value(a)).some(r=>recruit(s,r.id,id));
  if(recruited)(s.front.mobilized??={})[id]=time(s);

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -76,5 +76,32 @@ s.player='han';const side={};losses(s,a,400,false,b.owner,side);check(!s.front&&
 
 test('Italian amnesty window and depot savings',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
-ledger(s);const r={owner:'caesar',id:'roma',loyalty:36};occupation(s,r);occupation(s,r);check(r.loyalty===54&&f.legitimacy===48&&f.food===36);const port={owner:'caesar',id:'epirus',loyalty:57};check(accounts(s,'caesar',[r,port]).shipping===1);port.depot='caesar';check(accounts(s,'caesar',[r,port]).shipping===0)
+ledger(s);const r={owner:'caesar',id:'roma',loyalty:36};occupation(s,r);occupation(s,r);check(r.loyalty===54&&f.legitimacy===48&&f.food===36);const port={owner:'caesar',id:'epirus',loyalty:57};check(accounts(s,'caesar',[r,port]).shipping===2);port.depot='caesar';check(accounts(s,'caesar',[r,port]).shipping===0)
+});
+
+test('local stocks stay finite, forecasts are pure, a siege prevents release',()=>{
+ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ ledger(s);const port={owner:'caesar',id:'epirus',food:5,loyalty:72,fieldStock:35};
+ s.regions.push(port);const owned=[s.regions[0],port];
+ const before=accounts(s,a.owner,owned);check(before.held===1&&port.fieldStock===35);
+ check(accounts(s,a.owner,owned,true).food===before.food&&port.fieldStock===36);
+ check(accounts(s,a.owner,owned,true).held===0);
+ port.depot=a.owner;check(accounts(s,a.owner,owned,true).issued===2&&port.fieldStock===34);
+ a.region=port.id;b.siege={region:port.id};check(!accounts(s,a.owner,owned,true).issued&&port.fieldStock===34);
+ delete b.siege;check(accounts(s,a.owner,owned,true).issued===4&&port.fieldStock===30)
+});
+test('no overseas sortie while the last Italian army is cut off',()=>{
+ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ ledger(s);a.region=s.regions[0].id='italiaS';a.organization=75;
+ s.regions.push({id:'roma',owner:'caesar'});const moves=[];
+ check(fieldOrders(s,a,{posture:'rush'},[{id:'epirus'}],()=>500,(_s,_a,kind,target)=>{check(target==='roma');moves.push(kind);return {ok:true}}));
+ check(moves.join()==='move')
+});
+
+test('survivors cut off are interned exactly once and may be ransomed',()=>{
+ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ ledger(s);const report={};surrender(s,a,'senate',report);surrender(s,a,'senate',report);
+ check(a.men===0&&report.interned===6000&&s.front.captives.length===1);
+ validateFront(s);check(fieldAction(s,null,'ransom')&&!fieldAction(s,null,'ransom'));
+ check(f.manpower===8000&&f.treasury===30&&s.factions.senate.treasury===130)
 });

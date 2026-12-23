@@ -1,12 +1,13 @@
 name: Roman balance
 on:
+  workflow_dispatch:
   pull_request:
     paths: ['.github/workflows/roman-after.yml']
 permissions:
   contents: read
 jobs:
   trial:
-    if: github.event.before == '59c5bd6be909fbb326cd20169c483f9151febeba'
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.title, '[measure]')
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -44,4 +45,4 @@ jobs:
           path: trials
           pattern: 'trials-*'
           merge-multiple: true
-      - run: node tools/roman-trials.mjs report
+      - run: node tools/roman-trials.mjs report full

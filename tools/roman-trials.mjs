@@ -40,7 +40,7 @@ function run(i){
    for(const b of s.battles||[]){
     if(b.id===before)break;
     if(!sides.includes(b.attacker.owner)||!sides.includes(b.defender.owner))continue;
-    r.first??=t;r.loss+=b.lossA+b.lossD;active=true;
+    r.first??=t;r.loss+=b.lossA+b.lossD+(b.dispersed||0);active=true;
     if(!b.dispersed)for(const [side,l] of [[b.attacker,b.lossA],[b.defender,b.lossD]]){
      for(const u of side.units||[{men:side.men,loss:l}]){r.units++;if(u.loss>=u.men)r.wipes++}
     }
@@ -77,13 +77,35 @@ if(process.env.TRACE){
 }
 if(group==='report'){
  const data=readdirSync('trials').filter(x=>x.endsWith('.ndjson')).flatMap(x=>readFileSync('trials/'+x,'utf8').trim().split('\n').map(JSON.parse));
- for(const g of new Set(data.map(x=>x.group))){
+ const sizes={standard:3000,hard:1000,styles:2000,reverse:1000,long:500};
+ const groups=new Set(data.map(x=>x.group));
+ if(slot==='full'){
+  for(const g of Object.keys(sizes))if(!groups.has(g)){console.error('Missing cohort',g);process.exitCode=1}
+ }
+ for(const g of groups){
   const a=data.filter(x=>x.group===g),n=a.length,total=k=>sum(a.map(x=>+x[k])),pct=fn=>a.filter(fn).length/n;
   const interval=fn=>{const p=pct(fn),z=1.96,b=1+z*z/n,c=(p+z*z/(2*n))/b,d=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/b;return [p,c-d,c+d]};
-  const expected={standard:3000,hard:1000,styles:2000,reverse:1000,long:500}[g];
-  if(expected&&(n!==expected||new Set(a.map(x=>x.i)).size!==n))process.exitCode=1;
+  const expected=sizes[g];
+  const valid=x=>Number.isInteger(x.i)&&x.i>=0&&x.i<expected&&x.seed===4904901+Math.floor(x.i/2)*113&&x.player===sides[x.i%2]&&!x.error&&x.loaded;
+  if(expected&&(n!==expected||new Set(a.map(x=>x.i)).size!==n||!a.every(valid))){
+   console.error('Incomplete or invalid cohort',g,n,a.filter(x=>!valid(x)).slice(0,10).map(x=>x.i));process.exitCode=1;
+  }
+  // Each seed contributes one paired mean. A boundary with no observed
+  // variation cannot support a normal approximation, so report null.
+  const bySeed=new Map();
+  for(const row of a){
+   if(!bySeed.has(row.seed))bySeed.set(row.seed,[]);
+   bySeed.get(row.seed).push(row);
+  }
+  const paired95=fn=>{
+   const pairs=[...bySeed.values()];
+   if(pairs.length<2||pairs.some(p=>p.length!==2))return null;
+   const v=pairs.map(p=>p.filter(fn).length/2),m=sum(v)/v.length;
+   const se=Math.sqrt(sum(v.map(x=>(x-m)**2))/(v.length*(v.length-1)));
+   return se?[m,Math.max(0,m-1.96*se),Math.min(1,m+1.96*se)]:null;
+  };
   const complete=a.filter(x=>x.winner!=='open').map(x=>x.months).sort((a,b)=>a-b);
-  console.log('BALANCE',JSON.stringify({g,n,unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
+  console.log('BALANCE',JSON.stringify({g,n,seeds:bySeed.size,paired95:{caesar:paired95(x=>x.winner==='caesar'),senate:paired95(x=>x.winner==='senate'),early:paired95(x=>x.winner!=='open'&&x.months<=12),playerWin:paired95(x=>x.winner===x.player)},unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
  }
 }else{
  for(let i=Number(slot)*Number(count);i<(+slot+1)*count;i++){
