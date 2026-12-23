@@ -1,3 +1,4 @@
+import * as front from './front.js';
 import {roman,createCouncil,advanceCouncil} from './mandates.js';
 import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
 import {advanceLiving,validateLiving} from './living.js';
@@ -259,7 +260,7 @@ export function upgradeSave(s){
  try{
  if(s.version===2){const old=s.relations||{},oldAllies=s.alliances||[];s.relations=Object.fromEntries(Object.entries(old).map(([id,value])=>[pair('caesar',id),value]));s.alliances=oldAllies.map(id=>['caesar',id]);s.version=3}
  if(s.version!==3)throw new Error('Unsupported save');
- validateLiving(s);validateCourts(s);
+ front.validateFront(s);validateLiving(s);validateCourts(s);
  // Older audience entries distinguished hidden absence from unanswered mail.
  for(const event of s.log||[])if(event.en==='Personal audience: no contact.'&&event.zh==='未能见到对方；对方可能不在、无法会面或局势有变。'){event.en='Personal audience: no reply.';event.zh='个人会面请求没有收到答复。'}
  if(!s.chronicleVisibilityVersion){for(const event of s.log||[])event.legacyUnverified=true;s.chronicleVisibilityVersion=1}
@@ -881,16 +882,17 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const ride=horse?(target.terrain==='plain'?1.18:.91):1;
   const reserve=tactic==='reserve';
   const countered=!flank&&(assault||shield)&&readFormation(s,attacker.owner,defender.owner)===tactic;
-  const powerA=ride*(reserve?.94:1)*(countered ? .9 : 1)*(flank?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+combatStrength(s,a,defender,target).powerA,lead.powerA);
-  const powerD=defenders.slice(1).reduce((v,d)=>v+combatStrength(s,attacker,d,target).powerD,lead.powerD);
+  const powerA=front.power(s,attacker,target)*ride*(reserve?.94:1)*(countered ? .9 : 1)*(flank?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+combatStrength(s,a,defender,target).powerA,lead.powerA);
+  const powerD=defenders.reduce((v,d)=>v+front.power(s,d,target)*(d===defender?lead.powerD:combatStrength(s,attacker,d,target).powerD),0);
   const count=units=>units.reduce((v,a)=>v+a.men,0);
   const menA=count(attackers),menD=count(defenders);
   const roll=.85+rnd(s)*.3;
   const attackerWins=powerA*roll>powerD;
   if(attacker.characterId)recordLifeEvent(s,attacker.characterId,`${attackerWins?'Won':'Lost'} a battle at ${target.name[0]}.`,`在${target.name[1]}的战斗中${attackerWins?'获胜':'战败'}。`);
   if(defender.characterId)recordLifeEvent(s,defender.characterId,`${attackerWins?'Lost':'Won'} a battle at ${target.name[0]}.`,`在${target.name[1]}的战斗中${attackerWins?'战败':'获胜'}。`);
-  const lossA=Math.min(menA,Math.round(menD*(horse?1.18:reserve&&!attackerWins?.65:assault?1.25:shield ? .8 : 1)*(attackerWins?.19:.31)*(powerD/powerA)**.25));
-  const lossD=Math.min(menD,Math.round(menA*(attackerWins?.34:.19)*(powerA/powerD)**.25));
+  const ordinary=s.front&&front.civil(s,attacker.owner,defender.owner)&&!flank;
+  const lossA=Math.min(ordinary&&supplyA>=.8&&attacker.morale>35?Math.ceil(menA*.48):menA,Math.round(menD*(horse?1.18:reserve&&!attackerWins?.65:assault?1.25:shield ? .8 : 1)*(attackerWins?.19:.31)*(powerD/powerA)**.25));
+  const lossD=Math.min(ordinary&&supplyD>=.8&&defender.morale>35?Math.ceil(menD*.48):menD,Math.round(menA*(attackerWins?.34:.19)*(powerA/powerD)**.25));
   s.nextBattle??=(s.battles?.length||0)+1;
   const report={id:`battle:${s.nextBattle++}`,year:s.year,month:s.month,region:target.id,attacker:{id:attacker.id,name:[...attacker.name],commander:[...attacker.commander],characterId:attacker.characterId||null,owner:attacker.owner,men:menA,morale:attacker.morale,food:s.factions[attacker.owner].food,power:Math.round(powerA),supply:supplyA,command:commandA},defender:{id:defender.id,name:[...defender.name],commander:[...defender.commander],characterId:defender.characterId||null,owner:defender.owner,men:menD,morale:defender.morale,food:s.factions[defender.owner].food,power:Math.round(powerD),supply:supplyD,command:commandD,stance:stanceD},terrain:target.terrain,fort:target.fort,roll,attackerWins,lossA,lossD};
   report.tactic=tactic||'line';report.flank=flank;if(countered)report.countered=true;
@@ -900,6 +902,7 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
     if(units.length>1)side.units=shares.map(({unit,loss})=>({id:unit.id,men:unit.men,loss}));
     for(const {unit,loss} of shares){
       const before=unit.men;
+      front.losses(s,unit,loss,won,side===report.attacker?defender.owner:attacker.owner,side);
       unit.men-=loss;
       if(unit.mounted)unit.mounted=Math.round(unit.mounted*unit.men/before);
       const person=s.world.characters[unit.characterId];
@@ -1022,7 +1025,7 @@ function arrive(s,a,arrivals=[a]){
   const siegeWorks=siegeWorksFor(s,a);
   a.region=target.id;a.move=null;a.order=null;
   if(target.owner!==a.owner&&isWar(s,a.owner,target.owner)){
-    if(target.fort>0)startSiege(s,a,target,siegeWorks);
+    if(target.fort>0||front.militia(s,a,target))startSiege(s,a,target,siegeWorks);
     else {const witnessed=a.owner===s.player||target.owner===s.player;transferTerritory(s,target.id,a.owner);target.loyalty=38;if(witnessed)log(s,`${FACTIONS[a.owner].short[0]} occupied ${target.name[0]}.`,`${FACTIONS[a.owner].short[1]}占领了${target.name[1]}。`)}
   }
   if(!a.siege&&journey&&!journey.cancelAfterLeg){
@@ -1285,6 +1288,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:issueMilitaryOrder,canCommand:a=>!planControlled(s,a.id)});
   // IMPERIUM: armies under an automatic operational plan or reorganizing follow that plan.
   const available=s.armies.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&!planControlled(s,a.id));
+  const objective=front.strategy(s,owner,enemies,owned);
+  if(objective&&s.month%3===0)front.fieldAction(s,null,'exchange',owner);
   const observedPressure=strongPlanning?observeAttackPattern(s,owner):null;
   for(const a of available){
     if(!s.armies.includes(a))continue;
@@ -1302,6 +1307,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     }
     const threatened=neighbors.filter(r=>isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
     const estimate=r=>{const rival=reportedControl(s,owner,r.id)?.owner;return rival&&isWar(s,owner,rival)?estimatedStrength(s,owner,rival)/Math.max(1,s.regions.filter(x=>reportedControl(s,owner,x.id)?.owner===rival).length):0};
+    if(!reservedArmies.has(a.id)&&front.fieldOrders(s,a,objective,threatened,estimate,issueMilitaryOrder))continue;
     const ownSupport=neighbors.filter(r=>r.owner===owner).reduce((sum,r)=>sum+s.armies.filter(b=>b.owner===owner&&b.region===r.id&&!b.move&&b.id!==a.id).reduce((n,b)=>n+b.men,0),0);
     // Keep a real capital reserve while the Hexi garrison conducts frontier
     // operations. A recorded loss of Hexi releases it for a counterattack.
@@ -1388,7 +1394,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       if(prepared.ok)s.world.lastPreparation[owner]=period;
     }
   }
-  if(f.treasury>65&&f.food>30&&forecastEconomy(s,owner).food+f.food>=0&&f.manpower>5500&&s.armies.filter(a=>a.owner===owner&&a.men>0).length<Math.max(2,Math.ceil(owned.length*.75))&&s.month%4===0&&(!strategy||!['recover','stabilize'].includes(strategy.goal))){
+  if(front.allowRecruit(s,owner,owned)&&f.treasury>65&&f.food>30&&forecastEconomy(s,owner).food+f.food>=0&&f.manpower>5500&&s.armies.filter(a=>a.owner===owner&&a.men>0).length<Math.max(2,Math.ceil(owned.length*.75))&&s.month%4===0&&(!strategy||!['recover','stabilize'].includes(strategy.goal))){
     const border=owned.find(r=>adjacent(r.id).some(e=>isWar(s,owner,reportedControl(s,owner,e.to)?.owner)));
     if(border&&!(owner!=='rebels'&&imperiumOn(s)&&aiRecruitFormation(s,owner,border.id,{log}).ok))recruit(s,border.id,owner);
   }
@@ -1558,6 +1564,12 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   const playerCity=localCampaignCity(s);if(playerCity){playerCity.treasury=s.factions[s.player].treasury;playerCity.food=s.factions[s.player].food}
   if(imperiumOn(s))advanceFocuses(s,{autoplayPlayer,log,sendInquiry});advanceReorganizations(s,{log});
   // Complete travel before contact. A delayed or paused legion cannot fight early.
+  const war=roman(s)&&front.civil(s,'senate','caesar');
+  const previous=new Map();
+  if(war){
+   front.lines(s,adjacent);front.recover(s);
+   for(const u of s.armies)if(u.move)previous.set(u,u.move.progress||0);
+  }
   const arrivals=[],besieging=[];
   for(const a of s.armies){
     if(a.move){
@@ -1565,6 +1577,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
       if(a.move?.remaining<=0&&!a.move.paused&&!a.move.blocked)arrivals.push(a);
     }else if(a.siege)besieging.push(a);
   }
+  if(war)front.intersect(s,previous,log);
   for(const a of arrivals){
     if(a.move&&a.men>0&&s.armies.includes(a))arrive(s,a,arrivals);
   }
@@ -1622,6 +1635,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceHanWorld(s);
   if(!autoplayPlayer&&s.experience)advanceCourts(s,diplomacy);
   advanceLiving(s);
+  if(s.front&&!war)front.recover(s);
   if(councilActive)advanceCouncil(s,hadRome);
   advanceWheels(s,{forecast:forecastEconomy});
   advanceLegend(s);

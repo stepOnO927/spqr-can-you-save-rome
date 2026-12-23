@@ -1,0 +1,199 @@
+// Per-campaign field service. A casualty is debited by resolveBattle only.
+const roman=id=>id==='caesar'||id==='senate';
+const time=s=>s.year*12+s.month;
+const site=(s,id)=>s.regions.find(r=>r.id===id);
+const cap=x=>Math.max(0,Math.min(100,x));
+export const civil=(s,a,b)=>s.scenario!=='revolution'&&!s.localCampaign&&roman(a)&&roman(b)&&a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
+export function ledger(s){
+ return s.front??={care:[],captives:[],returned:0,history:[],operations:{},routes:{},levies:{},tradition:{},exchanges:0,opened:time(s)};
+}
+export function validateFront(s){
+ const w=s.front;if(!w)return;
+ for(const k of ['care','captives','history'])if(!Array.isArray(w[k]))throw Error('Invalid field register');
+ for(const p of [...w.care,...w.captives])if(!Number.isSafeInteger(p.count)||p.count<=0||!roman(p.owner)||!Number.isInteger(p.due))throw Error('Invalid casualty batch');
+}
+export function losses(s,a,n,won,captor,side){
+ if(!civil(s,a.owner,captor)||!n)return;
+ const w=ledger(s),now=time(s),stats=side.casualties??={dead:0,wounded:0,lost:0,captured:0,deserted:0,detached:0};
+ const split={wounded:Math.floor(n*(won?.44:.32)),captured:won?0:Math.floor(n*.16),lost:Math.floor(n*.08),deserted:Math.floor(n*(a.morale<40?.13:.05)),detached:Math.floor(n*.10)};
+ split.dead=n-Object.values(split).reduce((x,y)=>x+y,0);
+ for(const [k,v] of Object.entries(split))stats[k]+=v;
+ const batch={owner:a.owner,id:a.id,due:now+2};
+ if(split.captured)w.captives.push({...batch,captor,count:split.captured});
+ for(const [kind,count,delay] of [['wounded',split.wounded,a.owner==='caesar'?1:2],['detached',split.detached,-1],['lost',Math.floor(split.lost/2),3]])
+  if(count)w.care.push({...batch,kind,count,due:batch.due+delay});
+ w.tradition[a.id]={name:a.name,experience:a.experience,owner:a.owner};
+ a.organization=cap((a.organization??85)-(won?9:26));
+}
+export function fieldAction(s,id,kind,owner=s.player){
+ const w=ledger(s),f=s.factions[owner],a=s.armies.find(u=>u.id===id&&u.owner===owner&&u.men>0);
+ if(!roman(owner)||s.defeat||!f)return false;
+ const home=a&&!a.move&&!a.siege&&!a.reorg&&site(s,a.region)?.owner===owner;
+ const own=w.captives.find(p=>p.owner===owner),other=w.captives.find(p=>p.captor===owner);
+ if(kind==='exchange'&&own&&other){
+  const n=Math.min(own.count,other.count);
+  for(const p of [own,other]){s.factions[p.owner].manpower+=n;p.count-=n}
+  w.exchanges+=n;
+ }else if(kind==='ransom'&&own){
+  const price=Math.ceil(own.count/120);
+  if(f.treasury<price)return false;
+  f.treasury-=price;s.factions[own.captor].treasury+=price;f.manpower+=own.count;own.count=0;
+ }else if(kind==='enlist'&&other&&f.treasury>=6&&f.food>=3&&time(s)>=other.due){
+  f.treasury-=6;f.food-=3;f.manpower+=Math.floor(other.count/2);f.legitimacy=cap(f.legitimacy-2);
+  s.factions[other.owner].manpower+=Math.ceil(other.count/2);other.count=0;
+ }else if(kind==='draft'&&home&&f.treasury>=8&&f.food>=4&&f.manpower>=600&&a.men<=13400&&a.lastDraft!==time(s)){
+  f.treasury-=8;f.food-=4;f.manpower-=600;
+  a.experience=Math.floor(a.experience*a.men/(a.men+600));a.men+=600;
+  a.organization=cap((a.organization??80)-10);a.lastDraft=time(s);
+ }else if(kind==='aid'&&home&&f.treasury>=4&&f.food>=2){
+  const p=w.care.find(p=>p.id===id&&p.owner===owner&&p.due>time(s)+1);
+  if(!p)return false;
+  p.due--;f.treasury-=4;f.food-=2;
+ }else if(kind==='train'&&home&&f.treasury>=12&&a.skill<5&&!a.school){
+  f.treasury-=12;a.school=3;
+ }else return false;
+ w.captives=w.captives.filter(p=>p.count);return true;
+}
+export function recover(s){
+ const w=s.front;if(!w)return;
+ w.care=w.care.filter(p=>{
+  if(time(s)<p.due)return true;
+  const f=s.factions[p.owner],a=s.armies.find(u=>u.owner===p.owner&&u.id===p.id&&u.men>0);
+  const home=a&&!a.move&&!a.siege&&site(s,a.region)?.owner===p.owner;
+  if((!home||f.food<2||f.treasury<1)&&time(s)-p.due<3)return true;
+  if(home&&f.food>=2&&f.treasury>=1){
+   f.food--;f.treasury--;
+   const n=Math.max(0,Math.min(p.count,14000-a.men));a.men+=n;f.manpower+=p.count-n;
+  }else f.manpower+=p.count;
+  w.returned+=p.count;return false;
+ });
+ for(const a of s.armies.filter(u=>roman(u.owner)&&u.men>0)){
+  const rest=!a.move&&!a.siege&&site(s,a.region)?.owner===a.owner&&s.factions[a.owner].food>0;
+  if(rest){
+   a.organization=cap((a.organization??85)+(a.owner==='caesar'?10:7));
+   a.fatigue=Math.max(0,(a.fatigue||0)-9);
+   if(a.morale<65)a.morale=Math.min(65,a.morale+3);
+   if(a.school&&!--a.school)a.skill=Math.min(5,a.skill+1);
+  }else a.organization=Math.max(30,(a.organization??85)-3);
+ }
+}
+
+// The encounter is resolved only after both columns actually travel this month.
+export function intersect(s,previous,log){
+ const moving=s.armies.filter(a=>a.move&&!a.move.sea&&!a.move.paused&&!a.move.blocked&&a.men>0&&a.move.progress>(previous.get(a)||0));
+ const stopped=new Set();
+ for(const a of moving){
+  if(stopped.has(a))continue;
+  const b=moving.find(b=>!stopped.has(b)&&b.region===a.move.to&&b.move.to===a.region&&civil(s,a.owner,b.owner)&&a.move.progress+b.move.progress>=1);
+  if(!b)continue;
+  const route=site(s,a.region),end=site(s,b.region);
+  const score=u=>u.skill*2+Math.min(6,(u.mounted||0)*20/u.men)+u.morale/20-(u.fatigue||0)/12+
+    (u.move.pace==='cautious'?4:0)+(u.move.tactic==='reserve'?3:0)-(u.men/5000);
+  const scout=score(a)>=score(b)?a:b,other=scout===a?b:a;
+  const narrow=[route,end].some(r=>['forest','hills'].includes(r?.terrain));
+  const evade=scout.move.pace==='cautious'&&score(scout)-score(other)>(narrow?7:4)&&scout.provisions>=3;
+  if(evade){scout.provisions-=3;scout.fatigue=cap((scout.fatigue||0)+10);stopped.add(a);stopped.add(b);continue}
+  const defend=scout.move.progress<1&&other.move.progress===1?scout:other;
+  const attack=defend===a?b:a;
+  for(const u of moving.filter(u=>u.region===defend.region&&u.owner===defend.owner&&u.move?.to===attack.region)){
+   stopped.add(u);u.move=null;u.order={kind:'hold',target:null};u.siege=null;
+   u.fatigue=cap((u.fatigue||0)+5);
+  }
+  stopped.add(attack);
+  if([a.owner,b.owner].includes(s.player))log(s,'Opposing columns blocked the road. One column has turned to defend its approach.','敌我纵队在路上接触，一方停止推进，转入阻击。');
+ }
+}
+export function militia(s,a,r){
+ if(!civil(s,a.owner,r.owner)||r.fort>0||r.loyalty<55||!s.front)return false;
+ const w=s.front,f=s.factions[r.owner];
+ if(w.levies[r.id]?.owner===r.owner)return true;
+ const n=Math.min(900,Math.floor((r.tax+r.food)*40+r.loyalty*2));
+ if(!(n>0)||f.manpower<n||f.food<2||f.treasury<3||a.men>n*15)return false;
+ f.manpower-=n;f.food-=2;f.treasury-=3;
+ w.levies[r.id]={owner:r.owner,n};return true;
+}
+export function lines(s,adjacent){
+ const w=ledger(s);
+ for(const [id,p] of Object.entries(w.levies)){
+  if(!s.armies.some(a=>a.siege?.region===id)){
+   if(site(s,id)?.owner===p.owner)s.factions[p.owner].manpower+=p.n;
+   delete w.levies[id];
+  }
+ }
+ for(const id of ['caesar','senate']){
+  const bases=s.regions.filter(r=>r.owner===id);
+  const queue=bases.filter(r=>!s.armies.some(a=>a.siege?.region===r.id)&&
+   (r.id==='roma'||r.id==='cisalpine'||r.food>=5||r.depot===id)).map(r=>[r.id]);
+  const network=new Map();
+  for(const path of queue){
+   const here=path.at(-1);if(network.has(here))continue;
+   network.set(here,path);
+   for(const e of adjacent(here)){
+    if(network.has(e.to)||!bases.some(r=>r.id===e.to)||s.armies.some(a=>a.siege?.region===e.to))continue;
+    if(e.sea&&s.factions[id].treasury<5)continue;
+    queue.push([...path,e.to]);
+   }
+  }
+  const f=s.factions[id];
+  for(const u of s.armies.filter(u=>u.owner===id)){
+   const path=network.get(u.region)||[];
+   w.routes[u.id]=path;
+   if(!path.length&&!u.move&&!u.siege&&u.provisions>0)u.provisions--;
+   if(path.length>2&&u.men>=3000&&s.month%3===0)f.treasury-=Math.floor(path.length/3);
+  }
+ }
+}
+export function power(s,u,r){
+ if(!s.front||!roman(u.owner))return 1;
+ const local=s.front.routes[u.id];
+ const quality=(u.organization??85)/500+.83;
+ const veteran=u.owner==='caesar'&&u.experience>=2?1.17:1;
+ const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
+ const width=['hills','forest'].includes(r.terrain)?6000:12000;
+ return veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
+  (local?.length===0&&!(u.provisions>0) ? .88 : 1)*
+  (.7+.3*Math.min(1,width/Math.max(1,u.men)));
+}
+
+export function strategy(s,owner,targets,owned){
+ const w=s.front;
+ if(!w||!roman(owner)||!targets.length)return;
+ const f=s.factions[owner],prev=w.operations[owner],now=time(s);
+ const base=owned.find(r=>r.id==='roma')||owned.find(r=>r.id==='cisalpine')||owned[0];
+ const posture=s.doctrines?.[owner]||(f.food<18?'raid':owner==='caesar'?'rush':'guard');
+ if(prev&&prev.end>now&&prev.base===base?.id&&prev.posture===posture&&targets.some(r=>r.id===prev.target))return prev;
+ const score=r=>r.food*(posture==='raid'?5:1)+r.tax+(r.id==='roma'?17:0)+(r.id==='italiaN'?11:0)+(r.id==='cisalpine'?9:0)
+  -(base?Math.hypot(base.x-r.x,base.y-r.y)/16:0);
+ const target=targets.slice().sort((a,b)=>score(b)-score(a))[0];
+ return w.operations[owner]={base:base?.id,target:target.id,posture,end:now+(posture==='rush'?6:12)};
+}
+export function fieldOrders(s,a,plan,threats,estimate,issue){
+ if(!plan)return false;
+ const f=s.factions[a.owner],here=site(s,a.region);
+ if(here?.owner!==a.owner)return false;
+ const alone=!s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&b.men>0&&b.region===a.region);
+ const pressure=threats.reduce((m,r)=>Math.max(m,estimate(r)),0);
+ const vulnerable=pressure>0&&alone&&here.id===plan.base;
+ const name=a.commander?.join(' ')||'';
+ const rapid=/Caesar|Antony|凯撒|安东尼/.test(name)||plan.posture==='rush';
+ const cautious=/Pompey|Cato|庞培|加图/.test(name)||plan.posture==='guard';
+ if(a.men<4800&&f.food>=20&&f.treasury>=28&&a.morale<70&&fieldAction(s,a.id,'draft',a.owner))return true;
+ if((a.organization<58||a.morale<43||vulnerable&&cautious&&pressure>a.men*.55)&&f.food>0){
+  if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
+  return true;
+ }
+ const target=threats.find(r=>r.id===plan.target);
+ if(!target||f.food<12||a.men<estimate(target)*(rapid?.75:1.2))return false;
+ const pace=rapid&&a.fatigue<40?'forced':/Labienus|拉比埃努斯/.test(name)?'cautious':'attack';
+ if(!issue(s,a.id,pace,target.id,a.owner).ok)return false;
+ if(a.move)a.move.tactic=rapid&&a.morale>75?'charge':cautious?'cover':'line';
+ return true;
+}
+export function allowRecruit(s,owner,owned){
+ if(!s.front||!roman(owner))return true;
+ const count=s.armies.filter(a=>a.owner===owner&&a.men>0).length;
+ if(count<2)return true;
+ const f=s.factions[owner];
+ return count<Math.max(3,Math.ceil(owned.length/3))&&
+  (owner!=='senate'||(s.month%3===0&&f.stability>=45));
+}

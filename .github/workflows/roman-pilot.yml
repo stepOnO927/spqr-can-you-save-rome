@@ -1,0 +1,42 @@
+name: Field pilot
+on:
+  pull_request:
+    paths: ['.github/workflows/roman-pilot.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {group: pilot, slot: 0}
+          - {group: pilot, slot: 1}
+          - {group: pilot, slot: 2}
+          - {group: pilot, slot: 3}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test front.test.js
+      - run: node tools/roman-trials.mjs ${{ matrix.group }} ${{ matrix.slot }} 20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trials-${{ matrix.group }}-${{ matrix.slot }}
+          path: '*.ndjson'
+  report:
+    needs: trial
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: trials
+          pattern: 'trials-*'
+          merge-multiple: true
+      - run: node tools/roman-trials.mjs report

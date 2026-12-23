@@ -1,0 +1,14 @@
+import test from 'node:test';
+import {ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+test('casualties, reserves and ransom',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
+});
+test('road contact and militia conservation',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.move={to:b.region,progress:1};b.move={to:a.region,progress:1};intersect(s,new Map(),()=>{});check(!a.move||!b.move);check(militia(s,b,s.regions[0])===false);s.regions[0].tax=6;check(militia(s,b,s.regions[0]));const m=f.manpower;militia(s,b,s.regions[0]);check(f.manpower===m);lines(s,()=>[]);check(f.manpower===2000&&s.front.routes.xiii.length===1);check(Number.isFinite(power(s,a,s.regions[0])))
+});
+test('reported campaign objective',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);Object.assign(s.regions[1],{tax:4,x:5,y:2});Object.assign(s.regions[0],{tax:3,x:2,y:3});const plan=strategy(s,'caesar',s.regions.slice(1),s.regions.slice(0,1));check(plan.target==='italiaN'&&plan.end===-581);check(fieldOrders(s,a,plan,[s.regions[1]],()=>3000,()=>({ok:true})));check(allowRecruit(s,'senate',[]))
+});
