@@ -16,7 +16,9 @@ const missing=[],wrongSource=[],unreviewed=[],missingBilingualContext=[];
 for(const card of catalog){
  const row=byId.get(card.id);
  if(!row){missing.push(card.id);continue}
- if(!row.passage.includes(card.source?.url))wrongSource.push({id:card.id,url:card.source?.url});
+ for(const ref of [card.source,...(card.additionalSources||[])]){
+  if(!row.passage.includes(ref?.url))wrongSource.push({id:card.id,url:ref?.url});
+ }
  if(!/^\s*checked\b/i.test(row.status))unreviewed.push({id:card.id,status:row.status.trim()});
  if(!card.context?.[0]||!card.context?.[1])missingBilingualContext.push(card.id);
 }

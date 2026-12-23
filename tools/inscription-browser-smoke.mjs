@@ -39,6 +39,10 @@ try{
   await style.selectOption('memory');
   assert.match(await editor.locator('.dev-inscription-note a').getAttribute('href'),/museivaticani/);
   assert.match(await editor.locator('textarea').inputValue(),/MARCVM/);
+  await style.selectOption('altar');
+  assert.match(await editor.locator('.dev-inscription-note a').getAttribute('href'),/cil\/dedicat1\.html#801/);
+  assert.match(await editor.locator('.dev-inscription-note').innerText(),lang==='zh'?/虚构文稿/:/fictional draft/);
+  assert.match(await editor.locator('blockquote').innerText(),/RESTITVIT/);
   await style.selectOption('custom');
   assert.equal(await editor.locator('textarea').inputValue(),'LVCIVS · CIVIBVS ROMANIS');
   assert.match(await editor.locator('blockquote').innerText(),/LVCIVS · CIVIBVS ROMANIS/);

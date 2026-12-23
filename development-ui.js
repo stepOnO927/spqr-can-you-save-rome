@@ -1,5 +1,5 @@
 import {campaignDate} from './campaign-calendar.js';
-import {adoptionSpecialist,IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,constructionSites,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgeBuyerReserve,canFundKnowledgeExchange,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261226f';
+import {adoptionSpecialist,IDEAS,IDEA_CATEGORIES,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,development,activeEffects,citizenRegistrationSite,merchantPatronageRoutes,constructionCheck,constructionSites,ideaAdoptionPlan,ideaSlotExpansionCheck,localBuildingEffects,materialProduction,mineMetalOutput,mineDepositAvailable,grainMillFoodOutput,knowledgeAgreementCheck,knowledgeTransitStatus,knowledgeBuyerReserve,canFundKnowledgeExchange,knowledgePurchaseTerms,KNOWLEDGE_BLOCKED_LIMIT,scholarVisitCheck,scholarVisitTopics,researchTerms,GRAIN_DEPOSIT_START,GRAIN_DEPOSIT_FLOOR,GRAIN_DEPOSIT_PER_STORE,GRAIN_RELEASE_PER_STORE,grainTransferAccess} from './development.js?v=20261226g';
 import {FIGURE_EVIDENCE,VARRO_RESEARCH_EXPERTISE,FIGURE_ROLES,initializeFigures,releaseFigure,figureStatus,figureActive} from './great-figures.js?v=20261225i';
 import {CHARACTER_CATALOG} from './characters.js';
 import {FACTIONS} from './data.js';
@@ -87,7 +87,9 @@ function effectsText(e,zh,national=false,buildingId=null){return Object.entries(
  if(key==='maritimeExchangeStrain')return `<span class="dev-effect negative">${zh?'本理念增加的货物实际启航后：下次季度结算国家稳定度 −1':'After this idea adds cargo to a departing ship: national stability −1 at the next quarterly review'}</span>`;
  return `<span class="dev-effect ${(key==='upkeep'||key==='decisionDelay'||key==='healthRisk'?value>0:value<0)?'negative':'positive'}">${esc(key==='loyalty'&&national?(zh?'各辖区忠诚 / 季':'Loyalty in each owned territory / quarter'):effectNames[key]?.[zh?1:0]||key)} ${value>0?'+':value<0?'−':''}${Math.abs(value)<1?(Math.abs(value)*100).toFixed(Math.abs(value)<.01?1:0)+'%':Math.abs(value)}</span>`;
  }).join('')}
-function sourceLink(item,zh){return `<a href="${esc(item.source.url)}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source','史料来源')}: ${esc(item.source.title)} ↗</a>`}
+function sourceLink(item,zh){
+ return [item.source,...(item.additionalSources||[])].map(ref=>`<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source','史料来源')}: ${esc(ref.title)} ↗</a>`).join(' ');
+}
 function specialistDetails(id,role,zh){
  const evidence=FIGURE_EVIDENCE[id],lang=zh?1:0;
  const names=items=>items.map(item=>esc(item.name[lang])).join(zh?'、':', ');
@@ -382,6 +384,10 @@ export function inscriptionModels(owner,lang){
       id:'memory',label:t('Commemoration','纪念先人'),text:'FILII · MARCVM · PATREM · HONORAVERVNT',
       note:t('“His sons honour Marcus, their father.” The Scipio family tomb illustrates family commemoration. Its surviving eulogy is later than the sarcophagus.','“众子谨向父亲马库斯致敬。”西庇阿家族墓保留了纪念先人的实例，现存颂词晚于石棺本身。'),
       source:t('Vatican Museums · Scipio Barbatus','梵蒂冈博物馆 · 西庇阿·巴尔巴图斯'),url:MATERIALS.find(x=>x.id==='stone-inscription').source.url
+    },{
+      id:'altar',label:t('Altar restoration','修复祭坛'),text:'LVCIVS · PRAETOR · ARAM · DE · SENATI · SENTENTIA · RESTITVIT',
+      note:t('“Lucius, the praetor, restored the altar by decree of the Senate.” This fictional draft follows the public dedication on a Roman altar dated roughly 90–80 BCE. The original names Calvinus and leaves the deity unspecified.','“裁判官卢基乌斯奉元老院决议修复此坛。”这段虚构文稿取材于约前90—80年的罗马祭坛。原铭记载的官员是卡尔维努斯，没有写明神祇的名字。'),
+      source:'CIL I² 801',url:MATERIALS.find(x=>x.id==='stone-inscription').additionalSources.find(ref=>ref.title==='CIL I² 801').url
     });
   }else if(owner==='egypt'){
     models.push({
