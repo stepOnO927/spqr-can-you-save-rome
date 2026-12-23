@@ -1,10 +1,14 @@
-import {chromium} from 'playwright';import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
 const part=process.argv[2]||'all';
 const stages=['map','han','estate','living'];
 assert.ok(part==='all'||stages.includes(part));
 for(const stage of stages){
  if(part!=='all'&&part!==stage)continue;
- const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ // The estate scenario exercises DOM controls and save/load. Forcing an
+ // emulated GPU here can stall the compositor on the animated title screen.
+ // Keep the explicit GL backend on the atlas and Han rendering checks.
+ const b=await chromium.launch({headless:true,args:stage==='estate'?[]:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
   if(stage==='han'){
    await checkHan(b);
@@ -75,7 +79,17 @@ async function checkWork(p){
  assert.match(await p.locator('.estate-order').innerText(),/佳酿/)
  assert.equal(await p.locator('.estate-dialog h2').evaluate(el=>el.dispatchEvent(new Event('copy',{bubbles:true,cancelable:true}))),false)
  await click('[data-work]')
- await click('#new');await click('[data-slot=save]');await p.reload();await click('.resume-game')
+ await click('#new')
+ await p.selectOption('#slot-choice','2')
+ await click('[data-slot=save]')
+ assert.deepEqual(await p.evaluate(()=>[
+  localStorage.getItem('spqr-last-slot'),JSON.parse(localStorage.getItem('spqr-save-2')).player
+ ]),['2','senate'])
+ await p.reload({waitUntil:'domcontentloaded'})
+ const resume=p.locator('.resume-game')
+ assert.match(await resume.innerText(),/2\s*·\s*元老院/)
+ await resume.click()
+ await p.locator('.setup-panel').waitFor({state:'detached'})
  await click('#step')
  await click('#estate-open')
  console.log(await p.locator('.estate-dialog header').innerText())
