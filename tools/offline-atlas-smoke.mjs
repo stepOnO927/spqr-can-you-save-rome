@@ -51,6 +51,12 @@ async function selectMapMode(mode){
  if(page.viewportSize().width<=600&&(await page.locator('#brief-toggle').getAttribute('aria-expanded'))==='false')await page.locator('#brief-toggle').click();
  await page.locator('#map-mode').selectOption(mode);
 }
+async function atlasReady(){
+ await page.evaluate(async()=>{window.__atlas=(await import(document.querySelector('script[type="module"]').src)).map});
+ await page.waitForFunction(()=>!document.querySelector('#map-initializing')&&
+  window.__atlas.getLayer('grand-control')&&window.__atlas.areTilesLoaded()&&
+  document.querySelector('.grand-site')!==null,null,{timeout:Number(process.env.SPQR_ATLAS_LOAD_TIMEOUT_MS||60000)});
+}
 async function waitForTerrain(pattern,message){
  for(let i=0;i<40;i++){
   if(terrainRequests.some(path=>pattern.test(path)))return;
@@ -77,8 +83,10 @@ try{
  });
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('.maplibregl-canvas').waitFor();
- try{await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',null,{timeout:Number(process.env.SPQR_ATLAS_LOAD_TIMEOUT_MS||60000)})}
- catch(error){console.error('Atlas startup diagnostics',JSON.stringify({pageErrors:errors,consoleErrors:consoleErrors.slice(-12),status:await page.locator('#status').textContent()}));throw error}
+ // The status text can still be behind the start sheet. Wait for the
+ // actual campaign layers, overview tiles and settlement markers instead.
+ try{await atlasReady()}
+ catch(error){console.error('Atlas startup diagnostics',JSON.stringify({tiles:await page.evaluate(()=>window.__atlas.areTilesLoaded()),sites:await page.locator('.grand-site').count(),pageErrors:errors,consoleErrors:consoleErrors.slice(-12),status:await page.locator('#status').textContent()}));throw error}
  await page.waitForTimeout(1200);
  assert.equal(newGrandGame('caesar').regions.length,121);
  const visibleSites=await page.locator('.grand-site').count();
@@ -245,13 +253,13 @@ try{
  if(process.env.SPQR_ATLAS_RIVER_SCREENSHOT){if(page.viewportSize().width<=600)await page.locator('#brief-toggle').click();await page.locator('[data-objective="roma"]').click();await page.waitForTimeout(1200);for(let i=0;i<3;i++){await page.locator('#zoom-in').click();await page.waitForTimeout(500)}await page.screenshot({path:process.env.SPQR_ATLAS_RIVER_SCREENSHOT})}
  await page.evaluate(()=>localStorage.setItem('spqr-relief-v2','on'));
  await page.reload({waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',{timeout:30000});
+ await atlasReady();
  assert.equal(await page.locator('#relief-toggle').getAttribute('aria-pressed'),'true','The enabled relief preference should survive reload');
  assert.deepEqual(await contourState(),['none','none'],'The cleaner Italian terrain preference should survive reload');
  const egypt=newGrandGame('egypt');
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),egypt);
  await page.reload({waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',{timeout:30000});
+ await atlasReady();
  await page.waitForTimeout(1400);
  await page.locator('#zoom-in').click();await page.locator('#zoom-in').click();
  await waitForTerrain(/\/terrain\/7\/(7[0-9]|8[0-9])\//,'Eastern Mediterranean zoom 7 did not use bundled local terrain');
@@ -307,7 +315,7 @@ try{
  const galatia=newGrandGame('galatia');
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),galatia);
  await page.reload({waitUntil:'domcontentloaded'});
- try{await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',null,{timeout:60000})}
+ try{await atlasReady()}
  catch(error){const status=await page.locator('#status').evaluate(el=>({display:el.style.display,text:el.textContent})).catch(()=>null);throw Error(`Atlas reload did not finish: ${JSON.stringify({status,errors,missingTerrain:missingTerrain.slice(-8)})}`,{cause:error})}
  await page.waitForTimeout(1400);
  await page.waitForFunction(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return !map.isMoving()},null,{timeout:20000});
@@ -405,7 +413,7 @@ try{
  const armenia=newGrandGame('armenia');
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),armenia);
  await page.reload({waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>document.querySelector('#status')?.style.display==='none',{timeout:30000});
+ await atlasReady();
  await page.waitForTimeout(1400);
  await page.locator('#zoom-in').click();await page.locator('#zoom-in').click();
  await waitForTerrain(/\/terrain\/7\/(7[8-9]|8[0-2])\//,'Armenian zoom 7 did not use bundled mountain terrain');

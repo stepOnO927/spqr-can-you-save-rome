@@ -7,7 +7,7 @@ import {placeSeaMarkers} from './sea-layout.js';
 import {bindEmergencyRelease} from '../budget-ui.js?v=20261226j';
 import {fundCivicRelief} from '../civic-relief.js?v=20261226j';
 import {campaignDate as historicalCampaignDate} from '../campaign-calendar.js';
-import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261224r';
+import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261227b';
 import {renderLocalGovernor} from './local-governor-ui.js?v=20261213';
 import {renderSecurity} from './security-ui.js?v=20261213';
 import {renderOffices} from './offices-ui.js?v=20261213';
@@ -33,7 +33,7 @@ import {mediateCourtDispute} from '../character-system.js?v=20261213';
 import {nationalBudget} from '../national-budget.js?v=20261224i';
 import {budgetHtml} from '../budget-ui.js?v=20261226j';
 import republicanRoads from './land-roads.js?v=20261224q';
-import {physicalStyle,earlyTerrainRegions,terrainSwatches} from './physical-style.js?v=20261226c';
+import {physicalStyle,earlyTerrainRegions,terrainSwatches} from './physical-style.js?v=20261227b';
 import {addSeaPaper,addSeaEngraving} from './sea-paper.js?v=20261225m';
 import {physicalLabels} from './physical-labels.js?v=20261225m';
 import {ancientPlaceLabels} from './ancient-place-labels.js';
@@ -330,7 +330,7 @@ map.on('moveend',()=>{
    const lon=source.coordinates.map(point=>point[0]),lat=source.coordinates.map(point=>point[1]);
    return Math.max(...lon)>=view.getWest()&&Math.min(...lon)<=view.getEast()&&Math.max(...lat)>=view.getSouth()&&Math.min(...lat)<=view.getNorth();
   }).every(([id])=>map.isSourceLoaded(id));
-  const hydroSources=['rivers','lakes','fucino-lake',...(zoom>=8?['garda-lake-detail']:[]),...(zoom>=8.1?['po-river-detail','central-italy-rivers','ariminum-rivers']:[])];
+  const hydroSources=['rivers','lakes','fucino-lake',...(zoom>=8?['garda-lake-detail']:[]),...(zoom>=7.35?['ariminum-rivers']:[]),...(zoom>=8.1?['po-river-detail','central-italy-rivers']:[])];
   const hydroReady=hydroSources.every(id=>map.isSourceLoaded?.(id)??true);
   const seaReady=zoom<7.5||(map.isSourceLoaded?.('sea-depth-close')??true);
   const ready=now-mapChartedAt>=mapChartSettleMs&&now-mapSourceAt>=450&&masksReady&&terrainReady&&seaReady&&overviewReady&&hydroReady&&!(map.isMoving?.()??false);
@@ -360,7 +360,17 @@ function refreshPhysicalLabels(){
   if(overview&&label.overviewSubtitle){const subtitle=document.createElement('small');subtitle.textContent=label.en;element.append(subtitle)}
   element.hidden=currentMapMode==='maritime'&&label.kind==='sea'||zoom<(label.minZoom??7.4)||zoom>=(label.maxZoom??Infinity);
  }
- const rubicon=document.querySelector('.rubicon-label');if(rubicon){rubicon.textContent=lang==='zh'?'卢比孔河 · 约':'RVBICO · ~';rubicon.title=lang==='zh'?'古河道位置有争议；此处为约略区域。':'Approximate area; ancient course disputed'}
+ const rubicon=document.querySelector('.rubicon-label');
+ if(rubicon){
+  // Keep the approximate marker between the modern Savio and Marecchia.
+  // A long westward label would read as the name of the Savio.
+  const compact=zoom>=7.35&&zoom<8.45;
+  rubicon.classList.toggle('between-rivers',compact);
+  const qualifier=document.createElement('span');
+  qualifier.textContent=lang==='zh'?' · 约':' · ~';
+  rubicon.replaceChildren(lang==='zh'?'卢比孔河':'RVBICO',qualifier);
+  rubicon.title=lang==='zh'?'古河道位置有争议；此处为约略区域。':'Approximate area; ancient course disputed';
+ }
  for(const {label,element} of ancientPlaceMarkers){element.textContent=label[lang];element.hidden=zoom<label.minZoom}
  clipPhysicalLabels();
 }
@@ -973,7 +983,7 @@ function renderTerrainLegend(){
  document.querySelector('#map-mode-note').textContent=(lang==='zh'?'地图采用现代高程、河湖与海岸。区域视角的海色来自现代海深分区；近景海色来自已有高程瓦片的现代海底数值，并按同一海岸线裁切。海色不表示精确测深或古代航海情报；细波纹只是装饰，岸边柔光仅标示海岸。可单独开启山体光影。':'The atlas uses modern elevation, rivers, lakes and shoreline. Regional sea colors suggest modern depth zones; close sea colors use bundled modern seabed elevations clipped to the same shoreline. Neither color represents exact soundings or ancient naval intelligence. Fine wave marks are decorative, and the shore glow only marks the coast. Hill shading can be toggled separately.')+(lang==='zh'?' 淡虚线：全景现代5°、近景现代1°海上经纬网，非古航线。':' Faint dashes: modern 5° sea grid at overview and 1° grid close up, not ancient routes.')+(poNearby?(lang==='zh'?' 波河口虚线与柔光仅标示年代未定的海岸参考位置；局部圆顺的现代海岸仍决定海陆，并非前49年海岸复原。':' Po: the dashed line and soft band mark an undated shore reference; the locally rounded modern coast still determines land and sea, not a reconstructed 49 BCE shoreline.'):'' );
  if(egyptNearby)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 尼罗河三角洲浅绿色区域根据现代河道示意，不代表前49年的冲积土或耕地边界。':' The pale green Nile Delta follows modern mapped branches schematically, not a surveyed 49 BCE alluvial or farmland boundary.';
  if(map.getZoom()>=8.1&&center.lng>=9.5&&center.lng<=13.1&&center.lat>=41&&center.lat<=43.85)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 台伯河与阿诺河近景线条取自2006—2012年现代河网，不是前49年的精确河道。':' The close Tiber and Arno lines come from a 2006–2012 modern river network, not surveyed 49 BCE courses.';
- if(map.getZoom()>=8.1&&center.lng>=11.8&&center.lng<=12.9&&center.lat>=43.6&&center.lat<=44.5)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 阿里米努姆附近的马雷基亚河与萨维奥河线条取自现代开放地图，不是前49年的精确河道或河口。':' The Marecchia and Savio lines near Ariminum follow modern open-map courses, not surveyed 49 BCE rivers or mouths.';
+ if(map.getZoom()>=7.35&&center.lng>=11.8&&center.lng<=12.9&&center.lat>=43.6&&center.lat<=44.5)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 阿里米努姆附近的马雷基亚河与萨维奥河线条取自现代开放地图，不是前49年的精确河道或河口。':' The Marecchia and Savio lines near Ariminum follow modern open-map courses, not surveyed 49 BCE rivers or mouths.';
  if(ravennaNearby)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 拉文纳附近细长色带是约公元100年的古海滩脊与河岸地貌研究复原；它们不是前49年的精确海岸，也不改变海陆。':' The narrow bands near Ravenna are reconstructed beach and river ridges for roughly 100 CE; they are not an exact 49 BCE coast and do not change land or sea.';
  if(poRomanNearby)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 穆蒂纳以北的细虚线是考古记录中的罗马时期排水与土地划分痕迹，年代涵盖前2世纪至公元5世纪；不能断定每条线在前49年已存在。':' The fine dashed lines north of Mutina are archaeological traces of Roman drainage and land division, broadly dated from the 2nd century BCE to the 5th century CE; individual lines are not verified for 49 BCE.';
  if(fucinoNearby)document.querySelector('#map-mode-note').textContent+=lang==='zh'?' 富奇诺湖按现代高程与文献所述水位作约略重建；前49年的湖岸位置未被精确测定，虚线表示此不确定性。':' Fucino Lake is an approximate reconstruction from modern elevation and a published water-level estimate. Its 49 BCE shore was not surveyed; the dashed line marks that uncertainty.';
@@ -988,7 +998,9 @@ function renderTerrainLegend(){
  if(poRomanNearby)items.splice(1,0,['#587d78',lang==='zh'?'罗马时期排水痕迹（年代范围较宽）':'Roman drainage traces (broad date)',true]);
  if(fucinoNearby)items.splice(1,0,['#5b9093',lang==='zh'?'富奇诺湖（排干前示意）':'Fucino Lake (pre-drainage model)'],['#e3e2c8',lang==='zh'?'古湖岸参考线（不确定）':'Approximate ancient lakeshore',true]);
  if(egyptNearby)items.splice(1,0,['#829a72',lang==='zh'?'尼罗河三角洲低地（示意）':'Nile Delta lowland (schematic)'],['#785f49',lang==='zh'?'现代高程等高线（10–200米）':'Modern elevation contours (10–200 m)']);
- if(!poNearby&&map.getZoom()>=8.3&&((italyContoursEnabled&&center.lng>=8.4&&center.lng<=16.9&&center.lat>=39.9&&center.lat<=47.5)||(center.lng>=21.796875&&center.lng<=31.640625&&center.lat>=33.72434&&center.lat<=43.06889)))items.splice(1,0,['#60604b',lang==='zh'?'现代高程等高线（250–1500米）':'Modern elevation contours (250–1500 m)']);
+ const italyLines=italyContoursEnabled&&map.getZoom()>=7&&inAtlasView(physicalStyle.sources['italy-contours'],view);
+ const aegeanLines=map.getZoom()>=8.3&&center.lng>=21.796875&&center.lng<=31.640625&&center.lat>=33.72434&&center.lat<=43.06889;
+ if(italyLines||aegeanLines)items.splice(1,0,['#60604b',lang==='zh'?'现代高程等高线（250–1500米）':'Modern elevation contours (250–1500 m)']);
  document.querySelector('.legend').innerHTML=items.map(([color,label,dashed])=>`<span><b class="swatch" style="background:${dashed?`repeating-linear-gradient(90deg,${color} 0 4px,transparent 4px 7px)`:color}"></b>${label}</span>`).join('');
  refreshMapNote();
 }

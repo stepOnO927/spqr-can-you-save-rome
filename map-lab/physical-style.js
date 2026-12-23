@@ -208,7 +208,7 @@ export const physicalStyle={
   {id:'waterways-minor',type:'line',source:'rivers',minzoom:7,filter:['all',['>',['get','rank'],6],['!=',['get','name'],'Tevere']],paint:{'line-color':'#67999a','line-opacity':.72,'line-width':['interpolate',['linear'],['zoom'],7,.55,9,1.05]}},
   {id:'waterways-tiber-overview',type:'line',source:'rivers',minzoom:5.1,maxzoom:8.1,filter:['==',['get','name'],'Tevere'],paint:{'line-color':'#377780','line-opacity':.72,'line-width':['interpolate',['linear'],['zoom'],5.1,.7,7,1.1,8.1,1.25]}},
   {id:'waterways-central-italy',type:'line',source:'central-italy-rivers',minzoom:8.1,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#5c9293','line-opacity':.78,'line-width':['interpolate',['linear'],['zoom'],8.1,.85,9.2,1.45]}},
-  {id:'waterways-ariminum',type:'line',source:'ariminum-rivers',minzoom:8.1,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#5c9293','line-opacity':.78,'line-width':['interpolate',['linear'],['zoom'],8.1,.85,9.2,1.45]}},
+  {id:'waterways-ariminum',type:'line',source:'ariminum-rivers',minzoom:7.35,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#367a83','line-opacity':['interpolate',['linear'],['zoom'],7.35,0,7.65,.75,8.5,.86],'line-width':['interpolate',['linear'],['zoom'],7.35,.7,7.8,1.15,9.2,1.55]}},
   // The ocean geometry includes seams between source polygons. MapLibre's
   // default fill antialiasing outlines those seams as false diagonal lines
   // over open water; the separate coastline layer supplies the real shore.

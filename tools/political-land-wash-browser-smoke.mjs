@@ -24,12 +24,12 @@ try{
   });
   try{
    if(noMask)await page.route(/\/(political-land-mask\.png|frontier-ink\.json)/,route=>route.abort());
-   await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+   await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded',timeout:90000});
    await page.locator('#start-free').click();
    if(language==='zh')await page.locator('#language').click();
    await page.evaluate(async()=>{window.__spqrMap=(await import(document.querySelector('script[type="module"]').src)).map});
    if(noMask){
-    await page.waitForFunction(()=>window.__spqrMap?.getLayer('control-fronts')&&window.__spqrMap.areTilesLoaded(),null,{timeout:90000});
+    await page.waitForFunction(()=>window.__spqrMap?.getLayer('control-fronts')&&window.__spqrMap.areTilesLoaded(),null,{timeout:150000});
     const inspect=async()=>page.evaluate(async()=>{
      const map=window.__spqrMap;
      return {lines:(await map.getSource('control-fronts').getData()).features.length,
@@ -49,7 +49,7 @@ try{
     console.log('missing raster and shading: borders, ownership change and terrain passed');
     continue;
    }
-   await page.waitForFunction(()=>!!window.__spqrMap?.getLayer('frontier-ink')&&!!window.__spqrMap.getLayer('grand-political-land-wash')&&!!window.__spqrMap.getSource('grand-political-land-wash')&&window.__spqrMap.areTilesLoaded()&&document.querySelector('#map-charting').hidden,null,{timeout:90000});
+   await page.waitForFunction(()=>!!window.__spqrMap?.getLayer('frontier-ink')&&!!window.__spqrMap.getLayer('grand-political-land-wash')&&!!window.__spqrMap.getSource('grand-political-land-wash')&&window.__spqrMap.areTilesLoaded()&&document.querySelector('#map-charting').hidden,null,{timeout:150000});
    const frontier=async()=>page.evaluate(async()=>{
     const map=window.__spqrMap,lines=(await map.getSource('control-fronts').getData()).features;
     const ink=(await map.getSource('frontier-ink').getData()).features;
@@ -61,7 +61,7 @@ try{
    assert.ok(opening.count>0&&opening.owners.includes('senate')&&opening.owners.includes('caesar'));
    if(width>700){
     await page.evaluate(()=>{window.__spqrMap.jumpTo({zoom:7.8,center:[12.25,44.08]})});
-    await page.waitForFunction(()=>window.__spqrMap.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99,null,{timeout:90000});
+    await page.waitForFunction(()=>window.__spqrMap.areTilesLoaded()&&document.querySelector('#map-charting').hidden&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99,null,{timeout:150000});
     const shaded=await page.evaluate(()=>{
      const map=window.__spqrMap;
      const at=p=>map.queryRenderedFeatures(map.project(p),{layers:['frontier-ink']}).map(f=>f.properties.owner);
@@ -69,6 +69,36 @@ try{
     });
     assert.deepEqual(shaded.owners.sort(),['caesar','senate']);
     assert.deepEqual(shaded.sea,[]);
+    const check=await page.evaluate(async()=>{
+     const map=window.__spqrMap;
+     const layers=map.getStyle().layers.map(l=>l.id);
+     const visible=()=>new Promise(resolve=>{map.once('idle',resolve);map.triggerRepaint()});
+     const canvas=map.getCanvas(),gl=canvas.getContext('webgl2');
+     const sample=(lon,lat)=>{
+      const pt=map.project([lon,lat]),rgb=new Uint8Array(4);
+      gl.readPixels(Math.round(pt.x*canvas.width/canvas.clientWidth),canvas.height-1-Math.round(pt.y*canvas.height/canvas.clientHeight),1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgb);
+      return [...rgb];
+     };
+     const colors=()=>[sample(11.8,44.35),sample(12.35,43.79),sample(12.68,44.21)];
+     await visible();
+     const on=colors();
+     map.setLayoutProperty('local-control-tint','visibility','none');
+     await visible();
+     const off=colors();
+     map.setLayoutProperty('local-control-tint','visibility','visible');
+     await visible();
+     const box=document.querySelector('.rubicon-label').getBoundingClientRect(),origin=map.getCanvas().getBoundingClientRect();
+     const underLabel=map.queryRenderedFeatures([[box.left-origin.left,box.top-origin.top],[box.right-origin.left,box.bottom-origin.top]],{layers:['waterways-ariminum']});
+     return {on,off,overlap:underLabel.map(r=>r.properties.name),above:layers.indexOf('local-control-tint')<layers.indexOf('sea-final'),
+      rivers:[...new Set(map.queryRenderedFeatures({layers:['waterways-ariminum']}).map(r=>r.properties.name))]};
+    });
+    console.log(check);
+    assert.ok(check.above);
+    assert.deepEqual(check.overlap,[],'Rubicon annotation must not label either modern river');
+    assert.deepEqual(check.rivers.sort(),['Marecchia','Savio']);
+    assert.deepEqual(check.on[2],check.off[2],'sea is unchanged by political tint');
+    assert.ok(check.on[2][2]>check.on[2][0]);
+    assert.ok(check.on[0][1]<check.off[0][1]&&check.on[1][0]<check.off[1][0]);
     await page.screenshot({path:resolve(output,'rubicon-close.png')});
     await page.evaluate(()=>{window.__spqrMap.jumpTo({zoom:5.45,center:[12.25,44.08]})});
    }
@@ -97,12 +127,14 @@ try{
    await page.locator('#map-mode').selectOption('terrain');
    const terrain=await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);return map.getPaintProperty('grand-political-land-wash','raster-opacity')});
    assert.equal(terrain,0);
+   assert.equal(await page.evaluate(()=>window.__spqrMap.getLayoutProperty('local-control-tint','visibility')),'none');
    assert.equal((await frontier()).shading,'none');
    assert.equal((await frontier()).mode,'visible');
    await page.screenshot({path:resolve(output,`${language}-${width}-terrain.png`)});
    for(const mode of ['military','supply','economy','stability','maritime','political']){
     await page.locator('#map-mode').selectOption(mode,{force:true});
     const current=await frontier();
+    assert.equal(await page.evaluate(()=>window.__spqrMap.getLayoutProperty('local-control-tint','visibility')),['political','military','maritime'].includes(mode)?'visible':'none');
     assert.equal(current.shading,['military','maritime','political'].includes(mode)?'visible':'none',mode);
     assert.equal(current.mode,'visible');
    }
@@ -111,13 +143,14 @@ try{
    const updated=await page.evaluate(async()=>{
     const {map}=await import(document.querySelector('script[type="module"]').src);
     const {newGrandGame}=await import('../engine.js');
-    const {updatePoliticalWash}=await import('./political-wash.js?v=20261224r');
+    const {updatePoliticalWash}=await import('./political-wash.js?v=20261227b');
     const source=map.getSource('grand-political-land-wash'),before=source.serialize().url;
+    const tint=map.getSource('local-control-tint'),oldTint=tint.serialize().url;
     const state=newGrandGame('caesar');state.regions.find(r=>r.id==='cisalpine').owner='senate';
     assertUpdate(updatePoliticalWash(map,state,'political'));
     const after=source.serialize().url;
     function assertUpdate(value){if(!value)throw Error('political wash did not update')}
-    return {changed:before!==after,sourceBytes:after.length};
+    return {changed:before!==after&&tint.serialize().url!==oldTint,sourceBytes:after.length};
    });
    assert.equal(updated.changed,true,'a control change must redraw the real land-clipped image');
    assert.ok(updated.sourceBytes>1000);

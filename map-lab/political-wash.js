@@ -22,6 +22,19 @@ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=h
 const context=canvas.getContext('2d');
 let landMask=null,lastOwners='',ready=false;
 const layer='grand-political-land-wash';
+const local='local-control-tint';
+const corners=[[bounds[0],bounds[3]],[bounds[2],bounds[3]],[bounds[2],bounds[1]],[bounds[0],bounds[1]]];
+// The historical extent ends inland of several modern shores. Soften its
+// exterior at local scale. Only draw this beneath the opaque ocean at 7.5+.
+// Shared borders, city hit targets and the ownership data stay independent.
+function localTint(){
+ const tint=document.createElement('canvas');
+ tint.width=width/2;tint.height=height/2;
+ const ctx=tint.getContext('2d');
+ ctx.filter='blur(1.65px)';
+ ctx.drawImage(field,0,0,tint.width,tint.height);
+ return tint.toDataURL('image/png');
+}
 const political=mode=>['political','military','maritime'].includes(mode);
 
 // Rasterize the playable cells in the same Mercator frame as the land mask.
@@ -88,7 +101,10 @@ export async function addPoliticalWash(map,state){
  try{await image.decode()}catch{return}
  landMask=image;
  drawRaster(latestOwners);
- map.addSource(layer,{type:'image',url:canvas.toDataURL('image/png'),coordinates:[[bounds[0],bounds[3]],[bounds[2],bounds[3]],[bounds[2],bounds[1]],[bounds[0],bounds[1]]]});
+ map.addSource(layer,{type:'image',url:canvas.toDataURL('image/png'),coordinates:corners});
+ map.addSource(local,{type:'image',url:localTint(),coordinates:corners});
+ map.addLayer({id:local,type:'raster',source:local,minzoom:7.5,layout:{visibility:showInk?'visible':'none'},
+  paint:{'raster-opacity':['interpolate',['linear'],['zoom'],7.5,.105,7.8,.17,9.2,.12],'raster-fade-duration':0}},map.getLayer('frontier-ink')?'frontier-ink':'control-fronts');
  map.addLayer({id:layer,type:'raster',source:layer,paint:{'raster-opacity':0,'raster-fade-duration':0}},map.getLayer('frontier-ink')?'frontier-ink':'control-fronts');
 }
 
@@ -98,11 +114,13 @@ export function updatePoliticalWash(map,state,mode){
  const source=map.getSource(layer);
  const raster=!!map.getLayer(layer)&&typeof source?.updateImage==='function';
  if(paint(state)){
+  if(map.getLayer(local))map.getSource(local).updateImage({url:localTint()});
   if(raster)source.updateImage({url:canvas.toDataURL('image/png')});
   map.getSource('control-fronts').setData(frontiers);
   if(strips&&map.getSource('frontier-ink'))map.getSource('frontier-ink').setData(frontierInk(strips,latestOwners));
  }
  if(map.getLayer('frontier-ink'))map.setLayoutProperty('frontier-ink','visibility',showInk?'visible':'none');
- if(raster)map.setPaintProperty(layer,'raster-opacity',political(mode)?['interpolate',['linear'],['zoom'],4,1,5.45,1,6.4,.43,7.15,0]:0);
+ if(map.getLayer(local))map.setLayoutProperty(local,'visibility',showInk?'visible':'none');
+ if(raster)map.setPaintProperty(layer,'raster-opacity',political(mode)?['interpolate',['linear'],['zoom'],4,1,5.45,1,6.4,.52,7.49,.29,7.5,0]:0);
  return raster;
 }

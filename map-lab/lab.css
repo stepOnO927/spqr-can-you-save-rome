@@ -400,3 +400,14 @@ body.grand-campaign:not(.atlas-focus,.leader-overview) .grand-site.near-army:not
 }
 #map:lang(zh) .rubicon-label{font-size:12px;letter-spacing:0}
 #map .physical-label-sea.sea-inset{font-size:12px;letter-spacing:.045em}
+
+.grand-campaign #map .rubicon-label.between-rivers{
+ translate:-2px 20px;
+ padding:0;
+ text-align:center;
+ font-size:10px;
+ letter-spacing:0;
+ line-height:1.15;
+}
+.grand-campaign #map .rubicon-label.between-rivers span{display:block}
+.grand-campaign #map .rubicon-label.between-rivers::after{display:none}
