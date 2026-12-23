@@ -29,6 +29,30 @@ import italyContours from './italy-contours.js?v=20261213';
 const coarseWesternDeltaLine=feature=>feature.properties.name===null&&feature.properties.rank===7&&feature.geometry.type==='LineString'&&feature.geometry.coordinates.length===7&&feature.geometry.coordinates[0][0]===30.75488&&feature.geometry.coordinates.at(-1)[0]===29.95825;
 const displayedRivers=campaignWaterways({...rivers,features:rivers.features.filter(feature=>!coarseWesternDeltaLine(feature))});
 const coastline=omitCanalBanks(realCoastline(land));
+// Width of a closed island at MapLibre zoom zero, in projected pixels.
+// A clipped stretch of mainland has no independent island silhouette.
+function shoreSpan(points){
+ const first=points[0],last=points.at(-1);
+ if(first[0]!==last[0]||first[1]!==last[1])return 512;
+ let west=Infinity,east=-Infinity,south=Infinity,north=-Infinity;
+ for(const [lon,lat] of points){
+  west=Math.min(west,lon);east=Math.max(east,lon);
+  south=Math.min(south,lat);north=Math.max(north,lat);
+ }
+ const y=lat=>Math.asinh(Math.tan(lat*Math.PI/180))*512/(2*Math.PI);
+ return Math.max((east-west)*512/360,y(north)-y(south));
+}
+for(const feature of coastline.features){
+ feature.properties={...feature.properties,shoreSpan:shoreSpan(feature.geometry.coordinates)};
+}
+// Keep every land and water polygon. Fade the decorative lines before
+// a subpixel islet turns into a bright dot larger than the island itself.
+function shoreOpacity(stops,start,end){
+ return ['interpolate',['linear'],['zoom'],...stops.flatMap(([zoom,opacity])=>[
+  zoom,['interpolate',['linear'],['get','shoreSpan'],start/2**zoom,0,end/2**zoom,opacity]
+ ])];
+}
+
 
 // An approximate alluvial plain between the two mapped Nile branches. The
 // matched sea mask clips its northern edge to the GSHHG shoreline.
@@ -165,6 +189,11 @@ export const physicalStyle={
   // A local archaeological reconstruction of ridges, not a shore mask.
   {id:'ravenna-ridge-fill',type:'fill',source:'ravenna-paleolandforms',minzoom:8.2,layout:{visibility:'none'},paint:{'fill-color':['match',['get','kind'],'beach-ridge','#b38d65','#758975'],'fill-opacity':['interpolate',['linear'],['zoom'],8.2,.08,9,.23]}},
   {id:'ravenna-ridge-edge',type:'line',source:'ravenna-paleolandforms',minzoom:8.2,layout:{visibility:'none','line-join':'round','line-cap':'round'},paint:{'line-color':['match',['get','kind'],'beach-ridge','#8c6d4c','#60775e'],'line-width':['interpolate',['linear'],['zoom'],8.2,.45,9,.9],'line-opacity':['interpolate',['linear'],['zoom'],8.2,.13,9,.35]}},
+  // These broad historical polygons orient the overview, but their straight
+  // source edges should not masquerade as surveyed provincial borders locally.
+  {id:'control',type:'fill',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'fill-color':['match',['get','id'],'gaul','#ad4d3d','narbo','#ad4d3d','italy','#b0a480','greece','#778994','sicilia','#778994','hispania','#778994','asia','#778994','syria','#778994','africa','#778994','#aa9c75'],'fill-opacity':['interpolate',['linear'],['zoom'],6,.30,7,.18,8.5,0]}},
+  {id:'province-outline',type:'line',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'line-color':'#f1deb0','line-opacity':['interpolate',['linear'],['zoom'],6,.72,7,.4,8.5,0],'line-width':1.25}},
+  // Keep inland water above the live campaign tints inserted before control.
   {id:'natural-lakes',type:'fill',source:'lakes',filter:['!=',['get','name'],'Lago di Garda'],paint:{'fill-color':'#5b9093','fill-opacity':.88}},
   {id:'fucino-historical-fill',type:'fill',source:'fucino-lake',paint:{'fill-color':'#5b9093','fill-opacity':.8}},
   {id:'fucino-historical-shore',type:'line',source:'fucino-lake',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#e3e2c8','line-opacity':.9,'line-width':['interpolate',['linear'],['zoom'],6,.7,9.2,1.7],'line-dasharray':[3,2]}},
@@ -180,10 +209,6 @@ export const physicalStyle={
   {id:'waterways-tiber-overview',type:'line',source:'rivers',minzoom:5.1,maxzoom:8.1,filter:['==',['get','name'],'Tevere'],paint:{'line-color':'#377780','line-opacity':.72,'line-width':['interpolate',['linear'],['zoom'],5.1,.7,7,1.1,8.1,1.25]}},
   {id:'waterways-central-italy',type:'line',source:'central-italy-rivers',minzoom:8.1,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#5c9293','line-opacity':.78,'line-width':['interpolate',['linear'],['zoom'],8.1,.85,9.2,1.45]}},
   {id:'waterways-ariminum',type:'line',source:'ariminum-rivers',minzoom:8.1,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#5c9293','line-opacity':.78,'line-width':['interpolate',['linear'],['zoom'],8.1,.85,9.2,1.45]}},
-  // These broad historical polygons orient the overview, but their straight
-  // source edges should not masquerade as surveyed provincial borders locally.
-  {id:'control',type:'fill',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'fill-color':['match',['get','id'],'gaul','#ad4d3d','narbo','#ad4d3d','italy','#b0a480','greece','#778994','sicilia','#778994','hispania','#778994','asia','#778994','syria','#778994','africa','#778994','#aa9c75'],'fill-opacity':['interpolate',['linear'],['zoom'],6,.30,7,.18,8.5,0]}},
-  {id:'province-outline',type:'line',source:'historical',filter:['!=',['get','id'],'roman-extent'],paint:{'line-color':'#f1deb0','line-opacity':['interpolate',['linear'],['zoom'],6,.72,7,.4,8.5,0],'line-width':1.25}},
   // The ocean geometry includes seams between source polygons. MapLibre's
   // default fill antialiasing outlines those seams as false diagonal lines
   // over open water; the separate coastline layer supplies the real shore.
@@ -208,9 +233,16 @@ export const physicalStyle={
   {id:'isthmus-land',type:'fill',source:'isthmus-cuts',paint:{'fill-color':'#e7d8b7','fill-antialias':false}},
   // Keep narrow channels open at regional scale. A dark hairline carries
   // the silhouette. The warm inner stroke resolves only as the coast grows.
-  {id:'coastal-halo',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#98d7ca','line-width':['interpolate',['linear'],['zoom'],4,2,5.5,4,7,7,9,12],'line-blur':['interpolate',['linear'],['zoom'],4,1,7,3,9,5],'line-opacity':['interpolate',['linear'],['zoom'],4,.08,6,.19,9,.24]}},
-  {id:'shore-ink',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#214047','line-width':['interpolate',['linear'],['zoom'],4,1,5.5,1.6,7,2,9,2.9],'line-opacity':['interpolate',['linear'],['zoom'],4,.58,6,.7,9,.6]}},
-  {id:'coastline-finish',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f4e4bb','line-width':['interpolate',['linear'],['zoom'],4,.4,5.5,.7,7,1,9,1.5],'line-opacity':['interpolate',['linear'],['zoom'],4,.32,5.5,.58,7,.76,9,.87]}},
+  {id:'coastal-halo',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{
+   'line-color':'#98d7ca','line-width':['interpolate',['linear'],['zoom'],4,2,5.5,4,7,7,9,12],
+   'line-blur':['interpolate',['linear'],['zoom'],4,1,7,3,9,5],
+   'line-opacity':shoreOpacity([[4,.06],[5.5,.1],[7,.15],[9,.22],[11,.24]],4,14)}},
+  {id:'shore-ink',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{
+   'line-color':'#294745','line-width':['interpolate',['linear'],['zoom'],4,.95,5.5,1.2,7,1.55,9,2.7],
+   'line-opacity':shoreOpacity([[4,.56],[5.5,.64],[7,.69],[9,.63],[11,.6]],.55,3)}},
+  {id:'coastline-finish',type:'line',source:'coastline',layout:{'line-join':'round','line-cap':'round'},paint:{
+   'line-color':'#f4e4bb','line-width':['interpolate',['linear'],['zoom'],4,.35,5.5,.5,7,.7,9,1.35],
+   'line-opacity':shoreOpacity([[4,.15],[5.5,.22],[7,.4],[9,.8],[11,.87]],2,8)}},
   // This visual band follows an undated reference line, not an ancient land mask.
   {id:'po-historic-band',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none','line-join':'round','line-cap':'round'},paint:{'line-color':'#a5b599','line-width':['interpolate',['linear'],['zoom'],8.2,9,9,22],'line-blur':['interpolate',['linear'],['zoom'],8.2,3,9,6],'line-opacity':.26}},
   {id:'po-historic-shore',type:'line',source:'po-historic-coast',filter:['==',['get','kind'],'historical-shore'],minzoom:8.2,layout:{visibility:'none'},paint:{'line-color':'#84694d','line-width':['interpolate',['linear'],['zoom'],8.2,1,9,1.6],'line-opacity':.78,'line-dasharray':[3,2]}}

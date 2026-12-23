@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Island outlines and inland water.** Shore ink and decorative strokes now respond to projected island size. All coastline paths are retained, including clipped continental segments. Lakes and rivers draw above political and military washes. Run `node --test test/shore-scale.test.js` and `node tools/shore-scale-review.mjs` to compare Italy and the Aegean and sample southern Garda across three modes. The existing land mask and approximate historical boundaries remain in use.
+
 - **Circus controls and driver invitations.** P or the pause button suspends the field. Blur and hidden tabs require explicit resume. Braking overrides acceleration and burst. Captured pointer IDs and keyboard keys are tracked separately. The first podium makes Cassia available, and a narrow-circuit win makes Decimus available. Existing best places and cup records qualify without new payment. Eliminated drivers stay out.
 
   Run `node tools/race-input-browser.mjs` for 320 and 390 pixel portrait layouts, 844 × 390 landscape, simultaneous touch inputs, bilingual pause, and two complete keyboard-driven races. The controller follows the drawn player arrow at simulated 60 Hz, checks the actual balance against both payouts and verifies the roster on refresh. `node tools/race-wheel-smoke.mjs` and `node tools/race-language-smoke.mjs` cover wheel failure, fifth place and elimination. These are automated browser checks. Human race difficulty and physical handset input still need playtesting.
