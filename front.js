@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:4,occupationRisk:35};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -345,9 +345,11 @@ export function recentSetback(s,owner,to){
 // the column again. This only affects discretionary friendly transfers.
 export function overloadedReturn(s,a,to){
  const previous=a.lastRelief;
- if(!previous||previous.from!==to||time(s)-previous.at>8||!s.front||!civil(s,'caesar','senate'))return false;
+ if(!previous||previous.from!==to||time(s)-previous.at>balance.reliefMonths||!s.front||!civil(s,'caesar','senate'))return false;
  const district=site(s,to);
- if(district?.owner!==a.owner||s.armies.some(b=>b.siege?.region===to))return false;
+ // An insecure occupation can justify returning to defend it despite the strain.
+ if(district?.owner!==a.owner||s.armies.some(b=>b.siege?.region===to)||
+    (district.administrativeStatus==='occupied'&&district.loyalty<balance.occupationRisk))return false;
  const load=s.armies.filter(b=>b!==a&&b.owner===a.owner&&b.men>0&&
   (b.move?b.move.to===to:b.region===to)).reduce((n,b)=>n+b.men,a.men);
  return load>district.supply*1000||district.administrativeStatus==='occupied'&&!district.depot;

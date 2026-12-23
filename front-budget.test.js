@@ -38,3 +38,18 @@ test('A resisting city outlasts the siege, then the courier starts on the captur
   assert.equal((s.world.romanVictoryNotice||s.world.romanDefeatNotice).remaining,3);
  }
 });
+
+test('Starting a new siege cannot cancel a dispatched courier on either side',()=>{
+ for(const player of ['caesar','senate']){
+  const s=newGame(player);ledger(s);
+  const army=s.armies.find(a=>a.id==='xiii');
+  s.armies=[army];
+  const advance=player==='caesar'?advanceRomanVictory:advanceRomanDefeat;
+  advance(s);
+  army.siege={region:'roma',remaining:6};
+  for(let i=0;i<2;i++){advance(s);assert.ok(!s.victory&&!s.defeat)}
+  advance(s);
+  assert.equal(s.victor,'caesar');
+  assert.ok(player==='caesar'?s.victory:s.defeat);
+ }
+});

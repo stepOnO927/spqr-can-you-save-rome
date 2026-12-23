@@ -8,7 +8,7 @@ const [group,slot,count]=process.argv.slice(2);
 if(group.startsWith('tune-')){
  const idx=+group.slice(5);
  if(!Number.isInteger(idx)||idx<0||idx>15)throw Error('calibration settings');
- Object.assign(balance,{shipping:idx&1?1.5:1.35,defence:1.03,veteran:[1.9,1.96,2.02,2.08][idx>>1&3],screen:idx&8?1.16:1.12});
+ Object.assign(balance,{reliefMonths:[2,4,6,8][idx&3],occupationRisk:[0,35,45,55][idx>>2]});
  console.log('RULES',group,JSON.stringify(balance));
 }
 function snapshot(s){

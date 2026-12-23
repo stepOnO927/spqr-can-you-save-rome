@@ -1579,11 +1579,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   }
 }
 
-// A defeated rival must lose both its territories and its field forces. The
-// simulated outcome is not announced until a courier has had time to arrive.
+// In the civil war a siege already underway at the loss of the field
+// army can sustain resistance. Once the courier leaves, another attack
+// cannot reset the deadline. Rebuilding an army still cancels the notice.
 export function advanceRomanVictory(s){
  if(!['caesar','senate'].includes(s.player)||s.victory)return;
- const opponent=s.player==='caesar'?'senate':'caesar',survives=front.resistingSiege(s,opponent)||(!s.front&&s.regions.some(r=>r.owner===opponent))||s.armies.some(a=>a.owner===opponent&&a.men>0),ownSurvives=s.regions.some(r=>r.owner===s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0);
+ const opponent=s.player==='caesar'?'senate':'caesar',survives=(!s.world.romanVictoryNotice&&front.resistingSiege(s,opponent))||(!s.front&&s.regions.some(r=>r.owner===opponent))||s.armies.some(a=>a.owner===opponent&&a.men>0),ownSurvives=s.regions.some(r=>r.owner===s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0);
  if(survives||!ownSurvives||!isWar(s,s.player,opponent)){delete s.world.romanVictoryNotice;return}
  let notice=s.world.romanVictoryNotice;if(!notice||notice.opponent!==opponent){s.world.romanVictoryNotice={opponent,remaining:3};return}
  if(--notice.remaining>0)return;delete s.world.romanVictoryNotice;s.victory=true;s.victor=s.player;
@@ -1596,7 +1597,7 @@ export function advanceRomanVictory(s){
 export function advanceRomanDefeat(s){
  if(!['caesar','senate'].includes(s.player)||s.victory||s.defeat)return;
  const opponent=s.player==='caesar'?'senate':'caesar';
- if(!isWar(s,s.player,opponent)||front.resistingSiege(s,s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0)){delete s.world.romanDefeatNotice;return}
+ if(!isWar(s,s.player,opponent)||(!s.world.romanDefeatNotice&&front.resistingSiege(s,s.player))||s.armies.some(a=>a.owner===s.player&&a.men>0)){delete s.world.romanDefeatNotice;return}
  const territory=s.regions.some(r=>r.owner===s.player);
  if(!territory){delete s.world.romanDefeatNotice;s.defeat=true;s.victor=opponent;s.defeatDate={year:s.year,month:s.month};log(s,'The last Roman field army and remaining territory are lost. The campaign has ended in defeat.','最后一支罗马野战军和余下战区均已失去。战役以失败告终。');return}
  let notice=s.world.romanDefeatNotice;
