@@ -1,4 +1,4 @@
-import {reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
+import {debatePreview,reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
 import {TRADITIONS} from './religious-demographics.js';
 import {IDEAS,MATERIALS} from './inventions.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
@@ -58,6 +58,9 @@ export function atlasLayer(s,mode,zh,html){
   const us=w.units.filter(u=>visible(s,u)&&u.place===r.id);
   if(mode===2&&!capital||mode===5&&!us.length)continue;
   const txt=mode===1?Math.round(share(r,n.faith))+'%':mode===2?'♜':mode===3?String(1+Math.floor((w.nations[r.owner]?.levels.reduce((a,b)=>a+b,0)||0)/4.5)):mode===5?'✦ '+us.length:Math.round(Math.max(0,...w.works.filter(a=>a.origin===s.player&&!a.lost).map(a=>a.reach[r.id]||0)))+'%';
+  if(mode===5){
+   pins+=us.slice(0,3).map((u,i)=>`<g transform="translate(${x+i*21-18} ${y-41})"><path d="M-10 23L-6 2H6L12 23Z" fill="${FACTIONS[u.owner]?.color||'#555'}" stroke="#fad796"/><circle cy="-3" r="6" fill="#e9bf89" stroke="#402817"/><path d="M-7 -4Q0 -18 7 -4M-10 9L-14 6M-14 -15V24" fill="none" stroke="#ffe3a3" stroke-width="3"/><path d="M-14 -15H2L-4 -10H-14Z" fill="${w.faiths[u.faith]?.color||'#ebc869'}"/></g>`).join('');
+  }
   pins+=`<g transform="translate(${x} ${y-22})"><circle r="18" fill="${color}" stroke="#fae2a5" stroke-width="2"/><text y="5" text-anchor="middle" fill="white" stroke="#22170f" paint-order="stroke" stroke-width="3" font-size="13">${txt}</text></g>`;
  }
  return html.replace(/<path data-map-group="([^"]+)"[^>]*>/g,(m,ids)=>{
@@ -98,8 +101,8 @@ export function openPaths(s,zh,api,foreign=null,win=null){
  let body='';
  if(tab===0){
   body=group(t('培养人才 · 8 ¤|Apprentices · 8 ¤'),arts.map(k=>btn('train',k,label(k))).join('')+`<p>${n.artist?label(n.artist.kind==='train'?n.artist.key:'published')+' · '+n.artist.left+t(' 月| mo'):t('委托一件作品需 5 ¤ 和本地纸草、木材或石材。|Commission for 5 ¤ plus local papyrus, timber or stone.')}</p>`+
-  n.people.map(p=>btn('commission',p.id,label(p.role)+' #'+p.id+' · '+p.skill+' ✒')).join(''))+
-  facilities(0,9)+group(t('作品馆|Gallery'),w.works.filter(a=>a.origin===id||a.holder===id||a.reach[place]).slice().reverse().map(a=>`<article class="imm-art" style="--ink:${['','#ccc','#87b87d','#73b0dc','#ca92e9','#ffd879'][a.quality]}"><b>${['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'][a.quality]}　${region(a.city)} · ${label(a.role)} #${a.id}</b><p>${name(a.origin)} → ${name(a.holder)} · ${a.condition}% · ${a.copies} ${t('抄本|copies')} · ${Object.keys(a.reach).length} ${t('战区|regions')}</p>${a.destroyed?t('原件遗失|Original lost'):a.holder===id?btn('tour',a.id,t('巡展|Tour')+' → '+name(foreignId),foreignId)+btn('copy',a.id,t('抄写 3|Copy 3'))+btn('restore',a.id,t('修复 5|Restore 5'))+btn('gift',a.id,t('赠送|Gift')+' → '+name(foreignId),foreignId):btn('buy',a.id,t('购买|Buy')+' '+a.quality*7)+btn('steal',a.id,t('窃取 12|Steal 12'))}</article>`).join(''))+
+  n.people.map(p=>`<article>${btn('commission',p.id,esc(text(p.name))+' · '+label(p.role)+' #'+p.id+' · '+p.skill+' ✒')} <details><summary>${t('生平|Profile')} · ${Math.floor((w.time-p.born)/12)} · ♥ ${p.health}</summary>${region(p.birthplace)} · ${faith(p.faith)} · ${t('忠诚|Loyalty')} ${p.loyalty} · ${t('名望|Renown')} ${p.renown} · ${p.wealth} ¤ · ${t('导师|Mentor')} #${p.mentor||'—'} · ${t('对手|Rivals')} ${p.rivals.join(', ')} ${btn('dismiss',p.id,t('放逐|Exile'))}</details></article>`).join(''))+
+  facilities(0,9)+group(t('作品馆|Gallery'),w.works.filter(a=>a.origin===id||a.holder===id||a.reach[place]).slice().reverse().map(a=>`<article class="imm-art" style="--ink:${['','#ccc','#87b87d','#73b0dc','#ca92e9','#ffd879'][a.quality]}"><b>${['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'][a.quality]}　${esc(text(a.title))||region(a.city)} · ${esc(text(a.by))||label(a.role)} #${a.id}</b><p>${name(a.origin)} → ${name(a.holder)} · ${a.condition}% · ${a.copies} ${t('抄本|copies')} · ${Object.keys(a.reach).length} ${t('战区|regions')}</p>${a.destroyed?t('原件遗失|Original lost'):a.holder===id?btn('tour',a.id,t('巡展|Tour')+' → '+name(foreignId),foreignId)+btn('copy',a.id,t('抄写 3|Copy 3'))+btn('restore',a.id,t('修复 5|Restore 5'))+btn('gift',a.id,t('赠送|Gift')+' → '+name(foreignId),foreignId)+w.works.filter(b=>b.holder===foreignId&&b.reach[place]&&!b.destroyed&&b.quality<=a.quality).slice(0,2).map(b=>btn('exchange',a.id,t('交换|Swap')+' #'+b.id,b.id)).join(''):btn('buy',a.id,t('购买|Buy')+' '+a.quality*7)+btn('steal',a.id,t('窃取 12|Steal 12'))}</article>`).join(''))+
   group(t('文化竞争|Rivalry'),btn('ban','',t('禁售 18 月|Ban for 18 mo'),foreignId)+(w.nations[foreignId]?.people||[]).filter(p=>p.renown).map(p=>btn('invite',p.id,t('招揽|Invite')+label(p.role)+' 30',foreignId)).join(''));
  }
 
@@ -116,7 +119,7 @@ export function openPaths(s,zh,api,foreign=null,win=null){
     `<p>${t('目的地|Destination')} ${sel('destination',options(s.regions.map(r=>r.id),destination,region))}</p>`+
     w.units.filter(u=>visible(s,u)).map(u=>`<article><b>${name(u.owner)} · ${label(u.role)} · ${region(u.place)} ${u.route.length?' → '+region(u.route.at(-1)):''}</b>
     <p>${faith(u.faith)} · ♥ ${u.hp} · Lv.${u.level} · XP ${u.xp} · ✦ ${u.uses} · AP ${u.ap}</p>
-    ${u.owner===id?u.prison?t('被俘|Captive'):btn('travel',u.id,t('前往|Travel'))+btn('spread',u.id,t('传教|Preach'))+(u.xp>=3?btn('promote',u.id,t('演说|Voice'),'voice')+btn('promote',u.id,t('逻辑|Logic'),'logic'):'')+w.units.filter(v=>v.place===u.place&&v.owner!==id&&v.faith!==u.faith&&!v.prison).map(v=>btn('debate',u.id,t('辩论|Debate')+' · '+label(v.role),v.id)).join(''):(u.prison?['release','execute']:['expel','arrest','confiscate','execute']).map(k=>btn(k,u.id,label(k))).join('')}</article>`).join(''))+
+    ${u.owner===id?u.prison?t('被俘|Captive'):btn('travel',u.id,t('前往|Travel'))+btn('spread',u.id,t('传教|Preach'))+btn('retire',u.id,t('退役|Retire'))+(u.xp>=3?btn('promote',u.id,t('演说|Voice'),'voice')+btn('promote',u.id,t('逻辑|Logic'),'logic'):'')+(['apostle','theologian','inquisitor'].includes(u.role)?w.units.filter(v=>v.place===u.place&&v.owner!==id&&v.faith!==u.faith&&!v.prison).map(v=>btn('debate',u.id,t('辩论|Debate')+' · '+label(v.role)+' '+debatePreview(s,u).power.toFixed(1)+' / '+debatePreview(s,v).power.toFixed(1),v.id)+'<small>'+debatePreview(s,u).range.map(region).join(' · ')+'</small>').join(''):''):(u.prison?['release','execute']:['expel','arrest','confiscate','execute']).map(k=>btn(k,u.id,label(k))).join('')}</article>`).join(''))+
    group(t('宗教外交|Faith diplomacy')+' · '+name(foreignId),t('停传 24 个月 · 关系低于 10 时需 8 ¤，互约免费，赎金 12 ¤。|24 months · 8 ¤ below 10 relations, mutual free, ransom 12 ¤.')+'<p>'+['stop','mutual','withdraw','pass','ransom','recognize'].map(k=>btn('treaty',k,label(k),foreignId)).join('')+'</p>'+w.treaties.filter(a=>a.actor===id||a.host===id).map(a=>`<p>${name(a.actor)} → ${name(a.host)} · ${a.broken?label('broken'):a.end-w.time+t(' 月| mo')}</p>`).join(''))+facilities(9);
  }
  if(tab===2)body=group(t('原始首都 · 守住六个月|Original seats · hold for six months'),Object.entries(w.seats).map(([k,v])=>`<article>${name(k)}　${btn('locate',v,'♜ '+region(v))} → ${name(s.regions.find(r=>r.id===v).owner)} ${s.armies.some(a=>a.siege?.region===v)?t('围城|Siege'):''}</article>`).join(''))+
@@ -162,7 +165,8 @@ export function openPaths(s,zh,api,foreign=null,win=null){
   if(k==='extreme'){if(!w.wins.length){w.extreme=!w.extreme;for(const a of Object.values(w.nations))a.streak[1]=0}refresh();return}
   if(k==='execute'&&!confirm(t('处决将损害外交关系，并可能引发殉道。确定？|Execution damages relations and may create a martyr. Proceed?')))return;
   const result=action(s,id,k,['found','reform'].includes(k)?val('[data-sel=doctrine]'):key,k==='travel'?destination:k==='passage'?(s.armies.find(a=>a.id===key)?.region==='media'?'shanshanOasis':'media'):place,to,{name:val('#imm-name'),badge:val('[data-sel=badge]'),color:val('#imm-color')});
-  msg=label(result);refresh();
+  msg=k==='debate'&&result==='ok'?name(w.events[0].actor)+' · '+label('debate'):label(result);refresh();
+  if(k==='debate'&&result==='ok'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)d.querySelector('.imm-msg').animate([{background:'#ac7f32',transform:'scale(1.05)'},{background:'#161b19',transform:'scale(1)'}],{duration:900});
  };
  draw();d.showModal();
 }

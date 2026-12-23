@@ -138,10 +138,22 @@ export const programs={
 };
 const site=(r,k)=>r?.institutes?.includes(k);
 const dates=w=>({time:w.time,id:++w.serial});
+const aliases={
+ han:[['Wei Qiu','卫秋'],['Chen Shu','陈舒'],['Lu Heng','陆衡'],['Du Yu','杜羽']],
+ egypt:[['Nefru','奈芙鲁'],['Paser','帕塞尔'],['Aset','阿塞特'],['Hori','霍里']],
+ parthia:[['Mithra','米特拉'],['Arsam','阿尔萨姆'],['Roxana','罗克珊'],['Vardan','瓦尔丹']],
+ galatia:[['Dion','狄翁'],['Kleio','克利欧'],['Thales','泰勒斯'],['Hera','赫拉']],
+ roman:[['Lucia','卢基娅'],['Aulus','奥卢斯'],['Flavia','弗拉维娅'],['Sextus','塞克斯图斯']]
+};
+const genres=[['Ballad','长歌'],['Dialogues','思辨录'],['Bronze figures','群像'],['Hymns','颂'],['Annals','纪年'],['Colonnade','柱廊'],['Observations','观象录'],['Charter','法典']];
 function talent(w,id,n,role,r){
  const mentor=n.people.find(p=>p.role===role);
  const person={...dates(w),role,origin:id,birthplace:r.id,born:w.time-12*(20+Math.floor(rand(w)*17)),skill:55+Math.floor(rand(w)*36),style:Math.floor(rand(w)*4),loyalty:70,faith:n.faith,wealth:0,renown:0,health:100,mentor:mentor?.id,career:[],friends:[],rivals:[],temper:rand(w),politics:n.policy};
+ const names=aliases[id]||aliases[['caesar','senate'].includes(id)?'roman':'galatia'];
+ person.name=names[(person.id+person.style)%names.length];
  if(mentor)mentor.friends.push(person.id);
+ const rival=n.people.find(a=>a.style!==person.style&&a!==mentor);
+ if(rival){person.rivals.push(rival.id);rival.rivals.push(person.id)}
  n.people.push(person);
 }
 function publish(s,id,n,r,p){
@@ -152,9 +164,19 @@ function publish(s,id,n,r,p){
  const battles=(s.battles||[]).filter(b=>[b.attacker.owner,b.defender.owner].includes(id));
  const score=p.skill+rand(w)*33+(p.role==='historian'&&battles.length?10:0)+(site(r,'studio')||site(r,'lyceum')?6:0)+(s.factions[id].stability-50)/6+(n.policy==='open'?3:0);
  const a={...dates(w),author:p.id,role:p.role,origin:id,holder:id,city:r.id,home:r.id,quality:1+[64,76,87,102].filter(t=>score>=t).length,condition:100,copies:1,translations:[],reach:{[r.id]:50},routes:[],material:key,context:battles[0]?.region,style:p.style};
+ const genre=genres[arts.indexOf(p.role)];
+ const setting=idx(s,a.context)||r;
+ a.title=[genre[0]+' of '+setting.name[0]+' · '+(p.career.length+1),setting.name[1]+genre[1]+' · '+(p.career.length+1)];
+ a.by=p.name;
  w.works.push(a);p.career.push(a.id);p.skill=Math.min(100,p.skill+4);p.renown+=a.quality;p.wealth+=2;
  record(w,'published',id,null,a.id);
  return true;
+}
+export function debatePreview(s,u){
+ const w=s.paths,r=idx(s,u.place),n=w.nations[u.owner],doctrine=w.faiths[u.faith]?.doctrine;
+ const home=r.owner===u.owner;
+ const power=u.power+u.level+share(r,u.faith)/12+w.units.filter(a=>a.place===u.place&&a.faith===u.faith&&!a.prison).length+(home&&site(r,'temple')?4:0)+(home&&n.policy==='unity'?2:0)+(doctrine==='martial'?1:0);
+ return {power,range:[r.id,...links(s,r.id)]};
 }
 function preach(s,u,r,points,active){
  const w=s.paths,n=w.nations[r.owner];
@@ -176,6 +198,22 @@ export function action(s,id,kind,key,place,target,extra={}){
  const ground=own.find(a=>has(a,'ritual_precinct'));
  const lab=own.find(a=>has(a,'archives'));
  const rival=other&&target!==id&&alive(s,target);
+ if(kind==='retire'){
+  if(!unit||unit.owner!==id||unit.prison)return 'unit';
+  w.units=w.units.filter(a=>a!==unit);return 'ok';
+ }
+ if(kind==='dismiss'){
+  if(!mine||!p||n.artist?.key==key)return 'person';
+  n.people.splice(n.people.indexOf(p),1);
+  const host=Object.keys(w.nations).find(k=>k!==id&&alive(s,k)&&!war(s,id,k)&&w.nations[k].people.length<12);
+  if(host){p.loyalty=50;w.nations[host].people.push(p)}
+  return 'ok';
+ }
+ if(kind==='exchange'){
+  const swap=w.works.find(a=>a.id===Number(target)&&a.holder!==id&&!a.destroyed&&a.reach[place]);
+  if(!mine||!swap||!art||art.destroyed||art.holder!==id||swap.quality>art.quality||war(s,id,swap.holder))return 'refuse';
+  art.holder=swap.holder;art.home=swap.home;swap.holder=id;swap.home=r.id;return 'ok';
+ }
  if(kind==='reformLaw'){
   if(!Object.hasOwn(reforms,key)||!known(s,id,reforms[key])||n.laws?.includes(key)||n.law)return 'requires';
   if(!pay(15))return 'cost';
@@ -268,10 +306,10 @@ export function action(s,id,kind,key,place,target,extra={}){
   }else{
    const enemy=w.units.find(a=>a.id===Number(target)&&!a.prison&&a.place===unit.place&&a.faith!==unit.faith&&a.owner!==id);
    if(!enemy||!['apostle','theologian','inquisitor'].includes(unit.role))return 'unit';
-   const strength=u=>u.power+u.level+share(here,u.faith)/12+w.units.filter(a=>a.place===u.place&&a.faith===u.faith&&!a.prison).length+(here.owner===u.owner&&site(here,'temple')?4:0)+rand(w)*5;
+   const strength=u=>debatePreview(s,u).power+rand(w)*5;
    const [winner,loser]=strength(unit)>=strength(enemy)?[unit,enemy]:[enemy,unit];
    unit.ap=0;winner.xp+=2;loser.hp-=55;s.inventions[winner.owner].faith+=4;
-   for(const k of [here.id,...links(s,here.id)])preach(s,winner,idx(s,k),9,false);
+   for(const k of debatePreview(s,winner).range)preach(s,winner,idx(s,k),9,false);
    record(w,'debate',winner.owner,loser.owner,here.id);
    if(loser.hp<=0)w.units.splice(w.units.indexOf(loser),1);
   }
@@ -459,7 +497,11 @@ function advanceCountry(s,w,id,n,rs,ai){
   }
   n.people=n.people.filter(p=>p.health>0);
  }
- if(ai)plan(s,w,id,n,rs,active);
+ if(ai&&s.world?.imperium?.enabled!==false){
+  const strategy=s.world?.strategicPlans?.[id];
+  // Do not spend the diplomatic reserve on a new commission before a council vote.
+  if(strategy?.goal!=='diplomacy'||f.treasury>90)plan(s,w,id,n,rs,active);
+ }
 }
 function plan(s,w,id,n,rs,active){
  const f=s.factions[id],x=s.inventions[id];
@@ -506,7 +548,7 @@ function plan(s,w,id,n,rs,active){
   for(const u of active){
    if(u.route.length)continue;
    const r=idx(s,u.place);
-   if(!u.uses){w.units.splice(w.units.indexOf(u),1);continue}
+   if(!u.uses){w.units=w.units.filter(a=>a!==u);continue}
    const enemy=w.units.find(a=>a.owner!==id&&!a.prison&&a.place===u.place&&a.faith!==u.faith);
    if(enemy&&u.role==='apostle'&&act('debate',u.id,r,enemy.id)==='ok')continue;
    if(share(r,u.faith)<80&&(!pact(w,id,r.owner)||rand(w)<.08))act('spread',u.id,r);

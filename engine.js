@@ -1203,6 +1203,40 @@ function aiSupplyReliefStep(s,army,owner){
   return best?.first||null;
 }
 
+// Only issue real diplomatic and field orders against reported border targets.
+function pursueSeats(s,owner,available,reserved){
+ const paths=s.paths,n=paths?.nations[owner],f=s.factions[owner];
+ if(!imperiumOn(s)||n?.goal!==2||paths.time-paths.start<36||f.food<25||f.treasury<20||available.length<2)return;
+ const seats=Object.values(paths.seats);
+ const borders=new Map();
+ for(const r of s.regions.filter(r=>r.owner===owner)){
+  for(const edge of adjacent(r.id)){
+   const target=reportedControl(s,owner,edge.to)?.owner;
+   if(target&&target!==owner&&s.factions[target]&&!reserved.has(edge.to))borders.set(edge.to,target);
+  }
+ }
+ const priority=([key,k])=>Number(isWar(s,owner,k))*5+Number(seats.includes(key))*3-Number(isAllied(s,owner,k))*2;
+ const choices=[...borders].sort((a,b)=>priority(b)-priority(a));
+ const objective=choices.find(([key,k])=>seats.includes(key)&&isWar(s,owner,k))||choices.find(([,k])=>isWar(s,owner,k));
+ if(!objective){
+  if(s.month%4||f.stability<45||f.legitimacy<20)return;
+  const candidate=choices.find(([,target])=>target!=='rebels'&&available.reduce((a,b)=>a+b.men,0)>estimatedStrength(s,owner,target)*1.3);
+  if(!candidate)return;
+  const target=candidate[1];
+  if(isAllied(s,owner,target)){
+   if(n.progress[2]>=70)diplomacy(s,owner,target,'break');
+   return;
+  }
+  diplomacy(s,owner,target,'war');return;
+ }
+ const [goal]=objective;
+ for(const a of available.slice().sort((a,b)=>b.men-a.men).slice(0,2)){
+  if(a.order?.source==='frontier_ai'||a.expeditionSupply?.status==='cut_off'||a.morale<42)continue;
+  const next=shortestStep(s,a.region,goal,owner,a);
+  if(!next||reserved.has(next))continue;
+  if(issueMilitaryOrder(s,a.id,'move',next,owner).ok)reserved.add(next);
+ }
+}
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   const occupation=s.regions.find(r=>r.owner===owner&&r.administrativeStatus==='occupied'&&s.factions[owner]?.treasury>=45&&administrationQuote(s,r.id,owner).ok);
@@ -1274,7 +1308,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     s.world.multipolarPlans||={};const date=s.year*12+s.month,signature=opportunityEvidenceSignature(s,owner),old=s.world.multipolarPlans[owner];
     if(!old||old.signature!==signature||date-old.date>=3){review={date,signature,opportunities:assessOpportunities(s,owner,estimatedStrength),lastAction:old?.lastAction||null};s.world.multipolarPlans[owner]=review}else review=old;
     if(review.date===date&&(!review.lastAction||date-review.lastAction.date>=12)){
-      const expansion=s.paths?.nations[owner]?.goal===2&&date>-565&&f.food>35&&f.stability>=48&&!s.wars.some(w=>w.includes(owner)&&w.some(enemy=>enemy!==owner&&s.regions.some(r=>reportedControl(s,owner,r.id)?.owner===enemy&&adjacent(r.id).some(link=>region(s,link.to)?.owner===owner))))&&review.opportunities.find(x=>x.border&&x.readiness&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.relation<20&&x.ownStrength>x.estimate*1.25);
+      const expansion=imperiumOn(s)&&s.paths?.nations[owner]?.goal===2&&date>-565&&f.food>35&&f.stability>=48&&!s.wars.some(w=>w.includes(owner)&&w.some(enemy=>enemy!==owner&&s.regions.some(r=>reportedControl(s,owner,r.id)?.owner===enemy&&adjacent(r.id).some(link=>region(s,link.to)?.owner===owner))))&&review.opportunities.find(x=>x.border&&x.readiness&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.relation<20&&x.ownStrength>x.estimate*1.25);
       if(expansion&&diplomacy(s,owner,expansion.target,'war'))review.lastAction={kind:'capital_campaign',target:expansion.target,date};
       const chance=!expansion&&review.opportunities.find(x=>x.border&&x.readiness&&x.knownWars>0&&x.relation<0&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.score>=14&&x.ownStrength>x.estimate*1.25);
       // Avoid opening a second war while facing an acute domestic or supply crisis.
@@ -1291,9 +1325,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:issueMilitaryOrder,canCommand:a=>!planControlled(s,a.id)});
   // IMPERIUM: armies under an automatic operational plan or reorganizing follow that plan.
   const available=s.armies.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&!planControlled(s,a.id));
+  pursueSeats(s,owner,available,reservedObjectives);
   const observedPressure=strongPlanning?observeAttackPattern(s,owner):null;
   for(const a of available){
-    if(!s.armies.includes(a))continue;
+    if(a.move||!s.armies.includes(a))continue;
     if(a.order?.source==='frontier_ai')continue;
     const here=region(s,a.region),neighbors=adjacent(a.region).map(e=>region(s,e.to)).filter(Boolean);
     const now=s.year*12+s.month,feint=s.world.aiFeints?.[owner];
@@ -1341,7 +1376,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
        !['recover','stabilize'].includes(strategy?.goal)&&
        tryInterdiction(s,a,threatened.filter(r=>reportedControl(s,owner,r.id)?.owner===s.player&&!reservedObjectives.has(r.id))))continue;
     const sharedTarget=coalitionMilitaryObjective(s,owner);
-    const targets=enemies.map(r=>({r,d:(s.paths?.nations[owner]?.goal===2&&Object.values(s.paths.seats).includes(r.id)?-70:0)+Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y),shared:sharedTarget&&reportedControl(s,owner,r.id)?.owner===sharedTarget})).sort((x,y)=>Number(!!y.shared)-Number(!!x.shared)||x.d-y.d);
+    const targets=enemies.map(r=>({r,d:(imperiumOn(s)&&s.paths?.nations[owner]?.goal===2&&Object.values(s.paths.seats).includes(r.id)?-70:0)+Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y),shared:sharedTarget&&reportedControl(s,owner,r.id)?.owner===sharedTarget})).sort((x,y)=>Number(!!y.shared)-Number(!!x.shared)||x.d-y.d);
     let heldForPreparation=false;
     for(const {r} of targets){
       let step=shortestStep(s,a.region,r.id,owner,a);
