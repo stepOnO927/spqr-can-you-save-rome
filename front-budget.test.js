@@ -135,7 +135,13 @@ test('expert opening treaty initiative and treasury do not depend on the observe
   return seats.map(id=>[s.factions[id].treasury,!!s.mail.generated['accord-sender:'+s.year+':'+id]]);
  });
  assert.deepEqual(results[0],results[1]);
- assert.ok(results[0].every(([,sent])=>sent));
+ // The field army reserves its envoy fee. The funded court may send.
+ assert.deepEqual(results[0].map(([,sent])=>sent),[false,true]);
+ for(const player of seats){
+  const s=newGame(player);s.seed=4905014;s.difficulty='hard';
+  tick(s,{autoplayPlayer:true});
+  for(const id of seats)assert.ok(s.mail.generated['accord-sender:'+s.year+':'+id]);
+ }
  const human=newGame('caesar');human.difficulty='expert';tick(human);
  assert.ok(!human.mail.generated['accord-sender:'+human.year+':caesar']);
 });

@@ -1300,6 +1300,7 @@ export function advanceMail(s, actions = {}) {
   const factions = Object.keys(s.factions).filter(id => id !== 'rebels' && s.regions.some(r => r.owner === id));
   // A simulated player court has the same proposal budget as its peers.
   if (s.month === 2) for (const sender of factions.filter(id=>actions.autoplayPlayer||id!==s.player)) {
+    if(actions.reserveEnvoy?.(sender))continue;
     const senderKey='accord-sender:'+s.year+':'+sender;if(mail.generated[senderKey])continue;
     const candidates=knownDiplomaticTargets(s,sender,[...new Set(REGIONS.map(r=>r.owner))]).filter(id=>id!=='rebels'&&!atWar(s,sender,id)).sort((a,b)=>knownRelation(s,sender,b)-knownRelation(s,sender,a)||(actions.autoplayPlayer?0:a===s.player?-1:b===s.player?1:0));
     for(const target of candidates){
