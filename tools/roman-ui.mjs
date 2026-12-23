@@ -37,6 +37,9 @@ let highSince=-12;
 let mostRecent;
 const roads='gaul-narbo narbo-cisalpine narbo-hispaniaN hispaniaN-hispaniaS hispaniaS-africa africa-sicilia sicilia-italiaS italiaS-roma italiaS-epirus italiaS-illyricum epirus-illyricum epirus-achaia achaia-anatolia anatolia-syria roma-italiaN roma-picenum picenum-italiaN italiaN-cisalpine'.split(' ').map(x=>x.split('-'));
 function nextRoad(choices){
+ // If the capital is reported lost, prefer a direct counterattack to
+ // rotating through distant fronts. Retain the original opening plan.
+ if(month>=12&&front.includes('roma')&&choices.includes('roma'))return 'roma';
  const queue=[...new Set([...targets.filter(k=>front.includes(k)),...front])];
  for(const k of queue){
   if(choices.includes(k))return k;
@@ -76,6 +79,13 @@ async function service(order){
  }
  if(month>0&&food>=60&&cash<30&&await exists('[data-cmd=sell]')&&month%6===0){
   await click('[data-cmd=sell]');entry('grain auction',await el('.front-service [role=status]').innerText());
+ }
+ if(month>=12&&month%3===0&&cash>=42&&food>=30&&await exists('[data-cmd=regroup]')){
+  const proposal=await el('[data-cmd=regroup]').innerText();
+  await click('[data-cmd=regroup]');
+  const result=await el('.front-service [role=status]').innerText();
+  entry('rebuild',proposal,result);assert.match(result,/Reinforced/);
+  order='exchange';
  }
  if(await exists('[data-cmd=petition]')){await click('[data-cmd=petition]');entry('petition',await el('.front-service [role=status]').innerText())}
  if(await exists('[data-cmd=yes]'))await click(cash>=18&&food>=18?'[data-cmd=yes]':'[data-cmd=no]');

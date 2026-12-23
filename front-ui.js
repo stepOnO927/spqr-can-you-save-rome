@@ -1,4 +1,4 @@
-import {civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
+import {regroupTarget,civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
 import {administrationQuote,startAdministration,forecastEconomy,setTax,levyForecast,recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
@@ -52,7 +52,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    const expanded=box.querySelector('[data-levies]')?.open;
    const w=s.front;
    troops=s.armies.filter(a=>a.owner===id&&a.men>0);
-   const budget=accounts(s,id,places),vote=convention(s,id);
+   const budget=accounts(s,id,places),vote=convention(s,id),column=regroupTarget(s,id);
    const a=troops.find(t=>t.id===unit)||troops[0],f=s.factions[id],k=a?.id;
    const route=w?.routes[k],time=12*s.year+s.month,open=w?.politics?.[id]?.open;
    const row=open&&dispatches[open.index],history=w?.history||[];
@@ -83,6 +83,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
       <b>${say('统帅权大会','Supreme command')} · ${say('我方','Us')} ${vote.votes}/${quorum} · ${say('敌方','Rival')} ${vote.opposition}/${quorum}</b>
       <div><progress value="${vote.votes}" max="${quorum}" style="width:45%;accent-color:#ddb565"></progress> <progress value="${vote.opposition}" max="${quorum}" style="width:45%;accent-color:#c65d4f"></progress></div>
       <div>${vote.capital?'✓':'○'} ${say('掌控罗马','Hold Rome')} · ${vote.italian}/2 ${say('意大利地区','Italian districts')} · ${vote.army?'✓':'○'} ${say('主力驻防','Field command')}</div>
+      ${column?cmd('regroup',say('重整 ','Rebuild ')+esc(column.name[z?1:0])+' · '+name(column.region)+' · '+column.men+' → '+(column.men+600)+say(' · 8金 4粮 600兵源 · 组织−10，稀释经验',' · 8 gold 4 food 600 reserves · −10 organization, diluted experience')):''}
       ${until!=null?'<b style="color:#ffcd77">'+say('距表决还剩 ','Vote in ')+until+say(' 个月，围攻罗马可中断。',' mo. Besiege Rome to interrupt.')+'</b>':''}
       ${vote.open?cmd('petition',say('争取一席 · ','Sponsor one seat · ')+({cash:say('3金','3 gold'),grain:say('4粮','4 food'),service:say('300兵源','300 reserves')})[vote.cost]):''}
       <small>${say('每季一席，须驻有至少1800人且士气达40的军团。集齐14席后维持条件6个月可赢得统帅权，双方停战保留属地。中断表决损失两席。','Each quarter station a legion of 1,800+ with 40 morale in Italy. Maintain 14 seats for six months to win command and conclude a truce. Interruption costs two seats.')}</small>
@@ -160,6 +161,12 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    }
    box.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
     const c=b.dataset.cmd;
+    if(c==='regroup'){
+     const current=regroupTarget(s,id);
+     if(!current||current!==column||!fieldAction(s,current.id,'draft',id))return draw(say('驻地或经费已变','Station or funds changed'));
+     unit=current.id;
+     return draw(say('已补员，待组织度恢复后再出击','Reinforced. Recover organization before attacking.'));
+    }
     if(c==='map'){showSupply=!showSupply;box.close();return}
     if(c.startsWith('govern-')||c==='warTax'||c==='standardTax'){
      const ok=!s.defeat&&(c.startsWith('govern-')?startAdministration(s,c.slice(7),id).ok:setTax(s,id,c==='warTax'?'high':'normal'));

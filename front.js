@@ -697,6 +697,23 @@ export function westWing(s,a){
 }
 // Exploit a bridgehead without stripping the line behind it. This also
 // gives a force driven back to Narbo a way to reopen the Cisalpine road.
+// A replacement order for a stranded field command. Use own holdings
+// and the player's balance sheet only. Do not spend the last rations.
+export function regroupTarget(s,owner,blocked=()=>false){
+ if(!s.front||!roman(owner)||s.defeat||s.victory||!civil(s,'caesar','senate'))return;
+ const f=s.factions[owner],now=time(s);
+ if(f.treasury<24||f.food<22||f.manpower<600)return;
+ const own=k=>site(s,k)?.owner===owner;
+ const pass=owner==='caesar'&&!own('cisalpine')&&own('narbo');
+ if(!pass&&own('roma'))return;
+ const stations=pass?['narbo']:['italiaN','picenum','italiaS'];
+ const candidates=s.armies.filter(a=>a.owner===owner&&stations.includes(a.region)&&own(a.region)&&
+  a.men>0&&!a.move&&!a.siege&&!a.reorg&&!blocked(a.id));
+ if(candidates.some(a=>a.men>=5400))return;
+ return candidates.filter(a=>a.lastDraft!==now&&a.lastReinforcedAt!==now&&
+  a.morale>=40&&(a.organization??80)>=65&&a.men>=1200)
+  .sort((a,b)=>b.men-a.men||b.experience-a.experience)[0];
+}
 export function breakout(s,owner,issue,blocked,scout,preview){
  if(!s.front||!civil(s,'caesar','senate')||s.factions[owner]?.food<10||site(s,'narbo')?.owner!==owner)return;
  const pursuing=owner==='senate';
@@ -786,6 +803,8 @@ export function theatreOrders(s,owner,issue,blocked){
      issue(s,commander.id,'retreat','italiaS',owner).ok)commander.fellBack=true;
   return;
  }
+ const column=regroupTarget(s,owner,blocked);
+ if(column?.region==='narbo'&&fieldAction(s,column.id,'draft',owner))column.trainingMonth=time(s);
  const spear=corps.find(a=>a.id==='xiii');
  if(!available(spear))return;
  const rear=corps.find(a=>a.id==='viii');
