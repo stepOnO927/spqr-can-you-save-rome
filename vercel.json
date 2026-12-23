@@ -1,5 +1,16 @@
 {
   "installCommand": "npm ci --include=dev --ignore-scripts --no-audit --no-fund",
   "buildCommand": "npm run build:preview",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/shared/:file*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
 }

@@ -2,7 +2,7 @@
 // a plain file server and keep lab.js exports available to browser tests.
 import {build} from 'esbuild';
 import {cp,mkdir,readFile,readdir,writeFile} from 'node:fs/promises';
-import {resolve,relative,basename} from 'node:path';
+import {resolve,dirname,relative,basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -17,9 +17,10 @@ for(const name of await readdir(root)){
 // Resolve those to one module in the release graph, including engine cycles.
 // Large datasets get independent chunks so they can download in parallel.
 const data=['mediterranean-land','mediterranean-ocean','mediterranean-rivers','grand-territory-polygons'];
+const pages=['app.js','legacy/legacy.js','map-lab/lab.js'];
 const result=await build({
- absWorkingDir:root,entryPoints:['map-lab/lab.js',...data.map(name=>name+'.js')],
- outdir:atlas,entryNames:'spqr-[name]-[hash]',chunkNames:'atlas-[hash]',
+ absWorkingDir:root,entryPoints:[...pages,...data.map(name=>name+'.js')],
+ outdir:out,outbase:root,entryNames:'[dir]/spqr-[name]-[hash]',chunkNames:'shared/game-[hash]',
  format:'esm',splitting:true,bundle:true,metafile:true,target:'es2022',
  minifyWhitespace:true,legalComments:'inline',
  plugins:[{name:'versioned-local-sources',setup(api){
@@ -29,18 +30,22 @@ const result=await build({
  }}]
 });
 const outputs=result.metafile.outputs;
-const entry=Object.keys(outputs).find(file=>outputs[file].entryPoint==='map-lab/lab.js');
-if(!entry)throw Error('Missing atlas entry');
-const initial=new Set();
-function visit(file){
- if(initial.has(file))return;
- initial.add(file);
- for(const dep of outputs[file].imports)if(dep.kind==='import-statement')visit(dep.path);
+for(const page of pages){
+ const entry=Object.keys(outputs).find(file=>outputs[file].entryPoint===page);
+ if(!entry)throw Error('Missing entry for '+page);
+ const initial=new Set();
+ function visit(file){
+  if(initial.has(file))return;
+  initial.add(file);
+  for(const dep of outputs[file].imports)if(dep.kind==='import-statement')visit(dep.path);
+ }
+ visit(entry);
+ const folder=resolve(out,dirname(page));
+ const href=file=>'./'+relative(folder,resolve(root,file)).replaceAll('\\','/');
+ const hints=[...initial].map(file=>'<link rel="modulepreload" href="'+href(file)+'">').join('');
+ const html=await readFile(resolve(folder,'index.html'),'utf8');
+ const release=html.replace('</head>',hints+'</head>').replace(/src="\.\/(?:app|lab|legacy)\.js\?v=[^"]+"/,'src="./'+basename(entry)+'"');
+ if(!release.includes('src="./'+basename(entry)+'"')||!release.includes(hints))throw Error('Unexpected HTML for '+page);
+ await writeFile(resolve(folder,'index.html'),release);
+ console.log(page,[...initial].map(file=>[href(file),outputs[file].bytes]));
 }
-visit(entry);
-const hints=[...initial].map(file=>'<link rel="modulepreload" href="./'+basename(file)+'">').join('');
-const html=await readFile(resolve(atlas,'index.html'),'utf8');
-const release=html.replace('</head>',hints+'</head>').replace(/src="\.\/lab\.js\?v=[^"]+"/,'src="./'+basename(entry)+'"');
-if(!release.includes('src="./'+basename(entry)+'"')||!release.includes(hints))throw Error('Unexpected atlas HTML');
-await writeFile(resolve(atlas,'index.html'),release);
-console.log('Opening atlas modules', [...initial].map(file=>[relative('dist',file),outputs[file].bytes]));
