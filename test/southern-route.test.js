@@ -4,7 +4,7 @@ import {newGame,tick,upgradeSave,previewMarch,startExpedition,region,moveArmy,re
 import {inspectState} from '../inspector-diagnostics.js';
 import {planRoutes} from '../route-planner.js';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
-import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
+import {activeAgreement,proposeAgreement} from '../agreements.js?v=world-main-merge-1';
 import {SOUTHERN_COURTS,SOUTHERN_ROAD} from '../southern-route.js';
 import {quoteTrade,placeTradeOrder} from '../trade-markets.js?v=world-main-merge-1';
 import {newScenario} from '../scenarios.js';
@@ -112,6 +112,45 @@ test('a delayed Roman column halts before losing permission, then needs the enti
  assert.ok(moveArmy(s,a.id,'puli').ok);
  for(let i=0;i<12&&a.move;i++)tick(s);
  assert.equal(a.region,'puli');
+ assert.deepEqual(inspectState(s),[]);
+});
+
+test('a staged expedition can reach Guanzhong via the southern courts without annexing a single host',()=>{
+ let s=campaign('senate'),a=s.armies.find(a=>a.id==='italy');
+ a.region='syria';
+ const courts=['parthia',...SOUTHERN_COURTS.map(c=>c.id),'shanshan','han'];
+ const road=['syria','parthia','media','hecatompylos','aria',...SOUTHERN_ROAD,'hanHexi','hanGuanzhong'];
+ const owners=()=>road.map(id=>region(s,id).owner);
+ const initial=owners(),men=a.men,visited=[a.region];
+ // An alternate-history political opening only. Renewals use the normal
+ // acceptance rules and the relationships that emerged during the journey.
+ for(const court of courts)s.relations[['senate',court].sort().join(':')]=70;
+ let months=0,renewals=0;
+ while(visited.length<road.length&&months<100){
+  for(const court of courts){
+   if(activeAgreement(s,'senate',court,'military_access'))continue;
+   const access={permittedParty:'senate',permittedTerritories:s.regions.filter(r=>r.owner===court).map(r=>r.id)};
+   assert.ok(proposeAgreement(s,'senate',court,'military_access',{access}).ok,court);
+   if(months)renewals++;
+  }
+  if(!a.move){
+   const target=road[visited.length];
+   const order=startExpedition(s,a.id,[a.region,target]);
+   if(!order.ok){
+    assert.equal(order.reason,'route_unconfirmed');
+    const forecast=planRoutes(s,a.id,target).recommended;
+    if(forecast.status!=='expiring')assert.equal(previewMarch(s,a.id,target).reason,'snow');
+    assert.ok(!a.move);
+   }
+  }
+  tick(s);months++;
+  if([29,54].includes(months)){s=reload(s);a=s.armies.find(a=>a.id==='italy')}
+  if(a.region!==visited.at(-1))visited.push(a.region);
+  assert.deepEqual(owners(),initial);
+ }
+ assert.deepEqual(visited,road);
+ assert.ok(renewals>=courts.length&&months>36);
+ assert.ok(a.men>0&&a.men<men);
  assert.deepEqual(inspectState(s),[]);
 });
 
