@@ -1503,14 +1503,26 @@ function aiMerchantRelocation(s,owner){
 // falls. Prefer a rear harbor only if stores and cash cover the voyage.
 function reserveHarbor(s,f,cashflow){
  const nearest=nearestFriendlyPort(s,f);
- if(!nearest||!s.grandMap||f.hull<40)return nearest?.port;
+ if(!nearest||!s.grandMap)return nearest?.port;
  const owner=f.owner,ports=new Map(s.regions.map(r=>[r.id,r]));
  const exposed=id=>GRAND_ROUTES.some(([a,b,kind])=>{
   if(kind==='sea'||a!==id&&b!==id)return false;
   const neighbor=ports.get(a===id?b:a);
   return neighbor&&atWar(s,owner,neighbor.owner);
  });
- if(!exposed(nearest.port)||s.armies.some(a=>a.owner===owner&&a.region===nearest.port&&!a.move&&a.men>=1200))return nearest.port;
+ const threatened=id=>exposed(id)||GRAND_ROUTES.some(([a,b,kind])=>{
+  if(kind==='sea'||a!==id&&b!==id)return false;
+  const neighbor=ports.get(a===id?b:a);
+  return neighbor?.owner===owner&&exposed(neighbor.id);
+ });
+ if(!threatened(nearest.port)||s.armies.some(a=>a.owner===owner&&a.region===nearest.port&&!a.move&&a.men>=1200))return nearest.port;
+ // A damaged or insolvent fleet can still choose a safer berth in the
+ // same destination zone. The voyage, docking turn and upkeep are identical.
+ const berths=s.regions.filter(r=>r.owner===owner&&r.port&&portZone(r.id)===portZone(nearest.port)&&
+  !isPortBlockaded(s,r.id)&&!exposed(r.id));
+ const safeBerth=berths.find(r=>!threatened(r.id))||(exposed(nearest.port)&&berths[0]);
+ if(safeBerth)return safeBerth.id;
+ if(!exposed(nearest.port)||f.hull<40)return nearest.port;
  const candidates=s.regions.filter(r=>r.owner===owner&&r.port&&!isPortBlockaded(s,r.id)&&!exposed(r.id))
   .map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))}))
   .filter(({path})=>{

@@ -36,3 +36,15 @@ Fifteen matched Standard starts, inactive Parthia, 120 months each, JSON reload 
 Seeds 29, 9191, 17 and 4109 each recorded two months aboard. These were friendly crossings. The sample provides no evidence of an unassisted hostile landing or Caesarian embarkation.
 
 Seed 4109 accounts for 24 of the 34 additional debt months. In the replay the Caesarian fleet was active in months 40, 56 and 66. Treasury reached −27 in month 68. By month 70 the budget was balanced with 4,254 soldiers but still owed 21. After demobilization, month 72 had 1,500 soldiers and a surplus of 2. Stability had already hit zero. Month 84 had positive cash and month 120 ended at stability 31. Recovery does not prevent the collapse. Earlier naval evacuation and wartime payroll decisions need further testing, as does the imbalance in victories.
+
+## Choosing a reserve berth
+
+The naval phase issues return orders before land movement resolves. A port with a quiet land border this month can face an enemy next month if an adjacent friendly province falls. In the grand campaign, when the nearest harbor lacks a stationary friendly defender of at least 1,200 men, the AI checks both the harbor and the next friendly land province for a hostile border. It prefers a friendly, unblocked harbor in the same destination sea zone with neither exposure. If every harbor is near the front, it still prefers one without a direct hostile border over one on the border. Sea links do not count as a land frontier.
+
+A damaged squadron or a treasury already in debt can choose an alternative with the same route. A longer escape still requires the existing hull, cash and supply checks. The decision uses territorial ownership and friendly garrisons. It never queries hidden enemy formations or their march orders. The player retains direct control of fleet orders.
+
+- `node --test test/reserve-berth.test.js` covers an insolvent damaged fleet, an alternative behind a friendly buffer, a defended harbor, a fallback and reload during the voyage.
+- `node tools/relay-browser.mjs --berth` advances an unmodified Standard Parthian observer game with seed 4109 to month 48 using six-month save cycles. The browser imports it and advances months 49–60 in both languages. It saves every turn and reloads at months 54, 56 and 57. The Caesarian squadron leaves Narbo for t055 in month 56 and is in reserve from month 57 through 60.
+- `node tools/muster-budget-cohort.mjs 120 --long` repeats the fifteen starts above with the same six-month save cycle.
+
+Compared with f37eece5, Caesarian debt months fell from 134 to 117. Seed 12345 improved from 53 to 35 months. In 4109 the minimum balance improved from −27 to −11 but debt lasted 28 months, one longer, with three grain sales instead of four. The other thirteen starts had identical summary metrics. Three campaigns still reached zero stability, there were 25 shortage months, and the Senate still won fourteen times. The new total remains above the 100 debt months measured before coastal relief.

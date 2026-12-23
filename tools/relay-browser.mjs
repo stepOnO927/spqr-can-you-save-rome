@@ -1,4 +1,4 @@
-import {newGrandGame,tick} from '../engine.js';
+import {newGrandGame,tick,upgradeSave} from '../engine.js';
 import {easternRelay} from './relay-journey.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -26,8 +26,16 @@ try{
  const refit=process.argv.includes('--refit');
  const coastal=process.argv.includes('--coastal');
  let reliefId;
- const s=pickup||coastal?newGrandGame('parthia'):easternRelay(),months=coastal?10:refit?15:harbor?8:pickup?6:build?11:36;
+ const berth=process.argv.includes('--berth');
+ let s=berth||pickup||coastal?newGrandGame('parthia'):easternRelay(),months=berth?12:coastal?10:refit?15:harbor?8:pickup?6:build?11:36;
  if(coastal)s.seed=29;
+ if(berth){
+  s.seed=4109;
+  for(let m=1;m<=48;m++){
+   tick(s);
+   if(m%6===0)s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  }
+ }
  if(refit){s.factions.senate.treasury=25;s.naval.fleets.find(x=>x.id==='senate-adriatic').reserve=true}
  if(pickup){s.seed=29;s.regions.find(r=>r.id==="t072").loyalty=58;for(let i=0;i<24;i++)tick(s)}
  if(harbor){
@@ -44,7 +52,7 @@ try{
  await page.goto(new URL('map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:75000});
  await el('#upload-save-file').setInputFiles({name:'relay.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s))});
  await el('#start-overlay').waitFor({state:'hidden'});
- const legs=new Set(),reloads=coastal?[6,7,8,9]:refit?[1,3,7,11]:harbor?[1,3,6]:pickup?[2,4]:build?[1,3,5,9]:[5,9,12,24];
+ const legs=new Set(),reloads=berth?[6,8,9]:coastal?[6,7,8,9]:refit?[1,3,7,11]:harbor?[1,3,6]:pickup?[2,4]:build?[1,3,5,9]:[5,9,12,24];
  let returned=false,arrived=false;
  for(let i=1;i<=months;i++){
   if(i===7||i===19||pickup&&i===3)await el('#language').click();
@@ -56,6 +64,23 @@ try{
    return {mobilizing:f?.mobilizing,levy:state.armies.find(x=>x.id==='levy4')?.region,supply:f?.supply,transport:f?.ships.transport,assigned:state.naval.queues.find(q=>q.type==='transport'&&q.port==='italiaS')?.aiFleetId,month:state.month,region:a?.region,move:a?.move,ships:f?.id,port:f?.port,order:f?.order};
   });
   assert.equal(snapshot.month,i%12+1,'advance at month '+i);
+  if(berth){
+   const ship=await page.evaluate(()=>{
+    const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+    return s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+   });
+   if(i===7)assert.equal(ship.port,'narbo');
+   if(i===8){
+    assert.equal(ship.order?.targetPort,'t055');
+    assert.deepEqual(ship.order.path,[]);
+   }
+   if(i>=9){
+    assert.equal(ship.port,'t055');
+    assert.ok(ship.reserve);
+   }
+   if(reloads.includes(i))await el('#load').click();
+   continue;
+  }
   if(coastal){
    const relief=await page.evaluate(()=>{
     const s=JSON.parse(localStorage.getItem('spqr-save-1'));
@@ -111,8 +136,8 @@ try{
   if(returned&&snapshot.region==='t082'&&snapshot.port===snapshot.region&&!snapshot.move)arrived=true;
   if(reloads.includes(i))await el('#load').click();
  }
- if(!coastal&&!pickup)assert.ok(legs.has('t082')&&legs.has('t087'));
- if(!coastal&&!pickup&&!build&&!harbor)assert.ok(returned&&arrived);
+ if(!berth&&!coastal&&!pickup)assert.ok(legs.has('t082')&&legs.has('t087'));
+ if(!berth&&!coastal&&!pickup&&!build&&!harbor)assert.ok(returned&&arrived);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
- console.log(JSON.stringify({base,pickup,harbor,refit,coastal,reliefId,...(pickup||coastal?{}:{legs:[...legs],build,returned,arrived}),months,reloads:reloads.length,errors,missing}));
+ console.log(JSON.stringify({base,berth,pickup,harbor,refit,coastal,reliefId,...(berth||pickup||coastal?{}:{legs:[...legs],build,returned,arrived}),months,reloads:reloads.length,errors,missing}));
 }finally{await browser.close()}
