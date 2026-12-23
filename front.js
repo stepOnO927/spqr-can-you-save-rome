@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -382,9 +382,14 @@ export function power(s,u,r){
  const local=s.front.routes[u.id];
  const quality=(u.organization??85)/500+.83;
  const defending=u.region===r.id;
- const veteran=1+cadre(u)*((defending?balance.defence:balance.veteran)-1);
+ let veteran=1+cadre(u)*((defending?balance.defence:balance.veteran)-1);
  const alert=defending&&s.armies.some(b=>b!==u&&b.owner===u.owner&&b.region===u.region&&!b.move&&!b.siege&&!b.reorg&&b.men>=1600&&b.morale>=50&&(b.organization??85)>=60);
  const prepared=alert&&r.owner===u.owner&&u.morale>=50?balance.screen:1;
+ // Veterans can organize a second line at a prepared home station.
+ // A marching column or a lone garrison receives no extra benefit.
+ if(prepared>1&&u.order?.kind==='defend'&&(u.organization??85)>=65&&
+    (u.fatigue||0)<35&&(local?.length||u.provisions>0))
+  veteran=1+cadre(u)*(balance.entrench-1);
  const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
  const width=['hills','forest'].includes(r.terrain)?6000:12000;
  return prepared*veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
@@ -419,7 +424,7 @@ export function localCommand(s,a){
     (a.owner==='caesar'||['hard','expert'].includes(s.difficulty))&&
     s.armies.some(b=>b!==a&&b.owner===a.owner&&b.region===a.region&&!b.move&&!b.siege&&b.men>=1400))return true;
  if(westWing(s,a)&&s.factions.senate.food>=18&&s.armies.some(b=>westWing(s,b)&&b.region!==a.region))return true;
- if(a.owner==='senate'&&((balance.centralReserve??(s.front.italianPlan==='hold'))&&s.difficulty==='hard'||!['hard','expert'].includes(s.difficulty))&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
+ if(a.owner==='senate'&&((balance.centralReserve??(s.front.italianPlan==='hold'))&&['hard','expert'].includes(s.difficulty)||!['hard','expert'].includes(s.difficulty))&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
   return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
  if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&a.men>=1800&&
    !s.armies.some(b=>b!==a&&b.owner===a.owner&&italy.has(b.region)&&b.men>=1800&&!b.move&&!b.siege))return true;

@@ -447,3 +447,10 @@ test("Italian reserve policy releases the gateway after loss of control",()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);s.difficulty='hard';s.regions.push({id:'roma',owner:b.owner});s.armies.push({...b,id:'italy'});b.region='roma';s.front.italianPlan='campaign';check(!localCommand(s,b));s.front.italianPlan='hold';check(localCommand(s,b));s.regions[1].owner=a.owner;check(!localCommand(s,b))
 });
+
+test("Prepared veteran defense requires a supplied station, rested officers and a supporting unit",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);const d=s.regions[0];s.armies.push({...a,id:'wing'});a.order={kind:'defend'};
+s.front.routes[a.id]=[d.id];const ready=power(s,a,d);a.order.kind='hold';check(power(s,a,d)<ready);a.order.kind='defend';
+s.front.routes[a.id]=[];check(power(s,a,d)<ready);a.provisions=1;check(power(s,a,d)===ready);
+});

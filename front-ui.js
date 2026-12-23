@@ -127,7 +127,8 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
      <p>${say('组织','Organization')} <meter max="100" value="${a.organization??85}"></meter> ${a.organization??85} · ${say('疲劳','Fatigue')} ${a.fatigue||0} · ${say('经验','XP')} ${a.experience}</p>
      <div>${say('粮道','Supply')} · ${route?route.map(name).join(' → ')||say('已切断','Cut off'):say('待月报','Awaiting report')} · ${say('携粮','Carried')} ${a.provisions||0}</div>
      ${cmd('map',showSupply?say('关闭补给图','Hide routes'):say('补给图','Supply map'))} ${say('绿圈为控制区，红线为近期目击敌军，× 为断供','Green zones of control · red sightings · × cut off')}
-     <div>${a.move?cmd('cancel',say('取消后续行军','Cancel remaining legs'))+cmd(a.move.paused?'resume':'halt',a.move.paused?say('继续','Resume'):say('暂停','Halt')):cmd('guard',say('驻防','Guard'))}
+     <div>${a.move?cmd('cancel',say('取消后续行军','Cancel remaining legs'))+cmd(a.move.paused?'resume':'halt',a.move.paused?say('继续','Resume'):say('暂停','Halt')):cmd('guard',say('驻防','Guard'))+cmd('defend',say('列阵防御','Defend in line'))}
+     ${id==='caesar'&&!a.move?'<small>'+say('老兵列阵 · 须有补给、友军掩护，组织≥65、疲劳＜35。老兵防御系数最高 ','Veteran line · supply, supporting unit, organization ≥65, fatigue below 35. Veteran defense up to ×')+balance.entrench+'</small>':''}
      ${adjacent(a.move?.to||a.region).filter(e=>place(e.to)?.owner===id).map(e=>cmd('to-'+e.to,(a.move?say('改道','Reroute'):say('撤往','Withdraw'))+' '+name(e.to))).join('')}</div>
      <p>${say('在己方战区停驻后可补充与训练','Rest on home soil to replenish and train')}</p>
      ${cmd('sell',say('出售余粮 · 每批4粮，按市价八成结算','Sell up to 3 lots of 4 food at 80% market price'))}
@@ -186,7 +187,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     }
     const ok=c==='sell'?consign(s,id,a.region):c.startsWith('levy-')?!s.defeat&&recruit(s,c.slice(5)):['senatus','dictator'].includes(c)?settlement(s,c):c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
      (a.move?issueRouteOrder(s,k,[c.slice(3)]):issueMilitaryOrder(s,k,'retreat',c.slice(3))).ok:
-     ['cancel','guard','resume','halt'].includes(c)?issueMilitaryOrder(s,k,c).ok:fieldAction(s,k,c);
+     ['cancel','guard','defend','resume','halt'].includes(c)?issueMilitaryOrder(s,k,c).ok:fieldAction(s,k,c);
     draw(ok?say('已执行','Done'):say('条件不足，请核对驻地、资源和可用人员','Check station, resources and eligible personnel'));
    });
   }
