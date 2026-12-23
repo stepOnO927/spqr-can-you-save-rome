@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,rallyPass:true,passPlan:1,expertPolicy:1,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,rallyPass:true,passPlan:2,waveSize:3,expertPolicy:1,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -894,8 +894,8 @@ export function breakout(s,owner,issue,blocked,scout,preview){
   waves.get(eta.months).push(a);
  }
  const powerOf=a=>a.men*(1+cadre(a)*(balance.veteran-1));
- const groups=[...waves.values()].filter(g=>g.length>=2).map(g=>g.sort((a,b)=>powerOf(b)-powerOf(a)).slice(0,2));
- const total=g=>powerOf(g[0])+powerOf(g[1]);
+ const groups=[...waves.values()].filter(g=>g.length>=2).map(g=>g.sort((a,b)=>powerOf(b)-powerOf(a)).slice(0,pursuing?2:balance.waveSize));
+ const total=g=>g.reduce((n,a)=>n+powerOf(a),0);
  let group=groups.sort((a,b)=>total(b)-total(a))[0];
  // A rested slower legion can close the gap on a normal column.
  // Never force both units just to compensate for a missed departure.
@@ -919,7 +919,7 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  // uncertainty in a breakout, but retain the full margin against sightings.
  if(strength<Math.max(report.estimate*(pursuing||!fast?1.1:balance.sortieMargin),(report.local||0)*1.1)||recentSetback(s,owner,target)>=2)return;
  const forced=fast&&!catchUp?group.map(a=>preview(a.id,target,{pace:'forced'})):[];
- const rush=forced.length===2&&forced.every(x=>x?.ok&&x.hostile&&x.months===forced[0].months&&
+ const rush=forced.length===group.length&&forced.every(x=>x?.ok&&x.hostile&&x.months===forced[0].months&&
   x.months<preview(group[0].id,target).months);
  for(const a of group)if(issue(s,a.id,(rush||a===catchUp)?'forced':'attack',target,owner).ok&&a.move)a.move.tactic=group.every(x=>x.morale>=65)?'charge':'line';
 }
@@ -1034,14 +1034,10 @@ export function theatreOrders(s,owner,issue,blocked){
  if(!available(spear))return;
  const rear=corps.find(a=>a.id==='viii');
  if(spear.region==='cisalpine'&&spear.men<3600&&available(rear)&&rear.region==='narbo'&&rear.men<3600&&f.food>=18){
-  // When both commands are shaken, bring the western force to the
-  // recruiting district. A blocked crossing falls back to evacuation.
-  if(spear.morale<55&&rear.morale<55&&balance.passPlan){
-   if(balance.passPlan===3&&f.treasury>=14)fieldAction(s,rear.id,'depot',owner);
-   if(balance.passPlan!==3&&issue(s,rear.id,balance.passPlan===2?'forced':'move','cisalpine',owner).ok){
-    if(issue(s,spear.id,'rally',null,owner).ok)spear.trainingMonth=time(s);
-    return;
-   }
+  // Give the rear guard one paid preparation order before the withdrawal.
+  if(spear.morale<55&&rear.morale<55&&f.treasury>=55&&f.food>=30){
+   const preparation=['','rally','reinforce','defend'][balance.passPlan];
+   if(preparation&&issue(s,rear.id,preparation,null,owner).ok)rear.trainingMonth=time(s);
   }
   // Don't let weak cadres get separated north and south of the pass.
   // The veteran column withdraws while the paid home watch buys time.

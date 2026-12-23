@@ -243,12 +243,11 @@ if(group==='report'){
    appendFileSync('retreat-probe.ndjson',JSON.stringify(r)+'\n');
    console.log('RETREAT_PROBE',variant,i,r.player,r.winner,r.months);
   }
-  balance.passPlan=1;
-  balance.expertPolicy=variant;
-  for(let i=2;i<200;i+=4){
-   const r=run(i,'hard');
-   appendFileSync('refit-probe.ndjson',JSON.stringify(r)+'\n');
-   console.log('REFIT_PROBE',balance.expertPolicy,i,r.player,r.winner,r.months);
+  balance.waveSize=2;
+  for(let i=0;i<200;i+=2){
+   const r=run(i,'reverse');
+   appendFileSync('pair-probe.ndjson',JSON.stringify(r)+'\n');
+   console.log('PAIR_PROBE',variant,i,r.player,r.winner,r.months);
   }
  }
 }
