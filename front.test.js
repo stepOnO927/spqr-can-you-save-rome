@@ -334,3 +334,11 @@ test("Postwar councils settle outstanding bills and offer civic choices without 
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);f.stability=60;s.seed=7;s.front.opened-=12;const step=()=>politics(s,a.owner,false,()=>[],()=>{});step();check(decide(s,a.owner,true));s.wars=[];s.armies=[];s.month+=2;step();const w=s.front.politics[a.owner];check(!w.pending&&!w.open);s.year+=2;s.month=6;step();check(w.open&&w.open.unit===null&&decide(s,a.owner,true))
 });
+
+test("Only a siege of the last seat can interrupt an existing notice",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.armies=[a];a.siege={region:b.region,remaining:3};
+const notice={remaining:1};check(resistingSiege(s,b.owner,notice));
+s.regions.push({id:'reserve',owner:b.owner});check(!resistingSiege(s,b.owner,notice));
+check(resistingSiege(s,b.owner));
+});

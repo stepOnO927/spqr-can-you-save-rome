@@ -39,7 +39,7 @@ test('A resisting city outlasts the siege, then the courier starts on the captur
  }
 });
 
-test('Starting a new siege cannot cancel a dispatched courier on either side',()=>{
+test('Starting a new siege with other provinces held cannot cancel a dispatched courier on either side',()=>{
  for(const player of ['caesar','senate']){
   const s=newGame(player);ledger(s);
   const army=s.armies.find(a=>a.id==='xiii');

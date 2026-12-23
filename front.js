@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:4,occupationRisk:35};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -55,8 +55,11 @@ export function surrender(s,u,captor,report){
 // delegation. There is no elapsed-time award: the sponsor must fund the
 // session, keep an army in Italy and secure the capital through the vote.
 export const quorum=14;
-export function resistingSiege(s,owner){
+export function resistingSiege(s,owner,notice){
  if(!s.front||!civil(s,'caesar','senate'))return false;
+ // A courier can be recalled if the last provincial seat itself is
+ // under siege. An attack on an outlying district cannot renew grace.
+ if(notice&&s.regions.filter(r=>r.owner===owner).length!==1)return false;
  return s.armies.some(a=>a.owner!==owner&&roman(a.owner)&&a.men>0&&a.siege?.remaining>0&&
   !a.siege.localEntityId&&site(s,a.siege.region)?.owner===owner);
 }
