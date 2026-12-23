@@ -1,4 +1,7 @@
-import {newGame,tick,upgradeSave,diplomacy,sendInquiry,isWar} from '../engine.js?v=world-main-merge-1';
+// Run the same instruments on the separate, immutable PR base checkout.
+const {newGame,tick,upgradeSave,diplomacy,sendInquiry,isWar}=await import(
+ process.argv[2]==='baseline'?'../baseline/engine.js?v=world-main-merge-1':'../engine.js?v=world-main-merge-1'
+);
 import {balance} from '../front.js';
 import {appendFileSync,readFileSync,readdirSync} from 'node:fs';
 const sides=['caesar','senate'];
@@ -36,7 +39,7 @@ function run(i){
  }
  let prior=s.regions.find(r=>r.id==='roma').owner;
  const tracks=new Map(),r={group,i,seed,player,difficulty:s.difficulty,first:null,months:0,capital:0,loss:0,wipes:0,units:0,bankrupt:false,hunger:false,marches:0,reversals:0,idle:0,events:0,loaded:false};
- r.checkpoints=[];r.rules={...balance};r.styles=s.doctrines;r.routeOptions=0;r.decisions=0;r.factionDebt={};r.samples=[];
+ r.checkpoints=[];r.rules=group==='baseline'?{base:process.env.BASELINE_SHA}:{...balance};r.styles=s.doctrines;r.routeOptions=0;r.decisions=0;r.factionDebt={};r.samples=[];
  const horizon=group==='long'?480:241;
  let silence=0,quiet=0;
  r.counters={};r.returnReasons={};r.quietChoices=0;r.petitions=0;r.recruits={};
@@ -159,9 +162,9 @@ if(process.env.TRACE||group.startsWith('tune-')){
 }
 if(group==='report'){
  const data=readdirSync('trials').filter(x=>x.endsWith('.ndjson')).flatMap(x=>readFileSync('trials/'+x,'utf8').trim().split('\n').map(JSON.parse));
- const sizes={standard:3000,hard:1000,styles:2000,reverse:1000,long:500};
+ const sizes=slot==='baseline'?{baseline:1000}:{standard:3000,hard:1000,styles:2000,reverse:1000,long:500};
  const groups=new Set(data.map(x=>x.group));
- if(slot==='full'){
+ if(slot==='full'||slot==='baseline'){
   for(const g of Object.keys(sizes))if(!groups.has(g)){console.error('Missing cohort',g);process.exitCode=1}
  }
  for(const g of groups){
