@@ -5,8 +5,65 @@ import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 import {nextVillageLeader} from './local-generation.js?v=world-main-merge-1';
 
 const clamp = value => Math.max(0, Math.min(100, value));
+// A household puts its own harvest and rents back into its dependent village.
+// The surrounding province neither pays for nor owns the resulting works.
+function householdPatron(state, site) {
+  if (!site?.proceduralVillage || site.proceduralCityVillage || !site.sponsor || site.controller !== site.sponsor) return null;
+  const chief = localEntity(state,site.sponsor);
+  if (chief?.type !== 'strongman' || !chief.procedural || chief.theater !== site.theater ||
+      chief.controller !== chief.id || chief.independentFactionId || chief.siege || site.siege ||
+      state.world?.localRulers?.[chief.ruler?.id]?.alive === false) return null;
+  return chief;
+}
+
+export function validEstateBudget(chief) {
+  const b=chief?.lastEstateBudget;
+  if (b===undefined) return true;
+  if (!b || chief.type!=='strongman' || !chief.procedural || !Number.isInteger(b.year) ||
+      ![3,6,9,12].includes(b.month) || !Number.isInteger(b.income) || b.income<0 || b.income>3) return false;
+  if (b.kind===undefined) return b.spent===undefined && b.food===undefined;
+  return typeof b.kind==='string' && Object.hasOwn(projects,b.kind) && b.kind!=='workshop' &&
+    b.spent===projects[b.kind].treasury && b.food===projects[b.kind].food;
+}
+
+export function advanceHouseholdEstates(state) {
+  if (state.dlc || ![3,6,9,12].includes(state.month)) return;
+  for (const region of state.regions) for (const site of region.localEntities || []) {
+    const chief = householdPatron(state,site), v = site.village;
+    if (!chief || !v || chief.id === state.player || state.factions[chief.id]) continue;
+    const prior = chief.lastEstateBudget;
+    if (prior?.year === state.year && prior.month === state.month) continue;
+    // Rents require functioning farms and a two-month civilian reserve. A
+    // developed market contributes only with a road and actual market access.
+    const producing = v.population >= 350 && v.security >= 45 && v.satisfaction >= 50 &&
+      v.storedFood >= 2*v.foodNeed && v.foodProduction+v.irrigation+v.agriculture >= v.foodNeed;
+    const rents = producing ? 1 + Number(v.population >= 600 && (v.agriculture || v.irrigation) > 0)
+      + Number(v.market > 0 && v.road > 0 && v.marketAccess >= 70) : 0;
+    const income = Math.min(rents,Math.max(0,Math.ceil(chief.population/100)-chief.treasury));
+    chief.treasury += income;
+    const budget = chief.lastEstateBudget = {year:state.year,month:state.month,income};
+    if (v.project || chief.food < 6 || (chief.strategy < 3 && state.month !== 6)) continue;
+    const plans = [];
+    if (v.foodNeed > v.foodProduction + v.irrigation + v.agriculture) plans.push('agriculture');
+    if (v.satisfaction < 55) plans.push('well','shrine');
+    if (!v.irrigation && !v.agriculture && v.population >= 600) plans.push('irrigation');
+    if (!v.wall && v.security < 60) plans.push('wall');
+    if (!v.road) plans.push('road');
+    if (v.road && !v.market) plans.push('market');
+    if (!v.granary && v.foodNeed >= 4) plans.push('granary');
+    for (const kind of plans) {
+      const quote = villageProjectQuote(state,site.id,kind,chief.id);
+      if (!quote.ok || chief.treasury < quote.treasury + 4) continue;
+      const result = startVillageProject(state,site.id,kind,chief.id);
+      if (result.ok) Object.assign(budget,{kind,spent:quote.treasury,food:quote.food});
+      break;
+    }
+  }
+}
+
 function villageAuthority(state, entity, actor) {
   if(entity.controller!==actor)return false;
+  if(entity.sponsor===actor && householdPatron(state,entity))return true;
   const region=state.regions.find(r=>r.id===entity.theater);
   if(region?.owner===actor)return true;
   const city=entity.proceduralCityVillage&&localEntity(state,entity.sponsor);
@@ -14,6 +71,7 @@ function villageAuthority(state, entity, actor) {
 }
 function villageBudget(state, entity, actor) {
   if (state.factions[actor]) return state.factions[actor];
+  if (entity.sponsor===actor && !entity.proceduralCityVillage) return householdPatron(state,entity);
   const city = entity.proceduralCityVillage && entity.sponsor === actor && localEntity(state, actor);
   return city?.type === 'city_state' && city.controller === actor ? city : null;
 }

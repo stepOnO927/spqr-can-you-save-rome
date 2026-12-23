@@ -412,23 +412,39 @@ export function strongmanNetwork(state, entity) {
   return {factors, strength, influence: Math.max(0, Math.min(100, Number.isInteger(entity.influence) ? entity.influence : 15 + entity.strategy * 5 + strength * 4))};
 }
 
+// A foreign war patron who never secured the district can lose a retinue
+// after the service passage lapses. Old undated pledges stay in force.
+function exposedWarPledge(state,entity,region) {
+ const patron=entity?.allegiance;
+ if(!patron || !region || region.owner===patron || !state.factions?.[patron] ||
+    entity.recognizedBy===patron || !Number.isInteger(entity.access?.[patron]) ||
+    entity.access[patron]>now(state) ||
+    !state.wars.some(pair=>pair.includes(patron)&&pair.includes(region.owner)))return false;
+ const protection=state.armies.filter(a=>a.owner===patron&&a.region===region.id&&!a.move&&a.men>0)
+   .reduce((total,a)=>total+a.men,0);
+ return protection<entity.militia;
+}
+
 export function strongmanIndependenceAssessment(state,entity){
  const region=entity&&host(state,entity),hostCourt=state.factions?.[region?.owner];
  const village=region?.localEntities?.find(site=>site.sponsor===entity?.id&&site.controller===entity.id)?.village;
  const network=strongmanNetwork(state,entity),ruler=state.world?.localRulers?.[entity?.ruler?.id];
  const hostAtWar=!!state.wars?.some(war=>war.includes(region?.owner));
  const date=now(state),last=entity?.lastIndependenceAttempt;
+ const exposed=exposedWarPledge(state,entity,region);
+ // The patron's support cannot count toward a bid against both courts.
+ const supports=(network?.strength||0)-Number(exposed&&network?.factors.patronage);
  const ready=entity?.type==='strongman'&&entity.procedural&&!entity.independentFactionId&&
   entity.controller===entity.id&&region?.owner===entity.legalSovereign&&hostCourt&&ruler?.alive!==false&&
-  !entity.careerPersonId&&!entity.careerMission&&!entity.npcCharterOffer&&!entity.allegiance&&!entity.localCharter?.active&&!entity.pending&&!entity.siege&&
+  !entity.careerPersonId&&!entity.careerMission&&!entity.npcCharterOffer&&(!entity.allegiance||exposed)&&!entity.localCharter?.active&&!entity.pending&&!entity.siege&&
   (!last||date-(last.year*12+last.month)>=24)&&
   ['ambitious','bold'].includes(entity.ruler?.personality)&&entity.strategy>=4&&
-  network?.strength>=4&&network.influence>=60&&entity.militia>=Math.max(260,entity.population*.1)&&
+  supports>=4&&network.influence>=60&&entity.militia>=Math.max(260,entity.population*.1)&&
   entity.treasury>=18&&entity.food>=8&&village?.satisfaction>=55&&village.security>=50&&
   (hostCourt.stability<=45||hostAtWar);
  const chance=ready?Math.max(.15,Math.min(.7,.18+(network.influence-60)*.006+(45-hostCourt.stability)*.004+
   Math.max(0,entity.militia/entity.population-.1)*.5+(hostAtWar?.09:0))):0;
- return {ready:!!ready,chance,host:region?.owner||null,hostAtWar,network:network?.strength||0};
+ return {ready:!!ready,chance,host:region?.owner||null,hostAtWar,network:supports,exposed};
 }
 
 export function strongmanFactionEconomy(state,id){
@@ -446,9 +462,18 @@ export function attemptStrongmanIndependence(state,entity){
  const assessment=strongmanIndependenceAssessment(state,entity);
  if(!assessment.ready)return {ok:false,reason:'conditions'};
  const region=host(state,entity),village=region.localEntities.find(site=>site.sponsor===entity.id&&site.controller===entity.id);
+ const formerPatron=assessment.exposed?entity.allegiance:null;
+ if(formerPatron){
+  if(entity.lastPledgeReview===now(state))return {ok:false,reason:'reviewed'};
+  entity.lastPledgeReview=now(state);
+  // Keeping the pledge is still possible even for an ambitious, well-funded house.
+  const resolve=Math.min(.8,.25+(strongmanNetwork(state,entity).influence-60)*.01+assessment.network*.04);
+  if(roll(entity)>=resolve)return {ok:false,reason:'loyal'};
+  entity.allegiance=null;
+ }
  entity.treasury-=6;entity.food-=2;
  const succeeded=roll(entity)<assessment.chance;
- entity.lastIndependenceAttempt={year:state.year,month:state.month,host:assessment.host,succeeded,chance:assessment.chance};
+ entity.lastIndependenceAttempt={year:state.year,month:state.month,host:assessment.host,succeeded,chance:assessment.chance,...(formerPatron?{formerPatron}:{})};
  if(succeeded){
   const id=entity.id,field=Math.min(800,Math.max(150,Math.floor(entity.militia*.35)));
   entity.militia-=field;
@@ -479,6 +504,12 @@ export function attemptStrongmanIndependence(state,entity){
  }else{
   entity.influence=Math.max(0,entity.influence-8);
   if(village?.village)village.village.satisfaction=Math.max(0,village.village.satisfaction-5);
+ }
+ if(formerPatron===state.player&&state.mail?.messages){
+  sendLetter(state,{senderFaction:formerPatron,senderInstitution:formerPatron,recipient:formerPatron,category:'government',priority:'important',source:region.id,
+   subject:[`Service ended at ${entity.name[0]}`,`${entity.name[1]}家族终止效忠`],
+   body:[`${entity.ruler.name[0]} renounced our service after passage expired. The household lacked a sufficient local garrison and ${succeeded?'declared a new court':'failed in its independence bid'}.`,`通行期限已过，我方当地驻军不足。${entity.ruler.name[1]}终止效忠，${succeeded?'宣布另立宫廷':'但独立尝试失败'}。`],
+   options:['acknowledge'],context:{kind:'strongman_service_ended',polityId:entity.id,succeeded}});
  }
  if(assessment.host===state.player&&state.mail?.messages){
   const sent=sendLetter(state,{senderFaction:state.player,senderInstitution:state.player,recipient:state.player,category:'government',priority:'important',source:region.id,
@@ -1151,13 +1182,14 @@ export function advanceLocalEntities(state) {
       if(entity.type==='strongman'&&state.month%3===0&&(entity.lastVillageLevy?.year!==state.year||entity.lastVillageLevy?.month!==state.month)){
         entity.lastVillageLevy={year:state.year,month:state.month};
         const dependent=region.localEntities.find(site=>site.sponsor===entity.id&&site.controller===entity.id),village=dependent?.village;
-        if(village&&village.storedFood>village.foodNeed*2&&village.satisfaction>=40){village.storedFood--;village.satisfaction=Math.max(0,village.satisfaction-1);entity.food++}
+        if(village&&village.storedFood>village.foodNeed*2&&village.satisfaction>55&&entity.food<Math.max(12,Math.ceil(entity.population/200))){village.storedFood--;village.satisfaction=Math.max(0,village.satisfaction-1);entity.food++}
       }
       const threat=localThreatStrength(state,entity);
       if(state.month%3===0&&entity.strategy>=3&&threat>entity.militia&&entity.treasury>=4&&entity.food>=2&&(entity.lastMobilized?.year!==state.year||entity.lastMobilized?.month!==state.month)){
         const recruits=Math.min(Math.max(0,Math.floor(entity.population*.22)-entity.militia),entity.strategy*60);
         if(recruits>0){entity.treasury-=4;entity.food-=2;entity.militia+=recruits;entity.lastMobilized={year:state.year,month:state.month}}
-      }else if(entity.type!=='nomadic'&&state.month===12&&entity.strategy>=4&&threat===0&&entity.fort<3&&entity.treasury>=16&&entity.food>=6&&(entity.lastFortified?.year!==state.year||entity.lastFortified?.month!==state.month)){
+      }else if(entity.type!=='nomadic'&&state.month===12&&entity.strategy>=4&&threat===0&&entity.fort<3&&entity.treasury>=16&&entity.food>=6&&
+        (entity.type!=='strongman'||!entity.procedural||(entity.treasury>=30&&strongmanNetwork(state,entity).strength>=4))&&(entity.lastFortified?.year!==state.year||entity.lastFortified?.month!==state.month)){
         entity.treasury-=12;entity.food-=2;entity.fort++;entity.lastFortified={year:state.year,month:state.month};
       }
     }

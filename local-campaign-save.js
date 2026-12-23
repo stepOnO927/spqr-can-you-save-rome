@@ -1,6 +1,6 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {validFootholdProjectMaterials} from './foothold.js';
-import {validVillageProjectMaterials} from './local-villages.js';
+import {validVillageProjectMaterials,validEstateBudget} from './local-villages.js';
 import {validPublicWorksTeams} from './cursus-honorum.js?v=world-main-merge-1';
 import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
 import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
@@ -54,6 +54,7 @@ export function validPlayableCampaign(data){
   if(charter!==undefined&&(!site.proceduralWilderness||!charter||Array.isArray(charter)||!siteIds.has(charter.actor)||!Object.hasOwn(data.factions,charter.host)||charter.host===charter.actor||!Number.isInteger(charter.until)||charter.until>current+24))return false;
   if(site?.foothold?.project && !validFootholdProjectMaterials(site.foothold.project))return false;
   if(site?.foothold?.isolationMonths!==undefined&&(!Number.isInteger(site.foothold.isolationMonths)||site.foothold.isolationMonths<0||site.foothold.isolationMonths>3))return false;
+  if(!validEstateBudget(site))return false;
   if(site?.village?.project && !validVillageProjectMaterials(site.village.project))return false;
   const shipments=site?.foothold?.shipments;
   if(shipments===undefined)continue;

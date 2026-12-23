@@ -10,7 +10,7 @@ import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge
 import {validLocalGuideMissions} from './local-guides.js';
 import {validAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {validNeighborIntroductions} from './neighbor-introductions.js';
-import {validVillageProjectMaterials} from './local-villages.js';
+import {validVillageProjectMaterials,validEstateBudget} from './local-villages.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
 import {autonomousCourtCanPlan} from './local-polities.js';
@@ -164,6 +164,7 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
    if(!['city_state','roman_town','microstate','tribe','strongman','village','wilderness','nomadic'].includes(entity?.type))add('fatal','invalid-local-type',base,String(entity?.type));
    if(entity?.marketGoods!==undefined&&(entity.type!=='city_state'||!validLocalCityMarket(entity.marketGoods,s.year*12+s.month)))add('warning','invalid-local-city-market',`${base}.marketGoods`,String(entity.id));
    if(entity?.ruler&&(!entity.ruler.id||!Array.isArray(entity.ruler.name)||entity.ruler.name.length!==2||entity.ruler.name.some(name=>typeof name!=='string'||!name)))add('warning','invalid-local-ruler',`${base}.ruler`,String(entity.ruler?.id));
+   if(!validEstateBudget(entity))add('fatal','invalid-household-estate',base,'Invalid household rent or project expense');
    if(entity?.ruler?.id){
     const ruler=s.world?.localRulers?.[entity.ruler.id];
     const deceased=ruler?.alive===false&&entity.type==='strongman'&&s.world?.characters?.[entity.careerPersonId]?.alive===false;
