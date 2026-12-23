@@ -1385,16 +1385,25 @@ export function aiTurn(s,owner){
       if((i.effects.navalPower||i.effects.navalTrade||i.effects.navalIntel||i.effects.navalRepair)&&!s.naval?.fleets.some(fleet=>fleet.owner===owner))score-=8;
       return score;
     };
-    const budgetWithIdea=(idea,slot)=>{
+    const budgetWithIdea=(idea,slot,state=s)=>{
       const slots=d.slots[idea.category],previous=slots[slot];
       slots[slot]=idea.id;
       let candidateBudget,candidateLoyalty;
-      try{candidateBudget=nationalBudget(s,owner);candidateLoyalty=localLoyaltyRisk()}
+      try{candidateBudget=nationalBudget(state,owner);candidateLoyalty=localLoyaltyRisk()}
       finally{slots[slot]=previous}
       return {...candidateBudget,loyaltyEffect:candidateLoyalty};
     };
     const canFundIdea=(idea,slot,plan)=>{
-      if(atWar)return true;
+      if(atWar){
+        // An approved reinforcement has already cost 24. Its monthly pay
+        // starts on arrival. Hold one levy and a year of any worsened deficit.
+        const pending=s.armies.filter(a=>a.owner===owner&&a.reconPending?.kind==='reinforce').length;
+        const committed=pending?{...s,armies:[...s.armies,{owner,men:3000*pending}]}:s;
+        const before=pending?nationalBudget(committed,owner):budget;
+        const after=budgetWithIdea(idea,slot,committed);
+        if(after.projectedNet>=before.projectedNet||after.projectedNet>=0)return true;
+        return f.treasury-plan.cost+12*after.projectedNet>=24;
+      }
       const candidateBudget=budgetWithIdea(idea,slot);
       if(candidateBudget.stability<0&&candidateBudget.stability<budget.stability)return false;
       if(candidateBudget.loyaltyEffect<0&&candidateBudget.loyaltyEffect<loyaltyEffect)return false;

@@ -5,19 +5,20 @@ import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {newGrandGame,tick,upgradeSave} from '../engine.js';
 
-const replay=process.argv.includes('--return');
+const policy=process.argv.includes('--policy');
+const replay=policy||process.argv.includes('--return');
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const browser=await chromium.launch({headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"],executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 try{
  for(const language of (replay?['en']:['en','zh'])){
   let state=newGrandGame(replay?'parthia':'caesar');
   if(replay){
-   state.seed=12345;
-   for(let i=1;i<=48;i++){
+   state.seed=policy?402:12345;
+   for(let i=1;i<=(policy?5:48);i++){
     tick(state);
     if(i%6===0)state=upgradeSave(JSON.parse(JSON.stringify(state)));
    }
-   assert.equal(state.factions.caesar.treasury,31);
+   assert.equal(state.factions.caesar.treasury,policy?87:31);
   }else{state.year=-1;state.month=12}
 
   const context=await browser.newContext({viewport:{width:1440,height:900}}),errors=[];
@@ -43,19 +44,25 @@ try{
     const run=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
     const fleet=run.naval.fleets.find(v=>v.id==='caesar-adriatic');
     cash.push(run.factions.caesar.treasury);
-    if(i<4){
+    if(policy){
+     const d=run.development.caesar;
+     assert.ok(d.knownIdeas.includes('public-works'));
+     assert.notEqual(d.adoption?.ideaId,'public-works');
+     assert.ok(!d.slots.economy.includes('public-works'));
+     if(i===0)assert.ok(run.armies.some(a=>a.owner==='caesar'&&a.reconPending?.kind==='reinforce'));
+    }else if(i<4){
      assert.equal(fleet.order?.kind,'return');
      assert.equal(fleet.order.path.length,3-i);
     }else{
      assert.equal(fleet.port,'narbo');
      assert.ok(fleet.reserve);
     }
-    if(i===1){await el('#load').click();await el('#language').click()}
+    if(i===(policy?0:1)){await el('#load').click();await el('#language').click()}
    }
-   assert.deepEqual(cash,[24,18,12,6,1]);
+   assert.deepEqual(cash,policy?[59,10,36,25,14]:[24,18,12,6,1]);
    assert.deepEqual(errors,[]);
    await context.close();
-   console.log('Adriatic squadron laid up in Narbo after a bilingual mid-voyage reload.',cash);
+   console.log(policy?'Deferred public works during reinforcement after reload.':'Adriatic squadron laid up in Narbo after a bilingual mid-voyage reload.',cash);
    continue;
   }
   const budget=async()=>{if(!await el('#war-contribution').isVisible())await el('#resources-help').click()};

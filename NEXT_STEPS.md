@@ -1,6 +1,8 @@
 # SPQR — remaining work
 
-- **[AI transport fares](docs/relay-fares.md).** The army planner checks all crossing fares before sailing. VIII can reach Emporiae in a controlled redeployment and reacts to naval reports. The ordinary observer cohort still has no Caesarian embarkations and seed 402 still reaches zero stability.
+- **[Wartime policy budget](docs/war-policy-budget.md).** Seed 402 now retains at least 43 stability with four debt months. The extra levy lowered projected payroll coverage. Two additional seeds still reach zero stability. The next investigation concerns simultaneous orders and wartime rations.
+
+- **[AI transport fares](docs/relay-fares.md).** The army planner checks all crossing fares before sailing. VIII can reach Emporiae in a controlled redeployment and reacts to naval reports. The ordinary observer cohort still has no Caesarian embarkations and the subsequent policy adjustment is documented above.
 
 - **[Civil War passage links](TECH_SOURCE_AUDIT.md).** Seven research cards and the naval training building now link to eleven additional readings. The Legacy library includes supplementary references. Eight browser scenarios checked 84 cards and 33 buildings across both interfaces, languages and screen sizes. This checks the rendered citations. External availability and historical review of other works are separate checks.
 
