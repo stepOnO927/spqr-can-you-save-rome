@@ -530,7 +530,7 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
     revealSeat(id);panelOpen=true;render();
   });
   if(!setupOpen&&!ordering&&!mailOpen&&['map','legacy'].includes(tab)&&roman(state))
-    mountFront(state,lang==='zh',{point:mapPoint,adjacent,pause:pauseForDialog,render,esc,selected:selectedArmy,reports:reportedArmies(state,state.player),legacy:tab==='legacy'});
+    mountFront(state,lang==='zh',{point:mapPoint,adjacent,known:k=>reportedControl(state,state.player,k)?.owner,pause:pauseForDialog,render,esc,selected:selectedArmy,reports:reportedArmies(state,state.player),legacy:tab==='legacy'});
   playEntrances({panelKey:tab,toastKey:toast});
 }
 

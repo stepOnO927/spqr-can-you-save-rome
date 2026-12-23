@@ -3,7 +3,7 @@ import {dispatches,describe,decide} from './civic-events.js';
 import {recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
 let showSupply=false;
-export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports,legacy}){
+export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports,legacy,known}){
  const say=(zh,en)=>z?zh:en,id=s.player,w=s.front;
  const troops=s.armies.filter(a=>a.owner===id&&a.men>0);
  const places=s.regions.filter(r=>r.owner===id);
@@ -58,6 +58,11 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
     <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
     ${w?.bonds?.[id]?say('战债尚欠 ','War debt ')+w.bonds[id].due+say(' · 每月偿还3，违约稳定−1',' · 3 per month, arrears −1 stability'):cmd('bonds',say('发行战债 +30 · 偿还36 合法性−3','Issue bonds +30 · repay 36, −3 legitimacy'))}
+    <details><summary>${say('征召与战区情报','Levies and reports')}</summary>
+    <p>${say('征召三千人 · 金24 粮6 兵器1 忠诚−3','Raise 3000 · 24 gold 6 food 1 weapons −3 loyalty')}</p>
+    ${places.map(r=>cmd('levy-'+esc(r.id),name(r.id))).join('')}
+    <p>${say('敌方控制报告，可能已过时','Reported enemy control, possibly outdated')}</p>
+    ${s.regions.filter(r=>known(r.id)===(id==='caesar'?'senate':'caesar')&&r.owner!==id).map(r=>'<span data-reported="'+esc(r.id)+'">'+name(r.id)+'</span>').join(' · ')}</details>
     <div role="status" style="color:#ffd58e">${note}</div>
     ${row?`<fieldset><legend>${row[z?0:1]} · ${name(open.region)} · ${open.expiry-time} ${say('月内','mo left')}</legend>
      ${cmd('yes',say('支付 ','Spend ')+describe(row[3],z)+' → '+describe(row[4],z))}
@@ -101,7 +106,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    box.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
     const c=b.dataset.cmd;
     if(c==='map'){showSupply=!showSupply;box.close();return}
-    const ok=['senatus','dictator'].includes(c)?settlement(s,c):c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
+    const ok=c.startsWith('levy-')?!s.defeat&&recruit(s,c.slice(5)):['senatus','dictator'].includes(c)?settlement(s,c):c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
      (a.move?issueRouteOrder(s,k,[c.slice(3)]):issueMilitaryOrder(s,k,'retreat',c.slice(3))).ok:
      ['cancel','guard','resume','halt'].includes(c)?issueMilitaryOrder(s,k,c).ok:fieldAction(s,k,c);
     draw(ok?say('已执行','Done'):say('条件不足，请核对驻地、资源和可用人员','Check station, resources and eligible personnel'));

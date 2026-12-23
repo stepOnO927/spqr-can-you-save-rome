@@ -318,12 +318,10 @@ export function screenRoad(s,a,end,adjacent,log){
  if(force<Math.max(2400,a.men*.7))return;
  a.move.screened=true;
  const cost=Math.max(1,Math.ceil(a.men/3000));
- if(a.move.pace==='forced'&&a.provisions>=cost){
-  a.provisions-=cost;a.fatigue=cap((a.fatigue||0)+8);
- }else{
-  a.move.remaining++;a.move.totalMonths=(a.move.totalMonths||a.move.remaining-1)+1;
- }
- if(a.owner===s.player)log(s,'Enemy pickets delayed the march or consumed extra supplies.','道路受敌军控制，行军延迟或额外消耗口粮。');
+ const used=Math.min(cost,a.provisions||0);
+ a.provisions=(a.provisions||0)-used;
+ a.fatigue=cap((a.fatigue||0)+(a.move.pace==='cautious'?2:5)+3*(cost-used));
+ if(a.owner===s.player)log(s,'Enemy patrols cost '+used+' rations and increased fatigue.','遭敌巡骑袭扰，消耗 '+used+' 份口粮，疲劳增加。');
 }
 
 export function rebuild(s,old,where,recruit){
@@ -405,4 +403,39 @@ export function theatreOrders(s,owner,issue,blocked){
  if(spear.men<8200&&f.treasury>=15&&f.food>=10&&spear.morale>=45){
   if(issue(s,spear.id,'reinforce',null,owner).ok)spear.trainingMonth=time(s);
  }
+}
+
+// A town may only surrender the local tax chest once per fiscal year.
+// Both debits use current assets of the former administration.
+export function takeStores(s,r,previous,log){
+ const w=s.front;
+ if(!w||!civil(s,previous,r.owner)||!s.armies.some(a=>a.owner===r.owner&&a.region===r.id&&a.men>0))return;
+ if(w.levies[r.id]?.owner===previous)delete w.levies[r.id];
+ if(time(s)-(r.lastChest??-Infinity)<12)return;
+ const a=s.factions[previous],b=s.factions[r.owner];
+ const gold=Math.max(0,Math.min(Math.floor(a.treasury*(r.id==='roma'?.45:.15)),r.tax*4));
+ const grain=Math.max(0,Math.min(Math.floor(a.food/10),r.food*2));
+ if(!gold&&!grain)return;
+ a.treasury-=gold;b.treasury+=gold;a.food-=grain;b.food+=grain;
+ r.lastChest=time(s);
+ const sign=r.owner===s.player?'+':'−';
+ log(s,r.name[0]+' · tax chest '+sign+gold+' / grain '+sign+grain,r.name[1]+' · 地方税款 '+sign+gold+' / 粮食 '+sign+grain);
+}
+export function reserveBudget(s,id){
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return false;
+ const f=s.factions[id];
+ const weak=s.armies.some(a=>a.owner===id&&a.men<4600);
+ const exposed=s.regions.some(r=>r.owner===id&&r.administrativeStatus==='occupied');
+ return f.treasury<(weak||exposed?48:28);
+}
+export function remobilize(s,id,recruit,blocked){
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return false;
+ const f=s.factions[id],corps=s.armies.filter(a=>a.owner===id&&a.men>0);
+ const owned=s.regions.filter(r=>r.owner===id);
+ if(corps.length&&(s.month%3!==0||!allowRecruit(s,id,owned)||f.treasury<35||f.food<18))return false;
+ if(corps.length>=Math.ceil(owned.length/3)||f.treasury<24||f.manpower<3000)return false;
+ const value=r=>(r.id==='roma'?10:0)+r.tax+r.food-12*Number(corps.some(a=>a.region===r.id&&!a.move));
+ const recruited=owned.filter(r=>!blocked(r.id)&&!s.armies.some(a=>a.siege?.region===r.id)).sort((a,b)=>value(b)-value(a)).some(r=>recruit(s,r.id,id));
+ if(recruited)(s.front.mobilized??={})[id]=time(s);
+ return recruited;
 }

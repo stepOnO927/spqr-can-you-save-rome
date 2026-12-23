@@ -31,10 +31,29 @@ async function snap(key){
 }
 const entry=(...parts)=>{console.log('CAMPAIGN',month,...parts);appendFileSync('war-ui/chronicle.jsonl',JSON.stringify([month,...parts])+'\n')};
 const el=k=>page.locator(k).first(),exists=k=>el(k).isVisible(),click=k=>el(k).click();
+let front=[],home=[];
+const roads='gaul-narbo narbo-cisalpine narbo-hispaniaN hispaniaN-hispaniaS hispaniaS-africa africa-sicilia sicilia-italiaS italiaS-roma italiaS-epirus italiaS-illyricum epirus-illyricum epirus-achaia achaia-anatolia anatolia-syria roma-italiaN roma-picenum picenum-italiaN italiaN-cisalpine'.split(' ').map(x=>x.split('-'));
+function nextRoad(choices){
+ const queue=[...new Set([...targets.filter(k=>front.includes(k)),...front])];
+ for(const k of queue){
+  if(choices.includes(k))return k;
+  for(const link of roads)if(link.includes(k))for(const to of link)if(!queue.includes(to)&&home.includes(to))queue.push(to);
+ }
+}
 async function service(order){
  await click('#field-service');
  await el('.front-service[open]').waitFor();
  if(month===0)await snap('service');
+ await click('.front-service details summary');
+ front=await page.locator('[data-reported]').evaluateAll(nodes=>nodes.map(b=>b.dataset.reported));
+ home=await page.locator('[data-cmd^="levy-"]').evaluateAll(nodes=>nodes.map(b=>b.dataset.cmd.slice(5)));
+ if(month>0&&month%6===0&&await page.locator('.front-service select option').count()<5){
+  const towns=home.filter(k=>roads.some(r=>r.includes(k)&&r.some(t=>front.includes(t))));
+  if(towns.length){
+   const town=towns[Math.floor(month/6)%towns.length];
+   await click('[data-cmd=levy-'+town+']');entry('levy',town,await el('.front-service [role=status]').innerText());
+  }
+ }
  if(await exists('[data-cmd=yes]'))await click('[data-cmd=yes]');
  if(await exists('[data-cmd='+order+']')){
   await click('[data-cmd='+order+']');
@@ -46,14 +65,18 @@ async function service(order){
 async function march(){
  await click('[data-tab=military]');
  const buttons=page.locator('.army-list [data-dispatch]');
- const ids=await buttons.evaluateAll(nodes=>nodes.map(b=>b.dataset.dispatch));
+ const ids=await buttons.evaluateAll(nodes=>nodes.sort((a,b)=>{
+  const men=node=>Number(node.closest('.station-line').querySelector('strong').innerText.replace(/\D/g,''));
+  return men(b)-men(a);
+ }).map(b=>b.dataset.dispatch));
  for(const id of ids){
-  if(n===3&&(id==='pompey'||id==='italy'&&month<7)||n===2&&month<8||n===1&&month<4)continue;
+  if(n===3&&(id==='pompey'&&month<18||id==='italy'&&month<7)||n===2&&month<8||n===1&&month<4)continue;
   await click('.army-list [data-dispatch="'+id+'"]');
   if(n===0||n===5)await el('#march-pace').selectOption('forced');
   const choices=await page.locator('#march-destination option:enabled').evaluateAll(nodes=>nodes.map(o=>o.value).filter(Boolean));
-  const target=targets.find(k=>choices.includes(k));
+  const target=month<8?targets.find(k=>choices.includes(k)):nextRoad(choices)||choices.find(k=>!home.includes(k));
   if(target){
+   if(month>=8)for(const btn of await page.locator('[data-column]:enabled').all())await btn.click();
    await el('#march-destination').selectOption(target);
    await click('[data-doctrine='+(n===0||n===5?'charge':n===2?'reserve':'cover')+']');
    if(month===0)await snap('orders');
@@ -77,7 +100,7 @@ try{
  let last='';
  for(;month<480&&!await exists('#review-outcome');month++){
   if(month%12===0)await snap('campaign');
-  if(await exists('#field-service')&&(month%6===0||(await el('#field-service').innerText()).includes('◆')))
+  if(await exists('#field-service')&&(month%3===0||(await el('#field-service').innerText()).includes('◆')))
    await service(month===0?['draft','depot','guard','guard','train','draft'][n]:month%12?'exchange':'draft');
   if(month<4||month%3===0)await march();
   const before=await el('.map-toolbar h2').innerText();

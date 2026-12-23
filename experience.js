@@ -27,7 +27,7 @@ export function initializeExperience(s,{guided=false,presentation='beginner',ope
 
 export function recordExperience(s,action,detail=''){
  const x=initializeExperience(s);x.actions[action]=(x.actions[action]||0)+1;
- if(x.guide.running&&!x.guide.paused&&!x.guide.skipped&&((paths[s.player]||paths.caesar)[x.guide.step]?.[0]===action||['tax','direction','chronicle'].includes(action)))x.guide.completed[action]=true;
+ if(x.guide.running&&!x.guide.paused&&!x.guide.skipped&&((paths[s.player]||paths.caesar)[x.guide.step]?.[0]===action||['tax','direction'].includes(action)||action==='chronicle'&&x.actions.advance>0))x.guide.completed[action]=true;
  const g=x.guide;
  if(g.running&&!g.paused&&g.pendingMarch){
   if(action==='advance')g.pendingMarch.advanced=true;

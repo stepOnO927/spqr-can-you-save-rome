@@ -942,7 +942,7 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
           const works=approachWorks;
           for(const a of attackers)startSiege(s,a,target,works);
           report.siegeMonths=attacker.siege.remaining;
-        }else{transferTerritory(s,target.id,attacker.owner);target.loyalty=38}
+        }else{front.takeStores(s,target,transferTerritory(s,target.id,attacker.owner).previous,log);target.loyalty=38}
       }
     }
   }else{
@@ -1031,7 +1031,7 @@ function arrive(s,a,arrivals=[a]){
   a.region=target.id;a.move=null;a.order=null;
   if(target.owner!==a.owner&&isWar(s,a.owner,target.owner)){
     if(target.fort>0||front.militia(s,a,target))startSiege(s,a,target,siegeWorks);
-    else {const witnessed=a.owner===s.player||target.owner===s.player;transferTerritory(s,target.id,a.owner);target.loyalty=38;if(witnessed)log(s,`${FACTIONS[a.owner].short[0]} occupied ${target.name[0]}.`,`${FACTIONS[a.owner].short[1]}占领了${target.name[1]}。`)}
+    else {const witnessed=a.owner===s.player||target.owner===s.player;front.takeStores(s,target,transferTerritory(s,target.id,a.owner).previous,log);target.loyalty=38;if(witnessed)log(s,`${FACTIONS[a.owner].short[0]} occupied ${target.name[0]}.`,`${FACTIONS[a.owner].short[1]}占领了${target.name[1]}。`)}
   }
   if(!a.siege&&journey&&!journey.cancelAfterLeg){
     if(journey.pendingRoute){const requested=journey.pendingRoute;const result=issueRouteOrder(s,a.id,requested.waypoints,requested);if(!result.ok&&a.owner===s.player)log(s,`${a.name[0]} halted: its revised route is unavailable.`,`${a.name[1]}停止行军：修订路线目前不可通行。`)}
@@ -1213,9 +1213,11 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(s.front&&imperiumOn(s)&&['senate','caesar'].includes(owner)){
    const committed=jointReservedArmies(s,owner);
    front.theatreOrders(s,owner,issueMilitaryOrder,k=>committed.has(k)||planControlled(s,k));
+   const reserved=jointReservedObjectives(s,owner);
+   front.remobilize(s,owner,recruit,k=>reserved.has(k));
   }
   const occupation=s.regions.find(r=>r.owner===owner&&r.administrativeStatus==='occupied'&&s.factions[owner]?.treasury>=45&&administrationQuote(s,r.id,owner).ok);
-  if(occupation&&(!s.front||!["caesar","senate"].includes(owner)||s.factions[owner].treasury>=70))startAdministration(s,occupation.id,owner);
+  if(occupation&&!front.reserveBudget(s,owner))startAdministration(s,occupation.id,owner);
   if(owner!=='rebels'){
     const withdrawal=chooseAiOccupationWithdrawal(s,owner);
     if(withdrawal){
@@ -1405,7 +1407,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       if(prepared.ok)s.world.lastPreparation[owner]=period;
     }
   }
-  if(front.allowRecruit(s,owner,owned)&&f.treasury>65&&f.food>30&&forecastEconomy(s,owner).food+f.food>=0&&f.manpower>5500&&s.armies.filter(a=>a.owner===owner&&a.men>0).length<Math.max(2,Math.ceil(owned.length*.75))&&s.month%4===0&&(!strategy||!['recover','stabilize'].includes(strategy.goal))){
+  if(s.front?.mobilized?.[owner]!==s.year*12+s.month&&front.allowRecruit(s,owner,owned)&&f.treasury>65&&f.food>30&&forecastEconomy(s,owner).food+f.food>=0&&f.manpower>5500&&s.armies.filter(a=>a.owner===owner&&a.men>0).length<Math.max(2,Math.ceil(owned.length*.75))&&s.month%4===0&&(!strategy||!['recover','stabilize'].includes(strategy.goal))){
     const border=owned.find(r=>adjacent(r.id).some(e=>isWar(s,owner,reportedControl(s,owner,e.to)?.owner)));
     if(border&&!(owner!=='rebels'&&imperiumOn(s)&&aiRecruitFormation(s,owner,border.id,{log}).ok))recruit(s,border.id,owner);
   }
@@ -1531,6 +1533,9 @@ export function advanceRomanVictory(s){
  if(survives||!ownSurvives||!isWar(s,s.player,opponent)){delete s.world.romanVictoryNotice;return}
  let notice=s.world.romanVictoryNotice;if(!notice||notice.opponent!==opponent){s.world.romanVictoryNotice={opponent,remaining:3};return}
  if(--notice.remaining>0)return;delete s.world.romanVictoryNotice;s.victory=true;s.victor=s.player;
+ if(s.front&&s.regions.some(r=>r.owner===opponent)){
+  diplomacy(s,s.player,opponent,'peace',{acceptedTerms:true});
+ }
  log(s,'A dispatch reports the opposing Roman command has collapsed. The campaign continues.','信使报告敌对罗马指挥方已瓦解；战役仍可继续。');
 }
 
@@ -1602,7 +1607,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
     if(!isWar(s,a.owner,r.owner)){for(const b of group)b.siege=null;continue}
     const left=a.siege.remaining-1;
     for(const b of group)b.siege=left>0?{...b.siege,remaining:left}:null;
-    if(left<=0){const witnessed=a.owner===s.player||r.owner===s.player;transferTerritory(s,r.id,a.owner);r.loyalty=36;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}
+    if(left<=0){const witnessed=a.owner===s.player||r.owner===s.player;front.takeStores(s,r,transferTerritory(s,r.id,a.owner).previous,log);r.loyalty=36;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}
   }
   if(war)front.allegiance(s,transferTerritory,adjacent,log);
   advanceTerritories(s);
@@ -1637,9 +1642,9 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   // Only mail received before the agreed launch month can release a reserved plan.
   advanceJointOperations(s,{sendLetter,estimatedStrength,autoplayPlayer});
   for(const owner of Object.keys(s.factions).filter(id=>autoplayPlayer||id!==s.player)){
-    const override=autoplayPlayer&&owner===s.player&&playerDifficulty;if(!override){aiTurn(s,owner,{autoplayPlayer});if(owner!=='rebels'){aiInnovation(s,owner);aiCivilization(s,owner)}continue}
+    const override=autoplayPlayer&&owner===s.player&&playerDifficulty;if(!override){aiTurn(s,owner,{autoplayPlayer});if(owner!=='rebels'&&!front.reserveBudget(s,owner)){aiInnovation(s,owner);aiCivilization(s,owner)}continue}
     const originalDifficulty=s.difficulty,hadDifficulty=Object.prototype.hasOwnProperty.call(s,'difficulty');s.difficulty=playerDifficulty;
-    try{aiTurn(s,owner,{autoplayPlayer});if(owner!=='rebels'){aiInnovation(s,owner);aiCivilization(s,owner)}}finally{if(hadDifficulty)s.difficulty=originalDifficulty;else delete s.difficulty}
+    try{aiTurn(s,owner,{autoplayPlayer});if(owner!=='rebels'&&!front.reserveBudget(s,owner)){aiInnovation(s,owner);aiCivilization(s,owner)}}finally{if(hadDifficulty)s.difficulty=originalDifficulty;else delete s.difficulty}
   }
   advanceMarketDiplomacy(s,{autoplayPlayer});advanceMarketAI(s,{autoplayPlayer});observeDiplomacy(s);
   reconcileCityHinterlands(s);
