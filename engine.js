@@ -1251,7 +1251,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    if(!front.civil(s,'caesar','senate')&&s.front.politics?.[owner]?.armistice!=null&&
        s.year*12+s.month-s.front.politics[owner].armistice>=12){
     const budget=s.factions[owner];
-    if(budget.treasury<0&&!s.wars.some(w=>w.includes(owner))){
+    if(front.balance.peaceReserve&&budget.treasury<0&&!s.wars.some(w=>w.includes(owner))){
      const forecast=forecastEconomy(s,owner);
      if(forecast.treasury<=0){
       const proposal=front.discharge(s,owner);

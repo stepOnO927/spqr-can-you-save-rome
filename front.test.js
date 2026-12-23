@@ -482,7 +482,7 @@ check(!discharge(JSON.parse(JSON.stringify(s)),a.owner,true));s.month=4;a.move={
 test("A solvent or disloyal base cannot be repeatedly taxed for a breakout",()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);f.tax='normal';const go=()=>emergencyTax(s,a.owner,(_,id,level)=>{f.tax=level;return true});
-go();check(f.tax==='normal');f.treasury=10;go();check(f.tax==='high');s.month=5;go();check(f.tax==='normal');go();check(f.tax==='normal');
+go();check(f.tax==='normal');f.treasury=10;go();check(f.tax==='normal');f.food=55;go();check(f.tax==='high');s.month=5;go();check(f.tax==='normal');go();check(f.tax==='normal');
 s.year++;s.regions[0].loyalty=48;go();check(f.tax==='normal');s.regions[0].loyalty=80;go();check(f.tax==='high');s.wars=[];go();check(f.tax==='normal')
 });
 

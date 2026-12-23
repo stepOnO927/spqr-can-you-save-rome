@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tools/roman-trials.mjs reverse 0 160
+      - run: node tools/roman-trials.mjs standard 0 200
         env:
           CALIBRATION_INDEX: ${{ matrix.variant }}
       - run: node tools/roman-matched.mjs ${{ matrix.variant }}

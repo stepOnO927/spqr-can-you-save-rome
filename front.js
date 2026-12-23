@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,levyTerm:4,pursuit:true,sortieMargin:1};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -954,13 +954,13 @@ export function emergencyTax(s,id,setTax){
  const home=s.regions.filter(r=>r.owner===id);
  const loyal=home.length&&home.every(r=>r.loyalty>=55);
  if(current?.active){
-  if(f.tax!=='high'||!loyal||now>=current.end||f.treasury>=30||!civil(s,'caesar','senate')){
+  if(f.tax!=='high'||!loyal||f.food<balance.taxBuffer/2||now>=current.end||f.treasury>=30||!civil(s,'caesar','senate')){
    if(f.tax==='high')setTax(s,id,'normal');
    current.active=false;
   }
   return;
  }
- if(!balance.levyTerm||!civil(s,'caesar','senate')||f.tax!=='normal'||!loyal||home.length>2||
+ if(!balance.levyTerm||f.food<balance.taxBuffer||!civil(s,'caesar','senate')||f.tax!=='normal'||!loyal||home.length>2||
    f.treasury>=18||now<(current?.next??-Infinity)||!home.every(r=>r.loyalty>=65))return;
  if(setTax(s,id,'high'))(w.emergencyTax??={})[id]={end:now+balance.levyTerm,next:now+12,active:true};
 }

@@ -11,7 +11,7 @@ const [group,slot,count]=process.argv.slice(2);
 if(group.startsWith('tune-')||process.env.CALIBRATION_INDEX!==undefined){
  const idx=Number(process.env.CALIBRATION_INDEX??group.slice(5));
  if(!Number.isInteger(idx)||idx<0||idx>3)throw Error('calibration settings');
- Object.assign(balance,{sortieMargin:[.98,1,1.05,1.1][idx]});
+ Object.assign(balance,{levyTerm:idx===0?0:4,taxBuffer:idx===3?48:0,peaceReserve:idx!==1});
  console.log('RULES',group,JSON.stringify(balance));
 }
 function snapshot(s){
@@ -214,7 +214,9 @@ if(group==='report'){
     })).filter(x=>x.n),fieldPeace:Object.fromEntries(sides.map(id=>[id,a.filter(x=>x.fieldPeace===id).length])),mandates:Object.fromEntries(sides.map(id=>[id,a.filter(x=>x.mandate===id).length])),seeds:bySeed.size,paired95:{caesar:paired95(x=>x.winner==='caesar'),senate:paired95(x=>x.winner==='senate'),early:paired95(x=>x.winner!=='open'&&x.months<=12),playerWin:paired95(x=>x.winner===x.player)},unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
  }
 }else{
+ let shortages=0,debts=0;
  for(let i=Number(slot)*Number(count);i<(+slot+1)*count;i++){
-  const r=run(i);appendFileSync(group+'-'+slot+'.ndjson',JSON.stringify(r)+'\n');console.log('TRIAL',i,r.months,r.winner,group,r.capital,r.mandate||(r.fieldPeace?'field-'+r.fieldPeace:'-'),r.votes?.caesar||0,r.votes?.senate||0,r.error||'');
+  const r=run(i);if(r.hunger)shortages++;if(r.bankrupt)debts++;appendFileSync(group+'-'+slot+'.ndjson',JSON.stringify(r)+'\n');console.log('TRIAL',i,r.months,r.winner,group,r.capital,r.mandate||(r.fieldPeace?'field-'+r.fieldPeace:'-'),r.votes?.caesar||0,r.votes?.senate||0,r.error||'');
  }
+ if(process.env.CALIBRATION_INDEX!==undefined)console.log('FISCAL',count,shortages,debts);
 }

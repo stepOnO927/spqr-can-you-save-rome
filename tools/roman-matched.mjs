@@ -2,7 +2,7 @@ import {caesarPlayerStrategy} from './roman-opening.mjs';
 import {balance} from '../front.js';
 import {writeFileSync} from 'node:fs';
 const idx=Number(process.argv[2]);
-Object.assign(balance,{sortieMargin:[.98,1,1.05,1.1][idx]});
+Object.assign(balance,{levyTerm:idx===0?0:4,taxBuffer:idx===3?48:0,peaceReserve:idx!==1});
 const result={};
 const entries=[];
 for(const plan of ['guard','levy_guard','replenish_guard','replenish_levy_guard','push','push_levy','feint_guard','travel_guard']){
