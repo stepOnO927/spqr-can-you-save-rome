@@ -140,7 +140,7 @@ try{
     return importedStatus.innerText();
   }
   const imported=await submitFile('spqr-saves.json',exported);
-  assert.match(imported,chinese?/^已导入 1 项，已有 \d+ 项，跳过 0 项。/:/^Imported 1; already present \d+; skipped 0\./);
+  assert.match(imported,chinese?/^已导入 1 项，已有 0 项，跳过 0 项。/:/^Imported 1; already present 0; skipped 0\./);
   assert.ok(await migrated.evaluate(raw=>localStorage.getItem('spqr-save-1')===raw,campaign),'import changed campaign bytes');
   const bad={format:'spqr-save-transfer',version:1,saves:{'evil-key':'value'}};
   const rejected=await submitFile('bad.json',bad);

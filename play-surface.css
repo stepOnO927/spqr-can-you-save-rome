@@ -2,3 +2,40 @@
 html,body,body *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none}
 body :is(input,textarea,[contenteditable]:not([contenteditable="false"]),[contenteditable="true"] *,[data-copyable],[data-copyable] *){-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default}
 img,svg{-webkit-user-drag:none}
+
+/* Discovery panel shared with the campaign government view. */
+#invention-screen{position:fixed;inset:0;z-index:35;background:#081311dc;color:#eadfca;font:12px/1.5 Manrope,'Microsoft YaHei','SPQR CJK',sans-serif}
+.invention-shell{height:100%;max-width:1500px;margin:auto;background:#182722;border-left:1px solid #ad955f;border-right:1px solid #ad955f;display:flex;flex-direction:column;box-shadow:0 0 50px #000}
+.invention-shell{overflow-y:auto}#invention-screen .invention-body{min-height:220px}
+.invention-head{display:flex;justify-content:space-between;align-items:center;padding:15px 24px;border-bottom:2px solid #a88b57;background:linear-gradient(90deg,#314339,#172823)}.invention-head small,.invention-detail>small{color:#c9ad72;letter-spacing:2px;font-size:10px}.invention-head h2{font:700 26px Georgia,'Noto Serif SC','SPQR CJK',serif;margin:3px 0}.invention-head button{font:28px Georgia,'SPQR CJK';background:none;border:0;color:#e9d8b2;cursor:pointer}
+.invention-branches,.invention-categories{display:flex;gap:2px;padding:6px 16px;background:#20332c;overflow:auto}.invention-branches button,.invention-categories button{background:#2b3c35;color:#d5c9ac;border:1px solid #756b51;padding:8px 14px;white-space:nowrap;font:700 11px Manrope,'SPQR CJK';cursor:pointer}.invention-branches .chosen,.invention-categories .chosen{background:#80623b;color:#fff1cb;border-color:#d6b878}.invention-categories button small{color:#dfc27a}
+.invention-toolbar{display:flex;justify-content:space-between;gap:10px;padding:7px 22px;color:#d6c6a4;border-bottom:1px solid #736e52}.invention-toolbar input{vertical-align:middle;accent-color:#ad8b4d}.invention-body{display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:0;flex:1}.invention-scroll{overflow:auto;padding:18px;background:radial-gradient(circle at 40% 25%,#34483b,#1a2925 75%)}.invention-tree{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:14px;min-width:660px;transform-origin:top left}.invention-node{min-height:105px;display:flex;align-items:center;gap:10px;text-align:left;background:#24372f;border:1px solid #89744e;border-left:4px solid #876d42;color:#eee0bd;padding:8px;cursor:pointer}.invention-node:hover,.invention-node.selected{border-color:#e4bf77;background:#35483a}.invention-node.known{border-left-color:#8ba479}.invention-node img{width:78px;height:70px;object-fit:cover;border:1px solid #b69c67}.invention-node span{display:grid;gap:3px}.invention-node small,.invention-node em{font:10px Manrope,'SPQR CJK';color:#c4ae78}.invention-node strong{font:700 14px Georgia,'Noto Serif SC','SPQR CJK',serif}.idea-seal{font:38px Georgia,'SPQR CJK'!important;color:#c6a66b!important}
+.invention-detail{overflow:auto;border-left:1px solid #9a865d;padding:20px;background:#172620}.invention-detail h3{font:700 25px Georgia,'Noto Serif SC','SPQR CJK',serif;margin:6px 0 12px}.invention-detail p{margin:9px 0;color:#d9d1bd}.invention-art{width:100%;max-height:165px;object-fit:cover;border:1px solid #a98e5c}.invention-plus{color:#b8d7a0!important}.invention-minus{color:#dfa99b!important}.invention-detail a{display:block;color:#d9ba75;margin:12px 0}.invention-detail button,.invention-trade button,.invention-construction button{background:#684534;border:1px solid #bca36b;color:#faebca;padding:7px 10px;font:700 11px Manrope,'SPQR CJK';cursor:pointer;margin:5px 4px 5px 0}.invention-detail button:disabled{opacity:.45;cursor:not-allowed}.invention-detail select,.invention-trade select,.invention-construction select{background:#1a3029;color:#eee2c8;border:1px solid #9c885a;padding:7px;max-width:100%}.invention-detail label{display:block;margin:9px 0}.idea-active{border-top:1px solid #8d7956;margin-top:14px;padding-top:10px}.idea-active div{display:flex;justify-content:space-between;align-items:center}.invention-trade{border-top:1px solid #a78c58;padding:10px 20px;background:#21342d}.invention-trade p{margin:3px 0}.invention-trade strong{letter-spacing:1px;color:#e8cb8b}.invention-construction{margin-top:12px;border-top:1px solid #9c885a;padding-top:8px}.invention-construction h3{font:700 16px Georgia,'Noto Serif SC','SPQR CJK',serif}
+@media(max-width:900px){.invention-body{grid-template-columns:minmax(0,1fr) 270px}.invention-head h2{font-size:20px}}@media(max-width:700px){.invention-body{display:flex;flex-direction:column}.invention-scroll{min-height:36%;max-height:43%}.invention-detail{border-left:0;border-top:1px solid #9a865d}.invention-head{padding:8px 14px}.invention-trade{padding:6px 12px}}
+
+
+#invention-screen{z-index:12000}
+#invention-screen[hidden]{display:none}
+#invention-screen .invention-body{min-height:360px}
+#invention-screen .invention-tree{min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(218px,100%),1fr))}
+#invention-screen .invention-node{white-space:normal;width:auto;overflow-wrap:anywhere}
+#invention-screen .invention-node img{width:58px;height:54px}
+#invention-screen .invention-node.selected{box-shadow:inset 0 0 24px #d2bb6333;border-left-color:#ffe9a1}
+#invention-screen .invention-art{height:76px;object-fit:contain;background:#25352f}
+#invention-screen .invention-trade{max-height:14vh;overflow:auto;flex:none}
+#invention-screen :is(.invention-toolbar,.invention-head,.invention-branches,.invention-categories){flex:none}
+#invention-screen .invention-toolbar{align-items:center;flex-wrap:wrap}
+#invention-screen .invention-toolbar button,#invention-screen .unlock-route button{background:#2f4437;color:#ffda91;border:1px solid #997a48;padding:5px 8px;cursor:pointer}
+#invention-screen .unlock-route .mastered{color:#b6e6b5}
+#invention-screen .unlock-project{padding:10px 12px;margin-top:9px;border:1px solid #836d44;background:linear-gradient(110deg,#354639,#182b24);color:#f3d394}
+#invention-screen .unlock-project button:disabled{opacity:.8;background:#17231f}
+#invention-feedback:not(:empty){position:sticky;top:0;background:#533925;color:#fff2ba;padding:7px;z-index:1}
+@media(max-width:700px){
+ #invention-screen .invention-body{min-height:490px}
+ #invention-screen .invention-detail{flex:1;min-height:0;padding:12px}
+ #invention-screen .invention-scroll{height:170px;min-height:0;padding:6px}
+ #invention-screen .invention-node{min-height:68px;padding:5px}
+ #invention-screen .invention-tree{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ #invention-screen :is(.invention-node img,.idea-seal,.invention-toolbar label){display:none}
+ #invention-screen .invention-toolbar{padding:4px 10px}
+}
