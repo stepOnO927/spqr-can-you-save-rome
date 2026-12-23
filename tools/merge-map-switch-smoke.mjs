@@ -79,7 +79,17 @@ async function checkWork(p){
  assert.match(await p.locator('.estate-order').innerText(),/佳酿/)
  assert.equal(await p.locator('.estate-dialog h2').evaluate(el=>el.dispatchEvent(new Event('copy',{bubbles:true,cancelable:true}))),false)
  await click('[data-work]')
- await click('#new');await click('[data-slot=save]');await p.reload();await click('.resume-game')
+ await click('#new')
+ await p.selectOption('#slot-choice','2')
+ await click('[data-slot=save]')
+ assert.deepEqual(await p.evaluate(()=>[
+  localStorage.getItem('spqr-last-slot'),JSON.parse(localStorage.getItem('spqr-save-2')).player
+ ]),['2','senate'])
+ await p.reload({waitUntil:'domcontentloaded'})
+ const resume=p.locator('.resume-game')
+ assert.match(await resume.innerText(),/2\s*·\s*元老院/)
+ await resume.click()
+ await p.locator('.setup-panel').waitFor({state:'detached'})
  await click('#step')
  await click('#estate-open')
  console.log(await p.locator('.estate-dialog header').innerText())

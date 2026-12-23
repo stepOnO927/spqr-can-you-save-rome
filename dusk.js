@@ -201,7 +201,10 @@ export function stageDusk(host){
  }
  function loop(now){
   if(!host.isConnected){clean();return}
-  if(now-last>=framePeriod){
+  // Keep the last painted frame while a native dialog owns input.
+  if(document.querySelector('dialog[open]')){
+   then=0;
+  }else if(now-last>=framePeriod){
    // Keep the full-resolution backdrop. Reduce only the moving canvas when
    // the compositor cannot keep up (including software rendering).
    if(then&&now-then>120&&++slowFrames>=3&&scale>.55){
@@ -213,9 +216,10 @@ export function stageDusk(host){
   frame=requestAnimationFrame(loop);
  }
  function refresh(){
+  if(!stage)return;
   cancelAnimationFrame(frame);then=0;
   if(!host.isConnected){clean();return}
-  if(!stage||document.hidden)return;
+  if(document.hidden)return;
   draw();
   if(!reduced.matches)frame=requestAnimationFrame(loop);
  }
@@ -231,6 +235,13 @@ export function stageDusk(host){
  reduced.addEventListener('change',refresh);
  Promise.all([source.decode(),ranks.decode()]).then(()=>{
   if(!host.isConnected)return;
-  stage=puppet(source,ranks);refresh();
+  // Let the menu paint before composing the decorative layers on a warm reload.
+  frame=requestAnimationFrame(()=>{
+   if(!host.isConnected)return;
+   frame=requestAnimationFrame(()=>{
+    if(!host.isConnected)return;
+    try{stage=puppet(source,ranks);refresh()}catch{clean();canvas.remove()}
+   });
+  });
  }).catch(()=>{clean();canvas.remove()});
 }
