@@ -1598,10 +1598,24 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
 // In the civil war a siege already underway at the loss of the field
 // army can sustain resistance. Later only a siege of the last seat or
 // a rebuilt field force can recall the courier.
+// March attrition deliberately leaves a survivor. Dispersed soldiers
+// without a province cannot maintain a field command below one century.
+// Count the whole faction, retain live sieges and leave the men on record.
+export function romanFieldCommand(s,id){
+ const units=s.armies.filter(a=>a.owner===id&&a.men>0);
+ if(!units.length)return false;
+ if(!s.front||!front.civil(s,'caesar','senate')||s.regions.some(r=>r.owner===id))return true;
+ return units.some(a=>a.siege)||units.reduce((n,a)=>n+a.men,0)>=80;
+}
 export function advanceRomanVictory(s){
  if(!['caesar','senate'].includes(s.player)||s.victory)return;
- const opponent=s.player==='caesar'?'senate':'caesar',survives=front.resistingSiege(s,opponent,s.world.romanVictoryNotice)||(!s.front&&s.regions.some(r=>r.owner===opponent))||s.armies.some(a=>a.owner===opponent&&a.men>0),ownSurvives=s.regions.some(r=>r.owner===s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0);
+ const opponent=s.player==='caesar'?'senate':'caesar',survives=front.resistingSiege(s,opponent,s.world.romanVictoryNotice)||(!s.front&&s.regions.some(r=>r.owner===opponent))||romanFieldCommand(s,opponent),ownSurvives=s.regions.some(r=>r.owner===s.player)||romanFieldCommand(s,s.player);
  if(survives||!ownSurvives||!isWar(s,s.player,opponent)){delete s.world.romanVictoryNotice;return}
+ if(s.front&&front.civil(s,'caesar','senate')&&!s.regions.some(r=>r.owner===opponent)){
+  delete s.world.romanVictoryNotice;s.victory=true;s.victor=s.player;
+  log(s,'The opposition holds no province and cannot muster one century (80 men). Field command has collapsed.','敌方已无领地，残部不足一个百人队（80 人），敌军指挥体系瓦解。');
+  return;
+ }
  let notice=s.world.romanVictoryNotice;if(!notice||notice.opponent!==opponent){s.world.romanVictoryNotice={opponent,remaining:3};return}
  if(--notice.remaining>0)return;delete s.world.romanVictoryNotice;s.victory=true;s.victor=s.player;
  if(s.front&&s.regions.some(r=>r.owner===opponent)){
@@ -1613,9 +1627,9 @@ export function advanceRomanVictory(s){
 export function advanceRomanDefeat(s){
  if(!['caesar','senate'].includes(s.player)||s.victory||s.defeat)return;
  const opponent=s.player==='caesar'?'senate':'caesar';
- if(!isWar(s,s.player,opponent)||front.resistingSiege(s,s.player,s.world.romanDefeatNotice)||s.armies.some(a=>a.owner===s.player&&a.men>0)){delete s.world.romanDefeatNotice;return}
+ if(!isWar(s,s.player,opponent)||front.resistingSiege(s,s.player,s.world.romanDefeatNotice)||romanFieldCommand(s,s.player)){delete s.world.romanDefeatNotice;return}
  const territory=s.regions.some(r=>r.owner===s.player);
- if(!territory){delete s.world.romanDefeatNotice;s.defeat=true;s.victor=opponent;s.defeatDate={year:s.year,month:s.month};log(s,'The last Roman field army and remaining territory are lost. The campaign has ended in defeat.','最后一支罗马野战军和余下战区均已失去。战役以失败告终。');return}
+ if(!territory){if(!romanFieldCommand(s,opponent)&&!s.regions.some(r=>r.owner===opponent))return;delete s.world.romanDefeatNotice;s.defeat=true;s.victor=opponent;s.defeatDate={year:s.year,month:s.month};log(s,'With no province and less than a century under arms, field command has collapsed. The campaign has ended in defeat.','已无领地，残部合计不足一个百人队（80 人），野战指挥体系瓦解。战役以失败告终。');return}
  let notice=s.world.romanDefeatNotice;
  if(!notice){s.world.romanDefeatNotice={remaining:3};log(s,'No field army remains. Raise another force within three months or face defeat.','已无野战军。请在三个月内重建军队，否则战役将失败。');return}
  if(--notice.remaining>0)return;

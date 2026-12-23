@@ -161,3 +161,21 @@ function checkWithdrawal(theatreOrders){
  if(s.armies[1].trainingMonth!==-586)throw Error('rear guard could receive a second order');
 }
 test('the shaken rear guard secures Narbo before the withdrawal',()=>checkWithdrawal(theatreOrders));
+
+import {romanFieldCommand} from './engine.js?v=world-main-merge-1';
+function verifyFieldCommand(check,win,lose){
+ for(const id of ['caesar','senate']){
+  const rival=id==='caesar'?'senate':'caesar';
+  const u={owner:id,men:1},v={owner:id,men:78};
+  const s={year:-49,month:2,player:rival,log:[],front:{},world:{},regions:[{id:'roma',owner:rival}],armies:[u,v,{owner:rival,men:3000}],wars:[[id,rival]]};
+  if(check(s,id))throw Error('fragment');
+  u.men++;if(!check(s,id))throw Error('aggregate');
+  u.men=1;u.siege={remaining:2,region:'roma'};if(!check(s,id))throw Error('siege');
+  delete u.siege;s.regions.push({id:'gaul',owner:id});if(!check(s,id))throw Error('home');
+  s.regions.pop();v.men=0;
+  const other={...s,player:id,world:{}};
+  win(s);lose(other);
+  if(!s.victory||!other.defeat||s.victor!==rival||other.victor!==rival||u.men!==1)throw Error('asymmetric result');
+ }
+}
+test('a landless survivor cannot prolong the war for either seat',()=>verifyFieldCommand(romanFieldCommand,advanceRomanVictory,advanceRomanDefeat));
