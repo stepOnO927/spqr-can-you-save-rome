@@ -1279,8 +1279,33 @@ function fieldTransportCandidate(a,owner){
  return a.owner===owner&&!a.siege&&!a.reconPending&&!a.trainingRemaining&&
   a.aiGarrisonRegion!==a.region&&a.men>=1200;
 }
+// A convoy already guarding reachable freight must finish that assignment.
+// On an empty route a patrol can collect a relief levy in its own sea zone.
+function availableForRelief(s,f){
+ if(!f.order)return true;
+ if(f.order.armyId||f.order.cargo)return false;
+ if(f.order.kind==='patrol')return !s.naval.pirates.some(p=>p.zone===f.zone&&p.pressure>=12);
+ if(f.order.kind!=='escort')return false;
+ const route=s.naval.routes.find(r=>r.id===f.order.target);
+ if(!route||['piracy','raid'].includes(route.last?.reason))return false;
+ const voyages=s.naval.voyages.filter(v=>v.routeId===route.id&&v.phase==='outbound'&&[v.buyer,v.seller].includes(f.owner));
+ return voyages.length>0&&voyages.every(v=>v.path.length>0&&v.path.every((zone,i)=>{
+  const path=seaRoute(f.zone,zone);
+  return path&&path.length>(i+1)*fleetSpeed(f);
+ }));
+}
+export function reliefSquadron(s,owner,origin,target,men){
+ const zone=portZone(origin);
+ if(!zone||portZone(target)!==zone||isPortBlockaded(s,origin)||isPortBlockaded(s,target))return;
+ const danger=reportedSeaRisk(s,owner).at(zone);
+ return s.naval.fleets.find(f=>f.owner===owner&&f.zone===zone&&!f.reserve&&!f.mobilizing&&
+   fleetCapacity(f,s)>=men&&transportCrewReady(f)&&f.hull>=50&&f.supply>=40&&
+   danger<=warshipCount(f)*1.5&&availableForRelief(s,f)&&
+   !s.armies.some(a=>a.aiCoastalRelief?.fleetId===f.id)&&!s.naval.queues.some(q=>q.aiFleetId===f.id));
+}
 function neededAtHarbor(s,owner,f){
  if(!f.port||!readyLift(s,f,owner,f.port,1200))return false;
+ if(s.armies.some(a=>a.owner===owner&&a.region===f.port&&!a.move&&a.aiCoastalRelief?.fleetId===f.id&&a.men<=fleetCapacity(f,s)))return true;
  const direct=hostileSeaLanding(s,owner,f.port);
  const relay=friendlySeaRelayToWarFront(s,owner,f.port);
  if(!direct&&!relay)return false;

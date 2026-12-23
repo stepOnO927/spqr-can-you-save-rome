@@ -1,5 +1,5 @@
 import {campaignMonthIndex,campaignMonthsBetween,intelligenceAge,observationIndex} from './campaign-calendar.js';
-import {sellReserveGrain} from './reserve-grain.js';
+import {sellReserveGrain} from './reserve-grain.js?v=20261226h';
 import {fundCivicRelief,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
 import {moraleAfterLoss,DESERTION_MONTH,DESERTION_PERCENT} from './morale.js';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
@@ -18,13 +18,13 @@ import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261225i';
-import {initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261226d';
+import {fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261226h';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261215a';
 import {militaryResult,settlementEligible,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261224w';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261224i';
 export {nationalBudget} from './national-budget.js?v=20261224i';
 export {endCampaign,revealedAchievements} from './achievement-system.js?v=20261215a';
-export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261226d';
+export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261226h';
 export {recruitFigure,figureStatus,figureActive} from './great-figures.js?v=20261225i';
 export {holdPosition,strategicRetreat,armySupply,encircled,supplyNetwork,navalCapacity,availableNavalLift,supplyBottlenecks} from './grand-operations.js?v=20261213';
 export {knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials};
@@ -1090,11 +1090,68 @@ export function aiTurn(s,owner){
     (intelligenceAge(s,a)??Infinity)<=1&&region(s,a.regionId)?.owner===owner).map(a=>a.regionId));
   const willingToRisk=(report,men)=>['scouts','probe'].includes(report?.source)&&report.age<=3&&report.min==null&&f.treasury<30&&men>=5000;
   const newlyRecruited=new Set(),recruitHere=(regionId,garrison=false)=>{if(garrison&&f.food+6*(nationalBudget(s,owner).foodNet-3)<12)return false;const before=s.armies.length;if(!recruit(s,regionId,owner))return false;const unit=s.armies[before];newlyRecruited.add(unit.id);if(garrison)unit.aiGarrisonRegion=regionId;return true};
+  // Spare a recently occupied port the loyalty cost of another levy.
+  // Eligibility is checked again at embarkation, after a naval phase.
+  const reliefTargets=new Set(),coastalStandby=new Set();
+  const exposedPort=id=>adjacent(id,s).some(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner));
+  if(s.grandMap&&owner!==s.player&&s.naval)for(const a of s.armies){
+    if(a.owner!==owner)continue;
+    if(a.aiCoastalGuard){
+      const port=a.aiCoastalGuard;
+      const exposed=region(s,port)?.owner===owner&&exposedPort(port);
+      if(!exposed||a.move?.returning||(!a.move&&a.region!==port)){
+        if(a.aiGarrisonRegion===port)delete a.aiGarrisonRegion;
+        delete a.aiCoastalGuard;
+      }else if(a.move)reliefTargets.add(port);
+    }
+    const plan=a.aiCoastalRelief;
+    if(!plan)continue;
+    delete a.aiCoastalRelief;
+    // A failed pickup must not become an immediate assault on a lost port.
+    coastalStandby.add(a.id);
+    const target=region(s,plan.to),origin=region(s,a.region);
+    if(!target?.port||target.owner!==owner||!origin?.port||origin.owner!==owner||
+       a.region!==plan.from||intelligenceAge(s,plan)!==1||!exposedPort(target.id)||
+       a.move||a.siege||a.reconPending||a.trainingRemaining||f.treasury<8)continue;
+    const order=previewMarch(s,a.id,target.id);
+    if(!order.ok||order.path.length!==1||!order.path[0].sea||reportedTransportDanger(s,a,target))continue;
+    if(moveArmy(s,a.id,target.id).ok){
+      a.aiGarrisonRegion=a.aiCoastalGuard=target.id;
+      reliefTargets.add(target.id);
+    }
+  }
+  const raiseAcrossWater=(target,front)=>{
+    if(!s.grandMap||!s.naval||owner===s.player||!target?.port||target.owner!==owner||
+       target.loyalty>=40||front.men<3000||front.morale<45||front.trainingRemaining||
+       f.treasury<56||f.food<24||!exposedPort(target.id))return false;
+    const budget=nationalBudget(s,owner);
+    if(budget.projectedNet<3||budget.foodNet<3)return false;
+    for(const edge of adjacent(target.id,s)){
+      if(!edge.sea)continue;
+      const origin=region(s,edge.to);
+      if(!origin?.port||origin.owner!==owner||origin.loyalty<60||
+         adjacent(origin.id,s).some(e=>!e.sea&&(e.to===target.id||isWar(s,owner,region(s,e.to)?.owner))))continue;
+      const quote=recruitmentQuote(s,origin.id,owner);
+      if(!quote.ok||quote.cost+8+24>f.treasury)continue;
+      const squadron=reliefSquadron(s,owner,origin.id,target.id,quote.men);
+      if(!squadron||!recruitHere(origin.id))continue;
+      const levy=s.armies.at(-1);
+      levy.aiCoastalRelief={from:origin.id,to:target.id,fleetId:squadron.id,year:s.year,month:s.month};
+      if(squadron.port!==origin.id)orderFleet(s,owner,squadron.id,'return',origin.id);
+      reliefTargets.add(target.id);
+      orderHold(front);
+      coastalStandby.add(front.id);
+      return true;
+    }
+    return false;
+  };
   const raiseAt=regionId=>{
+    if(reliefTargets.has(regionId))return false;
     if(s.armies.some(a=>a.owner===owner&&a.region===regionId&&a.reconPending?.kind==='reinforce'))return false;
     const stationed=s.grandMap?s.armies.filter(a=>a.owner===owner&&a.region===regionId&&a.men>0&&!a.move&&!a.siege&&!a.reconPending):[];
     if(stationed.some(a=>a.men>=6000))return false;
     const front=stationed.sort((a,b)=>b.men-a.men)[0];
+    if(front&&raiseAcrossWater(region(s,regionId),front))return true;
     return front&&requestReinforcements(s,front.id,owner).ok||recruitHere(regionId);
   };
   for(const site of alerted){
@@ -1120,7 +1177,14 @@ export function aiTurn(s,owner){
       // with a functioning port or stocked local store is not isolated.
       const stranded=eligible.find(a=>encircled(s,a)&&armySupply(s,a)<.5);
       const surplus=field.reduce((n,a)=>n+a.men,0)>peaceForceFloor(owned)+1500;
-      const candidate=stranded||(surplus&&f.treasury<80&&nationalBudget(s,owner).projectedNet<0&&eligible.find(a=>a.men>3000));
+      // After defeat a reduced tax base may no longer support the ordinary
+      // peacetime force. Keep a field detachment, and only make a paid-down
+      // levy decision when the next quarter cannot cover the current deficit.
+      const defeated=s.civilWarOutcome?.loser===owner;
+      const net=f.treasury<80&&(surplus||defeated)?nationalBudget(s,owner).projectedNet:0;
+      // A balanced month cannot repay an existing debt.
+      const retreatBudget=defeated&&((net<0&&f.treasury+3*net<=0)||(net===0&&f.treasury<0));
+      const candidate=stranded||((surplus&&net<0||retreatBudget)&&eligible.find(a=>a.men>3000));
       if(candidate&&releaseLevies(s,candidate.id,owner).ok){
         s.aiLevyReleaseDates??={};
         s.aiLevyReleaseDates[owner]=now;
@@ -1506,7 +1570,7 @@ export function aiTurn(s,owner){
       }
     }
   }
-  const available=s.armies.filter(a=>a.owner===owner&&!newlyRecruited.has(a.id)&&!a.move&&!a.siege&&!a.reconPending&&a.men>0&&!alerted.has(a.region)).sort((a,b)=>b.men-a.men);
+  const available=s.armies.filter(a=>a.owner===owner&&!newlyRecruited.has(a.id)&&!coastalStandby.has(a.id)&&!a.move&&!a.siege&&!a.reconPending&&a.men>0&&!alerted.has(a.region)).sort((a,b)=>b.men-a.men);
   // After losing a defended position, shattered formations can secure their
   // retreat together. Use their own contact reports, never current enemy orders.
   const regroup=new Set();
@@ -1574,6 +1638,15 @@ export function aiTurn(s,owner){
         }
       }
     }
+    // Do not uncover a recently attacked harbor for a friendly detour
+    // when two months of emergency sailing would exhaust the treasury.
+    const harbor=s.grandMap&&region(s,a.region);
+    const laidUp=harbor?.port&&harbor.owner===owner&&s.naval?.fleets.filter(v=>v.owner===owner&&v.port===a.region&&v.reserve);
+    const guardReserve=laidUp?.length&&
+      !s.armies.some(b=>b!==a&&b.owner===owner&&b.region===a.region&&!b.move&&b.men>=1200)&&
+      adjacent(a.region,s).some(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner))&&
+      (s.militaryRecon||[]).some(r=>r.owner===owner&&r.regionId===a.region&&r.source==='battle'&&(intelligenceAge(s,r)??Infinity)<=3)&&
+      f.treasury+2*(nationalBudget(s,owner).projectedNet-laidUp.reduce((n,v)=>n+fleetUpkeepDue({...v,reserve:false})-fleetUpkeepDue(v),0))<=0;
     const targets=enemies.map(r=>({r,d:Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y)-(s.grandMap?(r.port?12:0)+(r.terrain==='urban'?15:0)+(r.road?4:0):0)})).sort((x,y)=>x.d-y.d);
     const approach=romanApproach(s,a);
     if(approach)targets.unshift({r:region(s,approach)});
@@ -1586,6 +1659,7 @@ export function aiTurn(s,owner){
       const friendlyRoad=s.grandMap&&destination.owner===owner&&adjacent(a.region,s).some(e=>!e.sea&&e.to===step);
       const reversal=friendlyRoad&&last?.owner===owner&&last.to===a.region&&last.from===step&&
         elapsed>0&&elapsed<=last.months+(last.reversed?3:0);
+      if(friendlyRoad&&guardReserve){orderHold(a);continue}
       if(reversal&&last.reversed){orderHold(a);continue}
       // Once a shaken column has dug in after a counter-march, a stale or
       // inconclusive contact is not a reason to repeat the same rearward loop.

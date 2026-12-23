@@ -166,8 +166,8 @@ test('only an empty AI pickup diverts when the waiting army leaves after a reloa
   assert.equal(f.order?.targetPort==='italiaS',ordinary);
  }
 });
-test('a natural relief fleet in seed 29 does not exhaust stores chasing a levy that moved inland',()=>{
- let s=newGrandGame('parthia');s.seed=29;
+test('a relief fleet with Iader below the coastal muster threshold does not exhaust stores chasing a levy that moved inland',()=>{
+ let s=newGrandGame('parthia');s.seed=29;region(s,'t072').loyalty=58;
  for(let i=1;i<=30;i++){
   tick(s);
   if(i===24||i===26)s=upgradeSave(JSON.parse(JSON.stringify(s)));

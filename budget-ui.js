@@ -1,4 +1,4 @@
-import {grainSalePlan} from './reserve-grain.js';
+import {grainSalePlan} from './reserve-grain.js?v=20261226h';
 import {civicReliefPlan,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
 import {arrearsNotice} from './morale.js';
 import {nationalBudget} from './national-budget.js?v=20261224i';
@@ -11,9 +11,10 @@ function grainSalePanel(s,zh){
  if(!plan)return '';
  const {receipt,food,income,reserve,remaining}=plan;
  if(receipt)return `<p data-grain-receipt>${zh?`本月已售出 ${receipt.food} 粮食，国库收入 ${receipt.income}。十二个月内不可再次出售。`:`Sold ${receipt.food} grain for ${receipt.income} treasury this month. Another sale is possible in twelve months.`}</p>`;
- const notice=remaining?(zh?`还需等待 ${remaining} 个月。`:`Available again in ${remaining} months.`):
-  zh?`战时负债时，每十二个月可按 2 粮换 1 金出售库存，上限 64 粮。须留下 ${reserve} 粮，含基本储备 45 和六个月的预计缺口。`:
-  `During wartime debt, sell up to 64 grain once per year at 2 grain per coin. Retain ${reserve} grain for a base stock of 45 plus six months of projected losses.`;
+ const recovery=s.wars.some(w=>w.includes(s.player))?'':zh?'战后第一年，内战双方仅在存粮至少 90 且每月粮食收支不为负时可清偿欠款。':'In the first year after the civil war, either side can settle debts with at least 90 grain and no projected food deficit. ';
+ const notice=remaining?(zh?`还需等待 ${remaining} 个月。`:`Sale cooldown in months · ${remaining}.`):
+  zh?`${recovery}负债时，每十二个月可按 2 粮换 1 金出售库存，上限 64 粮。须留下 ${reserve} 粮，含基本储备 45 和六个月的预计缺口。`:
+  `${recovery}While in debt, sell up to 64 grain once per year at 2 grain per coin. Retain ${reserve} grain for a base stock of 45 plus six months of projected losses.`;
  return `<div class="war-contribution-panel" data-grain-sale><h3>${zh?'应急出售余粮':'Emergency grain sale'}</h3><p>${notice}</p>${plan.ok?`<button class="action" id="sell-reserve-grain">${zh?`出售 ${food} 粮食 · 国库 +${income}`:`Sell ${food} grain · Treasury +${income}`}</button>`:''}</div>`;
 }
 function releasePanel(s,zh){

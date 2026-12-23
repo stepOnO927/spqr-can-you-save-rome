@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Coastal relief](docs/coastal-relief.md).** Four of fifteen ten-year starts now show Senate troops at sea. No Caesarian crossing or hostile landing was observed. Caesar debt months rose from 100 to 134 and stability collapsed in three campaigns, up from two. Follow up on wartime fleet evacuation costs, especially seed 4109.
+
 - **Republican inscriptions.** Stone Inscription now gives the Vatican chronology and its uncertainty alongside two Republican dedications. The Senate and Caesar can edit a fictional altar restoration based on CIL I² 801. The card links to entries 658 and 801 separately. The historical ledger audit checks supplementary sources as well as the principal source. Run `node tools/audit-historical-ledger.mjs`, `node --test test/inscription-models.test.js` and `node tools/inscription-browser-smoke.mjs`.
 
 - **[Grain sales and wartime exchanges](docs/grain-sale.md).** The revised 15 ten-year runs reduced Caesarian debt months from 157 to 100 with the same 25 food shortage months. No extra revenue was created by exchanging technology. A court in crisis can protect the cash it raised by selling real grain. Seeds 12345 and 402 still reach zero stability. The Senate still won fourteen of fifteen and there were no Roman embarked army months.

@@ -70,3 +70,27 @@ test('a malformed same-month receipt cannot be rendered or paid twice',()=>{
  assert.doesNotMatch(budgetHtml(s,'en'),/invalid quantity/);
  assert.equal(s.factions.caesar.treasury,-16);
 });
+
+test('the first postwar year protects food, honors prior receipts and ends on time',()=>{
+ const s=newGrandGame('senate');
+ s.wars=[];
+ s.civilWarOutcome={year:s.year,month:s.month,kind:'settlement',winner:'senate',loser:'caesar'};
+ const f=s.factions.senate;
+ f.treasury=-20;f.food=89;
+ assert.ok(!sellReserveGrain(s));
+ f.food=110;
+ const shortage=structuredClone(s);
+ shortage.armies.find(a=>a.owner==='senate').men=100000;
+ assert.ok(!sellReserveGrain(shortage));
+ const recent=structuredClone(s);
+ recent.factions.senate.lastGrainSale={year:s.year-1,month:12,income:20,food:40};
+ assert.ok(!sellReserveGrain(recent));
+ const expired=structuredClone(s);
+ expired.year++;
+ assert.ok(!sellReserveGrain(expired));
+ assert.match(budgetHtml(s,'en'),/first year after/);
+ assert.match(budgetHtml(s,'zh'),/战后第一年/);
+ assert.ok(sellReserveGrain(s));
+ assert.equal(f.food,46);
+ assert.equal(f.treasury,12);
+});

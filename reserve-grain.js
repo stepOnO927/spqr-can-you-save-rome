@@ -12,9 +12,17 @@ export function grainSalePlan(s,owner=s.player){
   if(!Number.isInteger(last.income)||last.income<1||last.income>32||last.food!==2*last.income)return null;
   return {receipt:last};
  }
- if(!Number.isFinite(f.food)||!Number.isFinite(f.treasury)||f.treasury>=0||!s.wars.some(w=>w.includes(owner)))return null;
+ if(!Number.isFinite(f.food)||!Number.isFinite(f.treasury)||f.treasury>=0)return null;
+ // A concluded Roman war can leave fleet crews at sea on active pay.
+ // The original sale receipt remains binding during demobilization.
+ const end=s.civilWarOutcome;
+ const elapsed=end&&campaignMonthsBetween(end.year,end.month,s.year,s.month);
+ const rebuilding=end&&[end.winner,end.loser].includes(owner)&&elapsed!=null&&elapsed>=0&&elapsed<12;
+ const wartime=s.wars.some(w=>w.includes(owner));
+ if(!wartime&&(!rebuilding||f.food<90))return null;
  if(last&&age!=null&&age<12)return {remaining:12-age};
  const budget=nationalBudget(s,owner);
+ if(!wartime&&budget.foodNet<0)return null;
  const reserve=45+6*Math.max(0,-budget.foodNet);
  const income=Math.min(32,Math.floor((f.food-reserve)/2));
  if(!Number.isFinite(income))return null;
