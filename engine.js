@@ -770,7 +770,9 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
    const sealed={status:'answered',year:s.year,month:s.month};
    if(roll<.18||!hasDiplomaticSeat(s,letter.target)||(letter.target.endsWith('_claimant')&&(letter.targetGeneration??0)!==(s.world.dynasticGenerations?.[letter.target]||0)))sealed.status='no_reply';
    else if(letter.subject==='peace'&&(!hostile||!peaceWarIsCurrent(s,letter)))sealed.status='no_reply';
-   else if(roll<(hostile?.65-peaceConcessionCredit(s,letter):rel<0?.46:.34)||letter.subject==='peace'&&estimatedStrength(s,letter.target,letter.actor)<strength(s,letter.target)*Math.max(.2,.6-2*peaceConcessionCredit(s,letter))&&s.factions[letter.target].stability>35)sealed.status='refused';
+   else if(letter.subject==='peace'&&!letter.peaceTerms&&front.peaceInterest(s,letter.target,letter.actor)==='contest')sealed.status='refused';
+   else if(!(letter.subject==='peace'&&front.peaceInterest(s,letter.target,letter.actor)==='secure')&&
+     (roll<(hostile?.65-peaceConcessionCredit(s,letter):rel<0?.46:.34)||letter.subject==='peace'&&estimatedStrength(s,letter.target,letter.actor)<strength(s,letter.target)*Math.max(.2,.6-2*peaceConcessionCredit(s,letter))&&s.factions[letter.target].stability>35))sealed.status='refused';
    else{
    const current=s.world.leadership[letter.target]||[],opening=OPENING_LEADERS[letter.target]||[],claimants=s.world.claimants[letter.target]||[],subject=letter.subject||'leaders';
    const stated=hostile&&opening.some(id=>!current.includes(id))?opening:current;
@@ -829,7 +831,7 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
   if(letter.subject==='peace'&&reply.status==='answered'){
    // Older in-flight saves composed this outcome before the return journey.
    if(reply.claim?.[0]==='Peace accepted; the war has ended.'&&reply.claim?.[1]==='议和获接受；战争结束。')reply.claim=['The peace offer is accepted.','接受议和提议。'];
-   const settled=canSettlePeaceTerms(s,letter)&&diplomacy(s,letter.actor,letter.target,'peace',{acceptedByPlayer:!!reply.acceptedByPlayer&&letter.target===s.player,acceptedTerms:!!letter.peaceTerms,titleAsset:letter.titleAsset});
+   const settled=canSettlePeaceTerms(s,letter)&&diplomacy(s,letter.actor,letter.target,'peace',{acceptedByPlayer:!!reply.acceptedByPlayer&&letter.target===s.player,acceptedTerms:!!letter.peaceTerms||front.peaceInterest(s,letter.target,letter.actor)==='secure',titleAsset:letter.titleAsset});
    if(settled&&letter.peaceTerms){const r=applyPeaceTransfer(s,letter);if(r&&(letter.actor===s.player||letter.target===s.player))log(s,`The delivered peace settlement transferred control of ${r.name[0]}${letter.peaceTransfer.titleTransferred?' and its legal title':''}.`,`已按送达的和平协议移交${r.name[1]}的控制权${letter.peaceTransfer.titleTransferred?'与法理归属':''}。`,{other:letter.actor===s.player?letter.target:letter.actor})}
    letter.peaceSettlement=settled?'concluded':'not_concluded';
    if(!settled&&(letter.actor===s.player||letter.target===s.player))log(s,'The acceptance was delivered, but no new peace settlement took effect because circumstances changed.','接受议和的回信已送达，但局势发生变化，新的和平协议未能生效。');
@@ -1461,7 +1463,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const enemy=s.wars.find(w=>w.includes(owner))?.find(x=>x!==owner);
     const internal=internalOpponent(enemy);
     const campaignVote=s.front&&front.civil(s,owner,enemy)&&front.convention(s,owner);
-    const contest=campaignVote&&(campaignVote.held||campaignVote.votes>=5||campaignVote.opposition>=5)&&f.stability>=25&&f.food>=0;
+    const contest=campaignVote&&(campaignVote.held||campaignVote.votes>=4||campaignVote.opposition>=4)&&
+      (f.stability>=25||f.food>=0||f.treasury>=0);
     if(enemy && !internal && !contest && (f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
       const concession=estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
       sendInquiry(s,owner,enemy,'peace',{offerRegion:concession?.id||null});

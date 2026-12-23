@@ -7,9 +7,24 @@ const men=(s,id)=>sum(s.armies.filter(a=>a.owner===id).map(a=>a.men));
 const [group,slot,count]=process.argv.slice(2);
 if(group.startsWith('tune-')){
  const idx=+group.slice(5);
- if(!Number.isInteger(idx)||idx<0||idx>7)throw Error('calibration settings');
- Object.assign(balance,{shipping:idx&1?1.7:1,clemency:idx&2?32:18,veteran:idx&4?1.68:1.48});
+ if(!Number.isInteger(idx)||idx<0||idx>15)throw Error('calibration settings');
+ Object.assign(balance,{shipping:idx&1?1.7:1.35,defence:idx&2?1.18:1.03,veteran:idx&4?1.86:1.58,screen:idx&8?1.32:1.12});
  console.log('RULES',group,JSON.stringify(balance));
+}
+function snapshot(s){
+ return sides.map(id=>{
+  const f=s.factions[id];
+  return [men(s,id),f.treasury,f.food,f.manpower,s.front?.chamber?.[id]||0,
+   ...['captives','care'].map(k=>sum((s.front?.[k]||[]).filter(x=>x.owner===id).map(x=>x.count)))];
+ });
+}
+function checkSave(s,r,t){
+ const before=snapshot(s);
+ if(!before.flat().every(Number.isFinite))throw Error('invalid reserve or ledger at '+t);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ if(!restored||restored.year!==s.year||restored.month!==s.month||
+    JSON.stringify(snapshot(restored))!==JSON.stringify(before))throw Error('save changed resources at '+t);
+ r.checkpoints.push(t);r.loaded=true;
 }
 function run(i){
  const player=sides[i%2],seed=4904901+Math.floor(i/2)*113;
@@ -21,7 +36,7 @@ function run(i){
  }
  let prior=s.regions.find(r=>r.id==='roma').owner;
  const tracks=new Map(),r={group,i,seed,player,difficulty:s.difficulty,first:null,months:0,capital:0,loss:0,wipes:0,units:0,bankrupt:false,hunger:false,marches:0,reversals:0,idle:0,events:0,loaded:false};
- r.rules={...balance};r.styles=s.doctrines;r.routeOptions=0;r.decisions=0;r.factionDebt={};r.samples=[];
+ r.checkpoints=[];r.rules={...balance};r.styles=s.doctrines;r.routeOptions=0;r.decisions=0;r.factionDebt={};r.samples=[];
  const horizon=group==='long'?480:241;
  let silence=0;
  try{
@@ -59,7 +74,7 @@ function run(i){
     const f=s.factions[id];if(![f.food,f.treasury,f.manpower].every(Number.isFinite))throw Error('invalid economy '+id);
     if(f.treasury<0)r.factionDebt[id]??=t;r.bankrupt||=f.treasury<0;r.hunger||=f.food<0;
    }
-   if(t===1){const copy=upgradeSave(JSON.parse(JSON.stringify(s)));if(!copy||men(copy,player)!==men(s,player))throw Error('load mismatch');r.loaded=true}
+   if(t===1||t===12||t===36||t%60===0||s.victory||s.defeat||s.peacefulVictory||t===horizon)checkSave(s,r,t);
    if(active){silence=0;r.events++}else r.idle=Math.max(r.idle,++silence);
    if(s.victory||s.defeat||s.peacefulVictory){r.winner=s.victor||'peace';break}
   }
@@ -114,7 +129,7 @@ if(group==='report'){
    return se?[m,Math.max(0,m-1.96*se),Math.min(1,m+1.96*se)]:null;
   };
   const complete=a.filter(x=>x.winner!=='open').map(x=>x.months).sort((a,b)=>a-b);
-  console.log('BALANCE',JSON.stringify({g,n,mandates:Object.fromEntries(sides.map(id=>[id,a.filter(x=>x.mandate===id).length])),seeds:bySeed.size,paired95:{caesar:paired95(x=>x.winner==='caesar'),senate:paired95(x=>x.winner==='senate'),early:paired95(x=>x.winner!=='open'&&x.months<=12),playerWin:paired95(x=>x.winner===x.player)},unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
+  console.log('BALANCE',JSON.stringify({g,n,checkpoints:sum(a.map(x=>x.checkpoints?.length||0)),mandates:Object.fromEntries(sides.map(id=>[id,a.filter(x=>x.mandate===id).length])),seeds:bySeed.size,paired95:{caesar:paired95(x=>x.winner==='caesar'),senate:paired95(x=>x.winner==='senate'),early:paired95(x=>x.winner!=='open'&&x.months<=12),playerWin:paired95(x=>x.winner===x.player)},unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
  }
 }else{
  for(let i=Number(slot)*Number(count);i<(+slot+1)*count;i++){

@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.48,shipping:1.7,clemency:18};
+export const balance={veteran:1.68,shipping:1.7,clemency:18,defence:1.09,rotation:3000,screen:1.18};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -68,6 +68,19 @@ export function convention(s,owner){
  const open=active&&held&&chamber.session!==session&&votes<quorum&&!!cost;
  return {active,capital,italian,army,held,cost,session,open,votes,opposition,rival};
 }
+// A government close to ratification has a reason to reject a status-quo
+// truce. An army that just secured disputed land can instead accept its
+// recognition to protect gains. Only own holdings and public seats matter.
+export function peaceInterest(s,id,other){
+ if(!s.front||!civil(s,id,other))return 'normal';
+ const q=convention(s,id);
+ const own=s.regions.filter(r=>r.owner===id);
+ const f=s.factions[id];
+ if(q.votes>=6&&q.votes>=q.opposition&&f.stability>=25&&s.armies.some(a=>a.owner===id&&a.men>=1800))return 'contest';
+ const gains=own.filter(r=>r.administrativeStatus==='occupied'||Number.isInteger(r.lastChest)&&time(s)-r.lastChest<18);
+ if(q.votes<6&&gains.length&&q.capital&&(f.treasury<40||f.food<25||gains.length>=2))return 'secure';
+ return 'normal';
+}
 export function petition(s,owner){
  const q=convention(s,owner);
  if(!q.open)return false;
@@ -92,7 +105,7 @@ export function convene(s,automatic,settle,log){
   }
   if(!q.held)continue;
   if(q.open&&(owner!==s.player||automatic)&&petition(s,owner)){
-   if([1,7,quorum-1].includes(q.votes+1))log(s,'Public pledges for '+(owner==='caesar'?'Caesar':'the Senate')+' · '+(q.votes+1)+'/'+quorum,(owner==='caesar'?'凯撒':'元老院')+'获统帅权支持 · '+(q.votes+1)+'/'+quorum);
+   if([7,quorum-1].includes(q.votes+1))log(s,'Public pledges for '+(owner==='caesar'?'Caesar':'the Senate')+' · '+(q.votes+1)+'/'+quorum,(owner==='caesar'?'凯撒':'元老院')+'获统帅权支持 · '+(q.votes+1)+'/'+quorum);
   }
   if(s.front.chamber?.[owner]!==quorum)continue;
   const vote=s.front.chamber;
@@ -260,10 +273,12 @@ export function power(s,u,r){
  const local=s.front.routes[u.id];
  const quality=(u.organization??85)/500+.83;
  const defending=u.region===r.id;
- const veteran=u.owner==='caesar'&&u.experience>=2?(defending?1+(balance.veteran-1)*.35:balance.veteran):1;
+ const veteran=u.owner==='caesar'&&u.experience>=2?(defending?balance.defence:balance.veteran):1;
+ const alert=defending&&s.armies.some(b=>b!==u&&b.owner===u.owner&&b.region===u.region&&!b.move&&!b.siege&&b.men>=1600);
+ const prepared=alert&&r.owner===u.owner&&u.morale>=50?balance.screen:1;
  const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
  const width=['hills','forest'].includes(r.terrain)?6000:12000;
- return veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
+ return prepared*veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
   (local?.length===0&&!(u.provisions>0) ? .88 : 1)*
   (.7+.3*Math.min(1,width/Math.max(1,u.men)));
 }
@@ -284,8 +299,10 @@ export function strategy(s,owner,targets,owned){
 // while there is a separate reserve. Existing approved plans keep their units.
 export function localCommand(s,a){
  if(!s.front||!civil(s,'caesar','senate'))return false;
- if(a.owner==='senate'&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
+ if(a.owner==='senate'&&(!['hard','expert'].includes(s.difficulty)||time(s)-s.front.opened<2)&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
   return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
+ if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&a.men>=1800&&
+   !s.armies.some(b=>b!==a&&b.owner===a.owner&&italy.has(b.region)&&b.men>=1800&&!b.move&&!b.siege))return true;
  if(a.owner!=='caesar'||a.id!=='xiii')return false;
  if(!italy.has(a.region)&&a.region!=='cisalpine')return false;
  return !s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&!b.siege&&b.men>=3000&&(italy.has(b.region)||b.region==='cisalpine'));
@@ -311,7 +328,7 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  const pressure=threats.reduce((m,r)=>Math.max(m,estimate(r)),0);
  const vulnerable=pressure>0&&alone&&here.id===plan.base;
  const name=a.commander?.join(' ')||'';
- if(a.owner==='senate'&&here.id==='italiaN'&&localCommand(s,a)&&time(s)-s.front.opened<=5){
+ if(a.owner==='senate'&&localCommand(s,a)&&(here.id==='italiaN'&&time(s)-s.front.opened<=5||here.id==='roma'&&time(s)-s.front.opened<2)){
   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
   return true;
  }
@@ -322,6 +339,14 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
     site(s,'italiaS')?.owner===a.owner&&!a.fellBack&&f.food>18&&
     !s.armies.some(b=>b.owner===a.owner&&b.region==='italiaN'&&!b.move&&b.men>0)&&
     issue(s,a.id,'retreat','italiaS',a.owner).ok){a.fellBack=true;return true}
+ if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&localCommand(s,a)){
+  const breakIn=threats.some(r=>r.id==='roma');
+  if(!breakIn&&[...italy].filter(k=>site(s,k)?.owner===a.owner).length>=2){
+   if(a.region!=='roma'&&issue(s,a.id,'move','roma',a.owner).ok)return true;
+   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
+   return true;
+  }
+ }
  if(rapid&&a.id==='xiii'&&['roma','italiaS','picenum','italiaN'].includes(here.id)&&site(s,'roma')?.owner===a.owner){
   const corridor=['italiaN','roma','picenum','italiaS'];
   const breach=threats.find(r=>corridor.includes(r.id)&&a.men>estimate(r)*.8);
@@ -415,7 +440,7 @@ export function stores(s,id,owned,commit=false){
 // already left the manpower pool on recruitment. Their households keep
 // supplying them locally at the cost of the district's next enlistments.
 export function quarters(s,id,owned){
- const result={men:0,labour:0,pay:0,food:0};
+ const result={men:0,labour:0,pay:0,food:0,detail:0};
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return result;
  for(const r of owned){
   if(r.loyalty<40||r.administrativeStatus==='occupied'||s.armies.some(a=>a.siege?.region===r.id))continue;
@@ -426,6 +451,13 @@ export function quarters(s,id,owned){
   result.men+=n;result.labour+=Math.ceil(150*scale);
   result.pay+=Math.min(r.tax||0,Math.round(n/1100));
   result.food+=Math.min(r.food||0,Math.round(n/1200));
+  // When the citizen watch takes the walls, regulars from the same
+  // station can take civilian work or tend fields instead of drawing pay.
+  const resting=s.armies.filter(a=>a.owner===id&&a.region===r.id&&!eligible.includes(a)&&!a.siege&&!a.move&&!a.reorg&&a.men>0);
+  const detail=Math.floor(Math.min(n*balance.rotation/3000,resting.reduce((v,a)=>v+a.men/2,0)));
+  result.detail+=detail;
+  result.pay+=Math.min(Math.round(detail/1100),Math.floor((r.tax||0)*.6));
+  result.food+=Math.min(Math.round(detail/1200),Math.floor((r.food||0)*.6));
  }
  return result;
 }
@@ -441,10 +473,11 @@ export function accounts(s,id,owned,commit=false){
  // Pay part of wages in kind from the previous month's surplus. Keep
  // a 40-unit safety stock, with a hard ceiling of half of base payroll.
  const payroll=corps.reduce((n,a)=>n+a.men,0)/1100;
- const inKind=s.front.inKind?.[id]&&s.factions[id].treasury<35?Math.min(Math.floor(payroll/2),Math.max(0,Math.floor((s.factions[id].food-40)/3))):0;
  const {held,issued}=stores(s,id,owned,commit),watch=quarters(s,id,owned);
+ const saving=Math.min(Math.floor(veterans/3600),Math.floor(Math.max(0,payroll-watch.pay)));
+ const inKind=s.front.inKind?.[id]&&s.factions[id].treasury<35?Math.min(Math.floor(payroll/2),Math.max(0,Math.floor(payroll-watch.pay-saving)),Math.max(0,Math.floor((s.factions[id].food-40)/3))):0;
  return {held,issued,watch,food:watch.food+issued-held+Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-Math.floor(shipping/2)-inKind*3,
- shipping,pay:shipping-watch.pay+Math.round(administration+distance/2)-Math.floor(veterans/3600)-inKind,inKind};
+ shipping,pay:shipping-watch.pay+Math.round(administration+distance/2)-saving-inKind,inKind};
 }
 export function allegiance(s,transfer,adjacent,log){
  if(!s.front||!civil(s,'caesar','senate'))return;

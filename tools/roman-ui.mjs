@@ -83,7 +83,19 @@ async function march(){
   const choices=await page.locator('#march-destination option:enabled').evaluateAll(nodes=>nodes.map(o=>o.value).filter(Boolean));
   const target=month<8&&!(n===4&&month>=3)?targets.find(k=>choices.includes(k)):nextRoad(choices)||choices.find(k=>!home.includes(k));
   if(target){
-   if(month>=8)for(const btn of await page.locator('[data-column]:enabled').all())await btn.click();
+   // Each added unit changes capacity, sea costs and shared destinations.
+   // Undo only the selection that makes this order unavailable.
+   if(month>=8){
+    const column=page.locator('[data-column]:enabled');
+    const units=await column.evaluateAll(nodes=>nodes.map(b=>b.dataset.column));
+    for(const extra of units){
+     const selector='[data-column="'+extra+'"]';
+     if(!await exists(selector)||!await el(selector).isEnabled())continue;
+     await click(selector);
+     const valid=()=>page.locator('#march-destination option:enabled').evaluateAll((opts,to)=>opts.some(o=>o.value===to),target);
+     if(!await valid()){await click(selector);assert.ok(await valid(),'removing extra army must restore route')}
+    }
+   }
    await el('#march-destination').selectOption(target);
    await click('[data-doctrine='+(n===0||n===5?'charge':n===2?'reserve':'cover')+']');
    if(month===0)await snap('orders');
