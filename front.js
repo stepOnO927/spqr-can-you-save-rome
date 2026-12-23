@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,levyTerm:4};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -234,12 +234,31 @@ export function civilRelief(s,id,commit=false){
  }
  return town.id;
 }
+// Retain the standards and a cadre. Personnel move once from payroll
+// to reserves. No cash, weapons or rations are created on release.
+export function discharge(s,id,commit=false){
+ const w=s.front,f=s.factions[id];
+ if(!w||!roman(id)||s.defeat||!f||s.wars.some(pair=>pair.includes(id))||
+    time(s)-(w.releaseDate?.[id]??-Infinity)<3)return;
+ const army=s.armies.filter(a=>a.owner===id&&!a.move&&!a.reorg&&!a.siege&&a.men>=1500&&
+    site(s,a.region)?.owner===id&&!s.armies.some(b=>b.siege?.region===a.region))
+    .sort((a,b)=>b.men-a.men)[0];
+ if(!army)return;
+ const count=Math.min(3000,army.men-1200,Math.floor(army.men/2));
+ if(commit){
+  (w.releaseDate??={})[id]=time(s);
+  if(army.mounted)army.mounted=Math.floor(army.mounted*(army.men-count)/army.men);
+  army.men-=count;f.manpower+=count;
+ }
+ return {army,count};
+}
 export function fieldAction(s,id,kind,owner=s.player){
  const w=ledger(s),f=s.factions[owner],a=s.armies.find(u=>u.id===id&&u.owner===owner&&u.men>0);
  if(!roman(owner)||s.defeat||!f)return false;
  const home=a&&!a.move&&!a.siege&&!a.reorg&&site(s,a.region)?.owner===owner;
  const own=w.captives.find(p=>p.owner===owner),other=w.captives.find(p=>p.captor===owner);
  const market=a&&s.markets?.regions?.[a.region]?.goods?.grain;
+ if(kind==='discharge')return !!discharge(s,owner,true);
  if(kind==='recoverTown')return !!civilRelief(s,owner,true);
  if(kind==='petition')return petition(s,owner);
  if(kind==='amnestyPolicy'&&owner==='caesar'){w.noAmnesty=!w.noAmnesty;return true}
@@ -919,6 +938,25 @@ export function envelop(s,owner,issue,blocked,scout,preview){
    return;
   }
  }
+}
+// Use the existing high-tax rate for a limited emergency levy, including
+// its full loyalty cost. A manual change always cancels the automatic term.
+export function emergencyTax(s,id,setTax){
+ const w=s.front,f=s.factions[id];
+ if(!w||!roman(id)||!f)return;
+ const current=w.emergencyTax?.[id],now=time(s);
+ const home=s.regions.filter(r=>r.owner===id);
+ const loyal=home.length&&home.every(r=>r.loyalty>=55);
+ if(current?.active){
+  if(f.tax!=='high'||!loyal||now>=current.end||f.treasury>=30||!civil(s,'caesar','senate')){
+   if(f.tax==='high')setTax(s,id,'normal');
+   current.active=false;
+  }
+  return;
+ }
+ if(!balance.levyTerm||!civil(s,'caesar','senate')||f.tax!=='normal'||!loyal||home.length>2||
+   f.treasury>=18||now<(current?.next??-Infinity)||!home.every(r=>r.loyalty>=65))return;
+ if(setTax(s,id,'high'))(w.emergencyTax??={})[id]={end:now+balance.levyTerm,next:now+12,active:true};
 }
 export function theatreOrders(s,owner,issue,blocked){
  if(!s.front||!roman(owner)||!civil(s,'caesar','senate'))return;

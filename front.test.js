@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {civilRelief,coverFlanks,stalledAssembly,fieldTerms,offerTerms,answerTerms,regroupTarget,overloadedReturn,resistingSiege,breakout,recentSetback,envelop,resettle,reconcile,relief,peaceInterest,convention,petition,quorum,convene,quarters,localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {emergencyTax,discharge,civilRelief,coverFlanks,stalledAssembly,fieldTerms,offerTerms,answerTerms,regroupTarget,overloadedReturn,resistingSiege,breakout,recentSetback,envelop,resettle,reconcile,relief,peaceInterest,convention,petition,quorum,convene,quarters,localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -470,4 +470,18 @@ ledger(s);f.stability=49;f.legitimacy=35;check(!civilRelief(s,a.owner));s.wars=[
 test("Expert command does not issue a war bond to reinforce an already full spearhead",()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);s.difficulty='expert';a.region='italiaN';s.regions[1].owner=a.owner;a.men=8400;f.treasury=16;f.stability=65;s.regions[0].tax=3;s.regions[1].tax=10;theatreOrders(s,a.owner,()=>({ok:false}),()=>false);check(f.treasury===16&&!s.front.bonds);a.men=6000;theatreOrders(s,a.owner,()=>({ok:false}),()=>false);check(f.treasury===46&&s.front.bonds.caesar.due===36)
+});
+
+test("Peace demobilization balances men, preserves a cadre and cannot repeat on reload",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.mounted=300;check(!discharge(s,a.owner));s.wars=[];check(discharge(s,a.owner).count===3000&&a.men===6000);
+check(fieldAction(s,null,'discharge')&&a.men===3000&&a.mounted===150&&f.manpower===5000&&f.treasury===80&&f.food===40);
+check(!discharge(JSON.parse(JSON.stringify(s)),a.owner,true));s.month=4;a.move={};check(!discharge(s,a.owner));a.move=null;discharge(s,a.owner,true);s.month=7;discharge(s,a.owner,true);check(a.men===1200&&f.manpower===6800);
+});
+
+test("A solvent or disloyal base cannot be repeatedly taxed for a breakout",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);f.tax='normal';const go=()=>emergencyTax(s,a.owner,(_,id,level)=>{f.tax=level;return true});
+go();check(f.tax==='normal');f.treasury=10;go();check(f.tax==='high');s.month=5;go();check(f.tax==='normal');go();check(f.tax==='normal');
+s.year++;s.regions[0].loyalty=48;go();check(f.tax==='normal');s.regions[0].loyalty=80;go();check(f.tax==='high');s.wars=[];go();check(f.tax==='normal')
 });

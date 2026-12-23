@@ -1,4 +1,4 @@
-import {civilRelief,fieldTerms,offerTerms,answerTerms,regroupTarget,civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
+import {discharge,civilRelief,fieldTerms,offerTerms,answerTerms,regroupTarget,civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
 import {administrationQuote,startAdministration,forecastEconomy,setTax,levyForecast,recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
@@ -52,6 +52,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    const expanded=box.querySelector('[data-levies]')?.open;
    const w=s.front;
    troops=s.armies.filter(a=>a.owner===id&&a.men>0);
+   const release=discharge(s,id);
    const town=civilRelief(s,id);
    const terms=fieldTerms(s,id),talk=w?.parley;
    const budget=accounts(s,id,places),vote=convention(s,id),column=regroupTarget(s,id);
@@ -80,6 +81,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     }).join(' ')}
     ${projects.length?'<p>'+say('占领地暂不轮值。接管需留守一支千人部队、忠诚达35。','Occupation suspends local rotation. Keep 1,000 troops and 35 loyalty to administer.')+'</p>':''}
     ${places.filter(r=>w?.pressure?.[r.id]).map(r=>'<p style="color:#ffc17d">'+name(r.id)+' · '+say('倒戈风险，动摇月数 ','Defection risk, months under pressure ')+w.pressure[r.id]+say('。持续4个月且忠诚低于55时可能开城。援军在途可暂缓开城，驻军可解除。','. At 4 months and loyalty below 55 the gates can open. Relief en route postpones surrender. Garrison to clear.')+'</p>').join('')}
+    ${release?cmd('discharge',say('和平复员 · ','Demobilize · ')+esc(release.army.name[z?1:0])+' −'+release.count+say(' 人归预备役 · 保留至少1200人，每季一次',' to reserves · keep 1,200 minimum, once per quarter')):''}
     ${town?cmd('recoverTown',name(town)+say(' · 安置归户 −10金 −8粮 · 忠诚+6 稳定+5 合法性+3 · 半年一次',' · Resettle families −10 gold −8 grain · +6 loyalty +5 stability +3 legitimacy · twice yearly')):''}
     ${chamber?.ratified?'<strong>'+say('大会授予统帅权 · ','Assembly mandate · ')+(chamber.ratified==='caesar'?say('凯撒','Caesar'):say('元老院','Senate'))+'</strong>':''}
     ${vote.active?`<section style="border-left:3px solid #d9a745;padding:5px 12px;margin:8px 0;background:#111e20">

@@ -1248,7 +1248,18 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   if(s.front&&imperiumOn(s)&&['senate','caesar'].includes(owner)){
    if(!front.civil(s,'caesar','senate')&&s.front.politics?.[owner]?.armistice!=null&&
-       s.year*12+s.month-s.front.politics[owner].armistice>=12)front.civilRelief(s,owner,true);
+       s.year*12+s.month-s.front.politics[owner].armistice>=12){
+    const budget=s.factions[owner];
+    if(budget.treasury<0&&!s.wars.some(w=>w.includes(owner))){
+     const forecast=forecastEconomy(s,owner);
+     if(forecast.treasury<=0){
+      const proposal=front.discharge(s,owner);
+      if(proposal&&!committed.has(proposal.army.id)&&!planControlled(s,proposal.army.id))front.discharge(s,owner,true);
+     }
+    }
+    front.civilRelief(s,owner,true);
+   }
+   front.emergencyTax(s,owner,setTax);
    const committed=jointReservedArmies(s,owner);
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
     s.regions.some(r=>r.owner===owner&&front.consign(s,owner,r.id));

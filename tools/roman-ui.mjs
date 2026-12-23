@@ -87,6 +87,9 @@ async function service(order){
   entry('rebuild',proposal,result);assert.match(result,/Reinforced/);
   order='exchange';
  }
+ if(cash<0&&net<=0&&await exists('[data-cmd=discharge]')){
+  await click('[data-cmd=discharge]');entry('demobilize',await el('.front-service [role=status]').innerText());
+ }
  if(await exists('[data-cmd=recoverTown]')){await click('[data-cmd=recoverTown]');entry('civil relief',await el('.front-service [role=status]').innerText())}
  if(await exists('[data-cmd=rejectTerms]')){await click('[data-cmd=rejectTerms]');entry('resist',await el('.front-service [role=status]').innerText())}
  if(cash>=24&&food>=24&&await exists('[data-cmd=fieldTerms]')){
