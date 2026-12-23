@@ -28,7 +28,7 @@ export const REGIONS = [
   // Operational anchors within one historical outline. Subsistence covers local upkeep.
   {id:'hecatompylos',name:['Hecatompylos','百门城'],x:1220,y:345,terrain:'hills',food:2,tax:0,supply:6,loyalty:70,owner:'parthia',fort:0,city:'Hecatompylos'},
   {id:'aria',name:['Aria · Herat','阿里亚 · 赫拉特'],x:1280,y:380,terrain:'desert',food:2,tax:0,supply:8,loyalty:70,owner:'parthia',fort:0,city:'Herat'},
-  {id:'merv',name:['Margiana · Merv','马尔吉亚纳 · 木鹿'],x:1280,y:300,terrain:'desert',food:2,tax:0,supply:5,loyalty:70,owner:'parthia',fort:1,city:'Merv'},
+  {id:'merv',name:['Margiana · Merv','马尔吉亚纳 · 木鹿'],x:1280,y:300,terrain:'desert',food:2,tax:0,supply:5,loyalty:70,owner:'parthia',fort:0,city:'Merv'},
   // Simulated economic theaters, not reconstructed Han administrative borders.
   {id:'hanGuanzhong',name:['Guanzhong core','关中核心区'],x:1400,y:315,terrain:'plain',food:13,tax:10,supply:24,loyalty:82,owner:'han',fort:2,city:'Chang’an'},
   {id:'hanHenan',name:['Henan heartland','河南腹地'],x:1460,y:330,terrain:'plain',food:12,tax:9,supply:22,loyalty:78,owner:'han',fort:1,city:'Luoyang'},

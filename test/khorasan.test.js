@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,region,forecastEconomy,upgradeSave,startExpedition,tick} from '../engine.js?v=world-main-merge-1';
+import {templatesFor,reorganizationQuote} from '../legion-designer.js?v=world-main-merge-1';
 import {planRoutes} from '../route-planner.js';
 import {marchEdge} from '../march-geography.js';
 import {marketCarrierLegOpen,marketCarrierRoute,marketCarrierRouteOpen} from '../trade-markets.js?v=world-main-merge-1';
@@ -33,6 +34,16 @@ test('a Parthian expedition reaches Merv over four timed legs, across a save and
  assert.equal(unit().expedition.status,'completed');
  assert.ok(unit().men<start,'exposure and shortages must have a cost');
  assert.deepEqual(inspectState(s),[]);
+});
+
+test('the new route cannot supply reorganization until an actual depot exists and stays connected',()=>{
+ const s=newGame('parthia'),template=templatesFor(s,'parthia')[0];
+ const quote=()=>reorganizationQuote(s,'parthia','parthiaarmy',template.id);
+ assert.equal(quote().reason,'supply');
+ region(s,'merv').fort=1;
+ assert.ok(quote().ok);
+ region(s,'aria').owner='egypt';
+ assert.equal(quote().reason,'supply');
 });
 
 test('older commands split their population once without duplicating intelligence, market goods or forts',()=>{
