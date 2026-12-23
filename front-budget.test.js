@@ -150,3 +150,14 @@ test('expert opening treaty initiative and treasury do not depend on the observe
  const human=newGame('caesar');human.difficulty='expert';tick(human);
  assert.ok(!human.mail.generated['accord-sender:'+human.year+':caesar']);
 });
+
+function checkWithdrawal(theatreOrders){
+ const s={year:-49,month:2,player:'caesar',front:{},wars:[['caesar','senate']],factions:{caesar:{food:62,treasury:85}},
+  regions:['cisalpine','narbo'].map(id=>({id,owner:'caesar'})),
+  armies:['xiii','viii'].map((id,i)=>({id,region:i?'narbo':'cisalpine',owner:'caesar',men:2200,morale:40}))};
+ const log=[];
+ theatreOrders(s,'caesar',(_,id,kind,to)=>{log.push([id,kind,to].join('/'));return {ok:true}},()=>false);
+ if(log.join(',')!=='viii/defend/,xiii/retreat/narbo')throw Error(log.join(','));
+ if(s.armies[1].trainingMonth!==-586)throw Error('rear guard could receive a second order');
+}
+test('the shaken rear guard secures Narbo before the withdrawal',()=>checkWithdrawal(theatreOrders));

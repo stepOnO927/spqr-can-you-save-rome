@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,rallyPass:true,passPlan:2,waveSize:3,expertPolicy:1,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,passPlan:3,waveSize:2,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -1014,7 +1014,7 @@ export function theatreOrders(s,owner,issue,blocked){
  }
  // Re-form a shaken line at the pass before attempting a sortie.
  // Pay for one rally each month, leaving enough for the next cohort.
- if(balance.rallyPass&&!ours('cisalpine')&&ours('narbo')&&f.treasury>=15&&f.food>=14&&
+ if(!ours('cisalpine')&&ours('narbo')&&f.treasury>=15&&f.food>=14&&
     corps.filter(a=>available(a)&&a.region==='narbo'&&a.men>=1200).length>=2){
   const shaken=corps.filter(a=>available(a)&&a.region==='narbo'&&a.men>=1200&&a.morale<55&&a.trainingMonth!==time(s))
     .sort((a,b)=>b.men-a.men)[0];
@@ -1034,7 +1034,9 @@ export function theatreOrders(s,owner,issue,blocked){
  if(!available(spear))return;
  const rear=corps.find(a=>a.id==='viii');
  if(spear.region==='cisalpine'&&spear.men<3600&&available(rear)&&rear.region==='narbo'&&rear.men<3600&&f.food>=18){
-  // Give the rear guard one paid preparation order before the withdrawal.
+  // Set the rear guard's orders before withdrawal. Retain the funds and
+  // provisions needed for the citizen watch; comparison runs also price
+  // a rally and a cohort against the same minimum reserve.
   if(spear.morale<55&&rear.morale<55&&f.treasury>=55&&f.food>=30){
    const preparation=['','rally','reinforce','defend'][balance.passPlan];
    if(preparation&&issue(s,rear.id,preparation,null,owner).ok)rear.trainingMonth=time(s);
@@ -1081,11 +1083,11 @@ export function takeStores(s,r,previous,log){
  const sign=r.owner===s.player?'+':'−';
  log(s,r.name[0]+' · tax chest '+sign+gold+' / grain '+sign+grain,r.name[1]+' · 地方税款 '+sign+gold+' / 粮食 '+sign+grain);
 }
-// Local projects and unsolicited diplomacy compete with field payroll.
-export function spendingPlan(s,id){
- if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return 0;
+// Unsolicited diplomacy competes with field payroll.
+export function reserveEnvoy(s,id){
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return false;
  return s.difficulty==='expert'&&s.front.envoyReserve?.[id]&&s.factions[id].treasury<100&&
-  site(s,'roma')?.owner!==id?balance.expertPolicy:0;
+  site(s,'roma')?.owner!==id;
 }
 export function reserveBudget(s,id){
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return false;
