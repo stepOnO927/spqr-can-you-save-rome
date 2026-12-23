@@ -25,6 +25,11 @@ export function frameCamera(){
  if(!compactNow){
   const mast=box('.mast'),rail=box('.atlas-rail'),brief=document.querySelector('.brief.collapsed')?null:box('.brief'),bar=box('.atlas-commandbar');
   pad={top:Math.round(mast?.bottom||0),left:Math.round(brief?brief.right:(rail?.right||0)),right:0,bottom:Math.round(bar?innerHeight-bar.top:0)};
+  // Use the dock's resting position, independent of the slide-in transform.
+  const panel=document.querySelector('.selection');
+  if(document.body.dataset.workspace==='diplomacy'&&panel?.offsetWidth&&panel.offsetLeft-pad.left>=320){
+   pad.right=Math.max(0,innerWidth-panel.offsetLeft);
+  }
  }
  const key=JSON.stringify(pad);if(key===framed)return;framed=key;
  try{options.setPadding(pad)}catch{}
@@ -46,7 +51,7 @@ export function setWorkspace(kind,meta={}){
  // A refresh re-inspects (compact) and then re-lays the same workspace in one task. Only the
  // kind that is still set once that task ends counts as a change, so a monthly refresh never
  // replays the entrance or throws away the reader's scroll position.
- if(pendingKind===null)queueMicrotask(()=>{const final=pendingKind;pendingKind=null;if(final===settled)return;settled=final;const panel=document.querySelector('.selection');if(!panel)return;panel.classList.remove('ws-enter');if(final!=='compact'){void panel.offsetWidth;panel.classList.add('ws-enter')}panel.scrollTop=0});
+ if(pendingKind===null)queueMicrotask(()=>{const final=pendingKind;pendingKind=null;if(final===settled)return;settled=final;const panel=document.querySelector('.selection');if(!panel)return;panel.classList.remove('ws-enter');if(final!=='compact'){void panel.offsetWidth;panel.classList.add('ws-enter')}panel.scrollTop=0;frameCamera()});
  pendingKind=kind;
 }
 
@@ -257,7 +262,7 @@ export function layoutDossier(panel,meta={}){
  }
 
  // Historical record: the encyclopaedia entry, kept whole and clearly separate.
- if(groups.history){groups.history.open=true;add('history',groups.history)}
+ if(groups.history)add('history',groups.history);
  if(source)add('history',source);
 
  // At a glance: one tile per part of the record that has something in it, so the first screen
