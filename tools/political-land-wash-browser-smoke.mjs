@@ -113,6 +113,12 @@ try{
    });
    assert.ok(Array.isArray(initial.wash));assert.equal(initial.fallback,0);assert.ok(initial.source>1000);
    assert.ok(initial.rome[3]>0,'owned land must receive a political wash');assert.equal(initial.openSea[3],0,'open water must remain untinted');
+   if(width===390){
+    await page.waitForFunction(()=>['cisalpine','italiaN'].every(id=>{
+     const name=document.querySelector('[data-site="'+id+'"] .standard-town.legible');
+     return name&&getComputedStyle(name).visibility==='visible';
+    }),null,{timeout:8000});
+   }
    await page.screenshot({path:resolve(output,`${language}-${width}-political.png`)});
    await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);window.__previousPoliticalWash=map.getSource('grand-political-land-wash').serialize().url});
    const changedCampaign=newGrandGame('caesar');changedCampaign.regions.find(r=>r.id==='roma').owner='caesar';

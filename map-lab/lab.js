@@ -1,6 +1,6 @@
 import {levyPreview} from '../levy-preview.js';
 import {sellReserveGrain} from '../reserve-grain.js?v=20261226h';
-import {standardTownBox,standardPoints,standardLeader,standardOffset} from './standard-town.js';
+import {standardTownBox,standardPoints,standardLeader,standardOffset} from './standard-town.js?v=20261228a';
 import {adriaticNote,inAtlasView} from './historical-waters.js';
 import {musterForecast} from '../recruitment-ui.js?v=20261224a';
 import {placeSeaMarkers} from './sea-layout.js';

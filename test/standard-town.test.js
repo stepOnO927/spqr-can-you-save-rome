@@ -60,3 +60,11 @@ test('the opening flag positions do not depend on which Roman army is rendered f
   }
  }
 });
+
+test('cold phone opening fits Ravenna between the pole and fractional Rubicon bounds',()=>{
+ const river=box(105.25,375.839,78.06,21.39);
+ const pole=box(147.5,314,2,31);
+ const name=standardTownBox(dot(183,345),43,18,box(0,58,390,842),
+  [river,pole,box(148.5,311,36,31),box(178.5,308,40,32),dot(206,376),box(242.5,345,2,31)]);
+ assert.ok(name&&name.bottom<=river.top-4&&name.top>=pole.bottom+4);
+});
