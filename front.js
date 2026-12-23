@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,levyTerm:4,pursuit:true,sortieMargin:1.1};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,levyTerm:4,pursuit:true,sortieMargin:1};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -900,8 +900,10 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  if(!group)return;
  // A depleted column needs a larger margin to risk leaving the pass.
  const strength=group.reduce((n,a)=>n+powerOf(a)*Math.min(1,a.morale/65,(a.organization??85)/70),0);
- if(strength<Math.max(report.estimate,report.local||0)*(pursuing?1.1:balance.sortieMargin)||recentSetback(s,owner,target)>=2)return;
  const fast=!pursuing&&balance.rapidSortie&&group.every(a=>(a.fatigue||0)<=25&&a.morale>=65);
+ // A regional average is not a confirmed concentration. Accept some
+ // uncertainty in a breakout, but retain the full margin against sightings.
+ if(strength<Math.max(report.estimate*(pursuing||!fast?1.1:balance.sortieMargin),(report.local||0)*1.1)||recentSetback(s,owner,target)>=2)return;
  const forced=fast?group.map(a=>preview(a.id,target,{pace:'forced'})):[];
  const rush=fast&&forced.every(x=>x?.ok&&x.hostile&&x.months===forced[0].months&&
   x.months<preview(group[0].id,target).months);
