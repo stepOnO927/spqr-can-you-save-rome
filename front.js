@@ -462,7 +462,8 @@ export function theatreOrders(s,owner,issue,blocked){
  if(f.food>=95&&f.treasury<30&&!s.front.inKind?.[owner]||f.food<70&&s.front.inKind?.[owner])fieldAction(s,null,'payPolicy',owner);
  const corps=s.armies.filter(a=>a.owner===owner&&a.men>0);
  // Purchase existing stocks close to the front before discretionary spending.
- if(f.food<22&&f.treasury>=8){
+ // Keep the emergency embassy's escrow available on its request date.
+ if(f.food<22&&f.treasury>=8&&!(s.month%6===3&&f.food<8&&f.treasury>=12)){
   const depots=corps.filter(a=>!a.move&&!a.siege&&!a.reorg&&ours(a.region)&&!blocked(a.id));
   depots.sort((a,b)=>(s.markets?.regions?.[a.region]?.goods?.grain?.price??Infinity)-(s.markets?.regions?.[b.region]?.goods?.grain?.price??Infinity));
   for(let i=0;i<3&&f.food<22&&f.treasury>=8;i++)if(!depots.some(a=>fieldAction(s,a.id,'grain',owner)))break;

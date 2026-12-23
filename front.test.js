@@ -105,3 +105,12 @@ test('survivors cut off are interned exactly once and may be ransomed',()=>{
  validateFront(s);check(fieldAction(s,null,'ransom')&&!fieldAction(s,null,'ransom'));
  check(f.manpower===8000&&f.treasury===30&&s.factions.senate.treasury===130)
 });
+
+test('starvation relief retains priority over market purchases on embassy dates',()=>{
+ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ ledger(s);s.month=3;f.food=0;s.markets={regions:{cisalpine:{goods:{grain:{price:3,stock:4}}}}};
+ theatreOrders(s,a.owner,()=>({ok:false}),()=>false);
+ check(f.food===0&&f.treasury===80);
+ s.month=4;theatreOrders(s,a.owner,()=>({ok:false}),()=>false);
+ check(f.food===12&&f.treasury===71&&s.markets.regions.cisalpine.goods.grain.stock===1)
+});

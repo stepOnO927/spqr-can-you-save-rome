@@ -70,7 +70,7 @@ try{
   // Read the same reports a player can see. Do not keep ordering the
   // legions back to Rome once the fight has moved on.
   if(i%3===0&&await visible('#field-service')){
-   await click('#field-service');await click('.front-service details summary');
+   await click('#field-service');await click('.front-service details[data-levies] > summary');
    const reports=await el('[data-reported]').evaluateAll(nodes=>nodes.map(b=>b.dataset.reported));
    const home=await el('[data-cmd^="levy-"]').evaluateAll(nodes=>nodes.map(b=>b.dataset.cmd.slice(5)));
    if(await visible('[data-cmd=yes]'))await click('[data-cmd=yes]');

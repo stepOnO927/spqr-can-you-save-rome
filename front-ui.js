@@ -68,7 +68,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     ${accounts(s,id,places).inKind?'<p>'+say('军饷以粮折付，每节省1金消耗3粮。预计下月节省 ','Pay in grain at 3 food per gold. Forecast savings ')+accounts(s,id,places).inKind+'</p>':''}
     ${f.treasury<0?'<p>'+say('欠饷月数 ','Arrears in months ')+(w?.wages?.[id]?.months||0)+say(' · 累计逃兵 ',' · Total deserters ')+(w?.wages?.[id]?.left||0)+say('，第四个月起稳定低于40且士气低于50将出现逃兵。',' · Desertion from month 4 when stability <40 and morale <50.')+'</p>':''}
     ${w?.bonds?.[id]?say('战债尚欠 ','War debt ')+w.bonds[id].due+say(' · 每月偿还3，违约稳定−1',' · 3 per month, arrears −1 stability'):cmd('bonds',say('发行战债 +30 · 偿还36 合法性−3','Issue bonds +30 · repay 36, −3 legitimacy'))}
-    <details><summary>${say('征召与战区情报','Levies and reports')}</summary>
+    <details data-levies><summary>${say('征召与战区情报','Levies and reports')}</summary>
     <p>${say('征召三千人 · 金24 粮6 兵器1 忠诚−3','Raise 3000 · 24 gold 6 food 1 weapons −3 loyalty')}</p>
     ${places.map(r=>cmd('levy-'+esc(r.id),name(r.id))).join('')}
     <p>${say('敌方控制报告，可能已过时','Reported enemy control, possibly outdated')}</p>
