@@ -76,11 +76,46 @@ async function verify(id,expected,guide=false,touch=false){
 }
 try{
  await handoff('caesar');
+ // Click physical land outside the political outlines. A view shortcut
+ // must move the camera and open a real theater without issuing an order.
+ await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[74,40],zoom:6.6})});
+ const gap=await page.waitForFunction(()=>{
+  const m=window.__atlasCamera,c=m.getCanvas(),p=m.project([74,40]),box=c.getBoundingClientRect();
+  const x=p.x+box.left,y=p.y+box.top;
+  return document.elementFromPoint(x,y)===c&&{x,y};
+ });
+ const {x,y}=await gap.jsonValue();await page.mouse.click(x,y);
+ const view=page.locator('[data-view-theater]').first();
+ await view.waitFor({state:'visible'});
+ assert.match(await page.locator('#selection-detail').innerText(),/Central Asia.*no selectable theater/);
+ assert.equal(await page.locator('[data-march-from]').count(),0);
+ await page.locator('#language').click();
+ assert.match(await page.locator('#selection-detail').innerText(),/中亚.*可操作战区/);
+ await page.locator('#language').click();
+ const near=await view.getAttribute('data-view-theater');
+ await view.click();
+ await page.locator('[data-region-facts="'+near+'"]').waitFor({state:'attached'});
+ console.log('Unmodeled Central Asian land showed both languages and opened '+near+' for inspection only.');
  await verify('illyricum',['illyricum'],true);
  await page.screenshot({path:'theater-illyricum.png'});
  assert.deepEqual(await page.evaluate(async()=> (await window.__atlasCamera.getSource('contextAreas').getData()).features.map(f=>f.properties.id)),['illyricum']);
  for(const {properties:p} of historical.features)if(p.regions.length)await verify(p.id,p.regions);
  await handoff('han');
+ const centerAt=async center=>page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
+ await centerAt([94.66,40.14]);
+ await page.locator('.army[data-army="hanHexiGarrison"]').click();
+ await centerAt([89.5,40.5]);
+ const crossing=page.locator('[data-march-target="shanshanOasis"]');
+ assert.match(await crossing.innerText(),/Access required.*Frontier/);
+ await crossing.click();
+ assert.match(await page.locator('.preview-detail').innerText(),/8 food.*6 treasury.*Negotiate/);
+ assert.equal(await page.locator('#lab-orders [data-march-from]').inputValue(),'shanshanOasis');
+ assert.ok(await page.getByRole('button',{name:'CONFIRM ORDER',exact:true}).isDisabled());
+ assert.ok(await page.locator('[data-order="unauthorized_entry"]').isEnabled());
+ await page.locator('#language').click();
+ assert.match(await crossing.innerText(),/需通行权.*边疆/);
+ await page.locator('#language').click();
+ console.log('Closed Shanshan frontier quoted food and treasury and blocked ordinary orders in the atlas.');
  for(const {properties:p} of contextAreas.features)if(p.id!=='illyricum')await verify(p.id,[p.id],true);
  assert.deepEqual(new Set(observations.map(r=>r.target)),new Set(REGIONS.map(r=>r.id)));
  await page.setViewportSize({width:412,height:880});

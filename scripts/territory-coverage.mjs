@@ -96,8 +96,63 @@ export function measureCoverage(regions,outlines,guides,step=.02){
   latitudeStepDegrees:step,modeledOutlineUnionKm2:Math.round(total),interactiveOutlineUnionKm2:Math.round(covered),
   percentOfModeledOutlinesWithTarget:total?+(100*covered/total).toFixed(5):null,
   percentOfAllIntendedLand:null,
-  scope:'Spherical scanline estimate of supplied playable outlines. No independent land mask for missing frontiers. Display guides and Roman reference excluded from area.',
+  scope:'Spherical scanline estimate of supplied playable outlines. Physical land is compared separately. The intended playable frontier has no independent boundary. Display guides and Roman reference excluded from area.',
   overlapKm2:Object.fromEntries([...overlap].map(([key,value])=>[key,+value.toFixed(3)])),
   sampleLocations:points
  };
+}
+
+// Compare the independent physical land layer with active game geometry.
+// Partition each strip into mutually exclusive classes. A reference, guide,
+// or inactive theater can explain a click but cannot count as controlled land.
+export function auditLandWindows(regions,outlines,guides,land,windows,step=.02){
+ if(!Number.isFinite(step)||step<.001||step>1)throw Error('Invalid scan step');
+ const ids=new Set(regions.map(r=>r.id));
+ const layers=[];
+ function include(feature,key){
+  const parts=polygons(feature.geometry);
+  if(!validGeometry(parts))throw Error('Malformed geography '+(feature.properties?.id||key));
+  const ys=parts.flat(2).map(p=>p[1]);
+  layers.push({key,parts,min:Math.min(...ys),max:Math.max(...ys)});
+ }
+ for(const f of land.features)include(f,'land');
+ for(const f of outlines.features){
+  if(f.properties.id==='roman-extent')include(f,'reference');
+  else if(f.properties.regions?.some(id=>ids.has(id)))include(f,'playable');
+ }
+ for(const f of guides.features)if(f.properties.kind==='schematic')include(f,ids.has(f.properties.id)?'guide':'inactive');
+ return windows.map(({id,bounds})=>{
+  const [west,south,east,north]=bounds;
+  if(!(west>=-180&&west<east&&east<=180&&south>=-90&&south<north&&north<=90))throw Error('Invalid inspection window');
+  const area={land:0,playable:0,guide:0,inactive:0,reference:0,unmodeled:0};
+  let gapSample=null,widest=0;
+  for(let row=0;south+row*step<north;row++){
+   const lo=south+row*step,hi=Math.min(north,south+(row+1)*step),y=(lo+hi)/2;
+   const weight=rad*6371.0088**2*(Math.sin(hi*rad)-Math.sin(lo*rad));
+   const events=[];
+   for(const layer of layers){
+    if(y<=layer.min||y>=layer.max)continue;
+    for(const [a,b] of rowCrossings(layer.parts,y)){
+     if(a<east&&b>west)events.push([Math.max(a,west),layer.key,1],[Math.min(b,east),layer.key,-1]);
+    }
+   }
+   events.sort((a,b)=>a[0]-b[0]);
+   const active={};
+   let start=west;
+   for(const [x,key,delta] of events){
+    if(active.land&&x>start){
+     const category=active.playable?'playable':active.guide?'guide':active.inactive?'inactive':active.reference?'reference':'unmodeled';
+     area.land+=(x-start)*weight;
+     area[category]+=(x-start)*weight;
+     if(category==='unmodeled'&&x-start>widest){
+      gapSample=[+((start+x)/2).toFixed(5),+y.toFixed(5)];widest=x-start;
+     }
+    }
+    active[key]=(active[key]||0)+delta;
+    start=x;
+   }
+  }
+  const km2=Object.fromEntries(Object.entries(area).map(([key,value])=>[key,Math.round(value)]));
+  return {id,bounds,latitudeStepDegrees:step,km2,percentOfWindowLandInPlayableOutlines:area.land?+(100*area.playable/area.land).toFixed(4):null,gapSample};
+ });
 }

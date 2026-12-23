@@ -1,6 +1,8 @@
 import {contextAreas,contextById} from '../context-areas.js';
 import {militaryNetwork,validTheaterLabel} from '../territory-integrity.js';
-import {measureCoverage} from './territory-coverage.mjs';
+import land from '../land.js';
+import {windows} from '../map-lab/geographic-scope.js';
+import {measureCoverage,auditLandWindows} from './territory-coverage.mjs';
 import {MARCH_POINTS} from '../march-geography.js';
 import {newGame} from '../engine.js?v=world-main-merge-1';
 import {REGIONS, ROUTES} from '../data.js?v=world-main-merge-1';
@@ -26,6 +28,11 @@ const neutralCourts=opening.regions.flatMap(r=>r.localEntities||[]).filter(e=>e.
 const audit = {
   main: {
     geometry,network,
+    physicalLand:{
+      scope:'Natural Earth 1:110m land within inspection windows. Excludes water, partitions overlapping outlines once. These are diagnostic windows, not an intended playable frontier.',
+      western:auditLandWindows(opening.regions,historical,contextAreas,land,windows),
+      han:auditLandWindows(newGame('han').regions,historical,contextAreas,land,windows)
+    },
     networkScope:'Two independent military networks. Diplomatic contact is not a marching edge.',
     neutralCourtsBeforeRandomGeneration:neutralCourts.map(e=>e.id),
     neutralCourtCount:neutralCourts.length,
