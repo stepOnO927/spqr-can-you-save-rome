@@ -23,7 +23,7 @@ async function handoff(player,occupation=false){
  await page.evaluate(async ({player,occupation})=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   localStorage.setItem('spqr-lang','en');
-  const state=newGame(player);
+  const state=newGame(player,{eurasia:player==='han',seed:13});
   if(occupation){
    const {transferTerritory}=await import('/territory.js');
    transferTerritory(state,'italiaN','caesar');
@@ -75,6 +75,23 @@ async function verify(id,expected,guide=false,touch=false){
  }
 }
 try{
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.locator('.setup-advanced summary').click();
+ await page.locator('#scenario-choice').selectOption('eurasia');
+ assert.ok(await page.locator('#campaign-mandate').isDisabled());
+ await page.locator('#campaign-guide').uncheck();
+ await page.locator('.setup-advanced summary').click();
+ await page.locator('#start-campaign').click();
+ await page.locator('#open-atlas').click();
+ await page.waitForURL('**/map-lab/');
+ await page.waitForFunction(()=>window.__atlasCamera?.getLayer('context-hit'));
+ await page.locator('#save').click();
+ const proof=await page.evaluate(()=>{
+  const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+  return [s.player,s.eurasia,s.regions.length,!!s.factions.han,!!s.hanWorld,s.armies.some(a=>a.id==='puliGuard')];
+ });
+ assert.deepEqual(proof,['caesar',true,38,true,false,true]);
+ console.log('Started Southern Route from campaign setup and saved the same 38 theaters from the atlas.');
  await handoff('caesar');
  // Click physical land outside the political outlines. A view shortcut
  // must move the camera and open a real theater without issuing an order.

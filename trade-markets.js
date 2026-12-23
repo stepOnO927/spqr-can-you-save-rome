@@ -1,3 +1,4 @@
+import {SOUTHERN_COURTS,southernSeat} from './southern-route.js';
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {knownAgreement as activeAgreement,knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {sendAgreementProposal} from './agreement-negotiations.js?v=world-main-merge-1';
@@ -42,16 +43,25 @@ const marketId=id=>oldStops.get(id)??id;
 const caravanLinks=EURASIAN_ROUTES.map(r=>({a:silkId(r.a),b:silkId(r.b),kind:r.kind,months:r.months,network:'silk'})).filter(r=>r.a!==r.b);
 const corridor=new Set(oldStops.values());
 const tradeLinks=[
- ...ROUTES.filter(([a,b])=>!corridor.has(a)&&!corridor.has(b)).map(([a,b,kind])=>({a,b,kind:kind||'land',months:kind==='sea'||kind==='frontier'?3:null,network:'campaign'})),
+ ...ROUTES.filter(([a,b])=>!corridor.has(a)&&!corridor.has(b)&&!southernSeat(a)&&!southernSeat(b)).map(([a,b,kind])=>({a,b,kind:kind||'land',months:kind==='sea'||kind==='frontier'?3:null,network:'campaign'})),
  ...caravanLinks
 ];
-const tradeNeighbors=new Map();
-for(const link of tradeLinks){
- for(const [from,to] of [[link.a,link.b],[link.b,link.a]]){
-  if(!tradeNeighbors.has(from))tradeNeighbors.set(from,[]);
-  tradeNeighbors.get(from).push({link,to});
+// Caravan links keep their own durations. Only an integrated campaign
+// resolves oasis stops to operational theaters. A change of occupation must
+// affect every trader on that road without changing classic manifests.
+const seats=new Map(SOUTHERN_COURTS.map(c=>['silk:'+c.seat,c.seat]));
+function buildNeighbors(linked){
+ const graph=new Map(),resolve=id=>linked?seats.get(id)??id:id;
+ for(const link of tradeLinks){
+  for(const [from,to] of [[resolve(link.a),resolve(link.b)],[resolve(link.b),resolve(link.a)]]){
+   if(!graph.has(from))graph.set(from,[]);
+   graph.get(from).push({link,to});
+  }
  }
+ return graph;
 }
+const standardTrade=buildNeighbors(false),southernTrade=buildNeighbors(true);
+const neighborsFor=s=>s.eurasia?southernTrade:standardTrade;
 const node=(s,id)=>region(s,marketId(id))||silkNodes.get(id);
 export const tradeRouteName=(s,id)=>node(s,id)?.name||[id,id];
 const relationValue=(s,a,b)=>knownRelation(s,a,b);
@@ -68,7 +78,7 @@ function profile(r,good){
   grain:Math.max(1,Math.floor((r.food||0)/2)),
   provisions:(r.food||0)>=4?1:0,
   livestock:['numidia','mauretania','galatia'].includes(r.id)?3:r.terrain==='plain'?2:1,
-  horses:['parthia','media','merv','armenia','numidia','mauretania','shanshanOasis','hanHexi'].includes(r.id)?3:0,
+  horses:['parthia','media','merv','bactra','armenia','numidia','mauretania','shanshanOasis','hanHexi'].includes(r.id)?3:0,
   iron:['media','armenia','galatia','hanShu','hanHenan','cisalpine'].includes(r.id)?2:r.terrain==='hills'?1:0,
   weapons:r.buildings?.includes('metalworking')||['roma','cisalpine','media','egypt'].includes(r.id)?1:0,
   copper:['media','armenia','galatia','hanShu','hanHenan','cisalpine'].includes(r.id)?2:r.terrain==='hills'||r.terrain==='mountain'?1:0,
@@ -76,7 +86,7 @@ function profile(r,good){
   timber:r.terrain==='forest'?4:r.terrain==='hills'?2:1,
   silk:east?2:0,
   wool:['hecatompylos','numidia','mauretania','galatia','shanshanOasis'].includes(r.id)?3:r.terrain==='hills'?1:0,
-  jade:0,
+  jade:r.id==='yutian'?2:0,
   papyrus:egypt?3:0
  }[good];
  const consumption={grain:Math.max(1,Math.floor((r.supply||8)/6)),provisions:0,livestock:1,horses:1,iron:1,weapons:0,copper:1,stone:0,timber:1,silk:0,wool:r.supply>=8?1:0,jade:r.tax>=6?1:0,papyrus:0}[good];
@@ -201,7 +211,7 @@ function routeFor(s,origin,destination,buyer,seller,{planFor=null}={}){
   queue.sort((a,b)=>a.cost-b.cost);const current=queue.shift();
   if(current.id===destination)return current;
   if(seen.has(current.id)&&seen.get(current.id)<=current.cost)continue;seen.set(current.id,current.cost);
-  for(const {link,to:next} of tradeNeighbors.get(current.id)||[]){
+  for(const {link,to:next} of neighborsFor(s).get(current.id)||[]){
    const r=campaignNodes.get(next)||silkNodes.get(next);
    const owner=planFor&&campaignNodes.has(next)?reportedControl(s,planFor,next)?.owner??openingOwner.get(next):r?.owner;
    if(!r||!permitted(s,owner,buyer,seller,link.network,planFor)||atWar(s,owner,buyer)||atWar(s,owner,seller)||current.path.includes(next))continue;
@@ -222,12 +232,12 @@ export function marketCarrierRoute(s,origin,destination,buyer,{planFor=null}={})
 }
 export function marketCarrierRouteOpen(s,route,buyer){
  if(!Array.isArray(route?.path)||!route.path.length||!marketCarrierRoute(s,route.path[0],route.path[0],buyer))return false;
- const legs=Array.isArray(route.legs)?route.legs:route.path.slice(0,-1).map((from,i)=>{const to=route.path[i+1],link=tradeNeighbors.get(marketId(from))?.find(x=>x.to===marketId(to))?.link;return link&&{from,to,network:link.network}});
+ const legs=Array.isArray(route.legs)?route.legs:route.path.slice(0,-1).map((from,i)=>{const to=route.path[i+1],link=neighborsFor(s).get(marketId(from))?.find(x=>x.to===marketId(to))?.link;return link&&{from,to,network:link.network}});
  if(legs.length!==route.path.length-1)return false;
  return legs.every((leg,i)=>leg?.from===route.path[i]&&leg.to===route.path[i+1]&&marketCarrierLegOpen(s,leg,buyer));
 }
 export function marketCarrierLegOpen(s,leg,buyer){
- if(!leg||!tradeNeighbors.get(marketId(leg.from))?.some(x=>x.to===marketId(leg.to)&&x.link.network===leg.network))return false;
+ if(!leg||!neighborsFor(s).get(marketId(leg.from))?.some(x=>x.to===marketId(leg.to)&&x.link.network===leg.network))return false;
  return [leg.from,leg.to].every(id=>{const place=node(s,id),owner=place?.owner;return place&&permitted(s,owner,buyer,buyer,leg.network)&&!atWar(s,owner,buyer)});
 }
 
@@ -247,7 +257,7 @@ export function quoteTrade(s,{seller,buyer,origin,destination,commodity,quantity
  const privilegeDiscount=carrier&&activeMerchantPrivilege(s,carrier,buyer)?markets.merchantPrivileges[carrier].transportDiscount:0;
  const discount=Math.max(privilegeDiscount,experience?Math.min(.15,.05*experience):0);
  const transport=Math.max(1,Math.ceil(Math.ceil(route.cost*quantity/5)*(1-discount)));
- const customs=[...new Set(route.path.slice(1,-1).map(id=>node(s,id)?.owner).filter(owner=>owner&&owner!==seller&&owner!==buyer))];
+ const customs=[...new Set(route.path.slice(1,-1).map(id=>!encounter&&region(s,id)?reportedControl(s,buyer,id)?.owner??openingOwner.get(id):node(s,id)?.owner).filter(owner=>owner&&owner!==seller&&owner!==buyer))];
  const tariffs=customs.map(owner=>({owner,amount:Math.ceil(price*clamp(markets.tariffs[owner]??.05,0,.3))}));
  const total=price+transport+tariffs.reduce((sum,t)=>sum+t.amount,0);
  if(s.factions[buyer].treasury<total)return {ok:false,reason:'treasury'};

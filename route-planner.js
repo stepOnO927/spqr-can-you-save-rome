@@ -172,14 +172,14 @@ export function expeditionBrief(state,armyId,route,budget=null,firstDelay=null){
  const marchLegs=(route.legs||[]).map((leg,index)=>{
   const month=(state.month-1+elapsed)%12+1;
   const source=own(leg.from),target=state.regions.find(r=>r.id===leg.to);
-  const estimate=estimateMarchEdge({month},army,leg.from,leg.to,{
+  // The unit's own dated supply report can delay departure. Never look up
+  // unreported stocks in future hosts to guess their delays.
+  const delay=index===0?(firstDelay??departureDelay(state,army,{forecast:true})):0;
+  const estimate=estimateMarchEdge({month},army,leg.from,leg.to,{delay,
    roadBonus:source?buildingModifiers(source).march||0:0,doctrine:budget.doctrine,
    formation:formationMarchDelta(state,army,leg,target?.terrain)
   });
   const geography=marchEdge(leg.from,leg.to);
-  // The unit's own dated supply report can delay departure. Never look up
-  // unreported stocks in future hosts to guess their delays.
-  const delay=index===0?(firstDelay??departureDelay(state,army,{forecast:true})):0;
   const months=(estimate?.months??leg.months)+delay;
   elapsed+=months;
   const food=estimate?.food?estimate.food+Math.ceil(army.men/1000*MARCH_CONFIG.provisionPerThousand*delay):null;
@@ -193,7 +193,7 @@ export function expeditionBrief(state,armyId,route,budget=null,firstDelay=null){
     risk.push({theater:leg.to,kind:'expiring',arrivalMonth:atArrival.month,arrivalYear:atArrival.year});
    }
   }
-  return {theater:leg.to,months,food,km:estimate?.km??null,weather:estimate?.season?.warning||null,blocked:estimate?.blocked||null,
+  return {theater:leg.to,months,food,winterWait:estimate?.winterWait||0,km:estimate?.km??null,weather:estimate?.season?.warning||null,blocked:estimate?.blocked||null,
    road:geography?.road||null,river:geography?.river||null,bridge:!!geography?.bridge,riverCorridor:!!geography?.riverCorridor,pass:geography?.pass||null,sea:!!geography?.sea};
  });
  const carryingCapacity=Math.ceil(army.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);

@@ -2,7 +2,12 @@
 // Each group is a separate cluster of approximate modern place proxies.
 // The 0.25 degree cartographic margin has no historical or statistical meaning.
 const han='https://zh.wikisource.org/wiki/漢書/卷028';
+import {SOUTHERN_COURTS} from './southern-route.js';
 const entries=[
+ ...SOUTHERN_COURTS.map(({seat,city,point})=>[seat,'Hanshu 96A · Southern Route',
+  'https://zh.wikisource.org/wiki/漢書/卷096上',
+  city[0]+' vicinity, approximate campaign anchor only',city[1]+'附近，仅为近似战役锚点',
+  [[[city[0],...point]]]]),
  ['illyricum','Caesar, Bellum civile III.9 · Dzino ch. 5',
  'https://www.cambridge.org/core/books/abs/illyricum-in-roman-politics-229-bcad-68/construction-of-illyricum-caesar-in-illyricum-and-the-civil-wars-5944-bc/8C06B68D9FE789689625316A7B7A4E5B',
  'Salona and Issa, coastal operations only','萨洛纳与伊萨岛，仅示沿海战事',

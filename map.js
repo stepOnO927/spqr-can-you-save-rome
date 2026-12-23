@@ -74,7 +74,7 @@ export function drawMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable=
  const [px,py]=mapPoint('picenum');
  const picenumMarker=`<g data-map-group="picenum" class="evidence-command ${selectedRegion==='picenum'?'selected':''}" transform="translate(${px} ${py})" role="button" tabindex="0" aria-label="${lang==='zh'?'选择皮凯努姆战区，边界未绘制':'Select Picenum theater, boundary unmapped'}"><circle r="9"/><circle r="5"/><title>${lang==='zh'?'皮凯努姆：点击选择；战区边界仅为游戏近似':'Picenum: click to select; theater boundary is a game approximation'}</title></g>`;
  const relief=reliefInk(s.month);
- const front=s.player==='han'?westernHan(s,project,mapPoint,lang,mode,selectedRegion,reachable):'';
+ const front=s.player==='han'||s.eurasia?westernHan(s,project,mapPoint,lang,mode,selectedRegion,reachable):'';
  const moves=s.armies.filter(a=>a.move&&a.owner===s.player).map(a=>{const [x,y]=mapPoint(a.region),[u,v]=mapPoint(a.move.to);const done=Math.max(0,Math.min(1,a.move.progress??0));
  const tx=x+(u-x)*done,ty=y+(v-y)*done;
  return `<g pointer-events="none"><path d="M${x} ${y} L${u} ${v}" class="march-arrow" marker-end="url(#arrow)"/><path d="M${x} ${y}L${tx} ${ty}" class="marched"/><circle cx="${tx}" cy="${ty}" r="5" fill="#ffe49a" stroke="#342b20" stroke-width="2"/></g>`}).join('');

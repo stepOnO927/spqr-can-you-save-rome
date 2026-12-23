@@ -31,9 +31,10 @@ const audit = {
     physicalLand:{
       scope:'Natural Earth 1:110m land within inspection windows. Excludes water, partitions overlapping outlines once. These are diagnostic windows, not an intended playable frontier.',
       western:auditLandWindows(opening.regions,historical,contextAreas,land,windows),
+      eurasia:auditLandWindows(newGame('caesar',{eurasia:true,seed:13}).regions,historical,contextAreas,land,windows),
       han:auditLandWindows(newGame('han').regions,historical,contextAreas,land,windows)
     },
-    networkScope:'Two independent military networks. Diplomatic contact is not a marching edge.',
+    networkScope:'Eurasia connects both networks through the Southern Route. Classic scenarios exclude the connecting courts. Access and winter closures are evaluated during play.',
     neutralCourtsBeforeRandomGeneration:neutralCourts.map(e=>e.id),
     neutralCourtCount:neutralCourts.length,
     frontierZoneCandidates:WILDERNESS_SITES.length,

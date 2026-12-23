@@ -1,3 +1,5 @@
+import {SOUTHERN_COURTS,SOUTHERN_ROAD} from './southern-route.js';
+
 export const REGIONS = [
   {id:'gaul',name:['Further Gaul','远高卢'],x:282,y:145,terrain:'forest',food:4,tax:3,supply:10,loyalty:75,owner:'caesar',fort:0,city:'Alesia'},
   {id:'narbo',name:['Narbonensis','纳博讷高卢'],x:407,y:251,terrain:'hills',food:4,tax:4,supply:10,loyalty:78,owner:'caesar',fort:0,city:'Narbo'},
@@ -35,11 +37,13 @@ export const REGIONS = [
   {id:'hanShu',name:['Shu basin','蜀地盆地'],x:1390,y:405,terrain:'hills',food:11,tax:7,supply:18,loyalty:76,owner:'han',fort:1,city:'Chengdu'},
   {id:'hanHexi',name:['Hexi corridor','河西走廊'],x:1330,y:300,terrain:'desert',food:4,tax:3,supply:12,loyalty:70,owner:'han',fort:2,city:'Dunhuang'},
   // An independent oasis realm under Han influence, not a Han province.
+  ...SOUTHERN_COURTS.map(c=>({id:c.seat,name:c.city,x:Math.round((c.point[0]+12)*1200/62),y:Math.round((55-c.point[1])*650/31),terrain:c.terrain,food:c.food,tax:c.tax,supply:c.supply,loyalty:70,owner:c.id,fort:0,city:c.city[0],eurasia:true})),
   {id:'shanshanOasis',name:['Shanshan oasis realm','鄯善绿洲王国'],x:1260,y:310,terrain:'desert',food:2,tax:2,supply:5,loyalty:68,owner:'shanshan',fort:1,city:'Shanshan oasis'}
 ];
 
 // Sea routes require transport and take longer. All others represent adjoining land theaters.
 export const ROUTES = [
+  ...SOUTHERN_ROAD.slice(1).map((to,i)=>[SOUTHERN_ROAD[i],to,[1,4,5].includes(i)?'frontier':'land']),
   ['gaul','narbo'],['narbo','cisalpine'],['narbo','hispaniaN'],['hispaniaN','hispaniaS'],
   ['cisalpine','italiaN'],['italiaN','roma'],['italiaN','picenum'],['picenum','roma'],['roma','italiaS'],['italiaS','illyricum','sea'],
   ['illyricum','epirus'],['epirus','achaia'],['anatolia','syria'],['syria','egypt'],['egypt','egyptUpper'],['parthia','media'],
@@ -64,6 +68,7 @@ export const FACTIONS = {
   galatia:{name:['Deiotarus’ Galatian realm','代奥塔鲁斯的加拉太领地'],short:['Galatia','加拉太'],color:'#7c8760',ruler:['Deiotarus','代奥塔鲁斯']},
   bosporus:{name:['Bosporan Kingdom','博斯普鲁斯王国'],short:['Bosporus','博斯普鲁斯'],color:'#8b7270',ruler:['Pharnaces II','法尔纳刻斯二世']},
   han:{name:['Western Han Empire','西汉帝国'],short:['Han','汉'],color:'#8c6444',ruler:['Emperor Xuan (Liu Xun)','汉宣帝（刘询）']},
+  ...Object.fromEntries(SOUTHERN_COURTS.map(c=>[c.id,{name:c.name,short:c.name,color:c.color,ruler:['Local ruler','当地统治者']}])),
   shanshan:{name:['Shanshan oasis kingdom','鄯善绿洲王国'],short:['Shanshan','鄯善'],color:'#8a8060',ruler:['Unnamed local ruler','未具名当地君主']},
   rebels:{name:['Provincial rebels','行省叛军'],short:['Rebels','叛军'],color:'#8a7365',ruler:['Local leaders','地方首领']}
 };
@@ -79,6 +84,7 @@ export const INITIAL_ARMIES = [
   {id:'hanCapitalGuard',name:['Capital Guard','京师卫军'],owner:'han',region:'hanGuanzhong',men:8500,morale:78,skill:3,experience:2,commander:['Capital Commandant','京师都尉']},
   {id:'hanHexiGarrison',name:['Hexi Garrison','河西戍军'],owner:'han',region:'hanHexi',men:6800,morale:73,skill:3,experience:2,commander:['Frontier Commandant','边郡都尉']},
   {id:'hanEasternReserve',name:['Eastern Reserve','东部预备军'],owner:'han',region:'hanHenan',men:6200,morale:71,skill:2,experience:1,commander:['Regional Commandant','郡都尉']},
+  ...SOUTHERN_COURTS.map(c=>({id:c.id+'Guard',owner:c.id,region:c.seat,name:[c.city[0]+' guard',c.city[1]+'守军'],men:c.guard,morale:64,skill:2,experience:1,commander:['Local officer','当地军官'],eurasia:true})),
   {id:'shanshanGuard',name:['Oasis guard','绿洲卫队'],owner:'shanshan',region:'shanshanOasis',men:2500,morale:66,skill:2,experience:1,commander:['Oasis commandant','绿洲都尉']}
 ];
 

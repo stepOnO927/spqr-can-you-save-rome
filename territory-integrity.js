@@ -2,11 +2,12 @@ import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 
 const eastern=new Set(REGIONS.filter(r=>['han','shanshan'].includes(r.owner)).map(r=>r.id));
 const mainIds=new Set(REGIONS.map(r=>r.id));
+const corridor=new Set(REGIONS.filter(r=>r.eurasia).map(r=>r.id));
 export function validTheaterLabel(r){
  return Array.isArray(r?.name)&&[0,1].every(i=>typeof r.name[i]==='string'&&r.name[i].trim().length);
 }
 
-// West and Han have separate military road networks. Embassies between
+// Classic campaigns retain separate military networks. Embassies between
 // worlds are not army paths. This check ignores temporary border closures.
 export function militaryNetwork(regions,routes){
  const nodes=new Map(regions.map(r=>[r.id,new Set()])),duplicates=[],broken=[];
@@ -32,8 +33,9 @@ export function militaryNetwork(regions,routes){
 export function campaignTerritoryIssues(s){
  const issues=[],report=(code,path,id)=>issues.push({code,path,detail:String(id)});
  const ids=new Set(s.regions.map(r=>r?.id));
- const hasEast=!!s.factions.han||s.player==='han'||[...ids].some(id=>eastern.has(id));
- for(const id of mainIds)if((hasEast||!eastern.has(id))&&!ids.has(id))report('missing-theater','regions',id);
+ const linked=!!s.eurasia||[...ids].some(id=>corridor.has(id));
+ const hasEast=linked||!!s.factions.han||s.player==='han'||[...ids].some(id=>eastern.has(id));
+ for(const id of mainIds)if((linked||!corridor.has(id))&&(hasEast||!eastern.has(id))&&!ids.has(id))report('missing-theater','regions',id);
  for(const [i,r] of s.regions.entries()){
   if(!r)continue;
   if(!mainIds.has(r.id))report('unknown-theater','regions['+i+']',r.id);

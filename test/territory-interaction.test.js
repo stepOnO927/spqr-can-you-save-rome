@@ -25,7 +25,7 @@ test('all historical and schematic polygons resolve to the campaign registry wit
  const g=measureCoverage(REGIONS,historical,contextAreas);
  for(const key of ['invalidGeometry','duplicateFeatureIds','unassigned','missingHandlers','territoriesMissingHitTarget','noDistinctSample'])assert.deepEqual(g[key],[],key);
  assert.deepEqual(g.nonPlayable,['roman-extent']);
- assert.equal(Object.keys(g.sampleLocations).length,22);
+ assert.equal(Object.keys(g.sampleLocations).length,27);
  assert.equal(g.percentOfAllIntendedLand,null);
  assert.ok(g.interactiveOutlineUnionKm2>0);
 });
@@ -62,9 +62,12 @@ test('campaign inspector distinguishes missing routes and damaged saved theater 
  assert.ok(issues.some(i=>i.code==='disconnected-theater'&&i.detail==='shanshanOasis'));
 });
 
-test('separate Han and western military networks are intentional, isolated theaters and duplicated roads are not',()=>{
+test('Southern Route connects the full scenario while classic campaigns retain their original networks',()=>{
  const valid=militaryNetwork(REGIONS,ROUTES);
- assert.deepEqual(valid.components.map(x=>x.length).sort((a,b)=>a-b),[5,28]);
+ assert.deepEqual(valid.components.map(x=>x.length),[38]);
+ const classic=newGame('han').regions,active=new Set(classic.map(r=>r.id));
+ const classicGraph=militaryNetwork(classic,ROUTES.filter(([a,b])=>active.has(a)&&active.has(b)));
+ assert.deepEqual(classicGraph.components.map(x=>x.length).sort((a,b)=>a-b),[5,28]);
  assert.deepEqual(valid.disconnected,[]);
  const broken=militaryNetwork(REGIONS,[...ROUTES.filter(edge=>!edge.includes('bosporus')),['narbo','gaul'],['gaul','absent']]);
  assert.deepEqual(broken.disconnected,['bosporus']);
