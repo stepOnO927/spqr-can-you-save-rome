@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:2,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
+export const balance={veteran:2.01,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -274,7 +274,7 @@ export function power(s,u,r){
  const quality=(u.organization??85)/500+.83;
  const defending=u.region===r.id;
  const veteran=u.owner==='caesar'&&u.experience>=2?(defending?balance.defence:balance.veteran):1;
- const alert=defending&&s.armies.some(b=>b!==u&&b.owner===u.owner&&b.region===u.region&&!b.move&&!b.siege&&b.men>=1600);
+ const alert=defending&&s.armies.some(b=>b!==u&&b.owner===u.owner&&b.region===u.region&&!b.move&&!b.siege&&!b.reorg&&b.men>=1600&&b.morale>=50&&(b.organization??85)>=60);
  const prepared=alert&&r.owner===u.owner&&u.morale>=50?balance.screen:1;
  const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
  const width=['hills','forest'].includes(r.terrain)?6000:12000;
@@ -711,6 +711,27 @@ export function consign(s,owner,where){
  g.packedFromRations=(g.packedFromRations||0)+batches;
  f.treasury+=proceeds;r.lastAuction=time(s);
  return true;
+}
+// Consume a single local lot before starvation. The treasury must still
+// cover normal reinforcement. Never reserve stock during a forecast.
+export function relief(s,id,food,gold,commit=false){
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate')||food>=0||gold<=16)return null;
+ const markets=s.markets?.regions;
+ const sites=s.regions.filter(r=>r.owner===id&&r.loyalty>=35&&
+  s.armies.some(a=>a.owner===id&&a.region===r.id&&a.men>0&&!a.move&&!a.siege)&&
+  !s.armies.some(a=>a.siege?.region===r.id));
+ let best=null;
+ for(const r of sites){
+  const g=markets?.[r.id]?.goods?.grain;
+  if(!g||!(g.stock>=1)||!(g.price>0)||!Number.isFinite(g.price))continue;
+  const cost=Math.ceil(g.price);
+  if(cost<=gold-16&&(!best||cost<best.cost))best={cost,where:r.id};
+ }
+ if(commit&&best){
+  const g=markets[best.where].goods.grain;
+  g.stock--;g.consumed=(g.consumed||0)+1;
+ }
+ return best;
 }
 export function payArrears(s,id,log){
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return;
