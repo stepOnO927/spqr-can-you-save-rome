@@ -483,6 +483,24 @@ export function recruitEquipmentStock(s,regionId,owner=s.player){
  return initializeMarkets(s).regions[regionId]?.goods?.weapons?.stock??0;
 }
 
+export function levyForecast(s,regionId,owner=s.player){
+ const r=region(s,regionId),f=s.factions[owner];
+ if(!f||r?.owner!==owner)return {reason:'control'};
+ if(f.treasury<24)return {reason:'gold'};
+ if(f.food<6)return {reason:'food'};
+ if(f.manpower<3000)return {reason:'manpower'};
+ if(!(s.markets?.regions?.[regionId]?.goods?.weapons?.stock>=1))return {reason:'weapons'};
+ // Same ledger and loyalty loss as recruit(). No live orders or random
+ // calls in this forecast. Keep the projection local to the current station.
+ const province={...r,loyalty:Math.max(0,r.loyalty-3)};
+ const unit={owner,id:'levy'+s.nextArmy,region:regionId,musterRegion:regionId,men:3000,experience:0,skill:1,morale:58};
+ const after={...f,treasury:f.treasury-24,food:f.food-6,manpower:f.manpower-3000};
+ const model={...s,regions:s.regions.map(x=>x===r?province:x),armies:[...s.armies,unit],factions:{...s.factions,[owner]:after}};
+ if(imperiumOn(model)&&front.civil(model,'caesar','senate'))front.ledger(model);
+ const delta=forecastEconomy(model,owner);
+ return {gold:after.treasury+delta.treasury,food:after.food+delta.food};
+}
+
 export function recruit(s,regionId,owner=s.player){
   const r=region(s,regionId),f=s.factions[owner];
   if(!r||r.owner!==owner||f.treasury<24||f.manpower<3000||f.food<6)return false;
@@ -1237,7 +1255,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(rival!=='caesar')return;
     const count=s.regions.filter(r=>reportedControl(s,owner,r.id)?.owner===rival).length;
     return {owner:rival,estimate:estimatedStrength(s,owner,rival)/Math.max(1,count)};
-   },(id,to)=>previewMarch(s,id,to));
+   },(id,to,options)=>previewMarch(s,id,to,options));
    front.theatreOrders(s,owner,fieldCommand,unavailable);
    front.remobilize(s,owner,recruit,k=>reserved.has(k));
   }

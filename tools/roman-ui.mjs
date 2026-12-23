@@ -48,18 +48,23 @@ async function service(order){
  await click('.front-service details[data-levies] > summary');
  front=await page.locator('[data-reported]').evaluateAll(nodes=>nodes.map(b=>b.dataset.reported));
  home=await page.locator('[data-cmd^="levy-"]').evaluateAll(nodes=>nodes.map(b=>b.dataset.cmd.slice(5)));
- if(month>0&&month%6===0&&await page.locator('.front-service select option').count()<5){
-  const towns=home.filter(k=>roads.some(r=>r.includes(k)&&r.some(t=>front.includes(t))));
+ const budget=async()=>el('[data-cash]').evaluate(p=>[Number(p.dataset.cash),Number(p.dataset.granary)]);
+ const [cash,food]=await budget();
+ if(cash<12&&food>=18&&await exists('[data-cmd=bonds]')){await click('[data-cmd=bonds]');entry('bonds',await el('.front-service [role=status]').innerText())}
+ if(food<22&&cash>=12&&await exists('[data-cmd=grain]')){await click('[data-cmd=grain]');entry('buy grain',await el('.front-service [role=status]').innerText())}
+ if((month>0&&month%6===0||month===0&&[1,2].includes(n))&&await page.locator('.front-service select option').count()<5){
+  const ready=await page.locator('[data-after-gold]:enabled').evaluateAll(nodes=>nodes.filter(b=>Number(b.dataset.afterGold)>=16&&Number(b.dataset.afterFood)>=22).map(b=>b.dataset.cmd.slice(5)));
+  const towns=ready.filter(k=>roads.some(r=>r.includes(k)&&r.some(t=>front.includes(t))));
   if(towns.length){
-   const town=towns[Math.floor(month/6)%towns.length];
+   const town=towns.find(k=>k===(month===0?'cisalpine':'roma'))||towns[Math.floor(month/6)%towns.length];
    await click('[data-cmd=levy-'+town+']');entry('levy',town,await el('.front-service [role=status]').innerText());
   }
  }
- if(month>0&&await exists('[data-cmd=sell]')&&month%6===0){
+ if(month>0&&food>=60&&cash<30&&await exists('[data-cmd=sell]')&&month%6===0){
   await click('[data-cmd=sell]');entry('grain auction',await el('.front-service [role=status]').innerText());
  }
  if(await exists('[data-cmd=petition]')){await click('[data-cmd=petition]');entry('petition',await el('.front-service [role=status]').innerText())}
- if(await exists('[data-cmd=yes]'))await click('[data-cmd=yes]');
+ if(await exists('[data-cmd=yes]'))await click(cash>=18&&food>=18?'[data-cmd=yes]':'[data-cmd=no]');
  if(await exists('[data-cmd='+order+']')){
   await click('[data-cmd='+order+']');
   const result=await el('.front-service [role=status]').innerText();entry(order,result);
@@ -88,7 +93,7 @@ async function march(){
   if(target){
    // Each added unit changes capacity, sea costs and shared destinations.
    // Undo only the selection that makes this order unavailable.
-   if(month>=8){
+   if(month>=8&&!home.includes('roma')){
     const column=page.locator('[data-column]:enabled');
     const units=await column.evaluateAll(nodes=>nodes.map(b=>b.dataset.column));
     for(const extra of units){
@@ -100,7 +105,7 @@ async function march(){
     }
    }
    await el('#march-destination').selectOption(target);
-   if(await exists('[data-vote-risk]')&&!['roma','italiaN','italiaS','picenum'].includes(target)&&n!==4){
+   if(await exists('[data-vote-risk]')&&(!['roma','italiaN','italiaS','picenum'].includes(target)||home.includes(target))&&n!==4){
     entry('hold',id,target,await el('[data-vote-risk]').innerText());
     await click('#cancel-march');await click('[data-tab=military]');continue;
    }

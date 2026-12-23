@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:2.01,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
+export const balance={veteran:2,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -309,6 +309,7 @@ export function strategy(s,owner,targets,owned){
 // while there is a separate reserve. Existing approved plans keep their units.
 export function localCommand(s,a){
  if(!s.front||!civil(s,'caesar','senate'))return false;
+ if(westWing(s,a)&&s.factions.senate.food>=18&&s.armies.some(b=>westWing(s,b)&&b.region!==a.region))return true;
  if(a.owner==='senate'&&!['hard','expert'].includes(s.difficulty)&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
   return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
  if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&a.men>=1800&&
@@ -325,7 +326,8 @@ export function backtrack(s,a,to){
  // Never strand a retreat, cut a relief column off or prevent recapture.
  return here?.owner===a.owner&&end?.owner===a.owner&&a.morale>=50&&
   !s.armies.some(b=>b.owner===a.owner&&b.region===to&&b.men>0&&b.morale<50)&&
-  !s.regions.some(r=>r.id===to&&r.administrativeStatus==='occupied');
+  !(end.administrativeStatus==='occupied'&&end.loyalty<35)&&
+  !s.armies.some(b=>b.siege?.region===to);
 }
 export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(!plan)return false;
@@ -654,8 +656,15 @@ export function envelop(s,owner,issue,blocked,scout,preview){
   if(!left?.ok||!left.hostile)continue;
   for(const west of wings.filter(a=>a.region==='hispaniaN')){
    const right=preview(west.id,'narbo');
-   if(!right?.ok||!right.hostile||left.months!==right.months||east.men+west.men<report.estimate*1.2)continue;
-   for(const a of [east,west])if(issue(s,a.id,'attack','narbo',owner).ok&&a.move)a.move.tactic='line';
+   if(!right?.ok||!right.hostile||east.men+west.men<report.estimate*1.2)continue;
+   let rush=null;
+   if(left.months!==right.months){
+    rush=left.months>right.months?east:west;
+    if((rush.fatigue||0)>35||rush.morale<65)continue;
+    const quick=preview(rush.id,'narbo',{pace:'forced'});
+    if(!quick?.ok||!quick.hostile||quick.months!==Math.min(left.months,right.months))continue;
+   }
+   for(const a of [east,west])if(issue(s,a.id,a===rush?'forced':'attack','narbo',owner).ok&&a.move)a.move.tactic='line';
    return;
   }
  }
@@ -742,6 +751,16 @@ export function remobilize(s,id,recruit,blocked){
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return false;
  const f=s.factions[id],corps=s.armies.filter(a=>a.owner===id&&a.men>0);
  const owned=s.regions.filter(r=>r.owner===id);
+ // Two exhausted cadres do not constitute a full-strength field army.
+ // A threatened home district may mobilize a citizen watch from its own
+ // equipment and treasury, subject to the same district and hiring rules.
+ const home=owned.find(r=>r.id===(id==='caesar'?'cisalpine':'roma'));
+ if(home&&home.loyalty>=55&&!blocked(home.id)&&corps.length&&corps.reduce((n,a)=>n+a.men,0)<7200&&
+    f.food>=25&&f.treasury>=42&&f.manpower>=3000&&time(s)-(s.front.mobilized?.[id]??-Infinity)>=6&&
+    !s.armies.some(a=>a.siege?.region===home.id||a.owner===id&&a.musterRegion===home.id&&a.men>0)&&
+    recruit(s,home.id,id)){
+  (s.front.mobilized??={})[id]=time(s);return true;
+ }
  if(corps.length&&(s.month%3!==0||!allowRecruit(s,id,owned)||f.treasury<35||f.food<18))return false;
  const capitalReserve=owned.some(r=>r.id==='roma')&&owned.length>=4&&corps.filter(a=>italy.has(a.region)&&!a.move).length<2;
  if(corps.length>=Math.max(capitalReserve?3:0,Math.ceil(owned.length/3))||f.treasury<24||f.manpower<3000)return false;

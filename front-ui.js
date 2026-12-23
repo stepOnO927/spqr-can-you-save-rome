@@ -1,6 +1,6 @@
 import {convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
-import {recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
+import {levyForecast,recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
 let showSupply=false;
 export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports,legacy,known}){
@@ -49,6 +49,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    dictator:['任命独裁官','Dictatorship','✧'],end:['战局落定','Campaign outcome','◆']
   };
   function draw(note=''){
+   const w=s.front;
    troops=s.armies.filter(a=>a.owner===id&&a.men>0);
    const budget=accounts(s,id,places),vote=convention(s,id);
    const a=troops.find(t=>t.id===unit)||troops[0],f=s.factions[id],k=a?.id;
@@ -61,7 +62,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    box.innerHTML=`
     <button style="float:right" data-close>× ${say('关闭','Close')}</button>
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
-    <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
+    <p data-cash="${f.treasury}" data-granary="${f.food}">${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
     ${places.filter(r=>w?.pressure?.[r.id]).map(r=>'<p style="color:#ffc17d">'+name(r.id)+' · '+say('倒戈风险，动摇月数 ','Defection risk, months under pressure ')+w.pressure[r.id]+say('。持续4个月且忠诚低于55时可能开城。援军在途可暂缓开城，驻军可解除。','. At 4 months and loyalty below 55 the gates can open. Relief en route postpones surrender. Garrison to clear.')+'</p>').join('')}
     ${chamber?.ratified?'<strong>'+say('大会授予统帅权 · ','Assembly mandate · ')+(chamber.ratified==='caesar'?say('凯撒','Caesar'):say('元老院','Senate'))+'</strong>':''}
     ${vote.active?`<section style="border-left:3px solid #d9a745;padding:5px 12px;margin:8px 0;background:#111e20">
@@ -85,7 +86,13 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     <details data-levies><summary>${say('征召与战区情报','Levies and reports')}</summary>
     <p>${say('征召三千人 · 金24 粮6 兵器1 忠诚−3','Raise 3000 · 24 gold 6 food 1 weapons −3 loyalty')}</p>
     <p>${say('忠诚达40且未被占领或围困的本乡可供3000人轮值。出征恢复全额开支。若预计缺粮，未受围的驻军每月可紧急购买一批本地现粮，保留至少8金。家乡失陷后在忠诚达55的未占领友城休整两月可改籍。','Before starvation, an unbesieged station buys one local grain lot if 8 gold will remain. Displaced levies register after two months at a friendly, unoccupied station with 55 loyalty. Up to 3,000 recruits can serve locally in their unoccupied home district at 40 loyalty. March or siege restores full upkeep.')}</p>
-    ${places.map(r=>cmd('levy-'+esc(r.id),name(r.id))).join('')}
+    <p>${say('下月预计余额 · 按原地驻防，不含战损与事件','Next month · if stationed here, before battles and events')}</p>
+    ${places.map(r=>{
+      const q=levyForecast(s,r.id),short={gold:say('缺金','Need gold'),food:say('缺粮','Need food'),manpower:say('缺兵源','Need reserves'),weapons:say('缺兵器','Need weapons')};
+      const risk=q.gold<0||q.food<0;
+      const detail=q.reason?short[q.reason]||'—':(risk?'⚠ ':'')+say('金 ','Gold ')+q.gold+say(' 粮 ',' Food ')+q.food;
+      return '<button style="margin:3px;padding:6px 9px;white-space:normal" data-cmd="levy-'+esc(r.id)+'" '+(q.reason?'disabled':'data-after-gold="'+q.gold+'" data-after-food="'+q.food+'"')+'>'+name(r.id)+'<br>'+detail+'</button>';
+    }).join('')}
     <p>${say('敌方控制报告，可能已过时','Reported enemy control, possibly outdated')}</p>
     ${s.regions.filter(r=>known(r.id)===(id==='caesar'?'senate':'caesar')&&r.owner!==id).map(r=>'<span data-reported="'+esc(r.id)+'">'+name(r.id)+'</span>').join(' · ')}</details>
     <div role="status" style="color:#ffd58e">${note}</div>

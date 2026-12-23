@@ -46,7 +46,7 @@ function run(i){
    const beforeEvents=s.front?.politics?.[player]?.next,returned=s.front?.returned||0;
    const before=s.battles?.[0]?.id,delegates=s.front?.chamber?.[player]||0;
    tick(s,{autoplayPlayer:true});r.months=t;
-   if(process.env.TRACE&&i===0&&t<60)console.log('FRONT',t,sides.map(id=>[id,s.factions[id].treasury,s.factions[id].food,s.regions.filter(r=>r.owner===id).length].join('/')).join(' '),s.armies.filter(a=>sides.includes(a.owner)).map(a=>[a.id,a.region,a.men,a.morale,a.move?.to||a.order?.kind||'idle'].join('/')).join(' '));
+   if((process.env.TRACE&&i===0&&t<60)||(group==='reverse'&&i<=1&&t<=24))console.log(group==='reverse'?'RETREAT'+i:'FRONT',t,sides.map(id=>[id,s.factions[id].treasury,s.factions[id].food,s.regions.filter(r=>r.owner===id).length].join('/')).join(' '),s.armies.filter(a=>sides.includes(a.owner)).map(a=>[a.id,a.region,a.men,a.morale,a.move?.to||a.order?.kind||'idle'].join('/')).join(' '));
    const owner=s.regions.find(p=>p.id==='roma').owner;
    if(prior!==owner){r.capital++;prior=owner}
    let active=false;

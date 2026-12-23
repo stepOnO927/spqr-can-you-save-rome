@@ -262,3 +262,20 @@ test("A battered northern column pays for morale before adding fresh manpower",(
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);a.men=2400;a.morale=40;let calls=[];const go=()=>theatreOrders(s,a.owner,(_,id,k)=>{calls.push(k);return {ok:true}},()=>false);go();check(calls.join()==='rally'&&a.morale===40);a.morale=60;s.month++;go();check(calls[1]==='reinforce');f.treasury=4;go();check(calls.length===2)
 });
+
+test("An organized wing can pay for a forced march to match the other flank",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.difficulty='expert';b.region='cisalpine';s.regions[0].owner='senate';s.regions.push({id:'hispaniaN',owner:'senate'});const west={...b,region:'hispaniaN',id:'west'};s.armies.push(west);
+const orders=[];const go=()=>envelop(s,'senate',(_,id,k)=>{orders.push(k);return {ok:true}},()=>false,()=>({owner:'caesar',estimate:9500}),(id,t,o)=>({ok:true,hostile:true,months:id==='west'&&!o?2:1}));west.fatigue=60;go();check(!orders.length);west.fatigue=10;check(localCommand(s,west));go();check(orders.join()==='attack,forced')
+});
+
+test("Do not bounce between settled occupations unless the garrison is threatened",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);const target=s.regions[1];target.owner=a.owner;target.administrativeStatus='occupied';a.journeyHistory=[{kind:'departure',from:target.id,to:a.region,year:s.year,month:s.month}];check(backtrack(s,a,target.id));target.loyalty=28;check(!backtrack(s,a,target.id));target.loyalty=55;b.siege={region:target.id};check(!backtrack(s,a,target.id))
+});
+
+test("A pair of understrength cadres may pay for one home levy, without overriding joint orders",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.men=2050;s.armies.push({...a,id:'viii'});f.manpower=3400;const calls=[];const recruit=(_,id)=>{calls.push(id);return true};
+check(!remobilize(s,a.owner,recruit,()=>true));check(remobilize(s,a.owner,recruit,()=>false));check(!remobilize(s,a.owner,recruit,()=>false));check(calls.join()==='cisalpine')
+});
