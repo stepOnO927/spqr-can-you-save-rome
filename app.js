@@ -1,9 +1,11 @@
+import {mountFront} from './front-ui.js';
 import {roman,mountCouncil,history as fieldHistory,epitaph,risk} from './mandates.js';
 import {reportedArmies} from './character-system.js?v=world-main-merge-1';
 import {join as joinLiving,principal,eligible as livingCampaign} from './living.js';
 import {mountLiving} from './living-ui.js';
 import {join} from './living.js';
 import {mountEstates} from './estates-ui.js';
+import {recentSetback,convention as romanAssembly} from './front.js';
 import {hanCamera,hanSeat} from './han-front.js';
 import {titleScreen,mountCourts,serviceRecord,honours} from './forum.js?v=dusk2';
 import {fieldControls,organize,battleReview,lastBattleButton} from './field-ui.js';
@@ -293,7 +295,7 @@ function territoryLossAlert(){
  if(!losses.length)return '';
  return `<div class="territory-loss-alert" role="status"><strong>${lang==='zh'?'失地警报':'TERRITORY LOST'}</strong>${losses.map(e=>`<button type="button" data-loss-region="${esc(e.region)}">${esc(e.place?.[lang==='zh'?1:0]||e.region)} · ${esc(FACTIONS[e.current]?.short?.[lang==='zh'?1:0]||(lang==='zh'?'控制方未知':'controller unknown'))}</button>`).join('')}<small>${lang==='zh'?'点击战区查看；外国控制报告可能过时。':'Select a theater to respond; foreign control reports may be outdated.'}</small></div>`;
 }
-function victoryProgress(){if(localCampaignCity(state)){const c=state.localCampaign;return `<div class="victory-progress"><b>${lang==='zh'?'城邦自治':'CITY AUTONOMY'}</b><span>${c.survived}/24 ${lang==='zh'?'个月':'months'} · ${c.tradeCompleted} ${lang==='zh'?'次交易':'trades'}</span><small>${state.defeat?(lang==='zh'?'城邦失去自治。':'The city lost its autonomy.'):state.victory?(lang==='zh'?'自治目标达成；仍可继续。':'Autonomy secured; play may continue.'):(lang==='zh'?'守住城邦，达成真实贸易。':'Hold the city and complete a real trade.')}</small></div>`}if(!['caesar','senate'].includes(state.player))return '';if(state.defeat||state.victory||state.peacefulVictory){const review=lang==='zh'?'查看战役结局':'REVIEW CAMPAIGN';const heading=state.defeat?(lang==='zh'?'战役失败':'CAMPAIGN DEFEAT'):state.victory?(lang==='zh'?'胜利已确认':'VICTORY CONFIRMED'):(lang==='zh'?'和平和解达成':'PEACEFUL SETTLEMENT');const note=state.defeat?(lang==='zh'?'本局结束；可查看并封存战役。':'This run has ended. Review and archive the campaign.'):(lang==='zh'?'时间已在结局达成时暂停。可以封存本局，也可继续游玩。':'Time pauses when the outcome is confirmed. Archive this run or continue playing.');return `<div class="victory-progress outcome ${state.defeat?'defeat':''}" role="status"><b>${heading}</b><span>${note}</span><button id="review-outcome" type="button">${review}</button></div>`}const notice=state.world?.romanDefeatNotice?.remaining;if(notice)return `<div class="victory-progress defeat-warning"><b>${lang==='zh'?'军队覆灭警告':'NO FIELD ARMY'}</b><span>${lang==='zh'?`需在 ${notice} 个月内重建军队。`:`Raise a new army within ${notice} month(s).`}</span></div>`;const enemy=state.player==='caesar'?'senate':'caesar',territories=state.regions.filter(r=>r.owner===enemy).length,armies=state.armies.filter(a=>a.owner===enemy&&a.men>0).length,courier=state.world?.romanVictoryNotice?.remaining;return `<div class="victory-progress" aria-live="polite"><b>${lang==='zh'?'最终胜利':'FINAL VICTORY'}</b><span>${lang==='zh'?`敌方战区 ${territories} · 野战军 ${armies}`:`Enemy theaters ${territories} · field armies ${armies}`}</span><small>${state.victory?(lang==='zh'?'信使已确认胜利；可以继续战役。':'Victory confirmed; campaign may continue.'):territories||armies?(lang==='zh'?'需消灭敌方全部战区和野战军。阶段目标不等于最终胜利。':'Eliminate all enemy theaters and field armies. Milestones are not final victory.'):courier?(lang==='zh'?`信使确认尚需 ${courier} 个月。`:`Courier confirmation in ${courier} month(s).`):(lang==='zh'?'等待信使确认，约三个月。':'Await courier confirmation, about three months.')}</small></div>`}
+function victoryProgress(){if(localCampaignCity(state)){const c=state.localCampaign;return `<div class="victory-progress"><b>${lang==='zh'?'城邦自治':'CITY AUTONOMY'}</b><span>${c.survived}/24 ${lang==='zh'?'个月':'months'} · ${c.tradeCompleted} ${lang==='zh'?'次交易':'trades'}</span><small>${state.defeat?(lang==='zh'?'城邦失去自治。':'The city lost its autonomy.'):state.victory?(lang==='zh'?'自治目标达成；仍可继续。':'Autonomy secured; play may continue.'):(lang==='zh'?'守住城邦，达成真实贸易。':'Hold the city and complete a real trade.')}</small></div>`}if(!['caesar','senate'].includes(state.player))return '';if(state.defeat||state.victory||state.peacefulVictory){const review=lang==='zh'?'查看战役结局':'REVIEW CAMPAIGN';const heading=state.defeat?(lang==='zh'?'战役失败':'CAMPAIGN DEFEAT'):state.victory?(lang==='zh'?'胜利已确认':'VICTORY CONFIRMED'):(lang==='zh'?'和平和解达成':'PEACEFUL SETTLEMENT');const note=state.defeat?(lang==='zh'?'本局结束；可查看并封存战役。':'This run has ended. Review and archive the campaign.'):(lang==='zh'?'时间已在结局达成时暂停。可以封存本局，也可继续游玩。':'Time pauses when the outcome is confirmed. Archive this run or continue playing.');return `<div class="victory-progress outcome ${state.defeat?'defeat':''}" role="status"><b>${heading}</b><span>${state.front?.fieldPeace?(lang==='zh'?'前线议降获接受，双方停战。':'Field terms accepted. Both armies stand down.'):state.front?.chamber?.ratified?(lang==='zh'?'统帅权由大会表决确定，双方各自保留属地。':'The assembly settled command. Both factions retain their provinces.'):note}</span><button id="review-outcome" type="button">${review}</button></div>`}const notice=state.world?.romanDefeatNotice?.remaining;if(notice)return `<div class="victory-progress defeat-warning"><b>${lang==='zh'?'军队覆灭警告':'NO FIELD ARMY'}</b><span>${lang==='zh'?`需在 ${notice} 个月内重建军队。`:`Raise a new army within ${notice} month(s).`}</span></div>`;const enemy=state.player==='caesar'?'senate':'caesar',territories=state.regions.filter(r=>r.owner===enemy).length,armies=state.armies.filter(a=>a.owner===enemy&&a.men>0).length,courier=state.world?.romanVictoryNotice?.remaining;return `<div class="victory-progress" aria-live="polite"><b>${lang==='zh'?'最终胜利':'FINAL VICTORY'}</b><span>${lang==='zh'?`敌方战区 ${territories} · 野战军 ${armies}`:`Enemy theaters ${territories} · field armies ${armies}`}</span><small>${state.victory?(lang==='zh'?'信使已确认胜利；可以继续战役。':'Victory confirmed; campaign may continue.'):state.front&&courier?(lang==='zh'?`敌军已失去野战能力，尚有 ${courier} 个月可重建。可在军务办理换俘、救治和复员。`:`Enemy field forces broken. ${courier} months to rebuild. Open Field for recovery and prisoner exchange.`):state.front?.chamber?.candidate?(lang==='zh'?'统帅权表决在即，争夺罗马或中断意大利驻防！':'Command vote pending. Contest Rome or break the Italian garrison!'):state.front?(lang==='zh'?'击溃敌军或在军务中争取统帅权。':'Break the opposing armies or pursue command in Field.'):territories||armies?(lang==='zh'?'需消灭敌方全部战区和野战军。阶段目标不等于最终胜利。':'Eliminate all enemy theaters and field armies. Milestones are not final victory.'):courier?(lang==='zh'?`信使确认尚需 ${courier} 个月。`:`Courier confirmation in ${courier} month(s).`):(lang==='zh'?'等待信使确认，约三个月。':'Await courier confirmation, about three months.')}</small></div>`}
 function revealSeat(id){
  if(state.player!=='han'||!id)return;
  const [x,y]=mapPoint(id);
@@ -313,10 +315,10 @@ function navigateExperience(kind,id){
  render();
 }
 // Draft orders are UI state only. Revalidate the whole column before charging anyone.
-let column=[],doctrine='line',destination='',draftState;
+let column=[],doctrine='line',destination='',draftState,fieldPace='normal';
 function ready(a){return !state.defeat&&a&&a.owner===state.player&&a.men>0&&!a.move&&!a.siege&&!a.reorg}
 let openingTarget=null;
-function endDraft(){openingTarget=null;doctrine='line';ordering=false;column=[];destination='';draftState=null}
+function endDraft(){fieldPace='normal';openingTarget=null;doctrine='line';ordering=false;column=[];destination='';draftState=null}
 function beginDraft(id,to=''){
  const a=army(state,id);
  if(!ready(a))return;
@@ -337,7 +339,7 @@ function columnQuote(to){
  for(const id of column){
   const a=army(state,id);
   if(!ready(a)||a.region!==lead.region)return {reason:'unavailable'};
-  const q=previewMarch(state,id,to);
+  const q=previewMarch(state,id,to,{pace:fieldPace});
   if(!q.ok)return q;
   gold+=(q.sea?q.seaCost:0)+q.frontierCost.treasury;
   food+=q.frontierCost.food;
@@ -361,9 +363,13 @@ function marchDock(a,destinations,read=null,forecast=null){
  const men=here.reduce((v,b)=>v+(column.includes(b.id)?b.men:0),0),total=here.reduce((v,b)=>v+b.men,0);
  const q=destination&&columnQuote(destination);
  const allied=q?.ok&&ownArmies().find(b=>b.region!==a.region&&b.move?.to===destination&&!b.move.paused);
- const flank=allied&&column.some(id=>previewMarch(state,id,destination).months===allied.move.remaining);
+ const flank=allied&&column.some(id=>previewMarch(state,id,destination,{pace:fieldPace}).months===allied.move.remaining);
+ const assembly=state.front&&['caesar','senate'].includes(state.player)&&romanAssembly(state,state.player);
+ const defeats=destination&&state.battles?.length&&recentSetback(state,state.player,destination);
+ const leaving=assembly?.active&&assembly.held&&!romanAssembly(state,state.player,column).army;
  return `<section class="field-orders">
  <div><b>${esc(n(region(state,a.region).name))}</b> → <strong>${fmt(men)}</strong> · ${z?'留守':'Stay'} ${fmt(total-men)}
+ <select id="march-pace" aria-label="${z?'行军速度':'March pace'}">${['normal','forced','cautious'].map((p,i)=>`<option value="${p}" ${fieldPace===p?'selected':''}>${z?['常速','强行军','谨慎'][i]:p}</option>`).join('')}</select>
  <button id="cancel-march">${t('cancel')}</button></div>
  <div class="force-meter"><i style="width:${100*men/total}%"></i></div>
  <div class="field-row forces">${here.map(b=>`<button data-column="${esc(b.id)}" aria-pressed="${column.includes(b.id)}" ${!ready(b)||b.id===selectedArmy?'disabled':''}>${column.includes(b.id)?'✓':ready(b)?'＋':'×'} ${esc(n(b.name))} · ${fmt(b.men)}</button>`).join('')}</div>
@@ -374,6 +380,8 @@ function marchDock(a,destinations,read=null,forecast=null){
  ${q?.ok&&forecast?forecast(here.filter(b=>column.includes(b.id)),q,read,flank):''}
  ${read?`<div class="station">${z?'敌方已熟悉你的':'Enemy expects '}${read==='charge'?(z?'强攻':'a charge'):(z?'盾阵':'shields')} · ${z?'换阵或夹击可破':'Switch or flank'}</div>`:''}
  ${allied?`<div class="station">${esc(n(allied.name))} · ${allied.move.remaining}${z?'月':' mo'} · ${flank?(z?'预计夹击 +12% · 混合战术按稳步推进':'Flank +12% · mixed tactics hold line'):(z?'错峰抵达，无法夹击':'Staggered arrival · no flank')}</div>`:''}
+ ${defeats?`<strong data-setback>${z?'近半年在此进攻失利 '+defeats+' 次。可先整编，或从另一条路夹击。':defeats+' recent failed attacks here. Regroup or approach from two roads.'}</strong>`:''}
+ ${leaving?`<strong data-vote-risk>${z?'⚠ 会中断议会资格。意大利须留一支至少 1,800 人、士气 40 的驻军。':'⚠ Assembly at risk. Keep one Italian garrison of 1,800 at 40 morale.'} (${assembly.votes})</strong>`:''}
  ${! (total-men)?`<strong>${z?'⚠ 无留守部队':'⚠ No troops left behind'}</strong>`:''}
  ${here.some(b=>column.includes(b.id)&&['active','paused'].includes(b.expedition?.status))?`<strong>${z?'⚠ 将取消原远征令':'⚠ Replaces expedition orders'}</strong>`:''}</section>`;
 }
@@ -388,7 +396,7 @@ function issueColumn(){
  const to=destination,q=columnQuote(to);
  if(!q.ok)return flash(marchReason(q.reason,lang));
  for(const id of column){
-  const result=moveArmy(state,id,to);
+  const result=moveArmy(state,id,to,{pace:fieldPace});
   if(result.ok&&army(state,id)?.move)army(state,id).move.tactic=doctrine;
   if(!result.ok){endDraft();return flash(marchReason(result.reason,lang))}
  }
@@ -527,6 +535,8 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
     selectedRegion=id;selectedArmy=ownArmies().find(a=>a.region===id)?.id||null;
     revealSeat(id);panelOpen=true;render();
   });
+  if(!setupOpen&&!ordering&&!mailOpen&&['map','legacy'].includes(tab)&&roman(state))
+    mountFront(state,lang==='zh',{point:mapPoint,adjacent,known:k=>reportedControl(state,state.player,k)?.owner,pause:pauseForDialog,render,esc,selected:selectedArmy,reports:reportedArmies(state,state.player),legacy:tab==='legacy'});
   playEntrances({panelKey:tab,toastKey:toast});
 }
 
@@ -792,6 +802,7 @@ ordering=false;tab='map';panelOpen=local||chosenGuide&&innerWidth>1100;toast='';
   document.querySelectorAll('.evidence-command').forEach(el=>el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
   const regionChoice=document.querySelector('#region-choice');if(regionChoice)regionChoice.onchange=e=>chooseRegion(e.target.value);
   const administer=document.querySelector('#administer-territory');if(administer)administer.onclick=()=>{const result=startAdministration(state,selectedRegion);flash(result.ok?(lang==='zh'?'行政整顿已开始；需守军持续驻扎。':'Administration started; keep the garrison in place.'):(lang==='zh'?'暂时无法开始行政整顿。':'Administration cannot start yet.'))};
+  document.querySelector('#march-pace')?.addEventListener('change',e=>{fieldPace=e.target.value;render()});
   const marchDestination=document.querySelector('#march-destination');if(marchDestination)marchDestination.onchange=e=>{if(e.target.value)chooseRegion(e.target.value)};
   document.querySelectorAll('[data-army]').forEach(el=>el.onclick=e=>{e.stopPropagation();const reportedRegion=el.dataset.region;if(ordering&&selectedArmy){
     if(reportedRegion===army(state,selectedArmy).region&&el.classList.contains('own')&&el.dataset.army!==selectedArmy){
