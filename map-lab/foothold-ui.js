@@ -1,20 +1,23 @@
-import {footholdConnected, footholdQuote, footholdShipmentQuote, footholdShipmentRouteOpen, footholdStorageCapacity, footholdRationLoadQuote, loadArmyAtFoothold, startFoothold, stockFoothold, resupplyAtFoothold, abandonFoothold} from '../foothold.js';
+import {cargoTiming, timingLabel} from './expedition-support-map.js';
+import {footholdConnected, footholdQuote, footholdShipmentQuote, footholdSnowbound, footholdStorageCapacity, footholdRationLoadQuote, loadArmyAtFoothold, startFoothold, stockFoothold, resupplyAtFoothold, abandonFoothold} from '../foothold.js';
 import {renderLocalAdministratorPanel} from './local-administrator-ui.js';
 
 export function renderFootholdPanel({state, entity, actor, language, panel, refresh}) {
   const zh = language === 'zh', own = entity.foothold?.owner === actor ? entity.foothold : null;
   const section = document.createElement('section'); section.className = 'help-list foothold-panel';
   const title = document.createElement('strong'); title.textContent = zh ? '前进据点' : 'FORWARD FOOTHOLD'; section.append(title);
+  const snow = own && footholdSnowbound(state, entity.id, actor);
   const status = document.createElement('p'); status.textContent = own ?
-    (zh ? `等级 ${own.level} · 储粮 ${own.stockFood}/${footholdStorageCapacity(entity)} · ${footholdConnected(state, entity.id, actor) ? '补给线路畅通' : '补给线路中断'}` : `Level ${own.level} · stored food ${own.stockFood}/${footholdStorageCapacity(entity)} · ${footholdConnected(state, entity.id, actor) ? 'supply line connected' : 'supply line cut'}`) :
+    (zh ? `等级 ${own.level} · 储粮 ${own.stockFood}/${footholdStorageCapacity(entity)} · ${footholdConnected(state, entity.id, actor) ? '补给线路畅通' : snow ? '葱岭封路，三月恢复' : '补给线路中断'}` : `Level ${own.level} · stored food ${own.stockFood}/${footholdStorageCapacity(entity)} · ${footholdConnected(state, entity.id, actor) ? 'supply line connected' : snow ? 'Pamir pass closed until March' : 'supply line cut'}`) :
     (zh ? '尚未建立据点；地方通行或控制权不等于驻军基地。' : 'No foothold yet; local passage or control is not a military base.'); section.append(status);
   if (own?.project) { const progress = document.createElement('p'); progress.textContent = zh ? `建设中：等级 ${own.project.targetLevel}，还需 ${own.project.remaining} 个月。驻军或线路中断会暂停建设。` : `Building level ${own.project.targetLevel}: ${own.project.remaining} months remain. Missing garrison or connection pauses progress.`; section.append(progress); }
   for (const shipment of Array.isArray(own?.shipments) ? own.shipments : []) {
     const progress = document.createElement('p'), nodes = Array.isArray(shipment.route) ? shipment.route : [];
     const place = id => state.regions.find(region => region.id === id)?.name?.[zh ? 1 : 0] || id;
-    const route = nodes.map(place).join(' → '), open = footholdShipmentRouteOpen(state, entity.id, shipment);
+    const route = nodes.map(place).join(' → ');
+    const timing = timingLabel(cargoTiming(state, shipment, entity.id), zh);
     const current = Number.isInteger(shipment.leg) && nodes.length > 1 ? `${place(nodes[shipment.leg])} → ${place(nodes[shipment.leg + 1])}` : '';
-    progress.textContent = zh ? `运输中：${shipment.food}粮食，路线 ${route}${current ? `，当前路段 ${current}` : ''}，剩余 ${shipment.remaining} 个月${open ? '' : '；当前路段中断，货物滞留'}。` : `Shipment: ${shipment.food} food via ${route}${current ? `, current leg ${current}` : ''}, ${shipment.remaining} months remaining${open ? '' : '; current leg cut and cargo delayed'}.`;
+    progress.textContent = zh ? `运输中：${shipment.food}粮食，路线 ${route}${current ? `，当前路段 ${current}` : ''}，${timing}。` : `Shipment: ${shipment.food} food via ${route}${current ? `, current leg ${current}` : ''}, ${timing}.`;
     section.append(progress);
   }
   const quote = footholdQuote(state, entity.id, actor);
@@ -29,7 +32,8 @@ export function renderFootholdPanel({state, entity, actor, language, panel, refr
   }
   if (own?.level >= 1) {
     const shipment = [4,3,2,1].map(food => footholdShipmentQuote(state, entity.id, actor, food)).find(quote => quote.ok) || footholdShipmentQuote(state, entity.id, actor, 4), stock = document.createElement('button'); stock.id = 'foothold-stock'; stock.textContent = shipment.ok ? (zh ? `发运${shipment.food}粮食 · ${shipment.route.treasury}国库 / ${shipment.route.months}个月` : `Dispatch ${shipment.food} food · ${shipment.route.treasury} treasury / ${shipment.route.months} months`) : (zh ? '当前无法发运粮食' : 'Food shipment unavailable'); stock.disabled = !shipment.ok; stock.onclick = () => { if (stockFoothold(state, entity.id, actor, shipment.food).ok) refresh(); }; section.append(stock);
-    if (!shipment.ok) { const reason = document.createElement('p'); reason.textContent = ({route_cut: zh ? '运输线路已中断。' : 'Transport route is cut.', capacity: zh ? '仓库容量已由现有和途中货物占满。' : 'Stored and in-transit food fill the depot.', resources: zh ? '粮食或运输国库不足。' : 'Not enough food or treasury for transport.'})[shipment.reason] || ''; section.append(reason); }
+    if (shipment.route?.winterWait) stock.textContent += zh ? `（含等雪融 ${shipment.route.winterWait} 个月）` : ` (includes ${shipment.route.winterWait} months waiting for thaw)`;
+    if (!shipment.ok) { const reason = document.createElement('p'); reason.textContent = ({snow: zh ? '葱岭冬季封路，三月可再发运。' : 'Pamir pass closed until March.', expiring: zh ? '通行权或驻地协议将在送达前失效，请先续约。' : 'Renew passage or local rights to cover delivery.', route_cut: zh ? '运输线路已中断。' : 'Transport route is cut.', capacity: zh ? '仓库容量已由现有和途中货物占满。' : 'Stored and in-transit food fill the depot.', resources: zh ? '粮食或运输国库不足。' : 'Not enough food or treasury for transport.'})[shipment.reason] || ''; section.append(reason); }
     const armies = state.armies.filter(army => army.owner === actor && army.region === entity.theater && army.men > 0 && !army.move);
     if (armies.length) {
       const select = document.createElement('select'); select.setAttribute('aria-label', zh ? '据点补给军队' : 'Army to supply at foothold');

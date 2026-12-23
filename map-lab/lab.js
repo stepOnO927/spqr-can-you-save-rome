@@ -39,7 +39,7 @@ import {populationFactor,religiousTaxCost} from '../religion.js?v=world-main-mer
 import {satisfactionForOutline} from './satisfaction-map.js?v=world-main-merge-1';
 import {suzeraintyColor} from './suzerainty-map.js?v=world-main-merge-1';
 import {accessMapColor,accessMapEntries} from './access-map.js?v=world-main-merge-1';
-import {expeditionSupportMap} from './expedition-support-map.js';
+import {expeditionSupportMap,timingLabel} from './expedition-support-map.js';
 import {knownOrganizations,organizationMapColor,organizationsForOwner} from './organization-map.js?v=world-main-merge-1';
 import {leagueDossierRows,coalitionDossierRows,organizationDiplomacyRows} from './organization-dossier.js';
 import {leaveLocalLeague} from '../local-leagues.js';
@@ -370,8 +370,15 @@ function renderExpeditionSupportMapDetails(host){
    const plan=item.kind==='land_supply'?army?.landSupplyPlan:army?.seaSupplyPlan;
    if(army?.move||plan?.paused)button.textContent+=zh?' · 暂停发运':' · dispatch paused';
   }
-  if(['land_cargo','sea_cargo'].includes(item.kind)){
+  if(item.snowbound)button.textContent+=zh?' · 葱岭三月恢复通行':' · Pamir pass reopens in March';
+  if(item.kind==='shipment'){
+   button.textContent=(zh?'据点运粮':'Depot shipment')+' · '+label(item.name)+' · '+item.food+(zh?' 粮':' food');
+   if(item.current)button.textContent+=(zh?'，当前位置 ':' at ')+n(region(state,item.current)?.name);
+  }
+  if(['land_cargo','sea_cargo','shipment'].includes(item.kind)){
    button.textContent+=' → '+(n(region(state,item.destination)?.name)||item.destination);
+   if(item.timing&&!item.blockedMonths)button.textContent+=' · '+timingLabel(item.timing,zh);
+   if(item.blockedMonths&&item.kind==='shipment')button.textContent+=zh?' · 受阻':' · blocked';
    if(item.blockedMonths)button.textContent+=zh?`（${item.blockedMonths}/3 个月）`:` (${item.blockedMonths}/3 months)`;
   }
   list.append(button)

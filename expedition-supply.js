@@ -1,8 +1,9 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
-import {footholdConnected} from './foothold.js';
+import {footholdSupplyRoute} from './foothold.js';
 import {villageFoodQuote, takeVillageFood} from './local-villages.js';
+import {passClosed, convoyCalendar, convoyDate} from './march-geography.js';
 
 const neighbors = new Map(), seaNeighbors = new Map();
 for (const [from, to, kind] of ROUTES) {
@@ -37,7 +38,7 @@ export function supplyNetwork(state, owner) {
   const queue = [...connected];
   for (let index = 0; index < queue.length; index++) {
     for (const id of neighbors.get(queue[index]) || []) {
-      if (connected.has(id)) continue;
+      if (connected.has(id) || passClosed(state.month, queue[index], id)) continue;
       const region = places.get(id);
       if (!region) continue;
       const access = militaryAccessStatus(state, owner, id, region.owner);
@@ -62,7 +63,7 @@ function landSupplyRoute(state, owner, destination) {
     const path = queue[index], here = path[0];
     if (homes.has(here)) return path;
     for (const id of neighbors.get(here) || []) {
-      if (seen.has(id)) continue;
+      if (seen.has(id) || passClosed(state.month, here, id)) continue;
       seen.add(id);
       const region = places.get(id);
       if (!region) continue;
@@ -168,6 +169,13 @@ export function validLandSupplyCargo(state, army) {
   return loss === undefined || !!loss && ['army_moved', 'route_cut'].includes(loss.reason) && Number.isInteger(loss.food) && loss.food >= 1 && loss.food <= 100 && Number.isInteger(loss.year) && Number.isInteger(loss.month) && loss.month >= 1 && loss.month <= 12 && loss.year * 12 + loss.month <= state.year * 12 + state.month;
 }
 
+// A route may be legal now but lose access before the column can cross.
+function permitsCoverTrip(state, army, route, leg, first) {
+  const plan = convoyCalendar(state.month, route, leg, undefined, first);
+  return plan.legs.every(({elapsed}, i) =>
+    landCargoLegOpen(convoyDate(state, elapsed), army, {route, leg: leg + i}));
+}
+
 function landCargoLegOpen(state, army, shipment) {
   const {route, leg} = shipment;
   if (army.move || route.at(-1) !== army.region || !neighbors.get(route[leg])?.includes(route[leg + 1])) return false;
@@ -201,7 +209,7 @@ export function landDetourQuote(state, armyId, shipmentId, owner = state.player)
   for (let i = 0; i < queue.length; i++) {
     const path = queue[i];
     for (const next of neighbors.get(path.at(-1)) || []) {
-      if (seen.has(next) || !allowed(next)) continue;
+      if (seen.has(next) || !allowed(next) || passClosed(state.month, path.at(-1), next)) continue;
       seen.add(next);
       const remaining = [...path, next];
       if (next === army.region) {
@@ -209,7 +217,7 @@ export function landDetourQuote(state, armyId, shipmentId, owner = state.player)
         const treasury = 2 + 2 * Math.max(0, remaining.length - (route.length - leg));
         const affordable = state.factions[owner].treasury >= treasury;
         return {ok: affordable, ...(!affordable ? {reason: 'resources'} : {}),
-          remaining, treasury, food: shipment.food, months: remaining.length - 1};
+          remaining, treasury, food: shipment.food, months: convoyCalendar(state.month, remaining).months};
       }
       queue.push(remaining);
     }
@@ -225,9 +233,7 @@ export function rerouteLandCargo(state, armyId, shipmentId, owner = state.player
   const route = [...shipment.route.slice(0, shipment.leg), ...quote.remaining];
   // Recheck every remaining edge against actual transit rights. A refusal
   // does not identify the hidden controller or spend the cargo owner's gold.
-  for (let leg = shipment.leg; leg < route.length - 1; leg++) {
-    if (!landCargoLegOpen(state, army, {route, leg})) return {ok: false, reason: 'closed'};
-  }
+  if (!permitsCoverTrip(state, army, route, shipment.leg, 1)) return {ok: false, reason: 'closed'};
   state.factions[owner].treasury -= quote.treasury;
   shipment.route = route;
   shipment.blockedMonths = 0;
@@ -269,6 +275,9 @@ function advanceFieldCargo(state, army, cargo, legOpen, connected) {
       return false;
     }
     shipment.blockedMonths = 0;
+    // Legal checks stay first. A revoked permit can strand a column even
+    // while it waits for the thaw. Snow alone never spoils paid freight.
+    if (passClosed(state.month, shipment.route[shipment.leg], shipment.route[shipment.leg + 1])) return true;
     shipment.leg++;
     if (shipment.leg < shipment.route.length - 1) return true;
     cargo.stockFood += shipment.food;
@@ -284,18 +293,21 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
   if(home&&localLoad<=Math.max(100,Math.floor(home.population*.15))&&home.food>=2)return {status:'full',basis:'local_home'};
   const capacity = Math.max(0, region.supply || 0) * 1000;
   if (region.owner === army.owner && region.administrativeStatus === 'integrated' && localLoad <= capacity) return {status: 'full'};
-  const depot = (region.localEntities || []).find(entity => entity.foothold?.owner === army.owner && entity.foothold.level >= 1 && entity.foothold.stockFood >= Math.max(1, Math.ceil(army.men / 5000)) && footholdConnected(state, entity.id, army.owner));
+  const depot = (region.localEntities || []).find(entity => entity.foothold?.owner === army.owner && entity.foothold.level >= 1 && entity.foothold.stockFood >= Math.max(1, Math.ceil(army.men / 5000)) && footholdSupplyRoute(state, entity.id, army.owner, {ignoreSnow: true}));
   const fieldRation = Math.max(1, Math.ceil(army.men / 5000));
   if (connected.has(region.id)) {
     // A controlled theater within its own carrying capacity can feed its
     // garrison locally. A foreign passage treaty supplies no such food.
     if (region.owner === army.owner && localLoad <= capacity) return {status: 'full'};
+    let expiring = false;
     if (localLoad <= capacity) {
       const route = landSupplyRoute(state, army.owner, region.id);
       const food = fieldRation;
       const treasury = route ? Math.max(1, route.length - 1) * 2 + food : 0;
-      if (route && faction.food >= food && faction.treasury >= treasury)
-        return {status: 'land_supply', route, food, treasury};
+      if (route && faction.food >= food && faction.treasury >= treasury) {
+        expiring = !army.move && !permitsCoverTrip(state, army, route, 0, 0);
+        if (!expiring) return {status: 'land_supply', route, food, treasury};
+      }
     }
     if (army.landSupplyCargo?.stockFood >= fieldRation) return {status: 'land_supply', route: [region.id], food: fieldRation, treasury: 0, basis: 'stock'};
     if (depot) return {status: 'depot', entityId: depot.id, food: Math.max(1, Math.ceil(army.men / 5000))};
@@ -316,7 +328,7 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
     }
     if (orders.length) return {status: 'village_support', entityId: orders[0].id, orders,
       food: fieldRation - needed, required: fieldRation, treasury, shortfall: needed};
-    return {status: 'partial'};
+    return expiring ? {status: 'partial', reason: 'expiring'} : {status: 'partial'};
   }
   if (army.landSupplyCargo?.stockFood >= fieldRation) return {status: 'land_supply', route: [region.id], food: fieldRation, treasury: 0, basis: 'stock'};
   // A sea edge is not a free continuation of the land supply network. A
@@ -335,7 +347,7 @@ export function armyExpeditionSupply(state, army, connected = supplyNetwork(stat
   // Frontier merchants can sell only the field rations actually stocked in
   // this theater. Other armies and civilian market orders share that stock.
   const rations = Math.max(1, Math.ceil(army.men / 5000));
-  if ((neighbors.get(region.id) || []).some(id => connected.has(id)) && localLoad <= capacity && faction.treasury >= 3 && (state.markets?.regions?.[region.id]?.goods?.provisions?.stock || 0) >= rations) return {status: 'local_purchase', treasury: 3, food: rations};
+  if ((neighbors.get(region.id) || []).some(id => connected.has(id) && !passClosed(state.month, id, region.id)) && localLoad <= capacity && faction.treasury >= 3 && (state.markets?.regions?.[region.id]?.goods?.provisions?.stock || 0) >= rations) return {status: 'local_purchase', treasury: 3, food: rations};
   return {status: 'cut_off'};
 }
 

@@ -36,6 +36,33 @@ const rad=x=>x*Math.PI/180;
 export function distanceKm(a,b){const p=MARCH_POINTS[a],q=MARCH_POINTS[b];if(!p||!q)return null;const dLat=rad(q[1]-p[1]),dLon=rad(q[0]-p[0]),h=Math.sin(dLat/2)**2+Math.cos(rad(p[1]))*Math.cos(rad(q[1]))*Math.sin(dLon/2)**2;return Math.round(12742*Math.asin(Math.min(1,Math.sqrt(h))))}
 export function terrainFor(id){return REGIONAL_TERRAIN[id]||[REGIONS.find(r=>r.id===id)?.terrain||'plain']}
 export function marchEdge(from,to){const raw=ROUTES.find(r=>r[0]===from&&r[1]===to||r[1]===from&&r[0]===to);if(!raw||!MARCH_POINTS[from]||!MARCH_POINTS[to])return null;return {from,to,sea:raw[2]==='sea',frontier:raw[2]==='frontier',km:distanceKm(from,to),...FEATURES[key(from,to)]};}
+// Supply columns and armies use the same two-way pass calendar. A paid
+// shipment consumes one unit of work per open month, even across New Year.
+export function passClosed(month,from,to){
+ return (month===12||month===1||month===2)&&FEATURES[key(from,to)]?.winterClosure===true;
+}
+
+export function convoyDate(state, elapsed){
+ const offset=state.month-1+elapsed;
+ return {...state,year:state.year+Math.floor(offset/12),month:offset%12+1};
+}
+
+// For a shipment already on the books, the first remaining step is next
+// month. Automatic field dispatch can instead advance in the dispatch month.
+export function convoyCalendar(month,route,leg=0,duration=()=>1,first=1){
+ let wait=0,work=0;
+ const legs=[];
+ for(let i=leg;i<route.length-1;i++){
+  const from=route[i],to=route[i+1],steps=duration(i);
+  if(!Number.isInteger(steps)||steps<1||steps>12)return null;
+  for(let j=0;j<steps;j++){
+   while(passClosed((month-1+first+work+wait)%12+1,from,to))wait++;
+   work++;
+  }
+  legs.push({from,to,elapsed:first+work+wait-1});
+ }
+ return {months:work+wait,winterWait:wait,legs};
+}
 export function marchNeighbors(from){return ROUTES.filter(r=>r[0]===from||r[1]===from).map(r=>marchEdge(from,r[0]===from?r[1]:r[0])).filter(Boolean)}
 export function marchSeason(month,to){const lat=MARCH_POINTS[to]?.[1]||35,terrains=terrainFor(to),winter=[12,1,2].includes(month),summer=[6,7,8].includes(month);if(winter&&lat>=39&&terrains.some(t=>['high_mountains','mountains'].includes(t)))return {time:1.35,food:1.2,risk:.018,warning:'snow'};if(winter&&lat>=40)return {time:1.12,food:1.08,risk:.002,warning:'mud'};if(summer&&lat<36&&terrains.includes('desert'))return {time:1.2,food:1.3,risk:.01,warning:'heat'};return {time:1,food:1,risk:0,warning:null}}
 // A newly issued order first advances next month. Count only open months
@@ -46,7 +73,7 @@ function winterDelay(month,travel){
 }
 export function estimateMarchEdge(s,a,from,to,{pace='normal',roadBonus=0,doctrine=0,formation=0,delay=0}={}){
  const edge=marchEdge(from,to);if(!edge)return null;const season=marchSeason(s.month,to),terrain=edge.sea?'sea':edge.terrain||terrainFor(to)[0],cfg=MARCH_CONFIG,road=!!edge.road,pass=!!edge.pass;
- if(edge.winterClosure&&[12,1,2].includes(s.month))return {...edge,blocked:'snow',terrain,season:{...season,warning:'snow'}};
+ if(passClosed(s.month,from,to))return {...edge,blocked:'snow',terrain,season:{...season,warning:'snow'}};
  const highPass=pass&&terrainFor(to).includes('high_mountains');if(highPass&&season.warning==='snow')return {...edge,blocked:'snow',terrain,season};
  const terrainFactor=cfg.terrainTime[terrain]||1,paceTime=pace==='forced'?cfg.forcedTime:pace==='cautious'?cfg.cautiousTime:1;
  const moving=Math.max(1,Math.ceil(Math.max(1,edge.km)/cfg.kmPerMonth*terrainFactor*season.time*(road?cfg.roadTime:1)*paceTime-Math.max(0,roadBonus)-Math.max(0,doctrine)+formation))+(edge.frontier?2:0);

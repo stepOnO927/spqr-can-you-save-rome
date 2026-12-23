@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Winter supply across the Pamirs
+
+The eastern expedition rules now apply the December to February closures on both sides of Puli to field and depot shipments in either direction. A closed pass cannot fund a new crossing. An already paid column can approach the pass and then wait without losing work, food or the right to resume in March. Revoked transit still counts toward the existing three-month loss rule. Loss of local hosting rights still removes a depot. A snowbound garrison can use finite stores. Temporary snow alone cannot cause an AI to abandon a base.
+
+Before charging for the chosen route, check current permits against the month each leg needs them, including waits and the local lease through delivery. This does not predict future war or guarantee another route if the first permit expires. The atlas projects the remaining legs and estimates arrival from the existing shipment record. Old whole-route records retain their work counter without inventing a location.
+
+[Winter convoy scenarios](test/winter-convoys.test.js) cover a Parthian column from Merv, a Han depot shipment in the opposite direction, save reload, rights ending exactly at the thaw, and a viewer without access. [The browser scenario](tools/eastern-expedition-smoke.mjs) checks the December estimate in the army panel and the ledger after handoff. These are controlled military scenarios. Civilian trade and courier schedules are unchanged.
+
 ## Named treaty co-signers
 
 World of Kings §§41, 44–46 and 59. In the campaign's agreement form or the atlas diplomacy panel, look for a co-signer after an accepted invitation reaches its host and the promised guest attends. Public trade, intelligence and military access proposals can carry a signature, as can confidential letters of those types. The additional filing fee is one treasury. Treaty fees are still due only at ratification. A co-signer can influence the answer but cannot cancel a war, override an existing commitment, prevent courier losses or guarantee approval.

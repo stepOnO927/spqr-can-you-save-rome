@@ -1,9 +1,16 @@
+import {cargoTiming, timingLabel} from './expedition-support-map.js';
 import {setSeaSupplyPlan, setLandSupplyPlan, landDetourQuote, rerouteLandCargo} from '../expedition-supply.js';
 import {campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 
 export function renderSupplyPlans(options) {
   if (options.army.owner !== options.state.player) return;
   const {quote, language, container} = options;
+  if (quote.reason === 'expiring') {
+    const note = document.createElement('p');
+    note.textContent = language === 'zh' ? '通行权不足以覆盖全程，已暂停发运。请先续约。' :
+      'Transit rights expire before the convoy can pass. Renew before dispatch.';
+    container.append(note);
+  }
   if (quote.status === 'village_support') {
     const note = document.createElement('p');
     note.className = 'battle-note field-rations';
@@ -73,7 +80,7 @@ function renderPlan(mode, {state,army,quote,language,container,refresh}) {
       const path = shipment.route.slice(shipment.leg).map(id =>
         state.regions.find(region => region.id === id)?.name?.[zh ? 1 : 0] || id);
       line.className = 'land-cargo-route';
-      line.textContent = (zh ? `在途 ${shipment.food} 粮 · ` : `${shipment.food} food in transit · `) + path.join(' → ');
+      line.textContent = (zh ? `在途 ${shipment.food} 粮 · ` : `${shipment.food} food in transit · `) + path.join(' → ') + ' · ' + timingLabel(cargoTiming(state, shipment), zh);
       box.append(line);
     }
   }

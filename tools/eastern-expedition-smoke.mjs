@@ -143,6 +143,35 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
  assert.match(await page.locator('#command-detail .field-rations').innerText(),/2\/4 rations for 4 treasury.*Short by 2/);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
+  const {advanceExpeditionSupply}=await import('/expedition-supply.js');
+  const state=configureStartingDifficulty(newGame('parthia',{eurasia:true,seed:49}),'expert',false,{localSeed:49});
+  for(const target of ['yuezhi','puli','shache']){
+   state.relations[[target,state.player].sort().join(':')]=70;
+   if(!proposeAgreement(state,state.player,target,'military_access').ok)throw Error('Passage unavailable at '+target);
+  }
+  Object.assign(state.armies.find(a=>a.id==='parthiaarmy'),{region:'puli',men:1000});
+  Object.assign(state.factions.parthia,{food:100,treasury:100});
+  state.month=11;
+  advanceExpeditionSupply(state);
+  state.month=12;
+  advanceExpeditionSupply(state);
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="parthiaarmy"]').first().dispatchEvent('click');
+ const thaw=/Pamir pass closed until March · 3 months remaining · includes 2 months waiting for thaw/;
+ assert.match(await page.locator('#command-detail .land-cargo-route').innerText(),thaw);
+ assert.equal(await page.locator('#command-detail .land-detour').count(),0);
+ await page.locator('#map-mode').selectOption('expedition');
+ const winterLedger=page.locator('#map-mode-details button').filter({hasText:'Land cargo in transit'}).first();
+ assert.match(await winterLedger.innerText(),thaw);
+ await winterLedger.dispatchEvent('click');
+ assert.match(await page.locator('#command-detail .land-cargo-route').innerText(),thaw);
+ console.log('December Pamir wait and three-month ETA agreed in the atlas ledger and army panel after handoff.');
  assert.deepEqual(errors,[]);
  console.log('Paid land detour at Syria retained its current leg and ration after reload. A village offered only two of four required rations.');
 }finally{await browser.close()}
