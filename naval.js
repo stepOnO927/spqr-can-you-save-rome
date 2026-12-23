@@ -1,3 +1,4 @@
+import {recordNavalEntry} from './naval-journal.js';
 import {campaignMonthsBetween} from './campaign-calendar.js';
 import {moraleAfterLoss} from './morale.js';
 import {GRAND_SITES,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
@@ -851,7 +852,13 @@ function normalizeNavalReportIds(naval){
   seen.add(entry.id);
  }
 }
-const report=(s,entry)=>{const id=`naval-r${s.naval.nextReport++}`;s.naval.reports.unshift({year:s.year,month:s.month,...entry,id});s.naval.reports.length=Math.min(s.naval.reports.length,80)};
+const report=(s,entry)=>{
+ const item={year:s.year,month:s.month,...entry,id:'naval-r'+s.naval.nextReport};
+ recordNavalEntry(s,item);
+ s.naval.nextReport++;
+ s.naval.reports.unshift(item);
+ s.naval.reports.length=Math.min(s.naval.reports.length,80);
+};
 const encounterKey=(a,b)=>a<b?`${a}:${b}`:`${b}:${a}`;
 function resolveReconOrder(s,f,avoided,log){
  const contacts=s.naval.fleets.filter(other=>other.id!==f.id&&other.owner!==f.owner&&other.zone===f.zone&&ships(other)&&other.hull>0);

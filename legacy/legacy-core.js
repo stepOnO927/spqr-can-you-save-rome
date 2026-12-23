@@ -1,3 +1,4 @@
+import {navalJournal} from '../naval-journal.js';
 import {observeArmies} from '../character-system.js';
 import {beginBriefing,updateObjectives} from '../campaign-reports.js?v=20261215a';
 import {achievementDefinition,campaignSummary} from '../achievement-system.js?v=20261215a';
@@ -173,6 +174,13 @@ export function recordCampaign(profile,state){
   existing.summary=summary;
   existing.battles=ownBattles.length;
   existing.notable=notable;
+ }
+ // Backfill older finalized runs once. An alternate ending must not
+ // replace an archived naval record or claim any additional reward.
+ const archived=existing||profile.archive[0];
+ if(archived?.id===id&&archived.navalHistory===undefined){
+  const journal=navalJournal(state);
+  archived.navalHistory=journal?.total?JSON.parse(JSON.stringify(journal)):null;
  }
  if(existing&&ownBattles.length>4)existing.notable=notable;
  if(existing&&(!Array.isArray(existing.battleHistory)||ownBattles.length>80&&existing.battleHistory.length===80&&JSON.stringify(existing.battleHistory)!==JSON.stringify(battleHistory)))existing.battleHistory=battleHistory;
