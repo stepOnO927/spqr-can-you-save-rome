@@ -13,7 +13,7 @@ export function constructionMaterialText(item,lang,{compact=false}={}){
  const names={stone:['building stone','石材'],timber:['timber','木材'],iron:['iron','铁料']};
  const entries=Object.entries(names).filter(([good])=>item[`${good}Cost`]).map(([good,name])=>{const quantity=item[`${good}Cost`];return lang==='zh'?`${quantity}批${name[1]}`:`${quantity} ${quantity===1?'batch':'batches'} of ${name[0]}`});
  if(!entries.length)return '';
- return compact?' + '+entries.join(lang==='zh'?'、':' + '):entries.join(lang==='zh'?'、':', ')+(lang==='zh'?'、':', ');
+ return compact?' + '+entries.join(lang==='zh'?'、':', '):entries.join(lang==='zh'?'、':', ')+(lang==='zh'?'、':', ');
 }
 export function createInventionUI({getState,getLanguage,onChange}){
  const root=document.createElement('div');root.id='invention-screen';root.hidden=true;document.body.append(root);

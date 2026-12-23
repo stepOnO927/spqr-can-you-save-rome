@@ -357,25 +357,32 @@ export function accounts(s,id,owned,commit=false){
 }
 export function allegiance(s,transfer,adjacent,log){
  if(!s.front||!civil(s,'caesar','senate'))return;
- const w=s.front;w.pressure??={};
+ const w=s.front;w.pressure??={};w.pressureOwner??={};
  for(const owner of ['caesar','senate']){
   const rival=owner==='caesar'?'senate':'caesar';
   const core=['roma','italiaN','picenum','italiaS'];
   const victories=(s.battles||[]).filter(b=>time(s)-time(b)<=10&&[b.attacker.owner,b.defender.owner].includes(owner)&&[b.attacker.owner,b.defender.owner].includes(rival));
   const defeats=victories.reduce((n,b)=>n+((b.attackerWins?b.attacker.owner:b.defender.owner)===owner?-1:1),0);
   const controlled=core.filter(id=>site(s,id)?.owner===rival).length;
-  const fractured=controlled>=3&&site(s,'roma')?.owner===rival&&defeats>=2;
   const f=s.factions[owner];
+  const mandate=controlled>=3&&site(s,'roma')?.owner===rival;
+  const fractured=mandate&&(defeats>=2||defeats>=1&&(f.stability<35||f.legitimacy<35));
+  // Support does not recover overnight when the last defeat drops out of
+  // the dispatch window. A relief column, improvement of legitimacy or a
+  // reconquest breaks the pressure. Only bordering towns can change sides.
+  const continuePressure=mandate&&defeats>=0&&(f.stability<50||f.legitimacy<45);
   if(fractured&&s.month%3===0){
    f.legitimacy=cap(f.legitimacy-3);
    f.stability=cap(f.stability-2);
   }
   for(const r of s.regions.filter(r=>r.owner===owner)){
    const garrison=s.armies.some(a=>a.owner===owner&&a.region===r.id&&a.men>0&&!a.move);
-   if(garrison||!fractured||!adjacent(r.id).some(e=>site(s,e.to)?.owner===rival)){
+   if(w.pressureOwner[r.id]!==owner){delete w.pressure[r.id];w.pressureOwner[r.id]=owner}
+   const relief=s.armies.some(a=>a.owner===owner&&a.men>0&&a.move?.to===r.id&&a.move.progress>0&&!a.move.paused&&!a.move.blocked);
+   if(garrison||(!fractured&&!(continuePressure&&w.pressure[r.id]))||!adjacent(r.id).some(e=>site(s,e.to)?.owner===rival)){
     delete w.pressure[r.id];continue;
    }
-   if(s.armies.some(a=>a.region===r.id&&a.siege))continue;
+   if(relief||s.armies.some(a=>a.siege?.region===r.id))continue;
    w.pressure[r.id]=(w.pressure[r.id]||0)+1;
    r.loyalty=cap(r.loyalty-5);
    if(w.pressure[r.id]===1)log(s,r.name[0]+' asks for a garrison after repeated defeats.',r.name[1]+'因连败动摇，请派驻军稳定局势。');
@@ -548,7 +555,7 @@ export function remobilize(s,id,recruit,blocked){
  if(corps.length&&(s.month%3!==0||!allowRecruit(s,id,owned)||f.treasury<35||f.food<18))return false;
  const capitalReserve=owned.some(r=>r.id==='roma')&&owned.length>=4&&corps.filter(a=>italy.has(a.region)&&!a.move).length<2;
  if(corps.length>=Math.max(capitalReserve?3:0,Math.ceil(owned.length/3))||f.treasury<24||f.manpower<3000)return false;
- const value=r=>(r.id==='roma'?10:0)+r.tax+r.food-12*Number(corps.some(a=>a.region===r.id&&!a.move));
+ const value=r=>(r.id==='roma'?10:0)+r.tax+r.food+6*(s.front.pressure?.[r.id]||0)-12*Number(corps.some(a=>a.region===r.id&&!a.move));
  const recruited=owned.filter(r=>!blocked(r.id)&&!s.armies.some(a=>a.siege?.region===r.id)).sort((a,b)=>value(b)-value(a)).some(r=>recruit(s,r.id,id));
  if(recruited)(s.front.mobilized??={})[id]=time(s);
  return recruited;

@@ -132,3 +132,14 @@ test('Italian field command and reversal checks respect real reserve strength',(
  s.month=4;check(backtrack(s,a,'italiaN'));a.morale=37;check(!backtrack(s,a,'italiaN'));
  a.morale=77;s.month=6;check(!backtrack(s,a,'italiaN'));
 });
+
+test('border council suspends a defection for real relief and stands down for a garrison',()=>{
+ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ const town=s.regions[0];town.name=['Camp','军营'];a.region='gaul';f.stability=30;
+ for(const id of ['roma','picenum'])s.regions.push({id,owner:'senate'});
+ s.battles=[{year:s.year,month:1,attacker:b,defender:a,attackerWins:true}];
+ ledger(s);const step=()=>allegiance(s,()=>{throw Error('premature transfer')},()=>[{to:'italiaN'}],()=>{});
+ step();check(s.front.pressure[town.id]===1);s.month++;s.battles=[];a.move={to:town.id,progress:.5};step();
+ check(s.front.pressure[town.id]===1);a.move=null;s.month++;step();check(s.front.pressure[town.id]===2);
+ a.region=town.id;s.month++;step();check(!s.front.pressure[town.id])
+});

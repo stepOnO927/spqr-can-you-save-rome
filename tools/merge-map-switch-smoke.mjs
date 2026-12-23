@@ -1,10 +1,14 @@
-import {chromium} from 'playwright';import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
 const part=process.argv[2]||'all';
 const stages=['map','han','estate','living'];
 assert.ok(part==='all'||stages.includes(part));
 for(const stage of stages){
  if(part!=='all'&&part!==stage)continue;
- const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ // The estate scenario exercises DOM controls and save/load. Forcing an
+ // emulated GPU here can stall the compositor on the animated title screen.
+ // Keep the explicit GL backend on the atlas and Han rendering checks.
+ const b=await chromium.launch({headless:true,args:stage==='estate'?[]:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
   if(stage==='han'){
    await checkHan(b);

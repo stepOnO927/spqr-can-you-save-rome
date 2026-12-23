@@ -59,6 +59,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     <button style="float:right" data-close>× ${say('关闭','Close')}</button>
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
     <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
+    ${places.filter(r=>w?.pressure?.[r.id]).map(r=>'<p style="color:#ffc17d">'+name(r.id)+' · '+say('倒戈风险，动摇月数 ','Defection risk, months under pressure ')+w.pressure[r.id]+say('。持续4个月且忠诚低于55时可能开城。派援军可暂缓，驻军可解除。','. At 4 months and loyalty below 55 the gates can open. Dispatch relief to pause, garrison to clear.')+'</p>').join('')}
     ${budget.held||budget.issued||places.some(r=>r.fieldStock)?`<details><summary>${say('地方粮仓 · 留存','Stores · retaining')} ${budget.held||0} · ${say('调出','issuing')} ${budget.issued||0}</summary>
      ${say('海外未设仓库的产区每月留粮至多2，最多36。驻军每月可取4，前进仓库可外运2。围城中暂停调出。','Overseas districts retain up to 2 per month (limit 36). Station troops to draw 4 or build a depot to ship 2. Siege stops release.')}<br>
      ${places.filter(r=>r.fieldStock).map(r=>name(r.id)+' '+r.fieldStock).join(' · ')}</details>`:''}
