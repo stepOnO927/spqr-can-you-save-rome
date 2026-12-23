@@ -174,7 +174,10 @@ function verifyFieldCommand(check,win,lose){
   delete u.siege;s.regions.push({id:'gaul',owner:id});if(!check(s,id))throw Error('home');
   s.regions.pop();v.men=0;
   const other={...s,player:id,world:{}};
-  win(s);lose(other);
+  win(s);
+  if(s.victory||s.world.romanVictoryNotice?.remaining!==3)throw Error('courier did not start');
+  for(let i=0;i<3;i++){s.month++;win(s)}
+  lose(other);
   if(!s.victory||!other.defeat||s.victor!==rival||other.victor!==rival||u.men!==1)throw Error('asymmetric result');
  }
 }

@@ -1611,11 +1611,6 @@ export function advanceRomanVictory(s){
  if(!['caesar','senate'].includes(s.player)||s.victory)return;
  const opponent=s.player==='caesar'?'senate':'caesar',survives=front.resistingSiege(s,opponent,s.world.romanVictoryNotice)||(!s.front&&s.regions.some(r=>r.owner===opponent))||romanFieldCommand(s,opponent),ownSurvives=s.regions.some(r=>r.owner===s.player)||romanFieldCommand(s,s.player);
  if(survives||!ownSurvives||!isWar(s,s.player,opponent)){delete s.world.romanVictoryNotice;return}
- if(s.front&&front.civil(s,'caesar','senate')&&!s.regions.some(r=>r.owner===opponent)){
-  delete s.world.romanVictoryNotice;s.victory=true;s.victor=s.player;
-  log(s,'The opposition holds no province and cannot muster one century (80 men). Field command has collapsed.','敌方已无领地，残部不足一个百人队（80 人），敌军指挥体系瓦解。');
-  return;
- }
  let notice=s.world.romanVictoryNotice;if(!notice||notice.opponent!==opponent){s.world.romanVictoryNotice={opponent,remaining:3};return}
  if(--notice.remaining>0)return;delete s.world.romanVictoryNotice;s.victory=true;s.victor=s.player;
  if(s.front&&s.regions.some(r=>r.owner===opponent)){
