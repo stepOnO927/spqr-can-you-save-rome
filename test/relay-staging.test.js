@@ -181,3 +181,46 @@ test('a natural relief fleet in seed 29 does not exhaust stores chasing a levy t
   }
  }
 });
+
+test('a solvent relief mission can refit below the patrol threshold and sail after reload',()=>{
+ let s=setup();
+ ship(s).reserve=true;
+ s.factions.senate.treasury=68;
+ advanceNaval(s);
+ assert.equal(ship(s).mobilizing,2);
+ assert.equal(ship(s).reserve,true);
+ const legs=new Set();
+ for(let m=1;m<=14;m++){
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  tick(s);
+  const f=ship(s),a=army(s,'italy');
+  if(m===1)assert.equal(f.mobilizing,1);
+  if(m===2)assert.equal(f.order?.targetPort,'italiaS');
+  if(a.move?.sea&&!a.move.returning){
+   assert.equal(a.move.transportFleetId,f.id);
+   legs.add(a.move.to);
+  }
+ }
+ assert.deepEqual([...legs],['t082','t087']);
+ assert.equal(ship(s).port,'t082');
+ assert.equal(army(s,'italy').region,'t082');
+});
+
+test('early refits reserve the fare for both legs and require a safe field mission',()=>{
+ for(const [name,change] of [
+  ['second leg after refit',s=>s.factions.senate.treasury=46],
+  ['peace',s=>s.wars=[]],
+  ['garrison',s=>army(s,'italy').aiGarrisonRegion='italiaS'],
+  ['crew',s=>ship(s).sailors=1],
+  ['overmatch',s=>s.naval.intel.senate={enemy:{owner:'egypt',zone:'adriatic',year:s.year,month:s.month,source:'recon',range:[7,11],confidence:'high'}}],
+  ['available transport',s=>s.naval.fleets.push({...structuredClone(ship(s)),id:'relief',port:'italiaS',zone:'adriatic',reserve:false})],
+  ['active upkeep',s=>{ship(s).ships.light=40;ship(s).sailors=10000}],
+ ]){
+  const s=setup();
+  s.factions.senate.treasury=68;
+  ship(s).reserve=true;
+  change(s);
+  advanceNaval(s);
+  assert.ok(!ship(s).mobilizing,name);
+ }
+});

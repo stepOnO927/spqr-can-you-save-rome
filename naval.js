@@ -1247,11 +1247,11 @@ function friendlySeaRelayToWarFront(s,owner,origin,allowLeg=null){
  }
  return false;
 }
-function fundedRelay(s,owner,origin,routeSafe){
+function fundedRelay(s,owner,origin,routeSafe,refit=0){
  if(armyHasLandFront(s,owner,origin))return false;
  const cash=s.factions[owner].treasury;
  return friendlySeaRelayToWarFront(s,owner,origin,(from,to,legs)=>
-  cash>=24+8*legs&&routeSafe(portZone(from),portZone(to)));
+  cash>=refit+24+8*legs&&routeSafe(portZone(from),portZone(to)));
 }
 function seaLiftNeedsNewShips(s,owner,origin){
  // A new hull takes months, and a distant dock adds a staging voyage. Do not
@@ -1319,6 +1319,7 @@ function reviewPickup(s,f){
  else delete order.aiPickup;
 }
 function aiTransportStagingPort(s,owner,f,onlyPort=null){
+ const refit=f.reserve?6:0;
  const capacity=fleetCapacity(f,s);
  if(capacity<1200||!transportCrewReady(f)||f.hull<40||f.supply<20||s.factions[owner].treasury<35||!s.wars.some(w=>w.includes(owner)))return null;
  const risk=reportedSeaRisk(s,owner),escortStrength=warshipCount(f);
@@ -1326,7 +1327,7 @@ function aiTransportStagingPort(s,owner,f,onlyPort=null){
   const path=seaRoute(from,to);
   return path&&!risk.exceeds(new Set([from,...path]),escortStrength);
  };
- return s.armies.filter(a=>fieldTransportCandidate(a,owner)&&!a.move&&a.men<=capacity&&a.region!==f.port).map(a=>{
+ return s.armies.filter(a=>fieldTransportCandidate(a,owner)&&!a.move&&a.men<=capacity&&(refit||a.region!==f.port)).map(a=>{
   const origin=s.regions.find(r=>r.id===a.region&&r.owner===owner&&r.port);
   if(!origin||onlyPort&&origin.id!==onlyPort||transportAvailableAt(s,owner,origin.id,a.men,f.id))return null;
   const zone=portZone(origin.id);
@@ -1343,11 +1344,12 @@ function aiTransportStagingPort(s,owner,f,onlyPort=null){
     const dest=s.regions.find(r=>r.id===(from===origin.id?to:from));
     if(!dest?.port||!atWar(s,owner,dest.owner)||!routeSafe(zone,portZone(dest.id)))return false;
     const sailing=interceptionTurns(f,seaRoute(zone,portZone(dest.id)));
+    if(refit)return !shortLandApproach(s,owner,origin.id,dest.id);
     return travel<3||!shortLandApproach(s,owner,origin.id,dest.id,Math.min(5,travel+sailing));
    });
    if(!useful)return null;
   }else{
-   if(!fundedRelay(s,owner,origin.id,routeSafe))return null;
+   if(!fundedRelay(s,owner,origin.id,routeSafe,refit))return null;
   }
   return {origin,score:a.men/1000-travel*2};
  }).filter(Boolean).sort((a,b)=>b.score-a.score)[0]?.origin||null;
@@ -1570,7 +1572,13 @@ function aiNavalOrders(s,owner,f,evacuated){
   const canSustain=treasury>=Math.max(35,26+(outnumbered?6:3)*Math.max(0,-activeCashflow),reserveFloor);
   if(f.mobilizing||!canSustain)return;
   if(!nearbyThreat){
-   if(cashflow<=3||treasury<75)return;
+   if(cashflow<=3||treasury<75){
+    // A funded crossing can justify a refit before routine patrols can.
+    // Keep the staging floor after payment and cover full active upkeep.
+    if(peaceful||treasury<35+6||activeCashflow<0||
+       s.naval.fleets.some(other=>other.owner===owner&&other.mobilizing)||
+       !aiTransportStagingPort(s,owner,f))return;
+   }
    if(!s.wars.some(w=>w.includes(owner))){
     // A good month is not a mission. Pay for a peacetime refit only
     // for a supply run, a threatened trade route or local piracy.

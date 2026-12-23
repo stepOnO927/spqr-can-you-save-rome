@@ -1,5 +1,9 @@
 # SPQR — remaining work
 
+- **Refitting a relief convoy.** A commander can mobilize below the ordinary patrol threshold when full operating expenses are sustainable, the refit leaves the staging budget and a levy plus the crossing fares, and a safe field mission is available. Run `node tools/relay-browser.mjs --refit` for a controlled 15-month Sicily pickup, two legs, repulse and evacuation with four reloads and a language change.
+
+  In the previous 15 ten-year starts, 58 of Caesar's 72 reserve-only observations had less than 41 treasury. The other 14 had no projected surplus. After the change, `node tools/natural-naval-contact-cohort.mjs --months=120 --count=3` recorded seven below the floor and four without a surplus. The Senate won all three and neither Roman power recorded an embarked army month. These month-end observations help distinguish treasury constraints from operational decisions. Ordinary campaign balance and spontaneous crossings remain open.
+
 - **Island outlines and inland water.** Shore ink and decorative strokes now respond to projected island size. All coastline paths are retained, including clipped continental segments. Lakes and rivers draw above political and military washes. Run `node --test test/shore-scale.test.js` and `node tools/shore-scale-review.mjs` to compare Italy and the Aegean and sample southern Garda across three modes. The existing land mask and approximate historical boundaries remain in use.
 
 - **Circus controls and driver invitations.** P or the pause button suspends the field. Blur and hidden tabs require explicit resume. Braking overrides acceleration and burst. Captured pointer IDs and keyboard keys are tracked separately. The first podium makes Cassia available, and a narrow-circuit win makes Decimus available. Existing best places and cup records qualify without new payment. Eliminated drivers stay out.

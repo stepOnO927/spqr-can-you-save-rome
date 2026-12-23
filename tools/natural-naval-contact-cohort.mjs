@@ -11,6 +11,14 @@ function blockedLift(state,owner,army,targets,item){
  const key=!capable.length?'capacity':!active.length?'reserve':local.length?'localUnavailable':
   active.some(f=>f.order?.kind==='return'&&f.order.targetPort===army.region)?'inbound':'elsewhere';
  item.liftReasons[key]++;
+ if(key==='reserve'){
+  // Upper bound only. A paid refit also needs a safe route, crew and an
+  // actual field mission. These are month-end snapshots, not AI decisions.
+  const budget=nationalBudget(state,owner),counts=item.reserveFinance;
+  if(state.factions[owner].treasury<41)counts.belowCashFloor++;
+  else if(budget.projectedNet<=0)counts.noSurplus++;
+  else counts.cashAndSurplus++;
+ }
  const sites=new Map(state.regions.map(r=>[r.id,r.owner]));
  const seen=new Set([army.region]),queue=[[army.region,0]];
  for(const [here,steps] of queue){
@@ -53,7 +61,7 @@ if(selectedSeeds.some(seed=>!seeds.includes(seed)))throw Error('Unknown cohort s
 for(const seed of selectedSeeds){
  let state=newGrandGame('parthia');state.seed=seed;
  const owners=['senate','caesar'];
- const stats=Object.fromEntries(owners.map(owner=>[owner,{readyPortMonths:0,hostileCoastMonths:0,cashBlocked:0,liftBlocked:0,liftReasons:{capacity:0,reserve:0,localUnavailable:0,inbound:0,elsewhere:0},shortLandMonths:0,dangerBlocked:0,openLandingMonths:0,combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,orders:{},shipsAtEnd:0}]));
+ const stats=Object.fromEntries(owners.map(owner=>[owner,{readyPortMonths:0,hostileCoastMonths:0,cashBlocked:0,liftBlocked:0,reserveFinance:{belowCashFloor:0,noSurplus:0,cashAndSurplus:0},liftReasons:{capacity:0,reserve:0,localUnavailable:0,inbound:0,elsewhere:0},shortLandMonths:0,dangerBlocked:0,openLandingMonths:0,combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,orders:{},shipsAtEnd:0}]));
  const priorOrder=new Map(),seenReports=new Set();
  const navalBattles=[],transportDisruptions=[],caesarActive=[];let sameZoneWarMonths=0;
  for(let month=1;month<=months;month++){
