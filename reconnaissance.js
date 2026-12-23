@@ -37,6 +37,25 @@ export function firstHostileOnRoute(s,armyId,destination,plan){
  const regionId=step?.id||destination;
  return {regionId,adjacent:adjacent(unit.region,s).some(x=>x.to===regionId&&!x.sea),travelMonths:step?plan.path.slice(0,plan.path.indexOf(step)+1).reduce((total,x)=>total+x.months,0):plan.months};
 }
+// The council and the order must stop at the same hostile step. Later legs
+// may include a crossing that is irrelevant to this first engagement.
+export function marchAssessment(s,armyId,destination,plan,threat=firstHostileOnRoute(s,armyId,destination,plan)){
+ if(!threat)return null;
+ const path=plan.path?.slice(0,plan.path.findIndex(step=>step.id===threat.regionId)+1);
+ const intel=assessment(s,armyId,threat.regionId,{...plan,path,months:threat.travelMonths,sea:path?path.some(step=>step.sea):plan.sea});
+ return intel?{...intel,orderDate:{year:s.year,month:s.month}}:null;
+}
+
+// Sample only delivered reports, before this battle adds its own contact.
+// An update can arrive late even when its observation predates the order.
+export function intelAtContact(s,unit){
+ const intel=unit.attackIntel;
+ if(!intel?.orderDate||unit.owner!==s.player)return intel||null;
+ const start=arrivalIndex(intel.orderDate);
+ if(start==null)return intel;
+ const update=reconReports(s,unit.owner,intel.regionId).find(r=>arrivalIndex(r)>start);
+ return update?{...intel,enRouteReport:update}:intel;
+}
 function supplyExposure(s,unit,target,plan){
  if(!s.grandMap||target.owner===unit.owner||plan?.path?.at(-1)?.sea||plan?.sea)return null;
  const approaches=adjacent(target.id,s).filter(edge=>!edge.sea&&region(s,edge.to)?.owner===unit.owner);

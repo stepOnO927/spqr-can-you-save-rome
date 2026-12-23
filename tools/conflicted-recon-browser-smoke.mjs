@@ -6,10 +6,15 @@ import {resolve,extname,sep} from 'node:path';
 import {newGrandGame} from '../engine.js';
 import {probePositions,sendScouts,advanceRecon,reconReports} from '../reconnaissance.js';
 
+import {marchFixture} from './march-fixture.mjs';
+const march=process.argv.includes('--march');
 const root=resolve(import.meta.dirname,'..'),base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
 const campaign=newGrandGame('senate');
-campaign.armies.find(unit=>unit.id==='pompey').region='italiaN';
+
 const crossEra=process.env.SPQR_RECON_CROSS_ERA==='1';
+if(march)marchFixture(campaign);
+else{
+ campaign.armies.find(unit=>unit.id==='pompey').region='italiaN';
 if(crossEra)Object.assign(campaign,{year:-1,month:12});
 campaign.reconSeed=7;
 assert.equal(probePositions(campaign,'italy','cisalpine').ok,true);
@@ -20,6 +25,7 @@ advanceRecon(campaign);
 assert.deepEqual(reconReports(campaign,'senate','cisalpine').map(report=>report.confidence),['disputed','disputed']);
 campaign.factions.senate.food=-3;campaign.factions.senate.treasury=-2;
 
+}
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
 page.setDefaultTimeout(30000);
@@ -33,7 +39,7 @@ try{
   try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
  });
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
- const response=await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
+ const response=await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:90000});
  assert.equal(response.status(),200);
  await page.locator('#start-free').click();
  await page.locator('.grand-site').first().waitFor({state:'attached'});
@@ -43,6 +49,35 @@ try{
  await page.locator('[data-army="italy"]').first().evaluate(element=>element.click());
  await page.locator('#lab-orders select').selectOption('cisalpine');
  await page.locator('#lab-orders button').click();
+ if(march){
+  const intel=await page.locator('.prebattle-intel').innerText();
+  assert.doesNotMatch(intel,/4,000–6,000|21,000–24,000/);
+  await page.locator('#attack-anyway').click();
+  for(let i=1;i<=4;i++){
+   const old=await page.locator('#turn-date').innerText();
+   await page.locator('#advance').click();
+   await page.waitForFunction(date=>document.querySelector('#turn-date').innerText!==date,old);
+   if(i===2){
+    await page.locator('#save').click();
+    await page.locator('#load').click();
+   }
+  }
+  if(!await page.locator('#recent-battle').isVisible())await page.locator('#brief-toggle').click();
+  await page.locator('#recent-battle').click();
+  const review=await page.locator('.after-action').innerText();
+  assert.match(review,/Order issued.*planned travel 4 months.*Received on the march.*4,000–6,000/is);
+  assert.doesNotMatch(review,/21,000–24,000/);
+  await page.locator('#language').click();
+  await page.setViewportSize({width:390,height:844});
+  const chinese=await page.locator('.after-action').innerText();
+  assert.match(chinese,/下令日期.*预计行军 4 个月.*行军途中收到.*4,000–6,000/s);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.locator('.after-action h4').nth(1).scrollIntoViewIfNeeded();
+  await mkdir(resolve(root,'outputs','conflicted-recon'),{recursive:true});
+  await page.screenshot({path:resolve(root,'outputs','conflicted-recon','march-zh.png')});
+  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+  console.log(JSON.stringify({base,march,months:4,reload:true,bilingual:true,errors,missing}));
+ }else{
  assert.equal(await page.locator('.intel-comparison').getAttribute('open'),'','disputed reports should be expanded before an attack');
  const briefing=await page.locator('.prebattle-intel').innerText();
  assert.match(briefing,/1,500–6,500/);assert.match(briefing,/10,500–20,500/);
@@ -89,4 +124,5 @@ try{
  await mkdir(resolve(root,'outputs','conflicted-recon'),{recursive:true});
  await page.screenshot({path:resolve(root,'outputs','conflicted-recon','review-zh.png')});
  console.log(JSON.stringify({base,crossEra,conflictingReports:2,battles:1,englishAndChinese:true,mobile:true,saveReload:true,errors,missing}));
+ }
 }finally{await browser.close()}

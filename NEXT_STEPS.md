@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[March intelligence](docs/march-intelligence.md).** Multi-leg orders preserve the assessment for the first hostile territory across friendly roads and save reloads. Reports delivered en route are distinct from what the commander knew at departure.
+
 - **[Wartime policy budget](docs/war-policy-budget.md).** Seed 402 now retains at least 43 stability with four debt months. The extra levy lowered projected payroll coverage. Two additional seeds still reach zero stability. The next investigation concerns simultaneous orders and wartime rations.
 
 - **[AI transport fares](docs/relay-fares.md).** The army planner checks all crossing fares before sailing. VIII can reach Emporiae in a controlled redeployment and reacts to naval reports. The ordinary observer cohort still has no Caesarian embarkations and the subsequent policy adjustment is documented above.

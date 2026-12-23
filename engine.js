@@ -13,7 +13,7 @@ import {recruitmentQuote,replacementLevy} from './recruitment.js?v=20261224n';
 export {recruitmentQuote};
 import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,restoreIdeaSlots,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261227c';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
-import {advanceRecon,assessment,sendScouts,probePositions,reconReports,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261225h';
+import {advanceRecon,assessment,marchAssessment,intelAtContact,sendScouts,probePositions,reconReports,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261227f';
 import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
@@ -182,12 +182,28 @@ export function previewMarch(s,armyId,destination){
 export function moveArmy(s,armyId,destination){
   const estimate=previewMarch(s,armyId,destination);
   if(!estimate.ok)return estimate;
-  if(s.grandMap){const a=army(s,armyId),first=estimate.path[0];let transport=null;if(first.sea){transport=commitArmyTransport(s,a,region(s,a.region),region(s,first.id));if(!transport.ok)return transport;s.factions[a.owner].treasury-=8}a.coordinated=false;a.stance=null;a.prepared=0;a.move={to:first.id,remaining:first.months,sea:first.sea,path:estimate.path.slice(1),final:destination,...(transport?{transportFleetId:transport.fleetId,transportReady:false}:{})};a.attackIntel=region(s,first.id).owner!==a.owner?assessment(s,armyId,first.id,{months:first.months,sea:first.sea}):null;if(a.owner===s.player)log(s,`${a.name[0]} began a ${estimate.path.length}-territory march toward ${region(s,destination).name[0]}.`,`${a.name[1]}开始向${region(s,destination).name[1]}行军，途经${estimate.path.length}个战区。`);return {ok:true,path:estimate.path.map(x=>x.id),months:estimate.months}}
+  if(s.grandMap){
+    const a=army(s,armyId),first=estimate.path[0];
+    const briefing=a.owner===s.player?marchAssessment(s,armyId,destination,estimate):null;
+    let transport=null;
+    if(first.sea){
+      transport=commitArmyTransport(s,a,region(s,a.region),region(s,first.id));
+      if(!transport.ok)return transport;
+      s.factions[a.owner].treasury-=8;
+    }
+    a.coordinated=false;a.stance=null;a.prepared=0;
+    a.move={to:first.id,remaining:first.months,sea:first.sea,path:estimate.path.slice(1),final:destination,...(transport?{transportFleetId:transport.fleetId,transportReady:false}:{})};
+    a.attackIntel=briefing?.regionId===first.id?briefing:null;
+    if(briefing&&!a.attackIntel)a.move.routeBriefing=briefing;
+    if(a.owner===s.player)log(s,`${a.name[0]} began a ${estimate.path.length}-territory march toward ${region(s,destination).name[0]}.`,`${a.name[1]}开始向${region(s,destination).name[1]}行军，途经${estimate.path.length}个战区。`);
+    return {ok:true,path:estimate.path.map(x=>x.id),months:estimate.months};
+  }
   const a=army(s,armyId),target=region(s,destination),link=adjacent(a.region).find(e=>e.to===destination);
+  const briefing=a.owner===s.player?marchAssessment(s,armyId,destination,estimate):null;
   if(link.sea)s.factions[a.owner].treasury-=8;
   const months=estimate.months;
   a.coordinated=false;a.move={to:destination,remaining:months,sea:link.sea};
-  a.attackIntel=estimate.hostile?assessment(s,armyId,destination,estimate):null;
+  a.attackIntel=briefing;
   if(a.owner===s.player)log(s,`${a.name[0]} marched toward ${target.name[0]} (${months} month${months>1?'s':''}).`,`${a.name[1]}向${target.name[1]}行军（${months}个月）。`);
   return {ok:true};
 }
@@ -576,7 +592,7 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   const defenderLosses=divideBattleLosses(defenders,lossD);
   const snapshot=(units,losses)=>units.length>1?units.map((unit,i)=>({id:unit.id,name:[...unit.name],commander:[...unit.commander],men:unit.men,casualties:losses[i],remaining:unit.men-losses[i]})):undefined;
   const attackFormations=snapshot(attackers,attackerLosses),defenseFormations=snapshot(defenders,defenderLosses);
-  const report={year:s.year,month:s.month,region:target.id,meeting,meetingFrom:meeting?options.from:null,...(meeting?{meetingFraction:contactFraction(attacker,defender)}:{}),preBattleIntel:attacker.attackIntel||null,defenderPreBattleIntel:meeting?defender.attackIntel||null:null,landingFactor,arrowTrainFactor,fieldReserveFactor,attacker:{name:attackFormations?[`Joint assault (${attackers.length} armies)`,`联合进攻（${attackers.length}支部队）`]:[...attacker.name],commander:attackFormations?['Joint command','联合指挥']:[...attacker.commander],owner:attacker.owner,men:attackingMen,morale:Math.round(weighted(attackerStats,attackingMen,entry=>entry.unit.morale)),experience:weighted(attackerStats,attackingMen,entry=>entry.unit.experience),supply:supplyA,commandFactor:commandA,food:s.factions[attacker.owner].food,power:Math.round(powerA),doctrineModifier:doctrineAttack,...(attackFormations?{formations:attackFormations}:{})},defender:{name:defenseFormations?[`Combined defense (${defenders.length} armies)`,`联合防御（${defenders.length}支部队）`]:[...defender.name],commander:defenseFormations?['Joint command','联合指挥']:[...defender.commander],owner:defender.owner,men:defendingMen,morale:Math.round(weighted(defenderStats,defendingMen,entry=>entry.unit.morale)),experience:weighted(defenderStats,defendingMen,entry=>entry.unit.experience),supply:supplyD,commandFactor:commandD,food:s.factions[defender.owner].food,power:Math.round(powerD),doctrineModifier:doctrineDefense,...(defenseFormations?{formations:defenseFormations}:{})},terrain:meeting?'plain':target.terrain,fort:battleFort,roll,attackerWins,lossA,lossD};
+  const report={year:s.year,month:s.month,region:target.id,meeting,meetingFrom:meeting?options.from:null,...(meeting?{meetingFraction:contactFraction(attacker,defender)}:{}),preBattleIntel:intelAtContact(s,attacker),defenderPreBattleIntel:meeting?intelAtContact(s,defender):null,landingFactor,arrowTrainFactor,fieldReserveFactor,attacker:{name:attackFormations?[`Joint assault (${attackers.length} armies)`,`联合进攻（${attackers.length}支部队）`]:[...attacker.name],commander:attackFormations?['Joint command','联合指挥']:[...attacker.commander],owner:attacker.owner,men:attackingMen,morale:Math.round(weighted(attackerStats,attackingMen,entry=>entry.unit.morale)),experience:weighted(attackerStats,attackingMen,entry=>entry.unit.experience),supply:supplyA,commandFactor:commandA,food:s.factions[attacker.owner].food,power:Math.round(powerA),doctrineModifier:doctrineAttack,...(attackFormations?{formations:attackFormations}:{})},defender:{name:defenseFormations?[`Combined defense (${defenders.length} armies)`,`联合防御（${defenders.length}支部队）`]:[...defender.name],commander:defenseFormations?['Joint command','联合指挥']:[...defender.commander],owner:defender.owner,men:defendingMen,morale:Math.round(weighted(defenderStats,defendingMen,entry=>entry.unit.morale)),experience:weighted(defenderStats,defendingMen,entry=>entry.unit.experience),supply:supplyD,commandFactor:commandD,food:s.factions[defender.owner].food,power:Math.round(powerD),doctrineModifier:doctrineDefense,...(defenseFormations?{formations:defenseFormations}:{})},terrain:meeting?'plain':target.terrain,fort:battleFort,roll,attackerWins,lossA,lossD};
   const landings=attackerStats.filter(x=>x.amphibious);
   if(landings.length)report.landingSupport={total:landings.length,covered:landings.filter(x=>x.covered).length};
   if(!meeting&&defenders.some(preparation))report.defender.preparationPercent=defenders.map(unit=>Math.round(100*preparation(unit)));
@@ -652,8 +668,15 @@ function arrive(s,a,dueMoves){
     if(destination&&(destination.owner===a.owner||isWar(s,a.owner,destination.owner))&&(!next.sea||canEmbark(s,a,region(s,a.region),destination))){
       let transport=null;
       if(next.sea){transport=commitArmyTransport(s,a,region(s,a.region),destination);if(!transport.ok)return;s.factions[a.owner].treasury-=8}
-      a.attackIntel=destination.owner!==a.owner?assessment(s,a.id,next.id,{months:next.months,sea:next.sea}):null;
+      const briefing=movement.routeBriefing;
+      if(destination.owner!==a.owner&&a.owner===s.player){
+        // Older saves and later hostile steps have no recorded order briefing.
+        a.attackIntel=briefing?.regionId===next.id?briefing:{
+          ...assessment(s,a.id,next.id,{months:next.months,sea:next.sea}),automaticLeg:true
+        };
+      }
       a.move={to:next.id,remaining:next.months,sea:next.sea,path:rest,final:rest.length?rest.at(-1).id:next.id,...(transport?{transportFleetId:transport.fleetId,transportReady:false}:{})};
+      if(briefing&&rest.some(step=>step.id===briefing.regionId))a.move.routeBriefing=briefing;
     }
   }
 }
