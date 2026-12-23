@@ -1,7 +1,7 @@
 import {ledger} from './front.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advanceRomanDefeat,advanceRomanVictory,recruit,forecastEconomy,levyForecast,newGame,previewMarch,previewRoute,moveArmy} from './engine.js?v=world-main-merge-1';
+import {tick,advanceRomanDefeat,advanceRomanVictory,recruit,forecastEconomy,levyForecast,newGame,previewMarch,previewRoute,moveArmy} from './engine.js?v=world-main-merge-1';
 
 test('a deficit does not charge a nonexistent road toll',()=>{
  const s=newGame('caesar');s.factions.caesar.treasury=-45;
@@ -51,5 +51,14 @@ test('Starting a new siege with other provinces held cannot cancel a dispatched 
   advance(s);
   assert.equal(s.victor,'caesar');
   assert.ok(player==='caesar'?s.victory:s.defeat);
+ }
+});
+
+test('An indebted AI can check joint commitments before demobilizing after peace',()=>{
+ for(const index of [42,64]){
+  const s=newGame('caesar');s.seed=4904901+Math.floor(index/2)*113;s.difficulty='standard';
+  for(const a of s.armies.filter(a=>a.owner===s.player)){a.men=Math.floor(a.men*.32);a.morale=40}
+  for(let month=0;month<90&&!s.defeat&&!s.victory&&!s.peacefulVictory;month++)tick(s,{autoplayPlayer:true});
+  assert.ok(s.armies.every(a=>Number.isFinite(a.men)&&a.men>=0));
  }
 });
