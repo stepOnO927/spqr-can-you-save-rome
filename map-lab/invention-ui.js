@@ -13,7 +13,7 @@ export function constructionMaterialText(item,lang,{compact=false}={}){
  const names={stone:['building stone','石材'],timber:['timber','木材'],iron:['iron','铁料']};
  const entries=Object.entries(names).filter(([good])=>item[`${good}Cost`]).map(([good,name])=>{const quantity=item[`${good}Cost`];return lang==='zh'?`${quantity}批${name[1]}`:`${quantity} ${quantity===1?'batch':'batches'} of ${name[0]}`});
  if(!entries.length)return '';
- return compact?' + '+entries.join(' + '):entries.join(lang==='zh'?'、':', ')+(lang==='zh'?'、':', ');
+ return compact?' + '+entries.join(' + '):entries.join(lang==='zh'?'、':', ');
 }
 export function createInventionUI({getState,getLanguage,onChange}){
  const root=document.createElement('div');root.id='invention-screen';root.hidden=true;document.body.append(root);
@@ -43,6 +43,7 @@ export function createInventionUI({getState,getLanguage,onChange}){
   const route=!item.prereq.length&&!related.length?'':`<div class="unlock-route">${item.prereq.map(go).join('')}${item.prereq.length?' → ':''}<b>${t('Here','当前')}</b>${related.length?' → ':''}${related.map(go).join('')}</div>`;
   function build(p){
    const blocked=canConstruct(st,owner,place.id,p.id);
+   const materials=constructionMaterialText(p,getLanguage());
    const missing=(p.requires||[]).filter(id=>!known(id));
    const why=blocked==='foundation'?t('Build here first · ','本地先建 · ')+label(subject(p.foundation)):
     blocked==='busy'?t('Building · ','施工中 · ')+label([...MATERIALS,...PROJECTS].find(i=>i.id===place.construction.id))+' · '+place.construction.remaining+t(' mo','月'):
@@ -50,7 +51,7 @@ export function createInventionUI({getState,getLanguage,onChange}){
    return `<section class="unlock-project"><strong>${esc(label(p))}</strong>
     ${p===item?'':`<p>${esc(effect(p))}</p>`}
     ${missing.length?t('Study ','需研究 ')+missing.map(go).join(''):''}
-    <div>${p.buildCost} ¤ · 400 ${t('manpower','兵源')}${constructionMaterialText(p,getLanguage(),{compact:true})} · ${p.buildTime}${t(' mo','月')}</div>
+    <div>${p.buildCost} ¤ · 400 ${t('manpower','兵源')}${materials?' · '+materials:''} · ${p.buildTime}${t(' mo','月')}</div>
     <button data-construct="${p.id}" ${blocked?'disabled':''}>${blocked?esc(why):t('Start construction','立即开工')}</button></section>`;
   }
   const projects=[...(item.branch==='material'?[item]:[]),...unlocks(item)];
