@@ -23,7 +23,7 @@ ledger(s);check(fieldAction(s,a.id,'depot'));check(!fieldAction(s,a.id,'depot'))
 });
 test('evcheck',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
-s.front={opened:-598,captives:[]};s.seed=72;politics(s,'caesar',false,()=>[],()=>{});check(dispatches.length===60&&new Set(dispatches.map(d=>d[0])).size===60);check(decide(s,'caesar',true)&&!decide(s,'caesar',true));s.month+=2;politics(s,'caesar',false,()=>[],()=>{});check(!s.front.politics.caesar.pending);
+s.front={opened:-598,captives:[]};s.seed=72;politics(s,'caesar',false,()=>[],()=>{});check(dispatches.length===72&&new Set(dispatches.map(d=>d[0])).size===72&&dispatches.slice(60).filter(d=>d[2]==='exile').length===6);check(decide(s,'caesar',true)&&!decide(s,'caesar',true));s.month+=2;politics(s,'caesar',false,()=>[],()=>{});check(!s.front.politics.caesar.pending);
 });
 test('road screening charged once and territorial replay',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
@@ -493,4 +493,18 @@ const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,moral
 ledger(s);s.regions.push({id:'narbo',owner:a.owner});s.armies.push({...a,id:'viii'});let orders=[];
 const go=()=>breakout(s,a.owner,(_,id,kind,to)=>{orders.push(to);return{ok:true}},()=>false,()=>({owner:b.owner,estimate:4000}),()=>({ok:true,hostile:true,months:2}));
 go();check(!orders.length);a.journeyHistory=[{kind:'arrival',from:'narbo',to:a.region,year:s.year,month:s.month}];go();check(orders.join()==='italiaN,italiaN');s.month=9;go();check(orders.length===2);a.journeyHistory[0].kind='departure';s.month=4;go();check(orders.length===4);
+});
+
+test("A displaced command pays from its own stores and cannot tax the host province",()=>{
+ const a={id:'xiii',owner:'caesar',region:'gaul',men:900,morale:62};
+ const f={food:40,treasury:40,manpower:900,stability:50,legitimacy:40};
+ const s={year:-49,month:1,seed:1,player:'caesar',front:{opened:-605,captives:[]},factions:{caesar:f},regions:[{id:'gaul',owner:'senate',loyalty:75}],armies:[a],wars:[['caesar','senate']]};
+ const step=()=>politics(s,'caesar',false,()=>[],()=>{});
+ step();
+ const w=s.front.politics.caesar;
+ if(dispatches[w.open.index][2]!=='exile'||w.open.region!=='gaul'||!decide(s,'caesar',true)||decide(s,'caesar',true))throw Error('exile choice');
+ s.month+=2;step();if(w.pending||s.regions[0].loyalty!==75)throw Error('foreign settlement');
+ s.wars=[];s.regions[0].owner='caesar';s.armies=[];step();
+ s.year++;step();
+ if(dispatches[w.open.index][2]!=='rebuild'||!decide(s,'caesar',true))throw Error('civil budget');
 });

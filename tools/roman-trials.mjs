@@ -118,6 +118,7 @@ function run(i,group=process.argv[2]){
    }
    if(t===1||t===12||t===36||t%60===0||s.victory||s.defeat||s.peacefulVictory||t===horizon)checkSave(s,r,t);
    if(ownOrder||paid||event)quiet=0;else r.quietChoices=Math.max(r.quietChoices,++quiet);
+    if(quiet===24&&s.front)console.log('QUIET',group,i,t,player,s.wars.filter(pair=>pair.includes(player)),s.regions.filter(r=>r.owner===player).map(r=>r.id),men(s,player),s.front.politics?.[player]?.next);
     if(active){silence=0;r.events++}else r.idle=Math.max(r.idle,++silence);
    if(s.victory||s.defeat||s.peacefulVictory){r.winner=s.victor||'peace';break}
   }

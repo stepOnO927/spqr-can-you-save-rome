@@ -60,7 +60,19 @@ export const dispatches=`粮商囤积|Grain hoarding|short|g6|f5|s-2
 前线信使|Front courier|war|g2|r3|r-1
 运输队护卫|Convoy escort|war|m60|f4|f-3
 盟友索款|Allied levies|war|g6|l3|l-2
-边境筑垒|Frontier labor|war|m100|p4|p-3`.split('\n').map(x=>x.split('|'));
+边境筑垒|Frontier labor|war|m100|p4|p-3
+退伍军人修复水渠|Veterans repair canals|rebuild|m120|f8|p-2
+开放战时粮仓|Open the war granaries|rebuild|f6|s5|p-2
+恢复地方议事会|Restore local councils|rebuild|g5|l4|p-2
+返还征用耕地|Return requisitioned farms|rebuild|m100|s4|p-2
+复核战时税契|Audit wartime tax contracts|rebuild|g5|s5|l-1
+安置流离家属|Resettle displaced families|rebuild|f5|l4|s-1
+军团抵押银器|Pledge the legion silver|exile|l3|g10|r-2
+随军商贩赊粮|Provisions on credit|exile|g4|f6|r-2
+合并辎重车队|Pool baggage trains|exile|m80|f5|s-1
+军旗前宣誓|Renew the standards oath|exile|f3|r6|l-1
+随营马厩变卖驮马|Sell pack animals|exile|r4|g6|s-1
+随营军属转移|Evacuate camp dependants|exile|f4|s3|r-2`.split('\n').map(x=>x.split('|'));
 const attrs={g:'treasury',m:'manpower',f:'food',s:'stability',l:'legitimacy',r:'morale',p:'loyalty'};
 const names={g:'国库',m:'兵源',f:'粮食',s:'稳定',l:'合法性',r:'士气',p:'忠诚'};
 export function describe(code,z){return (z?names[code[0]]:attrs[code[0]])+' '+code.slice(1)}
@@ -98,15 +110,16 @@ export function politics(s,id,auto,adjacent,log){
  if(w.pending||w.open||t<w.next||s.defeat)return;
  const units=s.armies.filter(a=>a.owner===id&&a.men>0).sort((x,y)=>x.morale-y.morale);
  const places=s.regions.filter(r=>r.owner===id).sort((a,b)=>a.loyalty-b.loyalty);
- if(!places.length||!units.length&&!civilian)return;
+ if(!units.length&&(!places.length||!civilian))return;
  const port=places.find(r=>adjacent(r.id).some(e=>e.sea)),rome=places.find(r=>r.id==='roma');
- const ok={short:f.food<24,poor:f.treasury<35,weak:units[0]?.morale<55,coast:port,capital:rome,restive:places[0].loyalty<50,prison:s.front.captives.some(p=>p.owner===id||p.captor===id),winter:[12,1,2].includes(s.month),summer:[6,7,8].includes(s.month),war:s.wars.some(a=>a.includes(id))};
- const pool=dispatches.map((row,i)=>i).filter(i=>ok[dispatches[i][2]]&&
-  (!civilian||!['war','weak','prison'].includes(dispatches[i][2])&&!dispatches[i].slice(3).some(x=>x.startsWith('r')))&&
+ const ok={short:f.food<24,poor:f.treasury<35,weak:units[0]?.morale<55,coast:port,capital:rome,restive:places[0]?.loyalty<50,prison:s.front.captives.some(p=>p.owner===id||p.captor===id),winter:[12,1,2].includes(s.month),summer:[6,7,8].includes(s.month),war:s.wars.some(a=>a.includes(id))};
+ const priorities=!places.length?'exile':civilian&&!s.wars.some(w=>w.includes(id))&&(f.stability<55||f.legitimacy<40)?'rebuild':null;
+ const pool=dispatches.map((row,i)=>i).filter(i=>(priorities?dispatches[i][2]===priorities:ok[dispatches[i][2]])&&
+  (priorities||!civilian||!['war','weak','prison'].includes(dispatches[i][2])&&!dispatches[i].slice(3).some(x=>x.startsWith('r')))&&
   (w.cool[i]??-Infinity)<=t);
  if(!pool.length)return;
  const index=pool[Math.abs(s.seed+t)%pool.length],k=dispatches[index][2];
- w.open={index,unit:units[0]?.id??null,region:(k==='coast'?port:k==='capital'?rome:places[0]).id,expiry:t+3};
+ w.open={index,unit:units[0]?.id??null,region:(k==='coast'?port:k==='capital'?rome:places[0])?.id??units[0].region,expiry:t+3};
  w.cool[index]=t+36;w.next=t+6;
  if(auto){if(!decide(s,id,true))decide(s,id,false)}
  else if(id===s.player)log(s,dispatches[index][1]+' · Field council decision due in three months.',dispatches[index][0]+' · 请于三个月内在军务面板答复。');
