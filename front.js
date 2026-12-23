@@ -41,10 +41,12 @@ export function fieldAction(s,id,kind,owner=s.player){
  }else if(kind==='enlist'&&other&&f.treasury>=6&&f.food>=3&&time(s)>=other.due){
   f.treasury-=6;f.food-=3;f.manpower+=Math.floor(other.count/2);f.legitimacy=cap(f.legitimacy-2);
   s.factions[other.owner].manpower+=Math.ceil(other.count/2);other.count=0;
- }else if(kind==='draft'&&home&&f.treasury>=8&&f.food>=4&&f.manpower>=600&&a.men<=13400&&a.lastDraft!==time(s)){
+ }else if(kind==='depot'&&home&&f.treasury>=14&&f.food>=6&&site(s,a.region).depot!==owner){
+  f.treasury-=14;f.food-=6;site(s,a.region).depot=owner;
+ }else if(kind==='draft'&&home&&f.treasury>=8&&f.food>=4&&f.manpower>=600&&a.men<=13400&&a.lastDraft!==time(s)&&a.lastReinforcedAt!==time(s)){
   f.treasury-=8;f.food-=4;f.manpower-=600;
-  a.experience=Math.floor(a.experience*a.men/(a.men+600));a.men+=600;
-  a.organization=cap((a.organization??80)-10);a.lastDraft=time(s);
+  a.experience=Math.round(100*a.experience*a.men/(a.men+600))/100;a.men+=600;
+  a.organization=cap((a.organization??80)-10);a.lastDraft=time(s);a.lastReinforcedAt=time(s);
  }else if(kind==='aid'&&home&&f.treasury>=4&&f.food>=2){
   const p=w.care.find(p=>p.id===id&&p.owner===owner&&p.due>time(s)+1);
   if(!p)return false;
@@ -65,7 +67,7 @@ export function recover(s){
    f.food--;f.treasury--;
    const n=Math.max(0,Math.min(p.count,14000-a.men));a.men+=n;f.manpower+=p.count-n;
   }else f.manpower+=p.count;
-  w.returned+=p.count;return false;
+  w.returned+=p.count;w.restored??={};w.restored[p.owner]=(w.restored[p.owner]||0)+p.count;return false;
  });
  for(const a of s.armies.filter(u=>roman(u.owner)&&u.men>0)){
   const rest=!a.move&&!a.siege&&site(s,a.region)?.owner===a.owner&&s.factions[a.owner].food>0;
@@ -73,7 +75,7 @@ export function recover(s){
    a.organization=cap((a.organization??85)+(a.owner==='caesar'?10:7));
    a.fatigue=Math.max(0,(a.fatigue||0)-9);
    if(a.morale<65)a.morale=Math.min(65,a.morale+3);
-   if(a.school&&!--a.school)a.skill=Math.min(5,a.skill+1);
+   if(a.school&&!--a.school){a.skill=Math.min(5,a.skill+1);w.graduates??={};w.graduates[a.owner]=(w.graduates[a.owner]||0)+1}
   }else a.organization=Math.max(30,(a.organization??85)-3);
  }
 }
@@ -139,15 +141,15 @@ export function lines(s,adjacent){
    const path=network.get(u.region)||[];
    w.routes[u.id]=path;
    if(!path.length&&!u.move&&!u.siege&&u.provisions>0)u.provisions--;
-   if(path.length>2&&u.men>=3000&&s.month%3===0)f.treasury-=Math.floor(path.length/3);
+   
   }
  }
 }
 export function power(s,u,r){
- if(!s.front||!roman(u.owner))return 1;
+ if(!s.front||!roman(u.owner)||!civil(s,'caesar','senate'))return 1;
  const local=s.front.routes[u.id];
  const quality=(u.organization??85)/500+.83;
- const veteran=u.owner==='caesar'&&u.experience>=2?1.17:1;
+ const veteran=u.owner==='caesar'&&u.experience>=2?1.48:1;
  const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
  const width=['hills','forest'].includes(r.terrain)?6000:12000;
  return veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
@@ -177,15 +179,23 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  const name=a.commander?.join(' ')||'';
  const rapid=/Caesar|Antony|凯撒|安东尼/.test(name)||plan.posture==='rush';
  const cautious=/Pompey|Cato|庞培|加图/.test(name)||plan.posture==='guard';
- if(a.men<4800&&f.food>=20&&f.treasury>=28&&a.morale<70&&fieldAction(s,a.id,'draft',a.owner))return true;
+ if(rapid&&a.experience>=2&&a.men<8400&&f.treasury>=24&&f.food>=14&&
+    (here.id==='italiaN'||a.men<4800)&&fieldAction(s,a.id,'draft',a.owner))return true;
+ if(a.men<(rapid?7500:4800)&&a.experience<2&&f.food>=20&&f.treasury>=28&&a.morale<70&&fieldAction(s,a.id,'draft',a.owner))return true;
  if((a.organization<58||a.morale<43||vulnerable&&cautious&&pressure>a.men*.55)&&f.food>0){
   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
   return true;
  }
- const target=threats.find(r=>r.id===plan.target);
- if(!target||f.food<12||a.men<estimate(target)*(rapid?.75:1.2))return false;
+ // Secure the open southern road before pressing a fortified capital alone.
+ const wing=threats.find(r=>r.id==='picenum'&&here.id==='italiaN'&&rapid&&alone);
+ const target=wing||threats.find(r=>r.id===plan.target)||threats.find(r=>rapid&&r.id==='roma')||threats.find(r=>rapid&&r.id==='italiaN');
+ if(!target||f.food<5||a.men<estimate(target)*(rapid?.75:1.2))return false;
+ if(a.lastFront&&a.lastFront.origin===target.id&&time(s)-a.lastFront.at<3&&a.morale<75){
+  issue(s,a.id,'guard',null,a.owner);return true;
+ }
  const pace=rapid&&a.fatigue<40?'forced':/Labienus|拉比埃努斯/.test(name)?'cautious':'attack';
  if(!issue(s,a.id,pace,target.id,a.owner).ok)return false;
+ a.lastFront={origin:a.region,at:time(s)};
  if(a.move)a.move.tactic=rapid&&a.morale>75?'charge':cautious?'cover':'line';
  return true;
 }
@@ -195,5 +205,49 @@ export function allowRecruit(s,owner,owned){
  if(count<2)return true;
  const f=s.factions[owner];
  return count<Math.max(3,Math.ceil(owned.length/3))&&
-  (owner!=='senate'||(s.month%3===0&&f.stability>=45));
+  (owner!=='senate'||(s.month%6===0&&f.stability>=45));
+}
+
+// Grain and pay consumed by men on external campaigns, in place of a flat share
+// of civilian subsistence. Local inhabitants retain subsistence production.
+export function accounts(s,id,owned){
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return {food:0,pay:0};
+ const corps=s.armies.filter(a=>a.owner===id&&a.men>0);
+ const veterans=corps.filter(a=>a.experience>=2).reduce((n,a)=>n+a.men,0);
+ const distance=corps.reduce((n,a)=>n+Math.max(0,(s.front.routes[a.id]?.length||0)-2),0);
+ const administration=owned.reduce((n,r)=>n+(r.administrativeStatus==='occupied'?1:r.loyalty<55?.75:.35),0);
+ const local=owned.reduce((n,r)=>n+(r.loyalty>=65&&r.food>=4?1:0),0);
+ return {food:Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3),
+ pay:Math.round(administration+distance/2)-Math.floor(veterans/3600)};
+}
+export function allegiance(s,transfer,adjacent,log){
+ if(!s.front||!civil(s,'caesar','senate'))return;
+ const w=s.front;w.pressure??={};
+ for(const owner of ['caesar','senate']){
+  const rival=owner==='caesar'?'senate':'caesar';
+  const core=['roma','italiaN','picenum','italiaS'];
+  const victories=(s.battles||[]).filter(b=>time(s)-time(b)<=10&&[b.attacker.owner,b.defender.owner].includes(owner)&&[b.attacker.owner,b.defender.owner].includes(rival));
+  const defeats=victories.reduce((n,b)=>n+((b.attackerWins?b.attacker.owner:b.defender.owner)===owner?-1:1),0);
+  const controlled=core.filter(id=>site(s,id)?.owner===rival).length;
+  const fractured=controlled>=3&&site(s,'roma')?.owner===rival&&defeats>=2;
+  const f=s.factions[owner];
+  if(fractured&&s.month%3===0){
+   f.legitimacy=cap(f.legitimacy-3);
+   f.stability=cap(f.stability-2);
+  }
+  for(const r of s.regions.filter(r=>r.owner===owner)){
+   const garrison=s.armies.some(a=>a.owner===owner&&a.region===r.id&&a.men>0&&!a.move);
+   if(garrison||!fractured||!adjacent(r.id).some(e=>site(s,e.to)?.owner===rival)){
+    delete w.pressure[r.id];continue;
+   }
+   if(s.armies.some(a=>a.region===r.id&&a.siege))continue;
+   w.pressure[r.id]=(w.pressure[r.id]||0)+1;
+   r.loyalty=cap(r.loyalty-5);
+   if(w.pressure[r.id]===1)log(s,r.name[0]+' asks for a garrison after repeated defeats.',r.name[1]+'因连败动摇，请派驻军稳定局势。');
+   if(w.pressure[r.id]>=4&&r.loyalty<55&&transfer(s,r.id,rival).ok){
+    delete w.pressure[r.id];r.loyalty=40;
+    log(s,r.name[0]+' opened its gates.',r.name[1]+'守军无援，地方议会开城。');
+   }
+  }
+ }
 }

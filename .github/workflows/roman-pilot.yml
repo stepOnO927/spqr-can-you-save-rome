@@ -1,6 +1,7 @@
 name: Field pilot
 on:
   pull_request:
+    types: [reopened]
     paths: ['.github/workflows/roman-pilot.yml']
 permissions:
   contents: read

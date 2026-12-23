@@ -1,3 +1,4 @@
+import {politics as fieldPolitics} from './civic-events.js';
 import * as front from './front.js';
 import {roman,createCouncil,advanceCouncil} from './mandates.js';
 import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
@@ -403,7 +404,7 @@ export function issueMilitaryOrder(s,armyId,kind,targetId=null,owner=s.player,{e
   }
   if(kind==='reinforce'){
     const quote=reinforcementQuote(s,armyId,owner);if(!quote.ok)return quote;
-    f.treasury-=quote.treasury;f.food-=quote.food;f.manpower-=quote.manpower;a.men+=quote.men;a.lastReinforcedAt=s.year*12+s.month;
+    f.treasury-=quote.treasury;f.food-=quote.food;f.manpower-=quote.manpower;if(s.front)a.experience=Math.round(100*a.experience*a.men/(a.men+quote.men))/100;a.men+=quote.men;a.lastReinforcedAt=s.year*12+s.month;
     if(owner===s.player)log(s,`${a.name[0]} received ${quote.men.toLocaleString()} reinforcements at ${place.name[0]} (cost ${quote.treasury} treasury, ${quote.food} food, ${quote.manpower} manpower).`,`${a.name[1]}在${place.name[1]}补充${quote.men}人（花费国库${quote.treasury}、粮食${quote.food}、兵源${quote.manpower}）。`);
     return {ok:true,quote};
   }
@@ -882,7 +883,7 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const ride=horse?(target.terrain==='plain'?1.18:.91):1;
   const reserve=tactic==='reserve';
   const countered=!flank&&(assault||shield)&&readFormation(s,attacker.owner,defender.owner)===tactic;
-  const powerA=front.power(s,attacker,target)*ride*(reserve?.94:1)*(countered ? .9 : 1)*(flank?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+combatStrength(s,a,defender,target).powerA,lead.powerA);
+  const powerA=ride*(reserve?.94:1)*(countered ? .9 : 1)*(flank?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+front.power(s,a,target)*combatStrength(s,a,defender,target).powerA,front.power(s,attacker,target)*lead.powerA);
   const powerD=defenders.reduce((v,d)=>v+front.power(s,d,target)*(d===defender?lead.powerD:combatStrength(s,attacker,d,target).powerD),0);
   const count=units=>units.reduce((v,a)=>v+a.men,0);
   const menA=count(attackers),menD=count(defenders);
@@ -1062,7 +1063,7 @@ export function projectTaxPath(s,owner=s.player,level=s.factions[owner].tax,mont
 }
 function effectiveOfficeEffects(s,id){const effects=officeEffects(s,id);if(!s.world?.cursus)return effects;for(const [office,key] of [['finance','treasury'],['supply','food']]){const holder=s.world.offices?.[id]?.[office],p=s.world.characters?.[holder],obedience=s.world.cursus.obedience?.[holder]?.value??60;if(holder&&effects[key])effects[key]=Math.max(1,effects[key]+(obedience>=85&&p?.education>=75?1:0)-(obedience<35&&p?.education<75?1:0))}const advisers=(s.world.cursus.advisers||[]).filter(x=>x.actor===id&&s.world.characters?.[x.id]?.faction===id&&s.world.characters[x.id].alive&&s.world.characters[x.id].education>=75);effects.treasury+=Math.min(2,advisers.length);return effects}
 function troopSupplyPremium(s,id){return s.armies.filter(a=>a.owner===id&&a.men>0).reduce((sum,a)=>sum+a.men/1100*(grainProvisionFactor(s,id,a.region,s.markets)-1),0)}
-function baseForecastEconomy(s,id=s.player){const household=strongmanFactionEconomy(s,id);if(household)return {treasury:household.treasuryIncome-Math.round(household.troops/1100),food:household.foodTransfer-Math.round(household.troops/1200),manpower:household.manpower};const city=id===s.player?localCampaignCity(s):null;if(city){const b=city.lastCivicBudget;return {treasury:b?b.tax+(b.hinterlandRevenue||0)-b.upkeep:Math.ceil(city.population/6000)-Math.ceil(city.militia/1800),food:b?b.production+b.harvest-b.civilianNeed-b.guardNeed:Math.ceil(city.population/4000)-Math.ceil(city.population/6500)-Math.ceil(city.militia/2400),manpower:Math.max(5,Math.floor(city.population/800))}}const f=s.factions[id],owned=s.regions.filter(r=>r.owner===id),offices=effectiveOfficeEffects(s,id),ideas=activeModifiers(s,id),troops=s.armies.filter(a=>a.owner===id).reduce((n,a)=>n+a.men,0),rate={low:.65,normal:1,high:1.4}[f.tax],difficulty=id===s.player&&s.economicHandicap===true?({hard:.9,expert:.8}[s.difficulty]||1):1;return {treasury:Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0),food:Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0),manpower:owned.length*170+(ideas.manpower||0)+(id===s.player&&s.difficulty==='travel'?600:0)}}
+function baseForecastEconomy(s,id=s.player){const household=strongmanFactionEconomy(s,id);if(household)return {treasury:household.treasuryIncome-Math.round(household.troops/1100),food:household.foodTransfer-Math.round(household.troops/1200),manpower:household.manpower};const city=id===s.player?localCampaignCity(s):null;if(city){const b=city.lastCivicBudget;return {treasury:b?b.tax+(b.hinterlandRevenue||0)-b.upkeep:Math.ceil(city.population/6000)-Math.ceil(city.militia/1800),food:b?b.production+b.harvest-b.civilianNeed-b.guardNeed:Math.ceil(city.population/4000)-Math.ceil(city.population/6500)-Math.ceil(city.militia/2400),manpower:Math.max(5,Math.floor(city.population/800))}}const f=s.factions[id],owned=s.regions.filter(r=>r.owner===id),offices=effectiveOfficeEffects(s,id),ideas=activeModifiers(s,id),troops=s.armies.filter(a=>a.owner===id).reduce((n,a)=>n+a.men,0),rate={low:.65,normal:1,high:1.4}[f.tax],difficulty=id===s.player&&s.economicHandicap===true?({hard:.9,expert:.8}[s.difficulty]||1):1;return {treasury:Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-front.accounts(s,id,owned).pay-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0),food:Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2+front.accounts(s,id,owned).food)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0),manpower:owned.length*170+(ideas.manpower||0)+(id===s.player&&s.difficulty==='travel'?600:0)}}
 function economy(s){
   for(const [id,f] of Object.entries(s.factions)){
     if(s.localCampaign?.id===id)continue;
@@ -1078,8 +1079,8 @@ function economy(s){
     // Legacy resource handicaps are opt-in; decision quality is independent
     // of the difficulty setting. Old saves remain valid without the option.
     const difficulty=id===s.player&&s.economicHandicap===true?({hard:.9,expert:.8}[s.difficulty]||1):1;
-    f.treasury+=Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0);
-    f.food+=Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0);
+    f.treasury+=Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-front.accounts(s,id,owned).pay-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0);
+    f.food+=Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2+front.accounts(s,id,owned).food)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0);
     {const fu=formationUpkeepDelta(s,id);f.treasury-=Math.round(fu.treasury);f.food-=Math.round(fu.food)}
     f.stability=Math.max(0,Math.min(100,f.stability+offices.stability+(ideas.stability||0)+(s.month===1&&s.world.constitutionalOversight?.[id]?1:0)));
     const manpowerGain=owned.length*170+(ideas.manpower||0)+(id===s.player&&s.difficulty==='travel'?600:0);
@@ -1516,7 +1517,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
 // simulated outcome is not announced until a courier has had time to arrive.
 export function advanceRomanVictory(s){
  if(!['caesar','senate'].includes(s.player)||s.victory)return;
- const opponent=s.player==='caesar'?'senate':'caesar',survives=s.regions.some(r=>r.owner===opponent)||s.armies.some(a=>a.owner===opponent&&a.men>0),ownSurvives=s.regions.some(r=>r.owner===s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0);
+ const opponent=s.player==='caesar'?'senate':'caesar',survives=(!s.front&&s.regions.some(r=>r.owner===opponent))||s.armies.some(a=>a.owner===opponent&&a.men>0),ownSurvives=s.regions.some(r=>r.owner===s.player)||s.armies.some(a=>a.owner===s.player&&a.men>0);
  if(survives||!ownSurvives||!isWar(s,s.player,opponent)){delete s.world.romanVictoryNotice;return}
  let notice=s.world.romanVictoryNotice;if(!notice||notice.opponent!==opponent){s.world.romanVictoryNotice={opponent,remaining:3};return}
  if(--notice.remaining>0)return;delete s.world.romanVictoryNotice;s.victory=true;s.victor=s.player;
@@ -1592,6 +1593,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
     for(const b of group)b.siege=left>0?{...b.siege,remaining:left}:null;
     if(left<=0){const witnessed=a.owner===s.player||r.owner===s.player;transferTerritory(s,r.id,a.owner);r.loyalty=36;if(witnessed)log(s,`${r.name[0]} surrendered after a siege.`,`${r.name[1]}在围攻后投降。`)}
   }
+  if(war)front.allegiance(s,transferTerritory,adjacent,log);
   advanceTerritories(s);
   advanceLocalCivicEconomy(s);
   advanceLocalEntities(s);
@@ -1635,6 +1637,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceHanWorld(s);
   if(!autoplayPlayer&&s.experience)advanceCourts(s,diplomacy);
   advanceLiving(s);
+  if(war)for(const id of ['caesar','senate'])fieldPolitics(s,id,autoplayPlayer||id!==s.player,adjacent,log);
   if(s.front&&!war)front.recover(s);
   if(councilActive)advanceCouncil(s,hadRome);
   advanceWheels(s,{forecast:forecastEconomy});

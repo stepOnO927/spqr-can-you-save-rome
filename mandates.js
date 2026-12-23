@@ -10,7 +10,56 @@ const strength=units=>units.reduce((n,a)=>n+a.men,0);
 const cap=n=>Math.min(100,Math.max(0,n));
 const over=s=>s.defeat||s.victory||s.peacefulVictory;
 const label=(s,id,z)=>s.regions.find(r=>r.id===id)?.name?.[z?1:0]||'—';
+// Each brief names an observable, reproducible predicate. No true enemy strengths.
+const wins=s=>(s.battles||[]).filter(b=>(b.attacker.owner===s.player&&b.attackerWins)||(b.defender.owner===s.player&&!b.attackerWins));
+const goals={
+ reserve:['Raise field strength by 2,000','扩军两千',s=>strength(troops(s)),2000],
+ shield:['Win using shields','盾阵取胜',s=>wins(s).filter(b=>b.attacker.owner===s.player&&b.tactic==='cover').length,1],
+ pincer:['Win a flanking attack','夹击获胜',s=>wins(s).filter(b=>b.flank&&b.attacker.owner===s.player).length,1],
+ ward:['Win on defense','守势歼敌',s=>wins(s).filter(b=>b.defender.owner===s.player).length,1],
+ treasury:['Build a 20 ¤ surplus','增加二十国库',s=>s.factions[s.player].treasury,20],
+ order:['Restore four stability','稳定度增加四点',s=>s.factions[s.player].stability,4,100],
+ right:['Gain five legitimacy','合法性增加五点',s=>s.factions[s.player].legitimacy,5,100],
+ stores:['Establish a depot','建设前进仓库',s=>own(s).filter(r=>r.depot===s.player).length,1],
+ medics:['Return 200 veterans','收治二百伤兵',s=>s.front?.restored?.[s.player]||0,200],
+ amnesty:['Exchange prisoners','交换战俘',s=>s.front?.exchanges||0,1],
+ school:['Graduate an officer','完成军官训练',s=>s.front?.graduates?.[s.player]||0,1],
+ arms:['Field another legion','增编一个军团',s=>troops(s).length,1],
+ cohesion:['Restore average morale by eight','平均士气恢复八点',s=>Math.floor(troops(s).reduce((n,a)=>n+a.morale,0)/Math.max(1,troops(s).length)),8,100],
+ peace:['End a war','结束一场战争',s=>-s.wars.filter(x=>x.includes(s.player)).length,1,0],
+ advance:['Expand by two theaters','净增两个战区',s=>own(s).length,2],
+ bridge:['Guard both sides of the Alps','驻守山南与纳博讷高卢',s=>['cisalpine','narbo'].filter(id=>held(s,id)&&strength(station(s,id))>=800).length,0,2],
+ coast:['Secure southern Italy and Sicily','确保意南与西西里控制权',s=>['italiaS','sicilia'].filter(id=>held(s,id)).length,0,2],
+ iberia:['Unify Hispania','统一西班牙两地',s=>['hispaniaN','hispaniaS'].filter(id=>held(s,id)).length,0,2],
+ gaul:['Control all three Gallic theaters','统一高卢三战区',s=>['gaul','narbo','cisalpine'].filter(id=>held(s,id)).length,0,3],
+ south:['Garrison the African granary','非洲粮仓驻军两千',s=>held(s,'africa')?strength(station(s,'africa')):0,0,2000],
+ consuls:['Secure Picenum and Rome','稳控皮凯努姆与罗马',s=>['picenum','roma'].filter(id=>held(s,id)).length,0,2],
+ east:['Secure the Greek crossing','控制伊庇鲁斯与亚该亚',s=>['epirus','achaia'].filter(id=>held(s,id)).length,0,2]
+};
+function expand(s,options,base,fresh){
+ const w=s.fieldCouncil,f=s.factions[s.player],extra=[];
+ for(const [kind,[,,score,delta,limit]] of Object.entries(goals)){
+  if(!fresh(kind))continue;
+  const n=score(s),target=delta?n+delta:limit;
+  if(target<=n||target>limit||(!delta&&!n&&kind!=='south'))continue;
+  if(kind==='amnesty'&&(!s.front?.captives.some(p=>p.owner===s.player)||!s.front.captives.some(p=>p.captor===s.player)))continue;
+  if(kind==='medics'&&!(s.front?.care.filter(p=>p.owner===s.player).reduce((v,p)=>v+p.count,0)>=200))continue;
+  if(['stores','school','arms','reserve'].includes(kind)&&(f.treasury<24||f.food<8))continue;
+  if(kind==='pincer'&&troops(s).length<2)continue;
+  if(kind==='school'&&!troops(s).some(a=>a.skill<5))continue;
+  extra.push({kind,id:base.id,target,months:delta?8:12,gold:0,food:0,available:true});
+ }
+ const starting=(w.tries*7+Math.abs(w.offer))%Math.max(1,extra.length);
+ const selected=extra.slice(starting).concat(extra.slice(0,starting));
+ const decrees=options.filter(o=>!o.months),standard=options.filter(o=>o.months&&o.available);
+ const head=standard.filter(o=>['link','relief','rally','drill','hold'].includes(o.kind));
+ const preferred=[...new Set([...head,...standard])];
+ const supply=standard.find(o=>o.kind==='granary');
+ const next=[...new Set([...preferred.slice(0,2),...(supply&&w.tries%3===2?[supply]:[]),...selected,...preferred])];
+ return decrees.concat(next.slice(0,4-decrees.length));
+}
 const titles={
+ ...Object.fromEntries(Object.entries(goals).map(([k,v])=>[k,v.slice(0,2)])),
  bread:['Open the granaries','开仓安民'],levy:['Veterans’ oath','老兵宣誓'],
  link:['Reopen the Via Flaminia','打通弗拉米尼亚大道'],relief:['Relief column','机动救援'],rally:['Recall the stragglers','收拢溃兵'],
  hold:['Hold the line','保卫前线'],drill:['Rebuild the legion','休整补员'],
@@ -58,9 +107,12 @@ export function advanceCouncil(s,hadRome){
  const t=now(s),m=w.mission;
  if(m){
   const present=station(s,m.id),left=m.end-t;
-  if(over(s)||!atWar(s)){
+  if(Object.hasOwn(goals,m.kind)&&!s.defeat&&goals[m.kind][2](s)>=m.target)finish(s,true);
+  else if(over(s)||!atWar(s)){
    if(m.reserve)s.factions[s.player].manpower+=m.reserve;
    note(s,m.kind,m.id,'closed');w.mission=null;w.due=t+3;
+  }else if(Object.hasOwn(goals,m.kind)){
+   if(left<=0)finish(s,false);
   }else if(m.kind==='link'){
    const joined=['roma','italiaN'].every(id=>held(s,id)&&strength(station(s,id))>=800);
    if(joined||left<=0)finish(s,joined);
@@ -117,7 +169,7 @@ export function choices(s,adjacent){
  if(!held(s,'roma')&&fresh('drive'))add('drive','roma',7,0,0);
  else add('strike',base.id,6,0,0);
  if(fresh('granary'))add('granary',base.id,4,0,0,{target:Math.max(10,Math.ceil(f.food)+6)});
- return options;
+ return expand(s,options,base,fresh);
 }
 export function accept(s,kind,adjacent){
  const m=choices(s,adjacent).find(o=>o.kind===kind&&o.available);
@@ -138,6 +190,7 @@ export function accept(s,kind,adjacent){
 
 function brief(m,z){
  const d=(a,b)=>z?b:a,N=m.target;
+ if(Object.hasOwn(goals,m.kind))return d('Target ','目标值 ')+N+d(' → +18 ¤ and 5 legitimacy',' → 国库 +18、合法性 +5');
  return ({
   link:d('Garrison both Rome and Northern Italy with 800 each → +14 grain, +12 ¤','罗马与意北各留驻至少 800 人 → 粮食 +14、国库 +12'),
   rally:d('Return this legion to base → garrison morale +15, stability +5','将疲军撤回此地 → 驻军士气 +15、稳定 +5'),
@@ -187,7 +240,7 @@ export function mountCouncil(s,z,adjacent,pause,render,esc,focus){
   dialog.innerHTML='<button class="leave">×</button><b>SENATVS · '+esc(f.treasury)+' ¤　'+d('Grain ','粮 ')+esc(f.food)+'</b>'+forum+
    '<h2>'+ (Number.isFinite(w.rome)&&w.rome>t?d('The Forum awaits your decree','罗马广场，万众静候')+' · '+left(w.rome):d('Council of war','军团会议'))+'</h2>'+
    (ceremony?'<p>'+d('The grain queue reaches the Forum. Open the stores or summon the veterans before the city turns on you.','领粮的队伍已排到广场。开仓能稳住人心，召回老兵能稳住城防。三个月内决定，逾期两项都放弃。')+'</p>':'')+
-   (m?'<section>'+describe(m)+'<progress max="'+Number(m.months)+'" value="'+(t-m.begin)+'"></progress>'+left(m.end)+' · '+(m.kind==='link'?['roma','italiaN'].map(id=>place(id)+' '+strength(station(s,id))+'/800').join(' · '):m.kind==='granary'?d('Grain ','粮食 ')+Number(f.food)+'/'+Number(m.target):d('Garrison ','驻军 ')+strength(station(s,m.id)))+'<button data-focus>'+d('Locate on map','前往战区')+' ›</button></section>':'')+
+   (m?'<section>'+describe(m)+'<progress max="'+Number(m.months)+'" value="'+(t-m.begin)+'"></progress>'+left(m.end)+' · '+(Object.hasOwn(goals,m.kind)?goals[m.kind][2](s)+'/'+Number(m.target):m.kind==='link'?['roma','italiaN'].map(id=>place(id)+' '+strength(station(s,id))+'/800').join(' · '):m.kind==='granary'?d('Grain ','粮食 ')+Number(f.food)+'/'+Number(m.target):d('Garrison ','驻军 ')+strength(station(s,m.id)))+'<button data-focus>'+d('Locate on map','前往战区')+' ›</button></section>':'')+
    opts.map(o=>'<button data-pact="'+o.kind+'" '+(o.available?'':'disabled')+'>'+describe(o)+
     (o.months?'<em>'+o.months+d(' months',' 个月')+(o.gold?' · −'+o.gold+' ¤':'')+(o.food?d(' · Grain −',' · 粮 −')+o.food:'')+'</em>':'')+
     (o.available?'':d(' · Insufficient reserves',' · 资源不足'))+'</button>').join('')+

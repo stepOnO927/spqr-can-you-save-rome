@@ -72,7 +72,7 @@ if(typeof document!=='undefined'){
   const label=(en,cn)=>zh()?cn:en;
   const trigger=document.createElement('button');trigger.id='save-transfer-open';trigger.type='button';trigger.textContent=label('Transfer saves','迁移存档');
   const dialog=document.createElement('dialog');dialog.id='save-transfer-dialog';
-  dialog.innerHTML='<form method="dialog"><button class="transfer-close" aria-label="Close">×</button></form><h2></h2><p class="transfer-help"></p><div class="transfer-actions"><button type="button" id="save-transfer-export"></button><label id="save-transfer-import-label" for="save-transfer-file"></label><input id="save-transfer-file" type="file" accept=".json,application/json"></div><p id="save-transfer-status" role="status" aria-live="polite"></p>';
+  dialog.innerHTML='<form method="dialog"><button class="transfer-close" aria-label="Close">×</button></form><h2></h2><p class="transfer-help"></p><div class="transfer-actions"><a role="button" tabindex="0" id="save-transfer-export" style="display:inline-block;padding:.65em 1em;border:1px solid currentColor;cursor:pointer"></a><label id="save-transfer-import-label" for="save-transfer-file"></label><input id="save-transfer-file" type="file" accept=".json,application/json"></div><p id="save-transfer-status" role="status" aria-live="polite"></p>';
   document.body.append(dialog);
   // Keep the entry with each view's save controls. The campaign redraws its
   // toolbar, so reattach the same button after a redraw instead of floating
@@ -84,6 +84,23 @@ if(typeof document!=='undefined'){
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   refresh();
   trigger.onclick=()=>{refresh();dialog.showModal()};
-  dialog.querySelector('#save-transfer-export').onclick=()=>{const status=dialog.querySelector('#save-transfer-status');try{const bundle=exportSaves(localStorage);if(!Object.keys(bundle.saves).length){status.textContent=label('No saved campaigns found on this site.','此网站没有找到已保存的战役。');return}const url=URL.createObjectURL(new Blob([JSON.stringify(bundle)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=`spqr-saves-${new Date().toISOString().slice(0,10)}.json`;link.hidden=true;dialog.append(link);try{link.click()}finally{link.remove()}setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent=label('Save file exported. Keep it private.','存档文件已导出，请妥善保管。')}catch{status.textContent=label('Could not read browser saves.','无法读取浏览器存档。')}};
+  const link=dialog.querySelector('#save-transfer-export');
+  link.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();link.click()}};
+  link.onclick=event=>{
+    const status=dialog.querySelector('#save-transfer-status');
+    try{
+      const bundle=exportSaves(localStorage);
+      if(!Object.keys(bundle.saves).length){
+        event.preventDefault();status.textContent=label('No saved campaigns found on this site.','此网站没有找到已保存的战役。');return;
+      }
+      const url=URL.createObjectURL(new Blob([JSON.stringify(bundle)],{type:'application/json'}));
+      link.download='spqr-saves-'+new Date().toISOString().slice(0,10)+'.json';
+      link.href=url;
+      setTimeout(()=>{if(link.href===url)link.removeAttribute('href');URL.revokeObjectURL(url)},60000);
+      status.textContent=label('Save file exported. Keep it private.','存档文件已导出，请妥善保管。');
+    }catch{
+      event.preventDefault();status.textContent=label('Could not read browser saves.','无法读取浏览器存档。');
+    }
+  };
   dialog.querySelector('#save-transfer-file').onchange=async event=>{const status=dialog.querySelector('#save-transfer-status'),file=event.target.files?.[0];if(!file)return;try{if(file.size>50*1024*1024)throw Error('File too large');const result=importSaves(JSON.parse(await file.text()),localStorage);status.textContent=label(`Imported ${result.imported.length}; already present ${result.unchanged.length}; skipped ${result.skipped.length}. Reload to see imported saves.`,`已导入 ${result.imported.length} 项，已有 ${result.unchanged.length} 项，跳过 ${result.skipped.length} 项。刷新页面后即可读取。`)+(result.skipped.length?' '+result.skipped.map(issue=>transferIssue(issue,zh())).join(label('; ','；')):'')+(!localStorage.persistent?' '+label('Browser storage is restricted; export a file before closing.','浏览器存储受限；关闭前请导出文件。'):'')}catch(error){status.textContent=label('Import failed: '+error.message,'导入失败：'+(error.message==='File too large'?'文件超过 50 MB。':error instanceof SyntaxError||error.message==='Invalid SPQR transfer file'?'请选择有效的 SPQR 迁移文件。':'请检查文件是否可读，以及浏览器是否有足够的存储空间。'))}event.target.value=''};
 }

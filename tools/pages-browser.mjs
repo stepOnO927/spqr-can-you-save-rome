@@ -53,9 +53,16 @@ try{
   assert.ok(campaign?.includes('"regions"'));
   await main.locator('#load').evaluate(button=>button.click());
   await main.locator('#save-transfer-open').click();
-  const downloadPromise=main.waitForEvent('download');
-  await main.locator('#save-transfer-export').click();
-  const exported=JSON.parse(await fs.readFile(await (await downloadPromise).path(),'utf8'));
+  await main.locator('#save-transfer-dialog[open]').waitFor();
+  const [download]=await Promise.all([
+    main.waitForEvent('download'),
+    main.locator('#save-transfer-export').click().then(async()=>{
+      const message=await main.locator('#save-transfer-status').innerText();
+      assert.match(message,/Save file exported|存档文件已导出/);
+    })
+  ]);
+  assert.equal(await download.failure(),null);
+  const exported=JSON.parse(await fs.readFile(await download.path(),'utf8'));
   assert.equal(exported.saves['spqr-save-1'],campaign);
   await main.close();
 

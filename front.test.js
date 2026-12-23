@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -11,4 +11,17 @@ ledger(s);a.move={to:b.region,progress:1};b.move={to:a.region,progress:1};inters
 test('reported campaign objective',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 ledger(s);Object.assign(s.regions[1],{tax:4,x:5,y:2});Object.assign(s.regions[0],{tax:3,x:2,y:3});const plan=strategy(s,'caesar',s.regions.slice(1),s.regions.slice(0,1));check(plan.target==='italiaN'&&plan.end===-581);check(fieldOrders(s,a,plan,[s.regions[1]],()=>3000,()=>({ok:true})));check(allowRecruit(s,'senate',[]))
+});
+import {dispatches,politics,decide} from './civic-events.js';
+test('poltest',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);check(accounts(s,a.owner,s.regions.slice(0,1)).food===1);check(accounts(s,b.owner,s.regions.slice(1)).pay===-1);s.regions.push(...['roma','picenum','italiaS'].map(id=>({id,owner:'caesar',loyalty:70})));s.battles=[1,2].map(()=>({year:s.year,month:1,attacker:a,defender:b,attackerWins:true}));s.regions[1].name=['north','北'];b.move={};let opened=0;for(let i=0;i<7;i++){s.month++;allegiance(s,()=>{opened++;return {ok:true}},()=>[{to:'roma'}],()=>{})}check(opened===1)
+});
+test('frtest',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);check(fieldAction(s,a.id,'depot'));check(!fieldAction(s,a.id,'depot'));check(fieldAction(s,a.id,'train'));for(let i=0;i<3;i++)recover(s);check(a.skill===4&&s.front.graduates.caesar===1);check(f.treasury===54)
+});
+test('evcheck',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+s.front={opened:-598,captives:[]};s.seed=72;politics(s,'caesar',false,()=>[],()=>{});check(dispatches.length===60&&new Set(dispatches.map(d=>d[0])).size===60);check(decide(s,'caesar',true)&&!decide(s,'caesar',true));s.month+=2;politics(s,'caesar',false,()=>[],()=>{});check(!s.front.politics.caesar.pending);
 });
