@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -24,4 +24,13 @@ ledger(s);check(fieldAction(s,a.id,'depot'));check(!fieldAction(s,a.id,'depot'))
 test('evcheck',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 s.front={opened:-598,captives:[]};s.seed=72;politics(s,'caesar',false,()=>[],()=>{});check(dispatches.length===60&&new Set(dispatches.map(d=>d[0])).size===60);check(decide(s,'caesar',true)&&!decide(s,'caesar',true));s.month+=2;politics(s,'caesar',false,()=>[],()=>{});check(!s.front.politics.caesar.pending);
+});
+test('road screening charged once and territorial replay',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+s.alliances=[];recordFront(s);recordFront(s);check(s.front.history.length===1);const post={id:'post',owner:b.owner,fort:3};s.regions.push(post);a.move={remaining:2,totalMonths:2};for(let i=0;i<2;i++)screenRoad(s,a,s.regions[1],()=>[{to:'post'}],()=>{});check(a.move.remaining===3);s.victory=true;recordFront(s);check(s.front.history.at(-1).stage===6)
+});
+
+test('restore a lost standard without duplicating veterans',()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.front.tradition.old={owner:'caesar',name:['X','十']};s.front.care=[{id:'old',owner:'caesar'}];let calls=0;const levy=()=>{calls++;s.armies.push({id:'new'});return true};check(!rebuild(s,'old',b.region,levy));check(rebuild(s,'old',a.region,levy));check(!rebuild(s,'old',a.region,levy));check(calls===1&&s.front.care[0].id==='new')
 });

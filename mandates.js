@@ -85,6 +85,7 @@ function finish(s,ok){
   w.wins++;
   if(m.kind==='drill'){
    const a=station(s,m.id).find(a=>a.id===m.unit);
+   if(s.front)a.experience=Math.round(100*a.experience*a.men/(a.men+m.reserve))/100;
    a.men+=m.reserve;a.morale=cap(a.morale+18);
   }else if(m.kind==='link'){f.food+=14;f.treasury+=12}
   else if(m.kind==='relief'||m.kind==='rally'){
@@ -285,7 +286,8 @@ export function risk(s,units,q,dest,tactic,read,flank,fort,sightings,z){
  const terrain=({urban:1.25,hills:1.2,forest:1.12,desert:1.06})[dest.terrain]||1;
  const wall=fort&&!fort.stale?fort.band[1]:0;
  const counter=!flank&&read===tactic;
- const power=q.men*factor*(flank?1.12:counter?.9:1)*food*(.65+morale/200);
+ const readiness=s.front?units.reduce((v,a)=>v+a.men*((a.organization??85)/500+.83)*(a.owner==='caesar'&&a.experience>=2?1.48:1)*(1-Math.min(.16,(a.fatigue||0)/600)),0)/q.men:1;
+ const power=readiness*q.men*factor*(flank?1.12:counter?.9:1)*food*(.65+morale/200);
  const resistance=terrain*(1+.12*wall);
  const parity=Math.max(1,Math.round(power/resistance));
  const seen=sightings.filter(a=>a.region===dest.id&&now(s)-now(a)<=3).length;

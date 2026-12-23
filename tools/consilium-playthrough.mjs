@@ -27,6 +27,27 @@ try{
  await click('[data-tab=military]');await click('[data-select-army=xiii]');
  await march('roma');
  for(let i=0;i<3;i++)await next();
+ // Respond to relief armies and failed assaults through the same field controls.
+ for(let i=0;i<45&&!await visible('#review-outcome');i++){
+  if(await visible('#field-council')&&(await el('#field-council').innerText()).includes('颁令'))break;
+  if(await visible('#field-service')){
+   await click('#field-service');
+   if(await visible('[data-cmd=draft]'))await click('[data-cmd=draft]');
+   await click('.front-service [data-close]');await el('.front-service').waitFor({state:'detached'});
+  }
+  await click('[data-tab=military]');
+  const button=el('.army-list [data-dispatch=xiii]');
+  if(await button.isVisible()){
+   await button.click();
+   for(const extra of await el('[data-column]:enabled').all())await extra.click();
+   const choices=await el('#march-destination option:enabled').evaluateAll(a=>a.map(o=>o.value));
+   const nextStop=['roma','italiaN','cisalpine'].find(k=>choices.includes(k));
+   if(nextStop){
+    await el('#march-destination').selectOption(nextStop);await click('[data-doctrine=charge]');await click('#confirm-column');
+   }else await click('#cancel-march');
+  }else await click('[data-tab=map]');
+  await next();
+ }
  await click('#field-council');
  await click('[data-pact=bread]');
  console.log('ROMA decree enacted');
@@ -36,7 +57,7 @@ try{
    const title=await el('#field-council').innerText();
    if(title.includes('择策')){
     await click('#field-council');
-    for(const key of ['drill','hold','link','relief','rally','rescue','granary','strike','drive']){
+    for(const key of ['drill','hold','link','relief','rally','rescue','granary','strike','drive',...await el('[data-pact]:enabled').evaluateAll(nodes=>nodes.map(b=>b.dataset.pact))]){
      if(key===prior)continue;
      const selector='[data-pact="'+key+'"]:enabled';
      if(await visible(selector)){

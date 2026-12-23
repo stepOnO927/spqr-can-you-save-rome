@@ -13,12 +13,12 @@ export function validateFront(s){
  for(const p of [...w.care,...w.captives])if(!Number.isSafeInteger(p.count)||p.count<=0||!roman(p.owner)||!Number.isInteger(p.due))throw Error('Invalid casualty batch');
 }
 export function losses(s,a,n,won,captor,side){
- if(!civil(s,a.owner,captor)||!n)return;
+ if(s.world?.imperium?.enabled===false||!civil(s,a.owner,captor)||!n)return;
  const w=ledger(s),now=time(s),stats=side.casualties??={dead:0,wounded:0,lost:0,captured:0,deserted:0,detached:0};
  const split={wounded:Math.floor(n*(won?.44:.32)),captured:won?0:Math.floor(n*.16),lost:Math.floor(n*.08),deserted:Math.floor(n*(a.morale<40?.13:.05)),detached:Math.floor(n*.10)};
  split.dead=n-Object.values(split).reduce((x,y)=>x+y,0);
  for(const [k,v] of Object.entries(split))stats[k]+=v;
- const batch={owner:a.owner,id:a.id,due:now+2};
+ const batch={owner:a.owner,id:a.id,experience:a.experience,due:now+2};
  if(split.captured)w.captives.push({...batch,captor,count:split.captured});
  for(const [kind,count,delay] of [['wounded',split.wounded,a.owner==='caesar'?1:2],['detached',split.detached,-1],['lost',Math.floor(split.lost/2),3]])
   if(count)w.care.push({...batch,kind,count,due:batch.due+delay});
@@ -65,7 +65,7 @@ export function recover(s){
   if((!home||f.food<2||f.treasury<1)&&time(s)-p.due<3)return true;
   if(home&&f.food>=2&&f.treasury>=1){
    f.food--;f.treasury--;
-   const n=Math.max(0,Math.min(p.count,14000-a.men));a.men+=n;f.manpower+=p.count-n;
+   const n=Math.max(0,Math.min(p.count,14000-a.men));if(n&&Number.isFinite(p.experience))a.experience=Math.round(100*(a.experience*a.men+n*p.experience)/(a.men+n))/100;a.men+=n;f.manpower+=p.count-n;
   }else f.manpower+=p.count;
   w.returned+=p.count;w.restored??={};w.restored[p.owner]=(w.restored[p.owner]||0)+p.count;return false;
  });
@@ -159,7 +159,7 @@ export function power(s,u,r){
 
 export function strategy(s,owner,targets,owned){
  const w=s.front;
- if(!w||!roman(owner)||!targets.length)return;
+ if(!w||!roman(owner)||!targets.length||!civil(s,'caesar','senate'))return;
  const f=s.factions[owner],prev=w.operations[owner],now=time(s);
  const base=owned.find(r=>r.id==='roma')||owned.find(r=>r.id==='cisalpine')||owned[0];
  const posture=s.doctrines?.[owner]||(f.food<18?'raid':owner==='caesar'?'rush':'guard');
@@ -179,8 +179,20 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  const name=a.commander?.join(' ')||'';
  const rapid=/Caesar|Antony|凯撒|安东尼/.test(name)||plan.posture==='rush';
  const cautious=/Pompey|Cato|庞培|加图/.test(name)||plan.posture==='guard';
+ // A mobile command can move to Brundisium before the northern route closes.
+ if(cautious&&here.id==='roma'&&a.id==='pompey'&&threats.some(r=>r.id==='italiaN')&&
+    site(s,'italiaS')?.owner===a.owner&&!a.fellBack&&f.food>18&&
+    !s.armies.some(b=>b.owner===a.owner&&b.region==='italiaN'&&!b.move&&b.men>0)&&
+    issue(s,a.id,'retreat','italiaS',a.owner).ok){a.fellBack=true;return true}
+ if(rapid&&here.id==='italiaN'&&a.men>=5300&&threats.some(r=>r.id==='roma')&&a.morale>=70&&
+    issue(s,a.id,'attack','roma',a.owner).ok){if(a.move)a.move.tactic='charge';return true}
  if(rapid&&a.experience>=2&&a.men<8400&&f.treasury>=24&&f.food>=14&&
     (here.id==='italiaN'||a.men<4800)&&fieldAction(s,a.id,'draft',a.owner))return true;
+ if(a.owner==='caesar'&&here.id==='narbo'&&a.men<7200&&threats.some(r=>r.id==='hispaniaN')&&f.food>8){
+  if(f.treasury>=24&&fieldAction(s,a.id,'draft',a.owner))return true;
+  if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
+  return true;
+ }
  if(a.men<(rapid?7500:4800)&&a.experience<2&&f.food>=20&&f.treasury>=28&&a.morale<70&&fieldAction(s,a.id,'draft',a.owner))return true;
  if((a.organization<58||a.morale<43||vulnerable&&cautious&&pressure>a.men*.55)&&f.food>0){
   if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
@@ -250,4 +262,53 @@ export function allegiance(s,transfer,adjacent,log){
    }
   }
  }
+}
+
+export function phase(s){
+ const id=s.player,w=s.front,f=s.factions[id],own=s.regions.filter(r=>r.owner===id);
+ if(s.victory||s.peacefulVictory||!civil(s,'caesar','senate'))return 6;
+ if(s.world?.romanVictoryNotice||s.world?.romanDefeatNotice)return 5;
+ if(f.stability<36||f.legitimacy<30||own.some(r=>w?.pressure?.[r.id]>=2))return 4;
+ if(s.wars.filter(pair=>pair.includes(id)).length>1||s.armies.filter(a=>a.owner===id&&a.siege).length>1)return 3;
+ if(s.armies.some(a=>a.owner===id&&(a.move?.sea||a.journeyHistory?.some(x=>x.sea)))||own.some(r=>r.id==='roma')&&id==='caesar')return 2;
+ return s.battles?.length||own.some(r=>r.id==='italiaN')&&id==='caesar'?1:0;
+}
+export function recordFront(s){
+ const w=ledger(s),id=s.player,f=s.factions[id],last=w.history.at(-1);
+ const land=s.regions.filter(r=>r.owner===id).map(r=>r.id);
+ const stage=phase(s);
+ const previous=new Set(last?.land);
+ if(last&&stage===last.stage&&land.length===previous.size&&land.every(r=>previous.has(r))&&s.year===last.year)return;
+ w.history.push({year:s.year,month:s.month,land,stage,gold:f.treasury,food:f.food,
+  allies:s.alliances.filter(p=>p.includes(id)).map(p=>p.find(x=>x!==id)),
+  legitimacy:f.legitimacy,restored:w.restored?.[id]||0});
+}
+export function zone(s,r){
+ const units=s.armies.filter(a=>a.owner===r.owner&&a.region===r.id&&!a.move&&!a.siege&&a.men>0);
+ const garrison=units.reduce((n,a)=>n+a.men*a.morale/100+(a.mounted||0)*.5,0);
+ return Math.round((garrison+(r.fort||0)*1500)*(r.terrain==='hills'?1.2:1));
+}
+export function screenRoad(s,a,end,adjacent,log){
+ if(!a.move||a.move.sea||a.move.screened||!end||!civil(s,a.owner,end.owner))return;
+ const posts=adjacent(end.id).filter(e=>!e.sea&&e.to!==a.region).map(e=>site(s,e.to)).filter(r=>r&&r.owner===end.owner);
+ const force=posts.reduce((v,r)=>Math.max(v,zone(s,r)),0);
+ if(force<Math.max(2400,a.men*.7))return;
+ a.move.screened=true;
+ const cost=Math.max(1,Math.ceil(a.men/3000));
+ if(a.move.pace==='forced'&&a.provisions>=cost){
+  a.provisions-=cost;a.fatigue=cap((a.fatigue||0)+8);
+ }else{
+  a.move.remaining++;a.move.totalMonths=(a.move.totalMonths||a.move.remaining-1)+1;
+ }
+ if(a.owner===s.player)log(s,'Enemy pickets delayed the march or consumed extra supplies.','道路受敌军控制，行军延迟或额外消耗口粮。');
+}
+
+export function rebuild(s,old,where,recruit){
+ const w=s.front,reg=w?.tradition?.[old],r=site(s,where);
+ if(!reg||reg.owner!==s.player||reg.rebuilt||s.defeat||s.armies.some(a=>a.id===old)||r?.owner!==s.player)return false;
+ if(!recruit(s,where,s.player))return false;
+ const force=s.armies.at(-1);
+ force.name=reg.name.slice();force.predecessor=old;reg.rebuilt=force.id;
+ for(const batch of w.care)if(batch.id===old&&batch.owner===s.player)batch.id=force.id;
+ return true;
 }

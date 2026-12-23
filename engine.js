@@ -1052,6 +1052,7 @@ function advanceMarchConditions(s,a){
   // The destination's real controller is checked only on arrival. Checking it
   // en route would disclose a hidden border change before the army gets there.
  delete move.blocked;
+ if(s.front&&move.remaining===1)front.screenRoad(s,a,region(s,move.to),adjacent,log);
  move.elapsed=(move.elapsed||0)+1;move.remaining--;move.progress=Math.min(1,move.elapsed/(move.totalMonths||move.elapsed));
 }
 
@@ -1553,6 +1554,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   // continues so the surviving countries can still make their own decisions.
   if(s.defeat&&!autoplayPlayer)return s;
   initializeWorld(s);initializeMail(s);initializeMailReports(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
+  if(imperiumOn(s)&&roman(s)&&front.civil(s,'caesar','senate'))front.recordFront(s);
   const chronicleBefore=captureCampaignState(s);
   const councilActive=!autoplayPlayer&&roman(s)&&!!s.experience;
   if(councilActive&&s.fieldCouncil?.owner!==s.player)s.fieldCouncil=createCouncil(s);
@@ -1565,7 +1567,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   const playerCity=localCampaignCity(s);if(playerCity){playerCity.treasury=s.factions[s.player].treasury;playerCity.food=s.factions[s.player].food}
   if(imperiumOn(s))advanceFocuses(s,{autoplayPlayer,log,sendInquiry});advanceReorganizations(s,{log});
   // Complete travel before contact. A delayed or paused legion cannot fight early.
-  const war=roman(s)&&front.civil(s,'senate','caesar');
+  const war=imperiumOn(s)&&roman(s)&&front.civil(s,'senate','caesar');
   const previous=new Map();
   if(war){
    front.lines(s,adjacent);front.recover(s);
@@ -1639,6 +1641,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceLiving(s);
   if(war)for(const id of ['caesar','senate'])fieldPolitics(s,id,autoplayPlayer||id!==s.player,adjacent,log);
   if(s.front&&!war)front.recover(s);
+  if(s.front&&roman(s))front.recordFront(s);
   if(councilActive)advanceCouncil(s,hadRome);
   advanceWheels(s,{forecast:forecastEconomy});
   advanceLegend(s);

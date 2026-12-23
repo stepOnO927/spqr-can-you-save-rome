@@ -1,0 +1,97 @@
+import {rebuild,fieldAction,phase,zone} from './front.js';
+import {dispatches,describe,decide} from './civic-events.js';
+import {recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
+
+let showSupply=false;
+export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports,legacy}){
+ const say=(zh,en)=>z?zh:en,id=s.player,w=s.front;
+ const troops=s.armies.filter(a=>a.owner===id&&a.men>0);
+ const places=s.regions.filter(r=>r.owner===id);
+ const place=k=>s.regions.find(r=>r.id===k);
+ const name=k=>esc(place(k)?.name?.[z?1:0]||'—');
+ const stages=z?['内战爆发','意大利争夺','战争扩大','全面战争','权力危机','最终决战','战后重建']:['Mobilization','Italy','Overseas','Total war','Crisis','Last stand','Reconstruction'];
+ const at=k=>point(k).join(',');
+ const host=document.querySelector(legacy?'.inspector':'.map-tools');
+ if(!host)return;
+ const button=document.createElement('button');button.id='field-service';
+ button.textContent=(w?.politics?.[id]?.open?'◆ ':'')+(legacy?say('战线回放','Replay'):say('军务','Field'));
+ host[legacy?'prepend':'append'](button);
+ const svg=document.querySelector('#map-svg');
+ if(showSupply&&svg&&!legacy){
+  const path=(a,b,color)=>'<path d="M'+at(a)+' L'+at(b)+'" stroke="'+color+'" stroke-width="3" stroke-dasharray="6 4"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="2s" repeatCount="indefinite"/></path>';
+  let ink='';
+  for(const r of places){
+   const v=zone(s,r);
+   if(v)ink+='<circle cx="'+point(r.id)[0]+'" cy="'+point(r.id)[1]+'" r="'+Math.min(39,9+v/350)+'" fill="#4ab997" fill-opacity=".19" stroke="#99efcb"/>';
+   for(const e of adjacent(r.id))if(reports.some(q=>q.region===e.to&&12*(s.year-q.year)+s.month-q.month<=3))ink+=path(r.id,e.to,'#ff836b');
+  }
+  for(const a of troops){
+   const route=w?.routes[a.id];
+   if(route&&!route.length)ink+='<text transform="translate('+at(a.region)+')" fill="#ff836b" font-size="34">×</text>';
+   route?.slice(1).forEach((k,i)=>{if(place(k)&&place(route[i]))ink+=path(route[i],k,'#86ffd0')});
+  }
+  svg.insertAdjacentHTML('beforeend','<g pointer-events="none" aria-hidden="true">'+ink+'</g>');
+ }
+ button.onclick=()=>{
+  pause();
+  const box=document.createElement('dialog');box.className='campaign-dialog front-service';
+  box.style.cssText='width:min(590px,94vw);max-height:85dvh;overflow:auto;background:#162427;color:#f8ecd1;border:1px solid #ba9555;padding:20px;border-radius:12px;line-height:1.7';
+  document.body.append(box);
+  box.onclose=()=>{box.remove();render()};
+  let unit=selected;
+  function draw(note=''){
+   const a=troops.find(t=>t.id===unit)||troops[0],f=s.factions[id],k=a?.id;
+   const route=w?.routes[k],time=12*s.year+s.month,open=w?.politics?.[id]?.open;
+   const row=open&&dispatches[open.index],history=w?.history||[];
+   const prisoners=w?.captives||[],own=prisoners.find(p=>p.owner===id);
+   const total=list=>list.reduce((n,p)=>n+p.count,0);
+   const cmd=(v,t)=>'<button style="margin:3px;padding:6px 9px;white-space:normal" data-cmd="'+v+'">'+t+'</button>';
+   box.innerHTML=`
+    <button style="float:right" data-close>× ${say('关闭','Close')}</button>
+    <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
+    <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
+    <div role="status" style="color:#ffd58e">${note}</div>
+    ${row?`<fieldset><legend>${row[z?0:1]} · ${name(open.region)} · ${open.expiry-time} ${say('月内','mo left')}</legend>
+     ${cmd('yes',say('支付 ','Spend ')+describe(row[3],z)+' → '+describe(row[4],z))}
+     ${cmd('no',say('放弃','Decline')+' → '+describe(row[5],z))} ${say('两个月后结算','Settles in two months')}</fieldset>`:''}
+    ${a?`<select aria-label="${say('部队','Unit')}" style="max-width:100%">${troops.map(t=>`<option value="${esc(t.id)}" ${t===a?'selected':''}>${esc(t.name[z?1:0])} · ${name(t.region)} · ${t.men}</option>`).join('')}</select>
+     <p>${say('组织','Organization')} <meter max="100" value="${a.organization??85}"></meter> ${a.organization??85} · ${say('疲劳','Fatigue')} ${a.fatigue||0} · ${say('经验','XP')} ${a.experience}</p>
+     <div>${say('粮道','Supply')} · ${route?route.map(name).join(' → ')||say('已切断','Cut off'):say('待月报','Awaiting report')} · ${say('携粮','Carried')} ${a.provisions||0}</div>
+     ${cmd('map',showSupply?say('关闭补给图','Hide routes'):say('补给图','Supply map'))} ${say('绿圈为控制区，红线为近期目击敌军，× 为断供','Green zones of control · red sightings · × cut off')}
+     <div>${a.move?cmd('cancel',say('取消后续行军','Cancel remaining legs'))+cmd(a.move.paused?'resume':'halt',a.move.paused?say('继续','Resume'):say('暂停','Halt')):cmd('guard',say('驻防','Guard'))}
+     ${adjacent(a.move?.to||a.region).filter(e=>place(e.to)?.owner===id).map(e=>cmd('to-'+e.to,(a.move?say('改道','Reroute'):say('撤往','Withdraw'))+' '+name(e.to))).join('')}</div>
+     <p>${say('在己方战区停驻后可补充与训练','Rest on home soil to replenish and train')}</p>
+     ${cmd('draft',say('补员 600 · 金8 粮4','600 recruits · 8 gold 4 food'))}
+     ${cmd('train',say('军官训练 3 月 · 金12','School 3 mo · 12 gold'))}
+     ${cmd('depot',say('前进仓库 · 金14 粮6','Depot · 14 gold 6 food'))}
+     ${cmd('aid',say('救治提前一月 · 金4 粮2','Expedite care · 4 gold 2 food'))}
+     <div>${(w?.care||[]).filter(p=>p.owner===id&&p.id===k).map(p=>p.count+' · '+Math.max(0,p.due-time)+say(' 月后可归队',' mo until eligible')).join(' / ')}</div>`:''}
+    ${Object.entries(w?.tradition||{}).filter(([old,r])=>r.owner===id&&!r.rebuilt&&!s.armies.some(t=>t.id===old)).map(([old,r])=>cmd('rebuild-'+esc(old),say('重建 ','Restore ')+esc(r.name[+z])+say(' · 金24 粮6 兵源3000 兵器1',' · 24 gold 6 food 3000 reserves 1 arms'))).join('')}
+    <hr>${say('已归队或转预备役','Recovered')} ${w?.restored?.[id]||0} · ${say('被俘','Held abroad')} ${total(prisoners.filter(p=>p.owner===id))} · ${say('扣押','Held here')} ${total(prisoners.filter(p=>p.captor===id))}
+    <div>${cmd('exchange',say('等额换俘','Swap'))} ${own?cmd('ransom',say('赎回','Ransom')+' '+own.count+' · '+Math.ceil(own.count/120)+say(' 金',' gold')):''}
+    ${cmd('enlist',say('招降半数 · 金6 粮3 合法性−2','Enlist half · 6 gold 3 food −2 legitimacy'))}</div>
+    ${history.length?`<hr><b>${say('领土回放','Territorial history')}</b>
+     <input aria-label="Timeline" type="range" min="0" max="${history.length-1}" value="${history.length-1}" style="width:100%"><div data-frame></div>`:''}`;
+   box.querySelector('[data-close]').onclick=()=>box.close();
+   const pick=box.querySelector('select');
+   if(pick)pick.onchange=()=>{unit=pick.value;draw()};
+   const slider=box.querySelector('input');
+   if(slider){
+    slider.oninput=()=>{
+     const h=history[+slider.value];
+     box.querySelector('[data-frame]').innerHTML=`${h.year}/${h.month} · ${stages[h.stage]} · ${say('国库','Gold')} ${h.gold} · ${say('粮食','Food')} ${h.food} · ${say('同盟','Allies')} ${h.allies.length}
+      <svg viewBox="0 160 1280 570" style="width:100%;background:#0c181b">${s.regions.filter(r=>r.x<1280).map(r=>`<circle transform="translate(${at(r.id)})" r="${h.land.includes(r.id)?13:6}" fill="${h.land.includes(r.id)?'#ffc86a':'#617b7d'}"/>`).join('')}</svg>${h.land.map(name).join(' · ')}`;
+    };slider.oninput();
+   }
+   box.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
+    const c=b.dataset.cmd;
+    if(c==='map'){showSupply=!showSupply;box.close();return}
+    const ok=c.startsWith('rebuild-')?places.slice().sort((x,y)=>Number(y.id===a?.region)-Number(x.id===a?.region)).some(r=>rebuild(s,c.slice(8),r.id,recruit)):c==='yes'||c==='no'?decide(s,id,c==='yes'):c.startsWith('to-')?
+     (a.move?issueRouteOrder(s,k,[c.slice(3)]):issueMilitaryOrder(s,k,'retreat',c.slice(3))).ok:
+     ['cancel','guard','resume','halt'].includes(c)?issueMilitaryOrder(s,k,c).ok:fieldAction(s,k,c);
+    draw(ok?say('已执行','Done'):say('条件不足，请核对驻地、资源和可用人员','Check station, resources and eligible personnel'));
+   });
+  }
+  draw();box.showModal();
+ };
+}

@@ -1,4 +1,4 @@
-import {newGame,tick,upgradeSave} from '../engine.js';
+import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {appendFileSync,readFileSync,readdirSync} from 'node:fs';
 const sides=['caesar','senate'];
 const sum=a=>a.reduce((n,v)=>n+v,0);
@@ -22,6 +22,7 @@ function run(i){
    const beforeEvents=s.front?.politics?.[player]?.next,returned=s.front?.returned||0;
    const before=s.battles?.[0]?.id;
    tick(s,{autoplayPlayer:true});r.months=t;
+   if(process.env.TRACE&&i===0&&t<60)console.log('FRONT',t,sides.map(id=>[id,s.factions[id].treasury,s.factions[id].food,s.regions.filter(r=>r.owner===id).length].join('/')).join(' '),s.armies.filter(a=>sides.includes(a.owner)).map(a=>[a.id,a.region,a.men,a.morale,a.move?.to||a.order?.kind||'idle'].join('/')).join(' '));
    const owner=s.regions.find(p=>p.id==='roma').owner;
    if(prior!==owner){r.capital++;prior=owner}
    let active=false;
@@ -71,6 +72,6 @@ if(group==='report'){
  }
 }else{
  for(let i=Number(slot)*Number(count);i<(+slot+1)*count;i++){
-  const r=run(i);appendFileSync(group+'-'+slot+'.ndjson',JSON.stringify(r)+'\n');console.log('TRIAL',i,r.months,r.winner,r.error||'');
+  const r=run(i);appendFileSync(group+'-'+slot+'.ndjson',JSON.stringify(r)+'\n');console.log('TRIAL',i,r.months,r.winner,group,r.capital,r.error||'');
  }
 }

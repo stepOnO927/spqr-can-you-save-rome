@@ -110,6 +110,7 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
    <button id="skip-battle">${say('跳过动画','Skip animation')}</button>
   </div>
   <div class="field-counts"><span>${say('己方伤亡','Own casualties')} <b>${fmt(loss)}</b></span><span>${say('敌军伤亡估计','Estimated enemy losses')} <b>${estimate?fmt(estimate.low)+'–'+fmt(estimate.high):'?'}</b></span></div>
+  ${own.casualties?'<div class="report-meta">'+Object.entries({dead:say('阵亡','Killed'),wounded:say('负伤','Wounded'),lost:say('失踪','Missing'),captured:say('被俘','Prisoners'),deserted:say('逃兵','Desertions'),detached:say('掉队','Detached')}).map(([k,label])=>label+' '+fmt(own.casualties[k])).join(' · ')+'<br>'+say('回到己方战区休整，打开军务加速救治或赎俘。','Rest on home ground. Use Field service for aid or ransom.')+'</div>':''}
   <div class="field-risk">${say('损失率','Loss rate')} ${Math.round(loss*100/Math.max(1,own.men))}% · ${own.supply<.99?say('补给不足，下次先补粮','Supply penalty · provision before marching'):attacking&&b.countered?say('阵形被识破，换阵或夹击','Formation read · switch or flank'):attacking&&b.tactic==='charge'?say('强攻将己方伤亡放大了25%','Charge increased casualties by 25%'):own.morale<50?say('士气低迷，先休整','Low morale · regroup'):say('留意后方驻防','Check the rear garrison')}</div>
   <div class="report-meta">${say('参战','Committed')} ${fmt(own.men)} · ${say('战后留队','Remaining')} ${fmt(left??(own.men-loss))}</div>
   ${scattered?`<div class="field-feedback">${say('退路被切断，溃散','Cut off and dispersed')} ${fmt(scattered)}</div>`:''}

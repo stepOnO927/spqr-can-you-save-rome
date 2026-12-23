@@ -1,0 +1,34 @@
+name: Roman UI campaigns
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['tools/roman-ui.mjs', '.github/workflows/roman-ui.yml']
+permissions:
+  contents: read
+jobs:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [0, 1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test mandates.test.js
+      - if: matrix.scenario == 0
+        run: TRACE=1 node tools/roman-trials.mjs standard 0 40
+      - run: npm install --no-save playwright@1.64.1
+      - run: npx playwright install chromium
+      - run: |
+          node server.mjs > server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          node tools/roman-ui.mjs ${{ matrix.scenario }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-${{ matrix.scenario }}
+          path: war-ui/
