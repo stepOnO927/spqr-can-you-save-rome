@@ -896,7 +896,21 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  const powerOf=a=>a.men*(1+cadre(a)*(balance.veteran-1));
  const groups=[...waves.values()].filter(g=>g.length>=2).map(g=>g.sort((a,b)=>powerOf(b)-powerOf(a)).slice(0,2));
  const total=g=>powerOf(g[0])+powerOf(g[1]);
- const group=groups.sort((a,b)=>total(b)-total(a))[0];
+ let group=groups.sort((a,b)=>total(b)-total(a))[0];
+ // A rested slower legion can close the gap on a normal column.
+ // Never force both units just to compensate for a missed departure.
+ let catchUp=null;
+ if(!group&&!pursuing&&balance.rapidSortie){
+  for(const [months,units] of waves){
+   const a=units[0];
+   if(a.morale<65||(a.fatigue||0)>25)continue;
+   const eta=preview(a.id,target,{pace:'forced'});
+   const partner=eta?.ok&&eta.hostile&&eta.months<months&&waves.get(eta.months)?.[0];
+   if(partner&&(!group||total([a,partner])>total(group))){
+    group=[a,partner];catchUp=a;
+   }
+  }
+ }
  if(!group)return;
  // A depleted column needs a larger margin to risk leaving the pass.
  const strength=group.reduce((n,a)=>n+powerOf(a)*Math.min(1,a.morale/65,(a.organization??85)/70),0);
@@ -904,10 +918,10 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  // A regional average is not a confirmed concentration. Accept some
  // uncertainty in a breakout, but retain the full margin against sightings.
  if(strength<Math.max(report.estimate*(pursuing||!fast?1.1:balance.sortieMargin),(report.local||0)*1.1)||recentSetback(s,owner,target)>=2)return;
- const forced=fast?group.map(a=>preview(a.id,target,{pace:'forced'})):[];
- const rush=fast&&forced.every(x=>x?.ok&&x.hostile&&x.months===forced[0].months&&
+ const forced=fast&&!catchUp?group.map(a=>preview(a.id,target,{pace:'forced'})):[];
+ const rush=forced.length===2&&forced.every(x=>x?.ok&&x.hostile&&x.months===forced[0].months&&
   x.months<preview(group[0].id,target).months);
- for(const a of group)if(issue(s,a.id,rush?'forced':'attack',target,owner).ok&&a.move)a.move.tactic=group.every(x=>x.morale>=65)?'charge':'line';
+ for(const a of group)if(issue(s,a.id,(rush||a===catchUp)?'forced':'attack',target,owner).ok&&a.move)a.move.tactic=group.every(x=>x.morale>=65)?'charge':'line';
 }
 export function envelop(s,owner,issue,blocked,scout,preview){
  if(!s.front||owner!=='senate'||!civil(s,owner,'caesar')||s.factions[owner].food<18)return;
@@ -1079,7 +1093,7 @@ export function remobilize(s,id,recruit,blocked){
 
 // Local public auctions use existing grain; buying a batch costs at least
 // the same unit price, so buying and reselling provisions cannot mint gold.
-export function consign(s,owner,where){
+function saleQuote(s,owner,where){
  const f=s.factions[owner],r=site(s,where),g=s.markets?.regions?.[where]?.goods?.grain;
  if(!roman(owner)||s.defeat||r?.owner!==owner||!g||g.price<1||!Number.isFinite(g.price)||
     r.lastAuction===time(s)||f.food<12||r.loyalty<35||s.armies.some(a=>a.siege?.region===where))return false;
@@ -1087,6 +1101,23 @@ export function consign(s,owner,where){
  if(!Number.isInteger(batches)||batches<1)return false;
  const proceeds=Math.floor(batches*g.price*.8);
  if(proceeds<=0)return false;
+ return {f,r,g,batches,proceeds};
+}
+export function bestConsignment(s,owner){
+ // Preserve the existing single sale per turn and compare only owned markets.
+ let best;
+ for(const r of s.regions){
+  if(r.owner!==owner)continue;
+  const q=saleQuote(s,owner,r.id);
+  if(!q)continue;
+  if(!best||q.proceeds>best.proceeds||q.proceeds===best.proceeds&&q.batches<best.batches)best=q;
+ }
+ return !!best&&consign(s,owner,best.r.id);
+}
+export function consign(s,owner,where){
+ const q=saleQuote(s,owner,where);
+ if(!q)return false;
+ const {f,r,g,batches,proceeds}=q;
  // The physical market counts sealed lots, not the army's loose provisions.
  // As in manufacturing, debit the input and record new lots on the market
  // ledger. Track the subset packed from rations separately from harvest.

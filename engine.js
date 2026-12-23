@@ -883,8 +883,8 @@ function combatStrength(s,attacker,defender,target){
 }
 
 // A defender remembers only the last two engagements it personally fought.
-export function readFormation(s,attacker,defender){
- if(defender===s.player||!['hard','expert'].includes(s.difficulty))return null;
+export function readFormation(s,attacker,defender,autoplayPlayer=false){
+ if((defender===s.player&&!autoplayPlayer)||!['hard','expert'].includes(s.difficulty))return null;
  const recent=[];
  for(const b of s.battles||[]){
   if(b.attacker.owner!==attacker||b.defender.owner!==defender)continue;
@@ -895,7 +895,7 @@ export function readFormation(s,attacker,defender){
  return recent.length===2&&recent[0]===recent[1]&&['charge','cover'].includes(recent[0])?recent[0]:null;
 }
 
-export function resolveBattle(s,attacker,defender,target,attackers=[attacker],defenders=[defender]){
+export function resolveBattle(s,attacker,defender,target,attackers=[attacker],defenders=[defender],autoplayPlayer=false){
   linkCommanders(s);relieveIncapacitatedCommanders(s);
   const lead=combatStrength(s,attacker,defender,target);
   const {supplyA,supplyD,commandA,commandD,stanceD}=lead;
@@ -906,7 +906,7 @@ export function resolveBattle(s,attacker,defender,target,attackers=[attacker],de
   const horse=tactic==='ride'&&attackers.some(a=>a.mounted>0);
   const ride=horse?(target.terrain==='plain'?1.18:.91):1;
   const reserve=tactic==='reserve';
-  const countered=!flank&&(assault||shield)&&readFormation(s,attacker.owner,defender.owner)===tactic;
+  const countered=!flank&&(assault||shield)&&readFormation(s,attacker.owner,defender.owner,autoplayPlayer)===tactic;
   const screened=flank&&front.coverFlanks(s,defenders,target);
   const powerA=ride*(reserve?.94:1)*(countered ? .9 : 1)*(flank&&!screened?1.12:1)*(assault?1.12:shield ? .92 : 1)*attackers.slice(1).reduce((v,a)=>v+front.power(s,a,target)*combatStrength(s,a,defender,target).powerA,front.power(s,attacker,target)*lead.powerA);
   const powerD=defenders.reduce((v,d)=>v+front.power(s,d,target)*(d===defender?lead.powerD:combatStrength(s,attacker,d,target).powerD),0);
@@ -1017,7 +1017,7 @@ function startSiege(s,a,target,works){
       body:[`An enemy force has begun a siege at ${target.name[0]}. This report records the situation when dispatched.`,`敌军已开始围攻${target.name[1]}。本报告记载发信时的局势。`],
       source:target.id,options:['view_location','war_council','acknowledge'],context:{kind:'siege',region:target.id}});
 }
-function arrive(s,a,arrivals=[a]){
+function arrive(s,a,arrivals=[a],autoplayPlayer=false){
   const journey=a.move;
   const target=region(s,a.move.to);
   observeArrival(s,a.owner,target.id);
@@ -1045,7 +1045,7 @@ function arrive(s,a,arrivals=[a]){
     // An explicit guard order keeps a second line to prevent a rout opening the province.
     const defenders=flanked?available:available.filter((u,i)=>i===0||
       (frontage>=available[0].men*1.25&&u.order?.kind!=='guard'));
-    resolveBattle(s,attackers[0],defenders[0],target,attackers,defenders);
+    resolveBattle(s,attackers[0],defenders[0],target,attackers,defenders,autoplayPlayer);
     return;
   }
   a.journeyHistory||=[];a.journeyHistory.push({year:s.year,month:s.month,from:a.region,to:target.id,kind:'arrival',km:journey.km||null});a.journeyHistory=a.journeyHistory.slice(-80);
@@ -1262,7 +1262,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    }
    front.emergencyTax(s,owner,setTax);
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
-    s.regions.some(r=>r.owner===owner&&front.consign(s,owner,r.id));
+    front.bestConsignment(s,owner);
    const unavailable=k=>committed.has(k)||planControlled(s,k);
    const reserved=jointReservedObjectives(s,owner);
    const scout=id=>{
@@ -1677,7 +1677,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   }
   if(war)front.intersect(s,previous,log);
   for(const a of arrivals){
-    if(a.move&&a.men>0&&s.armies.includes(a))arrive(s,a,arrivals);
+    if(a.move&&a.men>0&&s.armies.includes(a))arrive(s,a,arrivals,autoplayPlayer);
   }
   const resolved=new Set();
   for(const a of besieging){

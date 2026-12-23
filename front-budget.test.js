@@ -62,3 +62,37 @@ test('An indebted AI can check joint commitments before demobilizing after peace
   assert.ok(s.armies.every(a=>Number.isFinite(a.men)&&a.men>=0));
  }
 });
+
+import {readFormation} from './engine.js?v=world-main-merge-1';
+import {breakout,bestConsignment} from './front.js';
+
+test('repeat tactics are recognized on either AI seat without automating a human defence',()=>{
+ const b={attacker:{owner:'senate'},defender:{owner:'caesar'},year:-49,month:1,tactic:'charge'};
+ for(const player of ['caesar','senate']){
+  const s={player,difficulty:'expert',year:-49,month:2,battles:[b,b]};
+  assert.equal(readFormation(s,'senate','caesar',true),'charge');
+  assert.equal(readFormation(s,'senate','caesar'),player==='caesar'?null:'charge');
+  s.battles.pop();
+  assert.equal(readFormation(s,'senate','caesar',true),null);
+ }
+});
+function checkWaves(breakout){
+ const s={front:{},player:'caesar',wars:[['caesar','senate']],regions:[{id:'narbo',owner:'caesar'}],factions:{caesar:{food:45}},armies:['slow','fast'].map(id=>({id,owner:'caesar',men:3400,morale:80,region:'narbo'}))};
+ const run=()=>{const orders=[];breakout(s,'caesar',(_,id,kind)=>{orders.push(id+':'+kind);return {ok:true}},()=>false,()=>({owner:'senate',estimate:4200}),(id,to,opts)=>({ok:true,hostile:true,months:id==='slow'&&!opts?3:2}));return orders.join(',')};
+ if(run()!=='slow:forced,fast:attack')throw Error('no coordinated departure');
+ s.armies[0].fatigue=50;
+ if(run())throw Error('forced exhausted army');
+ s.armies[0].fatigue=0;s.factions.caesar.food=5;
+ if(run())throw Error('sent hungry formation');
+}
+test('a rested slower legion catches up without forcing the faster one',()=>checkWaves(breakout));
+function checkMarket(sell){
+ const s={year:-49,month:1,factions:{caesar:{food:50,treasury:1}},regions:[],markets:{regions:{}},armies:[{siege:{region:'closed'}}]};
+ for(const [id,price] of Object.entries({cheap:2,port:6,closed:20,enemy:50})){
+  s.regions.push({id,owner:id==='enemy'?'senate':'caesar',loyalty:70});
+  s.markets.regions[id]={goods:{grain:{price,stock:0,consumption:2,production:1}}};
+ }
+ if(!sell(s,'caesar')||s.factions.caesar.food!==38||s.factions.caesar.treasury!==15)throw Error('sale balance');
+ for(const r of s.regions)if(s.markets.regions[r.id].goods.grain.stock!==(r.id==='port'?3:0))throw Error('stock duplication');
+}
+test('only the best eligible market gets the ration lots',()=>checkMarket(bestConsignment));
