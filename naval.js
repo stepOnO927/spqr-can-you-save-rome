@@ -932,13 +932,12 @@ function disruptTransport(s,f,armyId,{defeated=false,hullDamage=0,sailorLoss=0,o
  const lossRate=capacityLost?(f.hull===0?.55:.28):Math.min(.18,.03+hullDamage*.0015+sailorLoss/Math.max(1,originalSailors)*.04);
  army.men=Math.max(0,Math.min(Math.round(before*(1-lossRate)),fleetCapacity(f,s)));
  army.morale=moraleAfterLoss(army.morale,(capacityLost?20:12),10);
- const homes=ships(f)>0?s.regions.filter(r=>r.owner===f.owner&&r.port).map(r=>({r,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>Number(b.r.id===origin?.id)-Number(a.r.id===origin?.id)||a.path.length-b.path.length):[];
- const home=homes[0];
+ const home=ships(f)>0?nearestFriendlyPort(s,f,origin?.id,true):null;
  if(!army.men){army.move=null;f.order=null;return {armyId:army.id,owner:army.owner,casualties:before,reason:'lost',origin:origin?.id||null}}
  // The army remains embarked and unavailable until its surviving ships dock.
- army.move={...army.move,to:home?.r.id||null,remaining:0,path:[],final:home?.r.id||null,transportReady:false,returning:true};
- f.order={kind:'return',target:home?.r.id||null,targetPort:home?.r.id||null,path:home?.path||[],armyId:army.id};
- return {armyId:army.id,owner:army.owner,casualties:before-army.men,reason:capacityLost?'capacity':'defeat',origin:origin?.id||null,returnPort:home?.r.id||null,returning:true};
+ army.move={...army.move,to:home?.port||null,remaining:0,path:[],final:home?.port||null,transportReady:false,returning:true};
+ f.order={kind:'return',target:home?.port||null,targetPort:home?.port||null,path:home?.path||[],armyId:army.id};
+ return {armyId:army.id,owner:army.owner,casualties:before-army.men,reason:capacityLost?'capacity':'defeat',origin:origin?.id||null,returnPort:home?.port||null,returning:true};
 }
 function completeTransportReturn(s,f,order,log){
  const army=s.armies.find(x=>x.id===order.armyId);
@@ -959,8 +958,23 @@ function dockReturningFleet(s,f,order,log){
  f.order=null;
  return true;
 }
-function nearestFriendlyPort(s,f,preferred=null){
- return s.regions.filter(r=>r.owner===f.owner&&r.port&&!isPortBlockaded(s,r.id)).map(r=>({port:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>Number(b.port===preferred)-Number(a.port===preferred)||a.path.length-b.path.length)[0]||null;
+// A ship ordered back to its base may lose that port while at sea.
+// Only compare reported threats on legs still to be sailed. The current
+// zone is shared by every route and local docking adds no exposed leg.
+function nearestFriendlyPort(s,f,preferred=null,allowBlocked=false){
+ const options=s.regions.filter(r=>r.owner===f.owner&&r.port)
+  .map(r=>({port:r.id,path:seaRoute(f.zone,portZone(r.id))}))
+  .filter(r=>r.path).sort((a,b)=>Number(b.port===preferred)-Number(a.port===preferred)||a.path.length-b.path.length);
+ const open=options.filter(r=>!isPortBlockaded(s,r.port));
+ if(!open.length)return allowBlocked?options[0]||null:null;
+ const nearest=open[0];
+ if(f.owner===s.player||!nearest.path.length)return nearest;
+ const danger=reportedSeaRisk(s,f.owner),escort=warshipCount(f);
+ const safe=r=>!danger.exceeds(r.path,escort);
+ if(safe(nearest))return nearest;
+ const turns=r=>1+Math.ceil(r.path.length/fleetSpeed(f));
+ const burn=fleetSupplyBurn(s,f);
+ return open.find(r=>safe(r)&&(turns(r)<=turns(nearest)||f.supply>=burn*turns(r)))||nearest;
 }
 function withdrawDefeatedFleet(s,f){
  if(!ships(f)||f.hull<=0)return null;
@@ -1531,10 +1545,11 @@ function reserveHarbor(s,f,cashflow){
  const safeBerth=berths.find(r=>!threatened(r.id))||(exposed(nearest.port)&&berths[0]);
  if(safeBerth)return safeBerth.id;
  if(!exposed(nearest.port)||f.hull<40)return nearest.port;
+ const danger=reportedSeaRisk(s,owner),escort=warshipCount(f);
  const candidates=s.regions.filter(r=>r.owner===owner&&r.port&&!isPortBlockaded(s,r.id)&&!exposed(r.id))
   .map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))}))
   .filter(({path})=>{
-   if(!path)return false;
+   if(!path||danger.exceeds(path,escort))return false;
    const turns=1+Math.ceil(path.length/fleetSpeed(f)); // Dock on the turn after reaching the zone.
    return f.supply-fleetSupplyBurn(s,f)*turns>=40&&s.factions[owner].treasury+turns*cashflow>=0;
   }).sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id));
@@ -1642,7 +1657,7 @@ function aiNavalOrders(s,owner,f,evacuated){
   return;
  }
  if(f.order||f.mobilizing)return;
- if(f.supply<25||f.hull<35){if(f.port){if(retireOptionalFleet&&!civilianOnly)reserveFleet(s,owner,f.id);return}const home=s.regions.filter(r=>r.owner===owner&&r.port).sort((a,b)=>(seaRoute(f.zone,portZone(a.id))?.length??99)-(seaRoute(f.zone,portZone(b.id))?.length??99))[0];if(home)orderFleet(s,owner,f.id,'return',home.id);return}
+ if(f.supply<25||f.hull<35){if(f.port){if(retireOptionalFleet&&!civilianOnly)reserveFleet(s,owner,f.id);return}const home=nearestFriendlyPort(s,f,null,true);if(home)orderFleet(s,owner,f.id,'return',home.port);return}
  // Support a troop crossing only on a recent sighting on its remaining route.
  if(!ownPortUnderBlockade&&blockadePower(f)&&!landReserveAtRisk){
   const screens=s.naval.fleets.filter(x=>x.owner===owner&&x.order?.kind==='screen');
@@ -1834,9 +1849,13 @@ for(const q of [...n.queues]){
  for(const f of n.fleets){
   reviewPickup(s,f);
   const order=f.order;
-  if(order?.kind!=='return'||order.targetPort&&s.regions.find(r=>r.id===order.targetPort)?.owner===f.owner)continue;
+  if(order?.kind!=='return')continue;
   const oldPort=order.targetPort;
-  const home=s.regions.filter(r=>r.owner===f.owner&&r.port).map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>a.path.length-b.path.length)[0];
+  const held=oldPort&&s.regions.some(r=>r.id===oldPort&&r.port&&r.owner===f.owner);
+  if(held&&(f.owner===s.player||!isPortBlockaded(s,oldPort)))continue;
+  const home=nearestFriendlyPort(s,f,null,true);
+  if(held&&(!home||isPortBlockaded(s,home.port)))continue;
+  delete order.blocked;
   if(!home){
    order.target=null;order.targetPort=null;order.path=[];
    const army=s.armies.find(a=>a.id===order.armyId&&a.move?.returning&&a.move.transportFleetId===f.id);
@@ -1844,8 +1863,8 @@ for(const q of [...n.queues]){
    if(oldPort&&f.owner===s.player)log(s,army?'The return harbor was lost; the troop convoy is waiting offshore for a friendly port.':'The return harbor was lost; the fleet is waiting offshore with its cargo.',army?'返航港口失守，运兵舰队正在近海等待友方港口。':'返航港口失守，舰队携货在近海等待。');
    continue;
   }
-  order.target=home.id;order.targetPort=home.id;order.path=home.path;
-  const army=s.armies.find(a=>a.id===order.armyId&&a.move?.returning&&a.move.transportFleetId===f.id);if(army){army.move.to=home.id;army.move.final=home.id}
+  order.target=home.port;order.targetPort=home.port;order.path=home.path;
+  const army=s.armies.find(a=>a.id===order.armyId&&a.move?.returning&&a.move.transportFleetId===f.id);if(army){army.move.to=home.port;army.move.final=home.port}
   if(oldPort&&f.owner===s.player)log(s,'The return harbor was lost; the fleet diverted to another friendly port.','返航港口失守，舰队改驶另一友方港口。');
  }
  for(const f of n.fleets){if(!ships(f))continue;const budget=s.factions[f.owner];if(f.pendingCommanderId){f.pendingMonths--;if(f.pendingMonths<=0){const person=s.world?.characters?.[f.pendingCommanderId];if(person?.alive&&person.faction===f.owner&&!person.missing){f.commanderId=f.pendingCommanderId;f.morale=Math.min(100,f.morale+2)}f.pendingCommanderId=null;f.pendingMonths=0}}const upkeep=fleetUpkeepDue(f);budget.treasury=Math.max(-100,budget.treasury-upkeep);if(budget.treasury<0){f.morale=moraleAfterLoss(f.morale,3,10);const commander=s.world?.characters?.[f.commanderId];if(commander)commander.loyalty=Math.max(0,commander.loyalty-1)}if(f.port){const dock=s.regions.find(r=>r.id===f.port);f.supply=Math.min(100,f.supply+25+(dock?.buildings?.includes('naval-depot')?12:0)+navalJobEffect(s,f.owner,'harbor',f.port)*4);

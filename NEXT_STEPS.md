@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Return harbors](docs/return-harbors.md).** Lost ports and blockades now trigger checks for open alternatives. A controlled VIII returns to Narbo before a land battle. Caesar still has zero embarked months across 42 ordinary starts.
+
 - **[Cicero readings](TECH_SOURCE_AUDIT.md).** Thirteen research cards now give bilingual passage links. Four have separate secondary readings. Other authors and archaeological references remain under review.
 
 - **[Wartime knowledge sales](docs/quarterly-sale.md).** A quarterly sale lowered Caesarian debt across 30 runs from 176 to 151 months. The twelve additional starts went from 145 to 144. Five stability collapses across both groups remain open.
