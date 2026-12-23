@@ -14,6 +14,9 @@ try{
  await page.locator('#region-choice').selectOption('roma');
  await page.locator('[data-army="italy"]').first().click();
  await page.locator('#inspect-supply').click();
+ // Supply inspection rerenders the command panel and advances the tutorial.
+ await page.locator('#order.experience-highlight').waitFor({state:'visible',timeout:60000});
+ await page.waitForFunction(()=>document.fonts.status==='loaded'&&!document.querySelector('#order')?.disabled);
  await page.locator('#order').click();await page.locator('#march-destination').selectOption('roma');await page.locator('#confirm-column').click();
  await page.locator('#step').click();await page.locator('[data-tab="chronicle"]').click();
  await page.locator('[data-tab="government"]').click();await page.locator('[data-tax="low"]').click();
