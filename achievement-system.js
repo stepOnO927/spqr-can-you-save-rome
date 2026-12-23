@@ -1,4 +1,4 @@
-import {campaignMonthsBetween} from './campaign-calendar.js';
+import {campaignMonthsBetween,intelligenceAge} from './campaign-calendar.js';
 
 // Completed milestones stay in the campaign save until formal finalization.
 // This module never writes to the permanent Legacy profile or the campaign log.
@@ -28,18 +28,44 @@ export const achievementDefinition=id=>{
 const turn=s=>Math.max(0,campaignMonthsBetween(s.startYear??-49,s.startMonth??1,s.year,s.month)??0);
 const stamp=s=>({year:s.year,month:s.month,turn:turn(s)});
 export function initializeAchievements(s){s.achievementState||={version:1,completed:{},finalized:false,result:null,endedAt:null};s.achievementState.completed||={};return s.achievementState}
+// Use the delivery clock, not the observation clock. Very early saves
+// contain undated scout records. Only accept that fallback if no date
+// fields exist at all, never for an incomplete or future dispatch.
+function firstDispatch(s){
+ const reports=(s.militaryRecon||[]).filter(r=>r?.owner===s.player&&['scouts','probe'].includes(r.source));
+ let earliest=null,legacy=null;
+ for(const r of reports){
+  if(!['year','month','observationYear','observationMonth','arrivalYear','arrivalMonth'].some(k=>r[k]!=null)){
+   legacy??=r;
+   continue;
+  }
+  if(intelligenceAge(s,r)==null)continue;
+  const year=r.arrivalYear??r.year,month=r.arrivalMonth??r.month;
+  const elapsed=campaignMonthsBetween(s.startYear??-49,s.startMonth??1,year,month);
+  if(elapsed==null||elapsed<0||earliest&&elapsed>=earliest.turn)continue;
+  earliest={year,month,turn:elapsed,evidence:{
+   source:'military reconnaissance',method:r.source,regionId:r.regionId,
+   observationYear:r.observationYear??r.year,observationMonth:r.observationMonth??r.month
+  }};
+ }
+ return earliest||(legacy?{...stamp(s),evidence:{source:'military reconnaissance'}}:null);
+}
+const playerBattles=s=>(s.battles||[]).filter(b=>b.attacker?.owner===s.player||b.defender?.owner===s.player);
 export function evaluateAchievements(s){
  const a=initializeAchievements(s);if(a.finalized||!s.factions?.[s.player])return a;
  const mark=(id,evidence)=>{if(!a.completed[id])a.completed[id]={...stamp(s),evidence}};
  for(const months of [12,24,36])if(turn(s)>=months)mark(`survive:${months}`,{months:turn(s)});
  for(const [goal,progress] of Object.entries(s.objectiveProgress||{}))if(progress?.status==='completed'&&progress.changedTurn>0)mark(`objective:${goal}`,{goal,completedTurn:progress.changedTurn});
  const territories=s.regions.filter(r=>r.owner===s.player).length;if(territories>=40)mark('control:40',{territories});
- if((s.militaryRecon||[]).some(r=>r.owner===s.player&&['scouts','probe'].includes(r.source)))mark('first-recon',{source:'military reconnaissance'});
- if(s.victory&&['caesar','senate'].includes(s.player)){mark('victory',{territories,battles:s.battles?.length||0});if(s.legacyScenario)mark('challenge',{scenario:s.legacyScenario})}
+ if(!a.completed['first-recon']){
+  const dispatch=firstDispatch(s);
+  if(dispatch)a.completed['first-recon']=dispatch;
+ }
+ if(s.victory&&['caesar','senate'].includes(s.player)){mark('victory',{territories,battles:playerBattles(s).length});if(s.legacyScenario)mark('challenge',{scenario:s.legacyScenario})}
  return a;
 }
 export function campaignSummary(s){
- const own=s.player,battles=(s.battles||[]).filter(b=>[b.attacker?.owner,b.defender?.owner].includes(own)),wins=battles.filter(b=>(b.attackerWins?b.attacker?.owner:b.defender?.owner)===own).length;
+ const own=s.player,battles=playerBattles(s),wins=battles.filter(b=>(b.attackerWins?b.attacker?.owner:b.defender?.owner)===own).length;
  const casualties=battles.reduce((n,b)=>n+(Number(b.attacker?.owner===own?b.lossA:b.lossD)||0),0);
  const conquests=new Set((s.campaignEvents||[]).filter(e=>e.type==='control'&&e.newOwner===own&&e.previousOwner!==own).map(e=>e.regionId).filter(Boolean)).size;
  const worstBattle=battles.map(b=>({region:b.region,casualties:Number(b.attacker?.owner===own?b.lossA:b.lossD)||0,won:(b.attackerWins?b.attacker?.owner:b.defender?.owner)===own})).sort((a,b)=>b.casualties-a.casualties)[0]||null;

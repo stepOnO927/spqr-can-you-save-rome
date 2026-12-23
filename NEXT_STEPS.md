@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Museum dispatch records](docs/museum-dispatch.md).** Awards wait for delivered intelligence. Inscription rubbings remain accessible after a campaign without achievements. A newly recorded victory counts only battles involving the player.
+
 - **[Independent preview loading](docs/preview-loading.md).** The deployed map, city and entry screen share a single engine build. Opening map script requests dropped from 127 to twelve after deferring the classic map at the main menu. Loading and pan performance still need testing on physical mobile hardware.
 
 - **[March intelligence](docs/march-intelligence.md).** Multi-leg orders preserve the assessment for the first hostile territory across friendly roads and save reloads. Reports delivered en route are distinct from what the commander knew at departure.

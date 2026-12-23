@@ -2,7 +2,7 @@ import {SEA_ZONES} from '../naval.js?v=20261226d';
 import {NAVAL_ARCHIVE_LIMIT} from '../naval-journal.js';
 import {FACTIONS,REGIONS} from '../data.js?v=20261213';
 import {GRAND_SITES} from '../grand-map-data.js?v=20261215j';
-import {achievementDefinition} from '../achievement-system.js?v=20261213';
+import {achievementDefinition} from '../achievement-system.js?v=20261227h';
 import {campaignDate,campaignYear} from '../campaign-calendar.js';
 
 const labels=new Map([...REGIONS.map(r=>[r.id,r.name]),...GRAND_SITES.map(site=>[site.id,site.site])]);
@@ -62,4 +62,32 @@ export function stoneGalleryHtml(profile,language='en'){
   return `<figure><figcaption><strong>${escape(place)}</strong><span>${escape(patron)} · ${campaignDate(r.year,r.month,zh)}</span></figcaption><blockquote dir="auto">${escape(r.text)}</blockquote></figure>`;
  }).join('');
  return `<details class="stone-gallery"><summary>${zh?'战役铭文拓本':'Campaign inscription rubbings'} · ${stones.length}</summary><p>${zh?'战役结束后收录你题写并建成的石碑。以下保留原文、立碑地点与日期。':'These player dedications were completed before the campaign ended. Each rubbing preserves the original text, place and date.'}</p><div>${items}</div></details>`;
+}
+
+export function achievementMuseumHtml(profile,language='en',filter='all'){
+ const zh=language==='zh',t=(en,cn)=>zh?cn:en,n=pair=>pair[zh?1:0];
+ const stones=filter==='all'||filter==='daily'?stoneGalleryHtml(profile,language):'';
+ const categories={ordinary:['Ordinary','普通'],hidden:['Hidden','隐藏'],legendary:['Legendary','传奇']};
+ const cards=(profile.achievements||[]).map(a=>{
+  const def=typeof a?.id==='string'&&achievementDefinition(a.id);
+  if(!def)return '';
+  const evidence=a.evidence||{},facts=[];
+  if(Number.isInteger(evidence.territories))facts.push(t(`${evidence.territories} territories held`,`曾控制${evidence.territories}处领土`));
+  if(Number.isInteger(evidence.battles))facts.push(t(`${evidence.battles} battles recorded`,`记录${evidence.battles}场战斗`));
+  if(Number.isInteger(evidence.months))facts.push(t(`${evidence.months} campaign months survived`,`坚持${evidence.months}个战役月份`));
+  if(a.id==='first-recon'){
+   const method=evidence.method==='scouts'?t('Scouts','斥候'):evidence.method==='probe'?t('Military probe','接敌试探'):null;
+   facts.push(method||t('Military reconnaissance completed','完成军事侦察'));
+   if(labels.has(evidence.regionId))facts.push(n(labels.get(evidence.regionId)));
+   const observed=campaignDate(evidence.observationYear,evidence.observationMonth,zh);
+   if(observed!=='—')facts.push(t('Observed ','观察日期 ')+observed);
+   if(method)facts.push(t('Delivered ','送达日期 ')+campaignDate(a.year,a.month,zh));
+  }
+  if(a.id.startsWith('objective:')&&Number.isInteger(evidence.completedTurn))facts.push(t(`Objective completed in turn ${evidence.completedTurn}`,`第${evidence.completedTurn}回合完成目标`));
+  const date=Number.isInteger(a.year)&&a.year!==0&&Number.isInteger(a.month)&&a.month>=1&&a.month<=12?
+   t(`${Math.abs(a.year)} ${a.year<0?'BCE':'CE'} · month ${a.month}`,campaignDate(a.year,a.month,true)):t('Date unavailable','日期不详');
+  return `<article class="artifact"><small>${escape(n(categories[def.category]))} · ${escape(date)}</small><h3>${escape(n(def.name))}</h3><p>${escape(n(def.description))}</p>${facts.length?`<p class="achievement-evidence">${escape(facts.join(' · '))}</p>`:''}<em>${a.claimed===false?t('Reward unclaimed','尚未领取奖励'):t('Laurel Coins claimed','已领取桂冠金币')+' '+escape(a.coins??0)}</em></article>`;
+ }).join('');
+ const gallery=cards?`<div class="museum-grid">${cards}</div>`:`<p>${t('Completed campaigns will place their earned achievements here.','已结算的战役会在此陈列实际获得的成就。')}</p>`;
+ return `<section class="museum-achievements"><h3>${t('Campaign achievements','战役成就')}</h3>${stones}${gallery}</section>`;
 }
