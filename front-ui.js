@@ -1,4 +1,4 @@
-import {regroupTarget,civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
+import {fieldTerms,offerTerms,answerTerms,regroupTarget,civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
 import {administrationQuote,startAdministration,forecastEconomy,setTax,levyForecast,recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
@@ -52,6 +52,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    const expanded=box.querySelector('[data-levies]')?.open;
    const w=s.front;
    troops=s.armies.filter(a=>a.owner===id&&a.men>0);
+   const terms=fieldTerms(s,id),talk=w?.parley;
    const budget=accounts(s,id,places),vote=convention(s,id),column=regroupTarget(s,id);
    const a=troops.find(t=>t.id===unit)||troops[0],f=s.factions[id],k=a?.id;
    const route=w?.routes[k],time=12*s.year+s.month,open=w?.politics?.[id]?.open;
@@ -83,6 +84,12 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
       <b>${say('统帅权大会','Supreme command')} · ${say('我方','Us')} ${vote.votes}/${quorum} · ${say('敌方','Rival')} ${vote.opposition}/${quorum}</b>
       <div><progress value="${vote.votes}" max="${quorum}" style="width:45%;accent-color:#ddb565"></progress> <progress value="${vote.opposition}" max="${quorum}" style="width:45%;accent-color:#c65d4f"></progress></div>
       <div>${vote.capital?'✓':'○'} ${say('掌控罗马','Hold Rome')} · ${vote.italian}/2 ${say('意大利地区','Italian districts')} · ${vote.army?'✓':'○'} ${say('主力驻防','Field command')}</div>
+      <div style="padding:6px 0;color:#ffda94">${say('前线议降 · 近18个月双方各≥1500人的交战','Field terms · last 18 months, 1,500+ per side')}<br>
+      ${say('净胜 ','Net wins ')}${terms.margin}/3 · ${say('胜仗敌损 ','Enemy losses in wins ')}${terms.loss}/5500 · ${say('意大利 ','Italy ')}${vote.italian}/3
+      ${talk?say(' · 距议降 ',' · Talks end in ')+Math.max(0,talk.due-time)+say('月，失去罗马、驻军或战绩即中断。',' mo. Losing Rome, its field command or the required record interrupts talks.')+
+       (talk.id!==id&&talk.answer===undefined?cmd('rejectTerms',say('继续抵抗','Fight on'))+cmd('acceptTerms',say('接受战败并停战','Accept defeat and cease fire')):''):
+       terms.ready?cmd('fieldTerms',say('提出议降 · 6金6粮 · 对方可拒绝','Offer terms · 6 gold 6 food · may be refused')):
+       say(' · 须驻守罗马及意大利，备12金12粮，间隔12个月。',' · Hold Rome and an Italian command. Reserve 12 gold and food. Retry after 12 months.')}</div>
       ${column?cmd('regroup',say('重整 ','Rebuild ')+esc(column.name[z?1:0])+' · '+name(column.region)+' · '+column.men+' → '+(column.men+600)+say(' · 8金 4粮 600兵源 · 组织−10，稀释经验',' · 8 gold 4 food 600 reserves · −10 organization, diluted experience')):''}
       ${until!=null?'<b style="color:#ffcd77">'+say('距表决还剩 ','Vote in ')+until+say(' 个月，围攻罗马可中断。',' mo. Besiege Rome to interrupt.')+'</b>':''}
       ${vote.open?cmd('petition',say('争取一席 · ','Sponsor one seat · ')+({cash:say('3金','3 gold'),grain:say('4粮','4 food'),service:say('300兵源','300 reserves')})[vote.cost]):''}
@@ -161,6 +168,11 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    }
    box.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
     const c=b.dataset.cmd;
+    if(['fieldTerms','rejectTerms','acceptTerms'].includes(c)){
+     if(c==='acceptTerms'&&!window.confirm(say('确定接受战败？','Confirm accepting defeat?')))return;
+     const ok=c==='fieldTerms'?offerTerms(s,id):answerTerms(s,id,c==='acceptTerms');
+     return draw(ok?say('已送交前线','Dispatched'):say('条件已变','Conditions changed'));
+    }
     if(c==='regroup'){
      const current=regroupTarget(s,id);
      if(!current||current!==column||!fieldAction(s,current.id,'draft',id))return draw(say('驻地或经费已变','Station or funds changed'));

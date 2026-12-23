@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {regroupTarget,overloadedReturn,resistingSiege,breakout,recentSetback,envelop,resettle,reconcile,relief,peaceInterest,convention,petition,quorum,convene,quarters,localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {stalledAssembly,fieldTerms,offerTerms,answerTerms,regroupTarget,overloadedReturn,resistingSiege,breakout,recentSetback,envelop,resettle,reconcile,relief,peaceInterest,convention,petition,quorum,convene,quarters,localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -375,4 +375,59 @@ ledger(s);s.regions[0].owner=b.owner;s.regions.push({id:'narbo',owner:a.owner});
 s.armies.push({...a,id:'viii'},{...a,id:'watch',men:7000,experience:0});const sent=[];
 breakout(s,a.owner,(_,id)=>{sent.push(id);return {ok:true}},()=>false,()=>({owner:b.owner,estimate:10000}),id=>({ok:true,hostile:true,months:id==='watch'?3:2}));
 check(sent.join()==='xiii,viii');
+});
+
+test("Field negotiations spend real funds, can be interrupted and cannot bypass peace refusal",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.world={};a.region='roma';
+for(const id of ['roma','picenum','italiaS'])s.regions.push({id,owner:a.owner});
+s.battles=[1,2,3].map(i=>({year:-49,month:1,attacker:a,defender:b,attackerWins:true,lossD:2000}));
+const run=ok=>convene(s,false,()=>ok,()=>{});
+check(offerTerms(s,a.owner)&&!offerTerms(s,a.owner)&&f.treasury===74&&f.food===34);
+s.month=4;run(true);check(!s.victory);s.month=5;run(false);check(!s.victory&&!s.front.parley&&!offerTerms(s,a.owner));
+s.year=-48;check(offerTerms(s,a.owner));s.regions.at(-1).owner=b.owner;run(true);check(!s.front.parley&&!s.victory);
+});
+
+test("No silent surrender by a human and no credit for minor fights",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.world={};a.region='roma';
+for(const id of ['roma','picenum','italiaS'])s.regions.push({id,owner:a.owner});
+s.battles=[1,2,3].map(i=>({year:-49,month:1,attacker:a,defender:b,attackerWins:true,lossD:2000}));
+const run=ok=>convene(s,false,()=>ok,()=>{});
+s.player=b.owner;b.men=100;check(!offerTerms(s,a.owner));b.men=6000;
+run(true);check(s.front.parley);s.month=5;run(true);check(!s.defeat);
+s.year=-48;run(true);check(answerTerms(s,b.owner,false));run(true);check(!s.defeat&&!s.front.parley);
+});
+
+test("Successful field settlement is distinct from a ratified vote",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.world={};a.region='roma';
+for(const id of ['roma','picenum','italiaS'])s.regions.push({id,owner:a.owner});
+s.battles=[1,2,3].map(i=>({year:-49,month:1,attacker:a,defender:b,attackerWins:true,lossD:2000}));
+const run=ok=>convene(s,false,()=>ok,()=>{});
+check(offerTerms(s,a.owner));s.month=5;run(true);check(s.victory&&s.front.fieldPeace.id===a.owner&&!s.front.chamber?.ratified);
+});
+
+test("A dormant vote cannot permanently veto ordinary negotiations",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.world={};a.region='roma';
+for(const id of ['roma','picenum','italiaS'])s.regions.push({id,owner:a.owner});
+s.battles=[1,2,3].map(i=>({year:-49,month:1,attacker:a,defender:b,attackerWins:true,lossD:2000}));
+const run=ok=>convene(s,false,()=>ok,()=>{});
+s.front.chamber={caesar:9,session:Math.floor((s.year*12+s.month)/3)};f.stability=55;
+check(peaceInterest(s,a.owner,b.owner)==='contest');s.year+=2;
+check(stalledAssembly(s)&&peaceInterest(s,a.owner,b.owner)==='normal');
+check(petition(s,a.owner)&&!stalledAssembly(s));
+});
+
+test("War-weary veterans can pursue an exposed route, not a fresh concentration",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.regions[0].owner=b.owner;s.regions.push({id:'narbo',owner:a.owner});a.region='narbo';a.morale=61;a.organization=62;s.armies.push({...a,id:'viii'});let count=0;
+const go=estimate=>breakout(s,a.owner,()=>{count++;return {ok:true}},()=>false,()=>({owner:b.owner,estimate}),()=>({ok:true,hostile:true,months:2}));
+go(21000);check(!count);go(6000);check(count===2);
+});
+
+test("Experienced planners keep a supported Italian spearhead available",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.difficulty='expert';s.armies.push({...a,id:'viii'});check(localCommand(s,a));s.armies[2].men=500;check(localCommand(s,a));s.armies[2].men=4000;s.difficulty='standard';check(!localCommand(s,a));
 });

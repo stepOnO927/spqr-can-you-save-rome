@@ -601,6 +601,7 @@ export function diplomacy(s, actor, target, action, options={}){
     // The responding government knows its own forces, but judges the sender by its reports.
     if(!options.acceptedByPlayer&&!options.acceptedTerms && estimatedStrength(s,target,actor)<strength(s,target)*Math.max(.35,.6-(activeModifiers(s,actor).pressure||0)/100) && s.factions[target].stability>35)return false;
     if(options.titleAsset&&!settleTitleByTreaty(s,actor,target,options.titleAsset).ok)return false;
+    if(s.front&&front.civil(s,actor,target))delete s.front.parley;
     s.wars=s.wars.filter(w=>!(w.includes(actor)&&w.includes(target)));
     recordCoalitionSeparatePeace(s,actor,target);
     recordCoalitionSeparatePeace(s,target,actor);
@@ -1509,7 +1510,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const enemy=s.wars.find(w=>w.includes(owner))?.find(x=>x!==owner);
     const internal=internalOpponent(enemy);
     const campaignVote=s.front&&front.civil(s,owner,enemy)&&front.convention(s,owner);
-    const contest=campaignVote&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
+    const contest=campaignVote&&!front.stalledAssembly(s)&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
       (f.stability>=25||f.food>=0||f.treasury>=0);
     if(enemy && !internal && !contest && (f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
       const concession=estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;

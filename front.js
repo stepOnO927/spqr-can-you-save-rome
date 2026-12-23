@@ -89,12 +89,16 @@ export function reconcile(s,actor,target,before,after,log){
  f.stability+=gain;
  if(actor===s.player)log(s,'Relations normalized after the civil war · stability +'+gain,'内战双方恢复正常往来 · 稳定 +'+gain);
 }
+export function stalledAssembly(s){
+ const c=s.front?.chamber;
+ return Number.isInteger(c?.session)&&!c.candidate&&Math.floor(time(s)/3)-c.session>=6;
+}
 export function peaceInterest(s,id,other){
  if(!s.front||!civil(s,id,other))return 'normal';
  const q=convention(s,id);
  const own=s.regions.filter(r=>r.owner===id);
  const f=s.factions[id];
- if((q.votes>=6||q.held&&q.votes>=3&&f.food>=25&&f.treasury>=40)&&q.votes>=q.opposition&&f.stability>=25&&s.armies.some(a=>a.owner===id&&a.men>=1800))return 'contest';
+ if(!stalledAssembly(s)&&(q.votes>=6||q.held&&q.votes>=3&&f.food>=25&&f.treasury>=40)&&q.votes>=q.opposition&&f.stability>=25&&s.armies.some(a=>a.owner===id&&a.men>=1800))return 'contest';
  const gains=own.filter(r=>r.administrativeStatus==='occupied'||Number.isInteger(r.lastChest)&&time(s)-r.lastChest<18);
  if(q.votes<6&&gains.length&&q.capital&&(f.treasury<40||f.food<25||gains.length>=2))return 'secure';
  return 'normal';
@@ -110,8 +114,69 @@ export function petition(s,owner){
  c.session=q.session;c[owner]=q.votes+1;
  return true;
 }
+// Only the two belligerents' own field reports count. A raid against
+// a token detachment cannot create a mandate for capitulation.
+export function fieldTerms(s,id){
+ const q=convention(s,id),f=s.factions[id];
+ let margin=0,loss=0;
+ for(const b of s.battles||[]){
+  const age=time(s)-time(b);
+  if(age<0||age>17||![id,q.rival].includes(b.attacker.owner)||
+    b.defender.owner!==(b.attacker.owner===id?q.rival:id)||
+    Math.min(b.attacker.men,b.defender.men)<1500)continue;
+  const attacking=b.attacker.owner===id;
+  if(attacking===b.attackerWins){margin++;loss+=attacking?b.lossD:b.lossA}
+  else margin--;
+ }
+ const eligible=q.active&&q.held&&q.italian>=3&&margin>=3&&loss>=5500;
+ return {margin,loss,eligible,ready:eligible&&f.treasury>=12&&f.food>=12&&
+  !s.front.parley&&time(s)-(s.front.lastTerms?.[id]??-Infinity)>=12};
+}
+export function offerTerms(s,id){
+ if(!fieldTerms(s,id).ready)return false;
+ const f=s.factions[id];f.treasury-=6;f.food-=6;
+ (s.front.lastTerms??={})[id]=time(s);
+ s.front.parley={id,due:time(s)+4};
+ return true;
+}
+export function answerTerms(s,id,accept){
+ const p=s.front?.parley;
+ if(!p||p.id===id||!roman(id)||p.answer!==undefined||!civil(s,id,p.id))return false;
+ p.answer=!!accept;return true;
+}
+function negotiate(s,automatic,settle,log){
+ const w=s.front;
+ if(!w.parley){
+  for(const id of ['caesar','senate']){
+   if((automatic||id!==s.player)&&offerTerms(s,id)){
+    log(s,'Field terms offered. Retake Rome or contest Italy within four months.','前线提出议降。四个月内反攻罗马或夺回意大利地区可中断。');
+    break;
+   }
+  }
+  return false;
+ }
+ const p=w.parley,id=p.id,other=id==='caesar'?'senate':'caesar';
+ if(p.answer===false||!fieldTerms(s,id).eligible){
+  delete w.parley;log(s,'Field talks broke down.','前线议降中断。');return false;
+ }
+ if(time(s)<p.due)return false;
+ delete w.parley;
+ // Silence is not acceptance. AI governments use the ordinary peace
+ // evaluation, including their own strength and delivered estimates.
+ const human=other===s.player&&!automatic;
+ if((human&&p.answer!==true)||!settle(s,id,other,'peace',{acceptedByPlayer:human})){
+  log(s,'The opposing command declined the field terms.','对方拒绝议降。');return false;
+ }
+ w.fieldPeace={id,date:time(s)};s.victor=id;
+ delete s.world.romanVictoryNotice;delete s.world.romanDefeatNotice;
+ if(id===s.player)s.victory=true;
+ else{s.defeat=true;s.defeatDate={year:s.year,month:s.month}}
+ log(s,'The opposing command accepted field terms and stood down.','对方接受前线议降，停止军事抵抗。');
+ return true;
+}
 export function convene(s,automatic,settle,log){
  if(!s.front||s.defeat||s.victory||!civil(s,'caesar','senate'))return;
+ if(negotiate(s,automatic,settle,log))return;
  for(const owner of ['caesar','senate']){
   const q=convention(s,owner);
   if(!q.active)continue;
@@ -131,7 +196,7 @@ export function convene(s,automatic,settle,log){
    vote.candidate=owner;vote.debate=time(s);
    log(s,'Final vote in six months. Contest Rome, isolate Italy or dislodge the field command.','统帅权表决将在六个月后举行。可争夺罗马、孤立首都或驱逐驻意主力。');
   }else if(vote.candidate===owner&&time(s)-vote.debate>=6&&settle(s,owner,q.rival,'peace',{acceptedTerms:true})){
-   vote.ratified=owner;vote.date=time(s);s.victor=owner;
+   delete s.front.parley;vote.ratified=owner;vote.date=time(s);s.victor=owner;
    delete s.world.romanVictoryNotice;delete s.world.romanDefeatNotice;
    if(owner===s.player)s.victory=true;
    else{s.defeat=true;s.defeatDate={year:s.year,month:s.month}}
@@ -322,6 +387,13 @@ export function strategy(s,owner,targets,owned){
 // while there is a separate reserve. Existing approved plans keep their units.
 export function localCommand(s,a){
  if(!s.front||!civil(s,'caesar','senate'))return false;
+ // Leave the veteran spearhead with the theatre commander when a
+ // second force can cover the pass. Otherwise automatic plans can split
+ // the Italian advance before the senior commander has issued orders.
+ if(a.id==='xiii'&&a.owner==='caesar'&&['hard','expert'].includes(s.difficulty)&&
+   ['cisalpine','italiaN','roma'].includes(a.region)&&site(s,a.region)?.owner===a.owner&&
+   s.armies.some(b=>b!==a&&b.owner===a.owner&&b.men>=2500&&!b.move&&!b.siege&&
+    ['narbo','cisalpine','italiaN','roma'].includes(b.region)))return true;
  if(a.region==='narbo'&&site(s,'narbo')?.owner===a.owner&&site(s,'cisalpine')?.owner==='senate'&&
     (a.owner==='caesar'||['hard','expert'].includes(s.difficulty))&&
     s.armies.some(b=>b!==a&&b.owner===a.owner&&b.region===a.region&&!b.move&&!b.siege&&b.men>=1400))return true;
@@ -736,7 +808,7 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  // together. Compare compatible pairs using only their own route previews.
  const waves=new Map();
  for(const a of ready){
-  if(!pursuing&&(a.morale<65||(a.organization??85)<70))continue;
+  if(!pursuing&&(a.morale<60||(a.organization??85)<60))continue;
   const eta=preview(a.id,target);
   if(!eta?.ok||!eta.hostile||!(eta.months>0))continue;
   if(!waves.has(eta.months))waves.set(eta.months,[]);
@@ -747,7 +819,8 @@ export function breakout(s,owner,issue,blocked,scout,preview){
  const total=g=>powerOf(g[0])+powerOf(g[1]);
  const group=groups.sort((a,b)=>total(b)-total(a))[0];
  if(!group)return;
- const strength=total(group);
+ // A depleted column needs a larger margin to risk leaving the pass.
+ const strength=group.reduce((n,a)=>n+powerOf(a)*Math.min(1,a.morale/65,(a.organization??85)/70),0);
  if(strength<Math.max(report.estimate,report.local||0)*1.1||recentSetback(s,owner,target)>=2)return;
  for(const a of group)if(issue(s,a.id,'attack',target,owner).ok&&a.move)a.move.tactic=group.every(x=>x.morale>=65)?'charge':'line';
 }
