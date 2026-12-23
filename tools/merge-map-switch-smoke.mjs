@@ -1,10 +1,14 @@
-import {chromium} from 'playwright';import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
 const part=process.argv[2]||'all';
 const stages=['map','han','estate','living'];
 assert.ok(part==='all'||stages.includes(part));
 for(const stage of stages){
  if(part!=='all'&&part!==stage)continue;
- const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ // The estate scenario exercises DOM controls and save/load. Forcing an
+ // emulated GPU here can stall the compositor on the animated title screen.
+ // Keep the explicit GL backend on the atlas and Han rendering checks.
+ const b=await chromium.launch({headless:true,args:stage==='estate'?[]:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
   if(stage==='han'){
    await checkHan(b);
@@ -75,22 +79,20 @@ async function checkWork(p){
  assert.match(await p.locator('.estate-order').innerText(),/佳酿/)
  assert.equal(await p.locator('.estate-dialog h2').evaluate(el=>el.dispatchEvent(new Event('copy',{bubbles:true,cancelable:true}))),false)
  await click('[data-work]')
- await click('#new');await click('[data-slot=save]')
- const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1'))?.player)
- assert.equal(saved,'senate')
- const started=Date.now()
- await p.reload()
+ await click('#new')
+ await p.selectOption('#slot-choice','2')
+ await click('[data-slot=save]')
+ assert.deepEqual(await p.evaluate(()=>[
+  localStorage.getItem('spqr-last-slot'),JSON.parse(localStorage.getItem('spqr-save-2')).player
+ ]),['2','senate'])
+ await p.reload({waitUntil:'domcontentloaded'})
  const resume=p.locator('.resume-game')
- await resume.waitFor({state:'visible'})
- assert.match(await resume.innerText(),/元老院/)
- console.log('Senate save found after reload in %d ms',Date.now()-started)
- // A visible label precedes the first painted title frame on software renderers.
+ assert.match(await resume.innerText(),/2\s*·\s*元老院/)
  await p.waitForFunction(()=>document.fonts.status==='loaded'&&document.querySelector('.living-rome')?.width>300,
   null,{timeout:60000})
- console.log('Title canvas and type ready in %d ms',Date.now()-started)
  await resume.click()
+ await p.locator('.setup-panel').waitFor({state:'detached'})
  await p.locator('#step').waitFor({state:'visible'})
- console.log('Estate campaign resumed with turn controls in %d ms',Date.now()-started)
  await click('#step')
  await click('#estate-open')
  console.log(await p.locator('.estate-dialog header').innerText())

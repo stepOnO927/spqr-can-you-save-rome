@@ -6,7 +6,7 @@ import {checkConsent} from './analytics-consent-browser.mjs';
 import {chromium} from 'playwright';
 
 const base='http://127.0.0.1:5174',other='http://localhost:5174',failures=[];
-const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox','--enable-unsafe-swiftshader']});
 async function open(url){
   const page=await browser.newPage({acceptDownloads:true,viewport:{width:1920,height:1080}});
   await page.route(/cloudflareinsights\.com|googletagmanager\.com/,route=>route.abort());
@@ -77,8 +77,8 @@ try{
   await main.locator('#save-transfer-open').click();
   const dialog=main.locator('#save-transfer-dialog[open]');
   await dialog.waitFor({state:'visible'});
-  const exportButton=dialog.locator('#save-transfer-export');
-  await exportButton.waitFor({state:'visible'});
+  const exportButton=dialog.locator('#save-transfer-export[download][href^="blob:"]');
+  await exportButton.click({trial:true});
   // Arm the event and handle its rejection together with the real click.
   // A reported export error must fail immediately, even on a slow runner.
   const [download]=await Promise.all([
