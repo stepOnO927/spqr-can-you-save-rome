@@ -2,8 +2,20 @@ import {claimReward} from './legacy-core.js?v=20261213';
 
 export const DRIVERS=['Aurelia','Titus','Livia','Marcellus'];
 const RIVALS=['Lucius','Nero','Flavia','Sabina','Claudia','Gaius','Felix','Domitia','Quintus','Valeria','Sextus','Aemilia'];
-export function selectableDrivers(eliminated=[]){
- const gone=new Set(Array.isArray(eliminated)?eliminated:[]),available=DRIVERS.filter(name=>!gone.has(name));
+// Derive invitations from existing race records so older profiles retain
+// their results without issuing another cash or trophy claim.
+export function raceInvitations(record={}){
+ const narrow=Array.isArray(record.champions)&&record.champions.includes('tight');
+ const podium=narrow||record.wins>0||Number.isInteger(record.best)&&record.best>=1&&record.best<=3;
+ return [
+  {name:'Cassia',earned:podium,condition:['Finish on the podium','获得前三名']},
+  {name:'Decimus',earned:narrow,condition:['Win the narrow circuit','赢得狭窄赛道冠军']}
+ ];
+}
+export function selectableDrivers(eliminated=[],record={}){
+ const gone=new Set(Array.isArray(eliminated)?eliminated:[]);
+ const invited=raceInvitations(record).filter(x=>x.earned).map(x=>x.name);
+ const available=[...DRIVERS,...invited].filter(name=>!gone.has(name));
  if(available.length)return available;
  let number=1;while(gone.has(`Replacement ${number}`))number++;
  return [`Replacement ${number}`];
@@ -34,13 +46,41 @@ export function settleRace(profile,race){
  if(race.lastDriver&&!profile.race.eliminated.includes(race.lastDriver))profile.race.eliminated.push(race.lastDriver);
  profile.collectibles=[...new Set(profile.collectibles)];profile.titles=[...new Set(profile.titles)];return {ok:true,payout};
 }
-export function startRace(canvas,hud,driver,onFinish,festival=false,raceColor='gold',track='oval',language='en',eliminated=[]){
+export function startRace(canvas,hud,driver,onFinish,festival=false,raceColor='gold',track='oval',language='en',eliminated=[],onPause=()=>{}){
  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,cx=W/2,cy=H/2,rx=track==='tight'?235:260,ry=track==='tight'?112:145,TAU=Math.PI*2;
  const tr=(en,zh)=>language==='zh'?zh:en;
  const drivers=[driver,...raceRivals(driver,eliminated)];
  const racers=drivers.map((name,i)=>({name,x:cx+rx*Math.cos(-i*.32),y:cy+ry*Math.sin(-i*.32),theta:-i*.32,progress:-i*.32,speed:0,heading:Math.atan2(ry*Math.cos(-i*.32),-rx*Math.sin(-i*.32)),stamina:100,durability:100,favor:50,cleanLap:true,nextLap:1,offTrack:false,lastCollision:-1,finished:null,color:i===0&&raceColor==='blue'?'#4d82af':['#dfad4c','#b75842','#638caa','#a179a4','#6f9a72'][i]}));
- let raf=0,last=performance.now(),elapsed=0,ended=false;const keys=new Set(),down=e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){e.preventDefault();keys.add(e.code)}},up=e=>keys.delete(e.code);
- const release=()=>keys.clear();window.addEventListener('blur',release);window.addEventListener('keydown',down);window.addEventListener('keyup',up);const randomId=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random()}`;
+ let raf=0,last=performance.now(),elapsed=0,ended=false,paused=false,stopped=false;
+ const keyboard=new Set(),controls=new Set();
+ const held=key=>keyboard.has(key)||controls.has(key);
+ const clearInputs=()=>{keyboard.clear();controls.clear()};
+ function setPaused(value){
+  if(stopped||paused===value)return;
+  clearInputs();
+  paused=value;
+  if(paused)cancelAnimationFrame(raf);
+  else{last=performance.now();raf=requestAnimationFrame(frame)}
+  onPause(paused);
+ }
+ const pause=()=>setPaused(true);
+ const visibility=()=>{if(globalThis.document?.hidden)pause()};
+ const down=e=>{
+  if(e.code==='KeyP'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   e.preventDefault();
+   if(!e.repeat)setPaused(!paused);
+   return;
+  }
+  if(paused||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyW','KeyA','KeyS','KeyD'].includes(e.code))return;
+  e.preventDefault();
+  if(!e.repeat)keyboard.add(e.code);
+ };
+ const up=e=>keyboard.delete(e.code);
+ window.addEventListener('blur',pause);
+ window.addEventListener('keydown',down);
+ window.addEventListener('keyup',up);
+ globalThis.document?.addEventListener?.('visibilitychange',visibility);
+ const randomId=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random()}`;
  function paint(){
   ctx.clearRect(0,0,W,H);ctx.fillStyle='#47634f';ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#8a7859';ctx.beginPath();ctx.ellipse(cx,cy,rx+70,ry+70,0,0,TAU);ctx.fill();
@@ -73,13 +113,14 @@ export function startRace(canvas,hud,driver,onFinish,festival=false,raceColor='g
   ctx.fillStyle='#fff1d4';ctx.font='bold 13px Georgia';ctx.fillText(tr('↑ accelerate · ↓ brake · ← → steer · SPACE burst','↑ 加速 · ↓ 制动 · ← → 转向 · 空格 冲刺'),14,24)
  }
   function frame(now){
+   if(paused||stopped)return;
    const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;elapsed+=dt;
    const p=racers[0];
    if(!p.finished&&!p.retired){
-    const accel=keys.has('ArrowUp')||keys.has('KeyW'),brake=keys.has('ArrowDown')||keys.has('KeyS'),left=keys.has('ArrowLeft')||keys.has('KeyA'),right=keys.has('ArrowRight')||keys.has('KeyD'),burst=keys.has('Space')&&p.stamina>5;
+    const accel=held('ArrowUp')||held('KeyW'),brake=held('ArrowDown')||held('KeyS'),left=held('ArrowLeft')||held('KeyA'),right=held('ArrowRight')||held('KeyD'),burst=!brake&&held('Space')&&p.stamina>5;
     // Damaged wheels reduce top speed and steering before they fail completely.
     const wheelFactor=.55+.45*p.durability/100;
-    p.speed=Math.min((burst?300:252)*wheelFactor,Math.max(0,p.speed+(accel?180:brake?-240:-65)*dt));
+    p.speed=Math.min((burst?300:252)*wheelFactor,Math.max(0,p.speed+(brake?-240:accel?180:-65)*dt));
     if(burst)p.stamina=Math.max(0,p.stamina-22*dt);else p.stamina=Math.min(100,p.stamina+(5+p.favor*.04)*dt);
     const steer=(right?1:0)-(left?1:0);
     p.heading+=steer*dt*(1.6+Math.min(p.speed,180)/145)*(.75+.25*p.durability/100);
@@ -134,6 +175,17 @@ export function startRace(canvas,hud,driver,onFinish,festival=false,raceColor='g
   }
   raf=requestAnimationFrame(frame);
  }
- function cleanup(){cancelAnimationFrame(raf);window.removeEventListener('blur',release);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up)}
- raf=requestAnimationFrame(frame);return {stop:cleanup,control:(key,on)=>{if(on)keys.add(key);else keys.delete(key)},snapshot:()=>({x:racers[0].x,y:racers[0].y,heading:racers[0].heading,progress:racers[0].progress,speed:racers[0].speed,durability:racers[0].durability,favor:racers[0].favor,retired:!!racers[0].retired,elapsed}),get ended(){return ended}};
+ function cleanup(){
+  stopped=true;
+  clearInputs();
+  cancelAnimationFrame(raf);
+  window.removeEventListener('blur',pause);
+  window.removeEventListener('keydown',down);
+  window.removeEventListener('keyup',up);
+  globalThis.document?.removeEventListener?.('visibilitychange',visibility);
+ }
+ raf=requestAnimationFrame(frame);
+ return {stop:cleanup,setPaused,get paused(){return paused},
+  control:(key,on)=>{if(!paused&&!stopped&&on)controls.add(key);else controls.delete(key)},
+  snapshot:()=>({x:racers[0].x,y:racers[0].y,heading:racers[0].heading,progress:racers[0].progress,speed:racers[0].speed,durability:racers[0].durability,favor:racers[0].favor,retired:!!racers[0].retired,elapsed}),get ended(){return ended}};
 }

@@ -5,7 +5,7 @@ import {PETITIONS,decidePetition,availablePetitions,villaDocket} from './civic.j
 import {GRAIN_MOTIONS,projectGrainVote,castGrainVote} from './senate-vote.js?v=20261224k';
 import {artifactProvenance} from './artifact-provenance.js';
 import {ARTIFACTS} from './museum.js?v=20261223d';
-import {selectableDrivers,raceRivals,startRace,settleRace} from './race.js?v=20261217b';
+import {raceInvitations,selectableDrivers,raceRivals,startRace,settleRace} from './race.js?v=20261226b';
 import {availableActivities,resolveActivity} from './activities.js?v=20261213';
 import {harborDossier,beginHarborDossier,corroborateHarborDossier,closeHarborDossier,HARBOR_COSTS} from './intelligence-case.js?v=20261213';
 import {boundaryCase,beginBoundaryCase,corroborateBoundaryCase,closeBoundaryCase,BOUNDARY_COSTS} from './legal-case.js?v=20261213';
@@ -230,12 +230,68 @@ function palaceHtml(){
 function scenarioButtons(){return profile.purchases.includes('scenario-pharsalus')?`<div class="feature-card"><h3>${t('Thessaly · 48 BCE','色萨利 · 前48年')}</h3><p>${t('A historically inspired Greek theater start with alternate deployment; the outcome is not scripted.','历史背景启发的希腊战区开局；部署为游戏改编，结果不预设。')}</p><button data-scenario="scenario-pharsalus">${t('Begin Thessaly campaign','开始色萨利战役')}</button></div>`:''}
 function raceTrackSelect(){return profile.purchases.includes('race-tight')?`<label>${t('Circuit','赛道')} <select id="race-track"><option value="oval">${t('Circus of Mars','马尔斯赛马场')}</option><option value="tight">${t('Narrow circuit','狭窄赛道')}</option></select></label>`:''}
 function chosenTrack(){return document.querySelector('#race-track')?.value||'oval'}
-function circusHtml(){const available=selectableDrivers(profile.race.eliminated),rivals=raceRivals(available[0],profile.race.eliminated),rivalText=rivals.join(' · ');return `<div class="panel-head"><span>CIRCVS MARTIS</span><h2>${t('Chariot racing','战车竞速')}</h2><p>${t('Three laps · five drivers. Stay on the marked track to count a lap; clean driving wins crowd favor, which improves stamina recovery and can add a podium bonus. Wheel damage can end the race. Last place is led away, never shown graphically.','三圈 · 五名车手。只有沿赛道连续行驶才计圈；干净驾驶可赢得观众支持，提高体力恢复并增加前三名奖励。车轮损坏可能导致退赛。末位者被带离场外，不展示血腥画面。')}</p></div><div class="race-card"><label>${t('Driver','车手')} <select id="race-driver">${available.map(x=>`<option value="${x}">${x}</option>`).join('')}</select></label><p id="race-opponents">${t('Opponents','对手')}: ${rivalText}</p>${profile.purchases.includes('race-festival')?`<label class="festival-choice"><input id="festival-class" type="checkbox">${t('Festival challenge · faster rivals, +30 podium laurels','节庆挑战 · 对手更快，前三名额外得30桂冠')}</label>`:''}${raceTrackSelect()}<button id="race-start">${t('START RACE','开始比赛')}</button><div id="race-hud">${t('Use arrows or touch controls.','使用方向键或触控按钮。')}</div><canvas id="race-canvas" width="760" height="430" aria-label="${t('Top-down chariot race','俯视战车竞速')}"></canvas><div class="race-controls"><button data-key="ArrowLeft">↶</button><button data-key="ArrowUp">${t('ACCELERATE','加速')}</button><button data-key="ArrowDown">${t('BRAKE','制动')}</button><button data-key="ArrowRight">↷</button><button data-key="Space">${t('BURST','冲刺')}</button></div><div id="race-result" role="status"></div><small>${t('Base rewards: first 100, second 60, third 35, fourth 15 Laurels. Strong crowd favor adds up to 15 to the podium; last earns none.','基础奖励：第一名100、第二名60、第三名35、第四名15桂冠金币。观众支持高时，前三名最多再得15；末位无奖励。')}</small></div>`}
+function raceButtons(){
+ const actions=[
+  ['ArrowLeft','↶',t('Turn left','左转')],
+  ['ArrowRight','↷',t('Turn right','右转')],
+  ['ArrowDown',t('BRAKE','制动'),t('Brake','制动')],
+  ['ArrowUp',t('GO','加速'),t('Accelerate','加速')],
+  ['Space',t('BURST','冲刺'),t('Burst','冲刺')]
+ ];
+ return actions.map(([key,text,label])=>`<button disabled data-key="${key}" aria-label="${label}" title="${label}">${text}</button>`).join('');
+}
+function raceInputs(){
+ const pause=document.querySelector('#race-pause'),stage=document.querySelector('.race-stage');
+ const buttons=[...document.querySelectorAll('.race-controls button')];
+ const pointers=new Map();
+ const reset=disabled=>{
+  pointers.clear();
+  for(const button of buttons){button.disabled=disabled;button.classList.remove('pressed')}
+ };
+ function paused(value){
+  reset(value);
+  stage.classList.toggle('paused',value);
+  pause.textContent=value?t('Resume · P','继续 · P'):t('Pause · P','暂停 · P');
+ }
+ pause.hidden=false;
+ if(window.innerHeight<=540)stage.closest(".race-console").scrollIntoView({block:"center"});
+ pause.onclick=()=>race?.setPaused(!race.paused);
+ paused(false);
+ for(const button of buttons){
+  const key=button.dataset.key;
+  button.onpointerdown=e=>{
+   if(!race||race.paused||e.button!==0)return;
+   e.preventDefault();
+   button.setPointerCapture(e.pointerId);
+   pointers.set(e.pointerId,key);
+   button.classList.add('pressed');
+   race.control(key,true);
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+   if(pointers.get(e.pointerId)!==key)return;
+   pointers.delete(e.pointerId);
+   if([...pointers.values()].includes(key))return;
+   button.classList.remove('pressed');
+   race?.control(key,false);
+  };
+  button.oncontextmenu=e=>e.preventDefault();
+ }
+ return {paused,finish(){reset(true);pause.hidden=true;stage.classList.remove('paused')}};
+}
+function rosterHonors(){
+ return raceInvitations(profile.race).map(({name,earned,condition})=>{
+  const retired=profile.race.eliminated.includes(name);
+  const status=retired?t('Eliminated','已淘汰'):earned?t('Available','已加入'):condition[lang==='zh'?1:0];
+  return `<span>${name} · ${status}</span>`;
+ }).join('');
+}
+function circusHtml(){const available=selectableDrivers(profile.race.eliminated,profile.race),rivals=raceRivals(available[0],profile.race.eliminated),rivalText=rivals.join(' · ');return `<div class="panel-head"><span>CIRCVS MARTIS</span><h2>${t('Chariot racing','战车竞速')}</h2><p>${t('Three laps · five drivers. Stay on the marked track to count a lap; clean driving wins crowd favor, which improves stamina recovery and can add a podium bonus. Wheel damage can end the race. Last place is led away, never shown graphically.','三圈 · 五名车手。只有沿赛道连续行驶才计圈；干净驾驶可赢得观众支持，提高体力恢复并增加前三名奖励。车轮损坏可能导致退赛。末位者被带离场外，不展示血腥画面。')}</p></div><div class="race-card"><label>${t('Driver','车手')} <select id="race-driver">${available.map(x=>`<option value="${x}">${x}</option>`).join('')}</select></label><div id="race-invitations">${rosterHonors()}</div><p id="race-opponents">${t('Opponents','对手')}: ${rivalText}</p>${profile.purchases.includes('race-festival')?`<label class="festival-choice"><input id="festival-class" type="checkbox">${t('Festival challenge · faster rivals, +30 podium laurels','节庆挑战 · 对手更快，前三名额外得30桂冠')}</label>`:''}${raceTrackSelect()}<button id="race-start">${t('START RACE','开始比赛')}</button><div class="race-console"><div class="race-toolbar"><div id="race-hud">${t('Use arrows or touch controls.','使用方向键或触控按钮。')}</div><button hidden id="race-pause" aria-keyshortcuts="P"></button></div><div class="race-stage"><canvas id="race-canvas" width="760" height="430" aria-label="${t('Top-down chariot race','俯视战车竞速')}"></canvas><div class="race-curtain" role="status">${t("RACE PAUSED","比赛已暂停")}</div></div><div class="race-controls">${raceButtons()}</div></div><div id="race-result" role="status"></div><small>${t('Base rewards: first 100, second 60, third 35, fourth 15 Laurels. Strong crowd favor adds up to 15 to the podium; last earns none.','基础奖励：第一名100、第二名60、第三名35、第四名15桂冠金币。观众支持高时，前三名最多再得15；末位无奖励。')}</small></div>`}
 function refreshRaceRoster(preferred){
  const input=document.querySelector('#race-driver');if(!input)return;
- const available=selectableDrivers(profile.race.eliminated),choice=available.includes(preferred||input.value)?preferred||input.value:available[0];
+ const available=selectableDrivers(profile.race.eliminated,profile.race),choice=available.includes(preferred||input.value)?preferred||input.value:available[0];
  input.replaceChildren(...available.map(name=>{const option=document.createElement('option');option.value=name;option.textContent=name;return option}));
  input.value=choice;
+ document.querySelector("#race-invitations").innerHTML=rosterHonors();
  document.querySelector('#race-opponents').textContent=`${t('Opponents','对手')}: ${raceRivals(choice,profile.race.eliminated).join(' · ')}`;
 }
 const districtUses={
@@ -325,8 +381,8 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  document.querySelectorAll('[data-council]').forEach(el=>el.onclick=()=>{const action=el.dataset.council,result=action==='convene'?conveneCouncil(profile,el.dataset.audience):action==='draft'?draftCharter(profile,el.dataset.charter):action==='settle'?settleCouncil(profile,el.dataset.response):{ok:false};if(result.ok){persist();notify(action==='settle'?t(`Charter recorded · +${result.coins} Laurels`,`宪章已记录 · +${result.coins}桂冠金币`):t('Council decision recorded.','议事决定已记录。'));const card=document.querySelector('.palace-council'),header=document.querySelector('.hub-header');if(card&&header)window.scrollTo(0,Math.max(0,window.scrollY+card.getBoundingClientRect().top-header.getBoundingClientRect().height-12))}else notify(t('That council step is unavailable.','该议事步骤暂不可用。'))});
  document.querySelector('#race-driver')?.addEventListener('change',()=>refreshRaceRoster());
  document.querySelector('#race-start')?.addEventListener('click',()=>{if(race)return;const driver=document.querySelector('#race-driver').value,canvas=document.querySelector('#race-canvas'),hud=document.querySelector('#race-hud'),festival=!!document.querySelector('#festival-class')?.checked;const settings=document.querySelectorAll('#race-start,#race-track,#race-driver,#festival-class');
-settings.forEach(el=>el.disabled=true);
-document.querySelector('#race-result').replaceChildren();race=startRace(canvas,hud,driver,result=>{race=null;adoptCity();const earned=settleRace(profile,result);persist();refreshRaceRoster(driver);
+settings.forEach(el=>el.disabled=true);const inputs=raceInputs();
+document.querySelector('#race-result').replaceChildren();race=startRace(canvas,hud,driver,result=>{race=null;adoptCity();const previous=selectableDrivers(profile.race.eliminated,profile.race);const earned=settleRace(profile,result);persist();refreshRaceRoster(driver);
 const metrics=document.querySelectorAll('.hub-metrics span');
 metrics[0].firstChild.nodeValue='◉ '+profile.coins.toLocaleString()+' ';
 metrics[1].firstChild.nodeValue='⌂ '+profile.buildings.length+' / '+Object.keys(BUILDINGS).length+' ';
@@ -338,7 +394,13 @@ for(const entry of result.standings){
  table.append(row);
 }
 document.querySelector('#race-result').append(table);
-settings.forEach(el=>el.disabled=false);document.querySelectorAll('.race-controls button').forEach(b=>b.disabled=true)},festival,profile.raceColor,chosenTrack(),lang,profile.race.eliminated);document.querySelectorAll('.race-controls button').forEach(b=>{b.disabled=false;b.onpointerdown=e=>{e.preventDefault();race?.control(b.dataset.key,true)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>race?.control(b.dataset.key,false)})});
+for(const item of raceInvitations(profile.race)){
+ if(!item.earned||previous.includes(item.name)||profile.race.eliminated.includes(item.name))continue;
+ const notice=document.createElement('strong');
+ notice.textContent=t('New driver · ','新车手加入 · ')+item.name;
+ document.querySelector('#race-result').append(notice);
+}
+settings.forEach(el=>el.disabled=false);inputs.finish()},festival,profile.raceColor,chosenTrack(),lang,profile.race.eliminated,inputs.paused)});
 }
 window.addEventListener('storage',event=>{
  if(event.key===PROFILE_KEY||event.key===null)refreshCity();

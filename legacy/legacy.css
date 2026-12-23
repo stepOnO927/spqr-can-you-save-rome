@@ -56,3 +56,34 @@
 .stone-gallery figcaption{display:grid;gap:3px;padding-bottom:8px;border-bottom:1px solid #947a4c;font:13px Georgia,serif}
 .stone-gallery figcaption strong{font-size:17px}
 .stone-gallery blockquote{margin:16px 0 6px;text-align:center;white-space:pre-wrap;font:600 16px/1.6 Georgia,serif;letter-spacing:.045em;text-shadow:0 1px #fff3d4}
+
+.race-stage{max-width:760px;position:relative;margin:12px auto}
+.race-card .race-stage canvas{margin:0;box-sizing:border-box}
+.race-stage .race-curtain{display:none}
+.race-stage.paused .race-curtain{display:grid;place-items:center;position:absolute;inset:4px;background:#24170fd9;color:#ffebaf;font:600 clamp(17px,3vw,26px) Georgia,serif;letter-spacing:.09em}
+.race-card .race-toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;max-width:760px;margin:12px auto}
+.race-toolbar #race-hud{margin:0;line-height:1.6}
+.race-toolbar #race-pause{flex:none;padding:10px;min-height:44px}
+.race-toolbar #race-pause[hidden]{display:none}
+.race-card .race-controls{display:grid;max-width:760px;margin:auto;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;touch-action:none}
+.race-card .race-controls button{min-width:0;min-height:54px;padding:4px;font:bold 13px Georgia,serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.race-card .race-controls button[data-key^="ArrowL"],.race-card .race-controls button[data-key="ArrowRight"]{font-size:25px}
+.race-card .race-controls button.pressed{background:#f5cc77;color:#391808;box-shadow:inset 0 0 0 2px #714119;transform:translateY(2px)}
+@media(max-width:540px){
+ .race-card{padding:10px}
+ .race-card .race-controls{gap:3px}
+ .race-card .race-controls button{font-size:11px;padding:2px}
+ .race-card .race-toolbar{gap:5px}
+ .race-toolbar #race-pause{padding:7px;font-size:12px}
+}
+
+#race-invitations{display:flex;flex-wrap:wrap;gap:4px 20px;margin:9px 0;color:#674a25;font:14px/1.4 Georgia,serif}
+#race-result strong{display:block;color:#76351d}
+
+/* Keep the arena, pause and pedals together on short landscape screens. */
+@media(max-height:540px) and (orientation:landscape){
+ .hub-header:has(~ * #race-pause:not([hidden])){position:static}
+ .race-card .race-toolbar,.race-card .race-stage{margin:5px auto}
+ .race-card .race-stage{max-width:min(760px,calc(175dvh - 249px))}
+ .race-card .race-controls button{min-height:46px}
+}
