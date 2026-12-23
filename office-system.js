@@ -137,7 +137,9 @@ export function dismissLocalAdministrator(s,entityId){
 // Review experienced provincial recruits for the administration seat only.
 function provincialSuccessor(s,faction){
  const incumbent=s.world.characters[s.world.offices[faction].administration];
- const trained=new Set((s.world.cursus?.talents||[]).filter(t=>t.actor===faction&&t.field==='provincial').map(t=>t.id));
+ // The court panel is optional. Recruits are recorded even before it opens.
+ const roster=[...(s.world.localCareerTalents||[]),...(s.world.cursus?.talents||[])];
+ const trained=new Set(roster.filter(t=>t.actor===faction&&t.field==='provincial').map(t=>t.id));
  const merit=p=>p.loyalty+(p.education||60);
  const options=[];
  for(const post of governorPromotions(s,faction)){

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {createFictionalPerson} from '../dynasties.js?v=world-main-merge-1';
 import {initializeCursus,reviewApplicant} from '../cursus-honorum.js?v=world-main-merge-1';
 import {appointGovernor,appointOffice,localGovernor,governorLoyaltyEffect,officeEffects,officeOf,
@@ -58,6 +59,28 @@ test('failed promotion leaves the governor, incumbent, treasury and personal mem
  }
 });
 
+test('a generated chief earns a central appointment through ordinary AI turns without opening the court',()=>{
+ const seed=101;
+ let s=configureStartingDifficulty(newGame('caesar',{eurasia:true,seed}),'expert',false,{localSeed:seed});
+ let governor;
+ for(let turn=1;turn<=60;turn++){
+  tick(s,{autoplayPlayer:true});
+  if(turn%12===0)s=reload(s);
+  if(turn===24){
+   governor=localGovernor(s,'cisalpine');
+   assert.ok(governor);
+   const chief=s.regions.find(r=>r.id==='cisalpine').localEntities.find(c=>c.careerPersonId===governor);
+   assert.equal(chief?.type,'strongman');
+   assert.equal(chief.careerActor,'senate');
+   assert.ok(s.world.localCareerTalents.some(t=>t.id===governor));
+  }
+ }
+ assert.equal(s.world.cursus,undefined);
+ assert.equal(s.world.offices.senate.administration,governor);
+ assert.equal(localGovernor(s,'cisalpine'),null);
+ assert.ok(s.world.dynasties.lives[governor].some(e=>e.en.includes('Promoted from Cisalpine Gaul after 36 months')));
+});
+
 test('old undated posts start accruing service on first observation',()=>{
  const s=setup();delete s.world.localGovernors.roma.since;
  s.year+=2;
@@ -70,7 +93,7 @@ test('old undated posts start accruing service on first observation',()=>{
 });
 
 test('an AI court weighs merit, stability, war, decisions and reserves before recalling a provincial official',()=>{
- for(const condition of ['ready','player','poor','young term','weak','siege','qualified incumbent','postponed']){
+ for(const condition of ['ready','unopened court','player','poor','young term','weak','siege','qualified incumbent','postponed']){
   const s=setup();
   assert.ok(appointOffice(s,'finance','varro').ok);
   const aide=createFictionalPerson(s,{name:['Test officer','测试官员'],birthYear:s.year-30,location:'roma',faction:'senate'});
@@ -84,9 +107,14 @@ test('an AI court weighs merit, stability, war, decisions and reserves before re
   Object.assign(s.world.characters.cicero,{education:85,loyalty:80});
   Object.assign(s.world.characters.cato,{education:condition==='qualified incumbent'?85:60,loyalty:80});
   if(condition==='postponed')assert.ok(reviewApplicant(s,'cicero','postpone').ok);
+  if(condition==='unopened court'){
+   s.world.localCareerTalents=s.world.cursus.talents.slice();
+   delete s.world.cursus;
+  }
   const cash=s.factions.senate.treasury=condition==='poor'?24:90;
   advanceOffices(s,{autoplayPlayer:condition!=='player'});
-  const ready=condition==='ready';
+  const ready=condition==='ready'||condition==='unopened court';
+  if(condition==='unopened court')assert.equal(s.world.cursus,undefined);
   assert.equal(s.world.offices.senate.administration,ready?'cicero':'cato',condition);
   assert.equal(localGovernor(s,'roma'),ready?null:'cicero',condition);
   if(ready)assert.equal(s.factions.senate.treasury,cash-5);
