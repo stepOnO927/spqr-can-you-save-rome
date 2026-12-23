@@ -1,3 +1,4 @@
+import {endorsementCredit} from './agreement-endorsement.js';
 import {rememberPoliticalEvent,politicalMemoryAdjustment} from './political-memory.js?v=world-main-merge-1';
 import {hasNationalIdea} from './national-ideas.js?v=world-main-merge-1';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
@@ -120,7 +121,7 @@ function dispatchTradeCargo(s,t,from,to){
  s.tradeCargo.push({id:`trade:${s.nextTradeCargoId++}`,agreementId:t.id,from,to,value:1,path:route.path,leg:0,remaining:tradeLegMonths(s,route.path[0],route.path[1]),blockedMonths:0,dispatched:{year:s.year,month:s.month},legStarted:{year:s.year,month:s.month},status:'transit'});
 }
 export function agreementCredentials(s,actor){return {diplomacy:hasNationalIdea(s,actor,'diplomacy')?4:0,credibility:Math.max(0,Math.min(100,s.diplomaticCredibility?.[actor]??100))}}
-export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recipientReview=false,credentials=null,access=null,enemy=null,senderOnly=false,compensation=0}={}){
+export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recipientReview=false,proposal=null,credentials=null,access=null,enemy=null,senderOnly=false,compensation=0}={}){
  initializeAgreements(s);const def=AGREEMENT_TYPES[type];
  if(!Number.isInteger(compensation)||compensation<0||compensation>20||compensation&&type!=='military_access')return {ok:false,reason:'invalid'};
  if(!def||actor===target||actor==='rebels'||target==='rebels'||!FACTIONS[actor]||(!recipientReview&&!s.factions[actor])||!s.factions[target])return {ok:false,reason:'invalid'};
@@ -145,7 +146,8 @@ export function checkAgreement(s,actor,target,type,{evaluateRecipient=true,recip
  // Sender funding and existence are checked when its own court concludes,
  // not used as remote intelligence while the recipient decides.
  const passageCredit=type==='military_access'?Math.min(10,compensation*.8):0;
- if(evaluateRecipient&&relation-(100-credibility)*.4+politicalMemoryAdjustment(s,target,actor)+credit+passageCredit<def.threshold)return {ok:false,reason:'declined'};
+ const witnessed=recipientReview&&proposal?.actor===actor&&proposal.target===target&&proposal.type===type?endorsementCredit(s,proposal):0;
+ if(evaluateRecipient&&relation-(100-credibility)*.4+politicalMemoryAdjustment(s,target,actor)+credit+passageCredit+witnessed<def.threshold)return {ok:false,reason:'declined'};
  if(evaluateRecipient&&!recipientReview&&SUBJECT_TYPES.includes(type)){
   const protectorStrength=s.armies.filter(a=>a.owner===actor).reduce((sum,a)=>sum+Math.max(0,a.men),0);
   const subjectStrength=s.armies.filter(a=>a.owner===target).reduce((sum,a)=>sum+Math.max(0,a.men),0);

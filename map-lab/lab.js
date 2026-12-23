@@ -99,6 +99,7 @@ import {CHARACTER_CATALOG,knownLeaders,leadershipTitle,HISTORICAL_BIO,characterA
 import {createCharacterUI,historicalPortraitKey} from './character-ui.js?v=world-main-merge-1';
 import {renderSocialNetwork,visibleGatherings,visiblePoliticalLinks,visibleForeignPoliticalLinks} from './social-network.js';
 import {fictionalPortraitKey} from '../portrait-registry.js?v=world-main-merge-1';
+import {renderEndorsedProposals} from '../agreement-endorsement-ui.js';
 import {renderAidRequest} from '../strategic-aid-ui.js?v=world-main-merge-1';
 import {reportedArmies,visiblePersonName} from '../character-system.js?v=world-main-merge-1';
 import {renderPeaceProposal} from '../peace-proposal-ui.js?v=world-main-merge-1';
@@ -752,6 +753,7 @@ function showFaction(id,section='diplomacy'){
  const pendingAlliance=(state.world?.agreementLetters||[]).some(letter=>letter.actor===me&&letter.target===id&&letter.status==='pending');
  const buttons=war?[['peace',zh?'寄出议和书信 · '+letterCost+'国库':'Send peace offer · '+letterCost+' treasury']]:[['improve',zh?'改善关系 · 10国库':'Improve relations · 10 treasury'],[allied?'break':'alliance',allied?(zh?'解除同盟 · 信誉 −20':'Break alliance · −20 credibility'):(zh?'寄出结盟书信 · 2国库':'Send alliance proposal · 2 treasury')],['war',zh?'宣战':'Declare war']];
  content.innerHTML=`<p class="battle-note">${zh?'议和书信需'+letterCost+'国库，往返约2至5个月；信件可能丢失，对方可能拒绝，收到有效答复前战争继续。结盟需寄信2国库，约4个月后可能获答；可能被拒或遗失。关系与近期个人联系加成之和至少30，冲突的同盟关系也可能阻止结盟。其他外交行动立即结算。个人联系加成：':'A peace offer costs '+letterCost+' treasury and takes about 2–5 months. Letters may be lost or rejected; the war continues until a valid reply arrives. An alliance proposal costs 2 treasury and may receive a reply after about 4 months; it can be refused or lost. Alliance requires relations plus a recent personal-contact bonus of at least 30, and conflicting alliances can still prevent it. Other diplomatic actions resolve immediately. Contact bonus: '}${contactCredit}${zh?'（最多10；会面后36个月内有效，联系可能过时，不代表此人当前有权代表政府）。直接询问请使用书信与情报。':' (maximum 10; meetings count for 36 months and may be outdated; this does not establish the contact’s current authority). Use Letters & Intelligence for delayed inquiries.'}</p><div class="diplomacy-actions">${buttons.map(([act,label])=>`<button data-diplomacy="${act}">${label}</button>`).join('')}</div><p id="diplomacy-feedback" role="status">${pendingAlliance?(zh?'结盟书信已寄出，等待回信。':'Alliance proposal sent; awaiting reply.'):''}</p>`;
+ if(!war)renderEndorsedProposals({panel:content,state,language:lang,target:id,refresh:()=>{renderHud();showFaction(id,section)}});
  renderAidRequest({panel:content,state,language:lang,recipient:id,refresh:()=>{renderHud();showFaction(id,section)}});
  renderPeaceProposal({panel:content,state,language:lang,target:id,refresh:()=>{renderHud();showFaction(id,section)}});
  renderRestitutionConference({panel:content,state,language:lang,target:id,refresh:()=>{renderHud();showFaction(id,section)}});

@@ -71,6 +71,33 @@ try{
  assert.equal(saved.world.cursus.recommendations.at(-1).status,'pending');
  assert.equal(saved.world.cursus.contacts.find(c=>c.id==='cleopatra').relationship.diplomaticSympathy,6);
  assert.equal(saved.world.legend.evidence.filter(e=>e.kind==='kept_commitment'&&e.characterId==='lepidus').length,1);
+ await page.locator('#factions').click();await page.locator('[data-faction="egypt"]').click();
+ const coSigner=page.locator('[data-agreement-endorser]');
+ await coSigner.selectOption('lepidus');
+ assert.match(await page.locator('[data-send-endorsed]').innerText(),/3 金/);
+ await page.locator('[data-send-endorsed]').click();
+ await page.locator('#save').click();
+ const signed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const signedLetter=signed.world.agreementLetters.find(x=>x.actor==='caesar'&&x.target==='egypt'&&x.endorsement);
+ assert.equal(signedLetter?.type,'trade');
+ assert.equal(signedLetter.endorsement.id,'lepidus');
+ assert.equal(signedLetter.endorsement.visits.length,1);
+ assert.equal(signed.factions.caesar.treasury,saved.factions.caesar.treasury-3);
+ // Reopen the same visit just before posting to exercise the other UI.
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),saved);
+ await page.goto(new URL('/',base).href,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-tab="government"]').click();
+ await page.locator('#agreement-target').selectOption('egypt');
+ await page.locator('#agreement-type').selectOption('trade');
+ await page.locator('[data-agreement-endorser]').selectOption('lepidus');
+ await page.locator('#agreement-type').selectOption('non_aggression');
+ assert.equal(await page.locator('[data-agreement-endorser]').count(),0);
+ await page.locator('#agreement-type').selectOption('trade');
+ await page.locator('[data-agreement-endorser]').selectOption('lepidus');
+ await page.locator('#agreement-propose').click();
+ assert.match(await page.locator('[data-agreement-letter]').first().innerText(),/联署人.*雷必达/);
+ console.log('A delivered promise and a completed visit enabled the named delegate in campaign and atlas treaty proposals.');
+ await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
  const missed=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail,replyToLetter}]=await Promise.all([
    import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);

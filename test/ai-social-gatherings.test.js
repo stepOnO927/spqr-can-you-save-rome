@@ -10,6 +10,8 @@ import {createFictionalPerson} from '../dynasties.js';
 import {earnedEpithets} from '../legend.js';
 import {personalGrievance} from '../social-obligations.js';
 import {initializeOffices} from '../office-system.js';
+import {sendAgreementProposal} from '../agreement-negotiations.js?v=world-main-merge-1';
+import {agreementEndorsers,endorsementCredit} from '../agreement-endorsement.js';
 import {organizationContactBias} from '../organization-social-influence.js';
 import {advanceCommercialLeagueOffers} from '../commercial-leagues.js?v=city-league-2';
 import {advanceCulturalLeagueOffers} from '../cultural-leagues.js';
@@ -323,6 +325,23 @@ test('a reported foreign ruler receives a paid invitation before an AI visitor t
  assert.ok(!promise.knownBy.includes(s.player));
  assert.deepEqual(earnedEpithets(s,event.guestId,s.player),[]);
  assert.ok(upgradeSave(structuredClone(s)).world.legend.evidence.some(row=>row.id===promise.id));
+});
+
+test('a Senate guest can countersign a proposal for Numidia without revealing the visit to Caesar',()=>{
+ const {s,event}=acceptedInvitation();
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,'held');
+ const candidates=agreementEndorsers(s,'senate','numidia','intelligence');
+ assert.equal(candidates[0]?.id,event.guestId);
+ assert.deepEqual(agreementEndorsers(s,'caesar','numidia','intelligence'),[]);
+ const copy=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(sendAgreementProposal(copy,'senate','numidia','intelligence').cost,3);
+ const letter=copy.world.agreementLetters.at(-1);
+ assert.equal(endorsementCredit(copy,letter),1);
+ assert.equal(endorsementCredit(copy,{...letter,target:'egypt'}),0);
+ s.factions.senate.treasury=8;
+ assert.equal(sendAgreementProposal(s,'senate','numidia','intelligence').cost,2);
+ assert.equal(s.world.agreementLetters.at(-1).endorsement,undefined);
 });
 
 test('only an attended audience gives the two courts a short, private and non-stacking introduction',()=>{

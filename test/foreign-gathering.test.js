@@ -15,6 +15,10 @@ import {createFictionalPerson} from '../dynasties.js';
 import {personalGrievance} from '../social-obligations.js';
 import {initializeOffices} from '../office-system.js';
 
+import {agreementEndorsers,endorsementCredit} from '../agreement-endorsement.js';
+import {sendAgreementProposal,advanceAgreementProposals} from '../agreement-negotiations.js?v=world-main-merge-1';
+
+
 const at=(state,index)=>{state.year=Math.floor((index-1)/12);state.month=index-state.year*12};
 function invited(year=null,{merchant=false}={}){
  const state=newGame('caesar');state.wars=[];state.month=6;
@@ -30,6 +34,94 @@ function invited(year=null,{merchant=false}={}){
  at(state,letter.arrival);advanceMail(state);assert.ok(receivedMail(state).some(m=>m.id===letter.id));
  return {state,letter};
 }
+
+function advance(s,n=1){
+ for(let i=0;i<n;i++){at(s,s.year*12+s.month+1);advanceAgreementProposals(s)}
+}
+function visit(){
+ const {state:s,letter}=invited();
+ assert.ok(replyToLetter(s,letter.id,'representative',{},{representativeId:'lepidus'}).ok);
+ const trip=startPersonTravel(s,'lepidus','egypt',{purpose:'diplomatic'});
+ assert.ok(trip.ok);
+ for(let m=0;m<trip.months;m++)advancePersonalDiplomacy(s);
+ const reply=s.mail.messages.find(m=>m.context?.replyTo===letter.id);
+ reply.courierRisk=0;at(s,reply.arrival);advanceMail(s);
+ at(s,letter.context.date);advanceMail(s);
+ assert.equal(s.mail.events.find(e=>e.letterId===letter.id).status,'held');
+ return upgradeSave(JSON.parse(JSON.stringify(s)));
+}
+
+function dispatch(s,id='lepidus'){
+ s.seed=1000003;s.relations['caesar:egypt']=7;
+ return sendAgreementProposal(s,'caesar','egypt','trade',{endorser:id});
+}
+
+test('a delegate can co-sign a marginal treaty after a witnessed visit, with one extra paid fee and two couriers',()=>{
+ const s=visit(),plain=structuredClone(s);
+ assert.equal(dispatch(plain,null).cost,2);
+ advance(plain,4);assert.equal(plain.world.agreementLetters.at(-1).status,'refused');
+ const cash=s.factions.caesar.treasury;
+ assert.equal(dispatch(s).cost,3);
+ assert.equal(s.factions.caesar.treasury,cash-3);
+ const signed=s.world.agreementLetters.at(-1);
+ assert.equal(signed.endorsement.id,'lepidus');
+ assert.equal(endorsementCredit(s,signed),1);
+ assert.equal(s.agreements.length,0);
+ // An illness, move or change of allegiance after posting is not foreign intelligence.
+ s.world.characters.lepidus.missing=true;
+ advance(s,2);
+ assert.equal(signed.status,'pending');assert.equal(signed.sealed.outcome,'accepted');
+ assert.equal(s.agreements.length,0);
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ advance(loaded,2);
+ assert.equal(loaded.world.agreementLetters.at(-1).status,'accepted');
+ assert.equal(loaded.agreements.filter(t=>t.type==='trade'&&t.parties.includes('caesar')&&t.parties.includes('egypt')).length,1);
+ assert.equal(loaded.factions.caesar.treasury,cash-9);
+ assert.deepEqual(loaded.world.agreementLetters.at(-1).endorsement,signed.endorsement);
+});
+
+test('co-signature is optional, recent, personal and country-specific and cannot draw on hidden testimony',()=>{
+ const s=visit(),options=()=>agreementEndorsers(s,'caesar','egypt','trade');
+ const proof=s.world.legend.evidence.find(e=>e.kind==='kept_commitment');
+ const rows=options(),cash=s.factions.caesar.treasury;
+ assert.equal(rows.length,1);
+ for(const kind of ['military_access','intelligence'])assert.deepEqual(agreementEndorsers(s,'caesar','egypt',kind),rows);
+ assert.deepEqual(agreementEndorsers(s,'caesar','egypt','client_kingdom'),[]);
+ assert.deepEqual(agreementEndorsers(s,'caesar','parthia','trade'),[]);
+ assert.equal(dispatch(s,'caesar').reason,'endorser');assert.equal(s.factions.caesar.treasury,cash);
+ s.world.characters.lepidus.missing=true;
+ assert.equal(dispatch(s).reason,'endorser');
+ s.world.characters.lepidus.missing=false;
+ proof.knownBy=['egypt'];assert.deepEqual(options(),[]);
+ proof.knownBy=['caesar'];assert.deepEqual(options(),rows);
+ const copy=structuredClone(s);assert.equal(dispatch(copy).ok,true);advance(copy,4);
+ assert.equal(copy.world.agreementLetters.at(-1).status,'refused');
+ proof.knownBy.push('egypt');
+ const signed=structuredClone(s);dispatch(signed);
+ const letter=signed.world.agreementLetters.at(-1);
+ letter.endorsement.visits.push(proof.id);assert.equal(endorsementCredit(signed,letter),0);
+ letter.endorsement.visits=[9999];assert.equal(endorsementCredit(signed,letter),0);
+ proof.public=false;assert.deepEqual(options(),[]);proof.public=true;
+ proof.year++;assert.deepEqual(options(),[]);proof.year--;
+ s.year+=3;assert.deepEqual(options(),[]);
+ assert.equal(dispatch(s).reason,'endorser');assert.equal(s.factions.caesar.treasury,cash);
+});
+
+test('a witness cannot override funding, ratification, or war and legacy letters get no retrospective credit',()=>{
+ const s=visit();s.factions.caesar.treasury=8;
+ assert.equal(dispatch(s).reason,'treasury');assert.equal(s.factions.caesar.treasury,8);
+ s.factions.caesar.treasury=9;
+ assert.equal(dispatch(s).ok,true);
+ const war=structuredClone(s),old=structuredClone(s);
+ war.wars.push(['caesar','egypt']);advance(war,2);
+ assert.equal(war.world.agreementLetters.at(-1).sealed.outcome,'unavailable');
+ delete old.world.agreementLetters.at(-1).endorsement;
+ const restored=upgradeSave(old);advance(restored,4);
+ assert.equal(restored.world.agreementLetters.at(-1).status,'refused');
+ s.factions.caesar.treasury=0;advance(s,4);
+ assert.equal(s.world.agreementLetters.at(-1).status,'lapsed');
+ assert.equal(s.agreements.some(t=>t.parties.includes('caesar')&&t.parties.includes('egypt')),false);
+});
 
 test('the social map exposes separate recorded contact dimensions without reading foreign private bonds',()=>{
  const state=newGame('caesar');initializeCursus(state);
@@ -490,6 +582,15 @@ test('three separately witnessed promises earn a local reliable reputation witho
   advanceLegend(state);
   const evidence=state.world.legend.evidence.filter(e=>e.characterId==='caesar'&&e.kind==='kept_commitment');
   assert.equal(evidence.length,visit);
+  const [signature]=agreementEndorsers(state,'caesar','egypt','trade');
+  assert.equal(signature.visits.length,visit);
+  assert.equal(endorsementCredit(state,{actor:'caesar',target:'egypt',type:'trade',sent:state,endorsement:signature}),[0,1,2,4][visit]);
+  if(visit===3){
+   const copy=structuredClone(state);
+   delete copy.world.legend.reputations.caesar.egypt;
+   assert.equal(endorsementCredit(copy,{actor:'caesar',target:'egypt',type:'trade',sent:copy,endorsement:signature}),3);
+   assert.equal(endorsementCredit(state,{actor:'caesar',target:'parthia',type:'trade',sent:state,endorsement:signature}),0);
+  }
   assert.equal(earnedEpithets(state,'caesar','egypt').some(e=>e.key==='reliable'),visit===3);
   assert.equal(earnedEpithets(state,'caesar','parthia').some(e=>e.key==='reliable'),false);
   state=upgradeSave(structuredClone(state));

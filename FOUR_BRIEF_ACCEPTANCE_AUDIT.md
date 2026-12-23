@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Named treaty co-signers
+
+World of Kings §§41, 44–46 and 59. In the campaign's agreement form or the atlas diplomacy panel, look for a co-signer after an accepted invitation reaches its host and the promised guest attends. Public trade, intelligence and military access proposals can carry a signature, as can confidential letters of those types. The additional filing fee is one treasury. Treaty fees are still due only at ratification. A co-signer can influence the answer but cannot cancel a war, override an existing commitment, prevent courier losses or guarantee approval.
+
+The sender sees its own visit records. The recipient checks the dated references it witnessed, without querying the signer's current location, health, allegiance or private attributes. One visit must be less than 36 months old at dispatch. Up to three distinct visits within 120 months count, so the same court can recognize repeated visits spaced four years apart. Each supported visit contributes one point toward review. Three visits and the recipient's own earned Reliable epithet for the signer contribute four points total. A treaty without a signature retains the old behavior. AI courts use their own history and preserve the signing fee when choosing a witness.
+
+[Roman and Egyptian scenarios](test/foreign-gathering.test.js) compare the same marginal trade offer with and without Lepidus. Other cases cover missing testimony, stale or repeated evidence, another court, an interrupted ratification and a war. [Senate and Numidian visits](test/ai-social-gatherings.test.js) test AI use and limited funds. [The hosted browser scenario](tools/foreign-gathering-smoke.mjs) exercises posting in both interfaces from the same saved visit. These controlled cases do not establish the frequency or strategic value of signatures in unattended campaigns.
+
 ## Discovery, recruitment and field markets
 
 Forgotten Realms §§11–13 and 36, World of Kings §§38–39 and 68. In [the regional replay](test/local-market-hire.test.js) the Senate starts with a column staged in Roman Syria and favorable relations with Parthia. The tribe in Media exists before departure. Its local knowledge level rises from unknown to surveyed on physical arrival. The column negotiates trade and access, waits for an actual quarterly delivery, then pays 12 treasury for a six-month escort via Mesopotamia to Syria. The clerk joins the ordinary talent pool, receives an administrative appointment and retains the same portrait and identity over saves. No local office, garrison or territory changes hands.
