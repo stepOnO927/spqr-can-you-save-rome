@@ -86,7 +86,6 @@ function schoolBonus(s,id,n,i){
  return [a.filter(r=>has(r,'roads')).length>=5||n.defences>=3,n.people.filter(p=>p.role==='scientist').length>=2,a.some(r=>has(r,'baths')&&r.population.satisfaction>=70),a.filter(r=>goods(s,r).iron?.production>0).length>=3,a.filter(r=>has(r,'dams')).length>=2,a.filter(r=>has(r,'archives')).length>=3][i];
 }
 export const basics=['roads','archives','water','metalworking','water','archives'];
-export const requirements=['academy','translation','metalworking','water','archives'];
 export function metrics(s,id){
  const w=initPaths(s),n=w.nations[id],rs=land(s,id),all=s.regions,people=total(all,r=>r.population?.total||0)||1;
  const states=Object.keys(w.nations).filter(k=>alive(s,k)),others=states.filter(k=>k!==id);
@@ -109,7 +108,8 @@ export function metrics(s,id){
  return counts.map((a,i)=>{
   const ready=rs.length>0&&a.every(([v,t])=>v>=t);
   const duration=i===2?6:12;
-  const pct=ready?95+Math.floor(5*n.streak[i]/duration):Math.min(94,Math.floor(95*total(a,([v,t])=>t?Math.min(1,v/t):1)/a.length));
+  const weighted=i===3?a.slice(0,3):i===2?a.slice(0,1):a;
+  const pct=ready?95+Math.floor(5*n.streak[i]/duration):Math.min(94,Math.floor(95*total(weighted,([v,t])=>t?Math.min(1,v/t):1)/weighted.length));
   return {counts:a,ready,duration,pct:Math.min(100,pct)};
  });
 }
@@ -156,17 +156,24 @@ function talent(w,id,n,role,r){
  if(rival){person.rivals.push(rival.id);rival.rivals.push(person.id)}
  n.people.push(person);
 }
-function publish(s,id,n,r,p){
+function publish(s,id,n,r,p,memoir=null){
  const w=s.paths,stock=goods(s,r),sculpt=p.role==='artist'||p.role==='architect';
  const key=sculpt?'stone':stock.papyrus?.stock?'papyrus':'timber';
  if(!(stock[key]?.stock>=1))return false;
  stock[key].stock--;
+ stock[key].usedForManufacture=(stock[key].usedForManufacture||0)+1;
  const battles=(s.battles||[]).filter(b=>[b.attacker.owner,b.defender.owner].includes(id));
  const score=p.skill+rand(w)*33+(p.role==='historian'&&battles.length?10:0)+(site(r,'studio')||site(r,'lyceum')?6:0)+(s.factions[id].stability-50)/6+(n.policy==='open'?3:0);
  const a={...dates(w),author:p.id,role:p.role,origin:id,holder:id,city:r.id,home:r.id,quality:1+[64,76,87,102].filter(t=>score>=t).length,condition:100,copies:1,translations:[],reach:{[r.id]:50},routes:[],material:key,context:battles[0]?.region,style:p.style};
  const genre=genres[arts.indexOf(p.role)];
+ if(memoir){
+  a.battle=memoir.key;a.context=memoir.region;
+  if(memoir.won)a.quality=Math.min(5,a.quality+1);
+  else s.factions[id].legitimacy=clamp(s.factions[id].legitimacy-2);
+ }
  const setting=idx(s,a.context)||r;
  a.title=[genre[0]+' of '+setting.name[0]+' · '+(p.career.length+1),setting.name[1]+genre[1]+' · '+(p.career.length+1)];
+ if(memoir)a.title= memoir.won?['The campaign of '+setting.name[0],setting.name[1]+'战记']:['After the defeat at '+setting.name[0],setting.name[1]+'败后书'];
  a.by=p.name;
  w.works.push(a);p.career.push(a.id);p.skill=Math.min(100,p.skill+4);p.renown+=a.quality;p.wealth+=2;
  record(w,'published',id,null,a.id);
@@ -195,8 +202,7 @@ export function action(s,id,kind,key,place,target,extra={}){
  if(!n||!r||!x||!alive(s,id))return 'region';
  const mine=r.owner===id,own=land(s,id),unit=w.units.find(u=>u.id===Number(key)),p=n.people.find(a=>a.id===Number(key)),art=w.works.find(a=>a.id===Number(key)&&!a.lost);
  const pay=(cost,faith=0)=>{if((cost>0&&f.treasury<cost)||x.faith<faith)return false;f.treasury-=cost;x.faith-=faith;return true};
- const ground=own.find(a=>has(a,'ritual_precinct'));
- const lab=own.find(a=>has(a,'archives'));
+ 
  const rival=other&&target!==id&&alive(s,target);
  if(kind==='retire'){
   if(!unit||unit.owner!==id||unit.prison)return 'unit';
@@ -213,6 +219,14 @@ export function action(s,id,kind,key,place,target,extra={}){
   const swap=w.works.find(a=>a.id===Number(target)&&a.holder!==id&&!a.destroyed&&a.reach[place]);
   if(!mine||!swap||!art||art.destroyed||art.holder!==id||swap.quality>art.quality||war(s,id,swap.holder))return 'refuse';
   art.holder=swap.holder;art.home=swap.home;swap.holder=id;swap.home=r.id;return 'ok';
+ }
+ if(kind==='memoir'){
+  const b=s.battles?.find(b=>b.id===key);
+  const a=b?.attacker.owner===id?b.attacker:b?.defender.owner===id?b.defender:null;
+  const person=s.world.characters?.[a?.characterId];
+  if(!mine||n.artist||!a||!person?.alive||person.faction!==id||person.missing||w.works.some(v=>v.battle===key))return 'person';
+  if(!pay(8))return 'cost';
+  n.artist={kind,key,place,left:4,author:a.characterId,name:a.commander,region:b.region,won:b.attackerWins===(a===b.attacker)};return 'ok';
  }
  if(kind==='reformLaw'){
   if(!Object.hasOwn(reforms,key)||!known(s,id,reforms[key])||n.laws?.includes(key)||n.law)return 'requires';
@@ -315,6 +329,7 @@ export function action(s,id,kind,key,place,target,extra={}){
   }
  }else if(['arrest','expel','execute','release','confiscate'].includes(kind)){
   if(!unit||unit.owner===id||unit.prison&&unit.prison!==id||idx(s,unit.place)?.owner!==id)return 'unit';
+  if(kind!=='release'&&n.permits?.[unit.owner]>w.time&&!war(s,id,unit.owner))return 'protected';
   if(kind!=='release'&&!s.armies.some(a=>a.owner===id&&a.region===unit.place&&!a.move&&a.men>0))return 'army';
   const foreign=w.nations[unit.owner];
   if(kind==='release'&&!unit.prison)return 'unit';
@@ -333,7 +348,13 @@ export function action(s,id,kind,key,place,target,extra={}){
   }
   record(w,kind,id,unit.owner,unit.id);
  }else if(kind==='treaty'){
-  if(!rival||!['stop','mutual','withdraw','pass','ransom','recognize'].includes(key)||pact(w,target,id))return 'pact';
+  if(!rival||!['stop','mutual','withdraw','pass','ransom','recognize','reparations'].includes(key))return 'pact';
+  if(['stop','mutual'].includes(key)&&pact(w,target,id)||['pass','recognize'].includes(key)&&other.permits?.[id]>w.time)return 'pact';
+  if(key==='reparations'){
+   if(!(n.grievances[target]>w.time)||s.factions[target].treasury<15)return 'refuse';
+   s.factions[target].treasury-=15;f.treasury+=15;delete n.grievances[target];
+   record(w,key,target,id,15);return 'ok';
+  }
   const rel=s.relations[pair(id,target)]||0;
   if(war(s,id,target)||rel< -25)return 'refuse';
   const fee=key==='ransom'?12:rel<10&&key!=='mutual'&&!n.laws?.includes('embassy')?8:0;
@@ -345,7 +366,7 @@ export function action(s,id,kind,key,place,target,extra={}){
   if(key==='withdraw')guests.forEach(u=>sendHome(u,target));
   if(key==='ransom')captives.forEach(u=>sendHome(u,id));
   if(key==='pass'||key==='recognize'){(other.permits||={})[id]=w.time+24;standing(s,id,target,4)}
-  if(['stop','mutual','withdraw'].includes(key))w.treaties.push({actor:target,host:id,end:w.time+24});
+  if(['stop','mutual','withdraw'].includes(key)&&!pact(w,target,id))w.treaties.push({actor:target,host:id,end:w.time+24});
   if(key==='mutual')w.treaties.push({actor:id,host:target,end:w.time+24});
   record(w,key,id,target,fee);
 
@@ -366,7 +387,9 @@ export function action(s,id,kind,key,place,target,extra={}){
   const stock=goods(s,r);
   if(Object.entries(materials).some(([k,v])=>!(stock[k]?.stock>=v)))return 'materials';
   if(!pay(20+5*i))return 'cost';
-  for(const [k,v] of Object.entries(materials))stock[k].stock-=v;
+  for(const [k,v] of Object.entries(materials)){
+   stock[k].stock-=v;stock[k].usedForConstruction=(stock[k].usedForConstruction||0)+v;
+  }
   n.project={kind,key,place,left:5+i};
  }else if(kind==='machine'){
   if(!mine||!n.labs.engine||n.machines.includes(place)||!pay(12))return 'requires';
@@ -428,6 +451,13 @@ function advanceCountry(s,w,id,n,rs,ai){
   if(!r||r.owner!==id){record(w,'lostSite',id,null,j.place);delete n[job];continue}
   if(--j.left>0)continue;
   if(j.kind==='train')talent(w,id,n,j.key,r);
+  if(j.kind==='memoir'){
+   const person=s.world.characters?.[j.author];
+   if(person?.alive&&person.faction===id&&!person.missing){
+    const writer={id:j.author,name:j.name,role:'historian',career:[],skill:65+Math.min(20,(person.battlesCommanded||0)*2),style:0,renown:0,wealth:0};
+    if(!publish(s,id,n,r,writer,j)){j.left=1;continue}
+   }else record(w,'lostAuthor',id);
+  }
   if(j.kind==='commission'){
    const person=n.people.find(p=>p.id===Number(j.key));
    if(person&&!publish(s,id,n,r,person)){j.left=1;continue}

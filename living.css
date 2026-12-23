@@ -228,3 +228,5 @@ dialog.imm{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;bor
 .imm .imm-finale{animation:imm-shine 2.8s ease both}
 @keyframes imm-shine{0%{transform:scale(.4) rotate(-12deg)}60%{filter:drop-shadow(0 0 12px var(--accent))}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.imm .imm-finale{animation:none}}
+
+#imm-legend{position:absolute;z-index:5;bottom:82px;left:50%;transform:translateX(-50%);border:1px solid #c09e62;padding:7px 12px;background:#201d18ed;color:#ffda98;font-size:13px;cursor:pointer}

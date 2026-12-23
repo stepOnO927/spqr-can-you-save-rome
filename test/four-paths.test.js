@@ -117,3 +117,41 @@ test('foreign majorities and strict 90% are per population, not a count of distr
  s.paths.extreme=false;region(s,'armenia').population.traditions={[faith]:50,local:50};
  assert.equal(metrics(s,'senate')[1].ready,false);
 });
+
+test('reforms have research, treasury and time gates',()=>{
+ const s=seat(),n=s.paths.nations.senate;
+ assert.equal(play(s,'reformLaw','liberty'),'requires');
+ s.inventions.senate.knownIdeas.push('labor_mobility');
+ const before=s.factions.senate.treasury;
+ assert.equal(play(s,'reformLaw','liberty'),'ok');
+ assert.equal(s.factions.senate.treasury,before-15);
+ months(s,2);assert.ok(!n.laws);
+ months(s,1);assert.ok(n.laws.includes('liberty'));
+ assert.equal(play(s,'reformLaw','liberty'),'requires');
+});
+test('a battlefield account requires a living participant and cannot be published twice',()=>{
+ const s=seat();
+ const a=s.armies.find(a=>a.owner==='senate'&&a.characterId);
+ assert.ok(a);
+ s.battles=[{id:'battle:9',region:'gaul',attacker:{owner:'caesar'},defender:{owner:'senate',characterId:a.characterId,commander:a.commander},attackerWins:false}];
+ assert.equal(play(s,'memoir','battle:11'),'person');
+ assert.equal(play(s,'memoir','battle:9'),'ok');
+ months(s,4);
+ const work=s.paths.works.find(x=>x.battle==='battle:9');
+ assert.equal(work.author,a.characterId);
+ assert.equal(work.context,'gaul');
+ assert.equal(play(s,'memoir','battle:9'),'person');
+});
+
+test('safe conduct and compensation are enforceable and compensation is not repeatable',()=>{
+ const s=seat();found(s);const u=s.paths.units[0];
+ u.place='egypt';
+ assert.equal(play(s,'treaty','pass','roma','egypt'),'ok');
+ assert.equal(take(s,'egypt','arrest',u.id,'egypt'),'protected');
+ assert.equal(take(s,'egypt','treaty','stop','egypt','senate'),'ok');
+ assert.equal(play(s,'spread',u.id),'ok');
+ const cash=s.factions.egypt.treasury;
+ assert.equal(take(s,'egypt','treaty','reparations','egypt','senate'),'ok');
+ assert.equal(s.factions.egypt.treasury,cash+15);
+ assert.equal(take(s,'egypt','treaty','reparations','egypt','senate'),'refuse');
+});

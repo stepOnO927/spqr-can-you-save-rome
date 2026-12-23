@@ -5,10 +5,10 @@ import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {mapPoint} from './map.js?v=world-main-merge-1';
 
 const titles=['巨作|Legacy','宗教|Religion','统治|Dominion','科技|Science'];
-const modes=['文化影响|Readership','宗教分布|Faith','原始首都|Capitals','技术时代|Technology','抄本流向|Copies','教士行程|Clergy'];
+export const modes=['文化影响|Readership','宗教分布|Faith','原始首都|Capitals','技术时代|Technology','抄本流向|Copies','教士行程|Clergy'];
 const palette=['#c594ef','#faedbd','#ed8872','#85cbf5'];
 const labels={
- lostSite:'失去战区，项目中断|Project lost with territory',
+ lostAuthor:'作者已离任|Author unavailable',protected:'该教士享有通行保护|Clergy under safe conduct',reparations:'索赔 15 ¤|Demand 15 ¤',lostSite:'失去战区，项目中断|Project lost with territory',
  senate:'共和 · 季度稳定 +1|Republic · stability +1',crown:'王权 · 季度合法性 +1|Monarchy · legitimacy +1',staff:'职业军官 · 士气 +3，季度开支 3|Staff · morale +3 for 3 quarterly',exchange:'自由贸易 · 降低巨作售价|Trade · cheaper art',conscience:'宽容 · 异教区民心 +1|Tolerance · minority welfare',liberty:'解放奴隶 · 稳定 −5，学科研究加速|Emancipation · −5 stability, faster science',embassy:'使馆 · 免承诺费|Embassy · free pledges',schooling:'公学 · 季度人才能力 +1|Schools · quarterly skill +1',justice:'法治 · 恢复低忠诚|Law · restore low loyalty',
  author:'作家|Writer',philosopher:'哲学家|Philosopher',artist:'艺术家|Artist',musician:'音乐家|Musician',historian:'历史学家|Historian',architect:'建筑师|Architect',scientist:'科学家|Scientist',statesman:'政治家|Statesman',
  missionary:'传教士|Missionary',priest:'教士|Priest',apostle:'使徒|Apostle',theologian:'神学家|Theologian',inquisitor:'审判官|Inquisitor',prophet:'先知|Prophet',bishop:'主教|Bishop',pilgrim:'朝圣者|Pilgrim',
@@ -81,9 +81,9 @@ export function openPaths(s,zh,api,foreign=null,win=null){
  const local=s.regions.filter(r=>r.owner===id);
  let place=local.find(r=>r.id===api.region)?.id||local[0]?.id,foreignId=foreign||Object.keys(w.nations).find(k=>k!==id&&s.regions.some(r=>r.owner===k)),destination=place;
  let tab=win?.path??(foreign?1:0),msg='',replay=null;
- const label=k=>id==='han'&&k==='temple'?t('宗庙|Ancestral temple'):id==='han'&&k==='seminary'?t('太学礼院|Ritual academy'):text([...MATERIALS,...IDEAS].find(i=>i.id===k)?.name)||t(labels[k]||k);
+ const label=k=>id==='han'&&k==='temple'?t('宗庙|Ancestral temple'):id==='han'&&k==='seminary'?t('太学礼院|Ritual academy'):text([...MATERIALS,...IDEAS].find(i=>i.id===k)?.name)||esc(t(labels[k]||k));
  const faith=k=>esc(w.faiths[k]?.name||text(TRADITIONS[k]?.name)||t('新教团|New order')+' '+k.replace('rite',''));
- const region=k=>text(s.regions.find(r=>r.id===k)?.name)||k;
+ const region=k=>esc(text(s.regions.find(r=>r.id===k)?.name)||k);
  const d=document.createElement('dialog');d.className='imm';document.body.append(d);
  const close=()=>{d.close();d.remove()};d.oncancel=close;
  const btn=(kind,key,description,target='')=>`<button data-do="${kind}" data-key="${esc(key)}" data-to="${esc(target)}">${description}</button>`;
@@ -102,6 +102,10 @@ export function openPaths(s,zh,api,foreign=null,win=null){
  if(tab===0){
   body=group(t('培养人才 · 8 ¤|Apprentices · 8 ¤'),arts.map(k=>btn('train',k,label(k))).join('')+`<p>${n.artist?label(n.artist.kind==='train'?n.artist.key:'published')+' · '+n.artist.left+t(' 月| mo'):t('委托一件作品需 5 ¤ 和本地纸草、木材或石材。|Commission for 5 ¤ plus local papyrus, timber or stone.')}</p>`+
   n.people.map(p=>`<article>${btn('commission',p.id,esc(text(p.name))+' · '+label(p.role)+' #'+p.id+' · '+p.skill+' ✒')} <details><summary>${t('生平|Profile')} · ${Math.floor((w.time-p.born)/12)} · ♥ ${p.health}</summary>${region(p.birthplace)} · ${faith(p.faith)} · ${t('忠诚|Loyalty')} ${p.loyalty} · ${t('名望|Renown')} ${p.renown} · ${p.wealth} ¤ · ${t('导师|Mentor')} #${p.mentor||'—'} · ${t('对手|Rivals')} ${p.rivals.join(', ')} ${btn('dismiss',p.id,t('放逐|Exile'))}</details></article>`).join(''))+
+  ((s.battles||[]).some(b=>b.attacker.owner===id||b.defender.owner===id)?group(t('将领亲笔战记 · 8 ¤|Command memoirs · 8 ¤'),s.battles.filter(b=>b.attacker.owner===id||b.defender.owner===id).slice(0,4).map(b=>{
+    const a=b.attacker.owner===id?b.attacker:b.defender;
+    return btn('memoir',b.id,esc(text(a.commander))+' · '+region(b.region)+(b.attackerWins===(a===b.attacker)?t(' 胜| Victory'):t(' 败 −2 合法性| Defeat −2 legitimacy')));
+   }).join('')):'')+
   facilities(0,9)+group(t('作品馆|Gallery'),w.works.filter(a=>a.origin===id||a.holder===id||a.reach[place]).slice().reverse().map(a=>`<article class="imm-art" style="--ink:${['','#ccc','#87b87d','#73b0dc','#ca92e9','#ffd879'][a.quality]}"><b>${['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'][a.quality]}　${esc(text(a.title))||region(a.city)} · ${esc(text(a.by))||label(a.role)} #${a.id}</b><p>${name(a.origin)} → ${name(a.holder)} · ${a.condition}% · ${a.copies} ${t('抄本|copies')} · ${Object.keys(a.reach).length} ${t('战区|regions')}</p>${a.destroyed?t('原件遗失|Original lost'):a.holder===id?btn('tour',a.id,t('巡展|Tour')+' → '+name(foreignId),foreignId)+btn('copy',a.id,t('抄写 3|Copy 3'))+btn('restore',a.id,t('修复 5|Restore 5'))+btn('gift',a.id,t('赠送|Gift')+' → '+name(foreignId),foreignId)+w.works.filter(b=>b.holder===foreignId&&b.reach[place]&&!b.destroyed&&b.quality<=a.quality).slice(0,2).map(b=>btn('exchange',a.id,t('交换|Swap')+' #'+b.id,b.id)).join(''):btn('buy',a.id,t('购买|Buy')+' '+a.quality*7)+btn('steal',a.id,t('窃取 12|Steal 12'))}</article>`).join(''))+
   group(t('文化竞争|Rivalry'),btn('ban','',t('禁售 18 月|Ban for 18 mo'),foreignId)+(w.nations[foreignId]?.people||[]).filter(p=>p.renown).map(p=>btn('invite',p.id,t('招揽|Invite')+label(p.role)+' 30',foreignId)).join(''));
  }
@@ -120,7 +124,7 @@ export function openPaths(s,zh,api,foreign=null,win=null){
     w.units.filter(u=>visible(s,u)).map(u=>`<article><b>${name(u.owner)} · ${label(u.role)} · ${region(u.place)} ${u.route.length?' → '+region(u.route.at(-1)):''}</b>
     <p>${faith(u.faith)} · ♥ ${u.hp} · Lv.${u.level} · XP ${u.xp} · ✦ ${u.uses} · AP ${u.ap}</p>
     ${u.owner===id?u.prison?t('被俘|Captive'):btn('travel',u.id,t('前往|Travel'))+btn('spread',u.id,t('传教|Preach'))+btn('retire',u.id,t('退役|Retire'))+(u.xp>=3?btn('promote',u.id,t('演说|Voice'),'voice')+btn('promote',u.id,t('逻辑|Logic'),'logic'):'')+(['apostle','theologian','inquisitor'].includes(u.role)?w.units.filter(v=>v.place===u.place&&v.owner!==id&&v.faith!==u.faith&&!v.prison).map(v=>btn('debate',u.id,t('辩论|Debate')+' · '+label(v.role)+' '+debatePreview(s,u).power.toFixed(1)+' / '+debatePreview(s,v).power.toFixed(1),v.id)+'<small>'+debatePreview(s,u).range.map(region).join(' · ')+'</small>').join(''):''):(u.prison?['release','execute']:['expel','arrest','confiscate','execute']).map(k=>btn(k,u.id,label(k))).join('')}</article>`).join(''))+
-   group(t('宗教外交|Faith diplomacy')+' · '+name(foreignId),t('停传 24 个月 · 关系低于 10 时需 8 ¤，互约免费，赎金 12 ¤。|24 months · 8 ¤ below 10 relations, mutual free, ransom 12 ¤.')+'<p>'+['stop','mutual','withdraw','pass','ransom','recognize'].map(k=>btn('treaty',k,label(k),foreignId)).join('')+'</p>'+w.treaties.filter(a=>a.actor===id||a.host===id).map(a=>`<p>${name(a.actor)} → ${name(a.host)} · ${a.broken?label('broken'):a.end-w.time+t(' 月| mo')}</p>`).join(''))+facilities(9);
+   group(t('宗教外交|Faith diplomacy')+' · '+name(foreignId),t('停传 24 个月 · 关系低于 10 时需 8 ¤，互约免费，赎金 12 ¤。|24 months · 8 ¤ below 10 relations, mutual free, ransom 12 ¤.')+'<p>'+['stop','mutual','withdraw','pass','ransom','recognize',...(n.grievances[foreignId]>w.time?['reparations']:[])].map(k=>btn('treaty',k,label(k),foreignId)).join('')+'</p>'+w.treaties.filter(a=>a.actor===id||a.host===id).map(a=>`<p>${name(a.actor)} → ${name(a.host)} · ${a.broken?label('broken'):a.end-w.time+t(' 月| mo')}</p>`).join(''))+facilities(9);
  }
  if(tab===2)body=group(t('原始首都 · 守住六个月|Original seats · hold for six months'),Object.entries(w.seats).map(([k,v])=>`<article>${name(k)}　${btn('locate',v,'♜ '+region(v))} → ${name(s.regions.find(r=>r.id===v).owner)} ${s.armies.some(a=>a.siege?.region===v)?t('围城|Siege'):''}</article>`).join(''))+
  (w.seats.han?group(t('西域远征 · 米底与鄯善之间|Central Asian expedition'),s.armies.filter(a=>a.owner===id&&['media','shanshanOasis'].includes(a.region)).map(a=>btn('passage',a.id,text(a.name)+' · 18 ¤ + 20 '+t('粮 · 8 月|food · 8 mo'))).join('')):'');
