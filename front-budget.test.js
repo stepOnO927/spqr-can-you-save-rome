@@ -135,8 +135,13 @@ test('expert opening treaty initiative and treasury do not depend on the observe
   return seats.map(id=>[s.factions[id].treasury,!!s.mail.generated['accord-sender:'+s.year+':'+id]]);
  });
  assert.deepEqual(results[0],results[1]);
- // The field army reserves its envoy fee. The funded court may send.
- assert.deepEqual(results[0].map(([,sent])=>sent),[false,true]);
+ // The funded court may send. Test both explicit command priorities.
+ assert.equal(results[0][1][1],true);
+ for(const style of ['guard','rush']){
+  const s=newGame('caesar');s.seed=4905014;s.difficulty='expert';s.doctrines={caesar:style};
+  tick(s,{autoplayPlayer:true});
+  assert.equal(!!s.mail.generated['accord-sender:'+s.year+':caesar'],style==='rush');
+ }
  for(const player of seats){
   const s=newGame(player);s.seed=4905014;s.difficulty='hard';
   tick(s,{autoplayPlayer:true});

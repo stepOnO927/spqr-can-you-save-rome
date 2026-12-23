@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,rallyPass:true,retreatPolicy:3,expertPolicy:1,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
+export const balance={veteran:1.98,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12,reliefMonths:8,occupationRisk:45,coastal:false,centralReserve:null,entrench:1.18,sortieFood:18,rapidSortie:true,loanFloor:12,rallyPass:true,passPlan:1,expertPolicy:1,levyTerm:4,taxBuffer:48,peaceReserve:true,pursuit:true,sortieMargin:1};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -1034,6 +1034,15 @@ export function theatreOrders(s,owner,issue,blocked){
  if(!available(spear))return;
  const rear=corps.find(a=>a.id==='viii');
  if(spear.region==='cisalpine'&&spear.men<3600&&available(rear)&&rear.region==='narbo'&&rear.men<3600&&f.food>=18){
+  // When both commands are shaken, bring the western force to the
+  // recruiting district. A blocked crossing falls back to evacuation.
+  if(spear.morale<55&&rear.morale<55&&balance.passPlan){
+   if(balance.passPlan===3&&f.treasury>=14)fieldAction(s,rear.id,'depot',owner);
+   if(balance.passPlan!==3&&issue(s,rear.id,balance.passPlan===2?'forced':'move','cisalpine',owner).ok){
+    if(issue(s,spear.id,'rally',null,owner).ok)spear.trainingMonth=time(s);
+    return;
+   }
+  }
   // Don't let weak cadres get separated north and south of the pass.
   // The veteran column withdraws while the paid home watch buys time.
   if(issue(s,spear.id,'retreat','narbo',owner).ok)return;
@@ -1079,11 +1088,7 @@ export function takeStores(s,r,previous,log){
 // Local projects and unsolicited diplomacy compete with field payroll.
 export function spendingPlan(s,id){
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return 0;
- const corps=s.armies.filter(a=>a.owner===id&&a.men>0);
- const weakened=corps.length>0&&corps.every(a=>a.men<3600)&&
-  corps.some(a=>a.morale<55||a.move?.intent==='retreat');
- if(weakened)return balance.retreatPolicy;
- return s.difficulty==='expert'&&s.factions[id].treasury<100&&
+ return s.difficulty==='expert'&&s.front.envoyReserve?.[id]&&s.factions[id].treasury<100&&
   site(s,'roma')?.owner!==id?balance.expertPolicy:0;
 }
 export function reserveBudget(s,id){

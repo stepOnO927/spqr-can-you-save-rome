@@ -1645,6 +1645,13 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
    // Two standing Senate orders: protect the Italian gateway together
    // or delegate the legions to the campaign planner. The saved choice
    // uses no combat roll, player orders or information from the opponent.
+   if(s.difficulty==='expert'){
+    const reserve=s.front.envoyReserve??={};
+    for(const id of ['caesar','senate'])if(autoplayPlayer||s.player!==id){
+     const style=s.doctrines?.[id];
+     reserve[id]??=style?['guard','siege'].includes(style):strategicRoll(s,id,701)<.6;
+    }
+   }
    if(['hard','expert'].includes(s.difficulty)&&(autoplayPlayer||s.player!=='senate')&&!s.front.italianPlan){
     const doctrine=s.doctrines?.senate;
     s.front.italianPlan=(doctrine?doctrine==='guard':strategicRoll(s,'senate',317)<.5)?'hold':'campaign';
