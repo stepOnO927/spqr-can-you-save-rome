@@ -200,7 +200,10 @@ export function stageDusk(host){
  }
  function loop(now){
   if(!host.isConnected){clean();return}
-  if(now-last>=1000/26){
+  // Keep the last painted frame while a native dialog owns input.
+  if(document.querySelector('dialog[open]')){
+   then=0;
+  }else if(now-last>=1000/26){
    elapsed+=then?Math.min(100,now-then):0;
    last=then=now;draw();
   }
@@ -210,7 +213,7 @@ export function stageDusk(host){
   if(!stage)return;
   cancelAnimationFrame(frame);then=0;
   if(!host.isConnected){clean();return}
-  if(!stage||document.hidden)return;
+  if(document.hidden)return;
   draw();
   if(!reduced.matches)frame=requestAnimationFrame(loop);
  }
