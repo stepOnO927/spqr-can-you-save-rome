@@ -57,6 +57,7 @@ async function service(order){
  if(month>0&&await exists('[data-cmd=sell]')&&month%6===0){
   await click('[data-cmd=sell]');entry('grain auction',await el('.front-service [role=status]').innerText());
  }
+ if(await exists('[data-cmd=petition]')){await click('[data-cmd=petition]');entry('petition',await el('.front-service [role=status]').innerText())}
  if(await exists('[data-cmd=yes]'))await click('[data-cmd=yes]');
  if(await exists('[data-cmd='+order+']')){
   await click('[data-cmd='+order+']');

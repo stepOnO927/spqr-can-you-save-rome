@@ -21,6 +21,11 @@ export function ledger(s){
 }
 export function validateFront(s){
  const w=s.front;if(!w)return;
+ if(w.chamber){
+  const c=w.chamber;
+  for(const id of ['caesar','senate'])if(c[id]!=null&&(!Number.isInteger(c[id])||c[id]<0||c[id]>quorum))throw Error('Invalid vote');
+  if(!Number.isInteger(c.session)||(c.candidate&&(!roman(c.candidate)||c[c.candidate]!==quorum||!Number.isInteger(c.debate))))throw Error('Invalid assembly');
+ }
  for(const k of ['care','captives','history'])if(!Array.isArray(w[k]))throw Error('Invalid field register');
  for(const p of [...w.care,...w.captives])if(!Number.isSafeInteger(p.count)||p.count<=0||!roman(p.owner)||!Number.isInteger(p.due))throw Error('Invalid casualty batch');
 }
@@ -45,12 +50,72 @@ export function surrender(s,u,captor,report){
  report.interned=(report.interned||0)+u.men;
  u.men=0;
 }
+
+// Public ratification of the supreme command. Each session seats one
+// delegation. There is no elapsed-time award: the sponsor must fund the
+// session, keep an army in Italy and secure the capital through the vote.
+export const quorum=14;
+export function convention(s,owner){
+ const rival=owner==='caesar'?'senate':'caesar',f=s.factions[owner],w=s.front;
+ const chamber=w?.chamber||{},votes=chamber[owner]||0,opposition=chamber[rival]||0;
+ const capital=site(s,'roma')?.owner===owner;
+ const italian=s.regions.filter(r=>italy.has(r.id)&&r.owner===owner).length;
+ const army=s.armies.some(a=>a.owner===owner&&a.men>=1800&&a.morale>=40&&italy.has(a.region)&&!a.move&&!a.siege&&site(s,a.region)?.owner===owner);
+ const held=capital&&italian>=2&&army&&!s.armies.some(a=>a.siege?.region==='roma');
+ const cost=f?.food>=12?'grain':f?.treasury>=5?'cash':f?.manpower>=1400?'service':null;
+ const session=Math.floor(time(s)/3);
+ const active=!!w&&civil(s,owner,rival)&&!s.defeat&&!s.victory&&!s.peacefulVictory;
+ const open=active&&held&&chamber.session!==session&&votes<quorum&&!!cost;
+ return {active,capital,italian,army,held,cost,session,open,votes,opposition,rival};
+}
+export function petition(s,owner){
+ const q=convention(s,owner);
+ if(!q.open)return false;
+ const f=s.factions[owner];
+ if(q.cost==='grain')f.food-=4;
+ else if(q.cost==='cash')f.treasury-=3;
+ else f.manpower-=300;
+ const c=s.front.chamber??={};
+ c.session=q.session;c[owner]=q.votes+1;
+ return true;
+}
+export function convene(s,automatic,settle,log){
+ if(!s.front||s.defeat||s.victory||!civil(s,'caesar','senate'))return;
+ for(const owner of ['caesar','senate']){
+  const q=convention(s,owner);
+  if(!q.active)continue;
+  const c=s.front.chamber;
+  if(c?.candidate===owner&&!q.held){
+   delete c.candidate;delete c.debate;c[owner]=Math.max(0,q.votes-2);
+   log(s,'The assembly lost its quorum. Two delegations withdrew.','大会失去议事条件，两席撤回支持。');
+   continue;
+  }
+  if(!q.held)continue;
+  if(q.open&&(owner!==s.player||automatic)&&petition(s,owner)){
+   if([1,7,quorum-1].includes(q.votes+1))log(s,'Public pledges for '+(owner==='caesar'?'Caesar':'the Senate')+' · '+(q.votes+1)+'/'+quorum,(owner==='caesar'?'凯撒':'元老院')+'获统帅权支持 · '+(q.votes+1)+'/'+quorum);
+  }
+  if(s.front.chamber?.[owner]!==quorum)continue;
+  const vote=s.front.chamber;
+  if(!vote.candidate){
+   vote.candidate=owner;vote.debate=time(s);
+   log(s,'Final vote in six months. Contest Rome, isolate Italy or dislodge the field command.','统帅权表决将在六个月后举行。可争夺罗马、孤立首都或驱逐驻意主力。');
+  }else if(vote.candidate===owner&&time(s)-vote.debate>=6&&settle(s,owner,q.rival,'peace',{acceptedTerms:true})){
+   vote.ratified=owner;vote.date=time(s);s.victor=owner;
+   delete s.world.romanVictoryNotice;delete s.world.romanDefeatNotice;
+   if(owner===s.player)s.victory=true;
+   else{s.defeat=true;s.defeatDate={year:s.year,month:s.month}}
+   log(s,'The assembly ratified a single command. Provincial armies stand down under the truce.','大会授予唯一统帅权。各行省依协议停战，保留属地与军队。');
+  }
+ }
+}
+
 export function fieldAction(s,id,kind,owner=s.player){
  const w=ledger(s),f=s.factions[owner],a=s.armies.find(u=>u.id===id&&u.owner===owner&&u.men>0);
  if(!roman(owner)||s.defeat||!f)return false;
  const home=a&&!a.move&&!a.siege&&!a.reorg&&site(s,a.region)?.owner===owner;
  const own=w.captives.find(p=>p.owner===owner),other=w.captives.find(p=>p.captor===owner);
  const market=a&&s.markets?.regions?.[a.region]?.goods?.grain;
+ if(kind==='petition')return petition(s,owner);
  if(kind==='amnestyPolicy'&&owner==='caesar'){w.noAmnesty=!w.noAmnesty;return true}
  if(kind==='payPolicy'){
   const policy=w.inKind??={};policy[owner]=!policy[owner];return true;
@@ -194,7 +259,8 @@ export function power(s,u,r){
  if(!s.front||!roman(u.owner)||!civil(s,'caesar','senate'))return 1;
  const local=s.front.routes[u.id];
  const quality=(u.organization??85)/500+.83;
- const veteran=u.owner==='caesar'&&u.experience>=2?balance.veteran:1;
+ const defending=u.region===r.id;
+ const veteran=u.owner==='caesar'&&u.experience>=2?(defending?1+(balance.veteran-1)*.35:balance.veteran):1;
  const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
  const width=['hills','forest'].includes(r.terrain)?6000:12000;
  return veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
@@ -217,7 +283,10 @@ export function strategy(s,owner,targets,owned){
 // Give the operational planner the first call on the field command only
 // while there is a separate reserve. Existing approved plans keep their units.
 export function localCommand(s,a){
- if(!s.front||!civil(s,'caesar','senate')||a.owner!=='caesar'||a.id!=='xiii')return false;
+ if(!s.front||!civil(s,'caesar','senate'))return false;
+ if(a.owner==='senate'&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
+  return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
+ if(a.owner!=='caesar'||a.id!=='xiii')return false;
  if(!italy.has(a.region)&&a.region!=='cisalpine')return false;
  return !s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&!b.siege&&b.men>=3000&&(italy.has(b.region)||b.region==='cisalpine'));
 }
@@ -242,6 +311,10 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
  const pressure=threats.reduce((m,r)=>Math.max(m,estimate(r)),0);
  const vulnerable=pressure>0&&alone&&here.id===plan.base;
  const name=a.commander?.join(' ')||'';
+ if(a.owner==='senate'&&here.id==='italiaN'&&localCommand(s,a)&&time(s)-s.front.opened<=5){
+  if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
+  return true;
+ }
  const rapid=/Caesar|Antony|凯撒|安东尼/.test(name)||plan.posture==='rush';
  const cautious=/Pompey|Cato|庞培|加图/.test(name)||plan.posture==='guard';
  // A mobile command can move to Brundisium before the northern route closes.
@@ -338,6 +411,24 @@ export function stores(s,id,owned,commit=false){
  }
  return {held,issued};
 }
+// A settled district has one rotation of citizen watchmen. These men
+// already left the manpower pool on recruitment. Their households keep
+// supplying them locally at the cost of the district's next enlistments.
+export function quarters(s,id,owned){
+ const result={men:0,labour:0,pay:0,food:0};
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return result;
+ for(const r of owned){
+  if(r.loyalty<40||r.administrativeStatus==='occupied'||s.armies.some(a=>a.siege?.region===r.id))continue;
+  const eligible=s.armies.filter(a=>a.owner===id&&a.musterRegion===r.id&&a.region===r.id&&!a.move&&!a.siege&&!a.reorg&&a.men>0);
+  if(!eligible.length)continue;
+  const n=Math.min(3000,eligible.reduce((sum,a)=>sum+a.men,0));
+  const scale=n/3000;
+  result.men+=n;result.labour+=Math.ceil(150*scale);
+  result.pay+=Math.min(r.tax||0,Math.round(n/1100));
+  result.food+=Math.min(r.food||0,Math.round(n/1200));
+ }
+ return result;
+}
 export function accounts(s,id,owned,commit=false){
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return {food:0,pay:0};
  const corps=s.armies.filter(a=>a.owner===id&&a.men>0);
@@ -351,9 +442,9 @@ export function accounts(s,id,owned,commit=false){
  // a 40-unit safety stock, with a hard ceiling of half of base payroll.
  const payroll=corps.reduce((n,a)=>n+a.men,0)/1100;
  const inKind=s.front.inKind?.[id]&&s.factions[id].treasury<35?Math.min(Math.floor(payroll/2),Math.max(0,Math.floor((s.factions[id].food-40)/3))):0;
- const {held,issued}=stores(s,id,owned,commit);
- return {held,issued,food:issued-held+Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-Math.floor(shipping/2)-inKind*3,
- shipping,pay:shipping+Math.round(administration+distance/2)-Math.floor(veterans/3600)-inKind,inKind};
+ const {held,issued}=stores(s,id,owned,commit),watch=quarters(s,id,owned);
+ return {held,issued,watch,food:watch.food+issued-held+Math.min(local,Math.floor(veterans/3000))-Math.floor(distance/3)-Math.floor(shipping/2)-inKind*3,
+ shipping,pay:shipping-watch.pay+Math.round(administration+distance/2)-Math.floor(veterans/3600)-inKind,inKind};
 }
 export function allegiance(s,transfer,adjacent,log){
  if(!s.front||!civil(s,'caesar','senate'))return;
@@ -499,6 +590,18 @@ export function theatreOrders(s,owner,issue,blocked){
  const available=a=>a&&!a.move&&!a.siege&&!a.reorg&&!blocked(a.id)&&ours(a.region);
  if(owner==='senate'){
   const commander=corps.find(a=>a.id==='pompey');
+  // If the northern army still holds the gateway, concentrate before
+  // attacking. A broken crossing cancels the operation instead of revealing
+  // where the enemy is moving.
+  if(ours('italiaN')&&ours('roma')&&!ours('cisalpine')&&f.food>=18&&time(s)-s.front.opened>=2){
+   const north=corps.filter(a=>available(a)&&a.region==='italiaN'&&a.morale>=50);
+   if(available(commander)&&commander.region==='roma'&&commander.morale>=62&&north.length&&
+      issue(s,commander.id,'move','italiaN',owner).ok)return;
+   if(north.length>=2&&north.reduce((n,a)=>n+a.men,0)>=10800){
+    for(const unit of north)if(issue(s,unit.id,'attack','cisalpine',owner).ok&&unit.move)unit.move.tactic='charge';
+    return;
+   }
+  }
   if(!available(commander)||commander.fellBack||commander.region!=='roma'||!ours('italiaS')||ours('italiaN')||f.food<15)return;
   // The northern front was lost. A damaged command can fall back on the port,
   // leaving retreating levies to defend the city. No enemy orders are read.

@@ -64,7 +64,7 @@ function run(i){
    if(s.victory||s.defeat||s.peacefulVictory){r.winner=s.victor||'peace';break}
   }
  }catch(e){r.error=String(e.stack);process.exitCode=1}
- r.winner??='open';r.recovered=s.front?.returned||0;
+ r.winner??='open';r.mandate=s.front?.chamber?.ratified||null;r.votes=s.front?.chamber;r.recovered=s.front?.returned||0;
  return r;
 }
 if(process.env.TRACE){
@@ -114,10 +114,10 @@ if(group==='report'){
    return se?[m,Math.max(0,m-1.96*se),Math.min(1,m+1.96*se)]:null;
   };
   const complete=a.filter(x=>x.winner!=='open').map(x=>x.months).sort((a,b)=>a-b);
-  console.log('BALANCE',JSON.stringify({g,n,seeds:bySeed.size,paired95:{caesar:paired95(x=>x.winner==='caesar'),senate:paired95(x=>x.winner==='senate'),early:paired95(x=>x.winner!=='open'&&x.months<=12),playerWin:paired95(x=>x.winner===x.player)},unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
+  console.log('BALANCE',JSON.stringify({g,n,mandates:Object.fromEntries(sides.map(id=>[id,a.filter(x=>x.mandate===id).length])),seeds:bySeed.size,paired95:{caesar:paired95(x=>x.winner==='caesar'),senate:paired95(x=>x.winner==='senate'),early:paired95(x=>x.winner!=='open'&&x.months<=12),playerWin:paired95(x=>x.winner===x.player)},unique:new Set(a.map(x=>x.i)).size,errors:a.filter(x=>x.error).length,peace:a.filter(x=>x.winner==='peace').length,over240:interval(x=>x.months>240),decisionsPerYear:12*total('decisions')/total('months'),firstReturn:a.filter(x=>x.firstRecovery).reduce((n,x)=>n+x.firstRecovery-x.first,0)/a.filter(x=>x.firstRecovery).length,maxSimultaneousDestinations:total('routeOptions')/n,caesarDebt:pct(x=>x.factionDebt.caesar),senateDebt:pct(x=>x.factionDebt.senate),caesar:interval(x=>x.winner==='caesar'),senate:interval(x=>x.winner==='senate'),open:interval(x=>x.winner==='open'),early:interval(x=>x.winner!=='open'&&x.months<=12),medianAll:complete[Math.floor(n/2)]??'censored',meanComplete:sum(complete)/complete.length,first:total('first')/a.filter(x=>x.first).length,capital:total('capital')/n,loss:total('loss')/n,wipes:total('wipes')/total('units'),loaded:total('loaded'),bankruptcy:total('bankrupt')/n,hunger:total('hunger')/n,reversals:total('reversals')/total('marches'),maxQuiet:Math.max(...a.map(x=>x.idle)),activeMonthsPerYear:12*total('events')/total('months'),returned:total('recovered')/n,playerWin:interval(x=>x.winner===x.player)}));
  }
 }else{
  for(let i=Number(slot)*Number(count);i<(+slot+1)*count;i++){
-  const r=run(i);appendFileSync(group+'-'+slot+'.ndjson',JSON.stringify(r)+'\n');console.log('TRIAL',i,r.months,r.winner,group,r.capital,r.error||'');
+  const r=run(i);appendFileSync(group+'-'+slot+'.ndjson',JSON.stringify(r)+'\n');console.log('TRIAL',i,r.months,r.winner,group,r.capital,r.mandate||'-',r.votes?.caesar||0,r.votes?.senate||0,r.error||'');
  }
 }

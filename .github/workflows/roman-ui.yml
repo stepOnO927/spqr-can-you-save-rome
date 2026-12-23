@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   calibration:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.title, '[tune]')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

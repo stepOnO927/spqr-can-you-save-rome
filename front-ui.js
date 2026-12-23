@@ -1,4 +1,4 @@
-import {balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
+import {convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
 import {recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
@@ -14,7 +14,10 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
  const host=document.querySelector(legacy?'.inspector':'.map-tools');
  if(!host)return;
  const button=document.createElement('button');button.id='field-service';
- button.textContent=(w?.politics?.[id]?.open?'◆ ':'')+(legacy?say('战线回放','Replay'):say('军务','Field'));
+ const chamber=w?.chamber;
+ const race=convention(s,id);
+ const until=chamber?.candidate?Math.max(0,6-(s.year*12+s.month-chamber.debate)):null;
+ button.textContent=(race.active&&chamber?(until!=null?say('表决 ','Vote ')+until+' · ':race.votes+'∶'+race.opposition+' '):'')+(w?.politics?.[id]?.open?'◆ ':'')+(legacy?say('战线回放','Replay'):say('军务','Field'));
  host[legacy?'prepend':'append'](button);
  const svg=document.querySelector('#map-svg');
  if(showSupply&&svg&&!legacy){
@@ -47,7 +50,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
   };
   function draw(note=''){
    troops=s.armies.filter(a=>a.owner===id&&a.men>0);
-   const budget=accounts(s,id,places);
+   const budget=accounts(s,id,places),vote=convention(s,id);
    const a=troops.find(t=>t.id===unit)||troops[0],f=s.factions[id],k=a?.id;
    const route=w?.routes[k],time=12*s.year+s.month,open=w?.politics?.[id]?.open;
    const row=open&&dispatches[open.index],history=w?.history||[];
@@ -60,6 +63,16 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     <b style="color:#edc581">SPQR · ${stages[phase(s)]}</b>
     <p>${say('国库','Treasury')} ${f.treasury} · ${say('粮食','Food')} ${f.food} · ${say('兵源','Reserves')} ${f.manpower}</p>
     ${places.filter(r=>w?.pressure?.[r.id]).map(r=>'<p style="color:#ffc17d">'+name(r.id)+' · '+say('倒戈风险，动摇月数 ','Defection risk, months under pressure ')+w.pressure[r.id]+say('。持续4个月且忠诚低于55时可能开城。援军在途可暂缓开城，驻军可解除。','. At 4 months and loyalty below 55 the gates can open. Relief en route postpones surrender. Garrison to clear.')+'</p>').join('')}
+    ${chamber?.ratified?'<strong>'+say('大会授予统帅权 · ','Assembly mandate · ')+(chamber.ratified==='caesar'?say('凯撒','Caesar'):say('元老院','Senate'))+'</strong>':''}
+    ${vote.active?`<section style="border-left:3px solid #d9a745;padding:5px 12px;margin:8px 0;background:#111e20">
+      <b>${say('统帅权大会','Supreme command')} · ${say('我方','Us')} ${vote.votes}/${quorum} · ${say('敌方','Rival')} ${vote.opposition}/${quorum}</b>
+      <div><progress value="${vote.votes}" max="${quorum}" style="width:45%;accent-color:#ddb565"></progress> <progress value="${vote.opposition}" max="${quorum}" style="width:45%;accent-color:#c65d4f"></progress></div>
+      <div>${vote.capital?'✓':'○'} ${say('掌控罗马','Hold Rome')} · ${vote.italian}/2 ${say('意大利地区','Italian districts')} · ${vote.army?'✓':'○'} ${say('主力驻防','Field command')}</div>
+      ${until!=null?'<b style="color:#ffcd77">'+say('距表决还剩 ','Vote in ')+until+say(' 个月，围攻罗马可中断。',' mo. Besiege Rome to interrupt.')+'</b>':''}
+      ${vote.open?cmd('petition',say('争取一席 · ','Sponsor one seat · ')+({cash:say('3金','3 gold'),grain:say('4粮','4 food'),service:say('300兵源','300 reserves')})[vote.cost]):''}
+      <small>${say('每季一席，须驻有至少1800人且士气达40的军团。集齐14席后维持条件6个月可赢得统帅权，双方停战保留属地。中断表决损失两席。','Each quarter station a legion of 1,800+ with 40 morale in Italy. Maintain 14 seats for six months to win command and conclude a truce. Interruption costs two seats.')}</small>
+    </section>`:''}
+    ${budget.watch?.men?'<p>'+say('驻乡轮值 ','Local rotation ')+budget.watch.men+say(' 人 · 每月节省金 ',' · monthly gold saved ')+budget.watch.pay+say('、粮 ',' and food ')+budget.watch.food+say(' · 新增兵源减少 ',' · fewer replacements ')+budget.watch.labour+'</p>':''}
     ${budget.held||budget.issued||places.some(r=>r.fieldStock)?`<details><summary>${say('地方粮仓 · 留存','Stores · retaining')} ${budget.held||0} · ${say('调出','issuing')} ${budget.issued||0}</summary>
      ${say('海外未设仓库的产区每月留粮至多2，最多36。驻军每月可取4，前进仓库可外运2。围城中暂停调出。','Overseas districts retain up to 2 per month (limit 36). Station troops to draw 4 or build a depot to ship 2. Siege stops release.')}<br>
      ${places.filter(r=>r.fieldStock).map(r=>name(r.id)+' '+r.fieldStock).join(' · ')}</details>`:''}
@@ -71,6 +84,7 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     ${w?.bonds?.[id]?say('战债尚欠 ','War debt ')+w.bonds[id].due+say(' · 每月偿还3，违约稳定−1',' · 3 per month, arrears −1 stability'):cmd('bonds',say('发行战债 +30 · 偿还36 合法性−3','Issue bonds +30 · repay 36, −3 legitimacy'))}
     <details data-levies><summary>${say('征召与战区情报','Levies and reports')}</summary>
     <p>${say('征召三千人 · 金24 粮6 兵器1 忠诚−3','Raise 3000 · 24 gold 6 food 1 weapons −3 loyalty')}</p>
+    <p>${say('忠诚达40且未被占领或围困的本乡可供3000人轮值。出征恢复全额开支。','Up to 3,000 recruits can serve locally in their unoccupied home district at 40 loyalty. March or siege restores full upkeep.')}</p>
     ${places.map(r=>cmd('levy-'+esc(r.id),name(r.id))).join('')}
     <p>${say('敌方控制报告，可能已过时','Reported enemy control, possibly outdated')}</p>
     ${s.regions.filter(r=>known(r.id)===(id==='caesar'?'senate':'caesar')&&r.owner!==id).map(r=>'<span data-reported="'+esc(r.id)+'">'+name(r.id)+'</span>').join(' · ')}</details>

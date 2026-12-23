@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
+import {convention,petition,quorum,convene,quarters,localCommand,backtrack,surrender,occupation,consign,payArrears,takeStores,remobilize,theatreOrders,campaignReview,settlement,rebuild,phase,recordFront,zone,screenRoad,accounts,allegiance,ledger,losses,recover,fieldAction,validateFront,militia,intersect,lines,power,strategy,fieldOrders,allowRecruit} from './front.js';
 test('casualties, reserves and ransom',()=>{
 const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
 let side={};losses(s,a,1000,false,'senate',side);a.men-=1000;check(Object.values(side.casualties).reduce((a,b)=>a+b)===1000);check(fieldAction(s,a.id,'aid'));check(fieldAction(s,a.id,'ransom'));check(!fieldAction(s,a.id,'ransom'));for(let i=0;i<7;i++){s.month++;recover(s)}check(a.men===5460&&s.front.returned===460&&f.manpower===2160);check(fieldAction(s,a.id,'draft')&&!fieldAction(s,a.id,'draft'));validateFront(s)
@@ -146,4 +146,35 @@ test('border council suspends a defection for real relief and stands down for a 
  check(s.front.pressure[town.id]===3);a.move=null;a.region=town.id;s.month++;step();check(!s.front.pressure[town.id]);
  a.region='gaul';s.month++;step();check(s.front.pressure[town.id]===1);
  s.battles=[];s.month++;step();check(!s.front.pressure[town.id]&&!s.front.pressureOwner[town.id])
+});
+test("Home service caps the district, reduces new levies and ends when deployed",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);const r=s.regions[0];r.tax=5;const owned=[r];const before=accounts(s,a.owner,owned);
+ a.musterRegion=r.id;const local=accounts(s,a.owner,owned);
+ check(local.pay===before.pay-3&&local.food===before.food+3&&local.watch.labour===150);
+ s.armies.push({...a,id:'levy2'});check(quarters(s,a.owner,owned).men===3000);
+ s.armies.pop();a.move={to:b.region};check(!quarters(s,a.owner,owned).men);
+ a.move=null;b.siege={region:a.region};check(!quarters(s,a.owner,owned).men);
+ b.siege=null;r.loyalty=39;check(!quarters(s,a.owner,owned).men)
+});
+
+test("Senate must physically muster on the northern road and respect committed armies",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+s.regions.push({id:'roma',owner:'senate'});ledger(s);b.id='italy';b.men=5300;
+ const pom={...b,id:'pompey',region:'roma',men:8800};s.armies.push(pom);s.month=4;
+ let sent=[];const issue=(_,id,k,d)=>{sent.push([id,k,d]);return {ok:true}};
+ theatreOrders(s,'senate',issue,k=>k==='pompey');check(!sent.length);
+ theatreOrders(s,'senate',issue,()=>false);check(sent.length===1&&sent[0][2]==='italiaN');
+ pom.region='italiaN';sent=[];theatreOrders(s,'senate',issue,()=>false);
+ check(sent.length===2&&sent.every(x=>x[2]==='cisalpine'));
+});
+
+test("Paid sessions are public, interruptible and never spend twice",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);a.region='roma';s.world={};s.regions.push({id:'roma',owner:a.owner},{id:'picenum',owner:a.owner});
+ check(petition(s,a.owner)&&!petition(s,a.owner)&&f.food===36);
+ const vote=s.front.chamber;vote.caesar=quorum;const advance=()=>convene(s,false,()=>true,()=>{});
+ advance();check(!s.victory);b.siege={region:'roma'};s.month++;advance();check(!s.victory&&vote.caesar===quorum-2);
+ b.siege=null;vote.caesar=quorum;advance();s.month+=5;advance();check(!s.victory);s.month++;advance();check(s.victory&&s.victor==='caesar'&&a.men===6000&&b.men===6000);
+ validateFront(s);vote.caesar++;let invalid=false;try{validateFront(s)}catch{invalid=true}check(invalid)
 });
