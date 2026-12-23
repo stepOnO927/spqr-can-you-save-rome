@@ -28,6 +28,7 @@ const STARTING={
  egyptUpper:{egyptian:85,greek:10,jewish:5},numidia:{north_african:85,roman:15},
  mauretania:{north_african:90,roman:10},armenia:{armenian:70,iranian:20,greek:10},
  parthia:{iranian:70,greek:20,jewish:10},media:{iranian:85,greek:15},
+ hecatompylos:{iranian:85,greek:15},aria:{iranian:90,greek:10},merv:{iranian:80,greek:20},
  galatia:{gallic:55,greek:40,local:5},bosporus:{greek:75,local:20,iranian:5},
  hanGuanzhong:{han:95,local:5},hanHenan:{han:95,local:5},hanShu:{han:80,local:20},
  hanHexi:{han:60,oasis:40},shanshanOasis:{oasis:90,han:10}

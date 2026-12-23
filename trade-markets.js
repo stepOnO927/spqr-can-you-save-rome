@@ -31,10 +31,20 @@ function creditShipmentPayment(s,owner,amount){
 // Reuse the existing Han map's roads. Only the endpoints that denote the
 // campaign's broader economic theaters are aliased; all other kingdoms keep
 // their own transit identities and never become Han or Parthian provinces.
-const HAN_MARKETS={changan:'hanGuanzhong',henan:'hanHenan',shu:'hanShu',dunhuang:'hanHexi',shanshan:'shanshanOasis',ecbatana:'media',ctesiphon:'parthia'};
+const HAN_MARKETS={changan:'hanGuanzhong',henan:'hanHenan',shu:'hanShu',dunhuang:'hanHexi',shanshan:'shanshanOasis',ecbatana:'media',ctesiphon:'parthia',parthia:'hecatompylos',aria:'aria',margiana:'merv'};
 const silkId=id=>HAN_MARKETS[id]||`silk:${id}`;
 const silkNodes=new Map(EURASIAN_REGIONS.filter(r=>!HAN_MARKETS[r.id]).map(r=>[silkId(r.id),r]));
-const tradeLinks=[...ROUTES.map(([a,b,kind])=>({a,b,kind:kind||'land',months:kind==='sea'||kind==='frontier'?3:null,network:'campaign'})),...EURASIAN_ROUTES.map(r=>({a:silkId(r.a),b:silkId(r.b),kind:r.kind,months:r.months,network:'silk'})).filter(r=>r.a!==r.b)];
+// Reuse the existing caravan durations and customs regime on the three
+// newly traversable military edges. A second, faster road would let traders
+// bypass the current controller. Older manifests retain their original IDs.
+const oldStops=new Map([['silk:parthia','hecatompylos'],['silk:aria','aria'],['silk:margiana','merv']]);
+const marketId=id=>oldStops.get(id)??id;
+const caravanLinks=EURASIAN_ROUTES.map(r=>({a:silkId(r.a),b:silkId(r.b),kind:r.kind,months:r.months,network:'silk'})).filter(r=>r.a!==r.b);
+const corridor=new Set(oldStops.values());
+const tradeLinks=[
+ ...ROUTES.filter(([a,b])=>!corridor.has(a)&&!corridor.has(b)).map(([a,b,kind])=>({a,b,kind:kind||'land',months:kind==='sea'||kind==='frontier'?3:null,network:'campaign'})),
+ ...caravanLinks
+];
 const tradeNeighbors=new Map();
 for(const link of tradeLinks){
  for(const [from,to] of [[link.a,link.b],[link.b,link.a]]){
@@ -42,7 +52,7 @@ for(const link of tradeLinks){
   tradeNeighbors.get(from).push({link,to});
  }
 }
-const node=(s,id)=>region(s,id)||silkNodes.get(id);
+const node=(s,id)=>region(s,marketId(id))||silkNodes.get(id);
 export const tradeRouteName=(s,id)=>node(s,id)?.name||[id,id];
 const relationValue=(s,a,b)=>knownRelation(s,a,b);
 function permitted(s,owner,buyer,seller,network,viewer=null){
@@ -58,20 +68,24 @@ function profile(r,good){
   grain:Math.max(1,Math.floor((r.food||0)/2)),
   provisions:(r.food||0)>=4?1:0,
   livestock:['numidia','mauretania','galatia'].includes(r.id)?3:r.terrain==='plain'?2:1,
-  horses:['parthia','media','armenia','numidia','mauretania','shanshanOasis','hanHexi'].includes(r.id)?3:0,
+  horses:['parthia','media','merv','armenia','numidia','mauretania','shanshanOasis','hanHexi'].includes(r.id)?3:0,
   iron:['media','armenia','galatia','hanShu','hanHenan','cisalpine'].includes(r.id)?2:r.terrain==='hills'?1:0,
   weapons:r.buildings?.includes('metalworking')||['roma','cisalpine','media','egypt'].includes(r.id)?1:0,
   copper:['media','armenia','galatia','hanShu','hanHenan','cisalpine'].includes(r.id)?2:r.terrain==='hills'||r.terrain==='mountain'?1:0,
   stone:['hills','mountain'].includes(r.terrain)?2:0,
   timber:r.terrain==='forest'?4:r.terrain==='hills'?2:1,
   silk:east?2:0,
-  wool:['numidia','mauretania','galatia','shanshanOasis'].includes(r.id)?3:r.terrain==='hills'?1:0,
+  wool:['hecatompylos','numidia','mauretania','galatia','shanshanOasis'].includes(r.id)?3:r.terrain==='hills'?1:0,
   jade:0,
   papyrus:egypt?3:0
  }[good];
  const consumption={grain:Math.max(1,Math.floor((r.supply||8)/6)),provisions:0,livestock:1,horses:1,iron:1,weapons:0,copper:1,stone:0,timber:1,silk:0,wool:r.supply>=8?1:0,jade:r.tax>=6?1:0,papyrus:0}[good];
  const stock=['weapons','provisions'].includes(good)?production*2+(good==='weapons'&&r.owner?1:0):production===0&&['wool','jade'].includes(good)?0:Math.max(0,production*4+2-consumption);
  return {production,consumption,stock,price:COMMODITIES[good].basePrice};
+}
+export function initializeFrontierMarket(s,r){
+ const goods=Object.fromEntries(Object.keys(COMMODITIES).map(good=>[good,{...profile(r,good),stock:0}]));
+ s.markets.regions[r.id]={id:r.id,goods,disruption:0};
 }
 export function initializeMarkets(s){
  const markets=s.markets||={regions:{},saleOrders:[],nextSaleOrder:1,shipments:[],transactions:[],nextShipment:1,supplyContracts:[],nextSupplyContract:1,tariffs:{},exportRestrictions:{},lastTick:null,transportSpent:0,transitTreasury:{},merchants:{},merchantFees:0};
@@ -180,6 +194,7 @@ function advanceMerchantReturns(s,current){
 }
 
 function routeFor(s,origin,destination,buyer,seller,{planFor=null}={}){
+ origin=marketId(origin);destination=marketId(destination);
  const queue=[{id:origin,cost:0,path:[origin],legs:[]}],seen=new Map();
  const campaignNodes=new Map(s.regions.map(r=>[r.id,r]));
  while(queue.length){
@@ -188,7 +203,7 @@ function routeFor(s,origin,destination,buyer,seller,{planFor=null}={}){
   if(seen.has(current.id)&&seen.get(current.id)<=current.cost)continue;seen.set(current.id,current.cost);
   for(const {link,to:next} of tradeNeighbors.get(current.id)||[]){
    const r=campaignNodes.get(next)||silkNodes.get(next);
-   const owner=planFor&&link.network!=='eurasia'?reportedControl(s,planFor,next)?.owner??openingOwner.get(next):r?.owner;
+   const owner=planFor&&campaignNodes.has(next)?reportedControl(s,planFor,next)?.owner??openingOwner.get(next):r?.owner;
    if(!r||!permitted(s,owner,buyer,seller,link.network,planFor)||atWar(s,owner,buyer)||atWar(s,owner,seller)||current.path.includes(next))continue;
    const duration=link.months??(r.terrain==='desert'?2:1);
    queue.push({id:next,cost:current.cost+duration,path:[...current.path,next],legs:[...current.legs,{from:current.id,to:next,kind:link.kind,network:link.network,months:duration}]});
@@ -207,12 +222,12 @@ export function marketCarrierRoute(s,origin,destination,buyer,{planFor=null}={})
 }
 export function marketCarrierRouteOpen(s,route,buyer){
  if(!Array.isArray(route?.path)||!route.path.length||!marketCarrierRoute(s,route.path[0],route.path[0],buyer))return false;
- const legs=Array.isArray(route.legs)?route.legs:route.path.slice(0,-1).map((from,i)=>{const to=route.path[i+1],link=tradeNeighbors.get(from)?.find(x=>x.to===to)?.link;return link&&{from,to,network:link.network}});
+ const legs=Array.isArray(route.legs)?route.legs:route.path.slice(0,-1).map((from,i)=>{const to=route.path[i+1],link=tradeNeighbors.get(marketId(from))?.find(x=>x.to===marketId(to))?.link;return link&&{from,to,network:link.network}});
  if(legs.length!==route.path.length-1)return false;
  return legs.every((leg,i)=>leg?.from===route.path[i]&&leg.to===route.path[i+1]&&marketCarrierLegOpen(s,leg,buyer));
 }
 export function marketCarrierLegOpen(s,leg,buyer){
- if(!leg||!tradeNeighbors.get(leg.from)?.some(x=>x.to===leg.to&&x.link.network===leg.network))return false;
+ if(!leg||!tradeNeighbors.get(marketId(leg.from))?.some(x=>x.to===marketId(leg.to)&&x.link.network===leg.network))return false;
  return [leg.from,leg.to].every(id=>{const place=node(s,id),owner=place?.owner;return place&&permitted(s,owner,buyer,buyer,leg.network)&&!atWar(s,owner,buyer)});
 }
 

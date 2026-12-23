@@ -183,7 +183,7 @@ try{
  await page.screenshot({path:'theater-relief.png'});
  console.log('District economy passed. Han touch, Italian map relief, crew dispatch, one monthly ledger in each view and saved municipal truce.');
  assert.deepEqual(errors,[]);
- console.log('All 30 territory panels opened through map polygons, including a touch selection and Chinese guide.');
+ console.log('All '+REGIONS.length+' territory panels opened through map polygons, including a touch selection and Chinese guide.');
 }catch(error){
  await page.screenshot({path:'theater-failure.png'}).catch(()=>{});
  throw error;

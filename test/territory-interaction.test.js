@@ -64,7 +64,7 @@ test('campaign inspector distinguishes missing routes and damaged saved theater 
 
 test('separate Han and western military networks are intentional, isolated theaters and duplicated roads are not',()=>{
  const valid=militaryNetwork(REGIONS,ROUTES);
- assert.deepEqual(valid.components.map(x=>x.length).sort((a,b)=>a-b),[5,25]);
+ assert.deepEqual(valid.components.map(x=>x.length).sort((a,b)=>a-b),[5,28]);
  assert.deepEqual(valid.disconnected,[]);
  const broken=militaryNetwork(REGIONS,[...ROUTES.filter(edge=>!edge.includes('bosporus')),['narbo','gaul'],['gaul','absent']]);
  assert.deepEqual(broken.disconnected,['bosporus']);

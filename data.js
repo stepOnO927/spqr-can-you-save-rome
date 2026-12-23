@@ -25,6 +25,10 @@ export const REGIONS = [
   {id:'media',name:['Median theater','米底亚战区'],x:1180,y:329,terrain:'hills',food:2,tax:2,supply:9,loyalty:70,owner:'parthia',fort:0,city:'Ecbatana'},
   {id:'galatia',name:['Western Galatia','加拉太西部'],x:970,y:290,terrain:'hills',food:4,tax:3,supply:10,loyalty:70,owner:'galatia',fort:0,city:'Gordion area'},
   {id:'bosporus',name:['Cimmerian Bosporus','辛梅里安博斯普鲁斯'],x:1060,y:155,terrain:'plain',food:4,tax:4,supply:10,loyalty:70,owner:'bosporus',fort:0,city:'Panticapaeum'},
+  // Operational anchors within one historical outline. Subsistence covers local upkeep.
+  {id:'hecatompylos',name:['Hecatompylos','百门城'],x:1220,y:345,terrain:'hills',food:2,tax:0,supply:6,loyalty:70,owner:'parthia',fort:0,city:'Hecatompylos'},
+  {id:'aria',name:['Aria · Herat','阿里亚 · 赫拉特'],x:1280,y:380,terrain:'desert',food:2,tax:0,supply:8,loyalty:70,owner:'parthia',fort:0,city:'Herat'},
+  {id:'merv',name:['Margiana · Merv','马尔吉亚纳 · 木鹿'],x:1280,y:300,terrain:'desert',food:2,tax:0,supply:5,loyalty:70,owner:'parthia',fort:1,city:'Merv'},
   // Simulated economic theaters, not reconstructed Han administrative borders.
   {id:'hanGuanzhong',name:['Guanzhong core','关中核心区'],x:1400,y:315,terrain:'plain',food:13,tax:10,supply:24,loyalty:82,owner:'han',fort:2,city:'Chang’an'},
   {id:'hanHenan',name:['Henan heartland','河南腹地'],x:1460,y:330,terrain:'plain',food:12,tax:9,supply:22,loyalty:78,owner:'han',fort:1,city:'Luoyang'},
@@ -39,6 +43,7 @@ export const ROUTES = [
   ['gaul','narbo'],['narbo','cisalpine'],['narbo','hispaniaN'],['hispaniaN','hispaniaS'],
   ['cisalpine','italiaN'],['italiaN','roma'],['italiaN','picenum'],['picenum','roma'],['roma','italiaS'],['italiaS','illyricum','sea'],
   ['illyricum','epirus'],['epirus','achaia'],['anatolia','syria'],['syria','egypt'],['egypt','egyptUpper'],['parthia','media'],
+  ['media','hecatompylos'],['hecatompylos','aria'],['aria','merv'],
   ['italiaS','sicilia','sea'],['sicilia','africa','sea'],['africa','hispaniaS','sea'],
   ['achaia','anatolia','sea'],['italiaS','epirus','sea'],['africa','numidia'],['numidia','mauretania'],['mauretania','hispaniaS','sea'],['anatolia','armenia'],['armenia','parthia'],['parthia','syria'],['anatolia','galatia'],['galatia','armenia'],['anatolia','bosporus','sea'],
   ['hanGuanzhong','hanHenan'],['hanGuanzhong','hanShu'],['hanGuanzhong','hanHexi'],['hanHexi','shanshanOasis','frontier']
@@ -95,3 +100,8 @@ export const SOURCES = [
   {title:'Encyclopaedia Iranica · Orodes II',url:'https://www.iranicaonline.org/articles/orodes-ii/'},
   {title:'Armenian Numismatic Research · Artavasdes II',url:'https://armnumres.org/collections/show/91'}
 ];
+
+// Split the former Median levy between the four commands. Conquest
+// transfers a share, while redrawing the map creates no extra recruits.
+const easternLevy=new Map([['media',80],['hecatompylos',30],['aria',35],['merv',25]]);
+export const regionalManpower=owned=>owned.reduce((sum,r)=>sum+(easternLevy.get(r.id)??170),0);

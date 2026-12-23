@@ -29,3 +29,9 @@ To reproduce the adapted file, download and unzip the Cliopatria v0.2.1 GeoJSON 
 ## Procedural frontier geography
 
 The generated Syrian dry-frontier point is an approximate game location west of [Palmyra, an attested oasis and settlement](https://pleiades.stoa.org/places/668331). The generated Gaul forest point lies north of [Avaricum](https://pleiades.stoa.org/places/138207), and the Upper Egypt desert-margin point lies northwest of [Syene](https://pleiades.stoa.org/places/786123). Pleiades supports those nearby historical anchors only. It does not establish any simulated point's terrain classification, settlement, occupancy, population, political control or sovereign border. The remaining generated wilderness points have no linked historical anchor yet and remain unverified gameplay classifications, not mapped ancient tracts.
+
+## Eastern Parthian campaign corridor
+
+[Richard N. Frye, Encyclopaedia Iranica, Commerce iii](https://www.iranicaonline.org/articles/commerce-iii/) describes the route from Hamadan via Ray and the Caspian Gates to Hecatompylos, continuing to Herat with a branch toward Marv. The itinerary is later than the scenario. We compress it to four consecutive commands from Media through Margiana and use approximate straight-line anchor distances. Hecatompylos is placed in the Damghan vicinity. Herat and Merv reuse the Aria and Margiana coordinates of the Han trade map.
+
+All three anchors fall inside the same Cliopatria v0.2.1 Parthian outline used for 49 BCE. Internal boundaries remain unresolved. Garrison strength, religious shares, levy allocation, attrition and travel times are game estimates. The western military network ends at Merv. Merchants can travel further under the existing trade rules. A transit agreement for Media grants no military rights further east.

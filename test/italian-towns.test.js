@@ -31,7 +31,7 @@ test('ten sourced Italian towns retain local control in their functional theater
   assert.equal(localEntity(state,'firmum').theater,'picenum');
   assert.equal(localEntity(state,'corfinium').theater,'italiaS');
   assert.equal(localEntity(state,'sulmo').theater,'italiaS');
-  assert.equal(state.regions.length, 25);
+  assert.equal(state.regions.length, 28);
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
 
