@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame,tick,army,region,upgradeSave} from '../engine.js';
-import {fleet,advanceNaval} from '../naval.js';
+import {newGrandGame,aiTurn,previewMarch,tick,army,region,upgradeSave} from '../engine.js';
+import {fleet,portZone,advanceNaval} from '../naval.js';
 import {easternRelay as setup} from '../tools/relay-journey.mjs';
 const ship=s=>fleet(s,'senate-adriatic');
 test('an AI convoy collects a disconnected field army, relays it and evacuates a repulsed landing after reload',()=>{
@@ -222,5 +222,57 @@ test('early refits reserve the fare for both legs and require a safe field missi
   change(s);
   advanceNaval(s);
   assert.ok(!ship(s).mobilizing,name);
+ }
+});
+
+test('two crossings require both fares up front but only the first is charged at departure',()=>{
+ for(const cash of [8,15,16]){
+  let s=setup();
+  const f=ship(s);
+  f.port='italiaS';f.zone=portZone(f.port);
+  s.factions.senate.treasury=cash;
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  assert.equal(previewMarch(s,'italy','t087').transportCost,16);
+  aiTurn(s,'senate');
+  const unit=army(s,'italy');
+  if(cash<16){
+   assert.ok(!unit.move);
+   assert.ok(!ship(s).order?.armyId);
+   assert.equal(s.factions.senate.treasury,cash);
+  }else{
+   assert.equal(unit.move.to,'t082');
+   assert.equal(unit.move.transportFleetId,ship(s).id);
+   assert.equal(ship(s).order.armyId,unit.id);
+   assert.equal(s.factions.senate.treasury,8);
+  }
+ }
+});
+
+test('Caesar can land VIII from Massilia and avoids sailing into a reported superior force',()=>{
+ for(const danger of [null,'western','ligurian']){
+  let s=newGrandGame('parthia');s.seed=402;
+  const f=fleet(s,'caesar-adriatic');
+  // Controlled redeployment only. Keep the starting ships, troops and money.
+  army(s,'viii').region=f.port='t044';f.zone=portZone(f.port);
+  if(danger)s.naval.intel.caesar={enemy:{owner:'senate',zone:danger,year:s.year,month:s.month,source:'recon',range:[13,17],confidence:'high'}};
+  tick(s);
+  const order=army(s,'viii').move;
+  if(danger==='ligurian'){
+   assert.ok(order&&!order.sea,'the departure zone is threatened');
+   assert.ok(!f.order?.armyId);
+   continue;
+  }
+  assert.equal(order.transportFleetId,f.id);
+  assert.equal(f.order.armyId,'viii');
+  assert.equal(order.to,danger?'t010':'t060');
+  if(!danger){
+   for(let m=0;m<2;m++){
+    s=upgradeSave(JSON.parse(JSON.stringify(s)));
+    tick(s);
+   }
+   assert.equal(army(s,'viii').region,'t060');
+   assert.equal(region(s,'t060').owner,'caesar');
+   assert.ok(!fleet(s,f.id).order?.armyId);
+  }
  }
 });

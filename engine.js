@@ -797,15 +797,20 @@ function shortestStep(s,start,goal,owner,unit){
   // A fleet hired for a first friendly landing will dock with the army there.
   // Plan a later crossing with that same convoy, then recheck real availability
   // on arrival. Land travel leaves the convoy behind at its last harbor.
-  const queue=[[start,null,false]],seen=new Set([`${start}|0`]);
-  while(queue.length){const [id,first,convoyHere]=queue.shift();if(id===goal)return first;
+  // Keep cheaper arrivals at a junction even if they take more steps.
+  // Each crossing costs 8. Only the leg actually ordered is charged.
+  const funds=s.factions[owner]?.treasury??0;
+  const queue=[[start,null,false,0]],spent=new Map([[`${start}|0`,0]]);
+  while(queue.length){const [id,first,convoyHere,cost]=queue.shift();if(id===goal)return first;
     const here=region(s,id);
     for(const e of adjacent(id,s)){
       const r=region(s,e.to);if(!r||r.owner!==owner&&!isWar(s,owner,r.owner))continue;
-      if(e.sea&&s.grandMap&&!canEmbark(s,unit,here,r)&&!(convoyHere&&here?.owner===owner&&here.port&&r.port&&s.factions[owner]?.treasury>=8))continue;
+      const nextCost=cost+(e.sea&&s.grandMap?8:0);
+      if(e.sea&&s.grandMap&&nextCost>funds)continue;
+      if(e.sea&&s.grandMap&&!canEmbark(s,unit,here,r)&&!(convoyHere&&here?.owner===owner&&here.port&&r.port))continue;
       const convoyNext=!!(e.sea&&r.owner===owner),key=`${e.to}|${Number(convoyNext)}`;
-      if(seen.has(key))continue;
-      seen.add(key);queue.push([e.to,first||e.to,convoyNext]);
+      if((spent.get(key)??Infinity)<=nextCost)continue;
+      spent.set(key,nextCost);queue.push([e.to,first||e.to,convoyNext,nextCost]);
     }}
   return null;
 }

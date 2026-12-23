@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[AI transport fares](docs/relay-fares.md).** The army planner checks all crossing fares before sailing. VIII can reach Emporiae in a controlled redeployment and reacts to naval reports. The ordinary observer cohort still has no Caesarian embarkations and seed 402 still reaches zero stability.
+
 - **[Civil War passage links](TECH_SOURCE_AUDIT.md).** Seven research cards and the naval training building now link to eleven additional readings. The Legacy library includes supplementary references. Eight browser scenarios checked 84 cards and 33 buildings across both interfaces, languages and screen sizes. This checks the rendered citations. External availability and historical review of other works are separate checks.
 
 - **[Local control color and river labels](docs/atlas-local-color.md).** Soft faction tints persist under the close ocean mask. The Ariminum approach now shows both modern rivers earlier. The Italian contour key can coexist with historical coastal features. Historical geography and visual review elsewhere remain open.
