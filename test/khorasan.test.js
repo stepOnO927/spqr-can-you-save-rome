@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,region,forecastEconomy,upgradeSave,startExpedition,tick} from '../engine.js?v=world-main-merge-1';
 import {templatesFor,reorganizationQuote} from '../legion-designer.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {localContactQuote,offerLocalContact,localEntity} from '../local-polities.js?v=world-main-merge-1';
+import {generatedLocalPolities} from '../local-generation.js';
 import {planRoutes} from '../route-planner.js';
 import {marchEdge} from '../march-geography.js';
 import {marketCarrierLegOpen,marketCarrierRoute,marketCarrierRouteOpen} from '../trade-markets.js?v=world-main-merge-1';
@@ -92,4 +95,47 @@ test('pre-expansion caravan manifests and new orders encounter the same actual c
  assert.equal(marketCarrierRouteOpen(s,journey,'parthia'),false);
  const detour=marketCarrierRoute(s,'media','merv','parthia');
  assert.ok(!detour||!detour.path.includes('aria'));
+});
+
+test('the sparse frontier can remain empty or draw one polity that stays put as difficulty rises',()=>{
+ const ids=new Set(newGame().regions.map(r=>r.id)),locations=new Set();
+ for(let seed=1;seed<=128;seed++){
+  let previous;
+  for(const difficulty of ['travel','beginner','standard','hard','expert']){
+   const found=generatedLocalPolities(seed,difficulty,ids).filter(p=>east.includes(p.theater));
+   assert.ok(found.length<=1);
+   const [p]=found;
+   if(previous){
+    assert.equal(p?.id,previous.id);
+    assert.equal(p.type,previous.type);
+    for(const key of ['population','militia','treasury','food','strategy'])assert.ok(p[key]>=previous[key],key);
+   }
+   if(difficulty==='expert')locations.add(p?.theater??'empty');
+   previous=p;
+  }
+ }
+ assert.deepEqual(locations,new Set([...east,'empty']));
+});
+
+test('a seeded oasis community can negotiate trade across a save without turning into a province',()=>{
+ let s=configureStartingDifficulty(newGame('parthia'),'expert',false,{localSeed:3});
+ const id='generated:merv',community=()=>localEntity(s,id);
+ assert.equal(community().theater,'merv');
+ assert.equal(community().type,'tribe');
+ const name=community().name,treasury=s.factions.parthia.treasury;
+ assert.equal(localContactQuote(s,id,'caesar','trade').reason,'no_contact');
+ const quote=localContactQuote(s,id,'parthia','trade');
+ assert.equal(quote.months,2);
+ assert.ok(offerLocalContact(s,id,'parthia','trade').ok);
+ assert.equal(s.factions.parthia.treasury,treasury-quote.cost);
+ tick(s);
+ assert.ok(!community().lastOutcome);
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ tick(s);
+ assert.deepEqual(community().name,name);
+ assert.equal(community().lastOutcome.proposal,'trade');
+ assert.equal(community().lastOutcome.accepted,true);
+ assert.equal(community().legalSovereign,id);
+ assert.equal(region(s,'merv').owner,'parthia');
+ assert.deepEqual(inspectState(s),[]);
 });

@@ -48,7 +48,9 @@ test('sourced regional anchors remain optional fictional powers across seeds and
   syria:['Samosata','iranicaonline.org'],
   italiaN:['Ariminum','Civil_Wars/1A'],
   media:['Ecbatana','iranicaonline.org/articles/ecbatana'],
-  parthia:['Hecatompylos','iranicaonline.org/articles/achaemenid-satrapies']
+  hecatompylos:['Hecatompylos','iranicaonline.org/articles/achaemenid-satrapies'],
+  aria:['Hari Rud','iranicaonline.org/articles/herat-i'],
+  merv:['Murghab','whc.unesco.org/en/list/886']
  },theaters=new Set(LOCAL_GENERATION_SITES.map(site=>site.theater));
  const selected={},absent={};
  for(let seed=1;seed<=512;seed++){

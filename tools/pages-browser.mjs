@@ -122,7 +122,15 @@ try{
   await han.close();
 
   const migrated=await open(other+'/');
-  await migrated.locator('#save-transfer-open').click();
+  // The receiving origin has a cold font and title cache. Wait for the
+  // final setup toolbar and its text layout before the real pointer click.
+  const transfer=migrated.locator('.setup-panel.capitol .setup-saves #save-transfer-open');
+  await transfer.waitFor({state:'visible'});
+  await migrated.evaluate(async()=>{
+    await document.fonts.ready;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  await transfer.click();
   const receiver=migrated.locator('#save-transfer-dialog[open]');
   await receiver.waitFor({state:'visible'});
   const importedStatus=receiver.locator('#save-transfer-status');

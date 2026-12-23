@@ -115,9 +115,15 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
   geographicContext:['West of attested Ariminum, which Caesar entered at the start of the civil war. This generated strongman and his force are fictional; the point is not Ariminum or an Italian frontier.','位于史实中的阿里米努姆以西；凯撒在内战初期进入该城。本局生成的军阀与兵力均为架空模拟；此点不是阿里米努姆，也不是意大利边界。'],
   contextSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html'},
  {theater:'egypt',type:'strongman',coordinates:[30.6,29.8],scale:1},
- {theater:'parthia',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[53.4,34.6],scale:.85,
+ {theater:'hecatompylos',drawGroup:'parthia',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[53.4,34.6],scale:.85,
   geographicContext:['In the broad Parthian region of attested Hecatompylos, whose exact location is uncertain. This generated strongman or tribe is fictional and does not represent an Arsacid court or a historical border.','位于史实中赫卡同皮洛斯所在的广域安息地区；该城具体位置仍有争议。本局生成的豪强或部族均为架空模拟，不代表阿尔沙克王廷或史实边界。'],
   contextSource:'https://www.iranicaonline.org/articles/achaemenid-satrapies/'},
+ {theater:'aria',drawGroup:'parthia',type:'microstate',eligibleTypes:['microstate','tribe'],coordinates:[61.96,34.32],scale:.8,
+  geographicContext:['Near the Hari Rud valley west of Herat. The river and regional setting are historical. The settlement, government and its location are fictional.','位于赫拉特以西的哈里河谷附近。河流与区域有地理依据，聚落、政权和具体位置均为本局架空设定。'],
+  contextSource:'https://www.iranicaonline.org/articles/herat-i/'},
+ {theater:'merv',drawGroup:'parthia',type:'tribe',eligibleTypes:['tribe','microstate'],coordinates:[62.04,37.53],scale:.75,
+  geographicContext:['Near the Murghab oasis of ancient Merv. This fictional community is separate from the attested city. Its point implies no territorial border.','位于木鹿古城附近的穆尔加布河绿洲。本局架空社群与史实古城分开表示，该点不划定边界。'],
+  contextSource:'https://whc.unesco.org/en/list/886/'},
  {theater:'epirus',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[20.3,39.7],scale:.75}
 ]);
 
@@ -131,6 +137,10 @@ const STEMS=Object.freeze([
 // Fictional phonetic pools give each broad theater a local flavor without
 // asserting a historical settlement, language boundary or attested ruler.
 const REGIONAL_NAMES=Object.freeze({
+ iranian:Object.freeze([
+  ['Arshavan','阿尔沙凡'],['Barzun','巴尔尊'],['Dastava','达斯塔瓦'],['Farzun','法尔尊'],
+  ['Gurvan','古尔凡'],['Harivan','哈里凡'],['Kavrud','卡夫鲁德'],['Mehrak','梅赫拉克'],
+  ['Nivarak','尼瓦拉克'],['Ruzan','鲁赞'],['Tiravan','提拉凡'],['Vashkur','瓦什库尔']]),
  weiValley:Object.freeze([
   ['Weiliu','渭柳'],['Shangqu','上渠'],['Xingyuan','杏原'],['Qingmai','青麦'],
   ['Lutai','芦台'],['Sangwan','桑湾'],['Xiatian','下田'],['Zaopo','枣坡']]),
@@ -172,6 +182,7 @@ const REGIONAL_NAMES=Object.freeze({
   ['Nefaron','涅法隆'],['Pameret','帕梅雷特'],['Tameron','塔梅隆'],['Zekaron','泽卡隆']])
 });
 const REGION_GROUP=Object.freeze({
+ hecatompylos:'iranian',aria:'iranian',merv:'iranian',
  hanGuanzhong:'weiValley',hanHenan:'luoValley',hanShu:'shuPlain',
  hanHexi:'hexi',shanshanOasis:'tarim',
  narbo:'western',gaul:'western',cisalpine:'western',italiaN:'western',illyricum:'western',
@@ -182,6 +193,7 @@ const REGION_GROUP=Object.freeze({
  egypt:'nile',egyptUpper:'nile'
 });
 const LOCAL_RULER_CULTURES=Object.freeze({
+ iranian:['Iranian plateau and oasis communities (game reconstruction)','伊朗高原与绿洲社群（游戏复原）'],
  weiValley:['Wei valley (game reconstruction)','渭河谷地地方文化（游戏复原）'],
  luoValley:['Luo valley (game reconstruction)','洛水谷地地方文化（游戏复原）'],
  shuPlain:['Chengdu plain (game reconstruction)','成都平原地方文化（游戏复原）'],
@@ -199,6 +211,7 @@ export const localRulerCulture=theater=>LOCAL_RULER_CULTURES[REGION_GROUP[theate
 // or borders. Sparse theaters can still be drawn, but have fewer candidates.
 const DEFAULT_GENERATION_PROFILE=Object.freeze({political:1,village:1,nomad:1,wilderness:1,population:1,food:1,trade:1,city_state:1,microstate:1,tribe:1,strongman:1});
 const REGIONAL_GENERATION_BASE=Object.freeze({
+ iranian:{political:.65,village:.55,nomad:1.45,wilderness:1.35,food:.85,trade:1.05,tribe:.8},
  weiValley:{village:1.45,population:1.15,food:1.2,trade:1.15},
  luoValley:{village:1.55,population:1.2,food:1.15,trade:1.25},
  shuPlain:{village:1.35,population:1.1,food:1.35,trade:1.05},
@@ -212,6 +225,7 @@ const REGIONAL_GENERATION_BASE=Object.freeze({
  nile:{political:.8,village:1.25,nomad:.8,wilderness:1.2,population:1.15,food:1.3,trade:1.05,microstate:.7,strongman:1.2}
 });
 const THEATER_GENERATION_ADJUSTMENTS=Object.freeze({
+ aria:{food:1.15,trade:1.1},merv:{population:.85,food:.95,trade:1.2},
  cisalpine:{political:.7,village:1.3},italiaN:{political:.5,village:1.6,population:1.15,food:1.15,trade:1.2},
  gaul:{political:1.1,wilderness:1.45},illyricum:{village:.75,wilderness:1.5},
  sicilia:{political:1.6,village:1.35},bosporus:{political:.95,village:.7,trade:1.15},
@@ -238,6 +252,10 @@ const RULER_NAMES=Object.freeze([
  ['Velira','维莉拉'],['Xeron','泽隆'],['Ylena','伊蕾娜'],['Zareon','扎雷翁'],['Mirena','米蕾娜']
 ]);
 const REGIONAL_RULERS=Object.freeze({
+ iranian:Object.freeze([
+  ['Artavan','阿尔塔凡'],['Barzadar','巴尔扎达尔'],['Daryushak','达里尤沙克'],['Farnazad','法尔纳扎德'],
+  ['Guraz','古拉兹'],['Harivad','哈里瓦德'],['Kamvar','卡姆瓦尔'],['Mihrava','米赫拉瓦'],
+  ['Nivar','尼瓦尔'],['Rozman','罗兹曼'],['Tirdan','提尔丹'],['Vardavan','瓦尔达凡']]),
  weiValley:Object.freeze([['Dou Liang','窦良'],['Su Yu','苏羽'],['Wei Xin','卫信'],['Tian Zhi','田直'],['Gong An','龚安'],['Lu Sheng','陆生'],['Feng Qian','冯谦'],['Duan Jing','段敬']]),
  luoValley:Object.freeze([['Zheng Tong','郑通'],['Yin Ping','尹平'],['Zhang Yun','张允'],['Shen Yi','申益'],['Gao He','高和'],['Meng Xuan','孟宣'],['Fan Jian','樊简'],['Xu Du','徐度']]),
  shuPlain:Object.freeze([['Yan Mu','严牧'],['Ren Bo','任伯'],['Deng Xiu','邓修'],['Wen Chun','文淳'],['Luo Chang','罗昌'],['Yang Rong','杨荣'],['Fan Shou','范寿'],['Jiang Xin','姜信']]),
@@ -267,7 +285,7 @@ const integer=(rng,low,high)=>low+Math.floor(next(rng)*(high-low+1));
 const range=(rng,low,high)=>low+next(rng)*(high-low);
 const siteSeed=(seed,theater)=>[...theater].reduce((value,char)=>Math.imul(value^char.charCodeAt(0),16777619)>>>0,seed>>>0);
 const mixedSeed=(seed,salt)=>{let value=siteSeed(seed,salt);value=Math.imul(value^(value>>>16),0x7feb352d);value=Math.imul(value^(value>>>15),0x846ca68b);return (value^(value>>>16))>>>0};
-const weightedOrder=(seed,sites,weight)=>sites.map((site,index)=>({site,index,priority:-Math.log(Math.max((mixedSeed(seed,site.id||site.theater)+.5)/4294967296,Number.MIN_VALUE))/Math.max(.1,weight(site))})).sort((a,b)=>a.priority-b.priority||a.index-b.index).map(entry=>entry.site);
+const weightedOrder=(seed,sites,weight)=>sites.map((site,index)=>({site,index,priority:-Math.log(Math.max((mixedSeed(seed,site.drawGroup||site.id||site.theater)+.5)/4294967296,Number.MIN_VALUE))/Math.max(.1,weight(site))})).sort((a,b)=>a.priority-b.priority||a.index-b.index).map(entry=>entry.site);
 function generatedType(site,seed){
  const types=site.eligibleTypes||[site.type];
  if(types.length===1)return site.type;
@@ -318,9 +336,24 @@ function civicCouncil(seed,key){
  return {merchants,guards:100-merchants};
 }
 
+// The old Parthian draw represented one sparse frontier, not three guaranteed
+// settlements. Choose one available location before ranking that draw. Both
+// lotteries use stable keys so changing difficulty cannot move a polity.
+function openingSites(seed,difficulty,available){
+ const sites=LOCAL_GENERATION_SITES.filter(site=>available.has(site.theater)&&
+  (!site.minDifficulty||Object.keys(LOCAL_GENERATION_BANDS).indexOf(difficulty)>=Object.keys(LOCAL_GENERATION_BANDS).indexOf(site.minDifficulty)));
+ const choices=new Map();
+ for(const site of sites)if(site.drawGroup){
+  if(!choices.has(site.drawGroup))choices.set(site.drawGroup,[]);
+  choices.get(site.drawGroup).push(site);
+ }
+ const selected=new Set();
+ for(const [group,candidates] of choices)selected.add(candidates[mixedSeed(seed,group+':location')%candidates.length]);
+ return sites.filter(site=>!site.drawGroup||selected.has(site)).map(site=>({...site,type:generatedType(site,seed)}));
+}
 export function generatedLocalPolities(seed,difficulty,availableTheaters,startYear=-49){
  const band=LOCAL_GENERATION_BANDS[difficulty]||LOCAL_GENERATION_BANDS.standard;
- const rng={value:seed>>>0},sites=weightedOrder(seed,LOCAL_GENERATION_SITES.filter(site=>availableTheaters.has(site.theater)&&(!site.minDifficulty||Object.keys(LOCAL_GENERATION_BANDS).indexOf(difficulty)>=Object.keys(LOCAL_GENERATION_BANDS).indexOf(site.minDifficulty))).map(site=>({...site,type:generatedType(site,seed)})),site=>regionProfile(site.theater).political*(site.weight??1));
+ const rng={value:seed>>>0},sites=weightedOrder(seed,openingSites(seed,difficulty,availableTheaters),site=>regionProfile(site.theater).political*(site.weight??1));
  const count=Math.min(sites.length,integer({value:mixedSeed(seed,'polity-count')},...band.count)),used=new Set(),usedRulers=new Set();
  const result=[];
  // Keep one playable civic start available; every remaining slot is drawn
