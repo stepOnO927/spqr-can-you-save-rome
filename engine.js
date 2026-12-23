@@ -1,4 +1,4 @@
-import {campaignMonthsBetween,intelligenceAge,observationIndex} from './campaign-calendar.js';
+import {campaignMonthIndex,campaignMonthsBetween,intelligenceAge,observationIndex} from './campaign-calendar.js';
 import {fundCivicRelief,emergencyReleasePlan,emergencyRelease} from './civic-relief.js';
 import {moraleAfterLoss,DESERTION_MONTH,DESERTION_PERCENT} from './morale.js';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=20261213';
@@ -247,6 +247,7 @@ export function releaseLevies(s,armyId,owner=s.player){
 export function setTax(s,owner,level){
   if(!['low','normal','high'].includes(level)||!s.factions[owner])return false;
   delete s.factions[owner].aiPeaceRelief;
+  delete s.factions[owner].aiWarTax;
   s.factions[owner].tax=level;
   log(s,`${FACTIONS[owner].short[0]} set ${level} taxation.`,`${FACTIONS[owner].short[1]}实行${{low:'低',normal:'标准',high:'高'}[level]}税率。`);
   return true;
@@ -1049,10 +1050,39 @@ function reviewPeaceTaxes(s,owner){
   f.aiPeaceRelief=true;
  }
 }
+// A court that already called on its towns can cover a payroll crisis
+// for one quarter. High taxation uses the ordinary civic and loyalty costs.
+function reviewWarTaxes(s,owner,owned){
+ if(!s.grandMap||owner===s.player||owner==='rebels')return;
+ const f=s.factions[owner],active=f.aiWarTax===true;
+ if(active&&f.tax!=='high'){delete f.aiWarTax;return}
+ const now=campaignMonthIndex(s.year,s.month),last=s.aiWarTaxDates?.[owner];
+ if(!active){
+  // Contributions use the original save's year*12+month clock.
+  const sinceCall=s.year*12+s.month-s.lastWarContribution?.[owner];
+  if(f.tax!=='normal'||f.treasury>0||!Number.isFinite(sinceCall)||sinceCall<0||sinceCall>=12||
+     Number.isFinite(last)&&now-last<12)return;
+ }
+ const rateBudget=tax=>nationalBudget({...s,factions:{...s.factions,[owner]:{...f,tax}}},owner);
+ const normal=rateBudget('normal');
+ const supported=s.wars.some(w=>w.includes(owner)&&!w.includes('rebels'))&&
+   f.stability>=45&&f.food>=12&&f.treasury<24&&normal.projectedNet<0&&
+   owned.every(r=>r.loyalty>=30&&(r.civicSatisfaction??r.loyalty)>=30)&&
+   owned.filter(r=>r.loyalty>=55&&(r.civicSatisfaction??r.loyalty)>=50).length>=owned.length*.75;
+ if(active){
+  if(!supported||!Number.isFinite(last)||now-last>=3||now<last){
+   f.tax='normal';delete f.aiWarTax;
+  }
+ }else if(supported&&rateBudget('high').projectedNet>normal.projectedNet){
+  f.tax='high';f.aiWarTax=true;
+  (s.aiWarTaxDates??={})[owner]=now;
+ }
+}
 export function aiTurn(s,owner){
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);
   if(!owned.length)return;
   reviewPeaceTaxes(s,owner);
+  reviewWarTaxes(s,owner,owned);
   // Hold each alerted position once. Budget checks run again after each
   // response so a second alarm cannot spend the first garrison's resources.
   const alerted=new Set((s.militaryAlerts||[]).filter(a=>a.owner===owner&&

@@ -1,0 +1,34 @@
+import {newGrandGame,tick,upgradeSave,nationalBudget} from '../engine.js';
+const months=Number(process.argv[2]||24);
+const seeds=[503,2027,29,211,49049,8191,12345,83,7321,9191,101,17,402,914,4109];
+const seedFilter=Number(process.argv[3]);
+if(!Number.isInteger(months)||months<1||months>360||process.argv[3]&&!seeds.includes(seedFilter))throw Error('Use months 1-360 and optionally a cohort seed');
+for(const seed of seeds){
+ if(seedFilter&&seed!==seedFilter)continue;
+ let s=newGrandGame('parthia');s.seed=seed;
+ const stats={};
+ for(const owner of ['senate','caesar'])stats[owner]={minCash:Infinity,minStability:Infinity,warTaxMonths:0,lowCash:0,debt:0,doubleOrders:0,unfunded:0,embarked:0};
+ let n=0;
+ const long=process.argv.includes('--long');
+ while(n<months&&(long||!s.civilWarOutcome)){
+  tick(s);n++;
+  if(n%6===0)s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  for(const [owner,row] of Object.entries(stats)){
+   const units=s.armies.filter(a=>a.owner===owner);
+   const cash=s.factions[owner].treasury;
+   const orders=units.filter(a=>a.reconPending?.kind==='reinforce').length;
+   row.minCash=Math.min(row.minCash,cash);
+   row.minStability=Math.min(row.minStability,s.factions[owner].stability);
+   row.warTaxMonths+=Number(s.factions[owner].aiWarTax===true);
+   row.lowCash+=Number(cash<24);
+   row.debt+=Number(cash<0);
+   row.doubleOrders+=Number(orders>=2);
+   row.embarked+=Number(units.some(a=>a.move?.sea));
+   if(orders){
+    const forecast={...s,armies:[...s.armies,{owner,men:3000*orders}]};
+    row.unfunded+=Number(cash+6*nationalBudget(forecast,owner).projectedNet<0);
+   }
+  }
+ }
+ console.log(JSON.stringify({seed,n,result:s.civilWarOutcome?.winner||'open',...stats}));
+}
