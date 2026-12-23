@@ -1231,6 +1231,14 @@ export function aiTurn(s,owner){
     }
     return false;
   };
+  // Upkeep is paid before docking, even in the destination sea zone.
+  // Count each already paid reinforcement once when forecasting pay.
+  const canPayUntilDocking=months=>{
+    if(!months)return true;
+    const pending=s.armies.filter(a=>a.owner===owner&&a.reconPending?.kind==='reinforce').length;
+    const forecast=nationalBudget({...s,armies:[...s.armies,{owner,men:3000*(pending+1)}]},owner);
+    return f.treasury-24+months*forecast.projectedNet>=0;
+  };
   const raiseAt=regionId=>{
     if(reliefTargets.has(regionId))return false;
     if(s.armies.some(a=>a.owner===owner&&a.region===regionId&&a.reconPending?.kind==='reinforce'))return false;
@@ -1241,11 +1249,7 @@ export function aiTurn(s,owner){
       // Reserve payroll through docking on multi-month returns. A squadron
       // already in port waters leaves the immediate relief decision alone.
       const months=fleetReturnMonths(s,owner);
-      if(months>1){
-        const pending=s.armies.filter(a=>a.owner===owner&&a.reconPending?.kind==='reinforce').length;
-        const forecast=nationalBudget({...s,armies:[...s.armies,{owner,men:3000*(pending+1)}]},owner);
-        if(f.treasury-24+months*forecast.projectedNet<0)return false;
-      }
+      if(months>1&&!canPayUntilDocking(months))return false;
     }
     if(front&&raiseAcrossWater(region(s,regionId),front))return true;
     return front&&requestReinforcements(s,front.id,owner).ok||recruitHere(regionId);
@@ -1322,7 +1326,8 @@ export function aiTurn(s,owner){
     if(exposedWin)raiseAt(exposedWin.region);
     else{
       const siegeWin=s.armies.find(a=>a.owner===owner&&a.lastSiegeCapture?.year===s.year&&a.lastSiegeCapture.month===s.month&&a.lastSiegeCapture.regionId===a.region&&region(s,a.region)?.owner===owner&&region(s,a.region)?.terrain==='urban');
-      if(siegeWin){
+      // A new urban garrison can wait for a fleet's final pay period.
+      if(siegeWin&&canPayUntilDocking(fleetReturnMonths(s,owner))){
         const garrison=s.armies.some(a=>a!==siegeWin&&a.owner===owner&&a.region===siegeWin.region&&a.men>0);
         if(siegeWin.men>=6000&&!garrison)recruitHere(siegeWin.region,true);
         else raiseAt(siegeWin.region);
