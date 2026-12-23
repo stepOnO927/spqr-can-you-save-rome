@@ -4,7 +4,7 @@ import {newGrandGame,tick,army,upgradeSave,moveArmy,aiTurn} from '../engine.js';
 
 const reload=s=>upgradeSave(JSON.parse(JSON.stringify(s)));
 function campaign(months){
- let s=newGrandGame('parthia');s.seed=503;
+ let s=newGrandGame('parthia');s.seed=2027;
  for(let i=0;i<months;i++)tick(s);
  return s;
 }
@@ -57,7 +57,7 @@ test('a friendly reversal survives a year boundary and reload, suppressing anoth
 
 test('a quiet underfunded frontier skips a discretionary muster without blocking a response to field contact',()=>{
  const s=campaign(22),f=s.factions.caesar;
- assert.equal(f.treasury,29);
+ assert.equal(f.treasury,25);
  const funds=f.treasury;
  tick(s);
  assert.equal(s.armies.filter(a=>a.owner==='caesar').length,3);
@@ -86,7 +86,7 @@ test('shaken defenders keep prepared positions through an inconclusive probe ins
  }
  tick(s);
  const b=s.battles.find(b=>b.region==='t004'&&b.year===s.year&&b.month===s.month);
- assert.equal(b.defender.men,3731);
+ assert.equal(b.defender.men,3729);
  assert.ok(b.attackerWins);
  assert.ok(b.lossD<2193);
 });

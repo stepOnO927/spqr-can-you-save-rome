@@ -1104,7 +1104,7 @@ export function aiTurn(s,owner){
   const newlyRecruited=new Set(),recruitHere=(regionId,garrison=false)=>{if(garrison&&f.food+6*(nationalBudget(s,owner).foodNet-3)<12)return false;const before=s.armies.length;if(!recruit(s,regionId,owner))return false;const unit=s.armies[before];newlyRecruited.add(unit.id);if(garrison)unit.aiGarrisonRegion=regionId;return true};
   // Spare a recently occupied port the loyalty cost of another levy.
   // Eligibility is checked again at embarkation, after a naval phase.
-  const reliefTargets=new Set(),coastalStandby=new Set();
+  const reliefTargets=new Set(),standby=new Set();
   const exposedPort=id=>adjacent(id,s).some(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner));
   if(s.grandMap&&owner!==s.player&&s.naval)for(const a of s.armies){
     if(a.owner!==owner)continue;
@@ -1120,7 +1120,7 @@ export function aiTurn(s,owner){
     if(!plan)continue;
     delete a.aiCoastalRelief;
     // A failed pickup must not become an immediate assault on a lost port.
-    coastalStandby.add(a.id);
+    standby.add(a.id);
     const target=region(s,plan.to),origin=region(s,a.region);
     if(!target?.port||target.owner!==owner||!origin?.port||origin.owner!==owner||
        a.region!==plan.from||intelligenceAge(s,plan)!==1||!exposedPort(target.id)||
@@ -1152,7 +1152,7 @@ export function aiTurn(s,owner){
       if(squadron.port!==origin.id)orderFleet(s,owner,squadron.id,'return',origin.id);
       reliefTargets.add(target.id);
       orderHold(front);
-      coastalStandby.add(front.id);
+      standby.add(front.id);
       return true;
     }
     return false;
@@ -1576,13 +1576,25 @@ export function aiTurn(s,owner){
   if(strategicCity?.owner===owner&&isWar(s,owner,owner==='caesar'?'senate':'caesar')){
     const defenders=s.armies.filter(a=>a.owner===owner&&a.region===strategicCity.id&&a.men>0&&!a.move);
     if(defenders.length===1&&defenders[0].men>=3000&&defenders[0].aiGarrisonRegion!==strategicCity.id){
-      if(!recruitHere(strategicCity.id,true)){
+      const due=s.armies.filter(a=>a.owner===owner&&a.reconPending?.kind==='reinforce').length;
+      const supportBudget=nationalBudget({...s,armies:[...s.armies,{owner,men:3000*(1+due)}]},owner);
+      const funded=f.treasury>=24+6*Math.max(0,-supportBudget.projectedNet)&&
+        f.food>=18+6*Math.max(0,-supportBudget.foodNet);
+      if(!funded||!recruitHere(strategicCity.id,true)){
         const relief=s.armies.filter(a=>a.owner===owner&&a.id!==defenders[0].id&&!consolidating(a)&&a.men>=1500&&!a.move&&!a.siege&&!a.reconPending&&!newlyRecruited.has(a.id)&&!a.aiGarrisonRegion).map(a=>({unit:a,route:grandRoute(s,a,strategicCity.id,isWar)})).filter(x=>x.route?.months<=3&&x.route.path.every(step=>!step.sea&&region(s,step.id)?.owner===owner)).sort((a,b)=>a.route.months-b.route.months||b.unit.men-a.unit.men)[0];
         if(relief&&moveArmy(s,relief.unit.id,strategicCity.id).ok)relief.unit.aiGarrisonRegion=strategicCity.id;
       }
     }
+    // A relief column still marching cannot defend the city this turn.
+    // Stay while the treasury and grain recover enough to post a garrison.
+    if(defenders.length===1&&defenders[0].men>=3000&&armySupply(s,defenders[0])>=.6&&
+       f.food>=12&&adjacent(strategicCity.id,s).some(e=>!e.sea&&region(s,e.to)?.owner===(owner==='caesar'?'senate':'caesar'))&&
+       !s.armies.some(a=>a!==defenders[0]&&a.owner===owner&&a.region===strategicCity.id&&!a.move&&a.men>0)){
+      orderHold(defenders[0]);
+      standby.add(defenders[0].id);
+    }
   }
-  const available=s.armies.filter(a=>a.owner===owner&&!newlyRecruited.has(a.id)&&!coastalStandby.has(a.id)&&!a.move&&!a.siege&&!a.reconPending&&a.men>0&&!alerted.has(a.region)).sort((a,b)=>b.men-a.men);
+  const available=s.armies.filter(a=>a.owner===owner&&!newlyRecruited.has(a.id)&&!standby.has(a.id)&&!a.move&&!a.siege&&!a.reconPending&&a.men>0&&!alerted.has(a.region)).sort((a,b)=>b.men-a.men);
   // After losing a defended position, shattered formations can secure their
   // retreat together. Use their own contact reports, never current enemy orders.
   const regroup=new Set();
@@ -1618,7 +1630,28 @@ export function aiTurn(s,owner){
       delete a.aiRally;
     }
     if(consolidating(a)){
-      orderHold(a);continue;
+      orderHold(a);
+      // Hold a contested port on the road to Rome through the next land
+      // phase. Only use friendly logistics, public control and past contact.
+      const port=region(s,a.region);
+      if(port?.port&&a.men<8000&&romanApproach(s,a)&&
+         adjacent(port.id,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner)).length>=2&&
+         !s.armies.some(b=>b!==a&&b.owner===owner&&b.men>0&&(b.move?b.move.to===port.id:b.region===port.id))&&
+         f.manpower>=6000&&port.loyalty>=35){
+        // Price every incoming levy before dispatching another. Require six
+        // months of cover, then scale willingness up to a full year's cover.
+        const pending=s.armies.filter(b=>b.owner===owner&&b.reconPending?.kind==='reinforce').length;
+        const forecast=nationalBudget({...s,armies:[...s.armies,{owner,men:3000*(1+pending)}]},owner);
+        const cash=f.treasury-24-24,grain=f.food-6-12;
+        const cover=Math.min(forecast.projectedNet<0?cash/-forecast.projectedNet:Infinity,
+                             forecast.foodNet<0?grain/-forecast.foodNet:Infinity);
+        // Draw from a separate decision stream so weighing an order cannot
+        // change the next combat roll. Mix in the date for repeated decisions.
+        const roll=(Math.imul(s.seed^campaignMonthIndex(s.year,s.month),0x9e3779b1)>>>0)/4294967296;
+        if(cash>=0&&grain>=0&&cover>=6&&(cover>=12||roll<(cover-6)/6))
+          requestReinforcements(s,a.id,owner);
+      }
+      continue;
     }
     if(s.grandMap&&a.aiGarrisonRegion===a.region&&region(s,a.region)?.owner===owner&&s.wars.some(w=>w.includes(owner))&&armySupply(s,a)>=.45){
       orderHold(a);continue;

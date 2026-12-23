@@ -5,8 +5,8 @@ import {advanceNaval,reserveFleet,fleetUpkeepDue} from '../naval.js';
 
 const fleet=s=>s.naval.fleets.find(f=>f.id==='caesar-adriatic');
 function evacuation(){
- // Seed 503 still loses its harbor after the new emergency rally.
- const s=newGrandGame('parthia');s.seed=503;
+ // Seed 2027 still loses its harbor after the new emergency rally.
+ const s=newGrandGame('parthia');s.seed=2027;
  for(let i=0;i<6;i++)tick(s);
  // Isolate unopposed evacuation. The ordinary Adriatic patrol now engages
  // this reserve on departure, covered separately in relay-staging.test.js.

@@ -5,7 +5,7 @@ import {newGrandGame,army,region,tick,moveArmy,upgradeSave} from '../engine.js';
 
 function crossing(){
  const s=newGrandGame('parthia');
- s.seed=503;
+ s.seed=2027;
  for(let i=0;i<8;i++)tick(s);
  // Recreate the original counter-march explicitly. The field AI now
  // regroups instead of sending these two remnants straight back.

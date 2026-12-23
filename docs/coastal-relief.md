@@ -1,5 +1,7 @@
 # Coastal relief and postwar payroll
 
+> The results below describe the builds before the Italian campaign update. The current [Italian bridgehead comparison](italian-bridgehead.md) explains why the old seed 4109 voyage now uses a controlled month-3 manpower restriction in the browser check.
+
 ## Orders
 
 A Roman AI can now raise a levy across the water when a friendly frontier port has loyalty below 40 and a defender strong enough to hold while it waits. The recruiting harbor must have at least 60 loyalty, a direct sea connection and no hostile land front. A land neighbor is excluded. The court needs positive cash and food margins, funds for recruitment and passage, and another levy in reserve.

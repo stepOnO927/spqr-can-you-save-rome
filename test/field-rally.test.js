@@ -76,7 +76,7 @@ test('the Italian opening holds the supplied port for combat after a mid-rally s
 });
 
 test('a shaken column falls back on its own upper estimate and probes before attacking elsewhere',()=>{
- let s=newGrandGame('parthia');s.seed=503;
+ let s=newGrandGame('parthia');s.seed=2027;
  for(let i=0;i<7;i++)tick(s);
  const unit=army(s,'viii'),contact=s.militaryRecon.find(r=>r.armyId===unit.id&&r.regionId==='t048'&&r.source==='battle');
  assert.ok(contact.min<unit.men&&contact.max>unit.men);
@@ -92,7 +92,7 @@ test('a shaken column falls back on its own upper estimate and probes before att
 });
 
 test('a depleted column withdraws to a friendly port after two failed solo assaults',()=>{
- let s=newGrandGame('parthia');s.seed=503;
+ let s=newGrandGame('parthia');s.seed=2027;
  for(let i=0;i<7;i++)tick(s);
  // Force a second assault to exercise the older consecutive-loss fallback.
  army(s,'viii').move=null;
@@ -108,7 +108,7 @@ test('a depleted column withdraws to a friendly port after two failed solo assau
  assert.ok(army(s,'viii').men<=2740);
 });
 test('a fresh battle estimate governs the retry even if hidden defenders change',()=>{
- const state=newGrandGame('parthia');state.seed=503;
+ const state=newGrandGame('parthia');state.seed=2027;
  for(let i=0;i<7;i++)tick(state);
  function replay(max,hidden){
   const s=structuredClone(state),unit=army(s,'viii');

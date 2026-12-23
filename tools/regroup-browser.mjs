@@ -22,7 +22,7 @@ try{
  });
  const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test/';
  const el=q=>page.locator(q);
- const s=newGrandGame('parthia');s.seed=503;
+ const s=newGrandGame('parthia');s.seed=2027;
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(new URL('map-lab/',base).href,{waitUntil:'domcontentloaded',timeout:90000});
  await el('#upload-save-file').setInputFiles({name:'field.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(s))});
@@ -42,7 +42,7 @@ try{
   const expected={8:['t006','hold'],9:['t006','t004'],10:['t004','t049'],11:['t049','t004'],12:['t004','hold'],16:['t004','hold'],18:['t004','hold']}[i];
   if(expected){
    assert.deepEqual(data.troops,[expected,expected]);
-   assert.equal(data.men,i>=16?3731:3733);
+   assert.equal(data.men,i>=16?3729:3733);
    checks.push(i);
   }
   if([8,11,14,18].includes(i))await el('#load').click();

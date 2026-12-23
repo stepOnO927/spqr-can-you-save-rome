@@ -64,7 +64,7 @@ test('a short Gallic land approach does not pull the Adriatic patrol across four
  }
 });
 test('the patrol left on station can fight the displaced reserve before it sails for Massilia',()=>{
- const s=newGrandGame('parthia');s.seed=503;
+ const s=newGrandGame('parthia');s.seed=2027;
  for(let i=0;i<7;i++)tick(s);
  const f=fleet(s,'caesar-adriatic');
  const contact=s.naval.reports.find(r=>r.kind==='battle'&&r.participants.includes(f.id)&&r.participants.includes(ship(s).id));

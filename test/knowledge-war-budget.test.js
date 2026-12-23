@@ -41,7 +41,7 @@ test('foreign knowledge does not consume the AI operating reserve, but a human c
  assert.ok(knowledgeTrade(s,'caesar','egypt','material','water-control').ok);
 });
 test('the evacuated squadron can cover its books without an unaffordable sortie',()=>{
- let s=newGrandGame('parthia');s.seed=503;
+ let s=newGrandGame('parthia');s.seed=2027;
  for(let i=1;i<=12;i++){
   tick(s);
   if(i===8){

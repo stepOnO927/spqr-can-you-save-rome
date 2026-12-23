@@ -1,8 +1,11 @@
 import {newGrandGame,tick,upgradeSave,nationalBudget} from '../engine.js';
 const months=Number(process.argv[2]||24);
-const seeds=[503,2027,29,211,49049,8191,12345,83,7321,9191,101,17,402,914,4109];
-const seedFilter=process.argv[3]==='--long'?undefined:Number(process.argv[3]);
-if(!Number.isInteger(months)||months<1||months>360||process.argv[3]&&process.argv[3]!=='--long'&&!seeds.includes(seedFilter))throw Error('Use months 1-360 and optionally a cohort seed');
+// Separate starts from the original regression set. Space initial states
+// across the unsigned 32-bit range and stop at settlement unless --long.
+const fresh=process.argv.includes('--fresh');
+const seeds=fresh?Array.from({length:15},(_,i)=>Math.floor((i+.5)*4294967296/15)):[503,2027,29,211,49049,8191,12345,83,7321,9191,101,17,402,914,4109];
+const seedFilter=['--long','--fresh'].includes(process.argv[3])?undefined:Number(process.argv[3]);
+if(!Number.isInteger(months)||months<1||months>360||process.argv[3]&&seedFilter!==undefined&&!seeds.includes(seedFilter))throw Error('Use months 1-360 and optionally a cohort seed, --long or --fresh');
 for(const seed of seeds){
  if(seedFilter&&seed!==seedFilter)continue;
  let s=newGrandGame('parthia');s.seed=seed;
