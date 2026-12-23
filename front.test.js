@@ -139,6 +139,8 @@ test('border council suspends a defection for real relief and stands down for a 
  for(const id of ['roma','picenum'])s.regions.push({id,owner:'senate'});
  s.battles=[{year:s.year,month:1,attacker:b,defender:a,attackerWins:true}];
  ledger(s);const step=()=>allegiance(s,()=>{throw Error('premature transfer')},()=>[{to:'italiaN'}],()=>{});
+ step();check(!s.front.pressure[town.id]&&!s.front.pressureOwner[town.id]);
+ s.battles.push({...s.battles[0],id:'second'});s.month++;
  step();check(s.front.pressure[town.id]===1);s.month++;s.battles=[];a.move={to:town.id,progress:.5};step();
  check(s.front.pressure[town.id]===1);a.move=null;s.month++;step();check(s.front.pressure[town.id]===2);
  a.region=town.id;s.month++;step();check(!s.front.pressure[town.id])

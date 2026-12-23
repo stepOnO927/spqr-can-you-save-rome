@@ -366,7 +366,7 @@ export function allegiance(s,transfer,adjacent,log){
   const controlled=core.filter(id=>site(s,id)?.owner===rival).length;
   const f=s.factions[owner];
   const mandate=controlled>=3&&site(s,'roma')?.owner===rival;
-  const fractured=mandate&&(defeats>=2||defeats>=1&&(f.stability<35||f.legitimacy<35));
+  const fractured=mandate&&defeats>=2;
   // Support does not recover overnight when the last defeat drops out of
   // the dispatch window. A relief column, improvement of legitimacy or a
   // reconquest breaks the pressure. Only bordering towns can change sides.
@@ -377,17 +377,17 @@ export function allegiance(s,transfer,adjacent,log){
   }
   for(const r of s.regions.filter(r=>r.owner===owner)){
    const garrison=s.armies.some(a=>a.owner===owner&&a.region===r.id&&a.men>0&&!a.move);
-   if(w.pressureOwner[r.id]!==owner){delete w.pressure[r.id];w.pressureOwner[r.id]=owner}
+   if(w.pressureOwner[r.id]!==owner){delete w.pressure[r.id];delete w.pressureOwner[r.id]}
    const relief=s.armies.some(a=>a.owner===owner&&a.men>0&&a.move?.to===r.id&&a.move.progress>0&&!a.move.paused&&!a.move.blocked);
    if(garrison||(!fractured&&!(continuePressure&&w.pressure[r.id]))||!adjacent(r.id).some(e=>site(s,e.to)?.owner===rival)){
-    delete w.pressure[r.id];continue;
+    delete w.pressure[r.id];delete w.pressureOwner[r.id];continue;
    }
    if(relief||s.armies.some(a=>a.siege?.region===r.id))continue;
-   w.pressure[r.id]=(w.pressure[r.id]||0)+1;
+   w.pressureOwner[r.id]=owner;w.pressure[r.id]=(w.pressure[r.id]||0)+1;
    r.loyalty=cap(r.loyalty-5);
    if(w.pressure[r.id]===1)log(s,r.name[0]+' asks for a garrison after repeated defeats.',r.name[1]+'因连败动摇，请派驻军稳定局势。');
    if(w.pressure[r.id]>=4&&r.loyalty<55&&transfer(s,r.id,rival,'peaceful').ok){
-    delete w.pressure[r.id];r.loyalty=55;
+    delete w.pressure[r.id];delete w.pressureOwner[r.id];r.loyalty=55;
     log(s,r.name[0]+' opened its gates.',r.name[1]+'守军无援，地方议会开城。');
    }
   }
