@@ -216,3 +216,8 @@ ledger(s);s.regions[0].id=a.region='roma';s.regions.push({id:'picenum',owner:a.o
  let kind='';check(fieldOrders(s,a,{posture:'rush'},[],()=>0,(_,id,key)=>{kind=key;return {ok:true}}));check(kind==='guard');
  s.armies.push({...a,id:'second',region:'picenum'});check(!localCommand(s,a))
 });
+
+test("On expert, a joint Roman operation can take command at mobilization",()=>{
+const a={owner:'caesar',id:'xiii',men:6000,region:'cisalpine',experience:4,morale:75,skill:3},b={...a,id:'pompey',region:'italiaN',owner:'senate'},f={treasury:80,manpower:2000,food:40,legitimacy:50},s={player:'caesar',armies:[a,b],year:-49,month:1,factions:{caesar:f,senate:{...f}},regions:[{id:a.region,owner:a.owner,food:4,loyalty:80},{id:b.region,owner:b.owner,food:4,loyalty:85}],wars:[['caesar','senate']]};function check(x){if(!x)throw Error('failed')}
+ledger(s);s.regions.push({id:'roma',owner:'senate'});s.armies.push({...b,id:'italy'});b.region='roma';check(localCommand(s,b));s.difficulty='expert';check(!localCommand(s,b))
+});

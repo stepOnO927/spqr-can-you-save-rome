@@ -8,7 +8,7 @@ const [group,slot,count]=process.argv.slice(2);
 if(group.startsWith('tune-')){
  const idx=+group.slice(5);
  if(!Number.isInteger(idx)||idx<0||idx>15)throw Error('calibration settings');
- Object.assign(balance,{shipping:idx&1?1.7:1.35,defence:idx&2?1.18:1.03,veteran:idx&4?1.86:1.58,screen:idx&8?1.32:1.12});
+ Object.assign(balance,{shipping:idx&1?1.5:1.35,defence:1.03,veteran:[1.9,1.96,2.02,2.08][idx>>1&3],screen:idx&8?1.16:1.12});
  console.log('RULES',group,JSON.stringify(balance));
 }
 function snapshot(s){
@@ -82,7 +82,7 @@ function run(i){
  r.winner??='open';r.mandate=s.front?.chamber?.ratified||null;r.votes=s.front?.chamber;r.recovered=s.front?.returned||0;
  return r;
 }
-if(process.env.TRACE){
+if(process.env.TRACE||group.startsWith('tune-')){
  const senate=newGame('senate');senate.seed=(Math.imul(7,2654435761)>>>0);
  for(let i=0;i<12;i++)tick(senate);
  senate.seed=1587;

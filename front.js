@@ -1,6 +1,6 @@
 // Shared rules are read by the engine and its UI forecast. The calibration
 // tool runs a fresh Node process for each setting with paired campaign seeds.
-export const balance={veteran:1.68,shipping:1.7,clemency:18,defence:1.09,rotation:3000,screen:1.18};
+export const balance={veteran:2,shipping:1.35,clemency:18,defence:1.03,rotation:3000,screen:1.12};
 const italy=new Set(['italiaN','picenum','roma','italiaS']);
 const overseas=new Set(['illyricum','epirus','achaia','africa','sicilia','anatolia','syria','hispaniaS','hispaniaN']);
 export function occupation(s,r){
@@ -299,7 +299,7 @@ export function strategy(s,owner,targets,owned){
 // while there is a separate reserve. Existing approved plans keep their units.
 export function localCommand(s,a){
  if(!s.front||!civil(s,'caesar','senate'))return false;
- if(a.owner==='senate'&&(!['hard','expert'].includes(s.difficulty)||time(s)-s.front.opened<2)&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
+ if(a.owner==='senate'&&!['hard','expert'].includes(s.difficulty)&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
   return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
  if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&a.men>=1800&&
    !s.armies.some(b=>b!==a&&b.owner===a.owner&&italy.has(b.region)&&b.men>=1800&&!b.move&&!b.siege))return true;
@@ -468,7 +468,7 @@ export function accounts(s,id,owned,commit=false){
  const distance=corps.reduce((n,a)=>n+Math.max(0,(s.front.routes[a.id]?.length||0)-2),0);
  const administration=owned.reduce((n,r)=>n+(r.administrativeStatus==='occupied'?1:r.loyalty<55?.75:.35),0);
  const fleets=owned.filter(r=>overseas.has(r.id)&&r.depot!==id).length;
- const shipping=owned.some(r=>italy.has(r.id)||r.id==='cisalpine')?Math.round(fleets*balance.shipping):0;
+ const shipping=fleets&&owned.some(r=>italy.has(r.id)||r.id==='cisalpine')?Math.max(2,Math.round(fleets*balance.shipping)):0;
  const local=owned.reduce((n,r)=>n+(r.loyalty>=65&&r.food>=4&&corps.some(a=>a.region===r.id&&!a.move)?1:0),0);
  // Pay part of wages in kind from the previous month's surplus. Keep
  // a 40-unit safety stock, with a hard ceiling of half of base payroll.
