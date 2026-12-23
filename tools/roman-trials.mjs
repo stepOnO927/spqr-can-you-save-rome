@@ -33,6 +33,20 @@ function run(i){
  const player=sides[i%2],seed=4904901+Math.floor(i/2)*113;
  const s=newGame(player);s.seed=seed;
  s.difficulty=group==='hard'?['hard','expert'][Math.floor(i/2)%2]:'standard';
+ // Trace the first paired expert opening without altering decisions or RNG.
+ if(group==='hard'&&(i===2||i===3)){
+  for(const side of sides){
+   const f=s.factions[side];
+   let gold=f.treasury;
+   Object.defineProperty(f,'treasury',{enumerable:true,configurable:true,get(){return gold},set(next){
+    if(s.year===-49&&s.month<=5&&next!==gold){
+     const caller=new Error().stack.split('\n')[2].trim().replace(/file:.*\//,'');
+     console.log('BUDGET',i,s.month,side,gold,next,caller);
+    }
+    gold=next;
+   }});
+  }
+ }
  if(group==='styles')s.doctrines={caesar:['rush','guard','raid','siege'][Math.floor(i/2)%4],senate:['guard','raid','siege','rush'][Math.floor(i/2)%4]};
  if(group==='reverse'){
   for(const a of s.armies.filter(a=>a.owner===player)){a.men=Math.floor(a.men*.32);a.morale=40}

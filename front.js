@@ -1013,7 +1013,12 @@ export function theatreOrders(s,owner,issue,blocked){
   return;
  }
  const column=regroupTarget(s,owner,blocked);
- if(column?.region==='narbo'&&fieldAction(s,column.id,'draft',owner))column.trainingMonth=time(s);
+ if(column?.region==='narbo'){
+  // Use the regular reinforcement order first. A full cohort costs less
+  // grain than the emergency draft. Keep the latter for scarce manpower.
+  if((f.manpower>=1000&&issue(s,column.id,'reinforce',null,owner).ok)||
+     fieldAction(s,column.id,'draft',owner))column.trainingMonth=time(s);
+ }
  const spear=corps.find(a=>a.id==='xiii');
  if(!available(spear))return;
  const rear=corps.find(a=>a.id==='viii');

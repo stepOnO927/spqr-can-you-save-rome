@@ -96,3 +96,16 @@ function checkMarket(sell){
  for(const r of s.regions)if(s.markets.regions[r.id].goods.grain.stock!==(r.id==='port'?3:0))throw Error('stock duplication');
 }
 test('only the best eligible market gets the ration lots',()=>checkMarket(bestConsignment));
+
+import {theatreOrders} from './front.js';
+function testCohort(orders){
+ const a={id:'viii',owner:'caesar',region:'narbo',men:3000,morale:70};
+ const s={player:'caesar',year:-49,month:4,front:{},wars:[['caesar','senate']],armies:[a],regions:[{id:'narbo',owner:'caesar'}],factions:{caesar:{treasury:40,food:50,manpower:1000}}};
+ let n=0;
+ const issue=(_,id,kind)=>{if(id!=='viii'||kind!=='reinforce')throw Error('wrong order');n++;return {ok:true}};
+ orders(s,'caesar',issue,()=>true);
+ if(n)throw Error('committed unit');
+ orders(s,'caesar',issue,()=>false);
+ if(n!==1||a.trainingMonth!==-584)throw Error('missing reinforcement');
+}
+test('the Narbo reserve requests a full cohort unless already committed',()=>testCohort(theatreOrders));
