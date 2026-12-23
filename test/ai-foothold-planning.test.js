@@ -23,7 +23,8 @@ test('expert AI funds a legal depot where its strained field army needs it', () 
 
   delete localEntity(state, 'massilia').access.caesar;
   assert.equal(footholdQuote(state, 'massilia', 'caesar').ok, false);
-  assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'narbo-martius');
+  assert.equal(footholdQuote(state, 'narbo-martius', 'caesar').ok, true);
+  assert.equal(chooseAiFoothold(state, 'caesar')?.id, 'narbo-martius', 'use the owned colony for the strained army after Massilia closes');
 
   gaul.morale = 30;
   narbo.morale = 90;
