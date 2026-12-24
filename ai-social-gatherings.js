@@ -8,7 +8,7 @@ import {visiblePersonName} from './person-knowledge.js?v=world-main-merge-1';
 import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 import {closeKin} from './social-kinship.js';
 import {personalGrievance,recordBrokenVisit,reconcileVisit} from './social-obligations.js';
-import {localGovernor} from './office-system.js?v=world-main-merge-1';
+import {localGovernor,officeOf} from './office-system.js?v=world-main-merge-1';
 import {dynasticSocialOccasion,weddingStillValid,funeralStillValid,militaryCeremonyAvailable,festivalInvitation,holdFestival} from './dynastic-social-occasions.js';
 
 const date=s=>s.year*12+s.month;
@@ -65,10 +65,68 @@ const present=(s,id,venue,faction)=>{
   !s.armies.some(army=>army.characterId===id&&army.move));
 };
 
+// Only newly resolved visits can order a return. Historical visits in an old
+// save must never recall a character who has since moved to another post.
+function validReturn(s,event){
+ const trip=event.returnTrip;
+ if(trip===undefined)return true;
+ if(!trip||!['held','missed'].includes(event.status)||event.noShow||event.travelCost<=0||
+    !['waiting','traveling','home','released'].includes(trip.status)||
+    !Number.isSafeInteger(trip.cost)||trip.cost<0||
+    !Number.isInteger(event.resolved?.year)||!Number.isInteger(event.resolved.month)||
+    event.resolved.month<1||event.resolved.month>12||date(event.resolved)<event.date)return false;
+ if(trip.status==='traveling'&&trip.cost===0)return false;
+ return trip.cost===0?trip.destination===undefined:s.regions.some(r=>r.id===trip.destination);
+}
+
+const activeReturn=event=>['waiting','traveling'].includes(event.returnTrip?.status);
+
+function returnVisitor(s,event){
+ const {actor,guestId,returnTrip:trip}=event,person=s.world.characters[guestId];
+ if(!person.alive||person.missing||person.faction!==actor||officeOf(s,actor,guestId)||
+    s.armies.some(army=>army.characterId===guestId)||
+    s.markets?.shipments?.some(row=>row.merchantId===guestId&&['traveling','blocked'].includes(row.status))){
+  trip.status='released';
+  return;
+ }
+ if(person.travel){
+  // An outbound guest may still be on the road when the occasion closes.
+  if(person.travel.purpose!=='diplomatic'||person.travel.destination!==(trip.destination||event.venue))trip.status='released';
+  return;
+ }
+ const homes=s.regions.filter(region=>region.owner===actor);
+ if(homes.some(region=>region.id===person.location)){
+  trip.status='home';
+  return;
+ }
+ trip.status='waiting';
+ if(person.health==='incapacitated'||!homes.length)return;
+ const options={actor,purpose:'diplomatic'};
+ // Fall back to the fastest affordable friendly theater after a conquest,
+ // border refusal or treasury shortfall. The usual travel engine checks
+ // reported control in planning and actual access at each arrival.
+ let best;
+ for(const region of homes){
+  const route=previewPersonTravel(s,guestId,region.id,options);
+  // The four coins kept back for contingencies at departure can fund
+  // repatriation. Requiring that reserve twice can strand a solvent court.
+  if(!route.ok)continue;
+  if(!best||route.months<best.months||route.months===best.months&&route.cost<best.cost)
+   best={destination:region.id,months:route.months,cost:route.cost};
+ }
+ if(!best)return;
+ const sent=startPersonTravel(s,guestId,best.destination,options);
+ if(!sent.ok)return;
+ trip.status='traveling';
+ trip.destination=best.destination;
+ trip.cost+=sent.cost;
+}
+
 export function initializeAiSocialGatherings(s){
  const events=s.world.aiSocialGatherings;
  if(events==null){s.world.aiSocialGatherings=[];return s.world.aiSocialGatherings}
  if(!Array.isArray(events)||events.length>2000||events.some(event=>!event||typeof event.id!=='string'||!event.id.startsWith('ai-gathering:')||event.id.length>180||
+  !validReturn(s,event)||
   event.actor===s.player||event.target===s.player||event.actor===event.target||
   !s.factions[event.actor]||!s.factions[event.target]||!s.world.characters[event.hostId]||!s.world.characters[event.guestId]||
   !s.regions.some(region=>region.id===event.venue)||!validName(event.hostName)||!validName(event.guestName)||
@@ -187,6 +245,21 @@ function settle(s,event){
  if(contact&&event.outcome.familyObligationDelta){contact.relationship.obligation=Math.min(100,(contact.relationship.obligation||0)+event.outcome.familyObligationDelta);contact.relationship.familyObligation=Math.min(100,(contact.relationship.familyObligation||0)+event.outcome.familyObligationDelta);contact.relationship.familiarity=Math.min(100,(contact.relationship.familiarity||0)+3)}
 }
 
+function committed(events,id){
+ return events.some(event=>event.status==='scheduled'&&(event.guestId===id||event.hostId===id)||
+  event.guestId===id&&activeReturn(event));
+}
+
+// The recipient checks its own venue and calendar. A foreign sender may
+// have paid a courier on stale intelligence and learns no new ownership.
+function canReceive(s,target,hostId,venue,when){
+ const court=s.factions[target];
+ if(!s.regions.some(r=>r.id===venue&&r.owner===target)||court.stability<30)return false;
+ const scheduled=s.world.aiSocialGatherings.filter(e=>e.status==='scheduled'&&e.target===target);
+ return court.treasury>=2*(scheduled.length+1)&&court.food>=scheduled.length+1&&
+  !scheduled.some(e=>e.hostId===hostId&&e.date===when);
+}
+
 function plan(s,events,actor){
  if(events.some(event=>event.actor===actor&&(event.sentYear===s.year||event.status==='scheduled')))return;
  const court=s.factions[actor];if(!court||court.stability<35)return;
@@ -200,9 +273,11 @@ function plan(s,events,actor){
   for(const venue of new Set(venues)){
    if(!s.regions.some(region=>region.id===venue))continue;
    for(const guestId of guests(s,actor)){
+   if(committed(events,guestId))continue;
     const guestName=name(s,guestId);if(!validName(guestName))continue;
     const route=previewPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
     if(!route.ok||court.treasury<route.cost+4)continue;
+    if(!canReceive(s,contact.target,contact.id,venue,date(s)+route.months+2))continue;
     const sent=startPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
     if(!sent.ok)continue;
     const eventDate=date(s)+sent.months+2,occasion=occasionFor(s,contact.target,venue,contact.id,eventDate);
@@ -234,6 +309,7 @@ function planOutreach(s,events,actor){
    const hostName=visiblePersonName(s,actor,hostId);if(!validName(hostName)||!s.world.characters[hostId])continue;
    for(const venue of s.regions.filter(region=>reportedControl(s,actor,region.id)?.owner===target).map(region=>region.id)){
     for(const guestId of guests(s,actor)){
+    if(committed(events,guestId))continue;
      const guestName=name(s,guestId),route=validName(guestName)&&previewPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
      if(!route?.ok||court.treasury<route.cost+6)continue;
      court.treasury-=2;
@@ -255,8 +331,14 @@ function resolveInvitation(s,event){
  const willing=!atWar(s,event.actor,event.target)&&knownRelation(s,event.target,event.actor)>=Math.min(20,Math.ceil(personalGrievance(s,event.hostId,event.guestId)/2))&&
   s.factions[event.target]?.stability>=30&&s.factions[event.target].treasury>=2&&s.factions[event.target].food>=1;
  if(!willing){event.status='declined';event.resolved={year:s.year,month:s.month};return}
+ if(committed(s.world.aiSocialGatherings,event.guestId)){
+  event.status='lapsed';event.resolved={year:s.year,month:s.month};return;
+ }
  const route=previewPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
  if(!route.ok||court.treasury<route.cost+4){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
+ if(!canReceive(s,event.target,event.hostId,venue,date(s)+route.months+2)){
+  event.status='declined';event.resolved={year:s.year,month:s.month};return;
+ }
  const sent=startPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
  if(!sent.ok){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
  const eventDate=date(s)+sent.months+2,occasion=occasionFor(s,event.target,venue,event.hostId,eventDate);
@@ -273,7 +355,14 @@ function resolveInvitation(s,event){
 export function advanceAiSocialGatherings(s){
  const events=initializeAiSocialGatherings(s);
  for(const event of events)if(event.status==='inviting'&&event.replyAt<=date(s))resolveInvitation(s,event);
- for(const event of events)if(event.status==='scheduled'&&event.date<=date(s))settle(s,event);
+ for(const event of events)if(activeReturn(event)&&date(event.resolved)<date(s))returnVisitor(s,event);
+ for(const event of events)if(event.status==='scheduled'&&event.date<=date(s)){
+  settle(s,event);
+  const guest=s.world.characters[event.guestId];
+  if(event.travelCost>0&&!event.noShow&&guest.alive&&!guest.missing&&guest.faction===event.actor&&
+     (guest.travel||!s.regions.some(r=>r.id===guest.location&&r.owner===event.actor)))
+   event.returnTrip={status:'waiting',cost:0};
+ }
  if(s.month!==8||Math.abs(s.year)%3!==0)return;
  for(const actor of Object.keys(s.factions).sort())if(actor!==s.player){plan(s,events,actor);planOutreach(s,events,actor)}
 }

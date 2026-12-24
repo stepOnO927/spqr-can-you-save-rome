@@ -224,6 +224,16 @@ Seventeen historical polygons include one reference-only Roman extent. Eleven th
 
 The Map Lab's `map-lab/territory-facts.js` explicitly calls an unmapped theater a game navigation anchor. A dated source or defensible period-specific reconstruction must precede a new *historical* outline. Illyricum in 49 BCE in particular cannot be given a precise provincial line merely to remove visual whitespace; the scholarly record describes its borders as not strictly defined at that date. See [Dzino, *Illyricum in Roman Politics, 229 BC–AD 68*](https://www.cambridge.org/core/books/abs/illyricum-in-roman-politics-229-bcad-68/construction-of-illyricum-caesar-in-illyricum-and-the-civil-wars-5944-bc/8C06B68D9FE789689625316A7B7A4E5B).
 
+## Court audiences and the journey home
+
+The receiving court checks actual venue control, available food and funds for its scheduled receptions and the named host's calendar. A stale report can cost the visiting court a courier. A refusal does not refresh the sender's control map. A host already booked for a reception cannot volunteer to be a visiting delegate in the meantime.
+
+A guest returning from a newly resolved AI visit uses the regular diplomatic travel rules. The court can spend its outbound emergency reserve. A refusal at a border consumes the original fare, and another attempt requires a fresh payment. A returning guest can head to another friendly theater after a conquest. Settled events in older saves carry no new orders.
+
+For a year, absent an open channel, the most recent witnessed meeting can add two percentage points to the reply chance, or a voluntary no-show can subtract two for the host alone. The two effects never stack. A visit cannot waive existing political, security or funding checks. Focused tests use controlled offers near the decision threshold. They do not estimate a population-wide change in alliance formation.
+
+Run the rule cases with `node --test test/ai-social-gatherings.test.js test/organization-social-influence.test.js`. The hosted browser exercise in `tools/ai-social-gatherings-smoke.mjs` follows the merchant visit from a Map Lab save through a mid-return reload. Browser and public deployment evidence belongs to the matching review commit.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** verify or add period-sourced local settlements, strongmen, tribal context and wilderness anchors across the Mediterranean, Iran, Central Asia and Han world. Keep random simulated polities separate from attested places and avoid invented precise borders.

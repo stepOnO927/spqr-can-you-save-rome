@@ -61,6 +61,12 @@ try{
  assert.equal(noShow.status,'missed');assert.equal(noShow.noShow,'guest');
  assert.equal(missed.world.personalRelations[[invitation.hostId,invitation.guestId].sort().join(':')].grievancesBy[invitation.hostId],8);
  assert.ok(missed.world.politicalMemories.some(row=>row.person===invitation.hostId&&row.subject===invitation.actor&&row.kind==='unmet_gathering_commitment'));
+ const responses=await page.evaluate(async({state,host,guest})=>{
+  const {organizationContactBias}=await import('/organization-social-influence.js');
+  return [organizationContactBias(state,host,guest),organizationContactBias(state,guest,host),
+   organizationContactBias(state,state.player,guest)];
+ },{state:missed,host:noShow.target,guest:noShow.actor});
+ assert.deepEqual(responses,[-2,0,0]);
  await page.locator('#social-network').click();
  assert.ok(!(await page.locator('#command-detail').innerText()).includes(invitation.hostName[0]),'an AI grievance is not public player intelligence');
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
@@ -87,6 +93,28 @@ try{
  const heldMerchant=merchantSave.world.aiSocialGatherings.find(row=>row.id===merchantEvent.id);
  assert.equal(heldMerchant.status,'held');assert.ok(heldMerchant.completedActivities.includes('trade_discussion'));
  assert.equal(heldMerchant.outcome.professionalDelta,2);
+ assert.equal(heldMerchant.returnTrip.status,'waiting');
+ await page.locator('#advance').click();await page.locator('#save').click();
+ const departing=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const returnOrder=departing.world.aiSocialGatherings.find(row=>row.id===merchantEvent.id).returnTrip;
+ assert.equal(returnOrder.status,'traveling');assert.ok(returnOrder.cost>0);
+ const traveler=departing.world.characters[merchantEvent.guestId];
+ assert.equal(traveler.location,merchantEvent.venue);
+ assert.equal(traveler.travel.destination,returnOrder.destination);
+ assert.equal(traveler.travel.purpose,'diplomatic');
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),departing);
+ await page.reload({waitUntil:'domcontentloaded'});
+ const duration=traveler.travel.legs.reduce((total,leg)=>total+leg.months,0);
+ assert.ok(duration>0&&duration<=12);
+ for(let i=0;i<duration;i++)await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const returned=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const record=returned.world.aiSocialGatherings.find(row=>row.id===merchantEvent.id);
+ assert.equal(record.returnTrip.status,'home');
+ assert.equal(record.returnTrip.cost,returnOrder.cost);
+ assert.equal(returned.world.characters[merchantEvent.guestId].location,returnOrder.destination);
+ assert.deepEqual(record.outcome,heldMerchant.outcome);
+ console.log('AI merchant guest returned through the atlas after a mid-journey reload.',duration,returnOrder.cost);
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{initializeOffices},{advanceAiSocialGatherings},{advancePersonalDiplomacy}]=await Promise.all([

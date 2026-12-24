@@ -294,6 +294,108 @@ test('the ordinary campaign month schedules AI social diplomacy',()=>{
  assert.equal(s.world.characters.cleopatra.location,'parthia');
 });
 
+function endVisit({miss=false}={}){
+ const {s,hostId}=fixture();
+ advanceAiSocialGatherings(s);
+ const event=s.world.aiSocialGatherings.find(row=>row.actor==='egypt');
+ if(miss)s.world.characters[hostId].location='syria';
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,miss?'missed':'held');
+ assert.deepEqual(event.returnTrip,{status:'waiting',cost:0});
+ return {s,event,person:s.world.characters[event.guestId]};
+}
+
+test('guests return on paid diplomatic legs after either an audience or an absent host, including across reload',()=>{
+ for(const miss of [false,true]){
+  const {s,event,person}=endVisit({miss});
+  const funds=s.factions.egypt.treasury,host=s.factions.parthia.treasury,player=s.factions.caesar.treasury;
+  advanceAiSocialGatherings(s);
+  assert.equal(person.travel,undefined);
+  next(s);
+  assert.equal(person.location,'parthia');
+  assert.equal(person.travel.purpose,'diplomatic');
+  assert.deepEqual(event.returnTrip,{status:'traveling',cost:3,destination:'egypt'});
+  assert.equal(s.factions.egypt.treasury,funds-3);
+  const copy=upgradeSave(JSON.parse(JSON.stringify(s)));
+  next(copy);next(copy);
+  assert.equal(copy.world.characters.cleopatra.location,'syria');
+  next(copy);next(copy);next(copy);
+  assert.equal(copy.world.characters.cleopatra.location,'egypt');
+  assert.equal(copy.world.characters.cleopatra.travel,undefined);
+  const record=copy.world.aiSocialGatherings.find(row=>row.id===event.id);
+  assert.equal(record.returnTrip.status,'home');
+  assert.equal(record.status,event.status);
+  assert.equal(copy.factions.egypt.treasury,funds-3);
+  assert.equal(copy.factions.caesar.treasury,player);
+  assert.equal(copy.factions.parthia.treasury,host);
+  assert.deepEqual(copy.world.personalRelations,s.world.personalRelations);
+  assert.ok(!visibleSocialLinks(copy).some(link=>link.from===event.hostId||link.to===event.hostId));
+ }
+});
+
+test('a guest waits for funds, stops at a newly closed frontier and pays for a fresh journey on reopening',()=>{
+ const {s,event,person}=endVisit();
+ s.factions.egypt.treasury=2;
+ next(s);assert.equal(person.travel,undefined);
+ assert.equal(event.returnTrip.cost,0);
+ s.factions.egypt.treasury=6;
+ next(s);assert.equal(s.factions.egypt.treasury,3);
+ s.borderPolicies||={};
+ for(const owner of Object.keys(s.factions))if(owner!=='egypt')s.borderPolicies[owner]={diplomatic:'closed'};
+ next(s);next(s);
+ assert.equal(person.location,'parthia');
+ assert.equal(person.travel,undefined);
+ assert.equal(event.returnTrip.status,'waiting');
+ next(s);
+ assert.equal(s.factions.egypt.treasury,3);
+ s.borderPolicies={};
+ next(s);
+ assert.equal(event.returnTrip.cost,6);
+ assert.equal(s.factions.egypt.treasury,0);
+ for(let i=0;i<4;i++)next(s);
+ assert.equal(event.returnTrip.status,'home');
+ assert.equal(person.location,'egypt');
+});
+
+test('loss of the destination reroutes a visitor to remaining friendly land',()=>{
+ const {s,event,person}=endVisit();
+ s.regions.find(r=>r.id==='egypt').owner='senate';
+ next(s);
+ assert.equal(person.travel.destination,'egyptUpper');
+ for(let i=0;i<12&&person.travel;i++)next(s);
+ assert.equal(event.returnTrip.status,'home');
+ assert.equal(person.location,'egyptUpper');
+});
+
+test('old records cannot recall visitors and a new assignment or change of allegiance cancels the order',()=>{
+ for(const cause of ['legacy','office','faction','missing','death']){
+  const {s,event,person}=endVisit();
+  if(cause==='legacy')delete event.returnTrip;
+  if(cause==='office'){initializeOffices(s);s.world.localGovernors.egypt={faction:'egypt',person:person.id}}
+  if(cause==='faction')person.faction='parthia';
+  if(cause==='missing')person.missing=true;
+  if(cause==='death')person.alive=false;
+  const copy=cause==='legacy'?upgradeSave(structuredClone(s)):s;
+  next(copy);
+  const trip=copy.world.aiSocialGatherings.find(row=>row.id===event.id).returnTrip;
+  assert.equal(trip?.status,cause==='legacy'?undefined:'released',cause);
+  assert.equal(copy.world.characters[person.id].travel,undefined);
+ }
+});
+
+test('save loading rejects invented return destinations, costs and orders on pending invitations',()=>{
+ const {s,event}=endVisit();
+ next(s);
+ for(const change of [
+  e=>e.status='inviting',e=>e.returnTrip.cost=-1,e=>e.returnTrip.destination='missing',
+  e=>e.returnTrip.status='teleport',e=>delete e.resolved,e=>e.returnTrip.cost=0
+ ]){
+  const copy=structuredClone(s);
+  change(copy.world.aiSocialGatherings.find(row=>row.id===event.id));
+  assert.throws(()=>upgradeSave(copy),/Invalid AI gathering ledger/);
+ }
+});
+
 test('120 autonomous campaign months hold AI visits without opening a political panel',()=>{
  const s=newGame('caesar');
  assert.equal(s.world.cursus,undefined);
@@ -419,6 +521,42 @@ test('an accepted AI invitation abandoned by a healthy visitor leaves only the h
  assert.ok(personalMemoryAdjustment(loaded,event.hostId,event.actor)<0);
 });
 
+test('a host can privately refuse a league offer after a broken promise without an open correspondence channel',()=>{
+ const {s,event}=acceptedInvitation(),visitor=s.world.characters[event.guestId];
+ delete visitor.travel;visitor.location='africa';
+ while(date(s)<event.date)next(s);
+ const copy=upgradeSave(JSON.parse(JSON.stringify(s)));
+ const bias=state=>organizationContactBias(state,event.target,event.actor);
+ assert.equal(bias(copy),-2);
+ assert.equal(organizationContactBias(copy,event.actor,event.target),0);
+ assert.equal(organizationContactBias(copy,'egypt',event.actor),0);
+ assert.equal(organizationContactBias(copy,'caesar',event.actor),0);
+ for(const change of [
+  x=>x.year++,x=>x.world.characters[event.hostId].missing=true,
+  x=>x.world.characters[event.guestId].faction='egypt',
+  x=>delete x.world.aiSocialGatherings[0].noShow,
+  x=>x.world.aiSocialGatherings[0].resolved.year++,
+  x=>x.world.personalRelations={}
+ ]){
+  const stale=structuredClone(copy);change(stale);assert.equal(bias(stale),0);
+ }
+ for(const [kind,advance,threshold] of [['commercial',advanceCommercialLeagueOffers,.62],['cultural',advanceCulturalLeagueOffers,.59]]){
+  function reply(remember,draw=threshold){
+   const state=structuredClone(copy);
+   state.relations['numidia:senate']=20;state.factions.numidia.treasury=20;
+   if(!remember)state.world.aiSocialGatherings=[];
+   const offer={id:1,leader:'senate',members:['numidia','egypt'],phase:'outbound',status:'pending',remaining:1};
+   state.world[kind+'LeagueOffers']=[offer];
+   advance(state,()=>draw);
+   assert.equal(offer.phase,'return');assert.equal(offer.status,'pending');
+   return (offer.sealed||offer).replies[0];
+  }
+  assert.equal(reply(false),'accepted');
+  assert.equal(reply(true),'refused');
+  assert.equal(reply(true,.4),'accepted');
+ }
+});
+
 test('a host remembers a broken visit personally but national interests can still permit a later invitation',()=>{
  const {s,event}=acceptedInvitation(),visitor=s.world.characters[event.guestId];
  delete visitor.travel;visitor.location='africa';
@@ -440,6 +578,9 @@ test('a host remembers a broken visit personally but national interests can stil
  while(date(copy)<invitation.date)next(copy);
  assert.equal(invitation.status,'held');
  assert.equal(personalGrievance(copy,invitation.hostId,invitation.guestId),6);
+ assert.equal(organizationContactBias(copy,event.target,event.actor),2);
+ copy.world.aiSocialGatherings.reverse();
+ assert.equal(organizationContactBias(copy,event.target,event.actor),2);
 });
 
 test('host absence, war, blocked passage, illness and unfinished travel cannot become an AI no-show grievance',()=>{
@@ -455,6 +596,40 @@ test('host absence, war, blocked passage, illness and unfinished travel cannot b
   assert.equal(event.status,'missed',cause);assert.equal(event.noShow,undefined,cause);
   assert.equal(personalGrievance(s,event.hostId,event.guestId),0,cause);
   assert.equal(personalMemoryAdjustment(s,event.hostId,event.actor),0,cause);
+ }
+});
+
+test('a stale report can cost a courier but the host cannot invite a guest into lost territory',()=>{
+ const s=newGame('caesar');s.wars=[];s.year=-48;s.month=8;s.factions.senate.treasury=300;
+ const numidia=s.knowledge.senate.numidia;
+ s.knowledge=Object.fromEntries(Object.keys(s.knowledge).map(actor=>[actor,actor==='senate'?{numidia}:{}]));
+ advanceAiSocialGatherings(s);
+ const e=s.world.aiSocialGatherings[0],report=structuredClone(s.controlKnowledge.senate.numidia);
+ assert.equal(e.status,'inviting');
+ assert.equal(report.owner,'numidia');
+ s.regions.find(r=>r.id==='numidia').owner='egypt';
+ next(s);next(s);
+ assert.equal(e.status,'declined');
+ assert.equal(s.factions.senate.treasury,298);
+ assert.equal(e.travelCost,0);
+ assert.equal(s.world.characters[e.guestId].travel,undefined);
+ assert.deepEqual(s.controlKnowledge.senate.numidia,report);
+ assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings[0].status,'declined');
+});
+
+test('a named host cannot double book or promise more receptions than the court can fund',()=>{
+ for(const cause of ['date','food','treasury','separate']){
+  const {s,hostId}=fixture();
+  const venue='parthia',route=previewPersonTravel(s,'cleopatra',venue,{actor:'egypt',purpose:'diplomatic'});
+  const booked=date(s)+route.months+2+(cause==='date'?0:1);
+  s.world.aiSocialGatherings=[{id:'ai-gathering:prior',actor:'senate',target:'parthia',guestId:'cato',hostId,venue,
+   guestName:['Cato','加图'],hostName:[...s.world.dynasties.catalog[hostId].name],date:booked,
+   sentYear:s.year,sentMonth:7,travelCost:3,status:'scheduled'}];
+  s.factions.parthia.food=cause==='food'?1:2;
+  s.factions.parthia.treasury=cause==='treasury'?3:4;
+  advanceAiSocialGatherings(s);
+  assert.equal(s.world.aiSocialGatherings.some(e=>e.actor==='egypt'),cause==='separate',cause);
+  assert.equal(s.factions.egypt.treasury,cause==='separate'?100-route.cost:100);
  }
 });
 
