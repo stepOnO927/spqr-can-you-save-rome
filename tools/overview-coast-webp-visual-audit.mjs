@@ -21,7 +21,7 @@ try{
     try{
      let body=await readFile(file);
      if(!candidate&&path==='/map-lab/physical-style.js'){
-      const source=body.toString(),revised=source.replace('./overview-coast/${kind}-${row}-${col}.webp?v=8','./overview-coast/${kind}-${row}-${col}.png?v=7');
+      const source=body.toString(),revised=source.replace('./overview-coast/${kind}-${row}-${col}.webp?v=9','./overview-coast/${kind}-${row}-${col}.png?v=7');
       assert.notEqual(revised,source,'coast source path was not found');body=Buffer.from(revised);
      }
      await route.fulfill({status:200,contentType:mime,body});

@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.SP
 try{
  const page=await browser.newPage();await page.goto('data:text/html,<html></html>');
  const results=[];
- for(const kind of ['land','sea'])for(let row=0;row<2;row++)for(let col=0;col<5;col++){
+ for(const kind of process.argv.includes('--sea-only')?['sea']:['land','sea'])for(let row=0;row<2;row++)for(let col=0;col<5;col++){
   const name=`${kind}-${row}-${col}`,png=await readFile(resolve(source,`${name}.png`));
   const result=await page.evaluate(async value=>{
    const original=new Image();original.src=`data:image/png;base64,${value}`;await original.decode();

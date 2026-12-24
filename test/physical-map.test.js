@@ -68,3 +68,29 @@ test('the atlas omits modern canal banks while preserving lake basins and the gu
  const order=id=>layers.findIndex(layer=>layer.id===id);
  assert.ok(order('sea-depth-close')<order('isthmus-land')&&order('isthmus-land')<order('coastline-finish'));
 });
+
+test('Caspian graticules stay inside the shore and above the shore wash',()=>{
+ const layers=physicalStyle.layers.map(l=>l.id);
+ const ring=physicalStyle.sources.caspian.data.features[0].geometry.coordinates[0];
+ const inside=([x,y])=>{
+  let result=false;
+  for(let i=1;i<ring.length;i++){
+   const [a,b]=ring[i-1],[c,d]=ring[i];
+   if((b>y)!==(d>y)&&x<a+(c-a)*(y-b)/(d-b))result=!result;
+  }
+  return result;
+ };
+ assert.ok(ring.every(([x,y])=>x>46&&x<55&&y>36&&y<48));
+ const grid=physicalStyle.sources['caspian-grid'].data.features;
+ assert.ok(grid.some(f=>f.properties.axis==='longitude'&&f.properties.value===50));
+ assert.ok(grid.some(f=>f.properties.axis==='latitude'&&f.properties.value===40));
+ for(const line of grid){
+  const [[x,y],[u,v]]=line.geometry.coordinates;
+  for(let i=1;i<40;i++)assert.ok(inside([x+(u-x)*i/40,y+(v-y)*i/40]));
+ }
+ for(const id of ['caspian-grid-overview','caspian-grid-detail']){
+  assert.ok(layers.indexOf('caspian-water')<layers.indexOf('caspian-wash'));
+  assert.ok(layers.indexOf('caspian-wash')<layers.indexOf(id));
+  assert.ok(layers.indexOf(id)<layers.indexOf('caspian-shore'));
+ }
+});

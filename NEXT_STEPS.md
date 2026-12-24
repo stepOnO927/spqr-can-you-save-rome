@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Atlas water](docs/atlas-seabed.md).** Replaced blurred depth zones, preserved the ten panel masks and checked compact English labels for Iberia and the Caspian. Classic campaign art is separate.
+
 - **[Caesar readings](TECH_SOURCE_AUDIT.md).** Thirty bilingual chapter guides are available in both campaigns and the Library. Research and building source labels now cover the full Chinese catalog. Other authors and archaeological interpretations remain under review.
 
 - **[Corrected campaign durations](docs/observer-audit.md).** Six of 42 observer games ended before month 120. Use the per-run ledger for exposure, not the requested time limit. See [wartime refits](docs/wartime-refits.md) for the mission review and replay results.

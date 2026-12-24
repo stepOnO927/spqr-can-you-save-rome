@@ -1,5 +1,9 @@
 # Map Lab · data, licensing and limitations
 
+## Interactive atlas sea colors
+
+The atlas now uses bundled Mapzen Terrain Tiles (Terrarium, modern NOAA ETOPO1 seabed reference) for both regional and close water. The interactive atlas is separate from the classic campaign relief. The Caspian uses decorative distance from its Natural Earth v5.1.2 shore, with a separate grid clipped to that polygon. See [generation and checks](../docs/atlas-seabed.md).
+
 The current playable main map uses `../assets/mediterranean-relief-ochre.webp` in both Political and Terrain modes. `SPQR_RELIEF_SCALE=2 SPQR_RELIEF_FORMAT=webp SPQR_RELIEF_STYLE=ochre SPQR_RELIEF_OUTPUT=assets/mediterranean-relief-ochre.webp node tools/build-main-relief.mjs` regenerates its 6,348 × 2,768 raster from 480 bundled Mapzen/AWS Terrarium zoom-7 tiles, with no lower-resolution fallback. It uses continuous ochre elevation color and moderate slope lighting; the GSHHG vector land mask and shoreline still control sea/land placement. The 569,758-byte asset has SHA-256 `35BDD4C3324A9B73424773802AD5FE35DBB4FB8B33F50AA34C7CF6EDC4EB5B2D`. These heights are modern reference data, not evidence for ancient terrain, vegetation or borders. The dated entries below record earlier map versions and their sources. [Current visual comparison](../docs/main-campaign-ochre-relief-2026-12-15.md).
 
 The campaign's site-level `timber` resource tags and broad `forest` terrain are manually curated game data, not a mapped reconstruction of woodland or timber extraction in 49 BCE. Natural material collection now uses both attributes: a tagged non-forest site yields one game unit of timber per month, a forest site yields two, and nationwide unworked collection is capped at four. This repairs a resource-flow mismatch without adding a new historical forest polygon. [Gameplay and balance check](../docs/mapped-timber-supply-2026-12-14.md).

@@ -41,6 +41,12 @@ try{
  assert.equal(await label('italy').isVisible(),false,'geographic captions must not crowd command mode');
  await page.locator('#atlas-focus').click();
  await jump([23,39],3.6);
+ for(const id of ['iberian-peninsula','caspian-sea']){
+  const caption=page.locator('[data-physical-label="'+id+'"]');
+  assert.ok(await caption.isVisible(),id);
+  assert.match(await caption.getAttribute('class'),/compact-geography/);
+  assert.ok(await caption.evaluate(el=>el.getBoundingClientRect().height>20),id);
+ }
  for(const [id,name] of [['gaul','GALLIA'],['balkans','BALKANS'],['anatolia','ANATOLIA'],['syria','SYRIA'],['egypt','AEGYPTVS']]){
   assert.equal(await label(id).innerText(),name);
   assert.equal(await label(id).isVisible(),true,`${name} should be readable in the full atlas`);

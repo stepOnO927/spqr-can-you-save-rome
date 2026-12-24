@@ -12,7 +12,7 @@ export const physicalLabels=[
  // Strabo distinguishes the Myrtoan waters west of the Cyclades from the
  // broader Aegean. This name orients close views; it is not a surveyed edge.
  {id:'myrtoan',kind:'sea',point:[23.9,37.35],en:'Myrtoan Sea',zh:'米尔托翁海',minZoom:7.9,maxZoom:9.5},
- {id:'iberian-peninsula',kind:'land',point:[-4.4,40.0],en:'Iberian Peninsula',zh:'伊比利亚半岛',minZoom:3.6,maxZoom:5.25},
+ {id:'iberian-peninsula',kind:'land',point:[-4.4,40.0],compactBelow:4.15,en:'Iberian Peninsula',zh:'伊比利亚半岛',minZoom:3.6,maxZoom:5.25},
  // Broad geographic captions for the atlas-only view. Their anchors aid
  // orientation; they do not outline faction control or ancient provinces.
  {id:'region-gaul',kind:'region',point:[2.1,47.1],en:'Gaul',zh:'高卢',overviewEn:'GALLIA',minZoom:3.6,maxZoom:6.2},
@@ -38,7 +38,7 @@ export const physicalLabels=[
  {id:'andros',kind:'island',point:[24.86,37.85],en:'Andros',zh:'安德罗斯岛',minZoom:8.3},
  {id:'tenos',kind:'island',point:[25.11,37.59],en:'Tenos',zh:'提诺斯岛',minZoom:8.3},
  {id:'black-sea',kind:'sea',point:[33.0,43.1],en:'Black Sea',zh:'黑海',overviewEn:'PONTVS EVXINVS',overviewSubtitle:true,minZoom:3.6},
- {id:'caspian-sea',kind:'sea',point:[51,42],en:'Caspian Sea',zh:'里海',minZoom:3.6,maxZoom:7.5},
+ {id:'caspian-sea',kind:'sea',point:[50.25,42.2],compactBelow:5,en:'Caspian Sea',zh:'里海',minZoom:3.6,maxZoom:7.5},
  // These names identify modern reference lake polygons, not surveyed 49 BCE shores.
  {id:'lake-van',kind:'lake',point:[42.9,38.65],en:'Lake Van',zh:'凡湖',minZoom:8.0},
  {id:'lake-urmia',kind:'lake',point:[45.47,37.75],en:'Lake Urmia',zh:'乌尔米耶湖',minZoom:8.0},

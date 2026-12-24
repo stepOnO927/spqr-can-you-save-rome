@@ -5,6 +5,7 @@ import land from '../mediterranean-land.js?v=20261215a';
 import ocean from '../mediterranean-ocean.js?v=20261215a';
 import seaGraticule from '../sea-graticule.js?v=20261213';
 import seaGraticuleFine from '../sea-graticule-fine.js?v=20261213';
+import caspianGrid from '../caspian-graticule.js';
 import caspian from '../caspian-sea.js?v=20261213';
 import {realCoastline} from '../coastline.js?v=20261213';
 import rivers from '../mediterranean-rivers.js';
@@ -96,6 +97,8 @@ export const physicalStyle={
   'sea-graticule':{type:'geojson',data:seaGraticule,attribution:'Modern five-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
   'sea-graticule-fine':{type:'geojson',data:seaGraticuleFine,attribution:'Modern one-degree coordinate grid clipped to the GSHHG 2.3.7 sea mask'},
   'sea-depth-close':{type:'raster',tiles:['./sea-depth/{z}/{x}/{y}.webp'],tileSize:256,minzoom:7,maxzoom:7,bounds:[-20,18,70,58],attribution:'Modern seabed reference: Mapzen Terrain Tiles / NOAA ETOPO1; GSHHG 2.3.7 sea mask'},
+  'caspian-wash':{type:'image',url:'./caspian-wash.webp',coordinates:[[46,48],[55,48],[55,36],[46,36]]},
+  'caspian-grid':{type:'geojson',data:caspianGrid},
   caspian:{type:'geojson',data:caspian,attribution:'Caspian Sea: Natural Earth 1:10m marine geography polygons v5.1.2, public domain'},
   'isthmus-cuts':{type:'geojson',data:isthmusCuts,tolerance:0,maxzoom:12},
   coastline:{type:'geojson',data:coastline},
@@ -224,6 +227,12 @@ export const physicalStyle={
   // The Caspian is inland water and absent from the Mediterranean L1 ocean
   // mask. Draw its sourced shore separately so it cannot read as grey land.
   {id:'caspian-water',type:'fill',source:'caspian',paint:{'fill-color':'#2b626d','fill-opacity':1}},
+  // Decorative inland wash follows the shore. No depth data is inferred.
+  {id:'caspian-wash',type:'raster',source:'caspian-wash',paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.92,7,.8,9,.45,10,0],'raster-fade-duration':0}},
+  {id:'caspian-grid-overview',type:'line',source:'caspian-grid',maxzoom:6,filter:['==',['%',['get','value'],5],0],paint:{
+   'line-color':'#c8ddd1','line-width':.75,'line-opacity':['interpolate',['linear'],['zoom'],4,.27,5.5,.13,6,0],'line-dasharray':[3,4]}},
+  {id:'caspian-grid-detail',type:'line',source:'caspian-grid',minzoom:6,paint:{
+   'line-color':'#d5e0cf','line-width':.7,'line-opacity':['interpolate',['linear'],['zoom'],6,0,7,.1,9,.15],'line-dasharray':[2,6]}},
   {id:'caspian-shore',type:'line',source:'caspian',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':'#f0e4c4','line-width':['interpolate',['linear'],['zoom'],4,.8,8,1.6,9,1.2],'line-opacity':.82}},
   // Draw the coastal glow above the final ocean fill; otherwise the sea mask
   // erases its seaward half. It follows shoreline geometry, not a depth claim.
@@ -273,7 +282,7 @@ for(let row=0;row<2;row++)for(let col=0;col<5;col++){
  const shadeId=`overview-shade-${row}-${col}`;
  physicalStyle.sources[shadeId]={type:'image',url:`./basin-relief/basin-${row}-${col}.webp?v=1`,coordinates};
  physicalStyle.layers.splice(physicalStyle.layers.findIndex(layer=>layer.id==='nile-delta-alluvium'),0,{id:shadeId,type:'raster',source:shadeId,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],4,.64,5.45,.67,6.5,.73,7,.52,7.9,0],'raster-fade-duration':0}});
- for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.webp?v=8`,coordinates};
+ for(const kind of ['land','sea'])physicalStyle.sources[`overview-${kind}-${row}-${col}`]={type:'image',url:`./overview-coast/${kind}-${row}-${col}.webp?v=9`,coordinates};
  insertOverviewLayer('land-base',`overview-land-raster-${row}-${col}`,`overview-land-${row}-${col}`);
  insertOverviewLayer('sea-final',`overview-sea-final-${row}-${col}`,`overview-sea-${row}-${col}`);
 }
