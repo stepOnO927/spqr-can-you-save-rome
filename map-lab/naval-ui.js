@@ -1,7 +1,7 @@
 import {campaignDate} from '../campaign-calendar.js';
-import {fleetSupplyBurn,freightSupplyPlan,pursuitWindow,reportedSeaRisk,validFleetBand,routeZones,rendezvousZone,troopConvoys,hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,shipConstructionPlan,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261228h';
+import {fleetSupplyBurn,freightSupplyPlan,pursuitStops,pursuitWindow,reportedSeaRisk,validFleetBand,routeZones,rendezvousZone,troopConvoys,hullRepairPlan,maritimeReportAge,SEA_ZONES,SHIPS,shipConstructionPlan,SHIPYARD_MIN_WORKERS,shipyardWorkers,NAVAL_JOBS,NAVAL_TACTICS,navalCommanderAptitude,reportedHostileFleets,reportedNonHostileFleets,portZone,seaRoute,fleetSpeed,fleetCargoCapacity,fleetUpkeepDue,wagonSupplyPlan,harborTradeCapacity,merchantShipmentCapacity} from '../naval.js?v=20261228m';
 import {grandSeaDestinations} from '../grand-map-data.js?v=20261215j';
-import {adjacent,previewMarch} from '../engine.js?v=20261228k';
+import {adjacent,previewMarch} from '../engine.js?v=20261228m';
 import {CHARACTER_CATALOG} from '../characters.js';
 import {officeOf} from '../office-system.js';
 import {FACTIONS} from '../data.js?v=20261213';
@@ -108,7 +108,10 @@ function bindSeaRisk(s,owner,zh,root,own){
    const destination=convoy?rendezvousZone(convoy):['return','blockade','supply'].includes(order)?portZone(value):order==='raid'&&route&&fleet&&routeZones(route).includes(fleet.zone)?fleet.zone:['escort','raid','freight'].includes(order)?portZone(route?.from):order==='pursue'?sighting?.zone:value;
    const risk=fleet&&destination?seaRiskText(s,owner,fleet.zone,destination,zh,order==='supply'||!!convoy,convoy?convoy.order.path:[]):'';
    const chase=order==='pursue'&&fleet&&sighting?seaRoute(fleet.zone,sighting.zone):null;
-   const shortfall=chase&&Math.ceil(chase.length/fleetSpeed(fleet))>pursuitWindow(s,sighting);
+   const stops=chase?pursuitStops(fleet,chase):[],windowLeft=chase?pursuitWindow(s,sighting):0;
+   const shortfall=stops.length>windowLeft;
+   const legs=stops.slice(0,windowLeft).map((id,i)=>zh?'第'+(i+1)+'月末 '+n(zone(id)?.name,true):'Month '+(i+1)+' end · '+n(zone(id)?.name,false));
+   const timing=chase?(zh?'航程 '+stops.length+' 个月，追击时限还剩 '+windowLeft+' 个月。':'Travel '+stops.length+(stops.length===1?' month':' months')+' · '+windowLeft+(windowLeft===1?' month':' months')+' left to pursue. ')+legs.join(' → '):'';
    const pursuit=shortfall?(zh?'按当前航速，目击报告会在抵达前失效。若没有新情报，舰队将在途中结束追击。':'At current speed this sighting will expire before arrival. Without a new sighting, pursuit will end en route.'):'';
    const blockade=order==='blockade'?blockadeOrderAssessment(s,value,zh):'';
    const meeting=convoy?(zh?'预计会合海区：':'Planned rendezvous: ')+n(zone(destination)?.name,zh)+(fleet.supply-fleetSupplyBurn(s,fleet)<20?(zh?' · 补给偏低，下月可能低于护航所需的20点。':' · Low stores. Next month may fall below the 20 required for protection.'):''):'';
@@ -123,7 +126,7 @@ function bindSeaRisk(s,owner,zh,root,own){
       :'Staging stores '+fleet.supply+' / minimum '+required+', monthly use '+monthly+'.'+(shortfall?' Short by '+shortfall+'.':'');
     }
    }
-   note.textContent=[stores,meeting,pursuit,order==='screen'?(zh?'跟随运兵舰队。同海区可作战的护航舰能共同迎战。登陆时若有战舰掩护，登陆系数提高 5 个百分点，与运输队自带战舰的掩护不叠加。':'Follow troop transports. Operational escorts in the same zone join the fight. Warship cover adds five percentage points to landing strength, once per formation including any warships in the convoy.'):'',blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
+   note.textContent=[stores,meeting,timing,pursuit,order==='screen'?(zh?'跟随运兵舰队。同海区可作战的护航舰能共同迎战。登陆时若有战舰掩护，登陆系数提高 5 个百分点，与运输队自带战舰的掩护不叠加。':'Follow troop transports. Operational escorts in the same zone join the fight. Warship cover adds five percentage points to landing strength, once per formation including any warships in the convoy.'):'',blockade,order==='return'?returnRepairNote(s,fleet,value,zh):'',risk].filter(Boolean).join(' ');
    note.hidden=!note.textContent;
   };
   const previous=kind.onchange;kind.onchange=event=>{previous?.call(kind,event);refresh()};target.addEventListener('change',refresh);

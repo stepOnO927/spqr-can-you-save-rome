@@ -1494,6 +1494,28 @@ function canReachSighting(f,path,age,movingNow=false){
  const turns=2-age+Number(movingNow);
  return age>=0&&interceptionTurns(f,path)<=turns;
 }
+export function pursuitStops(f,path){
+ if(!path)return [];
+ const speed=fleetSpeed(f);
+ return Array.from({length:interceptionTurns(f,path)},(_,i)=>path[Math.min(path.length,(i+1)*speed)-1]??f.zone);
+}
+// Naval encounters resolve after movement. Only ships ending a month in
+// the same sea zone on this pursuit can support each other there. Prune
+// unsafe groups before counting strength at the next rendezvous.
+function viablePursuers(team,target,risk){
+ let routes=team.map(f=>({f,stops:pursuitStops(f,seaRoute(f.zone,target))})).filter(x=>x.stops.length);
+ const turns=Math.max(0,...routes.map(x=>x.stops.length));
+ for(let t=1;t<=turns&&routes.length;t++){
+  const strength=new Map();
+  for(const route of routes){
+   const {f,stops}=route;
+   route.stop=stops[t-1]??target;
+   strength.set(route.stop,(strength.get(route.stop)||0)+warshipCount(f));
+  }
+  routes=routes.filter(r=>risk.at(r.stop)<=strength.get(r.stop)*1.5);
+ }
+ return routes.map(r=>r.f);
+}
 function aiPursuitTarget(s,owner,f){
  const warships=warshipCount(f);
  if(!warships||f.hull<45||f.supply<30)return null;
@@ -1501,27 +1523,37 @@ function aiPursuitTarget(s,owner,f){
  const risk=reportedSeaRisk(s,owner,2);
  return risk.reports.map(report=>{
   const age=maritimeReportAge(s,report),path=seaRoute(f.zone,report.zone);
-  if(!canReachSighting(f,path,age)||assigned.has(report.id)||!Number.isFinite(reportedWarshipUpper(report))||risk.at(report.zone)>warships*1.5)return null;
+  if(!canReachSighting(f,path,age)||assigned.has(report.id)||!Number.isFinite(reportedWarshipUpper(report))||!viablePursuers([f],report.zone,risk).length)return null;
   return {report,age,distance:path.length};
  }).filter(Boolean).sort((a,b)=>a.age-b.age||a.distance-b.distance||a.report.id.localeCompare(b.report.id))[0]?.report||null;
 }
+function quietWatch(s,f){
+ return f.order?.kind==='patrol'&&!s.naval.pirates.some(p=>p.zone===f.zone&&p.pressure>=12);
+}
 function aiCoordinatedPursuitTarget(s,owner,lead){
  const warships=warshipCount;
- const ready=f=>f.owner===owner&&!f.port&&!f.order&&!f.reserve&&!f.mobilizing&&f.hull>=45&&f.supply>=30&&warships(f)>0;
+ const ready=f=>f.owner===owner&&!f.port&&!f.reserve&&!f.mobilizing&&f.hull>=45&&f.supply>=30&&warships(f)>0&&
+  (!f.order||quietWatch(s,f)&&!f.order.path?.length&&f.supply>=40&&!aiTransportStagingPort(s,owner,f));
  if(!ready(lead))return null;
  const assigned=new Set(s.naval.fleets.filter(f=>f.owner===owner&&f.order?.kind==='intercept'&&f.order.reportId).map(f=>f.order.reportId));
  const risk=reportedSeaRisk(s,owner,2);
  const candidates=risk.reports.map(report=>{
-  const age=maritimeReportAge(s,report),upper=risk.at(report.zone),path=seaRoute(lead.zone,report.zone);
-  if(!Number.isFinite(upper)||!canReachSighting(lead,path,age)||assigned.has(report.id)||upper<=warships(lead)*1.5)return null;
+  const age=maritimeReportAge(s,report),path=seaRoute(lead.zone,report.zone);
+  if(!Number.isFinite(reportedWarshipUpper(report))||!canReachSighting(lead,path,age)||assigned.has(report.id)||viablePursuers([lead],report.zone,risk).length)return null;
   const others=s.naval.fleets.filter(f=>f.id!==lead.id&&ready(f)&&!aiEscortTarget(s,owner,f))
    .map(f=>({fleet:f,path:seaRoute(f.zone,report.zone)}))
    .filter(x=>interceptionTurns(x.fleet,x.path)===interceptionTurns(lead,path))
    .sort((a,b)=>a.path.length-b.path.length||a.fleet.id.localeCompare(b.fleet.id));
-  if(others.some(x=>warships(x.fleet)*1.5>=upper))return null;
-  const team=[lead];let strength=warships(lead);
-  for(const member of others){if(team.length>=3||strength*1.5>=upper)break;team.push(member.fleet);strength+=warships(member.fleet)}
-  return strength*1.5>=upper&&team.length>1?{report,team,age,distance:path.length}:null;
+  if(others.some(x=>viablePursuers([x.fleet],report.zone,risk).length))return null;
+  // Prefer a pair. A third squadron may be needed at the first stop,
+  // even if the destination itself is lightly defended.
+  for(const size of [2,3])for(let i=0;i<others.length;i++){
+   const pair=[lead,others[i].fleet];
+   const teams=size===2?[pair]:others.slice(i+1).map(x=>[...pair,x.fleet]);
+   for(const team of teams)if(viablePursuers(team,report.zone,risk).length===size)
+    return {report,team,age,distance:path.length};
+  }
+  return null;
  }).filter(Boolean).sort((a,b)=>a.age-b.age||a.distance-b.distance||a.report.id.localeCompare(b.report.id));
  return candidates[0]||null;
 }
@@ -1632,7 +1664,7 @@ function aiNavalOrders(s,owner,f,evacuated){
  // waiting army, merchant loss or reachable hostile sighting needs attention.
  // In peace it can return instead of consuming stores offshore, unless a
  // recent loss on its own merchant route calls for an escort.
- if(f.order?.kind==='patrol'&&!s.naval.pirates.some(p=>p.zone===f.zone&&p.pressure>=12)){
+ if(quietWatch(s,f)){
   if(aiTransportStagingPort(s,owner,f)||aiEscortTarget(s,owner,f)||aiPursuitTarget(s,owner,f))f.order=null;
   else if(!s.wars.some(w=>w.includes(owner))){
    const home=s.regions.filter(r=>r.owner===owner&&r.port).map(r=>({id:r.id,path:seaRoute(f.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id))[0];
@@ -1710,6 +1742,10 @@ function aiNavalOrders(s,owner,f,evacuated){
   if(home)orderFleet(s,owner,f.id,'return',home);
   return;
  }
+ if(quietWatch(s,f)&&treasury>=wartimeReserve){
+  const group=aiCoordinatedPursuitTarget(s,owner,f);
+  if(group)return issueCoordinatedPursuit(s,owner,group);
+ }
  if(f.order||f.mobilizing)return;
  if(f.supply<25||f.hull<35){if(f.port){if(retireOptionalFleet&&!civilianOnly)reserveFleet(s,owner,f.id);return}const home=nearestFriendlyPort(s,f,null,true);if(home)orderFleet(s,owner,f.id,'return',home.port);return}
  // Support a troop crossing only on a recent sighting on its remaining route.
@@ -1778,14 +1814,13 @@ function updatePursuitOrders(s,log){
   if(!sighting){f.order=null;if(f.owner===s.player)log(s,'Fleet pursuit ended: the sighting expired or the target is no longer hostile.','舰队追击结束：目击情报过期，或目标已不再交战。');continue}
   if(f.owner!==s.player){
    const path=seaRoute(f.zone,sighting.zone),eta=interceptionTurns(f,path);
-   const upper=reportedSeaRisk(s,f.owner,2).at(sighting.zone);
+   const risk=reportedSeaRisk(s,f.owner,2);
    // Only friendly ships pursuing the same report on the same arrival
    // turn can support this engagement. Recheck after a sighting changes.
-   const strength=s.naval.fleets.filter(x=>x.owner===f.owner&&x.order?.kind==='intercept'&&
+   const team=s.naval.fleets.filter(x=>x.owner===f.owner&&x.order?.kind==='intercept'&&
     x.order.reportId===order.reportId&&!x.reserve&&!x.mobilizing&&
-    interceptionTurns(x,seaRoute(x.zone,sighting.zone))===eta)
-    .reduce((n,x)=>n+warshipCount(x),0);
-   if(!canReachSighting(f,path,maritimeReportAge(s,sighting),true)||!Number.isFinite(reportedWarshipUpper(sighting))||upper>strength*1.5){
+    interceptionTurns(x,seaRoute(x.zone,sighting.zone))===eta);
+   if(!canReachSighting(f,path,maritimeReportAge(s,sighting),true)||!Number.isFinite(reportedWarshipUpper(sighting))||!viablePursuers(team,sighting.zone,risk).includes(f)){
     f.order=null;
     continue;
    }

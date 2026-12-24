@@ -211,3 +211,82 @@ test('a harbor sees only ships actually enforcing the blockade, not distant orde
  assert.equal(s.naval.intel.caesar[lead.id]?.source,'harbor');
  assert.equal(s.naval.intel.caesar[relief.id],undefined);
 });
+
+function crossingRisk(s,zone='aegean',upper=10,age=0){
+ s.naval.intel.senate.barrier={owner:'caesar',zone,source:'recon',year:s.year,month:s.month-age,range:[1,upper],confidence:'medium'};
+}
+
+test('pursuit checks each monthly stopping point but not waters crossed before contact',()=>{
+ for(const [zone,age,expected] of [['aegean',0,false],['aegean',3,true],['ionian',0,true]]){
+  const {s,hunter,enemy}=setup({station:true,zone:'eastern'});
+  crossingRisk(s,zone,10,age);
+  advanceNaval(s);
+  assert.equal(hunter.order?.reportId===enemy.id,expected,zone+' age '+age);
+  if(!expected)assert.equal(hunter.order?.kind,'patrol');
+ }
+});
+
+test('a new intermediate warning stops an existing two-month interception after reload',()=>{
+ const {s,hunter,enemy}=setup({zone:'eastern'});
+ advanceNaval(s);
+ assert.equal(hunter.order?.reportId,enemy.id);
+ s.month++;
+ crossingRisk(s);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ advanceNaval(restored);
+ const lead=restored.naval.fleets.find(f=>f.id===hunter.id);
+ assert.equal(lead.zone,'adriatic');
+ assert.notEqual(lead.order?.reportId,enemy.id);
+});
+
+test('joint pursuit counts support at the intermediate stop before the final rendezvous',()=>{
+ for(const partnerZone of ['euxine','ligurian'])for(const reversed of [false,true]){
+  const {s,hunter,enemy}=setup({zone:'eastern',upper:9});
+  const partner={...structuredClone(hunter),id:'reinforcement',zone:partnerZone};
+  s.naval.fleets.push(partner);
+  if(reversed)s.naval.fleets.reverse();
+  advanceNaval(s);
+  for(const f of [hunter,partner])assert.equal(f.order?.reportId,enemy.id);
+  s.month++;
+  crossingRisk(s);
+  advanceNaval(s);
+  if(partnerZone==='euxine'){
+   for(const f of [hunter,partner]){
+    assert.equal(f.zone,'aegean');
+    assert.equal(f.order?.reportId,enemy.id);
+   }
+  }else{
+   assert.equal(hunter.zone,'adriatic');
+   assert.equal(partner.zone,'ligurian');
+   for(const f of [hunter,partner])assert.notEqual(f.order?.reportId,enemy.id);
+  }
+ }
+});
+test('a human commander can accept reported risk and sail through the same waters',()=>{
+ const {s,hunter,enemy}=setup({zone:'eastern'});
+ s.player='senate';
+ crossingRisk(s);
+ assert.ok(orderFleet(s,'senate',hunter.id,'pursue',enemy.id).ok);
+ s.month++;
+ advanceNaval(s);
+ assert.equal(hunter.zone,'aegean');
+ assert.equal(hunter.order?.reportId,enemy.id);
+});
+
+test('two quiet patrols can combine against a fresh stronger contact without stripping an active station',()=>{
+ for(const danger of [false,true]){
+  const {s,hunter,enemy}=setup({station:true,zone:'eastern',upper:9});
+  const wing={...structuredClone(hunter),id:'second-watch',zone:'euxine',order:null};
+  s.naval.fleets.push(wing);
+  assert.ok(orderFleet(s,'senate',wing.id,'patrol',wing.zone).ok);
+  if(danger){
+   const pirates=s.naval.pirates[0];pirates.zone=wing.zone;
+   Object.assign(pirates,{pressure:35,ships:3});
+  }
+  advanceNaval(s);
+  for(const f of [hunter,wing]){
+   assert.equal(f.order?.kind,danger?'patrol':'intercept');
+   if(!danger)assert.equal(f.order.reportId,enemy.id);
+  }
+ }
+});

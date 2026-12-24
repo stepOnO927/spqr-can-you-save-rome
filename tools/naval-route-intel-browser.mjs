@@ -41,6 +41,9 @@ try{
   assert.equal(await targets.locator('option[value="expiring"]').count(),0);
   await targets.selectOption('distant');
   assert.match(await page.locator('[data-sea-risk="senate-adriatic"]').innerText(),lang==='zh'?/抵达前失效/:/expire before arrival/);
+  const travel=await page.locator('[data-sea-risk="senate-adriatic"]').innerText();
+  assert.match(travel,lang==='zh'?/航程 4 个月，追击时限还剩 1 个月。第1月末 爱奥尼亚海/:/Travel 4 months · 1 month left to pursue. Month 1 end · Ionian Sea/);
+  assert.doesNotMatch(travel,/Month 2 end|第2月末/);
   await targets.selectOption('caesar-adriatic');
   const note=page.locator('[data-sea-risk="senate-adriatic"]');
   assert.match(await note.innerText(),lang==='zh'?/2支舰队合计.*8–15.*4–9[\s\S]*已过追击时限/:/2 fleets combined.*8–15.*4–9[\s\S]*pursuit expired/);
@@ -48,6 +51,26 @@ try{
   await page.locator('[data-naval-tab="intelligence"]').click();
   assert.match(await page.locator('.naval-content').innerText(),lang==='zh'?/估计船数 未知/:/Estimated ships unknown/);
  }
+ await page.setViewportSize({width:1440,height:900});
+ await page.locator('[data-naval-tab="fleets"]').click();
+ await page.locator('[data-order-kind="senate-adriatic"]').selectOption('pursue');
+ await page.locator('[data-order-target="senate-adriatic"]').selectOption('distant');
+ await page.locator('[data-order="senate-adriatic"]').click();
+ const readFleet=async()=>{
+  await page.locator('#save').click();
+  return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).naval.fleets.find(f=>f.id==='senate-adriatic'));
+ };
+ assert.equal((await readFleet()).order.reportId,'distant');
+ await page.locator('#advance').click();
+ const first=await readFleet();
+ assert.equal(first.zone,'ionian');
+ assert.deepEqual(first.order.path,['sicilian','african','western']);
+ await page.locator('#load').click();
+ await page.locator('#advance').click();
+ const expired=await readFleet();
+ assert.equal(expired.zone,'ionian');
+ assert.equal(expired.order,null);
+ console.log('Pursuit stopped in the Ionian Sea after a reload and expiry.');
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log('Atlas fleet warnings and intelligence passed desktop English and mobile Chinese.');
 }finally{await browser.close()}
