@@ -1,6 +1,6 @@
 import {campaignDate} from '../campaign-calendar.js';
 import {landDocket} from './land-docket.js?v=20261227a';
-import {PROFILE_FILE_BYTES,PROFILE_KEY,BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,loadProfile,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261227a';
+import {PROFILE_FILE_BYTES,PROFILE_KEY,BUILDINGS,GOODS,MUSEUM_MILESTONES,settleMuseumMilestones,readProfileSnapshot,saveProfile,exportProfile,importProfile,purchase,applyCosmetic,createScenario,claimReward,dedicateTriumph} from './legacy-core.js?v=20261228j';
 import {eagleMark} from './banner-art.js';
 import {grainDocket,emergencyDocket} from './grain-docket.js?v=20261227a';
 import {PETITIONS,decidePetition,availablePetitions,villaDocket} from './civic.js?v=20261227a';
@@ -31,19 +31,21 @@ import {cityArchitecture,cityFoundation} from './city-architecture.js?v=4';
 const localStorage=browserStorage('localStorage'),sessionStorage=browserStorage('sessionStorage');
 // Remember the exact bytes we read or wrote. A second read could already
 // belong to another tab, causing us to miss its update.
-let lastCity=null;
+let lastCity=localStorage.getItem(PROFILE_KEY);
+let {profile,protected:cityProtected}=readProfileSnapshot(lastCity);
 const cityStorage={
- getItem(key){lastCity=localStorage.getItem(key);return lastCity},
+ getItem(key){return globalThis.localStorage.getItem(key)},
  setItem(key,value){localStorage.setItem(key,value);lastCity=value}
 };
-let profile=loadProfile(cityStorage),lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en',panel='city',selected='curia',filter='all',race=null,notice='',pendingMuseumBonus=0,storageFailure=false;
+let lang=localStorage.getItem('spqr-lang')==='zh'?'zh':'en',panel='city',selected='curia',filter='all',race=null,notice='',pendingMuseumBonus=0,storageFailure=false;
 // Read and compare the stored snapshot before acting on an old view. A
 // campaign can finish in another tab, or this page can return from BFCache.
-function writeCity(){storageFailure=!saveProfile(profile,cityStorage)}
+function writeCity(){storageFailure=cityProtected||!saveProfile(profile,cityStorage,{replaceSnapshot:lastCity})}
 function adoptCity(){
  const snapshot=localStorage.getItem(PROFILE_KEY);
  if(snapshot===lastCity)return false;
- profile=loadProfile(cityStorage);
+ lastCity=snapshot;
+ ({profile,protected:cityProtected}=readProfileSnapshot(snapshot));
  pendingMuseumBonus=0;
  storageFailure=false;
  selectedPetitionId=null;
@@ -332,8 +334,40 @@ function render(){if(race){race.stop();race=null}document.documentElement.lang=l
  document.querySelector('.hub-header nav').insertAdjacentHTML('beforeend',`<button id="profile-export">${t('EXPORT CITY','导出城邦')}</button><button id="profile-import">${t('IMPORT CITY','导入城邦')}</button><input id="profile-file" type="file" accept="application/json,.json" hidden>`);
  document.body.classList.toggle('senate-theme',profile.theme==='senate');document.body.classList.toggle('harbor-theme',profile.theme==='harbor');document.body.classList.toggle('gilded-chronicle',profile.purchases.includes('chronicle-gold'));
  document.querySelector('#nav-city').onclick=()=>navigateTo('city');document.querySelector('#nav-shop').onclick=()=>navigateTo('shop');document.querySelector('#nav-archive').onclick=()=>openBuilding('archive');document.querySelector('#nav-museum').onclick=()=>openBuilding('museum');document.querySelector('#nav-race').onclick=()=>openBuilding('circus');document.querySelector('#nav-lang').onclick=()=>{lang=lang==='zh'?'en':'zh';tryStore(localStorage,'spqr-lang',lang);notice='';render()};document.querySelector('#new-campaign').onclick=()=>beginScenario(null);document.querySelector('#back-city')?.addEventListener('click',()=>navigateTo('city'));
- document.querySelector('#profile-export').onclick=()=>{const url=URL.createObjectURL(new Blob([exportProfile(profile)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='spqr-legacy-city.json';document.body.append(link);link.click();setTimeout(()=>{link.remove();URL.revokeObjectURL(url)},30000)};
- document.querySelector('#profile-import').onclick=()=>document.querySelector('#profile-file').click();document.querySelector('#profile-file').onchange=async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>PROFILE_FILE_BYTES)throw Error('size');const imported=importProfile(await file.text());if(refreshCity())return;profile=imported;pendingMuseumBonus=0;persist();panel='city';notify(t('City profile imported.','城邦资料已导入。'));window.scrollTo(0,0)}catch{notify(t('Invalid city profile file.','城邦资料文件无效。'))}finally{event.target.value=''}};
+ const downloadCity=(text,filename)=>{
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),link=document.createElement('a');
+  link.href=url;link.download=filename;document.body.append(link);link.click();
+  setTimeout(()=>{link.remove();URL.revokeObjectURL(url)},30000);
+ };
+ if(cityProtected){
+  const warning=document.createElement('section');
+  warning.className='feature-card';warning.id='city-recovery';warning.setAttribute('role','alert');
+  warning.textContent=t('This city could not be read. The original is protected. Changes here are temporary. Download the original before importing a city backup.','无法读取城邦资料。原记录已保护，当前改动仅临时有效。请先下载原记录，再导入城邦备份。');
+  const original=document.createElement('button');
+  original.id='city-original';original.textContent=t('Download original','下载原记录');
+  original.onclick=()=>downloadCity(lastCity,'spqr-legacy-original.json');
+  warning.append(original);document.querySelector('.hub-shell').prepend(warning);
+ }
+ document.querySelector('#profile-export').onclick=()=>downloadCity(exportProfile(profile),'spqr-legacy-city.json');
+ document.querySelector('#profile-import').onclick=()=>document.querySelector('#profile-file').click();
+ document.querySelector('#profile-file').onchange=async event=>{
+  const file=event.target.files?.[0],expected=lastCity;
+  if(!file)return;
+  try{
+   if(file.size>PROFILE_FILE_BYTES)throw Error('size');
+   const imported=importProfile(await file.text());
+   if(refreshCity())return;
+   if(expected!==lastCity)return notify(t('City changed during import. Select the backup again.','导入期间城邦已更新，请重新选择备份。'));
+   if(cityProtected&&!confirm(t('Replace the unreadable city with this backup?','确定要用此备份替换无法读取的城邦记录吗？')))return;
+   const bonus=settleMuseumMilestones(imported);
+   if(!saveProfile(imported,cityStorage,{replaceSnapshot:expected}))
+    return notify(t('Import could not be saved. Your city has not been replaced.','无法保存导入资料，原城邦未被替换。'));
+   profile=imported;cityProtected=false;storageFailure=false;
+   pendingMuseumBonus=bonus.reduce((sum,item)=>sum+item.coins,0);
+   panel='city';notify(t('City profile imported.','城邦资料已导入。'));window.scrollTo(0,0);
+  }catch{notify(t('Invalid city profile file.','城邦资料文件无效。'))}
+  finally{event.target.value=''}
+ };
  document.querySelector('#arch-dedicate')?.addEventListener('click',()=>{const result=dedicateTriumph(profile,document.querySelector('#arch-memorial-choice')?.value);if(result.ok){persist();notify(t('Victory dedicated at the Arch.','胜利已铭刻于凯旋门。'))}else notify(t('Choose a different completed victory.','请选择另一场已完成的胜利。'))});
  document.querySelector('.city-ground')?.addEventListener('focusin',event=>{
   const site=event.target.closest('.city-building');
@@ -413,3 +447,11 @@ document.addEventListener('click',event=>{
  if(refreshCity()){event.preventDefault();event.stopImmediatePropagation()}
 },true);
 render();
+// The city, recovery controls and campaign links must work while the
+// optional display fonts are still in transit.
+window.addEventListener('load',()=>{
+ const sheet=document.createElement('link');
+ sheet.rel='stylesheet';
+ sheet.href='https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Serif+SC:wght@400;600&display=swap';
+ document.head.append(sheet);
+},{once:true});

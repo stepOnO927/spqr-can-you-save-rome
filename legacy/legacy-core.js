@@ -84,12 +84,41 @@ function cleanStones(records){
 }
 
 export function normalizeProfile(value){const base=initial(),p=value&&typeof value==='object'?value:{},evidence=outcomeEvidence(p),triumphs=normalizeTriumphs(p,evidence);return {...base,...p,...evidence,museumStones:cleanStones(p.museumStones),version:2,coins:Math.max(0,Number(p.coins??base.coins)||0),buildings:[...new Set([...base.buildings,...(Array.isArray(p.buildings)?p.buildings:[])])].filter(x=>BUILDINGS[x]),purchases:[...new Set(Array.isArray(p.purchases)?p.purchases:[])].filter(x=>GOODS[x]),rewards:[...new Set([...base.rewards,...(Array.isArray(p.rewards)?p.rewards:[])])],achievements:Array.isArray(p.achievements)?p.achievements:[],collectibles:[...new Set(Array.isArray(p.collectibles)?p.collectibles:[])],featuredArtifacts:[...new Set(Array.isArray(p.featuredArtifacts)?p.featuredArtifacts:[])].filter(id=>Array.isArray(p.collectibles)&&p.collectibles.includes(id)&&ARTIFACTS.some(item=>item.id===id)).slice(0,3),archive:Array.isArray(p.archive)?p.archive:[],triumphs,memorialRunId:typeof p.memorialRunId==='string'&&triumphs.some(record=>record.id===p.memorialRunId)?p.memorialRunId:null,titles:Array.isArray(p.titles)?p.titles:[],decisions:Array.isArray(p.decisions)?p.decisions:[],senateVotes:Array.isArray(p.senateVotes)?p.senateVotes:[],activities:Array.isArray(p.activities)?p.activities:[],veteranDebriefs:Array.isArray(p.veteranDebriefs)?p.veteranDebriefs.filter(item=>typeof item?.runId==='string'&&Number.isInteger(item.choice)&&item.choice>=0&&item.choice<3):[],campDrill:normalizeCampDrill(p.campDrill),campDrillBest:Number.isInteger(p.campDrillBest)?Math.max(0,Math.min(6,p.campDrillBest)):0,campDrillRuns:Number.isInteger(p.campDrillRuns)?Math.max(0,p.campDrillRuns):0,libraryInquiry:normalizeLibraryInquiry(p.libraryInquiry),libraryInquiryBest:Number.isInteger(p.libraryInquiryBest)?Math.max(0,Math.min(6,p.libraryInquiryBest)):0,libraryInquiryRuns:Number.isInteger(p.libraryInquiryRuns)?Math.max(0,p.libraryInquiryRuns):0,intelligenceDossiers:Array.isArray(p.intelligenceDossiers)?p.intelligenceDossiers:[],legalCases:Array.isArray(p.legalCases)?p.legalCases:[],palaceCouncils:Array.isArray(p.palaceCouncils)?p.palaceCouncils:[],harborTradeReports:Array.isArray(p.harborTradeReports)?p.harborTradeReports:[],harborEvents:Array.isArray(p.harborEvents)?p.harborEvents:[],banner:p.banner==='eagle'&&Array.isArray(p.purchases)&&p.purchases.includes('banner-eagle')?'eagle':'classic',raceColor:p.raceColor==='blue'&&Array.isArray(p.purchases)&&p.purchases.includes('race-blue')?'blue':'gold',politics:{...base.politics,...p.politics},race:{...base.race,...p.race,eliminated:Array.isArray(p.race?.eliminated)?p.race.eliminated:[],champions:Array.isArray(p.race?.champions)?p.race.champions:[]}}}
-export function loadProfile(storage){try{return normalizeProfile(JSON.parse((storage??globalThis.localStorage).getItem(PROFILE_KEY)))}catch{return initial()}}
-export function saveProfile(profile,storage){try{(storage??globalThis.localStorage).setItem(PROFILE_KEY,JSON.stringify(normalizeProfile(profile)));return true}catch{return false}}
+// Missing storage is a new city. An unreadable existing city must survive
+// both automatic campaign settlement and incidental writes in the hub.
+const profileFields=Object.keys(initial()).filter(key=>key!=='version');
+function readCity(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||!profileFields.some(key=>Object.hasOwn(value,key))||
+    (value.version!=null&&![1,2].includes(Number(value.version))))throw Error('unsupported city');
+ return normalizeProfile(value);
+}
+export function readProfileSnapshot(raw){
+ if(raw==null)return {profile:initial(),protected:false};
+ try{return {profile:readCity(JSON.parse(raw)),protected:false}}
+ catch{return {profile:initial(),protected:true}}
+}
+export function loadProfile(storage){
+ try{return readProfileSnapshot((storage??globalThis.localStorage).getItem(PROFILE_KEY)).profile}
+ catch{return initial()}
+}
+export function saveProfile(profile,storage,{replaceSnapshot}={}){
+ try{
+  const store=storage??globalThis.localStorage;
+  const raw=store.getItem(PROFILE_KEY);
+  if(replaceSnapshot!==undefined?raw!==replaceSnapshot:readProfileSnapshot(raw).protected)return false;
+  store.setItem(PROFILE_KEY,JSON.stringify(readCity(profile)));
+  return true;
+ }catch{return false}
+}
 // Allow older indented exports of expanded archives as well as compact files.
 export const PROFILE_FILE_BYTES=8*1024*1024;
 export function exportProfile(profile){return JSON.stringify({kind:'spqr-legacy-profile',version:2,profile:normalizeProfile(profile)})}
-export function importProfile(text){if(typeof text!=='string'||text.length>PROFILE_FILE_BYTES||new TextEncoder().encode(text).length>PROFILE_FILE_BYTES)throw Error('invalid profile file');const file=JSON.parse(text);if(file?.kind!=='spqr-legacy-profile'||!file.profile||typeof file.profile!=='object'||Array.isArray(file.profile))throw Error('invalid profile file');return normalizeProfile(file.profile)}
+export function importProfile(text){
+ if(typeof text!=='string'||text.length>PROFILE_FILE_BYTES||new TextEncoder().encode(text).length>PROFILE_FILE_BYTES)throw Error('invalid profile file');
+ const file=JSON.parse(text);
+ if(file?.kind!=='spqr-legacy-profile'||(file.version!=null&&![1,2].includes(Number(file.version))))throw Error('invalid profile file');
+ return readCity(file.profile);
+}
 export function claimReward(profile,key,amount){if(profile.rewards.includes(key))return false;profile.rewards.push(key);profile.coins+=amount;return true}
 export function dedicateTriumph(profile,runId){
  if(typeof runId!=='string'||!Array.isArray(profile.triumphs)||!profile.triumphs.some(record=>record.id===runId))return {ok:false,reason:'victory'};

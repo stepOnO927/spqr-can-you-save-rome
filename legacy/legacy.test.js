@@ -738,3 +738,36 @@ test('accessions use completed milestones and their original evidence across rel
  assert.match(artifactProvenance(restored,'captured-standard','zh')[0],/公元前49年1月/);
  assert.deepEqual(artifactProvenance(restored,'victory-map','zh'),[]);
 });
+
+test('finalization protects unreadable cities and retries a restored award only once',()=>{
+ const state=newGrandGame('senate');
+ state.victory=true;endCampaign(state,'victory');
+ for(const raw of ['{"coins":','null','[]','{}','{"version":99,"coins":350}']){
+  const storage=memory();
+  storage.setItem(null,raw);
+  const temporary=loadProfile(storage);
+  recordCampaign(temporary,state);
+  assert.equal(saveProfile(temporary,storage),false);
+  assert.equal(storage.getItem(),raw);
+  const original=normalizeProfile({coins:431,buildings:['museum']});
+  assert.ok(saveProfile(original,storage,{replaceSnapshot:raw}));
+  assert.equal(saveProfile(temporary,storage,{replaceSnapshot:raw}),false);
+  const restored=loadProfile(storage);
+  recordCampaign(restored,state);
+  assert.ok(restored.coins>431);
+  assert.ok(restored.buildings.includes('museum'));
+  assert.ok(saveProfile(restored,storage));
+  const replay=loadProfile(storage);
+  recordCampaign(replay,state);
+  assert.equal(replay.coins,restored.coins);
+  assert.deepEqual(replay.rewards,restored.rewards);
+  assert.equal(replay.archive.length,1);
+ }
+});
+test('unrecognized city imports and denied reads never reset an existing profile',()=>{
+ for(const profile of [{},{version:3,coins:125},{player:'senate'}])
+  assert.throws(()=>importProfile(JSON.stringify({kind:'spqr-legacy-profile',profile})));
+ let wrote=false;
+ assert.equal(saveProfile(normalizeProfile({coins:80}),{getItem(){throw Error('denied')},setItem(){wrote=true}}),false);
+ assert.equal(wrote,false);
+});
