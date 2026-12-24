@@ -71,15 +71,15 @@ test('AI detachments spend only their own command allowance and conserve personn
 test('Shache negotiates separate local and sovereign permits, pays for a Pamir camp, feeds it through winter and withdraws',()=>{
  let s=open();
  const initial=guard(s).men;
- for(let turn=1;turn<=55;turn++){
+ for(let turn=1;turn<=88;turn++){
   advance(s);
-  if([38,42,45,48,53].includes(turn)){
+  if([38,42,54,68,74,77,80,83,86].includes(turn)){
    assert.equal(validPlayableCampaign(s),true);
    s=reload(s);
    assert.deepEqual(inspectState(s),[]);
   }
   const e=post(s),unit=force(s),base=e.foothold;
-  const paper=s.world.agreementLetters.find(l=>l.actor==='shache'&&l.target==='puli'&&l.type==='military_access');
+  const paper=s.world.agreementLetters.findLast(l=>l.actor==='shache'&&l.target==='puli'&&l.type==='military_access');
   assert.equal(s.regions.find(r=>r.id==='puli').owner,'puli');
   assert.equal(e.legalSovereign,e.id);
   if(turn===18){
@@ -90,14 +90,24 @@ test('Shache negotiates separate local and sovereign permits, pays for a Pamir c
    assert.equal(e.controller,e.id);
    assert.equal(e.administrativeStatus,'self_governing');
   }
-  if(turn<42)assert.ok(!unit);
+  if(turn<74)assert.ok(!unit);
+  if([42,54].includes(turn)){
+   assert.equal(paper.status,'no_reply');
+   assert.equal(militaryAccessStatus(s,'shache','puli').allowed,false);
+   assert.ok(!base);
+  }
+  if(turn===68){
+   assert.equal(paper.status,'accepted');
+   assert.equal(militaryAccessStatus(s,'shache','puli').allowed,true);
+   assert.equal(s.factions.shache.treasury,22,'permission alone does not pay for departure');
+  }
   if(turn===38){
    assert.ok(e.access.shache>s.year*12+s.month);
    assert.equal(paper.status,'pending');
    assert.equal(militaryAccessStatus(s,'shache','puli').allowed,false);
    assert.deepEqual(paper.access.permittedTerritories,['puli']);
   }
-  if(turn===41){
+  if(turn===73){
    for(const mode of ['revoked','treasury','pack']){
     const n=reload(s);
     if(mode==='revoked')delete post(n).access.shache;
@@ -110,7 +120,7 @@ test('Shache negotiates separate local and sovereign permits, pays for a Pamir c
    }
    s=reload(s);
   }
-  if(turn===42){
+  if(turn===74){
    assert.equal(paper.status,'accepted');
    assert.equal(unit.expedition.southernPost,true);
    assert.equal(unit.expedition.localObjectiveId,e.id);
@@ -123,26 +133,32 @@ test('Shache negotiates separate local and sovereign permits, pays for a Pamir c
    assert.equal(validPlayableCampaign(broken),false);
    assert.ok(inspectState(broken).some(x=>x.code==='invalid-southern-post'));
   }
-  if(turn===44){
+  if(turn===76){
    assert.equal(unit.region,'puli');
    assert.equal(base.owner,'shache');
    assert.equal(base.level,0);
    assert.equal(base.project.targetLevel,1);
   }
-  if(turn===45){
+  if(turn===77){
    const cargo=base.shipments[0];
    assert.equal(base.stockFood,0);
    assert.deepEqual(cargo.route,['shache','puli']);
    assert.deepEqual([cargo.food,cargo.transportCost],[4,4]);
-   assert.equal(s.factions.shache.treasury,15);
+   assert.equal(s.factions.shache.treasury,14);
   }
-  if(turn>=46&&turn<=49){
-   assert.equal(base.stockFood,49-turn);
+  if(turn===78)assert.equal(base.stockFood,1);
+  if(turn===79)assert.equal(base.shipments[0].food,4);
+  if(turn===80){
+   assert.equal(base.stockFood,3);
+   assert.equal(base.shipments[0].food,2);
+   assert.equal(base.shipments[0].transportCost,4);
+  }
+  if(turn>=81&&turn<=85){
+   assert.equal(base.stockFood,85-turn);
    assert.equal(unit.expeditionSupply.status,'depot');
    assert.equal(unit.men,1250);
   }
-  if(turn===50)assert.equal(base.shipments[0].food,4);
-  if(turn===53){
+  if(turn===86){
    assert.equal(e.lastFootholdLoss.reason,'abandoned');
    assert.ok(!base);
    assert.equal(unit.move.to,'shache');
@@ -154,15 +170,19 @@ test('Shache negotiates separate local and sovereign permits, pays for a Pamir c
 });
 
 test('a poor court evacuates in the last clear month instead of dismantling the depot before a blocked return',()=>{
- let s=open(230);
- for(let i=1;i<=55;i++)advance(s);
+ let s=open(314);
+ for(let i=1;i<=79;i++)advance(s);
  s=reload(s);
- assert.equal(post(s).foothold.stockFood,1);
+ assert.equal(post(s).foothold.shipments[0].food,4);
+ // Same camp as the funded run. Only the available treasury changes.
+ assert.equal(s.factions.shache.treasury,14);
+ s.factions.shache.treasury-=5;
  advance(s);
  const back=force(s).move;
  assert.equal(s.month,9);
  assert.equal(s.factions.shache.treasury,11);
  assert.equal(post(s).lastFootholdLoss.reason,'abandoned');
+ assert.equal(post(s).lastFootholdLoss.stockFood,3);
  assert.equal(back.to,'shache');
  assert.equal(back.remaining,2);
  assert.ok(!back.winterWait);
@@ -174,16 +194,32 @@ test('a poor court evacuates in the last clear month instead of dismantling the 
  assert.deepEqual(inspectState(s),[]);
 });
 
+test('the unmodified 230 campaign leaves when local consent runs short even with money for a shipment',()=>{
+ let s=open(230);
+ for(let i=1;i<=54;i++)advance(s);
+ s=reload(s);
+ assert.equal(post(s).foothold.stockFood,1);
+ advance(s);
+ assert.equal(post(s).access.shache-(s.year*12+s.month),5);
+ assert.equal(s.factions.shache.treasury,13);
+ assert.equal(post(s).lastFootholdLoss.reason,'abandoned');
+ assert.equal(force(s).move.to,'shache');
+ advance(s);advance(s);
+ assert.equal(force(s).region,'shache');
+ assert.equal(force(s).men,1250);
+ assert.deepEqual(inspectState(s),[]);
+});
+
 test('an autumn convoy pays for only the shortfall if three rations remain',()=>{
- let s=open(169);
- for(let i=1;i<=92;i++)advance(s);
+ let s=open(592);
+ for(let i=1;i<=104;i++)advance(s);
  s=reload(s);
  const base=post(s).foothold;
  assert.equal(base.stockFood,3);
  assert.equal(base.shipments.length,1);
  assert.equal(base.shipments[0].food,2);
  assert.equal(base.shipments[0].transportCost,4);
- assert.equal(s.factions.shache.treasury,8);
+ assert.equal(s.factions.shache.treasury,15);
  for(let food=4;food>=0;food--){
   advance(s);
   assert.equal(post(s).foothold.stockFood,food);
@@ -194,8 +230,8 @@ test('an autumn convoy pays for only the shortfall if three rations remain',()=>
 });
 
 test('a funded autumn camp covers all five rations including the two months before snowfall',()=>{
- let s=open(85);
- for(let i=1;i<=116;i++)advance(s);
+ let s=open(169);
+ for(let i=1;i<=68;i++)advance(s);
  assert.equal(s.month,9);
  assert.equal(post(s).foothold.shipments[0].food,5);
  assert.equal(post(s).foothold.shipments[0].transportCost,4);
@@ -207,7 +243,7 @@ test('a funded autumn camp covers all five rations including the two months befo
   assert.equal(force(s).men,1250);
  }
  assert.equal(s.month,2);
- for(let i=0;i<3;i++)advance(s);
+ for(let i=0;i<6;i++)advance(s);
  assert.equal(force(s).region,'shache');
  assert.equal(force(s).men,1250);
  assert.deepEqual(inspectState(s),[]);
