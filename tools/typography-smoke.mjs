@@ -55,7 +55,7 @@ try {
   if(name==='atlas')assert.ok((await page.locator('.strength-line b').evaluateAll(els=>els.map(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length}))).every(n=>n===1),'strength values and unknown labels remain on one line');
   assert.ok(fontResponses.some(r=>r.status()===200),`${name}: local font response succeeds`);
   assert.equal((await fontResponses[0].body()).length,1142552,`${name}: complete font file`);
-  await page.screenshot({path:`typography-${name}-1920x1080.png`});
+  await page.screenshot({path:`typography-${name}-1920x1080.png`,timeout:90000});
   if(name==='atlas'){
    // Alerts are empty on the starting map. Open a recent confirmed loss so the
    // fallback and glyph checks include the heading, location button and hint.

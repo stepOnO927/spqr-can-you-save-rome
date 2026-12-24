@@ -147,6 +147,10 @@ try{
  await hit('italy');
  await page.locator('[data-theater-choice="italiaN"]').click();
  await page.locator('#control-scout').click();
+ const confirmation=page.locator('#control-scout-feedback');
+ assert.match(await confirmation.innerText(),/5 treasury and about 4 months/);
+ await confirmation.getByRole('button',{name:'CONFIRM',exact:true}).click();
+ await page.locator('#control-scout:disabled').waitFor({state:'attached'});
  const readTraveler=async()=>{
   await page.locator('#save-slot').selectOption('1');
   await page.locator('#save').click();
