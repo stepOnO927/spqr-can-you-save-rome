@@ -1,4 +1,4 @@
-import {geographyAt} from './geographic-scope.js';
+import {geographyAt,inactiveTheaterHint} from './geographic-scope.js';
 import {marchDestinations} from './march-destinations.js';
 import {installGuides,scenarioGuides,territoryChoices,territoryLayers} from './territory-interaction.js';
 import {mountLiving} from '../living-ui.js';
@@ -887,7 +887,7 @@ function showGeography({lng,lat,reference}){
  const {area,inactive,onLand,nearby}=geographyAt(state.regions,lng,lat),zh=lang==='zh';
  const title=reference?(zh?'罗马历史范围':'ROMAN HISTORICAL EXTENT'):inactive?(zh?'当前剧本未开放':'OUTSIDE THIS SCENARIO'):(zh?'战区范围以外':'OUTSIDE MODELED THEATERS');
  const detail=reference?(zh?'此处仅有约公元前60年的参考轮廓，不能确定公元前49年的归属。':'The outline around 60 BCE does not establish control in 49 BCE.'):
-  inactive?(zh?'此处的示意战区仅在汉朝主战役开放。':'This schematic theater is only active in the Han campaign.'):
+  inactive?n(inactiveTheaterHint(inactive)):
   onLand?(zh?'此处陆地尚未划入可操作战区。不能据此推断无人居住或可以占领。':'This land has no selectable theater here. It may be settled or governed.'):
   (zh?'简化底图未标出此处陆地。海运须走已开放的航线，岸线及小岛可能有偏差。':'The simplified base map shows no land here. Use an established sea route. Coastlines and small islands may differ.');
  inspect(title,[area&&n(area.name),detail,zh?'虚线表示示意范围。下列距离为直线距离，查看战区不会下达行军令。':'Dashed lines mark approximate guides. Distances are straight-line estimates. Viewing a theater issues no order.'].filter(Boolean).join(' · '));

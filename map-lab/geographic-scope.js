@@ -1,6 +1,24 @@
 import land from '../land.js?v=world-main-merge-1';
 import {MARCH_POINTS} from '../march-geography.js';
 import {contextAreas} from '../context-areas.js';
+import {REGIONS} from '../data.js?v=world-main-merge-1';
+
+// Use public setup metadata only. A guide outside the current campaign
+// must never reveal the owner, garrison or reports of another scenario.
+export function inactiveTheaterHint(id){
+ const theater=REGIONS.find(r=>r.id===id);
+ if(!theater)return ['This area is outside the current scenario.','此处不在当前剧本范围内。'];
+ const [en,zh]=theater.name;
+ if(theater.eurasia)return [
+  en+' is available in a new campaign with Eurasia · Southern Route enabled. Mountain passes can close in winter.',
+  zh+'需在新战役中启用“欧亚南道”。山口可能在冬季封闭。'
+ ];
+ if(['han','shanshan'].includes(theater.owner))return [
+  en+' is available when playing as Han or enabling Eurasia · Southern Route. Use the Southern Route for overland travel from Rome.',
+  zh+'可在新战役中选择西汉或启用“欧亚南道”。从罗马陆路东征需启用南道。'
+ ];
+ return [en+' lies outside this campaign. Check the scenario when starting a new game.',zh+'未纳入本局。开始新战役时可查看剧本范围。'];
+}
 
 // Repeatable inspection windows in WGS84, not political or scenario borders.
 // Keep longitudes disjoint so a gap can be counted in only one window.

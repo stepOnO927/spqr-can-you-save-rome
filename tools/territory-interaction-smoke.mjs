@@ -97,15 +97,36 @@ try{
  assert.deepEqual(proof,['caesar',true,38,true,false,true]);
  console.log('Started Southern Route from campaign setup and saved the same 38 theaters from the atlas.');
  await handoff('caesar');
+ async function clickOutside(center){
+  await page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
+  const point=await page.waitForFunction(center=>{
+   const m=window.__atlasCamera,c=m.getCanvas(),p=m.project(center),box=c.getBoundingClientRect();
+   const x=p.x+box.left,y=p.y+box.top;
+   return document.elementFromPoint(x,y)===c&&{x,y};
+  },center);
+  const {x,y}=await point.jsonValue();
+  await page.mouse.click(x,y);
+ }
+ // Scenario suggestions use public setup choices. They must not unlock
+ // the inactive area or offer a march to it.
+ for(const [point,en,zh,han] of [
+  [[75.2,37.8],/Puli.*Southern Route/,/蒲犁.*欧亚南道/,false],
+  [[108.95,34.27],/Guanzhong.*Southern Route/,/关中.*欧亚南道/,true]
+ ]){
+  await clickOutside(point);
+  const detail=page.locator('#selection-detail');
+  await detail.filter({hasText:en}).waitFor();
+  assert.equal((await detail.innerText()).includes('playing as Han'),han);
+  assert.equal(await page.locator('[data-march-from],[data-march-target],[data-region-facts]').count(),0);
+  await page.locator('#language').click();
+  assert.match(await detail.innerText(),zh);
+  assert.equal((await detail.innerText()).includes('选择西汉'),han);
+  await page.locator('#language').click();
+ }
+ console.log('Inactive Puli and Guanzhong guides explain different scenario choices in both languages.');
  // Click physical land outside the political outlines. A view shortcut
  // must move the camera and open a real theater without issuing an order.
- await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[74,40],zoom:6.6})});
- const gap=await page.waitForFunction(()=>{
-  const m=window.__atlasCamera,c=m.getCanvas(),p=m.project([74,40]),box=c.getBoundingClientRect();
-  const x=p.x+box.left,y=p.y+box.top;
-  return document.elementFromPoint(x,y)===c&&{x,y};
- });
- const {x,y}=await gap.jsonValue();await page.mouse.click(x,y);
+ await clickOutside([74,40]);
  const view=page.locator('[data-view-theater]').first();
  await view.waitFor({state:'visible'});
  assert.match(await page.locator('#selection-detail').innerText(),/Central Asia.*no selectable theater/);

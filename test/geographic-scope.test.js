@@ -4,11 +4,32 @@ import {newGame} from '../engine.js?v=world-main-merge-1';
 import {focusState} from '../national-focus.js';
 import {proposeAgreement} from '../agreements.js';
 import {marchDestinations} from '../map-lab/march-destinations.js';
-import {geographyAt,windows} from '../map-lab/geographic-scope.js';
+import {geographyAt,windows,inactiveTheaterHint} from '../map-lab/geographic-scope.js';
 import {auditLandWindows} from '../scripts/territory-coverage.mjs';
 import historical from '../historical-territories.js';
 import {contextAreas} from '../context-areas.js';
 import land from '../land.js';
+
+test('inactive guides name the actual scenario choices without revealing military information',()=>{
+ const classic=newGame('caesar').regions,han=newGame('han').regions,connected=newGame('caesar',{eurasia:true,seed:13}).regions;
+ const missing=connected.filter(r=>!classic.some(a=>a.id===r.id));
+ assert.equal(missing.length,10);
+ for(const region of missing){
+  const [en,zh]=inactiveTheaterHint(region.id);
+  assert.ok(en.includes(region.name[0])&&zh.includes(region.name[1]));
+  assert.match(en,/Southern Route/);
+  assert.match(zh,/欧亚南道/);
+  const enabled=han.some(a=>a.id===region.id);
+  assert.equal(en.includes('playing as Han'),enabled);
+  assert.equal(zh.includes('选择西汉'),enabled);
+  const feature=contextAreas.features.find(f=>f.properties.id===region.id);
+  const ring=feature.geometry.coordinates[0][0].slice(0,-1);
+  const point=[0,1].map(i=>ring.reduce((sum,p)=>sum+p[i],0)/ring.length);
+  assert.equal(geographyAt(classic,...point).inactive,region.id);
+  assert.equal(geographyAt(han,...point).inactive,enabled?undefined:region.id);
+  assert.equal(geographyAt(connected,...point).inactive,undefined);
+ }
+});
 
 test('physical land denominator excludes holes and counts shared control, guides and inactive areas once',()=>{
  const box=(a,b)=>[[a,0],[b,0],[b,1],[a,1],[a,0]];

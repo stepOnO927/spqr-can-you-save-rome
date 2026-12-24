@@ -199,11 +199,11 @@ This is a current-state audit of **TERRITORIUM**, **THE FORGOTTEN REALMS**, **MA
 
 ## Map coverage measured now
 
-`node scripts/audit-territories.mjs` reports 30 main playable theaters and 34 valid routes, with no isolated theater. Seventeen sourced historical polygon features exist, including one broad Roman extent that is intentionally not assigned as an exact theater. The six theater IDs without a sourced historical polygon are `illyricum`, `hanGuanzhong`, `hanHenan`, `hanShu`, `hanHexi`, and `shanshanOasis`. The Han atlas has 94 regions and 124 valid routes; 44 regions have custom geometry anchors and 50 use their region coordinate fallback. These figures measure coverage, not historical correctness.
+The complete scenario registry has 38 theaters and 43 routes. Compared with the 30 theaters and 34 routes on ed11bb0a1, it adds Hecatompylos, Aria, Merv, Bactra, Puli, Shache, Yutian and Qiemo. The connected Eurasia opening includes all 38. The classic Caesar opening uses 28 theaters and 33 links. Selecting Han without the Southern Route gives 33 theaters and 37 links across two separate military networks. The standalone Han atlas has 94 regions and 124 valid routes, with 44 custom anchors and 50 coordinate fallbacks. Run `node scripts/audit-territories.mjs` for the registry and inspection windows.
 
 ### Opening geography supplement
 
-Map Lab draws six dashed, unfilled context areas from [context-areas.js](context-areas.js). The audit keeps historical polygons separate. These six now have sketch coverage only. The text below describes the earlier fallback for unmapped areas.
+Seventeen historical polygons include one reference-only Roman extent. Eleven theaters use dashed, unfilled [schematic guides](context-areas.js), including five Southern Route courts. Clicking an inactive guide explains which new campaign includes it. Han alone does not enable the five courts. Neither inspection nor a camera jump grants access. The four diagnostic windows use physical land as their denominator. An independent boundary for the intended playable world remains undefined, so the share of all intended land cannot be inferred from the fact that every modeled outline has an interaction target. The following notes describe the earlier six guides.
 
 | Theater | Evidence and interpretation |
 |---|---|
@@ -224,7 +224,7 @@ The Map Lab's `map-lab/territory-facts.js` explicitly calls an unmapped theater 
 2. **Italian and multi-party politics:** extend local objectives and negotiated settlements beyond the current town and three-court restitution cases; verify that every changed title, occupation and border has corresponding military, supply, diplomatic and AI effects.
 3. **Long-distance expeditions:** verify a full network of bases, shipments, passage permissions and player/AI decisions across multiple regions and interrupted routes. A passing single-route smoke check is insufficient.
 4. **Organizations and social world:** check every requested organization record field and action, plus the named social encounter types, observed reputation, relationships, memory and diplomatic effects. Mark an item complete only after gameplay and save/browser evidence cover it.
-5. **Map and long-run acceptance:** close the six sourced-outline gaps only where the source supports a historical shape; otherwise keep the map anchor explicitly uncertain. Test the Mediterranean, Iran, Central Asia and Han map, including Liu-lineage and hidden-achievement constraints, over long campaigns.
+5. **Map and long-run acceptance:** close the eleven sourced-outline gaps only where the source supports a historical shape; otherwise keep the map anchor explicitly uncertain. Test the Mediterranean, Iran, Central Asia and Han map, including Liu-lineage and hidden-achievement constraints, over long campaigns.
 6. **Final verification:** repeat the four briefs' required playtests against the final review head, check the public package, and record any intentionally unresolved historical uncertainty. The branch remains review material until the owner explicitly authorizes a merge or hosting cutover.
 
 ## Review-head evidence by increment
