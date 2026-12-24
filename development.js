@@ -285,6 +285,45 @@ for(const card of [...MATERIALS,...IDEAS,...BUILDINGS]){
   titleZh:'凯撒《内战记》'+section+' · '+zh
  }));
 }
+const catoReadings={
+ "estate-organization": [
+  "[1] Inspect the land more than once before buying. [2] After arrival, the owner tours the property and checks the overseer’s accounts.",
+  "[1] 买地前应多次察看。[2] 庄园主抵达后巡视田产，核查管事的账目。"
+ ],
+ "estate-labor-control": [
+  "[5] The overseer answers to the owner for discipline and provisions. These are instructions to a manager. They tell us little about how enslaved people experienced the estate.",
+  "[5] 管事向主人负责，既要执行惩戒，也要供应衣食。这里记载的是对管事的要求，受奴役者的亲身经历很少见于这段文字。"
+ ],
+ "negotiated-crop-shares": [
+  "[136] Compare the grain shares for different soils. [137] The subject shifts to a vineyard and fodder for oxen. The grain fractions belong to the preceding chapter.",
+  "[136] 可对照不同土质下的谷物分成比例。[137] 转谈葡萄园和耕牛饲料。谷物分成的具体比例见前一章。"
+ ],
+ "water-control": [
+  "[151] A grower from Nola explains how to water cypress seedbeds gently in dry weather. [155] Winter runoff calls for clearing hillside ditches.",
+  "[151] 诺拉的种植者讲解天旱时如何轻浇柏树苗床。[155] 冬季排水要清理坡地的沟渠。"
+ ],
+ "grain-storage": [
+  "[92] The recipe uses olive press residue in a clay coating. The granary must dry before the cooled grain goes in. Cato claims this deters pests.",
+  "[92] 加图建议把榨橄榄留下的废液掺入泥中涂仓，等泥层干透再放入晾凉的谷物。他认为这样可以防虫。"
+ ],
+ "metalworking": [
+  "[135] Look for sickles, spades and axes on the shopping list for Cales and Minturnae. The list gives buyers destinations, without reporting how much iron each town produced.",
+  "[135] 卡莱斯和明图尔奈的采购清单中有镰刀、铲和斧。加图指明了采买地点，未记载两地的铁器产量。"
+ ],
+ "craft-workshops": [
+  "[135] Cato sends buyers to Rome for storage jars and to Venafrum for tiles. A place of purchase alone cannot locate the kiln.",
+  "[135] 加图建议去罗马买大陶缸，去维纳弗鲁姆买瓦。仅凭采购地点无法断定窑址。"
+ ],
+ "grain-processing": [
+  "[10] The olive estate needs one donkey mill. [11] The vineyard list calls for three. Both inventories also include a hand mill.",
+  "[10] 橄榄园清单列出一套驴拉磨。[11] 葡萄园清单列出三套。两张清单都列有手推磨。"
+ ]
+};
+for(const card of [...MATERIALS,...IDEAS]){
+ const guide=catoReadings[card.id];
+ if(!guide)continue;
+ card.source={...card.source,titleZh:card.source.title.replace('Cato, On Agriculture ','加图《农业志》第').replace(', ','、')+'章',guide};
+}
 // Attalus numbers speeches by section and correspondence by letter.
 // The two letter references still give the paragraph numbers in the title.
 const ciceroPassages={

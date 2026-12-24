@@ -1,5 +1,11 @@
 # Development card source audit
 
+## Cato in the estate and workshop cards
+
+Eight cards share the [Latin text of On Agriculture](https://thelatinlibrary.com/cato/cato.agri.html). The new bilingual guides use the bracketed chapter numbers printed there. They are editorial summaries available offline once the game loads. Chapter 136 supplies the grain fractions, while 137 concerns a vineyard. The cypress nursery in 151 and winter drainage in 155 serve different purposes. Chapter 135 gives procurement advice and cannot locate every workshop. Chapters 10 and 11 count different equipment for two example estates.
+
+Run node tools/development-source-browser-sweep.mjs for both campaign layouts, and node tools/library-browser-smoke.mjs for the permanent collection. The local sweep simulates external navigation. A separate Chrome request for the Latin page timed out during this review, although the text was accessible via web search.
+
 ## Cicero passage navigation
 
 Thirteen research cards link to sixteen distinct Attalus targets across nine documents. Training Camp inherits Training Ground. For speeches the address opens the first numbered section of the reading. For correspondence it opens a letter, with the paragraph range in the link text where needed. Both the development panel and Legacy library show localized citation titles.

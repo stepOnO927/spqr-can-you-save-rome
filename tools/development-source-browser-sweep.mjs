@@ -39,7 +39,7 @@ try{
     await page.locator(`[data-dev-branch="${branch}"]`).click();
     const actual=await page.locator('.dev-tree [data-tech-node]').evaluateAll(cards=>cards.map(card=>{
      const anchor=card.querySelector('.dev-card-body > a[target="_blank"]');
-     return {id:card.dataset.techNode,urls:[...card.querySelectorAll('.dev-card-body > a[target="_blank"]')].map(a=>a.href),href:anchor?.getAttribute('href'),label:anchor?.textContent?.trim(),rel:anchor?.getAttribute('rel'),context:card.querySelector('.dev-card-body > p:not(.dev-prerequisite)')?.textContent?.trim()};
+     return {guide:card.querySelector(".source-guide p")?.textContent,id:card.dataset.techNode,urls:[...card.querySelectorAll('.dev-card-body > a[target="_blank"]')].map(a=>a.href),href:anchor?.getAttribute('href'),label:anchor?.textContent?.trim(),rel:anchor?.getAttribute('rel'),context:card.querySelector('.dev-card-body > p:not(.dev-prerequisite)')?.textContent?.trim()};
     }));
     assert.equal(actual.length,items.length,`${surface}/${width}/${lang}/${branch}: catalog size`);
     assert.equal(new Set(actual.map(card=>card.id)).size,items.length,'duplicate development card');
@@ -48,6 +48,7 @@ try{
      assert.ok(card,`${item.id} missing`);
      assert.deepEqual(card.urls,readings(item).map(r=>r.url),item.id);
      assert.equal(card.href,item.source.url,`${item.id}: rendered source URL`);
+     assert.equal(card.guide,item.source.guide?.[lang==="zh"?1:0],item.id);
      assert.ok(card.label?.includes(lang==='zh'&&item.source.titleZh||item.source.title),`${item.id}: source title missing`);
      assert.match(card.label,lang==='zh'?/^史料来源/:/^Historical source/);
      assert.match(card.rel,/noopener/);assert.match(card.rel,/noreferrer/);
@@ -58,6 +59,11 @@ try{
      await toggle.click();
      assert.equal(await toggle.getAttribute('aria-expanded'),'true',`${item.id}: phone detail did not open`);
      assert.equal(await page.locator(`#tech-${item.id} .dev-card-body > a[target="_blank"]:visible`).count(),readings(item).length,`${item.id}: phone source not reachable`);
+     if(item.source.guide){
+      const guide=page.locator('#tech-'+item.id+' .source-guide');
+      await guide.locator('summary').click();
+      assert.ok(await guide.locator('p').isVisible(),item.id);
+     }
      await toggle.click();
     }
     if(branch==='material'){

@@ -4,6 +4,8 @@
 
 - **[Return harbors](docs/return-harbors.md).** Lost ports and blockades now trigger checks for open alternatives. A controlled VIII returns to Narbo before a land battle. The original zero-embarkation baseline predates the extraction reserve.
 
+- **[Cato readings](TECH_SOURCE_AUDIT.md).** Eight cards include bilingual chapter guides in both campaign screens and the Library. The external Latin page can be slow.
+
 - **[Cicero readings](TECH_SOURCE_AUDIT.md).** Thirteen research cards now give bilingual passage links. Four have separate secondary readings. Other authors and archaeological references remain under review.
 
 - **[Wartime knowledge sales](docs/quarterly-sale.md).** A quarterly sale lowered Caesarian debt across 30 runs from 176 to 151 months. The twelve additional starts went from 145 to 144. Five stability collapses across both groups remain open.
