@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Caesar readings](TECH_SOURCE_AUDIT.md).** Thirty bilingual chapter guides are available in both campaigns and the Library. Research and building source labels now cover the full Chinese catalog. Other authors and archaeological interpretations remain under review.
+
 - **[Corrected campaign durations](docs/observer-audit.md).** Six of 42 observer games ended before month 120. Use the per-run ledger for exposure, not the requested time limit. See [wartime refits](docs/wartime-refits.md) for the mission review and replay results.
 
 - **[Coastal extraction](docs/coastal-extraction.md).** XIII escaped Ancona without player purchases in one of 42 starts. The Senate won that run earlier. Review later stability and additional routes.

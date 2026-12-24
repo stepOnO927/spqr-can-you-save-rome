@@ -88,7 +88,7 @@ function effectsText(e,zh,national=false,buildingId=null){return Object.entries(
  return `<span class="dev-effect ${(key==='upkeep'||key==='decisionDelay'||key==='healthRisk'?value>0:value<0)?'negative':'positive'}">${esc(key==='loyalty'&&national?(zh?'各辖区忠诚 / 季':'Loyalty in each owned territory / quarter'):effectNames[key]?.[zh?1:0]||key)} ${value>0?'+':value<0?'−':''}${Math.abs(value)<1?(Math.abs(value)*100).toFixed(Math.abs(value)<.01?1:0)+'%':Math.abs(value)}</span>`;
  }).join('')}
 function sourceLink(item,zh,inline=false){
- return [item.source,...(item.additionalSources||[])].map(ref=>`<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source','史料来源')}: ${esc(zh&&ref.titleZh||ref.title)} ↗</a>${ref.guide?inline?`<p class="source-guide">${esc(ref.guide[zh?1:0])}</p>`:`<details class="source-guide"><summary>${enzh(zh,"Reading Cato · search by bracketed number","读加图 · 可按方括号内的章号检索")}</summary><p>${esc(ref.guide[zh?1:0])}</p></details>`:""}`).join(' ');
+ return [item.source,...(item.additionalSources||[])].map(ref=>`<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${enzh(zh,'Historical source','史料来源')}: ${esc(zh&&ref.titleZh||ref.title)} ↗</a>${ref.guide?inline?`<p class="source-guide">${esc(ref.guide[zh?1:0])}</p>`:`<details class="source-guide"><summary>${ref.guideLabel?esc(ref.guideLabel[zh?1:0]):enzh(zh,"Reading Cato · search by bracketed number","读加图 · 可按方括号内的章号检索")}</summary><p>${esc(ref.guide[zh?1:0])}</p></details>`:""}`).join(' ');
 }
 function specialistDetails(id,role,zh){
  const evidence=FIGURE_EVIDENCE[id],lang=zh?1:0;

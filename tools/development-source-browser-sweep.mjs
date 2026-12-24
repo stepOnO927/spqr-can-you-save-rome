@@ -61,6 +61,7 @@ try{
      assert.equal(await page.locator(`#tech-${item.id} .dev-card-body > a[target="_blank"]:visible`).count(),readings(item).length,`${item.id}: phone source not reachable`);
      if(item.source.guide){
       const guide=page.locator('#tech-'+item.id+' .source-guide');
+      if(item.source.guideLabel)assert.equal(await guide.locator('summary').innerText(),item.source.guideLabel[lang==='zh'?1:0]);
       await guide.locator('summary').click();
       assert.ok(await guide.locator('p').isVisible(),item.id);
      }

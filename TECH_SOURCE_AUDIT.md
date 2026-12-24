@@ -1,5 +1,20 @@
 # Development card source audit
 
+## Caesar in the field and at sea
+
+Thirty cards identify the work and chapter in both languages. Five draw on [Gallic War](https://adfonteslibrary.org/work-caesar-gallic-war) and twenty-five on [Civil War](https://adfonteslibrary.org/work-caesar-civil-war). Their expandable notes are editorial reading aids stored with the game. The cited author was a participant with a political interest in the narrative. Neither his figures nor the game bonuses should be treated as independent measurements.
+
+- Gallic War 2.11 distinguishes observing movement from establishing intent. The cavalry waited for the morning report. In 2.20 the officers' presence and prior experience both mattered during an alarm.
+- Civil War 2.25 describes Juba's riders and infantry guarding property. Their use as specialist scouts in game is an inference. In 2.3 a messenger precedes Nasidius and conveys a specific piece of news.
+- Compare Civil War 1.34 and 1.36 on stockpiling with 2.22 on the food left at surrender. The construction time in 1.36 belongs to the emergency at Arelate. It does not establish standard production rates.
+- Read 1.40, 1.48 and 1.54 in sequence to separate bridge repair, loss through flooding and boat-assisted reconstruction.
+
+All 84 research entries, 33 building entries and secondary citations now have Chinese source labels, including inherited material references. English titles and original destinations are preserved. Localized titles are editorial translations. The linked texts retain their original languages.
+
+Run node --test test/caesar-readings.test.js for coverage. The campaign sweep checks both layouts and both languages at widths 390 and 1440. The Library test opens the bridge note following a Cato entry. The separate player-network check tests access and Ad Fontes chapter targets, without evaluating the historical claims automatically.
+
+Browser results for this revision span eight combinations of layout, width and language. The Library path passed purchase, search, bilingual display and reload. Chrome found 142 citation uses across 117 entries and 75 separate addresses. The batch opened 73 addresses and confirmed all 28 distinct Caesar anchors against visible chapter numbers. The [German Digital Library exhibition](https://ausstellungen.deutsche-digitale-bibliothek.de/rosetta-stone) returned an empty response and [Pompeii Online](https://www.pompeionline.net/en/buildings-and-places/regio-viii/basilica-viii-1-1) timed out. A separate Chrome run without resource filtering returned HTTP 200 for both, with readable text about the Rosetta Stone and Basilica respectively. This is evidence of access on retry, not continuous availability.
+
 ## Cato in the estate and workshop cards
 
 Eight cards share the [Latin text of On Agriculture](https://thelatinlibrary.com/cato/cato.agri.html). The new bilingual guides use the bracketed chapter numbers printed there. They are editorial summaries available offline once the game loads. Chapter 136 supplies the grain fractions, while 137 concerns a vineyard. The cypress nursery in 151 and winter drainage in 155 serve different purposes. Chapter 135 gives procurement advice and cannot locate every workshop. Chapters 10 and 11 count different equipment for two example estates.

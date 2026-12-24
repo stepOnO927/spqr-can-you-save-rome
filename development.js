@@ -351,6 +351,85 @@ for(const card of [...MATERIALS,...IDEAS]){
  card.source=cite(anchor,section);
  if(second)card.additionalSources=[cite(...second)];
 }
+// Offline reading notes distinguish the author's narrative from the game rules.
+const caesarReadings={
+ 'legion-training':["The alarm interrupted camp construction. Caesar credits veterans’ judgment and officers who stayed with their legions.","警报打断了筑营。凯撒把应变归功于老兵的判断，也归功于留在军团身边的军官。"],
+ 'frontier-defense':["Follow the bridge guard at Ilerda. Six cohorts covered the crossing, camp and baggage while the army advanced.","留意伊莱尔达的守桥部队。大军前进时，六个步兵大队须同时保护渡口、营地和辎重。"],
+ 'reserve-mobilization':["Separate the cavalry already on campaign from men recently summoned in Gaul. Caesar lists contingents without describing a permanent reserve system.","分清随军征战已久的骑兵和新从高卢征召的人马。凯撒列举了各部兵力，常备预备役制度则是游戏推演。"],
+ 'senatorial-consultation':["Compare Caesar’s speech with what followed. The Senate approved an embassy, yet senators feared the cost of volunteering.","对照凯撒的演说和后续行动。元老院同意派使团，元老们却担心自告奋勇的后果。"],
+ 'central-administration':["Track Varro’s change of course through orders for troops, grain and ships. These are wartime demands on one province.","从征兵、调粮和造船的命令看瓦罗如何转变态度。这些命令反映的是一地的战时征调。"],
+ 'provincial-autonomy':["Who controls the gates? Compare how Corduba and Carmo respond to Varro. Caesar describes local choices during a change of allegiance.","谁控制着城门？比较科尔杜巴和卡尔莫纳如何回应瓦罗。凯撒写下了阵营更替时城市自己的选择。"],
+ 'diplomatic-accommodation':["Massilia invoked obligations to both commanders. Read on to see whom the city admitted and who took command.","马西利亚以两位统帅都有恩于本城为由申明立场。往下读，看城里接纳了谁，又由谁掌权。"],
+ 'public-works':["A broken crossing separated the foragers’ guard from support. A second bridge allowed reinforcements through while repairs continued.","断桥让掩护征粮的部队一度孤立。另一座桥让援军得以赶到，受损的桥仍需抢修。"],
+ 'field-reconnaissance':["Night scouts reported movement. Caesar still feared an ambush and waited for confirmation at dawn before sending cavalry.","夜间斥候发现敌军移动。凯撒仍担心伏击，等到拂晓复核军情才派出骑兵。"],
+ 'numidian-mounted-scouts':["At Utica, Varus sent Numidian riders and infantry to protect property in transit. Their scouting role here is a game inference.","在乌提卡，瓦鲁斯派努米底亚骑兵和步兵保护转运中的财物。游戏据此延伸出骑兵侦察用途。"],
+ 'galatian-auxiliary-muster':["Find Deiotarus in Pompey’s cavalry list. Caesar distinguishes his contingent from other troops supplied by allied rulers.","在庞培的骑兵名单里找德约塔鲁斯。凯撒将他带来的队伍与其他盟王提供的部队分列。"],
+ 'field-march-coordination':["Locate Fabius’s three legions before the march. Their winter quarters near Narbo mattered to the race for the Pyrenean passes.","先找出法比乌斯三个军团的出发地。纳尔博一带的冬营位置影响了争夺比利牛斯山口的行军。"],
+ 'field-reserve-command':["At Alesia, compare sending reinforcements with authorizing a sortie. Labienus was to leave the works only in extremis.","在阿莱西亚，增援和出击是两道不同的命令。拉比埃努斯只有在迫不得已时才能率部离开工事。"],
+ 'naval-crew-training':["Look for three distinct staffing needs along the Loire. Rowers, sailors and pilots had to be found while warships were built.","留意卢瓦尔河造船令中的三种人手。造战船的同时，还得征集桨手、水手和领航员。"],
+ 'fleet-coordination':["Compare Brutus’s naval command with Trebonius’s work on land. Then turn to 1.57 for the men placed aboard the smaller fleet.","先比较布鲁图斯的海上指挥和特雷博尼乌斯的陆上围攻，再翻到1.57看兵力如何配给船数较少的一方。"],
+ 'maritime-administration':["Follow the ships ordered by Varro through the transfer of authority in Spain. Pay attention to the cities as well as the commanders.","从瓦罗下令造船读到西班牙的权力交接。除了统帅，也要看负责出船的城市采取了什么行动。"],
+ 'maritime-intelligence':["Nasidius sent a small craft ahead to announce his approach. The passage concerns a message carried by sea, with no guarantee of wider visibility.","纳西狄乌斯先派小船通报自己即将抵达。这段写的是海上传讯，不能据此推知整片海域的舰队位置。"],
+ 'naval-engineering-education':["Compare two design choices for the British expedition. Lower sides aided loading and beaching, while greater beam allowed space for horses.","比较远征不列颠时的两项设计。降低船舷便于装载和拖船上岸，加宽船身则便于运马。"],
+ 'supply-organization':["Compare the grain assembled inside Massilia with the armed foraging parties near Ilerda in 1.40. One city prepared for isolation while an army needed open crossings.","对比马西利亚城内的储粮和1.40中伊莱尔达附近有军队掩护的征粮队。城里准备固守，野战军则需要畅通的渡口。"],
+ 'armory-craft':["Read the arms workshops alongside repairs to gates, walls and ships. All formed part of Massilia’s emergency preparations.","将兵器作坊与同段的城门、城墙和舰船修缮放在一起读。这些都是马西利亚的紧急备战措施。"],
+ 'siege-machinery':["Compare the attackers’ covered approaches with the defenders’ artillery. The strength of the missiles forced changes in the siege works.","对照攻方的掩蔽通道和守方的抛射器械。守军火力迫使攻城者调整工事。"],
+ 'bridge-engineering':["Trace the first repair, then the flood in 1.48. In 1.54 light boats carried troops across to secure a new bridge site.","先看第一次抢修，再读1.48的洪水。到1.54，轻舟载兵渡河，先为新的桥址夺取立足点。"],
+ 'port-facilities':["Follow the ships arriving with Domitius and those fitted out by the city. Harbour access shaped the choices available to both sides.","追踪多米提乌斯带来的船只和城内整备的舰船。谁能进入港口，影响了双方能采取的行动。"],
+ 'warehouse-management':["First find where the grain came from. In 1.36 distinguish grain for common use from other supplies held back for a siege.","先找出粮食从何处运来。再读1.36，分清供全城使用的粮食和预留给围城期间的其他物资。"],
+ 'shipyard-craft':["Distinguish Arelate, where Caesar ordered ships built, from Massilia, where Brutus took command. Construction and deployment happened in different places.","分清凯撒下令造船的阿雷拉特与布鲁图斯接掌舰队的马西利亚。建造和部署发生在两地。"],
+ 'improved-shipbuilding':["Caesar counts from the first timber cut to twelve warships fitted out. Treat the thirty days as his account of one emergency effort.","凯撒从伐下首批木材算到十二艘战船装备完毕。三十天是他对这次紧急造船的记载，不能当作通用工期。"],
+ 'naval-equipment':["Look for the hooks used to hold opposing ships together. Closing the distance let experienced legionaries fight on deck.","留意用来钩住敌船的器具。拉近距离以后，经验丰富的军团士兵便能在甲板上近战。"],
+ 'repair-facilities':["Massilia returned older hulls to service and fitted fishing craft with cover for their rowers. Separate repair from conversion.","马西利亚既修复旧舰，又给渔船加装掩护桨手的设施。注意修理与改装的区别。"],
+ 'maritime-warehousing':["The last grain came from public stocks. Caesar records the poor quality of the food but gives no dimensions for the storehouses.","最后的口粮取自公共储备。凯撒记下粮食品质之差，粮仓的尺寸与容量却无从得知。"],
+ 'military-transport-organization':["Follow the transports back from Dyrrachium to Brundisium. Then ask why Caesar could not immediately follow Pompey across the sea.","追踪运输船从狄拉基乌姆返回布伦迪西姆的航程。再看凯撒为何无法立即渡海追赶庞培。"]
+};
+for(const card of [...MATERIALS,...IDEAS]){
+ const guide=caesarReadings[card.id];
+ if(!guide)continue;
+ const titleZh=card.source.title.replace('Caesar, Civil Wars ','凯撒《内战记》').replace('Caesar, Gallic War ','凯撒《高卢战记》');
+ card.source={...card.source,titleZh,guide,guideLabel:['Reading Caesar · book and chapter','读凯撒 · 按卷章查阅']};
+}
+const sourceTitlesZh={
+"Polybius, Histories 21.45 (Shuckburgh)":"波利比乌斯《历史》21.45（Shuckburgh 英译）",
+"Polybius, Histories 3.22–26":"波利比乌斯《历史》3.22–26",
+"Cicero, De Legibus 2.8.19–22":"西塞罗《论法律》2.8.19–22",
+"Diodorus Siculus, Library of History 12.26.1":"西西里的狄奥多罗斯《历史文库》12.26.1",
+"Cicero, Pro Archia 7":"西塞罗《为阿基亚辩护》7",
+"Plutarch, Life of Crassus 25.1":"普鲁塔克《克拉苏传》25.1",
+"Plutarch, Life of Crassus 19.2":"普鲁塔克《克拉苏传》19.2",
+"Frontinus, Stratagems 1.2.1":"弗龙提努斯《谋略》1.2.1",
+"Aristotle, Politics VIII.4":"亚里士多德《政治学》第八卷第4章",
+"Varro, On Agriculture 1.17":"瓦罗《论农业》1.17",
+"Deutsche Digitale Bibliothek, Three Languages — One Decree":"德国数字图书馆《三种语言，一道法令》",
+"Polybius, Histories 4.7":"波利比乌斯《历史》4.7",
+"Ptolemy VIII, Royal Decrees of 118 BCE, §§50–72":"托勒密八世《公元前118年王令》第50–72节",
+"Strabo, Geography 7.4.6":"斯特拉波《地理志》7.4.6",
+"Polybius, Histories 3.22–24":"波利比乌斯《历史》3.22–24",
+"Pompeii Online, Basilica VIII.1.1":"庞贝在线 · 巴西利卡大厅 VIII.1.1",
+"Parco Archeologico dell’Appia Antica, Regina Viarum":"古阿庇亚大道考古公园《道路女王》",
+"Spain Tourism, Numantia siege centre":"西班牙旅游局 · 努曼提亚围城展览中心",
+"MuséoParc Alésia, Archaeology of the Siege":"阿莱西亚博物园 · 围城考古",
+"Oxford Roman Economy Project":"牛津大学罗马经济研究项目",
+"Sovrintendenza Capitolina":"罗马市文化遗产管理局",
+"Koutsoyiannis et al., Floods in Greece 11.4.3 (2012)":"Koutsoyiannis 等《希腊的洪水》11.4.3（2012年）",
+"Greek Ministry of Culture, Aptera Cisterns":"希腊文化部 · 阿普特拉蓄水池",
+"Rome Archaeology Office, Aqua Marcia":"罗马考古部门 · 马尔基亚水道",
+"Rome Archaeology Office, Cloaca Maxima":"罗马考古部门 · 大排水渠",
+"Vatican Museums, Scipio Barbatus Sarcophagus":"梵蒂冈博物馆 · 西庇阿·巴尔巴图斯石棺",
+"CIL I² 658":"《拉丁铭文集》CIL I² 658",
+"CIL I² 801":"《拉丁铭文集》CIL I² 801",
+"Plutarch, Life of Caius Gracchus 7.2":"普鲁塔克《盖乌斯·格拉古传》7.2",
+"Cicero, Letters to Atticus 4.4b (56 BCE)":"西塞罗《致阿提库斯书信集》4.4b（公元前56年）",
+"Freie Universität Berlin, Pompeii Baths Project":"柏林自由大学 · 庞贝浴场研究项目"
+};
+for(const card of [...MATERIALS,...IDEAS,...BUILDINGS]){
+ for(const ref of [card.source,...(card.additionalSources||[])]){
+  if(!ref||ref.titleZh)continue;
+  if(ref.title.startsWith('Caesar, Civil Wars '))ref.titleZh=ref.title.replace('Caesar, Civil Wars ','凯撒《内战记》');
+  else ref.titleZh=sourceTitlesZh[ref.title];
+ }
+}
 const materialPrerequisites={'stone-fortification':['barracks-design'],'metal-extraction':['quarrying'],'urban-drainage':['water-control']};
 const ideaPrerequisites={'reserve-mobilization':['legion-training'],'field-march-coordination':['legion-training'],'field-reserve-command':['frontier-defense'],'provincial-autonomy':['senatorial-consultation'],'commercial-agreements':['diplomatic-accommodation'],'estate-organization':['public-works'],'estate-labor-control':['estate-organization'],'negotiated-crop-shares':['estate-organization'],'seasonal-labor-contracts':['estate-organization'],'civic-education':['rhetorical-education']};
 for(const item of MATERIALS)item.prerequisites=materialPrerequisites[item.id]||item.prerequisites||[];

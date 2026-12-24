@@ -646,7 +646,7 @@ test('every building reference has a distinct drawing and names its cited histor
   const html=developmentPanel(newGrandGame('senate'),lang,'material');
   assert.equal((html.match(/data-building-reference=/g)||[]).length,BUILDINGS.length);
   assert.equal((html.match(/class="dev-reference-art"/g)||[]).length,BUILDINGS.length);
-  assert.match(html,lang==='en'?/Historical source: Plutarch, Life of Caius Gracchus 7\.2/:/史料来源: Plutarch, Life of Caius Gracchus 7\.2/);
+  assert.match(html,lang==='en'?/Historical source: Plutarch, Life of Caius Gracchus 7\.2/:/史料来源: 普鲁塔克《盖乌斯·格拉古传》7\.2/);
   assert.match(html,/data-building-reference="naval-depot"/);
   assert.match(html,/data-building-reference="coastal-fort"/);
   assert.match(html,/data-building-reference="naval-training"/);
