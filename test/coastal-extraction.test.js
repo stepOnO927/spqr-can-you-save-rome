@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {army,region,tick,upgradeSave,knowledgeTrade} from '../engine.js';
+import {newGrandGame,army,region,tick,upgradeSave,knowledgeTrade} from '../engine.js';
 import {coastalExtraction,fleet} from '../naval.js';
 import {ancona} from '../tools/ancona.mjs';
 
@@ -50,5 +50,28 @@ test('a negotiated sale pays for a real refit, pickup and crossing without a scr
    assert.equal(unit.men+unit.reconPending.loss,2986);
   }
   s=upgradeSave(structuredClone(s));
+ }
+});
+
+test('a threatened port keeps enough for extraction without player purchases',()=>{
+ let s=newGrandGame('parthia');s.seed=12345;
+ for(let month=1;month<=15;month++){
+  tick(s);
+  const a=army(s,'xiii'),f=fleet(s,'caesar-adriatic');
+  assert.ok(s.factions.caesar.treasury>=0);
+  if(month===7)assert.equal(a.region,'t013');
+  if(month===8)assert.equal(f.mobilizing,2);
+  if(month===10)assert.equal(f.order.targetPort,a.region);
+  if(month===11||month===12){
+   assert.equal(a.move.transportFleetId,f.id);
+   assert.equal(f.order.armyId,a.id);
+   assert.equal(a.men,2986);
+  }
+  if(month===13){
+   assert.equal(a.region,'cisalpine');
+   assert.equal(f.port,a.region);
+   assert.ok(f.reserve);
+  }
+  if(month%6===0||month===8||month===11)s=upgradeSave(JSON.parse(JSON.stringify(s)));
  }
 });

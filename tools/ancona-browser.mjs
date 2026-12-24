@@ -1,3 +1,4 @@
+import {newGrandGame,tick,upgradeSave} from '../engine.js';
 import {ancona} from './ancona.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -67,6 +68,29 @@ try{
   if([0,2,4].includes(i)){await el('#load').click();await el('#language').click()}
  }
  assert.deepEqual(cash,[63,61,59,36,27,18]);
+ let fresh=newGrandGame('parthia');fresh.seed=12345;
+ for(let month=1;month<=6;month++)tick(fresh);
+ fresh=upgradeSave(JSON.parse(JSON.stringify(fresh)));
+ await page.evaluate(()=>localStorage.clear());
+ await page.reload({waitUntil:'domcontentloaded',timeout:90000});
+ await el('#upload-save-file').setInputFiles({name:'august.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fresh))});
+ await el('#start-overlay').waitFor({state:'hidden'});
+ const observer=[];
+ for(let month=7;month<=15;month++){
+  await el('#advance').click();
+  const run=await save(),unit=run.armies.find(a=>a.id==='xiii'),ship=run.naval.fleets.find(f=>f.id==='caesar-adriatic');
+  observer.push(run.factions.caesar.treasury);
+  if(month===8)assert.equal(ship.mobilizing,2);
+  if(month===11)assert.equal(unit.move.transportFleetId,ship.id);
+  if(month===13){
+   assert.equal(unit.region,'cisalpine');
+   assert.equal(ship.port,unit.region);
+   assert.ok(ship.reserve);
+  }
+  if([8,11,12].includes(month)){await el('#load').click();await el('#language').click()}
+ }
+ assert.deepEqual(observer,[25,48,46,44,26,11,2,1,0]);
+ console.log('Independent evacuation',observer);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log('XIII returned to Ravenna after three bilingual reloads',cash);
 }finally{await browser.close()}

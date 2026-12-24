@@ -1,3 +1,4 @@
+import {checkpoint} from './ancona.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -19,10 +20,13 @@ try{
  for(const language of (replay?['en']:['en','zh'])){
   let state=newGrandGame(replay?'parthia':'caesar');
   if(replay){
-   state.seed=replay.seed;
-   for(let i=1;i<=replay.months;i++){
-    tick(state);
-    if(i%6===0)state=upgradeSave(JSON.parse(JSON.stringify(state)));
+   if(mode==='--return')state=upgradeSave(checkpoint('narbo'));
+   else{
+    state.seed=replay.seed;
+    for(let i=1;i<=replay.months;i++){
+     tick(state);
+     if(i%6===0)state=upgradeSave(JSON.parse(JSON.stringify(state)));
+    }
    }
    assert.equal(state.factions.caesar.treasury,replay.start);
   }else{state.year=-1;state.month=12}

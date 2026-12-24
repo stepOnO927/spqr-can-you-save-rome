@@ -1,12 +1,9 @@
-import {newGrandGame,tick,upgradeSave,diplomacy} from '../engine.js';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 
-// Only normal campaign orders. No extra ships, cash or territory.
-export function ancona(){
- let s=newGrandGame('parthia');s.seed=12345;
- for(let i=1;i<=8;i++){
-  tick(s);
-  if(i===6)s=upgradeSave(JSON.parse(JSON.stringify(s)));
- }
- if(!diplomacy(s,'parthia','caesar','improve'))throw Error('Unable to open negotiations');
- return s;
+// Frozen campaign checkpoints from 6802ec4d, before the AI set aside
+// passage money. Preserve both historical replays across AI revisions.
+export function checkpoint(port){
+ return JSON.parse(gunzipSync(readFileSync(new URL('../test/fixtures/'+port+'-6802ec4d.json.gz',import.meta.url))));
 }
+export function ancona(){return checkpoint('ancona')}

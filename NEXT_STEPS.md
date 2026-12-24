@@ -1,8 +1,8 @@
 # SPQR — remaining work
 
-- **[Coastal extraction](docs/coastal-extraction.md).** A legal Parthian purchase funds the evacuation of XIII from Ancona. The 42 passive starts still have no Caesarian embarkations.
+- **[Coastal extraction](docs/coastal-extraction.md).** XIII escaped Ancona without player purchases in one of 42 starts. The Senate won that run earlier. Review later stability and additional routes.
 
-- **[Return harbors](docs/return-harbors.md).** Lost ports and blockades now trigger checks for open alternatives. A controlled VIII returns to Narbo before a land battle. Caesar still has zero embarked months across 42 ordinary starts.
+- **[Return harbors](docs/return-harbors.md).** Lost ports and blockades now trigger checks for open alternatives. A controlled VIII returns to Narbo before a land battle. The original zero-embarkation baseline predates the extraction reserve.
 
 - **[Cicero readings](TECH_SOURCE_AUDIT.md).** Thirteen research cards now give bilingual passage links. Four have separate secondary readings. Other authors and archaeological references remain under review.
 

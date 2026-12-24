@@ -766,7 +766,11 @@ export function finishArmyTransport(s,unit,{defeated=false}={}){
  if(!convoy||convoy.owner!==unit.owner||convoy.order?.kind!=='transport'||convoy.order.armyId!==unit.id)return;
  const destination=s.regions.find(r=>r.id===movement.to);
  if(destination?.owner===convoy.owner&&destination.port&&convoy.zone===portZone(destination.id)){
-  convoy.port=destination.id;convoy.order=null;releaseScreens(s,convoy.id);return;
+  convoy.port=destination.id;convoy.order=null;releaseScreens(s,convoy.id);
+  if(s.grandMap&&convoy.owner!==s.player&&!movement.path?.length&&
+     s.factions[convoy.owner].treasury+nationalBudget(s,convoy.owner).projectedNet<0)
+   reserveFleet(s,convoy.owner,convoy.id);
+  return;
  }
  const home=nearestFriendlyPort(s,convoy,unit.region,true);
  convoy.port=null;
@@ -1368,15 +1372,28 @@ function reviewPickup(s,f){
 // A field command cut off on every landward side can return across its
 // own sea zone. Recompute the rendezvous after every land and naval phase.
 // Only public ownership, friendly orders, blockades and dated reports enter.
-export function coastalExtraction(s,a){
+// A pending probe can leave the last road exposed. Reserve money only,
+// never issue a transport order until the road actually closes.
+export function extractionReserve(s,owner){
+ let reserve=0;
+ for(const unit of s.armies){
+  if(unit.owner!==owner||unit.move||unit.men>3000)continue;
+  const a=unit.reconPending?.kind==='probe'?{...unit,reconPending:null}:unit;
+  const plan=coastalExtraction(s,a,true);
+  if(plan)reserve=Math.max(reserve,plan.cost);
+ }
+ return reserve;
+}
+export function coastalExtraction(s,a,forecast=false){
  if(!s.grandMap||!s.naval||a.owner===s.player||a.owner==='rebels'||a.move||
     a.aiCoastalRelief||a.aiCoastalGuard||a.aiGarrisonRegion||a.men>3000||
     !fieldTransportCandidate(a,a.owner))return;
  const owner=a.owner,ports=new Map(s.regions.map(r=>[r.id,r])),origin=ports.get(a.region);
  if(!origin?.port||origin.owner!==owner||isPortBlockaded(s,a.region))return;
  const land=LAND_APPROACHES.get(a.region)||[];
- if(!land.length||!land.every(id=>atWar(s,owner,ports.get(id)?.owner)))return;
- if(s.armies.some(b=>b!==a&&b.owner===owner&&b.men>=1200&&(b.move?.to||b.region)===a.region))return;
+ const hostile=land.filter(id=>atWar(s,owner,ports.get(id)?.owner)).length;
+ if(!hostile||hostile<land.length&&!(forecast&&hostile===land.length-1&&land.some(id=>ports.get(id)?.owner===owner)))return;
+ if(s.armies.some(b=>b.id!==a.id&&b.owner===owner&&b.men>=1200&&(b.move?.to||b.region)===a.region))return;
  const zone=portZone(a.region);
  const home=GRAND_ROUTES.filter(([x,y,k])=>k==='sea'&&(x===a.region||y===a.region))
   .map(([x,y])=>ports.get(x===a.region?y:x)).find(r=>r?.owner===owner&&r.port&&portZone(r.id)===zone&&
@@ -1393,10 +1410,10 @@ export function coastalExtraction(s,a){
   const activeNet=budget.projectedNet+fleetUpkeepDue(f)-fleetUpkeepDue({...f,reserve:false});
   const delay=refit?2:f.mobilizing||0;
   const cost=8+(refit?6:0)+delay*Math.max(0,-budget.projectedNet)+(pickup+2)*Math.max(0,-activeNet);
-  if(f.supply<20+fleetSupplyBurn(s,f)*(pickup+2)||s.factions[owner].treasury<cost||
+  if(f.supply<20+fleetSupplyBurn(s,f)*(pickup+2)||(!forecast&&s.factions[owner].treasury<cost)||
      s.factions[owner].food<(refit?2:0)+(delay+pickup+2)*Math.max(0,-budget.foodNet))continue;
   if(!pickup&&!f.reserve&&convoyAt(s,owner,a.region,a.men,home)!==f)continue;
-  return {fleet:f,to:home.id,refit,pickup};
+  return {fleet:f,to:home.id,refit,pickup,cost};
  }
 }
 

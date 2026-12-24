@@ -680,7 +680,7 @@ export function knowledgeTrade(s,buyer,seller,branch,id){
   buyerFaction.treasury-=price;sellerFaction.treasury+=Math.round(price*.7);
   bd.trade.push({seller,branch,id,remaining:months});return {ok:true,price,months,negotiated};
 }
-export function sellKnowledge(s,seller,buyer,branch,id,minimumPrice=0){
+export function sellKnowledge(s,seller,buyer,branch,id,minimumPrice=0,protectedCash=0){
  initializeDevelopment(s);const source=s.development[seller],recipient=s.development[buyer],key=branch==='material'?'knownMaterial':branch==='idea'?'knownIdeas':null,item=(branch==='material'?MATERIALS:branch==='idea'?IDEAS:[]).find(x=>x.id===id);
  if(!source||!recipient||!key||!item||!source[key].includes(id)||recipient[key].includes(id)||knowledgeInProgress(recipient,branch,id))return {ok:false,reason:'knowledge'};
  if(s.wars.some(w=>w.includes(seller)&&w.includes(buyer)))return {ok:false,reason:'war'};
@@ -692,7 +692,7 @@ export function sellKnowledge(s,seller,buyer,branch,id,minimumPrice=0){
  // An AI buyer keeps its levy reserve. If it already knows many engineering
  // practices but no institution, a larger reserve preserves a first idea
  // study from an endless stream of unsolicited knowledge sales.
- const reserve=knowledgeBuyerReserve(s,buyer);
+ const reserve=Math.max(protectedCash,knowledgeBuyerReserve(s,buyer));
  if(s.factions[buyer].treasury<price+reserve)return {ok:false,reason:'buyer treasury'};
  s.factions[buyer].treasury-=price;s.factions[seller].treasury+=price;
  recipient.trade.push({seller,branch,id,remaining:2,method:'sale'});return {ok:true,price};
