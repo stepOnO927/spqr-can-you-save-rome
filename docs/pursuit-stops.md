@@ -17,3 +17,15 @@ Quiet patrols can form a pair or a group of three when a single command would de
 ## Observer result
 
 Both runs used the intermediate-stop check. The second added the quiet-watch rule. All 15 records matched across the two runs. Five naval battles occurred in four starts (29, 2027, 8191 and 7321). Caesar had four fleet-months of interception, the Senate zero. Neither recorded a disrupted military crossing. The Senate won nine civil wars and Caesar six. The controlled tests establish coordinated patrol behavior, but the cohort supplies no evidence that the change increased ordinary contact frequency.
+
+## Scouting before a blockade
+
+An active AI squadron with light ships, at least 50 stores, hull 60 or better and enough funds for its wartime reserve can search an unobserved coast before a blockade. A recent hostile sighting, another search already assigned or a sweep in the previous four months suppresses a duplicate order. A negative search is remembered only as a dated mission. It does not reveal hidden ships or certify safe waters.
+
+Fleet movement now completes before the search roll. A ship arriving in the observation zone can be found even when it moves later in the fleet list. Ships sailing out no longer generate obsolete same-turn contacts there. Detection, counter-detection, evasion and battle still use the normal simulation.
+
+The browser test (node tools/naval-route-intel-browser.mjs --no-images) also imports two controlled Senate games with a funded Caesarian squadron. Both issue the same search before loading. In the Adriatic case Caesar obtains contact and intercepts. In the Tyrrhenian case the search misses and Caesar orders the blockade. In the storm regression the immediate blockade uses three triremes and two transports with the same monthly upkeep as the original mixed squadron.
+
+After enabling searches, the 15 observer games had six battles in four starts, eight Senate settlements, six Caesarian settlements and one unresolved war at month 120. Two Senate fleet-months and zero Caesarian fleet-months carried reconnaissance orders. Only 29 and 8191 changed. In 8191 Caesar reached -4 treasury compared with zero before. The short sample and downstream random events prevent attributing the additional battle to better strategy.
+
+Extending seed 29 to 240 months resolved the civil war in December 37 BCE with a Senate settlement. The full run had three naval battles.

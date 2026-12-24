@@ -290,3 +290,47 @@ test('two quiet patrols can combine against a fresh stronger contact without str
   }
  }
 });
+
+test('scouts observe the post-movement sea even when their target sails later in the roster',()=>{
+ for(const arriving of [true,false])for(const reverse of [true,false]){
+  const {s,hunter,enemy}=setup({actual:arriving?'ionian':'adriatic'});
+  s.player='senate';s.seed=1;s.naval.intel={};
+  hunter.ships={light:3};hunter.sailors=240;
+  enemy.owner='egypt';
+  assert.ok(orderFleet(s,'senate',hunter.id,'recon','adriatic').ok);
+  assert.ok(orderFleet(s,'egypt',enemy.id,'patrol',arriving?'adriatic':'ionian').ok);
+  if(reverse)s.naval.fleets.reverse();
+  advanceNaval(s);
+  assert.equal(enemy.zone,arriving?'adriatic':'ionian');
+  assert.equal(s.naval.intel.senate?.[enemy.id]?.source,arriving?'recon':undefined);
+ }
+});
+
+test('a funded light squadron searches before blockade and acts on the result after reload',()=>{
+ for(const actual of ['adriatic','tyrrhenian']){
+  let s=newGrandGame('senate');
+  s.factions.caesar.treasury=250;s.seed=1;
+  const visible=s.naval.fleets.find(f=>f.id==='senate-adriatic');
+  visible.zone=actual;visible.port=null;
+  for(const p of s.naval.pirates)p.pressure=0;
+  const scout=()=>s.naval.fleets.find(f=>f.id==='caesar-adriatic');
+  advanceNaval(s);
+  assert.equal(scout().order.kind,'recon');
+  assert.equal(scout().order.target,'adriatic');
+  s=upgradeSave(structuredClone(s));s.month++;
+  advanceNaval(s);
+  s=upgradeSave(structuredClone(s));
+  assert.deepEqual(scout().lastSweep,{zone:'adriatic',year:s.year,month:2});
+  const report=s.naval.intel.caesar?.[visible.id];
+  if(actual==='adriatic'){
+   assert.ok(report&&report.range[0]<report.range[1]);
+   assert.equal(scout().order.reportId,visible.id);
+  }else{
+   assert.equal(report,undefined);
+   assert.equal(scout().order.kind,'blockade');
+   scout().order=null;
+   s.month++;advanceNaval(s);
+   assert.equal(scout().order.kind,'blockade','an empty sweep must not trigger endless repeat searches');
+  }
+ }
+});

@@ -48,7 +48,7 @@ try{
   await targets.selectOption('caesar-adriatic');
   const note=page.locator('[data-sea-risk="senate-adriatic"]');
   assert.match(await note.innerText(),lang==='zh'?/2支舰队合计.*8–15.*4–9[\s\S]*已过追击时限/:/2 fleets combined.*8–15.*4–9[\s\S]*pursuit expired/);
-  await note.screenshot({path:resolve(output,lang+'.png')});
+  if(!process.argv.includes('--no-images'))await note.screenshot({path:resolve(output,lang+'.png')});
   await page.locator('[data-naval-tab="intelligence"]').click();
   assert.match(await page.locator('.naval-content').innerText(),lang==='zh'?/估计船数 未知/:/Estimated ships unknown/);
  }
@@ -72,6 +72,28 @@ try{
  assert.equal(expired.zone,'ionian');
  assert.equal(expired.order,null);
  console.log('Pursuit stopped in the Ionian Sea after a reload and expiry.');
+ // Give Caesar the same opening budget and light squadron in each case.
+ // Only the unobserved position of the Senate's squadron changes.
+ for(const actual of ['adriatic','tyrrhenian']){
+  const campaign=newGrandGame('senate');campaign.seed=1;campaign.factions.caesar.treasury=250;
+  Object.assign(campaign.naval.fleets.find(f=>f.id==='senate-adriatic'),{zone:actual,port:null});
+  for(const p of campaign.naval.pirates)p.pressure=0;
+  await page.locator('#upload-save-file').setInputFiles({name:'coast.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(campaign))});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('spqr-current-campaign-v1'))?.month===1);
+  const next=async()=>{
+   await page.locator('#advance').click();
+   await page.locator('#save').click();
+   return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).naval.fleets.find(f=>f.id==='caesar-adriatic'));
+  };
+  const sortie=await next();
+  assert.equal(sortie.order.kind,'recon');
+  assert.equal(sortie.order.target,'adriatic');
+  await page.locator('#load').click();
+  const decision=await next();
+  assert.equal(decision.lastSweep.zone,'adriatic');
+  assert.equal(decision.order.kind,actual==='adriatic'?'intercept':'blockade');
+  console.log(actual,sortie.order.kind,decision.order.kind);
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log('Atlas fleet warnings and intelligence passed desktop English and mobile Chinese.');
 }finally{await browser.close()}

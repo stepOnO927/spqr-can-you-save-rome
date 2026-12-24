@@ -1791,7 +1791,19 @@ function aiNavalOrders(s,owner,f,evacuated){
  const pirate=s.naval.pirates.find(p=>p.zone===f.zone&&p.pressure>18);if(pirate&&(f.ships.trireme||f.ships.light||f.ships.quadrireme||f.ships.quinquereme))return orderFleet(s,owner,f.id,'patrol',f.zone);
  const pursuit=aiPursuitTarget(s,owner,f);if(pursuit){const order=orderFleet(s,owner,f.id,'intercept',pursuit.zone);if(order.ok)f.order.reportId=pursuit.id;return order}
  if(treasury>=wartimeReserve&&!landReserveAtRisk&&blockadePower(f)>0){const commerce=aiRaidTarget(s,owner,f);if(commerce)return orderFleet(s,owner,f.id,'raid',commerce.id)}
- const risk=reportedSeaRisk(s,owner),enemyPort=s.regions.find(r=>r.port&&atWar(s,owner,r.owner)&&seaRoute(f.zone,portZone(r.id))?.length<=1&&risk.at(portZone(r.id))<=warshipCount(f)*1.5);if(enemyPort&&blockadePower(f)>0&&combatPower(s,f)>4)return orderFleet(s,owner,f.id,'blockade',enemyPort.id);
+ const risk=reportedSeaRisk(s,owner),enemyPort=s.regions.find(r=>r.port&&atWar(s,owner,r.owner)&&seaRoute(f.zone,portZone(r.id))?.length<=1&&risk.at(portZone(r.id))<=warshipCount(f)*1.5);
+ if(enemyPort&&blockadePower(f)>0&&combatPower(s,f)>4){
+  const zone=portZone(enemyPort.id);
+  // Screen an unobserved coast before tying down a light squadron.
+  // A missed search is not proof of safety, and must not cause a loop.
+  if(f.ships.light&&f.supply>=50&&f.hull>=60&&treasury>=wartimeReserve&&
+     !risk.reports.some(r=>r.zone===zone)&&
+     !s.naval.fleets.some(x=>x.owner===owner&&
+      (x.order?.kind==='recon'&&x.order.target===zone||
+       x.lastSweep?.zone===zone&&maritimeReportAge(s,x.lastSweep)<=4)))
+   return orderFleet(s,owner,f.id,'recon',zone);
+  return orderFleet(s,owner,f.id,'blockade',enemyPort.id);
+ }
  // Review only after all useful orders and requests for transport.
  // Returning and entering reserve are separate actions at a real friendly port.
  if(!peaceful||f.ships.merchant||!warshipCount(f)||f.order||ownPortUnderBlockade)return;
@@ -1965,8 +1977,17 @@ for(const q of [...n.queues]){
    f.hull=repair.nextHull;
   }
  }
- const crewNeeded=Object.entries(f.ships).reduce((n,[type,count])=>n+(SHIPS[type]?.crew||0)*count,0)-f.sailors;if(!f.reserve&&crewNeeded>0&&budget.treasury>=2&&budget.manpower>0){const recruited=Math.min(30,crewNeeded,budget.manpower);budget.treasury-=2;budget.manpower-=recruited;f.sailors+=recruited}const training=dock?localBuildingEffects(dock).navalExperience||0:0;if(!f.reserve&&training>0&&transportCrewReady(f))f.experience=Math.min(100,f.experience+training)}else{f.supply=Math.max(0,f.supply-fleetSupplyBurn(s,f));if(f.supply===0)f.morale=moraleAfterLoss(f.morale,3,10)}maritimeHazards(s,f,log);rerouteCargoReturn(s,f);const order=f.order;if(!order||order.kind==='transport'&&order.arrived)continue;if(order.path.length){for(let step=0;step<fleetSpeed(f)&&order.path.length;step++){f.zone=order.path.shift();if(order.kind==='transport')order.departed=true}f.port=null}else if(order.targetPort){f.zone=portZone(order.targetPort);if(order.kind==='return'){if(!dockReturningFleet(s,f,order,log)&&isPortBlockaded(s,order.targetPort))blockadedReturns.add(f.id)}else if(order.kind==='transport')transportArrivals.push([f,order])}if(order.kind==='recon'&&!order.path.length){resolveReconOrder(s,f,avoidedNavalBattles,log);f.order=null}}
+ const crewNeeded=Object.entries(f.ships).reduce((n,[type,count])=>n+(SHIPS[type]?.crew||0)*count,0)-f.sailors;if(!f.reserve&&crewNeeded>0&&budget.treasury>=2&&budget.manpower>0){const recruited=Math.min(30,crewNeeded,budget.manpower);budget.treasury-=2;budget.manpower-=recruited;f.sailors+=recruited}const training=dock?localBuildingEffects(dock).navalExperience||0:0;if(!f.reserve&&training>0&&transportCrewReady(f))f.experience=Math.min(100,f.experience+training)}else{f.supply=Math.max(0,f.supply-fleetSupplyBurn(s,f));if(f.supply===0)f.morale=moraleAfterLoss(f.morale,3,10)}maritimeHazards(s,f,log);rerouteCargoReturn(s,f);const order=f.order;if(!order||order.kind==='transport'&&order.arrived)continue;if(order.path.length){for(let step=0;step<fleetSpeed(f)&&order.path.length;step++){f.zone=order.path.shift();if(order.kind==='transport')order.departed=true}f.port=null}else if(order.targetPort){f.zone=portZone(order.targetPort);if(order.kind==='return'){if(!dockReturningFleet(s,f,order,log)&&isPortBlockaded(s,order.targetPort))blockadedReturns.add(f.id)}else if(order.kind==='transport')transportArrivals.push([f,order])}}
  for(const f of n.fleets)finalizeDestroyedFleet(s,f,log);
+ // All movement precedes observations. A contact sailing into the zone
+ // this month can be detected regardless of fleet roster order.
+ const scouts=n.fleets.filter(f=>f.order?.kind==='recon'&&!f.order.path.length&&ships(f)&&f.hull>0)
+  .sort((a,b)=>a.id.localeCompare(b.id));
+ for(const f of scouts){
+  resolveReconOrder(s,f,avoidedNavalBattles,log);
+  f.lastSweep={zone:f.zone,year:s.year,month:s.month};
+  f.order=null;
+ }
  // Resolve docking after every fleet has moved, so fleet array order cannot
  // let an inbound transport slip past a newly established blockade.
  const waitingTransports=[];

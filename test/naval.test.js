@@ -1026,7 +1026,9 @@ test('shipyard repairs and sailor replacement consume treasury, timber and manpo
  const s=newGrandGame('senate'),f=s.naval.fleets.find(x=>x.owner==='senate');s.naval.fleets.find(x=>x.owner==='caesar').zone='ligurian';s.naval.fleets.find(x=>x.owner==='egypt').ships.merchant=0;f.hull=60;f.sailors-=30;const before={treasury:s.factions.senate.treasury,timber:s.development.senate.materials.timber,manpower:s.factions.senate.manpower};advanceNaval(s);assert.ok(f.hull>60);assert.equal(f.sailors,500);assert.equal(s.development.senate.materials.timber,before.timber-1);assert.equal(s.factions.senate.manpower,before.manpower-30);assert.equal(s.factions.senate.treasury,before.treasury-fleetUpkeep(f)-5)
 });
 test('later-campaign storms damage real fleets and AI can order a blockade without hidden sightings',()=>{
- const s=newGrandGame('senate'),own=s.naval.fleets.find(x=>x.owner==='senate'),enemy=s.naval.fleets.find(x=>x.owner==='caesar');s.year=-48;s.seed=1972;s.factions.caesar.treasury=200;own.port=null;own.zone='tyrrhenian';s.naval.pirates.find(p=>p.zone==='adriatic').pressure=0;advanceNaval(s);assert.ok(s.naval.reports.some(r=>r.kind==='storm'&&r.owner==='senate'));assert.ok(own.hull<100);assert.equal(enemy.order?.kind,'blockade')
+ const s=newGrandGame('senate'),own=s.naval.fleets.find(x=>x.owner==='senate'),enemy=s.naval.fleets.find(x=>x.owner==='caesar');// With no light ships available the AI still has a direct blockade option.
+ enemy.ships={trireme:3,transport:2};enemy.sailors=680;
+ s.year=-48;s.seed=1972;s.factions.caesar.treasury=200;own.port=null;own.zone='tyrrhenian';s.naval.pirates.find(p=>p.zone==='adriatic').pressure=0;advanceNaval(s);assert.ok(s.naval.reports.some(r=>r.kind==='storm'&&r.owner==='senate'));assert.ok(own.hull<100);assert.equal(enemy.order?.kind,'blockade')
 });
 test('AI raids a recently active enemy merchant route but avoids an observed stronger fleet',()=>{
  const setup=()=>{
