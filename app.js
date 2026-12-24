@@ -11,7 +11,7 @@ import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=20261213';
 import {identity,factionMark} from './identity.js?v=20261213';
 import {CHARACTER_CATALOG} from './characters.js?v=20261213';
 import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=20261213';
-import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,levyReleaseQuote,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261228h';
+import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,levyReleaseQuote,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261228k';
 import {importCampaign,downloadCampaign} from './save-files.js?v=20261224p';
 import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=20261228j';
 import {endCampaign} from './achievement-system.js?v=20261227h';
@@ -41,10 +41,10 @@ function loadClassicMap(){
 }
 import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=20261213';
 import {avoidGrandLabelCollisions,avoidGrandPlaceObstructions} from './map-label-layout.js?v=20261215';
-import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=20261227f';
+import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=20261228k';
 import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=20261215a';
-import {assessment,firstHostileOnRoute,marchAssessment,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements} from './reconnaissance.js?v=20261227f';
-import {intelligenceHtml,fortificationText,reconFailureText,pendingReconText} from './recon-ui.js?v=20261227f';
+import {assessment,firstHostileOnRoute,marchAssessment,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements} from './reconnaissance.js?v=20261228k';
+import {intelligenceHtml,fortificationText,reconFailureText,pendingReconText} from './recon-ui.js?v=20261228k';
 import {cultureLabel} from './culture-labels.js?v=20261213';
 import {settlementAdvice} from './settlement-ui.js?v=20261226l';
 import {courtMediationHtml} from './court-mediation-ui.js?v=20261213';
@@ -172,6 +172,7 @@ function requestMarch(destination){
  if(!threat){commit();return}
  const unit=army(state,selectedArmy),target=region(state,threat.regionId),enRoute=threat.regionId!==destination,overlay=document.createElement('div');overlay.className='march-review-overlay';overlay.innerHTML=`<div class="march-review" role="dialog" aria-modal="true" aria-label="${lang==='zh'?'战前情报':'Pre-battle intelligence'}">${enRoute?`<p class="hint">${lang==='zh'?`前往${esc(n(region(state,destination).name))}的路线先穿过敌方控制的${esc(n(target.name))}。以下情报针对途中首个敌区。`:`The route to ${esc(n(region(state,destination).name))} first crosses enemy-held ${esc(n(target.name))}. This assessment covers that first hostile theater.`}</p>`:''}${intelligenceHtml(marchAssessment(state,unit.id,destination,plan,threat),target,lang)}${!threat.adjacent?`<p class="hint">${lang==='zh'?'陆军斥候与接敌试探需要相邻的陆路。须先接近该敌区，才能派斥候。':'Army scouts and probes require an adjoining land route. Move to a neighboring land region before sending scouts.'}</p>`:''}<div class="march-review-actions"><button data-review="attack">${enRoute?(lang==='zh'?'仍要行军':'MARCH ANYWAY'):(lang==='zh'?'仍要进攻':'ATTACK ANYWAY')}</button>${threat.adjacent?`<button data-review="mark" aria-pressed="false"></button><button data-review="scouts">${lang==='zh'?'派斥候 · 4国库/2粮/1月':'SEND SCOUTS · 4¤ / 2 food / 1 month'}</button><button data-review="probe">${lang==='zh'?'试探敌阵 · 3粮/休整1月/可能伤亡':'PROBE POSITIONS · 3 food / 1 month recovery / possible losses'}</button>`:''}<button data-review="reinforce">${lang==='zh'?'请求增援 · 24国库/6粮/3000兵源/1月':'REQUEST REINFORCEMENTS · 24¤ / 6 food / 3,000 manpower / 1 month'}</button><button data-review="delay">${lang==='zh'?'延迟行军 · 推进1月':'WAIT · 1 month'}</button><button data-review="cancel">${lang==='zh'?'取消命令':'CANCEL ORDER'}</button></div><p class="review-feedback" role="status"></p></div>`;document.body.append(overlay);
  const close=()=>overlay.remove();overlay.querySelector('[data-review="attack"]').onclick=()=>{close();commit()};
+ let marksChanged=false;
  const mark=overlay.querySelector('[data-review="mark"]');
  if(mark){
   const updateMark=()=>{
@@ -180,11 +181,17 @@ function requestMarch(destination){
    mark.textContent=marked?(lang==='zh'?'取消侦察标记':'REMOVE RECON MARK'):(lang==='zh'?'标记此地待侦察':'MARK FOR RECON');
   };
   updateMark();
-  mark.onclick=()=>{markReconRegion(state,unit.id,threat.regionId);updateMark()};
+  mark.onclick=()=>{markReconRegion(state,unit.id,threat.regionId);marksChanged=true;updateMark()};
  }
  overlay.querySelector('[data-review="cancel"]').onclick=()=>{
-  close();render();
+  close();
+  // A canceled preview changes no orders. Only a council mark needs
+  // the underlying command list and map to be repainted.
+  if(marksChanged)render();
   const picker=document.querySelector('#march-destination')||document.querySelector('#region-choice');
+  if(picker?.id==='march-destination')picker.value='';
+  const choice=document.querySelector('#region-choice');
+  if(choice)choice.value=selectedRegion;
   picker?.focus();
  };
  if(threat.adjacent)overlay.querySelector('[data-review="scouts"]').onclick=()=>{const out=sendScouts(state,unit.id,threat.regionId);if(!out.ok){overlay.querySelector('.review-feedback').textContent=reconFailureText(out.reason,'scouts',state.factions[unit.owner],lang);return}close();ordering=false;render()};

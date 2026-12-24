@@ -5,15 +5,24 @@ import {resolve,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {newGrandGame,previewMarch,army,region,armySupply,encircled} from '../engine.js';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
-const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox']});
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:Number(process.env.SPQR_ATLAS_WIDTH||1440),height:Number(process.env.SPQR_ATLAS_HEIGHT||900)}}),errors=[];
+async function cancelPreview(){
+ const oldPicker=await page.locator('#march-destination').elementHandle();
+ const before=await page.evaluate(()=>localStorage.getItem('spqr-current-campaign-v1'));
+ await page.locator('[data-review="cancel"]').click();
+ await page.locator('.march-review').waitFor({state:'hidden'});
+ assert.equal(await oldPicker.evaluate(p=>p.isConnected&&p.value===''&&document.activeElement===p),true);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('spqr-current-campaign-v1')),before);
+}
 const clickHud=async selector=>{if(page.viewportSize().width<=600&&await page.locator('#mobile-actions').isHidden())await page.locator('#mobile-menu').click();await page.locator(selector).click()};
 await page.addInitScript(()=>{if(localStorage.getItem('spqr-lang')===null)localStorage.setItem('spqr-lang','zh')});
+page.setDefaultTimeout(90000);
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
 try{
- const mapMock=`window.maplibregl={Map:class{constructor(){this.sources={};this.layers=new Set(['control','relief']);this.canvas=document.createElement('canvas')}once(name,fn){return this.on(name,fn)}on(name,layer,callback){if(name==='load')setTimeout(typeof layer==='function'?layer:callback,0);return this}addSource(id,data){this.sources[id]={...data,setData(x){this.data=x}}}getSource(id){return this.sources[id]}addLayer(layer){this.layers.add(layer.id)}addImage(){}getLayer(id){return this.layers.has(id)}setPaintProperty(){}setLayoutProperty(){}getCanvas(){return this.canvas}getContainer(){return document.querySelector('#map')}getZoom(){return 5.45}flyTo(){}zoomIn(){}zoomOut(){}queryRenderedFeatures(){return []}},Marker:class{constructor({element}){this.element=element}setLngLat(){return this}addTo(){document.querySelector('#map').append(this.element);return this}remove(){this.element.remove()}}}`;
+ await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//,route=>route.abort());
  await page.route('http://spqr.test/**',async route=>{const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));if(!file.startsWith(root))return route.abort();const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'}[extname(file)]||'application/octet-stream';try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}});
- await page.route('http://spqr.test/map-lab/vendor/maplibre-gl.js?v=5.9.0',route=>route.fulfill({status:200,contentType:'text/javascript',body:mapMock}));
+ console.log('Opening view',new Date().toISOString());
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('#start-overlay').waitFor({state:'visible'});
  await page.locator('#roman-faction').selectOption('senate');await page.locator('#difficulty').selectOption('standard');await page.locator('#start-game').click();
@@ -70,7 +79,19 @@ try{
  await page.locator('#language').click();
  await clickHud('#guide-restart');await page.locator('#roman-faction').selectOption('senate');await page.locator('#difficulty').selectOption('standard');await page.locator('#start-free').click();
  assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('grand-campaign')),true,'free play must retain the grand campaign');
- assert.equal(await page.locator('.grand-site').count(),121);
+ // The real atlas detaches off-screen markers. Check all territories in
+ // the saved campaign and verify each in-view site remains attached.
+ await clickHud('#save');
+ const savedSites=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.map(r=>r.id).sort());
+ assert.equal(savedSites.length,121);
+ assert.deepEqual(savedSites,newGrandGame('senate').regions.map(r=>r.id).sort());
+ const missingSites=await page.evaluate(async()=>{
+  const {map}=await import(document.querySelector('script[type="module"]').src);
+  const {GRAND_SITES}=await import('../grand-map-data.js');
+  const bounds=map.getBounds();
+  return GRAND_SITES.filter(s=>bounds.contains([s.lon,s.lat])&&!document.querySelector('.grand-site[data-site="'+s.id+'"]')).map(s=>s.id);
+ });
+ assert.deepEqual(missingSites,[]);
  await page.locator('.grand-site[data-site="cisalpine"]').evaluate(el=>el.click());
  assert.match(await page.locator('#command-detail .detail-grid').innerText(),/Fortification\s+Unknown/);
  assert.equal(await page.locator('.city-marker').first().isVisible(),false,'duplicate base-map city labels must be hidden');
@@ -125,6 +146,7 @@ try{
  await page.locator('#recent-battle').click();
  assert.match(await page.locator('.after-action').innerText(),/Perusia|佩鲁西亚/);
  await page.locator('#language').click();
+ console.log('Opening view',new Date().toISOString());
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('#entry-continue').click();
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),corridor);
@@ -133,18 +155,18 @@ try{
  await page.locator('#order').click();await page.locator('#march-destination').selectOption('t014');
  assert.match(await page.locator('.march-review').innerText(),/PRE-BATTLE INTELLIGENCE/);
  assert.match(await page.locator('.march-review').innerText(),/Enemy estimate[\s\S]*Unknown/);
- await page.locator('[data-review="cancel"]').click();
+ await cancelPreview();
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),corridor);
  await page.reload();await page.locator('[data-tab="military"]').click();await page.locator('[data-select-army="xiii"]').evaluate(el=>el.click());
  await page.locator('#order').click();await page.locator('#march-destination').selectOption('t014');
  const mainCorridor=await page.locator('.march-review').innerText();
  assert.match(mainCorridor,/Single supply corridor/);assert.doesNotMatch(mainCorridor,/9,000/);
- await page.locator('[data-review="cancel"]').click();await page.locator('#lang').click();
+ await cancelPreview();await page.locator('#lang').click();
  await page.locator('[data-tab="military"]').click();await page.locator('[data-select-army="xiii"]').click();
  if(!await page.locator('#march-destination').count())await page.locator('#order').click();
  await page.locator('#march-destination').selectOption('t014');
  assert.match(await page.locator('.march-review').innerText(),/单线补给风险/);
- await page.locator('[data-review="cancel"]').click();await page.locator('#lang').click();
+ await cancelPreview();await page.locator('#lang').click();
  const stranded=newGrandGame('caesar');
  for(const site of stranded.regions)if(site.owner==='caesar')site.owner='senate';
  region(stranded,'t012').owner='caesar';region(stranded,'t012').food=0;
@@ -153,6 +175,7 @@ try{
  stranded.factions.caesar.treasury=-24;
  assert.equal(armySupply(stranded,strandedLegion),.18);assert.equal(encircled(stranded,strandedLegion),true);
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),stranded);
+ console.log('Opening view',new Date().toISOString());
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('[data-army="xiii"]').evaluate(el=>el.click());
  assert.match(await page.locator('#command-detail').innerText(),/Operational supply\s+18% · Route cut off/);
@@ -177,6 +200,7 @@ try{
  assert.equal(await page.locator('#selection-detail .supply-risk').count(),1);
  assert.match(await page.locator('#selection-detail .supply-risk').innerText(),/国库粮食已不足/);
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),stranded);
+ console.log('Opening view',new Date().toISOString());
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="military"]').click();await page.locator('[data-select-army="xiii"]').click();
  assert.match(await page.locator('.operational-actions').innerText(),/实际补给: 18% · 补给线被切断/);
@@ -187,7 +211,7 @@ try{
  assert.match(await page.locator('.operational-actions').innerText(),/every army loses 4 morale and national stability takes a 3-point penalty/);
  await page.locator('#order').click();await page.locator('#march-destination').selectOption('t014');
  assert.match(await page.locator('.march-review').innerText(),/Commander \/ local supply[\s\S]*\/ 18%[\s\S]*National food combat factor[\s\S]*65%/,'the prebattle estimate must show current local supply and national food separately');
- await page.locator('[data-review="cancel"]').click();
+ await cancelPreview();
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),sourced);
  await page.reload();await page.locator('[data-tab="military"]').click();await page.locator('[data-select-army="xiii"]').click();
  assert.match(await page.locator('.operational-actions').innerText(),/Supply route open/);
@@ -200,6 +224,7 @@ try{
  const pocket=newGrandGame('caesar');for(const site of pocket.regions)if(site.owner==='caesar')site.owner='senate';
  for(const id of ['t034','t035'])region(pocket,id).owner='caesar';army(pocket,'xiii').region='t034';army(pocket,'xiii').morale=70;
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),pocket);
+ console.log('Opening view',new Date().toISOString());
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('[data-army="xiii"]').evaluate(el=>el.click());
  assert.match(await page.locator('.operational-orders .retreat-rule').innerText(),/4 morale, or 8 if the destination remains cut off/);
@@ -211,6 +236,7 @@ try{
  assert.equal(await page.getByRole('button',{name:'战略撤退'}).isDisabled(),true);
  army(pocket,'xiii').region='t035';army(pocket,'xiii').lastStrategicRetreat={year:pocket.year,month:pocket.month};
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),pocket);
+ console.log('Opening view',new Date().toISOString());
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});await page.locator('[data-tab="military"]').click();await page.locator('[data-select-army="xiii"]').click();
  assert.equal(await page.locator('#retreat-army').isDisabled(),true);
  assert.match(await page.locator('.operational-actions .retreat-rule').innerText(),/本月已经撤退/);
@@ -219,6 +245,7 @@ try{
  for(const id of ['cisalpine','t005','t008'])region(bottleneckCampaign,id).owner='caesar';
  army(bottleneckCampaign,'xiii').region='t008';army(bottleneckCampaign,'viii').region='t008';
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),bottleneckCampaign);
+ console.log('Opening view',new Date().toISOString());
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  if(page.viewportSize().width<=600)await page.locator('#brief-toggle').click();
  await page.locator('#map-mode').selectOption('supply');

@@ -1,6 +1,6 @@
 import {observationIndex as reportedAt,intelligenceAge} from './campaign-calendar.js';
 import {arrearsNotice} from './morale.js';
-import {reconReports} from './reconnaissance.js?v=20261227f';
+import {conflictingPair,reconReports} from './reconnaissance.js?v=20261228k';
 
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=(y,m,z)=>y==null?'—':z?`${y<0?'公元前':'公元'}${Math.abs(y)}年${m}月`:`${m}/${Math.abs(y)} ${y<0?'BCE':'CE'}`;
@@ -120,9 +120,9 @@ export function afterActionHtml(b,player,lang){
  if(b?.attacker?.owner!==player&&b?.defender?.owner!==player)return '';
  const z=lang==='zh',own=b.attacker.owner===player?'attacker':'defender',loss=own==='attacker'?b.lossA:b.lossD,intel=own==='attacker'?b.preBattleIntel:b.meeting?b.defenderPreBattleIntel:null;
  const known=intel?(intel.report?range(intel.report,z)+' · '+local(intel.report.confidence,z)+' · '+date(intel.report.observationYear??intel.report.year,intel.report.observationMonth??intel.report.month,z):intel.sighting?(z?'仅有目击，敌军兵力未知':'sighting only, enemy strength unknown')+' · '+date(intel.sighting.year,intel.sighting.month,z):(z?'敌军兵力未知':'enemy strength unknown')):(b.meeting?(z?'遭遇敌军反向行军':'opposing march encountered'):own==='defender'?(z?'防御作战':'defensive battle'):(z?'己方进攻，未记录战前评估':'Friendly attack, no prebattle assessment recorded'));
- const opposingReports=intel?.report?.disputed?(intel.reports||[]).filter(r=>r!==intel.report&&r.source!==intel.report.source&&reportedAt(r)===reportedAt(intel.report)&&Number.isFinite(r.min)&&Number.isFinite(r.max)&&Math.max(r.min,intel.report.min)>Math.min(r.max,intel.report.max)):[];
+ const conflict=intel?.report?.disputed?conflictingPair(intel.report,[intel.report,...(intel.reports||[])]):[];
  const reportText=r=>safe(local(r.source,z))+' '+range(r,z)+' ('+safe(date(r.observationYear??r.year,r.observationMonth??r.month,z))+')';
- const conflictNote=opposingReports.length?(z?' 出发时已有互相矛盾的同月报告：':' At departure, same-month reports conflicted: ')+[intel.report,...opposingReports].map(reportText).join(z?'；':'; ')+(z?'。这些估计都未经核实。':'. None of these estimates was verified.') : '';
+ const conflictNote=conflict.length?(z?' 出发时已有互相矛盾的同月报告：':' At departure, same-month reports conflicted: ')+conflict.map(reportText).join(z?'；':'; ')+(z?'。这些估计都未经核实。':'. None of these estimates was verified.') : '';
  const incompleteIntel=intel&&(intel.report?.disputed||!intel.report||!Number.isFinite(intel.report.min)||!Number.isFinite(intel.report.max)||['rumor','unverified','disputed','outdated','unknown'].includes(intel.report.confidence));
  const estimate=b.combatEstimate?.[own==='attacker'?'defender':'attacker'];
  const age=intel?.report?intelligenceAge(b,intel.report):null;

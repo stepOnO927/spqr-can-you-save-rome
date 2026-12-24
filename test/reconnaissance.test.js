@@ -477,3 +477,33 @@ test('the adviser considers intelligence age at arrival without consulting undel
   assert.doesNotMatch(text,/10,500|13,000/);
  }
 });
+
+test('a broad lead cannot hide a split between two other sources from briefing or battle review',()=>{
+ const base=newGrandGame('senate');
+ const wide={owner:'senate',armyId:'italy',regionId:'cisalpine',year:base.year,month:1,min:1000,max:15000,source:'battle'};
+ const low={...wide,min:1500,max:3500,source:'scouts'};
+ const high={...wide,min:9500,max:12000,source:'probe'};
+ for(const pair of [[low,high],[high,low]]){
+  const s=structuredClone(base);
+  s.militaryRecon=[wide,...[1,2,3].map(()=>({...wide})),...pair];
+  const a=assessment(s,'italy','cisalpine');
+  assert.equal(a.report.corroborated,true);
+  assert.equal(a.report.confidence,'disputed');
+  assert.equal(a.risk,'high uncertainty');
+  assert.equal(a.reports.length,4);
+  assert.ok(a.reports.some(r=>r.min===1500)&&a.reports.some(r=>r.min===9500));
+  assert.ok(moveArmy(s,'italy','cisalpine').ok);
+  tick(s);
+  const battle=upgradeSave(JSON.parse(JSON.stringify(s))).battles[0];
+  for(const lang of ['zh','en']){
+   const text=afterActionHtml(battle,'senate',lang);
+   assert.match(text,/1,500–3,500/);
+   assert.match(text,/9,500–12,000/);
+   assert.doesNotMatch(text,/7,200/);
+  }
+ }
+ for(const edit of [{arrivalMonth:2},{owner:'caesar'},{regionId:'roma'},{source:'scouts'},{min:null,max:null}]){
+  base.militaryRecon=[wide,low,{...high,...edit}];
+  assert.equal(latestRecon(base,'senate','cisalpine').confidence,'confirmed');
+ }
+});

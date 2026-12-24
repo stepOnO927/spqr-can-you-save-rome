@@ -24,6 +24,8 @@
 
 - **[Civil War passage links](TECH_SOURCE_AUDIT.md).** Seven research cards and the naval training building now link to eleven additional readings. The Legacy library includes supplementary references. Eight browser scenarios checked 84 cards and 33 buildings across both interfaces, languages and screen sizes. This checks the rendered citations. External availability and historical review of other works are separate checks.
 
+- **[Conflicting intelligence](docs/disputed-land-reports.md).** The war council keeps both conflicting estimates when a broad third report would otherwise hide them. The battle review uses the evidence available at departure.
+
 - **[Legacy recovery](docs/legacy-recovery.md).** Damaged and unsupported city records survive settlement. Download the original and restore from a compatible backup. The city can now open while optional fonts are pending.
 
 - **[Inland margins](docs/atlas-local-color.md).** The northern Po edge now fades toward unclaimed land. Tablet command strips wrap to keep the return link visible.

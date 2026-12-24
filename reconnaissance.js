@@ -13,17 +13,35 @@ function probeExposure(effects,target){
  const reduction=target.terrain==='plain'?(effects.plainProbeConcealment||0):0;
  return Math.max(0,55-Math.round(reduction*100));
 }
+const hasEstimate=r=>Number.isFinite(r.min)&&Number.isFinite(r.max)&&r.min>=0&&r.max>=r.min;
+// A wide estimate may overlap two mutually exclusive observations. The
+// council needs the conflicting pair even when neither is the lead report.
+export function conflictingPair(lead,reports){
+ if(!lead||observedAt(lead)==null)return [];
+ const current=reports.filter(r=>observedAt(r)===observedAt(lead)&&r.owner===lead.owner&&r.regionId===lead.regionId&&hasEstimate(r));
+ for(let i=0;i<current.length;i++){
+  const a=current[i];
+  for(let j=i+1;j<current.length;j++){
+   const b=current[j];
+   if(a.source!==b.source&&Math.max(a.min,b.min)>Math.min(a.max,b.max))return [a,b];
+  }
+ }
+ return [];
+}
 export function reconReports(s,owner,regionId){
  const reports=(s.militaryRecon||[]).filter(r=>r.owner===owner&&r.regionId===regionId&&intelligenceAge(s,r)!=null)
   .sort((a,b)=>observedAt(b)-observedAt(a)||arrivalIndex(b)-arrivalIndex(a));
+ const conflicts=new Map();
  return reports.map(report=>{
   const age=intelligenceAge(s,report);
   // Armies can move between monthly observations. Only a separately sourced
   // report from the same observed month can verify or contradict this one.
-  const peers=reports.filter(r=>r!==report&&r.source!==report.source&&observedAt(r)===observedAt(report)&&r.min!=null&&report.min!=null);
-  const corroborated=peers.some(r=>Math.max(report.min,r.min)<=Math.min(report.max,r.max));
-  const disputed=peers.some(r=>Math.max(report.min,r.min)>Math.min(report.max,r.max));
-  const confidence=age>6?'outdated':disputed?'disputed':report.source==='battle'?(age<=1?'confirmed':'highly credible'):report.min==null?'rumor':corroborated?'highly credible':'unverified';
+  const month=observedAt(report);
+  if(!conflicts.has(month))conflicts.set(month,conflictingPair(report,reports).length>0);
+  const disputed=conflicts.get(month);
+  const corroborated=hasEstimate(report)&&reports.some(r=>r.source!==report.source&&observedAt(r)===month&&
+   hasEstimate(r)&&Math.max(report.min,r.min)<=Math.min(report.max,r.max));
+  const confidence=age>6?'outdated':disputed?'disputed':!hasEstimate(report)?'rumor':report.source==='battle'?(age<=1?'confirmed':'highly credible'):corroborated?'highly credible':'unverified';
   return {...report,observationYear:report.observationYear??report.year,observationMonth:report.observationMonth??report.month,arrivalYear:report.arrivalYear??report.year,arrivalMonth:report.arrivalMonth??report.month,age,confidence,corroborated,disputed,reliability:report.reliability??(report.source==='probe'?'medium':'low')};
  });
 }
@@ -70,10 +88,9 @@ function supplyExposure(s,unit,target,plan){
 function briefingReports(reports){
  const shown=reports.slice(0,4),lead=shown[0];
  if(!lead?.disputed||reports.length<=4)return shown;
- const contrary=reports.find(r=>r.source!==lead.source&&observedAt(r)===observedAt(lead)&&
-  Number.isFinite(r.min)&&Number.isFinite(r.max)&&Math.max(r.min,lead.min)>Math.min(r.max,lead.max));
- if(contrary&&!shown.includes(contrary))shown[3]=contrary;
- return shown;
+ const required=new Set([lead,...conflictingPair(lead,reports)]);
+ for(const r of reports)if(required.size<4)required.add(r);
+ return reports.filter(r=>required.has(r));
 }
 export function assessment(s,armyId,regionId,plan=null){
  const unit=army(s,armyId),target=region(s,regionId);

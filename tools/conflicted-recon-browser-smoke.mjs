@@ -23,6 +23,13 @@ if(crossEra)Object.assign(campaign,{year:1,month:1});
 else campaign.month=2;
 advanceRecon(campaign);
 assert.deepEqual(reconReports(campaign,'senate','cisalpine').map(report=>report.confidence),['disputed','disputed']);
+// Optional stress fixture. Keep the real scout and probe reports below
+// the four-card cutoff and insert broad, overlapping battle estimates.
+if(process.argv.includes('--wide')){
+ const sample=campaign.militaryRecon.find(r=>r.source==='scouts');
+ campaign.militaryRecon.unshift(...Array.from({length:4},()=>({...sample,source:'battle',min:1000,max:22000})));
+ assert.equal(reconReports(campaign,'senate','cisalpine')[0].confidence,'disputed');
+}
 campaign.factions.senate.food=-3;campaign.factions.senate.treasury=-2;
 
 }
