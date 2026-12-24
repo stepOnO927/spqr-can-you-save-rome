@@ -1,6 +1,6 @@
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {recordedAgreement,knownAlliance,rememberTreatyCopy,treatyDocument,receiveSignedTreatyCopy} from './treaty-observation.js?v=treaty-observation-1';
-import {AGREEMENT_TYPES,fullAllianceTerms,neutralityOfferProblem,neutralityConflicts,agreementCredentials,checkAgreement,proposeAgreement} from './agreements.js?v=world-main-merge-1';
+import {AGREEMENT_TYPES,fullAllianceTerms,neutralityOfferProblem,neutralityConflicts,agreementCredentials,checkAgreement,validPassageScope,proposeAgreement} from './agreements.js?v=world-main-merge-1';
 import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
 import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
@@ -8,7 +8,7 @@ import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
 import {diplomaticFunds} from './diplomatic-budget.js';
 import {agreementEndorsers} from './agreement-endorsement.js';
 
-const COURIER_COST=2;
+export const COURIER_COST=2;
 const proposalDefinition=type=>type==='full_alliance'?{cost:0}:AGREEMENT_TYPES[type];
 const knownCommitment=(s,viewer,other,type)=>type==='full_alliance'?knownAlliance(s,viewer,other):recordedAgreement(s,viewer,other,type);
 const passageOverlaps=(prior,next,actor)=>Array.isArray(prior?.permittedTerritories)&&prior.permittedTerritories.length&&(!next?.permittedParty||['both',actor].includes(next.permittedParty))&&(!Array.isArray(next?.permittedTerritories)||prior.permittedTerritories.some(id=>next.permittedTerritories.includes(id)));
@@ -60,6 +60,7 @@ export function answerAgreementProposal(s,id,decision){
  const letter=(s.world?.agreementLetters||[]).find(x=>x.id===id&&x.status==='pending'&&x.phase==='awaiting_player'&&x.target===s.player);
  if(!letter||!['accept_agreement','refuse','ignore'].includes(decision))return {ok:false,reason:'unavailable'};
  if(decision==='accept_agreement'&&knownCommitment(s,letter.target,letter.actor,letter.type))return {ok:false,reason:'existing'};
+ if(decision==='accept_agreement'&&letter.type==='military_access'&&!validPassageScope(s,letter.actor,letter.target,letter.access))return {ok:false,reason:'invalid'};
  if(decision==='accept_agreement'&&letter.type==='neutrality'&&neutralityOfferProblem(s,letter.actor,letter.target,letter.enemy,{recipientReview:true}))return {ok:false,reason:'neutrality_offer'};
  if(decision==='accept_agreement'&&neutralityConflicts(s,letter.target,letter.actor,letter.type,{provider:letter.actor}))return {ok:false,reason:'neutrality'};
  const outcome=decision==='accept_agreement'?'accepted':decision==='refuse'?'refused':'no_reply';

@@ -367,6 +367,51 @@ try{
  const resupplied=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')).armies.find(unit=>unit.id==='xiii'));
  assert.equal(resupplied.landSupplyPlan.paused,false);
  assert.deepEqual(resupplied.landSupplyCargo.shipments.map(item=>item.leg),[1,1]);
+ // A controlled permit request goes from the route panel into the same
+ // courier queue as the faction dossier. No theater is granted on click.
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('senate',{eurasia:true,seed:1});
+  state.armies.find(a=>a.id==='italy').region='syria';
+  state.relations['parthia:senate']=90;
+  state.seed=1;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="italy"]').first().dispatchEvent('click');
+ await page.locator('.route-planner select').selectOption('merv');
+ await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+ const permits=page.locator('.route-diplomacy').first();
+ await permits.locator('summary').click();
+ const parthian=permits.locator('[data-court="parthia"]');
+ assert.equal(await parthian.locator('input[type=checkbox]').count(),5);
+ for(const id of ['hecatompylos','aria','merv'])await parthian.locator('input[value="'+id+'"]').uncheck();
+ await parthian.locator('input[type=number]').fill('4');
+ assert.match(await parthian.innerText(),/2 gold now, 9 more if signed/);
+ await parthian.locator('.route-letter').click();
+ assert.ok(await parthian.locator('.route-letter').isDisabled());
+ assert.match(await permits.locator('.route-response').innerText(),/Dispatched for 2 gold/);
+ const investigate=permits.locator('[data-investigate="aria"]');
+ assert.match(await investigate.innerText(),/19 gold.*18 months/);
+ await investigate.click();
+ assert.ok(await investigate.isDisabled());
+ await page.locator('#save-slot').selectOption('3');
+ await page.locator('#save').click();
+ const beforeReply=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
+ assert.equal(beforeReply.factions.senate.treasury,114);
+ assert.equal(beforeReply.controlScouts[0].status,'pending');
+ assert.equal(beforeReply.world.agreementLetters[0].status,'pending');
+ assert.deepEqual(beforeReply.world.agreementLetters[0].access.permittedTerritories,['parthia','media']);
+ assert.ok(!beforeReply.armies.find(a=>a.id==='italy').move);
+ await page.locator('#load').click();
+ for(let i=0;i<4;i++)await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const afterReply=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
+ const signed=afterReply.agreements.find(a=>a.type==='military_access'&&a.parties.includes('senate')&&a.parties.includes('parthia'));
+ assert.deepEqual(signed.terms.access.permittedTerritories,['parthia','media']);
+ assert.equal(signed.terms.compensation.treasury,4);
+ assert.equal(afterReply.controlScouts[0].status,'pending');
+ console.log('War Council paid 2 for a scoped letter and 19 for a traveler. Only two of five Persian stops opened after reload and four months.');
  assert.deepEqual(errors,[]);
  console.log('War Council routes, depot staging, guarded sea cargo, paid land corridors and finite frontier purchases advance and retain their paid state across saves.');
 }finally{await browser.close()}

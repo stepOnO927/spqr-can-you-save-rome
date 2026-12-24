@@ -1,8 +1,9 @@
 import {planRoutes} from '../route-planner.js';
+import {appendRouteDiplomacy} from './route-diplomacy-ui.js';
 import {footholdShipmentQuote,stockFoothold} from '../foothold.js';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 
-export function renderRoutePlanner({state, army, language, panel, onFirstStep, onStartExpedition, onSupplyDispatch, initialDestination=null}) {
+export function renderRoutePlanner({state, army, language, panel, onFirstStep, onStartExpedition, onSupplyDispatch, initialDestination=null, getState=()=>state, onDispatch}) {
   const zh = language === 'zh';
   const name = id => state.regions.find(region => region.id === id)?.name?.[zh ? 1 : 0] || id;
   const section = document.createElement('section'); section.className = 'help-list route-planner';
@@ -133,6 +134,7 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
       }
       const first = document.createElement('button'); first.textContent = zh ? `查看第一步：${name(route.firstStep)}` : `Inspect first step: ${name(route.firstStep)}`; first.onclick = () => onFirstStep(route.firstStep); row.append(first);
       const start = document.createElement('button'); start.textContent = zh ? '按此路线远征' : 'START EXPEDITION'; start.disabled = !['legal', 'treaty', 'supply_risk'].includes(route.status) || route.legs.some(leg => !['legal', 'treaty'].includes(leg.status)); start.onclick = () => { const outcome = onStartExpedition(route.nodes,{stagingStops:stagingInputs.filter(input=>input.checked).map(input=>input.value),stagingAutoLoad:autoLoadInputs.filter(input=>input.checked).map(input=>input.value)}); if (!outcome.ok) { const error = document.createElement('p'); error.textContent = zh ? '路线或军队状态已经变化，请重新比较路线。' : 'Route or army state changed; compare routes again.'; row.append(error); } }; row.append(start);
+      appendRouteDiplomacy(row,{state,army,route,name,language,getState,onDispatch});
       results.append(row);
     }
   };

@@ -9,13 +9,16 @@ import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 import {reportedControl,requestControlReport} from '../control-intelligence.js?v=world-main-merge-1';
 
+import {routeDiplomacy,requestRoutePassage,investigateRouteStop,routeScoutQuote} from '../route-diplomacy.js';
+import {planRoutes} from '../route-planner.js';
+
 // Only the player's strategy is scripted. No positions, diplomatic
 // relations, rights, resources, discoveries or movement timers are edited.
 const player='senate';
 const path=['italiaN','roma','italiaS','epirus','achaia','anatolia','syria',
  'parthia','media','hecatompylos','aria','merv','bactra','puli','shache',
  'yutian','qiemo','shanshanOasis','hanHexi','hanGuanzhong'];
-const route=[...path,'hanHexi','shanshanOasis'];
+const route=[...path,...path.slice(6,-1).reverse()];
 const army=s=>s.armies.find(a=>a.id==='italy');
 
 function negotiate(s,hosts,elapsed){
@@ -62,12 +65,32 @@ test('a Senate army crosses from Italy to Guanzhong and updates its return route
  let s=configureStartingDifficulty(newGame(player,{eurasia:true,seed:230}),'expert',false,{localSeed:230});
  const hosts=new Set(['parthia','yuezhi','puli','shache','yutian','qiemo','shanshan','han']);
  const camps=new Map(),visited=[army(s).region];
- let atEast,scouted=false;
- for(let elapsed=0;elapsed<220&&visited.length<route.length;elapsed++){
+ let atEast,scouted=false,withdrawal=false,scouts=0,returnedOasis=false;
+ for(let elapsed=0;elapsed<304&&visited.length<route.length;elapsed++){
   const unit=army(s),next=route[visited.length],here=region(s,unit.region);
   const reported=reportedControl(s,player,next)?.owner;
   if(reported&&reported!==player)hosts.add(reported);
-  if(visited.length>=6)negotiate(s,hosts,elapsed);
+  // On the way back through Bactra, switch from bilateral setup actions
+  // to the same limited letters and paid investigations as the War Council.
+  if(atEast&&unit.region==='bactra')withdrawal=true;
+  if(visited.length>=6&&!withdrawal)negotiate(s,hosts,elapsed);
+  if(withdrawal&&reported&&reported!==player){
+   const plan=planRoutes(s,unit.id,'syria').recommended;
+   const quote=routeDiplomacy(s,unit.id,plan);
+   const wanted=quote.requests.find(r=>r.target===reported);
+   if(wanted&&!activeAgreement(s,player,reported,'military_access')){
+    const before=s.factions[player].treasury;
+    const q=requestRoutePassage(s,quote,reported,wanted.territories,12);
+    assert.equal(before-s.factions[player].treasury,q.ok?2:0);
+    if(!q.ok&&elapsed%3===0)diplomacy(s,player,reported,'improve');
+   }
+   for(const stop of quote.stops)if(!unit.move&&elapsed%6===0&&stop.owner===reported){
+    const before=s.factions[player].treasury;
+    const scout=investigateRouteStop(s,quote,stop.id,routeScoutQuote(s,stop.id));
+    assert.equal(before-s.factions[player].treasury,scout.ok?scout.cost:0);
+    if(scout.ok)scouts++;
+   }
+  }
   const site=here.localEntities?.find(e=>e.id==='generated:'+here.id);
   if(!unit.move){
    let hold=false;
@@ -96,6 +119,12 @@ test('a Senate army crosses from Italy to Guanzhong and updates its return route
   if(now.region!==visited.at(-1)){
    assert.equal(now.region,next);
    visited.push(next);
+   if(atEast&&next==='shanshanOasis'){
+    assert.equal(reportedControl(s,player,next).owner,'han');
+    assert.equal(region(s,next).owner,'han');
+    assert.equal(region(s,next).legalSovereign,'shanshan');
+    returnedOasis=true;
+   }
    if(visited.length===path.length)atEast=elapsed+1;
   }
   for(const id of path.slice(7)){
@@ -109,15 +138,21 @@ test('a Senate army crosses from Italy to Guanzhong and updates its return route
  assert.equal(camps.get('generated:aria').loaded,5);
  assert.ok([...camps.values()].filter(c=>c.left).length>=2);
  assert.ok(scouted);
- // The army can learn who holds the oasis through another channel before
- // the returning scout catches up. Check both the arrival and the report.
- assert.equal(reportedControl(s,player,'shanshanOasis').owner,'han');
- assert.equal(region(s,'shanshanOasis').owner,'han');
- assert.equal(region(s,'shanshanOasis').legalSovereign,'shanshan');
+ assert.ok(returnedOasis&&scouts>0);
+ const sent=s.world.agreementLetters.filter(l=>l.actor===player&&l.type==='military_access');
+ const accepted=sent.filter(l=>l.status==='accepted');
+ assert.ok(sent.some(l=>l.status==='no_reply'));
+ for(const [target,scope] of [['parthia',['aria','parthia']],['parthia_claimant',['hecatompylos','media']]]){
+  const paper=accepted.find(l=>l.target===target);
+  assert.deepEqual(paper.access.permittedTerritories,scope);
+  assert.equal(paper.compensation,12);
+ }
+ assert.equal(army(s).region,'syria');
+ assert.equal(region(s,'syria').owner,player);
+ assert.equal(army(s).expeditionSupply.status,'full');
  assert.ok(army(s).men>0&&army(s).men<5200);
  assert.ok(validPlayableCampaign(s));
  const returned=()=>s.controlScouts.some(c=>c.region==='shanshanOasis'&&c.status==='complete'&&c.phase==='returned');
- for(let i=0;i<24&&!returned();i++)tick(s);
  assert.ok(returned());
  assert.ok(validPlayableCampaign(s));
  assert.deepEqual(inspectState(upgradeSave(JSON.parse(JSON.stringify(s)))),[]);
