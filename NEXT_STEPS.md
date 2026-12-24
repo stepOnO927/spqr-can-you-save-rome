@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Corrected campaign durations](docs/observer-audit.md).** Six of 42 observer games ended before month 120. Use the per-run ledger for exposure, not the requested time limit. Further investigate funded but inactive fleets against real orders and costs.
+
 - **[Coastal extraction](docs/coastal-extraction.md).** XIII escaped Ancona without player purchases in one of 42 starts. The Senate won that run earlier. Review later stability and additional routes.
 
 - **[Return harbors](docs/return-harbors.md).** Lost ports and blockades now trigger checks for open alternatives. A controlled VIII returns to Narbo before a land battle. The original zero-embarkation baseline predates the extraction reserve.

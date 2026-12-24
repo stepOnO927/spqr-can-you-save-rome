@@ -1,6 +1,7 @@
+import {advanceObservedMonth,observationEnd} from './observed-month.mjs';
 // Observe actual AI embarkation, sea travel and landing over long campaigns.
 import assert from 'node:assert/strict';
-import {newGrandGame,tick} from '../engine.js';
+import {newGrandGame} from '../engine.js';
 
 const months=Number(process.argv.find(arg=>arg.startsWith('--months='))?.slice(9)??120);
 const seeds=Number(process.argv.find(arg=>arg.startsWith('--seeds='))?.slice(8)??3);
@@ -12,10 +13,12 @@ const results=[];
 for(let sample=selectedSample||1;sample<=(selectedSample||seeds);sample++){
  const state=newGrandGame('egypt');state.seed=(Math.imul(sample,2654435761)>>>0)||1;
  const moves=[],landings=[],returnVoyages=[],returnArrivals=[],broken=[];
+ let elapsed=0;
  for(let turn=0;turn<months;turn++){
   const priorArmies=new Map(state.armies.map(a=>[a.id,{region:a.region,move:a.move&&{...a.move}}]));
   const priorOwners=new Map(state.regions.map(r=>[r.id,r.owner]));
-  tick(state);
+  if(!advanceObservedMonth(state))break;
+  elapsed++;
   for(const a of state.armies){
    if(!['caesar','senate'].includes(a.owner))continue;
    const before=priorArmies.get(a.id);
@@ -32,6 +35,6 @@ for(let sample=selectedSample||1;sample<=(selectedSample||seeds);sample++){
   }
  }
  assert.deepEqual(broken,[],'An embarking AI army lost its assigned transport fleet');
- results.push({sample,months,outboundVoyages:moves.length,completedLandings:landings.length,returnVoyages:returnVoyages.length,returnArrivals:returnArrivals.length,moves,landings,returnVoyagesDetails:returnVoyages,returnArrivalsDetails:returnArrivals,warOutcome:state.civilWarOutcome?.winner||'ongoing'});
+ results.push({sample,months:elapsed,...observationEnd(state,months,elapsed),outboundVoyages:moves.length,completedLandings:landings.length,returnVoyages:returnVoyages.length,returnArrivals:returnArrivals.length,moves,landings,returnVoyagesDetails:returnVoyages,returnArrivalsDetails:returnArrivals,warOutcome:state.civilWarOutcome?.winner||'ongoing'});
 }
 console.log(JSON.stringify(results,null,2));

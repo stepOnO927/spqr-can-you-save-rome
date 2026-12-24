@@ -1,7 +1,8 @@
-import {newGrandGame,tick,upgradeSave,nationalBudget,isWar} from '../engine.js';
+import {advanceObservedMonth,observationEnd} from './observed-month.mjs';
+import {newGrandGame,upgradeSave,nationalBudget,isWar} from '../engine.js';
 
 import {grandAdjacent,canEmbark} from '../grand-operations.js';
-import {reportedTransportDanger,fleetCapacity} from '../naval.js';
+import {reportedTransportDanger,fleetCapacity,fleetUpkeepDue,maritimeReportAge,portZone} from '../naval.js';
 // Classify by the first binding constraint. Short land approaches are a
 // separate measure and can overlap any of the fleet categories.
 function blockedLift(state,owner,army,targets,item){
@@ -61,11 +62,13 @@ if(selectedSeeds.some(seed=>!seeds.includes(seed)))throw Error('Unknown cohort s
 for(const seed of selectedSeeds){
  let state=newGrandGame('parthia');state.seed=seed;
  const owners=['senate','caesar'];
- const stats=Object.fromEntries(owners.map(owner=>[owner,{readyPortMonths:0,hostileCoastMonths:0,cashBlocked:0,liftBlocked:0,reserveFinance:{belowCashFloor:0,noSurplus:0,cashAndSurplus:0},liftReasons:{capacity:0,reserve:0,localUnavailable:0,inbound:0,elsewhere:0},shortLandMonths:0,dangerBlocked:0,openLandingMonths:0,combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,orders:{},shipsAtEnd:0}]));
+ const stats=Object.fromEntries(owners.map(owner=>[owner,{readyPortMonths:0,hostileCoastMonths:0,cashBlocked:0,liftBlocked:0,reserveFinance:{belowCashFloor:0,noSurplus:0,cashAndSurplus:0},liftReasons:{capacity:0,reserve:0,localUnavailable:0,inbound:0,elsewhere:0},shortLandMonths:0,dangerBlocked:0,openLandingMonths:0,combatFleetMonths:0,combatReserveMonths:0,merchantFleetMonths:0,transportStarts:0,armySeaMonths:0,warMonths:0,negativeCashMonths:0,treasuryMin:Infinity,treasuryMax:-Infinity,reportedEnemyMonths:0,wartimeReserveMonths:0,shortSortieBudgetMonths:0,fundedDisputedWaters:0,fundedPirateThreat:0,orders:{},shipsAtEnd:0}]));
  const priorOrder=new Map(),seenReports=new Set();
  const navalBattles=[],transportDisruptions=[],caesarActive=[];let sameZoneWarMonths=0;
+ let elapsed=0;
  for(let month=1;month<=months;month++){
-  tick(state);
+  if(!advanceObservedMonth(state))break;
+  elapsed++;
   if(month%24===0)state=upgradeSave(structuredClone(state));
   for(const owner of owners){
    const item=stats[owner],court=state.factions[owner],budget=nationalBudget(state,owner),fleets=state.naval.fleets.filter(f=>f.owner===owner&&Object.values(f.ships||{}).some(n=>n>0));
@@ -77,7 +80,22 @@ for(const seed of selectedSeeds){
    item.warMonths+=Number(state.wars.some(w=>w.includes(owner)));
    item.negativeCashMonths+=Number(budget.projectedNet<0);
    item.treasuryMin=Math.min(item.treasuryMin,court.treasury);item.treasuryMax=Math.max(item.treasuryMax,court.treasury);
-   item.reportedEnemyMonths+=Number(Object.values(state.naval.intel?.[owner]||{}).some(report=>report.owner!==owner&&state.wars.some(w=>w.includes(owner)&&w.includes(report.owner))));
+   const hostile=id=>id!==owner&&state.wars.some(w=>w.includes(owner)&&w.includes(id));
+   const contacts=Object.values(state.naval.intel?.[owner]||{}).filter(report=>hostile(report.owner)&&maritimeReportAge(state,report)<=4);
+   item.reportedEnemyMonths+=Number(contacts.length>0);
+   // Count fleet-months. A two-month refit and two active months for a
+   // local search and return leave funds for one levy. No future income
+   // beyond the current forecast, tactical readiness or demand is assumed.
+   if(state.wars.some(w=>w.includes(owner)))for(const fleet of combatFleets){
+    if(!fleet.reserve||!fleet.port||fleet.mobilizing)continue;
+    item.wartimeReserveMonths++;
+    const active=budget.projectedNet+fleetUpkeepDue(fleet)-fleetUpkeepDue({...fleet,reserve:false});
+    const cost=6+24+2*Math.max(0,-budget.projectedNet)+2*Math.max(0,-active);
+    if(court.treasury<cost||court.food<2+4*Math.max(0,-budget.foodNet))continue;
+    item.shortSortieBudgetMonths++;
+    if(state.regions.some(r=>r.port&&hostile(r.owner)&&portZone(r.id)===fleet.zone))item.fundedDisputedWaters++;
+    if(state.naval.pirates.some(p=>p.zone===fleet.zone&&p.pressure>18))item.fundedPirateThreat++;
+   }
    observePorts(state,owner,item);
    for(const fleet of combatFleets){
     const kind=fleet.order?.kind||'idle';item.orders[kind]=(item.orders[kind]||0)+1;
@@ -105,5 +123,5 @@ for(const seed of selectedSeeds){
   item.land=state.regions.filter(r=>r.owner===owner).length;
   item.shipsAtEnd=state.naval.fleets.filter(f=>f.owner===owner).reduce((sum,f)=>sum+Object.values(f.ships||{}).reduce((a,b)=>a+b,0),0);
  }
- console.log(JSON.stringify({seed,months,stats,sameZoneWarMonths,caesarActive,navalBattles,transportDisruptions,civilWarOutcome:state.civilWarOutcome||null,caesarArmies:state.armies.filter(a=>a.owner==='caesar').map(a=>({id:a.id,men:a.men,region:a.region,move:a.move?.to})),caesarFleets:state.naval.fleets.filter(f=>f.owner==='caesar').map(f=>({id:f.id,zone:f.zone,port:f.port,reserve:f.reserve,supply:f.supply,order:f.order?.kind})),caesarWars:state.wars.filter(w=>w.includes('caesar'))}));
+ console.log(JSON.stringify({seed,months:elapsed,...observationEnd(state,months,elapsed),stats,sameZoneWarMonths,caesarActive,navalBattles,transportDisruptions,civilWarOutcome:state.civilWarOutcome||null,caesarArmies:state.armies.filter(a=>a.owner==='caesar').map(a=>({id:a.id,men:a.men,region:a.region,move:a.move?.to})),caesarFleets:state.naval.fleets.filter(f=>f.owner==='caesar').map(f=>({id:f.id,zone:f.zone,port:f.port,reserve:f.reserve,supply:f.supply,order:f.order?.kind})),caesarWars:state.wars.filter(w=>w.includes('caesar'))}));
 }

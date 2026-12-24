@@ -26,6 +26,8 @@ Fleet movement now completes before the search roll. A ship arriving in the obse
 
 The browser test (node tools/naval-route-intel-browser.mjs --no-images) also imports two controlled Senate games with a funded Caesarian squadron. Both issue the same search before loading. In the Adriatic case Caesar obtains contact and intercepts. In the Tyrrhenian case the search misses and Caesar orders the blockade. In the storm regression the immediate blockade uses three triremes and two transports with the same monthly upkeep as the original mixed squadron.
 
+[Duration correction](observer-audit.md). Only 13 of 15 games reached month 120. The other two ended after Roman settlement when Parthia lost.
+
 After enabling searches, the 15 observer games had six battles in four starts, eight Senate settlements, six Caesarian settlements and one unresolved war at month 120. Two Senate fleet-months and zero Caesarian fleet-months carried reconnaissance orders. Only 29 and 8191 changed. In 8191 Caesar reached -4 treasury compared with zero before. The short sample and downstream random events prevent attributing the additional battle to better strategy.
 
 Extending seed 29 to 240 months resolved the civil war in December 37 BCE with a Senate settlement. The full run had three naval battles.

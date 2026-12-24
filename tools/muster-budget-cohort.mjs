@@ -1,4 +1,5 @@
-import {newGrandGame,tick,upgradeSave,nationalBudget} from '../engine.js';
+import {advanceObservedMonth,observationEnd} from './observed-month.mjs';
+import {newGrandGame,upgradeSave,nationalBudget} from '../engine.js';
 const months=Number(process.argv[2]||24);
 // Separate starts from the original regression set. Space initial states
 // across the unsigned 32-bit range and stop at settlement unless --long.
@@ -16,7 +17,8 @@ for(const seed of seeds){
  let n=0,settlementMonth=null;
  const long=process.argv.includes('--long');
  while(n<months&&(long||!s.civilWarOutcome)){
-  tick(s);n++;
+  if(!advanceObservedMonth(s))break;
+  n++;
   // A quicker defeat can lower debt merely by shortening the war.
   if(s.civilWarOutcome&&settlementMonth===null)settlementMonth=n;
   if(n%6===0)s=upgradeSave(JSON.parse(JSON.stringify(s)));
@@ -40,5 +42,5 @@ for(const seed of seeds){
    }
   }
  }
- console.log(JSON.stringify({seed,n,settlementMonth,result:s.civilWarOutcome?.winner||'open',...stats}));
+ console.log(JSON.stringify({seed,n,...observationEnd(s,months,n),settlementMonth,result:s.civilWarOutcome?.winner||'open',...stats}));
 }
