@@ -94,6 +94,33 @@ try{
   assert.equal(decision.order.kind,actual==='adriatic'?'intercept':'blockade');
   console.log(actual,sortie.order.kind,decision.order.kind);
  }
+ // A solvent squadron needs a reachable task before paying for a refit.
+ for(const foe of ['parthia','senate']){
+  let campaign=newGrandGame('senate');
+  campaign.seed=1;
+  campaign.wars=[['caesar',foe]];
+  campaign.factions.caesar.treasury=200;
+  campaign.armies=campaign.armies.filter(a=>a.owner!=='caesar'||a.id==='xiii');
+  campaign.armies.find(a=>a.owner==='caesar').men=1200;campaign.naval.routes=[];
+  campaign.naval.pirates=[];
+  const fleet=campaign.naval.fleets.find(f=>f.id==='caesar-adriatic');
+  campaign.naval.fleets=[fleet];
+  Object.assign(fleet,{reserve:true,ships:{trireme:1,light:2}});
+  await page.locator('#upload-save-file').setInputFiles({name:'reserve.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(campaign))});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('spqr-current-campaign-v1'))?.month===1);
+  for(let month=1;month<=3;month++){
+   await page.locator('#advance').click();
+   await page.locator('#save').click();
+   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+   assert.equal(saved.month,month+1);
+   const ship=saved.naval.fleets.find(f=>f.id===fleet.id);
+   assert.equal(ship.mobilizing||0,foe==='senate'?3-month:0);
+   assert.equal(ship.reserve,foe!=='senate'||month<3);
+   assert.equal(ship.order?.kind,foe==='senate'&&month===3?'recon':undefined);
+   if(month===1)await page.locator('#load').click();
+  }
+  console.log(foe,'reserve review and reload passed');
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log('Atlas fleet warnings and intelligence passed desktop English and mobile Chinese.');
 }finally{await browser.close()}

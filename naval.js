@@ -1639,6 +1639,22 @@ function reserveHarbor(s,f,cashflow){
   }).sort((a,b)=>a.path.length-b.path.length||a.id.localeCompare(b.id));
  return candidates[0]?.id||nearest.port;
 }
+function coastalTarget(s,owner,f,risk){
+ return s.regions.find(r=>r.port&&atWar(s,owner,r.owner)&&seaRoute(f.zone,portZone(r.id))?.length<=1&&risk.at(portZone(r.id))<=warshipCount(f)*1.5);
+}
+// Test the same orders available after refit. Do not inspect unreported fleets
+// or reserve a target in advance: the situation may change during those turns.
+function wartimeRefitMission(s,owner,f){
+ const ready={...f,reserve:false};
+ if(ready.hull<35||ready.supply<25)return false;
+ // Staging must see the original reserve status to include local pickups
+ // and budget the refit before any crossing fares.
+ if(aiTransportStagingPort(s,owner,f)||aiSupplyDestination(s,owner,ready))return true;
+ if(!blockadePower(ready))return false;
+ if(aiEscortTarget(s,owner,ready)||aiRaidTarget(s,owner,ready)||
+    s.naval.pirates.some(p=>p.zone===ready.zone&&p.pressure>18))return true;
+ return combatPower(s,ready)>4&&!!coastalTarget(s,owner,ready,reportedSeaRisk(s,owner));
+}
 function aiNavalOrders(s,owner,f,evacuated){
  // Keep the rendezvous available until the army phase can embark.
  if(f.port&&!f.order&&fleetCapacity(f,s)>=1200&&s.armies.some(a=>a.owner===owner&&coastalExtraction(s,a)?.fleet===f))return;
@@ -1718,14 +1734,18 @@ function aiNavalOrders(s,owner,f,evacuated){
   const canSustain=treasury>=Math.max(35,26+(outnumbered?6:3)*Math.max(0,-activeCashflow),reserveFloor);
   if(f.mobilizing||!canSustain)return;
   if(!nearbyThreat){
-   if(cashflow<=3||treasury<75){
-    // A funded crossing can justify a refit before routine patrols can.
-    // Keep the staging floor after payment and cover full active upkeep.
-    if(peaceful||treasury<35+6||activeCashflow<0||
-       s.naval.fleets.some(other=>other.owner===owner&&other.mobilizing)||
-       !aiTransportStagingPort(s,owner,f))return;
-   }
-   if(!s.wars.some(w=>w.includes(owner))){
+   if(!peaceful){
+    if(s.naval.fleets.some(other=>other.owner===owner&&other.mobilizing))return;
+    if(cashflow<=3||treasury<75){
+     // A solvent force can respond to a local need below the general
+     // patrol threshold without consuming the staging reserve.
+     if(treasury<41||activeCashflow<0)return;
+    }
+    // Otherwise the active fleet would be laid up again immediately.
+    if(activeCashflow< -6&&(treasury-6<110||outnumbered&&treasury-6<=24-12*activeCashflow))return;
+    if(!wartimeRefitMission(s,owner,f))return;
+   }else{
+    if(cashflow<=3||treasury<75)return;
     // A good month is not a mission. Pay for a peacetime refit only
     // for a supply run, a threatened trade route or local piracy.
     if(treasury<6+24+12*Math.max(0,-activeCashflow))return;
@@ -1791,7 +1811,7 @@ function aiNavalOrders(s,owner,f,evacuated){
  const pirate=s.naval.pirates.find(p=>p.zone===f.zone&&p.pressure>18);if(pirate&&(f.ships.trireme||f.ships.light||f.ships.quadrireme||f.ships.quinquereme))return orderFleet(s,owner,f.id,'patrol',f.zone);
  const pursuit=aiPursuitTarget(s,owner,f);if(pursuit){const order=orderFleet(s,owner,f.id,'intercept',pursuit.zone);if(order.ok)f.order.reportId=pursuit.id;return order}
  if(treasury>=wartimeReserve&&!landReserveAtRisk&&blockadePower(f)>0){const commerce=aiRaidTarget(s,owner,f);if(commerce)return orderFleet(s,owner,f.id,'raid',commerce.id)}
- const risk=reportedSeaRisk(s,owner),enemyPort=s.regions.find(r=>r.port&&atWar(s,owner,r.owner)&&seaRoute(f.zone,portZone(r.id))?.length<=1&&risk.at(portZone(r.id))<=warshipCount(f)*1.5);
+ const risk=reportedSeaRisk(s,owner),enemyPort=coastalTarget(s,owner,f,risk);
  if(enemyPort&&blockadePower(f)>0&&combatPower(s,f)>4){
   const zone=portZone(enemyPort.id);
   // Screen an unobserved coast before tying down a light squadron.
