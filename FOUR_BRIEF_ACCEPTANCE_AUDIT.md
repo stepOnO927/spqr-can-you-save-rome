@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Returning through a changed frontier
+
+The [Senate expedition](test/senate-eastern-return.test.js) begins with the existing Italy army in a fresh expert campaign, seed 230. The test issues player orders. It does not set diplomatic standing, grant passage, move the army by hand, stock a camp or change the budget. It checks 19 outward steps through Senate-held Syria to Guanzhong. At Media and Aria it obtains local access, builds, pays for deliveries, loads limited stock and abandons the camps. Military permissions depend on reported control. Returning via Hexi requires fresh intelligence after Han occupies the Shanshan oasis. The test stops at that oasis. It does not prove a safe return to Syria or autonomous AI travel from Rome to Han.
+
+A delivered traveler used to invalidate saves because the final leg correctly had zero time left. Completed trips, lost replies and trips interrupted at the border now validate their phase and arrival metadata. A pending leg still requires a positive countdown. [Traveler tests](test/control-intelligence.test.js) cover intermediate saves, rejection of contradictory records, old four-month missions and retention of active missions when the history reaches 100. The [atlas check](tools/territory-interaction-smoke.mjs) dispatches a traveler, saves after the return, advances another month and reloads.
+
 ## Southern Route communities and AI outposts
 
 The Forgotten Realms §§7–11 and March to the East §§22 and 31. Five candidate locations compete in two sparse regional draws within the existing difficulty bands. Historical seats remain distinct. The [Western Regions account](https://zh.wikisource.org/wiki/漢書/卷096上) provides regional context only. The additional rulers, names, populations, map points and forces are simulation choices.

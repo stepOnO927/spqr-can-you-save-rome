@@ -111,7 +111,60 @@ test('a newly closed actual border interrupts a routed traveler without revealin
  advanceScoutMonths(s,trip.months);
  assert.equal(s.controlScouts[0].status,'no_reply');
  assert.deepEqual(reportedControl(s,'caesar','roma'),old);
+ assert.equal(s.controlScouts[0].legRemaining,0);
+ assert.ok(validPlayableCampaign(s));
+ assert.deepEqual(inspectState(upgradeSave(structuredClone(s))),[]);
 });
+test('a traveler can be saved at every stage, including the zero-length last leg and a lost reply',()=>{
+ for(const [seed,status] of [[0,'complete'],[1972,'no_reply']]){
+  let s=newGame('caesar');
+  const trip=requestControlReport(s,'parthia');
+  s.world.intelSeed=seed;
+  for(let elapsed=0;elapsed<=trip.months;elapsed++){
+   assert.ok(validPlayableCampaign(s),'month '+elapsed);
+   s=upgradeSave(JSON.parse(JSON.stringify(s)));
+   assert.deepEqual(inspectState(s),[]);
+   const op=s.controlScouts[0];
+   if(elapsed===trip.months){
+    assert.equal(op.phase,'returned');
+    assert.equal(op.status,status);
+    assert.equal(op.legRemaining,0);
+    assert.equal(op.remaining,0);
+    assert.ok(!op.sealed);
+    for(const change of [{legIndex:1},{remaining:1},{legRemaining:1},{resolvedYear:s.year+1},{sealed:{owner:'senate'}}]){
+     const broken=structuredClone(s);
+     Object.assign(broken.controlScouts[0],change);
+     assert.equal(validPlayableCampaign(broken),false);
+    }
+   }else{
+    const broken=structuredClone(s);
+    broken.controlScouts[0].legRemaining=0;
+    assert.equal(validPlayableCampaign(broken),false);
+    assert.ok(inspectState(broken).some(item=>item.code==='invalid-control-scout-route'));
+    advanceScoutMonths(s,1);
+   }
+  }
+ }
+});
+
+test('report history evicts only settled records and still accepts another paid trip',()=>{
+ const s=newGame('caesar');
+ const trip=requestControlReport(s,'roma');
+ advanceScoutMonths(s,trip.months);
+ const done=s.controlScouts[0];
+ assert.ok(requestControlReport(s,'parthia').ok);
+ const active=s.controlScouts[0];
+ for(let i=0;i<98;i++)s.controlScouts.splice(1,0,structuredClone(done));
+ const cash=s.factions.caesar.treasury;
+ const next=requestControlReport(s,'roma');
+ assert.ok(next.ok);
+ assert.equal(s.controlScouts.length,100);
+ assert.ok(s.controlScouts.includes(active));
+ assert.ok(!s.controlScouts.includes(done));
+ assert.equal(s.factions.caesar.treasury,cash-next.cost);
+ assert.ok(validPlayableCampaign(s));
+});
+
 test('old four-month traveler missions finish after save upgrade; malformed new routes are rejected',()=>{
  let s=newGame('caesar');region(s,'parthia').owner='egypt';
  s.controlScouts=[{actor:'caesar',region:'parthia',status:'pending',remaining:4,year:s.year,month:s.month}];

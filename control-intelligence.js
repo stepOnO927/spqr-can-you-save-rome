@@ -120,14 +120,43 @@ export function quoteControlReport(s,destination,actor=s.player){
  return {ok:true,origin:route.route[0],route:route.route,legMonths:route.legMonths,months:route.months*2+2,cost:3+route.months*2+route.seaLegs*6};
 }
 
+const maxControlScouts=100;
+
+// The last step counts down to zero before delivery or an interrupted
+// border crossing. A live journey must still have time left on its leg.
+function validScoutProgress(op){
+ const returned=op.phase==='returned',outbound=op.phase==='outbound';
+ if(returned){
+  if(op.status==='pending'||op.legIndex!==0||op.remaining!==0||op.preparation!==0)return false;
+ }else{
+  if(op.status==='complete'||(outbound?op.legIndex>=op.route.length-1:op.legIndex===0))return false;
+  if(op.preparation&&(outbound||op.legIndex!==op.route.length-1))return false;
+ }
+ if(op.status!=='pending'){
+  if(op.legRemaining!==0||op.preparation!==0||op.sealed!==undefined||
+     !Number.isInteger(op.resolvedYear)||!Number.isInteger(op.resolvedMonth)||op.resolvedMonth<1||op.resolvedMonth>12)return false;
+  if(returned)return true;
+ }
+ const index=outbound?op.legIndex:op.legIndex-1;
+ if(op.status==='pending'&&(op.legRemaining<1||op.legRemaining>op.legMonths[index]))return false;
+ const sum=legs=>legs.reduce((n,m)=>n+m,0);
+ const later=outbound?sum(op.legMonths.slice(index+1))+2+sum(op.legMonths):sum(op.legMonths.slice(0,index))+op.preparation;
+ return op.remaining===op.legRemaining+later;
+}
+
 export function validControlScoutRoutes(s){
  const regions=new Set(s.regions?.map(region=>region.id));
- if(s.controlScouts!==undefined&&(!Array.isArray(s.controlScouts)||s.controlScouts.length>100))return false;
+ if(s.controlScouts!==undefined&&(!Array.isArray(s.controlScouts)||s.controlScouts.length>maxControlScouts))return false;
  for(const op of s.controlScouts||[]){
   if(!op||typeof op!=='object'||Array.isArray(op))return false;
   if(op.route===undefined)continue; // Historical saves had four-month reports.
   const nodes=op.route,legs=op.legMonths;
-  if(!Array.isArray(nodes)||nodes.length<2||nodes.length>regions.size||new Set(nodes).size!==nodes.length||nodes[0]!==op.origin||nodes.at(-1)!==op.region||nodes.some(id=>!regions.has(id))||!Array.isArray(legs)||legs.length!==nodes.length-1||legs.some(months=>!Number.isInteger(months)||months<1||months>5)||nodes.some((id,index)=>index>0&&!ROUTES.some(([a,b])=>a===id&&b===nodes[index-1]||b===id&&a===nodes[index-1]))||!s.factions?.[op.actor]||!['pending','complete','no_reply'].includes(op.status)||!['outbound','return','returned'].includes(op.phase)||!Number.isInteger(op.legIndex)||op.legIndex<0||op.legIndex>=nodes.length||!Number.isInteger(op.legRemaining)||op.legRemaining<1||op.legRemaining>5||!Number.isInteger(op.preparation)||op.preparation<0||op.preparation>2||!Number.isInteger(op.remaining)||op.remaining<0||op.remaining>200||!Number.isInteger(op.cost)||op.cost<5||op.cost>500||!Number.isInteger(op.year)||!Number.isInteger(op.month)||op.month<1||op.month>12||op.year*12+op.month>s.year*12+s.month)return false;
+  if(!Array.isArray(nodes)||nodes.length<2||nodes.length>regions.size||new Set(nodes).size!==nodes.length||nodes[0]!==op.origin||nodes.at(-1)!==op.region||nodes.some(id=>!regions.has(id))||!Array.isArray(legs)||legs.length!==nodes.length-1||legs.some(months=>!Number.isInteger(months)||months<1||months>5)||nodes.some((id,index)=>index>0&&!ROUTES.some(([a,b])=>a===id&&b===nodes[index-1]||b===id&&a===nodes[index-1]))||!s.factions?.[op.actor]||!['pending','complete','no_reply'].includes(op.status)||!['outbound','return','returned'].includes(op.phase)||!Number.isInteger(op.legIndex)||op.legIndex<0||op.legIndex>=nodes.length||!Number.isInteger(op.legRemaining)||op.legRemaining<0||op.legRemaining>5||!Number.isInteger(op.preparation)||op.preparation<0||op.preparation>2||!Number.isInteger(op.remaining)||op.remaining<0||op.remaining>200||!Number.isInteger(op.cost)||op.cost<5||op.cost>500||!Number.isInteger(op.year)||!Number.isInteger(op.month)||op.month<1||op.month>12||op.year*12+op.month>s.year*12+s.month)return false;
+  if(!validScoutProgress(op))return false;
+  if(op.status!=='pending'){
+   const resolved=op.resolvedYear*12+op.resolvedMonth;
+   if(resolved<op.year*12+op.month||resolved>s.year*12+s.month)return false;
+  }
   let oneWay=0,seaLegs=0;
   for(let index=0;index<legs.length;index++){
    const edge=ROUTES.find(([a,b])=>a===nodes[index]&&b===nodes[index+1]||b===nodes[index]&&a===nodes[index+1]);
@@ -150,6 +179,11 @@ export function requestControlReport(s,id){
  const quote=quoteControlReport(s,id,actor);
  if(!quote.ok)return quote;
  if(f.treasury<quote.cost)return {ok:false,reason:'treasury'};
+ if(s.controlScouts.length>=maxControlScouts){
+  const index=s.controlScouts.findLastIndex(item=>item.status==='complete'||item.status==='no_reply');
+  if(index<0)return {ok:false,reason:'pending'};
+  s.controlScouts.splice(index,1);
+ }
  f.treasury-=quote.cost;
  s.controlScouts.unshift({actor,region:id,status:'pending',remaining:quote.months,year:s.year,month:s.month,origin:quote.origin,route:quote.route,legMonths:quote.legMonths,legIndex:0,legRemaining:quote.legMonths[0],phase:'outbound',preparation:0,cost:quote.cost});
  log(s,`Travelers set out on a ${quote.months}-month round trip to investigate a theater.`,`商旅已出发调查战区，预计往返${quote.months}个月。`);

@@ -142,6 +142,35 @@ try{
  await page.screenshot({path:'theater-illyricum.png'});
  assert.deepEqual(await page.evaluate(async()=> (await window.__atlasCamera.getSource('contextAreas').getData()).features.map(f=>f.properties.id)),['illyricum']);
  for(const {properties:p} of historical.features)if(p.regions.length)await verify(p.id,p.regions);
+ // A resolved trip has zero months left on its final leg. Advance past
+ // delivery before loading so the date proves the save was accepted.
+ await hit('italy');
+ await page.locator('[data-theater-choice="italiaN"]').click();
+ await page.locator('#control-scout').click();
+ const readTraveler=async()=>{
+  await page.locator('#save-slot').selectOption('1');
+  await page.locator('#save').click();
+  return page.evaluate(()=>{
+   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+   return {month:s.month,trip:s.controlScouts?.[0]};
+  });
+ };
+ const sent=await readTraveler();
+ assert.equal(sent.trip.region,'italiaN');
+ assert.equal(sent.trip.remaining,4);
+ for(let i=0;i<sent.trip.remaining;i++)await page.locator('#advance').click();
+ const arrived=await readTraveler();
+ assert.equal(arrived.trip.phase,'returned');
+ assert.equal(arrived.trip.legRemaining,0);
+ assert.equal(arrived.month,5);
+ await page.locator('#advance').click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')).month),6);
+ await page.locator('#save-slot').selectOption('1');
+ await page.locator('#load').click();
+ assert.deepEqual(await readTraveler(),arrived);
+ console.log('The atlas reloaded a returned traveler at month five with zero leg time.');
  await handoff('han');
  const centerAt=async center=>page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
  await centerAt([94.66,40.14]);
