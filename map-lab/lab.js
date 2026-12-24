@@ -1368,3 +1368,9 @@ document.querySelector('#mobile-actions').addEventListener('click',event=>{if(ev
 document.addEventListener('keydown',event=>{if(event.key==='Escape')setMobileMenu(false)});
 document.querySelector('#language').addEventListener('click',()=>setMobileMenu(false));
 setMobileMenu(false);
+// Start the atlas before requesting optional typography. The existing
+// font loadingdone listener rechecks label collisions when it arrives.
+const atlasFonts=document.createElement('link');
+atlasFonts.rel='stylesheet';
+atlasFonts.href='https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;600;700&display=swap';
+document.head.append(atlasFonts);

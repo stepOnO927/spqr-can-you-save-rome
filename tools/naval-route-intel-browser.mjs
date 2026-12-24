@@ -11,6 +11,7 @@ const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],m
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&response.url().startsWith(process.env.SPQR_PREVIEW_URL||'http://spqr.test/'))missing.push(response.url())});
 try{
+ if(process.argv.includes('--pending-fonts'))await page.route('https://fonts.googleapis.com/**',()=>{});
  await page.route('http://spqr.test/**',async route=>{
   const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
   if(!file.startsWith(root+sep))return route.abort();
