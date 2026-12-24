@@ -768,14 +768,14 @@ export function finishArmyTransport(s,unit,{defeated=false}={}){
  if(destination?.owner===convoy.owner&&destination.port&&convoy.zone===portZone(destination.id)){
   convoy.port=destination.id;convoy.order=null;releaseScreens(s,convoy.id);return;
  }
- const home=s.regions.filter(r=>r.owner===convoy.owner&&r.port).map(r=>({r,path:seaRoute(convoy.zone,portZone(r.id))})).filter(x=>x.path).sort((a,b)=>Number(b.r.id===unit.region)-Number(a.r.id===unit.region)||a.path.length-b.path.length)[0];
+ const home=nearestFriendlyPort(s,convoy,unit.region,true);
  convoy.port=null;
  if(defeated&&unit.men>0){
   // Survivors of a failed amphibious assault cannot receive land orders
   // until their actual ships carry them back to a friendly harbor.
-  Object.assign(movement,{to:home?.r.id||null,remaining:0,path:[],final:home?.r.id||null,transportReady:false,returning:true});
-  convoy.order={kind:'return',target:home?.r.id||null,targetPort:home?.r.id||null,path:home?.path||[],armyId:unit.id};
- }else {releaseScreens(s,convoy.id);convoy.order=home?{kind:'return',target:home.r.id,targetPort:home.r.id,path:home.path}:null;}
+  Object.assign(movement,{to:home?.port||null,remaining:0,path:[],final:home?.port||null,transportReady:false,returning:true});
+  convoy.order={kind:'return',target:home?.port||null,targetPort:home?.port||null,path:home?.path||[],armyId:unit.id};
+ }else {releaseScreens(s,convoy.id);convoy.order=home?{kind:'return',target:home.port,targetPort:home.port,path:home.path}:null;}
 }
 // Older saves could free a convoy as soon as it entered an enemy harbor,
 // while the army was still at sea. Reattach those ships on import.
@@ -1365,6 +1365,41 @@ function reviewPickup(s,f){
  if(home)f.order={kind:'return',target:home.port,targetPort:home.port,path:home.path};
  else delete order.aiPickup;
 }
+// A field command cut off on every landward side can return across its
+// own sea zone. Recompute the rendezvous after every land and naval phase.
+// Only public ownership, friendly orders, blockades and dated reports enter.
+export function coastalExtraction(s,a){
+ if(!s.grandMap||!s.naval||a.owner===s.player||a.owner==='rebels'||a.move||
+    a.aiCoastalRelief||a.aiCoastalGuard||a.aiGarrisonRegion||a.men>3000||
+    !fieldTransportCandidate(a,a.owner))return;
+ const owner=a.owner,ports=new Map(s.regions.map(r=>[r.id,r])),origin=ports.get(a.region);
+ if(!origin?.port||origin.owner!==owner||isPortBlockaded(s,a.region))return;
+ const land=LAND_APPROACHES.get(a.region)||[];
+ if(!land.length||!land.every(id=>atWar(s,owner,ports.get(id)?.owner)))return;
+ if(s.armies.some(b=>b!==a&&b.owner===owner&&b.men>=1200&&(b.move?.to||b.region)===a.region))return;
+ const zone=portZone(a.region);
+ const home=GRAND_ROUTES.filter(([x,y,k])=>k==='sea'&&(x===a.region||y===a.region))
+  .map(([x,y])=>ports.get(x===a.region?y:x)).find(r=>r?.owner===owner&&r.port&&portZone(r.id)===zone&&
+    !isPortBlockaded(s,r.id)&&LAND_APPROACHES.get(r.id)?.some(id=>ports.get(id)?.owner===owner));
+ if(!home)return;
+ const danger=reportedSeaRisk(s,owner).at(zone),budget=nationalBudget(s,owner);
+ const candidates=s.naval.fleets.filter(f=>f.owner===owner&&f.zone===zone&&
+  !f.order&&f.port&&f.hull>=40&&transportCrewReady(f)&&fleetCapacity(f,s)>=a.men&&
+  !isPortBlockaded(s,f.port)&&danger<=1.5*warshipCount(f)&&
+  !s.naval.queues.some(q=>q.aiFleetId===f.id)&&!s.armies.some(b=>b.aiCoastalRelief?.fleetId===f.id))
+  .sort((x,y)=>Number(y.port===a.region)-Number(x.port===a.region)||Number(x.reserve)-Number(y.reserve));
+ for(const f of candidates){
+  const pickup=Number(f.port!==a.region),refit=f.reserve&&!f.mobilizing;
+  const activeNet=budget.projectedNet+fleetUpkeepDue(f)-fleetUpkeepDue({...f,reserve:false});
+  const delay=refit?2:f.mobilizing||0;
+  const cost=8+(refit?6:0)+delay*Math.max(0,-budget.projectedNet)+(pickup+2)*Math.max(0,-activeNet);
+  if(f.supply<20+fleetSupplyBurn(s,f)*(pickup+2)||s.factions[owner].treasury<cost||
+     s.factions[owner].food<(refit?2:0)+(delay+pickup+2)*Math.max(0,-budget.foodNet))continue;
+  if(!pickup&&!f.reserve&&convoyAt(s,owner,a.region,a.men,home)!==f)continue;
+  return {fleet:f,to:home.id,refit,pickup};
+ }
+}
+
 function aiTransportStagingPort(s,owner,f,onlyPort=null){
  const refit=f.reserve?6:0;
  const capacity=fleetCapacity(f,s);
@@ -1556,6 +1591,8 @@ function reserveHarbor(s,f,cashflow){
  return candidates[0]?.id||nearest.port;
 }
 function aiNavalOrders(s,owner,f,evacuated){
+ // Keep the rendezvous available until the army phase can embark.
+ if(f.port&&!f.order&&fleetCapacity(f,s)>=1200&&s.armies.some(a=>a.owner===owner&&coastalExtraction(s,a)?.fleet===f))return;
  const idle=f.aiHarborWatch;
  delete f.aiHarborWatch;
  const peaceful=!s.wars.some(w=>w.includes(owner));

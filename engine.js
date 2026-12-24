@@ -18,13 +18,13 @@ import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261225i';
-import {fleetSpeed,fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261228e';
+import {coastalExtraction,mobilizeFleet,fleetSpeed,fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261228f';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261227h';
 import {militaryResult,settlementEligible,settlementAge,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261226l';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261224i';
 export {nationalBudget} from './national-budget.js?v=20261224i';
 export {endCampaign,revealedAchievements} from './achievement-system.js?v=20261227h';
-export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261228e';
+export {SEA_ZONES,SHIPS,NAVAL_JOBS,NAVAL_TACTICS,portZone,seaRoute,fleet,queueShip,cancelShipConstruction,mergeFleets,appointFleet,dismissFleetCommander,appointNavalJob,dismissNavalJob,orderFleet,reserveFleet,mobilizeFleet,setFleetTactic,ransomFleetCommander,reportedHostileFleets,reportedNonHostileFleets,supportPirates,dispatchWagonSupply,settleMerchantDispute} from './naval.js?v=20261228f';
 export {recruitFigure,figureStatus,figureActive} from './great-figures.js?v=20261225i';
 export {holdPosition,strategicRetreat,armySupply,encircled,supplyNetwork,navalCapacity,availableNavalLift,supplyBottlenecks} from './grand-operations.js?v=20261213';
 export {knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials};
@@ -1785,6 +1785,17 @@ export function aiTurn(s,owner){
     }
     if(s.grandMap&&a.aiGarrisonRegion===a.region&&region(s,a.region)?.owner===owner&&s.wars.some(w=>w.includes(owner))&&armySupply(s,a)>=.45){
       orderHold(a);continue;
+    }
+    const extraction=coastalExtraction(s,a);
+    if(extraction){
+      const {fleet,to,refit,pickup}=extraction;
+      if(fleet.mobilizing||refit&&mobilizeFleet(s,owner,fleet.id).ok||
+         !refit&&pickup&&orderFleet(s,owner,fleet.id,'return',a.region).ok){
+        orderHold(a);continue;
+      }
+      const plan=!pickup&&!fleet.reserve&&previewMarch(s,a.id,to);
+      if(plan?.ok&&plan.path.length===1&&plan.path[0].sea&&plan.months<=2&&
+         !reportedTransportDanger(s,a,region(s,to))&&moveArmy(s,a.id,to).ok)continue;
     }
     if(a.men<1200){
       if(s.grandMap){const threat=id=>adjacent(id,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner)).length,here=threat(a.region),retreat=adjacent(a.region,s).filter(e=>!e.sea&&region(s,e.to)?.owner===owner).map(e=>({id:e.to,risk:threat(e.to),supply:armySupply(s,{...a,region:e.to})})).filter(e=>e.risk<here&&e.supply>=armySupply(s,a)-.1).sort((x,y)=>x.risk-y.risk||y.supply-x.supply)[0];if(retreat)moveArmy(s,a.id,retreat.id)}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,upgradeSave,army} from '../engine.js';
-import {advanceNaval,fleet,orderFleet,isPortBlockaded} from '../naval.js';
+import {advanceNaval,finishArmyTransport,fleet,orderFleet,isPortBlockaded} from '../naval.js';
 import {returningLegion as retreat} from '../tools/returning-legion.mjs';
 function blockade(player='parthia'){
  const s=newGrandGame(player);s.seed=83;s.month=2;s.naval.pirates=[];
@@ -80,4 +80,19 @@ test('after a port falls the automatic fallback skips a different blockaded bert
  advanceNaval(s);
  assert.equal(f.port,'t019');
  assert.equal(s.naval.reports.find(r=>r.kind==='supply-return')?.cargo,4);
+});
+
+test('a repulsed landing keeps a usable return destination linked through reload',()=>{
+ let s=blockade();
+ const a=army(s,'italy'),f=fleet(s,'senate-adriatic');
+ a.region='t016';
+ a.move={sea:true,transportFleetId:f.id,to:'t044',remaining:0};
+ f.order={kind:'transport',armyId:a.id,targetPort:'t044',path:[]};
+ finishArmyTransport(s,a,{defeated:true});
+ s=upgradeSave(structuredClone(s));
+ const returned=army(s,'italy').move;
+ assert.ok(returned.returning);
+ assert.equal(returned.to,'t019');
+ assert.equal(returned.final,returned.to);
+ assert.equal(fleet(s,f.id).order.targetPort,returned.to);
 });
