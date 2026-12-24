@@ -11,3 +11,9 @@ Run `node tools/political-land-wash-browser-smoke.mjs` for English desktop, Chin
 Run `node tools/offline-atlas-smoke.mjs` to check the offline atlas. Startup readiness now uses the installed campaign layer, settlement markers and loaded tiles. The start sheet can conceal a stale loading message. The bilingual Italy contour check exposed the conflict with the Po coastline key.
 
 The tint is a visual aid to control. Its soft outer edge is approximate. A sample of the Adriatic does not establish the accuracy of all historical shorelines.
+
+## Northern Italy and the limits of control
+
+At regional scale the field north of the Po used to end in rectangular steps. The atlas subtracts the union of playable cells from the land mask, then softens the resulting inland margin. The margin only reduces opacity inside the original footprint. Adjacent powers share no such margin. Coast clipping is still applied last. This display change leaves movement, territory, port selection and military information untouched.
+
+Run node tools/atlas-margin-browser.mjs to sample the real browser raster across the Po plain, Sardinia, Lake Garda, the Tyrrhenian Sea and Rome before and after a change of owner. The same test checks the full command strip across 14 widths in both languages. Run node tools/political-land-wash-browser-smoke.mjs for the rendered map, local rivers, seven modes, ownership changes and missing assets.

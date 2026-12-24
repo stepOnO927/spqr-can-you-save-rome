@@ -411,3 +411,14 @@ body.grand-campaign:not(.atlas-focus,.leader-overview) .grand-site.near-army:not
 }
 .grand-campaign #map .rubicon-label.between-rivers span{display:block}
 .grand-campaign #map .rubicon-label.between-rivers::after{display:none}
+
+/* Keep the complete command strip reachable on landscape phones and tablets. */
+@media(min-width:601px) and (max-width:1240px){
+ .mast{padding:0 10px;gap:6px}
+ .mast .identity{margin:0;min-width:0;flex:none}
+ .mast .identity div,.mast .top-rule,.mast .era,.mast .hud-resources{display:none}
+ .mast .monogram{width:46px;height:34px;font-size:14px}
+ #mobile-actions{display:flex;flex:1;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px}
+ #mobile-actions .hud-button{padding:4px;font-size:9px}
+ #mobile-actions #return-campaign{margin:0;font-size:9px;letter-spacing:.4px}
+}

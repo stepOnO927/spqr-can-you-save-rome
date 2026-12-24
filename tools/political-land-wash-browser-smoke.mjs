@@ -149,7 +149,7 @@ try{
    const updated=await page.evaluate(async()=>{
     const {map}=await import(document.querySelector('script[type="module"]').src);
     const {newGrandGame}=await import('../engine.js');
-    const {updatePoliticalWash}=await import('./political-wash.js?v=20261227b');
+    const {updatePoliticalWash}=await import('./political-wash.js?v=20261228i');
     const source=map.getSource('grand-political-land-wash'),before=source.serialize().url;
     const tint=map.getSource('local-control-tint'),oldTint=tint.serialize().url;
     const state=newGrandGame('caesar');state.regions.find(r=>r.id==='cisalpine').owner='senate';

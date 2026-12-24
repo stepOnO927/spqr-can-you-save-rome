@@ -24,6 +24,8 @@
 
 - **[Civil War passage links](TECH_SOURCE_AUDIT.md).** Seven research cards and the naval training building now link to eleven additional readings. The Legacy library includes supplementary references. Eight browser scenarios checked 84 cards and 33 buildings across both interfaces, languages and screen sizes. This checks the rendered citations. External availability and historical review of other works are separate checks.
 
+- **[Inland margins](docs/atlas-local-color.md).** The northern Po edge now fades toward unclaimed land. Tablet command strips wrap to keep the return link visible.
+
 - **[Local control color and river labels](docs/atlas-local-color.md).** Soft faction tints persist under the close ocean mask. The Ariminum approach now shows both modern rivers earlier. The Italian contour key can coexist with historical coastal features. Historical geography and visual review elsewhere remain open.
 
 - **[Veteran land appeals](docs/veteran-appeal.md).** Five fictional hearings tie a formally archived Roman victory to the Curia. Defeat decrees and final-result exceptions survive archive turnover. A legacy defeat already erased from every surviving record remains unrecoverable.

@@ -7,7 +7,7 @@ import {placeSeaMarkers} from './sea-layout.js';
 import {bindEmergencyRelease} from '../budget-ui.js?v=20261226j';
 import {fundCivicRelief} from '../civic-relief.js?v=20261226j';
 import {campaignDate as historicalCampaignDate} from '../campaign-calendar.js';
-import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261227b';
+import {addPoliticalWash,updatePoliticalWash} from './political-wash.js?v=20261228i';
 import {renderLocalGovernor} from './local-governor-ui.js?v=20261213';
 import {renderSecurity} from './security-ui.js?v=20261213';
 import {renderOffices} from './offices-ui.js?v=20261213';

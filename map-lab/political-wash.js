@@ -66,6 +66,28 @@ function paint(state){
  if(landMask)drawRaster(owners);
  return true;
 }
+// The outer landward edge follows the extent of the playable cells. Fade
+// inward there without blurring the boundary between two real commands.
+// Sea and lakes are absent from the unclaimed land mask, so an island
+// keeps its colour. Cell geometry is static even when the owner changes.
+let inlandMargin;
+function fadeInlandMargin(){
+ if(!inlandMargin){
+  const outside=document.createElement('canvas');
+  outside.width=width;outside.height=height;
+  const ctx=outside.getContext('2d');
+  ctx.drawImage(landMask,0,0);
+  ctx.globalCompositeOperation='destination-out';
+  ctx.drawImage(field,0,0);
+  inlandMargin=document.createElement('canvas');
+  inlandMargin.width=width;inlandMargin.height=height;
+  const feather=inlandMargin.getContext('2d');
+  feather.filter='blur(4px)';
+  feather.drawImage(outside,0,0);
+ }
+ context.globalCompositeOperation='destination-out';
+ for(let pass=0;pass<3;pass++)context.drawImage(inlandMargin,0,0);
+}
 function drawRaster(owners){
  cells??=prepareCells();
  ink.clearRect(0,0,width,height);
@@ -83,6 +105,7 @@ function drawRaster(owners){
  context.globalAlpha=.384;
  context.drawImage(field,0,0);
  context.restore();
+ fadeInlandMargin();
  context.globalCompositeOperation='destination-in';
  context.drawImage(landMask,0,0);
  context.globalCompositeOperation='source-over';
