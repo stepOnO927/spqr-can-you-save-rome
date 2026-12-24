@@ -17,7 +17,7 @@ import {initializeGovernments,advanceGovernments,deriveGovernment,validSuccessio
 import {regionalManpower, REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './data.js?v=world-main-merge-1';
 import {initializeTreatyObservations,canInquireTreaty,knownAgreement as activeAgreement,knownAlliance,knownTreatyDocuments,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange,composeTreatyStatusReply,receiveTreatyStatusReply,observeOwnBilateralWar,receiveTreatyNotice} from './treaty-observation.js?v=treaty-observation-1';
 import {enemyBattleLossEstimate} from './battle-estimate.js';
-import {MARCH_CONFIG,estimateMarchEdge,findMarchPath,monthlyMarchRations} from './march-geography.js';
+import {MARCH_CONFIG,estimateMarchEdge,findMarchPath,monthlyMarchRations,passClosed,convoyDate} from './march-geography.js';
 import {localDiscoveryLevel} from './local-discovery.js?v=world-main-merge-1';
 import {agriculturalProduction,grainProvisionFactor} from './war-economy.js?v=world-main-merge-1';
 import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG,snapshotFictionalCatalog,restoreFictionalCatalog} from './characters.js?v=world-main-merge-1';
@@ -80,7 +80,7 @@ import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,obser
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
-import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
+import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {requestSupplyPassage} from './supply-diplomacy.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
@@ -1458,6 +1458,16 @@ function accessBudget(s,owner,host,theater){
  return 20+2+AGREEMENT_TYPES.military_access.cost+improvement+passageOffer(standing+(improvement?15:0));
 }
 
+// A move starts next month. Compare the current order with waiting a
+// month, using the column's own march speed and departure delay.
+function lastClearReturn(s,column,home){
+ const back=previewMarch(s,column.id,home);
+ if(!back.ok||back.winterWait||!passClosed(convoyDate(s,back.months+1).month,column.region,home))return 0;
+ let months=back.months;
+ while(months<12&&passClosed(convoyDate(s,months+1).month,column.region,home))months++;
+ return months;
+}
+
 function manageSouthernPost(s,owner,reserved,opportunity){
  if(!s.eurasia||!SOUTHERN_COURTS.some(c=>c.id===owner))return;
  const now=s.year*12+s.month,f=s.factions[owner];
@@ -1469,7 +1479,17 @@ function manageSouthernPost(s,owner,reserved,opportunity){
   if(column.region!==order.destination){delete order.southernPost;return}
   const site=localEntity(s,id),host=reportedControl(s,owner,column.region)?.owner;
   const remain=(site?.access?.[owner]??-Infinity)-now;
-  if(!site||!host||remain<=5||!arrivalAccess(s,owner,column.region,host,4,true).allowed||
+  const winter=lastClearReturn(s,column,home);
+  const base=site?.foothold,foodNeeded=winter*Math.ceil(column.men/5000);
+  const stored=base?.owner===owner?base.stockFood+(base.shipments||[]).filter(c=>!c.blockedMonths&&c.remaining<=1).reduce((sum,c)=>sum+c.food,0):0;
+  const shortfall=Math.max(0,foodNeeded-stored);
+  // A partially filled camp may need a top-up even while ordinary
+  // replenishment would wait. Pay the live route price before the snow.
+  const quote=shortfall&&base?.level?footholdShipmentQuote(s,id,owner,shortfall):null;
+  const underfunded=shortfall>0&&(f.food<8+shortfall||(quote?
+    !quote.ok||quote.route.winterWait||f.treasury<8+quote.route.treasury:
+    f.treasury<12));
+  if(!site||!host||underfunded||remain<=Math.max(5,winter+1)||!arrivalAccess(s,owner,column.region,host,Math.max(4,winter+1),true).allowed||
      f.treasury<10||f.food<8||s.wars.some(w=>w.includes(owner))||column.men<1000||site?.foothold&&site.foothold.owner!==owner){
    if(region(s,home)?.owner===owner&&issueMilitaryOrder(s,column.id,'move',home,owner).ok){
     if(site?.foothold?.owner===owner)abandonFoothold(s,id,owner);
@@ -1479,7 +1499,8 @@ function manageSouthernPost(s,owner,reserved,opportunity){
   }
   reserved.add(column.id);
   if(!site?.foothold&&f.treasury>=16&&f.food>=12)startFoothold(s,id,owner);
-  if(site?.foothold?.owner===owner&&site.foothold.level>0&&!site.foothold.stockFood&&!site.foothold.shipments?.length&&f.food>=12&&f.treasury>=12)
+  if(quote?.ok)stockFoothold(s,id,owner,shortfall);
+  else if(base?.owner===owner&&base.level>0&&!base.stockFood&&!base.shipments?.length&&f.food>=12&&f.treasury>=12)
    stockFoothold(s,id,owner,4);
   return;
  }

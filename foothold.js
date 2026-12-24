@@ -293,7 +293,11 @@ export function resupplyAiAtFoothold(state, actor) {
       const closed = [1,2,3].filter(delay => road.some((id,i) => i &&
         passClosed(convoyDate(state,delay).month, road[i-1], id))).length;
       const ration = present.reduce((total,army) => total + Math.ceil(army.men / 5000), 0);
-      if (entity.foothold.stockFood < 2 + closed * ration) return [];
+      // An autumn detachment may already be using the same stock before
+      // snow begins. Protect the approach months as well as the closure.
+      const horizon = present.some(a=>a.expedition?.southernPost) && [9,10].includes(state.month) &&
+        road.some((id,i)=>i && passClosed(12,road[i-1],id)) ? 14-state.month : closed;
+      if (entity.foothold.stockFood < 2 + horizon * ration) return [];
     }
     return present.filter(army => army.morale < 85).map(army => ({entity, army}));
   });

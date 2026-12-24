@@ -152,3 +152,63 @@ test('Shache negotiates separate local and sovereign permits, pays for a Pamir c
  assert.equal(force(s).men+guard(s).men,initial);
  assert.deepEqual(inspectState(s),[]);
 });
+
+test('a poor court evacuates in the last clear month instead of dismantling the depot before a blocked return',()=>{
+ let s=open(230);
+ for(let i=1;i<=55;i++)advance(s);
+ s=reload(s);
+ assert.equal(post(s).foothold.stockFood,1);
+ advance(s);
+ const back=force(s).move;
+ assert.equal(s.month,9);
+ assert.equal(s.factions.shache.treasury,11);
+ assert.equal(post(s).lastFootholdLoss.reason,'abandoned');
+ assert.equal(back.to,'shache');
+ assert.equal(back.remaining,2);
+ assert.ok(!back.winterWait);
+ advance(s);
+ advance(s);
+ assert.equal(s.month,11);
+ assert.equal(force(s).region,'shache');
+ assert.equal(force(s).men,1250);
+ assert.deepEqual(inspectState(s),[]);
+});
+
+test('an autumn convoy pays for only the shortfall if three rations remain',()=>{
+ let s=open(169);
+ for(let i=1;i<=92;i++)advance(s);
+ s=reload(s);
+ const base=post(s).foothold;
+ assert.equal(base.stockFood,3);
+ assert.equal(base.shipments.length,1);
+ assert.equal(base.shipments[0].food,2);
+ assert.equal(base.shipments[0].transportCost,4);
+ assert.equal(s.factions.shache.treasury,8);
+ for(let food=4;food>=0;food--){
+  advance(s);
+  assert.equal(post(s).foothold.stockFood,food);
+  assert.equal(force(s).men,1250);
+  assert.equal(force(s).expeditionSupply.status,'depot');
+ }
+ assert.deepEqual(inspectState(s),[]);
+});
+
+test('a funded autumn camp covers all five rations including the two months before snowfall',()=>{
+ let s=open(85);
+ for(let i=1;i<=116;i++)advance(s);
+ assert.equal(s.month,9);
+ assert.equal(post(s).foothold.shipments[0].food,5);
+ assert.equal(post(s).foothold.shipments[0].transportCost,4);
+ s=reload(s);
+ for(let food=4;food>=0;food--){
+  advance(s);
+  assert.equal(force(s).expeditionSupply.status,'depot');
+  assert.equal(post(s).foothold.stockFood,food);
+  assert.equal(force(s).men,1250);
+ }
+ assert.equal(s.month,2);
+ for(let i=0;i<3;i++)advance(s);
+ assert.equal(force(s).region,'shache');
+ assert.equal(force(s).men,1250);
+ assert.deepEqual(inspectState(s),[]);
+});
