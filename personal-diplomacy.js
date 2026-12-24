@@ -1,6 +1,6 @@
 import {knownRelation} from './treaty-observation.js?v=treaty-observation-1';
 import {ROUTES} from './data.js?v=world-main-merge-1';
-import {observeBorderControl,observePersonalArrival} from './control-intelligence.js?v=world-main-merge-1';
+import {reportedControl,observeBorderControl,observePersonalArrival} from './control-intelligence.js?v=world-main-merge-1';
 import {specialistRoles} from './civilization.js';
 import {initializeWorld, CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 import {personTravelRoute} from './person-travel-route.js';
@@ -45,17 +45,46 @@ export function personalDiplomaticCredit(s,actor,target){
 }
 
 // Civilian journeys use the campaign theater graph, not precise historical roads.
-export function previewPersonTravel(s,id,destination,{purpose='civilian',actor=s.player}={}){
+function quoteJourney(s,id,destination,{purpose='civilian',actor=s.player,maxFare=Infinity}={}){
  initializeWorld(s);const c=s.world.characters[id],owner=actor;
  if(!['civilian','diplomatic','scholarly'].includes(purpose))return {ok:false,reason:'purpose'};
  if(!s.factions[owner]||!c||c.faction!==owner||!c.alive||c.missing||!c.location||c.travel||officeOf(s,owner,id)||['seriously_ill','dying','deceased'].includes(c.health)||s.armies.some(a=>a.characterId===id)||s.markets?.shipments?.some(x=>x.merchantId===id&&['traveling','blocked'].includes(x.status)))return {ok:false,reason:'unavailable'};
  if(purpose==='scholarly'&&!specialistRoles(s,id).includes('scholar'))return {ok:false,reason:'scholar'};
  if(c.location===destination||!s.regions.some(r=>r.id===destination))return {ok:false,reason:'destination'};
- const route=personTravelRoute(s,c,owner,destination,purpose==='scholarly'?'civilian':purpose);if(!route)return {ok:false,reason:'route'};
+ const route=personTravelRoute(s,c,owner,destination,purpose==='scholarly'?'civilian':purpose,maxFare-(purpose==='scholarly'?6:0));if(!route)return {ok:false,reason:'route'};
  const cost=route.cost+(purpose==='scholarly'?6:0),months=route.months+(purpose==='scholarly'?2:0);
- if(s.factions[owner].treasury<cost)return {ok:false,reason:'treasury'};return {ok:true,...route,cost,months,purpose};
+ return {ok:true,...route,cost,months,purpose};
 }
-export function startPersonTravel(s,id,destination,{purpose='civilian',actor=s.player}={}){const p=previewPersonTravel(s,id,destination,{purpose,actor});if(!p.ok)return p;s.factions[actor].treasury-=p.cost;s.world.characters[id].travel={destination,legs:p.legs,remaining:p.legs[0].months,purpose,...(purpose==='scholarly'?{studyRemaining:2}:{})};return p}
+
+export function previewPersonTravel(s,id,destination,options={}){
+ const quote=quoteJourney(s,id,destination,options);
+ if(quote.ok&&s.factions[options.actor??s.player].treasury<quote.cost)return {ok:false,reason:'treasury'};
+ return quote;
+}
+
+// Each alternative must cost strictly less than the previous one. Keep
+// unaffordable fares visible so a player can compare time against cost.
+export function personTravelChoices(s,id,destination,purpose='civilian'){
+ const choices=[];
+ let quote=quoteJourney(s,id,destination,{purpose});
+ while(quote.ok){
+  choices.push({...quote,affordable:s.factions[s.player].treasury>=quote.cost,
+   unconfirmed:quote.legs.filter(leg=>!reportedControl(s,s.player,leg.to)?.owner).map(leg=>leg.to)});
+  quote=quoteJourney(s,id,destination,{purpose,maxFare:quote.cost-1});
+ }
+ return choices;
+}
+
+export function startPersonTravel(s,id,destination,{purpose='civilian',actor=s.player,maxFare=Infinity,expected=null}={}){
+ const p=previewPersonTravel(s,id,destination,{purpose,actor,maxFare});
+ if(!p.ok)return p;
+ if(expected&&(expected.cost!==p.cost||expected.months!==p.months||expected.purpose!==p.purpose||
+    expected.legs.length!==p.legs.length||p.legs.some((leg,i)=>leg.to!==expected.legs[i].to||
+     leg.months!==expected.legs[i].months||leg.sea!==expected.legs[i].sea)))return {ok:false,reason:'changed'};
+ s.factions[actor].treasury-=p.cost;
+ s.world.characters[id].travel={destination,legs:p.legs,remaining:p.legs[0].months,purpose,...(purpose==='scholarly'?{studyRemaining:2}:{})};
+ return p;
+}
 export function validScholarlyJourneys(s){
  const regions=new Set(s.regions?.map(region=>region.id));
  for(const person of Object.values(s.world?.characters||{})){

@@ -59,6 +59,16 @@ function shipmentLegMonths(state, route, leg) {
   return edge && from ? (edge[2] === 'sea' ? 3 : 1) + Number(['hills', 'desert'].includes(from.terrain)) : 0;
 }
 
+// A new camp cannot stock its first convoy until the column arrives and
+// level one is built. Plan the adjacent pass using the same working months
+// and dispatch lag as actual cargo. This reads no foreign stores or troops.
+export function firstCampDelivery(state, from, to, marchMonths) {
+  const dispatch = convoyDate(state, marchMonths + costs[1].months);
+  const route = [from, to];
+  if (passClosed(dispatch.month, from, to)) return null;
+  return convoyCalendar(dispatch.month, route, 0, i => shipmentLegMonths(state, route, i));
+}
+
 export function footholdSupplyRoute(state, entityId, actor, {ignoreSnow = false} = {}) {
   const entity = localEntity(state, entityId), start = entity && host(state, entity);
   if (!start || !hasLocalRight(state, entity, actor) || !supplyPassable(state, actor, start)) return null;

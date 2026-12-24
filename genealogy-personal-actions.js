@@ -2,7 +2,8 @@ import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 import {reportedHealthSubjects,reportedPersonName} from './character-system.js?v=world-main-merge-1';
-import {previewPersonTravel,startPersonTravel,setJourneyHalt,requestPersonalMeeting,audiencePublicRecord} from './personal-diplomacy.js?v=world-main-merge-1';
+import {setJourneyHalt,requestPersonalMeeting,audiencePublicRecord} from './personal-diplomacy.js?v=world-main-merge-1';
+import {bindJourneyPreview} from './journey-preview-ui.js';
 import {specialistRoles} from './civilization.js';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -48,9 +49,9 @@ export function bindGenealogyPersonalActions(panel,s,id,zh=false,onChange=()=>{}
   if(scroller&&Number.isFinite(previous)){scroller.scrollTop=previous;if(actions){const area=actions.getBoundingClientRect(),view=scroller.getBoundingClientRect();if(area.bottom<=view.top||area.top>=view.bottom)actions.scrollIntoView({block:'nearest'})}}
  };
  area.querySelector('[data-gene-halt]')?.addEventListener('click',()=>{const out=area.querySelector('[data-gene-travel-feedback]'),result=setJourneyHalt(s,id,!journey.haltAfterLeg);if(result.ok)refresh();else out.textContent=zh?'停下命令不可用。':'Stop order unavailable.'});
- area.querySelector('[data-gene-preview]')?.addEventListener('click',()=>{const dest=area.querySelector('[data-gene-destination]').value,purpose=area.querySelector('[data-gene-purpose]').value,out=area.querySelector('[data-gene-travel-feedback]'),plan=previewPersonTravel(s,id,dest,{purpose});out.replaceChildren();if(!plan.ok){out.textContent=zh?'无法出行：检查位置、健康、军职、国库、路线和边境许可。':'Unavailable: check location, health, office, treasury, route and border access.';return}
-  const route=plan.legs.map(leg=>regionName(leg.to)).join(zh?' → ':' → ');out.append(document.createTextNode((zh?'预计':'Estimated')+` ${plan.months} `+(zh?'个月；费用':'months; cost')+` ${plan.cost} · ${route}. `));const button=document.createElement('button');button.type='button';button.textContent=zh?'确认出发':'Confirm departure';out.append(button);button.onclick=()=>{const result=startPersonTravel(s,id,dest,{purpose});if(result.ok)refresh();else out.textContent=zh?'出行条件已变化，请重新查看行程。':'Travel conditions changed; preview the journey again.'};
- });
+ bindJourneyPreview({s,id,zh,refresh,
+  preview:area.querySelector('[data-gene-preview]'),out:area.querySelector('[data-gene-travel-feedback]'),
+  purposeField:area.querySelector('[data-gene-purpose]'),destination:area.querySelector('[data-gene-destination]')});
  area.querySelector('[data-gene-meeting]')?.addEventListener('click',()=>{const selected=contacts[Number(area.querySelector('[data-gene-meeting-target]').value)],out=area.querySelector('[data-gene-meeting-feedback]');out.replaceChildren();if(!selected){out.textContent=zh?'没有可用的已报告对象。':'No reported recipient is available.';return}
   out.append(document.createTextNode((zh?'确认向 ':'Confirm request to ')+selected.label+(zh?' 寄信：3国库，约两个月；可能无答复。 ':' : 3 treasury, about two months; there may be no reply. ')));const button=document.createElement('button');button.type='button';button.textContent=zh?'确认寄信':'Confirm request';out.append(button);button.onclick=()=>{const result=requestPersonalMeeting(s,id,selected.id,selected.faction);if(result.ok)refresh();else out.textContent=zh?'请求不可用：检查健康、位置、旅行、军队行进、国库和已有请求。':'Unavailable: check health, location, travel, army movement, treasury and pending requests.'};
  });

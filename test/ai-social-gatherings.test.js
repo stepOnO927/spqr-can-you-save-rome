@@ -441,7 +441,11 @@ test('a Senate guest can countersign a proposal for Numidia without revealing th
  const letter=copy.world.agreementLetters.at(-1);
  assert.equal(endorsementCredit(copy,letter),1);
  assert.equal(endorsementCredit(copy,{...letter,target:'egypt'}),0);
+ // Three coins still belong to the return from Numidia to Africa.
  s.factions.senate.treasury=8;
+ assert.equal(sendAgreementProposal(s,'senate','numidia','intelligence').reason,'treasury');
+ assert.equal(s.factions.senate.treasury,8);
+ s.factions.senate.treasury=11;
  assert.equal(sendAgreementProposal(s,'senate','numidia','intelligence').cost,2);
  assert.equal(s.world.agreementLetters.at(-1).endorsement,undefined);
 });

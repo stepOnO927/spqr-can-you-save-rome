@@ -80,7 +80,7 @@ import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,obser
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
-import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
+import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {requestSupplyPassage} from './supply-diplomacy.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
@@ -1535,6 +1535,8 @@ function manageSouthernPost(s,owner,reserved,opportunity){
  if(!march.ok||march.winterWait||march.provisionCost>pack||f.treasury<postDepartureFunds+march.frontierCost.treasury||
     site.access[owner]<=now+march.months+5||
     !arrivalAccess(s,owner,site.theater,host,march.months+5,true).allowed)return;
+ const firstDelivery=firstCampDelivery(s,source.region,site.theater,march.months);
+ if(!firstDelivery||firstDelivery.winterWait)return;
  const direct=planRoutes(view,preview.id,site.theater).routes?.find(r=>r.nodes.length===2);
  if(!direct||!['legal','treaty','supply_risk'].includes(direct.status)||
     !['legal','treaty'].includes(direct.legs[0]?.status))return;

@@ -5,6 +5,7 @@ import {SUBJECT_TYPES} from './suzerainty.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
 import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
 
+import {diplomaticFunds} from './diplomatic-budget.js';
 import {agreementEndorsers} from './agreement-endorsement.js';
 
 const COURIER_COST=2;
@@ -30,17 +31,22 @@ export function sendAgreementProposal(s,actor,target,type,{secret=false,access=n
  if(!(type==='full_alliance'?hasDiplomaticSeat(s,actor)&&hasDiplomaticSeat(s,target):s.regions.some(r=>r.owner===actor))||s.wars.some(w=>w.includes(actor)&&w.includes(target)))return {ok:false,reason:'unavailable'};
  if(knownCommitment(s,actor,target,type))return {ok:false,reason:'existing'};
  s.world.agreementLetters||=[];if(s.world.agreementLetters.some(x=>x.actor===actor&&x.target===target&&x.status==='pending'))return {ok:false,reason:'pending'};
- if(f.treasury<COURIER_COST+def.cost+compensation)return {ok:false,reason:'treasury'};
+ // Keep a visiting court's share of committed expenses out of new bids.
+ // Courts without an appointment retain their normal treaty policy.
+ const committed=s.world.aiSocialGatherings?.some(e=>e.status==='scheduled'&&(e.actor===actor||e.target===actor)||
+  e.actor===actor&&e.returnTrip?.status==='waiting');
+ const available=committed?diplomaticFunds(s,actor):f.treasury;
+ if(available<COURIER_COST+def.cost+compensation)return {ok:false,reason:'treasury'};
  if(type==='neutrality'){const reason=neutralityOfferProblem(s,actor,target,enemy);if(reason)return {ok:false,reason}}
  if(neutralityConflicts(s,actor,target,type))return {ok:false,reason:'neutrality'};
  // AI courts use their own best available witness only when the additional
  // filing fee leaves enough for the treaty. Player signatures are opt-in.
- const auto=actor!==s.player&&endorser===null&&f.treasury>=COURIER_COST+def.cost+compensation+1;
+ const auto=actor!==s.player&&endorser===null&&available>=COURIER_COST+def.cost+compensation+1;
  const candidates=auto||endorser!==null?agreementEndorsers(s,actor,target,type):[];
  const endorsement=auto?candidates[0]:candidates.find(row=>row.id===endorser);
  if(endorser!==null&&!endorsement)return {ok:false,reason:'endorser'};
  const cost=COURIER_COST+(endorsement?1:0);
- if(f.treasury<cost+def.cost+compensation)return {ok:false,reason:'treasury'};
+ if(available<cost+def.cost+compensation)return {ok:false,reason:'treasury'};
  const id=nextProposalId(s);f.treasury-=cost;
  const city=diplomaticCitySite(s,actor);if(city)city.treasury=f.treasury;
  const letter={id,actor,target,type,secret:!!secret,access:access?structuredClone(access):null,...(compensation?{compensation}:{}),...(type==='neutrality'?{enemy,warGeneration:s.world.warGenerations?.[[actor,enemy].sort().join(':')]||0}:{}),...(endorsement?{endorsement}:{}),credentials:agreementCredentials(s,actor),status:'pending',phase:'outbound',remaining:2,sent:{year:s.year,month:s.month},seed:(s.seed??0)>>>0};s.world.agreementLetters.push(letter);

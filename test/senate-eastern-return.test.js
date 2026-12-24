@@ -109,9 +109,16 @@ test('a Senate army crosses from Italy to Guanzhong and updates its return route
  assert.equal(camps.get('generated:aria').loaded,5);
  assert.ok([...camps.values()].filter(c=>c.left).length>=2);
  assert.ok(scouted);
- assert.ok(s.controlScouts.some(c=>c.region==='shanshanOasis'&&c.status==='complete'&&c.phase==='returned'));
+ // The army can learn who holds the oasis through another channel before
+ // the returning scout catches up. Check both the arrival and the report.
+ assert.equal(reportedControl(s,player,'shanshanOasis').owner,'han');
  assert.equal(region(s,'shanshanOasis').owner,'han');
  assert.equal(region(s,'shanshanOasis').legalSovereign,'shanshan');
  assert.ok(army(s).men>0&&army(s).men<5200);
  assert.ok(validPlayableCampaign(s));
+ const returned=()=>s.controlScouts.some(c=>c.region==='shanshanOasis'&&c.status==='complete'&&c.phase==='returned');
+ for(let i=0;i<24&&!returned();i++)tick(s);
+ assert.ok(returned());
+ assert.ok(validPlayableCampaign(s));
+ assert.deepEqual(inspectState(upgradeSave(JSON.parse(JSON.stringify(s)))),[]);
 });

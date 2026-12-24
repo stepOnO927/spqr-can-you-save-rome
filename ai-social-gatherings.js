@@ -1,3 +1,4 @@
+import {visitFareLimit,diplomaticFunds} from './diplomatic-budget.js';
 import {previewPersonTravel,startPersonTravel} from './personal-diplomacy.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
@@ -101,7 +102,7 @@ function returnVisitor(s,event){
  }
  trip.status='waiting';
  if(person.health==='incapacitated'||!homes.length)return;
- const options={actor,purpose:'diplomatic'};
+ const options={actor,purpose:'diplomatic',maxFare:diplomaticFunds(s,actor,event)};
  // Fall back to the fastest affordable friendly theater after a conquest,
  // border refusal or treasury shortfall. The usual travel engine checks
  // reported control in planning and actual access at each arrival.
@@ -256,7 +257,7 @@ function canReceive(s,target,hostId,venue,when){
  const court=s.factions[target];
  if(!s.regions.some(r=>r.id===venue&&r.owner===target)||court.stability<30)return false;
  const scheduled=s.world.aiSocialGatherings.filter(e=>e.status==='scheduled'&&e.target===target);
- return court.treasury>=2*(scheduled.length+1)&&court.food>=scheduled.length+1&&
+ return diplomaticFunds(s,target)>=2&&court.food>=scheduled.length+1&&
   !scheduled.some(e=>e.hostId===hostId&&e.date===when);
 }
 
@@ -273,12 +274,13 @@ function plan(s,events,actor){
   for(const venue of new Set(venues)){
    if(!s.regions.some(region=>region.id===venue))continue;
    for(const guestId of guests(s,actor)){
-   if(committed(events,guestId))continue;
+    if(committed(events,guestId))continue;
     const guestName=name(s,guestId);if(!validName(guestName))continue;
-    const route=previewPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
-    if(!route.ok||court.treasury<route.cost+4)continue;
+    const options={actor,purpose:'diplomatic',maxFare:visitFareLimit(s,actor,guestId,venue)};
+    const route=previewPersonTravel(s,guestId,venue,options);
+    if(!route.ok)continue;
     if(!canReceive(s,contact.target,contact.id,venue,date(s)+route.months+2))continue;
-    const sent=startPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
+    const sent=startPersonTravel(s,guestId,venue,options);
     if(!sent.ok)continue;
     const eventDate=date(s)+sent.months+2,occasion=occasionFor(s,contact.target,venue,contact.id,eventDate);
     events.push({id:`ai-gathering:${s.year}:${actor}:${contact.target}:${contact.id}`,actor,target:contact.target,hostId:contact.id,guestId,
@@ -309,9 +311,10 @@ function planOutreach(s,events,actor){
    const hostName=visiblePersonName(s,actor,hostId);if(!validName(hostName)||!s.world.characters[hostId])continue;
    for(const venue of s.regions.filter(region=>reportedControl(s,actor,region.id)?.owner===target).map(region=>region.id)){
     for(const guestId of guests(s,actor)){
-    if(committed(events,guestId))continue;
-     const guestName=name(s,guestId),route=validName(guestName)&&previewPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic'});
-     if(!route?.ok||court.treasury<route.cost+6)continue;
+     if(committed(events,guestId))continue;
+     const guestName=name(s,guestId),maxFare=visitFareLimit(s,actor,guestId,venue,2);
+     const route=validName(guestName)&&previewPersonTravel(s,guestId,venue,{actor,purpose:'diplomatic',maxFare});
+     if(!route?.ok)continue;
      court.treasury-=2;
      events.push({id:`ai-gathering:${s.year}:${actor}:${target}:${hostId}`,actor,target,hostId,guestId,hostName:[...hostName],guestName:[...guestName],venue,mapMarker:venue,
       reason:[...occasions[0].reason],activities:['personal_audience',occasions[0].activity],courtGuests:[],
@@ -324,7 +327,7 @@ function planOutreach(s,events,actor){
 }
 
 function resolveInvitation(s,event){
- const host=s.world.characters[event.hostId],court=s.factions[event.actor],venue=host?.location;
+ const host=s.world.characters[event.hostId],venue=host?.location;
  const reached=host?.alive&&!host.missing&&host.faction===event.target&&venue&&
   reportedControl(s,event.actor,venue)?.owner===event.target&&present(s,event.hostId,venue,event.target);
  if(!reached){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
@@ -334,12 +337,13 @@ function resolveInvitation(s,event){
  if(committed(s.world.aiSocialGatherings,event.guestId)){
   event.status='lapsed';event.resolved={year:s.year,month:s.month};return;
  }
- const route=previewPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
- if(!route.ok||court.treasury<route.cost+4){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
+ const options={actor:event.actor,purpose:'diplomatic',maxFare:visitFareLimit(s,event.actor,event.guestId,venue)};
+ const route=previewPersonTravel(s,event.guestId,venue,options);
+ if(!route.ok){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
  if(!canReceive(s,event.target,event.hostId,venue,date(s)+route.months+2)){
   event.status='declined';event.resolved={year:s.year,month:s.month};return;
  }
- const sent=startPersonTravel(s,event.guestId,venue,{actor:event.actor,purpose:'diplomatic'});
+ const sent=startPersonTravel(s,event.guestId,venue,options);
  if(!sent.ok){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
  const eventDate=date(s)+sent.months+2,occasion=occasionFor(s,event.target,venue,event.hostId,eventDate);
  event.status='scheduled';event.venue=venue;event.mapMarker=venue;event.kind=occasion.kind;event.reason=[...occasion.reason];event.activities=['personal_audience',occasion.activity];event.courtGuests=courtGuests(s,event.target,venue,event.hostId,event.guestId,occasion);

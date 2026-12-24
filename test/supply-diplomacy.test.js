@@ -23,8 +23,8 @@ function grant(s, target, theater = target) {
   assert.ok(q.ok);
   return q.agreement;
 }
-function campaign(standing = 26) {
-  const s = configureStartingDifficulty(newGame('senate',{eurasia:true,seed:49}), 'expert', false, {localSeed:49});
+function campaign(standing = 26, seed = 49) {
+  const s = configureStartingDifficulty(newGame('senate',{eurasia:true,seed}), 'expert', false, {localSeed:seed});
   for (const t of ['shache','puli','yuezhi']) s.relations[[actor,t].sort().join(':')] = standing;
   return s;
 }
@@ -136,9 +136,9 @@ test('one letter asks a player for five districts and leaves refusal in the play
   assert.equal(s.agreements.length,1);
 });
 
-test('after two permits expire an AI army gets a real paid column over the Pamirs', () => {
-  let s = campaign(55);
-  Object.assign(s.factions[actor],{food:450,treasury:900});
+function expiredPermits(seed, treasury) {
+  const s = campaign(55, seed);
+  Object.assign(s.factions[actor],{food:450,treasury});
   s.month = 3;
   grant(s,'yuezhi','bactra');
   grant(s,'puli');
@@ -148,6 +148,26 @@ test('after two permits expire an AI army gets a real paid column over the Pamir
   assert.equal(army(s).region,'merv');
   grant(s,'shache');
   assert.ok(startExpedition(s,army(s).id,road,actor).ok);
+  return s;
+}
+
+test('a second court refusing passage prevents a relief column even after the thaw', () => {
+  let s = expiredPermits(49, 900);
+  for (let m=1; m<=33; m++) {
+    tick(s);
+    if (m === 28) s = reload(s);
+    if (m < 28) continue;
+    const decisions = mail(s).filter(l=>['puli','yuezhi'].includes(l.target));
+    assert.deepEqual(decisions.map(l=>[l.target,l.status]),[['puli','accepted'],['yuezhi','refused']]);
+    assert.equal(army(s).region,'shache');
+    assert.equal(army(s).expeditionSupply.status,'cut_off');
+    assert.ok(!army(s).landSupplyCargo?.shipments.some(c=>c.destination==='shache'));
+  }
+  assert.deepEqual(inspectState(s),[]);
+});
+
+test('after two permits expire an AI army gets a real paid column over the Pamirs', () => {
+  let s = expiredPermits(44, 900);
   const seen = [];
   for (let m=1; m<=33; m++) {
     tick(s);

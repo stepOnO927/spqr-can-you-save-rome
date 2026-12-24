@@ -12,13 +12,13 @@ The Forgotten Realms §§7–11 and March to the East §§22 and 31. Five candid
 
 On hard and expert difficulty, a southern court can seek a neighboring community's invitation and negotiate military access with its host. An eligible guard retains at least 300 soldiers at home. The 1,250-person detachment shares personnel, provisions and command limits with its parent court. A winter closure prevents departure. Camp construction and shipments cost resources. The army can consume its own depot stock while the route is closed and withdraw when the commitment becomes too costly.
 
-In the [expert seed 314 replay](test/southern-post.test.js), Puli occupies the local tribe on turn 18. The tribe governs itself again by turn 36. Shache has an invitation on turn 38, receives the separate permit on turn 42, and pays for four rations on turn 45. The [atlas browser check](tools/ai-foothold-logistics-smoke.mjs) reloads at that point and advances November through February. The rule test also follows withdrawal and return on turn 55. This covers one neighboring pass. The eastern Roman multi-jurisdiction expedition needs separate evidence.
+The [expert seed 230 replay](test/southern-post.test.js) shows the first permit request going unanswered. Separate local consent and a second, accepted military permit allow departure on turn 66. The detachment begins camp construction on turn 68 and pays for four rations on turn 69. The [atlas browser check](tools/ai-foothold-logistics-smoke.mjs) reloads at that point and advances November through February. The rule test follows withdrawal and return through turn 77. Seed 314 separately exercises occupation, recovery of local rule and a late-summer departure veto. This covers one neighboring pass.
 
 ### Return before the snow
 
 A column compares its actual return time with the closure calendar. On the last clear departure month, a court checks both permissions, the cost of a shipment and available stock through the thaw. The forecast counts only unblocked shipments due next month. Rations still have to arrive before they can feed anyone. The reserve for a shipment is eight gold and eight food. The ordinary emergency review runs again next month.
 
-Three independent expert openings exercise the decision. In seed 230 the guard withdraws in September with eleven gold left and returns before December. At a September camp in seed 85 it sends five rations. In seed 169 it pays for two more because three remain. A morale bonus cannot spend these winter reserves. These cases neither guarantee a safe passage after an unexpected border closure nor imply a general success rate.
+In expert seed 474 expiring local consent triggers withdrawal even with enough cash. In seed 169 a funded September camp sends five rations. Reducing the available treasury makes the guard leave in time. Moving three rations to that depot before the decision reduces the shipment to two. These last two experiments alter one opening to isolate the decisions. A morale bonus cannot spend these winter reserves. Unexpected border closures can still prevent a safe return.
 
 ## Provincial service and promotion
 
@@ -223,6 +223,14 @@ Seventeen historical polygons include one reference-only Roman extent. Eleven th
 49 BCE is the scenario reference. The Han catalogue reflects later Western Han geography and cannot establish exact opening-year boundaries. Coordinates are hand-estimated modern locality proxies in longitude, latitude, not surveyed ancient sites. Each cluster uses the convex hull of quarter-degree display boxes. Precision of every edge is low. No simulation rules read these areas.
 
 The Map Lab's `map-lab/territory-facts.js` explicitly calls an unmapped theater a game navigation anchor. A dated source or defensible period-specific reconstruction must precede a new *historical* outline. Illyricum in 49 BCE in particular cannot be given a precise provincial line merely to remove visual whitespace; the scholarly record describes its borders as not strictly defined at that date. See [Dzino, *Illyricum in Roman Politics, 229 BC–AD 68*](https://www.cambridge.org/core/books/abs/illyricum-in-roman-politics-229-bcad-68/construction-of-illyricum-caesar-in-illyricum-and-the-civil-wars-5944-bc/8C06B68D9FE789689625316A7B7A4E5B).
+
+## Diplomatic travel, competing obligations and snowbound camps
+
+Both character panels compare fast and cheaper legal routes when their fares differ. The quote includes the scholarly fee and study time where applicable. A player may select a longer route, including one that avoids a second paid sea crossing. Confirmation rechecks the itinerary, cost and duration. Real border checks still apply on each arrival. The forecast uses the traveler's own control reports.
+
+AI courts planning visits budget for outstanding treaty proposals, compensation, promised receptions, and the cheapest known fare to friendly territory. The planning allowance is computed, never added to a save or paid twice. It uses no sealed decisions. An active appointment also constrains new treaty offers. Existing ratification, payroll, war, border access and actual travel expenses continue to apply, so new disruptions can still prevent a return.
+
+Reproduce the low-funds and route cases with `node --test test/diplomatic-budget.test.js`. Seed 314 exposed a separate winter risk in the expert Southern Route. The AI now compares its first feasible post-construction delivery with the snow calendar, even if the army itself could cross in time. The winter browser case uses an ordinary expert Senate campaign with seed 230. Seed 169 supplies two controlled treasury and inventory variants. Earlier dated simulation counts are evidence for their respective builds, not permanent promises about a random campaign.
 
 ## Court audiences and the journey home
 

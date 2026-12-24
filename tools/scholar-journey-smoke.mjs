@@ -38,14 +38,46 @@ try{
  assert.equal(sites.filter(site=>saved.localDiscovery.senate[site.id]?.source==='scholar_journey').length,1);
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
-  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:newGame('senate')}));
+  const state=newGame('senate');state.wars=[];
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
  });
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="government"]').click();await page.locator('[data-gene-person="cicero"]').click();
  assert.equal(await page.locator('[data-gene-purpose] option[value="scholarly"]').count(),1);
  await page.locator('[data-gene-purpose]').selectOption('scholarly');await page.locator('[data-gene-destination]').selectOption('numidia');
  await page.locator('[data-gene-preview]').click();assert.match(await page.locator('[data-gene-travel-feedback]').innerText(),/Estimated \d+ months; cost \d+/);
- await page.locator('[data-gene-travel-feedback] button').click();assert.match(await page.locator('.gene-personal-actions').innerText(),/Travelling/);
+ const controls=page.locator('[data-gene-travel-feedback]');
+ assert.match(await controls.innerText(),/Estimated 11 months; cost 25/);
+ await controls.locator('.person-route').selectOption('1');
+ assert.match(await controls.innerText(),/Estimated 14 months; cost 17/);
+ await controls.locator('button').click();assert.match(await page.locator('.gene-personal-actions').innerText(),/Travelling/);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('senate');state.wars=[];state.factions.senate.treasury=17;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#factions')?.onclick==='function');
+ await page.locator('#factions').click();await page.locator('[data-faction="senate"]').click();
+ await page.locator('[data-character="cicero"]').click();
+ await page.locator('#person-purpose').selectOption('scholarly');
+ await page.locator('#person-destination').selectOption('numidia');
+ await page.locator('#person-travel').click();
+ const feedback=page.locator('#person-travel-feedback');
+ assert.equal(await feedback.locator('.person-route').inputValue(),'1');
+ await feedback.locator('.person-route').selectOption('0');
+ assert.ok(await feedback.locator('button').isDisabled());
+ await feedback.locator('.person-route').selectOption('1');
+ await feedback.locator('button').click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();await page.locator('#load').click();await page.locator('#save').click();
+ const economical=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')));
+ assert.equal(economical.factions.senate.treasury,0);
+ const journey=economical.world.characters.cicero.travel;
+ assert.equal(journey.legs.filter(l=>l.sea).length,1);
+ assert.equal(journey.studyRemaining,2);
+ assert.ok(journey.legs.some(l=>l.to==='hispaniaS'));
+ console.log('Both views offered two fares to Numidia. The 17-gold journey via Hispania survived atlas reload.');
  assert.deepEqual(errors,[]);
  console.log('Scholarly journey: Map Lab study and save/reload plus campaign dispatch passed in the browser');
 }finally{await browser.close()}
