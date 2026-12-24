@@ -36,6 +36,7 @@ await page.route('http://spqr.test/**',async route=>{
 try{
  await page.goto('http://spqr.test/',{waitUntil:'domcontentloaded'});
  await page.locator('#entry-continue').click();
+ await page.locator('#map-svg .grand-area').first().waitFor({timeout:90000});
  const legendBounds=()=>page.evaluate(()=>{const key=document.querySelector('.map-cartouche').getBoundingClientRect(),panel=document.querySelector('.inspector').getBoundingClientRect(),tools=document.querySelector('.map-tools').getBoundingClientRect();return {key:{left:key.left,right:key.right,top:key.top,bottom:key.bottom},panel:{left:panel.left,right:panel.right,top:panel.top,bottom:panel.bottom},tools:{left:tools.left,right:tools.right,top:tools.top,bottom:tools.bottom}}});
  const openingLegend=await legendBounds();
  assert.ok(openingLegend.key.left>=openingLegend.panel.right+8,'Open desktop inspector must not cover the persistent map legend');
@@ -50,6 +51,13 @@ try{
  const rendered=await page.locator('#map-svg').evaluate(async svg=>{
   const image=svg.querySelector('image[href*="mediterranean-relief-ochre.webp"]');const raster=new Image();raster.src=image.href.baseVal;await raster.decode();
   const sea=svg.querySelector('image[href*="mediterranean-sea-main.webp"]');const seaRaster=new Image();seaRaster.src=sea.href.baseVal;await seaRaster.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=seaRaster.naturalWidth;canvas.height=seaRaster.naturalHeight;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(seaRaster,0,0);
+  // Independently sample known shelf and basin locations in the SVG frame.
+  const green=(lon,lat)=>ctx.getImageData(Math.floor((lon+12)/82*canvas.width),Math.floor((55-lat)/33*canvas.height),1,1).data[1];
+  const depthColors={adriatic:green(13,44.3),ionian:green(18,36),gulf:green(52,26),arabian:green(63,23)};
   const tail=svg.querySelector('[data-map-group="t120"].grand-area');
   const box=tail.getBBox();
   let point=null;
@@ -57,9 +65,12 @@ try{
    const sample=svg.createSVGPoint();sample.x=(lon+12)/62*1200;sample.y=(55-lat)/31*650;
    if(tail.isPointInFill(sample))point={lon,lat,x:sample.x,y:sample.y};
   }
-  return {raster:[raster.naturalWidth,raster.naturalHeight],seaRaster:[seaRaster.naturalWidth,seaRaster.naturalHeight],imageWidth:Number(image.getAttribute('width')),seaWidth:Number(sea.getAttribute('width')),backgroundWidth:Number(svg.querySelector('rect').getAttribute('width')),backgroundHeight:Number(svg.querySelector('rect').getAttribute('height')),tailEast:box.x+box.width,tailSouth:box.y+box.height,point};
+  return {depthColors,raster:[raster.naturalWidth,raster.naturalHeight],seaRaster:[seaRaster.naturalWidth,seaRaster.naturalHeight],imageWidth:Number(image.getAttribute('width')),seaWidth:Number(sea.getAttribute('width')),backgroundWidth:Number(svg.querySelector('rect').getAttribute('width')),backgroundHeight:Number(svg.querySelector('rect').getAttribute('height')),tailEast:box.x+box.width,tailSouth:box.y+box.height,point};
  });
  assert.ok(rendered.raster[0]>6300&&rendered.raster[1]===2768,'Political relief must cover the full eastern and southern map');
+ const {adriatic,ionian,gulf,arabian}=rendered.depthColors;
+ assert.ok(adriatic>ionian+25&&gulf>arabian+25,JSON.stringify(rendered.depthColors));
+ console.log('Shelf and basin colors',rendered.depthColors);
  assert.deepEqual(rendered.seaRaster,[6348,2768],'Sea relief must use the full campaign frame');
  assert.ok(rendered.imageWidth>1587&&rendered.seaWidth===rendered.imageWidth&&rendered.backgroundWidth>1587&&rendered.backgroundHeight>690,'Sea and terrain background must reach 70°E and 22°N');
  assert.ok(rendered.tailEast>1500&&rendered.tailSouth>650&&rendered.tailSouth<rendered.backgroundHeight&&rendered.point,'Susa territory must render beyond the old east and south edges');
@@ -72,7 +83,15 @@ try{
  await page.setViewportSize({width:900,height:900});
  const narrowDesktopLegend=await legendBounds();
  assert.ok(narrowDesktopLegend.key.left>=narrowDesktopLegend.panel.right+8,'The legend must remain beside the panel at the narrow desktop breakpoint');
- assert.ok(narrowDesktopLegend.key.right<narrowDesktopLegend.tools.left,'The shifted legend must leave room for map controls');
+ assert.ok(narrowDesktopLegend.key.top>=narrowDesktopLegend.tools.bottom+4,'The narrow desktop legend needs a separate row below map controls');
+ await page.locator('#military-map').click();
+ for(const width of [900,1024,720]){
+  await page.setViewportSize({width,height:900});
+  const {key,tools,panel}=await legendBounds();
+  assert.ok(key.left>=panel.right+8&&key.right<=width&&
+    (key.right+4<=tools.left||key.top>=tools.bottom+4),'Military legend overlap at '+width);
+ }
+ await page.locator('#political').click();
  await page.setViewportSize({width:720,height:900});
  const tabletLegend=await legendBounds();
  assert.ok(tabletLegend.key.left>=tabletLegend.panel.right+8,'The tablet legend must remain beside the open panel');

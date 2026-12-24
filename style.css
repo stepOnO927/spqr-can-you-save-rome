@@ -63,7 +63,16 @@ body{min-width:0;background:#292d29}.top{height:54px;padding:0 12px;gap:15px;bac
 .map-power-key{display:grid;grid-template-columns:repeat(3,max-content);gap:3px 8px;align-items:center;color:#493b2d;font:700 9px Arial,sans-serif;white-space:nowrap}.map-power-key span{display:inline-flex;align-items:center;gap:3px}.map-power-key i{display:inline-block;width:9px;height:9px;border:1px solid #594a3b;box-shadow:0 0 0 1px #fff9e8}
 @media(max-width:700px){.map-power-key{grid-template-columns:repeat(2,max-content);font-size:9px;gap:2px 7px}.map-power-key i{width:9px;height:9px}}
 .map-site-key{color:#604e3d;font:8px Arial,sans-serif;white-space:nowrap}
-@media(min-width:900px){.shell:has(.inspector:not(.closed)) .map-cartouche{left:340px}}
-@media(min-width:701px) and (max-width:899px){.shell:has(.inspector:not(.closed)) .map-cartouche{left:340px;top:52px}}
+@media(min-width:1024px){.shell:has(.inspector:not(.closed)) .map-cartouche{left:340px}}
+@media(min-width:701px) and (max-width:1023px){.shell:has(.inspector:not(.closed)) .map-cartouche{left:340px;top:52px}}
 .inspector:not(.closed){background:#e5dcc8}
 @media(max-width:700px){.map-attribution{font-size:9px;line-height:1.3}}
+
+/* Keep faction identity on the flag, independent of the troop count. */
+.grand-map .unit rect.strength-paper{fill:#fff6de;stroke:none}
+.grand-map .unit text.strength-count{fill:#24211d;font:bold 9px Arial,sans-serif;font-variant-numeric:tabular-nums}
+.military-map-key{max-width:195px;white-space:pre-line;font:600 10px/1.35 Arial,sans-serif;letter-spacing:0;text-transform:none;border-top:1px solid #88765466;padding-top:4px}
+@media(max-width:560px){
+ .map-wrap:has(#military-map) .map-cartouche{top:39px}
+ .military-map-key{max-width:143px;font-size:9px}
+}

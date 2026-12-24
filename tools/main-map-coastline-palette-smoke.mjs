@@ -23,6 +23,7 @@ try{
    const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
    try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
   });
+  if(base==='http://spqr.test')await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//,route=>route.abort());
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.locator('#entry-continue').click();
   await page.locator('#map-svg .grand-area').first().waitFor();
@@ -34,9 +35,9 @@ try{
     const land=svg.querySelector('#landclip path'),coast=[...svg.querySelectorAll('path[stroke="#f0dfb8"]')].find(path=>path.getAttribute('d')?.length>100000);
     return {sea:sea?.getAttribute('opacity'),relief:relief?.getAttribute('opacity'),reliefAsset:relief?.getAttribute('href'),reliefFilter:relief?.style.filter,land:land?.getAttribute('d').length,coast:coast?.getAttribute('stroke-width'),areas:svg.querySelectorAll('.grand-area').length,wash:[...svg.querySelectorAll('.grand-area')].map(area=>area.getAttribute('fill-opacity')),view:svg.getAttribute('viewBox'),title:svg.getAttribute('aria-label')};
    });
-   assert.equal(state.sea,'.3');assert.ok(state.land>100000);assert.ok(state.areas>=121);assert.equal(state.coast,'1.6');
+   assert.equal(state.sea,'.84');assert.ok(state.land>100000);assert.ok(state.areas>=121);assert.equal(state.coast,'1.6');
    assert.match(state.reliefAsset,/mediterranean-relief-ochre/);
-   assert.equal(state.relief,mode==='political'?'.22':'.55');
+   assert.equal(state.relief,mode==='terrain'?'.55':'.22');
    if(mode==='political'){assert.match(state.reliefFilter,/contrast\(1\.05\)/);assert.ok(state.wash.some(value=>Number(value)===.3))}
    assert.match(state.title,language==='zh'?/作战地图/:/Grand campaign operational map/);
    const cartouche=await page.locator('.map-cartouche').evaluate(element=>({label:element.getAttribute('aria-label'),distance:element.querySelector('.map-distance b')?.textContent,width:element.querySelector('.map-distance i')?.getBoundingClientRect().width,declaredWidth:parseFloat(element.querySelector('.map-distance i')?.style.width),sea:!!element.querySelector('.map-key-sea'),land:!!element.querySelector('.map-key-land')}));
@@ -61,6 +62,14 @@ try{
   };
   const overview=await check('political');
   await page.screenshot({path:resolve(output,`${language}-${width}-political-overview.png`)});
+  await page.locator('#military-map').click();
+  const military=await check('military');
+  assert.equal(military.view,overview.view);
+  assert.ok(military.wash.some(value=>Number(value)===.09));
+  assert.equal(await page.locator('#map-svg .strength-count').count(),await page.locator('#map-svg .unit').count());
+  assert.match(await page.locator('.military-map-key').innerText(),language==='zh'?/己方人数/:/friendly troops/);
+  assert.ok(await page.locator('#map-svg .grand-frontier').count()>0);
+  await page.screenshot({path:resolve(output,`${language}-${width}-military-overview.png`)});
   await page.locator('#terrain-map').click();await check('terrain');
   await page.screenshot({path:resolve(output,`${language}-${width}-terrain-overview.png`)});
   await page.locator('#zoom-in').click();await page.locator('#zoom-in').click();

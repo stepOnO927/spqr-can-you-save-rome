@@ -1,6 +1,6 @@
 # SPQR — remaining work
 
-- **[Atlas water](docs/atlas-seabed.md).** Replaced blurred depth zones, preserved the ten panel masks and checked compact English labels for Iberia and the Caspian. Classic campaign art is separate.
+- **[Atlas water](docs/atlas-seabed.md).** Replaced blurred depth zones, preserved the ten panel masks and checked compact English labels for Iberia and the Caspian. The [classic grand campaign](docs/classic-depth-and-strength.md) now samples the same seabed in its own projection and offers a military overlay.
 
 - **[Caesar readings](TECH_SOURCE_AUDIT.md).** Thirty bilingual chapter guides are available in both campaigns and the Library. Research and building source labels now cover the full Chinese catalog. Other authors and archaeological interpretations remain under review.
 
