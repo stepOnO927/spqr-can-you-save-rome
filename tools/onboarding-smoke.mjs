@@ -14,7 +14,23 @@ try{
  await page.locator('#region-choice').selectOption('roma');
  await page.locator('[data-army="italy"]').first().click();
  await page.locator('#inspect-supply').click();
- await page.locator('#order').click();await page.locator('#march-destination').selectOption('roma');await page.locator('#confirm-column').click();
+ // Supply inspection rerenders the command panel and advances the tutorial.
+ await page.locator('#order.experience-highlight').waitFor({state:'visible',timeout:60000});
+ await page.waitForFunction(()=>document.fonts.status==='loaded'&&document.querySelector('#order.experience-highlight:enabled'));
+ // Separate browser input delay from time spent opening the order panel.
+ // Keep a real click, and verify the rendered destination before proceeding.
+ page.on('console',msg=>{if(msg.text().startsWith('ORDER_TIMING '))console.log(msg.text())});
+ await page.evaluate(()=>{
+  const start=performance.now();
+  document.addEventListener('click',event=>{
+   if(!event.target.closest('#order'))return;
+   const received=performance.now();
+   console.log('ORDER_TIMING input_ms='+Math.round(received-start));
+   requestAnimationFrame(()=>console.log('ORDER_TIMING next_frame_ms='+Math.round(performance.now()-received)));
+  },{once:true,capture:true});
+ });
+ await page.locator('#order.experience-highlight').click({timeout:60000});
+ await page.locator('#march-destination').selectOption('roma');await page.locator('#confirm-column').click();
  await page.locator('#step').click();await page.locator('[data-tab="chronicle"]').click();
  await page.locator('[data-tab="government"]').click();await page.locator('[data-tax="low"]').click();
  await page.locator('#campaign-progress').click();await page.locator('[data-direction="political"]').click();

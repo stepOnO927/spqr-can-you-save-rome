@@ -69,7 +69,31 @@ try {
   await genealogyPortrait.evaluate(async image=>{await image.decode();if(image.naturalWidth<72)throw Error('Chief genealogy portrait did not render')});
   await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),savedCareer);
   await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
-  const appointed=await page.evaluate(async({state,personId})=>{const {appointOffice}=await import('/office-system.js?v=world-main-merge-1');const result=appointOffice(state,'administration',personId,'caesar');if(!result.ok)throw Error(`chief appointment unavailable: ${result.reason}`);sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));return state},{state:savedCareer,personId:career.careerPersonId});
+  await marker.waitFor({state:'visible'});
+  const beforePromotion=await page.evaluate(async({state,personId,theater})=>{
+    const {appointGovernor}=await import('/office-system.js?v=world-main-merge-1');
+    const result=appointGovernor(state,theater,personId);
+    if(!result.ok)throw Error(`chief theater appointment unavailable: ${result.reason}`);
+    // Controlled tenure here. Rules tests cover elapsed time and legacy posts.
+    state.world.localGovernors[theater].since-=12;
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+    return state.factions.caesar.treasury;
+  },{state:savedCareer,personId:career.careerPersonId,theater:career.theater});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('#factions').click();await page.locator('[data-faction="caesar"]').click();
+  const choice=page.locator('[data-office-choice="administration"]');
+  await choice.selectOption(career.careerPersonId);
+  assert.match(await choice.locator('option:checked').innerText(),/Transfer from .*12 months/);
+  await page.locator('[data-office-appoint="administration"]').click();
+  assert.match(await page.locator('#office-feedback').innerText(),/quarterly loyalty bonus/);
+  await page.locator('#office-feedback button').click();
+  await page.locator('#save').click();
+  const appointed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(appointed.world.offices.caesar.administration,career.careerPersonId);
+  assert.equal(appointed.world.localGovernors[career.theater],undefined);
+  assert.equal(appointed.factions.caesar.treasury,beforePromotion-5);
+  console.log('A serving chief transferred through the atlas confirmation and vacated the theater for five treasury.');
+  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),appointed);
   await page.reload();await marker.waitFor({state:'visible'});await marker.click();assert.match(await page.locator('#command-detail').innerText(),/active supports:.*office/);
   const married=await page.evaluate(async({state,personId,theater})=>{const {createFictionalPerson,proposeMarriage}=await import('/dynasties.js?v=world-main-merge-1');const spouse=createFictionalPerson(state,{name:['Local court partner','地方宫廷伴侣'],faction:'caesar',birthYear:state.year-34,location:theater});state.world.dynasties.seed=0;const result=proposeMarriage(state,personId,spouse);if(!result.ok)throw Error(`chief marriage unavailable: ${result.reason}`);sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));return state},{state:appointed,personId:career.careerPersonId,theater:career.theater});
   await page.reload();await marker.waitFor({state:'visible'});await marker.click();assert.match(await page.locator('#command-detail').innerText(),/active supports:.*family ties/);

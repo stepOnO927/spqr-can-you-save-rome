@@ -52,6 +52,34 @@ try {
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),reconciled);
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  assert.equal(await page.locator('#app').count(),1);
+ const household=await page.evaluate(async()=>{
+  const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('senate',{eurasia:true,seed:2258}),'expert',false,{localSeed:2258});
+  for(let i=0;i<2;i++)tick(state,{autoplayPlayer:true});
+  const chief=state.regions.find(r=>r.id==='italiaN').localEntities.find(e=>e.type==='strongman');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {id:chief.id,name:chief.name[0].toUpperCase()};
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded',timeout:60000});
+ const householdMarker=page.locator(`.city-marker[data-city="${household.name}"]`);
+ await householdMarker.click({timeout:60000});
+ assert.match(await page.locator('#household-estate').innerText(),/rents 1 gold.*irrigation cost 10 gold and 2 food.*due in 3 mo/);
+ await page.locator('#save').click();
+ await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+ await page.locator('#start-load').click();
+ await page.locator('#advance').click();
+ await householdMarker.click({timeout:60000});
+ assert.match(await page.locator('#household-estate').innerText(),/irrigation due in 2 mo/);
+ await page.locator('#save').click();
+ const ledger=await page.evaluate(id=>{
+  const r=JSON.parse(localStorage.getItem('spqr-save-1')).regions.find(r=>r.id==='italiaN');
+  const chief=r.localEntities.find(e=>e.id===id);
+  const farm=r.localEntities.find(e=>e.sponsor===id);
+  return [r.owner,chief.treasury,chief.food,farm.village.project.actor,farm.village.project.remaining];
+ },household.id);
+ assert.deepEqual(ledger,['senate',11,13,household.id,2]);
+ console.log('A generated household funded its own irrigation. Atlas save and reload preserved the dated rents and two months of work remained after a turn.');
  assert.deepEqual(errors,[]);
  console.log('Failed and successful strongman bids, saved faction identity, and a funded two-month autonomous armistice preserve the host theater title.');
 } finally {await browser.close()}

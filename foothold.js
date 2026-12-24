@@ -2,7 +2,7 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 import {localEntity} from './local-polities.js';
 import {militaryAccessStatus, activeWildernessCharter} from './border-access.js?v=world-main-merge-1';
 import {quoteTrade} from './trade-markets.js?v=world-main-merge-1';
-import {MARCH_CONFIG} from './march-geography.js';
+import {MARCH_CONFIG, passClosed, convoyCalendar, convoyDate} from './march-geography.js';
 
 const costs = Object.freeze({
   1: {treasury: 8, food: 3, months: 1, garrison: 1000},
@@ -20,7 +20,7 @@ export function validFootholdProjectMaterials(project) {
     && Object.entries(expected).every(([good, amount]) => actual[good] === amount);
 }
 const now = state => state.year * 12 + state.month;
-const maxLevel = entity => entity.maxFootholdLevel ?? (({city_state: 4, microstate: 3, strongman: 2, village: 2, tribe: 1, wilderness: 1, nomadic: 1})[entity.type] || 0);
+export const maxFootholdLevel = entity => entity.maxFootholdLevel ?? (({city_state: 4, microstate: 3, strongman: 2, village: 2, tribe: 1, wilderness: 1, nomadic: 1})[entity.type] || 0);
 const host = (state, entity) => state.regions.find(region => region.id === entity.theater);
 const garrison = (state, entity, actor, minimum) => state.armies.some(army => army.owner === actor && army.region === entity.theater && army.men >= minimum && !army.move);
 export function footholdStorageCapacity(entity) {
@@ -34,13 +34,24 @@ export function footholdStorageCapacity(entity) {
   const local = Math.max(4, Math.floor(population / 150) * 2 + granary * 2);
   return Math.min(ordinary, local);
 }
-const hasLocalRight = (state, entity, actor) => entity.controller === actor || entity.controller === entity.id && (entity.overlord === actor || entity.access?.[actor] > now(state)) || entity.proceduralWilderness && entity.wilderness?.surveyedBy?.[actor] && (host(state, entity)?.owner === actor && entity.access?.[actor] > now(state) || activeWildernessCharter(state, entity, actor));
+const hasLocalRight = (state, entity, actor) => {
+  const sponsor = entity.type === 'village' && entity.sponsor ? localEntity(state, entity.sponsor) : null;
+  const sponsoredVillage = sponsor && sponsor.theater === entity.theater && entity.controller === sponsor.id
+    && sponsor.controller === sponsor.id && (sponsor.overlord === actor || sponsor.access?.[actor] > now(state));
+  return entity.controller === actor
+    || entity.controller === entity.id && (entity.overlord === actor || entity.access?.[actor] > now(state))
+    || sponsoredVillage
+    || entity.proceduralWilderness && entity.wilderness?.surveyedBy?.[actor]
+      && (host(state, entity)?.owner === actor && entity.access?.[actor] > now(state) || activeWildernessCharter(state, entity, actor));
+};
 const cityHome = (state, actor) => state.localCampaign?.id === actor && state.regions.find(region => region.localEntities?.some(entity => entity.id === actor && entity.type === 'city_state' && entity.controller === actor))?.id;
 const shipmentHome = (state, region, actor) => region?.owner === actor && region.administrativeStatus === 'integrated' || region?.id === cityHome(state, actor);
 const supplyPassable = (state, actor, region) => {
   const access = militaryAccessStatus(state, actor, region.id, region.owner);
   return access.allowed && !['war', 'unconfirmed'].includes(access.basis);
 };
+const supplyLegPassable = (state, actor, region, destination) => supplyPassable(state, actor, region)
+  && (region.id === destination || militaryAccessStatus(state, actor, region.id, region.owner).basis !== 'outpost_charter');
 function shipmentLegMonths(state, route, leg) {
   if (route.length === 1) return 1;
   const from = state.regions.find(region => region.id === route[leg]);
@@ -48,7 +59,17 @@ function shipmentLegMonths(state, route, leg) {
   return edge && from ? (edge[2] === 'sea' ? 3 : 1) + Number(['hills', 'desert'].includes(from.terrain)) : 0;
 }
 
-export function footholdSupplyRoute(state, entityId, actor) {
+// A new camp cannot stock its first convoy until the column arrives and
+// level one is built. Plan the adjacent pass using the same working months
+// and dispatch lag as actual cargo. This reads no foreign stores or troops.
+export function firstCampDelivery(state, from, to, marchMonths) {
+  const dispatch = convoyDate(state, marchMonths + costs[1].months);
+  const route = [from, to];
+  if (passClosed(dispatch.month, from, to)) return null;
+  return convoyCalendar(dispatch.month, route, 0, i => shipmentLegMonths(state, route, i));
+}
+
+export function footholdSupplyRoute(state, entityId, actor, {ignoreSnow = false} = {}) {
   const entity = localEntity(state, entityId), start = entity && host(state, entity);
   if (!start || !hasLocalRight(state, entity, actor) || !supplyPassable(state, actor, start)) return null;
   const homes = new Set(state.regions.filter(region => region.owner === actor && region.administrativeStatus === 'integrated').map(region => region.id));
@@ -64,9 +85,9 @@ export function footholdSupplyRoute(state, entityId, actor) {
     if (homes.has(current.id)) return {nodes: [...current.nodes].reverse(), months: Math.max(1, current.months), treasury: 2 + (current.nodes.length - 1) * 2 + current.seaLegs * 6, seaLegs: current.seaLegs};
     for (const [from, to, kind] of ROUTES) {
       const next = from === current.id ? to : to === current.id ? from : null;
-      if (!next || seen.has(next)) continue;
+      if (!next || seen.has(next) || (!ignoreSnow && passClosed(state.month, next, current.id))) continue;
       const region = state.regions.find(item => item.id === next);
-      if (!region || !supplyPassable(state, actor, region)) continue;
+      if (!region || !supplyLegPassable(state, actor, region, start.id)) continue;
       queue.push({id: next, nodes: [...current.nodes, next], months: current.months + (kind === 'sea' ? 3 : 1) + (['hills', 'desert'].includes(region.terrain) ? 1 : 0), seaLegs: current.seaLegs + Number(kind === 'sea')});
     }
   }
@@ -74,18 +95,58 @@ export function footholdSupplyRoute(state, entityId, actor) {
 }
 export const footholdConnected = (state, entityId, actor) => !!footholdSupplyRoute(state, entityId, actor);
 
+// An isolated depot may still be viable in spring. Only classify a closure
+// as seasonal when removing snow alone reconnects a permitted home route.
+export function footholdSnowbound(state, entityId, actor) {
+  return [12,1,2].includes(state.month) && !footholdConnected(state, entityId, actor)
+    && !!footholdSupplyRoute(state, entityId, actor, {ignoreSnow:true});
+}
+
+export function depotCargoCalendar(state, shipment) {
+  if (!Number.isInteger(shipment.leg) || shipment.route.length < 2) return null;
+  return convoyCalendar(state.month, shipment.route, shipment.leg, i =>
+    i === shipment.leg ? shipment.legRemaining : shipmentLegMonths(state, shipment.route, i));
+}
+
+function rightsThroughArrival(state, entity, actor, schedule) {
+  const future = elapsed => convoyDate(state, elapsed);
+  if (!hasLocalRight(future(Math.max(1, schedule.months)), entity, actor)) return false;
+  return schedule.legs.every(({from,to,elapsed}) => {
+    const arrival = future(elapsed);
+    return [from,to].every(id => supplyLegPassable(arrival,actor,state.regions.find(r=>r.id===id),entity.theater));
+  });
+}
+
 export function footholdShipmentQuote(state, entityId, actor = state.player, food = 4) {
   const entity = localEntity(state, entityId), foothold = entity?.foothold, faction = state.factions[actor];
   if (!foothold || foothold.owner !== actor || foothold.level < 1 || !faction || !Number.isInteger(food) || food < 1) return {ok: false, reason: 'unavailable'};
   const route = footholdSupplyRoute(state, entityId, actor);
-  if (!route) return {ok: false, reason: 'route_cut'};
+  if (!route) return {ok: false, reason: footholdSnowbound(state,entityId,actor) ? 'snow' : 'route_cut'};
+  const schedule = convoyCalendar(state.month,route.nodes,0,i => shipmentLegMonths(state,route.nodes,i));
+  if (!schedule || !rightsThroughArrival(state,entity,actor,schedule)) return {ok:false,reason:'expiring'};
+  if (schedule.winterWait) {
+    route.workMonths = route.months;
+    route.months = schedule.months;
+    route.winterWait = schedule.winterWait;
+  }
   const committed = (Array.isArray(foothold.shipments) ? foothold.shipments : []).reduce((total, shipment) => total + shipment.food, 0);
   if (foothold.stockFood + committed + food > footholdStorageCapacity(entity)) return {ok: false, reason: 'capacity'};
   if (faction.food < food || faction.treasury < route.treasury) return {ok: false, reason: 'resources'};
   return {ok: true, food, route};
 }
 
+export function depotPassClosed(state,shipment) {
+  // Older shipments have a whole-route clock and no known position.
+  if (!Number.isInteger(shipment.leg)) return shipment.route.some((id,i) =>
+    i > 0 && passClosed(state.month,shipment.route[i-1],id));
+  return passClosed(state.month,shipment.route[shipment.leg],shipment.route[shipment.leg+1]);
+}
+
 export function footholdShipmentRouteOpen(state, entityId, shipment) {
+  return shipmentHasPassage(state,entityId,shipment) && !depotPassClosed(state,shipment);
+}
+
+export function shipmentHasPassage(state, entityId, shipment) {
   const entity = localEntity(state, entityId), route = shipment?.route;
   if (!entity || !Array.isArray(route) || !route.length || route.at(-1) !== entity.theater || !hasLocalRight(state, entity, shipment.owner)) return false;
   if (Number.isInteger(shipment.leg)) {
@@ -94,14 +155,14 @@ export function footholdShipmentRouteOpen(state, entityId, shipment) {
     const from = state.regions.find(region => region.id === route[leg]);
     const to = route.length === 1 ? from : state.regions.find(region => region.id === route[leg + 1]);
     if (leg === 0 && !shipmentHome(state, from, shipment.owner)) return false;
-    return !!from && !!to && supplyPassable(state, shipment.owner, from) && supplyPassable(state, shipment.owner, to)
+    return !!from && !!to && supplyLegPassable(state, shipment.owner, from, entity.theater) && supplyLegPassable(state, shipment.owner, to, entity.theater)
       && (route.length === 1 || shipmentLegMonths(state, route, leg) > 0);
   }
   const first = state.regions.find(region => region.id === route[0]);
   if (!shipmentHome(state, first, shipment.owner)) return false;
   for (let i = 0; i < route.length; i++) {
     const region = state.regions.find(place => place.id === route[i]);
-    if (!region || !supplyPassable(state, shipment.owner, region)) return false;
+    if (!region || !supplyLegPassable(state, shipment.owner, region, entity.theater)) return false;
     if (i && !ROUTES.some(([a, b]) => a === route[i - 1] && b === route[i] || b === route[i - 1] && a === route[i])) return false;
   }
   return true;
@@ -112,7 +173,7 @@ export function footholdQuote(state, entityId, actor = state.player) {
   if (!entity || !faction) return {ok: false, reason: 'unavailable'};
   if (entity.foothold && entity.foothold.owner !== actor) return {ok: false, reason: 'foreign_foothold'};
   const level = entity.foothold?.owner === actor ? entity.foothold.level : 0, next = level + 1;
-  if (next > maxLevel(entity)) return {ok: false, reason: 'maximum'};
+  if (next > maxFootholdLevel(entity)) return {ok: false, reason: 'maximum'};
   if (entity.foothold?.project) return {ok: false, reason: 'in_progress'};
   if (!hasLocalRight(state, entity, actor)) return {ok: false, reason: 'no_rights'};
   if (next >= 2 && entity.controller !== actor) return {ok: false, reason: 'control'};
@@ -128,14 +189,14 @@ export function footholdQuote(state, entityId, actor = state.player) {
   return {ok: true, level: next, ...cost};
 }
 
-// A nonplayer court weighs where its field army needs a depot before spending
-// on another level at the first eligible place in map order.
+// Every court weighs actual demand and route cost. Advanced opponents put
+// more weight on a strained field army and a recently surveyed opportunity.
 export function chooseAiFoothold(state, actor) {
   const candidates = state.regions.flatMap(region => region.localEntities || [])
     .map(entity => ({entity, quote: footholdQuote(state, entity.id, actor)}))
     .filter(candidate => candidate.quote.ok);
   if (!candidates.length) return null;
-  if (!['hard', 'expert'].includes(state.difficulty)) return candidates[0].entity;
+  const strategic = ['hard', 'expert'].includes(state.difficulty);
   const rank = ({entity, quote}) => {
     const units = state.armies.filter(army => army.owner === actor && army.region === entity.theater && !army.move && army.men > 0);
     const strained = units.reduce((total, army) => total + Math.max(0, 75 - (army.morale ?? 75)) * Math.min(2, army.men / 1000), 0);
@@ -144,8 +205,9 @@ export function chooseAiFoothold(state, actor) {
     const survey = !existing && entity.proceduralWilderness ? entity.wilderness?.surveyedBy?.[actor] : null;
     const surveyAge = survey ? now(state) - (survey.year * 12 + survey.month) : Infinity;
     const surveyedWindow = surveyAge >= 0 && surveyAge < 18 ? 20 - surveyAge : 0;
-    return (existing ? 12 : 36) + surveyedWindow + strained + Math.min(12, units.reduce((total, army) => total + army.men, 0) / 1000)
-      - Math.max(0, (route?.months || 1) - 1) * 3 - quote.treasury / 3;
+    return (existing ? 12 : 36) + surveyedWindow * (strategic ? 1 : 0.5) + strained * (strategic ? 1 : 0.45)
+      + Math.min(12, units.reduce((total, army) => total + army.men, 0) / 1000) * (strategic ? 1 : 0.5)
+      - Math.max(0, (route?.months || 1) - 1) * (strategic ? 3 : 4) - quote.treasury / (strategic ? 3 : 2);
   };
   return candidates.sort((a, b) => rank(b) - rank(a) || a.entity.id.localeCompare(b.entity.id))[0].entity;
 }
@@ -159,7 +221,7 @@ export function chooseAiFootholdAbandon(state, actor) {
       return base?.owner === actor && base.level >= 1 && !base.project
         && base.isolationMonths >= 3 && base.stockFood === 0
         && !(base.shipments || []).length && hasLocalRight(state, entity, actor)
-        && !footholdConnected(state, entity.id, actor)
+        && !footholdConnected(state, entity.id, actor) && !footholdSnowbound(state,entity.id,actor)
         && !state.armies.some(army => army.owner === actor && army.men > 0
           && (army.region === entity.theater || army.move?.to === entity.theater));
     })
@@ -205,13 +267,23 @@ export function chooseAiFootholdShipment(state, actor) {
     const committed = (base.shipments || []).reduce((sum, shipment) => sum + shipment.food, 0);
     const available = base.stockFood + committed;
     const armies = state.armies.filter(army => army.owner === actor && army.region === entity.theater && army.men > 0 && !army.move);
-    const demand = Math.min(capacity, Math.max(4, armies.reduce((sum, army) => sum + Math.max(2, Math.ceil(army.men / 2000) * 2), 0)));
+    // An already ordered AI expedition may need this depot before its army
+    // arrives. Count only future, automatic stops on a live saved route; a
+    // cancelled or interrupted plan must not keep drawing advance shipments.
+    const incoming = state.armies.filter(army => {
+      const order = army.expedition, index = order?.nodes?.indexOf(entity.theater) ?? -1;
+      return army.owner === actor && army.men > 0 && army.region !== entity.theater
+        && order?.status === 'active' && Array.isArray(order.stagingAutoLoad)
+        && order.stagingAutoLoad.includes(entity.theater) && index >= order.nextIndex;
+    });
+    const demand = Math.min(capacity, Math.max(4, [...armies, ...incoming].reduce((sum, army) => sum + Math.max(2, Math.ceil(army.men / 2000) * 2), 0)));
     const food = Math.min(4, demand - available, capacity - available, faction.food - 8);
     if (food < 1) continue;
     const quote = footholdShipmentQuote(state, entity.id, actor, food);
     if (!quote.ok) continue;
     const strain = armies.reduce((sum, army) => sum + Math.max(0, 85 - (army.morale ?? 75)) * Math.min(2, army.men / 1000), 0);
-    const score = strain + (demand - available) * 5 + armies.reduce((sum, army) => sum + army.men, 0) / 1000 - quote.route.months * 2 - quote.route.treasury / 3;
+    const score = strain + (demand - available) * 5 + [...armies, ...incoming].reduce((sum, army) => sum + army.men, 0) / 1000
+      + (incoming.length ? 12 : 0) - quote.route.months * 2 - quote.route.treasury / 3;
     candidates.push({id: entity.id, food, score});
   }
   if (!candidates.length) return null;
@@ -222,8 +294,22 @@ export function chooseAiFootholdShipment(state, actor) {
 export function resupplyAiAtFoothold(state, actor) {
   const choices = state.regions.flatMap(region => region.localEntities || []).flatMap(entity => {
     if (entity.foothold?.owner !== actor || entity.foothold.level < 1 || entity.foothold.stockFood < 2 || !hasLocalRight(state, entity, actor)) return [];
-    return state.armies.filter(army => army.owner === actor && army.region === entity.theater && !army.move && army.men > 0 && army.morale < 85)
-      .map(army => ({entity, army}));
+    const present = state.armies.filter(army => army.owner === actor && army.region === entity.theater && !army.move && army.men > 0);
+    if (!present.length) return [];
+    // Today's ration has already been consumed. Keep enough for the next
+    // three possible snow months before spending two on a morale boost.
+    const road = footholdSupplyRoute(state, entity.id, actor, {ignoreSnow:true})?.nodes;
+    if (road && road.length > 1) {
+      const closed = [1,2,3].filter(delay => road.some((id,i) => i &&
+        passClosed(convoyDate(state,delay).month, road[i-1], id))).length;
+      const ration = present.reduce((total,army) => total + Math.ceil(army.men / 5000), 0);
+      // An autumn detachment may already be using the same stock before
+      // snow begins. Protect the approach months as well as the closure.
+      const horizon = present.some(a=>a.expedition?.southernPost) && [9,10].includes(state.month) &&
+        road.some((id,i)=>i && passClosed(12,road[i-1],id)) ? 14-state.month : closed;
+      if (entity.foothold.stockFood < 2 + horizon * ration) return [];
+    }
+    return present.filter(army => army.morale < 85).map(army => ({entity, army}));
   });
   choices.sort((a, b) => a.army.morale - b.army.morale || b.army.men - a.army.men || a.army.id.localeCompare(b.army.id));
   const chosen = choices[0];
@@ -261,7 +347,7 @@ export function stockFoothold(state, entityId, actor = state.player, food = 1) {
   state.factions[actor].food -= food;
   state.factions[actor].treasury -= quote.route.treasury;
   if (!Array.isArray(foothold.shipments)) foothold.shipments = [];
-  const shipment = {id: `foothold-shipment:${state.nextFootholdShipmentId || 1}`, owner: actor, food, route: [...quote.route.nodes], leg: 0, legRemaining: shipmentLegMonths(state, quote.route.nodes, 0), remaining: quote.route.months, transportCost: quote.route.treasury, blockedMonths: 0, sent: {year: state.year, month: state.month}};
+  const shipment = {id: `foothold-shipment:${state.nextFootholdShipmentId || 1}`, owner: actor, food, route: [...quote.route.nodes], leg: 0, legRemaining: shipmentLegMonths(state, quote.route.nodes, 0), remaining: quote.route.workMonths ?? quote.route.months, transportCost: quote.route.treasury, blockedMonths: 0, sent: {year: state.year, month: state.month}};
   state.nextFootholdShipmentId = (state.nextFootholdShipmentId || 1) + 1;
   foothold.shipments.push(shipment);
   return {ok: true, shipment};
@@ -275,12 +361,11 @@ export function resupplyAtFoothold(state, entityId, armyId, actor = state.player
   return {ok: true, morale: army.morale, stockFood: foothold.stockFood};
 }
 
-export function expeditionStagingLoadQuote(state, entityId, armyId, actor = state.player) {
+export function footholdRationLoadQuote(state, entityId, armyId, actor = state.player) {
   const entity = localEntity(state, entityId), foothold = entity?.foothold;
   const army = state.armies.find(unit => unit.id === armyId);
   if (!army || army.owner !== actor || army.men <= 0 || army.move || army.siege
-      || army.expedition?.status !== 'paused' || army.expedition.reason !== 'staging'
-      || army.region !== entity?.theater || !army.expedition.stagingStops?.includes(army.region)
+      || army.region !== entity?.theater
       || !foothold || foothold.owner !== actor || foothold.level < 1 || !hasLocalRight(state, entity, actor)) {
     return {ok: false, reason: 'unavailable'};
   }
@@ -291,8 +376,8 @@ export function expeditionStagingLoadQuote(state, entityId, armyId, actor = stat
   return {ok: max > 0, reason: max > 0 ? null : 'no_space_or_food', max, capacity, carried, stockFood};
 }
 
-export function loadExpeditionAtFoothold(state, entityId, armyId, amount, actor = state.player) {
-  const quote = expeditionStagingLoadQuote(state, entityId, armyId, actor);
+export function loadArmyAtFoothold(state, entityId, armyId, amount, actor = state.player) {
+  const quote = footholdRationLoadQuote(state, entityId, armyId, actor);
   if (!quote.ok) return quote;
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > quote.max) return {ok: false, reason: 'invalid_amount'};
   const foothold = localEntity(state, entityId).foothold;
@@ -302,23 +387,36 @@ export function loadExpeditionAtFoothold(state, entityId, armyId, amount, actor 
   return {ok: true, loaded: amount, stockFood: foothold.stockFood, provisions: army.provisions};
 }
 
+export function expeditionStagingLoadQuote(state, entityId, armyId, actor = state.player) {
+  const army = state.armies.find(unit => unit.id === armyId);
+  if (army?.expedition?.status !== 'paused' || army.expedition.reason !== 'staging'
+      || !army.expedition.stagingStops?.includes(army.region)) return {ok: false, reason: 'unavailable'};
+  return footholdRationLoadQuote(state, entityId, armyId, actor);
+}
+
+export function loadExpeditionAtFoothold(state, entityId, armyId, amount, actor = state.player) {
+  const quote = expeditionStagingLoadQuote(state, entityId, armyId, actor);
+  return quote.ok ? loadArmyAtFoothold(state, entityId, armyId, amount, actor) : quote;
+}
+
 export function advanceFootholds(state) {
   for (const region of state.regions) for (const entity of region.localEntities || []) {
     const foothold = entity.foothold;
     if (!foothold) continue;
     const actor = foothold.owner;
     if (!hasLocalRight(state, entity, actor)) { entity.lastFootholdLoss = {owner: actor, level: foothold.level, stockFood: foothold.stockFood, shipmentFood: (Array.isArray(foothold.shipments) ? foothold.shipments : []).reduce((sum, item) => sum + item.food, 0), year: state.year, month: state.month}; entity.foothold = null; if (entity.type === 'village' && state.world?.localAdministrators) delete state.world.localAdministrators[entity.id]; continue; }
-    foothold.isolationMonths = footholdConnected(state, entity.id, actor) ? 0 : Math.min(3, (foothold.isolationMonths || 0) + 1);
+    foothold.isolationMonths = footholdSupplyRoute(state, entity.id, actor, {ignoreSnow: true}) ? 0 : Math.min(3, (foothold.isolationMonths || 0) + 1);
     const capacity = footholdStorageCapacity(entity);
     if (foothold.stockFood > capacity) { entity.lastFootholdSpillage = {food: foothold.stockFood - capacity, year: state.year, month: state.month}; foothold.stockFood = capacity; }
     if (!Array.isArray(foothold.shipments)) foothold.shipments = [];
     for (const shipment of [...(foothold.shipments || [])]) {
-      if (!footholdShipmentRouteOpen(state, entity.id, shipment)) {
+      if (!shipmentHasPassage(state, entity.id, shipment)) {
         shipment.blockedMonths = (shipment.blockedMonths || 0) + 1;
         if (shipment.blockedMonths < 3) continue;
         entity.lastShipmentLoss = {id: shipment.id, owner: actor, food: shipment.food, year: state.year, month: state.month, reason: 'route_cut'};
       } else {
         shipment.blockedMonths = 0;
+        if (depotPassClosed(state,shipment)) continue;
         shipment.remaining--;
         if (Number.isInteger(shipment.leg) && --shipment.legRemaining === 0 && shipment.route.length > 1) {
           shipment.leg++;

@@ -1,5 +1,17 @@
 import {FACTIONS, REGIONS} from './data.js?v=world-main-merge-1';
 
+// The shared simulation ledger contains AI events from every court. A player
+// chronicle may show only events involving that court, rather than treating
+// a hidden foreign event as an automatically delivered news report.
+export function visibleHanLog(state,entry,viewer=state.player){
+ if(viewer==null)return true;
+ if(entry?.parties?.includes(viewer)||entry?.faction===viewer||entry?.faction2===viewer)return true;
+ const people=[entry?.who,entry?.who2].filter(Boolean);
+ if(people.length&&people.every(id=>state.persons?.[id]?.faction===viewer))return true;
+ if(viewer==='han'&&['court','throne','life','disaster'].includes(entry?.kind)&&!entry?.faction&&!entry?.faction2&&people.every(id=>!state.persons?.[id]?.faction||state.persons[id].faction==='han'))return true;
+ return ['warning','finale'].includes(entry?.kind)&&(!entry?.faction||entry.faction===viewer);
+}
+
 export function formatHanLog(state, entry, lang = 0) {
  const text = entry?.text ?? entry?.message ?? entry;
  const template = Array.isArray(text) ? (text[lang] ?? text[0]) : text;

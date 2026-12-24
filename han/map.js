@@ -1,7 +1,8 @@
 // Strategic map of the Han theatre.
 //
-// Territories are real areas: a Voronoi partition of several anchor points per
-// territory, clipped to the Natural Earth coastline. Borders between cells of
+// Territory shapes are schematic gameplay areas: a Voronoi partition of
+// approximate regional anchor points, clipped to the Natural Earth coastline.
+// They are not reconstructed historical frontiers. Borders between cells of
 // different territories are drawn by level — territory, circuit (州部),
 // theatre (战区) and state — so the map shows the administrative and military
 // structure. A schematic terrain layer (plateau, ranges, deserts, steppe,
@@ -14,6 +15,7 @@ import {COMMODITIES} from '../market-goods.js?v=world-main-merge-1';
 import {ownMarketIntelligence} from '../trade-intelligence.js?v=world-main-merge-1';
 import {dateLabel,usesContinuousHanCalendar} from './util.js?v=world-main-merge-1';
 import {factionMark,identity} from '../identity.js?v=world-main-merge-1';
+import {regionFactsForViewer,regionPoliticalKnowledge} from './region-knowledge.js';
 
 export const VIEW={lon0:27,lon1:127,lat0:55,lat1:23,W:1400,H:760};
 export const project=([lon,lat])=>[Math.round((lon-VIEW.lon0)/(VIEW.lon1-VIEW.lon0)*VIEW.W*10)/10,Math.round((VIEW.lat0-lat)/(VIEW.lat0-VIEW.lat1)*VIEW.H*10)/10];
@@ -98,24 +100,25 @@ const defsFor=k=>`<defs>
 export function drawMap(s,{lang=0,selected=null,selectedArmy=null,visibleArmy=()=>true,colors={},targets=new Set(),silkPath=null,camera='all',mode='political',oasisStanding={}}={}){
  const g=geometry(),L=v=>Array.isArray(v)?v[lang]:v,k=cameraScale(camera),f=n=>(n*k).toFixed(2);
  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const owner=Object.fromEntries(s.regions.map(r=>[r.id,r.owner]));
+ const knowledge=Object.fromEntries(s.regions.map(r=>[r.id,regionPoliticalKnowledge(s,r)]));
+ const owner=Object.fromEntries(s.regions.map(r=>[r.id,knowledge[r.id].owner]));
  const reg=Object.fromEntries(s.regions.map(r=>[r.id,r]));
  const fillFor=id=>{if(id.startsWith('outside'))return '#cfc3a6';const r=reg[id];
-  if(mode==='political')return colors[r.owner]||'#9a9080';
+  if(mode==='political')return colors[owner[id]]||'#9a9080';
   if(mode==='circuits')return ZHOU[r.zhou]?.color||'#8a785d';
   if(mode==='theaters'){const keys=Object.keys(THEATERS),i=keys.indexOf(r.theater);return `hsl(${(i*47)%360} 32% 55%)`}
-  if(mode==='supply')return r.supply>=6?'#627751':r.supply>=3?'#b5a26b':'#9d614f';
-  if(mode==='economy')return r.tax>=5?'#8b7150':r.tax>=3?'#aa916a':'#c3b495';
+  if(mode==='supply'){const supply=regionFactsForViewer(s,r).supply;return supply==null?'#a99b7e':supply>=6?'#627751':supply>=3?'#b5a26b':'#9d614f'}
+  if(mode==='economy'){const tax=regionFactsForViewer(s,r).tax;return tax==null?'#a99b7e':tax>=5?'#8b7150':tax>=3?'#aa916a':'#c3b495'}
   if(mode==='military')return s.armies.some(a=>a.region===id&&a.owner===s.player&&a.men>0)?'#8d4f38':'#a99b7e';
   return 'transparent'};
  const op=mode==="terrain"?0:mode==="political"?0.5:0.6;
  const territories=Object.entries(g.shapes).map(([id,d])=>{
   if(id.startsWith('outside'))return `<path class="outside" d="${d}"><title>${L(OUTSIDE[+id.split(':')[1]].name)}</title></path>`;
-  const r=reg[id],sel=selected===id,tgt=targets.has(id);
-  return `<path class="territory ${sel?'selected':''} ${tgt?'target':''} ${r.siege?'besieged':''} ${r.disaster?'calamity':''}" data-region="${id}" d="${d}" fill="${fillFor(id)}" fill-opacity="${op}"><title>${L(r.name)} · ${L(ZHOU[r.zhou]?.name||['Regional polity','地方政体'])} · ${L(THEATERS[r.theater]?.name||['Eurasian corridor','欧亚通道'])}</title></path>${mode==='political'&&(oasisStanding[r.owner]||0)>=60?`<path class="protected" d="${d}" fill="url(#protect-stripes)" pointer-events="none"/>`:''}`}).join('');
+  const r=reg[id],sel=selected===id,tgt=targets.has(id),facts=regionFactsForViewer(s,r);
+  return `<path class="territory ${sel?'selected':''} ${tgt?'target':''} ${facts.siege?'besieged':''} ${facts.disaster?'calamity':''}" data-region="${id}" d="${d}" fill="${fillFor(id)}" fill-opacity="${op}"><title>${escape(L(knowledge[id].name))} · ${L(ZHOU[r.zhou]?.name||['Regional polity','地方政体'])} · ${L(THEATERS[r.theater]?.name||['Eurasian corridor','欧亚通道'])}</title></path>${mode==='political'&&owner[id]&&(oasisStanding[owner[id]]||0)>=60?`<path class="protected" d="${d}" fill="url(#protect-stripes)" pointer-events="none"/>`:''}`}).join('');
  // borders by level
  const level=sg=>{if(sg.a.startsWith('outside')||sg.b.startsWith('outside'))return 'b-outside';const A=reg[sg.a],B=reg[sg.b];
-  if(A.owner!==B.owner)return 'b-state';if(mode==='theaters'&&A.theater!==B.theater)return 'b-theater';if(mode==='circuits'&&A.zhou!==B.zhou)return 'b-circuit';
+  if(owner[sg.a]&&owner[sg.b]&&owner[sg.a]!==owner[sg.b])return 'b-state';if(mode==='theaters'&&A.theater!==B.theater)return 'b-theater';if(mode==='circuits'&&A.zhou!==B.zhou)return 'b-circuit';
   if(A.theater!==B.theater)return 'b-theater-soft';if(A.zhou!==B.zhou)return 'b-circuit-soft';return 'b-territory'};
  const groups={};for(const sg of g.segments)(groups[level(sg)]||=[]).push(sg.d);
  const borders=['b-territory','b-circuit-soft','b-theater-soft','b-circuit','b-theater','b-outside','b-state'].filter(k=>groups[k]).map(k=>`<path class="border ${k}" d="${groups[k].join('')}"/>`).join('');
@@ -130,28 +133,28 @@ export function drawMap(s,{lang=0,selected=null,selectedArmy=null,visibleArmy=()
  const routes=ROUTES.map(l=>{const [x1,y1]=regionPoint(l.a),[x2,y2]=regionPoint(l.b),key=[l.a,l.b].sort().join(':'),cargo=routeCargo.get(key);const title=`${L(l.name||routeName[l.kind])} · ${l.months}${lang?'月':' mo'}${cargo?.length?` · ${L(['Known cargo','已知货流'])}: ${cargo.slice(0,3).join(', ')}${cargo.length>3?` +${cargo.length-3}`:''}`:''}`;return `<line class="route r-${l.kind} ${silkSet.has(key)?'silk-leg':''} ${mode==='trade'?(blockedLegs.has(key)?'trade-blocked':tradeLegs.has(key)?'trade-active':'trade-corridor'):''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${escape(title)}</title></line>`}).join('');
  const markets=s.tradeMarkets?.regions||{},observations=mode==='trade'?ownMarketIntelligence(s.tradeMarkets,s.player).observations:[];
  const supplyLabel={scarce:['scarce','偏紧'],adequate:['adequate','尚可'],surplus:['surplus','充裕']};
- const tradeMarkets=mode==='trade'?s.regions.filter(r=>r.owner===s.player||r.id===r.owner||observations.some(o=>o.origin===r.id)||['capital','protectorate','oasis','external_market','arsacid_monarchy'].includes(r.kind)).map(r=>{
+ const tradeMarkets=mode==='trade'?s.regions.filter(r=>knowledge[r.id].known&&(r.owner===s.player||r.id===r.owner||observations.some(o=>o.origin===r.id)||['capital','protectorate','oasis','external_market','arsacid_monarchy'].includes(r.kind))).map(r=>{
   const [x,y]=regionPoint(r.id),own=r.owner===s.player,item=markets[r.id]?.goods,known=observations.filter(o=>o.origin===r.id).slice(0,2);
   const ownedGoods=own&&item?['grain','horses','silk'].map(good=>{const market=item[good]||{},details=`${L(['output','产出'])} ${market.production??0}, ${L(['use','消耗'])} ${market.consumption??0}`;return `${L(COMMODITIES[good].name)} ${market.stock??0} @${market.price??COMMODITIES[good].basePrice} (${details}${market.shortage>0?`, ${L(['shortage','短缺'])} ${market.shortage}`:''})`}).join(' · '):'';
   const reports=known.map(o=>`${L(COMMODITIES[o.commodity]?.name||[o.commodity,o.commodity])} ${o.unitPrice} · ${L(supplyLabel[o.supply]||['unknown','未知'])} (${dateLabel(o.year,o.month,lang,usesContinuousHanCalendar(s))})`).join(' · ');
   const detail=own?ownedGoods:(reports||L(['Foreign stock unknown','外国库存未知']));
   const restrictions=own?(s.tradeMarkets?.exportRestrictions?.[s.player]||[]):[];
-  const title=`${L(r.name)} · ${detail}${restrictions.length?` · ${L(['Export restricted','限制出口'])}: ${restrictions.map(good=>L(COMMODITIES[good]?.name||[good,good])).join(', ')}`:''}`;
+  const title=`${L(knowledge[r.id].name)} · ${detail}${restrictions.length?` · ${L(['Export restricted','限制出口'])}: ${restrictions.map(good=>L(COMMODITIES[good]?.name||[good,good])).join(', ')}`:''}`;
   const port=r.kind==='external_market';
   return `<g class="trade-market ${own?'own':'foreign'} ${port?'port':''} ${restrictions.length?'restricted':''}" ${own?`data-market="${escape(r.id)}" role="button" tabindex="0"`:''}><title>${escape(title)}</title><circle cx="${(x+9*k).toFixed(1)}" cy="${(y+9*k).toFixed(1)}" r="${f(port?7:5)}"/></g>`
  }).join(''):'';
  const tradeCaravans=mode==='trade'?ownShipments.filter(x=>['traveling','blocked'].includes(x.status)).map(shipment=>{
   const leg=shipment.legs?.[shipment.leg];if(!leg)return '';
   const [ax,ay]=regionPoint(leg.from),[bx,by]=regionPoint(leg.to),progress=shipment.status==='blocked'?0:Math.max(0,Math.min(1,(leg.months-(shipment.remaining||0))/Math.max(1,leg.months))),x=ax+(bx-ax)*progress,y=ay+(by-ay)*progress;
-  const good=L(COMMODITIES[shipment.commodity]?.name||[shipment.commodity,shipment.commodity]),title=`${good} × ${shipment.quantity} · ${L(reg[shipment.origin]?.name||[shipment.origin,shipment.origin])} → ${L(reg[shipment.destination]?.name||[shipment.destination,shipment.destination])} · ${shipment.status==='blocked'?L(['Road blocked','道路受阻']):L(['En route','运输中'])}`;
+  const good=L(COMMODITIES[shipment.commodity]?.name||[shipment.commodity,shipment.commodity]),title=`${good} × ${shipment.quantity} · ${L(knowledge[shipment.origin]?.name||['Unsurveyed area','未调查地区'])} → ${L(knowledge[shipment.destination]?.name||['Unsurveyed area','未调查地区'])} · ${shipment.status==='blocked'?L(['Road blocked','道路受阻']):L(['En route','运输中'])}`;
   return `<g class="trade-caravan ${shipment.status}" data-shipment="${escape(shipment.id)}" role="button" tabindex="0" aria-label="${escape(title)}"><title>${escape(title)}</title><path d="M${x.toFixed(1)} ${(y-7*k).toFixed(1)}L${(x+7*k).toFixed(1)} ${y.toFixed(1)}L${x.toFixed(1)} ${(y+7*k).toFixed(1)}L${(x-7*k).toFixed(1)} ${y.toFixed(1)}Z"/></g>`
  }).join(''):'';
  const groupLabels=mode==='theaters'?Object.entries(g.theaterCentre).map(([t,[x,y]])=>`<text class="group-label theater" x="${x.toFixed(0)}" y="${(y-14*k).toFixed(1)}">${L(THEATERS[t].name)}</text>`).join('')
   :mode==='circuits'?Object.entries(g.zhouCentre).map(([z,[x,y]])=>`<text class="group-label circuit" x="${x.toFixed(0)}" y="${(y-14*k).toFixed(1)}">${L(ZHOU[z].name)}</text>`).join(''):'';
- const seats=s.regions.map(r=>{const [x,y]=regionPoint(r.id),[cx,cy]=g.centres[r.id];const cap=r.kind==='capital';
-  const mark=cap?`<rect x="${x-5*k}" y="${y-5*k}" width="${f(10)}" height="${f(10)}" class="seat capital"/>`:`<circle cx="${x}" cy="${y}" r="${f(r.kind==='kingdom'?3.8:3.2)}" class="seat ${r.kind}"/>`;
-  const label=L(r.name).split(/[（(]/)[0];
-  return `<g class="seat-g" data-region="${r.id}">${mark}${targets.has(r.id)?`<circle class="target-ring" cx="${x}" cy="${y}" r="${f(11)}"/>`:''}<text class="region-label ${r.kind}" x="${cx.toFixed(1)}" y="${(cy+(Math.abs(cy-y)<8*k?14*k:0)).toFixed(1)}">${label}</text></g>`}).join('');
+ const seats=s.regions.map(r=>{if(!knowledge[r.id].known&&!knowledge[r.id].contacted)return '';const [x,y]=regionPoint(r.id),[cx,cy]=g.centres[r.id],identified=knowledge[r.id].known;const cap=identified&&r.kind==='capital';
+  const mark=cap?`<rect x="${x-5*k}" y="${y-5*k}" width="${f(10)}" height="${f(10)}" class="seat capital"/>`:`<circle cx="${x}" cy="${y}" r="${f(identified&&r.kind==='kingdom'?3.8:3.2)}" class="seat ${identified?r.kind:'community'}"/>`;
+  const label=L(knowledge[r.id].name).split(/[（(]/)[0];
+  return `<g class="seat-g" data-region="${r.id}">${mark}${targets.has(r.id)?`<circle class="target-ring" cx="${x}" cy="${y}" r="${f(11)}"/>`:''}<text class="region-label ${identified?r.kind:'community'}" x="${cx.toFixed(1)}" y="${(cy+(Math.abs(cy-y)<8*k?14*k:0)).toFixed(1)}">${label}</text></g>`}).join('');
  const stacks={};for(const a of s.armies.filter(a=>a.men>0&&visibleArmy(a)))(stacks[a.region]||=[]).push(a);
  const armies=Object.entries(stacks).map(([rid,list])=>{const [x,y]=regionPoint(rid);return list.map((a,i)=>{const ax=x+(10+i*26)*k,ay=y-22*k,sel=selectedArmy===a.id,n=a.men>=10000?(a.men/10000).toFixed(1).replace('.0','')+(lang?'万':'0k'):Math.round(a.men/1000)+'k';
   const label=lang&&a.men>=10000?(a.men/10000).toFixed(1).replace('.0','')+'万':Math.round(a.men/1000)+'k';

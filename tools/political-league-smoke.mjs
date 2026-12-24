@@ -19,6 +19,9 @@ try{
  });
  await page.reload();await page.locator('[data-tab="government"]').click();
  assert.match(await page.locator('body').innerText(),/Political league · no military duty/);
+ await page.locator('.coalition-record summary').click();
+ const charter=await page.locator('.coalition-record').innerText();
+ for(const phrase of ['Founding members','Current members','Membership requirements','No military obligation','Diplomatic positions need a member-majority vote'])assert.ok(charter.includes(phrase),phrase);
  assert.equal(await page.locator('[data-coalition-defense]').count(),0);
  await page.locator('[id^="position-policy-"]').selectOption('oppose');
  await page.locator('[data-coalition-motion][data-motion-kind="position"]').click();
@@ -27,6 +30,8 @@ try{
  const motion=saved.world.coalitionMotions.find(x=>x.kind==='position');
  assert.ok(motion);assert.equal(motion.policy,'oppose');assert.equal(motion.target,'senate');
  assert.equal(saved.coalitions[0].kind,'political');assert.ok(!saved.wars.some(w=>w.includes('caesar')&&w.includes('senate')));
+ assert.equal(saved.coalitions[0].requirements.maximumMembers,5);
+ assert.deepEqual(saved.coalitions[0].goals,['coordinate_diplomacy']);
  await page.locator('#open-atlas').click();await page.locator('[data-city="ROMA"]').waitFor();await page.locator('#map-mode').selectOption('organization');
  await page.locator('#map-mode-details').getByText('Political league',{exact:true}).waitFor();
  await page.locator('#map-mode-details').getByText(/No diplomatic position has passed/).waitFor();

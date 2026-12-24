@@ -10,6 +10,22 @@ try {
   await page.evaluate(async () => {
     const {newGame} = await import('/engine.js?v=world-main-merge-1');
     const {localEntity} = await import('/local-polities.js');
+    const state = newGame('senate');state.difficulty = 'standard';state.month = 3;
+    state.factions.caesar.treasury = 100;
+    for (const id of ['massilia', 'bibracte']) localEntity(state, id).access.caesar = state.year * 12 + state.month + 24;
+    const gaul = state.armies.find(army => army.id === 'xiii');gaul.region = 'gaul';gaul.morale = 95;
+    state.armies.find(army => army.id === 'viii').morale = 0;
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  });
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#advance').click();
+  await page.locator('#save').click();
+  const standardSave = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(standardSave.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'massilia').foothold?.project?.targetLevel, 1);
+  assert.equal(standardSave.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'bibracte').foothold, undefined);
+  await page.evaluate(async () => {
+    const {newGame} = await import('/engine.js?v=world-main-merge-1');
+    const {localEntity} = await import('/local-polities.js');
     const state = newGame('senate');state.difficulty = 'expert';state.month = 1;
     for (const id of ['massilia', 'bibracte']) {
       const site = localEntity(state, id);
@@ -140,6 +156,231 @@ try {
   saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
   assert.equal(saved.markets.shipments.find(shipment => shipment.id === order.id)?.status, 'delivered');
   assert.equal(saved.markets.regions.narbo.goods.weapons.stock, 1);
+
+  const earned = await page.evaluate(async () => {
+    const {newGame, tick} = await import('/engine.js?v=world-main-merge-1');
+    const {generateOpeningLocalPolities, localEntity} = await import('/local-polities.js');
+    const state = newGame('senate');state.wars = [];state.difficulty = 'expert';
+    generateOpeningLocalPolities(state, 'expert', 3);
+    state.factions.caesar.treasury = 700;state.factions.caesar.food = 300;
+    const chief = localEntity(state, 'generated:gaul');chief.seed = 0;
+    const army = state.armies.find(unit => unit.id === 'xiii');army.region = 'gaul';army.move = null;
+    for (let month = 0; month < 26; month++) tick(state);
+    const village = localEntity(state, 'generated-village:gaul');
+    const result = {id: village.id, name: village.name[0].toUpperCase(), owner: village.foothold?.owner,
+      level: village.foothold?.level, food: village.foothold?.stockFood, controller: village.controller, chief: chief.id};
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+    return result;
+  });
+  assert.equal(earned.controller, earned.chief);
+  assert.deepEqual({owner: earned.owner, level: earned.level, food: earned.food}, {owner: 'caesar', level: 1, food: 8});
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#status').waitFor({state: 'hidden', timeout: 60000});
+  const earnedMarker = page.locator(`.city-marker[data-city="${earned.name}"]`);
+  assert.equal(await earnedMarker.isVisible(), false, 'Senate may not see an unreported AI village depot');
+  await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(saved.player, 'senate');
+  const earnedVillage = saved.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === earned.id);
+  assert.equal(earnedVillage.foothold.stockFood, 8);
+  assert.equal(earnedVillage.foothold.owner, 'caesar');
+  assert.equal(earnedVillage.controller, earned.chief);
+
+  await page.evaluate(async () => {
+    const {newGame} = await import('/engine.js?v=world-main-merge-1');
+    const {generateOpeningLocalPolities} = await import('/local-polities.js');
+    const {proposeAgreement} = await import('/agreements.js?v=world-main-merge-1');
+    const {observeControl} = await import('/control-intelligence.js?v=world-main-merge-1');
+    const state = newGame('senate');state.wars = [];state.difficulty = 'expert';state.month = 4;
+    generateOpeningLocalPolities(state, 'expert', 5);
+    const army = state.armies.find(unit => unit.id === 'xiii');
+    army.region = 'anatolia';army.move = null;army.provisions = 2;army.morale = 85;
+    const syria = state.regions.find(region => region.id === 'syria');
+    syria.owner = 'senate';syria.legalSovereign = 'senate';syria.administrativeStatus = 'integrated';
+    const anatolia = state.regions.find(region => region.id === 'anatolia');
+    anatolia.owner = 'caesar';anatolia.legalSovereign = 'caesar';anatolia.administrativeStatus = 'integrated';
+    for (const [host, theaters] of [['senate', ['anatolia']], ['galatia', ['galatia']], ['armenia', ['armenia']], ['parthia', ['parthia', 'media']]]) {
+      state.relations[['caesar', host].sort().join(':')] = 70;
+      if (!proposeAgreement(state, 'caesar', host, 'military_access', {access: {permittedParty: 'caesar', permittedTerritories: theaters}}).ok) throw Error(`Treaty setup failed: ${host}`);
+    }
+    for (const [theater, food] of [['anatolia', 10], ['galatia', 10], ['armenia', 8]]) {
+      const site = state.regions.find(region => region.id === theater).localEntities.find(entity => entity.id === `generated:${theater}`);
+      site.access.caesar = state.year * 12 + state.month + 20;
+      site.foothold = {owner: 'caesar', level: 1, stockFood: food, project: null};
+    }
+    state.wars = [['caesar', 'parthia']];
+    observeControl(state);
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  });
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#status').waitFor({state: 'hidden', timeout: 60000});
+  await page.locator('#advance').click();
+  await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  const departureArmy = saved.armies.find(unit => unit.id === 'xiii');
+  assert.deepEqual(departureArmy.expedition?.nodes, ['anatolia', 'galatia', 'armenia', 'parthia']);
+  assert.deepEqual(departureArmy.expedition.stagingAutoLoad, ['galatia', 'armenia']);
+  assert.equal(departureArmy.move.totalMonths, 2);
+  assert.equal(departureArmy.move.provisionCost, 12);
+  assert.equal(departureArmy.provisions, 12);
+  for (const [theater, food] of [['anatolia', 0], ['galatia', 10], ['armenia', 8]]) {
+    const site = saved.regions.find(region => region.id === theater).localEntities.find(entity => entity.id === `generated:${theater}`);
+    assert.equal(site.foothold.stockFood, food);
+  }
+  await page.evaluate(async () => {
+    const {newGame,startExpedition} = await import('/engine.js?v=world-main-merge-1');
+    const {localEntity} = await import('/local-polities.js');
+    const state = newGame('senate');state.wars = [];state.difficulty = 'expert';
+    state.armies.find(unit => unit.id === 'viii').region = 'cisalpine';
+    const depot = localEntity(state, 'massilia');
+    depot.access.caesar = state.year * 12 + state.month + 20;
+    depot.foothold = {owner: 'caesar', level: 1, stockFood: 4, project: null, shipments: []};
+    if (!startExpedition(state, 'xiii', ['cisalpine','narbo','gaul'], 'caesar', {stagingStops: ['narbo'], stagingAutoLoad: ['narbo']}).ok) throw Error('AI forward depot route failed');
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  });
+  await page.reload({waitUntil: 'domcontentloaded'});
+  const forwardDepot = save => save.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === 'massilia').foothold;
+  await page.locator('#advance').click();await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(forwardDepot(saved).stockFood, 4);
+  assert.deepEqual(forwardDepot(saved).shipments.map(shipment => shipment.food), [4]);
+  await page.locator('#advance').click();await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(forwardDepot(saved).stockFood, 8, 'the paid convoy arrived before the army');
+  await page.locator('#advance').click();await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(saved.armies.find(unit => unit.id === 'xiii').region, 'narbo');
+  assert.equal(forwardDepot(saved).stockFood, 0, 'the arriving army consumed only stored food');
+  await page.evaluate(async () => {
+    const {newGame} = await import('/engine.js?v=world-main-merge-1');
+    const {generateOpeningLocalPolities} = await import('/local-polities.js');
+    const {proposeAgreement} = await import('/agreements.js?v=world-main-merge-1');
+    const {observeControl} = await import('/control-intelligence.js?v=world-main-merge-1');
+    const state = newGame('senate');state.wars = [];state.difficulty = 'expert';
+    generateOpeningLocalPolities(state, 'expert', 3);
+    const army = state.armies.find(unit => unit.id === 'xiii');army.region = 'galatia';army.move = null;army.provisions = 10;army.morale = 85;
+    for (const [id, owner] of [['syria', 'senate'], ['anatolia', 'caesar']]) {
+      const region = state.regions.find(place => place.id === id);
+      region.owner = owner;region.legalSovereign = owner;region.administrativeStatus = 'integrated';
+    }
+    for (const [host, theaters] of [['senate', ['anatolia']], ['galatia', ['galatia']], ['armenia', ['armenia']], ['parthia', ['parthia', 'media']]]) {
+      state.relations[['caesar', host].sort().join(':')] = 70;
+      if (!proposeAgreement(state, 'caesar', host, 'military_access', {access: {permittedParty: 'caesar', permittedTerritories: theaters}}).ok) throw Error(`Supply corridor treaty failed: ${host}`);
+    }
+    for (const [theater, food] of [['galatia', 0], ['armenia', 8]]) {
+      const site = state.regions.find(place => place.id === theater).localEntities.find(entity => entity.id === `generated:${theater}`);
+      site.access.caesar = state.year * 12 + state.month + 20;
+      site.foothold = {owner: 'caesar', level: 1, stockFood: food, project: null};
+    }
+    state.markets.regions.galatia.goods.provisions.stock = 0;
+    army.expedition = {destination: 'parthia', nodes: ['anatolia', 'galatia', 'armenia', 'parthia'], nextIndex: 2,
+      stagingStops: ['armenia'], stagingAutoLoad: ['armenia'], status: 'paused', reason: 'supply', started: {year: state.year, month: state.month}};
+    state.regions.find(place => place.id === 'anatolia').administrativeStatus = 'occupied';
+    state.wars = [['caesar', 'parthia']];observeControl(state);
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  });
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#advance').click();await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  assert.equal(saved.armies.find(unit => unit.id === 'xiii').expeditionSupply.status, 'cut_off');
+  assert.equal(saved.armies.find(unit => unit.id === 'xiii').expedition.status, 'paused');
+  assert.equal(saved.armies.find(unit => unit.id === 'xiii').move, null);
+  await page.evaluate(state => {
+    state.regions.find(place => place.id === 'anatolia').administrativeStatus = 'integrated';
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  }, saved);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#advance').click();await page.locator('#save').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+  const recovered = saved.armies.find(unit => unit.id === 'xiii');
+  assert.equal(recovered.expedition.status, 'active');
+  assert.equal(recovered.move?.to, 'armenia');
+  assert.equal(saved.regions.find(place => place.id === 'galatia').owner, 'galatia');
+  assert.equal(saved.regions.find(place => place.id === 'galatia').localEntities.find(entity => entity.id === 'generated:galatia').foothold.stockFood, 0);
+  // A detached Parthian garrison has permission to stay in Shache. Its AI
+  // must earn each intermediate permit and pay for the military shipments.
+  await page.evaluate(async () => {
+    const {newGame, tick} = await import('/engine.js?v=world-main-merge-1');
+    const {configureStartingDifficulty} = await import('/difficulty.js?v=world-main-merge-1');
+    const {proposeAgreement} = await import('/agreements.js?v=world-main-merge-1');
+    const state = configureStartingDifficulty(newGame('senate',{eurasia:true,seed:49}), 'expert', false, {localSeed:49});
+    for (const partner of ['shache','puli','yuezhi']) state.relations[['parthia',partner].sort().join(':')] = 26;
+    const access = {permittedParty:'parthia',permittedTerritories:['shache']};
+    if (!proposeAgreement(state,'parthia','shache','military_access',{access}).ok) throw Error('Host permit unavailable');
+    Object.assign(state.armies.find(a=>a.id==='parthiaarmy'), {region:'shache',men:3000});
+    Object.assign(state.factions.parthia, {food:130,treasury:160});
+    for (let month=0; month<14; month++) tick(state);
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target:'atlas',state}));
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  const readColumn = async () => {
+    await page.locator('#save').click();
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+    const permits = state.world.agreementLetters.filter(l=>l.actor==='parthia' && l.type==='military_access');
+    assert.deepEqual(permits.map(l=>[l.target,l.status,l.access.permittedTerritories]),
+      [['puli','accepted',['puli']],['yuezhi','accepted',['bactra']]]);
+    return state.armies.find(a=>a.id==='parthiaarmy');
+  };
+  const column = (await readColumn()).landSupplyCargo.shipments[0];
+  assert.deepEqual(column.route,['merv','bactra','puli','shache']);
+  assert.equal(column.leg,1);
+  await page.locator('#load').click();
+  await page.locator('#advance').click();
+  const crossing = (await readColumn()).landSupplyCargo.shipments.find(c=>c.id===column.id);
+  assert.equal(crossing.leg,2);
+  await page.locator('#advance').click();
+  const supplied = await readColumn();
+  assert.equal(supplied.expeditionSupply.status,'land_supply');
+  assert.ok(!supplied.landSupplyCargo.shipments.some(c=>c.id===column.id));
+  console.log('Parthia obtained separate Puli and Bactra permits. Cargo continued across the pass after an atlas reload and supplied Shache.');
+  // The first 69 turns use ordinary AI decisions, starting from a new
+  // campaign. No army, treasury, local consent or treaty is pre-positioned.
+  await page.evaluate(async()=>{
+    const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
+    const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+    const state=configureStartingDifficulty(newGame('senate',{eurasia:true,seed:230}),'expert',false,{localSeed:230});
+    for(let t=1;t<=69;t++){
+      tick(state,{autoplayPlayer:true});
+      if(t===41||t===66){
+        const request=state.world.agreementLetters.findLast(l=>l.actor==='shache'&&l.target==='puli'&&l.type==='military_access');
+        if(request?.status!==(t===66?'accepted':'no_reply')||state.armies.some(a=>a.owner==='shache'&&a.expedition?.southernPost)!==(t===66))
+          throw Error('Unexpected access reply or premature departure at month '+t);
+      }
+    }
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  });
+  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded',timeout:60000});
+  const readCamp=async()=>{
+    await page.locator('#save-slot').selectOption('1');
+    await page.locator('#save').click();
+    return page.evaluate(()=>{
+      const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+      const region=s.regions.find(r=>r.id==='puli');
+      const site=region.localEntities.find(e=>e.id==='generated:puli');
+      const unit=s.armies.find(a=>a.owner==='shache'&&a.expedition?.southernPost);
+      return {host:region.owner,controller:site.controller,base:site.foothold,unit,month:s.month};
+    });
+  };
+  const staged=await readCamp();
+  assert.equal(staged.month,10);
+  assert.ok(staged.base&&staged.unit,'Shache must have established a camp after renewed negotiations');
+  assert.equal(staged.base.owner,'shache');
+  assert.equal(staged.base.stockFood,0);
+  assert.equal(staged.base.shipments[0].food,4);
+  assert.deepEqual(staged.base.shipments[0].route,['shache','puli']);
+  assert.deepEqual(staged.unit.expedition.nodes,['shache','puli']);
+  await page.locator('#load').click();
+  for(const [month,stock] of [[11,3],[12,2],[1,1],[2,0]]){
+    await page.locator('#advance').click();
+    const current=await readCamp();
+    assert.equal(current.month,month);
+    assert.equal(current.host,'puli');
+    assert.equal(current.controller,'generated:puli');
+    assert.equal(current.unit.men,1250);
+    assert.equal(current.unit.expeditionSupply.status,'depot');
+    assert.equal(current.base.stockFood,stock);
+  }
+  console.log('Shache secured independent access, built a Puli post and fed 1250 troops through February from four incoming paid rations across an atlas save and reload.');
   assert.deepEqual(errors, []);
-  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade and an AI materials caravan.');
+  console.log('Map Lab saves AI priority cargo, finite depot food use, a two-leg player convoy, a stock-funded upgrade, an AI materials caravan, an earned hidden village depot, a paid 10-food AI departure load, a forward depot stocked before army arrival, and a cut-off eastern expedition that resumes only after its supply corridor is repaired.');
 } finally { await browser.close(); }

@@ -31,7 +31,7 @@ test('ten sourced Italian towns retain local control in their functional theater
   assert.equal(localEntity(state,'firmum').theater,'picenum');
   assert.equal(localEntity(state,'corfinium').theater,'italiaS');
   assert.equal(localEntity(state,'sulmo').theater,'italiaS');
-  assert.equal(state.regions.length, 25);
+  assert.equal(state.regions.length, 28);
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
 
@@ -54,6 +54,76 @@ test('Narbo Martius is an active sourced Roman colony while Massilia remains sep
   assert.equal(localEntityRevenue(old, 'caesar'), income, 'the theater tax already includes the colony');
   assert.equal(localEntity(upgradeSave(old), town.id), null, 'older saves keep their actual modeled towns');
   assert.deepEqual(localEntity(upgradeSave(structuredClone(state)), town.id), town);
+  assert.equal(startupDiagnostics(state).fatal.length, 0);
+});
+
+test('Dyrrhachium is a sourced Adriatic port without a second Epirus tax', () => {
+  const state = newGame('caesar'), port = localEntity(state, 'dyrrhachium');
+  assert.equal(port.type, 'roman_town');
+  assert.equal(port.theater, 'epirus');
+  assert.equal(port.controller, 'senate');
+  assert.equal(port.legalSovereign, 'senate');
+  assert.equal(port.administrativeStatus, 'integrated');
+  assert.equal(port.source, 'https://academic.oup.com/edited-volume/61673/chapter-abstract/548753572');
+  assert.equal(port.coordinateSource, 'https://imperium.ahlfeldt.se/places/16902.html');
+  assert.match(port.description[0], /Pompey made it his main base in 48 BCE/);
+  assert.equal(region(state, 'epirus').owner, 'senate');
+  const income = localEntityRevenue(state, 'senate'), old = structuredClone(state);
+  region(old, 'epirus').localEntities = region(old, 'epirus').localEntities.filter(entity => entity.id !== port.id);
+  assert.equal(localEntityRevenue(old, 'senate'), income);
+  assert.equal(localEntity(upgradeSave(old), port.id), null);
+  assert.deepEqual(localEntity(upgradeSave(structuredClone(state)), port.id), port);
+  assert.equal(startupDiagnostics(state).fatal.length, 0);
+});
+
+test('Salona is a separate Illyrian port objective with bounded local control', () => {
+  const state = newGame('caesar'), port = localEntity(state, 'salona');
+  assert.equal(port.type, 'roman_town');
+  assert.equal(port.theater, 'illyricum');
+  assert.equal(port.controller, 'senate');
+  assert.equal(port.legalSovereign, 'senate');
+  assert.equal(port.sourceLabel[0], 'Caesar, Civil Wars III.9');
+  assert.equal(port.coordinateSource, 'https://imperium.ahlfeldt.se/places/10939.html');
+  assert.match(port.description[0], /49 BCE opening allegiance.*game estimates/);
+  assert.match(port.description[0], /not.*Roman colony/);
+  const income = localEntityRevenue(state, 'senate'), old = structuredClone(state);
+  region(old, 'illyricum').localEntities = region(old, 'illyricum').localEntities.filter(entity => entity.id !== port.id);
+  assert.equal(localEntityRevenue(old, 'senate'), income);
+  assert.equal(localEntity(upgradeSave(old), port.id), null);
+  assert.deepEqual(localEntity(upgradeSave(structuredClone(state)), port.id), port);
+  const army = state.armies.find(unit => unit.id === 'xiii');
+  army.region = 'illyricum';
+  assert.equal(localSiegeQuote(state, port.id, army.id).ok, true);
+  assert.equal(besiegeLocalEntity(state, port.id, army.id).ok, true);
+  for (let month = 0; month < 3; month++) advanceLocalEntities(state);
+  assert.equal(port.controller, 'caesar');
+  assert.equal(port.legalSovereign, 'senate');
+  assert.equal(region(state, 'illyricum').owner, 'senate');
+  assert.equal(startupDiagnostics(state).fatal.length, 0);
+});
+
+test('Aquileia is a sourced Cisalpine town without extra theater tax or old-save backfill', () => {
+  const state = newGame('caesar'), town = localEntity(state, 'aquileia');
+  assert.equal(town.type, 'roman_town');
+  assert.equal(town.theater, 'cisalpine');
+  assert.equal(town.controller, 'caesar');
+  assert.equal(town.legalSovereign, 'caesar');
+  assert.equal(town.sourceLabel[0], 'Caesar, Gallic War I.10');
+  assert.equal(town.coordinateSource, 'https://imperium.ahlfeldt.se/places/1468.html');
+  assert.match(town.description[0], /49 BCE opening allegiance.*gameplay estimates/);
+  const income = localEntityRevenue(state, 'caesar'), old = structuredClone(state);
+  region(old, 'cisalpine').localEntities = region(old, 'cisalpine').localEntities.filter(entity => entity.id !== town.id);
+  assert.equal(localEntityRevenue(old, 'caesar'), income);
+  assert.equal(localEntity(upgradeSave(old), town.id), null);
+  assert.deepEqual(localEntity(upgradeSave(structuredClone(state)), town.id), town);
+  const senateArmy = state.armies.find(unit => unit.owner === 'senate' && unit.men > 0);
+  senateArmy.region = 'cisalpine';
+  assert.equal(localSiegeQuote(state, town.id, senateArmy.id, 'senate').ok, true);
+  assert.equal(besiegeLocalEntity(state, town.id, senateArmy.id, 'senate').ok, true);
+  for (let month = 0; month < 3; month++) advanceLocalEntities(state);
+  assert.equal(town.controller, 'senate');
+  assert.equal(town.legalSovereign, 'caesar');
+  assert.equal(region(state, 'cisalpine').owner, 'caesar');
   assert.equal(startupDiagnostics(state).fatal.length, 0);
 });
 

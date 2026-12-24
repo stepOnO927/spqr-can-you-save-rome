@@ -55,7 +55,29 @@ try {
   if(name==='atlas')assert.ok((await page.locator('.strength-line b').evaluateAll(els=>els.map(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length}))).every(n=>n===1),'strength values and unknown labels remain on one line');
   assert.ok(fontResponses.some(r=>r.status()===200),`${name}: local font response succeeds`);
   assert.equal((await fontResponses[0].body()).length,1142552,`${name}: complete font file`);
-  await page.screenshot({path:`typography-${name}-1920x1080.png`});
+  await page.screenshot({path:`typography-${name}-1920x1080.png`,timeout:90000});
+  if(name==='atlas'){
+   // Alerts are empty on the starting map. Open a recent confirmed loss so the
+   // fallback and glyph checks include the heading, location button and hint.
+   await page.evaluate(async()=>{
+    const {newGame}=await import('/engine.js?v=world-main-merge-1');
+    const {transferTerritory}=await import('/territory.js');
+    const state=newGame('caesar'),region=state.regions.find(r=>r.id==='gaul');
+    const loss=transferTerritory(state,region.id,'senate');
+    if(!loss.ok||loss.previous!==state.player)throw Error('Expected a loss of Gaul');
+    state.chronicle.entries.unshift({id:state.chronicle.nextId++,kind:'territory',faction:state.player,
+     region:region.id,place:region.name,previous:loss.previous,current:loss.current,year:state.year,month:state.month});
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+   });
+   await page.reload({waitUntil:'domcontentloaded'});
+   const alert=page.locator('#territory-alerts');
+   await alert.locator('[data-loss-region="gaul"]').waitFor();
+   assert.equal(await alert.locator('strong').innerText(),'失地警报');
+   assert.match(await alert.locator('button').innerText(),/高卢/);
+   assert.match(await alert.locator('small').innerText(),/外国控制报告/);
+   await check('confirmed territory loss');
+   await alert.screenshot({path:'typography-atlas-territory-loss.png'});
+  }
   assert.deepEqual(errors,[],`${name}: no uncaught errors`);await page.close();
  }
 } finally {await browser.close()}

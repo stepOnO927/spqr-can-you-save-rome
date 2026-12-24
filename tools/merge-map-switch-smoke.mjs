@@ -88,8 +88,11 @@ async function checkWork(p){
  await p.reload({waitUntil:'domcontentloaded'})
  const resume=p.locator('.resume-game')
  assert.match(await resume.innerText(),/2\s*·\s*元老院/)
+ await p.waitForFunction(()=>document.fonts.status==='loaded'&&document.querySelector('.living-rome')?.width>300,
+  null,{timeout:60000})
  await resume.click()
  await p.locator('.setup-panel').waitFor({state:'detached'})
+ await p.locator('#step').waitFor({state:'visible'})
  await click('#step')
  await click('#estate-open')
  console.log(await p.locator('.estate-dialog header').innerText())

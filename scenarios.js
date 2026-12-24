@@ -45,7 +45,8 @@ export function newCivicScenario(player='caesar'){
  s.log.unshift({year:s.year,month:s.month,en:'Fictional scenario: a local civic institution faces public grievances and an uncertain relationship with the government.',zh:'虚构剧本：地方公民机构面对民众诉求，与政府的关系尚不确定。'});return s;
 }
 
-export function newScenario(kind,player='caesar'){
+export function newScenario(kind,player='caesar',options={}){
+ if(kind==='eurasia')return newGame(player,{eurasia:true,seed:options.seed});
  const factory={historical:newGame,revolution:newRevolutionScenario,ambitious_general:newAmbitiousGeneralScenario,three_state_coalition:newCoalitionScenario,civic_movement:newCivicScenario}[kind];
  if(!factory)throw new Error('Unknown scenario');return factory(player);
 }

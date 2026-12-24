@@ -4,6 +4,8 @@ on:
     paths:
       - 'history-wheels.js'
       - 'engine.js'
+      - 'local-polities.js'
+      - 'foothold.js'
       - 'agreements.js'
       - 'agreement-negotiations.js'
       - 'coalitions.js'

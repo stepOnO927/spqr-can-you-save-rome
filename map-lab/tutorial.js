@@ -172,6 +172,7 @@ export function createTutorial({language,onReset,onMode,getState,getRoutes=()=>[
   if(touring)$('#start-description').textContent=zh?'旅行模式：资源丰厚，羽毛会全程提供建议。':'Travel mode: abundant resources and continuing Feather advice.';
   $('#difficulty-label').textContent=zh?'难度':'Difficulty';
   [['旅行：羽毛全程指导','Travel: Feather advises throughout'],['新手：更多提示','Beginner: more guidance'],['标准','Standard'],['困难','Hard'],['棋手','Grandmaster']].forEach((v,i)=>$('#difficulty').options[i].textContent=zh?v[0]:v[1]);
+  $('#southern-route-label').textContent=zh?'欧亚南道 · 罗马至西汉（受通行权和雪季限制）':'Eurasia · Southern Route to Han (access and winter restrictions)';
   $('#economic-handicap-label').textContent=zh?'可选经济惩罚：困难 −10%，棋手 −20%':'Optional economic handicap: Hard −10%, Grandmaster −20%';
   $('#start-guide-label').textContent=zh?'开启八步互动教学':'Start eight hands-on lessons';
   $('#start-note').textContent=zh?'教学使用真实战役规则。可暂停、跳过或重新开始。':'The guide uses real campaign rules. You can pause, skip or restart.';
@@ -185,9 +186,9 @@ export function createTutorial({language,onReset,onMode,getState,getRoutes=()=>[
  $('#roman-faction').onchange=renderStart;$('#difficulty').onchange=()=>{$('#start-guide').checked=!['hard','expert'].includes($('#difficulty').value);renderStart()};
  function openStart(){renderStart();start.hidden=false}
  $('#start-cancel').onclick=()=>{if(initialStart){location.assign('../');return}start.hidden=true};
- $('#start-game').onclick=()=>{const mode=$('#difficulty').value,side=$('#roman-faction').value;onReset(mode,side,$('#economic-handicap').checked);onMode(mode);initialStart=false;start.hidden=true;localStorage.setItem('spqr-onboarded','1');if($('#start-guide').checked)begin(side);else stop()};
+ $('#start-game').onclick=()=>{const mode=$('#difficulty').value,side=$('#roman-faction').value;onReset(mode,side,$('#economic-handicap').checked,false,$('#southern-route').checked);onMode(mode);initialStart=false;start.hidden=true;localStorage.setItem('spqr-onboarded','1');if($('#start-guide').checked)begin(side);else stop()};
  $('#start-training').onclick=()=>{const side=$('#roman-faction').value;onReset('beginner',side,false,true);onMode('beginner');initialStart=false;start.hidden=true;begin(side)};
- $('#start-free').onclick=()=>{const mode=$('#difficulty').value;onReset(mode,$('#roman-faction').value,$('#economic-handicap').checked);onMode(mode);initialStart=false;start.hidden=true;localStorage.setItem('spqr-onboarded','1');stop()};
+ $('#start-free').onclick=()=>{const mode=$('#difficulty').value;onReset(mode,$('#roman-faction').value,$('#economic-handicap').checked,false,$('#southern-route').checked);onMode(mode);initialStart=false;start.hidden=true;localStorage.setItem('spqr-onboarded','1');stop()};
  $('#start-load').onclick=()=>{$('#save-slot').value=$('#start-save-slot').value;if(onLoad()){start.hidden=true;initialStart=false}else{$('#start-note').textContent=$('#status')?.textContent||(language()==='zh'?'读取失败，请选择有效存档。':'Load failed; choose a valid save.')}};
  $('#guide-restart').onclick=openStart;if(!skipInitial)openStart();
  function restore(saved){stop('load');if(!saved?.running)return;faction=saved.faction==='senate'?'senate':'caesar';running=true;paused=!!saved.paused;step=saved.version===2?Math.max(0,Math.min(8,saved.step|0)):0;phase=saved.version===2?saved.phase||'preview':'preview';armyId=saved.armyId||'';turnBefore=Number.isFinite(saved.turnBefore)?saved.turnBefore:null;direction=saved.direction||'';result=saved.result||'';persist();timer=setInterval(place,450);render()}

@@ -3,8 +3,53 @@ import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,recruit} from '../engine.js?v=world-main-merge-1';
 import {join,advanceLiving,order,votes} from '../living.js';
 import {plots,names} from '../provinces.js';
+import {initializeExperience} from '../experience.js?v=first-play-polish-4';
+import {createCouncil} from '../mandates.js';
 
 const month=s=>{if(++s.month>12){s.month=1;s.year++}advanceLiving(s)};
+test('shared monthly ledger follows the last turn through the atlas and campaign save boundary',()=>{
+ for(const player of ['caesar','senate','han']){
+  let s=newGame(player);
+  tick(s);
+  assert.equal(s.living,undefined,'turns do not enroll players in production');
+  join(s);
+  const balances=()=>['treasury','food','manpower'].map(k=>s.factions[player][k]);
+  for(let i=0;i<2;i++){
+   const before=balances();
+   tick(s);
+   const expected=balances().map((v,k)=>Math.round(v-before[k]));
+   assert.deepEqual(s.living.change,expected);
+   s=upgradeSave(JSON.parse(JSON.stringify(s)));
+   assert.deepEqual(s.living.change,expected);
+  }
+  const last=s.living.change.slice();
+  s.defeat=true;
+  tick(s);
+  assert.deepEqual(s.living.change,last,'a frozen campaign retains the last completed month');
+ }
+});
+test('a field council reward enters the shared monthly account once and survives a campaign reload',()=>{
+ for(const player of ['caesar','senate']){
+  const s=newGame(player);
+  join(s);initializeExperience(s);
+  s.fieldCouncil=createCouncil(s);
+  const begin=s.year*12+s.month,initial=s.factions[player].treasury;
+  s.fieldCouncil.mission={kind:'granary',id:'roma',begin,end:begin+1,target:1};
+  const control=structuredClone(s);
+  control.fieldCouncil.mission=null;
+  tick(s);tick(control);
+  assert.equal(s.fieldCouncil.log.filter(row=>row.kind==='granary'&&row.result==='won').length,1);
+  assert.equal(s.factions[player].treasury-control.factions[player].treasury,16);
+  assert.equal(s.living.change[0],Math.round(s.factions[player].treasury-initial));
+  assert.equal(s.living.change[0]-control.living.change[0],16);
+  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(restored.fieldCouncil,s.fieldCouncil);
+  assert.deepEqual(restored.living.change,s.living.change);
+  tick(restored);
+  assert.equal(restored.fieldCouncil.wins,1);
+ }
+});
+
 test('regional economy is optional and covers distinct production sites',()=>{
  const s=newGame('han'),areas=s.regions.flatMap(r=>plots(r.id));
  assert.equal(areas.length,240);

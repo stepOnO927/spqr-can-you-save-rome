@@ -6,7 +6,7 @@ import {MARCH_CONFIG,MARCH_POINTS,estimateMarchEdge,findMarchPath,marchEdge,terr
 test('the route graph uses playable theaters and preserves real geography',()=>{
  const s=newGame('caesar'),a=s.armies.find(x=>x.id==='xiii');
  assert.ok(s.regions.every(r=>MARCH_POINTS[r.id]));
- assert.equal(Object.keys(MARCH_POINTS).length,newGame('han').regions.length);
+ assert.deepEqual(new Set(Object.keys(MARCH_POINTS)),new Set(newGame('han',{eurasia:true,seed:13}).regions.map(r=>r.id)));
  assert.equal(marchEdge('cisalpine','italiaN').bridge,true);
  assert.equal(marchEdge('roma','sicilia'),null);
  assert.ok(terrainFor('gaul').includes('dense_forest'));

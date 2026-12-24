@@ -39,6 +39,9 @@ try{
  assert.match(await page.locator('#map-mode-details').innerText(),/League of Three Ports/);
  assert.match(await page.locator('#map-mode-details').innerText(),/公库/);
  assert.match(await page.locator('#map-mode-details').innerText(),/运输中/);
+ await page.locator('#map-mode-details summary').filter({hasText:'同盟章程与成员账目'}).click();
+ const charter=await page.locator('#map-mode-details').innerText();
+ for(const fact of ['创始政权','共同目标','入盟条件','贸易义务','成员缴费与欠费','近期分歧'])assert.match(charter,new RegExp(fact));
  await page.locator('#map-mode-details [data-commercial-import-focus]').selectOption('grain');
  await page.locator('#save').click();
  const cargoSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
@@ -225,6 +228,62 @@ try{
  });
  assert.match(cargoLetter.body,/timber.*paid to us/);
  assert.equal(cargoLetter.year,cargoLetter.cargoYear);assert.equal(cargoLetter.month,cargoLetter.cargoMonth);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),league=await import('/commercial-leagues.js?v=city-league-2'),s=newGame('caesar');
+  for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia']])s.relations[[a,b].sort().join(':')]=40;
+  s.world.diplomaticKnowledge.caesar={egypt:{kind:'agreement',status:'active',parties:['caesar','egypt']},numidia:{kind:'agreement',status:'active',parties:['caesar','numidia']}};
+  if(!league.proposeCommercialLeague(s,'caesar',['egypt','numidia']).ok)throw Error('Cannot prepare dues council');
+  for(let i=0;i<4;i++){s.month++;league.advanceCommercialLeagueOffers(s,()=>.5)}
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('organization');
+ await page.locator('#map-mode-details select[id^="commercial-dues-"]').selectOption('1');
+ await page.locator('#map-mode-details [data-commercial-motion][data-motion-kind="dues"]').click();
+ await page.locator('#save').click();
+ const duesSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(duesSave.world.commercialLeagueMotions.at(-1).quarterlyDues,1);
+ await page.evaluate(async()=>{
+  const politics=await import('/commercial-league-politics.js?v=city-league-1'),league=await import('/commercial-leagues.js?v=city-league-2');
+  const s=JSON.parse(localStorage.getItem('spqr-save-1')),m=s.world.commercialLeagueMotions.at(-1),c=s.world.commercialLeagues[0];
+  s.month++;if(s.month>12){s.month=1;s.year++}
+  politics.voteCommercialLeagueMotion(s,m.id,'egypt','yes');politics.voteCommercialLeagueMotion(s,m.id,'numidia','yes');
+  for(let i=0;i<3;i++){s.month++;if(s.month>12){s.month=1;s.year++}politics.advanceCommercialLeagueMotions(s)}
+  if(c.charter.quarterlyDues!==1)throw Error('Dues amendment did not pass');
+  s.factions.caesar.treasury=0;s.factions.egypt.treasury=10;s.factions.numidia.treasury=10;
+  while((s.year*12+s.month)%3!==0){s.month++;if(s.month>12){s.month=1;s.year++}}
+  c.lastTradeAt=s.year*12+s.month;league.advanceCommercialLeagues(s);
+  if(c.duesArrears.caesar!==1)throw Error('Quarterly arrears were not recorded');
+  s.factions.caesar.treasury=1;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});await page.locator('[data-tab="government"]').click();
+ assert.match(await page.locator('.rule-block').filter({hasText:'成员议事'}).last().innerText(),/本方欠缴: 1/);
+ await page.locator('[data-commercial-arrears]').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const paidSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(paidSave.world.commercialLeagues[0].duesArrears.caesar,0);
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1'),league=await import('/commercial-leagues.js?v=city-league-2');
+  const s=newGame('egypt');
+  for(const [a,b] of [['caesar','egypt'],['caesar','numidia'],['egypt','numidia'],['caesar','armenia'],['egypt','armenia'],['numidia','armenia']])s.relations[[a,b].sort().join(':')]=50;
+  s.world.diplomaticKnowledge.caesar={egypt:{kind:'agreement',status:'active',parties:['caesar','egypt']},numidia:{kind:'agreement',status:'active',parties:['caesar','numidia']}};
+  if(!league.proposeCommercialLeague(s,'caesar',['egypt','numidia'],{autoplayPlayer:true}).ok)throw Error('Cannot prepare succession league');
+  for(let i=0;i<4;i++){s.month++;league.advanceCommercialLeagueOffers(s,()=>.5,{autoplayPlayer:true})}
+  const c=s.world.commercialLeagues[0];
+  if(!league.admitCommercialLeagueMember(s,c.id,'armenia').ok||!league.leaveCommercialLeague(s,c.id,'caesar').ok||c.leader!=='egypt'||!c.actingLeader)throw Error('Founder withdrawal did not appoint a member as acting coordinator');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});await page.locator('[data-tab="government"]').click();
+ const successionCouncil=page.locator('.rule-block').filter({hasText:'临时召集者'}).last();
+ assert.match(await successionCouncil.innerText(),/临时召集者.*埃及.*等待成员过半表决确认/s);
+ const mandate=successionCouncil.locator('[data-commercial-motion][data-motion-kind="leadership"]');
+ assert.equal(await mandate.isDisabled(),false);assert.match(await mandate.innerText(),/请求正式任命/);
+ await mandate.click();await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const successionSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(successionSave.world.commercialLeagues[0].actingLeader,true);
+ assert.equal(successionSave.world.commercialLeagueMotions.at(-1).sponsor,'egypt');
  assert.deepEqual(errors,[]);
- console.log('Commercial league proposal, city membership, food and timber cargo, dated cargo letter, organization map, incoming reply and real horse order work in the browser.');
+ console.log('Commercial league proposal, city membership, cargo, map dues ballot, saved quarterly collection, campaign arrears payment, and a founder-withdrawal acting coordinator with a player mandate ballot work in the browser.');
 }finally{await browser.close()}

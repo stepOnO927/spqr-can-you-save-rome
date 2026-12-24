@@ -1,0 +1,268 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {writeFileSync} from 'node:fs';
+import historical from '../historical-territories.js?v=world-main-merge-1';
+import {contextAreas} from '../context-areas.js';
+import {REGIONS} from '../data.js?v=world-main-merge-1';
+import {measureCoverage} from '../scripts/territory-coverage.mjs';
+
+const base='http://127.0.0.1:'+(process.env.SPQR_SMOKE_PORT||5173);
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1600,height:1000},hasTouch:true});
+const errors=[],observations=[];
+page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+page.on('console',msg=>{if(msg.type()==='warning'&&msg.text().startsWith('Map data error'))console.warn(msg.text().slice(0,180))});
+const sample=measureCoverage(REGIONS,historical,contextAreas).sampleLocations;
+// Expose the camera only to the test harness. Click the visible canvas, never
+// call a game handler or synthesize a map event.
+await page.route('**/map-lab/lab.js*',async route=>{
+ const response=await route.fetch();
+ await route.fulfill({response,body:(await response.text())+'\nwindow.__atlasCamera=map;'});
+});
+async function handoff(player,occupation=false){
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.evaluate(async ({player,occupation})=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  localStorage.setItem('spqr-lang','en');
+  const state=newGame(player,{eurasia:player==='han',seed:13});
+  if(occupation){
+   const {transferTerritory}=await import('/territory.js');
+   transferTerritory(state,'italiaN','caesar');
+   const r=state.regions.find(r=>r.id==='italiaN');
+   r.loyalty=38;r.localEntities.find(t=>t.id==='ariminum').seed=1;
+   // Keep the field armies on a separate front for this controlled municipal decision.
+   // The rules suite separately checks recapture and the resulting refund.
+   for(const a of state.armies)if(a.owner==='senate')a.region='hispaniaS';
+  }
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ },{player,occupation});
+ await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>!!(window.__atlasCamera?.getLayer('context-hit')&&window.__atlasCamera.getLayer('road-hit')),undefined,{polling:200,timeout:90000});
+}
+async function hit(id,touch=false){
+ await page.evaluate(center=>window.__atlasCamera.stop().jumpTo({center,zoom:6.6})&&true,sample[id]);
+ const point=await page.waitForFunction(id=>{
+  const m=window.__atlasCamera,canvas=m.getCanvas(),box=canvas.getBoundingClientRect();
+  const layers=['context-hit','control','road-hit'];
+  for(let radius=0;radius<=210;radius+=15){
+   for(let i=0;i<(radius?16:1);i++){
+    const p=[box.width/2+radius*Math.cos(i*Math.PI/8),box.height/2+radius*Math.sin(i*Math.PI/8)];
+    const x=p[0]+box.left,y=p[1]+box.top;
+    if(document.elementFromPoint(x,y)!==canvas)continue;
+    const hits=m.queryRenderedFeatures(p,{layers});
+    if(hits.length&&hits.every(f=>f.layer.id!=='road-hit'&&f.properties.id===id))return {x,y};
+   }
+  }
+ },id,{timeout:25000});
+ const {x,y}=await point.jsonValue();
+ if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+}
+async function verify(id,expected,guide=false,touch=false){
+ for(const target of expected){
+  await hit(id,touch);
+  if(expected.length>1){
+   const options=page.locator('#lab-orders [data-theater-choice]');
+   await options.first().waitFor({timeout:6000});
+   assert.deepEqual((await options.evaluateAll(nodes=>nodes.map(n=>n.dataset.theaterChoice))).sort(),[...expected].sort(),id);
+   await page.locator('[data-theater-choice="'+target+'"]').click();
+  }
+  const facts=page.locator('[data-region-facts="'+target+'"]');
+  await facts.waitFor({state:'attached',timeout:6000});
+  const title=await page.locator('#selection-title').textContent();
+  assert.equal(title,REGIONS.find(r=>r.id===target).name[0],target);
+  if(guide)assert.match(await facts.textContent(),/dashed guide/);
+  observations.push({id,target,title,touch});
+  console.log('Opened '+target+' from '+id);
+ }
+}
+try{
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.locator('.setup-advanced summary').click();
+ await page.locator('#scenario-choice').selectOption('eurasia');
+ assert.ok(await page.locator('#campaign-mandate').isDisabled());
+ await page.locator('#campaign-guide').uncheck();
+ await page.locator('.setup-advanced summary').click();
+ await page.locator('#start-campaign').click();
+ await page.locator('#open-atlas').click();
+ await page.waitForURL('**/map-lab/');
+ // Saving only needs the campaign handlers. The polygon checks below wait
+ // separately for the map style, roads and selectable layers to finish.
+ await page.waitForFunction(()=>!!window.__atlasCamera,undefined,{polling:200,timeout:60000});
+ await page.locator('.outlying-theater[data-theater="puli"]').waitFor({state:'attached'});
+ await page.locator('#save').click();
+ const proof=await page.evaluate(()=>{
+  const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+  return [s.player,s.eurasia,s.regions.length,!!s.factions.han,!!s.hanWorld,s.armies.some(a=>a.id==='puliGuard')];
+ });
+ assert.deepEqual(proof,['caesar',true,38,true,false,true]);
+ console.log('Started Southern Route from campaign setup and saved the same 38 theaters from the atlas.');
+ await handoff('caesar');
+ async function clickOutside(center){
+  await page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
+  const point=await page.waitForFunction(center=>{
+   const m=window.__atlasCamera,c=m.getCanvas(),p=m.project(center),box=c.getBoundingClientRect();
+   const x=p.x+box.left,y=p.y+box.top;
+   return document.elementFromPoint(x,y)===c&&{x,y};
+  },center);
+  const {x,y}=await point.jsonValue();
+  await page.mouse.click(x,y);
+ }
+ // Scenario suggestions use public setup choices. They must not unlock
+ // the inactive area or offer a march to it.
+ for(const [point,en,zh,han] of [
+  [[75.2,37.8],/Puli.*Southern Route/,/蒲犁.*欧亚南道/,false],
+  [[108.95,34.27],/Guanzhong.*Southern Route/,/关中.*欧亚南道/,true]
+ ]){
+  await clickOutside(point);
+  const detail=page.locator('#selection-detail');
+  await detail.filter({hasText:en}).waitFor();
+  assert.equal((await detail.innerText()).includes('playing as Han'),han);
+  assert.equal(await page.locator('[data-march-from],[data-march-target],[data-region-facts]').count(),0);
+  await page.locator('#language').click();
+  assert.match(await detail.innerText(),zh);
+  assert.equal((await detail.innerText()).includes('选择西汉'),han);
+  await page.locator('#language').click();
+ }
+ console.log('Inactive Puli and Guanzhong guides explain different scenario choices in both languages.');
+ // Click physical land outside the political outlines. A view shortcut
+ // must move the camera and open a real theater without issuing an order.
+ await clickOutside([74,40]);
+ const view=page.locator('[data-view-theater]').first();
+ await view.waitFor({state:'visible'});
+ assert.match(await page.locator('#selection-detail').innerText(),/Central Asia.*no selectable theater/);
+ assert.equal(await page.locator('[data-march-from]').count(),0);
+ await page.locator('#language').click();
+ assert.match(await page.locator('#selection-detail').innerText(),/中亚.*可操作战区/);
+ await page.locator('#language').click();
+ const near=await view.getAttribute('data-view-theater');
+ await view.click();
+ await page.locator('[data-region-facts="'+near+'"]').waitFor({state:'attached'});
+ console.log('Unmodeled Central Asian land showed both languages and opened '+near+' for inspection only.');
+ await verify('illyricum',['illyricum'],true);
+ await page.screenshot({path:'theater-illyricum.png'});
+ assert.deepEqual(await page.evaluate(async()=> (await window.__atlasCamera.getSource('contextAreas').getData()).features.map(f=>f.properties.id)),['illyricum']);
+ for(const {properties:p} of historical.features)if(p.regions.length)await verify(p.id,p.regions);
+ // A resolved trip has zero months left on its final leg. Advance past
+ // delivery before loading so the date proves the save was accepted.
+ await hit('italy');
+ await page.locator('[data-theater-choice="italiaN"]').click();
+ await page.locator('#control-scout').click();
+ const confirmation=page.locator('#control-scout-feedback');
+ assert.match(await confirmation.innerText(),/5 treasury and about 4 months/);
+ await confirmation.getByRole('button',{name:'CONFIRM',exact:true}).click();
+ await page.locator('#control-scout:disabled').waitFor({state:'attached'});
+ const readTraveler=async()=>{
+  await page.locator('#save-slot').selectOption('1');
+  await page.locator('#save').click();
+  return page.evaluate(()=>{
+   const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+   return {month:s.month,trip:s.controlScouts?.[0]};
+  });
+ };
+ const sent=await readTraveler();
+ assert.equal(sent.trip.region,'italiaN');
+ assert.equal(sent.trip.remaining,4);
+ for(let i=0;i<sent.trip.remaining;i++)await page.locator('#advance').click();
+ const arrived=await readTraveler();
+ assert.equal(arrived.trip.phase,'returned');
+ assert.equal(arrived.trip.legRemaining,0);
+ assert.equal(arrived.month,5);
+ await page.locator('#advance').click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')).month),6);
+ await page.locator('#save-slot').selectOption('1');
+ await page.locator('#load').click();
+ assert.deepEqual(await readTraveler(),arrived);
+ console.log('The atlas reloaded a returned traveler at month five with zero leg time.');
+ await handoff('han');
+ const centerAt=async center=>page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
+ await centerAt([94.66,40.14]);
+ await page.locator('.army[data-army="hanHexiGarrison"]').click();
+ await centerAt([89.5,40.5]);
+ const crossing=page.locator('[data-march-target="shanshanOasis"]');
+ assert.match(await crossing.innerText(),/Access required.*Frontier/);
+ await crossing.click();
+ assert.match(await page.locator('.preview-detail').innerText(),/8 food.*6 treasury.*Negotiate/);
+ assert.equal(await page.locator('#lab-orders [data-march-from]').inputValue(),'shanshanOasis');
+ assert.ok(await page.getByRole('button',{name:'CONFIRM ORDER',exact:true}).isDisabled());
+ assert.ok(await page.locator('[data-order="unauthorized_entry"]').isEnabled());
+ await page.locator('#language').click();
+ assert.match(await crossing.innerText(),/需通行权.*边疆/);
+ await page.locator('#language').click();
+ console.log('Closed Shanshan frontier quoted food and treasury and blocked ordinary orders in the atlas.');
+ for(const {properties:p} of contextAreas.features)if(p.id!=='illyricum')await verify(p.id,[p.id],true);
+ assert.deepEqual(new Set(observations.map(r=>r.target)),new Set(REGIONS.map(r=>r.id)));
+ await page.setViewportSize({width:412,height:880});
+ await page.waitForFunction(()=>window.__atlasCamera.getCanvas().getBoundingClientRect().width<=412);
+ await verify('hanGuanzhong',['hanGuanzhong'],true,true);
+ await page.locator('#language').click();
+ await page.waitForFunction(()=>document.querySelector('[data-region-facts="hanGuanzhong"]')?.textContent.includes('虚线'));
+ await page.screenshot({path:'theater-mobile.png'});
+ await page.locator('#atlas-production').tap();
+ const dialog=page.locator('dialog.lv-dialog');
+ assert.equal(await dialog.locator('[data-district]').inputValue(),'hanGuanzhong');
+ assert.match(await dialog.innerText(),/工人上限/);
+ assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+2));
+ await dialog.locator('[data-lv=close]').tap();
+ await page.setViewportSize({width:1600,height:1000});
+ await handoff('caesar',true);
+ const italy=historical.features.find(f=>f.properties.regions.includes('italiaN'));
+ assert.ok(italy);
+ await hit(italy.properties.id);
+ if(italy.properties.regions.length>1)await page.locator('[data-theater-choice="italiaN"]').click();
+ await page.locator('#atlas-production').click();
+ assert.equal(await dialog.locator('[data-district]').inputValue(),'italiaN');
+ assert.match(await dialog.innerText(),/400 workers/);
+ await dialog.locator('[data-lv="relief:ariminum"]').click();
+ assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Negotiating/);
+ await dialog.locator('[data-lv=work]').click();
+ await dialog.locator('[data-lv=works]').click();
+ assert.ok(await dialog.locator('[data-lv="build:0"]').isDisabled());
+ await dialog.locator('[data-lv=close]').click();
+ await page.locator('#save').click();
+ const snapshot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const before=await snapshot(),town=s=>s.regions.find(r=>r.id==='italiaN').localEntities.find(t=>t.id==='ariminum');
+ assert.equal(town(before).relief.status,'pending');
+ assert.equal(before.living.jobs[0].id,'italiaN');
+ const verifyMonth=(a,b)=>{
+  assert.equal(b.year*12+b.month,a.year*12+a.month+1);
+  const delta=['treasury','food','manpower'].map(key=>Math.round(b.factions[b.player][key]-a.factions[a.player][key]));
+  assert.deepEqual(b.living.change,delta);
+ };
+ await page.locator('#advance').click();
+ await page.locator('#save').click();
+ const inAtlas=await snapshot();
+ verifyMonth(before,inAtlas);
+ assert.equal(town(inAtlas).relief.status,'pending');
+ await page.locator('#return-campaign').click();
+ await page.locator('.lv-card .lv-change').waitFor({state:'visible'});
+ await page.locator('.lv-card [data-lv=field]').click();
+ await dialog.locator('[data-district]').selectOption('italiaN');
+ assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Negotiating/);
+ await dialog.locator('[data-lv=close]').click();
+ await page.locator('#step').click();
+ await page.locator('#new').click();
+ await page.locator('[data-slot=save]').click();
+ const after=await snapshot();
+ verifyMonth(inAtlas,after);
+ assert.equal(town(after).relief.status,'active');
+ assert.equal(town(after).controller,'senate');
+ assert.equal(after.living.jobs.length,0);
+ assert.equal(after.living.stock[24],before.living.jobs[0].qty);
+ await page.reload();await page.locator('.resume-game').click();
+ await page.locator('.lv-card [data-lv=field]').click();
+ await dialog.locator('[data-district]').selectOption('italiaN');
+ assert.match(await dialog.innerText(),/600 workers/);
+ assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Truce/);
+ await page.screenshot({path:'theater-relief.png'});
+ console.log('District economy passed. Han touch, Italian map relief, crew dispatch, one monthly ledger in each view and saved municipal truce.');
+ assert.deepEqual(errors,[]);
+ console.log('All '+REGIONS.length+' territory panels opened through map polygons, including a touch selection and Chinese guide.');
+}catch(error){
+ await page.screenshot({path:'theater-failure.png'}).catch(()=>{});
+ throw error;
+}finally{
+ writeFileSync('theater-interaction.json',JSON.stringify({observations,errors},null,2));
+ await browser.close();
+}

@@ -1,4 +1,5 @@
 import {REGIONS,ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {isCouncilInvite,councilEnvelope,inviteToCouncil,resolveCouncilVisit,closeCouncilVisit} from './local-court-visits.js';
 import {COMMODITIES} from './market-goods.js?v=world-main-merge-1';
 import {sendAgreementProposal,adoptReturnedAgreement} from './agreement-negotiations.js?v=world-main-merge-1';
 import {knownRelation,knownAlliance,knownTreatyDocuments,recordedAgreement} from './treaty-observation.js?v=treaty-observation-1';
@@ -21,9 +22,17 @@ import {initializeCursus} from './cursus-honorum.js?v=world-main-merge-1';
 import {earnedEpithets,legendName} from './legend.js?v=world-main-merge-1';
 import {answerCoalitionAidRequest,COALITION_AID} from './coalition-assistance.js?v=world-main-merge-1';
 import {peaceTermsText,peaceTitleTermsText,peaceWarIsCurrent} from './peace-terms.js?v=world-main-merge-1';
+import {transferTerritory} from './territory.js';
+import {answerLocalLeagueOffer,localLeagueEntity} from './local-leagues.js';
+import {answerLocalLeagueAdmission,voteLocalLeagueMotion} from './local-league-governance.js';
+import {closeKin} from './social-kinship.js';
+import {personTravelRoute} from './person-travel-route.js';
+import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
+import {recordBrokenVisit,reconcileVisit} from './social-obligations.js';
+import {officeCandidates,officeOf,appointOffice,localGovernor} from './office-system.js?v=world-main-merge-1';
+import {dynasticSocialOccasion,weddingStillValid,funeralStillValid,militaryCeremonyAvailable,gatheringActivityResult,festivalInvitation,holdFestival} from './dynastic-social-occasions.js';
 import {banquetInvitation,composeLetter,composeReply} from './living-letters.js?v=living-letters-1';
 import {previewPersonTravel,startPersonTravel} from './personal-diplomacy.js?v=world-main-merge-1';
-import {officeCandidates,officeOf,appointOffice} from './office-system.js?v=world-main-merge-1';
 
 const monthIndex = (year, month) => year * 12 + month;
 const pair = (a, b) => [a, b].sort().join(':');
@@ -100,16 +109,17 @@ export function gatheringPlan(s,m){
   const venue=foreign?m.context.region:host.location;
   if(!s.regions.some(r=>r.id===venue))return null;
   const date=foreign?m.context.date:m.context.eventDate??monthIndex(s.year,s.month)+courierMonths(s,guest.location,venue);
-  const interactive=!foreign&&Number.isFinite(m.context.eventDate);
-  const travelFor=p=>p.location===venue?{ok:true,months:0,cost:0}:previewPersonTravel(s,p.id,venue);
+  const council=isCouncilInvite(m),interactive=council||!foreign&&Number.isFinite(m.context.eventDate);
+  const travelFor=p=>p.location===venue?{ok:!council||presentAtGathering(s,p,venue),months:0,cost:0}:previewPersonTravel(s,p.id,venue,{purpose:council?'diplomatic':'civilian'});
   const travel=travelFor(guest),available=date-monthIndex(s.year,s.month)-1;
   const identified=p=>{const id=p?.id,entry=CHARACTER_CATALOG[id],saved=s.world?.dynasties?.catalog?.[id];return typeof id==='string'&&Array.isArray(entry?.name)&&entry.name.length>=2&&entry.name.every(x=>typeof x==='string'&&x.trim())&&(!id.startsWith('fictional:')||(saved?.fictional&&Array.isArray(saved.name)&&JSON.stringify(saved.name)===JSON.stringify(entry.name)))};
   const oldEnough=p=>{if(p.id.startsWith('fictional:')){const birth=s.world.dynasties?.catalog?.[p.id]?.birth;return Number.isFinite(p.birthYear)&&Array.isArray(birth)&&birth.length===2&&birth.every(Number.isFinite)&&s.year-Math.max(...birth)-1>=16}const age=ageRange(p.id,s.year);return age?age[0]>=16:true};
   const candidates=Object.values(s.world.characters).filter(p=>p.id!==guest.id&&p.id!==m.senderId&&identified(p)&&oldEnough(p)&&presentAtGathering(s,p,guest.location)&&(!interactive||(travelFor(p).ok&&travelFor(p).months<=available))&&
     !(s.mail?.events||[]).some(e=>e.status==='scheduled'&&e.date===date&&e.participantId===p.id)).map(p=>p.id);
-  const canAttend=!interactive||(travel.ok&&travel.months<=available);
+  const canAttend=!interactive||(travel.ok&&travel.months<=available&&(!council||presentAtGathering(s,guest,guest.location)));
   if(interactive&&(available<0||(!canAttend&&!candidates.length)))return null;
-  return {date,venue,candidates,canAttend,travel:interactive&&canAttend?{months:travel.months,cost:travel.cost}:null};
+  const delegateTrips=council?Object.fromEntries(candidates.map(id=>{const {cost,months}=travelFor(s.world.characters[id]);return [id,{cost,months}]})):null;
+  return {date,venue,candidates,canAttend,...(council?{delegateTrips}:{}),travel:interactive&&canAttend?{months:travel.months,cost:travel.cost}:null};
 }
 
 export function sendLetter(s, spec) {
@@ -119,8 +129,9 @@ export function sendLetter(s, spec) {
   // must not disclose that court's subsequent hidden disappearance.
   // A dispatched institutional letter can outlive its sending court; arrival
   // must not disclose a later, undiscovered disappearance.
-  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','border_protest','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
-  if ((!s.factions?.[senderFaction]&&!formerInstitutionalSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
+  const formerInstitutionalSender=['aid_result','coalition_offer','coalition_result','commercial_league_offer','commercial_league_result','commercial_league_admission','commercial_league_admission_result','commercial_league_motion','commercial_league_motion_result','cultural_league_offer','cultural_league_result','cultural_league_admission','cultural_league_admission_result','cultural_league_motion','cultural_league_motion_result','coalition_defense_call','coalition_aid_result','agreement_offer','agreement_confirmation','agreement_result','border_explanation_result','border_policy_notice','border_protest','territorial_claim_notice','territorial_claim_protest','territorial_claim_result','asylum_result','family_marriage_result','family_accord_result','agent_release_request','official_inquiry','peace','inquiry_result','personal_audience_result','treaty_notice'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&!!FACTIONS[senderFaction];
+  const localLeagueSender=['local_league_invitation','local_league_admission','local_league_motion'].includes(spec.context?.kind)&&!senderId&&senderInstitution===senderFaction&&localLeagueEntity(s,senderFaction)?.controller===senderFaction;
+  if (((!s.factions?.[senderFaction]&&!formerInstitutionalSender&&!localLeagueSender) || (!s.factions?.[recipient]&&!(spec.recipientKnown&&FACTIONS[recipient])))&&!councilEnvelope(s,spec) || (senderFaction === recipient && category === 'diplomatic')) return {ok:false, reason:'faction'};
   if (senderId && (!s.world?.characters?.[senderId]||!s.world.characters[senderId].alive||s.world.characters[senderId].faction!==senderFaction)) return {ok:false, reason:'sender'};
   if (!senderId && senderInstitution !== senderFaction) return {ok:false, reason:'sender'};
   if(spec.context?.kind==='war'&&!atWar(s,senderFaction,recipient))return {ok:false,reason:'war'};
@@ -149,6 +160,69 @@ export function sendLetter(s, spec) {
   };
   mail.messages.push(letter);
   return {ok:true, letter};
+}
+
+// A peace between two courts cannot extinguish a third court's title. The
+// claimant learns of the change only when this dated courier actually arrives.
+export function syncTerritorialClaimLetters(s){
+ for(const claim of s.world?.territorialClaimNotices||[]){
+  if(claim.noticeMailId!==null||claim.status!=='pending')continue;
+  const place=s.regions.find(r=>r.id===claim.region),controller=factionName(claim.to);
+  const result=sendLetter(s,{senderInstitution:claim.from,senderFaction:claim.from,recipient:claim.claimant,category:'diplomatic',priority:'important',source:home(s,claim.from),destination:home(s,claim.claimant),subject:['Peace transferred disputed control','议和移交争议地区控制权'],body:[`A peace dated ${campaignDate(claim.issued.month,claim.issued.year,'en')} transferred control of ${place?.name?.[0]||claim.region} to ${controller[0]}. Your legal claim was not signed away. This notice may arrive after later changes.`,`一项日期为${campaignDate(claim.issued.month,claim.issued.year,'zh')}的议和协议将${place?.name?.[1]||claim.region}控制权交予${controller[1]}。本方未签署放弃法理主张；信件送达时局势可能已有变化。`],options:['claim_protest','claim_reserve'],context:{kind:'territorial_claim_notice',claimId:claim.id,region:claim.region}});
+  claim.noticeMailId=result.ok?result.letter.id:'unavailable';
+ }
+}
+export function syncLocalLeagueLetters(s){
+ for(const offer of s.world?.localLeagueOffers||[]){
+  if(offer.status!=='awaiting_decision'||offer.humanRecipient!==s.player||offer.mailId)continue;
+  const founder=localLeagueEntity(s,offer.founder),recipient=localLeagueEntity(s,s.player);
+  if(!founder||!recipient)continue;
+  const result=sendLetter(s,{senderInstitution:offer.founder,senderFaction:offer.founder,recipient:s.player,category:'diplomatic',priority:'important',source:founder.theater,destination:recipient.theater,subject:['Invitation to a regional league','区域地方同盟邀请'],body:[`${founder.name[0]} invites your city and ${offer.memberNames[offer.parties.find(id=>id!==offer.founder&&id!==s.player)]?.[0]} to a three-court regional defense league. Each invited member contributes 2 treasury only if both accept and their replies arrive; the founder has already committed 3. Sovereignty and armies remain separate. Members pay up to 1 treasury per quarter and may send limited, lawful food and militia aid to a besieged member. Your reply takes two months and may be lost.`,` ${founder.name[1]}邀请本城与${offer.memberNames[offer.parties.find(id=>id!==offer.founder&&id!==s.player)]?.[1]}组成三方区域防卫同盟。两名受邀方都接受且回信送达后，各出2国库；发起方已出3国库。各方主权与军队独立。成员每季最多缴1国库，可在合法通路上向被围成员提供有限粮食与民兵支援。本方回信需两个月，也可能遗失。`],options:['accept_local_league','refuse'],context:{kind:'local_league_invitation',offerId:offer.id}});
+  if(result.ok){offer.mailId=result.letter.id;result.letter.senderName=[...founder.name];result.letter.created={...offer.sent};result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received'}
+ }
+}
+export function syncLocalLeagueAdmissionLetters(s){
+ for(const item of s.world?.localLeagueAdmissions||[]){
+  if(item.status!=='pending'||item.phase!=='awaiting_decision'||item.humanRecipient!==s.player||item.mailId)continue;
+  const c=s.world.localLeagues.find(league=>league.id===item.leagueId),sender=localLeagueEntity(s,item.leader),recipient=localLeagueEntity(s,s.player);
+  if(!c||!sender||!recipient)continue;
+  const result=sendLetter(s,{senderInstitution:item.leader,senderFaction:item.leader,recipient:s.player,category:'diplomatic',priority:'important',source:sender.theater,destination:recipient.theater,subject:['Regional league membership invitation','区域地方同盟入盟邀请'],body:[`${sender.name[0]} invites your court to join ${c.name[0]} after a vote by its members. Your city retains its sovereignty and army. If your acceptance reaches the league while its charter remains active, you contribute 2 treasury and up to 1 per quarter. The reply takes two months and can be lost.`,`经成员表决，${sender.name[1]}邀请本城加入${c.name[1]}。本城仍保有主权和军队。若同意书在章程有效期内送达，本城缴纳2国库，此后每季最多缴1国库。回信需两个月，途中也可能遗失。`],options:['accept_local_league_admission','refuse'],context:{kind:'local_league_admission',invitationId:item.id}});
+  if(result.ok){item.mailId=result.letter.id;result.letter.senderName=[...sender.name];result.letter.created={...item.sent};result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received'}
+ }
+}
+export function syncLocalLeagueMotionLetters(s){
+ for(const motion of s.world?.localLeagueMotions||[]){
+  if(motion.status!=='voting'||!motion.electorate.includes(s.player)||motion.votes[s.player]||motion.mailId||s.year*12+s.month<motion.noticeAt)continue;
+  const sender=localLeagueEntity(s,motion.sponsor),recipient=localLeagueEntity(s,s.player),target=localLeagueEntity(s,motion.target);
+  if(!sender||!recipient||!target||sender.id===s.player)continue;
+  const labels={admission:['admit','接纳'],expulsion:['expel','逐出'],leadership:['elect as leader','选为盟主'],dissolution:['dissolve the league','解散同盟'],dues:['set quarterly dues to','将每季会费调整为'],renewal:['renew the charter for three years','将盟约续期三年']},label=labels[motion.kind],subject=motion.kind==='dues'?[`${motion.dues} treasury`,`${motion.dues}国库`]:['dissolution','renewal'].includes(motion.kind)?['','']:target.name;
+  const result=sendLetter(s,{senderInstitution:sender.id,senderFaction:sender.id,recipient:s.player,category:'diplomatic',priority:'important',source:sender.theater,destination:recipient.theater,subject:['Regional league ballot','地方同盟成员表决'],body:[`${sender.name[0]} proposes to ${label[0]} ${subject[0]}. The recorded electorate has ${motion.electorate.length} courts. You can vote until the ballot closes; sovereignty and armies remain separate.`,` ${sender.name[1]}提议${label[1]}${subject[1]}。本次表决有${motion.electorate.length}个成员政权。请于截止前投票；各方仍保有主权与军队。`],options:['yes','no','abstain'],context:{kind:'local_league_motion',motionId:motion.id}});
+  if(result.ok){motion.mailId=result.letter.id;result.letter.senderName=[...sender.name];result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received'}
+ }
+}
+function respondTerritorialClaim(s,claim,choice){
+ if(!claim||claim.status!=='notified'||!['claim_protest','claim_reserve'].includes(choice))return {ok:false,reason:'changed_state'};
+ claim.response={choice,year:s.year,month:s.month};
+ if(choice==='claim_reserve'){claim.status='reserved';return {ok:true}}
+ const place=s.regions.find(r=>r.id===claim.region),name=place?.name||[claim.region,claim.region];
+ const result=sendLetter(s,{senderInstitution:claim.claimant,senderFaction:claim.claimant,recipient:claim.to,category:'diplomatic',priority:'important',source:home(s,claim.claimant),destination:home(s,claim.to),subject:['Formal territorial protest','领土法理正式抗议'],body:[`We retain legal title to ${name[0]} and protest your court's control under a peace to which we were not a party. Restore control or state your refusal. This is our dated claim, not proof of current control.`,`本方仍主张${name[1]}的法理归属，反对贵方依据本方未参与的议和协议控制该地。请返还控制权或明确拒绝。此为有日期的主张，并不证明当前控制状况。`],options:['claim_restore','claim_reject'],context:{kind:'territorial_claim_protest',claimId:claim.id,region:claim.region}});
+ claim.status=result.ok?'protested':'protest_failed';claim.protestMailId=result.ok?result.letter.id:null;
+ return result.ok?{ok:true}:{ok:false,reason:result.reason};
+}
+function answerTerritorialProtest(s,claim,choice){
+ if(!claim||claim.status!=='protested'||!['claim_restore','claim_reject'].includes(choice))return {ok:false,reason:'changed_state'};
+ const place=s.regions.find(r=>r.id===claim.region);
+ if(choice==='claim_restore'&&(place?.owner!==claim.to||place.legalSovereign!==claim.claimant||atWar(s,claim.to,claim.claimant)))return {ok:false,reason:'changed_state'};
+ if(choice==='claim_restore'){
+  const result=transferTerritory(s,claim.region,claim.claimant,'restoration');if(!result.ok)return result;
+  (s.world.territorialControlSettlements||=[]).push({claimId:claim.id,asset:{kind:'theater',id:claim.region},from:claim.to,to:claim.claimant,kind:'claim_restoration',year:s.year,month:s.month});
+  for(const army of s.armies||[])if(army.siege?.region===claim.region&&!atWar(s,army.owner,claim.claimant)){army.siege=null;army.order=null}
+ }
+ claim.status=choice==='claim_restore'?'restored':'rejected';claim.decision={choice,year:s.year,month:s.month};
+ const name=place?.name||[claim.region,claim.region],restored=choice==='claim_restore';
+ const result=sendLetter(s,{senderInstitution:claim.to,senderFaction:claim.to,recipient:claim.claimant,category:'diplomatic',priority:'important',source:home(s,claim.to),destination:home(s,claim.claimant),subject:restored?['Disputed control restored','争议地区控制权返还']:['Territorial protest rejected','领土抗议遭拒'],body:restored?[`Our court restored control of ${name[0]} on ${campaignDate(s.month,s.year,'en')}. Your earlier claim remains the legal title.`,`本朝于${campaignDate(s.month,s.year,'zh')}返还${name[1]}控制权；贵方原有法理主张保持有效。`]:[`Our court refuses to restore control of ${name[0]}. This does not extinguish your legal claim.`,`本朝拒绝返还${name[1]}控制权；此决定不消灭贵方法理主张。`],options:[],context:{kind:'territorial_claim_result',claimId:claim.id,decision:choice}});
+ claim.resultMailId=result.ok?result.letter.id:null;
+ return {ok:true};
 }
 
 // A border declaration takes effect at its own court immediately. The dated
@@ -216,7 +290,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     return {ok:true,open:choice==='war_council'?'military':choice==='review_budget'?'government':m.context?.region};
   }
   let ok = true,selectedRepresentative=null;
-  if (m.context?.kind === 'wheels_finance') {
+  if(m.context?.kind==='council_visit_scene'){
+    const event=s.mail.events.find(e=>e.id===m.context.eventId&&e.sceneId===m.id);
+    if(!closeCouncilVisit(s,event,choice,sendLetter))return {ok:false,reason:'unavailable'};
+  }else if (m.context?.kind === 'wheels_finance') {
     const chain=s.historyWheels?.chains?.find(c=>c.id===m.context.chainId&&c.status==='active');
     if(!chain)return {ok:false,reason:'changed_state'};
     const beforeTax=s.factions[s.player].tax;
@@ -289,6 +366,25 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     ok = voteCoalitionMotion(s,m.context.motionId,s.player,choice).ok === true;
   } else if (m.context?.kind === 'coalition_aid_request') {
     ok = answerCoalitionAidRequest(s,m.context.requestId,choice).ok === true;
+  } else if (m.context?.kind === 'territorial_claim_notice') {
+    const claim=(s.world?.territorialClaimNotices||[]).find(x=>x.id===m.context.claimId&&x.claimant===s.player&&x.noticeMailId===m.id);
+    const answer=respondTerritorialClaim(s,claim,choice);if(!answer.ok)return answer;
+  } else if (m.context?.kind === 'territorial_claim_protest') {
+    const claim=(s.world?.territorialClaimNotices||[]).find(x=>x.id===m.context.claimId&&x.to===s.player&&x.protestMailId===m.id);
+    const answer=answerTerritorialProtest(s,claim,choice);if(!answer.ok)return answer;
+  } else if (m.context?.kind === 'local_league_invitation') {
+    const offer=s.world?.localLeagueOffers?.find(x=>x.id===m.context.offerId&&x.mailId===m.id);
+    const answer=answerLocalLeagueOffer(s,offer?.id,choice);if(!answer.ok)return answer;
+  } else if (m.context?.kind === 'local_league_admission') {
+    const item=s.world?.localLeagueAdmissions?.find(x=>x.id===m.context.invitationId&&x.mailId===m.id);
+    const answer=answerLocalLeagueAdmission(s,item?.id,choice);if(!answer.ok)return answer;
+  } else if (m.context?.kind === 'local_league_motion') {
+    const motion=s.world?.localLeagueMotions?.find(x=>x.id===m.context.motionId&&x.mailId===m.id);
+    const answer=voteLocalLeagueMotion(s,motion?.id,s.player,choice);if(!answer.ok)return answer;
+  } else if (m.context?.kind === 'three_court_restitution') {
+    const c=(s.world?.restitutionConferences||[]).find(x=>x.id===m.context.conferenceId&&x.status==='pending'&&x.responses?.[s.player]?.mailId===m.id);
+    if(!c)return {ok:false,reason:'unavailable'};
+    ok=actions.answerRestitution?.(s,c.id,s.player,choice).ok===true;
   } else if (m.context?.kind === 'peace') {
     const request=(s.inquiries||[]).find(x=>x.mailId===m.id&&x.actor===m.senderFaction&&x.target===s.player&&x.subject==='peace'&&x.status==='awaiting_decision'&&peaceWarIsCurrent(s,x));
     if(!request)return {ok:false,reason:'unavailable'};
@@ -470,6 +566,10 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       if(!participant)return {ok:false,reason:'representative'};
       const date=plan.date;
       if((s.mail.events||[]).some(e=>e.status==='scheduled'&&e.date===date&&e.participantId===participant.id))return {ok:false,reason:'commitment'};
+      if(isCouncilInvite(m)&&participant.location!==plan.venue){
+        const trip=startPersonTravel(s,participant.id,plan.venue,{purpose:'diplomatic'});
+        if(!trip.ok)return {ok:false,reason:'travel'};
+      }
       if(!foreign&&m.context.venueId&&participant.location!==host.location){
         const journey=previewPersonTravel(s,participant.id,host.location);
         if(!journey.ok||journey.months>date-monthIndex(s.year,s.month)-1)return {ok:false,reason:'travel'};
@@ -477,9 +577,14 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       }
       selectedRepresentative=choice==='representative'?{id:participant.id,name:[...CHARACTER_CATALOG[participant.id].name]}:null;
       if(foreign||!m.context.venueId){
-      s.mail.events.push({id:'invitation:'+m.id,letterId:m.id,hostId:m.senderId,guestId:m.context.leader,
+      s.mail.events.push({id:'invitation:'+m.id,letterId:m.id,hostId:isCouncilInvite(m)?m.context.rulerId:m.senderId,guestId:m.context.leader,
+        ...(isCouncilInvite(m)?{visitingFaction:s.player}:{}),
         participantId:participant.id,hostFaction:m.senderFaction,representative:choice === 'representative',representativeName:selectedRepresentative?.name||null,privateMeeting:choice==='private_meeting',date,status:'scheduled',venue:plan.venue,
-        courtGuests:foreign&&Array.isArray(m.context.courtGuests)?m.context.courtGuests.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name]})):[],attendedCourtGuests:[]});
+        gatheringKind:foreign?m.context.gatheringKind||null:null,appointeeId:foreign&&m.context.gatheringKind==='official_appointment'?m.context.appointeeId||null:null,
+        ...(foreign&&m.context.gatheringKind==='religious_festival'&&choice!=='private_meeting'?{festival:{...m.context.festival}}:{}),
+        coupleIds:foreign&&m.context.gatheringKind==='wedding'?[...(m.context.coupleIds||[])]:null,
+        honoreeId:foreign&&m.context.gatheringKind==='funeral'?m.context.honoreeId||null:null,
+        courtGuests:foreign&&Array.isArray(m.context.courtGuests)?m.context.courtGuests.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name]})):[],attendedCourtGuests:[],introducedFamilyGuests:[]});
       }else{
       const event=s.mail.events.find(e=>e.id==='invitation:'+m.id);
       const scheduled={id:'invitation:'+m.id,letterId:m.id,threadId:m.threadId,hostId:m.senderId,guestId:m.context.leader,
@@ -537,7 +642,7 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     resolved:!delayed});
   if(m.context?.kind==='personal_age'&&choice==='ask_why')replyNotice(s,m,['Why I asked','为何相问'],['I wished to know you better, and meant no offense.','只盼多了解阁下，并无冒犯之意。']);
   if(m.context?.kind==='personal_flavor'&&choice==='grant_favor')replyNotice(s,m,['A note of thanks','致谢短笺'],['I am grateful for the court’s assistance.','承蒙朝廷资助，谨致谢意。']);
-  if(!['ignore','acknowledge','seek_allies'].includes(choice)&&!['coalition_offer','commercial_league_offer','cultural_league_offer','cultural_league_admission','cultural_league_motion','agreement_offer','agreement_result','agent_release_request','official_inquiry'].includes(m.context?.kind)){
+  if(!['ignore','acknowledge','seek_allies'].includes(choice)&&!['coalition_offer','commercial_league_offer','cultural_league_offer','cultural_league_admission','cultural_league_motion','agreement_offer','agreement_result','agent_release_request','official_inquiry','three_court_restitution','territorial_claim_notice','territorial_claim_protest','local_league_invitation','local_league_admission','local_league_motion'].includes(m.context?.kind)){
     const leader=senderFor(s,s.player),to=m.senderFaction;
     const phrase={accept:['We accept the proposed accord.','本朝接受所议协定。'],join_war:['We have agreed to enter the war.','本朝同意加入战争。'],send_war_aid:['We have dispatched treasury and food in support.','本朝已派出国库和粮食援助。'],refuse:['We decline the request.','本朝谢绝此项请求。'],reject:['We decline the proposed accord.','本朝谢绝所议协定。'],negotiate:['We request further negotiations.','本朝请求继续商议。'],condemn:['We condemn this declaration.','本朝谴责此项宣战。'],apologize:['We regret the strain between our courts.','两国关系紧张，本朝深表遗憾。'],defend:['Our court maintains its position.','本朝坚持原有立场。'],welcome:['We welcome this correspondence.','本朝欣然收到来函。'],send_aid:['We have committed five treasury units in support.','本朝决定提供五单位国库援助。'],concede:['We accept the requested settlement.','本朝同意所请和解。']}[choice]||[choice.replaceAll('_',' '),choice];
     if(to!==s.player){const sent=sendLetter(s,{senderId:leader,senderInstitution:leader?null:s.player,senderFaction:s.player,recipient:to,source:m.destination,destination:m.source,
@@ -652,7 +757,7 @@ export function syncCommercialLeagueMotionLetters(s){
  for(const m of s.world?.commercialLeagueMotions||[]){
   if(!m.electorate.includes(s.player))continue;
   const c=s.world.commercialLeagues.find(item=>item.id===m.leagueId),label=c?.name||m.leagueId,who=name(m.target);
-  const issue={admission:[`inviting ${who[0]} to join, subject to its own consent`,`邀请${who[1]}加入，仍须对方同意`],leadership:[`appointing ${who[0]} as coordinator`,`由${who[1]}担任召集者`],expulsion:[`expelling ${who[0]}`,`将${who[1]}除名`],dissolution:['dissolving the league','解散同盟']}[m.kind];
+  const issue={admission:[`inviting ${who[0]} to join, subject to its own consent`,`邀请${who[1]}加入，仍须对方同意`],leadership:[`appointing ${who[0]} as coordinator`,`由${who[1]}担任召集者`],expulsion:[`expelling ${who[0]}`,`将${who[1]}除名`],dissolution:['dissolving the league','解散同盟'],dues:[`changing quarterly dues from ${m.previousQuarterlyDues} to ${m.quarterlyDues} treasury per member`,`将每人每季度会费从${m.previousQuarterlyDues}改为${m.quarterlyDues}国库`] }[m.kind];
   if(m.status==='voting'&&monthIndex(s.year,s.month)>=m.noticeAt&&!m.votes[s.player]&&!m.mailId){
    const threshold=m.kind==='admission'?m.electorate.length:m.kind==='leadership'?Math.floor(m.electorate.length/2)+1:Math.ceil(m.electorate.length*2/3);
    const result=sendLetter(s,{senderInstitution:m.sponsor,senderFaction:m.sponsor,recipient:s.player,category:'diplomatic',priority:'important',subject:['Commercial league council ballot','商业同盟成员表决'],body:[`${label} votes on ${issue[0]}. ${threshold} of ${m.electorate.length} members must approve. Vote before the deadline; silence counts as abstention.`,`${label}就${issue[1]}表决。${m.electorate.length}名成员中须${threshold}名赞成；截止前投票，未答复按弃权处理。`],options:['yes','no','abstain'],expires:m.closesAt-1,context:{kind:'commercial_league_motion',motionId:m.id}});
@@ -661,7 +766,7 @@ export function syncCommercialLeagueMotionLetters(s){
   if(m.status!=='voting'&&!m.resultMailId){
    const sender=m.sponsor===s.player?m.electorate.find(id=>id!==s.player&&s.factions[id]):m.sponsor;
    if(!sender)continue;
-   const yes=Object.values(m.votes).filter(v=>v==='yes').length,result=sendLetter(s,{senderInstitution:sender,senderFaction:sender,recipient:s.player,category:'diplomatic',priority:'important',subject:['Commercial league council decision','商业同盟议事结果'],body:[`${label}: the ${m.kind} motion ${m.status==='passed'?'passed':m.status==='lapsed'?'lapsed':'failed'}; ${yes} of ${m.electorate.length} approved.${m.kind==='admission'&&m.status==='passed'?' An invitation was sent; membership still depends on the recipient.':''}`,`${label}：${{admission:'增员',leadership:'改选',expulsion:'除名',dissolution:'解散'}[m.kind]}议案${m.status==='passed'?'通过':m.status==='lapsed'?'失效':'未通过'}；${m.electorate.length}名成员中${yes}名赞成。${m.kind==='admission'&&m.status==='passed'?'邀请已寄出，成员资格仍须受邀方同意。':''}`],options:[],context:{kind:'commercial_league_motion_result',motionId:m.id}});
+   const yes=Object.values(m.votes).filter(v=>v==='yes').length,result=sendLetter(s,{senderInstitution:sender,senderFaction:sender,recipient:s.player,category:'diplomatic',priority:'important',subject:['Commercial league council decision','商业同盟议事结果'],body:[`${label}: the ${m.kind} motion ${m.status==='passed'?'passed':m.status==='lapsed'?'lapsed':'failed'}; ${yes} of ${m.electorate.length} approved.${m.kind==='admission'&&m.status==='passed'?' An invitation was sent; membership still depends on the recipient.':''}`,`${label}：${{admission:'增员',leadership:'改选',expulsion:'除名',dissolution:'解散',dues:'季度会费'}[m.kind]}议案${m.status==='passed'?'通过':m.status==='lapsed'?'失效':'未通过'}；${m.electorate.length}名成员中${yes}名赞成。${m.kind==='admission'&&m.status==='passed'?'邀请已寄出，成员资格仍须受邀方同意。':''}`],options:[],context:{kind:'commercial_league_motion_result',motionId:m.id}});
    if(result.ok){m.resultMailId=result.letter.id;result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['commercial-motion-result:'+m.id]=true}
   }
  }
@@ -700,10 +805,10 @@ export function syncCoalitionMotionLetters(s){
  for(const m of s.world?.coalitionMotions||[]){
   if(!m.electorate.includes(s.player))continue;
   const c=(s.coalitions||[]).find(x=>x.id===m.coalitionId),label=c?.name||m.coalitionId,who=name(m.target),sponsor=name(m.sponsor);
-  const subjects={leadership:['Coalition leadership ballot','联盟盟主改选'],expulsion:['Coalition expulsion ballot','联盟除名表决'],admission:['Coalition membership ballot','联盟增员表决'],contribution:['Coalition contribution ballot','联盟责任调整'],position:['Council diplomatic position ballot','议会外交立场表决'],grant:['Confederation reserve grant ballot','邦联公库拨款表决'],dissolution:['Coalition dissolution ballot','联盟解散表决']};
+  const subjects={leadership:['Coalition leadership ballot','联盟盟主改选'],expulsion:['Coalition expulsion ballot','联盟除名表决'],admission:['Coalition membership ballot','联盟增员表决'],contribution:['Coalition contribution ballot','联盟责任调整'],position:['Council diplomatic position ballot','议会外交立场表决'],grant:['Confederation reserve grant ballot','邦联公库拨款表决'],dues:['Confederation reserve dues ballot','邦联公库会费表决'],dissolution:['Coalition dissolution ballot','联盟解散表决']};
   const subject=subjects[m.kind]||['Coalition council ballot','联盟议事表决'];
   const policies={military:['military support','军事支持'],funding:['funding','资金支持'],supplies:['supplies','粮食支持'],diplomacy:['diplomacy','外交支持']};
-  const issue={leadership:[`appointing ${who[0]} as leader`,`由${who[1]}担任盟主`],expulsion:[`expelling ${who[0]}`,`将${who[1]}除名`],admission:[`inviting ${who[0]} to join; the court must still consent`,`邀请${who[1]}加入；受邀国仍须同意`],contribution:[`changing ${sponsor[0]}'s contribution to ${policies[m.policy]?.[0]||m.policy}`,`将${sponsor[1]}的承担责任改为${policies[m.policy]?.[1]||m.policy}`],position:[`${m.policy==='oppose'?'opposing':'conciliating with'} ${who[0]}; ${c?.kind==='federal'?'a two-thirds vote binds all members':'only approving courts adopt the position'}`,`对${who[1]}采取${m.policy==='oppose'?'反对':'和解'}立场；${c?.kind==='federal'?'三分之二赞成后约束全体成员':'仅赞成国家执行'}`],grant:[`granting ${m.amount} treasury from the common reserve to ${who[0]}`,`从邦联公库拨${m.amount}国库给${who[1]}`],dissolution:['dissolving the coalition','解散联盟']}[m.kind]||[m.kind,m.kind];
+  const issue={leadership:[`appointing ${who[0]} as leader`,`由${who[1]}担任盟主`],expulsion:[`expelling ${who[0]}`,`将${who[1]}除名`],admission:[`inviting ${who[0]} to join; the court must still consent`,`邀请${who[1]}加入；受邀国仍须同意`],contribution:[`changing ${sponsor[0]}'s contribution to ${policies[m.policy]?.[0]||m.policy}`,`将${sponsor[1]}的承担责任改为${policies[m.policy]?.[1]||m.policy}`],position:[`${m.policy==='oppose'?'opposing':'conciliating with'} ${who[0]}; ${c?.kind==='federal'?'a two-thirds vote binds all members':'only approving courts adopt the position'}`,`对${who[1]}采取${m.policy==='oppose'?'反对':'和解'}立场；${c?.kind==='federal'?'三分之二赞成后约束全体成员':'仅赞成国家执行'}`],grant:[`granting ${m.amount} treasury from the common reserve to ${who[0]}`,`从邦联公库拨${m.amount}国库给${who[1]}`],dues:[`changing quarterly dues from ${m.previousQuarterlyDues} to ${m.quarterlyDues} treasury per court`,`将每国每季度会费从${m.previousQuarterlyDues}改为${m.quarterlyDues}国库`],dissolution:['dissolving the coalition','解散联盟']}[m.kind]||[m.kind,m.kind];
   if(m.status==='voting'&&monthIndex(s.year,s.month)>=m.noticeAt&&!m.votes[s.player]&&!m.mailId){
    const threshold=m.kind==='dissolution'||m.kind==='position'&&c?.kind==='federal'?Math.ceil(m.electorate.length*2/3):Math.floor(m.electorate.length/2)+1;
    const result=sendLetter(s,{senderId:null,senderInstitution:m.sponsor,senderFaction:m.sponsor,recipient:s.player,category:'diplomatic',priority:'important',subject,body:[`${label} has opened a member ballot on ${issue[0]}. ${threshold} of ${m.electorate.length} members must approve. Vote before the council closes; silence counts as abstention.`,`${label}发起成员表决：${issue[1]}。${m.electorate.length}名成员中须${threshold}名赞成；截止前投票，未答复按弃权处理。`],options:['yes','no','abstain'],expires:m.closesAt-1,context:{kind:'coalition_motion',motionId:m.id}});
@@ -712,7 +817,7 @@ export function syncCoalitionMotionLetters(s){
   if(m.status!=='voting'&&!m.resultMailId){
    const sender=m.sponsor===s.player?m.electorate.find(id=>id!==s.player&&s.factions[id]):m.sponsor;
    if(!sender)continue;
-   const passed=m.status==='passed',result=sendLetter(s,{senderId:null,senderInstitution:sender,senderFaction:sender,recipient:s.player,category:'diplomatic',priority:'important',subject:['Coalition council decision','联盟议事结果'],body:[`${label}: the ${m.kind} motion ${passed?'passed':m.status==='lapsed'?'lapsed':'failed'}. ${Object.values(m.votes).filter(x=>x==='yes').length} of ${m.electorate.length} members voted yes.${m.kind==='admission'&&passed?' An invitation was sent; membership still depends on the recipient.':''}${m.kind==='position'&&passed?c?.kind==='federal'?' The council position now binds every member; no war was declared.':' Only approving courts adopted the diplomatic stance; no war was declared.':''}${m.kind==='grant'&&passed?` ${m.amount} treasury was paid from the common reserve to ${who[0]}.`:''}`,`${label}：${({leadership:'盟主改选',expulsion:'除名',admission:'增员',contribution:'责任调整',position:'外交立场',grant:'公库拨款',dissolution:'解散'})[m.kind]||m.kind}议案${passed?'通过':m.status==='lapsed'?'失效':'未通过'}；${m.electorate.length}名成员中${Object.values(m.votes).filter(x=>x==='yes').length}名赞成。${m.kind==='admission'&&passed?'邀请已寄出，成员资格仍待受邀方答复。':''}${m.kind==='position'&&passed?c?.kind==='federal'?'议会立场现约束全体成员；未因此宣战。':'仅赞成国家执行外交立场；未因此宣战。':''}${m.kind==='grant'&&passed?` 已从公库向${who[1]}拨款${m.amount}国库。`:''}`],options:[],context:{kind:'coalition_motion_result',motionId:m.id}});
+   const passed=m.status==='passed',result=sendLetter(s,{senderId:null,senderInstitution:sender,senderFaction:sender,recipient:s.player,category:'diplomatic',priority:'important',subject:['Coalition council decision','联盟议事结果'],body:[`${label}: the ${m.kind} motion ${passed?'passed':m.status==='lapsed'?'lapsed':'failed'}. ${Object.values(m.votes).filter(x=>x==='yes').length} of ${m.electorate.length} members voted yes.${m.kind==='admission'&&passed?' An invitation was sent; membership still depends on the recipient.':''}${m.kind==='position'&&passed?c?.kind==='federal'?' The council position now binds every member; no war was declared.':' Only approving courts adopted the diplomatic stance; no war was declared.':''}${m.kind==='grant'&&passed?` ${m.amount} treasury was paid from the common reserve to ${who[0]}.`:''}`,`${label}：${({leadership:'盟主改选',expulsion:'除名',admission:'增员',contribution:'责任调整',position:'外交立场',grant:'公库拨款',dues:'季度会费',dissolution:'解散'})[m.kind]||m.kind}议案${passed?'通过':m.status==='lapsed'?'失效':'未通过'}；${m.electorate.length}名成员中${Object.values(m.votes).filter(x=>x==='yes').length}名赞成。${m.kind==='admission'&&passed?'邀请已寄出，成员资格仍待受邀方答复。':''}${m.kind==='position'&&passed?c?.kind==='federal'?'议会立场现约束全体成员；未因此宣战。':'仅赞成国家执行外交立场；未因此宣战。':''}${m.kind==='grant'&&passed?` 已从公库向${who[1]}拨款${m.amount}国库。`:''}`],options:[],context:{kind:'coalition_motion_result',motionId:m.id}});
    if(result.ok){m.resultMailId=result.letter.id;result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['coalition-motion-result:'+m.id]=true}
   }
  }
@@ -898,22 +1003,53 @@ function foreignGatheringInvitation(s){
   const {contact,host}=selected,venue=s.regions.find(r=>r.id===host.location),now=monthIndex(s.year,s.month);
   const arrival=now+courierMonths(s,host.location,guest.location),date=arrival+2*courierMonths(s,guest.location,host.location)+4;
   const eventYear=Math.floor((date-1)/12),eventMonth=date-eventYear*12;
+  const merchantIds=(s.markets?.merchants?.[contact.target]||[]).filter(id=>s.world.characters[id]?.profession==='merchant'&&presentAtGathering(s,s.world.characters[id],venue.id,contact.target));
   const occasions=[
-    {subject:['Invitation to a court supper','宫廷晚宴邀请'],activity:['Supper and private conversation','晚宴与私人交谈']},
-    {subject:['Invitation to a civic ceremony','公民典礼邀请'],activity:['Ceremony and diplomatic conversation','典礼与外交交谈']},
-    {subject:['Invitation to a scholarly gathering','学术聚会邀请'],activity:['Scholarly exchange and introductions','学术交流与引见']}
-  ],occasion=occasions[Math.abs(s.year)%occasions.length],hostName=name(host.id),guestName=name(guest.id);
+    {kind:'court_supper',subject:['Invitation to a court supper','宫廷晚宴邀请'],activity:['Supper and private conversation','晚宴与私人交谈']},
+    {kind:'civic_ceremony',subject:['Invitation to a civic ceremony','公民典礼邀请'],activity:['Ceremony and diplomatic conversation','典礼与外交交谈']},
+    {kind:'scholarly_exchange',subject:['Invitation to a scholarly gathering','学术聚会邀请'],activity:['Scholarly exchange and introductions','学术交流与引见']},
+    {kind:'merchant_audience',subject:['Invitation to a merchant audience','商贸会面邀请'],activity:['Trade discussion with a named merchant','与具名商人商议贸易'],available:merchantIds.length>0},
+    {kind:'noble_gathering',subject:['Invitation to a noble gathering','贵族聚会邀请'],activity:['Court introductions and conversation','王廷引见与交谈']},
+    {kind:'court_hunt',subject:['Invitation to a court hunt','宫廷狩猎邀请'],activity:['Hunt and conversation with the host','与主人同猎并交谈']},
+    {kind:'court_festival',subject:['Invitation to a court festival','宫廷节庆邀请'],activity:['Festival and public greetings','节庆与公开问候']},
+    {kind:'military_ceremony',subject:['Invitation to a military ceremony','军中典礼邀请'],activity:['Ceremony and military introductions','典礼与军中引见'],available:militaryCeremonyAvailable(s,contact.target,venue.id)}
+  ],chosenOccasion=occasions[Math.abs(s.year)%occasions.length],familyAvailable=Object.values(s.world.characters).some(p=>{
+      const entry=s.world.dynasties?.catalog?.[p.id]||CHARACTER_CATALOG[p.id],age=Number.isFinite(p.birthYear)?s.year-p.birthYear:ageRange(p.id,s.year)?.[0];
+      return p.id!==host.id&&presentAtGathering(s,p,venue.id,contact.target)&&closeKin(s,host.id,p.id)&&
+        Array.isArray(entry?.name)&&entry.name.length===2&&entry.name.every(x=>typeof x==='string'&&x.trim())&&Number.isFinite(age)&&age>=16;
+    }),
+    appointeeId=chosenOccasion.kind==='civic_ceremony'?localGovernor(s,venue.id):null,
+    appointmentAvailable=appointeeId&&appointeeId!==host.id&&presentAtGathering(s,s.world.characters[appointeeId],venue.id,contact.target),
+    provincialVisitAvailable=localGovernor(s,venue.id)===host.id,
+    localName=id=>s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name,
+    festival=chosenOccasion.kind==='court_festival'&&festivalInvitation(s,contact.target,venue.id,host.id,
+      id=>presentAtGathering(s,s.world.characters[id],venue.id,contact.target),localName),
+    officiant=festival&&localName(festival.festival.officiantId),
+    dynastyOccasion=dynasticSocialOccasion(s,contact.target,venue.id,host.id,date,id=>presentAtGathering(s,s.world.characters[id],venue.id,contact.target),id=>s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name),
+    occasion=dynastyOccasion?{...dynastyOccasion,subject:dynastyOccasion.kind==='wedding'?['Invitation to a wedding','婚礼邀请']:[...dynastyOccasion.reason],activity:dynastyOccasion.kind==='wedding'?['Wedding greetings with the named couple','向具名新婚夫妇致贺']:['Memorial observance with the host family','与主人家族共同悼念']}:
+      festival?{...festival,subject:festival.reason,activity:[`Public rites led by ${officiant[0]} and a community meal`,`由${officiant[1]}主祭，民众共享节宴`]}:
+      provincialVisitAvailable?{kind:'provincial_visit',subject:['Invitation to visit a local administration','地方行政巡视邀请'],activity:['Inspection with the assigned theater administrator','与任职战区的地方行政官共同巡视']}:
+      appointmentAvailable?{kind:'official_appointment',subject:['Invitation to meet a local administrator','会见地方行政官的邀请'],activity:['Introduction to the appointed administrator','引见获任命的地方行政官']}:
+      chosenOccasion.available===false?occasions[0]:chosenOccasion.kind==='noble_gathering'&&familyAvailable?
+      {kind:'family_introduction',subject:['Invitation to meet the host family','拜会主人家族的邀请'],activity:['Introductions to named close relatives','引见具名近亲']}:chosenOccasion,
+    hostName=name(host.id),guestName=name(guest.id);
   // Seal the announced guest list in the invitation. Later foreign movements
   // must neither rewrite it nor expose anyone who was not named in the letter.
   const courtGuests=Object.values(s.world.characters).filter(p=>p.id!==host.id&&p.faction===contact.target&&p.alive&&!p.missing&&!p.travel&&p.location===venue.id&&
     !['seriously_ill','dying','deceased','incapacitated'].includes(p.health)&&!(s.armies||[]).some(a=>a.characterId===p.id&&a.move)).map(p=>{
       const entry=s.world.dynasties?.catalog?.[p.id]||CHARACTER_CATALOG[p.id],age=Number.isFinite(p.birthYear)?s.year-p.birthYear:ageRange(p.id,s.year)?.[0];
       return entry?.name?.length===2&&entry.name.every(x=>typeof x==='string'&&x.trim())&&Number.isFinite(age)&&age>=16?{id:p.id,name:[...entry.name]}:null;
-    }).filter(Boolean).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,3);
+    }).filter(Boolean).sort((a,b)=>(occasion.kind==='merchant_audience'?Number(merchantIds.includes(b.id))-Number(merchantIds.includes(a.id)):0)||
+      (occasion.kind==='family_introduction'?Number(closeKin(s,host.id,b.id))-Number(closeKin(s,host.id,a.id)):0)||
+      (occasion.kind==='official_appointment'?Number(b.id===appointeeId)-Number(a.id===appointeeId):0)||
+      (occasion.festival?Number(b.id===occasion.festival.officiantId)-Number(a.id===occasion.festival.officiantId):0)||
+      (occasion.kind==='wedding'?Number(occasion.coupleIds.includes(b.id))-Number(occasion.coupleIds.includes(a.id)):0)||a.id.localeCompare(b.id)).slice(0,3);
   const namedGuests=courtGuests.map(row=>row.name[0]).join(', '),namedGuestsZh=courtGuests.map(row=>row.name[1]).join('、');
   const result=sendLetter(s,{senderId:host.id,senderFaction:contact.target,recipient:s.player,category:'invitations',priority:'routine',source:host.location,destination:guest.location,
     subject:occasion.subject,body:[`${hostName[0]} invites ${guestName[0]} to ${venue.name[0]} on ${campaignDate(eventMonth,eventYear,'en')}. Guests: the host${namedGuests?`, ${namedGuests}`:''} and your ruler, or one named delegate. Activity: ${occasion.activity[0]}. Travel must be arranged separately.`,`${hostName[1]}邀请${guestName[1]}于${campaignDate(eventMonth,eventYear,'zh')}到${venue.name[1]}。宾客：主人${namedGuestsZh?`、${namedGuestsZh}`:''}与贵方统治者，或一名具名代表。活动：${occasion.activity[1]}。行程须另行安排。`],
-    options:['accept','representative','private_meeting','decline','ignore'],expires:arrival+3,context:{kind:'banquet',foreign:true,leader:guest.id,region:venue.id,date,activity:occasion.activity,courtGuests}});
+    options:['accept','representative','private_meeting','decline','ignore'],expires:arrival+3,context:{kind:'banquet',foreign:true,leader:guest.id,region:venue.id,date,gatheringKind:occasion.kind,appointeeId:occasion.kind==='official_appointment'?appointeeId:null,
+      ...(occasion.festival?{festival:occasion.festival}:{}),
+      coupleIds:occasion.coupleIds?[...occasion.coupleIds]:null,honoreeId:occasion.honoreeId||null,honoreeName:occasion.honoreeName?[...occasion.honoreeName]:null,activity:occasion.activity,courtGuests}});
   if(result.ok)mail.generated[key]=true;
 }
 
@@ -1083,6 +1219,7 @@ export function chronicleLetters(s, entries) {
 
 export function advanceMail(s, actions = {}) {
   const mail = initializeMail(s), now = monthIndex(s.year, s.month);
+  syncTerritorialClaimLetters(s);
   const last=mail.generated.lastReliefMonth??-Infinity;
   if(now-last>=8&&!mail.messages.some(m=>m.context?.kind==='provincial_relief'&&m.delivery!=='lost'&&!m.responses.length)){
     const place=s.regions.filter(r=>r.owner===s.player&&r.loyalty<55).sort((a,b)=>a.loyalty-b.loyalty)[0];
@@ -1090,6 +1227,13 @@ export function advanceMail(s, actions = {}) {
     if(place&&officer){const result=sendLetter(s,{senderId:officer.id,senderFaction:s.player,recipient:s.player,category:'government',priority:place.loyalty<35?'important':'routine',source:place.id,subject:[`Relief request from ${place.name[0]}`,`${place.name[1]}赈济请求`],body:[`Local loyalty is ${place.loyalty}. I ask for provincial relief: full aid costs 12 treasury, limited aid costs 5; alternatively request a report or decline.`,`当地忠诚度为 ${place.loyalty}。请考虑赈济：全额花费12国库，有限援助花费5；亦可索取报告或拒绝。`],options:['full_relief','limited_relief','request_report','decline'],context:{kind:'provincial_relief',region:place.id}});if(result.ok)mail.generated.lastReliefMonth=now}
   }
   for (const event of mail.events) {
+    if(event.gatheringKind==='council_visit'){
+      if(event.status==='scheduled'&&event.date<=now){
+        const letter=mail.messages.find(m=>m.id===event.letterId);
+        resolveCouncilVisit(s,event,letter,presentAtGathering(s,s.world.characters[event.participantId],event.venue),sendLetter);
+      }else if(event.status==='held'&&!event.councilChoice&&event.date<now)closeCouncilVisit(s,event,'no_reply',sendLetter);
+      continue;
+    }
     if(event.status==='invited'&&event.date<=now){event.status='expired';continue}
     if(event.status==='awaiting_choice'&&now>event.date+2){event.status='completed';event.choice='no_reply';event.outcome={trust:0};continue}
     if (event.status !== 'scheduled' || event.date > now) continue;
@@ -1120,11 +1264,24 @@ export function advanceMail(s, actions = {}) {
     event.status=hostPresent&&guestPresent&&host.id!==participant.id&&(!foreign||!atWar(s,s.player,hostFaction))?'held':'missed';
     // The host can remember an unmet promise only after the acceptance reached
     // that court. A lost reply, absent host, or intervening war is not a snub.
-    if(foreign&&event.status==='missed'&&hostPresent&&!guestPresent&&!atWar(s,s.player,hostFaction)&&
+    const healthyAbsent=foreign&&event.status==='missed'&&hostPresent&&!guestPresent&&participant?.alive&&!participant.missing&&
+      participant.faction===s.player&&!participant.travel&&participant.location!==event.venue&&
+      !['seriously_ill','dying','deceased','incapacitated'].includes(participant.health)&&
+      !officeOf(s,s.player,participant.id)&&
+      !(s.armies||[]).some(army=>army.characterId===participant.id&&army.move);
+    const returnRoute=healthyAbsent?personTravelRoute(s,participant,s.player,event.venue,'diplomatic'):null;
+    const openRoute=returnRoute?.legs.every(leg=>{
+      const owner=s.regions.find(region=>region.id===leg.to)?.owner;
+      return nonMilitaryAccessStatus(s,s.player,leg.to,owner,'diplomatic').allowed;
+    });
+    if(healthyAbsent&&returnRoute&&openRoute&&!atWar(s,s.player,hostFaction)&&
       ['accept','representative','private_meeting'].includes(original?.responses?.[0]?.choice)&&
       mail.messages.some(reply=>reply.context?.replyTo===event.letterId&&reply.senderFaction===s.player&&reply.recipient===hostFaction&&reply.delivery==='received')){
       event.noShow='guest';
       rememberPersonalEvent(s,host.id,s.player,'unmet_gathering_commitment',-2);
+      recordBrokenVisit(s,host.id,participant.id);
+      const contact=s.world.cursus?.contacts?.findLast(c=>c.actor===s.player&&c.target===hostFaction&&c.id===host.id&&c.status==='open');
+      if(contact){contact.relationship||={trust:contact.trust||0};contact.relationship.grievances=Math.min(100,(contact.relationship.grievances||0)+8)}
     }
     if(!foreign&&event.venueId&&event.id?.startsWith('invitation:')&&event.status==='held'){
       const eligible=event.privateMeeting?[]:(event.guestIds||[]).filter(id=>id!==event.participantId&&id!==event.hostId&&presentAtGathering(s,s.world.characters[id],event.venue));
@@ -1146,7 +1303,31 @@ export function advanceMail(s, actions = {}) {
     if(event.status==='held'){
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
       bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
-      event.attendedCourtGuests=(event.courtGuests||[]).filter(row=>row?.id!==host.id&&row.id!==participant.id&&presentAtGathering(s,s.world.characters[row.id],event.venue,hostFaction)).map(row=>row.id);
+      reconcileVisit(s,event.hostId,participant.id);
+      event.attendedCourtGuests=event.privateMeeting?[]:(event.courtGuests||[]).filter(row=>row?.id!==host.id&&row.id!==participant.id&&presentAtGathering(s,s.world.characters[row.id],event.venue,hostFaction)).map(row=>row.id);
+      const publicKind=foreign&&!event.privateMeeting
+        ? event.gatheringKind||(original?.context?.activity?.[0]?.startsWith('Scholarly')?'scholarly_exchange':null)
+        : null;
+      if(publicKind==='military_ceremony')event.militaryCeremonyHeld=militaryCeremonyAvailable(s,hostFaction,event.venue);
+      if(publicKind==='religious_festival'){
+        const announced=original?.context?.festival;
+        event.festivalHeld=!!announced&&announced.institutionId===event.festival?.institutionId&&announced.officiantId===event.festival?.officiantId&&
+          original.context.courtGuests?.some(row=>row.id===announced.officiantId)&&holdFestival(s,event,hostFaction,s.player);
+        if(event.festivalHeld)bond.respect=Math.min(100,(bond.respect||0)+1);
+      }
+      if(publicKind==='merchant_audience')event.tradeDiscussionHeld=event.attendedCourtGuests.some(id=>
+        (s.markets?.merchants?.[hostFaction]||[]).includes(id)&&s.world.characters[id]?.profession==='merchant');
+      event.introducedFamilyGuests=foreign&&event.gatheringKind==='family_introduction'&&!event.privateMeeting?
+        event.attendedCourtGuests.filter(id=>closeKin(s,host.id,id)):[];
+      event.introducedOfficialId=foreign&&event.gatheringKind==='official_appointment'&&!event.privateMeeting&&
+        event.attendedCourtGuests.includes(event.appointeeId)&&localGovernor(s,event.venue)===event.appointeeId?event.appointeeId:null;
+      const weddingHeld=foreign&&event.gatheringKind==='wedding'&&!event.privateMeeting&&
+        (event.coupleIds||[]).every(id=>id===host.id||event.attendedCourtGuests.includes(id))&&
+        weddingStillValid(s,event.coupleIds,hostFaction,id=>presentAtGathering(s,s.world.characters[id],event.venue,hostFaction));
+      const funeralHeld=foreign&&event.gatheringKind==='funeral'&&!event.privateMeeting&&
+        funeralStillValid(s,event.honoreeId,host.id,event.venue,hostFaction);
+      event.completedFamilyOccasion=weddingHeld?'wedding':funeralHeld?'funeral':null;
+      event.completedProvincialVisit=!!(foreign&&event.gatheringKind==='provincial_visit'&&!event.privateMeeting&&localGovernor(s,event.venue)===host.id);
       if(foreign){
         const ownName=s.world.dynasties?.catalog?.[participant.id]?.name||CHARACTER_CATALOG[participant.id]?.name;
         // A held gathering is a dated personal contact, without a second
@@ -1170,6 +1351,16 @@ export function advanceMail(s, actions = {}) {
         rememberPersonalEvent(s,id,s.player,'shared_gathering',1);
         rememberPersonalEvent(s,participant.id,hostFaction,'shared_gathering',1);
       }
+      if(event.introducedOfficialId){
+        const officeBond=s.world.personalRelations[pair(event.introducedOfficialId,participant.id)];
+        officeBond.professional=Math.min(100,(officeBond.professional||0)+2);
+      }
+      if(event.completedFamilyOccasion==='wedding')for(const id of event.coupleIds){
+        const weddingBond=s.world.personalRelations[pair(id,participant.id)];
+        weddingBond.respect=Math.min(100,(weddingBond.respect||0)+1);
+      }
+      if(event.completedFamilyOccasion==='funeral')bond.respect=Math.min(100,(bond.respect||0)+1);
+      if(event.completedProvincialVisit)bond.professional=Math.min(100,(bond.professional||0)+2);
       if(foreign){
         const relation=pair(s.player,hostFaction);s.relations[relation]=Math.min(100,(s.relations[relation]||0)+2);
         rememberPersonalEvent(s,host.id,s.player,'shared_gathering',2);
@@ -1181,7 +1372,7 @@ export function advanceMail(s, actions = {}) {
           const venue=s.regions.find(r=>r.id===event.venue)?.name||[event.venue,event.venue];
           recordLegendEvidence(s,participant.id,'kept_commitment',{reference:`gathering:${event.id}:promise`,audiences:[hostFaction,s.player],detail:[`Kept a promised visit at ${venue[0]}.`,`在${venue[1]}履行赴约承诺。`]});
         }
-        if(original?.context?.activity?.[0]==='Scholarly exchange and introductions'){
+        if(publicKind==='scholarly_exchange'){
           const venue=s.regions.find(r=>r.id===event.venue)?.name||[event.venue,event.venue];
           recordLegendEvidence(s,host.id,'scholarship',{reference:`gathering:${event.id}:host`,audiences:[hostFaction,s.player],detail:[`Hosted a scholarly exchange at ${venue[0]}.`,`在${venue[1]}主持学术交流。`]});
           recordLegendEvidence(s,participant.id,'scholarship',{reference:`gathering:${event.id}:guest`,audiences:[hostFaction,s.player],detail:[`Attended a scholarly exchange at ${venue[0]}.`,`在${venue[1]}出席学术交流。`]});
@@ -1193,10 +1384,23 @@ export function advanceMail(s, actions = {}) {
           if(reported){
             const gain=(value,fallback,amount)=>Math.min(100,Math.max(0,(Number.isFinite(value)?value:fallback)+amount));
             reported.trust=contact.trust;
+            reported.diplomaticSympathy=gain(reported.diplomaticSympathy,0,event.privateMeeting?4:6);
+            reported.grievances=Math.max(0,(reported.grievances||0)-1);
             reported.familiarity=gain(reported.familiarity,previousTrust+10,3);
             reported.respect=gain(reported.respect,40,1);
             if(event.privateMeeting)reported.alignment=gain(reported.alignment,30,2);
-            if(original?.context?.activity?.[0]?.startsWith('Scholarly'))reported.professional=gain(reported.professional,20,2);
+            const kind=publicKind;
+            if(kind==='scholarly_exchange')reported.professional=gain(reported.professional,20,2);
+            if(kind==='merchant_audience'&&event.tradeDiscussionHeld)reported.professional=gain(reported.professional,20,4);
+            if(kind==='official_appointment'&&event.introducedOfficialId)reported.professional=gain(reported.professional,20,2);
+            if(kind==='provincial_visit'&&event.completedProvincialVisit)reported.professional=gain(reported.professional,20,2);
+            if(kind==='wedding'&&event.completedFamilyOccasion==='wedding')reported.familiarity=gain(reported.familiarity,previousTrust+10,2);
+            if(kind==='funeral'&&event.completedFamilyOccasion==='funeral')reported.respect=gain(reported.respect,40,1);
+            if(kind==='noble_gathering'||kind==='court_festival')reported.familiarity=gain(reported.familiarity,previousTrust+13,2);
+            if(kind==='court_hunt')reported.respect=gain(reported.respect,41,3);
+            if(kind==='religious_festival'&&event.festivalHeld)reported.respect=gain(reported.respect,41,1);
+            if(kind==='military_ceremony'&&event.militaryCeremonyHeld){reported.respect=gain(reported.respect,41,2);reported.professional=gain(reported.professional,20,2)}
+            if(kind==='family_introduction'&&event.introducedFamilyGuests.length){reported.familiarity=gain(reported.familiarity,previousTrust+13,3);reported.obligation=gain(reported.obligation,0,2);reported.familyObligation=gain(reported.familyObligation,0,2)}
           }
         }
       }
@@ -1207,9 +1411,11 @@ export function advanceMail(s, actions = {}) {
     const metText=event.status==='held'&&metNames.length&&!event.privateMeeting?[
       ` Other announced guests met: ${metNames.map(row=>row[0]).join(', ')}.`,
       `另与已公布宾客${metNames.map(row=>row[1]).join('、')}会面。`]:['',''];
+    const activityResult=gatheringActivityResult(event);
+    if(activityResult){metText[0]+=' '+activityResult[0];metText[1]+=activityResult[1]}
     if(original)sendLetter(s,{senderId:resultSender,senderInstitution:resultSender?null:s.player,senderFaction:s.player,recipient:s.player,category:'invitations',priority:'routine',
       subject:event.status==='held'?['The gathering was held','宴会已举行']:['The gathering was missed','宴会未能举行'],
-      body:event.status==='held'?(delegate?[`${delegate[0]} attended as your representative and met the host.${metText[0]}${foreign?' Diplomatic relations improved by 2.':''}`,`${delegate[1]}作为代表出席并与主人会面。${metText[1]}${foreign?'两国关系提高2。':''}`]:[`The invited guest and host met as arranged.${metText[0]}${foreign?' Diplomatic relations improved by 2.':''}`,`受邀者与主人如约会面。${metText[1]}${foreign?'两国关系提高2。':''}`]):(delegate?[`${delegate[0]} and the host could not meet at the appointed place.`,`${delegate[1]}与主人未能在约定地点会面。`]:['The invited guest and host could not meet at the appointed place.','受邀者与主人未能在约定地点会面。']),
+      body:event.status==='held'?(delegate?[`${delegate[0]} attended as your representative and met the host.${metText[0]}${event.introducedFamilyGuests?.length?' A host relative was introduced.':''}${foreign?' Diplomatic relations improved by 2.':''}`,`${delegate[1]}作为代表出席并与主人会面。${metText[1]}${event.introducedFamilyGuests?.length?' 主人亲属获正式引见。':''}${foreign?'两国关系提高2。':''}`]:[`The invited guest and host met as arranged.${metText[0]}${event.introducedFamilyGuests?.length?' A host relative was introduced.':''}${foreign?' Diplomatic relations improved by 2.':''}`,`受邀者与主人如约会面。${metText[1]}${event.introducedFamilyGuests?.length?' 主人亲属获正式引见。':''}${foreign?'两国关系提高2。':''}`]):(delegate?[`${delegate[0]} and the host could not meet at the appointed place.`,`${delegate[1]}与主人未能在约定地点会面。`]:['The invited guest and host could not meet at the appointed place.','受邀者与主人未能在约定地点会面。']),
       threadId:original.threadId,options:['acknowledge'],context:{kind:'invitation_result'}});
   }
   for (const m of [...mail.messages]) for (const response of m.responses) {
@@ -1274,6 +1480,21 @@ export function advanceMail(s, actions = {}) {
         rememberPersonalEvent(s,host.id,s.player,decision==='decline'?'invitation_declined':'invitation_accepted',decision==='decline'?-1:1);
     }
     if(m.context?.kind==='treaty_notice')actions.receiveTreatyNotice?.(s,m);
+    if(m.context?.kind==='territorial_claim_notice'){
+      const claim=(s.world?.territorialClaimNotices||[]).find(x=>x.id===m.context.claimId&&x.noticeMailId===m.id&&x.claimant===m.recipient);
+      if(claim?.status==='pending'){
+        claim.status='notified';claim.received={year:s.year,month:s.month};
+        rememberPoliticalEvent(s,claim.claimant,claim.to,'third_party_control_transfer',-4);
+        if(m.recipient!==s.player)respondTerritorialClaim(s,claim,knownRelation(s,claim.claimant,claim.to)>45?'claim_reserve':'claim_protest');
+      }
+    }
+    if(m.context?.kind==='territorial_claim_protest'){
+      const claim=(s.world?.territorialClaimNotices||[]).find(x=>x.id===m.context.claimId&&x.protestMailId===m.id&&x.to===m.recipient);
+      if(claim?.status==='protested'){
+        claim.protestReceived={year:s.year,month:s.month};rememberPoliticalEvent(s,claim.to,claim.claimant,'territorial_protest',-3);
+        if(m.recipient!==s.player)answerTerritorialProtest(s,claim,knownRelation(s,claim.to,claim.claimant)>35&&s.factions[claim.to]?.stability<45?'claim_restore':'claim_reject');
+      }
+    }
     if(m.recipient===s.player&&m.context?.kind==='support_result'&&m.context.transfer>0){s.factions[s.player].treasury+=m.context.transfer;m.context.transfer=0}
     if(m.recipient!==s.player&&m.context?.kind==='allied_support'){
       const enemy=m.context.enemy,ally=m.recipient,relation=knownRelation(s,ally,m.senderFaction);
@@ -1299,12 +1520,14 @@ export function advanceMail(s, actions = {}) {
   // One distinct proposal per foreign court each year, bounded for long campaigns.
   const factions = Object.keys(s.factions).filter(id => id !== 'rebels' && s.regions.some(r => r.owner === id));
   if (s.month === 2) for (const sender of factions.filter(id=>id!==s.player)) {
+    // Leave funds for a court's planned expedition before routine outreach.
+    const reserve=actions.courtReserve?.(sender)||0;
     const senderKey='accord-sender:'+s.year+':'+sender;if(mail.generated[senderKey])continue;
     const candidates=knownDiplomaticTargets(s,sender,[...new Set(REGIONS.map(r=>r.owner))]).filter(id=>id!=='rebels'&&!atWar(s,sender,id)).sort((a,b)=>knownRelation(s,sender,b)-knownRelation(s,sender,a)||(a===s.player?-1:b===s.player?1:0));
     for(const target of candidates){
       const relation=knownRelation(s,sender,target);
       const types=relation>=35?['defensive','trade','military_access','non_aggression']:relation>=20?['trade','military_access','non_aggression']:['non_aggression'];
-      const type=types.find(t=>relation>=AGREEMENT_TYPES[t].threshold&&s.factions[sender].treasury>=2+AGREEMENT_TYPES[t].cost&&!recordedAgreement(s,sender,target,t));
+      const type=types.find(t=>relation>=AGREEMENT_TYPES[t].threshold&&s.factions[sender].treasury>=reserve+2+AGREEMENT_TYPES[t].cost&&!recordedAgreement(s,sender,target,t));
       if(type&&treatyLetter(s,sender,target,type).ok){mail.generated[`accord:${s.year}:${sender}:${target}`]=true;mail.generated[senderKey]=true;break}
     }
   }
@@ -1325,6 +1548,10 @@ export function advanceMail(s, actions = {}) {
   }
   localCorrespondence(s);
   foreignGatheringInvitation(s);
+  if(s.month===9){
+    const leader=senderFor(s,s.player);
+    if(leader)inviteToCouncil(s,s.world.characters[leader],name(leader),courierMonths,sendLetter);
+  }
   foreignCourtNotes(s);
   return mail;
 }
