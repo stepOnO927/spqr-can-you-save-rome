@@ -1396,7 +1396,11 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       if(expansion&&diplomacy(s,owner,expansion.target,'war'))review.lastAction={kind:'capital_campaign',target:expansion.target,date};
       const chance=!expansion&&review.opportunities.find(x=>x.border&&x.readiness&&x.knownWars>0&&x.relation<0&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.score>=14&&x.ownStrength>x.estimate*1.25);
       // Avoid opening a second war while facing an acute domestic or supply crisis.
-      if(chance&&f.food>=30&&f.stability>=45&&strategicRoll(s,owner,1)<.22&&diplomacy(s,owner,chance.target,'war'))review.lastAction={kind:'opportunistic_war',target:chance.target,date};
+      // A reported war used to lead to the same roll at a narrow edge and
+      // at overwhelming odds. Reward only the assessed surplus. Intelligence
+      // about commitments, personality and support is already in the score.
+      const willingness=chance?0.22+Math.min(0.30,Math.max(0,chance.score-14)*0.025):0;
+      if(chance&&f.food>=30&&f.stability>=45&&strategicRoll(s,owner,1)<willingness&&diplomacy(s,owner,chance.target,'war'))review.lastAction={kind:'opportunistic_war',target:chance.target,date};
       else if(!chance&&f.food>=40&&f.stability>=55&&!s.wars.some(w=>w.includes(owner))){
         const breach=review.opportunities.find(x=>x.border&&x.readiness&&x.treaty&&!x.allied&&x.knownWars>=2&&x.relation<=-30&&['conqueror','schemer'].includes(x.personality)&&x.score+12>=23);
         const treaty=breach&&activeAgreement(s,owner,breach.target,'non_aggression');
