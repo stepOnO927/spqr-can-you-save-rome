@@ -238,7 +238,7 @@ export function civilRelief(s,id,commit=false){
 // to reserves. No cash, weapons or rations are created on release.
 export function discharge(s,id,commit=false){
  const w=s.front,f=s.factions[id];
- if(!w||!roman(id)||s.defeat||!f||s.wars.some(pair=>pair.includes(id))||
+ if(!w||!roman(id)||(s.defeat&&s.player===id)||!f||s.wars.some(pair=>pair.includes(id))||
     time(s)-(w.releaseDate?.[id]??-Infinity)<3)return;
  const army=s.armies.filter(a=>a.owner===id&&!a.move&&!a.reorg&&!a.siege&&a.men>=1500&&
     site(s,a.region)?.owner===id&&!s.armies.some(b=>b.siege?.region===a.region))
@@ -690,7 +690,16 @@ export function quarters(s,id,owned){
  return result;
 }
 export function accounts(s,id,owned,commit=false){
- if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return {food:0,pay:0};
+ if(!s.front||!roman(id))return {food:0,pay:0};
+ // An elected grain payroll remains useful after the civil war. It can
+ // replace wages, never earn cash. Keep a two-month food reserve.
+ if(!civil(s,'caesar','senate')){
+  const f=s.factions[id];
+  if(!s.front.inKind?.[id]||f.treasury>=35||!owned.length)return {food:0,pay:0};
+  const payroll=s.armies.reduce((m,a)=>m+(a.owner===id?a.men:0),0)/1100;
+  const inKind=Math.min(Math.floor(payroll/2),Math.max(0,Math.floor((f.food-40)/3)));
+  return {food:-inKind*3,pay:-inKind,inKind};
+ }
  const corps=s.armies.filter(a=>a.owner===id&&a.men>0);
  const veterans=corps.filter(a=>a.experience>=2).reduce((n,a)=>n+a.men,0);
  const distance=corps.reduce((n,a)=>n+Math.max(0,(s.front.routes[a.id]?.length||0)-2),0);
@@ -1124,7 +1133,7 @@ export function remobilize(s,id,recruit,blocked){
 // the same unit price, so buying and reselling provisions cannot mint gold.
 function saleQuote(s,owner,where){
  const f=s.factions[owner],r=site(s,where),g=s.markets?.regions?.[where]?.goods?.grain;
- if(!roman(owner)||s.defeat||r?.owner!==owner||!g||g.price<1||!Number.isFinite(g.price)||
+ if(!roman(owner)||(s.defeat&&s.player===owner)||r?.owner!==owner||!g||g.price<1||!Number.isFinite(g.price)||
     r.lastAuction===time(s)||f.food<12||r.loyalty<35||s.armies.some(a=>a.siege?.region===where))return false;
  const batches=Math.min(3,Math.max(0,Math.floor(2*g.consumption+g.production-g.stock)),Math.floor((f.food-8)/4));
  if(!Number.isInteger(batches)||batches<1)return false;

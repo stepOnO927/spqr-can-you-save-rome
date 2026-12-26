@@ -149,7 +149,7 @@ export const relation = (s,a,b) => knownRelation(s,a,b);
 export const isAllied = (s,a,b) => knownAlliance(s,a,b);
 const strength = (s,id) => s.armies.filter(a=>a.owner===id).reduce((v,a)=>v+a.men,0);
 
-import {initPaths,advancePaths} from './paths.js';
+import {initPaths,advancePaths,action as pathAction} from './paths.js';
 export function newGame(player='caesar'){
   if(!PLAYABLE.includes(player))throw new Error('Invalid playable faction');
   const s=initializeWorld({version:3,chronicleVisibilityVersion:1,seed:49049,year:-49,month:1,mode:'historical',player,relations:{'caesar:numidia':-30,'caesar:mauretania':20,'caesar:parthia':-10,'numidia:senate':25,'galatia:senate':25,...(player==='han'?{'han:shanshan':35}:{})},alliances:[],
@@ -1086,7 +1086,24 @@ function advanceMarchConditions(s,a){
  move.elapsed=(move.elapsed||0)+1;move.remaining--;move.progress=Math.min(1,move.elapsed/(move.totalMonths||move.elapsed));
 }
 
-export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],rawFood=f.food+base.food-Math.round(fu.food),rawGold=f.treasury+base.treasury-Math.round(fu.treasury),purchase=front.relief(s,id,rawFood,rawGold),food=rawFood+(purchase?4:0),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
+// Food drawn from a garrison is the same stock that was debited on departure.
+// Keep at least one normal month of marching supplies with each formation.
+export function releaseSurplusRations(s,id,projected,commit=false){
+ if(!s.front||!['caesar','senate'].includes(id)||!front.civil(s,'caesar','senate')||!(projected<0))return 0;
+ const need=Math.ceil(-projected);
+ let total=0;
+ for(const a of s.armies){
+  if(a.owner!==id||a.men<=0||a.move||a.reorg||a.siege||!Number.isFinite(a.provisions))continue;
+  if(region(s,a.region)?.owner!==id||s.armies.some(b=>b.siege?.region===a.region))continue;
+  const keep=Math.ceil(a.men/1000*MARCH_CONFIG.provisionPerThousand);
+  const take=Math.min(need-total,Math.max(0,Math.floor(a.provisions)-keep));
+  if(commit&&take)a.provisions-=take;
+  total+=take;
+  if(total===need)break;
+ }
+ return total;
+}
+export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],rawFood=f.food+base.food-Math.round(fu.food),rawGold=f.treasury+base.treasury-Math.round(fu.treasury),purchase=front.relief(s,id,rawFood,rawGold),afterMarket=rawFood+(purchase?4:0),food=afterMarket+releaseSurplusRations(s,id,afterMarket),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
 export function projectTaxPath(s,owner=s.player,level=s.factions[owner].tax,months=3){
  const copy=structuredClone(s);copy.factions[owner].tax=level;const rows=[];
  for(let i=0;i<months;i++){const before={treasury:copy.factions[owner].treasury,food:copy.factions[owner].food,manpower:copy.factions[owner].manpower};economy(copy);const f=copy.factions[owner],owned=copy.regions.filter(r=>r.owner===owner);rows.push({month:i+1,treasury:f.treasury-before.treasury,food:f.food-before.food,manpower:f.manpower-before.manpower,loyalty:owned.length?Math.round(owned.reduce((n,r)=>n+r.loyalty,0)/owned.length):0})}
@@ -1110,14 +1127,22 @@ function economy(s){
     // Legacy resource handicaps are opt-in; decision quality is independent
     // of the difficulty setting. Old saves remain valid without the option.
     const difficulty=id===s.player&&s.economicHandicap===true?({hard:.9,expert:.8}[s.difficulty]||1):1;
-    f.treasury+=Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-front.accounts(s,id,owned).pay-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0);
-    f.food+=Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2+front.accounts(s,id,owned,true).food)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0);
+    // Compute both sides of the same payroll before the treasury crosses
+    // the in-kind threshold. A month of pay must always debit its grain.
+    const payroll=front.accounts(s,id,owned,true);
+    f.treasury+=Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-payroll.pay-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0);
+    f.food+=Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2+payroll.food)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0);
     {const fu=formationUpkeepDelta(s,id);f.treasury-=Math.round(fu.treasury);f.food-=Math.round(fu.food)}
     f.stability=Math.max(0,Math.min(100,f.stability+offices.stability+(ideas.stability||0)+(s.month===1&&s.world.constitutionalOversight?.[id]?1:0)));
     const relief=front.relief(s,id,f.food,f.treasury,true);
     if(relief){
       f.treasury-=relief.cost;f.food+=4;
       if(id===s.player)log(s,'Emergency grain at '+relief.where+' · −'+relief.cost+' gold / +4 food','驻军紧急购粮 · '+region(s,relief.where).name[1]+' · 金 −'+relief.cost+' / 粮 +4');
+    }
+    const returned=releaseSurplusRations(s,id,f.food,true);
+    if(returned){
+      f.food+=returned;
+      if(id===s.player)log(s,'Garrisons returned '+returned+' surplus provisions.','驻军退回余粮 '+returned+' 份，保留行军口粮。');
     }
     const manpowerGain=owned.length*170-front.quarters(s,id,owned).labour+(ideas.manpower||0)+(id===s.player&&s.difficulty==='travel'?600:0);
     if(f.food<0)f.manpower=Math.max(0,f.manpower-Math.max(170,Math.ceil(Math.abs(f.food)*3)));
@@ -1243,9 +1268,55 @@ function aiSupplyReliefStep(s,army,owner){
 // After the command contest is resolved, the strategic AI may pursue
 // other capitals. Leave orders and ongoing sieges under local command.
 const romanFrontActive=(s,owner)=>!s.victory&&!s.defeat&&['caesar','senate'].includes(owner)&&front.civil(s,'senate','caesar');
+// Media and Shanshan are separated by an eight-month caravan leg, not
+// an edge in the ordinary march graph. Assemble one legal column at a time.
+export function stageCaravan(s,owner,available,reserved){
+ const w=s.paths,n=w?.nations?.[owner],f=s.factions[owner];
+ if(n?.goal!==2||n.progress[2]<60||w.time-w.start<72||f.food<45||f.treasury<38||
+    !w.seats.shanshan||!w.seats.han||s.simPeace||!available.length)return false;
+ const east=new Set(['shanshanOasis','hanHexi','hanGuanzhong','hanHenan','hanShu']);
+ const from=east.has(w.seats[owner])?'shanshanOasis':'media',to=from==='media'?'shanshanOasis':'media';
+ if(reserved.has(from)||reserved.has(to)||reportedControl(s,owner,from)?.owner!==owner||
+    s.armies.some(a=>a.owner===owner&&a.move?.caravan))return false;
+ const target=reportedControl(s,owner,to)?.owner;
+ if(!target||!s.factions[target]||isAllied(s,owner,target))return false;
+ const arrived=s.armies.filter(a=>a.owner===owner&&a.men>0&&east.has(a.region)===east.has(to));
+ if(arrived.length>=2||arrived.reduce((t,a)=>t+a.men,0)>=10000)return false;
+ const columns=available.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reorg&&!a.order&&
+    a.men>=2400&&a.morale>=50&&a.expeditionSupply?.status!=='cut_off'&&east.has(a.region)===east.has(from))
+    .sort((a,b)=>Number(b.region===from)-Number(a.region===from)||b.men-a.men);
+ for(const a of columns){
+  if(a.region!==from){
+   const next=shortestStep(s,a.region,from,owner,a);
+   if(!next||reserved.has(next)||reportedControl(s,owner,next)?.owner!==owner)continue;
+   if(!issueMilitaryOrder(s,a.id,'move',next,owner).ok)continue;
+   reserved.add(next);
+  }else{
+   if(target!==owner&&!isWar(s,owner,target)){
+    if(f.stability<45||f.legitimacy<20||!diplomacy(s,owner,target,'war'))return false;
+   }
+   if(pathAction(s,owner,'passage',a.id,to)!=='ok')return false;
+   reserved.add(to);
+  }
+  return true;
+ }
+ return false;
+}
 function pursueSeats(s,owner,available,reserved){
  const paths=s.paths,n=paths?.nations[owner],f=s.factions[owner];
- if(!imperiumOn(s)||n?.goal!==2||paths.time-paths.start<36||f.food<25||f.treasury<20||available.length<2)return;
+ if(!imperiumOn(s)||n?.goal!==2||paths.time-paths.start<36||f.food<25||!available.length)return;
+ const mature=paths.time-paths.start>=60&&n.progress[2]>=30;
+ if(!mature&&(f.treasury<20||available.length<2))return;
+ if(mature&&f.treasury>=60&&f.food>=42){
+  // Old armies can otherwise remain below the march threshold indefinitely.
+  // Rally a single field column, using the normal paid command.
+  const tired=available.filter(a=>!a.order&&!a.move&&a.morale<50&&a.expeditionSupply?.status!=='cut_off'&&
+    reportedControl(s,owner,a.region)?.owner===owner&&
+    adjacent(a.region).some(e=>isWar(s,owner,reportedControl(s,owner,e.to)?.owner)))
+    .sort((a,b)=>b.men-a.men)[0];
+  if(tired)issueMilitaryOrder(s,tired.id,'rally',null,owner);
+ }
+ if(mature)stageCaravan(s,owner,available,reserved);
  const seats=Object.values(paths.seats);
  const borders=new Map();
  for(const r of s.regions.filter(r=>r.owner===owner)){
@@ -1258,7 +1329,7 @@ function pursueSeats(s,owner,available,reserved){
  const choices=[...borders].sort((a,b)=>priority(b)-priority(a));
  const objective=choices.find(([key,k])=>seats.includes(key)&&isWar(s,owner,k))||choices.find(([,k])=>isWar(s,owner,k));
  if(!objective){
-  if(s.month%4||f.stability<45||f.legitimacy<20)return;
+  if(s.month%4||f.stability<45||f.legitimacy<20||f.treasury<20)return;
   const candidate=choices.find(([,target])=>target!=='rebels'&&available.reduce((a,b)=>a+b.men,0)>estimatedStrength(s,owner,target)*1.3);
   if(!candidate)return;
   const target=candidate[1];
@@ -1268,12 +1339,22 @@ function pursueSeats(s,owner,available,reserved){
   }
   diplomacy(s,owner,target,'war');return;
  }
- const [goal]=objective;
- for(const a of available.slice().sort((a,b)=>b.men-a.men).slice(0,2)){
-  if(a.order?.source==='frontier_ai'||a.expeditionSupply?.status==='cut_off'||a.morale<42)continue;
-  const next=shortestStep(s,a.region,goal,owner,a);
-  if(!next||reserved.has(next))continue;
-  if(issueMilitaryOrder(s,a.id,'move',next,owner).ok)reserved.add(next);
+ // An inaccessible front must not monopolize both columns. Use only
+ // reported targets and legal routes. Preserve planned and joint orders.
+ const objectives=mature?choices.filter(([,rival])=>isWar(s,owner,rival)).slice(0,4):[objective];
+ const troops=available.filter(a=>a.order?.source!=='frontier_ai'&&a.expeditionSupply?.status!=='cut_off'&&a.morale>=42);
+ let sent=0;
+ for(const [goal] of objectives){
+  const cost=a=>Number(adjacent(a.region).some(x=>x.to===goal));
+  for(const a of troops.sort((a,b)=>(mature?cost(b)-cost(a):0)||b.men-a.men)){
+   if(a.move||reserved.has(goal))continue;
+   const next=shortestStep(s,a.region,goal,owner,a);
+   if(!next||reserved.has(next))continue;
+   if(issueMilitaryOrder(s,a.id,'move',next,owner).ok){
+    reserved.add(next);
+    if(++sent>=2)return;
+   }
+  }
  }
 }
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
@@ -1289,8 +1370,9 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   if(s.front&&imperiumOn(s)&&['senate','caesar'].includes(owner)){
    const committed=jointReservedArmies(s,owner);
-   if(!front.civil(s,'caesar','senate')&&s.front.politics?.[owner]?.armistice!=null&&
-       s.year*12+s.month-s.front.politics[owner].armistice>=12){
+   if(!front.civil(s,'caesar','senate')&&(
+       (s.front.politics?.[owner]?.armistice!=null&&s.year*12+s.month-s.front.politics[owner].armistice>=12)||
+       (s.paths?.time-s.paths?.start>=60&&s.victor===owner))){
     const budget=s.factions[owner];
     if(front.balance.peaceReserve&&budget.treasury<0&&!s.wars.some(w=>w.includes(owner))){
      const forecast=forecastEconomy(s,owner);
@@ -1302,6 +1384,11 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     front.civilRelief(s,owner,true);
    }
    front.emergencyTax(s,owner,setTax);
+   if(!front.civil(s,'caesar','senate')&&s.paths?.time-s.paths?.start>=48){
+    const budget=s.factions[owner];
+    if(budget.food>=100&&budget.treasury<25)(s.front.inKind??={})[owner]=true;
+    else if(budget.food<70&&s.front.inKind?.[owner])s.front.inKind[owner]=false;
+   }
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
     front.bestConsignment(s,owner);
    const unavailable=k=>committed.has(k)||planControlled(s,k);

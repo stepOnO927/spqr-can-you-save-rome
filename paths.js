@@ -210,6 +210,17 @@ export function action(s,id,kind,key,place,target,extra={}){
  const pay=(cost,faith=0)=>{if((cost>0&&f.treasury<cost)||x.faith<faith)return false;f.treasury-=cost;x.faith-=faith;return true};
  
  const rival=other&&target!==id&&alive(s,target);
+ // Public granaries: aid is taken from the national reserve, never a money grant.
+ // Local administrators can distribute one shipment per region per quarter.
+ if(kind==='annona'){
+  if(!mine||!r.population||r.loyalty>=80||s.armies.some(a=>a.siege?.region===place))return 'region';
+  if(clock(s)-(r.lastAnnona??-Infinity)<3)return 'busy';
+  if(!(f.food>=12))return 'cost';
+  f.food-=12;r.lastAnnona=clock(s);
+  r.loyalty=clamp(r.loyalty+8);
+  r.population.satisfaction=clamp(r.population.satisfaction+5);
+  return 'ok';
+ }
  if(kind==='moveWork'){
   const j=n.artist;
   if(!mine||!j?.awaitingMaterials||place===j.place)return 'region';
@@ -563,11 +574,24 @@ function advanceCountry(s,w,id,n,rs,ai){
   const strategy=s.world?.strategicPlans?.[id];
   // Do not spend the diplomatic reserve on a new commission before a council vote.
   const ministry=n.goal===1&&known(s,id,'ritual_precinct')&&rs.some(r=>has(r,'ritual_precinct'));
+  // Debt can push loyalty to zero, at which point even a full granary
+  // cannot pay the army. Buy local trust with actual grain before raising taxes.
+  if(w.time-w.start>=48&&f.treasury<28&&f.food>=84&&
+    !(['caesar','senate'].includes(id)&&war(s,'senate','caesar'))){
+   const due=rs.filter(r=>r.loyalty<65&&clock(s)-(r.lastAnnona??-Infinity)>=3)
+    .sort((a,b)=>(b.tax+1)*(80-b.loyalty)-(a.tax+1)*(80-a.loyalty));
+   let sent=0;
+   for(const r of due){
+    if(f.food<84||sent>=2)break;
+    if(action(s,id,'annona',null,r.id)==='ok')sent++;
+   }
+  }
   if(!reserveBudget(s,id)&&(strategy?.goal!=='diplomacy'||f.treasury>90||ministry))plan(s,w,id,n,rs,active);
  }
 }
 function plan(s,w,id,n,rs,active){
  const f=s.factions[id],x=s.inventions[id];
+ const late=w.time-w.start>=72;
  const home=rs.find(r=>r.id===w.seats[id])||rs[0],act=(kind,k,r=home,to)=>action(s,id,kind,k,r.id,to);
  if(w.time%6===0){
   // Public signals are milestones, never a rival's private research queue.
@@ -586,15 +610,19 @@ function plan(s,w,id,n,rs,active){
     (n.renewAfter||={})[rival]=w.time+42;
    }
   }
+  // A court may have acquired a credible alternative through conquest
+  // or exchange. Finish a near-complete route before starting a new one.
+  if(late&&Math.max(...n.progress)>=80&&Math.max(...n.progress)>n.progress[n.goal]+15)
+   n.goal=n.progress.indexOf(Math.max(...n.progress));
   if(n.goal===2&&!s.armies.some(a=>a.owner===id&&a.men>0))n.goal=id==='senate'?3:0;
   if(n.goal===3&&rs.length===1&&!n.labs.academy&&f.treasury<0)n.goal=0;
  }
- if(f.treasury<9&&n.goal!==1)return;
+ if(f.treasury<(late&&n.goal===0?5:9)&&n.goal!==1)return;
  const study=k=>!known(s,id,k)&&!x.research&&act('study',k)==='ok';
  if(n.goal===0){
   const books=w.works.filter(a=>a.origin===id&&!a.lost),epics=books.filter(a=>a.quality>=4);
   const genres=new Set(epics.map(a=>a.role));
-  if(w.time%4===0&&f.treasury>12&&epics.length){
+  if(w.time%4===0&&f.treasury>12&&epics.length&&(!late||epics.length>=12||f.treasury>=25)){
    // Send spare copies to countries with the smallest readership first.
    const readers=r=>Math.max(0,...books.map(a=>a.reach[r.id]||0));
    const hosts=Object.keys(w.nations).filter(k=>k!==id&&alive(s,k)&&!war(s,id,k)&&!(w.nations[k].bans[id]>w.time))
@@ -610,7 +638,7 @@ function plan(s,w,id,n,rs,active){
    const missing=roster.find(role=>!n.people.some(p=>p.role===role));
    if(missing&&n.people.length<12)act('train',missing);
    else{
-    const priority=p=>(genres.size<4&&!genres.has(p.role)?200:0)+p.skill;
+    const priority=p=>(genres.size<4&&!genres.has(p.role)?200:0)+p.skill+(late&&p.role==='historian'&&s.battles?.some(b=>b.attacker.owner===id||b.defender.owner===id)?10:0);
     for(const p of [...n.people].sort((a,b)=>priority(b)-priority(a))){
      const city=workSite(s,rs,p);
      if(city){act('commission',p.id,city);break}
@@ -627,7 +655,11 @@ function plan(s,w,id,n,rs,active){
    else act('found',rs.length>1?'tithe':'mission',base);
    return;
   }
-  if(active.length<(f.treasury>=18?5:f.treasury>=0?2:1))act('recruit',active.length%2?'missionary':'apostle',base);
+  const finalMission=late&&n.progress[1]>=65;
+  if(active.length<(f.treasury>=18?5:f.treasury>=0?2:1)){
+   const role=active.length%2?'missionary':'apostle';
+   if(act('recruit',role,base)==='cost'&&finalMission&&role==='apostle')act('recruit','missionary',base);
+  }
   for(const u of active){
    if(u.route.length)continue;
    const r=idx(s,u.place);
@@ -635,12 +667,18 @@ function plan(s,w,id,n,rs,active){
    if(!u.uses){w.units=w.units.filter(a=>a!==u);continue}
    const enemy=w.units.find(a=>a.owner!==id&&!a.prison&&a.place===u.place&&a.faith!==u.faith);
    if(enemy&&u.role==='apostle'&&act('debate',u.id,r,enemy.id)==='ok')continue;
-   if(share(r,u.faith)<80&&(!pact(w,id,r.owner)||rand(w)<.08))act('spread',u.id,r);
+   const threshold=w.extreme?90:50;
+   const need=country=>total(land(s,country),t=>t.population.total*(share(t,u.faith)-threshold))<=0;
+   const missing=finalMission?new Set(Object.keys(w.nations).filter(k=>alive(s,k)&&need(k))):null;
+   // Units at a converted sanctuary used to consume their entire allotment
+   // there. Route them to the remaining majority first, observing truces.
+   if(share(r,u.faith)<(finalMission&&w.extreme?95:80)&&
+      (!missing?.size||missing.has(r.owner))&&(!pact(w,id,r.owner)||!finalMission&&rand(w)<.08))act('spread',u.id,r);
    else{
-    const targets=s.regions.filter(t=>share(t,u.faith)<75&&!pact(w,id,t.owner)&&!active.some(v=>v!==u&&v.route.at(-1)===t.id));
+    const targets=s.regions.filter(t=>t!==r&&share(t,u.faith)<(finalMission&&w.extreme?95:75)&&!pact(w,id,t.owner)&&!active.some(v=>v!==u&&v.route.at(-1)===t.id));
     // Once the global majority is close, seek the remaining national majorities.
-    const priority=new Set();
-    if(n.progress[1]>=75){
+    const priority=missing||new Set();
+    if(!missing&&n.progress[1]>=75){
      for(const country of Object.keys(w.nations)){
       const residents=land(s,country);
       const threshold=w.extreme?90:50;
@@ -648,7 +686,7 @@ function plan(s,w,id,n,rs,active){
      }
     }
     const target=targets.sort((a,b)=>Number(priority.has(b.owner))-Number(priority.has(a.owner))||
-     b.population.total*(80-share(b,u.faith))-a.population.total*(80-share(a,u.faith)))[0];
+     b.population.total*((finalMission?100:80)-share(b,u.faith))-a.population.total*((finalMission?100:80)-share(a,u.faith)))[0];
     if(target)act('travel',u.id,target);
    }
   }
@@ -667,7 +705,17 @@ function plan(s,w,id,n,rs,active){
   if(n.levels[i]<3){act('discipline',schools[i]);return}
   for(const k of ['lyceum','college','library','translation'])if(!site(home,k)){act('institute',k);return}
   const next=milestones.find(k=>!n.labs[k]);
-  if(next)for(const r of rs)if(act('milestone',next,r)==='ok')break;
+  if(next){
+   let started=false;
+   for(const r of rs)if(act('milestone',next,r)==='ok'){started=true;break}
+   // A foreign title can arrive in another city. Build the repository
+   // where there are actual books and timber instead of waiting forever.
+   if(!started&&late&&next==='repository'&&!rs.some(r=>r.instituteJob)){
+    const port=rs.find(r=>r!==home&&goods(s,r).timber?.stock>=2&&
+      w.works.some(a=>a.origin!==id&&a.reach[r.id])&&(!site(r,'library')||!site(r,'translation')));
+    if(port)act('institute',site(port,'library')?'translation':'library',port);
+   }
+  }
   if(n.labs.engine&&n.core.filter(k=>n.machines.includes(k)).length<Math.ceil(n.core.length*.6))for(const r of rs)if(n.core.includes(r.id)&&!n.machines.includes(r.id)){act('machine',null,r);break}
  }
 }
