@@ -489,7 +489,10 @@ function circulation(s,w,a){
  if(rand(w)*100>rate)return;
  a.reach[to.id]=a.quality*6;a.routes.push([from.id,to.id]);
  if(foreign&&!a.translations.includes(to.owner))a.translations.push(to.owner);
- if(!site(from,'scriptorium')&&a.copies>1)a.copies--;
+ // A physical copy must stay with each new foreign readership.
+ // The last manuscript used to propagate across unlimited borders.
+ // Domestic readings can still share their local copy.
+ if(foreign||(!site(from,'scriptorium')&&a.copies>1))a.copies--;
 }
 function advanceCountry(s,w,id,n,rs,ai){
  const f=s.factions[id],x=s.inventions[id],rite=faithOf(w,n),d=rite?.doctrine;
@@ -614,13 +617,13 @@ function advanceCountry(s,w,id,n,rs,ai){
 // Reserve the primary campaign and redirect spare funds only after
 // several years without a new high. This also works on older campaigns.
 export function patronageFallback(w,n,f,regions){
- if(![2,3].includes(n.goal)||w.time-w.start<72)return false;
+ if(w.time-w.start<72)return false;
  const progress=n.progress[n.goal],last=n.campaignReview;
  if(!last||last.goal!==n.goal||progress>last.best||last.since>w.time){
   n.campaignReview={goal:n.goal,best:progress,since:w.time};
   return false;
  }
- if(progress>=95||regions<3||f.food<60||f.treasury<45)return false;
+ if(![2,3].includes(n.goal)||progress>=95||regions<3||f.food<60||f.treasury<45)return false;
  return w.time-last.since>=60&&w.time-w.start>=156&&last.best>=(n.goal===2?60:35);
 }
 function plan(s,w,id,n,rs,active){
@@ -659,6 +662,10 @@ function plan(s,w,id,n,rs,active){
   const books=w.works.filter(a=>a.origin===id&&!a.lost),epics=books.filter(a=>a.quality>=4);
   const genres=new Set(epics.map(a=>a.role));
   if(w.time%4===0&&f.treasury>12&&epics.length&&(!late||epics.length>=12||f.treasury>=25)){
+   // Pay for the next print run after a foreign distribution consumes
+   // the last copy. Never create a copy of a destroyed original.
+   const empty=epics.find(a=>a.holder===id&&a.copies===0&&!a.destroyed&&!a.tour);
+   if(empty&&f.treasury>=18)act('copy',empty.id);
    // Send spare copies to countries with the smallest readership first.
    const readers=r=>Math.max(0,...books.map(a=>a.reach[r.id]||0));
    const hosts=Object.keys(w.nations).filter(k=>k!==id&&alive(s,k)&&!war(s,id,k)&&!(w.nations[k].bans[id]>w.time))

@@ -213,11 +213,53 @@ test('trade crosses domestic routes during war, respects hostile borders, and re
  assert.ok(journey(s,'roma','cisalpine','senate',true).length);
  assert.equal(rebuildingRelations(s,'senate','caesar'),true);
  assert.equal(rebuildingRelations(s,'caesar','senate'),true);
+ assert.equal(rebuildingRelations(s,'senate','egypt'),true);
+ assert.equal(rebuildingRelations(s,'egypt','senate'),false);
+ s.peacefulVictory=true;
  assert.equal(rebuildingRelations(s,'senate','egypt'),false);
+ s.peacefulVictory=false;
  const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
  loaded.year+=3;
  assert.equal(rebuildingRelations(loaded,'senate','caesar'),false);
  // Deliberate player orders can still break peace.
  assert.equal(diplomacy(s,'senate','caesar','war'),true);
  assert.deepEqual(journey(s,'roma','cisalpine','senate',true),[]);
+});
+
+import {advanceTerritories,chooseAiOccupationWithdrawal,transferTerritory} from '../territory.js';
+
+test('a court with nowhere to retreat cannot abandon its last territory automatically',()=>{
+ const s=newGame('senate');s.wars=[];
+ for(const r of s.regions)if(r.owner==='caesar')r.owner='senate';
+ s.armies=s.armies.filter(a=>a.owner!=='caesar');
+ assert.equal(transferTerritory(s,'syria','caesar').ok,true);
+ const r=s.regions.find(r=>r.id==='syria');r.loyalty=38;
+ for(let i=0;i<6;i++)advanceTerritories(s);
+ assert.equal(r.ungarrisonedMonths,6);
+ assert.equal(chooseAiOccupationWithdrawal(s,'caesar'),null);
+ s.regions.find(r=>r.id==='gaul').owner='caesar';
+ assert.equal(chooseAiOccupationWithdrawal(s,'caesar')?.id,'syria');
+});
+
+test('foreign circulation leaves a finite copy abroad, then needs a new print run',()=>{
+ const s=newGame('senate'),w=s.paths;
+ s.wars=[];s.world.imperium={enabled:false};
+ for(const r of s.regions)if(r.id!=='roma')r.owner='egypt';
+ const book={id:1,holder:'senate',origin:'senate',home:'roma',city:'roma',role:'author',
+             quality:5,condition:100,copies:1,reach:{roma:55},translations:[],routes:[]};
+ w.works.push(book);
+ function advance(){
+  if(++s.month>12){s.year++;s.month=1}
+  advancePaths(s,false);
+ }
+ for(let i=0;i<48&&book.copies;i++)advance();
+ assert.equal(book.copies,0);
+ assert.equal(book.routes.length,1);
+ for(let i=0;i<18;i++)advance();
+ assert.equal(book.routes.length,1);
+ s.factions.senate.treasury=8;
+ assert.equal(action(s,'senate','copy',book.id,'roma'),'ok');
+ assert.equal(s.factions.senate.treasury,5);
+ assert.equal(book.copies,2);
+ assert.equal(w.wins.length,0);
 });

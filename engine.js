@@ -1289,7 +1289,12 @@ function aiSupplyReliefStep(s,army,owner){
 // other capitals. Leave orders and ongoing sieges under local command.
 const romanFrontActive=(s,owner)=>!s.victory&&!s.defeat&&['caesar','senate'].includes(owner)&&front.civil(s,'senate','caesar');
 export function rebuildingRelations(s,owner,target){
- return (s.paths?.nations[owner]?.recentPeace?.[target]??-Infinity)>s.year*12+s.month;
+ const now=s.year*12+s.month,peace=s.paths?.nations[owner]?.recentPeace;
+ if((peace?.[target]??-Infinity)>now)return true;
+ // A Roman ceasefire also needs demobilisation and a year of stable
+ // government. Do not launch a discretionary new campaign during recovery.
+ const rival=owner==='senate'?'caesar':owner==='caesar'?'senate':null;
+ return !!rival&&(peace?.[rival]??-Infinity)>now&&!isWar(s,owner,rival)&&!s.victory&&!s.defeat&&!s.peacefulVictory;
 }
 // Media and Shanshan are separated by an eight-month caravan leg, not
 // an edge in the ordinary march graph. Assemble one legal column at a time.
@@ -1735,18 +1740,25 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const review=s.paths?.nations[owner]?.campaignReview;
     // Do not let a defunct court at the head of the wars list monopolize
     // diplomacy. An established, stalled kingdom may offer an actual truce
-    // to a reported neighbour. The recipient can still decline or ignore it.
+    // to a known opponent. The recipient can still decline or ignore it.
     const stalled=review&&review.goal===s.paths.nations[owner].goal&&s.paths.time-s.paths.start>=156&&s.paths.time-review.since>=60&&
       review.best>=35&&!romanFrontActive(s,owner);
-    const contact=stalled&&reportedNeighbors().find(r=>r.owner!==owner&&r.owner!=='rebels'&&
-      !internalOpponent(r.owner)&&isWar(s,owner,r.owner));
-    const enemy=contact?.owner||s.wars.find(w=>w.includes(owner))?.find(x=>x!==owner);
+    const opponents=s.wars.filter(w=>w.includes(owner)).map(w=>w.find(x=>x!==owner));
+    const neighbours=stalled?reportedNeighbors():[];
+    const foreign=stalled?opponents.filter(x=>x!=='rebels'&&!internalOpponent(x)):[];
+    const adjacentWars=foreign.filter(x=>neighbours.some(r=>r.owner===x));
+    const contacts=adjacentWars.length?adjacentWars:foreign;
+    const contact=contacts.length?contacts[Math.abs(s.year)%contacts.length]:null;
+    const enemy=contact||opponents[0];
     const internal=internalOpponent(enemy);
     const campaignVote=s.front&&front.civil(s,owner,enemy)&&front.convention(s,owner);
     const contest=campaignVote&&!front.stalledAssembly(s)&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
       (f.stability>=25||f.food>=0||f.treasury>=0);
-    if(enemy && !internal && !contest && (contact||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
-      const concession=!contact&&estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
+    // A deadlocked assembly can discuss a truce even if both governments
+    // are solvent. Nothing binds the recipient before a reply is delivered.
+    const deadlock=campaignVote&&front.stalledAssembly(s);
+    if(enemy && !internal && !contest && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
+      const concession=!contact&&!deadlock&&estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
       sendInquiry(s,owner,enemy,'peace',{offerRegion:concession?.id||null});
     }
     if(!enemy && f.treasury>35){const neighbor=reportedNeighbors().find(r=>r.owner!==owner&&r.owner!=='rebels'&&relation(s,owner,r.owner)>=0&&!isAllied(s,owner,r.owner));if(neighbor && rnd(s)<.2)diplomacy(s,owner,neighbor.owner,'improve')}
