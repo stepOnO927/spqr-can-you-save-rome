@@ -154,8 +154,17 @@ export function aiInnovation(s,owner){
  // that also drives a seeded court's later finances and family decisions.
  const candidates=ALL.filter(i=>!['ritual_precinct','training_fields'].includes(i.id)&&!canResearch(s,owner,i.id)&&affordable(i.cost));
  const ritualNeed=s.regions.some(r=>r.owner===owner&&r.population?.satisfaction<45&&!r.buildings?.includes('ritual_precinct'));
+ // Schedule the first sanctuary before competing projects consume its materials.
+ const goal=s.world?.imperium?.enabled===false?undefined:s.paths?.nations?.[owner]?.goal;
+ const needsTemple=goal===1&&!s.regions.some(r=>r.owner===owner&&(r.buildings?.includes('ritual_precinct')||r.construction?.id==='ritual_precinct'));
+ if(needsTemple&&x.knownMaterial.includes('ritual_precinct')){
+  const city=s.regions.find(r=>r.owner===owner&&!canConstruct(s,owner,r.id,'ritual_precinct'));
+  if(city&&affordable(byId('ritual_precinct').buildCost)){startConstruction(s,owner,city.id,'ritual_precinct');return}
+ }
+ const priorities=needsTemple?['ritual_precinct']:goal===3?['roads','archives','water','metalworking','philosophical_patronage']:[];
+ const focused=priorities.find(k=>!canResearch(s,owner,k)&&affordable(byId(k).cost));
  const ritualReady=ritualNeed&&!s.wars.some(w=>w.includes(owner))&&f.treasury>=reserve+80&&!canResearch(s,owner,'ritual_precinct')&&affordable(20);
- if(!x.research){if(ritualReady)startResearch(s,owner,'ritual_precinct');else if(candidates.length){const pick=candidates[Math.abs(s.year*12+s.month+owner.length*7)%candidates.length];startResearch(s,owner,pick.id)}}
+ if(!x.research){if(focused)startResearch(s,owner,focused);else if(ritualReady)startResearch(s,owner,'ritual_precinct');else if(candidates.length){const pick=candidates[Math.abs(s.year*12+s.month+owner.length*7)%candidates.length];startResearch(s,owner,pick.id)}}
  if(s.month%4===0){
   const project=s.regions.filter(r=>r.owner===owner).flatMap(r=>x.knownMaterial.map(id=>[r,id])).find(([r,id])=>(id!=='ritual_precinct'||r.population?.satisfaction<45)&&!canConstruct(s,owner,r.id,id)&&affordable(byId(id).buildCost));
   if(project&&f.treasury>50)startConstruction(s,owner,project[0].id,project[1]);

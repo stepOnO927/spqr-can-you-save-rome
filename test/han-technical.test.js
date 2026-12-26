@@ -112,11 +112,17 @@ test('37. no placeholder mechanics: every eastern button and edict works',()=>{
 });
 
 test('38. the expansion achievement stays hidden until finalization',()=>{
- const s=roman();s.wars=[];
+ // A defeat freezes the calendar. Keep this diplomatic round trip at peace
+ // instead of making an unrelated achievement depend on a civil-war AI seed.
+ const s=roman();s.wars=[];s.simPeace=true;
  let n=0;while(!embassyConditions(s).reports&&n<80){romanTick(s);n++}
  s.factions[s.player].treasury=500;s.regions.find(r=>r.id==='parthia')||assert.fail('parthia');
  const r=sendEmbassyToSeres(s);assert.ok(r.ok,JSON.stringify(embassyConditions(s)));
- let m=0;while(hanWorld(s).embassy.status!=='returned'&&m<200){romanTick(s);m++}
+ let m=0;while(hanWorld(s).embassy.status!=='returned'&&m<200){
+  const before=s.year*12+s.month;romanTick(s);m++;
+  assert.equal(s.year*12+s.month,before+1,'the campaign clock must advance');
+  assert.equal(!!s.defeat,false);
+ }
  assert.equal(hanWorld(s).embassy.status,'returned');assert.ok(m>=30+RELAY_MONTHS.trade,'there and back takes years: '+m);
  assert.ok(!JSON.stringify(s.log).includes('Envoys to the Seres'),'not announced as an achievement during play');
  s.victory=true;const f=finalizeCampaign(s);assert.ok(f.ok);assert.ok(f.archive.achievements.some(a=>a.id==='seric_embassy'));

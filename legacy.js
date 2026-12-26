@@ -3,7 +3,21 @@ import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 import {initializeDynasties} from './dynasties.js?v=world-main-merge-1';
 import {storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
 
-export function canFinalizeCampaign(s){return !!(s.victory||s.defeat||s.peacefulVictory||s.world?.dynasties?.scenario?.stage==='resolved')}
+// An immortal path is independent of the civil war. An AI milestone never
+// ends the player's campaign, and continuing play can earn further paths.
+export function earnedPaths(s){
+ const wins=s.paths?.wins;
+ if(!Array.isArray(wins))return [];
+ const seen=new Set(),earned=[];
+ for(const win of wins){
+  if(win?.id!==s.player||!Number.isInteger(win.path)||win.path<0||win.path>3||
+     !Number.isInteger(win.year)||!Number.isInteger(win.month)||win.month<1||win.month>12||seen.has(win.path))continue;
+  seen.add(win.path);
+  earned.push({id:win.id,path:win.path,year:win.year,month:win.month});
+ }
+ return earned;
+}
+export function canFinalizeCampaign(s){return !!(earnedPaths(s).length||s.victory||s.defeat||s.peacefulVictory||s.world?.dynasties?.scenario?.stage==='resolved')}
 
 // Older ruler histories use ':' between IDs, while simulated IDs themselves
 // contain a colon. Keep their existing save format and recover complete IDs.
@@ -19,6 +33,7 @@ export function finalizeCampaign(s){
  for(const ruler of d.rulers.filter(r=>r.faction===s.player))for(const id of rulerIds(ruler.current))own.add(id);
  for(const defection of s.world.defections||[])if(defection.from===s.player||defection.to===s.player)own.add(defection.id);
  const familyIds=[...new Set([...own].map(id=>s.world.characters[id]?.familyId).filter(Boolean))];
+ const pathWins=earnedPaths(s);
  const archive={id:`${s.player}-${Math.abs(s.year)}-${s.month}-${s.seed}`,faction:s.player,year:s.year,month:s.month,simulated:true,
   rulers:d.rulers.filter(r=>r.faction===s.player).map(r=>({...r,names:rulerIds(r.current).map(id=>CHARACTER_CATALOG[id]?.name||[id,id])})),
   families:familyIds.map(id=>({id,name:d.families[id]?.name||[id,id],members:[...own].filter(person=>s.world.characters[person]?.familyId===id).map(person=>({id:person,name:CHARACTER_CATALOG[person]?.name||[person,person],alive:s.world.characters[person].alive}))})),
@@ -42,10 +57,17 @@ export function finalizeCampaign(s){
   annualReviews:(s.chronicle?.annual||[]).map(x=>({...x})),
   nationalAmbition:s.historyWheels?.ambition?{id:s.historyWheels.ambition,chosenAt:{...s.historyWheels.chosenAt},changes:(s.historyWheels.changes||[]).map(x=>({...x})),custom:s.historyWheels.custom?{...s.historyWheels.custom}:null}:null,
   causalChains:(s.historyWheels?.chains||[]).map(c=>({id:c.id,type:c.type,status:c.status,cause:{...c.cause},factions:c.factions?[...c.factions]:[],coalitionId:c.coalitionId||null,characterId:c.characterId||c.senderId||null,characterName:CHARACTER_CATALOG[c.characterId||c.senderId]?.name||null,armyId:c.armyId||null,territoryId:c.territoryId||null,territoryName:s.regions.find(r=>r.id===c.territoryId)?.name||null,response:c.response,openedAt:c.openedAt,closedAt:c.closedAt||null,events:(c.events||[]).map(e=>({...e}))})),
-  victory:!!s.victory,defeat:!!s.defeat,peacefulVictory:!!s.peacefulVictory,scenario:d.scenario?{...d.scenario}:null};
+  pathWins,victory:!!s.victory||(!s.defeat&&pathWins.length>0),defeat:!!s.defeat,peacefulVictory:!!s.peacefulVictory,scenario:d.scenario?{...d.scenario}:null};
  // Compute and reveal earned distinctions only after an official finalization.
  // They are archival recognition, with no permanent gameplay reward to duplicate.
- archive.achievements=[];
+ const distinctions=[
+  ['legacy','A lasting legacy','巨作传世'],['faith','A faith across borders','万邦同信'],
+  ['dominion','Keeper of the capitals','万都共主'],['science','A new age of science','科技新纪元']
+ ];
+ archive.achievements=pathWins.map(({path})=>{
+  const [key,en,zh]=distinctions[path];
+  return {id:'immortality_'+key,name:[en,zh]};
+ });
  if((s.agreements||[]).some(t=>t.parties?.includes(s.player))||(s.alliances||[]).some(a=>a.includes(s.player))||(s.world.allianceHistory||[]).some(a=>a.parties.includes(s.player)))archive.achievements.push({id:'diplomatic_table',name:['At the Diplomatic Table','外交谈判桌']});
  if((s.coalitions||[]).some(c=>c.parties?.includes(s.player)||(c.departures||[]).some(x=>x.actor===s.player)))archive.achievements.push({id:'common_cause',name:['A Common Cause','共同事业']});
  if((s.world.movements||[]).some(m=>m.parent===s.player&&m.stage==='settled'&&['negotiated','reform','transfer'].includes(m.outcome)))archive.achievements.push({id:'peaceful_settlement',name:['A Peaceful Settlement','和平和解']});
