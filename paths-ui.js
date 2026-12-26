@@ -1,3 +1,5 @@
+import {racePanel} from './campaign-race-ui.js';
+import {pledge} from './campaign-clock.js';
 import {debatePreview,reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
 import {TRADITIONS} from './religious-demographics.js';
 import {IDEAS,MATERIALS} from './inventions.js?v=world-main-merge-1';
@@ -145,7 +147,7 @@ export function openPaths(s,zh,api,foreign=null,win=null){
  <nav>${data.map((a,i)=>`<button data-do="tab" data-key="${i}" aria-pressed="${i===tab}" style="--tone:${palette[i]};--pct:${n.progress[i]}%"><i>${engraving(i)}</i><span>${t(titles[i])}<b>${n.progress[i]}%</b></span></button>`).join('')}</nav>
  <div class="imm-bar">${win?'':review}${sites} ${owner}　${Math.floor(f.treasury)} ¤　✦ ${x.faith} ${btn('tree','',t('科技与思想|Tech & civics'))}${n.project?label(n.project.key)+' · '+n.project.left:''}${r?.instituteJob?label(r.instituteJob.key)+' · '+r.instituteJob.left:''}</div>
  <div class="imm-msg" role="status">${esc(msg||t(['培养四类人才，委托创作，再向外国巡展。|Train four professions, commission works and tour abroad.','从祭仪场所开始，先知需 20 信仰，创教需 16。|Build a precinct, recruit a prophet for 20 faith, then found for 16.','点击原始首都定位，消灭守军并解除围城。|Locate a seat, defeat its garrison and lift the siege.','先研究基础科技，再推进六科。培养两位科学家和一位建筑师。|Study prerequisites, advance six disciplines and train two scientists and an architect.'][tab]))} ${x.research?label(x.research.id)+' · '+x.research.remaining:''} ${r?.construction?label(r.construction.id)+' · '+r.construction.remaining:''}</div>
- <main class="imm-layout"><div>${body}
+ <main class="imm-layout"><div>${racePanel(s,zh,name,region,btn)}${body}
  <details><summary>${t('九项制度改革 · 15 ¤ · 3 月|Nine reforms · 15 ¤ · 3 mo')} ${n.law?label(n.law.key)+' · '+n.law.left:''}</summary>
  ${Object.entries(reforms).map(([k,v])=>`<article>${prep(v)} → ${n.laws?.includes(k)?'✓ '+label(k):btn('reformLaw',k,label(k))}</article>`).join('')}</details></div><div>${group(t('胜利条件|Conditions')+'　'+n.streak[tab]+'/'+info.duration+t(' 月| mo'),info.counts.map(([v,m],i)=>`<p>${t(goals[tab][i])}　<b>${tab===0&&i===4?(v/100).toFixed(1)+'% / >60%':v+'/'+m}</b><progress max="${m||1}" value="${v}"></progress></p>`).join(''))}
  ${group(t('地图图层|Map layers'),modes.map((a,i)=>btn('map',i,t(a))).join('')+btn('map','off',t('恢复|Reset')))}
@@ -167,6 +169,7 @@ export function openPaths(s,zh,api,foreign=null,win=null){
   const b=e.target.closest('[data-do]');if(!b)return;
   const {do:k,key,to}=b.dataset;
   const val=q=>d.querySelector(q)?.value;
+  if(k==='pledge'){pledge(s,id,key);refresh();return}
   if(k==='tab'){tab=+key;msg='';draw();return}
   if(['tree','map','locate','close','new','archive'].includes(k)){close();api.done(k,key);return}
   if(k==='extreme'){if(!w.wins.length){w.extreme=!w.extreme;for(const a of Object.values(w.nations))a.streak[1]=0}refresh();return}

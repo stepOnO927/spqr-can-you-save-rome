@@ -149,6 +149,7 @@ export const relation = (s,a,b) => knownRelation(s,a,b);
 export const isAllied = (s,a,b) => knownAlliance(s,a,b);
 const strength = (s,id) => s.armies.filter(a=>a.owner===id).reduce((v,a)=>v+a.men,0);
 
+import {advanceClock} from './campaign-clock.js';
 import {initPaths,advancePaths} from './paths.js';
 export function newGame(player='caesar'){
   if(!PLAYABLE.includes(player))throw new Error('Invalid playable faction');
@@ -1836,6 +1837,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   if(councilActive)advanceCouncil(s,hadRome);
   advanceWheels(s,{forecast:forecastEconomy});
   advanceLegend(s);
+  advanceClock(s,autoplayPlayer);
   chronicleLetters(s,recordCampaignTurn(s,chronicleBefore));
   advanceMailReports(s);
   return s;
