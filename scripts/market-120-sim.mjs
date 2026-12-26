@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {newGame,tick,upgradeSave,recruit,issueMilitaryOrder} from '../engine.js?v=world-main-merge-1';
 import {newHanGame,tick as tickHan,loadHanSave} from '../han/engine.js?v=world-main-merge-1';
 import {rulerPortrait} from '../han/rulers.js';
 import {courtPortraitSrc} from '../han/court-portrait.js';
@@ -143,10 +143,24 @@ const combinedBalance=(campaign,good)=>{
 };
 const combinedGoods=[...new Set([...romanGoods,...easternGoods])];
 const openingCombined=Object.fromEntries(combinedGoods.map(good=>[good,combinedBalance(attached,good).physical]));
+// The trade contract requires a functioning Achaian port on arrival.
+ // Pay for a garrison after the opening census: the weapons lot must
+ // balance too. The passive and defended campaigns run in roman-trials.
+const openingCash=attached.factions.senate.treasury;
+assert.ok(recruit(attached,'achaia'),'the Senate needs a real port garrison');
+assert.equal(attached.factions.senate.treasury,openingCash-24);
+for(const a of attached.armies.filter(a=>a.owner==='senate'))assert.ok(issueMilitaryOrder(attached,a.id,'guard').ok);
 let romanPurchase=null,loadedInTransit=false;
 for(let i=0;i<120;i++){
  const before=attached.year*12+attached.month;
- tick(attached);
+ if(attached.defeat){
+  // Never use spectator progression to buy, save or complete a delivery.
+  assert.ok(loadedInTransit);
+  assert.equal(hanWorld(attached).bridge.settled[eastbound.shipment.id].status,'delivered');
+  tick(attached);
+  assert.equal(attached.year*12+attached.month,before,'a defeated human cannot advance');
+  tick(attached,{autoplayPlayer:true});
+ }else tick(attached);
  assert.equal(attached.year*12+attached.month,before+1,'attached Roman and Han campaign time stalled');
  const offered=romanView(attached).availableImports.find(x=>x.id===eastbound.shipment.id);
  if(offered){
