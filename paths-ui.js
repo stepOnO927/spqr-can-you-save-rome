@@ -1,4 +1,4 @@
-import {debatePreview,reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
+import {rationQuote,debatePreview,reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
 import {TRADITIONS} from './religious-demographics.js';
 import {IDEAS,MATERIALS} from './inventions.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
@@ -128,6 +128,12 @@ export function openPaths(s,zh,api,foreign=null,win=null){
    group(t('宗教外交|Faith diplomacy')+' · '+name(foreignId),t('停传 24 个月 · 关系低于 10 时需 8 ¤，互约免费，赎金 12 ¤。|24 months · 8 ¤ below 10 relations, mutual free, ransom 12 ¤.')+'<p>'+['stop','mutual','withdraw','pass','ransom','recognize',...(n.grievances[foreignId]>w.time?['reparations']:[])].map(k=>btn('treaty',k,label(k),foreignId)).join('')+'</p>'+w.treaties.filter(a=>a.actor===id||a.host===id).map(a=>`<p>${name(a.actor)} → ${name(a.host)} · ${a.broken?label('broken'):a.end-w.time+t(' 月| mo')}</p>`).join(''))+facilities(9);
  }
  if(tab===2)body=group(t('原始首都 · 守住六个月|Original seats · hold for six months'),Object.entries(w.seats).map(([k,v])=>`<article>${name(k)}　${btn('locate',v,'♜ '+region(v))} → ${name(s.regions.find(r=>r.id===v).owner)} ${s.armies.some(a=>a.siege?.region===v)?t('围城|Siege'):''}</article>`).join(''))+
+ s.armies.filter(a=>a.owner===id&&rationQuote(s,id,a)).map(a=>{
+  const q=rationQuote(s,id,a);
+  return group(text(a.name)+' · '+region(a.region),t('断粮时按月消耗随军口粮，优先保留一份民粮。|An isolated army eats carried rations monthly. One grain lot stays with civilians.')+
+    '<p>'+t('已有|Carried')+' '+(a.fieldRations||0)+' / '+a.men+' '+t('人月|soldier-months')+'</p>'+
+    btn('fieldMill',a.id,t('加工一份谷物 · 6000 人月|Mill 1 grain · 6,000 soldier-months')+' · '+q.cost+' ¤',a.region));
+ }).join('')+
  (w.seats.han?group(t('西域远征 · 米底与鄯善之间|Central Asian expedition'),s.armies.filter(a=>a.owner===id&&['media','shanshanOasis'].includes(a.region)).map(a=>btn('passage',a.id,text(a.name)+' · 18 ¤ + 20 '+t('粮 · 8 月|food · 8 mo'))).join('')):'');
  if(tab===3){
   const era=Math.floor(n.levels.reduce((v,k)=>v+k,0)/4.5);
@@ -172,7 +178,7 @@ export function openPaths(s,zh,api,foreign=null,win=null){
   if(['tree','map','locate','close','new','archive'].includes(k)){close();api.done(k,key);return}
   if(k==='extreme'){if(!w.wins.length){w.extreme=!w.extreme;for(const a of Object.values(w.nations))a.streak[1]=0}refresh();return}
   if(k==='execute'&&!confirm(t('处决将损害外交关系，并可能引发殉道。确定？|Execution damages relations and may create a martyr. Proceed?')))return;
-  const result=action(s,id,k,['found','reform'].includes(k)?val('[data-sel=doctrine]'):key,k==='travel'?destination:k==='passage'?(s.armies.find(a=>a.id===key)?.region==='media'?'shanshanOasis':'media'):place,to,{name:val('#imm-name'),badge:val('[data-sel=badge]'),color:val('#imm-color')});
+  const result=action(s,id,k,['found','reform'].includes(k)?val('[data-sel=doctrine]'):key,k==='fieldMill'?to:k==='travel'?destination:k==='passage'?(s.armies.find(a=>a.id===key)?.region==='media'?'shanshanOasis':'media'):place,to,{name:val('#imm-name'),badge:val('[data-sel=badge]'),color:val('#imm-color')});
   msg=k==='debate'&&result==='ok'?name(w.events[0].actor)+' · '+label('debate'):label(result);refresh();
   if(k==='debate'&&result==='ok'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)d.querySelector('.imm-msg').animate([{background:'#ac7f32',transform:'scale(1.05)'},{background:'#161b19',transform:'scale(1)'}],{duration:900});
  };

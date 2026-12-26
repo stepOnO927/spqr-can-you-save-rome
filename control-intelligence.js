@@ -60,14 +60,14 @@ const log=(s,en,zh)=>{s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.l
 
 // An unnamed traveler observes a specified theater halfway through a round trip.
 // Its sealed observation stays private until the return journey succeeds.
-export function requestControlReport(s,id){
+export function requestControlReport(s,id,actor=s.player){
  initializeControlKnowledge(s);s.controlScouts||=[];
- const actor=s.player,r=s.regions.find(x=>x.id===id),f=s.factions[actor];
+ const r=s.regions.find(x=>x.id===id),f=s.factions[actor];
  if(!r||!f||!s.regions.some(x=>x.owner===actor)||r.owner===actor)return {ok:false,reason:'unavailable'};
  if(s.controlScouts.some(x=>x.actor===actor&&x.region===id&&x.status==='pending'))return {ok:false,reason:'pending'};
  if(f.treasury<5)return {ok:false,reason:'treasury'};
  f.treasury-=5;s.controlScouts.unshift({actor,region:id,status:'pending',remaining:4,year:s.year,month:s.month});
- log(s,'Travelers set out to investigate a theater; a report may take four months.','商旅已出发调查战区；报告可能需要四个月。');return {ok:true};
+ if(actor===s.player)log(s,'Travelers set out to investigate a theater; a report may take four months.','商旅已出发调查战区；报告可能需要四个月。');return {ok:true};
 }
 
 export function advanceControlScouts(s){

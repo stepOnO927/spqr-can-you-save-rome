@@ -1,3 +1,4 @@
+import {RATION_SOLDIER_MONTHS,produceMarketGood} from './market-goods.js?v=world-main-merge-1';
 import {reserveBudget} from './front.js';
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {startResearch,startConstruction} from './inventions.js?v=world-main-merge-1';
@@ -13,7 +14,7 @@ const seats={senate:'roma',caesar:'cisalpine',han:'hanGuanzhong',shanshan:'shans
 const idx=(s,id)=>s.regions.find(r=>r.id===id);
 const clock=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
-const war=(s,a,b)=>s.wars.some(w=>w.includes(a)&&w.includes(b));
+const war=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 const clamp=(v,max=100)=>Math.max(0,Math.min(max,v));
 const has=(r,k)=>r?.buildings?.includes(k);
 const land=(s,id)=>s.regions.filter(r=>r.owner===id);
@@ -203,6 +204,17 @@ function preach(s,u,r,points,active){
  }
  convert(r,u.faith,points*(n?.policy==='unity'&&n.faith!==u.faith?.65:1));
 }
+// Feed an isolated garrison from its own local market. One batch needs
+// a real grain lot and paid processing, and leaves a civilian reserve.
+export function rationQuote(s,id,a){
+ const r=a&&idx(s,a.region),stock=r&&goods(s,r).grain;
+ if(!r||a.owner!==id||r.owner!==id||a.move||a.siege||a.reorg||!(a.men>0)||
+    a.expeditionSupply?.status!=='cut_off'||r.loyalty<35||
+    s.armies.some(b=>b.siege?.region===r.id)||!stock||!goods(s,r).provisions||!(stock.stock>=2)||
+    !Number.isFinite(stock.price)||stock.price<=0||
+    (a.fieldRations||0)+RATION_SOLDIER_MONTHS>a.men*6+RATION_SOLDIER_MONTHS)return null;
+ return {cost:Math.ceil(stock.price)+1,place:r.id};
+}
 export function action(s,id,kind,key,place,target,extra={}){
  const w=initPaths(s),n=w.nations[id],r=idx(s,place),f=s.factions[id],x=s.inventions[id],other=w.nations[target];
  if(!n||!r||!x||!alive(s,id))return 'region';
@@ -210,7 +222,17 @@ export function action(s,id,kind,key,place,target,extra={}){
  const pay=(cost,faith=0)=>{if((cost>0&&f.treasury<cost)||x.faith<faith)return false;f.treasury-=cost;x.faith-=faith;return true};
  
  const rival=other&&target!==id&&alive(s,target);
- // Public granaries: aid is taken from the national reserve, never a money grant.
+ if(kind==='fieldMill'){
+  const a=s.armies.find(a=>a.id===key),q=rationQuote(s,id,a);
+  if(!q||q.place!==place)return 'region';
+  if(!pay(q.cost))return 'cost';
+  const market=s.markets.regions[place];
+  produceMarketGood(market,'provisions',1);
+  const stock=market.goods.provisions;
+  stock.usedForMilitary=(stock.usedForMilitary||0)+1;
+  a.fieldRations=(a.fieldRations||0)+RATION_SOLDIER_MONTHS;
+  return 'ok';
+ }
  // Local administrators can distribute one shipment per region per quarter.
  if(kind==='annona'){
   if(!mine||!r.population||r.loyalty>=80||s.armies.some(a=>a.siege?.region===place))return 'region';
@@ -589,6 +611,18 @@ function advanceCountry(s,w,id,n,rs,ai){
   if(!reserveBudget(s,id)&&(strategy?.goal!=='diplomacy'||f.treasury>90||ministry))plan(s,w,id,n,rs,active);
  }
 }
+// Reserve the primary campaign and redirect spare funds only after
+// several years without a new high. This also works on older campaigns.
+export function patronageFallback(w,n,f,regions){
+ if(![2,3].includes(n.goal)||w.time-w.start<72)return false;
+ const progress=n.progress[n.goal],last=n.campaignReview;
+ if(!last||last.goal!==n.goal||progress>last.best||last.since>w.time){
+  n.campaignReview={goal:n.goal,best:progress,since:w.time};
+  return false;
+ }
+ if(progress>=95||regions<3||f.food<60||f.treasury<45)return false;
+ return w.time-last.since>=60&&w.time-w.start>=156&&last.best>=(n.goal===2?60:35);
+}
 function plan(s,w,id,n,rs,active){
  const f=s.factions[id],x=s.inventions[id];
  const late=w.time-w.start>=72;
@@ -619,7 +653,9 @@ function plan(s,w,id,n,rs,active){
  }
  if(f.treasury<(late&&n.goal===0?5:9)&&n.goal!==1)return;
  const study=k=>!known(s,id,k)&&!x.research&&act('study',k)==='ok';
- if(n.goal===0){
+ const diversify=patronageFallback(w,n,f,rs.length);
+ // Alternate the arts and sciences when the foreign book exchange stalls.
+ if(n.goal===0||diversify&&(n.goal===2||w.time%2===0)){
   const books=w.works.filter(a=>a.origin===id&&!a.lost),epics=books.filter(a=>a.quality>=4);
   const genres=new Set(epics.map(a=>a.role));
   if(w.time%4===0&&f.treasury>12&&epics.length&&(!late||epics.length>=12||f.treasury>=25)){
@@ -628,7 +664,7 @@ function plan(s,w,id,n,rs,active){
    const hosts=Object.keys(w.nations).filter(k=>k!==id&&alive(s,k)&&!war(s,id,k)&&!(w.nations[k].bans[id]>w.time))
     .map(k=>{const regions=land(s,k);return {k,reach:total(regions,r=>readers(r)*r.population.total)/(total(regions,r=>r.population.total)||1)}});
    const book=epics.filter(a=>!a.tour&&!a.destroyed&&a.holder===id).sort((a,b)=>Number(b.copies>1)-Number(a.copies>1)||b.quality-a.quality)[0];
-   if(book)for(const host of hosts.filter(a=>a.reach<25).sort((a,b)=>a.reach-b.reach)){
+   if(book)for(const host of hosts.filter(a=>a.reach<(late&&n.progress[0]>=90?60:25)).sort((a,b)=>a.reach-b.reach)){
     if(book.copies<2&&act('copy',book.id)!=='ok')break;
     if(act('tour',book.id,home,host.k)==='ok')break;
    }

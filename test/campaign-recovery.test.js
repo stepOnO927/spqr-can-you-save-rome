@@ -96,3 +96,128 @@ test('western dominion stages a paid eight-month passage and respects reservatio
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
  assert.equal(restored.armies.find(x=>x.id===a.id).move.remaining,8);
 });
+
+import {relieveSeat} from '../engine.js?v=world-main-merge-1';
+import {rationQuote} from '../paths.js';
+import {requestControlReport,advanceControlScouts} from '../control-intelligence.js';
+import {advanceExpeditionSupply} from '../expedition-supply.js';
+
+test('a landless enemy in a seat triggers a real relief order, not automatic control',()=>{
+ const s=newGame('senate'),a=s.armies.find(x=>x.owner==='senate');
+ const id='cisalpine';
+ for(const r of s.regions)r.owner='senate';
+ Object.assign(a,{region:'italiaN',men:6000,morale:80,order:null,move:null,siege:null});
+ s.armies=[a,{id:'remnant',owner:'numidia',men:1,region:id}];
+ const reserve=new Set([id]);
+ assert.equal(relieveSeat(s,a.owner,[a],new Set()),false);
+ s.wars.push(['senate','numidia']);
+ assert.equal(relieveSeat(s,a.owner,[a],reserve),false);
+ reserve.clear();
+ a.order={kind:'guard',source:'frontier_ai'};
+ assert.equal(relieveSeat(s,a.owner,[a],reserve),false);
+ a.order=null;
+ assert.equal(relieveSeat(s,a.owner,[a],reserve),true);
+ assert.ok(reserve.has(id));
+ assert.equal(a.move.to,id);
+ assert.equal(a.region,'italiaN');
+ assert.equal(s.armies[1].men,1);
+ assert.equal(metrics(s,a.owner)[2].counts[0][0],Object.keys(s.paths.seats).length-1);
+ assert.equal(s.paths.wins.length,0);
+});
+test('AI reconnaissance pays from the acting treasury and waits for a sealed report',()=>{
+ const s=newGame('han'),c=s.factions.senate,j=s.factions.han.treasury;
+ const before=c.treasury,log=s.log.length;
+ assert.equal(requestControlReport(s,'shanshanOasis','senate').ok,true);
+ assert.equal(requestControlReport(s,'shanshanOasis','senate').reason,'pending');
+ const op=s.controlScouts[0];
+ assert.deepEqual([c.treasury,s.factions.han.treasury,s.log.length,op.actor,op.remaining],[before-5,j,log,'senate',4]);
+ advanceControlScouts(s);advanceControlScouts(s);
+ assert.ok(op.sealed);
+ assert.equal(op.status,'pending');
+ assert.equal(op.remaining,2);
+});
+test('cut-off field milling conserves grain and cash and consumes physical stores only once per month',()=>{
+ const s=newGame('han'),id='senate',a=s.armies.find(x=>x.owner===id),r=s.regions.find(r=>r.id==='shanshanOasis');
+ s.armies=[a];
+ Object.assign(a,{region:r.id,men:4000,move:null,order:null,siege:null,expeditionSupply:{status:'cut_off'}});
+ Object.assign(r,{owner:id,administrativeStatus:'administered',loyalty:50});
+ const m=s.markets.regions[r.id],f=s.factions[id];
+ Object.assign(m.goods.grain,{stock:2,price:3,usedForManufacture:0});
+ m.goods.provisions.usedForMilitary=0;
+ f.treasury=3;
+ assert.equal(rationQuote(s,'han',a),null);
+ assert.equal(action(s,id,'fieldMill',a.id,r.id),'cost');
+ assert.equal(m.goods.grain.stock,2);
+ f.treasury=10;
+ assert.equal(action(s,id,'fieldMill',a.id,'roma'),'region');
+ assert.equal(action(s,id,'fieldMill',a.id,r.id),'ok');
+ assert.equal(action(s,id,'fieldMill',a.id,r.id),'region');
+ assert.deepEqual([f.treasury,m.goods.grain.stock,m.goods.grain.usedForManufacture,m.goods.provisions.usedForMilitary,a.fieldRations],[6,1,1,1,6000]);
+ advanceExpeditionSupply(s);advanceExpeditionSupply(s);
+ assert.deepEqual([a.fieldRations,a.expeditionSupply.status,a.provisionsUsed],[2000,'full',4000]);
+ const save=upgradeSave(JSON.parse(JSON.stringify(s)));
+ const b=save.armies.find(x=>x.id===a.id);
+ save.month++;
+ advanceExpeditionSupply(save);
+ assert.deepEqual([b.fieldRations,b.expeditionSupply.status],[2000,'cut_off']);
+});
+
+import {patronageFallback} from '../paths.js';
+import {marchLoad} from '../engine.js?v=world-main-merge-1';
+test('a long blockade can fund the arts without switching goal, spending reserves or awarding a win',()=>{
+ const s=newGame('senate'),w=s.paths,n=w.nations.senate,f=s.factions.senate;
+ w.time=w.start+156;
+ Object.assign(f,{treasury:55,food:100});
+ n.goal=2;n.progress[2]=65;
+ assert.equal(patronageFallback(w,n,f,4),false);
+ w.time+=59;
+ assert.equal(patronageFallback(w,n,f,4),false);
+ n.progress[2]=75;w.time+=1;
+ assert.equal(patronageFallback(w,n,f,4),false);
+ const save=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(save.paths.nations.senate.campaignReview,n.campaignReview);
+ w.time+=60;
+ assert.equal(patronageFallback(w,n,f,4),true);
+ assert.deepEqual([n.goal,f.treasury,f.food,w.wins.length],[2,55,100,0]);
+ f.food=35;
+ assert.equal(patronageFallback(w,n,f,4),false);
+ f.food=100;n.progress[2]=95;
+ assert.equal(patronageFallback(w,n,f,4),false);
+});
+test('a march still gets its full leg during a shortage before packing extra provisions',()=>{
+ const s=newGame('caesar'),a=s.armies.find(a=>a.id==='xiii'),f=s.factions.caesar;
+ ledger(s);
+ Object.assign(a,{provisions:6,move:{elapsed:0,remaining:2}});
+ const r=s.regions.find(r=>r.id===a.region);r.supply=14;r.owner=a.owner;
+ f.food=9;s.difficulty='standard';
+ assert.equal(marchLoad(s,a,20,3),5);
+ s.difficulty='expert';
+ assert.equal(marchLoad(s,a,20,3),0);
+ assert.equal(marchLoad(s,a,20,5),4);
+ assert.equal(f.food,9);
+ f.food=18;
+ assert.equal(marchLoad(s,a,20,5),8);
+ s.wars=[];
+ assert.equal(marchLoad(s,a,20,5),14);
+ a.move.elapsed=1;
+ assert.equal(marchLoad(s,a,20,5),0);
+});
+
+import {journey} from '../paths.js';
+import {diplomacy,rebuildingRelations} from '../engine.js?v=world-main-merge-1';
+test('trade crosses domestic routes during war, respects hostile borders, and resumes after peace',()=>{
+ const s=newGame('senate');
+ assert.ok(journey(s,'roma','italiaN','senate',true).length);
+ assert.deepEqual(journey(s,'roma','cisalpine','senate',true),[]);
+ assert.equal(diplomacy(s,'senate','caesar','peace',{acceptedTerms:true}),true);
+ assert.ok(journey(s,'roma','cisalpine','senate',true).length);
+ assert.equal(rebuildingRelations(s,'senate','caesar'),true);
+ assert.equal(rebuildingRelations(s,'caesar','senate'),true);
+ assert.equal(rebuildingRelations(s,'senate','egypt'),false);
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ loaded.year+=3;
+ assert.equal(rebuildingRelations(loaded,'senate','caesar'),false);
+ // Deliberate player orders can still break peace.
+ assert.equal(diplomacy(s,'senate','caesar','war'),true);
+ assert.deepEqual(journey(s,'roma','cisalpine','senate',true),[]);
+});
