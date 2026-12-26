@@ -150,7 +150,10 @@ test('cut-off field milling conserves grain and cash and consumes physical store
  assert.equal(m.goods.grain.stock,2);
  f.treasury=10;
  assert.equal(action(s,id,'fieldMill',a.id,'roma'),'region');
+ const before={...m.goods.provisions};
  assert.equal(action(s,id,'fieldMill',a.id,r.id),'ok');
+ assert.equal(m.goods.provisions.produced,before.produced+1);
+ assert.equal(m.goods.provisions.stock,before.stock);
  assert.equal(action(s,id,'fieldMill',a.id,r.id),'region');
  assert.deepEqual([f.treasury,m.goods.grain.stock,m.goods.grain.usedForManufacture,m.goods.provisions.usedForMilitary,a.fieldRations],[6,1,1,1,6000]);
  advanceExpeditionSupply(s);advanceExpeditionSupply(s);
@@ -262,4 +265,74 @@ test('foreign circulation leaves a finite copy abroad, then needs a new print ru
  assert.equal(s.factions.senate.treasury,5);
  assert.equal(book.copies,2);
  assert.equal(w.wins.length,0);
+});
+
+import {reviewQuietFronts,quietFront} from '../engine.js?v=world-main-merge-1';
+import {exhibitionRoute} from '../paths.js';
+test('a quiet front resets on battle, invasion and redeclaration, and never resolves war by itself',()=>{
+ let s=newGame('senate');
+ const a='galatia',b='egypt';
+ s.wars.push([a,b]);
+ s.armies=s.armies.filter(u=>![a,b].includes(u.owner));
+ reviewQuietFronts(s);
+ s.year+=9;
+ assert.equal(quietFront(s,a,b),false);
+ s.year++;
+ s=upgradeSave(JSON.parse(JSON.stringify(s)));
+ reviewQuietFronts(s);
+ assert.equal(quietFront(s,b,a),true);
+ assert.equal(quietFront(s,'caesar','senate'),false);
+ assert.ok(s.wars.some(x=>x.includes(a)&&x.includes(b)));
+ s.battles=[{year:s.year,month:s.month,attacker:{owner:a},defender:{owner:b}}];
+ reviewQuietFronts(s);
+ assert.equal(quietFront(s,a,b),false);
+ s.year+=3;
+ const unit={owner:a,men:500,region:s.regions.find(r=>r.owner===b).id};
+ s.armies.push(unit);reviewQuietFronts(s);
+ assert.equal(quietFront(s,b,a),false);
+ s.armies.pop();s.year+=3;reviewQuietFronts(s);
+ assert.equal(quietFront(s,b,a),true);
+ s.world.warGenerations={'egypt:galatia':1};
+ assert.equal(quietFront(s,b,a),false);
+ reviewQuietFronts(s);assert.equal(quietFront(s,b,a),false);
+});
+
+test('exhibitions reach an underserved region, keep the original and check transit before payment',()=>{
+ const s=newGame('senate');s.wars=[];
+ const w=s.paths,f=s.factions.senate;
+ const work={id:543,origin:'senate',holder:'senate',quality:5,copies:1,home:'roma',
+  reach:{roma:80,egypt:85},translations:[],routes:[]};
+ w.works.push(work);
+ const target='egypt',route=exhibitionRoute(s,'senate',work,target);
+ assert.ok(route.length>=2);
+ assert.notEqual(route.at(-1),'egypt');
+ assert.equal(s.regions.find(r=>r.id===route.at(-1)).owner,target);
+ f.treasury=50;
+ w.nations.egypt.bans.senate=w.time+6;
+ assert.equal(action(s,'senate','tour',543,'roma',target),'refuse');
+ delete w.nations.egypt.bans.senate;
+ work.holder='galatia';
+ assert.equal(action(s,'senate','tour',543,'roma',target),'refuse');
+ assert.deepEqual([work.copies,f.treasury],[1,50]);
+ work.holder='senate';
+ assert.equal(action(s,'senate','tour',543,'roma',target),'ok');
+ assert.deepEqual(work.tour.route,route.slice(1));
+ assert.deepEqual([work.copies,f.treasury],[0,47-route.length]);
+});
+
+test('a diplomatic mandate keeps envoy money without freezing funded civil projects',()=>{
+ const s=newGame('egypt'),w=s.paths,f=s.factions.egypt,n=w.nations.egypt;
+ s.wars=[];s.world.strategicPlans={egypt:{goal:'diplomacy'}};
+ f.treasury=26;f.food=72;n.goal=0;
+ w.start-=120;
+ advancePaths(s,true);
+ assert.equal(n.artist?.kind,'train');
+ assert.equal(f.treasury,18);
+ assert.deepEqual(w.wins,[]);
+ const low=newGame('egypt');low.world.strategicPlans={egypt:{goal:'diplomacy'}};
+ low.wars=[];low.paths.start-=120;low.factions.egypt.treasury=25;
+ low.factions.egypt.food=72;low.paths.nations.egypt.goal=0;
+ advancePaths(low,true);
+ assert.equal(low.paths.nations.egypt.artist,undefined);
+ assert.equal(low.factions.egypt.treasury,25);
 });

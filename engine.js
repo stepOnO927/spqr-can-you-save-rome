@@ -799,7 +799,9 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
    if(roll<.18||!hasDiplomaticSeat(s,letter.target)||(letter.target.endsWith('_claimant')&&(letter.targetGeneration??0)!==(s.world.dynasticGenerations?.[letter.target]||0)))sealed.status='no_reply';
    else if(letter.subject==='peace'&&(!hostile||!peaceWarIsCurrent(s,letter)))sealed.status='no_reply';
    else if(letter.subject==='peace'&&!letter.peaceTerms&&front.peaceInterest(s,letter.target,letter.actor)==='contest')sealed.status='refused';
-   else if(!(letter.subject==='peace'&&front.peaceInterest(s,letter.target,letter.actor)==='secure')&&
+   else if(letter.subject==='peace'&&quietFront(s,letter.actor,letter.target)&&!letter.peaceTerms&&!letter.titleAsset
+     ?roll<.42
+     :!(letter.subject==='peace'&&front.peaceInterest(s,letter.target,letter.actor)==='secure')&&
      (roll<(hostile?.65-peaceConcessionCredit(s,letter):rel<0?.46:.34)||letter.subject==='peace'&&estimatedStrength(s,letter.target,letter.actor)<strength(s,letter.target)*Math.max(.2,.6-2*peaceConcessionCredit(s,letter))&&s.factions[letter.target].stability>35))sealed.status='refused';
    else{
    const current=s.world.leadership[letter.target]||[],opening=OPENING_LEADERS[letter.target]||[],claimants=s.world.claimants[letter.target]||[],subject=letter.subject||'leaders';
@@ -859,7 +861,7 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
   if(letter.subject==='peace'&&reply.status==='answered'){
    // Older in-flight saves composed this outcome before the return journey.
    if(reply.claim?.[0]==='Peace accepted; the war has ended.'&&reply.claim?.[1]==='议和获接受；战争结束。')reply.claim=['The peace offer is accepted.','接受议和提议。'];
-   const settled=canSettlePeaceTerms(s,letter)&&diplomacy(s,letter.actor,letter.target,'peace',{acceptedByPlayer:!!reply.acceptedByPlayer&&letter.target===s.player,acceptedTerms:!!letter.peaceTerms||front.peaceInterest(s,letter.target,letter.actor)==='secure',titleAsset:letter.titleAsset});
+   const settled=canSettlePeaceTerms(s,letter)&&diplomacy(s,letter.actor,letter.target,'peace',{acceptedByPlayer:!!reply.acceptedByPlayer&&letter.target===s.player,acceptedTerms:!!letter.peaceTerms||front.peaceInterest(s,letter.target,letter.actor)==='secure'||!letter.titleAsset&&quietFront(s,letter.actor,letter.target),titleAsset:letter.titleAsset});
    if(settled&&letter.peaceTerms){const r=applyPeaceTransfer(s,letter);if(r&&(letter.actor===s.player||letter.target===s.player))log(s,`The delivered peace settlement transferred control of ${r.name[0]}${letter.peaceTransfer.titleTransferred?' and its legal title':''}.`,`已按送达的和平协议移交${r.name[1]}的控制权${letter.peaceTransfer.titleTransferred?'与法理归属':''}。`,{other:letter.actor===s.player?letter.target:letter.actor})}
    letter.peaceSettlement=settled?'concluded':'not_concluded';
    if(!settled&&(letter.actor===s.player||letter.target===s.player))log(s,'The acceptance was delivered, but no new peace settlement took effect because circumstances changed.','接受议和的回信已送达，但局势发生变化，新的和平协议未能生效。');
@@ -1288,6 +1290,28 @@ function aiSupplyReliefStep(s,army,owner){
 // After the command contest is resolved, the strategic AI may pursue
 // other capitals. Leave orders and ongoing sieges under local command.
 const romanFrontActive=(s,owner)=>!s.victory&&!s.defeat&&['caesar','senate'].includes(owner)&&front.civil(s,'senate','caesar');
+// Track quiet fronts by war, including years before the common era. A
+// new declaration, battle, siege or invasion restarts negotiations.
+export function reviewQuietFronts(s){
+ const w=s.paths;if(!w||!imperiumOn(s))return;
+ const now=s.year*12+s.month,reviews={};
+ for(const [a,b] of s.wars){
+  if(!w.nations[a]||!w.nations[b]||front.civil(s,a,b))continue;
+  const k=pair(a,b),generation=s.world.warGenerations?.[k]||0;
+  const old=w.quietFronts?.[k];
+  const active=(s.battles||[]).some(t=>t.year===s.year&&t.month===s.month&&
+   pair(t.attacker?.owner,t.defender?.owner)===k)||
+   s.armies.some(u=>u.men>0&&(u.owner===a||u.owner===b)&&
+    [u.region,u.move?.to,u.siege?.region].some(place=>place&&region(s,place)?.owner===(u.owner===a?b:a)));
+  reviews[k]=!active&&old?.generation===generation&&old.since<=now?old:{since:now,generation};
+ }
+ w.quietFronts=reviews;
+}
+export function quietFront(s,a,b){
+ const k=pair(a,b),r=s.paths?.quietFronts?.[k],now=s.year*12+s.month;
+ return !!r&&imperiumOn(s)&&isWar(s,a,b)&&!front.civil(s,a,b)&&r.generation===(s.world.warGenerations?.[k]||0)&&
+  now-s.paths.start>=120&&now-r.since>=36;
+}
 export function rebuildingRelations(s,owner,target){
  const now=s.year*12+s.month,peace=s.paths?.nations[owner]?.recentPeace;
  if((peace?.[target]??-Infinity)>now)return true;
@@ -1748,7 +1772,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const foreign=stalled?opponents.filter(x=>x!=='rebels'&&!internalOpponent(x)):[];
     const adjacentWars=foreign.filter(x=>neighbours.some(r=>r.owner===x));
     const contacts=adjacentWars.length?adjacentWars:foreign;
-    const contact=contacts.length?contacts[Math.abs(s.year)%contacts.length]:null;
+    const quiet=opponents.filter(x=>!internalOpponent(x)&&quietFront(s,owner,x)&&!hasPendingInquiry(s,owner,x));
+    const contact=quiet.length?quiet[Math.abs(s.year)%quiet.length]:contacts.length?contacts[Math.abs(s.year)%contacts.length]:null;
     const enemy=contact||opponents[0];
     const internal=internalOpponent(enemy);
     const campaignVote=s.front&&front.civil(s,owner,enemy)&&front.convention(s,owner);
@@ -1992,6 +2017,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   // Only mail received before the agreed launch month can release a reserved plan.
   advanceJointOperations(s,{sendLetter,estimatedStrength,autoplayPlayer});
   advancePaths(s,autoplayPlayer);
+  reviewQuietFronts(s);
   for(const owner of Object.keys(s.factions).filter(id=>autoplayPlayer||id!==s.player)){
     const override=autoplayPlayer&&owner===s.player&&playerDifficulty;if(!override){aiTurn(s,owner,{autoplayPlayer});if(owner!=='rebels'&&!front.reserveBudget(s,owner)){aiInnovation(s,owner);aiCivilization(s,owner)}continue}
     const originalDifficulty=s.difficulty,hadDifficulty=Object.prototype.hasOwnProperty.call(s,'difficulty');s.difficulty=playerDifficulty;
