@@ -182,3 +182,21 @@ function verifyFieldCommand(check,win,lose){
  }
 }
 test('a landless survivor cannot prolong the war for either seat',()=>verifyFieldCommand(romanFieldCommand,advanceRomanVictory,advanceRomanDefeat));
+
+import {closeCollapsedFront} from './engine.js?v=world-main-merge-1';
+test('a confirmed collapse releases the civil-war budget but leaves foreign wars and live forces alone',()=>{
+ const s=newGame('senate');
+ s.front||={};
+ s.wars=[['caesar','senate'],['senate','egypt']];
+ s.victor='senate';s.victory=true;
+ assert.equal(closeCollapsedFront(s),false);
+ for(const r of s.regions)if(r.owner==='caesar')r.owner='senate';
+ assert.equal(closeCollapsedFront(s),false);
+ s.armies=s.armies.filter(a=>a.owner!=='caesar');
+ s.victory=false;
+ assert.equal(closeCollapsedFront(s),false);
+ s.victory=true;
+ assert.equal(closeCollapsedFront(s),true);
+ assert.deepEqual(s.wars,[['senate','egypt']]);
+ assert.equal(closeCollapsedFront(s),false);
+});

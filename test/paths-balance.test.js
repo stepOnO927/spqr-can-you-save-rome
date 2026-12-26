@@ -107,3 +107,44 @@ test('mutual moratoria expire and the AI waits before renewing after reload',()=
  for(let i=0;i<18;i++){threat();step(s)}
  assert.ok(blocked());
 });
+
+test('a paid commission escapes a captured site without free materials or a duplicate charge',()=>{
+ const s=campaign(0),n=s.paths.nations.senate;
+ assert.equal(action(s,'senate','train','author','roma'),'ok');
+ for(let i=0;i<4;i++)step(s,false);
+ assert.equal(action(s,'senate','commission',n.people[0].id,'roma'),'ok');
+ const cash=s.factions.senate.treasury;
+ s.regions.find(r=>r.id==='roma').owner='caesar';
+ step(s,false);
+ const dest=n.artist.place;
+ assert.notEqual(dest,'roma');
+ assert.equal(n.artist.left,3);
+ const goods=s.markets.regions[dest].goods;
+ const supply=()=>goods.papyrus.stock+goods.timber.stock;
+ const before=supply();
+ for(let i=0;i<3;i++)step(s,false);
+ assert.equal(n.artist,undefined);
+ assert.equal(s.paths.works.filter(a=>a.city===dest&&a.origin==='senate').length,1);
+ assert.equal(supply(),before-1);
+ assert.equal(s.factions.senate.treasury,cash);
+});
+
+test('a player can move a stalled sculpture only to a supplied friendly site, at no second charge',()=>{
+ const s=campaign(0),n=s.paths.nations.senate;
+ action(s,'senate','train','artist','roma');
+ for(let i=0;i<4;i++)step(s,false);
+ for(const r of s.regions)s.markets.regions[r.id].goods.stone.stock=0;
+ const city=s.regions.find(r=>r.owner==='senate'&&r.id!=='roma');
+ assert.equal(action(s,'senate','commission',n.people[0].id,'roma'),'ok');
+ const money=s.factions.senate.treasury;
+ for(let i=0;i<3;i++)step(s,false);
+ assert.ok(n.artist.awaitingMaterials);
+ assert.equal(action(s,'senate','moveWork',null,city.id),'materials');
+ s.markets.regions[city.id].goods.stone.stock=2;
+ assert.equal(action(s,'senate','moveWork',null,'gaul'),'region');
+ assert.equal(action(s,'senate','moveWork',null,city.id),'ok');
+ step(s,false);
+ assert.equal(s.markets.regions[city.id].goods.stone.stock,1);
+ assert.equal(s.factions.senate.treasury,money);
+ assert.equal(s.paths.works.filter(a=>a.origin==='senate').length,1);
+});

@@ -1240,7 +1240,9 @@ function aiSupplyReliefStep(s,army,owner){
 }
 
 // Only issue real diplomatic and field orders against reported border targets.
-const romanFrontActive=(s,owner)=>['caesar','senate'].includes(owner)&&front.civil(s,'senate','caesar');
+// After the command contest is resolved, the strategic AI may pursue
+// other capitals. Leave orders and ongoing sieges under local command.
+const romanFrontActive=(s,owner)=>!s.victory&&!s.defeat&&['caesar','senate'].includes(owner)&&front.civil(s,'senate','caesar');
 function pursueSeats(s,owner,available,reserved){
  const paths=s.paths,n=paths?.nations[owner],f=s.factions[owner];
  if(!imperiumOn(s)||n?.goal!==2||paths.time-paths.start<36||f.food<25||f.treasury<20||available.length<2)return;
@@ -1409,10 +1411,9 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   const available=s.armies.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&!planControlled(s,a.id));
   const objective=front.strategy(s,owner,enemies,owned);
   if(objective&&s.month%3===0)front.fieldAction(s,null,'exchange',owner);
-  // The civil command owns the Italian front. Foreign expeditions can use
-  // free formations only once the two Roman commands have stood down.
+  // Give the civil command first call on the Italian front.
   if(!romanFrontActive(s,owner)){
-    pursueSeats(s,owner,available.filter(a=>!reservedArmies.has(a.id)),reservedObjectives);
+    pursueSeats(s,owner,available.filter(a=>!reservedArmies.has(a.id)&&!front.localCommand(s,a)),reservedObjectives);
   }
   const observedPressure=strongPlanning?observeAttackPattern(s,owner):null;
   for(const a of available){
@@ -1653,6 +1654,18 @@ export function romanFieldCommand(s,id){
  if(!s.front||!front.civil(s,'caesar','senate')||s.regions.some(r=>r.owner===id))return true;
  return units.some(a=>a.siege)||units.reduce((n,a)=>n+a.men,0)>=80;
 }
+// A defeated command without a seat cannot sign a treaty. Only retire its
+// civil war after the result has actually been confirmed. This also repairs
+// continued saves without disbanding units or touching unrelated wars.
+export function closeCollapsedFront(s){
+ if(!s.front||!(s.victory||s.defeat)||!['senate','caesar'].includes(s.victor)||!front.civil(s,'senate','caesar'))return false;
+ const loser=s.victor==='senate'?'caesar':'senate';
+ if(s.regions.some(r=>r.owner===loser)||romanFieldCommand(s,loser))return false;
+ s.wars=s.wars.filter(w=>!(w.includes('senate')&&w.includes('caesar')));
+ delete s.front.parley;
+ reconcilePeacePersonnel(s);
+ return true;
+}
 export function advanceRomanVictory(s){
  if(!['caesar','senate'].includes(s.player)||s.victory)return;
  const opponent=s.player==='caesar'?'senate':'caesar',survives=front.resistingSiege(s,opponent,s.world.romanVictoryNotice)||(!s.front&&s.regions.some(r=>r.owner===opponent))||romanFieldCommand(s,opponent),ownSurvives=s.regions.some(r=>r.owner===s.player)||romanFieldCommand(s,s.player);
@@ -1809,6 +1822,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
    if(war)front.convene(s,autoplayPlayer,diplomacy,log);
    if(!s.defeat)advancePeacefulSettlement(s);
   }
+  closeCollapsedFront(s);
   advanceHanWorld(s);
   if(!autoplayPlayer&&s.experience)advanceCourts(s,diplomacy);
   advanceLiving(s);

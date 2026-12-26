@@ -210,6 +210,15 @@ export function action(s,id,kind,key,place,target,extra={}){
  const pay=(cost,faith=0)=>{if((cost>0&&f.treasury<cost)||x.faith<faith)return false;f.treasury-=cost;x.faith-=faith;return true};
  
  const rival=other&&target!==id&&alive(s,target);
+ if(kind==='moveWork'){
+  const j=n.artist;
+  if(!mine||!j?.awaitingMaterials||place===j.place)return 'region';
+  const author=j.kind==='memoir'?{role:'historian'}:j.kind==='commission'&&n.people.find(a=>a.id===Number(j.key));
+  if(!author||!workSite(s,[r],author))return 'materials';
+  j.place=r.id;delete j.awaitingMaterials;
+  record(w,'relocated',id,null,r.id);
+  return 'ok';
+ }
  if(kind==='retire'){
   if(!unit||unit.owner!==id||unit.prison)return 'unit';
   w.units=w.units.filter(a=>a!==unit);return 'ok';
@@ -454,22 +463,35 @@ function advanceCountry(s,w,id,n,rs,ai){
  for(const job of ['artist','project']){
   const j=n[job];if(!j)continue;
   const r=idx(s,j.place);
-  if(!r||r.owner!==id){record(w,'lostSite',id,null,j.place);delete n[job];continue}
+  if(!r||r.owner!==id){
+   // Finished buildings and engineering sites stay behind. A writer or
+   // sculptor can evacuate an unfinished work, losing a month of progress.
+   const author=j.kind==='memoir'?{role:'historian'}:j.kind==='commission'&&n.people.find(p=>p.id===Number(j.key));
+   if(author&&rs.length){
+    j.place=(workSite(s,rs,author)||rs[0]).id;
+    record(w,'relocated',id,null,j.place);
+    continue;
+   }
+   record(w,'lostSite',id,null,j.place);delete n[job];continue
+  }
+  function resupply(person){
+   const fallback=ai&&workSite(s,rs,person);
+   j.left=1;j.awaitingMaterials=!fallback;
+   if(fallback){j.place=fallback.id;record(w,'relocated',id,null,j.place)}
+  }
   if(--j.left>0)continue;
   if(j.kind==='train')talent(w,id,n,j.key,r);
   if(j.kind==='memoir'){
    const person=s.world.characters?.[j.author];
    if(person?.alive&&person.faction===id&&!person.missing){
     const writer={id:j.author,name:j.name,role:'historian',career:[],skill:65+Math.min(20,(person.battlesCommanded||0)*2),style:0,renown:0,wealth:0};
-    if(!publish(s,id,n,r,writer,j)){j.left=1;continue}
+    if(!publish(s,id,n,r,writer,j)){resupply(writer);continue}
    }else record(w,'lostAuthor',id);
   }
   if(j.kind==='commission'){
    const person=n.people.find(p=>p.id===Number(j.key));
    if(person&&!publish(s,id,n,r,person)){
-    // Move an already paid AI commission if its materials were spent during production.
-    if(ai)j.place=workSite(s,rs,person)?.id||j.place;
-    j.left=1;continue
+    resupply(person);continue
    }
   }
   if(j.kind==='discipline')n.levels[schools.indexOf(j.key)]++;

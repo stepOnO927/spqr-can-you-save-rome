@@ -8,7 +8,7 @@ export const titles=['巨作|Legacy','宗教|Religion','统治|Dominion','科技
 export const modes=['文化影响|Readership','宗教分布|Faith','原始首都|Capitals','技术时代|Technology','抄本流向|Copies','教士行程|Clergy'];
 const palette=['#c594ef','#faedbd','#ed8872','#85cbf5'];
 const labels={
- lostAuthor:'作者已离任|Author unavailable',protected:'该教士享有通行保护|Clergy under safe conduct',reparations:'索赔 15 ¤|Demand 15 ¤',lostSite:'失去战区，项目中断|Project lost with territory',
+ relocated:'作品已转移至其他战区|Work relocated',creating:'创作中|Work in progress',waiting:'等待原料|Awaiting materials',lostAuthor:'作者已离任|Author unavailable',protected:'该教士享有通行保护|Clergy under safe conduct',reparations:'索赔 15 ¤|Demand 15 ¤',lostSite:'失去战区，项目中断|Project lost with territory',
  senate:'共和 · 季度稳定 +1|Republic · stability +1',crown:'王权 · 季度合法性 +1|Monarchy · legitimacy +1',staff:'职业军官 · 士气 +3，季度开支 3|Staff · morale +3 for 3 quarterly',exchange:'自由贸易 · 降低巨作售价|Trade · cheaper art',conscience:'宽容 · 异教区民心 +1|Tolerance · minority welfare',liberty:'解放奴隶 · 稳定 −5，学科研究加速|Emancipation · −5 stability, faster science',embassy:'使馆 · 免承诺费|Embassy · free pledges',schooling:'公学 · 季度人才能力 +1|Schools · quarterly skill +1',justice:'法治 · 恢复低忠诚|Law · restore low loyalty',
  author:'作家|Writer',philosopher:'哲学家|Philosopher',artist:'艺术家|Artist',musician:'音乐家|Musician',historian:'历史学家|Historian',architect:'建筑师|Architect',scientist:'科学家|Scientist',statesman:'政治家|Statesman',
  missionary:'传教士|Missionary',priest:'教士|Priest',apostle:'使徒|Apostle',theologian:'神学家|Theologian',inquisitor:'审判官|Inquisitor',prophet:'先知|Prophet',bishop:'主教|Bishop',pilgrim:'朝圣者|Pilgrim',
@@ -100,7 +100,8 @@ export function openPaths(s,zh,api,foreign=null,win=null){
  const sites=sel('place',options(local.map(r=>r.id),place,region));
  let body='';
  if(tab===0){
-  body=group(t('培养人才 · 8 ¤|Apprentices · 8 ¤'),arts.map(k=>btn('train',k,label(k))).join('')+`<p>${n.artist?label(n.artist.kind==='train'?n.artist.key:'published')+' · '+n.artist.left+t(' 月| mo'):t('委托一件作品需 5 ¤ 和本地纸草、木材或石材。|Commission for 5 ¤ plus local papyrus, timber or stone.')}</p>`+
+  body=group(t('培养人才 · 8 ¤|Apprentices · 8 ¤'),arts.map(k=>btn('train',k,label(k))).join('')+`<p>${n.artist?label(n.artist.kind==='train'?n.artist.key:n.artist.awaitingMaterials?'waiting':'creating')+' · '+region(n.artist.place)+' · '+n.artist.left+t(' 月| mo'):t('委托一件作品需 5 ¤ 和本地纸草、木材或石材。|Commission for 5 ¤ plus local papyrus, timber or stone.')}</p>`+
+  (n.artist?.awaitingMaterials?btn('moveWork','',t('移至所选战区 · 不重复收费|Move to selected region · already paid')):'')+
   n.people.map(p=>`<article>${btn('commission',p.id,esc(text(p.name))+' · '+label(p.role)+' #'+p.id+' · '+p.skill+' ✒')} <details><summary>${t('生平|Profile')} · ${Math.floor((w.time-p.born)/12)} · ♥ ${p.health}</summary>${region(p.birthplace)} · ${faith(p.faith)} · ${t('忠诚|Loyalty')} ${p.loyalty} · ${t('名望|Renown')} ${p.renown} · ${p.wealth} ¤ · ${t('导师|Mentor')} #${p.mentor||'—'} · ${t('对手|Rivals')} ${p.rivals.join(', ')} ${btn('dismiss',p.id,t('放逐|Exile'))}</details></article>`).join(''))+
   ((s.battles||[]).some(b=>b.attacker.owner===id||b.defender.owner===id)?group(t('将领亲笔战记 · 8 ¤|Command memoirs · 8 ¤'),s.battles.filter(b=>b.attacker.owner===id||b.defender.owner===id).slice(0,4).map(b=>{
     const a=b.attacker.owner===id?b.attacker:b.defender;
