@@ -1318,7 +1318,12 @@ export function rebuildingRelations(s,owner,target){
  // A Roman ceasefire also needs demobilisation and a year of stable
  // government. Do not launch a discretionary new campaign during recovery.
  const rival=owner==='senate'?'caesar':owner==='caesar'?'senate':null;
- return !!rival&&(peace?.[rival]??-Infinity)>now&&!isWar(s,owner,rival)&&!s.victory&&!s.defeat&&!s.peacefulVictory;
+ if(!rival||isWar(s,owner,rival)||s.victory||s.defeat||s.peacefulVictory)return false;
+ // A province may only regain legitimacy at the end of an armistice.
+ // Keep the six-month relief cycle and the following year free from
+ // discretionary expansion. Defensive calls and player orders still apply.
+ const relief=s.front?.reliefDate?.[owner];
+ return (peace?.[rival]??-Infinity)>now||Number.isInteger(relief)&&relief<=now&&now-relief<18;
 }
 // Media and Shanshan are separated by an eight-month caravan leg, not
 // an edge in the ordinary march graph. Assemble one legal column at a time.

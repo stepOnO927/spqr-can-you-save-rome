@@ -336,3 +336,24 @@ test('a diplomatic mandate keeps envoy money without freezing funded civil proje
  assert.equal(low.paths.nations.egypt.artist,undefined);
  assert.equal(low.factions.egypt.treasury,25);
 });
+
+import {civilRelief} from '../front.js';
+test('paid civilian recovery has time to mature even late in a ceasefire, without enforcing peace',()=>{
+ const s=newGame('caesar');
+ ledger(s);s.wars=[];
+ const f=s.factions.caesar;
+ Object.assign(f,{food:100,treasury:50,stability:52,legitimacy:38});
+ assert.ok(civilRelief(s,'caesar',true));
+ assert.deepEqual([f.food,f.treasury,f.stability,f.legitimacy],[92,40,57,41]);
+ assert.equal(rebuildingRelations(s,'senate','parthia'),false);
+ const next=upgradeSave(JSON.parse(JSON.stringify(s)));
+ next.year++;
+ assert.equal(rebuildingRelations(next,'caesar','parthia'),true);
+ assert.equal(diplomacy(next,'caesar','parthia','war'),true);
+ s.year++;
+ for(let i=1;i<=6;i++){
+  if(++s.month>12){s.year++;s.month=1}
+  assert.equal(rebuildingRelations(s,'caesar','parthia'),i<6);
+ }
+ assert.ok(!s.peacefulVictory);
+});
