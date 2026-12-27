@@ -35,16 +35,17 @@ try{
   try{
    let body=await readFile(file);
    if(pathname==='/legacy/race.js'){
-    const source=body.toString(),needle='raf=requestAnimationFrame(frame);return {stop:cleanup,control:';
+    const source=body.toString(),needle='return {stop:cleanup,setPaused,';
     assert.ok(source.includes(needle),'race control must be observable during the earned-profile browser test');
-    body=Buffer.from(source.replace(needle,'raf=requestAnimationFrame(frame);return globalThis.__spqrRace={stop:cleanup,control:'));
+    body=Buffer.from(source.replace(needle,'return globalThis.__spqrRace={stop:cleanup,setPaused,'));
    }
    await route.fulfill({status:200,contentType:mime,body});
-  }catch{await route.fulfill({status:404,body:'Not found'})}
+  }catch(error){if(error.code!=='ENOENT')throw error;await route.fulfill({status:404,body:'Not found'})}
  });
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(new URL('/legacy/',base).href,{waitUntil:'domcontentloaded',timeout:60000});
  await page.locator('#profile-file').setInputFiles({name:'earned-ten-campaigns.json',mimeType:'application/json',buffer:Buffer.from(exportProfile(earned))});
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1'))?.archive?.length===10);
  assert.equal((await profile()).coins,4350);
  assert.equal((await profile()).archive.length,10);
  assert.equal(await page.locator('.city-building.built').count(),3);
@@ -145,7 +146,7 @@ try{
  const results=await page.locator('#race-result').innerText();
  const podium=results.match(/^Place ([1-4])\/5 · \+(\d+) Laurels/);
  assert.ok(podium,results);
- const finishers=results.trim().split('\n').slice(1);
+ const finishers=await page.locator('#race-result li').allTextContents();
  assert.equal(finishers.length,5);
  assert.match(finishers[Number(podium[1])-1],/\(you\)/);
  assert.match(results,/Last driver .+ is condemned and led away/);
