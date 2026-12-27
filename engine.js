@@ -1979,7 +1979,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
     const reserve=s.front.envoyReserve??={};
     for(const id of ['caesar','senate'])if(autoplayPlayer||s.player!==id){
      const style=s.doctrines?.[id];
-     reserve[id]??=style?['guard','siege'].includes(style):strategicRoll(s,id,701)<(id==='caesar'?.82:.6);
+     reserve[id]??=style?['guard','siege'].includes(style):strategicRoll(s,id,701)<(id==='caesar' ? .79 : .6);
     }
    }
    if(['hard','expert'].includes(s.difficulty)&&(autoplayPlayer||s.player!=='senate')&&!s.front.italianPlan){

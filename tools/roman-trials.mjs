@@ -131,6 +131,7 @@ function run(i,group=process.argv[2]){
   }
  }catch(e){r.error=String(e.stack);process.exitCode=1}
  r.winner??='open';
+ if(process.env.TRACE_FOOD&&r.winner==='peace')console.log('TRUCE',group,i,JSON.stringify(r.peaceStart),r.months);
  if(r.winner==='open')console.log('UNRESOLVED',group,i,s.wars.filter(w=>w.includes(player)).map(w=>w.join('/')).join(','),JSON.stringify(sides.map(id=>{const f=s.factions[id];return [id,f.treasury,f.food,f.stability,f.legitimacy,men(s,id),s.front?.chamber?.[id]]})),r.quietChoices);
  r.italianPlan=s.front?.italianPlan;r.fieldPeace=s.front?.fieldPeace?.id||null;r.mandate=s.front?.chamber?.ratified||null;r.votes=s.front?.chamber;r.recovered=s.front?.returned||0;
  return r;
