@@ -24,3 +24,20 @@ test('a solvent Rome command protects a live vote, but only in the Roman civil w
  assert.equal(pursueMandate(s,'caesar','egypt'),false);
  s.armies[0].move={to:'gaul'};assert.equal(pursueMandate(s,'caesar','senate'),false);
 });
+
+import {hireOutEscort,seekSettlement} from '../front.js';
+test('escort consumes reservists, cannot erase deep arrears, and needs an escort or a safe home',()=>{
+ const s=state(),f=s.factions.caesar;
+ s.difficulty='standard';Object.assign(f,{food:1,treasury:-6,manpower:3000});
+ assert.deepEqual(hireOutEscort(s,'caesar'),{food:2,treasury:2,manpower:1440});
+ assert.equal(f.manpower,3000);hireOutEscort(s,'caesar',true);
+ assert.deepEqual([f.food,f.treasury,f.manpower],[3,-4,1560]);
+ f.manpower=4000;assert.equal(hireOutEscort(structuredClone(s),'caesar',true),null);
+ s.month++;s.armies=[];assert.equal(hireOutEscort(s,'caesar'),null);
+});
+test('only old contested and politically exhausted commands seek a late settlement',()=>{
+ const s=state();s.front.chamber={caesar:10,senate:11};s.factions.caesar.legitimacy=25;
+ assert.equal(seekSettlement(s,'caesar','senate'),false);
+ s.year+=16;assert.equal(seekSettlement(s,'caesar','senate'),true);
+ s.front.chamber.candidate='senate';assert.equal(seekSettlement(s,'caesar','senate'),false);
+});

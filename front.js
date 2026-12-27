@@ -115,6 +115,7 @@ export function pursueMandate(s,id,other){
 }
 export function peaceInterest(s,id,other){
  if(!s.front||!civil(s,id,other))return 'normal';
+ if(seekSettlement(s,id,other))return 'secure';
  if(pursueMandate(s,id,other))return 'contest';
  const q=convention(s,id);
  const own=s.regions.filter(r=>r.owner===id);
@@ -1323,4 +1324,30 @@ export function fieldPayroll(s,id,cash,food,opening=s.factions[id].treasury){
  const reserve=Math.max(2,Math.ceil(troops/1200));
  return Math.max(0,Math.min(Math.round(troops/1100),Math.floor((food-reserve)/3),
   Math.floor(Math.min(0,opening)-cash)));
+}
+
+// One emergency transport contract per month. This is less efficient
+// than local civil work (360 instead of 180 reservists per unit).
+// A landless column can earn rations by escorting a convoy, but only
+// with a formed escort. Its workers leave the levy pool permanently.
+export function hireOutEscort(s,id,commit=false){
+ const f=s.factions[id],w=s.front;
+ if(!w||!roman(id)||!roman(s.player)||s.scenario==='revolution'||s.localCampaign||
+    s.difficulty!=='standard'||w.escortDate?.[id]===time(s)||!(f?.manpower>=2640))return null;
+ const home=s.regions.some(r=>r.owner===id&&!s.armies.some(a=>a.siege?.region===r.id));
+ const field=s.armies.some(a=>a.owner===id&&a.men>=600&&!a.siege);
+ if(!home&&!field)return null;
+ if(!(f.treasury<0||f.food<0||!home&&(f.food<4||f.treasury<4)))return null;
+ const food=f.food<4?2:0,treasury=4-food;
+ if(commit){
+  (w.escortDate??={})[id]=time(s);
+  f.manpower-=1440;f.food+=food;f.treasury+=treasury;
+ }
+ return {manpower:1440,food,treasury};
+}
+
+export function seekSettlement(s,id,other){
+ if(!s.front||!civil(s,id,other)||time(s)-s.front.opened<180||s.front.chamber?.candidate)return false;
+ const q=convention(s,id);
+ return q.votes>=6&&q.opposition>=6&&s.factions[id].legitimacy<45;
 }

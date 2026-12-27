@@ -1832,11 +1832,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const enemy=contact||opponents[0];
     const internal=internalOpponent(enemy);
     const campaignVote=s.front&&front.civil(s,owner,enemy)&&front.convention(s,owner);
-    const contest=campaignVote&&!front.stalledAssembly(s)&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
+    const exhausted=campaignVote&&front.seekSettlement(s,owner,enemy);
+    const contest=campaignVote&&!exhausted&&!front.stalledAssembly(s)&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
       (f.stability>=25||f.food>=0||f.treasury>=0);
     // A deadlocked assembly can discuss a truce even if both governments
     // are solvent. Nothing binds the recipient before a reply is delivered.
-    const deadlock=campaignVote&&front.stalledAssembly(s);
+    const deadlock=campaignVote&&(exhausted||front.stalledAssembly(s));
     if(enemy && !internal && !contest && !front.sustainCampaign(s,owner,enemy) && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
       const concession=!contact&&!deadlock&&estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
       sendInquiry(s,owner,enemy,'peace',{offerRegion:concession?.id||null});
@@ -2103,6 +2104,12 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceLiving(s);
   if(s.front&&roman(s)&&imperiumOn(s))for(const id of ['caesar','senate'])fieldPolitics(s,id,autoplayPlayer||id!==s.player,adjacent,log);
   if(s.front&&!war)front.recover(s);
+  if(s.front&&roman(s)&&s.difficulty==='standard'){
+   for(const owner of ['caesar','senate']){
+    if(owner===s.player&&!autoplayPlayer)continue;
+    front.hireOutEscort(s,owner,true);
+   }
+  }
   if(s.front&&roman(s))front.recordFront(s);
   if(councilActive)advanceCouncil(s,hadRome);
   advanceWheels(s,{forecast:forecastEconomy});
