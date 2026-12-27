@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {sustainCampaign,peaceInterest,reserveEnvoy} from '../front.js';
 const state=()=>({year:-49,month:2,difficulty:'expert',player:'senate',wars:[['caesar','senate']],
  front:{opened:-587,envoyReserve:{caesar:true}},regions:[{id:'roma',owner:'senate'}],
- factions:{caesar:{food:20,treasury:30,stability:50}},armies:[{owner:'caesar',men:5000,morale:60,region:'cisalpine'}]});
+ factions:{caesar:{food:20,treasury:110,stability:50}},armies:[{owner:'caesar',men:5000,morale:60,region:'cisalpine'}]});
 test('protect emergency money but permit affordable expert diplomacy',()=>{
  const s=state();assert.equal(reserveEnvoy(s,'caesar'),false);
- s.factions.caesar.treasury=12;assert.equal(reserveEnvoy(s,'caesar'),true);
+ s.front.envoyReserve.caesar=false;s.factions.caesar.treasury=45;assert.equal(reserveEnvoy(s,'caesar'),true);
 });
 test('an active Italian campaign has a finite window to reject early peace',()=>{
  const s=state();

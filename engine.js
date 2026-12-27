@@ -1529,7 +1529,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    // Finance an imminent payroll shortfall before arrears damage morale.
    // The existing bond eligibility, legitimacy cost and repayments apply.
    const cash=s.factions[owner];
-   if(['hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
+   if(['standard','hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
       !s.front.bonds?.[owner]&&cash.treasury<16&&cash.stability>=45&&
       cash.treasury+forecastEconomy(s,owner).treasury<5)
      front.fieldAction(s,null,'bonds',owner);
