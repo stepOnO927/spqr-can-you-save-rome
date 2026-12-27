@@ -97,8 +97,18 @@ export function stalledAssembly(s){
  if(['caesar','senate'].some(id=>convention(s,id).held&&convention(s,id).cost))return false;
  return Math.floor(time(s)/3)-c.session>=10;
 }
+// Allow a solvent field command one campaigning season to contest Italy.
+// A broken command, a stalled vote or a later truce can still negotiate.
+export function sustainCampaign(s,id,other){
+ if(s.difficulty!=='expert'||!s.front||!civil(s,id,other)||stalledAssembly(s))return false;
+ const age=time(s)-s.front.opened,f=s.factions[id];
+ return age>=0&&age<18&&f.food>=8&&f.treasury>=6&&f.stability>=35&&
+  s.armies.some(a=>a.owner===id&&a.men>=4500&&a.morale>=50&&
+   (italy.has(a.region)||a.region==='cisalpine'||italy.has(a.move?.to)));
+}
 export function peaceInterest(s,id,other){
  if(!s.front||!civil(s,id,other))return 'normal';
+ if(sustainCampaign(s,id,other))return 'contest';
  const q=convention(s,id);
  const own=s.regions.filter(r=>r.owner===id);
  const f=s.factions[id];
@@ -1102,7 +1112,7 @@ export function takeStores(s,r,previous,log){
 // Unsolicited diplomacy competes with field payroll.
 export function reserveEnvoy(s,id){
  if(!s.front||!roman(id)||!civil(s,'caesar','senate'))return false;
- return s.difficulty==='expert'&&s.front.envoyReserve?.[id]&&s.factions[id].treasury<100&&
+ return s.difficulty==='expert'&&s.front.envoyReserve?.[id]&&s.factions[id].treasury<28&&
   site(s,'roma')?.owner!==id;
 }
 export function reserveBudget(s,id){
@@ -1257,7 +1267,7 @@ export function civilWork(s,id,forecast,commit=false){
  const w=s.front,f=s.factions[id],now=time(s);
  const truce=roman(s.player)&&!s.localCampaign&&s.scenario!=='revolution'&&!s.wars.some(war=>war.includes(id))&&f?.food<6&&forecast.food<0;
  if(!w||!f||!roman(id)||(!civil(s,'caesar','senate')&&!truce)||s.defeat||
-    !['hard','expert'].includes(s.difficulty)||w.workDate?.[id]===now)return null;
+    !['standard','hard','expert'].includes(s.difficulty)||s.difficulty==='standard'&&f.food+forecast.food>=0&&f.treasury+forecast.treasury>=0||w.workDate?.[id]===now)return null;
  const districts=s.regions.filter(r=>r.owner===id&&r.loyalty>=30&&!s.armies.some(a=>a.siege?.region===r.id));
  if(!districts.length)return null;
  const parties=Math.max(0,Math.floor((f.manpower-1200)/180));
@@ -1278,7 +1288,7 @@ export function civilWork(s,id,forecast,commit=false){
 // formation home. Leave a combat-ready cadre, never recall committed columns.
 export function furlough(s,id,forecast,blocked=()=>false,commit=false){
  const w=s.front,f=s.factions[id];
- if(!w||!roman(id)||s.defeat||!civil(s,'caesar','senate')||!['hard','expert'].includes(s.difficulty)||
+ if(!w||!roman(id)||s.defeat||!civil(s,'caesar','senate')||!['standard','hard','expert'].includes(s.difficulty)||
     time(s)-(w.furloughDate?.[id]??-Infinity)<3)return null;
  const gap=Math.max(0,-forecast.food-Math.max(0,f.food-4)/2,
   -forecast.treasury-Math.max(0,f.treasury-4)/2);
@@ -1300,7 +1310,7 @@ export function furlough(s,id,forecast,blocked=()=>false,commit=false){
 // unpaid wages in grain at the existing rate. Never convert old debt,
 // pay non-military costs or spend the final march reserve.
 export function fieldPayroll(s,id,cash,food,opening=s.factions[id].treasury){
- if(!s.front||!roman(id)||!civil(s,'caesar','senate')||!['hard','expert'].includes(s.difficulty)||
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate')||!['standard','hard','expert'].includes(s.difficulty)||
     cash>=0||food<5||s.regions.filter(r=>r.owner===id).length>1)return 0;
  const troops=s.armies.reduce((n,a)=>n+(a.owner===id?a.men:0),0);
  const reserve=Math.max(2,Math.ceil(troops/1200));

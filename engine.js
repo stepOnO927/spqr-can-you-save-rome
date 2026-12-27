@@ -1499,7 +1499,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    const committed=jointReservedArmies(s,owner);
    // Do not wait out the political cooldown when a fresh truce leaves
    // no cash for the very next payroll. The normal discharge rules still apply.
-   const peaceful=['hard','expert'].includes(s.difficulty)&&!s.wars.some(w=>w.includes(owner));
+   const peaceful=['standard','hard','expert'].includes(s.difficulty)&&!s.wars.some(w=>w.includes(owner));
    const nextBudget=peaceful?forecastEconomy(s,owner):null;
    const foodRisk=peaceful&&nextBudget.food<0&&s.factions[owner].food+2*nextBudget.food<6;
    const earlyDischarge=foodRisk||peaceful&&s.factions[owner].treasury<12&&nextBudget.treasury<0;
@@ -1542,7 +1542,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
     front.bestConsignment(s,owner);
    const unavailable=k=>committed.has(k)||planControlled(s,k);
-   if(['hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
+   if(['standard','hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
       (cash.food<28||cash.treasury<28)){
     const next=forecastEconomy(s,owner);
     const released=front.furlough(s,owner,next,unavailable,true);
@@ -1837,7 +1837,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     // A deadlocked assembly can discuss a truce even if both governments
     // are solvent. Nothing binds the recipient before a reply is delivered.
     const deadlock=campaignVote&&front.stalledAssembly(s);
-    if(enemy && !internal && !contest && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
+    if(enemy && !internal && !contest && !front.sustainCampaign(s,owner,enemy) && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
       const concession=!contact&&!deadlock&&estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
       sendInquiry(s,owner,enemy,'peace',{offerRegion:concession?.id||null});
     }
