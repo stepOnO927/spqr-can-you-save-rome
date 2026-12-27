@@ -1490,7 +1490,11 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   if(s.front&&imperiumOn(s)&&['senate','caesar'].includes(owner)){
    const committed=jointReservedArmies(s,owner);
-   if(!front.civil(s,'caesar','senate')&&(
+   // Do not wait out the political cooldown when a fresh truce leaves
+   // no cash for the very next payroll. The normal discharge rules still apply.
+   const earlyDischarge=['hard','expert'].includes(s.difficulty)&&!s.wars.some(w=>w.includes(owner))&&
+    s.factions[owner].treasury<12&&forecastEconomy(s,owner).treasury<0;
+   if(!front.civil(s,'caesar','senate')&&(earlyDischarge||
        (s.front.politics?.[owner]?.armistice!=null&&s.year*12+s.month-s.front.politics[owner].armistice>=12)||
        (s.paths?.time-s.paths?.start>=60&&s.victor===owner))){
     const budget=s.factions[owner];
@@ -1526,6 +1530,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
     front.bestConsignment(s,owner);
    const unavailable=k=>committed.has(k)||planControlled(s,k);
+   if(['hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
+      (cash.food<28||cash.treasury<28)){
+    const next=forecastEconomy(s,owner);
+    const released=front.furlough(s,owner,next,unavailable,true);
+    front.civilWork(s,owner,released?forecastEconomy(s,owner):next,true);
+   }
    const reserved=jointReservedObjectives(s,owner);
    const scout=id=>{
     const rival=reportedControl(s,owner,id)?.owner;

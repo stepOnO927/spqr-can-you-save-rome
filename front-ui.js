@@ -1,4 +1,6 @@
-import {discharge,civilRelief,fieldTerms,offerTerms,answerTerms,regroupTarget,civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
+import {planControlled} from './battle-plans.js?v=world-main-merge-1';
+import {jointReservedArmies} from './joint-operations.js?v=world-main-merge-1';
+import {civilWork,furlough,discharge,civilRelief,fieldTerms,offerTerms,answerTerms,regroupTarget,civil,ledger,convention,quorum,balance,accounts,consign,settlement,campaignReview,rebuild,fieldAction,phase,zone} from './front.js';
 import {dispatches,describe,decide} from './civic-events.js';
 import {administrationQuote,startAdministration,forecastEconomy,setTax,levyForecast,recruit,issueMilitaryOrder,issueRouteOrder} from './engine.js?v=world-main-merge-1';
 
@@ -66,6 +68,8 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    const forecastState=structuredClone(s);
    if(civil(forecastState,'caesar','senate')&&s.world?.imperium?.enabled!==false)ledger(forecastState);
    const income=forecastEconomy(forecastState,id);
+   const blocked=unit=>jointReservedArmies(s,id).has(unit)||planControlled(s,unit);
+   const work=civilWork(s,id,income),leave=furlough(s,id,income,blocked);
    const signs=x=>x>0?'+'+x:String(x);
    const projects=places.filter(r=>r.administrativeStatus==='occupied').sort((a,b)=>Number(b.id==='roma')-Number(a.id==='roma'));
    box.innerHTML=`
@@ -81,6 +85,8 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
     }).join(' ')}
     ${projects.length?'<p>'+say('占领地暂不轮值。接管需留守一支千人部队、忠诚达35。','Occupation suspends local rotation. Keep 1,000 troops and 35 loyalty to administer.')+'</p>':''}
     ${places.filter(r=>w?.pressure?.[r.id]).map(r=>'<p style="color:#ffc17d">'+name(r.id)+' · '+say('倒戈风险，动摇月数 ','Defection risk, months under pressure ')+w.pressure[r.id]+say('。持续4个月且忠诚低于55时可能开城。援军在途可暂缓开城，驻军可解除。','. At 4 months and loyalty below 55 the gates can open. Relief en route postpones surrender. Garrison to clear.')+'</p>').join('')}
+    ${work?cmd('civil-work',say('转民役 · 兵源 −','Civil work · recruits −')+work.manpower+say('，粮 +',' · food +')+work.food+say('，金 +',' · gold +')+work.treasury):''}
+    ${leave?cmd('furlough',say('战时轮休 · ','Furlough · ')+esc(leave.army.name[z?1:0])+' −'+leave.count+say(' 人转预备役',' to reserves')):''}
     ${release?cmd('discharge',say('和平复员 · ','Demobilize · ')+esc(release.army.name[z?1:0])+' −'+release.count+say(' 人归预备役 · 保留至少1200人，每季一次',' to reserves · keep 1,200 minimum, once per quarter')):''}
     ${town?cmd('recoverTown',name(town)+say(' · 安置归户 −10金 −8粮 · 忠诚+6 稳定+5 合法性+3 · 半年一次',' · Resettle families −10 gold −8 grain · +6 loyalty +5 stability +3 legitimacy · twice yearly')):''}
     ${chamber?.ratified?'<strong>'+say('大会授予统帅权 · ','Assembly mandate · ')+(chamber.ratified==='caesar'?say('凯撒','Caesar'):say('元老院','Senate'))+'</strong>':''}
@@ -173,6 +179,11 @@ export function mountFront(s,z,{point,adjacent,pause,render,esc,selected,reports
    }
    box.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
     const c=b.dataset.cmd;
+    if(c==='civil-work'||c==='furlough'){
+     const next=forecastEconomy(s,id);
+     const ok=c==='civil-work'?civilWork(s,id,next,true):furlough(s,id,next,blocked,true);
+     return draw(ok?say('已执行','Done'):say('条件已变','Conditions changed'));
+    }
     if(['fieldTerms','rejectTerms','acceptTerms'].includes(c)){
      if(c==='acceptTerms'&&!window.confirm(say('确定接受战败？','Confirm accepting defeat?')))return;
      const ok=c==='fieldTerms'?offerTerms(s,id):answerTerms(s,id,c==='acceptTerms');

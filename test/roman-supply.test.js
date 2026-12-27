@@ -54,3 +54,48 @@ test('the monthly estimate debits neither the paid lot nor the subsequent levy t
  assert.equal(actual.treasury,quote.treasury);
  assert.equal(JSON.stringify([grain,f,r.loyalty]),snapshot);
 });
+
+import {civilWork,furlough} from '../front.js';
+import {tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+
+test('civil work spends reservists once, protects the cadre, and cannot use besieged land',()=>{
+ const s=newGame();ledger(s);s.difficulty='expert';
+ const id=s.player,f=s.factions[id],net={treasury:-3,food:-2};
+ Object.assign(f,{treasury:2,food:3,manpower:1200+180*12});
+ const before=structuredClone(f),q=civilWork(s,id,net);
+ assert.deepEqual(f,before);assert.ok(q.food&&q.treasury);
+ assert.deepEqual(civilWork(s,id,net,true),q);
+ assert.equal(f.manpower,1200);assert.equal(f.food,3+q.food);
+ assert.equal(f.treasury,2+q.treasury);assert.equal(q.manpower,(q.food+q.treasury)*180);
+ f.manpower=10000;
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(civilWork(restored,id,net,true),null);
+ s.month++;s.difficulty='standard';assert.equal(civilWork(s,id,net),null);
+ s.difficulty='hard';
+ for(const r of s.regions.filter(r=>r.owner===id))s.armies.push({siege:{region:r.id}});
+ assert.equal(civilWork(s,id,net),null);
+});
+test('furlough conserves men, respects operations and does not cycle monthly',()=>{
+ const s=newGame();ledger(s);s.difficulty='hard';
+ const f=s.factions.caesar,net={food:-8,treasury:-3};
+ f.food=2;
+ const total=()=>f.manpower+s.armies.filter(a=>a.owner==='caesar').reduce((n,a)=>n+a.men,0);
+ const before=total();
+ assert.equal(furlough(s,'caesar',net,()=>true,true),null);
+ const q=furlough(s,'caesar',net);
+ const served=furlough(s,'caesar',net,undefined,true);
+ assert.equal(q.count,served.count);assert.ok(served.army.men>=3000);assert.equal(total(),before);
+ s.month+=2;assert.equal(furlough(s,'caesar',net),null);
+ s.month++;assert.ok(furlough(s,'caesar',net));
+ s.wars=[];assert.equal(furlough(s,'caesar',net),null);
+});
+test('expert campaign 38 can meet payroll during the first year of truce',()=>{
+ const s=newGame('caesar');s.seed=4904901+19*113;s.difficulty='expert';
+ for(let t=1;t<=72&&!s.defeat&&!s.victory&&!s.peacefulVictory;t++){
+  tick(s,{autoplayPlayer:true});
+  for(const id of ['caesar','senate']){
+   const f=s.factions[id];
+   assert.ok(f.treasury>=0&&f.food>=0,id+' month '+t);
+  }
+ }
+});

@@ -1249,3 +1249,48 @@ export function requisition(s,id,food,paidAt=null,commit=false){
  }
  return {where:r.id,food:4*lots,loyalty:2*lots};
 }
+
+// Put reservists into civilian transport, harvest and tax collection instead
+// of the next levy. Each work party leaves the recruitment pool permanently.
+// A district under siege cannot export either money or grain.
+export function civilWork(s,id,forecast,commit=false){
+ const w=s.front,f=s.factions[id],now=time(s);
+ if(!w||!f||!roman(id)||!civil(s,'caesar','senate')||s.defeat||
+    !['hard','expert'].includes(s.difficulty)||w.workDate?.[id]===now)return null;
+ const districts=s.regions.filter(r=>r.owner===id&&r.loyalty>=30&&!s.armies.some(a=>a.siege?.region===r.id));
+ if(!districts.length)return null;
+ const parties=Math.max(0,Math.floor((f.manpower-1200)/180));
+ const need=(stock,net)=>Math.max(0,Math.ceil(8-stock-2*Math.min(0,net)));
+ const capacity=key=>districts.reduce((v,r)=>v+Math.min(6,Math.floor(r[key]||0)),0);
+ const food=Math.min(need(f.food,forecast.food),capacity('food'),parties);
+ const treasury=Math.min(need(f.treasury,forecast.treasury),capacity('tax'),parties-food);
+ const manpower=(treasury+food)*180;
+ if(!Number.isFinite(manpower)||manpower<=0)return null;
+ if(commit){
+  (w.workDate??={})[id]=now;
+  f.manpower-=manpower;f.food+=food;f.treasury+=treasury;
+ }
+ return {food,treasury,manpower};
+}
+
+// The monthly reserve can be restored by sending a portion of a stationary
+// formation home. Leave a combat-ready cadre, never recall committed columns.
+export function furlough(s,id,forecast,blocked=()=>false,commit=false){
+ const w=s.front,f=s.factions[id];
+ if(!w||!roman(id)||s.defeat||!civil(s,'caesar','senate')||!['hard','expert'].includes(s.difficulty)||
+    time(s)-(w.furloughDate?.[id]??-Infinity)<3)return null;
+ const gap=Math.max(0,-forecast.food-Math.max(0,f.food-4)/2,
+  -forecast.treasury-Math.max(0,f.treasury-4)/2);
+ if(!(gap>0))return null;
+ const army=s.armies.filter(a=>a.owner===id&&a.men>3000&&!a.move&&!a.siege&&!a.reorg&&
+  !blocked(a.id)&&site(s,a.region)?.owner===id&&!s.armies.some(b=>b.siege?.region===a.region))
+  .sort((a,b)=>b.men-a.men)[0];
+ if(!army)return null;
+ const count=Math.min(army.men-3000,Math.floor(army.men/3),Math.ceil(gap)*1100);
+ if(commit){
+  (w.furloughDate??={})[id]=time(s);
+  if(army.mounted)army.mounted=Math.floor(army.mounted*(army.men-count)/army.men);
+  army.men-=count;f.manpower+=count;
+ }
+ return {army,count};
+}
