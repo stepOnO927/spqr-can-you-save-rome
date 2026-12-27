@@ -1125,7 +1125,8 @@ export function releaseSurplusRations(s,id,projected,commit=false){
  }
  return total;
 }
-export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],rawFood=f.food+base.food-Math.round(fu.food),rawGold=f.treasury+base.treasury-Math.round(fu.treasury),purchase=front.relief(s,id,rawFood,rawGold),afterMarket=rawFood+(purchase?4:0),food=afterMarket+releaseSurplusRations(s,id,afterMarket),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
+export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],rawFood=f.food+base.food-Math.round(fu.food),rawGold=f.treasury+base.treasury-Math.round(fu.treasury),purchase=front.relief(s,id,rawFood,rawGold),afterMarket=rawFood+(purchase?4:0),afterReturn=afterMarket+releaseSurplusRations(s,id,afterMarket),
+ food=afterReturn+(front.requisition(s,id,afterReturn,purchase?.where)?.food||0),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
 export function projectTaxPath(s,owner=s.player,level=s.factions[owner].tax,months=3){
  const copy=structuredClone(s);copy.factions[owner].tax=level;const rows=[];
  for(let i=0;i<months;i++){const before={treasury:copy.factions[owner].treasury,food:copy.factions[owner].food,manpower:copy.factions[owner].manpower};economy(copy);const f=copy.factions[owner],owned=copy.regions.filter(r=>r.owner===owner);rows.push({month:i+1,treasury:f.treasury-before.treasury,food:f.food-before.food,manpower:f.manpower-before.manpower,loyalty:owned.length?Math.round(owned.reduce((n,r)=>n+r.loyalty,0)/owned.length):0})}
@@ -1166,6 +1167,8 @@ function economy(s){
       f.food+=returned;
       if(id===s.player)log(s,'Garrisons returned '+returned+' surplus provisions.','驻军退回余粮 '+returned+' 份，保留行军口粮。');
     }
+    const levy=front.requisition(s,id,f.food,null,true);
+    if(levy&&id===s.player)log(s,`Emergency requisition at ${levy.where} · +${levy.food} food / −${levy.loyalty} loyalty`,`${region(s,levy.where).name[1]}紧急征粮 · 粮 +${levy.food} / 忠诚 −${levy.loyalty}`);
     const manpowerGain=owned.length*170-front.quarters(s,id,owned).labour+(ideas.manpower||0)+(id===s.player&&s.difficulty==='travel'?600:0);
     if(f.food<0)f.manpower=Math.max(0,f.manpower-Math.max(170,Math.ceil(Math.abs(f.food)*3)));
     else f.manpower+=f.treasury<=-50?Math.floor(manpowerGain*.25):manpowerGain;
@@ -1467,6 +1470,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   // Do not send a rested column back along a secure route just because a
   // different planner takes over. Explicit retreats and hostile targets remain legal.
   const fieldCommand=(state,id,kind,target,...rest)=>{
+    // Keep the march reserve and a payroll buffer for the next settlement.
+    if(kind==='reinforce'&&state.front&&['caesar','senate'].includes(owner)&&
+       ['hard','expert'].includes(state.difficulty)&&front.civil(state,'caesar','senate')){
+      const q=reinforcementQuote(state,id,owner),budget=state.factions[owner];
+      if(q.ok&&(budget.food-q.food<14||budget.treasury-q.treasury<8))
+        return {ok:false,reason:'reserve'};
+    }
     if(kind==='move'&&state.front&&['caesar','senate'].includes(owner)){
       const unit=army(state,id);
       if(unit&&(front.backtrack(state,unit,target)||front.overloadedReturn(state,unit,target)))return {ok:false,reason:'recent_march'};

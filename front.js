@@ -1216,3 +1216,29 @@ export function payArrears(s,id,log){
    log(s,'Arrears cost '+loss+' deserters this month. Sell surplus grain or issue war bonds.','欠饷导致本月 '+loss+' 人离队。可在军务面板出售余粮或发行战债。');
  }
 }
+
+// Civil-war fallback after paid relief and the return of surplus rations.
+// Keep a month of local demand and charge loyalty for each seized lot.
+// A forecast sees the market before the paid purchase has been debited.
+export function requisition(s,id,food,paidAt=null,commit=false){
+ if(!(food<0)||!s.front||!roman(id)||!['hard','expert'].includes(s.difficulty)||
+    !civil(s,'caesar','senate')||s.front.requisitionDate?.[id]===time(s))return null;
+ let best=null;
+ for(const r of s.regions){
+  if(r.owner!==id||!(r.loyalty>=45)||s.armies.some(a=>a.siege?.region===r.id))continue;
+  const g=s.markets?.regions?.[r.id]?.goods?.grain;
+  if(!Number.isFinite(g?.stock)||!Number.isFinite(g.consumption))continue;
+  const spare=Math.floor(g.stock)-Math.max(1,Math.ceil(g.consumption))-Number(r.id===paidAt);
+  const lots=Math.min(3,Math.ceil(-food/4),spare,Math.floor((r.loyalty-40)/2));
+  if(lots>0&&(!best||lots>best.lots||lots===best.lots&&r.loyalty>best.r.loyalty))best={r,g,lots};
+ }
+ if(!best)return null;
+ const {r,g,lots}=best;
+ if(commit){
+  (s.front.requisitionDate??={})[id]=time(s);
+  g.stock-=lots;g.consumed=(g.consumed||0)+lots;
+  r.loyalty-=2*lots;
+  s.factions[id].food+=4*lots;
+ }
+ return {where:r.id,food:4*lots,loyalty:2*lots};
+}

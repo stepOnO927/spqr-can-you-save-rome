@@ -9,10 +9,33 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        slot: [0, 1, 2, 3]
+        slot: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: TRACE_FOOD=1 node tools/roman-trials.mjs hard ${{ matrix.slot }} 12
+      - run: node --test test/roman-supply.test.js
+      - run: |
+          set -euo pipefail
+          for offset in 0 1 2 3; do
+            node tools/roman-trials.mjs hard $((4 * ${{ matrix.slot }} + offset)) 25 &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          cat hard-*.ndjson > batch-${{ matrix.slot }}.ndjson
+          node tools/supply-report.mjs 100 batch-*.ndjson
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supply-${{ matrix.slot }}
+          path: batch-*.ndjson
+  report:
+    needs: replay
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: supply-*
+          merge-multiple: true
+      - run: node tools/supply-report.mjs 1000 batch-*.ndjson
