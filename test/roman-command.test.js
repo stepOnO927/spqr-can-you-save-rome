@@ -6,7 +6,7 @@ const state=()=>({year:-49,month:2,difficulty:'expert',player:'senate',wars:[['c
  factions:{caesar:{food:20,treasury:110,stability:50}},armies:[{owner:'caesar',men:5000,morale:60,region:'cisalpine'}]});
 test('protect emergency money but permit affordable expert diplomacy',()=>{
  const s=state();assert.equal(reserveEnvoy(s,'caesar'),false);
- s.front.envoyReserve.caesar=false;s.factions.caesar.treasury=45;assert.equal(reserveEnvoy(s,'caesar'),true);
+ s.factions.caesar.treasury=45;assert.equal(reserveEnvoy(s,'caesar'),true);
 });
 test('an active Italian campaign has a finite window to reject early peace',()=>{
  const s=state();

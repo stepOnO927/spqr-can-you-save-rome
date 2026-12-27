@@ -114,6 +114,7 @@ function run(i,group=process.argv[2]){
    }
    for(const id of sides){
     const f=s.factions[id];if(![f.food,f.treasury,f.manpower].every(Number.isFinite))throw Error('invalid economy '+id);
+    if(process.env.TRACE_FOOD&&f.treasury<0&&!r.factionDebt[id])console.log('DEBT',group,i,id,t,f.treasury,f.food,f.manpower,men(s,id),s.regions.filter(x=>x.owner===id).length,isWar(s,'caesar','senate'));
     if(f.treasury<0)r.factionDebt[id]??=t;r.bankrupt||=f.treasury<0;r.hunger||=f.food<0;
     if(f.food<0&&!r.shortage){
      const owned=s.regions.filter(v=>v.owner===id);

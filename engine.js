@@ -1524,7 +1524,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    }
    // A column tied to a plan cannot be dismissed. Redirect local
    // reservists instead if the peace dividend will arrive too late.
-   if(foodRisk&&s.factions[owner].food<6)front.civilWork(s,owner,forecastEconomy(s,owner),true);
+   if(foodRisk&&s.factions[owner].food<6)front.civilWork(s,owner,forecastEconomy(s,owner),true,{mobilize:true});
    front.emergencyTax(s,owner,setTax);
    // Finance an imminent payroll shortfall before arrears damage morale.
    // The existing bond eligibility, legitimacy cost and repayments apply.
@@ -1546,7 +1546,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       (cash.food<28||cash.treasury<28)){
     const next=forecastEconomy(s,owner);
     const released=front.furlough(s,owner,next,unavailable,true);
-    front.civilWork(s,owner,released?forecastEconomy(s,owner):next,true);
+    front.civilWork(s,owner,released?forecastEconomy(s,owner):next,true,{mobilize:true});
    }
    const reserved=jointReservedObjectives(s,owner);
    const scout=id=>{
@@ -1979,7 +1979,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
     const reserve=s.front.envoyReserve??={};
     for(const id of ['caesar','senate'])if(autoplayPlayer||s.player!==id){
      const style=s.doctrines?.[id];
-     reserve[id]??=style?['guard','siege'].includes(style):strategicRoll(s,id,701)<.6;
+     reserve[id]??=style?['guard','siege'].includes(style):strategicRoll(s,id,701)<(id==='caesar'?.82:.6);
     }
    }
    if(['hard','expert'].includes(s.difficulty)&&(autoplayPlayer||s.player!=='senate')&&!s.front.italianPlan){
@@ -2085,7 +2085,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
    for(const id of ['caesar','senate']){
     if(id===s.player&&!autoplayPlayer)continue;
     const f=s.factions[id];
-    if(f.treasury<20||f.food<20)front.civilWork(s,id,forecastEconomy(s,id),true);
+    if(f.treasury<20||f.food<20)front.civilWork(s,id,forecastEconomy(s,id),true,{mobilize:true});
    }
   }
   warLetters(s,warsBefore);
