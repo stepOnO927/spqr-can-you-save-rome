@@ -22,7 +22,10 @@ export function createStore(name, host = globalThis) {
       if (backing) {
         try {
           const value = backing.getItem(id);
-          if (value !== null) return value;
+          // No pending local edit. Respect deletions made in another tab.
+          if (value === null) memory.delete(id);
+          else memory.set(id, value);
+          return value;
         } catch { persistent = false; }
       }
       return memory.has(id) ? memory.get(id) : null;
