@@ -590,6 +590,7 @@ function advanceMonth(){
  const lastPetition=state.courtsAI?.serial||0;
  const convoy=state.living?.convoy,leg=convoy?.stage;
  const pool=state.factions[state.player].manpower;
+ const hadLand=state.race&&state.regions.some(r=>r.owner===state.player);
  const pendingBuild=state.race?.players[state.player]?.job?.left;
  const round=state.race?.round,finished=state.race?.result;
  const victories=state.paths?.wins.length||0;
@@ -623,9 +624,10 @@ function advanceMonth(){
   const freshWins=state.paths.wins.slice(victories);
   stop();render();pathsDialog(null,freshWins.find(win=>win.id===state.player)||freshWins[0]);
  }else if(state.race&&!finished&&!state.defeat&&(
-  state.race.round!==round||state.race.result||
+  (hadLand&&!state.regions.some(r=>r.owner===state.player))||state.race.result||
+  (hadLand&&(state.race.round!==round||
   (state.race.key==='epic'&&(state.year*12+state.month-state.race.start)%24===12)||
-  (pendingBuild===1&&state.race.players[state.player]?.job?.left===0)
+  (pendingBuild===1&&state.race.players[state.player]?.job?.left===0)))
  )){
   stop();render();if(!blockingDialogOpen())pathsDialog();
  }

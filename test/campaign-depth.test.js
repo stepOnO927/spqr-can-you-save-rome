@@ -83,3 +83,20 @@ test('marathon: two harvests forgone, no double dipping, actual control required
  s.armies.push({siege:{region:p.fair.members[0].place}});step(s,73);
  assert.equal(p.lastFair.award,0);assert.equal(p.points,6);assert.ok(!p.fair);
 });
+import {spectatorBoard} from '../campaign-race-ui.js';
+import {pledge,standings} from '../campaign-clock.js';
+test('loss of the last province preserves a readable table and allows reconquest without carrying expired pledges',()=>{
+ const s=newGame('han');startClock(s,'epic');
+ const home=s.regions.filter(r=>r.owner==='han');
+ assert.ok(pledge(s,'han','march'));
+ for(const r of home)r.owner='senate';
+ step(s,24);
+ assert.equal(s.race.players.han.target,null);
+ assert.match(spectatorBoard(s,true,k=>k),/收复领土/);
+ assert.ok(!standings(s).some(r=>r.id==='han'));
+ home[0].owner='han';step(s,25);
+ assert.ok(standings(s).some(r=>r.id==='han'));
+ assert.equal(s.race.players.han.size,1);
+ home[0].owner='senate';step(s,240);
+ assert.match(spectatorBoard(s,false,k=>k),/Final · /);
+});

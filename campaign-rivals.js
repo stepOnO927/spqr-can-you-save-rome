@@ -70,6 +70,6 @@ export function playGames(s,t,auto){
   // No award for buying a tie-break without developing any route.
   const points=raw>0&&mine>rival?6:0;
   p.points+=points;
-  p.duel={target:e.target,path:g.path,mine,rival,points};
+  p.duel={target:e.target,path:g.path,mine,rival,points,raw};
  }
 }

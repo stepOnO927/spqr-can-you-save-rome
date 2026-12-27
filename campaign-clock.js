@@ -87,7 +87,16 @@ export function advanceClock(s,auto){
  if(a.key==='epic')playGames(s,t,auto);
  if(a.key==='marathon')buildNetwork(s,t,auto);
  for(const [id,p] of Object.entries(a.players)){
-  if(!active(s,id))continue;
+  if(!active(s,id)){
+   // Do not carry an expired pledge into a later reconquest.
+   if(t.left===0){p.target=null;p.ban=null;p.last=null}
+   p.landless=true;
+   continue;
+  }
+  if(p.landless){
+   if(!p.target)Object.assign(p,baseline(s,id));
+   delete p.landless;
+  }
   if(!p.target&&(auto||id!==s.player)&&t.window>0)plan(s,id,p);
   if(t.left===0)settle(s,id,p);
  }

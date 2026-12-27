@@ -56,3 +56,18 @@ export function racePanel(s,zh,name,region,btn,place){
  <p>${tr('最高路线进度 + 次高的一半（下取整）+ 立约分及模式奖励。成功后休整一期。同分共享冠军。独立结算，不改变四条胜路。','Best path + half the second (rounded down) + pledge and mode points. Successful pledges rest one round. Ties share first. Four path victories stay independent.')}</p>
  ${rows.map(r=>'<p>'+name(r.id)+' · '+r.score+'</p>').join('')}</details></section>`;
 }
+
+// The normal path controls require a selected province. A landless command
+// can still inspect standings or return to the map to attempt a recovery.
+export function spectatorBoard(s,zh,name){
+ const t=timing(s),a=s.race;
+ if(!t)return '';
+ const rows=a.result||standings(s);
+ const winners=rows.filter(r=>r.score===rows[0].score).map(r=>name(r.id)).join(' / ');
+ const caption=a.result?(zh?'终榜 · ':'Final · ')+(winners|| (zh?'无参赛国存续':'No surviving states')):
+  (zh?'暂离积分榜':'Out of the standings');
+ const note=a.result?(zh?'积分赛已结束，榜单已锁定。':'The race is over. Results are locked.'):
+  (zh?'已失去全部领土。可继续观战。若残军在结算前收复领土，将恢复排名。':'No territory remains. Watch the race or reclaim a province with surviving troops before the finish to rejoin.');
+ return `<section class="race-board"><h3>${zh?t.zh:t.en} · ${a.finished??t.elapsed}/${t.total}</h3><h3>${caption}</h3><p>${note}</p>
+ ${rows.map(r=>'<p>'+name(r.id)+' · '+r.score+'</p>').join('')}</section>`;
+}

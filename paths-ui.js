@@ -1,7 +1,7 @@
 import {charter,fair} from './campaign-network.js';
 import {challenge,sponsor} from './campaign-rivals.js';
 import {rationQuote,debatePreview,reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
-import {racePanel} from './campaign-race-ui.js';
+import {racePanel,spectatorBoard} from './campaign-race-ui.js';
 import {pledge} from './campaign-clock.js';
 import {TRADITIONS} from './religious-demographics.js';
 import {IDEAS,MATERIALS} from './inventions.js?v=world-main-merge-1';
@@ -74,7 +74,7 @@ export function atlasLayer(s,mode,zh,html){
 }
 export function openPaths(s,zh,api,foreign=null,win=null){
  const w=initPaths(s),id=s.player,n=w.nations[id],f=s.factions[id],x=s.inventions[id];
- if(!n||!s.regions.some(r=>r.owner===id))return;
+ if(!n)return;
  const t=str=>String(str).split('|')[zh?0:1]||String(str).split('|')[0];
  const text=a=>a?.[zh?1:0]||'',esc=api.esc;
  const name=k=>text(FACTIONS[k]?.short)||esc(k);
@@ -83,6 +83,21 @@ export function openPaths(s,zh,api,foreign=null,win=null){
   return src?`<img class="imm-face" alt="" src="${esc(src)}">`:'';
  };
  const local=s.regions.filter(r=>r.owner===id);
+ if(!local.length){
+  const report=spectatorBoard(s,zh,name);
+  if(!report)return;
+  const panel=document.createElement('dialog');
+  panel.className='imm';
+  panel.innerHTML=`<header><strong>${t('战役积分榜|Campaign standings')}</strong><button data-do="close">×</button></header>
+   ${report}<button data-do="close">${t('返回地图|Return to map')}</button>
+   <button data-do="new">${t('新战役|New campaign')}</button>`;
+  panel.onclick=e=>{
+   const action=e.target.closest('[data-do]')?.dataset.do;
+   if(action){panel.close();panel.remove();api.done(action)}
+  };
+  panel.oncancel=()=>panel.remove();
+  document.body.append(panel);panel.showModal();return;
+ }
  let place=local.find(r=>r.id===api.region)?.id||local[0]?.id,foreignId=foreign||Object.keys(w.nations).find(k=>k!==id&&s.regions.some(r=>r.owner===k)),destination=place;
  let tab=win?.path??(foreign?1:0),msg='',replay=null;
  const label=k=>id==='han'&&k==='temple'?t('宗庙|Ancestral temple'):id==='han'&&k==='seminary'?t('太学礼院|Ritual academy'):text([...MATERIALS,...IDEAS].find(i=>i.id===k)?.name)||esc(t(labels[k]||k));

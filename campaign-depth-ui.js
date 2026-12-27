@@ -6,7 +6,7 @@ export function depthPanel(s,t,tr,name,region,btn,place){
  if(a.key==='epic'&&a.games){
   const g=a.games,e=g.entries[id],last=p.duel;
   const labels=[tr('巨作','Legacy'),tr('宗教','Faith'),tr('统治','Dominion'),tr('科技','Science')];
-  const previous=last?'<p>'+tr('上届','Previous')+' · '+labels[last.path]+' / '+name(last.target)+'　'+last.mine+' ∶ '+last.rival+'　+'+last.points+'</p>':'';
+  const previous=last?'<p>'+tr('上届','Previous')+' · '+labels[last.path]+' / '+name(last.target)+'　'+last.mine+' ∶ '+last.rival+'　+'+last.points+(last.raw<=0?tr(' · 自身增幅不足',' · No positive gains'):'')+'</p>':'';
   if(a.result)return previous;
   const alive=k=>s.regions.some(r=>r.owner===k);
   const score=k=>alive(k)?contest(s,k)+(g.entries[k]?.backing?4:0):0;
