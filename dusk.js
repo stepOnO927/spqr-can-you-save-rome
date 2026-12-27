@@ -182,11 +182,12 @@ export function stageDusk(host){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const phone=matchMedia('(max-width:760px) and (orientation:portrait)');
  const fire=firelight();
+ let scale=1,slowFrames=0,framePeriod=1000/26;
  let stage,frame=0,last=-100,previousPose=-1,elapsed=0,then=0;
  function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||!stage)return;
-  const ratio=Math.min(devicePixelRatio||1,1600/w,1050/h);
+  const ratio=Math.min(devicePixelRatio||1,1600*scale/w,1050*scale/h);
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
   }
@@ -203,7 +204,12 @@ export function stageDusk(host){
   // Keep the last painted frame while a native dialog owns input.
   if(document.querySelector('dialog[open]')){
    then=0;
-  }else if(now-last>=1000/26){
+  }else if(now-last>=framePeriod){
+   // Keep the full-resolution backdrop. Reduce only the moving canvas when
+   // the compositor cannot keep up (including software rendering).
+   if(then&&now-then>120&&++slowFrames>=3&&scale>.55){
+    scale=.55;framePeriod=1000/12;
+   }
    elapsed+=then?Math.min(100,now-then):0;
    last=then=now;draw();
   }

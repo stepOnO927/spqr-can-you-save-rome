@@ -169,7 +169,15 @@ export function advanceExpeditionSupply(state) {
     const ration = Math.max(1, Math.ceil(army.men / 5000));
     const seaFed = army.seaSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support'].includes(assessment.status);
     if (seaFed) army.seaSupplyCargo.stockFood -= ration;
-    const status = seaFed ? 'maritime_supply' : assessment.status === 'maritime_supply' ? 'partial' : assessment.status;
+    // Previously the garrison could carry months of rations yet starve
+    // while isolated. This is a finite store shared with hunger relief.
+    const fieldFed = !seaFed && assessment.status === 'cut_off' &&
+      Number.isFinite(army.fieldRations) && army.fieldRations >= army.men;
+    if (fieldFed) {
+      army.fieldRations -= army.men;
+      army.provisionsUsed = (army.provisionsUsed || 0) + army.men;
+    }
+    const status = fieldFed ? 'full' : seaFed ? 'maritime_supply' : assessment.status === 'maritime_supply' ? 'partial' : assessment.status;
     const previous = army.expeditionSupply?.status;
     const strain = ['partial', 'cut_off'].includes(status);
     const months = strain ? (army.expeditionSupply?.strainMonths || 0) + 1 : 0;

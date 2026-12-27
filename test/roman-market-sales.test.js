@@ -44,3 +44,19 @@ test('conquest releases unfilled listed goods to the captured local market once'
  assert.equal(cancelTradeSale(s,posted.order.id).ok,false);next(s);assert.equal(source.stock,9);
  assert.equal(upgradeSave(structuredClone(s)).markets.saleOrders[0].status,'seized');
 });
+
+test('a near-full warehouse records delivery overflow and cancelled inventory once',()=>{
+ const s=setup(),from=s.markets.regions.armenia.goods.iron,to=s.markets.regions.parthia.goods.iron;
+ const posted=postTradeSale(s,{origin:'armenia',commodity:'iron',quantity:5,unitPrice:2});
+ const purchase=placeTradeOrder(s,order(posted.order.id,3));
+ assert.ok(purchase.ok);
+ from.stock=80;to.stock=79;
+ for(let t=0;t<purchase.quote.months;t++)next(s);
+ assert.equal(purchase.shipment.status,'delivered');
+ assert.deepEqual([to.stock,to.surplusDiscarded],[80,2]);
+ assert.equal(s.markets.transactions[0].marketEffect.surplusDiscarded,2);
+ assert.equal(cancelTradeSale(s,posted.order.id).ok,true);
+ assert.equal(cancelTradeSale(s,posted.order.id).ok,false);
+ next(s);
+ assert.deepEqual([to.stock,to.surplusDiscarded,from.stock,from.surplusDiscarded],[80,2,80,2]);
+});

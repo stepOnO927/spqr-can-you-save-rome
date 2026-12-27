@@ -22,7 +22,10 @@ try{
  await march('italiaN');await page.locator('#step').click();let s=await save();assert.ok(s.battles.some(b=>b.region==='italiaN'&&b.attackerWins));assert.equal(s.regions.find(r=>r.id==='italiaN').owner,'caesar');assert.equal(s.victory,false);await load();
  await march('roma');for(let i=0;i<3;i++){await page.locator('#step').click();s=await save();if(s.armies.find(a=>a.id==='xiii').siege?.remaining>0)break;await load()}
  assert.ok(s.armies.find(a=>a.id==='xiii').siege?.remaining>0,'the army should begin its siege after completing the route');assert.equal(s.regions.find(r=>r.id==='roma').owner,'senate');assert.equal(s.victory,false);await load();
- for(let i=0;i<8&&s.regions.find(r=>r.id==='roma').owner==='senate';i++){await page.locator('#step').click();s=await save()}
+ for(let i=0;i<8&&s.regions.find(r=>r.id==='roma').owner==='senate';i++){
+  await page.locator('#step').click();s=await save();
+  console.log('SIEGE',s.year,s.month,s.armies.find(a=>a.id==='xiii')?.siege?.remaining,s.world.romanVictoryNotice?.remaining,s.victory,s.regions.find(r=>r.id==='roma').owner);
+ }
  assert.equal(s.regions.find(r=>r.id==='roma').owner,'caesar');assert.equal(s.victory,false);assert.equal(s.world.romanVictoryNotice.remaining,3);await load();
  for(let i=0;i<2;i++)await page.locator('#step').click();s=await save();assert.equal(s.victory,false);assert.equal(s.world.romanVictoryNotice.remaining,1);
  await page.locator('#play').click();await page.locator('#review-outcome').waitFor();assert.equal((await page.locator('#play').innerText()).trim(),'开始','automatic time must pause on victory');await page.locator('#review-outcome').click();assert.equal(await page.locator('#finalize-campaign').count(),1);s=await save();assert.equal(s.victory,true);assert.equal(s.victor,'caesar');

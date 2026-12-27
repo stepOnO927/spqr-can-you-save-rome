@@ -52,7 +52,7 @@ export function createInventionUI({getState,getLanguage,onChange}){
    return `<section class="unlock-project"><strong>${esc(label(p))}</strong>
     ${p===item?'':`<p>${esc(effect(p))}</p>`}
     ${missing.length?t('Study ','需研究 ')+missing.map(go).join(''):''}
-    <div>${p.buildCost} ¤ · 400 ${t('manpower','兵源')}${constructionMaterialText(p,getLanguage(),{compact:true})} · ${p.buildTime}${t(' mo','月')}</div>
+    <div>${p.buildCost} ¤ · 400 ${t('manpower','兵源')} · ${constructionMaterialText(p,getLanguage())}${p.buildTime}${t(' mo','月')}</div>
     <button data-construct="${p.id}" ${blocked?'disabled':''}>${blocked?esc(why):t('Start construction','立即开工')}</button></section>`;
   }
   const projects=[...(item.branch==='material'?[item]:[]),...unlocks(item)];

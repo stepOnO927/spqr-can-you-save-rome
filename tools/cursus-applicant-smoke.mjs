@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 const base=process.env.SPQR_TEST_URL||'http://127.0.0.1:5173';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1366,height:768}});
-const errors=[];page.on('pageerror',error=>errors.push(error.message));
+const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('Atlas page error',error.message)});
+page.on('requestfailed',request=>{
+ if(request.resourceType()==='script')console.error('Script load failed',request.url(),request.failure()?.errorText);
+});
+page.on('response',response=>{
+ if(response.status()>=400&&response.request().resourceType()==='script')console.error('Script HTTP error',response.url(),response.status());
+});
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
@@ -53,4 +59,12 @@ try{
  assert.ok(layout.overflow<=1,'600px campaign atlas must not cause page-wide horizontal scrolling: '+JSON.stringify(layout));
  assert.deepEqual(errors,[]);
  console.log('Applicant interview, month resolution, save/load and bilingual controls passed in cloud browser');
+}catch(error){
+ console.error('Applicant controls',await page.evaluate(()=>({
+  renderer:typeof window.maplibregl,ready:document.readyState,
+  button:document.querySelector('#factions')?.outerHTML,
+  status:document.querySelector('#status')?.textContent,
+  directory:document.querySelectorAll('[data-faction]').length
+ })).catch(()=>null));
+ throw error;
 }finally{await browser.close()}
