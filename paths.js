@@ -519,6 +519,17 @@ function circulation(s,w,a){
  // Domestic readings can still share their local copy.
  if(foreign||(!site(from,'scriptorium')&&a.copies>1))a.copies--;
 }
+// Break a tie between alternative strategies without consuming the world RNG.
+// An unchanged campaign and a reloaded save choose the same alternative.
+export function leadingAlternative(progress,seed,id){
+ const best=Math.max(...progress);
+ const ties=[];
+ for(let i=0;i<progress.length;i++)if(progress[i]===best)ties.push(i);
+ if(ties.length===1)return ties[0];
+ let key=seed>>>0;
+ for(const c of id)key=(Math.imul(key,31)+c.charCodeAt(0))>>>0;
+ return ties[Math.floor(key/65536)%ties.length];
+}
 function advanceCountry(s,w,id,n,rs,ai){
  const f=s.factions[id],x=s.inventions[id],rite=faithOf(w,n),d=rite?.doctrine;
  for(const job of ['artist','project']){
@@ -686,7 +697,7 @@ function plan(s,w,id,n,rs,active){
   // A court may have acquired a credible alternative through conquest
   // or exchange. Finish a near-complete route before starting a new one.
   if(late&&Math.max(...n.progress)>=80&&Math.max(...n.progress)>n.progress[n.goal]+15)
-   n.goal=n.progress.indexOf(Math.max(...n.progress));
+   n.goal=leadingAlternative(n.progress,w.seed,id);
   if(n.goal===2&&!s.armies.some(a=>a.owner===id&&a.men>0))n.goal=id==='senate'?3:0;
   if(n.goal===3&&rs.length===1&&!n.labs.academy&&f.treasury<0)n.goal=0;
  }
