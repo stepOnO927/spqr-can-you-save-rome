@@ -15,3 +15,12 @@ test('an active Italian campaign has a finite window to reject early peace',()=>
   const a=state();change(a);assert.equal(sustainCampaign(a,'caesar','senate'),false);
  }
 });
+
+import {pursueMandate} from '../front.js';
+test('a solvent Rome command protects a live vote, but only in the Roman civil war',()=>{
+ const s=state();s.year+=2;s.front.chamber={caesar:5,senate:3};
+ s.regions=[{id:'roma',owner:'caesar'},{id:'picenum',owner:'caesar'}];s.armies[0].region='roma';
+ assert.equal(pursueMandate(s,'caesar','senate'),true);
+ assert.equal(pursueMandate(s,'caesar','egypt'),false);
+ s.armies[0].move={to:'gaul'};assert.equal(pursueMandate(s,'caesar','senate'),false);
+});

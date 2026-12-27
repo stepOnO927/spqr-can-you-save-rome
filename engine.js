@@ -1997,7 +1997,10 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   refreshReportConfidence(s);
   advanceInventions(s);advanceCivilization(s);advanceOffices(s,{autoplayPlayer});economy(s);advanceAgreements(s);advanceMarkets(s);settleEstates(s,log);advanceCoalitions(s);advanceCommercialLeagues(s);advanceCulturalLeagues(s);advanceReligion(s);
   const playerCity=localCampaignCity(s);if(playerCity){playerCity.treasury=s.factions[s.player].treasury;playerCity.food=s.factions[s.player].food}
-  if(imperiumOn(s))advanceFocuses(s,{autoplayPlayer,log,sendInquiry});advanceReorganizations(s,{log});
+  if(imperiumOn(s))advanceFocuses(s,{autoplayPlayer,log,sendInquiry:(state,actor,target,subject,...args)=>{
+    if(subject==='peace'&&(autoplayPlayer||actor!==state.player)&&front.pursueMandate(state,actor,target))return {ok:false,reason:'contest'};
+    return sendInquiry(state,actor,target,subject,...args);
+  }});advanceReorganizations(s,{log});
   // Complete travel before contact. A delayed or paused legion cannot fight early.
   const war=imperiumOn(s)&&roman(s)&&front.civil(s,'senate','caesar');
   const previous=new Map();

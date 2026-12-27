@@ -106,9 +106,16 @@ export function sustainCampaign(s,id,other){
   s.armies.some(a=>a.owner===id&&a.men>=4500&&a.morale>=50&&
    (italy.has(a.region)||a.region==='cisalpine'||italy.has(a.move?.to)));
 }
+// A diplomatic focus and the ordinary foreign office must not work
+// against a viable bid for command. Never suppress a player's letter.
+export function pursueMandate(s,id,other){
+ if(!s.front||!civil(s,id,other)||stalledAssembly(s))return false;
+ const q=convention(s,id),f=s.factions[id];
+ return sustainCampaign(s,id,other)||(q.held&&q.votes>=2&&q.cost&&f.stability>=25&&q.votes>=q.opposition);
+}
 export function peaceInterest(s,id,other){
  if(!s.front||!civil(s,id,other))return 'normal';
- if(sustainCampaign(s,id,other))return 'contest';
+ if(pursueMandate(s,id,other))return 'contest';
  const q=convention(s,id);
  const own=s.regions.filter(r=>r.owner===id);
  const f=s.factions[id];
@@ -472,7 +479,7 @@ export function localCommand(s,a){
  if(westWing(s,a)&&s.factions.senate.food>=18&&s.armies.some(b=>westWing(s,b)&&b.region!==a.region))return true;
  if(a.owner==='senate'&&((balance.centralReserve??(s.front.italianPlan==='hold'))&&['hard','expert'].includes(s.difficulty)||!['hard','expert'].includes(s.difficulty))&&['italy','pompey'].includes(a.id)&&['roma','italiaN'].includes(a.region)&&site(s,'italiaN')?.owner==='senate'&&site(s,'roma')?.owner==='senate'&&site(s,'cisalpine')?.owner!=='senate')
   return s.armies.some(b=>b!==a&&b.owner===a.owner&&['italy','pompey'].includes(b.id)&&b.men>=3200);
- if(s.front.chamber?.[a.owner]>=(time(s)-s.front.opened>=12?2:4)&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&a.men>=1800&&
+ if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&a.men>=1800&&
    !s.armies.some(b=>b!==a&&b.owner===a.owner&&italy.has(b.region)&&b.men>=1800&&!b.move&&!b.siege))return true;
  if(a.owner!=='caesar'||a.id!=='xiii')return false;
  if(!italy.has(a.region)&&a.region!=='cisalpine')return false;
@@ -555,7 +562,7 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
     site(s,'italiaS')?.owner===a.owner&&!a.fellBack&&f.food>18&&
     !s.armies.some(b=>b.owner===a.owner&&b.region==='italiaN'&&!b.move&&b.men>0)&&
     issue(s,a.id,'retreat','italiaS',a.owner).ok){a.fellBack=true;return true}
- if(s.front.chamber?.[a.owner]>=(time(s)-s.front.opened>=12?2:4)&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&localCommand(s,a)){
+ if(s.front.chamber?.[a.owner]>=4&&italy.has(a.region)&&site(s,'roma')?.owner===a.owner&&localCommand(s,a)){
   const breakIn=threats.some(r=>r.id==='roma');
   if(!breakIn&&[...italy].filter(k=>site(s,k)?.owner===a.owner).length>=2){
    if(a.region!=='roma'&&issue(s,a.id,'move','roma',a.owner).ok)return true;
@@ -1129,15 +1136,6 @@ export function remobilize(s,id,recruit,blocked){
  // Two exhausted cadres do not constitute a full-strength field army.
  // A threatened home district may mobilize a citizen watch from its own
  // equipment and treasury, subject to the same district and hiring rules.
- // Restore the quorum with an actual paid levy when the field army
- // has left Italy. No free garrison or change to the voting rules.
- const seat=convention(s,id);
- if(time(s)-s.front.opened>=15&&seat.capital&&seat.italian>=2&&!seat.army&&
-    !blocked('roma')&&!s.armies.some(a=>a.siege?.region==='roma'||a.owner===id&&a.move?.to==='roma')&&
-    time(s)-(s.front.mobilized?.[id]??-Infinity)>=9&&f.treasury>=42&&f.food>=24&&f.manpower>=4200&&
-    recruit(s,'roma',id)){
-  (s.front.mobilized??={})[id]=time(s);return true;
- }
  const refuge=id==='caesar'&&corps.some(a=>a.move?.intent==='retreat'&&a.move.to==='narbo');
  const home=owned.find(r=>r.id===(id==='caesar'?(refuge?'narbo':'cisalpine'):'roma'));
  if(home&&home.loyalty>=55&&!blocked(home.id)&&corps.length&&corps.reduce((n,a)=>n+a.men,0)<7200&&
