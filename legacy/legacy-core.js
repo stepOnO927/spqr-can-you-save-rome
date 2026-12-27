@@ -160,9 +160,31 @@ function campaignChronicle(state){
   objective:event.objectiveId??null,status:event.objectiveStatus??null
  })).reverse();
 }
+const runKey=state=>state.legacyRunId||`legacy-${state.player}-${state.startYear??-49}-${state.startMonth??1}`;
+function matchesEnding(entry,state){
+ const {endedAt,result,endingId}=state.achievementState;
+ if(!endedAt||entry.faction&&entry.faction!==state.player||
+    entry.result&&entry.result!==result||entry.year!=null&&entry.year!==endedAt.year||
+    entry.month!=null&&entry.month!==endedAt.month)return false;
+ if(entry.endingId||endingId)return entry.endingId===endingId;
+ // Pre-identity saves may still repair missing fields. Never replace a
+ // witnessed chronicle with conflicting events from an older branch.
+ return !entry.chronicle?.length||JSON.stringify(entry.chronicle)===JSON.stringify(campaignChronicle(state));
+}
+export function campaignReceipt(profile,state){
+ if(!state.achievementState?.finalized)return null;
+ const id=runKey(state),entry=profile.archive.find(a=>a.id===id);
+ if(!entry){
+  const known=profile.settledRunIds?.includes(id)||profile.achievements.some(a=>a.runId===id)||profile.triumphs?.some(a=>a.id===id);
+  return {status:known?'archived':'unsaved'};
+ }
+ if(!matchesEnding(entry,state))return {status:'alternate'};
+ const awards=profile.achievements.filter(a=>a.runId===id&&a.claimed);
+ return {status:'recorded',coins:awards.reduce((sum,a)=>sum+(Number.isSafeInteger(a.coins)?a.coins:0),0)};
+}
 export function recordCampaign(profile,state){
  if(!state?.achievementState?.finalized||!state.factions?.[state.player])return [];
- const id=state.legacyRunId||`legacy-${state.player}-${state.startYear??-49}-${state.startMonth??1}`;profile.achievements||=[];const done=[];
+ const id=runKey(state);profile.achievements||=[];const done=[];
  // The visible archive is bounded. Keep the identity of a settled run
  // after its summary rolls out so an old save cannot reopen a civic hearing.
  const settled=new Set([
@@ -172,12 +194,7 @@ export function recordCampaign(profile,state){
   ...(profile.triumphs||[]).map(t=>t.id)
  ].filter(Boolean));
  const existing=profile.archive.find(a=>a.id===id);
- const {endedAt,result}=state.achievementState;
- // Reloading a different ending must not mix two campaigns in one museum entry.
- if(existing&&((existing.faction&&existing.faction!==state.player)||
-    (existing.result&&existing.result!==result)||
-    (existing.year!=null&&existing.year!==endedAt.year)||
-    (existing.month!=null&&existing.month!==endedAt.month)))return [];
+ if(existing&&!matchesEnding(existing,state))return [];
  const firstSettlement=!settled.has(id);
  // The archive is a rolling window. It cannot authorize another settlement
  // after an earlier run has left the window, even with a different ending.
@@ -216,7 +233,7 @@ export function recordCampaign(profile,state){
  const highlights=savedSummary&&(savedSummary.conquests===undefined||savedSummary.worstBattle===undefined)?campaignSummary(state):null;
  const summary=savedSummary?JSON.parse(JSON.stringify({...savedSummary,conquests:savedSummary.conquests??highlights?.conquests,worstBattle:savedSummary.worstBattle===undefined?highlights?.worstBattle:savedSummary.worstBattle})):null;
  if(firstSettlement&&summary?.duration>=12)profile.civicTerms=(Number.isSafeInteger(profile.civicTerms)?profile.civicTerms:0)+1;
- if(!existing&&firstSettlement){profile.archive.unshift({id,stonesRecorded:true,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable});
+ if(!existing&&firstSettlement){profile.archive.unshift({id,endingId:state.achievementState.endingId,stonesRecorded:true,year:state.achievementState.endedAt.year,month:state.achievementState.endedAt.month,result:state.achievementState.result,faction:state.player,territories:state.regions.filter(r=>r.owner===state.player).length,battles:ownBattles.length,battleHistory,chronicle,summary,notable});
   Object.assign(profile,outcomeEvidence(profile));
   profile.archive=profile.archive.slice(0,profile.purchases.includes('archive-capacity')?100:50)}
  else if(existing&&summary&&(!['caesar','senate'].includes(state.player)||existing.summary?.conquests===undefined)){

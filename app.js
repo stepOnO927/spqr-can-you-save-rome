@@ -11,11 +11,11 @@ import {visibleLogText,visibleArmyForPlayer} from './visibility.js?v=20261213';
 import {identity,factionMark} from './identity.js?v=20261213';
 import {CHARACTER_CATALOG} from './characters.js?v=20261213';
 import {REGIONS,ROUTES,FACTIONS,SOURCES} from './data.js?v=20261213';
-import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,levyReleaseQuote,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261228p';
+import {newGame,newGrandGame,convertToGrandMap,upgradeSave,tick,moveArmy,previewMarch,recruit,recruitmentQuote,trainArmy,levyReleaseQuote,releaseLevies,setTax,warContributionPlan,collectWarContributions,emergencyProvisionsPlan,collectEmergencyProvisions,aerariumPlan,seizeAerarium,diplomacy,respondCivilSettlement,region,army,adjacent,isWar,isAllied,relation,PLAYABLE,researchInnovation,adoptIdea,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,knowledgeTrade,sellKnowledge,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,acceptKnowledgeExchange,declineKnowledgeExchange,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,setReligiousPolicy,purchaseMaterials,recruitFigure} from './engine.js?v=20261228r';
 import {importCampaign,downloadCampaign} from './save-files.js?v=20261224p';
-import {loadProfile,saveProfile,recordCampaign} from './legacy/legacy-core.js?v=20261228j';
+import {loadProfile,saveProfile,recordCampaign,campaignReceipt} from './legacy/legacy-core.js?v=20261228k';
 import {endCampaign} from './achievement-system.js?v=20261227h';
-import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './achievement-ui.js?v=20261224n';
+import {campaignEndingHtml,campaignVictoryHtml,campaignSettlementHtml} from './achievement-ui.js?v=20261224o';
 import {budgetHtml} from './budget-ui.js?v=20261226j';
 import {holdPosition,strategicRetreat,armySupply,encircled} from './grand-operations.js?v=20261223b';
 import {developmentPanel,ideasPanel,constructionPanel,bindDevelopmentTreeNavigation,bindIdeaSelection,openInscriptionEditor,bindFigureRelease} from './development-ui.js?v=20261228h';
@@ -223,7 +223,7 @@ function render(){
   }
   document.querySelector('.controls').insertAdjacentHTML('afterbegin',`<button id="open-notifications" class="notification-toggle">${reportLabel('notifications',lang)} <b>${unreadCount(state)}</b></button>`);
   document.querySelector('.controls').insertAdjacentHTML('beforeend',`<button id="end-campaign" ${state.achievementState?.finalized?'disabled':''}>${lang==='zh'?'结束战役':'END CAMPAIGN'}</button>`);
-  if(state.achievementState?.finalized){document.querySelector('#play').disabled=true;document.querySelector('#step').disabled=true;document.querySelector('#app').insertAdjacentHTML('beforeend',campaignEndingHtml(state,lang))}
+  if(state.achievementState?.finalized){document.querySelector('#play').disabled=true;document.querySelector('#step').disabled=true;document.querySelector('#app').insertAdjacentHTML('beforeend',campaignEndingHtml(state,lang,campaignReceipt(loadProfile(),state)))}
   else if(state.pendingCivilSettlement)document.querySelector('#app').insertAdjacentHTML('beforeend',campaignSettlementHtml(state,lang));
   else if(state.victory&&!state.victoryAcknowledged)document.querySelector('#app').insertAdjacentHTML('beforeend',campaignVictoryHtml(state,lang));
   const latest=state.campaignEvents?.find(e=>e.type==='control'&&e.previousOwner===state.player&&e.year===state.year&&e.month===state.month);
