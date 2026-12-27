@@ -23,7 +23,7 @@ import {queueMission,advanceOperations,advanceAgentRequests,requestAgentRelease,
 import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=world-main-merge-1';
 import {initializeCursus,advanceCursus} from './cursus-honorum.js?v=world-main-merge-1';
 import {advanceConspiracies} from './conspiracies.js?v=world-main-merge-1';
-import {initializeControlKnowledge,observeControl,advanceControlScouts,reportedControl,reportedFortification,observeArrival} from './control-intelligence.js?v=world-main-merge-1';
+import {initializeControlKnowledge,observeControl,advanceControlScouts,requestControlReport,reportedControl,reportedFortification,observeArrival} from './control-intelligence.js?v=world-main-merge-1';
 import {resolveDynasticWars,canMediate,requestMediation,advanceMediations} from './civil-war.js?v=world-main-merge-1';
 import {initializeDynasties,seedOpeningFictionalHouseholds,seedOpeningCommanders,seedHanCommanders,seedHanCourt,seedHanFrontierPeople,advanceDynasties,assignFictionalFieldCommander,createDisputedHeirScenario,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
 import {initializeChronicle,captureCampaignState,recordCampaignTurn} from './chronicle.js?v=world-main-merge-1';
@@ -149,8 +149,8 @@ export const relation = (s,a,b) => knownRelation(s,a,b);
 export const isAllied = (s,a,b) => knownAlliance(s,a,b);
 const strength = (s,id) => s.armies.filter(a=>a.owner===id).reduce((v,a)=>v+a.men,0);
 
+import {initPaths,advancePaths,action as pathAction} from './paths.js';
 import {advanceClock} from './campaign-clock.js';
-import {initPaths,advancePaths} from './paths.js';
 export function newGame(player='caesar'){
   if(!PLAYABLE.includes(player))throw new Error('Invalid playable faction');
   const s=initializeWorld({version:3,chronicleVisibilityVersion:1,seed:49049,year:-49,month:1,mode:'historical',player,relations:{'caesar:numidia':-30,'caesar:mauretania':20,'caesar:parthia':-10,'numidia:senate':25,'galatia:senate':25,...(player==='han'?{'han:shanshan':35}:{})},alliances:[],
@@ -608,6 +608,12 @@ export function diplomacy(s, actor, target, action, options={}){
     if(options.titleAsset&&!settleTitleByTreaty(s,actor,target,options.titleAsset).ok)return false;
     if(s.front&&front.civil(s,actor,target))delete s.front.parley;
     s.wars=s.wars.filter(w=>!(w.includes(actor)&&w.includes(target)));
+    // Give a negotiated armistice time for travel and trade. Only voluntary
+    // AI expansion consults this memory; it is not a constraint on players.
+    for(const [party,other] of [[actor,target],[target,actor]]){
+     const n=s.paths?.nations[party];
+     if(n)(n.recentPeace??={})[other]=s.year*12+s.month+36;
+    }
     recordCoalitionSeparatePeace(s,actor,target);
     recordCoalitionSeparatePeace(s,target,actor);
     reconcilePeacePersonnel(s);
@@ -794,7 +800,9 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
    if(roll<.18||!hasDiplomaticSeat(s,letter.target)||(letter.target.endsWith('_claimant')&&(letter.targetGeneration??0)!==(s.world.dynasticGenerations?.[letter.target]||0)))sealed.status='no_reply';
    else if(letter.subject==='peace'&&(!hostile||!peaceWarIsCurrent(s,letter)))sealed.status='no_reply';
    else if(letter.subject==='peace'&&!letter.peaceTerms&&front.peaceInterest(s,letter.target,letter.actor)==='contest')sealed.status='refused';
-   else if(!(letter.subject==='peace'&&front.peaceInterest(s,letter.target,letter.actor)==='secure')&&
+   else if(letter.subject==='peace'&&quietFront(s,letter.actor,letter.target)&&!letter.peaceTerms&&!letter.titleAsset
+     ?roll<.42
+     :!(letter.subject==='peace'&&front.peaceInterest(s,letter.target,letter.actor)==='secure')&&
      (roll<(hostile?.65-peaceConcessionCredit(s,letter):rel<0?.46:.34)||letter.subject==='peace'&&estimatedStrength(s,letter.target,letter.actor)<strength(s,letter.target)*Math.max(.2,.6-2*peaceConcessionCredit(s,letter))&&s.factions[letter.target].stability>35))sealed.status='refused';
    else{
    const current=s.world.leadership[letter.target]||[],opening=OPENING_LEADERS[letter.target]||[],claimants=s.world.claimants[letter.target]||[],subject=letter.subject||'leaders';
@@ -854,7 +862,7 @@ function resolveInquiries(s,{autoplayPlayer=false}={}){
   if(letter.subject==='peace'&&reply.status==='answered'){
    // Older in-flight saves composed this outcome before the return journey.
    if(reply.claim?.[0]==='Peace accepted; the war has ended.'&&reply.claim?.[1]==='议和获接受；战争结束。')reply.claim=['The peace offer is accepted.','接受议和提议。'];
-   const settled=canSettlePeaceTerms(s,letter)&&diplomacy(s,letter.actor,letter.target,'peace',{acceptedByPlayer:!!reply.acceptedByPlayer&&letter.target===s.player,acceptedTerms:!!letter.peaceTerms||front.peaceInterest(s,letter.target,letter.actor)==='secure',titleAsset:letter.titleAsset});
+   const settled=canSettlePeaceTerms(s,letter)&&diplomacy(s,letter.actor,letter.target,'peace',{acceptedByPlayer:!!reply.acceptedByPlayer&&letter.target===s.player,acceptedTerms:!!letter.peaceTerms||front.peaceInterest(s,letter.target,letter.actor)==='secure'||!letter.titleAsset&&quietFront(s,letter.actor,letter.target),titleAsset:letter.titleAsset});
    if(settled&&letter.peaceTerms){const r=applyPeaceTransfer(s,letter);if(r&&(letter.actor===s.player||letter.target===s.player))log(s,`The delivered peace settlement transferred control of ${r.name[0]}${letter.peaceTransfer.titleTransferred?' and its legal title':''}.`,`已按送达的和平协议移交${r.name[1]}的控制权${letter.peaceTransfer.titleTransferred?'与法理归属':''}。`,{other:letter.actor===s.player?letter.target:letter.actor})}
    letter.peaceSettlement=settled?'concluded':'not_concluded';
    if(!settled&&(letter.actor===s.player||letter.target===s.player))log(s,'The acceptance was delivered, but no new peace settlement took effect because circumstances changed.','接受议和的回信已送达，但局势发生变化，新的和平协议未能生效。');
@@ -1066,12 +1074,26 @@ function arrive(s,a,arrivals=[a],autoplayPlayer=false){
   }
 }
 
+export function marchLoad(s,a,cap,needed){
+ const place=region(s,a.region),f=s.factions[a.owner],move=a.move;
+ if(!move||move.elapsed!==0||move.paused||place?.owner!==a.owner||!(f?.food>0)||!(a.provisions<cap))return 0;
+ // In a civil-war shortage pack for this leg first. Avoid filling an
+ // already supplied baggage train at the expense of the last public stores.
+ const leg=needed*Math.max(1,move.remaining||1);
+ // Cautious courts retain the higher buffer used by their emergency
+ // procurement. Other commanders keep one market lot (four food).
+ const reserve=['hard','expert'].includes(s.difficulty)?10:4;
+ const spare=s.front&&['caesar','senate'].includes(a.owner)&&front.civil(s,'senate','caesar')?
+   Math.max(leg-a.provisions,f.food-reserve):f.food;
+ return Math.min(cap-a.provisions,Math.max(0,Math.floor(Math.min(f.food,spare))),Math.max(1,place.supply||1));
+}
 function advanceMarchConditions(s,a){
- const move=a.move;if(!move)return;const cfg=MARCH_CONFIG,place=region(s,a.region),f=s.factions[a.owner],cap=Math.ceil(a.men/1000*cfg.provisionCapacityPerThousand);
+ const move=a.move;if(!move)return;const cfg=MARCH_CONFIG,f=s.factions[a.owner],cap=Math.ceil(a.men/1000*cfg.provisionCapacityPerThousand);
  a.provisions??=cap;a.fatigue??=0;a.journeyHistory||=[];
  if(move.paused)return;
- if(move.elapsed===0&&place?.owner===a.owner&&f?.food>0&&a.provisions<cap){const gathered=Math.min(cap-a.provisions,Math.max(0,Math.floor(f.food)),Math.max(1,place.supply||1));a.provisions+=gathered;f.food-=gathered}
  const needed=Math.max(1,Math.ceil((move.provisionCost||a.men/1000*cfg.provisionPerThousand)/(move.totalMonths||move.remaining||1)));
+ const gathered=marchLoad(s,a,cap,needed);
+ if(gathered){a.provisions+=gathered;f.food-=gathered}
  const consumed=Math.min(a.provisions,needed);a.provisions-=consumed;const shortage=needed-consumed;
  a.fatigue=Math.min(100,Math.max(0,a.fatigue+(move.pace==='forced'?12:move.pace==='cautious'?3:6)+(shortage?8:0)));
  const losses=[];if(shortage&&strategicRoll(s,a.id,1101)<.65)losses.push({kind:'desertion',men:Math.min(a.men-1,Math.max(1,Math.round(a.men*cfg.shortageLossRate*shortage/needed)))});
@@ -1087,7 +1109,24 @@ function advanceMarchConditions(s,a){
  move.elapsed=(move.elapsed||0)+1;move.remaining--;move.progress=Math.min(1,move.elapsed/(move.totalMonths||move.elapsed));
 }
 
-export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],rawFood=f.food+base.food-Math.round(fu.food),rawGold=f.treasury+base.treasury-Math.round(fu.treasury),purchase=front.relief(s,id,rawFood,rawGold),food=rawFood+(purchase?4:0),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
+// Food drawn from a garrison is the same stock that was debited on departure.
+// Keep at least one normal month of marching supplies with each formation.
+export function releaseSurplusRations(s,id,projected,commit=false){
+ if(!s.front||!['caesar','senate'].includes(id)||!front.civil(s,'caesar','senate')||!(projected<0))return 0;
+ const need=Math.ceil(-projected);
+ let total=0;
+ for(const a of s.armies){
+  if(a.owner!==id||a.men<=0||a.move||a.reorg||a.siege||!Number.isFinite(a.provisions))continue;
+  if(region(s,a.region)?.owner!==id||s.armies.some(b=>b.siege?.region===a.region))continue;
+  const keep=Math.ceil(a.men/1000*MARCH_CONFIG.provisionPerThousand);
+  const take=Math.min(need-total,Math.max(0,Math.floor(a.provisions)-keep));
+  if(commit&&take)a.provisions-=take;
+  total+=take;
+  if(total===need)break;
+ }
+ return total;
+}
+export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],rawFood=f.food+base.food-Math.round(fu.food),rawGold=f.treasury+base.treasury-Math.round(fu.treasury),purchase=front.relief(s,id,rawFood,rawGold),afterMarket=rawFood+(purchase?4:0),food=afterMarket+releaseSurplusRations(s,id,afterMarket),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
 export function projectTaxPath(s,owner=s.player,level=s.factions[owner].tax,months=3){
  const copy=structuredClone(s);copy.factions[owner].tax=level;const rows=[];
  for(let i=0;i<months;i++){const before={treasury:copy.factions[owner].treasury,food:copy.factions[owner].food,manpower:copy.factions[owner].manpower};economy(copy);const f=copy.factions[owner],owned=copy.regions.filter(r=>r.owner===owner);rows.push({month:i+1,treasury:f.treasury-before.treasury,food:f.food-before.food,manpower:f.manpower-before.manpower,loyalty:owned.length?Math.round(owned.reduce((n,r)=>n+r.loyalty,0)/owned.length):0})}
@@ -1111,14 +1150,22 @@ function economy(s){
     // Legacy resource handicaps are opt-in; decision quality is independent
     // of the difficulty setting. Old saves remain valid without the option.
     const difficulty=id===s.player&&s.economicHandicap===true?({hard:.9,expert:.8}[s.difficulty]||1):1;
-    f.treasury+=Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-front.accounts(s,id,owned).pay-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0);
-    f.food+=Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2+front.accounts(s,id,owned,true).food)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0);
+    // Compute both sides of the same payroll before the treasury crosses
+    // the in-kind threshold. A month of pay must always debit its grain.
+    const payroll=front.accounts(s,id,owned,true);
+    f.treasury+=Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-payroll.pay-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0);
+    f.food+=Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2+payroll.food)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0);
     {const fu=formationUpkeepDelta(s,id);f.treasury-=Math.round(fu.treasury);f.food-=Math.round(fu.food)}
     f.stability=Math.max(0,Math.min(100,f.stability+offices.stability+(ideas.stability||0)+(s.month===1&&s.world.constitutionalOversight?.[id]?1:0)));
     const relief=front.relief(s,id,f.food,f.treasury,true);
     if(relief){
       f.treasury-=relief.cost;f.food+=4;
       if(id===s.player)log(s,'Emergency grain at '+relief.where+' · −'+relief.cost+' gold / +4 food','驻军紧急购粮 · '+region(s,relief.where).name[1]+' · 金 −'+relief.cost+' / 粮 +4');
+    }
+    const returned=releaseSurplusRations(s,id,f.food,true);
+    if(returned){
+      f.food+=returned;
+      if(id===s.player)log(s,'Garrisons returned '+returned+' surplus provisions.','驻军退回余粮 '+returned+' 份，保留行军口粮。');
     }
     const manpowerGain=owned.length*170-front.quarters(s,id,owned).labour+(ideas.manpower||0)+(id===s.player&&s.difficulty==='travel'?600:0);
     if(f.food<0)f.manpower=Math.max(0,f.manpower-Math.max(170,Math.ceil(Math.abs(f.food)*3)));
@@ -1244,9 +1291,139 @@ function aiSupplyReliefStep(s,army,owner){
 // After the command contest is resolved, the strategic AI may pursue
 // other capitals. Leave orders and ongoing sieges under local command.
 const romanFrontActive=(s,owner)=>!s.victory&&!s.defeat&&['caesar','senate'].includes(owner)&&front.civil(s,'senate','caesar');
+// Track quiet fronts by war, including years before the common era. A
+// new declaration, battle, siege or invasion restarts negotiations.
+export function reviewQuietFronts(s){
+ const w=s.paths;if(!w||!imperiumOn(s))return;
+ const now=s.year*12+s.month,reviews={};
+ for(const [a,b] of s.wars){
+  if(!w.nations[a]||!w.nations[b]||front.civil(s,a,b))continue;
+  const k=pair(a,b),generation=s.world.warGenerations?.[k]||0;
+  const old=w.quietFronts?.[k];
+  const active=(s.battles||[]).some(t=>t.year===s.year&&t.month===s.month&&
+   pair(t.attacker?.owner,t.defender?.owner)===k)||
+   s.armies.some(u=>u.men>0&&(u.owner===a||u.owner===b)&&
+    [u.region,u.move?.to,u.siege?.region].some(place=>place&&region(s,place)?.owner===(u.owner===a?b:a)));
+  reviews[k]=!active&&old?.generation===generation&&old.since<=now?old:{since:now,generation};
+ }
+ w.quietFronts=reviews;
+}
+export function quietFront(s,a,b){
+ const k=pair(a,b),r=s.paths?.quietFronts?.[k],now=s.year*12+s.month;
+ return !!r&&imperiumOn(s)&&isWar(s,a,b)&&!front.civil(s,a,b)&&r.generation===(s.world.warGenerations?.[k]||0)&&
+  now-s.paths.start>=120&&now-r.since>=36;
+}
+export function rebuildingRelations(s,owner,target){
+ const now=s.year*12+s.month,peace=s.paths?.nations[owner]?.recentPeace;
+ if((peace?.[target]??-Infinity)>now)return true;
+ // A Roman ceasefire also needs demobilisation and a year of stable
+ // government. Do not launch a discretionary new campaign during recovery.
+ const rival=owner==='senate'?'caesar':owner==='caesar'?'senate':null;
+ if(!rival||isWar(s,owner,rival)||s.victory||s.defeat||s.peacefulVictory)return false;
+ // A province may only regain legitimacy at the end of an armistice.
+ // Keep the six-month relief cycle and the following year free from
+ // discretionary expansion. Defensive calls and player orders still apply.
+ const relief=s.front?.reliefDate?.[owner];
+ return (peace?.[rival]??-Infinity)>now||Number.isInteger(relief)&&relief<=now&&now-relief<18;
+}
+// Media and Shanshan are separated by an eight-month caravan leg, not
+// an edge in the ordinary march graph. Assemble one legal column at a time.
+export function stageCaravan(s,owner,available,reserved){
+ const w=s.paths,n=w?.nations?.[owner],f=s.factions[owner];
+ if(n?.goal!==2||n.progress[2]<60||w.time-w.start<72||f.food<45||f.treasury<38||
+    !w.seats.shanshan||!w.seats.han||s.simPeace||!available.length)return false;
+ const east=new Set(['shanshanOasis','hanHexi','hanGuanzhong','hanHenan','hanShu']);
+ const from=east.has(w.seats[owner])?'shanshanOasis':'media',to=from==='media'?'shanshanOasis':'media';
+ if(reserved.has(from)||reserved.has(to)||reportedControl(s,owner,from)?.owner!==owner||
+    s.armies.some(a=>a.owner===owner&&a.move?.caravan))return false;
+ const report=reportedControl(s,owner,to),target=report?.owner;
+ if(!report||(!report.own&&s.year*12+s.month-(report.year*12+report.month)>24)){
+  // Reconnaissance uses the same delayed, fallible report as a player.
+  if(s.month%6===0)requestControlReport(s,to,owner);
+  if(!report)return false;
+ }
+ if(!target||!s.factions[target]||isAllied(s,owner,target)||(!isWar(s,owner,target)&&rebuildingRelations(s,owner,target)))return false;
+ const arrived=s.armies.filter(a=>a.owner===owner&&a.men>0&&east.has(a.region)===east.has(to));
+ if(arrived.filter(a=>a.men>=2400).length>=2||arrived.reduce((t,a)=>t+a.men,0)>=10000)return false;
+ const columns=available.filter(a=>a.owner===owner&&!a.move&&!a.siege&&!a.reorg&&!a.order&&
+    a.men>=2400&&a.expeditionSupply?.status!=='cut_off'&&east.has(a.region)===east.has(from))
+    .sort((a,b)=>Number(b.region===from)-Number(a.region===from)||b.men-a.men);
+ for(const a of columns){
+  if(a.morale<50){
+   if(reportedControl(s,owner,a.region)?.owner!==owner)continue;
+   if(!issueMilitaryOrder(s,a.id,'rally',null,owner).ok)continue;
+   if(a.morale<50)return true;
+  }
+  if(a.region===from&&a.men<7800&&f.treasury>=85&&f.food>=60&&
+     issueMilitaryOrder(s,a.id,'reinforce',null,owner).ok){
+   reserved.add(from);return true;
+  }
+  if(a.region!==from){
+   const next=shortestStep(s,a.region,from,owner,a);
+   if(!next||reserved.has(next)||reportedControl(s,owner,next)?.owner!==owner)continue;
+   if(!issueMilitaryOrder(s,a.id,'move',next,owner).ok)continue;
+   reserved.add(next);
+  }else{
+   if(target!==owner&&!isWar(s,owner,target)){
+    if(f.stability<45||f.legitimacy<20||!diplomacy(s,owner,target,'war'))return false;
+   }
+   if(pathAction(s,owner,'passage',a.id,to)!=='ok')return false;
+   reserved.add(to);
+  }
+  return true;
+ }
+ return false;
+}
+// Re-enter contested capitals through the normal march and battle system.
+// A hostile garrison may survive the loss of its last province. No border
+// with its former kingdom remains for the offensive planner to target.
+export function relieveSeat(s,owner,available,reserved){
+ for(const id of Object.values(s.paths.seats)){
+  if(reserved.has(id)||region(s,id)?.owner!==owner||
+     !s.armies.some(a=>a.region===id&&a.men>0&&!a.move&&a.owner!==owner&&isWar(s,owner,a.owner))||
+     s.armies.some(a=>a.owner===owner&&a.move?.to===id))continue;
+  const troops=available.filter(a=>a.owner===owner&&a.region!==id&&a.men>=2400&&!a.move&&!a.siege&&!a.order&&
+    !a.reorg&&a.expeditionSupply?.status!=='cut_off');
+  const close=a=>Number(adjacent(a.region).some(e=>e.to===id));
+  for(const a of troops.sort((a,b)=>close(b)-close(a)||b.men-a.men)){
+   const step=shortestStep(s,a.region,id,owner,a);
+   if(!step||reserved.has(step)||reportedControl(s,owner,step)?.owner!==owner)continue;
+   if(a.morale<42){
+    const f=s.factions[owner];
+    if(f.treasury<25||f.food<30)continue;
+    return issueMilitaryOrder(s,a.id,'rally',null,owner).ok;
+   }
+   if(!issueMilitaryOrder(s,a.id,'move',step,owner).ok)continue;
+   reserved.add(step);
+   return true;
+  }
+ }
+ return false;
+}
 function pursueSeats(s,owner,available,reserved){
  const paths=s.paths,n=paths?.nations[owner],f=s.factions[owner];
- if(!imperiumOn(s)||n?.goal!==2||paths.time-paths.start<36||f.food<25||f.treasury<20||available.length<2)return;
+ if(!imperiumOn(s)||n?.goal!==2||paths.time-paths.start<36||f.food<25||!available.length)return;
+ const mature=paths.time-paths.start>=60&&n.progress[2]>=30;
+ if(!mature&&(f.treasury<20||available.length<2))return;
+ if(mature&&n.progress[2]>=60){
+  relieveSeat(s,owner,available,reserved);
+  if(f.treasury>=50)for(const a of available){
+   if(a.order||a.move||a.expeditionSupply?.status!=='cut_off'||a.men<2400||
+      !(a.region==='media'||a.region==='shanshanOasis'||a.region.startsWith('han')))continue;
+   // One local purchase per army; stock and gold are checked on each order.
+   if((a.fieldRations||0)<a.men&&f.treasury>=50)pathAction(s,owner,'fieldMill',a.id,a.region);
+  }
+ }
+ if(mature&&f.treasury>=60&&f.food>=42){
+  // Old armies can otherwise remain below the march threshold indefinitely.
+  // Rally a single field column, using the normal paid command.
+  const tired=available.filter(a=>!a.order&&!a.move&&a.morale<50&&a.expeditionSupply?.status!=='cut_off'&&
+    reportedControl(s,owner,a.region)?.owner===owner&&
+    adjacent(a.region).some(e=>isWar(s,owner,reportedControl(s,owner,e.to)?.owner)))
+    .sort((a,b)=>b.men-a.men)[0];
+  if(tired)issueMilitaryOrder(s,tired.id,'rally',null,owner);
+ }
+ if(mature)stageCaravan(s,owner,available,reserved);
  const seats=Object.values(paths.seats);
  const borders=new Map();
  for(const r of s.regions.filter(r=>r.owner===owner)){
@@ -1259,8 +1436,8 @@ function pursueSeats(s,owner,available,reserved){
  const choices=[...borders].sort((a,b)=>priority(b)-priority(a));
  const objective=choices.find(([key,k])=>seats.includes(key)&&isWar(s,owner,k))||choices.find(([,k])=>isWar(s,owner,k));
  if(!objective){
-  if(s.month%4||f.stability<45||f.legitimacy<20)return;
-  const candidate=choices.find(([,target])=>target!=='rebels'&&available.reduce((a,b)=>a+b.men,0)>estimatedStrength(s,owner,target)*1.3);
+  if(s.month%4||f.stability<45||f.legitimacy<20||f.treasury<20)return;
+  const candidate=choices.find(([,target])=>target!=='rebels'&&!rebuildingRelations(s,owner,target)&&available.reduce((a,b)=>a+b.men,0)>estimatedStrength(s,owner,target)*1.3);
   if(!candidate)return;
   const target=candidate[1];
   if(isAllied(s,owner,target)){
@@ -1269,12 +1446,22 @@ function pursueSeats(s,owner,available,reserved){
   }
   diplomacy(s,owner,target,'war');return;
  }
- const [goal]=objective;
- for(const a of available.slice().sort((a,b)=>b.men-a.men).slice(0,2)){
-  if(a.order?.source==='frontier_ai'||a.expeditionSupply?.status==='cut_off'||a.morale<42)continue;
-  const next=shortestStep(s,a.region,goal,owner,a);
-  if(!next||reserved.has(next))continue;
-  if(issueMilitaryOrder(s,a.id,'move',next,owner).ok)reserved.add(next);
+ // An inaccessible front must not monopolize both columns. Use only
+ // reported targets and legal routes. Preserve planned and joint orders.
+ const objectives=mature?choices.filter(([,rival])=>isWar(s,owner,rival)).slice(0,4):[objective];
+ const troops=available.filter(a=>a.order?.source!=='frontier_ai'&&a.expeditionSupply?.status!=='cut_off'&&a.morale>=42);
+ let sent=0;
+ for(const [goal] of objectives){
+  const cost=a=>Number(adjacent(a.region).some(x=>x.to===goal));
+  for(const a of troops.sort((a,b)=>(mature?cost(b)-cost(a):0)||b.men-a.men)){
+   if(a.move||reserved.has(goal))continue;
+   const next=shortestStep(s,a.region,goal,owner,a);
+   if(!next||reserved.has(next))continue;
+   if(issueMilitaryOrder(s,a.id,'move',next,owner).ok){
+    reserved.add(next);
+    if(++sent>=2)return;
+   }
+  }
  }
 }
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
@@ -1290,8 +1477,9 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   if(s.front&&imperiumOn(s)&&['senate','caesar'].includes(owner)){
    const committed=jointReservedArmies(s,owner);
-   if(!front.civil(s,'caesar','senate')&&s.front.politics?.[owner]?.armistice!=null&&
-       s.year*12+s.month-s.front.politics[owner].armistice>=12){
+   if(!front.civil(s,'caesar','senate')&&(
+       (s.front.politics?.[owner]?.armistice!=null&&s.year*12+s.month-s.front.politics[owner].armistice>=12)||
+       (s.paths?.time-s.paths?.start>=60&&s.victor===owner))){
     const budget=s.factions[owner];
     if(front.balance.peaceReserve&&budget.treasury<0&&!s.wars.some(w=>w.includes(owner))){
      const forecast=forecastEconomy(s,owner);
@@ -1303,6 +1491,11 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     front.civilRelief(s,owner,true);
    }
    front.emergencyTax(s,owner,setTax);
+   if(!front.civil(s,'caesar','senate')&&s.paths?.time-s.paths?.start>=48){
+    const budget=s.factions[owner];
+    if(budget.food>=100&&budget.treasury<25)(s.front.inKind??={})[owner]=true;
+    else if(budget.food<70&&s.front.inKind?.[owner])s.front.inKind[owner]=false;
+   }
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
     front.bestConsignment(s,owner);
    const unavailable=k=>committed.has(k)||planControlled(s,k);
@@ -1393,9 +1586,9 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     s.world.multipolarPlans||={};const date=s.year*12+s.month,signature=opportunityEvidenceSignature(s,owner),old=s.world.multipolarPlans[owner];
     if(!old||old.signature!==signature||date-old.date>=3){review={date,signature,opportunities:assessOpportunities(s,owner,estimatedStrength),lastAction:old?.lastAction||null};s.world.multipolarPlans[owner]=review}else review=old;
     if(review.date===date&&(!review.lastAction||date-review.lastAction.date>=12)){
-      const expansion=imperiumOn(s)&&!romanFrontActive(s,owner)&&s.paths?.nations[owner]?.goal===2&&date>-565&&f.food>35&&f.stability>=48&&!s.wars.some(w=>w.includes(owner)&&w.some(enemy=>enemy!==owner&&s.regions.some(r=>reportedControl(s,owner,r.id)?.owner===enemy&&adjacent(r.id).some(link=>region(s,link.to)?.owner===owner))))&&review.opportunities.find(x=>x.border&&x.readiness&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.relation<20&&x.ownStrength>x.estimate*1.25);
+      const expansion=imperiumOn(s)&&!romanFrontActive(s,owner)&&s.paths?.nations[owner]?.goal===2&&date>-565&&f.food>35&&f.stability>=48&&!s.wars.some(w=>w.includes(owner)&&w.some(enemy=>enemy!==owner&&s.regions.some(r=>reportedControl(s,owner,r.id)?.owner===enemy&&adjacent(r.id).some(link=>region(s,link.to)?.owner===owner))))&&review.opportunities.find(x=>!rebuildingRelations(s,owner,x.target)&&x.border&&x.readiness&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.relation<20&&x.ownStrength>x.estimate*1.25);
       if(expansion&&diplomacy(s,owner,expansion.target,'war'))review.lastAction={kind:'capital_campaign',target:expansion.target,date};
-      const chance=!expansion&&review.opportunities.find(x=>x.border&&x.readiness&&x.knownWars>0&&x.relation<0&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.score>=14&&x.ownStrength>x.estimate*1.25);
+      const chance=!expansion&&review.opportunities.find(x=>!rebuildingRelations(s,owner,x.target)&&x.border&&x.readiness&&x.knownWars>0&&x.relation<0&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.score>=14&&x.ownStrength>x.estimate*1.25);
       // Avoid opening a second war while facing an acute domestic or supply crisis.
       // A reported war used to lead to the same roll at a narrow edge and
       // at overwhelming odds. Reward only the assessed surplus. Intelligence
@@ -1403,7 +1596,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       const willingness=chance?0.22+Math.min(0.30,Math.max(0,chance.score-14)*0.025):0;
       if(chance&&f.food>=30&&f.stability>=45&&strategicRoll(s,owner,1)<willingness&&diplomacy(s,owner,chance.target,'war'))review.lastAction={kind:'opportunistic_war',target:chance.target,date};
       else if(!chance&&f.food>=40&&f.stability>=55&&!s.wars.some(w=>w.includes(owner))){
-        const breach=review.opportunities.find(x=>x.border&&x.readiness&&x.treaty&&!x.allied&&x.knownWars>=2&&x.relation<=-30&&['conqueror','schemer'].includes(x.personality)&&x.score+12>=23);
+        const breach=review.opportunities.find(x=>!rebuildingRelations(s,owner,x.target)&&x.border&&x.readiness&&x.treaty&&!x.allied&&x.knownWars>=2&&x.relation<=-30&&['conqueror','schemer'].includes(x.personality)&&x.score+12>=23);
         const treaty=breach&&activeAgreement(s,owner,breach.target,'non_aggression');
         if(treaty&&strategicRoll(s,owner,2)<.12&&terminateAgreement(s,treaty.id,owner).ok)review.lastAction={kind:'treaty_breach',target:breach.target,date};
       }
@@ -1574,13 +1767,29 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(owner!=='rebels'&&s.difficulty==='expert'&&s.month===11&&f.treasury>55){const report=reportedMovements(s,owner).find(x=>x.parent!==owner&&['crisis','armed'].includes(x.stage)&&relation(s,owner,x.parent)<-30&&!s.world.movementRecognitions?.[owner]?.[x.id]);if(report)recognizeMovement(s,owner,report.id)}
   if(owner!=='rebels'&&s.month===12){for(const court of ['egypt','parthia']){if(f.treasury<=35)break;if(court===owner)continue;const connected=reportedNeighbors().some(x=>x.owner===court)||reportedDiplomacy(s,owner).some(x=>x.status==='active'&&x.parties.includes(owner)&&x.parties.includes(court));if(!connected)continue;const claimant=aiClaimantChoice(s,owner,court);if(claimant)supportClaimant(s,owner,court,claimant)}}
   if(owner!=='rebels' && s.month===12){
-    const enemy=s.wars.find(w=>w.includes(owner))?.find(x=>x!==owner);
+    const review=s.paths?.nations[owner]?.campaignReview;
+    // Do not let a defunct court at the head of the wars list monopolize
+    // diplomacy. An established, stalled kingdom may offer an actual truce
+    // to a known opponent. The recipient can still decline or ignore it.
+    const stalled=review&&review.goal===s.paths.nations[owner].goal&&s.paths.time-s.paths.start>=156&&s.paths.time-review.since>=60&&
+      review.best>=35&&!romanFrontActive(s,owner);
+    const opponents=s.wars.filter(w=>w.includes(owner)).map(w=>w.find(x=>x!==owner));
+    const neighbours=stalled?reportedNeighbors():[];
+    const foreign=stalled?opponents.filter(x=>x!=='rebels'&&!internalOpponent(x)):[];
+    const adjacentWars=foreign.filter(x=>neighbours.some(r=>r.owner===x));
+    const contacts=adjacentWars.length?adjacentWars:foreign;
+    const quiet=opponents.filter(x=>!internalOpponent(x)&&quietFront(s,owner,x)&&!hasPendingInquiry(s,owner,x));
+    const contact=quiet.length?quiet[Math.abs(s.year)%quiet.length]:contacts.length?contacts[Math.abs(s.year)%contacts.length]:null;
+    const enemy=contact||opponents[0];
     const internal=internalOpponent(enemy);
     const campaignVote=s.front&&front.civil(s,owner,enemy)&&front.convention(s,owner);
     const contest=campaignVote&&!front.stalledAssembly(s)&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
       (f.stability>=25||f.food>=0||f.treasury>=0);
-    if(enemy && !internal && !contest && (f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
-      const concession=estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
+    // A deadlocked assembly can discuss a truce even if both governments
+    // are solvent. Nothing binds the recipient before a reply is delivered.
+    const deadlock=campaignVote&&front.stalledAssembly(s);
+    if(enemy && !internal && !contest && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
+      const concession=!contact&&!deadlock&&estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
       sendInquiry(s,owner,enemy,'peace',{offerRegion:concession?.id||null});
     }
     if(!enemy && f.treasury>35){const neighbor=reportedNeighbors().find(r=>r.owner!==owner&&r.owner!=='rebels'&&relation(s,owner,r.owner)>=0&&!isAllied(s,owner,r.owner));if(neighbor && rnd(s)<.2)diplomacy(s,owner,neighbor.owner,'improve')}
@@ -1642,7 +1851,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(enemy&&aidPartner&&f.treasury>=5&&strategicRoll(s,owner,150)<.5)sendStrategicOffer(s,owner,aidPartner,enemy,{autoplayPlayer,kind:'request_aid'});
   }
   if(review&&s.month%6===0&&f.treasury>40&&f.food>=25&&f.stability>=40&&strength(s,owner)>2000&&s.wars.filter(w=>w.includes(owner)).length<2){
-    const date=s.year*12+s.month,border=review.opportunities.find(x=>x.border&&x.readiness&&x.relation<0&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.score>=10&&x.ownStrength>x.estimate*1.5);
+    const date=s.year*12+s.month,border=review.opportunities.find(x=>!rebuildingRelations(s,owner,x.target)&&x.border&&x.readiness&&x.relation<0&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.score>=10&&x.ownStrength>x.estimate*1.5);
     if(border&&(!review.lastAction||date-review.lastAction.date>=12)&&rnd(s)<.18&&diplomacy(s,owner,border.target,'war'))review.lastAction={kind:'frontier_war',target:border.target,date};
   }
 }
@@ -1814,6 +2023,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   // Only mail received before the agreed launch month can release a reserved plan.
   advanceJointOperations(s,{sendLetter,estimatedStrength,autoplayPlayer});
   advancePaths(s,autoplayPlayer);
+  reviewQuietFronts(s);
   for(const owner of Object.keys(s.factions).filter(id=>autoplayPlayer||id!==s.player)){
     const override=autoplayPlayer&&owner===s.player&&playerDifficulty;if(!override){aiTurn(s,owner,{autoplayPlayer});if(owner!=='rebels'&&!front.reserveBudget(s,owner)){aiInnovation(s,owner);aiCivilization(s,owner)}continue}
     const originalDifficulty=s.difficulty,hadDifficulty=Object.prototype.hasOwnProperty.call(s,'difficulty');s.difficulty=playerDifficulty;

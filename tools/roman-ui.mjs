@@ -57,6 +57,8 @@ async function service(order){
  const budget=async()=>el('[data-cash]').evaluate(p=>[Number(p.dataset.cash),Number(p.dataset.granary)]);
  const net=Number(await el('[data-net]').getAttribute('data-net'));
  const [openingGold,openingFood]=await budget();
+ assert.ok([openingGold,openingFood,net].every(Number.isFinite),'Invalid treasury / provisions forecast');
+ entry('opening budget',{openingGold,openingFood,net});
  if(openingGold>=40&&openingFood>=22&&await exists('[data-cmd=govern-roma]')){
   await click('[data-cmd=govern-roma]');entry('administer Rome',await el('.front-service [role=status]').innerText());
  }

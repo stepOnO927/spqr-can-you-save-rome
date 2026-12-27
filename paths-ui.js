@@ -1,6 +1,8 @@
+import {charter,fair} from './campaign-network.js';
+import {challenge,sponsor} from './campaign-rivals.js';
+import {rationQuote,debatePreview,reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
 import {racePanel} from './campaign-race-ui.js';
 import {pledge} from './campaign-clock.js';
-import {debatePreview,reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
 import {TRADITIONS} from './religious-demographics.js';
 import {IDEAS,MATERIALS} from './inventions.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
@@ -130,6 +132,12 @@ export function openPaths(s,zh,api,foreign=null,win=null){
    group(t('宗教外交|Faith diplomacy')+' · '+name(foreignId),t('停传 24 个月 · 关系低于 10 时需 8 ¤，互约免费，赎金 12 ¤。|24 months · 8 ¤ below 10 relations, mutual free, ransom 12 ¤.')+'<p>'+['stop','mutual','withdraw','pass','ransom','recognize',...(n.grievances[foreignId]>w.time?['reparations']:[])].map(k=>btn('treaty',k,label(k),foreignId)).join('')+'</p>'+w.treaties.filter(a=>a.actor===id||a.host===id).map(a=>`<p>${name(a.actor)} → ${name(a.host)} · ${a.broken?label('broken'):a.end-w.time+t(' 月| mo')}</p>`).join(''))+facilities(9);
  }
  if(tab===2)body=group(t('原始首都 · 守住六个月|Original seats · hold for six months'),Object.entries(w.seats).map(([k,v])=>`<article>${name(k)}　${btn('locate',v,'♜ '+region(v))} → ${name(s.regions.find(r=>r.id===v).owner)} ${s.armies.some(a=>a.siege?.region===v)?t('围城|Siege'):''}</article>`).join(''))+
+ s.armies.filter(a=>a.owner===id&&rationQuote(s,id,a)).map(a=>{
+  const q=rationQuote(s,id,a);
+  return group(text(a.name)+' · '+region(a.region),t('断粮时按月消耗随军口粮，优先保留一份民粮。|An isolated army eats carried rations monthly. One grain lot stays with civilians.')+
+    '<p>'+t('已有|Carried')+' '+(a.fieldRations||0)+' / '+a.men+' '+t('人月|soldier-months')+'</p>'+
+    btn('fieldMill',a.id,t('加工一份谷物 · 6000 人月|Mill 1 grain · 6,000 soldier-months')+' · '+q.cost+' ¤',a.region));
+ }).join('')+
  (w.seats.han?group(t('西域远征 · 米底与鄯善之间|Central Asian expedition'),s.armies.filter(a=>a.owner===id&&['media','shanshanOasis'].includes(a.region)).map(a=>btn('passage',a.id,text(a.name)+' · 18 ¤ + 20 '+t('粮 · 8 月|food · 8 mo'))).join('')):'');
  if(tab===3){
   const era=Math.floor(n.levels.reduce((v,k)=>v+k,0)/4.5);
@@ -146,8 +154,9 @@ export function openPaths(s,zh,api,foreign=null,win=null){
  ${win?`<div class="imm-laurel"><i class="imm-finale">${engraving(win.path)}</i>${name(win.id)} · ${t(titles[win.path])} · ${label('victory')} ${win.year}/${win.month} ${review}${btn('close','',t('继续游戏|Continue'))}${btn('new','',t('新战役|New campaign'))}</div>`:''}
  <nav>${data.map((a,i)=>`<button data-do="tab" data-key="${i}" aria-pressed="${i===tab}" style="--tone:${palette[i]};--pct:${n.progress[i]}%"><i>${engraving(i)}</i><span>${t(titles[i])}<b>${n.progress[i]}%</b></span></button>`).join('')}</nav>
  <div class="imm-bar">${win?'':review}${sites} ${owner}　${Math.floor(f.treasury)} ¤　✦ ${x.faith} ${btn('tree','',t('科技与思想|Tech & civics'))}${n.project?label(n.project.key)+' · '+n.project.left:''}${r?.instituteJob?label(r.instituteJob.key)+' · '+r.instituteJob.left:''}</div>
- <div class="imm-msg" role="status">${esc(msg||t(['培养四类人才，委托创作，再向外国巡展。|Train four professions, commission works and tour abroad.','从祭仪场所开始，先知需 20 信仰，创教需 16。|Build a precinct, recruit a prophet for 20 faith, then found for 16.','点击原始首都定位，消灭守军并解除围城。|Locate a seat, defeat its garrison and lift the siege.','先研究基础科技，再推进六科。培养两位科学家和一位建筑师。|Study prerequisites, advance six disciplines and train two scientists and an architect.'][tab]))} ${x.research?label(x.research.id)+' · '+x.research.remaining:''} ${r?.construction?label(r.construction.id)+' · '+r.construction.remaining:''}</div>
- <main class="imm-layout"><div>${racePanel(s,zh,name,region,btn)}${body}
+ <div class="imm-msg" role="status">${esc(msg||t(['培养四类人才并委托创作。跨境传播会消耗抄本，记得增抄。|Train four professions and commission works. Foreign circulation uses copies. Replenish them in the gallery.','从祭仪场所开始，先知需 20 信仰，创教需 16。|Build a precinct, recruit a prophet for 20 faith, then found for 16.','点击原始首都定位，消灭守军并解除围城。|Locate a seat, defeat its garrison and lift the siege.','先研究基础科技，再推进六科。培养两位科学家和一位建筑师。|Study prerequisites, advance six disciplines and train two scientists and an architect.'][tab]))} ${x.research?label(x.research.id)+' · '+x.research.remaining:''} ${r?.construction?label(r.construction.id)+' · '+r.construction.remaining:''}</div>
+ <main class="imm-layout"><div>${racePanel(s,zh,name,region,btn,place)}${r&&r.loyalty<80?group(t('地方赈济|Grain relief'),region(place)+' · '+t('忠诚 |Loyalty ')+Math.floor(r.loyalty)+' · '+t('存粮 |Stock ')+Math.floor(f.food)+'<br>'+
+ (s.armies.some(a=>a.siege?.region===place)?t('围城中无法送粮|Blocked by siege'):s.year*12+s.month-(r.lastAnnona??-Infinity)<3?t('本季已赈济|Supplied this quarter'):f.food<12?t('需要 12 粮|Requires 12 grain'):btn('annona','',t('发 12 粮 · 忠诚 +8 · 满意 +5|Send 12 grain · Loyalty +8 · Satisfaction +5')))):''}${body}
  <details><summary>${t('九项制度改革 · 15 ¤ · 3 月|Nine reforms · 15 ¤ · 3 mo')} ${n.law?label(n.law.key)+' · '+n.law.left:''}</summary>
  ${Object.entries(reforms).map(([k,v])=>`<article>${prep(v)} → ${n.laws?.includes(k)?'✓ '+label(k):btn('reformLaw',k,label(k))}</article>`).join('')}</details></div><div>${group(t('胜利条件|Conditions')+'　'+n.streak[tab]+'/'+info.duration+t(' 月| mo'),info.counts.map(([v,m],i)=>`<p>${t(goals[tab][i])}　<b>${tab===0&&i===4?(v/100).toFixed(1)+'% / >60%':v+'/'+m}</b><progress max="${m||1}" value="${v}"></progress></p>`).join(''))}
  ${group(t('地图图层|Map layers'),modes.map((a,i)=>btn('map',i,t(a))).join('')+btn('map','off',t('恢复|Reset')))}
@@ -169,12 +178,17 @@ export function openPaths(s,zh,api,foreign=null,win=null){
   const b=e.target.closest('[data-do]');if(!b)return;
   const {do:k,key,to}=b.dataset;
   const val=q=>d.querySelector(q)?.value;
+  if(['rival','back','charter','fair'].includes(k)){
+   const ok=k==='fair'?fair(s,id,+key):k==='charter'?charter(s,id,key,to):k==='rival'?challenge(s,id,key):sponsor(s,id,key);
+   msg=ok?t('命令已执行|Order executed'):t('请检查资源、围城与期限|Check resources, sieges and deadlines');
+   refresh();return;
+  }
   if(k==='pledge'){pledge(s,id,key);refresh();return}
   if(k==='tab'){tab=+key;msg='';draw();return}
   if(['tree','map','locate','close','new','archive'].includes(k)){close();api.done(k,key);return}
   if(k==='extreme'){if(!w.wins.length){w.extreme=!w.extreme;for(const a of Object.values(w.nations))a.streak[1]=0}refresh();return}
   if(k==='execute'&&!confirm(t('处决将损害外交关系，并可能引发殉道。确定？|Execution damages relations and may create a martyr. Proceed?')))return;
-  const result=action(s,id,k,['found','reform'].includes(k)?val('[data-sel=doctrine]'):key,k==='travel'?destination:k==='passage'?(s.armies.find(a=>a.id===key)?.region==='media'?'shanshanOasis':'media'):place,to,{name:val('#imm-name'),badge:val('[data-sel=badge]'),color:val('#imm-color')});
+  const result=action(s,id,k,['found','reform'].includes(k)?val('[data-sel=doctrine]'):key,k==='fieldMill'?to:k==='travel'?destination:k==='passage'?(s.armies.find(a=>a.id===key)?.region==='media'?'shanshanOasis':'media'):place,to,{name:val('#imm-name'),badge:val('[data-sel=badge]'),color:val('#imm-color')});
   msg=k==='debate'&&result==='ok'?name(w.events[0].actor)+' · '+label('debate'):label(result);refresh();
   if(k==='debate'&&result==='ok'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)d.querySelector('.imm-msg').animate([{background:'#ac7f32',transform:'scale(1.05)'},{background:'#161b19',transform:'scale(1)'}],{duration:900});
  };

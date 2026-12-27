@@ -29,11 +29,15 @@ jobs:
           done
           for pid in "${pids[@]}"; do wait "$pid" || status=1; done
           exit "$status"
+      - name: Replay twelve campaigns and continue unresolved paths through month 480
+        run: node tools/four-paths-sim.mjs "$((12 * ${{ matrix.slot }}))" 12 480 normal > paths-${{ matrix.slot }}.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: trials-${{ matrix.slot }}
-          path: '*.ndjson'
+          path: |
+            *.ndjson
+            paths-*.jsonl
   report:
     needs: trial
     if: always() && needs.trial.result != 'skipped'
@@ -45,4 +49,13 @@ jobs:
           path: trials
           pattern: 'trials-*'
           merge-multiple: true
-      - run: node tools/roman-trials.mjs report full
+      - name: Verify every trial and archive its aggregate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/roman-trials.mjs report full | tee aggregate.log
+          node tools/four-paths-report.mjs | tee -a aggregate.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roman-full-summary
+          path: aggregate.log

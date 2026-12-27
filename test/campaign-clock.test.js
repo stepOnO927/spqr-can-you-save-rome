@@ -15,8 +15,8 @@ test('old games stay open and pledges survive a real engine tick and reload',()=
 test('all five deadlines award ties, freeze scores and leave path victories untouched',()=>{
  for(const [key,[,,months,span]] of Object.entries(clocks)){
   const s=newGame();startClock(s,key);
-  // Keep the board static and relief unattainable so all competitors tie.
-  for(const f of Object.values(s.factions))f.food=0;
+  // No food for relief or cash for provincial investment. Isolate the tie rule.
+  for(const f of Object.values(s.factions)){f.food=0;f.treasury=0}
   for(let i=1;i<=months;i++){
    if(++s.month===13){s.year++;s.month=1}
    advanceClock(s,false);

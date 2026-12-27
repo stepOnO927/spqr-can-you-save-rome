@@ -1,3 +1,5 @@
+import {buildNetwork,networkScore} from './campaign-network.js';
+import {openGames,playGames} from './campaign-rivals.js';
 // A separate race, never a substitute for an earned four-path victory.
 export const clocks={
  blitz:['闪电','Blitz',36,12],quick:['快速','Quick',72,12],
@@ -23,6 +25,7 @@ export function startClock(s,key){
   if(active(s,id))players[id]={...baseline(s,id),points:0};
  }
  s.race={key,start:date(s),round:0,players};
+ openGames(s);
 }
 export function timing(s){
  const a=s.race;
@@ -72,7 +75,7 @@ export function standings(s){
  for(const [id,p] of Object.entries(s.race.players)){
   if(!active(s,id))continue;
   const paths=[...s.paths.nations[id].progress].sort((a,b)=>b-a);
-  const score=paths[0]+Math.floor(paths[1]/2)+p.points;
+  const score=paths[0]+Math.floor(paths[1]/2)+p.points+(s.race.key==='marathon'?networkScore(s,id):0);
   rows.push({id,score});
  }
  return rows.sort((a,b)=>b.score-a.score);
@@ -81,12 +84,14 @@ export function advanceClock(s,auto){
  const a=s.race,t=timing(s);
  if(!t||a.result||a.checked===date(s))return;
  a.checked=date(s);
+ if(a.key==='epic')playGames(s,t,auto);
+ if(a.key==='marathon')buildNetwork(s,t,auto);
  for(const [id,p] of Object.entries(a.players)){
   if(!active(s,id))continue;
   if(!p.target&&(auto||id!==s.player)&&t.window>0)plan(s,id,p);
   if(t.left===0)settle(s,id,p);
  }
- if(t.left===0)a.round++;
+ if(t.left===0){a.round++;openGames(s)}
  if(t.elapsed>=t.total||Object.keys(a.players).filter(id=>active(s,id)).length<=1){
   a.result=standings(s);
   a.finished=t.elapsed;

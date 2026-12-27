@@ -1,3 +1,4 @@
+import {depthPanel} from './campaign-depth-ui.js';
 import {clocks,timing,standings,objectives} from './campaign-clock.js';
 
 export function mountClock(zh,key,change,local){
@@ -10,7 +11,8 @@ export function mountClock(zh,key,change,local){
  select.id='campaign-clock';
  select.add(new Option(zh?'不限时 · 原规则':'Open · classic rules','open'));
  for(const [k,[cn,en,total,span]] of Object.entries(clocks)){
-  select.add(new Option(zh?cn+' · '+total+' 月，每 '+span+' 月立约':en+' · '+total+' mo / pledge every '+span,k));
+  const feature={epic:zh?'列国竞赛':'Rival games',marathon:zh?'行省网络':'Province network'}[k];
+  select.add(new Option((zh?cn+' · '+total+' 月':en+' · '+total+' mo')+' / '+(feature||(zh?'每 '+span+' 月立约':'Pledge every '+span)),k));
  }
  select.value=key;
  select.onchange=()=>change(select.value);
@@ -23,7 +25,7 @@ export function clockBadge(s,zh){
  if(s.race.result)return zh?' · 终榜':' · Final';
  return ' · '+(t.window>0&&!p.target?(zh?'立约 ':'Pledge ')+t.window:(zh?'剩 ':'Left ')+(t.total-t.elapsed));
 }
-export function racePanel(s,zh,name,region,btn){
+export function racePanel(s,zh,name,region,btn,place){
  const t=timing(s),a=s.race,p=a?.players?.[s.player];
  if(!t||!p)return '';
  const tr=(cn,en)=>zh?cn:en;
@@ -49,7 +51,8 @@ export function racePanel(s,zh,name,region,btn){
  return `<section class="race-board"><h3>${zh?t.zh:t.en} · ${(a.finished??t.elapsed)}/${t.total}　${tr('我方','You')} ${rows.find(r=>r.id===s.player)?.score??0}</h3>
  <progress max="${t.total}" value="${(a.finished??t.elapsed)}"></progress>
  ${finish}${last}<p>${hint}</p>${choices}
+ ${depthPanel(s,t,tr,name,region,btn,place)}
  <details><summary>${tr('积分榜','Table')} · ${rows.slice(0,2).map(r=>name(r.id)+' '+r.score).join(' / ')}</summary>
- <p>${tr('最高路线进度 + 次高的一半（下取整）+ 立约分。成功后休整一期。同分共享冠军。独立结算，不改变四条胜路。','Best path + half the second (rounded down) + pledge points. Successful pledges rest one round. Ties share first. Four path victories stay independent.')}</p>
+ <p>${tr('最高路线进度 + 次高的一半（下取整）+ 立约分及模式奖励。成功后休整一期。同分共享冠军。独立结算，不改变四条胜路。','Best path + half the second (rounded down) + pledge and mode points. Successful pledges rest one round. Ties share first. Four path victories stay independent.')}</p>
  ${rows.map(r=>'<p>'+name(r.id)+' · '+r.score+'</p>').join('')}</details></section>`;
 }
