@@ -11,3 +11,7 @@ Run `node tools/legacy-earned-full-city-browser-play.mjs` locally with Chrome an
 The browser imported that profile, completed two petitions and purchased the remaining buildings. It had 15 Laurels after purchases. City activities and one controller-driven race brought this run to 338. The browser checked all five standings separately from invitation messages, switched to Chinese at 390 pixels wide and verified the exported profile after import. No page errors or missing assets were recorded.
 
 These are automated scenarios. Ten short campaigns do not establish long-war balance.
+
+## Continued military victory
+
+Run `node tools/continued-victory-collapse-browser-smoke.mjs`. A controlled Caesar victory kept the profile at 150 Laurels while the player continued. The fixture then removed the remaining Caesarian territories and armies and advanced the simulation. Both languages reported the earlier victory and final defeat. The archive had one defeat, no triumph, and 710 Laurels. The test cleared only the recovery copy and onboarding flag in its isolated browser to reach the initial importer, compared the full retained profile before import, and checked the balance again after importing the final file. The mobile result fit a 390-pixel viewport.

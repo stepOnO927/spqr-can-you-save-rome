@@ -72,8 +72,15 @@ try{
  const finalFile=JSON.parse(await readFile(await download.path(),'utf8'));
  const completed=finalFile.campaign;
  assert.equal(completed.achievementState.finalized,true);
+ // Reopen the first-run importer after pagehide has saved the old campaign.
+ // Keep the actual Legacy profile and all manual slots for the duplicate check.
+ await page.addInitScript(()=>{
+  localStorage.removeItem('spqr-current-campaign-v1');
+  localStorage.removeItem('spqr-onboarded');
+ });
  await page.goto('http://spqr.test/map-lab/',{waitUntil:'domcontentloaded'});
  await page.locator('#start-overlay').waitFor({state:'visible'});
+ assert.deepEqual(await profile(),first);
  await page.locator('#upload-save-file').setInputFiles({name:'final-defeat.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(finalFile))});
  await page.locator('#start-overlay').waitFor({state:'hidden'});
  await victory.locator('.ending-achievements').waitFor({state:'visible'});
