@@ -8,7 +8,7 @@ jobs:
   replay:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # Check the same campaign indices after changes to recruitment budgets.
+    # Check the same campaign indices after changes to post-war budgets.
     # Each shard replays 50 hard and 50 expert games.
     strategy:
       matrix:
