@@ -1351,3 +1351,27 @@ export function seekSettlement(s,id,other){
  const q=convention(s,id);
  return q.votes>=6&&q.opposition>=6&&s.factions[id].legitimacy<45;
 }
+
+// A stranded AI remnant below the operational threshold cannot receive
+// regular field orders. Surrender to the opposing court only if it has
+// no province, no relief column and no active attempt to recover a seat.
+export function internRemnant(s,id,log){
+ const w=s.front,rival=id==='caesar'?'senate':'caesar',f=s.factions[id];
+ if(!w||!roman(id)||!civil(s,id,rival)||s.defeat||s.victory||
+    s.regions.some(r=>r.owner===id)||!s.regions.some(r=>r.owner===rival)||
+    f.food>=8&&f.treasury>=8)return false;
+ const units=s.armies.filter(a=>a.owner===id&&a.men>0);
+ if(!units.length||units.some(a=>a.move||a.siege||a.reorg)||
+    units.reduce((n,a)=>n+a.men,0)>1200)return false;
+ const now=time(s),previous=w.escortDate?.[id];
+ if(!Number.isInteger(previous)||now-previous<0||now-previous>6)return false;
+ const report={};
+ for(const a of units){
+  surrender(s,a,rival,report);
+  const p=s.world?.characters?.[a.characterId];
+  if(p?.alive){p.location=null;p.missing={origin:a.region,remaining:3,year:s.year,month:s.month}}
+ }
+ s.armies=s.armies.filter(a=>!units.includes(a));
+ log(s,`A stranded command surrendered · ${report.interned} interned.`,`失去根据地的孤军投降，${report.interned} 人被俘。`);
+ return true;
+}

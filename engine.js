@@ -2107,7 +2107,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   if(s.front&&roman(s)&&s.difficulty==='standard'){
    for(const owner of ['caesar','senate']){
     if(owner===s.player&&!autoplayPlayer)continue;
-    front.hireOutEscort(s,owner,true);
+    if(!front.internRemnant(s,owner,log))front.hireOutEscort(s,owner,true);
    }
   }
   if(s.front&&roman(s))front.recordFront(s);

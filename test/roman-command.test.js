@@ -41,3 +41,15 @@ test('only old contested and politically exhausted commands seek a late settleme
  s.year+=16;assert.equal(seekSettlement(s,'caesar','senate'),true);
  s.front.chamber.candidate='senate';assert.equal(seekSettlement(s,'caesar','senate'),false);
 });
+
+import {internRemnant} from '../front.js';
+test('a paid escort gets a chance to relieve the capital before internment, and captives are conserved',()=>{
+ const s=state();s.difficulty='standard';s.front.captives=[];s.front.escortDate={caesar:-587};
+ s.armies[0].men=900;s.factions.caesar.food=3;
+ s.armies[0].move={to:'roma'};
+ assert.equal(internRemnant(s,'caesar',()=>{}),false);
+ delete s.armies[0].move;
+ assert.equal(internRemnant(s,'caesar',()=>{}),true);
+ assert.equal(s.armies.length,0);assert.equal(s.front.captives[0].count,900);
+ assert.equal(internRemnant(s,'caesar',()=>{}),false);
+});
