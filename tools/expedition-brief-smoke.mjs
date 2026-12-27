@@ -386,6 +386,8 @@ try{
  const permits=page.locator('.route-diplomacy').first();
  await permits.locator('summary').click();
  const parthian=permits.locator('[data-court="parthia"]');
+ // The details toggle builds the court controls asynchronously.
+ await parthian.locator('input[type=checkbox]').first().waitFor({state:'attached'});
  assert.equal(await parthian.locator('input[type=checkbox]').count(),5);
  for(const id of ['hecatompylos','aria','merv'])await parthian.locator('input[value="'+id+'"]').uncheck();
  await parthian.locator('input[type=number]').fill('4');

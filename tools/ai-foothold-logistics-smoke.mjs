@@ -263,7 +263,7 @@ try {
       const region = state.regions.find(place => place.id === id);
       region.owner = owner;region.legalSovereign = owner;region.administrativeStatus = 'integrated';
     }
-    for (const [host, theaters] of [['senate', ['anatolia']], ['galatia', ['galatia']], ['armenia', ['armenia']], ['parthia', ['parthia', 'media']]]) {
+    for (const [host, theaters] of [['senate', ['syria']], ['galatia', ['galatia']], ['armenia', ['armenia']], ['parthia', ['parthia', 'media']]]) {
       state.relations[['caesar', host].sort().join(':')] = 70;
       if (!proposeAgreement(state, 'caesar', host, 'military_access', {access: {permittedParty: 'caesar', permittedTerritories: theaters}}).ok) throw Error(`Supply corridor treaty failed: ${host}`);
     }
