@@ -374,6 +374,8 @@ try{
   const state=newGame('senate',{eurasia:true,seed:1});
   state.armies.find(a=>a.id==='italy').region='syria';
   state.relations['parthia:senate']=90;
+  const {observeBorderControl}=await import('/control-intelligence.js?v=world-main-merge-1');
+  for(const id of ['parthia','media','hecatompylos','aria','merv'])observeBorderControl(state,'senate',id);
   state.seed=1;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });

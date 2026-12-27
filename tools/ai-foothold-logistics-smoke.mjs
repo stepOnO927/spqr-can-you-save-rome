@@ -199,7 +199,7 @@ try {
     syria.owner = 'senate';syria.legalSovereign = 'senate';syria.administrativeStatus = 'integrated';
     const anatolia = state.regions.find(region => region.id === 'anatolia');
     anatolia.owner = 'caesar';anatolia.legalSovereign = 'caesar';anatolia.administrativeStatus = 'integrated';
-    for (const [host, theaters] of [['senate', ['anatolia']], ['galatia', ['galatia']], ['armenia', ['armenia']], ['parthia', ['parthia', 'media']]]) {
+    for (const [host, theaters] of [['senate', ['syria']], ['galatia', ['galatia']], ['armenia', ['armenia']], ['parthia', ['parthia', 'media']]]) {
       state.relations[['caesar', host].sort().join(':')] = 70;
       if (!proposeAgreement(state, 'caesar', host, 'military_access', {access: {permittedParty: 'caesar', permittedTerritories: theaters}}).ok) throw Error(`Treaty setup failed: ${host}`);
     }
