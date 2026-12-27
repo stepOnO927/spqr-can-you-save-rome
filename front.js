@@ -502,11 +502,18 @@ export function backtrack(s,a,to){
   !(end.administrativeStatus==='occupied'&&end.loyalty<35)&&
   !s.armies.some(b=>b.siege?.region===to);
 }
+// Do not exhaust the next payroll on discretionary purchases.
+function buyReserveGrain(s,a){
+ const f=s.factions[a.owner],g=s.markets?.regions?.[a.region]?.goods?.grain;
+ if(['hard','expert'].includes(s.difficulty)&&civil(s,'caesar','senate')&&
+    (f.treasury-(g?.price||0)<10||g?.stock<=Math.max(1,g?.consumption||0)))return false;
+ return fieldAction(s,a.id,'grain',a.owner);
+}
 export function fieldOrders(s,a,plan,threats,estimate,issue){
  if(!plan)return false;
  const f=s.factions[a.owner],here=site(s,a.region);
  if(here?.owner!==a.owner)return false;
- if(f.food<10&&f.treasury>12&&fieldAction(s,a.id,'grain',a.owner))return true;
+ if(f.food<10&&f.treasury>12&&buyReserveGrain(s,a))return true;
  if(f.treasury<10&&f.stability>=50&&f.food>=10&&fieldAction(s,a.id,'bonds',a.owner))return true;
  const alone=!s.armies.some(b=>b!==a&&b.owner===a.owner&&!b.move&&b.men>0&&b.region===a.region);
  if(a.men<4500&&f.treasury<15&&f.food>=48&&f.stability>=35&&fieldAction(s,a.id,'levyGrain',a.owner))return true;
@@ -997,7 +1004,7 @@ export function theatreOrders(s,owner,issue,blocked){
  if(f.food<22&&f.treasury>=8&&!(s.month%6===3&&f.food<8&&f.treasury>=12)){
   const depots=corps.filter(a=>!a.move&&!a.siege&&!a.reorg&&ours(a.region)&&!blocked(a.id));
   depots.sort((a,b)=>(s.markets?.regions?.[a.region]?.goods?.grain?.price??Infinity)-(s.markets?.regions?.[b.region]?.goods?.grain?.price??Infinity));
-  for(let i=0;i<3&&f.food<22&&f.treasury>=8;i++)if(!depots.some(a=>fieldAction(s,a.id,'grain',owner)))break;
+  for(let i=0;i<3&&f.food<22&&f.treasury>=8;i++)if(!depots.some(a=>buyReserveGrain(s,a)))break;
  }
  const available=a=>a&&!a.move&&!a.siege&&!a.reorg&&!blocked(a.id)&&ours(a.region);
  if(owner==='senate'){

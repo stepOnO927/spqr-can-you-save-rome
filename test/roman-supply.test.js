@@ -33,3 +33,24 @@ test('no levy without shortage, secure territory and surplus during a high diffi
  assert.equal(requisition(s,'caesar',0),null);
  assert.equal(requisition(s,'caesar',-100).food,12);
 });
+
+import {newGame,forecastEconomy,projectTaxPath} from '../engine.js?v=world-main-merge-1';
+import {ledger} from '../front.js';
+test('the monthly estimate debits neither the paid lot nor the subsequent levy twice',()=>{
+ const s=newGame('caesar');ledger(s);s.difficulty='expert';
+ const f=s.factions.caesar;
+ f.food=-35;f.treasury=100;
+ const a=s.armies.find(a=>a.owner==='caesar');
+ a.move=null;a.siege=null;
+ const r=s.regions.find(r=>r.id===a.region);
+ r.owner='caesar';r.loyalty=80;
+ const grain=s.markets.regions[r.id].goods.grain;
+ Object.assign(grain,{price:3,stock:10,consumption:2});
+ for(const unit of s.armies)if(unit.owner==='caesar')unit.provisions=0;
+ const snapshot=JSON.stringify([grain,f,r.loyalty]);
+ const quote=forecastEconomy(s);
+ const [actual]=projectTaxPath(s,'caesar',f.tax,1);
+ assert.equal(actual.food,quote.food);
+ assert.equal(actual.treasury,quote.treasury);
+ assert.equal(JSON.stringify([grain,f,r.loyalty]),snapshot);
+});

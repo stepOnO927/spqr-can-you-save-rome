@@ -1129,7 +1129,10 @@ export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,
  food=afterReturn+(front.requisition(s,id,afterReturn,purchase?.where)?.food||0),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
 export function projectTaxPath(s,owner=s.player,level=s.factions[owner].tax,months=3){
  const copy=structuredClone(s);copy.factions[owner].tax=level;const rows=[];
- for(let i=0;i<months;i++){const before={treasury:copy.factions[owner].treasury,food:copy.factions[owner].food,manpower:copy.factions[owner].manpower};economy(copy);const f=copy.factions[owner],owned=copy.regions.filter(r=>r.owner===owner);rows.push({month:i+1,treasury:f.treasury-before.treasury,food:f.food-before.food,manpower:f.manpower-before.manpower,loyalty:owned.length?Math.round(owned.reduce((n,r)=>n+r.loyalty,0)/owned.length):0})}
+ for(let i=0;i<months;i++){
+  // This isolated tax projection repeats settlement without advancing the calendar.
+  if(i&&copy.front)delete copy.front.requisitionDate;
+  const before={treasury:copy.factions[owner].treasury,food:copy.factions[owner].food,manpower:copy.factions[owner].manpower};economy(copy);const f=copy.factions[owner],owned=copy.regions.filter(r=>r.owner===owner);rows.push({month:i+1,treasury:f.treasury-before.treasury,food:f.food-before.food,manpower:f.manpower-before.manpower,loyalty:owned.length?Math.round(owned.reduce((n,r)=>n+r.loyalty,0)/owned.length):0})}
  return rows;
 }
 function effectiveOfficeEffects(s,id){const effects=officeEffects(s,id);if(!s.world?.cursus)return effects;for(const [office,key] of [['finance','treasury'],['supply','food']]){const holder=s.world.offices?.[id]?.[office],p=s.world.characters?.[holder],obedience=s.world.cursus.obedience?.[holder]?.value??60;if(holder&&effects[key])effects[key]=Math.max(1,effects[key]+(obedience>=85&&p?.education>=75?1:0)-(obedience<35&&p?.education<75?1:0))}const advisers=(s.world.cursus.advisers||[]).filter(x=>x.actor===id&&s.world.characters?.[x.id]?.faction===id&&s.world.characters[x.id].alive&&s.world.characters[x.id].education>=75);effects.treasury+=Math.min(2,advisers.length);return effects}
@@ -1500,6 +1503,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     front.civilRelief(s,owner,true);
    }
    front.emergencyTax(s,owner,setTax);
+   // Finance an imminent payroll shortfall before arrears damage morale.
+   // The existing bond eligibility, legitimacy cost and repayments apply.
+   const cash=s.factions[owner];
+   if(['hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
+      !s.front.bonds?.[owner]&&cash.treasury<16&&cash.stability>=45&&
+      cash.treasury+forecastEconomy(s,owner).treasury<5)
+     front.fieldAction(s,null,'bonds',owner);
    if(!front.civil(s,'caesar','senate')&&s.paths?.time-s.paths?.start>=48){
     const budget=s.factions[owner];
     if(budget.food>=100&&budget.treasury<25)(s.front.inKind??={})[owner]=true;
