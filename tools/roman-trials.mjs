@@ -115,6 +115,12 @@ function run(i,group=process.argv[2]){
    for(const id of sides){
     const f=s.factions[id];if(![f.food,f.treasury,f.manpower].every(Number.isFinite))throw Error('invalid economy '+id);
     if(f.treasury<0)r.factionDebt[id]??=t;r.bankrupt||=f.treasury<0;r.hunger||=f.food<0;
+    if(f.food<0&&!r.shortage){
+     const owned=s.regions.filter(v=>v.owner===id);
+     r.shortage={id,t,food:f.food,gold:f.treasury,men:men(s,id),land:owned.length,
+      stores:sum(owned.map(v=>v.fieldStock||0)),grain:sum(owned.map(v=>s.markets?.regions?.[v.id]?.goods?.grain?.stock||0))};
+     if(process.env.TRACE_FOOD)console.log('SHORT',i,s.difficulty,JSON.stringify(r.shortage));
+    }
    }
    if(t===1||t===12||t===36||t%60===0||s.victory||s.defeat||s.peacefulVictory||t===horizon)checkSave(s,r,t);
    if(ownOrder||paid||event)quiet=0;else r.quietChoices=Math.max(r.quietChoices,++quiet);
