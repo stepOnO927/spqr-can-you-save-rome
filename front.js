@@ -1267,7 +1267,7 @@ export function civilWork(s,id,forecast,commit=false){
  const w=s.front,f=s.factions[id],now=time(s);
  const truce=roman(s.player)&&!s.localCampaign&&s.scenario!=='revolution'&&!s.wars.some(war=>war.includes(id))&&f?.food<6&&forecast.food<0;
  if(!w||!f||!roman(id)||(!civil(s,'caesar','senate')&&!truce)||s.defeat||
-    !['standard','hard','expert'].includes(s.difficulty)||s.difficulty==='standard'&&f.food+forecast.food>=3&&f.treasury+forecast.treasury>=3||w.workDate?.[id]===now)return null;
+    !['standard','hard','expert'].includes(s.difficulty)||s.difficulty==='standard'&&f.food+forecast.food>=0&&f.treasury+forecast.treasury>=0||w.workDate?.[id]===now)return null;
  const districts=s.regions.filter(r=>r.owner===id&&r.loyalty>=30&&!s.armies.some(a=>a.siege?.region===r.id));
  if(!districts.length)return null;
  const parties=Math.max(0,Math.floor((f.manpower-1200)/180));
