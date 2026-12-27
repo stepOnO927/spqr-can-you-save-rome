@@ -5,7 +5,7 @@ import {requisition} from '../front.js';
 function setup(){
  const grain={stock:6,consumption:2.5,consumed:1};
  const r={id:'gaul',owner:'caesar',loyalty:60};
- const s={year:-49,month:3,difficulty:'expert',front:{},wars:[['caesar','senate']],
+ const s={player:"caesar",year:-49,month:3,difficulty:'expert',front:{},wars:[['caesar','senate']],
   armies:[],regions:[r],markets:{regions:{gaul:{goods:{grain}}}},factions:{caesar:{food:-9}}};
  return {s,r,grain};
 }
