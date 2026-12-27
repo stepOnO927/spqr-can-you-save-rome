@@ -6,14 +6,15 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 
 const root=resolve(import.meta.dirname,'..');
-const base=process.env.SPQR_PREVIEW_URL||'http://spqr.test';
-const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const base='http://spqr.test';
+const browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[],missing=[];
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400&&new URL(response.url()).host===new URL(base).host)missing.push(`${response.status()} ${response.url()}`)});
 try{
- if(base==='http://spqr.test')await page.route('http://spqr.test/**',async route=>{
+ await page.route('**/*',route=>route.abort());
+ await page.route('http://spqr.test/**',async route=>{
   const pathname=new URL(route.request().url()).pathname,file=resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname));
   if(!file.startsWith(root+sep)){await route.abort();return}
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[extname(file)]||'application/octet-stream';
@@ -21,21 +22,31 @@ try{
  });
  page.on('dialog',dialog=>dialog.accept('1'));
  for(const atlas of [false,true]){
+  console.log('Testing',atlas?'atlas':'classic');
   const state=newGrandGame('senate');
   state.year=-48;state.month=1;
   const profile=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
   const visit=async region=>{
-   await page.goto(new URL(atlas?'/map-lab/':'/',base).href,{waitUntil:'domcontentloaded',timeout:90000});
-   const start=page.locator(atlas?'#start-free':'#entry-continue');
-   if(await start.isVisible())await start.click();
+   if(region==='roma'){
+    await page.goto(new URL(atlas?'/map-lab/':'/',base).href,{waitUntil:'domcontentloaded',timeout:90000});
+    if(atlas)await page.locator('#ending-load, #start-free:visible, #load:visible').first().waitFor({timeout:90000});
+    if(atlas&&await page.locator('#start-free').isVisible())await page.locator('#start-free').click();
+   }
    state.campaignEvents=[{type:'control',year:-48,month:1,regionId:region,previousOwner:'caesar',newOwner:'senate'}];
    await page.evaluate(value=>localStorage.setItem('spqr-save-1',JSON.stringify(value)),state);
-   await page.locator('#load').click({timeout:90000});
+   if(await page.locator('#ending-load').isVisible()){
+    await page.locator('#ending-slot').selectOption('3');
+    await page.locator('#ending-load').click();
+    assert.ok((await page.locator('#ending-load-feedback').innerText()).trim());
+    await page.locator('#ending-slot').selectOption('1');
+    await page.locator('#ending-load').click({timeout:120000});
+   }else await page.locator(atlas?'#load':'#entry-load').click({timeout:120000});
    assert.equal(await page.locator('.campaign-receipt').count(),0);
    assert.equal(await page.locator('.ending-achievements').count(),0);
-   await page.locator('#end-campaign').click();
+   await page.locator('#end-campaign').click({timeout:120000});
    const receipt=page.locator('.campaign-receipt');
    await receipt.waitFor({state:'visible'});
+   console.log(region,await receipt.innerText());
    return receipt;
   };
   const receipt=await visit('roma');
@@ -48,7 +59,7 @@ try{
   assert.ok((await receipt.innerText()).includes(String(amount)));
   const other=await visit('narbo');
   assert.match(await other.innerText(),/Another ending|另一个结局/);
-  await page.locator('#ending-language').click();
+  await page.locator('#ending-language').click({timeout:120000});
   assert.match(await other.innerText(),/Another ending|另一个结局/);
   const after=await profile();
   assert.equal(after.coins,recorded.coins);

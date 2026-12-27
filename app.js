@@ -316,7 +316,13 @@ function syncFinalizedProfile(){if(!state.achievementState?.finalized)return;con
 function finalizeCampaign(result){stop();const ended=endCampaign(state,result);if(ended.ok)syncFinalizedProfile();render()}
 function advanceMonth(){if(state.achievementState?.finalized||state.pendingCivilSettlement){stop();render();return}const before=state.nextCampaignEvent;tick(state);if(state.achievementState?.finalized){syncFinalizedProfile();stop()}if(state.pendingCivilSettlement||playing&&state.reportPreferences?.pauseCritical&&latestCritical(state,before))stop();render()}
 function setPlaying(on){stop();if(state.achievementState?.finalized||state.pendingCivilSettlement){render();return}playing=on;if(on)timer=setInterval(advanceMonth,speed===1?1500:speed===2?800:350);render()}
-function slot(action){const choice=prompt(t('savePrompt'),'1');if(!choice||!['1','2','3'].includes(choice))return;const key=`spqr-save-${choice}`;if(action==='save'){flash(tryStore(localStorage,key,JSON.stringify(state))?`${t('saved')} ${choice}`:lang==='zh'?'浏览器存储不可用，无法保存；请下载战役存档。':'Browser storage is unavailable. Download the campaign save instead.')}else{const raw=localStorage.getItem(key);if(!raw){flash(t('empty'));return}try{const loaded=importCampaign(raw);offerMigration(loaded)}catch{flash(lang==='zh'?'存档无法读取。':'This save could not be read.')}}}
+function slot(action,choice=prompt(t('savePrompt'),'1')){
+ const failure=message=>{
+  const feedback=document.querySelector('#ending-load-feedback');
+  if(feedback)feedback.textContent=message;
+  else flash(message);
+ };
+ if(!choice||!['1','2','3'].includes(choice))return;const key=`spqr-save-${choice}`;if(action==='save'){flash(tryStore(localStorage,key,JSON.stringify(state))?`${t('saved')} ${choice}`:lang==='zh'?'浏览器存储不可用，无法保存；请下载战役存档。':'Browser storage is unavailable. Download the campaign save instead.')}else{try{const raw=localStorage.getItem(key);if(!raw){failure(t('empty'));return}const loaded=importCampaign(raw);offerMigration(loaded)}catch{failure(lang==='zh'?'存档无法读取。':'This save could not be read.')}}}
 function bind(){
   document.querySelector('#open-notifications').onclick=()=>{tab='notifications';panelOpen=true;render()};
   document.querySelectorAll('[data-report-filter]').forEach(el=>el.onchange=()=>{reportFilters[el.dataset.reportFilter]=el.value;render()});
@@ -363,6 +369,7 @@ function bind(){
   document.querySelectorAll('[data-decline-scholar-host]').forEach(el=>el.onclick=()=>{declineScholarVisit(state,state.player,el.dataset.declineScholarHost,el.dataset.scholarBranch,el.dataset.scholarId);render()});
   document.querySelectorAll('[data-religion-policy]').forEach(el=>el.onclick=()=>{const r=setReligiousPolicy(state,state.player,el.dataset.religionPolicy);if(!r.ok)flash(r.reason);else render()});
   document.querySelector('#lang').onclick=()=>{lang=lang==='en'?'zh':'en';tryStore(localStorage,'spqr-lang',lang);render()};
+  document.querySelector('#ending-load')?.addEventListener('click',()=>slot('load',document.querySelector('#ending-slot').value));
   document.querySelector('#ending-download')?.addEventListener('click',()=>downloadCampaign(state));
   document.querySelector('#ending-language')?.addEventListener('click',()=>document.querySelector('#lang').click());
   document.querySelector('#settlement-language')?.addEventListener('click',()=>document.querySelector('#lang').click());
