@@ -983,14 +983,18 @@ export function emergencyTax(s,id,setTax){
  const current=w.emergencyTax?.[id],now=time(s);
  const home=s.regions.filter(r=>r.owner===id);
  const loyal=home.length&&home.every(r=>r.loyalty>=55);
+ // A temporary levy costs two loyalty per province per month. Only
+ // broaden eligibility where loyal taxpayers can sustain the whole term.
+ const cautious=['hard','expert'].includes(s.difficulty);
+ const reserve=cautious?16:balance.taxBuffer;
  if(current?.active){
-  if(f.tax!=='high'||!loyal||f.food<balance.taxBuffer/2||now>=current.end||f.treasury>=30||!civil(s,'caesar','senate')){
+  if(f.tax!=='high'||!loyal||f.food<reserve/2||now>=current.end||f.treasury>=30||!civil(s,'caesar','senate')){
    if(f.tax==='high')setTax(s,id,'normal');
    current.active=false;
   }
   return;
  }
- if(!balance.levyTerm||f.food<balance.taxBuffer||!civil(s,'caesar','senate')||f.tax!=='normal'||!loyal||home.length>2||
+ if(!balance.levyTerm||f.food<reserve||!civil(s,'caesar','senate')||f.tax!=='normal'||!loyal||home.length>(cautious?4:2)||
    f.treasury>=18||now<(current?.next??-Infinity)||!home.every(r=>r.loyalty>=65))return;
  if(setTax(s,id,'high'))(w.emergencyTax??={})[id]={end:now+balance.levyTerm,next:now+12,active:true};
 }

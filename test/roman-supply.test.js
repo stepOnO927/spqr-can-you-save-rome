@@ -54,3 +54,19 @@ test('the monthly estimate debits neither the paid lot nor the subsequent levy t
  assert.equal(actual.treasury,quote.treasury);
  assert.equal(JSON.stringify([grain,f,r.loyalty]),snapshot);
 });
+
+import {emergencyTax} from '../front.js';
+test('emergency revenue stops at the reserve floor and cannot be renewed immediately',()=>{
+ const {s}=setup(),f=s.factions.caesar;
+ const tax=(s,id,level)=>{s.factions[id].tax=level;return true};
+ Object.assign(f,{tax:'normal',food:20,treasury:9});
+ s.regions[0].loyalty=75;
+ emergencyTax(s,'caesar',tax);
+ assert.equal(f.tax,'high');
+ s.month++;f.food=7;
+ emergencyTax(s,'caesar',tax);
+ assert.equal(f.tax,'normal');
+ s.month++;f.food=50;
+ emergencyTax(s,'caesar',tax);
+ assert.equal(f.tax,'normal');
+});

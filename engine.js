@@ -1493,9 +1493,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
        (s.front.politics?.[owner]?.armistice!=null&&s.year*12+s.month-s.front.politics[owner].armistice>=12)||
        (s.paths?.time-s.paths?.start>=60&&s.victor===owner))){
     const budget=s.factions[owner];
-    if(front.balance.peaceReserve&&budget.treasury<0&&!s.wars.some(w=>w.includes(owner))){
+    // A demobilized cohort can fund civilian recovery before debt sets in.
+    const rebuilding=['hard','expert'].includes(s.difficulty)&&
+      (budget.legitimacy<40||budget.stability<55)&&budget.treasury<22&&
+      s.armies.some(a=>a.owner===owner&&a.men>=3600);
+    if(front.balance.peaceReserve&&(budget.treasury<0||rebuilding)&&!s.wars.some(w=>w.includes(owner))){
      const forecast=forecastEconomy(s,owner);
-     if(forecast.treasury<=0){
+     if(forecast.treasury<=0||rebuilding&&forecast.treasury<2){
       const proposal=front.discharge(s,owner);
       if(proposal&&!committed.has(proposal.army.id)&&!planControlled(s,proposal.army.id))front.discharge(s,owner,true);
      }
