@@ -1,0 +1,19 @@
+name: Roman reserve audit
+on:
+  pull_request:
+    paths: ['.github/workflows/roman-reserve-audit.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for spec in standard:1032 standard:1033 styles:716 styles:717 styles:1032 styles:1033 reverse:672 reverse:590 styles:1186 styles:1187 reverse:803 reverse:618 styles:582 styles:583 reverse:558 reverse:938 standard:2604 standard:2605 reverse:406 reverse:748 styles:955; do
+            TRACE_FOOD=1 node tools/roman-trials.mjs "${spec%:*}" "${spec#*:}" 1
+          done
+      - run: node --test test/peaceful-victory.test.js test/roman-supply.test.js

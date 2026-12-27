@@ -4,7 +4,7 @@ import {newGame,tick,forecastEconomy,issueMilitaryOrder,recruit,sendInquiry,setT
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {chooseAmbition,ambitionStatus} from '../history-wheels.js?v=world-main-merge-1';
 const date=s=>s.year*12+s.month;
-export function caesarPlayerStrategy(seed,plan){
+export function caesarPlayerStrategy(seed,plan,horizon=36){
  const s=configureStartingDifficulty(newGame('caesar'),plan.includes('travel')?'travel':'standard',false,{localSeed:seed});s.seed=seed;s.world.intelSeed=seed;
  assert.equal(s.world.localGeneration.seed,seed,'the player strategy and local world must share one seed');
  chooseAmbition(s,'military');
@@ -32,7 +32,7 @@ export function caesarPlayerStrategy(seed,plan){
   }
  }
  const trace=[],battleTrace=[];
- for(let i=0;i<36;i++){
+ for(let i=0;i<horizon;i++){
   const battlesBefore=s.battles?.length||0,regionsBefore=Object.fromEntries(s.regions.map(r=>[r.id,r.owner]));
   if(plan.includes('feint')&&i===1){
    const a=s.armies.find(a=>a.id==='xiii');

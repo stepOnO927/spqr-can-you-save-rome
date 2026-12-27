@@ -71,7 +71,21 @@ const paidLevy=runs=>runs.every(run=>run.actions.some(action=>action.kind==='lev
 // Since the new Italian theaters, holding without further orders can still
 // exhaust food and funds before 36 months. Measure that outcome too.
 assert.ok(paidLevy(guarded),'the levy must actually be recruited in every seeded world');
-assert.ok(guarded.filter((run,index)=>run.months>unreinforced[index].months).length>=4,'the paid levy must extend the campaign in most matched worlds');
+// A pair still holding both commands at the observation limit is censored.
+ // Continue both sides with the same world and the same orders. Keep all
+ // 36-month survival and non-inferiority assertions below.
+const durations=guarded.map((run,i)=>{
+ const base=unreinforced[i];
+ if(!survivingCommand(run)||!survivingCommand(base))return [run.months,base.months];
+ const follow=prior=>{
+  const next=caesarPlayerStrategy(prior.seed,prior.plan,60);
+  assert.deepEqual(next.trace.filter(row=>row.month<=36),prior.trace);
+  return next.months;
+ };
+ return [follow(run),follow(base)];
+});
+console.log('WHEELS_LEVY_DURATION',JSON.stringify(durations));
+assert.ok(durations.filter(([paid,base])=>paid>base).length>=4,'the paid levy must extend the campaign in most matched worlds');
 assert.ok(survivors(guarded)>survivors(unreinforced),'guarding with a levy must preserve more complete field commands than guarding alone');
 assert.ok(guarded.every((run,index)=>run.months>=unreinforced[index].months-1),'a paid levy should not materially shorten the matched campaign');
 

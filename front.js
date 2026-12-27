@@ -109,7 +109,7 @@ export function sustainCampaign(s,id,other){
 // A diplomatic focus and the ordinary foreign office must not work
 // against a viable bid for command. Never suppress a player's letter.
 export function pursueMandate(s,id,other){
- if(!s.front||!civil(s,id,other)||stalledAssembly(s))return false;
+ if(!s.difficulty||!s.front||!civil(s,id,other)||stalledAssembly(s))return false;
  const q=convention(s,id),f=s.factions[id];
  return sustainCampaign(s,id,other)||(time(s)-s.front.opened<60&&q.held&&q.votes>=2&&!!q.cost&&f.stability>=25&&q.votes>=q.opposition);
 }
