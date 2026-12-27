@@ -111,7 +111,7 @@ export function sustainCampaign(s,id,other){
 export function pursueMandate(s,id,other){
  if(!s.front||!civil(s,id,other)||stalledAssembly(s))return false;
  const q=convention(s,id),f=s.factions[id];
- return sustainCampaign(s,id,other)||(q.held&&q.votes>=2&&q.cost&&f.stability>=25&&q.votes>=q.opposition);
+ return sustainCampaign(s,id,other)||(time(s)-s.front.opened<60&&q.held&&q.votes>=2&&!!q.cost&&f.stability>=25&&q.votes>=q.opposition);
 }
 export function peaceInterest(s,id,other){
  if(!s.front||!civil(s,id,other))return 'normal';

@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test front.test.js mandates.test.js
+      - run: node --test front.test.js mandates.test.js test/roman-command.test.js test/roman-supply.test.js
       - run: |
           set -uo pipefail
           status=0
@@ -28,6 +28,16 @@ jobs:
             pids+=($!)
           done
           for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          for(const file of fs.readdirSync('.').filter(x=>x.endsWith('.ndjson'))){
+            const a=fs.readFileSync(file,'utf8').trim().split('\n').map(JSON.parse);
+            for(const level of new Set(a.map(r=>r.difficulty))){
+              const rows=a.filter(r=>r.difficulty===level);
+              console.log('COHORT',level==='standard'?rows[0].group:level,...['caesar','senate','peace','open'].map(k=>rows.filter(r=>r.winner===k).length),rows.filter(r=>r.hunger).length,rows.filter(r=>r.bankrupt).length);
+            }
+          }
+          JS
           exit "$status"
       - name: Replay twelve campaigns and continue unresolved paths through month 480
         run: node tools/four-paths-sim.mjs "$((12 * ${{ matrix.slot }}))" 12 480 normal > paths-${{ matrix.slot }}.jsonl
