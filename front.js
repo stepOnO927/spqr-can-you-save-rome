@@ -1255,7 +1255,8 @@ export function requisition(s,id,food,paidAt=null,commit=false){
 // A district under siege cannot export either money or grain.
 export function civilWork(s,id,forecast,commit=false){
  const w=s.front,f=s.factions[id],now=time(s);
- if(!w||!f||!roman(id)||!civil(s,'caesar','senate')||s.defeat||
+ const truce=roman(s.player)&&!s.localCampaign&&s.scenario!=='revolution'&&!s.wars.some(war=>war.includes(id))&&f?.food<6&&forecast.food<0;
+ if(!w||!f||!roman(id)||(!civil(s,'caesar','senate')&&!truce)||s.defeat||
     !['hard','expert'].includes(s.difficulty)||w.workDate?.[id]===now)return null;
  const districts=s.regions.filter(r=>r.owner===id&&r.loyalty>=30&&!s.armies.some(a=>a.siege?.region===r.id));
  if(!districts.length)return null;
@@ -1293,4 +1294,16 @@ export function furlough(s,id,forecast,blocked=()=>false,commit=false){
   army.men-=count;f.manpower+=count;
  }
  return {army,count};
+}
+
+// A field command cut off from its tax base may settle this month's
+// unpaid wages in grain at the existing rate. Never convert old debt,
+// pay non-military costs or spend the final march reserve.
+export function fieldPayroll(s,id,cash,food,opening=s.factions[id].treasury){
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate')||!['hard','expert'].includes(s.difficulty)||
+    cash>=0||food<5||s.regions.filter(r=>r.owner===id).length>1)return 0;
+ const troops=s.armies.reduce((n,a)=>n+(a.owner===id?a.men:0),0);
+ const reserve=Math.max(2,Math.ceil(troops/1200));
+ return Math.max(0,Math.min(Math.round(troops/1100),Math.floor((food-reserve)/3),
+  Math.floor(Math.min(0,opening)-cash)));
 }

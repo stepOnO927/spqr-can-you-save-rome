@@ -99,3 +99,37 @@ test('expert campaign 38 can meet payroll during the first year of truce',()=>{
   }
  }
 });
+
+import {fieldPayroll} from '../front.js';
+test('emergency field pay preserves the march reserve and cannot refinance old debt',()=>{
+ const {s}=setup();
+ s.armies.push({owner:'caesar',men:6600});
+ assert.equal(fieldPayroll(s,'caesar',-20,100,0),6);
+ assert.equal(fieldPayroll(s,'caesar',-20,100,-18),2);
+ assert.equal(fieldPayroll(s,'caesar',-20,12,0),2);
+ assert.equal(fieldPayroll(s,'caesar',-20,8,0),0);
+ s.regions.push({owner:'caesar'});
+ assert.equal(fieldPayroll(s,'caesar',-20,100,0),0);
+});
+test('the last province pays for substituted wages in both the forecast and the ledger',()=>{
+ const s=newGame('caesar');ledger(s);s.difficulty='expert';
+ const f=s.factions.caesar;
+ Object.assign(f,{food:200,treasury:0});
+ for(const r of s.regions.filter(r=>r.owner==='caesar').slice(1))r.owner='senate';
+ const quote=forecastEconomy(s);
+ const [actual]=projectTaxPath(s,'caesar',f.tax,1);
+ assert.equal(actual.food,quote.food);
+ assert.equal(actual.treasury,quote.treasury);
+ f.treasury=200;
+ const funded=forecastEconomy(s);
+ assert.ok(quote.treasury>funded.treasury);
+ assert.equal(funded.food-quote.food,3*(quote.treasury-funded.treasury));
+});
+test('peace work parties only respond to a shrinking critical food reserve',()=>{
+ const s=newGame('caesar');ledger(s);s.difficulty='hard';s.wars=[];
+ const f=s.factions.caesar;Object.assign(f,{food:5,manpower:6000});
+ assert.equal(civilWork(s,'caesar',{food:0,treasury:-2}),null);
+ assert.ok(civilWork(s,'caesar',{food:-2,treasury:0}).food);
+ f.food=6;
+ assert.equal(civilWork(s,'caesar',{food:-2,treasury:0}),null);
+});

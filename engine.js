@@ -1126,7 +1126,8 @@ export function releaseSurplusRations(s,id,projected,commit=false){
  }
  return total;
 }
-export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],rawFood=f.food+base.food-Math.round(fu.food),rawGold=f.treasury+base.treasury-Math.round(fu.treasury),purchase=front.relief(s,id,rawFood,rawGold),afterMarket=rawFood+(purchase?4:0),afterReturn=afterMarket+releaseSurplusRations(s,id,afterMarket),
+export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],beforeFood=f.food+base.food-Math.round(fu.food),beforeGold=f.treasury+base.treasury-Math.round(fu.treasury),
+ substitute=front.fieldPayroll(s,id,beforeGold,beforeFood),rawFood=beforeFood-3*substitute,rawGold=beforeGold+substitute,purchase=front.relief(s,id,rawFood,rawGold),afterMarket=rawFood+(purchase?4:0),afterReturn=afterMarket+releaseSurplusRations(s,id,afterMarket),
  food=afterReturn+(front.requisition(s,id,afterReturn,purchase?.where)?.food||0),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
 export function projectTaxPath(s,owner=s.player,level=s.factions[owner].tax,months=3){
  const copy=structuredClone(s);copy.factions[owner].tax=level;const rows=[];
@@ -1156,11 +1157,17 @@ function economy(s){
     const difficulty=id===s.player&&s.economicHandicap===true?({hard:.9,expert:.8}[s.difficulty]||1):1;
     // Compute both sides of the same payroll before the treasury crosses
     // the in-kind threshold. A month of pay must always debit its grain.
+    const openingCash=f.treasury;
     const payroll=front.accounts(s,id,owned,true);
     f.treasury+=Math.round(owned.reduce((n,r)=>n+(r.tax+(buildingModifiers(r).tax||0))*rate*(r.loyalty/100)*populationFactor(r)*territoryTaxFactor(r)*(1-Math.min(80,Math.max(0,r.autonomy||0))/200),0)*difficulty*(1+(ideas.tax||0))-troops/1100-payroll.pay-troopSupplyPremium(s,id))+offices.treasury+localEntityRevenue(s,id)+(ideas.treasury||0)-religiousTaxCost(s,id)-owned.reduce((n,r)=>n+(buildingModifiers(r).upkeep||0),0)-Math.max(0,Object.values(s.inventions?.[id]?.slots||{}).reduce((n,v)=>n+v-1,0))+(id===s.player&&s.difficulty==='travel'?20:0);
     f.food+=Math.round(owned.reduce((n,r)=>n+agriculturalProduction(s,r,r.food)+(buildingModifiers(r).food||0),0)*difficulty-troops/1200-owned.length*2+payroll.food)+offices.food+(ideas.food||0)+(id===s.player&&s.difficulty==='travel'?20:0);
     {const fu=formationUpkeepDelta(s,id);f.treasury-=Math.round(fu.treasury);f.food-=Math.round(fu.food)}
     f.stability=Math.max(0,Math.min(100,f.stability+offices.stability+(ideas.stability||0)+(s.month===1&&s.world.constitutionalOversight?.[id]?1:0)));
+    const substitute=front.fieldPayroll(s,id,f.treasury,f.food,openingCash);
+    if(substitute){
+      f.treasury+=substitute;f.food-=3*substitute;
+      if(id===s.player)log(s,'Emergency field pay · −'+(3*substitute)+' food / '+substitute+' gold saved','前线折粮付饷 · 耗粮 '+(3*substitute)+'，节省 '+substitute+' 金');
+    }
     const relief=front.relief(s,id,f.food,f.treasury,true);
     if(relief){
       f.treasury-=relief.cost;f.food+=4;
@@ -1492,8 +1499,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    const committed=jointReservedArmies(s,owner);
    // Do not wait out the political cooldown when a fresh truce leaves
    // no cash for the very next payroll. The normal discharge rules still apply.
-   const earlyDischarge=['hard','expert'].includes(s.difficulty)&&!s.wars.some(w=>w.includes(owner))&&
-    s.factions[owner].treasury<12&&forecastEconomy(s,owner).treasury<0;
+   const peaceful=['hard','expert'].includes(s.difficulty)&&!s.wars.some(w=>w.includes(owner));
+   const nextBudget=peaceful?forecastEconomy(s,owner):null;
+   const foodRisk=peaceful&&nextBudget.food<0&&s.factions[owner].food+2*nextBudget.food<6;
+   const earlyDischarge=foodRisk||peaceful&&s.factions[owner].treasury<12&&nextBudget.treasury<0;
    if(!front.civil(s,'caesar','senate')&&(earlyDischarge||
        (s.front.politics?.[owner]?.armistice!=null&&s.year*12+s.month-s.front.politics[owner].armistice>=12)||
        (s.paths?.time-s.paths?.start>=60&&s.victor===owner))){
@@ -1504,15 +1513,18 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       s.armies.some(a=>a.owner===owner&&a.men>=3600);
     const shortPayroll=['hard','expert'].includes(s.difficulty)&&budget.treasury<12&&
       s.armies.some(a=>a.owner===owner&&a.men>=3000);
-    if(front.balance.peaceReserve&&(budget.treasury<0||rebuilding||shortPayroll)&&!s.wars.some(w=>w.includes(owner))){
+    if(front.balance.peaceReserve&&(foodRisk||budget.treasury<0||rebuilding||shortPayroll)&&!s.wars.some(w=>w.includes(owner))){
      const forecast=forecastEconomy(s,owner);
-     if(forecast.treasury<=0||rebuilding&&forecast.treasury<2){
+     if(foodRisk||forecast.treasury<=0||rebuilding&&forecast.treasury<2){
       const proposal=front.discharge(s,owner);
       if(proposal&&!committed.has(proposal.army.id)&&!planControlled(s,proposal.army.id))front.discharge(s,owner,true);
      }
     }
     front.civilRelief(s,owner,true);
    }
+   // A column tied to a plan cannot be dismissed. Redirect local
+   // reservists instead if the peace dividend will arrive too late.
+   if(foodRisk&&s.factions[owner].food<6)front.civilWork(s,owner,forecastEconomy(s,owner),true);
    front.emergencyTax(s,owner,setTax);
    // Finance an imminent payroll shortfall before arrears damage morale.
    // The existing bond eligibility, legitimacy cost and repayments apply.

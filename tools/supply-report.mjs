@@ -16,4 +16,8 @@ for(const level of ['hard','expert','all']){
   caesar:wins('caesar'),senate:wins('senate'),peace:wins('peace'),open:wins('open'),
   saves:sample.reduce((n,r)=>n+r.checkpoints.length,0)}));
 }
-if(rows.length===1000)assert.ok(rows.filter(r=>r.hunger).length<327,'supply regression vs #584');
+for(const row of rows){
+ assert.equal(row.hunger,false,'negative food in campaign '+row.i);
+ assert.equal(row.bankrupt,false,'unpaid expenses in campaign '+row.i);
+ assert.ok(['caesar','senate','peace'].includes(row.winner),'unresolved campaign '+row.i);
+}

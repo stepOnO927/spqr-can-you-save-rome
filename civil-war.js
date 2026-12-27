@@ -6,6 +6,7 @@ function inheritSettlements(s,rival,parent){
    delete town.pastureRights[rival];
   }
   if(town.controller===rival)town.controller=parent;
+  for(const key of ["lastHostOwner","lastPatronController","militaryOccupier"])if(town[key]===rival)town[key]=parent;
   if(town.foothold?.owner===rival)town.foothold.owner=parent;
  }
 }
