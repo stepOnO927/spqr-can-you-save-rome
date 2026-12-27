@@ -97,8 +97,26 @@ export function stalledAssembly(s){
  if(['caesar','senate'].some(id=>convention(s,id).held&&convention(s,id).cost))return false;
  return Math.floor(time(s)/3)-c.session>=10;
 }
+// Allow a solvent field command one campaigning season to contest Italy.
+// A broken command, a stalled vote or a later truce can still negotiate.
+export function sustainCampaign(s,id,other){
+ if(s.difficulty!=='expert'||!s.front||!civil(s,id,other)||stalledAssembly(s))return false;
+ const age=time(s)-s.front.opened,f=s.factions[id];
+ return age>=0&&age<18&&f.food>=8&&f.treasury>=6&&f.stability>=35&&
+  s.armies.some(a=>a.owner===id&&a.men>=4500&&a.morale>=50&&
+   (italy.has(a.region)||a.region==='cisalpine'||italy.has(a.move?.to)));
+}
+// A diplomatic focus and the ordinary foreign office must not work
+// against a viable bid for command. Never suppress a player's letter.
+export function pursueMandate(s,id,other){
+ if(!s.difficulty||!s.front||!civil(s,id,other)||stalledAssembly(s))return false;
+ const q=convention(s,id),f=s.factions[id];
+ return sustainCampaign(s,id,other)||(time(s)-s.front.opened<60&&q.held&&q.votes>=2&&!!q.cost&&f.stability>=25&&q.votes>=q.opposition);
+}
 export function peaceInterest(s,id,other){
  if(!s.front||!civil(s,id,other))return 'normal';
+ if(seekSettlement(s,id,other))return 'secure';
+ if(pursueMandate(s,id,other))return 'contest';
  const q=convention(s,id);
  const own=s.regions.filter(r=>r.owner===id);
  const f=s.factions[id];
@@ -1253,11 +1271,11 @@ export function requisition(s,id,food,paidAt=null,commit=false){
 // Put reservists into civilian transport, harvest and tax collection instead
 // of the next levy. Each work party leaves the recruitment pool permanently.
 // A district under siege cannot export either money or grain.
-export function civilWork(s,id,forecast,commit=false){
+export function civilWork(s,id,forecast,commit=false,{mobilize=false}={}){
  const w=s.front,f=s.factions[id],now=time(s);
  const truce=roman(s.player)&&!s.localCampaign&&s.scenario!=='revolution'&&!s.wars.some(war=>war.includes(id))&&f?.food<6&&forecast.food<0;
  if(!w||!f||!roman(id)||(!civil(s,'caesar','senate')&&!truce)||s.defeat||
-    !['hard','expert'].includes(s.difficulty)||w.workDate?.[id]===now)return null;
+    !['standard','hard','expert'].includes(s.difficulty)||(s.difficulty==='standard'&&!mobilize)||w.workDate?.[id]===now)return null;
  const districts=s.regions.filter(r=>r.owner===id&&r.loyalty>=30&&!s.armies.some(a=>a.siege?.region===r.id));
  if(!districts.length)return null;
  const parties=Math.max(0,Math.floor((f.manpower-1200)/180));
@@ -1278,7 +1296,7 @@ export function civilWork(s,id,forecast,commit=false){
 // formation home. Leave a combat-ready cadre, never recall committed columns.
 export function furlough(s,id,forecast,blocked=()=>false,commit=false){
  const w=s.front,f=s.factions[id];
- if(!w||!roman(id)||s.defeat||!civil(s,'caesar','senate')||!['hard','expert'].includes(s.difficulty)||
+ if(!w||!roman(id)||s.defeat||!civil(s,'caesar','senate')||!['standard','hard','expert'].includes(s.difficulty)||
     time(s)-(w.furloughDate?.[id]??-Infinity)<3)return null;
  const gap=Math.max(0,-forecast.food-Math.max(0,f.food-4)/2,
   -forecast.treasury-Math.max(0,f.treasury-4)/2);
@@ -1300,10 +1318,60 @@ export function furlough(s,id,forecast,blocked=()=>false,commit=false){
 // unpaid wages in grain at the existing rate. Never convert old debt,
 // pay non-military costs or spend the final march reserve.
 export function fieldPayroll(s,id,cash,food,opening=s.factions[id].treasury){
- if(!s.front||!roman(id)||!civil(s,'caesar','senate')||!['hard','expert'].includes(s.difficulty)||
+ if(!s.front||!roman(id)||!civil(s,'caesar','senate')||!['standard','hard','expert'].includes(s.difficulty)||
     cash>=0||food<5||s.regions.filter(r=>r.owner===id).length>1)return 0;
  const troops=s.armies.reduce((n,a)=>n+(a.owner===id?a.men:0),0);
  const reserve=Math.max(2,Math.ceil(troops/1200));
  return Math.max(0,Math.min(Math.round(troops/1100),Math.floor((food-reserve)/3),
   Math.floor(Math.min(0,opening)-cash)));
+}
+
+// One emergency transport contract per month. This is less efficient
+// than local civil work (360 instead of 180 reservists per unit).
+// A landless column can earn rations by escorting a convoy, but only
+// with a formed escort. Its workers leave the levy pool permanently.
+export function hireOutEscort(s,id,commit=false){
+ const f=s.factions[id],w=s.front;
+ if(!w||!roman(id)||!roman(s.player)||s.scenario==='revolution'||s.localCampaign||
+    s.difficulty!=='standard'||w.escortDate?.[id]===time(s)||!(f?.manpower>=2640))return null;
+ const home=s.regions.some(r=>r.owner===id&&!s.armies.some(a=>a.siege?.region===r.id));
+ const field=s.armies.some(a=>a.owner===id&&a.men>=600&&!a.siege);
+ if(!home&&!field)return null;
+ if(!(f.treasury<0||f.food<0||!home&&(f.food<4||f.treasury<4)))return null;
+ const food=f.food<4?2:0,treasury=4-food;
+ if(commit){
+  (w.escortDate??={})[id]=time(s);
+  f.manpower-=1440;f.food+=food;f.treasury+=treasury;
+ }
+ return {manpower:1440,food,treasury};
+}
+
+export function seekSettlement(s,id,other){
+ if(!s.front||!civil(s,id,other)||time(s)-s.front.opened<180||s.front.chamber?.candidate)return false;
+ const q=convention(s,id);
+ return q.votes>=6&&q.opposition>=6&&s.factions[id].legitimacy<45;
+}
+
+// A stranded AI remnant below the operational threshold cannot receive
+// regular field orders. Surrender to the opposing court only if it has
+// no province, no relief column and no active attempt to recover a seat.
+export function internRemnant(s,id,log){
+ const w=s.front,rival=id==='caesar'?'senate':'caesar',f=s.factions[id];
+ if(!w||!roman(id)||!civil(s,id,rival)||s.defeat||s.victory||
+    s.regions.some(r=>r.owner===id)||!s.regions.some(r=>r.owner===rival)||
+    f.food>=8&&f.treasury>=8)return false;
+ const units=s.armies.filter(a=>a.owner===id&&a.men>0);
+ if(!units.length||units.some(a=>a.move||a.siege||a.reorg)||
+    units.reduce((n,a)=>n+a.men,0)>1200)return false;
+ const now=time(s),previous=w.escortDate?.[id];
+ if(!Number.isInteger(previous)||now-previous<0||now-previous>6)return false;
+ const report={};
+ for(const a of units){
+  surrender(s,a,rival,report);
+  const p=s.world?.characters?.[a.characterId];
+  if(p?.alive){p.location=null;p.missing={origin:a.region,remaining:3,year:s.year,month:s.month}}
+ }
+ s.armies=s.armies.filter(a=>!units.includes(a));
+ log(s,`A stranded command surrendered · ${report.interned} interned.`,`失去根据地的孤军投降，${report.interned} 人被俘。`);
+ return true;
 }

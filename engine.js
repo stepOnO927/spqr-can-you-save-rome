@@ -1499,7 +1499,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    const committed=jointReservedArmies(s,owner);
    // Do not wait out the political cooldown when a fresh truce leaves
    // no cash for the very next payroll. The normal discharge rules still apply.
-   const peaceful=['hard','expert'].includes(s.difficulty)&&!s.wars.some(w=>w.includes(owner));
+   const peaceful=['standard','hard','expert'].includes(s.difficulty)&&!s.wars.some(w=>w.includes(owner));
    const nextBudget=peaceful?forecastEconomy(s,owner):null;
    const foodRisk=peaceful&&nextBudget.food<0&&s.factions[owner].food+2*nextBudget.food<6;
    const earlyDischarge=foodRisk||peaceful&&s.factions[owner].treasury<12&&nextBudget.treasury<0;
@@ -1524,12 +1524,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    }
    // A column tied to a plan cannot be dismissed. Redirect local
    // reservists instead if the peace dividend will arrive too late.
-   if(foodRisk&&s.factions[owner].food<6)front.civilWork(s,owner,forecastEconomy(s,owner),true);
+   if(foodRisk&&s.factions[owner].food<6)front.civilWork(s,owner,forecastEconomy(s,owner),true,{mobilize:true});
    front.emergencyTax(s,owner,setTax);
    // Finance an imminent payroll shortfall before arrears damage morale.
    // The existing bond eligibility, legitimacy cost and repayments apply.
    const cash=s.factions[owner];
-   if(['hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
+   if(['standard','hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
       !s.front.bonds?.[owner]&&cash.treasury<16&&cash.stability>=45&&
       cash.treasury+forecastEconomy(s,owner).treasury<5)
      front.fieldAction(s,null,'bonds',owner);
@@ -1542,11 +1542,11 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
     front.bestConsignment(s,owner);
    const unavailable=k=>committed.has(k)||planControlled(s,k);
-   if(['hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
+   if(['standard','hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
       (cash.food<28||cash.treasury<28)){
     const next=forecastEconomy(s,owner);
     const released=front.furlough(s,owner,next,unavailable,true);
-    front.civilWork(s,owner,released?forecastEconomy(s,owner):next,true);
+    front.civilWork(s,owner,released?forecastEconomy(s,owner):next,true,{mobilize:true});
    }
    const reserved=jointReservedObjectives(s,owner);
    const scout=id=>{
@@ -1832,12 +1832,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const enemy=contact||opponents[0];
     const internal=internalOpponent(enemy);
     const campaignVote=s.front&&front.civil(s,owner,enemy)&&front.convention(s,owner);
-    const contest=campaignVote&&!front.stalledAssembly(s)&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
+    const exhausted=campaignVote&&front.seekSettlement(s,owner,enemy);
+    const contest=campaignVote&&!exhausted&&!front.stalledAssembly(s)&&(campaignVote.held||campaignVote.votes>=2||campaignVote.opposition>=2)&&
       (f.stability>=25||f.food>=0||f.treasury>=0);
     // A deadlocked assembly can discuss a truce even if both governments
     // are solvent. Nothing binds the recipient before a reply is delivered.
-    const deadlock=campaignVote&&front.stalledAssembly(s);
-    if(enemy && !internal && !contest && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
+    const deadlock=campaignVote&&(exhausted||front.stalledAssembly(s));
+    if(enemy && !internal && !contest && !front.sustainCampaign(s,owner,enemy) && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
       const concession=!contact&&!deadlock&&estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
       sendInquiry(s,owner,enemy,'peace',{offerRegion:concession?.id||null});
     }
@@ -1979,7 +1980,7 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
     const reserve=s.front.envoyReserve??={};
     for(const id of ['caesar','senate'])if(autoplayPlayer||s.player!==id){
      const style=s.doctrines?.[id];
-     reserve[id]??=style?['guard','siege'].includes(style):strategicRoll(s,id,701)<.6;
+     reserve[id]??=style?['guard','siege'].includes(style):strategicRoll(s,id,701)<(id==='caesar' ? .75 : .6);
     }
    }
    if(['hard','expert'].includes(s.difficulty)&&(autoplayPlayer||s.player!=='senate')&&!s.front.italianPlan){
@@ -1997,7 +1998,10 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   refreshReportConfidence(s);
   advanceInventions(s);advanceCivilization(s);advanceOffices(s,{autoplayPlayer});economy(s);advanceAgreements(s);advanceMarkets(s);settleEstates(s,log);advanceCoalitions(s);advanceCommercialLeagues(s);advanceCulturalLeagues(s);advanceReligion(s);
   const playerCity=localCampaignCity(s);if(playerCity){playerCity.treasury=s.factions[s.player].treasury;playerCity.food=s.factions[s.player].food}
-  if(imperiumOn(s))advanceFocuses(s,{autoplayPlayer,log,sendInquiry});advanceReorganizations(s,{log});
+  if(imperiumOn(s))advanceFocuses(s,{autoplayPlayer,log,sendInquiry:(state,actor,target,subject,...args)=>{
+    if(subject==='peace'&&(autoplayPlayer||actor!==state.player)&&front.pursueMandate(state,actor,target))return {ok:false,reason:'contest'};
+    return sendInquiry(state,actor,target,subject,...args);
+  }});advanceReorganizations(s,{log});
   // Complete travel before contact. A delayed or paused legion cannot fight early.
   const war=imperiumOn(s)&&roman(s)&&front.civil(s,'senate','caesar');
   const previous=new Map();
@@ -2080,6 +2084,14 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   }
   advanceMarketDiplomacy(s,{autoplayPlayer});advanceMarketAI(s,{autoplayPlayer});observeDiplomacy(s);
   reconcileCityHinterlands(s);
+  // Orders and trade can change the payroll after the court's first estimate.
+  if(s.front&&s.difficulty==='standard'&&front.civil(s,'caesar','senate')){
+   for(const id of ['caesar','senate']){
+    if(id===s.player&&!autoplayPlayer)continue;
+    const f=s.factions[id];
+    if(f.treasury<20||f.food<20)front.civilWork(s,id,forecastEconomy(s,id),true,{mobilize:true});
+   }
+  }
   warLetters(s,warsBefore);
   advanceRomanDefeat(s);if(!s.defeat){
    advanceRomanVictory(s);
@@ -2092,6 +2104,12 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceLiving(s);
   if(s.front&&roman(s)&&imperiumOn(s))for(const id of ['caesar','senate'])fieldPolitics(s,id,autoplayPlayer||id!==s.player,adjacent,log);
   if(s.front&&!war)front.recover(s);
+  if(s.front&&roman(s)&&s.difficulty==='standard'){
+   for(const owner of ['caesar','senate']){
+    if(owner===s.player&&!autoplayPlayer)continue;
+    if(!front.internRemnant(s,owner,log))front.hireOutEscort(s,owner,true);
+   }
+  }
   if(s.front&&roman(s))front.recordFront(s);
   if(councilActive)advanceCouncil(s,hadRome);
   advanceWheels(s,{forecast:forecastEconomy});
