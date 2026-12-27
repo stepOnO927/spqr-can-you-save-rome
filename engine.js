@@ -1478,7 +1478,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(kind==='reinforce'&&state.front&&['caesar','senate'].includes(owner)&&
        ['hard','expert'].includes(state.difficulty)&&front.civil(state,'caesar','senate')){
       const q=reinforcementQuote(state,id,owner),budget=state.factions[owner];
-      if(q.ok&&(budget.food-q.food<14||budget.treasury-q.treasury<8))
+      if(q.ok&&(budget.food-q.food<14||budget.treasury-q.treasury<14))
         return {ok:false,reason:'reserve'};
     }
     if(kind==='move'&&state.front&&['caesar','senate'].includes(owner)){
@@ -1539,7 +1539,20 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    front.breakout(s,owner,fieldCommand,unavailable,scout,preview);
    if(!reserved.has('narbo'))front.envelop(s,owner,fieldCommand,unavailable,scout,preview);
    front.theatreOrders(s,owner,fieldCommand,unavailable);
-   front.remobilize(s,owner,recruit,k=>reserved.has(k));
+   // A 3,000-man levy costs 24 now and roughly 3 per payroll.
+   // Keep emergency replacement legal if no field army remains.
+   const fundLevy=(state,where,id)=>{
+    const f=state.factions[id];
+    if(['hard','expert'].includes(state.difficulty)&&front.civil(state,'caesar','senate')&&
+       state.armies.some(a=>a.owner===id&&a.men>0)){
+      if(f.treasury<42||f.food<18)return false;
+      const delta=forecastEconomy(state,id);
+      if(f.treasury-24+2*Math.min(0,delta.treasury-3)<14||
+         f.food-6+2*Math.min(0,delta.food-3)<10)return false;
+    }
+    return recruit(state,where,id);
+   };
+   front.remobilize(s,owner,fundLevy,k=>reserved.has(k));
   }
   const occupation=s.regions.find(r=>r.owner===owner&&r.administrativeStatus==='occupied'&&s.factions[owner]?.treasury>=45&&administrationQuote(s,r.id,owner).ok);
   if(occupation&&!front.reserveBudget(s,owner))startAdministration(s,occupation.id,owner);
@@ -1552,13 +1565,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     }
   }
   const autonomous=s.regions.flatMap(r=>r.localEntities||[]).filter(entity=>['city_state','tribe','microstate','strongman','nomadic'].includes(entity.type)).sort((a,b)=>Number(s.regions.find(r=>r.id===b.theater)?.owner===owner)-Number(s.regions.find(r=>r.id===a.theater)?.owner===owner)||Number(b.type==='city_state')-Number(a.type==='city_state')||a.id.localeCompare(b.id));
-  if(owner!=='rebels'&&['hard','expert'].includes(s.difficulty)&&s.month%6===2&&s.factions[owner]?.treasury>=20){const chief=autonomous.find(entity=>entity.type==='strongman'&&s.regions.find(region=>region.id===entity.theater)?.owner===owner&&localContactQuote(s,entity.id,owner,'recognition').ok);if(chief)offerLocalContact(s,chief.id,owner,'recognition')}
+  if(owner!=='rebels'&&!front.reserveBudget(s,owner)&&['hard','expert'].includes(s.difficulty)&&s.month%6===2&&s.factions[owner]?.treasury>=20){const chief=autonomous.find(entity=>entity.type==='strongman'&&s.regions.find(region=>region.id===entity.theater)?.owner===owner&&localContactQuote(s,entity.id,owner,'recognition').ok);if(chief)offerLocalContact(s,chief.id,owner,'recognition')}
   if(owner!=='rebels'&&s.month%6===2){const contact=autonomous.find(entity=>localContactQuote(s,entity.id,owner,'access').ok);if(contact)offerLocalContact(s,contact.id,owner,'access')}
   if(owner!=='rebels'&&s.month%6===1){const frontier=chooseAiWildernessSurvey(s,owner);if(frontier)startWildernessSurvey(s,frontier.id,owner)}
   if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.food<8&&s.factions[owner]?.treasury>=12){const supplier=autonomous.find(entity=>localContactQuote(s,entity.id,owner,'supplies').ok);if(supplier)offerLocalContact(s,supplier.id,owner,'supplies')}
   if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.food<30&&s.factions[owner]?.treasury>=25){const market=autonomous.find(entity=>localContactQuote(s,entity.id,owner,'trade').ok);if(market)offerLocalContact(s,market.id,owner,'trade')}
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=20){const chief=autonomous.find(entity=>entity.type==='strongman'&&localContactQuote(s,entity.id,owner,'service').ok);if(chief)offerLocalContact(s,chief.id,owner,'service')}
-  if(owner!=='rebels'&&['hard','expert'].includes(s.difficulty)&&s.month%6===4&&s.factions[owner]?.treasury>=20){const camp=autonomous.find(entity=>entity.type==='nomadic'&&localContactQuote(s,entity.id,owner,'pasture').ok);if(camp)offerLocalContact(s,camp.id,owner,'pasture')}
+  if(owner!=='rebels'&&!front.reserveBudget(s,owner)&&['hard','expert'].includes(s.difficulty)&&s.month%6===4&&s.factions[owner]?.treasury>=20){const camp=autonomous.find(entity=>entity.type==='nomadic'&&localContactQuote(s,entity.id,owner,'pasture').ok);if(camp)offerLocalContact(s,camp.id,owner,'pasture')}
   if(owner!=='rebels'&&s.month%6===2&&s.wars.filter(war=>war.includes(owner)).length<=1){const project=chooseAIVillageProject(s,owner);if(project)startVillageProject(s,project.id,project.kind,owner)}
   if(owner!=='rebels'&&s.month%6===5){const refused=autonomous.find(entity=>entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='access'&&!entity.lastOutcome.accepted&&!entity.pending&&!entity.siege&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(refused){const army=s.armies.find(a=>a.owner===owner&&a.region===refused.theater&&localSiegeQuote(s,refused.id,a.id,owner).ok);besiegeLocalEntity(s,refused.id,army.id,owner)}}
   if(s.factions[owner]?.treasury>=35){const occupied=autonomous.find(entity=>entity.controller===owner&&localAdministrationQuote(s,entity.id,owner).ok);if(occupied)startLocalAdministration(s,occupied.id,owner)}
