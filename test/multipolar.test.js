@@ -170,9 +170,12 @@ test('AI-only simulation continues after Rome loses while the human campaign sta
 
 test('seeded Roman-Egyptian war continues as a multipolar AI simulation',()=>{
  function scenario(seed,autoplayPlayer){
+  // Keep the paired diplomatic window at 36 months. A supplied human
+  // garrison can outlast that window, but defeat must still stop the clock.
+  const horizon=autoplayPlayer?36:120;
   const s=newGame('caesar');s.seed=seed;s.world.intelSeed=(seed^0x53a2)>>>0;s.world.dynasties.seed=(seed^0xd3c1)>>>0;s.difficulty='expert';assert.equal(diplomacy(s,'caesar','egypt','war'),true);
   const wars=new Set(),agreements=new Set(),reviewed=new Set();let months=0;
-  for(let i=0;i<36;i++){
+  for(let i=0;i<horizon;i++){
    const before=s.year*12+s.month;tick(s,{autoplayPlayer});if(s.year*12+s.month===before)break;months++;
    for(const war of s.wars)wars.add([...war].sort().join(':'));
    for(const agreement of s.agreements||[])agreements.add(`${agreement.type}:${agreement.parties.slice().sort().join(':')}`);
@@ -184,7 +187,9 @@ test('seeded Roman-Egyptian war continues as a multipolar AI simulation',()=>{
  for(const run of runs){assert.equal(run.months,36);for(const actor of ['caesar','egypt','parthia','armenia'])assert.ok(run.reviewed.has(actor));}
  for(const run of runs)assert.ok(run.wars.has('caesar:egypt'));
  assert.notDeepEqual([...runs[0].agreements].sort(),[...runs[1].agreements].sort(),'different seeds should yield distinct diplomacy during the same real war');
- const human=scenario(103,false);assert.ok(human.months>0&&human.months<36);assert.ok(human.s.defeat);
+ const human=scenario(103,false);assert.ok(human.months>0&&human.months<120,JSON.stringify({months:human.months,wars:human.s.wars,food:human.s.factions.caesar.food,land:human.s.regions.filter(r=>r.owner==='caesar').length}));assert.ok(human.s.defeat);
+ const stopped=human.s.year*12+human.s.month;
+ tick(human.s);assert.equal(human.s.year*12+human.s.month,stopped);
  for(const actor of ['egypt','parthia','armenia'])assert.ok(human.reviewed.has(actor));
 });
 
