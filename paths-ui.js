@@ -1,4 +1,8 @@
+import {charter,fair} from './campaign-network.js';
+import {challenge,sponsor} from './campaign-rivals.js';
 import {rationQuote,debatePreview,reforms,action,initPaths,metrics,census,share,arts,units,programs,schools,milestones,basics,doctrines} from './paths.js';
+import {racePanel,spectatorBoard} from './campaign-race-ui.js';
+import {pledge} from './campaign-clock.js';
 import {TRADITIONS} from './religious-demographics.js';
 import {IDEAS,MATERIALS} from './inventions.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
@@ -70,7 +74,7 @@ export function atlasLayer(s,mode,zh,html){
 }
 export function openPaths(s,zh,api,foreign=null,win=null){
  const w=initPaths(s),id=s.player,n=w.nations[id],f=s.factions[id],x=s.inventions[id];
- if(!n||!s.regions.some(r=>r.owner===id))return;
+ if(!n)return;
  const t=str=>String(str).split('|')[zh?0:1]||String(str).split('|')[0];
  const text=a=>a?.[zh?1:0]||'',esc=api.esc;
  const name=k=>text(FACTIONS[k]?.short)||esc(k);
@@ -79,6 +83,21 @@ export function openPaths(s,zh,api,foreign=null,win=null){
   return src?`<img class="imm-face" alt="" src="${esc(src)}">`:'';
  };
  const local=s.regions.filter(r=>r.owner===id);
+ if(!local.length){
+  const report=spectatorBoard(s,zh,name);
+  if(!report)return;
+  const panel=document.createElement('dialog');
+  panel.className='imm';
+  panel.innerHTML=`<header><strong>${t('战役积分榜|Campaign standings')}</strong><button data-do="close">×</button></header>
+   ${report}<button data-do="close">${t('返回地图|Return to map')}</button>
+   <button data-do="new">${t('新战役|New campaign')}</button>`;
+  panel.onclick=e=>{
+   const action=e.target.closest('[data-do]')?.dataset.do;
+   if(action){panel.close();panel.remove();api.done(action)}
+  };
+  panel.oncancel=()=>panel.remove();
+  document.body.append(panel);panel.showModal();return;
+ }
  let place=local.find(r=>r.id===api.region)?.id||local[0]?.id,foreignId=foreign||Object.keys(w.nations).find(k=>k!==id&&s.regions.some(r=>r.owner===k)),destination=place;
  let tab=win?.path??(foreign?1:0),msg='',replay=null;
  const label=k=>id==='han'&&k==='temple'?t('宗庙|Ancestral temple'):id==='han'&&k==='seminary'?t('太学礼院|Ritual academy'):text([...MATERIALS,...IDEAS].find(i=>i.id===k)?.name)||esc(t(labels[k]||k));
@@ -151,7 +170,7 @@ export function openPaths(s,zh,api,foreign=null,win=null){
  <nav>${data.map((a,i)=>`<button data-do="tab" data-key="${i}" aria-pressed="${i===tab}" style="--tone:${palette[i]};--pct:${n.progress[i]}%"><i>${engraving(i)}</i><span>${t(titles[i])}<b>${n.progress[i]}%</b></span></button>`).join('')}</nav>
  <div class="imm-bar">${win?'':review}${sites} ${owner}　${Math.floor(f.treasury)} ¤　✦ ${x.faith} ${btn('tree','',t('科技与思想|Tech & civics'))}${n.project?label(n.project.key)+' · '+n.project.left:''}${r?.instituteJob?label(r.instituteJob.key)+' · '+r.instituteJob.left:''}</div>
  <div class="imm-msg" role="status">${esc(msg||t(['培养四类人才并委托创作。跨境传播会消耗抄本，记得增抄。|Train four professions and commission works. Foreign circulation uses copies. Replenish them in the gallery.','从祭仪场所开始，先知需 20 信仰，创教需 16。|Build a precinct, recruit a prophet for 20 faith, then found for 16.','点击原始首都定位，消灭守军并解除围城。|Locate a seat, defeat its garrison and lift the siege.','先研究基础科技，再推进六科。培养两位科学家和一位建筑师。|Study prerequisites, advance six disciplines and train two scientists and an architect.'][tab]))} ${x.research?label(x.research.id)+' · '+x.research.remaining:''} ${r?.construction?label(r.construction.id)+' · '+r.construction.remaining:''}</div>
- <main class="imm-layout"><div>${r&&r.loyalty<80?group(t('地方赈济|Grain relief'),region(place)+' · '+t('忠诚 |Loyalty ')+Math.floor(r.loyalty)+' · '+t('存粮 |Stock ')+Math.floor(f.food)+'<br>'+
+ <main class="imm-layout"><div>${racePanel(s,zh,name,region,btn,place)}${r&&r.loyalty<80?group(t('地方赈济|Grain relief'),region(place)+' · '+t('忠诚 |Loyalty ')+Math.floor(r.loyalty)+' · '+t('存粮 |Stock ')+Math.floor(f.food)+'<br>'+
  (s.armies.some(a=>a.siege?.region===place)?t('围城中无法送粮|Blocked by siege'):s.year*12+s.month-(r.lastAnnona??-Infinity)<3?t('本季已赈济|Supplied this quarter'):f.food<12?t('需要 12 粮|Requires 12 grain'):btn('annona','',t('发 12 粮 · 忠诚 +8 · 满意 +5|Send 12 grain · Loyalty +8 · Satisfaction +5')))):''}${body}
  <details><summary>${t('九项制度改革 · 15 ¤ · 3 月|Nine reforms · 15 ¤ · 3 mo')} ${n.law?label(n.law.key)+' · '+n.law.left:''}</summary>
  ${Object.entries(reforms).map(([k,v])=>`<article>${prep(v)} → ${n.laws?.includes(k)?'✓ '+label(k):btn('reformLaw',k,label(k))}</article>`).join('')}</details></div><div>${group(t('胜利条件|Conditions')+'　'+n.streak[tab]+'/'+info.duration+t(' 月| mo'),info.counts.map(([v,m],i)=>`<p>${t(goals[tab][i])}　<b>${tab===0&&i===4?(v/100).toFixed(1)+'% / >60%':v+'/'+m}</b><progress max="${m||1}" value="${v}"></progress></p>`).join(''))}
@@ -174,6 +193,12 @@ export function openPaths(s,zh,api,foreign=null,win=null){
   const b=e.target.closest('[data-do]');if(!b)return;
   const {do:k,key,to}=b.dataset;
   const val=q=>d.querySelector(q)?.value;
+  if(['rival','back','charter','fair'].includes(k)){
+   const ok=k==='fair'?fair(s,id,+key):k==='charter'?charter(s,id,key,to):k==='rival'?challenge(s,id,key):sponsor(s,id,key);
+   msg=ok?t('命令已执行|Order executed'):t('请检查资源、围城与期限|Check resources, sieges and deadlines');
+   refresh();return;
+  }
+  if(k==='pledge'){pledge(s,id,key);refresh();return}
   if(k==='tab'){tab=+key;msg='';draw();return}
   if(['tree','map','locate','close','new','archive'].includes(k)){close();api.done(k,key);return}
   if(k==='extreme'){if(!w.wins.length){w.extreme=!w.extreme;for(const a of Object.values(w.nations))a.streak[1]=0}refresh();return}
