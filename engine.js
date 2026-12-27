@@ -598,15 +598,7 @@ export function diplomacy(s, actor, target, action, options={}){
       if((actor===s.player&&enemy===target)||(target===s.player&&enemy===actor))continue;
       log(s,`Treaty obligations have brought your faction into war with ${FACTIONS[enemy].short[0]}.`,`条约义务使本方与${FACTIONS[enemy].short[1]}进入战争。`,{other:enemy});
     }
-    // Orders and trade can change the payroll after the court's first estimate.
-  if(s.front&&s.difficulty==='standard'&&front.civil(s,'caesar','senate')){
-   for(const id of ['caesar','senate']){
-    if(id===s.player&&!autoplayPlayer)continue;
-    const f=s.factions[id];
-    if(f.treasury<20||f.food<20)front.civilWork(s,id,forecastEconomy(s,id),true);
-   }
-  }
-  warLetters(s,warsBefore);
+    warLetters(s,warsBefore);
     return true;
   }
   if(action==='peace' && isWar(s,actor,target)){
@@ -2088,6 +2080,14 @@ export function tick(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   }
   advanceMarketDiplomacy(s,{autoplayPlayer});advanceMarketAI(s,{autoplayPlayer});observeDiplomacy(s);
   reconcileCityHinterlands(s);
+  // Orders and trade can change the payroll after the court's first estimate.
+  if(s.front&&s.difficulty==='standard'&&front.civil(s,'caesar','senate')){
+   for(const id of ['caesar','senate']){
+    if(id===s.player&&!autoplayPlayer)continue;
+    const f=s.factions[id];
+    if(f.treasury<20||f.food<20)front.civilWork(s,id,forecastEconomy(s,id),true);
+   }
+  }
   warLetters(s,warsBefore);
   advanceRomanDefeat(s);if(!s.defeat){
    advanceRomanVictory(s);
