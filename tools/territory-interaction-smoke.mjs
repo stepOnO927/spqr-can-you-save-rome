@@ -7,12 +7,24 @@ import {REGIONS} from '../data.js?v=world-main-merge-1';
 import {measureCoverage} from '../scripts/territory-coverage.mjs';
 
 const base='http://127.0.0.1:'+(process.env.SPQR_SMOKE_PORT||5173);
+const errors=[],observations=[];
+const sample=measureCoverage(REGIONS,historical,contextAreas).sampleLocations;
+// Separate campaigns must not inherit save slots, cached map workers or WebGL
+// resources. Preserve a single browser throughout each real view transition.
+try{
+ await runScenario('atlas');
+ await runScenario('council');
+ assert.deepEqual(errors,[]);
+ console.log('All '+REGIONS.length+' territory panels opened through map polygons, including a touch selection and Chinese guide.');
+}finally{
+ writeFileSync('theater-interaction.json',JSON.stringify({observations,errors},null,2));
+}
+
+async function runScenario(scenario){
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1600,height:1000},hasTouch:true});
-const errors=[],observations=[];
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
 page.on('console',msg=>{if(msg.type()==='warning'&&msg.text().startsWith('Map data error'))console.warn(msg.text().slice(0,180))});
-const sample=measureCoverage(REGIONS,historical,contextAreas).sampleLocations;
 // Expose the camera only to the test harness. Click the visible canvas, never
 // call a game handler or synthesize a map event.
 await page.route('**/map-lab/lab.js*',async route=>{
@@ -83,6 +95,47 @@ async function verify(id,expected,guide=false,touch=false){
  }
 }
 try{
+ const italy=historical.features.find(f=>f.properties.regions.includes('italiaN'));
+ assert.ok(italy);
+ const dialog=page.locator('dialog.lv-dialog');
+ const snapshot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const town=s=>s.regions.find(r=>r.id==='italiaN').localEntities.find(t=>t.id==='ariminum');
+ const verifyMonth=(a,b)=>{
+  assert.equal(b.year*12+b.month,a.year*12+a.month+1);
+  const delta=['treasury','food','manpower'].map(key=>Math.round(b.factions[b.player][key]-a.factions[a.player][key]));
+  assert.deepEqual(b.living.change,delta);
+ };
+ if(scenario==='council'){
+  // In this second position a peace treaty already granted the district,
+  // but neither of its two town councils has consented yet.
+  await handoff('caesar','peace');
+  await hit(italy.properties.id);
+  if(italy.properties.regions.length>1)await page.locator('[data-theater-choice="italiaN"]').click();
+  await page.locator('#atlas-production').click();
+  const panel=dialog.locator('[data-town-accord="ariminum"]');
+  assert.match(await panel.innerText(),/council votes in two months/i);
+  await page.locator('dialog.lv-dialog [data-lv="accord:ariminum"]').click();
+  assert.match(await panel.innerText(),/Council vote in 2 months/);
+  assert.ok(await dialog.locator('[data-lv="accord:iguvium"]').isDisabled());
+  await dialog.locator('[data-lv=close]').click();
+  await page.locator('#save').click();
+  const sentAccord=await snapshot();
+  assert.equal(town(sentAccord).municipalAccord.phase,'council');
+  assert.equal(town(sentAccord).legalSovereign,'senate');
+  await page.locator('#return-campaign').click();
+  await page.locator('.lv-card [data-lv=field]').click();
+  await dialog.locator('[data-district]').selectOption('italiaN');
+  assert.match(await panel.innerText(),/Council vote in 2 months/);
+  await dialog.locator('[data-lv=close]').click();
+  await page.locator('#step').click();
+  await page.locator('#new').click();
+  await page.locator('[data-slot=save]').click();
+  const firstAccord=await snapshot();verifyMonth(sentAccord,firstAccord);
+  assert.equal(town(firstAccord).municipalAccord.sent,town(sentAccord).municipalAccord.sent);
+  assert.equal(town(firstAccord).legalSovereign,'senate');
+  console.log('District title stayed separate from the town. Paid council ballot and the other council’s hold survived the atlas handoff.');
+  return;
+ }
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('.setup-advanced summary').click();
  await page.locator('#scenario-choice').selectOption('eurasia');
@@ -207,15 +260,12 @@ try{
  await page.waitForFunction(()=>document.querySelector('[data-region-facts="hanGuanzhong"]')?.textContent.includes('虚线'));
  await page.screenshot({path:'theater-mobile.png'});
  await page.locator('#atlas-production').tap();
- const dialog=page.locator('dialog.lv-dialog');
  assert.equal(await dialog.locator('[data-district]').inputValue(),'hanGuanzhong');
  assert.match(await dialog.innerText(),/工人上限/);
  assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+2));
  await dialog.locator('[data-lv=close]').tap();
  await page.setViewportSize({width:1600,height:1000});
  await handoff('caesar',true);
- const italy=historical.features.find(f=>f.properties.regions.includes('italiaN'));
- assert.ok(italy);
  await hit(italy.properties.id);
  if(italy.properties.regions.length>1)await page.locator('[data-theater-choice="italiaN"]').click();
  await page.locator('#atlas-production').click();
@@ -228,15 +278,9 @@ try{
  assert.ok(await dialog.locator('[data-lv="build:0"]').isDisabled());
  await dialog.locator('[data-lv=close]').click();
  await page.locator('#save').click();
- const snapshot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
- const before=await snapshot(),town=s=>s.regions.find(r=>r.id==='italiaN').localEntities.find(t=>t.id==='ariminum');
+ const before=await snapshot();
  assert.equal(town(before).relief.status,'pending');
  assert.equal(before.living.jobs[0].id,'italiaN');
- const verifyMonth=(a,b)=>{
-  assert.equal(b.year*12+b.month,a.year*12+a.month+1);
-  const delta=['treasury','food','manpower'].map(key=>Math.round(b.factions[b.player][key]-a.factions[a.player][key]));
-  assert.deepEqual(b.living.change,delta);
- };
  await page.locator('#advance').click();
  await page.locator('#save').click();
  const inAtlas=await snapshot();
@@ -264,40 +308,10 @@ try{
  assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Truce/);
  await page.screenshot({path:'theater-relief.png'});
  console.log('District economy passed. Han touch, Italian map relief, crew dispatch, one monthly ledger in each view and saved municipal truce.');
- // In this second position a peace treaty already granted the district,
- // but neither of its two town councils has consented yet.
- await handoff('caesar','peace');
- await hit(italy.properties.id);
- if(italy.properties.regions.length>1)await page.locator('[data-theater-choice="italiaN"]').click();
- await page.locator('#atlas-production').click();
- const panel=dialog.locator('[data-town-accord="ariminum"]');
- assert.match(await panel.innerText(),/council votes in two months/i);
- await page.locator('dialog.lv-dialog [data-lv="accord:ariminum"]').click();
- assert.match(await panel.innerText(),/Council vote in 2 months/);
- assert.ok(await dialog.locator('[data-lv="accord:iguvium"]').isDisabled());
- await dialog.locator('[data-lv=close]').click();
- await page.locator('#save').click();
- const sentAccord=await snapshot();
- assert.equal(town(sentAccord).municipalAccord.phase,'council');
- assert.equal(town(sentAccord).legalSovereign,'senate');
- await page.locator('#return-campaign').click();
- await page.locator('.lv-card [data-lv=field]').click();
- await dialog.locator('[data-district]').selectOption('italiaN');
- assert.match(await panel.innerText(),/Council vote in 2 months/);
- await dialog.locator('[data-lv=close]').click();
- await page.locator('#step').click();
- await page.locator('#new').click();
- await page.locator('[data-slot=save]').click();
- const firstAccord=await snapshot();verifyMonth(sentAccord,firstAccord);
- assert.equal(town(firstAccord).municipalAccord.sent,town(sentAccord).municipalAccord.sent);
- assert.equal(town(firstAccord).legalSovereign,'senate');
- console.log('District title stayed separate from the town. Paid council ballot and the other council’s hold survived the atlas handoff.');
- assert.deepEqual(errors,[]);
- console.log('All '+REGIONS.length+' territory panels opened through map polygons, including a touch selection and Chinese guide.');
 }catch(error){
  await page.screenshot({path:'theater-failure.png'}).catch(()=>{});
  throw error;
 }finally{
- writeFileSync('theater-interaction.json',JSON.stringify({observations,errors},null,2));
  await browser.close();
+}
 }
