@@ -8,7 +8,7 @@ page.on('pageerror',error=>errors.push(error.message));
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
- await page.evaluate(async()=>{
+ const openingTreasury=await page.evaluate(async()=>{
   const [{newGame},{initializeCursus},{advanceMail}]=await Promise.all([import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1')]);
   const state=newGame('caesar');state.wars=[];state.month=6;initializeCursus(state);
   state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
@@ -16,14 +16,24 @@ try{
   const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
   state.year=Math.floor((invitation.arrival-1)/12);state.month=invitation.arrival-state.year*12;advanceMail(state);
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+  return state.factions.caesar.treasury;
  });
  await page.reload();await page.locator('#mail-open').click();
  await page.locator('[data-mail-select]').filter({hasText:'公民典礼邀请'}).click();
  assert.match(await page.locator('.mail-letter').innerText(),/克娄巴特拉.*凯撒.*活动/);
  assert.match(await page.locator('.mail-letter').innerText(),/宾客：主人、.+与贵方统治者/);
  assert.match(await page.locator('.mail-letter').innerText(),/预计安排.*亚历山大/);
+ const dispatch=page.locator('[data-depart-reply="representative"]');
+ assert.equal(await dispatch.isDisabled(),true);
  await page.locator('#mail-representative').selectOption('lepidus');
- await page.locator('[data-mail-reply="representative"]').click();
+ assert.equal(await page.locator('[data-mail-reply="representative"]').isEnabled(),true);
+ const fare=await page.locator('#mail-delegate-fare').innerText();
+ const [,months,cost]=fare.match(/旅程 (\d+) 个月 · 旅费 (\d+) 金/);
+ await page.locator('#mail-representative').selectOption('');
+ assert.equal(await dispatch.isDisabled(),true);
+ await page.locator('#mail-representative').selectOption('lepidus');
+ await dispatch.click();
+ assert.ok((await page.locator('.mail-letter').innerText()).includes('已付 '+cost+' 金'));
  assert.match(await page.locator('.mail-letter').innerText(),/约定安排.*亚历山大/);
  assert.match(await page.locator('.mail-letter').innerText(),/雷必达将作为我的具名代表出席/);
  await page.locator('#mail-close').click();await page.locator('#open-atlas').click();
@@ -32,20 +42,25 @@ try{
  assert.match(await calendar.innerText(),/聚会日程与记录.*公民典礼邀请.*典礼与外交交谈/s);
  assert.match(await calendar.innerText(),/其他具名宾客：.+/);
  assert.equal(await calendar.locator('.social-gathering').count(),1);
+ await page.locator('#save').click();
+ const paid=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(paid.factions.caesar.treasury,openingTreasury-Number(cost));
+ assert.equal(paid.world.characters.lepidus.travel.purpose,'diplomatic');
+ assert.equal(paid.world.characters.lepidus.travel.destination,'egypt');
+ assert.equal(paid.world.characters.lepidus.travel.legs.reduce((sum,l)=>sum+l.months,0),Number(months));
  const metGuest=await page.evaluate(async()=>{
-  const [{newGame},{initializeCursus},{advanceMail,replyToLetter},{startPersonTravel,advancePersonalDiplomacy}]=await Promise.all([
-   import('/engine.js?v=world-main-merge-1'),import('/cursus-honorum.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1')]);
-  const state=newGame('caesar');state.wars=[];state.month=6;initializeCursus(state);
-  state.world.cursus.contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
-  advanceMail(state);const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
-  state.year=Math.floor((invitation.arrival-1)/12);state.month=invitation.arrival-state.year*12;advanceMail(state);
-  if(!replyToLetter(state,invitation.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('delegate reply failed');
-  const trip=startPersonTravel(state,'lepidus','egypt',{purpose:'diplomatic'});if(!trip.ok)throw Error('delegate travel failed');
-  for(let i=0;i<trip.months;i++)advancePersonalDiplomacy(state);
+  const [{upgradeSave},{advanceMail},{advancePersonalDiplomacy},{organizationContactBias}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/epistulae.js?v=world-main-merge-1'),import('/personal-diplomacy.js?v=world-main-merge-1'),import('/organization-social-influence.js')]);
+  const state=upgradeSave(JSON.parse(localStorage.getItem('spqr-save-1')));
+  const invitation=state.mail.messages.find(m=>m.context?.foreign===true);
   const reply=state.mail.messages.find(m=>m.context?.replyTo===invitation.id);reply.courierRisk=0;
-  state.year=Math.floor((reply.arrival-1)/12);state.month=reply.arrival-state.year*12;advanceMail(state);
+  for(let index=invitation.arrival+1;index<=invitation.context.date;index++){
+   state.year=Math.floor((index-1)/12);state.month=index-state.year*12;
+   advancePersonalDiplomacy(state);
+   if(index===reply.arrival||index===invitation.context.date)advanceMail(state);
+  }
   if(reply.delivery!=='received')throw Error('host did not receive the promise');
-  state.year=Math.floor((invitation.context.date-1)/12);state.month=invitation.context.date-state.year*12;advanceMail(state);
+  if(organizationContactBias(state,'egypt','caesar')!==2||organizationContactBias(state,'numidia','caesar')!==0)throw Error('host testimony was missing or shared with a third court');
   const event=state.mail.events.find(e=>e.id==='invitation:'+invitation.id);
   if(event.status!=='held'||!event.attendedCourtGuests?.length)throw Error('court guests did not meet');
   if(state.world.legend.evidence.filter(e=>e.reference===`gathering:${event.id}:promise`&&e.characterId==='lepidus').length!==1)throw Error('witnessed promise was not recorded');

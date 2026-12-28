@@ -122,7 +122,22 @@ export function requestPersonalMeeting(s,id,target,targetFaction){
  const reportedName=reportedPersonName(s,s.player,court,target)?.name,personName=s.world.dynasties?.catalog?.[id]?.name||CHARACTER_CATALOG[id]?.name;
  s.factions[s.player].treasury-=3;s.meetings.unshift({actor:s.player,person:id,target,targetFaction:court,reportedName,...(Array.isArray(personName)&&personName.length===2?{personName:[...personName]}:{}),location:c.location,status:'pending',remaining:2,year:s.year,month:s.month});return {ok:true};
 }
+// A forced stop is not a voluntary no-show, even if the road reopens
+// or the traveler recovers before the appointment. An ordered halt is different.
+function noteForcedStop(s,c){
+ const trip=c.travel;
+ if(trip?.purpose!=='diplomatic')return;
+ const now=s.year*12+s.month;
+ const matches=e=>e.status==='scheduled'&&e.venue===trip.destination&&e.date>=now;
+ for(const e of s.mail?.events||[]){
+  if(matches(e)&&e.participantId===c.id&&e.hostFaction&&e.hostFaction!==s.player)e.journeyInterrupted=true;
+ }
+ for(const e of s.world.aiSocialGatherings||[]){
+  if(matches(e)&&e.travelCost>0&&e.guestId===c.id&&e.actor===c.faction)e.journeyInterrupted=true;
+ }
+}
 function interruptJourney(s,c){
+ noteForcedStop(s,c);
  delete c.travel;
  if(c.faction!==s.player)return;
  const name=CHARACTER_CATALOG[c.id]?.name||['A person','一位人物'];
@@ -152,7 +167,7 @@ export function advancePersonalDiplomacy(s){
   if(!r){delete c.travel;continue}
   if(--t.remaining>0)continue;
   if(!nonMilitaryAccessStatus(s,c.faction,next.to,r.owner,t.purpose==='scholarly'?'civilian':t.purpose||'civilian').allowed){
-   observeBorderControl(s,c.faction,next.to);delete c.travel;
+   noteForcedStop(s,c);observeBorderControl(s,c.faction,next.to);delete c.travel;
    if(c.faction===s.player)log(s,'A personal journey stopped on arrival: entry is no longer permitted.','人物抵达途中核实了战区控制与边境政策；因无法安全进入而中止行程。');
    continue;
   }

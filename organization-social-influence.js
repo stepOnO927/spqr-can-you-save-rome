@@ -4,11 +4,48 @@
 // state relations or a court's strategic interest in the proposal.
 const bounded = value => Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
 
+// The court receiving a player proposal can remember a visit it hosted.
+// Do not borrow the player's private contact scores, invitations still in
+// transit, the opinion of another guest, or a predecessor's experience.
+function hostedVisitBias(state, recipient) {
+  const now = state.year * 12 + state.month;
+  let latest = -Infinity, bias = 0;
+  for (const event of state.mail?.events || []) {
+    if (event.hostFaction !== recipient || event.id !== 'invitation:' + event.letterId ||
+        !Number.isInteger(event.date) || event.date > now || now - event.date >= 12 || event.date < latest) continue;
+    const host = state.world.characters?.[event.hostId], guest = state.world.characters?.[event.participantId];
+    if (!host?.alive || host.missing || host.faction !== recipient ||
+        !guest?.alive || guest.missing || guest.faction !== state.player) continue;
+    const invitation = state.mail.messages.find(m => m.id === event.letterId && m.delivery === 'received' &&
+      m.senderFaction === recipient && m.senderId === host.id && m.recipient === state.player &&
+      m.context?.foreign === true && m.context.date === event.date && m.context.region === event.venue);
+    if (!invitation) continue;
+    const answer = invitation.responses?.[0];
+    if (!['accept','private_meeting','representative'].includes(answer?.choice) ||
+        (answer.choice === 'representative' ? answer.representativeId : invitation.context.leader) !== guest.id) continue;
+    const key = [host.id, guest.id].sort().join(':');
+    const bond = state.world.personalRelations?.[key];
+    const attended = event.status === 'held' && bond?.meetings > 0 && state.meetings?.some(m =>
+      m.source === 'gathering' && m.sourceEvent === event.id && m.actor === state.player &&
+      m.person === guest.id && m.targetFaction === recipient && m.target === host.id &&
+      m.status === 'met' && m.location === event.venue && m.resolvedYear * 12 + m.resolvedMonth === event.date);
+    const abandoned = event.status === 'missed' && event.noShow === 'guest' && !event.journeyInterrupted &&
+      bounded(bond?.grievancesBy?.[host.id]) > 0 && state.mail.messages.some(m =>
+        m.context?.replyTo === invitation.id && m.senderFaction === state.player && m.recipient === recipient &&
+        m.delivery === 'received' && Number.isInteger(m.arrival) && m.arrival <= event.date);
+    if (!attended && !abandoned) continue;
+    if (event.date > latest || abandoned) bias = abandoned ? -2 : 2;
+    latest = event.date;
+  }
+  return bias;
+}
+
 // Without an open channel, use only the most recent firsthand occasion.
 // A meeting belongs to both parties. An abandoned promise belongs to its
 // host alone. Neither reaches a third court or stacks across invitations.
 function recentVisitBias(state, recipient, sender) {
-  if (recipient === state.player || sender === state.player) return 0;
+  if (recipient === state.player) return 0;
+  if (sender === state.player) return hostedVisitBias(state, recipient);
   const now = state.year * 12 + state.month;
   let latest = -Infinity, bias = 0;
   for (const event of state.world?.aiSocialGatherings || []) {

@@ -32,7 +32,7 @@ import {recordBrokenVisit,reconcileVisit} from './social-obligations.js';
 import {officeCandidates,officeOf,appointOffice,localGovernor} from './office-system.js?v=world-main-merge-1';
 import {dynasticSocialOccasion,weddingStillValid,funeralStillValid,militaryCeremonyAvailable,gatheringActivityResult,festivalInvitation,holdFestival} from './dynastic-social-occasions.js';
 import {banquetInvitation,composeLetter,composeReply} from './living-letters.js?v=living-letters-1';
-import {previewPersonTravel,startPersonTravel} from './personal-diplomacy.js?v=world-main-merge-1';
+import {previewPersonTravel,startPersonTravel,personTravelChoices} from './personal-diplomacy.js?v=world-main-merge-1';
 
 const monthIndex = (year, month) => year * 12 + month;
 const pair = (a, b) => [a, b].sort().join(':');
@@ -94,6 +94,23 @@ export function courierMonths(s, source, destination, urgent = false) {
   return urgent ? 2 : 4;
 }
 
+// A promise and a paid departure are separate decisions. Only quote roads
+// known to the traveler. Actual control is checked again at each crossing.
+function invitationJourney(s,m,person,available){
+  if(!presentAtGathering(s,person,person.location))return {reason:'unavailable'};
+  if(person.location===m.context.region)return {reason:'present'};
+  if(atWar(s,s.player,m.senderFaction))return {reason:'war'};
+  const routes=personTravelChoices(s,person.id,m.context.region,'diplomatic');
+  if(!routes.length)return {reason:'unavailable'};
+  const timely=routes.filter(route=>route.months<=available);
+  if(!timely.length)return {reason:'late'};
+  const route=timely.find(row=>row.affordable);
+  if(!route)return {reason:'treasury',cost:timely.at(-1).cost};
+  // Bind the click to this traveler, origin, letter, deadline and exact route.
+  const ticket=JSON.stringify([m.id,m.context.date,person.id,person.location,route]);
+  return {cost:route.cost,months:route.months,unconfirmed:route.unconfirmed.length,ticket,route};
+}
+
 // Only the player's own known, stationary people are offered as delegates.
 // Recompute at confirmation so a stale selection cannot silently switch people.
 export function gatheringPlan(s,m){
@@ -119,7 +136,9 @@ export function gatheringPlan(s,m){
   const canAttend=!interactive||(travel.ok&&travel.months<=available&&(!council||presentAtGathering(s,guest,guest.location)));
   if(interactive&&(available<0||(!canAttend&&!candidates.length)))return null;
   const delegateTrips=council?Object.fromEntries(candidates.map(id=>{const {cost,months}=travelFor(s.world.characters[id]);return [id,{cost,months}]})):null;
-  return {date,venue,candidates,canAttend,...(council?{delegateTrips}:{}),travel:interactive&&canAttend?{months:travel.months,cost:travel.cost}:null};
+  const departures=foreign&&!council?Object.fromEntries([guest.id,...candidates].map(id=>
+    [id,invitationJourney(s,m,s.world.characters[id],available)])):null;
+  return {date,venue,candidates,canAttend,...(departures?{departures}:{}),...(council?{delegateTrips}:{}),travel:interactive&&canAttend?{months:travel.months,cost:travel.cost}:null};
 }
 
 export function sendLetter(s, spec) {
@@ -566,6 +585,14 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       if(!participant)return {ok:false,reason:'representative'};
       const date=plan.date;
       if((s.mail.events||[]).some(e=>e.status==='scheduled'&&e.date===date&&e.participantId===participant.id))return {ok:false,reason:'commitment'};
+      let departure;
+      if(details.departureTicket!==undefined){
+        const offer=plan.departures?.[participant.id];
+        if(!offer?.ticket||offer.ticket!==details.departureTicket)return {ok:false,reason:'travel'};
+        const trip=startPersonTravel(s,participant.id,plan.venue,{purpose:'diplomatic',maxFare:offer.cost,expected:offer.route});
+        if(!trip.ok)return {ok:false,reason:'travel'};
+        departure={cost:trip.cost,months:trip.months,year:s.year,month:s.month};
+      }
       if(isCouncilInvite(m)&&participant.location!==plan.venue){
         const trip=startPersonTravel(s,participant.id,plan.venue,{purpose:'diplomatic'});
         if(!trip.ok)return {ok:false,reason:'travel'};
@@ -578,7 +605,7 @@ export function replyToLetter(s, id, choice, actions, details={}) {
       selectedRepresentative=choice==='representative'?{id:participant.id,name:[...CHARACTER_CATALOG[participant.id].name]}:null;
       if(foreign||!m.context.venueId){
       s.mail.events.push({id:'invitation:'+m.id,letterId:m.id,hostId:isCouncilInvite(m)?m.context.rulerId:m.senderId,guestId:m.context.leader,
-        ...(isCouncilInvite(m)?{visitingFaction:s.player}:{}),
+        ...(isCouncilInvite(m)?{visitingFaction:s.player}:{}),...(departure?{departure}:{}),
         participantId:participant.id,hostFaction:m.senderFaction,representative:choice === 'representative',representativeName:selectedRepresentative?.name||null,privateMeeting:choice==='private_meeting',date,status:'scheduled',venue:plan.venue,
         gatheringKind:foreign?m.context.gatheringKind||null:null,appointeeId:foreign&&m.context.gatheringKind==='official_appointment'?m.context.appointeeId||null:null,
         ...(foreign&&m.context.gatheringKind==='religious_festival'&&choice!=='private_meeting'?{festival:{...m.context.festival}}:{}),
@@ -1046,7 +1073,7 @@ function foreignGatheringInvitation(s){
       (occasion.kind==='wedding'?Number(occasion.coupleIds.includes(b.id))-Number(occasion.coupleIds.includes(a.id)):0)||a.id.localeCompare(b.id)).slice(0,3);
   const namedGuests=courtGuests.map(row=>row.name[0]).join(', '),namedGuestsZh=courtGuests.map(row=>row.name[1]).join('、');
   const result=sendLetter(s,{senderId:host.id,senderFaction:contact.target,recipient:s.player,category:'invitations',priority:'routine',source:host.location,destination:guest.location,
-    subject:occasion.subject,body:[`${hostName[0]} invites ${guestName[0]} to ${venue.name[0]} on ${campaignDate(eventMonth,eventYear,'en')}. Guests: the host${namedGuests?`, ${namedGuests}`:''} and your ruler, or one named delegate. Activity: ${occasion.activity[0]}. Travel must be arranged separately.`,`${hostName[1]}邀请${guestName[1]}于${campaignDate(eventMonth,eventYear,'zh')}到${venue.name[1]}。宾客：主人${namedGuestsZh?`、${namedGuestsZh}`:''}与贵方统治者，或一名具名代表。活动：${occasion.activity[1]}。行程须另行安排。`],
+    subject:occasion.subject,body:[`${hostName[0]} invites ${guestName[0]} to ${venue.name[0]} on ${campaignDate(eventMonth,eventYear,'en')}. Guests: the host${namedGuests?`, ${namedGuests}`:''} and your ruler, or one named delegate. Activity: ${occasion.activity[0]}. You may arrange travel with your reply or separately.`,`${hostName[1]}邀请${guestName[1]}于${campaignDate(eventMonth,eventYear,'zh')}到${venue.name[1]}。宾客：主人${namedGuestsZh?`、${namedGuestsZh}`:''}与贵方统治者，或一名具名代表。活动：${occasion.activity[1]}。可在回信时安排出发，也可另行安排。`],
     options:['accept','representative','private_meeting','decline','ignore'],expires:arrival+3,context:{kind:'banquet',foreign:true,leader:guest.id,region:venue.id,date,gatheringKind:occasion.kind,appointeeId:occasion.kind==='official_appointment'?appointeeId:null,
       ...(occasion.festival?{festival:occasion.festival}:{}),
       coupleIds:occasion.coupleIds?[...occasion.coupleIds]:null,honoreeId:occasion.honoreeId||null,honoreeName:occasion.honoreeName?[...occasion.honoreeName]:null,activity:occasion.activity,courtGuests}});
@@ -1264,7 +1291,7 @@ export function advanceMail(s, actions = {}) {
     event.status=hostPresent&&guestPresent&&host.id!==participant.id&&(!foreign||!atWar(s,s.player,hostFaction))?'held':'missed';
     // The host can remember an unmet promise only after the acceptance reached
     // that court. A lost reply, absent host, or intervening war is not a snub.
-    const healthyAbsent=foreign&&event.status==='missed'&&hostPresent&&!guestPresent&&participant?.alive&&!participant.missing&&
+    const healthyAbsent=foreign&&!event.journeyInterrupted&&event.status==='missed'&&hostPresent&&!guestPresent&&participant?.alive&&!participant.missing&&
       participant.faction===s.player&&!participant.travel&&participant.location!==event.venue&&
       !['seriously_ill','dying','deceased','incapacitated'].includes(participant.health)&&
       !officeOf(s,s.player,participant.id)&&

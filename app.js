@@ -704,14 +704,25 @@ function bind(){
   document.querySelector('#mail-sender')?.addEventListener('change',e=>{mailSender=e.target.value;selectedMail=null;render()});
   document.querySelector('#mail-read-all')?.addEventListener('click',()=>{markAllRead(state);render()});
   document.querySelectorAll('[data-mail-archive]').forEach(el=>el.onclick=()=>{archiveLetter(state,el.dataset.mailArchive);selectedMail=null;render()});
-  document.querySelector('#mail-representative')?.addEventListener('change',e=>{const button=document.querySelector('[data-mail-reply=representative]');if(button)button.disabled=!e.target.value});
-  document.querySelectorAll('[data-mail-reply]').forEach(el=>el.onclick=()=>{
-   const choice=el.dataset.mailReply;
+  document.querySelector('#mail-representative')?.addEventListener('change',e=>{
+   const button=document.querySelector('[data-mail-reply=representative]');
+   if(button)button.disabled=!e.target.value;
+   const dispatch=document.querySelector('[data-depart-reply=representative]');
+   if(dispatch){
+    const selected=e.target.selectedOptions[0]?.dataset;
+    document.querySelector('#mail-delegate-fare').textContent=selected?.journey||'';
+    dispatch.dataset.ticket=selected?.ticket||'';
+    dispatch.disabled=!dispatch.dataset.ticket;
+   }
+  });
+  document.querySelectorAll('[data-mail-reply],[data-depart-reply]').forEach(el=>el.onclick=()=>{
+   const choice=el.dataset.mailReply||el.dataset.departReply;
    if(['join_war','border_escalate','send_war_aid','send_coalition_aid','accept_coalition','accept_commercial_league','accept_commercial_admission','accept_cultural_league','accept_cultural_admission','accept_admission','accept_agreement','disclose_leaders'].includes(choice)&&!el.dataset.confirmed){
     el.dataset.confirmed='true';
     el.textContent=choice==='border_escalate'?(lang==='zh'?'确认因边境事件宣战':'Confirm declaring war over the incident'):choice==='disclose_leaders'?(lang==='zh'?'确认寄出名义领袖名单':'Confirm sending nominal leaders'):choice==='accept_agreement'?(lang==='zh'?'确认答复；收到确认后才生效':'Confirm reply; effective only after confirmation'):choice==='send_war_aid'?(lang==='zh'?'确认派出12国库与8粮食':'Confirm sending 12 treasury and 8 food'):choice==='send_coalition_aid'?(lang==='zh'?'确认派出8国库与6粮食':'Confirm sending 8 treasury and 6 food'):['accept_commercial_league','accept_commercial_admission','accept_cultural_league','accept_cultural_admission'].includes(choice)?(lang==='zh'?'确认接受；成立时支付3国库':'Confirm; 3 treasury on formation'):['accept_coalition','accept_admission'].includes(choice)?(lang==='zh'?'确认接受邀请；获确认时支付5国库':'Confirm invitation; 5 treasury if confirmed'):(lang==='zh'?'确认加入战争':'Confirm joining the war');return;
    }
-   const result=replyToLetter(state,el.dataset.mailId,choice,{proposeAgreement,sendInquiry,answerPeaceOffer,answerRestitution,answerOfficialInquiry,answerStrategicOffer,answerBorderIncident,answerCoalitionInvitation,answerCommercialLeagueOffer,answerCoalitionAdmission,answerAgreementProposal,answerAgentRelease,recruit,startVillageProject,appointLocalAdministrator,setTax,financeDecision,commanderDecision},{representativeId:document.querySelector('#mail-representative')?.value});
+   const result=replyToLetter(state,el.dataset.mailId,choice,{proposeAgreement,sendInquiry,answerPeaceOffer,answerRestitution,answerOfficialInquiry,answerStrategicOffer,answerBorderIncident,answerCoalitionInvitation,answerCommercialLeagueOffer,answerCoalitionAdmission,answerAgreementProposal,answerAgentRelease,recruit,startVillageProject,appointLocalAdministrator,setTax,financeDecision,commanderDecision},{representativeId:document.querySelector('#mail-representative')?.value,departureTicket:el.dataset.departReply?el.dataset.ticket??'':undefined});
+   if(!result.ok&&el.dataset.departReply){render();flash(lang==='zh'?'无法按原计划出发，未回信或扣费。请重新核对人选、通行权和旅费。':'Could not start this journey. No reply sent or fare charged. Check the traveler, access and fare.');return}
    if(!result.ok){flash(result.reason==='coalition_conflict'?(lang==='zh'?'无法接受联盟：本方与拟议成员的战争，或对威胁国的同盟、互不侵犯或中立承诺冲突。请先处理本方义务。':'Cannot accept: our war with a proposed member or our alliance, non-aggression or neutrality obligation conflicts with this coalition.'):result.reason==='neutrality_offer'?(lang==='zh'?'无法作出中立承诺：本方已与其中一方交战，或已有冲突的军事义务。请先处理战争或原有条约。':'Cannot promise neutrality: we are already fighting a named party or have conflicting military obligations. Review our wars and treaties first.'):result.reason==='neutrality'?(lang==='zh'?'中立承诺阻止这项直接参战或军援。可在政府界面查看并明确终止承诺后重试。':'A neutrality commitment prevents this direct intervention or military aid. Review and explicitly end it in Government before retrying.'):result.reason==='representative'?(lang==='zh'?'代表已不符合条件，请重新选择。':'The representative is no longer available; choose again.'):result.reason==='location'?(lang==='zh'?'地点未知或人物正在途中，暂不能安排会面。':'A participant has no known stationary location; the meeting cannot be scheduled.'):(lang==='zh'?'当前条件不足，无法寄出该答复。':'The reply cannot be sent under current conditions.'),result.reason==='coalition_conflict');return}
    if(receivedMail(state).find(m=>m.id===el.dataset.mailId)?.responses.length)recordExperience(state,'reply',choice);
    if(result.open==='military'||result.open==='government'){mailOpen=false;tab=result.open;panelOpen=true}else if(result.open){mailOpen=false;selectedRegion=result.open;tab='map';panelOpen=true}render();

@@ -603,6 +603,21 @@ test('host absence, war, blocked passage, illness and unfinished travel cannot b
  }
 });
 
+test('an AI visitor forced to stop and then recovered before the event is not a voluntary absentee',()=>{
+ const {s,event}=acceptedInvitation(),visitor=s.world.characters[event.guestId];
+ visitor.health='seriously_ill';
+ advancePersonalDiplomacy(s);
+ assert.equal(event.journeyInterrupted,true);
+ visitor.health='healthy';
+ const copy=upgradeSave(JSON.parse(JSON.stringify(s)));
+ while(date(copy)<event.date)next(copy);
+ const result=copy.world.aiSocialGatherings.find(e=>e.id===event.id);
+ assert.equal(result.status,'missed');
+ assert.equal(result.noShow,undefined);
+ assert.equal(personalGrievance(copy,event.hostId,event.guestId),0);
+ assert.equal(organizationContactBias(copy,event.target,event.actor),0);
+});
+
 test('a stale report can cost a courier but the host cannot invite a guest into lost territory',()=>{
  const s=newGame('caesar');s.wars=[];s.year=-48;s.month=8;s.factions.senate.treasury=300;
  const numidia=s.knowledge.senate.numidia;

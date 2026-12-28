@@ -12,6 +12,9 @@ import {politicalMemoryAdjustment,personalMemoryAdjustment} from '../political-m
 import {checkAgreement} from '../agreements.js';
 import {advanceLegend,earnedEpithets,legendDossier,legendName} from '../legend.js';
 import {createFictionalPerson} from '../dynasties.js';
+import {mailboxHtml} from '../mail-ui.js';
+import {organizationContactBias} from '../organization-social-influence.js';
+import {advanceCommercialLeagueOffers} from '../commercial-leagues.js';
 import {personalGrievance} from '../social-obligations.js';
 import {initializeOffices} from '../office-system.js';
 
@@ -50,6 +53,134 @@ function visit(){
  assert.equal(s.mail.events.find(e=>e.letterId===letter.id).status,'held');
  return upgradeSave(JSON.parse(JSON.stringify(s)));
 }
+
+function bookVisit(){
+ const {state,letter}=invited();
+ const offer=gatheringPlan(state,letter).departures.lepidus;
+ const before=state.factions.caesar.treasury;
+ assert.ok(offer.ticket);
+ assert.ok(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus',departureTicket:offer.ticket}).ok);
+ assert.equal(state.factions.caesar.treasury,before-offer.cost);
+ const reply=state.mail.messages.find(m=>m.context?.replyTo===letter.id);
+ reply.courierRisk=0;
+ return {state,letter,offer,reply};
+}
+
+test('a quoted dispatch pays once, travels across a save, and puts the actual delegate at the meeting',()=>{
+ let {state,letter,offer,reply}=bookVisit();
+ const event=state.mail.events.find(e=>e.letterId===letter.id);
+ assert.equal(event.departure.cost,offer.cost);
+ assert.equal(state.world.characters.lepidus.travel.purpose,'diplomatic');
+ assert.equal(state.world.characters.lepidus.location,'cisalpine');
+ assert.equal(organizationContactBias(state,'egypt','caesar'),0);
+ const cash=state.factions.caesar.treasury;
+ assert.equal(replyToLetter(state,letter.id,'representative',{},{representativeId:'lepidus',departureTicket:offer.ticket}).ok,false);
+ assert.equal(state.factions.caesar.treasury,cash);
+ assert.match(mailboxHtml(state,{selected:letter.id,lang:'zh'}),/已付 \d+ 金/);
+ for(let i=1;i<=offer.months;i++){
+  at(state,letter.arrival+i);advancePersonalDiplomacy(state);
+  if(i===1)state=upgradeSave(JSON.parse(JSON.stringify(state)));
+  if(letter.arrival+i===reply.arrival)advanceMail(state);
+ }
+ assert.equal(state.world.characters.lepidus.location,'egypt');
+ at(state,event.date);advanceMail(state);
+ assert.equal(state.mail.events.find(e=>e.id===event.id).status,'held');
+ assert.equal(state.factions.caesar.treasury,cash);
+ assert.equal(organizationContactBias(state,'egypt','caesar'),2);
+});
+
+test('the invitation dispatch never substitutes another person or an unquoted road, fare or date',()=>{
+ for(const cause of ['money','appointment','deadline','fare','legs','identity','war','sick']){
+  const {state,letter}=invited();
+  const {departures}=gatheringPlan(state,letter);
+  assert.match(mailboxHtml(state,{selected:letter.id}),/Reply and dispatch delegate/);
+  let ticket=departures.lepidus.ticket;
+  if(cause==='money')state.factions.caesar.treasury=0;
+  if(cause==='appointment')initializeOffices(state).caesar.finance='lepidus';
+  if(cause==='deadline')letter.context.date=letter.arrival+2;
+  if(cause==='fare'||cause==='legs'){
+   const fields=JSON.parse(ticket);
+   if(cause==='fare')fields.at(-1).cost=1;else fields.at(-1).legs.shift();
+   ticket=JSON.stringify(fields);
+  }
+  if(cause==='war')state.wars.push(['caesar','egypt']);
+  if(cause==='sick')state.world.characters.lepidus.health='incapacitated';
+  const cash=state.factions.caesar.treasury;
+  const result=replyToLetter(state,letter.id,'representative',{},{representativeId:cause==='identity'?'antony':'lepidus',departureTicket:ticket});
+  assert.equal(result.ok,false,cause);
+  assert.equal(state.factions.caesar.treasury,cash);
+  assert.equal(letter.responses.length,0);
+  assert.ok(!state.world.characters.lepidus.travel&&!state.world.characters.antony.travel);
+  assert.ok(!state.mail.events.some(e=>e.letterId===letter.id));
+  assert.ok(!state.mail.messages.some(m=>m.context?.replyTo===letter.id));
+ }
+});
+
+test('an invitation can dispatch an uncommitted leader privately and a plain reply remains free',()=>{
+ for(const paid of [true,false]){
+  const {state,letter}=invited();
+  state.armies=state.armies.filter(a=>a.characterId!=='caesar');
+  const plan=gatheringPlan(state,letter),offer=plan.departures.caesar;
+  assert.ok(offer.ticket);
+  const html=mailboxHtml(state,{selected:letter.id});
+  assert.match(html,/Request a private meeting and depart/);
+  const before=state.factions.caesar.treasury;
+  assert.ok(replyToLetter(state,letter.id,'private_meeting',{},paid?{departureTicket:offer.ticket}:{}).ok);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  assert.equal(event.privateMeeting,true);
+  assert.equal(state.factions.caesar.treasury,before-(paid?offer.cost:0));
+  assert.equal(!!state.world.characters.caesar.travel,paid);
+  assert.equal(!!event.departure,paid);
+ }
+});
+
+test('a forced interruption remains excused when a road reopens or a traveler recovers, unlike an ordered halt',()=>{
+ for(const cause of ['ill','border','halt']){
+  let {state,letter,reply}=bookVisit();
+  const traveler=state.world.characters.lepidus;
+  if(cause==='ill')traveler.health='seriously_ill';
+  if(cause==='halt')traveler.travel.haltAfterLeg=true;
+  if(cause==='border')state.borderPolicies.egypt.diplomatic='closed';
+  for(let i=0;i<25&&traveler.travel;i++)advancePersonalDiplomacy(state);
+  assert.ok(!traveler.travel);assert.notEqual(traveler.location,'egypt');
+  traveler.health='healthy';state.borderPolicies.egypt.diplomatic='open';
+  at(state,reply.arrival);advanceMail(state);
+  state=upgradeSave(JSON.parse(JSON.stringify(state)));
+  at(state,letter.context.date);advanceMail(state);
+  const event=state.mail.events.find(e=>e.letterId===letter.id);
+  assert.equal(event.status,'missed');
+  assert.equal(event.journeyInterrupted,cause==='halt'?undefined:true,cause);
+  assert.equal(event.noShow,cause==='halt'?'guest':undefined,cause);
+  assert.equal(personalGrievance(state,'cleopatra','lepidus'),cause==='halt'?8:0,cause);
+  assert.equal(organizationContactBias(state,'egypt','caesar'),cause==='halt'?-2:0,cause);
+ }
+});
+
+test('a host can remember a player visit at a commercial vote without sharing it with another court or waiving its own interests',()=>{
+ const state=visit(),bias=s=>organizationContactBias(s,'egypt','caesar');
+ assert.equal(bias(state),2);
+ assert.equal(organizationContactBias(state,'numidia','caesar'),0);
+ for(const change of [
+  s=>s.year++,s=>s.world.characters.cleopatra.missing=true,s=>s.world.characters.lepidus.alive=false,
+  s=>s.meetings=s.meetings.filter(m=>m.target!=='cleopatra'),s=>s.mail.events[0].venue='roma',
+  s=>s.mail.messages.find(m=>m.context?.foreign).responses[0].representativeId='antony'
+ ]){
+  const copy=structuredClone(state);change(copy);assert.equal(bias(copy),0);
+ }
+ const vote=change=>{
+  const s=structuredClone(state);
+  s.relations['caesar:egypt']=20;s.factions.egypt.treasury=20;
+  const offer={id:1,leader:'caesar',members:['egypt','numidia'],phase:'outbound',status:'pending',remaining:1};
+  s.world.commercialLeagueOffers=[offer];change?.(s);
+  advanceCommercialLeagueOffers(s,()=>.64);
+  assert.equal(offer.phase,'return');
+  return offer.sealed.replies[0];
+ };
+ assert.equal(vote(),'accepted');
+ assert.equal(vote(s=>s.mail.events=[]),'refused');
+ assert.equal(vote(s=>s.wars.push(['caesar','egypt'])),'refused');
+ assert.equal(vote(s=>s.factions.egypt.treasury=2),'refused');
+});
 
 function dispatch(s,id='lepidus'){
  s.seed=1000003;s.relations['caesar:egypt']=7;

@@ -136,6 +136,7 @@ export function initializeAiSocialGatherings(s){
   !Number.isFinite(event.travelCost)||event.travelCost<0||
   (event.status==='inviting'&&(!Number.isInteger(event.replyAt)||event.replyAt<=event.sentYear*12+event.sentMonth||event.replyAt>=event.date||event.travelCost!==0))||
   (event.invitationCost!=null&&(!Number.isFinite(event.invitationCost)||event.invitationCost<0))||
+  (event.journeyInterrupted!=null&&(event.journeyInterrupted!==true||event.noShow!=null||!(event.travelCost>0)||!['scheduled','held','missed'].includes(event.status)))||
   (event.noShow!=null&&(event.noShow!=='guest'||event.status!=='missed'||!(event.invitationCost>0)))||
   (event.kind!=null&&![...occasions,familyIntroduction,officialAppointment,provincialVisit].some(row=>row.kind===event.kind)&&!['wedding','funeral','religious_festival'].includes(event.kind))||
   (event.kind==='religious_festival'?(!event.festival||!s.world.religiousInstitutions?.some(o=>o.id===event.festival.institutionId)||event.activities?.[1]!=='festival_rites'||
@@ -182,7 +183,7 @@ function settle(s,event){
    const owner=s.regions.find(place=>place.id===leg.to)?.owner;
    return nonMilitaryAccessStatus(s,event.actor,leg.to,owner,'diplomatic').allowed;
   });
-  const noShow=event.invitationCost>0&&region?.owner===event.target&&!atWar(s,event.actor,event.target)&&
+  const noShow=!event.journeyInterrupted&&event.invitationCost>0&&region?.owner===event.target&&!atWar(s,event.actor,event.target)&&
    present(s,event.hostId,event.venue,event.target)&&knownRelation(s,event.target,event.actor)>=-10&&
    nonMilitaryAccessStatus(s,event.actor,event.venue,region.owner,'diplomatic').allowed&&
    visitor?.alive&&!visitor.missing&&!visitor.travel&&visitor.faction===event.actor&&visitor.location!==event.venue&&

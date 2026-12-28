@@ -256,6 +256,14 @@ For a year, absent an open channel, the most recent witnessed meeting can add tw
 
 Run the rule cases with `node --test test/ai-social-gatherings.test.js test/organization-social-influence.test.js`. The hosted browser exercise in `tools/ai-social-gatherings-smoke.mjs` follows the merchant visit from a Map Lab save through a mid-return reload. Browser and public deployment evidence belongs to the matching review commit.
 
+## Foreign invitations, journeys and council decisions
+
+World of Kings §§43–46, 62 and 70. A received foreign court invitation offers a separate paid departure for an eligible invitee or named representative. The ordinary reply remains available without dispatch. The quote uses the traveler's reported roads and the fastest affordable route that fits the appointment. The final reply rechecks the person, quote, location, route and date. A stop ordered by the player differs from illness or a denied crossing. A forced interruption is retained on the matching appointment even if conditions later improve. The quoted fare covers the outward journey only.
+
+Without its own open contact, a receiving court can use the most recent visit it hosted in the preceding twelve months. The named visitor must really have met the host, or the host must have received the promise and recorded an unexcused absence. The adjustment is two percentage points in either direction. It cannot stack, reveal another court's experience, waive eligibility, or bind the player. A received promise alone gives no benefit. The existing AI-to-AI visit rules still operate separately.
+
+The rule cases in `test/foreign-gathering.test.js` and `test/ai-social-gatherings.test.js` include an interrupted journey across a reload and a controlled commercial vote. The hosted scenario in `tools/foreign-gathering-smoke.mjs` uses the saved campaign dispatch in the atlas, advances the personal travel and mail systems, and checks the meeting, testimony and later treaty options. This scenario controls courier delivery. It does not measure the frequency of those outcomes in autonomous campaigns.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** verify or add period-sourced local settlements, strongmen, tribal context and wilderness anchors across the Mediterranean, Iran, Central Asia and Han world. Keep random simulated polities separate from attested places and avoid invented precise borders.
