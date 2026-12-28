@@ -171,9 +171,9 @@ export function validControlScoutRoutes(s){
 
 // An unnamed traveler observes a specified theater halfway through a round trip.
 // Its sealed observation stays private until the return journey succeeds.
-export function requestControlReport(s,id){
+export function requestControlReport(s,id,actor=s.player){
  initializeControlKnowledge(s);s.controlScouts||=[];
- const actor=s.player,r=s.regions.find(x=>x.id===id),f=s.factions[actor];
+ const r=s.regions.find(x=>x.id===id),f=s.factions[actor];
  if(!r||!f||!s.regions.some(x=>x.owner===actor)||r.owner===actor)return {ok:false,reason:'unavailable'};
  if(s.controlScouts.some(x=>x.actor===actor&&x.region===id&&x.status==='pending'))return {ok:false,reason:'pending'};
  const quote=quoteControlReport(s,id,actor);
@@ -186,7 +186,7 @@ export function requestControlReport(s,id){
  }
  f.treasury-=quote.cost;
  s.controlScouts.unshift({actor,region:id,status:'pending',remaining:quote.months,year:s.year,month:s.month,origin:quote.origin,route:quote.route,legMonths:quote.legMonths,legIndex:0,legRemaining:quote.legMonths[0],phase:'outbound',preparation:0,cost:quote.cost});
- log(s,`Travelers set out on a ${quote.months}-month round trip to investigate a theater.`,`商旅已出发调查战区，预计往返${quote.months}个月。`);
+ if(actor===s.player)log(s,`Travelers set out on a ${quote.months}-month round trip to investigate a theater.`,`商旅已出发调查战区，预计往返${quote.months}个月。`);
  return {ok:true,cost:quote.cost,months:quote.months,route:quote.route};
 }
 

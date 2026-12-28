@@ -347,7 +347,7 @@ export function exposedFronts(s,owner){
 
 // Hard and expert courts build multi-army operations from their own reports;
 // standard courts set defensive lines only. Impossible plans are abandoned.
-export function aiBattlePlans(s,owner,{estimatedStrength,log=()=>{},exclude=new Set()}={}){
+export function aiBattlePlans(s,owner,{estimatedStrength,log=()=>{},reserved=()=>false,exclude=new Set()}={}){
  const level=s.difficulty||'standard';if(owner==='rebels'||level==='beginner')return null;
  const mine=plansFor(s,owner).filter(p=>LIVE.includes(p.status));
  for(const p of mine)if(p.status==='needs_attention'||p.status==='paused')cancelPlan(s,owner,p.id,{reason:'abandoned'});
@@ -355,7 +355,7 @@ export function aiBattlePlans(s,owner,{estimatedStrength,log=()=>{},exclude=new 
  const own=s.regions.filter(r=>r.owner===owner),ownIds=new Set(own.map(r=>r.id)),sightings=freshSightings(s,owner);
  const busy=new Set(plansFor(s,owner).filter(p=>LIVE.includes(p.status)).flatMap(p=>p.roles.map(r=>r.armyId)));
  for(const id of exclude)busy.add(id);
- const free=s.armies.filter(a=>a.owner===owner&&a.men>1200&&!a.move&&!a.siege&&!a.reorg&&!busy.has(a.id)&&ownIds.has(a.region)&&!(owner==='han'&&a.id==='hanCapitalGuard'&&s.regions.find(r=>r.id==='hanHexi')?.owner==='han')).sort((a,b)=>b.men-a.men||a.id.localeCompare(b.id));
+ const free=s.armies.filter(a=>a.owner===owner&&!reserved(a)&&a.men>1200&&!a.move&&!a.siege&&!a.reorg&&!busy.has(a.id)&&ownIds.has(a.region)&&!(owner==='han'&&a.id==='hanCapitalGuard'&&s.regions.find(r=>r.id==='hanHexi')?.owner==='han')).sort((a,b)=>b.men-a.men||a.id.localeCompare(b.id));
  if(!free.length)return null;
  const threatened=own.filter(r=>adjacentIds(r.id).some(id=>sightings.some(x=>x.region===id&&enemies.includes(x.owner)))).map(r=>r.id);
  if(level==='standard'){

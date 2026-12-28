@@ -214,13 +214,17 @@ export function reorganizationQuote(s,owner,armyId,templateId){
  const manpower=Math.max(0,st.personnel-a.men),treasury=Math.round((4+changed+manpower/1000*2)*discount),food=Math.ceil(manpower/1500);
  const months=Math.max(1,Math.min(4,Math.ceil(st.training/(a.formation?1.5:1))-(focusModifiers(s,owner).training||0)));
  const fraction=Math.min(1,f.manpower/Math.max(1,manpower),f.treasury/Math.max(1,treasury),f.food/Math.max(1,food));
- return {ok:true,manpower,treasury,food,months,personnel:st.personnel,fraction:Math.round(fraction*100)/100,partial:fraction<1};
+ return {ok:true,manpower,treasury,food,months,personnel:st.personnel,fraction:Math.max(0,Math.floor(fraction*100)/100),partial:fraction<1};
 }
 export function reorganizeArmy(s,owner,armyId,templateId,{allowPartial=true,log=()=>{}}={}){
  const q=reorganizationQuote(s,owner,armyId,templateId);if(!q.ok)return q;
  if(q.partial&&(!allowPartial||q.fraction<.25))return {ok:false,reason:'resources',quote:q};
  const a=s.armies.find(x=>x.id===armyId),t=formationState(s).templates[templateId],f=s.factions[owner],x=Math.min(1,q.fraction);
- const manpower=Math.floor(q.manpower*x),treasury=Math.ceil(q.treasury*x),food=Math.ceil(q.food*x);
+ // Use whole percentage points for the invoice. Rounding the fraction up
+ // can spend a coin the treasury does not own (e.g. 39 of 40).
+ const percent=Math.round(x*100);
+ const manpower=Math.floor(q.manpower*percent/100),treasury=Math.ceil(q.treasury*percent/100),food=Math.ceil(q.food*percent/100);
+ if(manpower>f.manpower||treasury>f.treasury||food>f.food)return {ok:false,reason:'resources',quote:q};
  f.manpower-=manpower;f.treasury-=treasury;f.food-=food;
  a.reorg={template:snapshotOf(t),remaining:q.months,addMen:manpower,fill:Math.round((a.formation?.templateId===templateId?Math.max(x,a.formationFill??1):Math.max(.25,x))*100)/100,started:[s.year,s.month],paid:{manpower,treasury,food}};
  a.order={kind:'hold',target:a.region};
@@ -308,5 +312,10 @@ export function aiReorganize(s,owner,{exclude=new Set(),log=()=>{}}={}){
  const pref=s.world.aiFormationPlans?.[owner]?.preferred;if(!pref)return null;const f=s.factions[owner];if(f.treasury<35)return null;
  const t=formationState(s).templates[pref],target=t&&templateStats(t).personnel;
  const candidate=s.armies.filter(a=>a.owner===owner&&!exclude.has(a.id)&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&(!a.formation||a.formation.templateId!==pref&&a.men<target*.7||a.formation.templateId===pref&&a.formation.version!==t.version)).sort((a,b)=>a.men-b.men)[0];
- if(!candidate)return null;const r=reorganizeArmy(s,owner,candidate.id,pref,{log});return r.ok?candidate.id:null;
+ if(!candidate)return null;
+ if(s.front&&['hard','expert'].includes(s.difficulty)&&['caesar','senate'].includes(owner)){
+  const q=reorganizationQuote(s,owner,candidate.id,pref);
+  if(!q.ok||f.treasury-q.treasury<14||f.food-q.food<12)return null;
+ }
+ const r=reorganizeArmy(s,owner,candidate.id,pref,{log});return r.ok?candidate.id:null;
 }

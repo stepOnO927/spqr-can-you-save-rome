@@ -142,10 +142,22 @@ export function postTradeSale(s,{origin,commodity,quantity,unitPrice}){
  markets.saleOrders.push(order);return {ok:true,order};
 }
 
+// All inflows share the production ledger. Deliveries and stranded
+// caravans can arrive after this month's normal warehouse check.
+function receiveStock(market,r,good,quantity){
+ const item=market.goods[good];
+ const capacity=Math.max(80,item.production*24)+(r?.buildings?.includes('market_halls')?20:0);
+ const surplus=Math.max(0,item.stock+quantity-capacity);
+ item.stock+=quantity-surplus;
+ if(surplus)item.surplusDiscarded=(item.surplusDiscarded||0)+surplus;
+ if(quantity)item.price=marketPrice(market,good);
+ return surplus;
+}
+
 export function cancelTradeSale(s,id){
  const markets=initializeMarkets(s),order=markets.saleOrders.find(x=>x.id===id&&x.seller===s.player&&x.status==='open');
  if(!order||region(s,order.origin)?.owner!==s.player)return {ok:false,reason:'invalid'};
- markets.regions[order.origin].goods[order.commodity].stock+=order.available;
+ receiveStock(markets.regions[order.origin],region(s,order.origin),order.commodity,order.available);
  order.available=0;order.status='cancelled';return {ok:true,order};
 }
 
@@ -339,7 +351,7 @@ function settleBlockedShipment(s,shipment){
  // cannot resume returns to the last such market it passed, including origin.
  const visited=(shipment.route||[]).slice(0,shipment.leg+1);
  const location=[...visited].reverse().find(id=>markets.regions[id])||shipment.origin;
- markets.regions[location].goods[shipment.commodity].stock+=shipment.quantity;
+ receiveStock(markets.regions[location],region(s,location),shipment.commodity,shipment.quantity);
  const refund=shipment.price+shipment.tariffs.reduce((sum,t)=>sum+t.amount,0);
  creditShipmentPayment(s,shipment.buyer,refund);
  const merchant=shipment.merchantId&&s.world.characters[shipment.merchantId];
@@ -383,15 +395,14 @@ function rerouteBlockedShipment(s,shipment){
 export function advanceMarkets(s){
  const markets=initializeMarkets(s),current=month(s);if(markets.lastTick===current)return markets;
  markets.lastTick=current;
- for(const sale of markets.saleOrders)if(sale.status==='open'&&region(s,sale.origin)?.owner!==sale.seller){markets.regions[sale.origin].goods[sale.commodity].stock+=sale.available;sale.available=0;sale.status='seized'}
+ for(const sale of markets.saleOrders)if(sale.status==='open'&&region(s,sale.origin)?.owner!==sale.seller){receiveStock(markets.regions[sale.origin],region(s,sale.origin),sale.commodity,sale.available);sale.available=0;sale.status='seized'}
  advanceMerchantReturns(s,current);
  for(const r of s.regions)for(const [good,item] of Object.entries(markets.regions[r.id].goods)){
   const produced=produceMarketGood(markets.regions[r.id],good,good==='grain'?agriculturalProduction(s,r,item.production):item.production);
   item.stock+=produced;item.produced+=produced;item.warDisrupted=good==='grain'&&agriculturalDisruption(s,r);
   const used=Math.min(item.stock,item.consumption);item.stock-=used;item.consumed+=used;
   item.shortage=item.consumption-used;
-  const warehouseLimit=Math.max(80,item.production*24)+(r.buildings?.includes('market_halls')?20:0);
-  if(item.stock>warehouseLimit){item.surplusDiscarded=(item.surplusDiscarded||0)+item.stock-warehouseLimit;item.stock=warehouseLimit}
+  receiveStock(markets.regions[r.id],r,good,0);
  }
  for(const market of Object.values(markets.regions))for(const [good,item] of Object.entries(market.goods))item.price=marketPrice(market,good);
  for(const shipment of markets.shipments.filter(x=>x.status==='traveling'||x.status==='blocked')){
@@ -412,7 +423,8 @@ export function advanceMarkets(s){
   if(destination?.owner!==shipment.buyer){(shipment.routeDisruptions||=[]).push({at:current,location:shipment.legs[shipment.leg-1]?.from||shipment.origin});shipment.status='blocked';shipment.leg--;shipment.remaining=1;shipment.blockedAt??=current;continue}
   const destinationMarket=markets.regions[shipment.destination],destinationGood=destinationMarket.goods[shipment.commodity];
   const marketEffect={stockBefore:destinationGood.stock,priceBefore:marketPrice(destinationMarket,shipment.commodity)};
-  destinationGood.stock+=shipment.quantity;destinationGood.price=marketPrice(destinationMarket,shipment.commodity);
+  const overflow=receiveStock(destinationMarket,destination,shipment.commodity,shipment.quantity);
+  if(overflow)marketEffect.surplusDiscarded=overflow;
   marketEffect.stockAfter=destinationGood.stock;marketEffect.priceAfter=destinationGood.price;
   creditShipmentPayment(s,shipment.seller,shipment.price);
   for(const tariff of shipment.tariffs)creditShipmentPayment(s,tariff.owner,tariff.amount);

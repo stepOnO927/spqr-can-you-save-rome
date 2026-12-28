@@ -413,7 +413,15 @@ export function advanceExpeditionSupply(state) {
     if (seaFed) army.seaSupplyCargo.stockFood -= ration;
     const landFed = !seaFed && army.landSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support', 'local_purchase'].includes(assessment.status);
     if (landFed) army.landSupplyCargo.stockFood -= ration;
-    let status = seaFed ? 'maritime_supply' : landFed ? 'land_supply' : ['maritime_supply', 'land_supply'].includes(assessment.status) ? 'partial' : assessment.status;
+    // Previously the garrison could carry months of rations yet starve
+    // while isolated. This is a finite store shared with hunger relief.
+    const fieldFed = !seaFed && !landFed && assessment.status === 'cut_off' &&
+      Number.isFinite(army.fieldRations) && army.fieldRations >= army.men;
+    if (fieldFed) {
+      army.fieldRations -= army.men;
+      army.provisionsUsed = (army.provisionsUsed || 0) + army.men;
+    }
+    let status = fieldFed ? 'full' : seaFed ? 'maritime_supply' : landFed ? 'land_supply' : ['maritime_supply', 'land_supply'].includes(assessment.status) ? 'partial' : assessment.status;
     let unmetShare = 1;
     if (status === 'village_support') {
       let received = 0;

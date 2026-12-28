@@ -1,3 +1,15 @@
+function inheritSettlements(s,rival,parent){
+ for(const r of s.regions)for(const town of r.localEntities||[]){
+  if(town.legalSovereign===rival)town.legalSovereign=parent;
+  if(town.pastureRights?.[rival]!=null){
+   town.pastureRights[parent]=Math.max(town.pastureRights[parent]??-Infinity,town.pastureRights[rival]);
+   delete town.pastureRights[rival];
+  }
+  if(town.controller===rival)town.controller=parent;
+  for(const key of ["lastHostOwner","lastPatronController","militaryOccupier"])if(town[key]===rival)town[key]=parent;
+  if(town.foothold?.owner===rival)town.foothold.owner=parent;
+ }
+}
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 import {CHARACTER_CATALOG,ageRange,assignSuccession} from './characters.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
@@ -122,7 +134,7 @@ export function resolveDynasticWars(s){
   s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of inherited)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
   s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));
   retireVillageCommand(s,cfg.rival,parent);
-  delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
+  inheritSettlements(s,cfg.rival,parent);delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
   reconcileRetiredCampTitles(s);
   for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
   s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:rivalWins?'civil_war_victory':'civil_war_defeat',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);
@@ -151,7 +163,7 @@ export function settleDynasticWar(s,parent){
  const base=s.factions[parent],rival=s.factions[cfg.rival];base.treasury+=rival.treasury;base.food+=rival.food;base.manpower+=rival.manpower;
  s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of enemies)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
  retireVillageCommand(s,cfg.rival,parent);
- s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
+ s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));inheritSettlements(s,cfg.rival,parent);delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
  reconcileRetiredCampTitles(s);
  for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
  s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:'negotiated_settlement',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);

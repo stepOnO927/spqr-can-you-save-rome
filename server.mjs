@@ -14,7 +14,7 @@ const mapLibreVendor=Object.freeze({
   'maplibre-gl.css':'node_modules/maplibre-gl/dist/maplibre-gl.css',
   'LICENSE.txt':'node_modules/maplibre-gl/LICENSE.txt'
 });
-const localMapLibreAvailable=Object.values(mapLibreVendor).every(relative=>fs.existsSync(path.join(root,relative)));
+const localMapLibreAvailable=!process.env.SPQR_STATIC_ROOT&&Object.values(mapLibreVendor).every(relative=>fs.existsSync(path.join(root,relative)));
 const publicBundles=new Set(['bundles/app.js','bundles/save-transfer.js','bundles/map-lab/lab.js','bundles/han/play.js']);
 const publicModule=name=>/^[a-z][a-z0-9-]*\.(?:js|css)$/.test(name)&&!/\.(?:test|spec)\.js$/.test(name);
 
