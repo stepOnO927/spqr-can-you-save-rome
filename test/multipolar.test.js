@@ -186,9 +186,11 @@ test('seeded Roman-Egyptian war continues as a multipolar AI simulation',()=>{
  assert.notDeepEqual([...runs[0].agreements].sort(),[...runs[1].agreements].sort(),'different seeds should yield distinct diplomacy during the same real war');
  // One idle command falls within three years. The other survives longer
  // under the revised economy. Both must stop advancing when defeated.
- for(const [seed,limit] of [[14057,36],[103,48]]){
+ for(const [seed,limit] of [[103,36],[14057,48]]){
   const human=scenario(seed,false,limit);
   assert.ok(human.months>0&&human.months<limit,JSON.stringify({seed,months:human.months,wars:human.s.wars,food:human.s.factions.caesar.food,land:human.s.regions.filter(r=>r.owner==='caesar').length}));assert.ok(human.s.defeat);
+  // Dissolving a Roman command must settle outstanding municipal truces.
+  assert.doesNotThrow(()=>upgradeSave(JSON.parse(JSON.stringify(human.s))));
   const date=human.s.year*12+human.s.month;
   tick(human.s,{autoplayPlayer:false});
   assert.equal(human.s.year*12+human.s.month,date);

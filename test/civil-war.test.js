@@ -201,6 +201,25 @@ test('aid accepted before a civil war becomes a force reserve without minting tr
  const unit=s.armies.find(a=>a.owner==='egypt_claimant');assert.equal(guard.men+unit.men+s.factions.egypt.manpower,total-loss-300);assert.equal(s.world.disputes.egypt.militaryAid.cleopatra,undefined);
 });
 
+test('closing a claimant court ends its market license without transferring the trade or its revenue',()=>{
+ const s=outbreak(),r=region(s,'egyptUpper'),town=region(s,'gaul').localEntities.find(t=>t.id==='bibracte');
+ const receipt={actor:'egypt_claimant',year:s.year,month:s.month,price:3,food:2,count:1};
+ town.tradeRights={egypt_claimant:s.year*12+s.month+12};
+ town.lastTrade={...receipt};
+ const old=structuredClone(s);
+ old.regions.find(x=>x.id==='egyptUpper').owner='egypt';
+ delete old.factions.egypt_claimant;
+ r.owner='egypt';
+ s.armies=s.armies.filter(a=>a.owner!=='egypt_claimant');
+ resolveDynasticWars(s);
+ for(const state of [s,upgradeSave(old)]){
+  const entity=region(state,'gaul').localEntities.find(t=>t.id===town.id);
+  assert.deepEqual(entity.tradeRights,{});
+  assert.deepEqual(entity.retiredTrade,receipt);
+  assert.equal(entity.lastTrade,undefined);
+ }
+});
+
 test('villages retain no active ownership reference to a dissolved claimant',()=>{
  const s=outbreak(),r=region(s,'egyptUpper');
  const village={type:'village',controller:'egypt_claimant',lastHostOwner:'egypt_claimant',

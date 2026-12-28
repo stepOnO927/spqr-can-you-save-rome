@@ -161,6 +161,7 @@ try {
     const {newGame, tick} = await import('/engine.js?v=world-main-merge-1');
     const {generateOpeningLocalPolities, localEntity} = await import('/local-polities.js');
     const state = newGame('senate');state.wars = [];state.difficulty = 'expert';
+    state.simPeace = true; // Match the peaceful depot scenario in ai-earned-foothold-chain.
     generateOpeningLocalPolities(state, 'expert', 3);
     state.factions.caesar.treasury = 700;state.factions.caesar.food = 300;
     const chief = localEntity(state, 'generated:gaul');chief.seed = 0;

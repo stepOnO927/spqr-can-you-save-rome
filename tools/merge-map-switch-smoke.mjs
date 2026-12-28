@@ -114,6 +114,9 @@ async function checkWork(p){
 async function checkLiving(p){
  const click=s=>p.locator(s).first().click(),act=async id=>click((await p.locator('dialog.lv-dialog').count()?'.lv-dialog ':'.lv-card ')+'[data-lv="'+id+'"]:visible')
  await click('#setup-language')
+ // Exercise the project, law and save controls on the funded travel opening.
+ await p.locator('.setup-advanced').evaluate(el=>el.open=true)
+ await p.selectOption('#campaign-difficulty','travel')
  await click('#start-campaign')
  
  await act('open')

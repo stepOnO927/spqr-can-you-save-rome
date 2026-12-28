@@ -29,8 +29,18 @@ const CONFIG={egypt:{rival:'egypt_claimant',theater:'egyptUpper'},parthia:{rival
 const claimantCommands=new Set(Object.values(CONFIG).map(entry=>entry.rival));
 export function reconcileRetiredCampTitles(s){
  for(const region of s.regions){
-  if(!s.factions[region.legalSovereign])continue;
   for(const camp of region.localEntities||[]){
+   // A short-lived command's market contract cannot authorize a successor.
+   // Retain its settled receipt, including the actual buyer, outside live trade.
+   for(const party of Object.keys(camp.tradeRights||{})){
+    if(claimantCommands.has(party)&&!s.factions[party])delete camp.tradeRights[party];
+   }
+   const buyer=camp.lastTrade?.actor;
+   if(claimantCommands.has(buyer)&&!s.factions[buyer]){
+    camp.retiredTrade=camp.lastTrade;
+    delete camp.lastTrade;
+   }
+   if(!s.factions[region.legalSovereign])continue;
    if(camp.type==='nomadic'&&camp.proceduralNomad&&claimantCommands.has(camp.legalSovereign)&&!s.factions[camp.legalSovereign]){
     camp.legalSovereign=region.legalSovereign;
    }

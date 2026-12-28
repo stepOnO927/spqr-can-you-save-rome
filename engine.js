@@ -27,7 +27,7 @@ import {queueMission,advanceOperations,advanceAgentRequests,requestAgentRelease,
 import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-system.js?v=world-main-merge-1';
 import {initializeCursus,advanceCursus,validPublicWorksTeams} from './cursus-honorum.js?v=world-main-merge-1';
 import {advanceConspiracies} from './conspiracies.js?v=world-main-merge-1';
-import {initializeControlKnowledge,observeControl,advanceControlScouts,requestControlReport,reportedControl,reportedFortification,observeArrival} from './control-intelligence.js?v=world-main-merge-1';
+import {initializeControlKnowledge,observeControl,advanceControlScouts,requestControlReport,quoteControlReport,reportedControl,reportedFortification,observeArrival} from './control-intelligence.js?v=world-main-merge-1';
 import {advanceLocalGuides} from './local-guides.js';
 import {advanceAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {advanceNeighborIntroductions} from './neighbor-introductions.js';
@@ -1828,6 +1828,62 @@ function pursueSeats(s,owner,available,reserved){
   }
  }
 }
+// A stranded detachment may be too small for an offensive plan. Seek the
+// nearest home theater over the public graph, without inspecting foreign
+// ownership. Each order covers one leg so new reports can change the route.
+export function recoverExpedition(s,a,reserve=0){
+ const owner=a.owner,order=a.expedition,supply=a.expeditionSupply;
+ if(!s.eurasia||!['hard','expert'].includes(s.difficulty)||owner==='rebels'||a.men<=0||a.men>1200||
+    a.move||a.siege||a.reorg||planControlled(s,a.id)||a.order?.source==='frontier_ai'||
+    order?.status!=='completed'||order.southernPost||order.localObjectiveId||
+    supply?.status!=='cut_off'||!(supply.strainMonths>=2)||a.landSupplyCargo?.shipments?.length||
+    a.seaSupplyCargo?.shipments?.length||a.provisions>0)return false;
+ const here=reportedControl(s,owner,a.region)?.owner;
+ if(!here||here===owner||isWar(s,owner,here))return false;
+ const home=new Set(s.regions.filter(r=>r.owner===owner&&r.administrativeStatus!=='occupied').map(r=>r.id));
+ if(!home.size)return false;
+ const sites=new Set(s.regions.map(r=>r.id)),queue=[a.region],seen=new Set(queue);
+ let destination;
+ for(const id of queue){
+  if(home.has(id)){destination=id;break}
+  for(const {to} of adjacent(id)){
+   if(seen.has(to)||!sites.has(to)||isWar(s,owner,reportedControl(s,owner,to)?.owner))continue;
+   seen.add(to);queue.push(to);
+  }
+ }
+ if(!destination)return false;
+ const route=planRoutes(s,a.id,destination).routes.find(r=>r.legs.every(l=>!isWar(s,owner,l.reportedOwner)));
+ if(!route)return false;
+ const first=route.legs[0],target=first.reportedOwner,now=s.year*12+s.month;
+ if(target&&['legal','treaty'].includes(first.status)){
+  return startExpedition(s,a.id,[a.region,first.to],owner).ok;
+ }
+ const cash=s.factions[owner].treasury-reserve;
+ const last=(s.world.agreementLetters||[]).findLast(l=>l.actor===owner&&l.target===target&&l.type==='military_access');
+ const waiting=last&&(last.status==='pending'||now-(last.sent.year*12+last.sent.month)<6);
+ // Losing any stop invalidates the entire permit. Verify each old report.
+ for(const leg of route.legs){
+  if(leg!==first&&(!target||leg.reportedOwner!==target||leg.status!=='requires_permission'))continue;
+  const report=reportedControl(s,owner,leg.to);
+  if(report?.owner&&now-(report.year*12+report.month)<=12)continue;
+  const prior=s.controlScouts?.find(op=>op.actor===owner&&op.region===leg.to);
+  if(prior&&(prior.status==='pending'||now-(prior.year*12+prior.month)<12))continue;
+  const quote=quoteControlReport(s,leg.to,owner);
+  if(quote.ok&&cash>=quote.cost+20&&requestControlReport(s,leg.to,owner).ok)return true;
+ }
+ if(!target||target===owner||waiting||activeAgreement(s,owner,target,'military_access'))return false;
+ // After a refusal spend the ordinary cost of improving relations once,
+ // before posting a replacement request. No recipient decision is assumed.
+ if(last?.status==='refused'&&knownRelation(s,owner,target)<75&&cash>=32)
+  diplomacy(s,owner,target,'improve');
+ const compensation=12;
+ if(cash<2+AGREEMENT_TYPES.military_access.cost+compensation)return false;
+ const permittedTerritories=route.legs.filter(l=>l.reportedOwner===target&&l.status==='requires_permission').map(l=>l.to);
+ if(!permittedTerritories.length)return false;
+ const result=sendAgreementProposal(s,owner,target,'military_access',{compensation,access:{permittedParty:owner,permittedTerritories}});
+ return result.ok;
+}
+
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
   // Do not send a rested column back along a secure route just because a
   // different planner takes over. Explicit retreats and hostile targets remain legal.
@@ -2021,6 +2077,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   }
   const reservedObjectives=jointReservedObjectives(s,owner),reservedArmies=jointReservedArmies(s,owner);
   if(strongPlanning)manageSouthernPost(s,owner,reservedArmies,postOpportunity);
+  if(strongPlanning&&s.eurasia)for(const army of s.armies){
+    if(army.owner!==owner||army.expedition?.status!=='completed'||reservedArmies.has(army.id)||watch.has(army.id))continue;
+    if(recoverExpedition(s,army,frontierReserve(s,owner))){watch.add(army.id);break}
+  }
   const enemies=s.regions.filter(r=>!reservedObjectives.has(r.id)&&isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
   if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!planControlled(s,a.id)});
   // IMPERIUM: armies under an automatic operational plan or reorganizing follow that plan.
@@ -2397,6 +2457,7 @@ export function closeCollapsedFront(s){
  if(s.regions.some(r=>r.owner===loser)||romanFieldCommand(s,loser))return false;
  s.wars=s.wars.filter(w=>!(w.includes('senate')&&w.includes('caesar')));
  delete s.front.parley;
+ reconcileRelief(s,sendLetter);
  reconcilePeacePersonnel(s);
  return true;
 }
