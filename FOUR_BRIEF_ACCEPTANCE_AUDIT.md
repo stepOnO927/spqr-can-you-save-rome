@@ -284,6 +284,16 @@ The candidate catalogues now supply regional references for 32 political sites, 
 
 A comparison against 3bcd76fce covered seeds 1–512 on all five difficulties. All 32,070 generated records matched after excluding description and contextSource. This checks that adding context did not change the draw, names, resources or difficulty scaling. It does not resolve uncertain historical borders.
 
+## Han campaign road and relief checks
+
+World of Kings §§12, 14, 20–21, 49, 57 and 65. The Han army inspector compares up to three physical paths to a map destination. It prioritizes separate first roads and can include a later divergence. The preview prices time, political obstacles, reports of hostile forces and supply risk. Times include the moving army's composition and projected season, excluding the wait for a treaty. Only the displayed first leg is ordered. Further legs must be confirmed on arrival. The inspector no longer shows a foreign warehouse or its supply limit just because the player's army is present.
+
+In a seed 49 route census, the first armies of Han, Kangju, Dayuan, Parthia and Zhizhi each queried 93 other regions. The 465 queries produced 1,376 previews. All 11,447 legs were adjacent, used the expected forecast month and avoided repeated regions. No foreign depot capacity was returned. These are forecasts including unknown and closed roads, not completed marches.
+
+An AI in retreat verifies a continuous return route using reports no more than six months old. It can ask more than one court for passage, one application per month, and replan after refusal. A legal dead end is not a return plan. An isolated threatened position can request relief after adjacent defenders have been considered. A relief plan is limited to eight forecast months and at least 50 supply at departure. It uses local provisions for poorly supplied roads. The army checks the position, threat, supplies and authorization at each stop. Losing a permit can trigger withdrawal.
+
+[Controlled checks](test/han-march-routes.test.js) include an AI return through Bukhara and Samarkand, refusal by Kangju followed by transit through Dayuan, and the Dunhuang garrison responding to a threat at Wulei. The latter uses a depleted garrison, reported enemy and a known store of four batches at Dunhuang. Four thousand troops depart with 24,000 soldier-months, transit Shanshan under a negotiated letter and reach Wulei on month five. No territorial title changes. This is a response to a supplied threat, not evidence of the natural event frequency. [Browser coverage](tools/han-frontier-contact-smoke.mjs) exercises the alternative order, reload at the intermediate stop and foreign warehouse privacy.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** review the density of individually attested settlements, leaders and tribal territories across the Mediterranean, Iran, Central Asia and Han world separately from the 59 regional references. Keep random simulated polities separate from attested places and avoid invented precise borders.

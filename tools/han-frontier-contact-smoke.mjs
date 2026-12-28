@@ -80,7 +80,14 @@ try{
    assert.deepEqual(permit.parties,[player,neighbor]);
    assert.equal(permit.expiresAt-permit.since,12);
    assert.ok(authorized.armies.some(a=>a.owner===player&&a.region==='kangju'&&a.move?.to===neighbor));
-   console.log('Kangju: trade-only march blocked, refusal and separate timed military transit verified in the map and save.');
+   const column=authorized.armies.find(a=>a.owner===player&&a.move?.to===neighbor);
+   for(let i=0;i<column.move.months;i++)await page.locator('#advance').click();
+   await page.locator(`#overview [data-select-army="${column.id}"]`).click();
+   assert.match(await page.locator('#inspector').innerText(),/Local stock\s+unknown/);
+   assert.ok(await page.locator('#load-rations').isDisabled());
+   await page.locator('#han-inspect-supply').click();
+   assert.match(await page.locator('#message').innerText(),/local limit \?/);
+   console.log('Kangju: trade-only march blocked, refusal and separate timed military transit verified in the map and save. Foreign depot stays private.');
   }
   if(player==='han'){
    await page.locator('#lang').click();
@@ -102,6 +109,38 @@ try{
    assert.match(await page.locator('#inspector').innerText(),/Controller\s+Not surveyed/);
   }
  }
+ // A real multi-road decision via the map, then a reload at the first stop.
+ await page.goto(base+'/han/',{waitUntil:'domcontentloaded'});
+ await page.locator('#factionSelect').selectOption('han');
+ await page.locator('#begin').click();
+ await page.locator('#save').click();
+ const snapshot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+ const start=await snapshot(),a=start.armies.find(x=>x.owner==='han'&&x.region==='changan');
+ const choose=async()=>{
+  await page.locator(`#overview [data-select-army="${a.id}"]`).click();
+  await page.locator('#map path.territory[data-region="henan"]').dispatchEvent('click');
+ };
+ await choose();
+ assert.equal(await page.locator('[data-han-route]').count(),3);
+ await page.locator('[data-han-route="1"]').click();
+ assert.equal(await page.locator('[data-han-route="1"]').getAttribute('aria-pressed'),'true');
+ const next=await page.locator('#han-confirm-march').innerText();
+ const waypoint=start.regions.find(r=>['hedong','hongnong'].includes(r.id)&&next.includes(r.name[0]));
+ assert.ok(waypoint,next);
+ await page.locator('#han-confirm-march').click();
+ await page.locator('#save').click();
+ const order=(await snapshot()).armies.find(x=>x.id===a.id);
+ assert.equal(order.region,'changan');assert.equal(order.move.to,waypoint.id);
+ for(let i=0;i<order.move.months;i++)await page.locator('#advance').click();
+ await page.locator('#save').click();
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load').click();
+ await choose();
+ assert.match(await page.locator('#han-confirm-march').innerText(),/Henan/);
+ await page.locator('#han-confirm-march').click();
+ await page.locator('#save').click();
+ const final=(await snapshot()).armies.find(x=>x.id===a.id);
+ assert.equal(final.region,waypoint.id);assert.equal(final.move.to,'henan');
+ console.log('Han route comparison, alternate first order, intermediate save, reload and next adjacent order passed.');
  assert.deepEqual(errors,[]);
  console.log('Han and Central Asian frontier contacts passed: ruler, diplomacy, paid gradual discovery, save/load and bilingual controls.');
 }finally{await browser.close()}

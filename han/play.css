@@ -13,3 +13,12 @@
 .han-royal-community .han-village-elder{display:flex;align-items:center;gap:8px}.han-royal-community .han-village-elder img{width:40px;height:40px;flex:none;object-fit:cover;background:#61584a}
 .court-village-petitions{border:1px solid #b08a55;padding:10px;margin:12px 0;background:#362c22}.court-village-petitions article{padding:8px 0;border-top:1px solid #776047}.court-village-petitions article button{margin:3px 5px 3px 0}
 .han-frontier-contact{border:1px solid #998363;background:#302b24;padding:10px;margin:12px 0}.han-frontier-contact h3{margin-top:0}.han-frontier-contact p{overflow-wrap:anywhere}.han-frontier-contact p img{width:48px;height:48px;object-fit:cover;vertical-align:middle;margin-right:7px;background:#61584a}
+.han-march-preview{margin:12px 0;padding:10px;border:1px solid #998363;background:#302b24;overflow-wrap:anywhere}
+.han-route-choices{display:grid;gap:6px}
+.han-route-choices button{white-space:normal;text-align:left;line-height:1.5;min-width:0;width:100%;padding:8px}
+.han-route-choices button[aria-pressed=true]{border-color:#edc780;box-shadow:inset 3px 0 #edc780;background:#473c2a;color:#fff3d9}
+.han-march-preview ol{padding-left:22px;font-size:14px}
+.han-march-preview li{margin:8px 0;border-bottom:1px solid #756348;padding-bottom:6px}
+.han-route-right{color:#f5ce86}
+.han-march-preview .han-passage-warning{color:#ffc3a1}
+.han-march-preview button{white-space:normal;max-width:100%}

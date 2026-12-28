@@ -12,6 +12,7 @@ import {OASIS,STEPPE,FACTIONS,PLAYABLE} from './data.js?v=world-main-merge-1';
 import {neighbours,templateStats,routeBetween,marchMonths,recruit,recruitQuote,provisionArmy} from './military.js?v=world-main-merge-1';
 import {roll,clamp,log,monthIndex} from './util.js?v=world-main-merge-1';
 import {rulerMilitaryJudgment} from './rulers.js';
+import {routesForArmy} from './march-routes.js';
 
 const key=(a,b)=>[a,b].sort().join(':');
 export const relation=(s,a,b)=>a===b?100:(s.relations[key(a,b)]??0);
@@ -65,6 +66,7 @@ export function revokePassage(s,guest,host){
  const grant=treaty(s,'military_access',guest,host);
  if(!grant)return {ok:false};
  s.treaties.splice(s.treaties.indexOf(grant),1);
+ recallGuests(s,guest,host);
  shiftRelation(s,guest,host,-5);
  log(s,['%FACTION% revokes military passage for %FACTION2%.','%FACTION%撤销了%FACTION2%的军事通行许可。'],{faction:host,faction2:guest,parties:[guest,host],kind:'diplomacy'});
  return {ok:true};
@@ -293,41 +295,89 @@ function recruitHanReserve(s,fronts){
  const result=recruit(s,'han',home.id,'field',{men:5000,log:(msg,meta)=>{if(s.player==='han'||s.intel[s.player]?.[home.id]?.month===monthIndex(s))log(s,msg,{...meta,kind:'recruit'})}});
  if(result.ok)(s.aiHanDefense||={}).lastRecruitMonth=monthIndex(s);
 }
-// Prefer a direct retreat home. A stranded army may ask a recently
-// observed court for a two-leg way home, never infer an unseen corridor.
-function seekWithdrawal(s,f,army,issueMove){
- const home=new Set(s.regions.filter(r=>r.owner===f).map(r=>r.id));
- const roads=neighbours(army.region);
- const direct=roads.find(id=>home.has(id));
- if(direct){issueMove(army,direct);army.withdrawing=false;return}
- const known=roads.map(id=>({id,report:knownStrength(s,f,id)})).filter(({report})=>
-  report?.owner&&report.age>=0&&report.age<=6&&!atWar(s,f,report.owner));
- const leadsHome=id=>neighbours(id).some(next=>home.has(next));
- const authorized=known.filter(({id,report})=>access(s,f,report.owner,marchMonths(s,army,id)))
-  .sort((a,b)=>Number(leadsHome(b.id))-Number(leadsHome(a.id)))[0];
- if(authorized){
-  const result=issueMove(army,authorized.id);
-  army.withdrawing=!!result?.ok&&leadsHome(authorized.id);
-  return;
+const marchRules={access,atWar,relation,treaty,compactAccess};
+export function marchRoutes(s,army,destination){
+ if(army?.owner!==s.player)return [];
+ return routesForArmy(s,army,[destination],marchRules);
+}
+
+// Get a viable complete itinerary before dispatching a column. Ask one
+// court at a time. After a refusal the next review can use another road.
+function followRoute(s,f,army,path,issueMove){
+ if(!path)return false;
+ const need=path.legs.find(leg=>leg.right==='request');
+ if(need){
+  const recent=s.proposals.some(p=>p.from===f&&p.type==='military_access'&&
+   (p.status==='pending'||p.month===monthIndex(s)));
+  if(recent)return s.proposals.some(p=>p.type==='military_access'&&p.from===f&&p.to===need.owner&&p.status==='pending');
+  const reply=propose(s,f,need.owner,'military_access').proposal;
+  if(reply?.status!=='accepted')return reply?.status==='pending';
+  if(path.legs.some(leg=>!access(s,f,leg.owner,leg.months)))return true;
  }
- const exit=known.find(({id,report})=>leadsHome(id)&&relation(s,f,report.owner)>=10);
- if(!exit){army.withdrawing=false;return}
- const host=exit.report.owner;
- const recent=s.proposals.findLast(p=>p.type==='military_access'&&p.from===f&&p.to===host&&monthIndex(s)-p.month<12);
- if(recent){army.withdrawing=recent.status==='pending';return}
- const reply=propose(s,f,host,'military_access').proposal;
- army.withdrawing=reply?.status==='pending';
- if(reply?.status==='accepted')army.withdrawing=!!issueMove(army,exit.id)?.ok;
+ const result=issueMove(army,path.legs[0].id);
+ return !!result?.ok;
+}
+
+function seekWithdrawal(s,f,army,issueMove){
+ delete army.reliefDestination;
+ const home=s.regions.filter(r=>r.owner===f).map(r=>r.id);
+ if(home.includes(army.region)){army.withdrawing=false;return}
+ const [path]=routesForArmy(s,army,home,marchRules,{mission:'withdraw',limit:1});
+ // Stay in withdrawal until actually home. A rejected order, stale
+ // report or interrupted permission cannot silently cancel the retreat.
+ followRoute(s,f,army,path,issueMove);
+}
+
+function recallGuests(s,guest,host){
+ if(guest===s.player||access(s,guest,host)||atWar(s,guest,host))return;
+ for(const army of s.armies){
+  if(army.owner!==guest||army.men<=0)continue;
+  if(s.regions.some(r=>r.id===army.region&&r.owner===host))army.withdrawing=true;
+ }
+}
+
+// Route a reserve to an isolated threatened home position. Reserve its
+// destination capacity while travelling, then check again at every stop.
+function remoteRelief(s,f,army,fronts,issueMove){
+ const continuing=army.reliefDestination;
+ const candidates=fronts.filter(x=>x.r.id!==army.region&&(!continuing||continuing===x.r.id)&&
+  x.defenders<x.enemy*0.9&&x.r.supply*2500>=x.defenders+army.men&&
+  (continuing||!neighbours(army.region).includes(x.r.id)));
+ if(!candidates.length||army.supply<50)return false;
+ const [path]=routesForArmy(s,army,candidates.map(x=>x.r.id),marchRules,{mission:'relief',limit:1});
+ if(!path||path.months>8)return false;
+ // A single batch can run out at a desert way station. Load the remaining
+ // soldier-months from the same finite provision market used by the player.
+ const leanMonths=path.legs.reduce((n,leg)=>n+(leg.thin?leg.duration:0),0);
+ const batches=Math.ceil((army.men*leanMonths-(army.fieldRations||0))/6000);
+ if(batches>0&&!provisionArmy(s,f,army.id,batches).ok)return false;
+ if(!followRoute(s,f,army,path,issueMove))return false;
+ army.reliefDestination=path.at;
+ candidates.find(x=>x.r.id===path.at).defenders+=army.men;
+ return true;
 }
 export function aiMilitary(s,f,{issueMove}){
  if(f===s.player)return;
  const fronts=s.wars.some(w=>w.includes(f))?observedFronts(s,f):[],byRegion=new Map(fronts.map(x=>[x.r.id,x]));
+ for(const a of s.armies)if(a.owner===f&&a.move&&a.men>0){
+  const incoming=byRegion.get(a.reliefDestination||a.move.to);
+  if(incoming&&a.region!==incoming.r.id)incoming.defenders+=a.men;
+ }
  if(f==='han'){
   recruitHanReserve(s,fronts);
   if(s.wars.some(w=>w.includes('han')))for(const a of s.armies.filter(x=>x.owner==='han'&&x.men>0&&!x.move&&(x.fieldRations||0)<x.men))provisionArmy(s,'han',a.id);
  }
+ const reserves=[];
  for(const a of s.armies.filter(x=>x.owner===f&&x.men>0&&!x.move&&!x.forming)){
+  if(a.region===a.reliefDestination)delete a.reliefDestination;
   if(a.withdrawing){seekWithdrawal(s,f,a,issueMove);continue}
+  if(a.reliefDestination){
+   if(remoteRelief(s,f,a,fronts,issueMove))continue;
+   delete a.reliefDestination;
+   if(!s.regions.some(r=>r.owner===f&&r.id===a.region)){
+    a.withdrawing=true;seekWithdrawal(s,f,a,issueMove);continue;
+   }
+  }
   const current=byRegion.get(a.region);
   // Keep defenders at an observed threatened position. Adjacent reserves can
   // join only where the local supply capacity can support their arrival.
@@ -345,11 +395,19 @@ export function aiMilitary(s,f,{issueMove}){
   // dated observations in knownStrength may inform the target choice.
   const target=options.filter(o=>o.k.men<mine*rulerMilitaryJudgment(s,f)).sort((x,y)=>x.k.men-y.k.men)[0];
   if(target)issueMove(a,target.n);
+  else if(!current&&fronts.length&&s.regions.some(r=>r.id===a.region&&r.owner===f&&r.kind!=='capital'))reserves.push(a);
  }
+ // Commit adjacent defenders first, then offer the remaining space to distant columns.
+ for(const army of reserves)remoteRelief(s,f,army,fronts,issueMove);
 }
 
 export function advanceFrontier(s,{issueMove}){
- s.treaties=s.treaties.filter(t=>t.type!=='military_access'||t.expiresAt>monthIndex(s)&&t.parties.every(id=>activeCourt(s,id))&&!atWar(s,...t.parties));
+ const expired=s.treaties.filter(t=>t.type==='military_access'&&
+  (t.expiresAt<=monthIndex(s)||!t.parties.every(id=>activeCourt(s,id))||atWar(s,...t.parties)));
+ if(expired.length){
+  s.treaties=s.treaties.filter(t=>!expired.includes(t));
+  for(const t of expired)recallGuests(s,...t.parties);
+ }
  observe(s);
  for(const o of OASIS)if(o!==s.player)oasisDecides(s,o);
  for(const f of STEPPE)steppeDecides(s,f);
