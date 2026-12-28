@@ -416,6 +416,42 @@ try{
  assert.equal(signed.terms.compensation.treasury,4);
  assert.equal(afterReply.controlScouts[0].status,'pending');
  console.log('War Council paid 2 for a scoped letter and 19 for a traveler. Only two of five Persian stops opened after reload and four months.');
+ // A foreign field camp can hire a local traveler without a forty-month
+ // round trip from Syria. The courier is never a grant of military access.
+ await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const state=newGame('senate',{eurasia:true,seed:230});
+  state.armies.find(a=>a.id==='italy').region='hanHexi';
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ const fieldPanel=async()=>{
+  await page.locator('[data-army="italy"]').first().dispatchEvent('click');
+  await page.locator('.route-planner select').selectOption('shanshanOasis');
+  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+  await permits.locator('summary').click();
+  await permits.locator('[data-investigate="shanshanOasis"]').waitFor();
+ };
+ await fieldPanel();
+ const homeTrip=permits.locator('[data-investigate="shanshanOasis"]');
+ const campTrip=permits.locator('[data-field-scout="shanshanOasis"]');
+ assert.match(await homeTrip.innerText(),/41 gold.*40 months/);
+ assert.match(await campTrip.innerText(),/7 gold.*6 months/);
+ assert.match(await permits.innerText(),/find this army here on return/);
+ await campTrip.click();
+ assert.ok(await homeTrip.isDisabled());
+ await page.locator('#save-slot').selectOption('3');
+ await page.locator('#save').click();
+ const campState=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
+ assert.equal(campState.factions.senate.treasury,128);
+ assert.equal(campState.controlScouts[0].fieldArmyId,'italy');
+ assert.deepEqual(campState.controlScouts[0].route,['hanHexi','shanshanOasis']);
+ assert.ok(!campState.armies.find(a=>a.id==='italy').move);
+ await page.locator('#load').click();
+ await fieldPanel();
+ assert.match(await permits.innerText(),/Camp report pending.*6 months/);
+ assert.ok(await homeTrip.isDisabled());
+ console.log('A six-month Hexi camp trip retained its fee, meeting point and pending status through a Map Lab reload.');
  assert.deepEqual(errors,[]);
  console.log('War Council routes, depot staging, guarded sea cargo, paid land corridors and finite frontier purchases advance and retain their paid state across saves.');
 }finally{await browser.close()}

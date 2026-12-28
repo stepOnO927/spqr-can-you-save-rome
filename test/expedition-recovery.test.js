@@ -122,6 +122,27 @@ test('a long caravan can support negotiations after delivery without refreshing 
  }
 });
 
+test('a withdrawing column loads only actual provisions from a post with a current local right',()=>{
+ for(const allowed of [true,false]){
+  const s=stranded(1),a=unit(s);
+  a.men=2100;a.expeditionSupply.strainMonths=4;
+  assert.ok(recoverExpedition(s,a));
+  for(let i=0;i<4;i++){
+   s.month++;advanceAgreementProposals(s,{autoplayPlayer:true});
+  }
+  const site=s.regions.find(r=>r.id==='media').localEntities.find(e=>e.id==='generated:media');
+  site.foothold={owner:'senate',level:1,stockFood:4};
+  site.access={senate:s.year*12+s.month+(allowed?1:0)};
+  const budget=s.factions.senate.food;
+  assert.ok(recoverExpedition(s,a));
+  assert.equal(a.move.to,'parthia');
+  assert.equal(a.provisions,allowed?4:0);
+  assert.equal(a.provisions+site.foothold.stockFood,4);
+  assert.equal(s.factions.senate.food,budget);
+  assert.equal(upgradeSave(JSON.parse(JSON.stringify(s))).armies.find(r=>r.id===a.id).provisions,a.provisions);
+ }
+});
+
 test('a convoy sustains an ongoing return, including after an interrupted border crossing',()=>{
  for(const status of ['completed','paused']){
   const s=stranded(1),a=unit(s);

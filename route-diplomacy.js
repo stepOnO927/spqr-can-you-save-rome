@@ -54,17 +54,19 @@ export function requestRoutePassage(s,quote,target,territories,compensation=0){
  return sendAgreementProposal(s,s.player,target,'military_access',{access:terms.access,compensation});
 }
 
-export function routeScoutQuote(s,id){
+export function routeScoutQuote(s,id,fieldArmyId){
  if(s.controlScouts?.some(x=>x.actor===s.player&&x.region===id&&x.status==='pending'))return {ok:false,reason:'scouting'};
- const q=quoteControlReport(s,id);
+ const q=quoteControlReport(s,id,s.player,{fieldArmyId});
  if(q.ok&&s.factions[s.player].treasury<q.cost)return {...q,ok:false,reason:'treasury'};
  return q;
 }
 
 export function investigateRouteStop(s,quote,id,expected){
  if(!current(s,quote)||!quote.stops.some(t=>t.id===id))return {ok:false,reason:'changed'};
- const q=routeScoutQuote(s,id);
+ const fieldArmyId=expected?.fieldArmyId;
+ if(fieldArmyId!==undefined&&(fieldArmyId!==quote.armyId||quote.nodes[1]!==id))return {ok:false,reason:'changed'};
+ const q=routeScoutQuote(s,id,fieldArmyId);
  if(!q.ok)return q;
  if(q.cost!==expected?.cost||q.months!==expected?.months||JSON.stringify(q.route)!==JSON.stringify(expected.route))return {ok:false,reason:'changed'};
- return requestControlReport(s,id);
+ return requestControlReport(s,id,s.player,{fieldArmyId});
 }

@@ -1,6 +1,7 @@
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {discoverFrontierLocalities,discoverLocalEntitiesInTheater,localDiscoveryLevel,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
+import {passClosed} from './march-geography.js';
 import {nonMilitaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 
 // Opening control is common campaign knowledge, not a reconstruction of the
@@ -95,13 +96,42 @@ const caravanRoutes=[...ROUTES,['media','shanshanOasis','caravan']];
 const scoutRoads=s=>!s.eurasia&&s.regions.some(r=>r.id==='shanshanOasis')?caravanRoutes:ROUTES;
 const scoutMonths=(kind,region)=>kind==='caravan'?8:(kind==='sea'?3:1)+(['hills','desert'].includes(region?.terrain)?1:0);
 
-// Anonymous merchants leave from an actual owned theater. The court plans
+// A stationary column abroad can hire a local traveler for one land crossing.
+// Only the courier travels. This confers no right to march or draw supplies.
+function fieldStation(s,actor,armyId){
+ const army=s.armies.find(a=>a.id===armyId&&a.owner===actor&&a.men>0);
+ if(!army||army.move||army.siege||army.reorg)return null;
+ return army.region;
+}
+function fieldRoad(from,to){
+ return ROUTES.find(([a,b,kind])=>kind!=='sea'&&((from===a&&to===b)||(from===b&&to===a)));
+}
+function fieldReport(s,destination,actor,fieldArmyId){
+ const origin=fieldStation(s,actor,fieldArmyId),road=origin&&fieldRoad(origin,destination);
+ if(!road||reportedControl(s,actor,origin)?.owner===actor||!s.regions.some(r=>r.id===origin))return {ok:false,reason:'origin'};
+ for(const id of [origin,destination]){
+  const host=reportedControl(s,actor,id)?.owner??null;
+  if(!nonMilitaryAccessStatus(s,actor,id,host,'commercial').allowed)return {ok:false,reason:'route'};
+ }
+ const months=scoutMonths(road[2],s.regions.find(r=>r.id===destination));
+ // Do not sell a round trip the traveler cannot complete in the
+ // advertised window. The two preparation months are spent at rest.
+ const closed=delay=>passClosed((s.month-1+delay)%12+1,origin,destination);
+ if(closed(0))return {ok:false,reason:'snow'};
+ for(let leg=1;leg<=months;leg++){
+  if(closed(leg)||closed(months+2+leg))return {ok:false,reason:'snow'};
+ }
+ return {ok:true,fieldArmyId,origin,route:[origin,destination],legMonths:[months],months:months*2+2,cost:3+months*2};
+}
+
+// Ordinary merchants leave from an actual owned theater. The court plans
 // with dated control reports; each leg checks real control when reached.
-export function quoteControlReport(s,destination,actor=s.player){
+export function quoteControlReport(s,destination,actor=s.player,{fieldArmyId}={}){
  initializeControlKnowledge(s);
  if(!s.factions?.[actor]||!s.regions.some(region=>region.id===destination&&region.owner!==actor))return {ok:false,reason:'unavailable'};
  const origins=s.regions.filter(region=>region.owner===actor).map(region=>region.id).sort();
  if(!origins.length)return {ok:false,reason:'origin'};
+ if(fieldArmyId!==undefined)return fieldReport(s,destination,actor,fieldArmyId);
  const best=new Map(origins.map(id=>[id,{months:0,route:[id],legMonths:[],seaLegs:0}])),pending=new Set(s.regions.map(region=>region.id));
  const roads=scoutRoads(s);
  while(pending.size){
@@ -156,6 +186,9 @@ export function validControlScoutRoutes(s){
  if(s.controlScouts!==undefined&&(!Array.isArray(s.controlScouts)||s.controlScouts.length>maxControlScouts))return false;
  for(const op of s.controlScouts||[]){
   if(!op||typeof op!=='object'||Array.isArray(op))return false;
+  if(op.fieldArmyId!==undefined&&(
+     typeof op.fieldArmyId!=='string'||!op.fieldArmyId||op.fieldArmyId.length>160||
+     !Array.isArray(op.route)||op.route.length!==2||!fieldRoad(op.origin,op.region)))return false;
   if(op.route===undefined)continue; // Historical saves had four-month reports.
   const nodes=op.route,legs=op.legMonths,roads=scoutRoads(s);
   if(!Array.isArray(nodes)||nodes.length<2||nodes.length>regions.size||new Set(nodes).size!==nodes.length||nodes[0]!==op.origin||nodes.at(-1)!==op.region||nodes.some(id=>!regions.has(id))||!Array.isArray(legs)||legs.length!==nodes.length-1||legs.some(months=>!Number.isInteger(months)||months<1||months>8)||nodes.some((id,index)=>index>0&&!roads.some(([a,b])=>a===id&&b===nodes[index-1]||b===id&&a===nodes[index-1]))||!s.factions?.[op.actor]||!['pending','complete','no_reply'].includes(op.status)||!['outbound','return','returned'].includes(op.phase)||!Number.isInteger(op.legIndex)||op.legIndex<0||op.legIndex>=nodes.length||!Number.isInteger(op.legRemaining)||op.legRemaining<0||op.legRemaining>8||!Number.isInteger(op.preparation)||op.preparation<0||op.preparation>2||!Number.isInteger(op.remaining)||op.remaining<0||op.remaining>200||!Number.isInteger(op.cost)||op.cost<5||op.cost>500||!Number.isInteger(op.year)||!Number.isInteger(op.month)||op.month<1||op.month>12||op.year*12+op.month>s.year*12+s.month)return false;
@@ -178,12 +211,12 @@ export function validControlScoutRoutes(s){
 
 // An unnamed traveler observes a specified theater halfway through a round trip.
 // Its sealed observation stays private until the return journey succeeds.
-export function requestControlReport(s,id,actor=s.player){
+export function requestControlReport(s,id,actor=s.player,options={}){
  initializeControlKnowledge(s);s.controlScouts||=[];
  const r=s.regions.find(x=>x.id===id),f=s.factions[actor];
  if(!r||!f||!s.regions.some(x=>x.owner===actor)||r.owner===actor)return {ok:false,reason:'unavailable'};
  if(s.controlScouts.some(x=>x.actor===actor&&x.region===id&&x.status==='pending'))return {ok:false,reason:'pending'};
- const quote=quoteControlReport(s,id,actor);
+ const quote=quoteControlReport(s,id,actor,options);
  if(!quote.ok)return quote;
  if(f.treasury<quote.cost)return {ok:false,reason:'treasury'};
  if(s.controlScouts.length>=maxControlScouts){
@@ -192,7 +225,7 @@ export function requestControlReport(s,id,actor=s.player){
   s.controlScouts.splice(index,1);
  }
  f.treasury-=quote.cost;
- s.controlScouts.unshift({actor,region:id,status:'pending',remaining:quote.months,year:s.year,month:s.month,origin:quote.origin,route:quote.route,legMonths:quote.legMonths,legIndex:0,legRemaining:quote.legMonths[0],phase:'outbound',preparation:0,cost:quote.cost});
+ s.controlScouts.unshift({actor,...(quote.fieldArmyId?{fieldArmyId:quote.fieldArmyId}:{}),region:id,status:'pending',remaining:quote.months,year:s.year,month:s.month,origin:quote.origin,route:quote.route,legMonths:quote.legMonths,legIndex:0,legRemaining:quote.legMonths[0],phase:'outbound',preparation:0,cost:quote.cost});
  if(actor===s.player)log(s,`Travelers set out on a ${quote.months}-month round trip to investigate a theater.`,`商旅已出发调查战区，预计往返${quote.months}个月。`);
  return {ok:true,cost:quote.cost,months:quote.months,route:quote.route};
 }
@@ -221,9 +254,18 @@ function advanceRoutedScout(s,op){
  const next=op.phase==='outbound'?op.route[op.legIndex+1]:op.route[op.legIndex-1];
  const region=s.regions.find(item=>item.id===next);
  const access=region&&nonMilitaryAccessStatus(s,op.actor,next,region.owner,'commercial');
- if(!access||!access.allowed&&access.reason!=='war'){
+ // The traveler must find the dispatching army at the rendezvous on
+ // return. Lost contact never publishes a sealed observation.
+ const field=!!op.fieldArmyId;
+ const missed=field&&op.phase==='return'&&fieldStation(s,op.actor,op.fieldArmyId)!==op.origin;
+ const start=field&&op.phase==='outbound'&&s.regions.find(r=>r.id===op.origin);
+ const closed=start&&!nonMilitaryAccessStatus(s,op.actor,start.id,start.owner,'commercial').allowed;
+ if(missed||closed||(field&&passClosed(s.month,op.origin,op.region))||!access||(!access.allowed&&(field||access.reason!=='war'))){
   op.status='no_reply';delete op.sealed;op.resolvedYear=s.year;op.resolvedMonth=s.month;
-  if(op.actor===s.player)log(s,'No traveler report arrived; a border or return route may have interrupted the journey.','没有收到商旅报告；边境或返程路线可能阻断了行程。');
+  if(op.actor===s.player){
+   if(missed)log(s,'The traveler missed the army at the agreed camp. No report arrived.','商旅未能在约定驻地与部队会合，报告未送达。');
+   else log(s,'No traveler report arrived; a border or return route may have interrupted the journey.','没有收到商旅报告；边境或返程路线可能阻断了行程。');
+  }
   return;
  }
  op.legIndex+=op.phase==='outbound'?1:-1;

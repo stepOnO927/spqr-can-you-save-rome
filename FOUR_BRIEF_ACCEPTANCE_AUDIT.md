@@ -302,6 +302,14 @@ In the seed 230 Senate round trip, taking over in Guanzhong at month 115 previou
 
 [World of Kings §66](test/suzerainty.test.js) uses Parthia and Armenia with three paid improvements at seed 230. Armenia retains its ruler, title, treasury and army. It can fund commerce with Egypt while an offensive pact is restricted. Three monthly save cycles check tribute, passage and government continuity. Termination ends the military right and restores the independent map color.
 
+## Reports from a field camp and withdrawal with stores
+
+The [War Council](map-lab/route-diplomacy-ui.js) lets a stationary army abroad hire a civilian traveler for the first neighboring land stop, alongside the existing expedition from a home theater. The traveler checks commercial access on the outward and return journey. A known winter closure can rule out the advertised window. A courier cannot grant military access, reveal a sealed observation or deliver to another command. The original army must be at the rendezvous on return. Refusal, interception and inaccurate reports remain possible. Existing missions from home and old four-month saves do not require a field army.
+
+In [the field scenario](test/expedition-field-scouts.test.js), investigation of Shanshan from Hexi costs 7 treasury and six months, compared with 41 and forty months from Syria. The [browser check](tools/expedition-brief-smoke.mjs) starts with a staged army and exercises price selection, duplicate protection, the actual saved fee and the pending rendezvous after reload.
+
+For the gameplay addendum §§7–10 and 22 and World of Kings §§18 and 24, a hard or expert AI can recall larger forces after four months of supply strain when currently cut off abroad. A small detachment without march provisions remains eligible at two months. The army must have completed its expedition and still be on that itinerary, or be resuming its own interrupted withdrawal. It checks for inbound cargo and active orders, compares the cost and time of scouting, and can draw the next leg's missing provisions from a local post with current rights. The stores come out of the post immediately. See [withdrawal checks](test/expedition-recovery.test.js). An investigation can fail and a host can still refuse passage.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** review the density of individually attested settlements, leaders and tribal territories across the Mediterranean, Iran, Central Asia and Han world separately from the 59 regional references. Keep random simulated polities separate from attested places and avoid invented precise borders.

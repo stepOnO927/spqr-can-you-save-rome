@@ -74,13 +74,28 @@ export function appendRouteDiplomacy(row,{state,army,route,name,language,getStat
    const entry=make('div','','route-observation'),id=stop.id;
    const source=stop.owner?(FACTIONS[stop.owner]?.short?.[zh?1:0]||stop.owner)+' · '+campaignDate(stop.month,stop.year,language):pick('Unknown','未知');
    const button=make('button');button.type='button';button.dataset.investigate=id;
+   const field=make('button'),note=make('small');
+   field.type='button';field.dataset.fieldScout=id;
    const update=()=>{
     const q=routeScoutQuote(state,id);
     button.disabled=!q.ok;
     button.textContent=q.ok?pick('Investigate · '+q.cost+' gold · '+q.months+' months','派商旅 · '+q.cost+' 金 · '+q.months+' 个月'):problem(q.reason);
     button.onclick=()=>run(()=>investigateRouteStop(state,quote,id,q));
+    const offer=id===quote.nodes[1]&&routeScoutQuote(state,id,army.id);
+    const pending=state.controlScouts?.find(op=>op.status==='pending'&&op.actor===state.player&&op.region===id&&op.fieldArmyId===army.id);
+    field.hidden=!offer?.fieldArmyId;
+    field.disabled=!offer?.ok;
+    if(!field.hidden){
+     field.textContent=pick('Hire at camp · '+offer.cost+' gold · '+offer.months+' months','驻地雇商旅 · '+offer.cost+' 金 · '+offer.months+' 个月');
+     field.onclick=()=>run(()=>investigateRouteStop(state,quote,id,offer));
+    }
+    const snow=offer?.reason==='snow';
+    note.hidden=field.hidden&&!pending&&!snow;
+    note.textContent=snow?pick('Camp trip unavailable. Snow blocks the outward or return crossing.','驻地调查暂不可用，去程或返程将遇封山。'):(pending?pick('Camp report pending · '+pending.remaining+' months. ','驻地调查剩余 '+pending.remaining+' 个月。'):'')+
+     pick('The traveler must find this army here on return. A closed commercial border can stop the trip.',
+      '商旅返回时须在原地找到这支部队。商路封闭也会导致失联。');
    };
-   entry.append(make('div',name(id)+' · '+source),button);panel.append(entry);
+   entry.append(make('div',name(id)+' · '+source),button,field,note);panel.append(entry);
    checks.push(update);update();
   }
  };
