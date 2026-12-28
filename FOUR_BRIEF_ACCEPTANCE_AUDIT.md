@@ -324,6 +324,12 @@ An automated withdrawing column may place the same bid while waiting, leaving fo
 
 [Focused tests](test/camp-rations.test.js) cover foreign stock privacy, conserved cash and food, refusal, transfer limits, reloading, diplomatic reserves and the march. The [browser scenario](tools/expedition-brief-smoke.mjs) follows a purchase from the atlas to the campaign. Exploratory expert seed 230 at Guanzhong returned to Syria with 84 of 2,161 soldiers after 415 months, compared with one after 486 in the earlier build. The player established the position and then handed it to the AI. This is still a catastrophic loss. The fixed bid, reserve and timing limits are balance choices, not historical prices.
 
+### Following troops through a consolidation
+
+On the seed 230 return from Shanshan the 537 survivors reached Syria after 70 months. At month 118 an AI attack combined them with a 5,932-person force. The successor `levy7` had 6,469 soldiers, 3 remaining soldier-months and a record of 5,997 consumed. Its `mergedFrom` list includes `italy`. Stop attributing subsequent individual casualties to the original formation at that point.
+
+Both player and AI combinations transfer carried food, march stocks, mounts, equipment and purchase history. A full transfer cannot remove the destination of an inbound land or sea shipment or a unit with delivered cargo still on hand. [Field force tests](test/field-forces.test.js) check the monthly receipt after loading, including reserves, a declined concentration and the initial load of an unissued levy. The normal battle estimate still uses combined combat attributes. A manual reorganization retains its readiness cost.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** review the density of individually attested settlements, leaders and tribal territories across the Mediterranean, Iran, Central Asia and Han world separately from the 59 regional references. Keep random simulated polities separate from attested places and avoid invented precise borders.

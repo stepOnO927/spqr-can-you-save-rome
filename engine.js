@@ -6,7 +6,7 @@ import {considerRelief,validateRelief,localTruce,reconcileRelief} from './town-r
 import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
 import {advanceLiving,validateLiving} from './living.js';
 import {settleEstates} from './estates.js';
-import {leadFirst,distributeLosses,detachForCourt} from './field-forces.js';
+import {leadFirst,distributeLosses,detachForCourt,combineForAttack} from './field-forces.js';
 import {validCouncilVisits} from './local-court-visits.js';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 import {advanceLegend} from './legend.js?v=world-main-merge-1';
@@ -2451,8 +2451,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
        const fortReport=reportedFortification(s,owner,step),estimatedFort=fortReport&&!fortReport.stale?fortReport.band[0]:1;
        const assessment=(unit)=>assessAttack({ownMen:unit.men,morale:unit.morale,skill:unit.skill,experience:unit.experience,food:f.food,estimatedTotal:estimate,reportedTheaters:theaters,sightings,terrain:dest.terrain,fort:estimatedFort,difficulty:s.difficulty});
        if(!assessment(a).favorable&&here.owner===owner){
-        const support=s.armies.filter(b=>b!==a&&b.owner===owner&&!reservedArmies.has(b.id)&&b.region===a.region&&!b.move&&!b.siege&&b.men>0&&a.men+b.men<=15000&&a.men+b.men<=here.supply*1000).sort((x,y)=>y.men-x.men).find(b=>{const total=a.men+b.men;return assessment({men:total,morale:(a.morale*a.men+b.morale*b.men)/total,skill:(a.skill*a.men+b.skill*b.men)/total,experience:(a.experience*a.men+b.experience*b.men)/total}).favorable});
-        if(support){const total=a.men+support.men;for(const property of ['morale','skill','experience'])a[property]=Math.round((a[property]*a.men+support[property]*support.men)/total*10)/10;a.men=total;(a.mergedFrom||=[]).push(support.id,...(support.mergedFrom||[]));s.armies=s.armies.filter(b=>b!==support)}
+        combineForAttack(s,owner,a,new Set([...reservedArmies,...watch]),unit=>assessment(unit).favorable);
        }
        if(!assessment(a).favorable){heldForPreparation=true;if(here.owner===owner)break;continue}
       }

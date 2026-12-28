@@ -37,6 +37,9 @@ async function handoff(player,occupation=false){
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  },{player,occupation});
  await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+ await waitForTheaterLayers();
+}
+async function waitForTheaterLayers(){
  await page.waitForFunction(()=>!!(window.__atlasCamera?.getLayer('context-hit')&&window.__atlasCamera.getLayer('road-hit')),undefined,{polling:200,timeout:90000});
 }
 async function hit(id,touch=false){
@@ -85,9 +88,9 @@ try{
  await page.locator('#start-campaign').click();
  await page.locator('#open-atlas').click();
  await page.waitForURL('**/map-lab/');
- // Saving only needs the campaign handlers. The polygon checks below wait
- // separately for the map style, roads and selectable layers to finish.
- await page.waitForFunction(()=>!!window.__atlasCamera,undefined,{polling:200,timeout:60000});
+ // The camera exists before the map load callback creates the outlying
+ // buttons. Wait for the same usable layers as the subsequent handoffs.
+ await waitForTheaterLayers();
  await page.locator('.outlying-theater[data-theater="puli"]').waitFor({state:'attached'});
  await page.locator('#save').click();
  const proof=await page.evaluate(()=>{

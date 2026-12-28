@@ -23,35 +23,44 @@ export function restructure(s,sourceId,count,targetId=null){
 export function detachForCourt(s,actor,sourceId,count){
  return restructureFor(s,actor,sourceId,count,null);
 }
-function restructureFor(s,actor,sourceId,count,targetId){
- const source=s.armies.find(a=>a.id===sourceId);
- if(!canRestructureFor(s,source,actor)||!Number.isSafeInteger(count)||count<=0||count>source.men)
-  return {ok:false,reason:'unavailable'};
- const remaining=source.men-count,joining=targetId!==null;
- let target=joining?s.armies.find(a=>a.id===targetId):null;
- if(joining&&(!canRestructureFor(s,target,actor)||target===source||source.region!==target.region))
-  return {ok:false,reason:'location'};
- if(joining&&target.men+count>15000)return {ok:false,reason:'capacity'};
- if(!joining&&(!remaining||count<100||remaining<100))return {ok:false,reason:'size'};
- if(remaining>0&&remaining<100)return {ok:false,reason:'size'};
- if(!remaining&&(source.seaSupplyCargo?.stockFood||source.seaSupplyCargo?.shipments?.length))
-  return {ok:false,reason:'cargo'};
- // Support companies and their equipment must not be cloned into a detachment.
- const staff=staffLimit(s,actor);
- if(!joining&&(staff.used>=staff.cap||staff.raised>=2))return {ok:false,reason:'staff'};
- const before=source.men;
- if(!joining){
-  let id;
-  do{id='det'+s.nextArmy++}while(s.armies.some(a=>a.id===id));
-  target={id,detachment:true,owner:source.owner,region:source.region,men:0,
-   name:['Detachment '+id.slice(3),'第'+id.slice(3)+'分队'],
-   commander:['Officer','军官'],move:null,siege:null,journeyHistory:[],provisions:0};
+function committedCargo(source){
+ return [source.landSupplyCargo,source.seaSupplyCargo].some(c=>c?.stockFood>0||c?.shipments?.length>0);
+}
+// Use the same transfer as a manual consolidation. The commander may
+// reject the resulting force before any provisions or troops are moved.
+export function combineForAttack(s,actor,target,reserved,accept){
+ if(target.owner!==actor||!s.armies.includes(target)||target.move||target.siege||target.reorg||!(target.men>0))return null;
+ const limit=Math.min(15000,(s.regions.find(r=>r.id===target.region)?.supply||0)*1000);
+ const candidates=s.armies.filter(b=>b!==target&&!reserved.has(b.id)&&b.region===target.region&&
+  b.owner===actor&&b.men>0&&!b.move&&!b.siege&&!b.training&&!b.reorg&&
+  !['active','paused'].includes(b.expedition?.status)&&b.order?.source!=='frontier_ai'&&
+  !committedCargo(b)&&
+  target.men+b.men<=limit).sort(leadFirst);
+ for(const b of candidates){
+  // In a tactical concentration the existing formations fight together.
+  // Preserve the normal combat estimate instead of applying the staff
+  // reorganization penalties for disbanding and rebuilding a line.
+  const men=target.men+b.men,proposed={men};
+  for(const k of ['morale','skill','experience'])proposed[k]=(target[k]*target.men+b[k]*b.men)/men;
+  if(!accept(proposed))continue;
+  // A newly levied force can still be awaiting its initial pack.
+  // Round the allocation once for the combined strength and credit
+  // the incoming train before issuing anything to the new levy.
+  if(target.provisions==null){
+   const capacity=Math.ceil(men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
+   const incoming=b.provisions??Math.ceil(b.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
+   target.provisions=Math.min(Math.ceil(target.men/1000*MARCH_CONFIG.provisionCapacityPerThousand),Math.max(0,capacity-incoming));
+  }
+  transferStores(b,target,b.men);
+  for(const k of ['morale','skill','experience'])target[k]=Math.round(proposed[k]*10)/10;
+  target.men=men;
+  s.armies=s.armies.filter(army=>army!==b);
+  return b.id;
  }
- const combined=target.men+count;
- for(const key of ['morale','experience','skill','fatigue']){
-  const value=((target[key]||0)*target.men+(source[key]||0)*count)/combined;
-  target[key]=Number.isInteger(value)?value:Math.round(value*100)/100;
- }
+ return null;
+}
+function transferStores(source,target,count){
+ const before=source.men,remaining=before-count;
  const capacity=a=>Math.ceil(a.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
  source.provisions??=capacity(source);
  target.provisions??=capacity(target);
@@ -65,11 +74,51 @@ function restructureFor(s,actor,sourceId,count,targetId){
   for(const [key,value] of Object.entries(source.equipmentMaterials))
    target.equipmentMaterials[key]=(target.equipmentMaterials[key]||0)+value;
  }
- target.men=combined;
- source.men=remaining;
+ if(!remaining){
+  (target.mergedFrom||=[]).push(source.id,...(source.mergedFrom||[]));
+  if(source.provisionsUsed)target.provisionsUsed=(target.provisionsUsed||0)+source.provisionsUsed;
+ }
  // Reorganizing a fed column does not create a second purchase window.
  if(source.campPurchaseMonth!=null)target.campPurchaseMonth=Math.max(target.campPurchaseMonth??-Infinity,source.campPurchaseMonth);
  if(source.lastReinforcedAt!=null)target.lastReinforcedAt=Math.max(target.lastReinforcedAt??-Infinity,source.lastReinforcedAt);
+}
+function combinedReadiness(target,source,count){
+ const men=target.men+count,combined={men};
+ for(const key of ['morale','experience','skill','fatigue']){
+  const value=((target[key]||0)*target.men+(source[key]||0)*count)/men;
+  combined[key]=Number.isInteger(value)?value:Math.round(value*100)/100;
+ }
+ combined.fatigue=Math.min(100,combined.fatigue+8);
+ combined.morale=Math.max(0,combined.morale-3);
+ return combined;
+}
+function restructureFor(s,actor,sourceId,count,targetId){
+ const source=s.armies.find(a=>a.id===sourceId);
+ if(!canRestructureFor(s,source,actor)||!Number.isSafeInteger(count)||count<=0||count>source.men)
+  return {ok:false,reason:'unavailable'};
+ const remaining=source.men-count,joining=targetId!==null;
+ let target=joining?s.armies.find(a=>a.id===targetId):null;
+ if(joining&&(!canRestructureFor(s,target,actor)||target===source||source.region!==target.region))
+  return {ok:false,reason:'location'};
+ if(joining&&target.men+count>15000)return {ok:false,reason:'capacity'};
+ if(!joining&&(!remaining||count<100||remaining<100))return {ok:false,reason:'size'};
+ if(remaining>0&&remaining<100)return {ok:false,reason:'size'};
+ if(!remaining&&committedCargo(source))
+  return {ok:false,reason:'cargo'};
+ // Support companies and their equipment must not be cloned into a detachment.
+ const staff=staffLimit(s,actor);
+ if(!joining&&(staff.used>=staff.cap||staff.raised>=2))return {ok:false,reason:'staff'};
+ if(!joining){
+  let id;
+  do{id='det'+s.nextArmy++}while(s.armies.some(a=>a.id===id));
+  target={id,detachment:true,owner:source.owner,region:source.region,men:0,
+   name:['Detachment '+id.slice(3),'第'+id.slice(3)+'分队'],
+   commander:['Officer','军官'],move:null,siege:null,journeyHistory:[],provisions:0};
+ }
+ const readiness=combinedReadiness(target,source,count);
+ transferStores(source,target,count);
+ Object.assign(target,readiness);
+ source.men=remaining;
  if(!joining){
   const usage={period:s.year*12+s.month,raised:staff.raised+1};
   if(actor===s.player)s.fieldStaff=usage;
@@ -78,12 +127,10 @@ function restructureFor(s,actor,sourceId,count,targetId){
   s.armies.push(target);
  }
  // Re-forming a line costs readiness even if the troops rejoin immediately.
- for(const unit of [source,target]){
-  unit.fatigue=Math.min(100,(unit.fatigue||0)+8);
-  unit.morale=Math.max(0,unit.morale-3);
- }
+ source.fatigue=Math.min(100,(source.fatigue||0)+8);
+ source.morale=Math.max(0,source.morale-3);
  if(!remaining)s.armies.splice(s.armies.indexOf(source),1);
- return {ok:true,id:target.id,remaining,men:combined};
+ return {ok:true,id:target.id,remaining,men:target.men};
 }
 
 // Largest force leads. Break ties by stable ID, never the order of the save file.
