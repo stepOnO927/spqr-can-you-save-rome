@@ -177,6 +177,12 @@ try{
   if(month<4||month%3===0)await march();
   const before=await el('.map-toolbar h2').innerText();
   await click('#step');
+  // A four-path milestone can pause the command campaign before its outcome.
+  const notice='dialog.imm[open] [data-do="close"]';
+  if(await exists(notice)){
+   entry('milestone',(await el('dialog.imm[open]').innerText()).slice(0,140));
+   await click(notice);
+  }
   const date=await el('.map-toolbar h2').innerText();assert.notEqual(date,before);
   entry(date,await el('.victory-progress').innerText());
   if(await exists('#review-battle')&&await el('#review-battle').getAttribute('data-battle-id')!==last){

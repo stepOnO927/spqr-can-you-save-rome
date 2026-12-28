@@ -1835,9 +1835,13 @@ export function recoverExpedition(s,a,reserve=0){
  const owner=a.owner,order=a.expedition,supply=a.expeditionSupply;
  if(!s.eurasia||!['hard','expert'].includes(s.difficulty)||owner==='rebels'||a.men<=0||a.men>1200||
     a.move||a.siege||a.reorg||planControlled(s,a.id)||a.order?.source==='frontier_ai'||
-    order?.status!=='completed'||order.southernPost||order.localObjectiveId||
-    supply?.status!=='cut_off'||!(supply.strainMonths>=2)||a.landSupplyCargo?.shipments?.length||
-    a.seaSupplyCargo?.shipments?.length||a.provisions>0)return false;
+    !order||order.southernPost||order.localObjectiveId)return false;
+ const resuming=order.returning===true&&order.status==='paused'&&['permission','supply'].includes(order.reason);
+ if(order.status!=='completed'&&!resuming)return false;
+ // Fresh supplies can avert a withdrawal. Once the return starts, they
+ // sustain the march instead of cancelling it one station short of home.
+ if(!order.returning&&(supply?.status!=='cut_off'||!(supply.strainMonths>=2)||
+    a.landSupplyCargo?.shipments?.length||a.seaSupplyCargo?.shipments?.length||a.provisions>0))return false;
  const here=reportedControl(s,owner,a.region)?.owner;
  if(!here||here===owner||isWar(s,owner,here))return false;
  const home=new Set(s.regions.filter(r=>r.owner===owner&&r.administrativeStatus!=='occupied').map(r=>r.id));
@@ -1856,7 +1860,9 @@ export function recoverExpedition(s,a,reserve=0){
  if(!route)return false;
  const first=route.legs[0],target=first.reportedOwner,now=s.year*12+s.month;
  if(target&&['legal','treaty'].includes(first.status)){
-  return startExpedition(s,a.id,[a.region,first.to],owner).ok;
+  const move=startExpedition(s,a.id,[a.region,first.to],owner);
+  if(move.ok)move.expedition.returning=true;
+  return move.ok;
  }
  const cash=s.factions[owner].treasury-reserve;
  const last=(s.world.agreementLetters||[]).findLast(l=>l.actor===owner&&l.target===target&&l.type==='military_access');
@@ -2078,7 +2084,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   const reservedObjectives=jointReservedObjectives(s,owner),reservedArmies=jointReservedArmies(s,owner);
   if(strongPlanning)manageSouthernPost(s,owner,reservedArmies,postOpportunity);
   if(strongPlanning&&s.eurasia)for(const army of s.armies){
-    if(army.owner!==owner||army.expedition?.status!=='completed'||reservedArmies.has(army.id)||watch.has(army.id))continue;
+    if(army.owner!==owner||army.men>1200||!army.expedition||reservedArmies.has(army.id)||watch.has(army.id))continue;
     if(recoverExpedition(s,army,frontierReserve(s,owner))){watch.add(army.id);break}
   }
   const enemies=s.regions.filter(r=>!reservedObjectives.has(r.id)&&isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
@@ -2656,7 +2662,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceLiving(s);
   if(s.front&&roman(s)&&imperiumOn(s))for(const id of ['caesar','senate'])fieldPolitics(s,id,autoplayPlayer||id!==s.player,adjacent,log);
   if(s.front&&!war)front.recover(s);
-  if(s.front&&roman(s)&&s.difficulty==='standard'){
+  if(s.front&&roman(s)&&['standard','hard','expert'].includes(s.difficulty)){
    for(const owner of ['caesar','senate']){
     if(owner===s.player&&!autoplayPlayer)continue;
     if(!front.internRemnant(s,owner,log))front.hireOutEscort(s,owner,true);

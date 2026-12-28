@@ -136,6 +136,16 @@ async function checkLiving(p){
  await act('work')
  await act('next')
  await act('works')
+ // The map can focus a newly occupied or besieged district after advancing.
+ // Select a legal work site through the same visible picker as the player.
+ const districts=p.locator('.lv-dialog [data-district]')
+ const sites=await districts.locator('option').evaluateAll(options=>options.map(o=>o.value))
+ const aqueduct=p.locator('.lv-dialog [data-lv="build:0"]')
+ for(const site of sites){
+  if(await aqueduct.isEnabled())break
+  await districts.selectOption(site)
+ }
+ assert.ok(await aqueduct.isEnabled(),await p.locator('.lv-dialog').innerText())
  await act('build:0')
  await act('council')
  

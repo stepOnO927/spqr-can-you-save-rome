@@ -43,6 +43,22 @@ test('a cut-off remnant pays for a scoped letter, waits through reload, and marc
  }
 });
 
+test('a convoy sustains an ongoing return, including after an interrupted border crossing',()=>{
+ for(const status of ['completed','paused']){
+  const s=stranded(1),a=unit(s);
+  a.region='parthia';
+  a.expedition={...a.expedition,status,returning:true,reason:status==='paused'?'permission':null,
+   nodes:status==='paused'?['parthia','syria']:['media','parthia'],
+   destination:status==='paused'?'syria':'parthia',nextIndex:1};
+  a.expeditionSupply.status='land_supply';
+  assert.equal(recoverExpedition(s,a),true);
+  assert.equal(a.move.to,'syria');
+  assert.equal(a.region,'parthia');
+  assert.equal(a.expedition.returning,true);
+  assert.equal(upgradeSave(JSON.parse(JSON.stringify(s))).armies.find(u=>u.id===a.id).move.to,'syria');
+ }
+});
+
 test('recovery respects existing orders, supply and treasury reservations',()=>{
  for(const change of [{men:1201},{provisions:2},{reorg:{}},{siege:{}},{expedition:{status:'active'}},
    {expedition:{status:'completed',southernPost:true}},{landSupplyCargo:{shipments:[{}]}}]){

@@ -35,6 +35,22 @@ test('escort consumes reservists, cannot erase deep arrears, and needs an escort
  f.manpower=4000;assert.equal(hireOutEscort(structuredClone(s),'caesar',true),null);
  s.month++;s.armies=[];assert.equal(hireOutEscort(s,'caesar'),null);
 });
+test('hard and expert remnants can earn an escort fee once per month from real reserves',()=>{
+ for(const difficulty of ['hard','expert']){
+  const s=state(),f=s.factions.caesar;
+  s.difficulty=difficulty;
+  Object.assign(f,{food:3,treasury:1,manpower:2640});
+  const receipt=hireOutEscort(s,'caesar',true);
+  assert.deepEqual(receipt,{food:2,treasury:2,manpower:1440});
+  assert.deepEqual([f.food,f.treasury,f.manpower],[5,3,1200]);
+  assert.equal(hireOutEscort(s,'caesar',true),null);
+  s.month++;
+  assert.equal(hireOutEscort(s,'caesar',true),null);
+  f.manpower=3000;
+  s.armies[0].siege={region:'roma'};
+  assert.equal(hireOutEscort(s,'caesar',true),null);
+ }
+});
 test('only old contested and politically exhausted commands seek a late settlement',()=>{
  const s=state();s.front.chamber={caesar:10,senate:11};s.factions.caesar.legitimacy=25;
  assert.equal(seekSettlement(s,'caesar','senate'),false);
