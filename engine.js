@@ -85,7 +85,7 @@ import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagu
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,nonMilitaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
-import {canAwaitRelief,requestSupplyPassage} from './supply-diplomacy.js';
+import {canAwaitRelief,requestSupplyPassage,requestExpeditionPassage} from './supply-diplomacy.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validCampPurchase,spendFieldRations,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
 import {planRoutes,activeModifiers,marchBudget,arrivalAccess,departureDelay} from './route-planner.js';
@@ -2274,6 +2274,18 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     pursueSeats(s,owner,available.filter(a=>!reservedArmies.has(a.id)&&!['active','paused'].includes(a.expedition?.status)&&!front.localCommand(s,a)),reservedObjectives);
   }
   const observedPressure=strongPlanning?observeAttackPattern(s,owner):null;
+  // Revisit a depot road between quarterly reviews while envoys are
+  // travelling or have just returned. A letter itself grants no access.
+  const depotTalks=new Set();
+  const hasStores=strongPlanning&&enemies.length&&s.regions.some(r=>r.localEntities?.some(site=>site.foothold?.owner===owner&&site.foothold.stockFood>0));
+  if(hasStores){
+    for(const letter of s.world.agreementLetters||[]){
+      if(letter.actor!==owner||letter.type!=='military_access')continue;
+      const date=letter.delivered||letter.sent;
+      if(letter.status==='pending'||letter.status==='accepted'&&s.year*12+s.month-(date.year*12+date.month)<3)
+        for(const id of letter.access?.permittedTerritories||[])depotTalks.add(id);
+    }
+  }
   for(const a of available){
     if(a.move||!s.armies.includes(a))continue;
     // A scheduled AI expedition owns its army's next movement. At a planned
@@ -2358,23 +2370,32 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     // A column can use a stocked depot or live entirely off its own
     // connected land corridor if it can fund the whole march.
     const lastExpeditionEnd=a.expedition?.finished?.year*12+a.expedition?.finished?.month;
-    if(strongPlanning&&owner!=='rebels'&&s.month%3===2&&!['recover','stabilize'].includes(strategy?.goal)&&here.owner===owner&&!threatened.length
+    if(strongPlanning&&owner!=='rebels'&&!reservedArmies.has(a.id)&&(s.month%3===2||depotTalks.size)&&!['recover','stabilize'].includes(strategy?.goal)&&here.owner===owner&&!threatened.length
       &&a.men>=3000&&a.morale>=60&&f.food>=25&&f.treasury>=20
       &&(!Number.isFinite(lastExpeditionEnd)||now-lastExpeditionEnd>=3)){
       let ordered=false;
+      const closedRoads=[];
+      let awaitThaw=false;
       for(const {r} of targets.slice(0,4)){
         // Among lawful alternatives, prefer the corridor with less projected
         // ration exposure. A shortage is still a risk, not an automatic veto:
         // field armies can march while underfed and pay real attrition.
         const options=[...(planRoutes(s,a.id,r.id).routes||[])].sort((left,right)=>(left.brief?.marchSupply?.knownRations?.shortfall??Infinity)-(right.brief?.marchSupply?.knownRations?.shortfall??Infinity)||left.score-right.score);
         for(const route of options){
-          if(route.nodes.length<3||route.nodes.length>6||!route.brief?.homeBase||!['legal','treaty','supply_risk'].includes(route.status)
-            ||route.legs.some(leg=>!['legal','treaty'].includes(leg.status))
-            ||route.legs.slice(0,-1).some(leg=>isWar(s,owner,leg.reportedOwner)))continue;
-          const first=route.brief.marchSupply.legs[0];
-          if(first?.food==null||route.brief.risk.some(item=>item.kind==='season_blocked'))continue;
+          if(route.nodes.length<3||route.nodes.length>6||!route.brief?.homeBase||
+             route.legs.slice(0,-1).some(leg=>isWar(s,owner,leg.reportedOwner)))continue;
           const interior=new Set(route.nodes.slice(1,-1));
+          const negotiated=depotTalks.size&&[...interior].some(id=>depotTalks.has(id));
+          if(s.month%3!==2&&!negotiated)continue;
+          if(hasStores&&route.status==='requires_permission')closedRoads.push(route);
+          if(route.legs.some(leg=>!['legal','treaty'].includes(leg.status)))continue;
           const depots=route.brief.staging.filter(point=>interior.has(point.theater)&&point.depotId&&point.storedFood>=route.brief.monthlyDepotFood);
+          // A late reply may arrive in winter. Allow the pass to reopen
+          // instead of falling through to an unfed direct march.
+          if(negotiated&&route.status==='blocked'&&depots.length)awaitThaw=true;
+          if(!['legal','treaty','supply_risk'].includes(route.status))continue;
+          const first=route.brief.marchSupply.legs[0];
+          if(first?.food==null)continue;
           if(!depots.length){
             const cover=route.brief.marchSupply.knownRations;
             // Never count a foreign granary or a prospective conquest. The
@@ -2412,7 +2433,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
         }
         if(ordered)break;
       }
-      if(ordered)continue;
+      if(ordered||awaitThaw||closedRoads.length&&requestExpeditionPassage(s,a,closedRoads,frontierReserve(s,owner)))continue;
     }
     let heldForPreparation=false;
     for(const {r} of targets){

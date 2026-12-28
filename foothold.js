@@ -34,7 +34,7 @@ export function footholdStorageCapacity(entity) {
   const local = Math.max(4, Math.floor(population / 150) * 2 + granary * 2);
   return Math.min(ordinary, local);
 }
-const hasLocalRight = (state, entity, actor) => {
+export const hasLocalRight = (state, entity, actor) => {
   const sponsor = entity.type === 'village' && entity.sponsor ? localEntity(state, entity.sponsor) : null;
   const sponsoredVillage = sponsor && sponsor.theater === entity.theater && entity.controller === sponsor.id
     && sponsor.controller === sponsor.id && (sponsor.overlord === actor || sponsor.access?.[actor] > now(state));

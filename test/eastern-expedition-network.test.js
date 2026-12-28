@@ -4,13 +4,14 @@ import {newGame,startExpedition,resumeExpedition,cancelExpedition,tick,upgradeSa
 import {generateOpeningLocalPolities,localContactQuote,offerLocalContact} from '../local-polities.js';
 import {proposeAgreement,terminateAgreement} from '../agreements.js';
 import {observeControl} from '../control-intelligence.js';
+import {planExpeditionPassage,requestExpeditionPassage} from '../supply-diplomacy.js';
 import {planRoutes} from '../route-planner.js';
 import {armyExpeditionSupply} from '../expedition-supply.js';
 import {footholdConnected,footholdQuote,footholdShipmentQuote,footholdRationLoadQuote,loadArmyAtFoothold,startFoothold,stockFoothold,abandonFoothold,chooseAiFootholdShipment} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
 
-function easternScenario(player='caesar',{prebuiltDepot=true,localSeed=3}={}){
+function easternScenario(player='caesar',{prebuiltDepot=true,localSeed=3,passage=true}={}){
  const state=newGame(player);state.wars=[];state.difficulty='expert';
  generateOpeningLocalPolities(state,'expert',localSeed);
  const army=state.armies.find(unit=>unit.id==='xiii');army.region='syria';army.move=null;army.provisions=1;
@@ -19,7 +20,7 @@ function easternScenario(player='caesar',{prebuiltDepot=true,localSeed=3}={}){
  observeControl(state);
  for(const [host,theaters] of [['senate',['anatolia']],['armenia',['armenia']],['parthia',['parthia','media']]]){
   state.relations[['caesar',host].sort().join(':')]=70;
-  assert.equal(proposeAgreement(state,'caesar',host,'military_access',{access:{permittedParty:'caesar',permittedTerritories:theaters}}).ok,true);
+  if(passage)assert.equal(proposeAgreement(state,'caesar',host,'military_access',{access:{permittedParty:'caesar',permittedTerritories:theaters}}).ok,true);
  }
  const site=state.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id==='generated:armenia');
  // This alternate-history fixture starts after a local lease and camp have
@@ -110,8 +111,8 @@ test('an earned Armenian lease funds a real camp and convoy before a multi-court
  assert.equal(validPlayableCampaign(upgradeSave(structuredClone(state))),true);
 });
 
-function aiEasternScenario(localSeed=3){
- const {state,army,site}=easternScenario('senate',{localSeed});
+function aiEasternScenario(localSeed=3,options={}){
+ const {state,army,site}=easternScenario('senate',{localSeed,...options});
  const syria=state.regions.find(region=>region.id==='syria'),anatolia=state.regions.find(region=>region.id==='anatolia');
  syria.owner='senate';syria.legalSovereign='senate';syria.administrativeStatus='integrated';
  anatolia.owner='caesar';anatolia.legalSovereign='caesar';anatolia.administrativeStatus='integrated';
@@ -120,16 +121,150 @@ function aiEasternScenario(localSeed=3){
  return {state,army,site};
 }
 
-function aiDepotNetworkScenario(localSeed=3){
- const {state,army,site}=aiEasternScenario(localSeed);
+function aiDepotNetworkScenario(localSeed=3,{passage=true}={}){
+ const {state,army,site}=aiEasternScenario(localSeed,{passage});
  army.provisions=14;army.morale=85;
  state.relations['caesar:galatia']=70;
- assert.equal(proposeAgreement(state,'caesar','galatia','military_access',{access:{permittedParty:'caesar',permittedTerritories:['galatia']}}).ok,true);
+ if(passage)assert.equal(proposeAgreement(state,'caesar','galatia','military_access',{access:{permittedParty:'caesar',permittedTerritories:['galatia']}}).ok,true);
  const galatia=state.regions.find(region=>region.id==='galatia').localEntities.find(entity=>entity.id==='generated:galatia');
  galatia.access.caesar=state.year*12+state.month+20;
  galatia.foothold={owner:'caesar',level:1,stockFood:10,project:null};
  return {state,army,armenia:site,galatia};
 }
+
+function unlicensedNetwork(seed=3){
+ const ctx=aiDepotNetworkScenario(seed,{passage:false});
+ ctx.state.factions.caesar.treasury=550;
+ for(const site of [ctx.galatia,ctx.armenia])site.access.caesar+=24;
+ return ctx;
+}
+
+const passageLetters=state=>(state.world.agreementLetters||[]).filter(l=>l.actor==='caesar'&&l.type==='military_access');
+const depotRoad=(state,army)=>planRoutes(state,army.id,'parthia').routes.find(r=>r.nodes.join(':')==='anatolia:galatia:armenia:parthia');
+
+for(const seed of [3,5])test('expert court obtains both permits, waits out winter and marches with '+(seed===3?'one surviving post':'both posts')+' after reload',()=>{
+ let {state}=unlicensedNetwork(seed);
+ const unit=()=>state.armies.find(a=>a.id==='xiii');
+ const post=id=>state.regions.find(r=>r.id===id).localEntities.find(e=>e.id==='generated:'+id);
+ assert.equal(depotRoad(state,unit()).status,'requires_permission');
+ const visits=new Set();
+ for(let month=1;month<=24;month++){
+  tick(state);
+  if([4,10,12].includes(month)){
+   state=upgradeSave(JSON.parse(JSON.stringify(state)));
+   assert.equal(validPlayableCampaign(state),true);
+  }
+  visits.add(unit().region);
+  if(month<=11){
+   assert.equal(unit().region,'anatolia');
+   assert.ok(!unit().move&&!unit().expedition);
+   assert.equal(unit().provisions,14);
+  }
+  const letters=passageLetters(state);
+  if(month===4||month===10){
+   assert.equal(letters.at(-1).phase,'return');
+   assert.equal(letters.at(-1).status,'pending');
+   assert.equal(letters.length,month===4?1:2);
+  }
+  if(month===11){
+   assert.deepEqual(letters.map(l=>[l.target,l.status,l.phase,l.access]),['galatia','armenia'].map(id=>
+    [id,'accepted','delivered',{permittedParty:'caesar',permittedTerritories:[id]}]));
+   assert.ok(letters[1].sent.month>=letters[0].delivered.month);
+   assert.equal(depotRoad(state,unit()).status,'blocked');
+  }
+  if(month===12){
+   assert.deepEqual(unit().expedition.nodes,['anatolia','galatia','armenia','parthia']);
+   assert.deepEqual(unit().expedition.stagingAutoLoad,seed===3?['armenia']:['galatia','armenia']);
+   assert.equal(unit().move.to,'galatia');
+  }
+  if(month===14){
+   if(seed===3)assert.equal(post('galatia').lastFootholdLoss.stockFood,10);
+   else assert.equal(post('galatia').foothold.stockFood,0);
+   assert.equal(unit().provisions,seed===3?8:18);
+  }
+  if(month===20){
+   assert.equal(post('armenia').foothold.stockFood,0);
+   assert.equal(unit().provisions,8);
+  }
+ }
+ assert.deepEqual([...visits],['anatolia','galatia','armenia','parthia']);
+ assert.ok(unit().men>0&&unit().men<7200);
+ assert.equal(unit().expedition.reason,'battle');
+ assert.equal(validPlayableCampaign(state),true);
+});
+
+test('a refusal is delivered before the court gives up the two-permit road',()=>{
+ const {state,army}=unlicensedNetwork();
+ state.seed=6;
+ for(let month=0;month<10;month++)tick(state);
+ assert.deepEqual(passageLetters(state).map(l=>[l.target,l.status]),[['galatia','refused']]);
+ assert.equal(army.region,'anatolia');
+ assert.ok(!army.expedition&&!army.move);
+ assert.equal(planExpeditionPassage(state,army,depotRoad(state,army)),null);
+});
+
+test('pre-departure diplomacy budgets both courts, charges one courier and never duplicates a pending request',()=>{
+ const {state,army}=unlicensedNetwork();
+ const road=depotRoad(state,army);
+ const plan=()=>planExpeditionPassage(state,army,road);
+ const send=()=>requestExpeditionPassage(state,army,[road]);
+ state.factions.caesar.treasury=35;
+ assert.equal(plan(),null);
+ state.factions.caesar.treasury=36;
+ assert.equal(planExpeditionPassage(state,army,road,21),null);
+ assert.deepEqual(plan().requests.map(r=>r.target),['galatia','armenia']);
+ assert.equal(send(),true);
+ const after=state.factions.caesar.treasury;
+ assert.equal(after,36-2-Number(!!passageLetters(state)[0].endorsement));
+ assert.equal(plan().waiting,true);
+ assert.equal(send(),true);
+ assert.equal(passageLetters(state).length,1);
+ assert.equal(state.factions.caesar.treasury,after);
+ assert.ok(!army.move&&!army.expedition);
+});
+
+test('expedition requests require reports, reachable stores, first-leg food and sufficient diplomatic skill',()=>{
+ const {state,army,armenia,galatia}=unlicensedNetwork();
+ const plan=()=>planExpeditionPassage(state,army,depotRoad(state,army));
+ state.difficulty='hard';
+ assert.equal(plan(),null);
+ state.difficulty='expert';
+ army.provisions=1;
+ assert.equal(plan(),null);
+ army.provisions=14;
+ galatia.foothold.stockFood=0;
+ armenia.access.caesar=state.year*12+state.month+10;
+ assert.equal(plan(),null);
+ armenia.access.caesar+=30;
+ assert.equal(plan().requests.length,2);
+ state.relations['armenia:caesar']=17;
+ assert.equal(plan().requests[1].compensation,4);
+ state.relations['armenia:caesar']=5;
+ assert.equal(plan(),null);
+ state.relations['armenia:caesar']=70;
+ const hidden=state.regions.find(r=>r.id==='galatia');
+ const expected=plan();
+ hidden.owner='senate';
+ assert.deepEqual(plan(),expected,'a hidden change does not reveal the new host');
+ const previousRoad=depotRoad(state,army);
+ delete state.controlKnowledge.caesar.galatia;
+ assert.equal(planExpeditionPassage(state,army,previousRoad),null);
+ assert.equal(plan(),null);
+});
+
+test('one host gets a single scoped request for both districts and an existing narrower grant is respected',()=>{
+ const {state,army}=unlicensedNetwork();
+ const reported=state.controlKnowledge.caesar;
+ reported.armenia={...reported.galatia};
+ const road=depotRoad(state,army);
+ state.difficulty='hard';
+ const plan=planExpeditionPassage(state,army,road);
+ assert.deepEqual(plan.requests,[{target:'galatia',territories:['galatia','armenia'],compensation:0}]);
+ const access={permittedParty:'caesar',permittedTerritories:['galatia']};
+ assert.equal(proposeAgreement(state,'caesar','galatia','military_access',{access}).ok,true);
+ assert.equal(planExpeditionPassage(state,army,depotRoad(state,army)),null);
+ assert.equal(passageLetters(state).length,0);
+});
 
 test('a leased Armenian depot can stage a lawful Syria-to-Media expedition without revealing host capacity',()=>{
  const {state,army,site}=easternScenario();

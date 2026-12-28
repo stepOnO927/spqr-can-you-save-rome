@@ -2,7 +2,9 @@ import {REGIONS, ROUTES} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {knownRelation, knownTreatyDocuments} from './treaty-observation.js?v=treaty-observation-1';
 import {AGREEMENT_TYPES} from './agreements.js?v=world-main-merge-1';
-import {sendAgreementProposal} from './agreement-negotiations.js?v=world-main-merge-1';
+import {diplomaticFunds} from './diplomatic-budget.js';
+import {hasLocalRight} from './foothold.js';
+import {sendAgreementProposal, COURIER_COST} from './agreement-negotiations.js?v=world-main-merge-1';
 import {convoyCalendar, convoyDate, passClosed} from './march-geography.js';
 
 const roads = new Map();
@@ -18,6 +20,7 @@ const maxReliefLegs = 7;
 const limits = {standard: 1, hard: 2, expert: 3};
 const access = AGREEMENT_TYPES.military_access;
 const date = s => s.year * 12 + s.month;
+const passageOffer = standing => Math.max(0, Math.ceil((access.threshold - standing) / 0.8));
 
 // A courier needs two months each way. Supply resolves before the reply
 // in the monthly tick. A player may wait longer, so replan after each reply.
@@ -37,7 +40,7 @@ function forecast(state, route, requests, papers, ration) {
     }
   }
   // Allow for an optional witness as well as postage and ratification.
-  const diplomacy = requests.reduce((cost, req) => cost + 3 + access.cost + req.compensation, 0);
+  const diplomacy = requests.reduce((cost, req) => cost + COURIER_COST + 1 + access.cost + req.compensation, 0);
   const freight = 2 * (route.length - 1) + ration;
   return {months: delay + calendar.months - 1, diplomacy, freight};
 }
@@ -56,6 +59,84 @@ function passage(actor, owner, id, documents) {
   if (paper.passageRefusal || scope?.permittedParty && !['both', actor].includes(scope.permittedParty)
     || scope?.permittedTerritories && !scope.permittedTerritories.includes(id)) return 'excluded';
   return paper;
+}
+
+// Before committing a field army, seek a narrow road to real stores.
+// A post on a closed road can justify a letter, never a movement order.
+// Recompute from papers and dated reports after each reply (also on reload).
+export function planExpeditionPassage(state, army, route, reserve = 0) {
+  if (!route || !army || army.men <= 0 || army.move || army.siege || army.reorg) return null;
+  const actor = army.owner, now = date(state), brief = route.brief;
+  if (!['hard','expert'].includes(state.difficulty) || state.dlc || actor === 'rebels' ||
+      route.status !== 'requires_permission' || !brief?.homeBase || route.nodes[0] !== army.region ||
+      route.legs.length < 2 || route.legs.length > 5 || route.legs.some(leg => leg.sea) ||
+      brief.marchSupply.uncertainFood || brief.marchSupply.legs[0].food > (army.provisions || 0) ||
+      state.factions[actor].food < 12 + route.frontierCost.food) return null;
+  const hostile = owner => state.wars.some(w => w.includes(actor) && w.includes(owner) && actor !== owner);
+  const destination = route.legs.at(-1);
+  if (!hostile(destination.reportedOwner) || destination.status !== 'legal' ||
+      route.legs.some(leg => reportedControl(state, actor, leg.to)?.owner !== leg.reportedOwner)) return null;
+
+  const letters = (state.world.agreementLetters || []).filter(l => l.actor === actor);
+  const documents = knownTreatyDocuments(state, actor, 'agreement');
+  const requests = [], crossings = [];
+  let elapsed = 0;
+  for (const leg of route.legs.slice(0,-1)) {
+    const host = leg.reportedOwner, id = leg.to;
+    elapsed += leg.months;
+    if (!host || !state.factions[host] || ['rebels','shared'].includes(host) || hostile(host) ||
+        !['legal','treaty','requires_permission'].includes(leg.status)) return null;
+    const grant = passage(actor, host, id, documents);
+    // Do not extend a narrower treaty, or rely on a treaty the court has yet to receive.
+    if (grant === 'excluded' || Boolean(grant) !== (leg.status !== 'requires_permission')) return null;
+    crossings.push({id, elapsed, grant});
+    if (grant) continue;
+    const request = requests.find(r => r.target === host);
+    if (request) { request.territories.push(id); continue; }
+    if (requests.length >= (state.difficulty === 'expert' ? 2 : 1)) return null;
+    const standing = knownRelation(state, actor, host);
+    if (standing < access.threshold - 10) return null;
+    requests.push({target:host, territories:[id], compensation:passageOffer(standing)});
+  }
+  if (!requests.length) return null;
+
+  // Two months each way, replanned when a dated answer reaches the sender.
+  const delay = 4 * requests.length;
+  let stocked = false;
+  for (const {id, elapsed, grant} of crossings) {
+    const arrival = now + delay + elapsed;
+    if (grant?.expiresAt <= arrival || !grant && delay + elapsed >= access.duration) return null;
+    const region = state.regions.find(r => r.id === id);
+    if (region?.localEntities?.some(site => site.foothold?.owner === actor &&
+        site.foothold.level >= 1 && site.foothold.stockFood >= brief.monthlyDepotFood &&
+        hasLocalRight(convoyDate(state, delay + elapsed), site, actor))) stocked = true;
+  }
+  if (!stocked) return null;
+  let cost = 0, waiting = false;
+  for (const req of requests) {
+    const history = letters.filter(l => l.target === req.target);
+    const pending = history.find(l => l.status === 'pending');
+    if (pending) {
+      if (pending.type !== 'military_access' || pending.access?.permittedParty !== actor || !req.territories.every(id => pending.access?.permittedTerritories?.includes(id))) return null;
+      waiting = true;
+    } else {
+      if (history.some(l => l.type === 'military_access' && (now - date(l.sent) < 12 || l.abandonedUntil > now))) return null;
+      cost += COURIER_COST + 1 + access.cost + req.compensation;
+    }
+  }
+  if (!waiting && (letters.some(l => l.type === 'military_access' && (l.status === 'pending' || date(l.sent) === now)) ||
+      diplomaticFunds(state, actor) < Math.max(reserve,20) + route.frontierCost.treasury + cost)) return null;
+  return {requests, waiting, score:route.score + cost + delay};
+}
+
+export function requestExpeditionPassage(state, army, routes, reserve = 0) {
+  const plans = routes.map(route => planExpeditionPassage(state, army, route, reserve)).filter(Boolean);
+  const plan = plans.sort((a,b) => Number(b.waiting) - Number(a.waiting) || a.score - b.score)[0];
+  if (!plan || plan.waiting) return !!plan;
+  const next = plan.requests[0];
+  return sendAgreementProposal(state, army.owner, next.target, 'military_access', {
+    access:{permittedParty:army.owner, permittedTerritories:next.territories}, compensation:next.compensation
+  }).ok;
 }
 
 function corridor(state, army, limit, reserve, letters) {
@@ -100,7 +181,7 @@ function corridor(state, army, limit, reserve, letters) {
       if (req) req.territories.unshift(id);
       else {
         if (requests.length >= limit) continue;
-        requests.push({target: owner, territories: [id], compensation: Math.max(0, Math.ceil((access.threshold - standing) / 0.8))});
+        requests.push({target: owner, territories: [id], compensation: passageOffer(standing)});
       }
     } else if (grant !== 'own') papers.set(id, grant);
     for (const next of roads.get(id) || []) {
