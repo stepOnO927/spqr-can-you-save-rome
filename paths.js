@@ -1,5 +1,5 @@
 import {RATION_SOLDIER_MONTHS,produceMarketGood} from './market-goods.js?v=world-main-merge-1';
-import {reserveBudget} from './front.js';
+import {reserveBudget,campaignPlanner} from './front.js';
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {startResearch,startConstruction} from './inventions.js?v=world-main-merge-1';
 import {TRADITIONS} from './religious-demographics.js';
@@ -639,7 +639,7 @@ function advanceCountry(s,w,id,n,rs,ai){
   // Peaceful courts commonly retain the diplomatic mandate for years.
   // Keep their envoy budget, but let them spend a genuine surplus on
   // domestic development once the opening campaign has settled.
-  if(!reserveBudget(s,id)){
+  if(campaignPlanner(s)&&!reserveBudget(s,id)){
    if(strategy?.goal!=='diplomacy'||f.treasury>90||ministry)plan(s,w,id,n,rs,active);
    else if(w.time-w.start>=(n.goal===0?120:60)&&f.food>=36&&f.treasury>=26){
     const reserve=15;

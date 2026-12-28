@@ -359,7 +359,7 @@ export function previewMarch(s,armyId,destination,{unauthorized=false,pace='norm
   if(link.sea&&faction.treasury<seaCost)return {ok:false,reason:'transport'};
   const frontierCost=link.frontier?tariff:{food:0,treasury:0};
   if(link.frontier&&faction.food<frontierCost.food)return {ok:false,reason:'supply'};
-  if(frontierCost.treasury>0&&faction.treasury<frontierCost.treasury)return {ok:false,reason:'transport'};
+  if((s.eurasia||frontierCost.treasury>0)&&faction.treasury<frontierCost.treasury)return {ok:false,reason:'transport'};
   const routeWorks=buildingModifiers(region(s,a.region)).march||0;
   const supplyDelay=departureDelay(s,a);
    const estimate=estimateMarchEdge(s,a,a.region,destination,{pace,delay:supplyDelay,roadBonus:routeWorks,doctrine,formation:formationMarchDelta(s,a,link,target.terrain)});
@@ -395,7 +395,7 @@ export function previewRoute(s,armyId,waypoints,{priority='balanced',pace='norma
  if(!segments.length)return {ok:false,reason:'no_route'};
  const crossings=segments.filter(e=>e.frontier).length;
  const cost=segments.filter(e=>e.sea).length*seaCost,frontierCost={treasury:crossings*tariff.treasury,food:crossings*tariff.food};
- if(cost+frontierCost.treasury>0&&s.factions[a.owner]?.treasury<cost+frontierCost.treasury)return {ok:false,reason:'transport'};
+ if((s.eurasia||cost+frontierCost.treasury>0)&&s.factions[a.owner]?.treasury<cost+frontierCost.treasury)return {ok:false,reason:'transport'};
  if(frontierCost.food&&s.factions[a.owner]?.food<frontierCost.food)return {ok:false,reason:'supply'};
  return {ok:true,army:armyId,start,destination:at,segments,nodes:[start,...segments.map(e=>e.to)],km:segments.reduce((n,e)=>n+e.km,0),months:segments.reduce((n,e)=>n+e.months,0),provisionCost:segments.reduce((n,e)=>n+e.food,0),risk:Math.min(1,segments.reduce((n,e)=>n+e.risk,0)),seaCost:cost,frontierCost,priority,pace,waypoints:stops};
 }
@@ -1173,7 +1173,7 @@ function arrive(s,a,arrivals=[a],autoplayPlayer=false){
     const flanked=new Set(attackers.map(u=>u.region)).size>1;
     // An explicit guard order keeps a second line to prevent a rout opening the province.
     const defenders=flanked?available:available.filter((u,i)=>i===0||
-      (frontage>=available[0].men*1.25&&u.order?.kind!=='guard'));
+      (frontage>=available[0].men*1.25&&(u.order?.kind!=='guard'||u.musterRegion===target.id)));
     resolveBattle(s,attackers[0],defenders[0],target,attackers,defenders,autoplayPlayer);
     return;
   }
@@ -1503,7 +1503,7 @@ function considerFrontierPatrol(s,a,review,now){
       // One decision per reply. Friendly shifts or a newly signed pact cancel it.
       const risk=(s.difficulty==='expert' ? 0.42 : 0.22)
         +(view.relation<0 ? 0.15 : 0)+(view.personality==='conqueror' ? 0.1 : 0);
-      if(strategicRoll(s,owner,904)<risk&&issueMilitaryOrder(s,a.id,'unauthorized_entry',edge.to,owner).ok){
+      if(strategicRoll({year:s.year,month:s.month,seed:s.world.patrolSeed??s.seed},owner,904)<risk&&issueMilitaryOrder(s,a.id,'unauthorized_entry',edge.to,owner).ok){
         (s.world.lastUnauthorizedAttempt||={})[owner]=now;
         return true;
       }
@@ -2002,7 +2002,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     s.world.multipolarPlans||={};const date=s.year*12+s.month,signature=opportunityEvidenceSignature(s,owner),old=s.world.multipolarPlans[owner];
     if(!old||old.signature!==signature||date-old.date>=3){review={date,signature,opportunities:assessOpportunities(s,owner,estimatedStrength),lastAction:old?.lastAction||null};s.world.multipolarPlans[owner]=review}else review=old;
     if(review.date===date&&(!review.lastAction||date-review.lastAction.date>=12)){
-      const expansion=imperiumOn(s)&&!romanFrontActive(s,owner)&&s.paths?.nations[owner]?.goal===2&&date>-565&&f.food>35&&f.stability>=48&&!s.wars.some(w=>w.includes(owner)&&w.some(enemy=>enemy!==owner&&s.regions.some(r=>reportedControl(s,owner,r.id)?.owner===enemy&&adjacent(r.id).some(link=>region(s,link.to)?.owner===owner))))&&review.opportunities.find(x=>!rebuildingRelations(s,owner,x.target)&&x.border&&x.readiness&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.relation<20&&x.ownStrength>x.estimate*1.25);
+      const expansion=front.campaignPlanner(s)&&imperiumOn(s)&&!romanFrontActive(s,owner)&&s.paths?.nations[owner]?.goal===2&&date>-565&&f.food>35&&f.stability>=48&&!s.wars.some(w=>w.includes(owner)&&w.some(enemy=>enemy!==owner&&s.regions.some(r=>reportedControl(s,owner,r.id)?.owner===enemy&&adjacent(r.id).some(link=>region(s,link.to)?.owner===owner))))&&review.opportunities.find(x=>!rebuildingRelations(s,owner,x.target)&&x.border&&x.readiness&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.relation<20&&x.ownStrength>x.estimate*1.25);
       if(expansion&&diplomacy(s,owner,expansion.target,'war'))review.lastAction={kind:'capital_campaign',target:expansion.target,date};
       const chance=!expansion&&review.opportunities.find(x=>!rebuildingRelations(s,owner,x.target)&&x.border&&x.readiness&&x.knownWars>0&&x.relation<0&&!x.allied&&!x.treaty&&!isWar(s,owner,x.target)&&x.score>=14&&x.ownStrength>x.estimate*1.25);
       // Avoid opening a second war while facing an acute domestic or supply crisis.
@@ -2027,7 +2027,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   const objective=front.strategy(s,owner,enemies,owned);
   if(objective&&s.month%3===0)front.fieldAction(s,null,'exchange',owner);
   // Give the civil command first call on the Italian front.
-  if(!romanFrontActive(s,owner)){
+  if(front.campaignPlanner(s)&&!romanFrontActive(s,owner)){
     pursueSeats(s,owner,available.filter(a=>!reservedArmies.has(a.id)&&!front.localCommand(s,a)),reservedObjectives);
   }
   const observedPressure=strongPlanning?observeAttackPattern(s,owner):null;
@@ -2111,7 +2111,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(strongPlanning&&strategy?.goal==='diplomacy'&&here.owner===owner&&!reservedArmies.has(a.id)&&
        considerFrontierPatrol(s,a,review,now))continue;
     const sharedTarget=coalitionMilitaryObjective(s,owner);
-    const targets=enemies.map(r=>({r,d:(imperiumOn(s)&&s.paths?.nations[owner]?.goal===2&&Object.values(s.paths.seats).includes(r.id)?-70:0)+Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y),shared:sharedTarget&&reportedControl(s,owner,r.id)?.owner===sharedTarget})).sort((x,y)=>Number(!!y.shared)-Number(!!x.shared)||x.d-y.d);
+    const targets=enemies.map(r=>({r,d:(front.campaignPlanner(s)&&imperiumOn(s)&&s.paths?.nations[owner]?.goal===2&&Object.values(s.paths.seats).includes(r.id)?-70:0)+Math.hypot(r.x-region(s,a.region).x,r.y-region(s,a.region).y),shared:sharedTarget&&reportedControl(s,owner,r.id)?.owner===sharedTarget})).sort((x,y)=>Number(!!y.shared)-Number(!!x.shared)||x.d-y.d);
     // A column can use a stocked depot or live entirely off its own
     // connected land corridor if it can fund the whole march.
     const lastExpeditionEnd=a.expedition?.finished?.year*12+a.expedition?.finished?.month;
@@ -2444,6 +2444,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   if(s.defeat&&!autoplayPlayer)return s;
   // Both the campaign and Map Lab can advance a saved district economy.
   // Count the whole turn, including orders and events outside production.
+  if(!s.eurasia)s.world.patrolSeed??=s.seed;
   const ledger=s.living&&s.factions[s.player];
   const balances=ledger&&[ledger.treasury,ledger.food,ledger.manpower];
   initializeWorld(s);initializeMail(s);initializeMailReports(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
@@ -2552,7 +2553,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceCoalitionAidRequests(s,strategicRoll,{autoplayPlayer});proposeCoalitionAidAI(s,{autoplayPlayer});
   advanceAgreementProposals(s,{autoplayPlayer,checkAlliance:canFormAlliance,concludeAlliance:(state,actor,target)=>diplomacy(state,actor,target,'alliance',{priorConsent:true})});syncAgreementLetters(s);
   if(!autoplayPlayer){syncCoalitionLetters(s);syncCommercialLeagueLetters(s);syncCommercialLeagueAdmissionLetters(s);syncCommercialLeagueMotionLetters(s);syncCommercialLeagueCargoLetters(s);syncCulturalLeagueLetters(s);syncCoalitionDefenseLetters(s);syncCoalitionAdmissionLetters(s);syncCoalitionMotionLetters(s);syncCoalitionAidLetters(s);syncLocalLeagueLetters(s);syncLocalLeagueAdmissionLetters(s);syncLocalLeagueMotionLetters(s)}
-  syncBorderPolicyLetters(s);advanceMail(s,{autoplayPlayer,reserveEnvoy:id=>front.reserveEnvoy(s,id),proposeAgreement,diplomacy,checkAlliance:canFormAlliance,receiveTreatyNotice,courtReserve:owner=>southernOpportunity(s,owner)?50:0});
+  syncBorderPolicyLetters(s);advanceMail(s,{autoplayPlayer:autoplayPlayer&&!s.eurasia,reserveEnvoy:id=>front.reserveEnvoy(s,id),proposeAgreement,diplomacy,checkAlliance:canFormAlliance,receiveTreatyNotice,courtReserve:owner=>southernOpportunity(s,owner)?50:0});
   // Only mail received before the agreed launch month can release a reserved plan.
   advanceJointOperations(s,{sendLetter,estimatedStrength,autoplayPlayer});
   advancePaths(s,autoplayPlayer);
@@ -2586,7 +2587,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
    if(war)front.convene(s,autoplayPlayer,diplomacy,log);
    if(!s.defeat)advancePeacefulSettlement(s);
   }
-  closeCollapsedFront(s);
+  if(closeCollapsedFront(s))reconcileRelief(s,sendLetter);
   advanceHanWorld(s);
   if(!autoplayPlayer&&s.experience)advanceCourts(s,diplomacy);
   advanceLiving(s);
@@ -2603,6 +2604,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceWheels(s,{forecast:forecastEconomy});
   advanceLegend(s);
   advanceClock(s,autoplayPlayer);
+  reconcileRelief(s,sendLetter);
   chronicleLetters(s,recordCampaignTurn(s,chronicleBefore));
   advanceMailReports(s);
   if(balances&&s.living&&ledger===s.factions[s.player]){

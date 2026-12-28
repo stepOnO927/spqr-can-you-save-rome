@@ -1,5 +1,6 @@
 // Campaign abstractions of documented ancient practices, not claims of first invention in 49 BCE.
 // Research unlocks a local project; only completed buildings affect the simulation.
+import {campaignPlanner} from './front.js';
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {terrainFor,marchNeighbors} from './march-geography.js';
 import {specialistBonus} from './civilization.js';
@@ -155,7 +156,7 @@ export function aiInnovation(s,owner,defenseReserve=0){
  const candidates=ALL.filter(i=>!['ritual_precinct','training_fields'].includes(i.id)&&!canResearch(s,owner,i.id)&&affordable(i.cost));
  const ritualNeed=s.regions.some(r=>r.owner===owner&&r.population?.satisfaction<45&&!r.buildings?.includes('ritual_precinct'));
  // Schedule the first sanctuary before competing projects consume its materials.
- const goal=s.world?.imperium?.enabled===false?undefined:s.paths?.nations?.[owner]?.goal;
+ const goal=!campaignPlanner(s)?undefined:s.world?.imperium?.enabled===false?undefined:s.paths?.nations?.[owner]?.goal;
  const needsTemple=goal===1&&!s.regions.some(r=>r.owner===owner&&(r.buildings?.includes('ritual_precinct')||r.construction?.id==='ritual_precinct'));
  if(needsTemple&&x.knownMaterial.includes('ritual_precinct')){
   const city=s.regions.find(r=>r.owner===owner&&!canConstruct(s,owner,r.id,'ritual_precinct'));

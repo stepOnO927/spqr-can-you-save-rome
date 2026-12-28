@@ -133,6 +133,10 @@ async function checkLiving(p){
  await act('work')
  await act('next')
  await act('works')
+ // The new turn may return focus to a besieged front. Build in the
+ // district where the workforce was assigned, after rechecking control.
+ await p.selectOption('.lv-dialog [data-district]','narbo')
+ assert.ok(await p.locator('.lv-dialog [data-lv="build:0"]').isEnabled())
  await act('build:0')
  await act('council')
  

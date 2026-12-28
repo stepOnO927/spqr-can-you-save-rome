@@ -127,8 +127,11 @@ test('a landless enemy in a seat triggers a real relief order, not automatic con
 test('AI reconnaissance pays from the acting treasury and waits for a sealed report',()=>{
  const s=newGame('han'),c=s.factions.senate,j=s.factions.han.treasury;
  const before=c.treasury,log=s.log.length;
- assert.equal(requestControlReport(s,'shanshanOasis','senate').ok,true);
- assert.equal(requestControlReport(s,'shanshanOasis','senate').reason,'pending');
+ // A closed overland route cannot be purchased for a flat fee.
+ assert.equal(requestControlReport(s,'shanshanOasis','senate').reason,'route');
+ assert.equal(c.treasury,before);
+ assert.equal(requestControlReport(s,'cisalpine','senate').ok,true);
+ assert.equal(requestControlReport(s,'cisalpine','senate').reason,'pending');
  const op=s.controlScouts[0];
  assert.deepEqual([c.treasury,s.factions.han.treasury,s.log.length,op.actor,op.remaining],[before-5,j,log,'senate',4]);
  advanceControlScouts(s);advanceControlScouts(s);

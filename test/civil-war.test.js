@@ -23,6 +23,8 @@ test('Nile migration respects pasture control without granting a claimant legal 
   assert.ok(advanceNomadicCommunities(s).some(m=>m.id===id&&m.to==='egyptUpper'));
   assert.equal(camp.legalSovereign,'egypt');
   const expected=structuredClone(camp);
+  // The successor inherits the grazing permit, with its original expiry.
+  expected.pastureRights={egypt:camp.pastureRights.egypt_claimant};
   // Reproduce a camp that moved before this correction.
   camp.legalSovereign='egypt_claimant';
   if(outcome==='settlement')assert.ok(settleDynasticWar(s,'egypt'));
