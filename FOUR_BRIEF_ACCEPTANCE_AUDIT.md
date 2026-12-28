@@ -330,6 +330,10 @@ On the seed 230 return from Shanshan the 537 survivors reached Syria after 70 mo
 
 Both player and AI combinations transfer carried food, march stocks, mounts, equipment and purchase history. A full transfer cannot remove the destination of an inbound land or sea shipment or a unit with delivered cargo still on hand. [Field force tests](test/field-forces.test.js) check the monthly receipt after loading, including reserves, a declined concentration and the initial load of an unissued levy. The normal battle estimate still uses combined combat attributes. A manual reorganization retains its readiness cost.
 
+When two equipped armies combine at home, the march pack holds up to 2.7 units per thousand men, rounded up. Excess from pooling their packs goes into the existing land cargo stock, with space reserved for shipments already en route. The transfer stops if the train cannot take the excess. A single existing pack keeps its stock when joined by an unissued levy. In the expert seed 1 trace at month 3, 11,753 soldiers combine 39 provisions in Rome. They keep 32 in the pack and 7 in the train. The train then issues three each in months 4 and 5. The original month 120 league survival and delivery checks are unchanged.
+
+The [Roman browser player](tools/roman-ui.mjs) changes to a charge after two observed defeats attacking the same reported position. The opening orders, recovery interval, 480-month limit and outcome requirements remain in place. The earlier mobile Senate run repeatedly attacked fortified Latium with shields and failed to finish. Compare tactics separately from game balance.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** review the density of individually attested settlements, leaders and tribal territories across the Mediterranean, Iran, Central Asia and Han world separately from the 59 regional references. Keep random simulated polities separate from attested places and avoid invented precise borders.

@@ -26,6 +26,18 @@ export function detachForCourt(s,actor,sourceId,count){
 function committedCargo(source){
  return [source.landSupplyCargo,source.seaSupplyCargo].some(c=>c?.stockFood>0||c?.shipments?.length>0);
 }
+// When two equipped units pool their baggage at home, stow the excess
+// as land cargo. One pack unit costs one food. Never turn an unissued
+// allowance or an existing single unit's surplus into extra cargo.
+function jointCargo(s,source,target){
+ if(!(source.provisions>0&&target.provisions>0)||
+    s.regions.find(r=>r.id===target.region)?.owner!==target.owner)return 0;
+ const cap=Math.ceil((source.men+target.men)/1000*MARCH_CONFIG.provisionCapacityPerThousand);
+ const extra=Math.max(0,Math.min(source.provisions,target.provisions,source.provisions+target.provisions-cap));
+ const cargo=target.landSupplyCargo;
+ const committed=(cargo?.stockFood||0)+(cargo?.shipments||[]).reduce((n,item)=>n+item.food,0);
+ return committed+extra<=100?extra:null;
+}
 // Use the same transfer as a manual consolidation. The commander may
 // reject the resulting force before any provisions or troops are moved.
 export function combineForAttack(s,actor,target,reserved,accept){
@@ -42,7 +54,8 @@ export function combineForAttack(s,actor,target,reserved,accept){
   // reorganization penalties for disbanding and rebuilding a line.
   const men=target.men+b.men,proposed={men};
   for(const k of ['morale','skill','experience'])proposed[k]=(target[k]*target.men+b[k]*b.men)/men;
-  if(!accept(proposed))continue;
+  const stow=jointCargo(s,b,target);
+  if(stow===null||!accept(proposed))continue;
   // A newly levied force can still be awaiting its initial pack.
   // Round the allocation once for the combined strength and credit
   // the incoming train before issuing anything to the new levy.
@@ -51,7 +64,7 @@ export function combineForAttack(s,actor,target,reserved,accept){
    const incoming=b.provisions??Math.ceil(b.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
    target.provisions=Math.min(Math.ceil(target.men/1000*MARCH_CONFIG.provisionCapacityPerThousand),Math.max(0,capacity-incoming));
   }
-  transferStores(b,target,b.men);
+  transferStores(b,target,b.men,stow);
   for(const k of ['morale','skill','experience'])target[k]=Math.round(proposed[k]*10)/10;
   target.men=men;
   s.armies=s.armies.filter(army=>army!==b);
@@ -59,7 +72,7 @@ export function combineForAttack(s,actor,target,reserved,accept){
  }
  return null;
 }
-function transferStores(source,target,count){
+function transferStores(source,target,count,stow){
  const before=source.men,remaining=before-count;
  const capacity=a=>Math.ceil(a.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
  source.provisions??=capacity(source);
@@ -68,6 +81,11 @@ function transferStores(source,target,count){
   if(source[key]==null)continue;
   const part=Math.floor(source[key]*count/before);
   source[key]-=part;target[key]=(target[key]||0)+part;
+ }
+ if(stow){
+  target.provisions-=stow;
+  const cargo=target.landSupplyCargo??={stockFood:0,shipments:[]};
+  cargo.stockFood+=stow;
  }
  if(!remaining&&source.equipmentMaterials){
   target.equipmentMaterials??={};
@@ -115,8 +133,10 @@ function restructureFor(s,actor,sourceId,count,targetId){
    name:['Detachment '+id.slice(3),'第'+id.slice(3)+'分队'],
    commander:['Officer','军官'],move:null,siege:null,journeyHistory:[],provisions:0};
  }
+ const stow=remaining?0:jointCargo(s,source,target);
+ if(stow===null)return {ok:false,reason:'cargo'};
  const readiness=combinedReadiness(target,source,count);
- transferStores(source,target,count);
+ transferStores(source,target,count,stow);
  Object.assign(target,readiness);
  source.men=remaining;
  if(!joining){

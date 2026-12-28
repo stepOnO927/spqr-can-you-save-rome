@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,army,moveArmy,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {restructure,combineForAttack} from '../field-forces.js';
+import {advanceExpeditionSupply} from '../expedition-supply.js';
 import {prepareRomanSave} from '../roman-save-load.js';
 
 function stock(s){
@@ -110,6 +111,40 @@ test('joining an unissued levy rounds a full pack once, without replacing missin
   assert.equal(b.men,9700);
   assert.equal(b.provisions,expected);
  }
+});
+
+test('full mergers at home keep overflow as usable cargo after a save',()=>{
+ for(const manual of [false,true]){
+  const s=newGame('caesar'),a=army(s,'xiii'),id=restructure(s,a.id,2000).id,b=army(s,id);
+  a.provisions=15;b.provisions=12;
+  const before=s.factions.caesar.food;
+  if(manual)assert.ok(restructure(s,id,b.men,a.id).ok);
+  else assert.equal(combineForAttack(s,'caesar',a,new Set(),()=>true),id);
+  assert.equal(a.provisions,20);
+  assert.deepEqual(a.landSupplyCargo,{stockFood:7,shipments:[]});
+  assert.equal(s.factions.caesar.food,before);
+  const copy=prepareRomanSave(JSON.parse(JSON.stringify(s)),upgradeSave),unit=army(copy,a.id);
+  unit.region='roma';
+  advanceExpeditionSupply(copy);
+  assert.equal(unit.landSupplyCargo.stockFood,5);
+  assert.equal(unit.provisions,20);
+  advanceExpeditionSupply(copy);
+  assert.equal(unit.landSupplyCargo.stockFood,5);
+ }
+});
+
+test('full merges reserve room for arriving cargo and reject an overflow atomically',()=>{
+ const s=newGame('caesar'),a=army(s,'xiii'),id=restructure(s,a.id,2000).id,b=army(s,id);
+ a.provisions=15;b.provisions=12;
+ a.landSupplyCargo={stockFood:90,shipments:[{food:4}]};
+ const before=JSON.stringify(s);
+ assert.equal(combineForAttack(s,'caesar',a,new Set(),()=>true),null);
+ assert.equal(restructure(s,id,b.men,a.id).reason,'cargo');
+ assert.equal(JSON.stringify(s),before);
+ a.landSupplyCargo.shipments[0].food=3;
+ assert.ok(restructure(s,id,b.men,a.id).ok);
+ assert.equal(a.landSupplyCargo.stockFood,97);
+ assert.deepEqual(a.landSupplyCargo.shipments,[{food:3}]);
 });
 
 function encounter(reverse,delayed=false){
