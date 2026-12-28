@@ -310,6 +310,10 @@ In [the field scenario](test/expedition-field-scouts.test.js), investigation of 
 
 For the gameplay addendum §§7–10 and 22 and World of Kings §§18 and 24, a hard or expert AI can recall larger forces after four months of supply strain when currently cut off abroad. A small detachment without march provisions remains eligible at two months. The army must have completed its expedition and still be on that itinerary, or be resuming its own interrupted withdrawal. It checks for inbound cargo and active orders, compares the cost and time of scouting, and can draw the next leg's missing provisions from a local post with current rights. The stores come out of the post immediately. See [withdrawal checks](test/expedition-recovery.test.js). An investigation can fail and a host can still refuse passage.
 
+### Supply talks take priority at an authorized destination
+
+Supply strain includes the approach march. Recalling every large column as soon as it arrived cut short the second negotiation in the existing Pamir scenarios. At its actual destination, a force above 1,200 now gives relief precedence while its own records show a temporary station permit, its treasury and food cover the planning reserve, land dispatch is enabled and an integrated home theater is within seven overland steps through known, non-hostile controllers. The ordinary supply planner must still obtain the intervening permits. Snow and refusal can still prevent delivery. The existing [Pamir tests](test/supply-diplomacy.test.js) verify both outcomes with reloads. The new cases cover a permit for the wrong district, expiry, paused dispatch, reservations and changes not yet reported.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** review the density of individually attested settlements, leaders and tribal territories across the Mediterranean, Iran, Central Asia and Han world separately from the 59 regional references. Keep random simulated polities separate from attested places and avoid invented precise borders.

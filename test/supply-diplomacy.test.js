@@ -5,7 +5,7 @@ import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1
 import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
 import {syncAgreementLetters, receivedMail, replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {advanceAgreementProposals, answerAgreementProposal} from '../agreement-negotiations.js?v=world-main-merge-1';
-import {planSupplyPassage, requestSupplyPassage} from '../supply-diplomacy.js';
+import {canAwaitRelief, planSupplyPassage, requestSupplyPassage} from '../supply-diplomacy.js';
 import {planRoutes} from '../route-planner.js';
 import {advanceExpeditionSupply} from '../expedition-supply.js';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
@@ -37,6 +37,35 @@ function post() {
   assert.equal(army(s).expeditionSupply.status,'cut_off');
   return s;
 }
+
+test('an authorized post waits for relief only within reach of a funded supply corridor', () => {
+  const s = post(), column = army(s);
+  column.expedition = {destination:'shache', nodes:[...road], status:'completed', nextIndex:3};
+  const waiting = () => canAwaitRelief(s,column);
+  assert.equal(waiting(),true);
+  assert.equal(canAwaitRelief(s,column,s.factions[actor].treasury),false);
+  column.landSupplyPlan = {paused:true,reserveMonths:1};
+  assert.equal(waiting(),false);
+  delete column.landSupplyPlan;
+  // The actor has no new observation that a road has changed hands.
+  s.regions.find(r=>r.id==='puli').owner='rebels';
+  assert.equal(waiting(),true);
+  s.controlKnowledge[actor].puli = {owner:'rebels',year:s.year,month:s.month};
+  assert.equal(waiting(),false);
+});
+
+test('a treaty at another stop cannot pin a column to an unauthorized position', () => {
+  const s = post(), column = army(s);
+  column.expedition = {destination:'shache', nodes:[...road], status:'completed', nextIndex:3};
+  column.region='puli';
+  assert.equal(canAwaitRelief(s,column),false);
+  column.expedition.destination='puli';
+  assert.equal(canAwaitRelief(s,column),false);
+  grant(s,'puli');
+  assert.equal(canAwaitRelief(s,column),true);
+  s.year+=4;
+  assert.equal(canAwaitRelief(s,column),false);
+});
 
 test('a single courier proposes just the first missing permit, reserving the entire relief effort', () => {
   const s = post();

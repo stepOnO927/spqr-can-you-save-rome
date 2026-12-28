@@ -84,7 +84,7 @@ import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagu
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
-import {requestSupplyPassage} from './supply-diplomacy.js';
+import {canAwaitRelief,requestSupplyPassage} from './supply-diplomacy.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
 import {planRoutes,activeModifiers,marchBudget,arrivalAccess,departureDelay} from './route-planner.js';
@@ -1852,6 +1852,7 @@ export function recoverExpedition(s,a,reserve=0){
     a.landSupplyCargo?.shipments?.length||a.seaSupplyCargo?.shipments?.length))return false;
  const here=reportedControl(s,owner,a.region)?.owner;
  if(!here||here===owner||isWar(s,owner,here))return false;
+ if(!order.returning&&a.men>1200&&canAwaitRelief(s,a,reserve))return false;
  const home=new Set(s.regions.filter(r=>r.owner===owner&&r.administrativeStatus!=='occupied').map(r=>r.id));
  if(!home.size)return false;
  const sites=new Set(s.regions.map(r=>r.id)),queue=[a.region],seen=new Set(queue);

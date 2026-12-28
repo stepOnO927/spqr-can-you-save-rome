@@ -14,6 +14,7 @@ for (const [a, b, mode] of ROUTES) {
   }
 }
 const capacity = new Map(REGIONS.map(r => [r.id, r.supply * 1000]));
+const maxReliefLegs = 7;
 const limits = {standard: 1, hard: 2, expert: 3};
 const access = AGREEMENT_TYPES.military_access;
 const date = s => s.year * 12 + s.month;
@@ -82,7 +83,7 @@ function corridor(state, army, limit, reserve, letters) {
       if (!best || score < best.score) best = {armyId: army.id, route, requests, ...cost, score};
       continue;
     }
-    if (route.length > 7) continue;
+    if (route.length > maxReliefLegs) continue;
     const owner = reportedControl(state, actor, id)?.owner;
     if (!owner || owner === 'rebels' || owner === 'shared' || !state.factions[owner] ||
         state.wars.some(w => w.includes(owner) && w.includes(actor) && actor !== owner)) continue;
@@ -108,6 +109,34 @@ function corridor(state, army, limit, reserve, letters) {
     }
   }
   return best;
+}
+
+// A temporary permit at the destination gives the supply planner time
+// to reopen the intervening road. Strain recorded en route is not time
+// spent waiting at this post. Use only documents held by this court.
+export function canAwaitRelief(state, army, reserve = 0) {
+  const actor = army.owner, f = state.factions[actor], post = army.region;
+  if (army.landSupplyPlan?.paused || army.expedition?.destination !== post ||
+      f.food < 12 + Math.ceil(army.men / 5000) || f.treasury < 20 + reserve) return false;
+  const owner = reportedControl(state, actor, post)?.owner;
+  if (!owner || owner === actor) return false;
+  const permit = passage(actor, owner, post, knownTreatyDocuments(state, actor, 'agreement'));
+  if (permit?.type !== 'military_access' || !(permit.expiresAt > date(state))) return false;
+  const home = new Set(state.regions.filter(r => r.owner === actor && r.administrativeStatus === 'integrated').map(r => r.id));
+  const seen = new Set([post]), queue = [{id:post, steps:0}];
+  for (const {id, steps} of queue) {
+    if (home.has(id)) return true;
+    if (steps >= maxReliefLegs) continue;
+    for (const next of roads.get(id) || []) {
+      if (seen.has(next)) continue;
+      const host = reportedControl(state, actor, next)?.owner;
+      if (!host || !state.factions[host] || host === 'rebels' || host === 'shared' ||
+          host !== actor && state.wars.some(w => w.includes(actor) && w.includes(host))) continue;
+      seen.add(next);
+      queue.push({id:next, steps:steps + 1});
+    }
+  }
+  return false;
 }
 
 export function planSupplyPassage(state, actor, reserve = 0) {
